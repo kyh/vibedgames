@@ -51,27 +51,22 @@ const bake = (build: (b: MeshBuilder) => void) => {
 const team = (step: number) => tone(TEAM_RAMP, step);
 
 const PANEL = bake((b) => {
-  b.part();
   b.box(0, 0.08, 0, 0.95, 0.16, 0.62, { tone: team(BASE + 1) });
 });
 
 const SHARD = bake((b) => {
-  b.part();
   b.box(0, 0.08, 0, 0.6, 0.16, 0.42, { tone: team(BASE) });
 });
 
 const STRIP = bake((b) => {
-  b.part();
   b.box(0, 0.11, 0, 1.05, 0.22, 0.22, { tone: tone(RAMP.steel, BASE + 1) });
 });
 
 const NUT = bake((b) => {
-  b.part();
   b.box(0, 0.18, 0, 0.36, 0.36, 0.36, { tone: tone(RAMP.iron, BASE + 1) });
 });
 
 const GLASS = bake((b) => {
-  b.part();
   b.box(0, 0.07, 0, 0.5, 0.14, 0.5, { tone: tone(RAMP.glass, BASE + 2) });
 });
 

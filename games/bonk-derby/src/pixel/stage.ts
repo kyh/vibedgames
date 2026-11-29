@@ -57,6 +57,8 @@ export interface Placement {
   sheer?: boolean;
   /** High above the board: it throws no shadow until it comes down. */
   aloft?: boolean;
+  /** Shadows land on it: for things that stand still, not for cars. */
+  catches?: boolean;
 }
 
 /** The board's top as bytes a texel: ramp, step, flags, and which piece of board it belongs to. */
@@ -84,7 +86,6 @@ const SUN_FAR = 400;
 const ROWS = 360;
 const LAYER_DABS = 1;
 const LAYER_ALOFT = 2;
-const WORLD_IDS = 16;
 const NEAR = 1;
 const FAR = 600;
 
@@ -180,7 +181,6 @@ export class PixelStage {
   private readonly shadow: THREE.Vector4;
   private worldSolids: THREE.BufferGeometry[] = [];
   private boardTexture: THREE.DataTexture | null = null;
-  private drawn = 0;
   private sunOn = true;
   private pixel = 3;
   private dpr = 1;
@@ -196,11 +196,7 @@ export class PixelStage {
     this.light.magFilter = THREE.LinearFilter;
     this.light.minFilter = THREE.LinearFilter;
 
-    this.gbuffer = new THREE.WebGLRenderTarget(4, 4, {
-      ...NEAREST,
-      count: 2,
-      depthTexture: new THREE.DepthTexture(4, 4),
-    });
+    this.gbuffer = new THREE.WebGLRenderTarget(4, 4, NEAREST);
     this.sunMap =
       sunSize > 0
         ? new THREE.WebGLRenderTarget(sunSize, sunSize, {
@@ -226,13 +222,13 @@ export class PixelStage {
         },
         uLight: { value: this.light },
         uLightVP: { value: this.lightVP },
-        uObject: { value: new THREE.Vector4() },
+        uObject: { value: new THREE.Vector4(0, 0, 0, 0) },
         uPaint: { value: this.paint },
         uPan: { value: this.pan },
         uShadow: { value: this.shadow },
         uShadowMap: { value: this.sunMap?.depthTexture ?? null },
         uSlotRamp: { value: this.slotRamp },
-        uSun: { value: new THREE.Vector4(this.sun.x, this.sun.y, this.sun.z, 2.6) },
+        uSun: { value: this.sun },
       },
       vertexShader: MESH_VERTEX,
     });
@@ -246,7 +242,11 @@ export class PixelStage {
     this.dab = new THREE.RawShaderMaterial({
       ...base,
       fragmentShader: DAB_FRAGMENT,
-      uniforms: { uDepthPerUnit: { value: 2 / (FAR - NEAR) }, uGrid: { value: this.grid } },
+      uniforms: {
+        uDepthPerUnit: { value: 2 / (FAR - NEAR) },
+        uGrid: { value: this.grid },
+        uPan: { value: this.pan },
+      },
       vertexShader: DAB_VERTEX,
     });
     this.resolve = new THREE.RawShaderMaterial({
@@ -255,13 +255,9 @@ export class PixelStage {
       fragmentShader: RESOLVE_FRAGMENT,
       glslVersion: THREE.GLSL3,
       uniforms: {
-        uDepth: { value: this.gbuffer.depthTexture },
-        uDepthInfo: { value: new THREE.Vector4(NEAR, FAR, 0.5, 0.07) },
         uRamps: { value: rampTexture() },
-        uSun: { value: this.sun },
-        uSurface: { value: this.gbuffer.textures[1] ?? null },
-        uTones: { value: this.gbuffer.textures[0] ?? null },
-        uVoid: { value: new THREE.Vector2(RAMP.sand, BASE - 2) },
+        uTones: { value: this.gbuffer.texture },
+        uVoid: { value: new THREE.Vector2(RAMP.desk, BASE - 2) },
       },
       vertexShader: RESOLVE_VERTEX,
     });
@@ -308,9 +304,10 @@ export class PixelStage {
     this.world.clear();
     this.worldSolids = [...geometries];
 
-    for (const [index, geometry] of geometries.entries()) {
-      const params = new THREE.Vector4(0, 0, index + 1, 0);
-      this.world.add(this.bind(new THREE.Mesh(geometry, this.solid), params));
+    for (const geometry of geometries) {
+      this.world.add(
+        this.bind(new THREE.Mesh(geometry, this.solid), new THREE.Vector4(0, 0, 1, 0)),
+      );
     }
   }
 
@@ -366,14 +363,13 @@ export class PixelStage {
     );
     mesh.matrixWorld.copy(mesh.matrix);
     mesh.layers.set(place.aloft === true ? LAYER_ALOFT : 0);
-    this.drawn += 1;
     const params: unknown = mesh.userData.params;
 
     if (params instanceof THREE.Vector4) {
       params.set(
         place.ramp ?? 0,
         place.mono === true ? 1 : 0,
-        WORLD_IDS + (this.drawn % (255 - WORLD_IDS)),
+        place.catches === true ? 1 : 0,
         place.sheer === true ? 1 : 0,
       );
     }
@@ -450,7 +446,6 @@ export class PixelStage {
   /** Start a frame: nothing that moves is on stage yet. */
   begin() {
     this.dabs.clear();
-    this.drawn = 0;
 
     for (const pool of this.pools.values()) {
       for (let i = 0; i < pool.used; i += 1) {
@@ -498,7 +493,7 @@ export class PixelStage {
     let mesh = pool.meshes[pool.used];
 
     if (!mesh) {
-      mesh = this.bind(new THREE.Mesh(model, this.solid), new THREE.Vector4());
+      mesh = this.bind(new THREE.Mesh(model, this.solid), new THREE.Vector4(0, 0, 0, 0));
       pool.meshes.push(mesh);
       this.actors.add(mesh);
     }

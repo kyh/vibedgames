@@ -136,7 +136,8 @@ interface Racer {
   air: boolean;
   attackT: number;
   flash: number;
-  smokeT: number;
+  puffT: number;
+  dust: number;
   swing: number;
   x: number;
   z: number;
@@ -195,7 +196,7 @@ const CLASH_EVENT = "clash";
 const KO_EVENT = "ko";
 const PARTY = [RAMP.yellow, RAMP.pink, RAMP.cyan, RAMP.lime, RAMP.white] as const;
 const MIN_ZOOM = 9;
-const PITCH = (50 * Math.PI) / 180;
+const PITCH = (42 * Math.PI) / 180;
 const EYE_DISTANCE = 200;
 const NORTH = -Math.PI / 2;
 const CAM_TURN = 5;
@@ -203,6 +204,18 @@ const CAM_SPIN = 4.2;
 const TRAIL_EVERY = 0.03;
 const CAM_LEAD = 5;
 const SHOW_SCALE = 1.7;
+const LAUNCH_SURGE = 9;
+const LAUNCH_PACE = 11;
+const BRAKE_SURGE = 14;
+const CORNER_LOAD = 18;
+const CORNER_PACE = 8;
+const SMOKE_EVERY = 0.5;
+const SMOKE_PACE = 7;
+const SIDES = [-1, 1] as const;
+const SHOW_Z = 26;
+const TAG_LIFT = 3.9;
+const GIANT_TAG_LIFT = 5.2;
+const OWN_TAG_LIFT = 1;
 const AWAY_MS = 2500;
 const LATE_FALL_MS = 1200;
 const FALL_GAP = 2;
@@ -1692,7 +1705,8 @@ export class GameScene {
       seen: true,
       slipping: false,
       slot,
-      smokeT: 0,
+      dust: 0,
+      puffT: 0,
       special: "",
       swing: 0,
       track: who === "me" ? null : new RemoteTrack(who === "bot" ? this.botClock : undefined),
@@ -1987,7 +2001,7 @@ export class GameScene {
           racer.x + Math.cos(a) * 1.2,
           0.3,
           racer.z + Math.sin(a) * 1.2,
-          RAMP.tile,
+          RAMP.white,
           0.4,
         );
       }
@@ -2041,7 +2055,7 @@ export class GameScene {
     const attacker = this.racers.get(by);
     const power = clamp(reach / 14, 0.15, 1);
     racer.flash = 0.2 + power * 0.12;
-    racer.mesh.thump();
+    racer.mesh.thump(power);
     this.fx.impact({
       dx,
       dz,
@@ -2140,11 +2154,14 @@ export class GameScene {
         ghost: view.safe && view.mode === "drive",
         grounded,
         heading: view.a,
+        planted: view.wheels >= 2 && view.mode === "drive",
         q: view.q,
         ready: view.ready,
         shield: view.mod === "shield",
         size: view.mod === "giant" ? GIANT_SCALE : 1,
         swing: racer.swing,
+        vx: view.vx,
+        vz: view.vz,
         x: racer.x,
         y: Math.max(view.y, TABLE_Y),
         z: racer.z,
@@ -2176,7 +2193,7 @@ export class GameScene {
     const { sparks } = this.fx;
     const cos = Math.cos(view.a);
     const sin = Math.sin(view.a);
-    racer.smokeT -= dt;
+    racer.puffT -= dt;
     const sideways = Math.abs(-view.vx * sin + view.vz * cos);
     const skid = view.staggered || view.slipping || sideways > 4.5;
 
@@ -2196,16 +2213,13 @@ export class GameScene {
       }
     }
 
-    if (racer.smokeT > 0) {
+    this.tyreSmoke(racer, dt, skid);
+
+    if (racer.puffT > 0) {
       return;
     }
 
-    racer.smokeT = 0.09;
-
-    if (view.boosting) {
-      const ramp = view.mod === "turbo" ? RAMP.yellow : racer.ramp;
-      sparks.puff(racer.x - cos * 1.4, 0.6, racer.z - sin * 1.4, ramp, 0.45);
-    }
+    racer.puffT = 0.09;
 
     if (view.mod === "turbo") {
       this.fx.flame(racer.x - cos * 1.5, racer.z - sin * 1.5, cos, sin);
@@ -2220,6 +2234,47 @@ export class GameScene {
     }
   }
 
+  private tyreSmoke(racer: Racer, dt: number, skid: boolean) {
+    const { view } = racer;
+    const cos = Math.cos(view.a);
+    const sin = Math.sin(view.a);
+    const pace = view.vx * cos + view.vz * sin;
+    const { load, surge } = racer.mesh;
+    const launch = surge > LAUNCH_SURGE && pace > 0.2 && pace < LAUNCH_PACE;
+    const braking = surge * pace < 0 && Math.abs(surge) > BRAKE_SURGE && Math.abs(pace) > 4;
+    const cornering = Math.abs(load) > CORNER_LOAD && pace > CORNER_PACE;
+    const both = view.boosting || skid || launch || braking;
+
+    if (view.wheels < 2 || !(both || cornering)) {
+      racer.dust = 0;
+
+      return;
+    }
+
+    const scale = view.mod === "giant" ? GIANT_SCALE : 1;
+    const size = (view.boosting || skid ? 0.5 : 0.4) * scale;
+    const y = Math.max(0, view.y) + 0.35;
+    const speed = Math.hypot(view.vx, view.vz);
+    racer.dust += (launch ? Math.max(SMOKE_PACE, speed) : speed) * dt;
+
+    for (; racer.dust >= SMOKE_EVERY; racer.dust -= SMOKE_EVERY) {
+      for (const side of SIDES) {
+        if (both || side * load < 0) {
+          const across = side * 0.7 * scale;
+          const back = 0.95 * scale;
+          this.fx.sparks.smoke(
+            racer.x - cos * back - sin * across,
+            y,
+            racer.z - sin * back + cos * across,
+            size,
+            view.vx * 0.1,
+            view.vz * 0.1,
+          );
+        }
+      }
+    }
+  }
+
   private drawMarker(racer: Racer, view: CarView) {
     const car = this.me;
     const bob = Math.floor(this.clock * 4) % 2 === 0 ? 0 : 0.25;
@@ -2228,7 +2283,7 @@ export class GameScene {
       aloft: true,
       ramp: racer.ramp,
       x: racer.x,
-      y: Math.max(0, view.y) + (big ? 4.8 : 3.6) + bob,
+      y: Math.max(0, view.y) + (big ? 4.7 : 3.5) + bob,
       yaw: this.yaw + Math.PI / 2,
       z: racer.z,
     });
@@ -2244,7 +2299,7 @@ export class GameScene {
         racer.x + Math.cos(a) * radius,
         0.07,
         racer.z + Math.sin(a) * radius,
-        on ? 0.2 : 0.1,
+        on ? 0.16 : 0.08,
         ready >= 1 ? full : tone(on ? racer.ramp : RAMP.iron, on ? BASE : BASE + 1),
         true,
       );
@@ -2257,7 +2312,7 @@ export class GameScene {
     }
 
     const { stage } = this;
-    const z = this.arena.halfZ + 12;
+    const z = this.arena.halfZ + SHOW_Z;
     let mesh = this.showcars.get(this.kind);
 
     if (!mesh) {
@@ -2267,7 +2322,7 @@ export class GameScene {
 
     const beat = (this.clock % 3.2) - 2.2;
     const swing = swingAt(this.kind, beat);
-    stage.draw(PODIUM, { x: 0, y: TABLE_Y, yaw: this.clock * 0.6, z });
+    stage.draw(PODIUM, { catches: true, x: 0, y: TABLE_Y, yaw: this.clock * 0.6, z });
     mesh.update(
       {
         boosting: false,
@@ -2275,11 +2330,14 @@ export class GameScene {
         ghost: false,
         grounded: false,
         heading: this.clock * 0.6 + 0.6,
+        planted: false,
         q: headingQuat(this.clock * 0.6 + 0.6),
         ready: beat < 0,
         shield: false,
         size: SHOW_SCALE,
         swing,
+        vx: 0,
+        vz: 0,
         x: 0,
         y: TABLE_Y + 0.8,
         z,
@@ -2306,7 +2364,7 @@ export class GameScene {
     aim.set(
       -right / view.zoom,
       TABLE_Y + 2.4,
-      this.arena.halfZ + 12 + up / view.zoom / Math.sin(PITCH),
+      this.arena.halfZ + SHOW_Z + up / view.zoom / Math.sin(PITCH),
     );
     this.fx.listen(0, 0);
   }
@@ -2369,7 +2427,8 @@ export class GameScene {
 
       if (racer.seen && view.mode === "drive" && tags.length < 8) {
         const mine = racer.who === "me";
-        const lift = (view.mod === "giant" ? 5 : 3.7) + (mine ? 2.3 : 0) + Math.max(0, view.y);
+        const tall = view.mod === "giant" ? GIANT_TAG_LIFT : TAG_LIFT;
+        const lift = tall + (mine ? OWN_TAG_LIFT : 0) + Math.max(0, view.y);
         const spot = this.stage.project(racer.x, lift, racer.z);
         const worth = racer.who === "human" || view.damage >= 0.5;
 

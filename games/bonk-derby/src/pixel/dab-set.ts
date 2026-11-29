@@ -19,9 +19,10 @@ export class DabSet {
 
   /**
    * One disc at (x, y, z), `size` world units across its middle. `flat` lays it
-   * on the floor; `rim` inks its edge once it is big enough to carry a line.
+   * on the floor; `kept` from 1 to 15 makes it a halftone that keeps that many
+   * of every sixteen pixels.
    */
-  push(x: number, y: number, z: number, size: number, tone: number, flat = false, rim = false) {
+  push(x: number, y: number, z: number, size: number, tone: number, flat = false, kept = 0) {
     if (this.count >= this.capacity) {
       return;
     }
@@ -33,7 +34,7 @@ export class DabSet {
     this.data[i * 4] = Math.min(255, Math.round(size * 100));
     this.data[i * 4 + 1] = Math.floor(tone / 8);
     this.data[i * 4 + 2] = tone % 8;
-    this.data[i * 4 + 3] = (flat ? 2 : 0) + (rim ? 32 : 0);
+    this.data[i * 4 + 3] = (flat ? 2 : 0) + Math.min(15, Math.max(0, kept)) * 16;
     this.count += 1;
   }
 }

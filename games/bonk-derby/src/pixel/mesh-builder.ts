@@ -10,11 +10,10 @@ export interface Coat {
 }
 
 export const FLAG = {
+  desk: 32,
   flat: 64,
   floor: 2,
-  noOutline: 16,
   noShadow: 4,
-  soft: 32,
   unlit: 1,
 } as const;
 
@@ -23,9 +22,23 @@ export const TEXTURED = 255;
 
 type Axis = "x" | "y" | "z";
 
-type Vec = readonly [number, number, number];
+export type Vec = readonly [number, number, number];
+
+/** Four corners round a ring, in order. */
+export type Ring = readonly [Vec, Vec, Vec, Vec];
+
+/**
+ * A coat for each face of an eight-cornered solid. A side is named for the
+ * edge of the bottom ring it stands on: `sides[0]` runs from the first corner
+ * to the second. A face with no coat is left open.
+ */
+export interface Faces {
+  top?: Coat;
+  sides?: readonly (Coat | undefined)[];
+}
 
 const STEPS = 8;
+const SIDES_MOST = 16;
 const ORIGIN: Vec = [0, 0, 0];
 
 const gap = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -88,7 +101,6 @@ export class MeshBuilder {
   private cos = 1;
   private sin = 0;
   private scale = 1;
-  private id = 1;
 
   constructor(detail = 0.1) {
     this.detail = detail;
@@ -106,13 +118,6 @@ export class MeshBuilder {
     return this;
   }
 
-  /** Start a new part: the outline pass draws a line where two parts meet. */
-  part() {
-    this.id = (this.id % 250) + 1;
-
-    return this;
-  }
-
   /** A parallelogram from `o` along `u` and `v`, facing `n`. */
   quad(o: Vec, u: Vec, v: Vec, n: Vec, coat: Coat) {
     this.patch(
@@ -125,7 +130,10 @@ export class MeshBuilder {
     );
   }
 
-  /** Any flat four-cornered face, corners in order round its edge. A patterned coat is cut into cells. */
+  /**
+   * Any four-cornered face, corners in order round its edge, lit as one facet
+   * by `n`. A patterned coat is cut into cells.
+   */
   patch(a: Vec, b: Vec, c: Vec, d: Vec, n: Vec, coat: Coat) {
     const { at } = coat;
     const flags = coat.flags ?? 0;
@@ -241,12 +249,68 @@ export class MeshBuilder {
     );
   }
 
+  /**
+   * Any solid with eight corners: `low` round its bottom and `high` the four
+   * above them. The underside is left open. Each face is lit as one facet, by
+   * the slope across its diagonals, so a twisted face and its mirror match.
+   */
+  hexa(low: Ring, high: Ring, faces: Faces) {
+    const middle = mix(mix(low[0], low[2], 0.5), mix(high[0], high[2], 0.5), 0.5);
+
+    const face = (a: Vec, b: Vec, c: Vec, d: Vec, coat: Coat | undefined) => {
+      if (!coat) {
+        return;
+      }
+
+      const n = [
+        (c[1] - a[1]) * (d[2] - b[2]) - (c[2] - a[2]) * (d[1] - b[1]),
+        (c[2] - a[2]) * (d[0] - b[0]) - (c[0] - a[0]) * (d[2] - b[2]),
+        (c[0] - a[0]) * (d[1] - b[1]) - (c[1] - a[1]) * (d[0] - b[0]),
+      ] as const;
+
+      const length = Math.hypot(n[0], n[1], n[2]) || 1;
+
+      const out =
+        n[0] * (a[0] + c[0] - middle[0] * 2) +
+          n[1] * (a[1] + c[1] - middle[1] * 2) +
+          n[2] * (a[2] + c[2] - middle[2] * 2) <
+        0
+          ? -1
+          : 1;
+
+      this.patch(
+        a,
+        b,
+        c,
+        d,
+        [(n[0] / length) * out, (n[1] / length) * out, (n[2] / length) * out],
+        coat,
+      );
+    };
+
+    face(high[0], high[1], high[2], high[3], faces.top);
+
+    for (let i = 0; i < 4; i += 1) {
+      const j = (i + 1) % 4;
+      face(
+        low[i] ?? ORIGIN,
+        low[j] ?? ORIGIN,
+        high[j] ?? ORIGIN,
+        high[i] ?? ORIGIN,
+        faces.sides?.[i],
+      );
+    }
+  }
+
   /** A cylinder centred on (cx, cy, cz), `h` long on `axis`, capped at both ends. */
   cylinder(cx: number, cy: number, cz: number, r: number, h: number, coat: Coat, axis: Axis = "y") {
     this.cone(cx, cy, cz, r, r, h, coat, axis);
   }
 
-  /** A cylinder whose radius runs from `r0` at the low end to `r1` at the high end. */
+  /**
+   * A cylinder whose radius runs from `r0` at the low end to `r1` at the high
+   * end. It has few sides, and each is lit as one facet.
+   */
   cone(
     cx: number,
     cy: number,
@@ -259,7 +323,7 @@ export class MeshBuilder {
   ) {
     const sides = Math.max(
       8,
-      Math.min(24, Math.round((Math.max(r0, r1) * 1.5) / this.detail / 4) * 4),
+      Math.min(SIDES_MOST, Math.round((Math.max(r0, r1) * 1.5) / this.detail / 4) * 4),
     );
 
     const lean = Math.atan2(r0 - r1, h);
@@ -288,8 +352,8 @@ export class MeshBuilder {
       const low1 = spin(c1 * r0, -h / 2, s1 * r0);
       const high0 = spin(c0 * r1, h / 2, s0 * r1);
       const high1 = spin(c1 * r1, h / 2, s1 * r1);
-      const n0 = spin(c0 * out, up, s0 * out);
-      const n1 = spin(c1 * out, up, s1 * out);
+      const mid = ((i + 0.5) / sides) * Math.PI * 2;
+      const facet = spin(Math.cos(mid) * out, up, Math.sin(mid) * out);
       const centre: Vec = [cx, cy, cz];
 
       const picked = coat.at
@@ -302,8 +366,7 @@ export class MeshBuilder {
 
       const side = picked < 0 ? coat.tone : picked;
       const ring = flip ? [low0, high0, high1, low1] : [low0, low1, high1, high0];
-      const ringN = flip ? [n0, n0, n1, n1] : [n0, n1, n1, n0];
-      this.fan(centre, ring, ringN, side, flags);
+      this.fan(centre, ring, [facet, facet, facet, facet], side, flags);
       const top = spin(0, h / 2, 0);
       const bottom = spin(0, -h / 2, 0);
       const upN = spin(0, 1, 0);
@@ -325,9 +388,9 @@ export class MeshBuilder {
     }
   }
 
-  /** A ball, or an egg when `squash` is not 1. */
+  /** A ball, or an egg when `squash` is not 1, lit a facet at a time. */
   sphere(cx: number, cy: number, cz: number, r: number, coat: Coat, squash = 1) {
-    const around = Math.max(8, Math.min(20, Math.round((r * 6) / this.detail / 4)));
+    const around = Math.max(8, Math.min(SIDES_MOST, Math.round((r * 6) / this.detail / 4)));
     const down = Math.max(4, Math.round(around / 2));
     const flags = coat.flags ?? 0;
 
@@ -345,10 +408,11 @@ export class MeshBuilder {
     for (let j = 0; j < down; j += 1) {
       for (let i = 0; i < around; i += 1) {
         const corners = [spot(i, j), spot(i + 1, j), spot(i + 1, j + 1), spot(i, j + 1)];
+        const facet = spot(i + 0.5, j + 0.5);
         this.fan(
           [cx, cy, cz],
           corners.map((n) => [n[0] * r, n[1] * r * squash, n[2] * r] as const),
-          corners,
+          [facet, facet, facet, facet],
           coat.tone,
           flags,
         );
@@ -391,6 +455,6 @@ export class MeshBuilder {
       this.tz + (sin * x + cos * z) * scale,
     );
     this.normals.push(cos * n[0] - sin * n[2], n[1], sin * n[0] + cos * n[2]);
-    this.tones.push(Math.floor(tone / STEPS), tone % STEPS, flags, this.id);
+    this.tones.push(Math.floor(tone / STEPS), tone % STEPS, flags, 0);
   }
 }

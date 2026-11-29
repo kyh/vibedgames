@@ -4,32 +4,33 @@ import * as THREE from "three";
 export const STEPS = 8;
 export const BASE = 4;
 
-const COLUMNS = STEPS + 2;
+const COLUMNS = STEPS + 1;
 
 const SEEDS = [
-  ["sand", "#d8bd92"],
-  ["tile", "#ddd2bf"],
-  ["stone", "#b3a48c"],
+  ["desk", "#35212c"],
+  ["plum", "#462a3c"],
+  ["slab", "#5d4f66"],
   ["wood", "#a9764c"],
-  ["cream", "#ecdcb4"],
-  ["hazard", "#e2a22c"],
-  ["iron", "#565664"],
-  ["steel", "#9097a8"],
+  ["cream", "#f8eda2"],
+  ["hazard", "#eba52a"],
+  ["iron", "#5b5a70"],
+  ["steel", "#93a0b8"],
   ["white", "#dcdde4"],
-  ["black", "#3f3d4c"],
-  ["glass", "#44597a"],
-  ["red", "#c63a44"],
-  ["orange", "#e08a3a"],
-  ["yellow", "#ecd64a"],
-  ["lime", "#93bd3f"],
-  ["green", "#4fa858"],
-  ["cyan", "#2faea6"],
-  ["blue", "#4a88d8"],
-  ["purple", "#8a58cc"],
-  ["pink", "#d9679c"],
-  ["chalk", "#a9b8d0"],
-  ["frost", "#cdd8dc"],
-  ["sage", "#d6dcc0"],
+  ["black", "#2c2434"],
+  ["glass", "#4d9a92"],
+  ["red", "#e2334a"],
+  ["orange", "#ee8a35"],
+  ["yellow", "#f0bf2c"],
+  ["lime", "#9ccb3e"],
+  ["green", "#45b062"],
+  ["cyan", "#3fb2ee"],
+  ["blue", "#4a8ee6"],
+  ["purple", "#9558dc"],
+  ["pink", "#ea68a4"],
+  ["chalk", "#c2cdec"],
+  ["navy", "#2c3d5e"],
+  ["pine", "#27483b"],
+  ["slate", "#6f8a9c"],
 ] as const;
 
 type RampName = (typeof SEEDS)[number][0];
@@ -43,21 +44,22 @@ export const RAMP = {
   chalk: indexOf("chalk"),
   cream: indexOf("cream"),
   cyan: indexOf("cyan"),
-  frost: indexOf("frost"),
+  desk: indexOf("desk"),
   glass: indexOf("glass"),
   green: indexOf("green"),
   hazard: indexOf("hazard"),
   iron: indexOf("iron"),
   lime: indexOf("lime"),
+  navy: indexOf("navy"),
   orange: indexOf("orange"),
+  pine: indexOf("pine"),
   pink: indexOf("pink"),
+  plum: indexOf("plum"),
   purple: indexOf("purple"),
   red: indexOf("red"),
-  sage: indexOf("sage"),
-  sand: indexOf("sand"),
+  slab: indexOf("slab"),
+  slate: indexOf("slate"),
   steel: indexOf("steel"),
-  stone: indexOf("stone"),
-  tile: indexOf("tile"),
   white: indexOf("white"),
   wood: indexOf("wood"),
   yellow: indexOf("yellow"),
@@ -71,7 +73,7 @@ export const TEAM_RAMP = 31;
 /** A tone id: a ramp and a step on it. */
 export const tone = (ramp: number, step: number) => ramp * STEPS + step;
 
-/** The ramps a car can wear: eight that stay apart on a pale board. */
+/** The ramps a car can wear: eight that stay apart on a dark board. */
 export const CAR_RAMPS = [
   RAMP.cyan,
   RAMP.pink,
@@ -137,6 +139,15 @@ const towards = (from: number, to: number, share: number) => {
   return from + turn * share;
 };
 
+const YELLOW = (95 * Math.PI) / 180;
+const YELLOW_BAND = (28 * Math.PI) / 180;
+
+const coolingOf = (seed: Lch) => {
+  const away = Math.abs(Math.atan2(Math.sin(seed.h - YELLOW), Math.cos(seed.h - YELLOW)));
+
+  return away < YELLOW_BAND && seed.c > 0.08 ? 0.3 : 1;
+};
+
 const grow = (seed: Lch, step: number) => {
   const off = step - BASE;
   const down = Math.max(0, -off);
@@ -146,25 +157,16 @@ const grow = (seed: Lch, step: number) => {
 
   return {
     c: seed.c * (1 - down * 0.06 - up * 0.2),
-    h: towards(seed.h, off < 0 ? COOL : WARM, off < 0 ? down * 0.07 : up * 0.1),
+    h: towards(seed.h, off < 0 ? COOL : WARM, off < 0 ? down * 0.07 * coolingOf(seed) : up * 0.1),
     l: seed.l + off * reach,
   } satisfies Lch;
 };
-
-const INK: Lch = { c: 0.03, h: COOL, l: 0.24 };
-
-const inkOf = (seed: Lch) =>
-  ({
-    c: Math.min(0.06, seed.c * 0.5),
-    h: towards(seed.h, COOL, 0.6),
-    l: Math.min(0.3, INK.l + seed.l * 0.05),
-  }) satisfies Lch;
 
 const shadeOf = (seed: Lch) =>
   ({
     c: Math.min(0.04, seed.c * 0.5),
     h: towards(seed.h, COOL, 0.7),
-    l: Math.min(0.34, Math.max(0.26, seed.l * 0.38)),
+    l: Math.max(0.1, Math.min(0.34, Math.max(0.26, seed.l * 0.38), seed.l - 0.13)),
   }) satisfies Lch;
 
 const TABLE = SEEDS.map(([, hex]) => {
@@ -175,7 +177,7 @@ const TABLE = SEEDS.map(([, hex]) => {
     row.push(rgbOf(grow(seed, step)));
   }
 
-  row.push(rgbOf(inkOf(seed)), rgbOf(shadeOf(seed)));
+  row.push(rgbOf(shadeOf(seed)));
 
   return row;
 });
@@ -226,8 +228,8 @@ export const carRampFor = (css: string, taken: ReadonlySet<number>) => {
 };
 
 /**
- * Every ramp as a texture: x is the step, then the ramp's ink and its shadow
- * colour; y is the ramp. Bytes go to the screen untouched.
+ * Every ramp as a texture: x is the step, then the ramp's shadow colour; y is
+ * the ramp. Bytes go to the screen untouched.
  */
 export const rampTexture = () => {
   const data = new Uint8Array(COLUMNS * RAMP_COUNT * 4);

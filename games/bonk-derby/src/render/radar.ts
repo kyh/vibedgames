@@ -14,8 +14,8 @@ export interface Blip {
 const SIZE = 48;
 const HALF = SIZE / 2;
 const REACH = 46;
-const FLOOR = 0xd9_c9_a8;
-const RIM = 0x9c_8a_70;
+const FLOOR = 0x6a_58_74;
+const RIM = 0x46_38_50;
 const GOING = 0xe0_5a_48;
 const VOID = 0x1e_1d_2d;
 const EDGE = 0x15_15_20;

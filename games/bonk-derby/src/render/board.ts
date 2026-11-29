@@ -23,12 +23,6 @@ const BLOCK_REACH = (BLOCK / TEXELS) * 0.75;
 const CORE = 1;
 const END = 2;
 
-const hash = (a: number, b: number) => {
-  const v = Math.sin(a * 127.1 + b * 311.7) * 43_758.5453;
-
-  return v - Math.floor(v);
-};
-
 const wrap = (v: number, period: number) => ((v % period) + period) % period;
 
 const laneMark = (hazard: HazardDef, x: number, z: number) => {
@@ -166,8 +160,6 @@ const BANDS = [
 ] as const;
 
 const wall = (b: MeshBuilder, arena: Arena, over: Field) => {
-  b.part();
-
   for (const run of contour(arena, over)) {
     for (const band of BANDS) {
       b.quad(
@@ -175,7 +167,7 @@ const wall = (b: MeshBuilder, arena: Arena, over: Field) => {
         [run.bx - run.ax, 0, run.bz - run.az],
         [0, band.from - band.to, 0],
         [run.nx, 0, run.nz],
-        { tone: tone(RAMP.stone, band.step) },
+        { tone: tone(RAMP.slab, band.step) },
       );
     }
   }
@@ -190,7 +182,7 @@ const PIPS = [
 ] as const;
 
 const die = (b: MeshBuilder, x: number, z: number, yaw: number, pips: number) => {
-  b.at(x, TABLE_Y, z, yaw).part();
+  b.at(x, TABLE_Y, z, yaw);
   b.box(0, 0.6, 0, 1.2, 1.2, 1.2, {
     at: (px, py, pz) =>
       py > 1.15 && PIPS.slice(0, pips).some(([ox, oz]) => Math.hypot(px - ox, pz - oz) < 0.13)
@@ -201,7 +193,7 @@ const die = (b: MeshBuilder, x: number, z: number, yaw: number, pips: number) =>
 };
 
 const cone = (b: MeshBuilder, x: number, z: number) => {
-  b.at(x, TABLE_Y, z).part();
+  b.at(x, TABLE_Y, z);
   b.box(0, 0.08, 0, 1.5, 0.16, 1.5, { tone: tone(RAMP.orange, BASE - 1) });
   b.cone(0, 0.5, 0, 0.58, 0.4, 0.7, { tone: tone(RAMP.orange, BASE) });
   b.cone(0, 1.05, 0, 0.4, 0.28, 0.4, { tone: tone(RAMP.cream, BASE + 2) });
@@ -209,20 +201,17 @@ const cone = (b: MeshBuilder, x: number, z: number) => {
 };
 
 const pencil = (b: MeshBuilder, x: number, z: number, yaw: number, ramp: number) => {
-  b.at(x, TABLE_Y, z, yaw).part();
+  b.at(x, TABLE_Y, z, yaw);
   b.cylinder(0, 0.3, 0, 0.3, 7, { tone: tone(ramp, BASE) }, "x");
-  b.part();
   b.cylinder(-3.9, 0.3, 0, 0.31, 0.8, { tone: tone(RAMP.steel, BASE + 1) }, "x");
-  b.part();
   b.cylinder(-4.6, 0.3, 0, 0.3, 0.6, { tone: tone(RAMP.pink, BASE + 1) }, "x");
-  b.part();
   b.cone(3.9, 0.3, 0, 0.3, 0.1, 0.8, { tone: tone(RAMP.cream, BASE) }, "x");
   b.cone(4.4, 0.3, 0, 0.1, 0.01, 0.2, { tone: tone(RAMP.iron, BASE - 2) }, "x");
 };
 
 const cards = (b: MeshBuilder, x: number, z: number, yaw: number) => {
   for (const [i, ramp] of [RAMP.blue, RAMP.red, RAMP.cream].entries()) {
-    b.at(x + i * 0.35, TABLE_Y + i * 0.07, z - i * 0.25, yaw + i * 0.22).part();
+    b.at(x + i * 0.35, TABLE_Y + i * 0.07, z - i * 0.25, yaw + i * 0.22);
     b.box(0, 0.035, 0, 2.2, 0.07, 3.2, {
       at: (px, _py, pz) =>
         Math.abs(px) > 0.92 || Math.abs(pz) > 1.42 ? tone(RAMP.white, BASE + 2) : -1,
@@ -232,11 +221,10 @@ const cards = (b: MeshBuilder, x: number, z: number, yaw: number) => {
 };
 
 const pot = (b: MeshBuilder, x: number, z: number, ramp: number) => {
-  b.at(x, TABLE_Y, z).part();
+  b.at(x, TABLE_Y, z);
   b.cylinder(0, 0.25, 0, 1.2, 0.5, { tone: tone(RAMP.steel, BASE + 1) });
   b.cylinder(0, 0.8, 0, 1.2, 0.6, { tone: tone(ramp, BASE) });
   b.cylinder(0, 1.35, 0, 1.2, 0.5, { tone: tone(RAMP.steel, BASE + 1) });
-  b.part();
   b.cylinder(0, 1.64, 0, 1.28, 0.12, { tone: tone(RAMP.steel, BASE + 2) });
   b.cylinder(0, 1.72, 0, 1.02, 0.06, { tone: tone(ramp, BASE + 1) });
 };
@@ -245,7 +233,7 @@ const RAIL = tone(RAMP.iron, BASE);
 
 const standBlock = (b: MeshBuilder, block: Block) => {
   const { h, hx, hz } = block;
-  b.at(block.x, 0, block.z, block.a).part();
+  b.at(block.x, 0, block.z, block.a);
 
   if (block.kind === "wall") {
     b.box(0, h / 2, 0, hx * 2, h, hz * 2, {
@@ -258,7 +246,6 @@ const standBlock = (b: MeshBuilder, block: Block) => {
       },
       tone: RAIL,
     });
-    b.part();
 
     for (const end of [-hx, hx]) {
       b.cylinder(end, (h + 0.2) / 2, 0, hz + 0.18, h + 0.2, { tone: tone(RAMP.red, BASE) });
@@ -286,7 +273,6 @@ const standBlock = (b: MeshBuilder, block: Block) => {
       tone: tone(RAMP.iron, BASE + 1),
     },
   );
-  b.part();
   b.quad([hx, 0, -hz], [0, 0, hz * 2], [0, h, 0], [1, 0, 0], {
     at: (_x, y, z) => (wrap(z + y, 1.2) < 0.6 ? tone(RAMP.hazard, BASE - 1) : -1),
     tone: tone(RAMP.iron, BASE - 1),
@@ -319,12 +305,14 @@ const dress = (b: MeshBuilder, arena: Arena) => {
   b.at(0, 0, 0);
 };
 
+const CHECK = CL * 1.5;
+
 const tileOf = (id: string) => {
   if (id === "ring-road") {
-    return RAMP.frost;
+    return RAMP.navy;
   }
 
-  return id === "twin-decks" ? RAMP.sage : RAMP.tile;
+  return id === "twin-decks" ? RAMP.pine : RAMP.plum;
 };
 
 export class Board {
@@ -370,7 +358,7 @@ export class Board {
 
     const place = { x: 0, y: -drop, yaw: 0, z: 0 };
     stage.draw(this.endsTop, { ...place, mono: flash, ramp: RAMP.hazard });
-    stage.draw(this.endsSides, place);
+    stage.draw(this.endsSides, { ...place, catches: true });
   }
 
   private standBlocks(b: MeshBuilder, rim: boolean) {
@@ -385,7 +373,6 @@ export class Board {
 
   private top(b: MeshBuilder, piece: number) {
     const { map } = this;
-    b.part();
     b.quad(
       [map.x, 0, map.z],
       [0, 0, map.height / map.scale],
@@ -397,7 +384,7 @@ export class Board {
 
   private tileAt(x: number, z: number, late: number, near: Near) {
     const dropping = late <= 0;
-    const ramp = dropping ? RAMP.stone : this.tile;
+    const ramp = dropping ? RAMP.slab : this.tile;
 
     for (const hazard of near.hazards) {
       const lane = laneMark(hazard, x, z);
@@ -424,13 +411,9 @@ export class Board {
       }
     }
 
-    if (wrap(x, CL) < LINE || wrap(z, CL) < LINE) {
-      return tone(ramp, BASE - 1);
-    }
+    const light = (Math.floor(x / CHECK) + Math.floor(z / CHECK)) % 2 === 0;
 
-    const fleck = hash(Math.floor(x * 5), Math.floor(z * 5));
-
-    return tone(ramp, BASE + (dropping ? 0 : 1) - (fleck > 0.996 ? 1 : 0));
+    return tone(ramp, BASE - (light ? 0 : 2));
   }
 
   private texelAt(local: Arena, x: number, z: number, d: number, late: number, near: Near) {
@@ -479,7 +462,7 @@ export class Board {
     const put = (i: number, j: number, picked: number, late: number) => {
       const o = (j * width + i) * 4;
       const ramp = Math.floor(picked / 8);
-      const plain = ramp === this.tile || ramp === RAMP.stone;
+      const plain = ramp === this.tile || ramp === RAMP.slab;
       bytes[o] = ramp;
       bytes[o + 1] = picked % 8;
       bytes[o + 2] = plain ? FLAG.floor : FLAG.floor + FLAG.flat;
@@ -533,7 +516,6 @@ export class Board {
   private floorPits(b: MeshBuilder, rim: boolean) {
     const { arena } = this;
     const whole = { ...arena, def: { ...arena.def, holes: [] } };
-    b.part();
 
     for (const hole of arena.def.holes.filter(
       (each) => edgeDistance(whole, each.x, each.z, true) <= 0 === rim,
@@ -545,7 +527,7 @@ export class Board {
         [0, 0, hz * 2],
         [hx * 2, 0, 0],
         [0, 1, 0],
-        { flags: FLAG.unlit + FLAG.noOutline, tone: tone(RAMP.iron, 0) },
+        { flags: FLAG.unlit, tone: tone(RAMP.desk, 0) },
       );
     }
   }
@@ -553,7 +535,7 @@ export class Board {
   private housePistons(b: MeshBuilder, rim: boolean) {
     for (const hazard of this.arena.def.hazards) {
       if (hazard.kind === "piston" && hazardGone(this.arena, hazard, true) === rim) {
-        b.at(hazard.x, 0, hazard.z, hazard.a).part();
+        b.at(hazard.x, 0, hazard.z, hazard.a);
         b.box(-0.6, 0.2, 0, 4.4, 3.2, 4.4, {
           at: (_x, y, z) => {
             if (Math.abs(Math.abs(z) - 1.9) < 0.12 || y > 1.5) {
@@ -564,12 +546,10 @@ export class Board {
           },
           tone: tone(RAMP.iron, BASE - 1),
         });
-        b.part();
         b.box(-0.6, 1.95, 0, 4.7, 0.3, 4.7, {
           at: (x, _y, z) => (wrap(x + z, 1.2) < 0.6 ? tone(RAMP.iron, BASE - 1) : -1),
           tone: tone(RAMP.hazard, BASE),
         });
-        b.part();
         b.box(1.5, 0.9, 0, 0.5, 1.5, 2.6, { tone: tone(RAMP.black, BASE - 1) });
       }
     }
@@ -579,10 +559,9 @@ export class Board {
 
   private room() {
     const b = new MeshBuilder();
-    b.part();
     b.quad([-260, TABLE_Y, -240], [0, 0, 480], [520, 0, 0], [0, 1, 0], {
-      flags: FLAG.soft + FLAG.noShadow,
-      tone: tone(RAMP.sand, BASE),
+      flags: FLAG.desk + FLAG.noShadow,
+      tone: tone(RAMP.desk, BASE),
     });
     dress(b, this.arena);
 

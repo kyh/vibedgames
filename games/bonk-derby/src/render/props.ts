@@ -30,33 +30,25 @@ const bake = (build: (b: MeshBuilder) => void) => {
 
 const arm = (length: number) =>
   bake((b) => {
-    b.part();
     b.box(0, 0.78, 0, length * 2, 0.7, 1, STRIPES);
 
     for (const end of [-length, length]) {
-      b.part();
       b.cylinder(end, 0.85, 0, 0.78, 1.1, { tone: tone(RAMP.red, BASE) });
       b.cylinder(end, 1.44, 0, 0.5, 0.1, { tone: tone(RAMP.red, BASE + 2) });
     }
 
-    b.part();
     b.cylinder(0, 0.2, 0, 1.5, 0.4, { tone: tone(RAMP.iron, BASE - 1) });
-    b.part();
     b.cylinder(0, 0.85, 0, 1.2, 1.3, { tone: tone(RAMP.iron, BASE + 1) });
-    b.part();
     b.cylinder(0, 1.58, 0, 0.8, 0.18, { tone: tone(RAMP.hazard, BASE + 1) });
     b.cylinder(0, 1.72, 0, 0.28, 0.12, { tone: tone(RAMP.iron, BASE - 1) });
   });
 
 const HEAD = bake((b) => {
-  b.part();
   b.box(0, 0.95, 0, 1.1, 1.7, HEAD_HALF * 2, STRIPES);
-  b.part();
   b.box(0.6, 0.95, 0, 0.14, 1.4, HEAD_HALF * 2 - 0.4, { tone: tone(RAMP.red, BASE) });
 });
 
 const ROD = bake((b) => {
-  b.part();
   b.box(0, 0.9, 0, 1, 0.46, 0.6, {
     at: (x) => (wrap(x, 0.5) < 0.12 ? tone(RAMP.steel, BASE - 2) : -1),
     tone: tone(RAMP.steel, BASE + 1),
@@ -65,29 +57,24 @@ const ROD = bake((b) => {
 
 const popBumper = (r: number) =>
   bake((b) => {
-    b.part();
     b.cylinder(0, 0.14, 0, r * 1.14, 0.28, { tone: tone(RAMP.iron, BASE) });
-    b.part();
     b.cylinder(0, 0.66, 0, r, 0.9, {
       at: (x, _y, z) =>
         wrap(Math.atan2(z, x), Math.PI / 4) < Math.PI / 8 ? tone(RAMP.cream, BASE + 1) : -1,
       tone: tone(RAMP.pink, BASE),
     });
-    b.part();
     b.cylinder(0, 1.18, 0, r * 1.06, 0.16, { tone: tone(RAMP.cream, BASE + 2) });
-    b.part();
     b.cone(0, 1.36, 0, r * 0.7, r * 0.5, 0.22, { tone: tone(RAMP.pink, BASE + 1) });
   });
 
 /** A column of light in whatever colour it is drawn in: something is coming down here. */
 export const BEAM = bake((b) => {
-  b.part();
   b.box(0, 9, 0, 0.7, 18, 0.7, {
-    flags: FLAG.unlit + FLAG.noShadow + FLAG.noOutline,
+    flags: FLAG.unlit + FLAG.noShadow,
     tone: tone(TEAM_RAMP, BASE + 2),
   });
   b.box(0, 9, 0, 0.3, 18, 0.3, {
-    flags: FLAG.unlit + FLAG.noShadow + FLAG.noOutline,
+    flags: FLAG.unlit + FLAG.noShadow,
     tone: tone(TEAM_RAMP, BASE + 3),
   });
 });
@@ -95,26 +82,23 @@ export const BEAM = bake((b) => {
 /** The arrow that hangs over your own car: a plate that faces the camera. */
 export const ARROW = bake((b) => {
   const team = { flags: FLAG.unlit + FLAG.noShadow, tone: tone(TEAM_RAMP, BASE + 2) };
-  b.part();
-  b.patch([-1, 1.9, 0], [1, 1.9, 0], [0, 0, 0], [0, 0, 0], [0, 0, 1], team);
+  b.patch([-0.6, 1.1, 0], [0.6, 1.1, 0], [0, 0, 0], [0, 0, 0], [0, 0, 1], team);
 });
 
 /** The turntable the title shows a car on. */
 export const PODIUM = bake((b) => {
-  b.part();
   b.cylinder(0, 0.2, 0, 4.4, 0.4, { tone: tone(RAMP.iron, BASE - 1) });
-  b.part();
   b.cylinder(0, 0.6, 0, 4, 0.4, {
     at: (x, y, z) => {
       if (y < 0.78) {
-        return wrap(Math.atan2(z, x), Math.PI / 6) < Math.PI / 12 ? tone(RAMP.hazard, BASE) : -1;
+        return wrap(Math.atan2(z, x), Math.PI / 4) < Math.PI / 8 ? tone(RAMP.hazard, BASE) : -1;
       }
 
       const r = Math.hypot(x, z);
 
       return r > 3.5 || (r > 2.2 && r < 2.4) ? tone(RAMP.cream, BASE + 2) : -1;
     },
-    tone: tone(RAMP.tile, BASE),
+    tone: tone(RAMP.slab, BASE + 1),
   });
 });
 
@@ -150,7 +134,6 @@ const mark = (x: number, y: number) => {
 
 const CUBE = bake((b) => {
   const lit = FLAG.unlit;
-  b.part();
   b.box(0, 0.85, 0, 1.5, 1.5, 1.5, {
     at: (x, y, z) => {
       const u = Math.abs(x) > 0.74 ? z : x;
@@ -169,22 +152,16 @@ const CUBE = bake((b) => {
 });
 
 const PUCK = bake((b) => {
-  b.part();
   b.cylinder(0, 0.7, 0, 0.5, 0.34, { tone: tone(TEAM_RAMP, BASE + 1) });
-  b.part();
   b.cylinder(0, 0.9, 0, 0.26, 0.08, { flags: FLAG.unlit, tone: tone(RAMP.cream, 7) });
 });
 
 const missile = (body: number, long: number) =>
   bake((b) => {
-    b.part();
     b.cylinder(0, 0.9, 0, 0.3, long, { tone: tone(RAMP.cream, BASE + 1) }, "x");
-    b.part();
     b.cone(long / 2 + 0.3, 0.9, 0, 0.3, 0.04, 0.6, { tone: tone(body, BASE) }, "x");
-    b.part();
     b.box(-long / 2 + 0.1, 0.9, 0, 0.5, 0.08, 1.1, { tone: tone(body, BASE) });
     b.box(-long / 2 + 0.1, 1.2, 0, 0.5, 0.56, 0.08, { tone: tone(body, BASE) });
-    b.part();
     b.cylinder(
       -long / 2 - 0.1,
       0.9,
@@ -201,13 +178,11 @@ const SEEKER = missile(RAMP.orange, 1);
 
 const mine = (armed: boolean) =>
   bake((b) => {
-    b.part();
     b.cylinder(0, 0.22, 0, 0.95, 0.44, {
       at: (x, _y, z) =>
-        wrap(Math.atan2(z, x), Math.PI / 3) < Math.PI / 6 ? tone(RAMP.hazard, BASE) : -1,
+        wrap(Math.atan2(z, x), Math.PI / 4) < Math.PI / 8 ? tone(RAMP.hazard, BASE) : -1,
       tone: tone(RAMP.iron, BASE - 1),
     });
-    b.part();
     b.cylinder(0, 0.52, 0, 0.42, 0.2, {
       flags: armed ? FLAG.unlit : 0,
       tone: tone(RAMP.red, armed ? BASE + 3 : BASE - 1),
