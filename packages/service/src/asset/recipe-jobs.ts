@@ -1,5 +1,7 @@
+import type { RecipeJobFinal, RecipeJobState } from "@repo/contract/asset/recipe-job-wire";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import type { JsonValue } from "@repo/contract/json";
+import { recipeJobEnded, recipeJobState } from "@repo/contract/asset/recipe-job-wire";
 import {
   fileFields,
   isRecipeName,
@@ -7,7 +9,7 @@ import {
   RECIPES,
 } from "@repo/contract/asset/recipe-schema";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
-import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
+import { runInOrder } from "@repo/contract/run-in-order";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
@@ -26,41 +28,9 @@ import { readBytesBounded } from "../generate/provider-io";
 type RecipeFields = Readonly<Record<string, JsonValue | undefined>>;
 
 const MAX_RUNNING = 2;
-const POLL_MS = 2000;
 const JOB_ID = /^rcp_(?:tools|blender)_[\w-]{8,64}$/u;
 
-const finalOutput = z.object({
-  bytes: z.number(),
-  content_type: z.string(),
-  name: z.string(),
-  url: z.string(),
-});
-
-const finalRecord = z.object({
-  cost_usd: z.number(),
-  error: z.string().optional(),
-  outputs: z.array(finalOutput),
-});
-
-const jobState = z.object({
-  error: z.string().nullable(),
-  final: finalRecord.nullable(),
-  outputs: z.array(z.object({ bytes: z.number(), contentType: z.string(), name: z.string() })),
-  recipe: z.string(),
-  result: z.json().nullable(),
-  seconds: z.number().nullable(),
-  status: z.enum(["queued", "running", "done", "failed"]),
-  userId: z.string(),
-});
-
-type JobState = z.infer<typeof jobState>;
-
-const sleep = async (ms: number) => {
-  // oxlint-disable-next-line promise/avoid-new -- a Worker has no promise-returning timer to await
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-};
+type JobState = RecipeJobState;
 
 const jobsOf = (context: ORPCContext, name: string) => {
   if (!context.mediaJobs) {
@@ -98,10 +68,10 @@ const call = async (jobs: MediaJobs, jobId: string, suffix: string, init?: Reque
   return res;
 };
 
-const readState = async (jobs: MediaJobs, jobId: string) => {
-  const res = await call(jobs, jobId, "");
+const readState = async (jobs: MediaJobs, jobId: string, waitSeconds = 0) => {
+  const res = await call(jobs, jobId, waitSeconds > 0 ? `?wait=${waitSeconds}` : "");
 
-  return jobState.parse(await res.json());
+  return recipeJobState.parse(await res.json());
 };
 
 const filesOf = (name: RecipeName, input: RecipeFields) => {
@@ -148,10 +118,10 @@ const paramsOf = (name: RecipeName, input: RecipeFields) => {
 
 const fileNameOf = (name: string) => name.replaceAll("/", "__").replaceAll(/[^\w.-]/gu, "_");
 
-const recordFinal = async (jobs: MediaJobs, jobId: string, final: JsonValue) => {
+const recordFinal = async (jobs: MediaJobs, jobId: string, final: RecipeJobFinal) => {
   const res = await call(jobs, jobId, "/final", { body: JSON.stringify(final), method: "POST" });
 
-  return jobState.parse(await res.json());
+  return recipeJobState.parse(await res.json());
 };
 
 const keptOutput = async (jobs: MediaJobs, jobId: string, name: string) => {
@@ -213,7 +183,7 @@ const finalize = async (context: ORPCContext, jobId: string, state: JobState) =>
       fileName: fileNameOf(output.name),
     });
 
-    const kept: z.infer<typeof finalOutput> = {
+    const kept: RecipeJobFinal["outputs"][number] = {
       bytes: output.bytes,
       content_type: output.contentType,
       name: output.name,
@@ -264,28 +234,15 @@ const follow = async (context: ORPCContext, jobId: string, waitSeconds: number) 
     throw new ORPCError("NOT_FOUND", { message: `No recipe job ${jobId}.` });
   }
 
-  const deadline = Date.now() + waitSeconds * 1000;
-  let state = await readState(jobs, jobId);
+  const first = await readState(jobs, jobId);
 
-  if (state.userId !== user.id) {
+  if (first.userId !== user.id) {
     throw new ORPCError("NOT_FOUND", { message: `No recipe job ${jobId}.` });
   }
 
-  await repeatWhile(async () => {
-    if (
-      (state.status !== "queued" && state.status !== "running") ||
-      Date.now() + POLL_MS > deadline
-    ) {
-      return false;
-    }
+  let state = recipeJobEnded(first) ? first : await readState(jobs, jobId, waitSeconds);
 
-    await sleep(POLL_MS);
-    state = await readState(jobs, jobId);
-
-    return true;
-  });
-
-  if (state.status === "done" || state.status === "failed") {
+  if (recipeJobEnded(state)) {
     state = await finalize(context, jobId, state);
   }
 

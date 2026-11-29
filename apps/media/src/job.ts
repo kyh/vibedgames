@@ -3,43 +3,25 @@ import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { isRecipeName, MAX_RECIPE_OUTPUT_BYTES, RECIPES } from "@repo/contract/asset/recipe-schema";
+import type { RecipeJobState } from "@repo/contract/asset/recipe-job-wire";
+import {
+  recipeJobEnded,
+  recipeJobFinal,
+  recipeJobOutput,
+  recipeJobStart,
+  recipeJobState,
+  recipeJobWait,
+} from "@repo/contract/asset/recipe-job-wire";
 import { z } from "zod";
 
 import { JobFailureError } from "./job-failure";
 
-const output = z.object({ bytes: z.number(), contentType: z.string(), name: z.string() });
+type JobState = RecipeJobState;
 
-export const jobState = z.object({
-  capSeconds: z.number(),
-  createdAt: z.number(),
-  endedAt: z.number().nullable(),
-  error: z.string().nullable(),
-  final: z.json().nullable(),
-  outputs: z.array(output),
-  recipe: z.string(),
-  result: z.json().nullable(),
-  seconds: z.number().nullable(),
-  status: z.enum(["queued", "running", "done", "failed"]),
-  userId: z.string(),
-});
-
-export type JobState = z.infer<typeof jobState>;
-
-const input = z.object({
-  field: z.string(),
-  key: z.string().optional(),
-  url: z.string(),
-});
-
-export const startBody = z.object({
-  files: z.array(input).max(64),
-  params: z.record(z.string(), z.json()),
-  recipe: z.string(),
-  userId: z.string().min(1),
-});
+type StartBody = z.infer<typeof recipeJobStart>;
 
 const runAnswer = z.object({
-  outputs: z.array(output),
+  outputs: z.array(recipeJobOutput),
   result: z.json(),
   seconds: z.number(),
 });
@@ -89,15 +71,47 @@ export class RecipeJob extends Container {
   override defaultPort = 8080;
   override enableInternet = false;
   override sleepAfter = "15m";
+  private readonly waiters = new Set<() => void>();
 
   private async load() {
     const raw = await this.ctx.storage.get("job");
 
-    return raw === undefined ? null : jobState.parse(raw);
+    return raw === undefined ? null : recipeJobState.parse(raw);
   }
 
   private async save(state: JobState) {
     await this.ctx.storage.put("job", state);
+
+    if (recipeJobEnded(state)) {
+      for (const wake of this.waiters) {
+        wake();
+      }
+
+      this.waiters.clear();
+    }
+  }
+
+  private async untilEnded(seconds: number) {
+    const state = await this.load();
+
+    if (!state || recipeJobEnded(state) || seconds === 0) {
+      return state;
+    }
+
+    // oxlint-disable-next-line promise/avoid-new -- save() wakes the waiter when the job ends, and a timer bounds it
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.waiters.delete(done);
+        resolve();
+      };
+
+      const timer = setTimeout(done, seconds * 1000);
+
+      this.waiters.add(done);
+    });
+
+    return await this.load();
   }
 
   private async update(patch: Partial<JobState>) {
@@ -113,11 +127,11 @@ export class RecipeJob extends Container {
     const out = /^\/jobs\/[^/]+\/out\/(?<name>.+)$/u.exec(url.pathname)?.groups?.name;
 
     if (request.method === "POST" && url.pathname.endsWith("/start")) {
-      return await this.begin(startBody.parse(await request.json()));
+      return await this.begin(recipeJobStart.parse(await request.json()));
     }
 
     if (request.method === "POST" && url.pathname.endsWith("/final")) {
-      const final = z.json().parse(await request.json());
+      const final = recipeJobFinal.parse(await request.json());
       const before = await this.load();
 
       if (!before) {
@@ -140,7 +154,7 @@ export class RecipeJob extends Container {
     }
 
     if (request.method === "GET") {
-      const state = await this.load();
+      const state = await this.untilEnded(recipeJobWait.parse(url.searchParams.get("wait") ?? 0));
 
       return state ? json(state) : json({ error: "no such job" }, 404);
     }
@@ -148,7 +162,7 @@ export class RecipeJob extends Container {
     return json({ error: "not found" }, 404);
   }
 
-  private async begin(body: z.infer<typeof startBody>) {
+  private async begin(body: StartBody) {
     const existing = await this.load();
 
     if (existing) {
@@ -179,7 +193,7 @@ export class RecipeJob extends Container {
     return json(state);
   }
 
-  private async runJob(recipe: RecipeName, body: z.infer<typeof startBody>) {
+  private async runJob(recipe: RecipeName, body: StartBody) {
     const cap = RECIPES[recipe].capSeconds;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -204,7 +218,7 @@ export class RecipeJob extends Container {
     }
   }
 
-  private async execute(recipe: RecipeName, body: z.infer<typeof startBody>) {
+  private async execute(recipe: RecipeName, body: StartBody) {
     await this.startAndWaitForPorts();
     await this.update({ status: "running" });
     const singles: Record<string, string> = {};
@@ -255,7 +269,7 @@ export class RecipeJob extends Container {
     await this.schedule(new Date(Date.now() + KEEP_OUTPUTS_MS), "dropOutputs");
   }
 
-  private async stage(file: z.infer<typeof input>, index: number) {
+  private async stage(file: StartBody["files"][number], index: number) {
     if (!isMediaUrl(file.url)) {
       throw new JobFailureError(`${file.field}: only media-host URLs can be read.`);
     }
@@ -287,7 +301,7 @@ export class RecipeJob extends Container {
     return name;
   }
 
-  private async keepOutput(file: z.infer<typeof output>) {
+  private async keepOutput(file: z.infer<typeof recipeJobOutput>) {
     if (file.bytes > MAX_RECIPE_OUTPUT_BYTES) {
       throw new JobFailureError(
         `${file.name} is ${file.bytes} bytes, over the ${MAX_RECIPE_OUTPUT_BYTES} a recipe returns; ask for less (a lower crf, size or frame count).`,

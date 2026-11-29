@@ -38,6 +38,12 @@ jobs:
       - name: Format
         run: pnpm format
 
+      - name: Blender scripts
+        working-directory: packages/recipes
+        run: |
+          pipx run --spec ruff==0.16.9 ruff check src/blender
+          pipx run --spec ruff==0.16.9 ruff format --check src/blender
+
       - name: Test
         run: pnpm test
 

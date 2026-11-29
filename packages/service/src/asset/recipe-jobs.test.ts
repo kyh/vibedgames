@@ -77,6 +77,9 @@ const routeMedia: (request: UpstreamRequest) => UpstreamReply = (request) => {
   }
 
   return answer({
+    capSeconds: 120,
+    createdAt: 0,
+    endedAt: job.status === "done" || job.status === "failed" ? 1 : null,
     error: job.error,
     final: job.staleRead === true ? null : job.final,
     outputs: job.outputs,
@@ -108,7 +111,7 @@ const contextAs = (userId: string, withMedia = true) => {
           fetch: async (request) => {
             const url = new URL(request.url);
 
-            return await fetch(new Request(`${media.origin}${url.pathname}`, request));
+            return await fetch(new Request(`${media.origin}${url.pathname}${url.search}`, request));
           },
         }
       : undefined,

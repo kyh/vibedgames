@@ -95,6 +95,7 @@ const options: BuildOptions = {
   entryNames: "[name]",
   entryPoints: { index: "src/index.ts" },
   format: "esm",
+  loader: { ".py": "text" },
   logLevel: "info",
   metafile: true,
   outdir: distDir,
