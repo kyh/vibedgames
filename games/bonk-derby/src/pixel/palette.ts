@@ -28,6 +28,8 @@ const SEEDS = [
   ["purple", "#8a58cc"],
   ["pink", "#d9679c"],
   ["chalk", "#a9b8d0"],
+  ["frost", "#cdd8dc"],
+  ["sage", "#d6dcc0"],
 ] as const;
 
 type RampName = (typeof SEEDS)[number][0];
@@ -41,6 +43,7 @@ export const RAMP = {
   chalk: indexOf("chalk"),
   cream: indexOf("cream"),
   cyan: indexOf("cyan"),
+  frost: indexOf("frost"),
   glass: indexOf("glass"),
   green: indexOf("green"),
   hazard: indexOf("hazard"),
@@ -50,6 +53,7 @@ export const RAMP = {
   pink: indexOf("pink"),
   purple: indexOf("purple"),
   red: indexOf("red"),
+  sage: indexOf("sage"),
   sand: indexOf("sand"),
   steel: indexOf("steel"),
   stone: indexOf("stone"),

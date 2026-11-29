@@ -20,12 +20,29 @@ export interface StageView {
 }
 
 /** Where and how one copy of a model stands this frame. */
+export type Basis = readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
+
 export interface Placement {
   x: number;
   y: number;
   z: number;
   /** Heading: turns the model's +x towards +z. */
   yaw: number;
+  /**
+   * Where the model's +x, +y and +z point in the world, as nine numbers: given,
+   * it replaces `yaw`, and `roll` and `pitch` turn the model inside it.
+   */
+  basis?: Basis;
   /** Lean about the model's length, and nose-up tilt. */
   roll?: number;
   pitch?: number;
@@ -55,8 +72,8 @@ export interface BoardMap {
 }
 
 /** The paint and light maps: cells across and down, and cells per world unit. Centred on the origin. */
-export const FLOOR_COLS = 672;
-export const FLOOR_ROWS = 432;
+export const FLOOR_COLS = 960;
+export const FLOOR_ROWS = 624;
 export const FLOOR_CELLS = 6;
 
 /** Art pixels per world unit at the closest zoom. */
@@ -317,7 +334,7 @@ export class PixelStage {
   /** Put one copy of `model` on stage for this frame. */
   draw(model: THREE.BufferGeometry, place: Placement) {
     const mesh = this.take(model);
-    const { yaw } = place;
+    const { basis, yaw } = place;
     const roll = place.roll ?? 0;
     const pitch = place.pitch ?? 0;
     const cy = Math.cos(yaw);
@@ -328,18 +345,19 @@ export class PixelStage {
     const sp = Math.sin(pitch);
     const wide = place.scale ?? 1;
     const high = wide * (place.squash ?? 1);
+    const [xx, xy, xz, yx, yy, yz, zx, zy, zz] = basis ?? [cy, 0, sy, 0, 1, 0, -sy, 0, cy];
     mesh.matrix.set(
-      cy * cp * wide,
-      (-cy * sp * cr - sy * sr) * high,
-      (cy * sp * sr - sy * cr) * wide,
+      (xx * cp + yx * sp) * wide,
+      (-xx * sp * cr + yx * cp * cr + zx * sr) * high,
+      (xx * sp * sr - yx * cp * sr + zx * cr) * wide,
       place.x,
-      sp * wide,
-      cp * cr * high,
-      -cp * sr * wide,
+      (xy * cp + yy * sp) * wide,
+      (-xy * sp * cr + yy * cp * cr + zy * sr) * high,
+      (xy * sp * sr - yy * cp * sr + zy * cr) * wide,
       place.y,
-      sy * cp * wide,
-      (-sy * sp * cr + cy * sr) * high,
-      (sy * sp * sr + cy * cr) * wide,
+      (xz * cp + yz * sp) * wide,
+      (-xz * sp * cr + yz * cp * cr + zz * sr) * high,
+      (xz * sp * sr - yz * cp * sr + zz * cr) * wide,
       place.z,
       0,
       0,

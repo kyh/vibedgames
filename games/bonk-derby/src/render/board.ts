@@ -3,19 +3,22 @@ import type * as THREE from "three";
 import { MeshBuilder, FLAG, TEXTURED } from "../pixel/mesh-builder";
 import { BASE, RAMP, tone } from "../pixel/palette";
 import type { BoardMap, PixelStage } from "../pixel/stage";
-import { CL, edgeDistance, holeDistance } from "../sim/arena";
-import type { Arena, HazardDef } from "../sim/arena";
+import { CL, DESK_Y, edgeDistance, holeDistance, narrowed } from "../sim/arena";
+import type { Arena, Block, HazardDef } from "../sim/arena";
 import { hazardGone } from "../sim/hazards";
 
 const TEXELS = 16;
 const MARGIN = 0.5;
 
 /** The desk the board stands on: how far a car falls before it is gone. */
-export const TABLE_Y = -4.5;
+export const TABLE_Y = DESK_Y;
 const BORDER = 0.95;
 
 const LINE = 0.16;
 const CELL = 0.2;
+const COARSE = 8;
+const BLOCK = 8;
+const BLOCK_REACH = (BLOCK / TEXELS) * 0.75;
 
 const CORE = 1;
 const END = 2;
@@ -49,10 +52,23 @@ const laneMark = (hazard: HazardDef, x: number, z: number) => {
   return wrap(along - across * 0.75, 2.4) < 0.55 && across < 1.45 ? 2 : 0;
 };
 
+const markReach = (hazard: HazardDef) => {
+  if (hazard.kind === "piston") {
+    return hazard.reach + 4;
+  }
+
+  return hazard.kind === "sweeper" ? hazard.length + 1 : 0;
+};
+
+interface Near {
+  hazards: readonly HazardDef[];
+  pads: readonly (readonly [number, number])[];
+}
+
 const ringMark = (x: number, z: number, cx: number, cz: number, r: number, width: number) =>
   Math.abs(Math.hypot(x - cx, z - cz) - r) < width;
 
-type Field = (x: number, z: number) => number;
+type Field = (arena: Arena, x: number, z: number) => number;
 
 const cross = (x0: number, z0: number, f0: number, x1: number, z1: number, f1: number) => {
   const t = f0 / (f0 - f1);
@@ -60,11 +76,47 @@ const cross = (x0: number, z0: number, f0: number, x1: number, z1: number, f1: n
   return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t] as const;
 };
 
-const contour = (field: Field, halfX: number, halfZ: number) => {
+const stepsOf = (half: number) => {
+  const out: number[] = [];
+
+  for (let v = -half - CELL; v < half + CELL; v += CELL) {
+    out.push(v);
+  }
+
+  return out;
+};
+
+const contour = (arena: Arena, over: Field) => {
+  const { halfX, halfZ } = arena;
   const runs: { ax: number; az: number; bx: number; bz: number; nx: number; nz: number }[] = [];
 
-  for (let z = -halfZ - CELL; z < halfZ + CELL; z += CELL) {
-    for (let x = -halfX - CELL; x < halfX + CELL; x += CELL) {
+  const xs = stepsOf(halfX);
+  const zs = stepsOf(halfZ);
+  const reach = CELL * COARSE;
+
+  const live = (i: number, j: number) => {
+    const cx = (xs[i] ?? 0) + reach / 2;
+    const cz = (zs[j] ?? 0) + reach / 2;
+
+    return i % COARSE === 0 && Math.abs(over(arena, cx, cz)) < reach
+      ? narrowed(arena, cx, cz, reach)
+      : null;
+  };
+
+  const rows = zs.map((_z, j) => (j % COARSE === 0 ? xs.map((_x, i) => live(i, j)) : []));
+
+  for (const [j, z] of zs.entries()) {
+    const row = rows[j - (j % COARSE)] ?? [];
+
+    for (const [i, x] of xs.entries()) {
+      const local = row[i - (i % COARSE)];
+
+      if (!local) {
+        continue;
+      }
+
+      const field = (px: number, pz: number) => over(local, px, pz);
+
       const f = [field(x, z), field(x + CELL, z), field(x + CELL, z + CELL), field(x, z + CELL)];
 
       const corners = [
@@ -76,21 +128,21 @@ const contour = (field: Field, halfX: number, halfZ: number) => {
 
       const cuts: (readonly [number, number])[] = [];
 
-      for (let i = 0; i < 4; i += 1) {
-        const j = (i + 1) % 4;
-        const fi = f[i] ?? 0;
-        const fj = f[j] ?? 0;
-        const [xi, zi] = corners[i] ?? [0, 0];
-        const [xj, zj] = corners[j] ?? [0, 0];
+      for (let k = 0; k < 4; k += 1) {
+        const n = (k + 1) % 4;
+        const fi = f[k] ?? 0;
+        const fj = f[n] ?? 0;
+        const [xi, zi] = corners[k] ?? [0, 0];
+        const [xj, zj] = corners[n] ?? [0, 0];
 
         if (fi > 0 !== fj > 0) {
           cuts.push(cross(xi, zi, fi, xj, zj, fj));
         }
       }
 
-      for (let i = 0; i + 1 < cuts.length; i += 2) {
-        const [ax, az] = cuts[i] ?? [0, 0];
-        const [bx, bz] = cuts[i + 1] ?? [0, 0];
+      for (let k = 0; k + 1 < cuts.length; k += 2) {
+        const [ax, az] = cuts[k] ?? [0, 0];
+        const [bx, bz] = cuts[k + 1] ?? [0, 0];
         const mx = (ax + bx) / 2;
         const mz = (az + bz) / 2;
         const gx = field(mx + 0.3, mz) - field(mx - 0.3, mz);
@@ -113,10 +165,10 @@ const BANDS = [
   { from: 3.44, step: BASE - 2, to: -TABLE_Y },
 ] as const;
 
-const wall = (b: MeshBuilder, field: Field, halfX: number, halfZ: number) => {
+const wall = (b: MeshBuilder, arena: Arena, over: Field) => {
   b.part();
 
-  for (const run of contour(field, halfX, halfZ)) {
+  for (const run of contour(arena, over)) {
     for (const band of BANDS) {
       b.quad(
         [run.ax, -band.from, run.az],
@@ -189,6 +241,64 @@ const pot = (b: MeshBuilder, x: number, z: number, ramp: number) => {
   b.cylinder(0, 1.72, 0, 1.02, 0.06, { tone: tone(ramp, BASE + 1) });
 };
 
+const RAIL = tone(RAMP.iron, BASE);
+
+const standBlock = (b: MeshBuilder, block: Block) => {
+  const { h, hx, hz } = block;
+  b.at(block.x, 0, block.z, block.a).part();
+
+  if (block.kind === "wall") {
+    b.box(0, h / 2, 0, hx * 2, h, hz * 2, {
+      at: (x, y) => {
+        if (y > h - 0.16) {
+          return tone(RAMP.cream, BASE + 2);
+        }
+
+        return wrap(x + y, 1.5) < 0.75 ? tone(RAMP.hazard, BASE) : -1;
+      },
+      tone: RAIL,
+    });
+    b.part();
+
+    for (const end of [-hx, hx]) {
+      b.cylinder(end, (h + 0.2) / 2, 0, hz + 0.18, h + 0.2, { tone: tone(RAMP.red, BASE) });
+    }
+
+    return;
+  }
+
+  const slope = Math.hypot(h, hx * 2);
+  b.patch(
+    [-hx, 0.03, -hz],
+    [-hx, 0.03, hz],
+    [hx, h, hz],
+    [hx, h, -hz],
+    [-h / slope, (hx * 2) / slope, 0],
+    {
+      at: (x, _y, z) => {
+        if (Math.abs(z) > hz - 0.3) {
+          return tone(RAMP.cream, BASE + 2);
+        }
+
+        return wrap(x - Math.abs(z) * 0.7, 1.7) < 0.6 ? tone(RAMP.hazard, BASE + 1) : -1;
+      },
+      flags: FLAG.flat,
+      tone: tone(RAMP.iron, BASE + 1),
+    },
+  );
+  b.part();
+  b.quad([hx, 0, -hz], [0, 0, hz * 2], [0, h, 0], [1, 0, 0], {
+    at: (_x, y, z) => (wrap(z + y, 1.2) < 0.6 ? tone(RAMP.hazard, BASE - 1) : -1),
+    tone: tone(RAMP.iron, BASE - 1),
+  });
+
+  for (const side of [-hz, hz]) {
+    b.patch([-hx, 0, side], [hx, 0, side], [hx, h, side], [hx, h, side], [0, 0, Math.sign(side)], {
+      tone: tone(RAMP.iron, BASE - (side > 0 ? 0 : 2)),
+    });
+  }
+};
+
 const dress = (b: MeshBuilder, arena: Arena) => {
   const x = arena.halfX;
   const z = arena.halfZ;
@@ -209,6 +319,14 @@ const dress = (b: MeshBuilder, arena: Arena) => {
   b.at(0, 0, 0);
 };
 
+const tileOf = (id: string) => {
+  if (id === "ring-road") {
+    return RAMP.frost;
+  }
+
+  return id === "twin-decks" ? RAMP.sage : RAMP.tile;
+};
+
 export class Board {
   /** Everything that stays put. */
   readonly solids: THREE.BufferGeometry[];
@@ -217,28 +335,29 @@ export class Board {
   private readonly endsSides: THREE.BufferGeometry;
   private readonly arena: Arena;
   private readonly pads: readonly (readonly [number, number])[];
+  private readonly tile: number;
 
   constructor(arena: Arena) {
     this.arena = arena;
     this.pads = arena.def.pads;
+    this.tile = tileOf(arena.def.id);
     this.map = this.paint();
-    const { halfX, halfZ } = arena;
     const core = new MeshBuilder();
     this.top(core, CORE);
-    wall(core, (x, z) => edgeDistance(arena, x, z, true), halfX, halfZ);
+    wall(core, arena, (local, x, z) => edgeDistance(local, x, z, true));
+    this.floorPits(core, false);
     this.housePistons(core, false);
+    this.standBlocks(core, false);
     const ends = new MeshBuilder();
     this.top(ends, END);
     this.endsTop = ends.build();
     const sides = new MeshBuilder();
-    wall(
-      sides,
-      (x, z) => Math.min(edgeDistance(arena, x, z), -edgeDistance(arena, x, z, true)),
-      halfX,
-      halfZ,
+    wall(sides, arena, (local, x, z) =>
+      Math.min(edgeDistance(local, x, z), -edgeDistance(local, x, z, true)),
     );
-    this.floorPits(sides);
+    this.floorPits(sides, true);
     this.housePistons(sides, true);
+    this.standBlocks(sides, true);
     this.endsSides = sides.build();
     this.solids = [core.build(), this.room()];
   }
@@ -254,6 +373,16 @@ export class Board {
     stage.draw(this.endsSides, place);
   }
 
+  private standBlocks(b: MeshBuilder, rim: boolean) {
+    for (const block of this.arena.def.blocks) {
+      if (edgeDistance(this.arena, block.x, block.z, true) <= 0 === rim) {
+        standBlock(b, block);
+      }
+    }
+
+    b.at(0, 0, 0);
+  }
+
   private top(b: MeshBuilder, piece: number) {
     const { map } = this;
     b.part();
@@ -266,12 +395,11 @@ export class Board {
     );
   }
 
-  private tileAt(x: number, z: number, late: number) {
-    const { arena } = this;
+  private tileAt(x: number, z: number, late: number, near: Near) {
     const dropping = late <= 0;
-    const ramp = dropping ? RAMP.stone : RAMP.tile;
+    const ramp = dropping ? RAMP.stone : this.tile;
 
-    for (const hazard of arena.def.hazards) {
+    for (const hazard of near.hazards) {
       const lane = laneMark(hazard, x, z);
 
       if (lane > 0) {
@@ -286,7 +414,7 @@ export class Board {
       }
     }
 
-    for (const [px, pz] of this.pads) {
+    for (const [px, pz] of near.pads) {
       const ax = Math.abs(x - px);
       const az = Math.abs(z - pz);
       const corner = Math.max(ax, az) < 2 && Math.max(ax, az) > 1.78 && Math.min(ax, az) > 1;
@@ -305,13 +433,13 @@ export class Board {
     return tone(ramp, BASE + (dropping ? 0 : 1) - (fleck > 0.996 ? 1 : 0));
   }
 
-  private texelAt(x: number, z: number, d: number, late: number) {
+  private texelAt(local: Arena, x: number, z: number, d: number, late: number, near: Near) {
     if (d < LINE) {
       return tone(RAMP.cream, BASE + 2);
     }
 
     if (d < BORDER) {
-      if (holeDistance(this.arena, x, z) > d + 0.01) {
+      if (holeDistance(local, x, z) > d + 0.01) {
         return tone(RAMP.iron, d < BORDER - 0.2 ? BASE + 1 : BASE - 1);
       }
 
@@ -326,7 +454,18 @@ export class Board {
       return wrap(x + z, 1.6) < 0.8 ? tone(RAMP.red, BASE) : tone(RAMP.cream, BASE + 1);
     }
 
-    return this.tileAt(x, z, late);
+    return this.tileAt(x, z, late, near);
+  }
+
+  private nearTo(x: number, z: number) {
+    const { arena } = this;
+
+    return {
+      hazards: arena.def.hazards.filter(
+        (hazard) => Math.hypot(hazard.x - x, hazard.z - z) < markReach(hazard) + BLOCK_REACH,
+      ),
+      pads: this.pads.filter(([px, pz]) => Math.hypot(px - x, pz - z) < 2.9 + BLOCK_REACH),
+    } satisfies Near;
   }
 
   private paint() {
@@ -337,22 +476,53 @@ export class Board {
     const height = Math.ceil((arena.halfZ + MARGIN) * 2 * TEXELS);
     const bytes = new Uint8Array(width * height * 4);
 
-    for (let j = 0; j < height; j += 1) {
-      for (let i = 0; i < width; i += 1) {
-        const x = x0 + (i + 0.5) / TEXELS;
-        const z = z0 + (j + 0.5) / TEXELS;
-        const d = edgeDistance(arena, x, z);
+    const put = (i: number, j: number, picked: number, late: number) => {
+      const o = (j * width + i) * 4;
+      const ramp = Math.floor(picked / 8);
+      const plain = ramp === this.tile || ramp === RAMP.stone;
+      bytes[o] = ramp;
+      bytes[o + 1] = picked % 8;
+      bytes[o + 2] = plain ? FLAG.floor : FLAG.floor + FLAG.flat;
+      bytes[o + 3] = late > 0 ? CORE : END;
+    };
 
-        if (d > 0) {
-          const late = edgeDistance(arena, x, z, true);
-          const picked = this.texelAt(x, z, d, late);
-          const o = (j * width + i) * 4;
-          const ramp = Math.floor(picked / 8);
-          const plain = ramp === RAMP.tile || ramp === RAMP.stone;
-          bytes[o] = ramp;
-          bytes[o + 1] = picked % 8;
-          bytes[o + 2] = plain ? FLAG.floor : FLAG.floor + FLAG.flat;
-          bytes[o + 3] = late > 0 ? CORE : END;
+    const texel = (local: Arena, i: number, j: number, near: Near) => {
+      const x = x0 + (i + 0.5) / TEXELS;
+      const z = z0 + (j + 0.5) / TEXELS;
+      const d = edgeDistance(local, x, z);
+
+      if (d > 0) {
+        const late = edgeDistance(local, x, z, true);
+        put(i, j, this.texelAt(local, x, z, d, late, near), late);
+      }
+    };
+
+    const plain = (i: number, j: number, late: number, near: Near) => {
+      put(i, j, this.tileAt(x0 + (i + 0.5) / TEXELS, z0 + (j + 0.5) / TEXELS, late, near), late);
+    };
+
+    for (let j0 = 0; j0 < height; j0 += BLOCK) {
+      for (let i0 = 0; i0 < width; i0 += BLOCK) {
+        const cx = x0 + (i0 + BLOCK / 2) / TEXELS;
+        const cz = z0 + (j0 + BLOCK / 2) / TEXELS;
+        const d = edgeDistance(arena, cx, cz);
+
+        if (d > -BLOCK_REACH) {
+          const late = edgeDistance(arena, cx, cz, true);
+          const clear = d > BORDER + LINE + BLOCK_REACH;
+          const inner = clear && (late > 0.36 + BLOCK_REACH || late < -BLOCK_REACH);
+          const near = this.nearTo(cx, cz);
+          const local = inner ? arena : narrowed(arena, cx, cz, BLOCK_REACH);
+
+          for (let j = j0; j < Math.min(height, j0 + BLOCK); j += 1) {
+            for (let i = i0; i < Math.min(width, i0 + BLOCK); i += 1) {
+              if (inner) {
+                plain(i, j, late, near);
+              } else {
+                texel(local, i, j, near);
+              }
+            }
+          }
         }
       }
     }
@@ -360,10 +530,14 @@ export class Board {
     return { bytes, height, scale: TEXELS, width, x: x0, z: z0 } satisfies BoardMap;
   }
 
-  private floorPits(b: MeshBuilder) {
+  private floorPits(b: MeshBuilder, rim: boolean) {
+    const { arena } = this;
+    const whole = { ...arena, def: { ...arena.def, holes: [] } };
     b.part();
 
-    for (const hole of this.arena.def.holes) {
+    for (const hole of arena.def.holes.filter(
+      (each) => edgeDistance(whole, each.x, each.z, true) <= 0 === rim,
+    )) {
       const hx = hole.kind === "box" ? hole.hx : hole.r;
       const hz = hole.kind === "box" ? hole.hz : hole.r;
       b.quad(

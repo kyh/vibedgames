@@ -284,15 +284,28 @@ const modelFor = (hazard: HazardDef) => {
 
 /** The toys on the board: the sweeper, the pop bumpers and the pistons. */
 export class Props {
-  private readonly props: Prop[];
+  private props: Prop[] = [];
+  private readonly sets = new Map<string, Prop[]>();
 
   constructor(arena: Arena) {
-    this.props = arena.def.hazards.map((hazard) => ({
-      hazard,
-      model: modelFor(hazard),
-      rim: hazardGone(arena, hazard, true),
-      sinceRung: 9,
-    }));
+    this.reset(arena);
+  }
+
+  /** A different board: its toys replace the last one's. */
+  reset(arena: Arena) {
+    let set = this.sets.get(arena.def.id);
+
+    if (!set) {
+      set = arena.def.hazards.map((hazard) => ({
+        hazard,
+        model: modelFor(hazard),
+        rim: hazardGone(arena, hazard, true),
+        sinceRung: 9,
+      }));
+      this.sets.set(arena.def.id, set);
+    }
+
+    this.props = set;
   }
 
   /** A pop bumper near (x, z) was hit: it squashes and rings. */

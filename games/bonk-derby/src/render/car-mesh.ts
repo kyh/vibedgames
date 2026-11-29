@@ -3,9 +3,10 @@ import type * as THREE from "three";
 import { FLAG, MeshBuilder } from "../pixel/mesh-builder";
 import type { Coat } from "../pixel/mesh-builder";
 import { BASE, RAMP, TEAM_RAMP, tone } from "../pixel/palette";
-import type { PixelStage, Placement } from "../pixel/stage";
+import type { Basis, PixelStage, Placement } from "../pixel/stage";
 import { KINDS, SCOOP_REACH } from "../sim/kinds";
 import type { CarKind } from "../sim/kinds";
+import { RIDE } from "../sim/vehicle";
 
 /** What a car looks like this frame. */
 export interface CarLook {
@@ -13,25 +14,20 @@ export interface CarLook {
   y: number;
   z: number;
   heading: number;
-  /** -1 … 1: leans the body into the turn. */
-  steer: number;
+  /** The chassis rotation as the physics has it: x, y, z, w. */
+  q: readonly [number, number, number, number];
   /** Where its attack is, as `swingAt` gives it. */
   swing: number;
   /** The attack is armed and will go off on the next press. */
   ready: boolean;
   /** Drawn this many times its usual size. */
   size: number;
-  /** Radians of tumble, about the car's length and across it. */
-  roll: number;
-  pitch: number;
   /** Seconds left of flashing pale after a hit. */
   flash: number;
   /** Just dropped in: drawn see-through. */
   ghost: boolean;
   /** Inside a shield. */
   shield: boolean;
-  /** Sliding on oil: it spins as it goes. */
-  slipping: boolean;
   boosting: boolean;
   /** Over the board: its shadow has somewhere to land. */
   grounded: boolean;
@@ -397,10 +393,32 @@ const SHADOW_SLIP = 0.35;
 const snapYaw = (yaw: number) =>
   (Math.round((yaw / (Math.PI * 2)) * YAW_STEPS) / YAW_STEPS) * Math.PI * 2;
 
+const basisOf: (q: CarLook["q"]) => Basis = ([x, y, z, w]) => {
+  const fx = 2 * (x * z + w * y);
+  const fy = 2 * (y * z - w * x);
+  const fz = 1 - 2 * (x * x + y * y);
+  const ux = 2 * (x * y - w * z);
+  const uy = 1 - 2 * (x * x + z * z);
+  const uz = 2 * (y * z + w * x);
+  const rx = -(1 - 2 * (y * y + z * z));
+  const ry = -2 * (x * y + w * z);
+  const rz = -2 * (x * z - w * y);
+  const flat = Math.hypot(fx, fz);
+  const yaw = Math.atan2(fz, fx);
+  const turn = flat > 0.5 ? snapYaw(yaw) - yaw : 0;
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  const spin = (ax: number, az: number) => [ax * c - az * s, ax * s + az * c] as const;
+  const [fx2, fz2] = spin(fx, fz);
+  const [ux2, uz2] = spin(ux, uz);
+  const [rx2, rz2] = spin(rx, rz);
+
+  return [fx2, fy, fz2, ux2, uy, uz2, rx2, ry, rz2];
+};
+
 export class CarMesh {
   readonly kind: CarKind;
   private look: CarLook | null = null;
-  private lean = 0;
   private squash = 0;
   private size = 1;
   private age = 0;
@@ -417,7 +435,6 @@ export class CarMesh {
   update(look: CarLook, dt: number) {
     this.look = look;
     this.age += dt;
-    this.lean += (look.steer * 0.1 - this.lean) * Math.min(1, dt * 10);
     this.squash = Math.max(0, this.squash - dt * 5);
     this.size += (look.size - this.size) * Math.min(1, dt * 9);
   }
@@ -432,29 +449,28 @@ export class CarMesh {
 
     const { attack } = KINDS[kind];
     const swing = Math.max(0, look.swing);
-    const whirl = attack === "spin" ? swing * Math.PI * 4 : 0;
-    const yaw = snapYaw(look.heading + whirl + (look.slipping ? this.age * 13 : 0));
-    const cos = Math.cos(yaw);
-    const sin = Math.sin(yaw);
+    const basis = basisOf(look.q);
+    const cos = Math.cos(look.heading);
+    const sin = Math.sin(look.heading);
     const lifted = Math.max(0, look.y);
     const size = this.size * DRAWN * (1 + Math.min(lifted, 4.5) * 0.07);
     this.shade(stage, look, cos, sin, lifted);
     const lit = look.flash > 0 && Math.floor(look.flash * 30) % 2 === 0;
     const flat = attack === "slam" ? swing * 0.3 : 0;
-    const kick = attack === "shot" ? swing * 0.12 : 0;
+    const ride = RIDE * this.size;
 
     const place: Placement = {
       aloft: look.y > 1.8 || look.ghost,
-      pitch: look.pitch + (look.boosting ? 0.06 : 0) + kick,
+      basis,
+      pitch: attack === "shot" ? swing * 0.12 : 0,
       ramp: lit ? RAMP.cream : ramp,
-      roll: look.roll + this.lean,
       scale: size,
       sheer: look.ghost && Math.floor(this.age * 10) % 2 === 0,
       squash: TALL * (1 - Math.sin(this.squash * Math.PI) * 0.22 - flat),
-      x: look.x,
-      y: look.y + 0.05,
-      yaw,
-      z: look.z,
+      x: look.x - basis[3] * ride,
+      y: look.y + ride - basis[4] * ride + 0.05,
+      yaw: 0,
+      z: look.z - basis[5] * ride,
     };
 
     stage.draw(BODIES[kind], place);
@@ -464,8 +480,8 @@ export class CarMesh {
         stage.draw(BODIES[kind], {
           ...place,
           sheer: true,
-          x: look.x - cos * back * swing,
-          z: look.z - sin * back * swing,
+          x: place.x - cos * back * swing,
+          z: place.z - sin * back * swing,
         });
       }
     }
@@ -507,9 +523,13 @@ export class CarMesh {
   private gear(stage: PixelStage, look: CarLook, place: Placement, size: number) {
     const { kind } = this;
     const { attack } = KINDS[kind];
-    const cos = Math.cos(place.yaw);
-    const sin = Math.sin(place.yaw);
-    const at = (along: number) => ({ x: look.x + cos * along, z: look.z + sin * along });
+    const [fx, fy, fz, ux, uy, uz] = place.basis ?? [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+    const at = (along: number, up = 0) => ({
+      x: place.x + fx * along + ux * up,
+      y: place.y + fy * along + uy * up,
+      z: place.z + fz * along + uz * up,
+    });
 
     if (attack === "punch") {
       for (let k = 0.4; k < look.swing; k += 0.5) {
@@ -524,9 +544,8 @@ export class CarMesh {
       const up = Math.min(1, Math.max(0, look.swing) / SCOOP_REACH);
       stage.draw(look.ready ? BLADE.armed : BLADE.spent, {
         ...place,
-        ...at((1.36 + up * 0.5) * size),
+        ...at((1.36 + up * 0.5) * size, up * 0.7 * size),
         pitch: (place.pitch ?? 0) + up * 0.9,
-        y: place.y + up * 0.7 * size,
       });
     }
 
@@ -535,8 +554,7 @@ export class CarMesh {
     if (beacon && look.ready) {
       stage.draw(BEACON, {
         ...place,
-        ...at(beacon[0] * size),
-        y: place.y + beacon[1] * size * (place.squash ?? 1),
+        ...at(beacon[0] * size, beacon[1] * size * (place.squash ?? 1)),
       });
     }
   }

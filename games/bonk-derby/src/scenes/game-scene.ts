@@ -9,11 +9,11 @@ import { encodeHit, readHit } from "../net/blow";
 import {
   RemoteTrack,
   adoptCar,
-  drawnOf,
   encodeCar,
   ghostOf,
   readPose,
   shotOf,
+  swingOf,
   viewOf,
 } from "../net/pose";
 import type { CarView, PoseReport, ShotRow } from "../net/pose";
@@ -56,17 +56,17 @@ import {
   SAFE_SECONDS,
   SEND_HZ,
   SHRINK_MS,
+  THROW_SCALE,
   STEP,
   SWEEPER_THROW,
 } from "../shared/constants";
-import { arenaFor, edgeDistance } from "../sim/arena";
+import { arenaFor, edgeDistance, onBoard } from "../sim/arena";
 import type { Arena } from "../sim/arena";
 import { botInput, makeBrain, makeDirector, releaseBot } from "../sim/bot";
 import type { BotBrain, BotView } from "../sim/bot";
 import {
   attackReady,
   clash,
-  flightOf,
   gridCar,
   launchOf,
   makeCar,
@@ -76,7 +76,7 @@ import {
 } from "../sim/car";
 import type { Car, CarInput, CarMode, Hit, HitHow } from "../sim/car";
 import { cubesAt } from "../sim/cubes";
-import { deliver, makeField } from "../sim/field";
+import { deliver, makeField, moveField } from "../sim/field";
 import type { Field, FieldEvent } from "../sim/field";
 import { hazardGone, hazardThreat, pistonAt, shrinkAt } from "../sim/hazards";
 import { CAR_KINDS, KINDS } from "../sim/kinds";
@@ -97,6 +97,7 @@ import {
 } from "../sim/specials";
 import type { ModKind, SpecialKind } from "../sim/specials";
 import { grant, reward, stepField } from "../sim/step";
+import { headingQuat } from "../sim/vehicle";
 import { Effects } from "./effects";
 
 type Who = "me" | "bot" | "human";
@@ -135,10 +136,8 @@ interface Racer {
   air: boolean;
   attackT: number;
   flash: number;
-  tumble: number;
   smokeT: number;
   swing: number;
-  steer: number;
   x: number;
   z: number;
   predicted: Predicted | null;
@@ -189,6 +188,7 @@ export interface GameDiagnostics {
   car: string;
 }
 
+const BOARD_WARM_MS = 1500;
 const FRESH_START = "fresh-start";
 const HIT_EVENT = "hit";
 const CLASH_EVENT = "clash";
@@ -198,7 +198,8 @@ const MIN_ZOOM = 9;
 const PITCH = (50 * Math.PI) / 180;
 const EYE_DISTANCE = 200;
 const NORTH = -Math.PI / 2;
-const CAM_TURN = 7;
+const CAM_TURN = 5;
+const CAM_SPIN = 4.2;
 const TRAIL_EVERY = 0.03;
 const CAM_LEAD = 5;
 const SHOW_SCALE = 1.7;
@@ -344,8 +345,9 @@ export class GameScene {
   private readonly stage: PixelStage;
   private readonly lights = new LightMap();
   private readonly glow = new GlowGrid();
-  private readonly arena: Arena = arenaFor(0);
-  private readonly board: Board;
+  private arena: Arena = arenaFor(0);
+  private board: Board;
+  private readonly boards = new Map<string, Board>();
   private readonly props: Props;
   private readonly fx: Effects;
   private readonly field: Field;
@@ -389,6 +391,7 @@ export class GameScene {
   private lastNow = 0;
   private clock = 0;
   private frame = 0;
+  private readonly floorAt = (x: number, z: number) => onBoard(this.arena, x, z, this.dropped);
   private acc = 0;
   private yaw = NORTH;
   private attackQueued = false;
@@ -397,6 +400,7 @@ export class GameScene {
   private lastHostId: string | null = null;
   private lastStatus = "";
   private lastCount = "";
+  private roundTitle = "";
   private lastTick = 0;
   private warned = false;
   private taught = false;
@@ -419,7 +423,7 @@ export class GameScene {
     this.input = input;
     this.hud = hud;
     this.stage = new PixelStage(renderer, shadows, this.lights.bytes);
-    this.board = new Board(this.arena);
+    this.board = this.boardFor(this.arena);
     this.props = new Props(this.arena);
     this.fx = new Effects(this.stage, hud, this.lights, this.props);
     this.field = makeField(this.arena);
@@ -448,7 +452,7 @@ export class GameScene {
     this.kind = kind;
     this.colour = ((colour % CAR_RAMPS.length) + CAR_RAMPS.length) % CAR_RAMPS.length;
     this.wearing = this.colour;
-    this.input.setTint(rampCss(rampOf(this.colour), BASE + 1));
+    this.hud.setTint(rampCss(rampOf(this.colour), BASE + 1));
   }
 
   /** Off the title and onto the board. */
@@ -462,7 +466,6 @@ export class GameScene {
     this.firstRound = this.state.round - (others ? 1 : 0);
     this.hud.showTitle(false);
     this.hud.showHud(true);
-    this.input.setTouchVisible(true);
     setWorldLevel(1);
     notifyGameStarted();
     const car = makeCar(this.myKey(), false, this.kind);
@@ -491,7 +494,6 @@ export class GameScene {
     this.hud.showHud(false);
     this.hud.showTitle(true);
     this.hud.setTags([]);
-    this.input.setTouchVisible(false);
     this.input.clear();
     setWorldLevel(0.25);
     idleAudio();
@@ -558,6 +560,26 @@ export class GameScene {
 
     if (name === "sun" || name === "sun-off") {
       this.stage.setSun(name === "sun");
+
+      return true;
+    }
+
+    if (name === "next-map") {
+      this.restart();
+
+      return this.client.isHost;
+    }
+
+    if (name === "hurt" && this.me) {
+      this.me.damage = 87;
+
+      return true;
+    }
+
+    const struck = this.racers.get(this.myKey());
+
+    if (name === "bonk" && struck) {
+      this.impact(struck, "punch", "", 9, Math.cos(struck.view.a + 2), Math.sin(struck.view.a + 2));
 
       return true;
     }
@@ -744,12 +766,12 @@ export class GameScene {
 
     if (me && this.lastNow > 0 && now - this.lastNow > AWAY_MS) {
       Object.assign(me, {
-        kx: 0,
-        kz: 0,
         lockAny: 0,
         stagger: 0,
         vx: 0,
+        vy: 0,
         vz: 0,
+        warp: true,
       } satisfies Partial<Car>);
     }
 
@@ -844,9 +866,36 @@ export class GameScene {
     this.lastStatus = status;
   }
 
+  private boardFor(arena: Arena) {
+    let board = this.boards.get(arena.def.id);
+
+    if (!board) {
+      board = new Board(arena);
+      this.boards.set(arena.def.id, board);
+    }
+
+    return board;
+  }
+
+  private useArena(round: number) {
+    const next = arenaFor(Math.max(0, round - 1));
+
+    if (next.def.id === this.arena.def.id) {
+      return;
+    }
+
+    this.arena = next;
+    this.board = this.boardFor(next);
+    this.props.reset(next);
+    moveField(this.field, next);
+    this.stage.setWorld(this.board.solids);
+    this.stage.setBoard(this.board.map);
+  }
+
   private applyRound(next: RoundState) {
     const { field, me } = this;
     this.state = next;
+    this.useArena(next.round);
     field.round = next.round;
     field.seq = 0;
     field.taken.clear();
@@ -866,7 +915,9 @@ export class GameScene {
     this.resultsShown = false;
     this.knockOffs = 0;
     this.hud.showResults(false);
-    const { grid } = this.arena.def;
+    const { grid, name } = this.arena.def;
+
+    this.roundTitle = `${name.toUpperCase()} · ROUND ${Math.max(1, next.round - this.firstRound)}`;
 
     if (me) {
       gridCar(me, grid[this.mySlot()] ?? { a: 0, x: 0, z: 0 });
@@ -1017,7 +1068,6 @@ export class GameScene {
     if (wearing !== this.wearing) {
       this.wearing = wearing;
       const css = rampCss(rampOf(wearing), BASE + 1);
-      this.input.setTint(css);
       this.hud.setTint(css);
     }
   }
@@ -1228,6 +1278,7 @@ export class GameScene {
         ghost.safe &&= this.clock < racer.safeUntil;
         ghost.x += predicted.x;
         ghost.z += predicted.z;
+        ghost.solid = racer.predicted === null;
         field.ghosts.set(racer.key, ghost);
       }
     }
@@ -1365,7 +1416,6 @@ export class GameScene {
     this.attackQueued ||= pressed?.attack === true;
     this.specialQueued ||= pressed?.special === true;
     const shared = this.client.isHost && field.ghosts.size > 0;
-    let held = "";
 
     if (fx.hitstop > 0) {
       fx.hitstop -= dt;
@@ -1376,8 +1426,6 @@ export class GameScene {
 
         return;
       }
-
-      held = this.me?.key ?? "";
     }
 
     this.acc += dt;
@@ -1388,7 +1436,7 @@ export class GameScene {
     for (let i = 0; i < steps; i += 1) {
       this.inputs.clear();
 
-      if (this.me && pressed && held === "") {
+      if (this.me && pressed) {
         this.inputs.set(this.me.key, {
           ...stickInput(pressed.sx, pressed.sy),
           attack: this.attackQueued,
@@ -1403,7 +1451,7 @@ export class GameScene {
         this.thinkBots();
       }
 
-      stepField(field, this.inputs, STEP, held);
+      stepField(field, this.inputs, STEP);
 
       for (const event of field.events) {
         this.onFieldEvent(event);
@@ -1503,10 +1551,10 @@ export class GameScene {
       dx: hit.dx,
       dz: hit.dz,
       id: hit.id,
-      reach,
+      reach: reach * THROW_SCALE * 0.85,
       t0: this.clock,
       t1: -1,
-      tau: flightOf(reach).tau,
+      tau: 0.3,
     };
     this.foretold.add(hit.id);
     this.impact(racer, hit.how, hit.by, reach, hit.dx, hit.dz);
@@ -1646,10 +1694,8 @@ export class GameScene {
       slot,
       smokeT: 0,
       special: "",
-      steer: 0,
       swing: 0,
       track: who === "me" ? null : new RemoteTrack(who === "bot" ? this.botClock : undefined),
-      tumble: 0,
       uses: 0,
       laidAt: -LAID_GAP,
       safeUntil: this.clock + SAFE_SECONDS + SAFE_SLACK,
@@ -1734,7 +1780,7 @@ export class GameScene {
 
     this.updateCamera(dt);
     this.showroom(dt);
-    fx.draw(dt);
+    fx.draw(dt, this.floorAt);
     this.glow.decay(dt, 7);
 
     if (this.frame % 2 === 0) {
@@ -1764,8 +1810,7 @@ export class GameScene {
 
       racer.view = viewOf(car);
       racer.seen = true;
-      const drawn = drawnOf(car);
-      Object.assign(racer, { steer: drawn.steer, swing: drawn.swing, tumble: drawn.tumble });
+      racer.swing = swingOf(car);
     }
   }
 
@@ -1818,7 +1863,7 @@ export class GameScene {
 
     if (racer.fresh) {
       Object.assign(racer, {
-        air: view.y > 0.15 && view.mode === "drive",
+        air: view.wheels === 0 && view.y > 0.3 && view.mode === "drive",
         attacks: view.attacks,
         fresh: false,
         launches: view.launches,
@@ -1836,8 +1881,6 @@ export class GameScene {
     if (racer.track) {
       racer.attackT += dt;
       racer.swing = swingAt(view.kind, racer.attackT);
-      racer.tumble = view.y > 0.1 && view.staggered ? racer.tumble + dt * 13 : 0;
-      racer.steer = 0;
     }
 
     if (view.mode !== racer.mode) {
@@ -1928,7 +1971,7 @@ export class GameScene {
 
   private followAir(racer: Racer) {
     const { view } = racer;
-    const air = view.y > 0.15 && view.mode === "drive";
+    const air = view.wheels === 0 && view.y > 0.3 && view.mode === "drive";
     const mine = racer.who === "me";
 
     if (racer.air && !air && view.mode === "drive") {
@@ -2005,9 +2048,14 @@ export class GameScene {
       how,
       involved: racer.key === mine || by === mine,
       mine: by === mine,
+      damage: racer.view.damage,
+      paint: racer.ramp,
       ramp: attacker?.ramp ?? (how === "bumper" ? RAMP.pink : RAMP.hazard),
       reach,
+      vx: racer.view.vx,
+      vz: racer.view.vz,
       x: racer.x,
+      y: Math.max(0, racer.view.y),
       z: racer.z,
     });
 
@@ -2085,7 +2133,6 @@ export class GameScene {
     }
 
     const grounded = edgeDistance(this.arena, racer.x, racer.z, late) > 0;
-    const falling = view.mode === "fall";
     racer.mesh.update(
       {
         boosting: view.boosting,
@@ -2093,13 +2140,10 @@ export class GameScene {
         ghost: view.safe && view.mode === "drive",
         grounded,
         heading: view.a,
-        pitch: falling ? racer.tumble * 0.4 : 0,
+        q: view.q,
         ready: view.ready,
-        roll: Math.round((racer.tumble / (Math.PI / 4)) % 8) * (Math.PI / 4),
         shield: view.mod === "shield",
         size: view.mod === "giant" ? GIANT_SCALE : 1,
-        slipping: view.slipping,
-        steer: racer.steer,
         swing: racer.swing,
         x: racer.x,
         y: Math.max(view.y, TABLE_Y),
@@ -2133,9 +2177,10 @@ export class GameScene {
     const cos = Math.cos(view.a);
     const sin = Math.sin(view.a);
     racer.smokeT -= dt;
-    const skid = view.staggered || view.slipping || Math.hypot(view.vx, view.vz) > MAX_SPEED * 1.25;
+    const sideways = Math.abs(-view.vx * sin + view.vz * cos);
+    const skid = view.staggered || view.slipping || sideways > 4.5;
 
-    if (view.y < 0.1 && (view.boosting || skid)) {
+    if (view.wheels >= 2 && (view.boosting || skid)) {
       const slot = view.boosting ? racer.slot : SKID_SLOT;
 
       for (const side of [-0.8, 0.8]) {
@@ -2230,13 +2275,10 @@ export class GameScene {
         ghost: false,
         grounded: false,
         heading: this.clock * 0.6 + 0.6,
-        pitch: 0,
+        q: headingQuat(this.clock * 0.6 + 0.6),
         ready: beat < 0,
-        roll: 0,
         shield: false,
         size: SHOW_SCALE,
-        slipping: false,
-        steer: 0,
         swing,
         x: 0,
         y: TABLE_Y + 0.8,
@@ -2272,7 +2314,8 @@ export class GameScene {
   private chaseCamera(dt: number) {
     const { aim, me, view } = this;
     const lead = me && me.mode !== "out" ? me : null;
-    const driving = lead?.mode === "drive" && lead.stagger <= 0 && lead.slip <= 0;
+    const level = lead !== null && lead.up > 0.85 && Math.abs(lead.wy) < CAM_SPIN;
+    const driving = lead?.mode === "drive" && lead.stagger <= 0 && lead.slip <= 0 && level;
     const steady = driving || lead?.mode === "drop";
 
     if (lead && steady) {
@@ -2324,8 +2367,9 @@ export class GameScene {
     for (const racer of this.racers.values()) {
       const { view } = racer;
 
-      if (racer.who !== "me" && racer.seen && view.mode === "drive" && tags.length < 8) {
-        const lift = (view.mod === "giant" ? 5 : 3.7) + Math.max(0, view.y);
+      if (racer.seen && view.mode === "drive" && tags.length < 8) {
+        const mine = racer.who === "me";
+        const lift = (view.mod === "giant" ? 5 : 3.7) + (mine ? 2.3 : 0) + Math.max(0, view.y);
         const spot = this.stage.project(racer.x, lift, racer.z);
         const worth = racer.who === "human" || view.damage >= 0.5;
 
@@ -2333,6 +2377,7 @@ export class GameScene {
           tags.push({
             css: racer.css,
             damage: view.damage,
+            me: mine,
             name: racer.who === "human" ? racer.name : "",
             x: spot.x,
             y: spot.y,
@@ -2412,28 +2457,29 @@ export class GameScene {
     }
 
     const left = ROUND_MS - seconds * 1000;
-    const round = Math.max(1, state.round - this.firstRound);
     const playing = state.phase === "play";
     const last = playing && left > 0 && left <= LAST_MS ? Math.ceil(left / 1000) : 0;
-    hud.setClock(clamp(left, 0, ROUND_MS), round, left < SHRINK_MS && playing, last > 0);
-    hud.setScore(this.scoreOf(mine), this.myPlace);
+    hud.setClock(clamp(left, 0, ROUND_MS), left < SHRINK_MS && playing, last > 0);
     hud.setBoard(rows);
 
     if (me) {
-      hud.setDash(
-        attackReady(me),
-        me.meter,
-        me.meter >= BOOST_MIN || me.boosting,
-        me.special,
-        me.mode === "drive" ? me.damage : 0,
-      );
+      hud.setPad({
+        attack: me.mode === "drive" ? attackReady(me) : 0,
+        attackKind: KINDS[me.kind].attack,
+        boost: me.meter,
+        boosting: me.boosting,
+        canBoost: me.meter >= BOOST_MIN || me.boosting,
+        held: this.input.held(),
+        layout: this.input.layout(),
+        special: me.special,
+      });
     }
 
     const count = playing ? countText(seconds) : "";
+    hud.count(count, playing && seconds < 0 && this.started ? this.roundTitle : "");
 
     if (count !== this.lastCount) {
       this.lastCount = count;
-      hud.count(count);
 
       if (count !== "") {
         sfx.countdown(count === "GO");
@@ -2457,7 +2503,6 @@ export class GameScene {
     if (state.phase !== "results") {
       if (this.resultsShown) {
         this.resultsShown = false;
-        this.input.setTouchVisible(true);
         hud.showResults(false);
       }
 
@@ -2469,7 +2514,6 @@ export class GameScene {
     if (!this.resultsShown) {
       this.resultsShown = true;
       sfx.results(won);
-      this.input.setTouchVisible(false);
 
       for (const racer of won ? this.racers.values() : []) {
         this.fx.sparks.confetti(racer.x, 2, racer.z, PARTY, 18);
@@ -2478,5 +2522,9 @@ export class GameScene {
 
     const wait = Math.max(0, Math.ceil((state.nextAt - now) / 1000));
     hud.showResults(true, rows, won, `Next round in ${wait}`);
+
+    if (now > state.nextAt - RESULTS_MS + BOARD_WARM_MS) {
+      this.boardFor(arenaFor(state.round));
+    }
   }
 }
