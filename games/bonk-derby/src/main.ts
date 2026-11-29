@@ -14,6 +14,7 @@ import { isMuted, setAudioPaused, setMuted, setWorldLevel, unlockAudio } from ".
 import { IS_TOUCH, Input } from "./input/input";
 import { joinRoom } from "./net/session";
 import { pauseOverlay } from "./pause-overlay";
+import { ready } from "#rapier";
 import { Hud } from "./render/hud";
 import { GameScene } from "./scenes/game-scene";
 import type { GameDiagnostics } from "./scenes/game-scene";
@@ -50,6 +51,8 @@ const saveCar = (kind: CarKind, colour: number) => {
     return false;
   }
 };
+
+await ready();
 
 const container = document.querySelector("#game");
 
@@ -94,9 +97,7 @@ const client = joinRoom({
   room: ROOM_ID,
 });
 
-const input = new Input("#18bfb4");
-
-input.setTouchVisible(false);
+const input = new Input();
 
 const hud = new Hud({
   onGarage: () => {

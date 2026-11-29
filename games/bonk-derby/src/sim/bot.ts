@@ -1,7 +1,7 @@
-import { edgeDistance, inward } from "./arena";
+import { blockAt, edgeDistance, inward } from "./arena";
 import type { Arena } from "./arena";
-import { BOOST_SPEED } from "../shared/constants";
-import { launchOf, steerTo, wrapAngle } from "./car";
+import { BOOST_SPEED, MAX_SPEED } from "../shared/constants";
+import { wrapAngle } from "./car";
 import type { Car, CarInput } from "./car";
 import type { Cube } from "./cubes";
 import { hazardEscape, hazardThreat, shrinkAt } from "./hazards";
@@ -46,6 +46,16 @@ export interface BotBrain {
   /** Seconds it has carried its special, and whether it has decided to let it go. */
   heldT: number;
   use: boolean;
+  /** Seconds left of a reverse it has committed to, and before it may start another. */
+  backT: number;
+  goT: number;
+  /** The wheel it wants through that reverse, 1 or -1, and the one it has room for now. */
+  backWheel: number;
+  backNow: number;
+  /** Seconds it has sat still, and seconds left of forcing its way out. */
+  stillT: number;
+  shoveT: number;
+  shoveWay: number;
 }
 
 /** What the host shares between its bots so they do not all pile on one car. */
@@ -60,8 +70,12 @@ export const makeDirector: () => Director = () => ({ chasing: new Map(), swungAt
 
 export const makeBrain: (slot: number, salt: number) => BotBrain = (slot, salt) => ({
   aimOff: 0,
+  backNow: 0,
+  backT: 0,
+  backWheel: 0,
   boost: false,
   carelessT: 0,
+  goT: 0,
   gx: 0,
   gz: 0,
   heldT: 0,
@@ -70,7 +84,10 @@ export const makeBrain: (slot: number, salt: number) => BotBrain = (slot, salt) 
   reactT: -1,
   recoverT: 0,
   seed: ((slot + salt * 7) * 0.618034 + 0.137) % 1,
+  shoveT: 0,
+  shoveWay: 0,
   side: slot % 2 === 0 ? 1 : -1,
+  stillT: 0,
   target: "",
   thinkT: slot * 0.03,
   use: false,
@@ -80,8 +97,6 @@ const HUMAN_SWING_GAP = 1.5;
 const OPENING = 6;
 const BOOST_SIGHT = 0.6;
 const SHOT_STAND = 9;
-const FLIP_WAYS = 16;
-const FLIP_STAND = 3.3;
 
 const SHOT_CROWDED = 6;
 const THINK = 1 / 6;
@@ -152,7 +167,9 @@ interface Sight {
 }
 
 const clear = (arena: Arena, late: boolean, time: number, x: number, z: number, margin: number) =>
-  edgeDistance(arena, x, z, late) > margin && hazardThreat(arena, time, x, z, late) < 0.6;
+  edgeDistance(arena, x, z, late) > margin &&
+  hazardThreat(arena, time, x, z, late) < 0.6 &&
+  !blockAt(arena, x, z, 1.1);
 
 const pathClear = (
   car: Car,
@@ -249,35 +266,11 @@ const wantsSpecial = (brain: BotBrain, car: Car, see: Sight, target: BotView | u
 const standOff = (car: Car, see: Sight, target: BotView, lined: number, gap: number) => {
   const { attack } = KINDS[car.kind];
 
-  if (attack !== "punch" && attack !== "dash") {
+  if (attack !== "punch" && attack !== "dash" && attack !== "scoop") {
     return 0;
   }
 
   return lined > 0.3 || gap < 4 ? 0 : 3.6;
-};
-
-const flipStand = (car: Car, see: Sight, target: BotView) => {
-  const def = KINDS[car.kind];
-  const reach = launchOf(def.throw * def.power, target.damage, 1) * 0.9;
-  let best = { x: target.x, z: target.z };
-  let bestGap = Number.POSITIVE_INFINITY;
-
-  for (let i = 0; i < FLIP_WAYS; i += 1) {
-    const a = (i / FLIP_WAYS) * Math.PI * 2;
-    const x = target.x + Math.cos(a) * FLIP_STAND;
-    const z = target.z + Math.sin(a) * FLIP_STAND;
-    const tx = target.x + Math.cos(a) * reach;
-    const tz = target.z + Math.sin(a) * reach;
-    const lands = edgeDistance(see.arena, tx, tz, see.late);
-    const gap = Math.hypot(x - car.x, z - car.z);
-
-    if (lands < 0 && gap < bestGap && clear(see.arena, see.late, see.time, x, z, 1.3)) {
-      bestGap = gap;
-      best = { x, z };
-    }
-  }
-
-  return best;
 };
 
 const shotStand = (car: Car, see: Sight, target: BotView, gap: number) => {
@@ -310,9 +303,8 @@ const think = (brain: BotBrain, car: Car, see: Sight) => {
     const stand = standOff(car, see, target, lined, gap);
     const { attack } = KINDS[car.kind];
     const back = attack === "shot" ? shotStand(car, see, target, gap) : null;
-    const spot = attack === "scoop" ? flipStand(car, see, target) : back;
-    brain.gx = spot?.x ?? target.x + out.x * stand;
-    brain.gz = spot?.z ?? target.z + out.z * stand;
+    brain.gx = back?.x ?? target.x + out.x * stand;
+    brain.gz = back?.z ?? target.z + out.z * stand;
     brain.boost = gap > 9 && roll(brain) < 0.5;
   } else {
     brain.gx = 0;
@@ -321,7 +313,11 @@ const think = (brain: BotBrain, car: Car, see: Sight) => {
   }
 };
 
-const lookAhead = (car: Car) => 2.2 + Math.hypot(car.vx, car.vz) * 0.28;
+const lookAhead = (car: Car) => {
+  const speed = Math.hypot(car.vx, car.vz);
+
+  return 2.6 + speed * 0.22 + (speed * speed) / 52;
+};
 
 const nearestSpawn = (car: Car, arena: Arena) => {
   let best = { x: 0, z: 0 };
@@ -423,9 +419,9 @@ const lineUp = (car: Car, see: Sight, gap: number, off: number, soon: number) =>
   }
 
   if (attack === "dash") {
-    const far = DASH_REACH + 1.6;
+    const far = DASH_REACH + 3.5;
 
-    const lane = [0.4, 0.7, 1].every((part) =>
+    const lane = [0.25, 0.5, 0.75, 1].every((part) =>
       clear(
         see.arena,
         see.late,
@@ -436,7 +432,7 @@ const lineUp = (car: Car, see: Sight, gap: number, off: number, soon: number) =>
       ),
     );
 
-    return gap < reach && gap > 2.4 && off < 0.24 && lane;
+    return gap < reach && gap > 2 && off < 0.34 && lane;
   }
 
   return gap < reach && Math.sin(Math.min(off, 1.5)) * gap < (attack === "scoop" ? 1.9 : 1.6);
@@ -542,18 +538,19 @@ const tick = (brain: BotBrain, car: Car, dt: number) => {
 };
 
 const BLOCKED_TURN = 1.7;
+const CRAWL = 7;
 
 const calmOf = (brain: BotBrain, here: number, rush: boolean, slow: boolean) => {
-  const wary = here < 2.6 && brain.carelessT <= 0 && !rush;
+  const wary = here < 3.2 && brain.carelessT <= 0 && !rush;
 
-  return (wary ? 0.7 : 1) * (slow ? 0.6 : 1);
+  return (wary ? 0.6 : 1) * (slow ? 0.7 : 1);
 };
 
 const sightClear = (car: Car, see: Sight, margin: number) =>
   pathClear(car, see.arena, see.late, see.time, car.a, BOOST_SPEED * BOOST_SIGHT, margin);
 
 const wantsBoost = (brain: BotBrain, here: number) =>
-  brain.boost && here > 4 && brain.recoverT <= 0;
+  brain.boost && here > 6 && brain.recoverT <= 0;
 
 const lineOf = (
   brain: BotBrain,
@@ -580,32 +577,244 @@ const lineOf = (
   };
 };
 
+const pedalFor = (forward: number, want: number) => {
+  if (forward < want - 0.5) {
+    return 1;
+  }
+
+  return forward > want + 4 && forward > 3 ? -1 : 0;
+};
+
+const clampWheel = (v: number, most: number) => Math.min(most, Math.max(-most, v));
+
+const RUNWAY = [1.6, 3, 4.5, 6.5, 9, 12, 16, 21, 27] as const;
+const TURN_ROOM = 5;
+const TURN_PER_SPEED = 0.34;
+const TURN_LEAD = 0.22;
+
+const runway = (car: Car, see: Sight, margin: number, turn: number, forward: number) => {
+  const speed = Math.max(0, forward);
+  const radius = TURN_ROOM + 1.5 + speed * TURN_PER_SPEED;
+  const lead = speed * TURN_LEAD;
+  const side = Math.sign(turn);
+  const sweep = Math.abs(turn);
+  const cos = Math.cos(car.a);
+  const sin = Math.sin(car.a);
+  let last = 0;
+
+  for (const far of RUNWAY) {
+    const straight = Math.min(far, lead);
+    const bend = Math.min((far - straight) / radius, sweep);
+    const along = straight + radius * Math.sin(bend);
+    const across = side * radius * (1 - Math.cos(bend));
+    const rest = far - straight - bend * radius;
+    const out = car.a + side * bend;
+    const x = car.x + cos * along - sin * across + Math.cos(out) * rest;
+    const z = car.z + sin * along + cos * across + Math.sin(out) * rest;
+
+    if (!clear(see.arena, see.late, see.time, x, z, margin * 0.5)) {
+      return last;
+    }
+
+    last = far;
+  }
+
+  return 40;
+};
+
+const BACK_MOST = 1.8;
+const BACK_LEAST = 0.45;
+const BACK_ROOM = 2.8;
+const GO_FOR = 0.8;
+const ROOMY = 6;
+
+const rearClear = (car: Car, see: Sight, wheel: number) => {
+  const a = car.a - (wheel * BACK_ROOM) / (2 * TURN_ROOM);
+  const x = car.x - Math.cos(a) * BACK_ROOM;
+  const z = car.z - Math.sin(a) * BACK_ROOM;
+
+  return edgeDistance(see.arena, x, z, see.late) > 0.8 && !blockAt(see.arena, x, z, 1.1);
+};
+
+const backWheelFor = (car: Car, see: Sight, first: number) =>
+  [first, 0, -first].find((wheel) => rearClear(car, see, wheel));
+
+const STILL_FOR = 1.2;
+const SHOVE_FOR = 1;
+const SHOVE_ROOM = 2.2;
+
+const shoves = (brain: BotBrain, car: Car, dt: number) => {
+  const still = Math.hypot(car.vx, car.vz) < 0.8 && car.stagger <= 0;
+  brain.stillT = still ? brain.stillT + dt : 0;
+  brain.shoveT = Math.max(0, brain.shoveT - dt);
+
+  if (brain.stillT > STILL_FOR) {
+    brain.stillT = 0;
+    brain.shoveT = SHOVE_FOR;
+    brain.shoveWay = 0;
+    brain.backT = 0;
+  }
+
+  return brain.shoveT > 0;
+};
+
+const SHOVE_STEPS = [SHOVE_ROOM, 1.4, 0.8] as const;
+
+const shoveEdge = (car: Car, see: Sight, far: number) =>
+  edgeDistance(see.arena, car.x + Math.cos(car.a) * far, car.z + Math.sin(car.a) * far, see.late);
+
+const shoveRoom = (car: Car, see: Sight, way: number) =>
+  SHOVE_STEPS.find((far) => shoveEdge(car, see, far * way) > 0.4) ?? 0;
+
+const shovePedal = (brain: BotBrain, car: Car, see: Sight) => {
+  if (brain.shoveWay === 0 || shoveRoom(car, see, brain.shoveWay) === 0) {
+    const front = shoveRoom(car, see, 1) + shoveEdge(car, see, 0.8) * 0.01;
+    const rear = shoveRoom(car, see, -1) + shoveEdge(car, see, -0.8) * 0.01;
+    brain.shoveWay = front >= rear ? 1 : -1;
+  }
+
+  const tight = shoveRoom(car, see, brain.shoveWay) < SHOVE_ROOM;
+
+  return brain.shoveWay * (tight ? 0.6 : 1);
+};
+
+interface Jam {
+  stuck: boolean;
+  roomy: boolean;
+  turn: number;
+}
+
+const reverses = (brain: BotBrain, car: Car, see: Sight, jam: Jam, dt: number) => {
+  const parked = jam.stuck && Math.hypot(car.vx, car.vz) < 0.5;
+  brain.goT = parked ? 0 : Math.max(0, brain.goT - dt);
+
+  if (brain.backT > 0) {
+    brain.backT -= dt;
+    const wheel = backWheelFor(car, see, brain.backWheel);
+    const done = jam.roomy && brain.backT < BACK_MOST - BACK_LEAST;
+
+    if (done || brain.backT <= 0 || wheel === undefined) {
+      brain.backT = 0;
+      brain.goT = GO_FOR;
+    } else {
+      brain.backWheel = wheel === 0 ? brain.backWheel : wheel;
+      brain.backNow = wheel;
+    }
+  } else if (jam.stuck && brain.goT <= 0) {
+    const first = Math.abs(jam.turn) < 0.12 ? brain.side : -Math.sign(jam.turn);
+    const wheel = backWheelFor(car, see, first);
+
+    if (wheel !== undefined) {
+      brain.backT = BACK_MOST;
+      brain.backWheel = first;
+      brain.backNow = wheel;
+    }
+  }
+
+  return brain.backT > 0;
+};
+
+const speedFor = (off: number, stopping: number, calm: number, blocked: boolean) => {
+  const cornering = MAX_SPEED * Math.min(1, Math.max(0.3, 1.25 - off * 0.75));
+
+  return Math.min(MAX_SPEED * calm, cornering, stopping, blocked ? CRAWL : BOOST_SPEED);
+};
+
+const wheelFor = (turn: number, pedal: number, forward: number, backing: boolean) => {
+  if (backing || forward < -0.8) {
+    return Math.abs(turn) < 0.12 ? 0 : -Math.sign(turn);
+  }
+
+  return clampWheel(turn / 0.32, pedal < 0 && forward > 6 ? 0.2 : 1);
+};
+
+interface Way {
+  here: number;
+  margin: number;
+  rush: boolean;
+  blocked: boolean;
+  open: boolean;
+  crowded: boolean;
+  slow: boolean;
+  turn: number;
+  forward: number;
+  ahead: number;
+}
+
+const wayOf = (brain: BotBrain, car: Car, see: Sight, dt: number) => {
+  const here = edgeDistance(see.arena, car.x, car.z, see.late);
+  const margin = brain.carelessT > 0 ? 0.4 : 1.6;
+  const path = route(brain, car, see, here, margin);
+  const open = !path.blocked && here > margin;
+  const line = lineOf(brain, car, see, dt, open, margin);
+  const turn = wrapAngle((line.aim ?? path.heading) - car.a);
+  const forward = car.vx * Math.cos(car.a) + car.vz * Math.sin(car.a);
+  const board = here > 0 ? see : { ...see, late: false };
+
+  return {
+    fire: line.fire,
+    way: {
+      ahead: runway(car, board, margin, turn, forward),
+      blocked: path.blocked,
+      crowded: line.crowded,
+      forward,
+      here,
+      margin,
+      open,
+      rush: path.rush,
+      slow: line.slow,
+      turn,
+    } satisfies Way,
+  };
+};
+
+const jamOf = (way: Way) => {
+  const tight = Math.abs(way.turn) > BLOCKED_TURN && (way.blocked || way.ahead < 4);
+
+  return {
+    roomy: !tight && way.ahead > ROOMY,
+    stuck: tight || way.ahead < 2.4,
+    turn: way.turn,
+  } satisfies Jam;
+};
+
+const gasFor = (brain: BotBrain, car: Car, see: Sight, way: Way) => {
+  const { ahead, forward, here, margin } = way;
+  const off = Math.abs(way.turn);
+  const calm = calmOf(brain, here, way.rush, way.slow);
+  const stopping = ahead < 1.4 ? 0 : Math.sqrt(2 * 20 * Math.max(0, ahead - 2)) + 2.5;
+  const want = speedFor(off, stopping, calm, way.blocked);
+  const far = way.open && sightClear(car, see, margin);
+  const fast = stopping > BOOST_SPEED && off < 0.3;
+  const boost = fast && ((way.rush && off < 0.6) || (wantsBoost(brain, here) && far));
+
+  return { boost, gas: boost ? 1 : pedalFor(forward, want) };
+};
+
 const drive: (brain: BotBrain, car: Car, see: Sight, dt: number) => CarInput = (
   brain,
   car,
   see,
   dt,
 ) => {
-  const here = edgeDistance(see.arena, car.x, car.z, see.late);
-  const margin = brain.carelessT > 0 ? 0.2 : 1.3;
-  const path = route(brain, car, see, here, margin);
-  const open = !path.blocked && here > margin;
-  const line = lineOf(brain, car, see, dt, open, margin);
-  const calm = calmOf(brain, here, path.rush, line.slow);
+  const { fire, way } = wayOf(brain, car, see, dt);
   const special = brain.use;
   brain.use = false;
-  const heading = line.aim ?? path.heading;
-  const wheel = steerTo(car, heading, calm);
-  const off = Math.abs(wrapAngle(heading - car.a));
-  const far = open && sightClear(car, see, margin);
-  const backing = (path.blocked && off > BLOCKED_TURN) || line.crowded;
+  const shoving = shoves(brain, car, dt);
+  const backing = !shoving && (reverses(brain, car, see, jamOf(way), dt) || way.crowded);
+  const { boost, gas } = gasFor(brain, car, see, way);
+  const free = backing ? -1 : gas;
+  const pedal = shoving ? shovePedal(brain, car, see) : free;
+  const rolling = way.forward > 1;
+  const held = brain.backT > 0 && !shoving && !rolling;
+  const astern = !rolling && (backing || (shoving && pedal < 0));
 
   return {
-    attack: line.fire,
-    boost: (path.rush && off < 1) || (wantsBoost(brain, here) && far && off < 0.5),
-    gas: backing ? -0.8 : wheel.gas,
+    attack: fire,
+    boost: boost && !backing && !shoving,
+    gas: pedal,
     special,
-    steer: wheel.steer,
+    steer: held ? brain.backNow : wheelFor(way.turn, pedal, way.forward, astern),
   };
 };
 

@@ -11,7 +11,7 @@ export const pauseOverlay = createPauseOverlay({
       title: "Knock them off",
     },
     {
-      body: "Six cars, six attacks. Bumper punches ahead, Dart lunges through, Brick hops and slams, Popper fires a puck, Scoop flips cars over its roof, Twister bats away everything near. Fast cars are light and fly far; heavy ones hit hard and turn slow.",
+      body: "Six cars, six attacks. Bumper punches ahead, Dart lunges, Brick hops and slams, Popper fires a puck, Scoop flips cars high through the air, Twister bats away everything near. Fast cars are light and fly far; heavy ones hit hard and turn slow.",
       title: "Your car",
     },
     {
@@ -27,7 +27,7 @@ export const pauseOverlay = createPauseOverlay({
       title: "The board fights too",
     },
     {
-      body: "With 35 seconds left the rim of the board blinks, then falls away, and every knock-off is worth two. Be in the middle.",
+      body: "With 35 seconds left the rim of the board blinks, then falls away. Be in the middle.",
       title: "The rim drops",
     },
     {

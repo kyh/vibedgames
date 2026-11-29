@@ -5,7 +5,7 @@ import type { JsonValue } from "@vibedgames/multiplayer";
 
 import { encodeHit, readHit } from "../src/net/blow.ts";
 import { HOWS, adoptCar, encodeCar, ghostOf, readPose, shotOf, viewOf } from "../src/net/pose.ts";
-import { STEP } from "../src/shared/constants.ts";
+import { STEP, THROW_SCALE } from "../src/shared/constants.ts";
 import { ARENAS, buildArena } from "../src/sim/arena.ts";
 import { NO_INPUT, dropCar, gridCar, makeCar } from "../src/sim/car.ts";
 import type { CarInput, Hit } from "../src/sim/car.ts";
@@ -16,6 +16,9 @@ import type { CarKind } from "../src/sim/kinds.ts";
 import { moveShot } from "../src/sim/shots.ts";
 import { MAGNET_RADIUS, MAGNET_STOP, ZAP_DAMAGE, ZAP_STUN } from "../src/sim/specials.ts";
 import { stepField } from "../src/sim/step.ts";
+import { ready } from "#rapier";
+
+await ready();
 
 const [first] = ARENAS;
 
@@ -54,6 +57,19 @@ const run = (field: Field, seconds: number, inputs: Record<string, CarInput> = {
 };
 
 const overWire = (row: JsonValue) => readPose(structuredClone(row));
+
+const blowFrom = (by: string) =>
+  ({
+    by,
+    damage: 14,
+    dx: 1,
+    dz: 0,
+    how: "punch",
+    id: `${by}:0:1`,
+    lift: 1,
+    reach: 5,
+    stun: 0,
+  }) satisfies Hit;
 
 const sendsTo = (events: readonly FieldEvent[], key: string) => {
   const out: Hit[] = [];
@@ -221,7 +237,10 @@ test("an attack on somebody else's car is sent, and lands on the client that own
     assert.equal(deliver(theirs, target, hit), false, "the same blow twice lands once");
     run(theirs, 1.8);
     const moved = Math.hypot(target.x - 3, target.z);
-    assert.ok(Math.abs(moved - sent.reach) < sent.reach * 0.2, `${kind} threw it ${moved}`);
+    assert.ok(
+      Math.abs(moved - sent.reach * THROW_SCALE) < sent.reach * 0.4,
+      `${kind} threw it ${moved} for a reach of ${sent.reach}`,
+    );
   }
 });
 
@@ -285,7 +304,7 @@ test("a car that drops in shoves somebody else's car out of the way", () => {
   assert.equal(near.lastBy, "", "nobody's point");
   assert.equal(near.damage, 200, "and no damage");
   run(theirs, 1);
-  assert.ok(near.x - 2 < 3.2, "a shove, however hurt the car is");
+  assert.ok(near.x - 2 < 4.5, `a shove, however hurt the car is: ${near.x - 2}`);
 });
 
 test("a new host picks a bot up where its last report left it", () => {
@@ -314,4 +333,56 @@ test("a new host picks a bot up where its last report left it", () => {
   const from = heir.x;
   run(next, 0.5, { b0: { ...NO_INPUT, gas: 1 } });
   assert.ok(Math.hypot(heir.x - from, heir.z - bot.z) > 3, "drives on");
+});
+
+test("a car in the air survives the wire: which way up, how fast it falls, its wheels", () => {
+  const field = makeField(OPEN);
+  const car = place(field, "p1", 0, 0, 0.4);
+  deliver(field, car, { ...blowFrom("p9"), lift: 1.6, reach: 9 });
+  run(field, 0.35);
+  const view = viewOf(car);
+  const report = overWire(encodeCar(car, 10, 1, 0, field.shots));
+  assert.ok(report);
+  assert.ok(view.y > 0.3 && view.wheels === 0, `thrown clear of the board: ${view.y}`);
+  const same = Math.abs(view.q.reduce((sum, part, i) => sum + part * (report.q[i] ?? 0), 0));
+  assert.ok(same > 0.995, `the same way up: ${same}`);
+  assert.ok(Math.abs(report.vy - view.vy) < 0.06, `falling as fast: ${report.vy} / ${view.vy}`);
+  assert.equal(report.wheels, view.wheels);
+  const ghost = ghostOf("p1", report);
+  assert.deepEqual(ghost.q, report.q);
+  assert.equal(ghost.vy, report.vy);
+});
+
+test("a giant somebody else drives stands here as big and as heavy as it is there", () => {
+  const car = makeCar("p2", false, "bumper");
+  gridCar(car, { a: 0, x: 0, z: 0 });
+  const plain = ghostOf("p2", viewOf(car));
+  const giant = ghostOf("p2", { ...viewOf(car), mod: "giant" });
+  assert.ok(giant.radius > plain.radius * 1.2, `${giant.radius} against ${plain.radius}`);
+  assert.ok(giant.scale > plain.scale * 1.2, `${giant.scale} against ${plain.scale}`);
+  assert.ok(giant.mass > plain.mass * 1.5, `${giant.mass} against ${plain.mass}`);
+});
+
+test("a push crosses the wire: the car driven into gives way on its owner's screen", () => {
+  const mine = makeField(OPEN);
+  const theirs = makeField(OPEN);
+  const pusher = place(mine, "p1", 0, 0, 0);
+  const pushed = place(theirs, "p2", 8, 0, 0);
+  const alone = makeField(OPEN);
+  const free = place(alone, "p1", 0, 0, 0);
+  const gas = { ...NO_INPUT, gas: 1 };
+
+  for (let t = 0; t < 1.6; t += STEP * 3) {
+    mine.ghosts.set("p2", ghostOf("p2", viewOf(pushed)));
+    theirs.ghosts.set("p1", ghostOf("p1", viewOf(pusher)));
+    run(mine, STEP * 3, { p1: gas });
+    run(theirs, STEP * 3);
+    run(alone, STEP * 3, { p1: gas });
+  }
+
+  assert.ok(pushed.x > 10, `shoved along: ${pushed.x}`);
+  assert.equal(pushed.damage, 0, "a push is not a blow");
+  assert.equal(pushed.lastBy, "p1", "but a fall off it would be the pusher's point");
+  assert.ok(pusher.x < free.x - 1.5, `and it cost the pusher: ${pusher.x} against ${free.x}`);
+  assert.ok(pusher.x < pushed.x, "nobody drives through anybody");
 });

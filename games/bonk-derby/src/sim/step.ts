@@ -10,7 +10,17 @@ import {
   ROUND_MS,
 } from "../shared/constants";
 import { fire, spawnShot, stepShots, stomp } from "./arsenal";
-import { NO_INPUT, attackHit, carRadius, carScale, dropCar, inFront, nudge, stepCar } from "./car";
+import {
+  NO_INPUT,
+  attackHit,
+  carRadius,
+  carScale,
+  dropCar,
+  inFront,
+  nudge,
+  planCar,
+  settleCar,
+} from "./car";
 import type { Car, CarEvents, CarInput, Hit } from "./car";
 import { cubesAt } from "./cubes";
 import type { Cube } from "./cubes";
@@ -63,7 +73,7 @@ const attacks = (field: Field, all: readonly Body[]) => {
   }
 };
 
-const ram = (field: Field, car: Car, body: Body, nx: number, nz: number, closing: number) => {
+const ram = (field: Field, car: Car, body: Body, nx: number, nz: number) => {
   const hit: Hit = {
     by: car.key,
     damage: RAM_DAMAGE,
@@ -77,29 +87,26 @@ const ram = (field: Field, car: Car, body: Body, nx: number, nz: number, closing
   };
 
   if (blow(field, body, hit)) {
-    car.vx += nx * closing * 1.5;
-    car.vz += nz * closing * 1.5;
     car.locks.set(`ram:${body.key}`, 1);
   }
 };
 
-const touch = (field: Field, car: Car, body: Body, gap: number, reach: number) => {
+const TOUCH = 0.35;
+const RAM_EDGE = 3;
+
+const touch = (field: Field, car: Car, body: Body, gap: number) => {
   const stacked = gap <= 0.001;
   const side = car.key < body.key ? 1 : -1;
   const nx = stacked ? side : (car.x - body.x) / gap;
   const nz = stacked ? 0 : (car.z - body.z) / gap;
-  const heavy = car.mod === "giant" ? 0.25 : 0.5;
-  const share = body.car?.mod === "giant" && car.mod !== "giant" ? 0.75 : heavy;
-  car.x += nx * (reach - gap) * share;
-  car.z += nz * (reach - gap) * share;
-  const closing = -(car.vx * nx + car.vz * nz);
-  const theirs = body.vx * nx + body.vz * nz;
+  const closing = -(car.pvx * nx + car.pvz * nz);
+  const theirs = body.pvx * nx + body.pvz * nz;
   const free = car.stagger <= 0 && (car.locks.get(`ram:${body.key}`) ?? 0) <= 0;
 
   if (car.safe > 0 && closing > 3) {
     car.safe = 0;
-  } else if (closing >= RAM_MIN && closing > theirs && free && !body.safe) {
-    ram(field, car, body, nx, nz, closing);
+  } else if (closing >= RAM_MIN && closing > theirs + RAM_EDGE && free && !body.safe) {
+    ram(field, car, body, nx, nz);
   } else if (theirs > 3 && !body.safe && (car.lastBy === "" || car.lastBy === body.key)) {
     car.lastBy = body.key;
     car.lastByT = Math.min(car.lastByT, CREDIT_SECONDS - 1);
@@ -109,14 +116,13 @@ const touch = (field: Field, car: Car, body: Body, gap: number, reach: number) =
 const contacts = (field: Field, all: readonly Body[]) => {
   for (const car of field.cars.values()) {
     const radius = carRadius(car);
-    const low = car.mode === "drive" && car.y < 0.7;
 
-    for (const body of low ? all : []) {
+    for (const body of car.mode === "drive" ? all : []) {
       const gap = Math.hypot(car.x - body.x, car.z - body.z);
-      const reach = radius + body.radius;
+      const level = Math.abs(car.y - body.y) < 1.2;
 
-      if (body.key !== car.key && body.alive && body.y < 0.7 && gap < reach) {
-        touch(field, car, body, gap, reach);
+      if (body.key !== car.key && body.alive && level && gap < radius + body.radius + TOUCH) {
+        touch(field, car, body, gap);
       }
     }
   }
@@ -212,7 +218,7 @@ const SWEEP_MOST = 0.5;
 const hazards = (field: Field, late: boolean, skipped: number) => {
   for (const car of field.cars.values()) {
     if (car.mode === "drive" && car.y < 1.2) {
-      const at = [car.x, car.z, carRadius(car)] as const;
+      const at = [car.x, car.z, carRadius(car) + TOUCH] as const;
       const hit = hazardHit(field.arena, field.time, ...at, late, skipped);
 
       if (hit) {
@@ -294,28 +300,26 @@ const settle = (field: Field, acts: Acts, all: readonly Body[], late: boolean, d
 
 /**
  * Advance every car simulated here by `dt`, and settle what they did to each
- * other, to the ghosts and to the board. `inputs` is by car key. A car named
- * by `held` stands still for the step (its owner is in a hit-stop) but can
- * still be hit.
+ * other, to the ghosts and to the board. `inputs` is by car key.
  */
-export const stepField = (
-  field: Field,
-  inputs: ReadonlyMap<string, CarInput>,
-  dt: number,
-  held = "",
-) => {
+export const stepField = (field: Field, inputs: ReadonlyMap<string, CarInput>, dt: number) => {
   const { arena } = field;
   const live = field.time >= 0 && field.time * 1000 < ROUND_MS;
   const { late } = shrinkAt(field.time * 1000);
   const acts: Acts = { dropped: [], fired: [], stomped: [], used: [] };
+  const planned = new Map<Car, [CarEvents, number]>();
 
   for (const car of field.cars.values()) {
-    if (car.key !== held) {
-      const input = live ? (inputs.get(car.key) ?? NO_INPUT) : NO_INPUT;
-      const events = stepCar(car, input, arena, late, dt);
-      report(field, car, events);
-      act(acts, car, events);
-    }
+    const input = live ? (inputs.get(car.key) ?? NO_INPUT) : NO_INPUT;
+    planned.set(car, [planCar(car, input, dt), car.vy]);
+  }
+
+  field.physics.step(field, dt);
+
+  for (const [car, [events, vy]] of planned) {
+    settleCar(car, arena, late, dt, events, vy);
+    report(field, car, events);
+    act(acts, car, events);
   }
 
   const all = bodies(field);

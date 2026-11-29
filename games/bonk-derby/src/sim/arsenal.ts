@@ -1,5 +1,5 @@
 import { CAR_NOSE, DAMAGE_MAX } from "../shared/constants";
-import { edgeDistance } from "./arena";
+import { blockAt, edgeDistance } from "./arena";
 import { carScale } from "./car";
 import type { Car, Hit, HitHow } from "./car";
 import { blow, nextId } from "./field";
@@ -35,6 +35,8 @@ import {
   ZAP_STUN,
 } from "./specials";
 import type { SpecialKind } from "./specials";
+
+const OIL_SPIN = 9;
 
 const open = (body: Body, by: string) => body.key !== by && body.alive && !body.safe;
 
@@ -325,6 +327,14 @@ const slicks = (field: Field) => {
       if (live && on && !car.locks.has(lock)) {
         car.slip = OIL_SLIP;
         car.boosting = false;
+        car.jolts.push({
+          sx: 0,
+          sy: car.steer >= 0 ? -OIL_SPIN : OIL_SPIN,
+          sz: 0,
+          x: 0,
+          y: 0,
+          z: 0,
+        });
         car.damage = Math.min(DAMAGE_MAX, car.damage + OIL_DAMAGE);
         car.hitHow = "oil";
         car.lastBy = shot.by;
@@ -333,6 +343,29 @@ const slicks = (field: Field) => {
         field.events.push({ key: car.key, kind: "slip" });
       }
     }
+  }
+};
+
+const settleShot = (
+  field: Field,
+  shot: Shot,
+  all: readonly Body[],
+  now: { age: number; from: { x: number; z: number }; gone: boolean; prey: Body | null },
+) => {
+  const laid = shot.kind === "mine" || shot.kind === "oil";
+
+  if (now.gone) {
+    end(field, shot, false);
+  } else if (!laid && blockAt(field.arena, shot.x, shot.z)?.kind === "wall") {
+    end(field, shot, true);
+  } else if (now.age >= shotLife(shot.kind)) {
+    end(field, shot, shot.kind === "rocket");
+  } else {
+    if (shot.kind === "seeker" && !now.prey) {
+      shot.target = nearest(all, shot.by, shot.x, shot.z, 40)?.key ?? "";
+    }
+
+    strike(field, shot, all, now.age, now.from);
   }
 };
 
@@ -355,18 +388,10 @@ export const stepShots = (field: Field, all: readonly Body[], late: boolean, dt:
     const laid = shot.kind === "mine" || shot.kind === "oil";
     const gone = laid && late && edgeDistance(field.arena, shot.x, shot.z, true) < 0;
 
-    if (!shot.own) {
-      shot.dead ||= age > life + 1;
-    } else if (gone) {
-      end(field, shot, false);
-    } else if (age >= life) {
-      end(field, shot, shot.kind === "rocket");
+    if (shot.own) {
+      settleShot(field, shot, all, { age, from, gone, prey });
     } else {
-      if (shot.kind === "seeker" && !prey) {
-        shot.target = nearest(all, shot.by, shot.x, shot.z, 40)?.key ?? "";
-      }
-
-      strike(field, shot, all, age, from);
+      shot.dead ||= age > life + 1;
     }
   }
 

@@ -2,6 +2,8 @@ import { isCoarsePointer } from "@repo/embed";
 import { PhysicalGamepad, attachDomGamepad } from "@vibedgames/gamepad/dom";
 import type { DomGamepad } from "@vibedgames/gamepad/dom";
 
+import type { PadLayout, PadSpot } from "../render/pad";
+
 export const IS_TOUCH = isCoarsePointer();
 
 const LEFT = ["KeyA", "ArrowLeft"];
@@ -22,7 +24,7 @@ export class Input {
   private attackQueued = false;
   private specialQueued = false;
 
-  constructor(tint: string) {
+  constructor() {
     window.addEventListener("keydown", (event) => {
       if (GAME_KEYS.has(event.code)) {
         event.preventDefault();
@@ -48,13 +50,11 @@ export class Input {
       buttons: [
         {
           id: "attack",
-          label: "HIT",
           position: (v) => ({ x: v.width - 88 - v.inset.right, y: v.height - 96 - v.inset.bottom }),
           radius: 54,
         },
         {
           id: "boost",
-          label: "BOOST",
           position: (v) => ({
             x: v.width - 196 - v.inset.right,
             y: v.height - 62 - v.inset.bottom,
@@ -63,7 +63,6 @@ export class Input {
         },
         {
           id: "special",
-          label: "ITEM",
           position: (v) => ({
             x: v.width - 172 - v.inset.right,
             y: v.height - 160 - v.inset.bottom,
@@ -71,7 +70,7 @@ export class Input {
           radius: 38,
         },
       ],
-      render: { tint },
+      render: false,
       stick: { deadZone: 6, radius: 56, region: (point, v) => point.x < v.width * 0.55 },
       visible: "coarse",
     });
@@ -90,14 +89,57 @@ export class Input {
     this.specialQueued = false;
   }
 
-  /** The touch overlay in the player's colour. */
-  setTint(css: string) {
-    this.touch.setTint(css);
+  /** Where the touch controls sit on the page, or null where there are none. */
+  layout() {
+    if (!IS_TOUCH && !this.touch.isTouch) {
+      return null;
+    }
+
+    const { pad } = this.touch;
+    const spots = new Map<string, PadSpot>();
+
+    for (const button of pad.getButtonLayout()) {
+      spots.set(button.id, { radius: button.radius, x: button.x, y: button.y });
+    }
+
+    const attack = spots.get("attack");
+    const boost = spots.get("boost");
+    const special = spots.get("special");
+
+    if (!attack || !boost || !special) {
+      return null;
+    }
+
+    const stick = pad.getStick();
+    const geom = pad.getStickGeometry();
+    const out: PadLayout = { attack, boost, special, stick: null };
+
+    if (stick.active && geom) {
+      const reach = Math.min(stick.distance, geom.radius);
+      const k = stick.distance > 0.001 ? reach / stick.distance : 0;
+      out.stick = {
+        knobRadius: geom.knobRadius,
+        knobX: stick.anchorX + stick.dx * k,
+        knobY: stick.anchorY + stick.dy * k,
+        radius: geom.radius,
+        x: stick.anchorX,
+        y: stick.anchorY,
+      };
+    }
+
+    return out;
   }
 
-  /** Hide the touch overlay behind the title and results cards. */
-  setTouchVisible(visible: boolean) {
-    this.touch.setVisible(visible);
+  /** Which of the three actions is under a finger or a key right now. */
+  held() {
+    const down = (codes: Iterable<string>) => [...codes].some((code) => this.keys.has(code));
+
+    return {
+      attack: down(ATTACK) || this.pad.isButtonDown("attack") || this.touch.isButtonDown("attack"),
+      boost: down(BOOST) || this.pad.isButtonDown("boost") || this.touch.isButtonDown("boost"),
+      special:
+        down(SPECIAL) || this.pad.isButtonDown("special") || this.touch.isButtonDown("special"),
+    };
   }
 
   /** True on the frame a pad asks to start from the title. */

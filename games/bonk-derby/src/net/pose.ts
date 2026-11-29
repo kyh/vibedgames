@@ -1,8 +1,8 @@
 import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
-import { CAR_RADIUS, KNOCK_TAU, STAGGER } from "../shared/constants";
-import { attackClock, carRadius, swingAt } from "../sim/car";
+import { CAR_RADIUS } from "../shared/constants";
+import { attackClock, bulkOf, swingAt } from "../sim/car";
 import type { Car, CarMode, HitHow } from "../sim/car";
 import type { Ghost } from "../sim/field";
 import { CAR_KINDS, KINDS } from "../sim/kinds";
@@ -11,8 +11,11 @@ import { SHOT_KINDS, makeShot } from "../sim/shots";
 import type { Shot } from "../sim/shots";
 import { GIANT_RADIUS, SPECIALS } from "../sim/specials";
 import type { ModKind, SpecialKind } from "../sim/specials";
+import { headingQuat } from "../sim/vehicle";
 import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "./wire";
 import type { WireField } from "./wire";
+
+export type Quat = readonly [number, number, number, number];
 
 /** Everything the page draws and scores of any car, simulated here or not. */
 export interface CarView {
@@ -21,8 +24,13 @@ export interface CarView {
   y: number;
   z: number;
   a: number;
+  /** The chassis rotation (x, y, z, w): how it sits, rolls and tumbles. */
+  q: Quat;
   vx: number;
+  vy: number;
   vz: number;
+  /** Wheels on the floor, 0–4. */
+  wheels: number;
   mode: CarMode;
   safe: boolean;
   boosting: boolean;
@@ -118,6 +126,7 @@ export const viewOf: (car: Car) => CarView = (car) => ({
   mod: car.mod,
   mode: car.mode,
   outBy: car.outBy,
+  q: car.q,
   ready: car.cooldown <= 0,
   safe: car.safe > 0,
   slipping: car.slip > 0,
@@ -125,8 +134,10 @@ export const viewOf: (car: Car) => CarView = (car) => ({
   staggered: car.stagger > 0,
   usedKind: car.usedKind,
   uses: car.uses,
-  vx: car.vx + car.kx,
-  vz: car.vz + car.kz,
+  vx: car.vx,
+  vy: car.vy,
+  vz: car.vz,
+  wheels: car.wheels,
   x: car.x,
   y: car.y,
   z: car.z,
@@ -181,15 +192,18 @@ export const encodeCar: (
   o: car.outBy,
   p: car.attacks,
   q: CAR_KINDS.indexOf(car.kind),
+  qr: car.q.map(round3),
   r: round,
   s: car.safe > 0 ? 1 : 0,
   sh: shotRows(shots, car.key),
   t: Math.round(t),
-  u: round1(car.vx + car.kx),
+  u: round1(car.vx),
   uk: car.usedKind === "" ? 0 : SPECIALS.indexOf(car.usedKind) + 1,
   un: car.uses,
   v: car.slip > 0 ? 1 : 0,
-  w: round1(car.vz + car.kz),
+  uy: round1(car.vy),
+  w: round1(car.vz),
+  wh: car.wheels,
   x: round2(car.x),
   y: round2(car.y),
   z: round2(car.z),
@@ -236,6 +250,19 @@ const readShots = (value: WireField) => {
 
 const special = (value: WireField) => SPECIALS[numberOr(value, 0) - 1] ?? "";
 
+const readQuat: (value: WireField, a: number) => Quat = (value, a) => {
+  if (Array.isArray(value) && value.length === 4) {
+    const [x, y, z, w] = value.map((part) => numberOr(part, 0));
+    const length = Math.hypot(x ?? 0, y ?? 0, z ?? 0, w ?? 0);
+
+    if (length > 0.5 && length < 1.5) {
+      return [(x ?? 0) / length, (y ?? 0) / length, (z ?? 0) / length, (w ?? 0) / length];
+    }
+  }
+
+  return headingQuat(a);
+};
+
 /** A wire row as a report, or null if it is not one (a player still on the title). */
 export const readPose: (row: WireField) => PoseReport | null = (row) => {
   if (!isJsonObject(row)) {
@@ -267,6 +294,7 @@ export const readPose: (row: WireField) => PoseReport | null = (row) => {
     mod: MODS[numberOr(row.j, 0)] ?? "",
     mode: MODES[numberOr(row.m, 0)] ?? "drive",
     outBy: isJsonString(row.o) ? row.o : "",
+    q: readQuat(row.qr, a),
     ready: cooldown <= 0,
     round: numberOr(row.r, 0),
     safe: row.s === 1,
@@ -278,7 +306,9 @@ export const readPose: (row: WireField) => PoseReport | null = (row) => {
     usedKind: special(row.uk),
     uses: numberOr(row.un, 0),
     vx: numberOr(row.u, 0),
+    vy: numberOr(row.uy, 0),
     vz: numberOr(row.w, 0),
+    wheels: Math.min(4, Math.max(0, Math.floor(numberOr(row.wh, 4)))),
     x,
     y: numberOr(row.y, 0),
     z,
@@ -296,9 +326,6 @@ export const adoptCar = (car: Car, report: PoseReport) => {
     falls: report.falls,
     hitId: report.hitId,
     kind: report.kind,
-    ktau: KNOCK_TAU,
-    kx: report.staggered ? report.vx : 0,
-    kz: report.staggered ? report.vz : 0,
     lastBy: report.lastBy,
     lastByT: 0,
     launches: report.launches,
@@ -308,14 +335,16 @@ export const adoptCar = (car: Car, report: PoseReport) => {
     mode: report.mode,
     modeT: 0,
     outBy: report.outBy,
+    q: [...report.q],
     safe: report.safe ? 1 : 0,
     special: report.special,
-    stagger: report.staggered ? STAGGER : 0,
+    stagger: report.staggered ? 0.4 : 0,
     usedKind: report.usedKind,
     uses: report.uses,
-    vx: report.staggered ? 0 : report.vx,
-    vy: 0,
-    vz: report.staggered ? 0 : report.vz,
+    vx: report.vx,
+    vy: report.vy,
+    vz: report.vz,
+    warp: true,
     x: report.x,
     y: report.y,
     z: report.z,
@@ -327,13 +356,17 @@ export const ghostOf: (key: string, view: CarView) => Ghost = (key, view) => ({
   alive: view.mode === "drive",
   boosting: view.boosting,
   key,
+  q: view.q,
   radius: CAR_RADIUS * (view.mod === "giant" ? GIANT_RADIUS : 1),
   safe: view.safe,
+  solid: true,
   vx: view.vx,
+  vy: view.vy,
   vz: view.vz,
   x: view.x,
   y: view.y,
   z: view.z,
+  ...bulkOf(view.kind, view.mod),
 });
 
 /** Somebody else's shot, rebuilt from its owner's row: it only moves here, it never hits. */
@@ -344,13 +377,19 @@ export const shotOf = (owner: string, round: number, row: ShotRow) => {
   return shot;
 };
 
-/** The same numbers for a car simulated here, so both kinds draw alike. */
-export const drawnOf = (car: Car) => ({
-  radius: carRadius(car),
-  steer: car.steer,
-  swing: swingAt(car.kind, attackClock(car)),
-  tumble: car.tumble * car.spin,
-});
+/** How far through its swing a car simulated here is, as its owner's row would say it. */
+export const swingOf = (car: Car) => swingAt(car.kind, attackClock(car));
+
+const blendQuat: (p: Quat, q: Quat, k: number) => Quat = (p, q, k) => {
+  const sign = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3] < 0 ? -1 : 1;
+  const x = lerp(p[0], q[0] * sign, k);
+  const y = lerp(p[1], q[1] * sign, k);
+  const z = lerp(p[2], q[2] * sign, k);
+  const w = lerp(p[3], q[3] * sign, k);
+  const length = Math.hypot(x, y, z, w) || 1;
+
+  return [x / length, y / length, z / length, w / length];
+};
 
 const lerpView: (p: CarView, q: CarView, k: number) => CarView = (p, q, k) => {
   const near = k < 0.5 ? p : q;
@@ -358,7 +397,9 @@ const lerpView: (p: CarView, q: CarView, k: number) => CarView = (p, q, k) => {
   return {
     ...near,
     a: lerpAngle(p.a, q.a, k),
+    q: blendQuat(p.q, q.q, k),
     vx: lerp(p.vx, q.vx, k),
+    vy: lerp(p.vy, q.vy, k),
     vz: lerp(p.vz, q.vz, k),
     x: lerp(p.x, q.x, k),
     y: lerp(p.y, q.y, k),
