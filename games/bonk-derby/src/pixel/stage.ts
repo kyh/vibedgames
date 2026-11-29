@@ -20,12 +20,29 @@ export interface StageView {
 }
 
 /** Where and how one copy of a model stands this frame. */
+export type Basis = readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
+
 export interface Placement {
   x: number;
   y: number;
   z: number;
   /** Heading: turns the model's +x towards +z. */
   yaw: number;
+  /**
+   * Where the model's +x, +y and +z point in the world, as nine numbers: given,
+   * it replaces `yaw`, and `roll` and `pitch` turn the model inside it.
+   */
+  basis?: Basis;
   /** Lean about the model's length, and nose-up tilt. */
   roll?: number;
   pitch?: number;
@@ -40,6 +57,8 @@ export interface Placement {
   sheer?: boolean;
   /** High above the board: it throws no shadow until it comes down. */
   aloft?: boolean;
+  /** Shadows land on it: for things that stand still, not for cars. */
+  catches?: boolean;
 }
 
 /** The board's top as bytes a texel: ramp, step, flags, and which piece of board it belongs to. */
@@ -55,8 +74,8 @@ export interface BoardMap {
 }
 
 /** The paint and light maps: cells across and down, and cells per world unit. Centred on the origin. */
-export const FLOOR_COLS = 672;
-export const FLOOR_ROWS = 432;
+export const FLOOR_COLS = 960;
+export const FLOOR_ROWS = 624;
 export const FLOOR_CELLS = 6;
 
 /** Art pixels per world unit at the closest zoom. */
@@ -67,7 +86,6 @@ const SUN_FAR = 400;
 const ROWS = 360;
 const LAYER_DABS = 1;
 const LAYER_ALOFT = 2;
-const WORLD_IDS = 16;
 const NEAR = 1;
 const FAR = 600;
 
@@ -163,7 +181,6 @@ export class PixelStage {
   private readonly shadow: THREE.Vector4;
   private worldSolids: THREE.BufferGeometry[] = [];
   private boardTexture: THREE.DataTexture | null = null;
-  private drawn = 0;
   private sunOn = true;
   private pixel = 3;
   private dpr = 1;
@@ -179,11 +196,7 @@ export class PixelStage {
     this.light.magFilter = THREE.LinearFilter;
     this.light.minFilter = THREE.LinearFilter;
 
-    this.gbuffer = new THREE.WebGLRenderTarget(4, 4, {
-      ...NEAREST,
-      count: 2,
-      depthTexture: new THREE.DepthTexture(4, 4),
-    });
+    this.gbuffer = new THREE.WebGLRenderTarget(4, 4, NEAREST);
     this.sunMap =
       sunSize > 0
         ? new THREE.WebGLRenderTarget(sunSize, sunSize, {
@@ -209,13 +222,13 @@ export class PixelStage {
         },
         uLight: { value: this.light },
         uLightVP: { value: this.lightVP },
-        uObject: { value: new THREE.Vector4() },
+        uObject: { value: new THREE.Vector4(0, 0, 0, 0) },
         uPaint: { value: this.paint },
         uPan: { value: this.pan },
         uShadow: { value: this.shadow },
         uShadowMap: { value: this.sunMap?.depthTexture ?? null },
         uSlotRamp: { value: this.slotRamp },
-        uSun: { value: new THREE.Vector4(this.sun.x, this.sun.y, this.sun.z, 2.6) },
+        uSun: { value: this.sun },
       },
       vertexShader: MESH_VERTEX,
     });
@@ -229,7 +242,11 @@ export class PixelStage {
     this.dab = new THREE.RawShaderMaterial({
       ...base,
       fragmentShader: DAB_FRAGMENT,
-      uniforms: { uDepthPerUnit: { value: 2 / (FAR - NEAR) }, uGrid: { value: this.grid } },
+      uniforms: {
+        uDepthPerUnit: { value: 2 / (FAR - NEAR) },
+        uGrid: { value: this.grid },
+        uPan: { value: this.pan },
+      },
       vertexShader: DAB_VERTEX,
     });
     this.resolve = new THREE.RawShaderMaterial({
@@ -238,13 +255,9 @@ export class PixelStage {
       fragmentShader: RESOLVE_FRAGMENT,
       glslVersion: THREE.GLSL3,
       uniforms: {
-        uDepth: { value: this.gbuffer.depthTexture },
-        uDepthInfo: { value: new THREE.Vector4(NEAR, FAR, 0.5, 0.07) },
         uRamps: { value: rampTexture() },
-        uSun: { value: this.sun },
-        uSurface: { value: this.gbuffer.textures[1] ?? null },
-        uTones: { value: this.gbuffer.textures[0] ?? null },
-        uVoid: { value: new THREE.Vector2(RAMP.sand, BASE - 2) },
+        uTones: { value: this.gbuffer.texture },
+        uVoid: { value: new THREE.Vector2(RAMP.desk, BASE - 2) },
       },
       vertexShader: RESOLVE_VERTEX,
     });
@@ -291,9 +304,10 @@ export class PixelStage {
     this.world.clear();
     this.worldSolids = [...geometries];
 
-    for (const [index, geometry] of geometries.entries()) {
-      const params = new THREE.Vector4(0, 0, index + 1, 0);
-      this.world.add(this.bind(new THREE.Mesh(geometry, this.solid), params));
+    for (const geometry of geometries) {
+      this.world.add(
+        this.bind(new THREE.Mesh(geometry, this.solid), new THREE.Vector4(0, 0, 1, 0)),
+      );
     }
   }
 
@@ -317,7 +331,7 @@ export class PixelStage {
   /** Put one copy of `model` on stage for this frame. */
   draw(model: THREE.BufferGeometry, place: Placement) {
     const mesh = this.take(model);
-    const { yaw } = place;
+    const { basis, yaw } = place;
     const roll = place.roll ?? 0;
     const pitch = place.pitch ?? 0;
     const cy = Math.cos(yaw);
@@ -328,18 +342,19 @@ export class PixelStage {
     const sp = Math.sin(pitch);
     const wide = place.scale ?? 1;
     const high = wide * (place.squash ?? 1);
+    const [xx, xy, xz, yx, yy, yz, zx, zy, zz] = basis ?? [cy, 0, sy, 0, 1, 0, -sy, 0, cy];
     mesh.matrix.set(
-      cy * cp * wide,
-      (-cy * sp * cr - sy * sr) * high,
-      (cy * sp * sr - sy * cr) * wide,
+      (xx * cp + yx * sp) * wide,
+      (-xx * sp * cr + yx * cp * cr + zx * sr) * high,
+      (xx * sp * sr - yx * cp * sr + zx * cr) * wide,
       place.x,
-      sp * wide,
-      cp * cr * high,
-      -cp * sr * wide,
+      (xy * cp + yy * sp) * wide,
+      (-xy * sp * cr + yy * cp * cr + zy * sr) * high,
+      (xy * sp * sr - yy * cp * sr + zy * cr) * wide,
       place.y,
-      sy * cp * wide,
-      (-sy * sp * cr + cy * sr) * high,
-      (sy * sp * sr + cy * cr) * wide,
+      (xz * cp + yz * sp) * wide,
+      (-xz * sp * cr + yz * cp * cr + zz * sr) * high,
+      (xz * sp * sr - yz * cp * sr + zz * cr) * wide,
       place.z,
       0,
       0,
@@ -348,14 +363,13 @@ export class PixelStage {
     );
     mesh.matrixWorld.copy(mesh.matrix);
     mesh.layers.set(place.aloft === true ? LAYER_ALOFT : 0);
-    this.drawn += 1;
     const params: unknown = mesh.userData.params;
 
     if (params instanceof THREE.Vector4) {
       params.set(
         place.ramp ?? 0,
         place.mono === true ? 1 : 0,
-        WORLD_IDS + (this.drawn % (255 - WORLD_IDS)),
+        place.catches === true ? 1 : 0,
         place.sheer === true ? 1 : 0,
       );
     }
@@ -432,7 +446,6 @@ export class PixelStage {
   /** Start a frame: nothing that moves is on stage yet. */
   begin() {
     this.dabs.clear();
-    this.drawn = 0;
 
     for (const pool of this.pools.values()) {
       for (let i = 0; i < pool.used; i += 1) {
@@ -480,7 +493,7 @@ export class PixelStage {
     let mesh = pool.meshes[pool.used];
 
     if (!mesh) {
-      mesh = this.bind(new THREE.Mesh(model, this.solid), new THREE.Vector4());
+      mesh = this.bind(new THREE.Mesh(model, this.solid), new THREE.Vector4(0, 0, 0, 0));
       pool.meshes.push(mesh);
       this.actors.add(mesh);
     }

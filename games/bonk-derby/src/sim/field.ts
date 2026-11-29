@@ -1,6 +1,7 @@
 import type { Arena } from "./arena";
 import { BLOCKED, carRadius, clash, canHit, takeHit, wouldClash } from "./car";
 import type { Car, Hit } from "./car";
+import { Physics } from "./physics";
 import type { Shot } from "./shots";
 import type { SpecialKind } from "./specials";
 
@@ -11,11 +12,19 @@ export interface Ghost {
   y: number;
   z: number;
   a: number;
+  /** The chassis rotation: x, y, z, w. */
+  q: readonly [number, number, number, number];
   vx: number;
+  vy: number;
   vz: number;
   radius: number;
+  /** Its weight in the world, and its size against an ordinary car. */
+  mass: number;
+  scale: number;
   /** On the board and able to be hit. */
   alive: boolean;
+  /** In the way of the cars simulated here: off while a blow on it is only guessed at. */
+  solid: boolean;
   safe: boolean;
   boosting: boolean;
 }
@@ -41,6 +50,8 @@ export type FieldEvent =
 
 export interface Field {
   arena: Arena;
+  /** The rigid-body world the cars live in. */
+  physics: Physics;
   round: number;
   /** Seconds into the round: negative under the countdown. */
   time: number;
@@ -62,6 +73,7 @@ export const makeField: (arena: Arena) => Field = (arena) => ({
   cars: new Map<string, Car>(),
   events: [],
   ghosts: new Map<string, Ghost>(),
+  physics: new Physics(arena),
   round: 0,
   seq: 0,
   shots: [],
@@ -69,6 +81,22 @@ export const makeField: (arena: Arena) => Field = (arena) => ({
   taken: new Set<number>(),
   time: 0,
 });
+
+/** Move a field onto another board: the cars stay, the world under them is rebuilt. */
+export const moveField = (field: Field, arena: Arena) => {
+  field.physics.dispose();
+  field.arena = arena;
+  field.physics = new Physics(arena);
+
+  for (const car of field.cars.values()) {
+    car.warp = true;
+  }
+};
+
+/** Hand a field's world back: it is memory the garbage collector cannot see. */
+export const closeField = (field: Field) => {
+  field.physics.dispose();
+};
 
 /** Anything a blow can land on: a car simulated here (`car` set) or a ghost. */
 export interface Body {
@@ -78,6 +106,9 @@ export interface Body {
   z: number;
   vx: number;
   vz: number;
+  /** Velocity as the step began, before anything in it collided. */
+  pvx: number;
+  pvz: number;
   radius: number;
   alive: boolean;
   safe: boolean;
@@ -92,6 +123,8 @@ export const bodies = (field: Field) => {
       alive: car.mode === "drive",
       car,
       key: car.key,
+      pvx: car.pvx,
+      pvz: car.pvz,
       radius: carRadius(car),
       safe: car.safe > 0,
       vx: car.vx,
@@ -104,7 +137,7 @@ export const bodies = (field: Field) => {
 
   for (const ghost of field.ghosts.values()) {
     if (!field.cars.has(ghost.key)) {
-      out.push({ ...ghost, car: null });
+      out.push({ ...ghost, car: null, pvx: ghost.vx, pvz: ghost.vz });
     }
   }
 

@@ -3,7 +3,7 @@ export const GRID_SIZE = 8;
 
 /** Humans one room holds; the SDK overflows the rest into a sibling room. */
 export const MAX_PLAYERS = 8;
-export const ROOM_ID = "bonk-derby-v1";
+export const ROOM_ID = "bonk-derby-v2";
 
 export const ROUND_MS = 120_000;
 export const COUNTDOWN_MS = 4000;
@@ -17,24 +17,15 @@ export const SHRINK_WARN_MS = 3000;
 export const STEP = 1 / 60;
 export const MAX_STEPS = 4;
 
-/** What an even car does: each kind scales these. */
-export const MAX_SPEED = 14.4;
-export const ACCEL = 30;
-
-/** A car backs up at this share of its top speed. */
-export const REVERSE = 0.45;
-
-/** Speed bled per second with no throttle: a car left alone stops in under half a second. */
-export const COAST_DRAG = 5.5;
-
-/** Radians per second at full lock. */
-export const TURN_RATE = 3.5;
-
-/** Lateral velocity killed per second (higher = more grip). */
-export const GRIP = 11;
-
-export const BOOST_SPEED = 21.6;
-export const BOOST_ACCEL = 70;
+/**
+ * What an even car does on its wheels: top speed on the pedal and with the
+ * boost held, the force at its driven wheels and the mass that force moves.
+ * Each kind scales these.
+ */
+export const MAX_SPEED = 20;
+export const BOOST_SPEED = 30;
+export const ENGINE = 2600;
+export const BASE_MASS = 250;
 
 /** Seconds a full meter lasts, seconds to refill it, and the wait before it starts refilling. */
 export const BOOST_SECONDS = 1;
@@ -48,8 +39,6 @@ export const BOOST_REWARD = 0.5;
 /** Collision radius of a car, and its nose from its centre. */
 export const CAR_RADIUS = 1.2;
 export const CAR_NOSE = 1.3;
-
-export const GRAVITY = 46;
 
 /** Seconds a car falls before it is out. */
 export const FALL_SECONDS = 0.7;
@@ -69,23 +58,39 @@ export const SPEED_THROW = 0.1;
 export const DAMAGE_GAIN = 0.016;
 export const DAMAGE_MAX = 300;
 
-/** A thrown car covers its distance on this time constant, stretched for long throws. */
-export const KNOCK_TAU = 0.18;
-export const KNOCK_HOP = 1.2;
+/**
+ * A blow's reach is how far, in world units, it throws a fresh car of even
+ * weight across open floor. It hops `HOP` high for a reach of five.
+ */
+export const THROW_SCALE = 1;
 
-/** Seconds a thrown car has no steering, then seconds for it to come back. */
-export const STAGGER = 0.45;
+/** A thrown car lands and scrubs: it covers about this share of what a clean slide would. */
+export const LANDING_KEEPS = 0.66;
+
+/** A blow with this much lift is a lob, thrown this many times steeper than it is long. */
+export const LOB_LIFT = 1.5;
+export const LOB_STEEP = 2.2;
+
+/** A lob comes down rolling: it is thrown this share of its reach and rolls out the rest. */
+export const LOB_KEEPS = 0.95;
+export const HOP = 0.9;
+
+/** The longest a thrown car goes without its wheel, then seconds for it to come back. */
+export const STAGGER_MOST = 1.05;
 export const STAGGER_EASE = 0.2;
 
-/** The attacker is pushed back this far as a punch lands, and lunges this far on a boosted one. */
-export const PUNCH_RECOIL = 1;
-export const PUNCH_LUNGE = 1.2;
+/** Speed the attacker is pushed back with as a punch lands, and lunges with on a boosted one. */
+export const PUNCH_RECOIL = 4;
+export const PUNCH_LUNGE = 5;
 
-/** Two bumpers meeting throw both cars back this far. */
-export const CLASH_THROW = 2.2;
+/** Speed a dash adds along the nose. */
+export const DASH_SPEED = 12;
+
+/** Two bumpers meeting send both cars back at this speed. */
+export const CLASH_SPEED = 9;
 
 /** A ram needs this closing speed, which only a boost reaches. */
-export const RAM_MIN = 17;
+export const RAM_MIN = 24;
 export const RAM_THROW = 2.8;
 export const RAM_DAMAGE = 5;
 

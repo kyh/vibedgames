@@ -4,7 +4,8 @@ import { BASE, CAR_RAMPS, rampCss } from "../pixel/palette";
 import { CAR_KINDS, KINDS, kindPips } from "../sim/kinds";
 import type { CarKind } from "../sim/kinds";
 import type { SpecialKind } from "../sim/specials";
-import { SPECIAL_RAMP } from "./props";
+import { PadView } from "./pad";
+import type { PadFrame } from "./pad";
 import { Radar } from "./radar";
 
 export interface HudRow {
@@ -25,6 +26,8 @@ export interface HudTag {
   damage: number;
   /** The car's colour. */
   css: string;
+  /** The player's own car: just the figure, larger. */
+  me: boolean;
 }
 
 export interface HudCallbacks {
@@ -71,138 +74,15 @@ const SPECIAL_HINTS = {
 
 /** One line on what a special does, led by the button that lets it go. */
 export const specialHint = (kind: SpecialKind) => {
-  const key = document.body.classList.contains("touch") ? "ITEM" : "E";
+  const hint = SPECIAL_HINTS[kind];
 
-  return `${key}: ${SPECIAL_HINTS[kind]}`;
+  return document.body.classList.contains("touch") ? hint : `E: ${hint}`;
 };
 
-const ICONS = {
-  giant: [
-    "...##...",
-    "..####..",
-    ".######.",
-    "########",
-    "..####..",
-    "..####..",
-    "..####..",
-    "..####..",
-  ],
-  magnet: [
-    "##....##",
-    "##....##",
-    "##....##",
-    "##....##",
-    "##....##",
-    "###..###",
-    ".######.",
-    "..####..",
-  ],
-  mine: [
-    "#..##..#",
-    ".######.",
-    ".##..##.",
-    "##.##.##",
-    "##.##.##",
-    ".##..##.",
-    ".######.",
-    "#..##..#",
-  ],
-  oil: [
-    "...#....",
-    "...##...",
-    "..###...",
-    ".#####..",
-    ".######.",
-    ".######.",
-    ".######.",
-    "..####..",
-  ],
-  rocket: [
-    ".....###",
-    "....####",
-    "...####.",
-    "#.####..",
-    ".####...",
-    ".###....",
-    "#.#.#...",
-    "...#....",
-  ],
-  seeker: [
-    "...##...",
-    ".#.##.#.",
-    "..#..#..",
-    "##.##.##",
-    "##.##.##",
-    "..#..#..",
-    ".#.##.#.",
-    "...##...",
-  ],
-  shield: [
-    "########",
-    "########",
-    "########",
-    "########",
-    ".######.",
-    ".######.",
-    "..####..",
-    "...##...",
-  ],
-  shock: [
-    "..####..",
-    ".#....#.",
-    "#..##..#",
-    "#.#..#.#",
-    "#.#..#.#",
-    "#..##..#",
-    ".#....#.",
-    "..####..",
-  ],
-  spring: [
-    ".######.",
-    "......#.",
-    ".######.",
-    ".#......",
-    ".######.",
-    "......#.",
-    ".######.",
-    "########",
-  ],
-  turbo: [
-    "#...#...",
-    "##..##..",
-    ".##..##.",
-    "..##..##",
-    "..##..##",
-    ".##..##.",
-    "##..##..",
-    "#...#...",
-  ],
-  wrench: [
-    "..####..",
-    "..####..",
-    "########",
-    "########",
-    "########",
-    "########",
-    "..####..",
-    "..####..",
-  ],
-  zap: [
-    "....###.",
-    "...###..",
-    "..###...",
-    ".######.",
-    "...###..",
-    "..###...",
-    ".###....",
-    ".#......",
-  ],
-} as const satisfies Record<SpecialKind, readonly string[]>;
-
-const ORDINALS = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH"] as const;
 const PIPS = 5;
 const TAGS = 8;
 const FEED_LINES = 3;
+const BOARD_ROWS = 3;
 const SMALL_COLS = 350;
 const SMALL_ROWS = 215;
 const STACK_COLS = 380;
@@ -236,29 +116,6 @@ export const damageCss = (damage: number) => {
   }
 
   return damage < 150 ? "#ff8a3a" : "#ff5040";
-};
-
-const iconUrl = (rows: readonly string[], css: string) => {
-  const canvas = document.createElement("canvas");
-  canvas.width = 8;
-  canvas.height = 8;
-  const ctx = canvas.getContext("2d");
-
-  if (!ctx) {
-    return "";
-  }
-
-  ctx.fillStyle = css;
-
-  for (const [y, row] of rows.entries()) {
-    for (let x = 0; x < row.length; x += 1) {
-      if (row.charAt(x) === "#") {
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  }
-
-  return `url(${canvas.toDataURL()})`;
 };
 
 const percent = () => {
@@ -312,25 +169,16 @@ const pipRow = (label: string) => {
 /** The page around the canvas: everything here is DOM, laid over the art. */
 export class Hud {
   readonly radar: Radar;
+  private readonly pad: PadView;
   private readonly hud = el("hud");
   private readonly title = el("title");
   private readonly results = el("results");
-  private readonly score = el("score");
-  private readonly place = el("place");
   private readonly time = el("time");
-  private readonly round = el("round");
   private readonly clock = el("clock");
   private readonly board = el("board");
   private readonly feedBox = el("feed");
   private readonly bannerBox = el("banner");
   private readonly countBox = el("count");
-  private readonly attack = el("attack");
-  private readonly attackLabel = el("attack-name");
-  private readonly boost = el("boost");
-  private readonly item = el("item");
-  private readonly itemName = el("item-name");
-  private readonly itemIcon = el("item-icon");
-  private readonly hurt = el("hurt");
   private readonly net = el("net");
   private readonly pops = el("pops");
   private readonly controls = el("controls");
@@ -342,26 +190,22 @@ export class Hud {
   private readonly stats: Record<"speed" | "power" | "endurance" | "reach", HTMLElement[]>;
   private readonly tags: { node: HTMLElement; pip: HTMLElement; text: Text; key: string }[] = [];
   private readonly tagBox = el("tags");
-  private readonly hurtText = document.createTextNode("0");
-  private readonly icons = new Map<SpecialKind, string>();
-  private readonly attackBar: HTMLElement | null;
-  private readonly boostBar: HTMLElement | null;
   private readonly callbacks: HudCallbacks;
   private kind: CarKind = "bumper";
   private colour = 0;
   private boardKey = "";
   private resultsKey = "";
-  private lastScore = -1;
   private lastCount = "";
-  private lastHurt = -1;
+  private unit = 2;
+  private readonly held = el("held");
+  private said = "";
   private bannerUntil = 0;
   private clockKey = "";
   private padSeen = false;
 
   constructor(callbacks: HudCallbacks) {
     this.callbacks = callbacks;
-    this.attackBar = this.attack.querySelector("i");
-    this.boostBar = this.boost.querySelector("i");
+    this.pad = new PadView(el("pad"));
     const canvas = document.querySelector<HTMLCanvasElement>("#radar");
 
     if (!canvas) {
@@ -417,8 +261,6 @@ export class Hud {
       this.tagBox.append(node);
     }
 
-    this.hurt.append(this.hurtText, percent());
-
     this.writeControls();
     this.setPick(this.kind, this.colour, false);
   }
@@ -439,6 +281,7 @@ export class Hud {
     const root = this.hud.ownerDocument.documentElement;
     const cols = width / unit;
     const rows = height / unit;
+    this.unit = unit;
     root.style.setProperty("--u", `${unit}px`);
     root.classList.toggle("small", cols <= SMALL_COLS || rows <= SMALL_ROWS);
     root.classList.toggle("stack", cols <= STACK_COLS);
@@ -448,6 +291,7 @@ export class Hud {
   /** The player's colour, as the HUD wears it. */
   setTint(css: string) {
     this.hud.ownerDocument.documentElement.style.setProperty("--me", css);
+    this.pad.setTint(css);
   }
 
   /** Show `kind` in colour `colour` on the picker. `tell` passes the choice on. */
@@ -459,7 +303,6 @@ export class Hud {
     this.kindName.textContent = def.name;
     this.kindAttack.textContent = def.attackName;
     this.kindBlurb.textContent = def.blurb;
-    this.attackLabel.textContent = def.attackName;
 
     for (const [name, lit] of [
       ["speed", pips.speed],
@@ -504,43 +347,30 @@ export class Hud {
   }
 
   /** `urgent` is the rim gone; `last` the final seconds, which the clock counts out. */
-  setClock(msLeft: number, round: number, urgent: boolean, last: boolean) {
+  setClock(msLeft: number, urgent: boolean, last: boolean) {
     const text = clockText(msLeft);
-    const key = `${text}:${round}:${urgent ? 1 : 0}:${last ? 1 : 0}`;
+    const key = `${text}:${urgent ? 1 : 0}:${last ? 1 : 0}`;
 
     if (key !== this.clockKey) {
       this.clockKey = key;
       this.time.textContent = text;
-      this.round.textContent = `Round ${round}`;
       this.clock.dataset.urgent = urgent ? "1" : "0";
       this.clock.dataset.last = last ? "1" : "0";
     }
   }
 
-  setScore(score: number, place: number) {
-    if (score !== this.lastScore) {
-      this.score.textContent = String(score);
-      this.score.dataset.bump = "0";
-
-      if (score > this.lastScore && this.lastScore >= 0) {
-        requestAnimationFrame(() => {
-          this.score.dataset.bump = "1";
-        });
-      }
-
-      this.lastScore = score;
-    }
-
-    this.place.textContent = ORDINALS[place - 1] ?? "";
-  }
-
-  /** The scoreboard, best first. Rebuilt only when something on it changed. */
+  /**
+   * The scoreboard: the leaders, and the player's own row wherever they stand.
+   * Rebuilt only when something on it changed.
+   */
   setBoard(rows: readonly HudRow[]) {
     const key = rowsKey(rows);
 
     if (key !== this.boardKey) {
       this.boardKey = key;
-      this.board.replaceChildren(...rows.map((row) => rowNode(row, null)));
+      this.board.replaceChildren(
+        ...rows.flatMap((row, i) => (i < BOARD_ROWS || row.me ? [rowNode(row, i + 1)] : [])),
+      );
     }
   }
 
@@ -576,46 +406,15 @@ export class Hud {
     }
   }
 
-  /** `attack` and `boost` 0–1, the special in hand and the damage on the car. */
-  setDash(
-    attack: number,
-    boost: number,
-    canBoost: boolean,
-    special: SpecialKind | "",
-    damage: number,
-  ) {
-    if (this.attackBar) {
-      this.attackBar.style.width = `${Math.round(attack * 100)}%`;
-    }
+  /** The action cluster this frame. */
+  setPad(frame: PadFrame) {
+    this.pad.draw(frame, this.unit, performance.now());
+    const special = frame.special === "" ? "no special" : `special ${specialName(frame.special)}`;
+    const said = `${frame.attack >= 1 ? "Attack ready" : "Attack recharging"}, ${special}`;
 
-    this.attack.dataset.ready = attack >= 1 ? "1" : "0";
-
-    if (this.boostBar) {
-      this.boostBar.style.width = `${Math.round(boost * 100)}%`;
-    }
-
-    this.boost.dataset.low = canBoost ? "0" : "1";
-
-    if (this.item.dataset.kind !== special) {
-      this.item.dataset.kind = special;
-      this.itemName.textContent = special === "" ? "EMPTY" : SPECIAL_NAMES[special];
-      this.itemIcon.style.backgroundImage = special === "" ? "none" : this.iconOf(special);
-    }
-
-    const whole = Math.round(damage);
-
-    if (whole !== this.lastHurt) {
-      this.hurtText.data = String(whole);
-      this.hurt.style.color = damageCss(whole);
-      this.hurt.dataset.bump = "0";
-
-      if (whole > this.lastHurt) {
-        requestAnimationFrame(() => {
-          this.hurt.dataset.bump = "1";
-        });
-      }
-
-      this.lastHurt = whole;
+    if (said !== this.said) {
+      this.said = said;
+      this.held.textContent = said;
     }
   }
 
@@ -627,10 +426,11 @@ export class Hud {
 
       if (tag) {
         const text = `${tag.name === "" ? "" : `${tag.name} `}${Math.round(tag.damage)}`;
-        const key = `${text}:${tag.css}`;
+        const key = `${text}:${tag.css}:${tag.me ? 1 : 0}`;
 
         if (slot.key !== key) {
           slot.key = key;
+          node.dataset.me = tag.me ? "1" : "0";
           slot.text.data = text;
           slot.pip.style.background = tag.css;
           node.style.color = damageCss(tag.damage);
@@ -669,14 +469,18 @@ export class Hud {
     }
   }
 
-  /** The start count: "3", "2", "1", "GO", or "" for nothing. */
-  count(text: string) {
-    if (text !== this.lastCount) {
-      this.lastCount = text;
+  /** The start count: "3", "2", "1", "GO", or "" for nothing, under the round's name if given. */
+  count(text: string, title = "") {
+    const key = `${text}|${title}`;
+
+    if (key !== this.lastCount) {
+      this.lastCount = key;
       this.countBox.dataset.go = text === "GO" ? "1" : "0";
       const digit = document.createElement("b");
       digit.textContent = text;
-      this.countBox.replaceChildren(digit);
+      const name = document.createElement("small");
+      name.textContent = title;
+      this.countBox.replaceChildren(...(title === "" ? [] : [name]), digit);
     }
   }
 
@@ -733,26 +537,15 @@ export class Hud {
     el("results-next").textContent = next;
   }
 
-  private iconOf(special: SpecialKind) {
-    let url = this.icons.get(special);
-
-    if (url === undefined) {
-      url = iconUrl(ICONS[special], rampCss(SPECIAL_RAMP[special], BASE + 2));
-      this.icons.set(special, url);
-    }
-
-    return url;
-  }
-
   private writeControls() {
     const touch = document.body.classList.contains("touch");
 
     const rows: (readonly [string, string])[] = touch
       ? [
           ["DRAG", "up to go, across to steer"],
-          ["HIT", "attack"],
-          ["ITEM", "use your special"],
-          ["BOOST", "hold"],
+          ["BIG BUTTON", "attack"],
+          ["TOP BUTTON", "use your special"],
+          ["LOW BUTTON", "hold to boost"],
         ]
       : [
           ["ARROWS", "pick a car and a colour"],

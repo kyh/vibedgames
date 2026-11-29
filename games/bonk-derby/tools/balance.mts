@@ -1,3 +1,4 @@
+import { arenaFor } from "../src/sim/arena.ts";
 import { CAR_KINDS, KINDS } from "../src/sim/kinds.ts";
 import type { CarKind } from "../src/sim/kinds.ts";
 import { playMatch } from "./match.mts";
@@ -16,6 +17,7 @@ interface Tally {
 const rounds = Number(process.argv[2] ?? 60);
 const tallies = new Map<CarKind, Tally>();
 const causes = new Map<string, number>();
+const boards = new Map<string, { rounds: number; falls: number; alone: number }>();
 const used = new Map<string, number>();
 let attacks = 0;
 let hits = 0;
@@ -35,6 +37,11 @@ for (const kind of CAR_KINDS) {
 
 for (let round = 1; round <= rounds; round += 1) {
   const log = playMatch(round);
+  const board = boards.get(arenaFor(round - 1).def.name) ?? { alone: 0, falls: 0, rounds: 0 };
+  board.rounds += 1;
+  board.falls += log.outs.length;
+  board.alone += log.outs.filter((out) => out.by === "").length;
+  boards.set(arenaFor(round - 1).def.name, board);
   const best = Math.max(...log.scores.values());
   const kills = new Map<string, number>();
 
@@ -101,6 +108,12 @@ const sorted = (map: Map<string, number>) =>
     .toSorted((p, q) => q[1] - p[1])
     .map(([key, count]) => `${key} ${count}`)
     .join(", ");
+
+for (const [name, board] of boards) {
+  lines.push(
+    `${name.padEnd(10)} falls a round ${(board.falls / board.rounds).toFixed(1)}, alone ${(board.alone / board.rounds).toFixed(1)}`,
+  );
+}
 
 lines.push(`falls by cause: ${sorted(causes)}`, `specials used: ${sorted(used)}`);
 

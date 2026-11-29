@@ -1,6 +1,7 @@
 import { sfx } from "../audio/sfx";
 import { BASE, RAMP, rampCss, tone } from "../pixel/palette";
 import type { PixelStage } from "../pixel/stage";
+import { Debris } from "../render/debris";
 import { Sparks } from "../render/fx";
 import { specialName } from "../render/hud";
 import type { Hud } from "../render/hud";
@@ -62,6 +63,12 @@ export interface Impact {
   involved: boolean;
   /** The player dealt it. */
   mine: boolean;
+  /** The struck car: how high it sits, how fast it was going, its colour and its damage. */
+  y: number;
+  vx: number;
+  vz: number;
+  paint: number;
+  damage: number;
 }
 
 const EARSHOT = 34;
@@ -96,6 +103,7 @@ const hitSound = (how: HitHow, power: number, involved: boolean) => {
  */
 export class Effects {
   readonly sparks = new Sparks(1200);
+  readonly debris = new Debris();
   /** 0–1 and up: how hard the camera is shaking. The scene lets it die away. */
   shake = 0;
   /** Seconds the scene should hold still. */
@@ -276,6 +284,22 @@ export class Effects {
       });
     }
 
+    if (!SILENT.has(how)) {
+      const worn = Math.min(3, Math.floor(hit.damage / 60));
+      this.debris.shed({
+        count: BLUNT.has(how) ? 2 + worn : 3 + Math.round(power * 5) + worn,
+        dx,
+        dz,
+        power,
+        ramp: hit.paint,
+        vx: hit.vx,
+        vz: hit.vz,
+        x,
+        y: hit.y,
+        z,
+      });
+    }
+
     if (near) {
       hitSound(how, power, involved);
     }
@@ -441,8 +465,11 @@ export class Effects {
     }
   }
 
-  /** Advance and draw everything still going. */
-  draw(dt: number) {
+  /** Advance and draw everything still going. `floor` says where there is board to land on. */
+  draw(dt: number, floor: (x: number, z: number) => boolean) {
+    this.debris.update(dt, floor);
+    this.debris.draw(this.stage);
+
     for (const flash of this.flashes) {
       flash.age += dt;
       const k = 1 - flash.age / flash.life;
@@ -580,8 +607,8 @@ export class Effects {
         grow: 1.6,
         hot: 6,
         life: 0.7 + Math.random() * 0.3,
+        mist: true,
         ramp: RAMP.steel,
-        rim: true,
         size: 0.6,
         vx: Math.cos(a) * 2,
         vy: 2.5 + Math.random() * 2,

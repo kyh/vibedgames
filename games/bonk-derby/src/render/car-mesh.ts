@@ -1,11 +1,12 @@
 import type * as THREE from "three";
 
 import { FLAG, MeshBuilder } from "../pixel/mesh-builder";
-import type { Coat } from "../pixel/mesh-builder";
+import type { Coat, Ring } from "../pixel/mesh-builder";
 import { BASE, RAMP, TEAM_RAMP, tone } from "../pixel/palette";
-import type { PixelStage, Placement } from "../pixel/stage";
+import type { Basis, PixelStage, Placement } from "../pixel/stage";
 import { KINDS, SCOOP_REACH } from "../sim/kinds";
 import type { CarKind } from "../sim/kinds";
+import { RIDE } from "../sim/vehicle";
 
 /** What a car looks like this frame. */
 export interface CarLook {
@@ -13,333 +14,495 @@ export interface CarLook {
   y: number;
   z: number;
   heading: number;
-  /** -1 … 1: leans the body into the turn. */
-  steer: number;
+  /** The chassis rotation as the physics has it: x, y, z, w. */
+  q: readonly [number, number, number, number];
+  /** How fast it is going over the board, along x and along z. */
+  vx: number;
+  vz: number;
+  /** On its wheels: it leans into what it is doing. */
+  planted: boolean;
   /** Where its attack is, as `swingAt` gives it. */
   swing: number;
   /** The attack is armed and will go off on the next press. */
   ready: boolean;
   /** Drawn this many times its usual size. */
   size: number;
-  /** Radians of tumble, about the car's length and across it. */
-  roll: number;
-  pitch: number;
   /** Seconds left of flashing pale after a hit. */
   flash: number;
   /** Just dropped in: drawn see-through. */
   ghost: boolean;
   /** Inside a shield. */
   shield: boolean;
-  /** Sliding on oil: it spins as it goes. */
-  slipping: boolean;
   boosting: boolean;
   /** Over the board: its shadow has somewhere to land. */
   grounded: boolean;
 }
 
 const wrap = (v: number, period: number) => ((v % period) + period) % period;
+const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 const team = (step: number) => tone(TEAM_RAMP, step);
 
-const GLASS = tone(RAMP.glass, BASE - 1);
-const GLINT = tone(RAMP.glass, BASE + 3);
+const GLASS = tone(RAMP.glass, BASE);
+const GLINT = tone(RAMP.glass, 7);
 const CREAM = tone(RAMP.cream, BASE + 1);
-
-type Livery = (x: number, z: number) => boolean;
+const ARCH = tone(RAMP.black, BASE - 2);
+const PAINT: Coat = { tone: team(BASE) };
+const ROOF: Coat = { tone: CREAM };
+const TRIM: Coat = { tone: team(BASE + 1) };
+const TYRE: Coat = { tone: tone(RAMP.black, BASE - 1) };
+const HUB: Coat = { flags: FLAG.unlit, tone: tone(RAMP.cream, BASE + 1) };
+const SKIRT = tone(RAMP.slate, BASE);
+const BAR: Coat = { tone: SKIRT };
+const LAMP: Coat = { flags: FLAG.unlit, tone: tone(RAMP.white, 7) };
+const BLINKER: Coat = { flags: FLAG.unlit, tone: tone(RAMP.hazard, BASE + 1) };
+const TAIL: Coat = { flags: FLAG.unlit, tone: tone(RAMP.red, BASE + 1) };
+const IRON: Coat = { tone: tone(RAMP.iron, BASE) };
+const STEEL: Coat = { tone: tone(RAMP.steel, BASE + 1) };
+const DARK: Coat = { flags: FLAG.noShadow, tone: ARCH };
 
 interface Body {
   long: number;
   wide: number;
-  tall: number;
-  mid: number;
-  rake: number;
-  cabAt: number;
-  cabLong: number;
-  cabWide: number;
-  cabTall: number;
   tyre: number;
   axle: number;
-  livery: Livery;
+  sill: number;
+  belt: number;
+  nose: number;
+  tail: number;
+  cabBack: number;
+  cabFront: number;
+  cabTall: number;
+  rakeBack: number;
+  rakeFront: number;
+  tuck: number;
+  beacon?: readonly [number, number];
 }
 
-const shellOf = (body: Body) => {
-  const low = body.mid - body.tall / 2;
-  const top = body.mid + body.tall / 2;
+interface Slab {
+  back: number;
+  front: number;
+  low: number;
+  high: number;
+  half: number;
+  backIn?: number;
+  frontIn?: number;
+  sideIn?: number;
+  backDrop?: number;
+  frontDrop?: number;
+}
+
+interface SlabCoats {
+  top?: Coat;
+  back?: Coat;
+  front?: Coat;
+  side?: Coat;
+}
+
+const slab = (b: MeshBuilder, s: Slab, coats: SlabCoats) => {
+  const from = s.back + (s.backIn ?? 0);
+  const to = s.front - (s.frontIn ?? 0);
+  const rear = s.high - (s.backDrop ?? 0);
+  const lead = s.high - (s.frontDrop ?? 0);
+  const lean = (s.sideIn ?? 0) / (s.high - s.low);
+  const rearHalf = s.half - lean * (rear - s.low);
+  const leadHalf = s.half - lean * (lead - s.low);
+
+  const low: Ring = [
+    [s.back, s.low, -s.half],
+    [s.back, s.low, s.half],
+    [s.front, s.low, s.half],
+    [s.front, s.low, -s.half],
+  ];
+
+  const high: Ring = [
+    [from, rear, -rearHalf],
+    [from, rear, rearHalf],
+    [to, lead, leadHalf],
+    [to, lead, -leadHalf],
+  ];
+
+  b.hexa(low, high, { sides: [coats.back, coats.side, coats.front, coats.side], top: coats.top });
+};
+
+const SILL_BAND = 0.14;
+const HULL_TUCK = 0.05;
+const NOSE_IN = 0.08;
+const TALL = 1.2;
+const ARCH_GAP = 0.06;
+const SLAB_LAP = 0.04;
+
+const sideOf = (body: Body) =>
+  ({
+    at: (x, y) => {
+      const up = y * TALL - body.tyre;
+      const arch = Math.min(Math.hypot(x - body.axle, up), Math.hypot(x + body.axle, up));
+
+      if (arch < body.tyre + ARCH_GAP) {
+        return ARCH;
+      }
+
+      if (y < body.sill + SILL_BAND) {
+        return SKIRT;
+      }
+
+      const handle = Math.abs(x - (body.cabBack + body.cabFront) / 2 + 0.18) < 0.1;
+
+      return handle && Math.abs(y - (body.belt - 0.16)) < 0.045 ? CREAM : -1;
+    },
+    tone: team(BASE),
+  }) satisfies Coat;
+
+const fasciaOf = (body: Body) => {
+  const top = body.belt - body.nose;
 
   return {
-    at: (x, y, z) => {
-      if (y > top - 0.03) {
-        return body.livery(x, z) ? CREAM : -1;
-      }
+    at: (_x, y, z) => {
+      const grille = Math.abs(z) < body.wide * 0.2 && y > body.sill + 0.24 && y < top - 0.1;
 
-      const nose = x > body.long / 2 - 0.08 && Math.abs(z) < body.wide * 0.26;
-
-      if (nose && y > low + body.tall * 0.25 && y < low + body.tall * 0.7) {
-        return tone(RAMP.black, wrap(z, 0.2) < 0.1 ? BASE - 1 : BASE - 2);
-      }
-
-      if (y < low + body.tall * 0.3) {
-        return team(BASE - 1);
-      }
-
-      const stripe = Math.abs(y - (low + body.tall * 0.62)) < 0.05;
-
-      return stripe && Math.abs(x) < body.long * 0.44 && Math.abs(z) > body.wide * 0.4 ? CREAM : -1;
+      return grille ? tone(RAMP.black, wrap(y, 0.18) < 0.09 ? BASE - 1 : BASE - 2) : -1;
     },
     tone: team(BASE),
   } satisfies Coat;
 };
 
-const cabOf = (body: Body) => {
-  const low = body.mid + body.tall / 2;
-  const top = low + body.cabTall;
-  const back = body.cabAt - body.cabLong / 2;
-  const front = body.cabAt + body.cabLong / 2;
+const GLINT_WIDE = 0.1;
+const POST_AT = 0.44;
+
+const glassOf = (body: Body, screen: boolean) => {
+  const { belt, cabBack, cabFront, cabTall, rakeBack, rakeFront, tuck } = body;
+  const half = body.wide / 2 - HULL_TUCK;
+  const post = (cabBack + cabFront) / 2 - 0.1;
 
   return {
     at: (x, y, z) => {
-      if (y > top - 0.03) {
-        return body.livery(x, z) ? CREAM : -1;
-      }
+      const t = (y - belt) / cabTall;
 
-      if (y < low + 0.12 || y > top - 0.1) {
+      if (t < 0.08 || t > 0.95) {
         return -1;
       }
 
-      const post = Math.abs(x - body.cabAt) < 0.07;
-      const side = Math.abs(z) > body.cabWide * 0.4 && x > back + 0.18 && x < front - 0.18 && !post;
-      const end = Math.abs(z) < body.cabWide * 0.36 && (x > front - 0.2 || x < back + 0.2);
+      if (screen) {
+        if (Math.abs(z) > half - tuck * t - 0.11) {
+          return -1;
+        }
 
-      if (!side && !end) {
-        return -1;
+        return x > post && Math.abs(z - half * 0.4) < GLINT_WIDE / 2 ? GLINT : GLASS;
       }
 
-      return wrap(x + y * 0.9 + Math.abs(z) * 0.4, 1.3) < 0.2 ? GLINT : GLASS;
+      const from = cabBack + rakeBack * t + 0.1;
+      const to = cabFront - rakeFront * t - 0.12;
+
+      const pillar =
+        cabBack + rakeBack * t + POST_AT * (cabFront - cabBack - (rakeBack + rakeFront) * t);
+
+      return x < from || x > to || Math.abs(x - pillar) < 0.05 ? -1 : GLASS;
     },
-    tone: team(BASE + 1),
+    tone: team(BASE),
   } satisfies Coat;
 };
 
-const TYRE: Coat = { tone: tone(RAMP.black, BASE - 1) };
-const HUB: Coat = { tone: tone(RAMP.steel, BASE + 1) };
-const LAMP: Coat = { flags: FLAG.unlit, tone: tone(RAMP.cream, 7) };
-const TAIL: Coat = { flags: FLAG.unlit, tone: tone(RAMP.red, BASE + 2) };
-const IRON: Coat = { tone: tone(RAMP.iron, BASE) };
-const STEEL: Coat = { tone: tone(RAMP.steel, BASE + 1) };
-
-const chassis = (b: MeshBuilder, body: Body) => {
+const hull = (b: MeshBuilder, body: Body) => {
   const half = body.wide / 2;
+  const side = sideOf(body);
+  const base = { half, high: body.belt, low: body.sill, sideIn: HULL_TUCK };
+  slab(
+    b,
+    { ...base, back: -body.long / 2, backDrop: body.tail, backIn: NOSE_IN, front: body.cabBack },
+    { back: PAINT, side, top: PAINT },
+  );
+  slab(
+    b,
+    { ...base, back: body.cabBack - SLAB_LAP, front: body.cabFront + SLAB_LAP },
+    { side, top: PAINT },
+  );
+  slab(
+    b,
+    { ...base, back: body.cabFront, front: body.long / 2, frontDrop: body.nose, frontIn: NOSE_IN },
+    { front: fasciaOf(body), side, top: PAINT },
+  );
+};
 
-  for (const [x, side] of [
-    [body.axle, 1],
-    [body.axle, -1],
-    [-body.axle, 1],
-    [-body.axle, -1],
-  ] as const) {
-    b.part();
-    b.cylinder(x, body.tyre, side * (half - 0.09), body.tyre, 0.34, TYRE, "z");
-    b.cylinder(x, body.tyre, side * (half + 0.09), body.tyre * 0.45, 0.04, HUB, "z");
+const lamps = (b: MeshBuilder, body: Body) => {
+  const half = body.wide / 2;
+  const nose = body.long / 2 - NOSE_IN / 2;
+  const front = body.belt - body.nose - 0.2;
+  const rear = body.belt - body.tail - 0.2;
+
+  for (const side of [-1, 1]) {
+    b.box(nose, front, side * half * 0.56, 0.1, 0.2, half * 0.42, LAMP);
+    b.box(nose - 0.02, front, side * (half - 0.1), 0.16, 0.2, 0.2, BLINKER);
+    b.box(-nose, rear, side * half * 0.62, 0.1, 0.18, half * 0.5, TAIL);
   }
 
-  const low = body.mid - body.tall / 2;
-  const lamp = low + body.tall * 0.62;
-  b.part();
-  b.box(0, low - 0.1, 0, body.long - 0.2, 0.3, body.wide - 0.3, {
-    flags: FLAG.noShadow,
-    tone: tone(RAMP.black, BASE - 2),
-  });
-  b.part();
-  b.taper(0, body.mid, 0, body.long, body.tall, body.wide, body.rake, 0.07, shellOf(body));
-  b.part();
-  b.taper(
-    body.cabAt,
-    body.mid + body.tall / 2 + body.cabTall / 2,
-    0,
-    body.cabLong,
-    body.cabTall,
-    body.cabWide,
-    0.2,
-    0.13,
-    cabOf(body),
+  b.box(body.long / 2 + 0.02, body.sill + 0.09, 0, 0.18, 0.2, body.wide + 0.04, BAR);
+  b.box(-body.long / 2 - 0.02, body.sill + 0.09, 0, 0.18, 0.2, body.wide + 0.04, BAR);
+};
+
+const roofOf = (body: Body) => ({
+  back: body.cabBack + body.rakeBack,
+  front: body.cabFront - body.rakeFront,
+  half: body.wide / 2 - HULL_TUCK - body.tuck,
+  top: body.belt + body.cabTall,
+});
+
+const glasshouse = (b: MeshBuilder, body: Body, top: Coat = ROOF) => {
+  const roof = roofOf(body);
+  const screen = glassOf(body, true);
+  slab(
+    b,
+    {
+      back: body.cabBack,
+      backIn: body.rakeBack,
+      front: body.cabFront,
+      frontIn: body.rakeFront,
+      half: body.wide / 2 - HULL_TUCK,
+      high: roof.top,
+      low: body.belt,
+      sideIn: body.tuck,
+    },
+    { back: screen, front: screen, side: glassOf(body, false) },
   );
-  b.part();
-  b.box(body.long / 2 - 0.01, lamp, half * 0.68, 0.1, 0.2, 0.34, LAMP);
-  b.box(body.long / 2 - 0.01, lamp, -half * 0.68, 0.1, 0.2, 0.34, LAMP);
-  b.box(-body.long / 2, lamp, half * 0.7, 0.08, 0.18, 0.3, TAIL);
-  b.box(-body.long / 2, lamp, -half * 0.7, 0.08, 0.18, 0.3, TAIL);
+  slab(
+    b,
+    {
+      back: roof.back - 0.06,
+      backIn: 0.04,
+      front: roof.front + 0.06,
+      frontIn: 0.04,
+      half: roof.half + 0.04,
+      high: roof.top + 0.1,
+      low: roof.top,
+      sideIn: 0.04,
+    },
+    { back: top, front: top, side: top, top },
+  );
+
+  for (const side of [-1, 1]) {
+    b.box(
+      body.cabFront - body.rakeFront * 0.25,
+      body.belt + 0.13,
+      side * (body.wide / 2 + 0.05),
+      0.16,
+      0.14,
+      0.18,
+      PAINT,
+    );
+  }
+};
+
+const chassis = (b: MeshBuilder, body: Body, top: Coat = ROOF) => {
+  b.box(0, body.sill - 0.08, 0, body.long - 0.3, 0.3, body.wide - 0.4, DARK);
+  hull(b, body);
+  lamps(b, body);
+  glasshouse(b, body, top);
 };
 
 const BUMPER: Body = {
   axle: 0.76,
-  cabAt: -0.24,
-  cabLong: 1.52,
-  cabTall: 0.62,
-  cabWide: 1.48,
-  livery: (_x, z) => Math.abs(z) < 0.2,
+  belt: 0.88,
+  cabBack: -1.04,
+  cabFront: 0.5,
+  cabTall: 0.68,
   long: 2.4,
-  mid: 0.8,
-  rake: 0.07,
-  tall: 0.62,
-  tyre: 0.38,
+  nose: 0.1,
+  rakeBack: 0.16,
+  rakeFront: 0.42,
+  sill: 0.3,
+  tail: 0.03,
+  tuck: 0.14,
+  tyre: 0.31,
   wide: 1.66,
 };
 
 const DART: Body = {
-  axle: 0.86,
-  cabAt: -0.4,
-  cabLong: 1.2,
-  cabTall: 0.46,
-  cabWide: 1.22,
-  livery: (_x, z) => Math.abs(z) > 0.2 && Math.abs(z) < 0.4,
+  axle: 0.88,
+  beacon: [-0.3, 0],
+  belt: 0.72,
+  cabBack: -0.94,
+  cabFront: 0.4,
+  cabTall: 0.52,
   long: 2.7,
-  mid: 0.68,
-  rake: 0.34,
-  tall: 0.46,
-  tyre: 0.34,
+  nose: 0.2,
+  rakeBack: 0.34,
+  rakeFront: 0.6,
+  sill: 0.26,
+  tail: 0,
+  tuck: 0.16,
+  tyre: 0.28,
   wide: 1.5,
 };
 
 const BRICK: Body = {
   axle: 0.8,
-  cabAt: -0.1,
-  cabLong: 1.7,
-  cabTall: 0.66,
-  cabWide: 1.7,
-  livery: (x, _z) => Math.abs(x + 0.1) < 0.2 || (x > 0.8 && x < 1.05),
+  beacon: [-0.36, 0.08],
+  belt: 1.16,
+  cabBack: -1.2,
+  cabFront: 0.56,
+  cabTall: 0.72,
   long: 2.5,
-  mid: 1,
-  rake: 0.05,
-  tall: 0.86,
-  tyre: 0.5,
+  nose: 0.06,
+  rakeBack: 0.06,
+  rakeFront: 0.22,
+  sill: 0.44,
+  tail: 0,
+  tuck: 0.1,
+  tyre: 0.42,
   wide: 1.92,
 };
 
 const POPPER: Body = {
   axle: 0.74,
-  cabAt: -0.56,
-  cabLong: 1,
-  cabTall: 0.58,
-  cabWide: 1.4,
-  livery: (x, z) => Math.abs(z) < 0.5 && x > 0.6 && x < 1,
+  beacon: [-0.62, 0],
+  belt: 0.9,
+  cabBack: -1.1,
+  cabFront: -0.06,
+  cabTall: 0.64,
   long: 2.3,
-  mid: 0.8,
-  rake: 0.07,
-  tall: 0.62,
-  tyre: 0.38,
+  nose: 0.06,
+  rakeBack: 0.1,
+  rakeFront: 0.28,
+  sill: 0.3,
+  tail: 0,
+  tuck: 0.12,
+  tyre: 0.31,
   wide: 1.62,
 };
 
 const SCOOP: Body = {
   axle: 0.74,
-  cabAt: -0.36,
-  cabLong: 1.3,
-  cabTall: 0.6,
-  cabWide: 1.5,
-  livery: (x, z) => Math.abs(z) < 0.46 && Math.abs(x + 0.36) < 0.4,
+  belt: 1,
+  cabBack: -1.04,
+  cabFront: 0.36,
+  cabTall: 0.68,
   long: 2.3,
-  mid: 0.86,
-  rake: 0.06,
-  tall: 0.7,
-  tyre: 0.42,
+  nose: 0.08,
+  rakeBack: 0.1,
+  rakeFront: 0.26,
+  sill: 0.34,
+  tail: 0,
+  tuck: 0.12,
+  tyre: 0.35,
   wide: 1.78,
 };
 
 const TWISTER: Body = {
   axle: 0.68,
-  cabAt: 0,
-  cabLong: 1.2,
-  cabTall: 0.56,
-  cabWide: 1.26,
-  livery: (x, z) => Math.hypot(x, z) < 0.34,
+  beacon: [0, 0.34],
+  belt: 0.84,
+  cabBack: -0.66,
+  cabFront: 0.66,
+  cabTall: 0.62,
   long: 2.2,
-  mid: 0.84,
-  rake: 0.16,
-  tall: 0.6,
-  tyre: 0.36,
-  wide: 1.66,
+  nose: 0.14,
+  rakeBack: 0.3,
+  rakeFront: 0.3,
+  sill: 0.3,
+  tail: 0.14,
+  tuck: 0.16,
+  tyre: 0.3,
+  wide: 1.6,
 };
+
+const BUILDS: Record<CarKind, Body> = {
+  brick: BRICK,
+  bumper: BUMPER,
+  dart: DART,
+  popper: POPPER,
+  scoop: SCOOP,
+  twister: TWISTER,
+};
+
+const lidOf = (body: Body) => body.belt + body.cabTall + 0.1;
 
 const MODELS: Record<CarKind, (b: MeshBuilder) => void> = {
   brick: (b) => {
-    chassis(b, BRICK);
-    b.part();
-    b.box(1.34, 0.86, 0, 0.14, 0.62, 1.76, IRON);
-    b.box(1.34, 0.86, 0, 0.16, 0.14, 1.9, STEEL);
-    b.part();
-    b.box(-0.1, 2.16, 0, 1.1, 0.12, 1.3, STEEL);
+    const lid = lidOf(BRICK);
+    chassis(b, BRICK, TRIM);
+    b.box(1.36, 0.84, 0, 0.14, 0.66, 1.76, IRON);
+    b.box(1.37, 0.84, 0, 0.16, 0.14, 1.9, STEEL);
+
+    for (const side of [-0.6, 0.6]) {
+      b.box(-0.34, lid + 0.04, side, 1.2, 0.08, 0.1, STEEL);
+    }
+
+    for (const along of [-0.84, 0.16]) {
+      b.box(along, lid + 0.04, 0, 0.1, 0.1, 1.3, STEEL);
+    }
   },
   bumper: (b) => {
     chassis(b, BUMPER);
   },
   dart: (b) => {
+    const { belt } = DART;
     chassis(b, DART);
-    b.part();
-    b.box(-1.14, 1.08, 0.5, 0.1, 0.3, 0.1, IRON);
-    b.box(-1.14, 1.08, -0.5, 0.1, 0.3, 0.1, IRON);
-    b.part();
-    b.box(-1.18, 1.27, 0, 0.36, 0.08, 1.56, { tone: team(BASE + 1) });
-    b.part();
-    b.taper(1.3, 0.56, 0, 0.5, 0.22, 1.1, 0.2, 0.1, { tone: tone(RAMP.cream, BASE) });
+    b.box(-1.16, belt + 0.14, 0.5, 0.1, 0.3, 0.1, IRON);
+    b.box(-1.16, belt + 0.14, -0.5, 0.1, 0.3, 0.1, IRON);
+    slab(
+      b,
+      {
+        back: -1.42,
+        backIn: 0.04,
+        front: -1,
+        frontIn: 0.1,
+        half: 0.8,
+        high: belt + 0.37,
+        low: belt + 0.28,
+      },
+      { back: PAINT, front: PAINT, side: ROOF, top: PAINT },
+    );
+    slab(
+      b,
+      { back: 1.2, front: 1.56, frontIn: 0.2, half: 0.6, high: 0.4, low: 0.26, sideIn: 0.08 },
+      { front: ROOF, side: ROOF, top: ROOF },
+    );
   },
   popper: (b) => {
+    const { belt } = POPPER;
     chassis(b, POPPER);
-    b.part();
-    b.cylinder(0.34, 1.26, 0, 0.46, 0.3, IRON);
-    b.part();
-    b.cylinder(0.98, 1.34, 0, 0.2, 1.3, STEEL, "x");
-    b.cylinder(1.6, 1.34, 0, 0.27, 0.16, { tone: tone(RAMP.cream, BASE + 1) }, "x");
+    b.cylinder(0.46, belt + 0.16, 0, 0.44, 0.32, IRON);
+    b.cylinder(1.04, belt + 0.22, 0, 0.19, 1.2, STEEL, "x");
+    b.cylinder(1.62, belt + 0.22, 0, 0.26, 0.16, ROOF, "x");
   },
   scoop: (b) => {
     chassis(b, SCOOP);
-    b.part();
-    b.box(1, 0.62, 0.82, 0.9, 0.16, 0.14, IRON);
-    b.box(1, 0.62, -0.82, 0.9, 0.16, 0.14, IRON);
+    b.box(1.02, 0.56, 0.84, 0.9, 0.16, 0.14, IRON);
+    b.box(1.02, 0.56, -0.84, 0.9, 0.16, 0.14, IRON);
   },
   twister: (b) => {
     chassis(b, TWISTER);
-    b.part();
-    b.cylinder(0, 0.62, 0, 1.52, 0.2, {
-      at: (x, _y, z) =>
-        wrap(Math.atan2(z, x), Math.PI / 4) < Math.PI / 10 ? tone(RAMP.cream, BASE + 1) : -1,
-      tone: tone(RAMP.steel, BASE),
-    });
-    b.part();
-    b.cone(0, 1.86, 0, 0.3, 0.06, 0.34, { tone: tone(RAMP.cream, BASE + 1) });
+    b.cone(0, lidOf(TWISTER) + 0.17, 0, 0.3, 0.06, 0.34, ROOF);
   },
 };
 
 const plate = (armed: boolean) => (b: MeshBuilder) => {
-  b.part();
-  b.box(-0.15, 0.72, 0, 0.2, 0.5, 1.34, { tone: tone(RAMP.iron, BASE) });
-  b.part();
-  b.box(0.1, 0.72, 0, 0.3, 0.66, 1.56, {
+  b.box(-0.15, 0.62, 0, 0.2, 0.44, 1.06, { tone: tone(RAMP.iron, BASE) });
+  b.box(0.1, 0.62, 0, 0.3, 0.6, 1.28, {
     at: (_x, y, z) => {
-      if (Math.abs(z) > 0.62) {
+      if (Math.abs(z) > 0.5) {
         return tone(RAMP.iron, BASE - 1);
       }
 
-      return armed && y > 0.86 ? tone(RAMP.cream, 7) : -1;
+      return armed && y > 0.74 ? tone(RAMP.cream, 7) : -1;
     },
     tone: tone(RAMP.cream, armed ? BASE + 1 : BASE - 1),
   });
 };
 
 const blade = (armed: boolean) => (b: MeshBuilder) => {
-  b.part();
-  b.taper(0.1, 0.5, 0, 0.7, 0.72, 2.2, 0.26, 0.04, {
+  b.taper(0.1, 0.44, 0, 0.7, 0.64, 2.1, 0.26, 0.04, {
     at: (_x, y, z) => {
-      if (y < 0.26) {
+      if (y < 0.24) {
         return tone(RAMP.iron, BASE - 1);
       }
 
-      return armed && Math.abs(z) < 0.8 && y > 0.6 ? tone(RAMP.cream, 7) : -1;
+      return armed && Math.abs(z) < 0.8 && y > 0.52 ? tone(RAMP.cream, 7) : -1;
     },
     tone: tone(RAMP.steel, armed ? BASE + 1 : BASE - 1),
   });
 };
 
 const coil = (b: MeshBuilder) => {
-  b.part();
-  b.box(0, 0.72, 0, 0.5, 0.3, 0.46, {
+  b.box(0, 0.62, 0, 0.5, 0.3, 0.46, {
     at: (x) => (wrap(x, 0.25) < 0.125 ? tone(RAMP.steel, BASE - 2) : -1),
     tone: tone(RAMP.steel, BASE + 2),
   });
@@ -361,65 +524,217 @@ const BODIES: Record<CarKind, THREE.BufferGeometry> = {
   twister: bake(MODELS.twister),
 };
 
+const TREAD = 0.3;
+const WHEEL_IN = 0.1;
+
+const wheelOf = (body: Body) =>
+  bake((b) => {
+    b.cylinder(0, body.tyre, 0, body.tyre, TREAD, TYRE, "z");
+    b.cylinder(0, body.tyre, 0, body.tyre * 0.45, TREAD + 0.02, HUB, "z");
+  });
+
+const WHEELS: Record<CarKind, THREE.BufferGeometry> = {
+  brick: wheelOf(BRICK),
+  bumper: wheelOf(BUMPER),
+  dart: wheelOf(DART),
+  popper: wheelOf(POPPER),
+  scoop: wheelOf(SCOOP),
+  twister: wheelOf(TWISTER),
+};
+
 const COIL_LINK = bake(coil);
 const PLATE = { armed: bake(plate(true)), spent: bake(plate(false)) };
 const BLADE = { armed: bake(blade(true)), spent: bake(blade(false)) };
 
 const BEACON = bake((b) => {
-  b.part();
   b.box(0, 0.09, 0, 0.3, 0.18, 0.3, {
     flags: FLAG.unlit + FLAG.noShadow,
-    tone: tone(RAMP.cream, 7),
+    tone: tone(RAMP.hazard, BASE + 2),
   });
 });
 
 const BUBBLE = bake((b) => {
-  b.part();
   b.sphere(0, 1, 0, 2.1, {
-    flags: FLAG.unlit + FLAG.noShadow + FLAG.noOutline,
+    flags: FLAG.unlit + FLAG.noShadow,
     tone: tone(RAMP.glass, BASE + 3),
   });
 });
 
-const BEACONS: Partial<Record<CarKind, readonly [number, number]>> = {
-  brick: [-0.1, 2.22],
-  dart: [-0.4, 1.38],
-  popper: [-0.56, 2],
-  twister: [0, 2.04],
-};
+const RING_REACH = 1.36;
+const RING_HIGH = 0.6;
 
-const BLOB = tone(RAMP.tile, 1);
+const RING = bake((b) => {
+  b.cylinder(0, RING_HIGH, 0, RING_REACH, 0.22, {
+    at: (x, _y, z) => (wrap(Math.atan2(z, x), Math.PI / 4) < Math.PI / 8 ? CREAM : -1),
+    tone: SKIRT,
+  });
+});
+
+const BLOB = tone(RAMP.desk, 0);
+const WHIP = tone(RAMP.black, BASE - 2);
+const WHIP_TIP = tone(RAMP.orange, BASE + 1);
 const YAW_STEPS = 64;
 const DRAWN = 1.22;
-const TALL = 1.2;
 const SHADOW_SLIP = 0.35;
+const UPRIGHT: Basis = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+const STEP_MOST = 0.05;
+const ROLL_PER = 0.006;
+const ROLL_MOST = 0.24;
+const PITCH_PER = 0.007;
+const SQUAT_MOST = 0.16;
+const DIVE_MOST = 0.14;
+const SWING_OVER = 1.2;
+const LOCK_MOST = 0.55;
+const SPIN_MOST = 5;
+const PUSH_MOST = 45;
+const SHOVE_MOST = 60;
+const SPIKE = 4;
+const SPRING_STEP = 1 / 120;
+const WHIP_LONG = 1;
+const WHIP_RATE = 15;
+const WHIP_DAMPING = 0.2;
+const WHIP_BEADS = 20;
+
+const DASH_GHOSTS = [1.3, 2.6] as const;
+const BLOBS = [-0.7, 0, 0.7] as const;
+
+const CORNERS = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+] as const;
 
 const snapYaw = (yaw: number) =>
   (Math.round((yaw / (Math.PI * 2)) * YAW_STEPS) / YAW_STEPS) * Math.PI * 2;
 
+const basisOf: (q: CarLook["q"]) => Basis = ([x, y, z, w]) => {
+  const fx = 2 * (x * z + w * y);
+  const fy = 2 * (y * z - w * x);
+  const fz = 1 - 2 * (x * x + y * y);
+  const ux = 2 * (x * y - w * z);
+  const uy = 1 - 2 * (x * x + z * z);
+  const uz = 2 * (y * z + w * x);
+  const rx = -(1 - 2 * (y * y + z * z));
+  const ry = -2 * (x * y + w * z);
+  const rz = -2 * (x * z - w * y);
+  const flat = Math.hypot(fx, fz);
+  const yaw = Math.atan2(fz, fx);
+  const turn = flat > 0.5 ? snapYaw(yaw) - yaw : 0;
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  const spin = (ax: number, az: number) => [ax * c - az * s, ax * s + az * c] as const;
+  const [fx2, fz2] = spin(fx, fz);
+  const [ux2, uz2] = spin(ux, uz);
+  const [rx2, rz2] = spin(rx, rz);
+
+  return [fx2, fy, fz2, ux2, uy, uz2, rx2, ry, rz2];
+};
+
+const leaned: (basis: Basis, roll: number, pitch: number) => Basis = (basis, roll, pitch) => {
+  const [fx, fy, fz, ux, uy, uz, rx, ry, rz] = basis;
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const cr = Math.cos(roll);
+  const sr = Math.sin(roll);
+
+  return [
+    fx * cp + ux * sp,
+    fy * cp + uy * sp,
+    fz * cp + uz * sp,
+    -fx * sp * cr + ux * cp * cr + rx * sr,
+    -fy * sp * cr + uy * cp * cr + ry * sr,
+    -fz * sp * cr + uz * cp * cr + rz * sr,
+    fx * sp * sr - ux * cp * sr + rx * cr,
+    fy * sp * sr - uy * cp * sr + ry * cr,
+    fz * sp * sr - uz * cp * sr + rz * cr,
+  ];
+};
+
+const steered: (basis: Basis, lock: number) => Basis = (basis, lock) => {
+  const [fx, fy, fz, ux, uy, uz, rx, ry, rz] = basis;
+  const c = Math.cos(lock);
+  const s = Math.sin(lock);
+
+  return [
+    fx * c + rx * s,
+    fy * c + ry * s,
+    fz * c + rz * s,
+    ux,
+    uy,
+    uz,
+    rx * c - fx * s,
+    ry * c - fy * s,
+    rz * c - fz * s,
+  ];
+};
+
+interface Sprung {
+  at: number;
+  speed: number;
+}
+
+const settle = (spring: Sprung, target: number, dt: number, rate: number, damping: number) => {
+  for (let left = dt; left > 1e-6; left -= SPRING_STEP) {
+    const h = Math.min(left, SPRING_STEP);
+    spring.speed += (-(rate * rate) * (spring.at - target) - 2 * damping * rate * spring.speed) * h;
+    spring.at += spring.speed * h;
+  }
+};
+
+const ease = (dt: number, rate: number) => 1 - Math.exp(-rate * dt);
+
 export class CarMesh {
   readonly kind: CarKind;
   private look: CarLook | null = null;
-  private lean = 0;
   private squash = 0;
   private size = 1;
   private age = 0;
+  private step = 0;
+  private pace = 0;
+  private slide = 0;
+  private push = 0;
+  private shove = 0;
+  private spin = 0;
+  private thrown = 0;
+  private lock = 0;
+  private readonly roll: Sprung = { at: 0, speed: 0 };
+  private readonly pitch: Sprung = { at: 0, speed: 0 };
+  private readonly heave: Sprung = { at: 0, speed: 0 };
+  private readonly tip = { live: false, vx: 0, vy: 0, vz: 0, x: 0, y: 0, z: 0 };
 
   constructor(kind: CarKind) {
     this.kind = kind;
   }
 
-  /** A hit or a landing: squash down and spring back. */
-  thump() {
+  /** How hard it is pulling away (or, below zero, slowing), in units a second squared. */
+  get surge() {
+    return this.push;
+  }
+
+  /** How hard a turn or a slide throws it sideways: above zero, towards its left. */
+  get load() {
+    return this.thrown;
+  }
+
+  /** A hit or a landing: squash down and spring back, harder the nearer `power` is to 1. */
+  thump(power = 1) {
     this.squash = 1;
+    this.heave.speed = -1.4 - power * 1.6;
   }
 
   update(look: CarLook, dt: number) {
+    const was = this.look;
     this.look = look;
     this.age += dt;
-    this.lean += (look.steer * 0.1 - this.lean) * Math.min(1, dt * 10);
+    this.step = Math.min(dt, STEP_MOST);
     this.squash = Math.max(0, this.squash - dt * 5);
     this.size += (look.size - this.size) * Math.min(1, dt * 9);
+
+    if (dt > 0) {
+      this.sway(was, look, dt);
+    }
   }
 
   /** Put the car on stage in the colour `ramp`. */
@@ -432,45 +747,69 @@ export class CarMesh {
 
     const { attack } = KINDS[kind];
     const swing = Math.max(0, look.swing);
-    const whirl = attack === "spin" ? swing * Math.PI * 4 : 0;
-    const yaw = snapYaw(look.heading + whirl + (look.slipping ? this.age * 13 : 0));
-    const cos = Math.cos(yaw);
-    const sin = Math.sin(yaw);
+    const basis = basisOf(look.q);
+    const cos = Math.cos(look.heading);
+    const sin = Math.sin(look.heading);
     const lifted = Math.max(0, look.y);
     const size = this.size * DRAWN * (1 + Math.min(lifted, 4.5) * 0.07);
     this.shade(stage, look, cos, sin, lifted);
     const lit = look.flash > 0 && Math.floor(look.flash * 30) % 2 === 0;
     const flat = attack === "slam" ? swing * 0.3 : 0;
-    const kick = attack === "shot" ? swing * 0.12 : 0;
+    const ride = RIDE * this.size;
 
-    const place: Placement = {
+    const axles: Placement = {
       aloft: look.y > 1.8 || look.ghost,
-      pitch: look.pitch + (look.boosting ? 0.06 : 0) + kick,
+      basis,
       ramp: lit ? RAMP.cream : ramp,
-      roll: look.roll + this.lean,
       scale: size,
       sheer: look.ghost && Math.floor(this.age * 10) % 2 === 0,
-      squash: TALL * (1 - Math.sin(this.squash * Math.PI) * 0.22 - flat),
-      x: look.x,
-      y: look.y + 0.05,
-      yaw,
-      z: look.z,
+      x: look.x - basis[3] * ride,
+      y: look.y + ride - basis[4] * ride + 0.05,
+      yaw: 0,
+      z: look.z - basis[5] * ride,
     };
+
+    const roll = clamp(this.roll.at, -ROLL_MOST * SWING_OVER, ROLL_MOST * SWING_OVER);
+    const pitch = clamp(this.pitch.at, -DIVE_MOST * SWING_OVER, SQUAT_MOST * SWING_OVER);
+    const tilt = leaned(basis, roll, pitch + (attack === "shot" ? swing * 0.12 : 0));
+    const hinge = BUILDS[kind].sill * TALL * size;
+    const lift = clamp(this.heave.at, -0.16, 0.22) * size - hinge;
+
+    const place: Placement = {
+      ...axles,
+      basis: tilt,
+      squash: TALL * (1 - Math.sin(this.squash * Math.PI) * 0.22 - flat),
+      x: axles.x + basis[3] * hinge + tilt[3] * lift,
+      y: axles.y + basis[4] * hinge + tilt[4] * lift,
+      z: axles.z + basis[5] * hinge + tilt[5] * lift,
+    };
+
+    this.wheels(stage, axles, size);
+
+    if (attack === "spin") {
+      stage.draw(RING, axles);
+    }
 
     stage.draw(BODIES[kind], place);
 
     if (attack === "dash" && swing > 0) {
-      for (const back of [1.3, 2.6]) {
+      for (const back of DASH_GHOSTS) {
         stage.draw(BODIES[kind], {
           ...place,
           sheer: true,
-          x: look.x - cos * back * swing,
-          z: look.z - sin * back * swing,
+          x: place.x - cos * back * swing,
+          z: place.z - sin * back * swing,
         });
       }
     }
 
-    this.gear(stage, look, place, size);
+    this.gear(
+      stage,
+      look,
+      attack === "scoop" ? { ...place, basis, x: axles.x, y: axles.y, z: axles.z } : place,
+      size,
+    );
+    this.whip(stage, place, size);
 
     if (look.shield) {
       stage.draw(BUBBLE, {
@@ -485,6 +824,118 @@ export class CarMesh {
     }
   }
 
+  private sway(was: CarLook | null, look: CarLook, dt: number) {
+    const step = Math.min(dt, STEP_MOST);
+    const cos = Math.cos(look.heading);
+    const sin = Math.sin(look.heading);
+    const pace = look.vx * cos + look.vz * sin;
+    const slide = -look.vx * sin + look.vz * cos;
+    const turned = was ? wrap(look.heading - was.heading + Math.PI, Math.PI * 2) - Math.PI : 0;
+    const live = was !== null && look.planted && Math.abs(turned) < 1;
+
+    const rate = (change: number, most: number) =>
+      live ? clamp(change / dt, -most * SPIKE, most * SPIKE) : 0;
+
+    const spin = rate(turned, SPIN_MOST);
+    const surge = rate(pace - this.pace, PUSH_MOST);
+    const shove = rate(slide - this.slide, SHOVE_MOST);
+    this.pace = pace;
+    this.slide = slide;
+    this.spin = clamp(this.spin + (spin - this.spin) * ease(step, 12), -SPIN_MOST, SPIN_MOST);
+    this.push = clamp(this.push + (surge - this.push) * ease(step, 8), -PUSH_MOST, PUSH_MOST);
+    this.shove = clamp(this.shove + (shove - this.shove) * ease(step, 10), -SHOVE_MOST, SHOVE_MOST);
+    this.thrown = live ? this.spin * pace + this.shove : 0;
+    const roll = clamp(-this.thrown * ROLL_PER, -ROLL_MOST, ROLL_MOST);
+    const pitch = live ? clamp(this.push * PITCH_PER, -DIVE_MOST, SQUAT_MOST) : 0;
+    settle(this.roll, roll, step, 12, live ? 0.5 : 1);
+    settle(this.pitch, pitch, step, 11, live ? 0.45 : 1);
+    settle(this.heave, 0, step, 17, 0.28);
+    const way = pace < -0.5 ? -1 : 1;
+    const arc = Math.atan2(this.spin * 1.5, Math.max(3, Math.abs(pace))) * way;
+    const lock = live ? clamp(arc * 2.2, -LOCK_MOST, LOCK_MOST) : 0;
+    this.lock += (lock - this.lock) * ease(step, 14);
+  }
+
+  private wheels(stage: PixelStage, axles: Placement, size: number) {
+    const body = BUILDS[this.kind];
+    const basis = axles.basis ?? UPRIGHT;
+    const front = steered(basis, this.lock);
+    const out = body.wide / 2 - WHEEL_IN;
+
+    for (const [end, side] of CORNERS) {
+      const along = end * body.axle * size;
+      const across = side * out * size;
+      stage.draw(WHEELS[this.kind], {
+        ...axles,
+        basis: end > 0 ? front : basis,
+        x: axles.x + basis[0] * along + basis[6] * across,
+        y: axles.y + basis[1] * along + basis[7] * across,
+        z: axles.z + basis[2] * along + basis[8] * across,
+      });
+    }
+  }
+
+  private whip(stage: PixelStage, place: Placement, size: number) {
+    const body = BUILDS[this.kind];
+    const roof = roofOf(body);
+    const [fx, fy, fz, ux, uy, uz, rx, ry, rz] = place.basis ?? UPRIGHT;
+    const along = (roof.front - 0.14) * size;
+    const across = (roof.half - 0.12) * size;
+    const high = (roof.top + 0.1) * size * (place.squash ?? 1);
+    const long = WHIP_LONG * size;
+    const bx = place.x + fx * along + rx * across + ux * high;
+    const by = place.y + fy * along + ry * across + uy * high;
+    const bz = place.z + fz * along + rz * across + uz * high;
+    const { tip } = this;
+    const restX = bx + ux * long;
+    const restY = by + uy * long;
+    const restZ = bz + uz * long;
+
+    if (!tip.live || Math.hypot(tip.x - restX, tip.y - restY, tip.z - restZ) > long * 4) {
+      Object.assign(tip, { live: true, vx: 0, vy: 0, vz: 0, x: restX, y: restY, z: restZ });
+    }
+
+    for (let left = this.step; left > 1e-6; left -= SPRING_STEP) {
+      const h = Math.min(left, SPRING_STEP);
+      const pull = WHIP_RATE * WHIP_RATE;
+      const drag = 2 * WHIP_DAMPING * WHIP_RATE;
+      tip.vx += (-pull * (tip.x - restX) - drag * tip.vx) * h;
+      tip.vy += (-pull * (tip.y - restY) - drag * tip.vy) * h;
+      tip.vz += (-pull * (tip.z - restZ) - drag * tip.vz) * h;
+      tip.x += tip.vx * h;
+      tip.y += tip.vy * h;
+      tip.z += tip.vz * h;
+    }
+
+    this.step = 0;
+    const bent = Math.hypot(tip.x - restX, tip.y - restY, tip.z - restZ);
+    const most = long * 0.7;
+    const keep = bent > most ? most / bent : 1;
+    const tx = restX + (tip.x - restX) * keep;
+    const ty = restY + (tip.y - restY) * keep;
+    const tz = restZ + (tip.z - restZ) * keep;
+    const cx = bx + ux * long * 0.55;
+    const cy = by + uy * long * 0.55;
+    const cz = bz + uz * long * 0.55;
+
+    const beads = Math.ceil(WHIP_BEADS * size);
+
+    for (let i = 0; i <= beads; i += 1) {
+      const t = i / beads;
+      const a = (1 - t) * (1 - t);
+      const b = 2 * t * (1 - t);
+      const c = t * t;
+      const last = i === beads;
+      stage.dabs.push(
+        bx * a + cx * b + tx * c,
+        by * a + cy * b + ty * c,
+        bz * a + cz * b + tz * c,
+        last ? 0.09 : 0.03,
+        last ? WHIP_TIP : WHIP,
+      );
+    }
+  }
+
   private shade(stage: PixelStage, look: CarLook, cos: number, sin: number, lifted: number) {
     if (stage.shadows || !look.grounded || look.y < -0.5) {
       return;
@@ -492,7 +943,7 @@ export class CarMesh {
 
     const spread = Math.max(0.35, 1 - lifted * 0.3) * this.size;
 
-    for (const along of [-0.7, 0, 0.7]) {
+    for (const along of BLOBS) {
       stage.dabs.push(
         look.x + cos * along * spread - SHADOW_SLIP,
         0.06,
@@ -507,9 +958,13 @@ export class CarMesh {
   private gear(stage: PixelStage, look: CarLook, place: Placement, size: number) {
     const { kind } = this;
     const { attack } = KINDS[kind];
-    const cos = Math.cos(place.yaw);
-    const sin = Math.sin(place.yaw);
-    const at = (along: number) => ({ x: look.x + cos * along, z: look.z + sin * along });
+    const [fx, fy, fz, ux, uy, uz] = place.basis ?? UPRIGHT;
+
+    const at = (along: number, up = 0) => ({
+      x: place.x + fx * along + ux * up,
+      y: place.y + fy * along + uy * up,
+      z: place.z + fz * along + uz * up,
+    });
 
     if (attack === "punch") {
       for (let k = 0.4; k < look.swing; k += 0.5) {
@@ -524,19 +979,18 @@ export class CarMesh {
       const up = Math.min(1, Math.max(0, look.swing) / SCOOP_REACH);
       stage.draw(look.ready ? BLADE.armed : BLADE.spent, {
         ...place,
-        ...at((1.36 + up * 0.5) * size),
-        pitch: (place.pitch ?? 0) + up * 0.9,
-        y: place.y + up * 0.7 * size,
+        ...at((1.36 + up * 0.5) * size, up * 0.7 * size),
+        pitch: up * 0.9,
       });
     }
 
-    const beacon = BEACONS[kind];
+    const body = BUILDS[kind];
 
-    if (beacon && look.ready) {
+    if (body.beacon && look.ready) {
+      const high = lidOf(body) + body.beacon[1];
       stage.draw(BEACON, {
         ...place,
-        ...at(beacon[0] * size),
-        y: place.y + beacon[1] * size * (place.squash ?? 1),
+        ...at(body.beacon[0] * size, high * size * (place.squash ?? 1)),
       });
     }
   }

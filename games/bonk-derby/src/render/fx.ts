@@ -1,5 +1,5 @@
 import type { DabSet } from "../pixel/dab-set";
-import { tone } from "../pixel/palette";
+import { RAMP, tone } from "../pixel/palette";
 
 interface Spark {
   x: number;
@@ -15,7 +15,7 @@ interface Spark {
   gravity: number;
   grow: number;
   hot: number;
-  rim: boolean;
+  mist: boolean;
 }
 
 export interface SparkOptions {
@@ -31,17 +31,18 @@ export interface SparkOptions {
   gravity?: number;
   grow?: number;
   hot?: number;
-  /** Smoke and dust: drawn with an ink edge. */
-  rim?: boolean;
+  /** Smoke and dust: a halftone that thins out as it ages instead of going down its ramp. */
+  mist?: boolean;
 }
 
 const FLOOR = 0.3;
+const THIN = [8, 8, 4, 1] as const;
 
 export class Sparks {
   private readonly pool: Spark[] = [];
   private next = 0;
 
-  constructor(max = 700) {
+  constructor(max = 1600) {
     for (let i = 0; i < max; i += 1) {
       this.pool.push({
         age: 1,
@@ -50,7 +51,7 @@ export class Sparks {
         hot: 7,
         life: 1,
         ramp: 0,
-        rim: false,
+        mist: false,
         size: 0,
         vx: 0,
         vy: 0,
@@ -72,7 +73,7 @@ export class Sparks {
         gravity: options.gravity ?? 0,
         grow: options.grow ?? 0.4,
         hot: options.hot ?? 7,
-        rim: options.rim ?? false,
+        mist: options.mist ?? false,
       });
     }
   }
@@ -116,14 +117,14 @@ export class Sparks {
     }
   }
 
-  /** A small puff that shrinks away: tyre smoke, dust. */
+  /** A small puff of dust in a colour of its own. */
   puff(x: number, y: number, z: number, ramp: number, size: number) {
     this.emit({
-      grow: 0.2,
+      grow: 1.5,
       hot: 6,
-      life: 0.22 + Math.random() * 0.12,
+      life: 0.3 + Math.random() * 0.15,
+      mist: true,
       ramp,
-      rim: true,
       size,
       vx: (Math.random() - 0.5) * 1.5,
       vy: 1.2 + Math.random(),
@@ -131,6 +132,23 @@ export class Sparks {
       x,
       y,
       z,
+    });
+  }
+
+  /** Tyre smoke: a white cloud that hangs near where it was made, spreading and thinning. */
+  smoke(x: number, y: number, z: number, size: number, vx = 0, vz = 0) {
+    this.emit({
+      grow: 2.2,
+      life: 0.95 + Math.random() * 0.4,
+      mist: true,
+      ramp: RAMP.white,
+      size: size * (0.8 + Math.random() * 0.4),
+      vx: vx + (Math.random() - 0.5) * 0.8,
+      vy: 0.4 + Math.random() * 0.5,
+      vz: vz + (Math.random() - 0.5) * 0.8,
+      x: x + (Math.random() - 0.5) * 0.24,
+      y,
+      z: z + (Math.random() - 0.5) * 0.24,
     });
   }
 
@@ -173,14 +191,15 @@ export class Sparks {
       if (spark.age < spark.life) {
         const k = spark.age / spark.life;
         const step = Math.max(1, spark.hot - Math.floor(k * 4));
+        const kept = spark.mist ? (THIN[Math.min(3, Math.floor(k * 4))] ?? 1) : 0;
         out.push(
           spark.x,
           spark.y,
           spark.z,
           spark.size * (1 + (spark.grow - 1) * k),
-          tone(spark.ramp, step),
+          tone(spark.ramp, spark.mist ? spark.hot : step),
           false,
-          spark.rim,
+          kept,
         );
       }
     }

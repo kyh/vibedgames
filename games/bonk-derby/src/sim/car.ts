@@ -1,41 +1,38 @@
 import {
-  ACCEL,
   ATTACK_BUFFER,
-  BOOST_ACCEL,
   BOOST_MIN,
   BOOST_REFILL,
   BOOST_REST,
   BOOST_SECONDS,
-  BOOST_SPEED,
   CAR_NOSE,
   CAR_RADIUS,
-  CLASH_THROW,
-  COAST_DRAG,
+  CLASH_SPEED,
   CREDIT_SECONDS,
   DAMAGE_GAIN,
   DAMAGE_MAX,
+  BASE_MASS,
+  DASH_SPEED,
+  MAX_SPEED,
   DROP_HEIGHT,
   FALL_SECONDS,
-  GRAVITY,
-  GRIP,
   HIT_LOCK_ANY,
   HIT_LOCK_SAME,
-  KNOCK_HOP,
-  KNOCK_TAU,
-  MAX_SPEED,
+  HOP,
+  LANDING_KEEPS,
+  LOB_KEEPS,
+  LOB_LIFT,
+  LOB_STEEP,
   PUNCH_LUNGE,
-  REVERSE,
   SAFE_SECONDS,
   SPECIAL_BUFFER,
   SPEED_THROW,
-  STAGGER,
   STAGGER_EASE,
-  TURN_RATE,
+  STAGGER_MOST,
+  THROW_SCALE,
 } from "../shared/constants";
-import { edgeDistance } from "./arena";
+import { edgeDistance, inward } from "./arena";
 import type { Arena, Spawn } from "./arena";
 import {
-  DASH_REACH,
   KINDS,
   PUNCH_HALF_WIDTH,
   PUNCH_REACH,
@@ -49,15 +46,15 @@ import {
   GIANT_POWER,
   GIANT_RADIUS,
   GIANT_SCALE,
-  GIANT_SLOW,
   GIANT_WEIGHT,
   MAGNET_LOCK,
   MAGNET_STAGGER,
   MOD_SECONDS,
   SPRING_HEIGHT,
-  TURBO_SPEED,
 } from "./specials";
 import type { ModKind, SpecialKind } from "./specials";
+import { AIR_GRAVITY, IDLE, LOOSE_DRAG, headingQuat } from "./vehicle";
+import type { Controls, Jolt } from "./vehicle";
 
 export interface CarInput {
   /** The wheel: -1 full left … 1 full right. */
@@ -132,11 +129,31 @@ export interface Car {
   vx: number;
   vy: number;
   vz: number;
-  /** Knock velocity: laid over the drive velocity, gone in a few tenths. */
-  kx: number;
-  kz: number;
-  /** The time constant the knock now running fades on. */
-  ktau: number;
+  /** The chassis as the world has it: rotation (x, y, z, w) and spin about the world's axes. */
+  q: [number, number, number, number];
+  wx: number;
+  wy: number;
+  wz: number;
+  /** How upright it is: 1 on its wheels, 0 on its side, -1 on its roof. */
+  up: number;
+  /** Wheels on the floor (0–4), and seconds since the last one left it. */
+  wheels: number;
+  air: number;
+  /** Off the floor long enough that coming back down is a landing. */
+  flying: boolean;
+  /** 1 or -1 while it is in a handbrake slide that way. */
+  sliding: number;
+  /** Seconds its middle has hung over an edge without going. */
+  edge: number;
+  /** Velocity as the last step began: what a collision in that step met. */
+  pvx: number;
+  pvz: number;
+  /** What the wheels are asked this step. */
+  drive: Controls;
+  /** Blows not yet handed to the body. */
+  jolts: Jolt[];
+  /** Its place was set by hand: the body is to be put there, not read. */
+  warp: boolean;
   /** Seconds left without the wheel after a hit. */
   stagger: number;
   /** Seconds left sliding on oil. */
@@ -184,9 +201,6 @@ export interface Car {
   modT: number;
   /** In the air off a spring: it stomps where it lands. */
   hop: boolean;
-  /** Radians of roll since it left the floor, and which way it rolls. */
-  tumble: number;
-  spin: number;
 }
 
 /** What one step of one car did, for whoever draws and scores it. */
@@ -213,6 +227,7 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   kind = "bumper",
 ) => ({
   a: 0,
+  air: 0,
   attacks: 0,
   boosting: false,
   bot,
@@ -220,15 +235,16 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   cooldown: 0,
   cooldownOf: KINDS[kind].cooldown,
   damage: 0,
+  drive: IDLE,
+  edge: 0,
   falls: 0,
+  flying: false,
   hitHow: "punch",
   hitId: "",
   hop: false,
+  jolts: [],
   key,
   kind,
-  ktau: KNOCK_TAU,
-  kx: 0,
-  kz: 0,
   landed: false,
   lastBy: "",
   lastByT: CREDIT_SECONDS,
@@ -243,21 +259,29 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   outBy: "",
   phase: "idle",
   phaseT: 0,
+  pvx: 0,
+  pvz: 0,
+  q: [...headingQuat(0)],
   rest: 0,
   safe: 0,
+  sliding: 0,
   slip: 0,
   special: "",
-  spin: 1,
   stagger: 0,
   steer: 0,
   struck: new Set<string>(),
-  tumble: 0,
+  up: 1,
   usedKind: "",
   uses: 0,
   vx: 0,
   vy: 0,
   vz: 0,
+  warp: true,
+  wheels: 4,
   wish: 0,
+  wx: 0,
+  wy: 0,
+  wz: 0,
   x: 0,
   y: 0,
   z: 0,
@@ -266,13 +290,14 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
 const clearMotion = (car: Car, spawn: Spawn) => {
   Object.assign(car, {
     a: spawn.a,
+    air: 0,
     boosting: false,
     buffer: 0,
     damage: 0,
+    drive: IDLE,
+    edge: 0,
+    flying: false,
     hop: false,
-    ktau: KNOCK_TAU,
-    kx: 0,
-    kz: 0,
     lastBy: "",
     lastByT: CREDIT_SECONDS,
     lockAny: 0,
@@ -281,17 +306,27 @@ const clearMotion = (car: Car, spawn: Spawn) => {
     modeT: 0,
     phase: "idle",
     phaseT: 0,
+    pvx: 0,
+    pvz: 0,
+    q: [...headingQuat(spawn.a)],
+    sliding: 0,
     slip: 0,
     stagger: 0,
     steer: 0,
-    tumble: 0,
+    up: 1,
     vx: 0,
     vy: 0,
     vz: 0,
+    warp: true,
+    wheels: 0,
     wish: 0,
+    wx: 0,
+    wy: 0,
+    wz: 0,
     x: spawn.x,
     z: spawn.z,
   } satisfies Partial<Car>);
+  car.jolts.length = 0;
   car.locks.clear();
   car.struck.clear();
 };
@@ -312,7 +347,8 @@ export const gridCar = (car: Car, spawn: Spawn) => {
     special: "",
     usedKind: "",
     uses: 0,
-    y: 0,
+    wheels: 4,
+    y: 0.05,
   } satisfies Partial<Car>);
 };
 
@@ -321,12 +357,19 @@ export const dropCar = (car: Car, spawn: Spawn) => {
   clearMotion(car, spawn);
   Object.assign(car, {
     cooldown: 0,
+    flying: true,
     meter: Math.max(car.meter, 0.5),
     mode: "drop",
     safe: SAFE_SECONDS,
     y: DROP_HEIGHT,
   } satisfies Partial<Car>);
 };
+
+/** A car's mass and size against an ordinary one, by its kind and the special that has hold of it. */
+export const bulkOf = (kind: CarKind, mod: ModKind) => ({
+  mass: BASE_MASS * KINDS[kind].weight * (mod === "giant" ? GIANT_WEIGHT : 1),
+  scale: mod === "giant" ? GIANT_SCALE : 1,
+});
 
 export const carScale = (car: Car) => (car.mod === "giant" ? GIANT_SCALE : 1);
 export const carRadius = (car: Car) => CAR_RADIUS * (car.mod === "giant" ? GIANT_RADIUS : 1);
@@ -341,12 +384,35 @@ const carPower = (car: Car) => KINDS[car.kind].power * (car.mod === "giant" ? GI
 export const launchOf = (reach: number, damage: number, weight: number) =>
   (reach * (1 + damage * DAMAGE_GAIN)) / weight;
 
-/** The time constant and the seconds without a wheel that go with a throw of `reach`. */
-export const flightOf = (reach: number) => {
-  const long = Math.min(1, Math.max(0, (reach - 6) / 12));
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-  return { stagger: STAGGER * (1 + long * 0.8), tau: KNOCK_TAU * (1 + long * 0.9) };
+/**
+ * A throw of `reach` as the body takes it: the speed along the floor and up
+ * off it that carry a loose car about `reach * THROW_SCALE`, the seconds it is
+ * in the air and sliding, and how hard it is sent tumbling. A blow with enough
+ * `lift` is a lob: steep, and in the air the whole way, so it clears a roof.
+ */
+export const throwOf = (reach: number, lift = 1) => {
+  const far = reach * THROW_SCALE;
+  const tumble = clamp((far - 3.5) / 11, 0, 1);
+
+  if (lift >= LOB_LIFT) {
+    const flat = Math.sqrt((far * LOB_KEEPS * AIR_GRAVITY) / (2 * LOB_STEEP));
+    const air = (2 * flat * LOB_STEEP) / AIR_GRAVITY;
+
+    return { air, seconds: air, speed: flat, tumble, up: flat * LOB_STEEP };
+  }
+
+  const slide = far / LANDING_KEEPS;
+  const up = Math.sqrt(2 * AIR_GRAVITY * HOP * clamp(reach / 5, 0.3, 2.4) * lift);
+  const air = (2 * up) / AIR_GRAVITY;
+  const speed = LOOSE_DRAG * (-air + Math.sqrt(air * air + (2 * slide) / LOOSE_DRAG));
+
+  return { air, seconds: air + speed / LOOSE_DRAG, speed, tumble, up };
 };
+
+/** Is this car on its wheels, for anything that needs the floor under it? */
+export const grounded = (car: Car) => car.wheels >= 2 && car.up > 0.6;
 
 const windupOf = (car: Car) => KINDS[car.kind].windup;
 
@@ -416,15 +482,13 @@ export const wrapAngle = (a: number) => {
   return r > Math.PI ? r - turn : r;
 };
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
 const STICK_BACK = 1.92;
 const STICK_BLEND = 0.52;
 
 /**
  * A stick as the driver sees it, the car's nose up the screen: `sx` right,
  * `sy` ahead. Ahead is the pedal, across is the wheel, and pulling back past
- * the side backs the car up with the wheel turned over.
+ * the side backs the car up, the wheel still turned the way the thumb leans.
  */
 export const stickInput = (sx: number, sy: number) => {
   // WARNING: forward and reverse blend across STICK_BLEND; a hard switch makes a thumb held back-and-sideways flip the car between them.
@@ -438,21 +502,11 @@ export const stickInput = (sx: number, sy: number) => {
   const back = clamp((Math.abs(off) - STICK_BACK) / STICK_BLEND, 0, 1);
   const ahead = size * Math.min(1, 0.3 + Math.max(0, Math.cos(off)));
   const wheel = clamp(off / 0.7, -1, 1) * Math.min(1, size * 1.2);
-  const reversed = -Math.sign(off) * clamp((Math.PI - Math.abs(off)) / 0.6, 0, 1);
+  const reversed = Math.sign(off) * clamp((Math.PI - Math.abs(off)) / 0.6, 0, 1);
 
   return {
     gas: ahead + (-size - ahead) * back,
     steer: wheel + (reversed - wheel) * back,
-  };
-};
-
-/** The wheel and pedal that take `car` towards heading `want` at `size` 0–1 of full speed. */
-export const steerTo = (car: Car, want: number, size: number) => {
-  const off = wrapAngle(want - car.a);
-
-  return {
-    gas: size * (0.25 + 0.75 * Math.max(0, Math.cos(off))),
-    steer: clamp(off / 0.22, -1, 1),
   };
 };
 
@@ -485,11 +539,7 @@ export const attackHit = (car: Car, x: number, z: number, id: string) => {
   let dz = sin * 0.7 + oz * 0.3;
   let reach = def.throw + speed * SPEED_THROW;
 
-  if (def.attack === "scoop") {
-    dx = -cos;
-    dz = -sin;
-    reach = def.throw;
-  } else if (def.attack === "slam") {
+  if (def.attack === "slam") {
     dx = ox;
     dz = oz;
     reach = def.throw * (1 - 0.35 * Math.min(1, gap / SLAM_RADIUS));
@@ -514,21 +564,21 @@ export const attackHit = (car: Car, x: number, z: number, id: string) => {
   } satisfies Hit;
 };
 
-/** A shove with no stagger: recoil, a clash, a lunge, a dash. `reach` is how far it carries. */
-export const nudge = (car: Car, dx: number, dz: number, reach: number) => {
-  const keep = car.ktau / KNOCK_TAU;
-  car.kx = car.kx * keep + (dx * reach) / KNOCK_TAU;
-  car.kz = car.kz * keep + (dz * reach) / KNOCK_TAU;
-  car.ktau = KNOCK_TAU;
+/** A shove with no stagger: recoil, a lunge, a dash. `speed` is what it adds along (dx, dz). */
+export const nudge = (car: Car, dx: number, dz: number, speed: number, up = 0) => {
+  car.jolts.push({ sx: 0, sy: 0, sz: 0, x: dx * speed, y: up, z: dz * speed });
 };
 
 /** Two bumpers met: this car bounces back off the other, nobody is thrown. */
 export const clash = (car: Car, dx: number, dz: number) => {
-  car.vx = 0;
-  car.vz = 0;
-  car.ktau = KNOCK_TAU;
-  car.kx = (dx * CLASH_THROW) / KNOCK_TAU;
-  car.kz = (dz * CLASH_THROW) / KNOCK_TAU;
+  car.jolts.push({
+    sx: 0,
+    sy: 0,
+    sz: 0,
+    x: dx * CLASH_SPEED - car.vx,
+    y: 3,
+    z: dz * CLASH_SPEED - car.vz,
+  });
   car.phase = "retract";
   car.phaseT = 0;
   car.landed = true;
@@ -566,6 +616,28 @@ export const canHit = (car: Car, hit: Hit) => {
 export const MISSED = -1;
 export const BLOCKED = -2;
 
+const throwCar = (car: Car, hit: Hit, reach: number) => {
+  const soft = hit.how === "ram" || hit.how === "land";
+  const spun = !soft && hit.how !== "magnet";
+  const flight = throwOf(reach, hit.lift);
+  const keep = soft ? 0.5 : 0.2;
+  const side = Math.sin(car.a) * hit.dx - Math.cos(car.a) * hit.dz >= 0 ? 1 : -1;
+  const roll = spun ? 1.5 + flight.tumble * 8 : 0;
+  const going = car.vx * hit.dx + car.vz * hit.dz;
+  const more = hit.how === "ram" ? Math.max(0, flight.speed - going) : flight.speed;
+  const kept = hit.how === "ram" ? 1 : keep;
+  car.jolts.push({
+    sx: hit.dz * roll,
+    sy: spun ? side * (1 + flight.tumble * 3) : 0,
+    sz: -hit.dx * roll,
+    x: hit.dx * more + car.vx * (kept - 1),
+    y: Math.max(0, flight.up - Math.max(0, car.vy)),
+    z: hit.dz * more + car.vz * (kept - 1),
+  });
+
+  return Math.min(STAGGER_MOST, flight.seconds * (soft ? 0.5 : 0.85)) + STAGGER_EASE;
+};
+
 /**
  * Throw the car. Returns how far it will travel, `MISSED` if the blow did not
  * land, or `BLOCKED` if a shield took it.
@@ -584,37 +656,26 @@ export const takeHit = (car: Car, hit: Hit) => {
   const fixed = hit.how === "land" || hit.how === "magnet" || hit.how === "zap";
   const reach = fixed ? hit.reach : launchOf(hit.reach, car.damage, carWeight(car));
   const flying = car.stagger > STAGGER_EASE;
-  const along = car.kx * hit.dx + car.kz * hit.dz;
+  const along = car.vx * hit.dx + car.vz * hit.dz;
 
-  if (hit.by !== "" && hit.how !== "land" && (!flying || along <= 0 || car.lastBy === "")) {
+  if (hit.by !== "" && hit.how !== "land" && (!flying || along <= 4 || car.lastBy === "")) {
     car.lastBy = hit.by;
     car.lastByT = 0;
   }
 
-  const soft = hit.how === "ram" || hit.how === "land";
   const pulled = hit.how === "magnet";
-  const flight = flightOf(reach);
-  const thrown = (soft ? STAGGER * 0.5 : flight.stagger) + STAGGER_EASE;
-  const hop = KNOCK_HOP * clamp(reach / 5, 0.3, 2.4) * hit.lift;
+  const thrown = throwCar(car, hit, reach);
   Object.assign(car, {
     boosting: false,
     damage: Math.min(DAMAGE_MAX, car.damage + hit.damage),
     hitHow: hit.how,
     hitId: hit.id,
     hop: false,
-    ktau: flight.tau,
-    kx: (hit.dx * reach) / flight.tau,
-    kz: (hit.dz * reach) / flight.tau,
     launches: car.launches + 1,
     lockAny: HIT_LOCK_ANY,
     phase: "idle",
     phaseT: 0,
-    spin: Math.sin(car.a) * hit.dx - Math.cos(car.a) * hit.dz >= 0 ? 1 : -1,
     stagger: Math.max(hit.stun, pulled ? MAGNET_STAGGER : thrown),
-    tumble: 0,
-    vx: 0,
-    vy: Math.sqrt(2 * GRAVITY * hop),
-    vz: 0,
   } satisfies Partial<Car>);
   car.locks.set(lockOf(hit), pulled ? MAGNET_LOCK : HIT_LOCK_SAME);
 
@@ -623,9 +684,8 @@ export const takeHit = (car: Car, hit: Hit) => {
 
 const letGo = (car: Car) => {
   const kind = car.special;
-  const grounded = car.y <= 0.01 && car.vy <= 0;
 
-  if (kind === "" || car.stagger > STAGGER_EASE || (kind === "spring" && !grounded)) {
+  if (kind === "" || car.stagger > STAGGER_EASE || (kind === "spring" && !grounded(car))) {
     return "";
   }
 
@@ -637,8 +697,16 @@ const letGo = (car: Car) => {
   } else if (kind === "wrench") {
     car.damage = 0;
   } else if (kind === "spring") {
-    car.vy = Math.sqrt(2 * GRAVITY * SPRING_HEIGHT);
+    car.jolts.push({
+      sx: 0,
+      sy: 0,
+      sz: 0,
+      x: 0,
+      y: Math.sqrt(2 * AIR_GRAVITY * SPRING_HEIGHT) - car.vy,
+      z: 0,
+    });
     car.hop = true;
+    car.flying = true;
   }
 
   return kind;
@@ -687,11 +755,15 @@ const strike = (car: Car, def: KindDef, events: CarEvents) => {
   const sin = Math.sin(car.a);
 
   if (def.attack === "dash") {
-    nudge(car, cos, sin, DASH_REACH);
+    const along = car.vx * cos + car.vz * sin;
+    const most = MAX_SPEED * def.speed + DASH_SPEED;
+    nudge(car, cos, sin, clamp(most - along, 0, DASH_SPEED));
   } else if (def.attack === "shot") {
-    nudge(car, -cos, -sin, 0.5);
+    nudge(car, -cos, -sin, 2);
   } else if (def.attack === "punch" && car.boosting) {
     nudge(car, cos, sin, PUNCH_LUNGE);
+  } else if (def.attack === "slam") {
+    nudge(car, 0, 0, 0, Math.min(0, -14 - car.vy));
   }
 };
 
@@ -705,12 +777,12 @@ const stepAttack = (car: Car, input: CarInput, dt: number, events: CarEvents) =>
   if (car.phase === "idle") {
     const free = car.cooldown <= 0 && car.stagger <= STAGGER_EASE && car.slip <= 0;
 
-    if (car.buffer > 0 && free && car.y <= 0.01) {
+    if (car.buffer > 0 && free && grounded(car)) {
       Object.assign(car, { buffer: 0, landed: false, phase: "windup", phaseT: 0, safe: 0 });
       car.struck.clear();
 
       if (def.attack === "slam") {
-        car.vy = (GRAVITY * windupOf(car)) / 2;
+        nudge(car, 0, 0, 0, (AIR_GRAVITY * windupOf(car)) / 2 + 1.5);
       }
     }
 
@@ -779,111 +851,64 @@ const commitOf = (car: Car, attack: AttackKind) => {
   return attack === "dash" && car.phase === "strike" ? 0.1 : 0.3;
 };
 
-const topSpeed = (car: Car, def: KindDef) => {
-  const turbo = car.mod === "turbo" ? TURBO_SPEED : 1;
-  const giant = car.mod === "giant" ? GIANT_SLOW : 1;
-
-  return (car.boosting ? BOOST_SPEED : MAX_SPEED) * def.speed * turbo * giant;
-};
+const WHIRL_TURNS = 2;
 
 const stepDrive = (car: Car, input: CarInput, dt: number) => {
   const def = KINDS[car.kind];
   const control = controlOf(car);
-  const gas = clamp(input.gas, -1, 1);
-  const wheel = clamp(input.steer, -1, 1) * control;
+  const loose = car.stagger > STAGGER_EASE;
+  const oiled = car.slip > 0;
+  const gas = clamp(input.gas, -1, 1) * control;
+  const wheel = clamp(input.steer, -1, 1) * control * commitOf(car, def.attack);
   const turbo = car.mod === "turbo" && gas > 0.15;
-  stepBoost(car, (input.boost || turbo) && gas > 0.15 && car.stagger <= 0 && car.slip <= 0, dt);
-  car.a = wrapAngle(car.a + wheel * TURN_RATE * def.turn * commitOf(car, def.attack) * dt);
+  stepBoost(car, (input.boost || turbo) && gas > 0.15 && car.stagger <= 0 && !oiled, dt);
   car.steer += (wheel - car.steer) * Math.min(1, dt * 12);
-  const cos = Math.cos(car.a);
-  const sin = Math.sin(car.a);
-  let forward = car.vx * cos + car.vz * sin;
-  let side = -car.vx * sin + car.vz * cos;
-  side *= Math.exp(-(car.slip > 0 ? 0.6 : GRIP) * dt);
+  const whirling = def.attack === "spin" && car.phase === "strike";
+  let grip = car.stagger > 0 ? 0.5 + 0.5 * control : 1;
 
-  if (control > 0 && Math.abs(gas) > 0.05) {
-    const top = topSpeed(car, def);
-    const target = gas > 0 ? top * gas : top * REVERSE * gas;
-    const rate = (car.boosting ? BOOST_ACCEL : ACCEL) * def.accel * control * dt;
-    forward += Math.min(rate, Math.max(-rate * 1.5, target - forward));
-  } else if (control > 0) {
-    forward *= Math.exp(-COAST_DRAG * dt);
-    forward -= Math.sign(forward) * Math.min(Math.abs(forward), 5 * dt);
-  } else if (car.slip > 0) {
-    forward *= Math.exp(-0.6 * dt);
+  if (oiled) {
+    grip = 0.04;
+  } else if (whirling) {
+    grip = 0.08;
   }
 
-  car.vx = cos * forward - sin * side;
-  car.vz = sin * forward + cos * side;
-};
-
-const stepAir = (car: Car, dt: number, events: CarEvents) => {
-  if (car.y <= 0 && car.vy <= 0) {
-    return;
-  }
-
-  car.vy -= GRAVITY * dt;
-  car.y += car.vy * dt;
-
-  if (car.stagger > 0) {
-    car.tumble += dt * 13;
-  }
-
-  if (car.y <= 0) {
-    events.landed = true;
-    events.stomped = car.hop;
-    Object.assign(car, { hop: false, tumble: 0, vy: 0, y: 0 });
-  }
-};
-
-/** Advance one car by `dt`. `late` is the board with its rim gone. */
-export const stepCar = (car: Car, input: CarInput, arena: Arena, late: boolean, dt: number) => {
-  const events: CarEvents = {
-    fell: false,
-    landed: false,
-    out: false,
-    stomped: false,
-    struck: false,
-    used: "",
-    whiffed: false,
+  car.drive = {
+    boost: car.boosting,
+    brake: Math.max(0, -gas),
+    grip,
+    loose,
+    steer: oiled ? clamp(input.steer, -1, 1) : wheel,
+    throttle: Math.max(0, gas),
+    whirl: whirling ? (WHIRL_TURNS * Math.PI * 2) / def.strike : 0,
   };
+};
 
+const NO_EVENTS: () => CarEvents = () => ({
+  fell: false,
+  landed: false,
+  out: false,
+  stomped: false,
+  struck: false,
+  used: "",
+  whiffed: false,
+});
+
+/**
+ * The half of a car's step that comes before the world moves: its clocks, its
+ * attack, its special, and what it asks of its wheels.
+ */
+export const planCar = (car: Car, input: CarInput, dt: number) => {
+  const events = NO_EVENTS();
   car.modeT += dt;
 
-  if (car.mode === "out") {
-    return events;
-  }
-
-  if (car.mode === "fall") {
-    car.vy -= GRAVITY * dt;
-    car.x += car.vx * dt;
-    car.y += car.vy * dt;
-    car.z += car.vz * dt;
-    car.tumble += dt * 9;
-
-    if (car.modeT >= FALL_SECONDS) {
-      Object.assign(car, { falls: car.falls + 1, mode: "out", modeT: 0, outBy: car.lastBy });
-      events.out = true;
-    }
-
-    return events;
-  }
-
-  if (car.mode === "drop") {
-    car.vy -= GRAVITY * dt;
-    car.y += car.vy * dt;
-
-    if (car.y <= 0) {
-      Object.assign(car, { mode: "drive", modeT: 0, safe: SAFE_SECONDS, vy: 0, y: 0 });
-      events.landed = true;
-    }
+  if (car.mode !== "drive") {
+    car.drive = IDLE;
 
     return events;
   }
 
   stepTimers(car, dt);
   stepAttack(car, input, dt, events);
-
   car.wish = input.special ? SPECIAL_BUFFER : Math.max(0, car.wish - dt);
 
   if (car.wish > 0) {
@@ -892,25 +917,88 @@ export const stepCar = (car: Car, input: CarInput, arena: Arena, late: boolean, 
   }
 
   stepDrive(car, input, dt);
-  car.x += (car.vx + car.kx) * dt;
-  car.z += (car.vz + car.kz) * dt;
-  const fade = Math.exp(-dt / car.ktau);
-  car.kx *= fade;
-  car.kz *= fade;
-  stepAir(car, dt, events);
 
-  if (car.y <= 0 && edgeDistance(arena, car.x, car.z, late) < 0) {
+  return events;
+};
+
+const EDGE_SECONDS = 0.9;
+const LANDED_STAGGER = 0.3;
+
+const touchedDown = (car: Car, before: number) =>
+  car.wheels > 0 || (before < -6 && car.vy > before + 4);
+
+const overEdge = (car: Car, arena: Arena, late: boolean, dt: number) => {
+  const d = edgeDistance(arena, car.x, car.z, late);
+
+  if ((d < -0.3 && car.y < -0.55) || car.y < -1.4) {
+    return true;
+  }
+
+  car.edge = d < 0 && car.y < 0.4 ? car.edge + dt : 0;
+
+  if (car.edge > EDGE_SECONDS) {
+    const way = inward(arena, car.x, car.z, late);
+    nudge(car, -way.x, -way.z, 5);
+    car.edge = EDGE_SECONDS * 0.6;
+  }
+
+  return false;
+};
+
+/**
+ * The half of a car's step that comes after the world has moved: where the
+ * body ended up decides whether it landed, went over the edge, or is gone.
+ * `vyBefore` is how fast it was falling as the step began.
+ */
+export const settleCar = (
+  car: Car,
+  arena: Arena,
+  late: boolean,
+  dt: number,
+  events: CarEvents,
+  vyBefore: number,
+) => {
+  if (car.mode === "out") {
+    return;
+  }
+
+  if (car.mode === "fall") {
+    if (car.modeT >= FALL_SECONDS) {
+      Object.assign(car, { falls: car.falls + 1, mode: "out", modeT: 0, outBy: car.lastBy });
+      events.out = true;
+    }
+
+    return;
+  }
+
+  if (car.mode === "drop") {
+    if (car.modeT > 0.1 && touchedDown(car, vyBefore)) {
+      Object.assign(car, { flying: false, mode: "drive", modeT: 0, safe: SAFE_SECONDS });
+      events.landed = true;
+    }
+
+    return;
+  }
+
+  car.flying ||= car.air > 0.18;
+
+  if (car.flying && touchedDown(car, vyBefore)) {
+    events.landed = true;
+    events.stomped = car.hop;
+    car.flying = false;
+    car.hop = false;
+    car.stagger = Math.min(car.stagger, LANDED_STAGGER + STAGGER_EASE);
+  }
+
+  if (overEdge(car, arena, late, dt)) {
     Object.assign(car, {
       boosting: false,
+      flying: false,
+      hop: false,
       mode: "fall",
       modeT: 0,
       phase: "idle",
-      vx: (car.vx + car.kx) * 0.55,
-      vy: 0,
-      vz: (car.vz + car.kz) * 0.55,
     } satisfies Partial<Car>);
     events.fell = true;
   }
-
-  return events;
 };

@@ -1,3 +1,5 @@
+import { ready } from "#rapier";
+
 import { ROUND_MS, STEP } from "../src/shared/constants.ts";
 import { arenaFor } from "../src/sim/arena.ts";
 import type { Arena } from "../src/sim/arena.ts";
@@ -6,13 +8,15 @@ import type { BotView } from "../src/sim/bot.ts";
 import { gridCar, makeCar } from "../src/sim/car.ts";
 import type { CarInput } from "../src/sim/car.ts";
 import { cubesAt } from "../src/sim/cubes.ts";
-import { makeField } from "../src/sim/field.ts";
+import { closeField, makeField } from "../src/sim/field.ts";
 import type { Field, FieldEvent } from "../src/sim/field.ts";
 import { shrinkAt } from "../src/sim/hazards.ts";
 import { CAR_KINDS } from "../src/sim/kinds.ts";
 import type { CarKind } from "../src/sim/kinds.ts";
 import { specialFor } from "../src/sim/specials.ts";
 import { grant, reward, stepField } from "../src/sim/step.ts";
+
+await ready();
 
 export interface MatchLog {
   falls: Map<string, number>;
@@ -22,6 +26,8 @@ export interface MatchLog {
   causes: Map<string, number>;
   /** Every fall: who, who is credited, and the blow that did it. */
   outs: { key: string; by: string; how: string; damage: number; time: number }[];
+  /** The longest any car that could drive sat still, in seconds. */
+  parked: number;
 }
 
 const bump = (tally: Map<string, number>, key: string, by: number) => {
@@ -77,13 +83,23 @@ const settle = (field: Field, log: MatchLog, event: FieldEvent) => {
 export const kindFor = (seat: number, round: number) =>
   CAR_KINDS[(seat + round) % CAR_KINDS.length] ?? "bumper";
 
+/** Called after every step of a match, for a tool that wants to look closer than the log. */
+export type Watch = (field: Field, inputs: ReadonlyMap<string, CarInput>) => void;
+
 /** A whole round of bots only, with no page: the host's sim and nothing else. */
 export const playMatch: (
   round: number,
   count?: number,
   arena?: Arena,
   kinds?: (seat: number) => CarKind,
-) => MatchLog = (round, count = 8, arena = arenaFor(0), kinds = (seat) => kindFor(seat, round)) => {
+  watch?: Watch | null,
+) => MatchLog = (
+  round,
+  count = 8,
+  arena = arenaFor(round - 1),
+  kinds = (seat) => kindFor(seat, round),
+  watch = null,
+) => {
   const field = makeField(arena);
   field.round = round;
   field.time = -1;
@@ -96,6 +112,7 @@ export const playMatch: (
     falls: new Map(),
     kinds: new Map(),
     outs: [],
+    parked: 0,
     scores: new Map(),
   };
 
@@ -113,6 +130,7 @@ export const playMatch: (
   }
 
   const inputs = new Map<string, CarInput>();
+  const still = new Map<string, number>();
 
   while (field.time * 1000 < ROUND_MS) {
     const views: BotView[] = [...field.cars.values()].map((car) => ({
@@ -139,6 +157,14 @@ export const playMatch: (
     }
 
     stepField(field, inputs, STEP);
+    watch?.(field, inputs);
+
+    for (const car of field.cars.values()) {
+      const idle = car.mode === "drive" && car.stagger <= 0 && Math.hypot(car.vx, car.vz) < 0.8;
+      const sat = idle && field.time > 0 ? (still.get(car.key) ?? 0) + STEP : 0;
+      still.set(car.key, sat);
+      log.parked = Math.max(log.parked, sat);
+    }
 
     for (const event of field.events) {
       settle(field, log, event);
@@ -146,6 +172,8 @@ export const playMatch: (
 
     field.events.length = 0;
   }
+
+  closeField(field);
 
   return log;
 };
