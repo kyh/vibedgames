@@ -6,6 +6,7 @@
     "vg": "./dist/index.js"
   },
   "files": [
+    "assets",
     "dist",
     "templates"
   ],
@@ -22,6 +23,7 @@
     "@orpc/client": "catalog:",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@repo/asset-tools": "workspace:^",
     "@repo/contract": "workspace:^",
     "@types/cross-spawn": "^6.0.6",
     "@types/node": "catalog:",

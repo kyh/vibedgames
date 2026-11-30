@@ -14,6 +14,21 @@ export type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue };
 
+/**
+ * `T` when every leaf is JSON, else `never`: lets a report keep its interface
+ * (which has no index signature, so it never widens to `JsonValue`) and still
+ * be refused at compile time if it holds a function, symbol or bigint.
+ */
+export type JsonCompatible<T> = T extends string | number | boolean | null | undefined
+  ? T
+  : T extends readonly (infer Item)[]
+    ? readonly JsonCompatible<Item>[]
+    : T extends object
+      ? T extends (...args: never) => void
+        ? never
+        : { [Key in keyof T]: JsonCompatible<T[Key]> }
+      : never;
+
 export interface JsonObject {
   [key: string]: JsonValue;
 }

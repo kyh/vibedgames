@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { JsonValue } from "./json.js";
+import type { JsonCompatible } from "./json.js";
 
 /**
  * Filesystem helpers shared by the ported asset commands. The Python originals
@@ -124,7 +124,7 @@ const utf16UnitsOf = (codePoint: number) => {
  * escape there, so byte-comparing reports against the Python originals fails
  * on content that is in fact identical.
  */
-export const toPythonJson = (payload: JsonValue) =>
+export const toPythonJson = <Payload>(payload: Payload & JsonCompatible<Payload>) =>
   JSON.stringify(payload, null, 2).replaceAll(/[\u007F-\u{10FFFF}]/gu, (ch) =>
     utf16UnitsOf(ch.codePointAt(0) ?? 0)
       .map((unit) => `\\u${unit.toString(16).padStart(4, "0")}`)
@@ -132,7 +132,10 @@ export const toPythonJson = (payload: JsonValue) =>
   );
 
 /** Write JSON to a path, creating parent directories first. */
-export const writeJsonFile = (target: string, payload: JsonValue) => {
+export const writeJsonFile = <Payload>(
+  target: string,
+  payload: Payload & JsonCompatible<Payload>,
+) => {
   mkdirSync(path.dirname(path.resolve(target)), { recursive: true });
   writeFileSync(target, `${toPythonJson(payload)}\n`);
 };

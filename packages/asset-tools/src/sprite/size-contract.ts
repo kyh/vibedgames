@@ -313,8 +313,8 @@ export interface Check {
   name: string;
   status: "pass" | "warn";
   message: string;
-  observed?: unknown;
-  target?: unknown;
+  observed?: number | [number, number];
+  target?: number | [number, number];
 }
 
 const check: (

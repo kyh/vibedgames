@@ -11,8 +11,7 @@
     ".wxt",
     ".output",
     "out",
-    "games/farm/public/assets",
-    "**/scripts/_lib/**"
+    "games/farm/public/assets"
   ],
   "experimentalSortPackageJson": {}
 }

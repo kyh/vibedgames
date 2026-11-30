@@ -8,7 +8,6 @@
   - `no-use-before-define` ignores functions and variables: scripts read entry point first, helpers below, and a reference inside a function body runs after the module has evaluated, so only same-scope use (a real TDZ error) fails.
   - `typescript/consistent-type-definitions` is off for the games' JSON payload modules (`jsonPayloadModules`): a type alias gets an implicit index signature and an interface never does, and those payloads are handed to JSON-shaped index-signature types; `[key: string]: unknown` on an interface would admit any key. Outside `games/` the consuming boundary is generic over the payload instead.
   - `games/strikeforce/src/core/strikeforce-core.js` is ignored: a de-minified bundle vendored whole, whose `[net]` hooks are the only hand edits; the TypeScript around it is linted.
-  - The generated `**/scripts/_lib/**` bundles are ignored: `pnpm --filter @repo/asset-tools build` writes them from `packages/asset-tools`, whose TypeScript is linted.
   - `typescript/no-floating-promises` treats `node:test`'s `describe`/`it`/`suite`/`test` as safe to leave unawaited.
   - `no-fixed-sleep` allows one sleep in `apps/party/test/integration.test.ts`: the restart test waits out the server's persist debounce, which sends no signal when it fires.
 

@@ -29,6 +29,7 @@ const main = defineCommand({
     version: PACKAGE_VERSION,
   },
   subCommands: {
+    asset: lazy(async () => await import("./commands/asset.js"), "assetCommand"),
     completions: lazy(async () => await import("./commands/completions.js"), "completionsCommand"),
     config: lazy(async () => await import("./commands/config.js"), "configCommand"),
     credits: lazy(async () => await import("./commands/credits.js"), "creditsCommand"),
@@ -79,4 +80,9 @@ if (subcommand === "playtest" && process.argv.at(3) !== "run") {
   runPlaytest(process.argv.slice(3));
 }
 
-await runMain(main);
+if (subcommand === "asset") {
+  const { runAsset } = await import("./commands/asset.js");
+  await runAsset(process.argv.slice(3));
+} else {
+  await runMain(main);
+}
