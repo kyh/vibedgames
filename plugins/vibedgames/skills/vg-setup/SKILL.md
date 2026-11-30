@@ -13,10 +13,9 @@ a build later.
 
 ## 0. MCP tools instead of the CLI
 
-The plugin also connects the vibedgames MCP server (`https://www.vibedgames.com/mcp`).
-Its tools match the CLI's server commands: `whoami`, `credits`, `deploy`,
-`deployments`, `fork`, `generate`, `generate_image`, `generate_video`, `skills`
-and more. The skills (`skills` tool) work without an account. A tool that needs
+The plugin also connects the vibedgames MCP server. Its tools match the CLI's
+server commands: `whoami`, `credits`, `deploy`, `deployments`, `fork`, `skills`
+and the `generate_*` tools; the server lists the ones it offers. The skills (`skills` tool) work without an account. A tool that needs
 one asks the user to sign in through the browser (OAuth) on first use, so it
 needs no token and no install.
 
@@ -79,6 +78,5 @@ game code. A deployed game is public, so anyone could copy a token from it.
 ## 4. Credit (generation only)
 
 `vg generate run` spends account credit, and new accounts start at $0.
-`vg deploy`, hosting and multiplayer are free. To check or add credit, see the
-`generate` skill's Credits section: `vg credits --json`, or
-`vg credits redeem <CODE>`.
+`vg deploy`, hosting and multiplayer are free. To check or add credit:
+`vg credits --json`, or `vg credits redeem <CODE>`.

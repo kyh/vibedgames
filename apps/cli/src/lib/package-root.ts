@@ -33,3 +33,6 @@ export const PACKAGE_ROOT = found.root;
 
 /** The installed CLI's version. */
 export const PACKAGE_VERSION = found.version;
+
+/** Files the CLI reads at runtime that aren't code: the tilemap editor page, the Python renderers. */
+export const ASSETS_DIR = path.join(PACKAGE_ROOT, "assets");

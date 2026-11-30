@@ -117,8 +117,23 @@ const signIn = async () => {
 };
 
 const toolsList = z.object({
-  result: z.object({ tools: z.array(z.object({ name: z.string() })) }),
+  result: z.object({ tools: z.array(z.object({ description: z.string(), name: z.string() })) }),
 });
+
+const toolResult = z.object({
+  result: z.object({
+    content: z.array(z.object({ text: z.string() })),
+    isError: z.boolean().optional(),
+  }),
+});
+
+const GENERATION_LOOKUPS = new Set([
+  "generate_docs",
+  "generate_models",
+  "generate_pricing",
+  "generate_schema",
+  "generate_status",
+]);
 
 const sseData = (stream: string) =>
   stream
@@ -126,6 +141,28 @@ const sseData = (stream: string) =>
     .filter((line) => line.startsWith("data:"))
     .map((line) => line.slice("data:".length).trim())
     .join("");
+
+const json = z.json();
+
+const mcp = async (method: string, params: Record<string, z.infer<typeof json>>) => {
+  const response = await fetch(url("/mcp"), {
+    body: JSON.stringify({ id: 1, jsonrpc: "2.0", method, params }),
+    headers: {
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+    },
+    method: "POST",
+    signal: deadline(),
+  });
+
+  if (!response.ok) {
+    fail(`/mcp ${method} answered ${await describeResponse(response)}`);
+  }
+
+  const body = await response.text();
+
+  return json.parse(JSON.parse(body.startsWith("{") ? body : sseData(body)));
+};
 
 const step = async <T>(label: string, run: () => Promise<T>) => {
   const startedAt = performance.now();
@@ -199,26 +236,36 @@ const main = async () => {
   });
 
   await step("/mcp lists the deploy tool with no credential", async () => {
-    const response = await fetch(url("/mcp"), {
-      body: JSON.stringify({ id: 1, jsonrpc: "2.0", method: "tools/list" }),
-      headers: {
-        accept: "application/json, text/event-stream",
-        "content-type": "application/json",
-      },
-      method: "POST",
-      signal: deadline(),
-    });
-
-    if (!response.ok) {
-      fail(`/mcp tools/list answered ${await describeResponse(response)}`);
-    }
-
-    const body = await response.text();
-    const message = body.startsWith("{") ? body : sseData(body);
-    const { result } = toolsList.parse(JSON.parse(message));
+    const { result } = toolsList.parse(await mcp("tools/list", {}));
 
     if (!result.tools.some((tool) => tool.name === "deploy")) {
       fail(`/mcp listed ${result.tools.length} tools, none named deploy`);
+    }
+  });
+
+  await step("/mcp scopes every generation tool to games", async () => {
+    const { result } = toolsList.parse(await mcp("tools/list", {}));
+
+    const unscoped = result.tools.filter(
+      ({ description, name }) =>
+        name.startsWith("generate") &&
+        !GENERATION_LOOKUPS.has(name) &&
+        !/\bgames?\b/iu.test(description),
+    );
+
+    if (unscoped.length > 0) {
+      fail(`not scoped to games: ${unscoped.map(({ name }) => name).join(", ")}`);
+    }
+  });
+
+  await step("/mcp serves the skills with no credential", async () => {
+    const { result } = toolResult.parse(await mcp("tools/call", { arguments: {}, name: "skills" }));
+
+    if (
+      result.isError === true ||
+      !result.content.some(({ text }) => text.includes("game-playbook"))
+    ) {
+      fail("the skills tool listed no game-playbook skill");
     }
   });
 

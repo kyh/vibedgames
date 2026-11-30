@@ -348,6 +348,9 @@ importers:
       '@react-three/fiber':
         specifier: ^9.8.2
         version: 9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1)
+      '@repo/asset-tools':
+        specifier: workspace:^
+        version: link:../../packages/asset-tools
       '@repo/contract':
         specifier: workspace:^
         version: link:../../packages/contract
@@ -1386,6 +1389,28 @@ importers:
       '@happy-dom/global-registrator':
         specifier: 20.0.11
         version: 20.0.11
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.0(typescript@7.0.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/evals:
+    dependencies:
+      '@repo/asset-tools':
+        specifier: workspace:^
+        version: link:../asset-tools
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
       '@kyh/tsconfig':
         specifier: 'catalog:'
         version: 1.4.0(typescript@7.0.2)

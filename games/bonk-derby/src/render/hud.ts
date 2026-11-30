@@ -1,5 +1,6 @@
 import { isPadConnected } from "@vibedgames/gamepad/dom";
 
+import { isMuted, setMuted, sfx, unlockAudio } from "../audio/sfx";
 import { BASE, CAR_RAMPS, rampCss } from "../pixel/palette";
 import { CAR_KINDS, KINDS, kindPips } from "../sim/kinds";
 import type { CarKind } from "../sim/kinds";
@@ -39,6 +40,11 @@ export interface HudCallbacks {
 }
 
 export type BannerTone = "good" | "bad" | "warn" | "plain";
+
+/** What the title is showing: its menu, or one of the screens behind it. */
+export type TitleScreen = "menu" | "garage" | "controls";
+
+type GarageTab = "car" | "paint";
 
 const SPECIAL_NAMES = {
   giant: "GIANT",
@@ -86,6 +92,8 @@ const BOARD_ROWS = 3;
 const SMALL_COLS = 350;
 const SMALL_ROWS = 215;
 const STACK_COLS = 380;
+const MID_COLS = 560;
+const PLATE_ROWS = 28;
 const FLAT_ROWS = 260;
 const FLAT_COLS = 300;
 
@@ -186,7 +194,19 @@ export class Hud {
   private readonly kindName = el("kind-name");
   private readonly kindAttack = el("kind-attack");
   private readonly kindBlurb = el("kind-blurb");
+  private readonly carName = el("car-name");
+  private readonly carAttack = el("car-attack");
+  private readonly sound = el("sound");
+  private readonly hint = el("hint");
+  private readonly chips = [...el("menu").querySelectorAll<HTMLElement>(".chip")];
+  private readonly tabs = [...el("tabs").querySelectorAll<HTMLElement>("button")];
+  private readonly kinds: HTMLElement[] = [];
   private readonly swatches: HTMLElement[] = [];
+  private screen: TitleScreen = "menu";
+  private tab: GarageTab = "car";
+  private focus = 0;
+  private readonly soundText = document.createTextNode("");
+  private soundKey = "";
   private readonly stats: Record<"speed" | "power" | "endurance" | "reach", HTMLElement[]>;
   private readonly tags: { node: HTMLElement; pip: HTMLElement; text: Text; key: string }[] = [];
   private readonly tagBox = el("tags");
@@ -198,6 +218,12 @@ export class Hud {
   private lastCount = "";
   private unit = 2;
   private readonly held = el("held");
+  private readonly replayBox = el("replay");
+  private readonly replayLine = el("replay-line");
+  private readonly replayTime = el("replay-time");
+  private readonly replayBar = el("replay-bar");
+  private readonly replaySkip = el("replay-skip");
+  private replayKey = "";
   private said = "";
   private bannerUntil = 0;
   private clockKey = "";
@@ -213,18 +239,54 @@ export class Hud {
     }
 
     this.radar = new Radar(canvas);
-    el("start").addEventListener("click", () => {
-      callbacks.onStart();
+
+    this.sound.replaceChildren(this.soundText);
+
+    for (const [index, chip] of this.chips.entries()) {
+      chip.append(document.createElement("i"));
+      chip.addEventListener("click", () => {
+        this.focusOn(index, false);
+        this.press();
+      });
+      chip.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse") {
+          this.focusOn(index, true);
+        }
+      });
+    }
+
+    for (const tab of this.tabs) {
+      tab.addEventListener("click", () => {
+        this.openScreen("garage", tab.dataset.tab === "paint" ? "paint" : "car");
+      });
+    }
+
+    el("back").addEventListener("click", () => {
+      this.back();
     });
     el("garage").addEventListener("click", () => {
       callbacks.onGarage();
+      this.openScreen("garage");
     });
     el("kind-prev").addEventListener("click", () => {
-      this.nudgePick(-1, 0);
+      this.stepKind(-1);
     });
     el("kind-next").addEventListener("click", () => {
-      this.nudgePick(1, 0);
+      this.stepKind(1);
     });
+
+    for (const kind of CAR_KINDS) {
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.textContent = KINDS[kind].name;
+      cell.addEventListener("click", () => {
+        this.setPick(kind, this.colour, true);
+        sfx.menu(false);
+      });
+      this.kinds.push(cell);
+      el("kinds").append(cell);
+    }
+
     const speed = pipRow("SPEED");
     const power = pipRow("POWER");
     const endurance = pipRow("TOUGH");
@@ -246,6 +308,7 @@ export class Hud {
       swatch.setAttribute("aria-label", `Colour ${index + 1}`);
       swatch.addEventListener("click", () => {
         this.setPick(this.kind, index, true);
+        sfx.menu(false);
       });
       this.swatches.push(swatch);
       row.append(swatch);
@@ -263,10 +326,67 @@ export class Hud {
 
     this.writeControls();
     this.setPick(this.kind, this.colour, false);
+    this.openScreen("menu");
   }
 
   showTitle(on: boolean) {
     this.title.dataset.on = on ? "1" : "0";
+
+    if (!on) {
+      this.openScreen("menu");
+    }
+  }
+
+  /** Turn the title to its menu, its garage (on `tab`) or its list of controls. */
+  openScreen(screen: TitleScreen, tab: "car" | "paint" = "car") {
+    this.screen = screen;
+    this.tab = tab;
+    this.title.dataset.screen = screen;
+    this.title.dataset.tab = tab;
+
+    for (const node of this.tabs) {
+      node.dataset.on = node.dataset.tab === tab ? "1" : "0";
+    }
+
+    if (screen === "menu") {
+      this.focusOn(0, false);
+    }
+
+    this.writeHint();
+  }
+
+  /** The confirm button on the title: the lit menu line, or back out of a screen. */
+  press() {
+    if (this.title.dataset.on !== "1") {
+      return;
+    }
+
+    if (this.screen !== "menu") {
+      this.back();
+
+      return;
+    }
+
+    const act = this.chips[this.focus]?.dataset.act;
+
+    if (act === "play") {
+      this.callbacks.onStart();
+    } else if (act === "sound") {
+      setMuted(!isMuted());
+      sfx.menu(true);
+    } else if (act === "garage" || act === "controls") {
+      unlockAudio();
+      sfx.menu(true);
+      this.openScreen(act);
+    }
+  }
+
+  /** Back to the title's menu from a screen behind it. */
+  back() {
+    if (this.screen !== "menu") {
+      sfx.menu(false);
+      this.openScreen("menu");
+    }
   }
 
   showHud(on: boolean) {
@@ -285,6 +405,7 @@ export class Hud {
     root.style.setProperty("--u", `${unit}px`);
     root.classList.toggle("small", cols <= SMALL_COLS || rows <= SMALL_ROWS);
     root.classList.toggle("stack", cols <= STACK_COLS);
+    root.classList.toggle("mid", cols < MID_COLS);
     root.classList.toggle("flat", rows <= FLAT_ROWS && cols >= FLAT_COLS);
   }
 
@@ -303,6 +424,12 @@ export class Hud {
     this.kindName.textContent = def.name;
     this.kindAttack.textContent = def.attackName;
     this.kindBlurb.textContent = def.blurb;
+    this.carName.textContent = def.name;
+    this.carAttack.textContent = def.attackName;
+
+    for (const [i, cell] of this.kinds.entries()) {
+      cell.dataset.on = CAR_KINDS[i] === kind ? "1" : "0";
+    }
 
     for (const [name, lit] of [
       ["speed", pips.speed],
@@ -326,24 +453,51 @@ export class Hud {
     }
   }
 
-  /** Step the picker: `across` through the car types, `down` through the colours. */
-  nudgePick(across: number, down: number) {
-    if (across === 0 && down === 0) {
+  /**
+   * A direction pressed on the title. On the menu `down` walks the lines and
+   * `across` the cars; in the garage `across` walks the cars or the colours and
+   * `down` changes tab.
+   */
+  nudge(across: number, down: number) {
+    if ((across === 0 && down === 0) || this.title.dataset.on !== "1") {
       return;
     }
 
-    const count = CAR_KINDS.length;
-    const at = (CAR_KINDS.indexOf(this.kind) + across + count) % count;
-    this.setPick(CAR_KINDS[at] ?? "bumper", this.colour + down, true);
+    if (this.screen === "menu") {
+      const count = this.chips.length;
+      this.focusOn((this.focus + down + count) % count, down !== 0);
+      this.stepKind(across);
+    } else if (this.screen === "garage") {
+      if (down !== 0) {
+        sfx.menu(false);
+        this.openScreen("garage", this.tab === "car" ? "paint" : "car");
+      }
+
+      if (this.tab === "car") {
+        this.stepKind(across);
+      } else if (across !== 0) {
+        sfx.menu(false);
+        this.setPick(this.kind, this.colour + across, true);
+      }
+    }
   }
 
-  /** Where on the page the title leaves room for the car, as fractions of the window. */
+  /**
+   * Where on the page the title leaves room for the car, as fractions of the
+   * window, and how many art pixels wide and high that room is.
+   */
   showcaseAt() {
     const box = this.showcase.getBoundingClientRect();
     const wide = window.innerWidth || 1;
     const high = window.innerHeight || 1;
+    const room = Math.max(1, box.height - PLATE_ROWS * this.unit);
 
-    return { x: (box.left + box.width / 2) / wide, y: (box.top + box.height / 2) / high };
+    return {
+      high: room / this.unit,
+      wide: box.width / this.unit,
+      x: (box.left + box.width / 2) / wide,
+      y: (box.top + room * 0.56) / high,
+    };
   }
 
   /** `urgent` is the rim gone; `last` the final seconds, which the clock counts out. */
@@ -466,6 +620,14 @@ export class Hud {
     if (!this.padSeen && isPadConnected()) {
       this.padSeen = true;
       this.writeControls();
+      this.writeHint();
+    }
+
+    const sound = isMuted() ? "SOUND OFF" : "SOUND ON";
+
+    if (sound !== this.soundKey) {
+      this.soundKey = sound;
+      this.soundText.data = sound;
     }
   }
 
@@ -506,6 +668,39 @@ export class Hud {
     });
   }
 
+  /** What the replay's SKIP button does. */
+  onSkip(skip: () => void) {
+    this.replaySkip.addEventListener("click", skip);
+  }
+
+  /** The replay's frame, over a board the HUD has stepped back from. `css` is the colour of whoever did it. */
+  showReplay(on: boolean, line = "", css = "") {
+    const flag = on ? "1" : "0";
+    this.hud.dataset.replay = flag;
+    this.replayBox.dataset.on = flag;
+    this.replayKey = "";
+
+    if (on) {
+      const chip = document.createElement("i");
+      chip.style.background = css;
+      this.replayLine.replaceChildren(...(css === "" ? [] : [chip]), line);
+      this.bannerUntil = 0;
+      this.bannerBox.dataset.on = "0";
+    }
+  }
+
+  /** Where the replay has got to: seconds before its end, and 0–1 of the way through. */
+  setReplay(left: number, done: number) {
+    const text = Math.min(0, left).toFixed(1);
+    const key = `${text}:${Math.round(done * 100)}`;
+
+    if (key !== this.replayKey) {
+      this.replayKey = key;
+      this.replayTime.textContent = text;
+      this.replayBar.style.width = `${Math.round(done * 100)}%`;
+    }
+  }
+
   setNet(text: string) {
     if (this.net.textContent !== text) {
       this.net.textContent = text;
@@ -537,6 +732,60 @@ export class Hud {
     el("results-next").textContent = next;
   }
 
+  private focusOn(index: number, tell: boolean) {
+    if (tell && index !== this.focus) {
+      sfx.menu(false);
+    }
+
+    this.focus = index;
+
+    for (const [i, chip] of this.chips.entries()) {
+      chip.dataset.focus = i === index ? "1" : "0";
+    }
+  }
+
+  private stepKind(by: number) {
+    if (by === 0) {
+      return;
+    }
+
+    const count = CAR_KINDS.length;
+    const at = (CAR_KINDS.indexOf(this.kind) + by + count) % count;
+    sfx.menu(false);
+    this.setPick(CAR_KINDS[at] ?? "bumper", this.colour, true);
+  }
+
+  private writeHint() {
+    const pad = this.padSeen;
+
+    const go = pad ? "A" : "ENTER";
+    const move = pad ? "STICK" : "ARROWS";
+
+    const all: Record<TitleScreen, readonly (readonly [string, string])[]> = {
+      controls: [[go, "back"]],
+      garage: [
+        [move, this.tab === "car" ? "car" : "colour"],
+        [pad ? "UP DOWN" : "W S", "tab"],
+        [go, "done"],
+      ],
+      menu: [
+        [move, "choose"],
+        [go, "select"],
+      ],
+    };
+
+    const rows = all[this.screen];
+
+    this.hint.replaceChildren(
+      ...rows.flatMap(([key, what], i) => {
+        const strong = document.createElement("b");
+        strong.textContent = key;
+
+        return [strong, ` ${what}${i < rows.length - 1 ? "   ·   " : ""}`];
+      }),
+    );
+  }
+
   private writeControls() {
     const touch = document.body.classList.contains("touch");
 
@@ -548,12 +797,12 @@ export class Hud {
           ["LOW BUTTON", "hold to boost"],
         ]
       : [
-          ["ARROWS", "pick a car and a colour"],
           ["W S", "go and back up"],
           ["A D", "steer"],
           ["SPACE", "attack"],
           ["E", "special"],
           ["SHIFT", "boost"],
+          ["M", "sound on and off"],
         ];
 
     if (this.padSeen) {
@@ -561,12 +810,13 @@ export class Hud {
     }
 
     this.controls.replaceChildren(
-      ...rows.flatMap(([key, what], i) => {
+      ...rows.flatMap(([key, what]) => {
         const strong = document.createElement("b");
         strong.textContent = key;
-        const gap = i < rows.length - 1 ? "   ·   " : "";
+        const text = document.createElement("span");
+        text.textContent = what;
 
-        return [strong, ` ${what}${gap}`];
+        return [strong, text];
       }),
     );
   }

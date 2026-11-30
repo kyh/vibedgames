@@ -3,12 +3,7 @@
 # request reads as the source that changed rather than the artifact rebuilt
 # alongside it.
 
-# esbuild bundles of `@repo/asset-tools`, emitted by `pnpm dogfood` into every
-# skill that imports them — seven byte-identical copies of one artifact.
-# Source: packages/asset-tools/src/
-**/scripts/_lib/** linguist-generated=true
-
-# img2threejs factory output, normalized by `normalize-factory.mjs`.
+# img2threejs factory output, normalized by `vg asset normalize-factory`.
 *.generated.ts linguist-generated=true
 
 # The TanStack Router route tree, rewritten by the dev server and the build.

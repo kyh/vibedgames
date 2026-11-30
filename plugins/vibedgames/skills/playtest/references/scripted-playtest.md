@@ -43,19 +43,10 @@ Rule: JSON-serializable primitives only, never raw engine objects — `vg playte
 
 Run from the project root:
 
-```bash
-# This skill's directory. Claude Code substitutes CLAUDE_SKILL_DIR (project, global
-# or plugin install); other agents fall back to wherever `vg init` put it.
-SKILL="${CLAUDE_SKILL_DIR}"
-[ -d "$SKILL" ] || for d in .agents/skills .claude/skills ~/.agents/skills ~/.claude/skills; do
-  [ -d "$d/playtest" ] && SKILL=$d/playtest && break
-done
-```
-
 ```sh
-node $SKILL/scripts/scripted-playtest.ts --url http://localhost:5173
-node $SKILL/scripts/scripted-playtest.ts --game my-game --seed 42      # a deployed game
-node $SKILL/scripts/scripted-playtest.ts --url http://localhost:5173 --script ./sweep.json
+vg check scripted-playtest --url http://localhost:5173
+vg check scripted-playtest --game my-game --seed 42      # a deployed game
+vg check scripted-playtest --url http://localhost:5173 --script ./sweep.json
 ```
 
 | Flag                    | Meaning                                                                          |
@@ -116,8 +107,8 @@ A script is a fixed sweep. For a playtester that chooses its inputs from the gam
 For games with fail states, run the bot twice and compare:
 
 ```sh
-node $SKILL/scripts/scripted-playtest.ts --url http://localhost:5173 --reaction-delay 0
-node $SKILL/scripts/scripted-playtest.ts --url http://localhost:5173 --reaction-delay 300
+vg check scripted-playtest --url http://localhost:5173 --reaction-delay 0
+vg check scripted-playtest --url http://localhost:5173 --reaction-delay 300
 ```
 
 - Delayed bot does as well as the fast one → difficulty pressure is decorative.
@@ -151,7 +142,7 @@ vg playtest errors
 
 The only way to hold a properly-formed key is to dispatch the event yourself — the sequence shown under [Manual Bot Steps](#manual-bot-steps) above.
 
-`scripts/scripted-playtest.ts` does exactly this, including the `code` → `keyCode` mapping. The one tradeoff is `isTrusted: false`, which matters only for games that explicitly check it.
+`vg check scripted-playtest` does exactly this, including the `code` → `keyCode` mapping. The one tradeoff is `isTrusted: false`, which matters only for games that explicitly check it.
 
 Always release what you hold — a dangling keydown stays stuck in the game and poisons the next run against the same daemon.
 

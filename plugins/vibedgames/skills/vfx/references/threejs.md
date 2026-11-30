@@ -6,7 +6,7 @@ effects have depth, so they clip floors; they face a moving camera, so flat
 cards and `THREE.Line` break; and they feed an HDR bloom chain that one bad
 pixel can black out.
 
-Prebuilt helpers live in the `threejs` skill: `modules/vfx.ts`
+Prebuilt helpers live in the `threejs` skill: `modules/vfx.md`
 (`beatEnvelope`, `crossedCues`, `createDepthPrepass` + `DEPTH_FADE_GLSL`,
 `CameraFacingStrip`, `layLightning`, `worldToScreenUv`, `SHOCKWAVE_SHADER`).
 Copy what the effect uses. Weapon and slash trails already have hard-won

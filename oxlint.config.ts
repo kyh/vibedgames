@@ -69,7 +69,6 @@ export default defineConfig({
     ".conductor",
     ".playwright-mcp",
     "sandbox",
-    "**/scripts/_lib/**",
     "games/strikeforce/src/core/strikeforce-core.js",
   ],
   overrides: [

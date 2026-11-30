@@ -305,6 +305,8 @@ const WEST = Math.PI;
 
 const U = CL * 1.4;
 
+const HOURS = Array.from({ length: 12 }, (_hour, i) => (i * Math.PI) / 6);
+
 /**
  * The boards, in rotation. Each is a sheet of card on a table with holes cut
  * in it; its rim drops away for the last stretch of a round and leaves the
@@ -354,6 +356,35 @@ export const ARENAS: readonly ArenaDef[] = [
   },
   {
     blocks: [
+      ...pair(19.2, 19.2).map(([x, z]) => wall(x, z, 14, -Math.PI / 4)),
+      ...pair(19.2, -19.2).map(([x, z]) => wall(x, z, 14, Math.PI / 4)),
+      ...quad(55, 12.3).map(([x, z]) => wall(x, z, 14)),
+      ...pair(0, 41.3).map(([x, z]) => wall(x, z, 22)),
+    ],
+    core: [disc(0, 0, 30), box(0, 0, 40, 10, 5)],
+    grid: [...lanes(56, 7.5, WEST), ...lanes(12, 37, NORTH)],
+    hazards: [
+      ...pair(8.5, 0).map(([x, z]) => bumper(x, z)),
+      ...pair(0, 11.5).map(([x, z]) => bumper(x, z)),
+      piston(45, 14.2, NORTH, 0, 4 * U),
+      piston(-45, -14.2, SOUTH, 0, 4 * U),
+    ],
+    holes: [disc(0, 0, 4.6), ...pair(46, 0).map(([x, z]) => disc(x, z, 3))],
+    id: "crossroads",
+    name: "Crossroads",
+    pads: [
+      ...quad(13, 13),
+      ...pair(22, 0),
+      ...pair(0, 22),
+      ...quad(47, 8.5),
+      ...pair(0, 36),
+      ...pair(58, 0),
+    ],
+    solids: [box(0, 0, 62, 13, 6), box(0, 0, 15, 42, 6), disc(0, 0, 30)],
+    spawns: [...lanes(24, 7.5, WEST), ...lanes(12, 22, NORTH)],
+  },
+  {
+    blocks: [
       ramp(-13, -5.5, NORTH),
       ramp(13, 5.5, SOUTH),
       wall(0, -41, 30),
@@ -394,6 +425,43 @@ export const ARENAS: readonly ArenaDef[] = [
     ],
     solids: [box(0, 0, 62, 42, 26)],
     spawns: [...lanes(29, 23, 3.338), ...facing(0, -23), ...facing(-35, -7)],
+  },
+  {
+    blocks: [
+      ramp(-5.8, 17, EAST),
+      ramp(5.8, -17, WEST),
+      wall(-41, 13, 9, Math.PI / 2),
+      wall(41, -13, 9, Math.PI / 2),
+      ...pair(15, 0).map(([x, z]) => wall(x, z, 9, Math.PI / 2)),
+    ],
+    core: [box(0, 0, 44, 28, 7)],
+    grid: [...lanes(46, 27.5, WEST), ...lanes(24, 30, NORTH)],
+    hazards: [
+      ...pair(30, 0).map(([x, z]) => bumper(x, z)),
+      ...pair(0, 9.4).map(([x, z]) => bumper(x, z)),
+      ...quad(52, 20).map(([x, z]) => bumper(x, z)),
+      piston(63.2, 0, WEST, 0, 3.5 * CL),
+      piston(-63.2, 0, EAST, 3, 3.5 * CL),
+    ],
+    holes: [
+      disc(0, 0, 5),
+      ...quad(30, 10).map(([x, z]) => disc(x, z, 4.4)),
+      ...pair(0, 17).map(([x, z]) => disc(x, z, 3.2)),
+      ...pair(50, 0).map(([x, z]) => disc(x, z, 3.6)),
+      ...[-48, -32, -16, 0, 16, 32, 48].flatMap((x) => [disc(x, -35.5, 2.4), disc(x, 35.5, 2.4)]),
+    ],
+    id: "hole-punch",
+    name: "Hole Punch",
+    pads: [
+      ...quad(15, 10),
+      ...pair(40, 0),
+      ...quad(30, 24),
+      ...quad(54, 30),
+      ...pair(0, 30),
+      ...pair(57, 0),
+    ],
+    solids: [box(0, 0, 62, 42, 9)],
+    spawns: [...lanes(36, 24, WEST), ...lanes(13, 22, NORTH)],
   },
   {
     blocks: [
@@ -440,6 +508,28 @@ export const ARENAS: readonly ArenaDef[] = [
       box(-3, 12, 5, 3.6, 1.5),
     ],
     spawns: [...lanes(22, 11, 3.338), ...facing(-42, -16), ...facing(-24, 21)],
+  },
+  {
+    blocks: quad(46, 8).map(([x, z]) => wall(x, z, 8)),
+    core: [box(0, 0, 44, 29, 26)],
+    grid: [...lanes(41, 22, WEST), ...lanes(24, 29, NORTH)],
+    hazards: [
+      sweeper(0, 0, 17, 18, 0.5),
+      sweeper(0, 0, 10, -7, 2.4),
+      ...quad(40, 14.5).map(([x, z]) => bumper(x, z)),
+      piston(0, -39.2, SOUTH, 0, 4 * U),
+      piston(0, 39.2, NORTH, 3, 4 * U),
+    ],
+    holes: pair(46, 0).map(([x, z]) => disc(x, z, 4)),
+    id: "clockwork",
+    name: "Clockwork",
+    pads: [
+      ...HOURS.map((turn) => [Math.cos(turn) * 31, Math.sin(turn) * 24] as const),
+      ...quad(46, 17),
+      ...pair(0, 9),
+    ],
+    solids: [box(0, 0, 56, 38, 34)],
+    spawns: [...lanes(26, 23, WEST), ...lanes(34, 20, NORTH)],
   },
 ];
 

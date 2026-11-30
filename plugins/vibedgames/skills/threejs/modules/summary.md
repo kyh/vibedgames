@@ -1,6 +1,6 @@
 # Prebuilt 3D game modules
 
-A deliberately small set of TypeScript modules for the parts of a 3D browser game that are **hard to get right and the same across games**. Copy them into the project (they're TS, matching our Vite games) instead of re-deriving the math.
+A deliberately small set of TypeScript modules for the parts of a 3D browser game that are **hard to get right and the same across games**. Each `<name>.md` here holds one file: copy its code block into the project as `src/modules/<name>.ts` (they're TS, matching our Vite games) instead of re-deriving the math.
 
 Everything else — camera rigs, enemy waves, pathfinding, steering, minimaps, input schemes — is intentionally **not** here. Those differ per game and are cheap to write; generate them live against the `references/`, tailored to what you're building. Don't reach for a generic module where a 20-line game-specific version is clearer.
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -432,15 +432,14 @@ test("an option that takes a value still consumes it", () => {
   assert.deepEqual(args.positionals, ["in.png"]);
 });
 
-test("-h prints the script's own docblock and exits 0", () => {
+test("-h and --help list the declared options and exit 0", () => {
   const dir = workspace();
   const entry = path.join(dir, "helped.ts");
   const argsModule = path.join(import.meta.dirname, "..", "src", "args.ts");
   writeFileSync(
     entry,
-    `#!/usr/bin/env node\n/**\n * helped — a one-line summary.\n *\n * Usage:\n *   node helped.ts <in>\n */\n` +
-      `import { parseArgs } from ${JSON.stringify(argsModule)};\n` +
-      `parseArgs(process.argv.slice(2), { values: ["out"] });\n` +
+    `import { parseArgs } from ${JSON.stringify(argsModule)};\n` +
+      `parseArgs(process.argv.slice(2), { booleans: ["pretty"], values: ["out"] });\n` +
       `process.stdout.write("RAN BODY");\n`,
   );
 
@@ -450,8 +449,8 @@ test("-h prints the script's own docblock and exits 0", () => {
     });
 
     assert.equal(run.status, 0, `${flag} should exit 0: ${run.stderr}`);
-    assert.match(run.stdout, /helped — a one-line summary\./u);
-    assert.match(run.stdout, /Usage:/u);
+    assert.match(run.stdout, /--out <value>/u);
+    assert.match(run.stdout, /--pretty\n/u);
     assert.doesNotMatch(run.stdout, /RAN BODY/u);
   }
 });
@@ -471,104 +470,6 @@ test("--flag=value still works for a declared boolean", () => {
 test("repeated options keep their order", () => {
   const args = parseArgs(["--fill-rect", "a", "--fill-rect", "b"]);
   assert.deepEqual(getAll(args, "fill-rect"), ["a", "b"]);
-});
-
-test("every skill script declares the boolean flags it reads", () => {
-  const repoRoot = path.join(import.meta.dirname, "..", "..", "..");
-
-  const scripts = globSync("plugins/*/skills/*/scripts/*.mjs", { cwd: repoRoot }).map((rel) =>
-    path.join(repoRoot, rel),
-  );
-
-  assert.ok(scripts.length >= 20, `expected the skill scripts, found ${scripts.length}`);
-
-  const offenders: string[] = [];
-
-  for (const script of scripts) {
-    const source = readFileSync(script, "utf-8");
-
-    if (!source.includes('from "./_lib/asset-tools.mjs"')) {
-      continue;
-    }
-
-    const read = [...source.matchAll(/getFlag\(\s*args\s*,\s*"(?<name>[^"]+)"/gu)].map((m) =>
-      must(m.groups?.name),
-    );
-
-    if (read.length === 0) {
-      continue;
-    }
-
-    const declared = new Set(
-      [
-        ...(/booleans:\s*\[(?<list>[^\]]*)\]/u.exec(source)?.groups?.list ?? "").matchAll(
-          /"(?<name>[^"]+)"/gu,
-        ),
-      ].map((m) => must(m.groups?.name)),
-    );
-
-    const missing = [...new Set(read)].filter((name) => !declared.has(name));
-
-    if (missing.length > 0) {
-      offenders.push(`${path.basename(script)}: ${missing.join(", ")}`);
-    }
-  }
-
-  assert.deepEqual(offenders, []);
-});
-
-test("every flag a script advertises is declared or takes a value", () => {
-  const repoRoot = path.join(import.meta.dirname, "..", "..", "..");
-
-  const scripts = globSync("plugins/*/skills/*/scripts/*.mjs", { cwd: repoRoot }).map((rel) =>
-    path.join(repoRoot, rel),
-  );
-
-  const offenders: string[] = [];
-
-  for (const script of scripts) {
-    const source = readFileSync(script, "utf-8");
-
-    if (!source.includes('from "./_lib/asset-tools.mjs"')) {
-      continue;
-    }
-
-    const declared = new Set(
-      [
-        ...(/booleans:\s*\[(?<list>[^\]]*)\]/u.exec(source)?.groups?.list ?? "").matchAll(
-          /"(?<name>[^"]+)"/gu,
-        ),
-      ].map((m) => must(m.groups?.name)),
-    );
-
-    const valued = new Set(
-      [...source.matchAll(/get(?:String|Number|Int|All)\(\s*args\s*,\s*"(?<name>[^"]+)"/gu)].map(
-        (m) => must(m.groups?.name),
-      ),
-    );
-
-    const metavar = new Set(
-      [...source.matchAll(/--(?<name>[a-z0-9][a-z0-9-]*)[= ](?:[A-Z_]{2,}|<)/gu)].map((m) =>
-        must(m.groups?.name),
-      ),
-    );
-
-    const advertised = new Set(
-      [...source.matchAll(/--(?<name>[a-z0-9][a-z0-9-]*)/gu)].map((m) => must(m.groups?.name)),
-    );
-
-    advertised.delete("help");
-
-    const gap = [...advertised].filter(
-      (name) => !declared.has(name) && !valued.has(name) && !metavar.has(name),
-    );
-
-    if (gap.length > 0) {
-      offenders.push(`${path.basename(script)}: ${gap.toSorted().join(", ")}`);
-    }
-  }
-
-  assert.deepEqual(offenders, []);
 });
 
 test("a malformed runtimeCell is rejected where the message can name the file", () => {
@@ -604,40 +505,6 @@ test("a non-object tolerances is rejected rather than spread", () => {
 test("cellSizeOf falls back rather than producing NaN", () => {
   assert.deepEqual(cellSizeOf({}), [FRAME_WIDTH, FRAME_HEIGHT]);
   assert.deepEqual(cellSizeOf({ runtimeCell: "nonsense" }), [FRAME_WIDTH, FRAME_HEIGHT]);
-});
-
-test("every skill script loads and reports a usage error, not a crash", (t) => {
-  const repoRoot = path.join(import.meta.dirname, "..", "..", "..");
-
-  const scripts = globSync("plugins/*/skills/*/scripts/*.mjs", { cwd: repoRoot })
-    .filter((rel) => !rel.includes("/_lib/"))
-    .map((rel) => path.join(repoRoot, rel));
-
-  assert.ok(scripts.length >= 20, `expected the skill scripts, found ${scripts.length}`);
-  const cwd = workspace();
-  t.after(() => {
-    rmSync(cwd, { force: true, recursive: true });
-  });
-
-  const offenders: string[] = [];
-
-  for (const script of scripts) {
-    const run = spawnSync(process.execPath, [script], {
-      cwd,
-      encoding: "utf-8",
-      timeout: 30_000,
-    });
-
-    const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
-
-    if (/\b(?:Reference|Type|Syntax)Error\b|^\s+at .+:\d+:\d+$/mu.test(output)) {
-      offenders.push(`${path.basename(script)}: ${output.trim().split("\n")[0]}`);
-    } else if (![0, 1, 2].includes(run.status ?? -1)) {
-      offenders.push(`${path.basename(script)}: exit ${run.status}`);
-    }
-  }
-
-  assert.deepEqual(offenders, []);
 });
 
 test("an option outside the declared surface is rejected", () => {
@@ -718,51 +585,6 @@ test("integer options refuse a fractional value, float options keep it", () => {
 
   assert.equal(run("--rows", "3").stdout, "3/90", "whole numbers still parse");
   assert.equal(run("--tolerance", "87.5").stdout, "1/87.5", "a float option keeps its decimals");
-});
-
-test("every skill script imports the library names it calls", () => {
-  const repoRoot = path.join(import.meta.dirname, "..", "..", "..");
-
-  const scripts = globSync("plugins/*/skills/*/scripts/*.mjs", { cwd: repoRoot })
-    .filter((rel) => !rel.includes("/_lib/"))
-    .map((rel) => path.join(repoRoot, rel));
-
-  const offenders: string[] = [];
-
-  for (const script of scripts) {
-    const source = readFileSync(script, "utf-8");
-
-    const importMatch = /import \{(?<names>[^}]*)\} from "\.\/_lib\/asset-tools\.mjs";/u.exec(
-      source,
-    );
-
-    if (!importMatch) {
-      continue;
-    }
-
-    const imported = new Set(
-      must(importMatch.groups?.names)
-        .split(",")
-        .map((name) => name.trim())
-        .filter(Boolean),
-    );
-
-    const body = source.slice(importMatch.index + importMatch[0].length);
-
-    const called = new Set(
-      [...body.matchAll(/\b(?<name>get[A-Z]\w*|failUsage|fail|main|parseArgs)\s*\(/gu)].map((m) =>
-        must(m.groups?.name),
-      ),
-    );
-
-    const missing = [...called].filter((name) => !imported.has(name)).toSorted();
-
-    if (missing.length > 0) {
-      offenders.push(`${path.basename(script)}: ${missing.join(", ")}`);
-    }
-  }
-
-  assert.deepEqual(offenders, []);
 });
 
 test("toPythonJson escapes non-ASCII as Python does, astral characters as surrogate pairs", () => {

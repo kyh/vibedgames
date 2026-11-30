@@ -7,6 +7,7 @@ import {
   CAR_NOSE,
   CAR_RADIUS,
   CLASH_SPEED,
+  COMBO_SECONDS,
   CREDIT_SECONDS,
   DAMAGE_GAIN,
   DAMAGE_MAX,
@@ -18,11 +19,20 @@ import {
   HIT_LOCK_ANY,
   HIT_LOCK_SAME,
   HOP,
+  JUGGLE_FORGET,
+  JUGGLE_LIFT,
+  JUGGLE_MOST,
+  JUGGLE_STUN,
   LANDING_KEEPS,
+  LOB_AIR_MOST,
   LOB_KEEPS,
   LOB_LIFT,
   LOB_STEEP,
   PUNCH_LUNGE,
+  REBOUND_READY,
+  REBOUND_SECONDS,
+  REBOUND_SLOWS,
+  REEL_SECONDS,
   SAFE_SECONDS,
   SPECIAL_BUFFER,
   SPEED_THROW,
@@ -33,6 +43,7 @@ import {
 import { edgeDistance, inward } from "./arena";
 import type { Arena, Spawn } from "./arena";
 import {
+  CAR_KINDS,
   KINDS,
   PUNCH_HALF_WIDTH,
   PUNCH_REACH,
@@ -136,8 +147,9 @@ export interface Car {
   wz: number;
   /** How upright it is: 1 on its wheels, 0 on its side, -1 on its roof. */
   up: number;
-  /** Wheels on the floor (0–4), and seconds since the last one left it. */
+  /** Wheels on the floor (0–4), those of them on something that stands still, and seconds since the last one left it. */
   wheels: number;
+  floor: number;
   air: number;
   /** Off the floor long enough that coming back down is a landing. */
   flying: boolean;
@@ -152,6 +164,8 @@ export interface Car {
   drive: Controls;
   /** Blows not yet handed to the body. */
   jolts: Jolt[];
+  /** Speed the last step took off it against something solid standing on the board: 0 if nothing did. */
+  knock: number;
   /** Its place was set by hand: the body is to be put there, not read. */
   warp: boolean;
   /** Seconds left without the wheel after a hit. */
@@ -171,6 +185,10 @@ export interface Car {
   cooldown: number;
   /** The length of the cooldown now running, for the ring. */
   cooldownOf: number;
+  /** Attacks in a row handed back by a rebound, whether the next one was, and seconds it has to be thrown in. */
+  combo: number;
+  refunded: boolean;
+  comboT: number;
   landed: boolean;
   struck: Set<string>;
   /** Attacks thrown this round. */
@@ -187,10 +205,27 @@ export interface Car {
   lastByT: number;
   /** Who got the last fall: "" if it fell on its own. Kept until the next one. */
   outBy: string;
+  /** Kept off the board for now: a car that is out stays out while this is set. */
+  held: boolean;
   /** Times this car has been thrown this round, and the last blow it took. */
   launches: number;
   hitId: string;
   hitHow: HitHow;
+  /** Whether the last blow from a car has paid its rebound, and rebounds this round. */
+  rebounded: boolean;
+  rebounds: number;
+  /** Whose attack the last rebound handed back: "" if it was nobody's. */
+  reboundBy: string;
+  /**
+   * The car whose basic attack threw it last, seconds since that blow, and
+   * seconds since it that it has had its wheels on the floor: "" once the
+   * juggle is forgotten, or another kind of blow has taken it.
+   */
+  reelBy: string;
+  reelT: number;
+  landT: number;
+  /** Blows it has taken in one juggle: each stuns and lifts it less than the one before. */
+  chain: number;
   lockAny: number;
   locks: Map<string, number>;
   /** The special it carries, the number it has used this round and the last of them. */
@@ -232,19 +267,26 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   boosting: false,
   bot,
   buffer: 0,
+  chain: 0,
+  combo: 0,
+  comboT: 0,
   cooldown: 0,
   cooldownOf: KINDS[kind].cooldown,
   damage: 0,
   drive: IDLE,
   edge: 0,
   falls: 0,
+  floor: 4,
   flying: false,
+  held: false,
   hitHow: "punch",
   hitId: "",
   hop: false,
   jolts: [],
   key,
   kind,
+  knock: 0,
+  landT: 0,
   landed: false,
   lastBy: "",
   lastByT: CREDIT_SECONDS,
@@ -262,6 +304,12 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   pvx: 0,
   pvz: 0,
   q: [...headingQuat(0)],
+  reboundBy: "",
+  rebounded: true,
+  rebounds: 0,
+  reelBy: "",
+  reelT: 0,
+  refunded: false,
   rest: 0,
   safe: 0,
   sliding: 0,
@@ -293,11 +341,17 @@ const clearMotion = (car: Car, spawn: Spawn) => {
     air: 0,
     boosting: false,
     buffer: 0,
+    chain: 0,
+    combo: 0,
+    comboT: 0,
     damage: 0,
     drive: IDLE,
     edge: 0,
+    floor: 0,
     flying: false,
     hop: false,
+    knock: 0,
+    landT: 0,
     lastBy: "",
     lastByT: CREDIT_SECONDS,
     lockAny: 0,
@@ -309,6 +363,11 @@ const clearMotion = (car: Car, spawn: Spawn) => {
     pvx: 0,
     pvz: 0,
     q: [...headingQuat(spawn.a)],
+    reboundBy: "",
+    rebounded: true,
+    reelBy: "",
+    reelT: 0,
+    refunded: false,
     sliding: 0,
     slip: 0,
     stagger: 0,
@@ -338,11 +397,13 @@ export const gridCar = (car: Car, spawn: Spawn) => {
     attacks: 0,
     cooldown: 0,
     falls: 0,
+    held: false,
     hitId: "",
     launches: 0,
     meter: 1,
     mode: "drive",
     outBy: "",
+    rebounds: 0,
     safe: 0,
     special: "",
     usedKind: "",
@@ -397,10 +458,16 @@ export const throwOf = (reach: number, lift = 1) => {
   const tumble = clamp((far - 3.5) / 11, 0, 1);
 
   if (lift >= LOB_LIFT) {
-    const flat = Math.sqrt((far * LOB_KEEPS * AIR_GRAVITY) / (2 * LOB_STEEP));
-    const air = (2 * flat * LOB_STEEP) / AIR_GRAVITY;
+    const steep = Math.sqrt((far * LOB_KEEPS * AIR_GRAVITY) / (2 * LOB_STEEP));
+    const air = Math.min(LOB_AIR_MOST, (2 * steep * LOB_STEEP) / AIR_GRAVITY);
 
-    return { air, seconds: air, speed: flat, tumble, up: flat * LOB_STEEP };
+    return {
+      air,
+      seconds: air,
+      speed: (far * LOB_KEEPS) / air,
+      tumble,
+      up: (air * AIR_GRAVITY) / 2,
+    };
   }
 
   const slide = far / LANDING_KEEPS;
@@ -410,6 +477,14 @@ export const throwOf = (reach: number, lift = 1) => {
 
   return { air, seconds: air + speed / LOOSE_DRAG, speed, tumble, up };
 };
+
+/** Still under the blow that threw it: in the air, or sliding with no wheel. */
+export const thrown = (car: Car) =>
+  car.mode === "drive" && (car.flying || car.stagger > STAGGER_EASE);
+
+/** Who landed the blow with this id: "" for the board's own toys. */
+export const hitter = (hitId: string) =>
+  hitId.startsWith("hz-") ? "" : (hitId.split(":")[0] ?? "");
 
 /** Is this car on its wheels, for anything that needs the floor under it? */
 export const grounded = (car: Car) => car.wheels >= 2 && car.up > 0.6;
@@ -594,6 +669,11 @@ export const wouldClash = (car: Car, hit: Hit) =>
   (car.phase === "strike" || car.phase === "hold") &&
   Math.cos(car.a) * hit.dx + Math.sin(car.a) * hit.dz < -0.5;
 
+const BASIC = new Set<HitHow>(CAR_KINDS.map((kind) => KINDS[kind].attack));
+
+/** Is this blow a car's own attack, not a special, a ram or one of the board's toys? */
+export const basic = (how: HitHow) => BASIC.has(how);
+
 const lockOf = (hit: Hit) => (hit.how === "ram" ? `ram:${hit.by}` : hit.by || hit.how);
 
 /** Can this blow land at all: on the board, not just back, not just hit by the same car. */
@@ -616,26 +696,49 @@ export const canHit = (car: Car, hit: Hit) => {
 export const MISSED = -1;
 export const BLOCKED = -2;
 
-const throwCar = (car: Car, hit: Hit, reach: number) => {
+/** What a blow keeps of its stun and of its lift on a car `link` blows into a juggle. */
+export const juggled = (link: number) => ({
+  lift: JUGGLE_LIFT ** Math.min(link, JUGGLE_MOST),
+  stun: JUGGLE_STUN ** Math.min(link, JUGGLE_MOST),
+});
+
+const ROLL_HEIGHT = 0.85;
+const ROLL_TWICE = 1.1;
+const ROCK_MOST = 0.65;
+
+const turnsOf = (flight: ReturnType<typeof throwOf>) => {
+  if (flight.up ** 2 / (2 * AIR_GRAVITY) < ROLL_HEIGHT) {
+    return 0;
+  }
+
+  return flight.air > ROLL_TWICE ? 2 : 1;
+};
+
+const throwCar = (car: Car, hit: Hit, reach: number, link: number) => {
   const soft = hit.how === "ram" || hit.how === "land";
   const spun = !soft && hit.how !== "magnet";
-  const flight = throwOf(reach, hit.lift);
+  const worn = juggled(link);
+  const flight = throwOf(reach, hit.lift * worn.lift);
   const keep = soft ? 0.5 : 0.2;
   const side = Math.sin(car.a) * hit.dx - Math.cos(car.a) * hit.dz >= 0 ? 1 : -1;
-  const roll = spun ? 1.5 + flight.tumble * 8 : 0;
+  const turns = spun ? turnsOf(flight) : 0;
+  const rock = spun ? Math.min(1.5 + flight.tumble * 8, ROCK_MOST / flight.air) : 0;
+  const roll = turns > 0 ? (turns * Math.PI * 2) / flight.air : rock;
   const going = car.vx * hit.dx + car.vz * hit.dz;
   const more = hit.how === "ram" ? Math.max(0, flight.speed - going) : flight.speed;
   const kept = hit.how === "ram" ? 1 : keep;
   car.jolts.push({
-    sx: hit.dz * roll,
+    sx: -hit.dz * roll,
     sy: spun ? side * (1 + flight.tumble * 3) : 0,
-    sz: -hit.dx * roll,
+    sz: hit.dx * roll,
     x: hit.dx * more + car.vx * (kept - 1),
     y: Math.max(0, flight.up - Math.max(0, car.vy)),
     z: hit.dz * more + car.vz * (kept - 1),
   });
 
-  return Math.min(STAGGER_MOST, flight.seconds * (soft ? 0.5 : 0.85)) + STAGGER_EASE;
+  const loose = Math.min(STAGGER_MOST, flight.seconds * (soft ? 0.5 : 0.85)) * worn.stun;
+
+  return loose + STAGGER_EASE;
 };
 
 /**
@@ -659,12 +762,28 @@ export const takeHit = (car: Car, hit: Hit) => {
   const along = car.vx * hit.dx + car.vz * hit.dz;
 
   if (hit.by !== "" && hit.how !== "land" && (!flying || along <= 4 || car.lastBy === "")) {
-    car.lastBy = hit.by;
-    car.lastByT = 0;
+    Object.assign(car, {
+      lastBy: hit.by,
+      lastByT: 0,
+      rebounded: false,
+    } satisfies Partial<Car>);
+  }
+
+  const blow = hit.how !== "ram" && hit.how !== "land";
+  const link = blow ? car.chain : 0;
+  car.reelBy = hit.how === "ram" ? "" : car.reelBy;
+
+  if (blow) {
+    Object.assign(car, {
+      chain: car.chain + 1,
+      landT: 0,
+      reelBy: basic(hit.how) ? hit.by : "",
+      reelT: 0,
+    } satisfies Partial<Car>);
   }
 
   const pulled = hit.how === "magnet";
-  const thrown = throwCar(car, hit, reach);
+  const flight = throwCar(car, hit, reach, link);
   Object.assign(car, {
     boosting: false,
     damage: Math.min(DAMAGE_MAX, car.damage + hit.damage),
@@ -675,11 +794,49 @@ export const takeHit = (car: Car, hit: Hit) => {
     lockAny: HIT_LOCK_ANY,
     phase: "idle",
     phaseT: 0,
-    stagger: Math.max(hit.stun, pulled ? MAGNET_STAGGER : thrown),
+    stagger: Math.max(hit.stun, pulled ? MAGNET_STAGGER : flight),
   } satisfies Partial<Car>);
   car.locks.set(lockOf(hit), pulled ? MAGNET_LOCK : HIT_LOCK_SAME);
 
   return reach;
+};
+
+/**
+ * Has this thrown car just come off something solid? True once a blow, never
+ * off the blow's own shove, and not once the blow is `REBOUND_SECONDS` old.
+ */
+export const rebounding = (car: Car, speed: number) =>
+  !car.rebounded && car.lastBy !== "" && car.mode === "drive" && car.chain > 0 && speed > 0;
+
+/**
+ * Mark this throw's rebound as had. If `owed`'s attack threw the car, that car
+ * may land on it again at once. Gives back who the rebound went to, or "".
+ */
+export const payRebound = (car: Car, owed: string) => {
+  Object.assign(car, {
+    reboundBy: owed,
+    rebounded: true,
+    rebounds: car.rebounds + 1,
+  } satisfies Partial<Car>);
+  car.locks.delete(owed);
+
+  return owed;
+};
+
+/** Seconds before an attack handed back by a rebound is ready, the `link`th blow in a row on that car. */
+export const reboundWait = (link: number) => REBOUND_READY * REBOUND_SLOWS ** Math.max(0, link - 1);
+
+/**
+ * A car its attack threw has come off something solid: the attack is back after
+ * a beat, a longer one each blow the thrown car has taken without landing.
+ */
+export const refund = (car: Car, link: number) => {
+  Object.assign(car, {
+    combo: car.combo + 1,
+    comboT: COMBO_SECONDS,
+    cooldown: Math.min(car.cooldown, reboundWait(link)),
+    refunded: true,
+  } satisfies Partial<Car>);
 };
 
 const letGo = (car: Car) => {
@@ -720,6 +877,26 @@ const stepTimers = (car: Car, dt: number) => {
   car.stagger = Math.max(0, car.stagger - dt);
   car.slip = Math.max(0, car.slip - dt);
   car.lastByT += dt;
+  car.comboT = Math.max(0, car.comboT - dt);
+
+  if (car.comboT <= 0 && car.phase === "idle") {
+    car.refunded = false;
+    car.combo = 0;
+  }
+
+  if (car.chain === 0 || car.reelT >= REBOUND_SECONDS) {
+    car.rebounded = true;
+  }
+
+  if (car.chain > 0) {
+    const down = car.mode === "drive" && !thrown(car) && grounded(car) && car.floor >= 2;
+    car.reelT += dt;
+    car.landT += down ? dt : 0;
+
+    if (car.mode !== "drive" || car.landT >= JUGGLE_FORGET || car.reelT > REEL_SECONDS) {
+      Object.assign(car, { chain: 0, reelBy: "" } satisfies Partial<Car>);
+    }
+  }
 
   if (car.lastByT >= CREDIT_SECONDS) {
     car.lastBy = "";
@@ -745,10 +922,12 @@ const stepTimers = (car: Car, dt: number) => {
 const strike = (car: Car, def: KindDef, events: CarEvents) => {
   Object.assign(car, {
     attacks: car.attacks + 1,
+    combo: car.refunded ? car.combo : 0,
     cooldown: def.cooldown,
     cooldownOf: def.cooldown,
     phase: "strike",
     phaseT: 0,
+    refunded: false,
   } satisfies Partial<Car>);
   events.struck = true;
   const cos = Math.cos(car.a);

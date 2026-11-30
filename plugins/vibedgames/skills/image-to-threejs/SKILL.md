@@ -57,14 +57,6 @@ Run everything through `uv`; system python is often 3.9 and it needs 3.10+.
 ```bash
 I2T=~/.local/share/img2threejs
 run() { uv run --python 3.12 --no-project python "$I2T/$@"; }
-
-# This skill's own directory, used by the commands further down. Claude Code
-# substitutes CLAUDE_SKILL_DIR (project, global or plugin install); other agents
-# fall back to wherever `vg init` put it.
-SKILL="${CLAUDE_SKILL_DIR}"
-[ -d "$SKILL" ] || for d in .agents/skills .claude/skills ~/.agents/skills ~/.claude/skills; do
-  [ -d "$d/image-to-threejs" ] && SKILL=$d/image-to-threejs && break
-done
 ```
 
 The target project needs `three`, `vite` **and `playwright`** installed —
@@ -147,7 +139,7 @@ front-loaded work, not skipped work.
 Measure proportions off the reference instead of eyeballing them; it is the
 difference between "a chest" and "the chest". Then check with `contact.json`
 from the renderer: bounds `H/W` should match what you measured. Crop-zoom 2–4
-ambiguous regions of the reference (`scripts/align_framing.py crop`, or the
+ambiguous regions of the reference (`vg asset align-framing crop`, or the
 detail-inventory grid from `build_detail_inventory.py --out-dir <dir>`) and
 verify part adjacency before authoring — the full frame hides things like a recessed barrel head or which
 block a flange sits under.
@@ -253,16 +245,16 @@ first render.
 
 ### 4. Generate, normalize, render
 
-`$SKILL` below is this skill's directory (set in [Setup](#setup)).
+`vg asset render-model` runs through `uv` too.
 
 ```bash
 run forge/stage3_build/generate_threejs_factory.py spec.json \
     --out src/model/<name>-factory.generated.ts --pass-id blockout --force
 
-node $SKILL/scripts/normalize-factory.mjs \
+vg asset normalize-factory \
     src/model/<name>-factory.generated.ts
 
-uv run --python 3.12 --no-project $SKILL/scripts/render_model.py \
+vg asset render-model \
     --project <vite-project> --factory src/model/<name>-factory.generated.ts \
     --export create<Name>Model --out-dir runs/blockout --views front,three-quarter
 ```
@@ -290,7 +282,7 @@ and `--export-meshes` dumps world-space `meshes.json` for
 `swept_arc_gate.py` — upstream's own exporter script does not exist.
 
 Before any visual compare or tier-1 run, align framing with
-`scripts/align_framing.py align` (its `crop` mode is also the crop-zoom tool
+`vg asset align-framing align` (its `crop` mode is also the crop-zoom tool
 the authoring step calls for). Details and traps: `references/spec-contract.md`.
 
 **Always normalize.** Raw output is not shippable here:
@@ -313,7 +305,7 @@ runtime.
 Passes are `locked-sequential`. To advance you must supply real evidence:
 
 ```bash
-uv run --python 3.12 --no-project $SKILL/scripts/align_framing.py align \
+vg asset align-framing align \
     --reference ref/<name>.jpg --render runs/<pass>/front.png \
     --out runs/<pass>/front-aligned.png
 run forge/stage4_review/make_comparison_sheet.py --reference ref/<name>.jpg \

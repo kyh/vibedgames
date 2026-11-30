@@ -476,7 +476,7 @@ export const makeSelftestMap = (meta: TilesetMeta) => {
     data,
     meta: {
       generatedFrom: meta.path.split(/[/\\]/u).join("/"),
-      generator: "asset-tilemap-editor.mjs --make-selftest-map",
+      generator: "vg asset tilemap-editor --make-selftest-map",
       height: meta.rows,
       tileHeight: meta.tileH,
       tileWidth: meta.tileW,
