@@ -159,7 +159,7 @@ const rpc = async (
     method: "POST",
   });
 
-  const response = await handleMcpRequest(request, contextFor(userId), [], { gallery: "" });
+  const response = await handleMcpRequest(request, contextFor(userId), [], { gallery: "" }, "full");
   const text = await response.text();
 
   if (response.status === 401) {
