@@ -279,9 +279,6 @@ importers:
 
   .:
     devDependencies:
-      '@dimforge/rapier3d-compat':
-        specifier: ^0.21.0
-        version: 0.21.0
       '@interfere/landmines':
         specifier: ^0.1.1
         version: 0.1.1(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))
@@ -297,9 +294,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
-      '@types/three':
-        specifier: ^0.186.0
-        version: 0.186.0
       dotenv-cli:
         specifier: ^11.1.0
         version: 11.1.0
@@ -1324,9 +1318,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

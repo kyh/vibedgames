@@ -6,7 +6,6 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/*.ts"],
-      "ignore": ["plugins/**"],
       "ignoreBinaries": ["vite"]
     },
     "apps/cli": {
@@ -25,6 +24,9 @@
     "apps/games": {
       "entry": ["cloudflare.config.ts", "src/index.ts"],
       "ignoreDependencies": ["wrangler"]
+    },
+    "packages/evals": {
+      "entry": ["src/vg-shim.ts"]
     },
     "packages/db": {
       "entry": ["d1-execute.ts", "drizzle.config*.ts"],

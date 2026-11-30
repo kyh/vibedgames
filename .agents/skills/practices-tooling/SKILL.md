@@ -54,9 +54,9 @@ How this repo does it, and the public guide each choice follows. Each row is a c
 
 ## knip
 
-| Practice                                                                                                                                                                                                                                           | Where                                                        | Upstream                                                           |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `pnpm knip` is a gate in `verify` and CI: an unused file or dependency, an unlisted one, or a binary nothing provides fails it. It covers the platform workspaces; `games/*` and `plugins/**` are outside it. Unused exports are excluded for now. | `knip.json`, root `package.json`, `.github/workflows/ci.yml` | [knip: getting started](https://knip.dev/overview/getting-started) |
+| Practice                                                                                                                                                                                                                         | Where                                                        | Upstream                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `pnpm knip` is a gate in `verify` and CI: an unused file or dependency, an unlisted one, or a binary nothing provides fails it. It covers the platform workspaces; `games/*` is outside it. Unused exports are excluded for now. | `knip.json`, root `package.json`, `.github/workflows/ci.yml` | [knip: getting started](https://knip.dev/overview/getting-started) |
 
 ## GitHub Actions
 
