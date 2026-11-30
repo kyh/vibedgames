@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — 2026-11-29
+
+- `vg asset <tool>`: the skills' asset scripts as commands — `pack-spritesheet`, `process-sheet`, `chroma-clean`, `pixel-snapper`, `sheet-qc`, `tilemap-editor`, `render-model` and the rest
+- `vg check <tool>`: playtest, canvas and net checks
+- `vg generate image|video|3d|animate-3d|music|sound|speech|remove-background`: one command per asset type, on the server's default models
+- Web host is `www.vibedgames.com`
+
 ## 0.9.0 — 2026-11-17
 
 - `vg distribute`: package a build per platform — `itch`, `newgrounds`, `crazygames`, `poki`, `gamedistribution`, `youtube`, `web` (portal zips, audited against each portal's limits; `--preview` serves them as the portal does, with a stand-in YouTube SDK), `ios` / `android` (Capacitor shells generated from `vibedgames.json`), `targets`

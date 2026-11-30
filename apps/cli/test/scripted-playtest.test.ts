@@ -8,21 +8,20 @@ import { afterEach, test } from "node:test";
 import { makeCleanups, makeTmpDir } from "./_helpers.js";
 import type { JsonValue } from "../src/lib/types.js";
 
-const BOT = fileURLToPath(
-  new URL(
-    "../../../plugins/vibedgames/skills/playtest/scripts/scripted-playtest.ts",
-    import.meta.url,
-  ),
-);
+const CLI = fileURLToPath(new URL("../src/index.ts", import.meta.url));
 
 const HARNESS_FAILURE = 2;
 
 const run = (args: string[]) => {
-  const res = spawnSync(process.execPath, [BOT, ...args], {
-    encoding: "utf-8",
-    env: { ...process.env, PATH: "" },
-    timeout: 30_000,
-  });
+  const res = spawnSync(
+    process.execPath,
+    ["--import", "tsx", CLI, "check", "scripted-playtest", ...args],
+    {
+      encoding: "utf-8",
+      env: { ...process.env, CI: "1", PATH: "" },
+      timeout: 30_000,
+    },
+  );
 
   return { output: (res.stderr ?? "") + (res.stdout ?? ""), status: res.status ?? -1 };
 };

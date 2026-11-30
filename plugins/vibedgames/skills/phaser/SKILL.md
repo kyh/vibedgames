@@ -335,7 +335,7 @@ e.body.enable = e.z === 0; // airborne = no hitbox, so jumps dodge attacks
 
 The shadow sells the arc — without it a lifted sprite just looks like it slid up the screen.
 
-The origin must sit on the ART's feet row, not the frame's bottom edge: measure the trim box (`asset-pipeline/scripts/asset-sprite-baseline.mjs`, or `magick frame.png -format "%@" info:`) and set `originY = (trimY + trimH + 0.5) / frameH` — a mis-set origin is why shadows and collision look "detached".
+The origin must sit on the ART's feet row, not the frame's bottom edge: measure the trim box (`vg asset sprite-baseline`, or `magick frame.png -format "%@" info:`) and set `originY = (trimY + trimH + 0.5) / frameH` — a mis-set origin is why shadows and collision look "detached".
 
 ## Anti-Patterns to Avoid
 

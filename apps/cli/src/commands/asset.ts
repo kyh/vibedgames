@@ -13,6 +13,7 @@ import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.js";
 import { uploadFile } from "../lib/media-upload.js";
 import { outputArgs, writeStructured } from "../lib/output.js";
 import { recipeCommands } from "./asset-recipes.js";
+import { ASSET_TOOLS } from "./asset-tools.js";
 
 type Client = ReturnType<typeof createClient>;
 
@@ -145,15 +146,29 @@ const optimizeCommand = defineCommand({
   },
 });
 
+const toolCommands = Object.fromEntries(
+  Object.entries(ASSET_TOOLS).map(([name, tool]) => [
+    name,
+    defineCommand({
+      meta: { description: tool.description, name },
+      run: async ({ rawArgs }) => {
+        const run = await tool.load();
+        await run(rawArgs);
+      },
+    }),
+  ]),
+);
+
 export const assetCommand = defineCommand({
   meta: {
     description:
-      "Process 3D models, audio and video: inspect, optimize, add animations, convert, bake, render, master, cut, probe. Runs locally when the tool is installed, else on vibedgames' servers.",
+      "Process game assets: 3D models, audio and video (inspect, optimize, add animations, convert, bake, render, master, cut, probe; locally when the tool is installed, else on vibedgames' servers), plus local image, sprite and tilemap tools.",
     name: "asset",
   },
   subCommands: {
     inspect: inspectCommand,
     optimize: optimizeCommand,
     ...recipeCommands,
+    ...toolCommands,
   },
 });

@@ -87,18 +87,9 @@ Adding this contract to a game is a prerequisite, not an optional extra. Without
 
 A smoke check proves the game loads; a scripted playtest proves it _plays_. It drives real held input and measures **progression**:
 
-```bash
-# This skill's directory. Claude Code substitutes CLAUDE_SKILL_DIR (project, global
-# or plugin install); other agents fall back to wherever `vg init` put it.
-SKILL="${CLAUDE_SKILL_DIR}"
-[ -d "$SKILL" ] || for d in .agents/skills .claude/skills ~/.agents/skills ~/.claude/skills; do
-  [ -d "$d/playtest" ] && SKILL=$d/playtest && break
-done
-```
-
 ```sh
 # from the project root
-node $SKILL/scripts/scripted-playtest.ts --url http://localhost:5173 --seed 12345
+vg check scripted-playtest --url http://localhost:5173 --seed 12345
 ```
 
 The bundled script (zero dependencies — just Node and `vg`) drives a scripted sweep of held keys and pointer moves, samples diagnostics **during** each step, and prints a JSON report. It measures four things: the loop survived (`framesAdvanced`), input reaches the player (`distanceTravelled`), the objective is reachable (`scoreAfter` / `stepOfFirstScore`), and the player never wedged (`longestStuckRun`) — plus zero console and page errors. Exit `0` means it plays, `1` means it doesn't and the report names which check failed, `2` means the harness itself broke.
@@ -149,10 +140,10 @@ vg playtest diff snapshot --baseline /tmp/before.txt   # accessibility-tree diff
 
 A baseline taken without freezing the scene first is a flake generator — the freeze checklist and the "when not to take a baseline at all" judgment are in `references/canvas-determinism.md`.
 
-**Against a reference shot** — `scripts/ref-sxs.mjs` puts a locked ref beside a live capture at matched height and writes a blurred twin for the blur test, which passes only when both halves read as the same genre and production tier:
+**Against a reference shot** — `vg asset ref-sxs` puts a locked ref beside a live capture at matched height and writes a blurred twin for the blur test, which passes only when both halves read as the same genre and production tier:
 
 ```sh
-node $SKILL/scripts/ref-sxs.mjs --ref refs/ref-01.png --game captures/still-01.png --out captures/sxs-01.png
+vg asset ref-sxs --ref refs/ref-01.png --game captures/still-01.png --out captures/sxs-01.png
 ```
 
 The loop that consumes these — locked refs, per-game bar, fresh critic — is `game-playbook` → `references/visual-bar.md` and `references/critic-loop.md`.
@@ -222,9 +213,8 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 
 ## Bundled Resources
 
-- `scripts/scripted-playtest.ts` — the progression-measuring bot; run it, read the JSON report
-- `scripts/ref-sxs.mjs` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
-- `scripts/lib/harness.ts` — the bot's `vg playtest` plumbing, held-key and pointer dispatch, motion tracker, boot and seeding
+- `vg check scripted-playtest` — the progression-measuring bot; run it, read the JSON report
+- `vg asset ref-sxs` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
 - `references/scripted-playtest.md` — diagnostics contract, metrics, difficulty/fairness runs
 - `references/autonomous-playtest.md` — `vg playtest run`: making a game playable by the model (`__GAME_PLAYTEST__`), flags, what the model sees, reading a run as a playtest
 - `references/canvas-determinism.md` — deterministic mode, readiness, flake triage, Phaser/Three.js specifics

@@ -49,10 +49,17 @@ const processed = z.object({
   stats: assetStats,
 });
 
+const FOR_GAMES =
+  "Only for assets of a game the user is building; do not call it for media that has nothing to do with a game.";
+
 const asset = (summary: string, description: string) =>
-  protectedBase
-    .meta(requiresScope("generate"))
-    .meta(documented({ description, errors: [400, 412, 413, 502], summary }));
+  protectedBase.meta(requiresScope("generate")).meta(
+    documented({
+      description: `${description} ${FOR_GAMES}`,
+      errors: [400, 412, 413, 502],
+      summary,
+    }),
+  );
 
 const free = "Runs on vibedgames' servers and is not billed.";
 
