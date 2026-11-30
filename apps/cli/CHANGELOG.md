@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1 — 2026-11-29
+
+- `vg asset <tool> --help` and `vg check <tool> --help`: the tool's description and the options it accepts, in place of "No help available."
+
 ## 0.10.0 — 2026-11-29
 
 - `vg asset <tool>`: the skills' asset scripts as commands — `pack-spritesheet`, `process-sheet`, `chroma-clean`, `pixel-snapper`, `sheet-qc`, `tilemap-editor`, `render-model` and the rest
