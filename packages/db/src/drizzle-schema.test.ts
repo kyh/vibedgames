@@ -25,7 +25,7 @@ describe("D1 schema", () => {
     assert.deepEqual(
       inline,
       [],
-      'Replace with uniqueIndex("<table>_<column>_unique").on(table.<column>) in the table\'s extra config — see "Declare uniques as named unique indexes" in CLAUDE.md.',
+      'Replace with uniqueIndex("<table>_<column>_unique").on(table.<column>) in the table\'s extra config — see "Declare uniques as named unique indexes" in AGENTS.md.',
     );
   });
 
