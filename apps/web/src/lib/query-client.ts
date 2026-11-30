@@ -1,21 +1,19 @@
-import { RPCSerializer } from "@orpc/client";
+import { createHydrationOptions } from "@orpc/tanstack-query";
 import { QueryClient } from "@tanstack/react-query";
 
 import { toast } from "@repo/ui/components/sonner";
 
-const serializer = new RPCSerializer();
+const hydration = createHydrationOptions();
 
 export const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       dehydrate: {
-        serializeData: (data) => serializer.serialize(data, { useFormDataForBlobFields: false }),
+        ...hydration.dehydrate,
         shouldDehydrateQuery: (query) =>
           query.state.status === "pending" || query.state.status === "success",
       },
-      hydrate: {
-        deserializeData: (data) => serializer.deserialize(data),
-      },
+      hydrate: hydration.hydrate,
       mutations: {
         onError: (error) => {
           toast.error(error.message);
