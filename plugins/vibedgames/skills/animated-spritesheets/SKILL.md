@@ -1,6 +1,6 @@
 ---
 name: animated-spritesheets
-description: "Generate a character's animation frames (idle, run, attack, death…) as one labeled pose board, then slice, key and pack them into an engine-ready spritesheet."
+description: "Generate a character's animation frames (idle, run, attack, death…) as one labeled pose board, then slice, key and pack them into an engine-ready spritesheet. Also use to pack frames already on disk into a sheet and JSON atlas: `vg asset pack-spritesheet` does it, so do not write a packer."
 metadata:
   short-description: "Character anchor -> labeled pose-board image -> engine-loadable spritesheet."
 ---

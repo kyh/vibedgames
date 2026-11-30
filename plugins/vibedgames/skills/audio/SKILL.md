@@ -1,6 +1,6 @@
 ---
 name: audio
-description: "Make a browser game sound finished: one master chain and buses, a mix led by the player's own action, voice limits, take pools, loudness per family, generated SFX/voice/music through `vg generate`, and audio QA when you cannot listen. Use when the game is silent, harsh, delayed, thin, repetitive, or needs sound."
+description: "Give a browser game its sound: a sound effect, music or voice line is generated with `vg generate sound|music|speech`, not synthesized by hand. Then make it sound finished: one master chain and buses, a mix led by the player's own action, voice limits, take pools, loudness per family, and audio QA when you cannot listen. Use when the game is silent, harsh, delayed, thin, repetitive, or needs sound."
 ---
 
 # Audio
