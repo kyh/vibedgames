@@ -91,7 +91,7 @@ export const createAuth = (opts: AuthOptions) => {
         secure: true,
       },
       ipAddress: {
-        ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"],
+        ipAddressHeaders: ["cf-connecting-ip"],
       },
     },
     baseURL,

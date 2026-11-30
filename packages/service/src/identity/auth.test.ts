@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { runInOrder } from "@repo/contract/run-in-order";
+
 import type { Email } from "../email/mailer";
 import { startD1 } from "../d1.test-utils";
 import type { ReviewerSignIn } from "./reviewer-sign-in";
@@ -92,6 +94,31 @@ test("a code's sign-in from another site is refused, and from this one goes thro
 
     const own = await signInFrom("https://vibedgames.com");
     assert.equal(own.status, 200);
+  });
+});
+
+test("a client's own X-Forwarded-For buys no fresh rate-limit counter", async () => {
+  await withAuth(async (auth) => {
+    const statuses = await runInOrder(
+      ["203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4"],
+      async (address) => {
+        const response = await auth.handler(
+          new Request("https://vibedgames.com/api/auth/email-otp/send-verification-otp", {
+            body: JSON.stringify({ email: EMAIL, type: "sign-in" }),
+            headers: {
+              "content-type": "application/json",
+              origin: "https://vibedgames.com",
+              "x-forwarded-for": address,
+            },
+            method: "POST",
+          }),
+        );
+
+        return response.status;
+      },
+    );
+
+    assert.deepEqual(statuses, [200, 200, 200, 429]);
   });
 });
 

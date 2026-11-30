@@ -43,7 +43,6 @@ const built = BuiltWorkerSchema.parse(
 const workerOptions = {
   compatibilityDate: built.compatibilityDate,
   compatibilityFlags: built.compatibilityFlags,
-  d1Databases: { DB: "vibedgames" },
   durableObjects: { VgLobby: "VgLobby", VgServer: "VgServer" },
   modules: true,
   scriptPath: path.join(OUTPUT, "bundle", built.manifest.mainModule),
