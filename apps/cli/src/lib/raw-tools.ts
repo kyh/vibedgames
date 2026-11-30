@@ -45,6 +45,10 @@ export const runRawTool = async (
     process.exit(2);
   }
 
+  if (rest.includes("--help") || rest.includes("-h")) {
+    console.log(`${entry.description}\n`);
+  }
+
   const run = await entry.load();
   await run(rest);
 };
