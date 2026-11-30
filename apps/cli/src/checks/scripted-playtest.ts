@@ -1,15 +1,8 @@
-#!/usr/bin/env node
-
 import { readFileSync } from "node:fs";
 
-import type { JsonObject, JsonValue } from "./_lib/asset-tools.mjs";
-import {
-  isFiniteJsonNumber,
-  isJsonObject,
-  isJsonString,
-  parseJsonText,
-} from "./_lib/asset-tools.mjs";
-import type { Pointer, Sample } from "./lib/harness.ts";
+import type { JsonObject, JsonValue } from "@repo/asset-tools";
+import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "@repo/asset-tools";
+import type { Pointer, Sample } from "./scripted-harness.js";
 import {
   MOVEMENT_CODES,
   TRACK_BEGIN,
@@ -25,15 +18,17 @@ import {
   launch,
   playtest,
   pointerParts,
-  printHelp,
   readGpuInfo,
   readSummary,
   setProgramName,
   sleep,
   validatePointer,
-} from "./lib/harness.ts";
+} from "./scripted-harness.js";
 
-setProgramName("scripted-playtest");
+setProgramName("vg check scripted-playtest");
+
+const USAGE =
+  "usage: vg check scripted-playtest --url <url> | --game <slug> [--seed n] [--script steps.json] [--reaction-delay ms] [--expect-progress] [--headed] [--keep-open]";
 
 interface Step {
   keys: string[];
@@ -119,7 +114,7 @@ const parseArgs = (argv: string[]) => {
     } else if (arg === "--keep-open") {
       opts.keepOpen = true;
     } else if (arg === "--help" || arg === "-h") {
-      printHelp(import.meta.filename);
+      console.log(USAGE);
       process.exit(0);
     } else {
       fail(`Unknown argument: ${arg}`);
@@ -298,8 +293,8 @@ const runScript = (opts: { reactionDelay: number; script: Step[] }, before: Samp
   return { distance, longestStuckRun, maxStepDisplacement, prev, stepOfFirstScore, stuckSteps };
 };
 
-const main = () => {
-  const opts = parseArgs(process.argv.slice(2));
+export const run = (argv: readonly string[]) => {
+  const opts = parseArgs([...argv]);
 
   const { before, seedApplied } = launch({
     headed: opts.headed,
@@ -397,5 +392,3 @@ const main = () => {
 
   console.error("\nscripted-playtest: PASSED");
 };
-
-main();

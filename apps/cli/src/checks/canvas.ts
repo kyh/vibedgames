@@ -1,10 +1,10 @@
-#!/usr/bin/env node
-
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 
 import type { Browser, BrowserType, Page } from "playwright";
+
+import { loadProjectChromium } from "./project-playwright.js";
 
 type Tier = "desktop" | "mobile";
 
@@ -49,18 +49,8 @@ interface Result extends Partial<Stats> {
   tier?: Tier;
 }
 
-const printHelp = () => {
-  const source = readFileSync(import.meta.filename, "utf-8");
-  const match = /^(?:#![^\n]*\n)?\/\*\*(?<body>[\s\S]*?)\*\//u.exec(source);
-
-  const text = (match?.groups?.body ?? "")
-    .split("\n")
-    .map((line) => line.replace(/^\s*\* ?/u, ""))
-    .join("\n")
-    .trim();
-
-  process.stdout.write(`${text === "" ? "No help available." : text}\n`);
-};
+const USAGE =
+  "usage: vg check canvas <url|file> [--selector css] [--out png] [--wait ms] [--min-std n] [--mobile] [--json]";
 
 const RENDER_BUDGETS = {
   desktop: { calls: 300, geometries: 300, textures: 60, triangles: 750_000 },
@@ -443,24 +433,14 @@ const readOptions = (argv: string[]) => {
   }
 };
 
-const loadChromium = async () => {
-  try {
-    const { chromium } = await import("playwright");
-
-    return chromium;
-  } catch {
-    return null;
-  }
-};
-
-const main = async () => {
-  if (process.argv.includes("--help") || process.argv.includes("-h")) {
-    printHelp();
+const main = async (argv: readonly string[]) => {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    console.log(USAGE);
 
     return 0;
   }
 
-  const opts = readOptions(process.argv.slice(2));
+  const opts = readOptions([...argv]);
 
   if (opts === null) {
     return 2;
@@ -469,14 +449,12 @@ const main = async () => {
   const { target } = opts;
 
   if (target === null || target === "") {
-    console.error(
-      "usage: node check-canvas.ts <url|file> [--selector css] [--out png] [--wait ms] [--min-std n] [--mobile] [--json]",
-    );
+    console.error(USAGE);
 
     return 2;
   }
 
-  const chromium = await loadChromium();
+  const chromium = await loadProjectChromium();
 
   if (chromium === null) {
     console.error(
@@ -669,4 +647,6 @@ const report = (opts: Options, result: Result) => {
   }
 };
 
-process.exit(await main());
+export const run = async (argv: readonly string[]) => {
+  process.exit(await main(argv));
+};

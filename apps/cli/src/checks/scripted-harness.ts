@@ -1,13 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 
-import type { JsonObject, JsonValue } from "../_lib/asset-tools.mjs";
-import {
-  isFiniteJsonNumber,
-  isJsonObject,
-  isJsonString,
-  parseJsonText,
-} from "../_lib/asset-tools.mjs";
+import type { JsonObject, JsonValue } from "@repo/asset-tools";
+import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "@repo/asset-tools";
 
 export const isJsonBoolean = (v: JsonValue | undefined): v is boolean => v === true || v === false;
 
@@ -46,19 +40,7 @@ export interface StepSummary {
 
 export const HARNESS_FAILURE = 2;
 
-/** Print a script's header docblock, so `--help` cannot drift from the docs. */
-export const printHelp = (file: string) => {
-  const source = readFileSync(file, "utf-8");
-  const match = /^(?:#![^\n]*\n)?\/\*\*(?<body>[\s\S]*?)\*\//u.exec(source);
-
-  const text = (match?.groups?.body ?? "")
-    .split("\n")
-    .map((line) => line.replace(/^\s*\* ?/u, ""))
-    .join("\n")
-    .trim();
-
-  process.stdout.write(`${text === "" ? "No help available." : text}\n`);
-};
+const vgEntry = process.argv[1] ?? "vg";
 
 let programName = "playtest";
 
@@ -115,10 +97,14 @@ export const releaseHeldInputs = () => {
     ...pointerParts(inputs.pointer, "up"),
   ];
 
-  spawnSync("vg", ["playtest", "eval", `(() => { ${parts.join("\n")}\nreturn true; })()`], {
-    encoding: "utf-8",
-    timeout: 30_000,
-  });
+  spawnSync(
+    process.execPath,
+    [vgEntry, "playtest", "eval", `(() => { ${parts.join("\n")}\nreturn true; })()`],
+    {
+      encoding: "utf-8",
+      timeout: 30_000,
+    },
+  );
 };
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
@@ -425,7 +411,10 @@ export const sleep = (ms: number) => {
 
 /** Run one `vg playtest` command. */
 export const playtest = (args: string[]) => {
-  const res = spawnSync("vg", ["playtest", ...args], { encoding: "utf-8", timeout: 120_000 });
+  const res = spawnSync(process.execPath, [vgEntry, "playtest", ...args], {
+    encoding: "utf-8",
+    timeout: 120_000,
+  });
 
   if (res.error !== undefined) {
     fail(`couldn't run \`vg playtest\` — is the vg CLI installed? (${res.error.message})`);

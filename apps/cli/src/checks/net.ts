@@ -1,10 +1,9 @@
-#!/usr/bin/env node
-
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Browser, BrowserContext, BrowserType, Page } from "playwright";
+
+import { loadProjectChromium } from "./project-playwright.js";
 
 type NetProbe = NonNullable<typeof globalThis.__VG_NET__>;
 
@@ -41,18 +40,8 @@ type NumberOption =
 
 type Verdict = "never connected" | "too slow" | "not measurable" | "stalls" | "choppy" | "smooth";
 
-const printHelp = () => {
-  const source = readFileSync(import.meta.filename, "utf-8");
-  const match = /^(?:#![^\n]*\n)?\/\*\*(?<body>[\s\S]*?)\*\//u.exec(source);
-
-  const text = (match?.groups?.body ?? "")
-    .split("\n")
-    .map((line) => line.replace(/^\s*\* ?/u, ""))
-    .join("\n")
-    .trim();
-
-  process.stdout.write(`${text === "" ? "No help available." : text}\n`);
-};
+const USAGE =
+  "usage: vg check net <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--min-fps n] [--max-stalled n] [--max-starved n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
 
 const NUMBER_FLAGS = new Map<string, NumberOption>([
   ["--jitter", "jitter"],
@@ -168,7 +157,7 @@ const parseArgs: (argv: string[]) => Parsed = (argv) => {
   const { url } = options;
 
   if (url === null || url === "" || options.roomParam === "") {
-    return { error: "usage: node net-check.ts <url> [flags] (see --help)" };
+    return { error: USAGE };
   }
 
   return { options: { ...options, url } };
@@ -521,18 +510,8 @@ const printReport = (report: Report, options: Options) => {
   }
 };
 
-const loadChromium = async () => {
-  try {
-    const { chromium } = await import("playwright");
-
-    return chromium;
-  } catch {
-    return null;
-  }
-};
-
-const run = async (options: Options & { url: string }) => {
-  const chromium = await loadChromium();
+const check = async (options: Options & { url: string }) => {
+  const chromium = await loadProjectChromium();
 
   if (chromium === null) {
     console.error("Playwright not found. Install it in the game project: npm i -D playwright");
@@ -587,21 +566,23 @@ const run = async (options: Options & { url: string }) => {
   }
 };
 
-const parsed = parseArgs(process.argv.slice(2));
+export const run = async (argv: readonly string[]) => {
+  const parsed = parseArgs([...argv]);
 
-if ("help" in parsed) {
-  printHelp();
-  process.exit(0);
-}
+  if ("help" in parsed) {
+    console.log(USAGE);
+    process.exit(0);
+  }
 
-if ("error" in parsed) {
-  console.error(parsed.error);
-  process.exit(2);
-}
+  if ("error" in parsed) {
+    console.error(parsed.error);
+    process.exit(2);
+  }
 
-try {
-  process.exit(await run(parsed.options));
-} catch (error) {
-  console.error(`net-check failed: ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(2);
-}
+  try {
+    process.exit(await check(parsed.options));
+  } catch (error) {
+    console.error(`vg check net failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(2);
+  }
+};
