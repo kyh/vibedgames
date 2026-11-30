@@ -1,0 +1,31 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "treatConfigHintsAsErrors": true,
+  "exclude": ["exports", "types"],
+  "ignoreWorkspaces": ["games/*"],
+  "ignoreBinaries": ["vg", "vite"],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts"],
+      "ignore": ["plugins/**"]
+    },
+    "apps/cli": {
+      "entry": ["templates/*/src/main.{ts,tsx}", "templates/*/vite.config.ts"]
+    },
+    "apps/web": {
+      "entry": ["cloudflare.config.ts", "mcp-apps/gallery/main.tsx"]
+    },
+    "apps/party": {
+      "entry": ["cloudflare.config.ts"],
+      "ignoreDependencies": ["wrangler"]
+    },
+    "apps/games": {
+      "entry": ["cloudflare.config.ts", "src/index.ts"],
+      "ignoreDependencies": ["wrangler"]
+    },
+    "packages/db": {
+      "entry": ["d1-execute.ts", "drizzle.config*.ts"],
+      "ignoreBinaries": ["cf"]
+    }
+  }
+}

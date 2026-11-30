@@ -11,4 +11,7 @@
 # img2threejs factory output, normalized by `normalize-factory.mjs`.
 *.generated.ts linguist-generated=true
 
+# The TanStack Router route tree, rewritten by the dev server and the build.
+apps/web/src/routeTree.gen.ts linguist-generated=true
+
 pnpm-lock.yaml linguist-generated=true

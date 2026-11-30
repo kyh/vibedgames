@@ -15,7 +15,7 @@
     "preview": "vite preview",
     "r2:lifecycle": "wrangler r2 bucket lifecycle set vibedgames-games --file ./infra/r2/vibedgames-games.lifecycle.json --force",
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"test/*.test.ts\"",
-    "typecheck": "cf workers types --include-runtime=false && tsc --noEmit",
+    "typecheck": "cf workers types && tsc --noEmit",
     "with-env": "dotenv -e ../../.env --"
   },
   "dependencies": {
@@ -46,15 +46,12 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-hook-form": "^7.92.0",
-    "tw-animate-css": "^1.4.0",
     "web-haptics": "^0.0.6",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",
-    "@cloudflare/workers-types": "catalog:",
     "@kyh/tsconfig": "catalog:",
-    "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
@@ -62,7 +59,6 @@
     "@vitejs/plugin-react": "catalog:",
     "cf": "catalog:",
     "playwright-core": "^1.65.1",
-    "tailwindcss": "catalog:",
     "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vite": "catalog:",

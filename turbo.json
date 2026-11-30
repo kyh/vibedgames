@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turborepo.org/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
   "agentGuidance": false,
   "ui": "tui",
   "tasks": {
@@ -11,10 +11,6 @@
       "outputs": [".cache/tsbuildinfo.json", "dist/**", ".output/**", ".cloudflare/output/**"]
     },
     "dev": {
-      "cache": false,
-      "persistent": true
-    },
-    "db": {
       "cache": false,
       "persistent": true
     },

@@ -2,6 +2,12 @@
   "name": "vibedgames",
   "version": "0.9.0",
   "private": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kyh/vibedgames",
+    "directory": "apps/cli"
+  },
   "bin": {
     "vg": "./dist/index.js"
   },
@@ -41,8 +47,12 @@
     "react-dom": "catalog:",
     "tar": "^7.5.23",
     "three": "^0.186.1",
+    "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"
+  },
+  "engines": {
+    "node": ">=20.11"
   }
 }

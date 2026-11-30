@@ -1,6 +1,6 @@
-import { protectedBase, requiresScope } from "../base";
-import { jsonValueSchema } from "../json";
-import { documented } from "../openapi";
+import { protectedBase, requiresScope } from "../base.ts";
+import { jsonValueSchema } from "../json.ts";
+import { documented } from "../openapi.ts";
 import { z } from "zod";
 
 import {
@@ -11,7 +11,7 @@ import {
   schemaInput,
   statusInput,
   uploadInput,
-} from "./generate-schema";
+} from "./generate-schema.ts";
 import {
   animate3dInput,
   imageInput,
@@ -22,7 +22,7 @@ import {
   speechInput,
   videoInput,
   MEDIA_MODELS,
-} from "./media-schema";
+} from "./media-schema.ts";
 
 const runOutput = z.object({
   endpoint_id: z.string(),

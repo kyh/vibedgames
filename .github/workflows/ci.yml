@@ -19,21 +19,14 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
-      - uses: pnpm/setup@v2
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
           runtime: node@26
           cache: true
-
-      # Build leads, unlike the house reference: the TanStack Start vite plugin generates
-      # apps/web/src/routeTree.gen.ts (gitignored) during build, and `tsc --noEmit` needs it.
-      # turbo's typecheck task depends on `^build` — upstream packages only, not the app's
-      # own — so on a bare checkout typecheck-before-build has no route tree to read.
-      - name: Build
-        run: pnpm build
 
       - name: Typecheck
         run: pnpm typecheck
@@ -44,19 +37,25 @@ jobs:
       - name: Format
         run: pnpm format
 
+      - name: Knip
+        run: pnpm knip
+
       - name: Test
         run: pnpm test
+
+      - name: Build
+        run: pnpm build
 
   smoke:
     runs-on: ubuntu-latest
     env:
       TURBO_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
-      - uses: pnpm/setup@v2
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
           runtime: node@26
           cache: true

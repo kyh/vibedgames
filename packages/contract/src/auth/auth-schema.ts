@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { INVITE_CODE_LENGTH, MAX_INVITE_BATCH } from "./auth-limits";
+import { INVITE_CODE_LENGTH, MAX_INVITE_BATCH } from "./auth-limits.ts";
 
 const MICRO_PER_USD = 1_000_000;
 

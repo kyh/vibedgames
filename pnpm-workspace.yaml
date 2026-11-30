@@ -63,8 +63,8 @@ overrides:
 # apps/games/test/worker.test.ts drives Miniflare through the top-level single-worker
 # options that 5.x replaces with a per-worker `config` object. npm's `latest` tag
 # already points at a 5.x alpha, so `pnpm up --latest` reaches it unless told not to.
-updateConfig:
-  ignoreDependencies:
+update:
+  ignoreDeps:
     - miniflare
     # better-auth 1.7.3+ drops `account.issuer`, which prod D1 holds as NOT NULL
     # inside the unique `(issuer, account_id)` index: every account insert would
@@ -90,4 +90,3 @@ minimumReleaseAgeExclude:
   - "@orpc/tanstack-query@2.0.0-beta.45"
   - "@orpc/zod@2.0.0-beta.45"
   - "@orpc/mcp@2.0.0-beta.45"
-  # ultracite 8.3 and its landmines preset, published inside the release-age window.

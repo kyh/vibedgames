@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { protectedBase, requiresScope } from "../base";
-import { jsonValueSchema } from "../json";
-import { documented } from "../openapi";
-import { decideInput } from "./playtest-schema";
+import { protectedBase, requiresScope } from "../base.ts";
+import { jsonValueSchema } from "../json.ts";
+import { documented } from "../openapi.ts";
+import { decideInput } from "./playtest-schema.ts";
 
 export const playtestContract = {
   decide: protectedBase

@@ -1,7 +1,7 @@
 import { defineRelations } from "drizzle-orm";
 
-import * as schema from "./drizzle-schema";
-import * as schemaAuth from "./drizzle-schema-auth";
+import * as schema from "./drizzle-schema.ts";
+import * as schemaAuth from "./drizzle-schema-auth.ts";
 
 export const relations = defineRelations({ ...schema, ...schemaAuth }, (r) => ({
   creditEntry: {

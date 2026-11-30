@@ -1,4 +1,3 @@
-#!/usr/bin/env tsx
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 

@@ -1,4 +1,4 @@
-import { OAUTH_SCOPES } from "./auth/oauth-scopes";
+import { OAUTH_SCOPES } from "./auth/oauth-scopes.ts";
 
 /**
  * The header every `vg` request carries, holding the CLI's version. Builds
