@@ -297,6 +297,21 @@ export class Vehicle {
     }
   }
 
+  /** Wheels on something that stands still, 0 … 4: the floor or a ramp, not another car. */
+  get floored() {
+    let n = 0;
+
+    for (let i = 0; i < 4; i += 1) {
+      const moving = this.controller.wheelGroundObject(i)?.parent()?.isDynamic() === true;
+
+      if (this.controller.wheelIsInContact(i) && !this.onWall(i) && !moving) {
+        n += 1;
+      }
+    }
+
+    return n;
+  }
+
   /** Wheels on the floor, 0 … 4. */
   get grounded() {
     let n = 0;
@@ -646,7 +661,7 @@ export class Vehicle {
         world.contactPair(collider, other, (manifold) => {
           const n = manifold.normal();
           const square = Math.abs(n.x * dx + n.z * dz) > 0.5;
-          against ||= manifold.numContacts() > 0 && Math.abs(n.y) < 0.5 && square;
+          against ||= manifold.numContacts() > 0 && Math.abs(n.y) < 0.8 && square;
         });
       }
     });

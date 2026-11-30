@@ -2,7 +2,7 @@ import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multipla
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import { CAR_RADIUS } from "../shared/constants";
-import { attackClock, bulkOf, hitter, swingAt } from "../sim/car";
+import { attackClock, bulkOf, swingAt } from "../sim/car";
 import type { Car, CarMode, HitHow } from "../sim/car";
 import type { Ghost } from "../sim/field";
 import { CAR_KINDS, KINDS } from "../sim/kinds";
@@ -46,8 +46,11 @@ export interface CarView {
   launches: number;
   hitId: string;
   hitHow: HitHow;
-  /** Times this round a blow has thrown it into something solid. */
+  /** Times this round a blow has thrown it into something solid, and whose attack the last one handed back. */
   rebounds: number;
+  reboundBy: string;
+  /** The car whose basic attack it is still reeling from, or "". */
+  reelBy: string;
   attacks: number;
   special: SpecialKind | "";
   uses: number;
@@ -130,7 +133,9 @@ export const viewOf: (car: Car) => CarView = (car) => ({
   outBy: car.outBy,
   q: car.q,
   ready: car.cooldown <= 0,
+  reboundBy: car.reboundBy,
   rebounds: car.rebounds,
+  reelBy: car.reelBy,
   safe: car.safe > 0,
   slipping: car.slip > 0,
   special: car.special,
@@ -198,6 +203,8 @@ export const encodeCar: (
   qr: car.q.map(round3),
   r: round,
   rb: car.rebounds,
+  rl: car.reelBy,
+  rw: car.reboundBy,
   s: car.safe > 0 ? 1 : 0,
   sh: shotRows(shots, car.key),
   t: Math.round(t),
@@ -300,7 +307,9 @@ export const readPose: (row: WireField) => PoseReport | null = (row) => {
     outBy: isJsonString(row.o) ? row.o : "",
     q: readQuat(row.qr, a),
     ready: cooldown <= 0,
+    reboundBy: isJsonString(row.rw) ? row.rw : "",
     rebounds: numberOr(row.rb, 0),
+    reelBy: isJsonString(row.rl) ? row.rl : "",
     round: numberOr(row.r, 0),
     safe: row.s === 1,
     shots: readShots(row.sh),
@@ -341,7 +350,9 @@ export const adoptCar = (car: Car, report: PoseReport) => {
     modeT: 0,
     outBy: report.outBy,
     q: [...report.q],
+    reboundBy: report.reboundBy,
     rebounds: report.rebounds,
+    reelBy: report.reelBy,
     safe: report.safe ? 1 : 0,
     special: report.special,
     stagger: report.staggered ? 0.4 : 0,
@@ -361,15 +372,14 @@ export const ghostOf: (key: string, view: CarView) => Ghost = (key, view) => ({
   a: view.a,
   alive: view.mode === "drive",
   boosting: view.boosting,
-  hitBy: hitter(view.hitId),
   key,
   q: view.q,
   radius: CAR_RADIUS * (view.mod === "giant" ? GIANT_RADIUS : 1),
+  reelBy: view.reelBy,
   safe: view.safe,
   solid: true,
   vx: view.vx,
   vy: view.vy,
-  thrown: view.staggered || view.wheels < 2,
   vz: view.vz,
   x: view.x,
   y: view.y,

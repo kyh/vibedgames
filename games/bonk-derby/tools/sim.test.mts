@@ -10,6 +10,7 @@ import {
   CUBE_EVERY,
   DAMAGE_GAIN,
   DAMAGE_MAX,
+  HIT_LOCK_SAME,
   JUGGLE_MARGIN,
   LOB_LIFT,
   MAX_SPEED,
@@ -36,6 +37,7 @@ import {
   grounded,
   launchOf,
   makeCar,
+  payRebound,
   refund,
   stickInput,
   thrown,
@@ -640,16 +642,24 @@ test("a car thrown into a rail hands its thrower the attack back, once a blow", 
 test("a rebound chain stops at its cap, and a car thrown at open floor pays nothing", () => {
   const striker = makeCar("p1", false);
   striker.cooldown = 1;
-  assert.equal(refund(striker, "p2"), false, "not for a car its attack did not throw");
-  assert.equal(striker.cooldown, 1);
-  striker.prey.add("p2");
-  assert.equal(refund(striker, "p2"), true);
+  refund(striker);
   assert.equal(striker.cooldown, REBOUND_READY);
-  Object.assign(striker, { cooldown: 1 }).prey.add("p2");
-  assert.equal(refund(striker, "p2"), true);
-  Object.assign(striker, { cooldown: 1 }).prey.add("p2");
-  assert.equal(refund(striker, "p2"), false, "two in a row is the chain");
-  assert.equal(striker.cooldown, 1);
+  assert.equal(striker.combo, 1);
+  const thrownCar = makeCar("p2", false);
+  gridCar(thrownCar, { a: 0, x: 0, z: 0 });
+
+  for (const link of [1, 2]) {
+    thrownCar.reelBy = "p1";
+    assert.equal(payRebound(thrownCar, "p1"), "p1");
+    assert.equal(thrownCar.chain, link);
+    assert.equal(thrownCar.reelBy, "", "open to its thrower again");
+  }
+
+  thrownCar.reelBy = "p1";
+  assert.equal(payRebound(thrownCar, "p1"), "", "two in a row is the chain");
+  assert.equal(thrownCar.reelBy, "p1", "and it reels until it lands");
+  assert.equal(thrownCar.rebounds, 3);
+  assert.equal(payRebound(thrownCar, ""), "", "a special's throw pays nobody");
   const { field, target } = duel();
   target.damage = 60;
   const events = [...tap(field, "p1", ATTACK), ...run(field, 2)];
@@ -729,13 +739,62 @@ test("somebody else's blow on a car lets its first thrower go", () => {
   tap(field, "p1", ATTACK);
   run(field, 0.4);
   assert.equal(target.launches, 1);
-  assert.equal(striker.prey.has("p2"), true);
+  assert.equal(target.reelBy, "p1");
   deliver(field, target, { ...punchFrom("p9", 9), lift: 2 });
+  assert.equal(target.reelBy, "p9");
   run(field, 0.7);
   assert.equal(target.launches, 2);
   assert.equal(thrown(target), true, "still in the air off the second blow");
-  assert.equal(striker.prey.size, 0);
   assert.equal(striker.cooldown, 0, "its own reload is all it waits for");
+  closeField(field);
+});
+
+test("a car's attack does not land on a car still reeling from it, and anything else does", () => {
+  const { field, target } = duel();
+  assert.equal(deliver(field, target, { ...punchFrom("p1"), id: "p1:0:1" }), true);
+  run(field, HIT_LOCK_SAME + 0.1);
+  assert.equal(target.reelBy, "p1");
+  assert.equal(
+    deliver(field, target, { ...punchFrom("p1"), id: "p1:0:2" }),
+    false,
+    "its own attack",
+  );
+  assert.equal(deliver(field, target, { ...punchFrom("p1"), how: "rocket", id: "p1:0:3" }), true);
+  assert.equal(target.reelBy, "", "a special has it now");
+  run(field, HIT_LOCK_SAME + 0.1);
+  assert.equal(deliver(field, target, { ...punchFrom("p1"), id: "p1:0:4" }), true, "the combo");
+  run(field, HIT_LOCK_SAME + 0.1);
+  assert.equal(deliver(field, target, { ...punchFrom("p3"), id: "p3:0:1" }), true, "another car");
+  assert.equal(target.reelBy, "p3");
+  assert.equal(target.launches, 4);
+  closeField(field);
+});
+
+test("a car reels until its wheels have been down a beat, and a bump from a car in between starts the beat again", () => {
+  const { field, target } = duel();
+  deliver(field, target, punchFrom("p1", 3));
+  let down = -1;
+  let freed = -1;
+
+  for (let t = 0; t < 3 && freed < 0; t += STEP) {
+    run(field, STEP);
+
+    if (thrown(target) || !grounded(target)) {
+      down = -1;
+    } else if (down < 0) {
+      down = t;
+    }
+
+    if (target.reelBy === "") {
+      freed = t;
+    }
+  }
+
+  assert.ok(
+    down >= 0 && freed - down >= JUGGLE_MARGIN - STEP * 2,
+    `let go ${freed - down} s after`,
+  );
+  assert.ok(freed - down <= JUGGLE_MARGIN + STEP * 2);
   closeField(field);
 });
 

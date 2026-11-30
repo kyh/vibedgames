@@ -283,7 +283,8 @@ const strike = (field: Field, shot: Shot, all: readonly Body[], age: number, fro
   }
 
   const reach = shot.kind === "puck" ? 0.55 : 0.7;
-  const body = shot.kind === "oil" ? null : touching(shot, all, reach, from);
+  const fair = shot.kind === "puck" ? all.filter((other) => other.reelBy !== shot.by) : all;
+  const body = shot.kind === "oil" ? null : touching(shot, fair, reach, from);
 
   if (!body) {
     return;

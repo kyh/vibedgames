@@ -2065,8 +2065,13 @@ export class GameScene {
     racer.launches = view.launches;
 
     if (view.rebounds > racer.rebounds && racer.track) {
-      const by = this.field.cars.get(view.lastBy);
-      const mine = (by ? refund(by, racer.key) : false) && view.lastBy === this.myKey();
+      const by = this.field.cars.get(view.reboundBy);
+      const mine = view.reboundBy === this.myKey();
+
+      if (by) {
+        refund(by);
+      }
+
       const { x, z } = racer;
       this.cue(() => {
         this.fx.rebound(x, z, mine);

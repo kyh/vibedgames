@@ -2,7 +2,6 @@ import {
   BOOST_REWARD,
   CREDIT_SECONDS,
   PICKUP_RADIUS,
-  PREY_GRACE,
   PUNCH_RECOIL,
   RAM_DAMAGE,
   RAM_MIN,
@@ -60,7 +59,8 @@ const attacks = (field: Field, all: readonly Body[]) => {
     const out = car.mode === "drive" && car.phase === "strike" && attack !== "shot";
 
     for (const body of out ? all : []) {
-      const open = body.key !== car.key && body.alive && !body.safe && !car.struck.has(body.key);
+      const free = body.alive && !body.safe && body.reelBy !== car.key;
+      const open = body.key !== car.key && free && !car.struck.has(body.key);
 
       if (open && body.y < 2.2 && inReach(car, attack, body)) {
         car.struck.add(body.key);
@@ -218,33 +218,15 @@ const report = (field: Field, car: Car, events: CarEvents) => {
   }
 };
 
-const rebound = (field: Field, car: Car) => {
-  const by = field.cars.get(car.lastBy);
-  payRebound(car);
-  field.events.push({
-    by: car.lastBy,
-    key: car.key,
-    kind: "rebound",
-    paid: by ? refund(by, car.key) : false,
-    x: car.x,
-    z: car.z,
-  });
-};
+const rebound = (field: Field, car: Car, owed: string) => {
+  const by = payRebound(car, owed);
+  const thrower = field.cars.get(by);
 
-const watch = (car: Car, all: ReadonlyMap<string, Body>) => {
-  let aloft = false;
-
-  for (const key of car.prey) {
-    const body = all.get(key);
-
-    if (body?.alive === true && body.thrown && body.hitBy === car.key) {
-      aloft = true;
-    } else if (body?.alive !== true || car.preyT > PREY_GRACE) {
-      car.prey.delete(key);
-    }
+  if (thrower) {
+    refund(thrower);
   }
 
-  return aloft;
+  field.events.push({ by, key: car.key, kind: "rebound", paid: by !== "", x: car.x, z: car.z });
 };
 
 const SWEEP_MOST = 0.5;
@@ -255,9 +237,10 @@ const hazards = (field: Field, late: boolean, skipped: number) => {
       const at = [car.x, car.z, carRadius(car) + TOUCH] as const;
       const hit = hazardHit(field.arena, field.time, ...at, late, skipped);
       const live = rebounding(car, 1);
+      const owed = car.reelBy;
 
       if (hit && deliver(field, car, hit) && live) {
-        rebound(field, car);
+        rebound(field, car, owed);
       }
     }
   }
@@ -353,7 +336,7 @@ export const stepField = (field: Field, inputs: ReadonlyMap<string, CarInput>, d
 
   for (const [car, [events, vy]] of planned) {
     if (rebounding(car, car.knock)) {
-      rebound(field, car);
+      rebound(field, car, car.reelBy);
     }
 
     settleCar(car, arena, late, dt, events, vy);
@@ -371,10 +354,10 @@ export const stepField = (field: Field, inputs: ReadonlyMap<string, CarInput>, d
     settle(field, acts, all, late, dt);
   }
 
-  const byKey = new Map(all.map((body) => [body.key, body]));
+  const reeling = new Set(all.map((body) => (body.alive ? body.reelBy : "")));
 
   for (const car of field.cars.values()) {
-    holdOff(car, watch(car, byKey), dt);
+    holdOff(car, reeling.has(car.key), dt);
   }
 
   contacts(field, all);

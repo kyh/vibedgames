@@ -120,19 +120,19 @@ export const HIT_LOCK_SAME = 0.4;
 export const HIT_LOCK_ANY = 0.12;
 
 /**
- * A car's attack is not ready again until whoever it just threw has had its
- * wheels back this long. It waits on a thrown car no longer than the second
- * number of seconds, and gives up on one that is not seen thrown by its blow
- * within the third.
+ * A car thrown by another's basic attack is reeling until it has had its
+ * wheels on the floor this long in a row: until then that attack is not ready
+ * again, and would not land on it if it were. No car reels longer than the
+ * second number of seconds.
  */
-export const JUGGLE_MARGIN = 0.15;
-export const PREY_SECONDS = 3;
-export const PREY_GRACE = 0.5;
+export const JUGGLE_MARGIN = 0.2;
+export const REEL_SECONDS = 5;
 
 /**
  * A rebound: a car thrown by a basic attack that meets something solid and
- * loses this much speed to it hands whoever threw it their attack back after a
- * beat. One blow pays once, and a car chains this many in a row.
+ * loses this much speed to it stops reeling from that attack, and hands
+ * whoever threw it their attack back after a beat. One blow pays once, and a
+ * car is chained this many times before it has to land.
  */
 export const REBOUND_SPEED = 3;
 export const REBOUND_READY = 0.1;

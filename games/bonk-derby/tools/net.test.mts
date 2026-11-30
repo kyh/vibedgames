@@ -5,7 +5,7 @@ import type { JsonValue } from "@vibedgames/multiplayer";
 
 import { encodeHit, readHit } from "../src/net/blow.ts";
 import { HOWS, adoptCar, encodeCar, ghostOf, readPose, shotOf, viewOf } from "../src/net/pose.ts";
-import { JUGGLE_MARGIN, STEP, THROW_SCALE } from "../src/shared/constants.ts";
+import { STEP, THROW_SCALE } from "../src/shared/constants.ts";
 import { ARENAS, buildArena } from "../src/sim/arena.ts";
 import { NO_INPUT, dropCar, gridCar, makeCar } from "../src/sim/car.ts";
 import type { CarInput, Hit } from "../src/sim/car.ts";
@@ -87,10 +87,11 @@ test("a car survives the wire with its kind, colour, damage and special", () => 
   const field = makeField(OPEN);
   const car = place(field, "p1", 4.25, -3.5, 1.2, "scoop");
   place(field, "p2", 4.25 + Math.cos(1.2) * 3, -3.5 + Math.sin(1.2) * 3, 0);
-  Object.assign(car, { damage: 87.4, rebounds: 3, special: "giant" });
+  Object.assign(car, { damage: 87.4, reboundBy: "p4", rebounds: 3, special: "giant" });
   run(field, STEP, { p1: SPECIAL });
   car.special = "seeker";
   run(field, 0.3, { p1: { ...NO_INPUT, attack: true, boost: true, gas: 1, steer: 0.4 } });
+  car.reelBy = "p7";
   const report = overWire(encodeCar(car, 1234.4, 7, 5, field.shots));
   const view = viewOf(car);
   assert.ok(report);
@@ -105,6 +106,8 @@ test("a car survives the wire with its kind, colour, damage and special", () => 
   assert.equal(report.damage, 87);
 
   assert.equal(report.rebounds, 3);
+  assert.equal(report.reboundBy, "p4");
+  assert.equal(report.reelBy, "p7");
   const keys = ["mode", "attacks", "launches", "falls", "hitHow", "hitId", "boosting"] as const;
 
   for (const key of keys) {
@@ -226,15 +229,13 @@ test("somebody else's car holds my attack while my blow has it off its wheels, a
   mine.ghosts.set("p2", ghostOf("p2", view));
   const [sent] = sendsTo(run(mine, 0.5, { p1: ATTACK }), "p2");
   assert.ok(sent);
-  mine.ghosts.set("p2", ghostOf("p2", { ...view, hitId: sent.id, staggered: true }));
-  run(mine, KINDS.bumper.cooldown);
-  mine.ghosts.set("p2", ghostOf("p2", { ...view, hitId: sent.id, wheels: 0 }));
-  run(mine, 0.5);
-  assert.ok(striker.cooldown > 0, "held while it tumbles");
-  mine.ghosts.set("p2", ghostOf("p2", { ...view, hitId: "p3:0:9", staggered: true }));
-  run(mine, JUGGLE_MARGIN + STEP * 2);
+  mine.ghosts.set("p2", ghostOf("p2", { ...view, reelBy: "p1" }));
+  run(mine, KINDS.bumper.cooldown + 0.5);
+  assert.ok(striker.cooldown > 0, "held while it reels");
+  assert.equal(run(mine, 0.3, { p1: ATTACK }).length, 0, "and no swing at it");
+  mine.ghosts.set("p2", ghostOf("p2", { ...view, reelBy: "p3", staggered: true }));
+  run(mine, STEP * 3);
   assert.equal(striker.cooldown, 0, "somebody else has it now");
-  assert.equal(striker.prey.size, 0);
   closeField(mine);
 });
 
