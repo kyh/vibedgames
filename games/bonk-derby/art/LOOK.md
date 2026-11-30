@@ -22,7 +22,7 @@ Low-poly toy cars fighting on a dark checkered board, drawn at low resolution wi
 - Six cars, each a silhouette of its own built from the same parts: a low hull from sill to belt with dark wheel arches and a slate sill, a bonnet that slopes to a grille, a tall glasshouse of teal glass between body-colour pillars with a thin pale glint down each screen, a butter-cream roof, white headlamps with amber corners, red tail lamps, slate bumper bars, cube door mirrors, four small eight-sided tyres with pale hubs tucked under the body, and a black whip aerial with an orange tip on the roof. The Bumper is a hatchback with a spring plate on its nose, the Dart a low wedge with a rear wing and a splitter, the Brick a tall truck with a bull bar and a rack on a body-colour roof, the Popper a pickup with a turret and barrel on its deck, the Scoop a dozer with a blade on two arms, the Twister a short coupe inside a round ring, which stays level while the body leans, with a beacon on top. A car is one ramp, so kind reads from shape and player from colour. Whatever the car attacks with goes bright when it is ready. Cars are drawn a fifth larger and taller than they collide.
 - Eight car colours, apart in value as well as hue, all far brighter than any floor. A player picks theirs; the bots wear what is left. Yours has an arrow in its colour bobbing over it.
 - Power cubes are bright cubes with cream edges and a cream question mark, under a column of light before they land. Their colour says nothing: what is inside is dealt when one is taken. Each of the twelve specials has a colour of its own, which its icon, its name when it pops and everything it puts on the board wear (a red rocket, an orange seeker, a striped mine with a blinking lamp, a purple slick, a blue shield bubble, and so on).
-- On the title the camera faces a turntable on the desk, and the car you have picked turns on it and shows its attack.
+- On the title the camera faces a turntable on the desk in front of the board's south wall, roped off by four cones; the car you have picked turns on it and shows its attack, and it is drawn larger the more room the page leaves it.
 
 ## Light
 
@@ -50,6 +50,8 @@ Low-poly toy cars fighting on a dark checkered board, drawn at low resolution wi
 ## HUD
 
 As little as a round needs, in pixel type and palette tones, all sized in art pixels: one HUD pixel is one pixel of the scene (and never fewer than two of the screen), so nothing on it is blurred or off the grid. The radar top left, the clock top centre, the three leaders and your own row top right with the knock-off feed under them. Nothing says what a button does during play: the title does that.
+
+Title type sits on slanted plates: every slant is a 1-in-2 stair of whole art pixels (never a skew), plates are bevelled with a one-pixel lip and a darker foot, yellow is the way in (PLAY), cream is where the cursor is, dark is everything else.
 
 A replay is letterboxed: two flat ink bars slide in, top and bottom, and the HUD steps back behind them. REPLAY stands top left in hazard yellow beside a blinking red square, the seconds to the fall count to zero top right, and the lower bar names who did it beside a chip of their colour, with a yellow SKIP key at its end and a hazard line along its top that fills as the replay runs. The camera sits closer than in play, on your car and a little towards whoever hit it. A white cut opens it.
 

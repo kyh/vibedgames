@@ -21,7 +21,7 @@ node --import tsx tools/balance.mts 48         # in the game folder: bot rounds,
 | `/?test=1`    | playtest manifest + hooks (always offline)     |
 | `/?sun=0`     | no shadow pass, for software renderers         |
 
-Test states (`__GAME_TEST_HOOKS__.setState`): `title`, `active-play` (the count before a round), `cubes` (the first cubes are down), `shrink` (just before the rim starts to blink), `finale` (six seconds left), `results`, `special-<name>` (puts that special in your slot), `hurt` (87 % damage on your car), `bonk` (a blow's effects on your car), `replay` (a bot knocks your car off the board, so the replay runs) and `next-map` (the host starts a round on the next board). `sun` and `sun-off` switch the shadow pass.
+Test states (`__GAME_TEST_HOOKS__.setState`): `title`, `garage`, `paint` and `controls` (the title's screens), `active-play` (the count before a round), `cubes` (the first cubes are down), `shrink` (just before the rim starts to blink), `finale` (six seconds left), `results`, `special-<name>` (puts that special in your slot), `hurt` (87 % damage on your car), `bonk` (a blow's effects on your car), `replay` (a bot knocks your car off the board, so the replay runs) and `next-map` (the host starts a round on the next board). `sun` and `sun-off` switch the shadow pass.
 
 ## Controls
 
@@ -35,7 +35,7 @@ Test states (`__GAME_TEST_HOOKS__.setState`): `title`, `active-play` (the count 
 | M                                            | mute                            |
 | Escape (touch ⏸)                             | pause                           |
 
-The camera sits behind your car and turns with it, so the stick is the car's: up the screen is ahead, across is the wheel, and pulling back backs the car up. Braking with the wheel turned at speed breaks the back end loose into a slide. On the title, left and right change the car and up and down the colour.
+The camera sits behind your car and turns with it, so the stick is the car's: up the screen is ahead, across is the wheel, and pulling back backs the car up. Braking with the wheel turned at speed breaks the back end loose into a slide. The title is a menu (PLAY, GARAGE, CONTROLS, SOUND) beside the car you have picked on its turntable. Arrows or the stick walk the menu and left and right swap the car; Enter, Space or pad A selects, Escape goes back. GARAGE has two tabs, CAR (six cars with their attack, stats and a line on each) and PAINT (eight colours); CONTROLS lists the keys or the touch buttons. CHANGE CAR on the results sheet opens the garage.
 
 ## How it plays
 
@@ -103,7 +103,7 @@ Low-poly toy cars on a dark checkered board, drawn at low resolution with hard p
 
 There are no model or image files. Every solid is built in code from boxes, eight-cornered slabs, cylinders and balls (`src/pixel/mesh-builder.ts`), each face carrying a palette ramp and a step on it, with glass, arches and stripes picked per face cell. The stage (`src/pixel/stage.ts`) renders them at art resolution (360 rows), once from the sun for shadows and once from the camera, into a buffer of ramp and step: each facet moves whole steps along its ramp by how it faces the sun, shadows on the ground are one solid tone, and smoke is screened to halftone dots. A last pass looks every pixel up in the ramp table (`src/pixel/palette.ts`, grown from seed colours in OKLCH). A car is a body and four wheels drawn apart (`src/render/car-mesh.ts`): the wheels follow the physics, and the body leans over them on springs driven by how the car is turning, pulling and stopping. The browser scales the result up by a whole number. The HUD is DOM, sized in the same art pixels (never fewer than two screen pixels each), so its type and panels sit on the scene's grid at every window size. The style follows the references credited in `refs/SOURCES.md`; the code is this repo's own.
 
-One camera, tipped 42 degrees. In a round it follows your car, looks a little way down its nose and swings round to sit behind it, and is already facing the way you will drive while you drop in; while you tumble or spin it holds still. On the title it faces the turntable your car stands on.
+One camera, tipped 42 degrees. In a round it follows your car, looks a little way down its nose and swings round to sit behind it, and is already facing the way you will drive while you drop in; while you tumble or spin it holds still. On the title it faces the turntable your car stands on, in front of the board's south wall. A replay sits closer, on your car and a little towards whoever hit it.
 
 ## Layout
 

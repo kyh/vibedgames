@@ -25,12 +25,13 @@ import { Board, TABLE_Y } from "../render/board";
 import { CarMesh } from "../render/car-mesh";
 import { GlowGrid, SKID_SLOT } from "../render/glow-grid";
 import { specialHint, specialName } from "../render/hud";
-import type { Hud, HudRow, HudTag } from "../render/hud";
+import type { Hud, HudRow, HudTag, TitleScreen } from "../render/hud";
 import { LightMap } from "../render/light-map";
 import {
   ARROW,
   BEAM,
   OIL_SLOT,
+  CONE,
   PODIUM,
   Props,
   SPECIAL_RAMP,
@@ -223,9 +224,24 @@ const SMOKE_EVERY = 0.5;
 const SMOKE_PACE = 7;
 const SIDES = [-1, 1] as const;
 const SHOW_Z = 13;
-const SHOW_WIDE = 180;
+const SHOW_WIDE = 200;
 const SHOW_HIGH = 215;
 const SHOW_MOST = 1.9;
+
+const SHOW_CONES = [
+  [-5.6, -3.4],
+  [5.6, -3.4],
+  [-5.6, 3.4],
+  [5.6, 3.4],
+] as const;
+
+const TITLE_STATES = new Map<string, readonly [TitleScreen, "car" | "paint"]>([
+  ["controls", ["controls", "car"]],
+  ["garage", ["garage", "car"]],
+  ["paint", ["garage", "paint"]],
+  ["title", ["menu", "car"]],
+]);
+
 const TAG_LIFT = 3.9;
 const GIANT_TAG_LIFT = 5.2;
 const OWN_TAG_LIFT = 1;
@@ -589,17 +605,20 @@ export class GameScene {
     }
   }
 
+  private showTitleScreen(screen: TitleScreen, tab: "car" | "paint") {
+    if (!this.started) {
+      this.hud.openScreen(screen, tab);
+    }
+
+    return !this.started;
+  }
+
   /** Playtest hook: jump to a named moment of a round, or hand the car a special. */
   setTestState(name: string) {
-    if (name === "title" || name === "garage" || name === "paint" || name === "controls") {
-      if (!this.started) {
-        this.hud.openScreen(
-          name === "paint" ? "garage" : name === "title" ? "menu" : name,
-          name === "paint" ? "paint" : "car",
-        );
-      }
+    const screen = TITLE_STATES.get(name);
 
-      return !this.started;
+    if (screen) {
+      return this.showTitleScreen(screen[0], screen[1]);
     }
 
     if (name === "sun" || name === "sun-off") {
@@ -2652,6 +2671,18 @@ export class GameScene {
     const beat = (this.clock % 3.2) - 2.2;
     const swing = swingAt(this.kind, beat);
     stage.draw(PODIUM, { catches: true, scale, x: 0, y: TABLE_Y, yaw: this.clock * 0.6, z });
+
+    for (const [dx, dz] of SHOW_CONES) {
+      stage.draw(CONE, {
+        catches: true,
+        scale,
+        x: dx * scale,
+        y: TABLE_Y,
+        yaw: 0,
+        z: z + dz * scale,
+      });
+    }
+
     mesh.update(
       {
         boosting: false,
