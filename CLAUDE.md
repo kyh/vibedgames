@@ -78,6 +78,7 @@ packages/
   playtest/    # The playtest contract as types + publishers (@vibedgames/playtest) — published to npm
   embed/       # postMessage bridge between an embedded game and its wrapper (@repo/embed)
   asset-tools/ # Image + sprite-sheet logic behind `vg asset` (@repo/asset-tools)
+  evals/       # Agent evals: real Claude Code and Codex against a mock /mcp and vg (@repo/evals)
   ui/          # Shared UI components (@repo/ui)
 plugins/       # The vibedgames Claude Code plugin (plugins/vibedgames/skills/*, one plugin, 42 skills)
                # skills/* symlinked into .claude/skills/ for dogfooding
@@ -114,6 +115,7 @@ pnpm dogfood          # Link local vg CLI + sync plugin skills into .claude/skil
 pnpm dogfood:reset    # Unlink local vg CLI
 pnpm verify           # typecheck + lint + format + test (run before every commit)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp (CI runs it)
+pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)
 ```
 
 ## Environment
@@ -129,6 +131,17 @@ The dev Worker (`pnpm dev:web`, http://localhost:5173) binds to a **local** Mini
 Schema workflow: edit `packages/db/src/drizzle-schema*.ts` → `pnpm db:push` (local) / `pnpm db:push-remote` (prod). No migration files. Re-run `pnpm db:seed-local` anytime (idempotent); re-run `db:push` after schema changes, and restart `dev:web` if a change doesn't show.
 
 **Bytes reach R2 only through the binding.** `signUploadUrl` and `signDownloadUrl` (`packages/service/src/storage/signed-urls.ts`) mint `/api/upload` and `/api/download` URLs on the request's own host, HMAC-signed with `BETTER_AUTH_SECRET`; the routes stream to and from `GAMES_BUCKET`. There are no S3 keys and no direct-to-R2 URLs, so local dev always lands in Miniflare, a Preview in the preview bucket, and a caller (the CLI, an agent's shell) only ever reaches our host. `/api/upload` also forwards a PUT to the one external URL it was signed for — `generate_upload`'s storage slot. A request is capped by the Worker's 100 MB body limit; deploy files are 10 MB each.
+
+## Agent evals
+
+`pnpm eval` (`packages/evals`) checks what an end user's agent does with vibedgames: it runs each case in `src/cases.ts` through the maintainer's own `claude -p` and `codex exec` logins, in a fresh temp project, and grades what was called. Run it before shipping a change to tool descriptions, server instructions, skills or `vg` commands; it is local only, not CI, because each run spends real model usage (about $0.15 per short Claude case).
+
+- **Two modes.** `shell` is Claude Code or Codex after `vg init` (skills on disk, a shell, the MCP server); `mcp` is a chat host like ChatGPT or claude.ai (the MCP server and no built-in tools, so skills come from the `skills` tool).
+- **Nothing is billed or published.** `src/mock-mcp.ts` stands in for `/mcp`: `initialize`, `tools/list`, `skills` and `games_browse` go to `--upstream` (default the running `dev:web`, so the branch's own descriptions and skills are what the agent sees), and every other call is recorded and answered with a value built from the tool's `outputSchema` plus placeholder media it serves itself. `src/vg-shim.ts` sits ahead of `vg`, `vibedgames` and `npx vibedgames` on the agent's PATH: local commands (`asset`, `check`, `new`, `init`, …) run the real built CLI; `deploy`, `generate`, `credits` and the rest are recorded and answered.
+- **Graded on calls, not prose.** Checks read the recorded MCP calls, `vg` argv and files written: off-topic requests (a birthday card, a photo, a jingle) must call no vibedgames generation, game asset requests must reach it, `pack-spritesheet` must run `vg asset pack-spritesheet` and write its output. Codex's built-in image generator is a fair answer to a sprite request, so that case runs on Claude only.
+- **Host isolation.** Claude runs with `--setting-sources project --strict-mcp-config`, so the maintainer's own plugins and MCP servers stay out; Codex gets a temp `CODEX_HOME` holding only a symlink to `auth.json`, and its MCP calls are pre-approved (`default_tools_approval_mode`), as a person would click Approve. Both get an empty `ZDOTDIR` (Codex runs commands in `zsh -lc`, whose rc files would put the real `vg` back ahead of the shim) and `VG_API_URL` set to the mock, so no run reaches prod. Each run's transcript, stderr and project stay under the temp dir a failure prints.
+
+`long` cases (`--all`) build and publish a whole game. Results land in `packages/evals/results/` (gitignored).
 
 ## Dogfooding (build games in ./games using local CLI + skills)
 
