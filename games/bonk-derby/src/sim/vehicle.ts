@@ -493,29 +493,34 @@ export class Vehicle {
     this.setGrip(controls.loose ? Math.min(controls.grip, LOOSE_GRIP) : controls.grip);
     body.resetForces(true);
 
-    const tossed = grounded === 0 ? this.tossed || controls.loose : controls.loose;
+    this.tumble(dt, now, controls.loose);
+    this.right(dt, now.up, live);
+    this.unstick(dt, now.forward, now.throttle, now.brake, grounded);
+  }
+
+  private tumble(dt: number, now: Sense, loose: boolean) {
+    const { body } = this;
+    const { grounded, live } = now;
+    const tossed = grounded === 0 ? this.tossed || loose : loose;
     this.settleT = this.tossed && !tossed ? SETTLE_SECONDS : Math.max(0, this.settleT - dt);
     this.tossed = tossed;
 
+    if (grounded >= 3) {
+      this.floorY = body.translation().y;
+    }
+
     if (grounded === 0) {
       body.addForce({ x: 0, y: -(AIR_GRAVITY - GRAVITY) * body.mass(), z: 0 }, true);
-      this.clampTilt(now.q, this.tossed || this.rightT > 0 ? TILT_THROWN : TILT_AIR);
+      this.clampTilt(now.q, tossed || this.rightT > 0 ? TILT_THROWN : TILT_AIR);
     } else if (grounded < 4 && live && this.rightT <= 0 && this.settleT > 0) {
       this.level(now.up);
     } else if (grounded < 4 && live && this.rightT <= 0) {
       this.scaleTilt(now.q, 0.7);
     }
 
-    if (grounded >= 3) {
-      this.floorY = body.translation().y;
-    } else if (grounded === 0 && this.tossed && this.touching()) {
-      this.tossed = false;
-    } else if (grounded === 0 && this.tossed) {
+    if (grounded === 0 && tossed && !this.touching()) {
       this.comeDown(dt, now.up);
     }
-
-    this.right(dt, now.up, live);
-    this.unstick(dt, now.forward, now.throttle, now.brake, grounded);
   }
 
   private trim(dt: number, now: Sense, controls: Controls) {
