@@ -2,11 +2,11 @@
 
 A scene that builds but renders black, or runs at 12fps on a phone, is the most common Three.js failure. This is the triage order and the fixes.
 
-**Verify objectively, not by eyeballing.** Use [`../scripts/check-canvas.ts`](../scripts/check-canvas.ts) to confirm a running build actually draws non-blank pixels — it loads the page in headless Chromium, screenshots the canvas, and reports pixel variance. A green check beats "looks fine to me," and it catches black-screen regressions in CI / before `vg deploy`.
+**Verify objectively, not by eyeballing.** Use `vg check canvas` to confirm a running build actually draws non-blank pixels — it loads the page in headless Chromium, screenshots the canvas, and reports pixel variance. A green check beats "looks fine to me," and it catches black-screen regressions in CI / before `vg deploy`.
 
 ```bash
-# run from the threejs skill directory (the script lives in scripts/)
-node scripts/check-canvas.ts http://localhost:5173 --out /tmp/frame.png
+# needs playwright in the game project (pnpm add -D playwright)
+vg check canvas http://localhost:5173 --out /tmp/frame.png
 # exit 0 = rendered; 1 = blank/solid or uncaught page error; 2 = error
 ```
 

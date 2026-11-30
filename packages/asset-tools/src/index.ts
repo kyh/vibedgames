@@ -1,13 +1,8 @@
 /**
- * `@repo/asset-tools` — the image and sprite-sheet logic behind the
- * asset-pipeline skills.
+ * `@repo/asset-tools` — the image and sprite-sheet logic behind `vg asset`.
  *
- * This package exists so that logic can be written once, typed, and covered by
- * tests, while the skills still ship scripts plain `node` runs as they are.
- * `pnpm build` bundles this entry point into a
- * dependency-free `scripts/_lib/asset-tools.mjs` inside each skill that needs
- * it, so a skill directory stays self-contained and copyable — no
- * `node_modules`, no Python, no `uv`.
+ * The CLI bundles it, so the skills that use it ship only Markdown: a plugin
+ * directory refuses scripts from an unverified publisher.
  *
  * Everything here is pure Node: the only runtime import in the whole package
  * is `node:zlib`, which powers the PNG codec.

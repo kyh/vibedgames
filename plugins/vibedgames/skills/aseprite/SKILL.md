@@ -21,25 +21,16 @@ An `.ase`/`.aseprite` file is a structured timeline of layered pixel (or tilemap
 
 ## Quick Start
 
-Turn a file into JSON — needs nothing but `node`:
+Turn a file into JSON — needs nothing but `vg`:
 
 ```bash
-# This skill's directory. Claude Code substitutes CLAUDE_SKILL_DIR (project, global
-# or plugin install); other agents fall back to wherever `vg init` put it.
-SKILL="${CLAUDE_SKILL_DIR}"
-[ -d "$SKILL" ] || for d in .agents/skills .claude/skills ~/.agents/skills ~/.claude/skills; do
-  [ -d "$d/aseprite" ] && SKILL=$d/aseprite && break
-done
-```
-
-```bash
-node $SKILL/scripts/aseprite-inspect.mjs path/to/sprite.aseprite --json
+vg asset aseprite-inspect path/to/sprite.aseprite --json
 ```
 
 Opt into pixel-derived inference (e.g. tight bounds):
 
 ```bash
-node $SKILL/scripts/aseprite-inspect.mjs path/to/sprite.aseprite --json --decode-cels
+vg asset aseprite-inspect path/to/sprite.aseprite --json --decode-cels
 ```
 
 Add `--pretty` to indent the JSON. Decoding is capped by `--max-decompress-mib`
@@ -88,6 +79,6 @@ Use slice keys per frame for runtime hitboxes. Use pivot when present; otherwise
 
 ## References & Scripts
 
-- `scripts/aseprite-inspect.mjs` — binary parser + JSON; optional cel/tile decode
+- `vg asset aseprite-inspect` — binary parser + JSON; optional cel/tile decode
 - `references/aseprite-format-cheatsheet.md` — chunk map + gotchas
 - `references/inference-recipes.md` — how to compute bounds/timing/order safely

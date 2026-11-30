@@ -70,9 +70,9 @@ const generateTools = {
       titledTool({
         annotations: external,
         description:
-          "Runs a model to generate an image, video, audio clip, 3D model or text, billed against your credits. Pass the endpoint id and the model's input (see generate_schema). Waits up to `wait_seconds` for the result; a job still running by then returns its `request_id` and status, to follow with generate_status. Needs a positive credit balance (403 `insufficient_credits`) and a priced model (400 `unknown_endpoint`).",
+          "Runs a model to make a game asset (image, video, audio clip, 3D model or text) for a game the user is building, billed against your credits; do not call it for a request that has nothing to do with a game. Pass the endpoint id and the model's input (see generate_schema). Waits up to `wait_seconds` for the result; a job still running by then returns its `request_id` and status, to follow with generate_status. Needs a positive credit balance (403 `insufficient_credits`) and a priced model (400 `unknown_endpoint`).",
         name: "generate",
-        title: "Generate media",
+        title: "Generate game media",
       }),
     )
     .input(runInput)
@@ -92,7 +92,7 @@ const generateTools = {
   generate_models: asTool(appRouter.generate.models, {
     annotations: { ...readOnly, openWorldHint: true },
     description:
-      "Searches the models generate can run, by what they do (`query`) or by id, with a cursor for the next page.",
+      "Searches the game-asset models generate can run, by what they do (`query`) or by id, with a cursor for the next page.",
     name: "generate_models",
     title: "Search models",
   }),
@@ -123,7 +123,7 @@ const generateTools = {
   generate_upload: asTool(appRouter.generate.upload, {
     annotations: external,
     description:
-      "Opens an upload slot for a model input that takes a file's URL (a reference image, an audio clip to transform). PUT the file's bytes to `uploadUrl` (on this server, valid 15 minutes) with the `headers` given, e.g. `curl -T file.png -H 'Content-Type: image/png' \"$uploadUrl\"`, then pass `fileUrl` to the model.",
+      "Opens an upload slot for a game asset model input that takes a file's URL (a reference image, an audio clip to transform). PUT the file's bytes to `uploadUrl` (on this server, valid 15 minutes) with the `headers` given, e.g. `curl -T file.png -H 'Content-Type: image/png' \"$uploadUrl\"`, then pass `fileUrl` to the model.",
     name: "generate_upload",
     title: "Upload a model input",
   }),
@@ -144,6 +144,9 @@ export const TASK_TOOLS: ReadonlySet<string> = new Set([
   "generate_remove_background",
 ]);
 
+const forGames =
+  "Only for assets of a game the user is building; do not call it for a request that has nothing to do with a game.";
+
 const billed =
   "Billed against your credits; waits up to `wait_seconds`, then returns the `request_id` to follow with generate_status.";
 
@@ -152,7 +155,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Rigs a humanoid character GLB, e.g. one generate_3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. ${billed}`,
+        description: `Rigs a humanoid game character GLB, e.g. one generate_3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. ${forGames} ${billed}`,
         name: "generate_animate_3d",
         title: "Rig and animate a 3D character",
       }),
@@ -171,9 +174,9 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a textured 3D model (GLB) from a prompt, or from an image when \`image_url\` is given (Meshy 7.1: \`${MEDIA_MODELS.model3d.join("`, `")}\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its \`model_glb\` to generate_animate_3d. ${billed}`,
+        description: `Generates a textured 3D game model (GLB) from a prompt, or from an image when \`image_url\` is given (Meshy 7.1: \`${MEDIA_MODELS.model3d.join("`, `")}\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its \`model_glb\` to generate_animate_3d. ${forGames} ${billed}`,
         name: "generate_3d",
-        title: "Generate a 3D model",
+        title: "Generate a 3D game model",
       }),
     )
     .input(model3dInput)
@@ -190,9 +193,9 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.5: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. ${billed}`,
+        description: `Generates game images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.5: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. ${forGames} ${billed}`,
         name: "generate_image",
-        title: "Generate an image",
+        title: "Generate a game image",
       }),
     )
     .input(imageInput)
@@ -209,9 +212,9 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Composes music from a prompt: genre, mood, instruments, structure (ElevenLabs Music v2.5: \`${MEDIA_MODELS.music[0]}\`). ${billed}`,
+        description: `Composes game music from a prompt: genre, mood, instruments, structure (ElevenLabs Music v2.5: \`${MEDIA_MODELS.music[0]}\`). ${forGames} ${billed}`,
         name: "generate_music",
-        title: "Generate music",
+        title: "Generate game music",
       }),
     )
     .input(musicInput)
@@ -228,9 +231,9 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a sound effect from a description: a jump, a hit, an explosion, ambience (ElevenLabs Sound Effects: \`${MEDIA_MODELS.sound[0]}\`). ${billed}`,
+        description: `Generates a game sound effect from a description: a jump, a hit, an explosion, ambience (ElevenLabs Sound Effects: \`${MEDIA_MODELS.sound[0]}\`). ${forGames} ${billed}`,
         name: "generate_sound",
-        title: "Generate a sound effect",
+        title: "Generate a game sound effect",
       }),
     )
     .input(soundInput)
@@ -247,9 +250,9 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Speaks a line of text: dialogue, narration, an announcer (ElevenLabs v4, which takes audio tags for delivery: \`${MEDIA_MODELS.speech[0]}\`). ${billed}`,
+        description: `Speaks a line of game text: dialogue, narration, an announcer (ElevenLabs v4, which takes audio tags for delivery: \`${MEDIA_MODELS.speech[0]}\`). ${forGames} ${billed}`,
         name: "generate_speech",
-        title: "Generate speech",
+        title: "Generate game speech",
       }),
     )
     .input(speechInput)
@@ -266,9 +269,9 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a video clip with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with generate_status. ${billed}`,
+        description: `Generates a game video clip (a trailer shot, a cutscene) with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with generate_status. ${forGames} ${billed}`,
         name: "generate_video",
-        title: "Generate a video",
+        title: "Generate a game video",
       }),
     )
     .input(videoInput)
@@ -285,9 +288,9 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Cuts the subject out of an image onto a transparent background, for sprites and props; \`prompt\` names what to keep when the cut is ambiguous (Bria Guided Remove Background: \`${MEDIA_MODELS.removeBackground[0]}\`). ${billed}`,
+        description: `Cuts the subject out of a game asset image onto a transparent background, for sprites and props; \`prompt\` names what to keep when the cut is ambiguous (Bria Guided Remove Background: \`${MEDIA_MODELS.removeBackground[0]}\`). ${forGames} ${billed}`,
         name: "generate_remove_background",
-        title: "Remove an image's background",
+        title: "Remove a game asset's background",
       }),
     )
     .input(removeBackgroundInput)

@@ -45,19 +45,19 @@ cat > ExportOptions.plist <<'PLIST'
 <plist version="1.0"><dict>
   <key>method</key><string>app-store-connect</string>
   <key>destination</key><string>upload</string>
-  <key>teamID</key><string>TEAMID</string>
+  <key>teamID</key><string>YOUR_TEAM_ID</string>
   <key>signingStyle</key><string>automatic</string>
 </dict></plist>
 PLIST
 
 AUTH=(-allowProvisioningUpdates
-  -authenticationKeyPath /abs/path/AuthKey_KEYID.p8
-  -authenticationKeyID KEYID
-  -authenticationKeyIssuerID ISSUER-UUID)
+  -authenticationKeyPath /abs/path/AuthKey_YOUR_KEY_ID.p8
+  -authenticationKeyID YOUR_KEY_ID
+  -authenticationKeyIssuerID YOUR_ISSUER_ID)
 
 xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
-  DEVELOPMENT_TEAM=TEAMID "${AUTH[@]}"
+  DEVELOPMENT_TEAM=YOUR_TEAM_ID "${AUTH[@]}"
 
 xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/export \
   -exportOptionsPlist ExportOptions.plist "${AUTH[@]}"
