@@ -24,7 +24,7 @@
     },
     "typecheck": {
       "dependsOn": ["^topo", "^build"],
-      "outputs": [".cache/tsbuildinfo.json"]
+      "outputs": [".cache/tsbuildinfo.json", ".cloudflare/types/**"]
     },
     "clean": {
       "cache": false
