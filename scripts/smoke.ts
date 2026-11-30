@@ -6,6 +6,8 @@ import { RPCLink } from "@orpc/client/fetch";
 import type { ContractClient } from "@repo/contract";
 import { z } from "zod";
 
+import { mcpConformance } from "./mcp-conformance";
+
 const BASE_URL = (process.env.SMOKE_URL ?? "http://localhost:5173").replace(/\/$/u, "");
 
 const EMAIL = "user@vibedgames.com";
@@ -251,6 +253,14 @@ const main = async () => {
       !result.content.some(({ text }) => text.includes("game-playbook"))
     ) {
       fail("the skills tool listed no game-playbook skill");
+    }
+  });
+
+  await step("/mcp passes MCPJam conformance on both protocol eras", async () => {
+    const failed = await mcpConformance(url("/mcp"), SEEDED_TOKEN);
+
+    if (failed.length > 0) {
+      fail(`/mcp failed MCPJam conformance on ${failed.join(", ")}`);
     }
   });
 

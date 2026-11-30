@@ -13,6 +13,7 @@ import { createInsufficientScopeError } from "better-auth/oauth2";
 import { z } from "zod";
 
 import { jsonError } from "@/lib/json-error";
+import { askForCredits } from "@/lib/mcp-credits";
 import type { McpApps } from "@/lib/mcp-gallery";
 import { registerApps } from "@/lib/mcp-gallery";
 import { registerSkills } from "@/lib/mcp-skills";
@@ -198,13 +199,21 @@ const instructions = [
 ].join(" ");
 
 /** Builds a fresh server per request: the handler is stateless, so nothing outlives a call. */
-export const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
+export const createVibedgamesMcpHandler = (
+  context: McpContext,
+  apps: McpApps,
+  creditsUrl: string,
+) =>
   createMcpHandler(async () => {
     const server = new McpServer(serverInfo, { instructions });
     const { tools: registered } = await registrar.register(server, { context });
 
     for (const [name, tool] of Object.entries(registered)) {
       tool.update({ _meta: { ...tool._meta, securitySchemes: securitySchemes(name) } });
+
+      if (TASK_TOOLS.has(name)) {
+        askForCredits(tool, creditsUrl);
+      }
     }
 
     registerSkills(server, context.skills);
@@ -306,7 +315,8 @@ export const handleMcpRequest = async (
   const secret = context.signing?.secret;
   const userId = context.session?.user.id;
   const taskMode = secret !== undefined && userId !== undefined && isTaskCall(messages);
-  const handler = createVibedgamesMcpHandler({ ...context, skills, taskMode }, apps);
+  const creditsUrl = new URL("/settings#credits", request.url).href;
+  const handler = createVibedgamesMcpHandler({ ...context, skills, taskMode }, apps, creditsUrl);
 
   const response = await handler.fetch(
     new Request(request.url, { body, headers, method: request.method }),

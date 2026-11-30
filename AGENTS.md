@@ -111,7 +111,7 @@ pnpm verify   # typecheck · lint · format · test
 Runtime smoke — with `pnpm dev:web` running on a bootstrapped D1:
 
 ```sh
-pnpm smoke    # sign-in by a code (and a foreign origin's refused), auth.me, credits.me, the seeded token, /mcp, sign-out
+pnpm smoke    # sign-in by a code (and a foreign origin's refused), auth.me, credits.me, the seeded token, /mcp and its MCPJam conformance on both protocol eras, sign-out
 ```
 
 CI's `smoke` job runs the same against `pnpm -F @repo/web dev` on a fresh `pnpm bootstrap --yes`. `SMOKE_URL` points it elsewhere, but its code is minted in the local D1, so the signed-in steps run locally only.

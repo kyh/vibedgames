@@ -1,0 +1,117 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { text } from "node:stream/consumers";
+import { styleText } from "node:util";
+import { z } from "zod";
+
+const MCPJAM = "@mcpjam/cli@6.5.0";
+
+const PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25"];
+
+const checkCase = z.object({
+  error: z
+    .union([z.string(), z.object({ message: z.string() }).transform(({ message }) => message)])
+    .optional(),
+  id: z.string(),
+  status: z.string(),
+});
+
+const suiteReport = z.object({
+  groups: z.array(z.object({ cases: z.array(checkCase), summary: z.string() })),
+  incompleteReason: z.string().optional(),
+  outcome: z.string(),
+});
+
+const runReport = z.object({
+  outcome: z.string(),
+  reports: z.record(z.string(), suiteReport),
+  score: z.object({ score: z.number() }),
+});
+
+const parseReport = (stdout: string) => {
+  try {
+    return runReport.safeParse(JSON.parse(stdout));
+  } catch {
+    return runReport.safeParse(null);
+  }
+};
+
+const runMcpjam = async (args: readonly string[]) => {
+  const child = spawn("pnpm", ["--silent", "dlx", MCPJAM, ...args]);
+
+  const [stdout, stderr] = await Promise.all([
+    text(child.stdout),
+    text(child.stderr),
+    once(child, "close"),
+  ]);
+
+  return { status: child.exitCode, stderr, stdout };
+};
+
+const runConformance = async (url: string, accessToken: string, protocolVersion: string) => {
+  const run = await runMcpjam([
+    "--no-telemetry",
+    "--quiet",
+    "--format",
+    "json",
+    "conformance",
+    "run",
+    "--url",
+    url,
+    "--access-token",
+    accessToken,
+    "--protocol-version",
+    protocolVersion,
+  ]);
+
+  const parsed = parseReport(run.stdout);
+
+  if (!parsed.success) {
+    console.error(run.stderr);
+    console.error(run.stdout.slice(0, 2000));
+    throw new Error(`MCPJam exited ${String(run.status)} on ${protocolVersion} without a report`);
+  }
+
+  return { protocolVersion, report: parsed.data };
+};
+
+const printReport = (report: z.infer<typeof runReport>) => {
+  for (const [suite, { groups, incompleteReason, outcome }] of Object.entries(report.reports)) {
+    const mark = outcome === "passed" ? styleText("green", "✓") : styleText("red", "✗");
+
+    console.log(`        ${mark} ${suite}: ${groups.map(({ summary }) => summary).join("; ")}`);
+
+    for (const { error, id } of groups
+      .flatMap(({ cases }) => cases)
+      .filter(({ status }) => status === "failed")) {
+      console.log(`            ${styleText("red", id)}: ${error ?? ""}`);
+    }
+
+    if (incompleteReason !== undefined) {
+      console.log(`            ${styleText("yellow", "incomplete")}: ${incompleteReason}`);
+    }
+  }
+};
+
+/**
+ * Runs MCPJam's protocol, MCP Apps and Tasks suites against `url` on each protocol era hosts
+ * speak, and returns the eras whose run did not pass.
+ */
+export const mcpConformance = async (url: string, accessToken: string) => {
+  const runs = await Promise.all(
+    PROTOCOL_VERSIONS.map(
+      async (protocolVersion) => await runConformance(url, accessToken, protocolVersion),
+    ),
+  );
+
+  for (const { protocolVersion, report } of runs) {
+    console.log(
+      `      ${MCPJAM} on ${protocolVersion}: ${report.outcome}, ${String(report.score.score)}/100`,
+    );
+    printReport(report);
+  }
+
+  return runs
+    .filter(({ report }) => report.outcome !== "passed")
+    .map(({ protocolVersion }) => protocolVersion);
+};
