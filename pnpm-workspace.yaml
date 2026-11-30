@@ -6,7 +6,7 @@ packages:
 catalog:
   "@cloudflare/vite-plugin": ^1.64.0
   "@cloudflare/workers-types": ^5.20261121.1
-  "@kyh/tsconfig": ^1.3.0
+  "@kyh/tsconfig": ^1.4.0
   "@orpc/client": 2.0.0-beta.45
   "@orpc/contract": 2.0.0-beta.45
   "@orpc/json-schema": 2.0.0-beta.45
@@ -80,6 +80,7 @@ minimumReleaseAgeExcludePrune: true
 # oRPC 2.0.0-beta.45, published inside the release-age window; drop these once they are a
 # day old and a fresh install passes without them.
 minimumReleaseAgeExclude:
+  - "@kyh/tsconfig@1.4.0"
   - "@orpc/client@2.0.0-beta.45"
   - "@orpc/contract@2.0.0-beta.45"
   - "@orpc/json-schema@2.0.0-beta.45"
