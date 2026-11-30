@@ -1,5 +1,6 @@
 import type { oauthResources } from "@repo/service/identity/oauth-resources";
 
+import { CLAUDE_SKILLS_LEFT_OUT } from "@/lib/claude-skills";
 import type { Skill } from "@/lib/mcp-tools";
 import { tools } from "@/lib/mcp-tools";
 
@@ -21,7 +22,12 @@ export type McpResource = Exclude<keyof ReturnType<typeof oauthResources>, "api"
 export const API_KEY_HINT =
   "Connect with OAuth, or send an API key as `Authorization: Bearer vg_…`; create one at www.vibedgames.com/settings.";
 
-const toolNames = Object.keys(tools).filter((name): name is ToolName => name in tools);
+// WARNING: kept off /mcp so the live ChatGPT connector's tool list holds still.
+const claudeOnlyTools = new Set<string>(["generate_game_art"]);
+
+const fullTools = Object.keys(tools).filter(
+  (name): name is ToolName => name in tools && !claudeOnlyTools.has(name),
+);
 
 const deployHowTo =
   "To deploy with the tool: call `deploy` with `bundle: true`, PUT the built game as one gzipped tar (`tar -czf game.tgz -C dist .`, index.html at its root) to `bundleUpload` (`curl -T game.tgz -H 'Content-Type: application/gzip' \"$url\"`), then call `deploy` with the `deploymentId` and `publish: true`. With no shell, send text files in `files` and generated assets as `encoding: url`, which the server fetches, rather than downloading them.";
@@ -52,19 +58,6 @@ const claudeTools = [
   "generate_remove_background",
 ] as const satisfies readonly ToolName[];
 
-const claudeWithoutSkills = [
-  "audio",
-  "character-design",
-  "cinematography",
-  "generate",
-  "media-workflow",
-  "model-catalog",
-  "model-prompting",
-  "regenerate-3d",
-  "storytelling",
-  "trailer",
-];
-
 const PROFILES = {
   claude: {
     instructions: [
@@ -77,7 +70,7 @@ const PROFILES = {
       ...closing,
     ].join(" "),
     resource: "mcpClaude",
-    skillsLeftOut: new Set(claudeWithoutSkills),
+    skillsLeftOut: new Set(CLAUDE_SKILLS_LEFT_OUT),
     tools: new Set<string>(claudeTools),
   },
   full: {
@@ -92,7 +85,7 @@ const PROFILES = {
     ].join(" "),
     resource: "mcp",
     skillsLeftOut: new Set<string>(),
-    tools: new Set<string>(toolNames),
+    tools: new Set<string>(fullTools),
   },
 } as const satisfies Record<
   McpProfile,

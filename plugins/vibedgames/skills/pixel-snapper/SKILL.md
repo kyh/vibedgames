@@ -38,7 +38,6 @@ Nothing to install beyond `vg`:
 vg asset pixel-snapper input.png output.png --k-colors 256
 ```
 
-
 Output is one snapped PNG at the discovered native resolution. For inspection, follow up with an integer nearest-neighbour upscale — nearest at an integer factor keeps every pixel a hard square, so you judge the recovered art rather than a resampler's smoothing:
 
 ```bash

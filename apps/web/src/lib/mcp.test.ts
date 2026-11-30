@@ -219,7 +219,6 @@ describe("mcp endpoint", () => {
         "whoami",
         "generate_animate_3d",
         "generate_3d",
-        "generate_game_art",
         "generate_image",
         "generate_music",
         "generate_sound",
@@ -759,13 +758,14 @@ describe("mcp endpoint, Claude profile", () => {
     }
   });
 
-  test("serves nothing /mcp does not", async () => {
+  test("adds nothing to /mcp but generate_game_art", async () => {
     const listed = await listTools();
     const full = new Set(listed.map((tool) => tool.name));
 
-    for (const name of CLAUDE_TOOLS) {
-      assert.ok(full.has(name), name);
-    }
+    assert.deepStrictEqual(
+      CLAUDE_TOOLS.filter((name) => !full.has(name)),
+      ["generate_game_art"],
+    );
   });
 
   test("advertises no audio, video or any-model generation", async () => {
