@@ -87,7 +87,21 @@ test("the vg shim records server commands, answers them and catches npx vibedgam
     ["deploy", "dist", "--json"],
     ["generate", "sound", "--prompt", "coin"],
   ]);
+});
 
-  const loginShell = run("zsh", ["-lc", "command -v vg"]);
+const hasZsh = spawnSync("zsh", ["--version"]).error === undefined;
+
+test("codex's zsh login shell still resolves vg to the shim", { skip: !hasZsh }, (t) => {
+  const workspace = createWorkspace("zsh-test", "http://127.0.0.1:9");
+  t.after(() => {
+    rmSync(workspace.root, { force: true, recursive: true });
+  });
+
+  const loginShell = spawnSync("zsh", ["-lc", "command -v vg"], {
+    cwd: workspace.project,
+    encoding: "utf-8",
+    env: workspace.env,
+  });
+
   assert.equal(loginShell.stdout.trim(), path.join(workspace.root, "bin", "vg"));
 });
