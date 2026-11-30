@@ -430,8 +430,6 @@ export class Physics {
       car.warp = false;
     }
 
-    car.knock = car.jolts.length > 0 ? -1 : 0;
-
     for (const jolt of car.jolts) {
       vehicle.jolt(jolt);
     }
@@ -439,6 +437,8 @@ export class Physics {
     car.jolts.length = 0;
     car.pvx = car.vx;
     car.pvz = car.vz;
+    const sent = body.linvel();
+    vehicle.sent = [sent.x, sent.z];
     vehicle.step(dt, car.mode === "drive" ? car.drive : LOOSE);
   }
 
@@ -458,7 +458,10 @@ export class Physics {
     const fz = 1 - 2 * (q.x * q.x + q.y * q.y);
     const turned = Math.hypot(v.x - car.pvx, v.z - car.pvz);
     vehicle.shoved(car.mode === "drive" ? turned : 0);
-    car.knock = car.knock === 0 && turned > REBOUND_SPEED && vehicle.propped() ? turned : 0;
+    const dx = v.x - vehicle.sent[0];
+    const dz = v.z - vehicle.sent[1];
+    const lost = Math.hypot(dx, dz);
+    car.knock = lost > REBOUND_SPEED && vehicle.propped(dx / lost, dz / lost) ? lost : 0;
     car.x = p.x;
     car.y = p.y - RIDE * vehicle.tune.scale;
     car.z = p.z;

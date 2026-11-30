@@ -33,6 +33,7 @@ import {
   carWeight,
   dropCar,
   gridCar,
+  grounded,
   launchOf,
   makeCar,
   refund,
@@ -578,7 +579,7 @@ test("no attack is ready while the car it threw is still in the air, whatever th
 
       for (let t = 0; t < 5 && again < 0; t += STEP) {
         run(field, STEP, { p1: ATTACK });
-        const aloft = target.launches > 0 && thrown(target);
+        const aloft = target.launches > 0 && (thrown(target) || !grounded(target));
 
         if (target.launches > 0 && !aloft && back < 0) {
           back = t;
@@ -599,6 +600,10 @@ test("no attack is ready while the car it threw is still in the air, whatever th
         assert.ok(
           again - back >= JUGGLE_MARGIN - STEP * 2,
           `${what}: wound up ${again - back} s after its car had the wheel`,
+        );
+        assert.ok(
+          again - back <= Math.max(JUGGLE_MARGIN, KINDS[kind].cooldown) + 0.2,
+          `${what}: kept waiting ${again - back} s after its car had the wheel`,
         );
       }
 
@@ -635,12 +640,15 @@ test("a car thrown into a rail hands its thrower the attack back, once a blow", 
 test("a rebound chain stops at its cap, and a car thrown at open floor pays nothing", () => {
   const striker = makeCar("p1", false);
   striker.cooldown = 1;
-  assert.equal(refund(striker), true);
+  assert.equal(refund(striker, "p2"), false, "not for a car its attack did not throw");
+  assert.equal(striker.cooldown, 1);
+  striker.prey.add("p2");
+  assert.equal(refund(striker, "p2"), true);
   assert.equal(striker.cooldown, REBOUND_READY);
-  striker.cooldown = 1;
-  assert.equal(refund(striker), true);
-  striker.cooldown = 1;
-  assert.equal(refund(striker), false, "two in a row is the chain");
+  Object.assign(striker, { cooldown: 1 }).prey.add("p2");
+  assert.equal(refund(striker, "p2"), true);
+  Object.assign(striker, { cooldown: 1 }).prey.add("p2");
+  assert.equal(refund(striker, "p2"), false, "two in a row is the chain");
   assert.equal(striker.cooldown, 1);
   const { field, target } = duel();
   target.damage = 60;
@@ -661,6 +669,92 @@ test("a toy that hits a thrown car is a rebound for whoever threw it", () => {
   assert.deepEqual(hows.slice(0, 2), ["punch", "bumper"]);
   assert.equal(events.filter((event) => event.kind === "rebound").length, 1);
   assert.equal(striker.combo, 1);
+  closeField(field);
+});
+
+test("a car hit while it stands against a rail still pays its rebound", () => {
+  const field = makeField(RAIL);
+  const striker = place(field, "p1", 4.2, 0, 0);
+  const target = place(field, "p2", 7.2, 0, 0);
+  target.damage = 60;
+  const events = [...tap(field, "p1", ATTACK), ...run(field, 0.8)];
+  assert.equal(target.launches, 1);
+  assert.equal(events.filter((event) => event.kind === "rebound").length, 1);
+  assert.equal(striker.combo, 1);
+  closeField(field);
+});
+
+test("a throw that ended on open floor pays nothing for a rail met later", () => {
+  const field = makeField(RAIL);
+  const striker = place(field, "p1", -30, 0, 0);
+  const target = place(field, "p2", -27, 0, 0);
+  const events = [...tap(field, "p1", ATTACK), ...run(field, 2.5)];
+  assert.equal(target.launches, 1);
+  assert.equal(target.rebounded, true, "its rebound ended when it had the wheel back");
+  Object.assign(target, { vx: 0, vz: 0, warp: true, x: 6, z: 0 });
+  striker.cooldown = 1;
+  deliver(field, target, { ...punchFrom("", 5), id: "hz-b0:1", lift: 0.5 });
+  let knock = 0;
+
+  for (let t = 0; t < 1.2; t += STEP) {
+    events.push(...run(field, STEP));
+    knock = Math.max(knock, target.knock);
+  }
+
+  assert.equal(target.launches, 2);
+  assert.ok(target.x < 9 && knock > 0, "the rail stopped it");
+  assert.equal(events.filter((event) => event.kind === "rebound").length, 0);
+  assert.equal(striker.combo, 0);
+  closeField(field);
+});
+
+test("only a basic attack's throw hands the attack back", () => {
+  const field = makeField(RAIL);
+  const striker = place(field, "p1", -20, 0, 0);
+  const target = place(field, "p2", 4, 0, 0);
+  striker.cooldown = 1.5;
+  deliver(field, target, { ...punchFrom("p1", 8), how: "rocket" });
+  const rebounds = run(field, 1).filter((event) => event.kind === "rebound");
+  assert.deepEqual(
+    rebounds.map((event) => event.kind === "rebound" && event.paid),
+    [false],
+  );
+  assert.equal(striker.combo, 0);
+  assert.ok(striker.cooldown > 0.4);
+  closeField(field);
+});
+
+test("somebody else's blow on a car lets its first thrower go", () => {
+  const { field, striker, target } = duel("dart");
+  tap(field, "p1", ATTACK);
+  run(field, 0.4);
+  assert.equal(target.launches, 1);
+  assert.equal(striker.prey.has("p2"), true);
+  deliver(field, target, { ...punchFrom("p9", 9), lift: 2 });
+  run(field, 0.7);
+  assert.equal(target.launches, 2);
+  assert.equal(thrown(target), true, "still in the air off the second blow");
+  assert.equal(striker.prey.size, 0);
+  assert.equal(striker.cooldown, 0, "its own reload is all it waits for");
+  closeField(field);
+});
+
+test("a car on its side holds its thrower's attack as one in the air does", () => {
+  const { field, striker, target } = duel();
+  tap(field, "p1", ATTACK);
+  run(field, 0.3);
+  assert.equal(target.launches, 1);
+
+  for (let t = 0; t < 2; t += STEP) {
+    Object.assign(target, { stagger: 0, warp: true, y: 3 });
+    run(field, STEP);
+  }
+
+  assert.equal(thrown(target) && target.stagger > STAGGER_EASE, false);
+  assert.ok(striker.cooldown > 0, "held past its own reload");
+  run(field, 1.5);
+  assert.equal(grounded(target), true);
+  assert.equal(striker.cooldown, 0);
   closeField(field);
 });
 

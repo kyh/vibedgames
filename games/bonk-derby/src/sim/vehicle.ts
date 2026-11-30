@@ -208,6 +208,8 @@ interface Sense {
 export class Vehicle {
   readonly body: RigidBody;
   tune: Tune;
+  /** Its speed across the board as the step began, blows of that step included. */
+  sent: [number, number] = [0, 0];
   private readonly world: World;
   private readonly controller: DynamicRayCastVehicleController;
   private readonly collider: Collider;
@@ -562,7 +564,8 @@ export class Vehicle {
   private right(dt: number, up: Vec, live: boolean) {
     const { body } = this;
     const v = body.linvel();
-    const slow = Math.hypot(v.x, v.y, v.z) < 7;
+    const low = body.translation().y < RIDE * this.tune.scale + 0.6;
+    const slow = Math.hypot(v.x, v.y, v.z) < 7 || (low && Math.abs(v.y) < 2);
     this.rightT = Math.max(0, this.rightT - dt);
     this.overT = up.y < 0.6 && live && slow && this.rightT <= 0 ? this.overT + dt : 0;
 
@@ -634,14 +637,16 @@ export class Vehicle {
   }
 
   /** Is the chassis against the side of something that stands still: a rail, a ramp, a toy, the board's own edge? */
-  propped() {
+  propped(dx: number, dz: number) {
     const { collider, world } = this;
     let against = false;
 
     world.contactPairsWith(collider, (other) => {
       if (other.parent()?.isDynamic() !== true) {
         world.contactPair(collider, other, (manifold) => {
-          against ||= manifold.numContacts() > 0 && Math.abs(manifold.normal().y) < 0.5;
+          const n = manifold.normal();
+          const square = Math.abs(n.x * dx + n.z * dz) > 0.5;
+          against ||= manifold.numContacts() > 0 && Math.abs(n.y) < 0.5 && square;
         });
       }
     });

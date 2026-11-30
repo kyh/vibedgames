@@ -2,6 +2,7 @@ import {
   BOOST_REWARD,
   CREDIT_SECONDS,
   PICKUP_RADIUS,
+  PREY_GRACE,
   PUNCH_RECOIL,
   RAM_DAMAGE,
   RAM_MIN,
@@ -224,10 +225,26 @@ const rebound = (field: Field, car: Car) => {
     by: car.lastBy,
     key: car.key,
     kind: "rebound",
-    paid: by ? refund(by) : false,
+    paid: by ? refund(by, car.key) : false,
     x: car.x,
     z: car.z,
   });
+};
+
+const watch = (car: Car, all: ReadonlyMap<string, Body>) => {
+  let aloft = false;
+
+  for (const key of car.prey) {
+    const body = all.get(key);
+
+    if (body?.alive === true && body.thrown && body.hitBy === car.key) {
+      aloft = true;
+    } else if (body?.alive !== true || car.preyT > PREY_GRACE) {
+      car.prey.delete(key);
+    }
+  }
+
+  return aloft;
 };
 
 const SWEEP_MOST = 0.5;
@@ -354,12 +371,10 @@ export const stepField = (field: Field, inputs: ReadonlyMap<string, CarInput>, d
     settle(field, acts, all, late, dt);
   }
 
+  const byKey = new Map(all.map((body) => [body.key, body]));
+
   for (const car of field.cars.values()) {
-    holdOff(
-      car,
-      all.some((body) => body.alive && body.thrown && car.prey.has(body.key)),
-      dt,
-    );
+    holdOff(car, watch(car, byKey), dt);
   }
 
   contacts(field, all);

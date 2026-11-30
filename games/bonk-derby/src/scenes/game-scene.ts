@@ -69,6 +69,7 @@ import {
   attackReady,
   clash,
   gridCar,
+  hitter,
   launchOf,
   makeCar,
   refund,
@@ -2049,7 +2050,7 @@ export class GameScene {
 
     if (view.launches > racer.launches && !this.foretold.delete(view.hitId)) {
       const speed = Math.hypot(view.vx, view.vz) || 1;
-      const by = view.hitId.startsWith("hz-") ? "" : (view.hitId.split(":")[0] ?? "");
+      const by = hitter(view.hitId);
       const gain = FIXED.has(view.hitHow) ? 1 : 1 + view.damage * DAMAGE_GAIN;
       this.impact(
         racer,
@@ -2065,7 +2066,7 @@ export class GameScene {
 
     if (view.rebounds > racer.rebounds && racer.track) {
       const by = this.field.cars.get(view.lastBy);
-      const mine = (by ? refund(by) : false) && view.lastBy === this.myKey();
+      const mine = (by ? refund(by, racer.key) : false) && view.lastBy === this.myKey();
       const { x, z } = racer;
       this.cue(() => {
         this.fx.rebound(x, z, mine);

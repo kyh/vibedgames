@@ -1,5 +1,15 @@
 import type { Arena } from "./arena";
-import { BLOCKED, carRadius, clash, canHit, takeHit, thrown, wouldClash } from "./car";
+import {
+  BLOCKED,
+  carRadius,
+  clash,
+  canHit,
+  grounded,
+  hitter,
+  takeHit,
+  thrown,
+  wouldClash,
+} from "./car";
 import type { Car, Hit } from "./car";
 import { CAR_KINDS, KINDS } from "./kinds";
 import { Physics } from "./physics";
@@ -22,8 +32,10 @@ export interface Ghost {
   /** Its weight in the world, and its size against an ordinary car. */
   mass: number;
   scale: number;
-  /** Still under a blow: in the air, or sliding with no wheel. */
+  /** Still under a blow, or off its wheels: in the air, sliding, or on its side. */
   thrown: boolean;
+  /** Whoever landed the last blow on it, or "". */
+  hitBy: string;
   /** On the board and able to be hit. */
   alive: boolean;
   /** In the way of the cars simulated here: off while a blow on it is only guessed at. */
@@ -115,6 +127,7 @@ export interface Body {
   pvz: number;
   radius: number;
   thrown: boolean;
+  hitBy: string;
   alive: boolean;
   safe: boolean;
   car: Car | null;
@@ -127,12 +140,13 @@ export const bodies = (field: Field) => {
     out.push({
       alive: car.mode === "drive",
       car,
+      hitBy: hitter(car.hitId),
       key: car.key,
       pvx: car.pvx,
       pvz: car.pvz,
       radius: carRadius(car),
       safe: car.safe > 0,
-      thrown: thrown(car),
+      thrown: thrown(car) || (car.mode === "drive" && !grounded(car)),
       vx: car.vx,
       vz: car.vz,
       x: car.x,

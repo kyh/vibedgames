@@ -28,6 +28,7 @@ interface Cue {
 
 /** Seconds of play the tape holds. */
 export const TAPE_SECONDS = 6;
+
 /** Frames a second the tape keeps: playback eases between them. */
 export const TAPE_HZ = 30;
 
@@ -134,10 +135,7 @@ export const cutReel: (tape: Tape, fall: Fall) => Reel | null = (tape, fall) => 
     by: fall.by,
     cues,
     focus: Math.max(focus, from),
-    frame: Math.max(
-      0,
-      frames.findIndex((frame) => frame.t > from) - 1,
-    ),
+    frame: Math.max(0, frames.findIndex((frame) => frame.t > from) - 1),
     frames,
     from,
     hold: 0,

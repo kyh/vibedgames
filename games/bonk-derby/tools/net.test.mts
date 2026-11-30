@@ -5,11 +5,11 @@ import type { JsonValue } from "@vibedgames/multiplayer";
 
 import { encodeHit, readHit } from "../src/net/blow.ts";
 import { HOWS, adoptCar, encodeCar, ghostOf, readPose, shotOf, viewOf } from "../src/net/pose.ts";
-import { STEP, THROW_SCALE } from "../src/shared/constants.ts";
+import { JUGGLE_MARGIN, STEP, THROW_SCALE } from "../src/shared/constants.ts";
 import { ARENAS, buildArena } from "../src/sim/arena.ts";
 import { NO_INPUT, dropCar, gridCar, makeCar } from "../src/sim/car.ts";
 import type { CarInput, Hit } from "../src/sim/car.ts";
-import { deliver, makeField } from "../src/sim/field.ts";
+import { closeField, deliver, makeField } from "../src/sim/field.ts";
 import type { Field, FieldEvent } from "../src/sim/field.ts";
 import { KINDS } from "../src/sim/kinds.ts";
 import type { CarKind } from "../src/sim/kinds.ts";
@@ -87,7 +87,7 @@ test("a car survives the wire with its kind, colour, damage and special", () => 
   const field = makeField(OPEN);
   const car = place(field, "p1", 4.25, -3.5, 1.2, "scoop");
   place(field, "p2", 4.25 + Math.cos(1.2) * 3, -3.5 + Math.sin(1.2) * 3, 0);
-  Object.assign(car, { damage: 87.4, special: "giant" });
+  Object.assign(car, { damage: 87.4, rebounds: 3, special: "giant" });
   run(field, STEP, { p1: SPECIAL });
   car.special = "seeker";
   run(field, 0.3, { p1: { ...NO_INPUT, attack: true, boost: true, gas: 1, steer: 0.4 } });
@@ -104,7 +104,10 @@ test("a car survives the wire with its kind, colour, damage and special", () => 
   assert.equal(report.uses, 1);
   assert.equal(report.damage, 87);
 
-  for (const key of ["mode", "attacks", "launches", "falls", "hitHow", "boosting"] as const) {
+  assert.equal(report.rebounds, 3);
+  const keys = ["mode", "attacks", "launches", "falls", "hitHow", "hitId", "boosting"] as const;
+
+  for (const key of keys) {
     assert.equal(report[key], view[key], key);
   }
 
@@ -212,6 +215,27 @@ test("a blow survives the wire, and one no car could deal is cut down or refused
   assert.equal(readHit({ ...encodeHit(hit), i: 7 }), null);
   assert.equal(readHit({ ...encodeHit(hit), n: 99 }), null);
   assert.equal(readHit({ ...encodeHit(hit), x: "east" }), null);
+});
+
+test("somebody else's car holds my attack while my blow has it off its wheels, and no longer", () => {
+  const mine = makeField(OPEN);
+  const striker = place(mine, "p1", 0, 0, 0);
+  const target = makeCar("p2", false);
+  gridCar(target, { a: 0, x: 3, z: 0 });
+  const view = viewOf(target);
+  mine.ghosts.set("p2", ghostOf("p2", view));
+  const [sent] = sendsTo(run(mine, 0.5, { p1: ATTACK }), "p2");
+  assert.ok(sent);
+  mine.ghosts.set("p2", ghostOf("p2", { ...view, hitId: sent.id, staggered: true }));
+  run(mine, KINDS.bumper.cooldown);
+  mine.ghosts.set("p2", ghostOf("p2", { ...view, hitId: sent.id, wheels: 0 }));
+  run(mine, 0.5);
+  assert.ok(striker.cooldown > 0, "held while it tumbles");
+  mine.ghosts.set("p2", ghostOf("p2", { ...view, hitId: "p3:0:9", staggered: true }));
+  run(mine, JUGGLE_MARGIN + STEP * 2);
+  assert.equal(striker.cooldown, 0, "somebody else has it now");
+  assert.equal(striker.prey.size, 0);
+  closeField(mine);
 });
 
 test("an attack on somebody else's car is sent, and lands on the client that owns it", () => {

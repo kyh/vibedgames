@@ -27,7 +27,6 @@ import {
   LOB_LIFT,
   LOB_STEEP,
   PUNCH_LUNGE,
-  REBOUND_AFTER,
   REBOUND_READY,
   SAFE_SECONDS,
   SPECIAL_BUFFER,
@@ -457,7 +456,7 @@ export const thrown = (car: Car) =>
 
 /**
  * The juggle rule: a car's attack is not ready while a car it just threw is
- * still in the air, nor for a moment after that car has its wheel back. Call
+ * still off its wheels, nor for a moment after that car has them back. Call
  * once a step with whether any of its prey is still thrown.
  */
 export const holdOff = (car: Car, aloft: boolean, dt: number) => {
@@ -474,6 +473,10 @@ export const holdOff = (car: Car, aloft: boolean, dt: number) => {
     car.cooldownOf = Math.max(car.cooldownOf, car.cooldown);
   }
 };
+
+/** Who landed the blow with this id: "" for the board's own toys. */
+export const hitter = (hitId: string) =>
+  hitId.startsWith("hz-") ? "" : (hitId.split(":")[0] ?? "");
 
 /** Is this car on its wheels, for anything that needs the floor under it? */
 export const grounded = (car: Car) => car.wheels >= 2 && car.up > 0.6;
@@ -755,11 +758,7 @@ export const takeHit = (car: Car, hit: Hit) => {
  * and never off the blow's own shove.
  */
 export const rebounding = (car: Car, speed: number) =>
-  !car.rebounded &&
-  car.lastBy !== "" &&
-  car.thrownT > REBOUND_AFTER &&
-  thrown(car) &&
-  speed > 0;
+  !car.rebounded && car.lastBy !== "" && car.thrownT < PREY_SECONDS && thrown(car) && speed > 0;
 
 /** Mark this throw's rebound as paid, and let whoever threw it land again at once. */
 export const payRebound = (car: Car) => {
@@ -768,9 +767,12 @@ export const payRebound = (car: Car) => {
   car.locks.delete(car.lastBy);
 };
 
-/** A rebound off the car it threw: its attack is back after a beat. False once the chain is spent. */
-export const refund = (car: Car) => {
-  if (car.combo >= COMBO_MOST || car.cooldown <= REBOUND_READY) {
+/**
+ * The car `key` has come off something solid: if this car's own attack threw
+ * it, that attack is back after a beat. False once the chain is spent.
+ */
+export const refund = (car: Car, key: string) => {
+  if (!car.prey.has(key) || car.combo >= COMBO_MOST || car.cooldown <= REBOUND_READY) {
     return false;
   }
 
@@ -829,6 +831,10 @@ const stepTimers = (car: Car, dt: number) => {
   if (car.comboT <= 0 && car.phase === "idle") {
     car.refunded = false;
     car.combo = 0;
+  }
+
+  if (!thrown(car)) {
+    car.rebounded = true;
   }
 
   if (car.lastByT >= CREDIT_SECONDS) {

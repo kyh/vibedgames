@@ -2,7 +2,7 @@ import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multipla
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import { CAR_RADIUS } from "../shared/constants";
-import { attackClock, bulkOf, swingAt } from "../sim/car";
+import { attackClock, bulkOf, hitter, swingAt } from "../sim/car";
 import type { Car, CarMode, HitHow } from "../sim/car";
 import type { Ghost } from "../sim/field";
 import { CAR_KINDS, KINDS } from "../sim/kinds";
@@ -361,6 +361,7 @@ export const ghostOf: (key: string, view: CarView) => Ghost = (key, view) => ({
   a: view.a,
   alive: view.mode === "drive",
   boosting: view.boosting,
+  hitBy: hitter(view.hitId),
   key,
   q: view.q,
   radius: CAR_RADIUS * (view.mod === "giant" ? GIANT_RADIUS : 1),
@@ -368,7 +369,7 @@ export const ghostOf: (key: string, view: CarView) => Ghost = (key, view) => ({
   solid: true,
   vx: view.vx,
   vy: view.vy,
-  thrown: view.staggered || (view.wheels === 0 && view.y > 0.3),
+  thrown: view.staggered || view.wheels < 2,
   vz: view.vz,
   x: view.x,
   y: view.y,
