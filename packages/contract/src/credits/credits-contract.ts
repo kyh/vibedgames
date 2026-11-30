@@ -4,7 +4,7 @@ import { protectedBase, requiresScope } from "../base";
 import { documented } from "../openapi";
 import { checkoutInput, redeemInput } from "./credits-schema";
 
-const creditEntry = z.object({
+export const creditEntry = z.object({
   createdAt: z.date(),
   deltaMicro: z.number().int().describe("Signed micro-USD: positive is a grant or refund."),
   endpointId: z.string().nullable(),

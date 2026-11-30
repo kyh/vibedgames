@@ -220,25 +220,39 @@ const platformFetchJson =
     } satisfies PlatformAnswer;
   };
 
-const requirePositiveBalance = async (db: Db, userId: string, canBuy: boolean) => {
+type CreditHelp = "none" | "redeem" | "buy";
+
+const ADD_CREDIT = {
+  buy:
+    ": `vg credits buy <usd>` prints a checkout link for a person to pay, " +
+    "`vg credits redeem <code>` applies a credit code, " +
+    "or buy at https://www.vibedgames.com/settings#credits.",
+  none: ".",
+  redeem:
+    ": `vg credits redeem <code>` applies a credit code, " +
+    "or redeem one at https://www.vibedgames.com/settings#credits.",
+} as const satisfies Record<CreditHelp, string>;
+
+const requirePositiveBalance = async (db: Db, userId: string, help: CreditHelp) => {
   const balanceMicro = await getBalanceMicro(db, userId);
 
   if (balanceMicro > 0) {
     return;
   }
 
-  const addCredit = canBuy
-    ? "`vg credits buy <usd>` prints a checkout link for a person to pay, " +
-      "`vg credits redeem <code>` applies a credit code, " +
-      "or buy at https://www.vibedgames.com/settings#credits."
-    : "`vg credits redeem <code>` applies a credit code, " +
-      "or redeem one at https://www.vibedgames.com/settings#credits.";
-
   throw new ORPCError("FORBIDDEN", {
     message:
       `insufficient_credits: your balance is ${formatUsd(balanceMicro)}. ` +
-      `Generation is paused until the account has credit: ${addCredit}`,
+      `Generation is paused until the account has credit${ADD_CREDIT[help]}`,
   });
+};
+
+const creditHelpFor = (context: ORPCContext) => {
+  if (context.surface === "mcp") {
+    return "none";
+  }
+
+  return purchasesEnabled(context.billing) ? "buy" : "redeem";
 };
 
 const requirePublishedPrice = (pricing: EndpointPricing, endpointId: string) => {
@@ -308,7 +322,7 @@ export const forward = async (context: ORPCContext, raw: ForwardCall) => {
     const gated = user.role !== "admin";
 
     if (gated) {
-      await requirePositiveBalance(context.db, userId, purchasesEnabled(context.billing));
+      await requirePositiveBalance(context.db, userId, creditHelpFor(context));
     }
 
     pricing = await getEndpointPricing(queueCall.endpointId, platformFetchJson(apiKey, config));

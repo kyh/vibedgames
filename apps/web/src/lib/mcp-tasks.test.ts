@@ -110,6 +110,7 @@ const contextFor = (userId: string | null) => async (headers: Headers) =>
     session: userId === null ? null : sessionFor(userId),
     sendsEmail: false,
     signing: { baseUrl: "https://vibedgames.com", secret: "test-secret" },
+    surface: "mcp",
   });
 
 const withTasks = { extensions: { [TASKS_EXTENSION]: {} } };
