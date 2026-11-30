@@ -2069,7 +2069,7 @@ export class GameScene {
       const mine = view.reboundBy === this.myKey();
 
       if (by) {
-        refund(by);
+        refund(by, view.chain);
       }
 
       const { x, z } = racer;

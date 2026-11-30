@@ -49,8 +49,8 @@ export interface CarView {
   /** Times this round a blow has thrown it into something solid, and whose attack the last one handed back. */
   rebounds: number;
   reboundBy: string;
-  /** The car whose basic attack it is still reeling from, or "". */
-  reelBy: string;
+  /** Blows it has taken in the juggle it is in. */
+  chain: number;
   attacks: number;
   special: SpecialKind | "";
   uses: number;
@@ -135,7 +135,7 @@ export const viewOf: (car: Car) => CarView = (car) => ({
   ready: car.cooldown <= 0,
   reboundBy: car.reboundBy,
   rebounds: car.rebounds,
-  reelBy: car.reelBy,
+  chain: car.chain,
   safe: car.safe > 0,
   slipping: car.slip > 0,
   special: car.special,
@@ -203,7 +203,7 @@ export const encodeCar: (
   qr: car.q.map(round3),
   r: round,
   rb: car.rebounds,
-  rl: car.reelBy,
+  rl: car.chain,
   rw: car.reboundBy,
   s: car.safe > 0 ? 1 : 0,
   sh: shotRows(shots, car.key),
@@ -309,7 +309,7 @@ export const readPose: (row: WireField) => PoseReport | null = (row) => {
     ready: cooldown <= 0,
     reboundBy: isJsonString(row.rw) ? row.rw : "",
     rebounds: numberOr(row.rb, 0),
-    reelBy: isJsonString(row.rl) ? row.rl : "",
+    chain: numberOr(row.rl, 0),
     round: numberOr(row.r, 0),
     safe: row.s === 1,
     shots: readShots(row.sh),
@@ -352,7 +352,7 @@ export const adoptCar = (car: Car, report: PoseReport) => {
     q: [...report.q],
     reboundBy: report.reboundBy,
     rebounds: report.rebounds,
-    reelBy: report.reelBy,
+    chain: report.chain,
     safe: report.safe ? 1 : 0,
     special: report.special,
     stagger: report.staggered ? 0.4 : 0,
@@ -375,7 +375,6 @@ export const ghostOf: (key: string, view: CarView) => Ghost = (key, view) => ({
   key,
   q: view.q,
   radius: CAR_RADIUS * (view.mod === "giant" ? GIANT_RADIUS : 1),
-  reelBy: view.reelBy,
   safe: view.safe,
   solid: true,
   vx: view.vx,

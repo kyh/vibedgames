@@ -21,8 +21,6 @@ export interface Ghost {
   /** Its weight in the world, and its size against an ordinary car. */
   mass: number;
   scale: number;
-  /** The car whose basic attack it is still reeling from, or "". */
-  reelBy: string;
   /** On the board and able to be hit. */
   alive: boolean;
   /** In the way of the cars simulated here: off while a blow on it is only guessed at. */
@@ -113,7 +111,6 @@ export interface Body {
   pvx: number;
   pvz: number;
   radius: number;
-  reelBy: string;
   alive: boolean;
   safe: boolean;
   car: Car | null;
@@ -130,7 +127,6 @@ export const bodies = (field: Field) => {
       pvx: car.pvx,
       pvz: car.pvz,
       radius: carRadius(car),
-      reelBy: car.reelBy,
       safe: car.safe > 0,
       vx: car.vx,
       vz: car.vz,

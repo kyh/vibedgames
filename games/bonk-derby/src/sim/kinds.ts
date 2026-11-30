@@ -20,8 +20,8 @@ export interface KindDef {
   /** Scales how far this car's own blows throw. */
   power: number;
   /**
-   * Seconds: wind-up, strike, hold, retract, then the least wait before the
-   * next. One that lands waits out its victim's flight if that is longer.
+   * Seconds: wind-up, strike, hold, retract, then the wait before the next.
+   * No reload is as short as the longest stun (`STAGGER_MOST` and its ease).
    */
   windup: number;
   strike: number;
@@ -68,7 +68,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     retract: 0.2,
     speed: 1,
     strike: 0.1,
-    throw: 3.7,
+    throw: 3.9,
     turn: 1,
     weight: 1,
     whiff: 1.3,

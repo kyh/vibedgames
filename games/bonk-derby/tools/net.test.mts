@@ -91,7 +91,7 @@ test("a car survives the wire with its kind, colour, damage and special", () => 
   run(field, STEP, { p1: SPECIAL });
   car.special = "seeker";
   run(field, 0.3, { p1: { ...NO_INPUT, attack: true, boost: true, gas: 1, steer: 0.4 } });
-  car.reelBy = "p7";
+  car.chain = 3;
   const report = overWire(encodeCar(car, 1234.4, 7, 5, field.shots));
   const view = viewOf(car);
   assert.ok(report);
@@ -107,7 +107,7 @@ test("a car survives the wire with its kind, colour, damage and special", () => 
 
   assert.equal(report.rebounds, 3);
   assert.equal(report.reboundBy, "p4");
-  assert.equal(report.reelBy, "p7");
+  assert.equal(report.chain, 3);
   const keys = ["mode", "attacks", "launches", "falls", "hitHow", "hitId", "boosting"] as const;
 
   for (const key of keys) {
@@ -220,7 +220,7 @@ test("a blow survives the wire, and one no car could deal is cut down or refused
   assert.equal(readHit({ ...encodeHit(hit), x: "east" }), null);
 });
 
-test("somebody else's car holds my attack while my blow has it off its wheels, and no longer", () => {
+test("my attack on somebody else's car waits for its own reload, however long that car is off its wheels", () => {
   const mine = makeField(OPEN);
   const striker = place(mine, "p1", 0, 0, 0);
   const target = makeCar("p2", false);
@@ -229,13 +229,10 @@ test("somebody else's car holds my attack while my blow has it off its wheels, a
   mine.ghosts.set("p2", ghostOf("p2", view));
   const [sent] = sendsTo(run(mine, 0.5, { p1: ATTACK }), "p2");
   assert.ok(sent);
-  mine.ghosts.set("p2", ghostOf("p2", { ...view, reelBy: "p1" }));
-  run(mine, KINDS.bumper.cooldown + 0.5);
-  assert.ok(striker.cooldown > 0, "held while it reels");
-  assert.equal(run(mine, 0.3, { p1: ATTACK }).length, 0, "and no swing at it");
-  mine.ghosts.set("p2", ghostOf("p2", { ...view, reelBy: "p3", staggered: true }));
-  run(mine, STEP * 3);
-  assert.equal(striker.cooldown, 0, "somebody else has it now");
+  mine.ghosts.set("p2", ghostOf("p2", { ...view, chain: 1, staggered: true }));
+  run(mine, KINDS.bumper.cooldown);
+  assert.equal(striker.cooldown, 0);
+  assert.equal(sendsTo(run(mine, 0.5, { p1: ATTACK }), "p2").length, 1, "and may land again");
   closeField(mine);
 });
 

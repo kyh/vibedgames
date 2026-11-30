@@ -16,7 +16,6 @@ import {
   carRadius,
   carScale,
   dropCar,
-  holdOff,
   inFront,
   nudge,
   payRebound,
@@ -59,8 +58,7 @@ const attacks = (field: Field, all: readonly Body[]) => {
     const out = car.mode === "drive" && car.phase === "strike" && attack !== "shot";
 
     for (const body of out ? all : []) {
-      const free = body.alive && !body.safe && body.reelBy !== car.key;
-      const open = body.key !== car.key && free && !car.struck.has(body.key);
+      const open = body.key !== car.key && body.alive && !body.safe && !car.struck.has(body.key);
 
       if (open && body.y < 2.2 && inReach(car, attack, body)) {
         car.struck.add(body.key);
@@ -223,7 +221,7 @@ const rebound = (field: Field, car: Car, owed: string) => {
   const thrower = field.cars.get(by);
 
   if (thrower) {
-    refund(thrower);
+    refund(thrower, car.chain);
   }
 
   field.events.push({ by, key: car.key, kind: "rebound", paid: by !== "", x: car.x, z: car.z });
@@ -352,12 +350,6 @@ export const stepField = (field: Field, inputs: ReadonlyMap<string, CarInput>, d
 
   if (live) {
     settle(field, acts, all, late, dt);
-  }
-
-  const reeling = new Set(all.map((body) => (body.alive ? body.reelBy : "")));
-
-  for (const car of field.cars.values()) {
-    holdOff(car, reeling.has(car.key), dt);
   }
 
   contacts(field, all);
