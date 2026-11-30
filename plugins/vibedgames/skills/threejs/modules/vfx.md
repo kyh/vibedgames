@@ -1,3 +1,8 @@
+# `vfx.ts`
+
+Copy this file into the project as `src/modules/vfx.ts`, unchanged; `summary.md` says what it owns.
+
+```ts
 import {
   BufferAttribute,
   BufferGeometry,
@@ -398,3 +403,4 @@ export const SHOCKWAVE_SHADER = {
     }
   `,
 };
+```

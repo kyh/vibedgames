@@ -19,7 +19,7 @@ Build performant 3D browser apps and games with Three.js using modern ES module 
 
 ## Prebuilt Modules — copy the hard parts, generate the rest
 
-`modules/` holds a small set of TypeScript files for the parts of a 3D game that are hard to get right and the same across games: framerate-independent smoothing + a deterministic PRNG (`math.ts`), Y-up orientation-frame helpers + a grounded character controller (`character-movement.ts`), a Rapier kinematic character-collision resolver (`kinematic-resolver.ts`), and effect plumbing — beat envelope, timeline cues, depth prepass for soft particles, camera-facing strips, lightning, a shockwave pass (`vfx.ts`). Copy these into the project rather than re-deriving them — inverted axes, framerate-dependent smoothing, and mis-wired Rapier controllers are the classic ways this goes wrong.
+`modules/` holds a small set of TypeScript files, one per `.md` (copy the code block into `src/modules/`), for the parts of a 3D game that are hard to get right and the same across games: framerate-independent smoothing + a deterministic PRNG (`math.ts`), Y-up orientation-frame helpers + a grounded character controller (`character-movement.ts`), a Rapier kinematic character-collision resolver (`kinematic-resolver.ts`), and effect plumbing — beat envelope, timeline cues, depth prepass for soft particles, camera-facing strips, lightning, a shockwave pass (`vfx.ts`). Copy these into the project rather than re-deriving them — inverted axes, framerate-dependent smoothing, and mis-wired Rapier controllers are the classic ways this goes wrong.
 
 Everything else — camera rigs, enemy waves, pathfinding, steering, minimaps, input schemes — is **not** prebuilt on purpose: it differs per game and is cheap to write, so generate it live against the references below. Read `modules/summary.md` before pulling anything in.
 
@@ -43,7 +43,7 @@ Scene setup is inline below. Read the relevant reference before working on that 
 | Black screen, low FPS, mobile issues, memory leaks, physics debugging                                        | `references/debugging-and-profiling.md` |
 | Auditing a scene you didn't write, visual-defect sweeps, React Three Fiber (R3F)                             | `references/debugging-and-profiling.md` |
 
-**Verify it actually renders.** `scripts/check-canvas.ts` loads a build in headless Chromium and fails on a blank canvas or uncaught page error — run it in CI / before `vg deploy` (details in `references/debugging-and-profiling.md`).
+**Verify it actually renders.** `vg check canvas` loads a build in headless Chromium and fails on a blank canvas or uncaught page error — run it in CI / before `vg deploy` (details in `references/debugging-and-profiling.md`).
 
 ### Physics: pick the lightest tool (decide early)
 
@@ -392,4 +392,4 @@ Use ES modules from the `three` package or CDN — CommonJS and the global `THRE
 
 ## See Also
 
-See the **Reference Files** table near the top for the full map of `references/` (gameplay systems, physics, controllers/camera, GLTF loading, game patterns, generated assets, advanced topics, debugging) and `scripts/check-canvas.ts`. For 2D games use the `phaser` skill; for engine-agnostic feel/balance/level/onboarding craft use the `game-craft` skills.
+See the **Reference Files** table near the top for the full map of `references/` (gameplay systems, physics, controllers/camera, GLTF loading, game patterns, generated assets, advanced topics, debugging) and `vg check canvas`. For 2D games use the `phaser` skill; for engine-agnostic feel/balance/level/onboarding craft use the `game-craft` skills.

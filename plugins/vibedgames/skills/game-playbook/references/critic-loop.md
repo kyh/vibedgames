@@ -28,9 +28,8 @@ Fixes change every frame, so re-capture everything; partial sets are rejected.
    screenshots: a capture stalls the renderer while the clock runs, so it can
    hide flicker and popping (`playtest` → `references/canvas-determinism.md`;
    the recording command is in `vg playtest skills get core`).
-4. **Side-by-sides** — per pair, with the `playtest` skill's `ref-sxs.mjs`
-   (load `playtest` for how its `$SKILL` resolves):
-   `node $SKILL/scripts/ref-sxs.mjs --ref refs/ref-NN-x.png --game captures/still-NN.png --out captures/sxs-NN.png`
+4. **Side-by-sides** — per pair, with `vg asset ref-sxs`:
+   `vg asset ref-sxs --ref refs/ref-NN-x.png --game captures/still-NN.png --out captures/sxs-NN.png`
    writes `sxs-NN.png` + `sxs-NN-blur.png` (red strip = ref, green = game).
 
 Keep `captures/` out of `public/` and out of the deploy.

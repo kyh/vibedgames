@@ -1,3 +1,8 @@
+# `character-movement.ts`
+
+Copy this file into the project as `src/modules/character-movement.ts`, unchanged; `summary.md` says what it owns.
+
+```ts
 import { Vector3 } from "three";
 import { clamp, smoothingAlpha, smoothToward } from "./math";
 
@@ -284,3 +289,4 @@ export class CharacterController {
     };
   }
 }
+```

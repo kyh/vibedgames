@@ -13,7 +13,7 @@ vg generate status openai/gpt-image-2 <request_id> --result --download ./game-as
 ```
 
 - ~$1/board at `--quality high` on the platform runner, 60–90 s each. Boards run through `--provider codex` honour the matte less reliably (one probe came back white) — eyeball every board before packing.
-- **Pack**: slice uniform 256-px cells → BOX-reduce to 128 → 12×1 horizontal strip (`pack-spritesheet.mjs` from Recipe 5, or PIL `Image.BOX`); frames stay centred in a fixed cell.
+- **Pack**: slice uniform 256-px cells → BOX-reduce to 128 → 12×1 horizontal strip (`vg asset pack-spritesheet` from Recipe 5, or PIL `Image.BOX`); frames stay centred in a fixed cell.
 - **Directional art points RIGHT** (bolt, dagger fan, arrow) and is rotated at runtime toward the aim; move the origin onto the caster with an x-offset.
 - **Ground-anchored art needs a vertical offset** from the anchor point (a cloud above the target, a pillar or flames rising from it).
 - Register the strip + its prompt row in the `*-sources.json`; a target-anchored effect only plays if the sim emits its ability event (`vfx` skill, "Wiring FX to sim events").

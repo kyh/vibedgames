@@ -5,9 +5,7 @@ description: "Audit 2D game art on disk: validate an asset manifest against PNGs
 
 # Gamedev Assets
 
-Bundled `scripts/` keep a game's art pipeline consistent and debuggable. Run from repo root.
-
-Scripts are plain Node — `node <script.mjs>`. No Python, no `uv`, no `pip install`, and nothing to install beyond Node itself: each script imports a bundled, dependency-free `scripts/_lib/asset-tools.mjs`.
+`vg asset` commands keep a game's art pipeline consistent and debuggable. Run from repo root. No Python, no `uv`, nothing to install beyond `vg`.
 
 ## Asset Index Theory
 
@@ -100,16 +98,16 @@ Conventions that worked (Love2D / Rocky Roads; keep your own "what worked" notes
 
 Frames are `[column, row]` pairs, zero-based (`[0,0]` = first cell). Grid is `frameWidth × frameHeight`. Use explicit `frames` for sparse sheets; group sequences + timing under `animations`.
 
-Sparse also means **padding cells inside a row**: a non-square pack lays clips on a fixed-width sheet (8 wide: idle = cells 0–5, walk = 8–13, cells 6/7/14/15 blank), so a naive `start..end` range sweeps blank frames into the clip. Stop each range before the padding — `asset-sheet-probe.mjs --list` tells you where. And derive `frameWidth` from the **smallest** PNG width in the pack folder (`asset-sizes.mjs`), not the biggest: the widest file is usually a strip of several cells.
+Sparse also means **padding cells inside a row**: a non-square pack lays clips on a fixed-width sheet (8 wide: idle = cells 0–5, walk = 8–13, cells 6/7/14/15 blank), so a naive `start..end` range sweeps blank frames into the clip. Stop each range before the padding — `vg asset sheet-probe --list` tells you where. And derive `frameWidth` from the **smallest** PNG width in the pack folder (`vg asset sizes`), not the biggest: the widest file is usually a strip of several cells.
 
 ### Workflow: Building an Asset Index
 
-1. **Inventory** — `asset-sizes.mjs` for all PNG dimensions.
-2. **Probe sheets** — `asset-sheet-probe.mjs --frame WxH --list` for non-empty cells.
+1. **Inventory** — `vg asset sizes` for all PNG dimensions.
+2. **Probe sheets** — `vg asset sheet-probe --frame WxH --list` for non-empty cells.
 3. **Categorize** — background / tileset / static image / spritesheet.
 4. **Define animations** — frame sequences + fps for spritesheets.
 5. **Write manifest** — JSON (or Lua for Love2D).
-6. **Validate** — `asset-manifest-check.mjs` for manifest ↔ disk sync.
+6. **Validate** — `vg asset manifest-check` for manifest ↔ disk sync.
 
 ## Animation Normalization
 
@@ -128,7 +126,7 @@ If a character looks like it's **floating above its shadow** or stands at differ
 
 ## Tools
 
-### Manifest Coverage Check (`asset-manifest-check.mjs`)
+### Manifest Coverage Check (`vg asset manifest-check`)
 
 Verify every PNG on disk appears in the manifest and vice versa.
 
@@ -137,66 +135,57 @@ Verify every PNG on disk appears in the manifest and vice versa.
 Relative paths resolve through `meta.root`, in both Lua and JSON manifests.
 
 ```bash
-# This skill's directory. Claude Code substitutes CLAUDE_SKILL_DIR (project, global
-# or plugin install); other agents fall back to wherever `vg init` put it.
-SKILL="${CLAUDE_SKILL_DIR}"
-[ -d "$SKILL" ] || for d in .agents/skills .claude/skills ~/.agents/skills ~/.claude/skills; do
-  [ -d "$d/asset-pipeline" ] && SKILL=$d/asset-pipeline && break
-done
-```
-
-```bash
-node $SKILL/scripts/asset-manifest-check.mjs
-node $SKILL/scripts/asset-manifest-check.mjs --manifest path/to/assets_index.lua --root assets
-node $SKILL/scripts/asset-manifest-check.mjs --json tmp/coverage.json
-node $SKILL/scripts/asset-manifest-check.mjs --strict   # exit 1 on any mismatch
+vg asset manifest-check
+vg asset manifest-check --manifest path/to/assets_index.lua --root assets
+vg asset manifest-check --json tmp/coverage.json
+vg asset manifest-check --strict   # exit 1 on any mismatch
 ```
 
 Pass `--strict` from a script or CI: without it the command reports the
 mismatch and still exits 0, which reads as a pass.
 
-### Manifest Export (`asset-manifest-export-json.mjs`)
+### Manifest Export (`vg asset manifest-export-json`)
 
 Export `assets_index.lua` (Love2D-style) to a portable `assets_index.json`. By default it folds `meta.root` into every `path`, rewrites them relative to `--out`'s folder, and sets `meta.root` to `"."` — so the JSON works from wherever it lands. Write it next to the assets it describes if you want the result copyable/zippable; exporting to a `tmp/` sibling gives correct-but-`../`-prefixed paths. `--keep-paths` leaves the manifest's own paths and root untouched.
 
 ```bash
-node $SKILL/scripts/asset-manifest-export-json.mjs --manifest path/to/assets_index.lua --out path/to/assets_index.json
+vg asset manifest-export-json --manifest path/to/assets_index.lua --out path/to/assets_index.json
 ```
 
-### Sprite-Sheet Probe (`asset-sheet-probe.mjs`)
+### Sprite-Sheet Probe (`vg asset sheet-probe`)
 
 Find non-empty cells in a sheet grid. Essential for building `frames` arrays.
 
 ```bash
-node $SKILL/scripts/asset-sheet-probe.mjs image.png --frame 32x32
-node $SKILL/scripts/asset-sheet-probe.mjs folder/ --frame 16x16 --list --json tmp/probe.json
+vg asset sheet-probe image.png --frame 32x32
+vg asset sheet-probe folder/ --frame 16x16 --list --json tmp/probe.json
 ```
 
-### Sprite Baseline Audit/Fix (`asset-sprite-baseline.mjs`)
+### Sprite Baseline Audit/Fix (`vg asset sprite-baseline`)
 
 Audit visible alpha bounds inside a sheet grid and optionally write baseline-corrected copies. Use when a character floats above its shadow in one direction, a directional idle was made from an attack frame, AI sheets have inconsistent transparent padding under the feet, or engine origins are correct but visual foot placement differs. It's a runtime export guardrail — it verifies final PNG frames agree with engine sprite-origin/shadow assumptions, not animation quality.
 
 ```bash
 # Report per-frame alpha bounds, visible bottom pixel, required shift.
-node $SKILL/scripts/asset-sprite-baseline.mjs public/assets/kaede --frame 256x256 --json tmp/kaede-baselines.json
+vg asset sprite-baseline public/assets/kaede --frame 256x256 --json tmp/kaede-baselines.json
 
 # Write fixed copies whose visible feet land on y=255.
-node $SKILL/scripts/asset-sprite-baseline.mjs public/assets/kaede --frame 256x256 --target-bottom 255 --out-dir tmp/kaede-baseline-fixed
+vg asset sprite-baseline public/assets/kaede --frame 256x256 --target-bottom 255 --out-dir tmp/kaede-baseline-fixed
 
 # Also normalize horizontal center (for idle/standing sources).
-node $SKILL/scripts/asset-sprite-baseline.mjs public/assets/kaede/idle-n.png --frame 256x256 --target-bottom 255 --target-center-x 128 --out tmp/idle-n-fixed.png
+vg asset sprite-baseline public/assets/kaede/idle-n.png --frame 256x256 --target-bottom 255 --target-center-x 128 --out tmp/idle-n-fixed.png
 ```
 
-### PNG Dimension Listing (`asset-sizes.mjs`)
+### PNG Dimension Listing (`vg asset sizes`)
 
 ```bash
-node $SKILL/scripts/asset-sizes.mjs
-node $SKILL/scripts/asset-sizes.mjs --root assets/ --json tmp/sizes.json
+vg asset sizes
+vg asset sizes --root assets/ --json tmp/sizes.json
 ```
 
 Shrinking sheets for shipping: pixel art goes to **lossless** WebP (`cwebp -lossless -z 9`, or `sharp().webp({ lossless: true })`). Lossy WebP makes flat-colour sheets 51–85% _bigger_ than the PNG and blurs the pixel grid; lossless is the only mode that wins on both.
 
-### Tileset/Tilemap Exports and Editor (`asset-tilemap-editor.mjs`)
+### Tileset/Tilemap Exports and Editor (`vg asset tilemap-editor`)
 
 Manifest-driven checks that `tileWidth`/`tileHeight` grid math and `columns`/`rows` are what you think they are. A wrong `margin` or `spacing` is invisible in the manifest and shows up in-game as tiles sheared by a pixel — these exports make it obvious before that happens.
 
@@ -204,20 +193,20 @@ Start with the self-test map: it places every non-empty tile at its own coordina
 
 ```bash
 # Grid-overlay PNG for a tileset
-node $SKILL/scripts/asset-tilemap-editor.mjs \
+vg asset tilemap-editor \
   --manifest path/to/assets_index.json --tileset <tileset_name> \
   --export-tileset-grid tmp/tileset_grid.png --label-ids --scale 6 --trim
 
 # Self-test tilemap (all non-empty tiles in-place) and render it
-node $SKILL/scripts/asset-tilemap-editor.mjs \
+vg asset tilemap-editor \
   --manifest path/to/assets_index.json --tileset <tileset_name> \
   --make-selftest-map tmp/selftest.json
-node $SKILL/scripts/asset-tilemap-editor.mjs \
+vg asset tilemap-editor \
   --manifest path/to/assets_index.json --map tmp/selftest.json \
   --export-map-render tmp/selftest.png --scale 6 --trim
 
 # Background color + fill rectangles behind tiles (concept mockups)
-node $SKILL/scripts/asset-tilemap-editor.mjs \
+vg asset tilemap-editor \
   --manifest path/to/assets_index.json --map tmp/selftest.json \
   --export-map-render tmp/selftest_bg.png --scale 6 --bg '#77cfd8' --fill-rect '0,40,24,6,#12a7d5'
 ```
@@ -231,7 +220,7 @@ WASD moves the palette selection, `[`/`]` switch tileset, `+`/`-` zoom, `G`
 toggles the grid, `Ctrl-S`/`F5` saves and `Ctrl-L`/`F9` reloads.
 
 ```bash
-node $SKILL/scripts/asset-tilemap-editor.mjs \
+vg asset tilemap-editor \
   --manifest path/to/assets_index.json --map maps/level1.json --edit
 ```
 

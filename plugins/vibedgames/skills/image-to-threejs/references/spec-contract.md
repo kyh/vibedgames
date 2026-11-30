@@ -121,7 +121,7 @@ pulled is unverified.
 There is **no recipe-propagation script** (do not look for `propagate_recipes.py`
 — it doesn't exist): after extracting one `colorMaterialRecipe` per material,
 propagation is a hand edit of the spec's same-material components. Likewise
-`runtime/scripts/export_mesh_geometry.mjs`, which upstream's docs cite for
+`vg asset export-mesh-geometry`, which upstream's docs cite for
 `meshes.json`, is not in the repo — `render_model.py --export-meshes` is the
 exporter.
 
@@ -205,7 +205,7 @@ Trap: `render_model.py` frames with a fixed 1.25× margin, so a frame-filling
 product-shot reference **guarantees failure** regardless of model quality.
 Before running the diagnostic:
 
-1. Align framing with the skill's `scripts/align_framing.py align` — it crops
+1. Align framing with the skill's `vg asset align-framing align` — it crops
    the render to the reference's fill/centring using the gate's own masker and
    records the crop math in a sidecar. Soft JPEG gradients can defeat the
    masker; it refuses and asks for `--ref-bbox` (eyeball the bounds via its

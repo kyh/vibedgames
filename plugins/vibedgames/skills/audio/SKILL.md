@@ -89,7 +89,7 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
   both animation and audio read. Multi-beat effects (charge, launch, impact,
   tail) fire their cues from the effect's own clock, never `setTimeout`, and
   fire nothing on a pause, reset or scrub (`crossedCues` in
-  `threejs/modules/vfx.ts`; `vfx` → `references/threejs.md` §10).
+  `threejs/modules/vfx.md`; `vfx` → `references/threejs.md` §10).
 
 ## Files
 

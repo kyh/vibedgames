@@ -30,7 +30,7 @@ richer.
   beats, a shape family per effect instead of spinning rings, soft particles
   from a depth prepass, NaN-safe shaders under bloom, camera-facing strips
   and lightning, one screen-space shockwave pass, budgets and tiers. Helpers
-  in `threejs/modules/vfx.ts`; weapon trails in
+  in `threejs/modules/vfx.md`; weapon trails in
   `threejs/references/game-patterns.md` → "Weapon trails". The recipe book
   below is Phaser-flavoured; its numbers carry over.
 

@@ -1,3 +1,8 @@
+# `math.ts`
+
+Copy this file into the project as `src/modules/math.ts`, unchanged; `summary.md` says what it owns.
+
+```ts
 export const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
@@ -70,3 +75,4 @@ export class Random {
     return items[Math.floor(this.next() * items.length)];
   }
 }
+```

@@ -1,3 +1,8 @@
+# `kinematic-resolver.ts`
+
+Copy this file into the project as `src/modules/kinematic-resolver.ts`, unchanged; `summary.md` says what it owns.
+
+```ts
 import { Vector3 } from "three";
 import type RAPIER from "@dimforge/rapier3d-compat";
 
@@ -395,3 +400,4 @@ export class KinematicResolver {
     this.world.propagateModifiedBodyPositionsToColliders();
   }
 }
+```
