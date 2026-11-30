@@ -78,7 +78,7 @@ test("a replay opens just before the blow, slows through it and stops where the 
     });
   }
 
-  const reel = cutReel(tape, 4, "p2");
+  const reel = cutReel(tape, { by: "p2", fellAt: 4.5, hitAt: 4 });
   assert.ok(reel);
   assert.ok(Math.abs(reel.from - (4 - REEL_LEAD)) < FRAME * 2, `opens at ${reel.from}`);
   assert.equal(reel.by, "p2");
@@ -93,16 +93,18 @@ test("a replay opens just before the blow, slows through it and stops where the 
 
 test("a replay is never longer than its cap, and a hold stops it dead", () => {
   const tape = taped(6);
-  const reel = cutReel(tape, 1.5, "");
+  const reel = cutReel(tape, { by: "", fellAt: 5.2, hitAt: 1.5 });
   assert.ok(reel);
   assert.ok(reel.to - reel.from <= REEL_MOST + FRAME, `${reel.to - reel.from}s of tape`);
+  assert.ok(Math.abs(reel.focus - 5.2) < 1e-9, `a blow too old to show: the fall at ${reel.focus}`);
+  assert.ok(Math.abs(reel.from - (5.2 - REEL_LEAD)) < FRAME * 2);
   reel.hold = 0.1;
   const before = reel.at;
   assert.equal(wind(reel, 0.05), 0);
   assert.equal(reel.at, before);
   wind(reel, 0.05);
   assert.ok(wind(reel, 0.05) > 0);
-  assert.equal(cutReel(taped(0.3), 0.1, ""), null);
+  assert.equal(cutReel(taped(0.3), { by: "", fellAt: 0.2, hitAt: 0.1 }), null);
 });
 
 test("between two frames a replay eases every car, the short way round", () => {
@@ -110,7 +112,7 @@ test("between two frames a replay eases every car, the short way round", () => {
   const near = Math.PI - 0.2;
   tape.record({ cars: [carAt("p1", 0, near)], cubes: [], seconds: 0, shots: [], t: 0 });
   tape.record({ cars: [carAt("p1", 10, -near)], cubes: [], seconds: 1, shots: [], t: 1 });
-  const reel = cutReel(tape, 0.5, "");
+  const reel = cutReel(tape, { by: "", fellAt: 0.9, hitAt: 0.5 });
   assert.ok(reel);
   reel.at = 0.5;
   const frame = reelFrame(reel);

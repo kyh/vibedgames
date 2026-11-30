@@ -490,6 +490,16 @@ export class Effects {
     }
   }
 
+  /** Take down everything still going: a cut to another moment starts clean. */
+  clear() {
+    this.sparks.clear();
+    this.debris.clear();
+    this.flashes.length = 0;
+    this.bolts.length = 0;
+    this.shake = 0;
+    this.hitstop = 0;
+  }
+
   /** Advance and draw everything still going. `floor` says where there is board to land on. */
   draw(dt: number, floor: (x: number, z: number) => boolean) {
     this.debris.update(dt, floor);

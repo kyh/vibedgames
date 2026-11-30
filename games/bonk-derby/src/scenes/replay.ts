@@ -28,6 +28,8 @@ interface Cue {
 
 /** Seconds of play the tape holds. */
 export const TAPE_SECONDS = 6;
+/** Frames a second the tape keeps: playback eases between them. */
+export const TAPE_HZ = 30;
 
 /** A replay opens this long before the blow it is about and runs no longer than the second number. */
 export const REEL_LEAD = 0.9;
@@ -69,6 +71,11 @@ export class Tape {
     this.cues.push({ run, t });
   }
 
+  /** When the last frame was taken, or a time long gone if there is none. */
+  get last() {
+    return this.frames.at(-1)?.t ?? Number.NEGATIVE_INFINITY;
+  }
+
   clear() {
     this.frames.length = 0;
     this.cues.length = 0;
@@ -94,15 +101,19 @@ export interface Reel {
   by: string;
 }
 
+/** What a replay is about: the last blow the car took, when it went over the edge, and who gets the credit. */
+export interface Fall {
+  hitAt: number;
+  fellAt: number;
+  by: string;
+}
+
 /**
- * The replay of a knock-off: the tape from just before the blow at `hitAt` to
- * its end. Null if the tape is too short to be worth showing.
+ * The replay of a knock-off: the tape from just before the blow that did it to
+ * its end, or from just before the car went over if no blow is recent enough to
+ * show. Null if the tape is too short to be worth showing.
  */
-export const cutReel: (tape: Tape, hitAt: number, by: string) => Reel | null = (
-  tape,
-  hitAt,
-  by,
-) => {
+export const cutReel: (tape: Tape, fall: Fall) => Reel | null = (tape, fall) => {
   const frames = [...tape.frames];
   const [first] = frames;
   const last = frames.at(-1);
@@ -111,14 +122,16 @@ export const cutReel: (tape: Tape, hitAt: number, by: string) => Reel | null = (
     return null;
   }
 
-  const told = hitAt > first.t && hitAt < last.t;
-  const focus = told ? hitAt : Math.max(first.t, last.t - REEL_MOST + REEL_LEAD);
-  const from = Math.max(first.t, focus - REEL_LEAD, last.t - REEL_MOST);
+  const earliest = Math.max(first.t, last.t - REEL_MOST);
+  const shown = (t: number) => t >= earliest && t < last.t;
+  const fellAt = shown(fall.fellAt) ? fall.fellAt : last.t - LEAST;
+  const focus = shown(fall.hitAt) ? fall.hitAt : fellAt;
+  const from = Math.max(earliest, focus - REEL_LEAD);
   const cues = tape.cues.filter((cue) => cue.t >= from);
 
   return {
     at: from,
-    by,
+    by: fall.by,
     cues,
     focus: Math.max(focus, from),
     frame: Math.max(

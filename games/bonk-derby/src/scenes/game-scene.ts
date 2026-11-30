@@ -102,7 +102,7 @@ import { grant, reward, stepField } from "../sim/step";
 import { headingQuat } from "../sim/vehicle";
 import { Effects } from "./effects";
 import type { Impact } from "./effects";
-import { Tape, cutReel, reelFrame, wind } from "./replay";
+import { TAPE_HZ, Tape, cutReel, reelFrame, wind } from "./replay";
 import type { Reel, TapeCar } from "./replay";
 
 type Who = "me" | "bot" | "human";
@@ -459,7 +459,9 @@ export class GameScene {
   private reel: Reel | null = null;
   private reelDue = -1;
   private reelT = 0;
+  private reelCut = false;
   private hitAt = -1;
+  private edgeAt = -1;
   private skipped = false;
 
   constructor(
@@ -1894,7 +1896,10 @@ export class GameScene {
       }
     }
 
-    this.shrinkFx(shrink);
+    if (!this.reel) {
+      this.shrinkFx(shrink);
+    }
+
     const pace = this.reel ? this.screen(this.reel, dt) : this.stageLive(dt, seconds);
     this.updateCamera(dt);
     this.showroom(dt);
@@ -2171,6 +2176,7 @@ export class GameScene {
     const near = () => mine || fx.hears(x, z);
 
     if (to === "fall") {
+      this.edgeAt = mine ? this.clock : this.edgeAt;
       this.cue(() => {
         if (near()) {
           sfx.fall(mine);
@@ -2258,7 +2264,10 @@ export class GameScene {
       return;
     }
 
-    this.tape.cue(this.clock, run);
+    if (this.started && this.state.phase === "play") {
+      this.tape.cue(this.clock, run);
+    }
+
     run();
   }
 
@@ -2288,7 +2297,7 @@ export class GameScene {
   }
 
   private startReplay(by: string) {
-    const reel = cutReel(this.tape, this.hitAt, by);
+    const reel = cutReel(this.tape, { by, fellAt: this.edgeAt, hitAt: this.hitAt });
     this.reelDue = -1;
     this.skipped = false;
 
@@ -2301,7 +2310,8 @@ export class GameScene {
     const foe = this.racers.get(by);
     this.reel = reel;
     this.reelT = 0;
-    this.fx.shake = 0;
+    this.reelCut = true;
+    this.fx.clear();
     this.hud.showReplay(true, foe ? `${foe.name} KNOCKED YOU OFF` : "YOU FELL OFF", foe?.css ?? "");
     sfx.rewind();
   }
@@ -2315,6 +2325,7 @@ export class GameScene {
 
     if (this.reel) {
       this.tape.clear();
+      this.fx.clear();
       this.hud.showReplay(false);
       sfx.resume();
     }
@@ -2326,7 +2337,9 @@ export class GameScene {
   }
 
   private record(seconds: number) {
-    if (!this.started || this.state.phase !== "play") {
+    const due = this.clock - this.tape.last >= 1 / TAPE_HZ - 1e-4;
+
+    if (!this.started || this.state.phase !== "play" || !due) {
       return;
     }
 
@@ -2366,6 +2379,7 @@ export class GameScene {
     const shrink = shrinkAt(seconds * 1000);
     this.board.drawEnds(stage, shrink.drop, false);
     this.props.draw(stage, this.lights, seconds, this.clock, step, shrink.drop);
+    this.pistonFx(seconds, step, shrink.late);
 
     for (const car of frame.cars) {
       this.drawTaped(car, step, shrink.late);
@@ -2421,7 +2435,8 @@ export class GameScene {
     const lean = foe && reel.at < reel.focus ? REEL_LEAN : 0;
     const x = mine.x + ((foe?.x ?? mine.x) - mine.x) * lean;
     const z = mine.z + ((foe?.z ?? mine.z) - mine.z) * lean;
-    const ease = reel.at <= reel.from ? 1 : Math.min(1, dt * REEL_EASE);
+    const ease = this.reelCut ? 1 : Math.min(1, dt * REEL_EASE);
+    this.reelCut = false;
     aim.set(aim.x + (x - aim.x) * ease, 0, aim.z + (z - aim.z) * ease);
     this.fx.listen(aim.x, aim.z);
   }
