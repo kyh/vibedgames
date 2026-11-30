@@ -1,0 +1,75 @@
+---
+name: practices-tooling
+description: How this repo does Tooling and the public docs each convention follows (pnpm, Turborepo, TypeScript and tsconfig, Node as the script runner, oxlint, knip, GitHub Actions and agent instruction files). Use before changing package.json scripts, pnpm-workspace.yaml, turbo.json, a tsconfig, the lint config, knip.json, a workflow, the Claude settings or AGENTS.md, so the change follows the current upstream guide.
+---
+
+# Tooling practices
+
+How this repo does it, and the public guide each choice follows. Each row is a convention, where it lives, and the upstream page that documents it.
+
+- **Read the linked page before you build.** The link is the source of truth, not the row. If upstream has moved on, follow upstream and update the row.
+- **Change the row with the code.** Adopting, dropping or changing a convention changes its row in the same commit.
+- **No row without a link.** Where upstream is silent, the row says what the choice rests on instead.
+
+## pnpm
+
+| Practice                                                                                                                                                                                              | Where                 | Upstream                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| The default catalog holds the toolchain and framework versions the workspaces share (React, Vite, TanStack, oRPC, TypeScript, zod, `cf`, `wrangler`). `catalogPrune` drops an entry no manifest uses. | `pnpm-workspace.yaml` | [Settings: catalogPrune](https://pnpm.io/settings/other#catalogprune)                                                   |
+| Releases wait 24 hours. The age is set explicitly, which makes it strict: pnpm fails rather than fall back to a too-new version.                                                                      | `pnpm-workspace.yaml` | [Settings: minimumReleaseAgeStrict](https://pnpm.io/settings/dependency-resolution#minimumreleaseagestrict)             |
+| An exception is an exact version under `minimumReleaseAgeExclude`. `minimumReleaseAgeExcludePrune` removes it once the lockfile no longer resolves it.                                                | `pnpm-workspace.yaml` | [Settings: minimumReleaseAgeExcludePrune](https://pnpm.io/settings/dependency-resolution#minimumreleaseageexcludeprune) |
+| A dependency `pnpm update` must leave alone is listed under `update.ignoreDeps`, with the reason beside it (`miniflare`, `better-auth`). `updateConfig.ignoreDependencies` is the deprecated name.    | `pnpm-workspace.yaml` | [Settings: update.ignoreDeps](https://pnpm.io/settings/dependency-resolution)                                           |
+
+## Turborepo
+
+| Practice                                                                                                                                                                                                | Where                                                     | Upstream                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
+| A task is a package script of the same name, and the root config declares only tasks some package implements. `dev` and `studio` are persistent and uncached; `pnpm dev` runs them under `turbo watch`. | `turbo.json`, root `package.json`                         | [Configuration](https://turborepo.dev/docs/reference/configuration) |
+| `$schema` points at `turborepo.dev`, in the root file and each package's.                                                                                                                               | `turbo.json`, `apps/web/turbo.json`, `games/*/turbo.json` | [Configuration](https://turborepo.dev/docs/reference/configuration) |
+
+## TypeScript
+
+| Practice                                                                    | Where                                              | Upstream                                                    |
+| --------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------- |
+| The editor runs the TypeScript 7 native language server from the workspace. | `.vscode/settings.json`, `.vscode/extensions.json` | [typescript-go](https://github.com/microsoft/typescript-go) |
+
+## Node as the TypeScript runner
+
+| Practice                                                                                                                                                                                                                                                                                                                | Where                                                       | Upstream                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `engines.node` and `devEngines.runtime` name one major, `26.x`; CI installs the same major. Workers Builds does not read `engines`: it takes the major from `.node-version`.                                                                                                                                            | `package.json`, `.node-version`, `.github/workflows/*.yml`  | [Workers Builds: build image](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/) |
+| pnpm installs that Node itself and runs scripts on it, so a machine's default Node doesn't matter: `devEngines.runtime` names it with `onFail: "warn"` (npm reads the field too, and would refuse to run), and `runtimeOnFail: download` makes pnpm fetch it.                                                           | `package.json`, `pnpm-workspace.yaml`                       | [package.json: devEngines.runtime](https://pnpm.io/package_json#devenginesruntime)                 |
+| Root scripts and the scripts and tests of `packages/contract` and `packages/db` run on plain `node`; type stripping is on by default and stable since Node 24.12. No loader or build step.                                                                                                                              | root `package.json`, `packages/{contract,db}/package.json`  | [Node.js: TypeScript](https://nodejs.org/api/typescript.html)                                      |
+| Those workspaces extend `@kyh/tsconfig/node.json`: the tsconfig Node's guide recommends (`NodeNext`, `rewriteRelativeImportExtensions`, `erasableSyntaxOnly`, `verbatimModuleSyntax`). Relative imports carry `.ts`; a program that pulls their source in (web, cli, service, games) sets `allowImportingTsExtensions`. | `tsconfig.json` at the root and in `packages/{contract,db}` | [Node.js: TypeScript](https://nodejs.org/api/typescript.html)                                      |
+| `tsx` stays where Node cannot load the source as written: extensionless relative imports (service, cli, asset-tools, embed, smoke, the published packages), `@/` aliases and `.tsx` (web, factory). Each workspace that runs `tsx` lists it.                                                                            | those workspaces' `package.json`                            | [Node.js: TypeScript](https://nodejs.org/api/typescript.html)                                      |
+
+## oxlint
+
+| Practice                                                                                                                                                           | Where              | Upstream                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------- |
+| Strictness lives in config `options` (`denyWarnings`, `reportUnusedDisableDirectives`, `typeAware`), so the CLI, `lint:fix`, the editor and the agent hooks agree. | `oxlint.config.ts` | [Config file reference](https://oxc.rs/docs/guide/usage/linter/config-file-reference.html)              |
+| Package walls are `no-restricted-imports` overrides per directory.                                                                                                 | `oxlint.config.ts` | [no-restricted-imports](https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-imports.html) |
+| Relative imports carry their extension where Node runs the source (`import/extensions`, type imports included).                                                    | `oxlint.config.ts` | [import/extensions](https://oxc.rs/docs/guide/usage/linter/rules/import/extensions.html)                |
+
+## knip
+
+| Practice                                                                                                                                                                                                                                           | Where                                                        | Upstream                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `pnpm knip` is a gate in `verify` and CI: an unused file or dependency, an unlisted one, or a binary nothing provides fails it. It covers the platform workspaces; `games/*` and `plugins/**` are outside it. Unused exports are excluded for now. | `knip.json`, root `package.json`, `.github/workflows/ci.yml` | [knip: getting started](https://knip.dev/overview/getting-started) |
+
+## GitHub Actions
+
+| Practice                                                                                                                                 | Where                     | Upstream                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------- |
+| Every workflow runs with a read-only token (`permissions: contents: read`).                                                              | `.github/workflows/*.yml` | [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) |
+| Actions are pinned to a full commit SHA, with the version in a comment.                                                                  | `.github/workflows/*.yml` | [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) |
+| Checkout does not persist credentials. The one exception is the mirror checkout in `sync-plugins.yml`, which pushes with its deploy key. | `.github/workflows/*.yml` | [actions/checkout](https://github.com/actions/checkout)                                  |
+
+## Agent instructions
+
+| Practice                                                                                                                                                                                                                                                                                                                   | Where                         | Upstream                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------- |
+| `AGENTS.md` is the only instruction file at the root. There is no `CLAUDE.md`: Claude Code reads `AGENTS.md` natively, and ignores it when a `CLAUDE.md` exists.                                                                                                                                                           | `AGENTS.md`                   | [Claude Code: memory](https://code.claude.com/docs/en/memory)                         |
+| A workspace with rules of its own carries a nested `AGENTS.md`, loaded when an agent reads a file there.                                                                                                                                                                                                                   | `games/crazy-waymo/AGENTS.md` | [Claude Code: memory](https://code.claude.com/docs/en/memory)                         |
+| Agents are denied the commands that write to production. A `Bash` deny rule matches the whole command text, so `*push-remote*`, `*--remote*` and the deploy commands are refused whatever wraps them. A deny rule covers the usual invocation and is not a security boundary, so each script also waits for a typed `yes`. | `.claude/settings.json`       | [Claude Code: permissions](https://code.claude.com/docs/en/permissions)               |
+| `.claude/settings.json` holds documented keys only; standing instructions live in `AGENTS.md`.                                                                                                                                                                                                                             | `.claude/settings.json`       | [Claude Code: settings reference](https://code.claude.com/docs/en/settings-reference) |
