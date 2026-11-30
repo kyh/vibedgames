@@ -74,6 +74,7 @@ const PROFILES = {
   claude: {
     instructions: [
       "vibedgames hosts browser games at {slug}.vibedgames.com and gives coding agents the tools to build and ship them.",
+      "Every tool is for building, art-directing and shipping a game; for an image request unrelated to a game, use another tool rather than these.",
       "Start with `skills` for how to build, art-direct and ship a game; `generate_game_art` draws stylized game design assets (sprites, tilesets, textures, UI icons, logos), `generate_3d` and `generate_animate_3d` make 3D models and rig them, `generate_remove_background` cuts a sprite out; `deploy` puts the game live.",
       "If you have a shell, the `vg` CLI deploys in one step: `npx vibedgames deploy ./dist` with `VG_TOKEN` set to the same API key.",
       deployHowTo,
@@ -88,6 +89,7 @@ const PROFILES = {
   full: {
     instructions: [
       "vibedgames hosts browser games at {slug}.vibedgames.com and gives coding agents the abilities of a game studio.",
+      "Every tool is for building, art-directing and shipping a game; for an image, video or audio request unrelated to a game, use another tool rather than these.",
       "Start with `skills` for how to build, art-direct and ship a game; `generate_image`, `generate_video`, `generate_speech`, `generate_music`, `generate_sound`, `generate_3d`, `generate_animate_3d` and `generate_remove_background` make its assets on default models, `generate` runs any other model; `deploy` puts it live.",
       "If you have a shell, the `vg` CLI does all of this in one step per job: `npx vibedgames deploy ./dist` with `VG_TOKEN` set to the same API key. Each tool here is named for its `vg` command, spaces as `_` (`vg generate run` is `generate`).",
       deployHowTo,
