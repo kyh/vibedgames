@@ -771,6 +771,7 @@ export const takeHit = (car: Car, hit: Hit) => {
 
   const blow = hit.how !== "ram" && hit.how !== "land";
   const link = blow ? car.chain : 0;
+  car.reelBy = hit.how === "ram" ? "" : car.reelBy;
 
   if (blow) {
     Object.assign(car, {

@@ -61,6 +61,9 @@ const TILT_SETTLED = 0.12;
 const LANDS_EARLY = 0.06;
 const SETTLE_SECONDS = 0.5;
 const SETTLE_RATE = 10;
+const RIDES_ABOVE = 0.5;
+const SLIDE_OFF = 45;
+const SLIDE_SPEED = 6;
 
 /** What a car is built to do: the numbers a kind, a turbo or a giant change. */
 export interface Tune {
@@ -389,6 +392,7 @@ export class Vehicle {
     this.turnWheels(dt, now);
     this.power(now, controls);
     this.steady(dt, now, controls);
+    this.slideOff(dt, now.forward);
     this.shedWalls();
     this.controller.updateVehicle(dt);
     this.trim(dt, now, controls);
@@ -687,7 +691,8 @@ export class Vehicle {
     const sign = brake > PEDAL_LEAST ? -1 : 1;
     const still = Math.hypot(v.x, v.y, v.z) < 1.2;
     const beached = grounded === 0 && still;
-    const hung = pedal && still && grounded > 0 && (grounded < 4 || this.bellied());
+    const perched = still && grounded > 0 && grounded < 3;
+    const hung = perched || (pedal && still && grounded > 0 && (grounded < 4 || this.bellied()));
 
     if (this.hopT > 0) {
       this.hopT -= dt;
@@ -747,6 +752,60 @@ export class Vehicle {
     });
 
     return against;
+  }
+
+  private carUnder() {
+    const { body, collider, controller, world } = this;
+    const { y } = body.translation();
+    let under: RigidBody | null = null;
+
+    for (let i = 0; i < 4; i += 1) {
+      const ground = controller.wheelIsInContact(i) ? controller.wheelGroundObject(i) : null;
+      const parent = ground?.parent();
+
+      if (parent?.isDynamic() === true) {
+        under = parent;
+      }
+    }
+
+    world.contactPairsWith(collider, (other) => {
+      const parent = other.parent();
+
+      if (parent?.isDynamic() === true && parent.translation().y < y - RIDES_ABOVE) {
+        world.contactPair(collider, other, (manifold) => {
+          under = manifold.numContacts() > 0 ? parent : under;
+        });
+      }
+    });
+
+    return under;
+  }
+
+  // WARNING: a car that comes down on another must slide off it, or the car below carries it about with no wheel on the floor.
+  private slideOff(dt: number, forward: Vec) {
+    const under = this.carUnder();
+
+    if (!under) {
+      return;
+    }
+
+    const { body } = this;
+    const at = body.translation();
+    const below = under.translation();
+    const dx = at.x - below.x;
+    const dz = at.z - below.z;
+    const gap = Math.hypot(dx, dz);
+    const flat = Math.hypot(forward.x, forward.z) || 1;
+    const x = gap > 0.1 ? dx / gap : forward.x / flat;
+    const z = gap > 0.1 ? dz / gap : forward.z / flat;
+    const v = body.linvel();
+    const carried = under.linvel();
+    const leaving = (v.x - carried.x) * x + (v.z - carried.z) * z;
+
+    if (leaving < SLIDE_SPEED) {
+      const push = body.mass() * SLIDE_OFF * dt;
+      body.applyImpulse({ x: x * push, y: 0, z: z * push }, true);
+    }
   }
 
   private touching() {

@@ -824,6 +824,35 @@ test("a juggle is forgotten once the car has had its wheels down for a second si
   closeField(field);
 });
 
+test("a car that comes down on another slides off it, and is not carried", () => {
+  const field = makeField(OPEN);
+  const below = place(field, "p1", 0, 0, 0);
+  const rider = place(field, "p2", 0.2, 0.1, 1);
+  Object.assign(rider, { warp: true, y: 1.6 });
+  let rode = 0;
+
+  for (let t = 0; t < 2; t += STEP) {
+    run(field, STEP, { p1: AHEAD });
+    rode += rider.wheels > rider.floor || (rider.y > 0.5 && rider.wheels === 0) ? STEP : 0;
+  }
+
+  assert.ok(rode < 0.6, `rode for ${rode} s`);
+  assert.equal(rider.floor, 4, "down on the floor");
+  assert.ok(Math.hypot(rider.x - below.x, rider.z - below.z) > 3, "left behind");
+  closeField(field);
+});
+
+test("a bump from a car takes the rebound from whoever threw it", () => {
+  const { field, target } = duel();
+  deliver(field, target, { ...punchFrom("p1", 3), id: "p1:0:1" });
+  assert.equal(target.reelBy, "p1");
+  run(field, HIT_LOCK_SAME + 0.1);
+  deliver(field, target, { ...punchFrom("p8", 2), how: "ram", id: "p8:0:1" });
+  assert.equal(target.reelBy, "");
+  assert.equal(target.chain, 1);
+  closeField(field);
+});
+
 test("two bumpers that meet head on bounce off, and nobody is thrown", () => {
   const field = makeField(OPEN);
   const left = place(field, "p1", 0, 0, 0);
@@ -1099,21 +1128,19 @@ test("a boosted car rams; a car at its own speed only shoves", () => {
   closeField(slow);
 });
 
-test("a car that comes down on another sits on its roof, and drives off", () => {
+test("two cars in one place come apart on their own: nobody is fired into the air or left on a roof", () => {
   const field = makeField(OPEN);
   const one = place(field, "p1", 4, 4, 0);
   const two = place(field, "p2", 4.4, 4, 0);
   let top = 0;
 
-  for (let t = 0; t < 1; t += STEP) {
+  for (let t = 0; t < 2; t += STEP) {
     run(field, STEP);
     top = Math.max(top, one.y, two.y);
   }
 
   assert.ok(top < 2.5, `nobody is fired into the air: ${top}`);
-  assert.ok(Math.abs(one.y - two.y) > 0.4, "one is on top of the other, not inside it");
-  assert.ok(Math.hypot(one.x - 4, one.z - 4) < 3 && Math.hypot(two.x - 4, two.z - 4) < 3);
-  run(field, 1.5, { p2: AHEAD });
+  assert.ok(Math.hypot(one.x - 4, one.z - 4) < 8 && Math.hypot(two.x - 4, two.z - 4) < 8);
   assert.ok(Math.hypot(one.x - two.x, one.z - two.z) > carRadius(one) * 2, "apart");
   assert.ok(one.y < 0.2 && two.y < 0.2, "and both on the floor");
   closeField(field);
