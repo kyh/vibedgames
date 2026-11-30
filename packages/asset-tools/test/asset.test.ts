@@ -432,15 +432,14 @@ test("an option that takes a value still consumes it", () => {
   assert.deepEqual(args.positionals, ["in.png"]);
 });
 
-test("-h prints the script's own docblock and exits 0", () => {
+test("-h and --help list the declared options and exit 0", () => {
   const dir = workspace();
   const entry = path.join(dir, "helped.ts");
   const argsModule = path.join(import.meta.dirname, "..", "src", "args.ts");
   writeFileSync(
     entry,
-    `#!/usr/bin/env node\n/**\n * helped — a one-line summary.\n *\n * Usage:\n *   node helped.ts <in>\n */\n` +
-      `import { parseArgs } from ${JSON.stringify(argsModule)};\n` +
-      `parseArgs(process.argv.slice(2), { values: ["out"] });\n` +
+    `import { parseArgs } from ${JSON.stringify(argsModule)};\n` +
+      `parseArgs(process.argv.slice(2), { booleans: ["pretty"], values: ["out"] });\n` +
       `process.stdout.write("RAN BODY");\n`,
   );
 
@@ -450,8 +449,8 @@ test("-h prints the script's own docblock and exits 0", () => {
     });
 
     assert.equal(run.status, 0, `${flag} should exit 0: ${run.stderr}`);
-    assert.match(run.stdout, /helped — a one-line summary\./u);
-    assert.match(run.stdout, /Usage:/u);
+    assert.match(run.stdout, /--out <value>/u);
+    assert.match(run.stdout, /--pretty\n/u);
     assert.doesNotMatch(run.stdout, /RAN BODY/u);
   }
 });

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 export interface Args {
   positionals: string[];
   /** Every `--key` seen, in order, so repeatable options keep their sequence. */
@@ -30,34 +28,6 @@ export interface ParseOptions {
   values?: readonly string[];
 }
 
-const headerDoc = (entry: string | undefined) => {
-  if (entry === undefined || entry === "") {
-    return null;
-  }
-
-  let source: string;
-
-  try {
-    source = readFileSync(entry, "utf-8");
-  } catch {
-    return null;
-  }
-
-  const doc = /^(?:#![^\n]*\n)?\/\*\*(?<doc>[\s\S]*?)\*\//u.exec(source)?.groups?.doc;
-
-  if (doc === undefined) {
-    return null;
-  }
-
-  const text = doc
-    .split("\n")
-    .map((line) => line.replace(/^\s*\* ?/u, ""))
-    .join("\n")
-    .trim();
-
-  return text.length > 0 ? text : null;
-};
-
 /** Exit with a message on stderr and a non-zero status, like `SystemExit`. */
 export const fail = (message: string): never => {
   process.stderr.write(`${message}\n`);
@@ -82,6 +52,14 @@ const declaredOptions = (options: ParseOptions) => {
 
   return { booleans, known, strict };
 };
+
+const optionsHelp = (options: ParseOptions) =>
+  [
+    "options:",
+    ...(options.values ?? []).map((name) => `  --${name} <value>`),
+    ...(options.booleans ?? []).map((name) => `  --${name}`),
+    "  -h, --help",
+  ].join("\n");
 
 const isValueToken = (token: string | undefined): token is string =>
   token !== undefined && !token.startsWith("--");
@@ -164,8 +142,7 @@ export const parseArgs = (argv: string[], options: ParseOptions = {}) => {
   }
 
   if (parsed.has("help")) {
-    const help = headerDoc(process.argv[1]);
-    process.stdout.write(`${help ?? "No help available."}\n`);
+    process.stdout.write(`${optionsHelp(options)}\n`);
     process.exit(0);
   }
 

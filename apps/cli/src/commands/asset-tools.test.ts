@@ -101,3 +101,19 @@ test("every asset tool loads and reports a usage error, not a crash", (t) => {
 
   assert.deepEqual(offenders, []);
 });
+
+test("vg asset <tool> --help names the tool and lists its options", () => {
+  const cli = path.join(import.meta.dirname, "..", "index.ts");
+
+  const help = spawnSync(
+    process.execPath,
+    ["--import", "tsx", cli, "asset", "pack-spritesheet", "--help"],
+    {
+      encoding: "utf-8",
+    },
+  );
+
+  assert.equal(help.status, 0, help.stderr);
+  assert.ok(help.stdout.startsWith(ASSET_TOOLS["pack-spritesheet"].description));
+  assert.match(help.stdout, /--input-dir <value>/u);
+});
