@@ -1,6 +1,7 @@
 import type { Arena } from "./arena";
-import { BLOCKED, carRadius, clash, canHit, takeHit, wouldClash } from "./car";
+import { BLOCKED, carRadius, clash, canHit, takeHit, thrown, wouldClash } from "./car";
 import type { Car, Hit } from "./car";
+import { CAR_KINDS, KINDS } from "./kinds";
 import { Physics } from "./physics";
 import type { Shot } from "./shots";
 import type { SpecialKind } from "./specials";
@@ -21,6 +22,8 @@ export interface Ghost {
   /** Its weight in the world, and its size against an ordinary car. */
   mass: number;
   scale: number;
+  /** Still under a blow: in the air, or sliding with no wheel. */
+  thrown: boolean;
   /** On the board and able to be hit. */
   alive: boolean;
   /** In the way of the cars simulated here: off while a blow on it is only guessed at. */
@@ -46,6 +49,7 @@ export type FieldEvent =
   | { kind: "reach"; key: string; cube: number }
   | { kind: "use"; key: string; special: SpecialKind }
   | { kind: "slip"; key: string }
+  | { kind: "rebound"; key: string; by: string; x: number; z: number; paid: boolean }
   | { kind: "pop"; shot: Shot; burst: boolean };
 
 export interface Field {
@@ -110,6 +114,7 @@ export interface Body {
   pvx: number;
   pvz: number;
   radius: number;
+  thrown: boolean;
   alive: boolean;
   safe: boolean;
   car: Car | null;
@@ -127,6 +132,7 @@ export const bodies = (field: Field) => {
       pvz: car.pvz,
       radius: carRadius(car),
       safe: car.safe > 0,
+      thrown: thrown(car),
       vx: car.vx,
       vz: car.vz,
       x: car.x,
@@ -190,16 +196,34 @@ export const deliver = (field: Field, car: Car, hit: Hit) => {
   return true;
 };
 
+const OWN_ATTACKS = new Set<string>(CAR_KINDS.map((kind) => KINDS[kind].attack));
+
+const mark = (field: Field, hit: Hit, key: string) => {
+  const car = field.cars.get(hit.by);
+
+  if (car && OWN_ATTACKS.has(hit.how)) {
+    car.prey.add(key);
+    car.preyT = 0;
+  }
+};
+
 /**
  * Land a blow on any body: delivered if its car is simulated here, sent to its
  * owner if not. True if it landed, as far as this client can tell.
  */
 export const blow = (field: Field, body: Body, hit: Hit) => {
   if (body.car) {
-    return deliver(field, body.car, hit);
+    const landed = deliver(field, body.car, hit);
+
+    if (landed) {
+      mark(field, hit, body.key);
+    }
+
+    return landed;
   }
 
   field.events.push({ hit, kind: "send", to: body.key, x: body.x, z: body.z });
+  mark(field, hit, body.key);
 
   return true;
 };

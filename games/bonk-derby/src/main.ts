@@ -166,10 +166,14 @@ window.addEventListener("keydown", (event) => {
 
   if (event.code === "KeyM") {
     setMuted(!isMuted());
+  } else if (game.playing) {
+    return;
   } else if (event.code === "Enter" || event.code === "Space") {
-    game.start();
+    hud.press();
+  } else if (event.code === "Escape" || event.code === "Backspace") {
+    hud.back();
   } else if (pick) {
-    hud.nudgePick(pick[0], pick[1]);
+    hud.nudge(pick[0], pick[1]);
   }
 });
 

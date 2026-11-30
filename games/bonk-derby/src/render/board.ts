@@ -302,18 +302,32 @@ const dress = (b: MeshBuilder, arena: Arena) => {
   pot(b, x + 4.2, 6, RAMP.red);
   pot(b, -x - 4.6, -8.5, RAMP.blue);
   pot(b, 14, -z - 4.8, RAMP.green);
+
+  for (const [dx, dz] of [
+    [-9.5, 8.5],
+    [9.5, 8.5],
+    [-9.5, 17.5],
+    [9.5, 17.5],
+  ] as const) {
+    cone(b, dx, z + dz);
+  }
+
+  die(b, 13.4, z + 15, 0.4, 5);
+  die(b, 14.6, z + 13.2, 1.2, 2);
   b.at(0, 0, 0);
 };
 
 const CHECK = CL * 1.5;
 
-const tileOf = (id: string) => {
-  if (id === "ring-road") {
-    return RAMP.navy;
-  }
+const TILES = new Map([
+  ["clockwork", RAMP.dusk],
+  ["crossroads", RAMP.rust],
+  ["hole-punch", RAMP.olive],
+  ["ring-road", RAMP.navy],
+  ["twin-decks", RAMP.pine],
+]);
 
-  return id === "twin-decks" ? RAMP.pine : RAMP.plum;
-};
+const tileOf = (id: string) => TILES.get(id) ?? RAMP.plum;
 
 export class Board {
   /** Everything that stays put. */

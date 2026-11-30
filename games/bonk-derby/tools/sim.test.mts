@@ -10,10 +10,12 @@ import {
   CUBE_EVERY,
   DAMAGE_GAIN,
   DAMAGE_MAX,
+  JUGGLE_MARGIN,
   LOB_LIFT,
   MAX_SPEED,
   PISTON_WARN,
   RAM_THROW,
+  REBOUND_READY,
   RESPAWN_SECONDS,
   ROUND_MS,
   SAFE_SECONDS,
@@ -33,7 +35,9 @@ import {
   gridCar,
   launchOf,
   makeCar,
+  refund,
   stickInput,
+  thrown,
 } from "../src/sim/car.ts";
 import type { CarInput, Hit } from "../src/sim/car.ts";
 import { cubesAt } from "../src/sim/cubes.ts";
@@ -207,12 +211,15 @@ test("the board holds every start, drop and pad, and the drops survive the shrin
     }
   }
 
-  assert.equal(ARENAS.length, 3);
-  assert.equal(new Set([0, 1, 2, 3].map((round) => arenaFor(round).def.id)).size, 3);
+  assert.equal(ARENAS.length, 6);
+  assert.equal(new Set(ARENAS.map((_def, round) => arenaFor(round).def.id)).size, 6);
 });
 
 test("a ramp throws a car into the air, and a rail stops one dead", () => {
-  const ring = ARENAS.find((def) => def.blocks.some((block) => block.kind === "wall"));
+  const ring = ARENAS.find((def) =>
+    ["ramp", "wall"].every((kind) => def.blocks.some((block) => block.kind === kind)),
+  );
+
   assert.ok(ring);
   const arena = buildArena({ ...ring, hazards: [] });
   const ramp = ring.blocks.find((block) => block.kind === "ramp");
@@ -544,23 +551,117 @@ test("damage adds up blow by blow, stops at its cap and is gone after a fall", (
   assert.equal(car.damage, 0);
 });
 
-test("an attack that lands is ready sooner than one that hits nothing", () => {
+test("an attack that hits nothing takes longer to come back than its least wait", () => {
   const { field, striker } = duel();
   tap(field, "p1", ATTACK);
   run(field, 0.5);
   assert.equal(striker.cooldownOf, KINDS.bumper.cooldown);
-  run(field, 0.5, { p1: ATTACK });
+  run(field, 0.3, { p1: ATTACK });
   assert.equal(striker.attacks, 1, "not while it cools");
-  run(field, KINDS.bumper.cooldown);
-  tap(field, "p1", ATTACK);
-  run(field, 0.3);
-  assert.equal(striker.attacks, 2);
   const alone = makeField(OPEN);
   const lone = place(alone, "p1", 0, 0, 0);
   const events = [...tap(alone, "p1", ATTACK), ...run(alone, 0.5)];
   assert.equal(lone.cooldownOf, KINDS.bumper.whiff);
   assert.ok(events.some((event) => event.kind === "whiff"));
-  assert.ok(lone.cooldown > KINDS.bumper.cooldown);
+  assert.ok(lone.cooldown > KINDS.bumper.cooldown - 0.5);
+  closeField(field);
+  closeField(alone);
+});
+
+test("no attack is ready while the car it threw is still in the air, whatever the damage", () => {
+  for (const kind of CAR_KINDS) {
+    for (const damage of [0, 60, 150]) {
+      const { field, striker, target } = duel(kind, kind === "popper" ? 8 : 3);
+      target.damage = damage;
+      let back = -1;
+      let again = -1;
+
+      for (let t = 0; t < 5 && again < 0; t += STEP) {
+        run(field, STEP, { p1: ATTACK });
+        const aloft = target.launches > 0 && thrown(target);
+
+        if (target.launches > 0 && !aloft && back < 0) {
+          back = t;
+        } else if (aloft) {
+          back = -1;
+        }
+
+        if (striker.attacks === 1 && striker.phase === "windup") {
+          again = t;
+        }
+      }
+
+      const what = `${kind} at ${damage}`;
+      assert.equal(target.launches, 1, `${what}: the first attack lands, and only it`);
+
+      if (target.mode === "drive") {
+        assert.ok(back >= 0, `${what}: wound up again over a car in the air`);
+        assert.ok(
+          again - back >= JUGGLE_MARGIN - STEP * 2,
+          `${what}: wound up ${again - back} s after its car had the wheel`,
+        );
+      }
+
+      closeField(field);
+    }
+  }
+});
+
+const RAIL = buildArena({
+  ...first,
+  blocks: [{ a: Math.PI / 2, h: 1.1, hx: 6, hz: 0.45, kind: "wall", x: 9, z: 0 }],
+  hazards: [],
+  holes: [],
+});
+
+test("a car thrown into a rail hands its thrower the attack back, once a blow", () => {
+  const field = makeField(RAIL);
+  const striker = place(field, "p1", 0, 0, 0);
+  const target = place(field, "p2", 3, 0, 0);
+  target.damage = 60;
+  const events = [...tap(field, "p1", ATTACK), ...run(field, 1.2)];
+  const rebounds = events.filter((event) => event.kind === "rebound");
+  assert.equal(rebounds.length, 1, "one rebound a blow");
+  assert.deepEqual(
+    rebounds.map((event) => event.kind === "rebound" && [event.key, event.by, event.paid]),
+    [["p2", "p1", true]],
+  );
+  assert.equal(target.rebounds, 1);
+  assert.equal(striker.combo, 1);
+  assert.equal(striker.cooldown, 0, "ready a beat after the rail");
+  closeField(field);
+});
+
+test("a rebound chain stops at its cap, and a car thrown at open floor pays nothing", () => {
+  const striker = makeCar("p1", false);
+  striker.cooldown = 1;
+  assert.equal(refund(striker), true);
+  assert.equal(striker.cooldown, REBOUND_READY);
+  striker.cooldown = 1;
+  assert.equal(refund(striker), true);
+  striker.cooldown = 1;
+  assert.equal(refund(striker), false, "two in a row is the chain");
+  assert.equal(striker.cooldown, 1);
+  const { field, target } = duel();
+  target.damage = 60;
+  const events = [...tap(field, "p1", ATTACK), ...run(field, 2)];
+  assert.equal(events.filter((event) => event.kind === "rebound").length, 0);
+  assert.equal(target.rebounds, 0);
+  closeField(field);
+});
+
+test("a toy that hits a thrown car is a rebound for whoever threw it", () => {
+  const field = makeField(PINBALL);
+  const bumper = PINBALL.def.hazards.find((hazard) => hazard.kind === "bumper");
+  assert.ok(bumper);
+  const striker = place(field, "p1", bumper.x - 9, bumper.z, 0);
+  place(field, "p2", bumper.x - 6, bumper.z, 0).damage = 40;
+  const events = [...tap(field, "p1", ATTACK), ...run(field, 1)];
+  const hows = hitsOn(events, "p2").map((hit) => hit.how);
+  assert.deepEqual(hows.slice(0, 2), ["punch", "bumper"]);
+  assert.equal(events.filter((event) => event.kind === "rebound").length, 1);
+  assert.equal(striker.combo, 1);
+  closeField(field);
 });
 
 test("two bumpers that meet head on bounce off, and nobody is thrown", () => {
@@ -1013,7 +1114,7 @@ test("a mine or a slick left on the rim goes with it", () => {
 });
 
 test("every start has a clear road: a car that only holds the pedal is not hit or dropped", () => {
-  for (const arena of [0, 1, 2].map(arenaFor)) {
+  for (const arena of ARENAS.map(buildArena)) {
     for (const spot of arena.def.grid) {
       const field = makeField(arena);
       const car = place(field, "p1", spot.x, spot.z, spot.a);
@@ -1027,7 +1128,7 @@ test("every start has a clear road: a car that only holds the pedal is not hit o
 });
 
 test("every drop has one too, whenever in the round the car comes back", () => {
-  for (const arena of [0, 1, 2].map(arenaFor)) {
+  for (const arena of ARENAS.map(buildArena)) {
     for (const spot of arena.def.spawns) {
       for (const time of [20, 23, 26, 100]) {
         const field = makeField(arena);
@@ -1076,6 +1177,19 @@ test("every ramp throws every car clear over what it stands before", () => {
       }
     }
   }
+});
+
+test("a car that is held stays off the board until it is let go", () => {
+  const field = makeField(OPEN);
+  field.time = 30;
+  const car = place(field, "p1", 0, 0, 0);
+  Object.assign(car, { held: true, mode: "out", modeT: 0 });
+  run(field, RESPAWN_SECONDS + 2);
+  assert.equal(car.mode, "out");
+  car.held = false;
+  run(field, STEP * 2);
+  assert.equal(car.mode, "drop");
+  closeField(field);
 });
 
 test("a car left standing drives off the moment it is asked, either way", () => {

@@ -46,6 +46,8 @@ export interface CarView {
   launches: number;
   hitId: string;
   hitHow: HitHow;
+  /** Times this round a blow has thrown it into something solid. */
+  rebounds: number;
   attacks: number;
   special: SpecialKind | "";
   uses: number;
@@ -128,6 +130,7 @@ export const viewOf: (car: Car) => CarView = (car) => ({
   outBy: car.outBy,
   q: car.q,
   ready: car.cooldown <= 0,
+  rebounds: car.rebounds,
   safe: car.safe > 0,
   slipping: car.slip > 0,
   special: car.special,
@@ -194,6 +197,7 @@ export const encodeCar: (
   q: CAR_KINDS.indexOf(car.kind),
   qr: car.q.map(round3),
   r: round,
+  rb: car.rebounds,
   s: car.safe > 0 ? 1 : 0,
   sh: shotRows(shots, car.key),
   t: Math.round(t),
@@ -296,6 +300,7 @@ export const readPose: (row: WireField) => PoseReport | null = (row) => {
     outBy: isJsonString(row.o) ? row.o : "",
     q: readQuat(row.qr, a),
     ready: cooldown <= 0,
+    rebounds: numberOr(row.rb, 0),
     round: numberOr(row.r, 0),
     safe: row.s === 1,
     shots: readShots(row.sh),
@@ -336,6 +341,7 @@ export const adoptCar = (car: Car, report: PoseReport) => {
     modeT: 0,
     outBy: report.outBy,
     q: [...report.q],
+    rebounds: report.rebounds,
     safe: report.safe ? 1 : 0,
     special: report.special,
     stagger: report.staggered ? 0.4 : 0,
@@ -362,6 +368,7 @@ export const ghostOf: (key: string, view: CarView) => Ghost = (key, view) => ({
   solid: true,
   vx: view.vx,
   vy: view.vy,
+  thrown: view.staggered || (view.wheels === 0 && view.y > 0.3),
   vz: view.vz,
   x: view.x,
   y: view.y,

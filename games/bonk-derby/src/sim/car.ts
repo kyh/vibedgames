@@ -7,22 +7,28 @@ import {
   CAR_NOSE,
   CAR_RADIUS,
   CLASH_SPEED,
+  COMBO_MOST,
+  COMBO_SECONDS,
   CREDIT_SECONDS,
   DAMAGE_GAIN,
   DAMAGE_MAX,
   BASE_MASS,
   DASH_SPEED,
   MAX_SPEED,
+  PREY_SECONDS,
   DROP_HEIGHT,
   FALL_SECONDS,
   HIT_LOCK_ANY,
   HIT_LOCK_SAME,
   HOP,
+  JUGGLE_MARGIN,
   LANDING_KEEPS,
   LOB_KEEPS,
   LOB_LIFT,
   LOB_STEEP,
   PUNCH_LUNGE,
+  REBOUND_AFTER,
+  REBOUND_READY,
   SAFE_SECONDS,
   SPECIAL_BUFFER,
   SPEED_THROW,
@@ -152,6 +158,8 @@ export interface Car {
   drive: Controls;
   /** Blows not yet handed to the body. */
   jolts: Jolt[];
+  /** Speed the last step took off it against something solid standing on the board: 0 if nothing did. */
+  knock: number;
   /** Its place was set by hand: the body is to be put there, not read. */
   warp: boolean;
   /** Seconds left without the wheel after a hit. */
@@ -171,8 +179,15 @@ export interface Car {
   cooldown: number;
   /** The length of the cooldown now running, for the ring. */
   cooldownOf: number;
+  /** Attacks in a row handed back by a rebound, whether the next one was, and seconds it has to be thrown in. */
+  combo: number;
+  refunded: boolean;
+  comboT: number;
   landed: boolean;
   struck: Set<string>;
+  /** The cars its last attack threw, and seconds since: its attack stays down while one is in the air. */
+  prey: Set<string>;
+  preyT: number;
   /** Attacks thrown this round. */
   attacks: number;
   /** Damage taken since it last dropped in: the more, the further it flies. */
@@ -187,10 +202,16 @@ export interface Car {
   lastByT: number;
   /** Who got the last fall: "" if it fell on its own. Kept until the next one. */
   outBy: string;
+  /** Kept off the board for now: a car that is out stays out while this is set. */
+  held: boolean;
   /** Times this car has been thrown this round, and the last blow it took. */
   launches: number;
   hitId: string;
   hitHow: HitHow;
+  /** Seconds since a car last threw it, whether that blow has paid its rebound, and rebounds this round. */
+  thrownT: number;
+  rebounded: boolean;
+  rebounds: number;
   lockAny: number;
   locks: Map<string, number>;
   /** The special it carries, the number it has used this round and the last of them. */
@@ -232,6 +253,8 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   boosting: false,
   bot,
   buffer: 0,
+  combo: 0,
+  comboT: 0,
   cooldown: 0,
   cooldownOf: KINDS[kind].cooldown,
   damage: 0,
@@ -239,12 +262,14 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   edge: 0,
   falls: 0,
   flying: false,
+  held: false,
   hitHow: "punch",
   hitId: "",
   hop: false,
   jolts: [],
   key,
   kind,
+  knock: 0,
   landed: false,
   lastBy: "",
   lastByT: CREDIT_SECONDS,
@@ -259,9 +284,14 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   outBy: "",
   phase: "idle",
   phaseT: 0,
+  prey: new Set<string>(),
+  preyT: 0,
   pvx: 0,
   pvz: 0,
   q: [...headingQuat(0)],
+  rebounded: true,
+  rebounds: 0,
+  refunded: false,
   rest: 0,
   safe: 0,
   sliding: 0,
@@ -270,6 +300,7 @@ export const makeCar: (key: string, bot: boolean, kind?: CarKind) => Car = (
   stagger: 0,
   steer: 0,
   struck: new Set<string>(),
+  thrownT: 99,
   up: 1,
   usedKind: "",
   uses: 0,
@@ -293,11 +324,14 @@ const clearMotion = (car: Car, spawn: Spawn) => {
     air: 0,
     boosting: false,
     buffer: 0,
+    combo: 0,
+    comboT: 0,
     damage: 0,
     drive: IDLE,
     edge: 0,
     flying: false,
     hop: false,
+    knock: 0,
     lastBy: "",
     lastByT: CREDIT_SECONDS,
     lockAny: 0,
@@ -309,10 +343,13 @@ const clearMotion = (car: Car, spawn: Spawn) => {
     pvx: 0,
     pvz: 0,
     q: [...headingQuat(spawn.a)],
+    rebounded: true,
+    refunded: false,
     sliding: 0,
     slip: 0,
     stagger: 0,
     steer: 0,
+    thrownT: 99,
     up: 1,
     vx: 0,
     vy: 0,
@@ -329,6 +366,7 @@ const clearMotion = (car: Car, spawn: Spawn) => {
   car.jolts.length = 0;
   car.locks.clear();
   car.struck.clear();
+  car.prey.clear();
 };
 
 /** A new round: on the grid, wheels down, everything this round counts back at zero. */
@@ -338,11 +376,13 @@ export const gridCar = (car: Car, spawn: Spawn) => {
     attacks: 0,
     cooldown: 0,
     falls: 0,
+    held: false,
     hitId: "",
     launches: 0,
     meter: 1,
     mode: "drive",
     outBy: "",
+    rebounds: 0,
     safe: 0,
     special: "",
     usedKind: "",
@@ -409,6 +449,30 @@ export const throwOf = (reach: number, lift = 1) => {
   const speed = LOOSE_DRAG * (-air + Math.sqrt(air * air + (2 * slide) / LOOSE_DRAG));
 
   return { air, seconds: air + speed / LOOSE_DRAG, speed, tumble, up };
+};
+
+/** Still under the blow that threw it: in the air, or sliding with no wheel. */
+export const thrown = (car: Car) =>
+  car.mode === "drive" && (car.flying || car.stagger > STAGGER_EASE);
+
+/**
+ * The juggle rule: a car's attack is not ready while a car it just threw is
+ * still in the air, nor for a moment after that car has its wheel back. Call
+ * once a step with whether any of its prey is still thrown.
+ */
+export const holdOff = (car: Car, aloft: boolean, dt: number) => {
+  if (car.prey.size === 0) {
+    return;
+  }
+
+  car.preyT += dt;
+
+  if (car.preyT > PREY_SECONDS) {
+    car.prey.clear();
+  } else if (aloft) {
+    car.cooldown = Math.max(car.cooldown, JUGGLE_MARGIN);
+    car.cooldownOf = Math.max(car.cooldownOf, car.cooldown);
+  }
 };
 
 /** Is this car on its wheels, for anything that needs the floor under it? */
@@ -659,12 +723,16 @@ export const takeHit = (car: Car, hit: Hit) => {
   const along = car.vx * hit.dx + car.vz * hit.dz;
 
   if (hit.by !== "" && hit.how !== "land" && (!flying || along <= 4 || car.lastBy === "")) {
-    car.lastBy = hit.by;
-    car.lastByT = 0;
+    Object.assign(car, {
+      lastBy: hit.by,
+      lastByT: 0,
+      rebounded: false,
+      thrownT: 0,
+    } satisfies Partial<Car>);
   }
 
   const pulled = hit.how === "magnet";
-  const thrown = throwCar(car, hit, reach);
+  const flight = throwCar(car, hit, reach);
   Object.assign(car, {
     boosting: false,
     damage: Math.min(DAMAGE_MAX, car.damage + hit.damage),
@@ -675,11 +743,46 @@ export const takeHit = (car: Car, hit: Hit) => {
     lockAny: HIT_LOCK_ANY,
     phase: "idle",
     phaseT: 0,
-    stagger: Math.max(hit.stun, pulled ? MAGNET_STAGGER : thrown),
+    stagger: Math.max(hit.stun, pulled ? MAGNET_STAGGER : flight),
   } satisfies Partial<Car>);
   car.locks.set(lockOf(hit), pulled ? MAGNET_LOCK : HIT_LOCK_SAME);
 
   return reach;
+};
+
+/**
+ * Has the car this one threw just come off something solid? True once a blow,
+ * and never off the blow's own shove.
+ */
+export const rebounding = (car: Car, speed: number) =>
+  !car.rebounded &&
+  car.lastBy !== "" &&
+  car.thrownT > REBOUND_AFTER &&
+  thrown(car) &&
+  speed > 0;
+
+/** Mark this throw's rebound as paid, and let whoever threw it land again at once. */
+export const payRebound = (car: Car) => {
+  car.rebounded = true;
+  car.rebounds += 1;
+  car.locks.delete(car.lastBy);
+};
+
+/** A rebound off the car it threw: its attack is back after a beat. False once the chain is spent. */
+export const refund = (car: Car) => {
+  if (car.combo >= COMBO_MOST || car.cooldown <= REBOUND_READY) {
+    return false;
+  }
+
+  Object.assign(car, {
+    combo: car.combo + 1,
+    comboT: COMBO_SECONDS,
+    cooldown: REBOUND_READY,
+    refunded: true,
+  } satisfies Partial<Car>);
+  car.prey.clear();
+
+  return true;
 };
 
 const letGo = (car: Car) => {
@@ -720,6 +823,13 @@ const stepTimers = (car: Car, dt: number) => {
   car.stagger = Math.max(0, car.stagger - dt);
   car.slip = Math.max(0, car.slip - dt);
   car.lastByT += dt;
+  car.thrownT += dt;
+  car.comboT = Math.max(0, car.comboT - dt);
+
+  if (car.comboT <= 0 && car.phase === "idle") {
+    car.refunded = false;
+    car.combo = 0;
+  }
 
   if (car.lastByT >= CREDIT_SECONDS) {
     car.lastBy = "";
@@ -745,10 +855,12 @@ const stepTimers = (car: Car, dt: number) => {
 const strike = (car: Car, def: KindDef, events: CarEvents) => {
   Object.assign(car, {
     attacks: car.attacks + 1,
+    combo: car.refunded ? car.combo : 0,
     cooldown: def.cooldown,
     cooldownOf: def.cooldown,
     phase: "strike",
     phaseT: 0,
+    refunded: false,
   } satisfies Partial<Car>);
   events.struck = true;
   const cos = Math.cos(car.a);
@@ -780,6 +892,7 @@ const stepAttack = (car: Car, input: CarInput, dt: number, events: CarEvents) =>
     if (car.buffer > 0 && free && grounded(car)) {
       Object.assign(car, { buffer: 0, landed: false, phase: "windup", phaseT: 0, safe: 0 });
       car.struck.clear();
+      car.prey.clear();
 
       if (def.attack === "slam") {
         nudge(car, 0, 0, 0, (AIR_GRAVITY * windupOf(car)) / 2 + 1.5);

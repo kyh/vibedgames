@@ -19,7 +19,10 @@ export interface KindDef {
   weight: number;
   /** Scales how far this car's own blows throw. */
   power: number;
-  /** Seconds: wind-up, strike, hold, retract, then the wait before the next. */
+  /**
+   * Seconds: wind-up, strike, hold, retract, then the least wait before the
+   * next. One that lands waits out its victim's flight if that is longer.
+   */
   windup: number;
   strike: number;
   hold: number;
@@ -38,7 +41,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     attack: "slam",
     attackName: "SLAM",
     blurb: "Hops and comes down hard: everyone around it flies.",
-    cooldown: 3.8,
+    cooldown: 1.9,
     damage: 16,
     hold: 0.1,
     name: "BRICK",
@@ -49,7 +52,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     throw: 4.2,
     turn: 0.88,
     weight: 1.26,
-    whiff: 4.2,
+    whiff: 2.3,
     windup: 0.26,
   },
   bumper: {
@@ -57,7 +60,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     attack: "punch",
     attackName: "PUNCH",
     blurb: "A spring bumper straight ahead. Good at everything.",
-    cooldown: 2.3,
+    cooldown: 1.1,
     damage: 14,
     hold: 0.12,
     name: "BUMPER",
@@ -68,7 +71,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     throw: 3.7,
     turn: 1,
     weight: 1,
-    whiff: 3,
+    whiff: 1.5,
     windup: 0.12,
   },
   dart: {
@@ -76,7 +79,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     attack: "dash",
     attackName: "DASH",
     blurb: "Lunges into whoever is ahead. Fast, and light.",
-    cooldown: 1.5,
+    cooldown: 0.9,
     damage: 12,
     hold: 0,
     name: "DART",
@@ -87,7 +90,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     throw: 4.9,
     turn: 1.08,
     weight: 0.95,
-    whiff: 2.4,
+    whiff: 1.4,
     windup: 0.12,
   },
   popper: {
@@ -95,7 +98,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     attack: "shot",
     attackName: "POP SHOT",
     blurb: "Fires a puck down the board. Keeps its distance.",
-    cooldown: 1.7,
+    cooldown: 0.9,
     damage: 10,
     hold: 0,
     name: "POPPER",
@@ -106,7 +109,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     throw: 4.6,
     turn: 1,
     weight: 0.9,
-    whiff: 1.7,
+    whiff: 0.9,
     windup: 0.08,
   },
   scoop: {
@@ -114,7 +117,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     attack: "scoop",
     attackName: "FLIP",
     blurb: "Scoops the car in front and flips it high: over rails, toys and cars.",
-    cooldown: 2.6,
+    cooldown: 1.3,
     damage: 15,
     hold: 0.12,
     name: "SCOOP",
@@ -125,7 +128,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     throw: 4.2,
     turn: 0.95,
     weight: 1.18,
-    whiff: 3,
+    whiff: 1.7,
     windup: 0.14,
   },
   twister: {
@@ -133,7 +136,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     attack: "spin",
     attackName: "WHIRL",
     blurb: "Spins on the spot and bats away anything close.",
-    cooldown: 3.9,
+    cooldown: 1.9,
     damage: 8,
     hold: 0,
     name: "TWISTER",
@@ -144,7 +147,7 @@ export const KINDS: Record<CarKind, KindDef> = {
     throw: 3.3,
     turn: 1.12,
     weight: 0.9,
-    whiff: 4.1,
+    whiff: 2.2,
     windup: 0.1,
   },
 };

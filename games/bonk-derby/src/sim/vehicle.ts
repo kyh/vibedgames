@@ -633,6 +633,22 @@ export class Vehicle {
     }
   }
 
+  /** Is the chassis against the side of something that stands still: a rail, a ramp, a toy, the board's own edge? */
+  propped() {
+    const { collider, world } = this;
+    let against = false;
+
+    world.contactPairsWith(collider, (other) => {
+      if (other.parent()?.isDynamic() !== true) {
+        world.contactPair(collider, other, (manifold) => {
+          against ||= manifold.numContacts() > 0 && Math.abs(manifold.normal().y) < 0.5;
+        });
+      }
+    });
+
+    return against;
+  }
+
   private bellied() {
     const { collider, world } = this;
     let resting = false;

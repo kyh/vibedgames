@@ -70,6 +70,7 @@ import {
   gridCar,
   launchOf,
   makeCar,
+  refund,
   stickInput,
   swingAt,
   wrapAngle,
@@ -99,6 +100,9 @@ import type { ModKind, SpecialKind } from "../sim/specials";
 import { grant, reward, stepField } from "../sim/step";
 import { headingQuat } from "../sim/vehicle";
 import { Effects } from "./effects";
+import type { Impact } from "./effects";
+import { Tape, cutReel, reelFrame, wind } from "./replay";
+import type { Reel, TapeCar } from "./replay";
 
 type Who = "me" | "bot" | "human";
 
@@ -127,6 +131,7 @@ interface Racer {
   seen: boolean;
   fresh: boolean;
   launches: number;
+  rebounds: number;
   attacks: number;
   uses: number;
   mode: CarMode;
@@ -203,6 +208,11 @@ const CAM_TURN = 5;
 const CAM_SPIN = 4.2;
 const TRAIL_EVERY = 0.03;
 const CAM_LEAD = 5;
+const REEL_BEAT = 0.3;
+const REEL_ZOOM = 3;
+const REEL_LEAN = 0.4;
+const REEL_EASE = 9;
+const SKIP_AFTER = 0.45;
 const SHOW_SCALE = 1.7;
 const LAUNCH_SURGE = 9;
 const LAUNCH_PACE = 11;
@@ -212,7 +222,10 @@ const CORNER_PACE = 8;
 const SMOKE_EVERY = 0.5;
 const SMOKE_PACE = 7;
 const SIDES = [-1, 1] as const;
-const SHOW_Z = 26;
+const SHOW_Z = 13;
+const SHOW_WIDE = 180;
+const SHOW_HIGH = 215;
+const SHOW_MOST = 1.9;
 const TAG_LIFT = 3.9;
 const GIANT_TAG_LIFT = 5.2;
 const OWN_TAG_LIFT = 1;
@@ -386,6 +399,7 @@ export class GameScene {
   private readonly tags: HudTag[] = [];
   private readonly blips: Blip[] = [];
   private readonly showcars = new Map<CarKind, CarMesh>();
+  private showSize = 1;
   private readonly aim = new THREE.Vector3();
   private readonly view: StageView = {
     eye: new THREE.Vector3(),
@@ -424,6 +438,13 @@ export class GameScene {
   private resultsShown = false;
   private knockOffs = 0;
   private myPlace = 1;
+  private readonly tape = new Tape();
+  private readonly cubeIds: number[] = [];
+  private reel: Reel | null = null;
+  private reelDue = -1;
+  private reelT = 0;
+  private hitAt = -1;
+  private skipped = false;
 
   constructor(
     client: MultiplayerClient,
@@ -443,6 +464,9 @@ export class GameScene {
     this.stage.setWorld(this.board.solids);
     this.stage.setBoard(this.board.map);
     this.stage.setSlotRamp(OIL_SLOT, RAMP.purple);
+    hud.onSkip(() => {
+      this.skipped = true;
+    });
   }
 
   /** Whether the player is off the title and on the board. */
@@ -567,7 +591,14 @@ export class GameScene {
 
   /** Playtest hook: jump to a named moment of a round, or hand the car a special. */
   setTestState(name: string) {
-    if (name === "title") {
+    if (name === "title" || name === "garage" || name === "paint" || name === "controls") {
+      if (!this.started) {
+        this.hud.openScreen(
+          name === "paint" ? "garage" : name === "title" ? "menu" : name,
+          name === "paint" ? "paint" : "car",
+        );
+      }
+
       return !this.started;
     }
 
@@ -597,6 +628,10 @@ export class GameScene {
       return true;
     }
 
+    if (name === "replay") {
+      return this.knockMeOff();
+    }
+
     const special = name.startsWith("special-") ? name.slice(8) : "";
 
     if (Object.hasOwn(SPECIAL_RAMP, special) && this.me) {
@@ -623,6 +658,36 @@ export class GameScene {
     return true;
   }
 
+  private knockMeOff() {
+    const { field, me } = this;
+
+    if (me?.mode !== "drive") {
+      return false;
+    }
+
+    const far = Math.hypot(me.x, me.z) || 1;
+    const foe = [...field.cars.values()].find((car) => car !== me && car.mode === "drive");
+    deliver(field, me, {
+      by: foe?.key ?? "",
+      damage: 20,
+      dx: me.x / far,
+      dz: me.z / far,
+      how: "punch",
+      id: `test:${this.frame}`,
+      lift: 1,
+      reach: 70,
+      stun: 0,
+    });
+
+    for (const event of field.events) {
+      this.onFieldEvent(event);
+    }
+
+    field.events.length = 0;
+
+    return true;
+  }
+
   update(dt: number) {
     const solo = this.client.connectionStatus === "offline";
 
@@ -637,10 +702,10 @@ export class GameScene {
 
     if (!this.started) {
       const pick = this.input.pick();
-      this.hud.nudgePick(pick.across, pick.down);
+      this.hud.nudge(pick.across, pick.down);
 
       if (this.input.anyStart()) {
-        this.start();
+        this.hud.press();
       }
     }
 
@@ -651,6 +716,7 @@ export class GameScene {
     const known = this.state.round > 0;
     const seconds = known ? (now - this.state.startAt) / 1000 : -COUNTDOWN_MS / 1000;
     this.gather(dt, now);
+    this.direct();
 
     if (this.hosting()) {
       this.staffBots(seconds, now);
@@ -951,7 +1017,7 @@ export class GameScene {
     }
 
     for (const racer of this.racers.values()) {
-      Object.assign(racer, { attacks: 0, launches: 0, predicted: null, uses: 0 });
+      Object.assign(racer, { attacks: 0, launches: 0, predicted: null, rebounds: 0, uses: 0 });
       racer.view = {
         ...racer.view,
         attacks: 0,
@@ -959,6 +1025,7 @@ export class GameScene {
         lastBy: "",
         launches: 0,
         outBy: "",
+        rebounds: 0,
         uses: 0,
       };
     }
@@ -1182,7 +1249,10 @@ export class GameScene {
       reward(this.field, by.key);
 
       if (this.started) {
-        this.fx.say("+1", by.x, 2.5, by.z, by.css);
+        const { css, x, z } = by;
+        this.cue(() => {
+          this.fx.say("+1", x, 2.5, z, css);
+        });
       }
     }
 
@@ -1247,7 +1317,11 @@ export class GameScene {
     if (car && out && isJsonNumber(dx) && isJsonNumber(dz)) {
       const length = Math.hypot(dx, dz) || 1;
       clash(car, dx / length, dz / length);
-      this.fx.clash(car.x - dx / length, car.z - dz / length, car.key === this.myKey());
+      const at = { x: car.x - dx / length, z: car.z - dz / length };
+      const involved = car.key === this.myKey();
+      this.cue(() => {
+        this.fx.clash(at.x, at.z, involved);
+      });
     }
   }
 
@@ -1389,8 +1463,12 @@ export class GameScene {
   }
 
   private popShot(shot: Shot, burst: boolean) {
-    const owner = this.racers.get(shot.by);
-    this.fx.pop(shot, burst, owner?.ramp ?? RAMP.white, shot.by === this.myKey());
+    const ramp = this.racers.get(shot.by)?.ramp ?? RAMP.white;
+    const mine = shot.by === this.myKey();
+    const spent = { ...shot };
+    this.cue(() => {
+      this.fx.pop(spent, burst, ramp, mine);
+    });
   }
 
   private predict(racer: Racer, dt: number) {
@@ -1426,8 +1504,7 @@ export class GameScene {
   private simulate(dt: number, seconds: number) {
     const { field, fx } = this;
     const pressed = this.started && !this.paused ? this.input.read() : null;
-    this.attackQueued ||= pressed?.attack === true;
-    this.specialQueued ||= pressed?.special === true;
+    this.queue(pressed?.attack === true, pressed?.special === true);
     const shared = this.client.isHost && field.ghosts.size > 0;
 
     if (fx.hitstop > 0) {
@@ -1472,6 +1549,12 @@ export class GameScene {
 
       field.events.length = 0;
     }
+  }
+
+  private queue(attack: boolean, special: boolean) {
+    this.attackQueued ||= attack;
+    this.specialQueued ||= special;
+    this.skipped ||= this.reelT > SKIP_AFTER && (attack || special);
   }
 
   private thinkBots() {
@@ -1533,7 +1616,9 @@ export class GameScene {
         this.hud.banner("DAMAGE UP", "bad", 2600, "THE MORE DAMAGE, THE FURTHER YOU FLY");
       }
     } else if (event.kind === "block") {
-      this.fx.block(event.x, event.z, event.key === mine);
+      this.cue(() => {
+        this.fx.block(event.x, event.z, event.key === mine);
+      });
     } else if (event.kind === "clash") {
       this.onClashEvent(event.a, event.b, event.x, event.z, event.remote);
     } else if (event.kind === "whiff" && event.key === mine) {
@@ -1542,6 +1627,10 @@ export class GameScene {
       this.reachCube(event.key, event.cube);
     } else if (event.kind === "pop") {
       this.popShot(event.shot, event.burst);
+    } else if (event.kind === "rebound") {
+      this.cue(() => {
+        this.fx.rebound(event.x, event.z, event.paid && event.by === mine);
+      });
     }
   }
 
@@ -1554,7 +1643,11 @@ export class GameScene {
     }
 
     if (racer.view.mod === "shield" && hit.how !== "land") {
-      this.fx.block(racer.x, racer.z, hit.by === this.myKey());
+      const { x, z } = racer;
+      const involved = hit.by === this.myKey();
+      this.cue(() => {
+        this.fx.block(x, z, involved);
+      });
 
       return;
     }
@@ -1575,7 +1668,9 @@ export class GameScene {
 
   private onClashEvent(a: string, b: string, x: number, z: number, remote: boolean) {
     const mine = this.myKey();
-    this.fx.clash(x, z, a === mine || b === mine);
+    this.cue(() => {
+      this.fx.clash(x, z, a === mine || b === mine);
+    });
 
     if (remote) {
       const car = this.field.cars.get(b);
@@ -1707,6 +1802,7 @@ export class GameScene {
       slot,
       dust: 0,
       puffT: 0,
+      rebounds: 0,
       special: "",
       swing: 0,
       track: who === "me" ? null : new RemoteTrack(who === "bot" ? this.botClock : undefined),
@@ -1763,22 +1859,48 @@ export class GameScene {
         }
 
         this.follow(racer, dt);
-        this.drawRacer(racer, dt, shrink.late);
+
+        if (!this.reel) {
+          this.drawRacer(racer, dt, shrink.late);
+        }
       } else {
         this.racers.delete(key);
 
         if (live && racer.mode === "drive") {
-          fx.poof(racer.x, racer.z, racer.ramp);
+          const { ramp, x, z } = racer;
+          this.cue(() => {
+            fx.poof(x, z, ramp);
+          });
         }
       }
     }
 
     this.shrinkFx(shrink);
+    const pace = this.reel ? this.screen(this.reel, dt) : this.stageLive(dt, seconds);
+    this.updateCamera(dt);
+    this.showroom(dt);
+    fx.draw(pace, this.floorAt);
+    this.glow.decay(pace, 7);
+
+    if (this.frame % 2 === 0) {
+      stage.uploadPaint(this.glow.owner, this.glow.strength);
+    }
+
+    if (this.lights.changed) {
+      stage.uploadLight();
+    }
+
+    this.sweepRadar(shrink);
+    this.drive();
+  }
+
+  private stageLive(dt: number, seconds: number) {
+    const { field, fx, stage } = this;
+    const shrink = shrinkAt(seconds * 1000);
     this.board.drawEnds(stage, shrink.drop, shrink.warn && Math.floor(this.clock * 7) % 2 === 0);
     this.props.draw(stage, this.lights, seconds, this.clock, dt, shrink.drop);
     this.pistonFx(seconds, dt, shrink.late);
     this.showCubes(seconds, shrink.late);
-
     this.trailT -= dt;
 
     for (const shot of field.shots) {
@@ -1791,22 +1913,9 @@ export class GameScene {
     }
 
     this.trailT = this.trailT <= 0 ? TRAIL_EVERY : this.trailT;
+    this.record(seconds);
 
-    this.updateCamera(dt);
-    this.showroom(dt);
-    fx.draw(dt, this.floorAt);
-    this.glow.decay(dt, 7);
-
-    if (this.frame % 2 === 0) {
-      stage.uploadPaint(this.glow.owner, this.glow.strength);
-    }
-
-    if (this.lights.changed) {
-      stage.uploadLight();
-    }
-
-    this.sweepRadar(shrink);
-    this.drive();
+    return dt;
   }
 
   private showOwn() {
@@ -1834,9 +1943,11 @@ export class GameScene {
     const cubes = playing ? cubesAt(this.arena, seconds, late) : [];
     const before = new Map(this.shown);
     this.shown.clear();
+    this.cubeIds.length = 0;
 
     for (const cube of cubes) {
       if (!field.taken.has(cube.id)) {
+        this.cubeIds.push(cube.id);
         drawCube(stage, this.lights, cube, seconds, this.clock);
 
         if (seconds >= cube.landAt) {
@@ -1859,7 +1970,9 @@ export class GameScene {
 
     for (const [id, at] of before) {
       if (field.taken.has(id)) {
-        fx.sparkle(at.x, at.z, RAMP.yellow);
+        this.cue(() => {
+          fx.sparkle(at.x, at.z, RAMP.yellow);
+        });
       }
     }
   }
@@ -1883,6 +1996,7 @@ export class GameScene {
         launches: view.launches,
         mod: view.mod,
         mode: view.mode,
+        rebounds: view.rebounds,
         slipping: view.slipping,
         special: view.special,
         uses: view.uses,
@@ -1924,6 +2038,17 @@ export class GameScene {
     }
 
     racer.launches = view.launches;
+
+    if (view.rebounds > racer.rebounds && racer.track) {
+      const by = this.field.cars.get(view.lastBy);
+      const mine = (by ? refund(by) : false) && view.lastBy === this.myKey();
+      const { x, z } = racer;
+      this.cue(() => {
+        this.fx.rebound(x, z, mine);
+      });
+    }
+
+    racer.rebounds = view.rebounds;
   }
 
   private followActs(racer: Racer) {
@@ -1933,13 +2058,18 @@ export class GameScene {
 
     if (view.attacks > racer.attacks) {
       racer.attackT = 0;
-      this.fx.swing(KINDS[view.kind].attack, spot, mine);
+      this.cue(() => {
+        this.fx.swing(KINDS[view.kind].attack, spot, mine);
+      });
     }
 
     racer.attacks = view.attacks;
 
     if (view.uses > racer.uses && view.usedKind !== "") {
-      this.fx.use(view.usedKind, spot, mine);
+      const used = view.usedKind;
+      this.cue(() => {
+        this.fx.use(used, spot, mine);
+      });
 
       if (view.usedKind === "zap") {
         this.zapFrom(racer);
@@ -1954,7 +2084,10 @@ export class GameScene {
       const gap = Math.hypot(other.x - racer.x, other.z - racer.z);
 
       if (other !== racer && other.view.mode === "drive" && !other.view.safe && gap < ZAP_RADIUS) {
-        this.fx.bolt(racer.x, racer.z, other.x, other.z);
+        const line = [racer.x, racer.z, other.x, other.z] as const;
+        this.cue(() => {
+          this.fx.bolt(...line);
+        });
       }
     }
   }
@@ -1965,7 +2098,10 @@ export class GameScene {
     const spot = { a: view.a, ramp: racer.ramp, x: racer.x, z: racer.z };
 
     if (view.special !== "" && view.special !== racer.special) {
-      this.fx.sparkle(racer.x, racer.z, SPECIAL_RAMP[view.special]);
+      const got = view.special;
+      this.cue(() => {
+        this.fx.sparkle(spot.x, spot.z, SPECIAL_RAMP[got]);
+      });
 
       if (mine) {
         sfx.pickup();
@@ -1976,7 +2112,9 @@ export class GameScene {
     racer.special = view.special;
 
     if (view.slipping && !racer.slipping) {
-      this.fx.slip(spot, mine);
+      this.cue(() => {
+        this.fx.slip(spot, mine);
+      });
     }
 
     racer.slipping = view.slipping;
@@ -1989,22 +2127,19 @@ export class GameScene {
     const mine = racer.who === "me";
 
     if (racer.air && !air && view.mode === "drive") {
-      racer.mesh.thump();
+      const { x, z } = racer;
+      this.cue(() => {
+        racer.mesh.thump();
 
-      if (mine || this.fx.hears(racer.x, racer.z)) {
-        sfx.land(mine);
-      }
+        if (mine || this.fx.hears(x, z)) {
+          sfx.land(mine);
+        }
 
-      for (let i = 0; i < 6; i += 1) {
-        const a = (i / 6) * Math.PI * 2;
-        this.fx.sparks.puff(
-          racer.x + Math.cos(a) * 1.2,
-          0.3,
-          racer.z + Math.sin(a) * 1.2,
-          RAMP.white,
-          0.4,
-        );
-      }
+        for (let i = 0; i < 6; i += 1) {
+          const a = (i / 6) * Math.PI * 2;
+          this.fx.sparks.puff(x + Math.cos(a) * 1.2, 0.3, z + Math.sin(a) * 1.2, RAMP.white, 0.4);
+        }
+      });
     }
 
     racer.air = air;
@@ -2013,40 +2148,46 @@ export class GameScene {
   private onMode(racer: Racer, from: CarMode, to: CarMode) {
     const mine = racer.who === "me";
     const { fx } = this;
-    const near = mine || fx.hears(racer.x, racer.z);
+    const { ramp, x, z } = racer;
+    const near = () => mine || fx.hears(x, z);
 
     if (to === "fall") {
-      if (near) {
-        sfx.fall(mine);
-      }
+      this.cue(() => {
+        if (near()) {
+          sfx.fall(mine);
+        }
 
-      for (let i = 0; i < 10; i += 1) {
-        fx.sparks.puff(
-          racer.x + (Math.random() - 0.5) * 2,
-          0.3,
-          racer.z + (Math.random() - 0.5) * 2,
-          RAMP.cream,
-          0.5,
-        );
-      }
+        for (let i = 0; i < 10; i += 1) {
+          const px = x + (Math.random() - 0.5) * 2;
+          fx.sparks.puff(px, 0.3, z + (Math.random() - 0.5) * 2, RAMP.cream, 0.5);
+        }
+      });
     } else if (to === "out" && from === "fall") {
-      if (near) {
-        sfx.out();
-      }
+      this.cue(() => {
+        if (near()) {
+          sfx.out();
+        }
 
-      fx.sparks.confetti(racer.x, 0.5, racer.z, [racer.ramp, RAMP.white], 22);
-      fx.flash(racer.x, racer.z, 6, 0.8, 0.3);
+        fx.sparks.confetti(x, 0.5, z, [ramp, RAMP.white], 22);
+        fx.flash(x, z, 6, 0.8, 0.3);
+      });
+
+      if (mine) {
+        this.planReplay();
+      }
     } else if (to === "drive" && from === "drop") {
-      racer.mesh.thump();
       racer.safeUntil = this.clock + SAFE_SECONDS + SAFE_SLACK;
+      this.cue(() => {
+        racer.mesh.thump();
 
-      if (near) {
-        sfx.land(mine);
-      }
+        if (near()) {
+          sfx.land(mine);
+        }
 
-      fx.sparks.ring(racer.x, racer.z, RAMP.cream, 10, 22);
-      fx.flash(racer.x, racer.z, 6, 0.7, 0.3);
-      fx.shake = Math.max(fx.shake, mine ? 0.5 : 0);
+        fx.sparks.ring(x, z, RAMP.cream, 10, 22);
+        fx.flash(x, z, 6, 0.7, 0.3);
+        fx.shake = Math.max(fx.shake, mine ? 0.5 : 0);
+      });
     }
   }
 
@@ -2055,8 +2196,9 @@ export class GameScene {
     const attacker = this.racers.get(by);
     const power = clamp(reach / 14, 0.15, 1);
     racer.flash = 0.2 + power * 0.12;
-    racer.mesh.thump(power);
-    this.fx.impact({
+
+    const blow = {
+      combo: by === mine ? (this.me?.combo ?? 0) : 0,
       dx,
       dz,
       how,
@@ -2071,12 +2213,198 @@ export class GameScene {
       x: racer.x,
       y: Math.max(0, racer.view.y),
       z: racer.z,
-    });
+    } satisfies Impact;
 
-    if (how === "stomp" && attacker) {
-      const spot = { a: 0, ramp: attacker.ramp, x: attacker.x, z: attacker.z };
-      this.fx.stomp(spot, by === mine);
+    const stomped =
+      how === "stomp" && attacker
+        ? { a: 0, ramp: attacker.ramp, x: attacker.x, z: attacker.z }
+        : null;
+
+    if (racer.key === mine && !this.reel) {
+      this.hitAt = this.clock;
     }
+
+    this.cue(() => {
+      racer.mesh.thump(power);
+      this.fx.impact(blow);
+
+      if (stomped) {
+        this.fx.stomp(stomped, by === mine);
+      }
+    });
+  }
+
+  private cue(run: () => void) {
+    if (this.reel) {
+      return;
+    }
+
+    this.tape.cue(this.clock, run);
+    run();
+  }
+
+  private planReplay() {
+    const { me } = this;
+
+    if (me && this.state.phase === "play" && !this.reel) {
+      me.held = true;
+      this.reelDue = this.clock + REEL_BEAT;
+    }
+  }
+
+  private direct() {
+    const { me, reel } = this;
+
+    if (!reel && this.reelDue < 0) {
+      return;
+    }
+
+    const out = this.started && me?.mode === "out" && this.state.phase === "play";
+
+    if (!out || this.skipped || (reel && reel.at >= reel.to)) {
+      this.endReplay();
+    } else if (!reel && this.clock >= this.reelDue) {
+      this.startReplay(me.outBy);
+    }
+  }
+
+  private startReplay(by: string) {
+    const reel = cutReel(this.tape, this.hitAt, by);
+    this.reelDue = -1;
+    this.skipped = false;
+
+    if (!reel) {
+      this.endReplay();
+
+      return;
+    }
+
+    const foe = this.racers.get(by);
+    this.reel = reel;
+    this.reelT = 0;
+    this.fx.shake = 0;
+    this.hud.showReplay(true, foe ? `${foe.name} KNOCKED YOU OFF` : "YOU FELL OFF", foe?.css ?? "");
+    sfx.rewind();
+  }
+
+  private endReplay() {
+    const { me } = this;
+
+    if (me) {
+      me.held = false;
+    }
+
+    if (this.reel) {
+      this.tape.clear();
+      this.hud.showReplay(false);
+      sfx.resume();
+    }
+
+    this.reel = null;
+    this.reelDue = -1;
+    this.reelT = 0;
+    this.skipped = false;
+  }
+
+  private record(seconds: number) {
+    if (!this.started || this.state.phase !== "play") {
+      return;
+    }
+
+    const cars: TapeCar[] = [];
+
+    for (const racer of this.racers.values()) {
+      const { flash, key, swing, view, x, z } = racer;
+
+      if (racer.seen && view.mode !== "out") {
+        const [qx, qy, qz, qw] = view.q;
+        cars.push({ flash, key, swing, view: { ...view, q: [qx, qy, qz, qw] }, x, z });
+      }
+    }
+
+    this.tape.record({
+      cars,
+      cubes: [...this.cubeIds],
+      seconds,
+      shots: this.field.shots.map((shot) => ({ ...shot })),
+      t: this.clock,
+    });
+  }
+
+  private screen(reel: Reel, dt: number) {
+    const { fx, stage } = this;
+    this.reelT += dt;
+    const step = wind(reel, dt);
+    reel.hold = Math.max(reel.hold, fx.hitstop);
+    fx.hitstop = 0;
+    const frame = reelFrame(reel);
+
+    if (!frame) {
+      return 0;
+    }
+
+    const { seconds } = frame;
+    const shrink = shrinkAt(seconds * 1000);
+    this.board.drawEnds(stage, shrink.drop, false);
+    this.props.draw(stage, this.lights, seconds, this.clock, step, shrink.drop);
+
+    for (const car of frame.cars) {
+      this.drawTaped(car, step, shrink.late);
+    }
+
+    for (const cube of cubesAt(this.arena, seconds, shrink.late)) {
+      if (frame.cubes.includes(cube.id)) {
+        drawCube(stage, this.lights, cube, seconds, this.clock);
+      }
+    }
+
+    for (const shot of frame.shots) {
+      const ramp = this.racers.get(shot.by)?.ramp ?? RAMP.white;
+      drawShot(stage, this.lights, this.glow, shot, seconds, this.clock, ramp);
+    }
+
+    this.hud.setReplay(reel.at - reel.to, (reel.at - reel.from) / (reel.to - reel.from));
+
+    return step;
+  }
+
+  private drawTaped(car: TapeCar, dt: number, late: boolean) {
+    const racer = this.racers.get(car.key);
+
+    if (!racer || racer.mesh.kind !== car.view.kind) {
+      return;
+    }
+
+    const live = {
+      flash: racer.flash,
+      swing: racer.swing,
+      view: racer.view,
+      x: racer.x,
+      z: racer.z,
+    };
+
+    Object.assign(racer, car);
+    this.drawRacer(racer, dt, late);
+    Object.assign(racer, live);
+  }
+
+  private replayCamera(reel: Reel, dt: number) {
+    const { aim, view } = this;
+    const frame = reelFrame(reel);
+    const mine = frame?.cars.find((car) => car.key === this.myKey());
+    const foe = frame?.cars.find((car) => car.key === reel.by);
+    view.zoom = Math.min(PX_PER_UNIT, this.zoomFor() + REEL_ZOOM);
+
+    if (!mine) {
+      return;
+    }
+
+    const lean = foe && reel.at < reel.focus ? REEL_LEAN : 0;
+    const x = mine.x + ((foe?.x ?? mine.x) - mine.x) * lean;
+    const z = mine.z + ((foe?.z ?? mine.z) - mine.z) * lean;
+    const ease = reel.at <= reel.from ? 1 : Math.min(1, dt * REEL_EASE);
+    aim.set(aim.x + (x - aim.x) * ease, 0, aim.z + (z - aim.z) * ease);
+    this.fx.listen(aim.x, aim.z);
   }
 
   private shrinkFx(shrink: { warn: boolean; late: boolean }) {
@@ -2287,7 +2615,7 @@ export class GameScene {
       yaw: this.yaw + Math.PI / 2,
       z: racer.z,
     });
-    const ready = car ? attackReady(car) : 1;
+    const ready = car && !this.reel ? attackReady(car) : Number(view.ready);
     const lit = Math.round(ready * 16);
     const radius = 2.05 * (big ? 1.3 : 1);
 
@@ -2313,6 +2641,7 @@ export class GameScene {
 
     const { stage } = this;
     const z = this.arena.halfZ + SHOW_Z;
+    const scale = this.showSize;
     let mesh = this.showcars.get(this.kind);
 
     if (!mesh) {
@@ -2322,7 +2651,7 @@ export class GameScene {
 
     const beat = (this.clock % 3.2) - 2.2;
     const swing = swingAt(this.kind, beat);
-    stage.draw(PODIUM, { catches: true, x: 0, y: TABLE_Y, yaw: this.clock * 0.6, z });
+    stage.draw(PODIUM, { catches: true, scale, x: 0, y: TABLE_Y, yaw: this.clock * 0.6, z });
     mesh.update(
       {
         boosting: false,
@@ -2334,18 +2663,18 @@ export class GameScene {
         q: headingQuat(this.clock * 0.6 + 0.6),
         ready: beat < 0,
         shield: false,
-        size: SHOW_SCALE,
+        size: SHOW_SCALE * scale,
         swing,
         vx: 0,
         vz: 0,
         x: 0,
-        y: TABLE_Y + 0.8,
+        y: TABLE_Y + 0.8 * scale,
         z,
       },
       dt,
     );
     mesh.draw(stage, rampOf(this.colour));
-    this.lights.pool(0, z, 8, 0.2);
+    this.lights.pool(0, z, 8 * scale, 0.2);
   }
 
   private zoomFor() {
@@ -2359,11 +2688,12 @@ export class GameScene {
     const at = this.hud.showcaseAt();
     const right = (at.x - 0.5) * stage.columns;
     const up = (0.5 - at.y) * stage.rows;
+    this.showSize = clamp(Math.min(at.wide / SHOW_WIDE, at.high / SHOW_HIGH), 0.8, SHOW_MOST);
     this.yaw = NORTH;
     view.zoom = PX_PER_UNIT;
     aim.set(
       -right / view.zoom,
-      TABLE_Y + 2.4,
+      TABLE_Y + 2.4 * this.showSize,
       this.arena.halfZ + SHOW_Z + up / view.zoom / Math.sin(PITCH),
     );
     this.fx.listen(0, 0);
@@ -2394,7 +2724,9 @@ export class GameScene {
     const { aim, fx, view } = this;
     fx.shake = Math.max(0, fx.shake - dt * 4);
 
-    if (this.started) {
+    if (this.reel) {
+      this.replayCamera(this.reel, dt);
+    } else if (this.started) {
       this.chaseCamera(dt);
     } else {
       this.showCamera();
@@ -2415,7 +2747,9 @@ export class GameScene {
     const { tags } = this;
     tags.length = 0;
 
-    if (!this.started) {
+    if (!this.started || this.reel) {
+      this.hud.setTags(tags);
+
       return;
     }
 

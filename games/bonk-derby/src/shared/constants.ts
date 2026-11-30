@@ -3,7 +3,7 @@ export const GRID_SIZE = 8;
 
 /** Humans one room holds; the SDK overflows the rest into a sibling room. */
 export const MAX_PLAYERS = 8;
-export const ROOM_ID = "bonk-derby-v2";
+export const ROOM_ID = "bonk-derby-v3";
 
 export const ROUND_MS = 120_000;
 export const COUNTDOWN_MS = 4000;
@@ -118,6 +118,27 @@ export const DROP_HEIGHT = 12;
 /** The same attacker cannot land twice inside the first window, nor anyone inside the second. */
 export const HIT_LOCK_SAME = 0.4;
 export const HIT_LOCK_ANY = 0.12;
+
+/**
+ * A car's attack is not ready again until whoever it just threw has had the
+ * wheel back this long, and it waits on a thrown car no longer than the second
+ * number of seconds.
+ */
+export const JUGGLE_MARGIN = 0.3;
+export const PREY_SECONDS = 3;
+
+/**
+ * A rebound: a thrown car that meets something solid, this long after the blow
+ * and losing this much speed to it, hands whoever threw it their attack back
+ * after a beat. One blow pays once, and a car chains this many in a row.
+ */
+export const REBOUND_AFTER = 0.08;
+export const REBOUND_SPEED = 3;
+export const REBOUND_READY = 0.1;
+export const COMBO_MOST = 2;
+
+/** Seconds a handed-back attack has to be thrown in before the chain is dropped. */
+export const COMBO_SECONDS = 1.5;
 
 /** Power cubes: seconds before the first, seconds between cubes on one pad, the beam before each. */
 export const CUBES_AT = 4;

@@ -16,9 +16,13 @@ import {
   carRadius,
   carScale,
   dropCar,
+  holdOff,
   inFront,
   nudge,
+  payRebound,
   planCar,
+  rebounding,
+  refund,
   settleCar,
 } from "./car";
 import type { Car, CarEvents, CarInput, Hit } from "./car";
@@ -213,6 +217,19 @@ const report = (field: Field, car: Car, events: CarEvents) => {
   }
 };
 
+const rebound = (field: Field, car: Car) => {
+  const by = field.cars.get(car.lastBy);
+  payRebound(car);
+  field.events.push({
+    by: car.lastBy,
+    key: car.key,
+    kind: "rebound",
+    paid: by ? refund(by) : false,
+    x: car.x,
+    z: car.z,
+  });
+};
+
 const SWEEP_MOST = 0.5;
 
 const hazards = (field: Field, late: boolean, skipped: number) => {
@@ -220,9 +237,10 @@ const hazards = (field: Field, late: boolean, skipped: number) => {
     if (car.mode === "drive" && car.y < 1.2) {
       const at = [car.x, car.z, carRadius(car) + TOUCH] as const;
       const hit = hazardHit(field.arena, field.time, ...at, late, skipped);
+      const live = rebounding(car, 1);
 
-      if (hit) {
-        deliver(field, car, hit);
+      if (hit && deliver(field, car, hit) && live) {
+        rebound(field, car);
       }
     }
   }
@@ -317,6 +335,10 @@ export const stepField = (field: Field, inputs: ReadonlyMap<string, CarInput>, d
   field.physics.step(field, dt);
 
   for (const [car, [events, vy]] of planned) {
+    if (rebounding(car, car.knock)) {
+      rebound(field, car);
+    }
+
     settleCar(car, arena, late, dt, events, vy);
     report(field, car, events);
     act(acts, car, events);
@@ -332,11 +354,19 @@ export const stepField = (field: Field, inputs: ReadonlyMap<string, CarInput>, d
     settle(field, acts, all, late, dt);
   }
 
+  for (const car of field.cars.values()) {
+    holdOff(
+      car,
+      all.some((body) => body.alive && body.thrown && car.prey.has(body.key)),
+      dt,
+    );
+  }
+
   contacts(field, all);
   const cubes = live ? cubesAt(arena, field.time, late) : [];
 
   for (const car of field.cars.values()) {
-    if (car.mode === "out" && car.modeT >= RESPAWN_SECONDS && live) {
+    if (car.mode === "out" && car.modeT >= RESPAWN_SECONDS && live && !car.held) {
       respawn(field, car, all);
     }
 

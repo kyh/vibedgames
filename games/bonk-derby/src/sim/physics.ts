@@ -1,7 +1,7 @@
 import { ColliderDesc, RigidBodyDesc, World } from "#rapier";
 import type { RigidBody } from "#rapier";
 
-import { BASE_MASS, BOOST_SPEED, ENGINE, MAX_SPEED } from "../shared/constants";
+import { BASE_MASS, BOOST_SPEED, ENGINE, MAX_SPEED, REBOUND_SPEED } from "../shared/constants";
 import { DESK_Y, edgeDistance } from "./arena";
 import type { Arena, Block, HazardDef } from "./arena";
 import { bulkOf } from "./car";
@@ -430,6 +430,8 @@ export class Physics {
       car.warp = false;
     }
 
+    car.knock = car.jolts.length > 0 ? -1 : 0;
+
     for (const jolt of car.jolts) {
       vehicle.jolt(jolt);
     }
@@ -454,7 +456,9 @@ export class Physics {
     const w = body.angvel();
     const fx = 2 * (q.x * q.z + q.w * q.y);
     const fz = 1 - 2 * (q.x * q.x + q.y * q.y);
-    vehicle.shoved(car.mode === "drive" ? Math.hypot(v.x - car.pvx, v.z - car.pvz) : 0);
+    const turned = Math.hypot(v.x - car.pvx, v.z - car.pvz);
+    vehicle.shoved(car.mode === "drive" ? turned : 0);
+    car.knock = car.knock === 0 && turned > REBOUND_SPEED && vehicle.propped() ? turned : 0;
     car.x = p.x;
     car.y = p.y - RIDE * vehicle.tune.scale;
     car.z = p.z;

@@ -63,6 +63,8 @@ export interface Impact {
   involved: boolean;
   /** The player dealt it. */
   mine: boolean;
+  /** Attacks the player has chained off rebounds before this one. */
+  combo: number;
   /** The struck car: how high it sits, how fast it was going, its colour and its damage. */
   y: number;
   vx: number;
@@ -315,8 +317,31 @@ export class Effects {
       this.shake = Math.max(this.shake, heavy ? 0.5 + power * 0.7 : 0.35);
     }
 
-    if (hit.mine && !BLUNT.has(how) && !SILENT.has(how)) {
-      this.say(power > 0.7 ? "SMASH!" : "POW!", x, 2.4, z, "#fff0c8");
+    if (hit.mine) {
+      this.cheer(hit, power);
+    }
+  }
+
+  private cheer(hit: Impact, power: number) {
+    if (hit.combo > 0) {
+      this.say(`COMBO X${hit.combo + 1}`, hit.x, 2.4, hit.z, "#f4b93a");
+    } else if (!BLUNT.has(hit.how) && !SILENT.has(hit.how)) {
+      this.say(power > 0.7 ? "SMASH!" : "POW!", hit.x, 2.4, hit.z, "#fff0c8");
+    }
+  }
+
+  /** A thrown car coming off something solid. `mine`: it hands the player their attack back. */
+  rebound(x: number, z: number, mine: boolean) {
+    this.sparks.ring(x, z, mine ? RAMP.yellow : RAMP.cream, 9, 14);
+    this.sparks.burst(x, 1.1, z, RAMP.white, 8, 7);
+    this.flash(x, z, 4, 0.7, 0.18);
+
+    if (mine || this.hears(x, z)) {
+      sfx.rebound(mine);
+    }
+
+    if (mine) {
+      this.say("REBOUND!", x, 3.2, z, "#f4b93a");
     }
   }
 

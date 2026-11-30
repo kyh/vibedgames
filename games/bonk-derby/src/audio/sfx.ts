@@ -381,6 +381,10 @@ export const sfx = {
     tone(side(mine), { hz: 90, seconds: 0.5, to: 540, type: "sawtooth", volume: 0.2 });
     tone(side(mine), { hz: 180, seconds: 0.5, to: 1080, type: "sine", volume: 0.12 });
   },
+  /** The title's menu: a line lit, or with `go` a line chosen. */
+  menu: (go: boolean) => {
+    tone("ui", { hz: go ? 660 : 990, seconds: 0.05, to: go ? 1320 : 990, volume: 0.06 });
+  },
   /** Growing, or a shield going up. */
   morph: (mine: boolean) => {
     for (const [i, hz] of [262, 330, 392, 523].entries()) {
@@ -419,6 +423,16 @@ export const sfx = {
     noise(side(mine), { from: 1200, seconds: 0.09, to: 260, volume: 0.3 });
     tone(side(mine), { hz: 140, seconds: 0.1, to: 70, type: "sine", volume: 0.22 });
   },
+  /** A thrown car coming off a rail or a toy. `mine`: the player's attack comes back with it. */
+  rebound: (mine: boolean) => {
+    tone(side(mine), { hz: 980, seconds: 0.12, to: 620, type: "triangle", volume: 0.16 });
+    noise(side(mine), { from: 3800, q: 2, seconds: 0.06, to: 1600, volume: 0.16 });
+
+    if (mine) {
+      tone("ui", { delay: 0.05, hz: 1320, seconds: 0.07, type: "square", volume: 0.1 });
+      tone("ui", { delay: 0.11, hz: 1760, seconds: 0.1, type: "square", volume: 0.1 });
+    }
+  },
   repair: () => {
     for (const [i, hz] of [523, 784, 1047, 1568].entries()) {
       tone("mine", { delay: i * 0.06, hz, seconds: 0.12, type: "triangle", volume: 0.14 });
@@ -427,6 +441,14 @@ export const sfx = {
   /** The attack is back. */
   ready: () => {
     tone("ui", { hz: 1320, seconds: 0.05, type: "triangle", volume: 0.07 });
+  },
+  /** A replay taking over from the round, and handing it back. */
+  resume: () => {
+    noise("ui", { from: 900, q: 1.5, seconds: 0.12, to: 5200, volume: 0.14 });
+  },
+  rewind: () => {
+    noise("ui", { from: 5200, q: 1.5, seconds: 0.22, to: 500, volume: 0.18 });
+    tone("ui", { hz: 1480, seconds: 0.2, to: 370, type: "square", volume: 0.07 });
   },
   results: (won: boolean) => {
     for (const [i, hz] of (won ? [523, 659, 784, 1047] : [523, 494, 440]).entries()) {
