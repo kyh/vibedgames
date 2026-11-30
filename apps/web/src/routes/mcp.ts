@@ -4,13 +4,15 @@ import { mcpApps } from "virtual:mcp-apps";
 import { createRpcContext } from "@/auth/server";
 import { agentSkills } from "@/lib/agent-skills";
 import { handleMcpRequest } from "@/lib/mcp";
+import { mcpProfile } from "@/lib/mcp-profiles";
 
 const handler = async ({ request }: { request: Request }) =>
   await handleMcpRequest(
     request,
-    async (headers) => await createRpcContext(headers, "mcp"),
+    async (headers) => await createRpcContext(headers, mcpProfile("full").resource),
     agentSkills,
     mcpApps,
+    "full",
   );
 
 export const Route = createFileRoute("/mcp")({

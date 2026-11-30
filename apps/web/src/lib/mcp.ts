@@ -10,11 +10,14 @@ import { OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
 import { createResourceServerChallenge } from "@better-auth/oauth-provider";
 import { APIError } from "better-auth/api";
 import { createInsufficientScopeError } from "better-auth/oauth2";
+import { oauthResources } from "@repo/service/identity/oauth-resources";
 import { z } from "zod";
 
 import { jsonError } from "@/lib/json-error";
 import type { McpApps } from "@/lib/mcp-gallery";
 import { registerApps } from "@/lib/mcp-gallery";
+import type { McpProfile } from "@/lib/mcp-profiles";
+import { API_KEY_HINT, mcpProfile, skillsFor } from "@/lib/mcp-profiles";
 import { registerSkills } from "@/lib/mcp-skills";
 import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "@/lib/mcp-tasks";
 import type { McpContext, Skill } from "@/lib/mcp-tools";
@@ -23,16 +26,14 @@ import { isCrossOrigin, reportFaults } from "@/lib/orpc-handler";
 
 const converters = [new ZodToJsonSchemaConverter()];
 
-const API_KEY_HINT =
-  "Connect with OAuth, or send an API key as `Authorization: Bearer vg_…`; create one at www.vibedgames.com/settings.";
-
 const CHALLENGE_SCOPES = ["profile", "offline_access", ...Object.keys(OAUTH_SCOPES)];
 
 const challengeResponse = (
   request: Request,
+  profile: McpProfile,
   error: Parameters<typeof createResourceServerChallenge>[0],
 ) => {
-  const resource = `${new URL(request.url).origin}/mcp`;
+  const resource = oauthResources(request.url)[mcpProfile(profile).resource];
 
   const challenge = createResourceServerChallenge(error, resource, {
     challengeScopes: CHALLENGE_SCOPES,
@@ -51,9 +52,10 @@ const challengeResponse = (
   );
 };
 
-const unauthorized = (request: Request) => {
+const unauthorized = (request: Request, profile: McpProfile) => {
   const response = challengeResponse(
     request,
+    profile,
     new APIError("UNAUTHORIZED", { message: API_KEY_HINT }),
   );
 
@@ -110,21 +112,21 @@ const parseMessages = (body: Uint8Array | undefined) => {
 
 const scopedName = ({ method, params }: RpcRequest) => {
   if (TASK_METHODS.has(method)) {
-    return "generate";
+    return "generate_status";
   }
 
   return method === "tools/call" ? params?.name : undefined;
 };
 
-const requiredScopes = (messages: readonly RpcRequest[]) =>
+const requiredScopes = (messages: readonly RpcRequest[], served: ReadonlySet<string>) =>
   messages.flatMap((message) => {
     const name = scopedName(message);
-    const scope = name === undefined ? undefined : toolScopes.get(name);
+    const scope = name === undefined || !served.has(name) ? undefined : toolScopes.get(name);
 
     return scope ? [scope] : [];
   });
 
-const isTaskCall = (messages: readonly RpcRequest[]) => {
+const isTaskCall = (messages: readonly RpcRequest[], served: ReadonlySet<string>) => {
   const [message, ...rest] = messages;
 
   const name = message?.method === "tools/call" ? message.params?.name : undefined;
@@ -136,6 +138,7 @@ const isTaskCall = (messages: readonly RpcRequest[]) => {
     rest.length === 0 &&
     name !== undefined &&
     TASK_TOOLS.has(name) &&
+    served.has(name) &&
     extensions?.[TASKS_EXTENSION] !== undefined
   );
 };
@@ -149,11 +152,18 @@ const securitySchemes = (name: string) => {
   return scope ? [{ scopes: [scope], type: "oauth2" }] : [{ type: "noauth" }];
 };
 
-const registrar = new McpRegistrar(tools, {
-  clientInterceptors: [onError(reportFaults)],
-  converters,
-  plugins: [new SmartCoercionHandlerPlugin({ converters })],
-});
+const registrarFor = (profile: McpProfile) =>
+  new McpRegistrar(tools, {
+    clientInterceptors: [onError(reportFaults)],
+    converters,
+    filter: (_procedure, [name]) => name !== undefined && mcpProfile(profile).tools.has(name),
+    plugins: [new SmartCoercionHandlerPlugin({ converters })],
+  });
+
+const registrars = { claude: registrarFor("claude"), full: registrarFor("full") } satisfies Record<
+  McpProfile,
+  ReturnType<typeof registrarFor>
+>;
 
 const serverInfo = {
   icons: [
@@ -184,23 +194,16 @@ const serverInfo = {
   websiteUrl: "https://www.vibedgames.com",
 };
 
-const instructions = [
-  "vibedgames hosts browser games at {slug}.vibedgames.com and gives coding agents the abilities of a game studio.",
-  "Start with `skills` for how to build, art-direct and ship a game; `generate_image`, `generate_video`, `generate_speech`, `generate_music`, `generate_sound`, `generate_3d`, `generate_animate_3d` and `generate_remove_background` make its assets on default models, `generate` runs any other model; `deploy` puts it live.",
-  "If you have a shell, the `vg` CLI does all of this in one step per job: `npx vibedgames deploy ./dist` with `VG_TOKEN` set to the same API key. Each tool here is named for its `vg` command, spaces as `_` (`vg generate run` is `generate`).",
-  "To deploy with the tool: call `deploy` with `bundle: true`, PUT the built game as one gzipped tar (`tar -czf game.tgz -C dist .`, index.html at its root) to `bundleUpload` (`curl -T game.tgz -H 'Content-Type: application/gzip' \"$url\"`), then call `deploy` with the `deploymentId` and `publish: true`. With no shell, send text files in `files` and generated assets as `encoding: url`, which the server fetches, rather than downloading them.",
-  "Big bytes never ride a tool call: uploads go to URLs on this server (generate_upload for a model input), and fork returns a URL to download source from.",
-  'A client with the io.modelcontextprotocol/tasks extension gets a generation back as a task as soon as it is queued, to follow with tasks/get. A task\'s `taskId` is only for tasks/get and tasks/cancel; its `_meta["com.vibedgames/generation"]` names the `endpoint_id` and `request_id` that generate_status and `vg generate status <endpoint_id> <request_id>` take.',
-  "`games_browse` lists the games already on vibedgames, for inspiration or to play; hosts with MCP Apps show it as a gallery.",
-  "The skills are also `skill://` resources (the io.modelcontextprotocol/skills extension: skills/list, skills/get), supporting files included.",
-  API_KEY_HINT,
-].join(" ");
-
 /** Builds a fresh server per request: the handler is stateless, so nothing outlives a call. */
-export const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
+export const createVibedgamesMcpHandler = (
+  context: McpContext,
+  apps: McpApps,
+  profile: McpProfile,
+) =>
   createMcpHandler(async () => {
+    const { instructions } = mcpProfile(profile);
     const server = new McpServer(serverInfo, { instructions });
-    const { tools: registered } = await registrar.register(server, { context });
+    const { tools: registered } = await registrars[profile].register(server, { context });
 
     for (const [name, tool] of Object.entries(registered)) {
       tool.update({ _meta: { ...tool._meta, securitySchemes: securitySchemes(name) } });
@@ -262,6 +265,7 @@ export const handleMcpRequest = async (
   createContext: (headers: Headers) => Promise<ORPCContext>,
   skills: readonly Skill[],
   apps: McpApps,
+  profile: McpProfile,
 ) => {
   if (request.method !== "POST") {
     return new Response(null, { headers: { allow: "POST" }, status: 405 });
@@ -285,10 +289,11 @@ export const handleMcpRequest = async (
   const headers = withoutCookies(request.headers);
   const context = await createContext(headers);
   const messages = parseMessages(body);
-  const required = requiredScopes(messages);
+  const served = mcpProfile(profile).tools;
+  const required = requiredScopes(messages, served);
 
   if (!context.session && (headers.has("authorization") || required.length > 0)) {
-    return unauthorized(request);
+    return unauthorized(request, profile);
   }
 
   const lacking = context.oauthScopes ? missingScope(required, context.oauthScopes) : null;
@@ -298,14 +303,20 @@ export const handleMcpRequest = async (
 
     return challengeResponse(
       request,
+      profile,
       createInsufficientScopeError(scopes, `this app was not granted the ${lacking} scope`),
     );
   }
 
   const secret = context.signing?.secret;
   const userId = context.session?.user.id;
-  const taskMode = secret !== undefined && userId !== undefined && isTaskCall(messages);
-  const handler = createVibedgamesMcpHandler({ ...context, skills, taskMode }, apps);
+  const taskMode = secret !== undefined && userId !== undefined && isTaskCall(messages, served);
+
+  const handler = createVibedgamesMcpHandler(
+    { ...context, skills: skillsFor(profile, skills), taskMode },
+    apps,
+    profile,
+  );
 
   const response = await handler.fetch(
     new Request(request.url, { body, headers, method: request.method }),
