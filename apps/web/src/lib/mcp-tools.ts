@@ -21,7 +21,6 @@ import { call, DecoratedProcedure, ORPCError, os } from "@orpc/server";
 import { z } from "zod";
 
 import { browseGames } from "@/lib/mcp-gallery";
-import { gameArtImage, gameArtInput } from "@/lib/mcp-game-art";
 import { browseInput, browseOutput, GALLERY_URI } from "@/lib/mcp-gallery-schema";
 
 export { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
@@ -137,7 +136,6 @@ export const TASK_TOOLS: ReadonlySet<string> = new Set([
   "generate",
   "generate_animate_3d",
   "generate_3d",
-  "generate_game_art",
   "generate_image",
   "generate_music",
   "generate_sound",
@@ -187,25 +185,6 @@ const mediaTools = {
         await call(
           appRouter.generate.model3d,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
-          { context },
-        ),
-    ),
-
-  generate_game_art: generateTool
-    .meta(
-      titledTool({
-        annotations: external,
-        description: `Draws stylized design assets for a game: a sprite, tileset, texture, UI icon, UI element or logo, framed for that \`asset_type\` (sprites, icons, UI and logos come on a transparent background). Design art only: it refuses photographs, photorealistic people and anyone's likeness, and edits no one's image (GPT Image 2.5: \`${MEDIA_MODELS.image[0]}\`). ${billed}`,
-        name: "generate_game_art",
-        title: "Generate game art",
-      }),
-    )
-    .input(gameArtInput)
-    .handler(
-      async ({ context, input }) =>
-        await call(
-          appRouter.generate.image,
-          { ...gameArtImage(input), wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
     ),

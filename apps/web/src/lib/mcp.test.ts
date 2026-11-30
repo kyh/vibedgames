@@ -11,7 +11,6 @@ import { z } from "zod";
 
 import { handleMcpRequest } from "./mcp";
 import type { McpApps } from "./mcp-gallery";
-import type { McpProfile } from "./mcp-profiles";
 import { GALLERY_URI } from "./mcp-gallery-schema";
 import type { Skill } from "./mcp-tools";
 import { MEDIA_MODELS, tools as mcpTools } from "./mcp-tools";
@@ -99,27 +98,16 @@ let nextId = 1;
 interface RpcOptions {
   headers?: Record<string, string>;
   oauthScopes?: readonly string[] | null;
-  profile?: McpProfile;
   session?: Session | null;
   seen?: Headers[];
-  served?: readonly Skill[];
 }
-
-const PATHS = { claude: "/mcp/claude", full: "/mcp" } as const satisfies Record<McpProfile, string>;
 
 const rpc = async (
   method: string,
   params: { [key: string]: JsonValue },
-  {
-    headers = {},
-    oauthScopes = null,
-    profile = "full",
-    session = signedIn,
-    seen = [],
-    served = skills,
-  }: RpcOptions = {},
+  { headers = {}, oauthScopes = null, session = signedIn, seen = [] }: RpcOptions = {},
 ) => {
-  const request = new Request(`https://vibedgames.com${PATHS[profile]}`, {
+  const request = new Request("https://vibedgames.com/mcp", {
     body: JSON.stringify({ id: (nextId += 1), jsonrpc: "2.0", method, params }),
     headers: {
       accept: "application/json, text/event-stream",
@@ -133,9 +121,8 @@ const rpc = async (
   const response = await handleMcpRequest(
     request,
     contextWith(session, seen, oauthScopes),
-    served,
+    skills,
     apps,
-    profile,
   );
 
   const text = await response.text();
@@ -158,8 +145,8 @@ const toolSchema = z.looseObject({
   title: z.string().optional(),
 });
 
-const listTools = async (profile: McpProfile = "full") => {
-  const { body } = await rpc("tools/list", {}, { profile });
+const listTools = async () => {
+  const { body } = await rpc("tools/list", {});
 
   return z.object({ result: z.object({ tools: z.array(toolSchema) }) }).parse(body).result.tools;
 };
@@ -565,7 +552,7 @@ describe("mcp endpoint", () => {
       method: "POST",
     });
 
-    const response = await handleMcpRequest(request, contextWith(null), skills, apps, "full");
+    const response = await handleMcpRequest(request, contextWith(null), skills, apps);
     assert.strictEqual(response.status, 401);
   });
 
@@ -646,7 +633,6 @@ describe("mcp endpoint", () => {
             contextWith(signedIn),
             skills,
             apps,
-            "full",
           ),
       ),
     );
@@ -688,7 +674,7 @@ describe("mcp endpoint", () => {
       method: "POST",
     });
 
-    const response = await handleMcpRequest(request, contextWith(null), skills, apps, "full");
+    const response = await handleMcpRequest(request, contextWith(null), skills, apps);
     assert.strictEqual(response.status, 413);
     assert.ok(pulled <= MAX_RPC_BODY_BYTES / chunk.byteLength + 2, `pulled ${pulled} MiB`);
   });
@@ -700,174 +686,7 @@ describe("mcp endpoint", () => {
       method: "POST",
     });
 
-    const response = await handleMcpRequest(request, contextWith(null), skills, apps, "full");
+    const response = await handleMcpRequest(request, contextWith(null), skills, apps);
     assert.strictEqual(response.status, 413);
-  });
-});
-
-const CLAUDE_TOOLS = [
-  "credits",
-  "credits_redeem",
-  "deploy",
-  "deployments",
-  "deployments_delete",
-  "fork",
-  "games_browse",
-  "generate_3d",
-  "generate_animate_3d",
-  "generate_game_art",
-  "generate_remove_background",
-  "generate_status",
-  "skills",
-  "whoami",
-];
-
-const NOT_ON_CLAUDE = [
-  "generate",
-  "generate_docs",
-  "generate_image",
-  "generate_models",
-  "generate_music",
-  "generate_pricing",
-  "generate_schema",
-  "generate_sound",
-  "generate_speech",
-  "generate_upload",
-  "generate_video",
-];
-
-const skillList = z
-  .object({
-    result: z
-      .object({
-        structuredContent: z.object({ skills: z.array(z.object({ name: z.string() })) }),
-      })
-      .loose(),
-  })
-  .transform(({ result }) => result.structuredContent.skills.map(({ name }) => name));
-
-describe("mcp endpoint, Claude profile", () => {
-  test("serves only the tools the connector directory allows", async () => {
-    const served = await listTools("claude");
-    const names = served.map((tool) => tool.name);
-
-    assert.deepStrictEqual(names.toSorted(), CLAUDE_TOOLS.toSorted());
-
-    for (const name of NOT_ON_CLAUDE) {
-      assert.ok(!names.includes(name), `${name} is served on /mcp/claude`);
-    }
-  });
-
-  test("adds nothing to /mcp but generate_game_art", async () => {
-    const listed = await listTools();
-    const full = new Set(listed.map((tool) => tool.name));
-
-    assert.deepStrictEqual(
-      CLAUDE_TOOLS.filter((name) => !full.has(name)),
-      ["generate_game_art"],
-    );
-  });
-
-  test("advertises no audio, video or any-model generation", async () => {
-    const { body } = await rpc(
-      "initialize",
-      {
-        capabilities: {},
-        clientInfo: { name: "test", version: "1.0.0" },
-        protocolVersion: "2025-06-18",
-      },
-      { profile: "claude" },
-    );
-
-    const { result } = z
-      .object({ result: z.looseObject({ instructions: z.string() }) })
-      .parse(body);
-
-    const text = JSON.stringify([result.instructions, await listTools("claude")]);
-
-    assert.doesNotMatch(text, /\b(?:music|video|speech|voice|sound|audio)\b/iu);
-    assert.doesNotMatch(text, /generate_(?:image|upload|models|schema|pricing|docs)\b/u);
-    assert.match(result.instructions, /generate_game_art/u);
-  });
-
-  test("refuses a tool it does not serve", async () => {
-    const { body } = await rpc(
-      "tools/call",
-      { arguments: { prompt: "chiptune loop" }, name: "generate_music" },
-      { profile: "claude" },
-    );
-
-    const refused = z
-      .union([
-        z.object({ error: z.looseObject({}) }),
-        z.object({ result: z.looseObject({ isError: z.literal(true) }) }),
-      ])
-      .safeParse(body);
-
-    assert.ok(refused.success, JSON.stringify(body));
-  });
-
-  test("leaves the audio and video skills out", async () => {
-    const audio: Skill = {
-      content: "---\nname: audio\n---\nMake it sound finished.",
-      description: "Game audio",
-      files: [],
-      frontmatter: { description: "Game audio", name: "audio" },
-      name: "audio",
-    };
-
-    const served = [...skills, audio];
-
-    const claude = await rpc(
-      "tools/call",
-      { arguments: {}, name: "skills" },
-      { profile: "claude", served },
-    );
-
-    const full = await rpc("tools/call", { arguments: {}, name: "skills" }, { served });
-    const listed = await rpc("skills/list", {}, { profile: "claude", served });
-
-    assert.deepStrictEqual(skillList.parse(claude.body), ["phaser", "deploy"]);
-    assert.deepStrictEqual(skillList.parse(full.body), ["phaser", "deploy", "audio"]);
-    assert.doesNotMatch(JSON.stringify(listed.body), /skill:\/\/audio\//u);
-  });
-
-  test("challenges an anonymous call with its own protected resource", async () => {
-    const { response } = await rpc(
-      "tools/call",
-      { arguments: {}, name: "deployments" },
-      { profile: "claude", session: null },
-    );
-
-    assert.strictEqual(response.status, 401);
-    assert.match(
-      response.headers.get("www-authenticate") ?? "",
-      /^Bearer resource_metadata="https:\/\/vibedgames\.com\/\.well-known\/oauth-protected-resource\/mcp\/claude"/u,
-    );
-  });
-
-  test("still needs the generate scope to follow a task", async () => {
-    const { response } = await rpc(
-      "tasks/get",
-      { taskId: "vgt.x.y" },
-      { profile: "claude", session: null },
-    );
-
-    assert.strictEqual(response.status, 401);
-  });
-
-  test("refuses game art of a photograph or a real person", async () => {
-    const { body } = await rpc(
-      "tools/call",
-      {
-        arguments: { asset_type: "sprite", prompt: "photorealistic portrait of a celebrity" },
-        name: "generate_game_art",
-      },
-      { profile: "claude" },
-    );
-
-    const { result } = callResult.parse(body);
-    assert.strictEqual(result.isError, true);
-    assert.match(result.content[0]?.text ?? "", /likeness/u);
   });
 });
