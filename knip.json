@@ -3,14 +3,17 @@
   "treatConfigHintsAsErrors": true,
   "exclude": ["exports", "types"],
   "ignoreWorkspaces": ["games/*"],
-  "ignoreBinaries": ["vg", "vite"],
   "workspaces": {
     ".": {
       "entry": ["scripts/*.ts"],
-      "ignore": ["plugins/**"]
+      "ignore": ["plugins/**"],
+      "ignoreBinaries": ["vite"]
     },
     "apps/cli": {
       "entry": ["templates/*/src/main.{ts,tsx}", "templates/*/vite.config.ts"]
+    },
+    "apps/factory": {
+      "ignoreBinaries": ["vg"]
     },
     "apps/web": {
       "entry": ["cloudflare.config.ts", "mcp-apps/gallery/main.tsx"]
