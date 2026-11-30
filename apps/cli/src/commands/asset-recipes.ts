@@ -1,7 +1,6 @@
 import { copyFileSync, createWriteStream, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { defineCommand } from "citty";
@@ -89,7 +88,7 @@ const download = async (url: string, target: string) => {
   }
 
   mkdirSync(path.dirname(target), { recursive: true });
-  await pipeline(Readable.fromWeb(res.body), createWriteStream(target));
+  await pipeline(res.body, createWriteStream(target));
 
   return target;
 };
