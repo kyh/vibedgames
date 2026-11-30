@@ -65,8 +65,15 @@
     "ultracite": "^8.3.1",
     "zod": "catalog:"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.x",
+      "onFail": "warn"
+    }
+  },
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   },
   "packageManager": "pnpm@12.23.0"
 }

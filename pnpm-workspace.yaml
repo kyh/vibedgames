@@ -41,6 +41,9 @@ catalog:
 
 linkWorkspacePackages: true
 
+# package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.
+runtimeOnFail: download
+
 publicHoistPattern:
   - "@cloudflare/workers-types"
 allowBuilds:
