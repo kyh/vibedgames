@@ -46,6 +46,7 @@ export type FieldEvent =
   | { kind: "reach"; key: string; cube: number }
   | { kind: "use"; key: string; special: SpecialKind }
   | { kind: "slip"; key: string }
+  | { kind: "rebound"; key: string; by: string; x: number; z: number; paid: boolean }
   | { kind: "pop"; shot: Shot; burst: boolean };
 
 export interface Field {

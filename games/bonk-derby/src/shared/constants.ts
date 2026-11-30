@@ -3,7 +3,7 @@ export const GRID_SIZE = 8;
 
 /** Humans one room holds; the SDK overflows the rest into a sibling room. */
 export const MAX_PLAYERS = 8;
-export const ROOM_ID = "bonk-derby-v2";
+export const ROOM_ID = "bonk-derby-v3";
 
 export const ROUND_MS = 120_000;
 export const COUNTDOWN_MS = 4000;
@@ -67,16 +67,25 @@ export const THROW_SCALE = 1;
 /** A thrown car lands and scrubs: it covers about this share of what a clean slide would. */
 export const LANDING_KEEPS = 0.66;
 
-/** A blow with this much lift is a lob, thrown this many times steeper than it is long. */
+/**
+ * A blow with this much lift is a lob, thrown this many times steeper than it
+ * is long, and flatter once it would be in the air longer than the last number
+ * of seconds: that is shorter than the reload of the car that lobs.
+ */
 export const LOB_LIFT = 1.5;
 export const LOB_STEEP = 2.2;
+export const LOB_AIR_MOST = 1;
 
 /** A lob comes down rolling: it is thrown this share of its reach and rolls out the rest. */
 export const LOB_KEEPS = 0.95;
 export const HOP = 0.9;
 
-/** The longest a thrown car goes without its wheel, then seconds for it to come back. */
-export const STAGGER_MOST = 1.05;
+/**
+ * The longest a thrown car goes without its wheel, then seconds for it to come
+ * back. Together they are shorter than the quickest attack's reload, so no car
+ * is hit again by the car that threw it before it has had its wheel back.
+ */
+export const STAGGER_MOST = 0.5;
 export const STAGGER_EASE = 0.2;
 
 /** Speed the attacker is pushed back with as a punch lands, and lunges with on a boosted one. */
@@ -118,6 +127,34 @@ export const DROP_HEIGHT = 12;
 /** The same attacker cannot land twice inside the first window, nor anyone inside the second. */
 export const HIT_LOCK_SAME = 0.4;
 export const HIT_LOCK_ANY = 0.12;
+
+/**
+ * A juggle: every blow on a car that has not had its wheels on the floor for
+ * `JUGGLE_FORGET` seconds since the blow before is one more link. A link stuns
+ * for this share of the one before, and lifts this share as high, down to what
+ * `JUGGLE_MOST` links leave, so a car that is being chained is down and
+ * driving sooner each time. No juggle outlasts `REEL_SECONDS` without a blow.
+ */
+export const JUGGLE_FORGET = 1;
+export const JUGGLE_STUN = 0.75;
+export const JUGGLE_LIFT = 0.75;
+export const JUGGLE_MOST = 3;
+export const REEL_SECONDS = 5;
+
+/**
+ * A rebound: a car that meets something solid within `REBOUND_SECONDS` of a
+ * basic attack and loses this much speed to it hands whoever threw it their
+ * attack back after a beat. One blow pays once, and each link of a juggle
+ * waits this many times longer than the one before, so a chain off the walls
+ * runs out on its own.
+ */
+export const REBOUND_SPEED = 3;
+export const REBOUND_SECONDS = 0.9;
+export const REBOUND_READY = 0.1;
+export const REBOUND_SLOWS = 2;
+
+/** Seconds a handed-back attack has to be thrown in before the chain is dropped. */
+export const COMBO_SECONDS = 1.5;
 
 /** Power cubes: seconds before the first, seconds between cubes on one pad, the beam before each. */
 export const CUBES_AT = 4;

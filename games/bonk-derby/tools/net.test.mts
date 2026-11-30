@@ -9,7 +9,7 @@ import { STEP, THROW_SCALE } from "../src/shared/constants.ts";
 import { ARENAS, buildArena } from "../src/sim/arena.ts";
 import { NO_INPUT, dropCar, gridCar, makeCar } from "../src/sim/car.ts";
 import type { CarInput, Hit } from "../src/sim/car.ts";
-import { deliver, makeField } from "../src/sim/field.ts";
+import { closeField, deliver, makeField } from "../src/sim/field.ts";
 import type { Field, FieldEvent } from "../src/sim/field.ts";
 import { KINDS } from "../src/sim/kinds.ts";
 import type { CarKind } from "../src/sim/kinds.ts";
@@ -87,10 +87,11 @@ test("a car survives the wire with its kind, colour, damage and special", () => 
   const field = makeField(OPEN);
   const car = place(field, "p1", 4.25, -3.5, 1.2, "scoop");
   place(field, "p2", 4.25 + Math.cos(1.2) * 3, -3.5 + Math.sin(1.2) * 3, 0);
-  Object.assign(car, { damage: 87.4, special: "giant" });
+  Object.assign(car, { damage: 87.4, reboundBy: "p4", rebounds: 3, special: "giant" });
   run(field, STEP, { p1: SPECIAL });
   car.special = "seeker";
   run(field, 0.3, { p1: { ...NO_INPUT, attack: true, boost: true, gas: 1, steer: 0.4 } });
+  car.chain = 3;
   const report = overWire(encodeCar(car, 1234.4, 7, 5, field.shots));
   const view = viewOf(car);
   assert.ok(report);
@@ -104,7 +105,12 @@ test("a car survives the wire with its kind, colour, damage and special", () => 
   assert.equal(report.uses, 1);
   assert.equal(report.damage, 87);
 
-  for (const key of ["mode", "attacks", "launches", "falls", "hitHow", "boosting"] as const) {
+  assert.equal(report.rebounds, 3);
+  assert.equal(report.reboundBy, "p4");
+  assert.equal(report.chain, 3);
+  const keys = ["mode", "attacks", "launches", "falls", "hitHow", "hitId", "boosting"] as const;
+
+  for (const key of keys) {
     assert.equal(report[key], view[key], key);
   }
 
@@ -212,6 +218,22 @@ test("a blow survives the wire, and one no car could deal is cut down or refused
   assert.equal(readHit({ ...encodeHit(hit), i: 7 }), null);
   assert.equal(readHit({ ...encodeHit(hit), n: 99 }), null);
   assert.equal(readHit({ ...encodeHit(hit), x: "east" }), null);
+});
+
+test("my attack on somebody else's car waits for its own reload, however long that car is off its wheels", () => {
+  const mine = makeField(OPEN);
+  const striker = place(mine, "p1", 0, 0, 0);
+  const target = makeCar("p2", false);
+  gridCar(target, { a: 0, x: 3, z: 0 });
+  const view = viewOf(target);
+  mine.ghosts.set("p2", ghostOf("p2", view));
+  const [sent] = sendsTo(run(mine, 0.5, { p1: ATTACK }), "p2");
+  assert.ok(sent);
+  mine.ghosts.set("p2", ghostOf("p2", { ...view, chain: 1, staggered: true }));
+  run(mine, KINDS.bumper.cooldown);
+  assert.equal(striker.cooldown, 0);
+  assert.equal(sendsTo(run(mine, 0.5, { p1: ATTACK }), "p2").length, 1, "and may land again");
+  closeField(mine);
 });
 
 test("an attack on somebody else's car is sent, and lands on the client that owns it", () => {

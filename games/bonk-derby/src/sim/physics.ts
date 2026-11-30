@@ -1,7 +1,7 @@
 import { ColliderDesc, RigidBodyDesc, World } from "#rapier";
 import type { RigidBody } from "#rapier";
 
-import { BASE_MASS, BOOST_SPEED, ENGINE, MAX_SPEED } from "../shared/constants";
+import { BASE_MASS, BOOST_SPEED, ENGINE, MAX_SPEED, REBOUND_SPEED } from "../shared/constants";
 import { DESK_Y, edgeDistance } from "./arena";
 import type { Arena, Block, HazardDef } from "./arena";
 import { bulkOf } from "./car";
@@ -437,6 +437,8 @@ export class Physics {
     car.jolts.length = 0;
     car.pvx = car.vx;
     car.pvz = car.vz;
+    const sent = body.linvel();
+    vehicle.sent = [sent.x, sent.z];
     vehicle.step(dt, car.mode === "drive" ? car.drive : LOOSE);
   }
 
@@ -454,9 +456,15 @@ export class Physics {
     const w = body.angvel();
     const fx = 2 * (q.x * q.z + q.w * q.y);
     const fz = 1 - 2 * (q.x * q.x + q.y * q.y);
-    vehicle.shoved(car.mode === "drive" ? Math.hypot(v.x - car.pvx, v.z - car.pvz) : 0);
+    const turned = Math.hypot(v.x - car.pvx, v.z - car.pvz);
+    vehicle.shoved(car.mode === "drive" ? turned : 0);
+    const dx = v.x - vehicle.sent[0];
+    const dz = v.z - vehicle.sent[1];
+    const lost = Math.hypot(dx, dz);
     car.x = p.x;
     car.y = p.y - RIDE * vehicle.tune.scale;
+    const stopped = lost > REBOUND_SPEED && car.y > -0.3 && vehicle.propped(dx / lost, dz / lost);
+    car.knock = stopped ? lost : 0;
     car.z = p.z;
     car.q = [q.x, q.y, q.z, q.w];
     car.vx = v.x;
@@ -467,6 +475,7 @@ export class Physics {
     car.wz = w.z;
     car.up = 1 - 2 * (q.x * q.x + q.z * q.z);
     car.wheels = vehicle.grounded;
+    car.floor = vehicle.floored;
     car.air = vehicle.airTime;
     car.sliding = vehicle.sliding;
 

@@ -155,6 +155,19 @@ const PICKS = new Map<string, readonly [number, number]>([
   ["KeyW", [0, -1]],
 ]);
 
+const titleKey = (event: KeyboardEvent) => {
+  const pick = PICKS.get(event.code);
+
+  if (event.code === "Enter" || event.code === "Space") {
+    event.preventDefault();
+    hud.press();
+  } else if (event.code === "Escape" || event.code === "Backspace") {
+    hud.back();
+  } else if (pick) {
+    hud.nudge(pick[0], pick[1]);
+  }
+};
+
 window.addEventListener("keydown", (event) => {
   unlockAudio();
 
@@ -162,14 +175,10 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  const pick = game.playing ? undefined : PICKS.get(event.code);
-
   if (event.code === "KeyM") {
     setMuted(!isMuted());
-  } else if (event.code === "Enter" || event.code === "Space") {
-    game.start();
-  } else if (pick) {
-    hud.nudgePick(pick[0], pick[1]);
+  } else if (!game.playing) {
+    titleKey(event);
   }
 });
 
