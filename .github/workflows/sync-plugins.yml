@@ -11,9 +11,6 @@ on:
       - "plugins/**"
       - ".claude-plugin/**"
       - "LICENSE"
-      - "apps/web/src/lib/claude-skills.ts"
-      - "scripts/build-claude-plugin.ts"
-      - "scripts/check-skill-refs.ts"
       - ".github/workflows/sync-plugins.yml"
   workflow_dispatch:
 
@@ -40,13 +37,6 @@ jobs:
           rsync -a --delete source/plugins/ mirror/plugins/
           rsync -a --delete source/.claude-plugin/ mirror/.claude-plugin/
           cp source/LICENSE mirror/LICENSE
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Build the Claude directory cut
-        run: node source/scripts/build-claude-plugin.ts mirror
 
       - name: Push
         working-directory: mirror

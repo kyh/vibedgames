@@ -1,6 +1,5 @@
 import type { oauthResources } from "@repo/service/identity/oauth-resources";
 
-import { CLAUDE_SKILLS_LEFT_OUT } from "@/lib/claude-skills";
 import type { Skill } from "@/lib/mcp-tools";
 import { tools } from "@/lib/mcp-tools";
 
@@ -58,6 +57,19 @@ const claudeTools = [
   "generate_remove_background",
 ] as const satisfies readonly ToolName[];
 
+const claudeWithoutSkills = [
+  "audio",
+  "character-design",
+  "cinematography",
+  "generate",
+  "media-workflow",
+  "model-catalog",
+  "model-prompting",
+  "regenerate-3d",
+  "storytelling",
+  "trailer",
+];
+
 const PROFILES = {
   claude: {
     instructions: [
@@ -70,7 +82,7 @@ const PROFILES = {
       ...closing,
     ].join(" "),
     resource: "mcpClaude",
-    skillsLeftOut: new Set(CLAUDE_SKILLS_LEFT_OUT),
+    skillsLeftOut: new Set(claudeWithoutSkills),
     tools: new Set<string>(claudeTools),
   },
   full: {
