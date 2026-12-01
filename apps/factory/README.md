@@ -288,7 +288,7 @@ The factory detects whether it's running inside the vibedgames monorepo:
 ### Building the publishable CLI
 
 `pnpm build:npm` stages the publish-ready `@vibedgames/factory` package in
-`dist/npm/factory/`: the esbuild bundle `pnpm build` writes (`bin/vg-factory.js`)
+`dist/npm/factory/`: the esbuild bundle `pnpm build` writes to `dist/index.js`, copied in as `bin/vg-factory.js`,
 plus the agent markdown it reads at startup. It is plain JavaScript, so one
 package runs on every platform with Node ≥ 22; its dependencies (Ink, React,
 citty, consola) install with it.
