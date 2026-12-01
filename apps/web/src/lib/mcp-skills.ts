@@ -4,16 +4,7 @@ import { z } from "zod";
 
 import type { Skill } from "@/lib/mcp-tools";
 
-/**
- * The bundled skills over MCP's Skills extension (SEP-2640,
- * `io.modelcontextprotocol/skills`): every file of a skill is a `skill://`
- * resource, `skills/list` is the catalog and `skills/get` one entry, each
- * naming every file with its digest and size so a host can load or verify it.
- * The `skills` tool stays for clients without the extension, which see these
- * resources as ordinary ones.
- */
-
-export const SKILLS_EXTENSION = "io.modelcontextprotocol/skills";
+const SKILLS_EXTENSION = "io.modelcontextprotocol/skills";
 
 const cacheHint = { cacheScope: "public", ttlMs: 60 * 60 * 1000 } as const;
 
@@ -78,7 +69,14 @@ const entriesOf = async (skills: readonly Skill[]) => {
   return await cached;
 };
 
-/** Declares the extension and serves `skill://` resources, `skills/list` and `skills/get`. */
+/**
+ * Serves the bundled skills over MCP's Skills extension (SEP-2640,
+ * `io.modelcontextprotocol/skills`): every file of a skill is a `skill://`
+ * resource, `skills/list` is the catalog and `skills/get` one entry, each
+ * naming every file with its digest and size so a host can load or verify it.
+ * The `skills` tool stays for clients without the extension, which see these
+ * resources as ordinary ones.
+ */
 export const registerSkills = (server: McpServer, skills: readonly Skill[]) => {
   server.server.registerCapabilities({ extensions: { [SKILLS_EXTENSION]: {} }, resources: {} });
 

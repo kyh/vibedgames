@@ -1,9 +1,6 @@
-import type { inviteCode } from "@repo/db/drizzle-schema";
 import { INVITE_CODE_LENGTH, MAX_INVITE_BATCH } from "@repo/contract/auth/auth-limits";
 
 import { generateShortCode } from "./utils";
-
-export type NewInviteCode = typeof inviteCode.$inferInsert;
 
 const CUSTOM_CODE_RE = new RegExp(`^[A-Z0-9]{${INVITE_CODE_LENGTH}}$`, "u");
 

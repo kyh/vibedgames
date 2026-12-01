@@ -49,7 +49,7 @@ const Y_POSITIONS = {
  *   discover <-> play and nowhere else.
  * - `hidden` — every other route: the deck fades out where it stands, no zoom.
  */
-export type StackMode = "stack" | "zoom" | "hidden";
+type StackMode = "stack" | "zoom" | "hidden";
 
 interface GameCardProps {
   index: number;

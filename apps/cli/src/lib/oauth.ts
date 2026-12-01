@@ -6,15 +6,7 @@ import type { Config } from "./config.js";
 import { isJsonNumber, isJsonObject, isJsonString } from "./types.js";
 import type { JsonObject } from "./types.js";
 
-/**
- * `vg login` as an OAuth client (RFC 8628 device authorization): the CLI
- * asks for a device code, the person approves its user code at `/device`,
- * and the CLI receives an access token for the API plus a refresh token. The
- * access token lives an hour; every request refreshes it first when it is
- * about to run out, and saves the rotated pair.
- */
-
-export const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
+const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
 
 const EXPIRY_MARGIN_MS = 60_000;
 
@@ -60,16 +52,15 @@ const postForm = async (url: string, body: Record<string, string>) => {
   return data;
 };
 
-export interface DeviceCode {
-  deviceCode: string;
-  expiresIn: number;
-  interval: number;
-  userCode: string;
-  verificationUri: string;
-  verificationUriComplete: string;
-}
-
-/** Starts a device authorization for the CLI's client, every scope, and the API. */
+/**
+ * Starts a device authorization for the CLI's client, every scope, and the API.
+ *
+ * `vg login` is an OAuth client (RFC 8628 device authorization): the CLI
+ * asks for a device code, the person approves its user code at `/device`,
+ * and the CLI receives an access token for the API plus a refresh token. The
+ * access token lives an hour; every request refreshes it first when it is
+ * about to run out, and saves the rotated pair.
+ */
 export const requestDeviceCode = async (baseUrl: string) => {
   const data = await postForm(authUrl(baseUrl, "/device/code"), {
     client_id: CLI_OAUTH_CLIENT_ID,

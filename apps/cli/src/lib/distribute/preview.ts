@@ -23,14 +23,6 @@ export interface PreviewOptions {
   port: number;
 }
 
-export interface Preview {
-  /** The page to open: the game framed as the portal frames it. */
-  url: string;
-  /** The game alone, at its folder on the game origin. */
-  gameUrl: string;
-  close: () => Promise<void>;
-}
-
 const GAME_PATH = "/play/";
 const STUB_PATH = "/__vg/sdk.js";
 

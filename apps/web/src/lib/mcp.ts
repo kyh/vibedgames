@@ -6,14 +6,13 @@ import { McpRegistrar } from "@orpc/mcp";
 import { onError } from "@orpc/server";
 import { ZodToJsonSchemaConverter } from "@orpc/zod";
 import { getRequiredScope } from "@repo/contract/base";
-import { OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
+import { CONNECTOR_OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
 import { createResourceServerChallenge } from "@better-auth/oauth-provider";
 import { APIError } from "better-auth/api";
 import { createInsufficientScopeError } from "better-auth/oauth2";
 import { z } from "zod";
 
 import { jsonError } from "@/lib/json-error";
-import { askForCredits } from "@/lib/mcp-credits";
 import type { McpApps } from "@/lib/mcp-gallery";
 import { registerApps } from "@/lib/mcp-gallery";
 import { registerSkills } from "@/lib/mcp-skills";
@@ -27,7 +26,7 @@ const converters = [new ZodToJsonSchemaConverter()];
 const API_KEY_HINT =
   "Connect with OAuth, or send an API key as `Authorization: Bearer vg_…`; create one at www.vibedgames.com/settings.";
 
-const CHALLENGE_SCOPES = ["profile", "offline_access", ...Object.keys(OAUTH_SCOPES)];
+const CHALLENGE_SCOPES = ["profile", "offline_access", ...CONNECTOR_OAUTH_SCOPES];
 
 const challengeResponse = (
   request: Request,
@@ -181,7 +180,7 @@ const serverInfo = {
   ],
   name: "vibedgames",
   title: "vibedgames",
-  version: "1.0.0",
+  version: "1.1.0",
   websiteUrl: "https://www.vibedgames.com",
 };
 
@@ -198,22 +197,13 @@ const instructions = [
   API_KEY_HINT,
 ].join(" ");
 
-/** Builds a fresh server per request: the handler is stateless, so nothing outlives a call. */
-export const createVibedgamesMcpHandler = (
-  context: McpContext,
-  apps: McpApps,
-  creditsUrl: string,
-) =>
+const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
   createMcpHandler(async () => {
     const server = new McpServer(serverInfo, { instructions });
     const { tools: registered } = await registrar.register(server, { context });
 
     for (const [name, tool] of Object.entries(registered)) {
       tool.update({ _meta: { ...tool._meta, securitySchemes: securitySchemes(name) } });
-
-      if (TASK_TOOLS.has(name)) {
-        askForCredits(tool, creditsUrl);
-      }
     }
 
     registerSkills(server, context.skills);
@@ -223,13 +213,7 @@ export const createVibedgamesMcpHandler = (
     return server;
   });
 
-/**
- * Credentials are bearer-only: the cookie is dropped before the context is
- * built, so a page on a same-site game subdomain cannot ride a signed-in
- * user's session into a tool call. The `Origin` check is MCP's own
- * DNS-rebinding guard and matches `/api/orpc`'s.
- */
-export const withoutCookies = (headers: Headers) => {
+const withoutCookies = (headers: Headers) => {
   const bearerOnly = new Headers(headers);
   bearerOnly.delete("cookie");
 
@@ -267,6 +251,12 @@ const readCapped = async (stream: ReadableStream<unknown>, limit: number) => {
 
 const tooLarge = () => jsonError(413, "PAYLOAD_TOO_LARGE", "Request body is too large.");
 
+/**
+ * Credentials are bearer-only: the cookie is dropped before the context is
+ * built, so a page on a same-site game subdomain cannot ride a signed-in
+ * user's session into a tool call. The `Origin` check is MCP's own
+ * DNS-rebinding guard and matches `/api/orpc`'s.
+ */
 export const handleMcpRequest = async (
   request: Request,
   createContext: (headers: Headers) => Promise<ORPCContext>,
@@ -315,8 +305,7 @@ export const handleMcpRequest = async (
   const secret = context.signing?.secret;
   const userId = context.session?.user.id;
   const taskMode = secret !== undefined && userId !== undefined && isTaskCall(messages);
-  const creditsUrl = new URL("/settings#credits", request.url).href;
-  const handler = createVibedgamesMcpHandler({ ...context, skills, taskMode }, apps, creditsUrl);
+  const handler = createVibedgamesMcpHandler({ ...context, skills, taskMode }, apps);
 
   const response = await handler.fetch(
     new Request(request.url, { body, headers, method: request.method }),

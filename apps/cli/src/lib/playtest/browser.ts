@@ -35,7 +35,7 @@ export interface Sample {
   complete: boolean;
 }
 
-export interface GpuInfo {
+interface GpuInfo {
   renderer: string | null;
   softwareRendered: boolean | null;
   vendor: string | null;
@@ -49,10 +49,9 @@ export interface LaunchOptions {
   headed: boolean;
 }
 
-export interface Launched {
+interface Launched {
   before: Sample;
   seedApplied: "hook" | "boot-param";
-  /** The game's own `window.__GAME_PLAYTEST__`, if it publishes one. */
   manifest: JsonValue | null;
 }
 

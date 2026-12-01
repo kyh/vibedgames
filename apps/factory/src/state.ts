@@ -15,6 +15,8 @@ import { z } from "zod";
 import { asJsonObject, asNumber, parseJson } from "./json.ts";
 import { bestEffort } from "./best-effort.ts";
 
+const PHASES = ["spec", "scaffold", "assets", "build", "playtest", "ship", "plan", "work"] as const;
+
 /**
  * The agent advances a single game through a fixed phase machine — a durable,
  * checkpointed loop. The first pass (spec → scaffold → assets → build →
@@ -24,17 +26,6 @@ import { bestEffort } from "./best-effort.ts";
  * content, polish — until the operator stops it. Every turn is checkpointed to
  * disk, so the agent survives restarts and individual context windows.
  */
-export const PHASES = [
-  "spec",
-  "scaffold",
-  "assets",
-  "build",
-  "playtest",
-  "ship",
-  "plan",
-  "work",
-] as const;
-
 export type Phase = (typeof PHASES)[number];
 
 export interface AgentState {
@@ -406,8 +397,7 @@ const readLock: (bb: Blackboard) => LockStatus = (bb) => {
   }
 };
 
-/** Sentinel pid for "lock is held but we couldn't read whose it is". */
-export const LOCK_BUSY_UNKNOWN = -1;
+const LOCK_BUSY_UNKNOWN = -1;
 
 /**
  * Take the per-workspace lock so only one studio runs per game. Claims it via

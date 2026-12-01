@@ -164,7 +164,7 @@ export const deserializeWorldBin = (bytes: ArrayBuffer) => {
     cursor += b.length * BYTES[b.type];
   }
 
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion -- the tree is this build's own serializeWorldBin output (callers drop any whose rev is not WORLD_REV); checking the multi-megabyte payload field by field would walk it a second time on every load
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- the tree is this build's own serializeWorldBin output (callers drop any whose rev is not WORLD_REV); checking the multi-megabyte payload field by field would walk it a second time on every load
   return hydrate(header.tree, views) as WorldBinPayload;
 };
 

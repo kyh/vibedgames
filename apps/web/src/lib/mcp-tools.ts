@@ -1,6 +1,7 @@
 import type { JsonValue } from "@repo/contract/json";
 import type { ORPCContext } from "@repo/service/orpc";
 import { requiresScope } from "@repo/contract/base";
+import { creditEntry } from "@repo/contract/credits/credits-contract";
 import { runInput } from "@repo/contract/generate/generate-schema";
 import {
   animate3dInput,
@@ -305,16 +306,23 @@ const mediaTools = {
 };
 
 export const tools = {
-  credits: asTool(appRouter.credits.me, {
-    annotations: readOnly,
-    name: "credits",
-    title: "Credit balance",
-  }),
-  credits_redeem: asTool(appRouter.credits.redeem, {
-    annotations: { ...mutates, idempotentHint: true, openWorldHint: false },
-    name: "credits_redeem",
-    title: "Redeem a credit code",
-  }),
+  credits: tool
+    .meta(requiresScope("credits:read"))
+    .meta(
+      titledTool({
+        annotations: readOnly,
+        description:
+          "Returns your generation credit balance in micro-USD (1,000,000 = $1) and your 100 most recent ledger entries, so you can tell whether a generation will run.",
+        name: "credits",
+        title: "Credit balance",
+      }),
+    )
+    .output(z.object({ balanceMicro: z.number().int(), entries: z.array(creditEntry) }))
+    .handler(async ({ context }) => {
+      const { balanceMicro, entries } = await call(appRouter.credits.me, undefined, { context });
+
+      return { balanceMicro, entries };
+    }),
   deploy: asTool(appRouter.deploy.upload, {
     annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
     name: "deploy",

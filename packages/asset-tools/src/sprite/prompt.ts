@@ -20,7 +20,7 @@ export interface Direction {
   screenFacing: string;
 }
 
-export const DIRECTIONS = {
+const DIRECTIONS = {
   e: {
     id: "e",
     label: "East",
@@ -84,7 +84,7 @@ export const getDirection = (directionId: string) => {
   return direction;
 };
 
-export const ANCHOR_GAME_VIEWS = {
+const ANCHOR_GAME_VIEWS = {
   adventure: "point-and-click adventure character view",
   generic: "generic 2D game asset pipeline",
   isometric: "experimental true isometric tactics / diamond-tile game",
@@ -94,7 +94,7 @@ export const ANCHOR_GAME_VIEWS = {
   "top-down": "experimental loose top-down or three-quarter top-down game",
 };
 
-export const ANCHOR_ROLES = {
+const ANCHOR_ROLES = {
   character: "playable or NPC character",
   enemy: "enemy or creature",
   object: "non-character game object",
@@ -119,7 +119,7 @@ const VIEW_ALIASES = {
   "warcraft-rts": "rts-oblique",
 };
 
-export const resolveAnchorGameView = (gameView: string | null) => {
+const resolveAnchorGameView = (gameView: string | null) => {
   let resolved = (gameView === null || gameView === "" ? "platformer" : gameView)
     .trim()
     .toLowerCase();
@@ -134,7 +134,7 @@ export const resolveAnchorGameView = (gameView: string | null) => {
   return resolved;
 };
 
-export const resolveAnchorRole = (anchorRole: string | null) => {
+const resolveAnchorRole = (anchorRole: string | null) => {
   const resolved = (anchorRole === null || anchorRole === "" ? "character" : anchorRole)
     .trim()
     .toLowerCase();
@@ -147,50 +147,7 @@ export const resolveAnchorRole = (anchorRole: string | null) => {
   return resolved;
 };
 
-/** Valid action ids; any other id still works via a generic fallback. */
-export const ACTION_IDS = [
-  "idle",
-  "hurt",
-  "jump",
-  "crouch",
-  "attack",
-  "death",
-  "walk",
-  "run",
-  "roll",
-  "dash",
-  "talk",
-  "interact",
-  "pick_up",
-  "use",
-  "examine",
-  "give",
-  "shrug",
-  "walk_forward",
-  "walk_backward",
-  "block_high",
-  "block_low",
-  "knockdown",
-  "get_up",
-  "light_attack",
-  "heavy_attack",
-];
-
-export const getActionId = (actionId: string) => {
-  const resolved = (actionId || "").trim().toLowerCase();
-
-  if (!resolved) {
-    throw new Error("an action id is required (e.g. walk, run, attack)");
-  }
-
-  return resolved;
-};
-
-/**
- * Style presets. The blocks spell out the visual constraints so the project's
- * own preset name is never sent to a model.
- */
-export const styleBlock = (style: string | null) => {
+const styleBlock = (style: string | null) => {
   if (style === null || style === undefined) {
     return "";
   }
@@ -237,6 +194,10 @@ Style constraints (source-faithful preservation):
   );
 };
 
+/**
+ * Appends a style preset's block. The blocks spell out the visual constraints
+ * so the project's own preset name is never sent to a model.
+ */
 export const withStyle = (prompt: string, style: string | null) => {
   const block = styleBlock(style);
 
@@ -515,13 +476,13 @@ export interface PoseBoardPreset {
   rows: number;
 }
 
-export const POSE_BOARD_PRESETS = {
+const POSE_BOARD_PRESETS = {
   hires: { columns: 4, height: 1536, id: "hires", rows: 3, width: 2048 },
   standard: { columns: 4, height: 1152, id: "standard", rows: 3, width: 1536 },
 };
 
-export const cellWidth = (p: PoseBoardPreset) => Math.floor(p.width / p.columns);
-export const cellHeight = (p: PoseBoardPreset) => Math.floor(p.height / p.rows);
+const cellWidth = (p: PoseBoardPreset) => Math.floor(p.width / p.columns);
+const cellHeight = (p: PoseBoardPreset) => Math.floor(p.height / p.rows);
 export const totalCells = (p: PoseBoardPreset) => p.columns * p.rows;
 
 export const resolvePoseBoardPreset = (presetId: string | null) => {
@@ -709,7 +670,7 @@ const LABELS = {
   ],
 } satisfies Record<string, string[]>;
 
-export const frameLabel = (action: string, index: number, frameCount: number) => {
+const frameLabel = (action: string, index: number, frameCount: number) => {
   if (action === "knockdown") {
     return labelForIndex(LABELS.death, index, frameCount);
   }
@@ -737,11 +698,7 @@ const ADVENTURE_ACTIONS = new Set([
   "shrug",
 ]);
 
-export const renderFrameGuidance = (
-  action: string,
-  frameCount: number,
-  framePromptStyle: string,
-) => {
+const renderFrameGuidance = (action: string, frameCount: number, framePromptStyle: string) => {
   if (framePromptStyle !== "specific" && framePromptStyle !== "loose") {
     throw new Error("frame_prompt_style must be specific or loose");
   }

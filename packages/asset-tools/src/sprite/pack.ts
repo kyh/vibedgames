@@ -15,27 +15,6 @@ import { loadFrames } from "./frames.js";
  * animation.
  */
 
-export interface SpritesheetManifest {
-  image: string;
-  frameWidth: number;
-  frameHeight: number;
-  columns: number;
-  rows: number;
-  frameCount: number;
-  fps: number;
-  animations: Record<string, { fps: number; frames: number[] }>;
-}
-
-export type PackResult = SpritesheetManifest & {
-  _manifestPath: string;
-  _sheetPath: string;
-};
-
-export interface PackedSheet {
-  manifest: SpritesheetManifest;
-  sheet: Bitmap;
-}
-
 export const packSpritesheet = (
   inputDir: string,
   out: string,

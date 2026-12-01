@@ -47,7 +47,7 @@ interface ContactPointNode {
 
 type PostalAddressNode = { "@type": "PostalAddress" } & PostalAddress;
 
-export interface OrganizationNode {
+interface OrganizationNode {
   "@type": "Organization";
   "@id": string;
   name: string;
@@ -63,7 +63,7 @@ export interface OrganizationNode {
   address?: PostalAddressNode;
 }
 
-export interface WebSiteNode {
+interface WebSiteNode {
   "@type": "WebSite";
   "@id": string;
   url: string;
@@ -73,7 +73,7 @@ export interface WebSiteNode {
   publisher: NodeRef;
 }
 
-export interface SoftwareApplicationNode {
+interface SoftwareApplicationNode {
   "@type": "SoftwareApplication";
   "@id": string;
   name: string;
@@ -100,7 +100,7 @@ export interface SoftwareApplicationNode {
   };
 }
 
-export interface VideoGameNode {
+interface VideoGameNode {
   "@type": "VideoGame";
   name: string;
   url: string;
@@ -110,7 +110,7 @@ export interface VideoGameNode {
   publisher: NodeRef;
 }
 
-export interface VideoObjectNode {
+interface VideoObjectNode {
   "@type": "VideoObject";
   "@id": string;
   name: string;
@@ -277,7 +277,7 @@ interface BreadcrumbListNode {
 /** schema.org types a prose page can be, picked by what the page is for. */
 type PageType = "AboutPage" | "ContactPage" | "TechArticle" | "WebPage";
 
-export interface PageNode {
+interface PageNode {
   "@type": PageType;
   "@id": string;
   url: string;

@@ -37,7 +37,7 @@ const getLastCheckedAt = () => {
   return 0;
 };
 
-export const markUpdateChecked = () => {
+const markUpdateChecked = () => {
   const dir = getConfigDir();
 
   try {
