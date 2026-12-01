@@ -1,15 +1,15 @@
 import { isOfflineRequested, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
-import { readPreference, savePreference } from "../data/preferences";
-import { AbilityGuide } from "../render/ability-guide";
-import { CHAMPIONS } from "../data/champions";
-import { buildControlsStrip, ensureControlCardStyle } from "../render/pause-overlay";
-import { abilityIcon, champSigil } from "../data/icons";
-import { isTouchInput } from "../input/touch";
-import { ALL_ABILITY_KEYS } from "../sim/types";
-import type { AbilityKey } from "../sim/types";
-import { roomId } from "../net/protocol";
-import type { SceneOpts } from "./game-scene";
+import { readPreference, savePreference } from "../data/preferences.ts";
+import { AbilityGuide } from "../render/ability-guide.ts";
+import { CHAMPIONS } from "../data/champions.ts";
+import { buildControlsStrip, ensureControlCardStyle } from "../render/pause-overlay.ts";
+import { abilityIcon, champSigil } from "../data/icons.ts";
+import { isTouchInput } from "../input/touch.ts";
+import { ALL_ABILITY_KEYS } from "../sim/types.ts";
+import type { AbilityKey } from "../sim/types.ts";
+import { roomId } from "../net/protocol.ts";
+import type { SceneOpts } from "./game-scene.ts";
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 

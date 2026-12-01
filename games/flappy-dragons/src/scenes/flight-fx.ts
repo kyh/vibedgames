@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from "phaser";
-import { COURSE_H } from "../shared/constants";
+import { COURSE_H } from "../shared/constants.ts";
 
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 

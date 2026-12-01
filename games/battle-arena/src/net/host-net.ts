@@ -1,12 +1,12 @@
-import type { JsonObject } from "../data/json";
-import { FULL_SNAPSHOT_TICKS, MAX_CATCH_UP_TICKS, SIM_DT } from "../data/config";
-import type { FxEvent, Unit, World } from "../sim/types";
-import { step } from "../sim/world";
-import { FrameEncoder } from "./frames";
-import { InputBuffer, applyInput } from "./input";
-import type { InputPacket } from "./input";
-import { encodeWorld } from "./snapshot";
-import type { Frame, Snapshot } from "./snapshot";
+import type { JsonObject } from "../data/json.ts";
+import { FULL_SNAPSHOT_TICKS, MAX_CATCH_UP_TICKS, SIM_DT } from "../data/config.ts";
+import type { FxEvent, Unit, World } from "../sim/types.ts";
+import { step } from "../sim/world.ts";
+import { FrameEncoder } from "./frames.ts";
+import { InputBuffer, applyInput } from "./input.ts";
+import type { InputPacket } from "./input.ts";
+import { encodeWorld } from "./snapshot.ts";
+import type { Frame, Snapshot } from "./snapshot.ts";
 
 const TICK_MS = SIM_DT * 1000;
 

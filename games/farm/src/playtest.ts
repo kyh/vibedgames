@@ -2,17 +2,17 @@ import type { Game } from "phaser";
 import { keyTapper } from "@vibedgames/playtest";
 import type { Diagnostics, PlaytestManifest, Reflex } from "@vibedgames/playtest";
 
-import { CAN_MAX, DAY_END_MIN, MAP_H, MAP_W, TILE } from "./config";
-import { CROPS, isMature } from "./data/crops";
-import type { Item, ToolId } from "./data/items";
-import { GameScene } from "./scenes/game-scene";
-import { HudScene } from "./scenes/hud-scene";
-import { MineScene } from "./scenes/mine-scene";
-import { flood } from "./systems/pathfind";
-import { store, workScore } from "./systems/store";
-import type { Work } from "./systems/store";
-import { GROUND, inBounds, tileIdx } from "./world/world";
-import type { World } from "./world/world";
+import { CAN_MAX, DAY_END_MIN, MAP_H, MAP_W, TILE } from "./config.ts";
+import { CROPS, isMature } from "./data/crops.ts";
+import type { Item, ToolId } from "./data/items.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import { HudScene } from "./scenes/hud-scene.ts";
+import { MineScene } from "./scenes/mine-scene.ts";
+import { flood } from "./systems/pathfind.ts";
+import { store, workScore } from "./systems/store.ts";
+import type { Work } from "./systems/store.ts";
+import { GROUND, inBounds, tileIdx } from "./world/world.ts";
+import type { World } from "./world/world.ts";
 
 const CHORES = [
   "till",

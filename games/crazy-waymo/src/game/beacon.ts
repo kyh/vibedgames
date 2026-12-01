@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import { GROUND_RING_LIFT, tierColor } from "./fare-tier";
-import type { FareTier } from "./fare-tier";
+import { GROUND_RING_LIFT, tierColor } from "./fare-tier.ts";
+import type { FareTier } from "./fare-tier.ts";
 
 const TAG_TEXT = { long: "$$$", medium: "$$", short: "$" } satisfies Record<FareTier, string>;
 const tagMaterials = new Map<FareTier, THREE.SpriteMaterial>();

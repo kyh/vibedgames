@@ -7,10 +7,10 @@ import {
   enemyOf,
   levelForXp,
   respawnTime,
-} from "../data/config";
-import type { DamageType } from "../data/config";
-import { HERO_BY_ID, valAt } from "../data/heroes";
-import { dist, dist2 } from "./math";
+} from "../data/config.ts";
+import type { DamageType } from "../data/config.ts";
+import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import { dist, dist2 } from "./math.ts";
 import {
   absorbShield,
   addStatus,
@@ -21,10 +21,10 @@ import {
   spellAmp,
   tauntTarget,
   untargetable,
-} from "./stats";
-import { applyHeroLevel } from "./herokit";
-import type { Projectile, ProjectileHit, Unit, World } from "./types";
-import { nextId, rand } from "./types";
+} from "./stats.ts";
+import { applyHeroLevel } from "./herokit.ts";
+import type { Projectile, ProjectileHit, Unit, World } from "./types.ts";
+import { nextId, rand } from "./types.ts";
 
 export const isEnemy = (a: Unit, b: Unit) => {
   if (a.neutral === true || b.neutral === true) {

@@ -1,5 +1,5 @@
-import { MAP_H, MAP_W, TILE } from "../config";
-import type { World } from "../world/world";
+import { MAP_H, MAP_W, TILE } from "../config.ts";
+import type { World } from "../world/world.ts";
 
 export interface Waypoint {
   x: number;

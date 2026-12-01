@@ -3,13 +3,13 @@ import * as THREE from "three";
 import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
 import type { Player, PlayerMap, SenderClock } from "@vibedgames/multiplayer";
 
-import type { ModelCache } from "../assets/loader";
+import type { ModelCache } from "../assets/loader.ts";
 
-import { isFiniteJsonNumber, isJsonObject, isJsonString } from "../shared/json";
-import type { JsonValue } from "../shared/json";
-import type { RobotaxiSkin, Surface } from "../vehicle/car";
-import { buildSkinBody, skinById, skinModelUrl } from "../vehicle/car";
-import { slopeQuaternion } from "../world/terrain";
+import { isFiniteJsonNumber, isJsonObject, isJsonString } from "../shared/json.ts";
+import type { JsonValue } from "../shared/json.ts";
+import type { RobotaxiSkin, Surface } from "../vehicle/car.ts";
+import { buildSkinBody, skinById, skinModelUrl } from "../vehicle/car.ts";
+import { slopeQuaternion } from "../world/terrain.ts";
 
 const RENDER_RADIUS_SQ = 520 * 520;
 

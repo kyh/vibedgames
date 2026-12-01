@@ -1,4 +1,4 @@
-import type { RoadNetwork } from "./network";
+import type { RoadNetwork } from "./network.ts";
 
 export type JunctionControl = "none" | "signal" | "stop";
 

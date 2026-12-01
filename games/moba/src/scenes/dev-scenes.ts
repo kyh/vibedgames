@@ -30,7 +30,7 @@ const ensureScene = async (
 /** Lazy-add + start the character/bot showcase (?viewer). */
 export const startShowcase = async (from: Phaser.Scene) => {
   await ensureScene(from.game, "Showcase", async () => {
-    const { ShowcaseScene } = await import("./showcase-scene");
+    const { ShowcaseScene } = await import("./showcase-scene.ts");
 
     return ShowcaseScene;
   });
@@ -40,7 +40,7 @@ export const startShowcase = async (from: Phaser.Scene) => {
 /** Lazy-add + start an asset gallery page (?gallery=<section>). */
 export const startGallery = async (from: Phaser.Scene, section: GallerySection) => {
   await ensureScene(from.game, "Gallery", async () => {
-    const { GalleryScene } = await import("./gallery-scene");
+    const { GalleryScene } = await import("./gallery-scene.ts");
 
     return GalleryScene;
   });

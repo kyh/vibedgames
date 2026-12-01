@@ -1,15 +1,15 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scene, Scenes } from "phaser";
-import { store } from "../systems/store";
-import { HOTBAR, TOTAL } from "../systems/inventory";
-import { itemIcon, itemName, sellValue, isSellable } from "../data/items";
-import { SKILL_IDS, SKILL_NAMES, SKILL_ICON, xpToNext } from "../systems/skills";
-import { Sound } from "../render/audio";
-import { GameScene } from "./game-scene";
-import { seasonOfDay } from "../data/calendar";
-import { JournalView } from "../render/journal-view";
-import { skillPerk } from "../render/skill-readout";
-import { slotIconScale } from "../render/hotbar-layout";
+import { store } from "../systems/store.ts";
+import { HOTBAR, TOTAL } from "../systems/inventory.ts";
+import { itemIcon, itemName, sellValue, isSellable } from "../data/items.ts";
+import { SKILL_IDS, SKILL_NAMES, SKILL_ICON, xpToNext } from "../systems/skills.ts";
+import { Sound } from "../render/audio.ts";
+import { GameScene } from "./game-scene.ts";
+import { seasonOfDay } from "../data/calendar.ts";
+import { JournalView } from "../render/journal-view.ts";
+import { skillPerk } from "../render/skill-readout.ts";
+import { slotIconScale } from "../render/hotbar-layout.ts";
 
 const FONT = "ui-monospace, monospace";
 const SZ = 44;

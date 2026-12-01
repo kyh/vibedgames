@@ -1,4 +1,4 @@
-import { rand } from "../sys/rng";
+import { rand } from "../sys/rng.ts";
 
 export type RunMods = {
   dmg: number;

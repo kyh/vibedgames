@@ -1,6 +1,6 @@
-import type { Item, Slot } from "../data/items";
-import { isSellable, itemStackable, sameItem, sellValue } from "../data/items";
-import { BACKPACK } from "../config";
+import type { Item, Slot } from "../data/items.ts";
+import { isSellable, itemStackable, sameItem, sellValue } from "../data/items.ts";
+import { BACKPACK } from "../config.ts";
 
 export const HOTBAR = 12;
 export const STACK_MAX = 99;

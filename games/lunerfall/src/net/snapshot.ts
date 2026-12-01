@@ -1,6 +1,6 @@
-import type { BossState } from "../entities/boss-body";
-import type { EnemyState } from "../entities/enemy-body";
-import type { BodyEdge } from "../entities/player-body";
+import type { BossState } from "../entities/boss-body.ts";
+import type { EnemyState } from "../entities/enemy-body.ts";
+import type { BodyEdge } from "../entities/player-body.ts";
 
 /** Bump on any incompatible change to this file's formats: it is part of the
  * party room id, so a tab on an older build never shares a run with a newer one. */

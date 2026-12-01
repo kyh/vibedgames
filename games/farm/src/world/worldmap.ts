@@ -1,5 +1,5 @@
-import { isJsonNumber, isJsonObject, isJsonString } from "../json";
-import type { JsonValue } from "../json";
+import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
+import type { JsonValue } from "../json.ts";
 
 export interface WorldMapTileLayer {
   name: string;

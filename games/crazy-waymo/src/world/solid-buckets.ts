@@ -1,5 +1,5 @@
-import { BucketGrid } from "./bucket-grid";
-import type { Solid } from "./city";
+import { BucketGrid } from "./bucket-grid.ts";
+import type { Solid } from "./city.ts";
 
 export class SolidBuckets {
   readonly solids: readonly Solid[];

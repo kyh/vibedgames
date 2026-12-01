@@ -1,4 +1,4 @@
-import type { PackedWorldTile, WorldTileRef } from "./world-bin";
+import type { PackedWorldTile, WorldTileRef } from "./world-bin.ts";
 
 const MAX_INFLIGHT = 3;
 const HYSTERESIS = 160;

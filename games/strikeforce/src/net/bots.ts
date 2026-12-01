@@ -1,15 +1,15 @@
 import type { JsonRecord, JsonValue, PlayerMap } from "@vibedgames/multiplayer";
 import { Vector3 } from "three";
 
-import type { StrikeforceGame } from "../core/types";
-import { SoldierBrain } from "../soldier/soldier-brain";
-import type { Combatant, Orders, Profile, Shot } from "../soldier/soldier-brain";
-import { safestSpawn } from "./map";
-import type { Spawn } from "./map";
-import { q3 } from "./protocol";
-import { isBot } from "./rules";
-import type { Fighter, Point } from "./rules";
-import { isRecord, nums } from "./wire";
+import type { StrikeforceGame } from "../core/types.ts";
+import { SoldierBrain } from "../soldier/soldier-brain.ts";
+import type { Combatant, Orders, Profile, Shot } from "../soldier/soldier-brain.ts";
+import { safestSpawn } from "./map.ts";
+import type { Spawn } from "./map.ts";
+import { q3 } from "./protocol.ts";
+import { isBot } from "./rules.ts";
+import type { Fighter, Point } from "./rules.ts";
+import { isRecord, nums } from "./wire.ts";
 
 const PROFILE: Profile = {
   aim: {

@@ -2,10 +2,10 @@ import { ColliderDesc, RigidBodyDesc } from "#rapier";
 import type { DynamicRayCastVehicleController, RigidBody } from "#rapier";
 import * as THREE from "three";
 
-import type { PhysicsWorld } from "../physics/physics-world";
-import type { CarInput } from "./car";
-import { Flotation } from "./flotation";
-import type { WaterSampler } from "../world/water";
+import type { PhysicsWorld } from "../physics/physics-world.ts";
+import type { CarInput } from "./car.ts";
+import { Flotation } from "./flotation.ts";
+import type { WaterSampler } from "../world/water.ts";
 
 export interface VehicleParams {
   engineForce: number;

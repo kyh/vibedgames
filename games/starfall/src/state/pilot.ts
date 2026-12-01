@@ -1,6 +1,6 @@
-import { baseWeaponForLevel } from "../shared/constants";
-import type { BoosterKind, Weapon } from "../shared/constants";
-import { WeaponMastery } from "../shared/weapon-mastery";
+import { baseWeaponForLevel } from "../shared/constants.ts";
+import type { BoosterKind, Weapon } from "../shared/constants.ts";
+import { WeaponMastery } from "../shared/weapon-mastery.ts";
 
 /** My ship: pose, life cycle and loadout. One mutable record the scene owns
  *  and hands to every collaborator that flies, arms or draws the local pilot;

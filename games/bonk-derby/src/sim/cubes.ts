@@ -1,6 +1,6 @@
-import { CUBES_AT, CUBE_BEAM, CUBE_EVERY, ROUND_MS } from "../shared/constants";
-import { edgeDistance } from "./arena";
-import type { Arena } from "./arena";
+import { CUBES_AT, CUBE_BEAM, CUBE_EVERY, ROUND_MS } from "../shared/constants.ts";
+import { edgeDistance } from "./arena.ts";
+import type { Arena } from "./arena.ts";
 
 /** A power cube: on its pad, or on its way down to it. */
 export interface Cube {

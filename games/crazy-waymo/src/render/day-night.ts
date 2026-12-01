@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
-import { reachScale } from "./quality";
+import { reachScale } from "./quality.ts";
 
-import { setGradeNight, setGradeWarmth } from "./grade";
-import { NightSky } from "./night-sky";
-import type { Sky } from "./sky";
+import { setGradeNight, setGradeWarmth } from "./grade.ts";
+import { NightSky } from "./night-sky.ts";
+import type { Sky } from "./sky.ts";
 
 const SF_TZ = "America/Los_Angeles";
 const CLOCK_RESYNC_S = 1;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { GlowLayer } from "./glow-layer";
+import { GlowLayer } from "./glow-layer.ts";
 
 /** What this pass needs off a traffic car. `TrafficCar` satisfies it. */
 export interface LitVehicle {

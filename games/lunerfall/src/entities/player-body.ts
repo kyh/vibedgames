@@ -1,8 +1,8 @@
-import { TILE } from "../config";
-import type { HeroKit } from "../data/heroes";
-import type { Grid } from "../sys/grid";
-import { specialReadiness } from "../data/special-readiness";
-import type { SpecialReadiness } from "../data/special-readiness";
+import { TILE } from "../config.ts";
+import type { HeroKit } from "../data/heroes.ts";
+import type { Grid } from "../sys/grid.ts";
+import { specialReadiness } from "../data/special-readiness.ts";
+import type { SpecialReadiness } from "../data/special-readiness.ts";
 
 const MAX_RUN = 236;
 const RUN_ACCEL = 2100;

@@ -1,13 +1,13 @@
 import { controlGroups, createPauseShell, resumeGame } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 
-import { CONTROLS } from "./controls";
-import { isMuted, resumeAudio, setMuted } from "./render/audio";
+import { CONTROLS } from "./controls.ts";
+import { isMuted, resumeAudio, setMuted } from "./render/audio.ts";
 import {
   presentationSettings,
   setPresentationSettings,
   watchPresentationSettings,
-} from "./render/presentation-settings";
+} from "./render/presentation-settings.ts";
 
 const GROUP_LABEL = {
   camera: "Camera",

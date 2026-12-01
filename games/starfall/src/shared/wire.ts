@@ -1,4 +1,4 @@
-import type { PlayerNetState } from "./constants";
+import type { PlayerNetState } from "./constants.ts";
 
 /** 0.1px — positions. */
 export const q1 = (n: number) => Math.round(n * 10) / 10;

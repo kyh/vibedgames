@@ -1,4 +1,4 @@
-import { STREET_SURFACE_MAX } from "../world/roads";
+import { STREET_SURFACE_MAX } from "../world/roads.ts";
 
 export const GROUND_RING_LIFT = STREET_SURFACE_MAX + 0.13;
 

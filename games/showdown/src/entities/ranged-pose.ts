@@ -1,4 +1,4 @@
-import type { BrawlerId } from "../config";
+import type { BrawlerId } from "../config.ts";
 
 export interface RangedCue {
   elapsed: number;

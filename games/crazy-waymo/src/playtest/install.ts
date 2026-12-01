@@ -6,11 +6,11 @@ import {
 } from "@vibedgames/playtest";
 import type { Diagnostics } from "@vibedgames/playtest";
 
-import type { GameScene } from "../scenes/game-scene";
-import type { CarInput } from "../vehicle/car";
-import { Autopilot, STUCK_AFTER } from "./autopilot";
-import { Navigator } from "./navigator";
-import type { FareOption, NavReadout, PickupIntent, PlaytestView } from "./navigator";
+import type { GameScene } from "../scenes/game-scene.ts";
+import type { CarInput } from "../vehicle/car.ts";
+import { Autopilot, STUCK_AFTER } from "./autopilot.ts";
+import { Navigator } from "./navigator.ts";
+import type { FareOption, NavReadout, PickupIntent, PlaytestView } from "./navigator.ts";
 
 interface FareSummary {
   tier: FareOption["tier"];

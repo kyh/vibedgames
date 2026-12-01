@@ -3,9 +3,9 @@ import { FixedRate, RemoteClock } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 
-import { driveAudio, idleAudio, setWorldLevel, sfx } from "../audio/sfx";
-import type { Input } from "../input/input";
-import { encodeHit, readHit } from "../net/blow";
+import { driveAudio, idleAudio, setWorldLevel, sfx } from "../audio/sfx.ts";
+import type { Input } from "../input/input.ts";
+import { encodeHit, readHit } from "../net/blow.ts";
 import {
   RemoteTrack,
   adoptCar,
@@ -15,18 +15,18 @@ import {
   shotOf,
   swingOf,
   viewOf,
-} from "../net/pose";
-import type { CarView, PoseReport, ShotRow } from "../net/pose";
-import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "../net/wire";
-import { BASE, CAR_RAMPS, RAMP, rampCss, tone } from "../pixel/palette";
-import { PX_PER_UNIT, PixelStage } from "../pixel/stage";
-import type { StageView } from "../pixel/stage";
-import { Board, TABLE_Y } from "../render/board";
-import { CarMesh } from "../render/car-mesh";
-import { GlowGrid, SKID_SLOT } from "../render/glow-grid";
-import { specialHint, specialName } from "../render/hud";
-import type { Hud, HudRow, HudTag, TitleScreen } from "../render/hud";
-import { LightMap } from "../render/light-map";
+} from "../net/pose.ts";
+import type { CarView, PoseReport, ShotRow } from "../net/pose.ts";
+import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "../net/wire.ts";
+import { BASE, CAR_RAMPS, RAMP, rampCss, tone } from "../pixel/palette.ts";
+import { PX_PER_UNIT, PixelStage } from "../pixel/stage.ts";
+import type { StageView } from "../pixel/stage.ts";
+import { Board, TABLE_Y } from "../render/board.ts";
+import { CarMesh } from "../render/car-mesh.ts";
+import { GlowGrid, SKID_SLOT } from "../render/glow-grid.ts";
+import { specialHint, specialName } from "../render/hud.ts";
+import type { Hud, HudRow, HudTag, TitleScreen } from "../render/hud.ts";
+import { LightMap } from "../render/light-map.ts";
 import {
   ARROW,
   BEAM,
@@ -37,8 +37,8 @@ import {
   SPECIAL_RAMP,
   drawCube,
   drawShot,
-} from "../render/props";
-import type { Blip } from "../render/radar";
+} from "../render/props.ts";
+import type { Blip } from "../render/radar.ts";
 import {
   BOOST_MIN,
   BOTS,
@@ -60,11 +60,11 @@ import {
   THROW_SCALE,
   STEP,
   SWEEPER_THROW,
-} from "../shared/constants";
-import { arenaFor, edgeDistance, onBoard } from "../sim/arena";
-import type { Arena } from "../sim/arena";
-import { botInput, makeBrain, makeDirector, releaseBot } from "../sim/bot";
-import type { BotBrain, BotView } from "../sim/bot";
+} from "../shared/constants.ts";
+import { arenaFor, edgeDistance, onBoard } from "../sim/arena.ts";
+import type { Arena } from "../sim/arena.ts";
+import { botInput, makeBrain, makeDirector, releaseBot } from "../sim/bot.ts";
+import type { BotBrain, BotView } from "../sim/bot.ts";
 import {
   attackReady,
   clash,
@@ -76,16 +76,16 @@ import {
   stickInput,
   swingAt,
   wrapAngle,
-} from "../sim/car";
-import type { Car, CarInput, CarMode, Hit, HitHow } from "../sim/car";
-import { cubesAt } from "../sim/cubes";
-import { deliver, makeField, moveField } from "../sim/field";
-import type { Field, FieldEvent } from "../sim/field";
-import { hazardGone, hazardThreat, pistonAt, shrinkAt } from "../sim/hazards";
-import { CAR_KINDS, KINDS } from "../sim/kinds";
-import type { CarKind } from "../sim/kinds";
-import { shotLife } from "../sim/shots";
-import type { Shot } from "../sim/shots";
+} from "../sim/car.ts";
+import type { Car, CarInput, CarMode, Hit, HitHow } from "../sim/car.ts";
+import { cubesAt } from "../sim/cubes.ts";
+import { deliver, makeField, moveField } from "../sim/field.ts";
+import type { Field, FieldEvent } from "../sim/field.ts";
+import { hazardGone, hazardThreat, pistonAt, shrinkAt } from "../sim/hazards.ts";
+import { CAR_KINDS, KINDS } from "../sim/kinds.ts";
+import type { CarKind } from "../sim/kinds.ts";
+import { shotLife } from "../sim/shots.ts";
+import type { Shot } from "../sim/shots.ts";
 import {
   GIANT_SCALE,
   GIANT_WEIGHT,
@@ -97,14 +97,14 @@ import {
   STOMP_THROW,
   ZAP_RADIUS,
   specialFor,
-} from "../sim/specials";
-import type { ModKind, SpecialKind } from "../sim/specials";
-import { grant, reward, stepField } from "../sim/step";
-import { headingQuat } from "../sim/vehicle";
-import { Effects } from "./effects";
-import type { Impact } from "./effects";
-import { TAPE_HZ, Tape, cutReel, reelFrame, wind } from "./replay";
-import type { Reel, TapeCar } from "./replay";
+} from "../sim/specials.ts";
+import type { ModKind, SpecialKind } from "../sim/specials.ts";
+import { grant, reward, stepField } from "../sim/step.ts";
+import { headingQuat } from "../sim/vehicle.ts";
+import { Effects } from "./effects.ts";
+import type { Impact } from "./effects.ts";
+import { TAPE_HZ, Tape, cutReel, reelFrame, wind } from "./replay.ts";
+import type { Reel, TapeCar } from "./replay.ts";
 
 type Who = "me" | "bot" | "human";
 

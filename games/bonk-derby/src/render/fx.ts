@@ -1,5 +1,5 @@
-import type { DabSet } from "../pixel/dab-set";
-import { RAMP, tone } from "../pixel/palette";
+import type { DabSet } from "../pixel/dab-set.ts";
+import { RAMP, tone } from "../pixel/palette.ts";
 
 interface Spark {
   x: number;

@@ -1,6 +1,6 @@
-import { TILE } from "../config";
-import type { EnemyKind } from "../data/enemies";
-import type { Grid } from "../sys/grid";
+import { TILE } from "../config.ts";
+import type { EnemyKind } from "../data/enemies.ts";
+import type { Grid } from "../sys/grid.ts";
 
 const GRAVITY = 1400;
 const FALL_CAP = 430;

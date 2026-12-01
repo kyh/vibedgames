@@ -1,19 +1,19 @@
 import * as THREE from "three";
 import { describeGpu, setPauseHandlers } from "@repo/embed";
 
-import { FramePacer } from "./render/frame-pacer";
-import { hasReleasedArrays } from "./render/gpu-only-geometry";
-import { PerfGovernor } from "./render/perf-governor";
-import { PostPipeline } from "./render/post";
-import { setRenderCapabilities } from "./render/capabilities";
-import { recordContextLoss, safeMode } from "./render/safe-mode";
-import { isCoarsePointer } from "./render/quality";
-import { installPlaytest } from "./playtest/install";
-import { GameScene } from "./scenes/game-scene";
-import { MAX_DT } from "./shared/constants";
-import { createPauseOverlay } from "./ui/pause-overlay";
-import { delay } from "./shared/wait";
-import { inOrder } from "./shared/paced";
+import { FramePacer } from "./render/frame-pacer.ts";
+import { hasReleasedArrays } from "./render/gpu-only-geometry.ts";
+import { PerfGovernor } from "./render/perf-governor.ts";
+import { PostPipeline } from "./render/post.ts";
+import { setRenderCapabilities } from "./render/capabilities.ts";
+import { recordContextLoss, safeMode } from "./render/safe-mode.ts";
+import { isCoarsePointer } from "./render/quality.ts";
+import { installPlaytest } from "./playtest/install.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import { MAX_DT } from "./shared/constants.ts";
+import { createPauseOverlay } from "./ui/pause-overlay.ts";
+import { delay } from "./shared/wait.ts";
+import { inOrder } from "./shared/paced.ts";
 
 const container = document.querySelector("#game");
 
@@ -246,7 +246,7 @@ renderer.domElement.addEventListener("webglcontextrestored", () => {
 
 if (import.meta.env.DEV) {
   void (async () => {
-    const { installDevHooks } = await import("./debug/dev-hooks");
+    const { installDevHooks } = await import("./debug/dev-hooks.ts");
     installDevHooks(game, governor);
   })();
 
@@ -309,7 +309,7 @@ if (!trailerMode) {
 
 if (new URLSearchParams(window.location.search).has("editor")) {
   void (async () => {
-    const [{ startEditor }] = await Promise.all([import("./editor/map-editor"), loaded]);
+    const [{ startEditor }] = await Promise.all([import("./editor/map-editor.ts"), loaded]);
     await game.ready;
     await startEditor(game, renderer);
   })();
@@ -317,7 +317,7 @@ if (new URLSearchParams(window.location.search).has("editor")) {
 
 if (trailerMode) {
   void (async () => {
-    const [{ startTrailer }] = await Promise.all([import("./trailer/trailer-director"), loaded]);
+    const [{ startTrailer }] = await Promise.all([import("./trailer/trailer-director.ts"), loaded]);
     await game.ready;
     await game.prepareTrailer();
     startTrailer(game, () => {

@@ -6,15 +6,15 @@ import { PhysicalGamepad, safeAreaInset } from "@vibedgames/gamepad";
 import { FixedRate, HOST_LIVENESS_TIMEOUT_MS } from "@vibedgames/multiplayer";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 
-import { CONTROLS } from "../controls";
-import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay";
-import { isCoarsePointer, recalibratePose, setPoseLocked } from "../input/camera";
-import { courseStart, courseX, followCourse } from "../net/course";
-import { RivalMotion } from "../net/rival-motion";
-import { NetSession, isJsonNumber, isJsonObject } from "../net/session";
-import { publishPlaytestSurface } from "../playtest";
+import { CONTROLS } from "../controls.ts";
+import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
+import { isCoarsePointer, recalibratePose, setPoseLocked } from "../input/camera.ts";
+import { courseStart, courseX, followCourse } from "../net/course.ts";
+import { RivalMotion } from "../net/rival-motion.ts";
+import { NetSession, isJsonNumber, isJsonObject } from "../net/session.ts";
+import { publishPlaytestSurface } from "../playtest.ts";
 import type { JsonValue, Player, PlayerMap } from "@vibedgames/multiplayer";
-import { FlightFx, prefersReducedMotion } from "./flight-fx";
+import { FlightFx, prefersReducedMotion } from "./flight-fx.ts";
 import {
   ART_SCALE,
   BEST_KEY,
@@ -53,8 +53,8 @@ import {
   tiltFor,
   topHeightFor,
   TUBE_CAP_H,
-} from "../shared/constants";
-import type { Phase } from "../shared/constants";
+} from "../shared/constants.ts";
+import type { Phase } from "../shared/constants.ts";
 
 interface Pipe {
   index: number;

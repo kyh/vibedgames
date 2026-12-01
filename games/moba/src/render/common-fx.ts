@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { BlendModes, Math as PhaserMath } from "phaser";
-import { FONT } from "./font";
+import { FONT } from "./font.ts";
 
 type Priority = "common" | "important";
 

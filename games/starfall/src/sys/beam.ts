@@ -1,7 +1,7 @@
-import { SHIP_RADIUS } from "../shared/constants";
-import type { Vec, Weapon } from "../shared/constants";
-import type { MasteryShot } from "../shared/weapon-mastery";
-import { dist2, segHitsCircle } from "./geometry";
+import { SHIP_RADIUS } from "../shared/constants.ts";
+import type { Vec, Weapon } from "../shared/constants.ts";
+import type { MasteryShot } from "../shared/weapon-mastery.ts";
+import { dist2, segHitsCircle } from "./geometry.ts";
 
 /** What a HOMING beam (or ARC hop) is steering toward / hit. */
 export type TargetRef =

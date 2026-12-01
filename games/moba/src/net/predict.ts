@@ -1,10 +1,10 @@
 import { Reconciler } from "@vibedgames/multiplayer";
 
-import { SIM_DT } from "../data/config";
-import type { Order, Unit, World } from "../sim/types";
-import { dashHero, issueOrder, settleBody, stepBody } from "../sim/world";
-import type { Intent } from "./protocol";
-import { emptyGuestWorld } from "./snapshot";
+import { SIM_DT } from "../data/config.ts";
+import type { Order, Unit, World } from "../sim/types.ts";
+import { dashHero, issueOrder, settleBody, stepBody } from "../sim/world.ts";
+import type { Intent } from "./protocol.ts";
+import { emptyGuestWorld } from "./snapshot.ts";
 
 const DEAD_ZONE = 16;
 const SNAP_DISTANCE = 96;

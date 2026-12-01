@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import type { WaterContact } from "../vehicle/water-contact";
+import type { WaterContact } from "../vehicle/water-contact.ts";
 
 const CAPACITY = 24;
 const SEGMENTS = 20;

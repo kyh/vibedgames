@@ -1,5 +1,5 @@
-import { MAGNET_RANGE, WORLD_H, WORLD_W } from "../shared/constants";
-import type { Vec } from "../shared/constants";
+import { MAGNET_RANGE, WORLD_H, WORLD_W } from "../shared/constants.ts";
+import type { Vec } from "../shared/constants.ts";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 

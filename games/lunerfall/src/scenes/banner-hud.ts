@@ -1,10 +1,10 @@
 import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
-import { BASE_H, BASE_W } from "../config";
-import type { RunState } from "../state/run-state";
-import { REDUCED_MOTION } from "../sys/screen";
-import type { SceneHooks } from "./scene-hooks";
+import { BASE_H, BASE_W } from "../config.ts";
+import type { RunState } from "../state/run-state.ts";
+import { REDUCED_MOTION } from "../sys/screen.ts";
+import type { SceneHooks } from "./scene-hooks.ts";
 
 export type BannerKind = "status" | "objective" | "arrival" | "payoff" | "critical" | "connecting";
 

@@ -1,5 +1,5 @@
-import { STEP } from "../config";
-import type { BodyInput, PlayerBody } from "../entities/player-body";
+import { STEP } from "../config.ts";
+import type { BodyInput, PlayerBody } from "../entities/player-body.ts";
 
 const LEFT = 1;
 const RIGHT = 2;

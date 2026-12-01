@@ -6,9 +6,9 @@ import {
 } from "@vibedgames/playtest";
 import type { Vector3 } from "three";
 
-import type { StrikeforceGame } from "./core/types";
-import type { Match } from "./net/match";
-import type { Point } from "./net/rules";
+import type { StrikeforceGame } from "./core/types.ts";
+import type { Match } from "./net/match.ts";
+import type { Point } from "./net/rules.ts";
 
 const offset = (from: Vector3, to: Point) => {
   const dx = to.x - from.x;

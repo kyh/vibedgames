@@ -1,13 +1,13 @@
 import * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader";
-import { BRIDGE_PILLAR_WIDE, modelUrl, PARK_TREES, ROAD_BRIDGE } from "../assets/manifest";
-import type { Beacon } from "../fx/beacon-lights";
-import { GRID_X, GRID_Z, WORLD_HALF_Z, WORLD_W } from "../shared/constants";
-import { seatMasonry } from "./masonry";
-import type { CityPlan } from "./grid";
-import type { Solid, SurfaceDeck } from "./city";
-import type { Terrain } from "./terrain";
+import type { ModelCache } from "../assets/loader.ts";
+import { BRIDGE_PILLAR_WIDE, modelUrl, PARK_TREES, ROAD_BRIDGE } from "../assets/manifest.ts";
+import type { Beacon } from "../fx/beacon-lights.ts";
+import { GRID_X, GRID_Z, WORLD_HALF_Z, WORLD_W } from "../shared/constants.ts";
+import { seatMasonry } from "./masonry.ts";
+import type { CityPlan } from "./grid.ts";
+import type { Solid, SurfaceDeck } from "./city.ts";
+import type { Terrain } from "./terrain.ts";
 
 const DECK_Y = 7;
 const DECK_W = 10;

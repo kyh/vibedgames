@@ -1,7 +1,7 @@
 import type * as RAPIER from "#rapier";
-import type { WaterSampler } from "../world/water";
-import { DRY_WATER_CONTACT } from "./water-contact";
-import type { FloatingWaterContact } from "./water-contact";
+import type { WaterSampler } from "../world/water.ts";
+import { DRY_WATER_CONTACT } from "./water-contact.ts";
+import type { FloatingWaterContact } from "./water-contact.ts";
 
 const FLOAT_CENTER = 0.42;
 const GRAVITY = 30;

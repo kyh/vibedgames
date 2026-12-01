@@ -1,6 +1,6 @@
 import { RemoteClock } from "@vibedgames/multiplayer";
 
-import { INTERP_DELAY_MS } from "./protocol";
+import { INTERP_DELAY_MS } from "./protocol.ts";
 
 /** Server time as the host's frames carry it, read off their arrivals. */
 export class FrameClock extends RemoteClock {

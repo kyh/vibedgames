@@ -10,17 +10,17 @@ import "@fontsource/silkscreen/400.css";
 import "@fontsource/silkscreen/700.css";
 import * as THREE from "three";
 
-import { isMuted, setAudioPaused, setMuted, setWorldLevel, unlockAudio } from "./audio/sfx";
-import { IS_TOUCH, Input } from "./input/input";
-import { joinRoom } from "./net/session";
-import { pauseOverlay } from "./pause-overlay";
+import { isMuted, setAudioPaused, setMuted, setWorldLevel, unlockAudio } from "./audio/sfx.ts";
+import { IS_TOUCH, Input } from "./input/input.ts";
+import { joinRoom } from "./net/session.ts";
+import { pauseOverlay } from "./pause-overlay.ts";
 import { ready } from "#rapier";
-import { Hud } from "./render/hud";
-import { GameScene } from "./scenes/game-scene";
-import type { GameDiagnostics } from "./scenes/game-scene";
-import { FALLBACK_MS, MAX_DT, MAX_PLAYERS, ROOM_ID } from "./shared/constants";
-import { CAR_KINDS } from "./sim/kinds";
-import type { CarKind } from "./sim/kinds";
+import { Hud } from "./render/hud.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import type { GameDiagnostics } from "./scenes/game-scene.ts";
+import { FALLBACK_MS, MAX_DT, MAX_PLAYERS, ROOM_ID } from "./shared/constants.ts";
+import { CAR_KINDS } from "./sim/kinds.ts";
+import type { CarKind } from "./sim/kinds.ts";
 
 const CAR_KEY = "bonk-derby:car";
 const COLOURS = 8;

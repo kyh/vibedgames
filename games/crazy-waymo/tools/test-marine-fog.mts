@@ -1,5 +1,5 @@
-import { marineDensity, marineOpacity } from "../src/render/marine-profile";
-import { MarineSky } from "../src/render/marine-sky";
+import { marineDensity, marineOpacity } from "../src/render/marine-profile.ts";
+import { MarineSky } from "../src/render/marine-sky.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
 

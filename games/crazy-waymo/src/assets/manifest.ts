@@ -1,6 +1,7 @@
-const BASE = import.meta.env.BASE_URL;
+import { BASE_URL } from "#vite-env";
 
-export const modelUrl = (category: string, name: string) => `${BASE}models/${category}/${name}.glb`;
+export const modelUrl = (category: string, name: string) =>
+  `${BASE_URL}models/${category}/${name}.glb`;
 
 export const PLAYER_CAR = "waymo";
 

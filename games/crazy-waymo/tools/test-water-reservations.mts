@@ -1,15 +1,15 @@
-import { ModelCache } from "../src/assets/loader";
-import { staticSolidBox } from "../src/physics/static-solid";
-import type { Solid } from "../src/shared/types";
-import type { CityRestPayload } from "../src/world/city";
-import { buildLandmarks, landmarkProtection } from "../src/world/landmarks";
-import { SolidIndex } from "../src/world/solid-index";
-import { waterBodyContains } from "../src/world/water";
-import type { WaterBody } from "../src/world/water";
+import { ModelCache } from "../src/assets/loader.ts";
+import { staticSolidBox } from "../src/physics/static-solid.ts";
+import type { Solid } from "../src/shared/types.ts";
+import type { CityRestPayload } from "../src/world/city.ts";
+import { buildLandmarks, landmarkProtection } from "../src/world/landmarks.ts";
+import { SolidIndex } from "../src/world/solid-index.ts";
+import { waterBodyContains } from "../src/world/water.ts";
+import type { WaterBody } from "../src/world/water.ts";
 import {
   carveWaterReservations,
   waterIntersectsReservation,
-} from "../src/world/water-reservations";
+} from "../src/world/water-reservations.ts";
 import { landmarkReport } from "./geometry-audit.mts";
 import type { AuditWorld } from "./geometry-audit.mts";
 

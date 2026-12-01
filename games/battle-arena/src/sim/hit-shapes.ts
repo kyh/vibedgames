@@ -1,5 +1,5 @@
-import { valAt } from "../data/champions";
-import type { AbilityDef } from "../data/champions";
+import { valAt } from "../data/champions.ts";
+import type { AbilityDef } from "../data/champions.ts";
 import {
   MELEE_HALF_ANGLE,
   MELEE_OVERREACH,
@@ -8,7 +8,7 @@ import {
   ROGUE_GASH_WIDTH,
   ROGUE_LUNGE_WIDTH,
   WITCH_HEXBOLT_SPLASH,
-} from "./combat-geometry";
+} from "./combat-geometry.ts";
 
 export type HitRegion =
   | { kind: "cone"; radius: number; half: number }

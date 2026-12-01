@@ -1,4 +1,4 @@
-import type { Item } from "./items";
+import type { Item } from "./items.ts";
 
 export type NpcId = "willow" | "finn" | "hazel";
 

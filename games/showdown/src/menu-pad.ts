@@ -1,7 +1,7 @@
-import { BRAWLERS, isBrawlerId } from "./config";
-import type { BrawlerId } from "./config";
-import { mustGet } from "./dom";
-import type { Input } from "./input";
+import { BRAWLERS, isBrawlerId } from "./config.ts";
+import type { BrawlerId } from "./config.ts";
+import { mustGet } from "./dom.ts";
+import type { Input } from "./input.ts";
 
 const STICK_RELEASE = 0.4;
 

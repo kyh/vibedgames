@@ -1,8 +1,8 @@
-import type { DamageType } from "../data/config";
-import type { AbilityKey } from "../sim/types";
-import { Music } from "./music";
-import { VoicePool } from "./audio-voices";
-import type { VoiceGroup, VoicePriority } from "./voice-group";
+import type { DamageType } from "../data/config.ts";
+import type { AbilityKey } from "../sim/types.ts";
+import { Music } from "./music.ts";
+import { VoicePool } from "./audio-voices.ts";
+import type { VoiceGroup, VoicePriority } from "./voice-group.ts";
 
 type BusName = "sfx" | "ui" | "amb";
 

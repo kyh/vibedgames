@@ -1,6 +1,6 @@
 import type { JsonValue } from "@vibedgames/multiplayer";
 
-import { PADDLE_X_MAX } from "./constants";
+import { PADDLE_X_MAX } from "./constants.ts";
 
 /** Paddle targets ride the wire in 1/PADDLE_STEPS of a world unit. A power of
  *  two, so a step converts to world units exactly. */

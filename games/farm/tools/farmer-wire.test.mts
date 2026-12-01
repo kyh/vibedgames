@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WALK_SPEED } from "../src/config";
-import type { JsonObject, JsonValue } from "../src/json";
-import { FarmerSender, farmerTrack, readFarmer } from "../src/net/farmer-wire";
-import type { FarmerSample } from "../src/net/farmer-wire";
+import { WALK_SPEED } from "../src/config.ts";
+import type { JsonObject, JsonValue } from "../src/json.ts";
+import { FarmerSender, farmerTrack, readFarmer } from "../src/net/farmer-wire.ts";
+import type { FarmerSample } from "../src/net/farmer-wire.ts";
 
 const noise = (i: number) => {
   const s = Math.sin(i * 12.9898) * 43_758.5453;

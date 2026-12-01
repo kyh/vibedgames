@@ -1,6 +1,6 @@
-import { WORLD, buildBlockers, cellElev, isRampCell } from "../data/map";
-import { NavGrid } from "./grid";
-import type { Vec2 } from "./math";
+import { WORLD, buildBlockers, cellElev, isRampCell } from "../data/map.ts";
+import { NavGrid } from "./grid.ts";
+import type { Vec2 } from "./math.ts";
 
 let _nav: NavGrid | null = null;
 

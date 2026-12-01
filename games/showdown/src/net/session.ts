@@ -1,13 +1,13 @@
 import { MultiplayerClient } from "@vibedgames/multiplayer";
-import type { JsonObject, JsonValue } from "../json";
-import { isJsonNumber } from "../json";
-import { parseIntent } from "./intents";
-import { Meter } from "./meter";
-import type { FxRecord } from "./presentation";
-import { parseFxBatch } from "./presentation";
-import { INTENT_EVENT, MAX_PLAYERS, PARTY } from "./protocol";
-import type { Intent } from "./protocol";
-import type { BoxState, CubeSpot, MatchState, NetFrame, NetMatch } from "./snapshot";
+import type { JsonObject, JsonValue } from "../json.ts";
+import { isJsonNumber } from "../json.ts";
+import { parseIntent } from "./intents.ts";
+import { Meter } from "./meter.ts";
+import type { FxRecord } from "./presentation.ts";
+import { parseFxBatch } from "./presentation.ts";
+import { INTENT_EVENT, MAX_PLAYERS, PARTY } from "./protocol.ts";
+import type { Intent } from "./protocol.ts";
+import type { BoxState, CubeSpot, MatchState, NetFrame, NetMatch } from "./snapshot.ts";
 import {
   assembleWorld,
   parseBoxes,
@@ -15,7 +15,7 @@ import {
   parseCubes,
   parseFrame,
   parseMatch,
-} from "./snapshot";
+} from "./snapshot.ts";
 
 const devPartyHost = () => {
   const fallback = "http://localhost:8787";

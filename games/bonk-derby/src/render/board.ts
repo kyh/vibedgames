@@ -1,11 +1,11 @@
 import type * as THREE from "three";
 
-import { MeshBuilder, FLAG, TEXTURED } from "../pixel/mesh-builder";
-import { BASE, RAMP, tone } from "../pixel/palette";
-import type { BoardMap, PixelStage } from "../pixel/stage";
-import { CL, DESK_Y, edgeDistance, holeDistance, narrowed } from "../sim/arena";
-import type { Arena, Block, HazardDef } from "../sim/arena";
-import { hazardGone } from "../sim/hazards";
+import { MeshBuilder, FLAG, TEXTURED } from "../pixel/mesh-builder.ts";
+import { BASE, RAMP, tone } from "../pixel/palette.ts";
+import type { BoardMap, PixelStage } from "../pixel/stage.ts";
+import { CL, DESK_Y, edgeDistance, holeDistance, narrowed } from "../sim/arena.ts";
+import type { Arena, Block, HazardDef } from "../sim/arena.ts";
+import { hazardGone } from "../sim/hazards.ts";
 
 const TEXELS = 16;
 const MARGIN = 0.5;

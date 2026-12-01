@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { WORLD_H, WORLD_W } from "../shared/constants";
+import { WORLD_H, WORLD_W } from "../shared/constants.ts";
 
 const GULL_COUNT = 48;
 const KITE_COUNT = 7;

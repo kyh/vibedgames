@@ -1,5 +1,5 @@
-import { isJsonNumber, isJsonObject, parseJson } from "../json";
-import type { JsonValue } from "../json";
+import { isJsonNumber, isJsonObject, parseJson } from "../json.ts";
+import type { JsonValue } from "../json.ts";
 
 const BEST_KEY = "showdown-best";
 

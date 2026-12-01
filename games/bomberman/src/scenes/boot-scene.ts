@@ -1,5 +1,5 @@
 import { Scene, Textures } from "phaser";
-import { ACTION_SHEETS } from "../render/character-action";
+import { ACTION_SHEETS } from "../render/character-action.ts";
 
 const PLAYER_FRAME = 256;
 const EXPLO_FRAME = 128;

@@ -16,17 +16,17 @@ import {
   FARMER_HURT_MS,
   SKELETON_CONTACT_MS,
   SKELETON_HURT_MS,
-} from "../config";
-import { store } from "../systems/store";
-import { GameScene } from "./game-scene";
-import { makeGameKeys, NUM_KEY_NAMES } from "../systems/keys";
-import type { MineKeys } from "../systems/keys";
-import { stickMove } from "../systems/stick";
-import { isTap } from "../systems/touch";
-import type { OreId } from "../data/items";
-import { burst, floatText, shake } from "../render/fx";
-import { Sound } from "../render/audio";
-import { buildMineWorld } from "../render/mine-world";
+} from "../config.ts";
+import { store } from "../systems/store.ts";
+import { GameScene } from "./game-scene.ts";
+import { makeGameKeys, NUM_KEY_NAMES } from "../systems/keys.ts";
+import type { MineKeys } from "../systems/keys.ts";
+import { stickMove } from "../systems/stick.ts";
+import { isTap } from "../systems/touch.ts";
+import type { OreId } from "../data/items.ts";
+import { burst, floatText, shake } from "../render/fx.ts";
+import { Sound } from "../render/audio.ts";
+import { buildMineWorld } from "../render/mine-world.ts";
 
 const MW = 32;
 const MH = 24;

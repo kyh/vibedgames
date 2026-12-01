@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry } from "three";
-import type { CityRestPayload } from "../src/world/city";
-import { packGeometry } from "../src/world/quantized-geometry";
-import { deserializeWorldBin, unpackRest, unpackWorld, WORLD_REV } from "../src/world/world-bin";
-import { packRest, packWorld, serializeWorldBin } from "../src/world/world-bin-pack";
+import type { CityRestPayload } from "../src/world/city.ts";
+import { packGeometry } from "../src/world/quantized-geometry.ts";
+import { deserializeWorldBin, unpackRest, unpackWorld, WORLD_REV } from "../src/world/world-bin.ts";
+import { packRest, packWorld, serializeWorldBin } from "../src/world/world-bin-pack.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
 

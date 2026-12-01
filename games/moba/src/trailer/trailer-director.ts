@@ -1,15 +1,15 @@
 import type { Game } from "phaser";
 import { Math as PhaserMath, Scene } from "phaser";
 
-import { SIM_DT, abilityRankCap } from "../data/config";
-import type { CreepKind, Team } from "../data/config";
-import type { AbilityKey } from "../data/heroes";
-import { NEUTRAL_CAMPS, WORLD } from "../data/map";
-import type { LaneId } from "../data/map";
-import { activateItem, castAbility } from "../sim/abilities";
-import { dealDamage, updateStructureGating } from "../sim/combat";
-import { recomputeHeroStats } from "../sim/herokit";
-import { addStatus } from "../sim/stats";
+import { SIM_DT, abilityRankCap } from "../data/config.ts";
+import type { CreepKind, Team } from "../data/config.ts";
+import type { AbilityKey } from "../data/heroes.ts";
+import { NEUTRAL_CAMPS, WORLD } from "../data/map.ts";
+import type { LaneId } from "../data/map.ts";
+import { activateItem, castAbility } from "../sim/abilities.ts";
+import { dealDamage, updateStructureGating } from "../sim/combat.ts";
+import { recomputeHeroStats } from "../sim/herokit.ts";
+import { addStatus } from "../sim/stats.ts";
 import {
   buyItem,
   createWorld,
@@ -18,12 +18,12 @@ import {
   spawnCreepAt,
   spawnHero,
   step,
-} from "../sim/world";
-import type { Unit, World } from "../sim/types";
-import { resetSound, resumeAudio, setMutedTransient, sfx } from "../render/audio";
-import { WorldView } from "../render/view";
-import { runTrailer } from "./trailer-shell";
-import type { TrailerScene } from "./trailer-shell";
+} from "../sim/world.ts";
+import type { Unit, World } from "../sim/types.ts";
+import { resetSound, resumeAudio, setMutedTransient, sfx } from "../render/audio.ts";
+import { WorldView } from "../render/view.ts";
+import { runTrailer } from "./trailer-shell.ts";
+import type { TrailerScene } from "./trailer-shell.ts";
 
 const ABILITY_KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 

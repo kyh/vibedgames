@@ -10,10 +10,10 @@ import {
   SHRINK_WARN_MS,
   SWEEPER_DAMAGE,
   SWEEPER_THROW,
-} from "../shared/constants";
-import { edgeDistance } from "./arena";
-import type { Arena, HazardDef } from "./arena";
-import type { Hit } from "./car";
+} from "../shared/constants.ts";
+import { edgeDistance } from "./arena.ts";
+import type { Arena, HazardDef } from "./arena.ts";
+import type { Hit } from "./car.ts";
 
 type Piston = Extract<HazardDef, { kind: "piston" }>;
 

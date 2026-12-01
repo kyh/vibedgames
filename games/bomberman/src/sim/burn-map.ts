@@ -1,5 +1,5 @@
-import { DIRS, DIR_VECT, EXPLOSION_MS, FUSE_MS, tileKey } from "../shared/constants";
-import type { Bomb, Cell, Dir, SharedState } from "../shared/constants";
+import { DIRS, DIR_VECT, EXPLOSION_MS, FUSE_MS, tileKey } from "../shared/constants.ts";
+import type { Bomb, Cell, Dir, SharedState } from "../shared/constants.ts";
 
 interface Tile {
   col: number;

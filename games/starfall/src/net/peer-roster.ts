@@ -1,9 +1,9 @@
 import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
-import { REMOTE_RENDER_DELAY_MS } from "../shared/constants";
-import type { PlayerNetState } from "../shared/constants";
-import type { Link } from "../state/link";
-import { readNetState } from "./wire-read";
-import type { WireRecord } from "./wire-read";
+import { REMOTE_RENDER_DELAY_MS } from "../shared/constants.ts";
+import type { PlayerNetState } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import { readNetState } from "./wire-read.ts";
+import type { WireRecord } from "./wire-read.ts";
 
 interface Pose {
   x: number;

@@ -5,8 +5,8 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
-import { CAMERA } from "../shared/constants";
-import { gradeLens, gradeMotion, gradeNight, gradeWarmth } from "./grade";
+import { CAMERA } from "../shared/constants.ts";
+import { gradeLens, gradeMotion, gradeNight, gradeWarmth } from "./grade.ts";
 
 const GradeShader = {
   fragmentShader: `

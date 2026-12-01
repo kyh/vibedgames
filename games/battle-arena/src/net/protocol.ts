@@ -1,4 +1,4 @@
-import type { AbilityKey } from "../sim/types";
+import type { AbilityKey } from "../sim/types.ts";
 
 const devPartyHost = () => {
   const fallback = "http://localhost:8787";

@@ -1,5 +1,5 @@
-import { VoicePool } from "./audio-voices";
-import type { VoiceGroup } from "./voice-group";
+import { VoicePool } from "./audio-voices.ts";
+import type { VoiceGroup } from "./voice-group.ts";
 
 export type MusicIntensity = 0 | 1 | 2 | 3;
 

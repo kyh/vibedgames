@@ -1,6 +1,6 @@
 import { publishDiagnostics } from "@vibedgames/playtest";
 
-import type { PlaytestSense } from "./playtest-sense";
+import type { PlaytestSense } from "./playtest-sense.ts";
 
 export interface DiagnosticsPlayer {
   alive: boolean;

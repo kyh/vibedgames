@@ -2,15 +2,15 @@ import type Phaser from "phaser";
 
 import type { Interpolator } from "@vibedgames/multiplayer";
 
-import type { Relic } from "../data/relics";
-import type { Boss } from "../entities/boss";
-import type { Door } from "../entities/door";
-import type { Enemy } from "../entities/enemy";
-import type { Player } from "../entities/player";
-import type { ProjPose } from "../net/interp";
-import type { BossPose, EnemyPose, PlayerPose, ProjKind } from "../net/snapshot";
-import type { PixelSky } from "../render/pixel-sky";
-import { Grid } from "../sys/grid";
+import type { Relic } from "../data/relics.ts";
+import type { Boss } from "../entities/boss.ts";
+import type { Door } from "../entities/door.ts";
+import type { Enemy } from "../entities/enemy.ts";
+import type { Player } from "../entities/player.ts";
+import type { ProjPose } from "../net/interp.ts";
+import type { BossPose, EnemyPose, PlayerPose, ProjKind } from "../net/snapshot.ts";
+import type { PixelSky } from "../render/pixel-sky.ts";
+import { Grid } from "../sys/grid.ts";
 
 export interface Arrow {
   id: number;

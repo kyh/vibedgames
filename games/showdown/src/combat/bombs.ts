@@ -1,6 +1,6 @@
-import type { LobAttack } from "../config";
-import { clamp, lerp } from "../utils";
-import type { Bomb, Combat } from "./combat";
+import type { LobAttack } from "../config.ts";
+import { clamp, lerp } from "../utils.ts";
+import type { Bomb, Combat } from "./combat.ts";
 
 /** A lob in flight: from its muzzle point towards its landing marker, `t` seconds out. */
 export interface LobFlight {

@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { terrainHeight } from "../data/terrain";
-import { uploadPrefix } from "./buffer-upload";
-import { createRockGeometry } from "./fx-geometry";
+import { terrainHeight } from "../data/terrain.ts";
+import { uploadPrefix } from "./buffer-upload.ts";
+import { createRockGeometry } from "./fx-geometry.ts";
 
 const MAX_CHUNKS = 64;
 const GRAVITY = -26;

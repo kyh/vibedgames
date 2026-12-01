@@ -2,13 +2,13 @@ import { Game, Scale, WEBGL } from "phaser";
 import type { Types } from "phaser";
 import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 
-import { CONTROLS } from "./controls";
-import { initPoseCamera } from "./input/camera";
-import type { PoseJumpHandler } from "./input/camera";
-import type { NetSession } from "./net/session";
-import { createFlappyPauseOverlay } from "./pause-overlay";
-import { BootScene } from "./scenes/boot-scene";
-import { GameScene } from "./scenes/game-scene";
+import { CONTROLS } from "./controls.ts";
+import { initPoseCamera } from "./input/camera.ts";
+import type { PoseJumpHandler } from "./input/camera.ts";
+import type { NetSession } from "./net/session.ts";
+import { createFlappyPauseOverlay } from "./pause-overlay.ts";
+import { BootScene } from "./scenes/boot-scene.ts";
+import { GameScene } from "./scenes/game-scene.ts";
 
 declare global {
   interface Window {

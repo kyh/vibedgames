@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { PlayerMap } from "@vibedgames/multiplayer";
 
-import { PacTrack, readPacSample } from "./pac-track";
+import { PacTrack, readPacSample } from "./pac-track.ts";
 
 interface RemotePac {
   group: THREE.Group;

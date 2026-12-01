@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { WATER_Y } from "../world/watercraft";
+import { WATER_Y } from "../world/watercraft.ts";
 
 const WAKE_LIFE = 7;
 const WAKE_STEP = 3;

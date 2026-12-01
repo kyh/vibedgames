@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { HOP_HEIGHT } from "../data/config";
-import { terrainHeight } from "../data/terrain";
-import type { FxEvent, GroundEffect, World } from "../sim/types";
-import { Audio } from "./audio";
-import { ChunkPool } from "./fx-chunks";
-import { DamageNumbers } from "./damage-numbers";
+import { HOP_HEIGHT } from "../data/config.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import type { FxEvent, GroundEffect, World } from "../sim/types.ts";
+import { Audio } from "./audio.ts";
+import { ChunkPool } from "./fx-chunks.ts";
+import { DamageNumbers } from "./damage-numbers.ts";
 import {
   makeCrackMaterial,
   makeRingMaterial,
@@ -12,24 +12,24 @@ import {
   makeVortexMaterial,
   fxClock,
   tickFxShaders,
-} from "./fx-shaders";
-import type { CrackMaterial } from "./fx-shaders";
-import { fxTex, preloadFxTextures, uploadFxTextures, whenFxTexturesReady } from "./fx-textures";
-import { createRockGeometry } from "./fx-geometry";
-import { createBurningRockMaterial } from "./fx-rock";
-import { createBeamMaterial } from "./fx-beam";
-import type { BeamMaterial } from "./fx-beam";
-import { SpikePool } from "./fx-spikes";
-import { BoltPool } from "./fx-bolt";
-import { PillarPool } from "./fx-pillar";
-import { VoidPool } from "./fx-void";
-import { RibbonPool } from "./fx-ribbon";
-import { createBrewPoolMaterial } from "./fx-pool";
-import type { BrewPoolMaterial } from "./fx-pool";
-import { HDR_BRIGHT, ParticlePools } from "./fx-particles";
-import type { ParticlePriority, SpawnOptions } from "./fx-particles";
-import { Telegraphs, groundFxColor } from "./telegraph";
-import type { View } from "./view";
+} from "./fx-shaders.ts";
+import type { CrackMaterial } from "./fx-shaders.ts";
+import { fxTex, preloadFxTextures, uploadFxTextures, whenFxTexturesReady } from "./fx-textures.ts";
+import { createRockGeometry } from "./fx-geometry.ts";
+import { createBurningRockMaterial } from "./fx-rock.ts";
+import { createBeamMaterial } from "./fx-beam.ts";
+import type { BeamMaterial } from "./fx-beam.ts";
+import { SpikePool } from "./fx-spikes.ts";
+import { BoltPool } from "./fx-bolt.ts";
+import { PillarPool } from "./fx-pillar.ts";
+import { VoidPool } from "./fx-void.ts";
+import { RibbonPool } from "./fx-ribbon.ts";
+import { createBrewPoolMaterial } from "./fx-pool.ts";
+import type { BrewPoolMaterial } from "./fx-pool.ts";
+import { HDR_BRIGHT, ParticlePools } from "./fx-particles.ts";
+import type { ParticlePriority, SpawnOptions } from "./fx-particles.ts";
+import { Telegraphs, groundFxColor } from "./telegraph.ts";
+import type { View } from "./view.ts";
 
 type FxOf<T extends FxEvent["t"]> = Extract<FxEvent, { t: T }>;
 

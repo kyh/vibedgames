@@ -1,6 +1,6 @@
 import { Interpolator, lerp, RemoteClock } from "@vibedgames/multiplayer";
 import type { SenderClock } from "@vibedgames/multiplayer";
-import type { Dir } from "../shared/constants";
+import type { Dir } from "../shared/constants.ts";
 
 export interface GridTile {
   col: number;

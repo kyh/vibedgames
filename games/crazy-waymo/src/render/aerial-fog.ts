@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { MARINE_COLOR_GLSL, MARINE_GLSL } from "./marine-profile";
+import { MARINE_COLOR_GLSL, MARINE_GLSL } from "./marine-profile.ts";
 
 export const HAZE_BASE = 18;
 export const HAZE_SCALE = 26;

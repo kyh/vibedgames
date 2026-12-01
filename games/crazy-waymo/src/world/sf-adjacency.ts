@@ -1,4 +1,4 @@
-import { SF_FOOTPRINTS } from "./sf-footprints";
+import { SF_FOOTPRINTS } from "./sf-footprints.ts";
 
 /** Parcels covered — equal to SF_FOOTPRINTS.length by construction. */
 export const SF_ADJACENCY_PARCELS = 21_023;

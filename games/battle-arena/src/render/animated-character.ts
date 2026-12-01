@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { ModelLibrary } from "./models";
-import { isMesh } from "./mesh";
+import type { ModelLibrary } from "./models.ts";
+import { isMesh } from "./mesh.ts";
 
 const RIG_LARGE_FALLBACK = new Map<string, string>(
   Object.entries({

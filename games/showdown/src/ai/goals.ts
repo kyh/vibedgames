@@ -1,9 +1,9 @@
-import type { Cube, LootBox } from "../combat/combat";
-import type { Gas } from "../combat/gas";
-import type { Brawler } from "../entities/brawler";
-import type { Game } from "../game";
-import { clamp, dist } from "../utils";
-import type { World } from "../world/world";
+import type { Cube, LootBox } from "../combat/combat.ts";
+import type { Gas } from "../combat/gas.ts";
+import type { Brawler } from "../entities/brawler.ts";
+import type { Game } from "../game.ts";
+import { clamp, dist } from "../utils.ts";
+import type { World } from "../world/world.ts";
 
 /** Pull straight toward the arena centre until well inside the safe zone. */
 export const escapeGoal = (world: World, gas: Gas, b: Brawler) => {

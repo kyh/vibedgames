@@ -1,4 +1,4 @@
-import { now as simNow } from "../shared/clock";
+import { now as simNow } from "../shared/clock.ts";
 import {
   ASTEROID_DROP_CHANCE,
   ASTEROID_MAX_RADIUS,
@@ -32,12 +32,12 @@ import {
   spawnItemState,
   spawnShardState,
   spawnWeaponItemState,
-} from "../shared/constants";
-import type { ItemDrop, LootClass, SharedState } from "../shared/constants";
-import { rand } from "../shared/rng";
-import type { EnemyAi } from "../sys/enemy-ai";
-import { DEG } from "../sys/geometry";
-import type { HostHit } from "./intents";
+} from "../shared/constants.ts";
+import type { ItemDrop, LootClass, SharedState } from "../shared/constants.ts";
+import { rand } from "../shared/rng.ts";
+import type { EnemyAi } from "../sys/enemy-ai.ts";
+import { DEG } from "../sys/geometry.ts";
+import type { HostHit } from "./intents.ts";
 
 /** Director state HostCombat reports into; the director is built after it. */
 export interface HostCombatHooks {

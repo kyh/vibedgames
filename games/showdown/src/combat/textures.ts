@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { makeCanvas } from "../utils";
+import { makeCanvas } from "../utils.ts";
 
 export interface LootBoxTextures {
   emissiveMap: THREE.CanvasTexture;

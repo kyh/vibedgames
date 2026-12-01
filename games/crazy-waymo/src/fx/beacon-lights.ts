@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { GlowLayer, HALO_GAIN, POOL_GAIN } from "./glow-layer";
+import { GlowLayer, HALO_GAIN, POOL_GAIN } from "./glow-layer.ts";
 
 export interface Beacon {
   readonly x: number;

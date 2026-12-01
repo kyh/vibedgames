@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 
-import { FONT } from "../render/font";
-import { startGallery, startShowcase } from "./dev-scenes";
-import type { GallerySection } from "./dev-scenes";
+import { FONT } from "../render/font.ts";
+import { startGallery, startShowcase } from "./dev-scenes.ts";
+import type { GallerySection } from "./dev-scenes.ts";
 
 type TabId = "viewer" | GallerySection;
 

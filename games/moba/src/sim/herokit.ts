@@ -1,8 +1,8 @@
-import { HERO_MAGIC_RESIST } from "../data/config";
-import { HERO_BY_ID, heroStatAt } from "../data/heroes";
-import type { HeroStats } from "../data/heroes";
-import { ITEM_BY_ID } from "../data/items";
-import type { Unit } from "./types";
+import { HERO_MAGIC_RESIST } from "../data/config.ts";
+import { HERO_BY_ID, heroStatAt } from "../data/heroes.ts";
+import type { HeroStats } from "../data/heroes.ts";
+import { ITEM_BY_ID } from "../data/items.ts";
+import type { Unit } from "./types.ts";
 
 const sumItems = (itemIds: string[]) => {
   const acc = {

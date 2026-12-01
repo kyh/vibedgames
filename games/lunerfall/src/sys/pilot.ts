@@ -1,4 +1,4 @@
-import type { NavStep } from "./nav";
+import type { NavStep } from "./nav.ts";
 
 export interface PilotTarget {
   dx: number;

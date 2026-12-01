@@ -1,4 +1,4 @@
-import type { StrikeforceGame } from "./core/types";
+import type { StrikeforceGame } from "./core/types.ts";
 
 const WORLD = { x0: -112, x1: 40, z0: -30, z1: 30 };
 const CELL = 0.5;

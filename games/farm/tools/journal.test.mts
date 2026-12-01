@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Collections } from "../src/systems/collections";
-import { Inventory } from "../src/systems/inventory";
-import { store } from "../src/systems/store";
-import { SEASONS, seasonOfDay } from "../src/data/calendar";
-import { CROPS } from "../src/data/crops";
-import { FISH } from "../src/data/fish";
-import { loadSave, writeSave } from "../src/systems/save";
-import type { SaveData } from "../src/systems/save";
+import { Collections } from "../src/systems/collections.ts";
+import { Inventory } from "../src/systems/inventory.ts";
+import { store } from "../src/systems/store.ts";
+import { SEASONS, seasonOfDay } from "../src/data/calendar.ts";
+import { CROPS } from "../src/data/crops.ts";
+import { FISH } from "../src/data/fish.ts";
+import { loadSave, writeSave } from "../src/systems/save.ts";
+import type { SaveData } from "../src/systems/save.ts";
 import type { JsonValue } from "@vibedgames/multiplayer";
 
 test("season pages list every eligible crop and fish; winter is fish-only", () => {

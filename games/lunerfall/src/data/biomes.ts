@@ -1,5 +1,5 @@
-import { ENEMY_NAMES } from "./animations";
-import type { EnemyName } from "./animations";
+import { ENEMY_NAMES } from "./animations.ts";
+import type { EnemyName } from "./animations.ts";
 
 export interface BiomePalette {
   name: string;

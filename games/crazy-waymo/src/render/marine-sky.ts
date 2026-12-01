@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { MARINE_COLOR_GLSL, MARINE_GLSL } from "./marine-profile";
+import { MARINE_COLOR_GLSL, MARINE_GLSL } from "./marine-profile.ts";
 
 const fogColorSpace = (renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null) => {
   if (target === null) {

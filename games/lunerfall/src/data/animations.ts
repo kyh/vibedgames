@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 
-import { isJsonObject, isJsonValue } from "../net/json";
-import type { JsonValue } from "../net/json";
+import { isJsonObject, isJsonValue } from "../net/json.ts";
+import type { JsonValue } from "../net/json.ts";
 
 export const HERO_NAMES = ["axion", "reaper", "riven", "mooni", "salamander"] as const;
 export const ENEMY_NAMES = ["warrior", "bomber", "archer", "spearman"] as const;

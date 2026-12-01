@@ -1,31 +1,31 @@
 import type * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader";
-import { earlyModelUrls, lateModelUrls } from "../assets/manifest";
-import { AmbientLife } from "../fx/ambient-life";
-import { SmashCones } from "../fx/cones";
-import { Debris } from "../fx/debris";
-import { LampGlow } from "../fx/lamp-glow";
-import type { LampGlowBudget } from "../fx/lamp-glow";
-import { registerStreetLuminaires } from "../fx/street-luminaires";
-import { SkidMarks } from "../fx/skids";
-import { DriftTrails } from "../fx/trails";
-import { FareManager } from "../game/fares";
-import { ParkedCars } from "../game/parked-cars";
-import { Traffic } from "../game/traffic";
-import { PhysicsWorld } from "../physics/physics-world";
-import { Rng } from "../shared/rng";
-import { Car, skinById, skinModelUrl } from "../vehicle/car";
-import { RaycastVehicle } from "../vehicle/raycast-vehicle";
-import { CityModel, tileHoldRadius } from "../world/city";
-import { contextLostBefore } from "../render/safe-mode";
-import type { CityRestPayload } from "../world/city";
-import { editorMode, loadLocalOverrides } from "../world/custom-map";
-import { freewayPhysics } from "../world/freeways";
-import { surfaceDeckPhysics } from "../world/surface-decks";
-import type { CityGenPayload } from "../world/gen-worker";
-import { getRuntimeMap, parseMapFile, setRuntimeMap } from "../world/map-file";
-import { SolidIndex } from "../world/solid-index";
+import type { ModelCache } from "../assets/loader.ts";
+import { earlyModelUrls, lateModelUrls } from "../assets/manifest.ts";
+import { AmbientLife } from "../fx/ambient-life.ts";
+import { SmashCones } from "../fx/cones.ts";
+import { Debris } from "../fx/debris.ts";
+import { LampGlow } from "../fx/lamp-glow.ts";
+import type { LampGlowBudget } from "../fx/lamp-glow.ts";
+import { registerStreetLuminaires } from "../fx/street-luminaires.ts";
+import { SkidMarks } from "../fx/skids.ts";
+import { DriftTrails } from "../fx/trails.ts";
+import { FareManager } from "../game/fares.ts";
+import { ParkedCars } from "../game/parked-cars.ts";
+import { Traffic } from "../game/traffic.ts";
+import { PhysicsWorld } from "../physics/physics-world.ts";
+import { Rng } from "../shared/rng.ts";
+import { Car, skinById, skinModelUrl } from "../vehicle/car.ts";
+import { RaycastVehicle } from "../vehicle/raycast-vehicle.ts";
+import { CityModel, tileHoldRadius } from "../world/city.ts";
+import { contextLostBefore } from "../render/safe-mode.ts";
+import type { CityRestPayload } from "../world/city.ts";
+import { editorMode, loadLocalOverrides } from "../world/custom-map.ts";
+import { freewayPhysics } from "../world/freeways.ts";
+import { surfaceDeckPhysics } from "../world/surface-decks.ts";
+import type { CityGenPayload } from "../world/gen-worker.ts";
+import { getRuntimeMap, parseMapFile, setRuntimeMap } from "../world/map-file.ts";
+import { SolidIndex } from "../world/solid-index.ts";
 import {
   readParcelPlanCache,
   readRestCache,
@@ -33,18 +33,18 @@ import {
   writeParcelPlanCache,
   writeRestCache,
   writeWorldCache,
-} from "../world/world-cache";
-import type { ParcelPlanResult } from "../world/parcel-plan";
-import type { PlayerSpawn } from "../world/player-spawn";
-import { decodeParcelSource } from "../world/parcel-source";
-import type { ParcelSource } from "../world/parcel-source";
-import type { ParcelWorkerRequest, ParcelWorkerResponse } from "../world/parcel-worker";
-import { fetchBakedWorld, fetchParcelSource, fetchWorldMeta } from "../world/world-fetch";
-import type { CityRestMeta } from "../world/world-bin";
-import { PHONE_REACH, SAFE_REACH, isCoarsePointer } from "../render/quality";
-import { Minimap } from "../ui/minimap";
-import { parseJsonText } from "../shared/json";
-import { delay, nextFrame } from "../shared/wait";
+} from "../world/world-cache.ts";
+import type { ParcelPlanResult } from "../world/parcel-plan.ts";
+import type { PlayerSpawn } from "../world/player-spawn.ts";
+import { decodeParcelSource } from "../world/parcel-source.ts";
+import type { ParcelSource } from "../world/parcel-source.ts";
+import type { ParcelWorkerRequest, ParcelWorkerResponse } from "../world/parcel-worker.ts";
+import { fetchBakedWorld, fetchParcelSource, fetchWorldMeta } from "../world/world-fetch.ts";
+import type { CityRestMeta } from "../world/world-bin.ts";
+import { PHONE_REACH, SAFE_REACH, isCoarsePointer } from "../render/quality.ts";
+import { Minimap } from "../ui/minimap.ts";
+import { parseJsonText } from "../shared/json.ts";
+import { delay, nextFrame } from "../shared/wait.ts";
 
 export type WorldSpawn = PlayerSpawn;
 
@@ -431,7 +431,7 @@ const finishLoad = async (
 
   if (new URLSearchParams(window.location.search).has("tune")) {
     try {
-      const { mountTunePanel } = await import("../vehicle/tune-panel");
+      const { mountTunePanel } = await import("../vehicle/tune-panel.ts");
       mountTunePanel(vehicle);
     } catch (error) {
       console.error("[tune] panel failed to load:", error);
@@ -510,7 +510,7 @@ const finishLoad = async (
   await warmupShaders(deps);
 
   if (new URLSearchParams(window.location.search).has("bake")) {
-    const { downloadWorldArtifacts } = await import("../world/bake-download");
+    const { downloadWorldArtifacts } = await import("../world/bake-download.ts");
     await downloadWorldArtifacts(bakePayload, city);
   }
 

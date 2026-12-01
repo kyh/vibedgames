@@ -1,5 +1,5 @@
 import { ColliderDesc } from "#rapier";
-import type { Solid } from "../shared/types";
+import type { Solid } from "../shared/types.ts";
 
 const STATIC_HALF_HEIGHT = 6;
 

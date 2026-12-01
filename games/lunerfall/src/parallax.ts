@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 
-import { TILE } from "./config";
-import { biomePalette, mulColor } from "./data/biomes";
-import type { BiomePalette } from "./data/biomes";
+import { TILE } from "./config.ts";
+import { biomePalette, mulColor } from "./data/biomes.ts";
+import type { BiomePalette } from "./data/biomes.ts";
 
 type Rect = readonly [x: number, y: number, width: number, height: number];
 

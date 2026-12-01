@@ -1,7 +1,7 @@
-import { DAY_END_MIN, GAME_MIN_PER_REAL_SEC } from "../config";
-import { isJsonNumber } from "../json";
-import type { JsonObject, JsonValue } from "../json";
-import type { Weather } from "../systems/weather";
+import { DAY_END_MIN, GAME_MIN_PER_REAL_SEC } from "../config.ts";
+import { isJsonNumber } from "../json.ts";
+import type { JsonObject, JsonValue } from "../json.ts";
+import type { Weather } from "../systems/weather.ts";
 
 /** The host clock as it rides the wire: `time` game-minutes at server time
  *  `at`, running on from there unless the host's clock stands still (a menu,

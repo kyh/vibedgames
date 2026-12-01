@@ -1,5 +1,5 @@
-import { VoiceGroup } from "./voice-group";
-import type { VoicePriority } from "./voice-group";
+import { VoiceGroup } from "./voice-group.ts";
+import type { VoicePriority } from "./voice-group.ts";
 
 export class VoicePool {
   private readonly groups = new Set<VoiceGroup>();

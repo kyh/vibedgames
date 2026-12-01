@@ -1,11 +1,11 @@
 import { ColliderDesc, ready, World } from "#rapier";
 import { BatchedMesh, Matrix4, MeshStandardMaterial, Vector3 } from "three";
-import { propShadowsDisabled } from "../src/render/prop-shadow";
-import { staticSolidBox, staticSolidCollider } from "../src/physics/static-solid";
-import type { Solid, SurfaceDeck } from "../src/shared/types";
-import { RaycastVehicle } from "../src/vehicle/raycast-vehicle";
-import { GGP_LAKE } from "../src/world/land-class";
-import { WORLD_H, WORLD_W } from "../src/shared/constants";
+import { propShadowsDisabled } from "../src/render/prop-shadow.ts";
+import { staticSolidBox, staticSolidCollider } from "../src/physics/static-solid.ts";
+import type { Solid, SurfaceDeck } from "../src/shared/types.ts";
+import { RaycastVehicle } from "../src/vehicle/raycast-vehicle.ts";
+import { GGP_LAKE } from "../src/world/land-class.ts";
+import { WORLD_H, WORLD_W } from "../src/shared/constants.ts";
 import {
   buildShoreline,
   contourSegments,
@@ -13,25 +13,25 @@ import {
   SHORE_ACCESS_SITES,
   shoreBarrierVisuals,
   shorelineSupport,
-} from "../src/world/shoreline";
-import type { ShorelineContext, ShoreBarrier } from "../src/world/shoreline";
-import { surfaceDeckHeight, surfaceDeckPhysics } from "../src/world/surface-decks";
-import { SolidIndex } from "../src/world/solid-index";
-import { ModelCache } from "../src/assets/loader";
-import { buildLandmarks } from "../src/world/landmarks";
-import type { Terrain } from "../src/world/terrain";
-import { RoadNetwork } from "../src/world/network";
+} from "../src/world/shoreline.ts";
+import type { ShorelineContext, ShoreBarrier } from "../src/world/shoreline.ts";
+import { surfaceDeckHeight, surfaceDeckPhysics } from "../src/world/surface-decks.ts";
+import { SolidIndex } from "../src/world/solid-index.ts";
+import { ModelCache } from "../src/assets/loader.ts";
+import { buildLandmarks } from "../src/world/landmarks.ts";
+import type { Terrain } from "../src/world/terrain.ts";
+import { RoadNetwork } from "../src/world/network.ts";
 import {
   hasSupportedRoadThrough,
   shoreAccessClear,
   shoreRailJointsConnected,
   shoreVisualEnvelopeMatches,
 } from "./water-barrier-audit.mts";
-import { materialFactory, matRecOf } from "../src/world/city";
-import type { CityRestPayload, MatRec } from "../src/world/city";
-import { compatiblePropBatch, InstancedProps } from "../src/world/instanced-props";
-import { packRest, serializeWorldBin } from "../src/world/world-bin-pack";
-import { deserializeWorldBin, unpackRest, WORLD_REV } from "../src/world/world-bin";
+import { materialFactory, matRecOf } from "../src/world/city.ts";
+import type { CityRestPayload, MatRec } from "../src/world/city.ts";
+import { compatiblePropBatch, InstancedProps } from "../src/world/instanced-props.ts";
+import { packRest, serializeWorldBin } from "../src/world/world-bin-pack.ts";
+import { deserializeWorldBin, unpackRest, WORLD_REV } from "../src/world/world-bin.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
 

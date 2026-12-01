@@ -1,4 +1,4 @@
-import { softLightMaterial } from "./soft-light";
+import { softLightMaterial } from "./soft-light.ts";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -19,10 +19,10 @@ import {
   HEX_R,
   OBSTACLES,
   SPAWNS,
-} from "../data/map";
-import { terrainHeight } from "../data/terrain";
-import { PLATEAU_R, STAIR_RUN } from "../sim/elevation";
-import { teamColor } from "./palette";
+} from "../data/map.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import { PLATEAU_R, STAIR_RUN } from "../sim/elevation.ts";
+import { teamColor } from "./palette.ts";
 
 const INTRO_S = 2.4;
 

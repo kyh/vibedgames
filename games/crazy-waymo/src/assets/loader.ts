@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-import { isMesh } from "../shared/three-guards";
-import { createSfTreeModel } from "./sf-trees";
+import { isMesh } from "../shared/three-guards.ts";
+import { createSfTreeModel } from "./sf-trees.ts";
 
 export interface Bounds {
   readonly size: THREE.Vector3;

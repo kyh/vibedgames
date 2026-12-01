@@ -1,14 +1,14 @@
 import type Phaser from "phaser";
-import { sfx } from "../audio/sfx";
-import type { HostIntents } from "../net/intents";
-import { REDUCED_MOTION } from "../render/battle-fx";
-import type { FxPool } from "../render/fx-pool";
-import { DEATH_HINTS } from "../render/hud-dom";
-import type { Layers } from "../render/layers";
-import type { TraumaCamera } from "../render/trauma-camera";
-import { shipHullPoints } from "../render/vector-shapes";
-import type { WorldView } from "../render/world-view";
-import { now as simNow } from "../shared/clock";
+import { sfx } from "../audio/sfx.ts";
+import type { HostIntents } from "../net/intents.ts";
+import { REDUCED_MOTION } from "../render/battle-fx.ts";
+import type { FxPool } from "../render/fx-pool.ts";
+import { DEATH_HINTS } from "../render/hud-dom.ts";
+import type { Layers } from "../render/layers.ts";
+import type { TraumaCamera } from "../render/trauma-camera.ts";
+import { shipHullPoints } from "../render/vector-shapes.ts";
+import type { WorldView } from "../render/world-view.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   AEGIS_REGEN_DELAY_MS,
   AEGIS_REGEN_MULT,
@@ -56,7 +56,7 @@ import {
   baseWeaponForLevel,
   enemyKillXp,
   enemyShotHit,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 import type {
   EnemyKind,
   EnemyShotState,
@@ -64,16 +64,16 @@ import type {
   ShieldModKind,
   SharedState,
   Vec,
-} from "../shared/constants";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import { beamHitSeg } from "./beam";
-import type { Beam } from "./beam";
-import { DEG, dist2, segHitsCircle } from "./geometry";
-import type { Progression } from "./progression";
-import type { RemoteFire } from "./remote-fire";
-import type { ShooterHits } from "./shooter-hits";
-import type { Weapons } from "./weapons";
+} from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { beamHitSeg } from "./beam.ts";
+import type { Beam } from "./beam.ts";
+import { DEG, dist2, segHitsCircle } from "./geometry.ts";
+import type { Progression } from "./progression.ts";
+import type { RemoteFire } from "./remote-fire.ts";
+import type { ShooterHits } from "./shooter-hits.ts";
+import type { Weapons } from "./weapons.ts";
 
 /** Scene lookups + the late-built net push the shield needs. */
 export interface ShieldHooks {

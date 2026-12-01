@@ -1,4 +1,4 @@
-import type { NearestHit, NetEdge, RoadNetwork } from "../world/network";
+import type { NearestHit, NetEdge, RoadNetwork } from "../world/network.ts";
 
 export interface Route {
   /** [x0,z0, x1,z1, ...] from the car's street to the target itself. */

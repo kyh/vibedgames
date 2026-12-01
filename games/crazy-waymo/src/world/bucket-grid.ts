@@ -1,4 +1,4 @@
-import { ROAD_TILE, WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants";
+import { ROAD_TILE, WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants.ts";
 
 const CELL = ROAD_TILE * 2;
 const MARGIN = 32;

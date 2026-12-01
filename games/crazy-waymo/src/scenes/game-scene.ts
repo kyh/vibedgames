@@ -1,58 +1,58 @@
-import { choosePlayerSpawn, isPlayerSpawnSafe } from "../world/player-spawn";
+import { choosePlayerSpawn, isPlayerSpawnSafe } from "../world/player-spawn.ts";
 import * as THREE from "three";
 import { notifyGameStarted, watchControlContext } from "@repo/embed";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 import { FixedRate } from "@vibedgames/multiplayer";
 import type { MultiplayerClient, PlayerMap } from "@vibedgames/multiplayer";
 
-import { ModelCache } from "../assets/loader";
-import { bannerControls } from "../controls";
-import type { AmbientLife } from "../fx/ambient-life";
-import { BeaconLights, collectBeacons } from "../fx/beacon-lights";
-import type { Beacon } from "../fx/beacon-lights";
-import { ChaseCamera } from "../fx/camera-rig";
-import { SkyClouds } from "../fx/clouds";
-import { Harbor } from "../fx/harbor";
-import { ImpactStars } from "../fx/impact-stars";
-import type { SmashCones } from "../fx/cones";
-import type { Debris } from "../fx/debris";
-import type { LampGlow } from "../fx/lamp-glow";
-import { setParcelNight } from "../world/parcel-build";
-import { setSalesforceNight } from "../world/sf-salesforce";
-import { Fx } from "../fx/particles";
-import { Sfx } from "../fx/sfx";
-import { SignalLights } from "../fx/signal-lights";
-import type { SkidMarks } from "../fx/skids";
-import { SpeedLines } from "../fx/speedlines";
-import { VehicleFxRig } from "../fx/vehicle-fx";
-import { SEA_Y } from "../world/water";
-import { VehicleLights } from "../fx/vehicle-lights";
-import { Shockwaves } from "../fx/shockwaves";
-import type { DriftTrails } from "../fx/trails";
-import { GROUND_RING_LIFT, tierColor, tierPayMult } from "../game/fares";
-import type { FareEvent, FareManager } from "../game/fares";
-import { GameState } from "../game/state";
-import type { ParkedCars } from "../game/parked-cars";
-import { Traffic } from "../game/traffic";
-import type { TrafficCar } from "../game/traffic-car";
-import { InputState } from "../input/keyboard";
-import { connectRoom, showRoomStatus, watchReadmission } from "../net/session";
-import { RemoteCars } from "../net/remote-cars";
-import type { PhysicsWorld } from "../physics/physics-world";
-import { Autopilot } from "../playtest/autopilot";
-import { Navigator } from "../playtest/navigator";
-import type { PlaytestView } from "../playtest/navigator";
-import { installAerialFog } from "../render/aerial-fog";
-import { MarineSky } from "../render/marine-sky";
-import { DayNight } from "../render/day-night";
-import { setGradeMotion } from "../render/grade";
-import { FarTerrain } from "../render/far-terrain";
-import { LandmarkSilhouettes } from "../render/landmark-silhouette";
-import { releaseDeferredArrays } from "../render/gpu-only-geometry";
-import { FULL_QUALITY, isCoarsePointer } from "../render/quality";
-import type { QualityFeatures } from "../render/quality";
-import { Sky } from "../render/sky";
-import { installToonShading } from "../render/toon";
+import { ModelCache } from "../assets/loader.ts";
+import { bannerControls } from "../controls.ts";
+import type { AmbientLife } from "../fx/ambient-life.ts";
+import { BeaconLights, collectBeacons } from "../fx/beacon-lights.ts";
+import type { Beacon } from "../fx/beacon-lights.ts";
+import { ChaseCamera } from "../fx/camera-rig.ts";
+import { SkyClouds } from "../fx/clouds.ts";
+import { Harbor } from "../fx/harbor.ts";
+import { ImpactStars } from "../fx/impact-stars.ts";
+import type { SmashCones } from "../fx/cones.ts";
+import type { Debris } from "../fx/debris.ts";
+import type { LampGlow } from "../fx/lamp-glow.ts";
+import { setParcelNight } from "../world/parcel-build.ts";
+import { setSalesforceNight } from "../world/sf-salesforce.ts";
+import { Fx } from "../fx/particles.ts";
+import { Sfx } from "../fx/sfx.ts";
+import { SignalLights } from "../fx/signal-lights.ts";
+import type { SkidMarks } from "../fx/skids.ts";
+import { SpeedLines } from "../fx/speedlines.ts";
+import { VehicleFxRig } from "../fx/vehicle-fx.ts";
+import { SEA_Y } from "../world/water.ts";
+import { VehicleLights } from "../fx/vehicle-lights.ts";
+import { Shockwaves } from "../fx/shockwaves.ts";
+import type { DriftTrails } from "../fx/trails.ts";
+import { GROUND_RING_LIFT, tierColor, tierPayMult } from "../game/fares.ts";
+import type { FareEvent, FareManager } from "../game/fares.ts";
+import { GameState } from "../game/state.ts";
+import type { ParkedCars } from "../game/parked-cars.ts";
+import { Traffic } from "../game/traffic.ts";
+import type { TrafficCar } from "../game/traffic-car.ts";
+import { InputState } from "../input/keyboard.ts";
+import { connectRoom, showRoomStatus, watchReadmission } from "../net/session.ts";
+import { RemoteCars } from "../net/remote-cars.ts";
+import type { PhysicsWorld } from "../physics/physics-world.ts";
+import { Autopilot } from "../playtest/autopilot.ts";
+import { Navigator } from "../playtest/navigator.ts";
+import type { PlaytestView } from "../playtest/navigator.ts";
+import { installAerialFog } from "../render/aerial-fog.ts";
+import { MarineSky } from "../render/marine-sky.ts";
+import { DayNight } from "../render/day-night.ts";
+import { setGradeMotion } from "../render/grade.ts";
+import { FarTerrain } from "../render/far-terrain.ts";
+import { LandmarkSilhouettes } from "../render/landmark-silhouette.ts";
+import { releaseDeferredArrays } from "../render/gpu-only-geometry.ts";
+import { FULL_QUALITY, isCoarsePointer } from "../render/quality.ts";
+import type { QualityFeatures } from "../render/quality.ts";
+import { Sky } from "../render/sky.ts";
+import { installToonShading } from "../render/toon.ts";
 import {
   CAMERA,
   CAR,
@@ -64,28 +64,33 @@ import {
   WORLD_HALF_X,
   WORLD_HALF_Z,
   WORLD_W,
-} from "../shared/constants";
-import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "../shared/json";
-import { Rng } from "../shared/rng";
-import type { GameMode } from "../shared/types";
-import { STAGE_MARGIN } from "../trailer/scout";
-import { GaragePreview } from "../ui/garage-preview";
-import { Hud } from "../ui/hud";
-import { MapOverlay } from "../ui/map-overlay";
-import type { Minimap, MinimapMarker } from "../ui/minimap";
-import { setTouchPlaying, setupTouch } from "../ui/touch";
-import type { TouchControls } from "../ui/touch";
-import type { Car, CarInput } from "../vehicle/car";
-import type { CityModel, Garage } from "../world/city";
-import { HECKLES, SpeechBubbles, TRAFFIC_QUIPS } from "../fx/speech-bubbles";
-import type { TrafficQuip } from "../fx/speech-bubbles";
-import { ROBOTAXI_SKINS, skinById, skinModelUrl } from "../vehicle/car";
-import { districtAt, landFactor } from "../world/sf-map";
-import { CeilingIndex, deckCeilings, harvestCeilingSpans, SolidIndex } from "../world/solid-index";
-import { loadWorld } from "./world-loader";
-import type { WorldCoreSystems, WorldSpawn } from "./world-loader";
-import { delay } from "../shared/wait";
-import { unreachable } from "../shared/unreachable";
+} from "../shared/constants.ts";
+import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "../shared/json.ts";
+import { Rng } from "../shared/rng.ts";
+import type { GameMode } from "../shared/types.ts";
+import { STAGE_MARGIN } from "../trailer/scout.ts";
+import { GaragePreview } from "../ui/garage-preview.ts";
+import { Hud } from "../ui/hud.ts";
+import { MapOverlay } from "../ui/map-overlay.ts";
+import type { Minimap, MinimapMarker } from "../ui/minimap.ts";
+import { setTouchPlaying, setupTouch } from "../ui/touch.ts";
+import type { TouchControls } from "../ui/touch.ts";
+import type { Car, CarInput } from "../vehicle/car.ts";
+import type { CityModel, Garage } from "../world/city.ts";
+import { HECKLES, SpeechBubbles, TRAFFIC_QUIPS } from "../fx/speech-bubbles.ts";
+import type { TrafficQuip } from "../fx/speech-bubbles.ts";
+import { ROBOTAXI_SKINS, skinById, skinModelUrl } from "../vehicle/car.ts";
+import { districtAt, landFactor } from "../world/sf-map.ts";
+import {
+  CeilingIndex,
+  deckCeilings,
+  harvestCeilingSpans,
+  SolidIndex,
+} from "../world/solid-index.ts";
+import { loadWorld } from "./world-loader.ts";
+import type { WorldCoreSystems, WorldSpawn } from "./world-loader.ts";
+import { delay } from "../shared/wait.ts";
+import { unreachable } from "../shared/unreachable.ts";
 
 const HALF_PI = Math.PI / 2;
 

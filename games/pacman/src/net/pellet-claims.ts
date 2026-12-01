@@ -1,6 +1,6 @@
 import type { ClaimMap } from "@vibedgames/multiplayer";
 
-import { MAP, cellKey } from "../shared/constants";
+import { MAP, cellKey } from "../shared/constants.ts";
 
 /** Pellet and heart cells in row-major order: claim index i is cell i. */
 export const PELLET_CELLS: readonly string[] = MAP.flatMap((cells, row) =>

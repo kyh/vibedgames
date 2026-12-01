@@ -1,8 +1,8 @@
-import { CROPS, isMature } from "../data/crops";
-import type { Item, ToolId } from "../data/items";
-import type { Season } from "../data/calendar";
-import { GROUND, tileIdx } from "../world/world";
-import type { World, WorldObject } from "../world/world";
+import { CROPS, isMature } from "../data/crops.ts";
+import type { Item, ToolId } from "../data/items.ts";
+import type { Season } from "../data/calendar.ts";
+import { GROUND, tileIdx } from "../world/world.ts";
+import type { World, WorldObject } from "../world/world.ts";
 
 /** What the farmer is looking at, read from the scene at the moment of the ask. */
 export interface HintContext {

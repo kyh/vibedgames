@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { poolGlowTexture, radialGlowTexture } from "./lamp-glow";
+import { poolGlowTexture, radialGlowTexture } from "./lamp-glow.ts";
 
 const FADE_NEAR = 420;
 const FADE_FAR = 760;

@@ -1,7 +1,7 @@
 import { Math as PhaserMath } from "phaser";
-import { sfx } from "../audio/sfx";
-import { kindIndex } from "../net/wire-read";
-import { now as simNow } from "../shared/clock";
+import { sfx } from "../audio/sfx.ts";
+import { kindIndex } from "../net/wire-read.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   ASTEROID_MAX_RADIUS,
   ASTEROID_MIN_RADIUS,
@@ -23,12 +23,12 @@ import {
   spawnEnemyState,
   spawnItemState,
   spawnOpeningAsteroid,
-} from "../shared/constants";
-import type { ItemDrop } from "../shared/constants";
-import { newBeam } from "../sys/beam";
-import { dist2 } from "../sys/geometry";
-import type { SceneInternals } from "../scenes/game-scene";
-import type { TrailerStageApi, TrailerStaging } from "./trailer-staging";
+} from "../shared/constants.ts";
+import type { ItemDrop } from "../shared/constants.ts";
+import { newBeam } from "../sys/beam.ts";
+import { dist2 } from "../sys/geometry.ts";
+import type { SceneInternals } from "../scenes/game-scene.ts";
+import type { TrailerStageApi, TrailerStaging } from "./trailer-staging.ts";
 
 const STAGED_BOLT_LEN = 14;
 

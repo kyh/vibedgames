@@ -8,7 +8,7 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
     "preview": "vite preview",
-    "test": "node --import tsx --test tools/*-smoke.mts",
+    "test": "node --test tools/*-smoke.mts",
     "test:online": "node tools/two-client.mts",
     "test:seed": "node tools/seed-check.mts",
     "typecheck": "tsc --noEmit"

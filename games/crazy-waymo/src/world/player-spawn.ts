@@ -1,8 +1,8 @@
-import { GRID_X, GRID_Z, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import type { Solid, SurfaceDeck } from "../shared/types";
-import { nearFreeway } from "./freeways";
-import type { NetEdge, RoadNetwork } from "./network";
-import type { SolidIndex } from "./solid-index";
+import { GRID_X, GRID_Z, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import type { Solid, SurfaceDeck } from "../shared/types.ts";
+import { nearFreeway } from "./freeways.ts";
+import type { NetEdge, RoadNetwork } from "./network.ts";
+import type { SolidIndex } from "./solid-index.ts";
 
 export interface PlayerSpawn {
   readonly x: number;

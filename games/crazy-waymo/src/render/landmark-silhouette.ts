@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import type { GoldenGatePlan } from "../world/golden-gate";
-import { goldenGateSilhouette, goldenGateSolvedPlan } from "../world/golden-gate";
-import { SilhouetteMesh } from "./silhouette-mesh";
+import type { GoldenGatePlan } from "../world/golden-gate.ts";
+import { goldenGateSilhouette, goldenGateSolvedPlan } from "../world/golden-gate.ts";
+import { SilhouetteMesh } from "./silhouette-mesh.ts";
 
 /**
  * Every landmark stand-in the running world has, as one scene object with one

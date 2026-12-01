@@ -1,9 +1,9 @@
-import { MAP_W, MAP_H } from "../config";
-import type { Season } from "../data/calendar";
-import { CROPS } from "../data/crops";
-import type { CropId } from "../data/crops";
-import { CELL, buildSemantics } from "./worldmap";
-import type { Cell, WorldMap } from "./worldmap";
+import { MAP_W, MAP_H } from "../config.ts";
+import type { Season } from "../data/calendar.ts";
+import { CROPS } from "../data/crops.ts";
+import type { CropId } from "../data/crops.ts";
+import { CELL, buildSemantics } from "./worldmap.ts";
+import type { Cell, WorldMap } from "./worldmap.ts";
 
 const isCell = (v: number): v is Cell => Number.isInteger(v) && v >= CELL.void && v <= CELL.solid;
 

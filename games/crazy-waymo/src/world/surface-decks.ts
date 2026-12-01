@@ -1,4 +1,4 @@
-import type { SurfaceDeck } from "../shared/types";
+import type { SurfaceDeck } from "../shared/types.ts";
 
 export const surfaceDeckHeight = (deck: SurfaceDeck, z: number) => {
   if (deck.y2 === undefined || deck.maxZ <= deck.minZ) {

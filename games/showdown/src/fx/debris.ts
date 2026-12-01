@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { terrainHeight } from "../world/terrain";
-import { clamp, rand } from "../utils";
+import { terrainHeight } from "../world/terrain.ts";
+import { clamp, rand } from "../utils.ts";
 
 interface DebrisChunk {
   life: number;

@@ -1,12 +1,12 @@
 import { Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
 
-import { SIM_DT } from "../data/config";
-import { dist2 } from "../sim/math";
-import type { Vec2 } from "../sim/math";
-import type { Projectile, World } from "../sim/types";
-import { applySnapshot, emptyGuestWorld } from "./snapshot";
-import type { Snapshot, Tick } from "./snapshot";
-import { applyTick } from "./stream";
+import { SIM_DT } from "../data/config.ts";
+import { dist2 } from "../sim/math.ts";
+import type { Vec2 } from "../sim/math.ts";
+import type { Projectile, World } from "../sim/types.ts";
+import { applySnapshot, emptyGuestWorld } from "./snapshot.ts";
+import type { Snapshot, Tick } from "./snapshot.ts";
+import { applyTick } from "./stream.ts";
 
 /** The least time behind the newest tick the stream can deliver that the view
  *  is drawn (ms). Ticks come every 33 ms; this keeps two late ones in hand

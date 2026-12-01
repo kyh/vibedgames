@@ -1,6 +1,6 @@
-import { abilityReadiness } from "../render/hud-readability";
-import { readPreference } from "../data/preferences";
-import { AbilityGuide } from "../render/ability-guide";
+import { abilityReadiness } from "../render/hud-readability.ts";
+import { readPreference } from "../data/preferences.ts";
+import { AbilityGuide } from "../render/ability-guide.ts";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 import {
   ARENA_BOT_FILL,
@@ -9,13 +9,13 @@ import {
   ONLINE_FALLBACK_MS,
   SHOP_RADIUS,
   SIM_DT,
-} from "../data/config";
-import { CHAMP_BY_ID, DEFAULT_CHAMP, valAt } from "../data/champions";
-import { isInThrone, SPAWNS } from "../data/map";
-import { terrainHeight } from "../data/terrain";
-import { ALL_ABILITY_KEYS } from "../sim/types";
-import type { AbilityKey, Unit, World } from "../sim/types";
-import { requestCast, activateItem } from "../sim/abilities";
+} from "../data/config.ts";
+import { CHAMP_BY_ID, DEFAULT_CHAMP, valAt } from "../data/champions.ts";
+import { isInThrone, SPAWNS } from "../data/map.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import { ALL_ABILITY_KEYS } from "../sim/types.ts";
+import type { AbilityKey, Unit, World } from "../sim/types.ts";
+import { requestCast, activateItem } from "../sim/abilities.ts";
 import {
   buyItem,
   createWorld,
@@ -24,31 +24,31 @@ import {
   spawnHero,
   step,
   tryJump,
-} from "../sim/world";
-import { FRAME_EVENT, INTENT_EVENT, MULTIPLAYER_HOST, PARTY } from "../net/protocol";
-import type { Intent } from "../net/protocol";
-import { emptyGuestWorld, isSnapshot } from "../net/snapshot";
-import { humanRoster, reconcileHostHeroes, restoreHostState, takeOver } from "../net/host-state";
-import type { HeroPick, OnlineSeat, TakeoverSource } from "../net/host-state";
-import { HostNet } from "../net/host-net";
-import type { HostLink } from "../net/host-net";
-import { inputWire, parseInput } from "../net/input";
-import { NetMirror, parseFrame } from "../net/mirror";
-import { OwnHeroPredictor } from "../net/own-hero";
-import type { HeldInput } from "../net/own-hero";
-import type { Vec2 } from "../sim/math";
-import { isJsonNumber, isJsonObject, isJsonString } from "../data/json";
-import type { JsonObject, JsonValue } from "../data/json";
-import type { Controls } from "../input/controls";
-import type { TouchControls } from "../input/touch";
-import type { ModelLibrary } from "../render/models";
-import type { View } from "../render/view";
-import { WorldView } from "../render/world-view";
-import { Environment } from "../render/environment";
-import { Fx } from "../render/fx";
-import { Hud } from "../render/hud";
-import { Hints } from "../render/hints";
-import { sensePlaytest } from "../playtest/sense";
+} from "../sim/world.ts";
+import { FRAME_EVENT, INTENT_EVENT, MULTIPLAYER_HOST, PARTY } from "../net/protocol.ts";
+import type { Intent } from "../net/protocol.ts";
+import { emptyGuestWorld, isSnapshot } from "../net/snapshot.ts";
+import { humanRoster, reconcileHostHeroes, restoreHostState, takeOver } from "../net/host-state.ts";
+import type { HeroPick, OnlineSeat, TakeoverSource } from "../net/host-state.ts";
+import { HostNet } from "../net/host-net.ts";
+import type { HostLink } from "../net/host-net.ts";
+import { inputWire, parseInput } from "../net/input.ts";
+import { NetMirror, parseFrame } from "../net/mirror.ts";
+import { OwnHeroPredictor } from "../net/own-hero.ts";
+import type { HeldInput } from "../net/own-hero.ts";
+import type { Vec2 } from "../sim/math.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "../data/json.ts";
+import type { JsonObject, JsonValue } from "../data/json.ts";
+import type { Controls } from "../input/controls.ts";
+import type { TouchControls } from "../input/touch.ts";
+import type { ModelLibrary } from "../render/models.ts";
+import type { View } from "../render/view.ts";
+import { WorldView } from "../render/world-view.ts";
+import { Environment } from "../render/environment.ts";
+import { Fx } from "../render/fx.ts";
+import { Hud } from "../render/hud.ts";
+import { Hints } from "../render/hints.ts";
+import { sensePlaytest } from "../playtest/sense.ts";
 
 const INTRO_S = 2.4;
 const MAX_VISUAL_DT = 1 / 30;

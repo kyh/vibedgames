@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { terrainHeight } from "./terrain";
+import { terrainHeight } from "./terrain.ts";
 
-import { TILE } from "../config";
-import type { TileCoord } from "./grid";
+import { TILE } from "../config.ts";
+import type { TileCoord } from "./grid.ts";
 import {
   GRID,
   GRID_HALF,
@@ -13,7 +13,7 @@ import {
   SCRATCH_POSITION,
   SCRATCH_QUATERNION,
   SCRATCH_SCALE,
-} from "./grid";
+} from "./grid.ts";
 
 /** Blades per bush tile. */
 export const BLADES_PER_BUSH = 13;

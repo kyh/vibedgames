@@ -1,14 +1,14 @@
 import * as THREE from "three";
-import { CHAMP_BY_ID } from "../data/champions";
-import { SIM_DT, XP_CURVE } from "../data/config";
-import { BOSS_POS, CAMPS, SPAWNS } from "../data/map";
-import { castAbility } from "../sim/abilities";
-import { grantXp } from "../sim/economy";
-import { groundHeight } from "../sim/elevation";
-import { clamp, lerp, norm } from "../sim/math";
-import { breakStealth, recomputeStats } from "../sim/stats";
-import { ALL_ABILITY_KEYS, nextId } from "../sim/types";
-import type { AbilityKey, Unit, World } from "../sim/types";
+import { CHAMP_BY_ID } from "../data/champions.ts";
+import { SIM_DT, XP_CURVE } from "../data/config.ts";
+import { BOSS_POS, CAMPS, SPAWNS } from "../data/map.ts";
+import { castAbility } from "../sim/abilities.ts";
+import { grantXp } from "../sim/economy.ts";
+import { groundHeight } from "../sim/elevation.ts";
+import { clamp, lerp, norm } from "../sim/math.ts";
+import { breakStealth, recomputeStats } from "../sim/stats.ts";
+import { ALL_ABILITY_KEYS, nextId } from "../sim/types.ts";
+import type { AbilityKey, Unit, World } from "../sim/types.ts";
 import {
   createWorld,
   setHeroInput,
@@ -17,15 +17,15 @@ import {
   step,
   syncAbilityRanks,
   tryJump,
-} from "../sim/world";
-import { Environment } from "../render/environment";
-import { Fx } from "../render/fx";
-import type { ModelLibrary } from "../render/models";
-import type { View } from "../render/view";
-import { WorldView } from "../render/world-view";
-import { Cues } from "./cues";
-import { runTrailer } from "./trailer-shell";
-import type { TrailerScene } from "./trailer-shell";
+} from "../sim/world.ts";
+import { Environment } from "../render/environment.ts";
+import { Fx } from "../render/fx.ts";
+import type { ModelLibrary } from "../render/models.ts";
+import type { View } from "../render/view.ts";
+import { WorldView } from "../render/world-view.ts";
+import { Cues } from "./cues.ts";
+import { runTrailer } from "./trailer-shell.ts";
+import type { TrailerScene } from "./trailer-shell.ts";
 
 const SEED = 0xba_77_1e;
 const FAR_RESPAWN = 1e15;

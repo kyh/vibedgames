@@ -1,8 +1,8 @@
-import { makeStandingSurface, parkCellFloor, parkCellHeight } from "./ground";
+import { makeStandingSurface, parkCellFloor, parkCellHeight } from "./ground.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-import type { ModelCache } from "../assets/loader";
+import type { ModelCache } from "../assets/loader.ts";
 import {
   BRIDGE_PILLAR,
   BUSHES,
@@ -38,31 +38,31 @@ import {
   TRAFFIC_CARS,
   TREE_LARGE,
   TREE_SMALL,
-} from "../assets/manifest";
-import { GRID_X, GRID_Z, ROAD_TILE, ROAD_Y, WORLD_H, WORLD_W } from "../shared/constants";
-import type { Rng } from "../shared/rng";
-import { DIR_DELTA, E, N, S, W } from "../shared/types";
-import type { Dir, Solid, SurfaceDeck } from "../shared/types";
-import { facadeOffset, STEEP_CLIFF } from "./frontage";
-import { GGP_LAKE, isParkDistrictLand } from "./land-class";
-import { stowBasinOverlapsBox, STOW_WATER_SEGMENTS, STOW_WATER_Y } from "./lake";
-import { controlArms, junctionControl } from "./junction-control";
-import type { DrapeField } from "./conform";
+} from "../assets/manifest.ts";
+import { GRID_X, GRID_Z, ROAD_TILE, ROAD_Y, WORLD_H, WORLD_W } from "../shared/constants.ts";
+import type { Rng } from "../shared/rng.ts";
+import { DIR_DELTA, E, N, S, W } from "../shared/types.ts";
+import type { Dir, Solid, SurfaceDeck } from "../shared/types.ts";
+import { facadeOffset, STEEP_CLIFF } from "./frontage.ts";
+import { GGP_LAKE, isParkDistrictLand } from "./land-class.ts";
+import { stowBasinOverlapsBox, STOW_WATER_SEGMENTS, STOW_WATER_Y } from "./lake.ts";
+import { controlArms, junctionControl } from "./junction-control.ts";
+import type { DrapeField } from "./conform.ts";
 
-import type { NetEdge, RoadNetwork } from "./network";
-import type { CityPlan } from "./grid";
-import { districtAt } from "./sf-map";
-import type { District, DistrictChar } from "./sf-map";
-import { parkPathMaskAt } from "./sf-streets";
-import { SF_TRANSIT, SF_TRANSIT_LINES, TRANSIT_MODES } from "./sf-transit";
-import type { TransitMode } from "./sf-transit";
-import type { Terrain } from "./terrain";
-import { getMuniShelterKit } from "./sf-street-kit";
-import type { ParcelClearance } from "./parcel-clearance";
-import { getTreeTrunks } from "./tree-clearance";
-import type { TreeClearance } from "./tree-clearance";
-import { delay, nextFrame } from "../shared/wait";
-import { gridCells, inOrder, paced, range } from "../shared/paced";
+import type { NetEdge, RoadNetwork } from "./network.ts";
+import type { CityPlan } from "./grid.ts";
+import { districtAt } from "./sf-map.ts";
+import type { District, DistrictChar } from "./sf-map.ts";
+import { parkPathMaskAt } from "./sf-streets.ts";
+import { SF_TRANSIT, SF_TRANSIT_LINES, TRANSIT_MODES } from "./sf-transit.ts";
+import type { TransitMode } from "./sf-transit.ts";
+import type { Terrain } from "./terrain.ts";
+import { getMuniShelterKit } from "./sf-street-kit.ts";
+import type { ParcelClearance } from "./parcel-clearance.ts";
+import { getTreeTrunks } from "./tree-clearance.ts";
+import type { TreeClearance } from "./tree-clearance.ts";
+import { delay, nextFrame } from "../shared/wait.ts";
+import { gridCells, inOrder, paced, range } from "../shared/paced.ts";
 
 export interface FurnitureCtx {
   readonly plan: CityPlan;

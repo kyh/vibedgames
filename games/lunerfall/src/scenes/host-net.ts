@@ -1,14 +1,14 @@
 import { FixedRate } from "@vibedgames/multiplayer";
 
-import { sfx } from "../audio/sfx";
-import type { HeroName } from "../data/animations";
-import { HEROES } from "../data/heroes";
-import { ROOM_LABEL } from "../data/rooms";
-import type { CheckpointPhase } from "../net/checkpoint";
-import { GuestCopy } from "../net/guest-copy";
-import type { JsonValue } from "../net/json";
-import { parseHero, readNetInputs } from "../net/parse";
-import { encodeBoss, encodeEnemy, encodePlayer, PROJ_KINDS, runTag } from "../net/snapshot";
+import { sfx } from "../audio/sfx.ts";
+import type { HeroName } from "../data/animations.ts";
+import { HEROES } from "../data/heroes.ts";
+import { ROOM_LABEL } from "../data/rooms.ts";
+import type { CheckpointPhase } from "../net/checkpoint.ts";
+import { GuestCopy } from "../net/guest-copy.ts";
+import type { JsonValue } from "../net/json.ts";
+import { parseHero, readNetInputs } from "../net/parse.ts";
+import { encodeBoss, encodeEnemy, encodePlayer, PROJ_KINDS, runTag } from "../net/snapshot.ts";
 import type {
   NetAck,
   NetCast,
@@ -18,21 +18,21 @@ import type {
   NetVersus,
   ProjKind,
   Snapshot,
-} from "../net/snapshot";
-import { enemyId } from "../state/room-state";
-import type { RoomState } from "../state/room-state";
-import type { RunState } from "../state/run-state";
-import type { SeatState } from "../state/seat-state";
-import { VS_BIOME } from "../sys/versus";
-import type { RunManager } from "../sys/run";
-import type { BannerHud } from "./banner-hud";
-import type { CheckpointSync } from "./checkpoint-sync";
-import type { Combat } from "./combat";
-import { REVIVE_HOLD } from "./last-stand";
-import type { LastStand } from "./last-stand";
-import { ROOM_PROPS } from "./room-builder";
-import type { SceneHooks } from "./scene-hooks";
-import type { VersusFlow } from "./versus-flow";
+} from "../net/snapshot.ts";
+import { enemyId } from "../state/room-state.ts";
+import type { RoomState } from "../state/room-state.ts";
+import type { RunState } from "../state/run-state.ts";
+import type { SeatState } from "../state/seat-state.ts";
+import { VS_BIOME } from "../sys/versus.ts";
+import type { RunManager } from "../sys/run.ts";
+import type { BannerHud } from "./banner-hud.ts";
+import type { CheckpointSync } from "./checkpoint-sync.ts";
+import type { Combat } from "./combat.ts";
+import { REVIVE_HOLD } from "./last-stand.ts";
+import type { LastStand } from "./last-stand.ts";
+import { ROOM_PROPS } from "./room-builder.ts";
+import type { SceneHooks } from "./scene-hooks.ts";
+import type { VersusFlow } from "./versus-flow.ts";
 
 const NET_HZ = 30;
 const CHECKPOINT_MS = 1000;

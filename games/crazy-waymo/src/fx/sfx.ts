@@ -1,5 +1,5 @@
-import { SoundBank } from "./sfx-bank";
-import type { SoundName } from "./sfx-bank";
+import { SoundBank } from "./sfx-bank.ts";
+import type { SoundName } from "./sfx-bank.ts";
 
 const MASTER_LEVEL = 0.65;
 const MUSIC_LEVEL = 0.08;

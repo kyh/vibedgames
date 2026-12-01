@@ -10,7 +10,7 @@ import {
 } from "three";
 import type { Scene } from "three";
 
-import { BG } from "../shared/constants";
+import { BG } from "../shared/constants.ts";
 
 export interface BurstOptions {
   x: number;

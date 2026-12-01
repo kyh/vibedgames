@@ -1,6 +1,6 @@
-import { physicalMultiplier, magicMultiplier } from "../data/config";
-import type { DamageType } from "../data/config";
-import type { Status, Unit } from "./types";
+import { physicalMultiplier, magicMultiplier } from "../data/config.ts";
+import type { DamageType } from "../data/config.ts";
+import type { Status, Unit } from "./types.ts";
 
 export const disabled = (u: Unit) => {
   if (u.statuses.some((s) => s.kind === "unstoppable")) {

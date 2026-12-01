@@ -1,4 +1,4 @@
-import { lerpTint } from "../render/tint";
+import { lerpTint } from "../render/tint.ts";
 import {
   ARC_RENDER_MS,
   MINE_ARM_MS,
@@ -9,12 +9,12 @@ import {
   TWIN_POWER_MULT,
   WEAPONS_SPECIAL,
   WEAPON_DEFAULT,
-} from "../shared/constants";
-import type { Vec, Weapon } from "../shared/constants";
-import { mulberry32 } from "../shared/rng";
-import { newBeam } from "./beam";
-import type { Beam, TargetRef } from "./beam";
-import { DEG } from "./geometry";
+} from "../shared/constants.ts";
+import type { Vec, Weapon } from "../shared/constants.ts";
+import { mulberry32 } from "../shared/rng.ts";
+import { newBeam } from "./beam.ts";
+import type { Beam, TargetRef } from "./beam.ts";
+import { DEG } from "./geometry.ts";
 
 /** What left the gun: a weapon volley (pellets, a mine, a NOVA ring), a SENTRY
  *  turret bolt, a REFLECT return bolt, or an ARC / TESLA bolt with its hops. */

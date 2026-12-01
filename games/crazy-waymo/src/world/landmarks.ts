@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import type { WaterBody } from "./water";
+import type { WaterBody } from "./water.ts";
 
-import { registerBeacons } from "../fx/beacon-lights";
-import type { Beacon } from "../fx/beacon-lights";
-import type { ModelCache } from "../assets/loader";
+import { registerBeacons } from "../fx/beacon-lights.ts";
+import type { Beacon } from "../fx/beacon-lights.ts";
+import type { ModelCache } from "../assets/loader.ts";
 import {
   GRID_X,
   GRID_Z,
@@ -12,15 +12,26 @@ import {
   WORLD_HALF_X,
   WORLD_HALF_Z,
   WORLD_W,
-} from "../shared/constants";
-import { Rng } from "../shared/rng";
-import type { Solid } from "./city";
-import type { CityPlan } from "./grid";
-import { arc, box, cyl, dome, facet, MAT, mesh, packLandmark, paint, strut } from "./landmark-geo";
-import { MASONRY, seatMasonry } from "./masonry";
-import type { RoadNetwork } from "./network";
-import { createSalesforceModel } from "./sf-salesforce";
-import type { Terrain } from "./terrain";
+} from "../shared/constants.ts";
+import { Rng } from "../shared/rng.ts";
+import type { Solid } from "./city.ts";
+import type { CityPlan } from "./grid.ts";
+import {
+  arc,
+  box,
+  cyl,
+  dome,
+  facet,
+  MAT,
+  mesh,
+  packLandmark,
+  paint,
+  strut,
+} from "./landmark-geo.ts";
+import { MASONRY, seatMasonry } from "./masonry.ts";
+import type { RoadNetwork } from "./network.ts";
+import { createSalesforceModel } from "./sf-salesforce.ts";
+import type { Terrain } from "./terrain.ts";
 
 const KIT_SCALE = ROAD_TILE / 8;
 

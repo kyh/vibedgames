@@ -1,14 +1,14 @@
 import * as THREE from "three";
 import polygonClipping from "polygon-clipping";
 
-import { ROAD_TILE, ROAD_Y, WORLD_H, WORLD_W } from "../shared/constants";
-import { conformToTerrain, DRAPE_MAX_ERROR, surfaceSampler } from "./conform";
-import type { DrapeField, SurfaceSampler } from "./conform";
-import { junctionControl } from "./junction-control";
-import type { JunctionControl } from "./junction-control";
-import type { NetEdge, RoadNetwork } from "./network";
-import { applyMaterialBreakup, ROAD_BREAKUP } from "../render/material-breakup";
-import { busLoadAt, SF_TRANSIT } from "./sf-transit";
+import { ROAD_TILE, ROAD_Y, WORLD_H, WORLD_W } from "../shared/constants.ts";
+import { conformToTerrain, DRAPE_MAX_ERROR, surfaceSampler } from "./conform.ts";
+import type { DrapeField, SurfaceSampler } from "./conform.ts";
+import { junctionControl } from "./junction-control.ts";
+import type { JunctionControl } from "./junction-control.ts";
+import type { NetEdge, RoadNetwork } from "./network.ts";
+import { applyMaterialBreakup, ROAD_BREAKUP } from "../render/material-breakup.ts";
+import { busLoadAt, SF_TRANSIT } from "./sf-transit.ts";
 
 export const ASPHALT_W = ROAD_TILE * 0.8;
 export const SIDEWALK_W = 2;

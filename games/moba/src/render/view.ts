@@ -18,24 +18,30 @@ import {
   isRampCell,
   isWalkableHighCell,
   rampAt,
-} from "../data/map";
-import type { Team } from "../data/config";
-import type { World, Unit, Projectile, GroundEffect, FxEvent } from "../sim/types";
-import type { Vec2 } from "../sim/math";
-import { CLIFF_FRAMES, FLAT_AUTOTILE, SLOPE_FRAMES, autotileFrame, autotileMask } from "./autotile";
-import { sfx } from "./audio";
-import { FONT } from "./font";
-import { abilityCastFx, effectColor, groundFxKind, hitColor } from "./fx-map";
-import type { SpellCastFx } from "./fx-map";
-import { CommonFx } from "./common-fx";
-import { layoutHeroPlates } from "./combat-plates";
-import type { HeroPlate } from "./combat-plates";
-import { attackClipFrame, attackPose, attackRecoveryFrame } from "./attack-pose";
-import type { AttackCue } from "./attack-pose";
-import { spellPose } from "./spell-pose";
-import type { SpellCue } from "./spell-pose";
-import { presentationSettings, watchPresentationSettings } from "./presentation-settings";
-import { animKey, structureDestroyedTex, unitSprite } from "./sprites";
+} from "../data/map.ts";
+import type { Team } from "../data/config.ts";
+import type { World, Unit, Projectile, GroundEffect, FxEvent } from "../sim/types.ts";
+import type { Vec2 } from "../sim/math.ts";
+import {
+  CLIFF_FRAMES,
+  FLAT_AUTOTILE,
+  SLOPE_FRAMES,
+  autotileFrame,
+  autotileMask,
+} from "./autotile.ts";
+import { sfx } from "./audio.ts";
+import { FONT } from "./font.ts";
+import { abilityCastFx, effectColor, groundFxKind, hitColor } from "./fx-map.ts";
+import type { SpellCastFx } from "./fx-map.ts";
+import { CommonFx } from "./common-fx.ts";
+import { layoutHeroPlates } from "./combat-plates.ts";
+import type { HeroPlate } from "./combat-plates.ts";
+import { attackClipFrame, attackPose, attackRecoveryFrame } from "./attack-pose.ts";
+import type { AttackCue } from "./attack-pose.ts";
+import { spellPose } from "./spell-pose.ts";
+import type { SpellCue } from "./spell-pose.ts";
+import { presentationSettings, watchPresentationSettings } from "./presentation-settings.ts";
+import { animKey, structureDestroyedTex, unitSprite } from "./sprites.ts";
 
 const COLS = GRID.cols;
 const ROWS = GRID.rows;

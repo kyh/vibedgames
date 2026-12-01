@@ -1,11 +1,11 @@
-import { loadMeta, runBonuses } from "../data/meta";
-import { baseMods } from "../data/relics";
-import type { RunMods } from "../data/relics";
-import type { RunRecap } from "../data/run-recap";
-import type { Player } from "../entities/player";
-import type { NetLastStand, NetVersus } from "../net/snapshot";
-import type { Offer } from "../sys/run";
-import type { VersusMatch } from "../sys/versus";
+import { loadMeta, runBonuses } from "../data/meta.ts";
+import { baseMods } from "../data/relics.ts";
+import type { RunMods } from "../data/relics.ts";
+import type { RunRecap } from "../data/run-recap.ts";
+import type { Player } from "../entities/player.ts";
+import type { NetLastStand, NetVersus } from "../net/snapshot.ts";
+import type { Offer } from "../sys/run.ts";
+import type { VersusMatch } from "../sys/versus.ts";
 
 export type SceneState = "active" | "dead" | "transition" | "connecting";
 

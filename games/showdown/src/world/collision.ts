@@ -1,4 +1,4 @@
-import { GRID_HALF } from "./grid";
+import { GRID_HALF } from "./grid.ts";
 
 export interface Position {
   x: number;

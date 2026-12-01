@@ -1,7 +1,7 @@
 import { definePlaytest } from "@vibedgames/playtest";
 import type { Diagnostics, ReflexInputs } from "@vibedgames/playtest";
-import type { Dir } from "./shared/constants";
-import type { PlanStep, PlaytestView } from "./sim/playtest-view";
+import type { Dir } from "./shared/constants.ts";
+import type { PlanStep, PlaytestView } from "./sim/playtest-view.ts";
 
 export type BombermanDiagnostics = Diagnostics &
   Partial<PlaytestView> & {

@@ -1,4 +1,4 @@
-import { newGrid } from "./constants";
+import { newGrid } from "./constants.ts";
 
 export type Arena = "classic" | "crossroads";
 

@@ -1,25 +1,25 @@
 import * as THREE from "three";
-import { CHAMP_BY_ID } from "../data/champions";
-import { ABILITY_CLIPS, TWO_H_SPEED, clipSpeed, swingClip } from "../data/clip-timing";
-import { HOP_HEIGHT, JUMP_MS } from "../data/config";
-import type { DamageType } from "../data/config";
-import type { Unit } from "../sim/types";
-import { effectiveAttackSpeed } from "../sim/stats";
-import type { ModelLibrary } from "./models";
-import { AnimatedCharacter } from "./animated-character";
-import { WeaponTrail } from "./weapon-trail";
-import type { TrailOverride } from "./weapon-trail";
-import { terrainHeight } from "../data/terrain";
-import { CHAMP_FX } from "./fx";
-import type { Fx } from "./fx";
-import { applyDissolve } from "./dissolve";
-import type { DissolveHandle } from "./dissolve";
-import { StatusFx } from "./status-fx";
-import type { PlateAnchor } from "./hud-readability";
-import { LOCAL_COLOR } from "./palette";
-import { AnimationEvents, animationWindow } from "./animation-events";
-import type { AnimationEvent } from "./animation-events";
-import { cloneMats, disposeMat } from "./instance-mats";
+import { CHAMP_BY_ID } from "../data/champions.ts";
+import { ABILITY_CLIPS, TWO_H_SPEED, clipSpeed, swingClip } from "../data/clip-timing.ts";
+import { HOP_HEIGHT, JUMP_MS } from "../data/config.ts";
+import type { DamageType } from "../data/config.ts";
+import type { Unit } from "../sim/types.ts";
+import { effectiveAttackSpeed } from "../sim/stats.ts";
+import type { ModelLibrary } from "./models.ts";
+import { AnimatedCharacter } from "./animated-character.ts";
+import { WeaponTrail } from "./weapon-trail.ts";
+import type { TrailOverride } from "./weapon-trail.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import { CHAMP_FX } from "./fx.ts";
+import type { Fx } from "./fx.ts";
+import { applyDissolve } from "./dissolve.ts";
+import type { DissolveHandle } from "./dissolve.ts";
+import { StatusFx } from "./status-fx.ts";
+import type { PlateAnchor } from "./hud-readability.ts";
+import { LOCAL_COLOR } from "./palette.ts";
+import { AnimationEvents, animationWindow } from "./animation-events.ts";
+import type { AnimationEvent } from "./animation-events.ts";
+import { cloneMats, disposeMat } from "./instance-mats.ts";
 
 const TRAIL_OVERRIDE = new Map<string, TrailOverride>([
   ["paladin_hammer", { axis: "y", base: 0.48, opacity: 0.62, tip: 1.15 }],

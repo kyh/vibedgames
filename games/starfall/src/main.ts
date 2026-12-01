@@ -2,9 +2,9 @@ import type { Types } from "phaser";
 import { Game, Scale, WEBGL } from "phaser";
 import { probeWebGL, showWebGLVeil } from "@repo/embed";
 
-import { BootScene } from "./scenes/boot-scene";
-import { GameScene } from "./scenes/game-scene";
-import { reseed } from "./shared/rng";
+import { BootScene } from "./scenes/boot-scene.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import { reseed } from "./shared/rng.ts";
 
 const bootParams = new URLSearchParams(location.search);
 const trailerMode = bootParams.has("trailer");
@@ -59,7 +59,7 @@ if (import.meta.env.DEV) {
 
 if (trailerMode) {
   void (async () => {
-    const { bootTrailerDirector } = await import("./trailer/trailer-director");
+    const { bootTrailerDirector } = await import("./trailer/trailer-director.ts");
     bootTrailerDirector(game);
   })();
 }

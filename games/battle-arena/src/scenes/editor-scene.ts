@@ -1,20 +1,26 @@
 import { parseJson } from "@vibedgames/multiplayer";
 import * as THREE from "three";
-import { buildDefaultObstacles, clampToArena, FLOOR_OVERRIDES, floorKey, HEX_R } from "../data/map";
-import { buildProceduralDecor } from "../data/decor";
-import { terrainHeight } from "../data/terrain";
-import { Environment, TALL_TARGET } from "../render/environment";
-import type { ModelLibrary } from "../render/models";
-import type { View } from "../render/view";
+import {
+  buildDefaultObstacles,
+  clampToArena,
+  FLOOR_OVERRIDES,
+  floorKey,
+  HEX_R,
+} from "../data/map.ts";
+import { buildProceduralDecor } from "../data/decor.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import { Environment, TALL_TARGET } from "../render/environment.ts";
+import type { ModelLibrary } from "../render/models.ts";
+import type { View } from "../render/view.ts";
 import {
   FLOOR_TYPES,
   MAP_STORAGE_KEY,
   parseMapData,
   PLACEABLE_MODELS,
   serializeMapData,
-} from "../data/map-format";
-import type { FloorType, MapCollider, MapData, MapFloorCell, MapProp } from "../data/map-format";
-import { isMesh } from "../render/mesh";
+} from "../data/map-format.ts";
+import type { FloorType, MapCollider, MapData, MapFloorCell, MapProp } from "../data/map-format.ts";
+import { isMesh } from "../render/mesh.ts";
 
 const WALL_RUN = "wall_run";
 const PITCH = (55 * Math.PI) / 180;
