@@ -36,5 +36,3 @@ export const Toaster = ({ ...props }: ToasterProps) => (
     {...props}
   />
 );
-
-export { toast } from "sonner";

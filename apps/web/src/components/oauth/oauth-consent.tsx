@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@repo/ui/components/button";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 
 import { authClient } from "#/auth/client.ts";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";

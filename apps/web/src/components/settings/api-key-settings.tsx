@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@repo/ui/components/button";
 import { InputGroup, InputGroupInput } from "@repo/ui/components/input-group";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon } from "lucide-react";
 

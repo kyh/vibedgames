@@ -5,7 +5,7 @@ import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { OTPInput } from "@repo/ui/components/otp-input";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 import { cn } from "cn";
 import { useShake } from "@repo/ui/hooks/use-shake";
 import { Controller, useForm } from "react-hook-form";
