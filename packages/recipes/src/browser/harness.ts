@@ -46,17 +46,19 @@ const manager = THREE.DefaultLoadingManager;
 manager.onStart = () => {
   loadsStarted = true;
 };
+let giveUp = () => {};
 const loaded = new Promise<void>((resolve) => {
   manager.onLoad = () => {
     loadsDone = true;
     resolve();
   };
-  setTimeout(resolve, 15000);
+  giveUp = resolve;
 });
 
 const factory = (await import(${JSON.stringify(config.factoryImport)}))[${JSON.stringify(config.exportName)}];
 const model = factory({ castShadow: false, receiveShadow: false });
 scene.add(model);
+setTimeout(giveUp, 15000);
 
 // The pass gate wants map-stripped evidence: procedural maps can flatter a wrong shape, so
 // geometry gets reviewed on its own. Neutral matte keeps the light rig that makes form readable.
