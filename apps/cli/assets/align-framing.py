@@ -64,7 +64,12 @@ class Image:
 
     @classmethod
     def open(cls, path: Path) -> Image:
-        width, height, pixels, _warnings = load_image(Path(path))
+        try:
+            width, height, pixels, _warnings = load_image(Path(path))
+        except ValueError as error:
+            raise SystemExit(
+                f"{path}: {error}. Re-save it as an 8-bit RGBA PNG (not indexed, 16-bit or interlaced)."
+            ) from error
         return cls(width, height, pixels, any(p[3] < 255 for p in pixels))
 
     @classmethod
