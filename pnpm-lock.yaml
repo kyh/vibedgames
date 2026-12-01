@@ -301,7 +301,7 @@ importers:
         specifier: ^6.48.0
         version: 6.49.0(@clack/prompts@1.8.1)
       node:
-        specifier: runtime:26.13.1
+        specifier: runtime:26.x
         version: runtime:26.13.1
       oxfmt:
         specifier: ^0.73.0
