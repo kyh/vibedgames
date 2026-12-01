@@ -1,9 +1,9 @@
-import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants";
-import type { RoadNetwork } from "../world/network";
-import { BASE_PX, ROUTE, paintCity } from "./minimap";
-import type { MinimapMarker } from "./minimap";
-import type { CityPlan } from "../world/grid";
-import type { SurfaceDeck } from "../world/city";
+import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants.ts";
+import type { RoadNetwork } from "../world/network.ts";
+import { BASE_PX, ROUTE, paintCity } from "./minimap.ts";
+import type { MinimapMarker } from "./minimap.ts";
+import type { CityPlan } from "../world/grid.ts";
+import type { SurfaceDeck } from "../world/city.ts";
 
 export interface MapSnapshot {
   readonly carX: number;

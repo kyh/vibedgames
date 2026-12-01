@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { clamp } from "../utils";
-import { conformGroundGeometry, terrainHeight } from "../world/terrain";
-import { buildBlobShadowTexture } from "./textures";
+import { clamp } from "../utils.ts";
+import { conformGroundGeometry, terrainHeight } from "../world/terrain.ts";
+import { buildBlobShadowTexture } from "./textures.ts";
 
 interface Decal {
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { isMesh } from "./mesh";
+import { isMesh } from "./mesh.ts";
 
 /** Clone every mesh material under `root` per-instance (optionally tinting),
  *  returning the standard-material list for emissive/opacity writes. */

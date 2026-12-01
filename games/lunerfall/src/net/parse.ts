@@ -1,7 +1,7 @@
-import { ENEMY_NAMES, HERO_NAMES } from "../data/animations";
-import type { EnemyName } from "../data/animations";
-import { isJsonObject, isJsonString } from "./json";
-import type { JsonObject, JsonValue } from "./json";
+import { ENEMY_NAMES, HERO_NAMES } from "../data/animations.ts";
+import type { EnemyName } from "../data/animations.ts";
+import { isJsonObject, isJsonString } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
 import type {
   NetAck,
   NetBossRow,
@@ -13,7 +13,7 @@ import type {
   NetStatus,
   NetVersus,
   Snapshot,
-} from "./snapshot";
+} from "./snapshot.ts";
 
 const num = (v: JsonValue | undefined): v is number => Number.isFinite(v);
 const int = (v: JsonValue | undefined): v is number => num(v) && Number.isSafeInteger(v);

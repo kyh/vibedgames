@@ -6,8 +6,8 @@ import type {
 } from "@mediapipe/tasks-vision";
 import type * as TasksVision from "@mediapipe/tasks-vision";
 
-import { HEAD_DEBOUNCE_MS, HEAD_TURN_THRESHOLD, MOUTH_OPEN_RATIO } from "../shared/constants";
-import { IS_TOUCH } from "./input-mode";
+import { HEAD_DEBOUNCE_MS, HEAD_TURN_THRESHOLD, MOUTH_OPEN_RATIO } from "../shared/constants.ts";
+import { IS_TOUCH } from "./input-mode.ts";
 
 type Vision = typeof TasksVision;
 

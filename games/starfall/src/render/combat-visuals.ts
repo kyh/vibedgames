@@ -1,4 +1,4 @@
-import type { Vec, Weapon } from "../shared/constants";
+import type { Vec, Weapon } from "../shared/constants.ts";
 
 export type WeaponLook =
   | "bolt"

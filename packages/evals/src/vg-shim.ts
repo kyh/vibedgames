@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { JsonObject } from "./json.js";
-import { EVAL_GAME_URL } from "./mock-mcp.js";
-import { PLACEHOLDERS, placeholderFor } from "./placeholders.js";
+import type { JsonObject } from "./json.ts";
+import { EVAL_GAME_URL } from "./mock-mcp.ts";
+import { PLACEHOLDERS, placeholderFor } from "./placeholders.ts";
 
 const SERVER_COMMANDS = new Set([
   "credits",

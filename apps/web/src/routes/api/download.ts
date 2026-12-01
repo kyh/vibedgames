@@ -1,9 +1,9 @@
 import { verifyDownloadUrl } from "@repo/service/storage/signed-urls";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getServerContext } from "@/auth/server";
-import { getCloudflareEnv } from "@/lib/cloudflare";
-import { jsonError } from "@/lib/json-error";
+import { getServerContext } from "#/auth/server.ts";
+import { getCloudflareEnv } from "#/lib/cloudflare.ts";
+import { jsonError } from "#/lib/json-error.ts";
 
 const handler = async (request: Request) => {
   const { signing } = getServerContext();

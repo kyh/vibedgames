@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { disablePropShadows, setPropShadowPolicy } from "../render/prop-shadow";
-import { WORLD_HALF_X, WORLD_HALF_Z, WORLD_H, WORLD_W } from "../shared/constants";
-import type { Solid, SurfaceDeck } from "../shared/types";
-import { GGP_LAKE } from "./land-class";
-import { seawallShore } from "./sf-map";
-import { surfaceDeckAt, surfaceDeckHeight } from "./surface-decks";
+import { disablePropShadows, setPropShadowPolicy } from "../render/prop-shadow.ts";
+import { WORLD_HALF_X, WORLD_HALF_Z, WORLD_H, WORLD_W } from "../shared/constants.ts";
+import type { Solid, SurfaceDeck } from "../shared/types.ts";
+import { GGP_LAKE } from "./land-class.ts";
+import { seawallShore } from "./sf-map.ts";
+import { surfaceDeckAt, surfaceDeckHeight } from "./surface-decks.ts";
 
 interface Point {
   readonly x: number;

@@ -5,16 +5,16 @@ import {
   detectPackageManager,
   globalInstallArgs,
   globalInstallCommand,
-} from "../lib/package-manager.js";
-import type { PackageManager } from "../lib/package-manager.js";
-import { PACKAGE_VERSION } from "../lib/package-root.js";
-import { isMissingCommand, run } from "../lib/run.js";
-import type { RunResult } from "../lib/run.js";
-import { FACTORY_PACKAGE, installedFactoryVersion, updateFactory } from "./factory.js";
-import { findInstall, settleSync, syncSkills } from "../lib/skills-install.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
-import { fetchLatestVersion, isNewerVersion } from "../lib/update.js";
-import { reportSkills } from "./init.js";
+} from "../lib/package-manager.ts";
+import type { PackageManager } from "../lib/package-manager.ts";
+import { PACKAGE_VERSION } from "../lib/package-root.ts";
+import { isMissingCommand, run } from "../lib/run.ts";
+import type { RunResult } from "../lib/run.ts";
+import { FACTORY_PACKAGE, installedFactoryVersion, updateFactory } from "./factory.ts";
+import { findInstall, settleSync, syncSkills } from "../lib/skills-install.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
+import { fetchLatestVersion, isNewerVersion } from "../lib/update.ts";
+import { reportSkills } from "./init.ts";
 
 const updateInstalledSkills = async (global: boolean) => {
   const found = findInstall(global ? ["global"] : ["project", "global"]);

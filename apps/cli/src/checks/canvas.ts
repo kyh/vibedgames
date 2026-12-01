@@ -2,9 +2,9 @@ import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 
-import type { Browser, BrowserType, Page } from "playwright";
+import type { Browser, BrowserType, Page } from "playwright-core";
 
-import { loadProjectChromium } from "./project-playwright.js";
+import { loadProjectChromium } from "./project-playwright.ts";
 
 type Tier = "desktop" | "mobile";
 

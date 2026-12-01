@@ -1,4 +1,4 @@
-import { PIPE_SPEED } from "../shared/constants";
+import { PIPE_SPEED } from "../shared/constants.ts";
 
 /**
  * A flying dragon's course this far behind where it stood is not a hitch but

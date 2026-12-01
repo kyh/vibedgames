@@ -9,7 +9,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/smoke.ts"
+    "test": "node scripts/smoke.ts"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.1.1",
@@ -23,7 +23,6 @@
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
     "@types/three": "^0.186.0",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

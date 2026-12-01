@@ -1,7 +1,7 @@
-import { ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import { goldenGatePlan } from "./golden-gate";
-import type { CityPlan } from "./grid";
-import type { Terrain } from "./terrain";
+import { ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import { goldenGatePlan } from "./golden-gate.ts";
+import type { CityPlan } from "./grid.ts";
+import type { Terrain } from "./terrain.ts";
 
 export interface ReservationInput {
   readonly plan: CityPlan;

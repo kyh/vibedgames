@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Browser, BrowserContext, BrowserType, Page } from "playwright";
+import type { Browser, BrowserContext, BrowserType, Page } from "playwright-core";
 
-import { loadProjectChromium } from "./project-playwright.js";
+import { loadProjectChromium } from "./project-playwright.ts";
 
 type NetProbe = NonNullable<typeof globalThis.__VG_NET__>;
 

@@ -3,11 +3,11 @@ import { test } from "node:test";
 
 import { runInOrder } from "@repo/contract/run-in-order";
 
-import type { Email } from "../email/mailer";
-import { startD1 } from "../d1.test-utils";
-import type { ReviewerSignIn } from "./reviewer-sign-in";
-import { createAuth } from "./auth";
-import { reviewerSignInOf } from "./reviewer-sign-in";
+import type { Email } from "../email/mailer.ts";
+import { startD1 } from "../d1.test-utils.ts";
+import type { ReviewerSignIn } from "./reviewer-sign-in.ts";
+import { createAuth } from "./auth.ts";
+import { reviewerSignInOf } from "./reviewer-sign-in.ts";
 
 const EMAIL = "player@example.com";
 

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { applyPatch, cloneJson, diffState, readPatch } from "../src/patch.js";
-import type { JsonRecord, JsonValue, PatchOp, PatchSegment } from "../src/types.js";
-import { findStructuralIssue, MAX_STATE_DEPTH, parseJson } from "../src/validation.js";
+import { applyPatch, cloneJson, diffState, readPatch } from "../src/patch.ts";
+import type { JsonRecord, JsonValue, PatchOp, PatchSegment } from "../src/types.ts";
+import { findStructuralIssue, MAX_STATE_DEPTH, parseJson } from "../src/validation.ts";
 
 const random = (seed: number) => {
   let state = seed;

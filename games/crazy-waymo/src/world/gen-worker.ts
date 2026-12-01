@@ -1,17 +1,17 @@
 import * as THREE from "three";
 
-import { CUSTOM_MAP } from "./custom-map";
-import { generateCity } from "./grid";
-import { buildGridNetwork } from "./grid-network";
-import { makeGroundColorAt, makeGroundOffset, makeTerracedDrapeField } from "./ground";
-import { RoadNetwork } from "./network";
-import { buildRoadParts } from "./roads";
-import type { RoadPartBuffers } from "./roads";
-import { makeTerrain } from "./sf-map";
-import { packGeometry } from "./quantized-geometry";
-import type { PackedTile } from "./world-bin";
-import { GRID_X, GRID_Z, ROAD_TILE } from "../shared/constants";
-import { isMesh } from "../shared/three-guards";
+import { CUSTOM_MAP } from "./custom-map.ts";
+import { generateCity } from "./grid.ts";
+import { buildGridNetwork } from "./grid-network.ts";
+import { makeGroundColorAt, makeGroundOffset, makeTerracedDrapeField } from "./ground.ts";
+import { RoadNetwork } from "./network.ts";
+import { buildRoadParts } from "./roads.ts";
+import type { RoadPartBuffers } from "./roads.ts";
+import { makeTerrain } from "./sf-map.ts";
+import { packGeometry } from "./quantized-geometry.ts";
+import type { PackedTile } from "./world-bin.ts";
+import { GRID_X, GRID_Z, ROAD_TILE } from "../shared/constants.ts";
+import { isMesh } from "../shared/three-guards.ts";
 
 export interface CityGenPayload {
   roadParts: RoadPartBuffers[];

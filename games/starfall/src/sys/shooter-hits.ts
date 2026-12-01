@@ -1,9 +1,9 @@
-import { sfx } from "../audio/sfx";
-import type { HostIntents } from "../net/intents";
-import { contactPoint } from "../render/combat-visuals";
-import { HITSPARK_SKIP_BUDGET } from "../render/fx-pool";
-import type { FxPool } from "../render/fx-pool";
-import { now as simNow } from "../shared/clock";
+import { sfx } from "../audio/sfx.ts";
+import type { HostIntents } from "../net/intents.ts";
+import { contactPoint } from "../render/combat-visuals.ts";
+import { HITSPARK_SKIP_BUDGET } from "../render/fx-pool.ts";
+import type { FxPool } from "../render/fx-pool.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   ENEMY_SPECS,
   LANCER_CHARGE_HIT_RADIUS,
@@ -11,15 +11,15 @@ import {
   XP,
   asteroidDestroyedBy,
   enemyKillXp,
-} from "../shared/constants";
-import type { AsteroidState, SharedState, Vec } from "../shared/constants";
-import type { Pilot } from "../state/pilot";
-import { beamHitsCircle } from "./beam";
-import type { Beam } from "./beam";
-import type { BeamOwner, BeamSim } from "./beam-sim";
-import { DEG } from "./geometry";
-import type { Progression } from "./progression";
-import type { Weapons } from "./weapons";
+} from "../shared/constants.ts";
+import type { AsteroidState, SharedState, Vec } from "../shared/constants.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { beamHitsCircle } from "./beam.ts";
+import type { Beam } from "./beam.ts";
+import type { BeamOwner, BeamSim } from "./beam-sim.ts";
+import { DEG } from "./geometry.ts";
+import type { Progression } from "./progression.ts";
+import type { Weapons } from "./weapons.ts";
 
 const NO_ASTEROIDS: readonly AsteroidState[] = [];
 

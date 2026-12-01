@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { createRpcContext } from "@/auth/server";
-import { handleRestRequest } from "@/lib/orpc-handler";
+import { createRpcContext } from "#/auth/server.ts";
+import { handleRestRequest } from "#/lib/orpc-handler.ts";
 
 const handler = async (req: Request) =>
   await handleRestRequest(req, await createRpcContext(req.headers));

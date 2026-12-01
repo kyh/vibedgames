@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { terrainHeight } from "../data/terrain";
-import { uploadPrefix } from "./buffer-upload";
-import { createCrystalGeometry, createShardGeometry } from "./fx-geometry";
-import { Bank } from "./fx-spike-bank";
-import { createCrystalMaterial } from "./fx-crystal";
-import { fxClock } from "./fx-shaders";
+import { terrainHeight } from "../data/terrain.ts";
+import { uploadPrefix } from "./buffer-upload.ts";
+import { createCrystalGeometry, createShardGeometry } from "./fx-geometry.ts";
+import { Bank } from "./fx-spike-bank.ts";
+import { createCrystalMaterial } from "./fx-crystal.ts";
+import { fxClock } from "./fx-shaders.ts";
 
 const SHARD_RATIO = 1.6;
 

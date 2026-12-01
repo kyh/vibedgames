@@ -4,8 +4,8 @@ import path from "node:path";
 import { encodePng } from "@repo/asset-tools";
 import { z } from "zod";
 
-import type { HostName, Mode } from "./hosts.js";
-import type { McpCall } from "./mock-mcp.js";
+import type { HostName, Mode } from "./hosts.ts";
+import type { McpCall } from "./mock-mcp.ts";
 
 export interface Trace {
   finalText: string;

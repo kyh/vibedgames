@@ -2,11 +2,11 @@ import { parseJson } from "@repo/contract/json";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { getBaseUrl } from "../lib/config.js";
-import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
-import { isJsonObject, isJsonString } from "../lib/types.js";
-import type { JsonValue } from "../lib/types.js";
+import { getBaseUrl } from "../lib/config.ts";
+import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
+import { isJsonObject, isJsonString } from "../lib/types.ts";
+import type { JsonValue } from "../lib/types.ts";
 
 const skillsArgs = {
   name: {

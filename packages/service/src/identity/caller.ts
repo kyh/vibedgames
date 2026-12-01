@@ -1,8 +1,8 @@
-import type { Auth, Session } from "./auth";
+import type { Auth, Session } from "./auth.ts";
 import type { Db } from "@repo/db/drizzle-client";
 
-import { API_KEY_SESSION_PREFIX, resolveApiKeySession } from "./api-key";
-import { OAUTH_SESSION_PREFIX, resolveOAuthSession } from "./oauth-token";
+import { API_KEY_SESSION_PREFIX, resolveApiKeySession } from "./api-key.ts";
+import { OAUTH_SESSION_PREFIX, resolveOAuthSession } from "./oauth-token.ts";
 
 /**
  * Who a request acts as: its session, and the scopes an OAuth access token

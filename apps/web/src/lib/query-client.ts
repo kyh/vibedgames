@@ -1,7 +1,7 @@
 import { createHydrationOptions } from "@orpc/tanstack-query";
 import { QueryClient } from "@tanstack/react-query";
 
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 
 const hydration = createHydrationOptions();
 

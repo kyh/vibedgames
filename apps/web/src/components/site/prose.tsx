@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 
-import type { Block, Doc, InlineNode } from "@/lib/doc";
-import { headingId, parseInline } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Block, Doc, InlineNode } from "#/lib/doc.ts";
+import { headingId, parseInline } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const isInternal = (href: string) => href.startsWith("/") || href.startsWith("#");
 

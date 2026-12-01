@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
-import { DEPTH } from "../config";
-import type { Season } from "../data/calendar";
-import type { Weather } from "../systems/weather";
+import { DEPTH } from "../config.ts";
+import type { Season } from "../data/calendar.ts";
+import type { Weather } from "../systems/weather.ts";
 
 type Mood = "rain" | "snow" | "pollen" | "leaves" | "fireflies" | "clear";
 

@@ -1,5 +1,5 @@
-import type { AttackKind } from "../sim/kinds";
-import type { SpecialKind } from "../sim/specials";
+import type { AttackKind } from "../sim/kinds.ts";
+import type { SpecialKind } from "../sim/specials.ts";
 
 /** The twelve specials, eight art pixels square. */
 export const SPECIAL_ICONS = {

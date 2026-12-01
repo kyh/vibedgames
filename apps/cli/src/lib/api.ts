@@ -3,9 +3,9 @@ import { CLI_VERSION_HEADER } from "@repo/contract/cli";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 
-import { getBaseUrl, getToken } from "./config.js";
-import { getAccessToken } from "./oauth.js";
-import { PACKAGE_VERSION } from "./package-root.js";
+import { getBaseUrl, getToken } from "./config.ts";
+import { getAccessToken } from "./oauth.ts";
+import { PACKAGE_VERSION } from "./package-root.ts";
 
 const makeClient: (baseUrl: string) => ContractClient = (baseUrl) =>
   createORPCClient(

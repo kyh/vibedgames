@@ -2,10 +2,10 @@ import type { App, McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react";
 import { useEffect, useRef, useState } from "react";
 
-import type { GameTag } from "@/components/game/data";
-import { GAME_TAGS } from "@/components/game/data";
-import type { BrowseInput, BrowseOutput, GalleryGame } from "@/lib/mcp-gallery-schema";
-import { browseInput, browseOutput } from "@/lib/mcp-gallery-schema";
+import type { GameTag } from "#/components/game/data.ts";
+import { GAME_TAGS } from "#/components/game/data.ts";
+import type { BrowseInput, BrowseOutput, GalleryGame } from "#/lib/mcp-gallery-schema.ts";
+import { browseInput, browseOutput } from "#/lib/mcp-gallery-schema.ts";
 
 const TAG_LABELS: Record<GameTag, string> = {
   "3d": "3D",

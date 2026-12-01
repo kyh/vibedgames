@@ -1,7 +1,7 @@
 import { isPlayables } from "@repo/embed";
 import type { ControlsManifest } from "@repo/embed";
 
-import { handCameraState } from "./input/camera";
+import { handCameraState } from "./input/camera.ts";
 
 const MUTE_KEY = "M";
 

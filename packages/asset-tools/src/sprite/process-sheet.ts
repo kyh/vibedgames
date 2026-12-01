@@ -1,19 +1,19 @@
 import { mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { writeJsonFile } from "../asset/paths.js";
-import { Bitmap } from "../image/raster.js";
-import type { RGB } from "../image/raster.js";
-import { cleanChroma } from "./chroma.js";
-import { globFrames } from "./frames.js";
-import { normalizeCanvas } from "./normalize.js";
-import { packSpritesheet } from "./pack.js";
-import { DEFAULT_SNAP_CONFIG, snapImage } from "./pixel-snap.js";
-import { actionFacts } from "./presets.js";
-import { runQc } from "./qc.js";
-import type { QcReport } from "./qc.js";
-import { recoverFrames } from "./recover.js";
-import { buildSequenceGif } from "./sequence-gif.js";
+import { writeJsonFile } from "../asset/paths.ts";
+import { Bitmap } from "../image/raster.ts";
+import type { RGB } from "../image/raster.ts";
+import { cleanChroma } from "./chroma.ts";
+import { globFrames } from "./frames.ts";
+import { normalizeCanvas } from "./normalize.ts";
+import { packSpritesheet } from "./pack.ts";
+import { DEFAULT_SNAP_CONFIG, snapImage } from "./pixel-snap.ts";
+import { actionFacts } from "./presets.ts";
+import { runQc } from "./qc.ts";
+import type { QcReport } from "./qc.ts";
+import { recoverFrames } from "./recover.ts";
+import { buildSequenceGif } from "./sequence-gif.ts";
 
 /** What `processSheet` turns a pose board into, and how. */
 export interface ProcessSheetOptions {

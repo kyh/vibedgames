@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.3 — 2026-12-01
+
+- `vg generate run … --field <path>` no longer sends `field` to the model as an input
+
+## 0.10.2 — 2026-11-30
+
+- `vg asset rebuild-object <step>`: the image-to-threejs pipeline (img2threejs 1.5.1, vendored) ships in the CLI; no more `git clone`. `next <spec>` names the next step
+- Internal: scripts and tests run on plain Node
+
 ## 0.10.1 — 2026-11-29
 
 - `vg asset <tool> --help` and `vg check <tool> --help`: the tool's description and the options it accepts, in place of "No help available."

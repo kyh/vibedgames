@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx src/index.ts start",
-    "stop": "tsx src/index.ts stop",
-    "status": "tsx src/index.ts status",
-    "approve": "tsx src/index.ts approve",
+    "build": "esbuild src/index.ts --bundle --format=esm --jsx=automatic --packages=external --platform=node --target=node22 --outfile=dist/index.js --log-level=warning",
+    "start": "pnpm build && node dist/index.js start",
+    "stop": "pnpm build && node dist/index.js stop",
+    "status": "pnpm build && node dist/index.js status",
+    "approve": "pnpm build && node dist/index.js approve",
     "clean": "rm -rf .turbo .cache node_modules .workspaces dist",
     "typecheck": "tsc --noEmit",
-    "build:npm": "tsx scripts/build.ts"
+    "build:npm": "pnpm build && node scripts/build.ts"
   },
   "dependencies": {
     "citty": "^0.2.2",
@@ -24,7 +25,6 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "esbuild": "^0.28.2",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   },
   "engines": {

@@ -1,15 +1,15 @@
 import { Matrix4, Vector3 } from "three";
 
-import { WORLD_H, WORLD_W } from "../src/shared/constants";
-import type { CityRestPayload } from "../src/world/city";
+import { WORLD_H, WORLD_W } from "../src/shared/constants.ts";
+import type { CityRestPayload } from "../src/world/city.ts";
 import {
   GGP_LAKE,
   STOW_WATER_Y,
   stowBasinHeight,
   stowBasinOverlapsBox,
   stowWaterHeightAt,
-} from "../src/world/lake";
-import { DriveSurface } from "../src/world/surface";
+} from "../src/world/lake.ts";
+import { DriveSurface } from "../src/world/surface.ts";
 import type { AuditWorld } from "./geometry-audit.mts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;

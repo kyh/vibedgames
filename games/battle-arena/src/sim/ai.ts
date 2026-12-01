@@ -1,16 +1,16 @@
-import { CHAMP_BY_ID } from "../data/champions";
-import type { ChampDef } from "../data/champions";
-import { ITEM_BY_ID } from "../data/items";
-import type { ActiveKind } from "../data/items";
-import { dist, norm, rand } from "./math";
-import { nearestStair, onPlateau } from "./elevation";
-import { isInThrone } from "../data/map";
-import { castAbility, activateItem } from "./abilities";
-import { isEnemy } from "./combat";
-import { buyItem, homeSpawn, inOwnBase } from "./home-base";
-import { isDisabled, isUntargetable } from "./stats";
-import { ALL_ABILITY_KEYS } from "./types";
-import type { Unit, World } from "./types";
+import { CHAMP_BY_ID } from "../data/champions.ts";
+import type { ChampDef } from "../data/champions.ts";
+import { ITEM_BY_ID } from "../data/items.ts";
+import type { ActiveKind } from "../data/items.ts";
+import { dist, norm, rand } from "./math.ts";
+import { nearestStair, onPlateau } from "./elevation.ts";
+import { isInThrone } from "../data/map.ts";
+import { castAbility, activateItem } from "./abilities.ts";
+import { isEnemy } from "./combat.ts";
+import { buyItem, homeSpawn, inOwnBase } from "./home-base.ts";
+import { isDisabled, isUntargetable } from "./stats.ts";
+import { ALL_ABILITY_KEYS } from "./types.ts";
+import type { Unit, World } from "./types.ts";
 
 const BUY_LISTS = new Map<string, string[]>([
   ["int", ["tome", "arcaneorb", "vitality", "wardstone", "phaseband", "elixir"]],

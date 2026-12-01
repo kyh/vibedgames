@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { BattleBeat } from "./battle-beat";
+import type { BattleBeat } from "./battle-beat.ts";
 
 const SCROLL = 0.22;
 

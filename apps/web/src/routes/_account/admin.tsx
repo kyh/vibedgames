@@ -2,9 +2,9 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
-import { getServerContext } from "@/auth/server";
-import { InviteAdmin } from "@/components/admin/invite-admin";
-import { UserAdmin } from "@/components/admin/user-admin";
+import { getServerContext } from "#/auth/server.ts";
+import { InviteAdmin } from "#/components/admin/invite-admin.tsx";
+import { UserAdmin } from "#/components/admin/user-admin.tsx";
 
 const requireAdmin = createServerFn({ method: "GET" }).handler(async () => {
   const { auth } = getServerContext();

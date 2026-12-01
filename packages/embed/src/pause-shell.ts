@@ -1,5 +1,5 @@
-import { resumeGame } from "./game";
-import { sealPointerEvents } from "./pointer-seal";
+import { resumeGame } from "./game.ts";
+import { sealPointerEvents } from "./pointer-seal.ts";
 
 /** z-index of every pause overlay — above any game HUD. */
 export const PAUSE_OVERLAY_Z = 2_147_483_000;

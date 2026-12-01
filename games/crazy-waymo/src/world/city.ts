@@ -1,20 +1,24 @@
 import * as THREE from "three";
 
-import { geoLayoutKey, meshSourceOf } from "../assets/loader";
-import type { ModelCache } from "../assets/loader";
-import { modelUrl, TREE_LARGE, TREE_SMALL, GARAGE_MODEL } from "../assets/manifest";
-import { registerBeacons } from "../fx/beacon-lights";
-import { applyMaterialBreakup, CITY_BREAKUP } from "../render/material-breakup";
-import { createTerrainMaterial } from "../render/terrain-material";
-import { StaticWorldGroup } from "../render/static-world-group";
-import { propShadowPolicy, propShadowsDisabled, setPropShadowPolicy } from "../render/prop-shadow";
-import type { PropShadowPolicy } from "../render/prop-shadow";
-import { drawDistance, isCoarsePointer, liveQuality, reachScale } from "../render/quality";
-import { contextLostBefore } from "../render/safe-mode";
-import { renderCapabilities } from "../render/capabilities";
-import { releaseArraysAfterUpload } from "../render/gpu-only-geometry";
-import { compatiblePropBatch } from "./instanced-props";
-import type { PropBatch, PropInstance } from "./instanced-props";
+import { geoLayoutKey, meshSourceOf } from "../assets/loader.ts";
+import type { ModelCache } from "../assets/loader.ts";
+import { modelUrl, TREE_LARGE, TREE_SMALL, GARAGE_MODEL } from "../assets/manifest.ts";
+import { registerBeacons } from "../fx/beacon-lights.ts";
+import { applyMaterialBreakup, CITY_BREAKUP } from "../render/material-breakup.ts";
+import { createTerrainMaterial } from "../render/terrain-material.ts";
+import { StaticWorldGroup } from "../render/static-world-group.ts";
+import {
+  propShadowPolicy,
+  propShadowsDisabled,
+  setPropShadowPolicy,
+} from "../render/prop-shadow.ts";
+import type { PropShadowPolicy } from "../render/prop-shadow.ts";
+import { drawDistance, isCoarsePointer, liveQuality, reachScale } from "../render/quality.ts";
+import { contextLostBefore } from "../render/safe-mode.ts";
+import { renderCapabilities } from "../render/capabilities.ts";
+import { releaseArraysAfterUpload } from "../render/gpu-only-geometry.ts";
+import { compatiblePropBatch } from "./instanced-props.ts";
+import type { PropBatch, PropInstance } from "./instanced-props.ts";
 import {
   CHUNK,
   CITY_SEED,
@@ -25,21 +29,21 @@ import {
   WORLD_HALF_X,
   WORLD_HALF_Z,
   WORLD_W,
-} from "../shared/constants";
-import { Rng } from "../shared/rng";
-import { toFloat32Attributes } from "./conform";
-import type { DrapeField } from "./conform";
-import { activeMapProps } from "./map-file";
-import { pickGarageSpots } from "./garages";
-import type { Garage } from "./garages";
-import { buildReservation } from "./reservation";
-import { buildFurniture } from "./furniture";
-import type { LampHead, ParkedSpec } from "./furniture";
-import { buildGoldenGate, goldenGateBeacons, goldenGatePlan } from "./golden-gate";
-import { RoadNetwork } from "./network";
-import { generateCity } from "./grid";
-import type { CityPlan } from "./grid";
-import { CUSTOM_MAP, editorMode, loadLocalOverrides } from "./custom-map";
+} from "../shared/constants.ts";
+import { Rng } from "../shared/rng.ts";
+import { toFloat32Attributes } from "./conform.ts";
+import type { DrapeField } from "./conform.ts";
+import { activeMapProps } from "./map-file.ts";
+import { pickGarageSpots } from "./garages.ts";
+import type { Garage } from "./garages.ts";
+import { buildReservation } from "./reservation.ts";
+import { buildFurniture } from "./furniture.ts";
+import type { LampHead, ParkedSpec } from "./furniture.ts";
+import { buildGoldenGate, goldenGateBeacons, goldenGatePlan } from "./golden-gate.ts";
+import { RoadNetwork } from "./network.ts";
+import { generateCity } from "./grid.ts";
+import type { CityPlan } from "./grid.ts";
+import { CUSTOM_MAP, editorMode, loadLocalOverrides } from "./custom-map.ts";
 import {
   makeGroundBlendAt,
   makeGroundColorAt,
@@ -47,57 +51,57 @@ import {
   makeGroundOffset,
   makeStandingSurface,
   makeTerracedDrapeField,
-} from "./ground";
-import { buildShoreline, planShoreline } from "./shoreline";
-import { makeLandClassAt, wheelSurface } from "./land-class";
-import type { LandClassAt } from "./land-class";
-import { buildGridNetwork } from "./grid-network";
-import { buildRoads, ROAD_MATERIALS, roadCollapseTarget, roadPartsToMeshes } from "./roads";
-import type { CityGenPayload } from "./gen-worker";
-import { unpackSolids } from "./world-bin";
-import type { CityRestMeta, PackedMergedChunk, PackedWorldTile } from "./world-bin";
-import { fetchWorldTile } from "./world-fetch";
-import { WorldTileStreamer } from "./world-tiles";
+} from "./ground.ts";
+import { buildShoreline, planShoreline } from "./shoreline.ts";
+import { makeLandClassAt, wheelSurface } from "./land-class.ts";
+import type { LandClassAt } from "./land-class.ts";
+import { buildGridNetwork } from "./grid-network.ts";
+import { buildRoads, ROAD_MATERIALS, roadCollapseTarget, roadPartsToMeshes } from "./roads.ts";
+import type { CityGenPayload } from "./gen-worker.ts";
+import { unpackSolids } from "./world-bin.ts";
+import type { CityRestMeta, PackedMergedChunk, PackedWorldTile } from "./world-bin.ts";
+import { fetchWorldTile } from "./world-fetch.ts";
+import { WorldTileStreamer } from "./world-tiles.ts";
 import {
   buildPackedGeometry,
   constantColorAttribute,
   packGeometry,
   seatPackedMesh,
-} from "./quantized-geometry";
-import { buildFreeways, isFreewayDeckContact, nearFreeway } from "./freeways";
-import { buildPiers } from "./piers";
-import { buildLandmarks, landmarkProtection } from "./landmarks";
-import { SEA_Y, waterBodyContains, waterBedHeight } from "./water";
-import type { WaterBody } from "./water";
-import { surfaceDeckAt } from "./surface-decks";
-import { carveWaterReservations } from "./water-reservations";
-import { stowWaterHeightAt } from "./lake";
-import { buildParcelFabric, parcelDetailLevel, parkOnLots } from "./parcel-build";
-import { visibleParcelPlans } from "./parcel-visibility";
-import { ParcelStreamer, streamRadiusFor } from "./parcel-stream";
-import { frontSegment, emptyParcelPlan, planParcels } from "./parcel-plan";
-import type { ParcelLot, ParcelPlan, ParcelPlanResult } from "./parcel-plan";
-import { packLots, packPlans, unpackPlans } from "./parcel-pack";
-import type { ParcelSource } from "./parcel-source";
-import { buildParcelClearance } from "./parcel-clearance";
-import type { ParcelClearance } from "./parcel-clearance";
-import { buildTreeClearance } from "./tree-clearance";
-import { districtAt, makeTerrain } from "./sf-map";
-import type { Terrain } from "./terrain";
-import type { Solid, SurfaceDeck } from "../shared/types";
-import { DriveSurface } from "./surface";
+} from "./quantized-geometry.ts";
+import { buildFreeways, isFreewayDeckContact, nearFreeway } from "./freeways.ts";
+import { buildPiers } from "./piers.ts";
+import { buildLandmarks, landmarkProtection } from "./landmarks.ts";
+import { SEA_Y, waterBodyContains, waterBedHeight } from "./water.ts";
+import type { WaterBody } from "./water.ts";
+import { surfaceDeckAt } from "./surface-decks.ts";
+import { carveWaterReservations } from "./water-reservations.ts";
+import { stowWaterHeightAt } from "./lake.ts";
+import { buildParcelFabric, parcelDetailLevel, parkOnLots } from "./parcel-build.ts";
+import { visibleParcelPlans } from "./parcel-visibility.ts";
+import { ParcelStreamer, streamRadiusFor } from "./parcel-stream.ts";
+import { frontSegment, emptyParcelPlan, planParcels } from "./parcel-plan.ts";
+import type { ParcelLot, ParcelPlan, ParcelPlanResult } from "./parcel-plan.ts";
+import { packLots, packPlans, unpackPlans } from "./parcel-pack.ts";
+import type { ParcelSource } from "./parcel-source.ts";
+import { buildParcelClearance } from "./parcel-clearance.ts";
+import type { ParcelClearance } from "./parcel-clearance.ts";
+import { buildTreeClearance } from "./tree-clearance.ts";
+import { districtAt, makeTerrain } from "./sf-map.ts";
+import type { Terrain } from "./terrain.ts";
+import type { Solid, SurfaceDeck } from "../shared/types.ts";
+import { DriveSurface } from "./surface.ts";
 import {
   float32ArrayOf,
   indexArrayOf,
   isMesh,
   mergeGeometriesOrNull,
-} from "../shared/three-guards";
-import { delay, nextFrame } from "../shared/wait";
-import { inOrder, paced, range } from "../shared/paced";
+} from "../shared/three-guards.ts";
+import { delay, nextFrame } from "../shared/wait.ts";
+import { inOrder, paced, range } from "../shared/paced.ts";
 
-export type { Garage } from "./garages";
+export type { Garage } from "./garages.ts";
 
-export { type Solid, type SurfaceDeck } from "../shared/types";
+export { type Solid, type SurfaceDeck } from "../shared/types.ts";
 
 export interface RoadCell {
   readonly gx: number;

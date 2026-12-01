@@ -18,10 +18,10 @@
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "invite:create": "tsx scripts/create-invite.ts",
-    "sign-in-code": "dotenv -e ../../.env -- tsx scripts/sign-in-code.ts"
+    "invite:create": "node scripts/create-invite.ts",
+    "sign-in-code": "dotenv -e ../../.env -- node scripts/sign-in-code.ts"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.2",
@@ -45,7 +45,6 @@
     "drizzle-orm": "1.0.0-rc.4",
     "miniflare": "4.20260730.0",
     "msw": "2.11.3",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   }
 }

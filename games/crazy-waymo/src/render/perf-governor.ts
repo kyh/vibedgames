@@ -1,10 +1,12 @@
 import type * as THREE from "three";
 
-import { FrameTimingWindow } from "./frame-timing-window";
+import { DEV } from "#vite-env";
 
-import { FULL_QUALITY, PHONE_TOP_TIER, isCoarsePointer, setLiveQuality } from "./quality";
-import type { QualityFeatures } from "./quality";
-import { safeMode } from "./safe-mode";
+import { FrameTimingWindow } from "./frame-timing-window.ts";
+
+import { FULL_QUALITY, PHONE_TOP_TIER, isCoarsePointer, setLiveQuality } from "./quality.ts";
+import type { QualityFeatures } from "./quality.ts";
+import { safeMode } from "./safe-mode.ts";
 
 const SLOW_MS = 21;
 const FAST_MS = 17;
@@ -146,7 +148,7 @@ export class PerfGovernor {
       this.cooldown = 1.5;
     }
 
-    if (import.meta.env.DEV) {
+    if (DEV) {
       installPerfDebug(this);
     }
   }

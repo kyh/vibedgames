@@ -1,8 +1,8 @@
 import { controlGroups, createPauseShell, PAUSE_OVERLAY_Z, sealPointerEvents } from "@repo/embed";
 import type { ControlGroup } from "@repo/embed";
 
-import { CONTROLS, METHOD_LABEL } from "./controls";
-import { isMuted, setMuted } from "./fx/sfx";
+import { CONTROLS, METHOD_LABEL } from "./controls.ts";
+import { isMuted, setMuted } from "./fx/sfx.ts";
 
 const LINE = "rgba(120,134,200,";
 const INK = "rgba(215,220,240,";

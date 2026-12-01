@@ -1,4 +1,4 @@
-import type { PortalLimits, PortalSdk } from "./portals.js";
+import type { PortalLimits, PortalSdk } from "./portals.ts";
 
 /**
  * What a portal does to a build that vibedgames does not: it unpacks a zip

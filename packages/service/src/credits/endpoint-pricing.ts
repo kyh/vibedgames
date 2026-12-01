@@ -1,7 +1,7 @@
 import type { JsonValue } from "@repo/contract/json";
 import { z } from "zod";
 
-import { MICRO_PER_USD, usdToMicro } from "./credit-ledger";
+import { MICRO_PER_USD, usdToMicro } from "./credit-ledger.ts";
 
 /**
  * What the provider's pricing says about one endpoint at submit time, and the

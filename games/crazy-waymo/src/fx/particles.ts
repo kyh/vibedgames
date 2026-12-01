@@ -1,15 +1,15 @@
 import * as THREE from "three";
 
-import { BoostPlume } from "./boost-plume";
-import { FxRings } from "./fx-rings";
-import { ParticleField } from "./particle-field";
-import type { EmitOpts } from "./particle-field";
-import { REINHARD_GLSL } from "./reinhard";
-import { GRIND_COLOR } from "./tier";
-import { SURFACE_FX } from "./surface-fx";
-import type { LooseProfile, MatterRecipe, PavedSurface } from "./surface-fx";
-import { WaterFx } from "./water-fx";
-import type { WaterSprayKind } from "./water-fx";
+import { BoostPlume } from "./boost-plume.ts";
+import { FxRings } from "./fx-rings.ts";
+import { ParticleField } from "./particle-field.ts";
+import type { EmitOpts } from "./particle-field.ts";
+import { REINHARD_GLSL } from "./reinhard.ts";
+import { GRIND_COLOR } from "./tier.ts";
+import { SURFACE_FX } from "./surface-fx.ts";
+import type { LooseProfile, MatterRecipe, PavedSurface } from "./surface-fx.ts";
+import { WaterFx } from "./water-fx.ts";
+import type { WaterSprayKind } from "./water-fx.ts";
 
 const FRAG_SMOKE = `
   uniform vec3 uSunTint;

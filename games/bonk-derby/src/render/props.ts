@@ -1,18 +1,18 @@
 import type * as THREE from "three";
 
-import { FLAG, MeshBuilder } from "../pixel/mesh-builder";
-import type { Coat } from "../pixel/mesh-builder";
-import { BASE, RAMP, TEAM_RAMP, tone } from "../pixel/palette";
-import type { PixelStage } from "../pixel/stage";
-import { CUBE_BEAM } from "../shared/constants";
-import type { Arena, HazardDef } from "../sim/arena";
-import type { Cube } from "../sim/cubes";
-import { HEAD_HALF, hazardGone, pistonAt, sweeperAngle } from "../sim/hazards";
-import type { Shot } from "../sim/shots";
-import { MINE_ARM, OIL_RADIUS } from "../sim/specials";
-import type { SpecialKind } from "../sim/specials";
-import type { GlowGrid } from "./glow-grid";
-import type { LightMap } from "./light-map";
+import { FLAG, MeshBuilder } from "../pixel/mesh-builder.ts";
+import type { Coat } from "../pixel/mesh-builder.ts";
+import { BASE, RAMP, TEAM_RAMP, tone } from "../pixel/palette.ts";
+import type { PixelStage } from "../pixel/stage.ts";
+import { CUBE_BEAM } from "../shared/constants.ts";
+import type { Arena, HazardDef } from "../sim/arena.ts";
+import type { Cube } from "../sim/cubes.ts";
+import { HEAD_HALF, hazardGone, pistonAt, sweeperAngle } from "../sim/hazards.ts";
+import type { Shot } from "../sim/shots.ts";
+import { MINE_ARM, OIL_RADIUS } from "../sim/specials.ts";
+import type { SpecialKind } from "../sim/specials.ts";
+import type { GlowGrid } from "./glow-grid.ts";
+import type { LightMap } from "./light-map.ts";
 
 const wrap = (v: number, period: number) => ((v % period) + period) % period;
 

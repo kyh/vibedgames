@@ -1,8 +1,8 @@
 import type { Inset } from "@vibedgames/gamepad/phaser";
 import { BlendModes } from "phaser";
 import type Phaser from "phaser";
-import { BattleBackdrop } from "./battle-backdrop";
-import { EdgePips } from "./edge-pips";
+import { BattleBackdrop } from "./battle-backdrop.ts";
+import { EdgePips } from "./edge-pips.ts";
 
 /** The shared draw surfaces: one pooled Graphics per entity class, redrawn
  *  every frame by the view/hud collaborators (zero per-entity objects), plus

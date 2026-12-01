@@ -1,5 +1,5 @@
-import type { TileCoord } from "./grid";
-import { GRID, TILE_COUNT, gridIndex, inGrid } from "./grid";
+import type { TileCoord } from "./grid.ts";
+import { GRID, TILE_COUNT, gridIndex, inGrid } from "./grid.ts";
 
 type HeapEntry = [number, number];
 

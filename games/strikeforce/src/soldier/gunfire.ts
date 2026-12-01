@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 
-import type { StrikeforceGame } from "../core/types";
+import type { StrikeforceGame } from "../core/types.ts";
 
 const dir = new Vector3();
 

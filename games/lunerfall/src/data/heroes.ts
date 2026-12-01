@@ -1,4 +1,4 @@
-import type { HeroName } from "./animations";
+import type { HeroName } from "./animations.ts";
 
 export interface Swing {
   clip: string;

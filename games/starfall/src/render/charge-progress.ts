@@ -9,8 +9,8 @@ import {
   SPAWNER_TELEGRAPH_MS,
   WARDEN_TELEGRAPH_MS,
   WASP_TELEGRAPH_MS,
-} from "../shared/constants";
-import type { EnemyState } from "../shared/constants";
+} from "../shared/constants.ts";
+import type { EnemyState } from "../shared/constants.ts";
 
 const CHARGE_DURATION_MS: Record<Exclude<EnemyState["kind"], "dreadnought">, number> = {
   drone: DRONE_TELEGRAPH_MS,

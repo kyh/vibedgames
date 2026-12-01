@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import type { BrowserType } from "playwright";
+import type { BrowserType } from "playwright-core";
 
 const hasChromium = (module: unknown): module is { chromium: BrowserType } =>
   typeof module === "object" && module !== null && "chromium" in module;

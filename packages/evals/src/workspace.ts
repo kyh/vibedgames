@@ -16,7 +16,6 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const CLI_ENTRY = path.join(REPO_ROOT, "apps", "cli", "dist", "index.js");
 
 const SHIM = path.join(import.meta.dirname, "vg-shim.ts");
-const TSX = import.meta.resolve("tsx");
 
 /** Builds the CLI once if `dist/` is missing, since `vg asset`, `vg new` and the rest run for real. */
 export const ensureCli = () => {
@@ -67,7 +66,7 @@ export const createWorkspace = (label: string, apiUrl: string) => {
 
   writeFileSync(log, "");
 
-  const shim = `#!/bin/sh\nexec "${process.execPath}" --import "${TSX}" "${SHIM}" "$@"\n`;
+  const shim = `#!/bin/sh\nexec "${process.execPath}" "${SHIM}" "$@"\n`;
   writeExecutable(path.join(bin, "vg"), shim);
   writeExecutable(path.join(bin, "vibedgames"), shim);
 

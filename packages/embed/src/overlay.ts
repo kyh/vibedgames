@@ -1,7 +1,7 @@
-import { controlHints } from "./controls";
-import type { ControlsManifest } from "./controls";
-import { createPauseShell } from "./pause-shell";
-import type { MuteAccessor } from "./pause-shell";
+import { controlHints } from "./controls.ts";
+import type { ControlsManifest } from "./controls.ts";
+import { createPauseShell } from "./pause-shell.ts";
+import type { MuteAccessor } from "./pause-shell.ts";
 
 /** One control hint row: input ("SPACE", "🤳 face cam") + what it does. */
 export type ControlHint = readonly [input: string, action: string];

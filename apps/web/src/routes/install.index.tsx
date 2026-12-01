@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Prose } from "@/components/site/prose";
-import { installIndexDoc } from "@/content/install";
-import { notAcceptableResponse, VARY } from "@/lib/content-negotiation";
-import { docHead } from "@/lib/doc-route";
-import { installResponse } from "@/lib/install-response";
-import { installView } from "@/lib/install-view";
+import { Prose } from "#/components/site/prose.tsx";
+import { installIndexDoc } from "#/content/install.ts";
+import { notAcceptableResponse, VARY } from "#/lib/content-negotiation.ts";
+import { docHead } from "#/lib/doc-route.ts";
+import { installResponse } from "#/lib/install-response.ts";
+import { installView } from "#/lib/install-view.ts";
 
 const INSTALL_VARY = `${VARY}, User-Agent`;
 

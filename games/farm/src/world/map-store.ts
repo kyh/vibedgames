@@ -1,4 +1,4 @@
-import type { WorldMap } from "./worldmap";
+import type { WorldMap } from "./worldmap.ts";
 
 let cached: WorldMap | null = null;
 

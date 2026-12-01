@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { rand } from "../utils";
-import type { World } from "../world/world";
+import { rand } from "../utils.ts";
+import type { World } from "../world/world.ts";
 
 const COUNT = 90;
 

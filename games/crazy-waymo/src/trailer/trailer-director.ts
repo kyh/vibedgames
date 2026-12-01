@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import type { PlayerMap } from "@vibedgames/multiplayer";
-import type { GameScene, TrailerStage } from "../scenes/game-scene";
-import type { TrafficCar } from "../game/traffic-car";
-import type { TrafficQuip } from "../fx/speech-bubbles";
-import { setGradeLens } from "../render/grade";
-import type { CarInput } from "../vehicle/car";
-import { landmarkMarkers } from "../world/landmarks";
+import type { GameScene, TrailerStage } from "../scenes/game-scene.ts";
+import type { TrafficCar } from "../game/traffic-car.ts";
+import type { TrafficQuip } from "../fx/speech-bubbles.ts";
+import { setGradeLens } from "../render/grade.ts";
+import type { CarInput } from "../vehicle/car.ts";
+import { landmarkMarkers } from "../world/landmarks.ts";
 import {
   isWaterAt,
   nearFreeway,
@@ -13,13 +13,13 @@ import {
   scoutDescent,
   scoutGoldenGate,
   scoutRunNear,
-} from "./scout";
-import type { CornerSpot, ScoutCtx } from "./scout";
-import type { Point } from "./street-path";
-import { StreetPath } from "./street-path";
-import { runTrailer } from "./trailer-shell";
-import type { TrailerScene } from "./trailer-shell";
-import { nextFrame } from "../shared/wait";
+} from "./scout.ts";
+import type { CornerSpot, ScoutCtx } from "./scout.ts";
+import type { Point } from "./street-path.ts";
+import { StreetPath } from "./street-path.ts";
+import { runTrailer } from "./trailer-shell.ts";
+import type { TrailerScene } from "./trailer-shell.ts";
+import { nextFrame } from "../shared/wait.ts";
 
 const { clamp } = THREE.MathUtils;
 

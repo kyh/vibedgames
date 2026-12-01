@@ -1,13 +1,13 @@
-import { CHAMP_BY_ID } from "../data/champions";
-import { OBSTACLES } from "../data/map";
-import { isEnemy } from "../sim/combat";
-import { MELEE_OVERREACH } from "../sim/combat-geometry";
-import { nearestStair, onPlateau } from "../sim/elevation";
-import { homeSpawn, inOwnBase } from "../sim/home-base";
-import type { Vec2 } from "../sim/math";
-import { isDisabled, isUntargetable } from "../sim/stats";
-import { ABILITY_KEYS } from "../sim/types";
-import type { AbilityKey, Unit, World } from "../sim/types";
+import { CHAMP_BY_ID } from "../data/champions.ts";
+import { OBSTACLES } from "../data/map.ts";
+import { isEnemy } from "../sim/combat.ts";
+import { MELEE_OVERREACH } from "../sim/combat-geometry.ts";
+import { nearestStair, onPlateau } from "../sim/elevation.ts";
+import { homeSpawn, inOwnBase } from "../sim/home-base.ts";
+import type { Vec2 } from "../sim/math.ts";
+import { isDisabled, isUntargetable } from "../sim/stats.ts";
+import { ABILITY_KEYS } from "../sim/types.ts";
+import type { AbilityKey, Unit, World } from "../sim/types.ts";
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;

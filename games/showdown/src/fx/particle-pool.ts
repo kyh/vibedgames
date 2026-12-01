@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { terrainHeight } from "../world/terrain";
+import { terrainHeight } from "../world/terrain.ts";
 
 const PARTICLE_VERT = `
   attribute vec4 aColor;

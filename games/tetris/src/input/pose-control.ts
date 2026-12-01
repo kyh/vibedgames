@@ -1,4 +1,4 @@
-import type { Keypoint, Pose } from "./camera";
+import type { Keypoint, Pose } from "./camera.ts";
 import {
   CATCH_WRIST_VELOCITY,
   CIRCLE_CENTER_LERP,
@@ -11,7 +11,7 @@ import {
   ROTATE_COOLDOWN_MS,
   TPOSE_LEVEL_SLACK,
   TPOSE_WRIST_OUT,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 
 /** Game intents a detected pose can drive (wired to GameScene). */
 export interface PoseActions {

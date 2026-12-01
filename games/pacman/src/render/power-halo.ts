@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { COLORS, FLOOR_Y, SCARED_MS, SCARED_WARN_MS } from "../shared/constants";
+import { COLORS, FLOOR_Y, SCARED_MS, SCARED_WARN_MS } from "../shared/constants.ts";
 
 const SEGMENTS = 80;
 

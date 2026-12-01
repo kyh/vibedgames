@@ -1,8 +1,8 @@
-import { MAP_H, MAP_W, PENDING_EDIT_MS } from "../config";
-import { isJsonNumber } from "../json";
-import type { JsonObject, JsonValue } from "../json";
-import { isClearable } from "../world/world";
-import type { World, WorldObject } from "../world/world";
+import { MAP_H, MAP_W, PENDING_EDIT_MS } from "../config.ts";
+import { isJsonNumber } from "../json.ts";
+import type { JsonObject, JsonValue } from "../json.ts";
+import { isClearable } from "../world/world.ts";
+import type { World, WorldObject } from "../world/world.ts";
 import {
   BARE_TILE,
   applyTileIntent,
@@ -13,8 +13,8 @@ import {
   tileValue,
   unpackTile,
   writeTile,
-} from "./tile-codec";
-import type { TileIntent, TileState } from "./tile-codec";
+} from "./tile-codec.ts";
+import type { TileIntent, TileState } from "./tile-codec.ts";
 
 const TILE_COUNT = MAP_W * MAP_H;
 const EPOCH_KEY = "w";

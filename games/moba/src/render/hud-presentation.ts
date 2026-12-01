@@ -1,8 +1,8 @@
-import { MAX_LEVEL, XP_CURVE, abilityRankCap, enemyOf } from "../data/config";
-import type { Team } from "../data/config";
-import { HERO_BY_ID, valAt } from "../data/heroes";
-import type { AbilityKey, Targeting } from "../data/heroes";
-import type { HeroState } from "../sim/types";
+import { MAX_LEVEL, XP_CURVE, abilityRankCap, enemyOf } from "../data/config.ts";
+import type { Team } from "../data/config.ts";
+import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import type { AbilityKey, Targeting } from "../data/heroes.ts";
+import type { HeroState } from "../sim/types.ts";
 
 const PORTRAIT_CROPS = {
   archer: { height: 160, width: 140, x: 64, y: 29 },

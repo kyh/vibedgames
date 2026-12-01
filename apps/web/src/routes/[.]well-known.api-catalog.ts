@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { REST_PREFIX } from "@/lib/orpc-handler";
-import { siteConfig } from "@/lib/site-config";
+import { REST_PREFIX } from "#/lib/orpc-handler.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const { url } = siteConfig;
 

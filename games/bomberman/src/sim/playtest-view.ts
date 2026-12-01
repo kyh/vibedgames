@@ -1,7 +1,7 @@
-import { baseStats, DIR_VECT, FUSE_MS, tileKey } from "../shared/constants";
-import type { Cell, Dir, PowerupKind, SharedState } from "../shared/constants";
-import { bombOn, burnWindows, computeBlastTiles, restable, search } from "./burn-map";
-import type { Burn, Reach } from "./burn-map";
+import { baseStats, DIR_VECT, FUSE_MS, tileKey } from "../shared/constants.ts";
+import type { Cell, Dir, PowerupKind, SharedState } from "../shared/constants.ts";
+import { bombOn, burnWindows, computeBlastTiles, restable, search } from "./burn-map.ts";
+import type { Burn, Reach } from "./burn-map.ts";
 
 /** The next input towards an intent. `wait` = hold still, `none` = no reachable target. */
 export type PlanStep = Dir | "bomb" | "wait" | "none";

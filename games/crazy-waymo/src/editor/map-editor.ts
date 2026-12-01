@@ -11,14 +11,14 @@ import {
   PROPS,
   SERVICE_CARS,
   TRAFFIC_CARS,
-} from "../assets/manifest";
-import type { GameScene } from "../scenes/game-scene";
-import { loadLocalOverrides, saveLocalOverrides } from "../world/custom-map";
-import type { FloorKind } from "../world/custom-map";
-import { ROAD_TILE, WORLD_H, WORLD_W } from "../shared/constants";
-import { CUSTOM_PROPS } from "../world/custom-props";
-import { loadLocalProps, parseMapFile, saveLocalProps } from "../world/map-file";
-import { isMesh } from "../shared/three-guards";
+} from "../assets/manifest.ts";
+import type { GameScene } from "../scenes/game-scene.ts";
+import { loadLocalOverrides, saveLocalOverrides } from "../world/custom-map.ts";
+import type { FloorKind } from "../world/custom-map.ts";
+import { ROAD_TILE, WORLD_H, WORLD_W } from "../shared/constants.ts";
+import { CUSTOM_PROPS } from "../world/custom-props.ts";
+import { loadLocalProps, parseMapFile, saveLocalProps } from "../world/map-file.ts";
+import { isMesh } from "../shared/three-guards.ts";
 
 interface Entry {
   model: string;

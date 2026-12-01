@@ -1,14 +1,14 @@
 import type { RigidBody } from "#rapier";
 import * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader";
-import { modelUrl, PROP_CONE } from "../assets/manifest";
-import type { PhysicsWorld } from "../physics/physics-world";
-import { ROAD_TILE } from "../shared/constants";
-import type { Rng } from "../shared/rng";
-import type { CityModel } from "../world/city";
-import { toFloat32Attributes } from "../world/conform";
-import { isMesh } from "../shared/three-guards";
+import type { ModelCache } from "../assets/loader.ts";
+import { modelUrl, PROP_CONE } from "../assets/manifest.ts";
+import type { PhysicsWorld } from "../physics/physics-world.ts";
+import { ROAD_TILE } from "../shared/constants.ts";
+import type { Rng } from "../shared/rng.ts";
+import type { CityModel } from "../world/city.ts";
+import { toFloat32Attributes } from "../world/conform.ts";
+import { isMesh } from "../shared/three-guards.ts";
 
 const COUNT = 64;
 const HIT_RADIUS = 1.7;

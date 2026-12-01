@@ -1,11 +1,11 @@
-import { BASES } from "../data/map";
-import { ITEM_BY_ID, MAX_ITEMS } from "../data/items";
-import { breakChannel } from "./abilities";
-import { applyItemPurchase } from "./herokit";
-import { dist } from "./math";
-import { findPath } from "./nav";
-import { disabled } from "./stats";
-import type { Order, Unit, World } from "./types";
+import { BASES } from "../data/map.ts";
+import { ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
+import { breakChannel } from "./abilities.ts";
+import { applyItemPurchase } from "./herokit.ts";
+import { dist } from "./math.ts";
+import { findPath } from "./nav.ts";
+import { disabled } from "./stats.ts";
+import type { Order, Unit, World } from "./types.ts";
 
 export const issueOrder = (w: World, u: Unit, order: Order) => {
   if (!u.alive) {

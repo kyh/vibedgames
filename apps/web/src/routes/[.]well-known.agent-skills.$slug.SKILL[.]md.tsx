@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getAgentSkill } from "@/lib/agent-skills";
+import { getAgentSkill } from "#/lib/agent-skills.ts";
 
 export const Route = createFileRoute("/.well-known/agent-skills/$slug/SKILL.md")({
   server: {

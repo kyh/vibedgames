@@ -1,5 +1,5 @@
-import { TILE } from "../config";
-import { COLS, Grid, ROWS } from "../sys/grid";
+import { TILE } from "../config.ts";
+import { COLS, Grid, ROWS } from "../sys/grid.ts";
 
 export type RoomType = "start" | "combat" | "elite" | "merchant" | "rest" | "treasure" | "boss";
 

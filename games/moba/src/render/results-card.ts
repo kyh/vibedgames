@@ -1,10 +1,10 @@
 import { safeAreaInset } from "@vibedgames/gamepad";
 import type Phaser from "phaser";
 
-import type { MatchResult } from "../scenes/game-scene";
-import { FONT } from "./font";
-import { reducedMotion } from "./presentation-settings";
-import { heroSheetTex } from "./sprites";
+import type { MatchResult } from "../scenes/game-scene.ts";
+import { FONT } from "./font.ts";
+import { reducedMotion } from "./presentation-settings.ts";
+import { heroSheetTex } from "./sprites.ts";
 
 export type ResultAction = "again" | "menu";
 

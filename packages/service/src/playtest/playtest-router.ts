@@ -4,14 +4,14 @@ import { MAX_STATE_BYTES } from "@repo/contract/playtest/playtest-schema";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
-import type { DecisionProviderConfig } from "../orpc";
+import type { DecisionProviderConfig } from "../orpc.ts";
 import {
   fetchProviderResponse,
   readJsonBounded,
   throwProviderError,
-} from "../generate/provider-io";
-import { os, requireSession } from "../orpc";
-import { mintPlaytestToken } from "./session-token";
+} from "../generate/provider-io.ts";
+import { os, requireSession } from "../orpc.ts";
+import { mintPlaytestToken } from "./session-token.ts";
 
 export const DEFAULT_BASE_URL = "https://api.typesafe.ai";
 const DEFAULT_MODEL = "jev-latest";

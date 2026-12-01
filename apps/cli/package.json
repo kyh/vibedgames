@@ -1,6 +1,6 @@
 {
   "name": "vibedgames",
-  "version": "0.10.1",
+  "version": "0.10.3",
   "private": false,
   "license": "MIT",
   "repository": {
@@ -21,8 +21,9 @@
     "build": "node scripts/build.ts",
     "dev": "node scripts/build.ts --watch",
     "clean": "rm -rf .turbo dist node_modules",
-    "test": "node --import tsx --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p templates/none && tsc --noEmit -p templates/phaser && tsc --noEmit -p templates/react-r3f && tsc --noEmit -p templates/threejs"
+    "test": "node --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p templates/none && tsc --noEmit -p templates/phaser && tsc --noEmit -p templates/react-r3f && tsc --noEmit -p templates/threejs",
+    "vendor:rebuild-object": "node scripts/vendor-rebuild-object.ts"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
@@ -45,11 +46,11 @@
     "ignore": "^7.0.16",
     "msw": "2.11.3",
     "phaser": "^4.2.1",
+    "playwright-core": "^1.65.1",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tar": "^7.5.23",
     "three": "^0.186.1",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"

@@ -1,4 +1,4 @@
-import { walkFor } from "./roads";
+import { walkFor } from "./roads.ts";
 
 const FACADE_MARGIN = 0.45;
 

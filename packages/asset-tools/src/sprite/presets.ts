@@ -1,4 +1,4 @@
-import { lookup } from "./json.js";
+import { lookup } from "./json.ts";
 
 export type Timing = "loop" | "one_shot" | "transition" | "hold";
 

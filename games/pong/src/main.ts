@@ -20,14 +20,14 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 
-import { followSystemAudio, isMuted, resumeSound, setMuted, setSoundPaused } from "./fx/sfx";
-import { createHandCamera } from "./input/camera";
-import type { HandCamera } from "./input/camera";
-import { createPongPauseOverlay } from "./pause-overlay";
-import { DitherPass } from "./render/dither-pass";
-import { GameScene } from "./scenes/game-scene";
-import { DITHER_PIXEL, HIT_HALF_X, MAX_FRAME_DT } from "./shared/constants";
-import { COARSE_INPUT } from "./shared/input-mode";
+import { followSystemAudio, isMuted, resumeSound, setMuted, setSoundPaused } from "./fx/sfx.ts";
+import { createHandCamera } from "./input/camera.ts";
+import type { HandCamera } from "./input/camera.ts";
+import { createPongPauseOverlay } from "./pause-overlay.ts";
+import { DitherPass } from "./render/dither-pass.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import { DITHER_PIXEL, HIT_HALF_X, MAX_FRAME_DT } from "./shared/constants.ts";
+import { COARSE_INPUT } from "./shared/input-mode.ts";
 
 const container = document.querySelector("#game");
 

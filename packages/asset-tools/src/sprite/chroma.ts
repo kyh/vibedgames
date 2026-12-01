@@ -1,5 +1,5 @@
-import { Bitmap } from "../image/raster.js";
-import type { RGB } from "../image/raster.js";
+import { Bitmap } from "../image/raster.ts";
+import type { RGB } from "../image/raster.ts";
 
 /**
  * Chroma matte cleanup: key a flat matte to transparency, sweep matte-tinted

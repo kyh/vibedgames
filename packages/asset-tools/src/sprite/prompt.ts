@@ -1,5 +1,5 @@
-import { roundHalfToEven } from "../pymath.js";
-import { lookup } from "./json.js";
+import { roundHalfToEven } from "../pymath.ts";
+import { lookup } from "./json.ts";
 
 /**
  * Prompt builders for the two generation steps: a single directional *anchor*

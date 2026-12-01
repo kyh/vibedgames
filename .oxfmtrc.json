@@ -6,7 +6,8 @@
     "pnpm-lock.yaml",
     "*.tsbuildinfo",
     "routeTree.gen.ts",
-    "games/farm/public/assets"
+    "games/farm/public/assets",
+    "apps/cli/assets/rebuild-object"
   ],
   "experimentalSortPackageJson": {}
 }

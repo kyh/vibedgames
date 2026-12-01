@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { releaseArraysAfterUpload } from "../render/gpu-only-geometry";
+import { releaseArraysAfterUpload } from "../render/gpu-only-geometry.ts";
 
 export interface PropInstance {
   readonly geo: THREE.BufferGeometry;

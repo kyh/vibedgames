@@ -16,7 +16,6 @@ const buildView = async (name: string) => {
     configFile: false,
     logLevel: "warn",
     plugins: [viteReact(), viteSingleFile()],
-    resolve: { alias: { "@": path.resolve(appsRoot, "../src") } },
     root: path.join(appsRoot, name),
   });
 

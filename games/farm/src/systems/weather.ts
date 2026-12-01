@@ -1,5 +1,5 @@
-import { seasonOfDay } from "../data/calendar";
-import type { Season } from "../data/calendar";
+import { seasonOfDay } from "../data/calendar.ts";
+import type { Season } from "../data/calendar.ts";
 
 export type Weather = "sunny" | "rain" | "storm" | "snow";
 

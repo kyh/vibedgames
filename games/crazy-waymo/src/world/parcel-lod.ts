@@ -1,5 +1,5 @@
-import { distToRing, pointInRing } from "./parcel-plan";
-import type { ParcelPlan } from "./parcel-plan";
+import { distToRing, pointInRing } from "./parcel-plan.ts";
+import type { ParcelPlan } from "./parcel-plan.ts";
 
 const BOX_SCALES: readonly (readonly [number, number])[] = [
   [1, 1],

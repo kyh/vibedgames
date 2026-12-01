@@ -9,7 +9,7 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { createContext, use } from "react";
 
-import { createRpcContext } from "@/auth/server";
+import { createRpcContext } from "#/auth/server.ts";
 
 export const makeORPCClient = createIsomorphicFn()
   .server(() =>

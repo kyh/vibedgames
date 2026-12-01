@@ -2,9 +2,9 @@ import type Phaser from "phaser";
 
 import { sealPointerEvents } from "@repo/embed";
 
-import { BASE_W } from "./config";
-import type { SpecialReadiness } from "./data/special-readiness";
-import { gameInset, isCoarse, touchHudBand } from "./sys/screen";
+import { BASE_W } from "./config.ts";
+import type { SpecialReadiness } from "./data/special-readiness.ts";
+import { gameInset, isCoarse, touchHudBand } from "./sys/screen.ts";
 
 export type ExpeditionRelic = Readonly<{ id: string; name: string; desc: string }>;
 

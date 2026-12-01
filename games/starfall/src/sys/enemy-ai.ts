@@ -64,10 +64,10 @@ import {
   bossPhase,
   entityId,
   spawnEnemyState,
-} from "../shared/constants";
-import type { EnemyState, SharedState, Vec } from "../shared/constants";
-import { rand } from "../shared/rng";
-import { DEG, nearestOf, nearestPlayers, rotateToward, wrapAngle } from "./geometry";
+} from "../shared/constants.ts";
+import type { EnemyState, SharedState, Vec } from "../shared/constants.ts";
+import { rand } from "../shared/rng.ts";
+import { DEG, nearestOf, nearestPlayers, rotateToward, wrapAngle } from "./geometry.ts";
 
 /** Host-private per-enemy AI bookkeeping (lost on migration — acceptable). */
 export interface EnemySim {

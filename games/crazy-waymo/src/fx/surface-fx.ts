@@ -1,6 +1,6 @@
 import type { DynamicRayCastVehicleController } from "#rapier";
 
-import type { WheelSurface } from "../world/land-class";
+import type { WheelSurface } from "../world/land-class.ts";
 
 type Tint = Readonly<{ r: number; g: number; b: number }>;
 

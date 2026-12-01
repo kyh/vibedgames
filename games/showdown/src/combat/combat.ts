@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { conformGroundGeometry } from "../world/terrain";
-import type { BlastAttack, LobAttack, LobStyle, ProjectileAttack } from "../config";
-import { TILE, TUNING } from "../config";
-import type { Brawler } from "../entities/brawler";
-import type { Game } from "../game";
-import { clamp, lerp } from "../utils";
+import { conformGroundGeometry } from "../world/terrain.ts";
+import type { BlastAttack, LobAttack, LobStyle, ProjectileAttack } from "../config.ts";
+import { TILE, TUNING } from "../config.ts";
+import type { Brawler } from "../entities/brawler.ts";
+import type { Game } from "../game.ts";
+import { clamp, lerp } from "../utils.ts";
 import {
   MAX_BULLETS,
   advanceBullet,
@@ -13,10 +13,10 @@ import {
   drawProjectile,
   finishProjectileMesh,
   lightBullet,
-} from "./bullets";
-import { stepBomb } from "./bombs";
-import { buildLootBoxTextures } from "./textures";
-import type { LootBoxTextures } from "./textures";
+} from "./bullets.ts";
+import { stepBomb } from "./bombs.ts";
+import { buildLootBoxTextures } from "./textures.ts";
+import type { LootBoxTextures } from "./textures.ts";
 
 export interface Bullet {
   a: ProjectileAttack;

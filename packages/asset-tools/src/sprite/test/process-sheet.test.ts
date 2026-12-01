@@ -6,8 +6,8 @@ import { after, test } from "node:test";
 
 import { z } from "zod";
 
-import { Bitmap } from "../../image/raster.js";
-import { processSheet } from "../process-sheet.js";
+import { Bitmap } from "../../image/raster.ts";
+import { processSheet } from "../process-sheet.ts";
 
 const dir = mkdtempSync(path.join(tmpdir(), "process-sheet-"));
 

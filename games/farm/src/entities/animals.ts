@@ -1,14 +1,14 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath } from "phaser";
-import { TILE, DEPTH } from "../config";
-import type { World } from "../world/world";
-import { store } from "../systems/store";
-import { ANIMALS, isAnimalKind, randomAnimalName } from "../data/animals";
-import type { AnimalKind, BuildingKind } from "../data/animals";
-import type { AnimalSave } from "../systems/save";
-import { floatText, burst } from "../render/fx";
-import { Sound } from "../render/audio";
-import type { GameScene } from "../scenes/game-scene";
+import { TILE, DEPTH } from "../config.ts";
+import type { World } from "../world/world.ts";
+import { store } from "../systems/store.ts";
+import { ANIMALS, isAnimalKind, randomAnimalName } from "../data/animals.ts";
+import type { AnimalKind, BuildingKind } from "../data/animals.ts";
+import type { AnimalSave } from "../systems/save.ts";
+import { floatText, burst } from "../render/fx.ts";
+import { Sound } from "../render/audio.ts";
+import type { GameScene } from "../scenes/game-scene.ts";
 
 interface Live {
   data: AnimalSave;

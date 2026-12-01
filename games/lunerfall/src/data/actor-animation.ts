@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 
-import type { ActorPose } from "./actor-presentation";
+import type { ActorPose } from "./actor-presentation.ts";
 
 /** Seek an existing authored frame. Paused AnimationState prevents its render
  * clock from racing the authoritative state clock (including through hit-stop).

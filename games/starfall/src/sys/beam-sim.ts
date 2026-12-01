@@ -1,10 +1,10 @@
 import { Math as PhaserMath } from "phaser";
-import { sfx } from "../audio/sfx";
-import type { HostIntents } from "../net/intents";
-import type { FxPool } from "../render/fx-pool";
-import type { TraumaCamera } from "../render/trauma-camera";
-import type { WorldView } from "../render/world-view";
-import { now as simNow } from "../shared/clock";
+import { sfx } from "../audio/sfx.ts";
+import type { HostIntents } from "../net/intents.ts";
+import type { FxPool } from "../render/fx-pool.ts";
+import type { TraumaCamera } from "../render/trauma-camera.ts";
+import type { WorldView } from "../render/world-view.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   FLAK_FRAG_WEAPON,
   GLAIVE_DECEL_PX,
@@ -13,13 +13,13 @@ import {
   MINE_TRIGGER_RADIUS,
   SHIP_RADIUS,
   SINGULARITY_PULL_MS,
-} from "../shared/constants";
-import type { SharedState, Vec, Weapon } from "../shared/constants";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import { BEAM_CULL_MARGIN, newBeam } from "./beam";
-import type { Beam, TargetRef } from "./beam";
-import { DEG, dist2, inWorld, rotateToward } from "./geometry";
+} from "../shared/constants.ts";
+import type { SharedState, Vec, Weapon } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { BEAM_CULL_MARGIN, newBeam } from "./beam.ts";
+import type { Beam, TargetRef } from "./beam.ts";
+import { DEG, dist2, inWorld, rotateToward } from "./geometry.ts";
 
 /** Who fired a set of beams. */
 export interface BeamOwner {

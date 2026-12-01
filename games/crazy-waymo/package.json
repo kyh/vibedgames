@@ -7,17 +7,21 @@
     "#rapier": {
       "node": "./src/physics/rapier-node.ts",
       "default": "./src/physics/rapier-browser.ts"
+    },
+    "#vite-env": {
+      "node": "./src/env/vite-env-node.ts",
+      "default": "./src/env/vite-env-browser.ts"
     }
   },
   "scripts": {
     "build": "vite build",
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
-    "bake:map": "vite-node tools/sf-data/bake-network.mts",
-    "bake:parcels": "vite-node tools/sf-data/bake-parcels.mts",
+    "bake:map": "node tools/sf-data/bake-network.mts",
+    "bake:parcels": "node tools/sf-data/bake-parcels.mts",
     "bake:world": "node tools/bake-world.mts",
-    "lint:streets": "vite-node tools/street-lint.ts",
-    "test": "vite-node tools/test-world.mts",
+    "lint:streets": "node tools/street-lint.ts",
+    "test": "node tools/test-world.mts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
@@ -42,7 +46,6 @@
     "playwright-core": "^1.65.1",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-node": "^6.0.0",
     "vite-plugin-wasm": "^3.6.0",
     "zod": "catalog:"
   }

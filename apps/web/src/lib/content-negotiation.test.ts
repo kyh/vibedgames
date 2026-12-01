@@ -10,7 +10,7 @@ import {
   parseAccept,
   prefersMarkdown,
   VARY,
-} from "@/lib/content-negotiation";
+} from "#/lib/content-negotiation.ts";
 
 const chose = (header: string | null | undefined) => {
   const result = negotiate(header);

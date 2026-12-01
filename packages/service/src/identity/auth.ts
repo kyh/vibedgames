@@ -16,12 +16,12 @@ import { APIError, createAuthMiddleware, formCsrfMiddleware } from "better-auth/
 import { admin, bearer, emailOTP, jwt, oAuthProxy } from "better-auth/plugins";
 import { z } from "zod";
 
-import type { Mailer } from "../email/mailer";
-import { confirmEmailCode, signInCodeEmail } from "../email/templates";
-import { fetchClientMetadataResource } from "./cimd-fetch";
-import { oauthResources } from "./oauth-resources";
-import type { ReviewerSignIn } from "./reviewer-sign-in";
-import { isReviewer, reviewerCodeOf } from "./reviewer-sign-in";
+import type { Mailer } from "../email/mailer.ts";
+import { confirmEmailCode, signInCodeEmail } from "../email/templates.ts";
+import { fetchClientMetadataResource } from "./cimd-fetch.ts";
+import { oauthResources } from "./oauth-resources.ts";
+import type { ReviewerSignIn } from "./reviewer-sign-in.ts";
+import { isReviewer, reviewerCodeOf } from "./reviewer-sign-in.ts";
 
 /** An OAuth app a person signs in with; either is on only when both halves are set. */
 export interface SocialProviderCredentials {

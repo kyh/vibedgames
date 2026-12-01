@@ -8,7 +8,7 @@
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",
-    "test": "node --import tsx --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
+    "test": "node --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -17,7 +17,6 @@
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   }
 }

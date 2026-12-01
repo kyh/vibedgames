@@ -1,12 +1,8 @@
 {
-  "extends": "@kyh/tsconfig/base.json",
+  "extends": "@kyh/tsconfig/node.json",
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"],
-    "allowImportingTsExtensions": true,
-    "paths": {
-      "playwright": ["../../node_modules/playwright-core"]
-    }
+    "types": ["node"]
   },
   "include": ["src", "test", "scripts"]
 }

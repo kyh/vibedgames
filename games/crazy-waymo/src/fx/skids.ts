@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import { DRAPE_MAX_ERROR } from "../world/conform";
-import { ASPHALT_LIFT } from "../world/roads";
+import { DRAPE_MAX_ERROR } from "../world/conform.ts";
+import { ASPHALT_LIFT } from "../world/roads.ts";
 
 const MAX_QUADS = 600;
 const LIFE = 10;

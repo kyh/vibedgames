@@ -1,6 +1,6 @@
-import { encodeGif } from "../image/gif.js";
-import { Bitmap } from "../image/raster.js";
-import type { RGBA } from "../image/raster.js";
+import { encodeGif } from "../image/gif.ts";
+import { Bitmap } from "../image/raster.ts";
+import type { RGBA } from "../image/raster.ts";
 
 /**
  * Build a review GIF from a chosen frame order.

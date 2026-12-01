@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 
-import type { Physics } from "../core/types";
+import type { Physics } from "../core/types.ts";
 
 export interface Point {
   x: number;

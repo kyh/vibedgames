@@ -1,4 +1,4 @@
-import { WELL_DEPTH, WELL_HEIGHT, WELL_WIDTH } from "../shared/constants";
+import { WELL_DEPTH, WELL_HEIGHT, WELL_WIDTH } from "../shared/constants.ts";
 
 export interface Cell {
   x: number;

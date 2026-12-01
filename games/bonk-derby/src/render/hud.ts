@@ -1,13 +1,13 @@
 import { isPadConnected } from "@vibedgames/gamepad/dom";
 
-import { isMuted, setMuted, sfx, unlockAudio } from "../audio/sfx";
-import { BASE, CAR_RAMPS, rampCss } from "../pixel/palette";
-import { CAR_KINDS, KINDS, kindPips } from "../sim/kinds";
-import type { CarKind } from "../sim/kinds";
-import type { SpecialKind } from "../sim/specials";
-import { PadView } from "./pad";
-import type { PadFrame } from "./pad";
-import { Radar } from "./radar";
+import { isMuted, setMuted, sfx, unlockAudio } from "../audio/sfx.ts";
+import { BASE, CAR_RAMPS, rampCss } from "../pixel/palette.ts";
+import { CAR_KINDS, KINDS, kindPips } from "../sim/kinds.ts";
+import type { CarKind } from "../sim/kinds.ts";
+import type { SpecialKind } from "../sim/specials.ts";
+import { PadView } from "./pad.ts";
+import type { PadFrame } from "./pad.ts";
+import { Radar } from "./radar.ts";
 
 export interface HudRow {
   key: string;

@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { isJsonNumber, isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
+import type { JsonValue } from "./types.ts";
 
 /**
  * A saved login. `vg login` saves an OAuth access token with its refresh

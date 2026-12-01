@@ -6,13 +6,13 @@ import {
   WORLD_HALF_X,
   WORLD_HALF_Z,
   WORLD_W,
-} from "../shared/constants";
-import type { CityPlan } from "../world/grid";
-import { controlArms, junctionControl } from "../world/junction-control";
-import type { NetEdge, RoadNetwork } from "../world/network";
-import { districtAt, landFactor } from "../world/sf-map";
-import type { DistrictChar } from "../world/sf-map";
-import { SF_FREEWAYS } from "../world/sf-freeways";
+} from "../shared/constants.ts";
+import type { CityPlan } from "../world/grid.ts";
+import { controlArms, junctionControl } from "../world/junction-control.ts";
+import type { NetEdge, RoadNetwork } from "../world/network.ts";
+import { districtAt, landFactor } from "../world/sf-map.ts";
+import type { DistrictChar } from "../world/sf-map.ts";
+import { SF_FREEWAYS } from "../world/sf-freeways.ts";
 
 export interface ScoutCtx {
   readonly plan: CityPlan;

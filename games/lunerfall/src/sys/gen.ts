@@ -1,7 +1,7 @@
-import { TILE } from "../config";
-import { RoomDef } from "../data/rooms";
-import type { Grid } from "./grid";
-import { mulberry32 } from "./rng";
+import { TILE } from "../config.ts";
+import { RoomDef } from "../data/rooms.ts";
+import type { Grid } from "./grid.ts";
+import { mulberry32 } from "./rng.ts";
 
 const RW = 52;
 const RH = 21;

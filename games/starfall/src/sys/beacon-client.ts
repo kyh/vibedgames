@@ -1,7 +1,7 @@
 import { Math as PhaserMath } from "phaser";
-import { sfx } from "../audio/sfx";
-import type { FxPool } from "../render/fx-pool";
-import type { TraumaCamera } from "../render/trauma-camera";
+import { sfx } from "../audio/sfx.ts";
+import type { FxPool } from "../render/fx-pool.ts";
+import type { TraumaCamera } from "../render/trauma-camera.ts";
 import {
   BEACON_CHARGE_S,
   BEACON_HOLD_BONUS_XP,
@@ -9,11 +9,11 @@ import {
   BEACON_TICK_MS,
   BEACON_TINT,
   BEACON_XP_PER_TICK,
-} from "../shared/constants";
-import type { BeaconState, SharedState } from "../shared/constants";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import type { Progression } from "./progression";
+} from "../shared/constants.ts";
+import type { BeaconState, SharedState } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import type { Progression } from "./progression.ts";
 
 export interface BeaconClientDeps {
   world: SharedState;

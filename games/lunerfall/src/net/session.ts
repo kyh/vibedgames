@@ -1,7 +1,7 @@
 import { isOfflineRequested } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 
-import type { JsonValue } from "./json";
+import type { JsonValue } from "./json.ts";
 
 const MULTIPLAYER_HOST = import.meta.env.DEV
   ? "http://localhost:8787"

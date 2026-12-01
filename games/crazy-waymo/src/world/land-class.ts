@@ -6,18 +6,18 @@ import {
   WORLD_HALF_X,
   WORLD_HALF_Z,
   WORLD_W,
-} from "../shared/constants";
-import type { CityPlan } from "./grid";
-import { landuseClassAt, landuseGreenAt } from "./sf-landuse";
-import type { LanduseClass } from "./sf-landuse";
-import { districtAt, greenHillWeightAt, seawallShore } from "./sf-map";
-import { inLake } from "./lake";
-import { parkPathMaskAt } from "./sf-streets";
-import { makeFlank } from "./terrain";
-import type { Flank, Terrain } from "./terrain";
-import { unreachable } from "../shared/unreachable";
+} from "../shared/constants.ts";
+import type { CityPlan } from "./grid.ts";
+import { landuseClassAt, landuseGreenAt } from "./sf-landuse.ts";
+import type { LanduseClass } from "./sf-landuse.ts";
+import { districtAt, greenHillWeightAt, seawallShore } from "./sf-map.ts";
+import { inLake } from "./lake.ts";
+import { parkPathMaskAt } from "./sf-streets.ts";
+import { makeFlank } from "./terrain.ts";
+import type { Flank, Terrain } from "./terrain.ts";
+import { unreachable } from "../shared/unreachable.ts";
 
-export { GGP_LAKE, inLake } from "./lake";
+export { GGP_LAKE, inLake } from "./lake.ts";
 
 /**
  * The surface itself. One value per visually distinct ground treatment — the

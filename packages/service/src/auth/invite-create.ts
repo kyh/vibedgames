@@ -1,6 +1,6 @@
 import { INVITE_CODE_LENGTH, MAX_INVITE_BATCH } from "@repo/contract/auth/auth-limits";
 
-import { generateShortCode } from "./utils";
+import { generateShortCode } from "./utils.ts";
 
 const CUSTOM_CODE_RE = new RegExp(`^[A-Z0-9]{${INVITE_CODE_LENGTH}}$`, "u");
 

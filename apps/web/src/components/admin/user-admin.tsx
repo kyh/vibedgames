@@ -12,13 +12,13 @@ import {
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { SkeletonReveal } from "@/components/ui/skeleton-reveal";
-import { formatUsd } from "@/lib/credits-format";
-import { formatDate } from "@/lib/format";
-import { useORPC } from "@/lib/orpc";
+import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { formatUsd } from "#/lib/credits-format.ts";
+import { formatDate } from "#/lib/format.ts";
+import { useORPC } from "#/lib/orpc.tsx";
 
 type Role = "user" | "admin";
 

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants";
-import type { GroundBlend, GroundBlendAt } from "../world/ground";
-import { lowDetailSurfaces } from "../world/roads";
+import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants.ts";
+import type { GroundBlend, GroundBlendAt } from "../world/ground.ts";
+import { lowDetailSurfaces } from "../world/roads.ts";
 
 export const TERRAIN_BLEND_SIZE = 512;
 export const TERRAIN_BLEND_BYTES = TERRAIN_BLEND_SIZE * TERRAIN_BLEND_SIZE * 4;

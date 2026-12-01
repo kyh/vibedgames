@@ -7,7 +7,7 @@ import {
 } from "@repo/db/drizzle-schema-auth";
 import { ORPCError } from "@orpc/server";
 
-import { os, rejectApiKey, requireSession } from "../orpc";
+import { os, rejectApiKey, requireSession } from "../orpc.ts";
 
 const sessionOnly = os.connectedApps.use(requireSession).use(rejectApiKey);
 

@@ -1,10 +1,10 @@
-import { BRAWLER_RADIUS } from "../config";
-import type { MeleeAttack } from "../config";
-import type { Brawler } from "../entities/brawler";
-import { meleeFollowTime } from "../entities/melee-pose";
-import type { Game } from "../game";
-import type { World } from "../world/world";
-import type { Combat } from "./combat";
+import { BRAWLER_RADIUS } from "../config.ts";
+import type { MeleeAttack } from "../config.ts";
+import type { Brawler } from "../entities/brawler.ts";
+import { meleeFollowTime } from "../entities/melee-pose.ts";
+import type { Game } from "../game.ts";
+import type { World } from "../world/world.ts";
+import type { Combat } from "./combat.ts";
 
 interface Point {
   x: number;

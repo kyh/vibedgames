@@ -36,12 +36,12 @@
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf .cache .turbo dist node_modules",
-    "test": "node --import tsx --test \"test/*.test.ts\"",
+    "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc -p test --noEmit"
   },
   "devDependencies": {
+    "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   }
 }

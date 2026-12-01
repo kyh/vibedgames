@@ -3,7 +3,7 @@ import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import type { JsonObject, JsonValue } from "./types.js";
+import type { JsonObject, JsonValue } from "./types.ts";
 
 const RUN_RESERVED_FLAGS = new Set([
   "--json",
@@ -11,6 +11,7 @@ const RUN_RESERVED_FLAGS = new Set([
   "--quiet",
   "--async",
   "--download",
+  "--field",
   "--provider",
 ]);
 

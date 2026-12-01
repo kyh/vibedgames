@@ -1,13 +1,13 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath } from "phaser";
-import { TILE, DEPTH, CHAR_ORIGIN_Y } from "../config";
-import { store } from "../systems/store";
-import { NPCS, NPC_IDS, REACTION_DELTA, REACTION_LINE, giftable, hearts } from "../data/npcs";
-import type { NpcId } from "../data/npcs";
-import type { Item } from "../data/items";
-import { burst } from "../render/fx";
-import { Sound } from "../render/audio";
-import type { GameScene } from "../scenes/game-scene";
+import { TILE, DEPTH, CHAR_ORIGIN_Y } from "../config.ts";
+import { store } from "../systems/store.ts";
+import { NPCS, NPC_IDS, REACTION_DELTA, REACTION_LINE, giftable, hearts } from "../data/npcs.ts";
+import type { NpcId } from "../data/npcs.ts";
+import type { Item } from "../data/items.ts";
+import { burst } from "../render/fx.ts";
+import { Sound } from "../render/audio.ts";
+import type { GameScene } from "../scenes/game-scene.ts";
 
 interface Live {
   id: NpcId;

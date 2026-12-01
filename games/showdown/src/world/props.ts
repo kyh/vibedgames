@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-import { PROP, TILE } from "../config";
-import type { TileCoord } from "./grid";
-import { terrainHeight } from "./terrain";
+import { PROP, TILE } from "../config.ts";
+import type { TileCoord } from "./grid.ts";
+import { terrainHeight } from "./terrain.ts";
 import {
   GRID,
   gridIndex,
@@ -15,8 +15,8 @@ import {
   SCRATCH_QUATERNION,
   SCRATCH_SCALE,
   tileCenter,
-} from "./grid";
-import { bakeHeightTint, makeBarrelTexture, makeCrateTexture } from "./textures";
+} from "./grid.ts";
+import { bakeHeightTint, makeBarrelTexture, makeCrateTexture } from "./textures.ts";
 
 type Rng = () => number;
 

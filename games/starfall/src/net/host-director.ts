@@ -1,6 +1,6 @@
 import { FixedRate } from "@vibedgames/multiplayer";
 import { Math as PhaserMath } from "phaser";
-import { now as simNow } from "../shared/clock";
+import { now as simNow } from "../shared/clock.ts";
 import {
   ASTEROID_CULL_MARGIN,
   BEACON_ACTIVE_S,
@@ -61,19 +61,19 @@ import {
   spawnEnemyState,
   spawnUfoState,
   wavePulse,
-} from "../shared/constants";
-import type { EnemyKind, SharedState, Vec } from "../shared/constants";
-import { rand } from "../shared/rng";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import type { EnemyAi } from "../sys/enemy-ai";
-import { inWorld, magnetPull } from "../sys/geometry";
-import { itemClaimKey, shardClaimKey } from "../sys/pickups";
-import type { Progression } from "../sys/progression";
-import type { HostCombat } from "./host-combat";
-import type { PeerRoster } from "./peer-roster";
-import type { WireValue } from "./wire-read";
-import { STANDINGS_KEY, encodeWorld } from "./world-wire";
+} from "../shared/constants.ts";
+import type { EnemyKind, SharedState, Vec } from "../shared/constants.ts";
+import { rand } from "../shared/rng.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import type { EnemyAi } from "../sys/enemy-ai.ts";
+import { inWorld, magnetPull } from "../sys/geometry.ts";
+import { itemClaimKey, shardClaimKey } from "../sys/pickups.ts";
+import type { Progression } from "../sys/progression.ts";
+import type { HostCombat } from "./host-combat.ts";
+import type { PeerRoster } from "./peer-roster.ts";
+import type { WireValue } from "./wire-read.ts";
+import { STANDINGS_KEY, encodeWorld } from "./world-wire.ts";
 
 /** Late-built collaborators the director consults. */
 export interface HostDirectorHooks {

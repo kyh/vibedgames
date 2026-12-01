@@ -1,8 +1,8 @@
 import { isAPIError } from "better-auth/api";
 import { ORPCError } from "@orpc/server";
 
-import { grantCredits, listBalances, usdToMicro } from "../credits/credit-ledger";
-import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc";
+import { grantCredits, listBalances, usdToMicro } from "../credits/credit-ledger.ts";
+import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc.ts";
 
 const admin = os.admin.use(requireSession).use(rejectApiKey).use(requireAdmin);
 

@@ -1,7 +1,7 @@
-import { BOSS, SAFE, START } from "../data/rooms";
-import type { RoomType } from "../data/rooms";
-import { genCombatRoom } from "./gen";
-import { rand } from "./rng";
+import { BOSS, SAFE, START } from "../data/rooms.ts";
+import type { RoomType } from "../data/rooms.ts";
+import { genCombatRoom } from "./gen.ts";
+import { rand } from "./rng.ts";
 
 export interface Offer {
   type: RoomType;

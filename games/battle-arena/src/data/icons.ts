@@ -1,4 +1,4 @@
-import type { AbilityKey } from "../sim/types";
+import type { AbilityKey } from "../sim/types.ts";
 
 /** Icon basename (no extension) → served path, e.g. iconUrl("item-boots"). */
 export const iconUrl = (name: string) => `./icons/${name}.webp`;

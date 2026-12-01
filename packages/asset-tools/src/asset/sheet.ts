@@ -1,6 +1,6 @@
-import { Bitmap } from "../image/raster.js";
-import { roundHalfToEven } from "../pymath.js";
-import type { Size } from "./paths.js";
+import { Bitmap } from "../image/raster.ts";
+import { roundHalfToEven } from "../pymath.ts";
+import type { Size } from "./paths.ts";
 
 /**
  * Grid operations over sprite sheets: probing which cells actually contain

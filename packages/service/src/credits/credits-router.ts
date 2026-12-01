@@ -1,9 +1,9 @@
 import { ORPCError } from "@orpc/server";
 
-import type { ORPCContext } from "../orpc";
-import { os, requireSession } from "../orpc";
-import { getBalanceMicro, listEntries, redeemCreditCode } from "./credit-ledger";
-import { createCheckoutSession, purchasesEnabled, StripeError } from "./stripe";
+import type { ORPCContext } from "../orpc.ts";
+import { os, requireSession } from "../orpc.ts";
+import { getBalanceMicro, listEntries, redeemCreditCode } from "./credit-ledger.ts";
+import { createCheckoutSession, purchasesEnabled, StripeError } from "./stripe.ts";
 
 const authed = os.credits.use(requireSession);
 

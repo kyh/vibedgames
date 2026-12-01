@@ -1,7 +1,7 @@
-import { RoundScore, scoreNotes } from "./round-score";
-import type { RoundScoreMode } from "./round-score";
+import { RoundScore, scoreNotes } from "./round-score.ts";
+import type { RoundScoreMode } from "./round-score.ts";
 
-export type { RoundScoreMode } from "./round-score";
+export type { RoundScoreMode } from "./round-score.ts";
 
 const STORAGE_KEY = "bomberman:sound";
 const VOICE_LIMIT = 20;

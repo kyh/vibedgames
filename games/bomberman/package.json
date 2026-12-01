@@ -8,7 +8,7 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
     "preview": "vite preview",
-    "test": "node --import tsx --test tools/*-smoke.mts",
+    "test": "node --test tools/*-smoke.mts",
     "typecheck": "tsc --noEmit",
     "test:online": "node tools/two-client.mts"
   },
@@ -24,7 +24,6 @@
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
     "playwright-core": "^1.65.1",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

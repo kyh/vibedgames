@@ -15,8 +15,8 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 
-import { kitMaterial } from "./soldier-kit";
-import type { Kit } from "./soldier-kit";
+import { kitMaterial } from "./soldier-kit.ts";
+import type { Kit } from "./soldier-kit.ts";
 
 const isMesh = (o: Object3D | undefined): o is Mesh => o instanceof Mesh;
 

@@ -1,8 +1,8 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
 import { setResponseHeaders } from "@tanstack/react-start/server";
 
-import { canonicalLocation } from "@/lib/canonical-host";
-import { securityHeaders } from "@/lib/security-headers";
+import { canonicalLocation } from "#/lib/canonical-host.ts";
+import { securityHeaders } from "#/lib/security-headers.ts";
 
 const security = createMiddleware().server(async ({ next, request }) => {
   setResponseHeaders(securityHeaders(new URL(request.url)));

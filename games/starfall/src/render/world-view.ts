@@ -1,7 +1,7 @@
 import { Math as PhaserMath } from "phaser";
 import type Phaser from "phaser";
-import { sfx } from "../audio/sfx";
-import type { HostDirector } from "../net/host-director";
+import { sfx } from "../audio/sfx.ts";
+import type { HostDirector } from "../net/host-director.ts";
 import {
   BEACON_CHARGE_S,
   BEACON_CONTEST_STROBE_HZ,
@@ -20,24 +20,24 @@ import {
   SINGULARITY_PULL_MS,
   SINGULARITY_PULL_RANGE,
   asteroidUnitVerts,
-} from "../shared/constants";
-import type { EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import type { Beam } from "../sys/beam";
-import { DEG, dist2, inWorld } from "../sys/geometry";
-import type { RemoteFire } from "../sys/remote-fire";
-import { SINGULARITY_TINT } from "../sys/weapons";
-import type { Weapons } from "../sys/weapons";
-import { REDUCED_MOTION } from "./battle-fx";
-import { enemyChargeDuration, enemyChargeProgress } from "./charge-progress";
-import { weaponLook } from "./combat-visuals";
-import type { PipTarget } from "./edge-pips";
-import { fleetPose, hostileShotLook } from "./fleet-acting";
-import type { FxImportance, FxPool } from "./fx-pool";
-import type { Layers } from "./layers";
-import { itemTint } from "./tint";
-import type { TraumaCamera } from "./trauma-camera";
+} from "../shared/constants.ts";
+import type { EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import type { Beam } from "../sys/beam.ts";
+import { DEG, dist2, inWorld } from "../sys/geometry.ts";
+import type { RemoteFire } from "../sys/remote-fire.ts";
+import { SINGULARITY_TINT } from "../sys/weapons.ts";
+import type { Weapons } from "../sys/weapons.ts";
+import { REDUCED_MOTION } from "./battle-fx.ts";
+import { enemyChargeDuration, enemyChargeProgress } from "./charge-progress.ts";
+import { weaponLook } from "./combat-visuals.ts";
+import type { PipTarget } from "./edge-pips.ts";
+import { fleetPose, hostileShotLook } from "./fleet-acting.ts";
+import type { FxImportance, FxPool } from "./fx-pool.ts";
+import type { Layers } from "./layers.ts";
+import { itemTint } from "./tint.ts";
+import type { TraumaCamera } from "./trauma-camera.ts";
 import {
   GLAIVE_TRI,
   UFO_OUTLINE,
@@ -54,7 +54,7 @@ import {
   strokeHexRing,
   strokeRegularPolygon,
   strokeTransformed,
-} from "./vector-shapes";
+} from "./vector-shapes.ts";
 
 /** Late-built collaborators whose state the view draws. */
 export interface WorldViewHooks {

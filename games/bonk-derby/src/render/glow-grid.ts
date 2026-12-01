@@ -1,4 +1,4 @@
-import { FLOOR_CELLS, FLOOR_COLS, FLOOR_ROWS } from "../pixel/stage";
+import { FLOOR_CELLS, FLOOR_COLS, FLOOR_ROWS } from "../pixel/stage.ts";
 
 const HALF_X = FLOOR_COLS / FLOOR_CELLS / 2;
 const HALF_Z = FLOOR_ROWS / FLOOR_CELLS / 2;

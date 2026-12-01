@@ -1,13 +1,13 @@
-import { reachScale } from "../render/quality";
+import { reachScale } from "../render/quality.ts";
 import type { RigidBody } from "#rapier";
 import * as THREE from "three";
 
-import { geoLayoutKey } from "../assets/loader";
-import type { ModelCache } from "../assets/loader";
-import { modelUrl } from "../assets/manifest";
-import type { PhysicsWorld } from "../physics/physics-world";
-import type { ParkedSpec } from "../world/furniture";
-import { isMesh } from "../shared/three-guards";
+import { geoLayoutKey } from "../assets/loader.ts";
+import type { ModelCache } from "../assets/loader.ts";
+import { modelUrl } from "../assets/manifest.ts";
+import type { PhysicsWorld } from "../physics/physics-world.ts";
+import type { ParkedSpec } from "../world/furniture.ts";
+import { isMesh } from "../shared/three-guards.ts";
 
 const BODY_LIFT = 0.8;
 const HIT_RADIUS = 2.6;

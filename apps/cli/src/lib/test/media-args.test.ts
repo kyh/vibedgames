@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 
-import { parseDownloadFlag, parseRunInput, readExplicitLocalFile } from "../media-args.js";
-import { makeCleanups, makeTmpDir } from "../../../test/_helpers.js";
+import { parseDownloadFlag, parseRunInput, readExplicitLocalFile } from "../media-args.ts";
+import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 
@@ -85,6 +85,13 @@ test("parseRunInput strips --async=true via the reserved-flags guard", () => {
   assert.deepEqual(parseRunInput(["--prompt", "x", "--async=true"]), {
     prompt: "x",
   });
+});
+
+test("parseRunInput keeps --field and its value out of the model input", () => {
+  assert.deepEqual(parseRunInput(["--prompt", "x", "--async", "--field", "request_id"]), {
+    prompt: "x",
+  });
+  assert.deepEqual(parseRunInput(["--prompt", "x", "--field=images[0].url"]), { prompt: "x" });
 });
 
 test("parseDownloadFlag handles --download=template form", () => {

@@ -1,4 +1,4 @@
-import { parklandAt } from "./land-class";
+import { parklandAt } from "./land-class.ts";
 
 /**
  * Car-free park land. The Presidio is deliberately NOT in it: parkland with a

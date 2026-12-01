@@ -1,5 +1,5 @@
-import { HERO_NAMES } from "./animations";
-import type { HeroName } from "./animations";
+import { HERO_NAMES } from "./animations.ts";
+import type { HeroName } from "./animations.ts";
 
 type Reached = Readonly<{ hero: HeroName; biome: number; depth: number; gold: number }>;
 

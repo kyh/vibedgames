@@ -2,8 +2,8 @@ import { cn } from "cn";
 import { Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 
-import { gameChromeMotion, useGameChromeHidden } from "@/components/game/game-chrome";
-import { useGameParam, usePathname } from "@/lib/use-game-param";
+import { gameChromeMotion, useGameChromeHidden } from "#/components/game/game-chrome.tsx";
+import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
 
 const bracketClass =
   "absolute inset-0 flex items-center justify-between before:content-['['] after:content-[']']";

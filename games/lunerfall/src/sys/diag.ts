@@ -6,14 +6,14 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 
-import type { RoomState } from "../state/room-state";
-import type { RunState } from "../state/run-state";
-import type { SeatState } from "../state/seat-state";
-import { Navigator } from "./nav";
-import type { NavPoint, NavStep } from "./nav";
-import { Pilot } from "./pilot";
-import type { Intent, PilotTarget, PilotView } from "./pilot";
-import type { RunManager } from "./run";
+import type { RoomState } from "../state/room-state.ts";
+import type { RunState } from "../state/run-state.ts";
+import type { SeatState } from "../state/seat-state.ts";
+import { Navigator } from "./nav.ts";
+import type { NavPoint, NavStep } from "./nav.ts";
+import { Pilot } from "./pilot.ts";
+import type { Intent, PilotTarget, PilotView } from "./pilot.ts";
+import type { RunManager } from "./run.ts";
 
 type Phase = "menu" | "fight" | "loot" | "exit" | "transition" | "dead";
 

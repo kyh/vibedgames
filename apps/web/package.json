@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*"
+  },
   "scripts": {
     "dev": "pnpm with-env cf dev",
     "build": "cf build",
@@ -11,10 +14,10 @@
     "clean": "rm -rf .cache .cloudflare .turbo .tanstack .wrangler dist node_modules",
     "deploy": "cf deploy && pnpm r2:lifecycle",
     "deploy:preview": "pnpm -F @repo/db push:preview && cf previews deploy",
-    "og:video": "tsx scripts/og-video.ts",
+    "og:video": "node scripts/og-video.ts",
     "preview": "vite preview",
     "r2:lifecycle": "cf r2 buckets lifecycle update vibedgames-games --rules @./infra/r2/vibedgames-games.lifecycle.json --force",
-    "test": "node --import tsx --test \"src/**/*.test.ts\" \"test/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\" \"test/*.test.ts\"",
     "typecheck": "cf workers types && tsc --noEmit",
     "with-env": "dotenv -e ../../.env --"
   },
@@ -59,7 +62,6 @@
     "@vitejs/plugin-react": "catalog:",
     "cf": "catalog:",
     "playwright-core": "^1.65.1",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-singlefile": "^2.3.4"

@@ -3,9 +3,9 @@ import { inviteCode } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { ORPCError } from "@orpc/server";
 
-import { usdToMicro } from "../credits/credit-ledger";
-import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc";
-import { buildInviteRows } from "./invite-create";
+import { usdToMicro } from "../credits/credit-ledger.ts";
+import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc.ts";
+import { buildInviteRows } from "./invite-create.ts";
 
 const authed = os.auth.use(requireSession);
 const sessionOnly = authed.use(rejectApiKey);

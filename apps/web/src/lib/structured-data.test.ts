@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import type { SiteGraphNode } from "@/lib/structured-data";
-import { serializeJsonLd, siteGraph } from "@/lib/structured-data";
-import { siteConfig } from "@/lib/site-config";
+import type { SiteGraphNode } from "#/lib/structured-data.ts";
+import { serializeJsonLd, siteGraph } from "#/lib/structured-data.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const graph = siteGraph();
 const nodes = graph["@graph"];

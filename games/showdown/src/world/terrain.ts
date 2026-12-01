@@ -1,5 +1,5 @@
 import type { BufferGeometry } from "three";
-import { clamp } from "../utils";
+import { clamp } from "../utils.ts";
 
 /** Two grassy terraces on each side of the low courtyard, joined by walkable ramps. */
 export const terrainHeight = (_x: number, z: number) => {

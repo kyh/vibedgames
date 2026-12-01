@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 
-import { featuredGames, gameUrl } from "@/components/game/data";
-import type { BrowseInput, BrowseOutput } from "@/lib/mcp-gallery-schema";
-import { GALLERY_URI } from "@/lib/mcp-gallery-schema";
-import { siteConfig } from "@/lib/site-config";
+import { featuredGames, gameUrl } from "#/components/game/data.ts";
+import type { BrowseInput, BrowseOutput } from "#/lib/mcp-gallery-schema.ts";
+import { GALLERY_URI } from "#/lib/mcp-gallery-schema.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const matches = (haystack: string, words: readonly string[]) => {
   const text = haystack.toLowerCase();

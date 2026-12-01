@@ -1,22 +1,22 @@
 import * as THREE from "three";
 
-import type { LootBox } from "./combat/combat";
-import type { BrawlerId } from "./config";
-import { mustGet, mustGetInput } from "./dom";
-import type { Brawler } from "./entities/brawler";
-import { EVADE } from "./entities/evasion";
-import type { Game } from "./game";
-import { FLOATER_LIFE, createFloaters, spawnFloater, styleFloater } from "./hud-floaters";
-import type { Floater } from "./hud-floaters";
-import type { Stick } from "./input";
-import { buildLobby } from "./hud-lobby";
-import { buildBrawlerCards, markSelectedCard } from "./hud-menu";
-import type { RunVerdict } from "./polish/best-run";
-import { createBoxBar, createOverhead, syncBoxBar, syncOverhead } from "./hud-overheads";
-import type { BoxBar, Overhead } from "./hud-overheads";
-import { buildSettingsPanel, renderStats, syncSettingsPanel } from "./hud-settings";
-import type { FeedRecorder, FloatRecorder } from "./net/presentation";
-import { clamp } from "./utils";
+import type { LootBox } from "./combat/combat.ts";
+import type { BrawlerId } from "./config.ts";
+import { mustGet, mustGetInput } from "./dom.ts";
+import type { Brawler } from "./entities/brawler.ts";
+import { EVADE } from "./entities/evasion.ts";
+import type { Game } from "./game.ts";
+import { FLOATER_LIFE, createFloaters, spawnFloater, styleFloater } from "./hud-floaters.ts";
+import type { Floater } from "./hud-floaters.ts";
+import type { Stick } from "./input.ts";
+import { buildLobby } from "./hud-lobby.ts";
+import { buildBrawlerCards, markSelectedCard } from "./hud-menu.ts";
+import type { RunVerdict } from "./polish/best-run.ts";
+import { createBoxBar, createOverhead, syncBoxBar, syncOverhead } from "./hud-overheads.ts";
+import type { BoxBar, Overhead } from "./hud-overheads.ts";
+import { buildSettingsPanel, renderStats, syncSettingsPanel } from "./hud-settings.ts";
+import type { FeedRecorder, FloatRecorder } from "./net/presentation.ts";
+import { clamp } from "./utils.ts";
 
 const padTime = (hour: number) => {
   const h = Math.floor(hour) % 24;

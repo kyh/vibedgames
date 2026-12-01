@@ -1,7 +1,7 @@
-import { sameInput } from "../shared/input";
-import type { SlotInput } from "../shared/input";
-import { cloneSim, stepSim } from "../shared/sim";
-import type { SimState, Slot } from "../shared/sim";
+import { sameInput } from "../shared/input.ts";
+import type { SlotInput } from "../shared/input.ts";
+import { cloneSim, stepSim } from "../shared/sim.ts";
+import type { SimState, Slot } from "../shared/sim.ts";
 
 /** Slot A's and slot B's inputs on one tick (null: nobody steers that paddle). */
 export type SlotInputs = readonly [SlotInput | null, SlotInput | null];

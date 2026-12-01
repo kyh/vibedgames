@@ -7,27 +7,33 @@ import type {
   MeleeAttack,
   SpreadAttack,
   VolleyAttack,
-} from "../config";
-import { BRAWLER_RADIUS, TUNING } from "../config";
-import { showSlash, swingMelee } from "../combat/melee";
-import type { Game } from "../game";
-import { IntentAck } from "../net/intent-ack";
-import { clamp, damp, dampAngle } from "../utils";
+} from "../config.ts";
+import { BRAWLER_RADIUS, TUNING } from "../config.ts";
+import { showSlash, swingMelee } from "../combat/melee.ts";
+import type { Game } from "../game.ts";
+import { IntentAck } from "../net/intent-ack.ts";
+import { clamp, damp, dampAngle } from "../utils.ts";
 import {
   buildBrawlerModel,
   PLAYER_DISC_GEOMETRY,
   SUPER_RING_GEOMETRY,
   TEAM_RING_GEOMETRY,
-} from "./brawler-model";
-import type { BrawlerModel } from "./brawler-model";
-import { advanceEvasion, createEvasion, EVADE, evadeStyle, evasionInvulnerable } from "./evasion";
-import type { EvasionState } from "./evasion";
-import { sampleMeleePose } from "./melee-pose";
-import type { MeleeCue, MeleePose } from "./melee-pose";
-import { BURST_SLOW, leapFlight, leapPoint, stepMover } from "./movement";
-import type { LeapArc } from "./movement";
-import { rangedPoseDuration, sampleRangedPose } from "./ranged-pose";
-import type { RangedCue } from "./ranged-pose";
+} from "./brawler-model.ts";
+import type { BrawlerModel } from "./brawler-model.ts";
+import {
+  advanceEvasion,
+  createEvasion,
+  EVADE,
+  evadeStyle,
+  evasionInvulnerable,
+} from "./evasion.ts";
+import type { EvasionState } from "./evasion.ts";
+import { sampleMeleePose } from "./melee-pose.ts";
+import type { MeleeCue, MeleePose } from "./melee-pose.ts";
+import { BURST_SLOW, leapFlight, leapPoint, stepMover } from "./movement.ts";
+import type { LeapArc } from "./movement.ts";
+import { rangedPoseDuration, sampleRangedPose } from "./ranged-pose.ts";
+import type { RangedCue } from "./ranged-pose.ts";
 
 /**
  * Who advances a body each frame: the sim (solo, the host), local prediction

@@ -7,12 +7,12 @@ import { OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
 import type { AnyProcedure } from "@orpc/server";
 import { call, getRouter, ORPCError, Procedure, walkProcedureContractsSync } from "@orpc/server";
 
-import { startD1 } from "./d1.test-utils";
-import { API_KEY_SESSION_PREFIX } from "./identity/api-key";
-import { OAUTH_SESSION_PREFIX } from "./identity/oauth-token";
-import { createAuth } from "./identity/auth";
-import type { ORPCContext } from "./orpc";
-import { appRouter } from "./root-router";
+import { startD1 } from "./d1.test-utils.ts";
+import { API_KEY_SESSION_PREFIX } from "./identity/api-key.ts";
+import { OAUTH_SESSION_PREFIX } from "./identity/oauth-token.ts";
+import { createAuth } from "./identity/auth.ts";
+import type { ORPCContext } from "./orpc.ts";
+import { appRouter } from "./root-router.ts";
 
 const d1 = await startD1();
 

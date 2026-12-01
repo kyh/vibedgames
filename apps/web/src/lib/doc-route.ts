@@ -1,15 +1,15 @@
-import type { Doc } from "@/lib/doc";
+import type { Doc } from "#/lib/doc.ts";
 import {
   MARKDOWN,
   markdownResponse,
   negotiate,
   notAcceptableResponse,
   VARY,
-} from "@/lib/content-negotiation";
-import { docToMarkdown } from "@/lib/doc";
-import { pageImage, pageImageAlt } from "@/lib/og-media";
-import { siteConfig } from "@/lib/site-config";
-import { pageGraph } from "@/lib/structured-data";
+} from "#/lib/content-negotiation.ts";
+import { docToMarkdown } from "#/lib/doc.ts";
+import { pageImage, pageImageAlt } from "#/lib/og-media.ts";
+import { siteConfig } from "#/lib/site-config.ts";
+import { pageGraph } from "#/lib/structured-data.ts";
 
 /**
  * Server GET handler for a page with a markdown representation.

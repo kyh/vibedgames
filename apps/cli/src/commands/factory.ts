@@ -6,10 +6,10 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { run } from "../lib/run.js";
-import type { RunResult } from "../lib/run.js";
-import { isJsonObject, isJsonString } from "../lib/types.js";
-import type { JsonValue } from "../lib/types.js";
+import { run } from "../lib/run.ts";
+import type { RunResult } from "../lib/run.ts";
+import { isJsonObject, isJsonString } from "../lib/types.ts";
+import type { JsonValue } from "../lib/types.ts";
 
 /**
  * `vg factory` — the autonomous game factory, shipped as an optional plugin.

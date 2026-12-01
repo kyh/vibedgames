@@ -8,7 +8,7 @@ import type {
   Reflex,
   ReflexInputs,
   TestHooks,
-} from "./types.js";
+} from "./types.ts";
 
 export type {
   ActionOption,
@@ -22,7 +22,7 @@ export type {
   ReflexInputs,
   SetStateResult,
   TestHooks,
-} from "./types.js";
+} from "./types.ts";
 
 declare global {
   var __GAME_DIAGNOSTICS__: Diagnostics | undefined;

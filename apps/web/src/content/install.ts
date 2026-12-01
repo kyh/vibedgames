@@ -1,6 +1,6 @@
-import type { Doc } from "@/lib/doc";
-import { INSTALL_PROMPT } from "@/lib/install-prompt";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const MCP_URL = `${siteConfig.url}/mcp`;
 

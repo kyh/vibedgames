@@ -1,8 +1,8 @@
-import { Inventory } from "./inventory";
-import { Skills } from "./skills";
-import { Collections } from "./collections";
-import type { AnimalSave } from "./save";
-import { HP_REGEN_PER_DAY, MAX_HP, MAX_ENERGY, START_GOLD } from "../config";
+import { Inventory } from "./inventory.ts";
+import { Skills } from "./skills.ts";
+import { Collections } from "./collections.ts";
+import type { AnimalSave } from "./save.ts";
+import { HP_REGEN_PER_DAY, MAX_HP, MAX_ENERGY, START_GOLD } from "../config.ts";
 
 /**
  * Finished farm work this session. The purse is spent as well as earned, so

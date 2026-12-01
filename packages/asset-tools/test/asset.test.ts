@@ -5,25 +5,25 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { getAll, getFlag, getString, parseArgs } from "../src/args.js";
-import { must } from "./must.js";
-import { isJsonObject } from "../src/asset/json.js";
-import type { JsonValue } from "../src/asset/json.js";
-import { LuaParseError, parseLua } from "../src/asset/lua.js";
-import { checkManifest, exportManifest } from "../src/asset/manifest.js";
-import { parseFrame, prettyPath, toPythonJson, walkFiles } from "../src/asset/paths.js";
-import { analyzeBaseline, probeSheet } from "../src/asset/sheet.js";
-import { collectSizes, sizesToCsv } from "../src/asset/sizes.js";
-import { Bitmap } from "../src/image/raster.js";
-import { frameGeometry, runQc } from "../src/sprite/qc.js";
+import { getAll, getFlag, getString, parseArgs } from "../src/args.ts";
+import { must } from "./must.ts";
+import { isJsonObject } from "../src/asset/json.ts";
+import type { JsonValue } from "../src/asset/json.ts";
+import { LuaParseError, parseLua } from "../src/asset/lua.ts";
+import { checkManifest, exportManifest } from "../src/asset/manifest.ts";
+import { parseFrame, prettyPath, toPythonJson, walkFiles } from "../src/asset/paths.ts";
+import { analyzeBaseline, probeSheet } from "../src/asset/sheet.ts";
+import { collectSizes, sizesToCsv } from "../src/asset/sizes.ts";
+import { Bitmap } from "../src/image/raster.ts";
+import { frameGeometry, runQc } from "../src/sprite/qc.ts";
 import {
   cellSizeOf,
   DEFAULT_TOLERANCES,
   FRAME_HEIGHT,
   FRAME_WIDTH,
   loadSizeContract,
-} from "../src/sprite/size-contract.js";
-import { roundHalfToEven } from "../src/pymath.js";
+} from "../src/sprite/size-contract.ts";
+import { roundHalfToEven } from "../src/pymath.ts";
 
 const workspace = () => mkdtempSync(path.join(tmpdir(), "vg-asset-"));
 
@@ -444,7 +444,7 @@ test("-h and --help list the declared options and exit 0", () => {
   );
 
   for (const flag of ["-h", "--help"]) {
-    const run = spawnSync(process.execPath, ["--import", "tsx", entry, flag], {
+    const run = spawnSync(process.execPath, [entry, flag], {
       encoding: "utf-8",
     });
 
@@ -519,7 +519,7 @@ test("an option outside the declared surface is rejected", () => {
   );
 
   const run = (...argv: string[]) =>
-    spawnSync(process.execPath, ["--import", "tsx", entry, ...argv], { encoding: "utf-8" });
+    spawnSync(process.execPath, [entry, ...argv], { encoding: "utf-8" });
 
   const typo = run("--k-colours", "4");
   assert.equal(typo.status, 2, `a misspelled option must be a usage error: ${typo.stderr}`);
@@ -576,7 +576,7 @@ test("integer options refuse a fractional value, float options keep it", () => {
   );
 
   const run = (...argv: string[]) =>
-    spawnSync(process.execPath, ["--import", "tsx", entry, ...argv], { encoding: "utf-8" });
+    spawnSync(process.execPath, [entry, ...argv], { encoding: "utf-8" });
 
   const fractional = run("--rows", "3.7");
   assert.equal(fractional.status, 2, "a fractional row count is a usage error");

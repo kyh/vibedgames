@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { ASSET_TOOLS } from "./asset.js";
+import { ASSET_TOOLS } from "./asset.ts";
 
-const PYTHON_TOOLS = new Set(["align-framing", "render-model"]);
+const PYTHON_TOOLS = new Set(["align-framing", "rebuild-object", "render-model"]);
 
 const nodeTools = Object.keys(ASSET_TOOLS).filter((name) => !PYTHON_TOOLS.has(name));
 
@@ -81,8 +81,6 @@ test("every asset tool loads and reports a usage error, not a crash", (t) => {
     const run = spawnSync(
       process.execPath,
       [
-        "--import",
-        import.meta.resolve("tsx"),
         "--input-type=module",
         "-e",
         `const { ASSET_TOOLS } = await import(${JSON.stringify(registry)}); (await ASSET_TOOLS[${JSON.stringify(name)}].load())([]);`,
@@ -105,13 +103,9 @@ test("every asset tool loads and reports a usage error, not a crash", (t) => {
 test("vg asset <tool> --help names the tool and lists its options", () => {
   const cli = path.join(import.meta.dirname, "..", "index.ts");
 
-  const help = spawnSync(
-    process.execPath,
-    ["--import", "tsx", cli, "asset", "pack-spritesheet", "--help"],
-    {
-      encoding: "utf-8",
-    },
-  );
+  const help = spawnSync(process.execPath, [cli, "asset", "pack-spritesheet", "--help"], {
+    encoding: "utf-8",
+  });
 
   assert.equal(help.status, 0, help.stderr);
   assert.ok(help.stdout.startsWith(ASSET_TOOLS["pack-spritesheet"].description));

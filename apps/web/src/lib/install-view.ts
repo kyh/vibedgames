@@ -1,4 +1,4 @@
-import { HTML, negotiate, parseAccept } from "@/lib/content-negotiation";
+import { HTML, negotiate, parseAccept } from "#/lib/content-negotiation.ts";
 
 /** User agents of AI crawlers and assistants' fetchers, which get the agent markdown whatever they accept. */
 export const AI_BOT_UA =

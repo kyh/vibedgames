@@ -5,7 +5,7 @@ import { MAX_FILE_SIZE } from "@repo/contract/deploy/deploy-schema";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { ORPCError } from "@orpc/server";
 
-import { readBytesBounded } from "../generate/provider-io";
+import { readBytesBounded } from "../generate/provider-io.ts";
 
 /** A `deploy.upload` file decoded to the bytes R2 stores. */
 export interface DecodedFile {

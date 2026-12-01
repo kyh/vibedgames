@@ -1,9 +1,9 @@
 import type { ActionOption, PlaytestManifest, ReflexInputs } from "@vibedgames/playtest";
 
-import { HERO_BY_ID } from "../data/heroes";
-import type { AbilityKey } from "../data/heroes";
-import type { GameScene } from "../scenes/game-scene";
-import type { TargetSense } from "./sense";
+import { HERO_BY_ID } from "../data/heroes.ts";
+import type { AbilityKey } from "../data/heroes.ts";
+import type { GameScene } from "../scenes/game-scene.ts";
+import type { TargetSense } from "./sense.ts";
 
 export type MobaDiagnostics = ReturnType<GameScene["diagnostics"]>;
 

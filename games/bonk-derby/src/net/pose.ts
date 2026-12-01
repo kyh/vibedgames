@@ -1,19 +1,19 @@
 import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
-import { CAR_RADIUS } from "../shared/constants";
-import { attackClock, bulkOf, swingAt } from "../sim/car";
-import type { Car, CarMode, HitHow } from "../sim/car";
-import type { Ghost } from "../sim/field";
-import { CAR_KINDS, KINDS } from "../sim/kinds";
-import type { CarKind } from "../sim/kinds";
-import { SHOT_KINDS, makeShot } from "../sim/shots";
-import type { Shot } from "../sim/shots";
-import { GIANT_RADIUS, SPECIALS } from "../sim/specials";
-import type { ModKind, SpecialKind } from "../sim/specials";
-import { headingQuat } from "../sim/vehicle";
-import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "./wire";
-import type { WireField } from "./wire";
+import { CAR_RADIUS } from "../shared/constants.ts";
+import { attackClock, bulkOf, swingAt } from "../sim/car.ts";
+import type { Car, CarMode, HitHow } from "../sim/car.ts";
+import type { Ghost } from "../sim/field.ts";
+import { CAR_KINDS, KINDS } from "../sim/kinds.ts";
+import type { CarKind } from "../sim/kinds.ts";
+import { SHOT_KINDS, makeShot } from "../sim/shots.ts";
+import type { Shot } from "../sim/shots.ts";
+import { GIANT_RADIUS, SPECIALS } from "../sim/specials.ts";
+import type { ModKind, SpecialKind } from "../sim/specials.ts";
+import { headingQuat } from "../sim/vehicle.ts";
+import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "./wire.ts";
+import type { WireField } from "./wire.ts";
 
 export type Quat = readonly [number, number, number, number];
 

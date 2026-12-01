@@ -1,8 +1,8 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
-import { Canvas } from "@/components/canvas/canvas";
-import { GameChrome } from "@/components/game/game-chrome";
-import { Nav } from "@/components/game/nav";
+import { Canvas } from "#/components/canvas/canvas.tsx";
+import { GameChrome } from "#/components/game/game-chrome.tsx";
+import { Nav } from "#/components/game/nav.tsx";
 
 const SiteLayout = () => (
   <GameChrome>

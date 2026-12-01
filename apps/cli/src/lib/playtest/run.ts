@@ -1,13 +1,13 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import type { JsonValue } from "../types.js";
-import { isJsonObject, isJsonString } from "../types.js";
-import type { AgentConfig, AgentRecord } from "./agent.js";
-import { browserEnv, inPageAgent } from "./agent.js";
-import type { GameBrowser, Sample, Window } from "./browser.js";
-import type { Controls } from "./controls.js";
-import { HarnessError } from "./errors.js";
-import { keyInitsFor, keyTable } from "./keys.js";
+import type { JsonValue } from "../types.ts";
+import { isJsonObject, isJsonString } from "../types.ts";
+import type { AgentConfig, AgentRecord } from "./agent.ts";
+import { browserEnv, inPageAgent } from "./agent.ts";
+import type { GameBrowser, Sample, Window } from "./browser.ts";
+import type { Controls } from "./controls.ts";
+import { HarnessError } from "./errors.ts";
+import { keyInitsFor, keyTable } from "./keys.ts";
 
 export const THRESHOLDS = {
   /** Mean `move` confidence below which the state is probably too thin to decide from. */

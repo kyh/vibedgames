@@ -151,7 +151,9 @@ Two more routes at this decision point:
   - Colour lives in that shared colormap, so runtime `material.color`
     **multiplies** — it can only darken. Recolours are baked variants:
     `gltf-transform copy in.glb out.gltf`, edit the atlas, repack.
-  - Measure axes before placement: `npx @gltf-transform/cli inspect model.glb`.
+  - Measure axes before placement: `pnpm exec gltf-transform inspect model.glb`
+    (`pnpm add -D @gltf-transform/cli` once; the same CLI does the read→write
+    and `copy` steps above).
     Kenney streetlight arms run local −Z; Meshy vehicles/props face ±X
     (yaw −π/2, scale by the length axis, ground at y=0).
   - Kits are authored at different scales (Kenney Car Kit ≈ 1.5×2.75 u, City

@@ -4,20 +4,20 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { OFFLINE_PLAYER_ID, applyPatch, diffState } from "@vibedgames/multiplayer";
 import type { PatchOp } from "@vibedgames/multiplayer";
 
-import { BattleBeatDirector, waveBattleBeat } from "../src/render/battle-beat";
-import type { BattleBeatInput } from "../src/render/battle-beat";
-import { BossEncounters } from "../src/render/boss-encounters";
-import type { BossObservation } from "../src/render/boss-encounters";
+import { BattleBeatDirector, waveBattleBeat } from "../src/render/battle-beat.ts";
+import type { BattleBeatInput } from "../src/render/battle-beat.ts";
+import { BossEncounters } from "../src/render/boss-encounters.ts";
+import type { BossObservation } from "../src/render/boss-encounters.ts";
 import {
   enemyChargeDuration,
   enemyChargeProgress,
   usesLockedAim,
-} from "../src/render/charge-progress";
-import { FIRE_BASE, decodeFire, encodeFire } from "../src/net/fire-wire";
-import { HostIntents, readIntents } from "../src/net/intents";
-import type { IntentBatch } from "../src/net/intents";
-import { asWireRecord } from "../src/net/wire-read";
-import type { WireRecord } from "../src/net/wire-read";
+} from "../src/render/charge-progress.ts";
+import { FIRE_BASE, decodeFire, encodeFire } from "../src/net/fire-wire.ts";
+import { HostIntents, readIntents } from "../src/net/intents.ts";
+import type { IntentBatch } from "../src/net/intents.ts";
+import { asWireRecord } from "../src/net/wire-read.ts";
+import type { WireRecord } from "../src/net/wire-read.ts";
 import {
   ASTEROIDS_KEY,
   DETAILS_KEY,
@@ -31,8 +31,13 @@ import {
   readShotRow,
   readStandings,
   toSim,
-} from "../src/net/world-wire";
-import { burstLifetime, burstStage, contactPoint, weaponLook } from "../src/render/combat-visuals";
+} from "../src/net/world-wire.ts";
+import {
+  burstLifetime,
+  burstStage,
+  contactPoint,
+  weaponLook,
+} from "../src/render/combat-visuals.ts";
 import {
   ELITE_HP_BASE,
   ENEMY_SPECS,
@@ -43,12 +48,12 @@ import {
   scaleWeaponForLevel,
   spawnEnemyState,
   WEAPONS_SPECIAL,
-} from "../src/shared/constants";
-import type { EnemyKind } from "../src/shared/constants";
-import { WeaponMastery } from "../src/shared/weapon-mastery";
-import { Link } from "../src/state/link";
-import { buildVolley } from "../src/sys/volley";
-import type { FireSpec } from "../src/sys/volley";
+} from "../src/shared/constants.ts";
+import type { EnemyKind } from "../src/shared/constants.ts";
+import { WeaponMastery } from "../src/shared/weapon-mastery.ts";
+import { Link } from "../src/state/link.ts";
+import { buildVolley } from "../src/sys/volley.ts";
+import type { FireSpec } from "../src/sys/volley.ts";
 
 const windups: { kind: EnemyKind; ms: number }[] = [
   { kind: "drone", ms: 400 },

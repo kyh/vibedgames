@@ -3,8 +3,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { getBaseUrl, saveConfig } from "../lib/config.js";
-import { OAuthError, pollDeviceToken, requestDeviceCode } from "../lib/oauth.js";
+import { getBaseUrl, saveConfig } from "../lib/config.ts";
+import { OAuthError, pollDeviceToken, requestDeviceCode } from "../lib/oauth.ts";
 
 const SLOW_DOWN_STEP_MS = 5000;
 

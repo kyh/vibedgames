@@ -1,8 +1,8 @@
 import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, RingGeometry } from "three";
 import type { Scene } from "three";
 
-import type { Cell } from "../game/board";
-import { DEATH_HEIGHT, WELL_CENTER_X, WELL_CENTER_Z, WELL_WIDTH } from "../shared/constants";
+import type { Cell } from "../game/board.ts";
+import { DEATH_HEIGHT, WELL_CENTER_X, WELL_CENTER_Z, WELL_WIDTH } from "../shared/constants.ts";
 
 interface Mark {
   mesh: Mesh<RingGeometry, MeshBasicMaterial>;

@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Prose } from "@/components/site/prose";
-import { docsDoc } from "@/content/docs";
-import { docHandler, docHead, varyHeaders } from "@/lib/doc-route";
+import { Prose } from "#/components/site/prose.tsx";
+import { docsDoc } from "#/content/docs.ts";
+import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 
 export const Route = createFileRoute("/docs")({
   component: () => <Prose doc={docsDoc} />,

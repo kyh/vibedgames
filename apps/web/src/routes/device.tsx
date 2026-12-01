@@ -4,9 +4,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { APIError } from "better-auth/api";
 
-import { getServerContext } from "@/auth/server";
-import { leaveFor, signInHref } from "@/lib/leave-for";
-import { DeviceApproval } from "@/components/oauth/device-approval";
+import { getServerContext } from "#/auth/server.ts";
+import { leaveFor, signInHref } from "#/lib/leave-for.ts";
+import { DeviceApproval } from "#/components/oauth/device-approval.tsx";
 
 const deviceSearchSchema = z.object({ user_code: z.string().optional() });
 

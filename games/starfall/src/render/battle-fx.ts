@@ -1,9 +1,9 @@
 import type Phaser from "phaser";
 import { BlendModes } from "phaser";
 
-import { burstLifetime, burstStage } from "./combat-visuals";
-import type { BurstKind, WeaponLook } from "./combat-visuals";
-import type { FxImportance } from "./fx-pool";
+import { burstLifetime, burstStage } from "./combat-visuals.ts";
+import type { BurstKind, WeaponLook } from "./combat-visuals.ts";
+import type { FxImportance } from "./fx-pool.ts";
 
 export const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 

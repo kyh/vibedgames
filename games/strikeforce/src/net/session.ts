@@ -2,7 +2,7 @@ import { isOfflineRequested } from "@repo/embed";
 import { MultiplayerClient, quickMatch } from "@vibedgames/multiplayer";
 import type { MultiplayerClientOptions } from "@vibedgames/multiplayer";
 
-import { FALLBACK_MS, LOBBY, MAX_PLAYERS, PARTY, roomId } from "./protocol";
+import { FALLBACK_MS, LOBBY, MAX_PLAYERS, PARTY, roomId } from "./protocol.ts";
 
 const devPartyHost = (params: URLSearchParams) => {
   const raw = params.get("party");

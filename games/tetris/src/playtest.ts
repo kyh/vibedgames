@@ -1,10 +1,10 @@
 import type { PlaytestManifest, ReflexInputs } from "@vibedgames/playtest";
 
-import { screenToWorld } from "./game/camera-correction";
-import type { ScreenDir } from "./game/camera-correction";
-import { ZONES } from "./game/placement";
-import type { Zone } from "./game/placement";
-import type { TetrisDiagnostics } from "./scenes/game-scene";
+import { screenToWorld } from "./game/camera-correction.ts";
+import type { ScreenDir } from "./game/camera-correction.ts";
+import { ZONES } from "./game/placement.ts";
+import type { Zone } from "./game/placement.ts";
+import type { TetrisDiagnostics } from "./scenes/game-scene.ts";
 
 export type PlaytestDiagnostics = TetrisDiagnostics & { paused: boolean };
 

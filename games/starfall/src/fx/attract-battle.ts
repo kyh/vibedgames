@@ -1,9 +1,9 @@
 import type Phaser from "phaser";
 import { BlendModes, Math as PhaserMath } from "phaser";
 
-import type { FxPool } from "../render/fx-pool";
-import { ENEMY_SPECS } from "../shared/constants";
-import type { EnemyKind, Vec } from "../shared/constants";
+import type { FxPool } from "../render/fx-pool.ts";
+import { ENEMY_SPECS } from "../shared/constants.ts";
+import type { EnemyKind, Vec } from "../shared/constants.ts";
 
 /** Builds a ship Graphics (delegates to the scene's real makeShipGfx). */
 type ShipFactory = (tint: number, level: number) => Phaser.GameObjects.Graphics;

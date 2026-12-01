@@ -1,10 +1,10 @@
-export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.js";
+export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.ts";
 
-export { PhysicalGamepad, isPadConnected } from "./physical.js";
+export { PhysicalGamepad, isPadConnected } from "./physical.ts";
 
-export { safeAreaInset } from "./safe-area.js";
+export { safeAreaInset } from "./safe-area.ts";
 
-export type { PadButton, PhysicalGamepadOptions } from "./physical.js";
+export type { PadButton, PhysicalGamepadOptions } from "./physical.ts";
 
 export type {
   ButtonLayout,
@@ -19,4 +19,4 @@ export type {
   VirtualGamepadOptions,
   Viewport,
   VisibilityPolicy,
-} from "./types.js";
+} from "./types.ts";

@@ -1,4 +1,4 @@
-import { ROAD_TILE, WORLD_H, WORLD_W } from "../shared/constants";
+import { ROAD_TILE, WORLD_H, WORLD_W } from "../shared/constants.ts";
 
 /** Stow's footprint, water plane and basin share one authored definition. */
 export const GGP_LAKE = Object.freeze({

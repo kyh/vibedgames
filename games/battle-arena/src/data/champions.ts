@@ -1,5 +1,5 @@
-import type { AbilityKey } from "../sim/types";
-import type { DamageType } from "./config";
+import type { AbilityKey } from "../sim/types.ts";
+import type { DamageType } from "./config.ts";
 
 export type Targeting = "direction" | "ground" | "self" | "dash" | "passive";
 

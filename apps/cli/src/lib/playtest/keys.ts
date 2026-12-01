@@ -1,4 +1,4 @@
-import { HarnessError } from "./errors.js";
+import { HarnessError } from "./errors.ts";
 
 const NAMED_KEYS = new Map<string, number>([
   ["AltLeft", 18],

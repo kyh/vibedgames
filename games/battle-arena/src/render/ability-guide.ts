@@ -1,8 +1,8 @@
 import { PhysicalGamepad } from "@vibedgames/gamepad";
-import { CHAMP_BY_ID, valAt } from "../data/champions";
-import { abilityIcon } from "../data/icons";
-import { ALL_ABILITY_KEYS } from "../sim/types";
-import type { AbilityKey, Unit } from "../sim/types";
+import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
+import { abilityIcon } from "../data/icons.ts";
+import { ALL_ABILITY_KEYS } from "../sim/types.ts";
+import type { AbilityKey, Unit } from "../sim/types.ts";
 
 const KEYS = {
   DASH: "Shift",

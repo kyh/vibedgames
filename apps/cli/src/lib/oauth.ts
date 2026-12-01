@@ -1,10 +1,10 @@
 import { parseJson } from "@repo/contract/json";
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
 
-import { getConfig, saveConfig } from "./config.js";
-import type { Config } from "./config.js";
-import { isJsonNumber, isJsonObject, isJsonString } from "./types.js";
-import type { JsonObject } from "./types.js";
+import { getConfig, saveConfig } from "./config.ts";
+import type { Config } from "./config.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
+import type { JsonObject } from "./types.ts";
 
 const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
 

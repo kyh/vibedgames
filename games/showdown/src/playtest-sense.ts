@@ -1,7 +1,7 @@
-import { nearestBox, nearestCube } from "./ai/goals";
-import type { Brawler } from "./entities/brawler";
-import type { Game } from "./game";
-import { dist } from "./utils";
+import { nearestBox, nearestCube } from "./ai/goals.ts";
+import type { Brawler } from "./entities/brawler.ts";
+import type { Game } from "./game.ts";
+import { dist } from "./utils.ts";
 
 const VIEW_RANGE = 16;
 const CROWD_RANGE = 9;

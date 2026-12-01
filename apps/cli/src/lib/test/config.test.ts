@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { parseJson } from "@repo/contract/json";
 
-import { isJsonObject } from "../types.js";
-import { makeCleanups, makeTmpDir } from "../../../test/_helpers.js";
+import { isJsonObject } from "../types.ts";
+import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 
@@ -25,7 +25,7 @@ const vg = (configHome: string, ...args: string[]) => {
   delete env.VG_GENERATE_PROVIDER;
   delete env.VG_CODEX_BIN;
 
-  const res = spawnSync(process.execPath, ["--import", "tsx", CLI, "config", ...args], {
+  const res = spawnSync(process.execPath, [CLI, "config", ...args], {
     cwd: path.dirname(path.dirname(CLI)),
     encoding: "utf-8",
     env,

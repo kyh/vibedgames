@@ -1,17 +1,17 @@
-import { BRAWLERS, TUNING } from "../config";
-import type { BrawlerId } from "../config";
-import { Brawler } from "../entities/brawler";
-import type { BrawlerDrive } from "../entities/brawler";
-import { leapPoint } from "../entities/movement";
-import type { Game } from "../game";
-import { cleanName } from "../hud-lobby";
-import { directionVector, lookAngle } from "./input-intent";
-import { maxHpFor } from "./interpolation";
-import { seatId } from "./protocol";
-import type { SequencedIntent } from "./protocol";
-import type { BrawlerState, Identity, WorldState } from "./snapshot";
-import { GRID } from "../world/grid";
-import { terrainHeight } from "../world/terrain";
+import { BRAWLERS, TUNING } from "../config.ts";
+import type { BrawlerId } from "../config.ts";
+import { Brawler } from "../entities/brawler.ts";
+import type { BrawlerDrive } from "../entities/brawler.ts";
+import { leapPoint } from "../entities/movement.ts";
+import type { Game } from "../game.ts";
+import { cleanName } from "../hud-lobby.ts";
+import { directionVector, lookAngle } from "./input-intent.ts";
+import { maxHpFor } from "./interpolation.ts";
+import { seatId } from "./protocol.ts";
+import type { SequencedIntent } from "./protocol.ts";
+import type { BrawlerState, Identity, WorldState } from "./snapshot.ts";
+import { GRID } from "../world/grid.ts";
+import { terrainHeight } from "../world/terrain.ts";
 
 const EVADE_GRACE = 0.1;
 

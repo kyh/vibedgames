@@ -18,24 +18,24 @@ import type { JsonRecord, JsonValue, Player } from "@vibedgames/multiplayer";
 import type { TestHooks } from "@vibedgames/playtest";
 import type Phaser from "phaser";
 import { BlendModes, Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
-import { createArena, readArena } from "../shared/arena";
-import type { Arena } from "../shared/arena";
-import { BattleFx } from "../fx/battle-fx";
-import { CharacterAction, VICTORY_ACTION_MS } from "../render/character-action";
-import { blastFrame, fireCells, freshCue } from "../render/blast-frame";
-import { BotStride } from "../render/bot-stride";
-import { RoundHud } from "../render/round-hud";
-import { DirInput, stickDirs } from "../input/dir-input";
-import { BombPrediction, fuseStart } from "../net/bomb-prediction";
-import { TurnTrack } from "../net/bot-track";
-import { PICKUP_CLAIMS, PickupClaims, pickupKey } from "../net/pickup-claims";
-import { StepTrack, WALK_GRACE_MS } from "../net/step-track";
-import { playtestManifest } from "../playtest-manifest";
-import type { BombermanDiagnostics } from "../playtest-manifest";
-import { bombOn } from "../sim/burn-map";
-import { FixedStep } from "../sim/fixed-step";
-import { bombId, hostTick as simHostTick, placeBomb } from "../sim/host-sim";
-import { PlaytestScore, playtestView } from "../sim/playtest-view";
+import { createArena, readArena } from "../shared/arena.ts";
+import type { Arena } from "../shared/arena.ts";
+import { BattleFx } from "../fx/battle-fx.ts";
+import { CharacterAction, VICTORY_ACTION_MS } from "../render/character-action.ts";
+import { blastFrame, fireCells, freshCue } from "../render/blast-frame.ts";
+import { BotStride } from "../render/bot-stride.ts";
+import { RoundHud } from "../render/round-hud.ts";
+import { DirInput, stickDirs } from "../input/dir-input.ts";
+import { BombPrediction, fuseStart } from "../net/bomb-prediction.ts";
+import { TurnTrack } from "../net/bot-track.ts";
+import { PICKUP_CLAIMS, PickupClaims, pickupKey } from "../net/pickup-claims.ts";
+import { StepTrack, WALK_GRACE_MS } from "../net/step-track.ts";
+import { playtestManifest } from "../playtest-manifest.ts";
+import type { BombermanDiagnostics } from "../playtest-manifest.ts";
+import { bombOn } from "../sim/burn-map.ts";
+import { FixedStep } from "../sim/fixed-step.ts";
+import { bombId, hostTick as simHostTick, placeBomb } from "../sim/host-sim.ts";
+import { PlaytestScore, playtestView } from "../sim/playtest-view.ts";
 import {
   audioDiagnostics,
   isMuted,
@@ -44,7 +44,7 @@ import {
   sfx,
   unlockAudio,
   updateRoundScore,
-} from "../fx/sfx";
+} from "../fx/sfx.ts";
 
 import {
   baseStats,
@@ -67,7 +67,7 @@ import {
   tileKey,
   WORLD_H,
   WORLD_W,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 import type {
   Blast,
   Bomb,
@@ -78,8 +78,8 @@ import type {
   Powerup,
   PowerupKind,
   SharedState,
-} from "../shared/constants";
-import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay";
+} from "../shared/constants.ts";
+import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
 import {
   adoptClock,
   clockStamp,
@@ -89,8 +89,8 @@ import {
   resumeClock,
   setClockBase,
   simClock,
-} from "../util/clock";
-import { seededRandom } from "../util/seeded-random";
+} from "../util/clock.ts";
+import { seededRandom } from "../util/seeded-random.ts";
 
 declare global {
   interface Window {

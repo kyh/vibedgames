@@ -12,7 +12,7 @@ marked _(1.5)_ reversed between 1.4 and 1.5, so re-verify them on any pull.
 - `componentTree[].evidenceRefs` are **viewEvidence IDs**, not file paths.
 - `featureReviewTargets[].tier` is `critical` | `important` | `detail`.
 - `detailInventory` entries use `VALID_DETAIL_KINDS` (gloss, fastener, groove,
-  ridge, …) — the list lives in `forge/stage2_spec/validate_sculpt_spec.py`,
+  ridge, …) — the list lives in `validate-sculpt-spec`,
   which is the source of truth for **every** enum, including the 15-value
   `primitive` enum (`box, capsule, cone, curve-sweep, cylinder, ellipsoid,
   extrude, ground-blade, instanced-cluster, lathe, plane-card, sphere,
@@ -29,7 +29,7 @@ marked _(1.5)_ reversed between 1.4 and 1.5, so re-verify them on any pull.
    only when the primitive is in `ATTACHMENT_PRIMITIVES` (`cylinder, cone,
    capsule, tube, curve-sweep`). A box/torus/profile with an attachment keeps
    its geometry; the attachment is then an anchor contract for
-   `attachment_anchor.py`. There is no plate mode: flat straps are a box.
+   `attachment-anchor`. There is no plate mode: flat straps are a box.
 3. **`geometryDescriptor` profiles** — `latheProfile` (a barrel belly is a
    lathe, not a scaled cylinder), `extrude`, `tube`, `curve-sweep` (curved flat
    bars, e.g. a lever arm). The basic toolkit cannot build a swollen barrel or
@@ -57,7 +57,7 @@ liner component at spec time, not after the pulled render exposes it.
 
 ## When an attachment is required (the real rule)
 
-`validate_sculpt_spec.py` requires an attachment when a parented component's
+`validate-sculpt-spec` requires an attachment when a parented component's
 role/animationRole/**name tokens** hit `ATTACHMENT_ROLES` (hinge, handle,
 support, connector, arm, limb, …) **or** its primitive is round
 (`cylinder, cone, capsule, tube, curve-sweep`). It is NOT "every meso child" —
@@ -108,21 +108,21 @@ pulled is unverified.
 
 ## The authoring toolchain (scaffolds assume it; nothing names it)
 
-| Script                                       | When                                 | Trap                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stage1_intake/check_reference_admission.py` | before anything                      | the "intake gate"                                                                                                                                                                                                                                                                                                                                                          |
-| `stage1_intake/build_detail_inventory.py`    | before spec authoring                | always pass `--out-dir` or crops land beside the reference                                                                                                                                                                                                                                                                                                                 |
-| `stage1_intake/solve_camera_pose.py`         | frontal/ambiguous references         | fills `referenceCamera`                                                                                                                                                                                                                                                                                                                                                    |
-| `stage1_intake/extract_part_color_recipe.py` | per material                         | confidence caps ~0.6 on clean crops while the threshold is 0.7 — `--allow-low-confidence` is the expected path; holed crops leak background color                                                                                                                                                                                                                          |
-| `stage1_intake/extract_pbr_evidence.py`      | before the FIRST factory _(1.5)_     | needs `--spec spec.json --in-place` or the maps land on disk and strict still refuses; `--allow-low-confidence` is the normal path (confidence caps ~0.6 vs a 0.7 threshold); `--out-dir public/pbr/<id> --url-prefix /pbr/<id>` serves + rewrites in one step; an unloaded roughnessMap renders chrome                                                                    |
-| `stage4_review/check_part_coverage.py`       | before each pass credit              | `--manifest runs/<pass>/parts.json` — `render_model.py` writes it on every run (nothing upstream produces one); `--warn-only` at blockout (meso parts are correctly absent and hard-fail otherwise); `mapsTo` must target component ids — material-id refs validate clean but dangle here; a hand-authored hinge carrier reports as `part-not-specified`, which is correct |
-| `stage4_review/diagnose_render.py`           | before `orchestrate_passes.py check` | see the framing trap below; blockout hard-requires `--map-stripped-render`                                                                                                                                                                                                                                                                                                 |
+| Script                      | When                              | Trap                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-reference-admission` | before anything                   | the "intake gate"                                                                                                                                                                                                                                                                                                                                                                |
+| `build-detail-inventory`    | before spec authoring             | always pass `--out-dir` or crops land beside the reference                                                                                                                                                                                                                                                                                                                       |
+| `solve-camera-pose`         | frontal/ambiguous references      | fills `referenceCamera`                                                                                                                                                                                                                                                                                                                                                          |
+| `extract-part-color-recipe` | per material                      | confidence caps ~0.6 on clean crops while the threshold is 0.7 — `--allow-low-confidence` is the expected path; holed crops leak background color                                                                                                                                                                                                                                |
+| `extract-pbr-evidence`      | before the FIRST factory _(1.5)_  | needs `--spec spec.json --in-place` or the maps land on disk and strict still refuses; `--allow-low-confidence` is the normal path (confidence caps ~0.6 vs a 0.7 threshold); `--out-dir public/pbr/<id> --url-prefix /pbr/<id>` serves + rewrites in one step; an unloaded roughnessMap renders chrome                                                                          |
+| `check-part-coverage`       | before each pass credit           | `--manifest runs/<pass>/parts.json` — `vg asset render-model` writes it on every run (nothing upstream produces one); `--warn-only` at blockout (meso parts are correctly absent and hard-fail otherwise); `mapsTo` must target component ids — material-id refs validate clean but dangle here; a hand-authored hinge carrier reports as `part-not-specified`, which is correct |
+| `diagnose-render`           | before `orchestrate-passes check` | see the framing trap below; blockout hard-requires `--map-stripped-render`                                                                                                                                                                                                                                                                                                       |
 
 There is **no recipe-propagation script** (do not look for `propagate_recipes.py`
 — it doesn't exist): after extracting one `colorMaterialRecipe` per material,
 propagation is a hand edit of the spec's same-material components. Likewise
 `vg asset export-mesh-geometry`, which upstream's docs cite for
-`meshes.json`, is not in the repo — `render_model.py --export-meshes` is the
+`meshes.json`, is not in the repo — `vg asset render-model --export-meshes` is the
 exporter.
 
 Crop-zoom 2–4 ambiguous regions of the reference (the detail-inventory crops
@@ -133,7 +133,7 @@ full frame hides.
 
 ## Strict quality is the generator's gate _(1.5)_
 
-`generate_threejs_factory.py` runs `validate_sculpt_spec.py --strict-quality`
+`generate-threejs-factory` runs `validate-sculpt-spec --strict-quality`
 itself and refuses to write (exit 2, `BLOCKED` JSON, optional
 `--blocked-report`) on **any** `quality:` warning — for every pass, including
 blockout. A fresh scaffold fails 15 ways; a spec that reached lighting-pass
@@ -157,13 +157,13 @@ all before the first factory:
 `--allow-nonstrict` produces **byte-identical** code (diffed) and only skips
 the gate, but refuses `--pass-id` and builds the currently unlocked pass. It
 is a legitimate way to get a proportion render while intake is unfinished; it
-is not a way to credit a pass. Nothing in `append_review.py` or
-`orchestrate_passes.py` re-checks strict, so the generator is the only place
+is not a way to credit a pass. Nothing in `append-review` or
+`orchestrate-passes` re-checks strict, so the generator is the only place
 the bar is enforced — do not route around it.
 
 ## Review gates
 
-`append_review.py --action continue` on a visual pass hard-requires:
+`append-review --action continue` on a visual pass hard-requires:
 `--comparison-image`, `--ai-vision-score` ≥ the spec threshold, all **five**
 named layer scores when `layerScoresRequired`, per-pass critical
 `featureReviews` ≥ their minimum (default 0.8), and — for blockout — a
@@ -175,14 +175,14 @@ thickness-axis/long-axis views the shared camera never produces.
 Layer keys are fixed: `silhouetteProportion, componentStructure, formDetail,
 materialSurface, lightingCamera`.
 
-**Interior difference** _(1.5)_ — `orchestrate_passes.py status` now lists a
+**Interior difference** _(1.5)_ — `orchestrate-passes status` now lists a
 banded interior difference as required evidence on every visual pass:
-`interior_difference.py <prev-pass>/front.png <pass>/front.png [--from --to]`.
+`interior-difference <prev-pass>/front.png <pass>/front.png [--from --to]`.
 It refuses when either mask fell back to whole-frame, so shoot both frames
 through the same harness. Between two renders of the same door it reads
 0.0044 — that is the noise floor.
 
-**Turntable gate** _(1.5)_ — `turntable_gate.py` wants a 0/90/180/270 ring by
+**Turntable gate** _(1.5)_ — `turntable-gate` wants a 0/90/180/270 ring by
 default and fails a missing azimuth. Two traps: (1) the shared masker gives up
 below 3.5 % frame coverage and `silhouette_area_fraction` then reports **0**
 on purpose (its billboard test), so a thin prop edge-on is DEGENERATE at
@@ -192,16 +192,16 @@ an opaque backdrop the same fallback also marks the frame UNSEGMENTED, which
 voids the hole check — render the ring with `--transparent` (alpha bypasses
 the coverage floor).
 
-**Self-intersection** — `self_intersection.py` is ray-parity over welded
+**Self-intersection** — `self-intersection` is ray-parity over welded
 meshes. Three's `BoxGeometry`/`CylinderGeometry` are unwelded per face, so it
 flags every plank and rivet (31/31 on the door). Character-mesh gate only.
 
-**Tier-1 gate.** `orchestrate_passes.py check` refuses to unlock until
-`diagnose_render.py` passes mask-IoU/scale checks (IoU ≥ 0.85, scale delta
+**Tier-1 gate.** `orchestrate-passes check` refuses to unlock until
+`diagnose-render` passes mask-IoU/scale checks (IoU ≥ 0.85, scale delta
 ≤ 0.08) — and **from material-pass onward, a color gate too: max deltaE ≤ 20**
 against the reference. The color gate is what refuses over-exposed albedo (see
 below); it dominated both material and surface attempts in the validation run.
-Trap: `render_model.py` frames with a fixed 1.25× margin, so a frame-filling
+Trap: `vg asset render-model` frames with a fixed 1.25× margin, so a frame-filling
 product-shot reference **guarantees failure** regardless of model quality.
 Before running the diagnostic:
 
@@ -210,19 +210,19 @@ Before running the diagnostic:
    records the crop math in a sidecar. Soft JPEG gradients can defeat the
    masker; it refuses and asks for `--ref-bbox` (eyeball the bounds via its
    `crop` mode) rather than silently over-measuring. Feed the aligned render to
-   `make_comparison_sheet.py` too — an unaligned sheet shows the render ~40%
+   `make-comparison-sheet` too — an unaligned sheet shows the render ~40%
    too small on every comparison.
 2. Match the camera pitch — product shots sit near 0–5°, the harness default
-   is 12–22°; use `render_model.py --elevation` to align before comparing.
+   is 12–22°; use `vg asset render-model --elevation` to align before comparing.
 
-`append_review.py` will still credit a pass without tier-1; the two gate paths
+`append-review` will still credit a pass without tier-1; the two gate paths
 disagree upstream. Run tier-1 when you want the quantitative silhouette
 evidence (it is the only number that catches a proportion drift eyeballs
 excuse), and say in the review notes which path credited the pass.
 
 ## The referencePbr contract
 
-`generate_threejs_factory.py` **hard-blocks EVERY pass, blockout included,
+`generate-threejs-factory` **hard-blocks EVERY pass, blockout included,
 until every material has usable `referencePbr`** _(1.5 — under 1.4 this bit
 only at material-pass)_ — including materials with no croppable
 pixels (a groove color that exists only as 4px seam lines). The escape is a

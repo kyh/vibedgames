@@ -6,11 +6,11 @@ import path from "node:path";
 
 import spawn from "cross-spawn";
 
-import { readExplicitLocalFile } from "./media-args.js";
-import { disambiguateTargets } from "./media-download.js";
-import { resolveSetting } from "./settings.js";
-import { isJsonNumber, isJsonString } from "./types.js";
-import type { JsonObject } from "./types.js";
+import { readExplicitLocalFile } from "./media-args.ts";
+import { disambiguateTargets } from "./media-download.ts";
+import { resolveSetting } from "./settings.ts";
+import { isJsonNumber, isJsonString } from "./types.ts";
+import type { JsonObject } from "./types.ts";
 
 export type Provider = "vibedgames" | "codex";
 

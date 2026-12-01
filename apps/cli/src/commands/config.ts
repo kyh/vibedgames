@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { outputArgs, writeStructured } from "../lib/output.js";
+import { outputArgs, writeStructured } from "../lib/output.ts";
 import {
   isSettingKey,
   removeSetting,
@@ -11,9 +11,9 @@ import {
   SETTINGS,
   settingsPath,
   validate,
-} from "../lib/settings.js";
-import type { ResolvedSetting } from "../lib/settings.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
+} from "../lib/settings.ts";
+import type { ResolvedSetting } from "../lib/settings.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const keyArg = {
   description: `Setting name: ${SETTING_KEYS.join(", ")}.`,

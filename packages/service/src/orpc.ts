@@ -1,13 +1,13 @@
-import type { Auth } from "./identity/auth";
+import type { Auth } from "./identity/auth.ts";
 import type { Db } from "@repo/db/drizzle-client";
 import { contract } from "@repo/contract";
 import { implement, ORPCError, os as builder } from "@orpc/server";
 import { getRequiredScope } from "@repo/contract/base";
 
-import type { R2Config, UrlSigning } from "./storage/signed-urls";
-import { isDelegated, resolveCaller } from "./identity/caller";
+import type { R2Config, UrlSigning } from "./storage/signed-urls.ts";
+import { isDelegated, resolveCaller } from "./identity/caller.ts";
 
-export type { R2BucketLike, R2Config, UrlSigning } from "./storage/signed-urls";
+export type { R2BucketLike, R2Config, UrlSigning } from "./storage/signed-urls.ts";
 
 /**
  * Server-held config for the fal proxy that backs the generate procedures. fal

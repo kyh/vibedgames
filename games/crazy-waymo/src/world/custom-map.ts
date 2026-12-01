@@ -1,5 +1,5 @@
-import { getRuntimeMap } from "./map-file";
-import { isFiniteJsonNumber, isJsonObject, parseJsonText } from "../shared/json";
+import { getRuntimeMap } from "./map-file.ts";
+import { isFiniteJsonNumber, isJsonObject, parseJsonText } from "../shared/json.ts";
 
 interface CustomMapEdits {
   add: readonly (readonly [number, number])[];

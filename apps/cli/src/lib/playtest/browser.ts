@@ -1,9 +1,9 @@
 import { parseJson } from "@repo/contract/json";
 import { spawnSync } from "node:child_process";
 
-import type { JsonValue } from "../types.js";
-import { isJsonObject, isJsonString } from "../types.js";
-import { HarnessError } from "./errors.js";
+import type { JsonValue } from "../types.ts";
+import { isJsonObject, isJsonString } from "../types.ts";
+import { HarnessError } from "./errors.ts";
 
 const READ_FN = `const __botRead = () => {
   const d = window.__GAME_DIAGNOSTICS__, p = (d && d.player) || {};

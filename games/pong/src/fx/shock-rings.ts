@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { INK } from "../shared/constants";
+import { INK } from "../shared/constants.ts";
 
 export interface RingOptions {
   x: number;

@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import type { Doc } from "@/lib/doc";
-import { aboutDoc } from "@/content/about";
-import { contactDoc } from "@/content/contact";
-import { docsDoc } from "@/content/docs";
-import { homeDoc } from "@/content/home";
-import { installCliDoc, installIndexDoc, installMcpDoc } from "@/content/install";
-import { llmsTxt } from "@/content/llms";
-import { notFoundMarkdown } from "@/content/not-found";
-import { privacyDoc } from "@/content/privacy";
-import { SITEMAP_PATHS } from "@/content/site-map";
-import { termsDoc } from "@/content/terms";
-import { docToMarkdown, docToText, headingId } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { aboutDoc } from "#/content/about.ts";
+import { contactDoc } from "#/content/contact.ts";
+import { docsDoc } from "#/content/docs.ts";
+import { homeDoc } from "#/content/home.ts";
+import { installCliDoc, installIndexDoc, installMcpDoc } from "#/content/install.ts";
+import { llmsTxt } from "#/content/llms.ts";
+import { notFoundMarkdown } from "#/content/not-found.ts";
+import { privacyDoc } from "#/content/privacy.ts";
+import { SITEMAP_PATHS } from "#/content/site-map.ts";
+import { termsDoc } from "#/content/terms.ts";
+import { docToMarkdown, docToText, headingId } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const docs: Doc[] = [
   homeDoc,

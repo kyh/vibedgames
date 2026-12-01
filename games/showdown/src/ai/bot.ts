@@ -1,12 +1,12 @@
-import type { LootBox } from "../combat/combat";
-import type { AttackDef } from "../config";
-import type { Brawler } from "../entities/brawler";
-import type { Game } from "../game";
-import { dist, randIn } from "../utils";
-import type { Rng } from "../utils";
-import type { TileCoord } from "../world/grid";
-import { escapeGoal, fleeGoal, nearestBox, nearestCube } from "./goals";
-import { BUSH_SIGHT_RANGE, pickTarget, SIGHT_RANGE } from "./targeting";
+import type { LootBox } from "../combat/combat.ts";
+import type { AttackDef } from "../config.ts";
+import type { Brawler } from "../entities/brawler.ts";
+import type { Game } from "../game.ts";
+import { dist, randIn } from "../utils.ts";
+import type { Rng } from "../utils.ts";
+import type { TileCoord } from "../world/grid.ts";
+import { escapeGoal, fleeGoal, nearestBox, nearestCube } from "./goals.ts";
+import { BUSH_SIGHT_RANGE, pickTarget, SIGHT_RANGE } from "./targeting.ts";
 
 type BotState = "box" | "cube" | "escape" | "fight" | "flee" | "loot" | "wander";
 

@@ -1,8 +1,8 @@
-import { TILE } from "../config";
-import { World } from "./world";
-import type { WorldObject } from "./world";
-import { CELL } from "./worldmap";
-import type { WorldMap, WorldMapSprite } from "./worldmap";
+import { TILE } from "../config.ts";
+import { World } from "./world.ts";
+import type { WorldObject } from "./world.ts";
+import { CELL } from "./worldmap.ts";
+import type { WorldMap, WorldMapSprite } from "./worldmap.ts";
 
 /* oxlint-disable no-bitwise, unicorn/prefer-math-trunc -- mulberry32: the int32 wraps and xor-shift mixing ARE the algorithm */
 const mulberry32 = (seed: number) => {

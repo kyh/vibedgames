@@ -154,8 +154,6 @@ Do not "fix" authored feel. A camera that lags on purpose, a deliberately flat-l
 
 Plain-array props (`position={[x, y, z]}`) are fine — R3F handles them. A fresh object as a prop (`new THREE.Vector3()` inline) is not.
 
-For the React half of an R3F app — the component tree outside the canvas — `npx react-doctor@latest --verbose` scans read-only and reports React-level problems. It sees nothing Three.js-specific, so it complements the list above rather than replacing it.
-
 ---
 
 ## Visual defects — sweep with evidence
