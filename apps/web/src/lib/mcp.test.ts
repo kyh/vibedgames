@@ -189,7 +189,6 @@ describe("mcp endpoint", () => {
       names,
       [
         "credits",
-        "credits_redeem",
         "deploy",
         "deployments",
         "deployments_delete",
@@ -235,7 +234,7 @@ describe("mcp endpoint", () => {
     assert.strictEqual(byName.get("deployments_delete")?.annotations?.destructiveHint, true);
     assert.strictEqual(byName.get("deploy")?.annotations?.destructiveHint, true);
 
-    for (const name of ["generate", "generate_image", "deploy", "credits_redeem"]) {
+    for (const name of ["generate", "generate_image", "deploy"]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, false, name);
     }
   });
@@ -522,6 +521,7 @@ describe("mcp endpoint", () => {
       /^Bearer resource_metadata="https:\/\/vibedgames\.com\/\.well-known\/oauth-protected-resource\/mcp"/u,
     );
     assert.match(challenge, /scope="[^"]*\bgames:write\b[^"]*"/u);
+    assert.doesNotMatch(challenge, /credits:write/u);
     assert.match(JSON.stringify(body), /OAuth/u);
   });
 

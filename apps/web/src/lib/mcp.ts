@@ -6,7 +6,7 @@ import { McpRegistrar } from "@orpc/mcp";
 import { onError } from "@orpc/server";
 import { ZodToJsonSchemaConverter } from "@orpc/zod";
 import { getRequiredScope } from "@repo/contract/base";
-import { OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
+import { CONNECTOR_OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
 import { createResourceServerChallenge } from "@better-auth/oauth-provider";
 import { APIError } from "better-auth/api";
 import { createInsufficientScopeError } from "better-auth/oauth2";
@@ -26,7 +26,7 @@ const converters = [new ZodToJsonSchemaConverter()];
 const API_KEY_HINT =
   "Connect with OAuth, or send an API key as `Authorization: Bearer vg_…`; create one at www.vibedgames.com/settings.";
 
-const CHALLENGE_SCOPES = ["profile", "offline_access", ...Object.keys(OAUTH_SCOPES)];
+const CHALLENGE_SCOPES = ["profile", "offline_access", ...CONNECTOR_OAUTH_SCOPES];
 
 const challengeResponse = (
   request: Request,
@@ -180,7 +180,7 @@ const serverInfo = {
   ],
   name: "vibedgames",
   title: "vibedgames",
-  version: "1.0.0",
+  version: "1.1.0",
   websiteUrl: "https://www.vibedgames.com",
 };
 
