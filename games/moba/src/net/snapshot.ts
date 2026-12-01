@@ -1,9 +1,9 @@
 import type { MultiplayerClient } from "@vibedgames/multiplayer";
 
-import type { FxEvent, GroundEffect, Mine, Projectile, Unit, World } from "../sim/types";
-import { isSnapshot } from "./rows";
-import { isJsonNumber, isJsonString } from "./json";
-import type { JsonObject, JsonValue } from "./json";
+import type { FxEvent, GroundEffect, Mine, Projectile, Unit, World } from "../sim/types.ts";
+import { isSnapshot } from "./rows.ts";
+import { isJsonNumber, isJsonString } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
 
 export type Snapshot = {
   now: number;

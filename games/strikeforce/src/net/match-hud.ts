@@ -1,5 +1,5 @@
-import { RULES, standings } from "./rules";
-import type { Fighter, MatchState } from "./rules";
+import { RULES, standings } from "./rules.ts";
+import type { Fighter, MatchState } from "./rules.ts";
 
 export interface HudView {
   match: MatchState | null;

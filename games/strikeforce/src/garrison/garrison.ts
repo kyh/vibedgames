@@ -1,13 +1,13 @@
 import { Raycaster } from "three";
 import type { Mesh, Object3D, Vector3 } from "three";
 
-import type { Enemies, EnemyHit, StrikeforceGame } from "../core/types";
-import type { Combatant, Orders, Shot } from "../soldier/soldier-brain";
-import { showShot } from "../soldier/gunfire";
-import { SoldierModel } from "../soldier/soldier-model";
-import { baseTune, field, roleOf } from "./roles";
-import { Soldier } from "./soldier";
-import type { SoldierEvents } from "./soldier";
+import type { Enemies, EnemyHit, StrikeforceGame } from "../core/types.ts";
+import type { Combatant, Orders, Shot } from "../soldier/soldier-brain.ts";
+import { showShot } from "../soldier/gunfire.ts";
+import { SoldierModel } from "../soldier/soldier-model.ts";
+import { baseTune, field, roleOf } from "./roles.ts";
+import { Soldier } from "./soldier.ts";
+import type { SoldierEvents } from "./soldier.ts";
 
 const PLAYER = "player";
 const CORPSE_SECONDS = 8;

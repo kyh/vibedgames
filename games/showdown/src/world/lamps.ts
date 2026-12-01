@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-import { LAMP } from "../config";
-import { terrainHeight } from "./terrain";
-import type { TileCoord } from "./grid";
+import { LAMP } from "../config.ts";
+import { terrainHeight } from "./terrain.ts";
+import type { TileCoord } from "./grid.ts";
 import {
   SCRATCH_EULER,
   SCRATCH_MATRIX,
@@ -11,7 +11,7 @@ import {
   SCRATCH_QUATERNION,
   SCRATCH_SCALE,
   tileCenter,
-} from "./grid";
+} from "./grid.ts";
 
 export interface Lantern {
   x: number;

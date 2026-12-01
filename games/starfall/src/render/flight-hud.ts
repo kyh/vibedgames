@@ -1,5 +1,5 @@
-import { LEVEL_CAP, xpToNext } from "../shared/constants";
-import type { WeaponMasteryState } from "../shared/weapon-mastery";
+import { LEVEL_CAP, xpToNext } from "../shared/constants.ts";
+import type { WeaponMasteryState } from "../shared/weapon-mastery.ts";
 
 export type FlightHudState = Readonly<{
   level: number;

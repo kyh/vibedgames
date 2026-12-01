@@ -1,4 +1,4 @@
-import { CHAMP_BY_ID, DEFAULT_CHAMP } from "../data/champions";
+import { CHAMP_BY_ID, DEFAULT_CHAMP } from "../data/champions.ts";
 import {
   ARENA_BOT_FILL,
   FOUNTAIN_HEAL_PER_SEC,
@@ -12,19 +12,25 @@ import {
   SPAWN_GUARD_DPS,
   SPAWN_GUARD_RADIUS,
   STARTING_GOLD,
-} from "../data/config";
-import { ITEM_BY_ID, MAX_ITEMS } from "../data/items";
-import { BOSS_POS, CAMPS, SPAWNS, clampToArena, resolveObstacles } from "../data/map";
-import type { CampSpec } from "../data/map";
-import { destructibleProps } from "../data/props";
-import { resolveElevation } from "./elevation";
-import { nextId } from "./types";
-import type { Unit, World } from "./types";
-import { effectiveMoveSpeed, expireStatuses, isDisabled, isRooted, recomputeStats } from "./stats";
-import { applyKnockback, dealDamage, resolveAttacks, stepProjectiles } from "./combat";
-import { castAbility, tickAbilities } from "./abilities";
-import { tickEconomy, updateLeader } from "./economy";
-import { tickBots } from "./ai";
+} from "../data/config.ts";
+import { ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
+import { BOSS_POS, CAMPS, SPAWNS, clampToArena, resolveObstacles } from "../data/map.ts";
+import type { CampSpec } from "../data/map.ts";
+import { destructibleProps } from "../data/props.ts";
+import { resolveElevation } from "./elevation.ts";
+import { nextId } from "./types.ts";
+import type { Unit, World } from "./types.ts";
+import {
+  effectiveMoveSpeed,
+  expireStatuses,
+  isDisabled,
+  isRooted,
+  recomputeStats,
+} from "./stats.ts";
+import { applyKnockback, dealDamage, resolveAttacks, stepProjectiles } from "./combat.ts";
+import { castAbility, tickAbilities } from "./abilities.ts";
+import { tickEconomy, updateLeader } from "./economy.ts";
+import { tickBots } from "./ai.ts";
 
 const BOT_NAMES = ["Ru{}", "Vex", "Kato", "Mire", "Brak", "Nyx", "Orin", "Pyra"];
 
@@ -922,10 +928,10 @@ export const step = (w: World, dt: number = SIM_DT) => {
   checkWin(w);
 };
 
-export { abilityRankCap, syncAbilityRanks } from "./ranks";
+export { abilityRankCap, syncAbilityRanks } from "./ranks.ts";
 
-export { ABILITY_KEYS } from "./types";
+export { ABILITY_KEYS } from "./types.ts";
 
-export { champStatAt } from "../data/champions";
+export { champStatAt } from "../data/champions.ts";
 
-export { NEUTRAL_TEAM } from "../data/config";
+export { NEUTRAL_TEAM } from "../data/config.ts";

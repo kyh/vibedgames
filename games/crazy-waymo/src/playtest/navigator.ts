@@ -1,12 +1,12 @@
-import type { FareTier } from "../game/fare-tier";
-import type { FareManager } from "../game/fares";
-import type { GameState } from "../game/state";
-import type { Traffic } from "../game/traffic";
-import { CAR } from "../shared/constants";
-import type { GameMode } from "../shared/types";
-import type { Car } from "../vehicle/car";
-import { bearingAt, locate, planRoute, pointAt } from "./route";
-import type { Route, RoutePoint, RouteWorld } from "./route";
+import type { FareTier } from "../game/fare-tier.ts";
+import type { FareManager } from "../game/fares.ts";
+import type { GameState } from "../game/state.ts";
+import type { Traffic } from "../game/traffic.ts";
+import { CAR } from "../shared/constants.ts";
+import type { GameMode } from "../shared/types.ts";
+import type { Car } from "../vehicle/car.ts";
+import { bearingAt, locate, planRoute, pointAt } from "./route.ts";
+import type { Route, RoutePoint, RouteWorld } from "./route.ts";
 
 export interface PlaytestView {
   readonly frame: number;

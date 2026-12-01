@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { buildBrawlerModel } from "./entities/brawler-model";
-import { BRAWLERS } from "./config";
-import type { AttackDef, BrawlerDef, BrawlerId } from "./config";
-import { mustGet } from "./dom";
+import { buildBrawlerModel } from "./entities/brawler-model.ts";
+import { BRAWLERS } from "./config.ts";
+import type { AttackDef, BrawlerDef, BrawlerId } from "./config.ts";
+import { mustGet } from "./dom.ts";
 
 const portraits = new Map<BrawlerId, string>();
 

@@ -3,12 +3,12 @@ import { notifyGameStarted } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { lerp } from "@vibedgames/multiplayer";
 
-import { ParticlePool } from "../fx/particles";
-import { sfx } from "../fx/sfx";
-import { RingPool } from "../fx/shock-rings";
-import { MatchControl } from "../net/match-control";
-import type { Rollback } from "../net/rollback";
-import { Hud } from "../render/hud";
+import { ParticlePool } from "../fx/particles.ts";
+import { sfx } from "../fx/sfx.ts";
+import { RingPool } from "../fx/shock-rings.ts";
+import { MatchControl } from "../net/match-control.ts";
+import type { Rollback } from "../net/rollback.ts";
+import { Hud } from "../render/hud.ts";
 import {
   ARC_PEAK,
   AUTO_SERVE_S,
@@ -89,13 +89,13 @@ import {
   TRAUMA_PADDLE,
   TRAUMA_WALL,
   WIN_SCORE,
-} from "../shared/constants";
-import { chargeHits } from "../shared/contact-shot";
-import type { ContactKind } from "../shared/contact-shot";
-import { bump, paddleStep } from "../shared/input";
-import { newMatch, paddleOf, serveNow, simChecksum } from "../shared/sim";
-import type { Arc, HitEvent, SimEvent, SimState, Slot } from "../shared/sim";
-import { SPIN_TICKS } from "../shared/spin";
+} from "../shared/constants.ts";
+import { chargeHits } from "../shared/contact-shot.ts";
+import type { ContactKind } from "../shared/contact-shot.ts";
+import { bump, paddleStep } from "../shared/input.ts";
+import { newMatch, paddleOf, serveNow, simChecksum } from "../shared/sim.ts";
+import type { Arc, HitEvent, SimEvent, SimState, Slot } from "../shared/sim.ts";
+import { SPIN_TICKS } from "../shared/spin.ts";
 
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
 const ROOM = ROOM_PARAM === null || ROOM_PARAM === "" ? MP_ROOM : ROOM_PARAM;

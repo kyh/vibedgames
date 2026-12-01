@@ -6,7 +6,7 @@ import {
   PELLET_BOB_AMP,
   PELLET_BOB_FREQ,
   PELLET_RADIUS,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 
 export interface PelletCell {
   col: number;

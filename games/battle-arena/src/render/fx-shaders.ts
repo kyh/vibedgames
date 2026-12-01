@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { fxTex } from "./fx-textures";
-import { NOISE_GLSL } from "./fx-noise";
+import { fxTex } from "./fx-textures.ts";
+import { NOISE_GLSL } from "./fx-noise.ts";
 
 const CLOCK = { value: 0 };
 

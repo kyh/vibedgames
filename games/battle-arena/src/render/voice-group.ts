@@ -1,4 +1,4 @@
-import type { VoicePool } from "./audio-voices";
+import type { VoicePool } from "./audio-voices.ts";
 
 export type VoicePriority = "routine" | "essential";
 

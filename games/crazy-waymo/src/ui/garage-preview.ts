@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader";
-import { ROBOTAXI_SKINS, buildSkinBody } from "../vehicle/car";
+import type { ModelCache } from "../assets/loader.ts";
+import { ROBOTAXI_SKINS, buildSkinBody } from "../vehicle/car.ts";
 
 const VIEW_W = 150;
 const VIEW_H = 96;

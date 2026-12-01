@@ -1,10 +1,10 @@
 import { definePlaytest } from "@vibedgames/playtest";
 import type { Diagnostics, PlaytestManifest, ReflexInputs } from "@vibedgames/playtest";
-import { CHAMP_BY_ID, DEFAULT_CHAMP } from "../data/champions";
-import type { AbilityDef } from "../data/champions";
-import { KILL_GOAL_FFA } from "../data/config";
-import type { AbilityKey } from "../sim/types";
-import type { Bearing, PlaytestSense, TargetSense } from "./sense";
+import { CHAMP_BY_ID, DEFAULT_CHAMP } from "../data/champions.ts";
+import type { AbilityDef } from "../data/champions.ts";
+import { KILL_GOAL_FFA } from "../data/config.ts";
+import type { AbilityKey } from "../sim/types.ts";
+import type { Bearing, PlaytestSense, TargetSense } from "./sense.ts";
 
 export type BattleDiagnostics = Diagnostics & { fight: PlaytestSense | null };
 

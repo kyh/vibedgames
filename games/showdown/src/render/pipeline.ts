@@ -5,10 +5,10 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { isQualityName, QUALITIES } from "../config";
-import type { Quality, QualityName } from "../config";
-import { SceneAoPass } from "./ao-pass";
-import { installPcssShadows } from "./pcss";
+import { isQualityName, QUALITIES } from "../config.ts";
+import type { Quality, QualityName } from "../config.ts";
+import { SceneAoPass } from "./ao-pass.ts";
+import { installPcssShadows } from "./pcss.ts";
 
 export interface PipelineToggles {
   ao: boolean;

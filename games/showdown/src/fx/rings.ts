@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { clamp } from "../utils";
-import { conformGroundGeometry, terrainHeight } from "../world/terrain";
+import { clamp } from "../utils.ts";
+import { conformGroundGeometry, terrainHeight } from "../world/terrain.ts";
 
 interface Ring {
   mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;

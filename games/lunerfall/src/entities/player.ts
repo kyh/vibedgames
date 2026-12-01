@@ -1,14 +1,14 @@
 import type Phaser from "phaser";
 
-import { HERO_ORIGIN_Y, HERO_SCALE, interp } from "../config";
-import { kitClipKey } from "../data/clip-timing";
-import type { HeroName } from "../data/animations";
-import type { HeroDef } from "../data/heroes";
-import type { PlayerPose } from "../net/snapshot";
-import { afterImage, landPuff, smoke } from "../sys/fx";
-import type { Grid } from "../sys/grid";
-import type { InputState } from "../sys/input";
-import { DASH_DUR, PlayerBody } from "./player-body";
+import { HERO_ORIGIN_Y, HERO_SCALE, interp } from "../config.ts";
+import { kitClipKey } from "../data/clip-timing.ts";
+import type { HeroName } from "../data/animations.ts";
+import type { HeroDef } from "../data/heroes.ts";
+import type { PlayerPose } from "../net/snapshot.ts";
+import { afterImage, landPuff, smoke } from "../sys/fx.ts";
+import type { Grid } from "../sys/grid.ts";
+import type { InputState } from "../sys/input.ts";
+import { DASH_DUR, PlayerBody } from "./player-body.ts";
 
 const RUN_MS = 520;
 const DOWNED_TINT = 0x7a_84_94;

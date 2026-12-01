@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { netStats, RemoteClock } from "@vibedgames/multiplayer";
 import type { NetStats } from "@vibedgames/multiplayer";
-import { TURN_DELAY_MS, TurnTrack } from "../src/net/bot-track";
-import { STEP_DELAY_MS, StepTrack, WALK_GRACE_MS } from "../src/net/step-track";
-import type { GridTile, StepPose } from "../src/net/step-track";
-import { BotStride } from "../src/render/bot-stride";
+import { TURN_DELAY_MS, TurnTrack } from "../src/net/bot-track.ts";
+import { STEP_DELAY_MS, StepTrack, WALK_GRACE_MS } from "../src/net/step-track.ts";
+import type { GridTile, StepPose } from "../src/net/step-track.ts";
+import { BotStride } from "../src/render/bot-stride.ts";
 import {
   BASE_MOVE_MS,
   BOT_MOVE_MS,
@@ -13,10 +13,10 @@ import {
   MIN_MOVE_MS,
   newGrid,
   PLAYER_BEAT_HZ,
-} from "../src/shared/constants";
-import type { Cell, SharedState } from "../src/shared/constants";
-import { FixedStep } from "../src/sim/fixed-step";
-import { hostTick } from "../src/sim/host-sim";
+} from "../src/shared/constants.ts";
+import type { Cell, SharedState } from "../src/shared/constants.ts";
+import { FixedStep } from "../src/sim/fixed-step.ts";
+import { hostTick } from "../src/sim/host-sim.ts";
 
 const FRAME_MS = 1000 / 60;
 const STRIDE_MS = BASE_MOVE_MS;

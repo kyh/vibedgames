@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import { Rng } from "../shared/rng";
-import { SF_DOCKS } from "./sf-piers";
+import { Rng } from "../shared/rng.ts";
+import { SF_DOCKS } from "./sf-piers.ts";
 
 /** The ocean plane's height (scenes/game-scene.ts builds it at this y). */
 export const WATER_Y = -0.5;

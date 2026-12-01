@@ -1,9 +1,9 @@
-import { ROAD_TILE } from "../shared/constants";
-import { DIR_DELTA, E, N, S, W } from "../shared/types";
-import type { Dir } from "../shared/types";
-import type { CityPlan } from "./grid";
-import type { RawEdge } from "./sf-network";
-import { majorMaskAt } from "./sf-streets";
+import { ROAD_TILE } from "../shared/constants.ts";
+import { DIR_DELTA, E, N, S, W } from "../shared/types.ts";
+import type { Dir } from "../shared/types.ts";
+import type { CityPlan } from "./grid.ts";
+import type { RawEdge } from "./sf-network.ts";
+import { majorMaskAt } from "./sf-streets.ts";
 
 export const TILE_ROAD_HALF = ROAD_TILE * 0.36;
 export const MAJOR_ROAD_HALF = ROAD_TILE * 0.5;

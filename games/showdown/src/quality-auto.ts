@@ -1,6 +1,6 @@
-import { QUALITIES } from "./config";
-import type { QualityName } from "./config";
-import type { Game } from "./game";
+import { QUALITIES } from "./config.ts";
+import type { QualityName } from "./config.ts";
+import type { Game } from "./game.ts";
 
 const QUALITY_ORDER: readonly QualityName[] = ["ultra", "high", "medium", "low"];
 

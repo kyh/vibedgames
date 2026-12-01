@@ -7,7 +7,7 @@ import type {
   LootClass,
   ShieldModKind,
   Vec,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 
 /** Scripted steering for this frame. `thrust` 0 keeps the nose aimed while the
  *  brake drag bleeds speed (the authentic kiting flip). Null = coast. */

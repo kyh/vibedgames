@@ -1,4 +1,9 @@
-import { BOOSTER_KINDS, SHIELD_MOD_KINDS, UFO_SPEED, WEAPONS_SPECIAL } from "../shared/constants";
+import {
+  BOOSTER_KINDS,
+  SHIELD_MOD_KINDS,
+  UFO_SPEED,
+  WEAPONS_SPECIAL,
+} from "../shared/constants.ts";
 import type {
   EnemyKind,
   EnemyState,
@@ -7,10 +12,10 @@ import type {
   SharedState,
   UfoState,
   Vec,
-} from "../shared/constants";
-import { q1, q2 } from "../shared/wire";
-import { asWireRecord, wireNum, wireStr } from "./wire-read";
-import type { WireRecord, WireValue } from "./wire-read";
+} from "../shared/constants.ts";
+import { q1, q2 } from "../shared/wire.ts";
+import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
+import type { WireRecord, WireValue } from "./wire-read.ts";
 
 /**
  * The host's world on the wire.

@@ -1,5 +1,5 @@
-import { bossPhase } from "../shared/constants";
-import type { EnemyState } from "../shared/constants";
+import { bossPhase } from "../shared/constants.ts";
+import type { EnemyState } from "../shared/constants.ts";
 
 type Phase = 1 | 2 | 3;
 

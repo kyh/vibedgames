@@ -1,14 +1,14 @@
-import type { BrawlerId } from "../config";
-import { BRAWLERS, isBrawlerId } from "../config";
-import { EVADE } from "../entities/evasion";
-import type { EvasionState } from "../entities/evasion";
-import type { MeleeCue } from "../entities/melee-pose";
-import type { LeapArc } from "../entities/movement";
-import { rangedPoseDuration } from "../entities/ranged-pose";
-import type { RangedCue } from "../entities/ranged-pose";
-import type { JsonObject, JsonValue } from "../json";
-import { isJsonNumber as isNum, isJsonObject as isObj, isJsonString as isStr } from "../json";
-import type { IntentAck } from "./intent-ack";
+import type { BrawlerId } from "../config.ts";
+import { BRAWLERS, isBrawlerId } from "../config.ts";
+import { EVADE } from "../entities/evasion.ts";
+import type { EvasionState } from "../entities/evasion.ts";
+import type { MeleeCue } from "../entities/melee-pose.ts";
+import type { LeapArc } from "../entities/movement.ts";
+import { rangedPoseDuration } from "../entities/ranged-pose.ts";
+import type { RangedCue } from "../entities/ranged-pose.ts";
+import type { JsonObject, JsonValue } from "../json.ts";
+import { isJsonNumber as isNum, isJsonObject as isObj, isJsonString as isStr } from "../json.ts";
+import type { IntentAck } from "./intent-ack.ts";
 
 export type NetPhase = "countdown" | "playing" | "ended";
 

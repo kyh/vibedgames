@@ -1,9 +1,9 @@
 import { applyPatch, diffState } from "@vibedgames/multiplayer";
 import type { JsonValue } from "@vibedgames/multiplayer";
 
-import { FIRE_BASE, encodeFire } from "../src/net/fire-wire";
-import type { WireRecord } from "../src/net/wire-read";
-import { encodeWorld, stepUfo } from "../src/net/world-wire";
+import { FIRE_BASE, encodeFire } from "../src/net/fire-wire.ts";
+import type { WireRecord } from "../src/net/wire-read.ts";
+import { encodeWorld, stepUfo } from "../src/net/world-wire.ts";
 import {
   ASTEROID_CAP_MAX,
   ENEMY_CAP_MAX,
@@ -17,11 +17,16 @@ import {
   WORLD_W,
   baseWeaponForLevel,
   scaleWeaponForLevel,
-} from "../src/shared/constants";
-import type { EnemyState, ItemState, PlayerNetState, SharedState } from "../src/shared/constants";
-import { mulberry32 } from "../src/shared/rng";
-import { playerToWire } from "../src/shared/wire";
-import type { FireSpec } from "../src/sys/volley";
+} from "../src/shared/constants.ts";
+import type {
+  EnemyState,
+  ItemState,
+  PlayerNetState,
+  SharedState,
+} from "../src/shared/constants.ts";
+import { mulberry32 } from "../src/shared/rng.ts";
+import { playerToWire } from "../src/shared/wire.ts";
+import type { FireSpec } from "../src/sys/volley.ts";
 
 const PLAYERS = 32;
 const PEERS = PLAYERS - 1;

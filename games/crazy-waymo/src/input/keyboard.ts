@@ -1,6 +1,6 @@
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 
-import type { CarInput } from "../vehicle/car";
+import type { CarInput } from "../vehicle/car.ts";
 
 const THREE_clamp = (v: number) => Math.max(-1, Math.min(1, v));
 

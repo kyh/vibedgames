@@ -1,4 +1,4 @@
-import { arenaIntensity, wavePulse } from "../shared/constants";
+import { arenaIntensity, wavePulse } from "../shared/constants.ts";
 
 export type BattleBeat = "quiet" | "build" | "crest" | "aftermath";
 

@@ -1,7 +1,7 @@
 import type { DrawingUtils, GestureRecognizer } from "@mediapipe/tasks-vision";
 
-import { CLICK_DRAG_TOLERANCE_PX, HAND_TIMEOUT_MS } from "../shared/constants";
-import { COARSE_INPUT } from "../shared/input-mode";
+import { CLICK_DRAG_TOLERANCE_PX, HAND_TIMEOUT_MS } from "../shared/constants.ts";
+import { COARSE_INPUT } from "../shared/input-mode.ts";
 
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm";
 

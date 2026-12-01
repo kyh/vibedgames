@@ -7,9 +7,9 @@ import {
   TEAMS,
   TOWER_RAMP_PER_HIT,
   WAVE,
-} from "../data/config";
-import type { CreepKind, Team } from "../data/config";
-import { DEFAULT_HERO, HERO_BY_ID } from "../data/heroes";
+} from "../data/config.ts";
+import type { CreepKind, Team } from "../data/config.ts";
+import { DEFAULT_HERO, HERO_BY_ID } from "../data/heroes.ts";
 import {
   BASES,
   LANE_IDS,
@@ -22,8 +22,8 @@ import {
   isRampCell,
   isWater,
   lanePath,
-} from "../data/map";
-import type { LaneId, NeutralCampSpec, NeutralKind } from "../data/map";
+} from "../data/map.ts";
+import type { LaneId, NeutralCampSpec, NeutralKind } from "../data/map.ts";
 import {
   acquireTarget,
   dealDamage,
@@ -33,11 +33,11 @@ import {
   targetable,
   tryAttack,
   updateStructureGating,
-} from "./combat";
-import { recomputeHeroStats } from "./herokit";
-import { dist, moveToward } from "./math";
-import type { Vec2 } from "./math";
-import { findPath } from "./nav";
+} from "./combat.ts";
+import { recomputeHeroStats } from "./herokit.ts";
+import { dist, moveToward } from "./math.ts";
+import type { Vec2 } from "./math.ts";
+import { findPath } from "./nav.ts";
 import {
   disabled,
   effectiveMoveSpeed,
@@ -45,15 +45,15 @@ import {
   rooted,
   tauntTarget,
   untargetable,
-} from "./stats";
-import { tickAbilities, breakChannel } from "./abilities";
-import { tickBots } from "./ai";
-import type { Mine, Unit, World } from "./types";
-import { nextId, rand } from "./types";
+} from "./stats.ts";
+import { tickAbilities, breakChannel } from "./abilities.ts";
+import { tickBots } from "./ai.ts";
+import type { Mine, Unit, World } from "./types.ts";
+import { nextId, rand } from "./types.ts";
 
-export { enemyOf } from "../data/config";
+export { enemyOf } from "../data/config.ts";
 
-export { buyItem, issueOrder } from "./orders";
+export { buyItem, issueOrder } from "./orders.ts";
 
 const SEPARATION_PUSH = 0.5;
 const ARRIVE_RADIUS = 14;

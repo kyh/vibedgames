@@ -1,6 +1,6 @@
-import type { FxEvent, World } from "../sim/types";
-import { isJsonNumber, isJsonObject, isJsonString } from "./json";
-import type { JsonObject, JsonValue } from "./json";
+import type { FxEvent, World } from "../sim/types.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
 import {
   isGroundRow,
   isMineRow,
@@ -8,9 +8,9 @@ import {
   isProjectileRow,
   isRowRecord,
   isUnitRow,
-} from "./rows";
-import { parseFxBatch, rebuildMap } from "./snapshot";
-import type { Tick } from "./snapshot";
+} from "./rows.ts";
+import { parseFxBatch, rebuildMap } from "./snapshot.ts";
+import type { Tick } from "./snapshot.ts";
 
 type Sent = Map<string, string | number | boolean | null>;
 

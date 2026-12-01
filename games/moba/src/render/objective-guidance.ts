@@ -1,11 +1,11 @@
-import { enemyOf } from "../data/config";
-import type { StructTier, Team } from "../data/config";
-import type { AbilityKey } from "../data/heroes";
-import { ITEMS, MAX_ITEMS } from "../data/items";
-import { BASES } from "../data/map";
-import type { LaneId } from "../data/map";
-import type { FxEvent, Unit, World } from "../sim/types";
-import { abilityUpgrade } from "./hud-presentation";
+import { enemyOf } from "../data/config.ts";
+import type { StructTier, Team } from "../data/config.ts";
+import type { AbilityKey } from "../data/heroes.ts";
+import { ITEMS, MAX_ITEMS } from "../data/items.ts";
+import { BASES } from "../data/map.ts";
+import type { LaneId } from "../data/map.ts";
+import type { FxEvent, Unit, World } from "../sim/types.ts";
+import { abilityUpgrade } from "./hud-presentation.ts";
 
 export interface ObjectiveGuidance {
   targetId: string;

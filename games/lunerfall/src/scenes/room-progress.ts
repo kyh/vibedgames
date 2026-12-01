@@ -1,21 +1,21 @@
 import type { Scene } from "phaser";
 
-import { sfx } from "../audio/sfx";
-import { biomePalette } from "../data/biomes";
-import { bossKind } from "../data/bosses";
-import { pickRelics, RARITY_COLOR } from "../data/relics";
-import type { Relic } from "../data/relics";
-import type { RoomType } from "../data/rooms";
-import type { Player } from "../entities/player";
-import { rectsOverlap } from "../entities/player-body";
-import type { RoomState } from "../state/room-state";
-import type { RunState } from "../state/run-state";
-import { livePlayers } from "../state/seat-state";
-import type { SeatState } from "../state/seat-state";
-import { explosion, hitSpark, impactRing, popText } from "../sys/fx";
-import type { RunManager } from "../sys/run";
-import type { BannerHud } from "./banner-hud";
-import type { SceneHooks } from "./scene-hooks";
+import { sfx } from "../audio/sfx.ts";
+import { biomePalette } from "../data/biomes.ts";
+import { bossKind } from "../data/bosses.ts";
+import { pickRelics, RARITY_COLOR } from "../data/relics.ts";
+import type { Relic } from "../data/relics.ts";
+import type { RoomType } from "../data/rooms.ts";
+import type { Player } from "../entities/player.ts";
+import { rectsOverlap } from "../entities/player-body.ts";
+import type { RoomState } from "../state/room-state.ts";
+import type { RunState } from "../state/run-state.ts";
+import { livePlayers } from "../state/seat-state.ts";
+import type { SeatState } from "../state/seat-state.ts";
+import { explosion, hitSpark, impactRing, popText } from "../sys/fx.ts";
+import type { RunManager } from "../sys/run.ts";
+import type { BannerHud } from "./banner-hud.ts";
+import type { SceneHooks } from "./scene-hooks.ts";
 
 const CLEAR_BANNER = new Map<RoomType, string>([
   ["boss", "DESCEND"],

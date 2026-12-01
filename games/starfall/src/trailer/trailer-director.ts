@@ -2,13 +2,13 @@ import type Phaser from "phaser";
 import { OFFLINE_PLAYER_ID } from "@vibedgames/multiplayer";
 import type { Player, PlayerMap } from "@vibedgames/multiplayer";
 
-import { sfx } from "../audio/sfx";
-import { GameScene } from "../scenes/game-scene";
-import { ENEMY_SPECS, xpToNext } from "../shared/constants";
-import type { EnemyKind, EnemyState, ShieldModKind, Vec } from "../shared/constants";
-import { runTrailer } from "./trailer-shell";
-import type { TrailerScene } from "./trailer-shell";
-import type { TrailerStageApi } from "./trailer-staging";
+import { sfx } from "../audio/sfx.ts";
+import { GameScene } from "../scenes/game-scene.ts";
+import { ENEMY_SPECS, xpToNext } from "../shared/constants.ts";
+import type { EnemyKind, EnemyState, ShieldModKind, Vec } from "../shared/constants.ts";
+import { runTrailer } from "./trailer-shell.ts";
+import type { TrailerScene } from "./trailer-shell.ts";
+import type { TrailerStageApi } from "./trailer-staging.ts";
 
 const TAU = Math.PI * 2;
 

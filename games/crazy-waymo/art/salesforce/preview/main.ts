@@ -4,7 +4,7 @@ import {
   createSalesforceModel,
   getSalesforceKit,
   setSalesforceNight,
-} from "../../../src/world/sf-salesforce";
+} from "../../../src/world/sf-salesforce.ts";
 
 type View = "whole" | "lobby" | "crown" | "grid";
 

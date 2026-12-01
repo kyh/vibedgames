@@ -1,15 +1,15 @@
-import { enemyOf } from "../data/config";
-import { HERO_BY_ID, valAt } from "../data/heroes";
-import type { AbilityDef, AbilityKey } from "../data/heroes";
-import { BASES, ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map";
-import type { LaneId } from "../data/map";
-import { laneObjective } from "../sim/ai";
-import { isEnemy, targetable } from "../sim/combat";
-import { dist } from "../sim/math";
-import type { Vec2 } from "../sim/math";
-import { findPath } from "../sim/nav";
-import { effectiveAttackDamage, silenced } from "../sim/stats";
-import type { Unit, World } from "../sim/types";
+import { enemyOf } from "../data/config.ts";
+import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
+import { BASES, ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map.ts";
+import type { LaneId } from "../data/map.ts";
+import { laneObjective } from "../sim/ai.ts";
+import { isEnemy, targetable } from "../sim/combat.ts";
+import { dist } from "../sim/math.ts";
+import type { Vec2 } from "../sim/math.ts";
+import { findPath } from "../sim/nav.ts";
+import { effectiveAttackDamage, silenced } from "../sim/stats.ts";
+import type { Unit, World } from "../sim/types.ts";
 
 export interface ViewRect {
   x: number;

@@ -1,6 +1,6 @@
-import { Board } from "./board";
-import type { Cell, ClearResult } from "./board";
-import { Piece } from "./piece";
+import { Board } from "./board.ts";
+import type { Cell, ClearResult } from "./board.ts";
+import { Piece } from "./piece.ts";
 
 export interface TeachingExample {
   title: string;

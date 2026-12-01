@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MultiplayerClient, OFFLINE_PLAYER_ID } from "@vibedgames/multiplayer";
-import { PICKUP_CLAIMS, PickupClaims, pickupKey } from "../src/net/pickup-claims";
-import type { ClaimRoom } from "../src/net/pickup-claims";
-import { BASE_RANGE, baseStats, newGrid } from "../src/shared/constants";
-import type { Powerup } from "../src/shared/constants";
+import { PICKUP_CLAIMS, PickupClaims, pickupKey } from "../src/net/pickup-claims.ts";
+import type { ClaimRoom } from "../src/net/pickup-claims.ts";
+import { BASE_RANGE, baseStats, newGrid } from "../src/shared/constants.ts";
+import type { Powerup } from "../src/shared/constants.ts";
 
 const world = (powerups: Powerup[], round = 1) => ({
   blasts: {},

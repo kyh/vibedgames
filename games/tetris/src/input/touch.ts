@@ -1,8 +1,8 @@
 import { attachDomGamepad, stickDirection4 } from "@vibedgames/gamepad/dom";
 import type { Dir4, DomGamepad, Viewport } from "@vibedgames/gamepad/dom";
 
-import type { ScreenDir } from "../game/camera-correction";
-import { DROP_TAP_MS, TOUCH_ARR_MS, TOUCH_DAS_MS, TOUCH_TAP_SLOP_PX } from "../shared/constants";
+import type { ScreenDir } from "../game/camera-correction.ts";
+import { DROP_TAP_MS, TOUCH_ARR_MS, TOUCH_DAS_MS, TOUCH_TAP_SLOP_PX } from "../shared/constants.ts";
 
 /** Game verbs the touch layer drives (a thin mirror of KeyboardHandlers). */
 export interface TouchHandlers {

@@ -1,12 +1,12 @@
 import * as THREE from "three";
 
-import { WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import type { RoadNetwork } from "./network";
-import { applyMaterialBreakup, ROAD_BREAKUP } from "../render/material-breakup";
-import { WEATHER } from "./masonry";
-import { applyAsphaltSpeckle, lowDetailSurfaces } from "./roads";
-import { SF_FREEWAY_RAMPS, SF_FREEWAYS } from "./sf-freeways";
-import type { Terrain } from "./terrain";
+import { WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import type { RoadNetwork } from "./network.ts";
+import { applyMaterialBreakup, ROAD_BREAKUP } from "../render/material-breakup.ts";
+import { WEATHER } from "./masonry.ts";
+import { applyAsphaltSpeckle, lowDetailSurfaces } from "./roads.ts";
+import { SF_FREEWAY_RAMPS, SF_FREEWAYS } from "./sf-freeways.ts";
+import type { Terrain } from "./terrain.ts";
 
 const STEP = 6;
 const CLEAR = 6.5;

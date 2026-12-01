@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { BlendModes, Math as PhaserMath } from "phaser";
 
-import { PIP_EDGE_MARGIN, PIP_SIZE } from "../shared/constants";
+import { PIP_EDGE_MARGIN, PIP_SIZE } from "../shared/constants.ts";
 
 export type PipGlyph = "diamond" | "triangle" | "circle";
 

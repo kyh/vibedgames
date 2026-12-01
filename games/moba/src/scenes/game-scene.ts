@@ -7,23 +7,26 @@ import type { MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
 import type Phaser from "phaser";
 import { BlendModes, Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 
-import { KEYFRAME_MS, SIM_DT, TEAMS } from "../data/config";
-import type { Team } from "../data/config";
-import { HEROES, HERO_BY_ID } from "../data/heroes";
-import type { AbilityDef, AbilityKey } from "../data/heroes";
-import { ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map";
-import { activateItem, autoLevel, castAbility, levelAbility } from "../sim/abilities";
-import { dealDamage, isEnemy } from "../sim/combat";
-import { dist2 } from "../sim/math";
-import type { Vec2 } from "../sim/math";
-import { buyItem, createWorld, dashHero, issueOrder, spawnHero, step } from "../sim/world";
-import type { FxEvent, Order, Unit, World } from "../sim/types";
-import { resetSound, resumeAudio, sfx, toggleMute, updateSoundscape } from "../render/audio";
-import { readSoundscape } from "../render/score";
-import { structureAnnouncement } from "../render/objective-guidance";
-import { presentationSettings, watchPresentationSettings } from "../render/presentation-settings";
-import { WorldView } from "../render/view";
-import { createPlaytestSense } from "../playtest/sense";
+import { KEYFRAME_MS, SIM_DT, TEAMS } from "../data/config.ts";
+import type { Team } from "../data/config.ts";
+import { HEROES, HERO_BY_ID } from "../data/heroes.ts";
+import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
+import { ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map.ts";
+import { activateItem, autoLevel, castAbility, levelAbility } from "../sim/abilities.ts";
+import { dealDamage, isEnemy } from "../sim/combat.ts";
+import { dist2 } from "../sim/math.ts";
+import type { Vec2 } from "../sim/math.ts";
+import { buyItem, createWorld, dashHero, issueOrder, spawnHero, step } from "../sim/world.ts";
+import type { FxEvent, Order, Unit, World } from "../sim/types.ts";
+import { resetSound, resumeAudio, sfx, toggleMute, updateSoundscape } from "../render/audio.ts";
+import { readSoundscape } from "../render/score.ts";
+import { structureAnnouncement } from "../render/objective-guidance.ts";
+import {
+  presentationSettings,
+  watchPresentationSettings,
+} from "../render/presentation-settings.ts";
+import { WorldView } from "../render/view.ts";
+import { createPlaytestSense } from "../playtest/sense.ts";
 import {
   INTENT_EVENT,
   PARTY,
@@ -31,16 +34,16 @@ import {
   multiplayerHost,
   parseIntent,
   roomFromLocation,
-} from "../net/protocol";
-import type { Intent } from "../net/protocol";
-import { restoreHostState, seatsOf } from "../net/host-state";
-import type { OnlineSeat } from "../net/host-state";
-import { GuestMirror, placeFollowers } from "../net/mirror";
-import { HeroPredictor } from "../net/predict";
-import { emptyGuestWorld, encodeWorld, sharedSnapAt, sharedSnapshot } from "../net/snapshot";
-import type { Snapshot } from "../net/snapshot";
-import { TickEncoder, parseTick } from "../net/stream";
-import type { JsonValue } from "../net/json";
+} from "../net/protocol.ts";
+import type { Intent } from "../net/protocol.ts";
+import { restoreHostState, seatsOf } from "../net/host-state.ts";
+import type { OnlineSeat } from "../net/host-state.ts";
+import { GuestMirror, placeFollowers } from "../net/mirror.ts";
+import { HeroPredictor } from "../net/predict.ts";
+import { emptyGuestWorld, encodeWorld, sharedSnapAt, sharedSnapshot } from "../net/snapshot.ts";
+import type { Snapshot } from "../net/snapshot.ts";
+import { TickEncoder, parseTick } from "../net/stream.ts";
+import type { JsonValue } from "../net/json.ts";
 
 const TEAM_SIZE = 3;
 const DEFAULT_SEED = 1234;

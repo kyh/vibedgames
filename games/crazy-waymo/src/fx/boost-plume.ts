@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { REINHARD_CLIP } from "./reinhard";
+import { REINHARD_CLIP } from "./reinhard.ts";
 
 export const FLAME_EMBER = "#c4331a";
 export const FLAME_MID = "#ff9d2e";

@@ -8,15 +8,15 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 
-import { HERO_BY_ID } from "./data/heroes";
-import { hide as hidePauseOverlay, show as showPauseOverlay } from "./pause-overlay";
-import { createManifest } from "./playtest/manifest";
-import type { MobaDiagnostics } from "./playtest/manifest";
-import { setSoundPaused, soundDiagnostics } from "./render/audio";
-import { BootScene } from "./scenes/boot-scene";
-import { GameScene } from "./scenes/game-scene";
-import { HudScene } from "./scenes/hud-scene";
-import { MenuScene } from "./scenes/menu-scene";
+import { HERO_BY_ID } from "./data/heroes.ts";
+import { hide as hidePauseOverlay, show as showPauseOverlay } from "./pause-overlay.ts";
+import { createManifest } from "./playtest/manifest.ts";
+import type { MobaDiagnostics } from "./playtest/manifest.ts";
+import { setSoundPaused, soundDiagnostics } from "./render/audio.ts";
+import { BootScene } from "./scenes/boot-scene.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import { HudScene } from "./scenes/hud-scene.ts";
+import { MenuScene } from "./scenes/menu-scene.ts";
 
 const config: Types.Core.GameConfig = {
   backgroundColor: "#0a0e16",

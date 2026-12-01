@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { isMesh } from "./mesh";
+import { isMesh } from "./mesh.ts";
 
 const loader = new GLTFLoader();
 

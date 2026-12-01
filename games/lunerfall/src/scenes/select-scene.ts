@@ -2,12 +2,12 @@ import type Phaser from "phaser";
 import { Scene, Scenes } from "phaser";
 import { notifyGameStarted, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad/phaser";
-import { sfx } from "../audio/sfx";
-import { BASE_H, BASE_W, HERO_ORIGIN_Y } from "../config";
-import { firstFrame } from "../data/animations";
-import { HERO_ORDER, HEROES } from "../data/heroes";
-import { isRecapCandidate, readRunRecap } from "../data/run-recap";
-import type { RecapCandidate, RunRecap } from "../data/run-recap";
+import { sfx } from "../audio/sfx.ts";
+import { BASE_H, BASE_W, HERO_ORIGIN_Y } from "../config.ts";
+import { firstFrame } from "../data/animations.ts";
+import { HERO_ORDER, HEROES } from "../data/heroes.ts";
+import { isRecapCandidate, readRunRecap } from "../data/run-recap.ts";
+import type { RecapCandidate, RunRecap } from "../data/run-recap.ts";
 import {
   buyUpgrade,
   isUnlocked,
@@ -15,11 +15,11 @@ import {
   loadMeta,
   unlockHero,
   UPGRADES,
-} from "../data/meta";
-import type { MetaState } from "../data/meta";
-import { HubView } from "../hub/hub-view";
-import { parseRoomCode, partyLink } from "../hub/party-link";
-import { isCoarse } from "../sys/screen";
+} from "../data/meta.ts";
+import type { MetaState } from "../data/meta.ts";
+import { HubView } from "../hub/hub-view.ts";
+import { parseRoomCode, partyLink } from "../hub/party-link.ts";
+import { isCoarse } from "../sys/screen.ts";
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 

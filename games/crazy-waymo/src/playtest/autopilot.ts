@@ -1,5 +1,5 @@
-import type { CarInput } from "../vehicle/car";
-import type { NavReadout, PlaytestView } from "./navigator";
+import type { CarInput } from "../vehicle/car.ts";
+import type { NavReadout, PlaytestView } from "./navigator.ts";
 
 /** What the pilot reads each frame. */
 export interface PilotState {

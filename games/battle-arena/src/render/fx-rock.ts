@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { NOISE_GLSL } from "./fx-noise";
+import { NOISE_GLSL } from "./fx-noise.ts";
 
 const ROCK = {
   cavity: 0.45,

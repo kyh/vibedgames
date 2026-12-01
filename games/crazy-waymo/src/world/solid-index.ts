@@ -1,9 +1,9 @@
-import type { Solid } from "./city";
-import { SolidBuckets } from "./solid-buckets";
+import type { Solid } from "./city.ts";
+import { SolidBuckets } from "./solid-buckets.ts";
 
-export { CeilingIndex, deckCeilings, harvestCeilingSpans } from "./ceiling-index";
+export { CeilingIndex, deckCeilings, harvestCeilingSpans } from "./ceiling-index.ts";
 
-export type { CeilingSpan } from "./ceiling-index";
+export type { CeilingSpan } from "./ceiling-index.ts";
 
 /**
  * The index the game queries. The base set (map borders, seawalls, landmarks,

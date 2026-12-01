@@ -1,7 +1,7 @@
 import type { DrawingUtils, NormalizedLandmark, PoseLandmarker } from "@mediapipe/tasks-vision";
 import type * as VisionTasks from "@mediapipe/tasks-vision";
 
-import { isCoarsePointer } from "./touch";
+import { isCoarsePointer } from "./touch.ts";
 
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm";
 

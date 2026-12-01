@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { LAMP } from "../config";
-import type { Quality } from "../config";
-import { clamp, lerp, smoothstep } from "../utils";
-import type { Pipeline } from "./pipeline";
+import { LAMP } from "../config.ts";
+import type { Quality } from "../config.ts";
+import { clamp, lerp, smoothstep } from "../utils.ts";
+import type { Pipeline } from "./pipeline.ts";
 
 /** Sampled lighting parameters for the current hour. */
 export interface LightingState {

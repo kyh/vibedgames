@@ -1,7 +1,7 @@
 import { publishPlaytest } from "@vibedgames/playtest";
 
-import { SHIP_DEAD_ZONE, SHIP_THRUST_RAMP } from "../shared/constants";
-import type { Diagnostics } from "../shared/diag";
+import { SHIP_DEAD_ZONE, SHIP_THRUST_RAMP } from "../shared/constants.ts";
+import type { Diagnostics } from "../shared/diag.ts";
 
 const FULL_THRUST_REACH = SHIP_DEAD_ZONE + SHIP_THRUST_RAMP;
 const BRAKE_REACH = SHIP_DEAD_ZONE / 2;

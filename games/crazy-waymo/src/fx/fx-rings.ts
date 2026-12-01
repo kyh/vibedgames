@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { REINHARD_GLSL } from "./reinhard";
+import { REINHARD_GLSL } from "./reinhard.ts";
 
 const RING_COUNT = 16;
 const RING_SEGS = 48;

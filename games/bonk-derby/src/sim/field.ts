@@ -1,9 +1,9 @@
-import type { Arena } from "./arena";
-import { BLOCKED, carRadius, clash, canHit, takeHit, wouldClash } from "./car";
-import type { Car, Hit } from "./car";
-import { Physics } from "./physics";
-import type { Shot } from "./shots";
-import type { SpecialKind } from "./specials";
+import type { Arena } from "./arena.ts";
+import { BLOCKED, carRadius, clash, canHit, takeHit, wouldClash } from "./car.ts";
+import type { Car, Hit } from "./car.ts";
+import { Physics } from "./physics.ts";
+import type { Shot } from "./shots.ts";
+import type { SpecialKind } from "./specials.ts";
 
 /** A car somebody else simulates: all this client knows is where it is. */
 export interface Ghost {

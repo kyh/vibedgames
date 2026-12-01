@@ -1,8 +1,8 @@
-import type { CustomProp } from "./custom-props";
-import { CUSTOM_PROPS } from "./custom-props";
-import type { FloorKind } from "./custom-map";
-import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "../shared/json";
-import type { JsonValue } from "../shared/json";
+import type { CustomProp } from "./custom-props.ts";
+import { CUSTOM_PROPS } from "./custom-props.ts";
+import type { FloorKind } from "./custom-map.ts";
+import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "../shared/json.ts";
+import type { JsonValue } from "../shared/json.ts";
 
 export interface MapFile {
   version: 1;

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import { CAMERA, CAR } from "../shared/constants";
-import type { Car } from "../vehicle/car";
-import type { CeilingIndex, SolidIndex } from "../world/solid-index";
+import { CAMERA, CAR } from "../shared/constants.ts";
+import type { Car } from "../vehicle/car.ts";
+import type { CeilingIndex, SolidIndex } from "../world/solid-index.ts";
 
 /** Follow inputs only; the rig does not own or step the vehicle. */
 type ChaseTarget = Pick<

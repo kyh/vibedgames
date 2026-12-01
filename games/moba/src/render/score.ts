@@ -1,6 +1,6 @@
-import { CELL, isLandCell } from "../data/map";
-import { isEnemy } from "../sim/combat";
-import type { HeroState, Unit, World } from "../sim/types";
+import { CELL, isLandCell } from "../data/map.ts";
+import { isEnemy } from "../sim/combat.ts";
+import type { HeroState, Unit, World } from "../sim/types.ts";
 
 export type ScoreMode = "quiet" | "skirmish" | "battle" | "fallen";
 

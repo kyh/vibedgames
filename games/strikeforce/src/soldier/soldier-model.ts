@@ -1,15 +1,15 @@
 import { AnimationMixer, Euler, Group, Quaternion, Vector3 } from "three";
 import type { AnimationAction, Bone, Mesh, SkinnedMesh } from "three";
 
-import { Arm } from "./arm-ik";
-import { Ragdoll } from "./ragdoll";
-import { Gait, STRIDES, STRIDE_NAMES } from "./soldier-gait";
-import type { Kit } from "./soldier-kit";
-import { CLIP_NAMES, soldierBody } from "./soldier-rig";
-import type { ClipName } from "./soldier-rig";
-import type { Terrain } from "./verlet";
+import { Arm } from "./arm-ik.ts";
+import { Ragdoll } from "./ragdoll.ts";
+import { Gait, STRIDES, STRIDE_NAMES } from "./soldier-gait.ts";
+import type { Kit } from "./soldier-kit.ts";
+import { CLIP_NAMES, soldierBody } from "./soldier-rig.ts";
+import type { ClipName } from "./soldier-rig.ts";
+import type { Terrain } from "./verlet.ts";
 
-export type { Kit } from "./soldier-kit";
+export type { Kit } from "./soldier-kit.ts";
 
 export interface SoldierPose {
   x: number;

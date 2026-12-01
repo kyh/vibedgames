@@ -1,7 +1,7 @@
-import { isDifficultyName, isQualityName } from "./config";
-import type { QualityName } from "./config";
-import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, parseJson } from "./json";
-import type { JsonValue } from "./json";
+import { isDifficultyName, isQualityName } from "./config.ts";
+import type { QualityName } from "./config.ts";
+import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, parseJson } from "./json.ts";
+import type { JsonValue } from "./json.ts";
 
 export const SETTINGS_KEY = "showdown-settings";
 

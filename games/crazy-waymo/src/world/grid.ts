@@ -1,9 +1,9 @@
-import { GRID_X, GRID_Z } from "../shared/constants";
-import { SF_STREET_MASK, streetMaskAt } from "./sf-streets";
-import { CUSTOM_MAP, loadLocalOverrides } from "./custom-map";
-import { isLandCell } from "./sf-map";
-import { DIR_DELTA, E, maskCount, maskHas, N, S, W } from "../shared/types";
-import type { Dir, Mask } from "../shared/types";
+import { GRID_X, GRID_Z } from "../shared/constants.ts";
+import { SF_STREET_MASK, streetMaskAt } from "./sf-streets.ts";
+import { CUSTOM_MAP, loadLocalOverrides } from "./custom-map.ts";
+import { isLandCell } from "./sf-map.ts";
+import { DIR_DELTA, E, maskCount, maskHas, N, S, W } from "../shared/types.ts";
+import type { Dir, Mask } from "../shared/types.ts";
 
 export type CellKind = "road" | "lot" | "water";
 

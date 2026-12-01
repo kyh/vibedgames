@@ -1,8 +1,8 @@
-import { CHUNK, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import { drawDistance } from "../render/quality";
-import { Rng } from "../shared/rng";
-import { pointInRing } from "./parcel-plan";
-import type { ParcelLot, ParcelPlan } from "./parcel-plan";
+import { CHUNK, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import { drawDistance } from "../render/quality.ts";
+import { Rng } from "../shared/rng.ts";
+import { pointInRing } from "./parcel-plan.ts";
+import type { ParcelLot, ParcelPlan } from "./parcel-plan.ts";
 import {
   FACADE_FLAG_BLANK,
   FACADE_FLAG_BRICK,
@@ -13,12 +13,12 @@ import {
   FacadeBuf,
   GeoBuf,
   SignBuf,
-} from "./parcel-geo-buf";
-import type { FacadeParams } from "./parcel-geo-buf";
-import { shopSignIndex, SIGN_LABEL_ASPECT } from "./parcel-signs";
-import { roofVariantOf } from "./parcel-roofs";
-import type { RoofVariant } from "./parcel-roofs";
-import { distantFootprint } from "./parcel-lod";
+} from "./parcel-geo-buf.ts";
+import type { FacadeParams } from "./parcel-geo-buf.ts";
+import { shopSignIndex, SIGN_LABEL_ASPECT } from "./parcel-signs.ts";
+import { roofVariantOf } from "./parcel-roofs.ts";
+import type { RoofVariant } from "./parcel-roofs.ts";
+import { distantFootprint } from "./parcel-lod.ts";
 import {
   colorsFor,
   GROUND_MIN,
@@ -26,10 +26,10 @@ import {
   litShare,
   shade,
   towerFacadeFor,
-} from "./parcel-style";
-import type { ParcelColors, ParcelKind, TowerFacade } from "./parcel-style";
+} from "./parcel-style.ts";
+import type { ParcelColors, ParcelKind, TowerFacade } from "./parcel-style.ts";
 
-export { FACADE_SCALE, FUV_V_BIAS } from "./parcel-geo-buf";
+export { FACADE_SCALE, FUV_V_BIAS } from "./parcel-geo-buf.ts";
 
 /** 0 = distant shader silhouettes; 1 = street openings/cornices; 2 = full dimensional fronts. */
 export type DetailLevel = 0 | 1 | 2;

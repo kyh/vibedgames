@@ -1,10 +1,10 @@
-import type { HeroName } from "../data/animations";
-import type { Enemy } from "../entities/enemy";
-import type { Player } from "../entities/player";
-import type { CheckpointSeats } from "../net/checkpoint";
-import type { NetSession } from "../net/session";
-import { NEUTRAL_INPUT } from "../sys/input";
-import type { InputState } from "../sys/input";
+import type { HeroName } from "../data/animations.ts";
+import type { Enemy } from "../entities/enemy.ts";
+import type { Player } from "../entities/player.ts";
+import type { CheckpointSeats } from "../net/checkpoint.ts";
+import type { NetSession } from "../net/session.ts";
+import { NEUTRAL_INPUT } from "../sys/input.ts";
+import type { InputState } from "../sys/input.ts";
 
 export interface CombatState {
   hitSwing: Set<Enemy>;

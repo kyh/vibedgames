@@ -1,7 +1,7 @@
-import type { CityRestPayload } from "./city";
-import type { CityGenPayload } from "./gen-worker";
-import type { ParcelWorkerResponse } from "./parcel-worker";
-import { WORLD_REV } from "./world-bin";
+import type { CityRestPayload } from "./city.ts";
+import type { CityGenPayload } from "./gen-worker.ts";
+import type { ParcelWorkerResponse } from "./parcel-worker.ts";
+import { WORLD_REV } from "./world-bin.ts";
 
 declare const __WORLD_BUILD_ID__: string;
 

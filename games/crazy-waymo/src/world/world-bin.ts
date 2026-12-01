@@ -1,13 +1,13 @@
 import * as THREE from "three";
 
-import type { CityRestPayload, MatRec } from "./city";
-import type { PackedGeometry, QPos } from "./quantized-geometry";
-import type { PackedLots, PackedPlans } from "./parcel-pack";
-import type { CityGenPayload } from "./gen-worker";
-import { delay } from "../shared/wait";
-import { isFiniteJsonNumber, isJsonObject } from "../shared/json";
-import type { JsonValue } from "../shared/json";
-import { paced, range } from "../shared/paced";
+import type { CityRestPayload, MatRec } from "./city.ts";
+import type { PackedGeometry, QPos } from "./quantized-geometry.ts";
+import type { PackedLots, PackedPlans } from "./parcel-pack.ts";
+import type { CityGenPayload } from "./gen-worker.ts";
+import { delay } from "../shared/wait.ts";
+import { isFiniteJsonNumber, isJsonObject } from "../shared/json.ts";
+import type { JsonValue } from "../shared/json.ts";
+import { paced, range } from "../shared/paced.ts";
 
 export const WORLD_REV = 98;
 
@@ -170,7 +170,7 @@ export const deserializeWorldBin = (bytes: ArrayBuffer) => {
 
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
-export type { QPos, QUv } from "./quantized-geometry";
+export type { QPos, QUv } from "./quantized-geometry.ts";
 
 export type PackedTile = PackedGeometry & {
   x: number;

@@ -1,6 +1,6 @@
 import { stickDirection4, stickDirection8 } from "@vibedgames/gamepad";
 import type { StickState } from "@vibedgames/gamepad";
-import type { Dir } from "../shared/constants";
+import type { Dir } from "../shared/constants.ts";
 
 const isDir = (value: string | undefined): value is Dir =>
   value === "up" || value === "down" || value === "left" || value === "right";

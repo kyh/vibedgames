@@ -1,5 +1,5 @@
 import { ShaderChunk } from "three";
-import { LAMP } from "../config";
+import { LAMP } from "../config.ts";
 
 const PCSS_SHADOW_CHUNK = `
 

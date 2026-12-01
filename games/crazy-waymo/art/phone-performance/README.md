@@ -48,8 +48,8 @@ node tools/verify-mobile-performance.mts 'http://localhost:5193/?time=noon&offli
 node tools/verify-mobile-performance.mts 'http://localhost:5193/?time=noon&offline=1' /tmp/phone-repeat 1,4,8,4,4,1 8000 --keep-quality --memory
 node tools/verify-mobile-performance.mts 'http://localhost:5193/?time=noon&offline=1' /tmp/phone-fallback-repeat 4,4,4 8000 --keep-quality --memory --no-multi-draw
 node tools/verify-mobile.mts 'http://localhost:5193/?time=night&offline=1' /tmp/phone-controls
-pnpm exec vite-node tools/benchmark-parcel-stream.mts
-pnpm exec vite-node tools/benchmark-parcel-stream.mts --cost
+node tools/benchmark-parcel-stream.mts
+node tools/benchmark-parcel-stream.mts --cost
 ```
 
 `--memory` forces collection between sampling windows to audit retained allocations; it does not measure natural GC behavior or phone thermal limits. Physical-phone GPU, power and long-session thermal testing remain the next validation gap.

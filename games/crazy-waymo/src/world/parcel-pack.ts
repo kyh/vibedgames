@@ -1,7 +1,7 @@
-import type { Obb, ParcelLot, ParcelPlan } from "./parcel-plan";
-import { PARCEL_HINTS } from "./parcel-source";
-import type { FabricChar, ParcelKind } from "./parcel-style";
-import type { Solid } from "../shared/types";
+import type { Obb, ParcelLot, ParcelPlan } from "./parcel-plan.ts";
+import { PARCEL_HINTS } from "./parcel-source.ts";
+import type { FabricChar, ParcelKind } from "./parcel-style.ts";
+import type { Solid } from "../shared/types.ts";
 
 const PARCEL_KINDS: readonly ParcelKind[] = [
   "shed",

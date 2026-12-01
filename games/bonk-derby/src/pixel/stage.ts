@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import { DabSet } from "./dab-set";
-import { BASE, RAMP, rampTexture } from "./palette";
+import { DabSet } from "./dab-set.ts";
+import { BASE, RAMP, rampTexture } from "./palette.ts";
 import {
   DAB_FRAGMENT,
   DAB_VERTEX,
@@ -10,7 +10,7 @@ import {
   RESOLVE_FRAGMENT,
   RESOLVE_VERTEX,
   SHADOW_FRAGMENT,
-} from "./shaders";
+} from "./shaders.ts";
 
 export interface StageView {
   eye: THREE.Vector3;

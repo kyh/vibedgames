@@ -2,13 +2,13 @@ import type { Types } from "phaser";
 import { Game, Scale, WEBGL } from "phaser";
 import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 
-import { sfx } from "./audio/sfx";
-import { BASE_H, BASE_W } from "./config";
-import { createLunerfallPauseOverlay } from "./pause-overlay";
-import { BootScene } from "./scenes/boot-scene";
-import { installTestHooks } from "./sys/diag";
-import { GameScene } from "./scenes/game-scene";
-import { SelectScene } from "./scenes/select-scene";
+import { sfx } from "./audio/sfx.ts";
+import { BASE_H, BASE_W } from "./config.ts";
+import { createLunerfallPauseOverlay } from "./pause-overlay.ts";
+import { BootScene } from "./scenes/boot-scene.ts";
+import { installTestHooks } from "./sys/diag.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import { SelectScene } from "./scenes/select-scene.ts";
 
 declare global {
   interface Window {
@@ -56,7 +56,7 @@ const params = new URLSearchParams(window.location.search);
 
 if (params.has("trailer")) {
   void (async () => {
-    const m = await import("./trailer/trailer-director");
+    const m = await import("./trailer/trailer-director.ts");
     m.initTrailer(game);
   })();
 }

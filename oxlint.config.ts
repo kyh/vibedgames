@@ -100,6 +100,7 @@ export default defineConfig({
         "apps/cli/{src,test,scripts}/**",
         "apps/{games,party}/**",
         "apps/media/container/**",
+        "games/**",
         "packages/{asset-tools,contract,db,embed,evals,gamepad,multiplayer,playtest,recipes,service,smoke}/**",
       ],
       rules: {

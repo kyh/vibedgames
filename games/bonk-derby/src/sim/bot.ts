@@ -1,13 +1,13 @@
-import { blockAt, edgeDistance, inward } from "./arena";
-import type { Arena } from "./arena";
-import { BOOST_SPEED, MAX_SPEED } from "../shared/constants";
-import { wrapAngle } from "./car";
-import type { Car, CarInput } from "./car";
-import type { Cube } from "./cubes";
-import { hazardEscape, hazardThreat, shrinkAt } from "./hazards";
-import { DASH_REACH, KINDS, PUCK_SPEED, SLAM_RADIUS, SPIN_RADIUS, attackRange } from "./kinds";
-import { MAGNET_RADIUS, SHOCK_RADIUS, ZAP_RADIUS } from "./specials";
-import type { SpecialKind } from "./specials";
+import { blockAt, edgeDistance, inward } from "./arena.ts";
+import type { Arena } from "./arena.ts";
+import { BOOST_SPEED, MAX_SPEED } from "../shared/constants.ts";
+import { wrapAngle } from "./car.ts";
+import type { Car, CarInput } from "./car.ts";
+import type { Cube } from "./cubes.ts";
+import { hazardEscape, hazardThreat, shrinkAt } from "./hazards.ts";
+import { DASH_REACH, KINDS, PUCK_SPEED, SLAM_RADIUS, SPIN_RADIUS, attackRange } from "./kinds.ts";
+import { MAGNET_RADIUS, SHOCK_RADIUS, ZAP_RADIUS } from "./specials.ts";
+import type { SpecialKind } from "./specials.ts";
 
 /** What a bot sees of any other car. */
 export interface BotView {

@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import type { SoundName } from "../audio-recipes";
-import { isSoundName } from "../audio-recipes";
-import type { Bomb, Bullet, Combat } from "../combat/combat";
-import type { Brawler } from "../entities/brawler";
-import type { Effects } from "../fx/effects";
-import type { Hud } from "../hud";
-import type { JsonObject, JsonValue } from "../json";
-import { isJsonNumber as isNum, isJsonObject as isObj, isJsonString as isStr } from "../json";
+import type { SoundName } from "../audio-recipes.ts";
+import { isSoundName } from "../audio-recipes.ts";
+import type { Bomb, Bullet, Combat } from "../combat/combat.ts";
+import type { Brawler } from "../entities/brawler.ts";
+import type { Effects } from "../fx/effects.ts";
+import type { Hud } from "../hud.ts";
+import type { JsonObject, JsonValue } from "../json.ts";
+import { isJsonNumber as isNum, isJsonObject as isObj, isJsonString as isStr } from "../json.ts";
 
 /** Effects methods that replay on guests, keyed by name. */
 export type FxMethod =

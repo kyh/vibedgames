@@ -3,43 +3,55 @@ import * as THREE from "three";
 import { isOfflineRequested, pauseGame } from "@repo/embed";
 import { FixedRate } from "@vibedgames/multiplayer";
 
-import { Bot } from "./ai/bot";
-import { AimGuide } from "./aim-guide";
-import { GameAudio } from "./audio";
-import { updateCamera, CAMERA_FOV } from "./camera";
-import { Combat } from "./combat/combat";
-import { Gas } from "./combat/gas";
-import { BOT_NAMES, BRAWLERS, DIFFICULTIES, RESTART_DELAY_S, TUNING, isBrawlerId } from "./config";
-import type { BrawlerId, Difficulty, DifficultyName, QualityName } from "./config";
-import { Brawler } from "./entities/brawler";
-import { Effects } from "./fx/effects";
-import { mustGet } from "./dom";
-import { Hud } from "./hud";
-import { setNetStatus, setResultMode, setResultWait, setSpectateCopy } from "./hud-lobby";
-import { Input, isFormField, keyCode } from "./input";
-import { MenuPad } from "./menu-pad";
-import { tick as tickDiagnostics } from "./diagnostics";
-import { Mercy } from "./polish/mercy";
-import { recordRun } from "./polish/best-run";
-import { GuestView } from "./net/guest";
-import { applyRemoteIntents, onlineSeats, reconcileSeats, restoreFromWorld } from "./net/host";
-import type { Pick } from "./net/host";
-import { setRecorders } from "./net/presentation";
-import type { FxRecord } from "./net/presentation";
-import { SNAPSHOT_HZ, seatId } from "./net/protocol";
-import { Session } from "./net/session";
-import { encodeBoxes, encodeCubes, encodeFrame, encodeMatch } from "./net/snapshot";
-import { controlPlayer } from "./player-control";
-import { adaptQuality, benchmarkQuality } from "./quality-auto";
-import { Lighting } from "./render/lighting";
-import { Pipeline } from "./render/pipeline";
-import { separateBrawlers, updateVisibility } from "./roster-sim";
-import { loadSettings, resolveDifficulty, resolveQuality, storeSettings } from "./settings-store";
-import type { SavedSettings } from "./settings-store";
-import { clamp, dist, lerp, rand, seededRandom } from "./utils";
-import type { Rng } from "./utils";
-import { saltedSeed } from "./world/grid";
-import { World } from "./world/world";
+import { Bot } from "./ai/bot.ts";
+import { AimGuide } from "./aim-guide.ts";
+import { GameAudio } from "./audio.ts";
+import { updateCamera, CAMERA_FOV } from "./camera.ts";
+import { Combat } from "./combat/combat.ts";
+import { Gas } from "./combat/gas.ts";
+import {
+  BOT_NAMES,
+  BRAWLERS,
+  DIFFICULTIES,
+  RESTART_DELAY_S,
+  TUNING,
+  isBrawlerId,
+} from "./config.ts";
+import type { BrawlerId, Difficulty, DifficultyName, QualityName } from "./config.ts";
+import { Brawler } from "./entities/brawler.ts";
+import { Effects } from "./fx/effects.ts";
+import { mustGet } from "./dom.ts";
+import { Hud } from "./hud.ts";
+import { setNetStatus, setResultMode, setResultWait, setSpectateCopy } from "./hud-lobby.ts";
+import { Input, isFormField, keyCode } from "./input.ts";
+import { MenuPad } from "./menu-pad.ts";
+import { tick as tickDiagnostics } from "./diagnostics.ts";
+import { Mercy } from "./polish/mercy.ts";
+import { recordRun } from "./polish/best-run.ts";
+import { GuestView } from "./net/guest.ts";
+import { applyRemoteIntents, onlineSeats, reconcileSeats, restoreFromWorld } from "./net/host.ts";
+import type { Pick } from "./net/host.ts";
+import { setRecorders } from "./net/presentation.ts";
+import type { FxRecord } from "./net/presentation.ts";
+import { SNAPSHOT_HZ, seatId } from "./net/protocol.ts";
+import { Session } from "./net/session.ts";
+import { encodeBoxes, encodeCubes, encodeFrame, encodeMatch } from "./net/snapshot.ts";
+import { controlPlayer } from "./player-control.ts";
+import { adaptQuality, benchmarkQuality } from "./quality-auto.ts";
+import { Lighting } from "./render/lighting.ts";
+import { Pipeline } from "./render/pipeline.ts";
+import { separateBrawlers, updateVisibility } from "./roster-sim.ts";
+import {
+  loadSettings,
+  resolveDifficulty,
+  resolveQuality,
+  storeSettings,
+} from "./settings-store.ts";
+import type { SavedSettings } from "./settings-store.ts";
+import { clamp, dist, lerp, rand, seededRandom } from "./utils.ts";
+import type { Rng } from "./utils.ts";
+import { saltedSeed } from "./world/grid.ts";
+import { World } from "./world/world.ts";
 
 export type GameState = "menu" | "countdown" | "playing" | "ended";
 

@@ -1,9 +1,9 @@
 import { MultiplayerClient } from "@vibedgames/multiplayer";
-import type { WireRecord, WireValue } from "../net/wire-read";
-import { now as simNow } from "../shared/clock";
-import { INTEREST_RADIUS, OFFLINE_FALLBACK_MS } from "../shared/constants";
-import type { PlayerNetState } from "../shared/constants";
-import type { TrailerStaging } from "../trailer/trailer-staging";
+import type { WireRecord, WireValue } from "../net/wire-read.ts";
+import { now as simNow } from "../shared/clock.ts";
+import { INTEREST_RADIUS, OFFLINE_FALLBACK_MS } from "../shared/constants.ts";
+import type { PlayerNetState } from "../shared/constants.ts";
+import type { TrailerStaging } from "../trailer/trailer-staging.ts";
 
 interface LinkOptions {
   /** Inbound event sink: the room's events, and the host's own intents,

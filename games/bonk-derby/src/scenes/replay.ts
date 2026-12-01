@@ -1,5 +1,5 @@
-import type { CarView } from "../net/pose";
-import type { Shot } from "../sim/shots";
+import type { CarView } from "../net/pose.ts";
+import type { Shot } from "../sim/shots.ts";
 
 /** One car as it was drawn on one frame. */
 export interface TapeCar {

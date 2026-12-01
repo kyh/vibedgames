@@ -1,4 +1,4 @@
-import { ClaimTicket } from "./claims";
+import { ClaimTicket } from "./claims.ts";
 
 /** Where claims go: the room's client, or a test double. */
 export interface ClaimNet {

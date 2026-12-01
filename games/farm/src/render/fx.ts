@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scenes } from "phaser";
-import { DEPTH } from "../config";
-import { itemIcon } from "../data/items";
-import type { Item } from "../data/items";
+import { DEPTH } from "../config.ts";
+import { itemIcon } from "../data/items.ts";
+import type { Item } from "../data/items.ts";
 
 type Matter = "dust" | "droplet" | "leaf" | "spark";
 

@@ -1,7 +1,7 @@
-import { MeshBuilder } from "../pixel/mesh-builder";
-import { BASE, RAMP, TEAM_RAMP, tone } from "../pixel/palette";
-import type { PixelStage } from "../pixel/stage";
-import { GRAVITY } from "../sim/vehicle";
+import { MeshBuilder } from "../pixel/mesh-builder.ts";
+import { BASE, RAMP, TEAM_RAMP, tone } from "../pixel/palette.ts";
+import type { PixelStage } from "../pixel/stage.ts";
+import { GRAVITY } from "../sim/vehicle.ts";
 
 interface Chip {
   x: number;

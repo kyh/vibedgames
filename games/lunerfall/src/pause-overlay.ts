@@ -1,7 +1,7 @@
 import { controlGroups, createPauseShell } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
-import { sfx } from "./audio/sfx";
-import { CONTROLS } from "./controls";
+import { sfx } from "./audio/sfx.ts";
+import { CONTROLS } from "./controls.ts";
 
 const METHOD_LABELS = {
   camera: "camera",

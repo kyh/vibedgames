@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometriesOrNull } from "../shared/three-guards";
+import { mergeGeometriesOrNull } from "../shared/three-guards.ts";
 
 export interface StreetKitPart {
   readonly geo: THREE.BufferGeometry;

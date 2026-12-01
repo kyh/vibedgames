@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { isCoarsePointer } from "./quality";
+import { isCoarsePointer } from "./quality.ts";
 
 export interface BreakupConfig {
   /** Macro field A world period (m) — also the roughness field's period. */

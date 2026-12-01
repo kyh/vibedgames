@@ -1,5 +1,5 @@
-import { CHAMP_BY_ID } from "../data/champions";
-import type { AbilityKey, Unit } from "../sim/types";
+import { CHAMP_BY_ID } from "../data/champions.ts";
+import type { AbilityKey, Unit } from "../sim/types.ts";
 
 export interface PlateAnchor {
   x: number;

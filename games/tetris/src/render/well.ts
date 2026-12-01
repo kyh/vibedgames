@@ -10,7 +10,7 @@ import {
 } from "three";
 import type { Scene } from "three";
 
-import { ENCLOSURE, GRID_LINE, WELL_DEPTH, WELL_HEIGHT, WELL_WIDTH } from "../shared/constants";
+import { ENCLOSURE, GRID_LINE, WELL_DEPTH, WELL_HEIGHT, WELL_WIDTH } from "../shared/constants.ts";
 
 const LO = -0.5;
 const X_HI = WELL_WIDTH - 0.5;

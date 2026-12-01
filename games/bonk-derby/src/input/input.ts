@@ -2,7 +2,7 @@ import { isCoarsePointer } from "@repo/embed";
 import { PhysicalGamepad, attachDomGamepad } from "@vibedgames/gamepad/dom";
 import type { DomGamepad } from "@vibedgames/gamepad/dom";
 
-import type { PadLayout, PadSpot } from "../render/pad";
+import type { PadLayout, PadSpot } from "../render/pad.ts";
 
 export const IS_TOUCH = isCoarsePointer();
 

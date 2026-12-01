@@ -39,9 +39,9 @@ import {
   STAGGER_EASE,
   STAGGER_MOST,
   THROW_SCALE,
-} from "../shared/constants";
-import { edgeDistance, inward } from "./arena";
-import type { Arena, Spawn } from "./arena";
+} from "../shared/constants.ts";
+import { edgeDistance, inward } from "./arena.ts";
+import type { Arena, Spawn } from "./arena.ts";
 import {
   CAR_KINDS,
   KINDS,
@@ -51,8 +51,8 @@ import {
   SCOOP_LIFT,
   SCOOP_REACH,
   SLAM_RADIUS,
-} from "./kinds";
-import type { AttackKind, CarKind, KindDef } from "./kinds";
+} from "./kinds.ts";
+import type { AttackKind, CarKind, KindDef } from "./kinds.ts";
 import {
   GIANT_POWER,
   GIANT_RADIUS,
@@ -62,10 +62,10 @@ import {
   MAGNET_STAGGER,
   MOD_SECONDS,
   SPRING_HEIGHT,
-} from "./specials";
-import type { ModKind, SpecialKind } from "./specials";
-import { AIR_GRAVITY, IDLE, LOOSE_DRAG, headingQuat } from "./vehicle";
-import type { Controls, Jolt } from "./vehicle";
+} from "./specials.ts";
+import type { ModKind, SpecialKind } from "./specials.ts";
+import { AIR_GRAVITY, IDLE, LOOSE_DRAG, headingQuat } from "./vehicle.ts";
+import type { Controls, Jolt } from "./vehicle.ts";
 
 export interface CarInput {
   /** The wheel: -1 full left … 1 full right. */

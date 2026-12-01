@@ -1,9 +1,9 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath } from "phaser";
 
-import type { ObjectiveNotice, StatusNotice } from "../scenes/game-scene";
-import { FONT } from "./font";
-import { reducedMotion } from "./presentation-settings";
+import type { ObjectiveNotice, StatusNotice } from "../scenes/game-scene.ts";
+import { FONT } from "./font.ts";
+import { reducedMotion } from "./presentation-settings.ts";
 
 const NOTICE_PRIORITY = { ending: 3, major: 2, objective: 1 } satisfies Record<
   ObjectiveNotice["priority"],

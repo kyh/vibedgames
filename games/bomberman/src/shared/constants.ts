@@ -1,6 +1,6 @@
 import type { PlayerLimit } from "@vibedgames/multiplayer";
-import type { Arena } from "./arena";
-import type { ClockStamp } from "../util/clock";
+import type { Arena } from "./arena.ts";
+import type { ClockStamp } from "../util/clock.ts";
 
 export const TILE = 64;
 export const GRID_COLS = 19;

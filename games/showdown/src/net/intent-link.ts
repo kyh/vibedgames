@@ -1,9 +1,9 @@
-import type { Brawler } from "../entities/brawler";
-import { leapFlight } from "../entities/movement";
-import { directionVector, InputGate, quantizeDirection, quantizeLook } from "./input-intent";
-import { OwnPrediction } from "./prediction";
-import type { OwnBody } from "./prediction";
-import type { SequencedIntent } from "./protocol";
+import type { Brawler } from "../entities/brawler.ts";
+import { leapFlight } from "../entities/movement.ts";
+import { directionVector, InputGate, quantizeDirection, quantizeLook } from "./input-intent.ts";
+import { OwnPrediction } from "./prediction.ts";
+import type { OwnBody } from "./prediction.ts";
+import type { SequencedIntent } from "./protocol.ts";
 
 /** Where intents leave from: the session, or a test's simulated wire. */
 export interface IntentPort {

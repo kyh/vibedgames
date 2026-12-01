@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 
-import type { Physics } from "../core/types";
+import type { Physics } from "../core/types.ts";
 
 /** The level, as far as a falling point needs it. */
 export type Terrain = Pick<Physics, "groundHeight" | "raycast">;

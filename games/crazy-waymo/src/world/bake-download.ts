@@ -1,19 +1,19 @@
-import { CHUNK, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W, WORLD_H } from "../shared/constants";
-import type { CityModel } from "./city";
-import type { CityGenPayload } from "./gen-worker";
-import { packLots, packPlans } from "./parcel-pack";
-import type { ParcelLot, ParcelPlan } from "./parcel-plan";
-import { WORLD_REV } from "./world-bin";
+import { CHUNK, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W, WORLD_H } from "../shared/constants.ts";
+import type { CityModel } from "./city.ts";
+import type { CityGenPayload } from "./gen-worker.ts";
+import { packLots, packPlans } from "./parcel-pack.ts";
+import type { ParcelLot, ParcelPlan } from "./parcel-plan.ts";
+import { WORLD_REV } from "./world-bin.ts";
 import type {
   BakeFile,
   PackedMeta,
   PackedMergedChunk,
   PackedWorldTile,
   WorldTileRef,
-} from "./world-bin";
-import { packRest, packSolids, packWorld, serializeWorldBin } from "./world-bin-pack";
-import type { Solid } from "../shared/types";
-import { inOrder } from "../shared/paced";
+} from "./world-bin.ts";
+import { packRest, packSolids, packWorld, serializeWorldBin } from "./world-bin-pack.ts";
+import type { Solid } from "../shared/types.ts";
+import { inOrder } from "../shared/paced.ts";
 
 const NX = Math.ceil(WORLD_W / CHUNK);
 const NZ = Math.ceil(WORLD_H / CHUNK);

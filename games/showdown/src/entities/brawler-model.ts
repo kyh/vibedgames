@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { BrawlerDef, BrawlerId } from "../config";
-import { batchBrawlerParts } from "./brawler-batching";
+import type { BrawlerDef, BrawlerId } from "../config.ts";
+import { batchBrawlerParts } from "./brawler-batching.ts";
 import {
   cylinder,
   dome,
@@ -10,8 +10,8 @@ import {
   sphere,
   sweep,
   torus,
-} from "./brawler-geometry";
-import { sampleMeleePose } from "./melee-pose";
+} from "./brawler-geometry.ts";
+import { sampleMeleePose } from "./melee-pose.ts";
 
 export const TEAM_RING_GEOMETRY = new THREE.RingGeometry(0.5, 0.64, 44).rotateX(-Math.PI / 2);
 export const PLAYER_DISC_GEOMETRY = new THREE.CircleGeometry(0.5, 36).rotateX(-Math.PI / 2);

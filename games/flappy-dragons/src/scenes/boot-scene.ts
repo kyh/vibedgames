@@ -1,6 +1,6 @@
 import { Scene } from "phaser";
 
-import { BIRD_FLAP_FPS, DRAGON_SKINS } from "../shared/constants";
+import { BIRD_FLAP_FPS, DRAGON_SKINS } from "../shared/constants.ts";
 
 export class BootScene extends Scene {
   constructor() {

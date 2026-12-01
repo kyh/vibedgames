@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader";
-import { PARK_TREES, TREE_LARGE, TREE_SMALL } from "../assets/manifest";
-import { inLake } from "./land-class";
-import type { ParcelClearance } from "./parcel-clearance";
-import { waterBodyContains } from "./water";
-import type { WaterBody } from "./water";
+import type { ModelCache } from "../assets/loader.ts";
+import { PARK_TREES, TREE_LARGE, TREE_SMALL } from "../assets/manifest.ts";
+import { inLake } from "./land-class.ts";
+import type { ParcelClearance } from "./parcel-clearance.ts";
+import { waterBodyContains } from "./water.ts";
+import type { WaterBody } from "./water.ts";
 
 interface TreePlacement {
   readonly x: number;

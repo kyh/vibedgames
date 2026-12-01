@@ -1,9 +1,9 @@
-import type { Team, DamageType, CreepKind, StructTier } from "../data/config";
-import type { LaneId } from "../data/map";
-import type { AbilityKey } from "../data/heroes";
-import type { Vec2 } from "./math";
+import type { Team, DamageType, CreepKind, StructTier } from "../data/config.ts";
+import type { LaneId } from "../data/map.ts";
+import type { AbilityKey } from "../data/heroes.ts";
+import type { Vec2 } from "./math.ts";
 
-export type { Team, DamageType } from "../data/config";
+export type { Team, DamageType } from "../data/config.ts";
 
 export type UnitKind = "hero" | "creep" | "structure";
 

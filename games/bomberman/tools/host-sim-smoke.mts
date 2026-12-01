@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hostTick, placeBomb } from "../src/sim/host-sim";
-import { BOT_MOVE_MS, FUSE_MS, newGrid } from "../src/shared/constants";
-import type { Bot, Cell, SharedState } from "../src/shared/constants";
+import { hostTick, placeBomb } from "../src/sim/host-sim.ts";
+import { BOT_MOVE_MS, FUSE_MS, newGrid } from "../src/shared/constants.ts";
+import type { Bot, Cell, SharedState } from "../src/shared/constants.ts";
 
 const openGrid = (crates: [col: number, row: number][]) => {
   const grid: Cell[][] = newGrid().map((row) =>

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { rimGlsl } from "./sun-rim";
+import { rimGlsl } from "./sun-rim.ts";
 
 export const PAINT_TILE = 0.167;
 export const COAT_TILE = 0.588;

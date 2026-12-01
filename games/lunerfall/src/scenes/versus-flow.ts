@@ -1,21 +1,21 @@
 import type { GameObjects, Scene } from "phaser";
 
-import { sfx } from "../audio/sfx";
-import { COLORS } from "../config";
-import type { Player } from "../entities/player";
-import { rectsOverlap } from "../entities/player-body";
-import type { NetSession } from "../net/session";
-import type { NetVersus } from "../net/snapshot";
-import type { RoomState } from "../state/room-state";
-import type { RunState } from "../state/run-state";
-import { duelHits, inputDriven, livePlayers, ownerId, seatPlayer } from "../state/seat-state";
-import type { SeatState } from "../state/seat-state";
-import { hitSpark, impactRing, popText } from "../sys/fx";
-import { VS_HEARTS, VS_WIN_SCORE, vsPhaseFrozen } from "../sys/versus";
-import type { VsSide } from "../sys/versus";
-import type { BannerHud } from "./banner-hud";
-import type { Combat, DuelTarget } from "./combat";
-import type { SceneChrome, SceneHooks } from "./scene-hooks";
+import { sfx } from "../audio/sfx.ts";
+import { COLORS } from "../config.ts";
+import type { Player } from "../entities/player.ts";
+import { rectsOverlap } from "../entities/player-body.ts";
+import type { NetSession } from "../net/session.ts";
+import type { NetVersus } from "../net/snapshot.ts";
+import type { RoomState } from "../state/room-state.ts";
+import type { RunState } from "../state/run-state.ts";
+import { duelHits, inputDriven, livePlayers, ownerId, seatPlayer } from "../state/seat-state.ts";
+import type { SeatState } from "../state/seat-state.ts";
+import { hitSpark, impactRing, popText } from "../sys/fx.ts";
+import { VS_HEARTS, VS_WIN_SCORE, vsPhaseFrozen } from "../sys/versus.ts";
+import type { VsSide } from "../sys/versus.ts";
+import type { BannerHud } from "./banner-hud.ts";
+import type { Combat, DuelTarget } from "./combat.ts";
+import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
 
 const paint = (text: GameObjects.Text, value: string, color: string) => {
   text.setText(value);

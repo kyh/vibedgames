@@ -1,7 +1,7 @@
 import * as CANNON from "cannon-es";
 import type { Mesh } from "three";
 
-import { WELL_HEIGHT } from "../shared/constants";
+import { WELL_HEIGHT } from "../shared/constants.ts";
 
 interface Pair {
   mesh: Mesh;

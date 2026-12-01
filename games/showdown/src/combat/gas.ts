@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { terrainHeight } from "../world/terrain";
-import { TUNING } from "../config";
-import type { Game } from "../game";
-import { clamp, lerp, smoothstep } from "../utils";
+import { terrainHeight } from "../world/terrain.ts";
+import { TUNING } from "../config.ts";
+import type { Game } from "../game.ts";
+import { clamp, lerp, smoothstep } from "../utils.ts";
 
 const GAS_VERT = `
   varying vec3 vWorld;

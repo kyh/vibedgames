@@ -1,5 +1,5 @@
-import type { TeachingExample } from "./teaching-examples";
-import { teachingExamples } from "./teaching-examples";
+import type { TeachingExample } from "./teaching-examples.ts";
+import { teachingExamples } from "./teaching-examples.ts";
 
 const GRID = 8;
 const SVG_NS = "http://www.w3.org/2000/svg";

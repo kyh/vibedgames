@@ -1,11 +1,11 @@
 import type { PlayerMap } from "@vibedgames/multiplayer";
-import { SPAWNS } from "../data/map";
-import type { World } from "../sim/types";
-import { createWorld, ensureBots, setHeroInput, spawnHero } from "../sim/world";
-import type { NetMirror } from "./mirror";
-import type { HeldInput, OwnHeroPredictor } from "./own-hero";
-import { applySnapshot, encodeWorld } from "./snapshot";
-import type { Snapshot } from "./snapshot";
+import { SPAWNS } from "../data/map.ts";
+import type { World } from "../sim/types.ts";
+import { createWorld, ensureBots, setHeroInput, spawnHero } from "../sim/world.ts";
+import type { NetMirror } from "./mirror.ts";
+import type { HeldInput, OwnHeroPredictor } from "./own-hero.ts";
+import { applySnapshot, encodeWorld } from "./snapshot.ts";
+import type { Snapshot } from "./snapshot.ts";
 
 const ONLINE_SEED = 0xba_da_55;
 

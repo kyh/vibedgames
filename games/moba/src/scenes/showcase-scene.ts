@@ -1,20 +1,20 @@
 import type Phaser from "phaser";
 import { Scene } from "phaser";
 
-import { CREEPS, SIM_DT, enemyOf } from "../data/config";
-import type { CreepKind, Team } from "../data/config";
-import { DEFAULT_HERO, HERO_BY_ID, HEROES, heroStatAt } from "../data/heroes";
-import type { AbilityKey, HeroDef } from "../data/heroes";
-import { NEUTRAL_CAMPS } from "../data/map";
-import { castAbility } from "../sim/abilities";
-import { dealDamage } from "../sim/combat";
-import { dist } from "../sim/math";
-import { N_BOSS, N_LARGE, N_SMALL, baseUnit, issueOrder, spawnHero, step } from "../sim/world";
-import type { Unit, World } from "../sim/types";
-import { nextId } from "../sim/types";
-import { FONT } from "../render/font";
-import { WorldView } from "../render/view";
-import { buildGalleryNav } from "./gallery-nav";
+import { CREEPS, SIM_DT, enemyOf } from "../data/config.ts";
+import type { CreepKind, Team } from "../data/config.ts";
+import { DEFAULT_HERO, HERO_BY_ID, HEROES, heroStatAt } from "../data/heroes.ts";
+import type { AbilityKey, HeroDef } from "../data/heroes.ts";
+import { NEUTRAL_CAMPS } from "../data/map.ts";
+import { castAbility } from "../sim/abilities.ts";
+import { dealDamage } from "../sim/combat.ts";
+import { dist } from "../sim/math.ts";
+import { N_BOSS, N_LARGE, N_SMALL, baseUnit, issueOrder, spawnHero, step } from "../sim/world.ts";
+import type { Unit, World } from "../sim/types.ts";
+import { nextId } from "../sim/types.ts";
+import { FONT } from "../render/font.ts";
+import { WorldView } from "../render/view.ts";
+import { buildGalleryNav } from "./gallery-nav.ts";
 
 const STAGE = { x: 960, y: 1536 };
 const DUMMY_DX = 280;

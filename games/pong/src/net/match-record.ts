@@ -1,7 +1,7 @@
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
-import type { Slot } from "../shared/sim";
-import { isJsonNumber, isJsonObject, isJsonString } from "./session";
+import type { Slot } from "../shared/sim.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "./session.ts";
 
 export const RECORD_KEY = "match";
 

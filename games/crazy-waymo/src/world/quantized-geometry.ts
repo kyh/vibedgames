@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { indexArrayOf } from "../shared/three-guards";
+import { indexArrayOf } from "../shared/three-guards.ts";
 
 export type QPos = {
   q: Uint16Array;

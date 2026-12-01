@@ -1,5 +1,5 @@
-import { COLORS, FUSE_MS } from "../shared/constants";
-import type { Bomb } from "../shared/constants";
+import { COLORS, FUSE_MS } from "../shared/constants.ts";
+import type { Bomb } from "../shared/constants.ts";
 
 export interface HudFighter {
   id: string;

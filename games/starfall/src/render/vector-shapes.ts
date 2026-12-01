@@ -7,10 +7,10 @@ import {
   SHIP_HULL_DEG,
   SHIP_RADIUS,
   UFO_RADIUS,
-} from "../shared/constants";
-import type { EnemyKind, EnemyState, Vec } from "../shared/constants";
-import { DEG } from "../sys/geometry";
-import { usesLockedAim } from "./charge-progress";
+} from "../shared/constants.ts";
+import type { EnemyKind, EnemyState, Vec } from "../shared/constants.ts";
+import { DEG } from "../sys/geometry.ts";
+import { usesLockedAim } from "./charge-progress.ts";
 
 /** Saucer outline relative to the UFO's reference point (half-width UFO_RADIUS). */
 export const UFO_OUTLINE: readonly { x: number; y: number }[] = [

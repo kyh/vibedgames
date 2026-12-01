@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { makeCanvas } from "../utils";
+import { makeCanvas } from "../utils.ts";
 
 const SIZE = 128;
 const HALF = SIZE / 2;

@@ -1,9 +1,9 @@
 import type Phaser from "phaser";
 import { BlendModes, Loader, Scene } from "phaser";
 
-import { CELL } from "../data/map";
-import { CLIFF_FRAMES, SLOPE_FRAMES, autotileFrame, autotileMask } from "../render/autotile";
-import { buildGalleryNav } from "./gallery-nav";
+import { CELL } from "../data/map.ts";
+import { CLIFF_FRAMES, SLOPE_FRAMES, autotileFrame, autotileMask } from "../render/autotile.ts";
+import { buildGalleryNav } from "./gallery-nav.ts";
 
 interface Subject {
   name: string;

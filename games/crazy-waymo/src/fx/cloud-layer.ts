@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mergeGeometriesOrNull } from "../shared/three-guards";
+import { mergeGeometriesOrNull } from "../shared/three-guards.ts";
 
 const FLOOR_Y = 4;
 const FLOOR_TOP = 30;

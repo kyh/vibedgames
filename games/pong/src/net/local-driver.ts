@@ -1,7 +1,7 @@
-import { TICK_MS } from "../shared/constants";
-import type { SlotInput } from "../shared/input";
-import type { SimState, Slot } from "../shared/sim";
-import { Rollback } from "./rollback";
+import { TICK_MS } from "../shared/constants.ts";
+import type { SlotInput } from "../shared/input.ts";
+import type { SimState, Slot } from "../shared/sim.ts";
+import { Rollback } from "./rollback.ts";
 
 export class LocalDriver {
   readonly kind = "local";

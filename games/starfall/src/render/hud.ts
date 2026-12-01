@@ -1,9 +1,9 @@
 import { Math as PhaserMath } from "phaser";
 import type Phaser from "phaser";
-import { sfx } from "../audio/sfx";
-import type { WireValue } from "../net/wire-read";
-import { STANDINGS_KEY, readStandings } from "../net/world-wire";
-import { now as simNow } from "../shared/clock";
+import { sfx } from "../audio/sfx.ts";
+import type { WireValue } from "../net/wire-read.ts";
+import { STANDINGS_KEY, readStandings } from "../net/world-wire.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   BEACON_TINT,
   BOOSTER_SPECS,
@@ -29,22 +29,22 @@ import {
   comboMult,
   sectorIdx,
   sectorRelT,
-} from "../shared/constants";
-import type { EnemyState, SharedState } from "../shared/constants";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import { inWorld } from "../sys/geometry";
-import type { Progression } from "../sys/progression";
-import type { Shield } from "../sys/shield";
-import { BattleBeatDirector } from "./battle-beat";
-import { BossEncounters } from "./boss-encounters";
-import { FlightHud } from "./flight-hud";
-import { fmtPts, ordinal, setAttribute, setText } from "./hud-dom";
-import type { Layers } from "./layers";
-import { drawMinimapItem, drawMinimapWorld } from "./minimap";
-import type { MinimapFrame } from "./minimap";
-import type { ShipView } from "./ship-view";
-import { hexCss } from "./tint";
+} from "../shared/constants.ts";
+import type { EnemyState, SharedState } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { inWorld } from "../sys/geometry.ts";
+import type { Progression } from "../sys/progression.ts";
+import type { Shield } from "../sys/shield.ts";
+import { BattleBeatDirector } from "./battle-beat.ts";
+import { BossEncounters } from "./boss-encounters.ts";
+import { FlightHud } from "./flight-hud.ts";
+import { fmtPts, ordinal, setAttribute, setText } from "./hud-dom.ts";
+import type { Layers } from "./layers.ts";
+import { drawMinimapItem, drawMinimapWorld } from "./minimap.ts";
+import type { MinimapFrame } from "./minimap.ts";
+import type { ShipView } from "./ship-view.ts";
+import { hexCss } from "./tint.ts";
 
 export interface HudDeps {
   world: SharedState;

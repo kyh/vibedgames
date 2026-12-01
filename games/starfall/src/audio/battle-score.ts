@@ -1,4 +1,4 @@
-import type { BattleBeat } from "../render/battle-beat";
+import type { BattleBeat } from "../render/battle-beat.ts";
 
 export type MusicMode = "silent" | "flight" | "boss";
 

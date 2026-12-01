@@ -1,5 +1,5 @@
-import { MIN_VY_FRAC, TICK_RATE, TICK_S } from "./constants";
-import { exactCos, exactExp, exactLength, exactSin } from "./exact-math";
+import { MIN_VY_FRAC, TICK_RATE, TICK_S } from "./constants.ts";
+import { exactCos, exactExp, exactLength, exactSin } from "./exact-math.ts";
 
 export const SPIN_LIFE = 0.5;
 export const SPIN_RATE = 1.35;

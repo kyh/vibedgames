@@ -1,8 +1,8 @@
-import { SHOP_RADIUS } from "../data/config";
-import { ITEM_BY_ID, MAX_ITEMS } from "../data/items";
-import { SPAWNS } from "../data/map";
-import { recomputeStats } from "./stats";
-import type { Unit, World } from "./types";
+import { SHOP_RADIUS } from "../data/config.ts";
+import { ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
+import { SPAWNS } from "../data/map.ts";
+import { recomputeStats } from "./stats.ts";
+import type { Unit, World } from "./types.ts";
 
 /** The base pad for a slot (slots wrap around the pads). */
 export const homeSpawn = (slot: number) => {

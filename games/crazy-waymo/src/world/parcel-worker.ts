@@ -1,13 +1,13 @@
-import { pickGarageSpots } from "./garages";
-import { generateCity } from "./grid";
-import { makeGroundOffset, makeStandingSurface, makeTerracedDrapeField } from "./ground";
-import { landmarkProtection } from "./landmarks";
-import { RoadNetwork } from "./network";
-import { planParcels } from "./parcel-plan";
-import type { ParcelPlanResult } from "./parcel-plan";
-import { decodeParcelSource } from "./parcel-source";
-import { buildReservation } from "./reservation";
-import { makeTerrain } from "./sf-map";
+import { pickGarageSpots } from "./garages.ts";
+import { generateCity } from "./grid.ts";
+import { makeGroundOffset, makeStandingSurface, makeTerracedDrapeField } from "./ground.ts";
+import { landmarkProtection } from "./landmarks.ts";
+import { RoadNetwork } from "./network.ts";
+import { planParcels } from "./parcel-plan.ts";
+import type { ParcelPlanResult } from "./parcel-plan.ts";
+import { decodeParcelSource } from "./parcel-source.ts";
+import { buildReservation } from "./reservation.ts";
+import { makeTerrain } from "./sf-map.ts";
 
 export interface ParcelWorkerRequest {
   readonly source: ArrayBuffer;

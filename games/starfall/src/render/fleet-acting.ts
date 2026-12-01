@@ -1,6 +1,6 @@
-import { ENEMY_SPECS } from "../shared/constants";
-import type { EnemyState } from "../shared/constants";
-import { enemyChargeProgress } from "./charge-progress";
+import { ENEMY_SPECS } from "../shared/constants.ts";
+import type { EnemyState } from "../shared/constants.ts";
+import { enemyChargeProgress } from "./charge-progress.ts";
 
 const IDLE_POSE = { recoil: 0, scaleX: 1, scaleY: 1 };
 

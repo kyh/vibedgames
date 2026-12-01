@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import { PROP, TILE } from "../config";
-import { makeCanvas, seededRandom } from "../utils";
+import { PROP, TILE } from "../config.ts";
+import { makeCanvas, seededRandom } from "../utils.ts";
 import {
   AO_TEXELS_PER_TILE,
   BASE_TEXELS_PER_TILE,
@@ -9,9 +9,9 @@ import {
   GRID_HALF,
   gridIndex,
   inGrid,
-} from "./grid";
-import { context2d } from "./textures";
-import { terrainHeight } from "./terrain";
+} from "./grid.ts";
+import { context2d } from "./textures.ts";
+import { terrainHeight } from "./terrain.ts";
 
 const BASE_SIZE = GRID * BASE_TEXELS_PER_TILE;
 const AO_SIZE = GRID * AO_TEXELS_PER_TILE;

@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { Pool } from "./fx-particle-pool";
-import type { ParticlePriority, SpawnOptions } from "./fx-particle-pool";
+import { Pool } from "./fx-particle-pool.ts";
+import type { ParticlePriority, SpawnOptions } from "./fx-particle-pool.ts";
 
-export type { ParticlePriority, SpawnOptions } from "./fx-particle-pool";
+export type { ParticlePriority, SpawnOptions } from "./fx-particle-pool.ts";
 
 export type ParticleKind = "add" | "normal";
 

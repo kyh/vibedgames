@@ -1,16 +1,16 @@
 import * as THREE from "three";
-import type { Game } from "../game";
-import type { FxMethod, FxRecorder } from "../net/presentation";
-import { rand } from "../utils";
-import { terrainHeight } from "../world/terrain";
-import { DebrisField } from "./debris";
-import { DecalPool } from "./decals";
-import { createFireflies } from "./fireflies";
-import type { FireflyUniforms } from "./fireflies";
-import { FlashList } from "./flashes";
-import { ParticlePool } from "./particle-pool";
-import { RingPool } from "./rings";
-import { SlashPool } from "./slashes";
+import type { Game } from "../game.ts";
+import type { FxMethod, FxRecorder } from "../net/presentation.ts";
+import { rand } from "../utils.ts";
+import { terrainHeight } from "../world/terrain.ts";
+import { DebrisField } from "./debris.ts";
+import { DecalPool } from "./decals.ts";
+import { createFireflies } from "./fireflies.ts";
+import type { FireflyUniforms } from "./fireflies.ts";
+import { FlashList } from "./flashes.ts";
+import { ParticlePool } from "./particle-pool.ts";
+import { RingPool } from "./rings.ts";
+import { SlashPool } from "./slashes.ts";
 
 const TURN = 6.28;
 const DEBRIS_CAP = 140;

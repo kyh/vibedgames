@@ -1,6 +1,6 @@
-import { now as simNow } from "../shared/clock";
-import { BASE_WORLD_H, BASE_WORLD_W } from "../shared/constants";
-import type { SharedState } from "../shared/constants";
+import { now as simNow } from "../shared/clock.ts";
+import { BASE_WORLD_H, BASE_WORLD_W } from "../shared/constants.ts";
+import type { SharedState } from "../shared/constants.ts";
 
 /** Index an entity array by id (reconcile does many find-by-id lookups). */
 export const indexById = <T extends { id: string }>(list: readonly T[]) => {

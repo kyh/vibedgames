@@ -1,6 +1,6 @@
-import type { LootBox } from "./combat/combat";
-import type { Brawler } from "./entities/brawler";
-import { clamp } from "./utils";
+import type { LootBox } from "./combat/combat.ts";
+import type { Brawler } from "./entities/brawler.ts";
+import { clamp } from "./utils.ts";
 
 const mustQuery = (root: ParentNode, selector: string) => {
   const el = root.querySelector(selector);

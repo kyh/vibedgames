@@ -1,8 +1,8 @@
 import { isOfflineRequested } from "@repo/embed";
 
-import { mustGet, mustGetInput } from "./dom";
-import type { Game } from "./game";
-import { MAX_NAME_LENGTH, roomId } from "./net/protocol";
+import { mustGet, mustGetInput } from "./dom.ts";
+import type { Game } from "./game.ts";
+import { MAX_NAME_LENGTH, roomId } from "./net/protocol.ts";
 
 const NAME_KEY = "showdown-name";
 const ROOM_KEY = "showdown-room";

@@ -1,15 +1,15 @@
-import { enemyOf } from "../data/config";
-import type { Team } from "../data/config";
-import { HERO_BY_ID } from "../data/heroes";
-import type { AbilityKey } from "../data/heroes";
-import { ITEMS } from "../data/items";
-import { BASES, TOWERS, lanePath } from "../data/map";
-import type { LaneId } from "../data/map";
-import { autoLevel, castAbility } from "./abilities";
-import { dist } from "./math";
-import type { Vec2 } from "./math";
-import { buyItem, issueOrder } from "./orders";
-import type { Unit, World } from "./types";
+import { enemyOf } from "../data/config.ts";
+import type { Team } from "../data/config.ts";
+import { HERO_BY_ID } from "../data/heroes.ts";
+import type { AbilityKey } from "../data/heroes.ts";
+import { ITEMS } from "../data/items.ts";
+import { BASES, TOWERS, lanePath } from "../data/map.ts";
+import type { LaneId } from "../data/map.ts";
+import { autoLevel, castAbility } from "./abilities.ts";
+import { dist } from "./math.ts";
+import type { Vec2 } from "./math.ts";
+import { buyItem, issueOrder } from "./orders.ts";
+import type { Unit, World } from "./types.ts";
 
 const DECISION_MS = 350;
 const CAST_ORDER: readonly AbilityKey[] = ["R", "Q", "W", "E"];

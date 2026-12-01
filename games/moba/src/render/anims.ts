@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 
-import { SPELL_SHEETS } from "./fx-map";
+import { SPELL_SHEETS } from "./fx-map.ts";
 
 interface AnimRange {
   name: "idle" | "walk" | "attack" | "death";

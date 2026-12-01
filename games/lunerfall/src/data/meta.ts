@@ -1,7 +1,7 @@
 import { parseJson } from "@vibedgames/multiplayer";
 
-import { isJsonNumber, isJsonObject, isJsonString } from "../net/json";
-import type { HeroName } from "./animations";
+import { isJsonNumber, isJsonObject, isJsonString } from "../net/json.ts";
+import type { HeroName } from "./animations.ts";
 
 export interface MetaState {
   shards: number;
