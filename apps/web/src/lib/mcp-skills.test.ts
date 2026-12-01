@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { describe, test } from "node:test";
 
 import { skillsForMcp } from "@/lib/mcp-skills";
@@ -29,20 +30,33 @@ describe("skillsForMcp", () => {
     assert.strictEqual(skill?.files[0]?.content, "Balance.\n- Check it.\n");
   });
 
+  test("never pairs a bullet's opening marker with a later line's closing one", () => {
+    const [skill] = skillsForMcp([
+      skillOf(
+        "- <!-- mcp:omit -->Code<!-- /mcp:omit --> keep\n- Stay\n- Go<!-- mcp:omit --> now<!-- /mcp:omit -->\n",
+      ),
+    ]);
+
+    assert.strictEqual(skill?.content, "-  keep\n- Stay\n- Go\n");
+  });
+
   test("leaves no advice on adding credit in any bundled skill", async () => {
-    const entries = await readdir(SKILLS_DIR, { recursive: true });
-    const paths = entries.filter((path) => path.endsWith(".md"));
+    const entries = await readdir(SKILLS_DIR, { recursive: true, withFileTypes: true });
+
+    const paths = entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name));
 
     const offenders = await Promise.all(
-      paths.map(async (path) => {
-        const [skill] = skillsForMcp([skillOf(await readFile(new URL(path, SKILLS_DIR), "utf-8"))]);
+      paths.map(async (file) => {
+        const [skill] = skillsForMcp([skillOf(await readFile(file, "utf-8"))]);
 
-        return CREDIT_ADVICE.test(skill?.content ?? "") ? path : null;
+        return CREDIT_ADVICE.test(skill?.content ?? "") ? file : null;
       }),
     );
 
     assert.deepStrictEqual(
-      offenders.filter((path) => path !== null),
+      offenders.filter((file) => file !== null),
       [],
     );
   });

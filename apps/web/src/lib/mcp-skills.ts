@@ -15,7 +15,7 @@ import type { Skill } from "@/lib/mcp-tools";
 
 export const SKILLS_EXTENSION = "io.modelcontextprotocol/skills";
 
-const OMITTED_BULLET = /^- <!-- mcp:omit -->[\s\S]*?<!-- \/mcp:omit -->\n/gmu;
+const OMITTED_BULLET = /^- <!-- mcp:omit -->[^\n]*?<!-- \/mcp:omit -->\n/gmu;
 const OMITTED = /<!-- mcp:omit -->[\s\S]*?<!-- \/mcp:omit -->/gu;
 
 const omit = (content: string) => content.replaceAll(OMITTED_BULLET, "").replaceAll(OMITTED, "");
