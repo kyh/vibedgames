@@ -16,10 +16,12 @@
   },
   "dependencies": {
     "@repo/contract": "workspace:^",
+    "cross-spawn": "^7.1.2",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "catalog:",
     "playwright-core": "^1.65.1",
     "typescript": "catalog:",

@@ -219,7 +219,7 @@ const report = (jobId: string, state: JobState) => ({
   recipe: state.recipe,
   result: state.result ?? null,
   seconds: state.seconds,
-  status: state.status,
+  status: state.final?.error === undefined ? state.status : "failed",
 });
 
 const follow = async (context: ORPCContext, jobId: string, waitSeconds: number) => {
