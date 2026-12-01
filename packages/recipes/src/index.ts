@@ -98,6 +98,6 @@ export const runRecipe = async (name: RecipeName, options: RunRecipeOptions) => 
 
     return { outputs: collectOutputs(out, before), result: outcome.result };
   } finally {
-    rmSync(scratch, { force: true, recursive: true });
+    rmSync(options.out === undefined ? scratch : work, { force: true, recursive: true });
   }
 };
