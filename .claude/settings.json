@@ -34,7 +34,7 @@
       "Bash(pnpm -C packages/db exec drizzle-kit push:*)",
       "Bash(*push-remote*)",
       "Bash(*push:remote*)",
-      "Bash(*cf *--remote*)",
+      "Bash(*cf d1 *)",
       "Bash(*wrangler *--remote*)",
       "Bash(*admin:create*--remote*)",
       "Bash(*invite:create*--remote*)",
