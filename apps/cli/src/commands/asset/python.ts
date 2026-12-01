@@ -12,6 +12,7 @@ import { ASSETS_DIR, PACKAGE_ROOT } from "../../lib/package-root.ts";
 
 const RESERVED = new Set(["dev", "lib", "proc", "sys"]);
 
+// oxlint-disable-next-line typescript/no-deprecated -- the CLI runs no worker threads, so reading the umask cannot race
 const UMASK = process.umask();
 
 const exitCode = z.int().catch(1);
