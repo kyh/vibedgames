@@ -20,7 +20,7 @@
     "@types/node": "catalog:",
     "cf": "catalog:",
     "miniflare": "4.20260730.0",
-    "tsx": "^4.23.15",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "wrangler": "catalog:"
   }
