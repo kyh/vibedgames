@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getCloudflareEnv } from "@/lib/cloudflare";
+import { getCloudflareEnv } from "#/lib/cloudflare.ts";
 
 export const Route = createFileRoute("/.well-known/openai-apps-challenge")({
   server: {

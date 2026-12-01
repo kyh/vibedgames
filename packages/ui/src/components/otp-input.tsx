@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 
 import { cn } from "cn";
-import { EASE_OUT, SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "@repo/ui/lib/motion";
+import { EASE_OUT, SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "#/lib/motion.ts";
 
 const DROP_S = 0.24;
 const STAGGER_S = 0.045;

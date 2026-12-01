@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { canonicalLocation } from "@/lib/canonical-host";
+import { canonicalLocation } from "#/lib/canonical-host.ts";
 
 const at = (url: string) => canonicalLocation(new URL(url));
 

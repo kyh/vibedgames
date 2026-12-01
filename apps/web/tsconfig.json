@@ -3,11 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2024", "dom", "dom.iterable"],
     "jsx": "preserve",
-    "paths": {
-      "@/*": ["./src/*"]
-    },
     "types": ["vite/client"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
   },
   "include": ["**/*.ts", "**/*.tsx", "env.d.ts", ".cloudflare/types/index.d.ts"],
   "exclude": ["node_modules", ".wrangler", ".tanstack", ".cloudflare/output"]

@@ -1,7 +1,6 @@
-import { cp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { build } from "esbuild";
 import { z } from "zod";
 
 const packageRoot = path.resolve(import.meta.dirname, "..");
@@ -37,18 +36,12 @@ const dependencies = Object.fromEntries(
 
 await rm(outDir, { force: true, recursive: true });
 
-await build({
-  absWorkingDir: packageRoot,
-  bundle: true,
-  entryPoints: ["src/index.ts"],
-  format: "esm",
-  jsx: "automatic",
-  logLevel: "info",
-  outfile: path.join(outDir, "bin", "vg-factory.js"),
-  packages: "external",
-  platform: "node",
-  target: "node22",
-});
+await mkdir(path.join(outDir, "bin"), { recursive: true });
+
+await copyFile(
+  path.join(packageRoot, "dist", "index.js"),
+  path.join(outDir, "bin", "vg-factory.js"),
+);
 
 await cp(path.join(packageRoot, "agents"), path.join(outDir, "agents"), { recursive: true });
 

@@ -1,6 +1,6 @@
 import { useAnimate, useReducedMotion } from "motion/react";
 
-import { SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "@repo/ui/lib/motion";
+import { SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "#/lib/motion.ts";
 
 /**
  * Horizontal error shake. Attach the returned `scope` to the element to nudge,

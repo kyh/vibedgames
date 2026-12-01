@@ -1,5 +1,5 @@
-import type { Doc } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 export const aboutDoc: Doc = {
   description:

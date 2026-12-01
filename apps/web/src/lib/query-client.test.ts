@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { z } from "zod";
 
-import { createQueryClient } from "./query-client";
+import { createQueryClient } from "./query-client.ts";
 
 describe("dehydrate/hydrate", () => {
   test("round-trips every rich type the RPC protocol supports", () => {

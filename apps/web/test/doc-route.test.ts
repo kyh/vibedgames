@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { aboutDoc } from "@/content/about";
-import { buildDoc } from "@/content/build";
-import { contactDoc } from "@/content/contact";
-import { discoverDoc } from "@/content/discover";
-import { docsDoc } from "@/content/docs";
-import { homeDoc } from "@/content/home";
-import { privacyDoc } from "@/content/privacy";
-import { termsDoc } from "@/content/terms";
-import { canonicalUrl, docHead } from "@/lib/doc-route";
-import { siteConfig } from "@/lib/site-config";
+import { aboutDoc } from "#/content/about.ts";
+import { buildDoc } from "#/content/build.ts";
+import { contactDoc } from "#/content/contact.ts";
+import { discoverDoc } from "#/content/discover.ts";
+import { docsDoc } from "#/content/docs.ts";
+import { homeDoc } from "#/content/home.ts";
+import { privacyDoc } from "#/content/privacy.ts";
+import { termsDoc } from "#/content/terms.ts";
+import { canonicalUrl, docHead } from "#/lib/doc-route.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 describe("canonicalUrl", () => {
   test("the apex has no path and no trailing slash", () => {

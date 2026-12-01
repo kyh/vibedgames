@@ -14,7 +14,7 @@ import { createDb } from "@repo/db/drizzle-client";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { resolveDynamicBaseURL } from "better-auth";
 
-import { getCloudflareEnv } from "@/lib/cloudflare";
+import { getCloudflareEnv } from "#/lib/cloudflare.ts";
 
 type Env = ReturnType<typeof getCloudflareEnv>;
 

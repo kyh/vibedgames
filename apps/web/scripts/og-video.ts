@@ -10,17 +10,17 @@ import { runInOrder } from "@repo/contract/run-in-order";
 import { chromium } from "playwright-core";
 import type { Browser } from "playwright-core";
 
-import type { Doc } from "@/lib/doc";
-import { featuredGames } from "@/components/game/data";
-import { aboutDoc } from "@/content/about";
-import { buildDoc } from "@/content/build";
-import { contactDoc } from "@/content/contact";
-import { discoverDoc } from "@/content/discover";
-import { docsDoc } from "@/content/docs";
-import { privacyDoc } from "@/content/privacy";
-import { termsDoc } from "@/content/terms";
-import { PAGE_CARD_PATHS, pageImage, siteVideo } from "@/lib/og-media";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { featuredGames } from "#/components/game/data.ts";
+import { aboutDoc } from "#/content/about.ts";
+import { buildDoc } from "#/content/build.ts";
+import { contactDoc } from "#/content/contact.ts";
+import { discoverDoc } from "#/content/discover.ts";
+import { docsDoc } from "#/content/docs.ts";
+import { privacyDoc } from "#/content/privacy.ts";
+import { termsDoc } from "#/content/terms.ts";
+import { PAGE_CARD_PATHS, pageImage, siteVideo } from "#/lib/og-media.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const exec = (file: string, args: string[]) => execFileSync(file, args, { encoding: "utf-8" });
 const WEB = path.resolve(import.meta.dirname, "..");

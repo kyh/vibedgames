@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { siteConfig } from "@/lib/site-config";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const modules = import.meta.glob<string>("../../../../plugins/*/skills/*/**/*", {
   eager: true,

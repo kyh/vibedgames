@@ -1,7 +1,7 @@
 import { handleStripeWebhook } from "@repo/service/credits/stripe";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getServerContext } from "@/auth/server";
+import { getServerContext } from "#/auth/server.ts";
 
 /**
  * Stripe's webhook endpoint: the only path that credits a purchase. Not an

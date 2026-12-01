@@ -4,7 +4,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import { mcpApps } from "./mcp-apps/vite-plugin";
+import { mcpApps } from "./mcp-apps/vite-plugin.ts";
 
 export default defineConfig({
   plugins: [
@@ -17,7 +17,4 @@ export default defineConfig({
     tailwindcss(),
     mcpApps(),
   ],
-  resolve: {
-    tsconfigPaths: true,
-  },
 });

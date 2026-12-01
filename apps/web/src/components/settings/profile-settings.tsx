@@ -3,10 +3,10 @@ import { useRouter } from "@tanstack/react-router";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 
-import type { ShellUser } from "@/components/account/account-shell";
-import { authClient } from "@/auth/client";
+import type { ShellUser } from "#/components/account/account-shell.tsx";
+import { authClient } from "#/auth/client.ts";
 
 /** Name is editable via better-auth; email is identity, shown read-only. */
 export const ProfileSettings = ({ user }: { user: ShellUser }) => {

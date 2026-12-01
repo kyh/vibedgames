@@ -1,13 +1,13 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { notFoundMarkdown } from "@/content/not-found";
+import { notFoundMarkdown } from "#/content/not-found.ts";
 import {
   MARKDOWN,
   markdownResponse,
   negotiate,
   notAcceptableResponse,
-} from "@/lib/content-negotiation";
-import { varyHeaders } from "@/lib/doc-route";
+} from "#/lib/content-negotiation.ts";
+import { varyHeaders } from "#/lib/doc-route.ts";
 
 /**
  * Catch-all for paths nothing else matches.

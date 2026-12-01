@@ -11,11 +11,11 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 
-import { NotFoundPage } from "@/components/site/not-found";
-import { canonicalUrl, varyHeaders } from "@/lib/doc-route";
-import { SITE_IMAGE, SITE_IMAGE_ALT, siteVideo } from "@/lib/og-media";
-import { siteConfig } from "@/lib/site-config";
-import { serializeJsonLd, siteGraph } from "@/lib/structured-data";
+import { NotFoundPage } from "#/components/site/not-found.tsx";
+import { canonicalUrl, varyHeaders } from "#/lib/doc-route.ts";
+import { SITE_IMAGE, SITE_IMAGE_ALT, siteVideo } from "#/lib/og-media.ts";
+import { siteConfig } from "#/lib/site-config.ts";
+import { serializeJsonLd, siteGraph } from "#/lib/structured-data.ts";
 
 import appCss from "../styles/globals.css?url";
 

@@ -11,8 +11,8 @@ import { RPCLink } from "@orpc/client/fetch";
 import { z } from "zod";
 import { BatchLinkPlugin } from "@orpc/client/plugins";
 
-import { apiNotFound } from "./json-error";
-import { handleRestRequest, handleRpcRequest } from "./orpc-handler";
+import { apiNotFound } from "./json-error.ts";
+import { handleRestRequest, handleRpcRequest } from "./orpc-handler.ts";
 
 const { close, db } = await startD1();
 

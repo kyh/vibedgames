@@ -2,21 +2,21 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { motion } from "motion/react";
 
-import { gameSearchSchema } from "@/components/game/data";
-import { gameChromeMotion, useGameChromeHidden } from "@/components/game/game-chrome";
-import { PlayView } from "@/components/game/play-view";
-import { TextFallback } from "@/components/site/text-fallback";
-import { homeDoc } from "@/content/home";
+import { gameSearchSchema } from "#/components/game/data.ts";
+import { gameChromeMotion, useGameChromeHidden } from "#/components/game/game-chrome.tsx";
+import { PlayView } from "#/components/game/play-view.tsx";
+import { TextFallback } from "#/components/site/text-fallback.tsx";
+import { homeDoc } from "#/content/home.ts";
 import {
   MARKDOWN,
   markdownResponse,
   negotiate,
   notAcceptableResponse,
   VARY,
-} from "@/lib/content-negotiation";
-import { docToMarkdown } from "@/lib/doc";
-import { docHead } from "@/lib/doc-route";
-import { installResponse } from "@/lib/install-response";
+} from "#/lib/content-negotiation.ts";
+import { docToMarkdown } from "#/lib/doc.ts";
+import { docHead } from "#/lib/doc-route.ts";
+import { installResponse } from "#/lib/install-response.ts";
 
 const AI_BOT_UA = /(?:ClaudeBot|Claude-User|Claude-SearchBot|GPTBot|ChatGPT-User|OAI-SearchBot)/iu;
 

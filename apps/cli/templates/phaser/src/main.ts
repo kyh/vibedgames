@@ -1,7 +1,7 @@
 import type { Types } from "phaser";
 import { AUTO, Game, Scale } from "phaser";
 
-import { GameScene } from "./scenes/game-scene";
+import { GameScene } from "./scenes/game-scene.ts";
 
 const config: Types.Core.GameConfig = {
   backgroundColor: "#0e1020",
