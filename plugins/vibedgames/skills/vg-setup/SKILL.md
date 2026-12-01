@@ -78,5 +78,5 @@ game code. A deployed game is public, so anyone could copy a token from it.
 ## 4. Credit (generation only)
 
 `vg generate run` spends account credit, and new accounts start at $0.
-`vg deploy`, hosting and multiplayer are free. To check or add credit:
-`vg credits --json`, or `vg credits redeem <CODE>`.
+`vg deploy`, hosting and multiplayer are free. To check<!-- mcp:omit --> or add<!-- /mcp:omit --> credit:
+`vg credits --json`<!-- mcp:omit -->, or `vg credits redeem <CODE>`<!-- /mcp:omit -->.
