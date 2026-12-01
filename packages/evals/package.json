@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "clean": "rm -rf .turbo node_modules results",
-    "start": "node --import tsx src/run.ts",
-    "test": "node --import tsx --test \"test/*.test.ts\"",
+    "start": "node src/run.ts",
+    "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -16,7 +16,6 @@
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   }
 }
