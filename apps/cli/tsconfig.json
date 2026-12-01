@@ -2,10 +2,7 @@
   "extends": "@kyh/tsconfig/node.json",
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node", "emscripten"],
-    "paths": {
-      "playwright": ["../../node_modules/playwright-core/index.d.ts"]
-    }
+    "types": ["node", "emscripten"]
   },
   "include": ["src", "test", "scripts"]
 }

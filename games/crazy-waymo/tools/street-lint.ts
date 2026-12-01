@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
-import { generateCity } from "../src/world/grid";
-import { buildGridNetwork } from "../src/world/grid-network";
-import { RoadNetwork } from "../src/world/network";
-import { buildRoads } from "../src/world/roads";
-import { makeTerrain } from "../src/world/sf-map";
-import { GRID_X, GRID_Z, ROAD_TILE } from "../src/shared/constants";
+import { generateCity } from "../src/world/grid.ts";
+import { buildGridNetwork } from "../src/world/grid-network.ts";
+import { RoadNetwork } from "../src/world/network.ts";
+import { buildRoads } from "../src/world/roads.ts";
+import { makeTerrain } from "../src/world/sf-map.ts";
+import { GRID_X, GRID_Z, ROAD_TILE } from "../src/shared/constants.ts";
 
 let failures = 0;
 

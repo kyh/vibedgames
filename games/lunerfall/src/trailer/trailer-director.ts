@@ -1,12 +1,12 @@
 import type Phaser from "phaser";
 
-import { sfx } from "../audio/sfx";
-import { RELICS } from "../data/relics";
-import { GameScene } from "../scenes/game-scene";
-import type { TrailerInputs } from "../scenes/trailer-staging";
-import type { InputState } from "../sys/input";
-import { runTrailer } from "./trailer-shell";
-import type { TrailerScene } from "./trailer-shell";
+import { sfx } from "../audio/sfx.ts";
+import { RELICS } from "../data/relics.ts";
+import { GameScene } from "../scenes/game-scene.ts";
+import type { TrailerInputs } from "../scenes/trailer-staging.ts";
+import type { InputState } from "../sys/input.ts";
+import { runTrailer } from "./trailer-shell.ts";
+import type { TrailerScene } from "./trailer-shell.ts";
 
 const FLOOR_Y = 304;
 const BOSS_FLOOR_Y = 320;

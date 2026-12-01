@@ -1,7 +1,7 @@
-import { modelUrl, PROP_TRAFFICLIGHT } from "../assets/manifest";
-import type { BatchItemRec } from "../world/city";
-import { registerBeacons } from "./beacon-lights";
-import type { Beacon } from "./beacon-lights";
+import { modelUrl, PROP_TRAFFICLIGHT } from "../assets/manifest.ts";
+import type { BatchItemRec } from "../world/city.ts";
+import { registerBeacons } from "./beacon-lights.ts";
+import type { Beacon } from "./beacon-lights.ts";
 
 const SIGNAL_URL = modelUrl("props", PROP_TRAFFICLIGHT);
 const MAST_LIT_SHARE = 0.7;

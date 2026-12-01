@@ -2,15 +2,15 @@ import { FixedRate } from "@vibedgames/multiplayer";
 import type { JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 import { Vector3 } from "three";
 
-import type { GameState, NetHooks, StrikeforceGame, ShotHit, WeaponFire } from "../core/types";
-import type { Combatant, Shot } from "../soldier/soldier-brain";
-import { showShot } from "../soldier/gunfire";
-import { Radar } from "../minimap";
-import { Bots, botPlayers } from "./bots";
-import { arenaSpawns, darkenRelays, safestSpawn } from "./map";
-import type { Spawn } from "./map";
-import { MatchHud } from "./match-hud";
-import { Players, callsignOf } from "./players";
+import type { GameState, NetHooks, StrikeforceGame, ShotHit, WeaponFire } from "../core/types.ts";
+import type { Combatant, Shot } from "../soldier/soldier-brain.ts";
+import { showShot } from "../soldier/gunfire.ts";
+import { Radar } from "../minimap.ts";
+import { Bots, botPlayers } from "./bots.ts";
+import { arenaSpawns, darkenRelays, safestSpawn } from "./map.ts";
+import type { Spawn } from "./map.ts";
+import { MatchHud } from "./match-hud.ts";
+import { Players, callsignOf } from "./players.ts";
 import {
   BODY_HZ,
   BOTS_KEY,
@@ -20,7 +20,7 @@ import {
   decodeMatch,
   encodeMatch,
   q3,
-} from "./protocol";
+} from "./protocol.ts";
 import {
   RULES,
   applyHit,
@@ -31,9 +31,9 @@ import {
   standings,
   syncRoster,
   tick,
-} from "./rules";
-import type { Fighter, MatchEvent, MatchState, Point } from "./rules";
-import { isRecord, isStr, nums, vecAt, vecWire } from "./wire";
+} from "./rules.ts";
+import type { Fighter, MatchEvent, MatchState, Point } from "./rules.ts";
+import { isRecord, isStr, nums, vecAt, vecWire } from "./wire.ts";
 
 const HEAD_MULTIPLIER = 4;
 

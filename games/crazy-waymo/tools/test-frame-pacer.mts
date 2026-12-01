@@ -1,5 +1,5 @@
-import { FramePacer } from "../src/render/frame-pacer";
-import { FrameTimingWindow } from "../src/render/frame-timing-window";
+import { FramePacer } from "../src/render/frame-pacer.ts";
+import { FrameTimingWindow } from "../src/render/frame-timing-window.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
 

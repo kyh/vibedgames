@@ -1,7 +1,7 @@
 import { sealPointerEvents } from "@repo/embed";
-import { SEASONS, seasonName } from "../data/calendar";
-import type { Season } from "../data/calendar";
-import type { CollectionEntry, CollectionPage } from "../systems/collections";
+import { SEASONS, seasonName } from "../data/calendar.ts";
+import type { Season } from "../data/calendar.ts";
+import type { CollectionEntry, CollectionPage } from "../systems/collections.ts";
 import "./journal.css";
 
 export type BagPage = "inventory" | "journal";

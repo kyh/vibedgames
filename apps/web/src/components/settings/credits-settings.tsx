@@ -13,15 +13,15 @@ import {
 import { Field, FieldLabel } from "@repo/ui/components/field";
 import { OTPInput } from "@repo/ui/components/otp-input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { SkeletonReveal } from "@/components/ui/skeleton-reveal";
-import { formatUsd, kindLabel } from "@/lib/credits-format";
-import { formatDate } from "@/lib/format";
-import { authClient } from "@/auth/client";
-import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "@/auth/sign-in-code";
-import { useORPC } from "@/lib/orpc";
+import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { formatUsd, kindLabel } from "#/lib/credits-format.ts";
+import { formatDate } from "#/lib/format.ts";
+import { authClient } from "#/auth/client.ts";
+import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
+import { useORPC } from "#/lib/orpc.tsx";
 
 const REDEEMED_CLOSE_MS = 1200;
 

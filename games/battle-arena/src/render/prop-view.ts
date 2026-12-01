@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import type { PropSpec } from "../data/props";
-import { terrainHeight } from "../data/terrain";
-import type { Unit } from "../sim/types";
-import type { Fx } from "./fx";
-import { cloneMats } from "./instance-mats";
-import type { ModelLibrary } from "./models";
+import type { PropSpec } from "../data/props.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import type { Unit } from "../sim/types.ts";
+import type { Fx } from "./fx.ts";
+import { cloneMats } from "./instance-mats.ts";
+import type { ModelLibrary } from "./models.ts";
 
 /** A destructible prop (barrel/crate/keg): the sim unit is authoritative for
  *  alive/hp; this shows the model, a hit flash + squash bounce, and hides the

@@ -1,4 +1,4 @@
-import type { Season } from "./calendar";
+import type { Season } from "./calendar.ts";
 
 export type CropId =
   | "parsnip"

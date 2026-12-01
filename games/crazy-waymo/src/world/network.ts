@@ -1,5 +1,5 @@
-import { SF_EDGES, SF_NODES } from "./sf-network";
-import type { RawEdge } from "./sf-network";
+import { SF_EDGES, SF_NODES } from "./sf-network.ts";
+import type { RawEdge } from "./sf-network.ts";
 
 export interface EdgeSample {
   readonly x: number;

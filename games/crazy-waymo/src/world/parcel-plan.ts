@@ -1,18 +1,18 @@
 import polygonClipping from "polygon-clipping";
 
-import { CITY_SEED, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import type { Solid } from "../shared/types";
-import { freewayPillars, freewaySoffitAt } from "./freeways";
-import { isParkLand } from "./land-class";
-import type { NetEdge, RoadNetwork } from "./network";
-import { fallbackStoreys, resolveKind, storeysOf, visualHeight } from "./parcel-style";
-import type { FabricChar, ParcelKind } from "./parcel-style";
-import { walkFor } from "./roads";
-import { hintOf } from "./parcel-source";
-import type { ParcelHint, ParcelSource } from "./parcel-source";
-import { lotRhythmFor } from "./sf-adjacency";
-import { districtAt, isLandCell } from "./sf-map";
-import type { Terrain } from "./terrain";
+import { CITY_SEED, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import type { Solid } from "../shared/types.ts";
+import { freewayPillars, freewaySoffitAt } from "./freeways.ts";
+import { isParkLand } from "./land-class.ts";
+import type { NetEdge, RoadNetwork } from "./network.ts";
+import { fallbackStoreys, resolveKind, storeysOf, visualHeight } from "./parcel-style.ts";
+import type { FabricChar, ParcelKind } from "./parcel-style.ts";
+import { walkFor } from "./roads.ts";
+import { hintOf } from "./parcel-source.ts";
+import type { ParcelHint, ParcelSource } from "./parcel-source.ts";
+import { lotRhythmFor } from "./sf-adjacency.ts";
+import { districtAt, isLandCell } from "./sf-map.ts";
+import type { Terrain } from "./terrain.ts";
 
 const FACADE_MARGIN = 0.45;
 const CLIFF = 9;

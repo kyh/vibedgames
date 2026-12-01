@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import { ROAD_TILE } from "../shared/constants";
-import { controlArms, junctionControl, signalGreen } from "../world/junction-control";
-import type { RoadNetwork } from "../world/network";
+import { ROAD_TILE } from "../shared/constants.ts";
+import { controlArms, junctionControl, signalGreen } from "../world/junction-control.ts";
+import type { RoadNetwork } from "../world/network.ts";
 
 const ARM_REACH = 0.7;
 const HEAD_H = 4.38;

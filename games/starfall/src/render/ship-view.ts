@@ -14,31 +14,31 @@ import {
   SHIP_RADIUS,
   TWIN_ORBIT_DEG_PER_S,
   TWIN_ORBIT_RADIUS,
-} from "../shared/constants";
-import type { PlayerNetState, ShieldModNetState } from "../shared/constants";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import { DEG } from "../sys/geometry";
-import type { Progression } from "../sys/progression";
-import type { RemoteFire } from "../sys/remote-fire";
-import { TESLA_TINT } from "../sys/shield";
-import type { Shield } from "../sys/shield";
-import { SENTRY_WEAPON } from "../sys/volley";
-import { twinAngle } from "../sys/weapons";
-import type { Weapons } from "../sys/weapons";
-import { PARTICLE_SOFT_BUDGET } from "./fx-pool";
-import type { FxPool } from "./fx-pool";
-import type { Layers } from "./layers";
-import { cssToInt, weaponTint } from "./tint";
-import type { TraumaCamera } from "./trauma-camera";
+} from "../shared/constants.ts";
+import type { PlayerNetState, ShieldModNetState } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { DEG } from "../sys/geometry.ts";
+import type { Progression } from "../sys/progression.ts";
+import type { RemoteFire } from "../sys/remote-fire.ts";
+import { TESLA_TINT } from "../sys/shield.ts";
+import type { Shield } from "../sys/shield.ts";
+import { SENTRY_WEAPON } from "../sys/volley.ts";
+import { twinAngle } from "../sys/weapons.ts";
+import type { Weapons } from "../sys/weapons.ts";
+import { PARTICLE_SOFT_BUDGET } from "./fx-pool.ts";
+import type { FxPool } from "./fx-pool.ts";
+import type { Layers } from "./layers.ts";
+import { cssToInt, weaponTint } from "./tint.ts";
+import type { TraumaCamera } from "./trauma-camera.ts";
 import {
   shipAlpha,
   shipHullPoints,
   shipScaleForLevel,
   strokeClosed,
   strokeRegularPolygon,
-} from "./vector-shapes";
-import type { WorldView } from "./world-view";
+} from "./vector-shapes.ts";
+import type { WorldView } from "./world-view.ts";
 
 export interface ShipObjs {
   gfx: Phaser.GameObjects.Graphics;

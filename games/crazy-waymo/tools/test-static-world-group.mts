@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { StaticWorldGroup } from "../src/render/static-world-group";
+import { StaticWorldGroup } from "../src/render/static-world-group.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
 

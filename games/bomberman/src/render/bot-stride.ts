@@ -1,9 +1,9 @@
 import { lerp } from "@vibedgames/multiplayer";
 import type { SenderClock } from "@vibedgames/multiplayer";
-import { BOT_MOVE_MS } from "../shared/constants";
-import type { Dir } from "../shared/constants";
-import { sameTile, stepDir, WALK_GRACE_MS } from "../net/step-track";
-import type { GridTile } from "../net/step-track";
+import { BOT_MOVE_MS } from "../shared/constants.ts";
+import type { Dir } from "../shared/constants.ts";
+import { sameTile, stepDir, WALK_GRACE_MS } from "../net/step-track.ts";
+import type { GridTile } from "../net/step-track.ts";
 
 export class BotStride {
   private readonly clock: SenderClock;

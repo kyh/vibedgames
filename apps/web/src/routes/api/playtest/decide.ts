@@ -1,7 +1,7 @@
 import { handlePlaytestDecide } from "@repo/service/playtest/decide-handler";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getServerContext } from "@/auth/server";
+import { getServerContext } from "#/auth/server.ts";
 
 const handler = async (request: Request) =>
   await handlePlaytestDecide(request, getServerContext().decision);

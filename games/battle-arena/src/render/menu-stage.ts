@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { CHAMPIONS, DEFAULT_CHAMP } from "../data/champions";
-import type { ModelLibrary } from "./models";
-import { AnimatedCharacter } from "./animated-character";
-import { fovForAspect } from "./view";
-import { isMesh } from "./mesh";
+import { CHAMPIONS, DEFAULT_CHAMP } from "../data/champions.ts";
+import type { ModelLibrary } from "./models.ts";
+import { AnimatedCharacter } from "./animated-character.ts";
+import { fovForAspect } from "./view.ts";
+import { isMesh } from "./mesh.ts";
 
 const ARC_R = 15;
 const ARC_GAP = 2.35;

@@ -1,8 +1,8 @@
-import type { AbilityReadiness } from "../render/hud-readability";
-import { CHAMP_BY_ID } from "../data/champions";
-import { abilityIcon } from "../data/icons";
-import { ALL_ABILITY_KEYS } from "../sim/types";
-import type { AbilityKey } from "../sim/types";
+import type { AbilityReadiness } from "../render/hud-readability.ts";
+import { CHAMP_BY_ID } from "../data/champions.ts";
+import { abilityIcon } from "../data/icons.ts";
+import { ALL_ABILITY_KEYS } from "../sim/types.ts";
+import type { AbilityKey } from "../sim/types.ts";
 
 interface Stick {
   id: number;

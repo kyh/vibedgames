@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
-import { BEACON_TINT, ENEMY_SHOT_TINT } from "../shared/constants";
-import type { ItemState, SharedState } from "../shared/constants";
-import { inWorld } from "../sys/geometry";
-import { itemTint } from "./tint";
+import { BEACON_TINT, ENEMY_SHOT_TINT } from "../shared/constants.ts";
+import type { ItemState, SharedState } from "../shared/constants.ts";
+import { inWorld } from "../sys/geometry.ts";
+import { itemTint } from "./tint.ts";
 
 /** Minimap box origin + the live play-area → box scale. */
 export interface MinimapFrame {

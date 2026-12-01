@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MAX_CLAIM_KEY_LENGTH, parseJson } from "@vibedgames/multiplayer";
-import { FARM_SEED } from "../src/config";
-import { CROPS } from "../src/data/crops";
-import type { Item } from "../src/data/items";
-import type { JsonObject } from "../src/json";
-import { ClaimBook } from "../src/net/claim-book";
-import type { ClaimNet } from "../src/net/claim-book";
-import { WORK_HOLD_MS, claimKey, claimPrefix, parseClaimKey } from "../src/net/claims";
-import type { ClaimTarget } from "../src/net/claims";
-import { FarmSync } from "../src/net/farm-sync";
-import { applyTileIntent, tileKey, tileValue } from "../src/net/tile-codec";
-import { Inventory } from "../src/systems/inventory";
-import { generateFarm } from "../src/world/mapgen";
-import type { World } from "../src/world/world";
-import { parseWorldMap } from "../src/world/worldmap";
+import { FARM_SEED } from "../src/config.ts";
+import { CROPS } from "../src/data/crops.ts";
+import type { Item } from "../src/data/items.ts";
+import type { JsonObject } from "../src/json.ts";
+import { ClaimBook } from "../src/net/claim-book.ts";
+import type { ClaimNet } from "../src/net/claim-book.ts";
+import { WORK_HOLD_MS, claimKey, claimPrefix, parseClaimKey } from "../src/net/claims.ts";
+import type { ClaimTarget } from "../src/net/claims.ts";
+import { FarmSync } from "../src/net/farm-sync.ts";
+import { applyTileIntent, tileKey, tileValue } from "../src/net/tile-codec.ts";
+import { Inventory } from "../src/systems/inventory.ts";
+import { generateFarm } from "../src/world/mapgen.ts";
+import type { World } from "../src/world/world.ts";
+import { parseWorldMap } from "../src/world/worldmap.ts";
 
 const map = parseWorldMap(
   parseJson(readFileSync(new URL("../public/assets/map.json", import.meta.url), "utf-8")),

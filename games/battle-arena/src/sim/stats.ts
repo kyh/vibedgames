@@ -1,9 +1,9 @@
-import { CHAMP_BY_ID, champStatAt } from "../data/champions";
-import { HERO_MAGIC_RESIST } from "../data/config";
-import type { DamageType } from "../data/config";
-import { sumItemStats } from "../data/items";
-import { clamp } from "./math";
-import type { Status, Unit } from "./types";
+import { CHAMP_BY_ID, champStatAt } from "../data/champions.ts";
+import { HERO_MAGIC_RESIST } from "../data/config.ts";
+import type { DamageType } from "../data/config.ts";
+import { sumItemStats } from "../data/items.ts";
+import { clamp } from "./math.ts";
+import type { Status, Unit } from "./types.ts";
 
 /** Recompute a hero's derived combat stats from champ + level + items.
  *  Preserves the current hp/mp *fraction* when maxima change. */

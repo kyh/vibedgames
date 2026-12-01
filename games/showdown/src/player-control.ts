@@ -1,12 +1,12 @@
 import * as THREE from "three";
 
-import type { AttackDef } from "./config";
-import type { Brawler } from "./entities/brawler";
-import type { Game } from "./game";
-import type { GuideSlot } from "./aim-guide";
-import { STICK_DEAD_ZONE } from "./input";
-import { dist } from "./utils";
-import { terrainAimDistance } from "./world/terrain";
+import type { AttackDef } from "./config.ts";
+import type { Brawler } from "./entities/brawler.ts";
+import type { Game } from "./game.ts";
+import type { GuideSlot } from "./aim-guide.ts";
+import { STICK_DEAD_ZONE } from "./input.ts";
+import { dist } from "./utils.ts";
+import { terrainAimDistance } from "./world/terrain.ts";
 
 export interface Aim {
   dist: number;

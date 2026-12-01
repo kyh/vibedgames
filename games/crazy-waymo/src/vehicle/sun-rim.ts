@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader";
-import { meshSourceOf } from "../assets/loader";
-import { modelUrl, POLICE_CAR, SERVICE_CARS, TRAFFIC_CARS } from "../assets/manifest";
-import { isMesh } from "../shared/three-guards";
+import type { ModelCache } from "../assets/loader.ts";
+import { meshSourceOf } from "../assets/loader.ts";
+import { modelUrl, POLICE_CAR, SERVICE_CARS, TRAFFIC_CARS } from "../assets/manifest.ts";
+import { isMesh } from "../shared/three-guards.ts";
 
 export const RIM_HERO = 0.72;
 export const RIM_TRAFFIC = 0.3;

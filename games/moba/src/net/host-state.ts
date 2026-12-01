@@ -1,8 +1,8 @@
-import type { Team } from "../data/config";
-import type { World } from "../sim/types";
-import { createWorld } from "../sim/world";
-import { applySnapshot, encodeWorld } from "./snapshot";
-import type { Snapshot } from "./snapshot";
+import type { Team } from "../data/config.ts";
+import type { World } from "../sim/types.ts";
+import { createWorld } from "../sim/world.ts";
+import { applySnapshot, encodeWorld } from "./snapshot.ts";
+import type { Snapshot } from "./snapshot.ts";
 
 export interface OnlineSeat {
   team: Team;

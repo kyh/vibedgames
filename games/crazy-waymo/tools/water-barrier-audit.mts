@@ -1,19 +1,19 @@
-import { ModelCache } from "../src/assets/loader";
-import { ROAD_TILE } from "../src/shared/constants";
-import type { Solid } from "../src/shared/types";
-import type { CityRestPayload } from "../src/world/city";
-import { buildLandmarks } from "../src/world/landmarks";
+import { ModelCache } from "../src/assets/loader.ts";
+import { ROAD_TILE } from "../src/shared/constants.ts";
+import type { Solid } from "../src/shared/types.ts";
+import type { CityRestPayload } from "../src/world/city.ts";
+import { buildLandmarks } from "../src/world/landmarks.ts";
 import {
   planShoreline,
   SHORE_ACCESS_SITES,
   SHORE_COLORS,
   shoreBarrierVisuals,
   shorelineSupport,
-} from "../src/world/shoreline";
-import type { ShoreBarrier, ShoreVisualBox } from "../src/world/shoreline";
-import { DriveSurface } from "../src/world/surface";
-import { SolidIndex } from "../src/world/solid-index";
-import type { NetEdge, NearestHit, RoadNetwork } from "../src/world/network";
+} from "../src/world/shoreline.ts";
+import type { ShoreBarrier, ShoreVisualBox } from "../src/world/shoreline.ts";
+import { DriveSurface } from "../src/world/surface.ts";
+import { SolidIndex } from "../src/world/solid-index.ts";
+import type { NetEdge, NearestHit, RoadNetwork } from "../src/world/network.ts";
 import { roadIntrusions, solidObb } from "./geometry-audit.mts";
 import type { AuditWorld, PropInstance } from "./geometry-audit.mts";
 

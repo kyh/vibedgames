@@ -1,4 +1,4 @@
-import type { CoreModules, NetHooks } from "./types";
+import type { CoreModules, NetHooks } from "./types.ts";
 
 /**
  * Boot the game into #app (index.html's markup) and start its loop. `net`

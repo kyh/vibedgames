@@ -1,7 +1,7 @@
-import type { CityGenPayload } from "./gen-worker";
-import { deserializeWorldBin, unpackMeta, unpackWorld, WORLD_REV } from "./world-bin";
-import type { WorldTileRef } from "./world-bin";
-import { PARCEL_SOURCE_VERSION } from "./parcel-source";
+import type { CityGenPayload } from "./gen-worker.ts";
+import { deserializeWorldBin, unpackMeta, unpackWorld, WORLD_REV } from "./world-bin.ts";
+import type { WorldTileRef } from "./world-bin.ts";
+import { PARCEL_SOURCE_VERSION } from "./parcel-source.ts";
 
 const gunzip = async (gz: ArrayBuffer) => {
   const ds = new DecompressionStream("gzip");

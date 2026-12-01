@@ -1,6 +1,6 @@
-import type { JsonObject, JsonValue } from "../json";
-import { isJsonNumber } from "../json";
-import { INPUT_HZ } from "./protocol";
+import type { JsonObject, JsonValue } from "../json.ts";
+import { isJsonNumber } from "../json.ts";
+import { INPUT_HZ } from "./protocol.ts";
 
 export const DIRECTIONS = 32;
 

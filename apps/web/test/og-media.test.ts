@@ -3,16 +3,16 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
-import { aboutDoc } from "@/content/about";
-import { buildDoc } from "@/content/build";
-import { contactDoc } from "@/content/contact";
-import { discoverDoc } from "@/content/discover";
-import { docsDoc } from "@/content/docs";
-import { homeDoc } from "@/content/home";
-import { privacyDoc } from "@/content/privacy";
-import { SITEMAP_PAGES, SITEMAP_PATHS, pageLastModified } from "@/content/site-map";
-import { termsDoc } from "@/content/terms";
-import { docHead } from "@/lib/doc-route";
+import { aboutDoc } from "#/content/about.ts";
+import { buildDoc } from "#/content/build.ts";
+import { contactDoc } from "#/content/contact.ts";
+import { discoverDoc } from "#/content/discover.ts";
+import { docsDoc } from "#/content/docs.ts";
+import { homeDoc } from "#/content/home.ts";
+import { privacyDoc } from "#/content/privacy.ts";
+import { SITEMAP_PAGES, SITEMAP_PATHS, pageLastModified } from "#/content/site-map.ts";
+import { termsDoc } from "#/content/terms.ts";
+import { docHead } from "#/lib/doc-route.ts";
 import {
   PAGE_CARD_PATHS,
   SITE_IMAGE,
@@ -20,9 +20,9 @@ import {
   pageImage,
   pageImageAlt,
   siteVideo,
-} from "@/lib/og-media";
-import { siteConfig } from "@/lib/site-config";
-import { pageGraph, siteGraph } from "@/lib/structured-data";
+} from "#/lib/og-media.ts";
+import { siteConfig } from "#/lib/site-config.ts";
+import { pageGraph, siteGraph } from "#/lib/structured-data.ts";
 
 const PUBLIC = path.resolve(import.meta.dirname, "../public");
 const publicFile = (sitePath: string) => path.join(PUBLIC, sitePath);

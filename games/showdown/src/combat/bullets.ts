@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { BRAWLER_RADIUS, TILE } from "../config";
-import type { ProjectileStyle } from "../config";
-import type { Game } from "../game";
-import { clamp } from "../utils";
-import { gridIndex } from "../world/grid";
-import type { Bullet, Combat } from "./combat";
+import { BRAWLER_RADIUS, TILE } from "../config.ts";
+import type { ProjectileStyle } from "../config.ts";
+import type { Game } from "../game.ts";
+import { clamp } from "../utils.ts";
+import { gridIndex } from "../world/grid.ts";
+import type { Bullet, Combat } from "./combat.ts";
 
 export const MAX_BULLETS = 360;
 

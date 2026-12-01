@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { uploadPrefix } from "./buffer-upload";
-import { fxTex } from "./fx-textures";
+import { uploadPrefix } from "./buffer-upload.ts";
+import { fxTex } from "./fx-textures.ts";
 
 const MAX_SEG = 28;
 const SUBDIV = 4;

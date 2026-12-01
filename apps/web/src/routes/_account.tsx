@@ -2,9 +2,9 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
-import { getServerContext } from "@/auth/server";
-import { leaveFor, signInHref } from "@/lib/leave-for";
-import { AccountShell } from "@/components/account/account-shell";
+import { getServerContext } from "#/auth/server.ts";
+import { leaveFor, signInHref } from "#/lib/leave-for.ts";
+import { AccountShell } from "#/components/account/account-shell.tsx";
 
 const requireAuth = createServerFn({ method: "GET" })
   .validator((redirectTo: string) => redirectTo)

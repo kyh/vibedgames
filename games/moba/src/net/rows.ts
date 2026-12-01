@@ -1,7 +1,7 @@
-import type { GroundEffect, Mine, Projectile, Unit } from "../sim/types";
-import type { Snapshot } from "./snapshot";
-import { isJsonNumber, isJsonObject, isJsonString } from "./json";
-import type { JsonObject, JsonValue } from "./json";
+import type { GroundEffect, Mine, Projectile, Unit } from "../sim/types.ts";
+import type { Snapshot } from "./snapshot.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
 
 const placed = (v: JsonObject) =>
   isJsonString(v.id) && isJsonString(v.team) && isJsonNumber(v.x) && isJsonNumber(v.y);

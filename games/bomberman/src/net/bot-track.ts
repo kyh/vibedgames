@@ -1,9 +1,9 @@
 import { Interpolator } from "@vibedgames/multiplayer";
 import type { RemoteClock } from "@vibedgames/multiplayer";
-import { BOT_MOVE_MS } from "../shared/constants";
-import type { Dir } from "../shared/constants";
-import { blendSamples, poseOf, readThrough, sameTile, standing, stepDir } from "./step-track";
-import type { GridSample, GridTile } from "./step-track";
+import { BOT_MOVE_MS } from "../shared/constants.ts";
+import type { Dir } from "../shared/constants.ts";
+import { blendSamples, poseOf, readThrough, sameTile, standing, stepDir } from "./step-track.ts";
+import type { GridSample, GridTile } from "./step-track.ts";
 
 /** The least delay behind a bot's turns: a stride, plus a good connection's jitter. */
 export const TURN_DELAY_MS = BOT_MOVE_MS + 50;

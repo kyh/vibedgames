@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { isMesh, mergeGeometriesOrNull } from "../shared/three-guards";
+import { isMesh, mergeGeometriesOrNull } from "../shared/three-guards.ts";
 
 /** The whole landmark palette. Anything drawn with one of these is packable. */
 export const MAT = {

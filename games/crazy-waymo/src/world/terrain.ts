@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants";
+import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants.ts";
 
 const MAP_REF = (WORLD_W + WORLD_H) / 2;
 

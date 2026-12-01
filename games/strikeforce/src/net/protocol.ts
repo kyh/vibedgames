@@ -1,7 +1,7 @@
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
-import type { Fighter, MatchState, Phase } from "./rules";
-import { isRecord, isStr, numOr, nums } from "./wire";
+import type { Fighter, MatchState, Phase } from "./rules.ts";
+import { isRecord, isStr, numOr, nums } from "./wire.ts";
 
 export const PARTY = "vg-server";
 export const LOBBY = "strikeforce";

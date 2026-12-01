@@ -1,4 +1,4 @@
-import { PUCK_RANGE, PUCK_SPEED } from "./kinds";
+import { PUCK_RANGE, PUCK_SPEED } from "./kinds.ts";
 import {
   MINE_LIFE,
   OIL_LIFE,
@@ -7,7 +7,7 @@ import {
   SEEKER_LIFE,
   SEEKER_SPEED,
   SEEKER_TURN,
-} from "./specials";
+} from "./specials.ts";
 
 /** Things a car lets go of that then live on the board by themselves. */
 export const SHOT_KINDS = ["puck", "rocket", "seeker", "mine", "oil"] as const;

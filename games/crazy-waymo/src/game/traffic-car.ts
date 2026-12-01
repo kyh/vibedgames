@@ -1,14 +1,14 @@
 import type { RigidBody } from "#rapier";
 import * as THREE from "three";
 
-import { ROAD_Y } from "../shared/constants";
-import type { Rng } from "../shared/rng";
-import type { CityModel } from "../world/city";
-import { junctionControl, signalGreen } from "../world/junction-control";
-import type { JunctionControl } from "../world/junction-control";
-import type { NetEdge, RoadNetwork } from "../world/network";
-import type { PhysicsWorld } from "../physics/physics-world";
-import { slopeQuaternion } from "../world/terrain";
+import { ROAD_Y } from "../shared/constants.ts";
+import type { Rng } from "../shared/rng.ts";
+import type { CityModel } from "../world/city.ts";
+import { junctionControl, signalGreen } from "../world/junction-control.ts";
+import type { JunctionControl } from "../world/junction-control.ts";
+import type { NetEdge, RoadNetwork } from "../world/network.ts";
+import type { PhysicsWorld } from "../physics/physics-world.ts";
+import { slopeQuaternion } from "../world/terrain.ts";
 
 interface NextLeg {
   edge: NetEdge;

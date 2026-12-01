@@ -1,4 +1,4 @@
-import type { MeleeStyle } from "../config";
+import type { MeleeStyle } from "../config.ts";
 
 export interface MeleeCue {
   angle: number;

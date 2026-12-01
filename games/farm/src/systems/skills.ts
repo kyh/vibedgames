@@ -1,4 +1,4 @@
-import { SKILL_MAX_LEVEL, XP_BASE, XP_EXP } from "../config";
+import { SKILL_MAX_LEVEL, XP_BASE, XP_EXP } from "../config.ts";
 
 export type SkillId = "farming" | "mining" | "fishing" | "foraging" | "combat";
 

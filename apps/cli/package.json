@@ -1,6 +1,6 @@
 {
   "name": "vibedgames",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "private": false,
   "license": "MIT",
   "repository": {
@@ -48,6 +48,7 @@
     "ignore": "^7.0.16",
     "msw": "2.11.3",
     "phaser": "^4.2.1",
+    "playwright-core": "^1.65.1",
     "pyodide": "0.29.5",
     "react": "catalog:",
     "react-dom": "catalog:",

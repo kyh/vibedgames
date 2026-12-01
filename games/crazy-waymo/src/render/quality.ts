@@ -1,5 +1,5 @@
-import { DRAW_DISTANCE } from "../shared/constants";
-import { contextLostBefore } from "./safe-mode";
+import { DRAW_DISTANCE } from "../shared/constants.ts";
+import { contextLostBefore } from "./safe-mode.ts";
 
 export const isCoarsePointer = () =>
   typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;

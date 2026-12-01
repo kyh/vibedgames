@@ -2,17 +2,17 @@ import type Phaser from "phaser";
 import type { Scene } from "phaser";
 import { Math as PhaserMath } from "phaser";
 
-import { sfx } from "../audio/sfx";
-import { COLORS } from "../config";
-import type { Player } from "../entities/player";
-import { rectsOverlap } from "../entities/player-body";
-import type { NetLastStand } from "../net/snapshot";
-import type { RunState } from "../state/run-state";
-import { livePlayers } from "../state/seat-state";
-import type { SeatState } from "../state/seat-state";
-import { impactRing, popText } from "../sys/fx";
-import type { BannerHud } from "./banner-hud";
-import type { SceneHooks } from "./scene-hooks";
+import { sfx } from "../audio/sfx.ts";
+import { COLORS } from "../config.ts";
+import type { Player } from "../entities/player.ts";
+import { rectsOverlap } from "../entities/player-body.ts";
+import type { NetLastStand } from "../net/snapshot.ts";
+import type { RunState } from "../state/run-state.ts";
+import { livePlayers } from "../state/seat-state.ts";
+import type { SeatState } from "../state/seat-state.ts";
+import { impactRing, popText } from "../sys/fx.ts";
+import type { BannerHud } from "./banner-hud.ts";
+import type { SceneHooks } from "./scene-hooks.ts";
 
 const BLEED_DUR = 7;
 export const REVIVE_HOLD = 1.2;

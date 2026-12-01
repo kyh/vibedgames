@@ -1,17 +1,17 @@
 import { ColliderDesc, RigidBodyDesc, World } from "#rapier";
 import type { RigidBody } from "#rapier";
 
-import { BASE_MASS, BOOST_SPEED, ENGINE, MAX_SPEED, REBOUND_SPEED } from "../shared/constants";
-import { DESK_Y, edgeDistance } from "./arena";
-import type { Arena, Block, HazardDef } from "./arena";
-import { bulkOf } from "./car";
-import type { Car } from "./car";
-import type { Field, Ghost } from "./field";
-import { ARM_HALF, hazardGone, shrinkAt, sweeperAngle } from "./hazards";
-import { KINDS } from "./kinds";
-import { GIANT_SLOW, TURBO_SPEED } from "./specials";
-import { CHASSIS, GRAVITY, IDLE, RIDE, Vehicle } from "./vehicle";
-import type { Controls, Pose, Tune } from "./vehicle";
+import { BASE_MASS, BOOST_SPEED, ENGINE, MAX_SPEED, REBOUND_SPEED } from "../shared/constants.ts";
+import { DESK_Y, edgeDistance } from "./arena.ts";
+import type { Arena, Block, HazardDef } from "./arena.ts";
+import { bulkOf } from "./car.ts";
+import type { Car } from "./car.ts";
+import type { Field, Ghost } from "./field.ts";
+import { ARM_HALF, hazardGone, shrinkAt, sweeperAngle } from "./hazards.ts";
+import { KINDS } from "./kinds.ts";
+import { GIANT_SLOW, TURBO_SPEED } from "./specials.ts";
+import { CHASSIS, GRAVITY, IDLE, RIDE, Vehicle } from "./vehicle.ts";
+import type { Controls, Pose, Tune } from "./vehicle.ts";
 
 const CELL = 0.4;
 const ARM_HEIGHT = 0.55;

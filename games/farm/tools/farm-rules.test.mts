@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseJson } from "@vibedgames/multiplayer";
 import { test } from "node:test";
-import { isSellable } from "../src/data/items";
-import { Inventory } from "../src/systems/inventory";
-import { modalIntent, nextFocus } from "../src/ui/modal-focus";
-import { generateFarm } from "../src/world/mapgen";
-import { CELL, parseWorldMap } from "../src/world/worldmap";
+import { isSellable } from "../src/data/items.ts";
+import { Inventory } from "../src/systems/inventory.ts";
+import { modalIntent, nextFocus } from "../src/ui/modal-focus.ts";
+import { generateFarm } from "../src/world/mapgen.ts";
+import { CELL, parseWorldMap } from "../src/world/worldmap.ts";
 
 test("selling everything keeps the seed stock and the tools", () => {
   const inv = Inventory.fresh();

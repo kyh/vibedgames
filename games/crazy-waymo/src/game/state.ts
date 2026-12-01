@@ -1,4 +1,4 @@
-import { FARE } from "../shared/constants";
+import { FARE } from "../shared/constants.ts";
 
 export interface DropoffReward {
   readonly fare: number;

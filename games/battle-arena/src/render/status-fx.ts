@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import type { DamageType } from "../data/config";
-import type { Status } from "../sim/types";
-import { makeRuneMaterial } from "./fx-shaders";
-import type { ParticlePools, SpawnOptions } from "./fx-particles";
+import type { DamageType } from "../data/config.ts";
+import type { Status } from "../sim/types.ts";
+import { makeRuneMaterial } from "./fx-shaders.ts";
+import type { ParticlePools, SpawnOptions } from "./fx-particles.ts";
 
 /** Narrow view of a UnitView that StatusFx needs (constructor param). */
 export interface StatusFxTarget {

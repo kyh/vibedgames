@@ -7,15 +7,15 @@ import {
 } from "@vibedgames/playtest";
 import * as THREE from "three";
 
-import { setSoundPaused } from "./fx/sfx";
-import { PoseCamera } from "./input/camera";
-import { PoseControls } from "./input/pose-control";
-import { isCoarsePointer } from "./input/touch";
-import * as pauseOverlay from "./pause-overlay";
-import { playtestManifest } from "./playtest";
-import type { PlaytestDiagnostics } from "./playtest";
-import { GameScene } from "./scenes/game-scene";
-import { MAX_DT } from "./shared/constants";
+import { setSoundPaused } from "./fx/sfx.ts";
+import { PoseCamera } from "./input/camera.ts";
+import { PoseControls } from "./input/pose-control.ts";
+import { isCoarsePointer } from "./input/touch.ts";
+import * as pauseOverlay from "./pause-overlay.ts";
+import { playtestManifest } from "./playtest.ts";
+import type { PlaytestDiagnostics } from "./playtest.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import { MAX_DT } from "./shared/constants.ts";
 
 const container = document.querySelector("#game");
 

@@ -1,4 +1,4 @@
-import { TIER_COLORS, tierColor } from "../fx/tier";
+import { TIER_COLORS, tierColor } from "../fx/tier.ts";
 
 const el = (id: string) => {
   const node = document.querySelector<HTMLElement>(`#${id}`);

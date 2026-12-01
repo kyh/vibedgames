@@ -1,16 +1,16 @@
-import { HERO_NAMES, ENEMY_NAMES } from "../data/animations";
-import type { HeroName, EnemyName } from "../data/animations";
-import { ROOM_TYPES } from "../data/rooms";
-import type { RoomType } from "../data/rooms";
-import { RELICS } from "../data/relics";
-import type { RunMods } from "../data/relics";
-import type { PlayerBodyCheckpoint } from "../entities/player-body";
-import type { EnemyBodyCheckpoint } from "../entities/enemy-body";
-import type { BossBodyCheckpoint } from "../entities/boss-body";
-import type { VersusCheckpoint } from "../sys/versus";
-import { isJsonNumber, isJsonObject, isJsonString } from "./json";
-import type { JsonObject, JsonValue } from "./json";
-import type { NetRoom } from "./snapshot";
+import { HERO_NAMES, ENEMY_NAMES } from "../data/animations.ts";
+import type { HeroName, EnemyName } from "../data/animations.ts";
+import { ROOM_TYPES } from "../data/rooms.ts";
+import type { RoomType } from "../data/rooms.ts";
+import { RELICS } from "../data/relics.ts";
+import type { RunMods } from "../data/relics.ts";
+import type { PlayerBodyCheckpoint } from "../entities/player-body.ts";
+import type { EnemyBodyCheckpoint } from "../entities/enemy-body.ts";
+import type { BossBodyCheckpoint } from "../entities/boss-body.ts";
+import type { VersusCheckpoint } from "../sys/versus.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
+import type { NetRoom } from "./snapshot.ts";
 
 export type CheckpointSeats = {
   host: string | null;

@@ -1,13 +1,13 @@
 import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
 import type { SenderClock } from "@vibedgames/multiplayer";
-import { INTERP_DELAY_MS } from "../data/config";
-import { isJsonNumber, isJsonObject, isJsonString } from "../data/json";
-import type { JsonObject, JsonValue } from "../data/json";
-import { ALL_ABILITY_KEYS } from "../sim/types";
-import type { PendingStrike, Projectile, Unit, World } from "../sim/types";
-import { isFxEvent } from "./fx-wire";
-import { applySnapshot, blankUnit } from "./snapshot";
-import type { Frame, Snapshot } from "./snapshot";
+import { INTERP_DELAY_MS } from "../data/config.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "../data/json.ts";
+import type { JsonObject, JsonValue } from "../data/json.ts";
+import { ALL_ABILITY_KEYS } from "../sim/types.ts";
+import type { PendingStrike, Projectile, Unit, World } from "../sim/types.ts";
+import { isFxEvent } from "./fx-wire.ts";
+import { applySnapshot, blankUnit } from "./snapshot.ts";
+import type { Frame, Snapshot } from "./snapshot.ts";
 
 interface Pose {
   x: number;

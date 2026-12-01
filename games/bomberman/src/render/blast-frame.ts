@@ -1,5 +1,5 @@
-import { EXPLOSION_MS, tileKey } from "../shared/constants";
-import type { Blast } from "../shared/constants";
+import { EXPLOSION_MS, tileKey } from "../shared/constants.ts";
+import type { Blast } from "../shared/constants.ts";
 
 export type FireCell = Readonly<{ col: number; row: number; placedAt: number }>;
 

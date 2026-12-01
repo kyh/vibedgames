@@ -1,9 +1,9 @@
 import type { JsonRecord } from "@vibedgames/multiplayer";
 
-import { BOOST_SPEED, RAM_DAMAGE, RAM_THROW, SPEED_THROW } from "../shared/constants";
-import type { Hit, HitHow } from "../sim/car";
-import { CAR_KINDS, KINDS, SCOOP_LIFT } from "../sim/kinds";
-import type { AttackKind } from "../sim/kinds";
+import { BOOST_SPEED, RAM_DAMAGE, RAM_THROW, SPEED_THROW } from "../shared/constants.ts";
+import type { Hit, HitHow } from "../sim/car.ts";
+import { CAR_KINDS, KINDS, SCOOP_LIFT } from "../sim/kinds.ts";
+import type { AttackKind } from "../sim/kinds.ts";
 import {
   GIANT_POWER,
   MAGNET_DAMAGE,
@@ -22,10 +22,10 @@ import {
   TURBO_SPEED,
   ZAP_DAMAGE,
   ZAP_STUN,
-} from "../sim/specials";
-import { HOWS } from "./pose";
-import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "./wire";
-import type { WireField } from "./wire";
+} from "../sim/specials.ts";
+import { HOWS } from "./pose.ts";
+import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "./wire.ts";
+import type { WireField } from "./wire.ts";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round2 = (v: number) => Math.round(v * 100) / 100;

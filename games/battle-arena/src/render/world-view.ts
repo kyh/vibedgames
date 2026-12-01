@@ -1,21 +1,21 @@
 import * as THREE from "three";
-import { CHAMP_BY_ID } from "../data/champions";
-import { CLIP_TIMING } from "../data/clip-timing";
-import { BOSS_HEIGHT, BOSS_POS } from "../data/map";
-import { destructibleProps } from "../data/props";
-import type { Coin, Projectile, Unit, World } from "../sim/types";
-import type { ModelLibrary } from "./models";
-import { AnimatedCharacter } from "./animated-character";
-import { terrainHeight } from "../data/terrain";
-import type { Fx } from "./fx";
-import { energyBallMaterial } from "./fx-shaders";
-import { groundFxColor } from "./telegraph";
-import { teamColor } from "./palette";
-import { disposeMat } from "./instance-mats";
-import { PropView } from "./prop-view";
-import { UnitView } from "./unit-view";
-import type { ViewDef } from "./unit-view";
-import { isMesh } from "./mesh";
+import { CHAMP_BY_ID } from "../data/champions.ts";
+import { CLIP_TIMING } from "../data/clip-timing.ts";
+import { BOSS_HEIGHT, BOSS_POS } from "../data/map.ts";
+import { destructibleProps } from "../data/props.ts";
+import type { Coin, Projectile, Unit, World } from "../sim/types.ts";
+import type { ModelLibrary } from "./models.ts";
+import { AnimatedCharacter } from "./animated-character.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import type { Fx } from "./fx.ts";
+import { energyBallMaterial } from "./fx-shaders.ts";
+import { groundFxColor } from "./telegraph.ts";
+import { teamColor } from "./palette.ts";
+import { disposeMat } from "./instance-mats.ts";
+import { PropView } from "./prop-view.ts";
+import { UnitView } from "./unit-view.ts";
+import type { ViewDef } from "./unit-view.ts";
+import { isMesh } from "./mesh.ts";
 
 const CREEP_VIEW = new Map<string, ViewDef>(
   Object.entries({

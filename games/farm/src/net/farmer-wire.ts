@@ -1,10 +1,10 @@
 import { FixedRate, Interpolator, lerp } from "@vibedgames/multiplayer";
 
-import { NET_TICK_HZ } from "../config";
-import { CHAR_FRAMES } from "../data/character";
-import type { CharAction } from "../data/character";
-import { isJsonNumber, isJsonObject, isJsonString } from "../json";
-import type { JsonObject, JsonValue } from "../json";
+import { NET_TICK_HZ } from "../config.ts";
+import { CHAR_FRAMES } from "../data/character.ts";
+import type { CharAction } from "../data/character.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
+import type { JsonObject, JsonValue } from "../json.ts";
 
 /** One remote farmer at one moment, as its sender reported it. */
 export interface FarmerSample {

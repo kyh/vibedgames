@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { BlendModes } from "phaser";
 
-import type { Vec } from "../shared/constants";
-import { BattleFx, REDUCED_MOTION } from "./battle-fx";
+import type { Vec } from "../shared/constants.ts";
+import { BattleFx, REDUCED_MOTION } from "./battle-fx.ts";
 
 export type FxImportance = "common" | "important";
 

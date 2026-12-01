@@ -1,9 +1,6 @@
 {
   "extends": "@kyh/tsconfig/base.json",
   "compilerOptions": {
-    "paths": {
-      "@/*": ["./src/*"]
-    },
     // cloudflare.config.ts imports the entry by its .ts path, as Node loads it by stripping types
     "allowImportingTsExtensions": true,
     // the runtime types come with the generated Env

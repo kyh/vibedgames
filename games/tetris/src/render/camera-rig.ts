@@ -14,9 +14,9 @@ import {
   WELL_CENTER_X,
   WELL_CENTER_Z,
   WELL_HEIGHT,
-} from "../shared/constants";
-import { frameLerp, smoothDamp } from "../shared/math";
-import { TraumaCamera } from "./trauma-camera";
+} from "../shared/constants.ts";
+import { frameLerp, smoothDamp } from "../shared/math.ts";
+import { TraumaCamera } from "./trauma-camera.ts";
 
 const UP = new Vector3(0, 1, 0);
 

@@ -1,6 +1,6 @@
 import { Scene } from "phaser";
 
-import { SPELL_SHEETS } from "../render/fx-map";
+import { SPELL_SHEETS } from "../render/fx-map.ts";
 
 const ICON = { frameHeight: 64, frameWidth: 64 };
 
@@ -197,22 +197,22 @@ export class BootScene extends Scene {
   }
 
   private async route() {
-    const { registerAnims } = await import("../render/anims");
+    const { registerAnims } = await import("../render/anims.ts");
     registerAnims(this);
     const params = new URLSearchParams(window.location.search);
 
     if (params.has("trailer")) {
-      const { launchTrailer } = await import("../trailer/trailer-director");
+      const { launchTrailer } = await import("../trailer/trailer-director.ts");
       launchTrailer(this.game);
 
       return;
     }
 
     if (params.has("gallery")) {
-      const { gallerySection, startGallery } = await import("./dev-scenes");
+      const { gallerySection, startGallery } = await import("./dev-scenes.ts");
       await startGallery(this, gallerySection(params.get("gallery")));
     } else if (params.has("viewer")) {
-      const { startShowcase } = await import("./dev-scenes");
+      const { startShowcase } = await import("./dev-scenes.ts");
       await startShowcase(this);
     } else {
       this.scene.start("Menu");

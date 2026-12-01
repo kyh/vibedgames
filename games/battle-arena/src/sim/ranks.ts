@@ -1,5 +1,5 @@
-import type { AbilityKey, Unit } from "./types";
-import { ABILITY_KEYS } from "./types";
+import type { AbilityKey, Unit } from "./types.ts";
+import { ABILITY_KEYS } from "./types.ts";
 
 export const abilityRankCap = (key: AbilityKey, level: number) => {
   if (key === "R") {

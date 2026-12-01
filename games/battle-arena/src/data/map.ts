@@ -1,6 +1,6 @@
-import { THRONE_RADIUS } from "./config";
-import type { Vec2 } from "../sim/math";
-import type { FloorType, MapData } from "./map-format";
+import { THRONE_RADIUS } from "./config.ts";
+import type { Vec2 } from "../sim/math.ts";
+import type { FloorType, MapData } from "./map-format.ts";
 
 export const HEX_R = 62;
 export const APOTHEM = HEX_R * Math.cos(Math.PI / 6);

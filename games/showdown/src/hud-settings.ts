@@ -1,6 +1,6 @@
-import { DIFFICULTIES, QUALITIES, isDifficultyName, isQualityName } from "./config";
-import type { Game } from "./game";
-import { mustGet, mustGetInput } from "./dom";
+import { DIFFICULTIES, QUALITIES, isDifficultyName, isQualityName } from "./config.ts";
+import type { Game } from "./game.ts";
+import { mustGet, mustGetInput } from "./dom.ts";
 
 const buildQualitySegment = (game: Game) => {
   const seg = mustGet("quality-seg");

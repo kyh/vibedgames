@@ -1,4 +1,4 @@
-import type { DamageType, Team } from "../data/config";
+import type { DamageType, Team } from "../data/config.ts";
 
 export type AbilityKey = "Q" | "W" | "E" | "R" | "DASH" | "JUMP";
 

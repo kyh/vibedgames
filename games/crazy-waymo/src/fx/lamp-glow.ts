@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { STREET_SURFACE_MAX } from "../world/roads";
+import { STREET_SURFACE_MAX } from "../world/roads.ts";
 
 const HALO_SIZE = 1.7;
 const POOL_SIZE = 17;

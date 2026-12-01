@@ -1,8 +1,8 @@
-import type { BattleBeat } from "../render/battle-beat";
-import { battlePhrase, scoreLeadIn } from "./battle-score";
-import type { MusicMode, MusicScore } from "./battle-score";
+import type { BattleBeat } from "../render/battle-beat.ts";
+import { battlePhrase, scoreLeadIn } from "./battle-score.ts";
+import type { MusicMode, MusicScore } from "./battle-score.ts";
 
-export type { MusicMode } from "./battle-score";
+export type { MusicMode } from "./battle-score.ts";
 
 const SAMPLE_RATE = 44_100;
 const PITCH_JITTER_BASE = 0.92;

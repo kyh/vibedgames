@@ -1,4 +1,4 @@
-import { softLightMaterial } from "./soft-light";
+import { softLightMaterial } from "./soft-light.ts";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -15,16 +15,16 @@ import {
   OBSTACLES,
   RUNE_SPOTS,
   SPAWNS,
-} from "../data/map";
-import { terrainHeight } from "../data/terrain";
-import { PLATEAU_H, PLATEAU_R, STAIR_ANGLES, STAIR_HALF, STAIR_RUN } from "../sim/elevation";
-import { buildDecor, hash2 } from "../data/decor";
-import type { Decor } from "../data/decor";
-import type { ModelLibrary } from "./models";
-import { refreshStaticShadows } from "./view";
-import { teamColor } from "./palette";
-import { ArenaMaterials, floorVariation } from "./arena-materials";
-import { isMesh } from "./mesh";
+} from "../data/map.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import { PLATEAU_H, PLATEAU_R, STAIR_ANGLES, STAIR_HALF, STAIR_RUN } from "../sim/elevation.ts";
+import { buildDecor, hash2 } from "../data/decor.ts";
+import type { Decor } from "../data/decor.ts";
+import type { ModelLibrary } from "./models.ts";
+import { refreshStaticShadows } from "./view.ts";
+import { teamColor } from "./palette.ts";
+import { ArenaMaterials, floorVariation } from "./arena-materials.ts";
+import { isMesh } from "./mesh.ts";
 
 /** Standing-tall models scale-to-height (target × decor scale) so they match
  *  the arena pillars; everything else keeps native size × scale. (Exported for

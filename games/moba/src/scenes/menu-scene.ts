@@ -10,11 +10,11 @@ import type { ControlMethod } from "@repo/embed";
 import type Phaser from "phaser";
 import { Scale, Scene, Scenes } from "phaser";
 
-import { CONTROLS } from "../controls";
-import { HEROES } from "../data/heroes";
-import { chipTexts } from "../pause-overlay";
-import { FONT } from "../render/font";
-import { heroSheetTex } from "../render/sprites";
+import { CONTROLS } from "../controls.ts";
+import { HEROES } from "../data/heroes.ts";
+import { chipTexts } from "../pause-overlay.ts";
+import { FONT } from "../render/font.ts";
+import { heroSheetTex } from "../render/sprites.ts";
 
 const GROUP_LABEL = {
   camera: "CAMERA",

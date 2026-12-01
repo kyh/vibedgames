@@ -1,11 +1,11 @@
 import { controlGroups } from "@repo/embed";
 
-import { CONTROLS } from "../controls";
-import { mountRuleTeaching } from "../game/rule-teaching";
-import type { Status } from "../game/state";
-import { groupRow } from "../pause-overlay";
-import { CATCH_WINDOW_MS, PIECES } from "../shared/constants";
-import { drawPiecePreview } from "./piece-preview";
+import { CONTROLS } from "../controls.ts";
+import { mountRuleTeaching } from "../game/rule-teaching.ts";
+import type { Status } from "../game/state.ts";
+import { groupRow } from "../pause-overlay.ts";
+import { CATCH_WINDOW_MS, PIECES } from "../shared/constants.ts";
+import { drawPiecePreview } from "./piece-preview.ts";
 
 const el: (id: string) => HTMLElement | null = (id) => document.querySelector(`#${id}`);
 

@@ -1,5 +1,5 @@
-import { mergeHeaders } from "@/lib/content-negotiation";
-import installMd from "@/lib/install.md?raw";
+import { mergeHeaders } from "#/lib/content-negotiation.ts";
+import installMd from "#/lib/install.md?raw";
 
 /**
  * `/install`, `/llms.txt` and the AI-crawler view of `/` all serve the same

@@ -1,7 +1,7 @@
-import { Board } from "./board";
-import type { Cell, ClearResult } from "./board";
-import { Piece } from "./piece";
-import { GameState } from "./state";
+import { Board } from "./board.ts";
+import type { Cell, ClearResult } from "./board.ts";
+import { Piece } from "./piece.ts";
+import { GameState } from "./state.ts";
 import {
   ACCEL_MS,
   CHARGE_PER_LINE,
@@ -13,7 +13,7 @@ import {
   POWER_SCORE_PER_CUBE,
   SOFT_DROP_FACTOR,
   SOFT_DROP_POINTS,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 
 export interface LockEvent {
   /** Cells the piece occupied when it locked (for lock-dust fx). */

@@ -1,6 +1,6 @@
 import type * as THREE from "three";
-import type { Lighting } from "../render/lighting";
-import { clamp } from "../utils";
+import type { Lighting } from "../render/lighting.ts";
+import { clamp } from "../utils.ts";
 
 interface Flash {
   x: number;

@@ -1,4 +1,4 @@
-import type { RaycastVehicle, VehicleParams } from "./raycast-vehicle";
+import type { RaycastVehicle, VehicleParams } from "./raycast-vehicle.ts";
 
 type NumericVehicleParam = {
   [K in keyof VehicleParams]: VehicleParams[K] extends number ? K : never;

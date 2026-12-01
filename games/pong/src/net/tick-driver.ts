@@ -1,14 +1,14 @@
 import { Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
 import type { JsonValue, TickClock } from "@vibedgames/multiplayer";
 
-import { TICK_MS } from "../shared/constants";
-import { encodeInput, readInput, sameInput } from "../shared/input";
-import type { SlotInput } from "../shared/input";
-import { newMatch, paddleOf } from "../shared/sim";
-import type { Slot } from "../shared/sim";
-import type { MatchRecord } from "./match-record";
-import { Rollback } from "./rollback";
-import type { SlotInputs } from "./rollback";
+import { TICK_MS } from "../shared/constants.ts";
+import { encodeInput, readInput, sameInput } from "../shared/input.ts";
+import type { SlotInput } from "../shared/input.ts";
+import { newMatch, paddleOf } from "../shared/sim.ts";
+import type { Slot } from "../shared/sim.ts";
+import type { MatchRecord } from "./match-record.ts";
+import { Rollback } from "./rollback.ts";
+import type { SlotInputs } from "./rollback.ts";
 
 /** What a match needs from the tick room: NetSession in the game, a simulated room in the tests. */
 export interface TickRoom {

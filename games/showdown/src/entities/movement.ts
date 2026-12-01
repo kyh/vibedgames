@@ -1,6 +1,6 @@
-import { BRAWLER_RADIUS } from "../config";
-import type { BrawlerDef } from "../config";
-import type { Position } from "../world/collision";
+import { BRAWLER_RADIUS } from "../config.ts";
+import type { BrawlerDef } from "../config.ts";
+import type { Position } from "../world/collision.ts";
 
 export interface Planar {
   x: number;

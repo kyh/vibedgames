@@ -1,33 +1,33 @@
 import type * as THREE from "three";
 
-import { placeLob } from "../combat/bombs";
+import { placeLob } from "../combat/bombs.ts";
 import {
   BULLET_Y,
   drawProjectile,
   finishProjectileMesh,
   SPENT_IMPACT,
   WALL_IMPACT,
-} from "../combat/bullets";
-import type { BombSlot, Cube, GhostSink, LootBox } from "../combat/combat";
-import { setBombAppearance } from "../combat/combat";
-import { BRAWLER_RADIUS } from "../config";
-import type { LobAttack, ProjectileAttack } from "../config";
-import type { Brawler } from "../entities/brawler";
-import { leapFlight, leapPoint } from "../entities/movement";
-import type { Game } from "../game";
-import { setSpectateCopy } from "../hud-lobby";
-import { pushOwnApart } from "../roster-sim";
-import { clamp } from "../utils";
-import { GRID } from "../world/grid";
-import { conformGroundGeometry } from "../world/terrain";
-import { FrameClock } from "./frame-clock";
-import { spawnFromNet } from "./host";
-import { IntentLink } from "./intent-link";
-import { maxHpFor, PuppetTrack } from "./interpolation";
-import type { FxRecord, LobRow, ShotRow } from "./presentation";
-import { replayBatch } from "./presentation";
-import type { Arrival } from "./session";
-import { decodeFrame } from "./snapshot";
+} from "../combat/bullets.ts";
+import type { BombSlot, Cube, GhostSink, LootBox } from "../combat/combat.ts";
+import { setBombAppearance } from "../combat/combat.ts";
+import { BRAWLER_RADIUS } from "../config.ts";
+import type { LobAttack, ProjectileAttack } from "../config.ts";
+import type { Brawler } from "../entities/brawler.ts";
+import { leapFlight, leapPoint } from "../entities/movement.ts";
+import type { Game } from "../game.ts";
+import { setSpectateCopy } from "../hud-lobby.ts";
+import { pushOwnApart } from "../roster-sim.ts";
+import { clamp } from "../utils.ts";
+import { GRID } from "../world/grid.ts";
+import { conformGroundGeometry } from "../world/terrain.ts";
+import { FrameClock } from "./frame-clock.ts";
+import { spawnFromNet } from "./host.ts";
+import { IntentLink } from "./intent-link.ts";
+import { maxHpFor, PuppetTrack } from "./interpolation.ts";
+import type { FxRecord, LobRow, ShotRow } from "./presentation.ts";
+import { replayBatch } from "./presentation.ts";
+import type { Arrival } from "./session.ts";
+import { decodeFrame } from "./snapshot.ts";
 import type {
   BoxState,
   BrawlerState,
@@ -35,7 +35,7 @@ import type {
   FrameState,
   MatchState,
   NetPhase,
-} from "./snapshot";
+} from "./snapshot.ts";
 
 const SPECTATE_LIVE = "SPECTATING · next brawl after this one";
 const SPECTATE_ENDED = "SPECTATING · next brawl starting soon";

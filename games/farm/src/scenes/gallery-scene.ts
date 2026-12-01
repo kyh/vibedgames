@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scene } from "phaser";
-import { CROP_ORDER } from "../data/crops";
+import { CROP_ORDER } from "../data/crops.ts";
 import {
   CELL,
   classifyLandIndex,
@@ -8,9 +8,9 @@ import {
   isDecoSolidIndex,
   tileIndex,
   layerByName,
-} from "../world/worldmap";
-import type { Cell, WorldMap } from "../world/worldmap";
-import { getWorldMap } from "../world/map-store";
+} from "../world/worldmap.ts";
+import type { Cell, WorldMap } from "../world/worldmap.ts";
+import { getWorldMap } from "../world/map-store.ts";
 
 const CLASS_COLOR = {
   [CELL.void]: 0x16_32_4f,

@@ -7,25 +7,25 @@ import type { ClaimMap, JsonValue } from "@vibedgames/multiplayer";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-import { music } from "../audio/music";
-import { sfx, toggleSound, unlockAudio } from "../audio/sfx";
-import { restartHint } from "../controls";
-import { IS_TOUCH } from "../input/input-mode";
-import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay";
-import { FxPool, REDUCED_MOTION } from "../render/fx-pool";
-import { buildHeartGeometry } from "../render/heart";
-import type { PelletCell } from "../render/pellet-field";
-import { PelletField } from "../render/pellet-field";
-import { PowerHalo } from "../render/power-halo";
-import { TraumaCamera } from "../render/trauma-camera";
-import { readPacSample } from "../net/pac-track";
-import { PELLET_CLAIM_PREFIX, PelletClaims } from "../net/pellet-claims";
-import type { LostEat } from "../net/pellet-claims";
-import { RemotePacs } from "../net/remote-pacs";
-import { isJsonNumber, isJsonObject, joinRoom } from "../net/session";
-import type { Dir } from "../shared/constants";
-import { fleeStep, flood, navTo, nearestCell, openDirs } from "../shared/maze-nav";
-import type { Cell, NavTarget } from "../shared/maze-nav";
+import { music } from "../audio/music.ts";
+import { sfx, toggleSound, unlockAudio } from "../audio/sfx.ts";
+import { restartHint } from "../controls.ts";
+import { IS_TOUCH } from "../input/input-mode.ts";
+import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
+import { FxPool, REDUCED_MOTION } from "../render/fx-pool.ts";
+import { buildHeartGeometry } from "../render/heart.ts";
+import type { PelletCell } from "../render/pellet-field.ts";
+import { PelletField } from "../render/pellet-field.ts";
+import { PowerHalo } from "../render/power-halo.ts";
+import { TraumaCamera } from "../render/trauma-camera.ts";
+import { readPacSample } from "../net/pac-track.ts";
+import { PELLET_CLAIM_PREFIX, PelletClaims } from "../net/pellet-claims.ts";
+import type { LostEat } from "../net/pellet-claims.ts";
+import { RemotePacs } from "../net/remote-pacs.ts";
+import { isJsonNumber, isJsonObject, joinRoom } from "../net/session.ts";
+import type { Dir } from "../shared/constants.ts";
+import { fleeStep, flood, navTo, nearestCell, openDirs } from "../shared/maze-nav.ts";
+import type { Cell, NavTarget } from "../shared/maze-nav.ts";
 import {
   MP_ROOM,
   MP_MAX_PLAYERS,
@@ -112,7 +112,7 @@ import {
   WALL_TINT_WOBBLE,
   cellKey,
   isOpen,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 
 type Phase = "title" | "ready" | "playing" | "win" | "gameover";
 

@@ -1,11 +1,11 @@
 import { parseJson } from "@vibedgames/multiplayer";
 
-import { isJsonNumber, isJsonObject } from "../json";
-import type { World } from "../world/world";
-import type { Inventory } from "./inventory";
-import type { JsonValue } from "../json";
-import type { SkillsJSON } from "./skills";
-import type { CollectionsJSON } from "./collections";
+import { isJsonNumber, isJsonObject } from "../json.ts";
+import type { World } from "../world/world.ts";
+import type { Inventory } from "./inventory.ts";
+import type { JsonValue } from "../json.ts";
+import type { SkillsJSON } from "./skills.ts";
+import type { CollectionsJSON } from "./collections.ts";
 
 const KEY = "farm-rpg-save-v1";
 

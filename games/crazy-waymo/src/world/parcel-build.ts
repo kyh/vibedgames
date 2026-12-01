@@ -1,22 +1,22 @@
 import * as THREE from "three";
 
-import { applyMaterialBreakup, CITY_BREAKUP } from "../render/material-breakup";
-import { isCoarsePointer, liveQuality } from "../render/quality";
-import { buildParcelGeometry, FACADE_SCALE, FUV_V_BIAS, tierDistance } from "./parcel-mesh";
-import type { DetailLevel, ParcelGeo, ParcelGeoStats, ParcelMaterial } from "./parcel-mesh";
-import { TRAFFIC_CARS } from "../assets/manifest";
-import { ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import { Rng } from "../shared/rng";
+import { applyMaterialBreakup, CITY_BREAKUP } from "../render/material-breakup.ts";
+import { isCoarsePointer, liveQuality } from "../render/quality.ts";
+import { buildParcelGeometry, FACADE_SCALE, FUV_V_BIAS, tierDistance } from "./parcel-mesh.ts";
+import type { DetailLevel, ParcelGeo, ParcelGeoStats, ParcelMaterial } from "./parcel-mesh.ts";
+import { TRAFFIC_CARS } from "../assets/manifest.ts";
+import { ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import { Rng } from "../shared/rng.ts";
 import {
   SHOP_SIGNS,
   SIGN_ATLAS_WIDTH,
   SIGN_ATLAS_HEIGHT,
   SIGN_COLUMNS,
   SIGN_ROWS,
-} from "./parcel-signs";
-import type { ParkedSpec } from "./furniture";
-import { distToRing, pointInRing } from "./parcel-plan";
-import type { ParcelLot, ParcelPlan } from "./parcel-plan";
+} from "./parcel-signs.ts";
+import type { ParkedSpec } from "./furniture.ts";
+import { distToRing, pointInRing } from "./parcel-plan.ts";
+import type { ParcelLot, ParcelPlan } from "./parcel-plan.ts";
 
 const WALL = new THREE.MeshStandardMaterial({
   color: 0xff_ff_ff,

@@ -1,13 +1,13 @@
-import { decodeFire } from "../net/fire-wire";
-import type { PeerRoster } from "../net/peer-roster";
-import type { WireValue } from "../net/wire-read";
-import { SENTRY_LIFETIME_MS } from "../shared/constants";
-import type { Link } from "../state/link";
-import type { Beam } from "./beam";
-import type { BeamOwner, BeamSim } from "./beam-sim";
-import type { ShooterHits } from "./shooter-hits";
-import { buildVolley } from "./volley";
-import type { FireSpec } from "./volley";
+import { decodeFire } from "../net/fire-wire.ts";
+import type { PeerRoster } from "../net/peer-roster.ts";
+import type { WireValue } from "../net/wire-read.ts";
+import { SENTRY_LIFETIME_MS } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { Beam } from "./beam.ts";
+import type { BeamOwner, BeamSim } from "./beam-sim.ts";
+import type { ShooterHits } from "./shooter-hits.ts";
+import { buildVolley } from "./volley.ts";
+import type { FireSpec } from "./volley.ts";
 
 const MAX_CATCH_UP_MS = 1000;
 const CATCH_UP_STEP_MS = 1000 / 30;

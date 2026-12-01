@@ -1,7 +1,7 @@
-import { TILE } from "../config";
-import { surfacesFromGrid } from "./gen";
-import type { Surf } from "./gen";
-import type { Grid } from "./grid";
+import { TILE } from "../config.ts";
+import { surfacesFromGrid } from "./gen.ts";
+import type { Surf } from "./gen.ts";
+import type { Grid } from "./grid.ts";
 
 const PLAIN_RISE = 3;
 const DASH_RISE = 5;

@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
-import { DETAIL_DISTANCE } from "../world/city";
-import type { SilhouetteBar } from "../world/golden-gate";
-import { HAZE_AMOUNT, HAZE_BASE, HAZE_SCALE } from "./aerial-fog";
-import { liveQuality } from "./quality";
+import { DETAIL_DISTANCE } from "../world/city.ts";
+import type { SilhouetteBar } from "../world/golden-gate.ts";
+import { HAZE_AMOUNT, HAZE_BASE, HAZE_SCALE } from "./aerial-fog.ts";
+import { liveQuality } from "./quality.ts";
 
 const LM_HOLD = DETAIL_DISTANCE;
 const LM_FULL = 760;

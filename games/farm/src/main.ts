@@ -8,18 +8,18 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 
-import { pauseOverlay } from "./pause-overlay";
-import { farmManifest, readDiagnostics } from "./playtest";
-import type { FarmDiagnostics } from "./playtest";
-import { BootScene } from "./scenes/boot-scene";
-import { TitleScene } from "./scenes/title-scene";
-import { GameScene } from "./scenes/game-scene";
-import { MineScene } from "./scenes/mine-scene";
-import { MineHudScene } from "./scenes/mine-hud-scene";
-import { HudScene } from "./scenes/hud-scene";
-import { InventoryScene } from "./scenes/inventory-scene";
-import { Sound } from "./render/audio";
-import { disableSaves } from "./systems/save";
+import { pauseOverlay } from "./pause-overlay.ts";
+import { farmManifest, readDiagnostics } from "./playtest.ts";
+import type { FarmDiagnostics } from "./playtest.ts";
+import { BootScene } from "./scenes/boot-scene.ts";
+import { TitleScene } from "./scenes/title-scene.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import { MineScene } from "./scenes/mine-scene.ts";
+import { MineHudScene } from "./scenes/mine-hud-scene.ts";
+import { HudScene } from "./scenes/hud-scene.ts";
+import { InventoryScene } from "./scenes/inventory-scene.ts";
+import { Sound } from "./render/audio.ts";
+import { disableSaves } from "./systems/save.ts";
 
 const config: Types.Core.GameConfig = {
   backgroundColor: "#1c2030",

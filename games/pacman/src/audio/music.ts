@@ -1,4 +1,4 @@
-import { isSoundOn } from "./sound-pref";
+import { isSoundOn } from "./sound-pref.ts";
 
 const MUSIC_TITLE_VOLUME = 0.16;
 const MUSIC_PLAY_VOLUME = 0.24;

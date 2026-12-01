@@ -1,8 +1,8 @@
 import { publishDiagnostics, publishPlaytest, publishTestHooks } from "@vibedgames/playtest";
 import type { ReflexInputs } from "@vibedgames/playtest";
 
-import type { GameScene } from "./scenes/game-scene";
-import { BIRD_H, FLAP_VELOCITY, GRAVITY, PIPE_GAP } from "./shared/constants";
+import type { GameScene } from "./scenes/game-scene.ts";
+import { BIRD_H, FLAP_VELOCITY, GRAVITY, PIPE_GAP } from "./shared/constants.ts";
 
 type FlappyDiagnostics = ReturnType<GameScene["diagnostics"]>;
 

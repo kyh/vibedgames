@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { BlendModes } from "phaser";
 
-import { TILE } from "../shared/constants";
+import { TILE } from "../shared/constants.ts";
 
 interface Mark {
   image: Phaser.GameObjects.Image;

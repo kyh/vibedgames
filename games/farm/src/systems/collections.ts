@@ -1,12 +1,12 @@
-import { SEASONS } from "../data/calendar";
-import type { Season } from "../data/calendar";
-import { CROPS, CROP_ORDER } from "../data/crops";
-import type { CropId } from "../data/crops";
-import { FISH, FISH_IDS } from "../data/fish";
-import type { FishId } from "../data/fish";
-import type { Item } from "../data/items";
-import { isJsonObject } from "../json";
-import type { JsonObject, JsonValue } from "../json";
+import { SEASONS } from "../data/calendar.ts";
+import type { Season } from "../data/calendar.ts";
+import { CROPS, CROP_ORDER } from "../data/crops.ts";
+import type { CropId } from "../data/crops.ts";
+import { FISH, FISH_IDS } from "../data/fish.ts";
+import type { FishId } from "../data/fish.ts";
+import type { Item } from "../data/items.ts";
+import { isJsonObject } from "../json.ts";
+import type { JsonObject, JsonValue } from "../json.ts";
 
 export type CollectionItem = Extract<Item, { kind: "produce" | "fish" }>;
 

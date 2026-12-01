@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
-import { PROP, TILE } from "../config";
-import { seededRandom } from "../utils";
-import type { Position } from "./collision";
-import { pushOutOfTile } from "./collision";
-import type { GrassUniforms } from "./grass";
+import { PROP, TILE } from "../config.ts";
+import { seededRandom } from "../utils.ts";
+import type { Position } from "./collision.ts";
+import { pushOutOfTile } from "./collision.ts";
+import type { GrassUniforms } from "./grass.ts";
 import {
   BLADES_PER_BUSH,
   buildBladeGeometry,
@@ -12,8 +12,8 @@ import {
   makeGrassMaterial,
   makeGrassUniforms,
   populateBushes,
-} from "./grass";
-import type { TileCoord } from "./grid";
+} from "./grass.ts";
+import type { TileCoord } from "./grid.ts";
 import {
   GRID_HALF,
   gridIndex,
@@ -23,21 +23,21 @@ import {
   TILE_COUNT,
   tileCenter,
   toTile,
-} from "./grid";
+} from "./grid.ts";
 import {
   buildGroundGeometry,
   buildWaterGeometry,
   composeGround,
   paintAO,
   paintBase,
-} from "./ground";
-import type { Lantern } from "./lamps";
-import { buildLampGlassGeometry, buildLampPostGeometry, placeLamps } from "./lamps";
-import { generateLayout } from "./layout";
-import { animateBanners, buildLandmarks } from "./landmarks";
-import type { ExtraCost } from "./path";
-import { Pathfinder } from "./path";
-import type { WallGroups } from "./props";
+} from "./ground.ts";
+import type { Lantern } from "./lamps.ts";
+import { buildLampGlassGeometry, buildLampPostGeometry, placeLamps } from "./lamps.ts";
+import { generateLayout } from "./layout.ts";
+import { animateBanners, buildLandmarks } from "./landmarks.ts";
+import type { ExtraCost } from "./path.ts";
+import { Pathfinder } from "./path.ts";
+import type { WallGroups } from "./props.ts";
 import {
   buildBarrels,
   buildCacti,
@@ -48,9 +48,9 @@ import {
   buildStones,
   groupWallTiles,
   scatterOutskirts,
-} from "./props";
-import { makeWaterNormalTexture } from "./textures";
-import { terrainHeight } from "./terrain";
+} from "./props.ts";
+import { makeWaterNormalTexture } from "./textures.ts";
+import { terrainHeight } from "./terrain.ts";
 
 interface Disposable {
   dispose: () => void;

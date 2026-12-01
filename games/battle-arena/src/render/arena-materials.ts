@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { hash2 } from "../data/decor";
-import { isMesh } from "./mesh";
+import { hash2 } from "../data/decor.ts";
+import { isMesh } from "./mesh.ts";
 
 export type ArenaSurface = "stone" | "floor" | "dirt" | "grate";
 

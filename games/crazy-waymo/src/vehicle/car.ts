@@ -1,18 +1,18 @@
 import * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader";
-import { modelUrl, PLAYER_CAR } from "../assets/manifest";
-import { ContactShadow, SHADOW_LIFT } from "./contact-shadow";
-import { addInkHulls } from "./ink-hull";
-import { applyLacquer } from "./lacquer";
-import type { RaycastVehicle } from "./raycast-vehicle";
-import { applySunRim, applyTrafficSunRim, RIM_HERO } from "./sun-rim";
-import { radialGlowTexture } from "../fx/lamp-glow";
-import { CAR, ROAD_Y, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import type { Solid } from "../world/city";
-import type { SolidIndex } from "../world/solid-index";
-import { slopeQuaternion } from "../world/terrain";
-import { DRY_WATER_CONTACT } from "./water-contact";
+import type { ModelCache } from "../assets/loader.ts";
+import { modelUrl, PLAYER_CAR } from "../assets/manifest.ts";
+import { ContactShadow, SHADOW_LIFT } from "./contact-shadow.ts";
+import { addInkHulls } from "./ink-hull.ts";
+import { applyLacquer } from "./lacquer.ts";
+import type { RaycastVehicle } from "./raycast-vehicle.ts";
+import { applySunRim, applyTrafficSunRim, RIM_HERO } from "./sun-rim.ts";
+import { radialGlowTexture } from "../fx/lamp-glow.ts";
+import { CAR, ROAD_Y, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import type { Solid } from "../world/city.ts";
+import type { SolidIndex } from "../world/solid-index.ts";
+import { slopeQuaternion } from "../world/terrain.ts";
+import { DRY_WATER_CONTACT } from "./water-contact.ts";
 
 export interface CarInput {
   readonly throttle: number;

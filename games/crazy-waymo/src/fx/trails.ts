@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import { REINHARD_GLSL } from "./reinhard";
-import { SKID_LIFT } from "./skids";
-import { TIER_COLORS } from "./tier";
+import { REINHARD_GLSL } from "./reinhard.ts";
+import { SKID_LIFT } from "./skids.ts";
+import { TIER_COLORS } from "./tier.ts";
 
 const SAMPLES = 44;
 const RIBBONS = 2;

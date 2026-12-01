@@ -1,4 +1,4 @@
-import type { SkillId, Skills } from "../systems/skills";
+import type { SkillId, Skills } from "../systems/skills.ts";
 
 const pct = (chance: number) => `${Math.round(chance * 100)}% chance`;
 

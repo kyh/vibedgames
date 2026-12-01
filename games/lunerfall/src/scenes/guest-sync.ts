@@ -2,24 +2,24 @@ import type { Scene } from "phaser";
 
 import { Interpolator, RemoteClock } from "@vibedgames/multiplayer";
 
-import { sfx } from "../audio/sfx";
-import { COLORS, MAX_LAG, MAX_STEPS, STEP } from "../config";
-import { bossKind } from "../data/bosses";
-import { ENEMIES } from "../data/enemies";
-import { HEROES } from "../data/heroes";
-import { parseRoomType } from "../data/rooms";
-import { Enemy } from "../entities/enemy";
-import type { Player } from "../entities/player";
-import { onBossHead, onEnemyHead } from "../entities/player-body";
-import type { PlayerBody } from "../entities/player-body";
-import type { ExpeditionCheckpoint } from "../net/checkpoint";
-import { INTERP_MS, lerpBoss, lerpEnemy, lerpPlayer, lerpProj } from "../net/interp";
-import type { ProjPose } from "../net/interp";
-import type { JsonValue } from "../net/json";
-import { parseEnemy, parseHero, readCast, readSnapshot, readStatus } from "../net/parse";
-import { Prediction } from "../net/predict";
-import type { Replayed } from "../net/predict";
-import type { NetSession } from "../net/session";
+import { sfx } from "../audio/sfx.ts";
+import { COLORS, MAX_LAG, MAX_STEPS, STEP } from "../config.ts";
+import { bossKind } from "../data/bosses.ts";
+import { ENEMIES } from "../data/enemies.ts";
+import { HEROES } from "../data/heroes.ts";
+import { parseRoomType } from "../data/rooms.ts";
+import { Enemy } from "../entities/enemy.ts";
+import type { Player } from "../entities/player.ts";
+import { onBossHead, onEnemyHead } from "../entities/player-body.ts";
+import type { PlayerBody } from "../entities/player-body.ts";
+import type { ExpeditionCheckpoint } from "../net/checkpoint.ts";
+import { INTERP_MS, lerpBoss, lerpEnemy, lerpPlayer, lerpProj } from "../net/interp.ts";
+import type { ProjPose } from "../net/interp.ts";
+import type { JsonValue } from "../net/json.ts";
+import { parseEnemy, parseHero, readCast, readSnapshot, readStatus } from "../net/parse.ts";
+import { Prediction } from "../net/predict.ts";
+import type { Replayed } from "../net/predict.ts";
+import type { NetSession } from "../net/session.ts";
 import {
   decodeBoss,
   decodeEdge,
@@ -27,7 +27,7 @@ import {
   decodePlayer,
   PROJ_KINDS,
   runTag,
-} from "../net/snapshot";
+} from "../net/snapshot.ts";
 import type {
   BossPose,
   EnemyPose,
@@ -36,22 +36,22 @@ import type {
   PlayerPose,
   ProjKind,
   Snapshot,
-} from "../net/snapshot";
-import type { RoomState, SnapPlayer } from "../state/room-state";
-import type { RunState } from "../state/run-state";
-import type { SeatState } from "../state/seat-state";
-import { hitSpark, impactRing } from "../sys/fx";
-import { NEUTRAL_INPUT } from "../sys/input";
-import { vsPhaseFrozen } from "../sys/versus";
-import type { RunManager } from "../sys/run";
-import type { BannerHud } from "./banner-hud";
-import type { CheckpointSync } from "./checkpoint-sync";
-import type { Combat } from "./combat";
-import type { LastStand } from "./last-stand";
-import type { RoomBuilder } from "./room-builder";
-import type { RoomProgress } from "./room-progress";
-import type { SceneHooks } from "./scene-hooks";
-import type { VersusFlow } from "./versus-flow";
+} from "../net/snapshot.ts";
+import type { RoomState, SnapPlayer } from "../state/room-state.ts";
+import type { RunState } from "../state/run-state.ts";
+import type { SeatState } from "../state/seat-state.ts";
+import { hitSpark, impactRing } from "../sys/fx.ts";
+import { NEUTRAL_INPUT } from "../sys/input.ts";
+import { vsPhaseFrozen } from "../sys/versus.ts";
+import type { RunManager } from "../sys/run.ts";
+import type { BannerHud } from "./banner-hud.ts";
+import type { CheckpointSync } from "./checkpoint-sync.ts";
+import type { Combat } from "./combat.ts";
+import type { LastStand } from "./last-stand.ts";
+import type { RoomBuilder } from "./room-builder.ts";
+import type { RoomProgress } from "./room-progress.ts";
+import type { SceneHooks } from "./scene-hooks.ts";
+import type { VersusFlow } from "./versus-flow.ts";
 
 const DRIFT_MS = 70;
 const DRIFT_SNAP = 160;

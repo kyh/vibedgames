@@ -1,10 +1,10 @@
 import { createPauseOverlay, PAUSE_OVERLAY_Z } from "@repo/embed";
 import type { HelpSection, MuteAccessor } from "@repo/embed";
 
-import { BRAWLERS, TUNING } from "./config";
-import type { AttackDef, BrawlerDef } from "./config";
-import { CONTROLS } from "./controls";
-import { EVADE } from "./entities/evasion";
+import { BRAWLERS, TUNING } from "./config.ts";
+import type { AttackDef, BrawlerDef } from "./config.ts";
+import { CONTROLS } from "./controls.ts";
+import { EVADE } from "./entities/evasion.ts";
 
 export interface ShowdownPauseOverlayOptions {
   /** True while the arena keeps simulating behind the overlay (online play). */

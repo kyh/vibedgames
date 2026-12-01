@@ -1,7 +1,7 @@
-import { AUTO_SERVE_S, COMBO_MIN, COMBO_PEAK_HITS, WIN_SCORE } from "../shared/constants";
-import type { Phase } from "../shared/constants";
-import { CHARGE_HITS, chargeHits } from "../shared/contact-shot";
-import type { ContactKind, ShotCharge } from "../shared/contact-shot";
+import { AUTO_SERVE_S, COMBO_MIN, COMBO_PEAK_HITS, WIN_SCORE } from "../shared/constants.ts";
+import type { Phase } from "../shared/constants.ts";
+import { CHARGE_HITS, chargeHits } from "../shared/contact-shot.ts";
+import type { ContactKind, ShotCharge } from "../shared/contact-shot.ts";
 
 /** What the connection currently means to the player. */
 export type Link = "connecting" | "reconnecting" | "solo" | "open" | "live";

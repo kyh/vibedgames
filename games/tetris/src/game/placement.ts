@@ -1,5 +1,5 @@
-import type { Board, Cell } from "./board";
-import { WELL_DEPTH, WELL_WIDTH } from "../shared/constants";
+import type { Board, Cell } from "./board.ts";
+import { WELL_DEPTH, WELL_WIDTH } from "../shared/constants.ts";
 
 const ZONE_SIZE = 2;
 const LINE_WORTH = 20;

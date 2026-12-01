@@ -1,8 +1,8 @@
 import { ColliderDesc, ready, World } from "#rapier";
 import { Vector3 } from "three";
-import { RaycastVehicle } from "../src/vehicle/raycast-vehicle";
-import { waterBodyContains, waterBedHeight } from "../src/world/water";
-import type { WaterBody, WaterSampler } from "../src/world/water";
+import { RaycastVehicle } from "../src/vehicle/raycast-vehicle.ts";
+import { waterBodyContains, waterBedHeight } from "../src/world/water.ts";
+import type { WaterBody, WaterSampler } from "../src/world/water.ts";
 
 type Check = (name: string, passed: boolean, detail?: string) => void;
 

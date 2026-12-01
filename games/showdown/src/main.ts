@@ -9,17 +9,17 @@ import {
 
 import { isPlaytestRequested } from "@vibedgames/playtest";
 
-import { isBrawlerId } from "./config";
-import { CONTROLS, METHOD_LABEL } from "./controls";
-import { installDiagnostics } from "./diagnostics";
-import { createShowdownPauseOverlay } from "./pause-overlay";
-import { installPlaytest } from "./playtest";
-import { sensePlaytest } from "./playtest-sense";
-import { mountStartLegend } from "./polish/start-legend";
-import { Game } from "./game";
-import { mustGet } from "./dom";
-import { chosenName } from "./hud-lobby";
-import { roomId } from "./net/protocol";
+import { isBrawlerId } from "./config.ts";
+import { CONTROLS, METHOD_LABEL } from "./controls.ts";
+import { installDiagnostics } from "./diagnostics.ts";
+import { createShowdownPauseOverlay } from "./pause-overlay.ts";
+import { installPlaytest } from "./playtest.ts";
+import { sensePlaytest } from "./playtest-sense.ts";
+import { mountStartLegend } from "./polish/start-legend.ts";
+import { Game } from "./game.ts";
+import { mustGet } from "./dom.ts";
+import { chosenName } from "./hud-lobby.ts";
+import { roomId } from "./net/protocol.ts";
 
 declare global {
   interface Window {

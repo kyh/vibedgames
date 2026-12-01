@@ -2,10 +2,10 @@ import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 import type { Types } from "phaser";
 import { Game, Scale, WEBGL } from "phaser";
 
-import { isMuted, pauseAudio, setMuted } from "./fx/sfx";
-import { createBombermanPauseOverlay } from "./pause-overlay";
-import { BootScene } from "./scenes/boot-scene";
-import { GameScene } from "./scenes/game-scene";
+import { isMuted, pauseAudio, setMuted } from "./fx/sfx.ts";
+import { createBombermanPauseOverlay } from "./pause-overlay.ts";
+import { BootScene } from "./scenes/boot-scene.ts";
+import { GameScene } from "./scenes/game-scene.ts";
 
 const config: Types.Core.GameConfig = {
   backgroundColor: "#0e1020",

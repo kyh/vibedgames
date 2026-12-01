@@ -1,16 +1,16 @@
-import { CHAMP_BY_ID, valAt } from "../data/champions";
-import type { AbilityDef } from "../data/champions";
-import { castStrikeMs } from "../data/clip-timing";
-import { HOP_HEIGHT } from "../data/config";
-import { ITEM_BY_ID } from "../data/items";
-import { angleDelta, angleOf, dist, norm } from "./math";
-import { clampToArena, resolveObstacles } from "../data/map";
-import { addStatus, cleanseDisables, isDisabled, isSilenced, isUntargetable } from "./stats";
-import { applyKnockback, dealDamage, isEnemy, spawnProjectile } from "./combat";
-import { abilityRegions } from "./hit-shapes";
-import type { HitRegion } from "./hit-shapes";
-import type { AbilityKey, GroundEffect, PendingStrike, Unit, World } from "./types";
-import { nextId } from "./types";
+import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
+import type { AbilityDef } from "../data/champions.ts";
+import { castStrikeMs } from "../data/clip-timing.ts";
+import { HOP_HEIGHT } from "../data/config.ts";
+import { ITEM_BY_ID } from "../data/items.ts";
+import { angleDelta, angleOf, dist, norm } from "./math.ts";
+import { clampToArena, resolveObstacles } from "../data/map.ts";
+import { addStatus, cleanseDisables, isDisabled, isSilenced, isUntargetable } from "./stats.ts";
+import { applyKnockback, dealDamage, isEnemy, spawnProjectile } from "./combat.ts";
+import { abilityRegions } from "./hit-shapes.ts";
+import type { HitRegion } from "./hit-shapes.ts";
+import type { AbilityKey, GroundEffect, PendingStrike, Unit, World } from "./types.ts";
+import { nextId } from "./types.ts";
 
 export interface CastCtx {
   point?: { x: number; y: number };

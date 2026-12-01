@@ -1,4 +1,4 @@
-import type { Dir } from "../shared/constants";
+import type { Dir } from "../shared/constants.ts";
 
 interface SheetFrame {
   x: number;

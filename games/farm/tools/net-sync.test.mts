@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseJson, ServerClock } from "@vibedgames/multiplayer";
-import { DAY_END_MIN, FARM_SEED, MAP_W, PENDING_EDIT_MS } from "../src/config";
-import { CROP_ORDER, CROPS } from "../src/data/crops";
-import type { JsonObject } from "../src/json";
-import { anchorClock, clockPatch, clockTime, readClock, turnDay } from "../src/net/clock-sync";
-import { FarmSync, objectKey, roomEpoch } from "../src/net/farm-sync";
+import { DAY_END_MIN, FARM_SEED, MAP_W, PENDING_EDIT_MS } from "../src/config.ts";
+import { CROP_ORDER, CROPS } from "../src/data/crops.ts";
+import type { JsonObject } from "../src/json.ts";
+import { anchorClock, clockPatch, clockTime, readClock, turnDay } from "../src/net/clock-sync.ts";
+import { FarmSync, objectKey, roomEpoch } from "../src/net/farm-sync.ts";
 import {
   CROP_SLOTS,
   MAX_GEN,
@@ -18,13 +18,13 @@ import {
   tileKey,
   tileValue,
   unpackTile,
-} from "../src/net/tile-codec";
-import type { TileState } from "../src/net/tile-codec";
-import { store } from "../src/systems/store";
-import { generateFarm } from "../src/world/mapgen";
-import { isClearable, tileIdx } from "../src/world/world";
-import type { World } from "../src/world/world";
-import { parseWorldMap } from "../src/world/worldmap";
+} from "../src/net/tile-codec.ts";
+import type { TileState } from "../src/net/tile-codec.ts";
+import { store } from "../src/systems/store.ts";
+import { generateFarm } from "../src/world/mapgen.ts";
+import { isClearable, tileIdx } from "../src/world/world.ts";
+import type { World } from "../src/world/world.ts";
+import { parseWorldMap } from "../src/world/worldmap.ts";
 
 const byNumber = (a: number, b: number) => a - b;
 

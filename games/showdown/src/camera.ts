@@ -1,6 +1,6 @@
-import type { Brawler } from "./entities/brawler";
-import type { Game } from "./game";
-import { clamp, damp, smoothstep } from "./utils";
+import type { Brawler } from "./entities/brawler.ts";
+import type { Game } from "./game.ts";
+import { clamp, damp, smoothstep } from "./utils.ts";
 
 export const CAMERA_FOV = 32;
 const CAMERA_PITCH = (50 * Math.PI) / 180;

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { uploadPrefix } from "./buffer-upload";
+import { uploadPrefix } from "./buffer-upload.ts";
 
 export type ParticlePriority = "ambient" | "impact" | "major";
 

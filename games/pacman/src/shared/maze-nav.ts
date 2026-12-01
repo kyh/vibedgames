@@ -1,5 +1,5 @@
-import { DIRS, DIR_VECT, GRID_COLS, GRID_ROWS, isOpen } from "./constants";
-import type { Dir } from "./constants";
+import { DIRS, DIR_VECT, GRID_COLS, GRID_ROWS, isOpen } from "./constants.ts";
+import type { Dir } from "./constants.ts";
 
 export interface Cell {
   col: number;

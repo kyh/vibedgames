@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { NOISE_GLSL } from "./fx-noise";
+import { NOISE_GLSL } from "./fx-noise.ts";
 
 const POOL = 3;
 const CLIMB_ROWS = 26;

@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import { controlGroups } from "@repo/embed";
 import type { ControlEntry, ControlMethod } from "@repo/embed";
 
-import { CONTROLS } from "../controls";
+import { CONTROLS } from "../controls.ts";
 
 const METHOD_LABELS = {
   camera: "CAMERA",

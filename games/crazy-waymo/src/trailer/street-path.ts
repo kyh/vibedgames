@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import type { NetEdge } from "../world/network";
-import type { ScoutCtx } from "./scout";
+import type { NetEdge } from "../world/network.ts";
+import type { ScoutCtx } from "./scout.ts";
 
 const { clamp } = THREE.MathUtils;
 

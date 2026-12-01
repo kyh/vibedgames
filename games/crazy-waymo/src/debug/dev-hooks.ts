@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import type { PerfGovernor } from "../render/perf-governor";
-import type { GameScene } from "../scenes/game-scene";
-import { isMesh } from "../shared/three-guards";
+import type { PerfGovernor } from "../render/perf-governor.ts";
+import type { GameScene } from "../scenes/game-scene.ts";
+import { isMesh } from "../shared/three-guards.ts";
 
 export interface TaxiDebugApi {
   readonly game: GameScene;

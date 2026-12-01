@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import { clamp, makeCanvas } from "../utils";
-import { GRID } from "./grid";
+import { clamp, makeCanvas } from "../utils.ts";
+import { GRID } from "./grid.ts";
 
 /** 2D context of a fresh canvas; a missing context means no canvas support at all. */
 export const context2d = (canvas: HTMLCanvasElement) => {

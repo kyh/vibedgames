@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { BlendModes, Scenes } from "phaser";
 
-import { BASE_H, BASE_W, COLORS } from "../config";
-import { SpritePool } from "./sprite-pool";
+import { BASE_H, BASE_W, COLORS } from "../config.ts";
+import { SpritePool } from "./sprite-pool.ts";
 
 const pools = new WeakMap<Phaser.Scene, SceneFx>();
 const PARTICLES = 192;

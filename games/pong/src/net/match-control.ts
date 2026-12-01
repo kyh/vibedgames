@@ -1,14 +1,14 @@
 import type { JsonValue, MultiplayerConnectionStatus, TickInfo } from "@vibedgames/multiplayer";
 
-import { MP_MAX_PLAYERS, OFFLINE_FALLBACK_MS, TICK_RATE } from "../shared/constants";
-import type { SlotInput } from "../shared/input";
-import { cloneSim, newMatch, paddleOf } from "../shared/sim";
-import type { SimState, Slot } from "../shared/sim";
-import { LocalDriver } from "./local-driver";
-import { RECORD_KEY, readRecord, recordJson, rivalOf, seatOf, seatPair } from "./match-record";
-import type { MatchRecord } from "./match-record";
-import { NetSession, isJsonNumber, isJsonObject } from "./session";
-import { TickDriver } from "./tick-driver";
+import { MP_MAX_PLAYERS, OFFLINE_FALLBACK_MS, TICK_RATE } from "../shared/constants.ts";
+import type { SlotInput } from "../shared/input.ts";
+import { cloneSim, newMatch, paddleOf } from "../shared/sim.ts";
+import type { SimState, Slot } from "../shared/sim.ts";
+import { LocalDriver } from "./local-driver.ts";
+import { RECORD_KEY, readRecord, recordJson, rivalOf, seatOf, seatPair } from "./match-record.ts";
+import type { MatchRecord } from "./match-record.ts";
+import { NetSession, isJsonNumber, isJsonObject } from "./session.ts";
+import { TickDriver } from "./tick-driver.ts";
 
 const START_LEAD_TICKS = 30;
 

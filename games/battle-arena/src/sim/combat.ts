@@ -1,17 +1,17 @@
-import { CHAMP_BY_ID } from "../data/champions";
-import type { RhythmStep } from "../data/champions";
-import { strikeMs, swingClip } from "../data/clip-timing";
+import { CHAMP_BY_ID } from "../data/champions.ts";
+import type { RhythmStep } from "../data/champions.ts";
+import { strikeMs, swingClip } from "../data/clip-timing.ts";
 import {
   KEG_BLAST,
   PROP_COIN_CHANCE,
   PROP_COIN_GOLD,
   PROP_RESPAWN_MS,
   destructibleProps,
-} from "../data/props";
-import { MELEE_HALF_ANGLE, MELEE_OVERREACH, RANGED_BASIC_HIT_RADIUS } from "./combat-geometry";
-import { ATTACK_VARIANCE, attackIntervalMs, respawnTime } from "../data/config";
-import type { DamageType } from "../data/config";
-import { angleDelta, angleOf, norm, rand } from "./math";
+} from "../data/props.ts";
+import { MELEE_HALF_ANGLE, MELEE_OVERREACH, RANGED_BASIC_HIT_RADIUS } from "./combat-geometry.ts";
+import { ATTACK_VARIANCE, attackIntervalMs, respawnTime } from "../data/config.ts";
+import type { DamageType } from "../data/config.ts";
+import { angleDelta, angleOf, norm, rand } from "./math.ts";
 import {
   absorbShield,
   addStatus,
@@ -21,10 +21,10 @@ import {
   isDisabled,
   isStealthed,
   isUntargetable,
-} from "./stats";
-import type { Projectile, Unit, World } from "./types";
-import { nextId } from "./types";
-import { awardCreepKill, awardKill } from "./economy";
+} from "./stats.ts";
+import type { Projectile, Unit, World } from "./types.ts";
+import { nextId } from "./types.ts";
+import { awardCreepKill, awardKill } from "./economy.ts";
 
 export const isEnemy = (a: Unit, b: Unit) => a.team !== b.team;
 

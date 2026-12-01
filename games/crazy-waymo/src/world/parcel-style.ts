@@ -1,5 +1,5 @@
-import type { ParcelHint } from "./parcel-source";
-import type { DistrictChar } from "./sf-map";
+import type { ParcelHint } from "./parcel-source.ts";
+import type { DistrictChar } from "./sf-map.ts";
 
 export type FabricChar = Exclude<DistrictChar, "park">;
 

@@ -1,4 +1,4 @@
-import type { EnemyName } from "./animations";
+import type { EnemyName } from "./animations.ts";
 
 export type Behavior = "melee" | "charger" | "archer" | "bomber";
 

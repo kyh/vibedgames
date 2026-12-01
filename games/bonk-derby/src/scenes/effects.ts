@@ -1,17 +1,17 @@
-import { sfx } from "../audio/sfx";
-import { BASE, RAMP, rampCss, tone } from "../pixel/palette";
-import type { PixelStage } from "../pixel/stage";
-import { Debris } from "../render/debris";
-import { Sparks } from "../render/fx";
-import { specialName } from "../render/hud";
-import type { Hud } from "../render/hud";
-import type { LightMap } from "../render/light-map";
-import { SPECIAL_RAMP } from "../render/props";
-import type { Props } from "../render/props";
-import type { HitHow } from "../sim/car";
-import { DASH_REACH, SLAM_RADIUS, SPIN_RADIUS } from "../sim/kinds";
-import type { AttackKind } from "../sim/kinds";
-import type { Shot } from "../sim/shots";
+import { sfx } from "../audio/sfx.ts";
+import { BASE, RAMP, rampCss, tone } from "../pixel/palette.ts";
+import type { PixelStage } from "../pixel/stage.ts";
+import { Debris } from "../render/debris.ts";
+import { Sparks } from "../render/fx.ts";
+import { specialName } from "../render/hud.ts";
+import type { Hud } from "../render/hud.ts";
+import type { LightMap } from "../render/light-map.ts";
+import { SPECIAL_RAMP } from "../render/props.ts";
+import type { Props } from "../render/props.ts";
+import type { HitHow } from "../sim/car.ts";
+import { DASH_REACH, SLAM_RADIUS, SPIN_RADIUS } from "../sim/kinds.ts";
+import type { AttackKind } from "../sim/kinds.ts";
+import type { Shot } from "../sim/shots.ts";
 import {
   MAGNET_RADIUS,
   MAGNET_STOP,
@@ -20,8 +20,8 @@ import {
   SHOCK_RADIUS,
   STOMP_RADIUS,
   ZAP_RADIUS,
-} from "../sim/specials";
-import type { SpecialKind } from "../sim/specials";
+} from "../sim/specials.ts";
+import type { SpecialKind } from "../sim/specials.ts";
 
 interface Flash {
   x: number;

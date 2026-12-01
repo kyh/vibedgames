@@ -1,6 +1,6 @@
-import type { Doc, Section } from "@/lib/doc";
-import { headingId, p, table, ul } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc, Section } from "#/lib/doc.ts";
+import { headingId, p, table, ul } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const { email, name: operator } = siteConfig.operator;
 const mail = `[${email}](mailto:${email})`;

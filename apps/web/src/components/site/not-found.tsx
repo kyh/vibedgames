@@ -1,7 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 
-import { Prose } from "@/components/site/prose";
-import { notFoundDoc } from "@/content/not-found";
+import { Prose } from "#/components/site/prose.tsx";
+import { notFoundDoc } from "#/content/not-found.ts";
 
 /** HTML representation of a 404. The markdown one is `notFoundMarkdown`. */
 export const NotFoundPage = () => {

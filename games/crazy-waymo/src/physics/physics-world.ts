@@ -2,10 +2,10 @@ import { ColliderDesc, ready, RigidBodyDesc, RigidBodyType, World } from "#rapie
 import type { Collider, RigidBody } from "#rapier";
 import type * as THREE from "three";
 
-import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants";
-import type { Solid } from "../world/city";
-import type { Terrain } from "../world/terrain";
-import { staticSolidBox, staticSolidCollider } from "./static-solid";
+import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants.ts";
+import type { Solid } from "../world/city.ts";
+import type { Terrain } from "../world/terrain.ts";
+import { staticSolidBox, staticSolidCollider } from "./static-solid.ts";
 
 const FIXED_DT = 1 / 60;
 const MAX_STEPS = window.matchMedia("(pointer: coarse)").matches ? 2 : 4;

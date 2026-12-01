@@ -1,13 +1,13 @@
 import * as THREE from "three";
 
-import { CEILING, ROAD_TILE } from "../shared/constants";
-import type { SurfaceDeck } from "../shared/types";
-import { BucketGrid } from "./bucket-grid";
-import type { RoadNetwork } from "./network";
-import { normalizedScale } from "./quantized-geometry";
-import type { Terrain } from "./terrain";
-import { isMesh } from "../shared/three-guards";
-import { inOrder } from "../shared/paced";
+import { CEILING, ROAD_TILE } from "../shared/constants.ts";
+import type { SurfaceDeck } from "../shared/types.ts";
+import { BucketGrid } from "./bucket-grid.ts";
+import type { RoadNetwork } from "./network.ts";
+import { normalizedScale } from "./quantized-geometry.ts";
+import type { Terrain } from "./terrain.ts";
+import { isMesh } from "../shared/three-guards.ts";
+import { inOrder } from "../shared/paced.ts";
 
 /** A drawn slab overhead. `y` is the soffit at minZ, `y2` at maxZ (sloped). */
 export interface CeilingSpan {

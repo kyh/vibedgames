@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { GalleryApp } from "./gallery-app";
+import { GalleryApp } from "./gallery-app.tsx";
 import "./gallery.css";
 
 const root = document.querySelector("#root");

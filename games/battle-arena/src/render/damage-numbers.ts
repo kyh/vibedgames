@@ -1,4 +1,4 @@
-import type { View } from "./view";
+import type { View } from "./view.ts";
 
 const COMBO_WINDOW = 1500;
 const COMBO_MAX = 14;

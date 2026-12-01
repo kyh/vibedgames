@@ -1,10 +1,10 @@
-import { BASE, rampCss } from "../pixel/palette";
-import type { AttackKind } from "../sim/kinds";
-import type { SpecialKind } from "../sim/specials";
-import { DIM, Dial, EDGE, HAZARD, INK, PLATE, SOCKET, rgbOf } from "./dial";
-import type { Rgb } from "./dial";
-import { ATTACK_ICONS, BOOST_ICON, EMPTY_ICON, SPECIAL_ICONS } from "./icons";
-import { SPECIAL_RAMP } from "./props";
+import { BASE, rampCss } from "../pixel/palette.ts";
+import type { AttackKind } from "../sim/kinds.ts";
+import type { SpecialKind } from "../sim/specials.ts";
+import { DIM, Dial, EDGE, HAZARD, INK, PLATE, SOCKET, rgbOf } from "./dial.ts";
+import type { Rgb } from "./dial.ts";
+import { ATTACK_ICONS, BOOST_ICON, EMPTY_ICON, SPECIAL_ICONS } from "./icons.ts";
+import { SPECIAL_RAMP } from "./props.ts";
 
 /** A round control on the page: its centre and radius in page pixels. */
 export interface PadSpot {

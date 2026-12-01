@@ -1,6 +1,6 @@
-import { HIT_HALF_X, HIT_HALF_Y, MIN_VY_FRAC, TICK_S, WALL_X } from "./constants";
-import { curveTick } from "./spin";
-import type { Sliced } from "./spin";
+import { HIT_HALF_X, HIT_HALF_Y, MIN_VY_FRAC, TICK_S, WALL_X } from "./constants.ts";
+import { curveTick } from "./spin.ts";
+import type { Sliced } from "./spin.ts";
 
 export interface Vec2 {
   x: number;

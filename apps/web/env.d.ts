@@ -12,7 +12,7 @@ declare namespace Cloudflare {
 }
 
 declare module "virtual:mcp-apps" {
-  import type { McpApps } from "@/lib/mcp-gallery";
+  import type { McpApps } from "#/lib/mcp-gallery.ts";
 
   export const mcpApps: McpApps;
 }

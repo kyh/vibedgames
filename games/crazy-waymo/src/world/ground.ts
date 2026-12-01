@@ -1,17 +1,17 @@
 import * as THREE from "three";
 
-import { GRID_X, GRID_Z, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import { DRAPE_MAX_ERROR } from "./conform";
-import type { DrapeField } from "./conform";
-import { CUSTOM_MAP, loadLocalOverrides } from "./custom-map";
-import type { FloorKind } from "./custom-map";
-import type { CityPlan } from "./grid";
-import { dominantCover, makeLandClassAt } from "./land-class";
-import type { GroundCover, LandClass, LandClassAt } from "./land-class";
-import type { NetEdge, RoadNetwork } from "./network";
-import { SIDEWALK_W, walkFor } from "./roads";
-import type { Terrain } from "./terrain";
-import { unreachable } from "../shared/unreachable";
+import { GRID_X, GRID_Z, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import { DRAPE_MAX_ERROR } from "./conform.ts";
+import type { DrapeField } from "./conform.ts";
+import { CUSTOM_MAP, loadLocalOverrides } from "./custom-map.ts";
+import type { FloorKind } from "./custom-map.ts";
+import type { CityPlan } from "./grid.ts";
+import { dominantCover, makeLandClassAt } from "./land-class.ts";
+import type { GroundCover, LandClass, LandClassAt } from "./land-class.ts";
+import type { NetEdge, RoadNetwork } from "./network.ts";
+import { SIDEWALK_W, walkFor } from "./roads.ts";
+import type { Terrain } from "./terrain.ts";
+import { unreachable } from "../shared/unreachable.ts";
 
 const COVER_COLOR = {
   cemetery: new THREE.Color(0x84_90_60),

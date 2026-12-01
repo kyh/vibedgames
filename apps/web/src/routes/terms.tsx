@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { LegalPage } from "@/components/legal/legal-page";
-import { termsDoc } from "@/content/terms";
-import { docHandler, docHead, varyHeaders } from "@/lib/doc-route";
+import { LegalPage } from "#/components/legal/legal-page.tsx";
+import { termsDoc } from "#/content/terms.ts";
+import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 
 export const Route = createFileRoute("/terms")({
   component: () => <LegalPage doc={termsDoc} />,

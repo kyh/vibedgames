@@ -1,4 +1,4 @@
-import { CAMPS, PARTITION_RUNS, SPAWNS } from "./map";
+import { CAMPS, PARTITION_RUNS, SPAWNS } from "./map.ts";
 
 export interface PropSpec {
   model: string;

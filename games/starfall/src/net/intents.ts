@@ -1,6 +1,6 @@
-import type { Link } from "../state/link";
-import { asWireRecord, wireNum, wireStr } from "./wire-read";
-import type { WireRecord, WireValue } from "./wire-read";
+import type { Link } from "../state/link.ts";
+import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
+import type { WireRecord, WireValue } from "./wire-read.ts";
 
 /** One reported hit. `kx`/`ky` is knockback (enemies only). */
 export type HostHit =

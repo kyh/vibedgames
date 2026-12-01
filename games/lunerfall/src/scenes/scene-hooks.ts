@@ -1,9 +1,9 @@
 import type Phaser from "phaser";
 
-import type { HeroDef } from "../data/heroes";
-import type { Player } from "../entities/player";
-import type { Grid } from "../sys/grid";
-import type { InputState } from "../sys/input";
+import type { HeroDef } from "../data/heroes.ts";
+import type { Player } from "../entities/player.ts";
+import type { Grid } from "../sys/grid.ts";
+import type { InputState } from "../sys/input.ts";
 
 export interface SceneHooks {
   shake: (duration: number, intensity: number) => void;

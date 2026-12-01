@@ -3,9 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
-import { getServerContext } from "@/auth/server";
-import { leaveFor } from "@/lib/leave-for";
-import { OAuthConsent } from "@/components/oauth/oauth-consent";
+import { getServerContext } from "#/auth/server.ts";
+import { leaveFor } from "#/lib/leave-for.ts";
+import { OAuthConsent } from "#/components/oauth/oauth-consent.tsx";
 
 const consentSearchSchema = z.looseObject({
   client_id: z.string().optional(),

@@ -1,5 +1,5 @@
-import type { EnemyTune } from "../core/types";
-import type { Profile } from "../soldier/soldier-brain";
+import type { EnemyTune } from "../core/types.ts";
+import type { Profile } from "../soldier/soldier-brain.ts";
 
 export type Role = "gull" | "hound";
 

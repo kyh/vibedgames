@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { BG, INK } from "../shared/constants";
+import { BG, INK } from "../shared/constants.ts";
 
 export interface BurstOptions {
   x: number;

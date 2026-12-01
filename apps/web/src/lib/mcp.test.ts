@@ -9,11 +9,11 @@ import { createAuth } from "@repo/service/identity/auth";
 import { MAX_RPC_BODY_BYTES } from "@repo/service/generate/limits";
 import { z } from "zod";
 
-import { handleMcpRequest } from "./mcp";
-import type { McpApps } from "./mcp-gallery";
-import { GALLERY_URI } from "./mcp-gallery-schema";
-import type { Skill } from "./mcp-tools";
-import { MEDIA_MODELS, tools as mcpTools } from "./mcp-tools";
+import { handleMcpRequest } from "./mcp.ts";
+import type { McpApps } from "./mcp-gallery.ts";
+import { GALLERY_URI } from "./mcp-gallery-schema.ts";
+import type { Skill } from "./mcp-tools.ts";
+import { MEDIA_MODELS, tools as mcpTools } from "./mcp-tools.ts";
 
 const { close, db } = await startD1();
 

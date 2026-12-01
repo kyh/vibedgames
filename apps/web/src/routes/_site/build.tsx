@@ -5,15 +5,15 @@ import { CheckIcon, ChevronRightIcon, CopyIcon } from "lucide-react";
 
 import { Button } from "@repo/ui/components/button";
 
-import { GitHubLink, RegisterLink } from "@/components/auth/register-link";
-import type { Offering } from "@/content/build";
-import { buildDoc, OFFERINGS } from "@/content/build";
-import { docHandler, docHead, varyHeaders } from "@/lib/doc-route";
-import { ClaudeIcon, CodexIcon, CursorIcon } from "@/components/ui/brand-icons";
-import { FadeInBlur } from "@/components/ui/fade-in-blur";
-import { chromatic, RollingLabel, RollingText } from "@/components/ui/rolling-text";
-import { INSTALL_PROMPT } from "@/lib/install-prompt";
-import { useCopyToClipboard } from "@/lib/use-copy-to-clipboard";
+import { GitHubLink, RegisterLink } from "#/components/auth/register-link.tsx";
+import type { Offering } from "#/content/build.ts";
+import { buildDoc, OFFERINGS } from "#/content/build.ts";
+import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
+import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.tsx";
+import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
+import { chromatic, RollingLabel, RollingText } from "#/components/ui/rolling-text.tsx";
+import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
+import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 const InstallPrompt = () => {
   const { copied, copy } = useCopyToClipboard();

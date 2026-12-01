@@ -1,8 +1,8 @@
-export { BlenderJob } from "./blender-job";
+export { BlenderJob } from "./blender-job.ts";
 
-export { BrowserJob } from "./browser-job";
+export { BrowserJob } from "./browser-job.ts";
 
-export { RecipeJob } from "./job";
+export { RecipeJob } from "./job.ts";
 
 const JOB = /^\/jobs\/(?<id>rcp_(?<image>tools|blender|browser)_[\w-]{8,64})(?:\/|$)/u;
 

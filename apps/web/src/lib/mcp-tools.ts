@@ -22,8 +22,8 @@ import type { AnyProcedure } from "@orpc/server";
 import { call, DecoratedProcedure, ORPCError, os } from "@orpc/server";
 import { z } from "zod";
 
-import { browseGames } from "@/lib/mcp-gallery";
-import { browseInput, browseOutput, GALLERY_URI } from "@/lib/mcp-gallery-schema";
+import { browseGames } from "#/lib/mcp-gallery.ts";
+import { browseInput, browseOutput, GALLERY_URI } from "#/lib/mcp-gallery-schema.ts";
 
 export { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 

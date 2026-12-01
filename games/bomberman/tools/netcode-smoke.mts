@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { diffState } from "@vibedgames/multiplayer";
-import { DirInput, stickDirs } from "../src/input/dir-input";
+import { DirInput, stickDirs } from "../src/input/dir-input.ts";
 import {
   BombPrediction,
   fuseStart,
   MAX_PRESS_AGE_MS,
   PREDICTION_TIMEOUT_MS,
-} from "../src/net/bomb-prediction";
-import { createArena } from "../src/shared/arena";
+} from "../src/net/bomb-prediction.ts";
+import { createArena } from "../src/shared/arena.ts";
 import {
   baseStats,
   COLORS,
@@ -18,11 +18,11 @@ import {
   newGrid,
   PLAYER_LIMITS,
   SPAWN_POINTS,
-} from "../src/shared/constants";
-import type { Dir, SharedState } from "../src/shared/constants";
-import { FixedStep } from "../src/sim/fixed-step";
-import { bombId, grantPowerup, placeBomb } from "../src/sim/host-sim";
-import { seededRandom } from "../src/util/seeded-random";
+} from "../src/shared/constants.ts";
+import type { Dir, SharedState } from "../src/shared/constants.ts";
+import { FixedStep } from "../src/sim/fixed-step.ts";
+import { bombId, grantPowerup, placeBomb } from "../src/sim/host-sim.ts";
+import { seededRandom } from "../src/util/seeded-random.ts";
 
 const open =
   (...dirs: Dir[]) =>
