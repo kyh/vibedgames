@@ -8,7 +8,7 @@
     "clean": "rm -rf .cache .cloudflare .turbo .wrangler dist node_modules",
     "deploy": "cf deploy",
     "dev": "pnpm with-env cf dev --inspector-port 9230",
-    "test": "cf build && node --import tsx --test test/integration.test.ts",
+    "test": "cf build && node --test test/integration.test.ts",
     "typecheck": "cf workers types && tsc --noEmit && tsc -p test --noEmit",
     "with-env": "dotenv -e ../../.env --"
   },
@@ -22,7 +22,6 @@
     "cf": "catalog:",
     "miniflare": "4.20260730.0",
     "partyserver": "^0.5.10",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "wrangler": "catalog:",
     "zod": "catalog:"

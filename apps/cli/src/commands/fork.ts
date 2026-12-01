@@ -6,13 +6,13 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { createClient } from "../lib/api.js";
-import { extractSource } from "../lib/archive.js";
-import { SLUG_RE } from "../lib/config-file.js";
-import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
-import { isJsonObject } from "../lib/types.js";
-import type { JsonValue } from "../lib/types.js";
+import { createClient } from "../lib/api.ts";
+import { extractSource } from "../lib/archive.ts";
+import { SLUG_RE } from "../lib/config-file.ts";
+import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
+import { isJsonObject } from "../lib/types.ts";
+import type { JsonValue } from "../lib/types.ts";
 
 const forkArgs = {
   force: {

@@ -5,8 +5,8 @@ import path from "node:path";
 
 import { z } from "zod";
 
-import { parseJson } from "./json.js";
-import type { Workspace } from "./workspace.js";
+import { parseJson } from "./json.ts";
+import type { Workspace } from "./workspace.ts";
 
 /**
  * How the agent meets vibedgames. `shell` is Claude Code or Codex in a project

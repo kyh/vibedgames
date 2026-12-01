@@ -1,4 +1,4 @@
-import { isPlayables } from "./playables";
+import { isPlayables } from "./playables.ts";
 
 /**
  * True when this page was booted with `?offline` / `?offline=1`, or runs

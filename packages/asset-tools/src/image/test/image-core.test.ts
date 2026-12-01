@@ -7,11 +7,11 @@ import { deflateSync } from "node:zlib";
 
 import { z } from "zod";
 
-import { parseColor, toHex } from "../color.js";
-import { encodeGif } from "../gif.js";
-import { decodePng, encodePng, readPngSize } from "../png.js";
-import { Bitmap, readImageSize } from "../raster.js";
-import { must } from "../../../test/must.js";
+import { parseColor, toHex } from "../color.ts";
+import { encodeGif } from "../gif.ts";
+import { decodePng, encodePng, readPngSize } from "../png.ts";
+import { Bitmap, readImageSize } from "../raster.ts";
+import { must } from "../../../test/must.ts";
 
 const FIXTURES = path.join(import.meta.dirname, "../../../test/fixtures");
 

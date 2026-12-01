@@ -10,7 +10,7 @@
     "approve": "tsx src/index.ts approve",
     "clean": "rm -rf .turbo .cache node_modules .workspaces dist",
     "typecheck": "tsc --noEmit",
-    "build:npm": "tsx scripts/build.ts"
+    "build:npm": "node scripts/build.ts"
   },
   "dependencies": {
     "citty": "^0.2.2",
@@ -24,7 +24,6 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "esbuild": "^0.28.2",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   },
   "engines": {

@@ -1,7 +1,7 @@
-import { isCoarsePointer } from "./controls";
-import { isEmbedded, isPausable, pauseGame, watchPausable } from "./game";
-import { PAUSE_OVERLAY_Z } from "./pause-shell";
-import { sealPointerEvents } from "./pointer-seal";
+import { isCoarsePointer } from "./controls.ts";
+import { isEmbedded, isPausable, pauseGame, watchPausable } from "./game.ts";
+import { PAUSE_OVERLAY_Z } from "./pause-shell.ts";
+import { sealPointerEvents } from "./pointer-seal.ts";
 
 export interface TouchControlsOptions {
   /** Show the pause button. Default true; pass false for a game whose pause is

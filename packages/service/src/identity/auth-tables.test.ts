@@ -4,8 +4,8 @@ import { getColumns, is, Table } from "drizzle-orm";
 import * as drizzleSchema from "@repo/db/drizzle-schema-auth";
 import { getAuthTables } from "better-auth/db";
 
-import { startD1 } from "../d1.test-utils";
-import { createAuth } from "./auth";
+import { startD1 } from "../d1.test-utils.ts";
+import { createAuth } from "./auth.ts";
 
 const d1 = await startD1();
 

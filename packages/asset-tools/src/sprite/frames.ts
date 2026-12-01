@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { Bitmap } from "../image/raster.js";
+import { Bitmap } from "../image/raster.ts";
 
 const globToRegExp = (pattern: string) => {
   const escaped = pattern.replaceAll(/[.+^${}()|[\]\\]/gu, "\\$&");

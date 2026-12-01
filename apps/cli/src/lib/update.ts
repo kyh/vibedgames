@@ -2,10 +2,10 @@ import { parseJson } from "@repo/contract/json";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-import { getConfigDir } from "./config.js";
-import { resolveSetting } from "./settings.js";
-import { isJsonNumber, isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import { getConfigDir } from "./config.ts";
+import { resolveSetting } from "./settings.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
+import type { JsonValue } from "./types.ts";
 import path from "node:path";
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;

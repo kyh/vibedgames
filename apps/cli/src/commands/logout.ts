@@ -1,8 +1,8 @@
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { clearConfig, getConfig } from "../lib/config.js";
-import { revokeLogin } from "../lib/oauth.js";
+import { clearConfig, getConfig } from "../lib/config.ts";
+import { revokeLogin } from "../lib/oauth.ts";
 
 export const logoutCommand = defineCommand({
   meta: {

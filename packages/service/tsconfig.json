@@ -1,9 +1,8 @@
 {
-  "extends": "@kyh/tsconfig/base.json",
+  "extends": "@kyh/tsconfig/node.json",
   "compilerOptions": {
     "lib": ["ES2024"],
-    "types": ["node"],
-    "allowImportingTsExtensions": true
+    "types": ["node"]
   },
   "include": ["src", "scripts"],
   "exclude": ["node_modules"]

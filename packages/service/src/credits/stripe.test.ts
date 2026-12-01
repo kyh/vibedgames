@@ -2,9 +2,9 @@ import { runInOrder } from "@repo/contract/run-in-order";
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
 
-import { startD1 } from "../d1.test-utils";
-import type { PurchaseInput } from "./credit-ledger";
-import { handleStripeWebhook, purchasesEnabled, verifyStripeSignature } from "./stripe";
+import { startD1 } from "../d1.test-utils.ts";
+import type { PurchaseInput } from "./credit-ledger.ts";
+import { handleStripeWebhook, purchasesEnabled, verifyStripeSignature } from "./stripe.ts";
 
 const SECRET = "whsec_test";
 

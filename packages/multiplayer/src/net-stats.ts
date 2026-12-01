@@ -1,4 +1,4 @@
-import type { MultiplayerConnectionStatus } from "./types.js";
+import type { MultiplayerConnectionStatus } from "./types.ts";
 
 export interface NetStats {
   /** Remote-entity frames rendered: one per `Interpolator.sample()` with data. */

@@ -14,17 +14,17 @@ import {
   readApplicationId,
   setGradleVersion,
   setManifest,
-} from "../android-shell.js";
-import { auditBuild, remoteHosts } from "../audit.js";
-import type { BuildFile } from "../audit.js";
-import { readDistributeProject, writeDistributeFields } from "../config.js";
-import type { NativeConfig } from "../config.js";
-import { iosPlistEntries, setPlistEntries, setXcodeBuildSettings } from "../ios-shell.js";
-import { findPortal } from "../portals.js";
-import type { PortalLimits, PortalSdk } from "../portals.js";
-import { startPreview } from "../preview.js";
-import { withSdkScript } from "../sdk-script.js";
-import { makeCleanups, makeTmpDir } from "../../../../test/_helpers.js";
+} from "../android-shell.ts";
+import { auditBuild, remoteHosts } from "../audit.ts";
+import type { BuildFile } from "../audit.ts";
+import { readDistributeProject, writeDistributeFields } from "../config.ts";
+import type { NativeConfig } from "../config.ts";
+import { iosPlistEntries, setPlistEntries, setXcodeBuildSettings } from "../ios-shell.ts";
+import { findPortal } from "../portals.ts";
+import type { PortalLimits, PortalSdk } from "../portals.ts";
+import { startPreview } from "../preview.ts";
+import { withSdkScript } from "../sdk-script.ts";
+import { makeCleanups, makeTmpDir } from "../../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 
@@ -32,10 +32,8 @@ afterEach(drain);
 
 const CLI = fileURLToPath(new URL("../../../index.ts", import.meta.url));
 
-const TSX = import.meta.resolve("tsx");
-
 const vg = (cwd: string, ...args: string[]) => {
-  const res = spawnSync(process.execPath, ["--import", TSX, CLI, "distribute", ...args], {
+  const res = spawnSync(process.execPath, [CLI, "distribute", ...args], {
     cwd,
     encoding: "utf-8",
     env: { ...process.env, VG_NO_AUTO_UPDATE: "1" },
@@ -405,7 +403,7 @@ test("--preview packs, then serves the zip until stopped", async (t) => {
 
   const child = spawn(
     process.execPath,
-    ["--import", TSX, CLI, "distribute", "web", "--preview", "--port", String(port), "--json"],
+    [CLI, "distribute", "web", "--preview", "--port", String(port), "--json"],
     { cwd: root, env: { ...process.env, VG_NO_AUTO_UPDATE: "1" } },
   );
 

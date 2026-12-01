@@ -10,10 +10,10 @@ import {
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
-import type { DecisionProviderConfig } from "../orpc";
-import { startUpstream } from "../upstream.test-utils";
-import type { UpstreamReply } from "../upstream.test-utils";
-import { DEFAULT_BASE_URL, forwardDecision } from "./playtest-router";
+import type { DecisionProviderConfig } from "../orpc.ts";
+import { startUpstream } from "../upstream.test-utils.ts";
+import type { UpstreamReply } from "../upstream.test-utils.ts";
+import { DEFAULT_BASE_URL, forwardDecision } from "./playtest-router.ts";
 
 const answer = {
   answers: { move: { choice: "left", confidence: 0.7, type: "choice" } },

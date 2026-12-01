@@ -1,5 +1,5 @@
-import { readImageSize } from "../image/raster.js";
-import { walkFiles } from "./paths.js";
+import { readImageSize } from "../image/raster.ts";
+import { walkFiles } from "./paths.ts";
 
 /** One PNG's dimensions, as reported by `vg asset sizes`. */
 export interface SizeRow {

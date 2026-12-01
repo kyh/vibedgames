@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Diagnostics, PlaytestTarget } from "../src/index.js";
+import type { Diagnostics, PlaytestTarget } from "../src/index.ts";
 import {
   definePlaytest,
   isPlaytestRequested,
@@ -11,7 +11,7 @@ import {
   publishDiagnostics,
   publishPlaytest,
   publishTestHooks,
-} from "../src/index.js";
+} from "../src/index.ts";
 
 interface PongDiagnostics extends Diagnostics {
   ball: { x: number };

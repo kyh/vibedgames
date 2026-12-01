@@ -5,10 +5,10 @@ import { after, before, describe, test } from "node:test";
 
 import { z } from "zod";
 
-import { exampleOf, jsonObject, parseJson } from "../src/json.js";
-import type { Json } from "../src/json.js";
-import { startMockMcp } from "../src/mock-mcp.js";
-import type { MockMcp } from "../src/mock-mcp.js";
+import { exampleOf, jsonObject, parseJson } from "../src/json.ts";
+import type { Json } from "../src/json.ts";
+import { startMockMcp } from "../src/mock-mcp.ts";
+import type { MockMcp } from "../src/mock-mcp.ts";
 
 const deploySchema = {
   properties: {

@@ -16,10 +16,10 @@ const cancels = mock.method(window, "cancelAnimationFrame");
 const lastFrameCancelled = () =>
   cancels.mock.calls.at(-1)?.arguments[0] === frames.mock.calls.at(-1)?.result;
 
-const { createPauseShell } = await import("./pause-shell");
+const { createPauseShell } = await import("./pause-shell.ts");
 
 const { isPausable, notifyGameStarted, pauseGame, resumeGame, setPauseHandlers } =
-  await import("./game");
+  await import("./game.ts");
 
 const render = (root: HTMLElement) => {
   root.append(document.createElement("p"));

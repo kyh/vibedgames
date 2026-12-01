@@ -2,9 +2,9 @@ import { parseJson } from "@repo/contract/json";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { SLUG_RE, findProjectRoot, projectConfigPath } from "../config-file.js";
-import { isJsonNumber, isJsonObject, isJsonString } from "../types.js";
-import type { JsonObject, JsonValue } from "../types.js";
+import { SLUG_RE, findProjectRoot, projectConfigPath } from "../config-file.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "../types.ts";
+import type { JsonObject, JsonValue } from "../types.ts";
 
 const ORIENTATIONS = ["any", "portrait", "landscape"] as const;
 

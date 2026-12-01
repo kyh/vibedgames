@@ -4,7 +4,7 @@ import { inflateSync } from "node:zlib";
 
 import type { Browser, BrowserType, Page } from "playwright";
 
-import { loadProjectChromium } from "./project-playwright.js";
+import { loadProjectChromium } from "./project-playwright.ts";
 
 type Tier = "desktop" | "mobile";
 

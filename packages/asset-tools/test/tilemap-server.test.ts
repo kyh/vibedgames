@@ -8,8 +8,8 @@ import { after, before, test } from "node:test";
 
 import { z } from "zod";
 
-import { Bitmap } from "../src/image/raster.js";
-import { createTilemapEditor, isInside } from "../src/asset/tilemap-server.js";
+import { Bitmap } from "../src/image/raster.ts";
+import { createTilemapEditor, isInside } from "../src/asset/tilemap-server.ts";
 
 const writeFixture = (root: string) => {
   const tileW = 8;

@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { PACKAGE_ROOT } from "./package-root.js";
+import { PACKAGE_ROOT } from "./package-root.ts";
 
 /**
  * The engine templates `vg new` scaffolds from. They ship inside the CLI

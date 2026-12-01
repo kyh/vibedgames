@@ -6,9 +6,9 @@ import {
   expandGameFlag,
   resolveGameUrl,
   withScopedSession,
-} from "../src/commands/playtest.js";
-import { SLUG_RE } from "../src/lib/config-file.js";
-import { makeCleanups, stubEnv } from "./_helpers.js";
+} from "../src/commands/playtest.ts";
+import { SLUG_RE } from "../src/lib/config-file.ts";
+import { makeCleanups, stubEnv } from "./_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

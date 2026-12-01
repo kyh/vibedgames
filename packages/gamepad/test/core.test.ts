@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { VirtualGamepad } from "../src/core.js";
+import { VirtualGamepad } from "../src/core.ts";
 
 const CLUSTER_LEFT = 480;
 const CLUSTER_TOP = 170;

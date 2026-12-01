@@ -1,4 +1,4 @@
-import type { NativeConfig, Orientation } from "./config.js";
+import type { NativeConfig, Orientation } from "./config.ts";
 
 /**
  * The edits that turn Capacitor's stock iOS project into this game's, as text

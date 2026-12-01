@@ -3,9 +3,9 @@ import { afterEach, test } from "node:test";
 
 import { CLI_OAUTH_CLIENT_ID } from "@repo/contract/cli";
 
-import { getConfig, saveConfig } from "../config.js";
-import { getAccessToken, needsRefresh } from "../oauth.js";
-import { makeCleanups, makeTestServer, makeTmpDir, stubEnv } from "../../../test/_helpers.js";
+import { getConfig, saveConfig } from "../config.ts";
+import { getAccessToken, needsRefresh } from "../oauth.ts";
+import { makeCleanups, makeTestServer, makeTmpDir, stubEnv } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

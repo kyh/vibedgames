@@ -5,23 +5,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, test } from "node:test";
 
-import { makeCleanups, makeTmpDir } from "./_helpers.js";
-import type { JsonValue } from "../src/lib/types.js";
+import { makeCleanups, makeTmpDir } from "./_helpers.ts";
+import type { JsonValue } from "../src/lib/types.ts";
 
 const CLI = fileURLToPath(new URL("../src/index.ts", import.meta.url));
 
 const HARNESS_FAILURE = 2;
 
 const run = (args: string[]) => {
-  const res = spawnSync(
-    process.execPath,
-    ["--import", "tsx", CLI, "check", "scripted-playtest", ...args],
-    {
-      encoding: "utf-8",
-      env: { ...process.env, CI: "1", PATH: "" },
-      timeout: 30_000,
-    },
-  );
+  const res = spawnSync(process.execPath, [CLI, "check", "scripted-playtest", ...args], {
+    encoding: "utf-8",
+    env: { ...process.env, CI: "1", PATH: "" },
+    timeout: 30_000,
+  });
 
   return { output: (res.stderr ?? "") + (res.stdout ?? ""), status: res.status ?? -1 };
 };

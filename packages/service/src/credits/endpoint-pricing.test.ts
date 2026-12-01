@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
 
-import type { PlatformAnswer } from "./endpoint-pricing";
-import { getEndpointPricing } from "./endpoint-pricing";
+import type { PlatformAnswer } from "./endpoint-pricing.ts";
+import { getEndpointPricing } from "./endpoint-pricing.ts";
 
 type Answer = () => Promise<PlatformAnswer>;
 

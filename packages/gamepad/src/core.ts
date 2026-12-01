@@ -6,7 +6,7 @@ import type {
   StickState,
   VirtualGamepadOptions,
   Viewport,
-} from "./types.js";
+} from "./types.ts";
 
 const ZERO_INSET: Inset = { bottom: 0, left: 0, right: 0, top: 0 };
 

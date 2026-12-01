@@ -3,7 +3,7 @@ import { after, afterEach, before, describe, test } from "node:test";
 import { http } from "msw";
 import { setupServer } from "msw/node";
 
-import { fetchClientMetadataResource } from "./cimd-fetch";
+import { fetchClientMetadataResource } from "./cimd-fetch.ts";
 
 const network = setupServer();
 const seen: { redirect: string; url: string }[] = [];

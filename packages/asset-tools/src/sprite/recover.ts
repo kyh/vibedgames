@@ -1,4 +1,4 @@
-import { Bitmap } from "../image/raster.js";
+import { Bitmap } from "../image/raster.ts";
 
 interface Component {
   area: number;

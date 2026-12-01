@@ -4,7 +4,7 @@ export {
   controlHints,
   isCoarsePointer,
   watchControlContext,
-} from "./controls";
+} from "./controls.ts";
 
 export type {
   ControlContext,
@@ -12,7 +12,7 @@ export type {
   ControlGroup,
   ControlMethod,
   ControlsManifest,
-} from "./controls";
+} from "./controls.ts";
 
 export {
   isEmbedded,
@@ -22,13 +22,13 @@ export {
   resumeGame,
   setPauseHandlers,
   watchPausable,
-} from "./game";
+} from "./game.ts";
 
-export type { PauseHandlers } from "./game";
+export type { PauseHandlers } from "./game.ts";
 
-export { isOfflineRequested } from "./offline";
+export { isOfflineRequested } from "./offline.ts";
 
-export { createPauseOverlay } from "./overlay";
+export { createPauseOverlay } from "./overlay.ts";
 
 export {
   isPlayables,
@@ -37,24 +37,24 @@ export {
   markGameReady,
   playablesAudio,
   watchSystemPause,
-} from "./playables";
+} from "./playables.ts";
 
-export type { PlayablesAudio } from "./playables";
+export type { PlayablesAudio } from "./playables.ts";
 
-export type { ControlHint, HelpSection, PauseOverlay, PauseOverlayOptions } from "./overlay";
+export type { ControlHint, HelpSection, PauseOverlay, PauseOverlayOptions } from "./overlay.ts";
 
-export { PAUSE_OVERLAY_Z, createPauseShell, resumeOnPadPress } from "./pause-shell";
+export { PAUSE_OVERLAY_Z, createPauseShell, resumeOnPadPress } from "./pause-shell.ts";
 
-export type { MuteAccessor, PauseShell, PauseShellOptions } from "./pause-shell";
+export type { MuteAccessor, PauseShell, PauseShellOptions } from "./pause-shell.ts";
 
-export { sealPointerEvents } from "./pointer-seal";
+export { sealPointerEvents } from "./pointer-seal.ts";
 
-export type { PointerSealOptions } from "./pointer-seal";
+export type { PointerSealOptions } from "./pointer-seal.ts";
 
-export { createTouchControls } from "./touch-controls";
+export { createTouchControls } from "./touch-controls.ts";
 
-export type { TouchControls, TouchControlsOptions } from "./touch-controls";
+export type { TouchControls, TouchControlsOptions } from "./touch-controls.ts";
 
-export { describeGpu, probeWebGL, showWebGLVeil, webglFailureMessage } from "./webgl";
+export { describeGpu, probeWebGL, showWebGLVeil, webglFailureMessage } from "./webgl.ts";
 
-export type { WebGLProbe } from "./webgl";
+export type { WebGLProbe } from "./webgl.ts";

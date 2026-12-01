@@ -1,4 +1,4 @@
-import type { NativeConfig, Orientation } from "./config.js";
+import type { NativeConfig, Orientation } from "./config.ts";
 
 const MANAGED_START = "<!-- vg:distribute -->";
 const MANAGED_END = "<!-- /vg:distribute -->";

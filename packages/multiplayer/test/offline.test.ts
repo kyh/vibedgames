@@ -4,9 +4,9 @@ import { once } from "node:events";
 
 import { WebSocketServer } from "ws";
 
-import { MultiplayerClient } from "../src/client.js";
-import { OFFLINE_PLAYER_ID } from "../src/types.js";
-import type { FrameClock, JsonValue } from "../src/types.js";
+import { MultiplayerClient } from "../src/client.ts";
+import { OFFLINE_PLAYER_ID } from "../src/types.ts";
+import type { FrameClock, JsonValue } from "../src/types.ts";
 
 const UNREACHABLE = "http://127.0.0.1:9";
 

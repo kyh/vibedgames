@@ -1,7 +1,7 @@
 import { APIError } from "better-auth/api";
 import { ORPCError } from "@orpc/server";
 
-import { os, rejectApiKey, requireSession } from "../orpc";
+import { os, rejectApiKey, requireSession } from "../orpc.ts";
 
 const DAY_SECONDS = 24 * 60 * 60;
 

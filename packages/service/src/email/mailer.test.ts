@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { consoleMailer, EMAIL_FROM, mailerOf, resendMailer } from "./mailer";
-import { confirmEmailCode, signInCodeEmail } from "./templates";
+import { consoleMailer, EMAIL_FROM, mailerOf, resendMailer } from "./mailer.ts";
+import { confirmEmailCode, signInCodeEmail } from "./templates.ts";
 
 const recorder = (response: Response) => {
   const calls: Request[] = [];

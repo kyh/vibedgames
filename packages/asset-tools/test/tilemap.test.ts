@@ -15,10 +15,10 @@ import {
   tileCount,
   tileIdFromColRow,
   tilesetMetaFromManifest,
-} from "../src/asset/tilemap.js";
-import { drawDigits, drawLine, fillRect, strokeRect } from "../src/image/draw.js";
-import { Bitmap } from "../src/image/raster.js";
-import { must } from "./must.js";
+} from "../src/asset/tilemap.ts";
+import { drawDigits, drawLine, fillRect, strokeRect } from "../src/image/draw.ts";
+import { Bitmap } from "../src/image/raster.ts";
+import { must } from "./must.ts";
 
 const TILE = 16;
 const COLS = 5;

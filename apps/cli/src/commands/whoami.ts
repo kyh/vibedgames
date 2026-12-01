@@ -1,10 +1,10 @@
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { authErrorCode, createClient } from "../lib/api.js";
-import { getToken } from "../lib/config.js";
-import { outputArgs, writeStructured } from "../lib/output.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
+import { authErrorCode, createClient } from "../lib/api.ts";
+import { getToken } from "../lib/config.ts";
+import { outputArgs, writeStructured } from "../lib/output.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const whoamiArgs = { ...outputArgs } as const;
 

@@ -2,8 +2,8 @@ import type { JsonValue } from "@repo/contract/json";
 import { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 import { ORPCError } from "@orpc/server";
 
-import type { ORPCContext } from "../orpc";
-import { os, requireSession } from "../orpc";
+import type { ORPCContext } from "../orpc.ts";
+import { os, requireSession } from "../orpc.ts";
 
 type ModelInput = Record<string, JsonValue>;
 

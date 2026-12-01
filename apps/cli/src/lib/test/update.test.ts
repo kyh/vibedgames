@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import { fetchLatestVersion, isNewerVersion } from "../update.js";
-import { makeCleanups, makeTestServer } from "../../../test/_helpers.js";
+import { fetchLatestVersion, isNewerVersion } from "../update.ts";
+import { makeCleanups, makeTestServer } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

@@ -3,10 +3,10 @@ import { z } from "zod";
 import { after, beforeEach, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
 
-import { startUpstream } from "../upstream.test-utils";
-import type { UpstreamReply } from "../upstream.test-utils";
-import { handlePlaytestDecide } from "./decide-handler";
-import { mintPlaytestToken } from "./session-token";
+import { startUpstream } from "../upstream.test-utils.ts";
+import type { UpstreamReply } from "../upstream.test-utils.ts";
+import { handlePlaytestDecide } from "./decide-handler.ts";
+import { mintPlaytestToken } from "./session-token.ts";
 
 const answer: JsonValue = { answers: { move: { choice: "left", type: "choice" } }, usage: {} };
 

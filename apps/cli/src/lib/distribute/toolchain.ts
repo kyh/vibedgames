@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { run } from "../run.js";
-import type { Platform } from "./native-shell.js";
+import { run } from "../run.ts";
+import type { Platform } from "./native-shell.ts";
 
 /** What this machine still lacks to build a platform's shell, each with its fix. */
 export type Toolchain = { ready: true } | { ready: false; missing: string[] };

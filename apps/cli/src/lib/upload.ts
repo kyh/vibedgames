@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import type { ManifestFile } from "./manifest.js";
+import type { ManifestFile } from "./manifest.ts";
 
 export interface UploadTarget {
   path: string;

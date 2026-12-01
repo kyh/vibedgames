@@ -2,7 +2,7 @@ import { runInOrder } from "@repo/contract/run-in-order";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PLAYTEST_TOKEN_TTL_MS, mintPlaytestToken, verifyPlaytestToken } from "./session-token";
+import { PLAYTEST_TOKEN_TTL_MS, mintPlaytestToken, verifyPlaytestToken } from "./session-token.ts";
 
 const SECRET = "test-secret-0123456789";
 

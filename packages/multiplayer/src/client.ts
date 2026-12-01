@@ -1,8 +1,8 @@
 import { PartySocket } from "partysocket";
 
-import { trackClient } from "./net-stats.js";
-import { applyPatch, cloneJson, clonePatch, diffState, readPatch } from "./patch.js";
-import { ServerClock } from "./server-clock.js";
+import { trackClient } from "./net-stats.ts";
+import { applyPatch, cloneJson, clonePatch, diffState, readPatch } from "./patch.ts";
+import { ServerClock } from "./server-clock.ts";
 import type {
   ClaimMap,
   ClientMessage,
@@ -19,7 +19,7 @@ import type {
   SendEventOptions,
   ServerMessage,
   TickSync,
-} from "./types.js";
+} from "./types.ts";
 import {
   HEARTBEAT_INTERVAL_MS,
   MAX_INPUT_BYTES,
@@ -30,9 +30,9 @@ import {
   ROOM_CAP_QUERY_PARAM,
   ROOM_RULES_QUERY_PARAM,
   TIME_PROBE_INTERVAL_MS,
-} from "./types.js";
-import type { MultiplayerSchemas, SchemaViolation } from "./validation.js";
-import { MAX_MESSAGE_BYTES, parseJson } from "./validation.js";
+} from "./types.ts";
+import type { MultiplayerSchemas, SchemaViolation } from "./validation.ts";
+import { MAX_MESSAGE_BYTES, parseJson } from "./validation.ts";
 
 const SERVER_MESSAGE_TYPES = {
   claim: true,

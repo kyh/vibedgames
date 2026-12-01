@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import type { JsonObject, JsonValue } from "@repo/asset-tools";
 import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "@repo/asset-tools";
-import type { Pointer, Sample } from "./scripted-harness.js";
+import type { Pointer, Sample } from "./scripted-harness.ts";
 import {
   MOVEMENT_CODES,
   TRACK_BEGIN,
@@ -23,7 +23,7 @@ import {
   setProgramName,
   sleep,
   validatePointer,
-} from "./scripted-harness.js";
+} from "./scripted-harness.ts";
 
 setProgramName("vg check scripted-playtest");
 

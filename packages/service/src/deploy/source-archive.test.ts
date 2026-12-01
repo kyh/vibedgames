@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 
-import { sourceArchive } from "./source-archive";
+import { sourceArchive } from "./source-archive.ts";
 
 const bytes = (text: string) => new Uint8Array(new TextEncoder().encode(text));
 

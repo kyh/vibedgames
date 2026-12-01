@@ -25,7 +25,6 @@
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
     "playwright-core": "^1.65.1",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

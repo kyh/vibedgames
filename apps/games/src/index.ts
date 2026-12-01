@@ -1,17 +1,17 @@
 import { createDb } from "@repo/db/drizzle-client";
 import type { Db } from "@repo/db/drizzle-client";
 
-import { assetCacheKey } from "./cache-key";
+import { assetCacheKey } from "./cache-key.ts";
 
-import { contentTypeForPath } from "./content-type";
-import { injectFreshness, VERSION_PATH, versionResponse } from "./freshness";
+import { contentTypeForPath } from "./content-type.ts";
+import { injectFreshness, VERSION_PATH, versionResponse } from "./freshness.ts";
 import {
   extractDescription,
   extractTitle,
   hasOwnShareMeta,
   injectShareMeta,
   OG_IMAGE_CANDIDATES,
-} from "./share-meta";
+} from "./share-meta.ts";
 
 const COMPRESSIBLE_TYPES = new Set(["model/gltf-binary", "model/gltf+json", "application/wasm"]);
 

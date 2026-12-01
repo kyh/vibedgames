@@ -1,4 +1,4 @@
-import type { Inset, VisibilityPolicy } from "./types.js";
+import type { Inset, VisibilityPolicy } from "./types.ts";
 
 const ZERO: Inset = { bottom: 0, left: 0, right: 0, top: 0 };
 

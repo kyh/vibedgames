@@ -11,19 +11,19 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { run } from "../run.js";
-import type { RunResult } from "../run.js";
-import { isJsonObject } from "../types.js";
-import type { JsonObject, JsonValue } from "../types.js";
+import { run } from "../run.ts";
+import type { RunResult } from "../run.ts";
+import { isJsonObject } from "../types.ts";
+import type { JsonObject, JsonValue } from "../types.ts";
 import {
   mainActivitySource,
   readApplicationId,
   setGradleVersion,
   setManifest,
-} from "./android-shell.js";
-import type { DistributeProject, NativeConfig } from "./config.js";
-import { iosPlistEntries, setPlistEntries, setXcodeBuildSettings } from "./ios-shell.js";
-import { readPngSize } from "./png.js";
+} from "./android-shell.ts";
+import type { DistributeProject, NativeConfig } from "./config.ts";
+import { iosPlistEntries, setPlistEntries, setXcodeBuildSettings } from "./ios-shell.ts";
+import { readPngSize } from "./png.ts";
 
 export const PLATFORMS = ["ios", "android"] as const;
 
