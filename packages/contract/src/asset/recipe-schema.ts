@@ -469,7 +469,7 @@ export const RECIPES = {
     capSeconds: 120,
     image: "tools",
     input: textureCompressInput,
-    tools: ["gltf-transform", "ktx"],
+    tools: ["gltf-transform"],
   },
   "trailer-render": {
     description:

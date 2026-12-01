@@ -1,13 +1,29 @@
-import { copyFileSync, linkSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, linkSync, lstatSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
 import type { RecipeContext } from "../recipe";
+import { MAX_CAPTURE } from "../exec";
 import { ensureDir, insideDir, maybe, need, one, RecipeError } from "../recipe";
 import { probe } from "./probe";
 
 const FRAME = /\.(?:png|jpe?g)$/iu;
+
+const refuseSpecialFiles = (dir: string, sub = "") => {
+  for (const name of readdirSync(path.join(dir, sub))) {
+    const rel = path.join(sub, name);
+    const info = lstatSync(path.join(dir, rel));
+
+    if (info.isDirectory()) {
+      refuseSpecialFiles(dir, rel);
+    } else if (!info.isFile() || info.nlink !== 1) {
+      throw new RecipeError(
+        `frames_url holds ${rel}, which is not a plain file; send only frames.`,
+      );
+    }
+  }
+};
 
 const unpack = async (ctx: RecipeContext<unknown>, source: string) => {
   if (statSync(source).isDirectory()) {
@@ -17,7 +33,10 @@ const unpack = async (ctx: RecipeContext<unknown>, source: string) => {
   const tar = need(ctx.tools.tar, "tar");
   const dir = ensureDir(path.join(ctx.work, "frames"));
   const names = await ctx.run(tar, ["-tf", source]);
-  const kinds = await ctx.run(tar, ["-tvf", source]);
+
+  if (names.stdout.length >= MAX_CAPTURE) {
+    throw new RecipeError("frames_url lists too many entries to check.");
+  }
 
   for (const name of names.stdout.split("\n").map((line) => line.replace(/\/+$/u, ""))) {
     if (name !== "" && name !== ".") {
@@ -25,11 +44,8 @@ const unpack = async (ctx: RecipeContext<unknown>, source: string) => {
     }
   }
 
-  if (kinds.stdout.split("\n").some((line) => /^[lh]/u.test(line))) {
-    throw new RecipeError("frames_url holds a link; send plain frame files.");
-  }
-
   await ctx.run(tar, ["-xf", source, "-C", dir]);
+  refuseSpecialFiles(dir);
 
   return dir;
 };

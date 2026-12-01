@@ -164,8 +164,13 @@ const fail = (message: string) => {
   process.exit(1);
 };
 
-const pickWhere = (name: RecipeName, where: Where, tools: Tools) => {
-  const needs = RECIPES[name].tools;
+const toolsFor: (name: RecipeName, argv: string[]) => readonly RecipeTool[] = (name, argv) =>
+  name === "texture-compress" && flagOf(argv, "format")?.value === "ktx2"
+    ? [...RECIPES[name].tools, "ktx"]
+    : RECIPES[name].tools;
+
+const pickWhere = (name: RecipeName, argv: string[], where: Where, tools: Tools) => {
+  const needs = toolsFor(name, argv);
   const installed = hasTools(tools, needs);
 
   if (where === "local" && !installed) {
@@ -322,7 +327,7 @@ const recipeCommand = (name: RecipeName) => {
 
       try {
         const argv = await packFolders(name, rawArgs, tools);
-        const chosen = pickWhere(name, where, tools);
+        const chosen = pickWhere(name, argv, where, tools);
 
         const report =
           chosen === "local"

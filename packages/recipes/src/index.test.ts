@@ -177,27 +177,33 @@ describe("recipes on local ffmpeg", { skip }, () => {
     assert.equal(outputs[0]?.name, "video.mp4");
   });
 
-  test("frames-to-video unpacks a tarball of frames and refuses one that climbs out", async () => {
-    const tar = tools.tar ?? "tar";
-    await exec(tar, ["-cf", at("frames.tar"), "-C", at("frames"), "."]);
+  test(
+    "frames-to-video unpacks a tarball of frames and refuses one that climbs out",
+    {
+      skip: tools.tar === undefined ? "tar is not installed" : false,
+    },
+    async () => {
+      const tar = tools.tar ?? "tar";
+      await exec(tar, ["-cf", at("frames.tar"), "-C", at("frames"), "."]);
 
-    const { result } = await runRecipe("frames-to-video", {
-      files: { frames_url: at("frames.tar") },
-      params: { fps: 10 },
-      tools,
-    });
+      const { result } = await runRecipe("frames-to-video", {
+        files: { frames_url: at("frames.tar") },
+        params: { fps: 10 },
+        tools,
+      });
 
-    assert.equal(z.object({ frames: z.number() }).parse(result).frames, 10);
+      assert.equal(z.object({ frames: z.number() }).parse(result).frames, 10);
 
-    mkdirSync(at("climb/inner"), { recursive: true });
-    writeFileSync(at("climb/escape.png"), "");
-    await exec(tar, ["-cPf", at("climb.tar"), "-C", at("climb/inner"), "../escape.png"]);
+      mkdirSync(at("climb/inner"), { recursive: true });
+      writeFileSync(at("climb/escape.png"), "");
+      await exec(tar, ["-cPf", at("climb.tar"), "-C", at("climb/inner"), "../escape.png"]);
 
-    await assert.rejects(
-      runRecipe("frames-to-video", { files: { frames_url: at("climb.tar") }, params: {}, tools }),
-      /not a path inside/u,
-    );
-  });
+      await assert.rejects(
+        runRecipe("frames-to-video", { files: { frames_url: at("climb.tar") }, params: {}, tools }),
+        /not a path inside/u,
+      );
+    },
+  );
 
   test("video-to-sheet tiles sampled frames", async () => {
     const { result } = await runRecipe("video-to-sheet", {

@@ -188,7 +188,7 @@ export const insideDir = (dir: string, rel: string) => {
   const target = path.resolve(dir, rel);
   const back = path.relative(dir, target);
 
-  if (back === "" || back.startsWith("..") || path.isAbsolute(back)) {
+  if (back === "" || back === ".." || back.startsWith(`..${path.sep}`) || path.isAbsolute(back)) {
     throw new RecipeError(`${rel} is not a path inside the run folder.`);
   }
 

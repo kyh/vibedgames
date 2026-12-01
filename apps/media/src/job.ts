@@ -218,8 +218,6 @@ export class RecipeJob extends Container {
     } finally {
       clearTimeout(timer);
     }
-
-    await Promise.allSettled([work]);
   }
 
   private async execute(recipe: RecipeName, body: StartBody) {
