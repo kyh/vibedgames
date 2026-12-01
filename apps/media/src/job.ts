@@ -39,11 +39,16 @@ const EXT = /\.(?<ext>[a-z0-9]{1,8})$/iu;
 
 const TYPE_EXT = {
   "application/x-tar": "tar",
+  "audio/mp4": "m4a",
   "audio/mpeg": "mp3",
   "audio/ogg": "ogg",
   "audio/wav": "wav",
+  "audio/wave": "wav",
+  "audio/x-wav": "wav",
   "image/jpeg": "jpg",
   "image/png": "png",
+  "image/webp": "webp",
+  "model/gltf+json": "gltf",
   "model/gltf-binary": "glb",
   "video/mp4": "mp4",
   "video/webm": "webm",
@@ -56,7 +61,85 @@ const extensionOf = (url: string, contentType: string | null) => {
   const type = (contentType ?? "").split(";")[0]?.trim() ?? "";
   const fromType = EXT_BY_TYPE.get(type) ?? null;
 
-  return fromPath ?? fromType ?? "bin";
+  return fromPath ?? fromType;
+};
+
+const ascii = (bytes: Uint8Array, from: number, to: number) =>
+  String.fromCodePoint(...bytes.subarray(from, to));
+
+const sniffExtension = (head: Uint8Array) => {
+  const magic = [
+    ["glb", ascii(head, 0, 4) === "glTF"],
+    ["fbx", ascii(head, 0, 18) === "Kaydara FBX Binary"],
+    ["png", ascii(head, 1, 4) === "PNG"],
+    ["jpg", head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff],
+    ["webp", ascii(head, 0, 4) === "RIFF" && ascii(head, 8, 12) === "WEBP"],
+    ["wav", ascii(head, 0, 4) === "RIFF" && ascii(head, 8, 12) === "WAVE"],
+    ["ogg", ascii(head, 0, 4) === "OggS"],
+    ["mp3", ascii(head, 0, 3) === "ID3" || (head[0] === 0xff && (head[1] ?? 0) >= 0xe0)],
+    ["mp4", ascii(head, 4, 8) === "ftyp"],
+    ["webm", head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3],
+    ["gltf", ascii(head, 0, 1) === "{"],
+  ] as const;
+
+  return magic.find(([, hit]) => hit)?.[0] ?? "bin";
+};
+
+const toBytes = (read: ReadableStreamReadResult<unknown>) => {
+  if (read.value instanceof Uint8Array) {
+    return read.value;
+  }
+
+  return read.value instanceof ArrayBuffer ? new Uint8Array(read.value) : new Uint8Array();
+};
+
+const peek = async (body: ReadableStream<unknown>) => {
+  const reader = body.getReader();
+  const first = await reader.read();
+  const head = toBytes(first);
+
+  const stream = new ReadableStream<Uint8Array>({
+    cancel: async (reason) => {
+      await reader.cancel(reason);
+    },
+    pull: async (controller) => {
+      const next = await reader.read();
+
+      if (next.done) {
+        controller.close();
+      } else {
+        controller.enqueue(toBytes(next));
+      }
+    },
+    start: (controller) => {
+      if (first.done) {
+        controller.close();
+      } else {
+        controller.enqueue(head);
+      }
+    },
+  });
+
+  return { head, stream };
+};
+
+const withinCap = async (cap: number, work: Promise<void>) => {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  // oxlint-disable-next-line promise/avoid-new -- the cap is a timer, which has no promise form here
+  const overrun = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new JobFailureError(`The job passed its ${cap} s cap and was stopped.`));
+    }, cap * 1000);
+  });
+
+  work.catch(() => null);
+
+  try {
+    await Promise.race([work, overrun]);
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 const json = (body: JobState | { error: string }, status = 200) => Response.json(body, { status });
@@ -199,20 +282,16 @@ export class RecipeJob extends Container {
   }
 
   private async runJob(recipe: RecipeName, body: StartBody) {
-    const cap = RECIPES[recipe].capSeconds;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    // oxlint-disable-next-line promise/avoid-new -- the cap is a timer, which has no promise form here
-    const overrun = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        reject(new JobFailureError(`The job passed its ${cap} s cap and was stopped.`));
-      }, cap * 1000);
-    });
-
-    const work = this.execute(recipe, body);
-
     try {
-      await Promise.race([work, overrun]);
+      if (body.decide !== undefined) {
+        await this.setOutboundByHost(new URL(CLOUD_DECIDE_URL).hostname, "decide", body.decide);
+      }
+
+      await this.startAndWaitForPorts();
+      await this.update({ status: "running" });
+      const files = await this.stageAll(body.files);
+
+      await withinCap(RECIPES[recipe].capSeconds, this.execute(recipe, files, body.params));
     } catch (error) {
       await this.update({
         endedAt: Date.now(),
@@ -220,22 +299,14 @@ export class RecipeJob extends Container {
         status: "failed",
       });
       await this.destroy();
-    } finally {
-      clearTimeout(timer);
     }
   }
 
-  private async execute(recipe: RecipeName, body: StartBody) {
-    if (body.decide !== undefined) {
-      await this.setOutboundByHost(new URL(CLOUD_DECIDE_URL).hostname, "decide", body.decide);
-    }
-
-    await this.startAndWaitForPorts();
-    await this.update({ status: "running" });
+  private async stageAll(list: StartBody["files"]) {
     const singles: Record<string, string> = {};
     const lists: Record<string, string[]> = {};
 
-    const staged = await runInOrder(body.files, async (file, index) => ({
+    const staged = await runInOrder(list, async (file, index) => ({
       file,
       name: await this.stage(file, index),
     }));
@@ -248,10 +319,22 @@ export class RecipeJob extends Container {
       }
     }
 
-    const files = { ...singles, ...lists };
+    return { ...singles, ...lists };
+  }
 
+  private async stillRunning() {
+    const now = await this.load();
+
+    return now !== null && !recipeJobEnded(now);
+  }
+
+  private async execute(
+    recipe: RecipeName,
+    files: Record<string, string | string[]>,
+    params: StartBody["params"],
+  ) {
     const res = await this.containerFetch("http://container/run", {
-      body: JSON.stringify({ files, params: body.params, recipe }),
+      body: JSON.stringify({ files, params, recipe }),
       headers: { "content-type": "application/json" },
       method: "POST",
     });
@@ -261,15 +344,20 @@ export class RecipeJob extends Container {
     }
 
     const answer = runAnswer.parse(await res.json());
-    const now = await this.load();
 
-    if (!now || recipeJobEnded(now)) {
+    if (!(await this.stillRunning())) {
       return;
     }
 
     await runInOrder(answer.outputs, async (file) => {
       await this.keepOutput(file);
     });
+
+    if (!(await this.stillRunning())) {
+      await this.dropOutputs();
+
+      return;
+    }
 
     await this.update({
       endedAt: Date.now(),
@@ -297,10 +385,12 @@ export class RecipeJob extends Container {
       throw new JobFailureError(`${file.field}: fetching ${file.url} failed (${res.status}).`);
     }
 
-    const name = `${file.field}-${index}.${extensionOf(res.url || file.url, res.headers.get("content-type"))}`;
+    const known = extensionOf(res.url || file.url, res.headers.get("content-type"));
+    const { head, stream } = await peek(res.body);
+    const name = `${file.field}-${index}.${known ?? sniffExtension(head)}`;
 
     const put = await this.containerFetch(`http://container/in/${encodeURIComponent(name)}`, {
-      body: res.body,
+      body: stream,
       method: "PUT",
     });
 
