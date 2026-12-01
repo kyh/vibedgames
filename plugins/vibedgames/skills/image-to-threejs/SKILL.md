@@ -1,19 +1,18 @@
 ---
 name: image-to-threejs
-description: "Turn a reference image into a rigged, procedural Three.js prop as TypeScript code (hinges, sockets, colliders) for props that must animate or come apart. Needs uv + Python 3.12."
+description: "Turn a reference image into a rigged, procedural Three.js prop as TypeScript code (hinges, sockets, colliders) for props that must animate or come apart. Needs uv."
 metadata:
   short-description: "Reference image -> component spec -> procedural Three.js factory with pivots + sockets."
 ---
 
 # Image to Three.js
 
-> **Prerequisites — read before starting.** The generator is an external
-> Python program. With `uv` (or Python 3.10+) and a one-time `git clone` (see
-> [Setup](#setup)) it runs on this machine. Without them, every `run` step
-> below runs hosted through `vg asset image-to-threejs` instead (see
-> [No Python here](#no-python-here)); only `render_model.py` and
-> `align_framing.py`, which drive this project's own Vite and browser, need
-> Python locally.
+> **Prerequisites — read before starting.** This skill is not Node-only. Its
+> pipeline is `vg asset rebuild-object`, which runs Python through `uv`, so it
+> needs `uv` on the machine (it fetches Python 3.12 itself). Every other
+> asset-pipeline skill runs on `node` alone; this one does not. If `uv` is not
+> available and cannot be installed, stop here and pick a different approach
+> rather than starting the pipeline — the wall arrives several steps in.
 
 Rebuild an object as **procedural Three.js code** driven by one generated
 reference image. The output is a TypeScript factory — primitives, procedural
@@ -43,69 +42,24 @@ model and clone, or move to `InstancedMesh`.
 
 ## Setup
 
-Upstream generator (Apache-2.0, Python 3.10+, stdlib only):
-
-```bash
-git clone https://github.com/img2threejs/img2threejs.git ~/.local/share/img2threejs
-```
-
-Upstream's README installs it into the agent's skills directory. **Don't** — it
-ships its own top-level `SKILL.md`, so it would auto-load as a second, competing
-pipeline doc alongside this one. It is a tool we shell out to, not a skill.
-
-Run everything through `uv`; system python is often 3.9 and it needs 3.10+.
-
-```bash
-I2T=~/.local/share/img2threejs
-run() { uv run --python 3.12 --no-project python "$I2T/$@"; }
-```
-
-### No Python here
-
-`vg asset image-to-threejs` runs one pipeline script by its file name: on
-this machine when the checkout above and Python are present, else hosted
-(billed by the second, from $0.01). List each file the script reads under
-`--file_urls` (its path in the project → the local file), pass its
-arguments as a JSON array, and `--out .` writes every file it creates or
-changes back at the same path:
-
-```bash
-run() {
-  local script; script=$(basename "$1"); shift
-  local files="{}"
-  for f in "$@"; do [ -f "$f" ] && files=$(node -e 'const [m,f]=process.argv.slice(1);const o=JSON.parse(m);o[f]=f;console.log(JSON.stringify(o))' "$files" "$f"); done
-  vg asset image-to-threejs --script "$script" \
-    --args "$(node -e 'console.log(JSON.stringify(process.argv.slice(1)))' "$@")" \
-    --file_urls "$files" --out . --json
-}
-```
-
-`--json` prints the script's `exit_code`, `stdout` and `stderr` together;
-check `exit_code` before the next step, since a failing script still exits
-`vg` with 0.
-
-This `run` stages only the files named in the arguments. A script that also
-reads files it is not given (a pass folder under `runs/`) needs them added to
-`--file_urls` by hand.
+The pipeline ships inside the `vg` CLI: `vg asset rebuild-object <step>`, one
+step per stage script (`vg asset rebuild-object --help` lists them in pipeline
+order, and every step takes `--help`). Step names below are its steps, so
+`validate-sculpt-spec` means `vg asset rebuild-object validate-sculpt-spec`.
+It is img2threejs (Apache-2.0) **v1.5.1**, vendored and pinned, so it only
+changes when `vg` does; `references/spec-contract.md` is verified against that
+version.
 
 The target project needs `three`, `vite` **and `playwright`** installed —
-`render_model.py` drives a real browser and resolves playwright by walking up
+`vg asset render-model` drives a real browser and resolves playwright by walking up
 from `--project`, so a standalone project outside a monorepo that already has
 it needs its own `pnpm add -D playwright && pnpm exec playwright install chromium`.
 
-**Nothing updates the checkout for you.** This skill is verified against
-upstream **v1.5.1** (`version:` in `$I2T/SKILL.md`). Upstream ships breaking
-contract changes between minors (1.5 reversed how child transforms and sockets
-scale, and made the generator refuse specs the previous version accepted), so
-`git -C $I2T pull --ff-only` only when you are ready to re-check
-`references/spec-contract.md` against the new source — never mid-run.
-
 ## The loop
 
-`forge/next.py <spec>` always tells you the current pass and the exact next
-command. When lost, run it. (Upstream also offers `forge/state.py init` +
-`next.py --state`, a resumable checklist whose steps are its own grimoire
-reads; it is optional — nothing in the pass gates consults it — and it is
+`vg asset rebuild-object next <spec>` always tells you the current pass and
+the exact next command. When lost, run it. (`state init` + `next --state` is a resumable
+checklist; it is optional — nothing in the pass gates consults it — and it is
 where the 3-corrections-per-pass / 6-total hard stops live if you want them.)
 
 ### 1. Reference image
@@ -128,16 +82,16 @@ axis and makes every depth a guess. Re-roll; it is far cheaper than guessing.
 ### 2. Intake and assessment
 
 ```bash
-run forge/stage1_intake/probe_image.py ref/<name>.jpg
-run forge/stage1_intake/check_reference_admission.py ref/<name>.jpg
-run forge/stage2_spec/new_pre_spec_assessment.py "<Name>" --image ref/<name>.jpg \
+vg asset rebuild-object probe-image ref/<name>.jpg
+vg asset rebuild-object check-reference-admission ref/<name>.jpg
+vg asset rebuild-object new-pre-spec-assessment "<Name>" --image ref/<name>.jpg \
     --complexity moderate --out assessment.json
 
 # STOP. Fill assessment.json from what you see BEFORE the next command —
-# new_sculpt_spec.py copies the assessment into the spec at creation, so
+# new-sculpt-spec copies the assessment into the spec at creation, so
 # running straight through bakes an empty scaffold in.
 
-run forge/stage2_spec/new_sculpt_spec.py "<Name>" --image ref/<name>.jpg \
+vg asset rebuild-object new-sculpt-spec "<Name>" --image ref/<name>.jpg \
     --assessment assessment.json --out spec.json
 ```
 
@@ -148,7 +102,7 @@ see `references/spec-contract.md`). Then author `componentTree` and
 `materials` yourself.
 
 **The whole spec is due before the first factory.** The generator refuses to
-write anything while `validate_sculpt_spec.py --strict-quality` reports a
+write anything while `validate-sculpt-spec --strict-quality` reports a
 single `quality:` warning — and a fresh scaffold carries 15 of them. There is
 no "fill materials at material-pass" any more: every material needs
 `referencePbr` extracted from reference crops, every component a
@@ -159,7 +113,7 @@ must be emptied (move each unknown into a `featureReviewTargets` entry or a
 review note — the list itself is the block). Budget intake accordingly; it is
 front-loaded work, not skipped work.
 
-> **Never re-run `new_sculpt_spec.py --force` on a live spec.** It reseeds the
+> **Never re-run `new-sculpt-spec --force` on a live spec.** It reseeds the
 > file and wipes `reviewHistory`, which is what credits completed passes — you
 > silently drop back to blockout. Edit the spec in place instead.
 
@@ -169,7 +123,7 @@ Measure proportions off the reference instead of eyeballing them; it is the
 difference between "a chest" and "the chest". Then check with `contact.json`
 from the renderer: bounds `H/W` should match what you measured. Crop-zoom 2–4
 ambiguous regions of the reference (`vg asset align-framing crop`, or the
-detail-inventory grid from `build_detail_inventory.py --out-dir <dir>`) and
+detail-inventory grid from `build-detail-inventory --out-dir <dir>`) and
 verify part adjacency before authoring — the full frame hides things like a recessed barrel head or which
 block a flange sits under.
 
@@ -231,16 +185,16 @@ biggest time sink** (full contract: `references/spec-contract.md`):
 Validate before generating — strict is the gate the generator itself runs:
 
 ```bash
-run forge/stage2_spec/validate_sculpt_spec.py spec.json --strict-quality   # want: PASS
+vg asset rebuild-object validate-sculpt-spec spec.json --strict-quality   # want: PASS
 ```
 
 Field shapes the validator rejects guesses on (enums, integer 0–3 scores,
 evidenceRefs as view IDs, the 15-value primitive enum) are catalogued in
-`references/spec-contract.md`; `validate_sculpt_spec.py` itself is the enum
+`references/spec-contract.md`; `validate-sculpt-spec` itself is the enum
 source of truth. Two errors bite every first run: `primitive` must come from
 the enum, and `materialLayers` must point at your material ids, not the seeded
 `"base"`. Every `quality:` warning is a strict failure and blocks
-`generate_threejs_factory.py` (it prints a `BLOCKED` report and writes
+`generate-threejs-factory` (it prints a `BLOCKED` report and writes
 nothing). `--allow-nonstrict` emits byte-identical code but cannot take
 `--pass-id` (it builds whatever pass is currently unlocked) — use it for a
 throwaway proportion render while intake is still in progress, never to
@@ -253,9 +207,9 @@ Strict quality blocks codegen until **every** material carries usable
 material, taken off the part you think it is:
 
 ```bash
-run forge/stage1_intake/analyze_texture.py crops/<mat>.png \
+vg asset rebuild-object analyze-texture crops/<mat>.png \
     --spec spec.json --material-id <mat> --in-place
-run forge/stage1_intake/extract_pbr_evidence.py crops/<mat>.png \
+vg asset rebuild-object extract-pbr-evidence crops/<mat>.png \
     --out-dir public/pbr/<mat> --url-prefix /pbr/<mat> \
     --material-id <mat> --spec spec.json --in-place --allow-low-confidence
 ```
@@ -277,7 +231,7 @@ first render.
 `vg asset render-model` runs through `uv` too.
 
 ```bash
-run forge/stage3_build/generate_threejs_factory.py spec.json \
+vg asset rebuild-object generate-threejs-factory spec.json \
     --out src/model/<name>-factory.generated.ts --pass-id blockout --force
 
 vg asset normalize-factory \
@@ -288,11 +242,11 @@ vg asset render-model \
     --export create<Name>Model --out-dir runs/blockout --views front,three-quarter
 ```
 
-`generate_threejs_factory.py` needs `--force` on every regeneration over an
-existing file — that is a normal loop step, unlike `new_sculpt_spec.py --force`,
+`generate-threejs-factory` needs `--force` on every regeneration over an
+existing file — that is a normal loop step, unlike `new-sculpt-spec --force`,
 which wipes your pass credits and is never routine.
 
-`render_model.py` mounts the factory in a throwaway Vite entry, frames it by its
+`vg asset render-model` mounts the factory in a throwaway Vite entry, frames it by its
 own bounding box, and shoots fixed angles — the gate wants a browser render and
 upstream leaves producing one to you. Run it **twice per pass**: once lit, once
 with `--map-stripped` (a whole-run material override that writes
@@ -304,11 +258,11 @@ shots sit near 0–5°; the defaults are 12–22°) before any silhouette
 comparison, or IoU gates false-negative on framing alone. The `raking` view
 (azimuth 15°, elevation 3°) is for surface-pass evidence on flat props, where
 `side` is dead edge-on. Every run also writes `parts.json`, the runtime part
-manifest `check_part_coverage.py --manifest` wants. For the off-axis gates:
+manifest `check-part-coverage --manifest` wants. For the off-axis gates:
 `--views az45,az135,az225,az315 --transparent` shoots a diagonal turntable
 ring (any `az<degrees>` is a view; `left` = 270° completes the named ring),
 and `--export-meshes` dumps world-space `meshes.json` for
-`swept_arc_gate.py` — upstream's own exporter script does not exist.
+`swept-arc-gate` — upstream's own exporter script does not exist.
 
 Before any visual compare or tier-1 run, align framing with
 `vg asset align-framing align` (its `crop` mode is also the crop-zoom tool
@@ -337,12 +291,12 @@ Passes are `locked-sequential`. To advance you must supply real evidence:
 vg asset align-framing align \
     --reference ref/<name>.jpg --render runs/<pass>/front.png \
     --out runs/<pass>/front-aligned.png
-run forge/stage4_review/make_comparison_sheet.py --reference ref/<name>.jpg \
+vg asset rebuild-object make-comparison-sheet --reference ref/<name>.jpg \
     --render runs/<pass>/front-aligned.png --out runs/<pass>/compare.png
 
 # Write layer-scores.json + feature-reviews.json as FILES in the run dir —
 # inline JSON over ~255 bytes is stat'd as a path and dies with ENAMETOOLONG.
-run forge/stage4_review/append_review.py spec.json --in-place \
+vg asset rebuild-object append-review spec.json --in-place \
   --pass-id <pass> --fidelity 0.78 --action continue --summary "..." \
   --matched "..." --mismatches "..." \
   --reference-screenshot ... --render-screenshot ... --comparison-image ... \
@@ -359,25 +313,25 @@ materialSurface, lightingCamera`), per-pass critical feature reviews ≥ 0.8,
 and — blockout only — a genuinely stripped render (`front-stripped.png`, not
 the lit one). Omit `--review-viewpoints-json`; it demands views the shared
 camera never produces. There is also a **tier-1 quantitative gate**
-(`diagnose_render.py` → `orchestrate_passes.py check`) with a framing trap the
+(`diagnose-render` → `orchestrate-passes check`) with a framing trap the
 contract file explains — normalize framing and match `--elevation` first, or a
 correct model fails on IoU alone.
 
-Two more pieces of evidence `orchestrate_passes.py status` now lists per
+Two more pieces of evidence `orchestrate-passes status` now lists per
 visual pass, both cheap:
 
 ```bash
 # Inside-the-silhouette change vs the previous pass (IoU reads ~11% of cells).
-run forge/stage4_review/interior_difference.py runs/<prev>/front.png runs/<pass>/front.png
+vg asset rebuild-object interior-difference runs/<prev>/front.png runs/<pass>/front.png
 # Off-axis coverage + through-hole check. Diagonal ring for anything thin:
 # the gate zeroes any frame under 3.5% coverage, so an edge-on door/plate
 # at 90°/270° reads as a collapsed billboard no matter how it is lit.
-run forge/stage4_review/turntable_gate.py \
+vg asset rebuild-object turntable-gate \
     --capture 45=runs/<pass>-ring/az45.png --capture 135=... --capture 225=... --capture 315=... \
     --required 45 --required 135 --required 225 --required 315
 ```
 
-Skip `self_intersection.py` on primitive-assembled props: its ray-parity test
+Skip `self-intersection` on primitive-assembled props: its ray-parity test
 assumes welded, watertight meshes and flags every unwelded `BoxGeometry`
 plank and `CylinderGeometry` rivet as self-intersecting (31 of 31 door parts).
 It is a character-mesh gate.
@@ -393,7 +347,7 @@ reads as rubber-stamping.
 
 Passes emit progressively: **blockout emits macro components only; meso parts
 (strapping, plates, fittings) appear at structural-pass.** Before crediting,
-run `check_part_coverage.py --spec spec.json --manifest runs/<pass>/parts.json`
+run `check-part-coverage --spec spec.json --manifest runs/<pass>/parts.json`
 — it reconciles spec-vs-built and catches parts the generator silently
 skipped. A hand-authored hinge carrier shows up as a `part-not-specified`
 note, which is correct: it is an armature, not a part.
@@ -401,7 +355,7 @@ note, which is correct: it is an armature, not a part.
 ## Rendering gotchas that read as broken models
 
 - **Metal renders pure black without an environment map.** A high-`metalness`
-  PBR material has nothing to reflect. `render_model.py` supplies a
+  PBR material has nothing to reflect. `vg asset render-model` supplies a
   `RoomEnvironment`; a game scene must too. The generated material
   **binarises metalness at 0.5** (`0.49 → 0`, `0.5 → 1`) and clamps albedo
   channels to 30–240, so there is no "slightly metallic" — a dielectric with

@@ -10,3 +10,6 @@
 apps/web/src/routeTree.gen.ts linguist-generated=true
 
 pnpm-lock.yaml linguist-generated=true
+
+# img2threejs, vendored by apps/cli/scripts/vendor-rebuild-object.ts; edit upstream, not here.
+apps/cli/assets/rebuild-object/** linguist-vendored=true
