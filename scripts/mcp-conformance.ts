@@ -41,15 +41,23 @@ const parseReport = (stdout: string) => {
 };
 
 const runMcpjam = async (args: readonly string[]) => {
-  const child = spawn("pnpm", ["--silent", "dlx", MCPJAM, ...args], { timeout: TIMEOUT_MS });
+  const child = spawn("pnpm", ["--silent", "dlx", MCPJAM, ...args], { detached: true });
+
+  const deadline = setTimeout(() => {
+    if (child.pid !== undefined) {
+      process.kill(-child.pid, "SIGKILL");
+    }
+  }, TIMEOUT_MS);
 
   const [stdout, stderr] = await Promise.all([
     text(child.stdout),
     text(child.stderr),
     once(child, "close"),
-  ]);
+  ]).finally(() => {
+    clearTimeout(deadline);
+  });
 
-  return { status: child.exitCode, stderr, stdout };
+  return { status: child.exitCode ?? child.signalCode, stderr, stdout };
 };
 
 const runConformance = async (url: string, accessToken: string, protocolVersion: string) => {
@@ -74,6 +82,7 @@ const runConformance = async (url: string, accessToken: string, protocolVersion:
   if (!parsed.success) {
     console.error(run.stderr);
     console.error(run.stdout.slice(0, 2000));
+    console.error(parsed.error.message);
     throw new Error(`MCPJam exited ${String(run.status)} on ${protocolVersion} without a report`);
   }
 
