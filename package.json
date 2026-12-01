@@ -70,7 +70,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "26.x",
+      "version": "26.13.1",
       "onFail": "warn"
     }
   },
