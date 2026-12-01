@@ -41,7 +41,7 @@
     "@vitejs/plugin-react": "catalog:",
     "citty": "^0.2.2",
     "consola": "^3.4.2",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.3",
     "ignore": "^7.0.16",
