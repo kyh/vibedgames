@@ -61,11 +61,12 @@ How this repo does it, and the public guide each choice follows. Each row is a c
 
 ## GitHub Actions
 
-| Practice                                                                                                                                 | Where                     | Upstream                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------- |
-| Every workflow runs with a read-only token (`permissions: contents: read`).                                                              | `.github/workflows/*.yml` | [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) |
-| Actions are pinned to a full commit SHA, with the version in a comment, and bumped by hand: no Dependabot or Renovate.                   | `.github/workflows/*.yml` | [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) |
-| Checkout does not persist credentials. The one exception is the mirror checkout in `sync-plugins.yml`, which pushes with its deploy key. | `.github/workflows/*.yml` | [actions/checkout](https://github.com/actions/checkout)                                  |
+| Practice                                                                                                                                   | Where                     | Upstream                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ---------------------------------------------------------------------------------------- |
+| Every workflow runs with a read-only token (`permissions: contents: read`).                                                                | `.github/workflows/*.yml` | [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) |
+| Actions are pinned to a full commit SHA, with the version in a comment, and bumped by hand: no Dependabot or Renovate.                     | `.github/workflows/*.yml` | [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) |
+| `pnpm/setup` gets no `runtime` input: it installs the Node the lockfile pins for `devEngines.runtime`, so CI can't float to a newer patch. | `.github/workflows/*.yml` | [pnpm/setup](https://github.com/pnpm/setup)                                              |
+| Checkout does not persist credentials. The one exception is the mirror checkout in `sync-plugins.yml`, which pushes with its deploy key.   | `.github/workflows/*.yml` | [actions/checkout](https://github.com/actions/checkout)                                  |
 
 ## Agent instructions
 
