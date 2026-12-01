@@ -2,7 +2,7 @@
 
 import { Toaster as Sonner } from "sonner";
 import type { ToasterProps } from "sonner";
-import "@repo/ui/lib/css-variables";
+import "#/lib/css-variables.ts";
 import {
   CircleCheckIcon,
   InfoIcon,

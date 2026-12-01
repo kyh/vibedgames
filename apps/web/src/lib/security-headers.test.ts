@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { securityHeaders } from "./security-headers";
+import { securityHeaders } from "./security-headers.ts";
 
 describe("securityHeaders", () => {
   it("refuses every framing parent, in both spellings", () => {

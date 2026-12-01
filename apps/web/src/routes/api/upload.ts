@@ -2,9 +2,9 @@ import { MAX_UPLOAD_BODY } from "@repo/contract/deploy/deploy-schema";
 import { verifyUploadUrl } from "@repo/service/storage/signed-urls";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getServerContext } from "@/auth/server";
-import { getCloudflareEnv } from "@/lib/cloudflare";
-import { jsonError } from "@/lib/json-error";
+import { getServerContext } from "#/auth/server.ts";
+import { getCloudflareEnv } from "#/lib/cloudflare.ts";
+import { jsonError } from "#/lib/json-error.ts";
 
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_BODY;
 const MAX_FORWARD_BYTES = 50 * 1024 * 1024;

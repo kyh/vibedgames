@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
-import { authClient } from "@/auth/client";
-import { GitHubIcon, XIcon } from "@/components/ui/brand-icons";
-import { FadeInBlur } from "@/components/ui/fade-in-blur";
+import { authClient } from "#/auth/client.ts";
+import { GitHubIcon, XIcon } from "#/components/ui/brand-icons.tsx";
+import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
 
 const GITHUB_URL = "https://github.com/kyh/vibedgames";
 const X_URL = "https://x.com/kaiyuhsu";

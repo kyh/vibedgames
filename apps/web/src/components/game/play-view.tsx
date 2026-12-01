@@ -10,8 +10,8 @@ import { CompassIcon, RefreshCwIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { getRouteApi } from "@tanstack/react-router";
 
-import { FadeInBlur } from "@/components/ui/fade-in-blur";
-import { gameUrl } from "./data";
+import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
+import { gameUrl } from "./data.ts";
 
 const route = getRouteApi("/_site/");
 

@@ -3,8 +3,8 @@ import type { MessageData } from "@repo/embed/host";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { featuredGames, gameUrl } from "@/components/game/data";
-import { useGameParam, usePathname } from "@/lib/use-game-param";
+import { featuredGames, gameUrl } from "#/components/game/data.ts";
+import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
 
 const GameChromeHiddenContext = createContext(false);
 

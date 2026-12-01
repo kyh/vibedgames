@@ -10,7 +10,7 @@ import { BatchHandlerPlugin, RequestLimitHandlerPlugin } from "@orpc/server/plug
 import { ZodToJsonSchemaConverter } from "@orpc/zod";
 import { z } from "zod";
 
-import { jsonError } from "@/lib/json-error";
+import { jsonError } from "#/lib/json-error.ts";
 
 const RPC_PREFIX = "/api/orpc";
 

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { featuredGames } from "@/components/game/data";
-import { browseGames } from "@/lib/mcp-gallery";
-import { browseOutput } from "@/lib/mcp-gallery-schema";
+import { featuredGames } from "#/components/game/data.ts";
+import { browseGames } from "#/lib/mcp-gallery.ts";
+import { browseOutput } from "#/lib/mcp-gallery-schema.ts";
 
 const slugs = (input: Parameters<typeof browseGames>[0]) =>
   browseGames(input).games.map((game) => game.slug);

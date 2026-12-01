@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getSkillIndex } from "@/lib/agent-skills";
+import { getSkillIndex } from "#/lib/agent-skills.ts";
 
 const SCHEMA = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 

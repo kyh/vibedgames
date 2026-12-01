@@ -6,9 +6,9 @@ import { toast } from "@repo/ui/components/sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
-import { SkeletonReveal } from "@/components/ui/skeleton-reveal";
-import { formatDate } from "@/lib/format";
-import { useORPC } from "@/lib/orpc";
+import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { formatDate } from "#/lib/format.ts";
+import { useORPC } from "#/lib/orpc.tsx";
 
 const fmt = (d: Date | null | undefined) => (d ? formatDate(d) : "never");
 

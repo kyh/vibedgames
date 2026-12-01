@@ -11,8 +11,8 @@ import { useShake } from "@repo/ui/hooks/use-shake";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { authClient } from "@/auth/client";
-import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "@/auth/sign-in-code";
+import { authClient } from "#/auth/client.ts";
+import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
 
 const DEFAULT_NEXT_PATH = "/home";
 

@@ -3,8 +3,8 @@ import { appRouter } from "@repo/service";
 import { OpenAPIGenerator } from "@orpc/openapi";
 import { ZodToJsonSchemaConverter } from "@orpc/zod";
 
-import { REST_PREFIX } from "@/lib/orpc-handler";
-import { siteConfig } from "@/lib/site-config";
+import { REST_PREFIX } from "#/lib/orpc-handler.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const generator = new OpenAPIGenerator({
   converters: [new ZodToJsonSchemaConverter()],

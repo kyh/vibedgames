@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { AuthForm, creditCodeCallback } from "@/components/auth/auth-form";
+import { AuthForm, creditCodeCallback } from "#/components/auth/auth-form.tsx";
 
 const LoginPage = () => {
   const { callbackUrl, invite } = Route.useSearch();

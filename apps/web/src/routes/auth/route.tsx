@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 
-import { socialSignInProviders } from "@/auth/server";
+import { socialSignInProviders } from "#/auth/server.ts";
 
 const authSearchSchema = z.looseObject({
   callbackUrl: z.string().optional(),

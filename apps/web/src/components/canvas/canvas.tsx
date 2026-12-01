@@ -2,10 +2,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { useWebHaptics } from "web-haptics/react";
 
-import { featuredGames, gameUrl } from "@/components/game/data";
-import { useGameParam, usePathname } from "@/lib/use-game-param";
-import { GameStack } from "./game-stack";
-import { Iframe } from "./iframe";
+import { featuredGames, gameUrl } from "#/components/game/data.ts";
+import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
+import { GameStack } from "./game-stack.tsx";
+import { Iframe } from "./iframe.tsx";
 
 const deckMode = (isDiscover: boolean, isPlay: boolean) => {
   if (isDiscover) {

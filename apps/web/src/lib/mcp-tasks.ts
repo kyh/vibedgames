@@ -10,7 +10,7 @@ import { appRouter } from "@repo/service";
 import { call } from "@orpc/server";
 import { z } from "zod";
 
-import type { McpContext } from "@/lib/mcp-tools";
+import type { McpContext } from "#/lib/mcp-tools.ts";
 
 /**
  * Generations over MCP's Tasks extension (`io.modelcontextprotocol/tasks`,

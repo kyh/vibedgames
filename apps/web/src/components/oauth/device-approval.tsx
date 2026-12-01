@@ -4,8 +4,8 @@ import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { toast } from "@repo/ui/components/sonner";
 
-import { authClient } from "@/auth/client";
-import { ScopeList } from "@/components/oauth/scope-list";
+import { authClient } from "#/auth/client.ts";
+import { ScopeList } from "#/components/oauth/scope-list.tsx";
 
 type DeviceRequest =
   | { state: "enter" | "expired" | "unknown" | "used"; userName: string }

@@ -17,11 +17,11 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
 
-import { SkeletonReveal } from "@/components/ui/skeleton-reveal";
-import { formatDateCompact } from "@/lib/format";
-import { INSTALL_PROMPT } from "@/lib/install-prompt";
-import { useORPC } from "@/lib/orpc";
-import { useCopyToClipboard } from "@/lib/use-copy-to-clipboard";
+import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { formatDateCompact } from "#/lib/format.ts";
+import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
+import { useORPC } from "#/lib/orpc.tsx";
+import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 const gameUrl = (slug: string) => `https://${slug}.vibedgames.com`;
 

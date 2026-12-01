@@ -3,12 +3,12 @@ import { useWebHaptics } from "web-haptics/react";
 
 import { ScrollArea } from "@repo/ui/components/scroll-area";
 
-import { GitHubLink, RegisterLink } from "@/components/auth/register-link";
-import { TextFallback } from "@/components/site/text-fallback";
-import { discoverDoc } from "@/content/discover";
-import { docHandler, docHead, varyHeaders } from "@/lib/doc-route";
-import { FadeInBlur } from "@/components/ui/fade-in-blur";
-import { featuredGames, gameSearchSchema } from "@/components/game/data";
+import { GitHubLink, RegisterLink } from "#/components/auth/register-link.tsx";
+import { TextFallback } from "#/components/site/text-fallback.tsx";
+import { discoverDoc } from "#/content/discover.ts";
+import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
+import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
+import { featuredGames, gameSearchSchema } from "#/components/game/data.ts";
 
 const DiscoverPage = () => {
   const navigate = useNavigate();

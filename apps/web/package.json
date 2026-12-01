@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*"
+  },
   "scripts": {
     "dev": "pnpm with-env cf dev",
     "build": "cf build",
