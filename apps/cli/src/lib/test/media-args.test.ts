@@ -87,6 +87,13 @@ test("parseRunInput strips --async=true via the reserved-flags guard", () => {
   });
 });
 
+test("parseRunInput keeps --field and its value out of the model input", () => {
+  assert.deepEqual(parseRunInput(["--prompt", "x", "--async", "--field", "request_id"]), {
+    prompt: "x",
+  });
+  assert.deepEqual(parseRunInput(["--prompt", "x", "--field=images[0].url"]), { prompt: "x" });
+});
+
 test("parseDownloadFlag handles --download=template form", () => {
   assert.deepEqual(parseDownloadFlag(["--download=out/{ext}"]), {
     mode: "on",

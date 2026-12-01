@@ -10,7 +10,7 @@ The main skill builds scenes — meshes, lights, an animation loop. This guide m
 2. **Movement** — a controller the player drives (transform-based or physics-based).
 3. **Collision** — pick the lightest tool that gives the feel you want (arcade < cannon-es < Rapier).
 4. **Camera** — follow/third-person with frame-rate-independent smoothing.
-5. **Assets & feel** — load real models, wire SFX, then tune with the game-craft skills.
+5. **Assets & feel** — load real models, wire SFX, then tune with the `game-feel`, `audio` and `vfx` skills.
 
 Pair this with the sibling references (`gltf-loading-guide.md`, `game-patterns.md`, `advanced-topics.md`) and the `game-feel` skill for tuning values — this guide is the _systems_, those are the _craft_.
 
