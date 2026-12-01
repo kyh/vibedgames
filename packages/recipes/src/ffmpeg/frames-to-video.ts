@@ -3,10 +3,10 @@ import path from "node:path";
 
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
-import type { RecipeContext } from "../recipe";
-import { MAX_CAPTURE } from "../exec";
-import { ensureDir, insideDir, maybe, need, one, RecipeError } from "../recipe";
-import { probe } from "./probe";
+import type { RecipeContext } from "../recipe.ts";
+import { MAX_CAPTURE } from "../exec.ts";
+import { ensureDir, insideDir, maybe, need, one, RecipeError } from "../recipe.ts";
+import { probe } from "./probe.ts";
 
 const FRAME = /\.(?:png|jpe?g)$/iu;
 

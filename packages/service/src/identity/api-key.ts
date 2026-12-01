@@ -1,4 +1,4 @@
-import type { Auth, Session } from "./auth";
+import type { Auth, Session } from "./auth.ts";
 import type { Db } from "@repo/db/drizzle-client";
 import { eq } from "@repo/db";
 import { user as userTable } from "@repo/db/drizzle-schema-auth";

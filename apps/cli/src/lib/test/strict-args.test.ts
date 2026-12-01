@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { unknownFlags } from "../strict-args.js";
+import { unknownFlags } from "../strict-args.ts";
 
 const DEPLOY_ARGS = {
   dir: { type: "positional" },

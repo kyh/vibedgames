@@ -13,16 +13,16 @@ import { runInOrder } from "@repo/contract/run-in-order";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
-import type { MediaJobs, ORPCContext } from "../orpc";
+import type { MediaJobs, ORPCContext } from "../orpc.ts";
 import {
   holdRecipe,
   releaseRecipe,
   runningRecipeJobs,
   settleRecipe,
   staleRecipeJobs,
-} from "../credits/recipe-metering";
-import { requirePositiveBalance, storeFile } from "../generate/generate-router";
-import { readBytesBounded } from "../generate/provider-io";
+} from "../credits/recipe-metering.ts";
+import { requirePositiveBalance, storeFile } from "../generate/generate-router.ts";
+import { readBytesBounded } from "../generate/provider-io.ts";
 
 type RecipeFields = Readonly<Record<string, JsonValue | undefined>>;
 

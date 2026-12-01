@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { decodePng, encodePng, readPngSize } from "./png.js";
+import { decodePng, encodePng, readPngSize } from "./png.ts";
 
 /**
  * The raster primitives the asset-pipeline skills need, sized to replace the

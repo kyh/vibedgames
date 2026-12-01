@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { ASSET_TOOLS } from "./asset-tools.js";
+import { ASSET_TOOLS } from "./asset-tools.ts";
 
 const PYTHON_TOOLS = new Set(["align-framing", "render-model"]);
 

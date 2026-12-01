@@ -16,8 +16,8 @@ import path from "node:path";
 import ignore from "ignore";
 import { create as tarCreate, extract as tarExtract } from "tar";
 
-import { isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import { isJsonObject, isJsonString } from "./types.ts";
+import type { JsonValue } from "./types.ts";
 
 const HARD_EXCLUDES = [
   "node_modules",

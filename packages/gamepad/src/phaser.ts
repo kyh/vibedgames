@@ -1,11 +1,11 @@
 import { BlendModes, Input, Scenes } from "phaser";
 import type Phaser from "phaser";
 
-import { VirtualGamepad } from "./core.js";
-import { preShow, safeAreaInset } from "./safe-area.js";
-import { screenSpacePosition, screenSpaceTransform } from "./screen-space.js";
-import type { ScreenSpaceTransform } from "./screen-space.js";
-import type { StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.js";
+import { VirtualGamepad } from "./core.ts";
+import { preShow, safeAreaInset } from "./safe-area.ts";
+import { screenSpacePosition, screenSpaceTransform } from "./screen-space.ts";
+import type { ScreenSpaceTransform } from "./screen-space.ts";
+import type { StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.ts";
 
 export interface PhaserGamepadRenderOptions {
   /** Render depth of the overlay Graphics (default 95 — above the world,
@@ -303,17 +303,17 @@ export const attachVirtualGamepad: (
   };
 };
 
-export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.js";
+export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.ts";
 
-export { PhysicalGamepad, isPadConnected } from "./physical.js";
+export { PhysicalGamepad, isPadConnected } from "./physical.ts";
 
-export { safeAreaInset } from "./safe-area.js";
+export { safeAreaInset } from "./safe-area.ts";
 
-export { screenSpacePosition, screenSpaceTransform } from "./screen-space.js";
+export { screenSpacePosition, screenSpaceTransform } from "./screen-space.ts";
 
-export type { PadButton, PhysicalGamepadOptions } from "./physical.js";
+export type { PadButton, PhysicalGamepadOptions } from "./physical.ts";
 
-export type { CameraView, ScreenSpaceTransform } from "./screen-space.js";
+export type { CameraView, ScreenSpaceTransform } from "./screen-space.ts";
 
 export type {
   ButtonLayout,
@@ -328,4 +328,4 @@ export type {
   VirtualGamepadOptions,
   Viewport,
   VisibilityPolicy,
-} from "./types.js";
+} from "./types.ts";

@@ -5,8 +5,8 @@ import path from "node:path";
 
 import { z } from "zod";
 
-import type { RecipeContext } from "../recipe";
-import { need, RecipeError } from "../recipe";
+import type { RecipeContext } from "../recipe.ts";
+import { need, RecipeError } from "../recipe.ts";
 import ADD_ANIMATIONS from "./add_animations.py";
 import BAKE from "./bake.py";
 import FBX_TO_GLB from "./fbx_to_glb.py";

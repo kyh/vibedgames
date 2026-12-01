@@ -4,12 +4,12 @@ import { MAX_ASSET_BYTES } from "@repo/contract/asset/asset-schema";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { ORPCError } from "@orpc/server";
 
-import type { ORPCContext } from "../orpc";
-import { storeFile } from "../generate/generate-router";
-import { readBytesBounded } from "../generate/provider-io";
-import { os, requireSession } from "../orpc";
-import { inspectGlb, mergeClipsGlb, optimizeGlb, SkeletonMismatchError } from "./gltf-ops";
-import { recipeStatus, submitRecipe } from "./recipe-jobs";
+import type { ORPCContext } from "../orpc.ts";
+import { storeFile } from "../generate/generate-router.ts";
+import { readBytesBounded } from "../generate/provider-io.ts";
+import { os, requireSession } from "../orpc.ts";
+import { inspectGlb, mergeClipsGlb, optimizeGlb, SkeletonMismatchError } from "./gltf-ops.ts";
+import { recipeStatus, submitRecipe } from "./recipe-jobs.ts";
 
 const GLB = "model/gltf-binary";
 

@@ -1,11 +1,11 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { Bitmap } from "../image/raster.js";
-import { roundHalfToEven } from "../pymath.js";
-import { globFrames, median } from "./frames.js";
-import { isFiniteNumber, isJsonComposite, isJsonObject, isString } from "./json.js";
-import type { JsonValue } from "./json.js";
+import { Bitmap } from "../image/raster.ts";
+import { roundHalfToEven } from "../pymath.ts";
+import { globFrames, median } from "./frames.ts";
+import { isFiniteNumber, isJsonComposite, isJsonObject, isString } from "./json.ts";
+import type { JsonValue } from "./json.ts";
 
 /** Runtime cell size. */
 export const FRAME_WIDTH = 256;

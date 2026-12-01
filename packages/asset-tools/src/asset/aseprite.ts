@@ -1,7 +1,7 @@
 import { constants as zlibConstants, inflateSync } from "node:zlib";
-import { AsepriteParseError } from "./aseprite-error";
+import { AsepriteParseError } from "./aseprite-error.ts";
 
-export { AsepriteParseError } from "./aseprite-error";
+export { AsepriteParseError } from "./aseprite-error.ts";
 
 class Reader {
   readonly data: Uint8Array;

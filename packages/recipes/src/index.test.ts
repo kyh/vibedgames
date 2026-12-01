@@ -6,8 +6,8 @@ import { after, before, describe, test } from "node:test";
 
 import { z } from "zod";
 
-import { exec } from "./exec";
-import { findTools, runRecipe } from "./index";
+import { exec } from "./exec.ts";
+import { findTools, runRecipe } from "./index.ts";
 
 const tools = findTools();
 

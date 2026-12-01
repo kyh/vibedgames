@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 
 import { Document, WebIO } from "@gltf-transform/core";
 
-import { inspectGlb, mergeClipsGlb, optimizeGlb } from "./gltf-ops";
+import { inspectGlb, mergeClipsGlb, optimizeGlb } from "./gltf-ops.ts";
 
 const OPTIMIZE_DEFAULTS = {
   compress: "none",

@@ -1,4 +1,4 @@
-import { PAUSE_GAME_MESSAGE } from "./protocol";
+import { PAUSE_GAME_MESSAGE } from "./protocol.ts";
 
 export {
   GAME_PAUSED_MESSAGE,
@@ -6,9 +6,9 @@ export {
   WRAPPER_FRAME_NAME,
   isGamePausedMessage,
   isGameStartedMessage,
-} from "./protocol";
+} from "./protocol.ts";
 
-export type { GamePausedMessage, GameStartedMessage, MessageData } from "./protocol";
+export type { GamePausedMessage, GameStartedMessage, MessageData } from "./protocol.ts";
 
 /** Ask the embedded game to pause (it shows its own pause overlay). */
 export const requestGamePause = (game: Window, targetOrigin = "*") => {

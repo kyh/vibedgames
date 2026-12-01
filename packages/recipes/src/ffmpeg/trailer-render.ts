@@ -3,10 +3,10 @@ import path from "node:path";
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 
-import type { RecipeContext } from "../recipe";
-import { many, maybe, need, RecipeError } from "../recipe";
-import type { MediaInfo } from "./probe";
-import { loudnormStats, measureLoudness, probe, roundTo } from "./probe";
+import type { RecipeContext } from "../recipe.ts";
+import { many, maybe, need, RecipeError } from "../recipe.ts";
+import type { MediaInfo } from "./probe.ts";
+import { loudnormStats, measureLoudness, probe, roundTo } from "./probe.ts";
 
 const AUDIO_FORMAT = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo";
 

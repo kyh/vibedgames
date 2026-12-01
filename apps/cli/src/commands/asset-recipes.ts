@@ -14,12 +14,12 @@ import { fileFields, RECIPE_NAMES, RECIPES } from "@repo/contract/asset/recipe-s
 import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
 import { exec, findTools, hasTools, runRecipe } from "@repo/recipes";
 
-import type { JsonObject, JsonValue } from "../lib/types.js";
-import { createClient } from "../lib/api.js";
-import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.js";
-import { uploadFile } from "../lib/media-upload.js";
-import { outputArgs, writeStructured } from "../lib/output.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
+import type { JsonObject, JsonValue } from "../lib/types.ts";
+import { createClient } from "../lib/api.ts";
+import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
+import { uploadFile } from "../lib/media-upload.ts";
+import { outputArgs, writeStructured } from "../lib/output.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
 
 type Job = RouterOutputs["asset"]["status"];
 

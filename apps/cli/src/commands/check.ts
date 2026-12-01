@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 
-import { rawTool, runRawTool } from "../lib/raw-tools.js";
-import type { RawTool } from "../lib/raw-tools.js";
+import { rawTool, runRawTool } from "../lib/raw-tools.ts";
+import type { RawTool } from "../lib/raw-tools.ts";
 
 /**
  * Every `vg check` tool: headless checks a skill runs against a build. The
@@ -10,16 +10,16 @@ import type { RawTool } from "../lib/raw-tools.js";
 export const CHECK_TOOLS = {
   canvas: {
     description: "Fail on a blank canvas or uncaught page error (needs playwright in the project).",
-    load: rawTool(async () => await import("../checks/canvas.js")),
+    load: rawTool(async () => await import("../checks/canvas.ts")),
   },
   net: {
     description:
       "Measure multiplayer smoothness across simulated clients (needs playwright in the project).",
-    load: rawTool(async () => await import("../checks/net.js")),
+    load: rawTool(async () => await import("../checks/net.ts")),
   },
   "scripted-playtest": {
     description: "Drive a fixed input sweep through vg playtest and report progression.",
-    load: rawTool(async () => await import("../checks/scripted-playtest.js")),
+    load: rawTool(async () => await import("../checks/scripted-playtest.ts")),
   },
 } satisfies Record<string, RawTool>;
 

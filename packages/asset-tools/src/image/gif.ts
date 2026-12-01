@@ -1,4 +1,4 @@
-import type { Bitmap, RGB } from "./raster.js";
+import type { Bitmap, RGB } from "./raster.ts";
 
 /**
  * Minimal GIF89a writer: median-cut quantisation, LZW compression, and the

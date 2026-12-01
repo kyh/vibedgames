@@ -8,7 +8,7 @@
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo node_modules",
-    "test": "node --import tsx --import ./src/python-text-hooks.ts --test \"src/**/*.test.ts\"",
+    "test": "node --import ./src/python-text-hooks.ts --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "lint:py": "ruff check src/blender && ruff format --check src/blender"
   },
@@ -19,7 +19,6 @@
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   }
 }

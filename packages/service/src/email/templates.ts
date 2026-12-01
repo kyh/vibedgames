@@ -1,4 +1,4 @@
-import type { Email } from "./mailer";
+import type { Email } from "./mailer.ts";
 
 type Message = Omit<Email, "to">;
 

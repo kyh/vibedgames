@@ -1,11 +1,11 @@
-import type { Auth, Session } from "./auth";
+import type { Auth, Session } from "./auth.ts";
 import type { Db } from "@repo/db/drizzle-client";
 import { eq } from "@repo/db";
 import { user as userTable } from "@repo/db/drizzle-schema-auth";
 import { verifyJwsAccessToken } from "better-auth/oauth2";
 import { z } from "zod";
 
-import { oauthIssuer } from "./oauth-resources";
+import { oauthIssuer } from "./oauth-resources.ts";
 
 export const OAUTH_SESSION_PREFIX = "oauth:";
 

@@ -25,9 +25,9 @@ import {
   parseAgents,
   readManifest,
   SUPPORTED_AGENTS,
-} from "../skills-install.js";
-import type { InstallTarget } from "../skills-install.js";
-import { makeCleanups, makeTestServer, makeTmpDir } from "../../../test/_helpers.js";
+} from "../skills-install.ts";
+import type { InstallTarget } from "../skills-install.ts";
+import { makeCleanups, makeTestServer, makeTmpDir } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

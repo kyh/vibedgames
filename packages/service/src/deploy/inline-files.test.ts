@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { uploadInput } from "@repo/contract/deploy/deploy-schema";
 
-import { decodeInlineFiles, MAX_FETCHED_BYTES, sha256Hex } from "./inline-files";
+import { decodeInlineFiles, MAX_FETCHED_BYTES, sha256Hex } from "./inline-files.ts";
 
 const parse = (files: unknown[]) => uploadInput.parse({ files, slug: "my-game" }).files;
 

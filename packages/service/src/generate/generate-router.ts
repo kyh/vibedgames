@@ -7,32 +7,32 @@ import { endpointPath, jobPath, TERMINAL_STATUSES } from "@repo/contract/generat
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
-import type { EndpointPricing, PlatformAnswer } from "../credits/endpoint-pricing";
-import type { MediaProviderConfig, ORPCContext } from "../orpc";
+import type { EndpointPricing, PlatformAnswer } from "../credits/endpoint-pricing.ts";
+import type { MediaProviderConfig, ORPCContext } from "../orpc.ts";
 import {
   formatUsd,
   getBalanceMicro,
   holdGeneration,
   releaseGeneration,
   settleGeneration,
-} from "../credits/credit-ledger";
-import { getEndpointPricing } from "../credits/endpoint-pricing";
+} from "../credits/credit-ledger.ts";
+import { getEndpointPricing } from "../credits/endpoint-pricing.ts";
 import {
   classifyQueueCall,
   isUnbilledTerminalStatus,
   parseBillableUnits,
-} from "../credits/queue-calls";
-import { os, requireSession } from "../orpc";
-import { signUploadUrl } from "../storage/signed-urls";
-import { forwardInput } from "./forward-input";
-import { MAX_PARAMS_BYTES } from "./limits";
-import { mediaRouter } from "./media-router";
+} from "../credits/queue-calls.ts";
+import { os, requireSession } from "../orpc.ts";
+import { signUploadUrl } from "../storage/signed-urls.ts";
+import { forwardInput } from "./forward-input.ts";
+import { MAX_PARAMS_BYTES } from "./limits.ts";
+import { mediaRouter } from "./media-router.ts";
 import {
   fetchProviderResponse,
   readJsonBounded,
   readSseJson,
   throwProviderError,
-} from "./provider-io";
+} from "./provider-io.ts";
 
 const TARGET_DEFAULTS = {
   docs: "https://fal.ai",

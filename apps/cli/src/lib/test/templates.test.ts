@@ -5,9 +5,9 @@ import { afterEach, test } from "node:test";
 
 import { parseJson } from "@repo/contract/json";
 
-import { copyTemplate, SLUG_TOKEN, TEMPLATES_DIR } from "../templates.js";
-import { isJsonObject, isJsonString } from "../types.js";
-import { makeCleanups, makeTmpDir } from "../../../test/_helpers.js";
+import { copyTemplate, SLUG_TOKEN, TEMPLATES_DIR } from "../templates.ts";
+import { isJsonObject, isJsonString } from "../types.ts";
+import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

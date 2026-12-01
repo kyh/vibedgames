@@ -4,27 +4,27 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { resolveBuildDir } from "../lib/build-dir.js";
-import { auditBuild, remoteHosts } from "../lib/distribute/audit.js";
-import type { Finding } from "../lib/distribute/audit.js";
+import { resolveBuildDir } from "../lib/build-dir.ts";
+import { auditBuild, remoteHosts } from "../lib/distribute/audit.ts";
+import type { Finding } from "../lib/distribute/audit.ts";
 import {
   APP_ID_RE,
   readDistributeProject,
   writeDistributeFields,
-} from "../lib/distribute/config.js";
-import { PLATFORMS, prepareShell } from "../lib/distribute/native-shell.js";
-import type { Platform } from "../lib/distribute/native-shell.js";
-import { PORTALS } from "../lib/distribute/portals.js";
-import type { Portal } from "../lib/distribute/portals.js";
-import { checkToolchain } from "../lib/distribute/toolchain.js";
-import { startPreview } from "../lib/distribute/preview.js";
-import { withSdkScript } from "../lib/distribute/sdk-script.js";
-import { writeZip } from "../lib/distribute/zip.js";
-import type { ZipOverrides } from "../lib/distribute/zip.js";
-import { buildManifest } from "../lib/manifest.js";
-import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.js";
-import type { OutputArgs } from "../lib/output.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
+} from "../lib/distribute/config.ts";
+import { PLATFORMS, prepareShell } from "../lib/distribute/native-shell.ts";
+import type { Platform } from "../lib/distribute/native-shell.ts";
+import { PORTALS } from "../lib/distribute/portals.ts";
+import type { Portal } from "../lib/distribute/portals.ts";
+import { checkToolchain } from "../lib/distribute/toolchain.ts";
+import { startPreview } from "../lib/distribute/preview.ts";
+import { withSdkScript } from "../lib/distribute/sdk-script.ts";
+import { writeZip } from "../lib/distribute/zip.ts";
+import type { ZipOverrides } from "../lib/distribute/zip.ts";
+import { buildManifest } from "../lib/manifest.ts";
+import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.ts";
+import type { OutputArgs } from "../lib/output.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const OUT_DIR = "distribute";
 

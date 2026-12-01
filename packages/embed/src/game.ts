@@ -3,8 +3,8 @@ import {
   GAME_STARTED_MESSAGE,
   WRAPPER_FRAME_NAME,
   isPauseGameMessage,
-} from "./protocol";
-import type { MessageData } from "./protocol";
+} from "./protocol.ts";
+import type { MessageData } from "./protocol.ts";
 
 export interface PauseHandlers {
   /**

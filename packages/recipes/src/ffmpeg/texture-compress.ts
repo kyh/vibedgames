@@ -3,8 +3,8 @@ import path from "node:path";
 
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
-import type { RecipeContext } from "../recipe";
-import { need, one } from "../recipe";
+import type { RecipeContext } from "../recipe.ts";
+import { need, one } from "../recipe.ts";
 
 const ETC1S_QUALITY = (quality: number) => String(Math.max(1, Math.round((quality / 100) * 255)));
 

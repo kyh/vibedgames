@@ -13,22 +13,22 @@ import {
   videoInput,
 } from "@repo/contract/generate/media-schema";
 
-import { createClient } from "../lib/api.js";
+import { createClient } from "../lib/api.ts";
 import {
   CodexError,
   generateImagesWithCodex,
   placeCodexOutputs,
   chooseProvider,
-} from "../lib/codex.js";
-import { parseDownloadFlag, parseRunInput, readExplicitLocalFile } from "../lib/media-args.js";
-import type { DownloadFlag } from "../lib/media-args.js";
-import { downloadMedia, extractMediaRefs } from "../lib/media-download.js";
-import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.js";
-import { waitForCompletion } from "../lib/media-poll.js";
-import { uploadFile } from "../lib/media-upload.js";
-import { isJsonOutput, outputArgs, writeJson, writeStructured } from "../lib/output.js";
-import { isJsonNumber, isJsonObject, isJsonString } from "../lib/types.js";
-import type { JsonObject, JsonValue } from "../lib/types.js";
+} from "../lib/codex.ts";
+import { parseDownloadFlag, parseRunInput, readExplicitLocalFile } from "../lib/media-args.ts";
+import type { DownloadFlag } from "../lib/media-args.ts";
+import { downloadMedia, extractMediaRefs } from "../lib/media-download.ts";
+import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
+import { waitForCompletion } from "../lib/media-poll.ts";
+import { uploadFile } from "../lib/media-upload.ts";
+import { isJsonOutput, outputArgs, writeJson, writeStructured } from "../lib/output.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "../lib/types.ts";
+import type { JsonObject, JsonValue } from "../lib/types.ts";
 
 type DownloadOutcome = Awaited<ReturnType<typeof downloadMedia>>;
 

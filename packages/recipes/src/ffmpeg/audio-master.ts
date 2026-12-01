@@ -2,9 +2,9 @@ import path from "node:path";
 
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
-import type { RecipeContext } from "../recipe";
-import { need, one, RecipeError } from "../recipe";
-import { loudnormStats, measureLoudness, probe, roundTo } from "./probe";
+import type { RecipeContext } from "../recipe.ts";
+import { need, one, RecipeError } from "../recipe.ts";
+import { loudnormStats, measureLoudness, probe, roundTo } from "./probe.ts";
 
 const CODECS = {
   m4a: ["-c:a", "aac", "-b:a", "160k"],

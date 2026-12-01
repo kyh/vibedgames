@@ -2,8 +2,8 @@ import { parseJson } from "@repo/contract/json";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import { isJsonObject, isJsonString } from "./types.ts";
+import type { JsonValue } from "./types.ts";
 
 export interface ProjectConfig {
   slug: string;

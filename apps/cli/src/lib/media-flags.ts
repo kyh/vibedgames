@@ -1,10 +1,10 @@
 import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
-import { parseRunInput, readExplicitLocalFile } from "./media-args.js";
-import type { LocalFile } from "./media-args.js";
-import { isJsonNumber, isJsonObject, isJsonString } from "./types.js";
-import type { JsonObject, JsonValue } from "./types.js";
+import { parseRunInput, readExplicitLocalFile } from "./media-args.ts";
+import type { LocalFile } from "./media-args.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
+import type { JsonObject, JsonValue } from "./types.ts";
 
 type Schema = z.core.$ZodType;
 

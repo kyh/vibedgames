@@ -8,17 +8,17 @@ import {
   globalInstallArgs,
   globalInstallCommand,
   PKG_NAME,
-} from "../lib/package-manager.js";
-import { isMissingCommand, run } from "../lib/run.js";
+} from "../lib/package-manager.ts";
+import { isMissingCommand, run } from "../lib/run.ts";
 import {
   DEFAULT_AGENTS,
   parseAgents,
   settleSync,
   syncSkills,
   targetFor,
-} from "../lib/skills-install.js";
-import type { InstallReport } from "../lib/skills-install.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
+} from "../lib/skills-install.ts";
+import type { InstallReport } from "../lib/skills-install.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const description = "Install/update vibedgames skills and the vg CLI";
 

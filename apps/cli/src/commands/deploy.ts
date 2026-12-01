@@ -7,22 +7,22 @@ import { consola } from "consola";
 
 import { MAX_UPLOAD_BODY } from "@repo/contract/deploy/deploy-schema";
 
-import { createClient } from "../lib/api.js";
-import { packBuild, packSource } from "../lib/archive.js";
-import { resolveBuildDir } from "../lib/build-dir.js";
+import { createClient } from "../lib/api.ts";
+import { packBuild, packSource } from "../lib/archive.ts";
+import { resolveBuildDir } from "../lib/build-dir.ts";
 import {
   findProjectRoot,
   projectConfigPath,
   readProjectConfig,
   writeProjectConfig,
   SLUG_RE,
-} from "../lib/config-file.js";
-import type { ProjectConfig } from "../lib/config-file.js";
-import { buildManifest } from "../lib/manifest.js";
-import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
-import { isJsonString } from "../lib/types.js";
-import { uploadAll } from "../lib/upload.js";
+} from "../lib/config-file.ts";
+import type { ProjectConfig } from "../lib/config-file.ts";
+import { buildManifest } from "../lib/manifest.ts";
+import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
+import { isJsonString } from "../lib/types.ts";
+import { uploadAll } from "../lib/upload.ts";
 
 const deployArgs = {
   dir: {

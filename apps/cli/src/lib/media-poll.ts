@@ -1,9 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { consola } from "consola";
 
-import type { createClient } from "./api.js";
-import { isJsonNumber, isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import type { createClient } from "./api.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
+import type { JsonValue } from "./types.ts";
 
 type Client = ReturnType<typeof createClient>;
 

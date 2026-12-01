@@ -4,8 +4,8 @@ import path from "node:path";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import { z } from "zod";
 
-import type { ExecOptions, exec } from "./exec";
-import type { Tools } from "./tools";
+import type { ExecOptions, exec } from "./exec.ts";
+import type { Tools } from "./tools.ts";
 
 /** A recipe's file inputs as local paths, keyed by input field. */
 export type RecipeFiles = Record<string, string | string[] | Record<string, string> | undefined>;

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { MAX_INVITE_BATCH } from "@repo/contract/auth/auth-limits";
 
-import { buildInviteRows } from "../src/auth/invite-create";
-import { usdToMicro } from "../src/credits/credit-ledger";
+import { buildInviteRows } from "../src/auth/invite-create.ts";
+import { usdToMicro } from "../src/credits/credit-ledger.ts";
 
 interface Args {
   code: string | null;

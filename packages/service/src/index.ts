@@ -1,3 +1,3 @@
-export { type AppRouter, appRouter } from "./root-router";
+export { type AppRouter, appRouter } from "./root-router.ts";
 
-export { createORPCContext } from "./orpc";
+export { createORPCContext } from "./orpc.ts";

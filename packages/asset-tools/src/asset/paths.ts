@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { JsonCompatible } from "./json.js";
+import type { JsonCompatible } from "./json.ts";
 
 /**
  * Filesystem helpers shared by the ported asset commands. The Python originals

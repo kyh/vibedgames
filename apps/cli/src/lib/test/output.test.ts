@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 
-import { formatField, isJsonOutput, selectField, writeStructured } from "../output.js";
+import { formatField, isJsonOutput, selectField, writeStructured } from "../output.ts";
 
 const RESULT = {
   downloaded_files: ["out/a.png", "out/b.png"],
@@ -136,11 +136,9 @@ test("a field that does not resolve exits non-zero rather than printing nothing"
   const script = `const { writeStructured } = await import(${JSON.stringify(output)});
 writeStructured(${JSON.stringify(RESULT)}, { field: "typo" });`;
 
-  const res = spawnSync(
-    process.execPath,
-    ["--import", "tsx", "--input-type=module", "--eval", script],
-    { encoding: "utf-8" },
-  );
+  const res = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
+    encoding: "utf-8",
+  });
 
   assert.equal(res.status, 1);
   assert.equal(res.stderr, "No such field: typo\n");

@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Browser, BrowserContext, BrowserType, Page } from "playwright";
 
-import { loadProjectChromium } from "./project-playwright.js";
+import { loadProjectChromium } from "./project-playwright.ts";
 
 type NetProbe = NonNullable<typeof globalThis.__VG_NET__>;
 

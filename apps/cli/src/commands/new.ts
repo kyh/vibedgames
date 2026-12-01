@@ -4,13 +4,13 @@ import path from "node:path";
 
 import { defineCommand } from "citty";
 import { consola } from "consola";
-import { SLUG_RE } from "../lib/config-file.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
-import { fetchTemplate, parseTemplateSpec } from "../lib/template-source.js";
-import type { TemplateSpec } from "../lib/template-source.js";
-import { copyTemplate } from "../lib/templates.js";
-import { isJsonObject, isJsonString } from "../lib/types.js";
-import type { JsonObject, JsonValue } from "../lib/types.js";
+import { SLUG_RE } from "../lib/config-file.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
+import { fetchTemplate, parseTemplateSpec } from "../lib/template-source.ts";
+import type { TemplateSpec } from "../lib/template-source.ts";
+import { copyTemplate } from "../lib/templates.ts";
+import { isJsonObject, isJsonString } from "../lib/types.ts";
+import type { JsonObject, JsonValue } from "../lib/types.ts";
 
 type EnginePreset =
   | {

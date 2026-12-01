@@ -2,9 +2,9 @@ import { parseJson } from "@repo/contract/json";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { PKG_NAME } from "./package-manager.js";
-import { isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import { PKG_NAME } from "./package-manager.ts";
+import { isJsonObject, isJsonString } from "./types.ts";
+import type { JsonValue } from "./types.ts";
 
 const findPackage = (dir: string) => {
   const manifestPath = path.join(dir, "package.json");

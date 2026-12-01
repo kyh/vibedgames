@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AsepriteParseError, inferBoundsFromPixels, inspectAseprite } from "../aseprite.js";
+import { AsepriteParseError, inferBoundsFromPixels, inspectAseprite } from "../aseprite.ts";
 import {
   buildAseFile,
   chunks,
   sampleIndexedFile,
   sampleRgbaFile,
-} from "../../../test/ase.fixture.js";
-import { must } from "../../../test/must.js";
+} from "../../../test/ase.fixture.ts";
+import { must } from "../../../test/must.ts";
 
 const rgba = () => inspectAseprite("rgba.aseprite", sampleRgbaFile());
 

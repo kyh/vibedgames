@@ -8,13 +8,13 @@ import { consola } from "consola";
 import type { RouterOutputs } from "@repo/contract";
 import { inspectInput, optimizeInput } from "@repo/contract/asset/asset-schema";
 
-import { createClient } from "../lib/api.js";
-import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.js";
-import { uploadFile } from "../lib/media-upload.js";
-import { outputArgs, writeStructured } from "../lib/output.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
-import { recipeCommands } from "./asset-recipes.js";
-import { ASSET_TOOLS } from "./asset-tools.js";
+import { createClient } from "../lib/api.ts";
+import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
+import { uploadFile } from "../lib/media-upload.ts";
+import { outputArgs, writeStructured } from "../lib/output.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
+import { recipeCommands } from "./asset-recipes.ts";
+import { ASSET_TOOLS } from "./asset-tools.ts";
 
 type Client = ReturnType<typeof createClient>;
 

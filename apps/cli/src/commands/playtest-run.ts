@@ -1,24 +1,24 @@
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import type { JsonValue } from "../lib/types.js";
-import type { Controls } from "../lib/playtest/controls.js";
-import type { RunOptions, Session } from "../lib/playtest/run.js";
-import { authErrorCode, createClient } from "../lib/api.js";
-import { getBaseUrl, getToken } from "../lib/config.js";
-import { outputArgs, writeStructured } from "../lib/output.js";
-import { GameBrowser } from "../lib/playtest/browser.js";
+import type { JsonValue } from "../lib/types.ts";
+import type { Controls } from "../lib/playtest/controls.ts";
+import type { RunOptions, Session } from "../lib/playtest/run.ts";
+import { authErrorCode, createClient } from "../lib/api.ts";
+import { getBaseUrl, getToken } from "../lib/config.ts";
+import { outputArgs, writeStructured } from "../lib/output.ts";
+import { GameBrowser } from "../lib/playtest/browser.ts";
 import {
   DEFAULT_PRESET,
   PRESETS,
   PRESET_NAMES,
   parseControls,
   readControlsArg,
-} from "../lib/playtest/controls.js";
-import { HarnessError } from "../lib/playtest/errors.js";
-import { buildReport, runInPage, verdict } from "../lib/playtest/run.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
-import { ensureAgentBrowser, projectSessionId, resolveGameUrl } from "./playtest.js";
+} from "../lib/playtest/controls.ts";
+import { HarnessError } from "../lib/playtest/errors.ts";
+import { buildReport, runInPage, verdict } from "../lib/playtest/run.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
+import { ensureAgentBrowser, projectSessionId, resolveGameUrl } from "./playtest.ts";
 
 const HARNESS_FAILURE = 2;
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import type { RecipeContext } from "../recipe";
-import { need, RecipeError } from "../recipe";
+import type { RecipeContext } from "../recipe.ts";
+import { need, RecipeError } from "../recipe.ts";
 
 export interface MediaInfo {
   duration: number;

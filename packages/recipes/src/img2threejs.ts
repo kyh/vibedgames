@@ -3,8 +3,8 @@ import path from "node:path";
 
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
-import type { RecipeContext } from "./recipe";
-import { ensureDir, insideDir, named, need, RecipeError, snapshotFiles } from "./recipe";
+import type { RecipeContext } from "./recipe.ts";
+import { ensureDir, insideDir, named, need, RecipeError, snapshotFiles } from "./recipe.ts";
 
 const TAIL = 32 * 1024;
 

@@ -9,9 +9,9 @@ import {
 import { generation } from "@repo/db/drizzle-schema";
 import { and, eq, gt, like, lt, sql } from "drizzle-orm";
 
-import { holdGeneration, MICRO_PER_USD, settleGeneration } from "./credit-ledger";
+import { holdGeneration, MICRO_PER_USD, settleGeneration } from "./credit-ledger.ts";
 
-export { releaseGeneration as releaseRecipe } from "./credit-ledger";
+export { releaseGeneration as releaseRecipe } from "./credit-ledger.ts";
 
 const ENDPOINT_PREFIX = "vibedgames/recipe/";
 

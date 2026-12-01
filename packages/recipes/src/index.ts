@@ -6,29 +6,29 @@ import path from "node:path";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import { fileFields, RECIPES } from "@repo/contract/asset/recipe-schema";
 
-import type { RecipeContext, RecipeFiles, RecipeOutcome, JsonValue } from "./recipe";
-import type { Tools } from "./tools";
-import { runBlender } from "./blender/run";
-import { exec } from "./exec";
-import { audioMaster } from "./ffmpeg/audio-master";
-import { framesToVideo } from "./ffmpeg/frames-to-video";
-import { textureCompress } from "./ffmpeg/texture-compress";
-import { trailerRender } from "./ffmpeg/trailer-render";
-import { videoProbe } from "./ffmpeg/video-probe";
-import { videoToSheet } from "./ffmpeg/video-to-sheet";
-import { imageToThreejs } from "./img2threejs";
-import { collectOutputs, ensureDir, RecipeError, snapshotFiles } from "./recipe";
-import { findTools } from "./tools";
+import type { RecipeContext, RecipeFiles, RecipeOutcome, JsonValue } from "./recipe.ts";
+import type { Tools } from "./tools.ts";
+import { runBlender } from "./blender/run.ts";
+import { exec } from "./exec.ts";
+import { audioMaster } from "./ffmpeg/audio-master.ts";
+import { framesToVideo } from "./ffmpeg/frames-to-video.ts";
+import { textureCompress } from "./ffmpeg/texture-compress.ts";
+import { trailerRender } from "./ffmpeg/trailer-render.ts";
+import { videoProbe } from "./ffmpeg/video-probe.ts";
+import { videoToSheet } from "./ffmpeg/video-to-sheet.ts";
+import { imageToThreejs } from "./img2threejs.ts";
+import { collectOutputs, ensureDir, RecipeError, snapshotFiles } from "./recipe.ts";
+import { findTools } from "./tools.ts";
 
-export { exec, RecipeCommandError } from "./exec";
+export { exec, RecipeCommandError } from "./exec.ts";
 
-export type { JsonValue, RecipeFiles, RecipeOutcome, RecipeOutput } from "./recipe";
+export type { JsonValue, RecipeFiles, RecipeOutcome, RecipeOutput } from "./recipe.ts";
 
-export { contentTypeOf, RecipeError } from "./recipe";
+export { contentTypeOf, RecipeError } from "./recipe.ts";
 
-export type { Tools } from "./tools";
+export type { Tools } from "./tools.ts";
 
-export { findTools, hasTools, which } from "./tools";
+export { findTools, hasTools, which } from "./tools.ts";
 
 type Handler = (ctx: RecipeContext<never>) => Promise<RecipeOutcome>;
 

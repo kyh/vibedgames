@@ -5,8 +5,8 @@ import { afterEach, test } from "node:test";
 import { imageToThreejsInput } from "@repo/contract/asset/recipe-schema";
 import { animate3dInput, imageInput, videoInput } from "@repo/contract/generate/media-schema";
 
-import { mediaFlagArgs, readMediaInput } from "../media-flags.js";
-import { makeCleanups, makeTmpDir } from "../../../test/_helpers.js";
+import { mediaFlagArgs, readMediaInput } from "../media-flags.ts";
+import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

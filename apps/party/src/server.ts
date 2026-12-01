@@ -36,10 +36,10 @@ import {
   ROOM_CAP_QUERY_PARAM,
   ROOM_RULES_QUERY_PARAM,
 } from "@vibedgames/multiplayer";
-import { getColorById } from "./color";
-import type { RoomReport } from "./lobby";
+import { getColorById } from "./color.ts";
+import type { RoomReport } from "./lobby.ts";
 
-export { VgLobby } from "./lobby";
+export { VgLobby } from "./lobby.ts";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 

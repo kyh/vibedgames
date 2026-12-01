@@ -2,8 +2,8 @@ import { createDb } from "@repo/db/drizzle-client";
 import { D1_DATABASE_ID, LOCAL_D1_PERSIST } from "@repo/db/local-d1";
 import { Miniflare } from "miniflare";
 
-import type { Email } from "../src/email/mailer";
-import { createAuth } from "../src/identity/auth";
+import type { Email } from "../src/email/mailer.ts";
+import { createAuth } from "../src/identity/auth.ts";
 
 const email = (process.argv[2] ?? "user@vibedgames.com").toLowerCase();
 

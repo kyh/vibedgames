@@ -4,9 +4,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { z } from "zod";
 
-import { exampleOf, jsonObject, jsonValue, parseJson } from "./json.js";
-import type { Json, JsonObject } from "./json.js";
-import { isPlaceholderKind, PLACEHOLDERS, placeholderFor } from "./placeholders.js";
+import { exampleOf, jsonObject, jsonValue, parseJson } from "./json.ts";
+import type { Json, JsonObject } from "./json.ts";
+import { isPlaceholderKind, PLACEHOLDERS, placeholderFor } from "./placeholders.ts";
 
 export interface McpCall {
   arguments: JsonObject;

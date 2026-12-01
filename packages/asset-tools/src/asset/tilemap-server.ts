@@ -4,8 +4,8 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import path from "node:path";
 
-import { isJsonObject, isJsonString, parseJsonText } from "./json.js";
-import type { JsonValue } from "./json.js";
+import { isJsonObject, isJsonString, parseJsonText } from "./json.ts";
+import type { JsonValue } from "./json.ts";
 import {
   loadManifestJson,
   newMap,
@@ -13,8 +13,8 @@ import {
   sanitizeTilesets,
   tilemapPayload,
   tilesetMetaFromManifest,
-} from "./tilemap.js";
-import type { TilesetMeta } from "./tilemap.js";
+} from "./tilemap.ts";
+import type { TilesetMeta } from "./tilemap.ts";
 
 export const DEFAULT_MAP_WIDTH = 64;
 export const DEFAULT_MAP_HEIGHT = 36;

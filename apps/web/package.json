@@ -59,7 +59,6 @@
     "@vitejs/plugin-react": "catalog:",
     "cf": "catalog:",
     "playwright-core": "^1.65.1",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-singlefile": "^2.3.4"

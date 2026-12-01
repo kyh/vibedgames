@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { verifyAccessToken } from "./oauth-token";
+import { verifyAccessToken } from "./oauth-token.ts";
 
 const ISSUER = "https://vibedgames.com/api/auth";
 const MCP = "https://vibedgames.com/mcp";

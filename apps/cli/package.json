@@ -21,7 +21,7 @@
     "build": "node scripts/build.ts",
     "dev": "node scripts/build.ts --watch",
     "clean": "rm -rf .turbo dist node_modules",
-    "test": "node --import tsx --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
+    "test": "node --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p templates/none && tsc --noEmit -p templates/phaser && tsc --noEmit -p templates/react-r3f && tsc --noEmit -p templates/threejs"
   },
   "devDependencies": {
@@ -50,7 +50,6 @@
     "react-dom": "catalog:",
     "tar": "^7.5.23",
     "three": "^0.186.1",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"

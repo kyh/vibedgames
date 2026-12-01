@@ -2,7 +2,7 @@ import type { JsonValue } from "@repo/contract/json";
 import { parseJson } from "@repo/contract/json";
 import { ORPCError } from "@orpc/server";
 
-import { MAX_FAL_PLATFORM_JSON_BYTES } from "./limits";
+import { MAX_FAL_PLATFORM_JSON_BYTES } from "./limits.ts";
 
 const parseContentLength = (response: Response) => {
   const raw = response.headers.get("content-length");

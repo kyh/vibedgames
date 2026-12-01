@@ -2,7 +2,7 @@ import { defineCommand } from "citty";
 
 import { RECIPE_NAMES } from "@repo/contract/asset/recipe-schema";
 
-import { ASSET_TOOLS } from "./asset-tools.js";
+import { ASSET_TOOLS } from "./asset-tools.ts";
 
 type Shell = "bash" | "zsh" | "fish";
 

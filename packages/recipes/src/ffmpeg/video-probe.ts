@@ -3,9 +3,9 @@ import path from "node:path";
 
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
-import type { JsonValue, RecipeContext } from "../recipe";
-import { ensureDir, need, one } from "../recipe";
-import { measureLoudness, probe, roundTo } from "./probe";
+import type { JsonValue, RecipeContext } from "../recipe.ts";
+import { ensureDir, need, one } from "../recipe.ts";
+import { measureLoudness, probe, roundTo } from "./probe.ts";
 
 const times = (stderr: string, pattern: RegExp) =>
   [...stderr.matchAll(pattern)].map((match) => Number(match.groups?.t));
