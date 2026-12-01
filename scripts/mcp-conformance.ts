@@ -153,6 +153,7 @@ export const mcpConformance = async (url: string, accessToken: string) => {
       async (protocolVersion) => await runConformance(url, accessToken, protocolVersion),
     ),
   ).finally(() => {
+    stopGroups();
     process.off("SIGINT", interrupted);
     process.off("SIGTERM", interrupted);
   });
