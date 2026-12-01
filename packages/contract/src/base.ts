@@ -1,7 +1,11 @@
 import { defineMeta, oc } from "@orpc/contract";
 
-import type { RequiredScope } from "./auth/oauth-scopes";
-import { protectedProcedureSpec, publicProcedureSpec, sessionOnlyProcedureSpec } from "./openapi";
+import type { RequiredScope } from "./auth/oauth-scopes.ts";
+import {
+  protectedProcedureSpec,
+  publicProcedureSpec,
+  sessionOnlyProcedureSpec,
+} from "./openapi.ts";
 
 /**
  * Who may call a procedure: anyone, any credential (session cookie, session

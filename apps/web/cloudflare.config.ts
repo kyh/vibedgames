@@ -40,9 +40,20 @@ const optionalSecrets = {
   ...emailSecrets,
 };
 
+const PRODUCTION_HOSTS: string[] = [
+  "vibedgames.com",
+  "www.vibedgames.com",
+  "vibedgames-web.*.workers.dev",
+];
+
+const PREVIEW_HOSTS: string[] = ["*-vibedgames-web.*.workers.dev"];
+
+const LOCAL_HOSTS: string[] = ["localhost:*", "127.0.0.1:*"];
+
 // WARNING: a Preview binds only preview D1/R2; never let it reach the prod database or bucket.
 const previewEnv = {
   ...secrets,
+  AUTH_ALLOWED_HOSTS: bindings.json(PREVIEW_HOSTS),
   DB: bindings.d1({ name: "vibedgames-preview" }),
   GAMES_BUCKET: bindings.r2({ name: "vibedgames-games-preview" }),
   OAUTH_PROXY_URL: bindings.text("https://www.vibedgames.com"),
@@ -51,6 +62,7 @@ const previewEnv = {
 
 const productionEnv = {
   ...secrets,
+  AUTH_ALLOWED_HOSTS: bindings.json(PRODUCTION_HOSTS),
   DB: bindings.d1({ id: "8aba7674-bee1-4532-b5f0-36243172cf81", name: "vibedgames" }),
   GAMES_BUCKET: bindings.r2({ name: "vibedgames-games" }),
   OAUTH_PROXY_URL: bindings.text("https://www.vibedgames.com"),
@@ -60,12 +72,20 @@ const productionEnv = {
 export default defineConfig(({ isPreview, mode }) => {
   const base = isPreview ? previewEnv : productionEnv;
 
+  const hosts = isPreview ? PREVIEW_HOSTS : PRODUCTION_HOSTS;
+
   const env: typeof base & Partial<typeof optionalSecrets> =
-    mode === "production" ? base : { ...base, ...optionalSecrets };
+    mode === "production"
+      ? base
+      : {
+          ...base,
+          ...optionalSecrets,
+          AUTH_ALLOWED_HOSTS: bindings.json([...hosts, ...LOCAL_HOSTS]),
+        };
 
   return {
     worker: {
-      compatibilityDate: "2026-04-12",
+      compatibilityDate: "2026-07-30",
       compatibilityFlags: ["nodejs_compat"],
       entrypoint: "@tanstack/react-start/server-entry",
       env,

@@ -1,4 +1,3 @@
-/// <reference types="@cloudflare/workers-types" />
 /// <reference types="vite/client" />
 
 declare namespace Cloudflare {

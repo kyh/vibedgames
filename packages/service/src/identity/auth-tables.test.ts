@@ -1,10 +1,25 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { getColumns, is, Table } from "drizzle-orm";
 import * as drizzleSchema from "@repo/db/drizzle-schema-auth";
 import { getAuthTables } from "better-auth/db";
 
-import { auth } from "./auth-codegen";
+import { startD1 } from "../d1.test-utils";
+import { createAuth } from "./auth";
+
+const d1 = await startD1();
+
+const auth = createAuth({
+  baseURL: "https://www.vibedgames.com",
+  db: d1.db,
+  secret: "test-secret-test-secret-test-secret",
+});
+
+await auth.$context;
+
+after(async () => {
+  await d1.close();
+});
 
 const authTables = getAuthTables(auth.options);
 

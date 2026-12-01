@@ -18,15 +18,16 @@
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",
-    "test": "node --import tsx --test 'src/**/*.test.ts'",
-    "typecheck": "tsc --noEmit"
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "invite:create": "tsx scripts/create-invite.ts",
+    "sign-in-code": "dotenv -e ../../.env -- tsx scripts/sign-in-code.ts"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.2",
     "@better-auth/cimd": "1.7.2",
     "@better-auth/core": "1.7.2",
     "@better-auth/drizzle-adapter": "1.7.2",
-    "@better-auth/expo": "1.7.2",
     "@better-auth/mcp": "1.7.2",
     "@better-auth/oauth-provider": "1.7.2",
     "@orpc/server": "catalog:",

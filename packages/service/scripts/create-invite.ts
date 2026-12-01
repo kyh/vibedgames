@@ -1,4 +1,3 @@
-#!/usr/bin/env tsx
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +18,7 @@ interface Args {
 }
 
 const usage =
-  "Usage: pnpm exec tsx packages/service/scripts/create-invite.ts -- [--code <CODE>]\n" +
+  "Usage: pnpm invite:create -- [--code <CODE>]\n" +
   "         [--count <n>] [--credit-usd <n>] [--max-uses <n|unlimited>] [--expires-days <n>] [--note <text>] [--remote]\n" +
   "\n" +
   "  --code <CODE>          Mint one code with this exact value (default: random).\n" +
@@ -123,7 +122,14 @@ const parseArgs = (argv: string[]) => {
   return out;
 };
 
-const lit = (v: string | null) => (v === null ? "NULL" : `'${v.replaceAll("'", "''")}'`);
+type Value = string | number | null;
+
+const insertInvite = (row: Value[]) => ({
+  params: row.flatMap((value) => (value === null ? [] : [String(value)])),
+  sql: `INSERT INTO invite_code (id, code, created_by, credit_micro, max_uses, expires_at, note) VALUES (${row
+    .map((value) => (value === null ? "NULL" : "?"))
+    .join(", ")})`,
+});
 
 const main = () => {
   const args = parseArgs(process.argv.slice(2));
@@ -146,31 +152,30 @@ const main = () => {
     process.exit(1);
   }
 
-  const values = rows
-    .map((r) => {
-      const maxUses = r.maxUses === null || r.maxUses === undefined ? "NULL" : String(r.maxUses);
-
-      const exp =
-        r.expiresAt === null || r.expiresAt === undefined ? "NULL" : String(r.expiresAt.getTime());
-
-      return `(${lit(r.id ?? null)}, ${lit(r.code)}, ${lit(r.createdBy ?? null)}, ${r.creditMicro}, ${maxUses}, ${exp}, ${lit(r.note ?? null)})`;
-    })
-    .join(",\n  ");
-
-  const sql = `INSERT INTO invite_code (id, code, created_by, credit_micro, max_uses, expires_at, note)\nVALUES\n  ${values};`;
+  const batch = rows.map((r) =>
+    insertInvite([
+      r.id,
+      r.code,
+      r.createdBy,
+      r.creditMicro,
+      r.maxUses,
+      r.expiresAt === null ? null : r.expiresAt.getTime(),
+      r.note,
+    ]),
+  );
 
   const tmpDir = mkdtempSync(path.join(tmpdir(), "vg-invite-"));
-  const sqlFile = path.join(tmpDir, "create-invite.sql");
-  writeFileSync(sqlFile, sql);
+  const batchFile = path.join(tmpDir, "create-invite.json");
+  writeFileSync(batchFile, JSON.stringify(batch));
 
   const executeArgs = [
     "-F",
     "db",
     "exec",
-    "tsx",
+    "node",
     "d1-execute.ts",
-    "--file",
-    sqlFile,
+    "--batch",
+    batchFile,
     ...(args.remote ? ["--remote"] : []),
   ];
 

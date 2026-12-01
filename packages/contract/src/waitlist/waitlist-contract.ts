@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { publicBase } from "../base";
-import { documented } from "../openapi";
-import { joinWaitlistInput } from "./waitlist-schema";
+import { publicBase } from "../base.ts";
+import { documented } from "../openapi.ts";
+import { joinWaitlistInput } from "./waitlist-schema.ts";
 
 const waitlistEntry = z.object({
   email: z.string().nullable(),

@@ -1,4 +1,3 @@
-#!/usr/bin/env tsx
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,30 +31,30 @@ const parseArgs = (argv: string[]) => {
   return { email, name, remote };
 };
 
-const lit = (s: string) => `'${s.replaceAll("'", "''")}'`;
-
 const main = () => {
   const args = parseArgs(process.argv.slice(2));
   const userId = crypto.randomUUID();
   const now = Date.now();
 
-  const sql = [
-    `INSERT INTO user (id, email, name, role, email_verified, created_at, updated_at)`,
-    `VALUES (${lit(userId)}, ${lit(args.email.toLowerCase())}, ${lit(args.name)}, 'admin', 1, ${now}, ${now});`,
-  ].join(" ");
+  const batch = [
+    {
+      params: [userId, args.email.toLowerCase(), args.name, String(now), String(now)],
+      sql: "INSERT INTO user (id, email, name, role, email_verified, created_at, updated_at) VALUES (?, ?, ?, 'admin', 1, ?, ?)",
+    },
+  ];
 
   const tmpDir = mkdtempSync(path.join(tmpdir(), "vg-admin-"));
-  const sqlFile = path.join(tmpDir, "create-admin.sql");
-  writeFileSync(sqlFile, sql);
+  const batchFile = path.join(tmpDir, "create-admin.json");
+  writeFileSync(batchFile, JSON.stringify(batch));
 
   const executeArgs = [
     "-F",
     "db",
     "exec",
-    "tsx",
+    "node",
     "d1-execute.ts",
-    "--file",
-    sqlFile,
+    "--batch",
+    batchFile,
     ...(args.remote ? ["--remote"] : []),
   ];
 

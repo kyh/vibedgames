@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { sessionOnlyBase } from "../base";
-import { documented } from "../openapi";
-import { createApiKeyInput, revokeApiKeyInput } from "./api-key-schema";
+import { sessionOnlyBase } from "../base.ts";
+import { documented } from "../openapi.ts";
+import { createApiKeyInput, revokeApiKeyInput } from "./api-key-schema.ts";
 
 const apiKeySummary = z.object({
   createdAt: z.date(),

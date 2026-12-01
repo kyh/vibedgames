@@ -1,14 +1,14 @@
 import { z } from "zod";
 
-import { protectedBase, requiresScope } from "../base";
-import { documented } from "../openapi";
+import { protectedBase, requiresScope } from "../base.ts";
+import { documented } from "../openapi.ts";
 import {
   createInput,
   deleteInput,
   finalizeInput,
   getSourceInput,
   uploadInput,
-} from "./deploy-schema";
+} from "./deploy-schema.ts";
 
 const presignedUpload = z.object({
   headers: z.object({ "content-type": z.string() }),
