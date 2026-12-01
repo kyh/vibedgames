@@ -28,7 +28,11 @@ test("packs the factory, the local modules it reaches and the public files they 
   );
   write("src/materials/wood.ts", 'export const wood = "/textures/wood.png";\n');
   write("src/props/trim/index.ts", 'export const trim = await import("../../lib/brass.ts");\n');
-  write("src/lib/brass.ts", 'export const missing = "/textures/none.png";\n');
+  write(
+    "src/lib/brass.ts",
+    'export const missing = "/textures/none.png";\nexport const escape = "/../secret.json";\n',
+  );
+  write("secret.json", "{}");
   write("src/unused.ts", "export const unused = 1;\n");
   write("public/textures/wood.png", "png");
 

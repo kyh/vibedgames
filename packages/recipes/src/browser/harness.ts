@@ -23,7 +23,6 @@ export const INDEX_HTML = `<!doctype html>
  */
 export const mainTs = (config: HarnessConfig) => `import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { ${config.exportName} as factory } from ${JSON.stringify(config.factoryImport)};
 
 const SIZE = ${config.size};
 const MAP_STRIPPED = ${config.mapStripped};
@@ -55,6 +54,7 @@ const loaded = new Promise<void>((resolve) => {
   setTimeout(resolve, 15000);
 });
 
+const factory = (await import(${JSON.stringify(config.factoryImport)}))[${JSON.stringify(config.exportName)}];
 const model = factory({ castShadow: false, receiveShadow: false });
 scene.add(model);
 
@@ -85,7 +85,7 @@ const size = box.getSize(new THREE.Vector3());
 const center = box.getCenter(new THREE.Vector3());
 const radius = Math.max(size.x, size.y, size.z) * 1.25 || 1;
 
-const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
+const camera = new THREE.PerspectiveCamera(40, 1, radius / 100, radius * 100);
 
 function shoot(azimuthDeg: number, elevationDeg: number) {
   const az = (azimuthDeg * Math.PI) / 180;

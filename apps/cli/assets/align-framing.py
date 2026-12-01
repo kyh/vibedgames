@@ -42,6 +42,13 @@ from extract_pbr_evidence import build_foreground_mask, load_image  # noqa: E402
 Pixels = list[tuple[int, int, int, int]]
 
 
+def png_path(value: str) -> Path:
+    """An --out path: the writer encodes PNG only, so another extension is refused up front."""
+    if Path(value).suffix.lower() != ".png":
+        raise argparse.ArgumentTypeError(f"{value}: --out must end in .png")
+    return Path(value)
+
+
 class Image:
     """An RGBA raster: just enough of an image type for crop, resize and save."""
 
@@ -287,7 +294,7 @@ def main() -> int:
     al = sub.add_parser("align", help="crop a render to the reference's framing")
     al.add_argument("--reference", required=True, type=Path)
     al.add_argument("--render", required=True, type=Path)
-    al.add_argument("--out", required=True, type=Path)
+    al.add_argument("--out", required=True, type=png_path)
     al.add_argument("--bg-threshold", type=int, default=30)
     al.add_argument("--ref-bbox", help="override reference subject bbox: x0,y0,x1,y1 (px or 0-1 fractions)")
     al.add_argument("--render-bbox", help="override render subject bbox (same format)")
@@ -296,7 +303,7 @@ def main() -> int:
     cr.add_argument("--image", required=True, type=Path)
     cr.add_argument("--box", required=True, help="x0,y0,x1,y1 as 0-1 fractions")
     cr.add_argument("--zoom", type=int, default=2)
-    cr.add_argument("--out", required=True, type=Path)
+    cr.add_argument("--out", required=True, type=png_path)
 
     args = ap.parse_args()
     if args.selftest:

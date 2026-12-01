@@ -156,7 +156,10 @@ const runBundled = async (script: string, argv: readonly string[]) => {
   const { loadPyodide } = await import("pyodide");
 
   const pyodide = await loadPyodide({
-    env: { HOME: toVirtual(process.env.HOME ?? process.cwd()), PYTHONDONTWRITEBYTECODE: "1" },
+    env: {
+      HOME: toVirtual(process.env.HOME ?? process.env.USERPROFILE ?? process.cwd()),
+      PYTHONDONTWRITEBYTECODE: "1",
+    },
     indexURL: `${pyodideDir()}${path.sep}`,
     stdin: readStdin(),
   });

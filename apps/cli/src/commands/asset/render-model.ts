@@ -125,11 +125,13 @@ export const projectFiles = (project: string, factory: string) => {
     }
   }
 
+  const publicDir = path.join(project, "public");
+
   const assets = [...files].flatMap((file) =>
     [...readFileSync(file, "utf-8").matchAll(PUBLIC_URL)].flatMap((match) => {
-      const asset = path.join(project, "public", match.groups?.url ?? "");
+      const asset = path.join(publicDir, match.groups?.url ?? "");
 
-      return isFile(asset) && inside(project, asset) ? [asset] : [];
+      return isFile(asset) && inside(publicDir, asset) ? [asset] : [];
     }),
   );
 
@@ -208,7 +210,7 @@ const cloudResult = z.object({
   views: z.array(z.string()).default([]),
 });
 
-const renderInCloud = async (project: string, input: Params, outDir: string) => {
+const submitPacked = async (project: string, input: Params) => {
   const files = projectFiles(project, input.factory);
   const dir = mkdtempSync(path.join(tmpdir(), "vg-render-model-"));
   const tarball = path.join(dir, "project.tar");
@@ -229,20 +231,27 @@ const renderInCloud = async (project: string, input: Params, outDir: string) => 
       await client.asset.renderModel({ ...input, project_url: url, wait_seconds: 20 }),
     );
 
-    if (job.status === "failed") {
-      die(`render-model failed: ${job.error ?? "no reason given"}`);
-    }
-
-    await finish(job, outDir);
-
-    const result = cloudResult.safeParse(job.result);
-    consola.success(
-      `rendered ${result.data?.views.join(", ") ?? ""} on vibedgames ($${job.cost_usd ?? 0}) -> ${outDir}`,
-    );
-    report(result.data?.contact, result.data?.problems ?? []);
+    return job;
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
+};
+
+const renderInCloud = async (project: string, input: Params, outDir: string) => {
+  const job = await submitPacked(project, input);
+
+  if (job.status === "failed") {
+    die(`render-model failed: ${job.error ?? "no reason given"}`);
+  }
+
+  await finish(job, outDir);
+
+  const result = cloudResult.safeParse(job.result);
+
+  consola.success(
+    `rendered ${result.data?.views.join(", ") ?? ""} on vibedgames ($${job.cost_usd ?? 0}) -> ${outDir}`,
+  );
+  report(result.data?.contact, result.data?.problems ?? []);
 };
 
 export const run = async (argv: readonly string[]) => {

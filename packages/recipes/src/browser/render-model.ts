@@ -1,10 +1,10 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import type { Browser, BrowserType, ConsoleMessage, Page } from "playwright-core";
-import type { createServer, ViteDevServer } from "vite";
+import type { BrowserType, ConsoleMessage, Page } from "playwright-core";
+import type { createServer, searchForWorkspaceRoot, ViteDevServer } from "vite";
 import { z } from "zod";
 
 import { RecipeError } from "../recipe.ts";
@@ -80,11 +80,18 @@ const hasDefaultChromium = (module: unknown): module is { default: { chromium: B
   "default" in module &&
   hasChromium(module.default);
 
-const hasCreateServer = (module: unknown): module is { createServer: typeof createServer } =>
+const hasCreateServer = (
+  module: unknown,
+): module is {
+  createServer: typeof createServer;
+  searchForWorkspaceRoot: typeof searchForWorkspaceRoot;
+} =>
   typeof module === "object" &&
   module !== null &&
   "createServer" in module &&
-  typeof module.createServer === "function";
+  typeof module.createServer === "function" &&
+  "searchForWorkspaceRoot" in module &&
+  typeof module.searchForWorkspaceRoot === "function";
 
 const resolveIn = (modules: string, name: string) => {
   try {
@@ -116,19 +123,26 @@ const loadVite = async (modules: string) => {
     throw new RecipeError(`vite under ${modules} has no createServer.`);
   }
 
-  return module.createServer;
+  return module;
+};
+
+const servable = (modules: string, workspaceRoot: string) => {
+  const installed = path.join(path.resolve(modules), "node_modules");
+
+  return [workspaceRoot, ...(existsSync(installed) ? [realpathSync(installed)] : [])];
 };
 
 const startVite = async (project: string, modules: string, harness: string) => {
-  const create = await loadVite(modules);
+  const vite = await loadVite(modules);
+  const allow = servable(modules, vite.searchForWorkspaceRoot(project));
 
-  const server: ViteDevServer = await create({
+  const server: ViteDevServer = await vite.createServer({
     cacheDir: path.join(harness, ".vite"),
     clearScreen: false,
     configFile: false,
     logLevel: "error",
     root: project,
-    server: { fs: { strict: false }, hmr: false, host: "127.0.0.1", port: 0, watch: null },
+    server: { fs: { allow, strict: true }, hmr: false, host: "127.0.0.1", port: 0, watch: null },
   });
 
   await server.listen();
@@ -197,29 +211,18 @@ const mount = async (page: Page, url: string, problems: string[]) => {
   }
 };
 
-/**
- * Mounts a generated three.js factory in a throwaway Vite page, frames it by its own bounds and
- * shoots fixed camera angles in Chromium. Writes `<view>.png`, `contact.json` (counts, sockets,
- * pivots, bounds, page errors) and `parts.json` (the runtime part manifest), `-stripped` suffixed
- * for a map-stripped run, plus `meshes.json` when asked.
- */
-export const renderFactory = async (options: RenderFactoryOptions) => {
-  const project = path.resolve(options.project);
-  const views = resolveViews(options.views, options.elevation);
-  const harness = path.join(project, HARNESS_DIR);
+const capture = async (
+  chromium: BrowserType,
+  url: string,
+  views: ReadonlyMap<string, Angle>,
+  options: RenderFactoryOptions,
+) => {
   const outDir = path.resolve(options.outDir);
   const suffix = options.mapStripped ? "-stripped" : "";
   const problems: string[] = [];
-
-  mkdirSync(outDir, { recursive: true });
-  writeHarness(harness, path.resolve(project, options.factory), options);
-
-  const chromium = await loadChromium(options.modules);
-  const { server, url } = await startVite(project, options.modules, harness);
-  let browser: Browser | null = null;
+  const browser = await chromium.launch({ args: [...(options.chromiumArgs ?? [])] });
 
   try {
-    browser = await chromium.launch({ args: [...(options.chromiumArgs ?? [])] });
     const page = await browser.newPage({ viewport: { height: options.size, width: options.size } });
 
     await mount(page, url, problems);
@@ -232,6 +235,7 @@ export const renderFactory = async (options: RenderFactoryOptions) => {
     }
 
     const contact = contactRecord.parse(await page.evaluate("window.__render.contact"));
+
     writeJson(path.join(outDir, `contact${suffix}.json`), { ...contact, problems });
     writeJson(
       path.join(outDir, `parts${suffix}.json`),
@@ -245,9 +249,35 @@ export const renderFactory = async (options: RenderFactoryOptions) => {
 
     return { contact, problems, views: [...views.keys()] };
   } finally {
-    await browser?.close();
-    await server.close();
+    await browser.close();
+  }
+};
 
+/**
+ * Mounts a generated three.js factory in a throwaway Vite page, frames it by its own bounds and
+ * shoots fixed camera angles in Chromium. Writes `<view>.png`, `contact.json` (counts, sockets,
+ * pivots, bounds, page errors) and `parts.json` (the runtime part manifest), `-stripped` suffixed
+ * for a map-stripped run, plus `meshes.json` when asked.
+ */
+export const renderFactory = async (options: RenderFactoryOptions) => {
+  const project = path.resolve(options.project);
+  const views = resolveViews(options.views, options.elevation);
+  const harness = path.join(project, HARNESS_DIR);
+
+  mkdirSync(path.resolve(options.outDir), { recursive: true });
+
+  try {
+    writeHarness(harness, path.resolve(project, options.factory), options);
+
+    const chromium = await loadChromium(options.modules);
+    const { server, url } = await startVite(project, options.modules, harness);
+
+    try {
+      return await capture(chromium, url, views, options);
+    } finally {
+      await server.close();
+    }
+  } finally {
     if (options.keepHarness !== true) {
       rmSync(harness, { force: true, recursive: true });
     }

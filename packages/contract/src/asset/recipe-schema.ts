@@ -344,7 +344,7 @@ export const RENDER_MODEL_VIEWS = [
 
 const RENDER_VIEW = /^(?:three-quarter|front|side|back|left|top|raking|az-?\d{1,3}(?:\.\d+)?)$/u;
 
-const PROJECT_PATH = /^(?!\/)(?!(?:.*\/)?\.\.(?:\/|$))[\w./-]{1,256}$/u;
+const PROJECT_PATH = /^(?!\/)(?!(?:.*\/)?\.\.?(?:\/|$))[\w./-]{0,255}[\w-]$/u;
 
 export const renderModelInput = z.object({
   elevation: z

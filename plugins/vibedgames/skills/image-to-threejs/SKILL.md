@@ -44,7 +44,7 @@ changes when `vg` does; `references/spec-contract.md` is verified against that
 version.
 
 Nothing else to install. The pipeline's Python runs inside `vg` (it uses `uv`
-instead when that is on PATH, which is faster). `vg asset render-model` renders in
+instead when that is on PATH, which is faster; `VG_PYTHON=bundled` or `VG_PYTHON=uv` forces one). `vg asset render-model` renders in
 the project's own browser when it has `three`, `vite` and `playwright` with its
 Chromium; otherwise it packs the factory, the local modules it imports and the
 `public/` files it loads and renders on vibedgames (billed from $0.01).
