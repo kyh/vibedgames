@@ -86,7 +86,7 @@ const readRecord = async <K extends keyof CacheEntries>(key: K, version: string)
     "payload" in value &&
     value.version === version
   ) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion -- IndexedDB returns an untyped structured clone; only writeRecord fills this store, with CacheEntries[K] under key K, and the version check above ties it to this build
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- IndexedDB returns an untyped structured clone; only writeRecord fills this store, with CacheEntries[K] under key K, and the version check above ties it to this build
     return value.payload as CacheEntries[K];
   }
 

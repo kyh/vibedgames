@@ -19,7 +19,7 @@ const RULE_INNER_FRAC = 0.5;
 const RULE_INNER_OFFSET = 3;
 const RULE_MIN_SPAN = 12;
 
-export interface FrameMetrics {
+interface FrameMetrics {
   empty: boolean;
   area_frac: number;
   height: number;
@@ -30,7 +30,7 @@ export interface FrameMetrics {
   rule_edges: number;
 }
 
-export interface QcCheck {
+interface QcCheck {
   check: "empty" | "clip" | "grid" | "baseline" | "size" | "facing";
   severity: "warn" | "hint";
   frames: number[];
@@ -66,14 +66,6 @@ const pstdev = (values: number[]) => {
 };
 
 const percent = (value: number, digits = 0) => `${roundTo(value * 100, digits).toFixed(digits)}%`;
-
-export interface FrameGrid {
-  frameWidth: number;
-  frameHeight: number;
-  count: number;
-  columns: number;
-  rows: number;
-}
 
 /**
  * Resolve the frame grid: an explicit override wins, then a sibling
@@ -156,8 +148,7 @@ export const frameGeometry = (
 const isRuledEdge = (outer: number, inner: number) =>
   outer >= RULE_EDGE_FRAC && inner <= RULE_INNER_FRAC;
 
-/** Per-frame alpha statistics, row-major across a possibly multi-row grid. */
-export const frameMetrics = (
+const frameMetrics = (
   sheet: Bitmap,
   index: number,
   geometry: { frameWidth: number; frameHeight: number; columns: number },
@@ -324,7 +315,7 @@ const isLocalExtremum = (values: number[], i: number) => {
   return (value > prev && value > next) || (value < prev && value < next);
 };
 
-export const qc = (metrics: FrameMetrics[]) => {
+const qc = (metrics: FrameMetrics[]) => {
   const checks: QcCheck[] = [];
 
   const live = metrics.flatMap((m, i) => {
@@ -441,7 +432,7 @@ export const qc = (metrics: FrameMetrics[]) => {
   return checks;
 };
 
-export const verdictFor: (checks: QcCheck[]) => QcReport["verdict"] = (checks) => {
+const verdictFor: (checks: QcCheck[]) => QcReport["verdict"] = (checks) => {
   if (checks.some((c) => c.severity === "warn")) {
     return "warn";
   }

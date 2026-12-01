@@ -44,11 +44,6 @@ export const globFrames = (dir: string, pattern = "frame-*.png") => {
     .map((name) => path.join(dir, name));
 };
 
-export interface LoadedFrame {
-  path: string;
-  image: Bitmap;
-}
-
 /** Load every frame matching `pattern`, failing loudly when none match. */
 export const loadFrames = (dir: string, pattern = "frame-*.png") => {
   const paths = globFrames(dir, pattern);

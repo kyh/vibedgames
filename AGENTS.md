@@ -53,7 +53,7 @@ Headless auth without a browser:
 # CLI — overrides the saved login without clobbering ~/.config/vg/auth.json
 VG_API_URL=http://localhost:5173 VG_TOKEN=dev-local-session-token-0000000000 vg whoami
 
-# raw oRPC — POST only; GET is not a supported method and 404s
+# raw oRPC — POST only (RPCLink's default); the route has no GET
 curl -s -X POST 'http://localhost:5173/api/orpc/deploy/list' \
   -H 'Authorization: Bearer dev-local-session-token-0000000000' \
   -H 'content-type: application/json' \
@@ -108,13 +108,14 @@ pnpm verify   # typecheck · lint · format · knip · test
 
 **Lint is a clean gate.** `oxlint.config.ts` extends the ultracite presets (`ultracite/oxlint/core`, `react`, `anti-slop`, `landmines`); every rule is an error, `lint` fails on the first one, and it is type-aware (run by the `oxlint-tsgolint` devDependency), so a file no tsconfig covers lints as `any` and fails. Strictness lives in the config's `options` (`denyWarnings`, `reportUnusedDisableDirectives`, `typeAware`), so `pnpm lint`, `lint:fix`, the editor and the agent hooks run the same lint, and an unused disable comment fails. Fix the code, don't add config overrides or `oxlint-disable` comments; when a rule is genuinely wrong for a line, a `// oxlint-disable-next-line rule -- why` needs a stated reason. Landmines bans prose comments (TSDoc on exported API, functional directives and a single-line `// WARNING:` for a recurring footgun stay; rationale goes in the PR or here), annotated return types (pin a contract on the variable, `const f: (a: A) => T = (a) => …`, or with `satisfies`), test doubles (talk to a real local server through a base-URL override, as `packages/service/src/upstream.test-utils.ts` does; for a host that can't be overridden, MSW intercepts it, as `cimd-fetch.test.ts` and `inline-files.test.ts` do), fixed sleeps (wait on a fence or event), and tests away from their module (a test with one owning module sits beside it or in its `test/` directory). The deliberate exceptions, each for a reason:
 
+- `typescript/consistent-type-assertions` is `never`: no `as` outside the few documented boundary casts that disable it by name (the multiplayer React hooks, crazy-waymo's world cache), and `switch-exhaustiveness-check` treats a `default` as covering the rest of a union.
 - `no-use-before-define` ignores functions and variables: scripts read entry point first, helpers below, and a reference inside a function body runs after the module has evaluated, so only same-scope use (a real TDZ error) fails.
 - `typescript/consistent-type-definitions` is off for the games' JSON payload modules (`jsonPayloadModules`): a type alias gets an implicit index signature and an interface never does, and those payloads are handed to JSON-shaped index-signature types; `[key: string]: unknown` on an interface would admit any key. Outside `games/` the consuming boundary is generic over the payload instead.
 - `games/strikeforce/src/core/strikeforce-core.js` is ignored: a de-minified bundle vendored whole, whose `[net]` hooks are the only hand edits; the TypeScript around it is linted.
 - `typescript/no-floating-promises` treats `node:test`'s `describe`/`it`/`suite`/`test` as safe to leave unawaited.
 - `no-fixed-sleep` allows one sleep in `apps/party/test/integration.test.ts`: the restart test waits out the server's persist debounce, which sends no signal when it fires.
 
-**knip is a gate.** `pnpm knip` (in `verify` and CI) fails on an unused file or dependency, an unlisted one, or a binary no workspace provides, across the platform workspaces (`apps/*`, `packages/*`, root `scripts/`). `knip.json` names what knip cannot find on its own: the `cloudflare.config.ts` entries, the CLI's project templates, the MCP app's entry, the evals' `vg` shim (spawned by path), and `wrangler` in party and games, the build backend `cf build` needs there (web builds through `@cloudflare/vite-plugin`), `vite` for `scripts/trailer-capture.ts` (it runs a game's own) and `vg` for the factory (the operator's global install). `games/*` is outside it on purpose: example games are product content with their own one-off tools. `plugins/**` holds no code to check. Unused exports are not gated yet (`exclude` in `knip.json`): removing that line is the next step.
+**knip is a gate.** `pnpm knip` (in `verify` and CI) fails on an unused file, dependency, export or exported type, an unlisted dependency, or a binary no workspace provides, across the platform workspaces (`apps/*`, `packages/*`, root `scripts/`). `knip.json` names what knip cannot find on its own: the `cloudflare.config.ts` entries, the CLI's project templates, the MCP app's entry, the evals' `vg` shim (spawned by path), and `wrangler` in party and games, the build backend `cf build` needs there (web builds through `@cloudflare/vite-plugin`), `vite` for `scripts/trailer-capture.ts` (it runs a game's own) and `vg` for the factory (the operator's global install). `games/*` is outside it on purpose: example games are product content with their own one-off tools. `plugins/**` holds no code to check.
 
 `pnpm test` runs each workspace's own suite: the `vg` CLI's units, the sims and smoke checks in all fourteen example games, `apps/web`'s content-negotiation / structured-data / page-content / OpenAPI / oRPC-handler units, the games and party workers under workerd, and the packages' units. Nine suites run against a real local D1: `startD1` (`packages/service/src/d1.test-utils.ts`) starts Miniflare's D1 and applies the schema `drizzle-kit export` prints from the same TypeScript the push reads, so `packages/service`'s auth, auth-cookies, auth-tables, root-router, generate-router and stripe suites and `apps/web`'s mcp, mcp-tasks and orpc-handler suites run procedures and better-auth against real tables. Nothing in `verify` renders a web route or drives a browser, and upstreams (fal, TypeSafe, Stripe) are local stand-ins — so a green `verify` is a floor, not proof. Drive the change: `vg playtest` for games (see the `playtest` skill), the recipe below for the web app.
 
@@ -334,7 +335,7 @@ pnpm lint:fix         # Lint + fix
 pnpm test             # Run all tests (turbo run test)
 pnpm format           # Format check (oxfmt --check)
 pnpm format:fix       # Format + write
-pnpm knip             # Unused files and dependencies
+pnpm knip             # Unused files, dependencies and exports
 pnpm db:push          # Push schema to local D1 (Miniflare file)
 pnpm db:push-remote   # Print the plan, then push schema to prod on a typed yes (.env.production.local)
 pnpm db:studio        # drizzle-kit studio on the local D1

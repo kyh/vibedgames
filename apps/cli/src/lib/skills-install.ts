@@ -259,11 +259,6 @@ const readJson = (file: string) => {
   }
 };
 
-export interface Manifest {
-  skills: string[];
-  agents: string[];
-}
-
 /** What vg has installed here, if anything. */
 export const readManifest = (target: InstallTarget) => {
   const data = readJson(manifestPath(target));

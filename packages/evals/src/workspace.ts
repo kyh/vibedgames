@@ -13,7 +13,7 @@ import path from "node:path";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
-export const CLI_ENTRY = path.join(REPO_ROOT, "apps", "cli", "dist", "index.js");
+const CLI_ENTRY = path.join(REPO_ROOT, "apps", "cli", "dist", "index.js");
 
 const SHIM = path.join(import.meta.dirname, "vg-shim.ts");
 const TSX = import.meta.resolve("tsx");

@@ -53,12 +53,9 @@ export const parseProvider: (raw: string, from?: string) => Provider = (
   throw new Error(`Unknown provider "${name}" (${from}). Supported: vibedgames, codex.`);
 };
 
-/** The pseudo-endpoint that names the Codex path outright: `vg generate run codex`. */
-export const CODEX_ENDPOINT = "codex";
+const CODEX_ENDPOINT = "codex";
 
-/** The OpenAI image family: what a signed-in Codex plan generates itself. */
-export const isOpenAiImageEndpoint = (endpointId: string) =>
-  /^openai\/gpt-image/iu.test(endpointId);
+const isOpenAiImageEndpoint = (endpointId: string) => /^openai\/gpt-image/iu.test(endpointId);
 
 const isLocalReference = (ref: string) => !/^(?:https?:|data:)/iu.test(ref);
 

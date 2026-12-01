@@ -198,8 +198,7 @@ const instructions = [
   API_KEY_HINT,
 ].join(" ");
 
-/** Builds a fresh server per request: the handler is stateless, so nothing outlives a call. */
-export const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
+const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
   createMcpHandler(async () => {
     const server = new McpServer(serverInfo, { instructions });
     const { tools: registered } = await registrar.register(server, { context });
@@ -215,13 +214,7 @@ export const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =
     return server;
   });
 
-/**
- * Credentials are bearer-only: the cookie is dropped before the context is
- * built, so a page on a same-site game subdomain cannot ride a signed-in
- * user's session into a tool call. The `Origin` check is MCP's own
- * DNS-rebinding guard and matches `/api/orpc`'s.
- */
-export const withoutCookies = (headers: Headers) => {
+const withoutCookies = (headers: Headers) => {
   const bearerOnly = new Headers(headers);
   bearerOnly.delete("cookie");
 
@@ -259,6 +252,12 @@ const readCapped = async (stream: ReadableStream<unknown>, limit: number) => {
 
 const tooLarge = () => jsonError(413, "PAYLOAD_TOO_LARGE", "Request body is too large.");
 
+/**
+ * Credentials are bearer-only: the cookie is dropped before the context is
+ * built, so a page on a same-site game subdomain cannot ride a signed-in
+ * user's session into a tool call. The `Origin` check is MCP's own
+ * DNS-rebinding guard and matches `/api/orpc`'s.
+ */
 export const handleMcpRequest = async (
   request: Request,
   createContext: (headers: Headers) => Promise<ORPCContext>,

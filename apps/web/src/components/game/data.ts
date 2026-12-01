@@ -20,8 +20,6 @@ export const gameSearchSchema = z.object({
   game: z.string().default("starfall"),
 });
 
-export type GameSearch = z.infer<typeof gameSearchSchema>;
-
 export const featuredGames: FeaturedGame[] = [
   {
     colorScheme: "dark",

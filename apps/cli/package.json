@@ -50,7 +50,7 @@
     "react-dom": "catalog:",
     "tar": "^7.5.23",
     "three": "^0.186.1",
-    "tsx": "^4.23.15",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"

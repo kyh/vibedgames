@@ -37,12 +37,7 @@ export const findRepoRoot = (start: string = process.cwd()) => {
   return isVibedgamesRepo(fromSource) ? fromSource : null;
 };
 
-/**
- * Where games live when no folder is given: gitignored .workspaces inside the
- * repo during development; a visible ~/vibedgames/<slug> for installed users —
- * stable regardless of cwd, so start/stop/status/approve always agree.
- */
-export const defaultWorkspace = (slug: string) => {
+const defaultWorkspace = (slug: string) => {
   const repoRoot = findRepoRoot();
 
   return repoRoot !== null && repoRoot !== ""
@@ -72,12 +67,7 @@ export const normalizeSlug = (raw: string) => {
   return SLUG_RE.test(slug) ? slug : null;
 };
 
-/**
- * Loosely coerce arbitrary text (a folder name, the first words of an idea)
- * into a valid slug, or null when nothing usable survives. Long results are
- * clipped at a word boundary so derived subdomains stay readable.
- */
-export const slugify = (raw: string) => {
+const slugify = (raw: string) => {
   let s = raw
     .trim()
     .toLowerCase()
@@ -180,6 +170,10 @@ export const availableSlug = (base: string) => {
  * Resolve a game's project directory from its slug and an optional --dir /
  * folder override, migrating any pre-rename `.studio/` layout before anything
  * inspects the blackboard.
+ *
+ * Without an override, games live in gitignored .workspaces inside the repo
+ * during development and in a visible ~/vibedgames/<slug> for installed users —
+ * stable regardless of cwd, so start/stop/status/approve always agree.
  */
 export const resolveWorkspace = (slug: string, override?: string) => {
   const workspace =

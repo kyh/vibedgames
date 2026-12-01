@@ -17,10 +17,6 @@ export interface ZipEntry {
 /** Bytes to pack in place of a file's own, by archive path. */
 export type ZipOverrides = Map<string, Uint8Array>;
 
-export interface ZipResult {
-  bytes: number;
-}
-
 /**
  * Write `entries` as a zip whose root is the build root: a portal looks for
  * `index.html` at the top of the archive, not inside a folder.

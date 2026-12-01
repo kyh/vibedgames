@@ -62,11 +62,6 @@ const hmacMatches = async (secret: string, message: string, signature: Uint8Arra
     new TextEncoder().encode(message),
   );
 
-export interface MintedToken {
-  token: string;
-  expiresAt: number;
-}
-
 export const mintPlaytestToken = async (secret: string, userId: string, now = Date.now()) => {
   const expiresAt = now + PLAYTEST_TOKEN_TTL_MS;
   const nonce = base64url(crypto.getRandomValues(new Uint8Array(12)));
@@ -79,11 +74,6 @@ export const mintPlaytestToken = async (secret: string, userId: string, now = Da
 
   return { expiresAt, token: `${PREFIX}.${payload}.${signature}` };
 };
-
-export interface VerifiedToken {
-  userId: string;
-  expiresAt: number;
-}
 
 /** The token's claims if it is genuine and unexpired, else null. */
 export const verifyPlaytestToken = async (secret: string, token: string, now = Date.now()) => {

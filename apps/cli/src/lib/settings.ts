@@ -51,7 +51,7 @@ export const isSettingKey = (key: string): key is SettingKey => Object.hasOwn(SE
 
 export const SETTING_KEYS: SettingKey[] = Object.keys(SETTINGS).filter((key) => isSettingKey(key));
 
-export type SettingSource = "env" | "config" | "default";
+type SettingSource = "env" | "config" | "default";
 
 export interface ResolvedSetting {
   key: SettingKey;

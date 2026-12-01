@@ -12,21 +12,11 @@ import type { RGB } from "../image/raster.js";
 
 export const HIGH_FRINGE_REMOVAL_RATIO = 0.02;
 
-export const colorDistance = (a: RGB, b: RGB) =>
+const colorDistance = (a: RGB, b: RGB) =>
   // oxlint-disable-next-line unicorn/prefer-modern-math-apis -- Math.hypot rounds differently from sqrt of an exact integer sum; tolerance boundaries must match the Python original
   Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
 
-export interface FringeChannels {
-  dominant: number[];
-  suppressed: number[];
-}
-
-/**
- * Split RGB channel indices into matte-dominant and matte-suppressed groups.
- * Throws when the matte cannot be split (grey or white), because fringe
- * detection needs at least one high and one low channel.
- */
-export const chromaFringeChannels = (chroma: RGB) => {
+const chromaFringeChannels = (chroma: RGB) => {
   const dominant = [0, 1, 2].filter((i) => (chroma[i] ?? 0) >= 128);
   const suppressed = [0, 1, 2].filter((i) => (chroma[i] ?? 0) < 128);
 
@@ -40,12 +30,10 @@ export const chromaFringeChannels = (chroma: RGB) => {
   return { dominant, suppressed };
 };
 
-/** Strongly green-dominant matte — the legacy green path. */
-export const isGreenMatte = (chroma: RGB) =>
+const isGreenMatte = (chroma: RGB) =>
   chroma[1] >= 180 && chroma[1] - Math.max(chroma[0], chroma[2]) >= 80;
 
-/** Saturated enough for fringe cleanup. */
-export const isKeyableFringeChroma = (chroma: RGB) => {
+const isKeyableFringeChroma = (chroma: RGB) => {
   let split;
 
   try {
@@ -60,7 +48,7 @@ export const isKeyableFringeChroma = (chroma: RGB) => {
   return low >= 180 && low - high >= 80;
 };
 
-export const fringeWarning = (removed: number, kept: number, chroma: RGB) => {
+const fringeWarning = (removed: number, kept: number, chroma: RGB) => {
   const total = removed + kept;
 
   if (total <= 0) {
@@ -78,17 +66,7 @@ export const fringeWarning = (removed: number, kept: number, chroma: RGB) => {
         "been removed. Use a matte color absent from the sprite, or pass --no-decontam.";
 };
 
-/**
- * Flood transparency inward from the border, marking every transparent pixel
- * reachable from outside.
- *
- * This is what protects matte-coloured detail *inside* the sprite: a green
- * highlight enclosed by the character is transparent-eligible by colour but
- * unreachable from the edge, so it survives keying.
- *
- * `isFloodable(index)` reports whether a pixel counts as transparent.
- */
-export const backgroundReachable = (
+const backgroundReachable = (
   width: number,
   height: number,
   isFloodable: (index: number) => boolean,
@@ -169,8 +147,7 @@ const hasBackgroundNeighbor = (
   return false;
 };
 
-/** Keep only connected opaque components of at least `minArea` pixels. */
-export const keepLargestComponents = (image: Bitmap, minArea: number) => {
+const keepLargestComponents = (image: Bitmap, minArea: number) => {
   const { width, height } = image;
   const seen = new Uint8Array(width * height);
   const queue = new Int32Array(width * height);
@@ -244,7 +221,7 @@ export const keepLargestComponents = (image: Bitmap, minArea: number) => {
   return out;
 };
 
-export interface KeyRecord {
+interface KeyRecord {
   chromaRgb: number[];
   tolerance: number;
   keepLargest: boolean;
@@ -253,11 +230,6 @@ export interface KeyRecord {
   inToleranceCandidates: number;
   keptPixels: number;
   bbox: number[] | null;
-}
-
-export interface KeyMatteResult {
-  image: Bitmap;
-  record: KeyRecord;
 }
 
 const matteCandidates = (image: Bitmap, chroma: RGB, tolerance: number) => {
@@ -348,7 +320,7 @@ export const keyMatte = (
   };
 };
 
-export interface FringeRecord {
+interface FringeRecord {
   chromaRgb: number[];
   removedFringePixels: number;
   keptPixels: number;
@@ -358,11 +330,6 @@ export interface FringeRecord {
   edgeRadius: number;
   bbox: number[] | null;
   warning: string | null;
-}
-
-export interface FringeCleanResult {
-  image: Bitmap;
-  record: FringeRecord;
 }
 
 /**
@@ -473,17 +440,12 @@ const nearTransparentMask = (image: Bitmap, radius: number) => {
   return near;
 };
 
-export interface DespillRecord {
+interface DespillRecord {
   chromaRgb: number[];
   edgeRadius: number;
   bandOnly: boolean;
   despilledPixels: number;
   spillRemoved: number;
-}
-
-export interface DespillResult {
-  image: Bitmap;
-  record: DespillRecord;
 }
 
 /**
@@ -551,24 +513,11 @@ export const despillChroma = (
   };
 };
 
-export interface DecontamRecord {
+interface DecontamRecord {
   specksRemoved: number;
 }
 
-export interface DecontamResult {
-  image: Bitmap;
-  record: DecontamRecord;
-}
-
-/**
- * Drop leftover near-pure-matte specks anywhere on the sprite, not just the
- * edge band.
- *
- * A dark subject keyed against a bright matte leaves antialiased matte-tinted
- * pixels the edge despill misses. A real character colour — a red shirt under
- * a magenta matte — is not near-pure matte and survives.
- */
-export const decontaminateMatte = (
+const decontaminateMatte = (
   image: Bitmap,
   options: { chroma: RGB; excess?: number; minLevel?: number },
 ) => {
@@ -604,7 +553,14 @@ export interface ChromaCleanResult {
   decontam: DecontamRecord | { skipped: true };
 }
 
-/** Key, then de-fringe, then despill, then decontaminate — the full path. */
+/**
+ * Key, then de-fringe, then despill, then decontaminate — the full path.
+ *
+ * Decontamination drops near-pure-matte specks anywhere on the sprite, not just
+ * the edge band: a dark subject keyed against a bright matte leaves antialiased
+ * matte-tinted pixels the edge despill misses. A real character colour — a red
+ * shirt under a magenta matte — is not near-pure matte and survives.
+ */
 export const cleanChroma: (
   image: Bitmap,
   options: {

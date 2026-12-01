@@ -38,13 +38,6 @@ export interface ShellInput {
   say: (message: string) => void;
 }
 
-export interface ShellResult {
-  /** The project to open in Xcode or Android Studio, relative to the project root. */
-  project: string;
-  /** False when the shell still carries Capacitor's placeholder icon. */
-  icon: boolean;
-}
-
 const CAPACITOR = "^8.0.0";
 const ASSETS = "@capacitor/assets@^4.0.0";
 const MIN_ICON = 1024;

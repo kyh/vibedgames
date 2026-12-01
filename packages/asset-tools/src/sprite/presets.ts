@@ -14,7 +14,7 @@ export interface ActionPreset {
   selectionPolicy: SelectionPolicy;
 }
 
-export type ActionFacts = ActionPreset & {
+type ActionFacts = ActionPreset & {
   anchorPolicy: "preserve-motion" | "grounded";
   profileOverride?: boolean;
   requestedFrames?: number;

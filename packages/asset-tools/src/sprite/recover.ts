@@ -1,24 +1,13 @@
 import { Bitmap } from "../image/raster.js";
 
-/**
- * Recover individual poses from a generated pose board by finding connected
- * blobs of non-background pixels, rather than slicing the grid uniformly.
- *
- * Image models rarely land poses on an exact grid — a character drifts out of
- * its cell, or an attack arc overhangs the next one. Uniform slicing then cuts
- * limbs in half. Finding each pose as a connected component and cropping to
- * its own bounds survives that drift; the grid is used only to decide which
- * cell a recovered pose belongs to.
- */
-
-export interface Component {
+interface Component {
   area: number;
   bbox: [number, number, number, number];
   center: [number, number];
   points: number[];
 }
 
-export interface RecoverResult {
+interface RecoverResult {
   sheet: string;
   bg_rgb: [number, number, number];
   rows: number;
@@ -68,11 +57,7 @@ const foregroundMask = (image: Bitmap, background: [number, number, number], thr
   return mask;
 };
 
-export const findComponents = (
-  image: Bitmap,
-  background: [number, number, number],
-  threshold: number,
-) => {
+const findComponents = (image: Bitmap, background: [number, number, number], threshold: number) => {
   const { width, height } = image;
   const mask = foregroundMask(image, background, threshold);
 
@@ -164,13 +149,13 @@ export const findComponents = (
   return components;
 };
 
-export interface RecoverOutput {
-  result: RecoverResult;
-  crops: { index: number; image: Bitmap }[];
-}
-
 /**
- * Assign recovered blobs to grid cells and crop each to its own bounds.
+ * Recover individual poses from a generated pose board by finding connected
+ * blobs of non-background pixels, rather than slicing the grid uniformly.
+ * Image models rarely land poses on an exact grid — a character drifts out of
+ * its cell, or an attack arc overhangs the next one — and uniform slicing then
+ * cuts limbs in half. Each blob is assigned to a grid cell and cropped to its
+ * own bounds.
  *
  * Only the `frames` largest blobs are considered, so speckle and JPEG-ish
  * noise in the matte never claim a cell. When two blobs land in one cell the

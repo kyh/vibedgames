@@ -25,7 +25,7 @@ export interface Sample {
   complete: boolean;
 }
 
-export interface StepSummary {
+interface StepSummary {
   path: number;
   peak: number;
   frameBefore: number;
@@ -38,7 +38,7 @@ export interface StepSummary {
   complete: boolean;
 }
 
-export const HARNESS_FAILURE = 2;
+const HARNESS_FAILURE = 2;
 
 const vgEntry = process.argv[1] ?? "vg";
 
@@ -48,8 +48,7 @@ export const setProgramName = (name: string) => {
   programName = name;
 };
 
-/** How often the in-page tracker samples player state during a hold. */
-export const SAMPLE_MS = 40;
+const SAMPLE_MS = 40;
 
 /**
  * Codes that mean "the player is trying to move". Only these steps can count
@@ -83,7 +82,7 @@ export const disownHeld = () => {
   held = null;
 };
 
-export const releaseHeldInputs = () => {
+const releaseHeldInputs = () => {
   const inputs = held;
   held = null;
 
@@ -120,8 +119,7 @@ export const fail: (message: string) => never = (message) => {
   process.exit(HARNESS_FAILURE);
 };
 
-/** `code` → `keyCode`, for codes whose keyCode isn't derivable from the name. */
-export const NAMED_KEYS = {
+const NAMED_KEYS = {
   AltLeft: 18,
   AltRight: 18,
   ArrowDown: 40,
@@ -344,30 +342,13 @@ export const validatePointer = (pointer: JsonValue, where: string) => {
   return checked;
 };
 
-/**
- * Read player state the same way at every sample site.
- *
- * All three axes, defaulting to 0. Picking `y ?? z` instead would read a 3D
- * game that exposes both as if it moved on x/y, and a game whose travel is on
- * x/z reports as motionless.
- */
-export const READ_FN = `const __botRead = () => {
+const READ_FN = `const __botRead = () => {
   const d = window.__GAME_DIAGNOSTICS__, p = (d && d.player) || {};
   return { x: p.x ?? 0, y: p.y ?? 0, z: p.z ?? 0, frame: (d && d.frame) ?? 0, score: (d && d.score) ?? 0, complete: !!(d && d.complete) };
 };
 const __botDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);`;
 
-/**
- * Start sampling player state inside the page for the duration of a hold.
- * Needs READ_FN in scope.
- *
- * Sampling only at hold boundaries measures net displacement, which is zero for
- * every motion that returns where it started — a jump arc being the obvious
- * one. That reads as "held input produced nothing" on a game whose jump works
- * perfectly. Tracking peak displacement and path length across the hold is
- * what tells a real stuck-on-geometry case from a round trip.
- */
-export const TRACK_BEGIN_BODY = `const s = __botRead();
+const TRACK_BEGIN_BODY = `const s = __botRead();
   const t = { start: s, last: s, path: 0, peak: 0, score: s.score };
   window.__BOT_TRACK__ = t;
   clearInterval(window.__BOT_TICK__);
@@ -379,13 +360,22 @@ export const TRACK_BEGIN_BODY = `const s = __botRead();
     if (c.score > t.score) t.score = c.score;
   }, ${SAMPLE_MS});`;
 
+/**
+ * Start sampling player state inside the page for the duration of a hold.
+ *
+ * Sampling only at hold boundaries measures net displacement, which is zero for
+ * every motion that returns where it started — a jump arc being the obvious
+ * one. That reads as "held input produced nothing" on a game whose jump works
+ * perfectly. Tracking peak displacement and path length across the hold is
+ * what tells a real stuck-on-geometry case from a round trip.
+ *
+ * Every sample reads all three axes, defaulting to 0. Picking `y ?? z` instead
+ * would read a 3D game that exposes both as if it moved on x/y, and a game
+ * whose travel is on x/z reports as motionless.
+ */
 export const TRACK_BEGIN = `${READ_FN}\n${TRACK_BEGIN_BODY}`;
 
-/**
- * In-page expression summarising the tracker since TRACK_BEGIN and stopping
- * it — null if the tracker was lost (the page navigated). Needs READ_FN.
- */
-export const TRACK_SUMMARY = `(() => {
+const TRACK_SUMMARY = `(() => {
   clearInterval(window.__BOT_TICK__);
   const t = window.__BOT_TRACK__;
   if (!t) return null;
@@ -395,10 +385,13 @@ export const TRACK_SUMMARY = `(() => {
   return { path: +path.toFixed(3), peak: +peak.toFixed(3), frameBefore: t.start.frame, frame: c.frame, scoreBefore: t.start.score, score: Math.max(t.score, c.score), x: c.x, y: c.y, z: c.z, complete: c.complete };
 })()`;
 
+/**
+ * Summarise the tracker since {@link TRACK_BEGIN} and stop it — null if the
+ * tracker was lost (the page navigated).
+ */
 export const TRACK_END = `${READ_FN}\nreturn ${TRACK_SUMMARY};`;
 
-/** The run's baseline, read the same way the per-step tracker reads. */
-export const SAMPLE = `(() => { ${READ_FN} return __botRead(); })()`;
+const SAMPLE = `(() => { ${READ_FN} return __botRead(); })()`;
 
 /**
  * Block for `ms`. The game runs in a separate browser process and the tracker
@@ -431,18 +424,7 @@ const parseJson = (text: string, onError: () => never) => {
   }
 };
 
-/**
- * Read the payload of a `--json` command. agent-browser wraps every JSON
- * response as `{ success, data, error }`, with the command's payload under
- * `data` — `data.result` for `eval`, `data.messages` for `console`. Verified
- * against agent-browser 0.34.
- *
- * A shape this doesn't recognize is a harness failure, not something to guess
- * around: silently returning the envelope would hand callers `undefined` for
- * every field and produce a report full of zeroes that reads like a broken
- * game rather than a broken harness.
- */
-export const payload = (args: string[], key: string) => {
+const payload = (args: string[], key: string) => {
   const command = args[0] ?? "";
   const { status, stdout, stderr } = playtest([...args, "--json"]);
   const text = stdout.trim();
@@ -473,6 +455,17 @@ export const payload = (args: string[], key: string) => {
   return data[key];
 };
 
+/**
+ * Evaluate in the page and return its result. agent-browser wraps every JSON
+ * response as `{ success, data, error }`, with the command's payload under
+ * `data` — `data.result` for `eval`, `data.messages` for `console`. Verified
+ * against agent-browser 0.34.
+ *
+ * A shape this doesn't recognize is a harness failure, not something to guess
+ * around: silently returning the envelope would hand callers `undefined` for
+ * every field and produce a report full of zeroes that reads like a broken
+ * game rather than a broken harness.
+ */
 export const evaluate = (expression: string) => payload(["eval", expression], "result");
 
 const readConsoleErrors = () => {
@@ -514,8 +507,7 @@ const numberIn = (fields: JsonObject, name: string, what: string) => {
   return value;
 };
 
-/** Read an in-page `__botRead()` result, failing on a shape it can't produce. */
-export const readSample = (value: JsonValue | undefined, what: string) => {
+const readSample = (value: JsonValue | undefined, what: string) => {
   if (!isJsonObject(value)) {
     return fail(`${what} was not an object: ${JSON.stringify(value)}`);
   }

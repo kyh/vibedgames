@@ -8,7 +8,7 @@ import type { AgentState, Blackboard, Phase } from "./state.ts";
 
 export { ROLES } from "./agents.ts";
 
-export type { Role, RoleName } from "./agents.ts";
+export type { RoleName } from "./agents.ts";
 
 const FALLBACK_ASSIGNMENT: NextAssignment = {
   role: "engineer",

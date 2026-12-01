@@ -49,7 +49,7 @@
     "drizzle-orm": "1.0.0-rc.4",
     "miniflare": "4.20260730.0",
     "msw": "2.11.3",
-    "tsx": "^4.23.15",
+    "tsx": "catalog:",
     "typescript": "catalog:"
   }
 }

@@ -1,7 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "treatConfigHintsAsErrors": true,
-  "exclude": ["exports", "types"],
   "ignoreWorkspaces": ["games/*"],
   "workspaces": {
     ".": {
