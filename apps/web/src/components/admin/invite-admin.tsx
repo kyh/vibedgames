@@ -83,7 +83,7 @@ export const InviteAdmin = () => {
       onSuccess: async () => {
         toast.success("Credit codes created");
 
-        await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
       },
     }),
   );
@@ -102,7 +102,7 @@ export const InviteAdmin = () => {
         toast.success(updateToast(variables.revoked));
         setEditing(null);
 
-        await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
       },
     }),
   );

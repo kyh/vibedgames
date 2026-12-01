@@ -39,15 +39,31 @@ const jsonPayloadModules = [
   "games/showdown/src/net/snapshot.ts",
 ];
 
+const noDatabase = {
+  group: ["@repo/db", "@repo/db/**"],
+  message:
+    "Only @repo/service, apps/games and apps/web/src/auth/server.ts hold a D1 binding. Go through an oRPC procedure.",
+};
+
+const noService = {
+  group: ["@repo/service", "@repo/service/**"],
+  message: "@repo/service is server code. Type against @repo/contract.",
+};
+
+const noNode = {
+  group: ["node:*"],
+  message:
+    "@repo/contract ships to browsers and the CLI bundle. Node built-ins belong in @repo/service.",
+};
+
 export default defineConfig({
   extends: [core, react, antiSlop, landmines],
   jsPlugins: landmines.jsPlugins,
-  options: { typeAware: true },
+  options: { denyWarnings: true, reportUnusedDisableDirectives: "error", typeAware: true },
   ignorePatterns: [
     ...(core.ignorePatterns ?? []),
     "*.generated.ts",
-    "dist-electron",
-    ".wxt",
+    ".agents",
     ".claude",
     ".codex",
     ".conductor",
@@ -63,6 +79,26 @@ export default defineConfig({
     {
       files: jsonPayloadModules,
       rules: { "typescript/consistent-type-definitions": "off" },
+    },
+    {
+      files: ["apps/web/**"],
+      excludeFiles: ["apps/web/src/auth/server.ts"],
+      rules: { "no-restricted-imports": ["error", { patterns: [noDatabase] }] },
+    },
+    {
+      files: ["apps/cli/**", "apps/party/**", "packages/ui/**", "packages/contract/**"],
+      rules: { "no-restricted-imports": ["error", { patterns: [noDatabase, noService] }] },
+    },
+    {
+      files: ["packages/contract/src/**"],
+      excludeFiles: ["**/*.test.ts"],
+      rules: { "no-restricted-imports": ["error", { patterns: [noDatabase, noService, noNode] }] },
+    },
+    {
+      files: ["scripts/**", "packages/{contract,db}/**"],
+      rules: {
+        "import/extensions": ["error", "always", { checkTypeImports: true, ignorePackages: true }],
+      },
     },
   ],
   rules: {

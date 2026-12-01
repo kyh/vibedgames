@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { sessionOnlyBase } from "../base";
-import { documented } from "../openapi";
-import { revokeConnectedAppInput } from "./connected-apps-schema";
+import { sessionOnlyBase } from "../base.ts";
+import { documented } from "../openapi.ts";
+import { revokeConnectedAppInput } from "./connected-apps-schema.ts";
 
 const connectedApp = z.object({
   clientId: z.string(),

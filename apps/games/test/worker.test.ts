@@ -45,7 +45,7 @@ const redeployed = Buffer.concat([glb, Buffer.from("REDEPLOYED")]);
 
 const mf = new Miniflare({
   cache: true,
-  compatibilityDate: "2025-04-01",
+  compatibilityDate: "2026-07-30",
   compatibilityFlags: ["nodejs_compat"],
   d1Databases: { DB: "vibedgames" },
   modules: true,

@@ -3,7 +3,7 @@ import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/conf
 import * as entrypoint from "./src/server.ts" with { type: "cf-worker" };
 
 const worker = defineWorker({
-  compatibilityDate: "2024-09-23",
+  compatibilityDate: "2026-07-30",
   compatibilityFlags: ["nodejs_compat"],
   entrypoint,
   exports: {
@@ -12,6 +12,7 @@ const worker = defineWorker({
     VgServer: exports.durableObject({ storage: "legacy-kv" }),
   },
   name: "vibedgames-party",
+  observability: { enabled: true, headSamplingRate: 1 },
 });
 
 const drainLiveRooms = {
@@ -22,9 +23,6 @@ export default defineConfig(({ isPreview }) => ({
   worker: {
     ...worker,
     env: {
-      DB: isPreview
-        ? bindings.d1({ name: "vibedgames-preview" })
-        : bindings.d1({ id: "8aba7674-bee1-4532-b5f0-36243172cf81", name: "vibedgames" }),
       VgLobby: bindings.durableObject({ exportName: "VgLobby" as const, worker }),
       VgServer: bindings.durableObject({ exportName: "VgServer" as const, worker }),
     },

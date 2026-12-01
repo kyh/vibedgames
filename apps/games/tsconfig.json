@@ -3,7 +3,8 @@
   "compilerOptions": {
     // the runtime types come with the generated Env
     "types": [],
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "include": [".", ".cloudflare/types/index.d.ts"],
   // test/ runs under Node, a project of its own (test/tsconfig.json)

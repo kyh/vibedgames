@@ -3,6 +3,7 @@
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node"],
+    "allowImportingTsExtensions": true,
     "paths": {
       "playwright": ["../../node_modules/playwright-core"]
     }

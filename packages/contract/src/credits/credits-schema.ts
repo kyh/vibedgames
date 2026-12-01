@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_PURCHASE_USD, MIN_PURCHASE_USD } from "./credits-limits";
+import { MAX_PURCHASE_USD, MIN_PURCHASE_USD } from "./credits-limits.ts";
 
 export const redeemInput = z.object({
   code: z

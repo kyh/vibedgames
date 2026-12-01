@@ -129,7 +129,7 @@ export interface ParcelPlanContext {
    * Height of the ground AS DRAWN (ground.ts makeStandingSurface). Buildings
    * seat on the raw field and sink their walls to it; a lot is a decal on the
    * drawn surface and would be buried under the tessellated ground beside
-   * every kerb if it used the field (CLAUDE.md, "nothing sits on the raw
+   * every kerb if it used the field (AGENTS.md, "nothing sits on the raw
    * height field").
    */
   readonly standAt: (x: number, z: number) => number;

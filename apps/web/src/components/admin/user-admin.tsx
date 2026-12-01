@@ -68,7 +68,7 @@ export const UserAdmin = () => {
         setForm(initialForm);
         toast.success("User created");
 
-        await qc.invalidateQueries({ queryKey: orpc.admin.users.list.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.admin.users.list.key() });
       },
     }),
   );
@@ -79,7 +79,7 @@ export const UserAdmin = () => {
         setGrantTarget(null);
         toast.success(`Credits updated — new balance ${formatUsd(balanceMicro)}`);
 
-        await qc.invalidateQueries({ queryKey: orpc.admin.credits.balances.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.admin.credits.balances.key() });
       },
     }),
   );

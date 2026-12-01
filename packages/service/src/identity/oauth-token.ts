@@ -106,7 +106,7 @@ export const resolveOAuthSession: (
 
   const claims = await verifyAccessToken(token, {
     getJwks,
-    issuer: oauthIssuer(auth.options.baseURL ?? resource),
+    issuer: oauthIssuer(resource),
     resource,
   });
 
