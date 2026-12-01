@@ -7,7 +7,7 @@ import type { ContractClient } from "@repo/contract";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
-import { mcpConformance } from "./mcp-conformance";
+import { mcpConformance } from "./mcp-conformance.ts";
 
 const BASE_URL = (process.env.SMOKE_URL ?? "http://localhost:5173").replace(/\/$/u, "");
 
