@@ -42,7 +42,7 @@ const usage = (manifest: z.infer<typeof manifestSchema>) => {
     "",
     "Rebuild an object from a reference image as a procedural Three.js factory.",
     "Start with `next <spec.json>`: it names the current pass and the exact next step.",
-    "Each step takes `--help`. Needs uv (Python 3.12 runs through it).",
+    "Each step takes `--help`. Runs on the Python inside vg, or on uv's when uv is installed.",
     "",
     ...[...sections].flatMap(([stage, steps]) => [
       `${STAGES.get(stage) ?? stage}:`,
@@ -53,7 +53,7 @@ const usage = (manifest: z.infer<typeof manifestSchema>) => {
   ].join("\n");
 };
 
-export const run = (argv: readonly string[]) => {
+export const run = async (argv: readonly string[]) => {
   const manifest = loadManifest();
   const [name = "", ...rest] = argv;
 
@@ -69,5 +69,5 @@ export const run = (argv: readonly string[]) => {
     process.exit(2);
   }
 
-  pythonScript(path.join(ROOT, step.script))(rest);
+  await pythonScript(path.join(ROOT, step.script))(rest);
 };

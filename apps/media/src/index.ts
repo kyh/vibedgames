@@ -1,8 +1,18 @@
 export { BlenderJob } from "./blender-job";
 
+export { BrowserJob } from "./browser-job";
+
 export { RecipeJob } from "./job";
 
-const JOB = /^\/jobs\/(?<id>rcp_(?<image>tools|blender)_[\w-]{8,64})(?:\/|$)/u;
+const JOB = /^\/jobs\/(?<id>rcp_(?<image>tools|blender|browser)_[\w-]{8,64})(?:\/|$)/u;
+
+const namespaceOf = (env: Env, image: string | undefined) => {
+  if (image === "blender") {
+    return env.BLENDER;
+  }
+
+  return image === "browser" ? env.BROWSER : env.TOOLS;
+};
 
 /** Reached only over the web Worker's service binding: it has no route and no workers.dev URL. */
 export default {
@@ -13,8 +23,6 @@ export default {
       return Response.json({ error: "not found" }, { status: 404 });
     }
 
-    const namespace = match.image === "blender" ? env.BLENDER : env.TOOLS;
-
-    return await namespace.getByName(match.id).fetch(request);
+    return await namespaceOf(env, match.image).getByName(match.id).fetch(request);
   },
 } satisfies ExportedHandler<Env>;

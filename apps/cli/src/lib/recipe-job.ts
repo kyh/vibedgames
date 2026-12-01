@@ -1,0 +1,56 @@
+import { createWriteStream, mkdirSync } from "node:fs";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
+
+import type { RouterOutputs } from "@repo/contract";
+import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
+
+import type { createClient } from "./api.ts";
+
+type Job = RouterOutputs["asset"]["status"];
+
+type Client = ReturnType<typeof createClient>;
+
+/** Downloads a URL to a file, making its folder. */
+export const download = async (url: string, target: string) => {
+  const res = await fetch(url);
+
+  if (!res.ok || !res.body) {
+    throw new Error(`Downloading ${url} failed: ${res.status} ${res.statusText}`);
+  }
+
+  mkdirSync(path.dirname(target), { recursive: true });
+  await pipeline(res.body, createWriteStream(target));
+
+  return target;
+};
+
+/** Downloads a finished hosted job's outputs into `out`. */
+export const finish = async (job: Job, out: string) => {
+  const outputs = await runInOrder(job.outputs, async (output) => ({
+    bytes: output.bytes,
+    content_type: output.content_type,
+    name: output.name,
+    path: await download(output.url, path.join(out, output.name)),
+    url: output.url,
+  }));
+
+  return { ...job, outputs, where: "cloud" };
+};
+
+/** Follows a hosted job until it is done or failed. */
+export const followJob = async (client: Client, first: Job) => {
+  let job = first;
+
+  await repeatWhile(async () => {
+    if ((job.status !== "queued" && job.status !== "running") || job.job_id === null) {
+      return false;
+    }
+
+    job = await client.asset.status({ job_id: job.job_id, wait_seconds: 20 });
+
+    return true;
+  });
+
+  return job;
+};

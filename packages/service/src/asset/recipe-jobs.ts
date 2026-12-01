@@ -27,7 +27,7 @@ import { readBytesBounded } from "../generate/provider-io.ts";
 type RecipeFields = Readonly<Record<string, JsonValue | undefined>>;
 
 const MAX_RUNNING = 2;
-const JOB_ID = /^rcp_(?:tools|blender)_[\w-]{8,64}$/u;
+const JOB_ID = /^rcp_(?:tools|blender|browser)_[\w-]{8,64}$/u;
 
 type JobState = RecipeJobState;
 

@@ -175,6 +175,9 @@ export const assetRouter = {
   render: authed.render.handler(
     async ({ context, input }) => await submitRecipe(context, "render", input),
   ),
+  renderModel: authed.renderModel.handler(
+    async ({ context, input }) => await submitRecipe(context, "render-model", input),
+  ),
   status: authed.status.handler(async ({ context, input }) => await recipeStatus(context, input)),
   textureCompress: authed.textureCompress.handler(
     async ({ context, input }) => await submitRecipe(context, "texture-compress", input),

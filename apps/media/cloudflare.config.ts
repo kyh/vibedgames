@@ -16,12 +16,20 @@ const blender = defineContainer({
   name: "vibedgames-media-blender",
 });
 
+const browser = defineContainer({
+  image: { dockerfile: "./container/browser.Dockerfile", buildContext: "./container" },
+  instanceType: "standard-2",
+  maxInstances: 10,
+  name: "vibedgames-media-browser",
+});
+
 const worker = defineWorker({
   compatibilityDate: "2026-04-12",
   compatibilityFlags: ["nodejs_compat"],
   entrypoint,
   exports: {
     BlenderJob: exports.durableObject({ container: blender, storage: "sqlite" }),
+    BrowserJob: exports.durableObject({ container: browser, storage: "sqlite" }),
     RecipeJob: exports.durableObject({ container: tools, storage: "sqlite" }),
   },
   name: "vibedgames-media",
@@ -30,11 +38,12 @@ const worker = defineWorker({
 });
 
 export default defineConfig({
-  containers: [tools, blender],
+  containers: [tools, blender, browser],
   worker: {
     ...worker,
     env: {
       BLENDER: bindings.durableObject({ exportName: "BlenderJob" as const, worker }),
+      BROWSER: bindings.durableObject({ exportName: "BrowserJob" as const, worker }),
       TOOLS: bindings.durableObject({ exportName: "RecipeJob" as const, worker }),
     },
   },

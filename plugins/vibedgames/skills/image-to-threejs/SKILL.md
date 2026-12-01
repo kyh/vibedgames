@@ -1,18 +1,11 @@
 ---
 name: image-to-threejs
-description: "Turn a reference image into a rigged, procedural Three.js prop as TypeScript code (hinges, sockets, colliders) for props that must animate or come apart. Needs uv."
+description: "Turn a reference image into a rigged, procedural Three.js prop as TypeScript code (hinges, sockets, colliders) for props that must animate or come apart."
 metadata:
   short-description: "Reference image -> component spec -> procedural Three.js factory with pivots + sockets."
 ---
 
 # Image to Three.js
-
-> **Prerequisites — read before starting.** This skill is not Node-only. Its
-> pipeline is `vg asset rebuild-object`, which runs Python through `uv`, so it
-> needs `uv` on the machine (it fetches Python 3.12 itself). Every other
-> asset-pipeline skill runs on `node` alone; this one does not. If `uv` is not
-> available and cannot be installed, stop here and pick a different approach
-> rather than starting the pipeline — the wall arrives several steps in.
 
 Rebuild an object as **procedural Three.js code** driven by one generated
 reference image. The output is a TypeScript factory — primitives, procedural
@@ -50,10 +43,12 @@ It is img2threejs (Apache-2.0) **v1.5.1**, vendored and pinned, so it only
 changes when `vg` does; `references/spec-contract.md` is verified against that
 version.
 
-The target project needs `three`, `vite` **and `playwright`** installed —
-`vg asset render-model` drives a real browser and resolves playwright by walking up
-from `--project`, so a standalone project outside a monorepo that already has
-it needs its own `pnpm add -D playwright && pnpm exec playwright install chromium`.
+Nothing else to install. The pipeline's Python runs inside `vg` (it uses `uv`
+instead when that is on PATH, which is faster). `vg asset render-model` renders in
+the project's own browser when it has `three`, `vite` and `playwright` with its
+Chromium; otherwise it packs the factory, the local modules it imports and the
+`public/` files it loads and renders on vibedgames (billed from $0.01).
+`--where local|cloud` forces one.
 
 ## The loop
 
@@ -227,8 +222,6 @@ double-exposure trap in `references/spec-contract.md` before believing the
 first render.
 
 ### 4. Generate, normalize, render
-
-`vg asset render-model` runs through `uv` too.
 
 ```bash
 vg asset rebuild-object generate-threejs-factory spec.json \

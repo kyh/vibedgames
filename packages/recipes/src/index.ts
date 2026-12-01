@@ -9,6 +9,7 @@ import { fileFields, RECIPES } from "@repo/contract/asset/recipe-schema";
 import type { RecipeContext, RecipeFiles, RecipeOutcome, JsonValue } from "./recipe.ts";
 import type { Tools } from "./tools.ts";
 import { runBlender } from "./blender/run.ts";
+import { renderModel } from "./browser/recipe.ts";
 import { exec } from "./exec.ts";
 import { audioMaster } from "./ffmpeg/audio-master.ts";
 import { framesToVideo } from "./ffmpeg/frames-to-video.ts";
@@ -37,6 +38,7 @@ const HANDLERS: Record<RecipeName, Handler> = {
   "fbx-to-glb": async (ctx) => await runBlender(ctx, "fbx-to-glb"),
   "frames-to-video": framesToVideo,
   render: async (ctx) => await runBlender(ctx, "render"),
+  "render-model": renderModel,
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),
   "texture-compress": textureCompress,
   "trailer-render": trailerRender,

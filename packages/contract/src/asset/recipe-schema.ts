@@ -3,16 +3,17 @@ import { z } from "zod";
 import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
 import { MAX_CLIPS } from "./asset-schema.ts";
 
-/** The two container images recipes run in, and the instance each gets. */
+/** The container images recipes run in, and the instance each gets. */
 export const RECIPE_IMAGES = {
   blender: { instance: "standard-3", microUsdPerSecond: 122 },
+  browser: { instance: "standard-2", microUsdPerSecond: 72 },
   tools: { instance: "standard-2", microUsdPerSecond: 72 },
 } as const;
 
 export type RecipeImage = keyof typeof RECIPE_IMAGES;
 
 /** The local programs a recipe needs to run on the caller's machine instead. */
-export type RecipeTool = "blender" | "ffmpeg" | "gltf-transform" | "ktx";
+export type RecipeTool = "blender" | "browser" | "ffmpeg" | "gltf-transform" | "ktx";
 
 /** The cheapest a hosted recipe job bills, in micro-USD. */
 export const RECIPE_FLOOR_MICRO = 10_000;
@@ -330,6 +331,77 @@ export const renderInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+/** The camera presets `render-model` names; `az<degrees>` adds any azimuth at 12° elevation. */
+export const RENDER_MODEL_VIEWS = [
+  "three-quarter",
+  "front",
+  "side",
+  "back",
+  "left",
+  "top",
+  "raking",
+] as const;
+
+const RENDER_VIEW = /^(?:three-quarter|front|side|back|left|top|raking|az-?\d{1,3}(?:\.\d+)?)$/u;
+
+const PROJECT_PATH = /^(?!\/)(?!(?:.*\/)?\.\.(?:\/|$))[\w./-]{1,256}$/u;
+
+export const renderModelInput = z.object({
+  elevation: z
+    .number()
+    .min(-89)
+    .max(89)
+    .optional()
+    .describe(
+      "Camera pitch in degrees for every view, to match the reference's before comparing silhouettes",
+    ),
+  export_meshes: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Also write meshes.json: world-space vertices and indices per mesh, for geometry gates",
+    ),
+  export_name: z
+    .string()
+    .regex(/^[A-Za-z_$][\w$]{0,127}$/u)
+    .describe("The factory function the module exports, e.g. `createTreasureChestModel`"),
+  factory: z
+    .string()
+    .regex(PROJECT_PATH)
+    .describe(
+      "The factory module's path inside project_url, e.g. `src/model/chest-factory.generated.ts`",
+    ),
+  map_stripped: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Override every material with neutral matte and write `<view>-stripped.png`: the geometry evidence a pass gate asks for beside the lit run",
+    ),
+  project_url: mediaUrl(
+    "A .tar of the factory, the local modules it imports and the `public/` files it loads, at their paths in the project (`vg asset render-model` packs it)",
+  ),
+  size: z
+    .number()
+    .int()
+    .min(128)
+    .max(2048)
+    .default(768)
+    .describe("Square image size in px; 768 by default"),
+  transparent: z
+    .boolean()
+    .default(false)
+    .describe("Transparent backdrop instead of grey, for turntable evidence"),
+  views: z
+    .array(z.string().regex(RENDER_VIEW))
+    .min(1)
+    .max(16)
+    .default(["three-quarter", "front", "side"])
+    .describe(
+      `Camera views: ${RENDER_MODEL_VIEWS.join(", ")}, or az<degrees> for any azimuth (e.g. az45, az135)`,
+    ),
+  wait_seconds: waitSeconds,
+});
+
 export const statusInput = z.object({
   job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
   wait_seconds: waitSeconds,
@@ -391,6 +463,15 @@ export const RECIPES = {
     input: framesToVideoInput,
     tools: ["ffmpeg"],
   },
+  "render-model": {
+    description:
+      "Renders a procedural three.js factory (TypeScript that `rebuild-object generate-threejs-factory` writes) in headless Chromium from fixed cameras framed by its own bounds, and returns a PNG per view, contact.json (mesh, material and geometry counts, socket and pivot names, bounds, page errors) and parts.json (the runtime part manifest `rebuild-object check-part-coverage` reads). The image-to-threejs skill's review step: run it lit and with `map_stripped` once per pass.",
+    title: "Render a three.js factory for review",
+    capSeconds: 120,
+    image: "browser",
+    input: renderModelInput,
+    tools: ["browser"],
+  },
   render: {
     description:
       "Renders a GLB in Blender from a preset camera, as a PNG still or a turntable MP4, framed by its bounds: look at a generated or optimized model before placing it, or make a store or thumbnail shot.",
@@ -449,6 +530,7 @@ export const RECIPE_PROCEDURES = {
   "fbx-to-glb": "fbxToGlb",
   "frames-to-video": "framesToVideo",
   render: "render",
+  "render-model": "renderModel",
   "texture-compress": "textureCompress",
   "trailer-render": "trailerRender",
   "video-probe": "videoProbe",

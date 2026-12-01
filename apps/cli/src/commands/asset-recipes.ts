@@ -1,7 +1,6 @@
-import { copyFileSync, createWriteStream, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pipeline } from "node:stream/promises";
 
 import { defineCommand } from "citty";
 import { consola } from "consola";
@@ -19,6 +18,7 @@ import { createClient } from "../lib/api.ts";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
 import { uploadFile } from "../lib/media-upload.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
+import { download, finish, followJob } from "../lib/recipe-job.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 type Job = RouterOutputs["asset"]["status"];
@@ -29,6 +29,7 @@ type Where = (typeof WHERE)[number];
 
 const INSTALL = {
   blender: "Blender (blender.org, or set BLENDER_PATH)",
+  browser: "vite, three and playwright with its Chromium in the project",
   ffmpeg: "ffmpeg and ffprobe on PATH",
   "gltf-transform": "gltf-transform on PATH (npm i -g @gltf-transform/cli)",
   ktx: "KTX-Software's toktx on PATH (github.com/KhronosGroup/KTX-Software/releases)",
@@ -94,19 +95,6 @@ const packFolders = async (name: RecipeName, argv: string[], tools: Tools) => {
   });
 
   return next;
-};
-
-const download = async (url: string, target: string) => {
-  const res = await fetch(url);
-
-  if (!res.ok || !res.body) {
-    throw new Error(`Downloading ${url} failed: ${res.status} ${res.statusText}`);
-  }
-
-  mkdirSync(path.dirname(target), { recursive: true });
-  await pipeline(res.body, createWriteStream(target));
-
-  return target;
 };
 
 const localValue = async (value: string, dir: string, key: string, index: number) => {
@@ -192,18 +180,6 @@ const runLocally = async (name: RecipeName, argv: string[], out: string, tools: 
   };
 };
 
-const finish = async (job: Job, out: string) => {
-  const outputs = await runInOrder(job.outputs, async (output) => ({
-    bytes: output.bytes,
-    content_type: output.content_type,
-    name: output.name,
-    path: await download(output.url, path.join(out, output.name)),
-    url: output.url,
-  }));
-
-  return { ...job, outputs, where: "cloud" };
-};
-
 type Client = ReturnType<typeof createClient>;
 
 const SUBMIT: Record<RecipeName, (client: Client, input: JsonObject) => Promise<Job>> = {
@@ -217,6 +193,8 @@ const SUBMIT: Record<RecipeName, (client: Client, input: JsonObject) => Promise<
   "frames-to-video": async (client, input) =>
     await client.asset.framesToVideo(RECIPES["frames-to-video"].input.parse(input)),
   render: async (client, input) => await client.asset.render(RECIPES.render.input.parse(input)),
+  "render-model": async (client, input) =>
+    await client.asset.renderModel(RECIPES["render-model"].input.parse(input)),
   "texture-compress": async (client, input) =>
     await client.asset.textureCompress(RECIPES["texture-compress"].input.parse(input)),
   "trailer-render": async (client, input) =>
@@ -243,17 +221,7 @@ const runInCloud = async (name: RecipeName, argv: string[], out: string) => {
     fail(parsed.error.issues.map((i) => `--${i.path.join(".")}: ${i.message}`).join("\n"));
   }
 
-  let job = await SUBMIT[name](client, raw);
-
-  await repeatWhile(async () => {
-    if ((job.status !== "queued" && job.status !== "running") || job.job_id === null) {
-      return false;
-    }
-
-    job = await client.asset.status({ job_id: job.job_id, wait_seconds: 20 });
-
-    return true;
-  });
+  const job = await followJob(client, await SUBMIT[name](client, raw));
 
   if (job.status === "failed") {
     fail(`${name} failed: ${job.error ?? "no reason given"}`);
@@ -380,8 +348,15 @@ const statusCommand = defineCommand({
   },
 });
 
+const CUSTOM_COMMANDS: ReadonlySet<RecipeName> = new Set(["render-model"]);
+
 /** One `vg asset <recipe>` per hosted recipe, plus `vg asset status`. */
 export const recipeCommands = {
-  ...Object.fromEntries(RECIPE_NAMES.map((name) => [name, recipeCommand(name)])),
+  ...Object.fromEntries(
+    RECIPE_NAMES.filter((name) => !CUSTOM_COMMANDS.has(name)).map((name) => [
+      name,
+      recipeCommand(name),
+    ]),
+  ),
   status: statusCommand,
 };

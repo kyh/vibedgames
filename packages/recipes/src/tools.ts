@@ -11,6 +11,8 @@ export interface Tools {
   gltfTransform?: string;
   ktx?: string;
   tar?: string;
+  /** A folder `vite`, `playwright` (with its Chromium) and `three` resolve from, for `render-model`. */
+  renderModules?: string;
 }
 
 const EXTENSIONS = process.platform === "win32" ? [".exe", ""] : [""];
@@ -61,6 +63,7 @@ export const findTools: () => Tools = () => ({
   ffprobe: which("ffprobe"),
   gltfTransform: which("gltf-transform"),
   ktx: which("toktx"),
+  renderModules: process.env.VG_RENDER_MODULES,
   tar: which("tar"),
 });
 
@@ -70,6 +73,10 @@ export const hasTools = (tools: Tools, needs: readonly RecipeTool[]) =>
     switch (tool) {
       case "blender": {
         return tools.blender !== undefined;
+      }
+
+      case "browser": {
+        return tools.renderModules !== undefined;
       }
 
       case "ffmpeg": {

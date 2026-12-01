@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./render-model": "./src/browser/render-model.ts",
+    "./tools": "./src/tools.ts"
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo node_modules",
@@ -19,6 +21,8 @@
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "playwright-core": "^1.65.1",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

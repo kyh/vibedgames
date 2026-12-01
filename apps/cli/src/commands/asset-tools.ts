@@ -6,7 +6,7 @@ import type { RawTool } from "../lib/raw-tools.ts";
  */
 export const ASSET_TOOLS = {
   "align-framing": {
-    description: "Crop or align a reference image to a render's framing (needs uv).",
+    description: "Crop or align a reference image to a render's framing.",
     load: rawTool(async () => await import("./asset/align-framing.ts")),
   },
   "aseprite-inspect": {
@@ -58,7 +58,7 @@ export const ASSET_TOOLS = {
     load: rawTool(async () => await import("./asset/process-sheet.ts")),
   },
   "rebuild-object": {
-    description: "Rebuild an object from a reference image as rigged three.js code (needs uv).",
+    description: "Rebuild an object from a reference image as rigged three.js code.",
     load: rawTool(async () => await import("./asset/rebuild-object.ts")),
   },
   "recover-component-frames": {
@@ -70,7 +70,7 @@ export const ASSET_TOOLS = {
     load: rawTool(async () => await import("./asset/ref-sxs.ts")),
   },
   "render-model": {
-    description: "Render a three.js factory from fixed cameras for review (needs uv).",
+    description: "Render a three.js factory from fixed cameras for review (local or hosted).",
     load: rawTool(async () => await import("./asset/render-model.ts")),
   },
   "sheet-probe": {

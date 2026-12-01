@@ -197,6 +197,7 @@ describe("mcp endpoint", () => {
         "asset_inspect",
         "asset_optimize",
         "asset_render",
+        "asset_render_model",
         "asset_status",
         "asset_texture_compress",
         "asset_trailer_render",

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { chmod, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { BuildOptions, Metafile, Plugin } from "esbuild";
@@ -17,6 +18,27 @@ const NODE_ESM_BANNER = [
   "var __filename = __fileURLToPath(import.meta.url);",
   "var __dirname = __pathDirname(__filename);",
 ].join("\n");
+
+const PYODIDE_RUNTIME = [
+  "pyodide-lock.json",
+  "pyodide.asm.js",
+  "pyodide.asm.wasm",
+  "python_stdlib.zip",
+];
+
+const copyPyodide = async () => {
+  const from = path.dirname(createRequire(import.meta.url).resolve("pyodide/package.json"));
+  const to = path.join(distDir, "pyodide");
+
+  await Promise.all(
+    PYODIDE_RUNTIME.map(async (file) => {
+      await cp(path.join(from, file), path.join(to, file));
+    }),
+  );
+
+  // WARNING: pyodide.asm.js is CommonJS; under the CLI's "type": "module" Node would load it as ESM.
+  await writeFile(path.join(to, "package.json"), `${JSON.stringify({ type: "commonjs" })}\n`);
+};
 
 const LICENSE_FILE = /^(?:licen[cs]e|copying|notice)(?:\.|$)/iu;
 
@@ -83,6 +105,7 @@ const finishBuild: Plugin = {
 
       await chmod(path.join(distDir, "index.js"), 0o755);
       await writeNotices(result.metafile);
+      await copyPyodide();
     });
   },
 };

@@ -119,6 +119,7 @@ export const assetContract = {
     .output(processed),
 
   render: recipeAsset("render").input(RECIPES.render.input).output(recipeJob),
+  renderModel: recipeAsset("render-model").input(RECIPES["render-model"].input).output(recipeJob),
 
   status: asset(
     "Follow an asset recipe job",
