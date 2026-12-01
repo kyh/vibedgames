@@ -18,11 +18,11 @@ describe("securityHeaders", () => {
     assert.equal(headers.get("referrer-policy"), "strict-origin-when-cross-origin");
   });
 
-  it("sends HSTS over HTTPS only, for the host alone", () => {
+  it("sends HSTS over HTTPS only, covering subdomains without preload", () => {
     const secure = securityHeaders(new URL("https://vibedgames.com/api/orpc"));
     const plain = securityHeaders(new URL("http://localhost:5173/"));
 
-    assert.equal(secure.get("strict-transport-security"), "max-age=63072000");
+    assert.equal(secure.get("strict-transport-security"), "max-age=63072000; includeSubDomains");
     assert.equal(plain.has("strict-transport-security"), false);
   });
 });

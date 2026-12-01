@@ -1,7 +1,6 @@
 import type { Db } from "@repo/db/drizzle-client";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { apiKey } from "@better-auth/api-key";
-import { expo } from "@better-auth/expo";
 import { cimd } from "@better-auth/cimd";
 import { mcp } from "@better-auth/mcp";
 import {
@@ -32,13 +31,18 @@ export interface SocialProviderCredentials {
 
 export interface AuthOptions {
   db: Db;
+  /** The origin this instance serves; the OAuth resources and issuer are named on it. */
   baseURL: string;
+  /**
+   * Every host the deployment answers on. better-auth resolves each request's
+   * base URL against them and falls back to `baseURL` for any other.
+   */
+  allowedHosts?: string[];
   secret: string;
   /** Where social sign-in's provider callbacks are registered; oAuthProxy sends other origins through it. */
   productionURL?: string;
   /** Encrypts the profile oAuthProxy hands back; the same on production and every Preview. */
   oauthProxySecret?: string;
-  trustedOrigins?: string[];
   github?: SocialProviderCredentials;
   google?: SocialProviderCredentials;
   /** Sends sign-in and confirmation codes; without one, sending a code is refused. */
@@ -94,7 +98,10 @@ export const createAuth = (opts: AuthOptions) => {
         ipAddressHeaders: ["cf-connecting-ip"],
       },
     },
-    baseURL,
+    baseURL:
+      opts.allowedHosts === undefined
+        ? baseURL
+        : { allowedHosts: opts.allowedHosts, fallback: baseURL },
     database: drizzleAdapter(db, {
       provider: "sqlite",
     }),
@@ -107,7 +114,6 @@ export const createAuth = (opts: AuthOptions) => {
         secret: opts.oauthProxySecret,
       }),
       bearer(),
-      expo(),
       admin(),
       emailOTP({
         generateOTP: reviewerCodeOf(reviewer),
@@ -152,7 +158,6 @@ export const createAuth = (opts: AuthOptions) => {
     },
     secret,
     socialProviders,
-    trustedOrigins: opts.trustedOrigins ?? ["expo://"],
     user: {
       additionalFields: {
         invitedByCode: { input: false, required: false, type: "string" },

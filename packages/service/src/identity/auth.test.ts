@@ -185,3 +185,36 @@ test("a reviewer sign-in needs both halves, well-formed", () => {
   assert.equal(reviewerSignInOf("review@example.com", "12345a"), undefined);
   assert.equal(reviewerSignInOf("not-an-email", "123456"), undefined);
 });
+
+test("every allowed host is a trusted origin, and no other host is", async () => {
+  const d1 = await startD1();
+
+  try {
+    const auth = createAuth({
+      allowedHosts: ["vibedgames.com", "www.vibedgames.com"],
+      baseURL: "https://www.vibedgames.com",
+      db: d1.db,
+      mailer: async () => {
+        await Promise.resolve();
+      },
+      secret: "test-secret-test-secret-test-secret",
+    });
+
+    const statusFrom = async (origin: string) => {
+      const response = await auth.handler(
+        new Request("https://www.vibedgames.com/api/auth/email-otp/send-verification-otp", {
+          body: JSON.stringify({ email: EMAIL, type: "sign-in" }),
+          headers: { "content-type": "application/json", origin },
+          method: "POST",
+        }),
+      );
+
+      return response.status;
+    };
+
+    assert.equal(await statusFrom("https://vibedgames.com"), 200);
+    assert.equal(await statusFrom("https://elsewhere.example"), 403);
+  } finally {
+    await d1.close();
+  }
+});

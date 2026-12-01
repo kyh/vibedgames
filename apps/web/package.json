@@ -13,7 +13,7 @@
     "deploy:preview": "pnpm -F @repo/db push:preview && cf previews deploy",
     "og:video": "tsx scripts/og-video.ts",
     "preview": "vite preview",
-    "r2:lifecycle": "wrangler r2 bucket lifecycle set vibedgames-games --file ./infra/r2/vibedgames-games.lifecycle.json --force",
+    "r2:lifecycle": "cf r2 buckets lifecycle update vibedgames-games --rules @./infra/r2/vibedgames-games.lifecycle.json --force",
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"test/*.test.ts\"",
     "typecheck": "cf workers types && tsc --noEmit",
     "with-env": "dotenv -e ../../.env --"
@@ -62,7 +62,6 @@
     "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plugin-singlefile": "^2.3.4",
-    "wrangler": "catalog:"
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

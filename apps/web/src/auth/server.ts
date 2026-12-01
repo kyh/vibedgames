@@ -12,6 +12,7 @@ import { reviewerSignInOf } from "@repo/service/identity/reviewer-sign-in";
 import { createORPCContext } from "@repo/service/orpc";
 import { createDb } from "@repo/db/drizzle-client";
 import { getRequestHeaders } from "@tanstack/react-start/server";
+import { resolveDynamicBaseURL } from "better-auth";
 
 import { getCloudflareEnv } from "@/lib/cloudflare";
 
@@ -21,9 +22,12 @@ const authInstances = new WeakMap<Env, Map<string, ReturnType<typeof initAuth>>>
 
 let warnedNoEmail = false;
 
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1"]);
+
 const authFor = (
   env: Env,
   db: ReturnType<typeof createDb>,
+  allowedHosts: string[],
   baseUrl: string,
   productionUrl: string,
   mailer: ReturnType<typeof mailerOf>,
@@ -44,6 +48,7 @@ const authFor = (
     }
 
     auth = initAuth({
+      allowedHosts,
       baseURL: baseUrl,
       db,
       github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET },
@@ -64,23 +69,14 @@ export const getServerContext = () => {
   const env = getCloudflareEnv();
   const db = createDb(env.DB);
 
-  const headers = new Headers(getRequestHeaders());
-  const host = headers.get("host") ?? headers.get("x-forwarded-host");
-  const hostname = host !== null && host !== "" ? new URL(`http://${host}`).hostname : null;
-  const isLocalhost = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
-  const forwardedProto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-
-  const fallbackProtocol = isLocalhost ? "http" : "https";
-
-  const protocol =
-    forwardedProto === undefined || forwardedProto === "" ? fallbackProtocol : forwardedProto;
-
-  const baseUrl = host !== null && host !== "" ? `${protocol}://${host}` : "http://localhost:3000";
+  const allowedHosts = [...env.AUTH_ALLOWED_HOSTS];
+  const baseUrl = resolveDynamicBaseURL({ allowedHosts }, new Headers(getRequestHeaders()), "");
+  const isLocalhost = LOOPBACK_HOSTNAMES.has(new URL(baseUrl).hostname);
 
   const productionUrl = env.PRODUCTION_URL || baseUrl;
 
   const mailer = mailerOf({ apiKey: env.RESEND_API_KEY, local: isLocalhost });
-  const auth = authFor(env, db, baseUrl, productionUrl, mailer);
+  const auth = authFor(env, db, allowedHosts, baseUrl, productionUrl, mailer);
 
   const r2: R2Config = { bucket: env.GAMES_BUCKET };
 
