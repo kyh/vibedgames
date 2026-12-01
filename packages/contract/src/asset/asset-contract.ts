@@ -8,8 +8,7 @@ import type { RecipeName } from "./recipe-schema.ts";
 
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 
-/** What a GLB holds, as asset inspect reports it and the other asset procedures return. */
-export const assetStats = z.object({
+const assetStats = z.object({
   animations: z
     .array(
       z.object({
@@ -63,8 +62,7 @@ const asset = (summary: string, description: string) =>
 
 const free = "Runs on vibedgames' servers and is not billed.";
 
-/** A hosted recipe job, as submitting it and asset status report it. */
-export const recipeJob = z.object({
+const recipeJob = z.object({
   cost_usd: z.number().nullable().describe("What the job billed, once it ended"),
   error: z.string().nullable().describe("Why the job failed"),
   job_id: z

@@ -87,7 +87,7 @@ export const runRecipe = async (name: RecipeName, options: RunRecipeOptions) => 
       name,
       out,
       // SAFETY: parsed.data passed paramsSchema(name), the non-file fields of RECIPES[name].input, which is what HANDLERS[name] reads.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HANDLERS is keyed by name, and TypeScript cannot correlate the parsed schema with that one handler's input type
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- HANDLERS is keyed by name, and TypeScript cannot correlate the parsed schema with that one handler's input type
       params: parsed.data as never,
       run: async (program, args, runOptions) =>
         await exec(program, args, { signal, ...runOptions }),

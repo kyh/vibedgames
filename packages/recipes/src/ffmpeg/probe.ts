@@ -87,7 +87,7 @@ const describeStreams = (parsed: ProbeOutput) => {
   return info;
 };
 
-export interface Loudness {
+interface Loudness {
   integrated: number;
   true_peak: number;
   lra: number;

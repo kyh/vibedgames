@@ -1523,7 +1523,7 @@ importers:
         specifier: 'catalog:'
         version: 26.6.6
       tsx:
-        specifier: ^4.23.15
+        specifier: 'catalog:'
         version: 4.23.15
       typescript:
         specifier: 'catalog:'

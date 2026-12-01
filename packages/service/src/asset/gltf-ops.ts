@@ -134,8 +134,7 @@ const durationOf = (samplers: { getInput: () => Accessor | null }[]) => {
   return round(end);
 };
 
-/** What a document holds, as `asset.inspect` reports it. */
-export const statsOf: (doc: Document, bytes: number) => Stats = (doc, bytes) => {
+const statsOf: (doc: Document, bytes: number) => Stats = (doc, bytes) => {
   const root = doc.getRoot();
 
   return {
