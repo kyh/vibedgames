@@ -353,6 +353,8 @@ export class RecipeJob extends Container {
 
         if (chunk instanceof Uint8Array) {
           controller.enqueue(chunk);
+        } else if (chunk instanceof ArrayBuffer) {
+          controller.enqueue(new Uint8Array(chunk));
         } else {
           controller.error(new Error(`${name} lost a chunk`));
         }

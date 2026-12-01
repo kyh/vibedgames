@@ -152,6 +152,7 @@ const splitInput = async (name: RecipeName, input: JsonObject) => {
 
 const fail = (message: string) => {
   consola.error(message);
+  dropScratch();
   process.exit(1);
 };
 
