@@ -24,9 +24,9 @@ Fixes change every frame, so re-capture everything; partial sets are rejected.
 2. **Manifest** — `captures/MANIFEST.md`: file, commit, resolution, scene, matched ref.
 3. **Motion frames** — record video across a real run (boot/title, core loop,
    a hit, a win or fail, every HUD state), then slice 8–12 evenly spaced frames
-   to `captures/motion-NN.png` (`vg asset video-probe --video_url run.webm
-   --frames 0,90,180,... --out captures/motion`, which also reports the frame
-   count to space them by). Not live
+   into `captures/motion/`: run `vg asset video-probe --video_url run.webm`
+   once to read `frame_count`, then again with `--frames 0,90,180,...` spaced
+   by it and `--out captures/motion`, which writes `frame-<index>.png`. Not live
    screenshots: a capture stalls the renderer while the clock runs, so it can
    hide flicker and popping (`playtest` → `references/canvas-determinism.md`;
    the recording command is in `vg playtest skills get core`).
@@ -57,7 +57,7 @@ implementation. Output exactly one verdict block, nothing else.
 
 Read: art/BAR.md (the only criteria you score, in its order), art/LOOK.md,
 refs/ + refs/SOURCES.md, captures/still-*.png + MANIFEST.md,
-captures/sxs-*.png and sxs-*-blur.png, captures/motion-*.png.
+captures/sxs-*.png and sxs-*-blur.png, captures/motion/frame-*.png.
 Previous verdict: <path or none>. Scope: <all | C1,C3 | ...>. Round: R<n>. Commit: <sha>.
 
 1. Inventory. One still per ref at matched framing, ≥1920×1080, manifest lists

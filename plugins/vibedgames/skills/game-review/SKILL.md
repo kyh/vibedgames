@@ -145,7 +145,9 @@ CANNOT JUDGE: <what this role could not perceive or reach, e.g. sound tone, a re
 
 ## Running the gate
 
-1. **Evidence pack.** The builder deploys a preview (`vg deploy`), then
+1. **Evidence pack.** The builder deploys the build under a review slug
+   (`vg deploy ./dist --slug <game>-review`: `vg deploy` always publishes
+   live, so a separate slug keeps the game's own URL untouched), then
    captures everything the critic loop asks for into `captures/`, named with
    the commit. Nothing old is relabelled as new.
 2. **Spawn the panel** in parallel, each with its prompt: its role section
@@ -160,7 +162,8 @@ CANNOT JUDGE: <what this role could not perceive or reach, e.g. sound tone, a re
    Round count is never a reason to stop or to soften.
 6. **Gate:** no BLOCKER and no MAJOR from any role, the taste critic's blind
    lineup does not pick the game, and the person has listened and played
-   (everything under CANNOT JUDGE). Then `deploy` to production.
+   (everything under CANNOT JUDGE). Then `vg deploy` under the game's own
+   slug.
 
 If the same findings come back three rounds running, stop fixing items and
 spawn a fresh diagnoser with the last verdicts and captures (`critic-loop.md`,

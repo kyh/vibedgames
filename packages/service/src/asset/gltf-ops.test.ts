@@ -12,7 +12,7 @@ const OPTIMIZE_DEFAULTS = {
   up_axis: "y",
 } as const;
 
-const grid = (cells: number, width: number, depth: number) => {
+const grid = (cells: number, width: number, depth: number, up: "y" | "z" = "y") => {
   const positions: number[] = [];
   const indices: number[] = [];
 
@@ -20,7 +20,8 @@ const grid = (cells: number, width: number, depth: number) => {
     for (let col = 0; col <= cells; col += 1) {
       const x = (col / cells) * width;
       const y = (row / cells) * depth;
-      positions.push(x, y, Math.sin(col) * 0.001);
+      const flat = Math.sin(col) * 0.001;
+      positions.push(...(up === "y" ? [x, y, flat] : [x, flat, y]));
     }
   }
 
@@ -89,11 +90,11 @@ const animate = (
 const JOINTS = ["Hips", "Spine", "Head"] as const;
 
 const model = async (
-  options: { cells?: number; joints?: readonly string[]; clip?: string } = {},
+  options: { cells?: number; joints?: readonly string[]; clip?: string; up?: "y" | "z" } = {},
 ) => {
   const doc = new Document();
   const { buffer, nodes } = rig(doc, options.joints ?? JOINTS);
-  const { indices, positions } = grid(options.cells ?? 4, 1, 2);
+  const { indices, positions } = grid(options.cells ?? 4, 1, 2, options.up);
 
   const prim = doc
     .createPrimitive()
@@ -134,7 +135,7 @@ describe("inspectGlb", () => {
 
 describe("optimizeGlb", () => {
   test("turns a z-up model y-up, scales it to a height and grounds it", async () => {
-    const { stats } = await optimizeGlb(await model(), {
+    const { stats } = await optimizeGlb(await model({ up: "z" }), {
       ...OPTIMIZE_DEFAULTS,
       height: 1,
       origin: "feet",
@@ -142,6 +143,8 @@ describe("optimizeGlb", () => {
     });
 
     assert.equal(stats.bounds.size[1], 1);
+    assert.ok(Math.abs((stats.bounds.size[0] ?? 0) - 0.5) < 1e-6, `${stats.bounds.size[0]}`);
+    assert.ok((stats.bounds.size[2] ?? 1) < 0.01, `${stats.bounds.size[2]}`);
     assert.equal(stats.bounds.min[1], 0);
     assert.equal(stats.bounds.min[0], -stats.bounds.max[0]);
   });
@@ -192,7 +195,7 @@ describe("optimizeGlb", () => {
   });
 
   test("strip_meshes keeps the skeleton and animations only", async () => {
-    const { stats } = await optimizeGlb(await model({ clip: "run" }), {
+    const { bytes, stats } = await optimizeGlb(await model({ clip: "run" }), {
       ...OPTIMIZE_DEFAULTS,
       strip_meshes: true,
     });
@@ -200,6 +203,25 @@ describe("optimizeGlb", () => {
     assert.equal(stats.meshes, 0);
     assert.equal(stats.triangles, 0);
     assert.equal(stats.animations[0]?.name, "run");
+
+    const doc = await new WebIO().readBinary(bytes);
+
+    const names = new Set(
+      doc
+        .getRoot()
+        .listNodes()
+        .map((node) => node.getName()),
+    );
+
+    const targets = doc
+      .getRoot()
+      .listAnimations()
+      .flatMap((animation) => animation.listChannels())
+      .map((channel) => channel.getTargetNode()?.getName() ?? "");
+
+    assert.ok(JOINTS.every((joint) => names.has(joint)));
+    assert.deepEqual(new Set(targets), new Set(JOINTS));
+    assert.equal(targets.length, JOINTS.length);
   });
 
   test("strip_meshes after normalizing keeps the character's scale on the clip", async () => {
@@ -208,6 +230,15 @@ describe("optimizeGlb", () => {
       height: 1,
       strip_meshes: true,
     });
+
+    const stripped = await new WebIO().readBinary(bytes);
+
+    const scales = stripped
+      .getRoot()
+      .listNodes()
+      .map((node) => node.getScale()[0]);
+
+    assert.ok(scales.includes(0.5), `node scales ${scales.join(", ")}`);
 
     await assert.rejects(
       optimizeGlb(bytes, { ...OPTIMIZE_DEFAULTS, origin: "feet" }),

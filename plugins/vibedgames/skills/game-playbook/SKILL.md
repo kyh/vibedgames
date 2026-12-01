@@ -59,7 +59,12 @@ ship before the craft pass.
    (see `audio`).
 
    **The chain.** Every step returns a URL the next one takes, so assets flow
-   without downloads in between:
+   without downloads in between. Each is `vg <command>` in a shell or the
+   same name with `_` as an MCP tool (`asset_video_to_sheet`). Recipes
+   (`video-to-sheet`, `audio-master`, `add-animations` across skeletons, …)
+   run locally when the tool is installed, else hosted, and a hosted job
+   returns a `job_id` for `asset status`; `asset inspect` and `optimize` run
+   on vibedgames' servers and need no job:
    - 2D sprite: `generate image --background transparent` (or
      `generate remove-background`) → `generate video --image_url` →
      `asset video-to-sheet` → `load.spritesheet` with the cell size it reports.
@@ -68,9 +73,6 @@ ship before the craft pass.
    - 3D prop: `generate 3d` → `asset optimize` (`asset texture-compress` first
      when `asset inspect` shows heavy textures; `asset render` to look at it).
    - Sound: `generate sound|music|speech` → `asset audio-master`.
-     Each is `vg <command>` in a shell or the same name with `_` as an MCP tool
-     (`asset_video_to_sheet`). `vg asset` runs locally when the tool is
-     installed, else hosted; a hosted job returns a `job_id` for `asset status`.
 
 3. **Core loop with the proven shell** (see `phaser`): full-screen
    `Scale.RESIZE`, a **zoom-aware follow camera** (clamp the centre yourself —

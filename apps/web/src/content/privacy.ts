@@ -149,7 +149,7 @@ const sections: Section[] = [
         "The per-IP counters we keep to rate-limit sign-in and other account requests each cover a minute or less, and expired counters are deleted as new requests come in.",
         "Revoking an API key deletes it.",
         "Each game keeps only its current deployment: a new deploy replaces the old files and any source, and deleting a game deletes its files, its source and its records. Players’ browsers may keep copies of the files of games they have played.",
-        "We do not store your prompts, the files you upload for generation, the files generated for you or the files you process with `vg asset`; the AI model provider that handles a request keeps those files under its own retention policies. We pass playtest snapshots on to the AI model provider and do not keep them.",
+        "We do not store your prompts, the files you upload for generation or the files generated for you; the AI model provider that handles a request keeps those files under its own retention policies. A `vg asset` recipe that runs on your machine sends us nothing. One that runs on our servers reads its inputs into a container that is deleted when the job ends, and we keep its results for up to seven days so they can be fetched, then delete them. We pass playtest snapshots on to the AI model provider and do not keep them.",
         "We relay multiplayer messages without storing them. A room’s game state is held in memory only while players are in the room, and if a player’s connection drops we hold their seat and last state for 30 seconds so they can rejoin.",
         "Waitlist entries stay until you ask us to remove them.",
       ),

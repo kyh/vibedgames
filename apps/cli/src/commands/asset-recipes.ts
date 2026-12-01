@@ -19,6 +19,7 @@ import { createClient } from "../lib/api.js";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.js";
 import { uploadFile } from "../lib/media-upload.js";
 import { outputArgs, writeStructured } from "../lib/output.js";
+import { assertKnownFlags } from "../lib/strict-args.js";
 
 type Job = RouterOutputs["asset"]["status"];
 
@@ -35,6 +36,21 @@ const INSTALL = {
 } as const satisfies Record<RecipeTool, string>;
 
 const REMOTE = /^https?:\/\//iu;
+
+const scratch: string[] = [];
+
+const scratchDir = (prefix: string) => {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  scratch.push(dir);
+
+  return dir;
+};
+
+const dropScratch = () => {
+  for (const dir of scratch.splice(0)) {
+    rmSync(dir, { force: true, recursive: true });
+  }
+};
 
 const flagOf = (argv: string[], key: string) => {
   for (const [i, arg] of argv.entries()) {
@@ -73,7 +89,7 @@ const packFolders = async (name: RecipeName, argv: string[], tools: Tools) => {
       throw new Error(`--${key} is a folder; packing it needs tar on PATH.`);
     }
 
-    const tarball = path.join(mkdtempSync(path.join(tmpdir(), "vg-pack-")), `${key}.tar`);
+    const tarball = path.join(scratchDir("vg-pack-"), `${key}.tar`);
     await exec(tools.tar, ["-cf", tarball, "-C", path.resolve(folder), "."]);
     next[flag.index] = flag.inline === true ? `--${key}=${tarball}` : tarball;
   });
@@ -105,7 +121,7 @@ const localValue = async (value: string, dir: string, key: string, index: number
 };
 
 const splitInput = async (name: RecipeName, input: JsonObject) => {
-  const dir = mkdtempSync(path.join(tmpdir(), "vg-in-"));
+  const dir = scratchDir("vg-in-");
   const files: RecipeFiles = {};
   const params: Record<string, JsonValue> = {};
   const fields = new Set(fileFields(name));
@@ -182,6 +198,7 @@ const runLocally = async (name: RecipeName, argv: string[], out: string, tools: 
 const finish = async (job: Job, out: string) => {
   const outputs = await runInOrder(job.outputs, async (output) => ({
     bytes: output.bytes,
+    content_type: output.content_type,
     name: output.name,
     path: await download(output.url, path.join(out, output.name)),
     url: output.url,
@@ -251,40 +268,46 @@ const runInCloud = async (name: RecipeName, argv: string[], out: string) => {
 };
 
 const placeOutputs = (outputs: { name: string; path: string }[], target: string) => {
-  mkdirSync(path.dirname(target), { recursive: true });
+  const [only] = outputs;
 
-  for (const output of outputs) {
-    const placed = outputs.length === 1 ? target : path.join(path.dirname(target), output.name);
-    mkdirSync(path.dirname(placed), { recursive: true });
-    copyFileSync(output.path, placed);
-    output.path = placed;
+  if (outputs.length !== 1 || only === undefined) {
+    fail(`--out names one file, but the recipe wrote ${outputs.length}; pass a folder instead.`);
+
+    return;
   }
+
+  mkdirSync(path.dirname(target), { recursive: true });
+  copyFileSync(only.path, target);
+  only.path = target;
 };
 
 const recipeCommand = (name: RecipeName) => {
   const fields = RECIPES[name].input.shape;
 
-  return defineCommand({
-    args: {
-      ...mediaFlagArgs(fields),
-      out: {
-        description: `Folder the output files go in (./${name} by default), or a file path when the recipe writes one file.`,
-        type: "string",
-      },
-      where: {
-        default: "auto",
-        description:
-          "`auto` (the default) runs on this machine when the tool is installed, else on vibedgames' servers; `local` or `cloud` forces one.",
-        type: "string",
-      },
-      ...outputArgs,
+  const args = {
+    ...mediaFlagArgs(fields),
+    out: {
+      description: `Folder the output files go in (./${name} by default), or a file path when the recipe writes one file.`,
+      type: "string",
     },
+    where: {
+      default: "auto",
+      description:
+        "`auto` (the default) runs on this machine when the tool is installed, else on vibedgames' servers; `local` or `cloud` forces one.",
+      type: "string",
+    },
+    ...outputArgs,
+  } as const;
+
+  return defineCommand({
+    args,
     meta: {
       description: `${RECIPES[name].title}. Runs locally when ${RECIPES[name].tools.join(" and ")} is installed, else on vibedgames' servers (billed from $0.01).`,
       name,
     },
-    run: async ({ args, rawArgs }) => {
-      const where = WHERE.find((option) => option === args.where);
+    run: async ({ args: given, rawArgs }) => {
+      assertKnownFlags(rawArgs, args);
+      const where = WHERE.find((option) => option === given.where);
 
       if (!where) {
         fail("--where is auto, local or cloud.");
@@ -293,30 +316,36 @@ const recipeCommand = (name: RecipeName) => {
       }
 
       const tools = findTools();
-      const target = path.resolve(args.out ?? name);
+      const target = path.resolve(given.out ?? name);
       const toFile = path.extname(target) !== "";
-      const out = toFile ? mkdtempSync(path.join(tmpdir(), `vg-${name}-`)) : target;
-      const argv = await packFolders(name, rawArgs, tools);
-      const chosen = pickWhere(name, where, tools);
+      const out = toFile ? scratchDir(`vg-${name}-`) : target;
 
-      const report =
-        chosen === "local"
-          ? await runLocally(name, argv, out, tools)
-          : await runInCloud(name, argv, out);
+      try {
+        const argv = await packFolders(name, rawArgs, tools);
+        const chosen = pickWhere(name, where, tools);
 
-      if (toFile) {
-        placeOutputs(report.outputs, target);
-        rmSync(out, { force: true, recursive: true });
-      }
+        const report =
+          chosen === "local"
+            ? await runLocally(name, argv, out, tools)
+            : await runInCloud(name, argv, out);
 
-      if (!writeStructured(report, args)) {
-        consola.success(`${name} done ${chosen === "local" ? "on this machine" : "on vibedgames"}`);
-
-        for (const output of report.outputs) {
-          consola.log(`  ${output.path}`);
+        if (toFile) {
+          placeOutputs(report.outputs, target);
         }
 
-        consola.log(JSON.stringify(report.result, null, 2));
+        if (!writeStructured(report, given)) {
+          consola.success(
+            `${name} done ${chosen === "local" ? "on this machine" : "on vibedgames"}`,
+          );
+
+          for (const output of report.outputs) {
+            consola.log(`  ${output.path}`);
+          }
+
+          consola.log(JSON.stringify(report.result, null, 2));
+        }
+      } finally {
+        dropScratch();
       }
     },
   });
@@ -348,6 +377,10 @@ const statusCommand = defineCommand({
 
     if (!writeStructured(report, args)) {
       consola.log(JSON.stringify(report, null, 2));
+    }
+
+    if (job.status === "failed") {
+      fail(`${job.recipe} failed: ${job.error ?? "no reason given"}`);
     }
   },
 });

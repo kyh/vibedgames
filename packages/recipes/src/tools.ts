@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -17,11 +17,21 @@ export interface Tools {
   uv?: string;
 }
 
-const EXTENSIONS = process.platform === "win32" ? [".exe", ".cmd", ".bat", ""] : [""];
+const EXTENSIONS = process.platform === "win32" ? [".exe", ""] : [""];
 
 const isFile = (file: string) => {
   try {
     return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+};
+
+const isProgram = (file: string) => {
+  try {
+    accessSync(file, constants.X_OK);
+
+    return isFile(file);
   } catch {
     return false;
   }
@@ -33,7 +43,7 @@ export const which = (name: string) =>
     .split(path.delimiter)
     .filter(Boolean)
     .flatMap((dir) => EXTENSIONS.map((ext) => path.join(dir, name + ext)))
-    .find(isFile);
+    .find(isProgram);
 
 const BLENDER_APPS = [
   "/Applications/Blender.app/Contents/MacOS/Blender",
@@ -49,7 +59,12 @@ const findBlender = () => {
 };
 
 const findImg2threejs = () => {
-  const root = process.env.IMG2THREEJS_HOME ?? path.join(homedir(), ".local/share/img2threejs");
+  const configured = process.env.IMG2THREEJS_HOME;
+
+  const root =
+    configured === undefined || configured === ""
+      ? path.join(homedir(), ".local/share/img2threejs")
+      : configured;
 
   return existsSync(path.join(root, "forge")) ? root : undefined;
 };

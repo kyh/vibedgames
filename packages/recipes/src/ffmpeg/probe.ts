@@ -16,6 +16,7 @@ export interface MediaInfo {
 const probeStream = z.object({
   avg_frame_rate: z.string().optional(),
   codec_type: z.string().optional(),
+  disposition: z.object({ attached_pic: z.number().optional() }).optional(),
   duration: z.string().optional(),
   height: z.number().optional(),
   nb_frames: z.string().optional(),
@@ -52,18 +53,24 @@ export const probe = async (ctx: RecipeContext<unknown>, file: string, countFram
   const ffprobe = need(ctx.tools.ffprobe, "ffprobe");
   const args = ["-v", "error", "-print_format", "json", "-show_streams", "-show_format"];
 
-  const { stdout } = await ctx.run(ffprobe, [
-    ...args,
-    ...(countFrames ? ["-count_frames"] : []),
-    file,
-  ]);
+  const { code, stdout } = await ctx.run(
+    ffprobe,
+    [...args, ...(countFrames ? ["-count_frames"] : []), file],
+    { allowFailure: true },
+  );
+
+  const unreadable = new RecipeError(`${file} is not a media file ffprobe can read.`);
+
+  if (code !== 0) {
+    throw unreadable;
+  }
 
   let parsed: ProbeOutput;
 
   try {
     parsed = probeOutput.parse(JSON.parse(stdout));
   } catch {
-    throw new RecipeError(`${file} is not a media file ffprobe can read.`);
+    throw unreadable;
   }
 
   return describeStreams(parsed);
@@ -71,7 +78,7 @@ export const probe = async (ctx: RecipeContext<unknown>, file: string, countFram
 
 const describeStreams = (parsed: ProbeOutput) => {
   const streams = parsed.streams ?? [];
-  const video = streams.find((s) => s.codec_type === "video");
+  const video = streams.find((s) => s.codec_type === "video" && s.disposition?.attached_pic !== 1);
   const audio = streams.find((s) => s.codec_type === "audio");
 
   const info: MediaInfo = {

@@ -44,6 +44,7 @@ cam.location = center + Vector(
 )
 direction = center - cam.location
 cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+bpy.context.view_layer.update()
 cam.parent = pivot
 cam.matrix_parent_inverse = pivot.matrix_world.inverted()
 cam_data.clip_start = distance / 100

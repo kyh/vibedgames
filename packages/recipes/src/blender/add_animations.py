@@ -145,8 +145,16 @@ dst = next(iter(armatures(dst_objects)), None)
 if dst is None:
     fail("model_url has no armature; rig it first (generate animate-3d)")
 for o in dst_objects:
-    if o.animation_data:
-        o.animation_data.action = None
+    ad = o.animation_data
+    if ad and ad.action:
+        active = ad.action
+        stashed = any(s.action == active for t in ad.nla_tracks for s in t.strips)
+        if P.get("keep_animations", True) and not stashed:
+            active.use_fake_user = True
+            track = ad.nla_tracks.new()
+            track.name = active.name
+            track.strips.new(active.name, int(active.frame_range[0]), active)
+        ad.action = None
 if not P.get("keep_animations", True):
     for a in dst_actions:
         bpy.data.actions.remove(a)

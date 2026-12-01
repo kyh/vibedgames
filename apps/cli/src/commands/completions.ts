@@ -1,5 +1,9 @@
 import { defineCommand } from "citty";
 
+import { RECIPE_NAMES } from "@repo/contract/asset/recipe-schema";
+
+import { ASSET_TOOLS } from "./asset-tools.js";
+
 type Shell = "bash" | "zsh" | "fish";
 
 const SUPPORTED = new Set<string>(["bash", "zsh", "fish"]);
@@ -42,6 +46,14 @@ const GENERATE_SUBCOMMANDS = [
   "sound",
   "speech",
   "remove-background",
+];
+
+const ASSET_SUBCOMMANDS = [
+  "inspect",
+  "optimize",
+  ...RECIPE_NAMES,
+  "status",
+  ...Object.keys(ASSET_TOOLS),
 ];
 
 const COMMON_FLAGS = ["--help", "--version"];
@@ -88,6 +100,14 @@ _vg_completions() {
       COMPREPLY=( $(compgen -W "${GENERATE_FLAGS.join(" ")} ${COMMON_FLAGS.join(" ")}" -- "$cur") )
       return
       ;;
+    asset)
+      if [[ $COMP_CWORD -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "${ASSET_SUBCOMMANDS.join(" ")} ${COMMON_FLAGS.join(" ")}" -- "$cur") )
+        return
+      fi
+      COMPREPLY=( $(compgen -W "${COMMON_FLAGS.join(" ")}" -- "$cur") )
+      return
+      ;;
     *)
       COMPREPLY=( $(compgen -W "${COMMON_FLAGS.join(" ")}" -- "$cur") )
       return
@@ -100,10 +120,11 @@ complete -F _vg_completions vg
 const zshScript = () =>
   `# vg completions for zsh. Source this file or place it on your fpath.
 _vg() {
-  local -a subcmds generate_subs generate_flags common_flags
+  local -a subcmds generate_subs generate_flags asset_subs common_flags
   subcmds=(${SUBCOMMANDS.map((s) => `"${s}"`).join(" ")})
   generate_subs=(${GENERATE_SUBCOMMANDS.map((s) => `"${s}"`).join(" ")})
   generate_flags=(${GENERATE_FLAGS.map((s) => `"${s}"`).join(" ")})
+  asset_subs=(${ASSET_SUBCOMMANDS.map((s) => `"${s}"`).join(" ")})
   common_flags=(${COMMON_FLAGS.map((s) => `"${s}"`).join(" ")})
 
   if (( CURRENT == 2 )); then
@@ -117,6 +138,13 @@ _vg() {
         return
       fi
       _values "vg generate flag" "\${generate_flags[@]}" "\${common_flags[@]}"
+      ;;
+    asset)
+      if (( CURRENT == 3 )); then
+        _values "vg asset subcommand" "\${asset_subs[@]}" "\${common_flags[@]}"
+        return
+      fi
+      _values "vg flag" "\${common_flags[@]}"
       ;;
     *)
       _values "vg flag" "\${common_flags[@]}"
@@ -155,6 +183,10 @@ ${GENERATE_SUBCOMMANDS.map(
   (sub) => `complete -c vg -n '__fish_seen_subcommand_from generate' -a '${sub}'`,
 ).join("\n")}
 ${generateFlagLines.join("\n")}
+${ASSET_SUBCOMMANDS.map(
+  (sub) =>
+    `complete -c vg -n '__fish_seen_subcommand_from asset; and not __fish_seen_subcommand_from ${ASSET_SUBCOMMANDS.join(" ")}' -a '${sub}'`,
+).join("\n")}
 ${otherFlagLines.join("\n")}
 `;
 };

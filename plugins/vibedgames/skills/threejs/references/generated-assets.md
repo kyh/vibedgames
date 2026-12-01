@@ -163,8 +163,9 @@ Two more routes at this decision point:
     the size in metres, triangles, textures and clips. Kenney streetlight
     arms run local −Z; Meshy vehicles/props face ±X — fix it once in the file
     with `vg asset optimize --model_url car.glb --yaw_degrees -90 --size 4.5
-    --origin feet --out public/models/car.glb` (scale by the length axis,
-    ground at y=0) instead of per spawn.
+    --origin feet --out public/models/car.glb` for a model facing +X (`90`
+    for one facing −X; scale by the length axis, ground at y=0) instead of
+    per spawn.
   - Kits are authored at different scales (Kenney Car Kit ≈ 1.5×2.75 u, City
     Kit 1 u tiles, Mini Characters 0.67 u). Pick one kit as native and scale
     the others to it — never rescale the world per kit.

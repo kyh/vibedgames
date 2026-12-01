@@ -1,10 +1,10 @@
+import { renameSync } from "node:fs";
 import path from "node:path";
 
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
-import { runInOrder } from "@repo/contract/run-in-order";
 
 import type { JsonValue, RecipeContext } from "../recipe";
-import { need, one } from "../recipe";
+import { ensureDir, need, one } from "../recipe";
 import { measureLoudness, probe, roundTo } from "./probe";
 
 const times = (stderr: string, pattern: RegExp) =>
@@ -60,23 +60,33 @@ export const videoProbe = async (ctx: RecipeContext<RecipeInput<"video-probe">>)
   }
 
   const frameCount = info.frames ?? 0;
-  const wanted = [...new Set(params.frames)].filter((index) => index < frameCount);
 
-  const stills = await runInOrder(wanted, async (index) => {
-    const name = `frame-${index}.png`;
+  const wanted = [...new Set(params.frames)]
+    .filter((index) => index < frameCount)
+    .toSorted((a, b) => a - b);
+
+  const stills = wanted.map((index) => `frame-${index}.png`);
+
+  if (wanted.length > 0) {
+    const pass = ensureDir(path.join(ctx.work, "stills"));
+
     await ctx.run(ffmpeg, [
       ...base,
       "-an",
       "-vf",
-      `select=eq(n\\,${index})`,
+      `select=${wanted.map((index) => `eq(n\\,${index})`).join("+")}`,
+      "-fps_mode",
+      "passthrough",
       "-frames:v",
-      "1",
+      String(wanted.length),
       "-y",
-      path.join(ctx.out, name),
+      path.join(pass, "%d.png"),
     ]);
 
-    return name;
-  });
+    for (const [i, name] of stills.entries()) {
+      renameSync(path.join(pass, `${i + 1}.png`), path.join(ctx.out, name));
+    }
+  }
 
   return {
     outputs: [],

@@ -87,43 +87,54 @@ page, with `vg playtest eval`. These are dB RMS, not LUFS: good for comparing
 sounds against each other (section 4), not for an absolute target.
 
 ```js
-// in the page after the run; `rate` is the AudioContext's sampleRate
-const mono = Float32Array.from(
-  window.__AUDIO_TAP__.batches.flatMap((b) => b.chunks.flatMap((c) => [...c[0]])),
-);
-const db = (x, from = 0, to = x.length / rate) => {
-  let sum = 0;
-  const a = Math.floor(from * rate);
-  const b = Math.floor(to * rate);
-  for (let i = a; i < b; i += 1) sum += x[i] * x[i];
-  return 10 * Math.log10(sum / Math.max(1, b - a));
-};
+// in the page after the run; `rate` is the AudioContext's sampleRate.
+// vg playtest eval takes an expression, so the block is one async IIFE.
+(async () => {
+  const mono = Float32Array.from(
+    window.__AUDIO_TAP__.batches.flatMap((b) => b.chunks.flatMap((c) => [...c[0]])),
+  );
+  const db = (x, from = 0, to = x.length / rate) => {
+    let sum = 0;
+    const a = Math.floor(from * rate);
+    const b = Math.floor(to * rate);
+    for (let i = a; i < b; i += 1) sum += x[i] * x[i];
+    return 10 * Math.log10(sum / Math.max(1, b - a));
+  };
 
-// a band a laptop speaker can actually play (200 Hz – 6 kHz)
-const band = async (x) => {
-  const off = new OfflineAudioContext(1, x.length, rate);
-  const buffer = off.createBuffer(1, x.length, rate);
-  buffer.copyToChannel(x, 0);
-  const src = new AudioBufferSourceNode(off, { buffer });
-  src
-    .connect(new BiquadFilterNode(off, { frequency: 200, type: "highpass" }))
-    .connect(new BiquadFilterNode(off, { frequency: 6000, type: "lowpass" }))
-    .connect(off.destination);
-  src.start();
-  return (await off.startRendering()).getChannelData(0);
-};
+  // a band a laptop speaker can actually play (200 Hz – 6 kHz)
+  const band = async (x) => {
+    const off = new OfflineAudioContext(1, x.length, rate);
+    const buffer = off.createBuffer(1, x.length, rate);
+    buffer.copyToChannel(x, 0);
+    const src = new AudioBufferSourceNode(off, { buffer });
+    src
+      .connect(new BiquadFilterNode(off, { frequency: 200, type: "highpass" }))
+      .connect(new BiquadFilterNode(off, { frequency: 6000, type: "lowpass" }))
+      .connect(off.destination);
+    src.start();
+    return (await off.startRendering()).getChannelData(0);
+  };
 
-// clicks: sample-to-sample jumps no real sound makes
-const clicks = [];
-for (let i = 1; i < mono.length; i += 1) {
-  if (Math.abs(mono[i] - mono[i - 1]) > 0.5) clicks.push(+(i / rate).toFixed(3));
-}
+  // click candidates: sample-to-sample jumps, on the AudioContext clock
+  const t0 = window.__AUDIO_TAP__.batches[0]?.t0 ?? 0;
+  const clicks = [];
+  for (let i = 1; i < mono.length; i += 1) {
+    if (Math.abs(mono[i] - mono[i - 1]) > 0.5) clicks.push(+(t0 + i / rate).toFixed(3));
+  }
 
-({ moment: db(mono, 12, 12.4), speakerBand: db(await band(mono)), clicks: clicks.slice(0, 20) });
+  return {
+    moment: db(mono, 12, 12.4),
+    speakerBand: db(await band(mono)),
+    clicks: clicks.slice(0, 20),
+  };
+})();
 ```
 
-A click lines up with an event in `__AUDIO_TAP__.events` (a source started or
-stopped without a ramp) or with nothing (a buffer underrun, a bad file).
+A jump over 0.5 is a candidate, not a verdict: loud square waves and bright
+transients jump that far too. A real click lines up with an event in
+`__AUDIO_TAP__.events` (a source started or stopped without a ramp) or with
+nothing (a buffer underrun, a bad file); a candidate inside a sound meant to
+be harsh is that sound.
 
 ## 4. Gate relationships, not absolutes
 

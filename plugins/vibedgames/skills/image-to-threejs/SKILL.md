@@ -76,9 +76,13 @@ run() {
   for f in "$@"; do [ -f "$f" ] && files=$(node -e 'const [m,f]=process.argv.slice(1);const o=JSON.parse(m);o[f]=f;console.log(JSON.stringify(o))' "$files" "$f"); done
   vg asset image-to-threejs --script "$script" \
     --args "$(node -e 'console.log(JSON.stringify(process.argv.slice(1)))' "$@")" \
-    --file_urls "$files" --out . --field result.stdout
+    --file_urls "$files" --out . --json
 }
 ```
+
+`--json` prints the script's `exit_code`, `stdout` and `stderr` together;
+check `exit_code` before the next step, since a failing script still exits
+`vg` with 0.
 
 This `run` stages only the files named in the arguments. A script that also
 reads files it is not given (a pass folder under `runs/`) needs them added to

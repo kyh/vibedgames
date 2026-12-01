@@ -163,7 +163,19 @@ export const many = (files: RecipeFiles, key: string) => {
   return value;
 };
 
-export const named = (files: RecipeFiles, key: string) => fileMap.safeParse(files[key]).data ?? {};
+export const named = (files: RecipeFiles, key: string) => {
+  if (files[key] === undefined) {
+    return {};
+  }
+
+  const value = fileMap.safeParse(files[key]).data;
+
+  if (value === undefined) {
+    throw new RecipeError(`${key}: expected a map of paths to files.`);
+  }
+
+  return value;
+};
 
 export const ensureDir = (dir: string) => {
   mkdirSync(dir, { recursive: true });

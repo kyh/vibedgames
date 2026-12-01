@@ -141,16 +141,11 @@ const sameRigMerge = async (context: ORPCContext, input: AddAnimations) => {
 const authed = os.asset.use(requireSession);
 
 export const assetRouter = {
-  addAnimations: authed.addAnimations.handler(async ({ context, input }) => {
-    if (input.names !== undefined && input.names.length !== input.animation_urls.length) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: `names has ${input.names.length} entries for ${input.animation_urls.length} animation_urls; give one per animation or none.`,
-      });
-    }
-
-    return await ((await sameRigMerge(context, input)) ??
-      submitRecipe(context, "add-animations", input));
-  }),
+  addAnimations: authed.addAnimations.handler(
+    async ({ context, input }) =>
+      (await sameRigMerge(context, input)) ??
+      (await submitRecipe(context, "add-animations", input)),
+  ),
   audioMaster: authed.audioMaster.handler(
     async ({ context, input }) => await submitRecipe(context, "audio-master", input),
   ),

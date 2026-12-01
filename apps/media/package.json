@@ -8,7 +8,7 @@
     "build:cloudflare": "cf build",
     "clean": "rm -rf .cache .cloudflare .turbo .wrangler dist container/dist node_modules",
     "deploy": "cf deploy",
-    "typecheck": "cf workers types && tsc --noEmit"
+    "typecheck": "cf workers types && tsc --noEmit && tsc --noEmit -p container"
   },
   "dependencies": {
     "@cloudflare/containers": "0.3.7",

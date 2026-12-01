@@ -357,6 +357,23 @@ const clipName = (names: string[] | undefined, clip: number, index: number, own:
   return index > 0 ? `${given}_${index + 1}` : given;
 };
 
+const unusedName = (doc: Document, name: string) => {
+  const taken = new Set(
+    doc
+      .getRoot()
+      .listAnimations()
+      .map((animation) => animation.getName()),
+  );
+
+  for (let n = 1; ; n += 1) {
+    const candidate = n === 1 ? name : `${name}_${n}`;
+
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
+  }
+};
+
 const mergeOne = (
   base: Document,
   byName: Map<string, Node>,
@@ -368,7 +385,9 @@ const mergeOne = (
   let skipped = 0;
 
   for (const [index, animation] of clip.getRoot().listAnimations().entries()) {
-    const target = base.createAnimation(clipName(names, clipIndex, index, animation.getName()));
+    const target = base.createAnimation(
+      unusedName(base, clipName(names, clipIndex, index, animation.getName())),
+    );
 
     for (const channel of animation.listChannels()) {
       total += 1;

@@ -142,7 +142,14 @@ export const videoToSheetInput = z.object({
     .min(0)
     .optional()
     .describe("Where to stop; the end of the video if omitted"),
-  fps: z.number().min(1).max(60).default(12).describe("Frames sampled per second; 12 by default"),
+  fps: z
+    .number()
+    .min(1)
+    .max(60)
+    .default(12)
+    .describe(
+      "Frames sampled per second, 12 by default; lowered so max_frames still spans start to end",
+    ),
   max_frames: z
     .number()
     .int()
@@ -161,73 +168,101 @@ export const trailerClip = z.object({
   video: z.number().int().min(0).describe("Index into video_urls"),
 });
 
-export const trailerRenderInput = z.object({
-  clips: z
-    .array(trailerClip)
-    .min(1)
-    .max(64)
-    .describe('The edit, in order, as JSON: [{"video":0,"in_seconds":1.5,"out_seconds":3}, …]'),
-  crf,
-  crossfade_seconds: z
-    .number()
-    .min(0)
-    .max(2)
-    .default(0)
-    .describe("Crossfade between consecutive clips; 0 (hard cuts) by default"),
-  fps: z.number().int().min(12).max(120).default(60).describe("Output frame rate; 60 by default"),
-  height: z.number().int().min(144).max(2160).default(1080).describe("Output height in px"),
-  keep_clip_audio: z
-    .boolean()
-    .default(false)
-    .describe("Keep each clip's own audio under the music; dropped by default"),
-  lufs: lufs(-14),
-  lut_url: mediaUrl("A .cube colour LUT to grade every clip with").optional(),
-  music_gain_db: z
-    .number()
-    .min(-30)
-    .max(6)
-    .default(0)
-    .describe("Music level against the clip audio, in dB"),
-  music_url: mediaUrl("The music bed, cut to the edit's length").optional(),
-  true_peak: truePeak,
-  video_urls: z.array(mediaUrl("A source video")).min(1).max(32).describe("The source videos"),
-  wait_seconds: waitSeconds,
-  width: z.number().int().min(256).max(3840).default(1920).describe("Output width in px"),
-});
+export const trailerRenderInput = z
+  .object({
+    clips: z
+      .array(trailerClip)
+      .min(1)
+      .max(64)
+      .describe('The edit, in order, as JSON: [{"video":0,"in_seconds":1.5,"out_seconds":3}, …]'),
+    crf,
+    crossfade_seconds: z
+      .number()
+      .min(0)
+      .max(2)
+      .default(0)
+      .describe("Crossfade between consecutive clips; 0 (hard cuts) by default"),
+    fps: z.number().int().min(12).max(120).default(60).describe("Output frame rate; 60 by default"),
+    height: z.number().int().min(144).max(2160).default(1080).describe("Output height in px"),
+    keep_clip_audio: z
+      .boolean()
+      .default(false)
+      .describe("Keep each clip's own audio under the music; dropped by default"),
+    lufs: lufs(-14),
+    lut_url: mediaUrl("A .cube colour LUT to grade every clip with").optional(),
+    music_gain_db: z
+      .number()
+      .min(-30)
+      .max(6)
+      .default(0)
+      .describe("Music level against the clip audio, in dB"),
+    music_url: mediaUrl("The music bed, cut to the edit's length").optional(),
+    true_peak: truePeak,
+    video_urls: z.array(mediaUrl("A source video")).min(1).max(32).describe("The source videos"),
+    wait_seconds: waitSeconds,
+    width: z.number().int().min(256).max(3840).default(1920).describe("Output width in px"),
+  })
+  .superRefine((input, ctx) => {
+    for (const [i, clip] of input.clips.entries()) {
+      if (clip.out_seconds <= clip.in_seconds) {
+        ctx.addIssue({
+          code: "custom",
+          message: "out_seconds must be after in_seconds",
+          path: ["clips", i, "out_seconds"],
+        });
+      }
+
+      if (clip.video >= input.video_urls.length) {
+        ctx.addIssue({
+          code: "custom",
+          message: `video ${clip.video} is past the end of video_urls`,
+          path: ["clips", i, "video"],
+        });
+      }
+    }
+  });
 
 export const fbxToGlbInput = z.object({
   model_url: mediaUrl("An FBX or OBJ model, e.g. from a motion or 3D generator"),
   wait_seconds: waitSeconds,
 });
 
-export const addAnimationsInput = z.object({
-  animation_urls: z
-    .array(
-      mediaUrl(
-        "A GLB or FBX holding an animation, on the model's rig or any other humanoid skeleton (Mixamo, SMPL, UE5, Meshy)",
+export const addAnimationsInput = z
+  .object({
+    animation_urls: z
+      .array(
+        mediaUrl(
+          "A GLB or FBX holding an animation, on the model's rig or any other humanoid skeleton (Mixamo, SMPL, UE5, Meshy)",
+        ),
+      )
+      .min(1)
+      .max(MAX_CLIPS)
+      .describe(`The animations to add, up to ${MAX_CLIPS}`),
+    in_place: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Drop the root's horizontal travel when retargeting, for a clip the game moves itself",
       ),
-    )
-    .min(1)
-    .max(MAX_CLIPS)
-    .describe(`The animations to add, up to ${MAX_CLIPS}`),
-  in_place: z
-    .boolean()
-    .default(false)
-    .describe(
-      "Drop the root's horizontal travel when retargeting, for a clip the game moves itself",
-    ),
-  keep_animations: z
-    .boolean()
-    .default(true)
-    .describe("Keep the animations model_url already has; false keeps only the added ones"),
-  model_url: mediaUrl("The rigged character GLB the animations should play on"),
-  names: z
-    .array(z.string().min(1).max(64))
-    .max(MAX_CLIPS)
-    .optional()
-    .describe("A name per animation, in order; each file's own animation name if omitted"),
-  wait_seconds: waitSeconds,
-});
+    keep_animations: z
+      .boolean()
+      .default(true)
+      .describe("Keep the animations model_url already has; false keeps only the added ones"),
+    model_url: mediaUrl("The rigged character GLB the animations should play on"),
+    names: z
+      .array(z.string().min(1).max(64))
+      .max(MAX_CLIPS)
+      .optional()
+      .describe("A name per animation, in order; each file's own animation name if omitted"),
+    wait_seconds: waitSeconds,
+  })
+  .refine(
+    (input) => input.names === undefined || input.names.length === input.animation_urls.length,
+    {
+      message: "names needs one entry per animation_urls entry, or none",
+      path: ["names"],
+    },
+  );
 
 export const textureCompressInput = z.object({
   format: z

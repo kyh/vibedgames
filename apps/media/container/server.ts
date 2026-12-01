@@ -133,14 +133,14 @@ const run = async (req: IncomingMessage, res: ServerResponse) => {
   }
 };
 
-const getOutput = (res: ServerResponse, name: string) => {
+const getOutput = async (res: ServerResponse, name: string) => {
   const file = safePath(OUTPUTS, name);
   const { size } = statSync(file);
   res.writeHead(200, {
     "content-length": String(size),
     "content-type": "application/octet-stream",
   });
-  createReadStream(file).pipe(res);
+  await pipeline(createReadStream(file), res);
 };
 
 const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -154,7 +154,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
   } else if (req.method === "POST" && url.pathname === "/run") {
     await run(req, res);
   } else if (req.method === "GET" && url.pathname.startsWith("/out/")) {
-    getOutput(res, name);
+    await getOutput(res, name);
   } else {
     send(res, 404, { error: "not found" });
   }

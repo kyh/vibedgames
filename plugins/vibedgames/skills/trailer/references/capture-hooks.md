@@ -73,10 +73,11 @@ motion. Step instead, and read every frame from the canvas:
 
 ```js
 // capture-take.mjs — node capture-take.mjs <url> <frames> <out-dir>
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const [url, frames, dir] = process.argv.slice(2);
+rmSync(dir, { recursive: true, force: true }); // a re-take must not keep the last take's frames
 mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=gl"] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -99,6 +100,11 @@ when ffmpeg is installed, else hosted:
 ```bash
 vg asset frames-to-video --frames_url ./take-03/ --fps 60 --crf 14 --out ./trailer/take-03 --json
 ```
+
+Install ffmpeg for real takes. The hosted fallback packs the folder as one
+uncompressed tar and takes at most 200 MB, which 1080p PNG frames pass in a
+few seconds of footage; hosted, capture short takes or JPEG frames
+(`toDataURL("image/jpeg", 0.95)`, `.jpg` names).
 
 The renderer needs `preserveDrawingBuffer: true` in capture mode (or read the
 pixels in the same task as the render). For a slow-motion span, set

@@ -94,7 +94,9 @@ export const framesToVideo = async (ctx: RecipeContext<RecipeInput<"frames-to-vi
     path.join(seq, `f%06d${ext}`),
     ...(audio === undefined
       ? []
-      : ["-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-shortest", "-c:a", "aac"]),
+      : ["-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-af", "apad", "-c:a", "aac"]),
+    "-t",
+    String(frames.length / fps),
     "-vf",
     "pad=ceil(iw/2)*2:ceil(ih/2)*2",
     "-c:v",

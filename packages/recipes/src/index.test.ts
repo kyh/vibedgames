@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { before, describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 
 import { z } from "zod";
 
@@ -78,6 +78,9 @@ const fixtures = async () => {
 
 describe("recipes on local ffmpeg", { skip }, () => {
   before(fixtures);
+  after(() => {
+    rmSync(dir, { force: true, recursive: true });
+  });
 
   test("video-probe reports length, the cut, the silence-free audio and stills", async () => {
     const { outputs, result } = await runRecipe("video-probe", {
@@ -207,7 +210,8 @@ describe("recipes on local ffmpeg", { skip }, () => {
       cell_height: 18,
       cell_width: 32,
       columns: 4,
-      fps: 4,
+      end_seconds: 3,
+      fps: 2.667,
       frames: 8,
       rows: 2,
       start_seconds: 0,
@@ -248,35 +252,41 @@ describe("recipes on local ffmpeg", { skip }, () => {
     );
   });
 
-  test("image-to-threejs returns the files a script wrote", async () => {
-    const root = at("i2t");
-    mkdirSync(path.join(root, "forge", "stage0"), { recursive: true });
-    writeFileSync(
-      path.join(root, "forge", "stage0", "next.py"),
-      "import sys\nopen('out/'+sys.argv[1],'w').write(open('spec.json').read().upper())\nprint('ok')\n",
-    );
-    writeFileSync(at("spec.json"), '{"a":1}');
+  test(
+    "image-to-threejs returns the files a script wrote",
+    {
+      skip: tools.python === undefined ? "Python is not installed" : false,
+    },
+    async () => {
+      const root = at("i2t");
+      mkdirSync(path.join(root, "forge", "stage0"), { recursive: true });
+      writeFileSync(
+        path.join(root, "forge", "stage0", "next.py"),
+        "import sys\nopen('out/'+sys.argv[1],'w').write(open('spec.json').read().upper())\nprint('ok')\n",
+      );
+      writeFileSync(at("spec.json"), '{"a":1}');
 
-    const { outputs, result } = await runRecipe("image-to-threejs", {
-      files: { file_urls: { "out/keep.txt": at("spec.json"), "spec.json": at("spec.json") } },
-      params: { args: ["copy.json"], script: "next.py" },
-      tools: { ...tools, img2threejs: root, uv: undefined },
-    });
-
-    assert.equal(z.object({ exit_code: z.number() }).parse(result).exit_code, 0);
-    assert.deepEqual(
-      outputs.map((o) => o.name),
-      ["out/copy.json"],
-    );
-    assert.equal(readFileSync(outputs[0]?.path ?? "", "utf-8"), '{"A":1}');
-
-    await assert.rejects(
-      runRecipe("image-to-threejs", {
-        files: { file_urls: { "../escape.json": at("spec.json") } },
-        params: { args: [], script: "next.py" },
+      const { outputs, result } = await runRecipe("image-to-threejs", {
+        files: { file_urls: { "out/keep.txt": at("spec.json"), "spec.json": at("spec.json") } },
+        params: { args: ["copy.json"], script: "next.py" },
         tools: { ...tools, img2threejs: root, uv: undefined },
-      }),
-      /not a path inside/u,
-    );
-  });
+      });
+
+      assert.equal(z.object({ exit_code: z.number() }).parse(result).exit_code, 0);
+      assert.deepEqual(
+        outputs.map((o) => o.name),
+        ["out/copy.json"],
+      );
+      assert.equal(readFileSync(outputs[0]?.path ?? "", "utf-8"), '{"A":1}');
+
+      await assert.rejects(
+        runRecipe("image-to-threejs", {
+          files: { file_urls: { "../escape.json": at("spec.json") } },
+          params: { args: [], script: "next.py" },
+          tools: { ...tools, img2threejs: root, uv: undefined },
+        }),
+        /not a path inside/u,
+      );
+    },
+  );
 });

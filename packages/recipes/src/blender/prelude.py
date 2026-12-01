@@ -5,7 +5,8 @@ import sys
 import bpy
 from mathutils import Vector
 
-ARGS = json.load(open(sys.argv[sys.argv.index("--") + 1]))
+with open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8") as args_file:
+    ARGS = json.load(args_file)
 P = ARGS["params"]
 IN = ARGS["files"]
 OUT = ARGS["out"]

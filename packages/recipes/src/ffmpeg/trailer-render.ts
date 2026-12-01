@@ -42,8 +42,12 @@ const buildGraph = (
       throw new RecipeError(`clips[${i}] is empty: in_seconds must be before out_seconds.`);
     }
 
-    if (xf > 0 && length <= xf) {
-      throw new RecipeError(`clips[${i}] (${length.toFixed(2)} s) is shorter than the crossfade.`);
+    const fades = (i > 0 ? 1 : 0) + (i < clips.length - 1 ? 1 : 0);
+
+    if (xf > 0 && length <= xf * fades) {
+      throw new RecipeError(
+        `clips[${i}] (${length.toFixed(2)} s) is too short for its ${fades} crossfade${fades === 1 ? "" : "s"} of ${xf} s.`,
+      );
     }
 
     durations.push(length);

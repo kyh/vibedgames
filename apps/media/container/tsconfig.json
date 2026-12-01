@@ -1,6 +1,7 @@
 {
   "extends": "@kyh/tsconfig/base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
   "include": ["server.ts"]

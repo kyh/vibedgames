@@ -4,7 +4,7 @@ import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
 import type { RecipeContext } from "../recipe";
 import { need, one, RecipeError } from "../recipe";
-import { probe } from "./probe";
+import { probe, roundTo } from "./probe";
 
 export const videoToSheet = async (ctx: RecipeContext<RecipeInput<"video-to-sheet">>) => {
   const ffmpeg = need(ctx.tools.ffmpeg, "ffmpeg");
@@ -26,6 +26,7 @@ export const videoToSheet = async (ctx: RecipeContext<RecipeInput<"video-to-shee
   }
 
   const frames = Math.max(1, Math.min(p.max_frames, Math.floor(span * p.fps)));
+  const fps = Math.min(p.fps, frames / span);
   const columns = Math.min(p.columns, frames);
   const rows = Math.ceil(frames / columns);
   const output = path.join(ctx.out, "sheet.png");
@@ -41,7 +42,7 @@ export const videoToSheet = async (ctx: RecipeContext<RecipeInput<"video-to-shee
     video,
     "-an",
     "-vf",
-    `fps=${p.fps},scale=${p.cell_width}:-2:flags=lanczos,format=rgba,trim=end_frame=${frames},tile=${columns}x${rows}`,
+    `fps=${fps},scale=${p.cell_width}:-2:flags=lanczos,format=rgba,trim=end_frame=${frames},tile=${columns}x${rows}`,
     "-frames:v",
     "1",
     output,
@@ -55,7 +56,8 @@ export const videoToSheet = async (ctx: RecipeContext<RecipeInput<"video-to-shee
       cell_height: sheet.height === null ? null : Math.round(sheet.height / rows),
       cell_width: p.cell_width,
       columns,
-      fps: p.fps,
+      end_seconds: roundTo(end, 3),
+      fps: roundTo(fps, 3),
       frames,
       rows,
       start_seconds: p.start_seconds,

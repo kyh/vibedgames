@@ -12,6 +12,7 @@ import { createClient } from "../lib/api.js";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.js";
 import { uploadFile } from "../lib/media-upload.js";
 import { outputArgs, writeStructured } from "../lib/output.js";
+import { assertKnownFlags } from "../lib/strict-args.js";
 import { recipeCommands } from "./asset-recipes.js";
 import { ASSET_TOOLS } from "./asset-tools.js";
 
@@ -91,14 +92,17 @@ const outArg = {
   },
 } as const;
 
+const inspectArgs = { ...mediaFlagArgs(inspectInput.shape), ...outputArgs };
+
 const inspectCommand = defineCommand({
-  args: { ...mediaFlagArgs(inspectInput.shape), ...outputArgs },
+  args: inspectArgs,
   meta: {
     description:
       "Report a GLB's triangles, size in metres, textures, skeleton and animation clips.",
     name: "inspect",
   },
   run: async ({ args, rawArgs }) => {
+    assertKnownFlags(rawArgs, inspectArgs);
     const client = createClient();
     const stats = await client.asset.inspect(await parseInput(client, inspectInput, rawArgs));
 
@@ -132,14 +136,17 @@ const processed = async (
   }
 };
 
+const optimizeArgs = { ...mediaFlagArgs(optimizeInput.shape), ...outArg, ...outputArgs };
+
 const optimizeCommand = defineCommand({
-  args: { ...mediaFlagArgs(optimizeInput.shape), ...outArg, ...outputArgs },
+  args: optimizeArgs,
   meta: {
     description:
       "Make a GLB game-ready: y-up, facing, scale in metres, pivot, triangle budget, meshopt compression.",
     name: "optimize",
   },
   run: async ({ args, rawArgs }) => {
+    assertKnownFlags(rawArgs, optimizeArgs);
     const client = createClient();
     const input = await parseInput(client, optimizeInput, rawArgs);
     await processed(args, await client.asset.optimize(input));
