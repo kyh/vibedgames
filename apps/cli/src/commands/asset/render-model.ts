@@ -214,7 +214,7 @@ const renderInCloud = async (project: string, input: Params, outDir: string) => 
   const tarball = path.join(dir, "project.tar");
 
   try {
-    await tarCreate({ cwd: project, file: tarball, portable: true }, files);
+    await tarCreate({ cwd: project, file: tarball, follow: true, portable: true }, files);
 
     const client = createClient();
 

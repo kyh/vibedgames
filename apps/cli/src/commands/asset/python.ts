@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -10,7 +10,7 @@ import { which } from "@repo/recipes/tools";
 
 import { ASSETS_DIR, PACKAGE_ROOT } from "../../lib/package-root.ts";
 
-const RESERVED = new Set(["dev", "lib", "proc"]);
+const RESERVED = new Set(["dev", "lib", "proc", "sys"]);
 
 const UMASK = 0o022;
 
@@ -38,24 +38,61 @@ const toVirtual = (hostPath: string) => {
   return `/${drive.toLowerCase()}${resolved.slice(2).replaceAll("\\", "/")}`;
 };
 
-const mountsFor = (paths: readonly string[]) => {
-  const mounts = new Map<string, string>();
+const isWindows = path.sep === "\\";
 
-  for (const hostPath of paths) {
-    const real = realpathSync(hostPath);
-    const virtual = toVirtual(real);
-    const top = virtual.split("/")[1] ?? "";
+const WINDOWS_PATH = /^(?<flag>--[\w-]+=)?(?<file>[a-z]:[\\/].*)$/iu;
 
-    if (top === "" || RESERVED.has(top)) {
-      throw new Error(`${real} sits under /${top}, which the bundled Python reserves.`);
+const topOf = (virtual: string) => virtual.split("/")[1] ?? "";
+
+const hostRoots = () =>
+  readdirSync("/").flatMap((name) => {
+    if (RESERVED.has(name)) {
+      return [];
     }
 
-    const hostTop = path.sep === "/" ? `/${top}` : real.slice(0, 3);
+    try {
+      const real = realpathSync(path.join("/", name));
+      const entry: [string, string] = [`/${name}`, real];
 
-    mounts.set(`/${top}`, hostTop);
+      return statSync(real).isDirectory() ? [entry] : [];
+    } catch {
+      return [];
+    }
+  });
+
+const windowsFile = (arg: string) => WINDOWS_PATH.exec(arg)?.groups?.file;
+
+const drives = (paths: readonly string[]) =>
+  paths.map((hostPath) => {
+    const resolved = path.resolve(hostPath);
+    const entry: [string, string] = [`/${topOf(toVirtual(resolved))}`, resolved.slice(0, 3)];
+
+    return entry;
+  });
+
+const mountsFor = (cwd: string, script: string, argv: readonly string[]) => {
+  for (const hostPath of [cwd, script]) {
+    const top = topOf(toVirtual(hostPath));
+
+    if (top === "" || RESERVED.has(top)) {
+      throw new Error(`${hostPath} sits under /${top}, which the bundled Python reserves.`);
+    }
   }
 
-  return mounts;
+  if (!isWindows) {
+    return new Map(hostRoots());
+  }
+
+  const named = argv.flatMap((arg) => windowsFile(arg) ?? []);
+
+  return new Map(drives([cwd, script, ...named]));
+};
+
+const toVirtualArg = (arg: string) => {
+  const match = isWindows ? WINDOWS_PATH.exec(arg) : null;
+  const file = match?.groups?.file;
+
+  return file === undefined ? arg : `${match?.groups?.flag ?? ""}${toVirtual(file)}`;
 };
 
 const prelude = (argv: readonly string[]) => `
@@ -138,15 +175,20 @@ const runBundled = async (script: string, argv: readonly string[]) => {
   pyodide.FS.open = (...[file, flags, mode]: Parameters<typeof open>) =>
     open(file, flags, mode === undefined ? mode : withoutUmask(mode));
 
-  for (const [virtual, host] of mountsFor([process.cwd(), script])) {
+  const cwd = realpathSync(process.cwd());
+  const real = realpathSync(script);
+
+  for (const [virtual, host] of mountsFor(cwd, real, argv)) {
     pyodide.FS.mkdirTree(virtual);
     pyodide.FS.mount(nodefs, { root: host }, virtual);
   }
 
-  pyodide.FS.chdir(toVirtual(process.cwd()));
+  pyodide.FS.chdir(toVirtual(cwd));
 
   try {
-    return exitCode.parse(await pyodide.runPythonAsync(prelude([toVirtual(script), ...argv])));
+    const args = [toVirtual(real), ...argv.map(toVirtualArg)];
+
+    return exitCode.parse(await pyodide.runPythonAsync(prelude(args)));
   } catch (error) {
     consola.error(error instanceof Error ? error.message : String(error));
 
