@@ -4,7 +4,7 @@ import path from "node:path";
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
 import type { RecipeContext } from "./recipe";
-import { ensureDir, named, need, RecipeError, snapshotFiles } from "./recipe";
+import { ensureDir, insideDir, named, need, RecipeError, snapshotFiles } from "./recipe";
 
 const TAIL = 32 * 1024;
 
@@ -42,7 +42,7 @@ export const imageToThreejs = async (ctx: RecipeContext<RecipeInput<"image-to-th
   const run = ensureDir(path.join(ctx.work, "run"));
 
   for (const [rel, local] of Object.entries(named(ctx.files, "file_urls"))) {
-    const target = path.join(run, rel);
+    const target = insideDir(run, rel);
     mkdirSync(path.dirname(target), { recursive: true });
     copyFileSync(local, target);
   }

@@ -12,7 +12,7 @@ export const RECIPE_IMAGES = {
 export type RecipeImage = keyof typeof RECIPE_IMAGES;
 
 /** The local programs a recipe needs to run on the caller's machine instead. */
-export type RecipeTool = "blender" | "ffmpeg" | "gltf-transform" | "img2threejs";
+export type RecipeTool = "blender" | "ffmpeg" | "gltf-transform" | "img2threejs" | "ktx";
 
 /** The cheapest a hosted recipe job bills, in micro-USD. */
 export const RECIPE_FLOOR_MICRO = 10_000;
@@ -434,7 +434,7 @@ export const RECIPES = {
     capSeconds: 120,
     image: "tools",
     input: textureCompressInput,
-    tools: ["gltf-transform"],
+    tools: ["gltf-transform", "ktx"],
   },
   "trailer-render": {
     description:

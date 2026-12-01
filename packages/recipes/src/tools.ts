@@ -11,6 +11,7 @@ export interface Tools {
   ffprobe?: string;
   gltfTransform?: string;
   img2threejs?: string;
+  ktx?: string;
   python?: string;
   tar?: string;
   uv?: string;
@@ -60,6 +61,7 @@ export const findTools: () => Tools = () => ({
   ffprobe: which("ffprobe"),
   gltfTransform: which("gltf-transform"),
   img2threejs: findImg2threejs(),
+  ktx: which("toktx"),
   python: which("python3") ?? which("python"),
   tar: which("tar"),
   uv: which("uv"),
@@ -83,6 +85,10 @@ export const hasTools = (tools: Tools, needs: readonly RecipeTool[]) =>
 
       case "img2threejs": {
         return tools.img2threejs !== undefined && (tools.uv ?? tools.python) !== undefined;
+      }
+
+      case "ktx": {
+        return tools.ktx !== undefined;
       }
 
       default: {

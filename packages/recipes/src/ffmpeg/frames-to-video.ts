@@ -4,7 +4,7 @@ import path from "node:path";
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 
 import type { RecipeContext } from "../recipe";
-import { ensureDir, maybe, need, one, RecipeError } from "../recipe";
+import { ensureDir, insideDir, maybe, need, one, RecipeError } from "../recipe";
 import { probe } from "./probe";
 
 const FRAME = /\.(?:png|jpe?g)$/iu;
@@ -14,8 +14,22 @@ const unpack = async (ctx: RecipeContext<unknown>, source: string) => {
     return source;
   }
 
+  const tar = need(ctx.tools.tar, "tar");
   const dir = ensureDir(path.join(ctx.work, "frames"));
-  await ctx.run(need(ctx.tools.tar, "tar"), ["-xf", source, "-C", dir]);
+  const names = await ctx.run(tar, ["-tf", source]);
+  const kinds = await ctx.run(tar, ["-tvf", source]);
+
+  for (const name of names.stdout.split("\n").map((line) => line.replace(/\/+$/u, ""))) {
+    if (name !== "" && name !== ".") {
+      insideDir(dir, name);
+    }
+  }
+
+  if (kinds.stdout.split("\n").some((line) => /^[lh]/u.test(line))) {
+    throw new RecipeError("frames_url holds a link; send plain frame files.");
+  }
+
+  await ctx.run(tar, ["-xf", source, "-C", dir]);
 
   return dir;
 };

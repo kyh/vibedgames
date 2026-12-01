@@ -42,6 +42,14 @@ const captureWasm = async (file: string) => {
  */
 export const meshoptWasm: () => Plugin = () => {
   let cacheDir = "";
+  let captures: Promise<unknown> = Promise.resolve();
+
+  const captureInTurn = async (file: string) => {
+    const turn = captures.then(async () => await captureWasm(file));
+    captures = Promise.allSettled([turn]);
+
+    return await turn;
+  };
 
   return {
     configEnvironment: (name) =>
@@ -60,7 +68,7 @@ export const meshoptWasm: () => Plugin = () => {
 
       const file = path.join(cacheDir, `${name}.wasm`);
       mkdirSync(cacheDir, { recursive: true });
-      writeFileSync(file, await captureWasm(id.split("?")[0] ?? id));
+      writeFileSync(file, await captureInTurn(id.split("?")[0] ?? id));
 
       const precompiled = code.replace(
         INSTANTIATE,

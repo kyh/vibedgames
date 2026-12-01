@@ -31,6 +31,7 @@ const INSTALL = {
   ffmpeg: "ffmpeg and ffprobe on PATH",
   "gltf-transform": "gltf-transform on PATH (npm i -g @gltf-transform/cli)",
   img2threejs: "the image-to-threejs checkout (see the image-to-threejs skill) and Python 3.10+",
+  ktx: "KTX-Software's toktx on PATH (github.com/KhronosGroup/KTX-Software/releases)",
 } as const satisfies Record<RecipeTool, string>;
 
 const REMOTE = /^https?:\/\//iu;

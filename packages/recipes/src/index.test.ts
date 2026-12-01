@@ -174,6 +174,28 @@ describe("recipes on local ffmpeg", { skip }, () => {
     assert.equal(outputs[0]?.name, "video.mp4");
   });
 
+  test("frames-to-video unpacks a tarball of frames and refuses one that climbs out", async () => {
+    const tar = tools.tar ?? "tar";
+    await exec(tar, ["-cf", at("frames.tar"), "-C", at("frames"), "."]);
+
+    const { result } = await runRecipe("frames-to-video", {
+      files: { frames_url: at("frames.tar") },
+      params: { fps: 10 },
+      tools,
+    });
+
+    assert.equal(z.object({ frames: z.number() }).parse(result).frames, 10);
+
+    mkdirSync(at("climb/inner"), { recursive: true });
+    writeFileSync(at("climb/escape.png"), "");
+    await exec(tar, ["-cPf", at("climb.tar"), "-C", at("climb/inner"), "../escape.png"]);
+
+    await assert.rejects(
+      runRecipe("frames-to-video", { files: { frames_url: at("climb.tar") }, params: {}, tools }),
+      /not a path inside/u,
+    );
+  });
+
   test("video-to-sheet tiles sampled frames", async () => {
     const { result } = await runRecipe("video-to-sheet", {
       files: { video_url: at("clip.mp4") },
@@ -247,5 +269,14 @@ describe("recipes on local ffmpeg", { skip }, () => {
       ["out/copy.json"],
     );
     assert.equal(readFileSync(outputs[0]?.path ?? "", "utf-8"), '{"A":1}');
+
+    await assert.rejects(
+      runRecipe("image-to-threejs", {
+        files: { file_urls: { "../escape.json": at("spec.json") } },
+        params: { args: [], script: "next.py" },
+        tools: { ...tools, img2threejs: root, uv: undefined },
+      }),
+      /not a path inside/u,
+    );
   });
 });

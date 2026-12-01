@@ -117,7 +117,7 @@ export class RecipeJob extends Container {
   private async update(patch: Partial<JobState>) {
     const state = await this.load();
 
-    if (state) {
+    if (state && !recipeJobEnded(state)) {
       await this.save({ ...state, ...patch });
     }
   }
@@ -204,8 +204,10 @@ export class RecipeJob extends Container {
       }, cap * 1000);
     });
 
+    const work = this.execute(recipe, body);
+
     try {
-      await Promise.race([this.execute(recipe, body), overrun]);
+      await Promise.race([work, overrun]);
     } catch (error) {
       await this.update({
         endedAt: Date.now(),
@@ -216,6 +218,8 @@ export class RecipeJob extends Container {
     } finally {
       clearTimeout(timer);
     }
+
+    await Promise.allSettled([work]);
   }
 
   private async execute(recipe: RecipeName, body: StartBody) {
@@ -253,6 +257,11 @@ export class RecipeJob extends Container {
     }
 
     const answer = runAnswer.parse(await res.json());
+    const now = await this.load();
+
+    if (!now || recipeJobEnded(now)) {
+      return;
+    }
 
     await runInOrder(answer.outputs, async (file) => {
       await this.keepOutput(file);

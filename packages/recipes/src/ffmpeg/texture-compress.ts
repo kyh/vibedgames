@@ -16,6 +16,10 @@ export const textureCompress = async (ctx: RecipeContext<RecipeInput<"texture-co
   const output = path.join(ctx.out, "model.glb");
   const size = String(p.max_size);
 
+  if (p.format === "ktx2") {
+    need(ctx.tools.ktx, "toktx (KTX-Software)");
+  }
+
   await ctx.run(cli, ["resize", model, resized, "--width", size, "--height", size]);
 
   const encode: Record<typeof p.format, string[]> = {

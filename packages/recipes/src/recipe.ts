@@ -170,3 +170,15 @@ export const ensureDir = (dir: string) => {
 
   return dir;
 };
+
+/** Resolves `rel` under `dir`, refusing an absolute path or one that climbs out of it. */
+export const insideDir = (dir: string, rel: string) => {
+  const target = path.resolve(dir, rel);
+  const back = path.relative(dir, target);
+
+  if (back === "" || back.startsWith("..") || path.isAbsolute(back)) {
+    throw new RecipeError(`${rel} is not a path inside the run folder.`);
+  }
+
+  return target;
+};
