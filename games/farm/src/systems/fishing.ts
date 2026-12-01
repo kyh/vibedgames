@@ -1,14 +1,14 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath } from "phaser";
 import { safeAreaInset } from "@vibedgames/gamepad/phaser";
-import { TILE, DEPTH } from "../config";
-import { store } from "./store";
-import { rollFish } from "../data/fish";
-import type { FishDef } from "../data/fish";
-import { floatText, burst, rewardArc } from "../render/fx";
-import type { Item } from "../data/items";
-import { Sound } from "../render/audio";
-import type { GameScene } from "../scenes/game-scene";
+import { TILE, DEPTH } from "../config.ts";
+import { store } from "./store.ts";
+import { rollFish } from "../data/fish.ts";
+import type { FishDef } from "../data/fish.ts";
+import { floatText, burst, rewardArc } from "../render/fx.ts";
+import type { Item } from "../data/items.ts";
+import { Sound } from "../render/audio.ts";
+import type { GameScene } from "../scenes/game-scene.ts";
 
 type State = "idle" | "casting" | "waiting" | "bite" | "reeling" | "done";
 

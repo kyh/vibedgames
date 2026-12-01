@@ -1,4 +1,4 @@
-import type { Vec2 } from "./math";
+import type { Vec2 } from "./math.ts";
 
 export type Blocker =
   | { kind: "rect"; x: number; y: number; w: number; h: number }

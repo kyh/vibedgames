@@ -1,8 +1,8 @@
 import { Scene } from "phaser";
 import { notifyGameStarted } from "@repo/embed";
 
-import { ATLAS_KEYS, buildAnimsFromAseprite } from "../data/animations";
-import { buildKitClips } from "../data/clip-timing";
+import { ATLAS_KEYS, buildAnimsFromAseprite } from "../data/animations.ts";
+import { buildKitClips } from "../data/clip-timing.ts";
 
 interface AnimatedProp {
   key: string;
@@ -77,7 +77,7 @@ export class BootScene extends Scene {
 
     if (params.has("viewer")) {
       void (async () => {
-        const { ViewerScene } = await import("./viewer-scene");
+        const { ViewerScene } = await import("./viewer-scene.ts");
 
         const existing: Scene | null = this.scene.manager.getScene("viewer");
 

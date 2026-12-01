@@ -3,11 +3,11 @@ import type { Player } from "@vibedgames/multiplayer";
 import { Raycaster, Vector3 } from "three";
 import type { Mesh, Object3D } from "three";
 
-import type { StrikeforceGame, ShotHit } from "../core/types";
-import { SoldierModel } from "../soldier/soldier-model";
-import { BOTS, isBot } from "./rules";
-import type { Point } from "./rules";
-import { isNum } from "./wire";
+import type { StrikeforceGame, ShotHit } from "../core/types.ts";
+import { SoldierModel } from "../soldier/soldier-model.ts";
+import { BOTS, isBot } from "./rules.ts";
+import type { Point } from "./rules.ts";
+import { isNum } from "./wire.ts";
 
 interface Pose {
   x: number;

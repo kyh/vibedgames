@@ -1,7 +1,7 @@
-import { HERO_BY_ID, valAt } from "../data/heroes";
-import type { AbilityKey } from "../data/heroes";
-import { disabled, silenced } from "../sim/stats";
-import type { Unit } from "../sim/types";
+import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import type { AbilityKey } from "../data/heroes.ts";
+import { disabled, silenced } from "../sim/stats.ts";
+import type { Unit } from "../sim/types.ts";
 
 export type UnavailableReason =
   | "unavailable"

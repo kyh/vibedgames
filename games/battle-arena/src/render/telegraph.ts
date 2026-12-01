@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import type { Team } from "../data/config";
-import { terrainHeight } from "../data/terrain";
-import type { GroundEffect } from "../sim/types";
-import { NOISE_GLSL } from "./fx-noise";
-import { fxClock } from "./fx-shaders";
+import type { Team } from "../data/config.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import type { GroundEffect } from "../sim/types.ts";
+import { NOISE_GLSL } from "./fx-noise.ts";
+import { fxClock } from "./fx-shaders.ts";
 
 /** Detonate-telegraph durations by effect (ms). Anything else falls back to 1200. */
 export const TELEGRAPH_MS = new Map<string, number>([

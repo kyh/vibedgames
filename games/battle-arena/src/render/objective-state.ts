@@ -1,5 +1,5 @@
-import { MAX_ITEMS } from "../data/items";
-import type { Delivery, Unit, World } from "../sim/types";
+import { MAX_ITEMS } from "../data/items.ts";
+import type { Delivery, Unit, World } from "../sim/types.ts";
 
 const nearest = <T extends { id: string; x: number; y: number }>(
   choices: readonly T[],

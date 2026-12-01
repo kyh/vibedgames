@@ -1,8 +1,8 @@
-import { FrameTimingWindow } from "../src/render/frame-timing-window";
-import { FramePacer } from "../src/render/frame-pacer";
+import { FrameTimingWindow } from "../src/render/frame-timing-window.ts";
+import { FramePacer } from "../src/render/frame-pacer.ts";
 import { checkFramePacer } from "./test-frame-pacer.mts";
-import { qualityTiers } from "../src/render/perf-governor";
-import { FULL_QUALITY } from "../src/render/quality";
+import { qualityTiers } from "../src/render/perf-governor.ts";
+import { FULL_QUALITY } from "../src/render/quality.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
 

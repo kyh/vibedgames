@@ -10,13 +10,13 @@ import {
 import { isPlaytestRequested } from "@vibedgames/playtest";
 
 import { bootStrikeforce } from "./core/strikeforce-core.js";
-import type { GameState, StrikeforceGame } from "./core/types";
-import { Garrison } from "./garrison/garrison";
-import { Match } from "./net/match";
-import { BOTS } from "./net/rules";
-import { openRoom } from "./net/session";
-import { installPlaytest } from "./playtest";
-import { loadSoldierRig } from "./soldier/soldier-rig";
+import type { GameState, StrikeforceGame } from "./core/types.ts";
+import { Garrison } from "./garrison/garrison.ts";
+import { Match } from "./net/match.ts";
+import { BOTS } from "./net/rules.ts";
+import { openRoom } from "./net/session.ts";
+import { installPlaytest } from "./playtest.ts";
+import { loadSoldierRig } from "./soldier/soldier-rig.ts";
 
 declare global {
   interface Window {

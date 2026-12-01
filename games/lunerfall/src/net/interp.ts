@@ -1,6 +1,6 @@
 import { lerp } from "@vibedgames/multiplayer";
 
-import type { BossPose, EnemyPose, PlayerPose } from "./snapshot";
+import type { BossPose, EnemyPose, PlayerPose } from "./snapshot.ts";
 
 /** The least render delay behind the relay clock (ms): a 30 Hz snapshot
  * interval plus a quiet route's jitter, so the bracketing snapshot has almost

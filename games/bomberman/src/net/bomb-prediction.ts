@@ -1,4 +1,4 @@
-import type { Bomb } from "../shared/constants";
+import type { Bomb } from "../shared/constants.ts";
 
 /** Furthest back the host starts a guest's fuse (ms): a slow route's trip up. */
 export const MAX_PRESS_AGE_MS = 250;

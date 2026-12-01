@@ -1,5 +1,5 @@
-import { now as simNow } from "./clock";
-import { rand } from "./rng";
+import { now as simNow } from "./clock.ts";
+import { rand } from "./rng.ts";
 
 export const WORLD_W = 7680;
 export const WORLD_H = 4320;

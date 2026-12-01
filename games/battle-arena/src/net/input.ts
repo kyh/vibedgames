@@ -1,13 +1,13 @@
-import { INPUT_JITTER_TICKS } from "../data/config";
-import { HALF } from "../data/map";
-import { isJsonNumber } from "../data/json";
-import type { JsonObject, JsonValue } from "../data/json";
-import { activateItem, requestCast } from "../sim/abilities";
-import type { Vec2 } from "../sim/math";
-import { ALL_ABILITY_KEYS } from "../sim/types";
-import type { AbilityKey, Unit, World } from "../sim/types";
-import { setHeroInput, tryJump } from "../sim/world";
-import type { Intent } from "./protocol";
+import { INPUT_JITTER_TICKS } from "../data/config.ts";
+import { HALF } from "../data/map.ts";
+import { isJsonNumber } from "../data/json.ts";
+import type { JsonObject, JsonValue } from "../data/json.ts";
+import { activateItem, requestCast } from "../sim/abilities.ts";
+import type { Vec2 } from "../sim/math.ts";
+import { ALL_ABILITY_KEYS } from "../sim/types.ts";
+import type { AbilityKey, Unit, World } from "../sim/types.ts";
+import { setHeroInput, tryJump } from "../sim/world.ts";
+import type { Intent } from "./protocol.ts";
 
 export interface CastAction {
   key: AbilityKey;

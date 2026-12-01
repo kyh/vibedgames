@@ -1,8 +1,8 @@
-import { isJsonObject } from "../data/json";
-import type { JsonObject, JsonValue } from "../data/json";
-import { KILL_GOAL_FFA, MATCH_TIME } from "../data/config";
-import { BOSS_POS } from "../data/map";
-import { blankCombatant } from "../sim/world";
+import { isJsonObject } from "../data/json.ts";
+import type { JsonObject, JsonValue } from "../data/json.ts";
+import { KILL_GOAL_FFA, MATCH_TIME } from "../data/config.ts";
+import { BOSS_POS } from "../data/map.ts";
+import { blankCombatant } from "../sim/world.ts";
 import type {
   BossState,
   Coin,
@@ -13,7 +13,7 @@ import type {
   Projectile,
   Unit,
   World,
-} from "../sim/types";
+} from "../sim/types.ts";
 
 export type Snapshot = {
   now: number;

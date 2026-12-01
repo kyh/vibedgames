@@ -1,7 +1,7 @@
 import { Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
 import type { Player } from "@vibedgames/multiplayer";
 
-import { RIVAL_DELAY_MS, RIVAL_EXTRAPOLATE_MS } from "../shared/constants";
+import { RIVAL_DELAY_MS, RIVAL_EXTRAPOLATE_MS } from "../shared/constants.ts";
 
 export interface PacPose {
   x: number;

@@ -1,7 +1,7 @@
 import { controlGroups, createPauseShell, resumeGame } from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
 
-import { CONTROLS, METHOD_TAG } from "../controls";
+import { CONTROLS, METHOD_TAG } from "../controls.ts";
 
 export interface PauseOverlay {
   /** Mount the overlay. Idempotent while shown. */

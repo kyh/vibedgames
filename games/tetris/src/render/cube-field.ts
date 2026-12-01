@@ -10,10 +10,10 @@ import {
 } from "three";
 import type { Scene, ShaderMaterial } from "three";
 
-import type { Board, Cell } from "../game/board";
-import { GHOST_COLOR, PIECES } from "../shared/constants";
-import { frameLerp } from "../shared/math";
-import { makeActiveMaterial, makeCubeMaterial } from "./cube-material";
+import type { Board, Cell } from "../game/board.ts";
+import { GHOST_COLOR, PIECES } from "../shared/constants.ts";
+import { frameLerp } from "../shared/math.ts";
+import { makeActiveMaterial, makeCubeMaterial } from "./cube-material.ts";
 
 interface LockedCube {
   mesh: Mesh;

@@ -1,22 +1,22 @@
 import * as THREE from "three";
 
-import { CAR } from "../shared/constants";
-import type { Car } from "../vehicle/car";
-import type { WheelSurface } from "../world/land-class";
-import { FLAME_HOT, clampAxisToCone } from "./boost-plume";
-import type { Fx, FxTier } from "./particles";
-import { TIER_FX } from "./particles";
-import { scorchTint } from "./skids";
-import type { SkidMarks } from "./skids";
-import { TIER_COLORS, tierColor } from "./tier";
-import type { DriftTrails } from "./trails";
+import { CAR } from "../shared/constants.ts";
+import type { Car } from "../vehicle/car.ts";
+import type { WheelSurface } from "../world/land-class.ts";
+import { FLAME_HOT, clampAxisToCone } from "./boost-plume.ts";
+import type { Fx, FxTier } from "./particles.ts";
+import { TIER_FX } from "./particles.ts";
+import { scorchTint } from "./skids.ts";
+import type { SkidMarks } from "./skids.ts";
+import { TIER_COLORS, tierColor } from "./tier.ts";
+import type { DriftTrails } from "./trails.ts";
 import {
   isPavedSurface,
   readTireContact,
   SURFACE_FX,
   TireEmissionClock,
   tireThrow,
-} from "./surface-fx";
+} from "./surface-fx.ts";
 
 const SPARK_INHERIT = 0.68;
 const SPARK_THROW_BACK = 2;

@@ -1,4 +1,4 @@
-import { BASE_H, BASE_W, TILE } from "../config";
+import { BASE_H, BASE_W, TILE } from "../config.ts";
 
 export const COLS = Math.floor(BASE_W / TILE);
 export const ROWS = Math.ceil(BASE_H / TILE);

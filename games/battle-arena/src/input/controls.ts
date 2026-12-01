@@ -1,5 +1,5 @@
 import { PhysicalGamepad } from "@vibedgames/gamepad";
-import type { AbilityKey } from "../sim/types";
+import type { AbilityKey } from "../sim/types.ts";
 
 const MOUSE_SENS = 0.0028;
 const PITCH_MIN = -1;

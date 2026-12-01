@@ -16,9 +16,9 @@ import {
   SPEED_STEP_MS,
   TARGET_FIGHTERS,
   tileKey,
-} from "../shared/constants";
-import { bombOn, burnWindows, computeBlastTiles, restable, search } from "./burn-map";
-import type { Burn } from "./burn-map";
+} from "../shared/constants.ts";
+import { bombOn, burnWindows, computeBlastTiles, restable, search } from "./burn-map.ts";
+import type { Burn } from "./burn-map.ts";
 import type {
   Bomb,
   Bot,
@@ -27,7 +27,7 @@ import type {
   PlayerStats,
   PowerupKind,
   SharedState,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 
 /** A connected human. `pos` is null until the player has spawned. */
 export interface Human {

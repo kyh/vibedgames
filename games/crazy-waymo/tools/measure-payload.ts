@@ -1,10 +1,10 @@
-import { buildRoadParts } from "../src/world/roads";
-import { RoadNetwork } from "../src/world/network";
-import { makeTerrain } from "../src/world/sf-map";
-import { generateCity } from "../src/world/grid";
-import { makeGroundColorAt, makeGroundOffset } from "../src/world/ground";
+import { buildRoadParts } from "../src/world/roads.ts";
+import { RoadNetwork } from "../src/world/network.ts";
+import { makeTerrain } from "../src/world/sf-map.ts";
+import { generateCity } from "../src/world/grid.ts";
+import { makeGroundColorAt, makeGroundOffset } from "../src/world/ground.ts";
 import * as THREE from "three";
-import { isMesh } from "../src/shared/three-guards";
+import { isMesh } from "../src/shared/three-guards.ts";
 
 const network = new RoadNetwork();
 const terrain = makeTerrain();

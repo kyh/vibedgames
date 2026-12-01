@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MultiplayerClient, OFFLINE_PLAYER_ID } from "@vibedgames/multiplayer";
-import { PickupClaims } from "../src/net/pickup-claims";
-import type { ClaimRoom } from "../src/net/pickup-claims";
-import { hostTick } from "../src/sim/host-sim";
-import { createArena } from "../src/shared/arena";
-import { FUSE_MS, HOST_STEP_MS, newGrid } from "../src/shared/constants";
-import type { Bot, Cell, SharedState } from "../src/shared/constants";
-import { seededRandom } from "../src/util/seeded-random";
+import { PickupClaims } from "../src/net/pickup-claims.ts";
+import type { ClaimRoom } from "../src/net/pickup-claims.ts";
+import { hostTick } from "../src/sim/host-sim.ts";
+import { createArena } from "../src/shared/arena.ts";
+import { FUSE_MS, HOST_STEP_MS, newGrid } from "../src/shared/constants.ts";
+import type { Bot, Cell, SharedState } from "../src/shared/constants.ts";
+import { seededRandom } from "../src/util/seeded-random.ts";
 
 const TICK_MS = HOST_STEP_MS;
 

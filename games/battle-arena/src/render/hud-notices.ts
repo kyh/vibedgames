@@ -1,6 +1,6 @@
-import { attackIcon, champSigil } from "../data/icons";
-import type { Unit, World } from "../sim/types";
-import type { Fx } from "./fx";
+import { attackIcon, champSigil } from "../data/icons.ts";
+import type { Unit, World } from "../sim/types.ts";
+import type { Fx } from "./fx.ts";
 
 export type ToastKind = "leader" | "delivery" | "streak" | "sudden" | "matchend" | "notice";
 

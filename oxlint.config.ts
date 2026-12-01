@@ -99,6 +99,7 @@ export default defineConfig({
         "scripts/**",
         "apps/cli/{src,test,scripts}/**",
         "apps/{games,party}/**",
+        "games/**",
         "packages/{asset-tools,contract,db,embed,evals,gamepad,multiplayer,playtest,service,smoke}/**",
       ],
       rules: {

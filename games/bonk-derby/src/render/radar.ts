@@ -1,5 +1,5 @@
-import { edgeDistance } from "../sim/arena";
-import type { Arena } from "../sim/arena";
+import { edgeDistance } from "../sim/arena.ts";
+import type { Arena } from "../sim/arena.ts";
 
 /** One thing on the radar: where it is in the world and what it is painted in. */
 export interface Blip {

@@ -1,10 +1,10 @@
-import { Board } from "../src/game/board";
-import { Engine } from "../src/game/engine";
-import { Piece } from "../src/game/piece";
-import { teachingExamples } from "../src/game/teaching-examples";
-import { PoseControls } from "../src/input/pose-control";
-import type { PoseActions } from "../src/input/pose-control";
-import { WELL_DEPTH, WELL_WIDTH } from "../src/shared/constants";
+import { Board } from "../src/game/board.ts";
+import { Engine } from "../src/game/engine.ts";
+import { Piece } from "../src/game/piece.ts";
+import { teachingExamples } from "../src/game/teaching-examples.ts";
+import { PoseControls } from "../src/input/pose-control.ts";
+import type { PoseActions } from "../src/input/pose-control.ts";
+import { WELL_DEPTH, WELL_WIDTH } from "../src/shared/constants.ts";
 
 let failures = 0;
 

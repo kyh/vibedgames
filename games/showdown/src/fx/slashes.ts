@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { clamp } from "../utils";
+import { clamp } from "../utils.ts";
 
 const SEGMENTS = 36;
 const CAPACITY = 18;

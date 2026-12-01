@@ -1,5 +1,5 @@
-import type { WeaponSfx } from "../shared/constants";
-import type { SfxName } from "./sfx";
+import type { WeaponSfx } from "../shared/constants.ts";
+import type { SfxName } from "./sfx.ts";
 
 /** Fire sound per weapon family: which synth plays, at what gain and pitch. */
 

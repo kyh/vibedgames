@@ -1,4 +1,4 @@
-import type { AnimalProductId } from "./items";
+import type { AnimalProductId } from "./items.ts";
 
 export type AnimalKind = "chicken" | "duck" | "cow" | "sheep" | "pig";
 

@@ -1,4 +1,4 @@
-import { HOTBAR } from "../systems/inventory";
+import { HOTBAR } from "../systems/inventory.ts";
 
 const MIN_TAP = 44;
 const KEY_LABELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];

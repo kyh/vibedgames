@@ -1,7 +1,7 @@
-import { sfx } from "../audio/sfx";
-import { removeById } from "../net/shared-world";
-import type { FxPool } from "../render/fx-pool";
-import { now as simNow } from "../shared/clock";
+import { sfx } from "../audio/sfx.ts";
+import { removeById } from "../net/shared-world.ts";
+import type { FxPool } from "../render/fx-pool.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   BOOSTER_KINDS,
   BOOSTER_SPECS,
@@ -20,14 +20,14 @@ import {
   WEAPON_DEFAULT,
   XP,
   scaleWeaponForLevel,
-} from "../shared/constants";
-import type { ItemState, SharedState } from "../shared/constants";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import { dist2 } from "./geometry";
-import type { Progression } from "./progression";
-import type { Shield } from "./shield";
-import type { Weapons } from "./weapons";
+} from "../shared/constants.ts";
+import type { ItemState, SharedState } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { dist2 } from "./geometry.ts";
+import type { Progression } from "./progression.ts";
+import type { Shield } from "./shield.ts";
+import type { Weapons } from "./weapons.ts";
 
 const ITEM_KEY = "i:";
 const SHARD_KEY = "s:";

@@ -1,8 +1,8 @@
-import { GRID_X, GRID_Z, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import { Rng } from "../shared/rng";
-import type { CityPlan } from "./grid";
-import type { RoadNetwork } from "./network";
-import type { Terrain } from "./terrain";
+import { GRID_X, GRID_Z, ROAD_TILE, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import { Rng } from "../shared/rng.ts";
+import type { CityPlan } from "./grid.ts";
+import type { RoadNetwork } from "./network.ts";
+import type { Terrain } from "./terrain.ts";
 
 export interface Garage {
   x: number;

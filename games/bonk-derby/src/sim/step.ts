@@ -8,8 +8,8 @@ import {
   RAM_THROW,
   RESPAWN_SECONDS,
   ROUND_MS,
-} from "../shared/constants";
-import { fire, spawnShot, stepShots, stomp } from "./arsenal";
+} from "../shared/constants.ts";
+import { fire, spawnShot, stepShots, stomp } from "./arsenal.ts";
 import {
   NO_INPUT,
   attackHit,
@@ -23,16 +23,16 @@ import {
   rebounding,
   refund,
   settleCar,
-} from "./car";
-import type { Car, CarEvents, CarInput, Hit } from "./car";
-import { cubesAt } from "./cubes";
-import type { Cube } from "./cubes";
-import { blow, bodies, deliver, nextId } from "./field";
-import type { Body, Field } from "./field";
-import { hazardHit, shrinkAt } from "./hazards";
-import { DASH_CATCH, KINDS, SLAM_RADIUS, SPIN_RADIUS } from "./kinds";
-import type { AttackKind } from "./kinds";
-import type { SpecialKind } from "./specials";
+} from "./car.ts";
+import type { Car, CarEvents, CarInput, Hit } from "./car.ts";
+import { cubesAt } from "./cubes.ts";
+import type { Cube } from "./cubes.ts";
+import { blow, bodies, deliver, nextId } from "./field.ts";
+import type { Body, Field } from "./field.ts";
+import { hazardHit, shrinkAt } from "./hazards.ts";
+import { DASH_CATCH, KINDS, SLAM_RADIUS, SPIN_RADIUS } from "./kinds.ts";
+import type { AttackKind } from "./kinds.ts";
+import type { SpecialKind } from "./specials.ts";
 
 const inReach = (car: Car, attack: AttackKind, body: Body) => {
   if (attack === "punch" || attack === "scoop") {

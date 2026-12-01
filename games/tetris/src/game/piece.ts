@@ -1,6 +1,6 @@
-import { rotateCW } from "./board";
-import type { Board, Cell } from "./board";
-import { PIECES, WELL_HEIGHT } from "../shared/constants";
+import { rotateCW } from "./board.ts";
+import type { Board, Cell } from "./board.ts";
+import { PIECES, WELL_HEIGHT } from "../shared/constants.ts";
 
 export class Piece {
   readonly index: number;

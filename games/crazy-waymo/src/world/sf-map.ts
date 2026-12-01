@@ -1,7 +1,7 @@
-import { GRID_X, GRID_Z, WORLD_H, WORLD_W } from "../shared/constants";
-import { Terrain } from "./terrain";
-import type { Hill, LandFactor } from "./terrain";
-import { stowBasinHeight } from "./lake";
+import { GRID_X, GRID_Z, WORLD_H, WORLD_W } from "../shared/constants.ts";
+import { Terrain } from "./terrain.ts";
+import type { Hill, LandFactor } from "./terrain.ts";
+import { stowBasinHeight } from "./lake.ts";
 
 const smooth = (x: number, a: number, b: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

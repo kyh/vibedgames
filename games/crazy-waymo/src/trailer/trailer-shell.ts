@@ -1,4 +1,4 @@
-import { inOrder, range } from "../shared/paced";
+import { inOrder, range } from "../shared/paced.ts";
 
 export interface TrailerScene {
   id: string;

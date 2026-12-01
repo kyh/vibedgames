@@ -1,7 +1,7 @@
-import { BRAWLER_RADIUS } from "./config";
-import type { Brawler } from "./entities/brawler";
-import type { Game } from "./game";
-import { dist } from "./utils";
+import { BRAWLER_RADIUS } from "./config.ts";
+import type { Brawler } from "./entities/brawler.ts";
+import type { Game } from "./game.ts";
+import { dist } from "./utils.ts";
 
 const MAX_PUSHERS = 8;
 const BUSH_REVEAL_RANGE = 2.4;

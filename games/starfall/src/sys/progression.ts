@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
-import { sfx } from "../audio/sfx";
-import type { FxPool } from "../render/fx-pool";
-import type { TraumaCamera } from "../render/trauma-camera";
-import { shipHullPoints } from "../render/vector-shapes";
+import { sfx } from "../audio/sfx.ts";
+import type { FxPool } from "../render/fx-pool.ts";
+import type { TraumaCamera } from "../render/trauma-camera.ts";
+import { shipHullPoints } from "../render/vector-shapes.ts";
 import {
   COMBO_WINDOW_MS,
   LEECH_FIELD_HEAL,
@@ -21,10 +21,10 @@ import {
   comboMult,
   scaleWeaponForLevel,
   xpToNext,
-} from "../shared/constants";
-import type { Pilot } from "../state/pilot";
-import { dist2 } from "./geometry";
-import type { Shield } from "./shield";
+} from "../shared/constants.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { dist2 } from "./geometry.ts";
+import type { Shield } from "./shield.ts";
 
 /** Scene input + late-built collaborators progression feeds back into. */
 export interface ProgressionHooks {

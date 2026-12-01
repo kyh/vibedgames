@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
-import { buildVessel, PORT_MATERIAL, PortBuilder, WATER_Y } from "../world/watercraft";
-import type { Vessel, VesselKind } from "../world/watercraft";
+import { buildVessel, PORT_MATERIAL, PortBuilder, WATER_Y } from "../world/watercraft.ts";
+import type { Vessel, VesselKind } from "../world/watercraft.ts";
 
-import { blinkRate } from "./beacon-lights";
-import { GlowLayer } from "./glow-layer";
-import { Wakes } from "./wakes";
+import { blinkRate } from "./beacon-lights.ts";
+import { GlowLayer } from "./glow-layer.ts";
+import { Wakes } from "./wakes.ts";
 
 /** Lane geometry: a closed polyline in world XZ. */
 interface Lane {

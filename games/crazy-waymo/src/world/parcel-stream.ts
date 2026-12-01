@@ -1,14 +1,14 @@
 import * as THREE from "three";
 
-import { WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants";
-import { drawDistance } from "../render/quality";
-import { parcelMeshOf } from "./parcel-build";
-import { buildParcelGeometrySteps } from "./parcel-mesh";
-import type { DetailLevel, ParcelGeometry } from "./parcel-mesh";
-import type { ParcelLot, ParcelPlan } from "./parcel-plan";
-import { packedCentre, unpackLots, unpackPlans } from "./parcel-pack";
-import type { PackedLots, PackedPlans } from "./parcel-pack";
-import { isMesh } from "../shared/three-guards";
+import { WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
+import { drawDistance } from "../render/quality.ts";
+import { parcelMeshOf } from "./parcel-build.ts";
+import { buildParcelGeometrySteps } from "./parcel-mesh.ts";
+import type { DetailLevel, ParcelGeometry } from "./parcel-mesh.ts";
+import type { ParcelLot, ParcelPlan } from "./parcel-plan.ts";
+import { packedCentre, unpackLots, unpackPlans } from "./parcel-pack.ts";
+import type { PackedLots, PackedPlans } from "./parcel-pack.ts";
+import { isMesh } from "../shared/three-guards.ts";
 
 export const STREAM_CELL = 80;
 const STREAM_PAD = 60;

@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { blastFrame, CUE_WINDOW_MS, fireCells, freshCue } from "../src/render/blast-frame";
+import { blastFrame, CUE_WINDOW_MS, fireCells, freshCue } from "../src/render/blast-frame.ts";
 import {
   ACTION_SHEETS,
   CharacterAction,
   PLACE_ACTION_MS,
   VICTORY_ACTION_MS,
-} from "../src/render/character-action";
-import type { CharacterPose } from "../src/render/character-action";
-import { bombStock } from "../src/render/round-hud";
-import { RoundScore, scoreNotes } from "../src/fx/round-score";
-import { EXPLOSION_MS, FUSE_MS } from "../src/shared/constants";
+} from "../src/render/character-action.ts";
+import type { CharacterPose } from "../src/render/character-action.ts";
+import { bombStock } from "../src/render/round-hud.ts";
+import { RoundScore, scoreNotes } from "../src/fx/round-score.ts";
+import { EXPLOSION_MS, FUSE_MS } from "../src/shared/constants.ts";
 import {
   adoptClock,
   clockStamp,
@@ -21,7 +21,7 @@ import {
   readClock,
   resumeClock,
   setClockBase,
-} from "../src/util/clock";
+} from "../src/util/clock.ts";
 
 const pose: CharacterPose = { col: 1, dir: "down", moving: false, row: 1 };
 const bomb = { col: 1, id: "accepted", placedAt: 1000, row: 1 };

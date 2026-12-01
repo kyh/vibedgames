@@ -1,8 +1,8 @@
 import { controlGroups, createPauseShell } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 
-import { CONTROLS } from "./controls";
-import { Sound } from "./render/audio";
+import { CONTROLS } from "./controls.ts";
+import { Sound } from "./render/audio.ts";
 
 const METHOD_LABELS = {
   camera: "camera",

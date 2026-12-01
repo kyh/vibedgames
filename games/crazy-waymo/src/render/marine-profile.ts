@@ -1,4 +1,4 @@
-import { WORLD_H, WORLD_W } from "../shared/constants";
+import { WORLD_H, WORLD_W } from "../shared/constants.ts";
 
 const MARINE = {
   bayRx: 590,

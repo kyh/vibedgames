@@ -1,14 +1,14 @@
 import * as THREE from "three";
 
-import { registerBeacons } from "../fx/beacon-lights";
-import type { Beacon } from "../fx/beacon-lights";
-import { Rng } from "../shared/rng";
-import { prismGeometry, prismSpec } from "./sf-prisms";
-import type { PrismSpec } from "./sf-prisms";
-import { signAtlas, SignBoards } from "./pier-signs";
-import { SF_DOCKS, SF_PIERS } from "./sf-piers";
-import type { Terrain } from "./terrain";
-import { addMoorings, planMoorings, PORT_MATERIAL, PortBuilder, WATER_Y } from "./watercraft";
+import { registerBeacons } from "../fx/beacon-lights.ts";
+import type { Beacon } from "../fx/beacon-lights.ts";
+import { Rng } from "../shared/rng.ts";
+import { prismGeometry, prismSpec } from "./sf-prisms.ts";
+import type { PrismSpec } from "./sf-prisms.ts";
+import { signAtlas, SignBoards } from "./pier-signs.ts";
+import { SF_DOCKS, SF_PIERS } from "./sf-piers.ts";
+import type { Terrain } from "./terrain.ts";
+import { addMoorings, planMoorings, PORT_MATERIAL, PortBuilder, WATER_Y } from "./watercraft.ts";
 
 const CHUNK = 360;
 

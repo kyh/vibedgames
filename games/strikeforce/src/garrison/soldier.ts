@@ -1,10 +1,10 @@
 import { Vector3 } from "three";
 
-import type { Enemy } from "../core/types";
-import { SoldierBrain } from "../soldier/soldier-brain";
-import type { Orders, World } from "../soldier/soldier-brain";
-import type { SoldierModel } from "../soldier/soldier-model";
-import type { Fielded, Role } from "./roles";
+import type { Enemy } from "../core/types.ts";
+import { SoldierBrain } from "../soldier/soldier-brain.ts";
+import type { Orders, World } from "../soldier/soldier-brain.ts";
+import type { SoldierModel } from "../soldier/soldier-model.ts";
+import type { Fielded, Role } from "./roles.ts";
 
 const HEADSHOT_BONUS = 2.5;
 

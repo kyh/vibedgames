@@ -1,8 +1,8 @@
-import { isJsonNumber, isJsonObject, isJsonString } from "./json";
+import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 
-import type { AbilityKey } from "../data/heroes";
-import type { Order } from "../sim/types";
-import type { JsonObject, JsonValue } from "./json";
+import type { AbilityKey } from "../data/heroes.ts";
+import type { Order } from "../sim/types.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
 
 /** Read when a client connects, not at import, so the pure protocol below
  *  also loads under node for the netcode tests. */

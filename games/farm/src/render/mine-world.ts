@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { DEPTH, TILE } from "../config";
+import { DEPTH, TILE } from "../config.ts";
 
 const STONE = 1032;
 const GRIT = 1037;

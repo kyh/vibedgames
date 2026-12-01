@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 
-import type { HeroName } from "./animations";
-import { HEROES } from "./heroes";
+import type { HeroName } from "./animations.ts";
+import { HEROES } from "./heroes.ts";
 
 export const KIT_SUFFIX = "@kit";
 

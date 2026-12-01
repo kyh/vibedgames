@@ -1,20 +1,20 @@
 import * as THREE from "three";
 
-import { geoLayoutKey } from "../assets/loader";
-import type { ModelCache } from "../assets/loader";
-import { modelUrl, POLICE_CAR, SERVICE_CARS, TRAFFIC_CARS } from "../assets/manifest";
-import type { PhysicsWorld } from "../physics/physics-world";
-import { renderCapabilities } from "../render/capabilities";
-import { CAMERA, ROAD_TILE, TRAFFIC } from "../shared/constants";
-import { Rng } from "../shared/rng";
-import type { CityModel, RoadCell } from "../world/city";
-import type { NetEdge, RoadNetwork } from "../world/network";
-import { districtAt } from "../world/sf-map";
-import type { DistrictChar } from "../world/sf-map";
-import { createHullBatch, placeHulls } from "../vehicle/ink-hull";
-import { BODY_LIFT, TrafficCar } from "./traffic-car";
-import type { FleetPart, VehicleKind } from "./traffic-car";
-import { isMesh } from "../shared/three-guards";
+import { geoLayoutKey } from "../assets/loader.ts";
+import type { ModelCache } from "../assets/loader.ts";
+import { modelUrl, POLICE_CAR, SERVICE_CARS, TRAFFIC_CARS } from "../assets/manifest.ts";
+import type { PhysicsWorld } from "../physics/physics-world.ts";
+import { renderCapabilities } from "../render/capabilities.ts";
+import { CAMERA, ROAD_TILE, TRAFFIC } from "../shared/constants.ts";
+import { Rng } from "../shared/rng.ts";
+import type { CityModel, RoadCell } from "../world/city.ts";
+import type { NetEdge, RoadNetwork } from "../world/network.ts";
+import { districtAt } from "../world/sf-map.ts";
+import type { DistrictChar } from "../world/sf-map.ts";
+import { createHullBatch, placeHulls } from "../vehicle/ink-hull.ts";
+import { BODY_LIFT, TrafficCar } from "./traffic-car.ts";
+import type { FleetPart, VehicleKind } from "./traffic-car.ts";
+import { isMesh } from "../shared/three-guards.ts";
 
 const RECYCLE_DIST = ROAD_TILE * 20;
 const RESPAWN_MIN = ROAD_TILE * 6;

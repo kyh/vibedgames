@@ -1,12 +1,12 @@
-import { CAR_NOSE, DAMAGE_MAX } from "../shared/constants";
-import { blockAt, edgeDistance } from "./arena";
-import { carScale } from "./car";
-import type { Car, Hit, HitHow } from "./car";
-import { blow, nextId } from "./field";
-import type { Body, Field } from "./field";
-import { KINDS } from "./kinds";
-import { makeShot, moveShot, shotLife } from "./shots";
-import type { Shot, ShotKind } from "./shots";
+import { CAR_NOSE, DAMAGE_MAX } from "../shared/constants.ts";
+import { blockAt, edgeDistance } from "./arena.ts";
+import { carScale } from "./car.ts";
+import type { Car, Hit, HitHow } from "./car.ts";
+import { blow, nextId } from "./field.ts";
+import type { Body, Field } from "./field.ts";
+import { KINDS } from "./kinds.ts";
+import { makeShot, moveShot, shotLife } from "./shots.ts";
+import type { Shot, ShotKind } from "./shots.ts";
 import {
   MAGNET_DAMAGE,
   MAGNET_RADIUS,
@@ -33,8 +33,8 @@ import {
   ZAP_DAMAGE,
   ZAP_RADIUS,
   ZAP_STUN,
-} from "./specials";
-import type { SpecialKind } from "./specials";
+} from "./specials.ts";
+import type { SpecialKind } from "./specials.ts";
 
 const OIL_SPIN = 9;
 

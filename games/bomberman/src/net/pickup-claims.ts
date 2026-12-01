@@ -1,6 +1,6 @@
-import { baseStats, tileKey } from "../shared/constants";
-import type { PlayerStats, Powerup, SharedState } from "../shared/constants";
-import { grantPowerup } from "../sim/host-sim";
+import { baseStats, tileKey } from "../shared/constants.ts";
+import type { PlayerStats, Powerup, SharedState } from "../shared/constants.ts";
+import { grantPowerup } from "../sim/host-sim.ts";
 
 /** Every pickup claim's key starts with this; the host clears them on a new round. */
 export const PICKUP_CLAIMS = "pickup:";

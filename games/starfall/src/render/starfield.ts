@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 
-import { WORLD_BLEED_PX, WORLD_H, WORLD_W } from "../shared/constants";
+import { WORLD_BLEED_PX, WORLD_H, WORLD_W } from "../shared/constants.ts";
 
 const STAR_TINTS = [
   0xff_ff_ff, 0xff_ff_aa, 0xaa_aa_ff, 0xff_aa_aa, 0xaa_ff_aa, 0xff_aa_ff, 0xaa_ff_ff,

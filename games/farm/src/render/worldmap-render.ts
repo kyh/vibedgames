@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { Tilemaps } from "phaser";
-import { TILE, DEPTH } from "../config";
+import { TILE, DEPTH } from "../config.ts";
 import {
   tileIndex,
   tileFlipX,
@@ -9,8 +9,8 @@ import {
   isDecoSolidIndex,
   inField,
   layerByName,
-} from "../world/worldmap";
-import type { WorldMap, WorldMapTileLayer, WorldMapSprite, DecoDef } from "../world/worldmap";
+} from "../world/worldmap.ts";
+import type { WorldMap, WorldMapTileLayer, WorldMapSprite, DecoDef } from "../world/worldmap.ts";
 
 const D = {
   cloudShadow: 800_000,

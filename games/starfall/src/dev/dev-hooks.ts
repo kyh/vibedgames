@@ -1,8 +1,8 @@
 import type { MultiplayerClient } from "@vibedgames/multiplayer";
-import { kindIndex } from "../net/wire-read";
-import type { WireRecord } from "../net/wire-read";
-import type { SceneInternals } from "../scenes/game-scene";
-import { now as simNow } from "../shared/clock";
+import { kindIndex } from "../net/wire-read.ts";
+import type { WireRecord } from "../net/wire-read.ts";
+import type { SceneInternals } from "../scenes/game-scene.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   BOOSTER_KINDS,
   BOOSTER_SPECS,
@@ -22,7 +22,7 @@ import {
   spawnEnemyState,
   spawnItemState,
   xpToNext,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 import type {
   BoostNetState,
   EnemyKind,
@@ -30,7 +30,7 @@ import type {
   ItemState,
   SharedState,
   ShieldModKind,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 
 /** Diag snapshot surfaced to headless reviewers via `__starfall.summary()`. */
 export interface StarfallSummary {

@@ -14,15 +14,15 @@ import {
   THRONE_GOLD_MULT,
   THRONE_XP_MULT,
   levelForXp,
-} from "../data/config";
-import { ITEMS, ITEM_BY_ID, MAX_ITEMS } from "../data/items";
-import { BOSS_POS, DELIVERY_PADS, isInThrone } from "../data/map";
-import { creepReward } from "./creeps";
-import { rand, randPick, randRange } from "./math";
-import { syncAbilityRanks } from "./ranks";
-import { recomputeStats } from "./stats";
-import type { Coin, Unit, World } from "./types";
-import { nextId } from "./types";
+} from "../data/config.ts";
+import { ITEMS, ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
+import { BOSS_POS, DELIVERY_PADS, isInThrone } from "../data/map.ts";
+import { creepReward } from "./creeps.ts";
+import { rand, randPick, randRange } from "./math.ts";
+import { syncAbilityRanks } from "./ranks.ts";
+import { recomputeStats } from "./stats.ts";
+import type { Coin, Unit, World } from "./types.ts";
+import { nextId } from "./types.ts";
 
 const AURA_XP_PER_SEC = 5;
 const ITEMS_BY_COST = [...ITEMS].toSorted((a, b) => a.cost - b.cost);

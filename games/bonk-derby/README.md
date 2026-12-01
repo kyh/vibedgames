@@ -9,7 +9,7 @@ pnpm dev:bonk-derby                        # http://localhost:5197
 pnpm --filter @repo/bonk-derby test        # headless: boards, driving, ramps and rails, every attack and special, juggles and rebounds, falls, hazards, cubes, bot rounds, balance, wire format, the replay tape
 pnpm --filter @repo/bonk-derby typecheck
 pnpm --filter @repo/bonk-derby build
-node --import tsx tools/balance.mts 48         # in the game folder: bot rounds, a line of numbers per car
+node tools/balance.mts 48                      # in the game folder: bot rounds, a line of numbers per car
 ```
 
 ## Routes

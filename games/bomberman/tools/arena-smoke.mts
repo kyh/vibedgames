@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { createArena, readArena } from "../src/shared/arena";
-import type { Arena } from "../src/shared/arena";
-import { GRID_COLS, GRID_ROWS, SPAWN_POINTS } from "../src/shared/constants";
-import type { Cell } from "../src/shared/constants";
+import { createArena, readArena } from "../src/shared/arena.ts";
+import type { Arena } from "../src/shared/arena.ts";
+import { GRID_COLS, GRID_ROWS, SPAWN_POINTS } from "../src/shared/constants.ts";
+import type { Cell } from "../src/shared/constants.ts";
 
 const seeded = (arena: Arena, seed: number) => {
   let state = seed;

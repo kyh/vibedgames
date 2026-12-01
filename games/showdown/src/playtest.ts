@@ -1,8 +1,8 @@
 import { publishPlaytest, publishTestHooks } from "@vibedgames/playtest";
 import type { PlaytestManifest } from "@vibedgames/playtest";
 
-import type { Game } from "./game";
-import { Pilot } from "./playtest-pilot";
+import type { Game } from "./game.ts";
+import { Pilot } from "./playtest-pilot.ts";
 
 declare global {
   interface Window {

@@ -1,16 +1,16 @@
 import type Phaser from "phaser";
 import { TintModes } from "phaser";
 
-import { HERO_ORIGIN_Y, interp } from "../config";
-import { showActorPose } from "../data/actor-animation";
-import { BossActing } from "../data/actor-presentation";
-import type { BossAction } from "../data/actor-presentation";
-import { bossKind } from "../data/bosses";
-import type { BossPose } from "../net/snapshot";
-import { afterImage } from "../sys/fx";
-import type { Grid } from "../sys/grid";
-import { BossBody } from "./boss-body";
-import type { BossState } from "./boss-body";
+import { HERO_ORIGIN_Y, interp } from "../config.ts";
+import { showActorPose } from "../data/actor-animation.ts";
+import { BossActing } from "../data/actor-presentation.ts";
+import type { BossAction } from "../data/actor-presentation.ts";
+import { bossKind } from "../data/bosses.ts";
+import type { BossPose } from "../net/snapshot.ts";
+import { afterImage } from "../sys/fx.ts";
+import type { Grid } from "../sys/grid.ts";
+import { BossBody } from "./boss-body.ts";
+import type { BossState } from "./boss-body.ts";
 
 const SCALE = 2.1;
 const FLARE = 0xff_b0_60;

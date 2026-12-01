@@ -1,9 +1,9 @@
-import { isBrawlerId } from "../config";
-import type { JsonValue } from "../json";
-import { isJsonNumber, isJsonObject, isJsonString } from "../json";
-import { parseInputState } from "./input-intent";
-import { MAX_NAME_LENGTH } from "./protocol";
-import type { Intent } from "./protocol";
+import { isBrawlerId } from "../config.ts";
+import type { JsonValue } from "../json.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
+import { parseInputState } from "./input-intent.ts";
+import { MAX_NAME_LENGTH } from "./protocol.ts";
+import type { Intent } from "./protocol.ts";
 
 const MAX_COORD = 40;
 

@@ -1,9 +1,9 @@
 import type Phaser from "phaser";
 import { BlendModes } from "phaser";
 
-import { COLORS } from "../config";
-import { ROOM_LABEL } from "../data/rooms";
-import type { RoomType } from "../data/rooms";
+import { COLORS } from "../config.ts";
+import { ROOM_LABEL } from "../data/rooms.ts";
+import type { RoomType } from "../data/rooms.ts";
 
 const DANGER = new Set<RoomType>(["combat", "elite", "boss"]);
 

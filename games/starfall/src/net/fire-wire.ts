@@ -1,10 +1,10 @@
-import { WEAPONS_SPECIAL, baseWeaponForLevel, scaleWeaponForLevel } from "../shared/constants";
-import type { Vec, Weapon } from "../shared/constants";
-import { decodeTarget, encodeTarget } from "../sys/beam";
-import { REFLECT_WEAPON, SENTRY_WEAPON } from "../sys/volley";
-import type { FireKind, FireSpec } from "../sys/volley";
-import { asWireRecord, wireNum, wireStr } from "./wire-read";
-import type { WireRecord, WireValue } from "./wire-read";
+import { WEAPONS_SPECIAL, baseWeaponForLevel, scaleWeaponForLevel } from "../shared/constants.ts";
+import type { Vec, Weapon } from "../shared/constants.ts";
+import { decodeTarget, encodeTarget } from "../sys/beam.ts";
+import { REFLECT_WEAPON, SENTRY_WEAPON } from "../sys/volley.ts";
+import type { FireKind, FireSpec } from "../sys/volley.ts";
+import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
+import type { WireRecord, WireValue } from "./wire-read.ts";
 
 /** The shooter's base weapon at its level. */
 export const FIRE_BASE = -1;

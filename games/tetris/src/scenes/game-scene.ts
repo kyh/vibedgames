@@ -7,30 +7,30 @@ import {
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import { Color, Scene } from "three";
 
-import { titleSubText } from "../controls";
-import type { Cell } from "../game/board";
-import { screenToWorld } from "../game/camera-correction";
-import type { ScreenDir } from "../game/camera-correction";
-import { Engine } from "../game/engine";
-import type { LockEvent } from "../game/engine";
-import type { Piece } from "../game/piece";
-import { pillarHeights, planZones, rankZones } from "../game/placement";
-import type { ZonePlan, ZonePlans } from "../game/placement";
-import type { Status } from "../game/state";
-import { ParticlePool } from "../fx/particles";
-import { resetSound, sfx, toggleMute } from "../fx/sfx";
-import { WellFx } from "../fx/well-fx";
-import { Keyboard } from "../input/keyboard";
-import type { KeyboardHandlers } from "../input/keyboard";
-import type { PoseActions, PoseControls } from "../input/pose-control";
-import { isCoarsePointer, TouchControls } from "../input/touch";
-import type { TouchHandlers } from "../input/touch";
-import { Collapse } from "../physics/collapse";
-import { CameraRig } from "../render/camera-rig";
-import { CubeField } from "../render/cube-field";
-import { Hud, hideBanner, renderLegend, showBanner, showResults } from "../render/hud";
-import type { InputOwner } from "../render/hud";
-import { Well } from "../render/well";
+import { titleSubText } from "../controls.ts";
+import type { Cell } from "../game/board.ts";
+import { screenToWorld } from "../game/camera-correction.ts";
+import type { ScreenDir } from "../game/camera-correction.ts";
+import { Engine } from "../game/engine.ts";
+import type { LockEvent } from "../game/engine.ts";
+import type { Piece } from "../game/piece.ts";
+import { pillarHeights, planZones, rankZones } from "../game/placement.ts";
+import type { ZonePlan, ZonePlans } from "../game/placement.ts";
+import type { Status } from "../game/state.ts";
+import { ParticlePool } from "../fx/particles.ts";
+import { resetSound, sfx, toggleMute } from "../fx/sfx.ts";
+import { WellFx } from "../fx/well-fx.ts";
+import { Keyboard } from "../input/keyboard.ts";
+import type { KeyboardHandlers } from "../input/keyboard.ts";
+import type { PoseActions, PoseControls } from "../input/pose-control.ts";
+import { isCoarsePointer, TouchControls } from "../input/touch.ts";
+import type { TouchHandlers } from "../input/touch.ts";
+import { Collapse } from "../physics/collapse.ts";
+import { CameraRig } from "../render/camera-rig.ts";
+import { CubeField } from "../render/cube-field.ts";
+import { Hud, hideBanner, renderLegend, showBanner, showResults } from "../render/hud.ts";
+import type { InputOwner } from "../render/hud.ts";
+import { Well } from "../render/well.ts";
 import {
   ARR_MS,
   BG,
@@ -47,7 +47,7 @@ import {
   TRAUMA_LOCK,
   WELL_CENTER_X,
   WELL_CENTER_Z,
-} from "../shared/constants";
+} from "../shared/constants.ts";
 
 interface Repeat {
   dir: -1 | 0 | 1;

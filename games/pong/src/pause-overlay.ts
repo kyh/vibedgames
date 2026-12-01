@@ -1,7 +1,7 @@
 import { controlGroups, createPauseShell } from "@repo/embed";
 import type { ControlMethod, MuteAccessor } from "@repo/embed";
 
-import { visibleControls } from "./controls";
+import { visibleControls } from "./controls.ts";
 
 export interface PongPauseOverlay {
   /** Mount the overlay. Idempotent while shown. */

@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { TILE } from "../config";
-import { seededRandom } from "../utils";
-import { GRID, gridIndex, tileCenter } from "./grid";
-import { terrainHeight } from "./terrain";
+import { TILE } from "../config.ts";
+import { seededRandom } from "../utils.ts";
+import { GRID, gridIndex, tileCenter } from "./grid.ts";
+import { terrainHeight } from "./terrain.ts";
 
 const FLOWER_CAP = 360;
 

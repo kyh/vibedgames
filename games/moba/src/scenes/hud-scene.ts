@@ -2,29 +2,29 @@ import { safeAreaInset } from "@vibedgames/gamepad";
 import type Phaser from "phaser";
 import { Scale, Scene, Scenes } from "phaser";
 
-import type { Team } from "../data/config";
-import { HERO_BY_ID, valAt } from "../data/heroes";
-import type { AbilityDef, AbilityKey } from "../data/heroes";
-import { ITEMS, ITEM_BY_ID } from "../data/items";
-import { BRIDGES, GRID, WORLD, isHighCell, isLandCell } from "../data/map";
-import { FONT } from "../render/font";
-import { abilityIconFrame } from "../render/fx-map";
-import { actionAvailability } from "../render/action-availability";
-import type { UnavailableReason } from "../render/action-availability";
-import { reducedMotion } from "../render/presentation-settings";
-import { objectiveGuidance } from "../render/objective-guidance";
+import type { Team } from "../data/config.ts";
+import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
+import { ITEMS, ITEM_BY_ID } from "../data/items.ts";
+import { BRIDGES, GRID, WORLD, isHighCell, isLandCell } from "../data/map.ts";
+import { FONT } from "../render/font.ts";
+import { abilityIconFrame } from "../render/fx-map.ts";
+import { actionAvailability } from "../render/action-availability.ts";
+import type { UnavailableReason } from "../render/action-availability.ts";
+import { reducedMotion } from "../render/presentation-settings.ts";
+import { objectiveGuidance } from "../render/objective-guidance.ts";
 import {
   abilityUpgrade,
   experienceProgress,
   heroPortrait,
   killFeedText,
-} from "../render/hud-presentation";
-import { AbilityGuide } from "../render/ability-guide";
-import { AnnouncementBanner } from "../render/announcements";
-import { ResultCard } from "../render/results-card";
-import { SLOT_LABEL } from "./game-scene";
-import type { GameScene, MatchResult } from "./game-scene";
-import type { HeroState, Unit, World } from "../sim/types";
+} from "../render/hud-presentation.ts";
+import { AbilityGuide } from "../render/ability-guide.ts";
+import { AnnouncementBanner } from "../render/announcements.ts";
+import { ResultCard } from "../render/results-card.ts";
+import { SLOT_LABEL } from "./game-scene.ts";
+import type { GameScene, MatchResult } from "./game-scene.ts";
+import type { HeroState, Unit, World } from "../sim/types.ts";
 
 const touchDevice = () =>
   window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;

@@ -1,8 +1,8 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Bone, Object3D } from "three";
 
-import { Verlet } from "./verlet";
-import type { Point, Terrain } from "./verlet";
+import { Verlet } from "./verlet.ts";
+import type { Point, Terrain } from "./verlet.ts";
 
 const CARBINE = [new Vector3(0, 0, 0), new Vector3(0, 0, -0.78), new Vector3(0, -0.14, -0.15)];
 const TRUNK = ["Hips", "Spine02", "Spine01", "Spine"] as const;

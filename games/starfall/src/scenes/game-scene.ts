@@ -12,33 +12,33 @@ import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 import type Phaser from "phaser";
-import { sfx } from "../audio/sfx";
-import { installDevHooks } from "../dev/dev-hooks";
-import { AttractBattle } from "../fx/attract-battle";
-import { HostCombat } from "../net/host-combat";
-import { HostDirector } from "../net/host-director";
-import { HostIntents } from "../net/intents";
-import { PeerRoster } from "../net/peer-roster";
-import { PlayerNet } from "../net/player-net";
-import { emptyShared } from "../net/shared-world";
-import { WorldSync } from "../net/world-sync";
+import { sfx } from "../audio/sfx.ts";
+import { installDevHooks } from "../dev/dev-hooks.ts";
+import { AttractBattle } from "../fx/attract-battle.ts";
+import { HostCombat } from "../net/host-combat.ts";
+import { HostDirector } from "../net/host-director.ts";
+import { HostIntents } from "../net/intents.ts";
+import { PeerRoster } from "../net/peer-roster.ts";
+import { PlayerNet } from "../net/player-net.ts";
+import { emptyShared } from "../net/shared-world.ts";
+import { WorldSync } from "../net/world-sync.ts";
 import {
   buildControls,
   createStarfallPauseOverlay,
   ensureStyle as ensureControlsStyle,
-} from "../pause-overlay";
-import { REDUCED_MOTION } from "../render/battle-fx";
-import { EnergyBarrier } from "../render/energy-barrier";
-import { FxPool } from "../render/fx-pool";
-import { Hud } from "../render/hud";
-import { createLayers } from "../render/layers";
-import type { Layers } from "../render/layers";
-import { ShipView } from "../render/ship-view";
-import { Starfield } from "../render/starfield";
-import { TraumaCamera } from "../render/trauma-camera";
-import { enemyHullPoints, shipHullPoints } from "../render/vector-shapes";
-import { WorldView } from "../render/world-view";
-import { now as simNow, pauseClock, resumeClock } from "../shared/clock";
+} from "../pause-overlay.ts";
+import { REDUCED_MOTION } from "../render/battle-fx.ts";
+import { EnergyBarrier } from "../render/energy-barrier.ts";
+import { FxPool } from "../render/fx-pool.ts";
+import { Hud } from "../render/hud.ts";
+import { createLayers } from "../render/layers.ts";
+import type { Layers } from "../render/layers.ts";
+import { ShipView } from "../render/ship-view.ts";
+import { Starfield } from "../render/starfield.ts";
+import { TraumaCamera } from "../render/trauma-camera.ts";
+import { enemyHullPoints, shipHullPoints } from "../render/vector-shapes.ts";
+import { WorldView } from "../render/world-view.ts";
+import { now as simNow, pauseClock, resumeClock } from "../shared/clock.ts";
 import {
   baseWeaponForLevel,
   INITIAL_SPAWN_CENTER_FRAC,
@@ -65,25 +65,25 @@ import {
   WORLD_BLEED_PX,
   WORLD_H,
   WORLD_W,
-} from "../shared/constants";
-import type { SharedState, Vec } from "../shared/constants";
-import { PLAYTEST_SURFACE, diag, installTestHooks } from "../shared/diag";
-import { rand, reseed } from "../shared/rng";
-import { Link } from "../state/link";
-import { newPilot } from "../state/pilot";
-import type { Pilot } from "../state/pilot";
-import { BeaconClient } from "../sys/beacon-client";
-import { BeamSim } from "../sys/beam-sim";
-import { EnemyAi } from "../sys/enemy-ai";
-import { Pickups } from "../sys/pickups";
-import { publishStarfallPlaytest } from "../sys/playtest-manifest";
-import { senseSurroundings } from "../sys/playtest-sense";
-import { Progression } from "../sys/progression";
-import { RemoteFire } from "../sys/remote-fire";
-import { Shield } from "../sys/shield";
-import { ShooterHits } from "../sys/shooter-hits";
-import { Weapons } from "../sys/weapons";
-import { installTrailerStage } from "../trailer/trailer-stage";
+} from "../shared/constants.ts";
+import type { SharedState, Vec } from "../shared/constants.ts";
+import { PLAYTEST_SURFACE, diag, installTestHooks } from "../shared/diag.ts";
+import { rand, reseed } from "../shared/rng.ts";
+import { Link } from "../state/link.ts";
+import { newPilot } from "../state/pilot.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { BeaconClient } from "../sys/beacon-client.ts";
+import { BeamSim } from "../sys/beam-sim.ts";
+import { EnemyAi } from "../sys/enemy-ai.ts";
+import { Pickups } from "../sys/pickups.ts";
+import { publishStarfallPlaytest } from "../sys/playtest-manifest.ts";
+import { senseSurroundings } from "../sys/playtest-sense.ts";
+import { Progression } from "../sys/progression.ts";
+import { RemoteFire } from "../sys/remote-fire.ts";
+import { Shield } from "../sys/shield.ts";
+import { ShooterHits } from "../sys/shooter-hits.ts";
+import { Weapons } from "../sys/weapons.ts";
+import { installTrailerStage } from "../trailer/trailer-stage.ts";
 
 const MULTIPLAYER_HOST = import.meta.env.DEV
   ? "http://localhost:8787"

@@ -1,13 +1,13 @@
 import type Phaser from "phaser";
 import { Scene, Scenes } from "phaser";
 
-import { BASE_H, BASE_W, COLORS, ENEMY_ORIGIN_Y, HERO_ORIGIN_Y } from "../config";
-import { clipsFor, ENEMY_NAMES, firstFrame, HERO_NAMES } from "../data/animations";
-import type { ClipInfo, EnemyName, HeroName } from "../data/animations";
-import { kitClipKey } from "../data/clip-timing";
-import { HEROES } from "../data/heroes";
-import { clipGameMs } from "../entities/player";
-import { HIT_BACK, HIT_DOWN, HIT_UP } from "../entities/player-body";
+import { BASE_H, BASE_W, COLORS, ENEMY_ORIGIN_Y, HERO_ORIGIN_Y } from "../config.ts";
+import { clipsFor, ENEMY_NAMES, firstFrame, HERO_NAMES } from "../data/animations.ts";
+import type { ClipInfo, EnemyName, HeroName } from "../data/animations.ts";
+import { kitClipKey } from "../data/clip-timing.ts";
+import { HEROES } from "../data/heroes.ts";
+import { clipGameMs } from "../entities/player.ts";
+import { HIT_BACK, HIT_DOWN, HIT_UP } from "../entities/player-body.ts";
 
 type Char = { key: HeroName; hero: true } | { key: EnemyName; hero: false };
 

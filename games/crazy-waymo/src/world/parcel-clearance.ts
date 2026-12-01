@@ -1,5 +1,5 @@
-import { pointInRing } from "./parcel-plan";
-import type { ParcelPlan } from "./parcel-plan";
+import { pointInRing } from "./parcel-plan.ts";
+import type { ParcelPlan } from "./parcel-plan.ts";
 
 export interface PropFootprint {
   readonly x: number;

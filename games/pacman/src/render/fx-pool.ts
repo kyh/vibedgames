@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import { COLORS, FLOOR_Y, GHOST_COLORS, GRID_COLS, GRID_ROWS } from "../shared/constants";
-import { buildHeartGeometry } from "./heart";
+import { COLORS, FLOOR_Y, GHOST_COLORS, GRID_COLS, GRID_ROWS } from "../shared/constants.ts";
+import { buildHeartGeometry } from "./heart.ts";
 
 const MAX_PUFFS = 160;
 const MAX_HEARTS = 28;

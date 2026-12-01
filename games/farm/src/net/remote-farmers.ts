@@ -2,11 +2,11 @@ import type Phaser from "phaser";
 
 import type { Interpolator, PlayerMap } from "@vibedgames/multiplayer";
 
-import { CHAR_ORIGIN_Y, DEPTH, REMOTE_SNAP_PX } from "../config";
-import type { CharAction } from "../data/character";
-import type { JsonValue } from "../json";
-import { farmerTrack, readFarmer } from "./farmer-wire";
-import type { FarmerSample } from "./farmer-wire";
+import { CHAR_ORIGIN_Y, DEPTH, REMOTE_SNAP_PX } from "../config.ts";
+import type { CharAction } from "../data/character.ts";
+import type { JsonValue } from "../json.ts";
+import { farmerTrack, readFarmer } from "./farmer-wire.ts";
+import type { FarmerSample } from "./farmer-wire.ts";
 
 /** A farmer's name tag: the first characters of its player id. */
 export const farmerTag = (id: string) => id.slice(0, 4);

@@ -1,13 +1,13 @@
 import { Interpolator, lerp, lerpAngle } from "@vibedgames/multiplayer";
 import type { SenderClock } from "@vibedgames/multiplayer";
 
-import { BRAWLER_RADIUS, TUNING } from "../config";
-import type { BrawlerDef } from "../config";
-import type { Brawler } from "../entities/brawler";
-import { leapFlight, leapPoint } from "../entities/movement";
-import type { MoverWorld } from "../entities/movement";
-import { INTERP_DELAY_MS } from "./protocol";
-import type { BrawlerState } from "./snapshot";
+import { BRAWLER_RADIUS, TUNING } from "../config.ts";
+import type { BrawlerDef } from "../config.ts";
+import type { Brawler } from "../entities/brawler.ts";
+import { leapFlight, leapPoint } from "../entities/movement.ts";
+import type { MoverWorld } from "../entities/movement.ts";
+import { INTERP_DELAY_MS } from "./protocol.ts";
+import type { BrawlerState } from "./snapshot.ts";
 
 interface PuppetPose {
   facing: number;

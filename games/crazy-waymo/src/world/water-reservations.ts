@@ -1,6 +1,6 @@
-import type { Solid } from "../shared/types";
-import { waterBodyContains } from "./water";
-import type { WaterBody } from "./water";
+import type { Solid } from "../shared/types.ts";
+import { waterBodyContains } from "./water.ts";
+import type { WaterBody } from "./water.ts";
 
 type Box = Pick<Solid, "minX" | "maxX" | "minZ" | "maxZ">;
 

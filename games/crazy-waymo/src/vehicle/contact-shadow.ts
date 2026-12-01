@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { SKID_LIFT } from "../fx/skids";
+import { SKID_LIFT } from "../fx/skids.ts";
 
 export const SHADOW_LOBE_R = 0.56;
 export const SHADOW_DROOP = 0.1;

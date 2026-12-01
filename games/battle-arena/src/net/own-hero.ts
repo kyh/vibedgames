@@ -1,14 +1,14 @@
 import { Reconciler } from "@vibedgames/multiplayer";
-import { INPUT_KEEPALIVE_MS, MAX_CATCH_UP_TICKS, SIM_DT } from "../data/config";
-import { castableDef, predictMotion } from "../sim/abilities";
-import type { Vec2 } from "../sim/math";
-import { expireStatuses } from "../sim/stats";
-import type { AbilityKey, Unit } from "../sim/types";
-import { setHeroInput, stepBody, tryJump } from "../sim/world";
-import { hasActions, sameHeld } from "./input";
-import type { CastAction, InputPacket, ItemAction } from "./input";
-import type { OwnReport } from "./mirror";
-import { emptyGuestWorld } from "./snapshot";
+import { INPUT_KEEPALIVE_MS, MAX_CATCH_UP_TICKS, SIM_DT } from "../data/config.ts";
+import { castableDef, predictMotion } from "../sim/abilities.ts";
+import type { Vec2 } from "../sim/math.ts";
+import { expireStatuses } from "../sim/stats.ts";
+import type { AbilityKey, Unit } from "../sim/types.ts";
+import { setHeroInput, stepBody, tryJump } from "../sim/world.ts";
+import { hasActions, sameHeld } from "./input.ts";
+import type { CastAction, InputPacket, ItemAction } from "./input.ts";
+import type { OwnReport } from "./mirror.ts";
+import { emptyGuestWorld } from "./snapshot.ts";
 
 const TICK_MS = SIM_DT * 1000;
 const REANCHOR_MS = 15;

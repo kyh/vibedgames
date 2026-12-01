@@ -8,16 +8,16 @@ import {
 } from "@vibedgames/playtest";
 import type { Reflex } from "@vibedgames/playtest";
 
-import { setAudioPaused, unlockAudio } from "./audio/sfx";
-import { FaceCamera } from "./input/face-camera";
-import type { FaceCameraState } from "./input/face-camera";
-import { IS_TOUCH } from "./input/input-mode";
-import { PELLET_CELLS, pelletClaimKey } from "./net/pellet-claims";
-import { pauseOverlay } from "./pause-overlay";
-import { GameScene } from "./scenes/game-scene";
-import type { GameDiagnostics } from "./scenes/game-scene";
-import { MAX_DT, OPPOSITE, TONE_EXPOSURE, TURN_LEFT } from "./shared/constants";
-import type { Dir } from "./shared/constants";
+import { setAudioPaused, unlockAudio } from "./audio/sfx.ts";
+import { FaceCamera } from "./input/face-camera.ts";
+import type { FaceCameraState } from "./input/face-camera.ts";
+import { IS_TOUCH } from "./input/input-mode.ts";
+import { PELLET_CELLS, pelletClaimKey } from "./net/pellet-claims.ts";
+import { pauseOverlay } from "./pause-overlay.ts";
+import { GameScene } from "./scenes/game-scene.ts";
+import type { GameDiagnostics } from "./scenes/game-scene.ts";
+import { MAX_DT, OPPOSITE, TONE_EXPOSURE, TURN_LEFT } from "./shared/constants.ts";
+import type { Dir } from "./shared/constants.ts";
 
 const container = document.querySelector("#game");
 

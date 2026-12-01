@@ -1,8 +1,8 @@
 import { Reconciler } from "@vibedgames/multiplayer";
 
-import { STEP } from "../config";
-import type { BodyInput, PlayerBody, PlayerBodyCheckpoint } from "../entities/player-body";
-import type { GuestEdge } from "./snapshot";
+import { STEP } from "../config.ts";
+import type { BodyInput, PlayerBody, PlayerBodyCheckpoint } from "../entities/player-body.ts";
+import type { GuestEdge } from "./snapshot.ts";
 import {
   advanceTick,
   CLEAR,
@@ -12,7 +12,7 @@ import {
   mergePresses,
   pressBits,
   STOMP,
-} from "./uplink";
+} from "./uplink.ts";
 
 /** One sim tick in ms — the reconciler's clock is `tick × STEP_MS`. */
 export const STEP_MS = STEP * 1000;

@@ -1,6 +1,6 @@
-import type { BossState } from "../entities/boss-body";
-import type { EnemyState } from "../entities/enemy-body";
-import type { EnemyKind } from "./enemies";
+import type { BossState } from "../entities/boss-body.ts";
+import type { EnemyState } from "../entities/enemy-body.ts";
+import type { EnemyKind } from "./enemies.ts";
 
 /** Authoritative state age, in seconds. Cosmetic only; never advances a body. */
 export type EnemyAction = {

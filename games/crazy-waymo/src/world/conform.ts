@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import type { Terrain } from "./terrain";
+import type { Terrain } from "./terrain.ts";
 
 export const DRAPE_MAX_ERROR = 0.09;
 const MIN_EDGE = 3.6;

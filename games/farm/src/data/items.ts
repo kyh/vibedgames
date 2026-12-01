@@ -1,7 +1,7 @@
-import type { CropId } from "./crops";
-import { CROPS } from "./crops";
-import type { FishId } from "./fish";
-import { FISH } from "./fish";
+import type { CropId } from "./crops.ts";
+import { CROPS } from "./crops.ts";
+import type { FishId } from "./fish.ts";
+import { FISH } from "./fish.ts";
 
 export type ToolId = "hoe" | "can" | "axe" | "pickaxe" | "rod" | "sword";
 

@@ -1,6 +1,6 @@
-import { BRAWLER_RADIUS } from "../config";
-import type { BrawlerId } from "../config";
-import type { Position } from "../world/collision";
+import { BRAWLER_RADIUS } from "../config.ts";
+import type { BrawlerId } from "../config.ts";
+import type { Position } from "../world/collision.ts";
 
 export interface EvasionState {
   angle: number;

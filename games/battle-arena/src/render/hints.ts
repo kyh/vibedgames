@@ -1,6 +1,6 @@
-import { CAMPS, isInThrone } from "../data/map";
-import type { Unit, World } from "../sim/types";
-import { liveBossCoins } from "./objective-state";
+import { CAMPS, isInThrone } from "../data/map.ts";
+import type { Unit, World } from "../sim/types.ts";
+import { liveBossCoins } from "./objective-state.ts";
 
 const INTRO_S = 2.4;
 const SHOW_S = 4;

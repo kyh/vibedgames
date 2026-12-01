@@ -1,6 +1,6 @@
 import { Math as PhaserMath } from "phaser";
-import type { Hud } from "../render/hud";
-import { now as simNow } from "../shared/clock";
+import type { Hud } from "../render/hud.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   ASTEROID_CULL_MARGIN,
   ASTEROID_ROT_SPEED,
@@ -13,17 +13,17 @@ import {
   playHeightForPlayers,
   playWidthForPlayers,
   spawnAsteroidState,
-} from "../shared/constants";
-import type { EnemyState, SharedState, Vec } from "../shared/constants";
-import type { Link } from "../state/link";
-import type { EnemyAi } from "../sys/enemy-ai";
-import { inWorld, wrapAngle } from "../sys/geometry";
-import type { Pickups } from "../sys/pickups";
-import type { Shield } from "../sys/shield";
-import type { HostDirector } from "./host-director";
-import { adoptShared, emptyShared, indexById } from "./shared-world";
-import { asWireRecord, wireNum } from "./wire-read";
-import type { WireRecord, WireValue } from "./wire-read";
+} from "../shared/constants.ts";
+import type { EnemyState, SharedState, Vec } from "../shared/constants.ts";
+import type { Link } from "../state/link.ts";
+import type { EnemyAi } from "../sys/enemy-ai.ts";
+import { inWorld, wrapAngle } from "../sys/geometry.ts";
+import type { Pickups } from "../sys/pickups.ts";
+import type { Shield } from "../sys/shield.ts";
+import type { HostDirector } from "./host-director.ts";
+import { adoptShared, emptyShared, indexById } from "./shared-world.ts";
+import { asWireRecord, wireNum } from "./wire-read.ts";
+import type { WireRecord, WireValue } from "./wire-read.ts";
 import {
   ASTEROIDS_KEY,
   BEACON_KEY,
@@ -49,8 +49,8 @@ import {
   readUfoRow,
   stepUfo,
   toSim,
-} from "./world-wire";
-import type { Aged, EnemyDetail } from "./world-wire";
+} from "./world-wire.ts";
+import type { Aged, EnemyDetail } from "./world-wire.ts";
 
 export interface WorldSyncDeps {
   world: SharedState;

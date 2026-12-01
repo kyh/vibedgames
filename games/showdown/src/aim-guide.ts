@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
-import type { AttackDef, BrawlerDef } from "./config";
-import type { Brawler } from "./entities/brawler";
-import { clamp } from "./utils";
-import type { World } from "./world/world";
+import type { AttackDef, BrawlerDef } from "./config.ts";
+import type { Brawler } from "./entities/brawler.ts";
+import { clamp } from "./utils.ts";
+import type { World } from "./world/world.ts";
 
 export type GuideSlot = "attack" | "super";
 

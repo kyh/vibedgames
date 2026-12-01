@@ -1,15 +1,15 @@
 import type Phaser from "phaser";
-import { sfx } from "../audio/sfx";
-import type { PlayOpts } from "../audio/sfx";
-import { weaponSound } from "../audio/weapon-sound";
-import { FIRE_BASE, FIRE_REFLECT, FIRE_TURRET, encodeFire } from "../net/fire-wire";
-import type { HostIntents } from "../net/intents";
-import { weaponLook } from "../render/combat-visuals";
-import type { WeaponLook } from "../render/combat-visuals";
-import type { FxPool } from "../render/fx-pool";
-import type { TraumaCamera } from "../render/trauma-camera";
-import type { WorldView } from "../render/world-view";
-import { now as simNow } from "../shared/clock";
+import { sfx } from "../audio/sfx.ts";
+import type { PlayOpts } from "../audio/sfx.ts";
+import { weaponSound } from "../audio/weapon-sound.ts";
+import { FIRE_BASE, FIRE_REFLECT, FIRE_TURRET, encodeFire } from "../net/fire-wire.ts";
+import type { HostIntents } from "../net/intents.ts";
+import { weaponLook } from "../render/combat-visuals.ts";
+import type { WeaponLook } from "../render/combat-visuals.ts";
+import type { FxPool } from "../render/fx-pool.ts";
+import type { TraumaCamera } from "../render/trauma-camera.ts";
+import type { WorldView } from "../render/world-view.ts";
+import { now as simNow } from "../shared/clock.ts";
 import {
   ARC_CAST_CONE_DEG,
   ARC_FIZZLE_LEN,
@@ -25,20 +25,20 @@ import {
   XP,
   asteroidDestroyedBy,
   enemyKillXp,
-} from "../shared/constants";
-import type { SharedState, Vec, Weapon } from "../shared/constants";
-import { rand } from "../shared/rng";
-import type { Link } from "../state/link";
-import type { Pilot } from "../state/pilot";
-import { newBeam, targetKey } from "./beam";
-import type { Beam, TargetRef } from "./beam";
-import type { BeamOwner, BeamSim } from "./beam-sim";
-import { DEG, dist2, wrapAngle } from "./geometry";
-import type { Progression } from "./progression";
-import type { Shield } from "./shield";
-import type { ShooterHits } from "./shooter-hits";
-import { REFLECT_WEAPON, SENTRY_WEAPON, buildVolley, isNova, twinOrigin } from "./volley";
-import type { FireKind, FireSpec } from "./volley";
+} from "../shared/constants.ts";
+import type { SharedState, Vec, Weapon } from "../shared/constants.ts";
+import { rand } from "../shared/rng.ts";
+import type { Link } from "../state/link.ts";
+import type { Pilot } from "../state/pilot.ts";
+import { newBeam, targetKey } from "./beam.ts";
+import type { Beam, TargetRef } from "./beam.ts";
+import type { BeamOwner, BeamSim } from "./beam-sim.ts";
+import { DEG, dist2, wrapAngle } from "./geometry.ts";
+import type { Progression } from "./progression.ts";
+import type { Shield } from "./shield.ts";
+import type { ShooterHits } from "./shooter-hits.ts";
+import { REFLECT_WEAPON, SENTRY_WEAPON, buildVolley, isNova, twinOrigin } from "./volley.ts";
+import type { FireKind, FireSpec } from "./volley.ts";
 
 /** Scene input + late-built collaborators weapons reports into. */
 export interface WeaponsHooks {

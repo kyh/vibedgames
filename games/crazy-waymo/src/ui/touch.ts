@@ -1,7 +1,7 @@
 import { attachDomGamepad } from "@vibedgames/gamepad/dom";
 import type { DomGamepad } from "@vibedgames/gamepad/dom";
 
-import type { InputState } from "../input/keyboard";
+import type { InputState } from "../input/keyboard.ts";
 
 type Btn = "gas" | "brake" | "boost";
 

@@ -6,9 +6,9 @@ import {
   PARTITION_RUNS,
   RUNE_SPOTS,
   SPAWNS,
-} from "./map";
-import { STAIR_ANGLES } from "../sim/elevation";
-import type { MapProp } from "./map-format";
+} from "./map.ts";
+import { STAIR_ANGLES } from "../sim/elevation.ts";
+import type { MapProp } from "./map-format.ts";
 
 export interface Decor {
   model: string;

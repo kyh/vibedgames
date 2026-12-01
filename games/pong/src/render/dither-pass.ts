@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { BG, DITHER_PIXEL, INK, VIGNETTE_INNER, VIGNETTE_STRENGTH } from "../shared/constants";
+import { BG, DITHER_PIXEL, INK, VIGNETTE_INNER, VIGNETTE_STRENGTH } from "../shared/constants.ts";
 
 // prettier-ignore
 const BAYER_8 = [

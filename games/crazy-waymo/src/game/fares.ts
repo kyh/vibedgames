@@ -1,21 +1,21 @@
 import * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader";
-import { CHARACTERS, modelUrl } from "../assets/manifest";
-import { FARE, ROAD_TILE } from "../shared/constants";
-import { Rng } from "../shared/rng";
-import { DIR_DELTA, E, N, S, W } from "../shared/types";
-import type { Dir } from "../shared/types";
-import type { CityModel, RoadCell } from "../world/city";
-import type { Car } from "../vehicle/car";
-import { Beacon } from "./beacon";
-import { tierColor } from "./fare-tier";
-import type { FareTier } from "./fare-tier";
-import { parSeconds } from "./state";
+import type { ModelCache } from "../assets/loader.ts";
+import { CHARACTERS, modelUrl } from "../assets/manifest.ts";
+import { FARE, ROAD_TILE } from "../shared/constants.ts";
+import { Rng } from "../shared/rng.ts";
+import { DIR_DELTA, E, N, S, W } from "../shared/types.ts";
+import type { Dir } from "../shared/types.ts";
+import type { CityModel, RoadCell } from "../world/city.ts";
+import type { Car } from "../vehicle/car.ts";
+import { Beacon } from "./beacon.ts";
+import { tierColor } from "./fare-tier.ts";
+import type { FareTier } from "./fare-tier.ts";
+import { parSeconds } from "./state.ts";
 
-export { GROUND_RING_LIFT, tierColor, tierPayMult } from "./fare-tier";
+export { GROUND_RING_LIFT, tierColor, tierPayMult } from "./fare-tier.ts";
 
-export type { FareTier } from "./fare-tier";
+export type { FareTier } from "./fare-tier.ts";
 
 const CARRY_COLOR = 0x49_e0_ff;
 

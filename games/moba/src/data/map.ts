@@ -1,6 +1,6 @@
-import type { Blocker } from "../sim/grid";
-import type { StructTier, Team } from "./config";
-import type { Vec2 } from "../sim/math";
+import type { Blocker } from "../sim/grid.ts";
+import type { StructTier, Team } from "./config.ts";
+import type { Vec2 } from "../sim/math.ts";
 
 export const WORLD = { cell: 64, height: 3072, width: 4096 };
 export const GRID = { cols: 64, rows: 48 };

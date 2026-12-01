@@ -1,12 +1,12 @@
 import type * as THREE from "three";
 
-import { FLAG, MeshBuilder } from "../pixel/mesh-builder";
-import type { Coat, Ring } from "../pixel/mesh-builder";
-import { BASE, RAMP, TEAM_RAMP, tone } from "../pixel/palette";
-import type { Basis, PixelStage, Placement } from "../pixel/stage";
-import { KINDS, SCOOP_REACH } from "../sim/kinds";
-import type { CarKind } from "../sim/kinds";
-import { RIDE } from "../sim/vehicle";
+import { FLAG, MeshBuilder } from "../pixel/mesh-builder.ts";
+import type { Coat, Ring } from "../pixel/mesh-builder.ts";
+import { BASE, RAMP, TEAM_RAMP, tone } from "../pixel/palette.ts";
+import type { Basis, PixelStage, Placement } from "../pixel/stage.ts";
+import { KINDS, SCOOP_REACH } from "../sim/kinds.ts";
+import type { CarKind } from "../sim/kinds.ts";
+import { RIDE } from "../sim/vehicle.ts";
 
 /** What a car looks like this frame. */
 export interface CarLook {

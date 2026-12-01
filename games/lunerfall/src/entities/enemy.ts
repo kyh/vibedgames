@@ -1,15 +1,15 @@
 import type Phaser from "phaser";
 import { TintModes } from "phaser";
 
-import { ENEMY_ORIGIN_Y, ENEMY_SCALE, interp } from "../config";
-import { showActorPose } from "../data/actor-animation";
-import { enemyPose } from "../data/actor-presentation";
-import type { EnemyAction } from "../data/actor-presentation";
-import type { EnemyKind } from "../data/enemies";
-import type { EnemyPose } from "../net/snapshot";
-import type { Grid } from "../sys/grid";
-import { EnemyBody } from "./enemy-body";
-import type { EnemyState } from "./enemy-body";
+import { ENEMY_ORIGIN_Y, ENEMY_SCALE, interp } from "../config.ts";
+import { showActorPose } from "../data/actor-animation.ts";
+import { enemyPose } from "../data/actor-presentation.ts";
+import type { EnemyAction } from "../data/actor-presentation.ts";
+import type { EnemyKind } from "../data/enemies.ts";
+import type { EnemyPose } from "../net/snapshot.ts";
+import type { Grid } from "../sys/grid.ts";
+import { EnemyBody } from "./enemy-body.ts";
+import type { EnemyState } from "./enemy-body.ts";
 
 export class Enemy {
   readonly body: EnemyBody;

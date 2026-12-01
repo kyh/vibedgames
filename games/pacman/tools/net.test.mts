@@ -3,15 +3,15 @@ import { test } from "node:test";
 
 import type { ClaimMap } from "@vibedgames/multiplayer";
 
-import { PacTrack, lerpPose, readPacSample } from "../src/net/pac-track";
-import type { PacSample } from "../src/net/pac-track";
+import { PacTrack, lerpPose, readPacSample } from "../src/net/pac-track.ts";
+import type { PacSample } from "../src/net/pac-track.ts";
 import {
   PELLET_CELLS,
   PELLET_CLAIM_PREFIX,
   PelletClaims,
   claimedCell,
   pelletClaimKey,
-} from "../src/net/pellet-claims";
+} from "../src/net/pellet-claims.ts";
 import {
   CLAIM_RETRY_MS,
   GRID_COLS,
@@ -20,7 +20,7 @@ import {
   PAC_LIMITS,
   RIVAL_DELAY_MS,
   isOpen,
-} from "../src/shared/constants";
+} from "../src/shared/constants.ts";
 
 const noise = (i: number) => {
   const s = Math.sin(i * 12.9898) * 43_758.5453;

@@ -1,6 +1,6 @@
-import { PROP, TILE } from "../config";
-import type { TileCoord } from "./grid";
-import { CARDINALS, GRID, GRID_HALF, TILE_COUNT, gridIndex, inGrid } from "./grid";
+import { PROP, TILE } from "../config.ts";
+import type { TileCoord } from "./grid.ts";
+import { CARDINALS, GRID, GRID_HALF, TILE_COUNT, gridIndex, inGrid } from "./grid.ts";
 
 export interface Layout {
   spawns: TileCoord[];

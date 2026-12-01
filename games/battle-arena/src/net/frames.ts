@@ -1,8 +1,8 @@
-import { isJsonNumber, isJsonObject } from "../data/json";
-import type { JsonObject, JsonValue } from "../data/json";
-import type { FxEvent, World } from "../sim/types";
-import { blankUnit } from "./snapshot";
-import type { Frame } from "./snapshot";
+import { isJsonNumber, isJsonObject } from "../data/json.ts";
+import type { JsonObject, JsonValue } from "../data/json.ts";
+import type { FxEvent, World } from "../sim/types.ts";
+import { blankUnit } from "./snapshot.ts";
+import type { Frame } from "./snapshot.ts";
 
 const UNIT_KEYS = [...Object.keys(blankUnit()), "campId", "homeX", "homeY"];
 

@@ -1,4 +1,4 @@
-import type { ParcelPlan } from "./parcel-plan";
+import type { ParcelPlan } from "./parcel-plan.ts";
 
 /** Roof accents replace the top of the original volume; never increase clearance. */
 export type RoofVariant =

@@ -1,6 +1,6 @@
-import type { SoundName, Synth } from "./audio-recipes";
-import { SOUND_RECIPES } from "./audio-recipes";
-import type { SfxRecorder } from "./net/presentation";
+import type { SoundName, Synth } from "./audio-recipes.ts";
+import { SOUND_RECIPES } from "./audio-recipes.ts";
+import type { SfxRecorder } from "./net/presentation.ts";
 
 declare global {
   interface Window {

@@ -1,5 +1,5 @@
-import { flyTick, hitsPaddle, reflectOffPaddle } from "./ball";
-import type { Ball } from "./ball";
+import { flyTick, hitsPaddle, reflectOffPaddle } from "./ball.ts";
+import type { Ball } from "./ball.ts";
 import {
   AI_SPEED_FRAC,
   ARC_LAND_MAX,
@@ -20,13 +20,13 @@ import {
   TICK_S,
   WALL_X,
   WIN_SCORE,
-} from "./constants";
-import type { Phase } from "./constants";
-import { acceptReturn, armCharge, cancelCharge, contactShot } from "./contact-shot";
-import type { ContactKind, ShotCharge } from "./contact-shot";
-import { exactSin } from "./exact-math";
-import { PADDLE_STEPS } from "./input";
-import type { SlotInput } from "./input";
+} from "./constants.ts";
+import type { Phase } from "./constants.ts";
+import { acceptReturn, armCharge, cancelCharge, contactShot } from "./contact-shot.ts";
+import type { ContactKind, ShotCharge } from "./contact-shot.ts";
+import { exactSin } from "./exact-math.ts";
+import { PADDLE_STEPS } from "./input.ts";
+import type { SlotInput } from "./input.ts";
 
 /** 0 = slot A (defends −y), 1 = slot B (defends +y). */
 export type Slot = 0 | 1;

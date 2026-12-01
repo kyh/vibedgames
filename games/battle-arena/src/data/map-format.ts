@@ -1,6 +1,6 @@
-import { isJsonNumber, isJsonObject, isJsonString } from "./json";
-import type { JsonValue } from "./json";
-import { clampToArena } from "./map";
+import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
+import type { JsonValue } from "./json.ts";
+import { clampToArena } from "./map.ts";
 
 /** Render-only prop placement (mirrors decor.ts's Decor shape). */
 export interface MapProp {

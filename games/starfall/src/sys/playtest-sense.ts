@@ -1,7 +1,7 @@
-import { ENEMY_SPECS, SHIP_RADIUS, UFO_RADIUS } from "../shared/constants";
-import type { SharedState } from "../shared/constants";
-import type { Contact, Diagnostics, Target } from "../shared/diag";
-import type { Pilot } from "../state/pilot";
+import { ENEMY_SPECS, SHIP_RADIUS, UFO_RADIUS } from "../shared/constants.ts";
+import type { SharedState } from "../shared/constants.ts";
+import type { Contact, Diagnostics, Target } from "../shared/diag.ts";
+import type { Pilot } from "../state/pilot.ts";
 
 const ENEMY_PRIORITY_RANGE = 520;
 const THREAT_RANGE = 480;

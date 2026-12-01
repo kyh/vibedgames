@@ -1,7 +1,7 @@
-import { ScoreClock } from "./score";
-import { abilityFoley, abilityNotes } from "./ability-sound";
-import type { FoleyKey, SynthTone, SynthNoise } from "./ability-sound";
-import type { ScoreNote, SoundscapeFrame } from "./score";
+import { ScoreClock } from "./score.ts";
+import { abilityFoley, abilityNotes } from "./ability-sound.ts";
+import type { FoleyKey, SynthTone, SynthNoise } from "./ability-sound.ts";
+import type { ScoreNote, SoundscapeFrame } from "./score.ts";
 
 const SOUND_KEY = "moba:sound";
 const MASTER_GAIN = 0.32;

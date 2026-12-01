@@ -1,8 +1,8 @@
 import { Reconciler } from "@vibedgames/multiplayer";
 
-import type { EvasionState } from "../entities/evasion";
-import { KNOCK_DECAY } from "../entities/movement";
-import type { LeapArc, Planar } from "../entities/movement";
+import type { EvasionState } from "../entities/evasion.ts";
+import { KNOCK_DECAY } from "../entities/movement.ts";
+import type { LeapArc, Planar } from "../entities/movement.ts";
 
 /** Errors at or under this are left alone (world units): one frame of timing slack at full speed. */
 export const DEAD_ZONE = 0.12;

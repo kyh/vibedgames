@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { isMesh } from "../shared/three-guards";
+import { isMesh } from "../shared/three-guards.ts";
 
 export const HULL_PX_HERO = 3.2;
 const HULL_PX_FLEET = 2.2;

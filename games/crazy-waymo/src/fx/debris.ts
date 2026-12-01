@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { ModelCache } from "../assets/loader";
-import { DEBRIS_BIG, DEBRIS_SMALL, modelUrl } from "../assets/manifest";
+import type { ModelCache } from "../assets/loader.ts";
+import { DEBRIS_BIG, DEBRIS_SMALL, modelUrl } from "../assets/manifest.ts";
 
 const POOL_SMALL = 16;
 const POOL_BIG = 8;

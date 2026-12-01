@@ -1,6 +1,6 @@
-import { HERO_BY_ID } from "../data/heroes";
-import type { Team } from "../data/config";
-import type { Unit } from "../sim/types";
+import { HERO_BY_ID } from "../data/heroes.ts";
+import type { Team } from "../data/config.ts";
+import type { Unit } from "../sim/types.ts";
 
 export const teamColor: (team: Team) => "blue" | "red" = (team) =>
   team === "radiant" ? "blue" : "red";

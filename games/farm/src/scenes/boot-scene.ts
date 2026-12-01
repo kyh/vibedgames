@@ -1,12 +1,12 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scene } from "phaser";
-import { CHAR_FRAMES } from "../data/character";
-import { CROP_ORDER } from "../data/crops";
-import { isJsonValue } from "../json";
-import { parseWorldMap } from "../world/worldmap";
-import { setWorldMap, getWorldMap } from "../world/map-store";
-import { disableSaves } from "../systems/save";
-import { FARMER_HURT_MS, SKELETON_CONTACT_MS, SKELETON_HURT_MS } from "../config";
+import { CHAR_FRAMES } from "../data/character.ts";
+import { CROP_ORDER } from "../data/crops.ts";
+import { isJsonValue } from "../json.ts";
+import { parseWorldMap } from "../world/worldmap.ts";
+import { setWorldMap, getWorldMap } from "../world/map-store.ts";
+import { disableSaves } from "../systems/save.ts";
+import { FARMER_HURT_MS, SKELETON_CONTACT_MS, SKELETON_HURT_MS } from "../config.ts";
 
 const CHAR = { frameHeight: 64, frameWidth: 96 };
 
@@ -226,12 +226,12 @@ export class BootScene extends Scene {
   }
 
   private async startTrailer() {
-    const { startTrailer } = await import("../trailer/trailer-director");
+    const { startTrailer } = await import("../trailer/trailer-director.ts");
     startTrailer(this.game);
   }
 
   private async startGallery() {
-    const { GalleryScene } = await import("./gallery-scene");
+    const { GalleryScene } = await import("./gallery-scene.ts");
 
     const existing: Scene | null = this.scene.get("Gallery");
 

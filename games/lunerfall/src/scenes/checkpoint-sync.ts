@@ -1,36 +1,36 @@
 import type { Scene } from "phaser";
 
-import { sfx } from "../audio/sfx";
-import { COLORS, TILE } from "../config";
-import { ENEMIES } from "../data/enemies";
-import { HEROES } from "../data/heroes";
-import { RARITY_COLOR, RELICS } from "../data/relics";
-import type { BossBodyCheckpoint } from "../entities/boss-body";
-import type { PlayerBodyCheckpoint } from "../entities/player-body";
-import { Enemy } from "../entities/enemy";
-import { readCheckpoint, readRoom } from "../net/checkpoint";
+import { sfx } from "../audio/sfx.ts";
+import { COLORS, TILE } from "../config.ts";
+import { ENEMIES } from "../data/enemies.ts";
+import { HEROES } from "../data/heroes.ts";
+import { RARITY_COLOR, RELICS } from "../data/relics.ts";
+import type { BossBodyCheckpoint } from "../entities/boss-body.ts";
+import type { PlayerBodyCheckpoint } from "../entities/player-body.ts";
+import { Enemy } from "../entities/enemy.ts";
+import { readCheckpoint, readRoom } from "../net/checkpoint.ts";
 import type {
   CheckpointPhase,
   CheckpointPlayer,
   CheckpointRead,
   ExpeditionCheckpoint,
-} from "../net/checkpoint";
-import type { JsonValue } from "../net/json";
-import type { NetRoom } from "../net/snapshot";
-import type { RoomState } from "../state/room-state";
-import type { RunState } from "../state/run-state";
-import { enemyId } from "../state/room-state";
-import { combatState, duelHits, livePlayers, ownerId, seatPlayer } from "../state/seat-state";
-import type { SeatState } from "../state/seat-state";
-import { impactRing, popText } from "../sys/fx";
-import { checkpointRng, restoreRng } from "../sys/rng";
-import { VersusMatch } from "../sys/versus";
-import type { RunManager } from "../sys/run";
-import type { BannerHud } from "./banner-hud";
-import type { Combat } from "./combat";
-import type { RoomBuilder } from "./room-builder";
-import type { SceneChrome, SceneHooks } from "./scene-hooks";
-import type { VersusFlow } from "./versus-flow";
+} from "../net/checkpoint.ts";
+import type { JsonValue } from "../net/json.ts";
+import type { NetRoom } from "../net/snapshot.ts";
+import type { RoomState } from "../state/room-state.ts";
+import type { RunState } from "../state/run-state.ts";
+import { enemyId } from "../state/room-state.ts";
+import { combatState, duelHits, livePlayers, ownerId, seatPlayer } from "../state/seat-state.ts";
+import type { SeatState } from "../state/seat-state.ts";
+import { impactRing, popText } from "../sys/fx.ts";
+import { checkpointRng, restoreRng } from "../sys/rng.ts";
+import { VersusMatch } from "../sys/versus.ts";
+import type { RunManager } from "../sys/run.ts";
+import type { BannerHud } from "./banner-hud.ts";
+import type { Combat } from "./combat.ts";
+import type { RoomBuilder } from "./room-builder.ts";
+import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
+import type { VersusFlow } from "./versus-flow.ts";
 
 export interface CheckpointSyncDeps {
   scene: Scene;

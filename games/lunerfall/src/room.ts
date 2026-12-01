@@ -1,9 +1,9 @@
 import type Phaser from "phaser";
 
-import { TILE } from "./config";
-import { biomePalette } from "./data/biomes";
-import type { BiomePalette } from "./data/biomes";
-import type { Grid } from "./sys/grid";
+import { TILE } from "./config.ts";
+import { biomePalette } from "./data/biomes.ts";
+import type { BiomePalette } from "./data/biomes.ts";
+import type { Grid } from "./sys/grid.ts";
 
 const FRAMES: [string, number, number, number, number][] = [
   ["t-dirt", 49, 58, TILE, TILE],

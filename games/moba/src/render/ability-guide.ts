@@ -1,9 +1,9 @@
-import { HERO_BY_ID } from "../data/heroes";
-import type { AbilityKey } from "../data/heroes";
-import type { MatchResult } from "../scenes/game-scene";
-import type { Unit } from "../sim/types";
-import { FONT } from "./font";
-import { abilityExplanation, experienceProgress } from "./hud-presentation";
+import { HERO_BY_ID } from "../data/heroes.ts";
+import type { AbilityKey } from "../data/heroes.ts";
+import type { MatchResult } from "../scenes/game-scene.ts";
+import type { Unit } from "../sim/types.ts";
+import { FONT } from "./font.ts";
+import { abilityExplanation, experienceProgress } from "./hud-presentation.ts";
 
 const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 

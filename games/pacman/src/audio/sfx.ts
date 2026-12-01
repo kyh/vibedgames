@@ -1,5 +1,5 @@
-import { music } from "./music";
-import { isSoundOn, rememberSound } from "./sound-pref";
+import { music } from "./music.ts";
+import { isSoundOn, rememberSound } from "./sound-pref.ts";
 
 const SAMPLE_RATE = 44_100;
 const PITCH_JITTER_BASE = 0.94;

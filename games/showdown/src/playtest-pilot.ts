@@ -1,14 +1,14 @@
 import type { ReflexInputs } from "@vibedgames/playtest";
 import * as THREE from "three";
 
-import { Bot } from "./ai/bot";
-import type { Point } from "./ai/bot";
-import { escapeGoal, fleeGoal, nearestBox, nearestCube } from "./ai/goals";
-import type { AttackDef } from "./config";
-import type { Brawler } from "./entities/brawler";
-import type { Game } from "./game";
-import { canHit, pickBestTarget } from "./playtest-sense";
-import { clamp, dist } from "./utils";
+import { Bot } from "./ai/bot.ts";
+import type { Point } from "./ai/bot.ts";
+import { escapeGoal, fleeGoal, nearestBox, nearestCube } from "./ai/goals.ts";
+import type { AttackDef } from "./config.ts";
+import type { Brawler } from "./entities/brawler.ts";
+import type { Game } from "./game.ts";
+import { canHit, pickBestTarget } from "./playtest-sense.ts";
+import { clamp, dist } from "./utils.ts";
 
 type Heading = readonly [number, number];
 

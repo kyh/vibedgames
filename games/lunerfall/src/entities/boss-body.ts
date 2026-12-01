@@ -1,9 +1,9 @@
-import { TILE } from "../config";
-import type { EnemyName } from "../data/animations";
-import { bossKind } from "../data/bosses";
-import type { BossKind } from "../data/bosses";
-import type { Grid } from "../sys/grid";
-import { rand } from "../sys/rng";
+import { TILE } from "../config.ts";
+import type { EnemyName } from "../data/animations.ts";
+import { bossKind } from "../data/bosses.ts";
+import type { BossKind } from "../data/bosses.ts";
+import type { Grid } from "../sys/grid.ts";
+import { rand } from "../sys/rng.ts";
 
 const GRAVITY = 1400;
 const FALL_CAP = 460;

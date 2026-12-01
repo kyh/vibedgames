@@ -1,6 +1,6 @@
-import { pointInRing } from "./parcel-plan";
-import type { ParcelPlan } from "./parcel-plan";
-import { roofVariantOf } from "./parcel-roofs";
+import { pointInRing } from "./parcel-plan.ts";
+import type { ParcelPlan } from "./parcel-plan.ts";
+import { roofVariantOf } from "./parcel-roofs.ts";
 
 const CELL = 32;
 

@@ -1,5 +1,5 @@
 // oxlint-disable-next-line max-classes-per-file -- one buffer family: the base and the two subclasses that add facade and sign attributes
-import { SIGN_COLUMNS, SIGN_CROP_END, SIGN_CROP_START, SIGN_ROWS } from "./parcel-signs";
+import { SIGN_COLUMNS, SIGN_CROP_END, SIGN_CROP_START, SIGN_ROWS } from "./parcel-signs.ts";
 
 const earClip = (ring: Float32Array, n: number) => {
   const tris: number[] = [];

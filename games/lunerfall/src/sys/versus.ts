@@ -1,4 +1,4 @@
-import type { NetVersus } from "../net/snapshot";
+import type { NetVersus } from "../net/snapshot.ts";
 
 export type VsSide = "host" | "guest";
 

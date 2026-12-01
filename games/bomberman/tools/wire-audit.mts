@@ -1,12 +1,12 @@
 import { applyPatch, diffState, FixedRate, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
-import { PickupClaims } from "../src/net/pickup-claims";
-import { createArena } from "../src/shared/arena";
-import { BASE_MOVE_MS, GRID_COLS, HOST_STEP_MS, PLAYER_BEAT_HZ } from "../src/shared/constants";
-import type { Cell, SharedState } from "../src/shared/constants";
-import { hostTick } from "../src/sim/host-sim";
-import { seededRandom } from "../src/util/seeded-random";
+import { PickupClaims } from "../src/net/pickup-claims.ts";
+import { createArena } from "../src/shared/arena.ts";
+import { BASE_MOVE_MS, GRID_COLS, HOST_STEP_MS, PLAYER_BEAT_HZ } from "../src/shared/constants.ts";
+import type { Cell, SharedState } from "../src/shared/constants.ts";
+import { hostTick } from "../src/sim/host-sim.ts";
+import { seededRandom } from "../src/util/seeded-random.ts";
 
 const ROUNDS = 12;
 const ROUND_CAP_MS = 90_000;

@@ -1,9 +1,9 @@
 import { controlGroups, sealPointerEvents } from "@repo/embed";
-import { CONTROLS } from "../controls";
-import { HERO_ORDER, HEROES } from "../data/heroes";
-import { isUnlocked, UNLOCK_COST, UPGRADES, upgradeLevel } from "../data/meta";
-import type { MetaState } from "../data/meta";
-import type { RunRecap } from "../data/run-recap";
+import { CONTROLS } from "../controls.ts";
+import { HERO_ORDER, HEROES } from "../data/heroes.ts";
+import { isUnlocked, UNLOCK_COST, UPGRADES, upgradeLevel } from "../data/meta.ts";
+import type { MetaState } from "../data/meta.ts";
+import type { RunRecap } from "../data/run-recap.ts";
 import "./hub.css";
 
 export type HubState = Readonly<{

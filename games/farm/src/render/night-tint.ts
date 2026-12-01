@@ -1,8 +1,8 @@
 import { Math as PhaserMath } from "phaser";
 
-import { DAY_START_MIN } from "../config";
-import { isWet } from "../systems/weather";
-import type { Weather } from "../systems/weather";
+import { DAY_START_MIN } from "../config.ts";
+import { isWet } from "../systems/weather.ts";
+import type { Weather } from "../systems/weather.ts";
 
 export interface NightTint {
   color: number;

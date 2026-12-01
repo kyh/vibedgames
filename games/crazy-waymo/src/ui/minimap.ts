@@ -1,7 +1,14 @@
-import { GRID_X, GRID_Z, WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants";
-import type { CityPlan } from "../world/grid";
-import type { SurfaceDeck } from "../world/city";
-import { districtAt } from "../world/sf-map";
+import {
+  GRID_X,
+  GRID_Z,
+  WORLD_H,
+  WORLD_HALF_X,
+  WORLD_HALF_Z,
+  WORLD_W,
+} from "../shared/constants.ts";
+import type { CityPlan } from "../world/grid.ts";
+import type { SurfaceDeck } from "../world/city.ts";
+import { districtAt } from "../world/sf-map.ts";
 
 export interface MinimapMarker {
   readonly x: number;

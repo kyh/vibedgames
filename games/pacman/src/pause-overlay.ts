@@ -1,9 +1,9 @@
 import { controlGroups, createPauseShell } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 
-import { toggleSound, unlockAudio } from "./audio/sfx";
-import { isSoundOn } from "./audio/sound-pref";
-import { CONTROLS } from "./controls";
+import { toggleSound, unlockAudio } from "./audio/sfx.ts";
+import { isSoundOn } from "./audio/sound-pref.ts";
+import { CONTROLS } from "./controls.ts";
 
 const METHOD_LABELS = {
   camera: "face cam",

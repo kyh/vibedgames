@@ -1,10 +1,10 @@
 import { RemoteClock } from "@vibedgames/multiplayer";
 
-import { STEP } from "../config";
-import type { BodyEdge, PlayerBody } from "../entities/player-body";
-import { encodeEdge } from "./snapshot";
-import type { NetEdge, NetInputs } from "./snapshot";
-import { advanceTick, frozenBits, isFrozen, isStomp, unpackInput } from "./uplink";
+import { STEP } from "../config.ts";
+import type { BodyEdge, PlayerBody } from "../entities/player-body.ts";
+import { encodeEdge } from "./snapshot.ts";
+import type { NetEdge, NetInputs } from "./snapshot.ts";
+import { advanceTick, frozenBits, isFrozen, isStomp, unpackInput } from "./uplink.ts";
 
 const TICK_MS = STEP * 1000;
 const DELAY_MS = 2 * TICK_MS;

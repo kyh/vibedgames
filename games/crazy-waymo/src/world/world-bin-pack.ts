@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
-import type { CityRestPayload } from "./city";
-import type { CityGenPayload } from "./gen-worker";
-import { isBinArray, isBinRecord, isTyped, typeTag } from "./world-bin";
-import type { BinTree, BufRef, PackedRest, Typed, WorldBinPayload } from "./world-bin";
-import { packIndex, qNor, qPos } from "./quantized-geometry";
+import type { CityRestPayload } from "./city.ts";
+import type { CityGenPayload } from "./gen-worker.ts";
+import { isBinArray, isBinRecord, isTyped, typeTag } from "./world-bin.ts";
+import type { BinTree, BufRef, PackedRest, Typed, WorldBinPayload } from "./world-bin.ts";
+import { packIndex, qNor, qPos } from "./quantized-geometry.ts";
 
 const strip: (value: BinTree, bufs: Typed[]) => BinTree = (value, bufs) => {
   if (isTyped(value)) {

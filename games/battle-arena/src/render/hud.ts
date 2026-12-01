@@ -1,21 +1,26 @@
 import { isOfflineRequested } from "@repo/embed";
-import { CHAMP_BY_ID, valAt } from "../data/champions";
-import { abilityIcon, champSigil, iconUrl, statusIcon } from "../data/icons";
-import { ITEMS, ITEM_BY_ID, MAX_ITEMS } from "../data/items";
-import { KILL_GOAL_FFA, LEVEL_CAP, XP_CURVE, respawnTime } from "../data/config";
-import { ARENA, HEX_R, OBSTACLES } from "../data/map";
-import { ALL_ABILITY_KEYS } from "../sim/types";
-import type { AbilityKey, Unit, World } from "../sim/types";
-import type { Fx } from "./fx";
-import { LOCAL_COLOR, teamColor } from "./palette";
-import type { View } from "./view";
-import { abilityReadiness, readablePlates } from "./hud-readability";
-import type { AbilityReadiness, PlateAnchor, PlateCandidate, ScreenBox } from "./hud-readability";
-import { coinObjective, deliveryObjective } from "./objective-state";
-import { HudNotices } from "./hud-notices";
-import { terrainHeight } from "../data/terrain";
+import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
+import { abilityIcon, champSigil, iconUrl, statusIcon } from "../data/icons.ts";
+import { ITEMS, ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
+import { KILL_GOAL_FFA, LEVEL_CAP, XP_CURVE, respawnTime } from "../data/config.ts";
+import { ARENA, HEX_R, OBSTACLES } from "../data/map.ts";
+import { ALL_ABILITY_KEYS } from "../sim/types.ts";
+import type { AbilityKey, Unit, World } from "../sim/types.ts";
+import type { Fx } from "./fx.ts";
+import { LOCAL_COLOR, teamColor } from "./palette.ts";
+import type { View } from "./view.ts";
+import { abilityReadiness, readablePlates } from "./hud-readability.ts";
+import type {
+  AbilityReadiness,
+  PlateAnchor,
+  PlateCandidate,
+  ScreenBox,
+} from "./hud-readability.ts";
+import { coinObjective, deliveryObjective } from "./objective-state.ts";
+import { HudNotices } from "./hud-notices.ts";
+import { terrainHeight } from "../data/terrain.ts";
 
-export { type ItemDef } from "../data/items";
+export { type ItemDef } from "../data/items.ts";
 
 const KEYCAP = {
   DASH: "⇧",

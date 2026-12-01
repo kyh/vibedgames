@@ -4,8 +4,8 @@ import {
   SHIELD_MOD_KINDS,
   SHIELD_MOD_SPECS,
   WEAPONS_SPECIAL,
-} from "../shared/constants";
-import type { ItemState } from "../shared/constants";
+} from "../shared/constants.ts";
+import type { ItemState } from "../shared/constants.ts";
 
 /** Colour plumbing: CSS colour strings ↔ 0xRRGGBB ints, plus the tint lookups for weapons and pickups. */
 

@@ -1,14 +1,14 @@
-import { abilityRankCap } from "../data/config";
-import type { DamageType } from "../data/config";
-import { HERO_BY_ID, valAt } from "../data/heroes";
-import type { AbilityDef, AbilityKey } from "../data/heroes";
-import { ITEM_BY_ID } from "../data/items";
-import { dealDamage, spawnAbilityProjectile } from "./combat";
-import { dist, dist2, pointSegDist } from "./math";
-import type { Vec2 } from "./math";
-import { addStatus, cleanseSlows, disabled, silenced, spellAmp } from "./stats";
-import type { GroundEffect, Unit, World } from "./types";
-import { nextId } from "./types";
+import { abilityRankCap } from "../data/config.ts";
+import type { DamageType } from "../data/config.ts";
+import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
+import { ITEM_BY_ID } from "../data/items.ts";
+import { dealDamage, spawnAbilityProjectile } from "./combat.ts";
+import { dist, dist2, pointSegDist } from "./math.ts";
+import type { Vec2 } from "./math.ts";
+import { addStatus, cleanseSlows, disabled, silenced, spellAmp } from "./stats.ts";
+import type { GroundEffect, Unit, World } from "./types.ts";
+import { nextId } from "./types.ts";
 
 const TICK = 0.5;
 

@@ -1,5 +1,5 @@
 import { parseJson } from "@vibedgames/multiplayer";
-import { readPreference } from "./data/preferences";
+import { readPreference } from "./data/preferences.ts";
 import {
   createTouchControls,
   isOfflineRequested,
@@ -15,21 +15,21 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 import * as THREE from "three";
-import { ModelLibrary } from "./render/models";
-import { View } from "./render/view";
-import { createPauseOverlay } from "./render/pause-overlay";
-import { Controls } from "./input/controls";
-import { TouchControls } from "./input/touch";
-import { GameScene, chosenChamp, chosenName } from "./scenes/game-scene";
-import type { SceneOpts } from "./scenes/game-scene";
-import { Menu } from "./scenes/menu-scene";
-import { MenuStage } from "./render/menu-stage";
-import { roomId } from "./net/protocol";
-import { DUNGEON_MODELS, MAP_STORAGE_KEY, parseMapData } from "./data/map-format";
-import { applyMapData } from "./data/map";
-import { setDecorOverride } from "./data/decor";
-import { buildPlaytestManifest } from "./playtest/manifest";
-import type { BattleDiagnostics } from "./playtest/manifest";
+import { ModelLibrary } from "./render/models.ts";
+import { View } from "./render/view.ts";
+import { createPauseOverlay } from "./render/pause-overlay.ts";
+import { Controls } from "./input/controls.ts";
+import { TouchControls } from "./input/touch.ts";
+import { GameScene, chosenChamp, chosenName } from "./scenes/game-scene.ts";
+import type { SceneOpts } from "./scenes/game-scene.ts";
+import { Menu } from "./scenes/menu-scene.ts";
+import { MenuStage } from "./render/menu-stage.ts";
+import { roomId } from "./net/protocol.ts";
+import { DUNGEON_MODELS, MAP_STORAGE_KEY, parseMapData } from "./data/map-format.ts";
+import { applyMapData } from "./data/map.ts";
+import { setDecorOverride } from "./data/decor.ts";
+import { buildPlaytestManifest } from "./playtest/manifest.ts";
+import type { BattleDiagnostics } from "./playtest/manifest.ts";
 
 const MENU_DIAGNOSTICS = {
   audio: null,
@@ -287,7 +287,7 @@ const main = async () => {
   showLoading(false);
 
   if (params.has("trailer")) {
-    const { runBattleArenaTrailer } = await import("./trailer/trailer-director");
+    const { runBattleArenaTrailer } = await import("./trailer/trailer-director.ts");
 
     if (import.meta.env.DEV) {
       Object.assign(window, { __view: view });
@@ -302,7 +302,7 @@ const main = async () => {
   }
 
   if (params.has("editor")) {
-    const { EditorScene } = await import("./scenes/editor-scene");
+    const { EditorScene } = await import("./scenes/editor-scene.ts");
     const editor = new EditorScene(view, lib);
     await editor.init();
 
@@ -323,7 +323,7 @@ const main = async () => {
   }
 
   if (params.has("viewer")) {
-    const { ViewerScene } = await import("./scenes/viewer-scene");
+    const { ViewerScene } = await import("./scenes/viewer-scene.ts");
     const viewer = new ViewerScene(view, lib);
     viewer.init();
 

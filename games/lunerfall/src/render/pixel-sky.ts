@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { Textures } from "phaser";
 
-import { biomePalette } from "../data/biomes";
-import type { BiomePalette } from "../data/biomes";
+import { biomePalette } from "../data/biomes.ts";
+import type { BiomePalette } from "../data/biomes.ts";
 
 const KEY = "luner-pixel-sky";
 

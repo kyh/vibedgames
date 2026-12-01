@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import type { CloudQuality } from "../render/quality";
-import { WORLD_H, WORLD_HALF_X, WORLD_W } from "../shared/constants";
-import { CloudLayer } from "./cloud-layer";
+import type { CloudQuality } from "../render/quality.ts";
+import { WORLD_H, WORLD_HALF_X, WORLD_W } from "../shared/constants.ts";
+import { CloudLayer } from "./cloud-layer.ts";
 
 const HIGH_COUNT = 64;
 const FOG_COUNT = 26;
