@@ -78,7 +78,7 @@ import { chromium } from "playwright";
 
 const [url, frames, dir] = process.argv.slice(2);
 mkdirSync(dir, { recursive: true });
-for (const f of readdirSync(dir)) if (/^\d{6}\.png$/.test(f)) rmSync(`${dir}/${f}`); // drop the last take's frames only
+for (const f of readdirSync(dir)) if (/^\d{6}\.(png|jpg)$/.test(f)) rmSync(`${dir}/${f}`); // drop the last take's frames only
 const browser = await chromium.launch({ args: ["--use-angle=gl"] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 await page.goto(`${url}?capture=1&seed=7`);
