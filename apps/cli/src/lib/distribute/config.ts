@@ -6,12 +6,12 @@ import { SLUG_RE, findProjectRoot, projectConfigPath } from "../config-file.js";
 import { isJsonNumber, isJsonObject, isJsonString } from "../types.js";
 import type { JsonObject, JsonValue } from "../types.js";
 
-export const ORIENTATIONS = ["any", "portrait", "landscape"] as const;
+const ORIENTATIONS = ["any", "portrait", "landscape"] as const;
 
 export type Orientation = (typeof ORIENTATIONS)[number];
 
 /** Why the app asks for a device, in the words the OS shows the player. */
-export interface DevicePermissions {
+interface DevicePermissions {
   camera?: string;
   microphone?: string;
 }

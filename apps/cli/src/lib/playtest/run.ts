@@ -39,15 +39,13 @@ export const THRESHOLDS = {
   wedgedRun: 5,
 };
 
-/** The input-alive gate for this scheme, in the game's own `player` units. */
-export const displacementGate = (controls: Controls) =>
+const displacementGate = (controls: Controls) =>
   controls.minDisplacement ?? THRESHOLDS.displacement;
 
 const motionEpsilon = (controls: Controls) =>
   displacementGate(controls) * THRESHOLDS.motionEpsilonRatio;
 
-/** A yes/no answer at or above this probability is acted on. */
-export const ACTION_THRESHOLD = 0.5;
+const ACTION_THRESHOLD = 0.5;
 const TRAIL_LENGTH = 6;
 const FINAL_HOLD_MS = 250;
 const DECISION_RETRIES = 2;
@@ -460,11 +458,6 @@ export const buildReport = (opts: RunOptions, input: ReportInputs) => {
 };
 
 export type Report = ReturnType<typeof buildReport>;
-
-export interface Verdict {
-  failures: string[];
-  warnings: string[];
-}
 
 /** Failures fail the run; warnings are findings a reader should weigh. */
 export const verdict = (report: Report, opts: RunOptions) => {

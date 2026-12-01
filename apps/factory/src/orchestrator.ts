@@ -144,13 +144,7 @@ const RATE_LIMIT_RE =
 const RATE_LIMIT_FALLBACK_MS = 15 * 60_000;
 const RATE_LIMIT_SLACK_MS = 2 * 60_000;
 
-/**
- * How long to stand down for a rate/usage-limit failure — or null when the
- * failure isn't one. Limit messages often name their reset time ("You've hit
- * your session limit · resets 7:40am (America/Los_Angeles)"); when parseable,
- * sleep straight through to it instead of probing every few minutes.
- */
-export const rateLimitDelayMs = (message: string) => {
+const rateLimitDelayMs = (message: string) => {
   if (!RATE_LIMIT_RE.test(message)) {
     return null;
   }

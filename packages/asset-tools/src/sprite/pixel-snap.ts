@@ -160,8 +160,7 @@ const updateCenters = (image: Bitmap, opaque: number[], labels: Int32Array, cent
   return moved;
 };
 
-/** K-means over the opaque pixels; returns a palette-quantized copy. */
-export const quantize = (image: Bitmap, config: SnapConfig) => {
+const quantize = (image: Bitmap, config: SnapConfig) => {
   const opaque: number[] = [];
 
   for (let i = 0; i < image.data.length; i += 4) {
@@ -210,13 +209,7 @@ export const quantize = (image: Bitmap, config: SnapConfig) => {
   return out;
 };
 
-export interface AxisProfiles {
-  columns: Float64Array;
-  rows: Float64Array;
-}
-
-/** Per-column and per-row edge-gradient sums; transparent pixels weigh zero. */
-export const computeProfiles = (image: Bitmap) => {
+const computeProfiles = (image: Bitmap) => {
   const { width: w, height: h } = image;
 
   if (w < 3 || h < 3) {
@@ -273,8 +266,7 @@ const medianOf = (values: number[]) => {
   return sorted.length % 2 === 1 ? upper : ((sorted[mid - 1] ?? 0) + upper) / 2;
 };
 
-/** Median spacing between gradient peaks — the estimated cell pitch. */
-export const estimateStepSize = (profile: Float64Array, config: SnapConfig) => {
+const estimateStepSize = (profile: Float64Array, config: SnapConfig) => {
   if (profile.length === 0) {
     return null;
   }
@@ -326,7 +318,7 @@ export const estimateStepSize = (profile: Float64Array, config: SnapConfig) => {
   return medianOf(diffs);
 };
 
-export const resolveStepSizes: (
+const resolveStepSizes: (
   sx: number | null,
   sy: number | null,
   width: number,
@@ -360,13 +352,7 @@ export const resolveStepSizes: (
   return [fallback, fallback];
 };
 
-/** Place cuts one pitch apart, snapping each to a nearby gradient peak. */
-export const walk = (
-  profile: Float64Array,
-  stepSize: number,
-  limit: number,
-  config: SnapConfig,
-) => {
+const walk = (profile: Float64Array, stepSize: number, limit: number, config: SnapConfig) => {
   if (profile.length === 0) {
     throw new Error("Empty profile");
   }
@@ -416,7 +402,7 @@ export const walk = (
   return cuts;
 };
 
-export const sanitizeCuts = (cuts: number[], limit: number) => {
+const sanitizeCuts = (cuts: number[], limit: number) => {
   const seen = [...new Set(cuts.filter((c) => c >= 0 && c <= limit))].toSorted((a, b) => a - b);
 
   if (seen.length === 0 || seen[0] !== 0) {
@@ -481,8 +467,7 @@ const majorityColor = (image: Bitmap, x0: number, x1: number, y0: number, y1: nu
   return best ? best.rgba : null;
 };
 
-/** One output pixel per cell, taking the most common opaque colour. */
-export const resample = (image: Bitmap, colCuts: number[], rowCuts: number[]) => {
+const resample = (image: Bitmap, colCuts: number[], rowCuts: number[]) => {
   const out = Bitmap.create(colCuts.length - 1, rowCuts.length - 1);
 
   for (let j = 0; j < out.height; j += 1) {
@@ -554,7 +539,7 @@ export const snapWarning = (input: Bitmap, output: Bitmap, config: SnapConfig) =
   return null;
 };
 
-export interface SheetSnapInfo {
+interface SheetSnapInfo {
   inputDims: [number, number];
   inputFrameDims: [number, number];
   targetFrameDims: [number, number];

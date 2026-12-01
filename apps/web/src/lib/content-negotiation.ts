@@ -20,8 +20,7 @@
 export const HTML = "text/html";
 export const MARKDOWN = "text/markdown";
 
-/** What a negotiated page can produce, in server-preference order. */
-export const PAGE_TYPES = [HTML, MARKDOWN] as const;
+const PAGE_TYPES = [HTML, MARKDOWN] as const;
 
 export const VARY = "Accept, Accept-Encoding";
 

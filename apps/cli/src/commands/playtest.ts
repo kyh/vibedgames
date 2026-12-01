@@ -42,8 +42,7 @@ export interface Binary {
   version: string;
 }
 
-/** The agent-browser binary to use. VG_AGENT_BROWSER_BIN overrides (dev). */
-export const resolveBinary = () => {
+const resolveBinary = () => {
   const override = process.env.VG_AGENT_BROWSER_BIN;
 
   if (override !== undefined && override !== "") {
@@ -64,13 +63,7 @@ const installGlobal = () => {
   return res.status === 0 && !res.error ? resolveBinary() : null;
 };
 
-/**
- * Install agent-browser globally, then provision its browser. Upstream ships
- * these as two steps (`npm i -g` puts the Rust binary in place; `install`
- * fetches Chrome for Testing and reuses an existing Chrome/Brave/Playwright
- * install when it finds one), so a first run pays for both.
- */
-export const bootstrap = () => {
+const bootstrap = () => {
   consola.start(`Installing the playtest browser (${PKG})…`);
   const resolved = installGlobal();
 
@@ -115,17 +108,7 @@ const touchStamp = (stamp: string) => {
   }
 };
 
-/**
- * Bring an agent-browser older than the minimum up to it.
- *
- * The floor exists because agent-browser is pre-1.0: the playtest skill teaches
- * a command surface, and the bot script depends on response shapes, both of
- * which a minor bump can move. Installing the spec only on first use would
- * leave an older global install — already on PATH from some earlier project —
- * driving every run, which is how a documented contract silently stops holding.
- */
-
-export const ensureMinimum = (resolved: Binary) => {
+const ensureMinimum = (resolved: Binary) => {
   if (meetsMinimum(resolved.version)) {
     return resolved;
   }
@@ -338,6 +321,12 @@ export const projectSessionId = () => {
  * when older. Bootstrap covers `install` too: on a fresh machine that's the
  * most natural first command, and re-running the provision step it just did
  * is harmless.
+ *
+ * The floor exists because agent-browser is pre-1.0: the playtest skill teaches
+ * a command surface, and the bot script depends on response shapes, both of
+ * which a minor bump can move. Installing the spec only on first use would
+ * leave an older global install — already on PATH from some earlier project —
+ * driving every run, which is how a documented contract silently stops holding.
  */
 export const ensureAgentBrowser = () => {
   const resolved = resolveBinary();

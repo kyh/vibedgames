@@ -6,10 +6,12 @@ import { handleRpcRequest } from "@/lib/orpc-handler";
 const handler = async (req: Request) =>
   await handleRpcRequest(req, await createRpcContext(req.headers));
 
+const postOnly = () => new Response(null, { headers: { allow: "POST" }, status: 405 });
+
 export const Route = createFileRoute("/api/orpc/$")({
   server: {
     handlers: {
-      GET: async ({ request }) => await handler(request),
+      ANY: postOnly,
       POST: async ({ request }) => await handler(request),
     },
   },

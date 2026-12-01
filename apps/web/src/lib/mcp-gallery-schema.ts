@@ -15,7 +15,7 @@ export const browseInput = z.object({
   tag: z.enum(GAME_TAGS).optional().describe("Only games with this tag"),
 });
 
-export const galleryGame = z.object({
+const galleryGame = z.object({
   coverUrl: z.url().describe("Landscape cover image"),
   description: z.string(),
   name: z.string(),

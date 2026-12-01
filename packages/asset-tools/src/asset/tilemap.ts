@@ -38,8 +38,7 @@ export const MANIFEST_JSON_CANDIDATES = [
   "assets/asset_index.json",
 ];
 
-/** A tileset entry that passed sanitizing: definitely has a string `path`. */
-export interface TilesetEntry {
+interface TilesetEntry {
   [key: string]: JsonValue;
   path: string;
 }

@@ -38,8 +38,7 @@ export const MAX_MESSAGE_BYTES = 1_048_576;
  */
 export const MAX_STATE_DEPTH = 32;
 
-/** Whether `value` is plain JSON: what `JSON.parse` can hand back. */
-export const isJsonValue = (value: unknown): value is JsonValue => {
+const isJsonValue = (value: unknown): value is JsonValue => {
   if (value === null || Number.isFinite(value)) {
     return true;
   }
