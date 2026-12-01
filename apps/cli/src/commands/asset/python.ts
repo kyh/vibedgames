@@ -12,7 +12,7 @@ import { ASSETS_DIR, PACKAGE_ROOT } from "../../lib/package-root.ts";
 
 const RESERVED = new Set(["dev", "lib", "proc", "sys"]);
 
-const UMASK = 0o022;
+const UMASK = process.umask();
 
 const exitCode = z.int().catch(1);
 
@@ -235,5 +235,5 @@ export const pythonScript = (file: string) => async (argv: readonly string[]) =>
   const uv = choosePython();
   const native = uv === null ? null : runNative(uv, script, argv);
 
-  process.exit(native ?? (await runBundled(script, argv)));
+  process.exitCode = native ?? (await runBundled(script, argv));
 };
