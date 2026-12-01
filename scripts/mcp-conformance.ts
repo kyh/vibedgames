@@ -42,9 +42,21 @@ const parseReport = (stdout: string) => {
 
 const runningGroups = new Set<number>();
 
+const goneGroup = z.object({ code: z.literal("ESRCH") });
+
+const killGroup = (pid: number) => {
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch (error) {
+    if (!goneGroup.safeParse(error).success) {
+      throw error;
+    }
+  }
+};
+
 const stopGroups = () => {
   for (const pid of runningGroups) {
-    process.kill(-pid, "SIGKILL");
+    killGroup(pid);
   }
 
   runningGroups.clear();
