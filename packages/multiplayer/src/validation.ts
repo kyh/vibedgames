@@ -1,4 +1,4 @@
-import type { JsonRecord, JsonValue } from "./types.js";
+import type { JsonRecord, JsonValue } from "./types.ts";
 
 /**
  * Minimal vendored Standard Schema v1 interface (the spec is designed to be

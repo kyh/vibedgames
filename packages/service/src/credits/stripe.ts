@@ -1,9 +1,9 @@
 import type { Db } from "@repo/db/drizzle-client";
 import { z } from "zod";
 
-import type { BillingConfig } from "../orpc";
+import type { BillingConfig } from "../orpc.ts";
 
-import { creditPurchase, MICRO_PER_USD } from "./credit-ledger";
+import { creditPurchase, MICRO_PER_USD } from "./credit-ledger.ts";
 
 const DEFAULT_STRIPE_API = "https://api.stripe.com";
 

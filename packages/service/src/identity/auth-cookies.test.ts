@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
-import { startD1 } from "../d1.test-utils";
+import { startD1 } from "../d1.test-utils.ts";
 
-import { createAuth } from "./auth";
+import { createAuth } from "./auth.ts";
 
 const d1 = await startD1();
 

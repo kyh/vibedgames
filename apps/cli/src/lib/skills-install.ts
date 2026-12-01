@@ -19,8 +19,8 @@ import path from "node:path";
 
 import { extract as tarExtract } from "tar";
 
-import { isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import { isJsonObject, isJsonString } from "./types.ts";
+import type { JsonValue } from "./types.ts";
 
 const SKILLS_REPO = "kyh/vibedgames-plugins";
 const SKILLS_TARBALL = `https://codeload.github.com/${SKILLS_REPO}/tar.gz/refs/heads/main`;

@@ -1,7 +1,7 @@
 import path from "node:path";
 
-import { Bitmap } from "../image/raster.js";
-import { loadFrames } from "./frames.js";
+import { Bitmap } from "../image/raster.ts";
+import { loadFrames } from "./frames.ts";
 
 /**
  * Pack loose runtime frames into one engine-loadable spritesheet plus a

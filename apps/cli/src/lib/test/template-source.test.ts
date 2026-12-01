@@ -8,8 +8,8 @@ import { setupServer } from "msw/node";
 
 import { create as tarCreate } from "tar";
 
-import { fetchTemplate, parseTemplateSpec, templateTarballUrl } from "../template-source.js";
-import { makeCleanups, makeTmpDir } from "../../../test/_helpers.js";
+import { fetchTemplate, parseTemplateSpec, templateTarballUrl } from "../template-source.ts";
+import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

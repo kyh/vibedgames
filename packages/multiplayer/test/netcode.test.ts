@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { FixedRate } from "../src/fixed-rate.js";
-import { Interpolator, lerp, lerpAngle } from "../src/interpolation.js";
-import { netStats } from "../src/net-stats.js";
-import { Reconciler } from "../src/prediction.js";
-import { RemoteClock } from "../src/remote-clock.js";
-import { ServerClock } from "../src/server-clock.js";
+import { FixedRate } from "../src/fixed-rate.ts";
+import { Interpolator, lerp, lerpAngle } from "../src/interpolation.ts";
+import { netStats } from "../src/net-stats.ts";
+import { Reconciler } from "../src/prediction.ts";
+import { RemoteClock } from "../src/remote-clock.ts";
+import { ServerClock } from "../src/server-clock.ts";
 
 interface Pose {
   x: number;

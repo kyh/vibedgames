@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { isJsonObject, isJsonString, parseJsonText } from "./json.js";
-import type { JsonObject, JsonValue } from "./json.js";
-import { parseLua } from "./lua.js";
-import type { LuaValue } from "./lua.js";
-import { compareStrings, prettyPath, walkFiles } from "./paths.js";
+import { isJsonObject, isJsonString, parseJsonText } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
+import { parseLua } from "./lua.ts";
+import type { LuaValue } from "./lua.ts";
+import { compareStrings, prettyPath, walkFiles } from "./paths.ts";
 
 /** Manifest filenames looked for when `--manifest` is omitted. */
 export const MANIFEST_CANDIDATES = [

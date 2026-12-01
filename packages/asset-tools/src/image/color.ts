@@ -1,4 +1,4 @@
-import type { RGB, RGBA } from "./raster.js";
+import type { RGB, RGBA } from "./raster.ts";
 
 const NAMED = {
   aqua: [0, 255, 255],

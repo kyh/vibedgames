@@ -6,13 +6,13 @@ import { creditEntry, generation } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call } from "@orpc/server";
 
-import { createAuth } from "../identity/auth";
-import { MICRO_PER_USD } from "../credits/credit-ledger";
-import type { ORPCContext } from "../orpc";
-import { startD1 } from "../d1.test-utils";
-import { startUpstream } from "../upstream.test-utils";
-import type { UpstreamReply } from "../upstream.test-utils";
-import { forward, generateRouter } from "./generate-router";
+import { createAuth } from "../identity/auth.ts";
+import { MICRO_PER_USD } from "../credits/credit-ledger.ts";
+import type { ORPCContext } from "../orpc.ts";
+import { startD1 } from "../d1.test-utils.ts";
+import { startUpstream } from "../upstream.test-utils.ts";
+import type { UpstreamReply } from "../upstream.test-utils.ts";
+import { forward, generateRouter } from "./generate-router.ts";
 
 const d1 = await startD1();
 

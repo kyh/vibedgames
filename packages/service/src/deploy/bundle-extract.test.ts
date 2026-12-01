@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import type { BundleFile } from "./bundle-extract";
-import { forEachBundleFile } from "./bundle-extract";
-import { sourceArchive } from "./source-archive";
+import type { BundleFile } from "./bundle-extract.ts";
+import { forEachBundleFile } from "./bundle-extract.ts";
+import { sourceArchive } from "./source-archive.ts";
 
 const encoder = new TextEncoder();
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);

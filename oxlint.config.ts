@@ -95,7 +95,12 @@ export default defineConfig({
       rules: { "no-restricted-imports": ["error", { patterns: [noDatabase, noService, noNode] }] },
     },
     {
-      files: ["scripts/**", "packages/{contract,db}/**"],
+      files: [
+        "scripts/**",
+        "apps/cli/{src,test,scripts}/**",
+        "apps/{games,party}/**",
+        "packages/{asset-tools,contract,db,embed,evals,gamepad,multiplayer,playtest,service,smoke}/**",
+      ],
       rules: {
         "import/extensions": ["error", "always", { checkTypeImports: true, ignorePackages: true }],
       },

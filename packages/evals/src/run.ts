@@ -2,12 +2,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs, styleText } from "node:util";
 
-import { CASES } from "./cases.js";
-import type { EvalCase } from "./cases.js";
-import { HOSTS } from "./hosts.js";
-import type { HostName, HostRun, Mode } from "./hosts.js";
-import { startMockMcp } from "./mock-mcp.js";
-import { createWorkspace, ensureCli } from "./workspace.js";
+import { CASES } from "./cases.ts";
+import type { EvalCase } from "./cases.ts";
+import { HOSTS } from "./hosts.ts";
+import type { HostName, HostRun, Mode } from "./hosts.ts";
+import { startMockMcp } from "./mock-mcp.ts";
+import { createWorkspace, ensureCli } from "./workspace.ts";
 
 const USAGE = `Usage: pnpm eval [options]
 

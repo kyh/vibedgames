@@ -7,9 +7,9 @@ import { consola } from "consola";
 import spawn from "cross-spawn";
 import { gameOrigin } from "@repo/contract/deploy/game-origin";
 
-import { getBaseUrl, getConfigDir } from "../lib/config.js";
-import { isNewerVersion } from "../lib/update.js";
-import { SLUG_RE, findProjectRoot, readProjectConfig } from "../lib/config-file.js";
+import { getBaseUrl, getConfigDir } from "../lib/config.ts";
+import { isNewerVersion } from "../lib/update.ts";
+import { SLUG_RE, findProjectRoot, readProjectConfig } from "../lib/config-file.ts";
 
 const PKG = "agent-browser";
 const MIN_VERSION = "0.34.0";

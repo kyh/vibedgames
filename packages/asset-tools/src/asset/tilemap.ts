@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { drawDigits, drawLine, fillRect, strokeRect } from "../image/draw.js";
-import { Bitmap, readImageSize } from "../image/raster.js";
-import type { RGBA } from "../image/raster.js";
-import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "./json.js";
-import type { JsonObject, JsonValue } from "./json.js";
+import { drawDigits, drawLine, fillRect, strokeRect } from "../image/draw.ts";
+import { Bitmap, readImageSize } from "../image/raster.ts";
+import type { RGBA } from "../image/raster.ts";
+import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
 
 /**
  * Headless tileset and tilemap exports, ported from the export half of

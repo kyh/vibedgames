@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { screenSpacePosition, screenSpaceTransform } from "../src/screen-space.js";
-import type { CameraView, ScreenSpaceTransform } from "../src/screen-space.js";
+import { screenSpacePosition, screenSpaceTransform } from "../src/screen-space.ts";
+import type { CameraView, ScreenSpaceTransform } from "../src/screen-space.ts";
 
 const throughCamera: (view: CameraView, x: number, y: number) => [number, number] = (
   view,

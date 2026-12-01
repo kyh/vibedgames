@@ -1,8 +1,8 @@
 import path from "node:path";
 
-import { Bitmap } from "../image/raster.js";
-import { roundHalfToEven } from "../pymath.js";
-import { loadFrames, median } from "./frames.js";
+import { Bitmap } from "../image/raster.ts";
+import { roundHalfToEven } from "../pymath.ts";
+import { loadFrames, median } from "./frames.ts";
 
 /**
  * Put every frame of one action on a shared runtime canvas.

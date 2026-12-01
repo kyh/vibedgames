@@ -1,8 +1,8 @@
 import { PartySocket } from "partysocket";
 
-import type { JsonValue } from "./types.js";
-import { LOBBY_PARTY } from "./types.js";
-import { parseJson } from "./validation.js";
+import type { JsonValue } from "./types.ts";
+import { LOBBY_PARTY } from "./types.ts";
+import { parseJson } from "./validation.ts";
 
 /** Where a lobby lives: the party server's host, and the lobby's name. */
 export interface LobbyOptions {

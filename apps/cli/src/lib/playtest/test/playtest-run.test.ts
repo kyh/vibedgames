@@ -4,14 +4,14 @@ import path from "node:path";
 import { afterEach, test } from "node:test";
 import { Script } from "node:vm";
 
-import { makeCleanups, makeTmpDir } from "../../../../test/_helpers.js";
-import type { Window } from "../browser.js";
-import type { RunOptions, RunResult } from "../run.js";
-import type { JsonValue } from "../../types.js";
-import { isJsonString } from "../../types.js";
-import { PRESETS, parseControls, readControlsArg } from "../controls.js";
-import { HarnessError } from "../errors.js";
-import { keyFields, keyInitsFor, keyTable } from "../keys.js";
+import { makeCleanups, makeTmpDir } from "../../../../test/_helpers.ts";
+import type { Window } from "../browser.ts";
+import type { RunOptions, RunResult } from "../run.ts";
+import type { JsonValue } from "../../types.ts";
+import { isJsonString } from "../../types.ts";
+import { PRESETS, parseControls, readControlsArg } from "../controls.ts";
+import { HarnessError } from "../errors.ts";
+import { keyFields, keyInitsFor, keyTable } from "../keys.ts";
 import {
   THRESHOLDS,
   agentConfig,
@@ -19,7 +19,7 @@ import {
   buildReport,
   resultFromAgent,
   verdict,
-} from "../run.js";
+} from "../run.ts";
 
 const { cleanups, drain } = makeCleanups();
 

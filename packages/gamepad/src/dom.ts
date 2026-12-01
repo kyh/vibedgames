@@ -1,6 +1,6 @@
-import { VirtualGamepad } from "./core.js";
-import { preShow, safeAreaInset } from "./safe-area.js";
-import type { StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.js";
+import { VirtualGamepad } from "./core.ts";
+import { preShow, safeAreaInset } from "./safe-area.ts";
+import type { StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.ts";
 
 export interface DomGamepadRenderOptions {
   /** z-index of the overlay container (default 40 — above the canvas, below
@@ -313,13 +313,13 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
   };
 };
 
-export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.js";
+export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.ts";
 
-export { PhysicalGamepad, isPadConnected } from "./physical.js";
+export { PhysicalGamepad, isPadConnected } from "./physical.ts";
 
-export { safeAreaInset } from "./safe-area.js";
+export { safeAreaInset } from "./safe-area.ts";
 
-export type { PadButton, PhysicalGamepadOptions } from "./physical.js";
+export type { PadButton, PhysicalGamepadOptions } from "./physical.ts";
 
 export type {
   ButtonLayout,
@@ -334,4 +334,4 @@ export type {
   VirtualGamepadOptions,
   Viewport,
   VisibilityPolicy,
-} from "./types.js";
+} from "./types.ts";

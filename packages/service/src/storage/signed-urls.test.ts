@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { signDownloadUrl, signUploadUrl, verifyDownloadUrl, verifyUploadUrl } from "./signed-urls";
+import {
+  signDownloadUrl,
+  signUploadUrl,
+  verifyDownloadUrl,
+  verifyUploadUrl,
+} from "./signed-urls.ts";
 
 const signing = { baseUrl: "https://vibedgames.com", secret: "test-secret" };
 

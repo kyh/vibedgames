@@ -1,5 +1,5 @@
-import type { JsonRecord, JsonValue, PatchOp, PatchSegment } from "./types.js";
-import { FORBIDDEN_KEYS, findNestingIssue, MAX_STATE_DEPTH } from "./validation.js";
+import type { JsonRecord, JsonValue, PatchOp, PatchSegment } from "./types.ts";
+import { FORBIDDEN_KEYS, findNestingIssue, MAX_STATE_DEPTH } from "./validation.ts";
 
 type Container = JsonRecord | JsonValue[];
 

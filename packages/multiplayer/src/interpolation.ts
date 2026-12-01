@@ -1,6 +1,6 @@
-import { countFrame, countUpdate } from "./net-stats.js";
-import { RemoteClock } from "./remote-clock.js";
-import type { SenderClock } from "./remote-clock.js";
+import { countFrame, countUpdate } from "./net-stats.ts";
+import { RemoteClock } from "./remote-clock.ts";
+import type { SenderClock } from "./remote-clock.ts";
 
 const now = () => performance.now();
 

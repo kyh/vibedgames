@@ -2,9 +2,9 @@ import { parseJson } from "@repo/contract/json";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { getConfigDir } from "./config.js";
-import { isJsonObject, isJsonString } from "./types.js";
-import type { JsonObject, JsonValue } from "./types.js";
+import { getConfigDir } from "./config.ts";
+import { isJsonObject, isJsonString } from "./types.ts";
+import type { JsonObject, JsonValue } from "./types.ts";
 
 /**
  * Persistent CLI preferences, written by `vg config set` to `config.json` in

@@ -1,4 +1,4 @@
-import { Bitmap } from "../image/raster.js";
+import { Bitmap } from "../image/raster.ts";
 
 /**
  * Recover the underlying low-resolution pixel-art grid from an upscaled or

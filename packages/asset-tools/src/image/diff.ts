@@ -1,4 +1,4 @@
-import { Bitmap } from "./raster.js";
+import { Bitmap } from "./raster.ts";
 
 /**
  * Absolute per-channel difference between two images, plus the overall RMS —

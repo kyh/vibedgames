@@ -6,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { repeatWhile } from "@repo/contract/run-in-order";
 import { Miniflare } from "miniflare";
 
-import { assetCacheKey } from "../src/cache-key";
+import { assetCacheKey } from "../src/cache-key.ts";
 
 const HERE = import.meta.dirname;
 const ROOT = path.join(HERE, "..");

@@ -1,4 +1,4 @@
-import type { Bitmap, RGBA } from "./raster.js";
+import type { Bitmap, RGBA } from "./raster.ts";
 
 const put = (target: Bitmap, x: number, y: number, ink: RGBA) => {
   if (!target.contains(x, y)) {

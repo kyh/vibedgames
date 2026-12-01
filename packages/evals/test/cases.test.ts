@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { CASES } from "../src/cases.js";
-import type { Trace } from "../src/cases.js";
-import { createWorkspace } from "../src/workspace.js";
+import { CASES } from "../src/cases.ts";
+import type { Trace } from "../src/cases.ts";
+import { createWorkspace } from "../src/workspace.ts";
 
 const project = mkdtempSync(path.join(tmpdir(), "vg-eval-test-"));
 

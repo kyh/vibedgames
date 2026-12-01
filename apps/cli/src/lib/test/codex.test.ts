@@ -12,9 +12,9 @@ import {
   renderLocalTarget,
   chooseProvider,
   parseProvider,
-} from "../codex.js";
-import { saveSetting } from "../settings.js";
-import { makeCleanups, makeTmpDir, stubEnv } from "../../../test/_helpers.js";
+} from "../codex.ts";
+import { saveSetting } from "../settings.ts";
+import { makeCleanups, makeTmpDir, stubEnv } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

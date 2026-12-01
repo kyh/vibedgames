@@ -2,9 +2,9 @@ import type { JsonValue } from "@repo/contract/json";
 import { decideInput } from "@repo/contract/playtest/playtest-schema";
 import { COMMON_ERROR_STATUS_MAP, ORPCError } from "@orpc/server";
 
-import type { DecisionProviderConfig } from "../orpc";
-import { forwardDecision } from "./playtest-router";
-import { verifyPlaytestToken } from "./session-token";
+import type { DecisionProviderConfig } from "../orpc.ts";
+import { forwardDecision } from "./playtest-router.ts";
+import { verifyPlaytestToken } from "./session-token.ts";
 
 const MAX_BODY_BYTES = 256 * 1024;
 

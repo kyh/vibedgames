@@ -1,11 +1,11 @@
 import { parseJson } from "@repo/contract/json";
 import { readFileSync } from "node:fs";
 
-import type { JsonObject, JsonValue } from "../types.js";
-import { isJsonObject, isJsonString } from "../types.js";
-import { HarnessError } from "./errors.js";
-import type { Pointer } from "./keys.js";
-import { keyFields } from "./keys.js";
+import type { JsonObject, JsonValue } from "../types.ts";
+import { isJsonObject, isJsonString } from "../types.ts";
+import { HarnessError } from "./errors.ts";
+import type { Pointer } from "./keys.ts";
+import { keyFields } from "./keys.ts";
 
 export interface MoveOption {
   description: string;

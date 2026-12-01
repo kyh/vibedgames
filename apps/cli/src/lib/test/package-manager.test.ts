@@ -5,7 +5,7 @@ import {
   detectPackageManager,
   globalInstallArgs,
   globalInstallCommand,
-} from "../package-manager.js";
+} from "../package-manager.ts";
 
 const clean: NodeJS.ProcessEnv = {};
 

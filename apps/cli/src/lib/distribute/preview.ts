@@ -6,8 +6,8 @@ import { unzipSync } from "fflate";
 
 import { contentTypeForPath } from "@repo/contract/deploy/content-types";
 
-import type { Portal } from "./portals.js";
-import { YTGAME_STUB } from "./ytgame-stub.js";
+import type { Portal } from "./portals.ts";
+import { YTGAME_STUB } from "./ytgame-stub.ts";
 
 /**
  * A zip served the way a portal serves it: unpacked under a folder, framed by

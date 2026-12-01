@@ -6,9 +6,9 @@ import type {
   MultiplayerOptions,
   RoomInfo,
   SendEventOptions,
-} from "./types.js";
-import { MultiplayerClient } from "./client.js";
-import type { MultiplayerSnapshot } from "./client.js";
+} from "./types.ts";
+import { MultiplayerClient } from "./client.ts";
+import type { MultiplayerSnapshot } from "./client.ts";
 
 /** Functional-updater forms accepted by `updateSharedState`. */
 type SharedUpdaterFn<TShared> =

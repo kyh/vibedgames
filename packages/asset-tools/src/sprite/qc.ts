@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { Bitmap } from "../image/raster.js";
-import { roundHalfToEven } from "../pymath.js";
-import { median } from "./frames.js";
-import { parseJsonText } from "../asset/json.js";
-import { isFiniteNumber, isJsonObject } from "./json.js";
+import { Bitmap } from "../image/raster.ts";
+import { roundHalfToEven } from "../pymath.ts";
+import { median } from "./frames.ts";
+import { parseJsonText } from "../asset/json.ts";
+import { isFiniteNumber, isJsonObject } from "./json.ts";
 
 const ALPHA_ON = 16;
 

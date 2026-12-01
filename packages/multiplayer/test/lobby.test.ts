@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { isLobbyName, listRooms, quickMatch } from "../src/lobby.js";
+import { isLobbyName, listRooms, quickMatch } from "../src/lobby.ts";
 
 test("a lobby name is letters, digits, - and _, up to 64", () => {
   for (const name of ["bomberman", "pong-ranked", "a_b-9", "x".repeat(64)]) {

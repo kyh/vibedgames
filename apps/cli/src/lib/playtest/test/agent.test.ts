@@ -15,9 +15,9 @@ import type {
   AgentResult,
   AgentSample,
   Reflex,
-} from "../agent.js";
-import { browserEnv, inPageAgent } from "../agent.js";
-import { keyInitsFor, keyTable } from "../keys.js";
+} from "../agent.ts";
+import { browserEnv, inPageAgent } from "../agent.ts";
+import { keyInitsFor, keyTable } from "../keys.ts";
 
 const repeatRounds = async (
   rounds: number,

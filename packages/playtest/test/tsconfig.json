@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    // Tests run under Node (node:test + tsx); src/ targets the browser and
+    // Tests run under Node (node:test); src/ targets the browser and
     // emits declarations, so it keeps its own rootDir/outDir.
     "types": ["node"],
     "rootDir": "..",

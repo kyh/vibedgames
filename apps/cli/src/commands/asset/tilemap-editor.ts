@@ -23,7 +23,7 @@ import {
   writeJsonFile,
 } from "@repo/asset-tools";
 
-import { ASSETS_DIR } from "../../lib/package-root.js";
+import { ASSETS_DIR } from "../../lib/package-root.ts";
 
 const firstTileset = (manifestPath: string, tilesets: ReturnType<typeof sanitizeTilesets>) =>
   Object.keys(tilesets).toSorted()[0] ?? fail(`No tilesets in ${manifestPath}.`);
