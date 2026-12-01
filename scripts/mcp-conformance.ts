@@ -40,14 +40,30 @@ const parseReport = (stdout: string) => {
   }
 };
 
+const runningGroups = new Set<number>();
+
+const stopGroups = () => {
+  for (const pid of runningGroups) {
+    process.kill(-pid, "SIGKILL");
+  }
+
+  runningGroups.clear();
+};
+
+const interrupted = () => {
+  stopGroups();
+  process.exit(130);
+};
+
 const runMcpjam = async (args: readonly string[]) => {
   const child = spawn("pnpm", ["--silent", "dlx", MCPJAM, ...args], { detached: true });
+  const { pid } = child;
 
-  const deadline = setTimeout(() => {
-    if (child.pid !== undefined) {
-      process.kill(-child.pid, "SIGKILL");
-    }
-  }, TIMEOUT_MS);
+  if (pid !== undefined) {
+    runningGroups.add(pid);
+  }
+
+  const deadline = setTimeout(stopGroups, TIMEOUT_MS);
 
   const [stdout, stderr] = await Promise.all([
     text(child.stdout),
@@ -55,6 +71,10 @@ const runMcpjam = async (args: readonly string[]) => {
     once(child, "close"),
   ]).finally(() => {
     clearTimeout(deadline);
+
+    if (pid !== undefined) {
+      runningGroups.delete(pid);
+    }
   });
 
   return { status: child.exitCode ?? child.signalCode, stderr, stdout };
@@ -113,11 +133,17 @@ const printReport = (report: z.infer<typeof runReport>) => {
  * and a generation spends real model credit that a local smoke has no key for.
  */
 export const mcpConformance = async (url: string, accessToken: string) => {
+  process.once("SIGINT", interrupted);
+  process.once("SIGTERM", interrupted);
+
   const runs = await Promise.all(
     PROTOCOL_VERSIONS.map(
       async (protocolVersion) => await runConformance(url, accessToken, protocolVersion),
     ),
-  );
+  ).finally(() => {
+    process.off("SIGINT", interrupted);
+    process.off("SIGTERM", interrupted);
+  });
 
   for (const { protocolVersion, report } of runs) {
     console.log(

@@ -2,7 +2,7 @@ import { HTML, negotiate, parseAccept } from "@/lib/content-negotiation";
 
 /** User agents of AI crawlers and assistants' fetchers, which get the agent markdown whatever they accept. */
 export const AI_BOT_UA =
-  /(?:ClaudeBot|Claude-User|Claude-SearchBot|anthropic-ai|GPTBot|ChatGPT-User|OAI-SearchBot|PerplexityBot|Perplexity-User|Google-CloudVertexBot|Gemini-Deep-Research|meta-externalagent|meta-externalfetcher|MistralAI-User|DuckAssistBot|cohere-ai|YouBot|Amazonbot|Bytespider|CCBot|Applebot)/iu;
+  /(?:ClaudeBot|Claude-User|Claude-SearchBot|anthropic-ai|GPTBot|ChatGPT-User|OAI-SearchBot|PerplexityBot|Perplexity-User|Google-CloudVertexBot|Gemini-Deep-Research|meta-externalagent|meta-externalfetcher|MistralAI-User|DuckAssistBot|cohere-ai|YouBot|Bytespider|CCBot)/iu;
 
 const namesHtml = (accept: string | null) =>
   parseAccept(accept).some(
