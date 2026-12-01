@@ -146,8 +146,9 @@ CANNOT JUDGE: <what this role could not perceive or reach, e.g. sound tone, a re
 ## Running the gate
 
 1. **Evidence pack.** The builder deploys the build under a review slug
-   (`vg deploy ./dist --slug <game>-review`: `vg deploy` always publishes
-   live, so a separate slug keeps the game's own URL untouched), then
+   (`vg deploy ./dist --slug <game>-review`, trimming `<game>` so the slug
+   stays within 40 characters: `vg deploy` always publishes live, so a
+   separate slug keeps the game's own URL untouched), then
    captures everything the critic loop asks for into `captures/`, named with
    the commit. Nothing old is relabelled as new.
 2. **Spawn the panel** in parallel, each with its prompt: its role section

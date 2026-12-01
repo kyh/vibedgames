@@ -62,8 +62,9 @@ ship before the craft pass.
    without downloads in between. Each is `vg <command>` in a shell or the
    same name with `_` as an MCP tool (`asset_video_to_sheet`). Recipes
    (`video-to-sheet`, `audio-master`, `add-animations` across skeletons, …)
-   run locally when the tool is installed, else hosted, and a hosted job
-   returns a `job_id` for `asset status`; `asset inspect` and `optimize` run
+   run locally when the tool is installed, else hosted (signed in, with
+   credits, like `generate`), and a hosted job returns a `job_id` for
+   `asset status`; `asset inspect` and `optimize` run
    on vibedgames' servers and need no job:
    - 2D sprite: `generate image --background transparent` (or
      `generate remove-background`) → `generate video --image_url` →

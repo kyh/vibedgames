@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 
-/** How much of a command's stdout or stderr `exec` keeps; anything past it is dropped. */
+/** Roughly how much of a command's stdout or stderr `exec` keeps, in characters: capture stops once it is reached, so the last chunk can overshoot it. */
 export const MAX_CAPTURE = 8 * 1024 * 1024;
 
 /** A command a recipe ran that exited non-zero, with the tail of what it printed. */

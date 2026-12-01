@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { exec } from "./exec.ts";
 import { findTools, runRecipe } from "./index.ts";
+import { insideDir, named } from "./recipe.ts";
 
 const tools = findTools();
 
@@ -295,4 +296,19 @@ describe("recipes on local ffmpeg", { skip }, () => {
       );
     },
   );
+});
+
+describe("run folder paths", () => {
+  test("insideDir keeps a name that starts with dots and refuses one that climbs out", () => {
+    const run = path.join(tmpdir(), "run");
+    assert.equal(insideDir(run, "..foo.json"), path.join(run, "..foo.json"));
+    assert.throws(() => insideDir(run, ".."), /not a path inside/u);
+    assert.throws(() => insideDir(run, "../x"), /not a path inside/u);
+    assert.throws(() => insideDir(run, "."), /not a path inside/u);
+  });
+
+  test("named refuses a value that is not a map of files", () => {
+    assert.deepEqual(named({}, "file_urls"), {});
+    assert.throws(() => named({ file_urls: ["a.png"] }, "file_urls"), /expected a map/u);
+  });
 });

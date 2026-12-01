@@ -286,6 +286,19 @@ describe("mergeClipsGlb", () => {
     );
   });
 
+  test("renames a clip whose name the model already uses", async () => {
+    const merged = await mergeClipsGlb(
+      await model({ clip: "run" }),
+      each([await model({ clip: "run" })]),
+      { keep_animations: true, names: undefined },
+    );
+
+    const names = merged.stats.animations.map((a) => a.name);
+    assert.equal(names.length, 2);
+    assert.equal(new Set(names).size, 2);
+    assert.ok(names.includes("run"));
+  });
+
   test("refuses a clip from another skeleton", async () => {
     const other = await model({ clip: "dance", joints: ["pelvis", "chest", "skull"] });
 

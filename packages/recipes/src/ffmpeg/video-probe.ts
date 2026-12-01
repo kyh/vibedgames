@@ -1,4 +1,4 @@
-import { renameSync } from "node:fs";
+import { copyFileSync } from "node:fs";
 import path from "node:path";
 
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
@@ -84,7 +84,7 @@ export const videoProbe = async (ctx: RecipeContext<RecipeInput<"video-probe">>)
     ]);
 
     for (const [i, name] of stills.entries()) {
-      renameSync(path.join(pass, `${i + 1}.png`), path.join(ctx.out, name));
+      copyFileSync(path.join(pass, `${i + 1}.png`), path.join(ctx.out, name));
     }
   }
 
