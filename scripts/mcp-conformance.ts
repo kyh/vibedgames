@@ -8,6 +8,10 @@ const MCPJAM = "@mcpjam/cli@6.5.0";
 
 const PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25"];
 
+const SUITES = ["protocol", "apps"];
+
+const TIMEOUT_MS = 180_000;
+
 const checkCase = z.object({
   error: z
     .union([z.string(), z.object({ message: z.string() }).transform(({ message }) => message)])
@@ -37,7 +41,7 @@ const parseReport = (stdout: string) => {
 };
 
 const runMcpjam = async (args: readonly string[]) => {
-  const child = spawn("pnpm", ["--silent", "dlx", MCPJAM, ...args]);
+  const child = spawn("pnpm", ["--silent", "dlx", MCPJAM, ...args], { timeout: TIMEOUT_MS });
 
   const [stdout, stderr] = await Promise.all([
     text(child.stdout),
@@ -62,6 +66,7 @@ const runConformance = async (url: string, accessToken: string, protocolVersion:
     accessToken,
     "--protocol-version",
     protocolVersion,
+    ...SUITES.flatMap((suite) => ["--suite", suite]),
   ]);
 
   const parsed = parseReport(run.stdout);
@@ -94,8 +99,9 @@ const printReport = (report: z.infer<typeof runReport>) => {
 };
 
 /**
- * Runs MCPJam's protocol, MCP Apps and Tasks suites against `url` on each protocol era hosts
- * speak, and returns the eras whose run did not pass.
+ * Runs MCPJam's protocol and MCP Apps suites against `url` on each protocol era hosts speak, and
+ * returns the eras whose run did not pass. Not its Tasks suite: only a generation makes a task,
+ * and a generation spends real model credit that a local smoke has no key for.
  */
 export const mcpConformance = async (url: string, accessToken: string) => {
   const runs = await Promise.all(

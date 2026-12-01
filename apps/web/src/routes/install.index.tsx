@@ -2,9 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { Prose } from "@/components/site/prose";
 import { installIndexDoc } from "@/content/install";
-import { VARY } from "@/lib/content-negotiation";
+import { notAcceptableResponse, VARY } from "@/lib/content-negotiation";
 import { docHead } from "@/lib/doc-route";
-import { installResponse, wantsInstallPage } from "@/lib/install-response";
+import { installResponse } from "@/lib/install-response";
+import { installView } from "@/lib/install-view";
 
 const INSTALL_VARY = `${VARY}, User-Agent`;
 
@@ -14,8 +15,15 @@ export const Route = createFileRoute("/install/")({
   headers: () => ({ Vary: INSTALL_VARY }),
   server: {
     handlers: {
-      GET: ({ request, next }) =>
-        wantsInstallPage(request) ? next() : installResponse({ headers: { Vary: INSTALL_VARY } }),
+      GET: ({ request, next }) => {
+        const view = installView(request);
+
+        if (view === "not-acceptable") {
+          return notAcceptableResponse(request);
+        }
+
+        return view === "page" ? next() : installResponse({ headers: { Vary: INSTALL_VARY } });
+      },
     },
   },
 });

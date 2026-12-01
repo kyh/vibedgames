@@ -16,7 +16,8 @@ import {
 } from "@/lib/content-negotiation";
 import { docToMarkdown } from "@/lib/doc";
 import { docHead } from "@/lib/doc-route";
-import { AI_BOT_UA, installResponse } from "@/lib/install-response";
+import { installResponse } from "@/lib/install-response";
+import { AI_BOT_UA } from "@/lib/install-view";
 
 const HOME_VARY = `${VARY}, User-Agent`;
 
