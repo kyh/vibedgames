@@ -256,7 +256,7 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
 
 ## Prerequisites
 
-1. **Node ≥ 22** — the scripts run the TypeScript/TSX sources with `tsx`.
+1. **Node ≥ 22** — the scripts run an esbuild bundle of the TypeScript/TSX sources.
 2. **A coding-agent CLI** logged in on your machine. The default runner is
    **Claude Code** (`claude` on `PATH`, or `CLAUDE_BIN`; shells out to
    `claude -p` per phase). Pass `--runner codex` to drive the **Codex CLI**
@@ -288,7 +288,7 @@ The factory detects whether it's running inside the vibedgames monorepo:
 ### Building the publishable CLI
 
 `pnpm build:npm` stages the publish-ready `@vibedgames/factory` package in
-`dist/npm/factory/`: one esbuild bundle of the sources (`bin/vg-factory.js`)
+`dist/npm/factory/`: the esbuild bundle `pnpm build` writes (`bin/vg-factory.js`)
 plus the agent markdown it reads at startup. It is plain JavaScript, so one
 package runs on every platform with Node ≥ 22; its dependencies (Ink, React,
 citty, consola) install with it.
@@ -302,8 +302,9 @@ package into the release flow.
 
 ## Run
 
-There's no build step — the scripts run the TypeScript/TSX sources directly
-with `tsx`. From `apps/factory/`:
+Node runs no JSX, so each script first bundles the sources with esbuild
+(`pnpm build` → `dist/index.js`, well under a second), then runs the bundle on
+plain `node`. From `apps/factory/`:
 
 ```bash
 pnpm start <slug> --idea "<one-line idea>"
@@ -315,10 +316,9 @@ From the repo root, target the package with `-F`:
 pnpm -F @repo/factory start <slug> --idea "<one-line idea>"
 ```
 
-The `start`, `stop`, `status`, and `approve` scripts each run `tsx
-src/index.ts <cmd>`; everything after the script name (the slug and any flags)
-is passed straight through. `pnpm typecheck` runs `tsc --noEmit` (the only
-TypeScript step — nothing is emitted).
+The `start`, `stop`, `status`, and `approve` scripts each run `pnpm build &&
+node dist/index.js <cmd>`; everything after the script name (the slug and any
+flags) is passed straight through. `pnpm typecheck` runs `tsc --noEmit`.
 
 ### `start` options
 
