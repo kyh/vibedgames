@@ -1452,6 +1452,9 @@ importers:
       '@repo/contract':
         specifier: workspace:^
         version: link:../contract
+      cross-spawn:
+        specifier: ^7.0.6
+        version: 7.0.6
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1459,6 +1462,9 @@ importers:
       '@kyh/tsconfig':
         specifier: 'catalog:'
         version: 1.4.0(typescript@7.0.2)
+      '@types/cross-spawn':
+        specifier: ^6.0.6
+        version: 6.0.6
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6

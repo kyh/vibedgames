@@ -14,10 +14,12 @@
   },
   "dependencies": {
     "@repo/contract": "workspace:^",
+    "cross-spawn": "^7.0.6",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

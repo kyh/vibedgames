@@ -13,7 +13,7 @@ export interface Tools {
   tar?: string;
 }
 
-const EXTENSIONS = process.platform === "win32" ? [".exe", ""] : [""];
+const EXTENSIONS = process.platform === "win32" ? [".exe", ".cmd", ""] : [""];
 
 const isFile = (file: string) => {
   try {

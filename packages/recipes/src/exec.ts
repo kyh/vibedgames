@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import spawn from "cross-spawn";
 
 /** Roughly how much of a command's stdout or stderr `exec` keeps, in characters: capture stops once it is reached, so the last chunk can overshoot it. */
 export const MAX_CAPTURE = 8 * 1024 * 1024;
@@ -40,7 +40,7 @@ const append = (chunks: string[], size: { n: number }, chunk: Buffer) => {
   size.n += text.length;
 };
 
-/** Runs a program with an argument list, never a shell, and collects its output. */
+/** Runs a program with an argument list (cross-spawn, so a Windows `.cmd` shim runs too, its arguments escaped) and collects its output. */
 export const exec = async (program: string, args: readonly string[], options: ExecOptions = {}) =>
   // oxlint-disable-next-line promise/avoid-new -- child_process exposes events, not a promise
   await new Promise<ExecResult>((resolve, reject) => {
@@ -56,10 +56,10 @@ export const exec = async (program: string, args: readonly string[], options: Ex
     const outSize = { n: 0 };
     const errSize = { n: 0 };
 
-    child.stdout.on("data", (chunk: Buffer) => {
+    child.stdout?.on("data", (chunk: Buffer) => {
       append(out, outSize, chunk);
     });
-    child.stderr.on("data", (chunk: Buffer) => {
+    child.stderr?.on("data", (chunk: Buffer) => {
       append(err, errSize, chunk);
     });
     child.on("error", reject);
