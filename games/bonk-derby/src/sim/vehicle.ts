@@ -49,12 +49,21 @@ const HOP_SECONDS = 0.25;
 const HOP_PUSH = 28;
 const HOP_FORGET = 1.5;
 const TILT_AIR = 5;
-const TILT_THROWN = 12;
+const TILT_THROWN = 14;
 const LOOSE_GRIP = 0.06;
 const OVER_BLEED = 5;
 const LIFT_DECEL = 12;
-const RIGHT_WAIT = 0.15;
-const RIGHT_SECONDS = 0.42;
+const RIGHT_WAIT = 0.05;
+const RIGHT_SECONDS = 0.28;
+const RIGHT_REST = 0.1;
+const TILT_LANDS = 0.45;
+const TILT_SETTLED = 0.12;
+const LANDS_EARLY = 0.06;
+const SETTLE_SECONDS = 0.5;
+const SETTLE_RATE = 10;
+const RIDES_ABOVE = 0.5;
+const SLIDE_OFF = 45;
+const SLIDE_SPEED = 6;
 
 /** What a car is built to do: the numbers a kind, a turbo or a giant change. */
 export interface Tune {
@@ -208,6 +217,8 @@ interface Sense {
 export class Vehicle {
   readonly body: RigidBody;
   tune: Tune;
+  /** Its speed across the board as the step began, blows of that step included. */
+  sent: [number, number] = [0, 0];
   private readonly world: World;
   private readonly controller: DynamicRayCastVehicleController;
   private readonly collider: Collider;
@@ -223,6 +234,9 @@ export class Vehicle {
   private hopT = 0;
   private hopWay = 1;
   private overT = 0;
+  private tossed = false;
+  private settleT = 0;
+  private floorY = 0;
   private rightT = 0;
   private whirled = false;
 
@@ -295,6 +309,21 @@ export class Vehicle {
     }
   }
 
+  /** Wheels on something that stands still, 0 … 4: the floor or a ramp, not another car. */
+  get floored() {
+    let n = 0;
+
+    for (let i = 0; i < 4; i += 1) {
+      const moving = this.controller.wheelGroundObject(i)?.parent()?.isDynamic() === true;
+
+      if (this.controller.wheelIsInContact(i) && !this.onWall(i) && !moving) {
+        n += 1;
+      }
+    }
+
+    return n;
+  }
+
   /** Wheels on the floor, 0 … 4. */
   get grounded() {
     let n = 0;
@@ -332,6 +361,8 @@ export class Vehicle {
     this.shoveT = 1;
     this.overT = 0;
     this.rightT = 0;
+    this.tossed = false;
+    this.settleT = 0;
     this.stuckT = 0;
     this.hopT = 0;
     this.hops = 0;
@@ -361,6 +392,7 @@ export class Vehicle {
     this.turnWheels(dt, now);
     this.power(now, controls);
     this.steady(dt, now, controls);
+    this.slideOff(dt, now.forward);
     this.shedWalls();
     this.controller.updateVehicle(dt);
     this.trim(dt, now, controls);
@@ -465,15 +497,34 @@ export class Vehicle {
     this.setGrip(controls.loose ? Math.min(controls.grip, LOOSE_GRIP) : controls.grip);
     body.resetForces(true);
 
+    this.tumble(dt, now, controls.loose);
+    this.right(dt, now.up, live);
+    this.unstick(dt, now.forward, now.throttle, now.brake, grounded);
+  }
+
+  private tumble(dt: number, now: Sense, loose: boolean) {
+    const { body } = this;
+    const { grounded, live } = now;
+    const tossed = grounded === 0 ? this.tossed || loose : loose;
+    this.settleT = this.tossed && !tossed ? SETTLE_SECONDS : Math.max(0, this.settleT - dt);
+    this.tossed = tossed;
+
+    if (grounded >= 3) {
+      this.floorY = body.translation().y;
+    }
+
     if (grounded === 0) {
       body.addForce({ x: 0, y: -(AIR_GRAVITY - GRAVITY) * body.mass(), z: 0 }, true);
-      this.clampTilt(now.q, controls.loose || this.rightT > 0 ? TILT_THROWN : TILT_AIR);
+      this.clampTilt(now.q, tossed || this.rightT > 0 ? TILT_THROWN : TILT_AIR);
+    } else if (grounded < 4 && live && this.rightT <= 0 && this.settleT > 0) {
+      this.level(now.up);
     } else if (grounded < 4 && live && this.rightT <= 0) {
       this.scaleTilt(now.q, 0.7);
     }
 
-    this.right(dt, now.up, live);
-    this.unstick(dt, now.forward, now.throttle, now.brake, grounded);
+    if (grounded === 0 && tossed && !this.touching()) {
+      this.comeDown(dt, now.up);
+    }
   }
 
   private trim(dt: number, now: Sense, controls: Controls) {
@@ -561,25 +612,76 @@ export class Vehicle {
 
   private right(dt: number, up: Vec, live: boolean) {
     const { body } = this;
-    const v = body.linvel();
-    const slow = Math.hypot(v.x, v.y, v.z) < 7;
-    this.rightT = Math.max(0, this.rightT - dt);
-    this.overT = up.y < 0.6 && live && slow && this.rightT <= 0 ? this.overT + dt : 0;
+    this.rightT = live ? Math.max(0, this.rightT - dt) : 0;
+
+    if (this.rightT > RIGHT_REST) {
+      this.roll(dt, up, this.rightT - RIGHT_REST);
+
+      return;
+    }
+
+    const down = up.y < 0.6 && live && (this.grounded > 0 || this.bellied());
+    this.overT = down ? this.overT + dt : 0;
 
     if (this.overT <= RIGHT_WAIT) {
       return;
     }
 
+    const v = body.linvel();
+    const hop = (AIR_GRAVITY * RIGHT_SECONDS) / 2;
+    body.setLinvel({ x: v.x * 0.5, y: Math.max(v.y, hop), z: v.z * 0.5 }, true);
+    this.overT = 0;
+    this.rightT = RIGHT_SECONDS + RIGHT_REST;
+    this.roll(dt, up, RIGHT_SECONDS);
+  }
+
+  private comeDown(dt: number, up: Vec) {
+    const { body } = this;
+    const lean = Math.hypot(up.x, up.z);
+
+    if (lean < 0.05) {
+      return;
+    }
+
+    const v = body.linvel();
+    const w = body.angvel();
+    const drop = Math.max(0, body.translation().y - this.floorY);
+    const left = (v.y + Math.sqrt(v.y * v.y + 2 * AIR_GRAVITY * drop)) / AIR_GRAVITY;
+    const ax = -up.z / lean;
+    const az = up.x / lean;
+    const away = Math.max(0, -(w.x * ax + w.z * az));
+    const angle = Math.acos(clamp(up.y, -1, 1));
+    const turns = Math.round((angle + away * left) / (Math.PI * 2));
+
+    if (turns === 0 && (angle < TILT_LANDS || v.y > 0)) {
+      return;
+    }
+
+    const rest = turns === 0 ? angle : angle - turns * Math.PI * 2;
+    const spin = rest / Math.max(dt, left - LANDS_EARLY);
+    const rate = Math.abs(rest) < TILT_SETTLED ? 0 : clamp(spin, -TILT_THROWN, TILT_THROWN);
+    body.setAngvel({ x: ax * rate, y: w.y, z: az * rate }, true);
+  }
+
+  private level(up: Vec) {
+    const { body } = this;
+    const lean = Math.hypot(up.x, up.z);
+
+    if (lean > 0.02) {
+      const rate = (Math.acos(clamp(up.y, -1, 1)) * SETTLE_RATE) / lean;
+      body.setAngvel({ x: -up.z * rate, y: body.angvel().y, z: up.x * rate }, true);
+    }
+  }
+
+  private roll(dt: number, up: Vec, left: number) {
+    const { body } = this;
     const lean = Math.hypot(up.x, up.z);
     const forward = rotate(body.rotation(), { x: 0, y: 0, z: 1 });
     const flat = Math.hypot(forward.x, forward.z) || 1;
     const ax = lean > 0.15 ? -up.z / lean : forward.x / flat;
     const az = lean > 0.15 ? up.x / lean : forward.z / flat;
-    const rate = Math.acos(clamp(up.y, -1, 1)) / RIGHT_SECONDS;
-    body.setLinvel({ x: v.x * 0.5, y: (AIR_GRAVITY * RIGHT_SECONDS) / 2, z: v.z * 0.5 }, true);
+    const rate = left > dt * 1.5 ? Math.acos(clamp(up.y, -1, 1)) / left : 0;
     body.setAngvel({ x: ax * rate, y: 0, z: az * rate }, true);
-    this.overT = 0;
-    this.rightT = RIGHT_SECONDS + 0.1;
   }
 
   private unstick(dt: number, forward: Vec, throttle: number, brake: number, grounded: number) {
@@ -589,7 +691,8 @@ export class Vehicle {
     const sign = brake > PEDAL_LEAST ? -1 : 1;
     const still = Math.hypot(v.x, v.y, v.z) < 1.2;
     const beached = grounded === 0 && still;
-    const hung = pedal && still && grounded > 0 && (grounded < 4 || this.bellied());
+    const perched = still && grounded > 0 && grounded < 3;
+    const hung = perched || (pedal && still && grounded > 0 && (grounded < 4 || this.bellied()));
 
     if (this.hopT > 0) {
       this.hopT -= dt;
@@ -631,6 +734,91 @@ export class Vehicle {
     for (let i = 0; i < 4; i += 1) {
       this.controller.setWheelMaxSuspensionForce(i, this.onWall(i) ? 0 : most);
     }
+  }
+
+  /** Is the chassis against the side of something that stands still: a rail, a ramp, a toy, the board's own edge? */
+  propped(dx: number, dz: number) {
+    const { collider, world } = this;
+    let against = false;
+
+    world.contactPairsWith(collider, (other) => {
+      if (other.parent()?.isDynamic() !== true) {
+        world.contactPair(collider, other, (manifold) => {
+          const n = manifold.normal();
+          const square = Math.abs(n.x * dx + n.z * dz) > 0.5;
+          against ||= manifold.numContacts() > 0 && Math.abs(n.y) < 0.8 && square;
+        });
+      }
+    });
+
+    return against;
+  }
+
+  private carUnder() {
+    const { body, collider, controller, world } = this;
+    const { y } = body.translation();
+    let under: RigidBody | null = null;
+
+    for (let i = 0; i < 4; i += 1) {
+      const ground = controller.wheelIsInContact(i) ? controller.wheelGroundObject(i) : null;
+      const parent = ground?.parent();
+
+      if (parent?.isDynamic() === true) {
+        under = parent;
+      }
+    }
+
+    world.contactPairsWith(collider, (other) => {
+      const parent = other.parent();
+
+      if (parent?.isDynamic() === true && parent.translation().y < y - RIDES_ABOVE) {
+        world.contactPair(collider, other, (manifold) => {
+          under = manifold.numContacts() > 0 ? parent : under;
+        });
+      }
+    });
+
+    return under;
+  }
+
+  // WARNING: a car that comes down on another must slide off it, or the car below carries it about with no wheel on the floor.
+  private slideOff(dt: number, forward: Vec) {
+    const under = this.carUnder();
+
+    if (!under) {
+      return;
+    }
+
+    const { body } = this;
+    const at = body.translation();
+    const below = under.translation();
+    const dx = at.x - below.x;
+    const dz = at.z - below.z;
+    const gap = Math.hypot(dx, dz);
+    const flat = Math.hypot(forward.x, forward.z) || 1;
+    const x = gap > 0.1 ? dx / gap : forward.x / flat;
+    const z = gap > 0.1 ? dz / gap : forward.z / flat;
+    const v = body.linvel();
+    const carried = under.linvel();
+    const leaving = (v.x - carried.x) * x + (v.z - carried.z) * z;
+
+    if (leaving < SLIDE_SPEED) {
+      const push = body.mass() * SLIDE_OFF * dt;
+      body.applyImpulse({ x: x * push, y: 0, z: z * push }, true);
+    }
+  }
+
+  private touching() {
+    const { collider, world } = this;
+    let any = false;
+
+    world.contactPairsWith(collider, (other) => {
+      world.contactPair(collider, other, (manifold) => {
+        any ||= manifold.numContacts() > 0;
+      });
+    });
+
+    return any;
   }
 
   private bellied() {

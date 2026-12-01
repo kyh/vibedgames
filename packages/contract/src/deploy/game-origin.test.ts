@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { gameOrigin } from "./game-origin";
+import { gameOrigin } from "./game-origin.ts";
 
 test("gameOrigin puts the slug beside the www web host, not under it", () => {
   assert.equal(gameOrigin("https://www.vibedgames.com", "pong"), "https://pong.vibedgames.com");

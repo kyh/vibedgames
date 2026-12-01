@@ -117,7 +117,7 @@ const GamesPage = () => {
       onSuccess: async () => {
         toast.success("Game deleted");
 
-        await qc.invalidateQueries({ queryKey: orpc.deploy.list.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.deploy.list.key() });
       },
     }),
   );

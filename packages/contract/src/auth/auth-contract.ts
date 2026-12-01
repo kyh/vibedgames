@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { adminBase, protectedBase, requiresScope } from "../base";
-import { documented } from "../openapi";
-import { createInvitesInput, updateInviteInput } from "./auth-schema";
+import { adminBase, protectedBase, requiresScope } from "../base.ts";
+import { documented } from "../openapi.ts";
+import { createInvitesInput, updateInviteInput } from "./auth-schema.ts";
 
 const inviteCodeRow = z.object({
   code: z.string(),

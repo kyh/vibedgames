@@ -82,7 +82,7 @@ test("every asset tool loads and reports a usage error, not a crash", (t) => {
       process.execPath,
       [
         "--import",
-        "tsx",
+        import.meta.resolve("tsx"),
         "--input-type=module",
         "-e",
         `const { ASSET_TOOLS } = await import(${JSON.stringify(registry)}); (await ASSET_TOOLS[${JSON.stringify(name)}].load())([]);`,
@@ -92,7 +92,7 @@ test("every asset tool loads and reports a usage error, not a crash", (t) => {
 
     const output = `${run.stdout}${run.stderr}`;
 
-    if (/\b(?:Reference|Type|Syntax)Error\b|^\s+at .+:\d+:\d+$/mu.test(output)) {
+    if (/\b(?:Reference|Type|Syntax)Error\b|^\s+at .+:\d+:\d+\)?$/mu.test(output)) {
       return [`${name}: ${output.trim().split("\n")[0] ?? ""}`];
     }
 

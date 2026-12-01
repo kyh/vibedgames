@@ -1,8 +1,6 @@
 {
-  "extends": "@kyh/tsconfig/base.json",
+  "extends": "@kyh/tsconfig/node.json",
   "compilerOptions": {
-    "allowImportingTsExtensions": true,
-    "noEmit": true,
     "types": ["node"]
   },
   "include": ["src", "*.ts"],

@@ -48,7 +48,7 @@ export const ApiKeySettings = () => {
         setExpiresInDays("");
         toast.success("API key created");
 
-        await qc.invalidateQueries({ queryKey: orpc.apiKeys.list.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.apiKeys.list.key() });
       },
     }),
   );
@@ -58,7 +58,7 @@ export const ApiKeySettings = () => {
       onSuccess: async () => {
         toast.success("Key revoked");
 
-        await qc.invalidateQueries({ queryKey: orpc.apiKeys.list.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.apiKeys.list.key() });
       },
     }),
   );

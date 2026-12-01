@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 import { is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 
-import * as schema from "./drizzle-schema";
-import * as authSchema from "./drizzle-schema-auth";
+import * as schema from "./drizzle-schema.ts";
+import * as authSchema from "./drizzle-schema-auth.ts";
 
 const tables = Object.values({ ...schema, ...authSchema }).flatMap((value) =>
   is(value, SQLiteTable) ? [getTableConfig(value)] : [],
@@ -25,7 +25,7 @@ describe("D1 schema", () => {
     assert.deepEqual(
       inline,
       [],
-      'Replace with uniqueIndex("<table>_<column>_unique").on(table.<column>) in the table\'s extra config — see "Declare uniques as named unique indexes" in CLAUDE.md.',
+      'Replace with uniqueIndex("<table>_<column>_unique").on(table.<column>) in the table\'s extra config — see "Declare uniques as named unique indexes" in AGENTS.md.',
     );
   });
 

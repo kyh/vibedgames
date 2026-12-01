@@ -11,7 +11,7 @@ import * as THREE from "three";
  * cost two.
  *
  * EVERY TONE HERE MUST KEEP A COLOUR NO OTHER MATERIAL IN THE WORLD USES.
- * This is CLAUDE.md's road-decal rule one level up: on the baked round trip a
+ * This is AGENTS.md's road-decal rule one level up: on the baked round trip a
  * material is nothing but its descriptor (colour, roughness, metalness, blend
  * flags), so `city.ts`'s material factory hands TWO builders that happen to
  * agree on all of it the SAME material object. `face` shipped at the seawall

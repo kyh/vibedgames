@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { protectedBase, requiresScope } from "../base";
-import { documented } from "../openapi";
-import { checkoutInput, redeemInput } from "./credits-schema";
+import { protectedBase, requiresScope } from "../base.ts";
+import { documented } from "../openapi.ts";
+import { checkoutInput, redeemInput } from "./credits-schema.ts";
 
 const creditEntry = z.object({
   createdAt: z.date(),

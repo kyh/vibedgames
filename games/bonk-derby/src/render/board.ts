@@ -307,13 +307,15 @@ const dress = (b: MeshBuilder, arena: Arena) => {
 
 const CHECK = CL * 1.5;
 
-const tileOf = (id: string) => {
-  if (id === "ring-road") {
-    return RAMP.navy;
-  }
+const TILES = new Map([
+  ["clockwork", RAMP.dusk],
+  ["crossroads", RAMP.rust],
+  ["hole-punch", RAMP.olive],
+  ["ring-road", RAMP.navy],
+  ["twin-decks", RAMP.pine],
+]);
 
-  return id === "twin-decks" ? RAMP.pine : RAMP.plum;
-};
+const tileOf = (id: string) => TILES.get(id) ?? RAMP.plum;
 
 export class Board {
   /** Everything that stays put. */

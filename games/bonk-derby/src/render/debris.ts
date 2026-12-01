@@ -147,6 +147,13 @@ export class Debris {
     }
   }
 
+  /** Sweep the board. */
+  clear() {
+    for (const chip of this.pool) {
+      chip.age = chip.life;
+    }
+  }
+
   /** `floor` says whether there is board under a point. */
   update(dt: number, floor: (x: number, z: number) => boolean) {
     for (const chip of this.pool) {

@@ -174,6 +174,13 @@ export class Sparks {
     }
   }
 
+  /** Put out everything still burning. */
+  clear() {
+    for (const spark of this.pool) {
+      spark.age = spark.life;
+    }
+  }
+
   update(dt: number) {
     for (const spark of this.pool) {
       if (spark.age < spark.life) {

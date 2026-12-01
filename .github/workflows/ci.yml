@@ -9,25 +9,23 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# No step writes to the repo, so a wider default token set on the repo or org stops here.
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest
     env:
       TURBO_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v6
-
-      - uses: pnpm/setup@v2
+      - uses: actions/checkout@v6.1.0
         with:
-          runtime: node@24
-          cache: true
+          persist-credentials: false
 
-      # Build leads, unlike the house reference: the TanStack Start vite plugin generates
-      # apps/web/src/routeTree.gen.ts (gitignored) during build, and `tsc --noEmit` needs it.
-      # turbo's typecheck task depends on `^build` — upstream packages only, not the app's
-      # own — so on a bare checkout typecheck-before-build has no route tree to read.
-      - name: Build
-        run: pnpm build
+      - uses: pnpm/setup@v2.1.0
+        with:
+          cache: true
 
       - name: Typecheck
         run: pnpm typecheck
@@ -38,6 +36,9 @@ jobs:
       - name: Format
         run: pnpm format
 
+      - name: Knip
+        run: pnpm knip
+
       - name: Blender scripts
         working-directory: packages/recipes
         run: |
@@ -47,16 +48,20 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Build
+        run: pnpm build
+
   smoke:
     runs-on: ubuntu-latest
     env:
       TURBO_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v6
-
-      - uses: pnpm/setup@v2
+      - uses: actions/checkout@v6.1.0
         with:
-          runtime: node@24
+          persist-credentials: false
+
+      - uses: pnpm/setup@v2.1.0
+        with:
           cache: true
 
       - name: Bootstrap
@@ -71,3 +76,13 @@ jobs:
       - name: Web app log
         if: failure()
         run: cat "$RUNNER_TEMP/web.log"
+
+  # Without Dependabot, this is what catches an actions.lock out of step with the workflows.
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: github/gh-actions-lock@verify/v0.5.1

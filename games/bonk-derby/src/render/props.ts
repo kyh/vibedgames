@@ -102,6 +102,14 @@ export const PODIUM = bake((b) => {
   });
 });
 
+/** A traffic cone: four of them rope off the title's turntable. */
+export const CONE = bake((b) => {
+  b.box(0, 0.08, 0, 1.5, 0.16, 1.5, { tone: tone(RAMP.orange, BASE - 1) });
+  b.cone(0, 0.5, 0, 0.58, 0.4, 0.7, { tone: tone(RAMP.orange, BASE) });
+  b.cone(0, 1.05, 0, 0.4, 0.28, 0.4, { tone: tone(RAMP.cream, BASE + 2) });
+  b.cone(0, 1.55, 0, 0.28, 0.12, 0.6, { tone: tone(RAMP.orange, BASE) });
+});
+
 /** The ramp each special wears: its sparks, its name on the HUD, what it lets go. */
 export const SPECIAL_RAMP = {
   giant: RAMP.green,

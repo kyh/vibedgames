@@ -5,7 +5,6 @@
   "type": "module",
   "exports": {
     "./globals.css": "./src/styles/globals.css",
-    "./postcss.config": "./postcss.config.mjs",
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts"
@@ -27,7 +26,6 @@
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
-    "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:"

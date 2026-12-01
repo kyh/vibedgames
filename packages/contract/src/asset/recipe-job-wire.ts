@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_WAIT_SECONDS } from "../generate/generate-schema";
+import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
 
 /** A file a recipe job wrote, as the media Worker keeps it. */
 export const recipeJobOutput = z.object({

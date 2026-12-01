@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { jsonValueSchema } from "../json";
+import { jsonValueSchema } from "../json.ts";
 
 /** Serialized `state`, per call. The provider's own ceiling is far higher. */
 export const MAX_STATE_BYTES = 64 * 1024;

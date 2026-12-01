@@ -1,10 +1,10 @@
-import { protectedBase, requiresScope } from "../base";
-import { documented } from "../openapi";
+import { protectedBase, requiresScope } from "../base.ts";
+import { documented } from "../openapi.ts";
 import { z } from "zod";
 
-import { inspectInput, optimizeInput } from "./asset-schema";
-import { RECIPES, statusInput } from "./recipe-schema";
-import type { RecipeName } from "./recipe-schema";
+import { inspectInput, optimizeInput } from "./asset-schema.ts";
+import { RECIPES, statusInput } from "./recipe-schema.ts";
+import type { RecipeName } from "./recipe-schema.ts";
 
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 

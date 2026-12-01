@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { MAX_WAIT_SECONDS } from "../generate/generate-schema";
-import { MAX_CLIPS } from "./asset-schema";
+import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
+import { MAX_CLIPS } from "./asset-schema.ts";
 
 /** The two container images recipes run in, and the instance each gets. */
 export const RECIPE_IMAGES = {

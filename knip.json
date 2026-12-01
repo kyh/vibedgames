@@ -1,0 +1,43 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "treatConfigHintsAsErrors": true,
+  "exclude": ["exports", "types"],
+  "ignoreWorkspaces": ["games/*"],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts"],
+      "ignoreBinaries": ["vite"]
+    },
+    "apps/cli": {
+      "entry": ["templates/*/src/main.{ts,tsx}", "templates/*/vite.config.ts"]
+    },
+    "apps/factory": {
+      "ignoreBinaries": ["vg"]
+    },
+    "apps/web": {
+      "entry": ["cloudflare.config.ts", "mcp-apps/gallery/main.tsx"]
+    },
+    "apps/party": {
+      "entry": ["cloudflare.config.ts"],
+      "ignoreDependencies": ["wrangler"]
+    },
+    "apps/games": {
+      "entry": ["cloudflare.config.ts", "src/index.ts"],
+      "ignoreDependencies": ["wrangler"]
+    },
+    "apps/media": {
+      "entry": ["cloudflare.config.ts", "container/server.ts"],
+      "ignoreDependencies": ["wrangler"]
+    },
+    "packages/evals": {
+      "entry": ["src/vg-shim.ts"]
+    },
+    "packages/recipes": {
+      "ignoreBinaries": ["ruff"]
+    },
+    "packages/db": {
+      "entry": ["d1-execute.ts", "drizzle.config*.ts"],
+      "ignoreBinaries": ["cf"]
+    }
+  }
+}
