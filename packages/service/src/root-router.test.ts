@@ -65,7 +65,6 @@ const contextAs: (
   session,
   sendsEmail: false,
   signing: undefined,
-  surface: "api",
 });
 
 type Caller = "anonymous" | "apiKey" | "oauth" | "oauthUnscoped" | "member" | "admin";

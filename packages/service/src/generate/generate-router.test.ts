@@ -90,7 +90,6 @@ const contextAs: (role: string) => ORPCContext = (role) => ({
   },
   sendsEmail: false,
   signing: undefined,
-  surface: "api",
 });
 
 type Upstream = () => UpstreamReply;
@@ -284,16 +283,11 @@ describe("forward submit", () => {
     });
   });
 
-  test("points a broke member at adding credit, except from a chat host's connector", async () => {
+  test("refuses a broke member's submit without pointing at a way to add credit", async () => {
     await stubFal();
     await db.delete(creditEntry);
-    const broke = { method: "POST", path: "/fal-ai/flux/dev", target: "queue" } as const;
 
-    await assert.rejects(forward(contextAs("user"), broke), {
-      code: "FORBIDDEN",
-      message: /^insufficient_credits: .*`vg credits redeem <code>`/u,
-    });
-    await assert.rejects(forward({ ...contextAs("user"), surface: "mcp" }, broke), {
+    await assert.rejects(submit("/fal-ai/flux/dev", "user"), {
       code: "FORBIDDEN",
       message:
         "insufficient_credits: your balance is $0.00. Generation is paused until the account has credit.",

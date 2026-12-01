@@ -72,12 +72,6 @@ export interface CreateORPCContextOptions {
    * OAuth token is accepted at all.
    */
   oauthResource?: string;
-  /**
-   * Where the call came from. `mcp` is a connector inside a chat host such as
-   * ChatGPT, whose app rules forbid selling or redeeming credit, so nothing
-   * answered there may point at a way to add credit.
-   */
-  surface?: "api" | "mcp";
 }
 
 export const createORPCContext = async (opts: CreateORPCContextOptions) => {
@@ -96,7 +90,6 @@ export const createORPCContext = async (opts: CreateORPCContextOptions) => {
     sendsEmail: opts.sendsEmail ?? false,
     session,
     signing: opts.signing,
-    surface: opts.surface ?? "api",
   };
 };
 

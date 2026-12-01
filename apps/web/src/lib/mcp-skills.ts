@@ -15,25 +15,6 @@ import type { Skill } from "@/lib/mcp-tools";
 
 export const SKILLS_EXTENSION = "io.modelcontextprotocol/skills";
 
-const OMITTED_BULLET = /^- <!-- mcp:omit -->[^\n]*?<!-- \/mcp:omit -->\n/gmu;
-const OMITTED = /<!-- mcp:omit -->[\s\S]*?<!-- \/mcp:omit -->/gu;
-
-const omit = (content: string) => content.replaceAll(OMITTED_BULLET, "").replaceAll(OMITTED, "");
-
-/**
- * The skills as `/mcp` serves them: every `<!-- mcp:omit -->…<!-- /mcp:omit -->`
- * span is cut, with its list marker when it is a whole bullet. Chat hosts' app
- * rules (ChatGPT's among them) forbid an app that sells or redeems credit, so a
- * skill wraps its shell-only advice on adding credit in that marker; the CLI
- * and the plugin keep it.
- */
-export const skillsForMcp = (skills: readonly Skill[]) =>
-  skills.map((skill) => ({
-    ...skill,
-    content: omit(skill.content),
-    files: skill.files.map((file) => ({ ...file, content: omit(file.content) })),
-  }));
-
 const cacheHint = { cacheScope: "public", ttlMs: 60 * 60 * 1000 } as const;
 
 const MIME_TYPES = new Map(

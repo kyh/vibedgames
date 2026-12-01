@@ -168,7 +168,6 @@ export const createRpcContext = async (headers: Headers, surface: OAuthSurface =
     r2,
     sendsEmail,
     signing,
-    surface,
   });
 };
 

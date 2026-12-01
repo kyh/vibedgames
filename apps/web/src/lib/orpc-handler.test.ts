@@ -37,7 +37,6 @@ const contextFor: (request: Request) => ORPCContext = (request) => ({
   session: null,
   sendsEmail: false,
   signing: undefined,
-  surface: "api",
 });
 
 const assertJsonError = async (response: Response, status: number, code: string) => {

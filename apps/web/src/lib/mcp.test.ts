@@ -66,7 +66,6 @@ const contextWith =
       session,
       sendsEmail: false,
       signing: undefined,
-      surface: "mcp",
     });
   };
 

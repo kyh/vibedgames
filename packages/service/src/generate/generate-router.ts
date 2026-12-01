@@ -22,7 +22,6 @@ import {
   isUnbilledTerminalStatus,
   parseBillableUnits,
 } from "../credits/queue-calls";
-import { purchasesEnabled } from "../credits/stripe";
 import { os, requireSession } from "../orpc";
 import { signUploadUrl } from "../storage/signed-urls";
 import { forwardInput } from "./forward-input";
@@ -220,20 +219,7 @@ const platformFetchJson =
     } satisfies PlatformAnswer;
   };
 
-type CreditHelp = "none" | "redeem" | "buy";
-
-const ADD_CREDIT = {
-  buy:
-    ": `vg credits buy <usd>` prints a checkout link for a person to pay, " +
-    "`vg credits redeem <code>` applies a credit code, " +
-    "or buy at https://www.vibedgames.com/settings#credits.",
-  none: ".",
-  redeem:
-    ": `vg credits redeem <code>` applies a credit code, " +
-    "or redeem one at https://www.vibedgames.com/settings#credits.",
-} as const satisfies Record<CreditHelp, string>;
-
-const requirePositiveBalance = async (db: Db, userId: string, help: CreditHelp) => {
+const requirePositiveBalance = async (db: Db, userId: string) => {
   const balanceMicro = await getBalanceMicro(db, userId);
 
   if (balanceMicro > 0) {
@@ -243,16 +229,8 @@ const requirePositiveBalance = async (db: Db, userId: string, help: CreditHelp) 
   throw new ORPCError("FORBIDDEN", {
     message:
       `insufficient_credits: your balance is ${formatUsd(balanceMicro)}. ` +
-      `Generation is paused until the account has credit${ADD_CREDIT[help]}`,
+      "Generation is paused until the account has credit.",
   });
-};
-
-const creditHelpFor = (context: ORPCContext) => {
-  if (context.surface === "mcp") {
-    return "none";
-  }
-
-  return purchasesEnabled(context.billing) ? "buy" : "redeem";
 };
 
 const requirePublishedPrice = (pricing: EndpointPricing, endpointId: string) => {
@@ -322,7 +300,7 @@ export const forward = async (context: ORPCContext, raw: ForwardCall) => {
     const gated = user.role !== "admin";
 
     if (gated) {
-      await requirePositiveBalance(context.db, userId, creditHelpFor(context));
+      await requirePositiveBalance(context.db, userId);
     }
 
     pricing = await getEndpointPricing(queueCall.endpointId, platformFetchJson(apiKey, config));
