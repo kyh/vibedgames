@@ -225,7 +225,6 @@ export class RecipeJob extends Container {
     await this.update({ status: "running" });
     const singles: Record<string, string> = {};
     const lists: Record<string, string[]> = {};
-    const maps: Record<string, Record<string, string>> = {};
 
     const staged = await runInOrder(body.files, async (file, index) => ({
       file,
@@ -233,16 +232,14 @@ export class RecipeJob extends Container {
     }));
 
     for (const { file, name } of staged) {
-      if (file.key !== undefined) {
-        maps[file.field] = { ...maps[file.field], [file.key]: name };
-      } else if (file.field.endsWith("_urls")) {
+      if (file.field.endsWith("_urls")) {
         lists[file.field] = [...(lists[file.field] ?? []), name];
       } else {
         singles[file.field] = name;
       }
     }
 
-    const files = { ...singles, ...lists, ...maps };
+    const files = { ...singles, ...lists };
 
     const res = await this.containerFetch("http://container/run", {
       body: JSON.stringify({ files, params: body.params, recipe }),
@@ -291,10 +288,7 @@ export class RecipeJob extends Container {
       throw new JobFailureError(`${file.field}: fetching ${file.url} failed (${res.status}).`);
     }
 
-    const name =
-      file.key === undefined
-        ? `${file.field}-${index}.${extensionOf(res.url || file.url, res.headers.get("content-type"))}`
-        : `${file.field}/${file.key}`;
+    const name = `${file.field}-${index}.${extensionOf(res.url || file.url, res.headers.get("content-type"))}`;
 
     const put = await this.containerFetch(`http://container/in/${encodeURIComponent(name)}`, {
       body: res.body,

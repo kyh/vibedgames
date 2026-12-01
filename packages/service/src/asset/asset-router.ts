@@ -158,9 +158,6 @@ export const assetRouter = {
   framesToVideo: authed.framesToVideo.handler(
     async ({ context, input }) => await submitRecipe(context, "frames-to-video", input),
   ),
-  imageToThreejs: authed.imageToThreejs.handler(
-    async ({ context, input }) => await submitRecipe(context, "image-to-threejs", input),
-  ),
   inspect: authed.inspect.handler(
     async ({ input }) => await inspectGlb(await fetchModel(input.model_url, "model_url")),
   ),

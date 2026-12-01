@@ -16,7 +16,6 @@ import { textureCompress } from "./ffmpeg/texture-compress.ts";
 import { trailerRender } from "./ffmpeg/trailer-render.ts";
 import { videoProbe } from "./ffmpeg/video-probe.ts";
 import { videoToSheet } from "./ffmpeg/video-to-sheet.ts";
-import { imageToThreejs } from "./img2threejs.ts";
 import { collectOutputs, ensureDir, RecipeError, snapshotFiles } from "./recipe.ts";
 import { findTools } from "./tools.ts";
 
@@ -37,7 +36,6 @@ const HANDLERS: Record<RecipeName, Handler> = {
   bake: async (ctx) => await runBlender(ctx, "bake"),
   "fbx-to-glb": async (ctx) => await runBlender(ctx, "fbx-to-glb"),
   "frames-to-video": framesToVideo,
-  "image-to-threejs": imageToThreejs,
   render: async (ctx) => await runBlender(ctx, "render"),
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),
   "texture-compress": textureCompress,

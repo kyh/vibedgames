@@ -13,13 +13,10 @@ const ROOT = process.env.RECIPE_ROOT ?? "/work";
 const INPUTS = path.join(ROOT, "in");
 const OUTPUTS = path.join(ROOT, "out");
 const PORT = Number(process.env.PORT ?? 8080);
-const SAFE = /^(?!\.{1,2}(?:\/|$))[\w.-]+(?:\/(?!\.{1,2}(?:\/|$))[\w.-]+)*$/u;
+const SAFE = /^(?!\.{1,2}$)[\w.-]+$/u;
 
 const runBody = z.object({
-  files: z.record(
-    z.string(),
-    z.union([z.string(), z.array(z.string()), z.record(z.string(), z.string())]),
-  ),
+  files: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
   params: z.record(z.string(), z.json()),
   recipe: z.string(),
 });
@@ -57,17 +54,9 @@ const localFiles = (files: z.infer<typeof runBody>["files"]) => {
   const local: RecipeFiles = {};
 
   for (const [key, value] of Object.entries(files)) {
-    const single = z.string().safeParse(value);
-
-    if (Array.isArray(value)) {
-      local[key] = value.map((name) => safePath(INPUTS, name));
-    } else if (single.success) {
-      local[key] = safePath(INPUTS, single.data);
-    } else {
-      local[key] = Object.fromEntries(
-        Object.entries(value).map(([rel, name]) => [rel, safePath(INPUTS, name)]),
-      );
-    }
+    local[key] = Array.isArray(value)
+      ? value.map((name) => safePath(INPUTS, name))
+      : safePath(INPUTS, value);
   }
 
   return local;

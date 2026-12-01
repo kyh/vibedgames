@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { exec } from "./exec.ts";
 import { findTools, runRecipe } from "./index.ts";
-import { insideDir, named } from "./recipe.ts";
+import { insideDir } from "./recipe.ts";
 
 const tools = findTools();
 
@@ -258,44 +258,6 @@ describe("recipes on local ffmpeg", { skip }, () => {
       /columns/u,
     );
   });
-
-  test(
-    "image-to-threejs returns the files a script wrote",
-    {
-      skip: tools.python === undefined ? "Python is not installed" : false,
-    },
-    async () => {
-      const root = at("i2t");
-      mkdirSync(path.join(root, "forge", "stage0"), { recursive: true });
-      writeFileSync(
-        path.join(root, "forge", "stage0", "next.py"),
-        "import sys\nopen('out/'+sys.argv[1],'w').write(open('spec.json').read().upper())\nprint('ok')\n",
-      );
-      writeFileSync(at("spec.json"), '{"a":1}');
-
-      const { outputs, result } = await runRecipe("image-to-threejs", {
-        files: { file_urls: { "out/keep.txt": at("spec.json"), "spec.json": at("spec.json") } },
-        params: { args: ["copy.json"], script: "next.py" },
-        tools: { ...tools, img2threejs: root, uv: undefined },
-      });
-
-      assert.equal(z.object({ exit_code: z.number() }).parse(result).exit_code, 0);
-      assert.deepEqual(
-        outputs.map((o) => o.name),
-        ["out/copy.json"],
-      );
-      assert.equal(readFileSync(outputs[0]?.path ?? "", "utf-8"), '{"A":1}');
-
-      await assert.rejects(
-        runRecipe("image-to-threejs", {
-          files: { file_urls: { "../escape.json": at("spec.json") } },
-          params: { args: [], script: "next.py" },
-          tools: { ...tools, img2threejs: root, uv: undefined },
-        }),
-        /not a path inside/u,
-      );
-    },
-  );
 });
 
 describe("run folder paths", () => {
@@ -305,10 +267,5 @@ describe("run folder paths", () => {
     assert.throws(() => insideDir(run, ".."), /not a path inside/u);
     assert.throws(() => insideDir(run, "../x"), /not a path inside/u);
     assert.throws(() => insideDir(run, "."), /not a path inside/u);
-  });
-
-  test("named refuses a value that is not a map of files", () => {
-    assert.deepEqual(named({}, "file_urls"), {});
-    assert.throws(() => named({ file_urls: ["a.png"] }, "file_urls"), /expected a map/u);
   });
 });

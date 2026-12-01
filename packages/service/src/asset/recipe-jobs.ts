@@ -74,24 +74,21 @@ const readState = async (jobs: MediaJobs, jobId: string, waitSeconds = 0) => {
 };
 
 const filesOf = (name: RecipeName, input: RecipeFields) => {
-  const files: { field: string; key?: string; url: string }[] = [];
+  const files: { field: string; url: string }[] = [];
 
   for (const field of fileFields(name)) {
     const value = input[field];
 
     const single = z.string().safeParse(value);
     const list = z.array(z.string()).safeParse(value);
-    const map = z.record(z.string(), z.string()).safeParse(value);
 
     if (single.success) {
       files.push({ field, url: single.data });
     } else if (list.success) {
       files.push(...list.data.map((url) => ({ field, url })));
-    } else if (map.success) {
-      files.push(...Object.entries(map.data).map(([key, url]) => ({ field, key, url })));
     } else if (value !== undefined) {
       throw new ORPCError("BAD_REQUEST", {
-        message: `${field} is not a URL, a list of URLs or a map of them.`,
+        message: `${field} is not a URL or a list of URLs.`,
       });
     }
   }

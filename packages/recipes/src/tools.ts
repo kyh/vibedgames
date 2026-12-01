@@ -1,5 +1,4 @@
-import { accessSync, constants, existsSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
 import type { RecipeTool } from "@repo/contract/asset/recipe-schema";
@@ -10,11 +9,8 @@ export interface Tools {
   ffmpeg?: string;
   ffprobe?: string;
   gltfTransform?: string;
-  img2threejs?: string;
   ktx?: string;
-  python?: string;
   tar?: string;
-  uv?: string;
 }
 
 const EXTENSIONS = process.platform === "win32" ? [".exe", ""] : [""];
@@ -58,28 +54,14 @@ const findBlender = () => {
     : (which("blender") ?? BLENDER_APPS.find(isFile));
 };
 
-const findImg2threejs = () => {
-  const configured = process.env.IMG2THREEJS_HOME;
-
-  const root =
-    configured === undefined || configured === ""
-      ? path.join(homedir(), ".local/share/img2threejs")
-      : configured;
-
-  return existsSync(path.join(root, "forge")) ? root : undefined;
-};
-
 /** The programs installed on this machine that recipes can use. */
 export const findTools: () => Tools = () => ({
   blender: findBlender(),
   ffmpeg: which("ffmpeg"),
   ffprobe: which("ffprobe"),
   gltfTransform: which("gltf-transform"),
-  img2threejs: findImg2threejs(),
   ktx: which("toktx"),
-  python: which("python3") ?? which("python"),
   tar: which("tar"),
-  uv: which("uv"),
 });
 
 /** Whether every tool a recipe needs is on this machine. */
@@ -96,10 +78,6 @@ export const hasTools = (tools: Tools, needs: readonly RecipeTool[]) =>
 
       case "gltf-transform": {
         return tools.gltfTransform !== undefined;
-      }
-
-      case "img2threejs": {
-        return tools.img2threejs !== undefined && (tools.uv ?? tools.python) !== undefined;
       }
 
       case "ktx": {

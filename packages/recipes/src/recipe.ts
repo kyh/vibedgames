@@ -8,7 +8,7 @@ import type { ExecOptions, exec } from "./exec.ts";
 import type { Tools } from "./tools.ts";
 
 /** A recipe's file inputs as local paths, keyed by input field. */
-export type RecipeFiles = Record<string, string | string[] | Record<string, string> | undefined>;
+export type RecipeFiles = Record<string, string | string[] | undefined>;
 
 export type JsonValue =
   | string
@@ -139,7 +139,6 @@ export const need = (tool: string | undefined, name: string) => {
 
 const filePath = z.string().min(1);
 const fileList = z.array(filePath);
-const fileMap = z.record(z.string(), filePath);
 
 export const maybe = (files: RecipeFiles, key: string) => filePath.safeParse(files[key]).data;
 
@@ -158,20 +157,6 @@ export const many = (files: RecipeFiles, key: string) => {
 
   if (value === undefined) {
     throw new RecipeError(`${key}: no files given.`);
-  }
-
-  return value;
-};
-
-export const named = (files: RecipeFiles, key: string) => {
-  if (files[key] === undefined) {
-    return {};
-  }
-
-  const value = fileMap.safeParse(files[key]).data;
-
-  if (value === undefined) {
-    throw new RecipeError(`${key}: expected a map of paths to files.`);
   }
 
   return value;

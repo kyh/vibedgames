@@ -31,7 +31,6 @@ const INSTALL = {
   blender: "Blender (blender.org, or set BLENDER_PATH)",
   ffmpeg: "ffmpeg and ffprobe on PATH",
   "gltf-transform": "gltf-transform on PATH (npm i -g @gltf-transform/cli)",
-  img2threejs: "the image-to-threejs checkout (see the image-to-threejs skill) and Python 3.10+",
   ktx: "KTX-Software's toktx on PATH (github.com/KhronosGroup/KTX-Software/releases)",
 } as const satisfies Record<RecipeTool, string>;
 
@@ -136,7 +135,6 @@ const splitInput = async (name: RecipeName, input: JsonObject) => {
   await runInOrder(Object.entries(input), async ([key, value]) => {
     const single = z.string().safeParse(value);
     const list = z.array(z.string()).safeParse(value);
-    const map = z.record(z.string(), z.string()).safeParse(value);
 
     if (!fields.has(key)) {
       params[key] = value;
@@ -144,13 +142,6 @@ const splitInput = async (name: RecipeName, input: JsonObject) => {
       files[key] = await fetchOne(key, single.data);
     } else if (list.success) {
       files[key] = await runInOrder(list.data, async (item) => await fetchOne(key, item));
-    } else if (map.success) {
-      const entries = await runInOrder(
-        Object.entries(map.data),
-        async ([rel, item]) => [rel, await fetchOne(key, item)] as const,
-      );
-
-      files[key] = Object.fromEntries(entries);
     } else {
       throw new Error(`--${key} takes a path or URL.`);
     }
@@ -224,8 +215,6 @@ const SUBMIT: Record<RecipeName, (client: Client, input: JsonObject) => Promise<
     await client.asset.fbxToGlb(RECIPES["fbx-to-glb"].input.parse(input)),
   "frames-to-video": async (client, input) =>
     await client.asset.framesToVideo(RECIPES["frames-to-video"].input.parse(input)),
-  "image-to-threejs": async (client, input) =>
-    await client.asset.imageToThreejs(RECIPES["image-to-threejs"].input.parse(input)),
   render: async (client, input) => await client.asset.render(RECIPES.render.input.parse(input)),
   "texture-compress": async (client, input) =>
     await client.asset.textureCompress(RECIPES["texture-compress"].input.parse(input)),

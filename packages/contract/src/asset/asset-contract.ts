@@ -104,9 +104,6 @@ export const assetContract = {
   framesToVideo: recipeAsset("frames-to-video")
     .input(RECIPES["frames-to-video"].input)
     .output(recipeJob),
-  imageToThreejs: recipeAsset("image-to-threejs")
-    .input(RECIPES["image-to-threejs"].input)
-    .output(recipeJob),
   inspect: asset(
     "Inspect a 3D model",
     `Reports what a GLB holds: triangles and vertices, its bounding box in metres, materials, each texture's pixel size and bytes, each skeleton's joints, each animation clip's name and length, and the extensions it uses. Use it before placing a generated model and after asset optimize to check the result. ${free} Backs \`vg asset inspect\`.`,

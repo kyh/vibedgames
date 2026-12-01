@@ -12,7 +12,7 @@ export const RECIPE_IMAGES = {
 export type RecipeImage = keyof typeof RECIPE_IMAGES;
 
 /** The local programs a recipe needs to run on the caller's machine instead. */
-export type RecipeTool = "blender" | "ffmpeg" | "gltf-transform" | "img2threejs" | "ktx";
+export type RecipeTool = "blender" | "ffmpeg" | "gltf-transform" | "ktx";
 
 /** The cheapest a hosted recipe job bills, in micro-USD. */
 export const RECIPE_FLOOR_MICRO = 10_000;
@@ -330,58 +330,6 @@ export const renderInput = z.object({
   wait_seconds: waitSeconds,
 });
 
-/** The upstream image-to-threejs scripts a hosted step may run, by file name. */
-export const IMG2THREEJS_SCRIPTS = [
-  "append_review.py",
-  "analyze_texture.py",
-  "build_detail_inventory.py",
-  "check_part_coverage.py",
-  "check_reference_admission.py",
-  "diagnose_render.py",
-  "extract_pbr_evidence.py",
-  "generate_threejs_factory.py",
-  "interior_difference.py",
-  "make_comparison_sheet.py",
-  "new_pre_spec_assessment.py",
-  "new_sculpt_spec.py",
-  "next.py",
-  "orchestrate_passes.py",
-  "probe_image.py",
-  "swept_arc_gate.py",
-  "turntable_gate.py",
-  "validate_sculpt_spec.py",
-] as const;
-
-const workPath = z
-  .string()
-  .regex(/^(?!\.{1,2}(?:\/|$))[\w.-]+(?:\/(?!\.{1,2}(?:\/|$))[\w.-]+)*$/u)
-  .max(200);
-
-export const imageToThreejsInput = z.object({
-  args: z
-    .array(
-      z
-        .string()
-        .max(1024)
-        .refine((arg) => !arg.includes("\0")),
-    )
-    .max(64)
-    .default([])
-    .describe(
-      'The script\'s arguments as JSON, paths relative to the run folder, e.g. ["spec.json","--strict-quality"]',
-    ),
-  file_urls: z
-    .record(workPath, mediaUrl("A file to place in the run folder"))
-    .default({})
-    .describe(
-      'Files to place in the run folder first, as JSON {"<path>": "<url>"}, e.g. {"ref/chest.jpg": "…", "spec.json": "…"}',
-    ),
-  script: z
-    .enum(IMG2THREEJS_SCRIPTS)
-    .describe("The image-to-threejs pipeline script to run, e.g. validate_sculpt_spec.py"),
-  wait_seconds: waitSeconds,
-});
-
 export const statusInput = z.object({
   job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
   wait_seconds: waitSeconds,
@@ -443,15 +391,6 @@ export const RECIPES = {
     input: framesToVideoInput,
     tools: ["ffmpeg"],
   },
-  "image-to-threejs": {
-    description:
-      "Runs one script of the image-to-threejs pipeline (pinned upstream version) on the files given, with the arguments given, and returns every file it wrote plus its output. The browser render step stays with the caller. The image-to-threejs skill gives the order of steps, starting from a `generate image` reference.",
-    title: "Run an image-to-threejs pipeline step",
-    capSeconds: 300,
-    image: "blender",
-    input: imageToThreejsInput,
-    tools: ["img2threejs"],
-  },
   render: {
     description:
       "Renders a GLB in Blender from a preset camera, as a PNG still or a turntable MP4, framed by its bounds: look at a generated or optimized model before placing it, or make a store or thumbnail shot.",
@@ -509,7 +448,6 @@ export const RECIPE_PROCEDURES = {
   bake: "bake",
   "fbx-to-glb": "fbxToGlb",
   "frames-to-video": "framesToVideo",
-  "image-to-threejs": "imageToThreejs",
   render: "render",
   "texture-compress": "textureCompress",
   "trailer-render": "trailerRender",

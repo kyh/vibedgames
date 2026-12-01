@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { parseRunInput, readExplicitLocalFile } from "./media-args.ts";
 import type { LocalFile } from "./media-args.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
+import { isJsonNumber, isJsonString } from "./types.ts";
 import type { JsonObject, JsonValue } from "./types.ts";
 
 type Schema = z.core.$ZodType;
@@ -149,13 +149,6 @@ export const readMediaInput = async (
       input[key] = await runInOrder(listOf(value), async (item) =>
         coerce(element, await resolve(key, item)),
       );
-    } else if (kind === "record" && isLocalFileField(key) && isJsonObject(value)) {
-      const entries = await runInOrder(
-        Object.entries(value),
-        async ([name, item]) => [name, await resolve(key, item)] as const,
-      );
-
-      input[key] = Object.fromEntries(entries);
     } else {
       input[key] = coerce(kind, await resolve(key, value));
     }

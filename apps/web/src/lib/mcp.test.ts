@@ -194,7 +194,6 @@ describe("mcp endpoint", () => {
         "asset_bake",
         "asset_fbx_to_glb",
         "asset_frames_to_video",
-        "asset_image_to_threejs",
         "asset_inspect",
         "asset_optimize",
         "asset_render",

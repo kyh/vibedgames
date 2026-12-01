@@ -9,10 +9,9 @@ export const recipeJobOutput = z.object({
   name: z.string(),
 });
 
-/** An input file the web Worker hands a job: one media-host URL for one field (and map key). */
+/** An input file the web Worker hands a job: one media-host URL for one field. */
 export const recipeJobFile = z.object({
   field: z.string(),
-  key: z.string().optional(),
   url: z.string(),
 });
 
