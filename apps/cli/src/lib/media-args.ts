@@ -11,6 +11,7 @@ const RUN_RESERVED_FLAGS = new Set([
   "--quiet",
   "--async",
   "--download",
+  "--field",
   "--provider",
 ]);
 

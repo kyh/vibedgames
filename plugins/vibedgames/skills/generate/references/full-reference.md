@@ -50,12 +50,11 @@ Always run `schema` before `run` for an unfamiliar endpoint. The exact field nam
 ```bash
 vg generate run fal-ai/flux/dev --prompt "a cat on the moon"
 vg generate run fal-ai/flux/dev --prompt "a cat" --num_images 2
-vg generate run fal-ai/flux/dev --prompt "a cat" --logs
 vg generate run fal-ai/veo3.1 --prompt "a dog running" --async
 vg generate run fal-ai/flux/dev --prompt "a cat" --download
 vg generate run fal-ai/flux/dev --prompt "a cat" --num_images 3 \
  --download "./out/{index}.{ext}"
-vg generate run fal-ai/flux/dev --help # introspect parameters as CLI flags
+vg generate schema fal-ai/flux/dev # the parameters a model takes as flags
 ```
 
 Any model input parameter can be passed as `--<param> <value>`. Run `vg generate run <endpoint_id> --help` to see a model's accepted parameters as CLI flags, or `vg generate schema <endpoint_id>` for the same as JSON.
