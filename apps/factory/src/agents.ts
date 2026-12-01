@@ -50,11 +50,7 @@ const parseAgentFile = (raw: string) => {
   return { body: rest.trim(), meta };
 };
 
-/**
- * Compose each subagent's system prompt as `charter + role body`, built once
- * at startup from the agent definitions.
- */
-export const loadRoles = () => {
+const loadRoles = () => {
   const charter = readAgentFile("charter.md").trim();
 
   const build = (name: RoleName) => {

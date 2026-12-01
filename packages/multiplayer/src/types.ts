@@ -262,7 +262,7 @@ export type MultiplayerConnectionStatus = "connecting" | "connected" | "reconnec
 /** This client's player id, and the host's, in an offline room. */
 export const OFFLINE_PLAYER_ID = "solo";
 
-export type PlayerState<T = JsonRecord> = T;
+type PlayerState<T = JsonRecord> = T;
 
 export interface Player {
   id: string;
@@ -375,11 +375,3 @@ export type ServerMessage =
   | { type: "claim"; data: { key: string; owner: string | null; until?: number } }
   | { type: "claims_cleared"; data: { prefix: string } }
   | { type: "tick"; data: { n: number; i: Record<string, JsonValue> } };
-
-export interface MultiplayerRoomState {
-  connectionStatus: MultiplayerConnectionStatus;
-  playerId: string | null;
-  hostId: string | null;
-  sharedState: JsonRecord;
-  players: PlayerMap;
-}

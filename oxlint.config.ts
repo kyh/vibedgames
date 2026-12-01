@@ -102,6 +102,8 @@ export default defineConfig({
     },
   ],
   rules: {
+    "anti-slop/require-safety-comment-for-type-assertion": "off",
+    "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
     "typescript/no-floating-promises": [
       "error",
       {
@@ -115,5 +117,9 @@ export default defineConfig({
       { allow: { "apps/party/test/integration.test.ts": 1 } },
     ],
     "no-use-before-define": ["error", { functions: false, variables: false }],
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      { considerDefaultExhaustiveForUnions: true },
+    ],
   },
 });

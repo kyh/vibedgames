@@ -75,7 +75,7 @@ const SHIFTED = new Map<string, string>([
   ["Slash", "?"],
 ]);
 
-export const SUPPORTED_KEYS_HINT = `Key<A-Z>, Digit<0-9>, and ${[...NAMED_KEYS.keys()].join(", ")}`;
+const SUPPORTED_KEYS_HINT = `Key<A-Z>, Digit<0-9>, and ${[...NAMED_KEYS.keys()].join(", ")}`;
 
 const shiftedKey = (code: string, key: string) => {
   if (/^Key[A-Z]$/u.test(code)) {

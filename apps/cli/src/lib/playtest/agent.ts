@@ -20,13 +20,13 @@ export interface AgentPointer {
   down: boolean;
 }
 
-export interface AgentMove {
+interface AgentMove {
   description: string;
   inits: AgentKeyInit[];
   pointer: AgentPointer | null;
 }
 
-export interface AgentAction {
+interface AgentAction {
   description: string;
   inits: AgentKeyInit[];
 }
@@ -100,7 +100,7 @@ export interface AgentRecord {
   window: AgentWindow;
 }
 
-export interface AgentUsage {
+interface AgentUsage {
   calls: number;
   inputTokens: number;
   outputTokens: number;
@@ -119,7 +119,7 @@ export interface AgentResult {
 }
 
 /** The game's diagnostics, as far as the agent reads them. */
-export interface Diagnostics {
+interface Diagnostics {
   frame?: number;
   score?: number;
   complete?: boolean;

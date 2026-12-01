@@ -27,7 +27,7 @@ export const DEFAULT_TOLERANCES: Tolerances = {
   maxWidthOverflowPct: 0.12,
 };
 
-export interface Measurement {
+interface Measurement {
   frame: string;
   source: string;
   frameSize: [number, number];
@@ -40,13 +40,13 @@ export interface Measurement {
 }
 
 /** No visible pixels anywhere — nothing to measure beyond the frame count. */
-export interface EmptySummary {
+interface EmptySummary {
   frames: number;
   nonEmptyFrames: 0;
   frameSize: null;
 }
 
-export interface PopulatedSummary {
+interface PopulatedSummary {
   frames: number;
   nonEmptyFrames: number;
   frameSize: [number, number] | null;
@@ -63,7 +63,7 @@ export interface PopulatedSummary {
   intraHeightDriftPct: number | null;
 }
 
-export type Summary = EmptySummary | PopulatedSummary;
+type Summary = EmptySummary | PopulatedSummary;
 
 const isEmptySummary = (summary: Summary): summary is EmptySummary => summary.nonEmptyFrames === 0;
 
@@ -151,15 +151,7 @@ const measureBitmap = (
   return record;
 };
 
-/**
- * Measure a directory of frames, a packed sheet, or a single image. A file
- * whose dimensions divide evenly by the cell is treated as a sheet and split.
- */
-export const measureSource = (
-  source: string,
-  cellSize: [number, number],
-  frameGlob = "frame-*.png",
-) => {
+const measureSource = (source: string, cellSize: [number, number], frameGlob = "frame-*.png") => {
   if (existsSync(source) && statSync(source).isDirectory()) {
     return globFrames(source, frameGlob).map((file) => {
       const image = Bitmap.fromFile(file);
@@ -222,7 +214,7 @@ const isLiveMeasurement = (m: Measurement): m is LiveMeasurement =>
   m.visibleBottomY !== undefined &&
   m.visibleCenterX !== undefined;
 
-export const summarizeMeasurements: (measurements: Measurement[]) => Summary = (measurements) => {
+const summarizeMeasurements: (measurements: Measurement[]) => Summary = (measurements) => {
   const live = measurements.filter(isLiveMeasurement);
 
   if (live.length === 0) {
@@ -309,7 +301,7 @@ export const promptGuidanceForContract = (contract: SizeContract) => {
   return guidance;
 };
 
-export interface Check {
+interface Check {
   name: string;
   status: "pass" | "warn";
   message: string;
@@ -332,7 +324,7 @@ const check: (
   target,
 });
 
-export const contractChecks: (summary: Summary, contract: SizeContract) => Check[] = (
+const contractChecks: (summary: Summary, contract: SizeContract) => Check[] = (
   summary,
   contract,
 ) => {

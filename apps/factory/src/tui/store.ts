@@ -11,9 +11,9 @@ export interface FeedLine {
   text: string;
 }
 
-export type CurrentTurn = TurnInfo & { startedAt: number; events: number };
+type CurrentTurn = TurnInfo & { startedAt: number; events: number };
 
-export type Screen = "setup" | "dashboard";
+type Screen = "setup" | "dashboard";
 
 /** Immutable view of everything the TUI renders. Replaced on every mutation. */
 export interface Snapshot {

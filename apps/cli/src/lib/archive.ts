@@ -49,15 +49,6 @@ const HARD_EXCLUDES = [
   "*.tar.gz",
 ];
 
-export interface SourceArchive {
-  /** absolute path to the temp .tgz */
-  path: string;
-  sha256: string;
-  bytes: number;
-  /** posix relative paths included, for display */
-  files: string[];
-}
-
 const buildIgnorer: (root: string) => (rel: string) => boolean = (root) => {
   const hard = ignore().add(HARD_EXCLUDES);
   const user = ignore();

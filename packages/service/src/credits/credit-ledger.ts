@@ -10,11 +10,7 @@ import { user } from "@repo/db/drizzle-schema-auth";
  */
 export const MICRO_PER_USD = 1_000_000;
 
-/**
- * The opening balance pre-launch accounts were promised. New accounts start
- * at zero; see `ensureLegacySignupGrant`.
- */
-export const SIGNUP_GRANT_MICRO = 20 * MICRO_PER_USD;
+const PRE_LAUNCH_SIGNUP_GRANT_MICRO = 20 * MICRO_PER_USD;
 
 export const usdToMicro = (usd: number) => Math.round(usd * MICRO_PER_USD);
 
@@ -35,7 +31,7 @@ const ensureLegacySignupGrant = async (db: Db, userId: string) => {
         .select({
           createdAt: sql<number>`(cast(unixepoch('subsecond') * 1000 as integer))`.as("created_at"),
           createdBy: sql<string | null>`NULL`.as("created_by"),
-          deltaMicro: sql<number>`${SIGNUP_GRANT_MICRO}`.as("delta_micro"),
+          deltaMicro: sql<number>`${PRE_LAUNCH_SIGNUP_GRANT_MICRO}`.as("delta_micro"),
           endpointId: sql<string | null>`NULL`.as("endpoint_id"),
           id: sql<string>`'signup:' || ${user.id}`.as("id"),
           kind: sql<"signup_grant">`'signup_grant'`.as("kind"),
@@ -257,7 +253,7 @@ export const grantCredits = async (db: Db, input: GrantInput) => {
   return await getBalanceMicro(db, input.userId);
 };
 
-export const creditCodeAvailable = (now: Date) =>
+const creditCodeAvailable = (now: Date) =>
   and(
     isNull(inviteCode.revokedAt),
     or(isNull(inviteCode.expiresAt), gt(inviteCode.expiresAt, now)),

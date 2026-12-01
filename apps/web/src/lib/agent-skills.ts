@@ -9,16 +9,16 @@ const modules = import.meta.glob<string>("../../../../plugins/*/skills/*/**/*", 
 });
 
 /** A skill's file other than `SKILL.md`, by its path inside the skill. */
-export interface AgentSkillFile {
+interface AgentSkillFile {
   content: string;
   path: string;
 }
 
 /** A YAML frontmatter value as the skills write them: a scalar, or one level of `key: value`. */
-export type FrontmatterValue = string | { [key: string]: string };
+type FrontmatterValue = string | { [key: string]: string };
 
 /** A SKILL.md's frontmatter as JSON, as the Skills extension lists it. */
-export interface Frontmatter {
+interface Frontmatter {
   [key: string]: FrontmatterValue;
 }
 
@@ -139,10 +139,9 @@ export const agentSkills: AgentSkill[] = [...skillsByName.values()].toSorted((a,
 
 export const getAgentSkill = (name: string) => skillsByName.get(name);
 
-export const skillUrl = (name: string) =>
-  `${siteConfig.url}/.well-known/agent-skills/${name}/SKILL.md`;
+const skillUrl = (name: string) => `${siteConfig.url}/.well-known/agent-skills/${name}/SKILL.md`;
 
-export interface SkillIndexEntry {
+interface SkillIndexEntry {
   name: string;
   type: "skill-md";
   description: string;

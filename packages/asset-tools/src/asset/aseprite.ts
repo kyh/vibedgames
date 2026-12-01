@@ -437,21 +437,21 @@ export interface AsepriteCel {
   unparsedBytes?: number;
 }
 
-export interface CelExtra {
+interface CelExtra {
   flags: number;
   precise: { x: number; y: number; w: number; h: number };
 }
 
-export type FrameChunk =
+type FrameChunk =
   | { type: "cel"; data: AsepriteCel; userData?: UserData }
   | { type: "celExtra"; data: CelExtra; userData?: UserData };
 
-export interface UserDataAttachment {
+interface UserDataAttachment {
   kind: string | null;
   index: number | null;
 }
 
-export type ChunkParsedSummary =
+type ChunkParsedSummary =
   | { layerIndex: number; name: string }
   | { layerIndex: number; celType: number }
   | { flags: number }
@@ -463,7 +463,7 @@ export type ChunkParsedSummary =
   | { id: number; name: string }
   | { name: string; keys: number };
 
-export interface ChunkSummary {
+interface ChunkSummary {
   type: number;
   size: number;
   parsed?: ChunkParsedSummary;
@@ -476,7 +476,7 @@ export interface AsepriteFrame {
   chunkSummaries?: ChunkSummary[];
 }
 
-export interface AsepriteHeader {
+interface AsepriteHeader {
   fileSize: number;
   frames: number;
   width: number;
@@ -490,20 +490,20 @@ export interface AsepriteHeader {
   grid: { x: number; y: number; w: number; h: number };
 }
 
-export interface AsepriteSliceKey {
+interface AsepriteSliceKey {
   frame: number;
   bounds: Bounds;
   center?: Bounds;
   pivot?: { x: number; y: number };
 }
 
-export interface AsepriteSlice {
+interface AsepriteSlice {
   name: string;
   flags: number;
   keys: AsepriteSliceKey[];
 }
 
-export interface AsepriteTileset {
+interface AsepriteTileset {
   id: number;
   flags: number;
   numTiles: number;
@@ -515,18 +515,18 @@ export interface AsepriteTileset {
   embeddedImageCompressedBytes?: number;
 }
 
-export interface AsepriteExternalFile {
+interface AsepriteExternalFile {
   id: number;
   type: number;
   name: string;
 }
 
-export interface PaletteEntryPreview {
+interface PaletteEntryPreview {
   rgba: number[];
   name?: string;
 }
 
-export interface AsepritePalette {
+interface AsepritePalette {
   paletteSize: number;
   first: number;
   last: number;
@@ -535,7 +535,7 @@ export interface AsepritePalette {
   changedCount: number;
 }
 
-export interface AsepriteColorProfile {
+interface AsepriteColorProfile {
   type: number;
   flags: number;
   gamma: number;

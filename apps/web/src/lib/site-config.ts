@@ -6,16 +6,7 @@ export interface PostalAddress {
   addressCountry: string;
 }
 
-/**
- * Contact details for `Organization.contactPoint` / `.address`.
- *
- * Only monitored channels: schema.org contact data is a legitimacy signal that
- * agents and AI search surface verbatim, so a mailbox nobody reads (or an
- * address nobody occupies) is worse than none. Phone and postal address stay
- * unset by owner decision. Whatever is set flows into the JSON-LD and
- * `/contact` — see `lib/structured-data.ts`.
- */
-export interface SiteContact {
+interface SiteContact {
   email: string | null;
   telephone: string | null;
   address: PostalAddress | null;
@@ -26,6 +17,7 @@ const operator = {
   name: "Kaiyu Hsu",
 };
 
+// WARNING: monitored channels only; JSON-LD and /contact surface them verbatim, so an unread one is worse than none.
 const contact: SiteContact = {
   address: null,
   email: operator.email,

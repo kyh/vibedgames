@@ -15,7 +15,7 @@ export interface MoveOption {
   reflex: boolean;
 }
 
-export interface ActionOption {
+interface ActionOption {
   description: string;
   keys: string[];
 }
@@ -32,7 +32,7 @@ export interface Controls {
   minDisplacement: number | null;
 }
 
-export const DEFAULT_GOAL =
+const DEFAULT_GOAL =
   "Play the game well: stay alive, keep moving through the level, raise the score, and avoid whatever the state marks as hazards, enemies or damage.";
 
 const NONE: MoveOption = {
