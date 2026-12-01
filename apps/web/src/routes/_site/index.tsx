@@ -16,9 +16,7 @@ import {
 } from "@/lib/content-negotiation";
 import { docToMarkdown } from "@/lib/doc";
 import { docHead } from "@/lib/doc-route";
-import { installResponse } from "@/lib/install-response";
-
-const AI_BOT_UA = /(?:ClaudeBot|Claude-User|Claude-SearchBot|GPTBot|ChatGPT-User|OAI-SearchBot)/iu;
+import { AI_BOT_UA, installResponse } from "@/lib/install-response";
 
 const HOME_VARY = `${VARY}, User-Agent`;
 
