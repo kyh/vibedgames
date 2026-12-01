@@ -59,6 +59,10 @@ export const ASSET_TOOLS = {
     description: "Turn a generated pose board into clean, aligned animation frames.",
     load: rawTool(async () => await import("./asset/process-sheet.ts")),
   },
+  "rebuild-object": {
+    description: "Rebuild an object from a reference image as rigged three.js code (needs uv).",
+    load: rawTool(async () => await import("./asset/rebuild-object.ts")),
+  },
   "recover-component-frames": {
     description: "Recover frames from a pose board by connected components.",
     load: rawTool(async () => await import("./asset/recover-component-frames.ts")),

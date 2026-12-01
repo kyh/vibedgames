@@ -22,7 +22,8 @@
     "dev": "node scripts/build.ts --watch",
     "clean": "rm -rf .turbo dist node_modules",
     "test": "node --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p templates/none && tsc --noEmit -p templates/phaser && tsc --noEmit -p templates/react-r3f && tsc --noEmit -p templates/threejs"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p templates/none && tsc --noEmit -p templates/phaser && tsc --noEmit -p templates/react-r3f && tsc --noEmit -p templates/threejs",
+    "vendor:rebuild-object": "node scripts/vendor-rebuild-object.ts"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",

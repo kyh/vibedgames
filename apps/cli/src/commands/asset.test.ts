@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { ASSET_TOOLS } from "./asset.ts";
 
-const PYTHON_TOOLS = new Set(["align-framing", "render-model"]);
+const PYTHON_TOOLS = new Set(["align-framing", "rebuild-object", "render-model"]);
 
 const nodeTools = Object.keys(ASSET_TOOLS).filter((name) => !PYTHON_TOOLS.has(name));
 
