@@ -9,7 +9,7 @@ import {
   oauthDeviceAuthorization,
 } from "@better-auth/oauth-provider";
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
-import { OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
+import { CONNECTOR_OAUTH_SCOPES, OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
 import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, formCsrfMiddleware } from "better-auth/api";
@@ -73,6 +73,8 @@ const configured = (credentials: SocialProviderCredentials | undefined) =>
 export const createAuth = (opts: AuthOptions) => {
   const { db, baseURL, mailer, reviewer, secret, productionURL = baseURL } = opts;
   const resources = oauthResources(baseURL);
+  const allScopes = [...DEFAULT_OAUTH_SCOPES, ...Object.keys(OAUTH_SCOPES)];
+  const connectorScopes = [...DEFAULT_OAUTH_SCOPES, ...CONNECTOR_OAUTH_SCOPES];
   const socialProviders: SocialProviders = {};
   const github = configured(opts.github);
 
@@ -129,17 +131,20 @@ export const createAuth = (opts: AuthOptions) => {
       nativeLoopbackClients(),
       seedFailureContained(
         mcp({
+          advertisedMetadata: { scopes_supported: connectorScopes },
           allowDynamicClientRegistration: true,
           allowUnauthenticatedClientRegistration: true,
           cachedResources: new Set([resources.mcp, resources.api]),
           clientRegistrationAllowedResources: [resources.mcp, resources.api],
+          clientRegistrationAllowedScopes: allScopes,
           clientRegistrationDefaultResources: [resources.mcp, resources.api],
+          clientRegistrationDefaultScopes: connectorScopes,
           consentPage: "/oauth/consent",
           loginPage: "/auth/login",
           refreshTokenReuseInterval: 30,
           resource: resources.mcp,
           resources: [{ identifier: resources.api, name: "vibedgames API" }],
-          scopes: [...DEFAULT_OAUTH_SCOPES, ...Object.keys(OAUTH_SCOPES)],
+          scopes: allScopes,
         }),
       ),
       cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),

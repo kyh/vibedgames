@@ -22,7 +22,6 @@ import {
   isUnbilledTerminalStatus,
   parseBillableUnits,
 } from "../credits/queue-calls";
-import { purchasesEnabled } from "../credits/stripe";
 import { os, requireSession } from "../orpc";
 import { signUploadUrl } from "../storage/signed-urls";
 import { forwardInput } from "./forward-input";
@@ -220,24 +219,17 @@ const platformFetchJson =
     } satisfies PlatformAnswer;
   };
 
-export const requirePositiveBalance = async (db: Db, userId: string, canBuy: boolean) => {
+export const requirePositiveBalance = async (db: Db, userId: string) => {
   const balanceMicro = await getBalanceMicro(db, userId);
 
   if (balanceMicro > 0) {
     return;
   }
 
-  const addCredit = canBuy
-    ? "`vg credits buy <usd>` prints a checkout link for a person to pay, " +
-      "`vg credits redeem <code>` applies a credit code, " +
-      "or buy at https://www.vibedgames.com/settings#credits."
-    : "`vg credits redeem <code>` applies a credit code, " +
-      "or redeem one at https://www.vibedgames.com/settings#credits.";
-
   throw new ORPCError("FORBIDDEN", {
     message:
       `insufficient_credits: your balance is ${formatUsd(balanceMicro)}. ` +
-      `Generation is paused until the account has credit: ${addCredit}`,
+      "Generation is paused until the account has credit.",
   });
 };
 
@@ -308,7 +300,7 @@ export const forward = async (context: ORPCContext, raw: ForwardCall) => {
     const gated = user.role !== "admin";
 
     if (gated) {
-      await requirePositiveBalance(context.db, userId, purchasesEnabled(context.billing));
+      await requirePositiveBalance(context.db, userId);
     }
 
     pricing = await getEndpointPricing(queueCall.endpointId, platformFetchJson(apiKey, config));

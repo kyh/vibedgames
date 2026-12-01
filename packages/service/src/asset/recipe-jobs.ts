@@ -21,7 +21,6 @@ import {
   settleRecipe,
   staleRecipeJobs,
 } from "../credits/recipe-metering";
-import { purchasesEnabled } from "../credits/stripe";
 import { requirePositiveBalance, storeFile } from "../generate/generate-router";
 import { readBytesBounded } from "../generate/provider-io";
 
@@ -266,7 +265,7 @@ export const submitRecipe = async (
   );
 
   if (user.role !== "admin") {
-    await requirePositiveBalance(context.db, user.id, purchasesEnabled(context.billing));
+    await requirePositiveBalance(context.db, user.id);
   }
 
   if ((await runningRecipeJobs(context.db, user.id)) >= MAX_RUNNING) {

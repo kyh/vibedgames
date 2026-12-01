@@ -24,3 +24,13 @@ export type RequiredScope = OAuthScope | "profile";
 
 export const isOAuthScope = (scope: string): scope is OAuthScope =>
   Object.hasOwn(OAUTH_SCOPES, scope);
+
+/**
+ * The scopes a connected app is offered and gets by default: every scope but
+ * `credits:write`. Chat hosts' app rules (ChatGPT's among them) forbid an app
+ * that sells or redeems credit, so no MCP tool needs it and discovery and
+ * client registration leave it out; the `vg` CLI asks for it by name.
+ */
+export const CONNECTOR_OAUTH_SCOPES = Object.keys(OAUTH_SCOPES)
+  .filter(isOAuthScope)
+  .filter((scope) => scope !== "credits:write");

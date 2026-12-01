@@ -204,7 +204,6 @@ describe("mcp endpoint", () => {
         "asset_video_probe",
         "asset_video_to_sheet",
         "credits",
-        "credits_redeem",
         "deploy",
         "deployments",
         "deployments_delete",
@@ -256,7 +255,6 @@ describe("mcp endpoint", () => {
       "generate",
       "generate_image",
       "deploy",
-      "credits_redeem",
       "asset_optimize",
       "asset_add_animations",
     ]) {
@@ -546,6 +544,7 @@ describe("mcp endpoint", () => {
       /^Bearer resource_metadata="https:\/\/vibedgames\.com\/\.well-known\/oauth-protected-resource\/mcp"/u,
     );
     assert.match(challenge, /scope="[^"]*\bgames:write\b[^"]*"/u);
+    assert.doesNotMatch(challenge, /credits:write/u);
     assert.match(JSON.stringify(body), /OAuth/u);
   });
 

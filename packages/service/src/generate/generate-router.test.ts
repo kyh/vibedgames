@@ -284,6 +284,18 @@ describe("forward submit", () => {
     });
   });
 
+  test("refuses a broke member's submit without pointing at a way to add credit", async () => {
+    await stubFal();
+    await db.delete(creditEntry);
+
+    await assert.rejects(submit("/fal-ai/flux/dev", "user"), {
+      code: "FORBIDDEN",
+      message:
+        "insufficient_credits: your balance is $0.00. Generation is paused until the account has credit.",
+    });
+    assert.ok(!ranOnQueue());
+  });
+
   test("bills every queue POST as a submit, whatever `requests` segment it holds", async () => {
     const posts = [
       "/owner/model/sub/requests",

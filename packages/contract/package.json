@@ -12,6 +12,7 @@
     "./auth/oauth-scopes": "./src/auth/oauth-scopes.ts",
     "./base": "./src/base.ts",
     "./cli": "./src/cli.ts",
+    "./credits/credits-contract": "./src/credits/credits-contract.ts",
     "./credits/credits-limits": "./src/credits/credits-limits.ts",
     "./deploy/content-types": "./src/deploy/content-types.ts",
     "./deploy/deploy-schema": "./src/deploy/deploy-schema.ts",
