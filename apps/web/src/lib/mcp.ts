@@ -12,14 +12,14 @@ import { APIError } from "better-auth/api";
 import { createInsufficientScopeError } from "better-auth/oauth2";
 import { z } from "zod";
 
-import { jsonError } from "@/lib/json-error";
-import type { McpApps } from "@/lib/mcp-gallery";
-import { registerApps } from "@/lib/mcp-gallery";
-import { registerSkills } from "@/lib/mcp-skills";
-import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "@/lib/mcp-tasks";
-import type { McpContext, Skill } from "@/lib/mcp-tools";
-import { TASK_TOOLS, tools } from "@/lib/mcp-tools";
-import { isCrossOrigin, reportFaults } from "@/lib/orpc-handler";
+import { jsonError } from "#/lib/json-error.ts";
+import type { McpApps } from "#/lib/mcp-gallery.ts";
+import { registerApps } from "#/lib/mcp-gallery.ts";
+import { registerSkills } from "#/lib/mcp-skills.ts";
+import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "#/lib/mcp-tasks.ts";
+import type { McpContext, Skill } from "#/lib/mcp-tools.ts";
+import { TASK_TOOLS, tools } from "#/lib/mcp-tools.ts";
+import { isCrossOrigin, reportFaults } from "#/lib/orpc-handler.ts";
 
 const converters = [new ZodToJsonSchemaConverter()];
 

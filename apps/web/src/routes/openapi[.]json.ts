@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { generateOpenAPISpec } from "@/lib/openapi-spec";
+import { generateOpenAPISpec } from "#/lib/openapi-spec.ts";
 
 export const Route = createFileRoute("/openapi.json")({
   server: {

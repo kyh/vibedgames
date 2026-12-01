@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { z } from "zod";
 
-import { generateOpenAPISpec } from "./openapi-spec";
+import { generateOpenAPISpec } from "./openapi-spec.ts";
 
 const errorRef = z.object({
   content: z.object({

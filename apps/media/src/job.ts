@@ -14,7 +14,7 @@ import {
 } from "@repo/contract/asset/recipe-job-wire";
 import { z } from "zod";
 
-import { JobFailureError } from "./job-failure";
+import { JobFailureError } from "./job-failure.ts";
 
 type JobState = RecipeJobState;
 

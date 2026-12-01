@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { ApiKeySettings } from "@/components/settings/api-key-settings";
-import { ConnectedAppsSettings } from "@/components/settings/connected-apps-settings";
-import { CreditsSettings } from "@/components/settings/credits-settings";
-import { ProfileSettings } from "@/components/settings/profile-settings";
+import { ApiKeySettings } from "#/components/settings/api-key-settings.tsx";
+import { ConnectedAppsSettings } from "#/components/settings/connected-apps-settings.tsx";
+import { CreditsSettings } from "#/components/settings/credits-settings.tsx";
+import { ProfileSettings } from "#/components/settings/profile-settings.tsx";
 
 const SettingsPage = () => {
   const { user } = Route.useRouteContext();

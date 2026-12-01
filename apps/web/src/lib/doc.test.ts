@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import type { Doc } from "@/lib/doc";
-import { docToMarkdown, docToText, headingId, p, parseInline, table, ul } from "@/lib/doc";
+import type { Doc } from "#/lib/doc.ts";
+import { docToMarkdown, docToText, headingId, p, parseInline, table, ul } from "#/lib/doc.ts";
 
 const doc: Doc = {
   description: "A [sample](/about) doc.",

@@ -1,9 +1,9 @@
-import type { Doc } from "@/lib/doc";
-import type { PostalAddress } from "@/lib/site-config";
-import { featuredGames, gameUrl } from "@/components/game/data";
-import { pageLastModified } from "@/content/site-map";
-import { pageImage, siteVideo } from "@/lib/og-media";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import type { PostalAddress } from "#/lib/site-config.ts";
+import { featuredGames, gameUrl } from "#/components/game/data.ts";
+import { pageLastModified } from "#/content/site-map.ts";
+import { pageImage, siteVideo } from "#/lib/og-media.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const ORG_ID = `${siteConfig.url}/#organization`;
 const SITE_ID = `${siteConfig.url}/#website`;

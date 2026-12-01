@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
-import type { Doc } from "@/lib/doc";
-import { Blocks, SectionHeading, SiteLinks } from "@/components/site/prose";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { Blocks, SectionHeading, SiteLinks } from "#/components/site/prose.tsx";
+import { siteConfig } from "#/lib/site-config.ts";
 
 /**
  * The Privacy Policy and the Terms of Use, rendered from their {@link Doc}.

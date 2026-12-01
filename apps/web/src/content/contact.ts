@@ -1,5 +1,5 @@
-import type { Block, Doc } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Block, Doc } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const directBlocks: Block[] = [];
 

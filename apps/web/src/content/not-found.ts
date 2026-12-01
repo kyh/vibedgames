@@ -1,6 +1,6 @@
-import type { Doc } from "@/lib/doc";
-import { docToMarkdown } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { docToMarkdown } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 /**
  * The 404 body.

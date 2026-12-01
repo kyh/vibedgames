@@ -6,21 +6,21 @@ import { useRender } from "@base-ui/react/use-render";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 
-import { useIsMobile } from "@repo/ui/hooks/use-mobile";
+import { useIsMobile } from "#/hooks/use-mobile.ts";
 import { cn } from "cn";
-import "@repo/ui/lib/css-variables";
-import { Button } from "@repo/ui/components/button";
-import { Input } from "@repo/ui/components/input";
-import { Separator } from "@repo/ui/components/separator";
+import "#/lib/css-variables.ts";
+import { Button } from "#/components/button.tsx";
+import { Input } from "#/components/input.tsx";
+import { Separator } from "#/components/separator.tsx";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@repo/ui/components/sheet";
-import { Skeleton } from "@repo/ui/components/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
+} from "#/components/sheet.tsx";
+import { Skeleton } from "#/components/skeleton.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/tooltip.tsx";
 import { PanelLeftIcon } from "lucide-react";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";

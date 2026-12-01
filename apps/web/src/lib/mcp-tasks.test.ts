@@ -8,8 +8,8 @@ import type { ORPCContext } from "@repo/service/orpc";
 import { createAuth } from "@repo/service/identity/auth";
 import { z } from "zod";
 
-import { handleMcpRequest } from "./mcp";
-import { GENERATION_META, TASKS_EXTENSION } from "./mcp-tasks";
+import { handleMcpRequest } from "./mcp.ts";
+import { GENERATION_META, TASKS_EXTENSION } from "./mcp-tasks.ts";
 
 const { close, db } = await startD1();
 

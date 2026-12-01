@@ -3,7 +3,7 @@ import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { useWebHaptics } from "web-haptics/react";
 
-import { Spinner } from "@repo/ui/components/spinner";
+import { Spinner } from "#/components/spinner.tsx";
 import { cn } from "cn";
 
 const buttonVariants = cva(

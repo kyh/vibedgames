@@ -1,5 +1,5 @@
-import type { Doc } from "@/lib/doc";
-import { Blocks } from "@/components/site/prose";
+import type { Doc } from "#/lib/doc.ts";
+import { Blocks } from "#/components/site/prose.tsx";
 
 /**
  * The server-rendered text representation of a canvas- or image-only page.

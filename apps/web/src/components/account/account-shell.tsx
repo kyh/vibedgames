@@ -22,7 +22,7 @@ import {
 } from "@repo/ui/components/tooltip";
 import { useIsMobile } from "@repo/ui/hooks/use-mobile";
 
-import { authClient } from "@/auth/client";
+import { authClient } from "#/auth/client.ts";
 
 export interface ShellUser {
   name: string;

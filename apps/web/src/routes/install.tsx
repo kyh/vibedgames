@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { installResponse } from "@/lib/install-response";
+import { installResponse } from "#/lib/install-response.ts";
 
 export const Route = createFileRoute("/install")({
   server: {

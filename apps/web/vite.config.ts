@@ -5,8 +5,8 @@ import viteReact from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
-import { mcpApps } from "./mcp-apps/vite-plugin";
-import { meshoptWasm } from "./vite/meshopt-wasm";
+import { mcpApps } from "./mcp-apps/vite-plugin.ts";
+import { meshoptWasm } from "./vite/meshopt-wasm.ts";
 
 export default defineConfig({
   plugins: [
@@ -27,6 +27,5 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("vite/ndarray-pixels.ts", import.meta.url)),
       },
     ],
-    tsconfigPaths: true,
   },
 });
