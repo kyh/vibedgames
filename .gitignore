@@ -15,18 +15,10 @@ __pycache__/
 *.pyc
 
 # tanstack router
-routeTree.gen.ts
 .tanstack/
 
-# nitro
-.nitro/
-.output/
-
-# expo
-.expo/
+# build output
 dist/
-expo-env.d.ts
-apps/expo/.gitignore
 
 # misc
 .DS_Store
@@ -54,19 +46,10 @@ yarn-error.log*
 # game factory (apps/factory) — generated per-game agent workspaces
 apps/factory/.workspaces/
 
-# Supabase
-.branches
-.temp
-local.*
-.superset
-
 # claude
 .claude/scheduled_tasks.lock
 .claude/worktrees
 .playwright-mcp
-
-# local-only showcase terrain/unit sheets
-.vercel
 
 # factory per-game blackboard (apps/factory)
 .vgfactory/

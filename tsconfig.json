@@ -1,12 +1,8 @@
 {
+  "extends": "@kyh/tsconfig/node.json",
   "compilerOptions": {
-    "target": "ES2024",
-    "module": "Preserve",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noEmit": true,
-    "skipLibCheck": true,
+    // trailer-capture.ts hands callbacks to the page, where they run against the DOM
+    "lib": ["ESNext", "DOM"],
     "types": ["node"]
   },
   "include": ["scripts/**/*.ts"]

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turborepo.org/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
   "agentGuidance": false,
   "ui": "tui",
   "tasks": {
@@ -14,10 +14,6 @@
       "cache": false,
       "persistent": true
     },
-    "db": {
-      "cache": false,
-      "persistent": true
-    },
     "studio": {
       "cache": false,
       "persistent": true
@@ -28,7 +24,7 @@
     },
     "typecheck": {
       "dependsOn": ["^topo", "^build"],
-      "outputs": [".cache/tsbuildinfo.json"]
+      "outputs": [".cache/tsbuildinfo.json", ".cloudflare/types/**"]
     },
     "clean": {
       "cache": false

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { adminBase } from "../base";
-import { documented } from "../openapi";
-import { createUserInput, grantCreditsInput } from "./admin-schema";
+import { adminBase } from "../base.ts";
+import { documented } from "../openapi.ts";
+import { createUserInput, grantCreditsInput } from "./admin-schema.ts";
 
 const adminUser = z.object({
   banExpires: z.date().nullish(),

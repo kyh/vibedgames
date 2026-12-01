@@ -55,7 +55,7 @@ const RedeemCode = ({
           setOpen(false);
         }, REDEEMED_CLOSE_MS);
 
-        await qc.invalidateQueries({ queryKey: orpc.credits.me.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.credits.me.key() });
       },
     }),
   );
@@ -161,7 +161,7 @@ const VerifyEmailToRedeem = ({ email }: { email: string }) => {
               return true;
             }}
             onSuccess={() => {
-              void qc.invalidateQueries({ queryKey: orpc.credits.me.queryKey() });
+              void qc.invalidateQueries({ queryKey: orpc.credits.me.key() });
             }}
           />
         </Field>

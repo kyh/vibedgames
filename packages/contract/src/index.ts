@@ -4,15 +4,15 @@ import type {
   RouterContractClient,
 } from "@orpc/contract";
 
-import { adminContract } from "./admin/admin-contract";
-import { apiKeyContract } from "./auth/api-key-contract";
-import { authContract } from "./auth/auth-contract";
-import { connectedAppsContract } from "./auth/connected-apps-contract";
-import { creditsContract } from "./credits/credits-contract";
-import { deployContract } from "./deploy/deploy-contract";
-import { generateContract } from "./generate/generate-contract";
-import { playtestContract } from "./playtest/playtest-contract";
-import { waitlistContract } from "./waitlist/waitlist-contract";
+import { adminContract } from "./admin/admin-contract.ts";
+import { apiKeyContract } from "./auth/api-key-contract.ts";
+import { authContract } from "./auth/auth-contract.ts";
+import { connectedAppsContract } from "./auth/connected-apps-contract.ts";
+import { creditsContract } from "./credits/credits-contract.ts";
+import { deployContract } from "./deploy/deploy-contract.ts";
+import { generateContract } from "./generate/generate-contract.ts";
+import { playtestContract } from "./playtest/playtest-contract.ts";
+import { waitlistContract } from "./waitlist/waitlist-contract.ts";
 
 /** The API's single source of truth: @repo/service implements it, clients type against it. */
 export const contract = {

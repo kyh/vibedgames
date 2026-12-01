@@ -657,7 +657,7 @@ const median = (values: readonly number[]) => {
 };
 
 /**
- * Nothing in this world sits on `terrain.heightAt` (see CLAUDE.md): props seat
+ * Nothing in this world sits on `terrain.heightAt` (see AGENTS.md): props seat
  * on `makeStandingSurface`. A model's own origin may sit anywhere in its
  * bounds, so the absolute offset says nothing — what a defect looks like is an
  * instance that disagrees with the REST of its own kind. Each url is therefore

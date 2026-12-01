@@ -6,7 +6,7 @@ packages:
 catalog:
   "@cloudflare/vite-plugin": ^1.64.0
   "@cloudflare/workers-types": ^5.20261121.1
-  "@kyh/tsconfig": ^1.3.0
+  "@kyh/tsconfig": ^1.4.0
   "@orpc/client": 2.0.0-beta.45
   "@orpc/contract": 2.0.0-beta.45
   "@orpc/json-schema": 2.0.0-beta.45
@@ -24,22 +24,24 @@ catalog:
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
   "@vitejs/plugin-react": ^6.3.0
-  "@vitejs/plugin-react-swc": ^4.3.1
   # exact: a beta, whose config API moves between releases
   cf: 1.0.0-beta.32
   cn: ^0.4.0
-  globals: ^17.6.0
   react: ^19.3.1
   react-dom: ^19.3.1
   tailwindcss: ^4.3.5
   typescript: ^7.0.2
   vite: ^8.3.8
-  vite-tsconfig-paths: ^6.1.1
   # 4.163+ writes no Build Output root config.json for cf 1.0.0-beta.12, so apps/party's build fails
   wrangler: ~4.162.0
   zod: ^4.6.7
 
+catalogPrune: true
+
 linkWorkspacePackages: true
+
+# package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.
+runtimeOnFail: download
 
 publicHoistPattern:
   - "@cloudflare/workers-types"
@@ -61,29 +63,24 @@ overrides:
 # apps/games/test/worker.test.ts drives Miniflare through the top-level single-worker
 # options that 5.x replaces with a per-worker `config` object. npm's `latest` tag
 # already points at a 5.x alpha, so `pnpm up --latest` reaches it unless told not to.
-updateConfig:
-  ignoreDependencies:
+update:
+  ignoreDeps:
     - miniflare
     # better-auth 1.7.3+ drops `account.issuer`, which prod D1 holds as NOT NULL
     # inside the unique `(issuer, account_id)` index: every account insert would
     # fail. Pinned exact at 1.7.2 until the column is migrated off.
     - better-auth
     - "@better-auth/*"
-# TanStack Start 1.0 (react-start 1.169.1) and oRPC 2.0.0-beta.45, published inside the
-# release-age window; drop these once they are a day old and a fresh install passes without them.
+
+# Stated although 1440 is pnpm's default: only an explicit value is strict. The
+# built-in one falls back to a version inside the cooldown when no older one
+# satisfies the range, which a pinned or freshly bumped range always hits.
+minimumReleaseAge: 1440
+minimumReleaseAgeExcludePrune: true
+# oRPC 2.0.0-beta.45, published inside the release-age window; drop these once they are a
+# day old and a fresh install passes without them.
 minimumReleaseAgeExclude:
-  - "@tanstack/react-router@1.170.44"
-  - "@tanstack/react-start-client@1.168.42"
-  - "@tanstack/react-start-rsc@0.1.62"
-  - "@tanstack/react-start-server@1.167.49"
-  - "@tanstack/react-start@1.169.1"
-  - "@tanstack/router-core@1.171.37"
-  - "@tanstack/router-generator@1.167.43"
-  - "@tanstack/router-plugin@1.168.45"
-  - "@tanstack/start-client-core@1.170.37"
-  - "@tanstack/start-plugin-core@1.171.52"
-  - "@tanstack/start-server-core@1.169.42"
-  - "@tanstack/start-storage-context@1.167.39"
+  - "@kyh/tsconfig@1.4.0"
   - "@orpc/client@2.0.0-beta.45"
   - "@orpc/contract@2.0.0-beta.45"
   - "@orpc/json-schema@2.0.0-beta.45"
@@ -93,4 +90,3 @@ minimumReleaseAgeExclude:
   - "@orpc/tanstack-query@2.0.0-beta.45"
   - "@orpc/zod@2.0.0-beta.45"
   - "@orpc/mcp@2.0.0-beta.45"
-  # ultracite 8.3 and its landmines preset, published inside the release-age window.

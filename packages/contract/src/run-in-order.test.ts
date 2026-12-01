@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { repeatWhile, runInOrder } from "./run-in-order";
+import { repeatWhile, runInOrder } from "./run-in-order.ts";
 
 test("runInOrder starts each step after the last settles, and keeps the order", async () => {
   const seen: string[] = [];

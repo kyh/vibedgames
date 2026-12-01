@@ -12,7 +12,7 @@ pnpm --filter @repo/crazy-waymo test        # headless world-gen invariant harne
 vg playtest --game crazy-waymo              # drive the deployed build in a real browser
 ```
 
-World tooling (see [CLAUDE.md](./CLAUDE.md) for when each is required): `pnpm bake:world` regenerates + installs `public/world/*.bin`, `pnpm bake:map` re-bakes the OSM vector network + street mask, `pnpm lint:streets` prints a street-mask sanity report.
+World tooling (see [AGENTS.md](./AGENTS.md) for when each is required): `pnpm bake:world` regenerates + installs `public/world/*.bin`, `pnpm bake:map` re-bakes the OSM vector network + street mask, `pnpm lint:streets` prints a street-mask sanity report.
 
 ## Routes
 
@@ -47,4 +47,4 @@ World tooling (see [CLAUDE.md](./CLAUDE.md) for when each is required): `pnpm ba
 
 Multiplayer: everyone auto-joins a shared room via `@vibedgames/multiplayer` — other drivers nearby appear as remote cars with chat bubbles.
 
-Architecture, world-bake rules (`WORLD_REV`), and headless verification hooks: [CLAUDE.md](./CLAUDE.md).
+Architecture, world-bake rules (`WORLD_REV`), and headless verification hooks: [AGENTS.md](./AGENTS.md).

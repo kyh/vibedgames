@@ -37,13 +37,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: pnpm/setup@v2
+      - uses: pnpm/setup@v2.1.0
         with:
-          runtime: node@24
           cache: true
 
       # Example games plus anything downstream of a changed package (@repo/embed,

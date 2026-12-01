@@ -22,6 +22,7 @@
     "cf": "catalog:",
     "miniflare": "4.20260730.0",
     "partyserver": "^0.5.10",
+    "tsx": "^4.23.15",
     "typescript": "catalog:",
     "wrangler": "catalog:",
     "zod": "catalog:"

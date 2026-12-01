@@ -6,7 +6,8 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "allowImportingTsExtensions": true
   },
   "include": ["**/*.ts", "**/*.tsx", "env.d.ts", ".cloudflare/types/index.d.ts"],
   "exclude": ["node_modules", ".wrangler", ".tanstack", ".cloudflare/output"]

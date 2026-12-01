@@ -38,7 +38,7 @@ export const ConnectedAppsSettings = () => {
       onSuccess: async () => {
         toast.success("App disconnected");
 
-        await qc.invalidateQueries({ queryKey: orpc.connectedApps.list.queryKey() });
+        await qc.invalidateQueries({ queryKey: orpc.connectedApps.list.key() });
       },
     }),
   );

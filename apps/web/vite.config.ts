@@ -9,7 +9,7 @@ import { mcpApps } from "./mcp-apps/vite-plugin";
 export default defineConfig({
   plugins: [
     cloudflare({
-      experimental: { newConfig: { cfBuildOutput: true, types: { includeRuntime: false } } },
+      experimental: { newConfig: { cfBuildOutput: true } },
       viteEnvironment: { name: "ssr" },
     }),
     tanstackStart(),

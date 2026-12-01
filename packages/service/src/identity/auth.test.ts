@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { runInOrder } from "@repo/contract/run-in-order";
+
 import type { Email } from "../email/mailer";
 import { startD1 } from "../d1.test-utils";
 import type { ReviewerSignIn } from "./reviewer-sign-in";
@@ -95,6 +97,31 @@ test("a code's sign-in from another site is refused, and from this one goes thro
   });
 });
 
+test("a client's own X-Forwarded-For buys no fresh rate-limit counter", async () => {
+  await withAuth(async (auth) => {
+    const statuses = await runInOrder(
+      ["203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4"],
+      async (address) => {
+        const response = await auth.handler(
+          new Request("https://vibedgames.com/api/auth/email-otp/send-verification-otp", {
+            body: JSON.stringify({ email: EMAIL, type: "sign-in" }),
+            headers: {
+              "content-type": "application/json",
+              origin: "https://vibedgames.com",
+              "x-forwarded-for": address,
+            },
+            method: "POST",
+          }),
+        );
+
+        return response.status;
+      },
+    );
+
+    assert.deepEqual(statuses, [200, 200, 200, 429]);
+  });
+});
+
 test("password-reset codes are never sent", async () => {
   await withAuth(async (auth, sent) => {
     await auth.api.sendVerificationOTP({ body: { email: EMAIL, type: "forget-password" } });
@@ -157,4 +184,37 @@ test("a reviewer sign-in needs both halves, well-formed", () => {
   assert.equal(reviewerSignInOf(undefined, "123456"), undefined);
   assert.equal(reviewerSignInOf("review@example.com", "12345a"), undefined);
   assert.equal(reviewerSignInOf("not-an-email", "123456"), undefined);
+});
+
+test("every allowed host is a trusted origin, and no other host is", async () => {
+  const d1 = await startD1();
+
+  try {
+    const auth = createAuth({
+      allowedHosts: ["vibedgames.com", "www.vibedgames.com"],
+      baseURL: "https://www.vibedgames.com",
+      db: d1.db,
+      mailer: async () => {
+        await Promise.resolve();
+      },
+      secret: "test-secret-test-secret-test-secret",
+    });
+
+    const statusFrom = async (origin: string) => {
+      const response = await auth.handler(
+        new Request("https://www.vibedgames.com/api/auth/email-otp/send-verification-otp", {
+          body: JSON.stringify({ email: EMAIL, type: "sign-in" }),
+          headers: { "content-type": "application/json", origin },
+          method: "POST",
+        }),
+      );
+
+      return response.status;
+    };
+
+    assert.equal(await statusFrom("https://vibedgames.com"), 200);
+    assert.equal(await statusFrom("https://elsewhere.example"), 403);
+  } finally {
+    await d1.close();
+  }
 });

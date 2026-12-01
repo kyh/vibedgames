@@ -4,6 +4,7 @@ import { styleText } from "node:util";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractClient } from "@repo/contract";
+import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
 import { mcpConformance } from "./mcp-conformance";
@@ -190,6 +191,20 @@ const main = async () => {
 
   await step("the web app answers /auth/login", async () => {
     await pollLogin(performance.now(), 0, "no response at all");
+  });
+
+  await step("no page or API answer may be framed", async () => {
+    await runInOrder(["/auth/login", "/openapi.json"], async (route) => {
+      const response = await fetch(url(route), { redirect: "manual", signal: deadline() });
+      const policy = response.headers.get("content-security-policy");
+
+      if (
+        policy !== "frame-ancestors 'none'" ||
+        response.headers.get("x-frame-options") !== "DENY"
+      ) {
+        fail(`${route} answered without the anti-framing headers (CSP: ${policy ?? "none"})`);
+      }
+    });
   });
 
   await step("a code's sign-in from another site is refused", async () => {

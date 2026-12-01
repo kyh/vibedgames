@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { runInput } from "./generate-schema";
+import { runInput } from "./generate-schema.ts";
 
 /**
  * The default model the model-catalog skill names for each kind of asset,

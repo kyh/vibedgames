@@ -9,7 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import { user } from "./drizzle-schema-auth";
+import { user } from "./drizzle-schema-auth.ts";
 
 /**
  * Credit codes: a signed-in user redeems one for `creditMicro` of generation
