@@ -47,8 +47,8 @@ Raise `distribute.build`, build the game, run `vg distribute android`, then:
 
 ```sh
 npx cap build android --androidreleasetype AAB \
-  --keystorepath ~/keys/my-game-upload.jks --keystorepass "$KEYSTORE_PASS" \
-  --keystorealias upload --keystorealiaspass "$KEY_PASS"
+  --keystorepath ~/keys/my-game-upload.jks --keystorepass YOUR_KEYSTORE_PASSWORD \
+  --keystorealias upload --keystorealiaspass YOUR_KEY_PASSWORD
 # → android/app/build/outputs/bundle/release/app-release-signed.aab
 ```
 

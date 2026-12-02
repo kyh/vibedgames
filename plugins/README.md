@@ -1,26 +1,29 @@
 # Plugins
 
-The game studio, as skills. One Claude Code plugin, [`vibedgames`](./vibedgames),
-listed in [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json):
-a `.claude-plugin/plugin.json` manifest plus a flat `skills/` directory. One
-plugin, not one per area, so a single install gets the whole studio and skills
-can point at each other.
+The game studio, as skills, in three Claude Code plugins listed in
+[`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json). Each is a
+`.claude-plugin/plugin.json` manifest plus a flat `skills/` directory. The Claude
+directory takes at most 500 KiB of text per new plugin from an unverified
+organization, so the studio is split by area. Skills still call on each other by
+name, and every install path puts all three side by side.
 
-These are the product, not tooling for this repo: `vg init` installs them into a
-user's project (for Claude Code, Cursor and Codex), and `vg update` refreshes
-them. Claude Code users can also install straight from the marketplace:
-`claude plugin marketplace add kyh/vibedgames-plugins`, then
-`claude plugin install vibedgames@vibedgames`. An agent that has them can do what
-a studio does — design, scaffold, generate art, add multiplayer, tune feel, ship.
+These are the product, not tooling for this repo: `vg init` installs every
+plugin's skills into a user's project (for Claude Code, Cursor and Codex), and
+`vg update` refreshes them. Claude Code users can also install straight from the
+marketplace: `claude plugin marketplace add kyh/vibedgames-plugins`, then
+`claude plugin install <plugin>@vibedgames` for each. An agent that has them can
+do what a studio does — design, scaffold, generate art, add multiplayer, tune
+feel, ship.
 
-| Area           | Skills                                                                                                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Craft          | `game-playbook` · `ask-me` · `teach-me` · `game-feel` · `game-balance` · `game-ui` · `level-design` · `onboarding` · `animation` · `vfx` · `audio` · `look` · `action-3d` · `design-lenses` · `finish-it` · `production` |
-| Engines        | `phaser` · `threejs` · `capacitor-ios`                                                                                                                                                                                   |
-| Features       | `multiplayer` · `gamepad`                                                                                                                                                                                                |
-| Generation     | `generate` · `model-catalog` · `model-prompting` · `media-workflow` · `pixel-art` · `character-design` · `cinematography` · `storytelling` · `regenerate-3d`                                                             |
-| Asset pipeline | `animated-spritesheets` · `aseprite` · `asset-pipeline` · `image-to-threejs` · `pixel-snapper`                                                                                                                           |
-| Tooling        | `vg-setup` · `deploy` · `distribute` · `fork` · `playtest` · `ship-ready` · `trailer`                                                                                                                                    |
+| Plugin                                     | Skills                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`vibedgames`](./vibedgames)               | `game-playbook` · `ask-me` · `teach-me` · `game-feel` · `game-balance` · `game-ui` · `level-design` · `onboarding` · `animation` · `vfx` · `look` · `design-lenses` · `finish-it` · `production` · `phaser` · `multiplayer` · `gamepad` · `vg-setup` · `deploy` · `distribute` · `fork` · `playtest` · `ship-ready` |
+| [`vibedgames-assets`](./vibedgames-assets) | `generate` · `model-catalog` · `model-prompting` · `media-workflow` · `pixel-art` · `character-design` · `cinematography` · `storytelling` · `audio` · `trailer` · `animated-spritesheets` · `aseprite` · `asset-pipeline` · `pixel-snapper`                                                                        |
+| [`vibedgames-3d`](./vibedgames-3d)         | `threejs` · `action-3d` · `image-to-threejs` · `regenerate-3d` · `capacitor-ios`                                                                                                                                                                                                                                    |
+
+`vibedgames` also carries the MCP server (`.mcp.json`) and the OpenAI manifest
+(`plugin.json`, `mcp.json`, `assets/`); `pnpm plugin:openai` packs all three
+plugins' skills under that manifest into the one zip the OpenAI directory takes.
 
 `game-playbook` is the entry point — the build order from a one-line idea to a
 shipped game; the rest are the deep modules it routes into.
@@ -54,7 +57,8 @@ Re-run `pnpm dogfood` after adding or removing a skill, then commit the
   contains — it is the only part always in context.
 - A skill that changes a user's output owns the lesson. Durable craft belongs
   in the SKILL.md (or its scripts), never only in a session note.
-- New skills go in `vibedgames/skills/`. Don't split out a second plugin; one
-  install should get the whole studio.
+- A new skill goes in the plugin whose area it serves. Keep each plugin's text
+  under 500 KiB (`pnpm dogfood` flags one that goes over); add a fourth
+  plugin rather than overfill one.
 - End-user-facing skills never name the generation provider as a brand — model
   endpoint IDs pass through verbatim, everything else is just "the CLI".
