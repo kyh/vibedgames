@@ -1,226 +1,83 @@
-import type { PlayerLimit } from "@vibedgames/multiplayer";
-import type { Arena } from "./arena.ts";
-import type { ClockStamp } from "../util/clock.ts";
 
-export const TILE = 64;
-export const GRID_COLS = 19;
-export const GRID_ROWS = 15;
+/** Cells across and down. Odd, so the board has a centre cell. */
+export const GRID = 49;
 
-export const WORLD_W = GRID_COLS * TILE;
-export const WORLD_H = GRID_ROWS * TILE;
+/** Bodies in a match: people first, bots fill the rest. */
+export const MATCH_SIZE = 64;
 
-export const FUSE_MS = 2200;
-export const EXPLOSION_MS = 480;
+/** People a room seats; the rest of `MATCH_SIZE` are bots. */
+export const MAX_PEOPLE = 48;
 
-/** The host simulation's fixed step, on the sim clock. */
-export const HOST_STEP_MS = 50;
+/** Room id; bump the suffix with every incompatible wire change. */
+export const ROOM_ID = "kablam-v1";
 
-export const BASE_BOMBS = 1;
-export const BASE_RANGE = 2;
-export const BASE_MOVE_MS = 175;
+/** How long to wait for the party server before playing a local room. */
+export const FALLBACK_MS = 3500;
 
-export const MAX_BOMBS = 8;
+/** Seconds a bomb burns before it goes off. */
+export const FUSE = 2.4;
+
+/** Seconds between bombs in one chain going off. */
+export const CHAIN_DELAY = 0.07;
+
+/** Seconds a blast stays hot. */
+export const FIRE_TIME = 0.6;
+
+/** Cells per second at no speed pick-ups, and what each pick-up adds. */
+export const BASE_SPEED = 3.6;
+export const SPEED_STEP = 0.55;
+export const MAX_SPEED_UPS = 5;
+
+export const START_BOMBS = 1;
+export const MAX_BOMBS = 7;
+export const START_RANGE = 2;
 export const MAX_RANGE = 8;
-export const MIN_MOVE_MS = 85;
-export const SPEED_STEP_MS = 22;
 
-/** Chance a destroyed crate drops a powerup. */
-export const POWERUP_DROP_CHANCE = 0.34;
+/** Half the width of a body, in cells: how much of a blast cell it must overlap to burn. */
+export const BODY_RADIUS = 0.3;
 
-/** Fill empty spawn corners with bots up to this many total fighters. */
-export const TARGET_FIGHTERS = 4;
+/** Chance an opened crate leaves a pick-up. */
+export const DROP_CHANCE = 0.34;
 
-/** Hard cap on bots regardless of human count (there are only 4 corners). */
-export const MAX_BOTS = 3;
+/** Seconds from the go to the first ring of the zone. */
+export const ZONE_START = 38;
 
-/** Bot step cadence (ms). A touch slower than a fresh human for fairness. */
-export const BOT_MOVE_MS = 200;
+/** Seconds of warning before a ring falls. */
+export const ZONE_WARN = 3;
 
-/** When a bot is safe and next to a crate or has an enemy in line, odds it bombs. */
-export const BOT_BOMB_CHANCE = 0.3;
+/** Seconds between rings at the start and at the end. */
+export const ZONE_GAP_FIRST = 4.2;
+export const ZONE_GAP_LAST = 2.4;
 
-export type Cell = { kind: "empty" } | { kind: "wall" } | { kind: "crate" };
+/** Seconds a ring takes to fall all the way round. */
+export const ZONE_SWEEP = 1.6;
 
-export type Dir = "up" | "down" | "left" | "right";
+/** The zone stops when this many cells are left across: the final square. */
+export const ZONE_FINAL = 5;
+export const ZONE_SUDDEN_DELAY = 20;
+export const ZONE_SUDDEN_GAP = 8;
 
-export const DIRS: readonly Dir[] = ["up", "down", "left", "right"];
+/** Seconds of countdown before a round. */
+export const COUNTDOWN = 3;
 
-export const DIR_VECT = {
-  down: [0, 1],
-  left: [-1, 0],
-  right: [1, 0],
-  up: [0, -1],
-} satisfies Record<Dir, [number, number]>;
+/** Seconds the winner's lap of honour lasts before the results. */
+export const VICTORY_TIME = 5;
 
-export type PowerupKind = "bomb" | "fire" | "speed";
+/** Seconds from the results to the next round. */
+export const RESULTS_TIME = 9;
 
-export type Powerup = {
-  col: number;
-  row: number;
-  kind: PowerupKind;
-};
+/** People who join this long after the go still take over a bot. */
+/** A guest silent this long (a hidden or frozen tab) is out: it can no longer judge its own blasts. */
+export const GUEST_QUIET_MS = 3000;
+export const LATE_JOIN = 25;
 
-export type PlayerStats = {
-  bombs: number;
-  range: number;
-  speed: number;
-};
+/** Most bodies a frame's host write may carry before it waits for the next. */
+export const BOT_SEND_HZ = 12;
+export const BODY_SEND_HZ = 20;
 
-export type Bomb = {
-  id: string;
-  ownerId: string;
-  col: number;
-  row: number;
-  placedAt: number;
-  range: number;
-};
+/** Longest frame the sim steps in one go. */
+export const MAX_DT = 1 / 20;
 
-export type Blast = {
-  id: string;
-  tiles: { col: number; row: number }[];
-  placedAt: number;
-};
+export const PICKUPS = ["bomb", "fire", "speed"] as const;
 
-/**
- * Per-player networked state, written once per grid step. `col`/`row` are the
- * authoritative grid position. `t` is when the step onto it began on the
- * room's server clock and `s` how long it takes (0 for a spawn, which
- * receivers place without walking); receivers derive the walk cycle and
- * facing from the steps themselves. `h` is the server time, stamped
- * PLAYER_BEAT_HZ times a second while the body is on the board and another
- * player is in the room: receivers learn this player's route from it, and
- * that a body at rest still stands.
- */
-export interface PlayerState {
-  col: number;
-  row: number;
-  colorIdx: number;
-  t: number;
-  s: number;
-  h: number;
-}
-
-/** The heartbeat's rate: the SDK's 100 ms least delay covers a 20 Hz sender. */
-export const PLAYER_BEAT_HZ = 20;
-
-/**
- * A host-controlled CPU fighter. Lives in shared state (not a real
- * connection), so every client renders it identically and a promoted host
- * keeps driving it. `nextMoveAt` is a sim-clock timestamp gating its cadence.
- */
-export type Bot = {
-  id: string;
-  col: number;
-  row: number;
-  dir: Dir;
-  colorIdx: number;
-  moving: boolean;
-  nextMoveAt: number;
-};
-
-/**
- * The single shared world. A write replaces each top-level field it names,
- * and only the leaves that changed travel (an opened crate is one cell of
- * `grid`), so every field that can reset MUST be present in `emptyShared()`.
- */
-export type SharedState = {
-  /** Missing only in legacy rooms; read through readArena at the boundary. */
-  arena?: Arena;
-  /** The sim clock (see util/clock): on every host write, on the wire only when it changed. */
-  clock?: ClockStamp;
-  grid: Cell[][];
-  bombs: Record<string, Bomb>;
-  blasts: Record<string, Blast>;
-  powerups: Record<string, Powerup>;
-  bots: Record<string, Bot>;
-  stats: Record<string, PlayerStats>;
-  deaths: Record<string, number>;
-  winner: string | null;
-  startedAt: number;
-};
-
-export const COLORS = [0xff_5d_5d, 0x5d_9b_ff, 0x5d_ff_8b, 0xff_d9_5d, 0xc1_5d_ff, 0x5d_ff_e0];
-
-/**
- * Bounds the party server holds every player-state patch to: a tile on the
- * board, a colour in the palette, a stride no slower than the base (0 is a
- * spawn). A patch outside them is dropped before anyone sees it. Room rules
- * come from the first client in, so every client ships these same ones.
- */
-export const PLAYER_LIMITS = {
-  col: { max: GRID_COLS - 1, min: 0 },
-  colorIdx: { max: COLORS.length - 1, min: 0 },
-  row: { max: GRID_ROWS - 1, min: 0 },
-  s: { max: BASE_MOVE_MS, min: 0 },
-} satisfies Partial<Record<keyof PlayerState, PlayerLimit>>;
-
-export const baseStats = () => ({
-  bombs: BASE_BOMBS,
-  range: BASE_RANGE,
-  speed: BASE_MOVE_MS,
-});
-
-export const tileKey = (col: number, row: number) => `${col},${row}`;
-
-interface Spawn {
-  col: number;
-  row: number;
-}
-
-export const SPAWN_POINTS: readonly [Spawn, Spawn, Spawn, Spawn] = [
-  { col: 1, row: 1 },
-  { col: GRID_COLS - 2, row: GRID_ROWS - 2 },
-  { col: GRID_COLS - 2, row: 1 },
-  { col: 1, row: GRID_ROWS - 2 },
-];
-
-/**
- * A room seats one player per corner. The next is sent on to a sibling room
- * (`bomberman-v4~2`, …), a match of its own with bots in the empty corners,
- * instead of spawning on the first player. Room rules come from the first
- * client in, so every client ships this same cap.
- */
-export const MAX_PLAYERS = SPAWN_POINTS.length;
-
-const isSafeCorner = (c: number, r: number) =>
-  (c <= 2 && r <= 2) ||
-  (c >= GRID_COLS - 3 && r <= 2) ||
-  (c <= 2 && r >= GRID_ROWS - 3) ||
-  (c >= GRID_COLS - 3 && r >= GRID_ROWS - 3);
-
-export const newGrid = (random: () => number = Math.random) => {
-  const grid: Cell[][] = [];
-
-  for (let r = 0; r < GRID_ROWS; r += 1) {
-    const row: Cell[] = [];
-
-    for (let c = 0; c < GRID_COLS; c += 1) {
-      const edge = r === 0 || c === 0 || r === GRID_ROWS - 1 || c === GRID_COLS - 1;
-      const pillar = r % 2 === 0 && c % 2 === 0;
-      row.push(edge || pillar ? { kind: "wall" } : { kind: "empty" });
-    }
-
-    grid.push(row);
-  }
-
-  for (const [r, row] of grid.entries()) {
-    for (const [c, cell] of row.entries()) {
-      if (cell.kind !== "empty") {
-        continue;
-      }
-
-      if (isSafeCorner(c, r)) {
-        continue;
-      }
-
-      if (random() < 0.72) {
-        row[c] = { kind: "crate" };
-      }
-    }
-  }
-
-  return grid;
-};
-
-/** How long to wait for the party server before starting a solo match. */
-export const OFFLINE_FALLBACK_MS = 4000;
+export type PickupKind = (typeof PICKUPS)[number];

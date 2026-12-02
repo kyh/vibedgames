@@ -1,42 +1,84 @@
-# Bomberman
+# Kablam!
 
-Top-down Phaser 4 bomberman arena with online multiplayer via `@vibedgames/multiplayer` (shared room, solo fallback when the party server is unreachable). Deployed at `bomberman.vibedgames.com`.
+A comic-book bomb battle royale in Three.js: 64 kids drop onto one big tiled
+board, one life each, and the last one standing wins. Bombs blow in a cross,
+crates drop pick-ups, knocked-out kids spill theirs, and after a while rings
+of soft pink blocks fall from the edge inwards until only the middle is left.
+Online through `@vibedgames/multiplayer`; bots fill every seat nobody holds,
+and offline it plays the same against 63 bots. Deployed at
+`bomberman.vibedgames.com`.
+
+The look (ink outlines, toon light, sound words, starbursts, scorch marks) is
+written down in [`art/LOOK.md`](./art/LOOK.md); every texture and mesh is
+made in code.
 
 ## Develop
 
 ```bash
-pnpm dev:bomberman   # http://localhost:5180
-pnpm --filter @repo/bomberman build      # vite build
-pnpm --filter @repo/bomberman typecheck  # tsc --noEmit
-pnpm --filter @repo/bomberman preview    # vite preview
+pnpm dev:bomberman                        # http://localhost:5180
+pnpm --filter @repo/bomberman test        # headless sim tests
+pnpm --filter @repo/bomberman typecheck
+pnpm --filter @repo/bomberman build
+node games/bomberman/tools/match.mts 3    # three bots-only rounds: how the field thins
 ```
 
 ## Routes
 
-| URL | What     |
-| --- | -------- |
-| `/` | the game |
+| URL          | What                                            |
+| ------------ | ----------------------------------------------- |
+| `/`          | title, then the game                            |
+| `?play=1`    | skip the title                                  |
+| `?offline=1` | never dial the party server (a room of one)     |
+| `?auto=1`    | the bot brain drives your kid (captures, demos) |
 
 ## Controls
 
-| Input                                       | Action      |
-| ------------------------------------------- | ----------- |
-| WASD / arrows (pad stick/d-pad, touch drag) | move        |
-| Space (pad A, touch 💣)                     | drop a bomb |
-| R (pad Start, touch tap)                    | restart     |
-| M (touch 🔊)                                | mute        |
+| Input                                        | Action      |
+| -------------------------------------------- | ----------- |
+| WASD / arrows (pad stick or d-pad, touch drag) | move        |
+| Space (pad A, touch 💣)                       | drop a bomb |
+| M                                            | mute        |
 
-Sound starts muted (procedural WebAudio, no asset files); the preference persists in localStorage.
+The newest direction held wins, and a turn pressed a little early or late
+slides round the corner.
 
-Multiplayer: all players auto-join the shared `bomberman-v4` room (the suffix is bumped with every incompatible wire change, so tabs on an older bundle never share a match); offline it degrades to solo play. A room seats four, one per corner (`MAX_PLAYERS`): the fifth player lands in `bomberman-v4~2`, a match of its own, and so on. A newcomer joins the round in progress, in the corner a bot held.
+## Rules
+
+- **Bombs**: one at a time to start, a blast two cells each way. A blast stops
+  at walls and at the first crate (which it opens), sets off any bomb it
+  touches, and knocks out anyone it touches, you included. Red dotted tiles
+  show where set bombs will reach; they flash in the last 0.6 s.
+- **Pick-ups** (a third of crates leave one; a knocked-out kid scatters up to
+  four): bomb (+1 at once, up to 7), flame (+1 reach, up to 8), bolt (faster).
+  A blast burns any pick-up lying in it.
+- **The pink**: from 38 s after the go, a ring falls every 4.2 s, speeding up
+  to 2.4 s, each one sweeping round in 1.6 s; cells glow pink for 3 s before
+  their block lands. It stops at a 5 by 5 square in the middle.
+- **Winning**: last kid standing. If the last ones go out together, nobody wins.
+
+Tuning lives in `src/shared/constants.ts`.
 
 ## Netcode
 
-- **One clock for the room.** Sim time (fuses, blasts, the round id, bot cadence) is the party server's clock (`client.serverClock`) minus any time a solo arena spent paused (`src/util/clock.ts`). Every client reads a stamp as the same instant and a host change moves nothing; the host publishes the pause offset only when it changes.
-- **Your body and your bombs never wait on the network.** Each client walks its own body one grid step at a time on its own clock and publishes `{ col, row, t, s }` per step (`t` = when the step began, on the room's server clock; `s` = its length; `s: 0` is a spawn), and `h`, the server clock, 20 times a second while the body is on the board and another player is in the room to draw it (`FixedRate`). The party server drops any of those off the board, the palette or the base stride (`PLAYER_LIMITS`). A bomb shows, sounds and blocks on the press: the host places its own at once; a guest shows a prediction under the id the host will give it (`b-{owner}-{press counter}`), which the host's copy takes over without a second cue, or which drops if the host has not confirmed it in time (600 ms, stretched on a slow route) (`src/net/bomb-prediction.ts`). The host starts a guest's fuse at the press (at most 250 ms back), so both copies burn down together.
-- **Other players and bots are drawn through the SDK's `Interpolator`**, never past the newest tile and with corners walked in order. A player (`src/net/step-track.ts`): each step is two samples, the tile it leaves at its start and the tile it reaches at its end, so it is drawn from its start, only as far behind as arrivals scatter. The player's `RemoteClock` learns from step starts and heartbeats how long that player's messages take and how late they run (`hold()`), and draws that far behind, at least 100 ms; the heartbeat keeps a body at rest fed. A bot (`src/net/bot-track.ts`): every host turn, moved or not, is one sample on the tile it took, stamped with the turn (the SDK's grid-mover recipe), drawn a stride plus jitter behind on that bot's own clock, which is relearnt when the host changes. When this client's own connection comes back, every clock relearns its route, players' and bots' alike. The host draws its own bots from its sim (`src/render/bot-stride.ts`). A message that arrives past the delay holds the body on its tile; when it lands, the body moves to where the sender is by then. Every room message is taken in, so steps that land in one frame are both walked. The multiplayer skill's `net-check` judges all of this.
-- **Power-ups go to whoever claims them first.** Stepping onto one claims `pickup:<col>,<row>:<round>` from the party server (`src/net/pickup-claims.ts`), which decides in one hop. The claimer takes it at once (sprite, cue, stats) and gives it back if the server names someone else. The host grants every claimed power-up to its claimant; its own body and its bots claim like anyone, so it has no edge. The host clears the claims each round.
-- **The host simulates on a fixed 50 ms step of sim time** (`src/sim/fixed-step.ts`); bots stride exactly 200 ms at any refresh rate. The SDK sends a frame's writes as one message, so a frame slow enough to hold two bot turns stops after the first and leaves the rest due for the next: one message never carries a bot two tiles. Intents (`place_bomb`, `request_restart`) go to the host only; the host handles its own locally.
-- **Only what changed rides the wire.** The host writes the board as it stands and the sim clock with every change to the world; the SDK sends the leaves that changed, so an opened crate is one cell and an unchanged clock is nothing. `tools/wire-audit.mts` sizes a dozen bot rounds this way: about 1.7 KB/s per guest, no more than the old two-characters-a-crate `opened` string cost.
+- **The host runs the world**: bots, fuses, blasts, crates, drops and the round.
+  It writes the board to shared state as keyed maps (`bombs`, `fires`,
+  `picks`, `open`, `graves`, `dead`, `seats`, `round`), so the SDK sends only
+  the entries that change, and the bots as one packed string (5 characters a
+  bot) twelve times a second (`src/net/wire.ts`). Times are server-clock ms,
+  so every client reads a fuse the same.
+- **The zone needs no wire**: its schedule follows from the round's go time
+  (`src/sim/zone.ts`), so every client drops the same block at the same moment.
+- **Your own body never waits**: each client moves its own kid, publishes it
+  20 times a second, and judges its own knockout (it sees its blasts first).
+  A guest's bomb shows at once as a prediction and hands over to the host's
+  copy when it lands, or drops after 0.9 s. Pick-ups are taken locally and
+  reported.
+- **Others are drawn through the SDK's `Interpolator`**: people on their own
+  clocks, bots on one shared host clock that relearns on a host change.
+- **Host change**: every guest keeps a full mirror of the world, so the new
+  host carries on from it with fresh bot brains.
+- **Joining late**: within 25 s of the go a newcomer takes over a live bot;
+  after that they watch and drop into the next round.
 
-`pnpm --filter @repo/bomberman test` covers these headlessly (`tools/netcode-smoke.mts`, `tools/tracks-smoke.mts`); `pnpm --filter @repo/bomberman test:online` drives two browsers through a real room.
+A room seats 48 people (`MAX_PEOPLE`); the rest of the 64 are bots, and the
+SDK sends overflow to a sibling room.
