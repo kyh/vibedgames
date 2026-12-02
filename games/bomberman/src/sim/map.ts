@@ -242,41 +242,86 @@ const placePillars = (rng: Rng, grid: number, cells: Uint8Array, style: Uint8Arr
 
 const passable = (kind: number) => !isSolid(kind);
 
-const connect = (grid: number, cells: Uint8Array, style: Uint8Array) => {
-  for (let pass = 0; pass < 40; pass += 1) {
-    const seen = new Uint8Array(grid * grid);
-    const mid = Math.floor(grid / 2);
-    let start = idx(mid, mid, grid);
+const floodFrom = (grid: number, cells: Uint8Array) => {
+  const seen = new Uint8Array(grid * grid);
+  const mid = Math.floor(grid / 2);
+  let start = idx(mid, mid, grid);
 
-    if (!passable(cells[start] ?? CELL.hard)) {
-      start = cells.findIndex((kind, i) => passable(kind) && ringOf(i % grid, Math.trunc(i / grid), grid) > 0);
-    }
+  if (!passable(cells[start] ?? CELL.hard)) {
+    start = cells.findIndex(
+      (kind, i) => passable(kind) && ringOf(i % grid, Math.trunc(i / grid), grid) > 0,
+    );
+  }
 
-    const queue = [start];
-    seen[start] = 1;
+  const queue = [start];
+  seen[start] = 1;
 
-    for (let head = 0; head < queue.length; head += 1) {
-      const at = queue[head] ?? 0;
-      const x = at % grid;
-      const y = Math.trunc(at / grid);
+  for (const at of queue) {
+    const x = at % grid;
+    const y = Math.trunc(at / grid);
 
-      for (const [dx, dy] of DIRS) {
-        const nx = x + dx;
-        const ny = y + dy;
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx;
+      const ny = y + dy;
 
-        if (!inside(nx, ny, grid)) {
-          continue;
-        }
+      if (!inside(nx, ny, grid)) {
+        continue;
+      }
 
-        const n = idx(nx, ny, grid);
+      const n = idx(nx, ny, grid);
 
-        if (seen[n] === 0 && passable(cells[n] ?? CELL.hard)) {
-          seen[n] = 1;
-          queue.push(n);
-        }
+      if (seen[n] === 0 && passable(cells[n] ?? CELL.hard)) {
+        seen[n] = 1;
+        queue.push(n);
       }
     }
+  }
 
+  return seen;
+};
+
+const breakWallBeside = (
+  grid: number,
+  cells: Uint8Array,
+  style: Uint8Array,
+  seen: Uint8Array,
+  at: number,
+) => {
+  const x = at % grid;
+  const y = Math.trunc(at / grid);
+
+  for (const [dx, dy] of DIRS) {
+    const wx = x + dx;
+    const wy = y + dy;
+    const w = idx(wx, wy, grid);
+
+    if (ringOf(wx, wy, grid) === 0 || passable(cells[w] ?? CELL.zone)) {
+      continue;
+    }
+
+    const reached = DIRS.some(([ex, ey]) => {
+      const e = idx(wx + ex, wy + ey, grid);
+
+      return inside(wx + ex, wy + ey, grid) && seen[e] === 1;
+    });
+
+    if (reached) {
+      if (cells[w] === CELL.water) {
+        style[w] = STYLE.bridge;
+      }
+
+      cells[w] = CELL.floor;
+
+      return true;
+    }
+  }
+
+  return false;
+};
+
+const connect = (grid: number, cells: Uint8Array, style: Uint8Array) => {
+  for (let pass = 0; pass < 40; pass += 1) {
+    const seen = floodFrom(grid, cells);
     let opened = false;
 
     for (let at = 0; at < cells.length; at += 1) {
@@ -287,30 +332,8 @@ const connect = (grid: number, cells: Uint8Array, style: Uint8Array) => {
         continue;
       }
 
-      for (const [dx, dy] of DIRS) {
-        const wx = x + dx;
-        const wy = y + dy;
-        const w = idx(wx, wy, grid);
-
-        if (ringOf(wx, wy, grid) === 0 || passable(cells[w] ?? CELL.zone)) {
-          continue;
-        }
-
-        const reached = DIRS.some(([ex, ey]) => {
-          const e = idx(wx + ex, wy + ey, grid);
-
-          return inside(wx + ex, wy + ey, grid) && seen[e] === 1;
-        });
-
-        if (reached) {
-          if (cells[w] === CELL.water) {
-            style[w] = STYLE.bridge;
-          }
-
-          cells[w] = CELL.floor;
-          opened = true;
-          break;
-        }
+      if (breakWallBeside(grid, cells, style, seen, at)) {
+        opened = true;
       }
     }
 
@@ -327,7 +350,13 @@ export const DIRS = [
   [0, -1],
 ] as const;
 
-const placeSpawns = (rng: Rng, grid: number, cells: Uint8Array, style: Uint8Array, count: number) => {
+const placeSpawns = (
+  rng: Rng,
+  grid: number,
+  cells: Uint8Array,
+  style: Uint8Array,
+  count: number,
+) => {
   const candidates: number[] = [];
 
   for (let y = 2; y < grid - 2; y += 1) {
@@ -343,7 +372,7 @@ const placeSpawns = (rng: Rng, grid: number, cells: Uint8Array, style: Uint8Arra
   const spawns: number[] = [];
 
   const dist = (a: number, b: number) =>
-    Math.abs((a % grid) - (b % grid)) + Math.abs((Math.trunc(a / grid)) - (Math.trunc(b / grid)));
+    Math.abs((a % grid) - (b % grid)) + Math.abs(Math.trunc(a / grid) - Math.trunc(b / grid));
 
   while (spawns.length < count && candidates.length > 0) {
     let best = -1;
@@ -373,10 +402,7 @@ const clearPocket = (grid: number, cells: Uint8Array, at: number) => {
   const x = at % grid;
   const y = Math.trunc(at / grid);
 
-  for (const [dx, dy] of [
-    [0, 0],
-    ...DIRS,
-  ]) {
+  for (const [dx, dy] of [[0, 0], ...DIRS]) {
     const nx = x + dx;
     const ny = y + dy;
     const n = idx(nx, ny, grid);
@@ -387,7 +413,7 @@ const clearPocket = (grid: number, cells: Uint8Array, at: number) => {
   }
 };
 
-export const generateMap = (seed: number, players: number, grid = GRID): GameMap => {
+export const generateMap = (seed: number, players: number, grid = GRID) => {
   const rng = seeded(seed);
   const cells = new Uint8Array(grid * grid);
   const style = new Uint8Array(grid * grid);
@@ -410,15 +436,35 @@ export const generateMap = (seed: number, players: number, grid = GRID): GameMap
   placePillars(rng, grid, cells, style);
   connect(grid, cells, style);
 
-  const open = (at: number) => cells[at] === CELL.floor && style[at] !== STYLE.pad && style[at] !== STYLE.bridge;
+  const open = (at: number) =>
+    cells[at] === CELL.floor && style[at] !== STYLE.pad && style[at] !== STYLE.bridge;
 
-  const shapes = [
+  const clumps = [
     [[0, 0]],
-    [[0, 0], [1, 0]],
-    [[0, 0], [0, 1]],
-    [[0, 0], [1, 0], [0, 1], [1, 1]],
-    [[0, 0], [1, 0], [2, 0]],
-    [[0, 0], [1, 0], [0, 1]],
+    [
+      [0, 0],
+      [1, 0],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+    ],
   ] as const;
 
   let floor = 0;
@@ -434,10 +480,14 @@ export const generateMap = (seed: number, players: number, grid = GRID): GameMap
   for (let tries = 0; tries < floor * 3 && crates < floor * 0.36; tries += 1) {
     const x0 = 1 + Math.floor(rng() * (grid - 2));
     const y0 = 1 + Math.floor(rng() * (grid - 2));
-    const shape = shapes[Math.floor(rng() * shapes.length)] ?? shapes[0];
-    const spots = shape.map(([dx, dy]) => idx(x0 + dx, y0 + dy, grid));
+    const clump = clumps[Math.floor(rng() * clumps.length)] ?? clumps[0];
+    const spots = clump.map(([dx, dy]) => idx(x0 + dx, y0 + dy, grid));
 
-    if (!spots.every((at, i) => inside(x0 + (shape[i]?.[0] ?? 0), y0 + (shape[i]?.[1] ?? 0), grid) && open(at))) {
+    if (
+      !spots.every(
+        (at, i) => inside(x0 + (clump[i]?.[0] ?? 0), y0 + (clump[i]?.[1] ?? 0), grid) && open(at),
+      )
+    ) {
       continue;
     }
 
@@ -453,5 +503,5 @@ export const generateMap = (seed: number, players: number, grid = GRID): GameMap
     clearPocket(grid, cells, at);
   }
 
-  return { cells, grid, pads, pools, seed, spawns, style };
+  return { cells, grid, pads, pools, seed, spawns, style } satisfies GameMap;
 };

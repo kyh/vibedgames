@@ -9,7 +9,7 @@ for (let r = 0; r < rounds; r += 1) {
   const ms = performance.now() - started;
   const at = (s: number) => deaths.filter((d) => d.t <= s).length;
   const zone = deaths.filter((d) => d.cause === "zone").length;
-  const winner = world.champion();
+  const winner = world.isOver() ? world.champion() : null;
   console.log(
     `round ${r}: ${t.toFixed(0)}s, out by 20s ${at(20)}, 40s ${at(40)}, 60s ${at(60)}, 90s ${at(90)}, 120s ${at(120)}; zone ${zone}; winner ${winner?.name ?? "none"} kills ${winner?.kills ?? 0}; ${(ms / 1000).toFixed(1)}s cpu`,
   );

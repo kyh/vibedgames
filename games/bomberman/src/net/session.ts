@@ -2,7 +2,9 @@ import { isOfflineRequested } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 import type { MultiplayerClientOptions } from "@vibedgames/multiplayer";
 
-const MULTIPLAYER_HOST = import.meta.env.DEV ? "http://localhost:8787" : "https://party.vibedgames.com";
+const MULTIPLAYER_HOST = import.meta.env.DEV
+  ? "http://localhost:8787"
+  : "https://party.vibedgames.com";
 
 export type RoomOptions = Omit<MultiplayerClientOptions, "host" | "party">;
 

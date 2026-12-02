@@ -31,7 +31,13 @@ export class CellInstances {
     span: number,
     origin: number,
     chunk = 8,
-    options: { shadows?: boolean; receive?: boolean; layer?: number; coloured?: boolean; per?: number } = {},
+    options: {
+      shadows?: boolean;
+      receive?: boolean;
+      layer?: number;
+      coloured?: boolean;
+      per?: number;
+    } = {},
   ) {
     this.span = span;
     this.origin = origin;
@@ -55,7 +61,10 @@ export class CellInstances {
         }
 
         if (options.coloured === true) {
-          mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(per * 3).fill(1), 3);
+          mesh.instanceColor = new THREE.InstancedBufferAttribute(
+            new Float32Array(per * 3).fill(1),
+            3,
+          );
         }
 
         const half = chunk / 2;
@@ -138,7 +147,18 @@ export class CellInstances {
     }
   }
 
-  set(x: number, y: number, px: number, py: number, pz: number, sx = 1, sy = 1, sz = 1, rot = 0, colour?: THREE.ColorRepresentation) {
+  set(
+    x: number,
+    y: number,
+    px: number,
+    py: number,
+    pz: number,
+    sx = 1,
+    sy = 1,
+    sz = 1,
+    rot = 0,
+    colour?: THREE.ColorRepresentation,
+  ) {
     this.matrix.makeRotationY(rot);
     this.matrix.scale(new THREE.Vector3(sx, sy, sz));
     this.matrix.setPosition(px, py, pz);

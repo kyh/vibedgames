@@ -1,6 +1,5 @@
 import { MATCH_SIZE, MAX_BOMBS, MAX_RANGE, MAX_SPEED_UPS } from "../shared/constants.ts";
 
-
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") => {
   const e = document.createElement(tag);
   e.className = cls;
@@ -61,12 +60,20 @@ export class Hud {
       return s;
     };
 
-    this.stats.append(stat("bomb", this.statBomb), stat("fire", this.statFire), stat("speed", this.statSpeed));
+    this.stats.append(
+      stat("bomb", this.statBomb),
+      stat("fire", this.statFire),
+      stat("speed", this.statSpeed),
+    );
     const corner = el("div", "corner");
     corner.append(this.alive, this.stats);
 
     const logo = el("div", "logo");
-    logo.append(el("span", "logo-burst"), el("span", "logo-word", "KABLAM!"), el("span", "logo-sub", `${MATCH_SIZE}-KID BOMB ROYALE`));
+    logo.append(
+      el("span", "logo-burst"),
+      el("span", "logo-word", "KAPOW!"),
+      el("span", "logo-sub", `${MATCH_SIZE}-KID BOMB ROYALE`),
+    );
     const picker = el("div", "picker");
     const prev = el("button", "arrow", "◀");
     const next = el("button", "arrow", "▶");
@@ -95,8 +102,21 @@ export class Hud {
       }
     });
 
-    this.root.append(this.lines, corner, this.zone, this.feed, this.kills, this.big, this.caption, this.results, this.title);
+    this.root.append(
+      this.lines,
+      corner,
+      this.zone,
+      this.feed,
+      this.kills,
+      this.big,
+      this.caption,
+      this.results,
+      this.title,
+    );
     document.body.append(this.root);
+    this.caption.hidden = true;
+    this.kills.hidden = true;
+    this.zone.hidden = true;
     this.showGame(false);
   }
 
@@ -147,7 +167,7 @@ export class Hud {
   feedLine(killer: string | null, victim: string, mine: boolean) {
     const line = el("div", `feed-line${mine ? " mine" : ""}`);
 
-    if (killer) {
+    if (killer !== null && killer !== "") {
       line.append(el("b", "", killer), el("span", "feed-icon", "✸"), el("span", "", victim));
     } else {
       line.append(el("span", "", victim), el("span", "feed-icon", "▼"), el("i", "", "zone"));
@@ -211,7 +231,11 @@ export class Hud {
       by = `KO'D BY ${s.killer.toUpperCase()}`;
     }
 
-    const next = nextIn >= 0 ? `<div class="results-next">NEXT ROUND IN ${Math.max(0, Math.ceil(nextIn))}</div>` : "";
+    const next =
+      nextIn >= 0
+        ? `<div class="results-next">NEXT ROUND IN ${Math.max(0, Math.ceil(nextIn))}</div>`
+        : "";
+
     const again = s.restart ? `<button type="button" class="play small">NEW ROUND</button>` : "";
 
     const html = `
@@ -228,7 +252,7 @@ export class Hud {
       this.results.innerHTML = html;
       const byEl = this.results.querySelector(".results-by");
 
-      if (byEl) {
+      if (byEl !== null) {
         byEl.textContent = by;
       }
 
@@ -243,7 +267,7 @@ export class Hud {
   }
 
   update(now: number) {
-    if (!this.big.hidden && now > this.bigUntil) {
+    if (this.big.hidden === false && now > this.bigUntil) {
       this.big.hidden = true;
     }
 

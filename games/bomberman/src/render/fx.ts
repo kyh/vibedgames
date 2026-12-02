@@ -5,8 +5,15 @@ import { BURST_COLOURS } from "./palette.ts";
 import { FLAT, INKED, toon } from "./stage.ts";
 import { burstTexture, wordTexture } from "./textures.ts";
 
+const WORD_FILL_OF = new Map([
+  ["KRUNCH!", 1],
+  ["ZOK!", 1],
+  ["BLAMMO!", 2],
+  ["THOOM!", 2],
+]);
 
-const WORDS = ["BOOM!", "KABLAM!", "WHAM!", "FWOOM!", "KRAK!", "BLAM!", "POW!", "KA-BOOM!"] as const;
+const WORDS = ["BOOM!", "WHAM!", "POW!", "KRUNCH!", "BLAMMO!", "ZOK!", "THOOM!", "KAPOW!"] as const;
+
 const PUFF_COLOURS = ["#cfc6b8", "#8f8f99", "#f3e3c0", "#fff6d8", "#b4aec2", "#ffd84a"] as const;
 const DEBRIS_COLOURS = ["#8a8396", "#b4aec2", "#6b6478", "#fbf8f2"] as const;
 
@@ -68,20 +75,31 @@ export class Fx {
   constructor() {
     const puffGeo = new THREE.IcosahedronGeometry(0.5, 1);
     this.puffMesh = new THREE.InstancedMesh(puffGeo, toon({ color: "#ffffff" }), MAX_PUFFS);
-    this.puffMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 3), 3);
+    this.puffMesh.instanceColor = new THREE.InstancedBufferAttribute(
+      new Float32Array(MAX_PUFFS * 3),
+      3,
+    );
     this.puffMesh.count = 0;
     this.puffMesh.frustumCulled = false;
     this.puffMesh.layers.set(INKED);
     const chunkGeo = new THREE.DodecahedronGeometry(0.5, 0);
     this.chunkMesh = new THREE.InstancedMesh(chunkGeo, toon({ color: "#ffffff" }), MAX_CHUNKS);
-    this.chunkMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_CHUNKS * 3), 3);
+    this.chunkMesh.instanceColor = new THREE.InstancedBufferAttribute(
+      new Float32Array(MAX_CHUNKS * 3),
+      3,
+    );
     this.chunkMesh.count = 0;
     this.chunkMesh.frustumCulled = false;
     this.chunkMesh.castShadow = true;
     this.group.add(this.puffMesh, this.chunkMesh);
     this.bursts = BURST_COLOURS.map(
       (colour) =>
-        new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, map: burstTexture(colour), transparent: true }),
+        new THREE.SpriteMaterial({
+          depthTest: false,
+          depthWrite: false,
+          map: burstTexture(colour),
+          transparent: true,
+        }),
     );
   }
 
@@ -98,7 +116,14 @@ export class Fx {
   }
 
   /** A blast: puffs along every cell, a starburst at the heart, maybe a word. */
-  blast(cells: { x: number; y: number }[], cx: number, cy: number, now: number, big: number, wordy: boolean) {
+  blast(
+    cells: { x: number; y: number }[],
+    cx: number,
+    cy: number,
+    now: number,
+    big: number,
+    wordy: boolean,
+  ) {
     const seed = Math.floor(now * 1000);
 
     for (const [i, c] of cells.entries()) {
@@ -107,7 +132,11 @@ export class Fx {
 
       for (let k = 0; k < n; k += 1) {
         const r = (j: number) => hash2(seed + i * 13 + k, j, 77);
-        const colour = new THREE.Color(PUFF_COLOURS[Math.floor(r(1) * PUFF_COLOURS.length)] ?? "#ffffff");
+
+        const colour = new THREE.Color(
+          PUFF_COLOURS[Math.floor(r(1) * PUFF_COLOURS.length)] ?? "#ffffff",
+        );
+
         this.addPuff({
           born: now + d * 0.025 + r(9) * 0.05,
           colour,
@@ -124,7 +153,11 @@ export class Fx {
     }
 
     const roll = hash2(seed, 3);
-    const mat = roll < 0.78 ? this.bursts[0] : this.bursts[1 + Math.floor(((roll - 0.78) / 0.22) * (this.bursts.length - 1))];
+
+    const mat =
+      roll < 0.78
+        ? this.bursts[0]
+        : this.bursts[1 + Math.floor(((roll - 0.78) / 0.22) * (this.bursts.length - 1))];
 
     if (mat) {
       const sprite = new THREE.Sprite(mat.clone());
@@ -133,7 +166,14 @@ export class Fx {
       sprite.renderOrder = 5;
       sprite.material.rotation = hash2(seed, 4) * Math.PI;
       this.group.add(sprite);
-      this.cards.push({ born: now, kind: "burst", life: 0.42, rise: 0, size: 2.1 + Math.min(big, 4) * 0.2, sprite });
+      this.cards.push({
+        born: now,
+        kind: "burst",
+        life: 0.42,
+        rise: 0,
+        size: 2.1 + Math.min(big, 4) * 0.2,
+        sprite,
+      });
     }
 
     if (wordy) {
@@ -142,16 +182,21 @@ export class Fx {
   }
 
   /** A sound word pops above a spot; several close together stack up like the panels. */
-  say(x: number, z: number, now: number, big: number) {
-    const near = this.recent.find((r) => now - r.at < 1.1 && Math.hypot(r.x - x, r.z - z) < 3.5);
+  say(atX: number, atZ: number, now: number, big: number) {
+    const near = this.recent.find(
+      (r) => now - r.at < 1.1 && Math.hypot(r.x - atX, r.z - atZ) < 3.5,
+    );
+
     let lift = 0;
+    let x = atX;
+    let z = atZ;
 
     if (near) {
       near.n += 1;
       near.at = now;
       lift = Math.min(near.n, 3) * 1.05;
       x = near.x + (near.n % 2 === 0 ? -0.9 : 0.9);
-      z = near.z;
+      ({ z } = near);
     } else {
       this.recent.push({ at: now, n: 0, x, z });
 
@@ -161,19 +206,36 @@ export class Fx {
     }
 
     this.wordCount += 1;
-    const text = big >= 3 ? "KABLAM!" : (WORDS[Math.floor(hash2(this.wordCount, 7) * WORDS.length)] ?? "BOOM!");
-    const fill = text === "KRAK!" ? 1 : text === "BLAM!" ? 2 : 0;
+
+    const roll = hash2(this.wordCount, 7);
+
+    const text =
+      big >= 3 && roll < 0.35 ? "KAPOW!" : (WORDS[Math.floor(roll * WORDS.length)] ?? "BOOM!");
+
+    const fill = WORD_FILL_OF.get(text) ?? 0;
 
     const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, map: this.word(text, fill), transparent: true }),
+      new THREE.SpriteMaterial({
+        depthTest: false,
+        depthWrite: false,
+        map: this.word(text, fill),
+        transparent: true,
+      }),
     );
 
     sprite.position.set(x, 1.6 + lift, z - 0.4);
     sprite.layers.set(FLAT);
-    sprite.renderOrder = 10 + this.wordCount % 50;
+    sprite.renderOrder = 10 + (this.wordCount % 50);
     sprite.material.rotation = (hash2(this.wordCount, 9) - 0.5) * 0.32;
     this.group.add(sprite);
-    this.cards.push({ born: now, kind: "word", life: 1.15, rise: 0.35, size: 2.3 + Math.min(big, 4) * 0.25, sprite });
+    this.cards.push({
+      born: now,
+      kind: "word",
+      life: 1.15,
+      rise: 0.35,
+      size: 2.3 + Math.min(big, 4) * 0.25,
+      sprite,
+    });
   }
 
   /** Crate bits flying out. */
@@ -186,7 +248,9 @@ export class Fx {
       const sp = 1.5 + r(2) * 2.5;
       this.chunks.push({
         born: now,
-        colour: new THREE.Color(white && k % 2 === 0 ? "#fbf8f2" : (DEBRIS_COLOURS[Math.floor(r(3) * 3)] ?? "#8a8396")),
+        colour: new THREE.Color(
+          white && k % 2 === 0 ? "#fbf8f2" : (DEBRIS_COLOURS[Math.floor(r(3) * 3)] ?? "#8a8396"),
+        ),
         life: 0.9 + r(4) * 0.5,
         size: 0.09 + r(5) * 0.08,
         spin: (r(6) - 0.5) * 14,
@@ -211,7 +275,9 @@ export class Fx {
       const a = r(1) * Math.PI * 2;
       this.addPuff({
         born: now + r(2) * 0.08,
-        colour: new THREE.Color(k % 3 === 0 ? colour : (PUFF_COLOURS[k % PUFF_COLOURS.length] ?? "#ffffff")),
+        colour: new THREE.Color(
+          k % 3 === 0 ? colour : (PUFF_COLOURS[k % PUFF_COLOURS.length] ?? "#ffffff"),
+        ),
         life: 0.6 + r(3) * 0.5,
         size: 0.35 + r(4) * 0.3,
         vx: Math.cos(a) * 1.6,
@@ -301,7 +367,11 @@ export class Fx {
       p.z += p.vz * dt;
       const grow = k < 0.18 ? 0.4 + (k / 0.18) * 0.75 : 1.15 - ((k - 0.18) / 0.82) ** 1.6 * 1.15;
       const size = Math.max(0.001, p.size * grow);
-      this.m.compose(this.v.set(p.x, p.y, p.z), this.q.identity(), this.s.set(size, size * 0.92, size));
+      this.m.compose(
+        this.v.set(p.x, p.y, p.z),
+        this.q.identity(),
+        this.s.set(size, size * 0.92, size),
+      );
       this.puffMesh.setMatrixAt(n, this.m);
       this.puffMesh.setColorAt(n, p.colour);
       n += 1;

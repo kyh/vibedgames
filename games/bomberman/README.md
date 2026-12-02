@@ -1,4 +1,4 @@
-# Kablam!
+# Kapow!
 
 A comic-book bomb battle royale in Three.js: 64 kids drop onto one big tiled
 board, one life each, and the last one standing wins. Bombs blow in a cross,
@@ -33,11 +33,11 @@ node games/bomberman/tools/match.mts 3    # three bots-only rounds: how the fiel
 
 ## Controls
 
-| Input                                        | Action      |
-| -------------------------------------------- | ----------- |
+| Input                                          | Action      |
+| ---------------------------------------------- | ----------- |
 | WASD / arrows (pad stick or d-pad, touch drag) | move        |
-| Space (pad A, touch 💣)                       | drop a bomb |
-| M                                            | mute        |
+| Space (pad A, touch 💣)                        | drop a bomb |
+| M                                              | mute        |
 
 The newest direction held wins, and a turn pressed a little early or late
 slides round the corner.
@@ -53,8 +53,12 @@ slides round the corner.
   A blast burns any pick-up lying in it.
 - **The pink**: from 38 s after the go, a ring falls every 4.2 s, speeding up
   to 2.4 s, each one sweeping round in 1.6 s; cells glow pink for 3 s before
-  their block lands. It stops at a 5 by 5 square in the middle.
-- **Winning**: last kid standing. If the last ones go out together, nobody wins.
+  their block lands. It holds at a 5 by 5 square in the middle for 20 s, then
+  sudden death drops the last rings every 8 s down to the middle cell, so every
+  round ends (about 145 s at most).
+- **Winning**: last kid standing. If the last ones go out together, the one with
+  the most knockouts wins; level on knockouts is a draw.
+- **Alone in the room**: once you're out, NEW ROUND starts the next one at once.
 
 Tuning lives in `src/shared/constants.ts`.
 
@@ -70,13 +74,17 @@ Tuning lives in `src/shared/constants.ts`.
   (`src/sim/zone.ts`), so every client drops the same block at the same moment.
 - **Your own body never waits**: each client moves its own kid, publishes it
   20 times a second, and judges its own knockout (it sees its blasts first).
+  The host still takes a guest who is crushed by the pink, leaves, or goes
+  quiet for 3 s (a hidden or frozen tab can't judge itself).
   A guest's bomb shows at once as a prediction and hands over to the host's
   copy when it lands, or drops after 0.9 s. Pick-ups are taken locally and
   reported.
 - **Others are drawn through the SDK's `Interpolator`**: people on their own
   clocks, bots on one shared host clock that relearns on a host change.
-- **Host change**: every guest keeps a full mirror of the world, so the new
-  host carries on from it with fresh bot brains.
+- **Host change**: every guest keeps a full mirror of the world (bot and
+  people positions included), so the new host carries on from it and from the
+  shared maps, with fresh bot brains. A host that arrives to an abandoned
+  round starts a new one.
 - **Joining late**: within 25 s of the go a newcomer takes over a live bot;
   after that they watch and drop into the next round.
 

@@ -98,7 +98,23 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+const makeTarget = (depth: boolean, samples: number) => {
+  const target = new THREE.WebGLRenderTarget(1, 1, {
+    colorSpace: THREE.SRGBColorSpace,
+    samples,
+    type: THREE.UnsignedByteType,
+  });
+
+  if (depth) {
+    target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+  }
+
+  return target;
+};
+
 export class Stage {
+  private readonly texel = new THREE.Vector2(1, 1);
+  private readonly thickness = { value: 1.5 };
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
@@ -118,7 +134,7 @@ export class Stage {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setClearColor(new THREE.Color("#f4a3b3"));
 
     this.camera = new THREE.PerspectiveCamera(30, 1, 1, 160);
@@ -143,22 +159,8 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target);
     this.sun.layers.enableAll();
 
-    const make = (depth: boolean, samples: number) => {
-      const target = new THREE.WebGLRenderTarget(1, 1, {
-        colorSpace: THREE.SRGBColorSpace,
-        samples,
-        type: THREE.UnsignedByteType,
-      });
-
-      if (depth) {
-        target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
-      }
-
-      return target;
-    };
-
-    this.colorTarget = make(false, 4);
-    this.normalTarget = make(true, 0);
+    this.colorTarget = makeTarget(false, 4);
+    this.normalTarget = makeTarget(true, 0);
     this.normalTarget.texture.colorSpace = THREE.NoColorSpace;
 
     this.post = new THREE.ShaderMaterial({
@@ -173,8 +175,8 @@ export class Stage {
         tColor: { value: this.colorTarget.texture },
         tDepth: { value: this.normalTarget.depthTexture },
         tNormal: { value: this.normalTarget.texture },
-        texel: { value: new THREE.Vector2(1, 1) },
-        thickness: { value: 1.5 },
+        texel: { value: this.texel },
+        thickness: this.thickness,
         vignette: { value: 0.1 },
       },
       vertexShader: POST_VERT,
@@ -194,8 +196,8 @@ export class Stage {
     const h = Math.max(1, Math.round(height * pixelRatio));
     this.colorTarget.setSize(w, h);
     this.normalTarget.setSize(w, h);
-    this.post.uniforms.texel?.value.set(1 / w, 1 / h);
-    this.post.uniforms.thickness!.value = Math.max(1.5, (h / 1080) * 3);
+    this.texel.set(1 / w, 1 / h);
+    this.thickness.value = Math.max(1.25, (h / 1080) * 2.4);
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
   }

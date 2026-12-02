@@ -32,11 +32,11 @@ export const MORTAR = "#f1c3a4";
 export const CAP = "#f3eadc";
 export const KNOB = "#e2793a";
 
-export const CRATE = "#fbf8f2";
+export const CRATE = "#faf7e9";
 export const CRATE_BASE = "#d58b5f";
 
-export const ZONE = "#fd99a7";
-export const ZONE_SHADE = "#d9648a";
+export const ZONE = "#f4a0ab";
+export const ZONE_SHADE = "#d06f8c";
 
 export const DANGER = "#de4a44";
 export const DANGER_HOT = "#ff7d45";
@@ -66,7 +66,18 @@ export const COATS = [
   ["#f4efe6", "#e8463a"],
 ] as const;
 
-export const COAT_NAMES = ["SUNNY", "CHERRY", "SKY", "MINT", "BUBBLEGUM", "GRAPE", "TANGERINE", "LAGOON", "MIDNIGHT", "CREAM"] as const;
+export const COAT_NAMES = [
+  "SUNNY",
+  "CHERRY",
+  "SKY",
+  "MINT",
+  "BUBBLEGUM",
+  "GRAPE",
+  "TANGERINE",
+  "LAGOON",
+  "MIDNIGHT",
+  "CREAM",
+] as const;
 
 /** Comic word fills: [top, bottom]. */
 export const WORD_FILLS = [

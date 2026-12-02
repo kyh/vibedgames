@@ -13,26 +13,73 @@ export interface Seat {
 }
 
 const BOT_NAMES = [
-  "Fizz", "Kaboodle", "Pipsqueak", "Dynamo", "Wick", "Boomer", "Sparky", "Clank",
-  "Fuse", "Pepper", "Mallow", "Scoot", "Nugget", "Crumpet", "Zapp", "Ruckus",
-  "Tumble", "Biscuit", "Jinx", "Rocket", "Noodle", "Pickles", "Blip", "Gizmo",
-  "Hush", "Taffy", "Rumble", "Snap", "Widget", "Sprout", "Bonbon", "Kettle",
-  "Pogo", "Squash", "Doodle", "Muffin", "Ziggy", "Pebble", "Thimble", "Waffle",
-  "Gumdrop", "Riff", "Cinder", "Tinker", "Bramble", "Flick", "Mochi", "Oddball",
+  "Fizz",
+  "Kaboodle",
+  "Pipsqueak",
+  "Dynamo",
+  "Wick",
+  "Boomer",
+  "Sparky",
+  "Clank",
+  "Fuse",
+  "Pepper",
+  "Mallow",
+  "Scoot",
+  "Nugget",
+  "Crumpet",
+  "Zapp",
+  "Ruckus",
+  "Tumble",
+  "Biscuit",
+  "Jinx",
+  "Rocket",
+  "Noodle",
+  "Pickles",
+  "Blip",
+  "Gizmo",
+  "Hush",
+  "Taffy",
+  "Rumble",
+  "Snap",
+  "Widget",
+  "Sprout",
+  "Bonbon",
+  "Kettle",
+  "Pogo",
+  "Squash",
+  "Doodle",
+  "Muffin",
+  "Ziggy",
+  "Pebble",
+  "Thimble",
+  "Waffle",
+  "Gumdrop",
+  "Riff",
+  "Cinder",
+  "Tinker",
+  "Bramble",
+  "Flick",
+  "Mochi",
+  "Oddball",
 ];
 
 export const botName = (i: number) =>
   `${BOT_NAMES[i % BOT_NAMES.length] ?? "Bot"}${i >= BOT_NAMES.length ? Math.floor(i / BOT_NAMES.length) + 1 : ""}`;
 
 /** Fills the field to `size` with bots behind the people. */
-export const fillSeats = (people: Seat[], size: number, skins: number, seed: number): Seat[] => {
+export const fillSeats = (people: Seat[], size: number, skins: number, seed: number) => {
   const rng = seeded(seed + 0xb0_75);
-  const seats = [...people];
+  const seats: Seat[] = [...people];
 
   const offset = Math.floor(rng() * BOT_NAMES.length);
 
   for (let i = 0; seats.length < size; i += 1) {
-    seats.push({ bot: true, id: `bot${i}`, name: botName(i + offset), skin: Math.floor(rng() * skins) });
+    seats.push({
+      bot: true,
+      id: `bot${i}`,
+      name: botName(i + offset),
+      skin: Math.floor(rng() * skins),
+    });
   }
 
   return seats;
@@ -50,7 +97,16 @@ export const seatBodies = (world: World, seats: Seat[]) => {
 
   for (const [i, seat] of seats.entries()) {
     const cell = spawns[i % spawns.length] ?? idx(1, 1, world.grid);
-    const body = newBody(seat.id, seat.name, seat.skin, seat.bot, cellX(cell, world.grid), cellY(cell, world.grid));
+
+    const body = newBody(
+      seat.id,
+      seat.name,
+      seat.skin,
+      seat.bot,
+      cellX(cell, world.grid),
+      cellY(cell, world.grid),
+    );
+
     world.bodies.set(seat.id, body);
   }
 };
@@ -60,7 +116,14 @@ export const seatBodies = (world: World, seats: Seat[]) => {
  * them, fuses run, the zone falls, and blasts and the zone take bodies.
  * `local` are the people this client simulates (its own body).
  */
-export const stepHost = (world: World, bots: Bots, now: number, dt: number, local: Body[] = [], live = true) => {
+export const stepHost = (
+  world: World,
+  bots: Bots,
+  now: number,
+  dt: number,
+  local: Body[] = [],
+  live = true,
+) => {
   if (now >= world.go) {
     bots.step(world, now, dt, (body) => {
       world.placeBomb(body.id, world.bombCell(body), body.range, now);
@@ -75,6 +138,7 @@ export const stepHost = (world: World, bots: Bots, now: number, dt: number, loca
 
   world.detonate(now);
   world.fallZone(now);
+
   if (live) {
     const judged = [...world.bodies.values()].filter((b) => b.bot);
     world.judge(now, [...judged, ...local], true);
@@ -84,7 +148,11 @@ export const stepHost = (world: World, bots: Bots, now: number, dt: number, loca
 };
 
 /** A whole bots-only round, headless, for tests and tuning. */
-export const playRound = (seed: number, size: number, opts: { dt?: number; until?: number; grid?: number } = {}) => {
+export const playRound = (
+  seed: number,
+  size: number,
+  opts: { dt?: number; until?: number; grid?: number } = {},
+) => {
   const dt = opts.dt ?? 1 / 30;
   const grid = opts.grid ?? GRID;
   const world = new World(seed, size, 0, grid);

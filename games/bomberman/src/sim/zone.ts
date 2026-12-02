@@ -10,7 +10,6 @@ import {
 } from "../shared/constants.ts";
 import { idx, ringOf } from "./map.ts";
 
-
 /** The last ring of the main squeeze: inside it, `ZONE_FINAL` cells across stay open for a while. */
 export const lastRing = (grid = GRID) => Math.floor((grid - ZONE_FINAL) / 2) - 1;
 

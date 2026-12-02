@@ -60,7 +60,10 @@ export class Input {
         {
           id: "bomb",
           label: "💣",
-          position: (v) => ({ x: v.width - 92 - v.inset.right, y: v.height - 100 - v.inset.bottom }),
+          position: (v) => ({
+            x: v.width - 92 - v.inset.right,
+            y: v.height - 100 - v.inset.bottom,
+          }),
           radius: 58,
         },
       ],

@@ -36,6 +36,7 @@ import {
 
 const APRON = 14;
 const TILE_TOP = 0;
+const TILE_ODDS = [0.72, 0.82, 0.92, 1.01] as const;
 const WATER_Y = -0.16;
 
 const tint = (hex: string, k: number) => new THREE.Color(hex).multiplyScalar(k);
@@ -156,15 +157,19 @@ export class BoardView {
   private readonly bridges: CellInstances;
   private water: THREE.InstancedMesh | null = null;
   private readonly waterMat: THREE.ShaderMaterial;
+  private readonly waterTime = { value: 0 };
   private readonly extras = new THREE.Group();
   private readonly falling: Falling[] = [];
-  private readonly fins: { mesh: THREE.Object3D; pool: { x: number; y: number; w: number; h: number }; phase: number }[] = [];
+  private readonly fins: {
+    mesh: THREE.Object3D;
+    pool: { x: number; y: number; w: number; h: number };
+    phase: number;
+  }[] = [];
   private readonly scratch = new THREE.Matrix4();
   private warned = new Set<number>();
   private dangerCells = new Set<number>();
   private fireCells = new Set<number>();
   private readonly zoneSize: Float32Array;
-  private readonly dangerMat: THREE.MeshBasicMaterial;
 
   readonly grid: number;
 
@@ -177,22 +182,39 @@ export class BoardView {
 
     for (let v = 0; v < 4; v += 1) {
       const mat = toon({ color: "#ffffff", map: tileTexture(v) });
-      this.tiles.push(new CellInstances(tileGeo, mat, grid, 0, 8, { coloured: true, receive: true }));
+      this.tiles.push(
+        new CellInstances(tileGeo, mat, grid, 0, 8, { coloured: true, receive: true }),
+      );
     }
 
-    const crateTop = paintAll(new RoundedBoxGeometry(0.9, 0.62, 0.9, 2, 0.07), CRATE);
+    const crateTop = paintAll(new RoundedBoxGeometry(0.84, 0.62, 0.84, 2, 0.04), CRATE);
     crateTop.translate(0, 0.5, 0);
-    const crateFoot = paintAll(new THREE.BoxGeometry(0.8, 0.2, 0.8), CRATE_BASE);
+
+    const crateFoot = paintAll(new THREE.BoxGeometry(0.74, 0.2, 0.74), CRATE_BASE);
     crateFoot.translate(0, 0.1, 0);
+
     const crateGeo = mergeGeometries(
       [crateTop, crateFoot].map((g) => (g.index ? g.toNonIndexed() : g)),
       false,
     );
-    this.crates = new CellInstances(crateGeo, toon({ vertexColors: true }), grid, 0, 8, { receive: true, shadows: true });
 
-    const ventGeo = twoTone(new RoundedBoxGeometry(0.94, 0.62, 0.94, 2, 0.1), "#6a86ab", VENT, -0.2);
+    this.crates = new CellInstances(crateGeo, toon({ vertexColors: true }), grid, 0, 8, {
+      receive: true,
+      shadows: true,
+    });
+
+    const ventGeo = twoTone(
+      new RoundedBoxGeometry(0.94, 0.62, 0.94, 2, 0.1),
+      "#6a86ab",
+      VENT,
+      -0.2,
+    );
+
     ventGeo.translate(0, 0.31, 0);
-    this.vents = new CellInstances(ventGeo, toon({ vertexColors: true }), grid, 0, 8, { receive: true, shadows: true });
+    this.vents = new CellInstances(ventGeo, toon({ vertexColors: true }), grid, 0, 8, {
+      receive: true,
+      shadows: true,
+    });
     const fanGeo = new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2);
     fanGeo.translate(0, 0.625, 0);
     this.fans = new CellInstances(
@@ -207,10 +229,16 @@ export class BoardView {
     const brickGeo = new RoundedBoxGeometry(0.74, 1.2, 0.74, 1, 0.05);
     brickGeo.translate(0, 0.6, 0);
     const brickTex = brickTexture();
-    this.bricks = new CellInstances(brickGeo, toon({ map: brickTex }), grid, 0, 8, { receive: true, shadows: true });
+    this.bricks = new CellInstances(brickGeo, toon({ map: brickTex }), grid, 0, 8, {
+      receive: true,
+      shadows: true,
+    });
     const capGeo = new RoundedBoxGeometry(0.92, 0.16, 0.92, 1, 0.05);
     capGeo.translate(0, 1.26, 0);
-    this.caps = new CellInstances(capGeo, toon({ color: CAP }), grid, 0, 8, { receive: true, shadows: true });
+    this.caps = new CellInstances(capGeo, toon({ color: CAP }), grid, 0, 8, {
+      receive: true,
+      shadows: true,
+    });
     const knobGeo = new THREE.SphereGeometry(0.22, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     knobGeo.scale(1, 0.75, 1);
     knobGeo.translate(0, 1.34, 0);
@@ -247,7 +275,6 @@ export class BoardView {
     const sc = decal(scorchTexture(), 0.62, TILE_TOP + 0.004, 1);
     this.scorch = new CellInstances(sc.geo, sc.mat, grid, 0, 8, { layer: FLAT });
     const dg = decal(dangerTexture(), 0.95, TILE_TOP + 0.008, 2);
-    this.dangerMat = dg.mat;
     this.danger = new CellInstances(dg.geo, dg.mat, grid, 0, 8, { coloured: true, layer: FLAT });
     const fr = decal(fireTexture(), 1, TILE_TOP + 0.012, 3);
     this.fire = new CellInstances(fr.geo, fr.mat, grid, 0, 8, { layer: FLAT });
@@ -265,7 +292,7 @@ export class BoardView {
         deep: { value: new THREE.Color(WATER_DEEP) },
         foam: { value: new THREE.Color(FOAM) },
         shallow: { value: new THREE.Color(WATER) },
-        time: { value: 0 },
+        time: this.waterTime,
       },
       vertexShader: WATER_VERT,
     });
@@ -339,14 +366,18 @@ export class BoardView {
 
         if (s !== STYLE.pad) {
           const v = hash2(x, y, world.map.seed);
-          const variant = v < 0.72 ? 0 : v < 0.82 ? 1 : v < 0.92 ? 2 : 3;
+          const variant = TILE_ODDS.findIndex((odds) => v < odds);
           const tintHex = FLOOR_TINTS[s % 4] ?? FLOOR_TINTS[0];
-          const k = 0.97 + hash2(y, x, 9) * 0.05;
+          const k = 1.1 + hash2(y, x, 9) * 0.05;
           this.tiles[variant]?.set(x, y, x, 0, y, 1, 1, 1, 0, tint(tintHex, k));
         }
 
         if (s === STYLE.bridge) {
-          const across = !inside(x - 1, y, grid) || cells[idx(x - 1, y, grid)] === CELL.water || cells[idx(x + 1, y, grid)] === CELL.water;
+          const across =
+            !inside(x - 1, y, grid) ||
+            cells[idx(x - 1, y, grid)] === CELL.water ||
+            cells[idx(x + 1, y, grid)] === CELL.water;
+
           this.bridges.set(x, y, x, 0, y, 1, 1, 1, across ? 0 : Math.PI / 2);
         }
 
@@ -369,17 +400,14 @@ export class BoardView {
     const padTex = padTexture();
 
     for (const pad of world.map.pads) {
-      const plane = new THREE.Mesh(
-        new THREE.BoxGeometry(5, 0.3, 5),
-        [
-          toon({ color: "#2a2948" }),
-          toon({ color: "#2a2948" }),
-          toon({ map: padTex }),
-          toon({ color: "#2a2948" }),
-          toon({ color: "#2a2948" }),
-          toon({ color: "#2a2948" }),
-        ],
-      );
+      const plane = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 5), [
+        toon({ color: "#2a2948" }),
+        toon({ color: "#2a2948" }),
+        toon({ map: padTex }),
+        toon({ color: "#2a2948" }),
+        toon({ color: "#2a2948" }),
+        toon({ color: "#2a2948" }),
+      ]);
 
       plane.position.set(pad.x, TILE_TOP - 0.15, pad.y);
       plane.receiveShadow = true;
@@ -400,20 +428,28 @@ export class BoardView {
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const edges = new Float32Array(waterCells.length);
     const mesh = new THREE.InstancedMesh(geo, this.waterMat, Math.max(1, waterCells.length));
-    const isWater = (x: number, y: number) => inside(x, y, grid) && world.map.cells[idx(x, y, grid)] === CELL.water;
+
+    const isWater = (x: number, y: number) =>
+      inside(x, y, grid) && world.map.cells[idx(x, y, grid)] === CELL.water;
+
     const wallGeo = new THREE.BoxGeometry(1, 0.32, 1);
     wallGeo.translate(0, WATER_Y - 0.17, 0);
-    const bed = new THREE.InstancedMesh(wallGeo, toon({ color: POOL_RIM }), Math.max(1, waterCells.length));
+
+    const bed = new THREE.InstancedMesh(
+      wallGeo,
+      toon({ color: POOL_RIM }),
+      Math.max(1, waterCells.length),
+    );
 
     for (const [i, at] of waterCells.entries()) {
       const x = at % grid;
       const y = Math.trunc(at / grid);
       let e = 0;
 
-      if (!isWater(x + 1, y)) {e += 1;}
-      if (!isWater(x - 1, y)) {e += 2;}
-      if (!isWater(x, y + 1)) {e += 4;}
-      if (!isWater(x, y - 1)) {e += 8;}
+      e += isWater(x + 1, y) ? 0 : 1;
+      e += isWater(x - 1, y) ? 0 : 2;
+      e += isWater(x, y + 1) ? 0 : 4;
+      e += isWater(x, y - 1) ? 0 : 8;
       edges[i] = e;
       this.scratch.makeTranslation(x, WATER_Y, y);
       mesh.setMatrixAt(i, this.scratch);
@@ -462,7 +498,7 @@ export class BoardView {
 
   private setZone(x: number, y: number, k: number, drop = 0) {
     const r = hash2(x, y, 7);
-    const s = 0.94 + r * 0.08;
+    const s = 1 + r * 0.03;
     const h = 1 + (hash2(y, x, 8) - 0.5) * 0.12;
     this.zone.set(x, y, x, drop, y, s * k, h * k, s * k, (r - 0.5) * 0.08);
   }
@@ -494,9 +530,16 @@ export class BoardView {
 
   /** Draws the frame: danger tiles, hot cells, scorch, warnings, falling pink, water. */
   update(world: World, now: number, focusX: number, focusY: number, reach: number) {
-    const { grid } = this;
-    this.waterMat.uniforms.time!.value = now;
+    this.waterTime.value = now;
+    this.drawDanger(world, now);
+    this.drawFire(world, now);
+    this.drawWarnings(world, now, focusX, focusY, reach);
+    this.drawFalling(now);
+    this.drawFins(now);
+  }
 
+  private drawDanger(world: World, now: number) {
+    const { grid } = this;
     const next = new Map<number, number>();
 
     for (const bomb of world.bombs.values()) {
@@ -536,7 +579,10 @@ export class BoardView {
     }
 
     this.dangerCells = new Set(next.keys());
+  }
 
+  private drawFire(world: World, now: number) {
+    const { grid } = this;
     const fires = new Set<number>();
 
     for (let cell = 0; cell < world.fireUntil.length; cell += 1) {
@@ -559,7 +605,10 @@ export class BoardView {
     }
 
     this.fireCells = fires;
+  }
 
+  private drawWarnings(world: World, now: number, focusX: number, focusY: number, reach: number) {
+    const { grid } = this;
     const since = now - world.go;
     const lo = Math.max(0, Math.floor(focusX - reach));
     const hi = Math.min(grid - 1, Math.ceil(focusX + reach));
@@ -596,7 +645,9 @@ export class BoardView {
         this.warn.hide(x, y);
       }
     }
+  }
 
+  private drawFalling(now: number) {
     for (let i = this.falling.length - 1; i >= 0; i -= 1) {
       const f = this.falling[i];
 
@@ -609,20 +660,32 @@ export class BoardView {
 
       if (t < fallT) {
         const k = t / fallT;
-        this.setZone(f.x, f.y, 1, 9 * (1 - k * k));
+        this.setZone(f.x, f.y, 1, 3.2 * (1 - k * k));
       } else if (t < fallT + 0.3) {
         this.bury(f.x, f.y);
         const k = (t - fallT) / 0.3;
         const squash = 1 - Math.sin(k * Math.PI) * 0.22 * (1 - k);
         const r = hash2(f.x, f.y, 7);
-        const s = 0.94 + r * 0.08;
-        this.zone.set(f.x, f.y, f.x, 0, f.y, s * (2 - squash), squash, s * (2 - squash), (r - 0.5) * 0.08);
+        const s = 1 + r * 0.03;
+        this.zone.set(
+          f.x,
+          f.y,
+          f.x,
+          0,
+          f.y,
+          s * (2 - squash),
+          squash,
+          s * (2 - squash),
+          (r - 0.5) * 0.08,
+        );
       } else {
         this.setZone(f.x, f.y, 1);
         this.falling.splice(i, 1);
       }
     }
+  }
 
+  private drawFins(now: number) {
     for (const fin of this.fins) {
       const { pool } = fin;
       const long = Math.max(pool.w, pool.h);
@@ -637,8 +700,6 @@ export class BoardView {
         fin.mesh.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
       }
     }
-
-    void this.dangerMat;
   }
 
   /** Paints a scorch mark on every cell of a blast (first burn only). */
@@ -658,7 +719,17 @@ export class BoardView {
       }
 
       const s = 0.9 + hash2(x, y, 22) * 0.9;
-      this.scorch.set(x, y, x + (hash2(x, y, 4) - 0.5) * 0.4, 0, y + (hash2(y, x, 5) - 0.5) * 0.4, s, 1, s, r * Math.PI * 2);
+      this.scorch.set(
+        x,
+        y,
+        x + (hash2(x, y, 4) - 0.5) * 0.4,
+        0,
+        y + (hash2(y, x, 5) - 0.5) * 0.4,
+        s,
+        1,
+        s,
+        r * Math.PI * 2,
+      );
     }
   }
 

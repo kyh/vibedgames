@@ -5,16 +5,15 @@ import { FUSE } from "../shared/constants.ts";
 import type { PickupKind } from "../shared/constants.ts";
 import { hash2 } from "../shared/random.ts";
 import type { World } from "../sim/world.ts";
-import { Grave } from "./characters.ts";
+import { Grave } from "./grave.ts";
 import { BOMB, BOMB_HOT } from "./palette.ts";
 import { FLAT, toon } from "./stage.ts";
 import { blobTexture, graveLabel, pickupTexture, sparkTexture } from "./textures.ts";
 
-
 const bombGeo = new THREE.SphereGeometry(0.37, 24, 16);
 const capGeo = new RoundedBoxGeometry(0.16, 0.1, 0.16, 2, 0.03);
 const shineGeo = new THREE.SphereGeometry(0.075, 10, 8);
-const discGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.09, 28);
+const discGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.09, 28);
 const iconGeo = new THREE.PlaneGeometry(0.56, 0.56).rotateX(-Math.PI / 2);
 const blobGeo = new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2);
 
@@ -40,10 +39,18 @@ export class Things {
   private readonly bombs = new Map<number, BombView>();
   private readonly pickups = new Map<number, PickupView>();
   private readonly graves = new Map<number, Grave>();
-  private readonly sparkMat = new THREE.SpriteMaterial({ depthWrite: false, map: sparkTexture(), transparent: true });
+  private readonly sparkMat = new THREE.SpriteMaterial({
+    depthWrite: false,
+    map: sparkTexture(),
+    transparent: true,
+  });
   private readonly discMat = toon({ color: "#fbf8f2" });
   private readonly icons: Record<PickupKind, THREE.MeshBasicMaterial>;
-  private readonly blobMat = new THREE.MeshBasicMaterial({ depthWrite: false, map: blobTexture(), transparent: true });
+  private readonly blobMat = new THREE.MeshBasicMaterial({
+    depthWrite: false,
+    map: blobTexture(),
+    transparent: true,
+  });
   private readonly label = graveLabel();
   private readonly capMat = toon({ color: "#8f8a9a" });
   private readonly shineMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
@@ -143,7 +150,11 @@ export class Things {
       const rate = 3 + (1 - left / FUSE) * 14;
       const throb = Math.sin(now * rate) * (0.04 + (1 - left / FUSE) * 0.06);
       const squash = land < 1 ? 1 - Math.sin(land * Math.PI) * 0.25 : 1;
-      view.root.scale.set((1 + throb) * (2 - squash), (1 - throb) * squash, (1 + throb) * (2 - squash));
+      view.root.scale.set(
+        (1 + throb) * (2 - squash),
+        (1 - throb) * squash,
+        (1 + throb) * (2 - squash),
+      );
       const blink = left < 0.7 && Math.floor(now * 14) % 2 === 0;
       view.mat.color.set(blink ? BOMB_HOT : BOMB);
       view.spark.scale.setScalar(0.55 + Math.abs(Math.sin(now * 26)) * 0.25);
@@ -182,8 +193,8 @@ export class Things {
       const z = view.from.y + (view.to.y - view.from.y) * k;
       const arc = Math.sin(k * Math.PI) * 1.4;
       view.root.position.set(x, 0, z);
-      view.disc.position.y = 0.2 + arc + (k >= 1 ? Math.sin(now * 3 + pickup.id) * 0.05 : 0);
-      view.disc.rotation.set(-0.5, Math.sin(now * 1.5 + pickup.id) * 0.4, 0);
+      view.disc.position.y = 0.42 + arc + (k >= 1 ? Math.sin(now * 3 + pickup.id) * 0.05 : 0);
+      view.disc.rotation.set(0.95, 0, Math.sin(now * 1.5 + pickup.id) * 0.25);
       view.root.visible = now >= view.at - flight;
     }
 

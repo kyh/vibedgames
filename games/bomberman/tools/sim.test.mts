@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { packBots, unpackBots } from "../src/net/wire.ts";
-import { FIRE_TIME, FUSE, GRID, MATCH_SIZE, ZONE_FINAL, ZONE_SUDDEN_DELAY } from "../src/shared/constants.ts";
+import {
+  FIRE_TIME,
+  FUSE,
+  GRID,
+  MATCH_SIZE,
+  ZONE_FINAL,
+  ZONE_SUDDEN_DELAY,
+} from "../src/shared/constants.ts";
 import { CELL, DIRS, generateMap, idx, isSolid } from "../src/sim/map.ts";
 import { playRound } from "../src/sim/match.ts";
 import { World, newBody } from "../src/sim/world.ts";
@@ -22,7 +29,13 @@ const blank = (grid = 11) => {
   return world;
 };
 
-const walk = (world: World, body: ReturnType<typeof newBody>, dx: number, dy: number, seconds: number) => {
+const walk = (
+  world: World,
+  body: ReturnType<typeof newBody>,
+  dx: number,
+  dy: number,
+  seconds: number,
+) => {
   for (let t = 0; t < seconds; t += 1 / 60) {
     world.move(body, dx, dy, 1 / 60);
   }
@@ -36,9 +49,7 @@ test("every open cell of a generated board joins the rest", () => {
     const queue = [start];
     seen[start] = 1;
 
-    for (let head = 0; head < queue.length; head += 1) {
-      const at = queue[head] ?? 0;
-
+    for (const at of queue) {
       for (const [dx, dy] of DIRS) {
         const n = idx((at % GRID) + dx, Math.floor(at / GRID) + dy);
 
@@ -49,7 +60,10 @@ test("every open cell of a generated board joins the rest", () => {
       }
     }
 
-    const islands = [...map.cells.keys()].filter((at) => !isSolid(map.cells[at] ?? CELL.zone) && seen[at] === 0);
+    const islands = [...map.cells.keys()].filter(
+      (at) => !isSolid(map.cells[at] ?? CELL.zone) && seen[at] === 0,
+    );
+
     assert.equal(islands.length, 0, `seed ${seed}: ${islands.length} cells cut off`);
     assert.equal(map.spawns.length, MATCH_SIZE);
 
@@ -138,7 +152,10 @@ test("the zone falls from the edge in, holds a final square, then sudden death t
   const open = GRID - 2 * (last + 1);
   assert.equal(open, ZONE_FINAL);
   const mid = Math.floor(GRID / 2);
-  assert.ok(fallTime(last + 1, last + 1) > fallTime(last, last) + ZONE_SUDDEN_DELAY, "the square holds before sudden death");
+  assert.ok(
+    fallTime(last + 1, last + 1) > fallTime(last, last) + ZONE_SUDDEN_DELAY,
+    "the square holds before sudden death",
+  );
   assert.ok(Number.isFinite(fallTime(mid, mid)), "sudden death reaches the middle");
 });
 

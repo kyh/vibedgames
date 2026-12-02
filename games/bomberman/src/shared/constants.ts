@@ -1,4 +1,3 @@
-
 /** Cells across and down. Odd, so the board has a centre cell. */
 export const GRID = 49;
 
@@ -9,7 +8,7 @@ export const MATCH_SIZE = 64;
 export const MAX_PEOPLE = 48;
 
 /** Room id; bump the suffix with every incompatible wire change. */
-export const ROOM_ID = "kablam-v1";
+export const ROOM_ID = "kapow-v1";
 
 /** How long to wait for the party server before playing a local room. */
 export const FALLBACK_MS = 3500;
@@ -66,9 +65,10 @@ export const VICTORY_TIME = 5;
 /** Seconds from the results to the next round. */
 export const RESULTS_TIME = 9;
 
-/** People who join this long after the go still take over a bot. */
 /** A guest silent this long (a hidden or frozen tab) is out: it can no longer judge its own blasts. */
 export const GUEST_QUIET_MS = 3000;
+
+/** People who join this long after the go still take over a bot. */
 export const LATE_JOIN = 25;
 
 /** Most bodies a frame's host write may carry before it waits for the next. */

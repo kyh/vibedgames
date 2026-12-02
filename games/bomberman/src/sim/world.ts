@@ -111,34 +111,38 @@ const speedOf = (body: Body) => BASE_SPEED + body.speedUps * SPEED_STEP;
 export const cellX = (cell: number, grid = GRID) => cell % grid;
 export const cellY = (cell: number, grid = GRID) => Math.trunc(cell / grid);
 
-export const newBody = (id: string, name: string, skin: number, bot: boolean, x = 0, y = 0): Body => ({
-  alive: true,
-  bombs: START_BOMBS,
-  bot,
-  diedAt: 0,
-  face: Math.PI / 2,
-  id,
-  kills: 0,
-  killer: null,
-  name,
-  opens: null,
-  pace: 0,
-  place: 0,
-  range: START_RANGE,
-  skin,
-  speedUps: 0,
-  through: new Set(),
-  x,
-  y,
-});
+export const newBody = (id: string, name: string, skin: number, bot: boolean, x = 0, y = 0) => {
+  const body: Body = {
+    alive: true,
+    bombs: START_BOMBS,
+    bot,
+    diedAt: 0,
+    face: Math.PI / 2,
+    id,
+    kills: 0,
+    killer: null,
+    name,
+    opens: null,
+    pace: 0,
+    place: 0,
+    range: START_RANGE,
+    skin,
+    speedUps: 0,
+    through: new Set(),
+    x,
+    y,
+  };
+
+  return body;
+};
+
+const BURN_RADIUS = 0.15;
 
 /**
  * One round's board and everything on it. The host steps it in full; a guest
  * keeps the same object in step from the host's writes and moves only its own
  * body through it.
  */
-const BURN_RADIUS = 0.15;
-
 export class World {
   readonly grid: number;
   readonly map: GameMap;
@@ -170,7 +174,7 @@ export class World {
   constructor(seed: number, players: number, go: number, grid = GRID) {
     this.grid = grid;
     this.map = generateMap(seed, players, grid);
-    this.cells = this.map.cells.slice();
+    this.cells = new Uint8Array(this.map.cells);
     this.fireUntil = new Float64Array(grid * grid);
     this.fireOwner = Array.from({ length: grid * grid }, () => null);
     this.scorch = new Uint8Array(grid * grid);
@@ -261,8 +265,10 @@ export class World {
       ay = Math.sign(iy);
     }
 
-    for (let guard = 0; guard < 4 && left > 1e-6 && (ax !== 0 || ay !== 0); guard += 1) {
-      left = ax === 0 ? this.stepAxis(body, 0, ay, left) : this.stepAxis(body, ax, 0, left);
+    if (ax !== 0 || ay !== 0) {
+      for (let guard = 0; guard < 4 && left > 1e-6; guard += 1) {
+        left = ax === 0 ? this.stepAxis(body, 0, ay, left) : this.stepAxis(body, ax, 0, left);
+      }
     }
 
     const moved = Math.hypot(body.x - x0, body.y - y0);
@@ -291,16 +297,20 @@ export class World {
     const lane = Math.round(body[across]);
     const off = body[across] - lane;
     const here = Math.round(body[along]);
-    const at = (a: number, p: number) => (along === "x" ? this.open(a, p, body) : this.open(p, a, body));
+
+    const at = (a: number, p: number) =>
+      along === "x" ? this.open(a, p, body) : this.open(p, a, body);
 
     if (at(here + dir, lane)) {
+      let rest = dist;
+
       if (Math.abs(off) > 1e-4) {
         const s = Math.min(dist, Math.abs(off));
         body[across] -= Math.sign(off) * s;
-        dist -= s;
+        rest -= s;
       }
 
-      body[along] += dir * dist;
+      body[along] += dir * rest;
 
       return 0;
     }
@@ -381,7 +391,15 @@ export class World {
   }
 
   /** Sets a bomb (host, or a guest's prediction); lets every body standing on it walk off. */
-  placeBomb(owner: string, cell: number, range: number, now: number, id = this.nextId++, at = now + FUSE) {
+  placeBomb(
+    owner: string,
+    cell: number,
+    range: number,
+    now: number,
+    given?: number,
+    at = now + FUSE,
+  ) {
+    const id = given ?? this.takeId();
     const bomb: Bomb = { at, cell, id, owner, range, set: now };
     this.nextId = Math.max(this.nextId, id + 1);
     this.bombs.set(id, bomb);
@@ -395,6 +413,13 @@ export class World {
     this.events.push({ bomb, type: "bomb" });
 
     return bomb;
+  }
+
+  private takeId() {
+    const id = this.nextId;
+    this.nextId += 1;
+
+    return id;
   }
 
   /** Cells a bomb's blast reaches, stopping at walls and at the first crate. */
@@ -452,7 +477,7 @@ export class World {
   private explode(bomb: Bomb, now: number) {
     this.bombs.delete(bomb.id);
     const { cells } = this.blastCells(bomb);
-    const fire: Fire = { at: now, cells, center: bomb.cell, id: this.nextId++, owner: bomb.owner };
+    const fire: Fire = { at: now, cells, center: bomb.cell, id: this.takeId(), owner: bomb.owner };
 
     for (const cell of cells) {
       const other = this.bombAt(cell);
@@ -506,13 +531,18 @@ export class World {
     this.events.push({ cell, kind, type: "crate" });
   }
 
-  private rollKind(): PickupKind {
+  private rollKind() {
     const r = this.rng();
 
-    return r < 0.38 ? "bomb" : r < 0.74 ? "fire" : "speed";
+    if (r < 0.38) {
+      return "bomb";
+    }
+
+    return r < 0.74 ? "fire" : "speed";
   }
 
-  dropPickup(cell: number, from: number, at: number, kind: PickupKind, id = this.nextId++) {
+  dropPickup(cell: number, from: number, at: number, kind: PickupKind, given?: number) {
+    const id = given ?? this.takeId();
     const pickup: Pickup = { at, cell, from, id, kind };
     this.nextId = Math.max(this.nextId, id + 1);
     this.pickups.set(id, pickup);
@@ -551,7 +581,7 @@ export class World {
     return pickup;
   }
 
-  /** Is this spot in a blast now? Returns who lit it, or undefined. */
+  /** Is this spot in a blast now? Returns who lit it, or null. */
   burning(x: number, y: number, now: number) {
     for (const cell of this.footprint(x, y, BURN_RADIUS)) {
       if ((this.fireUntil[cell] ?? 0) > now) {
@@ -559,7 +589,7 @@ export class World {
       }
     }
 
-    return;
+    return null;
   }
 
   /** Has the zone crushed this spot by now? */
@@ -716,7 +746,7 @@ export class World {
 
       const by = this.burning(body.x, body.y, now);
 
-      if (by !== undefined) {
+      if (by !== null) {
         this.kill(body, now, by, "fire", host);
         fallen.push(body);
       }
@@ -729,18 +759,17 @@ export class World {
     }
   }
 
+  /** Is the round over: one or none left standing? */
+  isOver() {
+    return this.alive() <= 1;
+  }
+
   /**
-   * Who won, once one or none are left. If the last kids go out together the
-   * one with the most knockouts takes it; a dead heat on knockouts is a draw.
+   * Who won, once the round is over. If the last kids go out together the
+   * one with the most knockouts takes it; a dead heat on knockouts is a draw (null).
    */
   champion() {
-    const standing = [...this.bodies.values()].filter((b) => b.alive);
-
-    if (standing.length > 1) {
-      return;
-    }
-
-    const [last] = standing;
+    const last = [...this.bodies.values()].find((b) => b.alive);
 
     if (last) {
       last.place = 1;
@@ -762,7 +791,7 @@ export class World {
       body.place = top.length === 1 && body === top[0] ? 1 : 2;
     }
 
-    return top.length === 1 ? top[0] : null;
+    return top.length === 1 ? (top[0] ?? null) : null;
   }
 
   drain() {

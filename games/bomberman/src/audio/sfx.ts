@@ -1,5 +1,4 @@
-
-const MUTE_KEY = "kablam:muted";
+const MUTE_KEY = "kapow:muted";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -109,7 +108,15 @@ const out = (volume: number, pan = 0) => {
   return g;
 };
 
-const tone = (type: OscillatorType, from: number, to: number, start: number, dur: number, vol: number, dest: AudioNode) => {
+const tone = (
+  type: OscillatorType,
+  from: number,
+  to: number,
+  start: number,
+  dur: number,
+  vol: number,
+  dest: AudioNode,
+) => {
   if (!ctx) {
     return;
   }
@@ -127,7 +134,15 @@ const tone = (type: OscillatorType, from: number, to: number, start: number, dur
   o.stop(start + dur + 0.02);
 };
 
-const hiss = (start: number, dur: number, vol: number, freq: number, q: number, dest: AudioNode, sweepTo?: number) => {
+const hiss = (
+  start: number,
+  dur: number,
+  vol: number,
+  freq: number,
+  q: number,
+  dest: AudioNode,
+  sweepTo?: number,
+) => {
   if (!ctx || !noise) {
     return;
   }

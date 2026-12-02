@@ -19,7 +19,6 @@ import {
   WORD_FILLS,
 } from "./palette.ts";
 
-
 const canvas = (w: number, h = w) => {
   const c = document.createElement("canvas");
   c.width = w;
@@ -43,7 +42,14 @@ const texture = (c: HTMLCanvasElement, colour = true) => {
   return t;
 };
 
-const roundRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
+const roundRect = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) => {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 };
@@ -169,7 +175,7 @@ export const dangerTexture = () => {
   ctx.clearRect(0, 0, S, S);
   ctx.fillStyle = "rgba(255,236,232,0.9)";
   ctx.fillRect(0, 0, S, S);
-  ctx.fillStyle = "rgba(222,95,88,0.38)";
+  ctx.fillStyle = "rgba(222,95,88,0.22)";
   ctx.fillRect(0, 0, S, S);
   ctx.fillStyle = DANGER;
   const step = 25.6;
@@ -178,7 +184,7 @@ export const dangerTexture = () => {
     for (let col = 0; col < 6; col += 1) {
       const ox = row % 2 === 0 ? 0 : step / 2;
       ctx.beginPath();
-      ctx.arc(col * step + ox, row * step + step / 2, 10.5, 0, Math.PI * 2);
+      ctx.arc(col * step + ox, row * step + step / 2, 9, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -273,6 +279,8 @@ export const burstTexture = (colour: string, points = 14) => {
   return texture(c);
 };
 
+const SPARK_RADII = [30, 7, 18, 7] as const;
+
 /** The fuse spark: a small four-point star. */
 export const sparkTexture = () => {
   const S = 64;
@@ -282,7 +290,7 @@ export const sparkTexture = () => {
 
   for (let i = 0; i <= 16; i += 1) {
     const a = (i / 16) * Math.PI * 2;
-    const r = i % 2 === 0 ? (i % 4 === 0 ? 30 : 18) : 7;
+    const r = SPARK_RADII[i % 4] ?? 7;
     ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
 
@@ -343,9 +351,9 @@ export const pickupTexture = (kind: "bomb" | "fire" | "speed") => {
   ctx.lineJoin = "round";
   ctx.lineWidth = 6;
   ctx.strokeStyle = INK;
+  ctx.beginPath();
 
   if (kind === "bomb") {
-    ctx.beginPath();
     ctx.arc(-3, 6, 26, 0, Math.PI * 2);
     ctx.fillStyle = BOMB;
     ctx.fill();
@@ -363,8 +371,6 @@ export const pickupTexture = (kind: "bomb" | "fire" | "speed") => {
     ctx.arc(33, -29, 7, 0, Math.PI * 2);
     ctx.fill();
   } else if (kind === "fire") {
-    ctx.beginPath();
-
     for (let i = 0; i <= 20; i += 1) {
       const a = (i / 20) * Math.PI * 2 - Math.PI / 2;
       const r = i % 2 === 0 ? 40 : 18;
@@ -380,7 +386,6 @@ export const pickupTexture = (kind: "bomb" | "fire" | "speed") => {
     ctx.fillStyle = "#fff3a0";
     ctx.fill();
   } else {
-    ctx.beginPath();
     ctx.moveTo(8, -40);
     ctx.lineTo(-22, 6);
     ctx.lineTo(-2, 6);

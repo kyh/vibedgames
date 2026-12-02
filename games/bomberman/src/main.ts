@@ -1,5 +1,10 @@
 import { createTouchControls, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
-import { isPlaytestRequested, publishDiagnostics, publishPlaytest, publishTestHooks } from "@vibedgames/playtest";
+import {
+  isPlaytestRequested,
+  publishDiagnostics,
+  publishPlaytest,
+  publishTestHooks,
+} from "@vibedgames/playtest";
 import "@fontsource/bangers/400.css";
 import * as THREE from "three";
 
@@ -14,8 +19,8 @@ import { Stage } from "./render/stage.ts";
 import { FALLBACK_MS, MAX_PEOPLE, ROOM_ID } from "./shared/constants.ts";
 import { Hud } from "./ui/hud.ts";
 
-const SKIN_KEY = "kablam:skin";
-const NAME_KEY = "kablam:name";
+const SKIN_KEY = "kapow:skin";
+const NAME_KEY = "kapow:name";
 
 const stored = (key: string) => {
   try {
@@ -35,7 +40,18 @@ const store = (key: string, value: string) => {
   }
 };
 
-const HANDLES = ["Boom", "Fizzy", "Wick", "Kaboom", "Sparky", "Dyna", "Pop", "Bang", "Puff", "Zing"];
+const HANDLES = [
+  "Boom",
+  "Fizzy",
+  "Wick",
+  "Kaboom",
+  "Sparky",
+  "Dyna",
+  "Pop",
+  "Bang",
+  "Puff",
+  "Zing",
+];
 
 const savedName = () => {
   const name = stored(NAME_KEY);
@@ -68,7 +84,10 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "h
 container.append(renderer.domElement);
 
 renderer.domElement.addEventListener("webglcontextlost", () => {
-  showWebGLVeil({ blocked: false, ok: false, reason: "context lost" }, "The browser stopped the graphics (usually low memory).");
+  showWebGLVeil(
+    { blocked: false, ok: false, reason: "context lost" },
+    "The browser stopped the graphics (usually low memory).",
+  );
 });
 
 await document.fonts.load("400 40px 'Bangers'").catch(() => null);
@@ -111,7 +130,10 @@ const stage = new Stage(renderer);
 
 game = new Game(stage, client, input, hud, {
   name: savedName(),
-  skin: Number.isInteger(startSkin) && startSkin >= 0 && startSkin < SKINS ? startSkin : Math.floor(Math.random() * SKINS),
+  skin:
+    Number.isInteger(startSkin) && startSkin >= 0 && startSkin < SKINS
+      ? startSkin
+      : Math.floor(Math.random() * SKINS),
 });
 
 hud.setPickName(game.skinName);
@@ -301,7 +323,8 @@ if (import.meta.env.DEV || playtest) {
     move: {
       hold: { description: "Stand still", reflex: () => ({ keys: [] }) },
       play: {
-        description: "Play like a decent player: open crates, grab pick-ups, bomb rivals, run from blasts",
+        description:
+          "Play like a decent player: open crates, grab pick-ups, bomb rivals, run from blasts",
         reflex: (d) => {
           if (!d || d.phase !== "playing") {
             return { keys: [] };
@@ -326,5 +349,5 @@ if (import.meta.env.DEV || playtest) {
 }
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { __kablam: { client, game, stage } });
+  Object.assign(window, { __kapow: { client, game, stage } });
 }
