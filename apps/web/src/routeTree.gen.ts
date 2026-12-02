@@ -17,7 +17,6 @@ import { Route as AuthRouteRouteImport } from './routes/auth/route'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DeviceRouteImport } from './routes/device'
 import { Route as DocsRouteImport } from './routes/docs'
-import { Route as InstallRouteImport } from './routes/install'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as OpenapiDotjsonRouteImport } from './routes/openapi[.]json'
@@ -39,6 +38,9 @@ import { Route as ApiDownloadRouteImport } from './routes/api/download'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
+import { Route as InstallIndexRouteImport } from './routes/install.index'
+import { Route as InstallCliRouteImport } from './routes/install.cli'
+import { Route as InstallMcpRouteImport } from './routes/install.mcp'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as DotwellKnownAgentSkillsIndexDotjsonRouteImport } from './routes/[.]well-known.agent-skills.index[.]json'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known.oauth-authorization-server.$'
@@ -87,11 +89,6 @@ const DeviceRoute = DeviceRouteImport.update({
 const DocsRoute = DocsRouteImport.update({
   id: '/docs',
   path: '/docs',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InstallRoute = InstallRouteImport.update({
-  id: '/install',
-  path: '/install',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
@@ -201,6 +198,21 @@ const AuthRegisterRoute = AuthRegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const InstallIndexRoute = InstallIndexRouteImport.update({
+  id: '/install/',
+  path: '/install/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InstallCliRoute = InstallCliRouteImport.update({
+  id: '/install/cli',
+  path: '/install/cli',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InstallMcpRoute = InstallMcpRouteImport.update({
+  id: '/install/mcp',
+  path: '/install/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
   id: '/oauth/consent',
   path: '/oauth/consent',
@@ -269,7 +281,6 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/device': typeof DeviceRoute
   '/docs': typeof DocsRoute
-  '/install': typeof InstallRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
@@ -290,7 +301,10 @@ export interface FileRoutesByFullPath {
   '/api/upload': typeof ApiUploadRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
+  '/install/cli': typeof InstallCliRoute
+  '/install/mcp': typeof InstallMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/install/': typeof InstallIndexRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
@@ -310,7 +324,6 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/device': typeof DeviceRoute
   '/docs': typeof DocsRoute
-  '/install': typeof InstallRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
@@ -331,7 +344,10 @@ export interface FileRoutesByTo {
   '/api/upload': typeof ApiUploadRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
+  '/install/cli': typeof InstallCliRoute
+  '/install/mcp': typeof InstallMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/install': typeof InstallIndexRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
@@ -353,7 +369,6 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/device': typeof DeviceRoute
   '/docs': typeof DocsRoute
-  '/install': typeof InstallRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
@@ -374,8 +389,11 @@ export interface FileRoutesById {
   '/api/upload': typeof ApiUploadRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
+  '/install/cli': typeof InstallCliRoute
+  '/install/mcp': typeof InstallMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/_site/': typeof SiteIndexRoute
+  '/install/': typeof InstallIndexRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
@@ -397,7 +415,6 @@ export interface FileRouteTypes {
     | '/contact'
     | '/device'
     | '/docs'
-    | '/install'
     | '/llms.txt'
     | '/mcp'
     | '/openapi.json'
@@ -418,7 +435,10 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/auth/login'
     | '/auth/register'
+    | '/install/cli'
+    | '/install/mcp'
     | '/oauth/consent'
+    | '/install/'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
@@ -438,7 +458,6 @@ export interface FileRouteTypes {
     | '/contact'
     | '/device'
     | '/docs'
-    | '/install'
     | '/llms.txt'
     | '/mcp'
     | '/openapi.json'
@@ -459,7 +478,10 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/auth/login'
     | '/auth/register'
+    | '/install/cli'
+    | '/install/mcp'
     | '/oauth/consent'
+    | '/install'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
@@ -480,7 +502,6 @@ export interface FileRouteTypes {
     | '/contact'
     | '/device'
     | '/docs'
-    | '/install'
     | '/llms.txt'
     | '/mcp'
     | '/openapi.json'
@@ -501,8 +522,11 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/auth/login'
     | '/auth/register'
+    | '/install/cli'
+    | '/install/mcp'
     | '/oauth/consent'
     | '/_site/'
+    | '/install/'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
@@ -524,7 +548,6 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   DeviceRoute: typeof DeviceRoute
   DocsRoute: typeof DocsRoute
-  InstallRoute: typeof InstallRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   McpRoute: typeof McpRoute
   OpenapiDotjsonRoute: typeof OpenapiDotjsonRoute
@@ -538,7 +561,10 @@ export interface RootRouteChildren {
   ApiSplatRoute: typeof ApiSplatRoute
   ApiDownloadRoute: typeof ApiDownloadRoute
   ApiUploadRoute: typeof ApiUploadRoute
+  InstallCliRoute: typeof InstallCliRoute
+  InstallMcpRoute: typeof InstallMcpRoute
   OauthConsentRoute: typeof OauthConsentRoute
+  InstallIndexRoute: typeof InstallIndexRoute
   DotwellKnownAgentSkillsIndexDotjsonRoute: typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -606,13 +632,6 @@ declare module '@tanstack/react-router' {
       path: '/docs'
       fullPath: '/docs'
       preLoaderRoute: typeof DocsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/install': {
-      id: '/install'
-      path: '/install'
-      fullPath: '/install'
-      preLoaderRoute: typeof InstallRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/llms.txt': {
@@ -762,6 +781,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRegisterRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/install/': {
+      id: '/install/'
+      path: '/install'
+      fullPath: '/install/'
+      preLoaderRoute: typeof InstallIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/install/cli': {
+      id: '/install/cli'
+      path: '/install/cli'
+      fullPath: '/install/cli'
+      preLoaderRoute: typeof InstallCliRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/install/mcp': {
+      id: '/install/mcp'
+      path: '/install/mcp'
+      fullPath: '/install/mcp'
+      preLoaderRoute: typeof InstallMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/consent': {
       id: '/oauth/consent'
       path: '/oauth/consent'
@@ -909,7 +949,6 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   DeviceRoute: DeviceRoute,
   DocsRoute: DocsRoute,
-  InstallRoute: InstallRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   McpRoute: McpRoute,
   OpenapiDotjsonRoute: OpenapiDotjsonRoute,
@@ -924,7 +963,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSplatRoute: ApiSplatRoute,
   ApiDownloadRoute: ApiDownloadRoute,
   ApiUploadRoute: ApiUploadRoute,
+  InstallCliRoute: InstallCliRoute,
+  InstallMcpRoute: InstallMcpRoute,
   OauthConsentRoute: OauthConsentRoute,
+  InstallIndexRoute: InstallIndexRoute,
   DotwellKnownAgentSkillsIndexDotjsonRoute:
     DotwellKnownAgentSkillsIndexDotjsonRoute,
   DotwellKnownOauthAuthorizationServerSplatRoute:
