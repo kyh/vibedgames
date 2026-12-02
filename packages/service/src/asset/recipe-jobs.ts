@@ -138,20 +138,13 @@ const keptOutput = async (jobs: MediaJobs, jobId: string, name: string) => {
   return res;
 };
 
-const finalize = async (context: ORPCContext, jobId: string, state: JobState) => {
-  if (state.final || !isRecipeName(state.recipe)) {
-    return state;
-  }
-
-  const jobs = jobsOf(context, state.recipe);
-
-  if (state.status === "failed") {
-    await releaseRecipe(context.db, jobId);
-    const final = { cost_usd: 0, outputs: [] };
-
-    return await recordFinal(jobs, jobId, final);
-  }
-
+const keepOutputs = async (
+  context: ORPCContext,
+  jobs: MediaJobs,
+  jobId: string,
+  state: JobState,
+  recipe: RecipeName,
+) => {
   for (const output of state.outputs) {
     if (output.bytes > MAX_RECIPE_OUTPUT_BYTES) {
       throw new ORPCError("PAYLOAD_TOO_LARGE", {
@@ -204,11 +197,40 @@ const finalize = async (context: ORPCContext, jobId: string, state: JobState) =>
   }
 
   const final = {
-    cost_usd: await settleRecipe(context.db, jobId, state.recipe, state.seconds ?? 0),
+    cost_usd: await settleRecipe(context.db, jobId, recipe, state.seconds ?? 0),
     outputs,
   };
 
   return await recordFinal(jobs, jobId, final);
+};
+
+const finalize = async (context: ORPCContext, jobId: string, state: JobState) => {
+  if (state.final || !isRecipeName(state.recipe)) {
+    return state;
+  }
+
+  const jobs = jobsOf(context, state.recipe);
+
+  if (state.status === "failed") {
+    await releaseRecipe(context.db, jobId);
+    const final = { cost_usd: 0, outputs: [] };
+
+    return await recordFinal(jobs, jobId, final);
+  }
+
+  try {
+    return await keepOutputs(context, jobs, jobId, state, state.recipe);
+  } catch (error) {
+    await releaseRecipe(context.db, jobId);
+
+    const final = {
+      cost_usd: 0,
+      error: `Its outputs could not be kept (${error instanceof Error ? error.message : String(error)}); run it again. It was not charged.`,
+      outputs: [],
+    };
+
+    return await recordFinal(jobs, jobId, final);
+  }
 };
 
 const report = (jobId: string, state: JobState) => ({
