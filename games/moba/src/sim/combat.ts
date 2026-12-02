@@ -68,12 +68,33 @@ export const targetable = (v: Unit, opts: { allowStructure?: boolean } = {}) => 
   return true;
 };
 
+const hurtAlliedHeroInRange = (w: World, u: Unit, t: Unit, range: number) => {
+  for (const v of w.units.values()) {
+    const at = v.hero?.recentDamageFrom[t.id];
+
+    if (at !== undefined && w.now - at <= 1500 && v.team === u.team && v.alive) {
+      return dist(u, v) <= range;
+    }
+  }
+
+  return false;
+};
+
+const swingTargetId = (t: Unit) => {
+  const pending = t.pendingAttack?.targetId;
+
+  if (pending !== undefined && pending !== "") {
+    return pending;
+  }
+
+  return t.order.type === "attackUnit" ? t.order.targetId : null;
+};
+
 const attacksAlliedHeroInRange = (w: World, u: Unit, t: Unit, range: number) => {
-  const victimId =
-    t.pendingAttack?.targetId ?? (t.order.type === "attackUnit" ? t.order.targetId : null);
+  const victimId = swingTargetId(t);
 
   if (victimId === null || victimId === "") {
-    return false;
+    return hurtAlliedHeroInRange(w, u, t, range);
   }
 
   const victim = w.units.get(victimId);

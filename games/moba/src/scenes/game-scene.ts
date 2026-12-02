@@ -18,7 +18,7 @@ import { dist2 } from "../sim/math.ts";
 import type { Vec2 } from "../sim/math.ts";
 import { buyItem, createWorld, dashHero, issueOrder, spawnHero, step } from "../sim/world.ts";
 import { buyUpgrade } from "../sim/siege.ts";
-import { BOSS_NAME, SIEGE, TEAM_SIZE_BY_MODE, isGameMode } from "../data/siege.ts";
+import { BOSS_NAME, SIEGE, TEAM_SIZE_BY_MODE, UPGRADES, isGameMode } from "../data/siege.ts";
 import type { GameMode, UpgradeId } from "../data/siege.ts";
 import type { FxEvent, Order, Unit, World } from "../sim/types.ts";
 import { resetSound, resumeAudio, sfx, toggleMute, updateSoundscape } from "../render/audio.ts";
@@ -164,6 +164,7 @@ export type MatchResult = Readonly<
         lastHits: number;
         denies: number;
         gold: number;
+        armory: number | null;
       }
   )
 >;
@@ -653,7 +654,7 @@ export class GameScene extends Scene {
       this.acks.set(u.id, { at: this.world.now, seq: intent.seq });
     }
 
-    if (u.alive) {
+    if (u.alive || (intent.kind === "aim" && !intent.firing)) {
       this.applyIntent(u, intent);
     }
   }
@@ -828,7 +829,10 @@ export class GameScene extends Scene {
       existing.hero &&
       existing.hero.defId !== pick &&
       existing.hero.level === 1 &&
-      existing.hero.kills === 0
+      existing.hero.kills === 0 &&
+      existing.hero.deaths === 0 &&
+      existing.alive &&
+      this.world.gameTime < 60
     ) {
       this.world.units.delete(hid);
       spawnHero(this.world, pick, seat.team, id, false, seat.slot);
@@ -1690,6 +1694,17 @@ export class GameScene extends Scene {
       return hovered;
     }
 
+    const dx = cursor.x - me.x;
+    const dy = cursor.y - me.y;
+    const len = Math.hypot(dx, dy);
+
+    const along =
+      fromHud || len < 1 ? undefined : this.unitAlong(me, def, { x: dx / len, y: dy / len });
+
+    if (along) {
+      return along;
+    }
+
     return wantAlly
       ? (this.lowestAllyInRange(me, def.castRange) ?? me)
       : this.nearestEnemy(me, def.castRange);
@@ -2374,6 +2389,8 @@ export class GameScene extends Scene {
       const win = winner === me.team;
       this.result = {
         ...common,
+        armory:
+          this.world.mode === "siege" ? UPGRADES.reduce((a, up) => a + h.upgrades[up.id], 0) : null,
         assists: h.assists,
         deaths: h.deaths,
         denies: h.denies,

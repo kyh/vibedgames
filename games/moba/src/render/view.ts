@@ -1541,6 +1541,12 @@ export class WorldView {
         this.syncGuardian(world, u, sv);
         const attackable = u.structure?.attackable ?? true;
         sv.hpFill.setFillStyle(attackable ? teamHpColor(u.team) : 0x6a_74_88);
+        const label = attackable ? "Guardian" : "🛡 Guardian · break a lane";
+
+        if (sv.guardianName && sv.guardianName.text !== label) {
+          sv.guardianName.setText(label);
+        }
+
         this.syncStructureFires(u, sv);
         this.syncTowerRangeRing(world, u, sv);
       }
@@ -2455,7 +2461,7 @@ export class WorldView {
 
       label = s.add
         .text(0, barY - 12, "", {
-          color: "#eaf0ff",
+          color: u.team === "radiant" ? "#cfe6ff" : "#ffc9bf",
           fontFamily: FONT,
           fontSize: "13px",
           stroke: "#1c1410",
@@ -2929,6 +2935,20 @@ export class WorldView {
       this.traumaAt(fx.x, fx.y, 0.2);
     }
 
+    if (important || this.labelNear(fx.x, fx.y)) {
+      this.hitLabel(fx, magic, priority);
+    }
+  }
+
+  private labelNear(x: number, y: number) {
+    return this.mode !== "siege" || this.soundGainAt(x, y) >= 0.75;
+  }
+
+  private hitLabel(
+    fx: Extract<FxEvent, { t: "hit" }>,
+    magic: boolean,
+    priority: "important" | "common",
+  ) {
     this.commonFx.label({
       color: damageLabelColor(magic, fx.crit),
       crit: fx.crit,

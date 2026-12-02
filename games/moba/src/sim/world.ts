@@ -610,11 +610,12 @@ const respawnHero = (w: World, u: Unit) => {
   u.y = b.heroSpawn.y;
   u.hp = u.maxHp;
   u.mp = u.maxMp;
-  u.statuses = [];
+  u.statuses = u.statuses.filter((s) => s.kind === "might" && s.until > w.now);
   u.order = { type: "idle" };
   u.path = [];
   u.pendingAttack = null;
   h.dashUntil = 0;
+  h.firing = false;
 };
 
 const tickHero = (w: World, u: Unit, dt: number) => {
@@ -678,6 +679,20 @@ const acquireNearbyEnemy = (w: World, u: Unit, radius: number) => {
   }
 
   return best;
+};
+
+const neutralRegen = (w: World, u: Unit) => {
+  if (!u.boss) {
+    return 0.5;
+  }
+
+  for (const t of w.units.values()) {
+    if (t.kind === "hero" && t.alive && dist(t, u) < 760) {
+      return 0;
+    }
+  }
+
+  return 0.04;
 };
 
 const creepTarget = (w: World, u: Unit) => {
@@ -861,7 +876,7 @@ const followOrder = (w: World, u: Unit, dt: number) => {
       u.vy = 0;
 
       if (u.hp < u.maxHp) {
-        u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.5 * dt);
+        u.hp = Math.min(u.maxHp, u.hp + u.maxHp * neutralRegen(w, u) * dt);
       }
     }
 

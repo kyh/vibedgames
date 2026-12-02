@@ -281,8 +281,9 @@ const nearbyFoes = (w: World, u: Unit, r: number) => {
 const castGrimhorn = (w: World, u: Unit, target: Unit, step: number) => {
   const min = w.gameTime / 60;
   const ang = Math.atan2(target.y - u.y, target.x - u.x);
+  const kiting = dist(u, target) > 420;
 
-  switch (step % 3) {
+  switch (kiting ? 1 : step % 3) {
     case 0: {
       telegraph(w, u, {
         ang: 0,

@@ -499,6 +499,8 @@ const shootCrystal = (w: World, u: Unit, enemyHero: Unit | null) => {
   return true;
 };
 
+const engageRange = (w: World) => (w.gameTime < 25 ? 320 : ENGAGE_RANGE);
+
 const decide = (w: World, u: Unit) => {
   const h = u.hero;
 
@@ -534,7 +536,7 @@ const decide = (w: World, u: Unit) => {
     return;
   }
 
-  const enemyHero = nearestEnemyHero(w, u, ENGAGE_RANGE);
+  const enemyHero = nearestEnemyHero(w, u, engageRange(w));
   const allyCount = countAllies(w, u, 600);
   const enemyCount = countEnemies(w, u, 600);
 

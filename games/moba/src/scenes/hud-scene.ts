@@ -7,7 +7,7 @@ import { HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { ITEMS, ITEM_BY_ID } from "../data/items.ts";
 import { UPGRADES, UPGRADE_BY_ID, isUpgradeId } from "../data/siege.ts";
-import { BRIDGES, GRID, WORLD, isHighCell, isLandCell } from "../data/map.ts";
+import { BASES, BRIDGES, GRID, WORLD, isHighCell, isLandCell } from "../data/map.ts";
 import { FONT } from "../render/font.ts";
 import { abilityIconFrame } from "../render/fx-map.ts";
 import { actionAvailability } from "../render/action-availability.ts";
@@ -117,10 +117,10 @@ const itemStrokeColor = (active: boolean, ready: boolean) => {
 
 const shopCostColor = (owned: boolean, afford: boolean) => {
   if (owned) {
-    return "#6be07a";
+    return "#2e7d32";
   }
 
-  return afford ? "#ffd23a" : "#a05050";
+  return afford ? "#8a6510" : "#a05050";
 };
 
 interface Slot {
@@ -187,6 +187,8 @@ export class HudScene extends Scene {
   private shopOpen = false;
   private shopSel = 0;
   private shopPanelH = 0;
+  private shopSub: Phaser.GameObjects.Text | null = null;
+  private shopSubText = "";
 
   private touchUi = false;
   private compact = false;
@@ -901,20 +903,19 @@ export class HudScene extends Scene {
       })
       .setOrigin(0.5);
 
+    this.shopSubText = this.touchUi
+      ? `tap ${this.siege ? "an upgrade" : "an item"} to buy · ✕ closes (must be at base)`
+      : "↑↓ select · Enter buy · V close (must be at base)";
+
     const sub = this.add
-      .text(
-        0,
-        -panelH / 2 + 52,
-        this.touchUi
-          ? `tap ${this.siege ? "an upgrade" : "an item"} to buy · ✕ closes (must be at base)`
-          : "↑↓ select · Enter buy · V close (must be at base)",
-        {
-          color: "#7a6240",
-          fontFamily: FONT,
-          fontSize: "12px",
-        },
-      )
+      .text(0, -panelH / 2 + 52, this.shopSubText, {
+        color: "#7a6240",
+        fontFamily: FONT,
+        fontSize: "12px",
+      })
       .setOrigin(0.5);
+
+    this.shopSub = sub;
 
     const close = this.add
       .text(panelW / 2 - 26, -panelH / 2 + 26, "✕", {
@@ -1337,7 +1338,8 @@ export class HudScene extends Scene {
   private addBoardRow(u: Unit, h: HeroState, now: number, colX: number, colW: number, y: number) {
     const def = HERO_BY_ID[h.defId];
     const dead = !u.alive;
-    const name = `${def?.name ?? h.defId}  Lv${h.level}${h.isBot ? " (bot)" : ""}`;
+    const level = this.siege ? "" : `  Lv${h.level}`;
+    const name = `${def?.name ?? h.defId}${level}${h.isBot ? " (bot)" : ""}`;
     const status = dead && h.respawnAt > now ? `  ☠ ${Math.ceil((h.respawnAt - now) / 1000)}s` : "";
     this.board.add(
       this.add
@@ -1604,7 +1606,7 @@ export class HudScene extends Scene {
 
   private layoutCompactDock({ W, H, inset, portraitOrient }: LayoutCtx) {
     const usableWidth = W - inset.left - inset.right;
-    const liftVitals = portraitOrient && usableWidth < 390;
+    const liftVitals = portraitOrient && usableWidth < (this.touchUi ? 520 : 390);
     const bLeft = 14 + inset.left;
     const bBot = H - 12 - inset.bottom - (liftVitals ? 132 : 0);
     this.barW = portraitOrient ? Math.max(96, Math.min(124, usableWidth - 210)) : 170;
@@ -1820,6 +1822,7 @@ export class HudScene extends Scene {
 
     if (this.shopOpen) {
       this.updateShopAffordability(h);
+      this.updateShopReach(me);
     }
 
     this.updateRespawn(me, h, world);
@@ -1886,7 +1889,7 @@ export class HudScene extends Scene {
     const secs = Math.floor(world.gameTime % 60);
     this.clockText.setText(`⏱ ${mins}:${secs.toString().padStart(2, "0")}`);
     this.kdaText.setText(
-      this.compact
+      this.compact || this.siege
         ? `KDA ${h.kills}/${h.deaths}/${h.assists}`
         : `KDA ${h.kills}/${h.deaths}/${h.assists}   ·   LAST HITS ${h.lastHits}`,
     );
@@ -2124,6 +2127,17 @@ export class HudScene extends Scene {
           s.circle.setVisible(false);
         }
       }
+    }
+  }
+
+  private updateShopReach(me: Unit) {
+    const home = BASES[me.team];
+    const away = Math.hypot(me.x - home.fountain.x, me.y - home.fountain.y) > home.shopRadius;
+    const text = away ? "Return to base to buy  ·  B recalls" : this.shopSubText;
+    const color = away ? "#a03a2a" : "#7a6240";
+
+    if (this.shopSub && this.shopSub.text !== text) {
+      this.shopSub.setText(text).setColor(color);
     }
   }
 

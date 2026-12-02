@@ -82,7 +82,7 @@ const layoutPersonalStats = (p: ResultPersonal, narrow: boolean, width: number) 
   p.kdaLabel.setPosition(narrow ? 0 : 94, narrow ? 49 : 54).setFontSize(narrow ? 11 : 12);
 
   for (const [i, stat] of p.stats.entries()) {
-    const x = -width / 2 + 28 + (i + 0.5) * ((width - 56) / 4);
+    const x = -width / 2 + 28 + (i + 0.5) * ((width - 56) / p.stats.length);
     stat.value.setPosition(x, narrow ? 94 : 92).setFontSize(narrow ? 20 : 21);
     stat.label.setPosition(x, narrow ? 119 : 114).setFontSize(narrow ? 10 : 11);
   }
@@ -153,12 +153,16 @@ export class ResultCard {
       const kda = text(`${data.kills} / ${data.deaths} / ${data.assists}`, 36, "#4a3320");
       const kdaLabel = text("KILLS  /  DEATHS  /  ASSISTS", 12, "#6b533c");
 
-      const stats = [
-        { label: "LEVEL", value: data.level },
-        { label: "LAST HITS", value: data.lastHits },
-        { label: "DENIES", value: data.denies },
-        { label: "GOLD HELD", value: Math.floor(data.gold) },
-      ].map((stat) => ({
+      const rows =
+        data.armory === null
+          ? [
+              { label: "LEVEL", value: data.level },
+              { label: "LAST HITS", value: data.lastHits },
+              { label: "DENIES", value: data.denies },
+            ]
+          : [{ label: "ARMORY TIERS", value: data.armory }];
+
+      const stats = [...rows, { label: "GOLD HELD", value: Math.floor(data.gold) }].map((stat) => ({
         label: text(stat.label, 11, "#6b533c"),
         value: text(String(stat.value), 21, "#4a3320"),
       }));

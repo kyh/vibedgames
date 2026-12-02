@@ -111,9 +111,14 @@ const findObjectiveTarget = (world: World, enemy: Team, origin: { x: number; y: 
   return target ? { baseTowers, target } : null;
 };
 
-const objectiveText = (tier: StructTier, lane: LaneId | "base", baseTowers: number) => {
+const objectiveText = (
+  tier: StructTier,
+  lane: LaneId | "base",
+  baseTowers: number,
+  siege: boolean,
+) => {
   if (tier === "ancient") {
-    return "FINISH THE ENEMY ANCIENT";
+    return siege ? "BREAK THE ENEMY GUARDIAN" : "FINISH THE ENEMY ANCIENT";
   }
 
   if (tier === "base") {
@@ -145,7 +150,7 @@ export const objectiveGuidance = (world: World, player: Unit | undefined) => {
   }
 
   const { tier, lane } = structure;
-  const text = objectiveText(tier, lane, baseTowers);
+  const text = objectiveText(tier, lane, baseTowers, world.mode === "siege");
 
   return { lane, respawnTip: respawnTip(world, player), targetId: target.id, text };
 };

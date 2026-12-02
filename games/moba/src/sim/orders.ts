@@ -35,7 +35,9 @@ export const issueOrder = (w: World, u: Unit, order: Order) => {
     u.path = [];
   }
 
-  u.pendingAttack = null;
+  if (u.pendingAttack?.aimX === undefined) {
+    u.pendingAttack = null;
+  }
 };
 
 /** Buy an item: requires the hero be in its base shop radius and have the gold. */

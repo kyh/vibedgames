@@ -139,7 +139,7 @@ export const UPGRADE_FX = {
 
 /** Ability ranks from the Arcana tier: basics start at 1, ultimate at 1. */
 export const siegeRank = (key: "Q" | "W" | "E" | "R", arcana: number) =>
-  key === "R" ? Math.min(3, 1 + Math.max(0, arcana - 1)) : Math.min(4, 1 + arcana);
+  key === "R" ? Math.min(3, 1 + arcana) : Math.min(4, 1 + arcana);
 
 export type CrystalKind = "rose" | "storm";
 
