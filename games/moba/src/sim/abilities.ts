@@ -3,6 +3,7 @@ import type { DamageType } from "../data/config.ts";
 import { HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
+import { SIEGE } from "../data/siege.ts";
 import { dealDamage, spawnAbilityProjectile } from "./combat.ts";
 import { dist, dist2, pointSegDist } from "./math.ts";
 import type { Vec2 } from "./math.ts";
@@ -888,7 +889,8 @@ export const castAbility = (w: World, caster: Unit, input: CastInput) => {
     return false;
   }
 
-  const manaCost = valAt(def.manaCost, rank);
+  const siege = w.mode === "siege";
+  const manaCost = siege ? 0 : valAt(def.manaCost, rank);
 
   if (caster.mp < manaCost) {
     return false;
@@ -908,7 +910,8 @@ export const castAbility = (w: World, caster: Unit, input: CastInput) => {
   }
 
   caster.mp -= manaCost;
-  slot.readyAt = w.now + valAt(def.cooldown, rank) * 1000;
+  const cdMult = siege && input.key === "R" ? SIEGE.ultCooldownMult : 1;
+  slot.readyAt = w.now + valAt(def.cooldown, rank) * cdMult * 1000;
 
   if (caster.facing !== undefined) {
     caster.facing = point.x >= caster.x ? 1 : -1;

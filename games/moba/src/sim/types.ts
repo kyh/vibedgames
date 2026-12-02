@@ -2,6 +2,7 @@ import type { Team, DamageType, CreepKind, StructTier } from "../data/config.ts"
 import type { LaneId } from "../data/map.ts";
 import type { AbilityKey } from "../data/heroes.ts";
 import type { Vec2 } from "./math.ts";
+import type { CrystalKind, GameMode, UpgradeId } from "../data/siege.ts";
 
 export type { Team, DamageType } from "../data/config.ts";
 
@@ -36,7 +37,9 @@ export type Status =
   | { kind: "lifesteal"; until: number; pct: number; id: string }
   | { kind: "empowerNextAttack"; until: number; bonus: number; id: string }
   | { kind: "splashAttacks"; until: number; left: number; radius: number; pct: number; id: string }
-  | { kind: "spellAmp"; until: number; pct: number; id: string };
+  | { kind: "spellAmp"; until: number; pct: number; id: string }
+  /** Outgoing damage bonus (siege boss reward). */
+  | { kind: "might"; until: number; pct: number; id: string };
 
 export type Order =
   | { type: "idle" }
@@ -92,6 +95,12 @@ export type HeroState = {
   botLane: LaneId;
   botNextDecisionAt: number;
   botRetreating: boolean;
+  /** Aim (unit vector) and trigger for aimed basic attacks. */
+  aimX: number;
+  aimY: number;
+  firing: boolean;
+  /** Siege Armory tiers bought. */
+  upgrades: Record<UpgradeId, number>;
 };
 
 export type CreepState = {
@@ -104,6 +113,8 @@ export type CreepState = {
   goldOverride?: [number, number];
   xpOverride?: number;
   boss?: boolean;
+  /** A siege crystal: a still target that pays the last hitter's team. */
+  crystal?: CrystalKind;
 };
 
 export type StructureState = {
@@ -151,6 +162,9 @@ export type Unit = {
   pendingAttack: {
     targetId: string;
     resolveAt: number;
+    /** Aimed attack: the direction it leaves in (targetId is then ""). */
+    aimX?: number;
+    aimY?: number;
   } | null;
 
   order: Order;
@@ -163,6 +177,39 @@ export type Unit = {
   hero?: HeroState;
   creep?: CreepState;
   structure?: StructureState;
+  /** Siege bosses (Grimhorn, the Guardians): their telegraphed attack clock. */
+  boss?: BossState;
+};
+
+export type BossKind = "grimhorn" | "guardian";
+
+export type BossState = {
+  kind: BossKind;
+  nextAt: number;
+  /** Index into the boss's attack rotation. */
+  step: number;
+  /** Who hit it lately (id → sim ms): a boss only fights those who started it. */
+  provokedBy: Record<string, number>;
+};
+
+/** A boss attack's warning: drawn on the ground, it lands at `hitAt`. */
+export type Telegraph = {
+  id: string;
+  ownerId: string;
+  team: Team;
+  shape: "circle" | "cone";
+  x: number;
+  y: number;
+  r: number;
+  /** Cone: centre angle and half-width (radians). */
+  ang: number;
+  arc: number;
+  startAt: number;
+  hitAt: number;
+  damage: number;
+  slowPct: number;
+  /** Hits neutral-team units too (bosses are neutral; guardians are not). */
+  neutral: boolean;
 };
 
 export type Projectile = {
@@ -180,6 +227,8 @@ export type Projectile = {
   kind: "arrow" | "bolt" | "fireball" | "dynamite" | "tower";
   radius: number;
   onHit?: ProjectileHit;
+  /** Aimed shot: flies (dirX, dirY) until it hits the first enemy or `left` px run out. */
+  aimed?: { dirX: number; dirY: number; left: number; hitR: number };
 };
 
 export type ProjectileHit =
@@ -222,6 +271,30 @@ export type FxEvent =
   | { t: "kill"; killer: string; victim: string; team: Team }
   | { t: "notify"; text: string; tone: "good" | "bad" | "neutral" }
   | {
+      /** A melee hero's aimed swing: an arc of `r` around `ang`. */
+      t: "swing";
+      x: number;
+      y: number;
+      ang: number;
+      r: number;
+      team: Team;
+      hero?: string;
+    }
+  /** An aimed shot that ran out of range without a hit. */
+  | { t: "fizzle"; x: number; y: number; kind: Projectile["kind"] }
+  /** A telegraph landed. */
+  | {
+      t: "slam";
+      x: number;
+      y: number;
+      r: number;
+      shape: "circle" | "cone";
+      ang: number;
+      arc: number;
+    }
+  /** Shards paid out to a whole team (crystal, boss). */
+  | { t: "teamGold"; x: number; y: number; amount: number; team: Team; source: string }
+  | {
       t: "ability";
       effect: string;
       x: number;
@@ -235,6 +308,7 @@ export type FxEvent =
 export type GamePhase = "playing" | "ended";
 
 export interface World {
+  mode: GameMode;
   now: number;
   gameTime: number;
   phase: GamePhase;
@@ -249,6 +323,7 @@ export interface World {
   fx: FxEvent[];
   seq: number;
   rngState: number;
+  telegraphs: Telegraph[];
 }
 
 /** Advance the world RNG (mulberry32). Mutates rngState; returns [0,1). */

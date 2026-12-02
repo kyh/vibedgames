@@ -46,7 +46,7 @@ export const buyItem = (w: World, u: Unit, itemId: string) => {
     return false;
   }
 
-  if (h.items.length >= MAX_ITEMS) {
+  if (w.mode === "siege" || h.items.length >= MAX_ITEMS) {
     return false;
   }
 

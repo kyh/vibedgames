@@ -1,4 +1,5 @@
 import type {
+  AimState,
   ButtonOptions,
   Dir8,
   Inset,
@@ -15,6 +16,17 @@ type ResolvedStick = Required<Pick<StickOptions, "radius" | "deadZone" | "knobRa
 
 const DEFAULT_STICK: ResolvedStick = { deadZone: 8, knobRadius: 26, radius: 64 };
 const DEFAULT_BUTTON_RADIUS = 44;
+const DEFAULT_AIM = { deadZone: 14, radius: 72 };
+
+const IDLE_AIM: AimState = {
+  active: false,
+  angle: 0,
+  distance: 0,
+  dx: 0,
+  dy: 0,
+  inDeadZone: true,
+  magnitude: 0,
+};
 
 const IDLE_STICK: StickState = {
   active: false,
@@ -36,6 +48,15 @@ interface ResolvedButton {
   radius: number;
   label?: string;
   rest: boolean;
+  aim: { radius: number; deadZone: number } | null;
+}
+
+interface AimTouch {
+  pointerId: number;
+  originX: number;
+  originY: number;
+  curX: number;
+  curY: number;
 }
 
 type Binding = { kind: "stick" } | { kind: "button"; id: string };
@@ -73,6 +94,9 @@ export class VirtualGamepad {
   private upAccum = new Set<string>();
   private frameDown = new Set<string>();
   private frameUp = new Set<string>();
+  private readonly aims = new Map<string, AimTouch>();
+  private releaseAccum = new Map<string, AimState>();
+  private frameRelease = new Map<string, AimState>();
 
   constructor(options: VirtualGamepadOptions = {}) {
     this.stickOpts = options.stick === false ? null : { ...DEFAULT_STICK, ...options.stick };
@@ -80,6 +104,10 @@ export class VirtualGamepad {
       id: b.id,
       label: b.label,
       position: b.position,
+      aim:
+        b.aim === undefined || b.aim === false || !b.position
+          ? null
+          : { ...DEFAULT_AIM, ...(b.aim === true ? {} : b.aim) },
       radius: b.radius ?? DEFAULT_BUTTON_RADIUS,
       rest: !b.position,
     }));
@@ -112,7 +140,7 @@ export class VirtualGamepad {
       const c = b.position(this.viewport);
 
       if (Math.hypot(x - c.x, y - c.y) <= b.radius) {
-        this.bindButton(b.id, id);
+        this.bindButton(b.id, id, { x, y });
 
         return;
       }
@@ -140,6 +168,16 @@ export class VirtualGamepad {
     if (this.stick && this.stick.pointerId === id) {
       this.stick.curX = x;
       this.stick.curY = y;
+
+      return;
+    }
+
+    const b = this.binding.get(id);
+    const aim = b?.kind === "button" ? this.aims.get(b.id) : undefined;
+
+    if (aim && aim.pointerId === id) {
+      aim.curX = x;
+      aim.curY = y;
     }
   }
 
@@ -159,6 +197,12 @@ export class VirtualGamepad {
     }
 
     const set = this.pressed.get(b.id);
+    const aim = this.aims.get(b.id);
+
+    if (aim && aim.pointerId === id) {
+      this.releaseAccum.set(b.id, this.aimState(b.id));
+      this.aims.delete(b.id);
+    }
 
     if (set) {
       set.delete(id);
@@ -226,6 +270,48 @@ export class VirtualGamepad {
     this.downAccum.clear();
     [this.frameUp, this.upAccum] = [this.upAccum, this.frameUp];
     this.upAccum.clear();
+    [this.frameRelease, this.releaseAccum] = [this.releaseAccum, this.frameRelease];
+    this.releaseAccum.clear();
+  }
+
+  /** An aim button's live drag. Idle unless a finger holds it. */
+  getAim(id: string) {
+    return this.aimState(id);
+  }
+
+  /**
+   * The drag an aim button had when its finger lifted since the previous
+   * `nextFrame()` — release-to-cast. Null on other frames. `inDeadZone` means
+   * the finger tapped instead of aiming.
+   */
+  releasedAim(id: string) {
+    const s = this.frameRelease.get(id);
+
+    return s ? { ...s } : null;
+  }
+
+  private aimState(id: string) {
+    const touch = this.aims.get(id);
+    const b = this.buttons.find((btn) => btn.id === id);
+
+    if (!touch || !b?.aim) {
+      return { ...IDLE_AIM };
+    }
+
+    const dx = touch.curX - touch.originX;
+    const dy = touch.curY - touch.originY;
+    const distance = Math.hypot(dx, dy);
+    const span = Math.max(1, b.aim.radius - b.aim.deadZone);
+
+    return {
+      active: true,
+      angle: Math.atan2(dy, dx),
+      distance,
+      dx,
+      dy,
+      inDeadZone: distance <= b.aim.deadZone,
+      magnitude: Math.min(1, Math.max(0, (distance - b.aim.deadZone) / span)),
+    };
   }
 
   /** Ids of all buttons with at least one finger down. */
@@ -283,7 +369,19 @@ export class VirtualGamepad {
     return this.buttons.map((b) => {
       const c = b.rest || !b.position ? { x: 0, y: 0 } : b.position(this.viewport);
 
+      const touch = this.aims.get(b.id);
+
       return {
+        ...(b.aim
+          ? {
+              aim: {
+                active: touch !== undefined,
+                dx: touch ? touch.curX - touch.originX : 0,
+                dy: touch ? touch.curY - touch.originY : 0,
+                radius: b.aim.radius,
+              },
+            }
+          : {}),
         id: b.id,
         label: b.label,
         pressed: this.isButtonDown(b.id),
@@ -295,7 +393,7 @@ export class VirtualGamepad {
     });
   }
 
-  private bindButton(buttonId: string, pointerId: number) {
+  private bindButton(buttonId: string, pointerId: number, at?: { x: number; y: number }) {
     const set = this.pressed.get(buttonId);
 
     if (!set) {
@@ -305,6 +403,13 @@ export class VirtualGamepad {
     const wasDown = set.size > 0;
     set.add(pointerId);
     this.binding.set(pointerId, { id: buttonId, kind: "button" });
+    const b = this.buttons.find((btn) => btn.id === buttonId);
+
+    // The drag counts from where the finger landed, so a press near the
+    // button's rim is still a tap until the finger actually moves.
+    if (b?.aim && at && !this.aims.has(buttonId)) {
+      this.aims.set(buttonId, { curX: at.x, curY: at.y, originX: at.x, originY: at.y, pointerId });
+    }
 
     if (!wasDown) {
       this.downAccum.add(buttonId);

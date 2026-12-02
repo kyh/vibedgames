@@ -1,6 +1,6 @@
 import { VirtualGamepad } from "./core.ts";
 import { preShow, safeAreaInset } from "./safe-area.ts";
-import type { StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.ts";
+import type { AimState, StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.ts";
 
 export interface DomGamepadRenderOptions {
   /** z-index of the overlay container (default 40 — above the canvas, below
@@ -42,6 +42,10 @@ export interface DomGamepad {
   /** Edge-triggered press since last `update()` (tap = one action). */
   justPressed: (id: string) => boolean;
   justReleased: (id: string) => boolean;
+  /** An aim button's live drag (see `ButtonOptions.aim`). */
+  getAim: (id: string) => AimState;
+  /** The drag an aim button had when released this frame, else null. */
+  releasedAim: (id: string) => AimState | null;
   /** Recolor the knob + buttons (CSS color). */
   setTint: (color: string) => void;
   /** Hide the overlay regardless of `visible` policy — e.g. behind a start
@@ -175,8 +179,17 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
           continue;
         }
 
+        const drag = b.aim?.active === true ? b.aim : null;
+        const reach = drag
+          ? Math.min(1, drag.radius / Math.max(1, Math.hypot(drag.dx, drag.dy)))
+          : 0;
+
         set(node, {
-          ...placement(b.x, b.y, b.radius),
+          ...placement(
+            b.x + (drag ? drag.dx * reach : 0),
+            b.y + (drag ? drag.dy * reach : 0),
+            b.radius,
+          ),
           background: b.pressed
             ? `color-mix(in srgb, ${tint} 34%, transparent)`
             : "rgba(255,255,255,.08)",
@@ -291,6 +304,7 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
       window.removeEventListener("resize", syncViewport);
       view?.root.remove();
     },
+    getAim: (id) => pad.getAim(id),
     getStick: () => pad.getStick(),
     isButtonDown: (id) => pad.isButtonDown(id),
     get isTouch() {
@@ -299,6 +313,7 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
     justPressed: (id) => pad.justPressed(id),
     justReleased: (id) => pad.justReleased(id),
     pad,
+    releasedAim: (id) => pad.releasedAim(id),
     setTint(color) {
       tint = color;
     },
@@ -322,6 +337,8 @@ export { safeAreaInset } from "./safe-area.ts";
 export type { PadButton, PhysicalGamepadOptions } from "./physical.ts";
 
 export type {
+  AimOptions,
+  AimState,
   ButtonLayout,
   ButtonOptions,
   Dir4,

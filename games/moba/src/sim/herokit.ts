@@ -2,6 +2,7 @@ import { HERO_MAGIC_RESIST } from "../data/config.ts";
 import { HERO_BY_ID, heroStatAt } from "../data/heroes.ts";
 import type { HeroStats } from "../data/heroes.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
+import { UPGRADE_FX } from "../data/siege.ts";
 import type { Unit } from "./types.ts";
 
 const sumItems = (itemIds: string[]) => {
@@ -62,13 +63,16 @@ export const recomputeHeroStats = (u: Unit) => {
   const oldMaxHp = u.maxHp || st("hp");
   const oldMaxMp = u.maxMp || st("mp");
 
-  u.maxHp = st("hp") + items.hp;
+  const up = h.upgrades;
+
+  u.maxHp = st("hp") + items.hp + up.vitality * UPGRADE_FX.hpPerTier;
   u.maxMp = st("mp") + items.mp;
   u.baseDamage = st("damage") + items.damage;
-  u.armor = st("armor") + items.armor;
+  u.armor = st("armor") + items.armor + up.bulwark * UPGRADE_FX.armorPerTier;
   u.attackRange = def.base.attackRange;
   u.attackSpeedBase = st("attackSpeed") * (1 + items.attackSpeed / 100);
-  u.moveSpeedBase = st("moveSpeed") + items.moveSpeed;
+  u.moveSpeedBase =
+    (st("moveSpeed") + items.moveSpeed) * (1 + (up.boots * UPGRADE_FX.movePctPerTier) / 100);
   u.projectileSpeed = def.base.projectileSpeed;
   u.hpRegen = st("hpRegen") + items.hpRegen;
   u.mpRegen = st("mpRegen") + items.mpRegen;

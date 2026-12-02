@@ -9,6 +9,8 @@ import { autoLevel, castAbility } from "./abilities.ts";
 import { dist } from "./math.ts";
 import type { Vec2 } from "./math.ts";
 import { buyItem, issueOrder } from "./orders.ts";
+import { buyUpgrade, upgradeCost } from "./siege.ts";
+import type { UpgradeId } from "../data/siege.ts";
 import type { Unit, World } from "./types.ts";
 
 const DECISION_MS = 350;
@@ -26,6 +28,93 @@ const BUY_PRIORITY = new Map<string, string[]>([
   ["boomtinker", ["whetstone", "boots", "quiver", "scepter", "bulwark"]],
   ["brewkeeper", ["boots", "ringmail", "tome", "aegis", "bulwark"]],
 ]);
+
+const ARMORY_PRIORITY = new Map<string, UpgradeId[]>([
+  ["ironvow", ["vitality", "bulwark", "arcana", "firepower", "boots"]],
+  ["duskblade", ["firepower", "boots", "arcana", "vitality", "bulwark"]],
+  ["stormcaller", ["firepower", "boots", "vitality", "arcana", "bulwark"]],
+  ["emberhex", ["arcana", "firepower", "vitality", "boots", "bulwark"]],
+  ["boomtinker", ["firepower", "arcana", "vitality", "boots", "bulwark"]],
+  ["brewkeeper", ["vitality", "arcana", "bulwark", "boots", "firepower"]],
+]);
+
+/** Spend at the Armory: keep buying along the hero's priority, the first
+ *  three tiers of each before going deeper (saving up for a cheap tier
+ *  rather than skipping it). */
+const tryArmory = (w: World, u: Unit) => {
+  const h = u.hero;
+
+  if (!h) {
+    return;
+  }
+
+  const prio = ARMORY_PRIORITY.get(h.defId) ?? ARMORY_PRIORITY.get("ironvow") ?? [];
+
+  for (let guard = 0; guard < 24; guard += 1) {
+    const cap = prio.some((id) => h.upgrades[id] < 3) ? 3 : 5;
+    const want = prio.find((id) => h.upgrades[id] < cap && upgradeCost(u, id) !== null);
+
+    if (want === undefined || !buyUpgrade(w, u, want)) {
+      return;
+    }
+  }
+};
+
+const nearestCrystal = (w: World, u: Unit, range: number) => {
+  let best: Unit | null = null;
+  let bd = range * range;
+
+  for (const c of w.units.values()) {
+    if (c.creep?.crystal === undefined || !c.alive) {
+      continue;
+    }
+
+    const d = (c.x - u.x) ** 2 + (c.y - u.y) ** 2;
+
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+
+  return best;
+};
+
+const siegeBoss = (w: World) => {
+  for (const u of w.units.values()) {
+    if (u.boss?.kind === "grimhorn" && u.alive) {
+      return u;
+    }
+  }
+
+  return null;
+};
+
+/** The team takes Grimhorn when three or more of it stand healthy and no
+ *  enemy hero is near the court. */
+const bossCall = (w: World, u: Unit) => {
+  const boss = siegeBoss(w);
+
+  if (!boss || w.gameTime < 180) {
+    return null;
+  }
+
+  // Already on it: finish the job unless badly hurt.
+  if (dist(u, boss) < 700) {
+    return boss;
+  }
+
+  let ready = 0;
+
+  for (const e of w.units.values()) {
+    if (e.kind === "hero" && e.alive && e.team === u.team && e.hp / e.maxHp > 0.6) {
+      ready += 1;
+    }
+  }
+
+  // A full team call; contesting enemies are part of the fight, not a reason to skip it.
+  return ready >= 3 ? boss : null;
+};
 
 const leadTarget = (u: Unit, t: Unit) => {
   const lead = 0.18;
@@ -384,8 +473,14 @@ const decide = (w: World, u: Unit) => {
 
   const home = BASES[u.team];
 
+  const siege = w.mode === "siege";
+
   if (dist(u, home.fountain) < home.shopRadius) {
-    tryShop(w, u);
+    if (siege) {
+      tryArmory(w, u);
+    } else {
+      tryShop(w, u);
+    }
   }
 
   if (w.gameTime > 360 || h.level >= 6) {
@@ -432,6 +527,17 @@ const decide = (w: World, u: Unit) => {
     }
   }
 
+  if (siege && hpPct > 0.55) {
+    const boss = bossCall(w, u);
+
+    if (boss) {
+      issueOrder(w, u, { targetId: boss.id, type: "attackUnit" });
+      castKit(w, u, boss);
+
+      return;
+    }
+  }
+
   const obj = laneObjective(w, u, h.botLane);
 
   const creep = nearestEnemyCreep(w, u, obj, PUSH_LOOK);
@@ -439,6 +545,15 @@ const decide = (w: World, u: Unit) => {
   if (creep) {
     issueOrder(w, u, { targetId: creep.id, type: "attackUnit" });
     castKit(w, u, creep);
+
+    return;
+  }
+
+  // Lane is clear: shoot a crystal on the way if one is close.
+  const crystal = siege && !enemyHero ? nearestCrystal(w, u, 700) : null;
+
+  if (crystal) {
+    issueOrder(w, u, { targetId: crystal.id, type: "attackUnit" });
 
     return;
   }

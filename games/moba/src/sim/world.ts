@@ -10,6 +10,8 @@ import {
 } from "../data/config.ts";
 import type { CreepKind, Team } from "../data/config.ts";
 import { DEFAULT_HERO, HERO_BY_ID } from "../data/heroes.ts";
+import { SIEGE, emptyUpgrades } from "../data/siege.ts";
+import type { GameMode } from "../data/siege.ts";
 import {
   BASES,
   LANE_IDS,
@@ -27,6 +29,7 @@ import type { LaneId, NeutralCampSpec, NeutralKind } from "../data/map.ts";
 import {
   acquireTarget,
   dealDamage,
+  tryAimedAttack,
   isEnemy,
   resolvePendingAttacks,
   stepProjectiles,
@@ -48,6 +51,16 @@ import {
 } from "./stats.ts";
 import { tickAbilities, breakChannel } from "./abilities.ts";
 import { tickBots } from "./ai.ts";
+import {
+  applySiegeRanks,
+  armGuardian,
+  bossTarget,
+  makeBoss,
+  seedCrystals,
+  tickBosses,
+  tickCrystals,
+  tickTelegraphs,
+} from "./siege.ts";
 import type { Mine, Unit, World } from "./types.ts";
 import { nextId, rand } from "./types.ts";
 
@@ -146,8 +159,9 @@ const spawnStructures = (w: World) => {
   for (const t of TOWERS) {
     const def = STRUCTS[t.tier];
     const u: Unit = baseUnit(t.id, "structure", t.team, t.x, t.y, def.radius);
-    u.maxHp = def.hp;
-    u.hp = def.hp;
+    const hp = Math.round(def.hp * (w.mode === "siege" ? SIEGE.towerHpMult : 1));
+    u.maxHp = hp;
+    u.hp = hp;
     u.armor = def.armor;
     u.baseDamage = def.damage;
     u.attackRange = def.attackRange;
@@ -180,15 +194,22 @@ const spawnStructures = (w: World) => {
       structId: id,
       tier: "ancient",
     };
+
+    if (w.mode === "siege") {
+      armGuardian(w, u);
+    }
+
     w.units.set(u.id, u);
   }
 
   updateStructureGating(w);
 };
 
-export const createWorld = (seed: number) => {
+export const createWorld = (seed: number, mode: GameMode = "classic") => {
   const w: World = {
     campRespawnAt: {},
+    mode,
+    telegraphs: [],
     fx: [],
     gameTime: 0,
     groundEffects: [],
@@ -206,8 +227,14 @@ export const createWorld = (seed: number) => {
 
   spawnStructures(w);
 
+  const bossAt = mode === "siege" ? SIEGE.bossFirstAt : 300;
+
   for (const c of NEUTRAL_CAMPS) {
-    w.campRespawnAt[c.id] = c.kind === "roshan" ? 300 : 60;
+    w.campRespawnAt[c.id] = c.kind === "roshan" ? bossAt : 60;
+  }
+
+  if (mode === "siege") {
+    seedCrystals(w);
   }
 
   return w;
@@ -233,6 +260,8 @@ export const spawnHero: (
       W: { rank: 0, readyAt: 0 },
     },
     abilityPoints: 1,
+    aimX: team === "radiant" ? 1 : -1,
+    aimY: 0,
     assists: 0,
     botLane: slot % 2 === 0 ? "top" : "bottom",
     botNextDecisionAt: 0,
@@ -245,7 +274,8 @@ export const spawnHero: (
     deaths: 0,
     defId: def.id,
     denies: 0,
-    gold: ECON.startingGold,
+    firing: false,
+    gold: w.mode === "siege" ? SIEGE.startingGold : ECON.startingGold,
     isBot,
     itemActiveReadyAt: {},
     items: [],
@@ -258,8 +288,14 @@ export const spawnHero: (
     reliableGoldSpent: 0,
     respawnAt: 0,
     slot,
+    upgrades: emptyUpgrades(),
     xp: 0,
   };
+
+  if (w.mode === "siege") {
+    applySiegeRanks(u);
+  }
+
   recomputeHeroStats(u);
   u.hp = u.maxHp;
   u.mp = u.maxMp;
@@ -464,7 +500,8 @@ const spawnNeutralUnit: (
   u.neutral = true;
   u.homeX = camp.x + ox;
   u.homeY = camp.y + oy;
-  u.maxHp = st.hp + ramp;
+  const siegeBoss = boss && w.mode === "siege";
+  u.maxHp = siegeBoss ? 5200 + minutes * 180 : st.hp + ramp;
   u.hp = u.maxHp;
   u.armor = st.armor;
   u.baseDamage = st.damage + (boss ? minutes * 4 : minutes * 1);
@@ -484,6 +521,11 @@ const spawnNeutralUnit: (
     wpIdx: 0,
     xpOverride: st.xp,
   };
+
+  if (siegeBoss) {
+    u.boss = makeBoss("grimhorn", w.now);
+  }
+
   w.units.set(u.id, u);
 };
 
@@ -519,7 +561,11 @@ const tickNeutrals = (w: World) => {
     const due = w.campRespawnAt[camp.id] ?? 0;
 
     if (due === CAMP_ALIVE) {
-      w.campRespawnAt[camp.id] = w.gameTime + CAMP_RESPAWN_SEC[camp.kind];
+      const wait =
+        camp.kind === "roshan" && w.mode === "siege"
+          ? SIEGE.bossRespawnSec
+          : CAMP_RESPAWN_SEC[camp.kind];
+      w.campRespawnAt[camp.id] = w.gameTime + wait;
     } else if (w.gameTime >= due) {
       spawnCamp(w, camp);
       w.campRespawnAt[camp.id] = CAMP_ALIVE;
@@ -612,6 +658,10 @@ const acquireNearbyEnemy = (w: World, u: Unit, radius: number) => {
       continue;
     }
 
+    if (t.creep?.crystal !== undefined) {
+      continue;
+    }
+
     if (t.statuses.some((s) => s.kind === "untargetable")) {
       continue;
     }
@@ -640,6 +690,11 @@ const pickCombatTarget = (w: World, u: Unit) => {
     }
   }
 
+  // People aim their own attacks: a hero never swings at what it walks past.
+  if (u.hero && !u.hero.isBot) {
+    return null;
+  }
+
   if (u.order.type === "attackUnit") {
     const t = w.units.get(u.order.targetId);
 
@@ -648,6 +703,10 @@ const pickCombatTarget = (w: World, u: Unit) => {
     }
 
     u.order = { type: "idle" };
+  }
+
+  if (u.boss?.kind === "grimhorn") {
+    return bossTarget(w, u);
   }
 
   if (u.kind === "creep") {
@@ -875,12 +934,66 @@ export const stepBody = (w: World, u: Unit, dt: number) => {
   return null;
 };
 
+/** Where a bot's shot should go to meet `t`: lead a moving target, with a
+ *  little scatter so bots can be dodged. */
+const botAim = (w: World, u: Unit, t: Unit) => {
+  const d = dist(u, t);
+  const flight = u.projectileSpeed > 0 ? d / Math.max(950, u.projectileSpeed * 1.25) : 0;
+  const lead = flight * 0.85;
+  const scatter = (rand(w) - 0.5) * 0.16;
+  const tx = t.x + t.vx * lead - u.x;
+  const ty = t.y + t.vy * lead - u.y;
+  const ang = Math.atan2(ty, tx) + scatter;
+
+  return { x: Math.cos(ang), y: Math.sin(ang) };
+};
+
+/** A hero's trigger: taunts force it, bots aim at their target, people fire
+ *  where they aim while the trigger is held. */
+const heroTrigger = (w: World, u: Unit, target: Unit | null) => {
+  const h = u.hero;
+
+  if (!h || w.now < h.dashUntil || disabled(u) || h.channel) {
+    return;
+  }
+
+  const taunt = tauntTarget(u);
+  const forced = taunt !== null && taunt !== "" ? w.units.get(taunt) : undefined;
+  const aimAt = forced?.alive === true ? forced : h.isBot ? target : null;
+
+  if (aimAt) {
+    const aim = botAim(w, u, aimAt);
+    h.aimX = aim.x;
+    h.aimY = aim.y;
+    tryAimedAttack(w, u, aim.x, aim.y);
+
+    return;
+  }
+
+  if (h.firing && !h.isBot) {
+    tryAimedAttack(w, u, h.aimX, h.aimY);
+  }
+};
+
 const unitTick = (w: World, u: Unit, dt: number) => {
+  if (u.creep?.crystal !== undefined) {
+    u.vx = 0;
+    u.vy = 0;
+
+    return;
+  }
+
   if (u.hero?.channel && disabled(u) && w.now >= u.hero.dashUntil) {
     breakChannel(w, u);
   }
 
   const target = stepBody(w, u, dt);
+
+  if (u.hero) {
+    heroTrigger(w, u, target);
+
+    return;
+  }
 
   if (target) {
     tryAttack(w, u, target);
@@ -927,7 +1040,7 @@ const separation = (w: World) => {
   const push = { x: 0, y: 0 };
 
   for (const a of w.units.values()) {
-    if (!a.alive || a.kind === "structure") {
+    if (!a.alive || a.kind === "structure" || a.creep?.crystal !== undefined) {
       continue;
     }
 
@@ -1120,6 +1233,10 @@ export const step = (w: World, dt: number = SIM_DT) => {
 
   tickNeutrals(w);
 
+  if (w.mode === "siege") {
+    tickCrystals(w);
+  }
+
   for (const u of w.units.values()) {
     expireStatuses(u, w.now);
 
@@ -1149,11 +1266,13 @@ export const step = (w: World, dt: number = SIM_DT) => {
     unitTick(w, u, dt);
   }
 
+  tickBosses(w);
   separation(w);
   resolvePendingAttacks(w);
   stepProjectiles(w, dt);
   tickAbilities(w, dt);
   tickMines(w);
+  tickTelegraphs(w);
   updateStructureGating(w);
   structureRegen(w, dt);
   passiveIncome(w, dt);

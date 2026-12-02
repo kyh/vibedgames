@@ -41,6 +41,7 @@ const showcaseWorld: () => World = () => ({
   gameTime: 0,
   groundEffects: [],
   mines: new Map(),
+  mode: "classic",
   nextWaveAt: Number.POSITIVE_INFINITY,
   now: 0,
   phase: "playing",
@@ -49,6 +50,7 @@ const showcaseWorld: () => World = () => ({
   seq: 0,
   units: new Map(),
   waveCount: 0,
+  telegraphs: [],
   winner: null,
 });
 

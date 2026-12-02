@@ -20,7 +20,9 @@ import {
   rampAt,
 } from "../data/map.ts";
 import type { Team } from "../data/config.ts";
-import type { World, Unit, Projectile, GroundEffect, FxEvent } from "../sim/types.ts";
+import type { World, Unit, Projectile, GroundEffect, FxEvent, Telegraph } from "../sim/types.ts";
+import { BOSS_NAME, GUARDIAN_NAME, guardianSpot } from "../data/siege.ts";
+import type { GameMode } from "../data/siege.ts";
 import type { Vec2 } from "../sim/math.ts";
 import {
   CLIFF_FRAMES,
@@ -110,6 +112,16 @@ const reticleSize = (u: Unit, struct: boolean) => {
 
   return u.kind === "hero" ? 96 : 68;
 };
+
+/** What the local hero is about to do, drawn on the ground while a touch/pad
+ *  aim is held: a line (shot, skillshot, dash), a landing area, or a ring
+ *  around the hero (self-cast). Distances in world px. */
+export interface AimGuide {
+  kind: "line" | "area" | "self";
+  dir: Vec2;
+  len: number;
+  area: number;
+}
 
 interface HitBurstTiers {
   reduced: number;
@@ -209,9 +221,37 @@ interface StructView {
   range: Phaser.GameObjects.Arc | null;
   fires: Phaser.GameObjects.Sprite[];
   dead: boolean;
+  /** Siege: the giant knight that stands at the keep gate and IS the ancient. */
+  guardian: Phaser.GameObjects.Sprite | null;
+  guardianName: Phaser.GameObjects.Text | null;
+  /** Bar width (px). */
+  barW: number;
 }
 
 const teamHpColor = (team: string) => (team === "radiant" ? 0x44_d0_7a : 0xff_5d_5d);
+
+const isCrystal = (u: Unit) => u.creep?.crystal !== undefined;
+const isBossCreep = (u: Unit) => u.creep?.boss === true;
+
+/** HP bar width over a unit's head. */
+const barWidth = (u: Unit) => {
+  if (u.kind === "hero") {
+    return 56;
+  }
+
+  if (isBossCreep(u)) {
+    return 96;
+  }
+
+  return isCrystal(u) ? 44 : 34;
+};
+
+const crystalTint = (u: Unit) => (u.creep?.crystal === "storm" ? 0x6a_b8_ff : 0xff_8a_bd);
+
+/** Telegraph palette: red for anything that will hit the local team (or a
+ *  neutral boss), amber when the danger belongs to an allied guardian. */
+const telegraphColor = (t: Telegraph, mine: Team) =>
+  t.neutral || t.team !== mine ? 0xff_3b_2e : 0xff_c4_4a;
 
 const projTex = (p: Projectile) => {
   if (p.kind === "fireball") {
@@ -266,6 +306,11 @@ export class WorldView {
   private reticleId = "";
   private aimDir: Vec2 | null = null;
   private aimChevron: Phaser.GameObjects.Image | null = null;
+  private aimGuide: AimGuide | null = null;
+  private aimGuideGfx: Phaser.GameObjects.Graphics | null = null;
+  private telegraphGfx: Phaser.GameObjects.Graphics | null = null;
+  private readonly seenTelegraphs = new Set<string>();
+  private mode: GameMode = "classic";
   private plateLeaders: Phaser.GameObjects.Graphics | null = null;
   private reducedMotion = false;
   private focused = false;
@@ -998,8 +1043,15 @@ export class WorldView {
   }
 
   /** Build structure sprites from static map data (works before any world). */
-  buildStructures() {
+  buildStructures(mode: GameMode = "classic") {
+    this.mode = mode;
     const make = (id: string, team: Team, tier: string, x: number, y: number) => {
+      if (tier === "ancient" && mode === "siege") {
+        this.makeGuardian(id, team, x, y);
+
+        return;
+      }
+
       const tex =
         tier === "ancient"
           ? `b-castle-${team === "radiant" ? "blue" : "red"}`
@@ -1021,7 +1073,17 @@ export class WorldView {
         .setOrigin(0, 0.5)
         .setDepth(y + 2);
 
-      this.structs.set(id, { dead: false, fires: [], hpBg, hpFill, range: null, sprite: sp });
+      this.structs.set(id, {
+        barW: w,
+        dead: false,
+        fires: [],
+        guardian: null,
+        guardianName: null,
+        hpBg,
+        hpFill,
+        range: null,
+        sprite: sp,
+      });
     };
 
     for (const t of TOWERS) {
@@ -1039,6 +1101,92 @@ export class WorldView {
     }
   }
 
+  /** Siege: the keep is decor and its Guardian — a giant knight at the gate —
+   *  carries the ancient's health. Bars and name sit over the knight. */
+  private makeGuardian(id: string, team: Team, castleX: number, castleY: number) {
+    const s = this.scene;
+    const color = team === "radiant" ? "blue" : "red";
+    const castle = s.add
+      .image(castleX, castleY - 30, `b-castle-${color}`)
+      .setScale(structureScale("ancient"))
+      .setDepth(castleY);
+    const spot = guardianSpot(team);
+    const tex = `u-warrior-${color}`;
+    const knight = s.add
+      .sprite(spot.x, spot.y - 40, tex, 0)
+      .setScale(1.25)
+      .setFlipX(team === "dire")
+      .setDepth(spot.y);
+
+    if (s.anims.exists(`${tex}-idle`)) {
+      knight.play(`${tex}-idle`);
+    }
+
+    s.add
+      .image(spot.x, spot.y + 14, "shadow")
+      .setDisplaySize(150, 46)
+      .setAlpha(0.5)
+      .setDepth(spot.y - 1);
+    const w = 120;
+    const barY = spot.y - 168;
+    const hpBg = s.add.rectangle(spot.x, barY, w + 4, 10, 0x10_15_22).setDepth(DEPTH_UNIT_PLATE);
+    const hpFill = s.add
+      .rectangle(spot.x - w / 2, barY, w, 8, teamHpColor(team))
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH_UNIT_PLATE + 1);
+    const name = s.add
+      .text(spot.x, barY - 14, GUARDIAN_NAME, {
+        color: team === "radiant" ? "#bfe0ff" : "#ffc9c0",
+        fontFamily: FONT,
+        fontSize: "15px",
+        stroke: "#1c1410",
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH_UNIT_PLATE + 1);
+
+    this.structs.set(id, {
+      barW: w,
+      dead: false,
+      fires: [],
+      guardian: knight,
+      guardianName: name,
+      hpBg,
+      hpFill,
+      range: null,
+      sprite: castle,
+    });
+  }
+
+  /** Swing the Guardian's sword when it starts a new attack. */
+  private syncGuardian(world: World, u: Unit, sv: StructView) {
+    const knight = sv.guardian;
+    const boss = u.boss;
+
+    if (!knight || !boss) {
+      return;
+    }
+
+    const key = knight.texture.key;
+    const lastStep = (knight.getData("step") as number | undefined) ?? boss.step;
+    knight.setData("step", boss.step);
+
+    if (boss.step !== lastStep && this.scene.anims.exists(`${key}-attack`)) {
+      knight.play(`${key}-attack`);
+      knight.once("animationcomplete", () => {
+        if (knight.active && this.scene.anims.exists(`${key}-idle`)) {
+          knight.play(`${key}-idle`);
+        }
+      });
+    }
+
+    const foe = world.units.get(this.playerHeroId);
+
+    if (foe && Math.abs(foe.x - u.x) > 40) {
+      knight.setFlipX(foe.x < u.x);
+    }
+  }
+
   /** Game scene tells us which enemy the player is targeting/hovering so we can
    *  mark it with the Cursor_04 reticle. "" clears it. */
   setTarget(id: string) {
@@ -1047,6 +1195,7 @@ export class WorldView {
 
   /** Per-frame sync of all dynamic objects to the world. */
   sync(world: World, dt: number) {
+    this.mode = world.mode;
     this.syncStructures(world);
     this.admitSpellCues(world);
     this.syncUnits(world, dt);
@@ -1054,8 +1203,10 @@ export class WorldView {
     this.syncProjectiles(world);
     this.syncGrounds(world, dt);
     this.syncMines(world);
+    this.syncTelegraphs(world);
     this.syncReticle(world);
     this.syncAimChevron();
+    this.syncAimGuide();
     this.drainFx(world);
     this.commonFx.update(dt);
     this.tickAmbientSplashes(dt);
@@ -1107,6 +1258,118 @@ export class WorldView {
     this.shakeX = Math.sin(t * 0.055) * 15 * s;
     this.shakeY = Math.cos(t * 0.063 + 1.3) * 15 * s;
     this.shakeRot = Math.sin(t * 0.048 + 0.7) * 0.022 * s;
+  }
+
+  /** A held touch/pad aim: what it will do, drawn on the ground. null hides it. */
+  setAimGuide(guide: AimGuide | null) {
+    this.aimGuide = guide;
+  }
+
+  private syncAimGuide() {
+    const g = this.aimGuide;
+    const v = g ? this.units.get(this.playerHeroId) : undefined;
+    this.aimGuideGfx ??= this.scene.add.graphics().setDepth(DEPTH_GROUND_ZONE + 2);
+    const gfx = this.aimGuideGfx;
+    gfx.clear();
+
+    if (!g || !v || v.dead) {
+      return;
+    }
+
+    const x = v.container.x;
+    const y = v.container.y + 4;
+    const col = 0xff_f1_c4;
+
+    if (g.kind === "self") {
+      gfx.fillStyle(col, 0.1).fillCircle(x, y, g.area);
+      gfx.lineStyle(3, col, 0.65).strokeCircle(x, y, g.area);
+
+      return;
+    }
+
+    const ex = x + g.dir.x * g.len;
+    const ey = y + g.dir.y * g.len;
+    const nx = -g.dir.y;
+    const ny = g.dir.x;
+    const half = g.kind === "line" ? 13 : 5;
+    gfx.fillStyle(col, 0.16);
+    gfx.fillTriangle(
+      x + nx * half,
+      y + ny * half,
+      ex + nx * half,
+      ey + ny * half,
+      ex - nx * half,
+      ey - ny * half,
+    );
+    gfx.fillTriangle(
+      x + nx * half,
+      y + ny * half,
+      ex - nx * half,
+      ey - ny * half,
+      x - nx * half,
+      y - ny * half,
+    );
+    gfx.lineStyle(2, col, 0.55).lineBetween(x, y, ex, ey);
+
+    if (g.kind === "area") {
+      gfx.fillStyle(col, 0.14).fillCircle(ex, ey, g.area);
+      gfx.lineStyle(3, col, 0.75).strokeCircle(ex, ey, g.area);
+    } else {
+      const ax = ex - g.dir.x * 18;
+      const ay = ey - g.dir.y * 18;
+      gfx
+        .fillStyle(col, 0.7)
+        .fillTriangle(ex, ey, ax + nx * 12, ay + ny * 12, ax - nx * 12, ay - ny * 12);
+    }
+  }
+
+  /** Boss attacks: the danger zone fills from the centre toward the moment it lands. */
+  private syncTelegraphs(world: World) {
+    this.telegraphGfx ??= this.scene.add.graphics().setDepth(DEPTH_GROUND_ZONE + 1);
+    const gfx = this.telegraphGfx;
+    gfx.clear();
+    const live = new Set<string>();
+
+    for (const t of world.telegraphs) {
+      live.add(t.id);
+      const span = Math.max(1, t.hitAt - t.startAt);
+      const k = Math.max(0, Math.min(1, (world.now - t.startAt) / span));
+      const col = telegraphColor(t, this.playerTeam);
+      const elev = elevationFrac(t.x, t.y) * LIFT;
+      const y = t.y - elev;
+      const blink = k > 0.8 && !this.reducedMotion ? 0.5 + 0.5 * Math.sin(world.now / 30) : 1;
+
+      if (!this.seenTelegraphs.has(t.id)) {
+        this.seenTelegraphs.add(t.id);
+        const gain = this.soundGainAt(t.x, t.y);
+
+        if (gain > 0.05) {
+          sfx.warn({ gain });
+        }
+      }
+
+      if (t.shape === "circle") {
+        gfx.fillStyle(col, 0.12).fillCircle(t.x, y, t.r);
+        gfx.fillStyle(col, 0.28 * blink).fillCircle(t.x, y, t.r * k);
+        gfx.lineStyle(3, col, 0.85).strokeCircle(t.x, y, t.r);
+        continue;
+      }
+
+      const a0 = t.ang - t.arc;
+      const a1 = t.ang + t.arc;
+      gfx.fillStyle(col, 0.12).slice(t.x, y, t.r, a0, a1, false).fillPath();
+      gfx
+        .fillStyle(col, 0.28 * blink)
+        .slice(t.x, y, t.r * k, a0, a1, false)
+        .fillPath();
+      gfx.lineStyle(3, col, 0.85).slice(t.x, y, t.r, a0, a1, false).strokePath();
+    }
+
+    for (const id of this.seenTelegraphs) {
+      if (!live.has(id)) {
+        this.seenTelegraphs.delete(id);
+      }
+    }
   }
 
   /** The local hero's resolved cast aim, shown as a chevron on the ground ring. */
@@ -1249,6 +1512,11 @@ export class WorldView {
         sv.sprite.setTexture(structureDestroyedTex(u.structure?.tier ?? "t1")).setAlpha(0.92);
         sv.hpBg.setVisible(false);
         sv.hpFill.setVisible(false);
+        sv.guardianName?.setVisible(false);
+
+        if (sv.guardian) {
+          this.collapseSprite(sv.guardian);
+        }
 
         for (const f of sv.fires) {
           f.destroy();
@@ -1261,8 +1529,8 @@ export class WorldView {
       }
 
       if (u.alive) {
-        const w = u.structure?.tier === "ancient" ? 120 : 64;
-        sv.hpFill.width = Math.max(0, (u.hp / u.maxHp) * w);
+        sv.hpFill.width = Math.max(0, (u.hp / u.maxHp) * sv.barW);
+        this.syncGuardian(world, u, sv);
         const attackable = u.structure?.attackable ?? true;
         sv.hpFill.setFillStyle(attackable ? teamHpColor(u.team) : 0x6a_74_88);
         this.syncStructureFires(u, sv);
@@ -1444,6 +1712,13 @@ export class WorldView {
     v.shieldFx?.setVisible(false);
     const dkey = animKey(u, "death");
     v.sprite.clearTint();
+
+    if (isCrystal(u)) {
+      this.shatterCrystal(u, v);
+
+      return;
+    }
+
     this.spawnSkull(v.dx, v.dy, u.kind === "hero" ? 0.62 : 0.5);
 
     if (u.kind === "hero") {
@@ -1463,6 +1738,24 @@ export class WorldView {
         v.container.setVisible(false);
       });
     }
+  }
+
+  private shatterCrystal(u: Unit, v: UnitView) {
+    const tint = crystalTint(u);
+    sfx.chime({ gain: this.soundGainAt(v.dx, v.dy) });
+    this.spawnShockwave(v.dx, v.dy - 20, tint, 1.1);
+    this.spawnHitSparks(v.dx, v.dy - 30, 0, -1, tint, true, true);
+    this.spawnHitSparks(v.dx, v.dy - 30, 0, 1, tint, true, true);
+    v.sprite.anims.stop();
+    this.scene.tweens.add({
+      alpha: 0,
+      duration: 260,
+      ease: "Quad.easeIn",
+      onComplete: () => v.container.setVisible(false),
+      scaleX: v.baseScale * 1.25,
+      scaleY: v.baseScale * 0.3,
+      targets: v.sprite,
+    });
   }
 
   private reviveUnitView(u: Unit, v: UnitView) {
@@ -1573,8 +1866,10 @@ export class WorldView {
     if (world.now >= cue.resolveAt && v.lastSwingAt !== cue.startedAt) {
       v.lastSwingAt = cue.startedAt;
 
-      if (u.kind === "hero") {
-        this.spawnSwing(v.dx, v.dy, cue.facing, u.projectileSpeed > 0, u.hero?.defId);
+      // Melee heroes' swings arrive as an aimed "swing" fx; ranged get a muzzle flash.
+      if (u.kind === "hero" && u.projectileSpeed > 0) {
+        this.spawnSwing(v.dx, v.dy, cue.facing, true, u.hero?.defId);
+        sfx.shot({ gain: u.id === this.playerHeroId ? 0.9 : this.soundGainAt(v.dx, v.dy) * 0.6 });
       }
     }
   }
@@ -1617,9 +1912,15 @@ export class WorldView {
   }
 
   private syncUnitBars(u: Unit, v: UnitView) {
-    const bw = u.kind === "hero" ? 56 : 34;
+    const bw = barWidth(u);
     v.hpFill.width = Math.max(0, (u.hp / u.maxHp) * bw);
-    v.hpFill.setFillStyle(u.neutral === true ? 0xe0_a9_3a : teamHpColor(u.team));
+    v.hpFill.setFillStyle(
+      isCrystal(u) ? crystalTint(u) : u.neutral === true ? 0xe0_a9_3a : teamHpColor(u.team),
+    );
+
+    if (isCrystal(u) && !this.reducedMotion) {
+      v.sprite.y += Math.sin(this.scene.time.now / 420 + u.x) * 3;
+    }
 
     if (v.mpFill) {
       v.mpFill.width = Math.max(0, (u.mp / Math.max(1, u.maxMp)) * bw);
@@ -1636,6 +1937,10 @@ export class WorldView {
 
     if (stunned) {
       return 0.9;
+    }
+
+    if (isCrystal(u)) {
+      return 0.55 + 0.25 * Math.sin(this.scene.time.now / 300 + u.y);
     }
 
     if (v.attackCue) {
@@ -1738,6 +2043,8 @@ export class WorldView {
       sv.sprite.setTexture(tex).setAlpha(1);
       sv.hpBg.setVisible(true);
       sv.hpFill.setVisible(true);
+      sv.guardianName?.setVisible(true);
+      sv.guardian?.setAlpha(1).setAngle(0).setScale(1.25);
     }
   }
 
@@ -2077,18 +2384,26 @@ export class WorldView {
 
     const ring = s.add.graphics();
     const isPlayer = u.id === this.playerHeroId;
-    const ringColor = unitRingColor(u);
+    const ringColor = isCrystal(u) ? crystalTint(u) : unitRingColor(u);
+    const ringW = u.kind === "hero" ? 56 : Math.max(38, u.radius * 2.2);
     ring
       .lineStyle(isPlayer ? 4 : 2.5, isPlayer ? 0xff_e1_4a : ringColor, 1)
-      .strokeEllipse(0, 10, u.kind === "hero" ? 56 : 38, u.kind === "hero" ? 26 : 18);
+      .strokeEllipse(0, 10, ringW, ringW * 0.46);
     const sprite = s.add.sprite(0, -18, tex, 0).setScale(scale);
 
     if (this.scene.anims.exists(animKey(u, "idle"))) {
       sprite.play(animKey(u, "idle"));
     }
 
-    const barY = u.kind === "hero" ? -64 : -42;
-    const bw = u.kind === "hero" ? 56 : 34;
+    let barY = u.kind === "hero" ? -64 : -42;
+
+    if (isCrystal(u)) {
+      barY = -78;
+    } else if (isBossCreep(u)) {
+      barY = -96;
+    }
+
+    const bw = barWidth(u);
 
     const hpBg = s.add
       .rectangle(0, barY, bw + 4, u.kind === "hero" ? 8 : 5, 0x0c_10_18)
@@ -2102,12 +2417,29 @@ export class WorldView {
     let label: Phaser.GameObjects.Text | null = null;
     const plateChildren: Phaser.GameObjects.GameObject[] = [hpBg, hpFill];
 
-    if (u.kind === "hero" && u.hero) {
-      const mpBg = s.add
-        .rectangle(0, barY + 8, bw + 4, 5, 0x0c_10_18)
-        .setStrokeStyle(1, 0x00_00_00, 0.6);
+    if (isBossCreep(u)) {
+      label = s.add
+        .text(0, barY - 14, BOSS_NAME, {
+          color: "#ffd98a",
+          fontFamily: FONT,
+          fontSize: "15px",
+          stroke: "#1c1410",
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5);
+      plateChildren.push(label);
+    }
 
-      mpFill = s.add.rectangle(-bw / 2, barY + 8, bw, 3, 0x4a_8f_ff).setOrigin(0, 0.5);
+    if (u.kind === "hero" && u.hero) {
+      if (this.mode !== "siege") {
+        const mpBg = s.add
+          .rectangle(0, barY + 8, bw + 4, 5, 0x0c_10_18)
+          .setStrokeStyle(1, 0x00_00_00, 0.6);
+
+        mpFill = s.add.rectangle(-bw / 2, barY + 8, bw, 3, 0x4a_8f_ff).setOrigin(0, 0.5);
+        plateChildren.push(mpBg, mpFill);
+      }
+
       label = s.add
         .text(0, barY - 12, "", {
           color: "#eaf0ff",
@@ -2117,7 +2449,7 @@ export class WorldView {
           strokeThickness: 3,
         })
         .setOrigin(0.5);
-      plateChildren.push(mpBg, mpFill, label);
+      plateChildren.push(label);
     }
 
     const container = s.add.container(u.x, u.y, [shadow, ring, sprite]).setDepth(u.y);
@@ -2229,7 +2561,11 @@ export class WorldView {
         continue;
       }
 
-      v.label.setText(`${shortName(u.hero.defId)} ${u.hero.level}`);
+      v.label.setText(
+        world.mode === "siege"
+          ? shortName(u.hero.defId)
+          : `${shortName(u.hero.defId)} ${u.hero.level}`,
+      );
     }
   }
 
@@ -2504,6 +2840,36 @@ export class WorldView {
 
       case "ability": {
         this.playAbilityFx(fx);
+        break;
+      }
+
+      case "swing": {
+        this.playAimedSwing(fx);
+        break;
+      }
+
+      case "fizzle": {
+        this.commonFx.image({
+          alpha: 0.75,
+          depth: fx.y + 40,
+          endScale: 0.1,
+          life: 0.18,
+          scale: 0.7,
+          texture: "fx-star",
+          tint: 0xdf_e8_ff,
+          x: fx.x,
+          y: fx.y - 16,
+        });
+        break;
+      }
+
+      case "slam": {
+        this.playSlamFx(fx);
+        break;
+      }
+
+      case "teamGold": {
+        this.playTeamGoldFx(fx);
         break;
       }
 
@@ -2785,6 +3151,78 @@ export class WorldView {
         });
       }
     }
+  }
+
+  /** Melee aimed swing: a cleave pointed along the aim, sized to the reach. */
+  private playAimedSwing(fx: Extract<FxEvent, { t: "swing" }>) {
+    const tint = hitColor(fx.hero, false);
+    const reach = Math.max(60, fx.r);
+    const k = reach / 110;
+    const cx = fx.x + Math.cos(fx.ang) * reach * 0.42;
+    const cy = fx.y - 18 + Math.sin(fx.ang) * reach * 0.42;
+    sfx.shot({ gain: this.soundGainAt(fx.x, fx.y) * 0.7 });
+    this.commonFx.image({
+      alpha: 0.95,
+      depth: fx.y + 60,
+      endRotation: fx.ang + (this.reducedMotion ? 0.1 : 0.45),
+      endScale: k * 1.25,
+      hold: 0.03,
+      life: 0.2,
+      rotation: fx.ang - 0.45,
+      scale: k,
+      texture: "fx-cleave",
+      tint,
+      x: cx,
+      y: cy,
+    });
+  }
+
+  private playSlamFx(fx: Extract<FxEvent, { t: "slam" }>) {
+    const reach = fx.shape === "cone" ? fx.r * 0.55 : 0;
+    const x = fx.x + Math.cos(fx.ang) * reach;
+    const y = fx.y + Math.sin(fx.ang) * reach;
+    const gain = this.soundGainAt(x, y);
+
+    if (gain > 0.02) {
+      sfx.slam({ gain });
+    }
+
+    this.traumaAt(x, y, Math.min(0.55, 0.2 + fx.r / 900));
+    this.spawnShockwave(x, y, 0xff_c0_8a, Math.min(2, 0.6 + fx.r / 220));
+    this.stampScorch(x, y, Math.min(160, fx.r * 0.6));
+
+    if (!this.focused) {
+      for (let i = 0; i < 3; i += 1) {
+        const a = (i / 3) * Math.PI * 2 + fx.ang;
+        this.spawnDust(
+          x + Math.cos(a) * fx.r * 0.4,
+          y + Math.sin(a) * fx.r * 0.3,
+          1.1,
+          i % 2 === 0,
+        );
+      }
+    }
+  }
+
+  /** Crystal and boss payouts go to the whole team: a big "+N" for your side. */
+  private playTeamGoldFx(fx: Extract<FxEvent, { t: "teamGold" }>) {
+    const mine = fx.team === this.playerTeam;
+
+    if (mine) {
+      sfx.gold();
+    }
+
+    this.commonFx.label({
+      color: mine ? "#ffd23a" : "#ff8a7a",
+      depth: 90_000,
+      life: 1.1,
+      priority: "important",
+      rise: 44,
+      size: fx.source === "boss" ? 24 : 18,
+      text: mine ? `+${fx.amount} each` : `+${fx.amount} enemy`,
+      x: fx.x,
+      y: fx.y - 60,
+    });
   }
 
   private playGoldFx(fx: Extract<FxEvent, { t: "gold" }>) {

@@ -616,6 +616,29 @@ export const sfx = {
       important: true,
     });
   },
+  /** Aimed basic attack leaving: kept tiny — a held trigger fires it often. */
+  shot(reaction: Reaction = {}) {
+    play([tone(880, 0.05, "square", 0.022, 520)], reaction, { key: "shot", minMs: 70 });
+  },
+  /** A boss telegraph appearing near the player. */
+  warn(reaction: Reaction = {}) {
+    play([tone(220, 0.22, "sawtooth", 0.035, 380)], reaction, { key: "warn", minMs: 260 });
+  },
+  /** A boss telegraph landing. */
+  slam(reaction: Reaction = {}) {
+    play([noise(0.32, 0.18, 420), tone(72, 0.36, "sine", 0.15, 36)], reaction, {
+      key: "slam",
+      minMs: 120,
+    });
+  },
+  /** Crystal shattered / team payout. */
+  chime(reaction: Reaction = {}) {
+    play(
+      [tone(1320, 0.18, "triangle", 0.07), tone(1760, 0.24, "triangle", 0.06, undefined, 0.07)],
+      reaction,
+      { key: "chime", minMs: 140 },
+    );
+  },
   structureDown() {
     play([noise(0.5, 0.22, 500), tone(90, 0.5, "sine", 0.14, 40)], { important: true });
   },

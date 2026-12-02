@@ -1,6 +1,8 @@
 import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 
 import type { AbilityKey } from "../data/heroes.ts";
+import { isUpgradeId } from "../data/siege.ts";
+import type { GameMode, UpgradeId } from "../data/siege.ts";
 import type { Order } from "../sim/types.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
 
@@ -10,14 +12,15 @@ export const multiplayerHost = () =>
   import.meta.env.DEV ? "http://localhost:8787" : "https://party.vibedgames.com";
 
 export const PARTY = "vg-server";
-const ROOM_PREFIX = "moba-v3";
+const ROOM_PREFIX = "moba-v4";
 
 /** `?room=<code>` joins a private room (play with friends, isolated test runs);
- *  anything else lands in the shared default room. */
-export const roomFromLocation = () => {
+ *  anything else lands in the shared default room. Each mode has its own rooms. */
+export const roomFromLocation = (mode: GameMode) => {
   const code = new URLSearchParams(window.location.search).get("room") ?? "";
+  const prefix = `${ROOM_PREFIX}-${mode}`;
 
-  return /^[\w-]{1,32}$/u.test(code) ? `${ROOM_PREFIX}-${code}` : `${ROOM_PREFIX}-default`;
+  return /^[\w-]{1,32}$/u.test(code) ? `${prefix}-${code}` : `${prefix}-default`;
 };
 
 /** Every intent but `join` may carry `seq`: the guest's input counter, which
@@ -36,7 +39,10 @@ export type Intent =
   | { kind: "level"; key: AbilityKey; seq?: number }
   | { kind: "buy"; itemId: string; seq?: number }
   | { kind: "useItem"; slot: number; point?: { x: number; y: number }; seq?: number }
-  | { kind: "dash"; dx: number; dy: number; seq?: number };
+  | { kind: "dash"; dx: number; dy: number; seq?: number }
+  /** Aim direction (unit vector) and whether the trigger is held. */
+  | { kind: "aim"; x: number; y: number; firing: boolean; seq?: number }
+  | { kind: "upgrade"; id: UpgradeId; seq?: number };
 
 export const INTENT_EVENT = "intent";
 export const TICK_EVENT = "tick";
@@ -129,6 +135,20 @@ const parseUseItem = (v: JsonObject) => {
   return out;
 };
 
+const parseAim = (v: JsonObject) => {
+  if (!isJsonNumber(v.x) || !isJsonNumber(v.y) || typeof v.firing !== "boolean") {
+    return null;
+  }
+
+  const len = Math.hypot(v.x, v.y);
+
+  if (!Number.isFinite(len) || len < 1e-3) {
+    return null;
+  }
+
+  return { firing: v.firing, kind: "aim", x: v.x / len, y: v.y / len } satisfies Intent;
+};
+
 const isSeq = (v: JsonValue | undefined): v is number =>
   isJsonNumber(v) && Number.isSafeInteger(v) && v >= 0;
 
@@ -166,6 +186,14 @@ const parseIntentBody: (v: JsonObject) => Intent | null = (v) => {
 
     case "dash": {
       return isJsonNumber(v.dx) && isJsonNumber(v.dy) ? { dx: v.dx, dy: v.dy, kind: "dash" } : null;
+    }
+
+    case "aim": {
+      return parseAim(v);
+    }
+
+    case "upgrade": {
+      return isUpgradeId(v.id) ? { id: v.id, kind: "upgrade" } : null;
     }
 
     default: {

@@ -6,6 +6,7 @@ import type { Team } from "../data/config.ts";
 import { HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { ITEMS, ITEM_BY_ID } from "../data/items.ts";
+import { UPGRADES, UPGRADE_BY_ID, isUpgradeId } from "../data/siege.ts";
 import { BRIDGES, GRID, WORLD, isHighCell, isLandCell } from "../data/map.ts";
 import { FONT } from "../render/font.ts";
 import { abilityIconFrame } from "../render/fx-map.ts";
@@ -181,6 +182,8 @@ export class HudScene extends Scene {
     id: string;
     box: Phaser.GameObjects.Rectangle;
     cost: Phaser.GameObjects.Text;
+    /** Armory rows: owned tiers as pips. */
+    pips: Phaser.GameObjects.Text | null;
   }[] = [];
   private shopOpen = false;
   private shopSel = 0;
@@ -230,6 +233,11 @@ export class HudScene extends Scene {
   private dashLabel!: Phaser.GameObjects.Text;
   private dashCircle!: Phaser.GameObjects.Arc;
   private dashCdCircle!: Phaser.GameObjects.Arc;
+  /** Touch: the big fire button and the pad overlay (stick + aim knobs). */
+  private fireCircle: Phaser.GameObjects.Arc | null = null;
+  private fireGlyph: Phaser.GameObjects.Text | null = null;
+  private padGfx: Phaser.GameObjects.Graphics | null = null;
+  private clusterAt = { r: 0, x: -9999, y: -9999 };
 
   constructor() {
     super("Hud");
@@ -285,7 +293,7 @@ export class HudScene extends Scene {
     this.buildBoard();
     this.buildAbilityGuide();
     this.layout();
-    this.input.keyboard?.on("keydown-B", () => {
+    this.input.keyboard?.on("keydown-V", () => {
       this.toggleShop();
     });
     this.input.keyboard?.on("keydown-G", () => this.guide?.toggleGuide());
@@ -396,7 +404,19 @@ export class HudScene extends Scene {
       return;
     }
 
-    this.flashRow(r.box, this.gs.buyItemForPlayer(r.id) ? 0x2a_6f_3a : 0x6f_2a_2a);
+    this.flashRow(r.box, this.buyRow(r.id) ? 0x2a_6f_3a : 0x6f_2a_2a);
+  }
+
+  private get siege() {
+    return this.gs.gameMode === "siege";
+  }
+
+  private buyRow(id: string) {
+    if (this.siege) {
+      return isUpgradeId(id) && this.gs.buyUpgradeForPlayer(id);
+    }
+
+    return this.gs.buyItemForPlayer(id);
   }
 
   private build() {
@@ -477,12 +497,7 @@ export class HudScene extends Scene {
       const circle = this.add
         .circle(0, 0, ARC_R, 0x1c_14_10, 0.8)
         .setStrokeStyle(2, 0x8a_73_50)
-        .setVisible(false)
-        .setInteractive({ useHandCursor: true });
-
-      circle.on("pointerdown", () => {
-        this.gs.castSlot(key, true);
-      });
+        .setVisible(false);
       const panel = this.add.image(0, 0, "ui-panel").setDisplaySize(62, 62);
 
       const box = this.add
@@ -556,11 +571,39 @@ export class HudScene extends Scene {
     this.dashCircle = this.add
       .circle(0, 0, ARC_R, 0x1c_14_10, 0.8)
       .setStrokeStyle(2, 0x6a_b0_ff)
-      .setVisible(false)
-      .setInteractive({ useHandCursor: true });
-    this.dashCircle.on("pointerdown", () => {
-      this.gs.dash();
-    });
+      .setVisible(false);
+
+    // On touch the virtual pad owns these buttons (drag to aim, lift to cast);
+    // the HUD only draws them, or one tap would cast twice.
+    if (!this.touchUi) {
+      this.dashCircle.setInteractive({ useHandCursor: true });
+      this.dashCircle.on("pointerdown", () => {
+        this.gs.dash();
+      });
+
+      for (const sl of this.slots) {
+        sl.circle.setInteractive({ useHandCursor: true });
+        sl.circle.on("pointerdown", () => {
+          this.gs.castSlot(sl.key, true);
+        });
+      }
+    } else {
+      this.fireCircle = this.add
+        .circle(0, 0, 46, 0x1c_14_10, 0.72)
+        .setStrokeStyle(3, 0xff_d3_6a)
+        .setDepth(2);
+      this.fireGlyph = this.add
+        .text(0, 0, "✛", {
+          color: "#ffe8b0",
+          fontFamily: FONT,
+          fontSize: "34px",
+          stroke: "#1c1410",
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5)
+        .setDepth(3);
+      this.padGfx = this.add.graphics().setDepth(40_000);
+    }
     this.dashPanel = this.add.image(0, 0, "ui-panel").setDisplaySize(54, 62);
     this.dashBox = this.add
       .rectangle(0, 0, 50, 58, 0x1c_14_10, 0.12)
@@ -570,7 +613,7 @@ export class HudScene extends Scene {
       this.gs.dash();
     });
     this.dashLabel = this.add
-      .text(0, 0, this.touchUi ? "⚡\ndash" : "F\ndash", {
+      .text(0, 0, this.touchUi ? "⚡\ndash" : "SPACE\ndash", {
         align: "center",
         color: "#3a5a78",
         fontFamily: FONT,
@@ -658,13 +701,13 @@ export class HudScene extends Scene {
       this.uiButtons.push({ glyph, img, key, keyTxt, txt, word, zone });
     };
 
-    mkBtn("SHOP", "B", "🛒", () => {
+    mkBtn(this.siege ? "ARMORY" : "SHOP", "V", "🛒", () => {
       this.toggleShop();
     });
     mkBtn("SCORES", "TAB", "🏆", () => {
       this.toggleBoard();
     });
-    mkBtn("RECALL", "H", "⌂", () => {
+    mkBtn("RECALL", "B", "⌂", () => {
       this.gs.recall();
     });
 
@@ -711,6 +754,79 @@ export class HudScene extends Scene {
     this.respawnTipText
       ?.setText(tip ?? "")
       .setVisible(tip !== undefined && tip !== null && tip !== "" && this.guide?.open !== true);
+  }
+
+  /** Screen-space centre of a touch button the game's pad hit-tests. */
+  touchSpot(id: string) {
+    if (!this.touchUi || !this.fireCircle) {
+      return null;
+    }
+
+    if (id === "fire") {
+      return { x: this.fireCircle.x, y: this.fireCircle.y };
+    }
+
+    if (id === "dash") {
+      return { x: this.dashCircle.x, y: this.dashCircle.y };
+    }
+
+    const slot = this.slots.find((sl) => `ab-${sl.key}` === id);
+
+    return slot ? { x: slot.circle.x, y: slot.circle.y } : null;
+  }
+
+  /** The right-thumb cluster: a touch here never anchors the move stick. */
+  inTouchCluster(p: { x: number; y: number }) {
+    if (!this.touchUi) {
+      return false;
+    }
+
+    const { r, x, y } = this.clusterAt;
+    const near = (p.x - x) ** 2 + (p.y - y) ** 2 <= r * r;
+    const dash = (p.x - this.dashCircle.x) ** 2 + (p.y - this.dashCircle.y) ** 2 <= 48 * 48;
+
+    return near || dash;
+  }
+
+  /** Draw the floating stick and every held aim drag. */
+  private drawPad() {
+    const gfx = this.padGfx;
+    const pad = this.gs.touchPad;
+
+    if (!gfx || !pad) {
+      return;
+    }
+
+    gfx.clear();
+    const st = pad.getStick();
+
+    if (st.active) {
+      gfx.fillStyle(0x1c_14_10, 0.25).fillCircle(st.anchorX, st.anchorY, 64);
+      gfx.lineStyle(3, 0xff_e8_b0, 0.45).strokeCircle(st.anchorX, st.anchorY, 64);
+      const k = Math.min(1, 64 / Math.max(1, st.distance));
+      gfx.fillStyle(0xff_e8_b0, 0.7).fillCircle(st.anchorX + st.dx * k, st.anchorY + st.dy * k, 26);
+    }
+
+    const ids = ["fire", "dash", ...KEYS.map((k) => `ab-${k}`)];
+
+    for (const id of ids) {
+      const aim = pad.getAim(id);
+      const at = this.touchSpot(id);
+
+      if (!aim.active || !at) {
+        continue;
+      }
+
+      const reach = id === "fire" ? 70 : 84;
+      const k = Math.min(1, reach / Math.max(1, aim.distance));
+      const color = aim.inDeadZone ? 0xff_e8_b0 : 0xff_d3_6a;
+      gfx.lineStyle(2, color, 0.5).strokeCircle(at.x, at.y, reach);
+      gfx
+        .fillStyle(color, 0.85)
+        .fillCircle(at.x + aim.dx * k, at.y + aim.dy * k, id === "fire" ? 22 : 16);
+    }
+
+    this.fireCircle?.setStrokeStyle(3, pad.getAim("fire").active ? 0xff_f6_dc : 0xff_d3_6a);
   }
 
   private buildAbilityGuide() {
@@ -763,12 +879,25 @@ export class HudScene extends Scene {
     const W = this.scale.width;
     const H = this.scale.height;
     const panelW = 430;
-    const panelH = 92 + ITEMS.length * 46;
+    const rows = this.siege
+      ? UPGRADES.map((u) => ({
+          cost: u.costs[0] ?? 0,
+          desc: u.desc,
+          icon: u.icon,
+          id: u.id,
+          name: u.name,
+        }))
+      : ITEMS;
+    const panelH = 92 + rows.length * 46;
     this.shopPanelH = panelH;
     const bg = this.add.nineslice(0, 0, "ui-carved9", 0, panelW, panelH, 20, 20, 20, 20);
 
     const title = this.add
-      .text(0, -panelH / 2 + 26, "SHOP", { color: "#4a3320", fontFamily: FONT, fontSize: "24px" })
+      .text(0, -panelH / 2 + 26, this.siege ? "ARMORY" : "SHOP", {
+        color: "#4a3320",
+        fontFamily: FONT,
+        fontSize: "24px",
+      })
       .setOrigin(0.5);
 
     const sub = this.add
@@ -776,8 +905,8 @@ export class HudScene extends Scene {
         0,
         -panelH / 2 + 52,
         this.touchUi
-          ? "tap an item to buy · ✕ closes (must be at base)"
-          : "↑↓ select · Enter buy · B close (must be at base)",
+          ? `tap ${this.siege ? "an upgrade" : "an item"} to buy · ✕ closes (must be at base)`
+          : "↑↓ select · Enter buy · V close (must be at base)",
         {
           color: "#7a6240",
           fontFamily: FONT,
@@ -801,7 +930,7 @@ export class HudScene extends Scene {
     });
     const children: Phaser.GameObjects.GameObject[] = [bg, title, sub, close];
 
-    for (const [i, it] of ITEMS.entries()) {
+    for (const [i, it] of rows.entries()) {
       const y = -panelH / 2 + 84 + i * 46;
 
       const row = this.add
@@ -837,14 +966,25 @@ export class HudScene extends Scene {
         .setOrigin(1, 0.5);
 
       row.on("pointerdown", () => {
-        if (this.gs.buyItemForPlayer(it.id)) {
-          this.flashRow(row, 0x2a_6f_3a);
-        } else {
-          this.flashRow(row, 0x6f_2a_2a);
-        }
+        this.shopSel = i;
+        this.updateShopSelection();
+        this.flashRow(row, this.buyRow(it.id) ? 0x2a_6f_3a : 0x6f_2a_2a);
       });
-      this.shopRows.push({ box: row, cost, id: it.id });
+      const pips = this.siege
+        ? this.add
+            .text(panelW / 2 - 92, y, "", {
+              color: "#c9941e",
+              fontFamily: FONT,
+              fontSize: "12px",
+            })
+            .setOrigin(1, 0.5)
+        : null;
+      this.shopRows.push({ box: row, cost, id: it.id, pips });
       children.push(row, icon, name, desc, cost);
+
+      if (pips) {
+        children.push(pips);
+      }
     }
 
     this.shop = this.add
@@ -1227,7 +1367,7 @@ export class HudScene extends Scene {
     const W = this.scale.width;
     const H = this.scale.height;
     const inset = safeAreaInset();
-    const compact = W < 1100 || H < 520;
+    const compact = this.touchUi || W < 1100 || H < 520;
     const portraitOrient = H > W;
     const narrowHeader = portraitOrient && W - inset.left - inset.right < 360;
     this.compact = compact;
@@ -1312,7 +1452,7 @@ export class HudScene extends Scene {
       return "⚡";
     }
 
-    return this.touchUi ? "⚡\ndash" : "F\ndash";
+    return this.touchUi ? "⚡\ndash" : "SPACE\ndash";
   }
 
   private layoutMinimap({ W, H, inset, compact, narrowHeader }: LayoutCtx) {
@@ -1481,9 +1621,12 @@ export class HudScene extends Scene {
     this.xpFill?.setPosition(barX, bBot - 13);
     this.xpText?.setPosition(barX + this.barW / 2, bBot - 4).setFontSize(9);
 
-    const ax = W - 40 - inset.right;
-    const ay = H - 40 - inset.bottom;
-    const arcRadius = 112;
+    const touch = this.touchUi;
+    // Touch: the fire stick sits in the corner, abilities on an arc around it,
+    // dash just past the arc's low end — all inside one right-thumb cluster.
+    const ax = W - (touch ? 74 : 40) - inset.right;
+    const ay = H - (touch ? 74 : 40) - inset.bottom;
+    const arcRadius = touch ? 124 : 112;
     const slotPos: { x: number; y: number }[] = [];
 
     for (let i = 0; i < this.slots.length; i += 1) {
@@ -1494,7 +1637,16 @@ export class HudScene extends Scene {
     this.itemColX = ax - 6;
     this.itemColY = ay - arcRadius - 54;
 
-    return { dashPos: { x: ax, y: ay }, itemPos: [], slotPos } satisfies DockLayout;
+    if (!touch) {
+      return { dashPos: { x: ax, y: ay }, itemPos: [], slotPos } satisfies DockLayout;
+    }
+
+    this.fireCircle?.setPosition(ax, ay);
+    this.fireGlyph?.setPosition(ax, ay);
+    const dashPos = { x: ax - arcRadius - 66, y: Math.min(ay + 18, H - 34 - inset.bottom) };
+    this.clusterAt = { r: arcRadius + 44, x: ax, y: ay };
+
+    return { dashPos, itemPos: [], slotPos } satisfies DockLayout;
   }
 
   private layoutDesktopDock({ H, inset }: LayoutCtx) {
@@ -1559,7 +1711,8 @@ export class HudScene extends Scene {
       s.cd.setPosition(p.x, p.y + 29);
       s.cdText.setPosition(p.x, p.y);
       s.keyLabel.setPosition(p.x - (compact ? 17 : 26), p.y - (compact ? 26 : 27));
-      s.plus.setPosition(p.x + (compact ? 17 : 22), p.y - (compact ? 24 : 28));
+      // Compact: far enough out that tapping + can't also press the pad button.
+      s.plus.setPosition(p.x + (compact ? 25 : 22), p.y - (compact ? 29 : 28));
 
       for (const [j, pp] of s.pips.entries()) {
         pp.setPosition(p.x - 16 + j * 11, p.y + 22);
@@ -1670,6 +1823,7 @@ export class HudScene extends Scene {
     }
 
     this.updateRespawn(me, h, world);
+    this.drawPad();
   }
 
   private updateAmbientWidgets(delta: number) {
@@ -1736,6 +1890,12 @@ export class HudScene extends Scene {
         ? `KDA ${h.kills}/${h.deaths}/${h.assists}`
         : `KDA ${h.kills}/${h.deaths}/${h.assists}   ·   LAST HITS ${h.lastHits}`,
     );
+    if (this.siege) {
+      this.apText.setText(this.siegeHint(h, world));
+
+      return;
+    }
+
     this.apText.setText(
       h.abilityPoints > 0
         ? `▲ ${h.abilityPoints} ability point${h.abilityPoints > 1 ? "s" : ""} ${
@@ -1743,6 +1903,30 @@ export class HudScene extends Scene {
           }`
         : "",
     );
+  }
+
+  /** Siege nudge line: the boss buff while it lasts, else an Armory reminder. */
+  private siegeHint(h: HeroState, world: World) {
+    const me = this.gs.player;
+    const might = me?.statuses.find((st) => st.kind === "might");
+
+    if (might && might.kind === "might") {
+      return `⚔ Might +${might.pct}% · ${Math.ceil((might.until - world.now) / 1000)}s`;
+    }
+
+    const affordable = UPGRADES.some((u) => {
+      const next = u.costs[h.upgrades[u.id]];
+
+      return next !== undefined && h.gold >= next;
+    });
+
+    if (!affordable) {
+      return "";
+    }
+
+    return this.touchUi
+      ? "🛒 Armory upgrade ready (at base)"
+      : "🛒 Armory upgrade ready (V at base)";
   }
 
   private updateDash(me: Unit, h: HeroState, world: World) {
@@ -1786,7 +1970,14 @@ export class HudScene extends Scene {
       this.fitPortrait();
     }
 
-    this.lvlText.setText(`${h.level}`);
+    const siege = this.siege;
+    this.lvlText.setText(`${h.level}`).setVisible(!siege);
+    this.mpBar.setVisible(!siege);
+    this.mpTrack?.setVisible(!siege);
+    this.mpText.setVisible(!siege);
+    this.xpBg?.setVisible(!siege);
+    this.xpFill?.setVisible(!siege);
+    this.xpText?.setVisible(!siege);
     const experience = experienceProgress(h);
 
     if (this.xpFill) {
@@ -1937,6 +2128,12 @@ export class HudScene extends Scene {
   }
 
   private updateShopAffordability(h: HeroState) {
+    if (this.siege) {
+      this.updateArmory(h);
+
+      return;
+    }
+
     for (const r of this.shopRows) {
       const it = ITEM_BY_ID[r.id];
       const owned = h.items.includes(r.id);
@@ -1948,6 +2145,26 @@ export class HudScene extends Scene {
       }
 
       r.cost.setText(owned ? "OWNED" : `${it?.cost}`);
+    }
+  }
+
+  private updateArmory(h: HeroState) {
+    for (const r of this.shopRows) {
+      if (!isUpgradeId(r.id)) {
+        continue;
+      }
+
+      const def = UPGRADE_BY_ID[r.id];
+      const tier = h.upgrades[r.id];
+      const next = def.costs[tier];
+      const color = shopCostColor(next === undefined, next !== undefined && h.gold >= next);
+
+      if (r.cost.style.color !== color) {
+        r.cost.setColor(color);
+      }
+
+      r.cost.setText(next === undefined ? "MAX" : `${next}`);
+      r.pips?.setText("◆".repeat(tier) + "◇".repeat(def.costs.length - tier));
     }
   }
 

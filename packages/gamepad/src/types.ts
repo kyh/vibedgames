@@ -56,6 +56,38 @@ export interface ButtonOptions {
   radius?: number;
   /** Optional glyph/label a custom renderer may draw. */
   label?: string;
+  /**
+   * Make a fixed button an aim stick (twin-stick shooters, drag-to-aim
+   * abilities): the finger that presses it drags out a direction from the
+   * button's centre, read live with `getAim(id)` and, the frame the finger
+   * lifts, with `releasedAim(id)`. A release inside the dead zone is a tap —
+   * the game's cue to auto-aim. `true` takes the defaults.
+   */
+  aim?: boolean | AimOptions;
+}
+
+/** Tuning for an aim button. Distances are screen-space px. */
+export interface AimOptions {
+  /** Drag distance that maps to full magnitude (1.0). Default 72. */
+  radius?: number;
+  /** A drag shorter than this is a tap: no direction. Default 14. */
+  deadZone?: number;
+}
+
+/** A read-only snapshot of an aim button's drag. Fields collapse to 0 when idle. */
+export interface AimState {
+  /** A finger is holding the button. */
+  active: boolean;
+  /** Drag from where the finger landed on the button. */
+  dx: number;
+  dy: number;
+  distance: number;
+  /** `atan2(dy, dx)`, screen-space y-down; 0 idle. */
+  angle: number;
+  /** 0–1 after the dead zone, clamped at `radius`. */
+  magnitude: number;
+  /** Within the dead zone: a tap, not an aim. */
+  inDeadZone: boolean;
 }
 
 export interface VirtualGamepadOptions {
@@ -113,6 +145,8 @@ export interface ButtonLayout {
   pressed: boolean;
   /** Rest buttons have no fixed position — renderers skip them. */
   rest: boolean;
+  /** Aim buttons: their drag radius and the live drag, for drawing the knob. */
+  aim?: { radius: number; dx: number; dy: number; active: boolean };
 }
 
 /** Four-way snapped direction (screen-space: +y is down). */

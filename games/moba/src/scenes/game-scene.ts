@@ -1,5 +1,5 @@
 import { PhysicalGamepad, attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
-import type { PadButton, StickState } from "@vibedgames/gamepad/phaser";
+import type { AimState, PadButton, StickState } from "@vibedgames/gamepad/phaser";
 import { createTouchControls, isOfflineRequested } from "@repo/embed";
 import type { TouchControls } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
@@ -13,10 +13,13 @@ import { HEROES, HERO_BY_ID } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map.ts";
 import { activateItem, autoLevel, castAbility, levelAbility } from "../sim/abilities.ts";
-import { dealDamage, isEnemy } from "../sim/combat.ts";
+import { BODY_LIFT, dealDamage, isEnemy } from "../sim/combat.ts";
 import { dist2 } from "../sim/math.ts";
 import type { Vec2 } from "../sim/math.ts";
 import { buyItem, createWorld, dashHero, issueOrder, spawnHero, step } from "../sim/world.ts";
+import { buyUpgrade } from "../sim/siege.ts";
+import { BOSS_NAME, SIEGE, TEAM_SIZE_BY_MODE, isGameMode } from "../data/siege.ts";
+import type { GameMode, UpgradeId } from "../data/siege.ts";
 import type { FxEvent, Order, Unit, World } from "../sim/types.ts";
 import { resetSound, resumeAudio, sfx, toggleMute, updateSoundscape } from "../render/audio.ts";
 import { readSoundscape } from "../render/score.ts";
@@ -26,6 +29,7 @@ import {
   watchPresentationSettings,
 } from "../render/presentation-settings.ts";
 import { WorldView } from "../render/view.ts";
+import type { AimGuide } from "../render/view.ts";
 import { createPlaytestSense } from "../playtest/sense.ts";
 import {
   INTENT_EVENT,
@@ -45,7 +49,6 @@ import type { Snapshot } from "../net/snapshot.ts";
 import { TickEncoder, parseTick } from "../net/stream.ts";
 import type { JsonValue } from "../net/json.ts";
 
-const TEAM_SIZE = 3;
 const DEFAULT_SEED = 1234;
 const LANE_SKIP_MAX_S = 45;
 const LANE_SKIP_CONTACT = 900;
@@ -74,9 +77,25 @@ const TOUCH_CONTROLS_CSS = `
 `;
 
 const ABILITY_KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
-const DASH_KEY = "F";
-const MOUSE_AIM_HOLD_MS = 4000;
-export const SLOT_LABEL = { E: "E", Q: "Q", R: "R", W: "W" } satisfies Record<AbilityKey, string>;
+/** Keyboard: WASD moves, so ability slots Q W E R sit on Q E F R. */
+const ABILITY_BIND: readonly (readonly [string, AbilityKey])[] = [
+  ["Q", "Q"],
+  ["E", "W"],
+  ["F", "E"],
+  ["R", "R"],
+];
+const MOUSE_AIM_HOLD_MS = 600_000;
+/** How long a sent aim stays good enough while the trigger is held. */
+const AIM_RESEND_MS = 45;
+const AIM_RESEND_RAD = 0.035;
+/** Touch: tap-to-fire and quick casts pick a target this far past the hero's reach. */
+const AUTO_AIM_PAD = 220;
+const BODY_LIFT_PX = BODY_LIFT;
+export const SLOT_LABEL = { E: "F", Q: "Q", R: "R", W: "E" } satisfies Record<AbilityKey, string>;
+/** Ids of the touch aim buttons the HUD lays out. */
+export const TOUCH_FIRE = "fire";
+export const TOUCH_DASH = "dash";
+export const touchAbilityId = (key: AbilityKey) => `ab-${key}`;
 
 const PAD_CAST: readonly (readonly [PadButton, AbilityKey])[] = [
   ["x", "Q"],
@@ -179,7 +198,7 @@ export class GameScene extends Scene {
   private hitStopUntil = 0;
   private inputPaused = false;
   private needsPauseHold = false;
-  private moveKeys: Record<"up" | "down" | "left" | "right", Phaser.Input.Keyboard.Key> | null =
+  private moveKeys: Record<"up" | "down" | "left" | "right", Phaser.Input.Keyboard.Key[]> | null =
     null;
   private pad: ReturnType<typeof attachVirtualGamepad> | null = null;
   private touchControls: TouchControls | null = null;
@@ -187,6 +206,13 @@ export class GameScene extends Scene {
   private lastDir = { dx: 0, dy: 0 };
   private aimDir = { x: 1, y: 0 };
   private mouseAimUntil = 0;
+  private mode: GameMode = "siege";
+  private mouseFire = false;
+  private fireAim: Vec2 = { x: 1, y: 0 };
+  private firing = false;
+  private sentAim = { at: 0, firing: false, x: 1, y: 0 };
+  /** Touch/pad aim being dragged out right now, for the on-ground guide. */
+  private aimGuide: { key: AbilityKey | "fire" | "dash"; dir: Vec2; mag: number } | null = null;
   uiBlocking = false;
   readonly feed: FeedEntry[] = [];
 
@@ -224,6 +250,7 @@ export class GameScene extends Scene {
 
   init(data: {
     heroId?: string;
+    mode?: GameMode;
     online?: boolean;
     seed?: number;
     skipToLane?: boolean;
@@ -233,6 +260,16 @@ export class GameScene extends Scene {
       this.heroChoice = data.heroId;
     }
 
+    const urlMode = new URLSearchParams(window.location.search).get("mode");
+    let mode: GameMode = "siege";
+
+    if (isGameMode(data?.mode)) {
+      mode = data.mode;
+    } else if (isGameMode(urlMode)) {
+      mode = urlMode;
+    }
+
+    this.mode = mode;
     this.seed = data?.seed ?? DEFAULT_SEED;
     this.skipToLane = data?.skipToLane === true;
     this.online = data?.online === true && !isOfflineRequested();
@@ -257,6 +294,11 @@ export class GameScene extends Scene {
     this.lastDir = { dx: 0, dy: 0 };
     this.aimDir = { x: 1, y: 0 };
     this.mouseAimUntil = 0;
+    this.mouseFire = false;
+    this.fireAim = { x: 1, y: 0 };
+    this.firing = false;
+    this.sentAim = { at: 0, firing: false, x: 1, y: 0 };
+    this.aimGuide = null;
     this.uiBlocking = false;
     this.net = null;
     this.picks = {};
@@ -293,7 +335,7 @@ export class GameScene extends Scene {
     this.view = new WorldView(this);
     this.view.poseOf = this.poseOf;
     this.view.buildTerrain();
-    this.view.buildStructures();
+    this.view.buildStructures(this.mode);
 
     this.cam = this.cameras.main;
     this.cam.roundPixels = true;
@@ -365,18 +407,26 @@ export class GameScene extends Scene {
     }
   }
 
+  private get teamSize() {
+    return TEAM_SIZE_BY_MODE[this.mode];
+  }
+
+  get gameMode() {
+    return this.mode;
+  }
+
   private startLocal() {
-    this.world = createWorld(this.seed);
+    this.world = createWorld(this.seed, this.mode);
     const player = spawnHero(this.world, this.heroChoice, "radiant", "you", false, 0);
     this.playerId = player.id;
     this.view.playerHeroId = player.id;
     this.view.playerTeam = player.team;
 
-    for (const [i, id] of pickRoster(this.heroChoice, TEAM_SIZE).slice(1).entries()) {
+    for (const [i, id] of pickRoster(this.heroChoice, this.teamSize).slice(1).entries()) {
       spawnHero(this.world, id, "radiant", `botR${i}`, true, i + 1);
     }
 
-    for (const [i, id] of pickRoster("emberhex", TEAM_SIZE).entries()) {
+    for (const [i, id] of pickRoster("emberhex", this.teamSize).entries()) {
       spawnHero(this.world, id, "dire", `botD${i}`, true, i);
     }
 
@@ -426,12 +476,12 @@ export class GameScene extends Scene {
     const net = new MultiplayerClient({
       fallbackMs: ONLINE_FALLBACK_MS,
       host: multiplayerHost(),
-      maxPlayers: TEAM_SIZE * TEAMS.length,
+      maxPlayers: this.teamSize * TEAMS.length,
       onEvent: (event, payload, from) => {
         this.onNetEvent(event, payload, from);
       },
       party: PARTY,
-      room: roomFromLocation(),
+      room: roomFromLocation(this.mode),
     });
 
     this.net = net;
@@ -446,7 +496,12 @@ export class GameScene extends Scene {
     net.destroy();
     this.net = null;
     this.scene.stop("Hud");
-    this.scene.start("Game", { heroId: this.heroChoice, online: false, unreachable: true });
+    this.scene.start("Game", {
+      heroId: this.heroChoice,
+      mode: this.mode,
+      online: false,
+      unreachable: true,
+    });
   }
 
   private onNetChange(net: MultiplayerClient) {
@@ -656,6 +711,21 @@ export class GameScene extends Scene {
         break;
       }
 
+      case "aim": {
+        if (u.hero) {
+          u.hero.aimX = intent.x;
+          u.hero.aimY = intent.y;
+          u.hero.firing = intent.firing;
+        }
+
+        break;
+      }
+
+      case "upgrade": {
+        buyUpgrade(this.world, u, intent.id);
+        break;
+      }
+
       case "join": {
         break;
       }
@@ -757,7 +827,7 @@ export class GameScene extends Scene {
 
   private fillBots(occupied: Record<Team, Set<number>>, want: Set<string>) {
     for (const team of TEAMS) {
-      for (let s = 0; s < TEAM_SIZE; s += 1) {
+      for (let s = 0; s < this.teamSize; s += 1) {
         if (occupied[team].has(s)) {
           continue;
         }
@@ -790,7 +860,11 @@ export class GameScene extends Scene {
 
     const restored = ours
       ? seatsOf(this.world)
-      : restoreHostState(this.world, replica ? encodeWorld(replica) : this.roomSnapshot(net));
+      : restoreHostState(
+          this.world,
+          replica ? encodeWorld(replica) : this.roomSnapshot(net),
+          this.mode,
+        );
 
     const me = this.player;
 
@@ -819,7 +893,11 @@ export class GameScene extends Scene {
       return;
     }
 
-    if (this.inputPaused && !(intent.kind === "order" && intent.order.type === "hold")) {
+    const releasing =
+      (intent.kind === "order" && intent.order.type === "hold") ||
+      (intent.kind === "aim" && !intent.firing);
+
+    if (this.inputPaused && !releasing) {
       return;
     }
 
@@ -943,22 +1021,26 @@ export class GameScene extends Scene {
 
       this.mouseAimUntil = this.time.now + MOUSE_AIM_HOLD_MS;
 
-      if (this.uiBlocking) {
+      if (this.uiBlocking || this.overHud(p)) {
         return;
       }
 
-      if (!(p.leftButtonDown() || p.rightButtonDown())) {
-        return;
+      if (p.leftButtonDown()) {
+        this.mouseFire = true;
+      } else if (p.rightButtonDown()) {
+        this.dashToward(this.cursorDir());
       }
-
-      const hud: Phaser.Scene | null = this.scene.get("Hud");
-      const hudInput: Phaser.Input.InputPlugin | null = hud?.input ?? null;
-
-      if (hudInput !== null && hudInput.hitTestPointer(p).length > 0) {
-        return;
+    });
+    const release = (p: Phaser.Input.Pointer) => {
+      if (!p.wasTouch && !p.leftButtonDown()) {
+        this.mouseFire = false;
       }
-
-      this.issueClickOrder(p);
+    };
+    this.input.on("pointerup", release);
+    this.input.on("pointerupoutside", release);
+    this.game.events.on("blur", this.dropMouseFire, this);
+    this.events.once(Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off("blur", this.dropMouseFire, this);
     });
 
     const kb = this.input.keyboard;
@@ -967,8 +1049,8 @@ export class GameScene extends Scene {
       return;
     }
 
-    for (const key of ABILITY_KEYS) {
-      kb.on(`keydown-${key}`, (e: KeyboardEvent) => {
+    for (const [code, key] of ABILITY_BIND) {
+      kb.on(`keydown-${code}`, (e: KeyboardEvent) => {
         if (e.shiftKey || e.ctrlKey) {
           this.levelSlot(key);
         } else {
@@ -977,12 +1059,16 @@ export class GameScene extends Scene {
       });
     }
 
-    kb.on(`keydown-${DASH_KEY}`, () => {
+    kb.on("keydown-SPACE", (e: KeyboardEvent) => {
+      e.preventDefault?.();
       this.dash();
     });
-    kb.on("keydown-H", () => {
-      this.cmd({ kind: "order", order: { type: "fountain" } });
-    });
+
+    for (const code of ["B", "H"]) {
+      kb.on(`keydown-${code}`, () => {
+        this.recall();
+      });
+    }
 
     for (const [i, code] of ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX"].entries()) {
       kb.on(`keydown-${code}`, () => {
@@ -997,15 +1083,22 @@ export class GameScene extends Scene {
 
     const KC = Input.Keyboard.KeyCodes;
     this.moveKeys = {
-      down: kb.addKey(KC.DOWN, true),
-      left: kb.addKey(KC.LEFT, true),
-      right: kb.addKey(KC.RIGHT, true),
-      up: kb.addKey(KC.UP, true),
+      down: [kb.addKey(KC.DOWN, true), kb.addKey(KC.S, true)],
+      left: [kb.addKey(KC.LEFT, true), kb.addKey(KC.A, true)],
+      right: [kb.addKey(KC.RIGHT, true), kb.addKey(KC.D, true)],
+      up: [kb.addKey(KC.UP, true), kb.addKey(KC.W, true)],
     };
-    kb.on("keydown-SPACE", (e: KeyboardEvent) => {
-      e.preventDefault?.();
-      this.spaceAttack();
-    });
+  }
+
+  private readonly dropMouseFire = () => {
+    this.mouseFire = false;
+  };
+
+  private overHud(p: Phaser.Input.Pointer) {
+    const hud: Phaser.Scene | null = this.scene.get("Hud");
+    const hudInput: Phaser.Input.InputPlugin | null = hud?.input ?? null;
+
+    return hudInput !== null && hudInput.hitTestPointer(p).length > 0;
   }
 
   private bindTouch() {
@@ -1017,14 +1110,54 @@ export class GameScene extends Scene {
     });
   }
 
+  /** The HUD lays out the touch cluster; the pad routes fingers to it. */
+  private touchSpot(id: string) {
+    const hud = this.scene.get("Hud") as { touchSpot?: (id: string) => Vec2 | null } | null;
+
+    return hud?.touchSpot?.(id) ?? { x: -9999, y: -9999 };
+  }
+
+  private inTouchCluster(p: Vec2) {
+    const hud = this.scene.get("Hud") as { inTouchCluster?: (p: Vec2) => boolean } | null;
+
+    return hud?.inTouchCluster?.(p) ?? false;
+  }
+
   private bindPad() {
+    const abilityButtons = ABILITY_KEYS.map((key) => ({
+      aim: { deadZone: 16, radius: 84 },
+      id: touchAbilityId(key),
+      position: () => this.touchSpot(touchAbilityId(key)),
+      radius: 32,
+    }));
+
     this.pad = attachVirtualGamepad(this, {
-      buttons: [{ id: "attack" }],
+      buttons: [
+        {
+          aim: { deadZone: 12, radius: 70 },
+          id: TOUCH_FIRE,
+          position: () => this.touchSpot(TOUCH_FIRE),
+          radius: 50,
+        },
+        ...abilityButtons,
+        {
+          aim: { deadZone: 16, radius: 70 },
+          id: TOUCH_DASH,
+          position: () => this.touchSpot(TOUCH_DASH),
+          radius: 30,
+        },
+      ],
       onFirstTouch: () => {
         resumeAudio();
       },
-      render: { blendMode: BlendModes.NORMAL, depth: 50_000 },
+      render: false,
+      stick: { deadZone: 10, knobRadius: 26, radius: 64, region: (p) => !this.inTouchCluster(p) },
     });
+  }
+
+  /** The live pad, for the HUD's overlay renderer. */
+  get touchPad() {
+    return this.pad;
   }
 
   private pollMovement() {
@@ -1069,7 +1202,7 @@ export class GameScene extends Scene {
   }
 
   private heldDirection() {
-    let { dx, dy } = this.arrowDirection();
+    let { dx, dy } = this.keyDirection();
 
     if (dx === 0 && dy === 0 && this.physPad.connected) {
       ({ dx, dy } = this.dpadDirection());
@@ -1087,25 +1220,26 @@ export class GameScene extends Scene {
     return { dx, dy };
   }
 
-  private arrowDirection() {
+  private keyDirection() {
     const k = this.moveKeys;
     let dx = 0;
     let dy = 0;
+    const held = (keys: Phaser.Input.Keyboard.Key[]) => keys.some((key) => key.isDown);
 
     if (k) {
-      if (k.left.isDown) {
+      if (held(k.left)) {
         dx -= 1;
       }
 
-      if (k.right.isDown) {
+      if (held(k.right)) {
         dx += 1;
       }
 
-      if (k.up.isDown) {
+      if (held(k.up)) {
         dy -= 1;
       }
 
-      if (k.down.isDown) {
+      if (held(k.down)) {
         dy += 1;
       }
     }
@@ -1136,53 +1270,215 @@ export class GameScene extends Scene {
     return { dx, dy };
   }
 
+  /** A controller's right stick, when it is pushed past its dead zone. */
+  private padAim() {
+    if (!this.physPad.connected) {
+      return null;
+    }
+
+    const rs = this.physPad.getStick("right");
+
+    if (!rs.active || rs.inDeadZone || rs.magnitude < 0.3) {
+      return null;
+    }
+
+    return { dir: { x: Math.cos(rs.angle), y: Math.sin(rs.angle) }, mag: rs.magnitude };
+  }
+
   private pollPadButtons() {
     if (!this.physPad.connected) {
       return;
     }
 
-    if (this.physPad.justPressed("a")) {
-      this.spaceAttack();
-    }
+    const aim = this.padAim();
 
     for (const [btn, key] of PAD_CAST) {
       if (this.physPad.justPressed(btn)) {
-        this.castSlot(key, true);
+        if (aim) {
+          this.castSlotAimed(key, aim.dir, Math.max(0.4, aim.mag));
+        } else {
+          this.castSlot(key, true);
+        }
       }
     }
 
-    if (this.physPad.justPressed("rt")) {
+    if (this.physPad.justPressed("a") || this.physPad.justPressed("lb")) {
       this.dash();
     }
   }
 
-  private spaceAttack() {
-    const me = this.player;
+  /** Touch: release an ability's aim stick to cast it (a tap quick-casts). */
+  private pollTouchAbilities() {
+    const { pad } = this;
 
-    if (!me || !me.alive || this.uiBlocking) {
+    if (!pad) {
       return;
     }
 
-    const target = this.nearestAttackTarget(me, 750);
+    this.aimGuide = null;
+    const dir = (a: AimState) => ({ x: Math.cos(a.angle), y: Math.sin(a.angle) });
 
-    if (target) {
-      this.cmd({ kind: "order", order: { targetId: target.id, type: "attackUnit" } });
+    for (const key of ABILITY_KEYS) {
+      const id = touchAbilityId(key);
+      const released = pad.releasedAim(id);
+
+      if (released) {
+        if (released.inDeadZone) {
+          this.castSlot(key, true);
+        } else {
+          this.castSlotAimed(key, dir(released), Math.max(0.2, released.magnitude));
+        }
+      }
+
+      const live = pad.getAim(id);
+
+      if (live.active && !live.inDeadZone) {
+        this.aimGuide = { dir: dir(live), key, mag: Math.max(0.2, live.magnitude) };
+      }
     }
+
+    const dashRelease = pad.releasedAim(TOUCH_DASH);
+
+    if (dashRelease) {
+      if (dashRelease.inDeadZone) {
+        this.dash();
+      } else {
+        this.dashToward(dir(dashRelease));
+      }
+    }
+
+    const dashLive = pad.getAim(TOUCH_DASH);
+
+    if (dashLive.active && !dashLive.inDeadZone) {
+      this.aimGuide = { dir: dir(dashLive), key: "dash", mag: 1 };
+    }
+  }
+
+  private cursorDir() {
+    const me = this.player;
+
+    if (!me) {
+      return this.aimDir;
+    }
+
+    const p = this.input.activePointer;
+    const at = this.cam.getWorldPoint(p.x, p.y);
+    const dx = at.x - me.x;
+    const dy = at.y - (me.y - BODY_LIFT_PX);
+    const d = Math.hypot(dx, dy);
+
+    return d < 8 ? this.aimDir : { x: dx / d, y: dy / d };
+  }
+
+  /** Auto-aim (tap to fire, trigger with no stick): the nearest enemy hero
+   *  in reach, else anything hostile in reach, else straight ahead. */
+  private autoAimDir(me: Unit) {
+    const reach = me.attackRange + AUTO_AIM_PAD;
+    const foe = this.nearestEnemyHero(me, reach) ?? this.nearestEnemy(me, reach, true);
+
+    if (!foe) {
+      return this.aimDir;
+    }
+
+    const dx = foe.x - me.x;
+    const dy = foe.y - me.y;
+    const d = Math.hypot(dx, dy) || 1;
+
+    return { x: dx / d, y: dy / d };
+  }
+
+  /** Read every trigger — touch fire stick, controller RT, left mouse — and
+   *  tell the host where the hero aims and whether it is firing. */
+  private pollAim() {
+    const me = this.player;
+    let firing = false;
+    let dir: Vec2 | null = null;
+    let auto = false;
+    const able = me?.alive === true && !this.uiBlocking && !this.inputPaused && this.seated;
+
+    if (me && able) {
+      const touch = this.pad?.getAim(TOUCH_FIRE);
+
+      if (touch?.active === true) {
+        firing = true;
+
+        if (touch.inDeadZone) {
+          auto = true;
+        } else {
+          dir = { x: Math.cos(touch.angle), y: Math.sin(touch.angle) };
+          this.aimGuide ??= { dir, key: "fire", mag: 1 };
+        }
+      }
+
+      const padAim = this.padAim();
+
+      if (!firing && this.physPad.connected) {
+        const rt = this.physPad.isButtonDown("rt") || this.physPad.buttonValue("rt") > 0.35;
+
+        if (rt) {
+          firing = true;
+          dir = padAim?.dir ?? null;
+          auto = dir === null;
+        }
+      }
+
+      if (!firing && this.mouseFire) {
+        firing = true;
+        dir = this.cursorDir();
+      }
+
+      if (auto) {
+        dir = this.autoAimDir(me);
+      }
+
+      if (!dir && padAim) {
+        dir = padAim.dir;
+      }
+    }
+
+    if (dir) {
+      this.fireAim = dir;
+      this.aimDir = dir;
+    }
+
+    this.firing = firing;
+    this.sendAim();
+  }
+
+  private sendAim() {
+    const { firing, fireAim, sentAim } = this;
+    const now = this.time.now;
+    const turned =
+      Math.abs(Math.atan2(fireAim.y, fireAim.x) - Math.atan2(sentAim.y, sentAim.x)) % (Math.PI * 2);
+    const moved = Math.min(turned, Math.PI * 2 - turned) > AIM_RESEND_RAD;
+
+    if (firing === sentAim.firing && !(firing && moved && now - sentAim.at >= AIM_RESEND_MS)) {
+      return;
+    }
+
+    if (!this.seated || (firing && this.player?.alive !== true)) {
+      return;
+    }
+
+    this.sentAim = { at: now, firing, x: fireAim.x, y: fireAim.y };
+    this.cmd({ firing, kind: "aim", x: fireAim.x, y: fireAim.y });
   }
 
   /** Quick dodge in the held/facing direction (host validates the cooldown).
    *  Public: the HUD dash box taps it too. */
   dash() {
+    const moving = this.lastDir.dx !== 0 || this.lastDir.dy !== 0;
+    this.dashToward(moving ? { x: this.lastDir.dx, y: this.lastDir.dy } : this.aimDir);
+  }
+
+  private dashToward(dir: Vec2) {
     const me = this.player;
 
     if (!me || !me.alive || this.uiBlocking) {
       return;
     }
 
-    const moving = this.lastDir.dx !== 0 || this.lastDir.dy !== 0;
-    const dx = moving ? this.lastDir.dx : this.aimDir.x;
-    const dy = moving ? this.lastDir.dy : this.aimDir.y;
-    this.cmd({ dx, dy, kind: "dash" });
+    this.cmd({ dx: dir.x, dy: dir.y, kind: "dash" });
   }
 
   private collectFeed() {
@@ -1205,6 +1501,17 @@ export class GameScene extends Scene {
           priority: "objective",
           text: fx.text,
           tone: fx.tone,
+        });
+      } else if (fx.t === "teamGold" && fx.source === "boss") {
+        const ours = me?.team === fx.team;
+        this.feed.push({
+          at: now,
+          kind: "notify",
+          priority: "major",
+          text: ours
+            ? `${BOSS_NAME} falls! +${fx.amount} gold each, +${SIEGE.bossBuffPct}% might`
+            : `Enemies slew ${BOSS_NAME}: they hit ${SIEGE.bossBuffPct}% harder`,
+          tone: ours ? "good" : "bad",
         });
       } else if (fx.t === "structureDown") {
         this.feed.push({
@@ -1251,52 +1558,6 @@ export class GameScene extends Scene {
     this.cmd({ kind: "order", order: { to: { x, y }, type: "attackMove" } });
   }
 
-  private nearestAttackTarget(me: Unit, range: number) {
-    let best: Unit | undefined;
-    let bestD = range * range;
-
-    for (const u of this.world.units.values()) {
-      if (!isEnemy(me, u) || !u.alive) {
-        continue;
-      }
-
-      if (u.kind === "structure" && u.structure?.attackable !== true) {
-        continue;
-      }
-
-      if (u.statuses.some((s) => s.kind === "untargetable")) {
-        continue;
-      }
-
-      const d = dist2(me, u);
-
-      if (d < bestD) {
-        bestD = d;
-        best = u;
-      }
-    }
-
-    return best;
-  }
-
-  private issueClickOrder(p: Phaser.Input.Pointer) {
-    const me = this.player;
-
-    if (!me || !me.alive) {
-      return;
-    }
-
-    this.lastDir = { dx: 0, dy: 0 };
-    const wp = this.cam.getWorldPoint(p.x, p.y);
-    const enemy = this.unitAt(wp.x, wp.y, (u) => isEnemy(me, u) && u.alive);
-
-    if (enemy) {
-      this.cmd({ kind: "order", order: { targetId: enemy.id, type: "attackUnit" } });
-    } else {
-      this.cmd({ kind: "order", order: { to: { x: wp.x, y: wp.y }, type: "move" } });
-    }
-  }
-
   /** Cast an ability, aimed at the mouse cursor (any direction, incl. diagonals).
    *  Keyboard players who steer with the arrow keys free-aim along their facing.
    *  `fromHud` marks casts tapped on a HUD slot — there the pointer sits on the
@@ -1327,6 +1588,71 @@ export class GameScene extends Scene {
     } else {
       this.cmd({ key, kind: "cast" });
     }
+  }
+
+  /** Cast along a dragged direction (touch aim stick, controller right stick):
+   *  `mag` 0–1 is how far toward the ability's range. */
+  castSlotAimed(key: AbilityKey, dir: Vec2, mag: number) {
+    const me = this.player;
+
+    if (!me || !me.alive || !me.hero || this.uiBlocking) {
+      return;
+    }
+
+    const def = HERO_BY_ID[me.hero.defId]?.abilities[key];
+
+    if (!def) {
+      return;
+    }
+
+    if (def.targeting === "point") {
+      const r = def.castRange * mag;
+      this.cmd({ key, kind: "cast", point: { x: me.x + dir.x * r, y: me.y + dir.y * r } });
+    } else if (def.targeting === "unit") {
+      const target = this.unitAlong(me, def, dir) ?? this.unitCastTarget(me, def, me, true);
+
+      if (target) {
+        this.cmd({ key, kind: "cast", targetId: target.id });
+      }
+    } else {
+      this.cmd({ key, kind: "cast" });
+    }
+  }
+
+  /** The unit an aimed unit-target cast means: closest to the aim line, in range. */
+  private unitAlong(me: Unit, def: AbilityDef, dir: Vec2) {
+    const wantAlly = def.effect === "brewkeeper:Q";
+    let best: Unit | undefined;
+    let bestScore = Infinity;
+    const reach = def.castRange + 60;
+
+    for (const u of this.world.units.values()) {
+      const ok = wantAlly
+        ? u.kind === "hero" && !isEnemy(me, u) && u !== me
+        : isEnemy(me, u) && u.creep?.crystal === undefined;
+
+      if (!ok || !u.alive || (u.kind === "structure" && u.structure?.attackable !== true)) {
+        continue;
+      }
+
+      const dx = u.x - me.x;
+      const dy = u.y - me.y;
+      const along = dx * dir.x + dy * dir.y;
+      const off = Math.abs(dx * dir.y - dy * dir.x);
+
+      if (along < -20 || along > reach + u.radius || off > 90 + u.radius) {
+        continue;
+      }
+
+      const score = off * 2 + along * 0.3 + (u.kind === "hero" ? 0 : 120);
+
+      if (score < bestScore) {
+        bestScore = score;
+        best = u;
+      }
+    }
+
+    return best;
   }
 
   private unitCastTarget(me: Unit, def: AbilityDef, cursor: Vec2, fromHud: boolean) {
@@ -1374,6 +1700,10 @@ export class GameScene extends Scene {
       return null;
     }
 
+    if (this.firing || this.padAim()) {
+      return this.fireAim;
+    }
+
     if (this.time.now > this.mouseAimUntil) {
       return this.touchControls ? null : this.aimDir;
     }
@@ -1384,6 +1714,42 @@ export class GameScene extends Scene {
     const d = Math.hypot(dx, dy);
 
     return d < 12 ? this.aimDir : { x: dx / d, y: dy / d };
+  }
+
+  /** What the ground guide should draw for a stick being dragged out. */
+  private guideFor(g: GameScene["aimGuide"]): AimGuide | null {
+    const me = this.player;
+
+    if (!g || !me?.alive || !me.hero) {
+      return null;
+    }
+
+    if (g.key === "fire") {
+      return { area: 0, dir: g.dir, kind: "line", len: me.attackRange + 80 };
+    }
+
+    if (g.key === "dash") {
+      return { area: 0, dir: g.dir, kind: "line", len: 210 };
+    }
+
+    const def = HERO_BY_ID[me.hero.defId]?.abilities[g.key];
+
+    if (!def) {
+      return null;
+    }
+
+    const radius = def.values.radius;
+    const area = typeof radius === "number" ? radius : 0;
+
+    if (def.targeting === "point") {
+      return { area, dir: g.dir, kind: area > 0 ? "area" : "line", len: def.castRange * g.mag };
+    }
+
+    if (def.targeting === "unit") {
+      return { area: 0, dir: g.dir, kind: "line", len: def.castRange };
+    }
+
+    return { area: area || 220, dir: g.dir, kind: "self", len: 0 };
   }
 
   private touchAimPoint(me: Unit, r: number) {
@@ -1492,6 +1858,31 @@ export class GameScene extends Scene {
 
     return true;
   }
+  /** Siege Armory: buy the next tier of an upgrade (at the fountain). */
+  buyUpgradeForPlayer(id: UpgradeId) {
+    if (this.result || !this.seated || this.world.mode !== "siege") {
+      return false;
+    }
+
+    if (this.amHost && this.net) {
+      this.prepareOnlineHost(this.net);
+    }
+
+    if (this.world.phase === "ended") {
+      return false;
+    }
+
+    const me = this.player;
+
+    if (this.amHost && me) {
+      return buyUpgrade(this.world, me, id);
+    }
+
+    this.cmd({ id, kind: "upgrade" });
+
+    return true;
+  }
+
   useItemForPlayer(i: number) {
     this.useItemSlot(i, true);
   }
@@ -1594,12 +1985,20 @@ export class GameScene extends Scene {
     return best;
   }
 
-  private nearestEnemy(me: Unit, range: number) {
+  private nearestEnemy(me: Unit, range: number, anyTarget = false) {
     let best: Unit | undefined;
     let bestD = range * range;
 
     for (const u of this.world.units.values()) {
-      if (!isEnemy(me, u) || !u.alive || u.kind === "structure") {
+      if (!isEnemy(me, u) || !u.alive) {
+        continue;
+      }
+
+      if (u.kind === "structure" && !(anyTarget && u.structure?.attackable === true)) {
+        continue;
+      }
+
+      if (u.creep?.crystal !== undefined && !anyTarget) {
         continue;
       }
 
@@ -1618,18 +2017,15 @@ export class GameScene extends Scene {
     const dt = Math.min(0.05, deltaMs / 1000);
     this.pad?.update();
     this.flushPauseHold();
-
-    if (!this.inputPaused && this.pad?.justPressed("attack") === true) {
-      this.spaceAttack();
-    }
-
     this.physPad.update();
 
     if (!this.inputPaused) {
       this.pollPadButtons();
+      this.pollTouchAbilities();
     }
 
     this.pollMovement();
+    this.pollAim();
 
     if (this.online) {
       this.tickOnline(deltaMs);
@@ -1642,6 +2038,7 @@ export class GameScene extends Scene {
     this.collectFeed();
     this.updateTargetReticle();
     this.view.setAim(this.aimDirection());
+    this.view.setAimGuide(this.guideFor(this.aimGuide));
     this.view.sync(this.world, dt);
     updateSoundscape(
       this.result
@@ -1998,7 +2395,7 @@ export class GameScene extends Scene {
         this.rematch();
       } else {
         this.scene.stop("Hud");
-        this.scene.start("Game", { heroId: this.heroChoice, online: false });
+        this.scene.start("Game", { heroId: this.heroChoice, mode: this.mode, online: false });
       }
     } else {
       this.net?.destroy();
@@ -2008,7 +2405,7 @@ export class GameScene extends Scene {
   }
 
   private rematch() {
-    restoreHostState(this.world, null);
+    restoreHostState(this.world, null, this.mode);
     this.assign = {};
     this.netFx = [];
     this.fxShipped = 0;

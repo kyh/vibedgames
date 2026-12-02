@@ -1,4 +1,4 @@
-import type { GroundEffect, Mine, Projectile, Unit } from "../sim/types.ts";
+import type { GroundEffect, Mine, Projectile, Telegraph, Unit } from "../sim/types.ts";
 import type { Snapshot } from "./snapshot.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
@@ -21,6 +21,16 @@ export const isMineRow = (v: JsonValue | undefined): v is Mine =>
 /** A host-written ground-effect row. */
 export const isGroundRow = (v: JsonValue | undefined): v is GroundEffect =>
   isJsonObject(v) && placed(v) && isJsonString(v.effect) && isJsonNumber(v.until);
+
+/** A host-written boss telegraph. */
+export const isTelegraphRow = (v: JsonValue | undefined): v is Telegraph =>
+  isJsonObject(v) &&
+  placed(v) &&
+  isJsonString(v.ownerId) &&
+  (v.shape === "circle" || v.shape === "cone") &&
+  isJsonNumber(v.r) &&
+  isJsonNumber(v.hitAt) &&
+  isJsonNumber(v.startAt);
 
 /** Whether every value of `v` passes `row`. */
 export const isRowRecord = <T extends JsonValue>(
@@ -48,4 +58,7 @@ export const isSnapshot = (v: JsonValue | undefined): v is Snapshot =>
   (v.winner === null || isJsonString(v.winner)) &&
   (v.grounds === undefined ||
     (Array.isArray(v.grounds) && v.grounds.every((g) => isGroundRow(g)))) &&
-  (v.campRespawnAt === undefined || isNumberRecord(v.campRespawnAt));
+  (v.campRespawnAt === undefined || isNumberRecord(v.campRespawnAt)) &&
+  (v.mode === undefined || v.mode === "classic" || v.mode === "siege") &&
+  (v.telegraphs === undefined ||
+    (Array.isArray(v.telegraphs) && v.telegraphs.every((g) => isTelegraphRow(g))));

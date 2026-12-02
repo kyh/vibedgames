@@ -1,6 +1,15 @@
 import type { MultiplayerClient } from "@vibedgames/multiplayer";
 
-import type { FxEvent, GroundEffect, Mine, Projectile, Unit, World } from "../sim/types.ts";
+import type { GameMode } from "../data/siege.ts";
+import type {
+  FxEvent,
+  GroundEffect,
+  Mine,
+  Projectile,
+  Telegraph,
+  Unit,
+  World,
+} from "../sim/types.ts";
 import { isSnapshot } from "./rows.ts";
 import { isJsonNumber, isJsonString } from "./json.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
@@ -19,6 +28,8 @@ export type Snapshot = {
   mines: Record<string, Mine>;
   grounds: GroundEffect[];
   campRespawnAt: Record<string, number>;
+  mode?: GameMode;
+  telegraphs?: Telegraph[];
 };
 
 /** A view, not a copy: units/projectiles/mines/grounds are the World's own
@@ -26,6 +37,8 @@ export type Snapshot = {
  *  publishes, restoreHostState, the guest mirror. */
 export const encodeWorld = (w: World) => ({
   campRespawnAt: w.campRespawnAt,
+  mode: w.mode,
+  telegraphs: w.telegraphs,
   gameTime: w.gameTime,
   grounds: w.groundEffects,
   mines: Object.fromEntries(w.mines),
@@ -77,12 +90,14 @@ export const emptyGuestWorld: () => World = () => ({
   gameTime: 0,
   groundEffects: [],
   mines: new Map(),
+  mode: "classic",
   nextWaveAt: 0,
   now: 0,
   phase: "playing",
   projectiles: new Map(),
   rngState: 1,
   seq: 0,
+  telegraphs: [],
   units: new Map(),
   waveCount: 0,
   winner: null,
@@ -119,6 +134,8 @@ export const applySnapshot = (w: World, snap: Snapshot) => {
   rebuildMap(w.mines, snap.mines);
   w.groundEffects = snap.grounds ?? [];
   w.campRespawnAt = snap.campRespawnAt ?? {};
+  w.mode = snap.mode ?? "classic";
+  w.telegraphs = snap.telegraphs ?? [];
 };
 
 type SharedState = MultiplayerClient["sharedState"];
@@ -155,6 +172,10 @@ const FX_TAGS = [
   "kill",
   "notify",
   "ability",
+  "swing",
+  "fizzle",
+  "slam",
+  "teamGold",
 ];
 
 const castActor = (value: JsonValue | undefined) => {
