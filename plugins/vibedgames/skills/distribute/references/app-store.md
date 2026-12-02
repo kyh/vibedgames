@@ -50,17 +50,17 @@ cat > ExportOptions.plist <<'PLIST'
 </dict></plist>
 PLIST
 
-AUTH=(-allowProvisioningUpdates
+UPLOAD_FLAGS=(-allowProvisioningUpdates
   -authenticationKeyPath /abs/path/AuthKey_YOUR_KEY_ID.p8
   -authenticationKeyID YOUR_KEY_ID
   -authenticationKeyIssuerID YOUR_ISSUER_ID)
 
 xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
-  DEVELOPMENT_TEAM=YOUR_TEAM_ID "${AUTH[@]}"
+  DEVELOPMENT_TEAM=YOUR_TEAM_ID "${UPLOAD_FLAGS[@]}"
 
 xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/export \
-  -exportOptionsPlist ExportOptions.plist "${AUTH[@]}"
+  -exportOptionsPlist ExportOptions.plist "${UPLOAD_FLAGS[@]}"
 ```
 
 `destination: upload` sends the build straight to App Store Connect; it shows

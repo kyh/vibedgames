@@ -3,6 +3,8 @@ name: Sync plugins
 # The plugin directory validates a download of the whole repo archive, which the
 # game assets push far past its 50 MiB cap. kyh/vibedgames-plugins mirrors just the
 # marketplace so it can be listed; this repo stays the source of truth.
+# The OpenAI manifests (mcp.json, the root plugin.json, assets/) ship only in the
+# ChatGPT upload: the directory refuses mcp.json from an unverified org.
 
 on:
   push:
@@ -38,7 +40,11 @@ jobs:
 
       - name: Copy marketplace
         run: |
-          rsync -a --delete source/plugins/ mirror/plugins/
+          rsync -a --delete --delete-excluded \
+            --exclude 'vibedgames/mcp.json' \
+            --exclude 'vibedgames/plugin.json' \
+            --exclude 'vibedgames/assets/' \
+            source/plugins/ mirror/plugins/
           rsync -a --delete source/.claude-plugin/ mirror/.claude-plugin/
           cp source/LICENSE mirror/LICENSE
 

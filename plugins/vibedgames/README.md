@@ -14,8 +14,9 @@ that run commands use the `vg` CLI when a shell is available
 (`npx -y vibedgames@latest` when it isn't installed). Without a shell, the MCP
 tools cover the commands that reach vibedgames (`deploy`, `generate`, …);
 local ones like `vg new` and `vg playtest` still need a shell. The `vg-setup`
-skill covers all of this and signing in. `plugin.json` at the plugin root is the same package's
-manifest for the OpenAI (ChatGPT and Codex) plugin directory.
+skill covers all of this and signing in. The OpenAI (ChatGPT and Codex) manifest,
+`plugin.json` with `mcp.json` and `assets/`, lives beside this README in
+kyh/vibedgames and is left out of the Claude marketplace mirror.
 
 Start with the `game-playbook` skill, which takes a one-line idea to a shipped
 game and routes into the other 34. Skill list:
