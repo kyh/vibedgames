@@ -463,11 +463,11 @@ export const gamesRouter = {
     const userId = context.session.user.id;
 
     const g = await context.db.query.game.findFirst({
-      where: { id: input.gameId, userId },
+      where: { slug: input.slug, userId },
     });
 
     if (!g) {
-      throw new ORPCError("NOT_FOUND");
+      throw new ORPCError("NOT_FOUND", { message: `You have no game "${input.slug}".` });
     }
 
     await deletePrefix({ prefix: `games/${g.id}/`, r2 });

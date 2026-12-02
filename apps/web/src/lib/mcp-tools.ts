@@ -65,13 +65,13 @@ const runModel = async (context: McpContext, endpoint: string, body: ModelInput,
   );
 
 const generateTools = {
-  generate: generateTool
+  generate_run: generateTool
     .meta(
       titledTool({
         annotations: external,
         description:
           "Runs a model to make a game asset (image, video, audio clip, 3D model or text) for a game the user is building, billed against your credits; do not call it for a request that has nothing to do with a game. Pass the endpoint id and the model's input (see generate_schema). Waits up to `wait_seconds` for the result; a job still running by then returns its `request_id` and status, to follow with generate_status. Needs a positive credit balance (403 `insufficient_credits`) and a priced model (400 `unknown_endpoint`).",
-        name: "generate",
+        name: "generate_run",
         title: "Generate game media",
       }),
     )
@@ -92,14 +92,14 @@ const generateTools = {
   generate_models: asTool(appRouter.generate.models, {
     annotations: { ...readOnly, openWorldHint: true },
     description:
-      "Searches the game-asset models generate can run, by what they do (`query`) or by id, with a cursor for the next page.",
+      "Searches the game-asset models generate_run can run, by what they do (`query`) or by id, with a cursor for the next page.",
     name: "generate_models",
     title: "Search models",
   }),
 
   generate_pricing: asTool(appRouter.generate.pricing, {
     annotations: { ...readOnly, openWorldHint: true },
-    description: "A model's price per unit, which generate bills against your credits.",
+    description: "A model's price per unit, which generate_run bills against your credits.",
     name: "generate_pricing",
     title: "Model pricing",
   }),
@@ -107,7 +107,7 @@ const generateTools = {
   generate_schema: asTool(appRouter.generate.schema, {
     annotations: { ...readOnly, openWorldHint: true },
     description:
-      "A model's input and output schema: what generate's `input` takes. `openapi` gives the full OpenAPI document.",
+      "A model's input and output schema: what generate_run's `input` takes. `openapi` gives the full OpenAPI document.",
     name: "generate_schema",
     title: "Model schema",
   }),
@@ -115,7 +115,7 @@ const generateTools = {
   generate_status: asTool(appRouter.generate.status, {
     annotations: { ...external, idempotentHint: true },
     description:
-      "Follows a generate job: its status (`status`), its output once COMPLETED (`result`, which settles the bill), or `cancel`.",
+      "Follows a generate_run or asset job: its status (`status`), its output once COMPLETED (`result`, which settles the bill), or `cancel`.",
     name: "generate_status",
     title: "Generation status",
   }),
@@ -133,7 +133,7 @@ const waitFor = (context: McpContext, wait: number) => (context.taskMode === tru
 
 /** The tools that queue a generation, which a client with the tasks extension gets back as a task. */
 export const TASK_TOOLS: ReadonlySet<string> = new Set([
-  "generate",
+  "generate_run",
   "generate_animate_3d",
   "generate_3d",
   "generate_image",
@@ -327,19 +327,19 @@ export const tools = {
     name: "deploy",
     title: "Deploy a game",
   }),
-  deployments: asTool(appRouter.games.list, {
+  games_list: asTool(appRouter.games.list, {
     annotations: readOnly,
-    name: "deployments",
+    name: "games_list",
     title: "Your games",
   }),
-  deployments_delete: asTool(appRouter.games.delete, {
+  games_delete: asTool(appRouter.games.delete, {
     annotations: {
       destructiveHint: true,
       idempotentHint: true,
       openWorldHint: false,
       readOnlyHint: false,
     },
-    name: "deployments_delete",
+    name: "games_delete",
     title: "Delete a game",
   }),
   fork: asTool(appRouter.games.source, {

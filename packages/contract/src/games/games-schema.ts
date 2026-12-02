@@ -42,11 +42,9 @@ export const fileSchema = z.object({
 });
 
 export const deleteInput = z.object({
-  gameId: z
-    .string()
-    .describe(
-      "The id of one of your games: a game's `id` in the deployments list, or the `gameId` deploy returned",
-    ),
+  slug: slugSchema.describe(
+    "The slug of one of your games, as in its address `{slug}.vibedgames.com`; games_list lists them",
+  ),
 });
 
 export const sourceInput = z.object({

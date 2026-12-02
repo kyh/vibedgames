@@ -127,7 +127,7 @@ const GamesPage = () => {
       action: {
         label: "Delete",
         onClick: async () => {
-          await remove.mutateAsync({ gameId: game.id });
+          await remove.mutateAsync({ slug: game.slug });
         },
       },
       description:
@@ -210,7 +210,7 @@ const GamesPage = () => {
                           onClick={() => {
                             confirmDelete(g);
                           }}
-                          loading={remove.isPending && remove.variables?.gameId === g.id}
+                          loading={remove.isPending && remove.variables?.slug === g.slug}
                         >
                           <Trash2Icon className="size-3.5" />
                         </Button>

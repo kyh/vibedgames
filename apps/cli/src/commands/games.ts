@@ -154,7 +154,7 @@ const deleteCommand = defineCommand({
     }
 
     try {
-      await createClient().games.delete({ gameId: game.id });
+      await createClient().games.delete({ slug: game.slug });
     } catch (error) {
       fail(
         `Could not delete ${args.slug}`,

@@ -14,7 +14,7 @@ a build later.
 ## 0. MCP tools instead of the CLI
 
 The plugin also connects the vibedgames MCP server. Its tools match the CLI's
-server commands: `whoami`, `credits`, `deploy`, `deployments` (`vg games list`),
+server commands: `whoami`, `credits`, `deploy`, `games_list`, `games_delete`,
 `fork`, `games_browse`, `skills` and the `generate_*` tools; the server lists the ones it offers. The skills (`skills` tool) work without an account. A tool that needs
 one asks the user to sign in through the browser (OAuth) on first use, so it
 needs no token and no install.

@@ -70,19 +70,16 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg` command                                                  | MCP tool                       | API procedure                           |
 | ------------------------------------------------------------- | ------------------------------ | --------------------------------------- |
 | `vg deploy`                                                   | `deploy`                       | `games.deploy`                          |
-| `vg games list`                                               | `deployments`¹                 | `games.list`                            |
-| `vg games delete`                                             | `deployments_delete`¹          | `games.delete`                          |
+| `vg games list`                                               | `games_list`                   | `games.list`                            |
+| `vg games delete`                                             | `games_delete`                 | `games.delete`                          |
 | `vg games browse`                                             | `games_browse`                 | `games.browse`                          |
 | `vg fork`                                                     | `fork`                         | `games.source`                          |
-| `vg generate run`                                             | `generate`¹                    | `generate.run`                          |
+| `vg generate run`                                             | `generate_run`                 | `generate.run`                          |
 | `vg generate <status\|models\|schema\|pricing\|docs\|upload>` | `generate_<same>`              | `generate.<same>`                       |
 | `vg generate <image\|video\|3d\|…>`                           | `generate_<same>` (`-` as `_`) | `generate.image`, `generate.model3d`, … |
 | `vg credits`                                                  | `credits` (balance only)       | `credits.me`                            |
 | `vg skills`                                                   | `skills`                       | (`/.well-known/agent-skills`)           |
 | `vg whoami`                                                   | `whoami`                       | `auth.me`                               |
-
-¹ Renamed to `games_list`, `games_delete` and `generate_run` once the ChatGPT
-directory review approves: it snapshots tool names, so a rename mid-review breaks it.
 
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
 `playtest`, `check`, `distribute`, `completions`) have no tool.
