@@ -145,12 +145,18 @@ const keepOutputs = async (
   state: JobState,
   recipe: RecipeName,
 ) => {
-  for (const output of state.outputs) {
-    if (output.bytes > MAX_RECIPE_OUTPUT_BYTES) {
-      throw new ORPCError("PAYLOAD_TOO_LARGE", {
-        message: `${output.name} is ${output.bytes} bytes, over the ${MAX_RECIPE_OUTPUT_BYTES} a recipe returns; ask for less (a lower crf, size or frame count).`,
-      });
-    }
+  const oversized = state.outputs.find((output) => output.bytes > MAX_RECIPE_OUTPUT_BYTES);
+
+  if (oversized) {
+    await releaseRecipe(context.db, jobId);
+
+    const final = {
+      cost_usd: 0,
+      error: `${oversized.name} is ${oversized.bytes} bytes, over the ${MAX_RECIPE_OUTPUT_BYTES} a recipe returns; ask for less (a lower crf, size or frame count). It was not charged.`,
+      outputs: [],
+    };
+
+    return await recordFinal(jobs, jobId, final);
   }
 
   let expired = false;
@@ -218,19 +224,7 @@ const finalize = async (context: ORPCContext, jobId: string, state: JobState) =>
     return await recordFinal(jobs, jobId, final);
   }
 
-  try {
-    return await keepOutputs(context, jobs, jobId, state, state.recipe);
-  } catch (error) {
-    await releaseRecipe(context.db, jobId);
-
-    const final = {
-      cost_usd: 0,
-      error: `Its outputs could not be kept (${error instanceof Error ? error.message : String(error)}); run it again. It was not charged.`,
-      outputs: [],
-    };
-
-    return await recordFinal(jobs, jobId, final);
-  }
+  return await keepOutputs(context, jobs, jobId, state, state.recipe);
 };
 
 const report = (jobId: string, state: JobState) => ({
