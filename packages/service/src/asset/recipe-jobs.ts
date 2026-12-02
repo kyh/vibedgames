@@ -305,9 +305,16 @@ export const submitRecipe = async (
   try {
     return await follow(context, jobId, input.wait_seconds);
   } catch {
-    const started = report(jobId, await readState(jobs, jobId));
-
-    return { ...started, status: "running" as const };
+    return {
+      cost_usd: null,
+      error: null,
+      job_id: jobId,
+      outputs: [],
+      recipe: name,
+      result: null,
+      seconds: null,
+      status: "running" as const,
+    };
   }
 };
 
