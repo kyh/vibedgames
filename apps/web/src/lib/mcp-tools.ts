@@ -380,6 +380,16 @@ export const tools = {
     title: "Follow an asset recipe job",
   }),
   ...recipeTools,
+  check: asTool(appRouter.playtest.check, {
+    annotations: external,
+    name: "check",
+    title: "Check a built game",
+  }),
+  playtest_run: asTool(appRouter.playtest.run, {
+    annotations: external,
+    name: "playtest_run",
+    title: "Let a model playtest a built game",
+  }),
   games_browse: tool
     .meta(
       titledTool({

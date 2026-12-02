@@ -250,6 +250,7 @@ export const submitRecipe = async (
   context: ORPCContext,
   name: RecipeName,
   input: RecipeFields & { wait_seconds: number },
+  decide?: { token: string; url: string },
 ) => {
   const jobs = jobsOf(context, name);
   const user = userOf(context);
@@ -276,7 +277,7 @@ export const submitRecipe = async (
 
   try {
     await call(jobs, jobId, "/start", {
-      body: JSON.stringify({ files, params, recipe: name, userId: user.id }),
+      body: JSON.stringify({ decide, files, params, recipe: name, userId: user.id }),
       headers: { "content-type": "application/json" },
       method: "POST",
     });

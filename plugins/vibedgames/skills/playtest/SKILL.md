@@ -109,7 +109,10 @@ The sweep proves the game _can_ be played. It cannot tell you whether a player w
 ```sh
 vg playtest run --url http://localhost:5173 --goal "Reach the flag on the right; pits kill, jump them"
 vg playtest run --game my-game --json        # the deployed game, full report as JSON
+vg playtest run --where cloud --build dist   # no browser here: vibedgames plays the build on its servers
 ```
+
+`--where cloud` (also on `vg check canvas` and `vg check scripted-playtest`) packs the built folder and any file the arguments name, plays it in a vibedgames container billed by the second, prints the same report and writes the files the run wrote back here; `vg check canvas` goes there by itself when the project has no Playwright. With no shell at all, the MCP tools `playtest_run` and `check` take the build as a tar URL.
 
 `run` is the one `vg playtest` verb that is ours rather than agent-browser's, so `vg playtest run --help` documents it and `vg playtest --help` (the binary's help) does not list it.
 

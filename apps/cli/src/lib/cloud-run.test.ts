@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { shipPaths } from "./tool-cloud.ts";
+import { shipPaths } from "./cloud-run.ts";
 
 test("ships every path an argument names, relative to here, and leaves the rest alone", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "vg-ship-"));

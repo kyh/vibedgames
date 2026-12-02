@@ -18,6 +18,7 @@ import { trailerRender } from "./ffmpeg/trailer-render.ts";
 import { videoProbe } from "./ffmpeg/video-probe.ts";
 import { videoToSheet } from "./ffmpeg/video-to-sheet.ts";
 import { collectOutputs, ensureDir, RecipeError, snapshotFiles } from "./recipe.ts";
+import { playtestRun, runCheck } from "./playtest/run-game.ts";
 import { runTool } from "./tool/run-tool.ts";
 import { findTools } from "./tools.ts";
 
@@ -35,9 +36,11 @@ type Handler = (ctx: RecipeContext<never>) => Promise<RecipeOutcome>;
 
 const HANDLERS: Record<RecipeName, Handler> = {
   "audio-master": audioMaster,
+  check: runCheck,
   bake: async (ctx) => await runBlender(ctx, "bake"),
   "fbx-to-glb": async (ctx) => await runBlender(ctx, "fbx-to-glb"),
   "frames-to-video": framesToVideo,
+  "playtest-run": playtestRun,
   render: async (ctx) => await runBlender(ctx, "render"),
   "render-model": renderModel,
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),

@@ -5,6 +5,8 @@ import type { RecipeTool } from "@repo/contract/asset/recipe-schema";
 
 /** Where each program a recipe calls lives; absent when it is not installed. */
 export interface Tools {
+  /** The agent-browser binary `vg playtest` drives the game with. */
+  agentBrowser?: string;
   blender?: string;
   ffmpeg?: string;
   ffprobe?: string;
@@ -60,6 +62,7 @@ const findBlender = () => {
 
 /** The programs installed on this machine that recipes can use. */
 export const findTools: () => Tools = () => ({
+  agentBrowser: process.env.VG_AGENT_BROWSER_BIN ?? which("agent-browser"),
   blender: findBlender(),
   ffmpeg: which("ffmpeg"),
   ffprobe: which("ffprobe"),
@@ -74,6 +77,10 @@ export const findTools: () => Tools = () => ({
 export const hasTools = (tools: Tools, needs: readonly RecipeTool[]) =>
   needs.every((tool) => {
     switch (tool) {
+      case "agent-browser": {
+        return tools.agentBrowser !== undefined;
+      }
+
       case "blender": {
         return tools.blender !== undefined;
       }

@@ -2,7 +2,12 @@ import { Container } from "@cloudflare/containers";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
-import { isRecipeName, MAX_RECIPE_OUTPUT_BYTES, RECIPES } from "@repo/contract/asset/recipe-schema";
+import {
+  CLOUD_DECIDE_URL,
+  isRecipeName,
+  MAX_RECIPE_OUTPUT_BYTES,
+  RECIPES,
+} from "@repo/contract/asset/recipe-schema";
 import type { RecipeJobState } from "@repo/contract/asset/recipe-job-wire";
 import {
   recipeJobEnded,
@@ -221,6 +226,10 @@ export class RecipeJob extends Container {
   }
 
   private async execute(recipe: RecipeName, body: StartBody) {
+    if (body.decide !== undefined) {
+      await this.setOutboundByHost(new URL(CLOUD_DECIDE_URL).hostname, "decide", body.decide);
+    }
+
     await this.startAndWaitForPorts();
     await this.update({ status: "running" });
     const singles: Record<string, string> = {};

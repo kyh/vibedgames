@@ -1,6 +1,6 @@
 import { defineCommand } from "citty";
 
-import { RECIPE_NAMES } from "@repo/contract/asset/recipe-schema";
+import { ASSET_RECIPES } from "@repo/contract/asset/recipe-schema";
 
 import { ASSET_TOOLS } from "./asset-tools.ts";
 
@@ -51,7 +51,7 @@ const GENERATE_SUBCOMMANDS = [
 const ASSET_SUBCOMMANDS = [
   "inspect",
   "optimize",
-  ...RECIPE_NAMES,
+  ...ASSET_RECIPES,
   "status",
   ...Object.keys(ASSET_TOOLS),
 ];

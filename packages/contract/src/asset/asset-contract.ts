@@ -62,7 +62,8 @@ const asset = (summary: string, description: string) =>
 
 const free = "Runs on vibedgames' servers and is not billed.";
 
-const recipeJob = z.object({
+/** A hosted recipe job as every procedure that starts or follows one answers it. */
+export const recipeJob = z.object({
   cost_usd: z.number().nullable().describe("What the job billed, once it ended"),
   error: z.string().nullable().describe("Why the job failed"),
   job_id: z

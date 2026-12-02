@@ -4,12 +4,13 @@ import { MAX_STATE_BYTES } from "@repo/contract/playtest/playtest-schema";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
-import type { DecisionProviderConfig } from "../orpc.ts";
+import type { DecisionProviderConfig, ORPCContext } from "../orpc.ts";
 import {
   fetchProviderResponse,
   readJsonBounded,
   throwProviderError,
 } from "../generate/provider-io.ts";
+import { submitRecipe } from "../asset/recipe-jobs.ts";
 import { os, requireSession } from "../orpc.ts";
 import { mintPlaytestToken } from "./session-token.ts";
 
@@ -133,25 +134,50 @@ export const forwardDecision = async (
 
 const authed = os.playtest.use(requireSession);
 
+const tokenSecret = (context: ORPCContext) => {
+  const secret = context.decision?.tokenSecret;
+
+  if (secret === undefined || secret === "") {
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message: "Playtest tokens are not configured on the server.",
+    });
+  }
+
+  return secret;
+};
+
+const decideUrl = (context: ORPCContext) => {
+  if (context.productionURL === undefined || context.productionURL === "") {
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message: "Hosted playtests do not run on this deployment.",
+    });
+  }
+
+  return new URL("/api/playtest/decide", context.productionURL).toString();
+};
+
 export const playtestRouter = {
+  check: authed.check.handler(
+    async ({ context, input }) => await submitRecipe(context, "check", input),
+  ),
+
   decide: authed.decide.handler(
     async ({ context, input }) => await forwardDecision(context.decision, input),
   ),
+
+  run: authed.run.handler(async ({ context, input }) => {
+    const url = decideUrl(context);
+    const { token } = await mintPlaytestToken(tokenSecret(context), context.session.user.id);
+
+    return await submitRecipe(context, "playtest-run", input, { token, url });
+  }),
 
   /**
    * A token for one in-page playtest run: minutes-long, bound to this user,
    * honoured only by `/api/playtest/decide`. The CLI hands it to the game
    * page it is driving, which is untrusted code — so this is all it gets.
    */
-  session: authed.session.handler(async ({ context }) => {
-    const secret = context.decision?.tokenSecret;
-
-    if (secret === undefined || secret === "") {
-      throw new ORPCError("PRECONDITION_FAILED", {
-        message: "Playtest tokens are not configured on the server.",
-      });
-    }
-
-    return await mintPlaytestToken(secret, context.session.user.id);
-  }),
+  session: authed.session.handler(
+    async ({ context }) => await mintPlaytestToken(tokenSecret(context), context.session.user.id),
+  ),
 };

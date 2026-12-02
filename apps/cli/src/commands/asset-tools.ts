@@ -4,7 +4,7 @@ import { HOSTED_ASSET_TOOLS } from "@repo/contract/asset/recipe-schema";
 
 import { rawTool, runRawTool } from "../lib/raw-tools.ts";
 import type { RawTool } from "../lib/raw-tools.ts";
-import { parseWhere } from "../lib/where.ts";
+import { parseWhere, takeFlag } from "../lib/where.ts";
 
 /**
  * The local `vg asset` tools: image, sprite and tilemap work the skills run, each parsing its own flags.
@@ -121,20 +121,6 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
-const takeWhere = (argv: readonly string[]) => {
-  const at = argv.findIndex((arg) => arg === "--where" || arg.startsWith("--where="));
-
-  if (at === -1) {
-    return { rest: argv, where: "auto" };
-  }
-
-  const arg = argv[at] ?? "";
-  const inline = arg.startsWith("--where=");
-  const where = inline ? arg.slice("--where=".length) : argv[at + 1];
-
-  return { rest: argv.filter((_, i) => i !== at && (inline || i !== at + 1)), where };
-};
-
 const hostedTool = (name: string | undefined) => HOSTED_ASSET_TOOLS.find((tool) => tool === name);
 
 /**
@@ -143,7 +129,7 @@ const hostedTool = (name: string | undefined) => HOSTED_ASSET_TOOLS.find((tool) 
  */
 export const runAssetTool = async (argv: readonly string[]) => {
   const [name, ...args] = argv;
-  const { rest, where } = takeWhere(args);
+  const { rest, value: where } = takeFlag(args, "--where");
 
   if (parseWhere(where, fail) !== "cloud") {
     await runRawTool("asset", ASSET_TOOLS, [name ?? "", ...rest]);

@@ -13,7 +13,14 @@ export const RECIPE_IMAGES = {
 export type RecipeImage = keyof typeof RECIPE_IMAGES;
 
 /** The local programs a recipe needs to run on the caller's machine instead. */
-export type RecipeTool = "blender" | "browser" | "ffmpeg" | "gltf-transform" | "ktx" | "vg";
+export type RecipeTool =
+  | "agent-browser"
+  | "blender"
+  | "browser"
+  | "ffmpeg"
+  | "gltf-transform"
+  | "ktx"
+  | "vg";
 
 /** The cheapest a hosted recipe job bills, in micro-USD. */
 export const RECIPE_FLOOR_MICRO = 10_000;
@@ -471,6 +478,50 @@ export const toolInput = z
     { message: "Give one input_names entry per input_urls entry.", path: ["input_names"] },
   );
 
+/** Where a hosted playtest's page sends its decisions: a name the browser job routes to the decide API. */
+export const CLOUD_DECIDE_URL = "http://decide.vibedgames.internal/api/playtest/decide";
+
+/** The `vg check` checks that run hosted; `net` needs the multiplayer server, which a sealed container cannot reach. */
+export const HOSTED_CHECKS = ["canvas", "scripted-playtest"] as const;
+
+const gameArchive = mediaUrl(
+  "A .tar or .tgz of the built game (`tar -czf game.tgz -C dist .` puts index.html at its root) and any file the arguments name, unpacked at the root of the run folder. `--where cloud` packs it",
+);
+
+const gameSite = z
+  .string()
+  .regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[\w./-]{1,256}$/u)
+  .default(".")
+  .describe(
+    "The folder in the archive that holds the built game's index.html, served as the game; the archive's root by default",
+  );
+
+const gameArgs = (example: string) =>
+  z
+    .array(z.string().max(1024))
+    .max(64)
+    .default([])
+    .describe(
+      `The command's arguments as the CLI takes them, without \`--url\` or \`--game\`: the served build is the target (e.g. \`${example}\`). Files are named by their path in the run folder, and every file it writes there comes back as an output`,
+    );
+
+export const playtestRunInput = z.object({
+  archive_url: gameArchive,
+  args: gameArgs('["--ticks", "60", "--goal", "reach the exit", "--json"]'),
+  site: gameSite,
+  wait_seconds: waitSeconds,
+});
+
+export const checkInput = z.object({
+  archive_url: gameArchive,
+  args: gameArgs('["--out", "shot.png", "--json"]'),
+  check: z
+    .enum(HOSTED_CHECKS)
+    .describe("The `vg check` to run; its flags are in `vg check <check> --help`"),
+  site: gameSite,
+  wait_seconds: waitSeconds,
+});
+
 export const statusInput = z.object({
   job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
   wait_seconds: waitSeconds,
@@ -495,6 +546,15 @@ export const RECIPES = {
     image: "blender",
     input: addAnimationsInput,
     tools: ["blender"],
+  },
+  check: {
+    description:
+      "Runs a `vg check` on a built game in headless Chromium on vibedgames' servers: `canvas` fails on a blank canvas or an uncaught page error and screenshots it; `scripted-playtest` drives a fixed input sweep and reports whether the game moved and progressed. For a caller with no shell or no browser. `result.code` is the check's exit code (0 passed, 1 failed) and `result.stdout` its report.",
+    title: "Check a built game",
+    capSeconds: 180,
+    image: "browser",
+    input: checkInput,
+    tools: ["vg", "browser", "agent-browser"],
   },
   "audio-master": {
     description:
@@ -531,6 +591,15 @@ export const RECIPES = {
     image: "tools",
     input: framesToVideoInput,
     tools: ["ffmpeg"],
+  },
+  "playtest-run": {
+    description:
+      "Lets the decision model play a built game in headless Chromium on vibedgames' servers and report how it went: what it pressed, how far it moved, whether the score rose, what got stuck, page errors. The game needs the diagnostics contract (the playtest skill). For a caller with no shell or no browser. `result.code` is the run's exit code (0 passed, 1 failed) and `result.stdout` its report (`--json` makes it JSON).",
+    title: "Let a model playtest a built game",
+    capSeconds: 300,
+    image: "browser",
+    input: playtestRunInput,
+    tools: ["vg", "agent-browser"],
   },
   "render-model": {
     description:
@@ -600,7 +669,7 @@ export const RECIPES = {
 
 export type RecipeName = keyof typeof RECIPES;
 
-/** The asset procedure behind each recipe, the camelCase of its name. */
+/** The asset procedure behind each recipe, the camelCase of its name; the playtest ones live under `playtest`. */
 export const RECIPE_PROCEDURES = {
   "add-animations": "addAnimations",
   "audio-master": "audioMaster",
@@ -614,11 +683,18 @@ export const RECIPE_PROCEDURES = {
   "trailer-render": "trailerRender",
   "video-probe": "videoProbe",
   "video-to-sheet": "videoToSheet",
-} as const satisfies Record<RecipeName, string>;
+} as const satisfies Record<Exclude<RecipeName, "check" | "playtest-run">, string>;
 
 export type RecipeInput<N extends RecipeName> = z.output<(typeof RECIPES)[N]["input"]>;
 
 export const isRecipeName = (name: string): name is RecipeName => Object.hasOwn(RECIPES, name);
+
+/** The recipes `vg asset` and the asset procedures run; the playtest ones run through `playtest` and `check`. */
+export type AssetRecipe = keyof typeof RECIPE_PROCEDURES;
+
+export const ASSET_RECIPES = Object.keys(RECIPE_PROCEDURES).filter((name): name is AssetRecipe =>
+  Object.hasOwn(RECIPE_PROCEDURES, name),
+);
 
 export const RECIPE_NAMES = Object.keys(RECIPES).filter(isRecipeName);
 

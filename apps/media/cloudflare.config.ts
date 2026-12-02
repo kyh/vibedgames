@@ -30,6 +30,7 @@ const worker = defineWorker({
   exports: {
     BlenderJob: exports.durableObject({ container: blender, storage: "sqlite" }),
     BrowserJob: exports.durableObject({ container: browser, storage: "sqlite" }),
+    ContainerProxy: exports.worker(),
     RecipeJob: exports.durableObject({ container: tools, storage: "sqlite" }),
   },
   name: "vibedgames-media",

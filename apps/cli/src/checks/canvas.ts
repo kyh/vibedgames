@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 
@@ -502,6 +503,7 @@ const main = async (argv: readonly string[]) => {
     const png = await canvas.screenshot();
 
     if (opts.out !== null && opts.out !== "") {
+      mkdirSync(path.dirname(opts.out), { recursive: true });
       writeFileSync(opts.out, png);
     }
 

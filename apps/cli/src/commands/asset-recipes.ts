@@ -15,9 +15,9 @@ import { consola } from "consola";
 import { z } from "zod";
 
 import type { RouterOutputs } from "@repo/contract";
-import type { RecipeName, RecipeTool } from "@repo/contract/asset/recipe-schema";
+import type { AssetRecipe, RecipeName, RecipeTool } from "@repo/contract/asset/recipe-schema";
 import type { RecipeFiles, Tools } from "@repo/recipes";
-import { fileFields, RECIPE_NAMES, RECIPES } from "@repo/contract/asset/recipe-schema";
+import { ASSET_RECIPES, fileFields, RECIPES } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { exec, findTools, hasTools, runRecipe } from "@repo/recipes";
 import { GltfInputError, mergeClipsGlb, SkeletonMismatchError } from "@repo/recipes/gltf";
@@ -40,6 +40,7 @@ const INSTALL = {
   "gltf-transform": "gltf-transform on PATH (npm i -g @gltf-transform/cli)",
   ktx: "KTX-Software's toktx on PATH (github.com/KhronosGroup/KTX-Software/releases)",
   vg: "the vg CLI",
+  "agent-browser": "agent-browser (`vg playtest` installs it)",
 } as const satisfies Record<RecipeTool, string>;
 
 const REMOTE = /^https?:\/\//iu;
@@ -245,7 +246,7 @@ const mergeHere = async (argv: string[], out: string) => {
 
 type Client = ReturnType<typeof createClient>;
 
-const SUBMIT: Record<RecipeName, (client: Client, input: JsonObject) => Promise<Job>> = {
+const SUBMIT: Record<AssetRecipe, (client: Client, input: JsonObject) => Promise<Job>> = {
   "add-animations": async (client, input) =>
     await client.asset.addAnimations(RECIPES["add-animations"].input.parse(input)),
   "audio-master": async (client, input) =>
@@ -269,7 +270,7 @@ const SUBMIT: Record<RecipeName, (client: Client, input: JsonObject) => Promise<
     await client.asset.videoToSheet(RECIPES["video-to-sheet"].input.parse(input)),
 };
 
-const runInCloud = async (name: RecipeName, argv: string[], out: string) => {
+const runInCloud = async (name: AssetRecipe, argv: string[], out: string) => {
   const client = createClient();
   const schema = RECIPES[name].input;
 
@@ -308,7 +309,7 @@ const placeOutputs = (outputs: { name: string; path: string }[], target: string)
   only.path = target;
 };
 
-const recipeCommand = (name: RecipeName) => {
+const recipeCommand = (name: AssetRecipe) => {
   const fields = RECIPES[name].input.shape;
 
   const args = {
@@ -397,12 +398,12 @@ const statusCommand = defineCommand({
   },
 });
 
-const CUSTOM_COMMANDS: ReadonlySet<RecipeName> = new Set(["render-model", "tool"]);
+const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-model", "tool"]);
 
 /** One `vg asset <recipe>` per hosted recipe, plus `vg asset status`. */
 export const recipeCommands = {
   ...Object.fromEntries(
-    RECIPE_NAMES.filter((name) => !CUSTOM_COMMANDS.has(name)).map((name) => [
+    ASSET_RECIPES.filter((name) => !CUSTOM_COMMANDS.has(name)).map((name) => [
       name,
       recipeCommand(name),
     ]),

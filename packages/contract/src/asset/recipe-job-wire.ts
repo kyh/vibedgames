@@ -17,6 +17,8 @@ export const recipeJobFile = z.object({
 
 /** The body of `POST /jobs/{id}/start` on the media Worker. */
 export const recipeJobStart = z.object({
+  /** For a hosted playtest: where its decisions go, and the playtest token the job adds to each. */
+  decide: z.object({ token: z.string().min(1), url: z.url() }).optional(),
   files: z.array(recipeJobFile).max(64),
   params: z.record(z.string(), z.json()),
   recipe: z.string(),

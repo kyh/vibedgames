@@ -1,3 +1,5 @@
+export { ContainerProxy } from "@cloudflare/containers";
+
 export { BlenderJob } from "./blender-job.ts";
 
 export { BrowserJob } from "./browser-job.ts";

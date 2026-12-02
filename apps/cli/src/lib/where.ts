@@ -10,9 +10,24 @@ export const whereArg = {
   where: { default: "auto", description: WHERE_HELP, type: "string" },
 } as const;
 
+/** Takes `--name value` or `--name=value` out of raw arguments: the rest, and the value if it was there. */
+export const takeFlag = (argv: readonly string[], name: string) => {
+  const at = argv.findIndex((arg) => arg === name || arg.startsWith(`${name}=`));
+
+  if (at === -1) {
+    return { rest: argv, value: undefined };
+  }
+
+  const arg = argv[at] ?? "";
+  const inline = arg.startsWith(`${name}=`);
+  const value = inline ? arg.slice(name.length + 1) : argv[at + 1];
+
+  return { rest: argv.filter((_, i) => i !== at && (inline || i !== at + 1)), value };
+};
+
 /** Reads `--where`, or calls `fail` with the fix. */
 export const parseWhere = (value: string | undefined, fail: (message: string) => never) =>
-  WHERE.find((option) => option === value) ?? fail("--where is auto, local or cloud.");
+  WHERE.find((option) => option === (value ?? "auto")) ?? fail("--where is auto, local or cloud.");
 
 /**
  * Picks the side a step runs on. `canRunHere` is whether this machine has what the step
