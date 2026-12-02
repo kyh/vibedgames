@@ -20,8 +20,8 @@ All are Y-up / -Z-forward (Three.js canonical). No coordinate-basis abstraction 
 ## How they fit together
 
 ```ts
-import { CharacterController } from "./modules/character-movement";
-import { KinematicResolver } from "./modules/kinematic-resolver";
+import { CharacterController } from "./modules/character-movement.ts";
+import { KinematicResolver } from "./modules/kinematic-resolver.ts";
 
 const resolver = new KinematicResolver(world, RAPIER); // world + rapier are yours, already initialized
 const actor = resolver.createActor({
@@ -44,7 +44,7 @@ const state = controller.commit(intent, resolver.getResult(actor) ?? undefined);
 
 Without physics, skip the resolver and `controller.commit(controller.plan({ ... }))` — the controller integrates gravity and jumps ballistically on its own.
 
-Rapier is never imported here; you pass the initialized module and world in (see `references/physics.md`). In a Vite project `three` resolves from npm; imports are extensionless by design.
+Rapier is never imported here; you pass the initialized module and world in (see `references/physics.md`). Relative imports carry their `.ts` extension, as the `vg new` templates do.
 
 ## When you DON'T need these
 
