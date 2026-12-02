@@ -190,6 +190,8 @@ describe("mcp endpoint", () => {
       [
         "credits",
         "deploy",
+        "deployments",
+        "deployments_delete",
         "games_list",
         "games_delete",
         "fork",
@@ -197,6 +199,7 @@ describe("mcp endpoint", () => {
         "generate_docs",
         "generate_models",
         "generate_pricing",
+        "generate",
         "generate_run",
         "generate_schema",
         "generate_status",
