@@ -6,6 +6,7 @@ import { aboutDoc } from "#/content/about.ts";
 import { contactDoc } from "#/content/contact.ts";
 import { docsDoc } from "#/content/docs.ts";
 import { homeDoc } from "#/content/home.ts";
+import { installCliDoc, installIndexDoc, installMcpDoc } from "#/content/install.ts";
 import { llmsTxt } from "#/content/llms.ts";
 import { notFoundMarkdown } from "#/content/not-found.ts";
 import { privacyDoc } from "#/content/privacy.ts";
@@ -14,7 +15,17 @@ import { termsDoc } from "#/content/terms.ts";
 import { docToMarkdown, docToText, headingId } from "#/lib/doc.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
-const docs: Doc[] = [homeDoc, aboutDoc, contactDoc, privacyDoc, termsDoc, docsDoc];
+const docs: Doc[] = [
+  homeDoc,
+  aboutDoc,
+  contactDoc,
+  privacyDoc,
+  termsDoc,
+  docsDoc,
+  installIndexDoc,
+  installCliDoc,
+  installMcpDoc,
+];
 
 describe("every prose page", () => {
   for (const doc of docs) {

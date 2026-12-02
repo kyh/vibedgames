@@ -41,6 +41,7 @@ Then work from the skills. Common entry points: \`vg new <slug>\` to scaffold, \
 ## Start here
 
 - [Install guide](${url}/install): the one command that installs the skills and the CLI, and what to do when a global npm install is not permitted.
+- [Connect over MCP](${url}/install/mcp): adding the MCP server to Claude Code, claude.ai, ChatGPT, Cursor and other clients.
 - [Developer docs](${url}/docs): the full \`vg\` command surface, the HTTP API, authentication, and the npm packages a game imports.
 - [OpenAPI document](${url}/openapi.json): every API operation at \`${url}/api/v1\`, with input, response and error schemas and the credentials each one needs.
 - [MCP server](${url}/mcp): the platform as MCP tools (Streamable HTTP) — account, credits, games, deploying from inline files, media generation and the game-studio skills. Connecting and reading the skills need no account; a tool that acts on an account answers 401 until the client signs in with OAuth (connectors register themselves and get a token for \`/mcp\`) or sends an API key as \`Authorization: Bearer vg_…\`.

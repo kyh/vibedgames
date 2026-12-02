@@ -528,7 +528,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     if (!opts.autoDeploy && !approvalPending(bb, state.lastApproval)) {
       reporter.warn(
-        `Build ready but NOT deployed — approval required. Run \`pnpm approve ${state.slug}\` (or press A in the dashboard) to publish it.`,
+        `Build ready but NOT deployed — approval required. Run \`pnpm approve-game ${state.slug}\` (or press A in the dashboard) to publish it.`,
       );
       appendJournal(bb, "ship: build ready, awaiting human approval (not deployed).");
       const buildHead = headCommit(opts.workspace);
@@ -537,7 +537,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
         approvalNudgedHead = buildHead;
         notifyOperator(
           "factory: approval needed",
-          `${state.slug}: build ready to deploy — run \`pnpm approve ${state.slug}\``,
+          `${state.slug}: build ready to deploy — run \`pnpm approve-game ${state.slug}\``,
         );
       }
 

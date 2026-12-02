@@ -157,7 +157,7 @@ const startCommand = defineCommand({
     "auto-deploy": {
       default: false,
       description:
-        "Deploy automatically without per-release approval. Default is OFF: nothing goes live until you approve (pnpm approve <slug> or the A key).",
+        "Deploy automatically without per-release approval. Default is OFF: nothing goes live until you approve (pnpm approve-game <slug> or the A key).",
       type: "boolean",
     },
     "checkpoint-wait": {
@@ -388,7 +388,7 @@ const statusCommand = defineCommand({
         state.deployUrl !== null && state.deployUrl !== ""
           ? `Live:       ${state.deployUrl}`
           : `Live:       —`,
-        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : "none (run `pnpm approve <slug>` to publish)"}`,
+        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : "none (run `pnpm approve-game <slug>` to publish)"}`,
         `Spend:      ~$${state.totalCostUsd.toFixed(2)}`,
         `Updated:    ${state.updatedAt}`,
         `Game dir:   ${bb.root}`,

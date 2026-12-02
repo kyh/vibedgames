@@ -17,7 +17,7 @@ import {
 } from "three";
 import type { Camera, IUniform, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
-import { clamp01 } from "./math";
+import { clamp01 } from "./math.ts";
 
 /** Beat boundaries of one signature effect, as fractions of its life (0..1, ascending). */
 export interface EffectBeats {
