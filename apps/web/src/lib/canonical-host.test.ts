@@ -29,7 +29,7 @@ describe("canonicalLocation", () => {
   test("keeps the API, /mcp and discovery on the apex", () => {
     for (const path of [
       "/api",
-      "/api/v1/deploy/list",
+      "/api/v1/games/list",
       "/api/orpc/auth/me",
       "/api/auth/oauth2/token",
       "/api/stripe/webhook",

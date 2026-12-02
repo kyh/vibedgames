@@ -195,7 +195,7 @@ const task = z.object({
 const startTask = async () => {
   const body = await rpc("tools/call", {
     arguments: { endpoint_id: "fal-ai/flux/dev", input: { prompt: "a cat" } },
-    name: "generate",
+    name: "generate_run",
   });
 
   return task.parse(body).result.taskId;
@@ -242,7 +242,7 @@ describe("mcp tasks", () => {
   test("names the generation's endpoint_id and request_id beside the taskId", async () => {
     const body = await rpc("tools/call", {
       arguments: { endpoint_id: "fal-ai/flux/dev", input: { prompt: "a cat" } },
-      name: "generate",
+      name: "generate_run",
     });
 
     const { result } = task.parse(body);
@@ -264,7 +264,7 @@ describe("mcp tasks", () => {
       "tools/call",
       {
         arguments: { endpoint_id: "fal-ai/flux/dev", input: { prompt: "a cat" }, wait_seconds: 0 },
-        name: "generate",
+        name: "generate_run",
       },
       { capabilities: { extensions: {} } },
     );

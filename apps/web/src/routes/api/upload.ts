@@ -1,4 +1,4 @@
-import { MAX_FORWARD_UPLOAD_BYTES, MAX_UPLOAD_BODY } from "@repo/contract/deploy/deploy-schema";
+import { MAX_FORWARD_UPLOAD_BYTES, MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 import { verifyUploadUrl } from "@repo/service/storage/signed-urls";
 import { createFileRoute } from "@tanstack/react-router";
 

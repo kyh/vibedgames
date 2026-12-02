@@ -234,7 +234,7 @@ const main = async () => {
   });
 
   await step("the seeded token lists deployments, as vg does", async () => {
-    await cli.deploy.list();
+    await cli.games.list();
   });
 
   await step("/mcp lists the deploy tool with no credential", async () => {

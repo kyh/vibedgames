@@ -28,7 +28,7 @@ export const makeORPCClient = createIsomorphicFn()
 
 /**
  * Typesafe query/mutation option builders for TanStack Query — e.g.
- * `useQuery(orpc.deploy.list.queryOptions())`.
+ * `useQuery(orpc.games.list.queryOptions())`.
  *
  * Provided through React context rather than init's module export: the
  * server-side client is per-request (Cloudflare bindings), so the utils

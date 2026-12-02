@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { contentTypeForPath } from "@repo/contract/deploy/content-types";
+import { contentTypeForPath } from "@repo/contract/games/content-types";
 
 export interface ManifestFile {
   /** forward-slash relative path, e.g. "assets/sprite.png" */

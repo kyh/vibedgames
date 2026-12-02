@@ -22,8 +22,7 @@ import type { AnyProcedure } from "@orpc/server";
 import { call, DecoratedProcedure, ORPCError, os } from "@orpc/server";
 import { z } from "zod";
 
-import { browseGames } from "#/lib/mcp-gallery.ts";
-import { browseInput, browseOutput, GALLERY_URI } from "#/lib/mcp-gallery-schema.ts";
+import { GALLERY_URI } from "#/lib/mcp-gallery-schema.ts";
 
 export { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 
@@ -81,14 +80,14 @@ const runModel = async (context: McpContext, endpoint: string, body: ModelInput,
     { context },
   );
 
-const generateTools = {
-  generate: generateTool
+const runTool = (name: string) =>
+  generateTool
     .meta(
       titledTool({
         annotations: external,
         description:
           "Runs a model to make a game asset (image, video, audio clip, 3D model or text) for a game the user is building, billed against your credits; do not call it for a request that has nothing to do with a game. Pass the endpoint id and the model's input (see generate_schema). Waits up to `wait_seconds` for the result; a job still running by then returns its `request_id` and status, to follow with generate_status. Needs a positive credit balance (403 `insufficient_credits`) and a priced model (400 `unknown_endpoint`).",
-        name: "generate",
+        name,
         title: "Generate game media",
       }),
     )
@@ -96,7 +95,10 @@ const generateTools = {
     .handler(
       async ({ context, input }) =>
         await runModel(context, input.endpoint_id, input.input, input.wait_seconds),
-    ),
+    );
+
+const generateTools = {
+  generate_run: runTool("generate_run"),
 
   generate_docs: asTool(appRouter.generate.docs, {
     annotations: { ...readOnly, openWorldHint: true },
@@ -150,6 +152,7 @@ const waitFor = (context: McpContext, wait: number) => (context.taskMode === tru
 
 /** The tools that queue a generation, which a client with the tasks extension gets back as a task. */
 export const TASK_TOOLS: ReadonlySet<string> = new Set([
+  "generate_run",
   "generate",
   "generate_animate_3d",
   "generate_3d",
@@ -321,6 +324,55 @@ const mediaTools = {
     ),
 };
 
+const deleteAnnotations = {
+  destructiveHint: true,
+  idempotentHint: true,
+  openWorldHint: false,
+  readOnlyHint: false,
+} as const;
+
+// WARNING: old tool names the ChatGPT app in review snapshotted; keep byte-identical. Remove this block and "generate" in TASK_TOOLS once OpenAI approves a version listing generate_run, games_list and games_delete.
+const legacyTools = {
+  deployments: asTool(appRouter.games.list, {
+    annotations: readOnly,
+    name: "deployments",
+    title: "Your games",
+  }),
+  deployments_delete: tool
+    .meta(requiresScope("games:write"))
+    .meta(
+      titledTool({
+        annotations: deleteAnnotations,
+        description: "Permanently deletes one of the caller's games and all of its deployed files.",
+        name: "deployments_delete",
+        title: "Delete a game",
+      }),
+    )
+    .input(
+      z.object({
+        gameId: z
+          .string()
+          .describe(
+            "The id of one of your games: a game's `id` in the deployments list, or the `gameId` deploy returned",
+          ),
+      }),
+    )
+    .output(z.object({ success: z.literal(true) }))
+    .handler(async ({ context, input }) => {
+      const { games } = await call(appRouter.games.list, undefined, { context });
+      const game = games.find(({ id }) => id === input.gameId);
+
+      if (!game) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `You have no game with id "${input.gameId}".`,
+        });
+      }
+
+      return await call(appRouter.games.delete, { slug: game.slug }, { context });
+    }),
+  generate: runTool("generate"),
+};
+
 export const tools = {
   credits: tool
     .meta(requiresScope("credits:read"))
@@ -339,27 +391,23 @@ export const tools = {
 
       return { balanceMicro, entries };
     }),
-  deploy: asTool(appRouter.deploy.upload, {
+  deploy: asTool(appRouter.games.deploy, {
     annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
     name: "deploy",
     title: "Deploy a game",
   }),
-  deployments: asTool(appRouter.deploy.list, {
+  games_list: asTool(appRouter.games.list, {
     annotations: readOnly,
-    name: "deployments",
+    name: "games_list",
     title: "Your games",
   }),
-  deployments_delete: asTool(appRouter.deploy.delete, {
-    annotations: {
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-      readOnlyHint: false,
-    },
-    name: "deployments_delete",
+  ...legacyTools,
+  games_delete: asTool(appRouter.games.delete, {
+    annotations: deleteAnnotations,
+    name: "games_delete",
     title: "Delete a game",
   }),
-  fork: asTool(appRouter.deploy.getSource, {
+  fork: asTool(appRouter.games.source, {
     annotations: readOnly,
     name: "fork",
     title: "Fork a game's source",
@@ -380,23 +428,15 @@ export const tools = {
     title: "Follow an asset recipe job",
   }),
   ...recipeTools,
-  games_browse: tool
-    .meta(
-      titledTool({
-        _meta: {
-          ui: { resourceUri: GALLERY_URI, visibility: ["model", "app"] },
-          "ui/resourceUri": GALLERY_URI,
-        },
-        annotations: readOnly,
-        description:
-          "Browses the games on vibedgames, as the site's gallery shows them: each with its description, tags (`3d`, `camera` for webcam control, `multiplayer`), cover image and the URL it plays at. `query` matches words in a name, description or tag; `tag` keeps only games with it. Hosts with MCP Apps render it as a gallery to play from.",
-        name: "games_browse",
-        title: "Browse games",
-      }),
-    )
-    .input(browseInput)
-    .output(browseOutput)
-    .handler(({ input }) => browseGames(input)),
+  games_browse: asTool(appRouter.games.browse, {
+    _meta: {
+      ui: { resourceUri: GALLERY_URI, visibility: ["model", "app"] },
+      "ui/resourceUri": GALLERY_URI,
+    },
+    annotations: readOnly,
+    name: "games_browse",
+    title: "Browse games",
+  }),
   ...generateTools,
   ...mediaTools,
   skills: tool

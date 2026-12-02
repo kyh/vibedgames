@@ -20,7 +20,8 @@ import {
 import type { InstallReport } from "../lib/skills-install.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
-const description = "Install/update vibedgames skills and the vg CLI";
+const description =
+  "Install or update the vibedgames skills (this project, or --global) and the vg CLI.";
 
 const initArgs = {
   agent: {

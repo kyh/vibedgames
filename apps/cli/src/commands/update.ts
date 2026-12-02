@@ -77,7 +77,7 @@ export const updateCommand = defineCommand({
   args: updateArgs,
   meta: {
     description:
-      "Update the vg CLI, vibedgames skills and, if installed, the factory to latest (runs automatically once a day; turn that off with `vg config set update.auto false`)",
+      "Update the vg CLI, skills and factory to latest (runs daily; `vg config set update.auto false` stops that).",
     name: "update",
   },
   run: async ({ args, rawArgs }) => {
