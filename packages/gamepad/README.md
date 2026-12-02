@@ -101,6 +101,38 @@ Phaser). Pass `visible: "coarse"` to either adapter to pre-show fixed buttons
 on touch-capable devices instead of waiting for the first touch — an invisible
 button is undiscoverable.
 
+### Aim buttons (twin-stick, drag-to-aim abilities)
+
+Add `aim: true` (or `{ radius, deadZone }`) to a fixed button and the finger
+that presses it drags out a direction from where it landed. Read the live drag
+with `getAim(id)` each frame, and the frame the finger lifts with
+`releasedAim(id)`. A release inside the dead zone is a tap, your cue to
+auto-aim or quick-cast.
+
+```ts
+const pad = attachVirtualGamepad(this, {
+  buttons: [
+    {
+      id: "fire",
+      aim: { radius: 70, deadZone: 12 },
+      position: ({ width, height }) => ({ x: width - 80, y: height - 80 }),
+      radius: 50,
+    },
+  ],
+});
+
+// update()
+const fire = pad.getAim("fire"); // { active, dx, dy, angle, magnitude, inDeadZone, … }
+if (fire.active && !fire.inDeadZone) this.shoot(fire.angle);
+
+const cast = pad.releasedAim("fire"); // non-null only on the lift frame
+if (cast?.inDeadZone) this.autoAimShot();
+```
+
+The built-in renderers draw a drag ring and knob over a held aim button;
+`getButtonLayout()` exposes the same drag (`aim: { radius, dx, dy, active }`)
+for custom renderers.
+
 ### Grid movement
 
 For tile-based games, snap the stick to a direction:
