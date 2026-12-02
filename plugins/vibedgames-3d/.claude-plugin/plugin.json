@@ -1,0 +1,14 @@
+{
+  "name": "vibedgames-3d",
+  "description": "3D browser games for your coding agent: Three.js scenes, action combat, rigged props from a reference image, generated 3D characters and iOS builds.",
+  "version": "2.3.0",
+  "author": {
+    "name": "vibedgames",
+    "url": "https://www.vibedgames.com"
+  },
+  "homepage": "https://www.vibedgames.com",
+  "repository": "https://github.com/kyh/vibedgames",
+  "license": "MIT",
+  "privacyPolicyUrl": "https://www.vibedgames.com/privacy",
+  "keywords": ["game-development", "threejs", "3d", "webgl", "browser-games"]
+}
