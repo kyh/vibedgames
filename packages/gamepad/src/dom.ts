@@ -180,6 +180,7 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
         }
 
         const drag = b.aim?.active === true ? b.aim : null;
+
         const reach = drag
           ? Math.min(1, drag.radius / Math.max(1, Math.hypot(drag.dx, drag.dy)))
           : 0;

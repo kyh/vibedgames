@@ -1,5 +1,6 @@
 import type {
   AimState,
+  ButtonLayout,
   ButtonOptions,
   Dir8,
   Inset,
@@ -17,6 +18,18 @@ type ResolvedStick = Required<Pick<StickOptions, "radius" | "deadZone" | "knobRa
 const DEFAULT_STICK: ResolvedStick = { deadZone: 8, knobRadius: 26, radius: 64 };
 const DEFAULT_BUTTON_RADIUS = 44;
 const DEFAULT_AIM = { deadZone: 14, radius: 72 };
+
+const resolveAim = (aim: ButtonOptions["aim"]) => {
+  if (aim === undefined || aim === false) {
+    return null;
+  }
+
+  if (aim === true) {
+    return { ...DEFAULT_AIM };
+  }
+
+  return { ...DEFAULT_AIM, ...aim };
+};
 
 const IDLE_AIM: AimState = {
   active: false,
@@ -104,10 +117,7 @@ export class VirtualGamepad {
       id: b.id,
       label: b.label,
       position: b.position,
-      aim:
-        b.aim === undefined || b.aim === false || !b.position
-          ? null
-          : { ...DEFAULT_AIM, ...(b.aim === true ? {} : b.aim) },
+      aim: b.position ? resolveAim(b.aim) : null,
       radius: b.radius ?? DEFAULT_BUTTON_RADIUS,
       rest: !b.position,
     }));
@@ -371,17 +381,7 @@ export class VirtualGamepad {
 
       const touch = this.aims.get(b.id);
 
-      return {
-        ...(b.aim
-          ? {
-              aim: {
-                active: touch !== undefined,
-                dx: touch ? touch.curX - touch.originX : 0,
-                dy: touch ? touch.curY - touch.originY : 0,
-                radius: b.aim.radius,
-              },
-            }
-          : {}),
+      const layout: ButtonLayout = {
         id: b.id,
         label: b.label,
         pressed: this.isButtonDown(b.id),
@@ -390,6 +390,17 @@ export class VirtualGamepad {
         x: c.x,
         y: c.y,
       };
+
+      if (b.aim) {
+        layout.aim = {
+          active: touch !== undefined,
+          dx: touch ? touch.curX - touch.originX : 0,
+          dy: touch ? touch.curY - touch.originY : 0,
+          radius: b.aim.radius,
+        };
+      }
+
+      return layout;
     });
   }
 
@@ -405,8 +416,6 @@ export class VirtualGamepad {
     this.binding.set(pointerId, { id: buttonId, kind: "button" });
     const b = this.buttons.find((btn) => btn.id === buttonId);
 
-    // The drag counts from where the finger landed, so a press near the
-    // button's rim is still a tap until the finger actually moves.
     if (b?.aim && at && !this.aims.has(buttonId)) {
       this.aims.set(buttonId, { curX: at.x, curY: at.y, originX: at.x, originY: at.y, pointerId });
     }

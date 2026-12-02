@@ -182,7 +182,6 @@ export class HudScene extends Scene {
     id: string;
     box: Phaser.GameObjects.Rectangle;
     cost: Phaser.GameObjects.Text;
-    /** Armory rows: owned tiers as pips. */
     pips: Phaser.GameObjects.Text | null;
   }[] = [];
   private shopOpen = false;
@@ -233,7 +232,6 @@ export class HudScene extends Scene {
   private dashLabel!: Phaser.GameObjects.Text;
   private dashCircle!: Phaser.GameObjects.Arc;
   private dashCdCircle!: Phaser.GameObjects.Arc;
-  /** Touch: the big fire button and the pad overlay (stick + aim knobs). */
   private fireCircle: Phaser.GameObjects.Arc | null = null;
   private fireGlyph: Phaser.GameObjects.Text | null = null;
   private padGfx: Phaser.GameObjects.Graphics | null = null;
@@ -265,12 +263,14 @@ export class HudScene extends Scene {
     this.mapNextRedrawAt = 0;
     this.guidanceNextAt = 0;
     this.touchUi = touchDevice();
+    this.gs.touchLayout = this;
 
     this.scale.on(Scale.Events.RESIZE, this.layout, this);
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Scale.Events.RESIZE, this.layout, this);
       this.guide?.destroy();
       this.guide = null;
+      this.gs.touchLayout = null;
     });
 
     if (this.textures.exists("vignette")) {
@@ -498,6 +498,7 @@ export class HudScene extends Scene {
         .circle(0, 0, ARC_R, 0x1c_14_10, 0.8)
         .setStrokeStyle(2, 0x8a_73_50)
         .setVisible(false);
+
       const panel = this.add.image(0, 0, "ui-panel").setDisplaySize(62, 62);
 
       const box = this.add
@@ -573,21 +574,7 @@ export class HudScene extends Scene {
       .setStrokeStyle(2, 0x6a_b0_ff)
       .setVisible(false);
 
-    // On touch the virtual pad owns these buttons (drag to aim, lift to cast);
-    // the HUD only draws them, or one tap would cast twice.
-    if (!this.touchUi) {
-      this.dashCircle.setInteractive({ useHandCursor: true });
-      this.dashCircle.on("pointerdown", () => {
-        this.gs.dash();
-      });
-
-      for (const sl of this.slots) {
-        sl.circle.setInteractive({ useHandCursor: true });
-        sl.circle.on("pointerdown", () => {
-          this.gs.castSlot(sl.key, true);
-        });
-      }
-    } else {
+    if (this.touchUi) {
       this.fireCircle = this.add
         .circle(0, 0, 46, 0x1c_14_10, 0.72)
         .setStrokeStyle(3, 0xff_d3_6a)
@@ -603,7 +590,20 @@ export class HudScene extends Scene {
         .setOrigin(0.5)
         .setDepth(3);
       this.padGfx = this.add.graphics().setDepth(40_000);
+    } else {
+      this.dashCircle.setInteractive({ useHandCursor: true });
+      this.dashCircle.on("pointerdown", () => {
+        this.gs.dash();
+      });
+
+      for (const sl of this.slots) {
+        sl.circle.setInteractive({ useHandCursor: true });
+        sl.circle.on("pointerdown", () => {
+          this.gs.castSlot(sl.key, true);
+        });
+      }
     }
+
     this.dashPanel = this.add.image(0, 0, "ui-panel").setDisplaySize(54, 62);
     this.dashBox = this.add
       .rectangle(0, 0, 50, 58, 0x1c_14_10, 0.12)
@@ -788,7 +788,6 @@ export class HudScene extends Scene {
     return near || dash;
   }
 
-  /** Draw the floating stick and every held aim drag. */
   private drawPad() {
     const gfx = this.padGfx;
     const pad = this.gs.touchPad;
@@ -879,6 +878,7 @@ export class HudScene extends Scene {
     const W = this.scale.width;
     const H = this.scale.height;
     const panelW = 430;
+
     const rows = this.siege
       ? UPGRADES.map((u) => ({
           cost: u.costs[0] ?? 0,
@@ -888,6 +888,7 @@ export class HudScene extends Scene {
           name: u.name,
         }))
       : ITEMS;
+
     const panelH = 92 + rows.length * 46;
     this.shopPanelH = panelH;
     const bg = this.add.nineslice(0, 0, "ui-carved9", 0, panelW, panelH, 20, 20, 20, 20);
@@ -970,6 +971,7 @@ export class HudScene extends Scene {
         this.updateShopSelection();
         this.flashRow(row, this.buyRow(it.id) ? 0x2a_6f_3a : 0x6f_2a_2a);
       });
+
       const pips = this.siege
         ? this.add
             .text(panelW / 2 - 92, y, "", {
@@ -979,6 +981,7 @@ export class HudScene extends Scene {
             })
             .setOrigin(1, 0.5)
         : null;
+
       this.shopRows.push({ box: row, cost, id: it.id, pips });
       children.push(row, icon, name, desc, cost);
 
@@ -1622,8 +1625,6 @@ export class HudScene extends Scene {
     this.xpText?.setPosition(barX + this.barW / 2, bBot - 4).setFontSize(9);
 
     const touch = this.touchUi;
-    // Touch: the fire stick sits in the corner, abilities on an arc around it,
-    // dash just past the arc's low end — all inside one right-thumb cluster.
     const ax = W - (touch ? 74 : 40) - inset.right;
     const ay = H - (touch ? 74 : 40) - inset.bottom;
     const arcRadius = touch ? 124 : 112;
@@ -1711,7 +1712,6 @@ export class HudScene extends Scene {
       s.cd.setPosition(p.x, p.y + 29);
       s.cdText.setPosition(p.x, p.y);
       s.keyLabel.setPosition(p.x - (compact ? 17 : 26), p.y - (compact ? 26 : 27));
-      // Compact: far enough out that tapping + can't also press the pad button.
       s.plus.setPosition(p.x + (compact ? 25 : 22), p.y - (compact ? 29 : 28));
 
       for (const [j, pp] of s.pips.entries()) {
@@ -1890,6 +1890,7 @@ export class HudScene extends Scene {
         ? `KDA ${h.kills}/${h.deaths}/${h.assists}`
         : `KDA ${h.kills}/${h.deaths}/${h.assists}   ·   LAST HITS ${h.lastHits}`,
     );
+
     if (this.siege) {
       this.apText.setText(this.siegeHint(h, world));
 
@@ -1905,7 +1906,6 @@ export class HudScene extends Scene {
     );
   }
 
-  /** Siege nudge line: the boss buff while it lasts, else an Armory reminder. */
   private siegeHint(h: HeroState, world: World) {
     const me = this.gs.player;
     const might = me?.statuses.find((st) => st.kind === "might");
@@ -1970,7 +1970,7 @@ export class HudScene extends Scene {
       this.fitPortrait();
     }
 
-    const siege = this.siege;
+    const { siege } = this;
     this.lvlText.setText(`${h.level}`).setVisible(!siege);
     this.mpBar.setVisible(!siege);
     this.mpTrack?.setVisible(!siege);

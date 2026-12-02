@@ -37,7 +37,7 @@ import {
   untargetable,
 } from "./stats.ts";
 import { applyHeroLevel } from "./herokit.ts";
-import type { Projectile, ProjectileHit, Unit, World } from "./types.ts";
+import type { HeroState, Projectile, ProjectileHit, Unit, World } from "./types.ts";
 import { nextId, rand } from "./types.ts";
 
 export const isEnemy = (a: Unit, b: Unit) => {
@@ -128,6 +128,9 @@ const acquireForStructure = (w: World, u: Unit, range: number) => {
   return priorityHero ?? creep ?? hero;
 };
 
+const autoTargetable = (t: Unit) =>
+  targetable(t, { allowStructure: true }) && t.creep?.crystal === undefined;
+
 /** Nearest enemy a unit may auto-attack given its order + standard aggro. */
 export const acquireTarget = (w: World, u: Unit) => {
   const taunt = tauntTarget(u);
@@ -164,13 +167,9 @@ export const acquireTarget = (w: World, u: Unit) => {
       continue;
     }
 
-    if (!targetable(t, { allowStructure: true }) || t.creep?.crystal !== undefined) {
-      continue;
-    }
-
     const d2 = dist2(u, t);
 
-    if (d2 > range * range) {
+    if (d2 > range * range || !autoTargetable(t)) {
       continue;
     }
 
@@ -383,7 +382,6 @@ const awardCreepKill = (w: World, victim: Unit, killer: Unit | null) => {
   }
 };
 
-/** Pay every hero of `team` the same sum (crystals, the boss): the last hit wins for the team. */
 const payTeam = (w: World, team: Unit["team"], amount: number, at: Unit, source: string) => {
   for (const u of w.units.values()) {
     if (u.kind === "hero" && u.hero && u.team === team && u.neutral !== true) {
@@ -422,13 +420,7 @@ const refundUltimate = (u: Unit | null, ms: number) => {
   }
 };
 
-const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
-  const vh = victim.hero;
-
-  if (!vh) {
-    return;
-  }
-
+const heroBounty = (w: World, vh: HeroState, killer: Unit | null) => {
   const streak = vh.killStreak;
 
   const streakBonus =
@@ -438,12 +430,13 @@ const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
     w.mode === "siege"
       ? SIEGE.heroKillBounty
       : ECON.heroKillBaseBounty + ECON.heroKillPerLevel * vh.level;
-  let bounty = base + streakBonus;
 
-  if (streak >= 3 && killer) {
-    bounty += ECON.shutdownBonus;
-  }
+  const shutdown = streak >= 3 && killer ? ECON.shutdownBonus : 0;
 
+  return base + streakBonus + shutdown;
+};
+
+const killAssisters = (w: World, victim: Unit, vh: HeroState, killer: Unit | null) => {
   const assisters: Unit[] = [];
 
   for (const [id, t] of Object.entries(vh.recentDamageFrom)) {
@@ -457,6 +450,19 @@ const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
       assisters.push(h);
     }
   }
+
+  return assisters;
+};
+
+const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
+  const vh = victim.hero;
+
+  if (!vh) {
+    return;
+  }
+
+  const bounty = heroBounty(w, vh, killer);
+  const assisters = killAssisters(w, victim, vh, killer);
 
   if (w.mode === "siege") {
     refundUltimate(killer, SIEGE.ultKillRefundMs);
@@ -589,6 +595,7 @@ const handleDeath = (w: World, victim: Unit, killer: Unit | null) => {
         w.mode === "siege"
           ? Math.min(SIEGE.respawnCap, SIEGE.respawnBase + (SIEGE.respawnPerMin * w.gameTime) / 60)
           : respawnTime(h.level);
+
       h.respawnAt = w.now + wait * 1000;
     }
   } else if (victim.kind === "structure") {
@@ -672,6 +679,20 @@ const pushHitFx = (
   });
 };
 
+const noteAttacker = (w: World, attacker: Unit | null, victim: Unit) => {
+  if (!attacker) {
+    return;
+  }
+
+  if (victim.boss) {
+    victim.boss.provokedBy[attacker.id] = w.now;
+  }
+
+  if (victim.hero) {
+    victim.hero.recentDamageFrom[attacker.id] = w.now;
+  }
+};
+
 export const dealDamage = (
   w: World,
   attacker: Unit | null,
@@ -707,13 +728,7 @@ export const dealDamage = (
   const leftover = absorbShield(victim, final);
   victim.hp -= leftover;
 
-  if (attacker && victim.boss) {
-    victim.boss.provokedBy[attacker.id] = w.now;
-  }
-
-  if (attacker && victim.hero) {
-    victim.hero.recentDamageFrom[attacker.id] = w.now;
-  }
+  noteAttacker(w, attacker, victim);
 
   if (attacker && attacker.hero && opts.isAttack === true) {
     applyLifesteal(attacker, leftover, opts);
@@ -752,8 +767,6 @@ const applySplash = (w: World, u: Unit, target: Unit, dmg: number) => {
   }
 };
 
-/** The hostile units an aimed attack may strike: enemies (crystals and camps
- *  included) that can be targeted, structures only while they are attackable. */
 const aimedVictim = (owner: Unit | null, team: Unit["team"], v: Unit) => {
   if (!v.alive || (owner !== null && v.id === owner.id)) {
     return false;
@@ -828,7 +841,6 @@ const swingTargets = (w: World, u: Unit, dx: number, dy: number, reach: number) 
       diff = Math.PI * 2 - diff;
     }
 
-    // Wide bodies (towers, the Guardian) count if any of them is in the arc.
     const slack = d > 1 ? Math.asin(Math.min(1, v.radius / d)) : Math.PI;
 
     if (edge <= 0 || diff <= SWING_HALF_ARC + slack) {
@@ -859,6 +871,7 @@ const resolveAimed = (w: World, u: Unit, dx: number, dy: number) => {
     const windfoot = u.statuses.some((s) => s.kind === "speed" && s.id === "stormcaller:E:ms");
     const x = u.x + dx * 18;
     const y = u.y - BODY_LIFT + dy * 18;
+
     const p: Projectile = {
       aimed: { dirX: dx, dirY: dy, hitR: SHOT_RADIUS, left },
       damage: dmg,
@@ -876,6 +889,7 @@ const resolveAimed = (w: World, u: Unit, dx: number, dy: number) => {
       x,
       y,
     };
+
     w.projectiles.set(p.id, p);
 
     return;
@@ -907,7 +921,6 @@ const resolveAimed = (w: World, u: Unit, dx: number, dy: number) => {
   }
 };
 
-/** First body an aimed shot's segment this step passes through, and where. */
 const aimedHit = (w: World, p: Projectile, x2: number, y2: number, hitR: number) => {
   const owner = w.units.get(p.ownerId) ?? null;
   const sx = x2 - p.x;
@@ -1212,7 +1225,6 @@ export const updateStructureGating = (w: World) => {
     } else if (st.tier === "ancient") {
       const base1 = aliveStruct(`${prefix}-base-1`);
       const base2 = aliveStruct(`${prefix}-base-2`);
-      // Siege: one broken lane opens the gate — the Guardian stands in the way, not a second lane.
       st.attackable = w.mode === "siege" ? !base1 || !base2 : !base1 && !base2;
     }
   }

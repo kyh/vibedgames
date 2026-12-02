@@ -565,6 +565,7 @@ const tickNeutrals = (w: World) => {
         camp.kind === "roshan" && w.mode === "siege"
           ? SIEGE.bossRespawnSec
           : CAMP_RESPAWN_SEC[camp.kind];
+
       w.campRespawnAt[camp.id] = w.gameTime + wait;
     } else if (w.gameTime >= due) {
       spawnCamp(w, camp);
@@ -679,6 +680,22 @@ const acquireNearbyEnemy = (w: World, u: Unit, radius: number) => {
   return best;
 };
 
+const creepTarget = (w: World, u: Unit) => {
+  if (u.neutral !== true) {
+    return acquireNearbyEnemy(w, u, CREEP_AGGRO);
+  }
+
+  const home = { x: u.homeX ?? u.x, y: u.homeY ?? u.y };
+
+  if (dist(u, home) > 360) {
+    return null;
+  }
+
+  const acq = acquireNearbyEnemy(w, u, 420);
+
+  return acq && dist(acq, home) < 540 ? acq : null;
+};
+
 const pickCombatTarget = (w: World, u: Unit) => {
   const taunt = tauntTarget(u);
 
@@ -690,7 +707,6 @@ const pickCombatTarget = (w: World, u: Unit) => {
     }
   }
 
-  // People aim their own attacks: a hero never swings at what it walks past.
   if (u.hero && !u.hero.isBot) {
     return null;
   }
@@ -710,25 +726,7 @@ const pickCombatTarget = (w: World, u: Unit) => {
   }
 
   if (u.kind === "creep") {
-    if (u.neutral === true) {
-      const home = { x: u.homeX ?? u.x, y: u.homeY ?? u.y };
-
-      if (dist(u, home) > 360) {
-        return null;
-      }
-
-      const acq = acquireNearbyEnemy(w, u, 420);
-
-      return acq && dist(acq, home) < 540 ? acq : null;
-    }
-
-    const acq = acquireNearbyEnemy(w, u, CREEP_AGGRO);
-
-    if (acq) {
-      return acq;
-    }
-
-    return null;
+    return creepTarget(w, u);
   }
 
   if (u.order.type === "hold" || u.order.type === "attackMove" || u.order.type === "idle") {
@@ -934,8 +932,6 @@ export const stepBody = (w: World, u: Unit, dt: number) => {
   return null;
 };
 
-/** Where a bot's shot should go to meet `t`: lead a moving target, with a
- *  little scatter so bots can be dodged. */
 const botAim = (w: World, u: Unit, t: Unit) => {
   const d = dist(u, t);
   const flight = u.projectileSpeed > 0 ? d / Math.max(950, u.projectileSpeed * 1.25) : 0;
@@ -948,8 +944,6 @@ const botAim = (w: World, u: Unit, t: Unit) => {
   return { x: Math.cos(ang), y: Math.sin(ang) };
 };
 
-/** A hero's trigger: taunts force it, bots aim at their target, people fire
- *  where they aim while the trigger is held. */
 const heroTrigger = (w: World, u: Unit, target: Unit | null) => {
   const h = u.hero;
 
@@ -959,7 +953,8 @@ const heroTrigger = (w: World, u: Unit, target: Unit | null) => {
 
   const taunt = tauntTarget(u);
   const forced = taunt !== null && taunt !== "" ? w.units.get(taunt) : undefined;
-  const aimAt = forced?.alive === true ? forced : h.isBot ? target : null;
+  const botTarget = h.isBot ? target : null;
+  const aimAt = forced?.alive === true ? forced : botTarget;
 
   if (aimAt) {
     const aim = botAim(w, u, aimAt);

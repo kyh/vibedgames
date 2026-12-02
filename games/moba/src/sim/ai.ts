@@ -38,9 +38,6 @@ const ARMORY_PRIORITY = new Map<string, UpgradeId[]>([
   ["brewkeeper", ["vitality", "arcana", "bulwark", "boots", "firepower"]],
 ]);
 
-/** Spend at the Armory: keep buying along the hero's priority, the first
- *  three tiers of each before going deeper (saving up for a cheap tier
- *  rather than skipping it). */
 const tryArmory = (w: World, u: Unit) => {
   const h = u.hero;
 
@@ -90,8 +87,6 @@ const siegeBoss = (w: World) => {
   return null;
 };
 
-/** The team takes Grimhorn when three or more of it stand healthy and no
- *  enemy hero is near the court. */
 const bossCall = (w: World, u: Unit) => {
   const boss = siegeBoss(w);
 
@@ -99,7 +94,6 @@ const bossCall = (w: World, u: Unit) => {
     return null;
   }
 
-  // Already on it: finish the job unless badly hurt.
   if (dist(u, boss) < 700) {
     return boss;
   }
@@ -112,7 +106,6 @@ const bossCall = (w: World, u: Unit) => {
     }
   }
 
-  // A full team call; contesting enemies are part of the fight, not a reason to skip it.
   return ready >= 3 ? boss : null;
 };
 
@@ -462,6 +455,50 @@ const tryShop = (w: World, u: Unit) => {
   }
 };
 
+const retreatHome = (w: World, u: Unit) => {
+  const home = BASES[u.team];
+  castKit(w, u, null);
+
+  if (dist(u, home.fountain) > home.fountainRadius * 0.6) {
+    issueOrder(w, u, { type: "fountain" });
+  } else {
+    issueOrder(w, u, { type: "hold" });
+  }
+};
+
+const shopAtBase = (w: World, u: Unit) => {
+  if (w.mode === "siege") {
+    tryArmory(w, u);
+  } else {
+    tryShop(w, u);
+  }
+};
+
+const takeBoss = (w: World, u: Unit, hpPct: number) => {
+  const boss = w.mode === "siege" && hpPct > 0.55 ? bossCall(w, u) : null;
+
+  if (!boss) {
+    return false;
+  }
+
+  issueOrder(w, u, { targetId: boss.id, type: "attackUnit" });
+  castKit(w, u, boss);
+
+  return true;
+};
+
+const shootCrystal = (w: World, u: Unit, enemyHero: Unit | null) => {
+  const crystal = w.mode === "siege" && !enemyHero ? nearestCrystal(w, u, 700) : null;
+
+  if (!crystal) {
+    return false;
+  }
+
+  issueOrder(w, u, { targetId: crystal.id, type: "attackUnit" });
+
+  return true;
+};
+
 const decide = (w: World, u: Unit) => {
   const h = u.hero;
 
@@ -473,14 +510,8 @@ const decide = (w: World, u: Unit) => {
 
   const home = BASES[u.team];
 
-  const siege = w.mode === "siege";
-
   if (dist(u, home.fountain) < home.shopRadius) {
-    if (siege) {
-      tryArmory(w, u);
-    } else {
-      tryShop(w, u);
-    }
+    shopAtBase(w, u);
   }
 
   if (w.gameTime > 360 || h.level >= 6) {
@@ -498,13 +529,7 @@ const decide = (w: World, u: Unit) => {
   }
 
   if (h.botRetreating) {
-    castKit(w, u, null);
-
-    if (dist(u, home.fountain) > home.fountainRadius * 0.6) {
-      issueOrder(w, u, { type: "fountain" });
-    } else {
-      issueOrder(w, u, { type: "hold" });
-    }
+    retreatHome(w, u);
 
     return;
   }
@@ -527,15 +552,8 @@ const decide = (w: World, u: Unit) => {
     }
   }
 
-  if (siege && hpPct > 0.55) {
-    const boss = bossCall(w, u);
-
-    if (boss) {
-      issueOrder(w, u, { targetId: boss.id, type: "attackUnit" });
-      castKit(w, u, boss);
-
-      return;
-    }
+  if (takeBoss(w, u, hpPct)) {
+    return;
   }
 
   const obj = laneObjective(w, u, h.botLane);
@@ -549,12 +567,7 @@ const decide = (w: World, u: Unit) => {
     return;
   }
 
-  // Lane is clear: shoot a crystal on the way if one is close.
-  const crystal = siege && !enemyHero ? nearestCrystal(w, u, 700) : null;
-
-  if (crystal) {
-    issueOrder(w, u, { targetId: crystal.id, type: "attackUnit" });
-
+  if (shootCrystal(w, u, enemyHero)) {
     return;
   }
 

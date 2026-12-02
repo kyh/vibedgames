@@ -1,15 +1,7 @@
-/**
- * Boss Siege bot matches, start to finish. Checks the mode's loop actually
- * happens with nobody at the keys: shots fly, crystals pay, the Armory sells,
- * Grimhorn and the Guardians telegraph, and a match ends in a sane time.
- *
- *   node tools/siege-smoke.mts            # 3 seeds
- *   node tools/siege-smoke.mts 8          # more seeds, prints a length spread
- */
 import { SIM_DT } from "../src/data/config.ts";
 import { HEROES } from "../src/data/heroes.ts";
 import { UPGRADES } from "../src/data/siege.ts";
-import type { World } from "../src/sim/types.ts";
+import type { FxEvent, Unit, World } from "../src/sim/types.ts";
 import { createWorld, spawnHero, step } from "../src/sim/world.ts";
 
 let pass = 0;
@@ -35,7 +27,6 @@ interface MatchStats {
   bossKills: number;
   slams: number;
   tiers: number[];
-  /** Gold each hero earned all match (spent + in hand). */
   earned: number[];
   kills: number;
   crashed: string;
@@ -44,11 +35,9 @@ interface MatchStats {
 
 const MAX_MIN = 30;
 
-const runMatch = (seed: number): MatchStats => {
+const seedMatch = (seed: number) => {
   const w: World = createWorld(seed, "siege");
   const ids = HEROES.map((h) => h.id);
-
-  // Mirror the line-ups on odd seeds so a side's win rate isn't just its picks.
   const flip = seed % 2 === 1;
 
   for (let i = 0; i < 4; i += 1) {
@@ -58,7 +47,72 @@ const runMatch = (seed: number): MatchStats => {
     spawnHero(w, flip ? a : b, "dire", `d${i}`, true, i);
   }
 
+  return w;
+};
+
+const FX_COUNTER = new Map<string, keyof MatchStats>([
+  ["kill", "kills"],
+  ["slam", "slams"],
+  ["swing", "swings"],
+  ["teamGold:boss", "bossKills"],
+  ["teamGold:crystal", "crystalPayouts"],
+]);
+
+const tallyFx = (stats: MatchStats, fx: FxEvent) => {
+  const key = FX_COUNTER.get(fx.t === "teamGold" ? `teamGold:${fx.source}` : fx.t);
+
+  if (key === "kills" || key === "slams" || key === "swings") {
+    stats[key] += 1;
+  } else if (key === "bossKills" || key === "crystalPayouts") {
+    stats[key] += 1;
+  }
+};
+
+const tallyHero = (stats: MatchStats, u: Unit) => {
+  const h = u.hero;
+
+  if (u.kind !== "hero" || !h) {
+    return;
+  }
+
+  stats.tiers.push(UPGRADES.reduce((a, up) => a + h.upgrades[up.id], 0));
+
+  const spent = UPGRADES.reduce(
+    (a, up) => a + up.costs.slice(0, h.upgrades[up.id]).reduce((x, y) => x + y, 0),
+    0,
+  );
+
+  stats.earned.push(Math.round(spent + h.gold));
+
+  if (!Number.isFinite(u.x) || !Number.isFinite(u.y) || !Number.isFinite(u.hp)) {
+    stats.nan = true;
+  }
+};
+
+const playOut = (w: World, stats: MatchStats) => {
   const seenProj = new Set<string>();
+
+  for (let n = 0; n < MAX_MIN * 60 * 30 && w.phase !== "ended"; n += 1) {
+    step(w, SIM_DT);
+
+    for (const fx of w.fx) {
+      tallyFx(stats, fx);
+    }
+
+    w.fx.length = 0;
+
+    for (const p of w.projectiles.values()) {
+      if (p.aimed && !seenProj.has(p.id)) {
+        seenProj.add(p.id);
+        stats.shots += 1;
+      }
+    }
+  }
+};
+
+const runMatch = (seed: number) => {
+  const w = seedMatch(seed);
+
   const stats: MatchStats = {
     bossKills: 0,
     crashed: "",
@@ -76,52 +130,13 @@ const runMatch = (seed: number): MatchStats => {
   };
 
   try {
-    for (let n = 0; n < MAX_MIN * 60 * 30 && w.phase !== "ended"; n += 1) {
-      step(w, SIM_DT);
-
-      for (const fx of w.fx) {
-        if (fx.t === "swing") {
-          stats.swings += 1;
-        } else if (fx.t === "slam") {
-          stats.slams += 1;
-        } else if (fx.t === "kill") {
-          stats.kills += 1;
-        } else if (fx.t === "teamGold") {
-          if (fx.source === "crystal") {
-            stats.crystalPayouts += 1;
-          } else if (fx.source === "boss") {
-            stats.bossKills += 1;
-          }
-        }
-      }
-
-      w.fx.length = 0;
-
-      for (const p of w.projectiles.values()) {
-        if (p.aimed && !seenProj.has(p.id)) {
-          seenProj.add(p.id);
-          stats.shots += 1;
-        }
-      }
-    }
+    playOut(w, stats);
   } catch (error) {
     stats.crashed = error instanceof Error ? (error.stack ?? error.message) : String(error);
   }
 
   for (const u of w.units.values()) {
-    if (u.kind === "hero" && u.hero) {
-      const h = u.hero;
-      stats.tiers.push(UPGRADES.reduce((a, up) => a + h.upgrades[up.id], 0));
-      const spent = UPGRADES.reduce(
-        (a, up) => a + up.costs.slice(0, h.upgrades[up.id]).reduce((x, y) => x + y, 0),
-        0,
-      );
-      stats.earned.push(Math.round(spent + h.gold));
-
-      if (!Number.isFinite(u.x) || !Number.isFinite(u.y) || !Number.isFinite(u.hp)) {
-        stats.nan = true;
-      }
-    }
+    tallyHero(stats, u);
   }
 
   stats.minutes = w.gameTime / 60;
@@ -153,7 +168,7 @@ for (let i = 0; i < seeds; i += 1) {
   );
 }
 
-const ended = all.filter((s) => s.winner !== "none").map((s) => s.minutes);
+const ended = all.flatMap((s) => (s.winner === "none" ? [] : [s.minutes]));
 
 if (ended.length > 0) {
   const avg = ended.reduce((a, b) => a + b, 0) / ended.length;

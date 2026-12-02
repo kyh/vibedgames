@@ -52,7 +52,17 @@ const MODE_BLURB = {
   siege: "shoot crystals, gear up, topple the Guardian",
 } satisfies Record<GameMode, string>;
 
-const savedMode = (): GameMode => {
+const rememberMode = (mode: GameMode) => {
+  try {
+    window.localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    return false;
+  }
+
+  return true;
+};
+
+const savedMode = () => {
   const param = new URLSearchParams(window.location.search).get("mode");
 
   if (isGameMode(param)) {
@@ -384,7 +394,6 @@ export class MenuScene extends Scene {
     return btnY;
   }
 
-  /** Boss Siege / Classic: a pill over the start buttons. Tap, Tab or pad Y cycles. */
   private buildModeToggle(W: number, btnY: number) {
     const y = btnY - (this.compactH ? 46 : 56);
     this.modeText = this.add
@@ -399,7 +408,9 @@ export class MenuScene extends Scene {
       .setOrigin(0.5)
       .setDepth(5)
       .setInteractive({ useHandCursor: true });
-    this.modeText.on("pointerdown", () => this.cycleMode());
+    this.modeText.on("pointerdown", () => {
+      this.cycleMode();
+    });
     this.paintMode();
   }
 
@@ -411,12 +422,7 @@ export class MenuScene extends Scene {
     const i = GAME_MODES.indexOf(this.mode);
     this.mode = GAME_MODES[(i + 1) % GAME_MODES.length] ?? "siege";
 
-    try {
-      window.localStorage.setItem(MODE_KEY, this.mode);
-    } catch {
-      // Private mode: the choice just isn't remembered.
-    }
-
+    rememberMode(this.mode);
     this.paintMode();
   }
 

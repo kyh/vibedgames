@@ -27,7 +27,7 @@ export const isTelegraphRow = (v: JsonValue | undefined): v is Telegraph =>
   isJsonObject(v) &&
   placed(v) &&
   isJsonString(v.ownerId) &&
-  (v.shape === "circle" || v.shape === "cone") &&
+  (v.zone === "circle" || v.zone === "cone") &&
   isJsonNumber(v.r) &&
   isJsonNumber(v.hitAt) &&
   isJsonNumber(v.startAt);
@@ -42,6 +42,11 @@ export const isRowRecord = <T extends JsonValue>(
 /** Whether every value of `v` is a number. */
 export const isNumberRecord = (v: JsonValue | undefined): v is Record<string, number> =>
   isJsonObject(v) && Object.values(v).every((item) => isJsonNumber(item));
+
+const isSiegeFields = (v: JsonObject) =>
+  (v.mode === undefined || v.mode === "classic" || v.mode === "siege") &&
+  (v.telegraphs === undefined ||
+    (Array.isArray(v.telegraphs) && v.telegraphs.every((g) => isTelegraphRow(g))));
 
 /** A host-written keyframe: every table holds rows a guest can adopt. */
 export const isSnapshot = (v: JsonValue | undefined): v is Snapshot =>
@@ -59,6 +64,4 @@ export const isSnapshot = (v: JsonValue | undefined): v is Snapshot =>
   (v.grounds === undefined ||
     (Array.isArray(v.grounds) && v.grounds.every((g) => isGroundRow(g)))) &&
   (v.campRespawnAt === undefined || isNumberRecord(v.campRespawnAt)) &&
-  (v.mode === undefined || v.mode === "classic" || v.mode === "siege") &&
-  (v.telegraphs === undefined ||
-    (Array.isArray(v.telegraphs) && v.telegraphs.every((g) => isTelegraphRow(g))));
+  isSiegeFields(v);

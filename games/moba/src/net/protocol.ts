@@ -40,7 +40,6 @@ export type Intent =
   | { kind: "buy"; itemId: string; seq?: number }
   | { kind: "useItem"; slot: number; point?: { x: number; y: number }; seq?: number }
   | { kind: "dash"; dx: number; dy: number; seq?: number }
-  /** Aim direction (unit vector) and whether the trigger is held. */
   | { kind: "aim"; x: number; y: number; firing: boolean; seq?: number }
   | { kind: "upgrade"; id: UpgradeId; seq?: number };
 
@@ -136,7 +135,7 @@ const parseUseItem = (v: JsonObject) => {
 };
 
 const parseAim = (v: JsonObject) => {
-  if (!isJsonNumber(v.x) || !isJsonNumber(v.y) || typeof v.firing !== "boolean") {
+  if (!isJsonNumber(v.x) || !isJsonNumber(v.y) || (v.firing !== true && v.firing !== false)) {
     return null;
   }
 

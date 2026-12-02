@@ -23,13 +23,17 @@ export const TEAM_SIZE_BY_MODE = {
  *  hero's listed attack speed, each for 1/SHOT_CADENCE of the damage, so a
  *  held trigger reads as a stream rather than a slow swing — same DPS. */
 export const SHOT_CADENCE = 2;
+
 /** Wind-up before an aimed shot leaves (ms): the attack pose still reads. */
 export const SHOT_WINDUP_RANGED = 60;
 export const SHOT_WINDUP_MELEE = 110;
+
 /** Melee swings hit every enemy in this half-angle (radians) of the aim. */
 export const SWING_HALF_ARC = (58 * Math.PI) / 180;
+
 /** Extra reach on a melee swing past the hero's attack range (px). */
 export const SWING_REACH = 50;
+
 /** Bolts fly attack range plus this, so a target at the edge can still be hit. */
 export const SHOT_RANGE_PAD = 80;
 export const SHOT_RADIUS = 16;
@@ -73,48 +77,47 @@ export interface UpgradeDef {
   costs: number[];
 }
 
-export const UPGRADES: UpgradeDef[] = [
-  {
-    costs: [150, 250, 400, 600, 900],
-    desc: "+8% damage, shots and spells",
-    icon: 2,
-    id: "firepower",
-    name: "Firepower",
-  },
-  {
-    costs: [120, 220, 360, 540, 800],
-    desc: "+90 max health",
-    icon: 8,
-    id: "vitality",
-    name: "Vitality",
-  },
-  {
-    costs: [100, 180, 300, 460, 680],
-    desc: "+5% move speed",
-    icon: 0,
-    id: "boots",
-    name: "Swift Boots",
-  },
-  {
+export const UPGRADE_BY_ID = {
+  arcana: {
     costs: [300, 550, 850],
     desc: "+1 rank to every ability",
     icon: 4,
     id: "arcana",
     name: "Arcana",
   },
-  {
+  boots: {
+    costs: [100, 180, 300, 460, 680],
+    desc: "+5% move speed",
+    icon: 0,
+    id: "boots",
+    name: "Swift Boots",
+  },
+  bulwark: {
     costs: [140, 240, 380, 560, 820],
     desc: "+3 armor",
     icon: 5,
     id: "bulwark",
     name: "Bulwark",
   },
-];
+  firepower: {
+    costs: [150, 250, 400, 600, 900],
+    desc: "+8% damage, shots and spells",
+    icon: 2,
+    id: "firepower",
+    name: "Firepower",
+  },
+  vitality: {
+    costs: [120, 220, 360, 540, 800],
+    desc: "+90 max health",
+    icon: 8,
+    id: "vitality",
+    name: "Vitality",
+  },
+} satisfies Record<UpgradeId, UpgradeDef & { id: UpgradeId }>;
 
-export const UPGRADE_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u])) as Record<
-  UpgradeId,
-  UpgradeDef
->;
+const UPGRADE_ORDER: UpgradeId[] = ["firepower", "vitality", "boots", "arcana", "bulwark"];
+
+export const UPGRADES: UpgradeDef[] = UPGRADE_ORDER.map((id) => UPGRADE_BY_ID[id]);
 
 export const isUpgradeId = (v: unknown): v is UpgradeId =>
   typeof v === "string" && Object.hasOwn(UPGRADE_BY_ID, v);

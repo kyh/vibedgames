@@ -221,10 +221,8 @@ interface StructView {
   range: Phaser.GameObjects.Arc | null;
   fires: Phaser.GameObjects.Sprite[];
   dead: boolean;
-  /** Siege: the giant knight that stands at the keep gate and IS the ancient. */
   guardian: Phaser.GameObjects.Sprite | null;
   guardianName: Phaser.GameObjects.Text | null;
-  /** Bar width (px). */
   barW: number;
 }
 
@@ -233,7 +231,6 @@ const teamHpColor = (team: string) => (team === "radiant" ? 0x44_d0_7a : 0xff_5d
 const isCrystal = (u: Unit) => u.creep?.crystal !== undefined;
 const isBossCreep = (u: Unit) => u.creep?.boss === true;
 
-/** HP bar width over a unit's head. */
 const barWidth = (u: Unit) => {
   if (u.kind === "hero") {
     return 56;
@@ -246,10 +243,16 @@ const barWidth = (u: Unit) => {
   return isCrystal(u) ? 44 : 34;
 };
 
+const unitHpColor = (u: Unit) => {
+  if (isCrystal(u)) {
+    return crystalTint(u);
+  }
+
+  return u.neutral === true ? 0xe0_a9_3a : teamHpColor(u.team);
+};
+
 const crystalTint = (u: Unit) => (u.creep?.crystal === "storm" ? 0x6a_b8_ff : 0xff_8a_bd);
 
-/** Telegraph palette: red for anything that will hit the local team (or a
- *  neutral boss), amber when the danger belongs to an allied guardian. */
 const telegraphColor = (t: Telegraph, mine: Team) =>
   t.neutral || t.team !== mine ? 0xff_3b_2e : 0xff_c4_4a;
 
@@ -310,6 +313,7 @@ export class WorldView {
   private aimGuideGfx: Phaser.GameObjects.Graphics | null = null;
   private telegraphGfx: Phaser.GameObjects.Graphics | null = null;
   private readonly seenTelegraphs = new Set<string>();
+  private readonly guardianSteps = new Map<string, number>();
   private mode: GameMode = "classic";
   private plateLeaders: Phaser.GameObjects.Graphics | null = null;
   private reducedMotion = false;
@@ -1045,6 +1049,7 @@ export class WorldView {
   /** Build structure sprites from static map data (works before any world). */
   buildStructures(mode: GameMode = "classic") {
     this.mode = mode;
+
     const make = (id: string, team: Team, tier: string, x: number, y: number) => {
       if (tier === "ancient" && mode === "siege") {
         this.makeGuardian(id, team, x, y);
@@ -1101,17 +1106,18 @@ export class WorldView {
     }
   }
 
-  /** Siege: the keep is decor and its Guardian — a giant knight at the gate —
-   *  carries the ancient's health. Bars and name sit over the knight. */
   private makeGuardian(id: string, team: Team, castleX: number, castleY: number) {
     const s = this.scene;
     const color = team === "radiant" ? "blue" : "red";
+
     const castle = s.add
       .image(castleX, castleY - 30, `b-castle-${color}`)
       .setScale(structureScale("ancient"))
       .setDepth(castleY);
+
     const spot = guardianSpot(team);
     const tex = `u-warrior-${color}`;
+
     const knight = s.add
       .sprite(spot.x, spot.y - 40, tex, 0)
       .setScale(1.25)
@@ -1130,10 +1136,12 @@ export class WorldView {
     const w = 120;
     const barY = spot.y - 168;
     const hpBg = s.add.rectangle(spot.x, barY, w + 4, 10, 0x10_15_22).setDepth(DEPTH_UNIT_PLATE);
+
     const hpFill = s.add
       .rectangle(spot.x - w / 2, barY, w, 8, teamHpColor(team))
       .setOrigin(0, 0.5)
       .setDepth(DEPTH_UNIT_PLATE + 1);
+
     const name = s.add
       .text(spot.x, barY - 14, GUARDIAN_NAME, {
         color: team === "radiant" ? "#bfe0ff" : "#ffc9c0",
@@ -1158,18 +1166,17 @@ export class WorldView {
     });
   }
 
-  /** Swing the Guardian's sword when it starts a new attack. */
   private syncGuardian(world: World, u: Unit, sv: StructView) {
     const knight = sv.guardian;
-    const boss = u.boss;
+    const { boss } = u;
 
     if (!knight || !boss) {
       return;
     }
 
-    const key = knight.texture.key;
-    const lastStep = (knight.getData("step") as number | undefined) ?? boss.step;
-    knight.setData("step", boss.step);
+    const { key } = knight.texture;
+    const lastStep = this.guardianSteps.get(u.id) ?? boss.step;
+    this.guardianSteps.set(u.id, boss.step);
 
     if (boss.step !== lastStep && this.scene.anims.exists(`${key}-attack`)) {
       knight.play(`${key}-attack`);
@@ -1276,7 +1283,7 @@ export class WorldView {
       return;
     }
 
-    const x = v.container.x;
+    const { x } = v.container;
     const y = v.container.y + 4;
     const col = 0xff_f1_c4;
 
@@ -1323,7 +1330,6 @@ export class WorldView {
     }
   }
 
-  /** Boss attacks: the danger zone fills from the centre toward the moment it lands. */
   private syncTelegraphs(world: World) {
     this.telegraphGfx ??= this.scene.add.graphics().setDepth(DEPTH_GROUND_ZONE + 1);
     const gfx = this.telegraphGfx;
@@ -1348,7 +1354,7 @@ export class WorldView {
         }
       }
 
-      if (t.shape === "circle") {
+      if (t.zone === "circle") {
         gfx.fillStyle(col, 0.12).fillCircle(t.x, y, t.r);
         gfx.fillStyle(col, 0.28 * blink).fillCircle(t.x, y, t.r * k);
         gfx.lineStyle(3, col, 0.85).strokeCircle(t.x, y, t.r);
@@ -1751,7 +1757,9 @@ export class WorldView {
       alpha: 0,
       duration: 260,
       ease: "Quad.easeIn",
-      onComplete: () => v.container.setVisible(false),
+      onComplete: () => {
+        v.container.setVisible(false);
+      },
       scaleX: v.baseScale * 1.25,
       scaleY: v.baseScale * 0.3,
       targets: v.sprite,
@@ -1865,13 +1873,18 @@ export class WorldView {
 
     if (world.now >= cue.resolveAt && v.lastSwingAt !== cue.startedAt) {
       v.lastSwingAt = cue.startedAt;
-
-      // Melee heroes' swings arrive as an aimed "swing" fx; ranged get a muzzle flash.
-      if (u.kind === "hero" && u.projectileSpeed > 0) {
-        this.spawnSwing(v.dx, v.dy, cue.facing, true, u.hero?.defId);
-        sfx.shot({ gain: u.id === this.playerHeroId ? 0.9 : this.soundGainAt(v.dx, v.dy) * 0.6 });
-      }
+      this.muzzleFlash(u, v, cue.facing);
     }
+  }
+
+  private muzzleFlash(u: Unit, v: UnitView, facing: number) {
+    if (u.kind !== "hero" || u.projectileSpeed <= 0) {
+      return;
+    }
+
+    this.spawnSwing(v.dx, v.dy, facing, true, u.hero?.defId);
+    const local = u.id === this.playerHeroId;
+    sfx.shot({ gain: local ? 0.9 : this.soundGainAt(v.dx, v.dy) * 0.6 });
   }
 
   private playLocomotion(u: Unit, v: UnitView, speed: number) {
@@ -1914,9 +1927,7 @@ export class WorldView {
   private syncUnitBars(u: Unit, v: UnitView) {
     const bw = barWidth(u);
     v.hpFill.width = Math.max(0, (u.hp / u.maxHp) * bw);
-    v.hpFill.setFillStyle(
-      isCrystal(u) ? crystalTint(u) : u.neutral === true ? 0xe0_a9_3a : teamHpColor(u.team),
-    );
+    v.hpFill.setFillStyle(unitHpColor(u));
 
     if (isCrystal(u) && !this.reducedMotion) {
       v.sprite.y += Math.sin(this.scene.time.now / 420 + u.x) * 3;
@@ -3153,7 +3164,6 @@ export class WorldView {
     }
   }
 
-  /** Melee aimed swing: a cleave pointed along the aim, sized to the reach. */
   private playAimedSwing(fx: Extract<FxEvent, { t: "swing" }>) {
     const tint = hitColor(fx.hero, false);
     const reach = Math.max(60, fx.r);
@@ -3178,7 +3188,7 @@ export class WorldView {
   }
 
   private playSlamFx(fx: Extract<FxEvent, { t: "slam" }>) {
-    const reach = fx.shape === "cone" ? fx.r * 0.55 : 0;
+    const reach = fx.zone === "cone" ? fx.r * 0.55 : 0;
     const x = fx.x + Math.cos(fx.ang) * reach;
     const y = fx.y + Math.sin(fx.ang) * reach;
     const gain = this.soundGainAt(x, y);
@@ -3204,7 +3214,6 @@ export class WorldView {
     }
   }
 
-  /** Crystal and boss payouts go to the whole team: a big "+N" for your side. */
   private playTeamGoldFx(fx: Extract<FxEvent, { t: "teamGold" }>) {
     const mine = fx.team === this.playerTeam;
 

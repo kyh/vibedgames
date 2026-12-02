@@ -38,7 +38,6 @@ export type Status =
   | { kind: "empowerNextAttack"; until: number; bonus: number; id: string }
   | { kind: "splashAttacks"; until: number; left: number; radius: number; pct: number; id: string }
   | { kind: "spellAmp"; until: number; pct: number; id: string }
-  /** Outgoing damage bonus (siege boss reward). */
   | { kind: "might"; until: number; pct: number; id: string };
 
 export type Order =
@@ -197,7 +196,7 @@ export type Telegraph = {
   id: string;
   ownerId: string;
   team: Team;
-  shape: "circle" | "cone";
+  zone: "circle" | "cone";
   x: number;
   y: number;
   r: number;
@@ -280,19 +279,16 @@ export type FxEvent =
       team: Team;
       hero?: string;
     }
-  /** An aimed shot that ran out of range without a hit. */
   | { t: "fizzle"; x: number; y: number; kind: Projectile["kind"] }
-  /** A telegraph landed. */
   | {
       t: "slam";
       x: number;
       y: number;
       r: number;
-      shape: "circle" | "cone";
+      zone: "circle" | "cone";
       ang: number;
       arc: number;
     }
-  /** Shards paid out to a whole team (crystal, boss). */
   | { t: "teamGold"; x: number; y: number; amount: number; team: Team; source: string }
   | {
       t: "ability";

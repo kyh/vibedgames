@@ -33,9 +33,6 @@ const QUANTUM = new Map([
   ["hero.aimY", 20],
 ]);
 
-/** Sent once: waypoints never change; an aimed shot's course is fixed at
- *  launch (its remaining range is the host's business); who provoked a boss
- *  only steers the host's boss. */
 const IMMUTABLE = new Set(["creep.waypoints", "aimed", "boss.provokedBy"]);
 
 const sigReplacer = (key: string, value: JsonValue) =>

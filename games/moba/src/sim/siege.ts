@@ -45,6 +45,7 @@ const spawnCrystal = (w: World, id: string) => {
   const st = CRYSTAL_STATS[spec.kind];
   const minutes = w.gameTime / 60;
   const hp = Math.round(st.hp * (1 + minutes * 0.06));
+
   const u: Unit = {
     alive: true,
     armor: 0,
@@ -91,6 +92,7 @@ const spawnCrystal = (w: World, id: string) => {
     x: spec.x,
     y: spec.y,
   };
+
   w.seq += 1;
   w.units.set(u.id, u);
 };
@@ -193,8 +195,6 @@ export const buyUpgrade = (w: World, u: Unit, id: UpgradeId) => {
   return true;
 };
 
-// --- Bosses ---------------------------------------------------------------
-
 const PROVOKE_MS = 7000;
 const GRIM_LEASH = 640;
 
@@ -290,7 +290,7 @@ const castGrimhorn = (w: World, u: Unit, target: Unit, step: number) => {
         damage: 150 + min * 8,
         hitAt: w.now + 1000,
         r: 270,
-        shape: "circle",
+        zone: "circle",
         slowPct: 0.3,
         x: u.x,
         y: u.y,
@@ -308,7 +308,7 @@ const castGrimhorn = (w: World, u: Unit, target: Unit, step: number) => {
           damage: 170 + min * 8,
           hitAt: w.now + 1150,
           r: 150,
-          shape: "circle",
+          zone: "circle",
           slowPct: 0,
           x: f.x,
           y: f.y,
@@ -325,7 +325,7 @@ const castGrimhorn = (w: World, u: Unit, target: Unit, step: number) => {
         damage: 200 + min * 10,
         hitAt: w.now + 800,
         r: 360,
-        shape: "cone",
+        zone: "cone",
         slowPct: 0,
         x: u.x,
         y: u.y,
@@ -346,7 +346,7 @@ const castGuardian = (w: World, u: Unit, target: Unit, step: number) => {
       damage: 170 + min * 6,
       hitAt: w.now + 1300,
       r: 430,
-      shape: "circle",
+      zone: "circle",
       slowPct: 0.35,
       x: u.x,
       y: u.y,
@@ -362,7 +362,7 @@ const castGuardian = (w: World, u: Unit, target: Unit, step: number) => {
       damage: 240 + min * 8,
       hitAt: w.now + 1000,
       r: 190,
-      shape: "circle",
+      zone: "circle",
       slowPct: 0,
       x: target.x,
       y: target.y,
@@ -374,7 +374,7 @@ const castGuardian = (w: World, u: Unit, target: Unit, step: number) => {
       damage: 190 + min * 6,
       hitAt: w.now + 900,
       r: 420,
-      shape: "cone",
+      zone: "cone",
       slowPct: 0.25,
       x: u.x,
       y: u.y,
@@ -393,10 +393,10 @@ export const tickBosses = (w: World) => {
       continue;
     }
 
-    for (const [id, at] of Object.entries(b.provokedBy)) {
-      if (w.now - at > PROVOKE_MS) {
-        delete b.provokedBy[id];
-      }
+    const fresh = Object.entries(b.provokedBy).filter(([, at]) => w.now - at <= PROVOKE_MS);
+
+    if (fresh.length !== Object.keys(b.provokedBy).length) {
+      b.provokedBy = Object.fromEntries(fresh);
     }
 
     if (w.now < b.nextAt || disabled(u)) {
@@ -431,7 +431,7 @@ const inTelegraph = (g: Telegraph, v: Unit) => {
     return false;
   }
 
-  if (g.shape === "circle") {
+  if (g.zone === "circle") {
     return true;
   }
 
@@ -471,7 +471,7 @@ export const tickTelegraphs = (w: World) => {
     }
 
     const owner = w.units.get(g.ownerId) ?? null;
-    w.fx.push({ ang: g.ang, arc: g.arc, r: g.r, shape: g.shape, t: "slam", x: g.x, y: g.y });
+    w.fx.push({ ang: g.ang, arc: g.arc, r: g.r, zone: g.zone, t: "slam", x: g.x, y: g.y });
 
     for (const v of w.units.values()) {
       if (!telegraphHits(g, v) || untargetable(v) || !inTelegraph(g, v)) {

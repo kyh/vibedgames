@@ -5,11 +5,11 @@ import type { TouchControls } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 import type { MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
 import type Phaser from "phaser";
-import { BlendModes, Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
+import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 
 import { KEYFRAME_MS, SIM_DT, TEAMS } from "../data/config.ts";
 import type { Team } from "../data/config.ts";
-import { HEROES, HERO_BY_ID } from "../data/heroes.ts";
+import { HEROES, HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map.ts";
 import { activateItem, autoLevel, castAbility, levelAbility } from "../sim/abilities.ts";
@@ -77,24 +77,30 @@ const TOUCH_CONTROLS_CSS = `
 `;
 
 const ABILITY_KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
-/** Keyboard: WASD moves, so ability slots Q W E R sit on Q E F R. */
+
 const ABILITY_BIND: readonly (readonly [string, AbilityKey])[] = [
   ["Q", "Q"],
   ["E", "W"],
   ["F", "E"],
   ["R", "R"],
 ];
+
 const MOUSE_AIM_HOLD_MS = 600_000;
-/** How long a sent aim stays good enough while the trigger is held. */
+
 const AIM_RESEND_MS = 45;
 const AIM_RESEND_RAD = 0.035;
-/** Touch: tap-to-fire and quick casts pick a target this far past the hero's reach. */
+
 const AUTO_AIM_PAD = 220;
 const BODY_LIFT_PX = BODY_LIFT;
 export const SLOT_LABEL = { E: "F", Q: "Q", R: "R", W: "E" } satisfies Record<AbilityKey, string>;
+
 /** Ids of the touch aim buttons the HUD lays out. */
 export const TOUCH_FIRE = "fire";
 export const TOUCH_DASH = "dash";
+const anyDown = (keys: Phaser.Input.Keyboard.Key[]) => keys.some((key) => key.isDown);
+
+const aimVec = (a: AimState) => ({ x: Math.cos(a.angle), y: Math.sin(a.angle) });
+
 export const touchAbilityId = (key: AbilityKey) => `ab-${key}`;
 
 const PAD_CAST: readonly (readonly [PadButton, AbilityKey])[] = [
@@ -211,7 +217,11 @@ export class GameScene extends Scene {
   private fireAim: Vec2 = { x: 1, y: 0 };
   private firing = false;
   private sentAim = { at: 0, firing: false, x: 1, y: 0 };
-  /** Touch/pad aim being dragged out right now, for the on-ground guide. */
+  /** Set by the HUD: where it drew the touch cluster. */
+  touchLayout: {
+    touchSpot: (id: string) => Vec2 | null;
+    inTouchCluster: (p: Vec2) => boolean;
+  } | null = null;
   private aimGuide: { key: AbilityKey | "fire" | "dash"; dir: Vec2; mag: number } | null = null;
   uiBlocking = false;
   readonly feed: FeedEntry[] = [];
@@ -264,7 +274,7 @@ export class GameScene extends Scene {
     let mode: GameMode = "siege";
 
     if (isGameMode(data?.mode)) {
-      mode = data.mode;
+      ({ mode } = data);
     } else if (isGameMode(urlMode)) {
       mode = urlMode;
     }
@@ -1031,11 +1041,13 @@ export class GameScene extends Scene {
         this.dashToward(this.cursorDir());
       }
     });
+
     const release = (p: Phaser.Input.Pointer) => {
       if (!p.wasTouch && !p.leftButtonDown()) {
         this.mouseFire = false;
       }
     };
+
     this.input.on("pointerup", release);
     this.input.on("pointerupoutside", release);
     this.game.events.on("blur", this.dropMouseFire, this);
@@ -1110,17 +1122,12 @@ export class GameScene extends Scene {
     });
   }
 
-  /** The HUD lays out the touch cluster; the pad routes fingers to it. */
   private touchSpot(id: string) {
-    const hud = this.scene.get("Hud") as { touchSpot?: (id: string) => Vec2 | null } | null;
-
-    return hud?.touchSpot?.(id) ?? { x: -9999, y: -9999 };
+    return this.touchLayout?.touchSpot(id) ?? { x: -9999, y: -9999 };
   }
 
   private inTouchCluster(p: Vec2) {
-    const hud = this.scene.get("Hud") as { inTouchCluster?: (p: Vec2) => boolean } | null;
-
-    return hud?.inTouchCluster?.(p) ?? false;
+    return this.touchLayout?.inTouchCluster(p) ?? false;
   }
 
   private bindPad() {
@@ -1224,22 +1231,21 @@ export class GameScene extends Scene {
     const k = this.moveKeys;
     let dx = 0;
     let dy = 0;
-    const held = (keys: Phaser.Input.Keyboard.Key[]) => keys.some((key) => key.isDown);
 
     if (k) {
-      if (held(k.left)) {
+      if (anyDown(k.left)) {
         dx -= 1;
       }
 
-      if (held(k.right)) {
+      if (anyDown(k.right)) {
         dx += 1;
       }
 
-      if (held(k.up)) {
+      if (anyDown(k.up)) {
         dy -= 1;
       }
 
-      if (held(k.down)) {
+      if (anyDown(k.down)) {
         dy += 1;
       }
     }
@@ -1270,7 +1276,6 @@ export class GameScene extends Scene {
     return { dx, dy };
   }
 
-  /** A controller's right stick, when it is pushed past its dead zone. */
   private padAim() {
     if (!this.physPad.connected) {
       return null;
@@ -1307,7 +1312,6 @@ export class GameScene extends Scene {
     }
   }
 
-  /** Touch: release an ability's aim stick to cast it (a tap quick-casts). */
   private pollTouchAbilities() {
     const { pad } = this;
 
@@ -1316,7 +1320,6 @@ export class GameScene extends Scene {
     }
 
     this.aimGuide = null;
-    const dir = (a: AimState) => ({ x: Math.cos(a.angle), y: Math.sin(a.angle) });
 
     for (const key of ABILITY_KEYS) {
       const id = touchAbilityId(key);
@@ -1326,14 +1329,14 @@ export class GameScene extends Scene {
         if (released.inDeadZone) {
           this.castSlot(key, true);
         } else {
-          this.castSlotAimed(key, dir(released), Math.max(0.2, released.magnitude));
+          this.castSlotAimed(key, aimVec(released), Math.max(0.2, released.magnitude));
         }
       }
 
       const live = pad.getAim(id);
 
       if (live.active && !live.inDeadZone) {
-        this.aimGuide = { dir: dir(live), key, mag: Math.max(0.2, live.magnitude) };
+        this.aimGuide = { dir: aimVec(live), key, mag: Math.max(0.2, live.magnitude) };
       }
     }
 
@@ -1343,14 +1346,14 @@ export class GameScene extends Scene {
       if (dashRelease.inDeadZone) {
         this.dash();
       } else {
-        this.dashToward(dir(dashRelease));
+        this.dashToward(aimVec(dashRelease));
       }
     }
 
     const dashLive = pad.getAim(TOUCH_DASH);
 
     if (dashLive.active && !dashLive.inDeadZone) {
-      this.aimGuide = { dir: dir(dashLive), key: "dash", mag: 1 };
+      this.aimGuide = { dir: aimVec(dashLive), key: "dash", mag: 1 };
     }
   }
 
@@ -1370,8 +1373,6 @@ export class GameScene extends Scene {
     return d < 8 ? this.aimDir : { x: dx / d, y: dy / d };
   }
 
-  /** Auto-aim (tap to fire, trigger with no stick): the nearest enemy hero
-   *  in reach, else anything hostile in reach, else straight ahead. */
   private autoAimDir(me: Unit) {
     const reach = me.attackRange + AUTO_AIM_PAD;
     const foe = this.nearestEnemyHero(me, reach) ?? this.nearestEnemy(me, reach, true);
@@ -1387,69 +1388,71 @@ export class GameScene extends Scene {
     return { x: dx / d, y: dy / d };
   }
 
-  /** Read every trigger — touch fire stick, controller RT, left mouse — and
-   *  tell the host where the hero aims and whether it is firing. */
   private pollAim() {
     const me = this.player;
-    let firing = false;
-    let dir: Vec2 | null = null;
-    let auto = false;
     const able = me?.alive === true && !this.uiBlocking && !this.inputPaused && this.seated;
+    const trigger = me && able ? this.readTrigger(me) : { dir: null, firing: false };
 
-    if (me && able) {
-      const touch = this.pad?.getAim(TOUCH_FIRE);
-
-      if (touch?.active === true) {
-        firing = true;
-
-        if (touch.inDeadZone) {
-          auto = true;
-        } else {
-          dir = { x: Math.cos(touch.angle), y: Math.sin(touch.angle) };
-          this.aimGuide ??= { dir, key: "fire", mag: 1 };
-        }
-      }
-
-      const padAim = this.padAim();
-
-      if (!firing && this.physPad.connected) {
-        const rt = this.physPad.isButtonDown("rt") || this.physPad.buttonValue("rt") > 0.35;
-
-        if (rt) {
-          firing = true;
-          dir = padAim?.dir ?? null;
-          auto = dir === null;
-        }
-      }
-
-      if (!firing && this.mouseFire) {
-        firing = true;
-        dir = this.cursorDir();
-      }
-
-      if (auto) {
-        dir = this.autoAimDir(me);
-      }
-
-      if (!dir && padAim) {
-        dir = padAim.dir;
-      }
+    if (trigger.dir) {
+      this.fireAim = trigger.dir;
+      this.aimDir = trigger.dir;
     }
 
-    if (dir) {
-      this.fireAim = dir;
-      this.aimDir = dir;
-    }
-
-    this.firing = firing;
+    this.firing = trigger.firing;
     this.sendAim();
+  }
+
+  private touchTrigger() {
+    const touch = this.pad?.getAim(TOUCH_FIRE);
+
+    if (touch?.active !== true) {
+      return null;
+    }
+
+    if (touch.inDeadZone) {
+      return { auto: true, dir: null };
+    }
+
+    const dir = aimVec(touch);
+    this.aimGuide ??= { dir, key: "fire", mag: 1 };
+
+    return { auto: false, dir };
+  }
+
+  private padTrigger(padAim: { dir: Vec2 } | null) {
+    if (!this.physPad.connected) {
+      return null;
+    }
+
+    const rt = this.physPad.isButtonDown("rt") || this.physPad.buttonValue("rt") > 0.35;
+
+    if (!rt) {
+      return null;
+    }
+
+    return { auto: padAim === null, dir: padAim?.dir ?? null };
+  }
+
+  private readTrigger(me: Unit) {
+    const padAim = this.padAim();
+    let pull = this.touchTrigger() ?? this.padTrigger(padAim);
+
+    if (!pull && this.mouseFire) {
+      pull = { auto: false, dir: this.cursorDir() };
+    }
+
+    const dir = pull?.auto === true ? this.autoAimDir(me) : (pull?.dir ?? null);
+
+    return { dir: dir ?? padAim?.dir ?? null, firing: pull !== null };
   }
 
   private sendAim() {
     const { firing, fireAim, sentAim } = this;
-    const now = this.time.now;
+    const { now } = this.time;
+
     const turned =
       Math.abs(Math.atan2(fireAim.y, fireAim.x) - Math.atan2(sentAim.y, sentAim.x)) % (Math.PI * 2);
+
     const moved = Math.min(turned, Math.PI * 2 - turned) > AIM_RESEND_RAD;
 
     if (firing === sentAim.firing && !(firing && moved && now - sentAim.at >= AIM_RESEND_MS)) {
@@ -1502,17 +1505,8 @@ export class GameScene extends Scene {
           text: fx.text,
           tone: fx.tone,
         });
-      } else if (fx.t === "teamGold" && fx.source === "boss") {
-        const ours = me?.team === fx.team;
-        this.feed.push({
-          at: now,
-          kind: "notify",
-          priority: "major",
-          text: ours
-            ? `${BOSS_NAME} falls! +${fx.amount} gold each, +${SIEGE.bossBuffPct}% might`
-            : `Enemies slew ${BOSS_NAME}: they hit ${SIEGE.bossBuffPct}% harder`,
-          tone: ours ? "good" : "bad",
-        });
+      } else if (fx.t === "teamGold") {
+        this.pushBossNotice(fx, now);
       } else if (fx.t === "structureDown") {
         this.feed.push({
           kind: "notify",
@@ -1539,6 +1533,35 @@ export class GameScene extends Scene {
     if (this.feed.length > 40) {
       this.feed.splice(0, this.feed.length - 40);
     }
+  }
+
+  private pushBossNotice(fx: Extract<FxEvent, { t: "teamGold" }>, now: number) {
+    if (fx.source !== "boss") {
+      return;
+    }
+
+    const ours = this.player?.team === fx.team;
+    const buff = SIEGE.bossBuffPct;
+
+    if (ours) {
+      this.feed.push({
+        at: now,
+        kind: "notify",
+        priority: "major",
+        text: `${BOSS_NAME} falls! +${fx.amount} gold each, +${buff}% might`,
+        tone: "good",
+      });
+
+      return;
+    }
+
+    this.feed.push({
+      at: now,
+      kind: "notify",
+      priority: "major",
+      text: `Enemies slew ${BOSS_NAME}: they hit ${buff}% harder`,
+      tone: "bad",
+    });
   }
 
   /** HUD button: return to the fountain (same as the H key). */
@@ -1619,7 +1642,6 @@ export class GameScene extends Scene {
     }
   }
 
-  /** The unit an aimed unit-target cast means: closest to the aim line, in range. */
   private unitAlong(me: Unit, def: AbilityDef, dir: Vec2) {
     const wantAlly = def.effect === "brewkeeper:Q";
     let best: Unit | undefined;
@@ -1716,20 +1738,19 @@ export class GameScene extends Scene {
     return d < 12 ? this.aimDir : { x: dx / d, y: dy / d };
   }
 
-  /** What the ground guide should draw for a stick being dragged out. */
-  private guideFor(g: GameScene["aimGuide"]): AimGuide | null {
+  private guideFor(g: GameScene["aimGuide"]) {
     const me = this.player;
 
-    if (!g || !me?.alive || !me.hero) {
+    if (!g || me?.alive !== true || !me.hero) {
       return null;
     }
 
     if (g.key === "fire") {
-      return { area: 0, dir: g.dir, kind: "line", len: me.attackRange + 80 };
+      return { area: 0, dir: g.dir, kind: "line", len: me.attackRange + 80 } satisfies AimGuide;
     }
 
     if (g.key === "dash") {
-      return { area: 0, dir: g.dir, kind: "line", len: 210 };
+      return { area: 0, dir: g.dir, kind: "line", len: 210 } satisfies AimGuide;
     }
 
     const def = HERO_BY_ID[me.hero.defId]?.abilities[g.key];
@@ -1738,18 +1759,19 @@ export class GameScene extends Scene {
       return null;
     }
 
-    const radius = def.values.radius;
-    const area = typeof radius === "number" ? radius : 0;
+    const area = valAt(def.values.radius, me.hero.abilities[g.key].rank);
 
     if (def.targeting === "point") {
-      return { area, dir: g.dir, kind: area > 0 ? "area" : "line", len: def.castRange * g.mag };
+      const kind = area > 0 ? "area" : "line";
+
+      return { area, dir: g.dir, kind, len: def.castRange * g.mag } satisfies AimGuide;
     }
 
     if (def.targeting === "unit") {
-      return { area: 0, dir: g.dir, kind: "line", len: def.castRange };
+      return { area: 0, dir: g.dir, kind: "line", len: def.castRange } satisfies AimGuide;
     }
 
-    return { area: area || 220, dir: g.dir, kind: "self", len: 0 };
+    return { area: area || 220, dir: g.dir, kind: "self", len: 0 } satisfies AimGuide;
   }
 
   private touchAimPoint(me: Unit, r: number) {
