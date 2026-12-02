@@ -113,7 +113,7 @@ export const runFactory = (args: string[]): never => {
 export const factoryCommand = defineCommand({
   meta: {
     description:
-      "Run the vibedgames factory — an autonomous agent that builds a browser game and evolves it like a studio (optional plugin; installs on first use). All arguments are passed through: `vg factory` opens the dashboard, `vg factory start <slug>` resumes a game.",
+      "Run the factory, an autonomous agent that builds and evolves a game (installs on first use; arguments pass through, e.g. `vg factory start <slug>`).",
     name: "factory",
   },
   run: ({ rawArgs }) => {

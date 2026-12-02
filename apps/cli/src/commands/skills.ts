@@ -62,7 +62,7 @@ export const skillsCommand = defineCommand({
   args: skillsArgs,
   meta: {
     description:
-      "The game-studio skills: list them, or print one's SKILL.md (how to build, art-direct, add multiplayer to, balance and ship a browser game).",
+      "List the game-studio skills, or print one's SKILL.md. Same as the skills MCP tool.",
     name: "skills",
   },
   run: async ({ args, rawArgs }) => {

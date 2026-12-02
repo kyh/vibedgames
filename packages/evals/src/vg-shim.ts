@@ -9,8 +9,8 @@ import { PLACEHOLDERS, placeholderFor } from "./placeholders.ts";
 const SERVER_COMMANDS = new Set([
   "credits",
   "deploy",
-  "deployments",
   "fork",
+  "games",
   "generate",
   "login",
   "logout",

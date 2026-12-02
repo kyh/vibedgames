@@ -1,13 +1,13 @@
 import { runInOrder } from "@repo/contract/run-in-order";
-import type { InlineFile } from "@repo/contract/deploy/deploy-schema";
-import { contentTypeForPath } from "@repo/contract/deploy/content-types";
-import { MAX_FILE_SIZE } from "@repo/contract/deploy/deploy-schema";
+import type { InlineFile } from "@repo/contract/games/games-schema";
+import { contentTypeForPath } from "@repo/contract/games/content-types";
+import { MAX_FILE_SIZE } from "@repo/contract/games/games-schema";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { ORPCError } from "@orpc/server";
 
 import { readBytesBounded } from "../generate/provider-io.ts";
 
-/** A `deploy.upload` file decoded to the bytes R2 stores. */
+/** A `games.deploy` file decoded to the bytes R2 stores. */
 export interface DecodedFile {
   bytes: Uint8Array<ArrayBuffer>;
   contentType: string;

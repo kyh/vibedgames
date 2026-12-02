@@ -6,7 +6,7 @@ import { revokeLogin } from "../lib/oauth.ts";
 
 export const logoutCommand = defineCommand({
   meta: {
-    description: "Log out of vibedgames",
+    description: "Sign out and remove the saved login.",
     name: "logout",
   },
   run: async () => {

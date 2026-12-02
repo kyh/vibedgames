@@ -4,7 +4,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 
 import { unzipSync } from "fflate";
 
-import { contentTypeForPath } from "@repo/contract/deploy/content-types";
+import { contentTypeForPath } from "@repo/contract/games/content-types";
 
 import type { Portal } from "./portals.ts";
 import { YTGAME_STUB } from "./ytgame-stub.ts";

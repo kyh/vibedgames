@@ -290,7 +290,7 @@ export const creditsCommand = defineCommand({
   args: outputArgs,
   default: "balance",
   meta: {
-    description: "Show your credit balance, redeem a code, or buy credits.",
+    description: "Show your credit balance (the credits MCP tool), redeem a code, or buy credits.",
     name: "credits",
   },
   subCommands: {

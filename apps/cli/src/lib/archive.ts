@@ -317,7 +317,7 @@ export const packSource = async (root: string, tmpDir: string) => {
 
 /**
  * A deploy bundle: the build's files as a gzipped tar at a temp path, rooted
- * at `dir` so `index.html` sits at the top, as `deploy.upload` unpacks it.
+ * at `dir` so `index.html` sits at the top, as `games.deploy` unpacks it.
  */
 export const packBuild = async (dir: string, files: string[], tmpDir: string) => {
   mkdirSync(tmpDir, { recursive: true });

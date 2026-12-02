@@ -64,7 +64,7 @@
             {
               "description": "List deployed games",
               "prompt": "List the games I've deployed on vibedgames.",
-              "tools_triggered": "deployments",
+              "tools_triggered": "games_list",
               "expected_behavior": "List each deployed game by slug, or say there are none."
             },
             {

@@ -51,7 +51,7 @@ describe("OpenAPI spec", async () => {
     assert.ok(operations.length >= 23, `expected >= 23 operations, got ${operations.length}`);
     assert.ok(operations.every(({ method }) => method === "post"));
 
-    for (const path of ["/auth/me", "/deploy/create", "/generate/run", "/waitlist/join"]) {
+    for (const path of ["/auth/me", "/games/deploy", "/generate/run", "/waitlist/join"]) {
       assert.ok(spec.paths[path], `missing ${path}`);
     }
   });
@@ -78,7 +78,7 @@ describe("OpenAPI spec", async () => {
   test("declares credentials only on procedures that check them", () => {
     assert.deepEqual(
       pathsWith((security) => security === undefined),
-      ["/waitlist/join"],
+      ["/games/browse", "/waitlist/join"],
     );
 
     for (const { path, operation } of operations) {
@@ -96,6 +96,6 @@ describe("OpenAPI spec", async () => {
     assert.ok(sessionOnly.includes("/apiKeys/create"));
     assert.ok(sessionOnly.includes("/admin/users/list"));
     assert.ok(sessionOnly.includes("/connectedApps/list"));
-    assert.ok(!sessionOnly.includes("/deploy/create"));
+    assert.ok(!sessionOnly.includes("/games/deploy"));
   });
 });

@@ -1,9 +1,9 @@
 import { and, count, eq, inArray, sql, sum } from "@repo/db";
 import { deployment, deploymentFile, game } from "@repo/db/drizzle-schema";
-import type { PresignedFile } from "@repo/contract/deploy/deploy-schema";
+import type { PresignedFile } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
-import { contentTypeForPath } from "@repo/contract/deploy/content-types";
-import { gameOrigin } from "@repo/contract/deploy/game-origin";
+import { contentTypeForPath } from "@repo/contract/games/content-types";
+import { gameOrigin } from "@repo/contract/games/game-origin";
 import type { Db } from "@repo/db/drizzle-client";
 import {
   fileSchema,
@@ -11,15 +11,15 @@ import {
   MAX_FILE_SIZE,
   MAX_SOURCE_SIZE,
   MAX_TOTAL_SIZE,
-} from "@repo/contract/deploy/deploy-schema";
+} from "@repo/contract/games/games-schema";
 import { ORPCError } from "@orpc/server";
-import type { z } from "zod";
 
 import { os, requireSession } from "../orpc.ts";
 import type { DecodedFile } from "./inline-files.ts";
 import { decodeInlineFiles, sha256Hex } from "./inline-files.ts";
 import type { R2Config, UrlSigning } from "../storage/signed-urls.ts";
 import { deletePrefix, signDownloadUrl, signUploadUrl } from "../storage/signed-urls.ts";
+import { browseGames } from "./browse.ts";
 import { forEachBundleFile } from "./bundle-extract.ts";
 import { sourceArchive } from "./source-archive.ts";
 import { isSlugReserved } from "./reserved-slugs.ts";
@@ -48,38 +48,6 @@ const requireSigning = (signing: UrlSigning | undefined) => {
   }
 
   return signing;
-};
-
-const validateManifest = (files: z.infer<typeof fileSchema>[]) => {
-  const hasIndex = files.some((f) => f.path === "index.html");
-
-  if (!hasIndex) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "Deployment must contain index.html at the root.",
-    });
-  }
-
-  const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
-
-  if (totalBytes > MAX_TOTAL_SIZE) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: `Total deploy size ${totalBytes} exceeds limit ${MAX_TOTAL_SIZE}.`,
-    });
-  }
-
-  const paths = new Set<string>();
-
-  for (const f of files) {
-    if (paths.has(f.path)) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: `Duplicate path "${f.path}" in manifest.`,
-      });
-    }
-
-    paths.add(f.path);
-  }
-
-  return totalBytes;
 };
 
 const INSERT_BATCH_SIZE = 10;
@@ -480,95 +448,11 @@ const publishDeployment = async (
   });
 };
 
-const authed = os.deploy.use(requireSession);
+const authed = os.games.use(requireSession);
 
-export const deployRouter = {
-  /**
-   * Begin a new deployment. Validates the slug, overwrites any previous
-   * deployment for this game (single-deploy MVP), and returns presigned PUT
-   * URLs the client uses to upload each file directly to R2.
-   */
-  create: authed.create.handler(async ({ context, input }) => {
-    const r2 = requireR2(context.r2);
-    const signing = requireSigning(context.signing);
-    const userId = context.session.user.id;
-
-    if (isSlugReserved(input.slug)) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: `Slug "${input.slug}" is reserved.`,
-      });
-    }
-
-    const totalBytes = validateManifest(input.files);
-
-    const existing = await claimGame(context.db, userId, { name: input.name, slug: input.slug });
-    const gameId = existing.id;
-
-    if (existing.currentDeploymentId !== null && existing.currentDeploymentId !== "") {
-      await deletePrefix({ prefix: `games/${gameId}/`, r2 });
-      await deletePrefix({ prefix: `sources/${gameId}/`, r2 });
-      await context.db.update(game).set({ currentDeploymentId: null }).where(eq(game.id, gameId));
-      await context.db.delete(deployment).where(eq(deployment.gameId, gameId));
-    }
-
-    const deploymentId = crypto.randomUUID();
-    const sourceKey = input.source ? sourceKeyFor(gameId, deploymentId) : null;
-    await context.db.insert(deployment).values({
-      fileCount: input.files.length,
-      gameId,
-      id: deploymentId,
-      sourceBytes: input.source?.bytes ?? null,
-      sourceKey,
-      status: "pending",
-      totalBytes,
-    });
-
-    const fileRows = input.files.map((f) => ({
-      contentType: f.contentType,
-      deploymentId,
-      path: f.path,
-      r2Key: `games/${gameId}/${deploymentId}/${f.path}`,
-      sha256: f.sha256,
-      size: f.size,
-    }));
-
-    const BATCH_SIZE = 10;
-
-    await runInOrder(batchesOf(fileRows, BATCH_SIZE), async (batch) => {
-      await context.db.insert(deploymentFile).values(batch);
-    });
-
-    const uploads = await Promise.all(
-      fileRows.map(async (row) => ({
-        headers: { "content-type": row.contentType },
-        path: row.path,
-        url: await signUploadUrl({
-          contentType: row.contentType,
-          signing,
-          target: { key: row.r2Key },
-        }),
-      })),
-    );
-
-    const sourceUpload =
-      sourceKey !== null && sourceKey !== ""
-        ? {
-            headers: { "content-type": "application/gzip" },
-            url: await signUploadUrl({
-              contentType: "application/gzip",
-              signing,
-              target: { key: sourceKey },
-            }),
-          }
-        : null;
-
-    return {
-      deploymentId,
-      gameId,
-      sourceUpload,
-      uploads,
-    };
-  }),
+export const gamesRouter = {
+  /** The site's featured games, filtered by `query` words (all must match) and `tag`. */
+  browse: os.games.browse.handler(({ input }) => browseGames(input)),
 
   /**
    * Hard-delete a game: drop the game row (cascades to deployment +
@@ -579,11 +463,11 @@ export const deployRouter = {
     const userId = context.session.user.id;
 
     const g = await context.db.query.game.findFirst({
-      where: { id: input.gameId, userId },
+      where: { slug: input.slug, userId },
     });
 
     if (!g) {
-      throw new ORPCError("NOT_FOUND");
+      throw new ORPCError("NOT_FOUND", { message: `You have no game "${input.slug}".` });
     }
 
     await deletePrefix({ prefix: `games/${g.id}/`, r2 });
@@ -595,48 +479,12 @@ export const deployRouter = {
   }),
 
   /**
-   * Mark a pending deployment as ready and flip the game's current pointer.
-   * After this call, `{slug}.vibedgames.com` serves the new files.
-   */
-  finalize: authed.finalize.handler(async ({ context, input }) => {
-    const userId = context.session.user.id;
-
-    const dep = await context.db.query.deployment.findFirst({
-      where: { id: input.deploymentId },
-    });
-
-    if (!dep) {
-      throw new ORPCError("NOT_FOUND", { message: "Deployment not found." });
-    }
-
-    const g = await context.db.query.game.findFirst({
-      where: { id: dep.gameId },
-    });
-
-    if (!g || g.userId !== userId) {
-      throw new ORPCError("FORBIDDEN");
-    }
-
-    if (dep.status !== "pending") {
-      throw new ORPCError("BAD_REQUEST", {
-        message: `Deployment already ${dep.status}.`,
-      });
-    }
-
-    await context.db.update(deployment).set({ status: "ready" }).where(eq(deployment.id, dep.id));
-
-    await context.db.update(game).set({ currentDeploymentId: dep.id }).where(eq(game.id, g.id));
-
-    return { slug: g.slug, url: publicGameUrl(context.productionURL, g.slug) };
-  }),
-
-  /**
    * Resolve a slug's current source archive to a short-lived download URL.
    * Source is forkable by default: any authenticated user may fork any
    * project that shipped source (login required, not ownership). Throws
    * NOT_FOUND if the slug has no deployment or that deployment shipped none.
    */
-  getSource: authed.getSource.handler(async ({ context, input }) => {
+  source: authed.source.handler(async ({ context, input }) => {
     const signing = requireSigning(context.signing);
 
     const g = await context.db.query.game.findFirst({
@@ -717,11 +565,11 @@ export const deployRouter = {
   }),
 
   /**
-   * Deploy from files carried in the request. Unlike `create`, the live
-   * deployment stays up while a new one is staged beside it (call after call),
-   * and is removed only once `publish` has pointed the game at the new one.
+   * Deploy from files carried in the request. The live deployment stays up
+   * while a new one is staged beside it (call after call), and is removed only
+   * once `publish` has pointed the game at the new one.
    */
-  upload: authed.upload.handler(async ({ context, input }) => {
+  deploy: authed.deploy.handler(async ({ context, input }) => {
     const r2 = requireR2(context.r2);
     const signing = requireSigning(context.signing);
 
