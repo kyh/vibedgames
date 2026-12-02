@@ -38,7 +38,7 @@ pnpm start --dir ~/games/my-proto    # adopt & evolve whatever project lives in 
 pnpm start   neon-slasher --idea "a top-down neon slasher where every hit shakes the screen"
 # …builds, generates art, iterates forever — but does NOT publish until you approve…
 pnpm status  neon-slasher    # peek at progress
-pnpm approve neon-slasher    # publish the current build to neon-slasher.vibedgames.com
+pnpm approve-game neon-slasher    # publish the current build to neon-slasher.vibedgames.com
 pnpm stop    neon-slasher    # graceful stop (or just Ctrl-C / the S key)
 ```
 
@@ -77,7 +77,7 @@ runtime without stopping it:
 - **`p`** — pause after the current step / resume
 - **`s`** — stop after the current step · **`⇧S`** — stop at the next release
   point (a ship, or a ship-ready build)
-- **`a`** — approve one deployment (same as `pnpm approve <slug>`)
+- **`a`** — approve one deployment (same as `pnpm approve-game <slug>`)
 - **`enter`** — resume a stopped agent from its saved phase
 - **`↑↓` / `PgUp`** — scroll the activity feed
 - **`q` / Ctrl-C** — stop, then exit; press again while stopping to force quit
@@ -130,7 +130,7 @@ identifiable up front: a slug, `--dir`, or `--idea`).
 
 By default **nothing goes live without you.** The agent builds, playtests, and
 keeps improving the game locally; when it reaches a release point it does **not**
-publish — it just records that a build is ready. Run `pnpm approve <slug>`
+publish — it just records that a build is ready. Run `pnpm approve-game <slug>`
 and the agent ships the **current** build (after the in-flight step finishes,
 so what goes live is the build you approved, not a newer one). Approval grants
 **one** deployment; the next release needs fresh approval. Pass `--auto-deploy`
@@ -147,7 +147,7 @@ The game's project directory defaults to `apps/factory/.workspaces/<slug>/`
 (gitignored). Pass `--dir <path>` to put it anywhere you like — e.g.
 `pnpm start my-game --idea "…" --dir ~/games/my-game`. If you point it
 **outside this repo**, run `vg init` there first so Claude Code can resolve the
-vibedgames skills. (`stop`, `status`, and `approve` take the same `--dir`.)
+vibedgames skills. (`stop`, `status`, and `approve-game` take the same `--dir`.)
 
 If `--dir` points at a directory that **already contains a project**, the agent
 **builds upon it** instead of scaffolding fresh: it reads the existing source,
@@ -238,7 +238,7 @@ survives restarts and individual context windows):
 - `journal.md` — append-only history every subagent writes to
 - `trace.jsonl` — one span per turn (role, phase, cost, duration, outcome) — the agent's observability trail
 - `STOP` — sentinel; `pnpm stop` writes it, the loop halts after the current step
-- `APPROVE` — one-shot deploy approval; `pnpm approve` writes it, the next ship consumes it
+- `APPROVE` — one-shot deploy approval; `pnpm approve-game` writes it, the next ship consumes it
 
 The game itself is scaffolded directly into the game directory (default
 `apps/factory/.workspaces/<slug>/`, gitignored; override with `--dir`).
@@ -316,9 +316,10 @@ From the repo root, target the package with `-F`:
 pnpm -F @repo/factory start <slug> --idea "<one-line idea>"
 ```
 
-The `start`, `stop`, `status`, and `approve` scripts each run `pnpm build &&
-node dist/index.js <cmd>`; everything after the script name (the slug and any
-flags) is passed straight through. `pnpm typecheck` runs `tsc --noEmit`.
+The `start`, `stop`, `status`, and `approve-game` scripts each run `pnpm build &&
+node dist/index.js <cmd>` (`approve-game` runs `approve`: pnpm 12's builtin
+`pnpm approve` would shadow a script named `approve`); everything after the
+script name (the slug and any flags) is passed straight through. `pnpm typecheck` runs `tsc --noEmit`.
 
 ### `start` options
 
@@ -336,7 +337,7 @@ flags) is passed straight through. `pnpm typecheck` runs `tsc --noEmit`.
 | `--idle-timeout`    | `45`                              | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                   |
 | `--session-timeout` | `120`                             | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                        |
 | `--interval`        | `0`                               | ms to pause between subagent runs.                                                                                                                         |
-| `--auto-deploy`     | off                               | Deploy automatically. Default OFF — deploys wait for `pnpm approve <slug>`.                                                                                |
+| `--auto-deploy`     | off                               | Deploy automatically. Default OFF — deploys wait for `pnpm approve-game <slug>`.                                                                           |
 | `--skip-ship`       | off                               | Never prepare a release at all (use while testing).                                                                                                        |
 | `--dir`             | `apps/factory/.workspaces/<slug>` | Where the game lives — its project directory.                                                                                                              |
 | `--guarded`         | off                               | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                       |
@@ -347,7 +348,7 @@ Re-running `pnpm start <slug>` **resumes** from the saved phase.
 ### Other commands
 
 ```bash
-pnpm approve <slug>   # grant one deployment of the current build
+pnpm approve-game <slug>   # grant one deployment of the current build
 pnpm status  <slug>   # show phase / shipped / live URL / pending approval (--json for machine output)
 pnpm stop    <slug>   # graceful stop after the current step
 ```
@@ -360,7 +361,7 @@ block waiting for approvals and is no longer autonomous). That means subagents
 run shell/file tools and **`vg generate` (costs money)** without asking.
 
 - **Deploys are gated by default** — nothing publishes to production until you
-  run `pnpm approve <slug>`. Only `--auto-deploy` lets the loop publish on
+  run `pnpm approve-game <slug>`. Only `--auto-deploy` lets the loop publish on
   its own (it writes to production R2 and serves a live game).
 - Use `--max-cycles` while you're trying it out; `--skip-ship` if you never want
   it to even prepare a release.

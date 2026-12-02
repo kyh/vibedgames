@@ -8,7 +8,7 @@
     "start": "pnpm build && node dist/index.js start",
     "stop": "pnpm build && node dist/index.js stop",
     "status": "pnpm build && node dist/index.js status",
-    "approve": "pnpm build && node dist/index.js approve",
+    "approve-game": "pnpm build && node dist/index.js approve",
     "clean": "rm -rf .turbo .cache node_modules .workspaces dist",
     "typecheck": "tsc --noEmit",
     "build:npm": "pnpm build && node scripts/build.ts"

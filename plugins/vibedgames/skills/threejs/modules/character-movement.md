@@ -4,7 +4,7 @@ Copy this file into the project as `src/modules/character-movement.ts`, unchange
 
 ```ts
 import { Vector3 } from "three";
-import { clamp, smoothingAlpha, smoothToward } from "./math";
+import { clamp, smoothingAlpha, smoothToward } from "./math.ts";
 
 const EPS = 1e-6;
 const EPS_SQ = EPS * EPS;

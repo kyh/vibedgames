@@ -40,7 +40,7 @@ export const client = new MultiplayerClient({
 `net/session.ts` — domain verbs, host-only enforcement lives here, not in scenes:
 
 ```ts
-import { client } from "./client";
+import { client } from "./client.ts";
 
 export const session = {
   get isHost() {
