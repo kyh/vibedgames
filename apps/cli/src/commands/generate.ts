@@ -759,7 +759,8 @@ const mediaCommands = {
 
 export const generateCommand = defineCommand({
   meta: {
-    description: "Generate, edit, and inspect images, video, and audio.",
+    description:
+      "Generate game media (image, video, audio, 3D) on default models, or run any model. Same as the generate_* MCP tools.",
     name: "generate",
   },
   subCommands: {

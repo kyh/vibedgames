@@ -29,7 +29,9 @@ vg login              # authenticate via browser
 vg logout             # clear credentials
 vg whoami             # show current user
 vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug)
-vg deployments [delete <slug> --yes]  # list your games, or delete one
+vg games list         # your games and their live deployments
+vg games delete <slug> --yes   # delete one of your games, permanently
+vg games browse [query] [--tag 3d|camera|multiplayer]  # the games on vibedgames (no login)
 vg fork <slug> [target]  # fork a project's shipped source under a new slug
 vg skills [name]      # list the game-studio skills, or print one's SKILL.md
 vg credits            # credit balance + recent usage
@@ -43,7 +45,47 @@ vg generate pricing <model>       # fetch pricing for a model
 vg generate status <model> <id>   # check an async request (--result, --cancel)
 vg generate upload <file>         # upload an asset, get a URL
 vg generate docs <query>          # search generative-model documentation
+vg generate image|video|3d|animate-3d|music|sound|speech|remove-background  # on default models
+
+vg asset <tool>       # sprite, sheet, model and audio tools (`vg asset --help`)
+vg check <tool>       # headless checks: canvas, net, scripted-playtest
+vg playtest <args…>   # drive a real browser; `vg playtest run` has a model play
+vg distribute <target>  # package for a portal, iOS or Android
 ```
+
+## Conventions for agents
+
+- **Output.** Every command that returns data takes `--json` (or `VG_JSON_OUTPUT=1`)
+  and `--field <path>`. Data goes to stdout; progress, warnings and errors go to
+  stderr. Colour is off unless stdout is a terminal (`FORCE_COLOR` turns it back on).
+- **Exit codes.** `0` success, `1` failure (not logged in, the API refused, a
+  file is missing, input the API rejects), `2` bad usage: an unknown flag, or a
+  confirmation an agent has to pass explicitly (`--yes`).
+- **No prompts without a TTY.** Anything destructive refuses with exit 2 and
+  names the flag to pass instead of waiting for input.
+- **One name everywhere.** A command, its MCP tool and its API procedure share a
+  name: the tool is the command with `_` for spaces, the procedure is
+  `<router>.<command>`.
+
+| `vg` command                                                  | MCP tool                       | API procedure                           |
+| ------------------------------------------------------------- | ------------------------------ | --------------------------------------- |
+| `vg deploy`                                                   | `deploy`                       | `games.deploy`                          |
+| `vg games list`                                               | `deployments`¹                 | `games.list`                            |
+| `vg games delete`                                             | `deployments_delete`¹          | `games.delete`                          |
+| `vg games browse`                                             | `games_browse`                 | `games.browse`                          |
+| `vg fork`                                                     | `fork`                         | `games.source`                          |
+| `vg generate run`                                             | `generate`¹                    | `generate.run`                          |
+| `vg generate <status\|models\|schema\|pricing\|docs\|upload>` | `generate_<same>`              | `generate.<same>`                       |
+| `vg generate <image\|video\|3d\|…>`                           | `generate_<same>` (`-` as `_`) | `generate.image`, `generate.model3d`, … |
+| `vg credits`                                                  | `credits` (balance only)       | `credits.me`                            |
+| `vg skills`                                                   | `skills`                       | (`/.well-known/agent-skills`)           |
+| `vg whoami`                                                   | `whoami`                       | `auth.me`                               |
+
+¹ Renamed to `games_list`, `games_delete` and `generate_run` once the ChatGPT
+directory review approves: it snapshots tool names, so a rename mid-review breaks it.
+
+Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
+`playtest`, `check`, `distribute`, `completions`) have no tool.
 
 Most commands support `--json` for machine-readable output, and `--field <path>`
 to print one value out of it — `vg generate upload x.png --field url` prints the
@@ -72,7 +114,7 @@ installed as a platform-specific optional package on first use — the CLI itsel
 carries none of it.
 
 `vg generate` calls the `generate.*` procedures (`run`, `status`, `models`,
-`schema`, `pricing`, `docs`, `upload`), the same ones the MCP `generate_*`
+`schema`, `pricing`, `docs`, `upload` and one per asset type), the same ones the MCP `generate_*`
 tools call — the server holds the provider API key, so generation works for any logged-in user with no local keys.
 
 ## Using with a coding agent
@@ -86,10 +128,10 @@ Run `vg init` in your project to install the full set of game-building skills
 1. Picks the build output (`dist`/`build`/`out`) when the directory is a project root
 2. Walks the directory, checks the caps and that `index.html` exists, and packs it into one
    `.tgz` bundle
-3. Calls `deploy.upload` with `bundle: true` (and the `--source` archive) — stages a deployment
+3. Calls `games.deploy` with `bundle: true` (and the `--source` archive) — stages a deployment
    beside the live one and gets a signed `/api/upload` URL for the bundle
 4. PUTs the bundle there
-5. Calls `deploy.upload` again with `publish: true` — the server unpacks the bundle and the game
+5. Calls `games.deploy` again with `publish: true` — the server unpacks the bundle and the game
    switches to the new deployment at `{slug}.vibedgames.com`; until then the old one keeps serving
 
 Passing `--source` also uploads a forkable source archive, which is what

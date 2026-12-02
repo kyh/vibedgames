@@ -1,7 +1,12 @@
 #!/usr/bin/env node
-import { defineCommand, runMain } from "citty";
-
 import { PACKAGE_VERSION } from "./lib/package-root.ts";
+
+// WARNING: citty fixes its colour choice at import (even into a pipe); keep this before the dynamic import.
+if (!process.stdout.isTTY && process.env.FORCE_COLOR === undefined) {
+  process.env.NO_COLOR = "1";
+}
+
+const { defineCommand, runMain } = await import("citty");
 
 for (const stream of [process.stdout, process.stderr]) {
   stream.on("error", (error: NodeJS.ErrnoException) => {
@@ -24,7 +29,7 @@ const lazy =
 const main = defineCommand({
   meta: {
     description:
-      "vibedgames CLI — agent-native game deploy & asset tooling (use --json for machine-readable output)",
+      "vibedgames CLI: build, make assets for, playtest and deploy browser games. Made for coding agents: data commands take --json or --field <path>, messages go to stderr, exit 0 ok, 1 failed, 2 bad usage. Each MCP tool is named for its command (`vg generate image` = generate_image).",
     name: "vg",
     version: PACKAGE_VERSION,
   },
@@ -35,10 +40,10 @@ const main = defineCommand({
     config: lazy(async () => await import("./commands/config.ts"), "configCommand"),
     credits: lazy(async () => await import("./commands/credits.ts"), "creditsCommand"),
     deploy: lazy(async () => await import("./commands/deploy.ts"), "deployCommand"),
-    deployments: lazy(async () => await import("./commands/deployments.ts"), "deploymentsCommand"),
     distribute: lazy(async () => await import("./commands/distribute.ts"), "distributeCommand"),
     factory: lazy(async () => await import("./commands/factory.ts"), "factoryCommand"),
     fork: lazy(async () => await import("./commands/fork.ts"), "forkCommand"),
+    games: lazy(async () => await import("./commands/games.ts"), "gamesCommand"),
     generate: lazy(async () => await import("./commands/generate.ts"), "generateCommand"),
     init: lazy(async () => await import("./commands/init.ts"), "initCommand"),
     login: lazy(async () => await import("./commands/login.ts"), "loginCommand"),

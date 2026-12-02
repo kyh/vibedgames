@@ -12,7 +12,7 @@ const SUBCOMMANDS = [
   "login",
   "logout",
   "deploy",
-  "deployments",
+  "games",
   "playtest",
   "factory",
   "fork",
@@ -23,6 +23,8 @@ const SUBCOMMANDS = [
   "update",
   "completions",
   "whoami",
+  "check",
+  "distribute",
 ];
 
 const GENERATE_SUBCOMMANDS = [
@@ -167,7 +169,7 @@ export const completionsCommand = defineCommand({
     },
   },
   meta: {
-    description: "Print shell completions for vg. Pipe into your shell's completion dir.",
+    description: "Print shell completions for bash, zsh or fish.",
     name: "completions",
   },
   run: ({ args }) => {

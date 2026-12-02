@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { GAME_TAGS } from "./featured-games.ts";
+
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;
 export const MAX_TOTAL_SIZE = 200 * 1024 * 1024;
 export const MAX_FILE_COUNT = 500;
@@ -39,22 +41,6 @@ export const fileSchema = z.object({
     ),
 });
 
-export const createInput = z.object({
-  files: z.array(fileSchema).min(1).max(MAX_FILE_COUNT),
-  name: z.string().max(120).optional(),
-  slug: slugSchema,
-  source: z
-    .object({
-      bytes: z.number().int().positive().max(MAX_SOURCE_SIZE),
-      sha256: z.string().length(64),
-    })
-    .optional(),
-});
-
-export const finalizeInput = z.object({
-  deploymentId: z.string(),
-});
-
 export const deleteInput = z.object({
   gameId: z
     .string()
@@ -63,7 +49,7 @@ export const deleteInput = z.object({
     ),
 });
 
-export const getSourceInput = z.object({
+export const sourceInput = z.object({
   slug: slugSchema.describe(
     "The slug of the game to fork, as in its address `{slug}.vibedgames.com`, e.g. `space-pong`; any game deployed with source can be forked",
   ),
@@ -100,7 +86,7 @@ const presignedFileSchema = fileSchema.extend({
 
 export type PresignedFile = z.infer<typeof presignedFileSchema>;
 
-export const uploadInput = z.object({
+export const deployInput = z.object({
   bundle: z
     .boolean()
     .default(false)
@@ -169,3 +155,34 @@ export const uploadInput = z.object({
       "Your own forkable source archive (a .tar.gz of the project, what `vg deploy --source` packs), which you PUT to the `sourceUpload` URL this call returns; omit for none. Not with `source: true`",
     ),
 });
+
+export const browseInput = z.object({
+  query: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .describe("Words to match against a game's name, description and tags"),
+  tag: z.enum(GAME_TAGS).optional().describe("Only games with this tag"),
+});
+
+const galleryGame = z.object({
+  coverUrl: z.url().describe("Landscape cover image"),
+  description: z.string(),
+  name: z.string(),
+  playUrl: z.url().describe("Where the game runs, in the browser"),
+  portraitUrl: z.url().optional().describe("Portrait cover image"),
+  slug: z.string(),
+  tags: z.array(z.enum(GAME_TAGS)),
+});
+
+export const browseOutput = z.object({
+  galleryUrl: z.url().describe("The gallery on the website"),
+  games: z.array(galleryGame),
+});
+
+export type BrowseInput = z.infer<typeof browseInput>;
+
+export type GalleryGame = z.infer<typeof galleryGame>;
+
+export type BrowseOutput = z.infer<typeof browseOutput>;

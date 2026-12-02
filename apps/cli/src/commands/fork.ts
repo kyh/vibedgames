@@ -67,7 +67,7 @@ export const forkCommand = defineCommand({
   args: forkArgs,
   meta: {
     description:
-      "Fork another project's source so you can build on it. Downloads the source a project shipped with `vg deploy`, extracts it locally, and rewrites it to a new slug.",
+      "Download a deployed game's source into a new project under a new slug, to build on it. Same as the fork MCP tool.",
     name: "fork",
   },
   run: async ({ args, rawArgs }) => {
@@ -103,7 +103,7 @@ export const forkCommand = defineCommand({
     let src;
 
     try {
-      src = await client.deploy.getSource({ slug: source });
+      src = await client.games.source({ slug: source });
     } catch (error) {
       consola.error(error instanceof Error ? error.message : String(error));
       process.exit(1);

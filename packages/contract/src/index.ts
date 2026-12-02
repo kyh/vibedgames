@@ -9,7 +9,7 @@ import { apiKeyContract } from "./auth/api-key-contract.ts";
 import { authContract } from "./auth/auth-contract.ts";
 import { connectedAppsContract } from "./auth/connected-apps-contract.ts";
 import { creditsContract } from "./credits/credits-contract.ts";
-import { deployContract } from "./deploy/deploy-contract.ts";
+import { gamesContract } from "./games/games-contract.ts";
 import { generateContract } from "./generate/generate-contract.ts";
 import { playtestContract } from "./playtest/playtest-contract.ts";
 import { waitlistContract } from "./waitlist/waitlist-contract.ts";
@@ -21,7 +21,7 @@ export const contract = {
   auth: authContract,
   connectedApps: connectedAppsContract,
   credits: creditsContract,
-  deploy: deployContract,
+  games: gamesContract,
   generate: generateContract,
   playtest: playtestContract,
   waitlist: waitlistContract,
@@ -34,8 +34,8 @@ export type ContractClient = RouterContractClient<Contract>;
 /**
  * Inference helpers for input types
  * @example
- * type ForwardInput = RouterInputs['generate']['forward']
- *      ^? { method: "GET" | "POST" | "PUT" | "DELETE"; path: string; … }
+ * type SourceInput = RouterInputs['games']['source']
+ *      ^? { slug: string }
  **/
 export type RouterInputs = InferContractRouterInputs<Contract>;
 

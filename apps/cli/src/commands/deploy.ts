@@ -5,7 +5,7 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { MAX_UPLOAD_BODY } from "@repo/contract/deploy/deploy-schema";
+import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 
 import { createClient } from "../lib/api.ts";
 import { packBuild, packSource } from "../lib/archive.ts";
@@ -174,7 +174,7 @@ const publishDeployment: (
   { deploymentId, slug }: { deploymentId: string; slug: string },
 ) => Promise<{ url: string }> = async (client, { deploymentId, slug }) => {
   try {
-    const published = await client.deploy.upload({ deploymentId, publish: true, slug });
+    const published = await client.games.deploy({ deploymentId, publish: true, slug });
 
     if (published.url === null) {
       throw new Error("The deployment did not publish.");
@@ -191,7 +191,7 @@ const publishDeployment: (
 export const deployCommand = defineCommand({
   args: deployArgs,
   meta: {
-    description: "Deploy a game to vibedgames",
+    description: "Deploy a built game to {slug}.vibedgames.com. Same as the deploy MCP tool.",
     name: "deploy",
   },
   run: async ({ args, rawArgs }) => {
@@ -258,7 +258,7 @@ export const deployCommand = defineCommand({
     let created;
 
     try {
-      created = await client.deploy.upload({
+      created = await client.games.deploy({
         bundle: asBundle,
         name: config.name,
         presign: asBundle

@@ -11,7 +11,7 @@ const whoamiArgs = { ...outputArgs } as const;
 export const whoamiCommand = defineCommand({
   args: whoamiArgs,
   meta: {
-    description: "Show the currently authenticated user",
+    description: "Show the signed-in account. Same as the whoami MCP tool.",
     name: "whoami",
   },
   run: async ({ args, rawArgs }) => {

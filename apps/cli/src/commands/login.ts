@@ -41,7 +41,8 @@ const fail = (message: string): never => {
 
 export const loginCommand = defineCommand({
   meta: {
-    description: "Authenticate with vibedgames",
+    description:
+      "Sign in to vibedgames in a browser. Agents without one set VG_TOKEN to an API key instead.",
     name: "login",
   },
   run: async () => {

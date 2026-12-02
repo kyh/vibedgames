@@ -45,12 +45,16 @@ export const docsDoc: Doc = {
             "vg config                # saved settings (generate.provider, update.auto, …)",
             "vg login | logout | whoami",
             "vg deploy [dir]          # ship a built game to {slug}.vibedgames.com",
-            "vg deployments           # your games; `delete <slug> --yes` removes one",
+            "vg games list            # your games; `vg games delete <slug> --yes` removes one",
+            "vg games browse [query]  # the games on vibedgames, to play or fork",
             "vg fork <slug> [target]  # fork another project's shipped source",
             "vg skills [name]         # list the game-studio skills, or print one",
             "vg credits               # generation credit balance and recent usage",
             "vg playtest <url>        # drive a real browser against a game",
+            "vg asset <tool>          # sprite, sheet, model and audio processing",
+            "vg distribute <target>   # package for itch, Poki, iOS, Android, …",
             "",
+            "vg generate image | video | 3d | animate-3d | music | sound | speech | remove-background",
             "vg generate models [query]      # search the model endpoint catalog",
             "vg generate schema <model>      # a model's input/output schema",
             "vg generate pricing <model>     # a model's pricing",
@@ -73,7 +77,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `waitlist`, `deploy`, `generate`, `playtest`, `credits` and `admin`.',
+          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `waitlist`, `games`, `generate`, `playtest`, `credits` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
         },
         {
           kind: "p",
@@ -81,7 +85,7 @@ export const docsDoc: Doc = {
         },
         {
           code: [
-            "curl -s -X POST https://www.vibedgames.com/api/v1/deploy/list \\",
+            "curl -s -X POST https://www.vibedgames.com/api/v1/games/list \\",
             '  -H "Authorization: Bearer $VG_TOKEN"',
           ].join("\n"),
           kind: "code",
@@ -93,7 +97,7 @@ export const docsDoc: Doc = {
         },
         {
           kind: "p",
-          text: "Agents that speak MCP get the same platform as tools at `https://www.vibedgames.com/mcp` (Streamable HTTP, stateless), one per `vg` command that reaches the server, named for it with `_` for spaces: `whoami`, `credits` (the balance and recent ledger entries only: buying credit and redeeming codes stay on the site and in `vg credits buy` / `vg credits redeem`), `deploy`, `deployments` (`deployments_delete`), `fork`, `generate` (`generate_status`, `generate_models`, `generate_schema`, `generate_pricing`, `generate_docs`, `generate_upload`), the asset tools `generate_image`, `generate_video`, `generate_speech`, `generate_music`, `generate_sound`, `generate_3d`, `generate_animate_3d` and `generate_remove_background` (`vg generate image`, `vg generate animate-3d`, …, each on the default model the model-catalog skill names, with that model's main inputs typed) `games_browse`, which lists the games on the site (hosts that support MCP Apps, such as Claude and ChatGPT, show it as a gallery to play from), and `skills`, which serves the bundled game-studio skills; the same skills, supporting files included, are `skill://` resources under the MCP Skills extension (`skills/list`, `skills/get`). An agent with a shell deploys with `npx vibedgames deploy ./dist`, the same API key in `VG_TOKEN`. The `deploy` tool is the same procedure: call it with `bundle: true`, PUT the build as one `.tgz` (`tar -czf game.tgz -C dist .`) to the `bundleUpload` URL it returns, then call it with the `deploymentId` and `publish: true`, which unpacks it and goes live. With no shell, text files ride the call and URLs of assets `generate` made are fetched by the server. `source: true` keeps the deployed files as the game's forkable source. Large bytes never ride a tool call: `generate_upload` returns an `/api/upload` URL to PUT a model input to, and `fork` an `/api/download` URL for source: an agent's shell only ever needs to reach vibedgames.com. Connectors such as claude.ai and ChatGPT sign in with OAuth: add the URL, approve the app on vibedgames, and it gets a token for `/mcp` alone. Anything else sends an API key (`vg_…`, from [Settings](/settings)) as `Authorization: Bearer`; browser cookies are ignored.",
+          text: "Agents that speak MCP get the same platform as tools at `https://www.vibedgames.com/mcp` (Streamable HTTP, stateless), one per `vg` command that reaches the server, named for it with `_` for spaces: `whoami`, `credits` (the balance and recent ledger entries only: buying credit and redeeming codes stay on the site and in `vg credits buy` / `vg credits redeem`), `deploy`, `deployments` (`vg games list`) and `deployments_delete` (`vg games delete`), `fork`, `generate` (`vg generate run`; `generate_status`, `generate_models`, `generate_schema`, `generate_pricing`, `generate_docs`, `generate_upload`), the asset tools `generate_image`, `generate_video`, `generate_speech`, `generate_music`, `generate_sound`, `generate_3d`, `generate_animate_3d` and `generate_remove_background` (`vg generate image`, `vg generate animate-3d`, …, each on the default model the model-catalog skill names, with that model's main inputs typed), `games_browse` (`vg games browse`), which lists the games on the site (hosts that support MCP Apps, such as Claude and ChatGPT, show it as a gallery to play from), and `skills`, which serves the bundled game-studio skills; the same skills, supporting files included, are `skill://` resources under the MCP Skills extension (`skills/list`, `skills/get`). An agent with a shell deploys with `npx vibedgames deploy ./dist`, the same API key in `VG_TOKEN`. The `deploy` tool is the same procedure: call it with `bundle: true`, PUT the build as one `.tgz` (`tar -czf game.tgz -C dist .`) to the `bundleUpload` URL it returns, then call it with the `deploymentId` and `publish: true`, which unpacks it and goes live. With no shell, text files ride the call and URLs of assets `generate` made are fetched by the server. `source: true` keeps the deployed files as the game's forkable source. Large bytes never ride a tool call: `generate_upload` returns an `/api/upload` URL to PUT a model input to, and `fork` an `/api/download` URL for source: an agent's shell only ever needs to reach vibedgames.com. Connectors such as claude.ai and ChatGPT sign in with OAuth: add the URL, approve the app on vibedgames, and it gets a token for `/mcp` alone. Anything else sends an API key (`vg_…`, from [Settings](/settings)) as `Authorization: Bearer`; browser cookies are ignored.",
         },
         {
           code: [

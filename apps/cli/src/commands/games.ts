@@ -1,7 +1,9 @@
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { authErrorCode, createClient } from "../lib/api.ts";
+import { GAME_TAGS } from "@repo/contract/games/featured-games";
+
+import { authErrorCode, createClient, createPublicClient } from "../lib/api.ts";
 import { getToken } from "../lib/config.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
@@ -25,12 +27,24 @@ const fail = (doing: string, code: string | null, message: string): never => {
 
 const listGames = async () => {
   try {
-    const { games } = await createClient().deploy.list();
+    const { games } = await createClient().games.list();
 
     return games;
   } catch (error) {
     return fail(
       "Could not list your games",
+      authErrorCode(error),
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+};
+
+const browseGames = async (query: string | undefined, tag?: (typeof GAME_TAGS)[number]) => {
+  try {
+    return await createPublicClient().games.browse({ query, tag });
+  } catch (error) {
+    return fail(
+      "Could not browse games",
       authErrorCode(error),
       error instanceof Error ? error.message : String(error),
     );
@@ -50,7 +64,7 @@ const listArgs = { ...outputArgs } as const;
 const listCommand = defineCommand({
   args: listArgs,
   meta: {
-    description: "List your games and their live deployments (the default).",
+    description: "List your games and their live deployments.",
     name: "list",
   },
   run: async ({ args, rawArgs }) => {
@@ -73,7 +87,9 @@ const listCommand = defineCommand({
     }
 
     if (rows.length === 0) {
-      consola.log("No games yet. Ship one with `vg deploy`.");
+      consola.log(
+        "No games yet. Ship one with `vg deploy`; `vg games browse` shows what others made.",
+      );
 
       return;
     }
@@ -115,7 +131,7 @@ const deleteCommand = defineCommand({
     const game = games.find((g) => g.slug === args.slug);
 
     if (!game) {
-      consola.error(`You have no game "${args.slug}". List yours with \`vg deployments\`.`);
+      consola.error(`You have no game "${args.slug}". List yours with \`vg games list\`.`);
       process.exit(1);
     }
 
@@ -138,7 +154,7 @@ const deleteCommand = defineCommand({
     }
 
     try {
-      await createClient().deploy.delete({ gameId: game.id });
+      await createClient().games.delete({ gameId: game.id });
     } catch (error) {
       fail(
         `Could not delete ${args.slug}`,
@@ -155,14 +171,63 @@ const deleteCommand = defineCommand({
   },
 });
 
-export const deploymentsCommand = defineCommand({
-  args: outputArgs,
-  default: "list",
+const browseArgs = {
+  query: {
+    description: "Words to match against a game's name, description and tags.",
+    required: false,
+    type: "positional",
+  },
+  tag: { description: `Only games with this tag: ${GAME_TAGS.join(", ")}.`, type: "string" },
+  ...outputArgs,
+} as const;
+
+const browseCommand = defineCommand({
+  args: browseArgs,
   meta: {
-    description: "List your games, or delete one.",
-    name: "deployments",
+    description:
+      "Browse the games on vibedgames, for inspiration or to fork (no login needed). Same as the games_browse MCP tool.",
+    name: "browse",
+  },
+  run: async ({ args, rawArgs }) => {
+    assertKnownFlags(rawArgs, browseArgs);
+    const tag = GAME_TAGS.find((known) => known === args.tag);
+
+    if (args.tag !== undefined && args.tag !== "" && tag === undefined) {
+      consola.error(`--tag: expected one of ${GAME_TAGS.join(", ")}, got "${args.tag}".`);
+      process.exit(2);
+    }
+
+    const result = await browseGames(args.query, tag);
+
+    if (writeStructured(result, args)) {
+      return;
+    }
+
+    if (result.games.length === 0) {
+      consola.log(`No games match. See them all at ${result.galleryUrl}`);
+
+      return;
+    }
+
+    for (const game of result.games) {
+      const tags = game.tags.length > 0 ? ` [${game.tags.join(", ")}]` : "";
+      consola.log(`${game.slug}${tags}  ${game.playUrl}\n  ${game.description}`);
+    }
+  },
+});
+
+/**
+ * `vg games`: the `games.*` API procedures, one subcommand each, and the
+ * `games_*` MCP tools. `vg deploy` and `vg fork` are the other two, kept
+ * top-level because they are the verbs an agent reaches for.
+ */
+export const gamesCommand = defineCommand({
+  meta: {
+    description: "List or delete your games, or browse everyone's (`vg games <command> --help`).",
+    name: "games",
   },
   subCommands: {
+    browse: browseCommand,
     delete: deleteCommand,
     list: listCommand,
   },

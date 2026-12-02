@@ -110,14 +110,14 @@ const GamesPage = () => {
   const qc = useQueryClient();
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
 
-  const list = useQuery(orpc.deploy.list.queryOptions());
+  const list = useQuery(orpc.games.list.queryOptions());
 
   const remove = useMutation(
-    orpc.deploy.delete.mutationOptions({
+    orpc.games.delete.mutationOptions({
       onSuccess: async () => {
         toast.success("Game deleted");
 
-        await qc.invalidateQueries({ queryKey: orpc.deploy.list.key() });
+        await qc.invalidateQueries({ queryKey: orpc.games.list.key() });
       },
     }),
   );

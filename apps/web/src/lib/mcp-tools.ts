@@ -21,8 +21,7 @@ import type { AnyProcedure } from "@orpc/server";
 import { call, DecoratedProcedure, ORPCError, os } from "@orpc/server";
 import { z } from "zod";
 
-import { browseGames } from "#/lib/mcp-gallery.ts";
-import { browseInput, browseOutput, GALLERY_URI } from "#/lib/mcp-gallery-schema.ts";
+import { GALLERY_URI } from "#/lib/mcp-gallery-schema.ts";
 
 export { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 
@@ -323,17 +322,17 @@ export const tools = {
 
       return { balanceMicro, entries };
     }),
-  deploy: asTool(appRouter.deploy.upload, {
+  deploy: asTool(appRouter.games.deploy, {
     annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
     name: "deploy",
     title: "Deploy a game",
   }),
-  deployments: asTool(appRouter.deploy.list, {
+  deployments: asTool(appRouter.games.list, {
     annotations: readOnly,
     name: "deployments",
     title: "Your games",
   }),
-  deployments_delete: asTool(appRouter.deploy.delete, {
+  deployments_delete: asTool(appRouter.games.delete, {
     annotations: {
       destructiveHint: true,
       idempotentHint: true,
@@ -343,28 +342,20 @@ export const tools = {
     name: "deployments_delete",
     title: "Delete a game",
   }),
-  fork: asTool(appRouter.deploy.getSource, {
+  fork: asTool(appRouter.games.source, {
     annotations: readOnly,
     name: "fork",
     title: "Fork a game's source",
   }),
-  games_browse: tool
-    .meta(
-      titledTool({
-        _meta: {
-          ui: { resourceUri: GALLERY_URI, visibility: ["model", "app"] },
-          "ui/resourceUri": GALLERY_URI,
-        },
-        annotations: readOnly,
-        description:
-          "Browses the games on vibedgames, as the site's gallery shows them: each with its description, tags (`3d`, `camera` for webcam control, `multiplayer`), cover image and the URL it plays at. `query` matches words in a name, description or tag; `tag` keeps only games with it. Hosts with MCP Apps render it as a gallery to play from.",
-        name: "games_browse",
-        title: "Browse games",
-      }),
-    )
-    .input(browseInput)
-    .output(browseOutput)
-    .handler(({ input }) => browseGames(input)),
+  games_browse: asTool(appRouter.games.browse, {
+    _meta: {
+      ui: { resourceUri: GALLERY_URI, visibility: ["model", "app"] },
+      "ui/resourceUri": GALLERY_URI,
+    },
+    annotations: readOnly,
+    name: "games_browse",
+    title: "Browse games",
+  }),
   ...generateTools,
   ...mediaTools,
   skills: tool

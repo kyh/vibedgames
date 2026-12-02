@@ -3,7 +3,7 @@ import { apiKeyRouter } from "./auth/api-key-router.ts";
 import { authRouter } from "./auth/auth-router.ts";
 import { connectedAppsRouter } from "./auth/connected-apps-router.ts";
 import { creditsRouter } from "./credits/credits-router.ts";
-import { deployRouter } from "./deploy/deploy-router.ts";
+import { gamesRouter } from "./games/games-router.ts";
 import { generateRouter } from "./generate/generate-router.ts";
 import { os } from "./orpc.ts";
 import { playtestRouter } from "./playtest/playtest-router.ts";
@@ -16,7 +16,7 @@ export const appRouter = os.router({
   auth: authRouter,
   connectedApps: connectedAppsRouter,
   credits: creditsRouter,
-  deploy: deployRouter,
+  games: gamesRouter,
   generate: generateRouter,
   playtest: playtestRouter,
   waitlist: waitlistRouter,

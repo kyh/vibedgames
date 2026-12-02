@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { uploadInput } from "@repo/contract/deploy/deploy-schema";
+import { deployInput } from "@repo/contract/games/games-schema";
 
 import { decodeInlineFiles, MAX_FETCHED_BYTES, sha256Hex } from "./inline-files.ts";
 
-const parse = (files: unknown[]) => uploadInput.parse({ files, slug: "my-game" }).files;
+const parse = (files: unknown[]) => deployInput.parse({ files, slug: "my-game" }).files;
 
 const isBadRequest = { code: "BAD_REQUEST" };
 

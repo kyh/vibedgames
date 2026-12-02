@@ -5,7 +5,7 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 import spawn from "cross-spawn";
-import { gameOrigin } from "@repo/contract/deploy/game-origin";
+import { gameOrigin } from "@repo/contract/games/game-origin";
 
 import { getBaseUrl, getConfigDir } from "../lib/config.ts";
 import { isNewerVersion } from "../lib/update.ts";
@@ -346,7 +346,7 @@ export const runPlaytest = (rawArgs: string[]): never => {
 export const playtestCommand = defineCommand({
   meta: {
     description:
-      "Drive a real browser to play a game — snapshot, click, hold keys, read state, screenshot, diff (installs the browser on first use). All arguments pass through: `vg playtest open <url>`, `vg playtest --game <slug>` to open a deployed game, `vg playtest --help` for the full command surface. `vg playtest run` is the exception: a model plays the game and reports (`vg playtest run --help`).",
+      "Drive a real browser against a game: open, click, hold keys, read state, screenshot, diff (arguments pass through; `vg playtest --help`). `vg playtest run` has a model play it and report.",
     name: "playtest",
   },
   run: ({ rawArgs }) => {
