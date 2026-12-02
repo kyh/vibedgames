@@ -301,7 +301,13 @@ export const submitRecipe = async (
     throw error;
   }
 
-  return await follow(context, jobId, input.wait_seconds);
+  try {
+    return await follow(context, jobId, input.wait_seconds);
+  } catch {
+    const started = report(jobId, await readState(jobs, jobId));
+
+    return { ...started, status: "running" as const };
+  }
 };
 
 export const recipeStatus = async (
