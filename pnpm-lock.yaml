@@ -516,6 +516,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      vibedgames:
+        specifier: workspace:*
+        version: link:../cli
       wrangler:
         specifier: 'catalog:'
         version: 4.162.0(@cloudflare/workers-types@5.20261121.1)(@types/node@26.6.6)

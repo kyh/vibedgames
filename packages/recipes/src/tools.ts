@@ -13,6 +13,8 @@ export interface Tools {
   tar?: string;
   /** A folder `vite`, `playwright` (with its Chromium) and `three` resolve from, for `render-model`. */
   renderModules?: string;
+  /** The `vg` CLI's entry script, which the `tool` recipe runs `asset <tool>` with. */
+  vg?: string;
 }
 
 const EXTENSIONS = process.platform === "win32" ? [".exe", ".cmd", ""] : [""];
@@ -65,6 +67,7 @@ export const findTools: () => Tools = () => ({
   ktx: which("toktx"),
   renderModules: process.env.VG_RENDER_MODULES,
   tar: which("tar"),
+  vg: process.env.VG_CLI,
 });
 
 /** Whether every tool a recipe needs is on this machine. */
@@ -89,6 +92,10 @@ export const hasTools = (tools: Tools, needs: readonly RecipeTool[]) =>
 
       case "ktx": {
         return tools.ktx !== undefined;
+      }
+
+      case "vg": {
+        return tools.vg !== undefined;
       }
 
       default: {

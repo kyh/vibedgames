@@ -18,6 +18,7 @@ import { trailerRender } from "./ffmpeg/trailer-render.ts";
 import { videoProbe } from "./ffmpeg/video-probe.ts";
 import { videoToSheet } from "./ffmpeg/video-to-sheet.ts";
 import { collectOutputs, ensureDir, RecipeError, snapshotFiles } from "./recipe.ts";
+import { runTool } from "./tool/run-tool.ts";
 import { findTools } from "./tools.ts";
 
 export { exec, RecipeCommandError } from "./exec.ts";
@@ -41,6 +42,7 @@ const HANDLERS: Record<RecipeName, Handler> = {
   "render-model": renderModel,
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),
   "texture-compress": textureCompress,
+  tool: runTool,
   "trailer-render": trailerRender,
   "video-probe": videoProbe,
   "video-to-sheet": videoToSheet,

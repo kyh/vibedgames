@@ -13,7 +13,7 @@ export const RECIPE_IMAGES = {
 export type RecipeImage = keyof typeof RECIPE_IMAGES;
 
 /** The local programs a recipe needs to run on the caller's machine instead. */
-export type RecipeTool = "blender" | "browser" | "ffmpeg" | "gltf-transform" | "ktx";
+export type RecipeTool = "blender" | "browser" | "ffmpeg" | "gltf-transform" | "ktx" | "vg";
 
 /** The cheapest a hosted recipe job bills, in micro-USD. */
 export const RECIPE_FLOOR_MICRO = 10_000;
@@ -402,6 +402,75 @@ export const renderModelInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+/** The `vg asset <tool>` commands the `tool` recipe runs hosted: every local tool but the interactive tilemap editor, and render-model, which is a recipe of its own. */
+export const HOSTED_ASSET_TOOLS = [
+  "align-framing",
+  "aseprite-inspect",
+  "build-sequence-gif",
+  "chroma-clean",
+  "image-util",
+  "manifest-check",
+  "manifest-export-json",
+  "normalize-canvas",
+  "normalize-factory",
+  "pack-spritesheet",
+  "pixel-snapper",
+  "pixel-snapper-sheet",
+  "process-sheet",
+  "rebuild-object",
+  "recover-component-frames",
+  "ref-sxs",
+  "sheet-probe",
+  "sheet-qc",
+  "size-contract",
+  "sizes",
+  "sprite-baseline",
+  "sprite-presets",
+  "sprite-prompt",
+] as const;
+
+/** The most input files one `tool` job takes by URL. */
+export const MAX_TOOL_INPUTS = 32;
+
+const PLAIN_NAME = /^(?!\.{1,2}$)[\w.-]{1,128}$/u;
+
+export const toolInput = z
+  .object({
+    archive_url: mediaUrl(
+      "A .tar of input files and folders, unpacked at the root of the run folder (`vg asset <tool> --where cloud` packs the paths its arguments name)",
+    ).optional(),
+    args: z
+      .array(z.string().max(1024))
+      .max(64)
+      .default([])
+      .describe(
+        'The tool\'s arguments, exactly as `vg asset <tool>` takes them, with files named by their path in the run folder (e.g. `["frames", "--out", "sheet.png"]`). Every file the tool writes there comes back as an output',
+      ),
+    input_names: z
+      .array(z.string().regex(PLAIN_NAME))
+      .max(MAX_TOOL_INPUTS)
+      .optional()
+      .describe(
+        "The file name each `input_urls` entry lands under, in order (e.g. `hero.png`); `input-1.png`, `input-2.png`… by default",
+      ),
+    input_urls: z
+      .array(mediaUrl("An input file the arguments name"))
+      .max(MAX_TOOL_INPUTS)
+      .default([])
+      .describe("Input files, placed at the root of the run folder under `input_names`"),
+    tool: z
+      .enum(HOSTED_ASSET_TOOLS)
+      .describe(
+        "The `vg asset` tool to run; its flags are in `vg asset <tool> --help` and the skills that use it",
+      ),
+    wait_seconds: waitSeconds,
+  })
+  .refine(
+    (input) =>
+      input.input_names === undefined || input.input_names.length === input.input_urls.length,
+    { message: "Give one input_names entry per input_urls entry.", path: ["input_names"] },
+  );
+
 export const statusInput = z.object({
   job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
   wait_seconds: waitSeconds,
@@ -491,6 +560,15 @@ export const RECIPES = {
     input: textureCompressInput,
     tools: ["gltf-transform"],
   },
+  tool: {
+    description:
+      "Runs one of the `vg asset` image, sprite and sheet tools (pack-spritesheet, process-sheet, pixel-snapper, chroma-clean, sheet-qc, rebuild-object…) on vibedgames' servers, for a caller with no shell: the same code the CLI runs on the user's machine. Put the inputs in through `input_urls` or `archive_url`, pass the tool's arguments as the CLI takes them, and get back every file it writes plus what it printed.",
+    title: "Run a vg asset tool",
+    capSeconds: 120,
+    image: "tools",
+    input: toolInput,
+    tools: ["vg"],
+  },
   "trailer-render": {
     description:
       "Cuts clips from source videos into one edit with optional crossfades and a colour LUT, scales to one size and frame rate, lays a music bed under it, normalises loudness, and encodes H.264. Clips come from game captures (`asset frames-to-video`) or `generate video`, the bed from `generate music`; `asset video-probe` finds the in and out points.",
@@ -532,6 +610,7 @@ export const RECIPE_PROCEDURES = {
   render: "render",
   "render-model": "renderModel",
   "texture-compress": "textureCompress",
+  tool: "tool",
   "trailer-render": "trailerRender",
   "video-probe": "videoProbe",
   "video-to-sheet": "videoToSheet",

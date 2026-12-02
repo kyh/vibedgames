@@ -39,6 +39,7 @@ const INSTALL = {
   ffmpeg: "ffmpeg and ffprobe on PATH",
   "gltf-transform": "gltf-transform on PATH (npm i -g @gltf-transform/cli)",
   ktx: "KTX-Software's toktx on PATH (github.com/KhronosGroup/KTX-Software/releases)",
+  vg: "the vg CLI",
 } as const satisfies Record<RecipeTool, string>;
 
 const REMOTE = /^https?:\/\//iu;
@@ -259,6 +260,7 @@ const SUBMIT: Record<RecipeName, (client: Client, input: JsonObject) => Promise<
     await client.asset.renderModel(RECIPES["render-model"].input.parse(input)),
   "texture-compress": async (client, input) =>
     await client.asset.textureCompress(RECIPES["texture-compress"].input.parse(input)),
+  tool: async (client, input) => await client.asset.tool(RECIPES.tool.input.parse(input)),
   "trailer-render": async (client, input) =>
     await client.asset.trailerRender(RECIPES["trailer-render"].input.parse(input)),
   "video-probe": async (client, input) =>
@@ -395,7 +397,7 @@ const statusCommand = defineCommand({
   },
 });
 
-const CUSTOM_COMMANDS: ReadonlySet<RecipeName> = new Set(["render-model"]);
+const CUSTOM_COMMANDS: ReadonlySet<RecipeName> = new Set(["render-model", "tool"]);
 
 /** One `vg asset <recipe>` per hosted recipe, plus `vg asset status`. */
 export const recipeCommands = {

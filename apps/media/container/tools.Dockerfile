@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Recipes that need ffmpeg or gltf-transform. Built from apps/media/container by cf deploy.
+# Recipes that need ffmpeg or gltf-transform, and the `tool` recipe, which runs the built vg CLI. Built from apps/media/container by cf deploy.
 FROM node:22-bookworm-slim
 
 ARG KTX_VERSION=4.3.2
@@ -18,8 +18,9 @@ RUN npm install --global --omit=dev "@gltf-transform/cli@${GLTF_TRANSFORM_VERSIO
   && npm cache clean --force
 
 COPY dist/server.mjs /app/server.mjs
+COPY dist/vg /app/vg
 
-ENV RECIPE_ROOT=/tmp/work PORT=8080
+ENV RECIPE_ROOT=/tmp/work PORT=8080 VG_CLI=/app/vg/dist/index.js
 USER node
 EXPOSE 8080
 CMD ["node", "/app/server.mjs"]

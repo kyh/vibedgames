@@ -27,7 +27,7 @@
     },
     "apps/media": {
       "entry": ["cloudflare.config.ts", "container/server.ts"],
-      "ignoreDependencies": ["wrangler"]
+      "ignoreDependencies": ["vibedgames", "wrangler"]
     },
     "packages/evals": {
       "entry": ["src/vg-shim.ts"]

@@ -131,6 +131,12 @@ export const assetContract = {
   textureCompress: recipeAsset("texture-compress")
     .input(RECIPES["texture-compress"].input)
     .output(recipeJob),
+  tool: asset(
+    RECIPES.tool.title,
+    `${RECIPES.tool.description} ${billed} Backs \`vg asset <tool> --where cloud\`; with a shell, \`vg asset <tool>\` runs it free on the user's machine.`,
+  )
+    .input(RECIPES.tool.input)
+    .output(recipeJob),
   trailerRender: recipeAsset("trailer-render")
     .input(RECIPES["trailer-render"].input)
     .output(recipeJob),

@@ -1,5 +1,10 @@
+import { consola } from "consola";
+
+import { HOSTED_ASSET_TOOLS } from "@repo/contract/asset/recipe-schema";
+
 import { rawTool, runRawTool } from "../lib/raw-tools.ts";
 import type { RawTool } from "../lib/raw-tools.ts";
+import { parseWhere } from "../lib/where.ts";
 
 /**
  * The local `vg asset` tools: image, sprite and tilemap work the skills run, each parsing its own flags.
@@ -111,7 +116,42 @@ export const ASSET_TOOLS = {
 export const isAssetTool = (name: string | undefined) =>
   name !== undefined && Object.hasOwn(ASSET_TOOLS, name);
 
-/** Run `vg asset <tool> …` with the tool's raw arguments. */
+const fail = (message: string): never => {
+  consola.error(message);
+  process.exit(1);
+};
+
+const takeWhere = (argv: readonly string[]) => {
+  const at = argv.findIndex((arg) => arg === "--where" || arg.startsWith("--where="));
+
+  if (at === -1) {
+    return { rest: argv, where: "auto" };
+  }
+
+  const arg = argv[at] ?? "";
+  const inline = arg.startsWith("--where=");
+  const where = inline ? arg.slice("--where=".length) : argv[at + 1];
+
+  return { rest: argv.filter((_, i) => i !== at && (inline || i !== at + 1)), where };
+};
+
+const hostedTool = (name: string | undefined) => HOSTED_ASSET_TOOLS.find((tool) => tool === name);
+
+/**
+ * Run `vg asset <tool> …` with the tool's raw arguments. The tools ship inside the CLI, so they
+ * run here unless `--where cloud` sends them to vibedgames' servers (the `tool` recipe).
+ */
 export const runAssetTool = async (argv: readonly string[]) => {
-  await runRawTool("asset", ASSET_TOOLS, argv);
+  const [name, ...args] = argv;
+  const { rest, where } = takeWhere(args);
+
+  if (parseWhere(where, fail) !== "cloud") {
+    await runRawTool("asset", ASSET_TOOLS, [name ?? "", ...rest]);
+
+    return;
+  }
+
+  const tool = hostedTool(name) ?? fail(`vg asset ${name ?? ""} only runs on this machine.`);
+  const { runToolInCloud } = await import("./asset/tool-cloud.ts");
+  await runToolInCloud(tool, rest);
 };

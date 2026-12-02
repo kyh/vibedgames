@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-container.mjs",
+    "build": "node scripts/build-container.ts",
     "build:cloudflare": "cf build",
     "clean": "rm -rf .cache .cloudflare .turbo .wrangler dist container/dist node_modules",
     "deploy": "cf deploy",
-    "typecheck": "cf workers types && tsc --noEmit && tsc --noEmit -p container"
+    "typecheck": "cf workers types && tsc --noEmit && tsc --noEmit -p container && tsc --noEmit -p scripts"
   },
   "dependencies": {
     "@cloudflare/containers": "0.3.7",
@@ -22,6 +22,7 @@
     "cf": "catalog:",
     "esbuild": "^0.28.2",
     "typescript": "catalog:",
+    "vibedgames": "workspace:*",
     "wrangler": "catalog:"
   }
 }
