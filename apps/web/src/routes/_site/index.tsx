@@ -17,8 +17,7 @@ import {
 import { docToMarkdown } from "#/lib/doc.ts";
 import { docHead } from "#/lib/doc-route.ts";
 import { installResponse } from "#/lib/install-response.ts";
-
-const AI_BOT_UA = /(?:ClaudeBot|Claude-User|Claude-SearchBot|GPTBot|ChatGPT-User|OAI-SearchBot)/iu;
+import { AI_BOT_UA } from "#/lib/install-view.ts";
 
 const HOME_VARY = `${VARY}, User-Agent`;
 

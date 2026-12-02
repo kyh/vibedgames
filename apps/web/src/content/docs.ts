@@ -25,7 +25,7 @@ export const docsDoc: Doc = {
         { code: "npx vibedgames init", kind: "code", lang: "sh" },
         {
           kind: "p",
-          text: "The full install guide, including what to do when a global npm install is not permitted, is served as markdown at [/install](/install).",
+          text: "The full install guide, including what to do when a global npm install is not permitted, is at [/install/cli](/install/cli); agents fetching [/install](/install) get it as markdown. To connect a chat app or another MCP client instead, see [/install/mcp](/install/mcp).",
         },
       ],
       heading: "Install",

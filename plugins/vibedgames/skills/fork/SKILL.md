@@ -70,11 +70,12 @@ The archive is the **project root** (the directory containing
 
 - **Globally-unique slugs.** Your fork can't reuse the source's slug; `vg fork`
   re-slugs for you. Pick a fresh, available slug.
-- **Workspace/catalog deps.** A forked project keeps its `package.json` as-is.
-  If you fork one of the bundled monorepo example games, its deps may use
-  `workspace:^` / `catalog:` (monorepo-only) — replace those with concrete npm
-  versions (e.g. `@vibedgames/multiplayer: ^<latest>`) before `npm install`.
-  Normal standalone projects fork and install cleanly.
+- **Monorepo games install standalone.** `vg deploy --source` packs a
+  monorepo package so it installs on its own: `workspace:` / `catalog:` deps
+  become the versions it was built against, and a private workspace package
+  (one no registry serves) is copied into `vendor/<name>/` and depended on as
+  `file:./vendor/<name>`. Install with npm, which links those folders; pnpm
+  copies them under `node_modules`, where Node will not run their TypeScript.
 - **Source size cap** is 25 MB (archived). Keep large generated assets in
   `.gitignore` if they blow past it; regenerate them via `vg generate`.
 

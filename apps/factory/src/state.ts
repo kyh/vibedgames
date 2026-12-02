@@ -321,7 +321,7 @@ export const approvalPending = (bb: Blackboard, lastApproval: string | null) => 
   return token !== null && token !== lastApproval;
 };
 
-/** Grant a one-shot deploy approval (written by `pnpm approve <slug>`). */
+/** Grant a one-shot deploy approval (written by `pnpm approve-game <slug>`). */
 export const requestApproval = (bb: Blackboard) => {
   mkdirSync(bb.dir, { recursive: true });
   writeFileSync(bb.approve, `approved ${new Date().toISOString()} ${randomUUID()}\n`);
