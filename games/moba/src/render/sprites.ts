@@ -25,7 +25,7 @@ export const unitSprite = (u: Unit) => {
 
       return {
         animBase: tex,
-        scale: u.creep.crystal === "storm" ? 0.78 : 0.66,
+        scale: 1,
         tex,
         tint: 0xff_ff_ff,
       };
@@ -33,7 +33,7 @@ export const unitSprite = (u: Unit) => {
 
     if (u.neutral === true) {
       if (u.creep.boss === true) {
-        return { animBase: "e-minotaur", scale: 0.58, tex: "e-minotaur-idle", tint: 0xff_ff_ff };
+        return { animBase: "e-minotaur", scale: 0.95, tex: "e-minotaur-idle", tint: 0xff_ff_ff };
       }
 
       const big = u.radius >= 32;

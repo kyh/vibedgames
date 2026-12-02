@@ -65,35 +65,35 @@ export const UPGRADE_BY_ID = {
   arcana: {
     costs: [300, 550, 850],
     desc: "+1 rank to every ability",
-    icon: 4,
+    icon: 3,
     id: "arcana",
     name: "Arcana",
   },
   boots: {
     costs: [100, 180, 300, 460, 680],
     desc: "+5% move speed",
-    icon: 0,
+    icon: 2,
     id: "boots",
     name: "Swift Boots",
   },
   bulwark: {
     costs: [140, 240, 380, 560, 820],
     desc: "+3 armor",
-    icon: 5,
+    icon: 4,
     id: "bulwark",
     name: "Bulwark",
   },
   firepower: {
     costs: [150, 250, 400, 600, 900],
     desc: "+8% damage, shots and spells",
-    icon: 2,
+    icon: 0,
     id: "firepower",
     name: "Firepower",
   },
   vitality: {
     costs: [120, 220, 360, 540, 800],
     desc: "+90 max health",
-    icon: 8,
+    icon: 1,
     id: "vitality",
     name: "Vitality",
   },
@@ -125,7 +125,7 @@ export const UPGRADE_FX = {
 export const siegeRank = (key: "Q" | "W" | "E" | "R", arcana: number) =>
   key === "R" ? Math.min(3, 1 + arcana) : Math.min(4, 1 + arcana);
 
-export type CrystalKind = "rose" | "storm";
+export type CrystalKind = "amber" | "storm";
 
 export interface CrystalSpec extends Vec2 {
   id: string;
@@ -133,7 +133,7 @@ export interface CrystalSpec extends Vec2 {
 }
 
 export const CRYSTAL_STATS = {
-  rose: { firstAt: 20, gold: 60, hp: 520, radius: 30, respawnSec: 40 },
+  amber: { firstAt: 20, gold: 60, hp: 520, radius: 30, respawnSec: 40 },
   storm: { firstAt: 45, gold: 150, hp: 1100, radius: 34, respawnSec: 70 },
 } satisfies Record<
   CrystalKind,
@@ -144,21 +144,21 @@ const C = WORLD.cell;
 const cellPt = (cx: number, cy: number) => ({ x: cx * C + C / 2, y: cy * C + C / 2 });
 const mirrorX = (p: Vec2) => ({ x: WORLD.width - p.x, y: p.y });
 
-const ROSE_WEST: Vec2[] = [cellPt(17, 9), cellPt(17, 38), cellPt(21, 24)];
+const AMBER_WEST: Vec2[] = [cellPt(17, 9), cellPt(17, 38), cellPt(21, 24)];
 
-/** Rose crystals sit on each side's half; storm crystals flank the boss court. */
+/** Amber crystals sit on each side's half; storm crystals flank the boss court. */
 export const CRYSTALS: CrystalSpec[] = [
-  ...ROSE_WEST.map((p, i) => ({ ...p, id: `xw${i}`, kind: "rose" as const })),
-  ...ROSE_WEST.map((p, i) => ({ ...mirrorX(p), id: `xe${i}`, kind: "rose" as const })),
-  { id: "xs0", kind: "storm", x: WORLD.width / 2, y: 20 * C + 8 },
-  { id: "xs1", kind: "storm", x: WORLD.width / 2, y: 28 * C - 8 },
+  ...AMBER_WEST.map((p, i) => ({ ...p, id: `xw${i}`, kind: "amber" as const })),
+  ...AMBER_WEST.map((p, i) => ({ ...mirrorX(p), id: `xe${i}`, kind: "amber" as const })),
+  { id: "xs0", kind: "storm", x: WORLD.width / 2, y: 20 * C + 48 },
+  { id: "xs1", kind: "storm", x: WORLD.width / 2, y: 28 * C - 48 },
 ];
 
 /** The siege Guardian stands at its keep's gate, not on the keep. */
 export const guardianSpot = (team: "radiant" | "dire") =>
-  team === "radiant" ? { x: 744, y: 1490 } : { x: WORLD.width - 744, y: 1490 };
+  team === "radiant" ? { x: 800, y: 1560 } : { x: WORLD.width - 800, y: 1560 };
 
-export const GUARDIAN_RADIUS = 92;
+export const GUARDIAN_RADIUS = 72;
 
 export const BOSS_NAME = "Grimhorn";
 export const GUARDIAN_NAME = "Guardian";

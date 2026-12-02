@@ -226,7 +226,7 @@ interface StructView {
 
 const teamHpColor = (team: string) => (team === "radiant" ? 0x44_d0_7a : 0xff_5d_5d);
 
-const GUARDIAN_SCALE = 1.5;
+const GUARDIAN_SCALE = 1.15;
 
 const isCrystal = (u: Unit) => u.creep?.crystal !== undefined;
 const isBossCreep = (u: Unit) => u.creep?.boss === true;
@@ -243,15 +243,9 @@ const barWidth = (u: Unit) => {
   return isCrystal(u) ? 44 : 34;
 };
 
-const unitHpColor = (u: Unit) => {
-  if (isCrystal(u)) {
-    return crystalTint(u);
-  }
+const unitHpColor = (u: Unit) => (u.neutral === true ? 0xe0_a9_3a : teamHpColor(u.team));
 
-  return u.neutral === true ? 0xe0_a9_3a : teamHpColor(u.team);
-};
-
-const crystalTint = (u: Unit) => (u.creep?.crystal === "storm" ? 0x6a_b8_ff : 0xff_8a_bd);
+const crystalTint = (u: Unit) => (u.creep?.crystal === "storm" ? 0xa6_84_e8 : 0xf2_c1_4e);
 
 const telegraphColor = (t: Telegraph, mine: Team) =>
   t.neutral || t.team !== mine ? 0xff_3b_2e : 0xff_c4_4a;
@@ -454,11 +448,10 @@ export class WorldView {
 
     this.buildScatter();
 
-    for (const c of NEUTRAL_CAMPS) {
-      const boss = c.kind === "boss";
+    for (const c of NEUTRAL_CAMPS.filter((camp) => camp.kind === "boss")) {
       s.add
-        .circle(c.x, c.y, boss ? 130 : 70, 0x00_00_00, 0)
-        .setStrokeStyle(boss ? 4 : 3, boss ? 0x8a_3a_2a : 0x4a_6a_34, boss ? 0.4 : 0.3)
+        .circle(c.x, c.y, 130, 0x00_00_00, 0)
+        .setStrokeStyle(4, 0x8a_3a_2a, 0.4)
         .setDepth(D_RING);
     }
 
@@ -1105,7 +1098,7 @@ export class WorldView {
     const tex = `u-warrior-${color}`;
 
     const knight = s.add
-      .sprite(spot.x, spot.y - 52, tex, 0)
+      .sprite(spot.x, spot.y - 40, tex, 0)
       .setScale(GUARDIAN_SCALE)
       .setFlipX(team === "dire")
       .setDepth(spot.y);
@@ -1116,11 +1109,11 @@ export class WorldView {
 
     s.add
       .image(spot.x, spot.y + 14, "shadow")
-      .setDisplaySize(170, 52)
+      .setDisplaySize(132, 40)
       .setAlpha(0.5)
       .setDepth(spot.y - 1);
     const w = 120;
-    const barY = spot.y - 196;
+    const barY = spot.y - 150;
     const hpBg = s.add.rectangle(spot.x, barY, w + 4, 10, 0x10_15_22).setDepth(DEPTH_UNIT_PLATE);
 
     const hpFill = s.add
@@ -2382,7 +2375,7 @@ export class WorldView {
 
     const ring = s.add.graphics();
     const isPlayer = u.id === this.playerHeroId;
-    const ringColor = isCrystal(u) ? crystalTint(u) : unitRingColor(u);
+    const ringColor = unitRingColor(u);
     const ringW = u.kind === "hero" ? 56 : Math.max(38, u.radius * 2.2);
     ring
       .lineStyle(isPlayer ? 4 : 2.5, isPlayer ? 0xff_e1_4a : ringColor, 1)
@@ -2396,7 +2389,7 @@ export class WorldView {
     let barY = u.kind === "hero" ? -64 : -42;
 
     if (isCrystal(u)) {
-      barY = -78;
+      barY = u.creep?.crystal === "storm" ? -100 : -70;
     } else if (isBossCreep(u)) {
       barY = -96;
     }

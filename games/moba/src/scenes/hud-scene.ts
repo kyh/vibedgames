@@ -40,7 +40,7 @@ const ACTION_CELL_PAD = 14;
 const GUIDE_CELL_W = 84;
 const ACTION_INK = "#4a3320";
 const ACTION_HOT_INK = "#9c2f2f";
-const ACTION_KEY_INK = "#8a7350";
+const ACTION_KEY_INK = "#5a3e22";
 
 const AVAILABILITY_LABEL = {
   cooldown: "WAIT",
@@ -197,6 +197,7 @@ export class HudScene extends Scene {
   private vignette?: Phaser.GameObjects.Image;
 
   private dashBox!: Phaser.GameObjects.Rectangle;
+  private shopGold?: Phaser.GameObjects.Text;
   private dashCd!: Phaser.GameObjects.Rectangle;
   private dashLabel!: Phaser.GameObjects.Text;
   private dashCircle!: Phaser.GameObjects.Arc;
@@ -556,7 +557,7 @@ export class HudScene extends Scene {
         .setDepth(40_011);
 
       const keyTxt = this.add
-        .text(0, 0, key, { color: ACTION_KEY_INK, fontFamily: FONT, fontSize: "9px" })
+        .text(0, 0, key, { color: ACTION_KEY_INK, fontFamily: FONT, fontSize: "11px" })
         .setOrigin(0.5, 0)
         .setDepth(40_011);
 
@@ -809,7 +810,15 @@ export class HudScene extends Scene {
     close.on("pointerdown", () => {
       this.toggleShop();
     });
-    const children: Phaser.GameObjects.GameObject[] = [bg, title, sub, close];
+    this.shopGold = this.add
+      .text(-panelW / 2 + 24, -panelH / 2 + 27, "", {
+        color: "#8a6510",
+        fontFamily: FONT,
+        fontSize: "17px",
+      })
+      .setOrigin(0, 0.5);
+
+    const children: Phaser.GameObjects.GameObject[] = [bg, title, sub, close, this.shopGold];
 
     for (const [i, it] of rows.entries()) {
       const y = -panelH / 2 + 84 + i * 46;
@@ -819,7 +828,9 @@ export class HudScene extends Scene {
         .setStrokeStyle(1, 0xb8_98_68)
         .setInteractive({ useHandCursor: true });
 
-      const icon = this.add.image(-panelW / 2 + 36, y, "ui-icons", it.icon).setDisplaySize(30, 30);
+      const icon = this.add
+        .image(-panelW / 2 + 36, y, "armory-icons", it.icon)
+        .setDisplaySize(32, 32);
 
       const name = this.add
         .text(-panelW / 2 + 60, y - 8, it.name, {
@@ -1034,7 +1045,9 @@ export class HudScene extends Scene {
         .text(0, 0, txt, {
           color: col,
           fontFamily: FONT,
+          backgroundColor: "rgba(20, 14, 10, 0.55)",
           fontSize: "14px",
+          padding: { x: 7, y: 3 },
           stroke: "#1c1410",
           strokeThickness: 3,
           wordWrap: { width: Math.min(380, this.scale.width - 32) },
@@ -1069,7 +1082,7 @@ export class HudScene extends Scene {
 
     for (const f of this.feedLines) {
       f.text.setPosition(rightX, lineY).setVisible(!this.compact);
-      lineY += f.text.height + 5;
+      lineY += f.text.height + 3;
       f.text.setAlpha(Math.min(1, (f.until - now) / 1500));
     }
   }
@@ -1265,7 +1278,7 @@ export class HudScene extends Scene {
     const stripX = this.layoutMinimap(ctx);
     this.layoutInfoStrip(ctx, stripX);
     this.layoutUiButtons(ctx, stripX);
-    this.layoutScore(ctx);
+    this.layoutScore(ctx, stripX);
     const dock = compact ? this.layoutCompactDock(ctx) : this.layoutDesktopDock(ctx);
     this.hpTrack?.setPosition(this.hpBar.x, this.hpBar.y).setSize(this.barW, this.hpBar.height);
     this.fitPortrait();
@@ -1444,17 +1457,17 @@ export class HudScene extends Scene {
     this.guideCell = { w: GUIDE_CELL_W, x, y: rowTop };
   }
 
-  private layoutScore({ W, cx, inset, compact, portraitOrient }: LayoutCtx) {
+  private layoutScore({ W, cx, inset, compact, portraitOrient }: LayoutCtx, stripX: number) {
     this.scoreRibbon.setVisible(!compact);
     this.scorePanel.setVisible(compact);
 
     if (compact) {
       this.teamScore.setFontSize(portraitOrient ? 11 : 13);
-      const sx = portraitOrient ? W - 54 - inset.right : cx;
+      const sx = portraitOrient ? W - 50 - inset.right : Math.max(cx, stripX + 220 + 60);
       this.scorePanel
         .setPosition(sx, 6 + inset.top)
-        .setDisplaySize(portraitOrient ? 64 : 84, portraitOrient ? 24 : 28);
-      this.teamScore.setPosition(sx, (portraitOrient ? 11 : 12) + inset.top);
+        .setDisplaySize(portraitOrient ? 74 : 100, portraitOrient ? 26 : 30);
+      this.teamScore.setPosition(sx, (portraitOrient ? 12 : 13) + inset.top);
     } else {
       this.teamScore.setFontSize(20);
       this.scoreRibbon.setPosition(cx, 4).setSize(252, 60);
@@ -1468,14 +1481,14 @@ export class HudScene extends Scene {
     const bLeft = 14 + inset.left;
     const bBot = H - 12 - inset.bottom - (liftVitals ? 132 : 0);
     this.barW = portraitOrient ? Math.max(96, Math.min(124, usableWidth - 210)) : 170;
-    this.portraitSize = 42;
-    this.barPanel.setPosition(bLeft + (this.barW + 56) / 2, bBot - 25).setSize(this.barW + 72, 70);
-    this.portrait.setPosition(bLeft + 23, bBot - 28);
-    this.portraitFrame?.setPosition(bLeft + 23, bBot - 28).setDisplaySize(50, 54);
-    const barX = bLeft + 54;
-    this.hpBar.setPosition(barX, bBot - 28);
-    this.hpBar.height = 14;
-    this.hpText.setPosition(barX + this.barW / 2, bBot - 28).setFontSize(11);
+    this.portraitSize = 34;
+    this.barPanel.setPosition(bLeft + (this.barW + 46) / 2, bBot - 24).setSize(this.barW + 60, 50);
+    this.portrait.setPosition(bLeft + 19, bBot - 24);
+    this.portraitFrame?.setPosition(bLeft + 19, bBot - 24).setDisplaySize(40, 44);
+    const barX = bLeft + 44;
+    this.hpBar.setPosition(barX, bBot - 24);
+    this.hpBar.height = 18;
+    this.hpText.setPosition(barX + this.barW / 2, bBot - 24).setFontSize(12);
 
     const touch = this.touchUi;
     const ax = W - (touch ? 74 : 40) - inset.right;
@@ -1876,6 +1889,8 @@ export class HudScene extends Scene {
   }
 
   private updateArmory(h: HeroState) {
+    this.shopGold?.setText(`🪙${Math.floor(h.gold)}`);
+
     for (const r of this.shopRows) {
       if (!isUpgradeId(r.id)) {
         continue;

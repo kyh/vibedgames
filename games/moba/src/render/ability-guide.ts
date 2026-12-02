@@ -16,8 +16,8 @@ const CSS = `
   .moba-ability-guide button[aria-pressed=true]{background:#325c69;color:#fff2ce;border-color:#203b43}
   .moba-ability-guide .guide-toggle{position:absolute;width:112px;pointer-events:auto;background:#d4bb8c url(assets/ui/carved3.webp) center/100% 100% no-repeat;border:0}
   .moba-ability-guide .guide-toggle .guide-key{display:none}
-  .moba-ability-guide .guide-toggle[data-flat=true]{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:5px 0 0;background:none;color:#4a3320;font-size:12px;line-height:1}
-  .moba-ability-guide .guide-toggle[data-flat=true] .guide-key{display:block;font-size:9px;color:#8a7350}
+  .moba-ability-guide .guide-toggle[data-flat=true]{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:8px 0 0;background:none;color:#4a3320;font-size:12px;line-height:1}
+  .moba-ability-guide .guide-toggle[data-flat=true] .guide-key{display:block;font-size:11px;color:#5a3e22}
   .moba-ability-guide .guide-toggle[data-flat=true]:hover,.moba-ability-guide .guide-toggle[data-flat=true][aria-expanded=true]{color:#9c2f2f}
   .moba-ability-guide section{position:absolute;box-sizing:border-box;pointer-events:auto;display:flex;flex-direction:column;border:3px solid #786044;border-radius:3px;background:#e6d2a9;box-shadow:0 4px 0 #352c2260;overflow:hidden}
   .moba-ability-guide header{display:flex;flex-shrink:0;align-items:center;gap:8px;padding:7px 10px 0}
@@ -286,7 +286,10 @@ export class AbilityGuide {
   refresh() {
     const me = this.gs.player;
     const hero = me?.hero;
-    this.root.hidden = !hero || !!this.gs.matchResult || this.options.blocked();
+    const blocked = this.options.blocked();
+    this.toggle.disabled = blocked;
+    this.root.hidden =
+      !hero || !!this.gs.matchResult || (blocked && this.toggle.dataset.flat !== "true");
 
     if (!me || !hero || !this.open) {
       return;

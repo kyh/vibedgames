@@ -392,7 +392,7 @@ export interface BaseSpec {
 export const BASES = {
   dire: {
     ancient: { x: 3616, y: 1536 },
-    creepSpawn: { x: 3216, y: 1500 },
+    creepSpawn: { x: 3166, y: 1500 },
     fountain: { x: 3376, y: 1700 },
     fountainRadius: 280,
     heroSpawn: { x: 3086, y: 1536 },
@@ -401,7 +401,7 @@ export const BASES = {
   },
   radiant: {
     ancient: { x: 480, y: 1536 },
-    creepSpawn: { x: 880, y: 1500 },
+    creepSpawn: { x: 930, y: 1500 },
     fountain: { x: 720, y: 1700 },
     fountainRadius: 280,
     heroSpawn: { x: 1010, y: 1536 },

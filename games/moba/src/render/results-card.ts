@@ -15,7 +15,7 @@ interface ResultButton {
 }
 
 interface ResultPersonal {
-  frame: Phaser.GameObjects.Image;
+  frame: Phaser.GameObjects.Rectangle;
   portrait: Phaser.GameObjects.Image;
   name: Phaser.GameObjects.Text;
   role: Phaser.GameObjects.Text;
@@ -64,7 +64,7 @@ const layoutPersonalPortrait = (p: ResultPersonal, narrow: boolean) => {
   const px = narrow ? -116 : -205;
   const py = narrow ? -59 : -8;
   const size = narrow ? 90 : 138;
-  p.frame.setPosition(px, py).setDisplaySize(size, size);
+  p.frame.setPosition(px, py).setSize(size, size);
   p.portrait.setPosition(px, py).setDisplaySize(size - 12, size - 12);
   p.name
     .setOrigin(0, 0.5)
@@ -113,7 +113,7 @@ export class ResultCard {
     this.data = data;
     this.canReplay = canReplay;
     this.veil = scene.add
-      .rectangle(0, 0, 1, 1, 0x05_08_0e, 0.68)
+      .rectangle(0, 0, 1, 1, 0x05_08_0e, 0.8)
       .setOrigin(0)
       .setDepth(50_000)
       .setInteractive();
@@ -146,7 +146,7 @@ export class ResultCard {
     this.root.add([this.panel, this.ribbon, this.title, this.context]);
 
     if (data.kind === "assigned") {
-      const frame = scene.add.image(0, 0, "ui-panel");
+      const frame = scene.add.rectangle(0, 0, 1, 1, 0x4a_33_20, 0.1).setStrokeStyle(2, 0x8a_73_50);
       const portrait = scene.add.image(0, 0, heroSheetTex(data.heroId, data.team), 0);
       const name = text(data.heroName, 26, "#4a3320");
       const role = text(`${data.heroTitle}\n${data.role}`, 14, "#6b533c");
