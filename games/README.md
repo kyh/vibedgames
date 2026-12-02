@@ -7,7 +7,7 @@ and playable, and each has its own README with routes, options and controls.
 | Game                               | Engine            | Multiplayer    | Dev                       | Live                            |
 | ---------------------------------- | ----------------- | -------------- | ------------------------- | ------------------------------- |
 | [Battle Arena](./battle-arena)     | Three.js          | online PvP     | `pnpm dev:battle-arena`   | `battle-arena.vibedgames.com`   |
-| [Bomberman](./bomberman)           | Phaser 4          | shared room    | `pnpm dev:bomberman`      | `bomberman.vibedgames.com`      |
+| [Kapow!](./bomberman)              | Three.js          | 64p royale     | `pnpm dev:bomberman`      | `bomberman.vibedgames.com`      |
 | [Bonk Derby](./bonk-derby)         | Three.js          | 8p car battle  | `pnpm dev:bonk-derby`     | `bonk-derby.vibedgames.com`     |
 | [Crazy Waymo](./crazy-waymo)       | Three.js + Rapier | shared room    | `pnpm dev:crazy-waymo`    | `crazy-waymo.vibedgames.com`    |
 | [Farm](./farm)                     | Phaser 4          | shared farm    | `pnpm dev:farm`           | `farm.vibedgames.com`           |
