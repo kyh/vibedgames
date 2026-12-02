@@ -24,7 +24,9 @@ export default defineConfig({
     alias: [
       {
         find: /^ndarray-pixels$/u,
-        replacement: fileURLToPath(new URL("vite/ndarray-pixels.ts", import.meta.url)),
+        replacement: fileURLToPath(
+          new URL("../../packages/recipes/src/gltf/no-pixels.ts", import.meta.url),
+        ),
       },
     ],
   },

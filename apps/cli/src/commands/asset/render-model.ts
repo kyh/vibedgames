@@ -14,6 +14,7 @@ import { loadChromium, renderFactory } from "@repo/recipes/render-model";
 import { createClient } from "../../lib/api.ts";
 import { uploadFile } from "../../lib/media-upload.ts";
 import { finish, followJob } from "../../lib/recipe-job.ts";
+import { chooseWhere, parseWhere } from "../../lib/where.ts";
 
 const USAGE = `Usage: vg asset render-model --factory <file> --export <name> --out-dir <dir> [options]
 
@@ -289,21 +290,17 @@ export const run = async (argv: readonly string[]) => {
   }
 
   const input = parsed.data ?? die("unreachable");
-  const { where } = values;
+  const where = parseWhere(values.where, die);
+  const canRunHere = where !== "cloud" && (await renderableHere(project));
 
-  if (where !== "auto" && where !== "local" && where !== "cloud") {
-    die("--where is auto, local or cloud.");
-  }
+  const chosen = chooseWhere(
+    where,
+    canRunHere,
+    "vite, three and playwright (with `npx playwright install chromium`) in the project",
+    die,
+  );
 
-  const local = where !== "cloud" && (await renderableHere(project));
-
-  if (where === "local" && !local) {
-    die(
-      "--where local needs vite, three and playwright (with `npx playwright install chromium`) in the project; run without it to render on vibedgames.",
-    );
-  }
-
-  await (local
+  await (chosen === "local"
     ? renderLocally(project, input, outDir, values["keep-harness"])
     : renderInCloud(project, input, outDir));
 };

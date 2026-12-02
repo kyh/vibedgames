@@ -3,7 +3,7 @@ import type { RouterOutputs } from "@repo/contract";
 import type { optimizeInput } from "@repo/contract/asset/asset-schema";
 import type { addAnimationsInput } from "@repo/contract/asset/recipe-schema";
 import type { z } from "zod";
-import { ImageUtils, WebIO } from "@gltf-transform/core";
+import { ImageUtils, Logger, WebIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import {
   dedup,
@@ -15,7 +15,10 @@ import {
   simplify,
   weld,
 } from "@gltf-transform/functions";
-import { ORPCError } from "@orpc/server";
+
+import { GltfInputError } from "./input-error.ts";
+
+export { GltfInputError } from "./input-error.ts";
 
 type Stats = RouterOutputs["asset"]["inspect"];
 
@@ -47,10 +50,13 @@ const loadMeshopt = async () => {
 const createIO = async () => {
   const meshoptimizer = await loadMeshopt();
 
-  const io = new WebIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
-    "meshopt.decoder": meshoptimizer.MeshoptDecoder,
-    "meshopt.encoder": meshoptimizer.MeshoptEncoder,
-  });
+  const io = new WebIO()
+    .setLogger(new Logger(Logger.Verbosity.WARN))
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({
+      "meshopt.decoder": meshoptimizer.MeshoptDecoder,
+      "meshopt.encoder": meshoptimizer.MeshoptEncoder,
+    });
 
   return { io, meshoptimizer };
 };
@@ -64,7 +70,7 @@ const read = async (io: IO, bytes: Uint8Array, label: string) => {
     const reason = error instanceof Error ? error.message : String(error);
     const draco = /draco/iu.test(reason) ? " Draco-compressed input is not supported yet." : "";
 
-    throw new ORPCError("BAD_REQUEST", {
+    throw new GltfInputError({
       cause: error,
       message: `${label} is not a GLB this can read: ${reason}.${draco}`,
     });
@@ -76,7 +82,7 @@ const sceneOf = (doc: Document) => {
   const scene = root.getDefaultScene() ?? root.listScenes()[0];
 
   if (!scene) {
-    throw new ORPCError("BAD_REQUEST", { message: "The GLB has no scene." });
+    throw new GltfInputError({ message: "The GLB has no scene." });
   }
 
   return scene;
@@ -225,7 +231,7 @@ const needsNormalize = (options: OptimizeOptions) =>
 
 const normalize = (doc: Document, options: OptimizeOptions) => {
   if (options.height !== undefined && options.size !== undefined) {
-    throw new ORPCError("BAD_REQUEST", { message: "Give height or size, not both." });
+    throw new GltfInputError({ message: "Give height or size, not both." });
   }
 
   const scene = sceneOf(doc);
@@ -240,7 +246,7 @@ const normalize = (doc: Document, options: OptimizeOptions) => {
     !hi.every(Number.isFinite) &&
     (options.height ?? options.size ?? options.origin) !== undefined
   ) {
-    throw new ORPCError("BAD_REQUEST", {
+    throw new GltfInputError({
       message: "This model has no meshes, so height, size and origin have nothing to measure.",
     });
   }
@@ -320,7 +326,7 @@ const copyAccessor = (doc: Document, source: Accessor) => {
   const array = source.getArray();
 
   if (!array) {
-    throw new ORPCError("BAD_REQUEST", { message: "A clip holds an animation with no keyframes." });
+    throw new GltfInputError({ message: "A clip holds an animation with no keyframes." });
   }
 
   return doc
@@ -418,7 +424,7 @@ const mergeOne = (
   }
 
   if (total === 0) {
-    throw new ORPCError("BAD_REQUEST", {
+    throw new GltfInputError({
       message: `animation_urls[${clipIndex}] holds no animation.`,
     });
   }

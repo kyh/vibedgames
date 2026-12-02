@@ -112,6 +112,10 @@ const finishBuild: Plugin = {
 
 const options: BuildOptions = {
   absWorkingDir: packageRoot,
+  // WARNING: gltf-transform's ndarray-pixels loads sharp, which the CLI does not ship.
+  alias: {
+    "ndarray-pixels": path.resolve(packageRoot, "../../packages/recipes/src/gltf/no-pixels.ts"),
+  },
   banner: { js: NODE_ESM_BANNER },
   bundle: true,
   chunkNames: "chunk-[hash]",

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./gltf": "./src/gltf/gltf-ops.ts",
     "./render-model": "./src/browser/render-model.ts",
     "./tools": "./src/tools.ts"
   },
@@ -15,8 +16,12 @@
     "lint:py": "ruff check src/blender && ruff format --check src/blender"
   },
   "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@repo/contract": "workspace:^",
     "cross-spawn": "^7.1.2",
+    "meshoptimizer": "^1.3.0",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -54,3 +54,7 @@ export const followJob = async (client: Client, first: Job) => {
 
   return job;
 };
+
+/** Follows a hosted job by its id until it is done or failed. */
+export const waitForJob = async (client: Client, jobId: string) =>
+  await followJob(client, await client.asset.status({ job_id: jobId, wait_seconds: 20 }));

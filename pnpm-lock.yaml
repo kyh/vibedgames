@@ -1449,12 +1449,24 @@ importers:
 
   packages/recipes:
     dependencies:
+      '@gltf-transform/core':
+        specifier: ^4.5.1
+        version: 4.5.1
+      '@gltf-transform/extensions':
+        specifier: ^4.5.1
+        version: 4.5.1
+      '@gltf-transform/functions':
+        specifier: ^4.5.1
+        version: 4.5.1(@types/node@26.6.6)
       '@repo/contract':
         specifier: workspace:^
         version: link:../contract
       cross-spawn:
         specifier: ^7.1.2
         version: 7.1.2
+      meshoptimizer:
+        specifier: ^1.3.0
+        version: 1.3.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1498,15 +1510,6 @@ importers:
       '@better-auth/oauth-provider':
         specifier: 1.7.2
         version: 1.7.2(@better-auth/core@1.7.2(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.1)(@cloudflare/workers-types@5.20261121.1)(better-call@1.4.0(zod@4.6.7))(jose@6.2.12)(kysely@0.29.6)(nanostores@1.5.4))(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.1)(better-auth@1.7.2(@cloudflare/workers-types@5.20261121.1)(@tanstack/react-start@1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(supports-color@10.2.2)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-kit@1.0.0-rc.4)(drizzle-orm@1.0.0-rc.4(@cloudflare/workers-types@5.20261121.1)(@libsql/client@0.18.0)(bun-types@1.4.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-call@1.4.0(zod@4.6.7))
-      '@gltf-transform/core':
-        specifier: ^4.5.1
-        version: 4.5.1
-      '@gltf-transform/extensions':
-        specifier: ^4.5.1
-        version: 4.5.1
-      '@gltf-transform/functions':
-        specifier: ^4.5.1
-        version: 4.5.1(@types/node@26.6.6)
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.45
@@ -1516,12 +1519,12 @@ importers:
       '@repo/db':
         specifier: workspace:^
         version: link:../db
+      '@repo/recipes':
+        specifier: workspace:^
+        version: link:../recipes
       better-auth:
         specifier: 1.7.2
         version: 1.7.2(@cloudflare/workers-types@5.20261121.1)(@tanstack/react-start@1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(supports-color@10.2.2)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-kit@1.0.0-rc.4)(drizzle-orm@1.0.0-rc.4(@cloudflare/workers-types@5.20261121.1)(@libsql/client@0.18.0)(bun-types@1.4.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      meshoptimizer:
-        specifier: ^1.3.0
-        version: 1.3.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7

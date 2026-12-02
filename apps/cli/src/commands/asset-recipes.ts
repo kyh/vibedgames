@@ -1,4 +1,12 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -10,22 +18,20 @@ import type { RouterOutputs } from "@repo/contract";
 import type { RecipeName, RecipeTool } from "@repo/contract/asset/recipe-schema";
 import type { RecipeFiles, Tools } from "@repo/recipes";
 import { fileFields, RECIPE_NAMES, RECIPES } from "@repo/contract/asset/recipe-schema";
-import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
+import { runInOrder } from "@repo/contract/run-in-order";
 import { exec, findTools, hasTools, runRecipe } from "@repo/recipes";
+import { GltfInputError, mergeClipsGlb, SkeletonMismatchError } from "@repo/recipes/gltf";
 
 import type { JsonObject, JsonValue } from "../lib/types.ts";
 import { createClient } from "../lib/api.ts";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
 import { uploadFile } from "../lib/media-upload.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
-import { download, finish, followJob } from "../lib/recipe-job.ts";
+import { download, finish, followJob, waitForJob } from "../lib/recipe-job.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
+import { chooseWhere, parseWhere, whereArg } from "../lib/where.ts";
 
 type Job = RouterOutputs["asset"]["status"];
-
-const WHERE = ["auto", "local", "cloud"] as const;
-
-type Where = (typeof WHERE)[number];
 
 const INSTALL = {
   blender: "Blender (blender.org, or set BLENDER_PATH)",
@@ -138,7 +144,7 @@ const splitInput = async (name: RecipeName, input: JsonObject) => {
   return { files, params };
 };
 
-const fail = (message: string) => {
+const fail = (message: string): never => {
   consola.error(message);
   dropScratch();
   process.exit(1);
@@ -149,17 +155,13 @@ const toolsFor: (name: RecipeName, argv: string[]) => readonly RecipeTool[] = (n
     ? [...RECIPES[name].tools, "ktx"]
     : RECIPES[name].tools;
 
-const pickWhere = (name: RecipeName, argv: string[], where: Where, tools: Tools) => {
+const needsOf = (name: RecipeName, argv: string[], tools: Tools) => {
   const needs = toolsFor(name, argv);
-  const installed = hasTools(tools, needs);
 
-  if (where === "local" && !installed) {
-    fail(
-      `--where local needs ${needs.map((tool) => INSTALL[tool]).join(", ")}; run without it to use vibedgames' servers.`,
-    );
-  }
-
-  return where === "cloud" || (where === "auto" && !installed) ? "cloud" : "local";
+  return {
+    installed: hasTools(tools, needs),
+    names: needs.map((tool) => INSTALL[tool]).join(", "),
+  };
 };
 
 const runLocally = async (name: RecipeName, argv: string[], out: string, tools: Tools) => {
@@ -178,6 +180,66 @@ const runLocally = async (name: RecipeName, argv: string[], out: string, tools: 
     status: "done",
     where: "local",
   };
+};
+
+const GLTF_PATH = /\.(?:glb|gltf)$/iu;
+
+const readAll = async function* readAll(files: readonly string[]) {
+  for (const file of files) {
+    yield new Uint8Array(readFileSync(file));
+  }
+};
+
+const mergeHere = async (argv: string[], out: string) => {
+  const input = await readMediaInput(RECIPES["add-animations"].input.shape, argv, (f) => f.path);
+  const { files, params } = await splitInput("add-animations", input);
+  const clips = z.array(z.string()).safeParse(files.animation_urls);
+  const model = z.string().safeParse(files.model_url);
+
+  if (!clips.success || !model.success || !clips.data.every((clip) => GLTF_PATH.test(clip))) {
+    return null;
+  }
+
+  const options = z
+    .object({ keep_animations: z.boolean().default(true), names: z.array(z.string()).optional() })
+    .parse(params);
+
+  const started = performance.now();
+
+  try {
+    const merged = await mergeClipsGlb(
+      new Uint8Array(readFileSync(model.data)),
+      readAll(clips.data),
+      options,
+    );
+
+    mkdirSync(out, { recursive: true });
+    const target = path.join(out, "model.glb");
+    writeFileSync(target, merged.bytes);
+
+    return {
+      cost_usd: 0,
+      job_id: null,
+      outputs: [{ bytes: merged.bytes.byteLength, name: "model.glb", path: target }],
+      result: {
+        animations: merged.stats.animations.map((a) => a.name),
+        skipped_channels: merged.skipped_channels,
+      },
+      seconds: (performance.now() - started) / 1000,
+      status: "done",
+      where: "local",
+    };
+  } catch (error) {
+    if (error instanceof SkeletonMismatchError) {
+      return null;
+    }
+
+    if (error instanceof GltfInputError) {
+      return fail(error.message);
+    }
+
+    throw error;
+  }
 };
 
 type Client = ReturnType<typeof createClient>;
@@ -253,12 +315,7 @@ const recipeCommand = (name: RecipeName) => {
       description: `Folder the output files go in (./${name} by default), or a file path when the recipe writes one file.`,
       type: "string",
     },
-    where: {
-      default: "auto",
-      description:
-        "`auto` (the default) runs on this machine when the tool is installed, else on vibedgames' servers; `local` or `cloud` forces one.",
-      type: "string",
-    },
+    ...whereArg,
     ...outputArgs,
   } as const;
 
@@ -270,14 +327,7 @@ const recipeCommand = (name: RecipeName) => {
     },
     run: async ({ args: given, rawArgs }) => {
       assertKnownFlags(rawArgs, args);
-      const where = WHERE.find((option) => option === given.where);
-
-      if (!where) {
-        fail("--where is auto, local or cloud.");
-
-        return;
-      }
-
+      const where = parseWhere(given.where, fail);
       const tools = findTools();
       const target = path.resolve(given.out ?? name);
       const toFile = path.extname(target) !== "";
@@ -285,12 +335,20 @@ const recipeCommand = (name: RecipeName) => {
 
       try {
         const argv = await packFolders(name, rawArgs, tools);
-        const chosen = pickWhere(name, argv, where, tools);
+        const needs = needsOf(name, argv, tools);
+
+        const merged =
+          name === "add-animations" && where === "auto" && !needs.installed
+            ? await mergeHere(argv, out)
+            : null;
+
+        const chosen = merged ? "local" : chooseWhere(where, needs.installed, needs.names, fail);
 
         const report =
-          chosen === "local"
+          merged ??
+          (chosen === "local"
             ? await runLocally(name, argv, out, tools)
-            : await runInCloud(name, argv, out);
+            : await runInCloud(name, argv, out));
 
         if (toFile) {
           placeOutputs(report.outputs, target);
@@ -322,18 +380,7 @@ const statusCommand = defineCommand({
   },
   meta: { description: "Follow a hosted recipe job and download its outputs.", name: "status" },
   run: async ({ args }) => {
-    const client = createClient();
-    let job = await client.asset.status({ job_id: args.job_id, wait_seconds: 20 });
-
-    await repeatWhile(async () => {
-      if (job.status !== "queued" && job.status !== "running") {
-        return false;
-      }
-
-      job = await client.asset.status({ job_id: args.job_id, wait_seconds: 20 });
-
-      return true;
-    });
+    const job = await waitForJob(createClient(), args.job_id);
 
     const report =
       args.out === undefined || args.out === "" ? job : await finish(job, path.resolve(args.out));

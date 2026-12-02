@@ -4,11 +4,18 @@ import { MAX_ASSET_BYTES } from "@repo/contract/asset/asset-schema";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { ORPCError } from "@orpc/server";
 
+import {
+  GltfInputError,
+  inspectGlb,
+  mergeClipsGlb,
+  optimizeGlb,
+  SkeletonMismatchError,
+} from "@repo/recipes/gltf";
+
 import type { ORPCContext } from "../orpc.ts";
 import { storeFile } from "../generate/generate-router.ts";
 import { readBytesBounded } from "../generate/provider-io.ts";
 import { os, requireSession } from "../orpc.ts";
-import { inspectGlb, mergeClipsGlb, optimizeGlb, SkeletonMismatchError } from "./gltf-ops.ts";
 import { recipeStatus, submitRecipe } from "./recipe-jobs.ts";
 
 const GLB = "model/gltf-binary";
@@ -92,9 +99,23 @@ const UNREADABLE_GLB = / is not a GLB this can read: /u;
 
 const blenderCanTake = (error: Error) =>
   error instanceof SkeletonMismatchError ||
-  (error instanceof ORPCError &&
-    (error.code === "PAYLOAD_TOO_LARGE" ||
-      (error.code === "BAD_REQUEST" && UNREADABLE_GLB.test(error.message))));
+  (error instanceof GltfInputError && UNREADABLE_GLB.test(error.message)) ||
+  (error instanceof ORPCError && error.code === "PAYLOAD_TOO_LARGE");
+
+const badRequest = (error: GltfInputError) =>
+  new ORPCError("BAD_REQUEST", { cause: error, message: error.message });
+
+const asBadRequest = async <T>(work: () => Promise<T>) => {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof GltfInputError) {
+      throw badRequest(error);
+    }
+
+    throw error;
+  }
+};
 
 const mergeSameRig = async (input: AddAnimations) => {
   try {
@@ -104,6 +125,10 @@ const mergeSameRig = async (input: AddAnimations) => {
   } catch (error) {
     if (error instanceof Error && blenderCanTake(error)) {
       return null;
+    }
+
+    if (error instanceof GltfInputError) {
+      throw badRequest(error);
     }
 
     throw error;
@@ -158,13 +183,16 @@ export const assetRouter = {
   framesToVideo: authed.framesToVideo.handler(
     async ({ context, input }) => await submitRecipe(context, "frames-to-video", input),
   ),
-  inspect: authed.inspect.handler(
-    async ({ input }) => await inspectGlb(await fetchModel(input.model_url, "model_url")),
-  ),
+  inspect: authed.inspect.handler(async ({ input }) => {
+    const bytes = await fetchModel(input.model_url, "model_url");
+
+    return await asBadRequest(async () => await inspectGlb(bytes));
+  }),
 
   optimize: authed.optimize.handler(async ({ context, input }) => {
     const { model_url: url, ...options } = input;
-    const optimized = await optimizeGlb(await fetchModel(url, "model_url"), options);
+    const bytes = await fetchModel(url, "model_url");
+    const optimized = await asBadRequest(async () => await optimizeGlb(bytes, options));
 
     return {
       model_url: await store(context, optimized.bytes, url, "optimized"),
