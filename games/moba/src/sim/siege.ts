@@ -11,7 +11,7 @@ import {
 } from "../data/siege.ts";
 import type { UpgradeId } from "../data/siege.ts";
 import { dealDamage, isEnemy } from "./combat.ts";
-import { applyItemPurchase } from "./herokit.ts";
+import { applyUpgrade } from "./herokit.ts";
 import { dist } from "./math.ts";
 import { addStatus, disabled, untargetable } from "./stats.ts";
 import type { BossKind, Telegraph, Unit, World } from "./types.ts";
@@ -52,8 +52,6 @@ const spawnCrystal = (w: World, id: string) => {
     attackRange: 0,
     attackSpeedBase: 0,
     baseDamage: 0,
-    bonusLifesteal: 0,
-    bonusSpellAmp: 0,
     creep: {
       camp: crystalKey(id),
       ckind: "melee",
@@ -73,10 +71,7 @@ const spawnCrystal = (w: World, id: string) => {
     lastAttackAt: 0,
     magicResist: 0,
     maxHp: hp,
-    maxMp: 0,
     moveSpeedBase: 0,
-    mp: 0,
-    mpRegen: 0,
     neutral: true,
     order: { type: "hold" },
     path: [],
@@ -143,15 +138,13 @@ export const armGuardian = (w: World, u: Unit) => {
   u.boss = makeBoss("guardian", w.now);
 };
 
-/** Siege heroes: no levels or mana; Arcana sets every ability's rank. */
+/** No levels or mana: Arcana sets every ability's rank. */
 export const applySiegeRanks = (u: Unit) => {
   const h = u.hero;
 
   if (!h) {
     return;
   }
-
-  h.abilityPoints = 0;
 
   for (const key of ABILITY_KEYS) {
     h.abilities[key].rank = siegeRank(key, h.upgrades.arcana);
@@ -164,11 +157,11 @@ export const upgradeCost = (u: Unit, id: UpgradeId) => {
   return UPGRADE_BY_ID[id].costs[tier] ?? null;
 };
 
-/** Buy the next Armory tier: siege only, at the hero's own keep, gold in hand. */
+/** Buy the next Armory tier: at the hero's own keep, gold in hand. */
 export const buyUpgrade = (w: World, u: Unit, id: UpgradeId) => {
   const h = u.hero;
 
-  if (w.mode !== "siege" || !h || !u.alive) {
+  if (!h || !u.alive) {
     return false;
   }
 
@@ -186,7 +179,7 @@ export const buyUpgrade = (w: World, u: Unit, id: UpgradeId) => {
 
   h.gold -= cost;
   h.upgrades[id] += 1;
-  applyItemPurchase(u);
+  applyUpgrade(u);
 
   if (id === "arcana") {
     applySiegeRanks(u);

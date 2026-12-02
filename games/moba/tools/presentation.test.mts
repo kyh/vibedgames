@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_LEVEL, XP_CURVE, enemyOf } from "../src/data/config.ts";
+import { enemyOf } from "../src/data/config.ts";
 import type { Team } from "../src/data/config.ts";
 import { HEROES, valAt } from "../src/data/heroes.ts";
 import type { AbilityKey } from "../src/data/heroes.ts";
-import { ITEMS, MAX_ITEMS } from "../src/data/items.ts";
+import { UPGRADES } from "../src/data/siege.ts";
 import { BASES } from "../src/data/map.ts";
 import { parseFxBatch } from "../src/net/snapshot.ts";
 import { actionAvailability } from "../src/render/action-availability.ts";
@@ -13,12 +13,7 @@ import type { UnavailableReason } from "../src/render/action-availability.ts";
 import { attackClipFrame, attackPose } from "../src/render/attack-pose.ts";
 import { layoutHeroPlates } from "../src/render/combat-plates.ts";
 import type { HeroPlate } from "../src/render/combat-plates.ts";
-import {
-  abilityExplanation,
-  abilityUpgrade,
-  experienceProgress,
-  killFeedText,
-} from "../src/render/hud-presentation.ts";
+import { abilityExplanation, killFeedText } from "../src/render/hud-presentation.ts";
 import { objectiveGuidance, structureAnnouncement } from "../src/render/objective-guidance.ts";
 import {
   parsePresentationSettings,
@@ -29,7 +24,7 @@ import {
 import { readSoundscape, ScoreClock, scoreStep, SCORE_STEP_SECONDS } from "../src/render/score.ts";
 import type { ScoreMode } from "../src/render/score.ts";
 import { spellPose } from "../src/render/spell-pose.ts";
-import { castAbility, levelAbility } from "../src/sim/abilities.ts";
+import { castAbility } from "../src/sim/abilities.ts";
 import {
   dealDamage,
   resolvePendingAttacks,
@@ -37,7 +32,8 @@ import {
   updateStructureGating,
 } from "../src/sim/combat.ts";
 import type { Status, Unit, World } from "../src/sim/types.ts";
-import { buyItem, createWorld, dashHero, spawnCreepAt, spawnHero, step } from "../src/sim/world.ts";
+import { buyUpgrade } from "../src/sim/siege.ts";
+import { createWorld, dashHero, spawnCreepAt, spawnHero, step } from "../src/sim/world.ts";
 
 const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 
@@ -139,6 +135,7 @@ test("dead, unlearned and passive abilities never advertise an active cast", () 
   dashHero(world, unit, 1, 0);
   assert.equal(unit.hero.dashUntil, 0);
   unit.alive = true;
+  unit.hero.abilities.E.rank = 0;
   assert.deepEqual(actionAvailability(unit, world.now, { key: "E", kind: "ability" }), {
     kind: "blocked",
     reason: "unlearned",
@@ -169,13 +166,6 @@ test("cooldowns remain unavailable through the last millisecond and mana remains
   assert.equal(unit.hero.dashUntil, 0);
   world.now += 1;
   assert.equal(actionAvailability(unit, world.now, { kind: "dash" }).kind, "available");
-  unit.mp = 0;
-  assert.deepEqual(actionAvailability(unit, world.now, { key: "W", kind: "ability" }), {
-    kind: "blocked",
-    reason: "mana",
-  });
-  assert.equal(castAbility(world, unit, { key: "W" }), false);
-  unit.mp = unit.maxMp;
   assert.equal(
     actionAvailability(unit, world.now, { key: "W", kind: "ability" }).kind,
     "available",
@@ -188,10 +178,8 @@ test("cooldowns remain unavailable through the last millisecond and mana remains
 test("an actual channel permits another spell and a dash that cancels it", () => {
   const { world, unit } = fixture("stormcaller");
   assert.ok(unit.hero);
-  unit.hero.level = 6;
   unit.hero.abilities.R.rank = 1;
   unit.hero.abilities.Q.rank = 1;
-  unit.mp = 1000;
   const point = { x: unit.x + 100, y: unit.y };
   assert.equal(castAbility(world, unit, { key: "R", point }), true);
   assert.ok(unit.hero.channel);
@@ -211,48 +199,6 @@ test("an actual channel permits another spell and a dash that cancels it", () =>
   assert.ok(unit.hero.dashUntil > world.now);
 });
 
-for (const definition of HEROES) {
-  test(`${definition.name}: upgrade presentation agrees with the real spending rule`, () => {
-    const unit = spawnHero(createWorld(202), definition.id, "radiant", "local", false, 0);
-    assert.ok(unit.hero);
-
-    for (const key of KEYS) {
-      for (let level = 1; level <= MAX_LEVEL; level += 1) {
-        for (let rank = 0; rank <= definition.abilities[key].maxRank; rank += 1) {
-          for (const points of [0, 1]) {
-            unit.hero.level = level;
-            unit.hero.abilities[key].rank = rank;
-            unit.hero.abilityPoints = points;
-            const before = JSON.stringify(unit);
-            const shown = abilityUpgrade(unit.hero, key);
-            assert.equal(JSON.stringify(unit), before, "Inspecting cannot mutate the hero");
-            const accepted = levelAbility(unit, key);
-            assert.equal(
-              shown.kind === "available",
-              accepted,
-              `${key} level${level} rank${rank} points${points}`,
-            );
-            assert.equal(unit.hero.abilityPoints, points - Number(accepted));
-            assert.equal(unit.hero.abilities[key].rank, rank + Number(accepted));
-
-            if (shown.kind === "level") {
-              unit.hero.abilityPoints = 1;
-              unit.hero.level = shown.level - 1;
-              assert.equal(
-                levelAbility(unit, key),
-                false,
-                "Unlock copy cannot promise an early rank",
-              );
-              unit.hero.level = shown.level;
-              assert.equal(levelAbility(unit, key), true, "Advertised unlock level must accept");
-            }
-          }
-        }
-      }
-    }
-  });
-}
-
 test("all24 descriptions and rank previews come from the existing kit data", () => {
   for (const definition of HEROES) {
     const unit = spawnHero(createWorld(202), definition.id, "radiant", "local", false, 0);
@@ -270,41 +216,18 @@ test("all24 descriptions and rank previews come from the existing kit data", () 
         assert.ok(text.rank.includes(rank ? `Rank ${rank}/${def.maxRank}` : "Rank 1 preview"));
 
         if (def.targeting === "passive") {
-          assert.equal(text.costs, "No cast or mana cost");
+          assert.equal(text.costs, "Always on");
         } else {
-          assert.ok(text.costs.includes(`${valAt(def.manaCost, Math.max(1, rank))} mana`));
           assert.ok(text.costs.includes(`${valAt(def.cooldown, Math.max(1, rank))}s cooldown`));
         }
+
+        assert.equal(
+          text.unlock,
+          rank >= def.maxRank ? "Maximum rank" : "Arcana in the Armory raises its rank",
+        );
       }
     }
   }
-});
-
-test("XP strip uses cumulative level thresholds and clamps only presentation", () => {
-  const unit = spawnHero(createWorld(202), "ironvow", "radiant", "local", false, 0);
-  assert.ok(unit.hero);
-
-  for (let level = 1; level < MAX_LEVEL; level += 1) {
-    const floor = XP_CURVE[level - 1];
-    const next = XP_CURVE[level];
-    assert.ok(floor !== undefined && next !== undefined);
-    unit.hero.level = level;
-    unit.hero.xp = floor;
-    assert.deepEqual(experienceProgress(unit.hero), {
-      fraction: 0,
-      text: `0 / ${next - floor} XP`,
-    });
-    unit.hero.xp = floor + (next - floor) / 2;
-    assert.equal(experienceProgress(unit.hero).fraction, 0.5);
-    unit.hero.xp = next + 100;
-    assert.equal(experienceProgress(unit.hero).fraction, 1);
-    assert.equal(unit.hero.xp, next + 100);
-    unit.hero.xp = floor - 1;
-    assert.equal(experienceProgress(unit.hero).fraction, 0);
-  }
-
-  unit.hero.level = MAX_LEVEL;
-  assert.deepEqual(experienceProgress(unit.hero), { fraction: 1, text: "MAX LEVEL" });
 });
 
 test("actual mirrored-hero and environmental kill events identify the fallen side", () => {
@@ -367,7 +290,7 @@ const destroy = (world: World, player: Unit, id: string) => {
 };
 
 for (const team of ["radiant", "dire"] satisfies Team[]) {
-  test(`${team}: both lanes follow actual damage and structure gates through the Ancient`, () => {
+  test(`${team}: both lanes follow actual damage and structure gates through the Guardian`, () => {
     for (const lane of ["top", "bot"]) {
       const { world, player, prefix } = laneFixture(team);
       const first = unit(world, `${prefix}-${lane}-t1`);
@@ -396,13 +319,12 @@ for (const team of ["radiant", "dire"] satisfies Team[]) {
       const otherLane = lane === "top" ? "bot" : "top";
       assert.equal(unit(world, `${prefix}-${otherLane}-t2`).alive, true, "one lane is sufficient");
 
+      assert.match(objectiveGuidance(world, player)?.text ?? "", /EITHER ENEMY BASE TOWER/u);
       const base = destroy(world, player, `${prefix}-base-1`);
-      assert.equal(objectiveGuidance(world, player)?.targetId, `${prefix}-base-2`);
-      assert.match(objectiveGuidance(world, player)?.text ?? "", /LAST ENEMY BASE TOWER/u);
-      assert.doesNotMatch(structureAnnouncement(world, base, team).text, /ANCIENT EXPOSED/u);
-      const secondBase = destroy(world, player, `${prefix}-base-2`);
       assert.equal(objectiveGuidance(world, player)?.targetId, `${prefix}-ancient`);
-      assert.match(structureAnnouncement(world, secondBase, team).text, /ANCIENT EXPOSED/u);
+      assert.match(objectiveGuidance(world, player)?.text ?? "", /ENEMY GUARDIAN/u);
+      assert.match(structureAnnouncement(world, base, team).text, /GUARDIAN EXPOSED/u);
+      assert.equal(unit(world, `${prefix}-base-2`).alive, true, "one base tower is sufficient");
 
       const ancient = destroy(world, player, `${prefix}-ancient`);
       assert.equal(world.winner, team);
@@ -433,40 +355,39 @@ test("route selection is stable across snapshot order and ignores protected/neut
   assert.equal(objectiveGuidance(world, ancient), null, "unassigned spectator is not a hero");
 });
 
-test("respawn tip uses real upgrade eligibility, and only suggests shopping after return", () => {
+test("respawn tip uses real Armory eligibility, and only suggests shopping after return", () => {
   const { world, player } = laneFixture();
   assert.ok(player.hero);
   assert.equal(objectiveGuidance(world, player)?.respawnTip, null);
   player.alive = false;
   player.hero.respawnAt = world.now + 10_000;
-  player.hero.abilityPoints = 1;
-  assert.match(objectiveGuidance(world, player)?.respawnTip ?? "", /upgrade Q/u);
-  assert.equal(levelAbility(player, "Q"), true, "dead hero can actually spend this point");
-  player.hero.abilities.W.rank = 1;
-  player.hero.abilities.E.rank = 1;
-  player.hero.abilityPoints = 1;
+  player.hero.gold = 0;
+  assert.match(objectiveGuidance(world, player)?.respawnTip ?? "", /Return with your creeps/u);
   player.hero.gold = 450;
-  assert.equal(levelAbility(player, "R"), false, "level-one ultimate remains locked");
-  assert.match(objectiveGuidance(world, player)?.respawnTip ?? "", /shop after respawning/u);
-  assert.equal(buyItem(world, player, "boots"), false, "tip must not promise shopping while dead");
+  assert.match(objectiveGuidance(world, player)?.respawnTip ?? "", /Armory upgrade/u);
+  assert.equal(
+    buyUpgrade(world, player, "boots"),
+    false,
+    "tip must not promise shopping while dead",
+  );
   player.alive = true;
   player.x = BASES[player.team].fountain.x;
   player.y = BASES[player.team].fountain.y;
-  assert.equal(buyItem(world, player, "boots"), true);
+  assert.equal(buyUpgrade(world, player, "boots"), true);
   player.alive = false;
-  player.hero.gold = 450;
-  assert.match(objectiveGuidance(world, player)?.respawnTip ?? "", /Return with your creeps/u);
   player.hero.gold = 100_000;
-  player.hero.items = ITEMS.slice(0, MAX_ITEMS).map((item) => item.id);
+
+  for (const up of UPGRADES) {
+    player.hero.upgrades[up.id] = up.costs.length;
+  }
+
   assert.match(objectiveGuidance(world, player)?.respawnTip ?? "", /Return with your creeps/u);
   const ownPrefix = player.team === "radiant" ? "r" : "d";
 
-  for (const id of [`${ownPrefix}-base-1`, `${ownPrefix}-base-2`]) {
-    unit(world, id).alive = false;
-  }
+  unit(world, `${ownPrefix}-base-1`).alive = false;
 
   updateStructureGating(world);
-  assert.match(objectiveGuidance(world, player)?.respawnTip ?? "", /Your Ancient is exposed/u);
+  assert.match(objectiveGuidance(world, player)?.respawnTip ?? "", /Your Guardian is exposed/u);
   player.hero.respawnAt = 0;
   assert.equal(objectiveGuidance(world, player)?.respawnTip, null);
 });

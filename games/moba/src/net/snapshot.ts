@@ -1,6 +1,5 @@
 import type { MultiplayerClient } from "@vibedgames/multiplayer";
 
-import type { GameMode } from "../data/siege.ts";
 import type {
   FxEvent,
   GroundEffect,
@@ -28,7 +27,6 @@ export type Snapshot = {
   mines: Record<string, Mine>;
   grounds: GroundEffect[];
   campRespawnAt: Record<string, number>;
-  mode?: GameMode;
   telegraphs?: Telegraph[];
 };
 
@@ -37,7 +35,6 @@ export type Snapshot = {
  *  publishes, restoreHostState, the guest mirror. */
 export const encodeWorld = (w: World) => ({
   campRespawnAt: w.campRespawnAt,
-  mode: w.mode,
   telegraphs: w.telegraphs,
   gameTime: w.gameTime,
   grounds: w.groundEffects,
@@ -90,7 +87,6 @@ export const emptyGuestWorld: () => World = () => ({
   gameTime: 0,
   groundEffects: [],
   mines: new Map(),
-  mode: "classic",
   nextWaveAt: 0,
   now: 0,
   phase: "playing",
@@ -134,7 +130,6 @@ export const applySnapshot = (w: World, snap: Snapshot) => {
   rebuildMap(w.mines, snap.mines);
   w.groundEffects = snap.grounds ?? [];
   w.campRespawnAt = snap.campRespawnAt ?? {};
-  w.mode = snap.mode ?? "classic";
   w.telegraphs = snap.telegraphs ?? [];
 };
 
@@ -165,7 +160,7 @@ const FX_TAGS = [
   "explosion",
   "cast",
   "blink",
-  "levelup",
+  "empower",
   "gold",
   "heal",
   "structureDown",

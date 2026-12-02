@@ -1,5 +1,4 @@
 import type { Team } from "../data/config.ts";
-import type { GameMode } from "../data/siege.ts";
 import type { World } from "../sim/types.ts";
 import { createWorld } from "../sim/world.ts";
 import { applySnapshot, encodeWorld } from "./snapshot.ts";
@@ -33,12 +32,8 @@ export const seatsOf = (world: World) => {
  * Keep the render world's identity and restore seats from its existing heroes.
  * Copy the accepted snapshot so later simulation cannot mutate the SDK cache.
  * Only a room without a snapshot may seed a fresh simulation. */
-export const restoreHostState = (
-  world: World,
-  snapshot: Snapshot | null,
-  mode: GameMode = "classic",
-) => {
-  applySnapshot(world, snapshot ? structuredClone(snapshot) : encodeWorld(createWorld(1234, mode)));
+export const restoreHostState = (world: World, snapshot: Snapshot | null) => {
+  applySnapshot(world, snapshot ? structuredClone(snapshot) : encodeWorld(createWorld(1234)));
   world.fx.length = 0;
 
   return seatsOf(world);

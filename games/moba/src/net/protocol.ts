@@ -2,7 +2,7 @@ import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 
 import type { AbilityKey } from "../data/heroes.ts";
 import { isUpgradeId } from "../data/siege.ts";
-import type { GameMode, UpgradeId } from "../data/siege.ts";
+import type { UpgradeId } from "../data/siege.ts";
 import type { Order } from "../sim/types.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
 
@@ -12,15 +12,14 @@ export const multiplayerHost = () =>
   import.meta.env.DEV ? "http://localhost:8787" : "https://party.vibedgames.com";
 
 export const PARTY = "vg-server";
-const ROOM_PREFIX = "moba-v4";
+const ROOM_PREFIX = "moba-v5";
 
 /** `?room=<code>` joins a private room (play with friends, isolated test runs);
- *  anything else lands in the shared default room. Each mode has its own rooms. */
-export const roomFromLocation = (mode: GameMode) => {
+ *  anything else lands in the shared default room. */
+export const roomFromLocation = () => {
   const code = new URLSearchParams(window.location.search).get("room") ?? "";
-  const prefix = `${ROOM_PREFIX}-${mode}`;
 
-  return /^[\w-]{1,32}$/u.test(code) ? `${prefix}-${code}` : `${prefix}-default`;
+  return /^[\w-]{1,32}$/u.test(code) ? `${ROOM_PREFIX}-${code}` : `${ROOM_PREFIX}-default`;
 };
 
 /** Every intent but `join` may carry `seq`: the guest's input counter, which
@@ -36,9 +35,6 @@ export type Intent =
       targetId?: string;
       seq?: number;
     }
-  | { kind: "level"; key: AbilityKey; seq?: number }
-  | { kind: "buy"; itemId: string; seq?: number }
-  | { kind: "useItem"; slot: number; point?: { x: number; y: number }; seq?: number }
   | { kind: "dash"; dx: number; dy: number; seq?: number }
   | { kind: "aim"; x: number; y: number; firing: boolean; seq?: number }
   | { kind: "upgrade"; id: UpgradeId; seq?: number };
@@ -120,20 +116,6 @@ const parseCast = (v: JsonObject) => {
   return out;
 };
 
-const parseUseItem = (v: JsonObject) => {
-  if (!isJsonNumber(v.slot) || !Number.isInteger(v.slot)) {
-    return null;
-  }
-
-  const out: Intent = { kind: "useItem", slot: v.slot };
-
-  if (isVec2(v.point)) {
-    out.point = { x: v.point.x, y: v.point.y };
-  }
-
-  return out;
-};
-
 const parseAim = (v: JsonObject) => {
   if (!isJsonNumber(v.x) || !isJsonNumber(v.y) || (v.firing !== true && v.firing !== false)) {
     return null;
@@ -169,18 +151,6 @@ const parseIntentBody: (v: JsonObject) => Intent | null = (v) => {
 
     case "cast": {
       return parseCast(v);
-    }
-
-    case "level": {
-      return isAbilityKey(v.key) ? { key: v.key, kind: "level" } : null;
-    }
-
-    case "buy": {
-      return isJsonString(v.itemId) ? { itemId: v.itemId, kind: "buy" } : null;
-    }
-
-    case "useItem": {
-      return parseUseItem(v);
     }
 
     case "dash": {

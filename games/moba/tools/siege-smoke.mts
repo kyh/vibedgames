@@ -36,7 +36,7 @@ interface MatchStats {
 const MAX_MIN = 30;
 
 const seedMatch = (seed: number) => {
-  const w: World = createWorld(seed, "siege");
+  const w: World = createWorld(seed);
   const ids = HEROES.map((h) => h.id);
   const flip = seed % 2 === 1;
 

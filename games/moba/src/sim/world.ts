@@ -1,6 +1,5 @@
 import {
   CREEPS,
-  ECON,
   PASSIVE_GOLD_PER_SEC,
   SIM_DT,
   STRUCTS,
@@ -11,7 +10,6 @@ import {
 import type { CreepKind, Team } from "../data/config.ts";
 import { DEFAULT_HERO, HERO_BY_ID } from "../data/heroes.ts";
 import { SIEGE, emptyUpgrades } from "../data/siege.ts";
-import type { GameMode } from "../data/siege.ts";
 import {
   BASES,
   LANE_IDS,
@@ -66,7 +64,7 @@ import { nextId, rand } from "./types.ts";
 
 export { enemyOf } from "../data/config.ts";
 
-export { buyItem, issueOrder } from "./orders.ts";
+export { issueOrder } from "./orders.ts";
 
 const SEPARATION_PUSH = 0.5;
 const ARRIVE_RADIUS = 14;
@@ -126,8 +124,6 @@ export const baseUnit: (
   attackRange: 0,
   attackSpeedBase: 0,
   baseDamage: 0,
-  bonusLifesteal: 0,
-  bonusSpellAmp: 0,
   facing: team === "radiant" ? 1 : -1,
   hp: 1,
   hpRegen: 0,
@@ -136,10 +132,7 @@ export const baseUnit: (
   lastAttackAt: 0,
   magicResist: 0,
   maxHp: 1,
-  maxMp: 0,
   moveSpeedBase: 0,
-  mp: 0,
-  mpRegen: 0,
   order: { type: "idle" },
   path: [],
   pathIdx: 0,
@@ -159,7 +152,7 @@ const spawnStructures = (w: World) => {
   for (const t of TOWERS) {
     const def = STRUCTS[t.tier];
     const u: Unit = baseUnit(t.id, "structure", t.team, t.x, t.y, def.radius);
-    const hp = Math.round(def.hp * (w.mode === "siege" ? SIEGE.towerHpMult : 1));
+    const hp = Math.round(def.hp * SIEGE.towerHpMult);
     u.maxHp = hp;
     u.hp = hp;
     u.armor = def.armor;
@@ -195,9 +188,7 @@ const spawnStructures = (w: World) => {
       tier: "ancient",
     };
 
-    if (w.mode === "siege") {
-      armGuardian(w, u);
-    }
+    armGuardian(w, u);
 
     w.units.set(u.id, u);
   }
@@ -205,10 +196,9 @@ const spawnStructures = (w: World) => {
   updateStructureGating(w);
 };
 
-export const createWorld = (seed: number, mode: GameMode = "classic") => {
+export const createWorld = (seed: number) => {
   const w: World = {
     campRespawnAt: {},
-    mode,
     telegraphs: [],
     fx: [],
     gameTime: 0,
@@ -227,15 +217,11 @@ export const createWorld = (seed: number, mode: GameMode = "classic") => {
 
   spawnStructures(w);
 
-  const bossAt = mode === "siege" ? SIEGE.bossFirstAt : 300;
-
   for (const c of NEUTRAL_CAMPS) {
-    w.campRespawnAt[c.id] = c.kind === "roshan" ? bossAt : 60;
+    w.campRespawnAt[c.id] = c.kind === "boss" ? SIEGE.bossFirstAt : 60;
   }
 
-  if (mode === "siege") {
-    seedCrystals(w);
-  }
+  seedCrystals(w);
 
   return w;
 };
@@ -259,7 +245,6 @@ export const spawnHero: (
       R: { rank: 0, readyAt: 0 },
       W: { rank: 0, readyAt: 0 },
     },
-    abilityPoints: 1,
     aimX: team === "radiant" ? 1 : -1,
     aimY: 0,
     assists: 0,
@@ -273,32 +258,21 @@ export const spawnHero: (
     dashY: 0,
     deaths: 0,
     defId: def.id,
-    denies: 0,
     firing: false,
-    gold: w.mode === "siege" ? SIEGE.startingGold : ECON.startingGold,
+    gold: SIEGE.startingGold,
     isBot,
-    itemActiveReadyAt: {},
-    items: [],
     killStreak: 0,
     kills: 0,
-    lastHits: 0,
-    level: 1,
     ownerId,
     recentDamageFrom: {},
-    reliableGoldSpent: 0,
     respawnAt: 0,
     slot,
     upgrades: emptyUpgrades(),
-    xp: 0,
   };
 
-  if (w.mode === "siege") {
-    applySiegeRanks(u);
-  }
-
+  applySiegeRanks(u);
   recomputeHeroStats(u);
   u.hp = u.maxHp;
-  u.mp = u.maxMp;
   w.units.set(u.id, u);
 
   return u;
@@ -421,7 +395,7 @@ const CAMP_ALIVE = -1;
 const CAMP_RESPAWN_SEC = {
   large: 90,
   medium: 80,
-  roshan: 300,
+  boss: SIEGE.bossRespawnSec,
   small: 70,
 } satisfies Record<NeutralKind, number>;
 
@@ -434,7 +408,6 @@ interface NeutralStat {
   attackSpeed: number;
   projectileSpeed: number;
   gold: [number, number];
-  xp: number;
   radius: number;
 }
 
@@ -448,7 +421,6 @@ export const N_SMALL: NeutralStat = {
   moveSpeed: 200,
   projectileSpeed: 0,
   radius: 26,
-  xp: 38,
 };
 
 export const N_LARGE: NeutralStat = {
@@ -461,7 +433,6 @@ export const N_LARGE: NeutralStat = {
   moveSpeed: 185,
   projectileSpeed: 0,
   radius: 34,
-  xp: 95,
 };
 
 export const N_BOSS: NeutralStat = {
@@ -470,17 +441,16 @@ export const N_BOSS: NeutralStat = {
   attackSpeed: 0.95,
   damage: 95,
   gold: [200, 260],
-  hp: 4200,
+  hp: 5200,
   moveSpeed: 150,
   projectileSpeed: 0,
   radius: 56,
-  xp: 320,
 };
 
 const CAMP_PACK = {
   large: [N_LARGE, N_SMALL, N_SMALL],
   medium: [N_LARGE, N_SMALL],
-  roshan: [N_BOSS],
+  boss: [N_BOSS],
   small: [N_SMALL, N_SMALL],
 } satisfies Record<NeutralKind, NeutralStat[]>;
 
@@ -496,12 +466,10 @@ const spawnNeutralUnit: (
   const oy = boss ? 0 : jitter(60);
   const u = baseUnit(nextId(w, "n"), "creep", "dire", camp.x + ox, camp.y + oy, st.radius);
   const minutes = w.gameTime / 60;
-  const ramp = boss ? minutes * 150 : minutes * 12;
   u.neutral = true;
   u.homeX = camp.x + ox;
   u.homeY = camp.y + oy;
-  const siegeBoss = boss && w.mode === "siege";
-  u.maxHp = siegeBoss ? 5200 + minutes * 180 : st.hp + ramp;
+  u.maxHp = st.hp + minutes * (boss ? 180 : 12);
   u.hp = u.maxHp;
   u.armor = st.armor;
   u.baseDamage = st.damage + (boss ? minutes * 4 : minutes * 1);
@@ -519,10 +487,9 @@ const spawnNeutralUnit: (
     spawnWave: w.waveCount,
     waypoints: [],
     wpIdx: 0,
-    xpOverride: st.xp,
   };
 
-  if (siegeBoss) {
+  if (boss) {
     u.boss = makeBoss("grimhorn", w.now);
   }
 
@@ -531,7 +498,7 @@ const spawnNeutralUnit: (
 
 const spawnCamp = (w: World, camp: NeutralCampSpec) => {
   for (const [i, st] of CAMP_PACK[camp.kind].entries()) {
-    spawnNeutralUnit(w, camp, st, i, camp.kind === "roshan");
+    spawnNeutralUnit(w, camp, st, i, camp.kind === "boss");
   }
 };
 
@@ -561,10 +528,7 @@ const tickNeutrals = (w: World) => {
     const due = w.campRespawnAt[camp.id] ?? 0;
 
     if (due === CAMP_ALIVE) {
-      const wait =
-        camp.kind === "roshan" && w.mode === "siege"
-          ? SIEGE.bossRespawnSec
-          : CAMP_RESPAWN_SEC[camp.kind];
+      const wait = CAMP_RESPAWN_SEC[camp.kind];
 
       w.campRespawnAt[camp.id] = w.gameTime + wait;
     } else if (w.gameTime >= due) {
@@ -590,10 +554,6 @@ const regen = (w: World, u: Unit, dt: number) => {
   if (u.hp < u.maxHp) {
     u.hp = Math.min(u.maxHp, u.hp + u.hpRegen * dt);
   }
-
-  if (u.mp < u.maxMp) {
-    u.mp = Math.min(u.maxMp, u.mp + u.mpRegen * dt);
-  }
 };
 
 const respawnHero = (w: World, u: Unit) => {
@@ -609,7 +569,6 @@ const respawnHero = (w: World, u: Unit) => {
   u.x = b.heroSpawn.x + (h.slot - 2) * 70;
   u.y = b.heroSpawn.y;
   u.hp = u.maxHp;
-  u.mp = u.maxMp;
   u.statuses = u.statuses.filter((s) => s.kind === "might" && s.until > w.now);
   u.order = { type: "idle" };
   u.path = [];
@@ -637,7 +596,6 @@ const tickHero = (w: World, u: Unit, dt: number) => {
 
   if (dist(u, b.fountain) <= b.fountainRadius) {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.06 * dt);
-    u.mp = Math.min(u.maxMp, u.mp + u.maxMp * 0.06 * dt);
   }
 
   h.recentDamageFrom = Object.fromEntries(
@@ -1243,9 +1201,7 @@ export const step = (w: World, dt: number = SIM_DT) => {
 
   tickNeutrals(w);
 
-  if (w.mode === "siege") {
-    tickCrystals(w);
-  }
+  tickCrystals(w);
 
   for (const u of w.units.values()) {
     expireStatuses(u, w.now);

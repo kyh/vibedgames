@@ -153,16 +153,10 @@ export class ResultCard {
       const kda = text(`${data.kills} / ${data.deaths} / ${data.assists}`, 36, "#4a3320");
       const kdaLabel = text("KILLS  /  DEATHS  /  ASSISTS", 12, "#6b533c");
 
-      const rows =
-        data.armory === null
-          ? [
-              { label: "LEVEL", value: data.level },
-              { label: "LAST HITS", value: data.lastHits },
-              { label: "DENIES", value: data.denies },
-            ]
-          : [{ label: "ARMORY TIERS", value: data.armory }];
-
-      const stats = [...rows, { label: "GOLD HELD", value: Math.floor(data.gold) }].map((stat) => ({
+      const stats = [
+        { label: "ARMORY TIERS", value: data.armory },
+        { label: "GOLD HELD", value: Math.floor(data.gold) },
+      ].map((stat) => ({
         label: text(stat.label, 11, "#6b533c"),
         value: text(String(stat.value), 21, "#4a3320"),
       }));

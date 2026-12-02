@@ -3,8 +3,8 @@ import { Scene } from "phaser";
 
 import { CREEPS, SIM_DT, enemyOf } from "../data/config.ts";
 import type { CreepKind, Team } from "../data/config.ts";
-import { DEFAULT_HERO, HERO_BY_ID, HEROES, heroStatAt } from "../data/heroes.ts";
-import type { AbilityKey, HeroDef } from "../data/heroes.ts";
+import { DEFAULT_HERO, HERO_BY_ID, HEROES } from "../data/heroes.ts";
+import type { AbilityKey, HeroDef, HeroStats } from "../data/heroes.ts";
 import { NEUTRAL_CAMPS } from "../data/map.ts";
 import { castAbility } from "../sim/abilities.ts";
 import { dealDamage } from "../sim/combat.ts";
@@ -32,7 +32,7 @@ const ENTRIES: Entry[] = [
   { ckind: "siege", label: "Siege creep", type: "creep" },
   { label: "Skull (small camp)", type: "neutral", variant: "skull" },
   { label: "Gnoll (big camp)", type: "neutral", variant: "gnoll" },
-  { label: "Minotaur (Roshan)", type: "neutral", variant: "minotaur" },
+  { label: "Minotaur (Grimhorn)", type: "neutral", variant: "minotaur" },
 ];
 
 const showcaseWorld: () => World = () => ({
@@ -41,7 +41,6 @@ const showcaseWorld: () => World = () => ({
   gameTime: 0,
   groundEffects: [],
   mines: new Map(),
-  mode: "classic",
   nextWaveAt: Number.POSITIVE_INFINITY,
   now: 0,
   phase: "playing",
@@ -76,11 +75,11 @@ const GROUP_LABEL = { creep: "CREEPS", hero: "HEROES", neutral: "NEUTRALS" } sat
 >;
 
 const heroInfo = (def: HeroDef) => {
-  const s = (k: Parameters<typeof heroStatAt>[1]) => Math.round(heroStatAt(def, k, 1));
+  const s = (k: keyof HeroStats) => Math.round(def.base[k]);
 
   const lines = [
     def.role,
-    `HP ${s("hp")}   MP ${s("mp")}   DMG ${s("damage")}`,
+    `HP ${s("hp")}   DMG ${s("damage")}`,
     `armor ${s("armor")}   range ${def.base.attackRange}   move ${s("moveSpeed")}`,
     "",
   ];
@@ -102,7 +101,6 @@ const resetDummy = (dummy: Unit) => {
   }
 
   dummy.hp = dummy.maxHp;
-  dummy.mp = dummy.maxMp;
   dummy.order = { type: "hold" };
 };
 
@@ -225,8 +223,6 @@ export class ShowcaseScene extends Scene {
       const sh = sub.hero;
 
       if (sh) {
-        sh.level = 16;
-
         for (const k of ABILITY_KEYS) {
           sh.abilities[k].rank = k === "R" ? 3 : 4;
         }
@@ -288,7 +284,6 @@ export class ShowcaseScene extends Scene {
 
     this.mode = "idle";
     this.busyUntil = this.time.now + 1500;
-    sub.mp = sub.maxMp;
     sub.hero.abilities[key].readyAt = 0;
 
     if (def.targeting === "unit") {
@@ -326,10 +321,6 @@ export class ShowcaseScene extends Scene {
 
     if (this.mode === "walk" && sub && sub.alive) {
       issueOrder(this.world, sub, { dx: paceDir(sub), dy: 0, type: "moveDir" });
-    }
-
-    if (sub?.hero && sub.alive && !this.deathAt) {
-      sub.mp = sub.maxMp;
     }
 
     this.acc += dt;

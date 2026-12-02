@@ -2,13 +2,12 @@ import { enemyOf } from "../data/config.ts";
 import type { Team } from "../data/config.ts";
 import { HERO_BY_ID } from "../data/heroes.ts";
 import type { AbilityKey } from "../data/heroes.ts";
-import { ITEMS } from "../data/items.ts";
 import { BASES, TOWERS, lanePath } from "../data/map.ts";
 import type { LaneId } from "../data/map.ts";
-import { autoLevel, castAbility } from "./abilities.ts";
+import { castAbility } from "./abilities.ts";
 import { dist } from "./math.ts";
 import type { Vec2 } from "./math.ts";
-import { buyItem, issueOrder } from "./orders.ts";
+import { issueOrder } from "./orders.ts";
 import { buyUpgrade, upgradeCost } from "./siege.ts";
 import type { UpgradeId } from "../data/siege.ts";
 import type { Unit, World } from "./types.ts";
@@ -19,15 +18,6 @@ const RETREAT_HP = 0.32;
 const SAFE_HP = 0.65;
 const ENGAGE_RANGE = 760;
 const PUSH_LOOK = 560;
-
-const BUY_PRIORITY = new Map<string, string[]>([
-  ["ironvow", ["ringmail", "bulwark", "aegis", "sash", "boots", "whetstone"]],
-  ["duskblade", ["whetstone", "boots", "fang", "quiver", "scepter", "sash"]],
-  ["stormcaller", ["whetstone", "quiver", "boots", "fang", "scepter", "sash"]],
-  ["emberhex", ["tome", "boots", "scepter", "aegis", "bulwark"]],
-  ["boomtinker", ["whetstone", "boots", "quiver", "scepter", "bulwark"]],
-  ["brewkeeper", ["boots", "ringmail", "tome", "aegis", "bulwark"]],
-]);
 
 const ARMORY_PRIORITY = new Map<string, UpgradeId[]>([
   ["ironvow", ["vitality", "bulwark", "arcana", "firepower", "boots"]],
@@ -441,20 +431,6 @@ const countEnemies = (w: World, u: Unit, r: number) => {
   return n;
 };
 
-const tryShop = (w: World, u: Unit) => {
-  if (!u.hero) {
-    return;
-  }
-
-  const prio = BUY_PRIORITY.get(u.hero.defId) ?? ITEMS.map((i) => i.id);
-
-  for (const id of prio) {
-    if (buyItem(w, u, id)) {
-      return;
-    }
-  }
-};
-
 const retreatHome = (w: World, u: Unit) => {
   const home = BASES[u.team];
   castKit(w, u, null);
@@ -466,16 +442,8 @@ const retreatHome = (w: World, u: Unit) => {
   }
 };
 
-const shopAtBase = (w: World, u: Unit) => {
-  if (w.mode === "siege") {
-    tryArmory(w, u);
-  } else {
-    tryShop(w, u);
-  }
-};
-
 const takeBoss = (w: World, u: Unit, hpPct: number) => {
-  const boss = w.mode === "siege" && hpPct > 0.55 ? bossCall(w, u) : null;
+  const boss = hpPct > 0.55 ? bossCall(w, u) : null;
 
   if (!boss) {
     return false;
@@ -488,7 +456,7 @@ const takeBoss = (w: World, u: Unit, hpPct: number) => {
 };
 
 const shootCrystal = (w: World, u: Unit, enemyHero: Unit | null) => {
-  const crystal = w.mode === "siege" && !enemyHero ? nearestCrystal(w, u, 700) : null;
+  const crystal = enemyHero ? null : nearestCrystal(w, u, 700);
 
   if (!crystal) {
     return false;
@@ -513,10 +481,10 @@ const decide = (w: World, u: Unit) => {
   const home = BASES[u.team];
 
   if (dist(u, home.fountain) < home.shopRadius) {
-    shopAtBase(w, u);
+    tryArmory(w, u);
   }
 
-  if (w.gameTime > 360 || h.level >= 6) {
+  if (w.gameTime > 360) {
     const focus = focusLane(w, u.team);
 
     if (focus) {
@@ -599,10 +567,6 @@ export const tickBots = (w: World, _dt: number) => {
 
     if (!u.alive) {
       continue;
-    }
-
-    if (u.hero.abilityPoints > 0) {
-      autoLevel(w, u);
     }
 
     if (w.now < u.hero.botNextDecisionAt) {

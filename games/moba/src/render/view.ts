@@ -22,7 +22,6 @@ import {
 import type { Team } from "../data/config.ts";
 import type { World, Unit, Projectile, GroundEffect, FxEvent, Telegraph } from "../sim/types.ts";
 import { BOSS_NAME, GUARDIAN_NAME, guardianSpot } from "../data/siege.ts";
-import type { GameMode } from "../data/siege.ts";
 import type { Vec2 } from "../sim/math.ts";
 import {
   CLIFF_FRAMES,
@@ -188,7 +187,6 @@ interface UnitView {
   ring: Phaser.GameObjects.Graphics;
   hpBg: Phaser.GameObjects.Rectangle;
   hpFill: Phaser.GameObjects.Rectangle;
-  mpFill: Phaser.GameObjects.Rectangle | null;
   label: Phaser.GameObjects.Text | null;
   dx: number;
   dy: number;
@@ -316,7 +314,6 @@ export class WorldView {
   private telegraphGfx: Phaser.GameObjects.Graphics | null = null;
   private readonly seenTelegraphs = new Set<string>();
   private readonly guardianSteps = new Map<string, number>();
-  private mode: GameMode = "classic";
   private plateLeaders: Phaser.GameObjects.Graphics | null = null;
   private reducedMotion = false;
   private focused = false;
@@ -438,7 +435,7 @@ export class WorldView {
       }
     }
 
-    this.buildRoshanPit();
+    this.buildBossPit();
 
     if (s.textures.exists("deco-goldmine")) {
       for (const c of NEUTRAL_CAMPS) {
@@ -458,7 +455,7 @@ export class WorldView {
     this.buildScatter();
 
     for (const c of NEUTRAL_CAMPS) {
-      const boss = c.kind === "roshan";
+      const boss = c.kind === "boss";
       s.add
         .circle(c.x, c.y, boss ? 130 : 70, 0x00_00_00, 0)
         .setStrokeStyle(boss ? 4 : 3, boss ? 0x8a_3a_2a : 0x4a_6a_34, boss ? 0.4 : 0.3)
@@ -508,9 +505,9 @@ export class WorldView {
     }
   }
 
-  private buildRoshanPit() {
+  private buildBossPit() {
     const s = this.scene;
-    const pit = NEUTRAL_CAMPS.find((c) => c.kind === "roshan");
+    const pit = NEUTRAL_CAMPS.find((c) => c.kind === "boss");
 
     if (!pit) {
       return;
@@ -1049,63 +1046,50 @@ export class WorldView {
   }
 
   /** Build structure sprites from static map data (works before any world). */
-  buildStructures(mode: GameMode = "classic") {
-    this.mode = mode;
-
-    const make = (id: string, team: Team, tier: string, x: number, y: number) => {
-      if (tier === "ancient" && mode === "siege") {
-        this.makeGuardian(id, team, x, y);
-
-        return;
-      }
-
-      const tex =
-        tier === "ancient"
-          ? `b-castle-${team === "radiant" ? "blue" : "red"}`
-          : `b-tower-${team === "radiant" ? "blue" : "red"}`;
-
-      const scale = structureScale(tier);
-      const hpY = tier === "ancient" ? 150 : 110;
-      const w = tier === "ancient" ? 120 : 64;
-
-      const sp = this.scene.add
-        .image(x, y - 30, tex)
-        .setScale(scale)
-        .setDepth(y);
-
-      const hpBg = this.scene.add.rectangle(x, y - hpY, w + 4, 9, 0x10_15_22).setDepth(y + 1);
-
-      const hpFill = this.scene.add
-        .rectangle(x - w / 2, y - hpY, w, 7, teamHpColor(team))
-        .setOrigin(0, 0.5)
-        .setDepth(y + 2);
-
-      this.structs.set(id, {
-        barW: w,
-        dead: false,
-        fires: [],
-        guardian: null,
-        guardianName: null,
-        hpBg,
-        hpFill,
-        range: null,
-        sprite: sp,
-      });
-    };
-
+  buildStructures() {
     for (const t of TOWERS) {
-      make(t.id, t.team, t.tier, t.x, t.y);
+      this.makeTower(t.id, t.team, t.tier, t.x, t.y);
     }
 
     for (const team of ["radiant", "dire"] as const) {
-      make(
+      this.makeGuardian(
         team === "radiant" ? "r-ancient" : "d-ancient",
         team,
-        "ancient",
         BASES[team].ancient.x,
         BASES[team].ancient.y,
       );
     }
+  }
+
+  private makeTower(id: string, team: Team, tier: string, x: number, y: number) {
+    const tex = `b-tower-${team === "radiant" ? "blue" : "red"}`;
+    const scale = structureScale(tier);
+    const hpY = 110;
+    const w = 64;
+
+    const sp = this.scene.add
+      .image(x, y - 30, tex)
+      .setScale(scale)
+      .setDepth(y);
+
+    const hpBg = this.scene.add.rectangle(x, y - hpY, w + 4, 9, 0x10_15_22).setDepth(y + 1);
+
+    const hpFill = this.scene.add
+      .rectangle(x - w / 2, y - hpY, w, 7, teamHpColor(team))
+      .setOrigin(0, 0.5)
+      .setDepth(y + 2);
+
+    this.structs.set(id, {
+      barW: w,
+      dead: false,
+      fires: [],
+      guardian: null,
+      guardianName: null,
+      hpBg,
+      hpFill,
+      range: null,
+      sprite: sp,
+    });
   }
 
   private makeGuardian(id: string, team: Team, castleX: number, castleY: number) {
@@ -1204,7 +1188,6 @@ export class WorldView {
 
   /** Per-frame sync of all dynamic objects to the world. */
   sync(world: World, dt: number) {
-    this.mode = world.mode;
     this.syncStructures(world);
     this.admitSpellCues(world);
     this.syncUnits(world, dt);
@@ -1941,10 +1924,6 @@ export class WorldView {
       v.sprite.y += Math.sin(this.scene.time.now / 420 + u.x) * 3;
     }
 
-    if (v.mpFill) {
-      v.mpFill.width = Math.max(0, (u.mp / Math.max(1, u.maxMp)) * bw);
-    }
-
     const stunned = u.statuses.some((s) => s.kind === "stun" || s.kind === "taunt");
     v.ring.setAlpha(this.unitRingAlpha(u, v, stunned));
   }
@@ -2432,7 +2411,6 @@ export class WorldView {
       .rectangle(-bw / 2, barY, bw, u.kind === "hero" ? 6 : 4, 0x44_d0_7a)
       .setOrigin(0, 0.5);
 
-    let mpFill: Phaser.GameObjects.Rectangle | null = null;
     let label: Phaser.GameObjects.Text | null = null;
     const plateChildren: Phaser.GameObjects.GameObject[] = [hpBg, hpFill];
 
@@ -2450,15 +2428,6 @@ export class WorldView {
     }
 
     if (u.kind === "hero" && u.hero) {
-      if (this.mode !== "siege") {
-        const mpBg = s.add
-          .rectangle(0, barY + 8, bw + 4, 5, 0x0c_10_18)
-          .setStrokeStyle(1, 0x00_00_00, 0.6);
-
-        mpFill = s.add.rectangle(-bw / 2, barY + 8, bw, 3, 0x4a_8f_ff).setOrigin(0, 0.5);
-        plateChildren.push(mpBg, mpFill);
-      }
-
       label = s.add
         .text(0, barY - 12, "", {
           color: u.team === "radiant" ? "#cfe6ff" : "#ffc9bf",
@@ -2490,7 +2459,6 @@ export class WorldView {
       lastCast: null,
       lastDustAt: 0,
       lastSwingAt: 0,
-      mpFill,
       plate,
       recoilX: 0,
       recoilY: 0,
@@ -2580,11 +2548,7 @@ export class WorldView {
         continue;
       }
 
-      v.label.setText(
-        world.mode === "siege"
-          ? shortName(u.hero.defId)
-          : `${shortName(u.hero.defId)} ${u.hero.level}`,
-      );
+      v.label.setText(shortName(u.hero.defId));
     }
   }
 
@@ -2827,8 +2791,8 @@ export class WorldView {
         break;
       }
 
-      case "levelup": {
-        this.playLevelupFx(fx);
+      case "empower": {
+        this.playEmpowerFx(fx);
         break;
       }
 
@@ -2941,7 +2905,7 @@ export class WorldView {
   }
 
   private labelNear(x: number, y: number) {
-    return this.mode !== "siege" || this.soundGainAt(x, y) >= 0.75;
+    return this.soundGainAt(x, y) >= 0.75;
   }
 
   private hitLabel(
@@ -3105,7 +3069,7 @@ export class WorldView {
     }
   }
 
-  private playLevelupFx(fx: Extract<FxEvent, { t: "levelup" }>) {
+  private playEmpowerFx(fx: Extract<FxEvent, { t: "empower" }>) {
     const s = this.scene;
     const v = this.units.get(fx.unitId);
     const isMe = fx.unitId === this.playerHeroId;

@@ -2,7 +2,7 @@ import type { Team, DamageType, CreepKind, StructTier } from "../data/config.ts"
 import type { LaneId } from "../data/map.ts";
 import type { AbilityKey } from "../data/heroes.ts";
 import type { Vec2 } from "./math.ts";
-import type { CrystalKind, GameMode, UpgradeId } from "../data/siege.ts";
+import type { CrystalKind, UpgradeId } from "../data/siege.ts";
 
 export type { Team, DamageType } from "../data/config.ts";
 
@@ -31,7 +31,6 @@ export type Status =
   | { kind: "damageReduction"; until: number; pct: number; id: string }
   | { kind: "reflect"; until: number; pct: number; id: string }
   | { kind: "untargetable"; until: number }
-  | { kind: "aegis"; until: number }
   | { kind: "unstoppable"; until: number }
   | { kind: "damageAmp"; until: number; pct: number; id: string }
   | { kind: "lifesteal"; until: number; pct: number; id: string }
@@ -70,21 +69,13 @@ export type HeroState = {
   ownerId: string;
   isBot: boolean;
   slot: number;
-  level: number;
-  xp: number;
   gold: number;
-  reliableGoldSpent: number;
-  abilityPoints: number;
   abilities: Record<AbilityKey, AbilitySlot>;
-  items: string[];
-  itemActiveReadyAt: Record<string, number>;
   respawnAt: number;
   killStreak: number;
   deaths: number;
   kills: number;
   assists: number;
-  lastHits: number;
-  denies: number;
   recentDamageFrom: Record<string, number>;
   channel: ChannelState | null;
   dashUntil: number;
@@ -98,7 +89,7 @@ export type HeroState = {
   aimX: number;
   aimY: number;
   firing: boolean;
-  /** Siege Armory tiers bought. */
+  /** Armory tiers bought. */
   upgrades: Record<UpgradeId, number>;
 };
 
@@ -110,7 +101,6 @@ export type CreepState = {
   spawnWave: number;
   camp?: string;
   goldOverride?: [number, number];
-  xpOverride?: number;
   boss?: boolean;
   /** A siege crystal: a still target that pays the last hitter's team. */
   crystal?: CrystalKind;
@@ -142,10 +132,7 @@ export type Unit = {
 
   hp: number;
   maxHp: number;
-  mp: number;
-  maxMp: number;
   hpRegen: number;
-  mpRegen: number;
 
   baseDamage: number;
   armor: number;
@@ -154,8 +141,6 @@ export type Unit = {
   projectileSpeed: number;
   moveSpeedBase: number;
   magicResist: number;
-  bonusSpellAmp: number;
-  bonusLifesteal: number;
 
   lastAttackAt: number;
   pendingAttack: {
@@ -263,7 +248,7 @@ export type FxEvent =
       actor?: { unitId: string; at: number };
     }
   | { t: "blink"; x: number; y: number; x2: number; y2: number }
-  | { t: "levelup"; x: number; y: number; unitId: string }
+  | { t: "empower"; x: number; y: number; unitId: string }
   | { t: "gold"; x: number; y: number; amount: number; heroId: string }
   | { t: "heal"; x: number; y: number; amount: number }
   | { t: "structureDown"; x: number; y: number; team: Team; tier: StructTier }
@@ -304,7 +289,6 @@ export type FxEvent =
 export type GamePhase = "playing" | "ended";
 
 export interface World {
-  mode: GameMode;
   now: number;
   gameTime: number;
   phase: GamePhase;
@@ -363,7 +347,6 @@ export type GroundEffect = {
   dtype?: DamageType;
   slowPct?: number;
   allyHealPerTick?: number;
-  allyManaPerTick?: number;
   cleanse?: boolean;
   burnDps?: number;
   burnDuration?: number;

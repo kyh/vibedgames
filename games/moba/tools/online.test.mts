@@ -42,9 +42,8 @@ test("promotion retains the accepted clock, RNG, combat state and stable human s
   assert.ok(hero.hero && departed.hero);
   hero.hp = 137;
   hero.hero.gold = 923;
-  hero.hero.level = 4;
+  hero.hero.upgrades.firepower = 2;
   hero.hero.kills = 3;
-  hero.hero.items = ["boots"];
   hero.hero.abilities.Q.readyAt = 65_432;
   departed.alive = false;
   departed.hero.respawnAt = 80_000;
@@ -518,7 +517,7 @@ test("remote bodies move steadily however unevenly their ticks arrive", () => {
 
 const replayLag = (jitterMs: number) => {
   const host = createWorld(4249);
-  const guest = spawnHero(host, "ironvow", "radiant", "guest", false, 2);
+  const guest = spawnHero(host, "stormcaller", "radiant", "guest", false, 2);
   const runner = spawnHero(host, "duskblade", "radiant", "runner", false, 4);
   issueOrder(host, runner, { dx: 1, dy: 0, type: "moveDir" });
   const s = new Session(host, guest.id, 60, jitterMs);

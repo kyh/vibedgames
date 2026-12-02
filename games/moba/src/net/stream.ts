@@ -1,4 +1,3 @@
-import { isGameMode } from "../data/siege.ts";
 import type { FxEvent, World } from "../sim/types.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
@@ -24,11 +23,9 @@ const QUANTUM = new Map([
   ["tx", 10],
   ["ty", 10],
   ["hp", 10],
-  ["mp", 10],
   ["vx", 1],
   ["vy", 1],
   ["hero.gold", 10],
-  ["hero.xp", 10],
   ["hero.aimX", 20],
   ["hero.aimY", 20],
 ]);
@@ -127,7 +124,6 @@ const worldFields: (w: World) => [string, JsonValue, string | number | boolean |
   const mines = Object.fromEntries(w.mines);
 
   return [
-    ["mode", w.mode, w.mode],
     ["telegraphs", w.telegraphs, JSON.stringify(w.telegraphs)],
     ["phase", w.phase, w.phase],
     ["winner", w.winner, w.winner],
@@ -312,13 +308,8 @@ const applyWorldPatch = (w: World, patch: JsonObject) => {
     campRespawnAt,
     mines,
     grounds,
-    mode,
     telegraphs,
   } = patch;
-
-  if (isGameMode(mode)) {
-    w.mode = mode;
-  }
 
   if (Array.isArray(telegraphs)) {
     w.telegraphs = telegraphs.filter((g) => isTelegraphRow(g));

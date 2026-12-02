@@ -1,25 +1,9 @@
 import { WORLD } from "./map.ts";
 import type { Vec2 } from "../sim/math.ts";
 
-/** Which rules a match plays by. Classic: levels, mana, item shop, 3v3.
- *  Siege: 4v4, no levels or mana, crystals, the Armory, two bosses. */
-export type GameMode = "classic" | "siege";
+export const TEAM_SIZE = 4;
 
-export const GAME_MODES: GameMode[] = ["siege", "classic"];
-
-export const isGameMode = (v: unknown): v is GameMode => v === "classic" || v === "siege";
-
-export const MODE_LABEL = {
-  classic: "Classic",
-  siege: "Boss Siege",
-} satisfies Record<GameMode, string>;
-
-export const TEAM_SIZE_BY_MODE = {
-  classic: 3,
-  siege: 4,
-} satisfies Record<GameMode, number>;
-
-/** Aimed basic attacks (both modes): shots fire this many times faster than the
+/** Aimed basic attacks: shots fire this many times faster than the
  *  hero's listed attack speed, each for 1/SHOT_CADENCE of the damage, so a
  *  held trigger reads as a stream rather than a slow swing — same DPS. */
 export const SHOT_CADENCE = 2;
@@ -43,9 +27,9 @@ export const SIEGE = {
   /** Per kill, the killer's ultimate comes back this much sooner (ms). */
   ultKillRefundMs: 10_000,
   ultAssistRefundMs: 5000,
-  /** Siege ultimates recharge faster than classic ones. */
+  /** Ultimates recharge faster than their listed cooldowns. */
   ultCooldownMult: 0.6,
-  /** Siege respawn: base + per minute, capped (s). */
+  /** Respawn: base + per minute, capped (s). */
   respawnBase: 7,
   respawnPerMin: 1.4,
   respawnCap: 30,
@@ -62,7 +46,7 @@ export const SIEGE = {
   guardianArmor: 9,
   guardianDamage: 120,
   guardianRange: 600,
-  /** Lane towers are softer in siege so pushes land inside a 12–15 min match. */
+  /** Lane towers are softened so pushes land inside a 12–15 min match. */
   towerHpMult: 0.8,
 };
 

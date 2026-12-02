@@ -107,7 +107,7 @@ export const outgoingMult = (u: Unit) => {
 };
 
 export const spellAmp = (u: Unit) => {
-  let amp = u.bonusSpellAmp;
+  let amp = 0;
 
   for (const s of u.statuses) {
     if (s.kind === "spellAmp") {
@@ -143,7 +143,7 @@ export const damageAmpOn = (u: Unit) => {
 };
 
 export const lifestealPct = (u: Unit) => {
-  let p = u.bonusLifesteal;
+  let p = 0;
 
   for (const s of u.statuses) {
     if (s.kind === "lifesteal") {

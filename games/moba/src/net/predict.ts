@@ -66,7 +66,7 @@ export class HeroPredictor {
 
   /**
    * Number an outgoing intent and play it on the predicted body now — orders
-   * and dashes move it this frame; casts, buys and level-ups wait for the host.
+   * and dashes move it this frame; casts and Armory buys wait for the host.
    * Returns the seq to send with it.
    */
   input(intent: Intent, now: number) {

@@ -3,7 +3,7 @@ import type { AbilityKey } from "../data/heroes.ts";
 import type { MatchResult } from "../scenes/game-scene.ts";
 import type { Unit } from "../sim/types.ts";
 import { FONT } from "./font.ts";
-import { abilityExplanation, experienceProgress } from "./hud-presentation.ts";
+import { abilityExplanation } from "./hud-presentation.ts";
 
 const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 
@@ -101,7 +101,7 @@ export class AbilityGuide {
   private readonly panel = el("section");
   private readonly close = button("guide-close", "×");
   private readonly title = el("h2");
-  private readonly experience = el("p", "guide-xp");
+  private readonly arcana = el("p", "guide-xp");
   private readonly tabs = KEYS.map((key) => ({ button: button("", key), key }));
   private readonly copy = el("div", "guide-copy");
   private readonly name = el("h3");
@@ -131,7 +131,7 @@ export class AbilityGuide {
     this.panel.setAttribute("aria-label", "Champion ability guide");
     this.close.setAttribute("aria-label", "Close ability guide");
     const heading = el("div", "guide-heading");
-    heading.append(this.title, this.experience);
+    heading.append(this.title, this.arcana);
     const header = el("header");
     header.append(heading, this.close);
     const nav = el("nav");
@@ -292,9 +292,9 @@ export class AbilityGuide {
       return;
     }
 
-    const signature = `${hero.defId}:${hero.level}:${Math.floor(hero.xp)}:${hero.abilityPoints}:${
-      me.alive
-    }:${this.selected}:${KEYS.map((key) => hero.abilities[key].rank).join(",")}`;
+    const signature = `${hero.defId}:${hero.upgrades.arcana}:${me.alive}:${this.selected}:${KEYS.map(
+      (key) => hero.abilities[key].rank,
+    ).join(",")}`;
 
     if (signature === this.signature) {
       this.refreshOverflow();
@@ -310,12 +310,12 @@ export class AbilityGuide {
     }
 
     this.title.textContent = HERO_BY_ID[hero.defId]?.name ?? "Your champion";
-    this.experience.textContent = `Level ${hero.level} · ${experienceProgress(hero).text}`;
+    this.arcana.textContent = `Arcana tier ${hero.upgrades.arcana}`;
     this.name.textContent = explanation.name;
     this.rank.textContent = explanation.rank;
     this.description.textContent = explanation.description;
     this.costs.textContent = explanation.costs;
-    this.unlock.textContent = me.alive ? explanation.unlock : "Upgrade after respawning";
+    this.unlock.textContent = explanation.unlock;
 
     for (const tab of this.tabs) {
       tab.button.setAttribute("aria-pressed", String(tab.key === this.selected));

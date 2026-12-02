@@ -12,8 +12,7 @@ import { Scale, Scene, Scenes } from "phaser";
 
 import { CONTROLS } from "../controls.ts";
 import { HEROES } from "../data/heroes.ts";
-import { GAME_MODES, MODE_LABEL, TEAM_SIZE_BY_MODE, isGameMode } from "../data/siege.ts";
-import type { GameMode } from "../data/siege.ts";
+import { TEAM_SIZE } from "../data/siege.ts";
 import { chipTexts } from "../pause-overlay.ts";
 import { FONT } from "../render/font.ts";
 import { heroSheetTex } from "../render/sprites.ts";
@@ -45,43 +44,8 @@ const ARROW_DIRECTION = new Map<string, FocusDirection>([
   ["ArrowDown", "down"],
 ]);
 
-const MODE_KEY = "moba-mode";
-
-const MODE_BLURB = {
-  classic: "levels, mana and an item shop",
-  siege: "shoot crystals, gear up, topple the Guardian",
-} satisfies Record<GameMode, string>;
-
-const rememberMode = (mode: GameMode) => {
-  try {
-    window.localStorage.setItem(MODE_KEY, mode);
-  } catch {
-    return false;
-  }
-
-  return true;
-};
-
-const savedMode = () => {
-  const param = new URLSearchParams(window.location.search).get("mode");
-
-  if (isGameMode(param)) {
-    return param;
-  }
-
-  try {
-    const stored = window.localStorage.getItem(MODE_KEY);
-
-    return isGameMode(stored) ? stored : "siege";
-  } catch {
-    return "siege";
-  }
-};
-
 export class MenuScene extends Scene {
   private selected = "ironvow";
-  private mode: GameMode = "siege";
-  private modeText: Phaser.GameObjects.Text | null = null;
   private cards: { id: string; ring: Phaser.GameObjects.Rectangle }[] = [];
   private detail!: Phaser.GameObjects.Text;
   private detailName!: Phaser.GameObjects.Text;
@@ -112,8 +76,6 @@ export class MenuScene extends Scene {
     this.navigationHint = null;
     this.padConfirmArmed = false;
     this.keyboardConfirmArmed = true;
-    this.mode = savedMode();
-    this.modeText = null;
 
     const veil = document.querySelector("#veil");
 
@@ -135,7 +97,6 @@ export class MenuScene extends Scene {
       notifyGameStarted();
       this.scene.start("Game", {
         heroId: this.selected,
-        mode: this.mode,
         online: params.get("online") === "1",
       });
 
@@ -166,7 +127,7 @@ export class MenuScene extends Scene {
     const gridBottom = this.buildHeroCards(W);
     this.buildDetailPanel(W, gridBottom);
     const btnY = this.buildStartButtons(W, H);
-    this.buildModeToggle(W, btnY);
+    this.buildModeTag(W, btnY);
     this.buildControlsPlaque(btnY);
     this.unwatchControls?.();
     this.unwatchControls = watchControlContext(() => {
@@ -394,54 +355,27 @@ export class MenuScene extends Scene {
     return btnY;
   }
 
-  private buildModeToggle(W: number, btnY: number) {
-    const y = btnY - 57;
-    this.modeText = this.add
-      .text(W / 2, y, "", {
-        align: "center",
-        backgroundColor: "#f3e3bdee",
-        color: "#3d2b18",
-        fontFamily: FONT,
-        fontSize: this.compactH ? "13px" : "15px",
-        padding: { x: 14, y: 6 },
-      })
+  private buildModeTag(W: number, btnY: number) {
+    this.add
+      .text(
+        W / 2,
+        btnY - 57,
+        `BOSS SIEGE ${TEAM_SIZE}v${TEAM_SIZE}  ·  shoot crystals, gear up, topple the Guardian`,
+        {
+          align: "center",
+          backgroundColor: "#f3e3bdee",
+          color: "#3d2b18",
+          fontFamily: FONT,
+          fontSize: this.compactH ? "13px" : "15px",
+          padding: { x: 14, y: 6 },
+        },
+      )
       .setOrigin(0.5)
-      .setDepth(5)
-      .setInteractive({ useHandCursor: true });
-    this.modeText.on("pointerdown", () => {
-      this.cycleMode();
-    });
-    this.paintMode();
-  }
-
-  private cycleMode() {
-    if (this.starting) {
-      return;
-    }
-
-    const i = GAME_MODES.indexOf(this.mode);
-    this.mode = GAME_MODES[(i + 1) % GAME_MODES.length] ?? "siege";
-
-    rememberMode(this.mode);
-    this.paintMode();
-  }
-
-  private paintMode() {
-    const n = TEAM_SIZE_BY_MODE[this.mode];
-    this.modeText?.setText(
-      `⇄  ${MODE_LABEL[this.mode].toUpperCase()} ${n}v${n}  ·  ${MODE_BLURB[this.mode]}`,
-    );
+      .setDepth(5);
   }
 
   private readonly onMenuKeyDown = (event: KeyboardEvent) => {
     if (this.starting) {
-      return;
-    }
-
-    if (event.key === "Tab") {
-      event.preventDefault();
-      this.cycleMode();
-
       return;
     }
 
@@ -492,10 +426,6 @@ export class MenuScene extends Scene {
       if (this.pad.justPressed(direction)) {
         this.moveFocus(direction);
       }
-    }
-
-    if (this.pad.justPressed("y")) {
-      this.cycleMode();
     }
 
     if (this.pad.justPressed("b")) {
@@ -610,10 +540,7 @@ export class MenuScene extends Scene {
     action.label.setText("LOADING…").setY(action.button.y);
     const heroId = this.selected;
     notifyGameStarted();
-    const { mode } = this;
-    this.time.delayedCall(80, () =>
-      this.scene.start("Game", { heroId, mode, online: action.online }),
-    );
+    this.time.delayedCall(80, () => this.scene.start("Game", { heroId, online: action.online }));
   }
 
   private paintFocus() {

@@ -5,8 +5,6 @@ import {
   TOWER_RAMP_MAX,
   attackIntervalMs,
   enemyOf,
-  levelForXp,
-  respawnTime,
 } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
 import { HERO_BY_ID, valAt } from "../data/heroes.ts";
@@ -36,7 +34,6 @@ import {
   tauntTarget,
   untargetable,
 } from "./stats.ts";
-import { applyHeroLevel } from "./herokit.ts";
 import type { HeroState, Projectile, ProjectileHit, Unit, World } from "./types.ts";
 import { nextId, rand } from "./types.ts";
 
@@ -308,39 +305,6 @@ const spawnAttackProjectile = (w: World, u: Unit, target: Unit, dmg: number) => 
 
 const heroName = (u: Unit) => (u.hero ? (HERO_BY_ID[u.hero.defId]?.name ?? u.hero.defId) : u.id);
 
-const nearbyEnemyHeroes = (w: World, victim: Unit, radius: number) => {
-  const out: Unit[] = [];
-  const r2 = radius * radius;
-
-  for (const u of w.units.values()) {
-    if (u.kind !== "hero" || !u.alive || !isEnemy(u, victim)) {
-      continue;
-    }
-
-    if (dist2(u, victim) <= r2) {
-      out.push(u);
-    }
-  }
-
-  return out;
-};
-
-export const grantXp = (w: World, hero: Unit, xp: number) => {
-  if (!hero.hero || w.mode === "siege") {
-    return;
-  }
-
-  hero.hero.xp += xp;
-  const newLevel = levelForXp(hero.hero.xp);
-
-  while (hero.hero.level < newLevel) {
-    hero.hero.level += 1;
-    hero.hero.abilityPoints += 1;
-    applyHeroLevel(hero);
-    w.fx.push({ t: "levelup", unitId: hero.id, x: hero.x, y: hero.y });
-  }
-};
-
 const awardCreepKill = (w: World, victim: Unit, killer: Unit | null) => {
   if (!victim.creep) {
     return;
@@ -356,7 +320,7 @@ const awardCreepKill = (w: World, victim: Unit, killer: Unit | null) => {
     return;
   }
 
-  if (cs.boss === true && w.mode === "siege") {
+  if (cs.boss === true) {
     if (killer && killer.neutral !== true) {
       siegeBossReward(w, killer);
     }
@@ -366,40 +330,11 @@ const awardCreepKill = (w: World, victim: Unit, killer: Unit | null) => {
 
   const def = CREEPS[cs.ckind];
   const [lo, hi] = cs.goldOverride ?? def.goldBounty;
-  const xpBounty = cs.xpOverride ?? def.xpBounty;
-  const denied = victim.neutral !== true && killer !== null && killer.team === victim.team;
 
-  if (killer && killer.hero) {
-    if (denied) {
-      killer.hero.denies += 1;
-    } else {
-      const gold = Math.round(lo + rand(w) * (hi - lo));
-      killer.hero.gold += gold;
-      killer.hero.lastHits += 1;
-      w.fx.push({ amount: gold, heroId: killer.id, t: "gold", x: victim.x, y: victim.y - 20 });
-
-      if (cs.boss === true) {
-        addStatus(killer, { kind: "aegis", until: w.now + 300_000 });
-        w.fx.push(
-          {
-            t: "notify",
-            text: `${heroName(killer)}'s team slew Roshan — Aegis claimed!`,
-            tone: "good",
-          },
-          { t: "levelup", unitId: killer.id, x: killer.x, y: killer.y },
-        );
-      }
-    }
-  }
-
-  const recipients = nearbyEnemyHeroes(w, victim, ECON.xpShareRadius);
-
-  if (recipients.length > 0) {
-    const xpEach = (xpBounty * (denied ? ECON.denyXpFraction : 1)) / recipients.length;
-
-    for (const h of recipients) {
-      grantXp(w, h, xpEach);
-    }
+  if (killer && killer.hero && killer.team !== victim.team) {
+    const gold = Math.round(lo + rand(w) * (hi - lo));
+    killer.hero.gold += gold;
+    w.fx.push({ amount: gold, heroId: killer.id, t: "gold", x: victim.x, y: victim.y - 20 });
   }
 };
 
@@ -427,7 +362,7 @@ const siegeBossReward = (w: World, killer: Unit) => {
       });
 
       if (u.alive) {
-        w.fx.push({ t: "levelup", unitId: u.id, x: u.x, y: u.y });
+        w.fx.push({ t: "empower", unitId: u.id, x: u.x, y: u.y });
       }
     }
   }
@@ -441,20 +376,15 @@ const refundUltimate = (u: Unit | null, ms: number) => {
   }
 };
 
-const heroBounty = (w: World, vh: HeroState, killer: Unit | null) => {
+const heroBounty = (vh: HeroState, killer: Unit | null) => {
   const streak = vh.killStreak;
 
   const streakBonus =
     streak >= 1 ? Math.min(ECON.streakBonusCap, ECON.streakBonusPerKill * streak) : 0;
 
-  const base =
-    w.mode === "siege"
-      ? SIEGE.heroKillBounty
-      : ECON.heroKillBaseBounty + ECON.heroKillPerLevel * vh.level;
-
   const shutdown = streak >= 3 && killer ? ECON.shutdownBonus : 0;
 
-  return base + streakBonus + shutdown;
+  return SIEGE.heroKillBounty + streakBonus + shutdown;
 };
 
 const killAssisters = (w: World, victim: Unit, vh: HeroState, killer: Unit | null) => {
@@ -482,15 +412,13 @@ const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
     return;
   }
 
-  const bounty = heroBounty(w, vh, killer);
+  const bounty = heroBounty(vh, killer);
   const assisters = killAssisters(w, victim, vh, killer);
 
-  if (w.mode === "siege") {
-    refundUltimate(killer, SIEGE.ultKillRefundMs);
+  refundUltimate(killer, SIEGE.ultKillRefundMs);
 
-    for (const a of assisters) {
-      refundUltimate(a, SIEGE.ultAssistRefundMs);
-    }
+  for (const a of assisters) {
+    refundUltimate(a, SIEGE.ultAssistRefundMs);
   }
 
   if (killer && killer.hero && killer.team !== victim.team) {
@@ -523,15 +451,6 @@ const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
 
       ah.gold += each;
       ah.assists += 1;
-    }
-  }
-
-  const recipients = nearbyEnemyHeroes(w, victim, ECON.xpShareRadius);
-  const xpTotal = 100 + vh.level * 40;
-
-  if (recipients.length > 0) {
-    for (const h of recipients) {
-      grantXp(w, h, xpTotal / recipients.length);
     }
   }
 
@@ -594,31 +513,13 @@ const handleDeath = (w: World, victim: Unit, killer: Unit | null) => {
 
     h.killStreak = 0;
     h.deaths += 1;
-    const aeg = victim.statuses.find((s) => s.kind === "aegis");
 
-    if (aeg) {
-      victim.statuses = [];
-      victim.alive = true;
-      victim.hp = victim.maxHp;
-      victim.mp = victim.maxMp;
-      victim.pendingAttack = null;
-      victim.order = { type: "idle" };
-      w.fx.push(
-        {
-          t: "notify",
-          text: `${heroName(victim)} is reborn by the Aegis!`,
-          tone: "neutral",
-        },
-        { t: "levelup", unitId: victim.id, x: victim.x, y: victim.y },
-      );
-    } else {
-      const wait =
-        w.mode === "siege"
-          ? Math.min(SIEGE.respawnCap, SIEGE.respawnBase + (SIEGE.respawnPerMin * w.gameTime) / 60)
-          : respawnTime(h.level);
+    const wait = Math.min(
+      SIEGE.respawnCap,
+      SIEGE.respawnBase + (SIEGE.respawnPerMin * w.gameTime) / 60,
+    );
 
-      h.respawnAt = w.now + wait * 1000;
-    }
+    h.respawnAt = w.now + wait * 1000;
   } else if (victim.kind === "structure") {
     onStructureDown(w, victim, killer);
   }
@@ -804,7 +705,7 @@ const aimedVictim = (owner: Unit | null, team: Unit["team"], v: Unit) => {
 export const BODY_LIFT = 16;
 
 /**
- * Begin an aimed basic attack along (ax, ay): heroes' attacks in both modes.
+ * Begin an aimed basic attack along (ax, ay): every hero attack is aimed.
  * Returns whether one started (off cooldown, nothing already winding up).
  */
 export const tryAimedAttack = (w: World, u: Unit, ax: number, ay: number) => {
@@ -1218,7 +1119,7 @@ const laneCode = (lane: string) => (lane === "bottom" ? "bot" : lane);
 
 /**
  * Recompute which structures are attackable. Lane: t2 after t1. Base towers
- * after any lane t2 of that team falls. Ancient after both base towers fall.
+ * after any lane t2 of that team falls. The Guardian once either base tower falls.
  */
 export const updateStructureGating = (w: World) => {
   const aliveStruct = (id: string) => {
@@ -1246,7 +1147,7 @@ export const updateStructureGating = (w: World) => {
     } else if (st.tier === "ancient") {
       const base1 = aliveStruct(`${prefix}-base-1`);
       const base2 = aliveStruct(`${prefix}-base-2`);
-      st.attackable = w.mode === "siege" ? !base1 || !base2 : !base1 && !base2;
+      st.attackable = !base1 || !base2;
     }
   }
 };

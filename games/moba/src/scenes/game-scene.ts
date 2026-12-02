@@ -12,14 +12,14 @@ import type { Team } from "../data/config.ts";
 import { HEROES, HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map.ts";
-import { activateItem, autoLevel, castAbility, levelAbility } from "../sim/abilities.ts";
+import { castAbility } from "../sim/abilities.ts";
 import { BODY_LIFT, dealDamage, isEnemy } from "../sim/combat.ts";
 import { dist2 } from "../sim/math.ts";
 import type { Vec2 } from "../sim/math.ts";
-import { buyItem, createWorld, dashHero, issueOrder, spawnHero, step } from "../sim/world.ts";
+import { createWorld, dashHero, issueOrder, spawnHero, step } from "../sim/world.ts";
 import { buyUpgrade } from "../sim/siege.ts";
-import { BOSS_NAME, SIEGE, TEAM_SIZE_BY_MODE, UPGRADES, isGameMode } from "../data/siege.ts";
-import type { GameMode, UpgradeId } from "../data/siege.ts";
+import { BOSS_NAME, SIEGE, TEAM_SIZE, UPGRADES } from "../data/siege.ts";
+import type { UpgradeId } from "../data/siege.ts";
 import type { FxEvent, Order, Unit, World } from "../sim/types.ts";
 import { resetSound, resumeAudio, sfx, toggleMute, updateSoundscape } from "../render/audio.ts";
 import { readSoundscape } from "../render/score.ts";
@@ -157,14 +157,11 @@ export type MatchResult = Readonly<
         heroName: string;
         heroTitle: string;
         role: string;
-        level: number;
         kills: number;
         deaths: number;
         assists: number;
-        lastHits: number;
-        denies: number;
         gold: number;
-        armory: number | null;
+        armory: number;
       }
   )
 >;
@@ -213,7 +210,6 @@ export class GameScene extends Scene {
   private lastDir = { dx: 0, dy: 0 };
   private aimDir = { x: 1, y: 0 };
   private mouseAimUntil = 0;
-  private mode: GameMode = "siege";
   private mouseFire = false;
   private fireAim: Vec2 = { x: 1, y: 0 };
   private firing = false;
@@ -261,7 +257,6 @@ export class GameScene extends Scene {
 
   init(data: {
     heroId?: string;
-    mode?: GameMode;
     online?: boolean;
     seed?: number;
     skipToLane?: boolean;
@@ -271,16 +266,6 @@ export class GameScene extends Scene {
       this.heroChoice = data.heroId;
     }
 
-    const urlMode = new URLSearchParams(window.location.search).get("mode");
-    let mode: GameMode = "siege";
-
-    if (isGameMode(data?.mode)) {
-      ({ mode } = data);
-    } else if (isGameMode(urlMode)) {
-      mode = urlMode;
-    }
-
-    this.mode = mode;
     this.seed = data?.seed ?? DEFAULT_SEED;
     this.skipToLane = data?.skipToLane === true;
     this.online = data?.online === true && !isOfflineRequested();
@@ -346,7 +331,7 @@ export class GameScene extends Scene {
     this.view = new WorldView(this);
     this.view.poseOf = this.poseOf;
     this.view.buildTerrain();
-    this.view.buildStructures(this.mode);
+    this.view.buildStructures();
 
     this.cam = this.cameras.main;
     this.cam.roundPixels = true;
@@ -418,26 +403,18 @@ export class GameScene extends Scene {
     }
   }
 
-  private get teamSize() {
-    return TEAM_SIZE_BY_MODE[this.mode];
-  }
-
-  get gameMode() {
-    return this.mode;
-  }
-
   private startLocal() {
-    this.world = createWorld(this.seed, this.mode);
+    this.world = createWorld(this.seed);
     const player = spawnHero(this.world, this.heroChoice, "radiant", "you", false, 0);
     this.playerId = player.id;
     this.view.playerHeroId = player.id;
     this.view.playerTeam = player.team;
 
-    for (const [i, id] of pickRoster(this.heroChoice, this.teamSize).slice(1).entries()) {
+    for (const [i, id] of pickRoster(this.heroChoice, TEAM_SIZE).slice(1).entries()) {
       spawnHero(this.world, id, "radiant", `botR${i}`, true, i + 1);
     }
 
-    for (const [i, id] of pickRoster("emberhex", this.teamSize).entries()) {
+    for (const [i, id] of pickRoster("emberhex", TEAM_SIZE).entries()) {
       spawnHero(this.world, id, "dire", `botD${i}`, true, i);
     }
 
@@ -487,12 +464,12 @@ export class GameScene extends Scene {
     const net = new MultiplayerClient({
       fallbackMs: ONLINE_FALLBACK_MS,
       host: multiplayerHost(),
-      maxPlayers: this.teamSize * TEAMS.length,
+      maxPlayers: TEAM_SIZE * TEAMS.length,
       onEvent: (event, payload, from) => {
         this.onNetEvent(event, payload, from);
       },
       party: PARTY,
-      room: roomFromLocation(this.mode),
+      room: roomFromLocation(),
     });
 
     this.net = net;
@@ -509,7 +486,6 @@ export class GameScene extends Scene {
     this.scene.stop("Hud");
     this.scene.start("Game", {
       heroId: this.heroChoice,
-      mode: this.mode,
       online: false,
       unreachable: true,
     });
@@ -697,26 +673,6 @@ export class GameScene extends Scene {
         break;
       }
 
-      case "level": {
-        levelAbility(u, intent.key);
-        break;
-      }
-
-      case "buy": {
-        buyItem(this.world, u, intent.itemId);
-        break;
-      }
-
-      case "useItem": {
-        const id = u.hero?.items[intent.slot];
-
-        if (id !== undefined && id !== "") {
-          activateItem(this.world, u, id, intent.point);
-        }
-
-        break;
-      }
-
       case "dash": {
         dashHero(this.world, u, intent.dx, intent.dy);
         break;
@@ -828,7 +784,6 @@ export class GameScene extends Scene {
     } else if (
       existing.hero &&
       existing.hero.defId !== pick &&
-      existing.hero.level === 1 &&
       existing.hero.kills === 0 &&
       existing.hero.deaths === 0 &&
       existing.alive &&
@@ -841,7 +796,7 @@ export class GameScene extends Scene {
 
   private fillBots(occupied: Record<Team, Set<number>>, want: Set<string>) {
     for (const team of TEAMS) {
-      for (let s = 0; s < this.teamSize; s += 1) {
+      for (let s = 0; s < TEAM_SIZE; s += 1) {
         if (occupied[team].has(s)) {
           continue;
         }
@@ -874,11 +829,7 @@ export class GameScene extends Scene {
 
     const restored = ours
       ? seatsOf(this.world)
-      : restoreHostState(
-          this.world,
-          replica ? encodeWorld(replica) : this.roomSnapshot(net),
-          this.mode,
-        );
+      : restoreHostState(this.world, replica ? encodeWorld(replica) : this.roomSnapshot(net));
 
     const me = this.player;
 
@@ -1066,12 +1017,8 @@ export class GameScene extends Scene {
     }
 
     for (const [code, key] of ABILITY_BIND) {
-      kb.on(`keydown-${code}`, (e: KeyboardEvent) => {
-        if (e.shiftKey || e.ctrlKey) {
-          this.levelSlot(key);
-        } else {
-          this.castSlot(key);
-        }
+      kb.on(`keydown-${code}`, () => {
+        this.castSlot(key);
       });
     }
 
@@ -1083,12 +1030,6 @@ export class GameScene extends Scene {
     for (const code of ["B", "H"]) {
       kb.on(`keydown-${code}`, () => {
         this.recall();
-      });
-    }
-
-    for (const [i, code] of ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX"].entries()) {
-      kb.on(`keydown-${code}`, () => {
-        this.useItemSlot(i);
       });
     }
 
@@ -1819,10 +1760,6 @@ export class GameScene extends Scene {
     return best;
   }
 
-  levelSlot(key: AbilityKey) {
-    this.cmd({ key, kind: "level" });
-  }
-
   private lowestAllyInRange(me: Unit, range: number) {
     let best: Unit | undefined;
     let bestPct = 1.01;
@@ -1848,56 +1785,9 @@ export class GameScene extends Scene {
     return best;
   }
 
-  private useItemSlot(i: number, fromHud = false) {
-    const me = this.player;
-
-    if (
-      me === undefined ||
-      me.hero === undefined ||
-      me.hero.items[i] === undefined ||
-      me.hero.items[i] === ""
-    ) {
-      return;
-    }
-
-    if (fromHud) {
-      const point = { x: me.x + this.aimDir.x * 600, y: me.y + this.aimDir.y * 600 };
-      this.cmd({ kind: "useItem", point, slot: i });
-
-      return;
-    }
-
-    const p = this.input.activePointer;
-    const wp = this.cam.getWorldPoint(p.x, p.y);
-    this.cmd({ kind: "useItem", point: { x: wp.x, y: wp.y }, slot: i });
-  }
-
-  buyItemForPlayer(id: string) {
-    if (this.result || !this.seated) {
-      return false;
-    }
-
-    if (this.amHost && this.net) {
-      this.prepareOnlineHost(this.net);
-    }
-
-    if (this.world.phase === "ended") {
-      return false;
-    }
-
-    const me = this.player;
-
-    if (this.amHost && me) {
-      return buyItem(this.world, me, id);
-    }
-
-    this.cmd({ itemId: id, kind: "buy" });
-
-    return true;
-  }
-  /** Siege Armory: buy the next tier of an upgrade (at the fountain). */
+  /** Armory: buy the next tier of an upgrade (at the fountain). */
   buyUpgradeForPlayer(id: UpgradeId) {
-    if (this.result || !this.seated || this.world.mode !== "siege") {
+    if (this.result || !this.seated) {
       return false;
     }
 
@@ -1918,10 +1808,6 @@ export class GameScene extends Scene {
     this.cmd({ id, kind: "upgrade" });
 
     return true;
-  }
-
-  useItemForPlayer(i: number) {
-    this.useItemSlot(i, true);
   }
 
   private unitAt(x: number, y: number, pred: (u: Unit) => boolean) {
@@ -2115,12 +2001,6 @@ export class GameScene extends Scene {
       this.acc -= SIM_DT;
       steps += 1;
       this.shipStep(stampNow - this.acc * 1000);
-    }
-
-    const me = this.player;
-
-    if (this.world.phase === "playing" && me?.hero && me.hero.abilityPoints > 0) {
-      autoLevel(this.world, me);
     }
   }
 
@@ -2389,19 +2269,15 @@ export class GameScene extends Scene {
       const win = winner === me.team;
       this.result = {
         ...common,
-        armory:
-          this.world.mode === "siege" ? UPGRADES.reduce((a, up) => a + h.upgrades[up.id], 0) : null,
+        armory: UPGRADES.reduce((a, up) => a + h.upgrades[up.id], 0),
         assists: h.assists,
         deaths: h.deaths,
-        denies: h.denies,
         gold: h.gold,
         heroId: h.defId,
         heroName: def.name,
         heroTitle: def.title,
         kills: h.kills,
         kind: "assigned",
-        lastHits: h.lastHits,
-        level: h.level,
         outcome: win ? "victory" : "defeat",
         role: def.role,
         team: me.team,
@@ -2434,7 +2310,7 @@ export class GameScene extends Scene {
         this.rematch();
       } else {
         this.scene.stop("Hud");
-        this.scene.start("Game", { heroId: this.heroChoice, mode: this.mode, online: false });
+        this.scene.start("Game", { heroId: this.heroChoice, online: false });
       }
     } else {
       this.net?.destroy();
@@ -2444,7 +2320,7 @@ export class GameScene extends Scene {
   }
 
   private rematch() {
-    restoreHostState(this.world, null, this.mode);
+    restoreHostState(this.world, null);
     this.assign = {};
     this.netFx = [];
     this.fxShipped = 0;
@@ -2477,13 +2353,7 @@ export class GameScene extends Scene {
   private playScore() {
     const h = this.player?.hero;
 
-    return h
-      ? Math.round(this.damageDealt) +
-          h.lastHits * 50 +
-          h.denies * 25 +
-          h.kills * 500 +
-          h.assists * 200
-      : 0;
+    return h ? Math.round(this.damageDealt) + h.kills * 500 + h.assists * 200 : 0;
   }
 
   diagnostics() {
@@ -2501,8 +2371,6 @@ export class GameScene extends Scene {
             alive: me.alive,
             hp: Math.round(me.hp),
             hpPct: Math.round((me.hp / me.maxHp) * 100) / 100,
-            level: h?.level ?? 1,
-            mp: Math.round(me.mp),
             respawnInSec: me.alive || !h ? 0 : Math.ceil((h.respawnAt - this.world.now) / 1000),
             x: Math.round(me.x),
             y: Math.round(me.y),
@@ -2516,7 +2384,6 @@ export class GameScene extends Scene {
             deaths: h.deaths,
             gold: Math.floor(h.gold),
             kills: h.kills,
-            lastHits: h.lastHits,
           }
         : undefined,
       ...(me ? this.sense(this.world, me, this.cam.worldView) : undefined),

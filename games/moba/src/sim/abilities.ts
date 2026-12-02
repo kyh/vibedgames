@@ -1,8 +1,6 @@
-import { abilityRankCap } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
 import { HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
-import { ITEM_BY_ID } from "../data/items.ts";
 import { SIEGE } from "../data/siege.ts";
 import { dealDamage, spawnAbilityProjectile } from "./combat.ts";
 import { dist, dist2, pointSegDist } from "./math.ts";
@@ -93,7 +91,6 @@ const createGround = (w: World, c: Unit, effect: string, p: Vec2, o: GroundOpts)
 
   const g: GroundEffect = {
     allyHealPerTick: o.allyHealPerTick,
-    allyManaPerTick: o.allyManaPerTick,
     channel: o.channel,
     cleanse: o.cleanse,
     detonate: o.detonate,
@@ -139,7 +136,6 @@ const startChannel = (
   };
   createGround(w, c, def.effect, p, {
     allyHealPerTick: b.allyHealPerTick,
-    allyManaPerTick: b.allyManaPerTick,
     channel: true,
     cleanse: b.cleanse,
     dtype: b.dtype,
@@ -786,7 +782,6 @@ const castBrewkeeper: Caster = ({ w, c, def, rank, p, amp, target }) => {
         { x: c.x, y: c.y },
         {
           allyHealPerTick: v(def, "healPerTick", rank),
-          allyManaPerTick: v(def, "manaPerTick", rank),
           cleanse: true,
           radius: v(def, "radius", rank),
         },
@@ -857,7 +852,7 @@ const aimOf = (w: World, caster: Unit, def: AbilityDef, input: CastInput) => {
   return { point: { x: caster.x, y: caster.y } } satisfies Aim;
 };
 
-/** Attempt to cast. Returns true if the cast went through (mana/cd consumed). */
+/** Attempt to cast. Returns true if the cast went through (cooldown started). */
 export const castAbility = (w: World, caster: Unit, input: CastInput) => {
   if (!caster.alive || !caster.hero) {
     return false;
@@ -889,13 +884,6 @@ export const castAbility = (w: World, caster: Unit, input: CastInput) => {
     return false;
   }
 
-  const siege = w.mode === "siege";
-  const manaCost = siege ? 0 : valAt(def.manaCost, rank);
-
-  if (caster.mp < manaCost) {
-    return false;
-  }
-
   const aim: Aim | null = aimOf(w, caster, def, input);
 
   if (!aim) {
@@ -909,8 +897,7 @@ export const castAbility = (w: World, caster: Unit, input: CastInput) => {
     return false;
   }
 
-  caster.mp -= manaCost;
-  const cdMult = siege && input.key === "R" ? SIEGE.ultCooldownMult : 1;
+  const cdMult = input.key === "R" ? SIEGE.ultCooldownMult : 1;
   slot.readyAt = w.now + valAt(def.cooldown, rank) * cdMult * 1000;
 
   if (caster.facing !== undefined) {
@@ -935,7 +922,6 @@ interface ChannelBundle {
   dtype?: DamageType;
   slowPct?: number;
   allyHealPerTick?: number;
-  allyManaPerTick?: number;
   cleanse?: boolean;
 }
 
@@ -958,7 +944,6 @@ interface GroundOpts {
   dtype?: DamageType;
   slowPct?: number;
   allyHealPerTick?: number;
-  allyManaPerTick?: number;
   cleanse?: boolean;
   followOwner?: boolean;
   channel?: boolean;
@@ -1070,15 +1055,10 @@ const burnGroundEnemies = (w: World, g: GroundEffect) => {
 
 const tendGroundAllies = (w: World, g: GroundEffect) => {
   const heal = g.allyHealPerTick ?? 0;
-  const mana = g.allyManaPerTick ?? 0;
 
   for (const a of alliesInRadius(w, g.team, g, g.radius)) {
     if (heal !== 0) {
       a.hp = Math.min(a.maxHp, a.hp + heal);
-    }
-
-    if (mana !== 0) {
-      a.mp = Math.min(a.maxMp, a.mp + mana);
     }
 
     if (g.cleanse === true) {
@@ -1096,7 +1076,7 @@ const applyGroundTick = (w: World, g: GroundEffect) => {
     burnGroundEnemies(w, g);
   }
 
-  if ((g.allyHealPerTick ?? 0) > 0 || (g.allyManaPerTick ?? 0) > 0 || g.cleanse === true) {
+  if ((g.allyHealPerTick ?? 0) > 0 || g.cleanse === true) {
     tendGroundAllies(w, g);
   }
 };
@@ -1179,118 +1159,4 @@ export const tickAbilities = (w: World, dt: number) => {
   tickStatusDots(w);
   tickGround(w);
   tickChannels(w);
-};
-
-export const activateItem = (w: World, u: Unit, itemId: string, point?: Vec2) => {
-  const h = u.hero;
-
-  if (!h || !u.alive || !h.items.includes(itemId)) {
-    return false;
-  }
-
-  const it = ITEM_BY_ID[itemId];
-
-  if (!it?.active) {
-    return false;
-  }
-
-  const ready = h.itemActiveReadyAt[itemId] ?? 0;
-
-  if (w.now < ready) {
-    return false;
-  }
-
-  switch (it.active.kind) {
-    case "haste": {
-      addStatus(u, { flat: 120, id: "item:haste", kind: "speed", pct: 0, until: w.now + 3500 });
-      addStatus(u, { kind: "unstoppable", until: w.now + 3500 });
-      break;
-    }
-
-    case "barrier": {
-      addStatus(u, { amount: 350, id: "item:barrier", kind: "shield", until: w.now + 5000 });
-      cleanseSlows(u);
-      break;
-    }
-
-    case "blink": {
-      if (!point) {
-        return false;
-      }
-
-      const d = Math.min(600, dist(u, point));
-      const a = Math.atan2(point.y - u.y, point.x - u.x);
-      const from = { x: u.x, y: u.y };
-      u.x += Math.cos(a) * d;
-      u.y += Math.sin(a) * d;
-      u.path = [];
-      u.order = { type: "idle" };
-      w.fx.push({ t: "blink", x: from.x, x2: u.x, y: from.y, y2: u.y });
-      break;
-    }
-
-    default: {
-      break;
-    }
-  }
-
-  h.itemActiveReadyAt[itemId] = w.now + it.active.cooldown * 1000;
-
-  return true;
-};
-
-export const levelAbility = (u: Unit, key: AbilityKey) => {
-  const h = u.hero;
-
-  if (!h || h.abilityPoints <= 0) {
-    return false;
-  }
-
-  const def = HERO_BY_ID[h.defId]?.abilities[key];
-
-  if (!def) {
-    return false;
-  }
-
-  const slot = h.abilities[key];
-  const cap = Math.min(def.maxRank, abilityRankCap(key, h.level));
-
-  if (slot.rank >= cap) {
-    return false;
-  }
-
-  slot.rank += 1;
-  h.abilityPoints -= 1;
-
-  return true;
-};
-
-/** Spend all pending ability points: take the ultimate ASAP, then max Q>W>E. */
-export const autoLevel = (w: World, u: Unit) => {
-  if (!u.hero) {
-    return;
-  }
-
-  let guard = 0;
-
-  while (u.hero.abilityPoints > 0 && guard < 8) {
-    guard += 1;
-
-    if (levelAbility(u, "R")) {
-      continue;
-    }
-
-    let did = false;
-
-    for (const k of ["Q", "W", "E"] satisfies AbilityKey[]) {
-      if (levelAbility(u, k)) {
-        did = true;
-        break;
-      }
-    }
-
-    if (!did) {
-      break;
-    }
-  }
 };

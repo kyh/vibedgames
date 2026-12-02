@@ -1,5 +1,5 @@
 import { enemyOf } from "../data/config.ts";
-import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import { HERO_BY_ID } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { BASES, ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map.ts";
 import type { LaneId } from "../data/map.ts";
@@ -142,12 +142,7 @@ const senseAbilities = (w: World, me: Unit, hero: Unit | null, creep: Unit | nul
     const slot = h.abilities[key];
 
     if (ad.targeting !== "passive") {
-      const ready =
-        me.alive &&
-        slot.rank > 0 &&
-        w.now >= slot.readyAt &&
-        me.mp >= valAt(ad.manaCost, slot.rank) &&
-        !silenced(me);
+      const ready = me.alive && slot.rank > 0 && w.now >= slot.readyAt && !silenced(me);
 
       abilities[key] = {
         name: ad.name,

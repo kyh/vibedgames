@@ -5,7 +5,6 @@ import { Scale, Scene, Scenes } from "phaser";
 import type { Team } from "../data/config.ts";
 import { HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
-import { ITEMS, ITEM_BY_ID } from "../data/items.ts";
 import { UPGRADES, UPGRADE_BY_ID, isUpgradeId } from "../data/siege.ts";
 import { BASES, BRIDGES, GRID, WORLD, isHighCell, isLandCell } from "../data/map.ts";
 import { FONT } from "../render/font.ts";
@@ -14,12 +13,7 @@ import { actionAvailability } from "../render/action-availability.ts";
 import type { UnavailableReason } from "../render/action-availability.ts";
 import { reducedMotion } from "../render/presentation-settings.ts";
 import { objectiveGuidance } from "../render/objective-guidance.ts";
-import {
-  abilityUpgrade,
-  experienceProgress,
-  heroPortrait,
-  killFeedText,
-} from "../render/hud-presentation.ts";
+import { heroPortrait, killFeedText } from "../render/hud-presentation.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
 import { AnnouncementBanner } from "../render/announcements.ts";
 import { ResultCard } from "../render/results-card.ts";
@@ -51,7 +45,6 @@ const ACTION_KEY_INK = "#8a7350";
 const AVAILABILITY_LABEL = {
   cooldown: "WAIT",
   dead: "DEAD",
-  mana: "MANA",
   passive: "PASSIVE",
   silenced: "SILENCE",
   stunned: "STUN",
@@ -92,7 +85,6 @@ interface LayoutCtx {
 interface DockLayout {
   dashPos: { x: number; y: number };
   slotPos: { x: number; y: number }[];
-  itemPos: { x: number; y: number }[];
 }
 
 interface SlotCue {
@@ -105,14 +97,6 @@ interface SlotCue {
 const slotStroke = (s: Slot, w: number, color: number) => {
   s.box.setStrokeStyle(w, color);
   s.circle.setStrokeStyle(w, color);
-};
-
-const itemStrokeColor = (active: boolean, ready: boolean) => {
-  if (!active) {
-    return 0x8a_73_50;
-  }
-
-  return ready ? 0x3f_9e_4d : 0x9a_7a_30;
 };
 
 const shopCostColor = (owned: boolean, afford: boolean) => {
@@ -135,21 +119,14 @@ interface Slot {
   cdText: Phaser.GameObjects.Text;
   pips: Phaser.GameObjects.Rectangle[];
   keyLabel: Phaser.GameObjects.Text;
-  plus: Phaser.GameObjects.Text;
 }
 
 export class HudScene extends Scene {
   private gs!: GameScene;
   private slots: Slot[] = [];
   private hpBar!: Phaser.GameObjects.Rectangle;
-  private mpBar!: Phaser.GameObjects.Rectangle;
   private hpTrack: Phaser.GameObjects.Rectangle | null = null;
-  private mpTrack: Phaser.GameObjects.Rectangle | null = null;
   private hpText!: Phaser.GameObjects.Text;
-  private mpText!: Phaser.GameObjects.Text;
-  private xpBg: Phaser.GameObjects.Rectangle | null = null;
-  private xpFill: Phaser.GameObjects.Rectangle | null = null;
-  private xpText: Phaser.GameObjects.Text | null = null;
   private guide: AbilityGuide | null = null;
   banner!: AnnouncementBanner;
   result: ResultCard | null = null;
@@ -158,7 +135,6 @@ export class HudScene extends Scene {
   private guidanceNextAt = 0;
   private portrait!: Phaser.GameObjects.Image;
   private portraitFrame: Phaser.GameObjects.Image | null = null;
-  private lvlText!: Phaser.GameObjects.Text;
   private goldText!: Phaser.GameObjects.Text;
   private clockText!: Phaser.GameObjects.Text;
   private kdaText!: Phaser.GameObjects.Text;
@@ -170,19 +146,12 @@ export class HudScene extends Scene {
   private dashPanel!: Phaser.GameObjects.Image;
   private scoreRibbon!: Phaser.GameObjects.NineSlice;
   private mapFrame!: Phaser.GameObjects.NineSlice;
-  private itemSlots: {
-    panel: Phaser.GameObjects.Image;
-    box: Phaser.GameObjects.Rectangle;
-    circle: Phaser.GameObjects.Arc;
-    icon: Phaser.GameObjects.Image;
-    key: Phaser.GameObjects.Text;
-  }[] = [];
   private shop!: Phaser.GameObjects.Container;
   private shopRows: {
     id: string;
     box: Phaser.GameObjects.Rectangle;
     cost: Phaser.GameObjects.Text;
-    pips: Phaser.GameObjects.Text | null;
+    pips: Phaser.GameObjects.Text;
   }[] = [];
   private shopOpen = false;
   private shopSel = 0;
@@ -193,8 +162,6 @@ export class HudScene extends Scene {
   private touchUi = false;
   private compact = false;
   private portraitSize = 74;
-  private itemColX = 0;
-  private itemColY = 0;
 
   private uiButtons: {
     zone: Phaser.GameObjects.Zone;
@@ -254,7 +221,6 @@ export class HudScene extends Scene {
 
   create() {
     this.slots = [];
-    this.itemSlots = [];
     this.shopRows = [];
     this.feedLines = [];
     this.result = null;
@@ -409,16 +375,8 @@ export class HudScene extends Scene {
     this.flashRow(r.box, this.buyRow(r.id) ? 0x2a_6f_3a : 0x6f_2a_2a);
   }
 
-  private get siege() {
-    return this.gs.gameMode === "siege";
-  }
-
   private buyRow(id: string) {
-    if (this.siege) {
-      return isUpgradeId(id) && this.gs.buyUpgradeForPlayer(id);
-    }
-
-    return this.gs.buyItemForPlayer(id);
+    return isUpgradeId(id) && this.gs.buyUpgradeForPlayer(id);
   }
 
   private build() {
@@ -453,20 +411,8 @@ export class HudScene extends Scene {
       .setDepth(-1);
     this.portraitFrame = this.add.image(0, 0, "ui-panel").setDisplaySize(74, 74);
     this.portrait = this.add.image(0, 0, "ui-panel").setDisplaySize(74, 74);
-    this.lvlText = this.add
-      .text(0, 0, "1", {
-        color: "#ffe14a",
-        fontFamily: FONT,
-        fontSize: "20px",
-        stroke: "#1c1410",
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5);
-
     this.hpTrack = this.add.rectangle(0, 0, this.barW, 16, 0x24_43_33).setOrigin(0, 0.5);
-    this.mpTrack = this.add.rectangle(0, 0, this.barW, 10, 0x25_3d_55).setOrigin(0, 0.5);
     this.hpBar = this.add.rectangle(0, 0, this.barW, 16, 0x44_d0_7a).setOrigin(0, 0.5);
-    this.mpBar = this.add.rectangle(0, 0, this.barW, 10, 0x4a_8f_ff).setOrigin(0, 0.5);
     this.hpText = this.add
       .text(0, 0, "", {
         color: "#ffffff",
@@ -474,24 +420,6 @@ export class HudScene extends Scene {
         fontSize: "12px",
         stroke: "#1c2a20",
         strokeThickness: 3,
-      })
-      .setOrigin(0.5);
-    this.mpText = this.add
-      .text(0, 0, "", {
-        color: "#ffffff",
-        fontFamily: FONT,
-        fontSize: "11px",
-        stroke: "#1c2030",
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5);
-    this.xpBg = this.add.rectangle(0, 0, this.barW, 3, 0x5b_4c_34).setOrigin(0, 0.5);
-    this.xpFill = this.add.rectangle(0, 0, this.barW, 3, 0xe6_bd_59).setOrigin(0, 0.5);
-    this.xpText = this.add
-      .text(0, 0, "", {
-        color: "#513c21",
-        fontFamily: FONT,
-        fontSize: "10px",
       })
       .setOrigin(0.5);
 
@@ -538,23 +466,6 @@ export class HudScene extends Scene {
       box.on("pointerdown", () => {
         this.gs.castSlot(key, true);
       });
-
-      const plus = this.add
-        .text(0, 0, "+", {
-          backgroundColor: "#2f7d3a",
-          color: "#eaffea",
-          fontFamily: FONT,
-          fontSize: "17px",
-          padding: { x: 9, y: 3 },
-        })
-        .setOrigin(0.5)
-        .setDepth(6)
-        .setVisible(false)
-        .setInteractive({ useHandCursor: true });
-
-      plus.on("pointerdown", () => {
-        this.gs.levelSlot(key);
-      });
       this.slots.push({
         box,
         cd,
@@ -567,7 +478,6 @@ export class HudScene extends Scene {
         keyLabel,
         panel,
         pips,
-        plus,
       });
     }
 
@@ -627,35 +537,6 @@ export class HudScene extends Scene {
     this.dashCdCircle = this.add.circle(0, 0, ARC_R - 1, 0x00_00_00, 0.62).setVisible(false);
     this.dashLabel.setDepth(1);
 
-    for (let i = 0; i < 6; i += 1) {
-      const circle = this.add
-        .circle(0, 0, 19, 0x1c_14_10, 0.75)
-        .setStrokeStyle(2, 0x8a_73_50)
-        .setVisible(false)
-        .setInteractive({ useHandCursor: true });
-
-      circle.on("pointerdown", () => {
-        this.gs.useItemForPlayer(i);
-      });
-      const panel = this.add.image(0, 0, "ui-panel").setDisplaySize(42, 42);
-
-      const box = this.add
-        .rectangle(0, 0, 38, 38, 0x1c_14_10, 0.12)
-        .setStrokeStyle(2, 0x8a_73_50)
-        .setInteractive({ useHandCursor: true });
-
-      const icon = this.add.image(0, 0, "ui-icons", 0).setDisplaySize(30, 30).setVisible(false);
-
-      const key = this.add
-        .text(0, 0, `${i + 1}`, { color: "#6b5530", fontFamily: FONT, fontSize: "10px" })
-        .setOrigin(0.5);
-
-      box.on("pointerdown", () => {
-        this.gs.useItemForPlayer(i);
-      });
-      this.itemSlots.push({ box, circle, icon, key, panel });
-    }
-
     const mkBtn = (word: string, key: string, glyph: string, onTap: () => void) => {
       const zone = this.add
         .zone(0, 0, GUIDE_CELL_W, ACTION_ROW_H)
@@ -703,7 +584,7 @@ export class HudScene extends Scene {
       this.uiButtons.push({ glyph, img, key, keyTxt, txt, word, zone });
     };
 
-    mkBtn(this.siege ? "ARMORY" : "SHOP", "V", "🛒", () => {
+    mkBtn("ARMORY", "V", "🛒", () => {
       this.toggleShop();
     });
     mkBtn("SCORES", "TAB", "🏆", () => {
@@ -881,22 +762,20 @@ export class HudScene extends Scene {
     const H = this.scale.height;
     const panelW = 430;
 
-    const rows = this.siege
-      ? UPGRADES.map((u) => ({
-          cost: u.costs[0] ?? 0,
-          desc: u.desc,
-          icon: u.icon,
-          id: u.id,
-          name: u.name,
-        }))
-      : ITEMS;
+    const rows = UPGRADES.map((u) => ({
+      cost: u.costs[0] ?? 0,
+      desc: u.desc,
+      icon: u.icon,
+      id: u.id,
+      name: u.name,
+    }));
 
     const panelH = 92 + rows.length * 46;
     this.shopPanelH = panelH;
     const bg = this.add.nineslice(0, 0, "ui-carved9", 0, panelW, panelH, 20, 20, 20, 20);
 
     const title = this.add
-      .text(0, -panelH / 2 + 26, this.siege ? "ARMORY" : "SHOP", {
+      .text(0, -panelH / 2 + 26, "ARMORY", {
         color: "#4a3320",
         fontFamily: FONT,
         fontSize: "24px",
@@ -904,7 +783,7 @@ export class HudScene extends Scene {
       .setOrigin(0.5);
 
     this.shopSubText = this.touchUi
-      ? `tap ${this.siege ? "an upgrade" : "an item"} to buy · ✕ closes (must be at base)`
+      ? "tap an upgrade to buy · ✕ closes (must be at base)"
       : "↑↓ select · Enter buy · V close (must be at base)";
 
     const sub = this.add
@@ -973,22 +852,16 @@ export class HudScene extends Scene {
         this.flashRow(row, this.buyRow(it.id) ? 0x2a_6f_3a : 0x6f_2a_2a);
       });
 
-      const pips = this.siege
-        ? this.add
-            .text(panelW / 2 - 92, y, "", {
-              color: "#c9941e",
-              fontFamily: FONT,
-              fontSize: "12px",
-            })
-            .setOrigin(1, 0.5)
-        : null;
+      const pips = this.add
+        .text(panelW / 2 - 92, y, "", {
+          color: "#c9941e",
+          fontFamily: FONT,
+          fontSize: "12px",
+        })
+        .setOrigin(1, 0.5);
 
       this.shopRows.push({ box: row, cost, id: it.id, pips });
-      children.push(row, icon, name, desc, cost);
-
-      if (pips) {
-        children.push(pips);
-      }
+      children.push(row, icon, name, desc, cost, pips);
     }
 
     this.shop = this.add
@@ -1338,8 +1211,7 @@ export class HudScene extends Scene {
   private addBoardRow(u: Unit, h: HeroState, now: number, colX: number, colW: number, y: number) {
     const def = HERO_BY_ID[h.defId];
     const dead = !u.alive;
-    const level = this.siege ? "" : `  Lv${h.level}`;
-    const name = `${def?.name ?? h.defId}${level}${h.isBot ? " (bot)" : ""}`;
+    const name = `${def?.name ?? h.defId}${h.isBot ? " (bot)" : ""}`;
     const status = dead && h.respawnAt > now ? `  ☠ ${Math.ceil((h.respawnAt - now) / 1000)}s` : "";
     this.board.add(
       this.add
@@ -1396,7 +1268,6 @@ export class HudScene extends Scene {
     this.layoutScore(ctx);
     const dock = compact ? this.layoutCompactDock(ctx) : this.layoutDesktopDock(ctx);
     this.hpTrack?.setPosition(this.hpBar.x, this.hpBar.y).setSize(this.barW, this.hpBar.height);
-    this.mpTrack?.setPosition(this.mpBar.x, this.mpBar.y).setSize(this.barW, this.mpBar.height);
     this.fitPortrait();
     this.placeDock(dock, compact);
     this.layoutOverlays(ctx);
@@ -1435,19 +1306,6 @@ export class HudScene extends Scene {
     }
 
     this.dashLabel.setText(this.dashLabelText(compact)).setFontSize(compact ? 20 : 11);
-
-    for (const s of this.itemSlots) {
-      s.panel.setVisible(!compact);
-      s.box.setVisible(!compact);
-      s.circle.setVisible(false);
-
-      if (compact) {
-        s.icon.setVisible(false);
-        s.key.setVisible(false);
-      }
-
-      s.icon.setDisplaySize(compact ? 26 : 30, compact ? 26 : 30);
-    }
 
     this.barPanel.setVisible(true);
   }
@@ -1614,17 +1472,10 @@ export class HudScene extends Scene {
     this.barPanel.setPosition(bLeft + (this.barW + 56) / 2, bBot - 25).setSize(this.barW + 72, 70);
     this.portrait.setPosition(bLeft + 23, bBot - 28);
     this.portraitFrame?.setPosition(bLeft + 23, bBot - 28).setDisplaySize(50, 54);
-    this.lvlText.setPosition(bLeft + 23, bBot - 6).setFontSize(13);
     const barX = bLeft + 54;
-    this.hpBar.setPosition(barX, bBot - 38);
-    this.hpBar.height = 12;
-    this.mpBar.setPosition(barX, bBot - 23);
-    this.mpBar.height = 8;
-    this.hpText.setPosition(barX + this.barW / 2, bBot - 38).setFontSize(11);
-    this.mpText.setPosition(barX + this.barW / 2, bBot - 23).setFontSize(10);
-    this.xpBg?.setPosition(barX, bBot - 13).setSize(this.barW, 3);
-    this.xpFill?.setPosition(barX, bBot - 13);
-    this.xpText?.setPosition(barX + this.barW / 2, bBot - 4).setFontSize(9);
+    this.hpBar.setPosition(barX, bBot - 28);
+    this.hpBar.height = 14;
+    this.hpText.setPosition(barX + this.barW / 2, bBot - 28).setFontSize(11);
 
     const touch = this.touchUi;
     const ax = W - (touch ? 74 : 40) - inset.right;
@@ -1637,11 +1488,8 @@ export class HudScene extends Scene {
       slotPos.push({ x: ax - arcRadius * Math.sin(phi), y: ay - arcRadius * Math.cos(phi) });
     }
 
-    this.itemColX = ax - 6;
-    this.itemColY = ay - arcRadius - 54;
-
     if (!touch) {
-      return { dashPos: { x: ax, y: ay }, itemPos: [], slotPos } satisfies DockLayout;
+      return { dashPos: { x: ax, y: ay }, slotPos } satisfies DockLayout;
     }
 
     this.fireCircle?.setPosition(ax, ay);
@@ -1649,7 +1497,7 @@ export class HudScene extends Scene {
     const dashPos = { x: ax - arcRadius - 66, y: Math.min(ay + 18, H - 34 - inset.bottom) };
     this.clusterAt = { r: arcRadius + 44, x: ax, y: ay };
 
-    return { dashPos, itemPos: [], slotPos } satisfies DockLayout;
+    return { dashPos, slotPos } satisfies DockLayout;
   }
 
   private layoutDesktopDock({ H, inset }: LayoutCtx) {
@@ -1660,18 +1508,11 @@ export class HudScene extends Scene {
     this.barPanel.setPosition(dockLeft + 141, baseY).setSize(282, 92);
     this.portrait.setPosition(dockLeft + 43, baseY - 2);
     this.portraitFrame?.setPosition(dockLeft + 43, baseY).setDisplaySize(74, 78);
-    this.lvlText.setPosition(dockLeft + 43, baseY + 27).setFontSize(17);
 
     const barX = dockLeft + 88;
-    this.hpBar.setPosition(barX, baseY - 21);
-    this.hpBar.height = 16;
-    this.mpBar.setPosition(barX, baseY + 1);
-    this.mpBar.height = 10;
-    this.hpText.setPosition(barX + this.barW / 2, baseY - 21).setFontSize(12);
-    this.mpText.setPosition(barX + this.barW / 2, baseY + 1).setFontSize(11);
-    this.xpBg?.setPosition(barX, baseY + 18).setSize(this.barW, 3);
-    this.xpFill?.setPosition(barX, baseY + 18);
-    this.xpText?.setPosition(barX + this.barW / 2, baseY + 30).setFontSize(10);
+    this.hpBar.setPosition(barX, baseY - 2);
+    this.hpBar.height = 20;
+    this.hpText.setPosition(barX + this.barW / 2, baseY - 2).setFontSize(13);
 
     const startX = dockLeft + 386;
     const slotPos: { x: number; y: number }[] = [];
@@ -1681,17 +1522,11 @@ export class HudScene extends Scene {
     }
 
     this.apText.setPosition(startX + 102, baseY - 48).setFontSize(13);
-    const itemX0 = dockLeft + 658;
-    const itemPos: { x: number; y: number }[] = [];
 
-    for (let i = 0; i < this.itemSlots.length; i += 1) {
-      itemPos.push({ x: itemX0 + (i % 3) * 44, y: baseY - 22 + Math.floor(i / 3) * 44 });
-    }
-
-    return { dashPos: { x: dockLeft + 318, y: baseY }, itemPos, slotPos };
+    return { dashPos: { x: dockLeft + 318, y: baseY }, slotPos };
   }
 
-  private placeDock({ dashPos, slotPos, itemPos }: DockLayout, compact: boolean) {
+  private placeDock({ dashPos, slotPos }: DockLayout, compact: boolean) {
     this.dashPanel.setPosition(dashPos.x, dashPos.y);
     this.dashBox.setPosition(dashPos.x, dashPos.y);
     this.dashCircle.setPosition(dashPos.x, dashPos.y);
@@ -1714,24 +1549,10 @@ export class HudScene extends Scene {
       s.cd.setPosition(p.x, p.y + 29);
       s.cdText.setPosition(p.x, p.y);
       s.keyLabel.setPosition(p.x - (compact ? 17 : 26), p.y - (compact ? 26 : 27));
-      s.plus.setPosition(p.x + (compact ? 25 : 22), p.y - (compact ? 29 : 28));
 
       for (const [j, pp] of s.pips.entries()) {
         pp.setPosition(p.x - 16 + j * 11, p.y + 22);
       }
-    }
-
-    for (const [i, s] of this.itemSlots.entries()) {
-      const p = itemPos[i];
-
-      if (!p) {
-        continue;
-      }
-
-      s.panel.setPosition(p.x, p.y);
-      s.box.setPosition(p.x, p.y);
-      s.icon.setPosition(p.x, p.y);
-      s.key.setPosition(p.x - 13, p.y - 13);
     }
   }
 
@@ -1818,10 +1639,8 @@ export class HudScene extends Scene {
       }
     }
 
-    this.updateItems(h, world);
-
     if (this.shopOpen) {
-      this.updateShopAffordability(h);
+      this.updateArmory(h);
       this.updateShopReach(me);
     }
 
@@ -1888,25 +1707,8 @@ export class HudScene extends Scene {
     const mins = Math.floor(world.gameTime / 60);
     const secs = Math.floor(world.gameTime % 60);
     this.clockText.setText(`⏱ ${mins}:${secs.toString().padStart(2, "0")}`);
-    this.kdaText.setText(
-      this.compact || this.siege
-        ? `KDA ${h.kills}/${h.deaths}/${h.assists}`
-        : `KDA ${h.kills}/${h.deaths}/${h.assists}   ·   LAST HITS ${h.lastHits}`,
-    );
-
-    if (this.siege) {
-      this.apText.setText(this.siegeHint(h, world));
-
-      return;
-    }
-
-    this.apText.setText(
-      h.abilityPoints > 0
-        ? `▲ ${h.abilityPoints} ability point${h.abilityPoints > 1 ? "s" : ""} ${
-            this.touchUi ? "(tap +)" : "(Shift+Q/W/E/R)"
-          }`
-        : "",
-    );
+    this.kdaText.setText(`KDA ${h.kills}/${h.deaths}/${h.assists}`);
+    this.apText.setText(this.siegeHint(h, world));
   }
 
   private siegeHint(h: HeroState, world: World) {
@@ -1973,28 +1775,9 @@ export class HudScene extends Scene {
       this.fitPortrait();
     }
 
-    const { siege } = this;
-    this.lvlText.setText(`${h.level}`).setVisible(!siege);
-    this.mpBar.setVisible(!siege);
-    this.mpTrack?.setVisible(!siege);
-    this.mpText.setVisible(!siege);
-    this.xpBg?.setVisible(!siege);
-    this.xpFill?.setVisible(!siege);
-    this.xpText?.setVisible(!siege);
-    const experience = experienceProgress(h);
-
-    if (this.xpFill) {
-      this.xpFill.width = this.barW * experience.fraction;
-    }
-
-    this.xpText?.setText(experience.text);
-
     const hpPct = Math.max(0, me.hp / me.maxHp);
-    const mpPct = Math.max(0, me.mp / Math.max(1, me.maxMp));
     this.hpBar.width = this.barW * hpPct;
-    this.mpBar.width = this.barW * mpPct;
     this.hpText.setText(`${Math.ceil(Math.max(0, me.hp))} / ${Math.round(me.maxHp)}`);
-    this.mpText.setText(`${Math.ceil(Math.max(0, me.mp))} / ${Math.round(me.maxMp)}`);
   }
 
   private slotVeil(s: Slot, on: boolean, frac: number, color: number, alpha: number) {
@@ -2011,8 +1794,6 @@ export class HudScene extends Scene {
   private updateAbilitySlot(s: Slot, ad: AbilityDef, me: Unit, h: HeroState, world: World) {
     const slot = h.abilities[s.key];
     const { rank } = slot;
-    const upgrade = abilityUpgrade(h, s.key);
-    s.plus.setVisible(me.alive && upgrade.kind === "available");
     const iconFrame = abilityIconFrame(ad.effect);
 
     if (iconFrame !== null && this.textures.exists("spell-icons")) {
@@ -2032,38 +1813,25 @@ export class HudScene extends Scene {
     const cdLeft = Math.max(0, (slot.readyAt - world.now) / 1000);
     const cdTotal = rank > 0 ? valAt(ad.cooldown, rank) : 1;
     const cue: SlotCue = { cdLeft, cdTotal, fontSize: 20, label: "" };
-    this.paintAbilityState(s, ad, me, rank, upgrade, cue);
+    this.paintAbilityState(s, rank, cue);
     this.paintAbilityBlock(s, me, h, world, cue);
     s.cdText.setFontSize(cue.fontSize).setText(cue.label);
   }
 
-  private paintAbilityState(
-    s: Slot,
-    ad: AbilityDef,
-    me: Unit,
-    rank: number,
-    upgrade: ReturnType<typeof abilityUpgrade>,
-    cue: SlotCue,
-  ) {
+  private paintAbilityState(s: Slot, rank: number, cue: SlotCue) {
     if (rank <= 0) {
       this.slotVeil(s, true, 1, 0x00_00_00, 0.6);
       s.icon.setAlpha(0.32);
       slotStroke(s, 2, 0x6b_55_30);
-
-      if (upgrade.kind === "level") {
-        cue.label = `LV ${upgrade.level}`;
-        cue.fontSize = 13;
-      }
     } else if (cue.cdLeft > 0) {
       this.slotVeil(s, true, Math.min(1, cue.cdLeft / cue.cdTotal), 0x00_00_00, 0.6);
       cue.label = cue.cdLeft >= 1 ? `${Math.ceil(cue.cdLeft)}` : "";
       s.icon.setAlpha(0.4);
       slotStroke(s, 2, 0x8a_73_50);
     } else {
-      const manaOk = me.mp >= valAt(ad.manaCost, rank);
-      this.slotVeil(s, !manaOk, manaOk ? 0 : 1, 0x1a_3a_6a, 0.5);
-      s.icon.setAlpha(manaOk ? 1 : 0.6);
-      slotStroke(s, manaOk ? 3 : 2, manaOk ? 0x3f_9e_4d : 0x8a_73_50);
+      this.slotVeil(s, false, 0, 0x00_00_00, 0);
+      s.icon.setAlpha(1);
+      slotStroke(s, 3, 0x3f_9e_4d);
     }
   }
 
@@ -2074,8 +1842,7 @@ export class HudScene extends Scene {
     if (
       availability.kind === "blocked" &&
       availability.reason !== "cooldown" &&
-      availability.reason !== "unlearned" &&
-      availability.reason !== "mana"
+      availability.reason !== "unlearned"
     ) {
       const passive = availability.reason === "passive";
       const cooling = cdLeft > 0;
@@ -2097,39 +1864,6 @@ export class HudScene extends Scene {
     }
   }
 
-  private updateItems(h: HeroState, world: World) {
-    let ownedRank = 0;
-
-    for (const [i, s] of this.itemSlots.entries()) {
-      const id = h.items[i];
-
-      if (id !== undefined && id !== "") {
-        const it = ITEM_BY_ID[id];
-        s.icon.setVisible(true).setTexture("ui-icons", it?.icon ?? 0);
-        const ready = (h.itemActiveReadyAt[id] ?? 0) <= world.now;
-        const strokeColor = itemStrokeColor(Boolean(it?.active), ready);
-        s.box.setStrokeStyle(2, strokeColor);
-        s.circle.setStrokeStyle(2, strokeColor);
-        s.key.setVisible(!this.compact && !!it?.active);
-
-        if (this.compact) {
-          const iy = this.itemColY - ownedRank * 44;
-          s.circle.setVisible(true).setPosition(this.itemColX, iy);
-          s.icon.setPosition(this.itemColX, iy).setDisplaySize(26, 26);
-          ownedRank += 1;
-        }
-      } else {
-        s.icon.setVisible(false);
-        s.box.setStrokeStyle(2, 0x8a_73_50);
-        s.key.setVisible(false);
-
-        if (this.compact) {
-          s.circle.setVisible(false);
-        }
-      }
-    }
-  }
-
   private updateShopReach(me: Unit) {
     const home = BASES[me.team];
     const away = Math.hypot(me.x - home.fountain.x, me.y - home.fountain.y) > home.shopRadius;
@@ -2138,27 +1872,6 @@ export class HudScene extends Scene {
 
     if (this.shopSub && this.shopSub.text !== text) {
       this.shopSub.setText(text).setColor(color);
-    }
-  }
-
-  private updateShopAffordability(h: HeroState) {
-    if (this.siege) {
-      this.updateArmory(h);
-
-      return;
-    }
-
-    for (const r of this.shopRows) {
-      const it = ITEM_BY_ID[r.id];
-      const owned = h.items.includes(r.id);
-      const afford = h.gold >= (it?.cost ?? 0);
-      const color = shopCostColor(owned, afford);
-
-      if (r.cost.style.color !== color) {
-        r.cost.setColor(color);
-      }
-
-      r.cost.setText(owned ? "OWNED" : `${it?.cost}`);
     }
   }
 
@@ -2178,7 +1891,7 @@ export class HudScene extends Scene {
       }
 
       r.cost.setText(next === undefined ? "MAX" : `${next}`);
-      r.pips?.setText("◆".repeat(tier) + "◇".repeat(def.costs.length - tier));
+      r.pips.setText("◆".repeat(tier) + "◇".repeat(def.costs.length - tier));
     }
   }
 
