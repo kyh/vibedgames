@@ -1,6 +1,6 @@
 import { openAsBlob, statSync } from "node:fs";
 
-import { MAX_FORWARD_UPLOAD_BYTES } from "@repo/contract/deploy/deploy-schema";
+import { MAX_FORWARD_UPLOAD_BYTES } from "@repo/contract/games/games-schema";
 
 import type { createClient } from "./api.ts";
 import type { LocalFile } from "./media-args.ts";
