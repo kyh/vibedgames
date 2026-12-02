@@ -87,7 +87,7 @@ const deployNote = (setup: RunSetup) => {
     return `Deploy:    AUTOMATIC → ${setup.slug}.vibedgames.com`;
   }
 
-  return `Deploy:    on approval only — \`pnpm approve ${setup.slug}\` → ${setup.slug}.vibedgames.com`;
+  return `Deploy:    on approval only — \`pnpm approve-game ${setup.slug}\` → ${setup.slug}.vibedgames.com`;
 };
 
 const banner = (setup: RunSetup) => {
