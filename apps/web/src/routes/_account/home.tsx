@@ -110,14 +110,14 @@ const GamesPage = () => {
   const qc = useQueryClient();
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
 
-  const list = useQuery(orpc.deploy.list.queryOptions());
+  const list = useQuery(orpc.games.list.queryOptions());
 
   const remove = useMutation(
-    orpc.deploy.delete.mutationOptions({
+    orpc.games.delete.mutationOptions({
       onSuccess: async () => {
         toast.success("Game deleted");
 
-        await qc.invalidateQueries({ queryKey: orpc.deploy.list.key() });
+        await qc.invalidateQueries({ queryKey: orpc.games.list.key() });
       },
     }),
   );
@@ -127,7 +127,7 @@ const GamesPage = () => {
       action: {
         label: "Delete",
         onClick: async () => {
-          await remove.mutateAsync({ gameId: game.id });
+          await remove.mutateAsync({ slug: game.slug });
         },
       },
       description:
@@ -210,7 +210,7 @@ const GamesPage = () => {
                           onClick={() => {
                             confirmDelete(g);
                           }}
-                          loading={remove.isPending && remove.variables?.gameId === g.id}
+                          loading={remove.isPending && remove.variables?.slug === g.slug}
                         >
                           <Trash2Icon className="size-3.5" />
                         </Button>

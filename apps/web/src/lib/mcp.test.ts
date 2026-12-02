@@ -209,12 +209,15 @@ describe("mcp endpoint", () => {
         "deploy",
         "deployments",
         "deployments_delete",
+        "games_list",
+        "games_delete",
         "fork",
         "games_browse",
         "generate_docs",
         "generate_models",
         "generate_pricing",
         "generate",
+        "generate_run",
         "generate_schema",
         "generate_status",
         "generate_upload",
@@ -240,7 +243,7 @@ describe("mcp endpoint", () => {
     for (const name of [
       "whoami",
       "credits",
-      "deployments",
+      "games_list",
       "fork",
       "games_browse",
       "skills",
@@ -251,11 +254,11 @@ describe("mcp endpoint", () => {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, true, name);
     }
 
-    assert.strictEqual(byName.get("deployments_delete")?.annotations?.destructiveHint, true);
+    assert.strictEqual(byName.get("games_delete")?.annotations?.destructiveHint, true);
     assert.strictEqual(byName.get("deploy")?.annotations?.destructiveHint, true);
 
     for (const name of [
-      "generate",
+      "generate_run",
       "generate_image",
       "deploy",
       "asset_optimize",
@@ -528,15 +531,13 @@ describe("mcp endpoint", () => {
     const schemes = new Map(tools.map((tool) => [tool.name, tool._meta.securitySchemes]));
     assert.deepStrictEqual(schemes.get("skills"), [{ type: "noauth" }]);
     assert.deepStrictEqual(schemes.get("games_browse"), [{ type: "noauth" }]);
-    assert.deepStrictEqual(schemes.get("deployments"), [
-      { scopes: ["games:read"], type: "oauth2" },
-    ]);
+    assert.deepStrictEqual(schemes.get("games_list"), [{ scopes: ["games:read"], type: "oauth2" }]);
   });
 
   test("answers an anonymous call to a tool that needs an account with the protected-resource challenge", async () => {
     const { body, response } = await rpc(
       "tools/call",
-      { arguments: {}, name: "deployments" },
+      { arguments: {}, name: "games_list" },
       { session: null },
     );
 
@@ -554,7 +555,7 @@ describe("mcp endpoint", () => {
   test("marks a refused credential as an invalid token", async () => {
     const { response } = await rpc(
       "tools/call",
-      { arguments: {}, name: "deployments" },
+      { arguments: {}, name: "games_list" },
       { headers: { authorization: "Bearer not-a-token" }, session: null },
     );
 
@@ -585,7 +586,7 @@ describe("mcp endpoint", () => {
   test("sends no error to a request without a credential", async () => {
     const { response } = await rpc(
       "tools/call",
-      { arguments: {}, name: "deployments" },
+      { arguments: {}, name: "games_list" },
       { session: null },
     );
 
@@ -595,7 +596,7 @@ describe("mcp endpoint", () => {
   test("answers a tool outside the token's scopes with an insufficient_scope challenge", async () => {
     const { response } = await rpc(
       "tools/call",
-      { arguments: {}, name: "deployments_delete" },
+      { arguments: {}, name: "games_delete" },
       { oauthScopes: ["profile", "games:read"], session: oauthSession },
     );
 

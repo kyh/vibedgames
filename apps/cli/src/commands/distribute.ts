@@ -473,7 +473,7 @@ const targetsCommand = defineCommand({
 
 export const distributeCommand = defineCommand({
   meta: {
-    description: `Package a built game for one platform other than vibedgames: ${[...PORTALS.map((portal) => portal.id), ...PLATFORMS].join(", ")}. \`vg distribute targets\` lists each one's rules.`,
+    description: `Package a built game for another platform: ${[...PORTALS.map((portal) => portal.id), ...PLATFORMS].join(", ")} (\`vg distribute targets\` lists each one's rules).`,
     name: "distribute",
   },
   subCommands: {

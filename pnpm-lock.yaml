@@ -729,6 +729,9 @@ importers:
 
   games/bomberman:
     dependencies:
+      '@fontsource/bangers':
+        specifier: ^5.3.0
+        version: 5.3.0
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
@@ -741,9 +744,9 @@ importers:
       '@vibedgames/playtest':
         specifier: workspace:^
         version: link:../../packages/playtest
-      phaser:
-        specifier: ^4.2.1
-        version: 4.2.1
+      three:
+        specifier: ^0.186.1
+        version: 0.186.1
     devDependencies:
       '@kyh/tsconfig':
         specifier: 'catalog:'
@@ -754,9 +757,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
-      playwright-core:
-        specifier: ^1.65.1
-        version: 1.65.1
+      '@types/three':
+        specifier: ^0.186.0
+        version: 0.186.0
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -2451,6 +2454,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource/bangers@5.3.0':
+    resolution: {integrity: sha512-tSRpmWwkqrO9PCqo9wjA/99/5sLOIWm5cf51G3ooEHd8qZus8sVSSJoWp/7EvM5rIgZMjKRG6XtY9yeisKxE7g==}
 
   '@fontsource/silkscreen@5.3.0':
     resolution: {integrity: sha512-M1NQ3LQH0LFNvyFPd/piHEGMImPPtpLglNnLC6Vdcq9kL0jNIOtTQmksAWCc4enbDnw1OnIpZtjNEfRqYm/QmA==}
@@ -7758,6 +7764,8 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource/bangers@5.3.0': {}
 
   '@fontsource/silkscreen@5.3.0': {}
 

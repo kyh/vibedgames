@@ -118,8 +118,8 @@ export const installMcpDoc: Doc = {
       blocks: [
         {
           items: [
-            "**Assets** — `generate_image`, `generate_video`, `generate_3d`, `generate_music`, `generate_sound`, `generate_speech` and the rest, on default models, plus `generate` for any other model.",
-            "**Deploy** — `deploy` puts a built game live at `{slug}.vibedgames.com`; `deployments` and `fork` manage what is there.",
+            "**Assets** — `generate_image`, `generate_video`, `generate_3d`, `generate_music`, `generate_sound`, `generate_speech` and the rest, on default models, plus `generate_run` for any other model.",
+            "**Deploy** — `deploy` puts a built game live at `{slug}.vibedgames.com`; `games_list`, `games_delete` and `fork` manage what is there.",
             "**Skills** — `skills` serves the same game-studio playbooks the CLI installs, and clients with MCP's skills extension load them directly.",
             "**Browse** — `games_browse` lists the games on the site. Claude and ChatGPT show it as a gallery to play from.",
           ],

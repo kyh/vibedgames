@@ -31,6 +31,9 @@ export const createClient: () => ContractClient = () => {
   return makeClient(getBaseUrl());
 };
 
+/** Client for the public procedures (`games.browse`): sends the login when there is one, works without. */
+export const createPublicClient: () => ContractClient = () => makeClient(getBaseUrl());
+
 /** The oRPC error code on a failed call, or null for non-oRPC failures. */
 export const authErrorCode: (cause: unknown) => string | null = (cause) =>
   cause instanceof ORPCError ? String(cause.code) : null;

@@ -168,8 +168,7 @@ export const configCommand = defineCommand({
   args: outputArgs,
   default: "list",
   meta: {
-    description:
-      "Show and change saved vg settings, e.g. `vg config set generate.provider codex` to send OpenAI image generation through your own Codex plan.",
+    description: "Show and change saved vg settings, e.g. `vg config set generate.provider codex`.",
     name: "config",
   },
   subCommands: {
