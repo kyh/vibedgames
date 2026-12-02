@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { enemyOf } from "../src/data/config.ts";
 import type { Team } from "../src/data/config.ts";
-import { HEROES, valAt } from "../src/data/heroes.ts";
+import { HEROES, SLOT_LABEL, valAt } from "../src/data/heroes.ts";
 import type { AbilityKey } from "../src/data/heroes.ts";
 import { UPGRADES } from "../src/data/siege.ts";
 import { BASES } from "../src/data/map.ts";
@@ -212,7 +212,7 @@ test("all24 descriptions and rank previews come from the existing kit data", () 
         const text = abilityExplanation(unit.hero, key);
         assert.ok(text);
         assert.equal(text.description, def.desc);
-        assert.equal(text.name, `${key} · ${def.name}`);
+        assert.equal(text.name, `${SLOT_LABEL[key]} · ${def.name}`);
         assert.ok(text.rank.includes(rank ? `Rank ${rank}/${def.maxRank}` : "Rank 1 preview"));
 
         if (def.targeting === "passive") {

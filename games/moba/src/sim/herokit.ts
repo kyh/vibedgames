@@ -25,7 +25,7 @@ export const recomputeHeroStats = (u: Unit) => {
   u.moveSpeedBase = base.moveSpeed * (1 + (up.boots * UPGRADE_FX.movePctPerTier) / 100);
   u.projectileSpeed = base.projectileSpeed;
   u.hpRegen = base.hpRegen;
-  u.magicResist = HERO_MAGIC_RESIST;
+  u.magicResist = HERO_MAGIC_RESIST + up.bulwark * UPGRADE_FX.magicResistPerTier;
   u.radius = 30;
 
   return u.maxHp - oldMaxHp;

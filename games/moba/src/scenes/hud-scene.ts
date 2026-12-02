@@ -3,7 +3,7 @@ import type Phaser from "phaser";
 import { Scale, Scene, Scenes } from "phaser";
 
 import type { Team } from "../data/config.ts";
-import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import { HERO_BY_ID, SLOT_LABEL, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { UPGRADES, UPGRADE_BY_ID, isUpgradeId } from "../data/siege.ts";
 import { BASES, BRIDGES, GRID, WORLD, isHighCell, isLandCell } from "../data/map.ts";
@@ -17,7 +17,6 @@ import { heroPortrait, killFeedText } from "../render/hud-presentation.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
 import { AnnouncementBanner } from "../render/announcements.ts";
 import { ResultCard } from "../render/results-card.ts";
-import { SLOT_LABEL } from "./game-scene.ts";
 import type { GameScene, MatchResult } from "./game-scene.ts";
 import type { HeroState, Unit, World } from "../sim/types.ts";
 
@@ -591,7 +590,7 @@ export class HudScene extends Scene {
     mkBtn("SCORES", "TAB", "🏆", () => {
       this.toggleBoard();
     });
-    mkBtn("RECALL", "B", "⌂", () => {
+    mkBtn("HOME", "B", "⌂", () => {
       this.gs.recall();
     });
 
@@ -1880,7 +1879,7 @@ export class HudScene extends Scene {
   private updateShopReach(me: Unit) {
     const home = BASES[me.team];
     const away = Math.hypot(me.x - home.fountain.x, me.y - home.fountain.y) > home.shopRadius;
-    const text = away ? "Return to base to buy  ·  B recalls" : this.shopSubText;
+    const text = away ? "Return to base to buy  ·  B walks home" : this.shopSubText;
     const color = away ? "#a03a2a" : "#7a6240";
 
     if (this.shopSub && this.shopSub.text !== text) {

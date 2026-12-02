@@ -42,12 +42,12 @@ export const SIEGE = {
   bossBuffPct: 15,
   bossBuffSec: 90,
   /** Guardian of each keep. */
-  guardianHp: 5500,
+  guardianHp: 6500,
   guardianArmor: 9,
   guardianDamage: 120,
   guardianRange: 600,
   /** Lane towers are softened so pushes land inside a 12–15 min match. */
-  towerHpMult: 0.8,
+  towerHpMult: 1,
 };
 
 export type UpgradeId = "firepower" | "vitality" | "boots" | "arcana" | "bulwark";
@@ -63,7 +63,7 @@ export interface UpgradeDef {
 
 export const UPGRADE_BY_ID = {
   arcana: {
-    costs: [300, 550, 850],
+    costs: [450, 800, 1200],
     desc: "+1 rank to every ability",
     icon: 3,
     id: "arcana",
@@ -78,14 +78,14 @@ export const UPGRADE_BY_ID = {
   },
   bulwark: {
     costs: [140, 240, 380, 560, 820],
-    desc: "+3 armor",
+    desc: "+3 armor, +4% spell resist",
     icon: 4,
     id: "bulwark",
     name: "Bulwark",
   },
   firepower: {
     costs: [150, 250, 400, 600, 900],
-    desc: "+8% damage, shots and spells",
+    desc: "+10% damage, shots and spells",
     icon: 0,
     id: "firepower",
     name: "Firepower",
@@ -116,7 +116,8 @@ export const emptyUpgrades: () => Record<UpgradeId, number> = () => ({
 
 export const UPGRADE_FX = {
   armorPerTier: 3,
-  damagePctPerTier: 8,
+  damagePctPerTier: 10,
+  magicResistPerTier: 0.04,
   hpPerTier: 90,
   movePctPerTier: 5,
 };
@@ -133,8 +134,8 @@ export interface CrystalSpec extends Vec2 {
 }
 
 export const CRYSTAL_STATS = {
-  amber: { firstAt: 20, gold: 60, hp: 520, radius: 30, respawnSec: 40 },
-  storm: { firstAt: 45, gold: 150, hp: 1100, radius: 34, respawnSec: 70 },
+  amber: { firstAt: 3, gold: 60, hp: 520, radius: 30, respawnSec: 40 },
+  storm: { firstAt: 30, gold: 150, hp: 1100, radius: 34, respawnSec: 70 },
 } satisfies Record<
   CrystalKind,
   { firstAt: number; gold: number; hp: number; radius: number; respawnSec: number }

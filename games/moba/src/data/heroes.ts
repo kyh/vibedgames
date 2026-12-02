@@ -1,5 +1,8 @@
 export type AbilityKey = "Q" | "W" | "E" | "R";
 
+/** The key each ability slot is bound to on the keyboard (W/E sit on E/F so WASD stays free). */
+export const SLOT_LABEL = { E: "F", Q: "Q", R: "R", W: "E" } satisfies Record<AbilityKey, string>;
+
 export type Targeting = "unit" | "point" | "none" | "passive";
 
 export type AbilityValue = number | number[] | boolean;

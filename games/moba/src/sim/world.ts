@@ -53,6 +53,7 @@ import {
   applySiegeRanks,
   armGuardian,
   bossTarget,
+  kitedFromOutside,
   makeBoss,
   seedCrystals,
   tickBosses,
@@ -106,6 +107,27 @@ const collide = (u: Unit, toX: number, toY: number) => {
   }
 
   return { x: u.x, y: u.y };
+};
+
+const clearLine = (u: Unit, to: Vec2) => {
+  const d = dist(u, to);
+  const steps = Math.ceil(d / 24);
+  let px = u.x;
+  let py = u.y;
+
+  for (let i = 1; i <= steps; i += 1) {
+    const nx = u.x + ((to.x - u.x) * i) / steps;
+    const ny = u.y + ((to.y - u.y) * i) / steps;
+
+    if (!legalMove(px, py, nx, ny)) {
+      return false;
+    }
+
+    px = nx;
+    py = ny;
+  }
+
+  return true;
 };
 
 const LANE_ARRIVE = 110;
@@ -644,6 +666,10 @@ const neutralRegen = (w: World, u: Unit) => {
     return 0.5;
   }
 
+  if (kitedFromOutside(w, u)) {
+    return 0.12;
+  }
+
   for (const t of w.units.values()) {
     if (t.kind === "hero" && t.alive && dist(t, u) < 760) {
       return 0;
@@ -776,6 +802,55 @@ const followPath = (w: World, u: Unit, dt: number, goal: Vec2) => {
   steerTo(w, u, node, dt, false);
 };
 
+const chaseTo = (w: World, u: Unit, to: Vec2, dt: number) => {
+  if (u.kind !== "hero" || clearLine(u, to)) {
+    steerTo(w, u, to, dt, true);
+
+    return;
+  }
+
+  const last = u.path.at(-1);
+
+  if (!last || u.pathIdx >= u.path.length || w.now >= u.repathAt || dist(last, to) > 96) {
+    u.path = findPath(u, to);
+    u.pathIdx = 0;
+    u.repathAt = w.now + 600;
+  }
+
+  let node = u.path[u.pathIdx];
+
+  while (node && dist(u, node) < ARRIVE_RADIUS) {
+    u.pathIdx += 1;
+    node = u.path[u.pathIdx];
+  }
+
+  steerTo(w, u, node ?? to, dt, true);
+};
+
+const DASH_STEP = 12;
+
+const stepDash = (w: World, u: Unit, dx: number, dy: number, dt: number) => {
+  const total = DASH_SPEED * dt;
+  const steps = Math.max(1, Math.ceil(total / DASH_STEP));
+  const sx = (dx * total) / steps;
+  const sy = (dy * total) / steps;
+
+  for (let i = 0; i < steps; i += 1) {
+    const next = collide(u, u.x + sx, u.y + sy);
+
+    if (next.x === u.x && next.y === u.y) {
+      if (u.hero) {
+        u.hero.dashUntil = w.now;
+      }
+
+      return;
+    }
+
+    u.x = next.x;
+    u.y = next.y;
+  }
+};
+
 const followOrder = (w: World, u: Unit, dt: number) => {
   const o = u.order;
 
@@ -863,8 +938,7 @@ export const stepBody = (w: World, u: Unit, dt: number) => {
     const { dashX, dashY } = u.hero;
     u.vx = dashX * DASH_SPEED;
     u.vy = dashY * DASH_SPEED;
-    u.x += dashX * DASH_SPEED * dt;
-    u.y += dashY * DASH_SPEED * dt;
+    stepDash(w, u, dashX, dashY, dt);
 
     if (Math.abs(dashX) > 0.2) {
       u.facing = dashX >= 0 ? 1 : -1;
@@ -894,7 +968,7 @@ export const stepBody = (w: World, u: Unit, dt: number) => {
     }
 
     if (!rooted(u)) {
-      steerTo(w, u, { x: target.x, y: target.y }, dt, true);
+      chaseTo(w, u, { x: target.x, y: target.y }, dt);
     }
 
     return null;
@@ -1096,22 +1170,22 @@ const structureRegen = (w: World, dt: number) => {
     }
 
     const guardR = u.structure.tier === "ancient" ? 700 : 900;
-    let enemyCreepNear = false;
+    let besieged = false;
 
     for (const e of w.units.values()) {
       if (
-        e.kind === "creep" &&
+        (e.kind === "creep" || e.kind === "hero") &&
         e.alive &&
         e.neutral !== true &&
         isEnemy(e, u) &&
         dist(e, u) <= guardR
       ) {
-        enemyCreepNear = true;
+        besieged = true;
         break;
       }
     }
 
-    if (!enemyCreepNear) {
+    if (!besieged) {
       u.hp = Math.min(u.maxHp, u.hp + def.regenPerSec * dt);
     }
   }

@@ -11,7 +11,7 @@ import type Phaser from "phaser";
 import { Scale, Scene, Scenes } from "phaser";
 
 import { CONTROLS } from "../controls.ts";
-import { HEROES } from "../data/heroes.ts";
+import { HEROES, SLOT_LABEL } from "../data/heroes.ts";
 import { TEAM_SIZE } from "../data/siege.ts";
 import { chipTexts } from "../pause-overlay.ts";
 import { FONT } from "../render/font.ts";
@@ -762,7 +762,7 @@ export class MenuScene extends Scene {
     this.detailName.setText(`${h.name}, ${h.title}  —  ${h.role}`);
 
     const abilities = (["Q", "W", "E", "R"] as const)
-      .map((k) => `[${k}] ${h.abilities[k].name}`)
+      .map((k) => `[${SLOT_LABEL[k]}] ${h.abilities[k].name}`)
       .join("    ");
 
     const fits = () => this.detail.y + this.detail.height <= this.detailLimitY;

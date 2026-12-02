@@ -1,4 +1,4 @@
-import { HERO_BY_ID } from "../data/heroes.ts";
+import { HERO_BY_ID, SLOT_LABEL } from "../data/heroes.ts";
 import type { AbilityKey } from "../data/heroes.ts";
 import type { MatchResult } from "../scenes/game-scene.ts";
 import type { Unit } from "../sim/types.ts";
@@ -102,7 +102,7 @@ export class AbilityGuide {
   private readonly close = button("guide-close", "×");
   private readonly title = el("h2");
   private readonly arcana = el("p", "guide-xp");
-  private readonly tabs = KEYS.map((key) => ({ button: button("", key), key }));
+  private readonly tabs = KEYS.map((key) => ({ button: button("", SLOT_LABEL[key]), key }));
   private readonly copy = el("div", "guide-copy");
   private readonly name = el("h3");
   private readonly rank = el("p", "guide-rank");
@@ -248,7 +248,7 @@ export class AbilityGuide {
         return;
       }
 
-      const key = KEYS.find((k) => k === event.key.toUpperCase());
+      const key = KEYS.find((k) => SLOT_LABEL[k] === event.key.toUpperCase());
 
       if (key && event.type === "keydown") {
         this.selected = key;

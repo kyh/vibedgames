@@ -467,7 +467,31 @@ const shootCrystal = (w: World, u: Unit, enemyHero: Unit | null) => {
   return true;
 };
 
-const engageRange = (w: World) => (w.gameTime < 25 ? 320 : ENGAGE_RANGE);
+const engageRange = (w: World) => (w.gameTime < 40 ? 220 : ENGAGE_RANGE);
+
+const underEnemyTower = (w: World, u: Unit, p: Vec2) => {
+  for (const s of w.units.values()) {
+    if (
+      s.kind === "structure" &&
+      s.alive &&
+      s.team !== u.team &&
+      s.attackRange > 0 &&
+      dist(s, p) <= s.attackRange + s.radius + u.radius + 40
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
+const worthEngaging = (w: World, u: Unit, foe: Unit, allies: number, enemies: number) => {
+  const myAdv = u.hp / u.maxHp + allies * 0.25 >= foe.hp / foe.maxHp + enemies * 0.25;
+  const closeEnough = dist(u, foe) < 520;
+  const dive = underEnemyTower(w, u, foe) && foe.hp / foe.maxHp > 0.25;
+
+  return (myAdv || closeEnough) && !dive;
+};
 
 const decide = (w: World, u: Unit) => {
   const h = u.hero;
@@ -508,18 +532,11 @@ const decide = (w: World, u: Unit) => {
   const allyCount = countAllies(w, u, 600);
   const enemyCount = countEnemies(w, u, 600);
 
-  if (enemyHero) {
-    const myAdv =
-      u.hp / u.maxHp + allyCount * 0.25 >= enemyHero.hp / enemyHero.maxHp + enemyCount * 0.25;
+  if (enemyHero && worthEngaging(w, u, enemyHero, allyCount, enemyCount)) {
+    issueOrder(w, u, { targetId: enemyHero.id, type: "attackUnit" });
+    castKit(w, u, enemyHero);
 
-    const closeEnough = dist(u, enemyHero) < 520;
-
-    if (myAdv || closeEnough) {
-      issueOrder(w, u, { targetId: enemyHero.id, type: "attackUnit" });
-      castKit(w, u, enemyHero);
-
-      return;
-    }
+    return;
   }
 
   if (takeBoss(w, u, hpPct)) {

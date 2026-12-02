@@ -7,7 +7,7 @@ export const CONTROLS: ControlsManifest = [
   { action: "abilities, cast at cursor", input: "Q E F R", method: "keys" },
   { action: "dash", input: "SPACE / RIGHT CLICK", method: "keys" },
   { action: "armory (at base)", input: "V", method: "keys" },
-  { action: "recall", input: "B", method: "keys" },
+  { action: "walk home", input: "B", method: "keys" },
   { action: "scores", input: "TAB", method: "keys" },
   { action: "ability guide", input: "G", method: "keys" },
   { action: "mute", input: "M", method: "keys" },

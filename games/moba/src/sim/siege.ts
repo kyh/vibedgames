@@ -191,6 +191,21 @@ export const buyUpgrade = (w: World, u: Unit, id: UpgradeId) => {
 const PROVOKE_MS = 7000;
 const GRIM_LEASH = 640;
 
+/** Grimhorn is being hit by someone standing beyond its leash: it resets instead of soaking free damage. */
+export const kitedFromOutside = (w: World, u: Unit) => {
+  const home = { x: u.homeX ?? u.x, y: u.homeY ?? u.y };
+
+  for (const [id, at] of Object.entries(u.boss?.provokedBy ?? {})) {
+    const t = w.units.get(id);
+
+    if (w.now - at <= PROVOKE_MS && t?.alive === true && dist(t, home) > GRIM_LEASH) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 /** Who a boss is fighting: Grimhorn only those who hit it lately and stay near
  *  its court; a Guardian any enemy hero that walks up to its gate. */
 export const bossTarget = (w: World, u: Unit) => {

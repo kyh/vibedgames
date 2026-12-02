@@ -92,7 +92,6 @@ const AIM_RESEND_RAD = 0.035;
 
 const AUTO_AIM_PAD = 220;
 const BODY_LIFT_PX = BODY_LIFT;
-export const SLOT_LABEL = { E: "F", Q: "Q", R: "R", W: "E" } satisfies Record<AbilityKey, string>;
 
 /** Ids of the touch aim buttons the HUD lays out. */
 export const TOUCH_FIRE = "fire";

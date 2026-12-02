@@ -1,6 +1,6 @@
 import { enemyOf } from "../data/config.ts";
 import type { Team } from "../data/config.ts";
-import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import { HERO_BY_ID, SLOT_LABEL, valAt } from "../data/heroes.ts";
 import type { AbilityKey, Targeting } from "../data/heroes.ts";
 import type { HeroState } from "../sim/types.ts";
 
@@ -55,7 +55,7 @@ export const abilityExplanation = (hero: HeroState, key: AbilityKey) => {
   return {
     costs,
     description: def.desc,
-    name: `${key} · ${def.name}`,
+    name: `${SLOT_LABEL[key]} · ${def.name}`,
     rank: `${TARGET_COPY[def.targeting]} · ${rank > 0 ? `Rank ${rank}/${def.maxRank}` : "Rank 1 preview"}`,
     unlock,
   };

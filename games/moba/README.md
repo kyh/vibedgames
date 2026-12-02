@@ -4,7 +4,7 @@ Twin-stick action MOBA (Phaser): two-lane two-island map, 6 heroes, creep waves,
 
 **Boss Siege**, 4v4: no levels, mana or items. Shoot crystals for team gold, buy tiers at the Armory (V at base: Firepower, Vitality, Swift Boots, Arcana, Bulwark; Arcana raises every ability's rank), take Grimhorn at the centre for team gold and +15% Might, and break a lane (then either base tower) to reach the enemy Guardian, the giant knight at their keep gate. Kill it to win. Bosses telegraph every attack on the ground (`src/sim/siege.ts`, `src/data/siege.ts`).
 
-Controls: WASD moves, the mouse aims, hold left click to fire aimed shots (melee heroes swing an arc), Q E F R cast at the cursor, Space / right click dash, B recall. Touch: left thumb moves, the ✛ button drags to aim and fires (a tap auto-aims), and ability buttons drag to aim and cast on release. Controller: right stick aims, RT fires.
+Controls: WASD moves, the mouse aims, hold left click to fire aimed shots (melee heroes swing an arc), Q E F R cast at the cursor, Space / right click dash, B walks home. Touch: left thumb moves, the ✛ button drags to aim and fires (a tap auto-aims), and ability buttons drag to aim and cast on release. Controller: right stick aims, RT fires.
 
 ## Develop
 
