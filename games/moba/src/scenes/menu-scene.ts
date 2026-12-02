@@ -395,7 +395,7 @@ export class MenuScene extends Scene {
   }
 
   private buildModeToggle(W: number, btnY: number) {
-    const y = btnY - (this.compactH ? 46 : 56);
+    const y = btnY - 57;
     this.modeText = this.add
       .text(W / 2, y, "", {
         align: "center",
@@ -784,7 +784,7 @@ export class MenuScene extends Scene {
 
     if (compact) {
       container.setScale(Math.min(1, (W - 24) / maxRowW)).setPosition(W / 2, btnY + 42);
-      this.detailLimitY = btnY - 40;
+      this.detailLimitY = btnY - 76;
 
       return;
     }
@@ -816,7 +816,7 @@ export class MenuScene extends Scene {
       container.add(corner);
     }
 
-    container.setPosition(W / 2, btnY - 44 - (panelTop + panelH));
+    container.setPosition(W / 2, btnY - 80 - (panelTop + panelH));
     this.detailLimitY = container.y + panelTop - 6;
   }
 

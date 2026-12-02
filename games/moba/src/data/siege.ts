@@ -172,7 +172,7 @@ export const CRYSTALS: CrystalSpec[] = [
 
 /** The siege Guardian stands at its keep's gate, not on the keep. */
 export const guardianSpot = (team: "radiant" | "dire") =>
-  team === "radiant" ? { x: 616, y: 1536 } : { x: WORLD.width - 616, y: 1536 };
+  team === "radiant" ? { x: 744, y: 1490 } : { x: WORLD.width - 744, y: 1490 };
 
 export const GUARDIAN_RADIUS = 92;
 
