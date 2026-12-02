@@ -228,6 +228,8 @@ interface StructView {
 
 const teamHpColor = (team: string) => (team === "radiant" ? 0x44_d0_7a : 0xff_5d_5d);
 
+const GUARDIAN_SCALE = 1.5;
+
 const isCrystal = (u: Unit) => u.creep?.crystal !== undefined;
 const isBossCreep = (u: Unit) => u.creep?.boss === true;
 
@@ -1119,8 +1121,8 @@ export class WorldView {
     const tex = `u-warrior-${color}`;
 
     const knight = s.add
-      .sprite(spot.x, spot.y - 40, tex, 0)
-      .setScale(1.25)
+      .sprite(spot.x, spot.y - 52, tex, 0)
+      .setScale(GUARDIAN_SCALE)
       .setFlipX(team === "dire")
       .setDepth(spot.y);
 
@@ -1130,11 +1132,11 @@ export class WorldView {
 
     s.add
       .image(spot.x, spot.y + 14, "shadow")
-      .setDisplaySize(150, 46)
+      .setDisplaySize(170, 52)
       .setAlpha(0.5)
       .setDepth(spot.y - 1);
     const w = 120;
-    const barY = spot.y - 168;
+    const barY = spot.y - 196;
     const hpBg = s.add.rectangle(spot.x, barY, w + 4, 10, 0x10_15_22).setDepth(DEPTH_UNIT_PLATE);
 
     const hpFill = s.add
@@ -1355,17 +1357,17 @@ export class WorldView {
       }
 
       if (t.zone === "circle") {
-        gfx.fillStyle(col, 0.12).fillCircle(t.x, y, t.r);
-        gfx.fillStyle(col, 0.28 * blink).fillCircle(t.x, y, t.r * k);
+        gfx.fillStyle(col, 0.16).fillCircle(t.x, y, t.r);
+        gfx.fillStyle(col, 0.32 * blink).fillCircle(t.x, y, t.r * k);
         gfx.lineStyle(3, col, 0.85).strokeCircle(t.x, y, t.r);
         continue;
       }
 
       const a0 = t.ang - t.arc;
       const a1 = t.ang + t.arc;
-      gfx.fillStyle(col, 0.12).slice(t.x, y, t.r, a0, a1, false).fillPath();
+      gfx.fillStyle(col, 0.16).slice(t.x, y, t.r, a0, a1, false).fillPath();
       gfx
-        .fillStyle(col, 0.28 * blink)
+        .fillStyle(col, 0.32 * blink)
         .slice(t.x, y, t.r * k, a0, a1, false)
         .fillPath();
       gfx.lineStyle(3, col, 0.85).slice(t.x, y, t.r, a0, a1, false).strokePath();
@@ -2055,7 +2057,7 @@ export class WorldView {
       sv.hpBg.setVisible(true);
       sv.hpFill.setVisible(true);
       sv.guardianName?.setVisible(true);
-      sv.guardian?.setAlpha(1).setAngle(0).setScale(1.25);
+      sv.guardian?.setAlpha(1).setAngle(0).setScale(GUARDIAN_SCALE);
     }
   }
 
