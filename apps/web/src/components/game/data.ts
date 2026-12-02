@@ -133,8 +133,8 @@ export const featuredGames: FeaturedGame[] = [
   },
   {
     colorScheme: "light",
-    description: "A top-down bomberman arena with online multiplayer.",
-    name: "Bomberman",
+    description: "A comic-book bomb battle royale: 64 kids, one board, and the pink closing in.",
+    name: "Kapow!",
     preview: "/covers/bomberman.webp",
     previewPortrait: "/covers/bomberman-portrait.webp",
     slug: "bomberman",
