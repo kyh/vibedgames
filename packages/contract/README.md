@@ -4,16 +4,17 @@ The oRPC API's single source of truth: every procedure's input, output and OpenA
 
 ## Routers
 
-| Router     | Purpose                                                             |
-| ---------- | ------------------------------------------------------------------- |
-| `auth`     | Session info, admin credit codes                                    |
-| `apiKeys`  | Long-lived API keys for headless/CI clients                         |
-| `waitlist` | Waitlist signup                                                     |
-| `deploy`   | Game deploys: create (presigned R2 upload URLs) + finalize          |
-| `generate` | Asset generation proxy for `vg generate` (server holds the API key) |
-| `playtest` | Decision-model proxy for `vg playtest run`, and the in-page token   |
-| `credits`  | Balance + usage, code redemption, Stripe checkout (when configured) |
-| `admin`    | Admin-only operations                                               |
+| Router          | Purpose                                                                           |
+| --------------- | --------------------------------------------------------------------------------- |
+| `auth`          | Session info, admin credit codes                                                  |
+| `apiKeys`       | Long-lived API keys for headless/CI clients                                       |
+| `connectedApps` | OAuth apps a person has connected, and disconnecting them                         |
+| `waitlist`      | Waitlist signup                                                                   |
+| `games`         | Deploy (bundle or signed upload URLs, then publish), list, delete, browse, source |
+| `generate`      | Asset generation proxy for `vg generate` (server holds the API key)               |
+| `playtest`      | Decision-model proxy for `vg playtest run`, and the in-page token                 |
+| `credits`       | Balance + usage, code redemption, Stripe checkout (when configured)               |
+| `admin`         | Admin-only: users and credit grants                                               |
 
 ## Layout
 

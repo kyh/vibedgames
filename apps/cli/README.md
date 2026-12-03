@@ -112,8 +112,8 @@ If that manager isn't on PATH, the CLI prints the exact command to run instead
 of failing with a bare exit code.
 
 `vg factory` is a pure passthrough to the [factory](../factory) binary, which is
-installed as a platform-specific optional package on first use — the CLI itself
-carries none of it.
+installed globally as its own package (`@vibedgames/factory`) on first use — the CLI
+itself carries none of it.
 
 `vg generate` calls the `generate.*` procedures (`run`, `status`, `models`,
 `schema`, `pricing`, `docs`, `upload` and one per asset type), the same ones the MCP `generate_*`

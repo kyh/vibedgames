@@ -21,10 +21,10 @@ Liveness: `curl -s -o /dev/null -w '%{http_code}' localhost:5173/auth/login` →
 
 One file, two consumers. Everything lives in the repo-root `.env`; template is `.env.example`.
 
-| Consumer                                         | Reaches it via                                                  | Holds                                                                                                         |
-| ------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| the cf CLI, `pnpm sign-in-code`                  | `process.env`, loaded by each package's `with-env` (dotenv-cli) | `CLOUDFLARE_ACCOUNT_ID` / `_API_TOKEN`, `BETTER_AUTH_SECRET`                                                  |
-| the dev Worker, via the Cloudflare `env` binding | `bindings.secret()` in `apps/web/cloudflare.config.ts`          | `BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, `STRIPE_*`, `GITHUB_*`, `GOOGLE_*`, `RESEND_API_KEY` |
+| Consumer                                         | Reaches it via                                                  | Holds                                                                                                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the cf CLI, `pnpm sign-in-code`                  | `process.env`, loaded by each package's `with-env` (dotenv-cli) | `CLOUDFLARE_ACCOUNT_ID` / `_API_TOKEN`, `BETTER_AUTH_SECRET`                                                                                                               |
+| the dev Worker, via the Cloudflare `env` binding | `bindings.secret()` in `apps/web/cloudflare.config.ts`          | `BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, `STRIPE_*`, `GITHUB_*`, `GOOGLE_*`, `OAUTH_PROXY_SECRET`, `OPENAI_APPS_CHALLENGE`, `REVIEWER_*`, `RESEND_API_KEY` |
 
 **The declared secrets are the whole mechanism.** Declaring a name with `bindings.secret()` makes the dev server fold `process.env` into the Worker binding and filter it down to exactly the declared names — so a secret that is in `.env` but not declared silently never reaches the Worker. Adding one means editing two places: `.env.example` and `cloudflare.config.ts` (the `Env` type is generated from it).
 
@@ -222,6 +222,7 @@ packages/
   embed/       # postMessage bridge between an embedded game and its wrapper (@repo/embed)
   asset-tools/ # Image + sprite-sheet logic behind `vg asset` (@repo/asset-tools)
   evals/       # Agent evals: real Claude Code and Codex against a mock /mcp and vg (@repo/evals)
+  smoke/       # What the example games' browser smokes share: polling, probes, a dev server (@repo/smoke)
   ui/          # Shared UI components (@repo/ui)
 skills/        # The skills shipped to end users (42), one directory each
                # skills/* symlinked into .claude/skills/ by pnpm skills:sync
@@ -346,6 +347,8 @@ pnpm invite:create    # Mint credit codes (local D1; --remote asks first)
 pnpm dogfood          # Link local vg CLI + pnpm skills:sync
 pnpm dogfood:reset    # Unlink local vg CLI
 pnpm skills:sync      # Symlink skills/* into .claude/skills/ and check cross-skill references
+pnpm plugin:openai    # Zip apps/openai-plugin with skills/ for the ChatGPT/Codex directory ([out.zip])
+pnpm trailer:capture  # Capture trailer shots from one example game (scripts/trailer-capture.ts)
 pnpm verify           # typecheck + lint + format + knip + test (run before every commit)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)
 pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)
@@ -354,7 +357,7 @@ pnpm eval             # With dev:web running: drive local claude + codex through
 ## Map
 
 - `apps/web` — the platform app (routes, auth, oRPC handler) · `apps/party` — multiplayer DO · `apps/games` — R2 game server · `apps/cli` — the published `vg` CLI · `apps/factory` — Node/Ink orchestrator · `apps/openai-plugin` — the ChatGPT/Codex plugin manifest and its zip script
-- `packages/contract` — the oRPC contract: inputs, outputs, OpenAPI meta · `packages/service` — its implementation: routers, auth config, credits ledger · `packages/db` — Drizzle schema (source of truth for the data model) + `seed.sql` · `packages/ui`, `packages/multiplayer`, `packages/gamepad`, `packages/playtest`, `packages/embed`, `packages/asset-tools` (the image logic behind `vg asset`) · `packages/evals` — agent evals (`pnpm eval`)
+- `packages/contract` — the oRPC contract: inputs, outputs, OpenAPI meta · `packages/service` — its implementation: routers, auth config, credits ledger · `packages/db` — Drizzle schema (source of truth for the data model) + `seed.sql` · `packages/ui`, `packages/multiplayer`, `packages/gamepad`, `packages/playtest`, `packages/embed`, `packages/asset-tools` (the image logic behind `vg asset`) · `packages/evals` — agent evals (`pnpm eval`) · `packages/smoke` — helpers the example games' browser smokes share
 - `games/*` — bundled example games, not platform code
 - `skills/*` — the skills shipped to end users; symlinked into `.claude/skills/` by `pnpm skills:sync`
 - `.agents/skills/practices-*` — the upstream practice behind each convention, with its link; symlinked into `.claude/skills/` by hand, and left alone by `pnpm skills:sync`

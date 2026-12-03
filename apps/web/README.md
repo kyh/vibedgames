@@ -13,25 +13,28 @@ Worker for the oRPC API.
 
 ## Surfaces
 
-| Route                                      | What                                                                                       |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `/`, `/discover`                           | landing + game hub — renders the hardcoded `featuredGames`                                 |
-| `/build`, `/install`                       | how to build with an agent; CLI install                                                    |
-| `/docs`                                    | developer docs index — CLI, API, packages, endpoints                                       |
-| `/about`, `/contact`, `/privacy`, `/terms` | trust anchors — who runs this, how to reach us, what is stored                             |
-| `/home`, `/settings`                       | signed-in dashboard: your games, account, credits                                          |
-| `/admin`                                   | admin-only: users, invites                                                                 |
-| `/auth/*`                                  | login and register (an emailed code or a social provider), and `cli` (device-code confirm) |
-| `/api/orpc/*`, `/api/auth/*`               | oRPC + better-auth handlers                                                                |
-| `/api/v1/*`, `/openapi.json`               | the same router as plain-JSON REST, and its OpenAPI 3.1 document                           |
-| `/.well-known/api-catalog`                 | RFC 9727 catalog pointing at `/openapi.json` and `/docs`                                   |
-| `/api/*` (unmatched)                       | JSON `404` (`src/routes/api/$.ts`)                                                         |
-| `/api/upload`, `/api/download`             | every upload/download URL the API hands out (HMAC-signed, through the R2 binding)          |
-| `/api/playtest/decide`                     | the in-page playtester's decisions: cross-origin, honours only a `playtest.session` token  |
-| `/api/trpc/*`                              | legacy: tells CLI copies up to 0.4.x to upgrade                                            |
-| `/.well-known/agent-skills/*`              | the vibedgames skills, served for agents to fetch                                          |
-| `/llms.txt`, `/robots.txt`, `/sitemap.xml` | machine-readable site descriptions                                                         |
-| anything else                              | `404` with a markdown recovery note (`src/routes/$.tsx`)                                   |
+| Route                                                | What                                                                                      |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `/`, `/discover`                                     | landing + game hub — renders the hardcoded `featuredGames`                                |
+| `/build`, `/install`, `/install/cli`, `/install/mcp` | how to build with an agent; CLI and MCP install                                           |
+| `/docs`                                              | developer docs index — CLI, API, packages, endpoints                                      |
+| `/about`, `/contact`, `/privacy`, `/terms`           | trust anchors — who runs this, how to reach us, what is stored                            |
+| `/home`, `/settings`                                 | signed-in dashboard: your games, account, credits                                         |
+| `/admin`                                             | admin-only: users, credit codes                                                           |
+| `/auth/*`                                            | login and register (an emailed code or a social provider)                                 |
+| `/device`, `/oauth/consent`                          | approve a `vg login` device code; approve an OAuth app                                    |
+| `/mcp`                                               | the platform as MCP tools (Streamable HTTP, bearer-only)                                  |
+| `/api/orpc/*`, `/api/auth/*`                         | oRPC + better-auth handlers                                                               |
+| `/api/stripe/webhook`                                | Stripe Checkout webhook that credits a purchase                                           |
+| `/api/v1/*`, `/openapi.json`                         | the same router as plain-JSON REST, and its OpenAPI 3.1 document                          |
+| `/.well-known/api-catalog`                           | RFC 9727 catalog pointing at `/openapi.json` and `/docs`                                  |
+| `/api/*` (unmatched)                                 | JSON `404` (`src/routes/api/$.ts`)                                                        |
+| `/api/upload`, `/api/download`                       | every upload/download URL the API hands out (HMAC-signed, through the R2 binding)         |
+| `/api/playtest/decide`                               | the in-page playtester's decisions: cross-origin, honours only a `playtest.session` token |
+| `/api/trpc/*`                                        | legacy: tells CLI copies up to 0.4.x to upgrade                                           |
+| `/.well-known/agent-skills/*`                        | the vibedgames skills, served for agents to fetch                                         |
+| `/llms.txt`, `/robots.txt`, `/sitemap.xml`           | machine-readable site descriptions                                                        |
+| anything else                                        | `404` with a markdown recovery note (`src/routes/$.tsx`)                                  |
 
 ## The agent-facing contract
 
@@ -64,8 +67,8 @@ serializer, the JSON-LD shape and the content floors for the trust anchors.
 
 Games themselves are **not** served here — they live on
 `{slug}.vibedgames.com` via [`@repo/games`](../games). Session cookies are
-scoped to the apex domain so untrusted game code on a subdomain can never read
-them.
+host-only on `www.vibedgames.com` so untrusted game code on a subdomain can never
+read them.
 
 ## Development
 
@@ -76,9 +79,8 @@ pnpm dev:web   # http://localhost:5173
 ```
 
 The local Miniflare D1 and R2 are isolated from production and start empty.
-Address the dev worker as `localhost`, never `127.0.0.1`: the local R2 upload
-proxy keys off the literal Host header, and `127.0.0.1` presigns against
-**production** R2.
+Upload and download URLs are signed on the request's own host and stream through
+the R2 binding, so local deploys land in the local bucket.
 
 Liveness check: `/auth/login` returns 200 — `/` answers 307 (it redirects to a
 featured game). Seeded logins and headless auth recipes:
@@ -100,8 +102,8 @@ cover) is the painted brand illustration, kept by hand; nothing regenerates it.
 
 ## Environment
 
-Worker secrets (`BETTER_AUTH_SECRET`, `R2_*`, `FAL_API_KEY`,
-`TYPESAFE_API_KEY`) go in the repo-root `.env`, alongside the CLI
+Worker secrets (`BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, and the
+optional `STRIPE_*`, `GITHUB_*`, `GOOGLE_*`, `RESEND_API_KEY`, …) go in the repo-root `.env`, alongside the CLI
 credentials. They reach the Worker because
 `cloudflare.config.ts` declares them with `bindings.secret()`, which makes the
 dev server fold `process.env` into the binding and filter it to those names — so

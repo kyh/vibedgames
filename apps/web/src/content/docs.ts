@@ -77,11 +77,11 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `waitlist`, `games`, `generate`, `playtest`, `credits` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
+          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `connectedApps`, `waitlist`, `games`, `generate`, `playtest`, `credits` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
         },
         {
           kind: "p",
-          text: "Authentication is [better-auth](https://better-auth.com). The CLI uses a device-code flow: it prints a six-character code, the person confirms it in a browser, and the CLI polls until a token is issued and saved to `~/.config/vg/auth.json`. For CI and headless agents, set `VG_TOKEN` to a token obtained that way or to an API key (`vg_…`), and `VG_API_URL` to point at a non-production API. Raw HTTP calls send it as `Authorization: Bearer <token>`.",
+          text: "Authentication is [better-auth](https://better-auth.com). The CLI uses OAuth device authorization: it prints an eight-character code, the person approves it at [/device](/device), and the CLI polls until a token is issued and saved to `~/.config/vg/auth.json`. For CI and headless agents, set `VG_TOKEN` to a token obtained that way or to an API key (`vg_…`), and `VG_API_URL` to point at a non-production API. Raw HTTP calls send it as `Authorization: Bearer <token>`.",
         },
         {
           code: [
@@ -183,7 +183,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: `The whole platform is MIT licensed at [${siteConfig.repository}](${siteConfig.repository}). Each app and package carries its own README, and \`AGENTS.md\` at the repository root is the runnable guide for working on it. Support channels are listed on [Contact](/contact).`,
+          text: `The whole platform is MIT licensed at [${siteConfig.repository}](${siteConfig.repository}). Each app and most packages carry their own README, and \`AGENTS.md\` at the repository root is the runnable guide for working on it. Support channels are listed on [Contact](/contact).`,
         },
       ],
       heading: "Source and support",

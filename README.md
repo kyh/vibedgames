@@ -24,7 +24,7 @@ Use vibedgames.com to help me build my game
 
 Your agent picks up the vibedgames skills and CLI. From there, just keep prompting.
 
-#### Or you can manullay install it yourself:
+#### Or you can manually install it yourself:
 
 ```sh
 npx vibedgames init                                # install the skills into your project
@@ -57,12 +57,14 @@ packages/
   gamepad/       Touch + physical controller input (npm: @vibedgames/gamepad)
   playtest/      Diagnostics, hooks + control manifest so a playtest can play the game (npm: @vibedgames/playtest)
   embed/         postMessage bridge between an embedded game and its wrapper
-  asset-tools/   Image + sprite-sheet logic bundled into the skills' scripts
+  asset-tools/   Image + sprite-sheet logic behind `vg asset`
+  evals/         Agent evals: real Claude Code and Codex against a mock /mcp and vg
+  smoke/         Helpers the example games' browser smokes share
   ui/            Shared UI components (Base UI + Tailwind)
 skills/          the game-building skills (served by /mcp and vg init)
 ```
 
-Every app and package but `asset-tools` has its own README. Start with [`games/`](./games) for the
+Every app and package but `asset-tools`, `evals` and `smoke` has its own README. Start with [`games/`](./games) for the
 example games, [`skills/`](./skills) for the skills, and
 [`apps/factory/`](./apps/factory) is an autonomous game factory build loop.
 
@@ -87,7 +89,7 @@ pnpm dev:party        # multiplayer server only
 pnpm dev:<game>       # one example game (see games/README.md)
 pnpm build            # build everything
 pnpm typecheck        # type check all packages
-pnpm verify           # typecheck + lint + format + test (run before every commit)
+pnpm verify           # typecheck + lint + format + knip + test (run before every commit)
 pnpm bootstrap        # .env + local D1 schema + seed (idempotent)
 pnpm db:push          # push schema to local D1
 pnpm db:local         # db:push + seed dev identity

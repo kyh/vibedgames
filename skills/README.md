@@ -49,7 +49,7 @@ Re-run `pnpm skills:sync` after adding or removing a skill, then commit the
   is what triggers it. Write the description as _when to use this_, not what it
   contains — it is the only part always in context.
 - A skill that changes a user's output owns the lesson. Durable craft belongs
-  in the SKILL.md (or its scripts), never only in a session note.
+  in the SKILL.md (or its references), never only in a session note.
 - A new skill is a new directory here; every channel picks it up.
 - End-user-facing skills never name the generation provider as a brand — model
   endpoint IDs pass through verbatim, everything else is just "the CLI".
