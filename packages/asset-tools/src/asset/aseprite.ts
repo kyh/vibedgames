@@ -1112,7 +1112,9 @@ const resolveLinkedCels = (state: ParseState, framesOut: AsepriteFrame[]) => {
         const dims = state.decodedCelDims.get(k);
 
         if (dims) {
-          [cel.w, cel.h] = dims;
+          const [w, h] = dims;
+          cel.w = w;
+          cel.h = h;
         }
       }
     }

@@ -1383,8 +1383,10 @@ export class MultiplayerClient {
 
     while (oldest && oldest[0] <= n - MAX_TICK_HISTORY) {
       ticks.log.shift();
-      applyInputChanges(ticks.baseHeld, oldest[1]);
-      [ticks.base] = oldest;
+      const [base, changes] = oldest;
+
+      applyInputChanges(ticks.baseHeld, changes);
+      ticks.base = base;
       [oldest] = ticks.log;
     }
 

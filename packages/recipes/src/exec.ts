@@ -1,4 +1,4 @@
-import spawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 
 /** Roughly how much of a command's stdout or stderr `exec` keeps, in characters: capture stops once it is reached, so the last chunk can overshoot it. */
 export const MAX_CAPTURE = 8 * 1024 * 1024;

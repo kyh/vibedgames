@@ -16,7 +16,7 @@ const { cleanups, drain } = makeCleanups();
 const network = setupServer();
 
 before(() => {
-  network.listen({ onUnhandledRequest: "error" });
+  network.listen({ onUnhandledFrame: "error" });
 });
 
 afterEach(() => {

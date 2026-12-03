@@ -228,15 +228,15 @@ const check = (label: string, cond: boolean) => {
     const controls = new PoseControls(recordingActions(heard));
 
     for (let i = 0; i < 24; i += 1) {
-      controls.handlePose(makePose(390, 250), null);
+      controls.handlePose(makePose(390, 250));
     }
 
     for (let i = 0; i < 48; i += 1) {
       if (circle) {
         const a = (i / 16) * Math.PI * 2;
-        controls.handlePose(makePose(384 + Math.cos(a) * 60, 130 + Math.sin(a) * 60), null);
+        controls.handlePose(makePose(384 + Math.cos(a) * 60, 130 + Math.sin(a) * 60));
       } else {
-        controls.handlePose(makePose(384, 130), null);
+        controls.handlePose(makePose(384, 130));
       }
     }
 
@@ -275,23 +275,23 @@ const check = (label: string, cond: boolean) => {
   const powers = () => heard.filter((action) => action === "power").length;
 
   for (let i = 0; i < 24; i += 1) {
-    controls.handlePose(armsDown, null);
+    controls.handlePose(armsDown);
   }
 
   controls.setActionsPaused(true);
   controls.setActionsPaused(false);
 
   for (let i = 0; i < 30; i += 1) {
-    controls.handlePose(tPose, null);
+    controls.handlePose(tPose);
   }
 
   check("pose: T-pose held across resume does not re-fire power", powers() === 0);
 
   for (let i = 0; i < 4; i += 1) {
-    controls.handlePose(armsDown, null);
+    controls.handlePose(armsDown);
   }
 
-  controls.handlePose(tPose, null);
+  controls.handlePose(tPose);
   check("pose: power fires again after a real return to neutral", powers() === 1);
 }
 

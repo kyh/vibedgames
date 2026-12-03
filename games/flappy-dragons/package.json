@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "1.1.1",
+    "@mediapipe/tasks-vision": "1.2.3",
     "@repo/embed": "workspace:*",
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",
@@ -24,7 +24,7 @@
     "@kyh/tsconfig": "catalog:",
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.65.2",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

@@ -156,7 +156,7 @@ export class Hud {
   popScore(side: "you" | "ai") {
     const node = side === "you" ? this.scoreYouEl : this.scoreAiEl;
     node.classList.remove("pop");
-    void node.offsetWidth;
+    node.getBoundingClientRect();
     node.classList.add("pop");
   }
 
@@ -176,7 +176,7 @@ export class Hud {
     this.comboEl.style.setProperty("--combo-tier", tier.toFixed(3));
     this.comboEl.style.opacity = "1";
     this.comboEl.classList.remove("pop");
-    void this.comboEl.offsetWidth;
+    this.comboEl.getBoundingClientRect();
     this.comboEl.classList.add("pop");
   }
 

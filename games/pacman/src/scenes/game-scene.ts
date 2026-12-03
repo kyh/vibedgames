@@ -381,7 +381,7 @@ const mapCells = (type: number) => {
 
 const retrigger = (node: HTMLElement, cls: string) => {
   node.classList.remove(cls);
-  void node.offsetWidth;
+  node.getBoundingClientRect();
   node.classList.add(cls);
 };
 

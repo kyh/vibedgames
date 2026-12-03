@@ -1445,5 +1445,4 @@ export const startEditor = async (game: GameScene, renderer: THREE.WebGLRenderer
 
   setTab("props");
   refreshStatus();
-  void controls;
 };

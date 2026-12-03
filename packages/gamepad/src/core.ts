@@ -276,11 +276,15 @@ export class VirtualGamepad {
    * once per frame yourself only when driving the core directly.
    */
   nextFrame() {
-    [this.frameDown, this.downAccum] = [this.downAccum, this.frameDown];
+    const { frameDown, frameRelease, frameUp } = this;
+    this.frameDown = this.downAccum;
+    this.downAccum = frameDown;
     this.downAccum.clear();
-    [this.frameUp, this.upAccum] = [this.upAccum, this.frameUp];
+    this.frameUp = this.upAccum;
+    this.upAccum = frameUp;
     this.upAccum.clear();
-    [this.frameRelease, this.releaseAccum] = [this.releaseAccum, this.frameRelease];
+    this.frameRelease = this.releaseAccum;
+    this.releaseAccum = frameRelease;
     this.releaseAccum.clear();
   }
 

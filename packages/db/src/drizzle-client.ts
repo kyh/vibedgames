@@ -1,4 +1,4 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { AnyD1Database } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/d1";
 
 import { relations } from "./drizzle-relations.ts";
@@ -14,7 +14,7 @@ import { relations } from "./drizzle-relations.ts";
  * better-auth drizzle adapter resolves its tables from, so the graph must
  * carry every table — see `drizzle-relations.ts`.
  */
-export const createDb = (d1: D1Database) =>
+export const createDb = (d1: AnyD1Database) =>
   drizzle(d1, {
     relations,
   });

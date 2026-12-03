@@ -12,7 +12,7 @@ const schemaStatements = () =>
   execFileSync(
     process.execPath,
     [
-      path.join(dbPackage, "node_modules/drizzle-kit/bin.cjs"),
+      path.join(dbPackage, "node_modules/drizzle-kit/bin.js"),
       "export",
       "--config",
       "drizzle.config.export.ts",
@@ -42,6 +42,7 @@ export const startD1 = async () => {
     close: async () => {
       await miniflare.dispose();
     },
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Miniflare hands back the runtime's own D1 binding, typed from its copy of workers-types
     db: createDb(d1),
   };
 };

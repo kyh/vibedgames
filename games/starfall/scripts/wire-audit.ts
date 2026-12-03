@@ -305,7 +305,10 @@ const stepWorld = (w: SharedState, now: number) => {
     const turn = (roll() - 0.5) * 0.3;
     const c = Math.cos(turn);
     const s = Math.sin(turn);
-    [e.vx, e.vy] = [e.vx * c - e.vy * s, e.vx * s + e.vy * c];
+    const vx = e.vx * c - e.vy * s;
+    const vy = e.vx * s + e.vy * c;
+    e.vx = vx;
+    e.vy = vy;
     e.x += e.vx * dt;
     e.y += e.vy * dt;
     e.angle += turn;

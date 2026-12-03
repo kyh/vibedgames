@@ -415,7 +415,7 @@ export class Hud {
     html += `<div class="recap-handoff">SECTOR ${currentSector} · FLIGHT CONTINUES</div>`;
     el.innerHTML = html;
     el.classList.remove("in");
-    void el.offsetWidth;
+    el.getBoundingClientRect();
     el.classList.add("in");
   }
 
@@ -570,7 +570,7 @@ export class Hud {
   popCombo() {
     if (this.comboEl) {
       this.comboEl.classList.remove("pop");
-      void this.comboEl.offsetWidth;
+      this.comboEl.getBoundingClientRect();
       this.comboEl.classList.add("pop");
     }
   }

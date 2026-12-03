@@ -19,7 +19,7 @@
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "NODE_USE_ENV_PROXY=0 node --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "invite:create": "node scripts/create-invite.ts",
     "sign-in-code": "dotenv -e ../../.env -- node scripts/sign-in-code.ts"
@@ -44,9 +44,9 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "drizzle-orm": "1.0.0-rc.4",
+    "drizzle-orm": "1.0.0-rc.6",
     "miniflare": "4.20260730.0",
-    "msw": "2.11.3",
+    "msw": "3.0.8",
     "typescript": "catalog:"
   }
 }

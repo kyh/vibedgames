@@ -145,8 +145,7 @@ export class PoseControls {
     this.hasPrev = false;
   }
 
-  handlePose = (pose: Pose, ctx: CanvasRenderingContext2D | null) => {
-    void ctx;
+  handlePose = (pose: Pose) => {
     const body = readBody(pose);
 
     if (!body) {

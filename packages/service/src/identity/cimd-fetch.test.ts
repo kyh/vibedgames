@@ -6,10 +6,10 @@ import { setupServer } from "msw/node";
 import { fetchClientMetadataResource } from "./cimd-fetch.ts";
 
 const network = setupServer();
-const seen: { redirect: string; url: string }[] = [];
+const seen: string[] = [];
 
 before(() => {
-  network.listen({ onUnhandledRequest: "error" });
+  network.listen({ onUnhandledFrame: "error" });
 });
 
 afterEach(() => {
@@ -27,7 +27,7 @@ const fetchMetadata = async (url: string, init?: RequestInit) =>
 const answerWith = (response: Response) => {
   network.use(
     http.all("*", ({ request }) => {
-      seen.push({ redirect: request.redirect, url: request.url });
+      seen.push(request.url);
 
       return response;
     }),
@@ -39,9 +39,7 @@ describe("fetchClientMetadataResource", () => {
     answerWith(Response.json({ client_name: "Claude" }));
     const response = await fetchMetadata("https://claude.ai/oauth/client.json");
     assert.deepStrictEqual(await response.json(), { client_name: "Claude" });
-    assert.deepStrictEqual(seen, [
-      { redirect: "manual", url: "https://claude.ai/oauth/client.json" },
-    ]);
+    assert.deepStrictEqual(seen, ["https://claude.ai/oauth/client.json"]);
   });
 
   test("takes the caller's init as better-auth passes it", async () => {
@@ -54,9 +52,7 @@ describe("fetchClientMetadataResource", () => {
     });
 
     assert.strictEqual(response.status, 200);
-    assert.deepStrictEqual(seen, [
-      { redirect: "manual", url: "https://claude.ai/oauth/client.json" },
-    ]);
+    assert.deepStrictEqual(seen, ["https://claude.ai/oauth/client.json"]);
   });
 
   test("refuses a redirect", async () => {

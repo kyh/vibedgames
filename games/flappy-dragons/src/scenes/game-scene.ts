@@ -680,7 +680,7 @@ export class GameScene extends Scene {
       if (n > 0) {
         el.textContent = String(n);
         el.classList.remove("pop");
-        void el.offsetWidth;
+        el.getBoundingClientRect();
         el.classList.add("pop");
         this.playSound("point", { rate: 1.25 - n * 0.15, volume: 0.28 });
         n -= 1;
@@ -689,7 +689,7 @@ export class GameScene extends Scene {
         this.goWord = this.goWord === "FLAP!" ? "JUMP!" : "FLAP!";
         el.textContent = this.goWord;
         el.classList.remove("pop");
-        void el.offsetWidth;
+        el.getBoundingClientRect();
         el.classList.add("pop");
         this.countingDown = false;
         this.playSound("point", { rate: 1.5, volume: 0.5 });

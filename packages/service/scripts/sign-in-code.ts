@@ -19,6 +19,7 @@ try {
 
   const auth = createAuth({
     baseURL: "http://localhost:5173",
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Miniflare hands back the runtime's own D1 binding, typed from its copy of workers-types
     db: createDb(await miniflare.getD1Database("DB")),
     mailer: async (message) => {
       sent.push(message);
