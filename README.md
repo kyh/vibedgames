@@ -58,7 +58,7 @@ packages/
   embed/         postMessage bridge between an embedded game and its wrapper
   asset-tools/   Image + sprite-sheet logic bundled into the skills' scripts
   ui/            Shared UI components (Base UI + Tailwind)
-plugins/         Claude Code plugin — the game-building skills the CLI installs
+plugins/         the game-building skills (served by /mcp and vg init) + OpenAI plugin manifest
 ```
 
 Every app and package but `asset-tools` has its own README. Start with [`games/`](./games) for the

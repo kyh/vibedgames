@@ -13,7 +13,7 @@ npx vibedgames init
 One command does two things:
 
 1. Installs the skills for Claude Code, Cursor, and Codex from
-   [kyh/vibedgames-plugins](https://github.com/kyh/vibedgames-plugins).
+   vibedgames.com (`/.well-known/agent-skills`).
    Skills live once in `./.agents/skills/`, which Cursor and Codex read
    directly, and are symlinked into `.claude/skills/` for Claude Code.
    Windows without symlink support falls back to copies.

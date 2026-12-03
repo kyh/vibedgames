@@ -1,17 +1,18 @@
 # Plugins
 
-The game studio, as skills. One Claude Code plugin, [`vibedgames`](./vibedgames),
-listed in [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json):
-a `.claude-plugin/plugin.json` manifest plus a flat `skills/` directory. One
-plugin, not one per area, so a single install gets the whole studio and skills
-can point at each other.
+The game studio, as skills, in [`vibedgames/skills/`](./vibedgames/skills): the one
+copy every channel serves. These are the product, not tooling for this repo:
 
-These are the product, not tooling for this repo: `vg init` installs them into a
-user's project (for Claude Code, Cursor and Codex), and `vg update` refreshes
-them. Claude Code users can also install straight from the marketplace:
-`claude plugin marketplace add kyh/vibedgames-plugins`, then
-`claude plugin install vibedgames@vibedgames`. An agent that has them can do what
-a studio does — design, scaffold, generate art, add multiplayer, tune feel, ship.
+- `/mcp` serves them over MCP's skills extension (and the `skills` tool), which is
+  how Claude and the Claude directory connector get them.
+- `/.well-known/agent-skills` serves them as an Agent Skills discovery index;
+  `vg init` installs from it into a user's project (for Claude Code, Cursor and
+  Codex), and `vg update` refreshes them.
+- `pnpm plugin:openai` packs them with the OpenAI manifest in
+  [`vibedgames/`](./vibedgames) into the zip the ChatGPT and Codex directory takes.
+
+An agent that has them can do what a studio does — design, scaffold, generate art,
+add multiplayer, tune feel, ship.
 
 | Area           | Skills                                                                                                                                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -26,12 +27,6 @@ a studio does — design, scaffold, generate art, add multiplayer, tune feel, sh
 shipped game; the rest are the deep modules it routes into.
 
 ## Editing them
-
-Edit here, never in [`kyh/vibedgames-plugins`](https://github.com/kyh/vibedgames-plugins).
-That repo is a read-only mirror of `plugins/` and `.claude-plugin/`, pushed by
-`.github/workflows/sync-plugins.yml` on every change to main. It exists because
-the plugin directory and `vg init` both download a whole repo, and the
-game assets make this one far too big for either.
 
 ```sh
 pnpm dogfood        # build + npm-link the local vg CLI, sync .claude/skills/

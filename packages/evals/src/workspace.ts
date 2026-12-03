@@ -96,7 +96,7 @@ export const createWorkspace = (label: string, apiUrl: string) => {
     PATH: `${bin}:${process.env.PATH ?? ""}`,
     VG_EVAL_CLI: CLI_ENTRY,
     VG_EVAL_LOG: log,
-    VG_SKILLS_SOURCE: REPO_ROOT,
+    VG_SKILLS_SOURCE: path.join(REPO_ROOT, "plugins", "vibedgames", "skills"),
     VG_API_URL: apiUrl,
     VG_TOKEN: "",
     ZDOTDIR: zdotdir,

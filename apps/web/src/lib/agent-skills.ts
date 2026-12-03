@@ -1,6 +1,5 @@
+import { sourceArchive } from "@repo/service/games/source-archive";
 import { z } from "zod";
-
-import { siteConfig } from "#/lib/site-config.ts";
 
 const modules = import.meta.glob<string>("../../../../plugins/*/skills/*/**/*", {
   eager: true,
@@ -139,34 +138,78 @@ export const agentSkills: AgentSkill[] = [...skillsByName.values()].toSorted((a,
 
 export const getAgentSkill = (name: string) => skillsByName.get(name);
 
-const skillUrl = (name: string) => `${siteConfig.url}/.well-known/agent-skills/${name}/SKILL.md`;
+const skillPath = (name: string) => `/.well-known/agent-skills/${encodeURIComponent(name)}`;
 
 interface SkillIndexEntry {
   name: string;
-  type: "skill-md";
+  type: "skill-md" | "archive";
   description: string;
   url: string;
   digest: string;
 }
 
-const sha256Hex = async (text: string) => {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+const encodeText = (text: string) => new TextEncoder().encode(text);
 
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (bytes: Uint8Array<ArrayBuffer>) => {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+
+  return `sha256:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+};
+
+const archives = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+
+/**
+ * A multi-file skill's directory as a gzipped tar, `SKILL.md` at its root;
+ * null for an unknown skill or one that is `SKILL.md` alone. Dated the epoch
+ * so every isolate builds the same bytes the index's digest names.
+ */
+export const getSkillArchive = async (name: string) => {
+  const skill = skillsByName.get(name);
+
+  if (!skill || skill.files.length === 0) {
+    return null;
+  }
+
+  const cached = archives.get(name);
+
+  if (cached) {
+    return await cached;
+  }
+
+  const entries = [{ content: skill.content, path: "SKILL.md" }, ...skill.files].map((file) => ({
+    path: file.path,
+    read: async () => await Promise.resolve(encodeText(file.content)),
+  }));
+
+  const archive = sourceArchive(entries, 0);
+  archives.set(name, archive);
+
+  return await archive;
 };
 
 let indexCache: Promise<SkillIndexEntry[]> | null = null;
 
-/** Build (and memoize) the discovery index entries with content digests. */
+/** Build (and memoize) the discovery index entries, with each artifact's digest. */
 export const getSkillIndex = async () => {
   indexCache ??= Promise.all(
-    agentSkills.map(async (skill) => ({
-      description: skill.description,
-      digest: `sha256:${await sha256Hex(skill.content)}`,
-      name: skill.name,
-      type: "skill-md" as const,
-      url: skillUrl(skill.name),
-    })),
+    agentSkills.map(async (skill) => {
+      const archive = await getSkillArchive(skill.name);
+      const base = { description: skill.description, name: skill.name };
+
+      return archive
+        ? {
+            ...base,
+            digest: await sha256(archive),
+            type: "archive" as const,
+            url: `${skillPath(skill.name)}/skill.tar.gz`,
+          }
+        : {
+            ...base,
+            digest: await sha256(encodeText(skill.content)),
+            type: "skill-md" as const,
+            url: `${skillPath(skill.name)}/SKILL.md`,
+          };
+    }),
   );
 
   return await indexCache;

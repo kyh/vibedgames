@@ -12,6 +12,7 @@
     "./email/mailer": "./src/email/mailer.ts",
     "./storage/signed-urls": "./src/storage/signed-urls.ts",
     "./generate/limits": "./src/generate/limits.ts",
+    "./games/source-archive": "./src/games/source-archive.ts",
     "./orpc": "./src/orpc.ts",
     "./playtest/decide-handler": "./src/playtest/decide-handler.ts",
     "./d1.test-utils": "./src/d1.test-utils.ts"
