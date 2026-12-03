@@ -3,9 +3,10 @@ import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
 const MCP_URL = `${siteConfig.url}/mcp`;
+
 const CHATGPT_APP_URL =
   "https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789";
-/** claude.ai's add-custom-connector dialog, prefilled. Claude asks the person to confirm the values. */
+
 const CLAUDE_ADD_CONNECTOR_URL = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Vibedgames&connectorUrl=${encodeURIComponent(MCP_URL)}`;
 
 export const installCliDoc: Doc = {
