@@ -52,6 +52,7 @@ import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhoo
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as DotwellKnownAgentSkillsSlugSKILLDotmdRouteImport } from './routes/[.]well-known.agent-skills.$slug.SKILL[.]md'
+import { Route as DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport } from './routes/[.]well-known.agent-skills.$slug.skill[.]tar[.]gz'
 
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
@@ -272,6 +273,12 @@ const DotwellKnownAgentSkillsSlugSKILLDotmdRoute =
     path: '/.well-known/agent-skills/$slug/SKILL.md',
     getParentRoute: () => rootRouteImport,
   } as any)
+const DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute =
+  DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport.update({
+    id: '/.well-known/agent-skills/$slug/skill.tar.gz',
+    path: '/.well-known/agent-skills/$slug/skill.tar.gz',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -315,6 +322,7 @@ export interface FileRoutesByFullPath {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
+  '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -358,6 +366,7 @@ export interface FileRoutesByTo {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
+  '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -404,6 +413,7 @@ export interface FileRoutesById {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
+  '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -449,6 +459,7 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/v1/$'
     | '/.well-known/agent-skills/$slug/SKILL.md'
+    | '/.well-known/agent-skills/$slug/skill.tar.gz'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -492,6 +503,7 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/v1/$'
     | '/.well-known/agent-skills/$slug/SKILL.md'
+    | '/.well-known/agent-skills/$slug/skill.tar.gz'
   id:
     | '__root__'
     | '/auth'
@@ -537,6 +549,7 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/v1/$'
     | '/.well-known/agent-skills/$slug/SKILL.md'
+    | '/.well-known/agent-skills/$slug/skill.tar.gz'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -574,6 +587,7 @@ export interface RootRouteChildren {
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   DotwellKnownAgentSkillsSlugSKILLDotmdRoute: typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
+  DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute: typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -879,6 +893,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAgentSkillsSlugSKILLDotmdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/agent-skills/$slug/skill.tar.gz': {
+      id: '/.well-known/agent-skills/$slug/skill.tar.gz'
+      path: '/.well-known/agent-skills/$slug/skill.tar.gz'
+      fullPath: '/.well-known/agent-skills/$slug/skill.tar.gz'
+      preLoaderRoute: typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -979,6 +1000,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1SplatRoute: ApiV1SplatRoute,
   DotwellKnownAgentSkillsSlugSKILLDotmdRoute:
     DotwellKnownAgentSkillsSlugSKILLDotmdRoute,
+  DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute:
+    DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -14,16 +14,19 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
 import { extract as tarExtract } from "tar";
+import { z } from "zod";
 
+import { getBaseUrl } from "./config.ts";
 import { isJsonObject, isJsonString } from "./types.ts";
 import type { JsonValue } from "./types.ts";
 
-const SKILLS_REPO = "kyh/vibedgames-plugins";
-const SKILLS_TARBALL = `https://codeload.github.com/${SKILLS_REPO}/tar.gz/refs/heads/main`;
+const INDEX_PATH = "/.well-known/agent-skills/index.json";
+const MAX_SKILL_BYTES = 16 * 1024 * 1024;
 
 /** What `vg init` installs for when no `--agent` is given. */
 export const DEFAULT_AGENTS = ["claude-code", "cursor", "codex"];
@@ -127,18 +130,77 @@ const SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/u;
 const SKIPPED_ENTRIES = new Set([".DS_Store", ".git", "__pycache__", "node_modules"]);
 
 export interface SkillsSource {
-  /** Root of the plugins checkout: holds `plugins/<plugin>/skills/<name>/SKILL.md`. */
+  /** A directory of skills: `<name>/SKILL.md` and the files beside it. */
   root: string;
-  /** Where it came from, for messages. */
+  /** Where it came from, for messages and the install manifest. */
   origin: string;
   /** Removes the download, when there was one. */
   cleanup?: () => void;
 }
 
+const indexEntry = z.object({
+  digest: z.string(),
+  name: z.string().regex(SKILL_NAME),
+  type: z.string(),
+  url: z.string(),
+});
+
+const skillIndex = z.object({ skills: z.array(z.unknown()) });
+
+const download = async (url: URL) => {
+  let res: Response;
+
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  } catch (error) {
+    throw new Error(
+      `Couldn't download ${url.href}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
+
+  if (!res.ok) {
+    throw new Error(`Couldn't download ${url.href}: HTTP ${res.status}.`);
+  }
+
+  return new Uint8Array(await res.arrayBuffer());
+};
+
+const sha256 = (bytes: Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+
+const unpackArchive = async (bytes: Uint8Array, dir: string, name: string) => {
+  const file = `${dir}.tar.gz`;
+  writeFileSync(file, bytes);
+  mkdirSync(dir, { recursive: true });
+  let total = 0;
+
+  await tarExtract({
+    cwd: dir,
+    file,
+    filter: (entryPath, entry) => {
+      const isFileOrDir = "type" in entry && (entry.type === "File" || entry.type === "Directory");
+
+      if (!isFileOrDir || path.isAbsolute(entryPath) || entryPath.split("/").includes("..")) {
+        throw new Error(`The ${name} skill's archive holds "${entryPath}", which is not allowed.`);
+      }
+
+      total += entry.size ?? 0;
+
+      if (total > MAX_SKILL_BYTES) {
+        throw new Error(`The ${name} skill's archive unpacks past ${MAX_SKILL_BYTES} bytes.`);
+      }
+
+      return true;
+    },
+    strict: true,
+  });
+  rmSync(file);
+};
+
 /**
- * Fetch the skills. `VG_SKILLS_SOURCE` may name a local checkout (or any
- * directory with the same `plugins/` layout) or another tarball URL;
- * otherwise this downloads the plugins mirror's `main` branch from GitHub.
+ * Fetch the skills from the server's Agent Skills discovery index
+ * (`/.well-known/agent-skills/index.json`), checking each artifact's digest.
+ * `VG_SKILLS_SOURCE` may name a local directory of skills, or another index URL.
  */
 export const fetchSkillsSource = async (env: NodeJS.ProcessEnv = process.env) => {
   const override = env.VG_SKILLS_SOURCE?.trim();
@@ -146,14 +208,17 @@ export const fetchSkillsSource = async (env: NodeJS.ProcessEnv = process.env) =>
   if (override !== undefined && override !== "" && !/^https?:\/\//iu.test(override)) {
     const root = path.resolve(override);
 
-    if (!existsSync(path.join(root, "plugins"))) {
-      throw new Error(`VG_SKILLS_SOURCE=${override} has no plugins/ directory.`);
+    if (!existsSync(root) || !statSync(root).isDirectory()) {
+      throw new Error(`VG_SKILLS_SOURCE=${override} is not a directory of skills.`);
     }
 
     return { origin: root, root };
   }
 
-  const url = override === undefined || override === "" ? SKILLS_TARBALL : override;
+  const indexUrl = new URL(
+    override === undefined || override === "" ? new URL(INDEX_PATH, getBaseUrl()) : override,
+  );
+
   const work = mkdtempSync(path.join(tmpdir(), "vg-skills-"));
 
   const cleanup = () => {
@@ -161,67 +226,53 @@ export const fetchSkillsSource = async (env: NodeJS.ProcessEnv = process.env) =>
   };
 
   try {
-    let res: Response;
+    const index = skillIndex.parse(parseJson(new TextDecoder().decode(await download(indexUrl))));
 
-    try {
-      res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
-    } catch (error) {
-      throw new Error(
-        `Couldn't download the skills from ${url}: ${error instanceof Error ? error.message : String(error)}`,
-        { cause: error },
-      );
-    }
+    const entries = index.skills.flatMap((raw) => {
+      const entry = indexEntry.safeParse(raw);
 
-    if (!res.ok) {
-      throw new Error(`Couldn't download the skills from ${url}: HTTP ${res.status}.`);
-    }
+      return entry.success && (entry.data.type === "skill-md" || entry.data.type === "archive")
+        ? [entry.data]
+        : [];
+    });
 
-    const tarball = path.join(work, "skills.tar.gz");
-    writeFileSync(tarball, Buffer.from(await res.arrayBuffer()));
-    const root = path.join(work, "src");
-    mkdirSync(root);
-    await tarExtract({ cwd: root, file: tarball, strip: 1 });
+    await Promise.all(
+      entries.map(async (entry) => {
+        const bytes = await download(new URL(entry.url, indexUrl));
 
-    return { cleanup, origin: url, root };
+        if (sha256(bytes) !== entry.digest) {
+          throw new Error(`The ${entry.name} skill's download does not match its digest.`);
+        }
+
+        const dir = path.join(work, entry.name);
+
+        if (entry.type === "archive") {
+          await unpackArchive(bytes, dir, entry.name);
+        } else {
+          mkdirSync(dir);
+          writeFileSync(path.join(dir, "SKILL.md"), bytes);
+        }
+      }),
+    );
+
+    return { cleanup, origin: indexUrl.href, root: work };
   } catch (error) {
     cleanup();
     throw error;
   }
 };
 
-export interface Skill {
-  name: string;
-  dir: string;
-}
-
-/** Every `plugins/<plugin>/skills/<name>` that holds a SKILL.md. */
-export const discoverSkills = (root: string) => {
-  const pluginsDir = path.join(root, "plugins");
-  const skills = new Map<string, Skill>();
-
-  for (const plugin of readdirSync(pluginsDir, { withFileTypes: true })) {
-    const skillsDir = path.join(pluginsDir, plugin.name, "skills");
-
-    if (!plugin.isDirectory() || !existsSync(skillsDir)) {
-      continue;
-    }
-
-    for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
-      const dir = path.join(skillsDir, entry.name);
-
-      if (
+/** Every `<name>/` in `root` that holds a SKILL.md. */
+export const discoverSkills = (root: string) =>
+  readdirSync(root, { withFileTypes: true })
+    .filter(
+      (entry) =>
         entry.isDirectory() &&
         SKILL_NAME.test(entry.name) &&
-        existsSync(path.join(dir, "SKILL.md")) &&
-        !skills.has(entry.name)
-      ) {
-        skills.set(entry.name, { dir, name: entry.name });
-      }
-    }
-  }
-
-  return [...skills.values()].toSorted((a, b) => a.name.localeCompare(b.name));
-};
+        existsSync(path.join(root, entry.name, "SKILL.md")),
+    )
+    .map((entry) => ({ dir: path.join(root, entry.name), name: entry.name }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
 
 export type Scope = "project" | "global";
 
@@ -427,7 +478,7 @@ export const installSkills = (source: SkillsSource, target: InstallTarget, agent
       {
         agents,
         skills: [...names],
-        source: SKILLS_REPO,
+        source: source.origin,
         updatedAt: new Date().toISOString(),
         version: 1,
       },

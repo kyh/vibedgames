@@ -94,14 +94,15 @@ bare URL, ready for `$(...)` capture, so no JSON processor is needed. The path i
 dotted, takes `images[0]` or `images.0`, and counts negative indices from the
 end; a path that doesn't resolve is an error rather than an empty line.
 
-`vg init` downloads the skills from `kyh/vibedgames-plugins` and installs one copy
+`vg init` downloads the skills from vibedgames.com's Agent Skills index
+(`/.well-known/agent-skills/index.json`, each download checked against its digest) and installs one copy
 of each in `.agents/skills/`, which Codex, Cursor and most other agents read
 directly; Claude Code (and agents with a skills dir of their own) gets a symlink
 per skill. `--agent` narrows or widens the set (`'*'` for every supported agent),
 `--global` targets your home directory instead of the project. Re-running it, or
 `vg update`, refreshes the skills and removes any dropped upstream. Nothing but
-the download leaves your machine. `VG_SKILLS_SOURCE` points it at a local checkout
-(any directory with the same `plugins/` layout) instead. `vg update` runs
+the download leaves your machine. `VG_SKILLS_SOURCE` points it at a local directory
+of skills (one `<name>/SKILL.md` per skill) or another index URL instead. `vg update` runs
 automatically once a day — turn that off with `vg config set update.auto false`.
 
 Both self-update with whichever package manager installed the CLI, detected

@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "vibedgames": {
-      "type": "http",
-      "url": "https://www.vibedgames.com/mcp"
-    }
-  }
-}

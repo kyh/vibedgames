@@ -10,8 +10,6 @@ workflows:
     '.github/workflows/deploy-games.yml':
         - 'actions/checkout@v6.1.0'
         - 'pnpm/setup@v2.1.0'
-    '.github/workflows/sync-plugins.yml':
-        - 'actions/checkout@v6.1.0'
 dependencies:
     'actions/checkout@v6.1.0':
         ref: 'v6.1.0'

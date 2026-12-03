@@ -12,6 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 
@@ -37,7 +38,7 @@ const makeSource = (names: string[]) => {
   const root = makeTmpDir(cleanups, "vg-skills-src-");
 
   for (const name of names) {
-    const dir = path.join(root, "plugins", "vibedgames", "skills", name);
+    const dir = path.join(root, name);
     mkdirSync(path.join(dir, "scripts"), { recursive: true });
     writeFileSync(path.join(dir, "SKILL.md"), `---\nname: ${name}\ndescription: test\n---\n`);
     writeFileSync(path.join(dir, "scripts", "run.mjs"), "#!/usr/bin/env node\n", { mode: 0o755 });
@@ -163,50 +164,86 @@ test("parseAgents accepts known ids and * and names the unknown ones", () => {
 
 test("discoverSkills keeps only well-named skill dirs with a SKILL.md", () => {
   const source = makeSource(["deploy"]);
-  const skills = path.join(source.root, "plugins", "vibedgames", "skills");
-  mkdirSync(path.join(skills, "no-skill-md"));
-  mkdirSync(path.join(skills, "Bad_Name"));
-  writeFileSync(path.join(skills, "Bad_Name", "SKILL.md"), "");
+  mkdirSync(path.join(source.root, "no-skill-md"));
+  mkdirSync(path.join(source.root, "Bad_Name"));
+  writeFileSync(path.join(source.root, "Bad_Name", "SKILL.md"), "");
   assert.deepEqual(
     discoverSkills(source.root).map((skill) => skill.name),
     ["deploy"],
   );
 });
 
-test("fetchSkillsSource downloads and unpacks a GitHub-shaped tarball", async () => {
+const sha256 = (bytes: Buffer) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+
+const serveIndex = async (files: Map<string, Buffer>, entries: (port: number) => unknown[]) => {
+  let index = Buffer.from("");
+
+  const port = await makeTestServer(cleanups, (req, res) => {
+    const body =
+      req.url === "/.well-known/agent-skills/index.json" ? index : files.get(req.url ?? "");
+
+    res.writeHead(body ? 200 : 404);
+    res.end(body);
+  });
+
+  index = Buffer.from(JSON.stringify({ skills: entries(port) }));
+
+  return `http://127.0.0.1:${port}/.well-known/agent-skills/index.json`;
+};
+
+test("fetchSkillsSource installs from the discovery index, archives and SKILL.md alike", async () => {
   const source = makeSource(["deploy"]);
-  const wrapper = makeTmpDir(cleanups, "vg-tar-");
-  cpSync(
-    path.join(source.root, "plugins"),
-    path.join(wrapper, "vibedgames-plugins-main", "plugins"),
-    {
-      recursive: true,
-    },
+  const tarball = path.join(makeTmpDir(cleanups, "vg-tar-"), "deploy.tar.gz");
+  await tarCreate(
+    { cwd: path.join(source.root, "deploy"), file: tarball, gzip: true, portable: true },
+    ["SKILL.md", "scripts"],
   );
-  const tarball = path.join(wrapper, "main.tar.gz");
-  await tarCreate({ cwd: wrapper, file: tarball, gzip: true, portable: true }, [
-    "vibedgames-plugins-main",
+  const archive = readFileSync(tarball);
+  const skillMd = Buffer.from("---\nname: phaser\ndescription: test\n---\n");
+
+  const files = new Map([
+    ["/.well-known/agent-skills/deploy/skill.tar.gz", archive],
+    ["/.well-known/agent-skills/phaser/SKILL.md", skillMd],
   ]);
 
-  const port = await makeTestServer(cleanups, (_req, res) => {
-    res.writeHead(200, { "content-type": "application/gzip" });
-    res.end(readFileSync(tarball));
-  });
+  const indexUrl = await serveIndex(files, () => [
+    { digest: sha256(archive), name: "deploy", type: "archive", url: "deploy/skill.tar.gz" },
+    {
+      digest: sha256(skillMd),
+      name: "phaser",
+      type: "skill-md",
+      url: "/.well-known/agent-skills/phaser/SKILL.md",
+    },
+    { digest: "sha256:0", name: "later", type: "future-type", url: "later" },
+  ]);
 
-  const fetched = await fetchSkillsSource({
-    VG_SKILLS_SOURCE: `http://127.0.0.1:${port}/x.tar.gz`,
-  });
+  const fetched = await fetchSkillsSource({ VG_SKILLS_SOURCE: indexUrl });
 
   try {
     assert.deepEqual(
       discoverSkills(fetched.root).map((skill) => skill.name),
-      ["deploy"],
+      ["deploy", "phaser"],
     );
+    assert.ok(existsSync(path.join(fetched.root, "deploy", "scripts", "run.mjs")));
+    assert.equal(fetched.origin, indexUrl);
   } finally {
     fetched.cleanup?.();
   }
 
   assert.equal(existsSync(fetched.root), false);
+});
+
+test("fetchSkillsSource refuses a download that misses its digest, and a missing index", async () => {
+  const skillMd = Buffer.from("---\nname: phaser\ndescription: test\n---\n");
+
+  const tampered = await serveIndex(new Map([["/phaser.md", skillMd]]), () => [
+    { digest: sha256(Buffer.from("other")), name: "phaser", type: "skill-md", url: "/phaser.md" },
+  ]);
+
+  await assert.rejects(
+    fetchSkillsSource({ VG_SKILLS_SOURCE: tampered }),
+    /does not match its digest/u,
+  );
 
   const missing = await makeTestServer(cleanups, (_req, res) => {
     res.writeHead(404);
@@ -214,17 +251,17 @@ test("fetchSkillsSource downloads and unpacks a GitHub-shaped tarball", async ()
   });
 
   await assert.rejects(
-    fetchSkillsSource({ VG_SKILLS_SOURCE: `http://127.0.0.1:${missing}/x.tar.gz` }),
+    fetchSkillsSource({ VG_SKILLS_SOURCE: `http://127.0.0.1:${missing}/index.json` }),
     /HTTP 404/u,
   );
 });
 
-test("fetchSkillsSource uses a local checkout from VG_SKILLS_SOURCE", async () => {
+test("fetchSkillsSource uses a local directory of skills from VG_SKILLS_SOURCE", async () => {
   const source = makeSource(["deploy"]);
   const local = await fetchSkillsSource({ VG_SKILLS_SOURCE: source.root });
   assert.equal(local.root, source.root);
   await assert.rejects(
-    fetchSkillsSource({ VG_SKILLS_SOURCE: makeTmpDir(cleanups, "vg-empty-") }),
-    /has no plugins\/ directory/u,
+    fetchSkillsSource({ VG_SKILLS_SOURCE: path.join(source.root, "nope") }),
+    /not a directory of skills/u,
   );
 });
