@@ -29,17 +29,18 @@ shipped game; the rest are the deep modules it routes into.
 ## Editing them
 
 ```sh
-pnpm dogfood        # build + npm-link the local vg CLI, sync .claude/skills/
+pnpm skills:sync    # symlink skills/* into .claude/skills/, check cross-skill references
+pnpm dogfood        # build + npm-link the local vg CLI, then skills:sync
 pnpm dogfood:reset  # undo the link
 ```
 
-`pnpm dogfood` mirrors every `skills/*` into `.claude/skills/` as a
+`pnpm skills:sync` mirrors every `skills/*` into `.claude/skills/` as a
 relative symlink (creating new ones, removing stale ones) and validates
 cross-skill references. Those symlinks are committed, so a fresh clone — or a
 remote Claude Code session — resolves the skills with no setup; only the
 `npm link` step is per-machine.
 
-Re-run `pnpm dogfood` after adding or removing a skill, then commit the
+Re-run `pnpm skills:sync` after adding or removing a skill, then commit the
 `.claude/skills/` change.
 
 ## Conventions

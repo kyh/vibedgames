@@ -164,9 +164,9 @@ For the surfaces marked No, `pnpm typecheck` and `pnpm build` are the gate; a re
 
 ## Dogfooding (build games in ./games using local CLI + skills)
 
-`pnpm dogfood` builds + npm-links the local `vg` CLI and syncs `.claude/skills/` to match `skills/*` (creates new relative symlinks, removes stale ones). Symlinks are committed, so a fresh clone gets working skills automatically — only the `npm link` step is per-machine. `pnpm dogfood:reset` undoes the link.
+`pnpm dogfood` builds + npm-links the local `vg` CLI, then runs `pnpm skills:sync`, which syncs `.claude/skills/` to match `skills/*` (creates new relative symlinks, removes stale ones) and checks cross-skill references. Symlinks are committed, so a fresh clone gets working skills automatically — only the `npm link` step is per-machine. `pnpm dogfood:reset` undoes the link.
 
-Re-run `pnpm dogfood` after adding or removing a skill, then commit the symlink change in `.claude/skills/`.
+Run `pnpm skills:sync` after adding or removing a skill, then commit the symlink change in `.claude/skills/`.
 
 ### Using a skill outside this repo
 
@@ -224,7 +224,7 @@ packages/
   evals/       # Agent evals: real Claude Code and Codex against a mock /mcp and vg (@repo/evals)
   ui/          # Shared UI components (@repo/ui)
 skills/        # The skills shipped to end users (42), one directory each
-               # skills/* symlinked into .claude/skills/ for dogfooding
+               # skills/* symlinked into .claude/skills/ by pnpm skills:sync
 .agents/skills/ # practices-* skills: which upstream practice each convention follows, with the link
 ```
 
@@ -343,8 +343,9 @@ pnpm bootstrap        # .env from .env.example, init local D1 once, db:push + db
 pnpm sign-in-code     # Print a fresh sign-in code for user@vibedgames.com (or the email given)
 pnpm admin:create     # Insert an admin user (local D1; --remote asks first)
 pnpm invite:create    # Mint credit codes (local D1; --remote asks first)
-pnpm dogfood          # Link local vg CLI + sync plugin skills into .claude/skills/
+pnpm dogfood          # Link local vg CLI + pnpm skills:sync
 pnpm dogfood:reset    # Unlink local vg CLI
+pnpm skills:sync      # Symlink skills/* into .claude/skills/ and check cross-skill references
 pnpm verify           # typecheck + lint + format + knip + test (run before every commit)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)
 pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)
@@ -355,6 +356,6 @@ pnpm eval             # With dev:web running: drive local claude + codex through
 - `apps/web` — the platform app (routes, auth, oRPC handler) · `apps/party` — multiplayer DO · `apps/games` — R2 game server · `apps/cli` — the published `vg` CLI · `apps/factory` — Node/Ink orchestrator · `apps/openai-plugin` — the ChatGPT/Codex plugin manifest and its zip script
 - `packages/contract` — the oRPC contract: inputs, outputs, OpenAPI meta · `packages/service` — its implementation: routers, auth config, credits ledger · `packages/db` — Drizzle schema (source of truth for the data model) + `seed.sql` · `packages/ui`, `packages/multiplayer`, `packages/gamepad`, `packages/playtest`, `packages/embed`, `packages/asset-tools` (the image logic behind `vg asset`) · `packages/evals` — agent evals (`pnpm eval`)
 - `games/*` — bundled example games, not platform code
-- `skills/*` — the skills shipped to end users; symlinked into `.claude/skills/` by `pnpm dogfood`
-- `.agents/skills/practices-*` — the upstream practice behind each convention, with its link; symlinked into `.claude/skills/` by hand, and left alone by `pnpm dogfood`
+- `skills/*` — the skills shipped to end users; symlinked into `.claude/skills/` by `pnpm skills:sync`
+- `.agents/skills/practices-*` — the upstream practice behind each convention, with its link; symlinked into `.claude/skills/` by hand, and left alone by `pnpm skills:sync`
 - `/llms.txt`, `/.well-known/agent-skills/index.json` — machine-readable surfaces served by the web app
