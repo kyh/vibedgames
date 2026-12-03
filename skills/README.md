@@ -9,7 +9,7 @@ serves. These are the product, not tooling for this repo:
   `vg init` installs from it into a user's project (for Claude Code, Cursor and
   Codex), and `vg update` refreshes them.
 - `pnpm plugin:openai` packs them with the OpenAI manifest in
-  [`openai-plugin/`](../openai-plugin) into the zip the ChatGPT and Codex directory takes.
+  [`apps/openai-plugin/`](../apps/openai-plugin) into the zip the ChatGPT and Codex directory takes.
 
 An agent that has them can do what a studio does — design, scaffold, generate art,
 add multiplayer, tune feel, ship.
