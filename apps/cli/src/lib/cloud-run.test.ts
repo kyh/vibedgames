@@ -23,6 +23,7 @@ test("ships every path an argument names, relative to here, and leaves the rest 
       "--columns",
       "4",
       "--input-dir=frames/",
+      `--out-dir=${path.join(dir, "shots", "new")}`,
     ]);
 
     assert.deepEqual(shipped.args, [
@@ -33,6 +34,7 @@ test("ships every path an argument names, relative to here, and leaves the rest 
       "--columns",
       "4",
       "--input-dir=frames",
+      "--out-dir=shots/new",
     ]);
     assert.deepEqual(shipped.inputs, ["frames", "ref.png"]);
   } finally {

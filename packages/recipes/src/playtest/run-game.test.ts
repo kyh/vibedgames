@@ -18,6 +18,7 @@ const page = await fetch(url).then((res) => res.text());
 mkdirSync("out", { recursive: true });
 writeFileSync("out/args.txt", args.map((arg) => (arg === url ? "<served>" : arg)).join(" "));
 writeFileSync("out/page.txt", page);
+writeFileSync("out/query.txt", new URL(url).search);
 writeFileSync("out/decide.txt", process.env.VG_PLAYTEST_DECIDE_URL ?? "");
 console.log("report");
 process.exit(Number(args.find((arg) => arg.startsWith("--exit="))?.slice(7) ?? 0));
@@ -53,6 +54,7 @@ describe("playtest-run and check recipes", () => {
 
     assert.equal(read(out, "out__args.txt"), "playtest run --url <served> --ticks 5");
     assert.equal(read(out, "out__page.txt"), "<canvas></canvas>");
+    assert.equal(read(out, "out__query.txt"), "?test=1");
     assert.equal(
       read(out, "out__decide.txt"),
       "http://decide.vibedgames.internal/api/playtest/decide",
@@ -66,6 +68,7 @@ describe("playtest-run and check recipes", () => {
           { name: "out__args.txt", path: "out/args.txt" },
           { name: "out__decide.txt", path: "out/decide.txt" },
           { name: "out__page.txt", path: "out/page.txt" },
+          { name: "out__query.txt", path: "out/query.txt" },
         ],
         passed: true,
         stderr: "",
