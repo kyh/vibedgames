@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added: aim buttons. `aim: true | { radius, deadZone }` on a fixed button turns
+  it into a drag-to-aim stick measured from where the finger landed. Read it with
+  `getAim(id)` (live) and `releasedAim(id)` (the lift frame; a dead-zone release
+  is a tap). Both adapters draw a drag ring and knob, `getButtonLayout()` reports
+  the drag, and `AimOptions` / `AimState` are exported.
+
 ## 0.1.3 — 2026-09-10
 
 - Added: `setVisible(boolean)` on both the Phaser and DOM adapters. Hides the

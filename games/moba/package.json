@@ -8,7 +8,7 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
     "preview": "vite preview",
-    "test": "node tools/sim-smoke.mts && node tools/abilities-smoke.mts && node --test tools/online.test.mts tools/presentation.test.mts",
+    "test": "node tools/sim-smoke.mts && node tools/siege-smoke.mts 3 && node tools/abilities-smoke.mts && node --test tools/online.test.mts tools/presentation.test.mts",
     "test:online": "node tools/two-client.mts",
     "typecheck": "tsc --noEmit"
   },

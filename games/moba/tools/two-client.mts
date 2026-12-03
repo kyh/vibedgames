@@ -302,17 +302,6 @@ const run = async (base: string) => {
     });
     await step("guest input crosses the wire", async () => {
       await movesOnArrow(b.page, bId, a.page);
-      await key(b.page, "keydown", "Q", 81, { shiftKey: true });
-      await key(b.page, "keyup", "Q", 81, { shiftKey: true });
-      await until(
-        async () => {
-          const q = await qOf(a.page, bId);
-
-          return (q?.rank ?? 0) > 0;
-        },
-        "guest level-up reached host",
-        10_000,
-      );
       await key(b.page, "keydown", "Q", 81);
       await key(b.page, "keyup", "Q", 81);
       await until(

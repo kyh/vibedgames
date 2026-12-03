@@ -392,25 +392,25 @@ export interface BaseSpec {
 export const BASES = {
   dire: {
     ancient: { x: 3616, y: 1536 },
-    creepSpawn: { x: 3392, y: 1536 },
+    creepSpawn: { x: 3166, y: 1500 },
     fountain: { x: 3376, y: 1700 },
     fountainRadius: 280,
-    heroSpawn: { x: 3276, y: 1536 },
+    heroSpawn: { x: 3086, y: 1536 },
     shopRadius: 420,
     team: "dire",
   },
   radiant: {
     ancient: { x: 480, y: 1536 },
-    creepSpawn: { x: 704, y: 1536 },
+    creepSpawn: { x: 930, y: 1500 },
     fountain: { x: 720, y: 1700 },
     fountainRadius: 280,
-    heroSpawn: { x: 820, y: 1536 },
+    heroSpawn: { x: 1010, y: 1536 },
     shopRadius: 420,
     team: "radiant",
   },
 } satisfies Record<Team, BaseSpec>;
 
-export type NeutralKind = "small" | "medium" | "large" | "roshan";
+export type NeutralKind = "small" | "medium" | "large" | "boss";
 
 export type NeutralCampSpec = Vec2 & { id: string; kind: NeutralKind };
 
@@ -421,7 +421,7 @@ export const NEUTRAL_CAMPS: NeutralCampSpec[] = [
   { id: "camp-rt", kind: "medium", x: 2880, y: 1056 },
   { id: "camp-rb", kind: "large", x: 2880, y: 2016 },
   { id: "camp-rc", kind: "small", x: 2592, y: 1504 },
-  { id: "roshan", kind: "roshan", x: 2048, y: 1504 },
+  { id: "grimhorn", kind: "boss", x: 2048, y: 1504 },
 ];
 
 export type TreeCluster = Vec2 & { r: number };

@@ -1,24 +1,15 @@
 import type { Game } from "phaser";
 import { Math as PhaserMath, Scene } from "phaser";
 
-import { SIM_DT, abilityRankCap } from "../data/config.ts";
+import { SIM_DT } from "../data/config.ts";
 import type { CreepKind, Team } from "../data/config.ts";
 import type { AbilityKey } from "../data/heroes.ts";
 import { NEUTRAL_CAMPS, WORLD } from "../data/map.ts";
 import type { LaneId } from "../data/map.ts";
-import { activateItem, castAbility } from "../sim/abilities.ts";
+import { castAbility } from "../sim/abilities.ts";
 import { dealDamage, updateStructureGating } from "../sim/combat.ts";
 import { recomputeHeroStats } from "../sim/herokit.ts";
-import { addStatus } from "../sim/stats.ts";
-import {
-  buyItem,
-  createWorld,
-  dashHero,
-  issueOrder,
-  spawnCreepAt,
-  spawnHero,
-  step,
-} from "../sim/world.ts";
+import { createWorld, dashHero, issueOrder, spawnCreepAt, spawnHero, step } from "../sim/world.ts";
 import type { Unit, World } from "../sim/types.ts";
 import { resetSound, resumeAudio, setMutedTransient, sfx } from "../render/audio.ts";
 import { WorldView } from "../render/view.ts";
@@ -67,13 +58,10 @@ interface SceneScript {
 }
 
 interface HeroOpts {
-  level?: number;
   bot?: boolean;
   hpFrac?: number;
   facing?: 1 | -1;
   slot?: number;
-  items?: string[];
-  xp?: number;
 }
 
 const heroAt: (
@@ -89,27 +77,12 @@ const heroAt: (
   const h = u.hero;
 
   if (h) {
-    const level = o.level ?? 16;
-    h.level = level;
-    h.xp = o.xp ?? 0;
-    h.abilityPoints = 0;
-
     for (const k of ABILITY_KEYS) {
-      h.abilities[k].rank = abilityRankCap(k, level);
+      h.abilities[k].rank = k === "R" ? 3 : 4;
     }
 
-    if (o.items && o.items.length > 0) {
-      h.gold = 20_000;
-
-      for (const id of o.items) {
-        buyItem(w, u, id);
-      }
-    }
-
-    h.gold = 0;
     recomputeHeroStats(u);
     u.hp = u.maxHp;
-    u.mp = u.maxMp;
 
     if (o.hpFrac !== undefined) {
       u.hp = Math.max(1, u.maxHp * o.hpFrac);
@@ -201,7 +174,6 @@ const forceCast = (
     return;
   }
 
-  u.mp = u.maxMp;
   h.abilities[key].readyAt = 0;
   castAbility(w, u, { key, point: aim.point, targetId: aim.targetId });
 };
@@ -274,13 +246,12 @@ const buildConfig = (stage: TrailerStage) => {
 
     scene(stage, "cold-open-skirmish", 3400, (s) => {
       const w = s.installWorld(11);
-      const dusk = heroAt(w, "duskblade", "radiant", "co-dusk", 1660, 640, { level: 9 });
-      const storm = heroAt(w, "stormcaller", "radiant", "co-storm", 1560, 570, { level: 9 });
-      const iron = heroAt(w, "ironvow", "dire", "co-iron", 1830, 620, { hpFrac: 0.4, level: 9 });
+      const dusk = heroAt(w, "duskblade", "radiant", "co-dusk", 1660, 640);
+      const storm = heroAt(w, "stormcaller", "radiant", "co-storm", 1560, 570);
+      const iron = heroAt(w, "ironvow", "dire", "co-iron", 1830, 620, { hpFrac: 0.4 });
 
       const ember = heroAt(w, "emberhex", "dire", "co-ember", 1930, 545, {
         hpFrac: 0.85,
-        level: 9,
       });
 
       creepPack(
@@ -372,19 +343,14 @@ const buildConfig = (stage: TrailerStage) => {
     scene(stage, "the-run", 1600, (s) => {
       const w = s.installWorld(45);
 
-      const storm = heroAt(w, "stormcaller", "radiant", "run", 2700, 2496, {
-        items: ["boots", "scepter"],
-        level: 10,
-      });
+      const storm = heroAt(w, "stormcaller", "radiant", "run", 2700, 2496);
 
       const hunter = heroAt(w, "duskblade", "dire", "run-d1", 2905, 2452, {
         facing: -1,
-        level: 12,
       });
 
       const caster = heroAt(w, "emberhex", "dire", "run-d2", 2950, 2548, {
         facing: -1,
-        level: 12,
       });
 
       creepPack(
@@ -436,7 +402,7 @@ const buildConfig = (stage: TrailerStage) => {
           {
             at: 950,
             fn: () => {
-              activateItem(w, storm, "scepter", { x: storm.x - 620, y: storm.y + 10 });
+              dashHero(w, storm, -1, 0.02);
               s.followUnit(storm.id, 6);
             },
           },
@@ -465,12 +431,11 @@ const buildConfig = (stage: TrailerStage) => {
         40,
       );
 
-      const storm = heroAt(w, "stormcaller", "radiant", "lane", 2120, 632, { level: 5, xp: 2390 });
+      const storm = heroAt(w, "stormcaller", "radiant", "lane", 2120, 632);
 
       const foe = heroAt(w, "duskblade", "dire", "lane-foe", 2440, 618, {
         facing: -1,
         hpFrac: 0.75,
-        level: 5,
       });
 
       issueOrder(w, storm, { to: { x: 2270, y: 600 }, type: "attackMove" });
@@ -559,7 +524,6 @@ const buildConfig = (stage: TrailerStage) => {
       const vic = heroAt(w, "stormcaller", "dire", "r3v", 1852, 1534, {
         facing: -1,
         hpFrac: 0.3,
-        level: 9,
       });
 
       for (const c of creepPack(w, "dire", "top", ["melee", "ranged"], 1900, 1536, 44)) {
@@ -592,7 +556,7 @@ const buildConfig = (stage: TrailerStage) => {
     scene(stage, "signature-solo", 2000, (s) => {
       const w = s.installWorld(13);
       openCamp(w, "camp-lb");
-      const solo = heroAt(w, "boomtinker", "radiant", "solo", 1190, 2075, { level: 6 });
+      const solo = heroAt(w, "boomtinker", "radiant", "solo", 1190, 2075);
       s.pump(0.4);
       const gnoll = campUnits(w, "camp-lb").find((u) => u.maxHp >= 700);
 
@@ -704,7 +668,7 @@ const buildConfig = (stage: TrailerStage) => {
     scene(stage, "elevation-ambush", 2200, (s) => {
       const w = s.installWorld(32);
       const dusk = heroAt(w, "duskblade", "radiant", "amb", 1300, 1200);
-      const vic = heroAt(w, "emberhex", "dire", "ambv", 1580, 1440, { hpFrac: 0.5, level: 9 });
+      const vic = heroAt(w, "emberhex", "dire", "ambv", 1580, 1440, { hpFrac: 0.5 });
       creepPack(w, "dire", "top", ["melee", "melee"], 1520, 1512, 50);
       creepPack(w, "radiant", "top", ["melee", "melee"], 1636, 1540, 50);
       issueOrder(w, dusk, { to: { x: 1448, y: 1290 }, type: "move" });
@@ -810,14 +774,14 @@ const buildConfig = (stage: TrailerStage) => {
       };
     }),
 
-    scene(stage, "roshan", 2650, (s) => {
+    scene(stage, "grimhorn", 2650, (s) => {
       const w = s.installWorld(41);
       const iron = heroAt(w, "ironvow", "radiant", "ro-iron", 1958, 1504, { hpFrac: 0.45 });
       const storm = heroAt(w, "stormcaller", "radiant", "ro-storm", 1862, 1430);
       const brew = heroAt(w, "brewkeeper", "radiant", "ro-brew", 1848, 1582);
-      openCamp(w, "roshan");
+      openCamp(w, "grimhorn");
       s.pump(0.1);
-      const [boss] = campUnits(w, "roshan");
+      const [boss] = campUnits(w, "grimhorn");
 
       if (boss) {
         for (const u of [iron, storm, brew]) {
@@ -913,7 +877,6 @@ const buildConfig = (stage: TrailerStage) => {
       heroAt(w, "boomtinker", "dire", "tf-boom", 2106, 1596, { bot: true, slot: 2 });
       creepPack(w, "radiant", "top", ["melee", "melee", "melee", "melee"], 2008, 1500, 46);
       creepPack(w, "dire", "top", ["melee", "melee", "melee", "melee"], 2064, 1500, 46);
-      addStatus(iron, { kind: "aegis", until: w.now + 300_000 });
       s.worldView.playerHeroId = iron.id;
       s.pump(0.55);
       s.cut(2030, 1495, s.zb(1.55));
@@ -997,7 +960,6 @@ const buildConfig = (stage: TrailerStage) => {
             }
 
             u.hero.botRetreating = false;
-            u.mp = u.maxMp;
 
             if (u.order.type === "fountain") {
               let foe: Unit | undefined;
@@ -1089,7 +1051,6 @@ const buildConfig = (stage: TrailerStage) => {
       const mark = heroAt(w, "duskblade", "dire", "ult-mark", 2536, 1442, {
         facing: -1,
         hpFrac: 0.5,
-        level: 12,
       });
 
       const packDire = creepPack(

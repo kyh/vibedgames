@@ -211,9 +211,9 @@ export class NavGrid {
     }
 
     const minC = Math.max(0, Math.floor(b.x / this.cell));
-    const maxC = Math.min(this.cols - 1, Math.floor((b.x + b.w) / this.cell));
+    const maxC = Math.min(this.cols - 1, Math.ceil((b.x + b.w) / this.cell) - 1);
     const minR = Math.max(0, Math.floor(b.y / this.cell));
-    const maxR = Math.min(this.rows - 1, Math.floor((b.y + b.h) / this.cell));
+    const maxR = Math.min(this.rows - 1, Math.ceil((b.y + b.h) / this.cell) - 1);
 
     for (let r = minR; r <= maxR; r += 1) {
       for (let c = minC; c <= maxC; c += 1) {

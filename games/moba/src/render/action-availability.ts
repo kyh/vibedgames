@@ -1,4 +1,4 @@
-import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import { HERO_BY_ID } from "../data/heroes.ts";
 import type { AbilityKey } from "../data/heroes.ts";
 import { disabled, silenced } from "../sim/stats.ts";
 import type { Unit } from "../sim/types.ts";
@@ -10,8 +10,7 @@ export type UnavailableReason =
   | "silenced"
   | "unlearned"
   | "passive"
-  | "cooldown"
-  | "mana";
+  | "cooldown";
 
 type Action = { kind: "dash" } | { kind: "ability"; key: AbilityKey };
 
@@ -62,10 +61,6 @@ export const actionAvailability: (u: Unit, now: number, action: Action) => Avail
 
   if (now < slot.readyAt) {
     return { kind: "blocked", reason: "cooldown" };
-  }
-
-  if (u.mp < valAt(def.manaCost, slot.rank)) {
-    return { kind: "blocked", reason: "mana" };
   }
 
   return { kind: "available" };

@@ -2,13 +2,14 @@ import { enemyOf } from "../data/config.ts";
 import type { Team } from "../data/config.ts";
 import { HERO_BY_ID } from "../data/heroes.ts";
 import type { AbilityKey } from "../data/heroes.ts";
-import { ITEMS } from "../data/items.ts";
 import { BASES, TOWERS, lanePath } from "../data/map.ts";
 import type { LaneId } from "../data/map.ts";
-import { autoLevel, castAbility } from "./abilities.ts";
+import { castAbility } from "./abilities.ts";
 import { dist } from "./math.ts";
 import type { Vec2 } from "./math.ts";
-import { buyItem, issueOrder } from "./orders.ts";
+import { issueOrder } from "./orders.ts";
+import { buyUpgrade, upgradeCost } from "./siege.ts";
+import type { UpgradeId } from "../data/siege.ts";
 import type { Unit, World } from "./types.ts";
 
 const DECISION_MS = 350;
@@ -18,14 +19,85 @@ const SAFE_HP = 0.65;
 const ENGAGE_RANGE = 760;
 const PUSH_LOOK = 560;
 
-const BUY_PRIORITY = new Map<string, string[]>([
-  ["ironvow", ["ringmail", "bulwark", "aegis", "sash", "boots", "whetstone"]],
-  ["duskblade", ["whetstone", "boots", "fang", "quiver", "scepter", "sash"]],
-  ["stormcaller", ["whetstone", "quiver", "boots", "fang", "scepter", "sash"]],
-  ["emberhex", ["tome", "boots", "scepter", "aegis", "bulwark"]],
-  ["boomtinker", ["whetstone", "boots", "quiver", "scepter", "bulwark"]],
-  ["brewkeeper", ["boots", "ringmail", "tome", "aegis", "bulwark"]],
+const ARMORY_PRIORITY = new Map<string, UpgradeId[]>([
+  ["ironvow", ["vitality", "bulwark", "arcana", "firepower", "boots"]],
+  ["duskblade", ["firepower", "boots", "arcana", "vitality", "bulwark"]],
+  ["stormcaller", ["firepower", "boots", "vitality", "arcana", "bulwark"]],
+  ["emberhex", ["arcana", "firepower", "vitality", "boots", "bulwark"]],
+  ["boomtinker", ["firepower", "arcana", "vitality", "boots", "bulwark"]],
+  ["brewkeeper", ["vitality", "arcana", "bulwark", "boots", "firepower"]],
 ]);
+
+const tryArmory = (w: World, u: Unit) => {
+  const h = u.hero;
+
+  if (!h) {
+    return;
+  }
+
+  const prio = ARMORY_PRIORITY.get(h.defId) ?? ARMORY_PRIORITY.get("ironvow") ?? [];
+
+  for (let guard = 0; guard < 24; guard += 1) {
+    const cap = prio.some((id) => h.upgrades[id] < 3) ? 3 : 5;
+    const want = prio.find((id) => h.upgrades[id] < cap && upgradeCost(u, id) !== null);
+
+    if (want === undefined || !buyUpgrade(w, u, want)) {
+      return;
+    }
+  }
+};
+
+const nearestCrystal = (w: World, u: Unit, range: number) => {
+  let best: Unit | null = null;
+  let bd = range * range;
+
+  for (const c of w.units.values()) {
+    if (c.creep?.crystal === undefined || !c.alive) {
+      continue;
+    }
+
+    const d = (c.x - u.x) ** 2 + (c.y - u.y) ** 2;
+
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+
+  return best;
+};
+
+const siegeBoss = (w: World) => {
+  for (const u of w.units.values()) {
+    if (u.boss?.kind === "grimhorn" && u.alive) {
+      return u;
+    }
+  }
+
+  return null;
+};
+
+const bossCall = (w: World, u: Unit) => {
+  const boss = siegeBoss(w);
+
+  if (!boss || w.gameTime < 180) {
+    return null;
+  }
+
+  if (dist(u, boss) < 700) {
+    return boss;
+  }
+
+  let ready = 0;
+
+  for (const e of w.units.values()) {
+    if (e.kind === "hero" && e.alive && e.team === u.team && e.hp / e.maxHp > 0.6) {
+      ready += 1;
+    }
+  }
+
+  return ready >= 3 ? boss : null;
+};
 
 const leadTarget = (u: Unit, t: Unit) => {
   const lead = 0.18;
@@ -359,18 +431,66 @@ const countEnemies = (w: World, u: Unit, r: number) => {
   return n;
 };
 
-const tryShop = (w: World, u: Unit) => {
-  if (!u.hero) {
-    return;
+const retreatHome = (w: World, u: Unit) => {
+  const home = BASES[u.team];
+  castKit(w, u, null);
+
+  if (dist(u, home.fountain) > home.fountainRadius * 0.6) {
+    issueOrder(w, u, { type: "fountain" });
+  } else {
+    issueOrder(w, u, { type: "hold" });
+  }
+};
+
+const takeBoss = (w: World, u: Unit, hpPct: number) => {
+  const boss = hpPct > 0.55 ? bossCall(w, u) : null;
+
+  if (!boss) {
+    return false;
   }
 
-  const prio = BUY_PRIORITY.get(u.hero.defId) ?? ITEMS.map((i) => i.id);
+  issueOrder(w, u, { targetId: boss.id, type: "attackUnit" });
+  castKit(w, u, boss);
 
-  for (const id of prio) {
-    if (buyItem(w, u, id)) {
-      return;
+  return true;
+};
+
+const shootCrystal = (w: World, u: Unit, enemyHero: Unit | null) => {
+  const crystal = enemyHero ? null : nearestCrystal(w, u, 700);
+
+  if (!crystal) {
+    return false;
+  }
+
+  issueOrder(w, u, { targetId: crystal.id, type: "attackUnit" });
+
+  return true;
+};
+
+const engageRange = (w: World) => (w.gameTime < 40 ? 220 : ENGAGE_RANGE);
+
+const underEnemyTower = (w: World, u: Unit, p: Vec2) => {
+  for (const s of w.units.values()) {
+    if (
+      s.kind === "structure" &&
+      s.alive &&
+      s.team !== u.team &&
+      s.attackRange > 0 &&
+      dist(s, p) <= s.attackRange + s.radius + u.radius + 40
+    ) {
+      return true;
     }
   }
+
+  return false;
+};
+
+const worthEngaging = (w: World, u: Unit, foe: Unit, allies: number, enemies: number) => {
+  const myAdv = u.hp / u.maxHp + allies * 0.25 >= foe.hp / foe.maxHp + enemies * 0.25;
+  const closeEnough = dist(u, foe) < 520;
+  const dive = underEnemyTower(w, u, foe) && foe.hp / foe.maxHp > 0.25;
+
+  return (myAdv || closeEnough) && !dive;
 };
 
 const decide = (w: World, u: Unit) => {
@@ -385,10 +505,10 @@ const decide = (w: World, u: Unit) => {
   const home = BASES[u.team];
 
   if (dist(u, home.fountain) < home.shopRadius) {
-    tryShop(w, u);
+    tryArmory(w, u);
   }
 
-  if (w.gameTime > 360 || h.level >= 6) {
+  if (w.gameTime > 360) {
     const focus = focusLane(w, u.team);
 
     if (focus) {
@@ -403,33 +523,24 @@ const decide = (w: World, u: Unit) => {
   }
 
   if (h.botRetreating) {
-    castKit(w, u, null);
-
-    if (dist(u, home.fountain) > home.fountainRadius * 0.6) {
-      issueOrder(w, u, { type: "fountain" });
-    } else {
-      issueOrder(w, u, { type: "hold" });
-    }
+    retreatHome(w, u);
 
     return;
   }
 
-  const enemyHero = nearestEnemyHero(w, u, ENGAGE_RANGE);
+  const enemyHero = nearestEnemyHero(w, u, engageRange(w));
   const allyCount = countAllies(w, u, 600);
   const enemyCount = countEnemies(w, u, 600);
 
-  if (enemyHero) {
-    const myAdv =
-      u.hp / u.maxHp + allyCount * 0.25 >= enemyHero.hp / enemyHero.maxHp + enemyCount * 0.25;
+  if (enemyHero && worthEngaging(w, u, enemyHero, allyCount, enemyCount)) {
+    issueOrder(w, u, { targetId: enemyHero.id, type: "attackUnit" });
+    castKit(w, u, enemyHero);
 
-    const closeEnough = dist(u, enemyHero) < 520;
+    return;
+  }
 
-    if (myAdv || closeEnough) {
-      issueOrder(w, u, { targetId: enemyHero.id, type: "attackUnit" });
-      castKit(w, u, enemyHero);
-
-      return;
-    }
+  if (takeBoss(w, u, hpPct)) {
+    return;
   }
 
   const obj = laneObjective(w, u, h.botLane);
@@ -440,6 +551,10 @@ const decide = (w: World, u: Unit) => {
     issueOrder(w, u, { targetId: creep.id, type: "attackUnit" });
     castKit(w, u, creep);
 
+    return;
+  }
+
+  if (shootCrystal(w, u, enemyHero)) {
     return;
   }
 
@@ -469,10 +584,6 @@ export const tickBots = (w: World, _dt: number) => {
 
     if (!u.alive) {
       continue;
-    }
-
-    if (u.hero.abilityPoints > 0) {
-      autoLevel(w, u);
     }
 
     if (w.now < u.hero.botNextDecisionAt) {

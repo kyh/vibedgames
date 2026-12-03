@@ -98,7 +98,6 @@ const check = (name: string, cond: boolean, extra = "") => {
   }
 
   stormHero.abilities.W.rank = 1;
-  storm.mp = storm.maxMp;
   const baseAS = effectiveAttackSpeed(storm);
   const casted = castAbility(w, storm, { key: "W", targetId: marked.id });
   check("Hunter's Mark cast succeeds", casted);
@@ -128,7 +127,6 @@ const check = (name: string, cond: boolean, extra = "") => {
   );
   const creep = spawnCreepAt(w, "dire", "top", "melee", storm.x + 60, storm.y);
   stormHero.abilities.W.readyAt = 0;
-  storm.mp = storm.maxMp;
   check(
     "Hunter's Mark refuses a creep target",
     !castAbility(w, storm, { key: "W", targetId: creep.id }),
@@ -145,7 +143,6 @@ const check = (name: string, cond: boolean, extra = "") => {
   }
 
   brewHero.abilities.R.rank = 1;
-  brew.mp = brew.maxMp;
   const cast = castAbility(w, brew, { key: "R", point: { x: brew.x, y: brew.y } });
   check("Last Call channel cast", cast, `channel=${!!brewHero.channel}`);
 
@@ -179,14 +176,12 @@ const check = (name: string, cond: boolean, extra = "") => {
   }
 
   emberHero.abilities.E.rank = 1;
-  ember.mp = ember.maxMp;
   castAbility(w, ember, { key: "E", point: { x: ember.x, y: ember.y } });
 
   const after1 = w.groundEffects.filter(
     (g) => g.ownerId === ember.id && g.followOwner === true,
   ).length;
 
-  ember.mp = ember.maxMp;
   emberHero.abilities.E.readyAt = 0;
   castAbility(w, ember, { key: "E", point: { x: ember.x, y: ember.y } });
 
@@ -196,22 +191,6 @@ const check = (name: string, cond: boolean, extra = "") => {
 
   check("Flashfire aura present after first cast", after1 === 1, `after1=${after1}`);
   check("recast replaces rather than stacking the aura", after2 === 1, `after2=${after2}`);
-}
-
-{
-  const w = createWorld(7);
-
-  const bots = [
-    spawnHero(w, "ironvow", "radiant", "botR0", true, 0),
-    spawnHero(w, "stormcaller", "dire", "botD0", true, 0),
-  ];
-
-  for (let i = 0; i < 300 * 30; i += 1) {
-    step(w, SIM_DT);
-  }
-
-  const totalItems = bots.reduce((n, b) => n + (w.units.get(b.id)?.hero?.items.length ?? 0), 0);
-  check("bots purchased items via buyItem", totalItems > 0, `total=${totalItems}`);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

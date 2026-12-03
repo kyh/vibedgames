@@ -21,7 +21,7 @@ const UNIT_SUBJECTS: Subject[] = [
   { animBase: "u-barrel-blue", name: "Barrel", scale: 0.55, tex: "u-barrel-blue" },
   { animBase: "e-skull", name: "Skull (neutral)", scale: 0.46, tex: "e-skull-idle" },
   { animBase: "e-gnoll", name: "Gnoll (neutral)", scale: 0.46, tex: "e-gnoll-idle" },
-  { animBase: "e-minotaur", name: "Minotaur (Roshan)", scale: 0.28, tex: "e-minotaur-idle" },
+  { animBase: "e-minotaur", name: "Minotaur (Grimhorn)", scale: 0.28, tex: "e-minotaur-idle" },
 ];
 
 const UNIT_ANIMS = ["idle", "walk", "attack", "death"] as const;
