@@ -134,7 +134,7 @@ If on `main`, this triggers the GitHub Actions deploy — fine, since releases a
 
 The directory takes a zip of `apps/openai-plugin/` (manifest + assets) with every skill in `skills/`. No API: the person uploads it.
 
-1. Bump `version` in `apps/openai-plugin/plugin.json` (minor for new or removed skills, patch for edits). The directory refuses a version it already has.
+1. Bump `version` in `apps/openai-plugin/plugin.json` (minor for new or removed skills, patch for edits). The directory refuses a version it already has. The floor is the dashboard's published version (platform.openai.com → Plugins), not the local file: it has run ahead of the repo before.
 2. Rewrite `extensions["com.openai"].publication.release_notes`: one or two sentences, from `git log` on `skills` and `apps/openai-plugin` since the last `openai-plugin@` tag. Plain product language; no "fal" (see AGENTS.md: end-user surfaces never name it).
 3. Check `review.test_cases` still name live tools: every `tools_triggered` must appear in `apps/web/src/lib/mcp-tools.ts`. A renamed tool fails review.
 4. `pnpm plugin:openai` → `vibedgames-<version>.zip` at the repo root (gitignored). Confirm `unzip -l` shows `plugin.json` at the root and `skills/*/SKILL.md`, and nothing but Markdown, text, JSON, YAML and raster images (the directory rejects scripts).
