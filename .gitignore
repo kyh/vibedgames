@@ -67,3 +67,6 @@ games/*/capacitor.config.json
 # are review material, never repo or deploy content.
 games/*/refs/*.png
 games/*/captures/
+
+# pnpm plugin:openai output
+/vibedgames-*.zip
