@@ -47,6 +47,7 @@ apps/
   games/         Cloudflare Worker — serves deployed games
   cli/           CLI tool (vg) — login, deploy, generate assets, manage games
   factory/       Autonomous agent that builds a game and runs it like a studio
+  openai-plugin/ ChatGPT/Codex plugin manifest (pnpm plugin:openai packs it with skills/)
 games/           Example games, all deployed and playable
 packages/
   contract/      oRPC contract shared by the web app and the CLI
@@ -59,7 +60,6 @@ packages/
   asset-tools/   Image + sprite-sheet logic bundled into the skills' scripts
   ui/            Shared UI components (Base UI + Tailwind)
 skills/          the game-building skills (served by /mcp and vg init)
-openai-plugin/   the ChatGPT/Codex plugin manifest (pnpm plugin:openai packs it with skills/)
 ```
 
 Every app and package but `asset-tools` has its own README. Start with [`games/`](./games) for the

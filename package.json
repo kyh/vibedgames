@@ -46,7 +46,7 @@
     "test": "turbo run test",
     "format": "oxfmt --check",
     "lint:fix": "oxlint --fix",
-    "plugin:openai": "node scripts/pack-openai-plugin.ts",
+    "plugin:openai": "pnpm -F @repo/openai-plugin zip",
     "knip": "knip",
     "format:fix": "oxfmt --write",
     "verify": "pnpm typecheck && pnpm lint && pnpm format && pnpm knip && pnpm test"
