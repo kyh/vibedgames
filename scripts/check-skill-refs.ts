@@ -69,21 +69,13 @@ const skillPathIssues = (root: string, skills: Set<string>, file: string, text: 
 };
 
 export const checkSkillRefs = (root: string = DEFAULT_ROOT) => {
-  const plugins = path.join(root, "plugins");
+  const skillsRoot = path.join(root, "skills");
 
-  const skills = new Set<string>();
-
-  for (const plugin of readdirSync(plugins)) {
-    const skillsRoot = path.join(plugins, plugin, "skills");
-
-    if (!existsSync(skillsRoot)) {
-      continue;
-    }
-
-    for (const skill of readdirSync(skillsRoot)) {
-      skills.add(skill);
-    }
-  }
+  const skills = new Set(
+    readdirSync(skillsRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name),
+  );
 
   const mdFiles: string[] = [];
 
@@ -99,15 +91,7 @@ export const checkSkillRefs = (root: string = DEFAULT_ROOT) => {
     }
   };
 
-  for (const plugin of readdirSync(plugins)) {
-    const skillsRoot = path.join(plugins, plugin, "skills");
-
-    if (!existsSync(skillsRoot)) {
-      continue;
-    }
-
-    walk(skillsRoot);
-  }
+  walk(skillsRoot);
 
   const issues: SkillRefIssue[] = [];
 

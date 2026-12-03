@@ -58,11 +58,12 @@ packages/
   embed/         postMessage bridge between an embedded game and its wrapper
   asset-tools/   Image + sprite-sheet logic bundled into the skills' scripts
   ui/            Shared UI components (Base UI + Tailwind)
-plugins/         the game-building skills (served by /mcp and vg init) + OpenAI plugin manifest
+skills/          the game-building skills (served by /mcp and vg init)
+openai-plugin/   the ChatGPT/Codex plugin manifest (pnpm plugin:openai packs it with skills/)
 ```
 
 Every app and package but `asset-tools` has its own README. Start with [`games/`](./games) for the
-example games, [`plugins/`](./plugins) for the skills, and
+example games, [`skills/`](./skills) for the skills, and
 [`apps/factory/`](./apps/factory) is an autonomous game factory build loop.
 
 ## Local development

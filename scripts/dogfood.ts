@@ -12,7 +12,7 @@ import path from "node:path";
 import { checkSkillRefs, reportSkillRefs } from "./check-skill-refs.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const PLUGINS = path.join(ROOT, "plugins");
+const SKILLS = path.join(ROOT, "skills");
 const SKILLS_DIR = path.join(ROOT, ".claude/skills");
 
 const run = (cmd: string, args: string[], cwd = ROOT) => {
@@ -31,21 +31,15 @@ console.log("→ linking vg globally (points at apps/cli/dist)");
 
 run("npm", ["link"], path.join(ROOT, "apps/cli"));
 
-console.log("→ syncing .claude/skills/ with plugins/");
+console.log("→ syncing .claude/skills/ with skills/");
 
 mkdirSync(SKILLS_DIR, { recursive: true });
 
 const expected = new Map<string, string>();
 
-for (const plugin of readdirSync(PLUGINS)) {
-  const skillsRoot = path.join(PLUGINS, plugin, "skills");
-
-  if (!existsSync(skillsRoot)) {
-    continue;
-  }
-
-  for (const skill of readdirSync(skillsRoot)) {
-    expected.set(skill, path.join(skillsRoot, skill));
+for (const entry of readdirSync(SKILLS, { withFileTypes: true })) {
+  if (entry.isDirectory()) {
+    expected.set(entry.name, path.join(SKILLS, entry.name));
   }
 }
 
@@ -58,9 +52,9 @@ for (const name of readdirSync(SKILLS_DIR)) {
 
   const target = readlinkSync(entry);
   const absTarget = path.resolve(SKILLS_DIR, target);
-  const intoPlugins = absTarget.startsWith(`${PLUGINS}/`);
+  const managed = absTarget.startsWith(`${SKILLS}/`) || !existsSync(entry);
 
-  if (!intoPlugins) {
+  if (!managed) {
     continue;
   }
 
@@ -116,6 +110,4 @@ console.log(`  skills symlinked → ${linked} into .claude/skills/`);
 
 console.log();
 
-console.log(
-  "Edits to plugins/*/skills/* and apps/cli/src/* are live (rebuild CLI with 'pnpm dev:cli').",
-);
+console.log("Edits to skills/* and apps/cli/src/* are live (rebuild CLI with 'pnpm dev:cli').");

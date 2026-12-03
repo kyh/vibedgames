@@ -123,7 +123,7 @@ tools call — the server holds the provider API key, so generation works for an
 
 Run `vg init` in your project to install the full set of game-building skills
 (design, Phaser, Three.js, asset generation, multiplayer, deploy — see
-[`plugins/`](../../plugins)). The agent picks them up on its next session.
+[`skills/`](../../skills)). The agent picks them up on its next session.
 
 ## How deploy works
 
