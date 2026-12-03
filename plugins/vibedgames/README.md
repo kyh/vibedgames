@@ -6,16 +6,9 @@ audio, add multiplayer, tune feel, and ship browser games with the `vg` CLI.
 ```sh
 claude plugin marketplace add kyh/vibedgames-plugins
 claude plugin install vibedgames@vibedgames
-claude plugin install vibedgames-assets@vibedgames
-claude plugin install vibedgames-3d@vibedgames
 ```
 
-Three plugins, one studio: this one builds, designs and ships;
-[`vibedgames-assets`](../vibedgames-assets) makes the art, audio and video;
-[`vibedgames-3d`](../vibedgames-3d) covers Three.js. Skills call on each other
-by name, so install all three.
-
-This plugin connects the vibedgames MCP server
+The plugin bundles the skills and connects the vibedgames MCP server
 (`https://www.vibedgames.com/mcp`), which signs in with OAuth on first use. Skills
 that run commands use the `vg` CLI when a shell is available
 (`npx -y vibedgames@latest` when it isn't installed). Without a shell, the MCP
@@ -23,11 +16,10 @@ tools cover the commands that reach vibedgames (`deploy`, `generate`, …);
 local ones like `vg new` and `vg playtest` still need a shell. The `vg-setup`
 skill covers all of this and signing in. The OpenAI (ChatGPT and Codex) manifest,
 `plugin.json` with `mcp.json` and `assets/`, lives beside this README in
-kyh/vibedgames, is left out of the Claude marketplace mirror, and ships all three
-plugins' skills in one zip.
+kyh/vibedgames and is left out of the Claude marketplace mirror.
 
 Start with the `game-playbook` skill, which takes a one-line idea to a shipped
-game and routes into the rest. Skill list:
+game and routes into the other 34. Skill list:
 [`plugins/README.md`](../README.md).
 
 ## Data and network use

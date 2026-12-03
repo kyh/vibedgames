@@ -8,17 +8,7 @@
     {
       "name": "vibedgames",
       "source": "./plugins/vibedgames",
-      "description": "Seed your coding agent with a game studio: design, scaffold, add multiplayer, tune feel, playtest and ship browser games with the vg CLI. Pairs with vibedgames-assets and vibedgames-3d."
-    },
-    {
-      "name": "vibedgames-assets",
-      "source": "./plugins/vibedgames-assets",
-      "description": "Game art, audio and video for your coding agent: pixel art, sprite sheets, characters, music, sound, voice and trailers, generated with the vg CLI."
-    },
-    {
-      "name": "vibedgames-3d",
-      "source": "./plugins/vibedgames-3d",
-      "description": "3D browser games for your coding agent: Three.js scenes, action combat, rigged props from a reference image, generated 3D characters and iOS builds."
+      "description": "Seed your coding agent with a game studio: design, scaffold, generate art and audio, add multiplayer, tune feel, and ship browser games with the vg CLI."
     }
   ]
 }
