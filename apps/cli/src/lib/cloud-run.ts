@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -28,9 +28,21 @@ const ranResult = z.object({
   stdout: z.string().default(""),
 });
 
+const withoutSymlinks = (value: string) => {
+  const missing: string[] = [];
+  let existing = path.resolve(value);
+
+  while (!existsSync(existing) && path.dirname(existing) !== existing) {
+    missing.unshift(path.basename(existing));
+    existing = path.dirname(existing);
+  }
+
+  return path.join(realpathSync(existing), ...missing);
+};
+
 /** A path as the run folder names it: relative to here, and inside it. */
 export const relativeHere = (value: string) => {
-  const rel = path.relative(process.cwd(), path.resolve(value));
+  const rel = path.relative(withoutSymlinks(process.cwd()), withoutSymlinks(value));
 
   if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) {
     return die(
@@ -46,8 +58,12 @@ export const shipPaths = (args: readonly string[]) => {
   const inputs = new Set<string>();
 
   const rewrite = (value: string) => {
-    if (value === "" || value.startsWith("-") || !existsSync(value)) {
+    if (value === "" || value.startsWith("-")) {
       return value;
+    }
+
+    if (!existsSync(value)) {
+      return path.isAbsolute(value) ? relativeHere(value) : value;
     }
 
     const rel = relativeHere(value);

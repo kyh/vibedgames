@@ -13,6 +13,13 @@ type GameParams = Pick<RecipeInput<"playtest-run">, "args" | "site">;
 
 const TARGET_FLAG = /^--(?:url|game)(?:=|$)/u;
 
+const withPlaytestHooks = (served: string) => {
+  const url = new URL(served);
+  url.searchParams.set("test", "1");
+
+  return url.href;
+};
+
 const siteOf = (dir: string, site: string) => {
   const root = site === "." ? dir : insideDir(dir, site);
 
@@ -41,7 +48,7 @@ const runGame = async (
   await unpackArchive(ctx, one(ctx.files, "archive_url"), dir);
   const site = await serveDir(siteOf(dir, ctx.params.site));
   const before = snapshotFiles(dir);
-  const argv = [...command(site.url), ...ctx.params.args];
+  const argv = [...command(withPlaytestHooks(site.url)), ...ctx.params.args];
 
   const env = {
     VG_AGENT_BROWSER_BIN: ctx.tools.agentBrowser,
