@@ -34,7 +34,7 @@ export const startD1 = async () => {
     script: "export default { fetch: () => new Response(null, { status: 404 }) };",
   });
 
-  const d1 = await miniflare.getD1Database("DB");
+  const { DB: d1 } = await miniflare.getBindings<{ DB: D1Database }>();
 
   await d1.batch(schemaStatements().map((statement) => d1.prepare(statement)));
 
@@ -42,7 +42,6 @@ export const startD1 = async () => {
     close: async () => {
       await miniflare.dispose();
     },
-    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Miniflare hands back the runtime's own D1 binding, typed from its copy of workers-types
     db: createDb(d1),
   };
 };
