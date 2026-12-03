@@ -81,10 +81,6 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg skills`                                                   | `skills`                       | (`/.well-known/agent-skills`)           |
 | `vg whoami`                                                   | `whoami`                       | `auth.me`                               |
 
-The MCP server also answers to `generate`, `deployments` and `deployments_delete`,
-the old names of `generate_run`, `games_list` and `games_delete`, until the ChatGPT
-app that snapshotted them is approved with the new ones.
-
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
 `playtest`, `check`, `distribute`, `completions`) have no tool.
 
@@ -112,8 +108,8 @@ If that manager isn't on PATH, the CLI prints the exact command to run instead
 of failing with a bare exit code.
 
 `vg factory` is a pure passthrough to the [factory](../factory) binary, which is
-installed as a platform-specific optional package on first use — the CLI itself
-carries none of it.
+installed globally as its own package (`@vibedgames/factory`) on first use — the CLI
+itself carries none of it.
 
 `vg generate` calls the `generate.*` procedures (`run`, `status`, `models`,
 `schema`, `pricing`, `docs`, `upload` and one per asset type), the same ones the MCP `generate_*`

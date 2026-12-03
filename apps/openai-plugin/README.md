@@ -21,7 +21,7 @@ game and routes into the others. Skill list:
 
 ## Data and network use
 
-The skills are local text and scripts. Data reaches the vibedgames service
+The skills are local text. Data reaches the vibedgames service
 (vibedgames.com, hosted on Cloudflare) only when a skill runs a `vg` command
 that talks to it, or when your agent calls a vibedgames MCP tool:
 

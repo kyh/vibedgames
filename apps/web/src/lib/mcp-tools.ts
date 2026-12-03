@@ -80,14 +80,14 @@ const runModel = async (context: McpContext, endpoint: string, body: ModelInput,
     { context },
   );
 
-const runTool = (name: string) =>
-  generateTool
+const generateTools = {
+  generate_run: generateTool
     .meta(
       titledTool({
         annotations: external,
         description:
           "Runs a model to make a game asset (image, video, audio clip, 3D model or text) for a game the user is building, billed against your credits; do not call it for a request that has nothing to do with a game. Pass the endpoint id and the model's input (see generate_schema). Waits up to `wait_seconds` for the result; a job still running by then returns its `request_id` and status, to follow with generate_status. Needs a positive credit balance (403 `insufficient_credits`) and a priced model (400 `unknown_endpoint`).",
-        name,
+        name: "generate_run",
         title: "Generate game media",
       }),
     )
@@ -95,10 +95,7 @@ const runTool = (name: string) =>
     .handler(
       async ({ context, input }) =>
         await runModel(context, input.endpoint_id, input.input, input.wait_seconds),
-    );
-
-const generateTools = {
-  generate_run: runTool("generate_run"),
+    ),
 
   generate_docs: asTool(appRouter.generate.docs, {
     annotations: { ...readOnly, openWorldHint: true },
@@ -153,7 +150,6 @@ const waitFor = (context: McpContext, wait: number) => (context.taskMode === tru
 /** The tools that queue a generation, which a client with the tasks extension gets back as a task. */
 export const TASK_TOOLS: ReadonlySet<string> = new Set([
   "generate_run",
-  "generate",
   "generate_animate_3d",
   "generate_3d",
   "generate_image",
@@ -331,48 +327,6 @@ const deleteAnnotations = {
   readOnlyHint: false,
 } as const;
 
-// WARNING: old tool names the ChatGPT app in review snapshotted; keep byte-identical. Remove this block and "generate" in TASK_TOOLS once OpenAI approves a version listing generate_run, games_list and games_delete.
-const legacyTools = {
-  deployments: asTool(appRouter.games.list, {
-    annotations: readOnly,
-    name: "deployments",
-    title: "Your games",
-  }),
-  deployments_delete: tool
-    .meta(requiresScope("games:write"))
-    .meta(
-      titledTool({
-        annotations: deleteAnnotations,
-        description: "Permanently deletes one of the caller's games and all of its deployed files.",
-        name: "deployments_delete",
-        title: "Delete a game",
-      }),
-    )
-    .input(
-      z.object({
-        gameId: z
-          .string()
-          .describe(
-            "The id of one of your games: a game's `id` in the deployments list, or the `gameId` deploy returned",
-          ),
-      }),
-    )
-    .output(z.object({ success: z.literal(true) }))
-    .handler(async ({ context, input }) => {
-      const { games } = await call(appRouter.games.list, undefined, { context });
-      const game = games.find(({ id }) => id === input.gameId);
-
-      if (!game) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `You have no game with id "${input.gameId}".`,
-        });
-      }
-
-      return await call(appRouter.games.delete, { slug: game.slug }, { context });
-    }),
-  generate: runTool("generate"),
-};
-
 export const tools = {
   credits: tool
     .meta(requiresScope("credits:read"))
@@ -401,7 +355,6 @@ export const tools = {
     name: "games_list",
     title: "Your games",
   }),
-  ...legacyTools,
   games_delete: asTool(appRouter.games.delete, {
     annotations: deleteAnnotations,
     name: "games_delete",

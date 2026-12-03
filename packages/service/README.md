@@ -27,5 +27,5 @@ Pricing that cannot answer never blocks a submit: it goes ahead and settles at i
 ## Notes
 
 - Runs inside the web app's Cloudflare Worker — context carries D1, R2, and auth bindings.
-- R2 is declared structurally (`R2BucketLike` in `src/orpc.ts`): the context names only the binding methods the code calls, so any object with them stands in for the bucket.
-- Local dev presigns through the Worker's R2 binding instead of S3 when the Host header is `localhost` — so `vg deploy` against `http://localhost:5173` never touches production R2. `127.0.0.1` misses that check.
+- R2 is declared structurally (`R2BucketLike` in `src/storage/signed-urls.ts`): the context names only the binding methods the code calls, so any object with them stands in for the bucket.
+- Upload and download URLs are signed on the request's own host and streamed through the R2 binding — there are no S3 keys, so `vg deploy` against the dev Worker (`localhost` or `127.0.0.1`) lands in the local Miniflare bucket.
