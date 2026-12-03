@@ -1,7 +1,7 @@
 import { sourceArchive } from "@repo/service/games/source-archive";
 import { z } from "zod";
 
-const modules = import.meta.glob<string>("../../../../plugins/*/skills/*/**/*", {
+const modules = import.meta.glob<string>("../../../../skills/*/**/*", {
   eager: true,
   import: "default",
   query: "?raw",

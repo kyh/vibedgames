@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.4 — 2026-12-02
+
+- `vg init` / `vg update` install skills from vibedgames.com's Agent Skills index (`/.well-known/agent-skills`), checking each download's digest, instead of the GitHub mirror. `VG_SKILLS_SOURCE` now takes a directory of skills or an index URL
+- MCP tools renamed to match the commands (`games_list`, `games_delete`, …) and the API's `games` router
+- `vg deploy --source` vendors private workspace dependencies
+
 ## 0.10.3 — 2026-12-01
 
 - `vg generate run … --field <path>` no longer sends `field` to the model as an input

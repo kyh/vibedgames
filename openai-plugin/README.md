@@ -3,11 +3,11 @@
 Seed your coding agent with a game studio: design, scaffold, generate art and
 audio, add multiplayer, tune feel, and ship browser games with the `vg` CLI.
 
-The skills reach agents three ways, all from this folder: the vibedgames MCP
+The skills in [`skills/`](../skills) reach agents three ways: the vibedgames MCP
 server (`https://www.vibedgames.com/mcp`, which signs in with OAuth on first use)
 serves them over MCP's skills extension, `vg init` installs them into a project
 from `/.well-known/agent-skills`, and `pnpm plugin:openai` packs them with the
-OpenAI (ChatGPT and Codex) manifest beside this README (`plugin.json`, `mcp.json`,
+OpenAI (ChatGPT and Codex) manifest in this folder (`plugin.json`, `mcp.json`,
 `assets/`) into the zip that directory takes. Skills
 that run commands use the `vg` CLI when a shell is available
 (`npx -y vibedgames@latest` when it isn't installed). Without a shell, the MCP
@@ -17,7 +17,7 @@ skill covers all of this and signing in.
 
 Start with the `game-playbook` skill, which takes a one-line idea to a shipped
 game and routes into the others. Skill list:
-[`plugins/README.md`](../README.md).
+[`skills/README.md`](../skills/README.md).
 
 ## Data and network use
 

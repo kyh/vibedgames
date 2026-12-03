@@ -1,7 +1,7 @@
-# Plugins
+# Skills
 
-The game studio, as skills, in [`vibedgames/skills/`](./vibedgames/skills): the one
-copy every channel serves. These are the product, not tooling for this repo:
+The game studio, as skills: one directory each, the one copy every channel
+serves. These are the product, not tooling for this repo:
 
 - `/mcp` serves them over MCP's skills extension (and the `skills` tool), which is
   how Claude and the Claude directory connector get them.
@@ -9,7 +9,7 @@ copy every channel serves. These are the product, not tooling for this repo:
   `vg init` installs from it into a user's project (for Claude Code, Cursor and
   Codex), and `vg update` refreshes them.
 - `pnpm plugin:openai` packs them with the OpenAI manifest in
-  [`vibedgames/`](./vibedgames) into the zip the ChatGPT and Codex directory takes.
+  [`openai-plugin/`](../openai-plugin) into the zip the ChatGPT and Codex directory takes.
 
 An agent that has them can do what a studio does — design, scaffold, generate art,
 add multiplayer, tune feel, ship.
@@ -33,7 +33,7 @@ pnpm dogfood        # build + npm-link the local vg CLI, sync .claude/skills/
 pnpm dogfood:reset  # undo the link
 ```
 
-`pnpm dogfood` mirrors every `plugins/*/skills/*` into `.claude/skills/` as a
+`pnpm dogfood` mirrors every `skills/*` into `.claude/skills/` as a
 relative symlink (creating new ones, removing stale ones) and validates
 cross-skill references. Those symlinks are committed, so a fresh clone — or a
 remote Claude Code session — resolves the skills with no setup; only the
@@ -49,7 +49,6 @@ Re-run `pnpm dogfood` after adding or removing a skill, then commit the
   contains — it is the only part always in context.
 - A skill that changes a user's output owns the lesson. Durable craft belongs
   in the SKILL.md (or its scripts), never only in a session note.
-- New skills go in `vibedgames/skills/`. Don't split out a second plugin; one
-  install should get the whole studio.
+- A new skill is a new directory here; every channel picks it up.
 - End-user-facing skills never name the generation provider as a brand — model
   endpoint IDs pass through verbatim, everything else is just "the CLI".

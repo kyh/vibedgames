@@ -133,7 +133,7 @@ and `sharedState`; one of a listed room lists itself in the same lobby.
 Game-author-facing ones — positions as events, mutating the local state mirror,
 welding the client into a Phaser scene, calling `updateSharedState` off-host, no
 connection-state UI, hardcoded party host URL — live in the `multiplayer` skill
-(`plugins/vibedgames/skills/multiplayer/SKILL.md`).
+(`skills/multiplayer/SKILL.md`).
 
 Server-side, in this app: no async work in connection lifecycle hooks, and never treat
 a working local websocket as proof production works.

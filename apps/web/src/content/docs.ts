@@ -146,7 +146,7 @@ export const docsDoc: Doc = {
         },
         {
           kind: "p",
-          text: `Skill sources: [plugins/](${siteConfig.repository}/tree/main/plugins).`,
+          text: `Skill sources: [skills/](${siteConfig.repository}/tree/main/skills).`,
         },
       ],
       heading: "Agent skills",
