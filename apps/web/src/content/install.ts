@@ -3,6 +3,10 @@ import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
 const MCP_URL = `${siteConfig.url}/mcp`;
+const CHATGPT_APP_URL =
+  "https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789";
+/** claude.ai's add-custom-connector dialog, prefilled. Claude asks the person to confirm the values. */
+const CLAUDE_ADD_CONNECTOR_URL = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Vibedgames&connectorUrl=${encodeURIComponent(MCP_URL)}`;
 
 export const installCliDoc: Doc = {
   description:
@@ -73,7 +77,7 @@ export const installCliDoc: Doc = {
 };
 
 export const installMcpDoc: Doc = {
-  description: `Connect Claude, ChatGPT, Cursor or any MCP client to Vibedgames at ${MCP_URL}: make game assets, deploy games and read the game-studio skills, with no shell needed.`,
+  description: `Connect ChatGPT, Claude, Cursor or any MCP client to Vibedgames at ${MCP_URL}: make and process game assets, playtest and deploy games, and read the game-studio skills, with no shell needed.`,
   lead: [
     {
       kind: "p",
@@ -86,6 +90,15 @@ export const installMcpDoc: Doc = {
       blocks: [
         {
           kind: "p",
+          text: `**ChatGPT.** Open the [Vibedgames app](${CHATGPT_APP_URL}), click **Connect** (or **Install plugin**) and sign in to Vibedgames. In a chat, type \`@vibedgames\` or pick it from **+**. The same listing brings the skills to Codex.`,
+        },
+        {
+          kind: "p",
+          text: `**Claude (claude.ai, Desktop and mobile).** Until the directory listing is live, add it as a custom connector: open [Customize → Connectors → Add custom connector](${CLAUDE_ADD_CONNECTOR_URL}), name it \`Vibedgames\` with the URL below, click **Continue**, keep the detected sign-in settings and click **Add**, then **Connect** and approve Vibedgames. Turn it on in a chat under **+** → **Connectors**. On Team and Enterprise plans an Owner adds it under **Organization settings → Connectors** and each member connects; the Free plan allows one custom connector.`,
+        },
+        { code: MCP_URL, kind: "code" },
+        {
+          kind: "p",
           text: "**Claude Code.** Run this once, then sign in from Claude Code's `/mcp` menu when a tool asks for your account:",
         },
         {
@@ -93,11 +106,6 @@ export const installMcpDoc: Doc = {
           kind: "code",
           lang: "sh",
         },
-        {
-          kind: "p",
-          text: "**claude.ai and ChatGPT.** Add a custom connector with the URL below, then approve Vibedgames when it asks you to sign in.",
-        },
-        { code: MCP_URL, kind: "code" },
         {
           kind: "p",
           text: "**Cursor, VS Code, Windsurf and other clients.** Add a remote server to the client's MCP config. The shape varies a little by client; the URL is the part that matters.",
@@ -119,6 +127,8 @@ export const installMcpDoc: Doc = {
         {
           items: [
             "**Assets** — `generate_image`, `generate_video`, `generate_3d`, `generate_music`, `generate_sound`, `generate_speech` and the rest, on default models, plus `generate_run` for any other model.",
+            "**Asset processing** — `asset_video_to_sheet`, `asset_add_animations`, `asset_optimize`, `asset_audio_master` and the rest turn generated media into game-ready sprites, models and sound on vibedgames' servers; `asset_tool` runs any other `vg asset` tool.",
+            "**Playtest** — `playtest_run` has a model play the built game and report; `check` runs a blank-canvas or scripted-input check with a screenshot.",
             "**Deploy** — `deploy` puts a built game live at `{slug}.vibedgames.com`; `games_list`, `games_delete` and `fork` manage what is there.",
             "**Skills** — `skills` serves the same game-studio playbooks the CLI installs, and clients with MCP's skills extension load them directly.",
             "**Browse** — `games_browse` lists the games on the site. Claude and ChatGPT show it as a gallery to play from.",
@@ -150,7 +160,7 @@ export const installMcpDoc: Doc = {
         },
         {
           kind: "p",
-          text: "Deploying and hosting are free. Generating assets uses generation credit; see [the docs](/docs) for how it is metered.",
+          text: "Deploying and hosting are free. Generating assets and hosted processing or playtest runs use credit; see [the docs](/docs) for how it is metered.",
         },
       ],
       heading: "Accounts and cost",

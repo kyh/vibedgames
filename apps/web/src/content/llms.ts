@@ -36,22 +36,24 @@ One command installs the game-building skills into the user's project and puts t
 npx vibedgames init
 \`\`\`
 
-Then work from the skills. Common entry points: \`vg new <slug>\` to scaffold, \`vg generate run <model> …\` for assets, \`vg deploy\` to ship, \`vg playtest <url>\` to verify. Every command takes \`--json\` for machine-readable output, \`--field <path>\` to print a single value, and exits with deterministic codes. Authentication is only needed at deploy time (\`vg login\`, a device-code flow); set \`VG_TOKEN\` instead when running headless. Deploys, hosting and multiplayer are free — only asset generation is metered, against a per-account credit balance readable with \`vg credits\`.
+Then work from the skills. Common entry points: \`vg new <slug>\` to scaffold, \`vg generate run <model> …\` for assets, \`vg deploy\` to ship, \`vg playtest <url>\` to verify. Every command takes \`--json\` for machine-readable output, \`--field <path>\` to print a single value, and exits with deterministic codes. Authentication is only needed for commands that reach vibedgames — deploy, generate, cloud runs (\`vg login\`, a device-code flow); set \`VG_TOKEN\` instead when running headless. Commands that process files take \`--where auto|local|cloud\` and fall back to vibedgames' servers when a tool is not installed, so there is no need to install ffmpeg, Blender, Python or a browser for them. Deploys, hosting and multiplayer are free — only asset generation and cloud runs are metered, against a per-account credit balance readable with \`vg credits\`.
+
+No shell (ChatGPT, claude.ai)? Use the MCP server at \`${url}/mcp\` instead: the same platform as tools, named for the commands (\`vg games list\` is \`games_list\`). Setup for each client is at ${url}/install/mcp.
 
 ## Start here
 
 - [Install guide](${url}/install): the one command that installs the skills and the CLI, and what to do when a global npm install is not permitted.
-- [Connect over MCP](${url}/install/mcp): adding the MCP server to Claude Code, claude.ai, ChatGPT, Cursor and other clients.
+- [Connect over MCP](${url}/install/mcp): the ChatGPT app, and adding the MCP server to Claude, Claude Code, Cursor and other clients.
 - [Developer docs](${url}/docs): the full \`vg\` command surface, the HTTP API, authentication, and the npm packages a game imports.
 - [OpenAPI document](${url}/openapi.json): every API operation at \`${url}/api/v1\`, with input, response and error schemas and the credentials each one needs.
-- [MCP server](${url}/mcp): the platform as MCP tools (Streamable HTTP) — account, credits, games, deploying from inline files, media generation and the game-studio skills. Connecting and reading the skills need no account; a tool that acts on an account answers 401 until the client signs in with OAuth (connectors register themselves and get a token for \`/mcp\`) or sends an API key as \`Authorization: Bearer vg_…\`.
+- [MCP server](${url}/mcp): the platform as MCP tools (Streamable HTTP) — account, credits, games, deploying, media generation, hosted asset processing and playtests, and the game-studio skills. Connecting and reading the skills need no account; a tool that acts on an account answers 401 until the client signs in with OAuth (connectors register themselves and get a token for \`/mcp\`) or sends an API key as \`Authorization: Bearer vg_…\`.
 - [Agent skills index](${url}/.well-known/agent-skills/index.json): every bundled skill, with a description and a SHA-256 digest, per the Agent Skills discovery convention.
 - [Source repository](${siteConfig.repository}): the whole platform — web app, CLI, packages, skills, example games — MIT licensed.
 
 ## Skills
 
 - [Skill discovery index](${url}/.well-known/agent-skills/index.json): fetch this, then fetch \`${url}/.well-known/agent-skills/{name}/SKILL.md\` for any skill you want to read without installing.
-- [Skill sources](${siteConfig.repository}/tree/main/plugins): game design and critique, Phaser 4, Three.js, pixel art and animated spritesheets, VFX, game feel, level design, balance, onboarding, multiplayer, playtesting and deploy.
+- [Skill sources](${siteConfig.repository}/tree/main/skills): game design and critique, Phaser 4, Three.js, pixel art and animated spritesheets, VFX, game feel, level design, balance, onboarding, multiplayer, playtesting and deploy.
 
 ## About
 

@@ -48,6 +48,7 @@ vg generate docs <query>          # search generative-model documentation
 vg generate image|video|3d|animate-3d|music|sound|speech|remove-background  # on default models
 
 vg asset <tool>       # sprite, sheet, model and audio tools (`vg asset --help`)
+vg asset status <job_id>  # follow a hosted asset, playtest or check job
 vg check <tool>       # headless checks: canvas, net, scripted-playtest
 vg playtest <args…>   # drive a real browser; `vg playtest run` has a model play
 vg distribute <target>  # package for a portal, iOS or Android
@@ -77,12 +78,31 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg generate run`                                             | `generate_run`                 | `generate.run`                          |
 | `vg generate <status\|models\|schema\|pricing\|docs\|upload>` | `generate_<same>`              | `generate.<same>`                       |
 | `vg generate <image\|video\|3d\|…>`                           | `generate_<same>` (`-` as `_`) | `generate.image`, `generate.model3d`, … |
+| `vg asset inspect\|optimize\|status`                          | `asset_<same>`                 | `asset.<same>`                          |
+| `vg asset <recipe>` (`add-animations`, `video-to-sheet`, …)   | `asset_<recipe>` (`-` as `_`)  | `asset.addAnimations`, …                |
+| `vg asset <tool> --where cloud` (any other tool)              | `asset_tool`                   | `asset.tool`                            |
+| `vg playtest run`                                             | `playtest_run`                 | `playtest.run`                          |
+| `vg check canvas\|scripted-playtest`                          | `check`                        | `playtest.check`                        |
 | `vg credits`                                                  | `credits` (balance only)       | `credits.me`                            |
 | `vg skills`                                                   | `skills`                       | (`/.well-known/agent-skills`)           |
 | `vg whoami`                                                   | `whoami`                       | `auth.me`                               |
 
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
-`playtest`, `check`, `distribute`, `completions`) have no tool.
+`distribute`, `completions`, the interactive `vg playtest` primitives and
+`vg check net`) have no tool.
+
+## Local first, cloud when needed
+
+Commands that process files (`vg asset <tool>`, `vg playtest run`,
+`vg check canvas|scripted-playtest`) take `--where auto|local|cloud`. `auto`
+runs on this machine when the tools it needs are there (ffmpeg, Blender, the
+project's Playwright, …) and otherwise in a vibedgames container, billed by the
+second against your credits. Nothing has to be installed: the Python tools run on
+Pyodide bundled into the CLI (`uv` on PATH is a faster path), and glTF inspect,
+optimize and same-rig `add-animations` are plain JS that runs anywhere, free.
+A cloud run returns a `job_id`; `vg asset status <job_id>` follows it, and the
+CLI writes the job's output files back here. Cloud playtests pack the built
+folder (`--build`, `dist/` by default) and run it in a hosted browser.
 
 Most commands support `--json` for machine-readable output, and `--field <path>`
 to print one value out of it — `vg generate upload x.png --field url` prints the

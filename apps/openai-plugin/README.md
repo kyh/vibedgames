@@ -11,8 +11,9 @@ OpenAI (ChatGPT and Codex) manifest in this folder (`plugin.json`, `mcp.json`,
 `assets/`) into the zip that directory takes. Skills
 that run commands use the `vg` CLI when a shell is available
 (`npx -y vibedgames@latest` when it isn't installed). Without a shell, the MCP
-tools cover the commands that reach vibedgames (`deploy`, `generate`, …);
-local ones like `vg new` and `vg playtest` still need a shell. The `vg-setup`
+tools cover the commands that reach vibedgames (`deploy`, `generate_*`,
+`asset_*`, `playtest_run`, `check`, …); only local ones like `vg new` and
+`vg distribute` need a shell. The `vg-setup`
 skill covers all of this and signing in.
 
 Start with the `game-playbook` skill, which takes a one-line idea to a shipped
@@ -30,14 +31,16 @@ that talks to it, or when your agent calls a vibedgames MCP tool:
 | `vg deploy`       | built game files; source with `--source` | vibedgames storage, served at `{slug}.vibedgames.com`                                                    | until the next deploy or game deletion                |
 | `vg generate`     | prompt and input files                   | a third-party AI model provider: the prompt via vibedgames, input files uploaded straight to its storage | not stored by vibedgames                              |
 | `vg playtest run` | game state snapshots                     | vibedgames, forwarded to a third-party AI model provider                                                 | not stored                                            |
+| cloud runs        | input files or the built game            | a short-lived vibedgames container (`vg asset`, `vg playtest run`, `vg check` with `--where cloud`)      | results up to seven days; the container is deleted    |
 | multiplayer       | player messages                          | vibedgames multiplayer servers, relayed to players in the same room                                      | not stored                                            |
 | `vg login`        | OAuth sign-in                            | vibedgames; the token is saved on your machine                                                           | until you log out or revoke it                        |
 | MCP sign-in       | OAuth sign-in                            | vibedgames; the token is kept by your agent's MCP client (Claude Code, claude.ai, ChatGPT, …)            | until you disconnect the app in Settings or revoke it |
 
 Each MCP tool sends the same data to the same place as the matching `vg` command (`deploy`, `generate`, …).
 
-Some skills also document third-party tools you install yourself (npm packages,
-Playwright, uv). The skills never read credentials; `vg` uses only its own vibedgames token.
+Some skills also document third-party tools that run on your machine when you have
+them (Playwright, ffmpeg, Blender, uv); without them the same command runs in a
+vibedgames container. The skills never read credentials; `vg` uses only its own vibedgames token.
 `vg` itself also checks npm for a newer version once a day and, when there is one,
 installs it and updates the vibedgames skills (`vg config set update.auto false` turns
 both off); `vg update` does the same on demand. `vg init` fetches the skills from vibedgames.com,
