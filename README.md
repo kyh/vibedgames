@@ -92,7 +92,8 @@ pnpm bootstrap        # .env + local D1 schema + seed (idempotent)
 pnpm db:push          # push schema to local D1
 pnpm db:local         # db:push + seed dev identity
 pnpm db:push-remote   # push schema to production
-pnpm dogfood          # link the local vg CLI + sync plugin skills into .claude/skills
+pnpm dogfood          # link the local vg CLI + pnpm skills:sync
+pnpm skills:sync      # symlink skills/* into .claude/skills
 ```
 
 Platform workers deploy on push to `main`
