@@ -1,6 +1,5 @@
 import {
   CREEPS,
-  ECON,
   PASSIVE_GOLD_PER_SEC,
   SIM_DT,
   STRUCTS,
@@ -10,6 +9,7 @@ import {
 } from "../data/config.ts";
 import type { CreepKind, Team } from "../data/config.ts";
 import { DEFAULT_HERO, HERO_BY_ID } from "../data/heroes.ts";
+import { SIEGE, emptyUpgrades } from "../data/siege.ts";
 import {
   BASES,
   LANE_IDS,
@@ -27,6 +27,7 @@ import type { LaneId, NeutralCampSpec, NeutralKind } from "../data/map.ts";
 import {
   acquireTarget,
   dealDamage,
+  tryAimedAttack,
   isEnemy,
   resolvePendingAttacks,
   stepProjectiles,
@@ -48,12 +49,23 @@ import {
 } from "./stats.ts";
 import { tickAbilities, breakChannel } from "./abilities.ts";
 import { tickBots } from "./ai.ts";
+import {
+  applySiegeRanks,
+  armGuardian,
+  bossTarget,
+  kitedFromOutside,
+  makeBoss,
+  seedCrystals,
+  tickBosses,
+  tickCrystals,
+  tickTelegraphs,
+} from "./siege.ts";
 import type { Mine, Unit, World } from "./types.ts";
 import { nextId, rand } from "./types.ts";
 
 export { enemyOf } from "../data/config.ts";
 
-export { buyItem, issueOrder } from "./orders.ts";
+export { issueOrder } from "./orders.ts";
 
 const SEPARATION_PUSH = 0.5;
 const ARRIVE_RADIUS = 14;
@@ -97,6 +109,27 @@ const collide = (u: Unit, toX: number, toY: number) => {
   return { x: u.x, y: u.y };
 };
 
+const clearLine = (u: Unit, to: Vec2) => {
+  const d = dist(u, to);
+  const steps = Math.ceil(d / 24);
+  let px = u.x;
+  let py = u.y;
+
+  for (let i = 1; i <= steps; i += 1) {
+    const nx = u.x + ((to.x - u.x) * i) / steps;
+    const ny = u.y + ((to.y - u.y) * i) / steps;
+
+    if (!legalMove(px, py, nx, ny)) {
+      return false;
+    }
+
+    px = nx;
+    py = ny;
+  }
+
+  return true;
+};
+
 const LANE_ARRIVE = 110;
 const CREEP_AGGRO = 480;
 
@@ -113,8 +146,6 @@ export const baseUnit: (
   attackRange: 0,
   attackSpeedBase: 0,
   baseDamage: 0,
-  bonusLifesteal: 0,
-  bonusSpellAmp: 0,
   facing: team === "radiant" ? 1 : -1,
   hp: 1,
   hpRegen: 0,
@@ -123,10 +154,7 @@ export const baseUnit: (
   lastAttackAt: 0,
   magicResist: 0,
   maxHp: 1,
-  maxMp: 0,
   moveSpeedBase: 0,
-  mp: 0,
-  mpRegen: 0,
   order: { type: "idle" },
   path: [],
   pathIdx: 0,
@@ -146,8 +174,9 @@ const spawnStructures = (w: World) => {
   for (const t of TOWERS) {
     const def = STRUCTS[t.tier];
     const u: Unit = baseUnit(t.id, "structure", t.team, t.x, t.y, def.radius);
-    u.maxHp = def.hp;
-    u.hp = def.hp;
+    const hp = Math.round(def.hp * SIEGE.towerHpMult);
+    u.maxHp = hp;
+    u.hp = hp;
     u.armor = def.armor;
     u.baseDamage = def.damage;
     u.attackRange = def.attackRange;
@@ -180,6 +209,9 @@ const spawnStructures = (w: World) => {
       structId: id,
       tier: "ancient",
     };
+
+    armGuardian(w, u);
+
     w.units.set(u.id, u);
   }
 
@@ -189,6 +221,7 @@ const spawnStructures = (w: World) => {
 export const createWorld = (seed: number) => {
   const w: World = {
     campRespawnAt: {},
+    telegraphs: [],
     fx: [],
     gameTime: 0,
     groundEffects: [],
@@ -207,8 +240,10 @@ export const createWorld = (seed: number) => {
   spawnStructures(w);
 
   for (const c of NEUTRAL_CAMPS) {
-    w.campRespawnAt[c.id] = c.kind === "roshan" ? 300 : 60;
+    w.campRespawnAt[c.id] = c.kind === "boss" ? SIEGE.bossFirstAt : 60;
   }
+
+  seedCrystals(w);
 
   return w;
 };
@@ -232,7 +267,8 @@ export const spawnHero: (
       R: { rank: 0, readyAt: 0 },
       W: { rank: 0, readyAt: 0 },
     },
-    abilityPoints: 1,
+    aimX: team === "radiant" ? 1 : -1,
+    aimY: 0,
     assists: 0,
     botLane: slot % 2 === 0 ? "top" : "bottom",
     botNextDecisionAt: 0,
@@ -244,25 +280,21 @@ export const spawnHero: (
     dashY: 0,
     deaths: 0,
     defId: def.id,
-    denies: 0,
-    gold: ECON.startingGold,
+    firing: false,
+    gold: SIEGE.startingGold,
     isBot,
-    itemActiveReadyAt: {},
-    items: [],
     killStreak: 0,
     kills: 0,
-    lastHits: 0,
-    level: 1,
     ownerId,
     recentDamageFrom: {},
-    reliableGoldSpent: 0,
     respawnAt: 0,
     slot,
-    xp: 0,
+    upgrades: emptyUpgrades(),
   };
+
+  applySiegeRanks(u);
   recomputeHeroStats(u);
   u.hp = u.maxHp;
-  u.mp = u.maxMp;
   w.units.set(u.id, u);
 
   return u;
@@ -385,7 +417,7 @@ const CAMP_ALIVE = -1;
 const CAMP_RESPAWN_SEC = {
   large: 90,
   medium: 80,
-  roshan: 300,
+  boss: SIEGE.bossRespawnSec,
   small: 70,
 } satisfies Record<NeutralKind, number>;
 
@@ -398,7 +430,6 @@ interface NeutralStat {
   attackSpeed: number;
   projectileSpeed: number;
   gold: [number, number];
-  xp: number;
   radius: number;
 }
 
@@ -412,7 +443,6 @@ export const N_SMALL: NeutralStat = {
   moveSpeed: 200,
   projectileSpeed: 0,
   radius: 26,
-  xp: 38,
 };
 
 export const N_LARGE: NeutralStat = {
@@ -425,7 +455,6 @@ export const N_LARGE: NeutralStat = {
   moveSpeed: 185,
   projectileSpeed: 0,
   radius: 34,
-  xp: 95,
 };
 
 export const N_BOSS: NeutralStat = {
@@ -434,17 +463,16 @@ export const N_BOSS: NeutralStat = {
   attackSpeed: 0.95,
   damage: 95,
   gold: [200, 260],
-  hp: 4200,
+  hp: 5200,
   moveSpeed: 150,
   projectileSpeed: 0,
   radius: 56,
-  xp: 320,
 };
 
 const CAMP_PACK = {
   large: [N_LARGE, N_SMALL, N_SMALL],
   medium: [N_LARGE, N_SMALL],
-  roshan: [N_BOSS],
+  boss: [N_BOSS],
   small: [N_SMALL, N_SMALL],
 } satisfies Record<NeutralKind, NeutralStat[]>;
 
@@ -460,11 +488,10 @@ const spawnNeutralUnit: (
   const oy = boss ? 0 : jitter(60);
   const u = baseUnit(nextId(w, "n"), "creep", "dire", camp.x + ox, camp.y + oy, st.radius);
   const minutes = w.gameTime / 60;
-  const ramp = boss ? minutes * 150 : minutes * 12;
   u.neutral = true;
   u.homeX = camp.x + ox;
   u.homeY = camp.y + oy;
-  u.maxHp = st.hp + ramp;
+  u.maxHp = st.hp + minutes * (boss ? 180 : 12);
   u.hp = u.maxHp;
   u.armor = st.armor;
   u.baseDamage = st.damage + (boss ? minutes * 4 : minutes * 1);
@@ -482,14 +509,18 @@ const spawnNeutralUnit: (
     spawnWave: w.waveCount,
     waypoints: [],
     wpIdx: 0,
-    xpOverride: st.xp,
   };
+
+  if (boss) {
+    u.boss = makeBoss("grimhorn", w.now);
+  }
+
   w.units.set(u.id, u);
 };
 
 const spawnCamp = (w: World, camp: NeutralCampSpec) => {
   for (const [i, st] of CAMP_PACK[camp.kind].entries()) {
-    spawnNeutralUnit(w, camp, st, i, camp.kind === "roshan");
+    spawnNeutralUnit(w, camp, st, i, camp.kind === "boss");
   }
 };
 
@@ -519,7 +550,9 @@ const tickNeutrals = (w: World) => {
     const due = w.campRespawnAt[camp.id] ?? 0;
 
     if (due === CAMP_ALIVE) {
-      w.campRespawnAt[camp.id] = w.gameTime + CAMP_RESPAWN_SEC[camp.kind];
+      const wait = CAMP_RESPAWN_SEC[camp.kind];
+
+      w.campRespawnAt[camp.id] = w.gameTime + wait;
     } else if (w.gameTime >= due) {
       spawnCamp(w, camp);
       w.campRespawnAt[camp.id] = CAMP_ALIVE;
@@ -543,10 +576,6 @@ const regen = (w: World, u: Unit, dt: number) => {
   if (u.hp < u.maxHp) {
     u.hp = Math.min(u.maxHp, u.hp + u.hpRegen * dt);
   }
-
-  if (u.mp < u.maxMp) {
-    u.mp = Math.min(u.maxMp, u.mp + u.mpRegen * dt);
-  }
 };
 
 const respawnHero = (w: World, u: Unit) => {
@@ -562,12 +591,12 @@ const respawnHero = (w: World, u: Unit) => {
   u.x = b.heroSpawn.x + (h.slot - 2) * 70;
   u.y = b.heroSpawn.y;
   u.hp = u.maxHp;
-  u.mp = u.maxMp;
-  u.statuses = [];
+  u.statuses = u.statuses.filter((s) => s.kind === "might" && s.until > w.now);
   u.order = { type: "idle" };
   u.path = [];
   u.pendingAttack = null;
   h.dashUntil = 0;
+  h.firing = false;
 };
 
 const tickHero = (w: World, u: Unit, dt: number) => {
@@ -589,7 +618,6 @@ const tickHero = (w: World, u: Unit, dt: number) => {
 
   if (dist(u, b.fountain) <= b.fountainRadius) {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.06 * dt);
-    u.mp = Math.min(u.maxMp, u.mp + u.maxMp * 0.06 * dt);
   }
 
   h.recentDamageFrom = Object.fromEntries(
@@ -612,6 +640,10 @@ const acquireNearbyEnemy = (w: World, u: Unit, radius: number) => {
       continue;
     }
 
+    if (t.creep?.crystal !== undefined) {
+      continue;
+    }
+
     if (t.statuses.some((s) => s.kind === "untargetable")) {
       continue;
     }
@@ -629,6 +661,40 @@ const acquireNearbyEnemy = (w: World, u: Unit, radius: number) => {
   return best;
 };
 
+const neutralRegen = (w: World, u: Unit) => {
+  if (!u.boss) {
+    return 0.5;
+  }
+
+  if (kitedFromOutside(w, u)) {
+    return 0.12;
+  }
+
+  for (const t of w.units.values()) {
+    if (t.kind === "hero" && t.alive && dist(t, u) < 760) {
+      return 0;
+    }
+  }
+
+  return 0.04;
+};
+
+const creepTarget = (w: World, u: Unit) => {
+  if (u.neutral !== true) {
+    return acquireNearbyEnemy(w, u, CREEP_AGGRO);
+  }
+
+  const home = { x: u.homeX ?? u.x, y: u.homeY ?? u.y };
+
+  if (dist(u, home) > 360) {
+    return null;
+  }
+
+  const acq = acquireNearbyEnemy(w, u, 420);
+
+  return acq && dist(acq, home) < 540 ? acq : null;
+};
+
 const pickCombatTarget = (w: World, u: Unit) => {
   const taunt = tauntTarget(u);
 
@@ -638,6 +704,10 @@ const pickCombatTarget = (w: World, u: Unit) => {
     if (t && t.alive) {
       return t;
     }
+  }
+
+  if (u.hero && !u.hero.isBot) {
+    return null;
   }
 
   if (u.order.type === "attackUnit") {
@@ -650,26 +720,12 @@ const pickCombatTarget = (w: World, u: Unit) => {
     u.order = { type: "idle" };
   }
 
+  if (u.boss?.kind === "grimhorn") {
+    return bossTarget(w, u);
+  }
+
   if (u.kind === "creep") {
-    if (u.neutral === true) {
-      const home = { x: u.homeX ?? u.x, y: u.homeY ?? u.y };
-
-      if (dist(u, home) > 360) {
-        return null;
-      }
-
-      const acq = acquireNearbyEnemy(w, u, 420);
-
-      return acq && dist(acq, home) < 540 ? acq : null;
-    }
-
-    const acq = acquireNearbyEnemy(w, u, CREEP_AGGRO);
-
-    if (acq) {
-      return acq;
-    }
-
-    return null;
+    return creepTarget(w, u);
   }
 
   if (u.order.type === "hold" || u.order.type === "attackMove" || u.order.type === "idle") {
@@ -746,6 +802,55 @@ const followPath = (w: World, u: Unit, dt: number, goal: Vec2) => {
   steerTo(w, u, node, dt, false);
 };
 
+const chaseTo = (w: World, u: Unit, to: Vec2, dt: number) => {
+  if (u.kind !== "hero" || clearLine(u, to)) {
+    steerTo(w, u, to, dt, true);
+
+    return;
+  }
+
+  const last = u.path.at(-1);
+
+  if (!last || u.pathIdx >= u.path.length || w.now >= u.repathAt || dist(last, to) > 96) {
+    u.path = findPath(u, to);
+    u.pathIdx = 0;
+    u.repathAt = w.now + 600;
+  }
+
+  let node = u.path[u.pathIdx];
+
+  while (node && dist(u, node) < ARRIVE_RADIUS) {
+    u.pathIdx += 1;
+    node = u.path[u.pathIdx];
+  }
+
+  steerTo(w, u, node ?? to, dt, true);
+};
+
+const DASH_STEP = 12;
+
+const stepDash = (w: World, u: Unit, dx: number, dy: number, dt: number) => {
+  const total = DASH_SPEED * dt;
+  const steps = Math.max(1, Math.ceil(total / DASH_STEP));
+  const sx = (dx * total) / steps;
+  const sy = (dy * total) / steps;
+
+  for (let i = 0; i < steps; i += 1) {
+    const next = collide(u, u.x + sx, u.y + sy);
+
+    if (next.x === u.x && next.y === u.y) {
+      if (u.hero) {
+        u.hero.dashUntil = w.now;
+      }
+
+      return;
+    }
+
+    u.x = next.x;
+    u.y = next.y;
+  }
+};
+
 const followOrder = (w: World, u: Unit, dt: number) => {
   const o = u.order;
 
@@ -804,7 +909,7 @@ const followOrder = (w: World, u: Unit, dt: number) => {
       u.vy = 0;
 
       if (u.hp < u.maxHp) {
-        u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.5 * dt);
+        u.hp = Math.min(u.maxHp, u.hp + u.maxHp * neutralRegen(w, u) * dt);
       }
     }
 
@@ -833,8 +938,7 @@ export const stepBody = (w: World, u: Unit, dt: number) => {
     const { dashX, dashY } = u.hero;
     u.vx = dashX * DASH_SPEED;
     u.vy = dashY * DASH_SPEED;
-    u.x += dashX * DASH_SPEED * dt;
-    u.y += dashY * DASH_SPEED * dt;
+    stepDash(w, u, dashX, dashY, dt);
 
     if (Math.abs(dashX) > 0.2) {
       u.facing = dashX >= 0 ? 1 : -1;
@@ -864,7 +968,7 @@ export const stepBody = (w: World, u: Unit, dt: number) => {
     }
 
     if (!rooted(u)) {
-      steerTo(w, u, { x: target.x, y: target.y }, dt, true);
+      chaseTo(w, u, { x: target.x, y: target.y }, dt);
     }
 
     return null;
@@ -875,12 +979,63 @@ export const stepBody = (w: World, u: Unit, dt: number) => {
   return null;
 };
 
+const botAim = (w: World, u: Unit, t: Unit) => {
+  const d = dist(u, t);
+  const flight = u.projectileSpeed > 0 ? d / Math.max(950, u.projectileSpeed * 1.25) : 0;
+  const lead = flight * 0.85;
+  const scatter = (rand(w) - 0.5) * 0.16;
+  const tx = t.x + t.vx * lead - u.x;
+  const ty = t.y + t.vy * lead - u.y;
+  const ang = Math.atan2(ty, tx) + scatter;
+
+  return { x: Math.cos(ang), y: Math.sin(ang) };
+};
+
+const heroTrigger = (w: World, u: Unit, target: Unit | null) => {
+  const h = u.hero;
+
+  if (!h || w.now < h.dashUntil || disabled(u) || h.channel) {
+    return;
+  }
+
+  const taunt = tauntTarget(u);
+  const forced = taunt !== null && taunt !== "" ? w.units.get(taunt) : undefined;
+  const botTarget = h.isBot ? target : null;
+  const aimAt = forced?.alive === true ? forced : botTarget;
+
+  if (aimAt) {
+    const aim = botAim(w, u, aimAt);
+    h.aimX = aim.x;
+    h.aimY = aim.y;
+    tryAimedAttack(w, u, aim.x, aim.y);
+
+    return;
+  }
+
+  if (h.firing && !h.isBot) {
+    tryAimedAttack(w, u, h.aimX, h.aimY);
+  }
+};
+
 const unitTick = (w: World, u: Unit, dt: number) => {
+  if (u.creep?.crystal !== undefined) {
+    u.vx = 0;
+    u.vy = 0;
+
+    return;
+  }
+
   if (u.hero?.channel && disabled(u) && w.now >= u.hero.dashUntil) {
     breakChannel(w, u);
   }
 
   const target = stepBody(w, u, dt);
+
+  if (u.hero) {
+    heroTrigger(w, u, target);
+
+    return;
+  }
 
   if (target) {
     tryAttack(w, u, target);
@@ -927,7 +1082,7 @@ const separation = (w: World) => {
   const push = { x: 0, y: 0 };
 
   for (const a of w.units.values()) {
-    if (!a.alive || a.kind === "structure") {
+    if (!a.alive || a.kind === "structure" || a.creep?.crystal !== undefined) {
       continue;
     }
 
@@ -1015,22 +1170,22 @@ const structureRegen = (w: World, dt: number) => {
     }
 
     const guardR = u.structure.tier === "ancient" ? 700 : 900;
-    let enemyCreepNear = false;
+    let besieged = false;
 
     for (const e of w.units.values()) {
       if (
-        e.kind === "creep" &&
+        (e.kind === "creep" || e.kind === "hero") &&
         e.alive &&
         e.neutral !== true &&
         isEnemy(e, u) &&
         dist(e, u) <= guardR
       ) {
-        enemyCreepNear = true;
+        besieged = true;
         break;
       }
     }
 
-    if (!enemyCreepNear) {
+    if (!besieged) {
       u.hp = Math.min(u.maxHp, u.hp + def.regenPerSec * dt);
     }
   }
@@ -1120,6 +1275,8 @@ export const step = (w: World, dt: number = SIM_DT) => {
 
   tickNeutrals(w);
 
+  tickCrystals(w);
+
   for (const u of w.units.values()) {
     expireStatuses(u, w.now);
 
@@ -1149,11 +1306,13 @@ export const step = (w: World, dt: number = SIM_DT) => {
     unitTick(w, u, dt);
   }
 
+  tickBosses(w);
   separation(w);
   resolvePendingAttacks(w);
   stepProjectiles(w, dt);
   tickAbilities(w, dt);
   tickMines(w);
+  tickTelegraphs(w);
   updateStructureGating(w);
   structureRegen(w, dt);
   passiveIncome(w, dt);

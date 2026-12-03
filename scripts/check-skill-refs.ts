@@ -68,29 +68,6 @@ const skillPathIssues = (root: string, skills: Set<string>, file: string, text: 
   return issues;
 };
 
-const UNVERIFIED_PLUGIN_TEXT_BUDGET = 500 * 1024;
-const IMAGE = /\.(?:png|jpe?g|gif|webp|ico)$/u;
-
-const OPENAI_ONLY_ENTRIES = new Set(["assets", "mcp.json", "plugin.json"]);
-
-const pluginTextBytes = (pluginDir: string) =>
-  readdirSync(pluginDir, { encoding: "utf-8", recursive: true })
-    .filter((file) => !OPENAI_ONLY_ENTRIES.has(file.split(path.sep)[0] ?? "") && !IMAGE.test(file))
-    .map((file) => path.join(pluginDir, file))
-    .filter(fileExists)
-    .reduce((sum, file) => sum + statSync(file).size, 0);
-
-const budgetIssues = (plugins: string) =>
-  readdirSync(plugins, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => ({ bytes: pluginTextBytes(path.join(plugins, entry.name)), entry }))
-    .filter(({ bytes }) => bytes > UNVERIFIED_PLUGIN_TEXT_BUDGET)
-    .map(({ bytes, entry }) => ({
-      file: path.join(plugins, entry.name),
-      ref: `${Math.round(bytes / 1024)} KiB of text`,
-      why: `over the directory's ${UNVERIFIED_PLUGIN_TEXT_BUDGET / 1024} KiB per plugin; move skills to another plugin`,
-    }));
-
 export const checkSkillRefs = (root: string = DEFAULT_ROOT) => {
   const plugins = path.join(root, "plugins");
 
@@ -132,7 +109,7 @@ export const checkSkillRefs = (root: string = DEFAULT_ROOT) => {
     walk(skillsRoot);
   }
 
-  const issues: SkillRefIssue[] = budgetIssues(plugins);
+  const issues: SkillRefIssue[] = [];
 
   for (const file of mdFiles) {
     const text = readFileSync(file, "utf-8");

@@ -20,7 +20,6 @@
     "bootstrap": "node scripts/bootstrap.ts",
     "dogfood": "node scripts/dogfood.ts",
     "dogfood:reset": "node scripts/dogfood-reset.ts",
-    "plugin:openai": "node scripts/pack-openai-plugin.ts",
     "trailer:capture": "node scripts/trailer-capture.ts",
     "dev": "turbo watch studio dev --continue --filter=!./games/*",
     "dev:web": "turbo watch dev -F @repo/web...",

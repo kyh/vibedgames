@@ -11,7 +11,8 @@ import type Phaser from "phaser";
 import { Scale, Scene, Scenes } from "phaser";
 
 import { CONTROLS } from "../controls.ts";
-import { HEROES } from "../data/heroes.ts";
+import { HEROES, SLOT_LABEL } from "../data/heroes.ts";
+import { TEAM_SIZE } from "../data/siege.ts";
 import { chipTexts } from "../pause-overlay.ts";
 import { FONT } from "../render/font.ts";
 import { heroSheetTex } from "../render/sprites.ts";
@@ -94,7 +95,10 @@ export class MenuScene extends Scene {
 
     if (params.get("auto") === "1") {
       notifyGameStarted();
-      this.scene.start("Game", { heroId: this.selected, online: params.get("online") === "1" });
+      this.scene.start("Game", {
+        heroId: this.selected,
+        online: params.get("online") === "1",
+      });
 
       return;
     }
@@ -123,6 +127,7 @@ export class MenuScene extends Scene {
     const gridBottom = this.buildHeroCards(W);
     this.buildDetailPanel(W, gridBottom);
     const btnY = this.buildStartButtons(W, H);
+    this.buildModeTag(W, btnY);
     this.buildControlsPlaque(btnY);
     this.unwatchControls?.();
     this.unwatchControls = watchControlContext(() => {
@@ -348,6 +353,25 @@ export class MenuScene extends Scene {
     }
 
     return btnY;
+  }
+
+  private buildModeTag(W: number, btnY: number) {
+    this.add
+      .text(
+        W / 2,
+        btnY - 57,
+        `BOSS SIEGE ${TEAM_SIZE}v${TEAM_SIZE}  ·  shoot crystals, gear up, topple the Guardian`,
+        {
+          align: "center",
+          backgroundColor: "#f3e3bdee",
+          color: "#3d2b18",
+          fontFamily: FONT,
+          fontSize: this.compactH ? "13px" : "15px",
+          padding: { x: 14, y: 6 },
+        },
+      )
+      .setOrigin(0.5)
+      .setDepth(5);
   }
 
   private readonly onMenuKeyDown = (event: KeyboardEvent) => {
@@ -687,7 +711,7 @@ export class MenuScene extends Scene {
 
     if (compact) {
       container.setScale(Math.min(1, (W - 24) / maxRowW)).setPosition(W / 2, btnY + 42);
-      this.detailLimitY = btnY - 40;
+      this.detailLimitY = btnY - 76;
 
       return;
     }
@@ -719,7 +743,7 @@ export class MenuScene extends Scene {
       container.add(corner);
     }
 
-    container.setPosition(W / 2, btnY - 44 - (panelTop + panelH));
+    container.setPosition(W / 2, btnY - 80 - (panelTop + panelH));
     this.detailLimitY = container.y + panelTop - 6;
   }
 
@@ -738,7 +762,7 @@ export class MenuScene extends Scene {
     this.detailName.setText(`${h.name}, ${h.title}  —  ${h.role}`);
 
     const abilities = (["Q", "W", "E", "R"] as const)
-      .map((k) => `[${k}] ${h.abilities[k].name}`)
+      .map((k) => `[${SLOT_LABEL[k]}] ${h.abilities[k].name}`)
       .join("    ");
 
     const fits = () => this.detail.y + this.detail.height <= this.detailLimitY;

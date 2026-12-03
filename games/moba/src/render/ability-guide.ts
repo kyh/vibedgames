@@ -1,9 +1,9 @@
-import { HERO_BY_ID } from "../data/heroes.ts";
+import { HERO_BY_ID, SLOT_LABEL } from "../data/heroes.ts";
 import type { AbilityKey } from "../data/heroes.ts";
 import type { MatchResult } from "../scenes/game-scene.ts";
 import type { Unit } from "../sim/types.ts";
 import { FONT } from "./font.ts";
-import { abilityExplanation, experienceProgress } from "./hud-presentation.ts";
+import { abilityExplanation } from "./hud-presentation.ts";
 
 const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 
@@ -16,8 +16,8 @@ const CSS = `
   .moba-ability-guide button[aria-pressed=true]{background:#325c69;color:#fff2ce;border-color:#203b43}
   .moba-ability-guide .guide-toggle{position:absolute;width:112px;pointer-events:auto;background:#d4bb8c url(assets/ui/carved3.webp) center/100% 100% no-repeat;border:0}
   .moba-ability-guide .guide-toggle .guide-key{display:none}
-  .moba-ability-guide .guide-toggle[data-flat=true]{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:5px 0 0;background:none;color:#4a3320;font-size:12px;line-height:1}
-  .moba-ability-guide .guide-toggle[data-flat=true] .guide-key{display:block;font-size:9px;color:#8a7350}
+  .moba-ability-guide .guide-toggle[data-flat=true]{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:8px 0 0;background:none;color:#4a3320;font-size:12px;line-height:1}
+  .moba-ability-guide .guide-toggle[data-flat=true] .guide-key{display:block;font-size:11px;color:#5a3e22}
   .moba-ability-guide .guide-toggle[data-flat=true]:hover,.moba-ability-guide .guide-toggle[data-flat=true][aria-expanded=true]{color:#9c2f2f}
   .moba-ability-guide section{position:absolute;box-sizing:border-box;pointer-events:auto;display:flex;flex-direction:column;border:3px solid #786044;border-radius:3px;background:#e6d2a9;box-shadow:0 4px 0 #352c2260;overflow:hidden}
   .moba-ability-guide header{display:flex;flex-shrink:0;align-items:center;gap:8px;padding:7px 10px 0}
@@ -101,8 +101,8 @@ export class AbilityGuide {
   private readonly panel = el("section");
   private readonly close = button("guide-close", "×");
   private readonly title = el("h2");
-  private readonly experience = el("p", "guide-xp");
-  private readonly tabs = KEYS.map((key) => ({ button: button("", key), key }));
+  private readonly arcana = el("p", "guide-xp");
+  private readonly tabs = KEYS.map((key) => ({ button: button("", SLOT_LABEL[key]), key }));
   private readonly copy = el("div", "guide-copy");
   private readonly name = el("h3");
   private readonly rank = el("p", "guide-rank");
@@ -131,7 +131,7 @@ export class AbilityGuide {
     this.panel.setAttribute("aria-label", "Champion ability guide");
     this.close.setAttribute("aria-label", "Close ability guide");
     const heading = el("div", "guide-heading");
-    heading.append(this.title, this.experience);
+    heading.append(this.title, this.arcana);
     const header = el("header");
     header.append(heading, this.close);
     const nav = el("nav");
@@ -248,7 +248,7 @@ export class AbilityGuide {
         return;
       }
 
-      const key = KEYS.find((k) => k === event.key.toUpperCase());
+      const key = KEYS.find((k) => SLOT_LABEL[k] === event.key.toUpperCase());
 
       if (key && event.type === "keydown") {
         this.selected = key;
@@ -286,15 +286,18 @@ export class AbilityGuide {
   refresh() {
     const me = this.gs.player;
     const hero = me?.hero;
-    this.root.hidden = !hero || !!this.gs.matchResult || this.options.blocked();
+    const blocked = this.options.blocked();
+    this.toggle.disabled = blocked;
+    this.root.hidden =
+      !hero || !!this.gs.matchResult || (blocked && this.toggle.dataset.flat !== "true");
 
     if (!me || !hero || !this.open) {
       return;
     }
 
-    const signature = `${hero.defId}:${hero.level}:${Math.floor(hero.xp)}:${hero.abilityPoints}:${
-      me.alive
-    }:${this.selected}:${KEYS.map((key) => hero.abilities[key].rank).join(",")}`;
+    const signature = `${hero.defId}:${hero.upgrades.arcana}:${me.alive}:${this.selected}:${KEYS.map(
+      (key) => hero.abilities[key].rank,
+    ).join(",")}`;
 
     if (signature === this.signature) {
       this.refreshOverflow();
@@ -310,12 +313,12 @@ export class AbilityGuide {
     }
 
     this.title.textContent = HERO_BY_ID[hero.defId]?.name ?? "Your champion";
-    this.experience.textContent = `Level ${hero.level} · ${experienceProgress(hero).text}`;
+    this.arcana.textContent = `Arcana tier ${hero.upgrades.arcana}`;
     this.name.textContent = explanation.name;
     this.rank.textContent = explanation.rank;
     this.description.textContent = explanation.description;
     this.costs.textContent = explanation.costs;
-    this.unlock.textContent = me.alive ? explanation.unlock : "Upgrade after respawning";
+    this.unlock.textContent = explanation.unlock;
 
     for (const tab of this.tabs) {
       tab.button.setAttribute("aria-pressed", String(tab.key === this.selected));

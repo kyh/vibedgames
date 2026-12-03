@@ -2,6 +2,7 @@ import type { Team, DamageType, CreepKind, StructTier } from "../data/config.ts"
 import type { LaneId } from "../data/map.ts";
 import type { AbilityKey } from "../data/heroes.ts";
 import type { Vec2 } from "./math.ts";
+import type { CrystalKind, UpgradeId } from "../data/siege.ts";
 
 export type { Team, DamageType } from "../data/config.ts";
 
@@ -30,13 +31,13 @@ export type Status =
   | { kind: "damageReduction"; until: number; pct: number; id: string }
   | { kind: "reflect"; until: number; pct: number; id: string }
   | { kind: "untargetable"; until: number }
-  | { kind: "aegis"; until: number }
   | { kind: "unstoppable"; until: number }
   | { kind: "damageAmp"; until: number; pct: number; id: string }
   | { kind: "lifesteal"; until: number; pct: number; id: string }
   | { kind: "empowerNextAttack"; until: number; bonus: number; id: string }
   | { kind: "splashAttacks"; until: number; left: number; radius: number; pct: number; id: string }
-  | { kind: "spellAmp"; until: number; pct: number; id: string };
+  | { kind: "spellAmp"; until: number; pct: number; id: string }
+  | { kind: "might"; until: number; pct: number; id: string };
 
 export type Order =
   | { type: "idle" }
@@ -68,21 +69,13 @@ export type HeroState = {
   ownerId: string;
   isBot: boolean;
   slot: number;
-  level: number;
-  xp: number;
   gold: number;
-  reliableGoldSpent: number;
-  abilityPoints: number;
   abilities: Record<AbilityKey, AbilitySlot>;
-  items: string[];
-  itemActiveReadyAt: Record<string, number>;
   respawnAt: number;
   killStreak: number;
   deaths: number;
   kills: number;
   assists: number;
-  lastHits: number;
-  denies: number;
   recentDamageFrom: Record<string, number>;
   channel: ChannelState | null;
   dashUntil: number;
@@ -92,6 +85,12 @@ export type HeroState = {
   botLane: LaneId;
   botNextDecisionAt: number;
   botRetreating: boolean;
+  /** Aim (unit vector) and trigger for aimed basic attacks. */
+  aimX: number;
+  aimY: number;
+  firing: boolean;
+  /** Armory tiers bought. */
+  upgrades: Record<UpgradeId, number>;
 };
 
 export type CreepState = {
@@ -102,8 +101,9 @@ export type CreepState = {
   spawnWave: number;
   camp?: string;
   goldOverride?: [number, number];
-  xpOverride?: number;
   boss?: boolean;
+  /** A siege crystal: a still target that pays the last hitter's team. */
+  crystal?: CrystalKind;
 };
 
 export type StructureState = {
@@ -132,10 +132,7 @@ export type Unit = {
 
   hp: number;
   maxHp: number;
-  mp: number;
-  maxMp: number;
   hpRegen: number;
-  mpRegen: number;
 
   baseDamage: number;
   armor: number;
@@ -144,13 +141,14 @@ export type Unit = {
   projectileSpeed: number;
   moveSpeedBase: number;
   magicResist: number;
-  bonusSpellAmp: number;
-  bonusLifesteal: number;
 
   lastAttackAt: number;
   pendingAttack: {
     targetId: string;
     resolveAt: number;
+    /** Aimed attack: the direction it leaves in (targetId is then ""). */
+    aimX?: number;
+    aimY?: number;
   } | null;
 
   order: Order;
@@ -163,6 +161,39 @@ export type Unit = {
   hero?: HeroState;
   creep?: CreepState;
   structure?: StructureState;
+  /** Siege bosses (Grimhorn, the Guardians): their telegraphed attack clock. */
+  boss?: BossState;
+};
+
+export type BossKind = "grimhorn" | "guardian";
+
+export type BossState = {
+  kind: BossKind;
+  nextAt: number;
+  /** Index into the boss's attack rotation. */
+  step: number;
+  /** Who hit it lately (id → sim ms): a boss only fights those who started it. */
+  provokedBy: Record<string, number>;
+};
+
+/** A boss attack's warning: drawn on the ground, it lands at `hitAt`. */
+export type Telegraph = {
+  id: string;
+  ownerId: string;
+  team: Team;
+  zone: "circle" | "cone";
+  x: number;
+  y: number;
+  r: number;
+  /** Cone: centre angle and half-width (radians). */
+  ang: number;
+  arc: number;
+  startAt: number;
+  hitAt: number;
+  damage: number;
+  slowPct: number;
+  /** Hits neutral-team units too (bosses are neutral; guardians are not). */
+  neutral: boolean;
 };
 
 export type Projectile = {
@@ -180,6 +211,8 @@ export type Projectile = {
   kind: "arrow" | "bolt" | "fireball" | "dynamite" | "tower";
   radius: number;
   onHit?: ProjectileHit;
+  /** Aimed shot: flies (dirX, dirY) until it hits the first enemy or `left` px run out. */
+  aimed?: { dirX: number; dirY: number; left: number; hitR: number };
 };
 
 export type ProjectileHit =
@@ -215,12 +248,33 @@ export type FxEvent =
       actor?: { unitId: string; at: number };
     }
   | { t: "blink"; x: number; y: number; x2: number; y2: number }
-  | { t: "levelup"; x: number; y: number; unitId: string }
+  | { t: "empower"; x: number; y: number; unitId: string }
   | { t: "gold"; x: number; y: number; amount: number; heroId: string }
   | { t: "heal"; x: number; y: number; amount: number }
   | { t: "structureDown"; x: number; y: number; team: Team; tier: StructTier }
   | { t: "kill"; killer: string; victim: string; team: Team }
   | { t: "notify"; text: string; tone: "good" | "bad" | "neutral" }
+  | {
+      /** A melee hero's aimed swing: an arc of `r` around `ang`. */
+      t: "swing";
+      x: number;
+      y: number;
+      ang: number;
+      r: number;
+      team: Team;
+      hero?: string;
+    }
+  | { t: "fizzle"; x: number; y: number; kind: Projectile["kind"] }
+  | {
+      t: "slam";
+      x: number;
+      y: number;
+      r: number;
+      zone: "circle" | "cone";
+      ang: number;
+      arc: number;
+    }
+  | { t: "teamGold"; x: number; y: number; amount: number; team: Team; source: string }
   | {
       t: "ability";
       effect: string;
@@ -249,6 +303,7 @@ export interface World {
   fx: FxEvent[];
   seq: number;
   rngState: number;
+  telegraphs: Telegraph[];
 }
 
 /** Advance the world RNG (mulberry32). Mutates rngState; returns [0,1). */
@@ -292,7 +347,6 @@ export type GroundEffect = {
   dtype?: DamageType;
   slowPct?: number;
   allyHealPerTick?: number;
-  allyManaPerTick?: number;
   cleanse?: boolean;
   burnDps?: number;
   burnDuration?: number;

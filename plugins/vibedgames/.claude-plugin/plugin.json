@@ -1,7 +1,7 @@
 {
   "name": "vibedgames",
-  "description": "Seed your coding agent with a game studio: design, scaffold, add multiplayer, tune feel, playtest and ship browser games with the vg CLI. Pairs with vibedgames-assets and vibedgames-3d.",
-  "version": "2.3.0",
+  "description": "Seed your coding agent with a game studio: design, scaffold, generate art and audio, add multiplayer, tune feel, and ship browser games with the vg CLI.",
+  "version": "2.2.3",
   "author": {
     "name": "vibedgames",
     "url": "https://www.vibedgames.com"
@@ -14,9 +14,12 @@
     "game-development",
     "browser-games",
     "phaser",
+    "threejs",
     "multiplayer",
+    "asset-generation",
+    "pixel-art",
+    "sprites",
     "game-design",
-    "playtesting",
     "deploy"
   ]
 }

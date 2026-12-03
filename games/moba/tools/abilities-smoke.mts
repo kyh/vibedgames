@@ -131,11 +131,9 @@ for (const def of HEROES) {
 
     hero.abilities[key].rank = 1;
     hero.abilities[key].readyAt = 0;
-    caster.mp = caster.maxMp;
     w.fx.length = 0;
 
     const before = footprint(w, caster, enemy, ally);
-    const mpBefore = caster.mp;
     let ok = false;
 
     if (ability.targeting === "unit") {
@@ -149,7 +147,6 @@ for (const def of HEROES) {
 
     const label = `${def.id}:${key} ${ability.name}`;
     check(`${label} casts`, ok);
-    check(`${label} spends mana`, caster.mp < mpBefore, `mp ${mpBefore}→${caster.mp}`);
     check(`${label} starts cooldown`, hero.abilities[key].readyAt > w.now);
     check(
       `${label} cues the cast`,

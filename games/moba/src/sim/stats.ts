@@ -1,6 +1,9 @@
 import { physicalMultiplier, magicMultiplier } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
+import { UPGRADE_FX } from "../data/siege.ts";
 import type { Status, Unit } from "./types.ts";
+
+const FIREPOWER_PCT = UPGRADE_FX.damagePctPerTier;
 
 export const disabled = (u: Unit) => {
   if (u.statuses.some((s) => s.kind === "unstoppable")) {
@@ -90,8 +93,21 @@ export const effectiveArmor = (u: Unit) => {
 
 export const effectiveAttackDamage = (u: Unit) => u.baseDamage;
 
+/** Outgoing damage multiplier: Armory Firepower tiers plus Might (boss reward). */
+export const outgoingMult = (u: Unit) => {
+  let pct = (u.hero?.upgrades.firepower ?? 0) * FIREPOWER_PCT;
+
+  for (const s of u.statuses) {
+    if (s.kind === "might") {
+      pct += s.pct;
+    }
+  }
+
+  return 1 + pct / 100;
+};
+
 export const spellAmp = (u: Unit) => {
-  let amp = u.bonusSpellAmp;
+  let amp = 0;
 
   for (const s of u.statuses) {
     if (s.kind === "spellAmp") {
@@ -127,7 +143,7 @@ export const damageAmpOn = (u: Unit) => {
 };
 
 export const lifestealPct = (u: Unit) => {
-  let p = u.bonusLifesteal;
+  let p = 0;
 
   for (const s of u.statuses) {
     if (s.kind === "lifesteal") {

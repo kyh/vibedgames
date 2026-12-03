@@ -5,7 +5,7 @@ import { VirtualGamepad } from "./core.ts";
 import { preShow, safeAreaInset } from "./safe-area.ts";
 import { screenSpacePosition, screenSpaceTransform } from "./screen-space.ts";
 import type { ScreenSpaceTransform } from "./screen-space.ts";
-import type { StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.ts";
+import type { AimState, StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.ts";
 
 export interface PhaserGamepadRenderOptions {
   /** Render depth of the overlay Graphics (default 95 — above the world,
@@ -45,6 +45,10 @@ export interface PhaserGamepad {
   /** Edge-triggered press since last `update()` (tap = one action). */
   justPressed: (id: string) => boolean;
   justReleased: (id: string) => boolean;
+  /** An aim button's live drag (see `ButtonOptions.aim`). */
+  getAim: (id: string) => AimState;
+  /** The drag an aim button had when released this frame, else null. */
+  releasedAim: (id: string) => AimState | null;
   /** Recolor the knob + buttons (e.g. to the local player's color). */
   setTint: (color: number) => void;
   /** Hide the overlay regardless of `visible` policy — e.g. behind a start
@@ -139,6 +143,18 @@ const drawGamepad = (g: Phaser.GameObjects.Graphics, pad: VirtualGamepad, tint: 
 
   for (const b of pad.getButtonLayout()) {
     if (b.rest) {
+      continue;
+    }
+
+    if (b.aim?.active === true) {
+      const { radius, dx, dy } = b.aim;
+      const d = Math.hypot(dx, dy);
+      const k = d > radius ? radius / d : 1;
+      g.fillStyle(0xff_ff_ff, 0.05).fillCircle(b.x, b.y, radius + b.radius * 0.5);
+      g.lineStyle(2, 0xff_ff_ff, 0.2).strokeCircle(b.x, b.y, radius + b.radius * 0.5);
+      g.fillStyle(tint, 0.3).fillCircle(b.x + dx * k, b.y + dy * k, b.radius * 0.6);
+      g.lineStyle(2, tint, 0.95).strokeCircle(b.x + dx * k, b.y + dy * k, b.radius * 0.6);
+
       continue;
     }
 
@@ -273,6 +289,7 @@ export const attachVirtualGamepad: (
 
       labels.clear();
     },
+    getAim: (id) => pad.getAim(id),
     getStick: () => pad.getStick(),
     isButtonDown: (id) => pad.isButtonDown(id),
     get isTouch() {
@@ -281,6 +298,7 @@ export const attachVirtualGamepad: (
     justPressed: (id) => pad.justPressed(id),
     justReleased: (id) => pad.justReleased(id),
     pad,
+    releasedAim: (id) => pad.releasedAim(id),
     setTint: (color) => {
       tint = color;
     },
@@ -316,6 +334,8 @@ export type { PadButton, PhysicalGamepadOptions } from "./physical.ts";
 export type { CameraView, ScreenSpaceTransform } from "./screen-space.ts";
 
 export type {
+  AimOptions,
+  AimState,
   ButtonLayout,
   ButtonOptions,
   Dir4,

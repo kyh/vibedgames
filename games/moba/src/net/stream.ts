@@ -7,6 +7,7 @@ import {
   isNumberRecord,
   isProjectileRow,
   isRowRecord,
+  isTelegraphRow,
   isUnitRow,
 } from "./rows.ts";
 import { parseFxBatch, rebuildMap } from "./snapshot.ts";
@@ -14,7 +15,7 @@ import type { Tick } from "./snapshot.ts";
 
 type Sent = Map<string, string | number | boolean | null>;
 
-const NESTED = new Set(["hero", "creep", "structure"]);
+const NESTED = new Set(["hero", "creep", "structure", "boss"]);
 
 const QUANTUM = new Map([
   ["x", 10],
@@ -22,14 +23,14 @@ const QUANTUM = new Map([
   ["tx", 10],
   ["ty", 10],
   ["hp", 10],
-  ["mp", 10],
   ["vx", 1],
   ["vy", 1],
   ["hero.gold", 10],
-  ["hero.xp", 10],
+  ["hero.aimX", 20],
+  ["hero.aimY", 20],
 ]);
 
-const IMMUTABLE = new Set(["creep.waypoints"]);
+const IMMUTABLE = new Set(["creep.waypoints", "aimed", "boss.provokedBy"]);
 
 const sigReplacer = (key: string, value: JsonValue) =>
   key === "until" || key === "nextTick" ? undefined : value;
@@ -123,6 +124,7 @@ const worldFields: (w: World) => [string, JsonValue, string | number | boolean |
   const mines = Object.fromEntries(w.mines);
 
   return [
+    ["telegraphs", w.telegraphs, JSON.stringify(w.telegraphs)],
     ["phase", w.phase, w.phase],
     ["winner", w.winner, w.winner],
     ["nextWaveAt", w.nextWaveAt, w.nextWaveAt],
@@ -296,8 +298,22 @@ const patchRecord = (target: JsonObject, patch: JsonObject) => {
 };
 
 const applyWorldPatch = (w: World, patch: JsonObject) => {
-  const { phase, winner, nextWaveAt, waveCount, seq, rngState, campRespawnAt, mines, grounds } =
-    patch;
+  const {
+    phase,
+    winner,
+    nextWaveAt,
+    waveCount,
+    seq,
+    rngState,
+    campRespawnAt,
+    mines,
+    grounds,
+    telegraphs,
+  } = patch;
+
+  if (Array.isArray(telegraphs)) {
+    w.telegraphs = telegraphs.filter((g) => isTelegraphRow(g));
+  }
 
   if (phase === "playing" || phase === "ended") {
     w.phase = phase;

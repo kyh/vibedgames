@@ -93,13 +93,13 @@ export const createManifest: (heroId: string) => PlaytestManifest<MobaDiagnostic
   return {
     actions: abilityActions(heroId),
     goal: [
-      "You are one hero in a 3v3 MOBA against bots, fighting in a lane. game.score rises with every point of damage you deal to enemies, last hits on enemy creeps (+50), hero kills (+500) and assists (+200) — raise it and stay alive; dying costs ~10+ seconds (game.player.alive false, respawnInSec).",
+      "You are one hero in a 4v4 Boss Siege MOBA against bots, fighting in a lane. game.score rises with every point of damage you deal to enemies, hero kills (+500) and assists (+200) — raise it and stay alive; dying costs ~7+ seconds (game.player.alive false, respawnInSec).",
       "All vectors are from your hero in pixels (+dx right, +dy down); your attack reaches a target when its inRange is true.",
       "push_lane is the default: it walks the safe route to the front of your creep wave and attacks whatever comes into range — creeps first, then game.enemyTower once attackable; it waits outside an enemy tower's range until your creeps are under it (enemyTower.alliedCreepsInItsRange > 0).",
       "attack_hero when game.enemyHero is not null, its dist is under 700, and you are not weaker (your player.hpPct >= its hpPct, or enemyHeroesNear <= 1 and player.hpPct > 0.5).",
       "hold_and_attack when game.towerDanger is false and an enemy is already inRange and you should not step further forward (enemyHeroesNear >= 2, or game.underEnemyTower).",
       "retreat EARLY — decisions land ~0.25 s late and a hero loses 10% hp in that time: retreat when player.hpPct < 0.4, or when game.towerDanger is true, or when enemyHeroesNear >= 2 and player.hpPct < 0.6. Keep retreating until player.hpPct > 0.8 if game.home.dist < 1200 (the fountain heals fast). Otherwise go back to push_lane.",
-      "Abilities cost mana and have cooldowns; game.abilities.<key>.usable already folds in cooldown, mana and a target in reach.",
+      "Abilities have cooldowns and no mana; game.abilities.<key>.usable already folds in cooldown and a target in reach.",
     ].join(" "),
     move: {
       attack_hero: {

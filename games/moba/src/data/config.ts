@@ -5,42 +5,8 @@ export type DamageType = "physical" | "magic" | "pure";
 export const TEAMS: Team[] = ["radiant", "dire"];
 export const enemyOf: (t: Team) => Team = (t) => (t === "radiant" ? "dire" : "radiant");
 
-export const MAX_LEVEL = 16;
 export const HERO_MAGIC_RESIST = 0.25;
 export const PASSIVE_GOLD_PER_SEC = 1.5;
-
-export const XP_CURVE = [
-  0, 240, 600, 1080, 1680, 2400, 3240, 4200, 5280, 6480, 7800, 9240, 10_800, 12_480, 14_280, 16_200,
-];
-
-export const levelForXp = (xp: number) => {
-  let lvl = 1;
-
-  for (let i = 1; i < XP_CURVE.length; i += 1) {
-    if (xp >= (XP_CURVE[i] ?? Infinity)) {
-      lvl = i + 1;
-    } else {
-      break;
-    }
-  }
-
-  return Math.min(lvl, MAX_LEVEL);
-};
-
-export const respawnTime = (level: number) => Math.min(6 + 4 * level, 70);
-
-export const abilityRankCap = (key: "Q" | "W" | "E" | "R", heroLevel: number) => {
-  const unlocks = key === "R" ? [6, 11, 16] : [1, 3, 5, 7];
-  let cap = 0;
-
-  for (const u of unlocks) {
-    if (heroLevel >= u) {
-      cap += 1;
-    }
-  }
-
-  return cap;
-};
 
 export const physicalMultiplier = (armor: number) => {
   const k = 0.06 * armor;
@@ -65,7 +31,6 @@ export interface CreepDef {
   attackSpeed: number;
   projectileSpeed: number;
   goldBounty: [number, number];
-  xpBounty: number;
   radius: number;
   /** physical-damage multiplier this creep deals to structures */
   structureDamageMult: number;
@@ -87,7 +52,6 @@ export const CREEPS = {
     projectileSpeed: 0,
     radius: 26,
     structureDamageMult: 1.5,
-    xpBounty: 36,
   },
   ranged: {
     armor: 0,
@@ -102,7 +66,6 @@ export const CREEPS = {
     projectileSpeed: 800,
     radius: 24,
     structureDamageMult: 1.2,
-    xpBounty: 44,
   },
   siege: {
     armor: 4,
@@ -117,7 +80,6 @@ export const CREEPS = {
     projectileSpeed: 0,
     radius: 30,
     structureDamageMult: 3.5,
-    xpBounty: 70,
   },
 } satisfies Record<CreepKind, CreepDef>;
 
@@ -209,14 +171,9 @@ export const TOWER_RAMP_MAX = 4;
 
 export const ECON = {
   assistFraction: 0.6,
-  denyXpFraction: 0.5,
-  heroKillBaseBounty: 200,
-  heroKillPerLevel: 12,
   shutdownBonus: 75,
-  startingGold: 600,
   streakBonusCap: 280,
   streakBonusPerKill: 40,
-  xpShareRadius: 1200,
 };
 
 export const SIM_HZ = 30;

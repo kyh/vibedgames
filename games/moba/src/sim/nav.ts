@@ -16,5 +16,9 @@ export const nav = () => {
 export const findPath = (from: Vec2, to: Vec2) => {
   const path = nav().findPath(from, to);
 
-  return path ?? [{ x: to.x, y: to.y }];
+  if (!path) {
+    return [{ x: to.x, y: to.y }];
+  }
+
+  return path.length > 1 ? path.slice(1) : path;
 };

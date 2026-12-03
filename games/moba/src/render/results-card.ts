@@ -15,7 +15,7 @@ interface ResultButton {
 }
 
 interface ResultPersonal {
-  frame: Phaser.GameObjects.Image;
+  frame: Phaser.GameObjects.Rectangle;
   portrait: Phaser.GameObjects.Image;
   name: Phaser.GameObjects.Text;
   role: Phaser.GameObjects.Text;
@@ -64,7 +64,7 @@ const layoutPersonalPortrait = (p: ResultPersonal, narrow: boolean) => {
   const px = narrow ? -116 : -205;
   const py = narrow ? -59 : -8;
   const size = narrow ? 90 : 138;
-  p.frame.setPosition(px, py).setDisplaySize(size, size);
+  p.frame.setPosition(px, py).setSize(size, size);
   p.portrait.setPosition(px, py).setDisplaySize(size - 12, size - 12);
   p.name
     .setOrigin(0, 0.5)
@@ -82,7 +82,7 @@ const layoutPersonalStats = (p: ResultPersonal, narrow: boolean, width: number) 
   p.kdaLabel.setPosition(narrow ? 0 : 94, narrow ? 49 : 54).setFontSize(narrow ? 11 : 12);
 
   for (const [i, stat] of p.stats.entries()) {
-    const x = -width / 2 + 28 + (i + 0.5) * ((width - 56) / 4);
+    const x = -width / 2 + 28 + (i + 0.5) * ((width - 56) / p.stats.length);
     stat.value.setPosition(x, narrow ? 94 : 92).setFontSize(narrow ? 20 : 21);
     stat.label.setPosition(x, narrow ? 119 : 114).setFontSize(narrow ? 10 : 11);
   }
@@ -113,7 +113,7 @@ export class ResultCard {
     this.data = data;
     this.canReplay = canReplay;
     this.veil = scene.add
-      .rectangle(0, 0, 1, 1, 0x05_08_0e, 0.68)
+      .rectangle(0, 0, 1, 1, 0x05_08_0e, 0.8)
       .setOrigin(0)
       .setDepth(50_000)
       .setInteractive();
@@ -146,7 +146,7 @@ export class ResultCard {
     this.root.add([this.panel, this.ribbon, this.title, this.context]);
 
     if (data.kind === "assigned") {
-      const frame = scene.add.image(0, 0, "ui-panel");
+      const frame = scene.add.rectangle(0, 0, 1, 1, 0x4a_33_20, 0.1).setStrokeStyle(2, 0x8a_73_50);
       const portrait = scene.add.image(0, 0, heroSheetTex(data.heroId, data.team), 0);
       const name = text(data.heroName, 26, "#4a3320");
       const role = text(`${data.heroTitle}\n${data.role}`, 14, "#6b533c");
@@ -154,9 +154,7 @@ export class ResultCard {
       const kdaLabel = text("KILLS  /  DEATHS  /  ASSISTS", 12, "#6b533c");
 
       const stats = [
-        { label: "LEVEL", value: data.level },
-        { label: "LAST HITS", value: data.lastHits },
-        { label: "DENIES", value: data.denies },
+        { label: "ARMORY TIERS", value: data.armory },
         { label: "GOLD HELD", value: Math.floor(data.gold) },
       ].map((stat) => ({
         label: text(stat.label, 11, "#6b533c"),

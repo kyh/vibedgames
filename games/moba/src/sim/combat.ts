@@ -5,25 +5,36 @@ import {
   TOWER_RAMP_MAX,
   attackIntervalMs,
   enemyOf,
-  levelForXp,
-  respawnTime,
 } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
 import { HERO_BY_ID, valAt } from "../data/heroes.ts";
+import {
+  CRYSTAL_STATS,
+  SHOT_CADENCE,
+  SHOT_MIN_SPEED,
+  SHOT_RADIUS,
+  SHOT_RANGE_PAD,
+  SHOT_WINDUP_MELEE,
+  SHOT_WINDUP_RANGED,
+  SIEGE,
+  SWING_HALF_ARC,
+  SWING_REACH,
+} from "../data/siege.ts";
 import { dist, dist2 } from "./math.ts";
 import {
   absorbShield,
   addStatus,
   computeDamage,
+  disabled,
   effectiveAttackDamage,
   effectiveAttackSpeed,
   lifestealPct,
+  outgoingMult,
   spellAmp,
   tauntTarget,
   untargetable,
 } from "./stats.ts";
-import { applyHeroLevel } from "./herokit.ts";
-import type { Projectile, ProjectileHit, Unit, World } from "./types.ts";
+import type { HeroState, Projectile, ProjectileHit, Unit, World } from "./types.ts";
 import { nextId, rand } from "./types.ts";
 
 export const isEnemy = (a: Unit, b: Unit) => {
@@ -54,12 +65,33 @@ export const targetable = (v: Unit, opts: { allowStructure?: boolean } = {}) => 
   return true;
 };
 
+const hurtAlliedHeroInRange = (w: World, u: Unit, t: Unit, range: number) => {
+  for (const v of w.units.values()) {
+    const at = v.hero?.recentDamageFrom[t.id];
+
+    if (at !== undefined && w.now - at <= 1500 && v.team === u.team && v.alive) {
+      return dist(u, v) <= range;
+    }
+  }
+
+  return false;
+};
+
+const swingTargetId = (t: Unit) => {
+  const pending = t.pendingAttack?.targetId;
+
+  if (pending !== undefined && pending !== "") {
+    return pending;
+  }
+
+  return t.order.type === "attackUnit" ? t.order.targetId : null;
+};
+
 const attacksAlliedHeroInRange = (w: World, u: Unit, t: Unit, range: number) => {
-  const victimId =
-    t.pendingAttack?.targetId ?? (t.order.type === "attackUnit" ? t.order.targetId : null);
+  const victimId = swingTargetId(t);
 
   if (victimId === null || victimId === "") {
-    return false;
+    return hurtAlliedHeroInRange(w, u, t, range);
   }
 
   const victim = w.units.get(victimId);
@@ -84,7 +116,7 @@ const acquireForStructure = (w: World, u: Unit, range: number) => {
       continue;
     }
 
-    if (t.kind === "structure") {
+    if (t.kind === "structure" || t.creep?.crystal !== undefined) {
       continue;
     }
 
@@ -113,6 +145,9 @@ const acquireForStructure = (w: World, u: Unit, range: number) => {
 
   return priorityHero ?? creep ?? hero;
 };
+
+const autoTargetable = (t: Unit) =>
+  targetable(t, { allowStructure: true }) && t.creep?.crystal === undefined;
 
 /** Nearest enemy a unit may auto-attack given its order + standard aggro. */
 export const acquireTarget = (w: World, u: Unit) => {
@@ -150,13 +185,9 @@ export const acquireTarget = (w: World, u: Unit) => {
       continue;
     }
 
-    if (!targetable(t, { allowStructure: true })) {
-      continue;
-    }
-
     const d2 = dist2(u, t);
 
-    if (d2 > range * range) {
+    if (d2 > range * range || !autoTargetable(t)) {
       continue;
     }
 
@@ -274,102 +305,89 @@ const spawnAttackProjectile = (w: World, u: Unit, target: Unit, dmg: number) => 
 
 const heroName = (u: Unit) => (u.hero ? (HERO_BY_ID[u.hero.defId]?.name ?? u.hero.defId) : u.id);
 
-const nearbyEnemyHeroes = (w: World, victim: Unit, radius: number) => {
-  const out: Unit[] = [];
-  const r2 = radius * radius;
-
-  for (const u of w.units.values()) {
-    if (u.kind !== "hero" || !u.alive || !isEnemy(u, victim)) {
-      continue;
-    }
-
-    if (dist2(u, victim) <= r2) {
-      out.push(u);
-    }
-  }
-
-  return out;
-};
-
-export const grantXp = (w: World, hero: Unit, xp: number) => {
-  if (!hero.hero) {
-    return;
-  }
-
-  hero.hero.xp += xp;
-  const newLevel = levelForXp(hero.hero.xp);
-
-  while (hero.hero.level < newLevel) {
-    hero.hero.level += 1;
-    hero.hero.abilityPoints += 1;
-    applyHeroLevel(hero);
-    w.fx.push({ t: "levelup", unitId: hero.id, x: hero.x, y: hero.y });
-  }
-};
-
 const awardCreepKill = (w: World, victim: Unit, killer: Unit | null) => {
   if (!victim.creep) {
     return;
   }
 
   const cs = victim.creep;
+
+  if (cs.crystal !== undefined) {
+    if (killer) {
+      payTeam(w, killer.team, CRYSTAL_STATS[cs.crystal].gold, victim, "crystal");
+    }
+
+    return;
+  }
+
+  if (cs.boss === true) {
+    if (killer && killer.neutral !== true) {
+      siegeBossReward(w, killer);
+    }
+
+    return;
+  }
+
   const def = CREEPS[cs.ckind];
   const [lo, hi] = cs.goldOverride ?? def.goldBounty;
-  const xpBounty = cs.xpOverride ?? def.xpBounty;
-  const denied = victim.neutral !== true && killer !== null && killer.team === victim.team;
 
-  if (killer && killer.hero) {
-    if (denied) {
-      killer.hero.denies += 1;
-    } else {
-      const gold = Math.round(lo + rand(w) * (hi - lo));
-      killer.hero.gold += gold;
-      killer.hero.lastHits += 1;
-      w.fx.push({ amount: gold, heroId: killer.id, t: "gold", x: victim.x, y: victim.y - 20 });
+  if (killer && killer.hero && killer.team !== victim.team) {
+    const gold = Math.round(lo + rand(w) * (hi - lo));
+    killer.hero.gold += gold;
+    w.fx.push({ amount: gold, heroId: killer.id, t: "gold", x: victim.x, y: victim.y - 20 });
+  }
+};
 
-      if (cs.boss === true) {
-        addStatus(killer, { kind: "aegis", until: w.now + 300_000 });
-        w.fx.push(
-          {
-            t: "notify",
-            text: `${heroName(killer)}'s team slew Roshan — Aegis claimed!`,
-            tone: "good",
-          },
-          { t: "levelup", unitId: killer.id, x: killer.x, y: killer.y },
-        );
-      }
+const payTeam = (w: World, team: Unit["team"], amount: number, at: Unit, source: string) => {
+  for (const u of w.units.values()) {
+    if (u.kind === "hero" && u.hero && u.team === team && u.neutral !== true) {
+      u.hero.gold += amount;
     }
   }
 
-  const recipients = nearbyEnemyHeroes(w, victim, ECON.xpShareRadius);
+  w.fx.push({ amount, source, t: "teamGold", team, x: at.x, y: at.y - at.radius - 10 });
+};
 
-  if (recipients.length > 0) {
-    const xpEach = (xpBounty * (denied ? ECON.denyXpFraction : 1)) / recipients.length;
+const siegeBossReward = (w: World, killer: Unit) => {
+  const { team } = killer;
+  payTeam(w, team, SIEGE.bossTeamGold, killer, "boss");
 
-    for (const h of recipients) {
-      grantXp(w, h, xpEach);
+  for (const u of w.units.values()) {
+    if (u.kind === "hero" && u.team === team) {
+      addStatus(u, {
+        id: "boss-might",
+        kind: "might",
+        pct: SIEGE.bossBuffPct,
+        until: w.now + SIEGE.bossBuffSec * 1000,
+      });
+
+      if (u.alive) {
+        w.fx.push({ t: "empower", unitId: u.id, x: u.x, y: u.y });
+      }
     }
   }
 };
 
-const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
-  const vh = victim.hero;
+const refundUltimate = (u: Unit | null, ms: number) => {
+  const slot = u?.hero?.abilities.R;
 
-  if (!vh) {
-    return;
+  if (slot) {
+    slot.readyAt -= ms;
   }
+};
 
+const heroBounty = (vh: HeroState, killer: Unit | null) => {
   const streak = vh.killStreak;
 
   const streakBonus =
     streak >= 1 ? Math.min(ECON.streakBonusCap, ECON.streakBonusPerKill * streak) : 0;
 
-  let bounty = ECON.heroKillBaseBounty + ECON.heroKillPerLevel * vh.level + streakBonus;
+  const shutdown = streak >= 3 && killer ? ECON.shutdownBonus : 0;
 
-  if (streak >= 3 && killer) {
-    bounty += ECON.shutdownBonus;
-  }
+  return SIEGE.heroKillBounty + streakBonus + shutdown;
+};
 
+const killAssisters = (w: World, victim: Unit, vh: HeroState, killer: Unit | null) => {
   const assisters: Unit[] = [];
 
   for (const [id, t] of Object.entries(vh.recentDamageFrom)) {
@@ -382,6 +400,25 @@ const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
     if (h && h.hero && h.team !== victim.team && h.alive && h !== killer) {
       assisters.push(h);
     }
+  }
+
+  return assisters;
+};
+
+const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
+  const vh = victim.hero;
+
+  if (!vh) {
+    return;
+  }
+
+  const bounty = heroBounty(vh, killer);
+  const assisters = killAssisters(w, victim, vh, killer);
+
+  refundUltimate(killer, SIEGE.ultKillRefundMs);
+
+  for (const a of assisters) {
+    refundUltimate(a, SIEGE.ultAssistRefundMs);
   }
 
   if (killer && killer.hero && killer.team !== victim.team) {
@@ -414,15 +451,6 @@ const awardHeroKill = (w: World, victim: Unit, killer: Unit | null) => {
 
       ah.gold += each;
       ah.assists += 1;
-    }
-  }
-
-  const recipients = nearbyEnemyHeroes(w, victim, ECON.xpShareRadius);
-  const xpTotal = 100 + vh.level * 40;
-
-  if (recipients.length > 0) {
-    for (const h of recipients) {
-      grantXp(w, h, xpTotal / recipients.length);
     }
   }
 
@@ -485,26 +513,13 @@ const handleDeath = (w: World, victim: Unit, killer: Unit | null) => {
 
     h.killStreak = 0;
     h.deaths += 1;
-    const aeg = victim.statuses.find((s) => s.kind === "aegis");
 
-    if (aeg) {
-      victim.statuses = [];
-      victim.alive = true;
-      victim.hp = victim.maxHp;
-      victim.mp = victim.maxMp;
-      victim.pendingAttack = null;
-      victim.order = { type: "idle" };
-      w.fx.push(
-        {
-          t: "notify",
-          text: `${heroName(victim)} is reborn by the Aegis!`,
-          tone: "neutral",
-        },
-        { t: "levelup", unitId: victim.id, x: victim.x, y: victim.y },
-      );
-    } else {
-      h.respawnAt = w.now + respawnTime(h.level) * 1000;
-    }
+    const wait = Math.min(
+      SIEGE.respawnCap,
+      SIEGE.respawnBase + (SIEGE.respawnPerMin * w.gameTime) / 60,
+    );
+
+    h.respawnAt = w.now + wait * 1000;
   } else if (victim.kind === "structure") {
     onStructureDown(w, victim, killer);
   }
@@ -512,6 +527,10 @@ const handleDeath = (w: World, victim: Unit, killer: Unit | null) => {
 
 const scaleRawDamage = (attacker: Unit | null, victim: Unit, raw: number, opts: DamageOpts) => {
   let amount = raw;
+
+  if (attacker) {
+    amount *= outgoingMult(attacker);
+  }
 
   if (
     opts.structureBonusPct !== undefined &&
@@ -582,6 +601,20 @@ const pushHitFx = (
   });
 };
 
+const noteAttacker = (w: World, attacker: Unit | null, victim: Unit) => {
+  if (!attacker) {
+    return;
+  }
+
+  if (victim.boss) {
+    victim.boss.provokedBy[attacker.id] = w.now;
+  }
+
+  if (victim.hero) {
+    victim.hero.recentDamageFrom[attacker.id] = w.now;
+  }
+};
+
 export const dealDamage = (
   w: World,
   attacker: Unit | null,
@@ -617,9 +650,7 @@ export const dealDamage = (
   const leftover = absorbShield(victim, final);
   victim.hp -= leftover;
 
-  if (attacker && victim.hero) {
-    victim.hero.recentDamageFrom[attacker.id] = w.now;
-  }
+  noteAttacker(w, attacker, victim);
 
   if (attacker && attacker.hero && opts.isAttack === true) {
     applyLifesteal(attacker, leftover, opts);
@@ -658,6 +689,240 @@ const applySplash = (w: World, u: Unit, target: Unit, dmg: number) => {
   }
 };
 
+const aimedVictim = (owner: Unit | null, team: Unit["team"], v: Unit) => {
+  if (!v.alive || (owner !== null && v.id === owner.id)) {
+    return false;
+  }
+
+  if (v.neutral !== true && v.team === team) {
+    return false;
+  }
+
+  return targetable(v, { allowStructure: true });
+};
+
+/** Shots and swings hit a body at its chest, not its feet. */
+export const BODY_LIFT = 16;
+
+/**
+ * Begin an aimed basic attack along (ax, ay): every hero attack is aimed.
+ * Returns whether one started (off cooldown, nothing already winding up).
+ */
+export const tryAimedAttack = (w: World, u: Unit, ax: number, ay: number) => {
+  if (u.pendingAttack || !u.alive) {
+    return false;
+  }
+
+  const interval = attackIntervalMs(effectiveAttackSpeed(u)) / SHOT_CADENCE;
+
+  if (w.now - u.lastAttackAt < interval) {
+    return false;
+  }
+
+  const len = Math.hypot(ax, ay);
+
+  if (len < 1e-3) {
+    return false;
+  }
+
+  const dx = ax / len;
+  const dy = ay / len;
+  u.lastAttackAt = w.now;
+
+  if (Math.abs(dx) > 0.05) {
+    u.facing = dx >= 0 ? 1 : -1;
+  }
+
+  const windup = u.projectileSpeed > 0 ? SHOT_WINDUP_RANGED : SHOT_WINDUP_MELEE;
+  u.pendingAttack = { aimX: dx, aimY: dy, resolveAt: w.now + windup, targetId: "" };
+
+  return true;
+};
+
+const swingTargets = (w: World, u: Unit, dx: number, dy: number, reach: number) => {
+  const hits: { v: Unit; d: number }[] = [];
+  const ang = Math.atan2(dy, dx);
+
+  for (const v of w.units.values()) {
+    if (!aimedVictim(u, u.team, v)) {
+      continue;
+    }
+
+    const ox = v.x - u.x;
+    const oy = v.y - u.y;
+    const d = Math.hypot(ox, oy);
+    const edge = d - v.radius;
+
+    if (edge > reach) {
+      continue;
+    }
+
+    let diff = Math.abs(Math.atan2(oy, ox) - ang);
+
+    if (diff > Math.PI) {
+      diff = Math.PI * 2 - diff;
+    }
+
+    const slack = d > 1 ? Math.asin(Math.min(1, v.radius / d)) : Math.PI;
+
+    if (edge <= 0 || diff <= SWING_HALF_ARC + slack) {
+      hits.push({ d, v });
+    }
+  }
+
+  return hits.toSorted((a, b) => a.d - b.d);
+};
+
+const aimedDamage = (w: World, u: Unit) => {
+  let dmg = effectiveAttackDamage(u) / SHOT_CADENCE;
+  const emp = u.statuses.find((s) => s.kind === "empowerNextAttack");
+
+  if (emp && emp.kind === "empowerNextAttack") {
+    dmg += emp.bonus;
+    u.statuses = u.statuses.filter((s) => s !== emp);
+  }
+
+  return dmg * (0.92 + rand(w) * 0.16);
+};
+
+const resolveAimed = (w: World, u: Unit, dx: number, dy: number) => {
+  const dmg = aimedDamage(w, u);
+
+  if (u.projectileSpeed > 0) {
+    const left = u.attackRange + SHOT_RANGE_PAD;
+    const windfoot = u.statuses.some((s) => s.kind === "speed" && s.id === "stormcaller:E:ms");
+    const x = u.x + dx * 18;
+    const y = u.y - BODY_LIFT + dy * 18;
+
+    const p: Projectile = {
+      aimed: { dirX: dx, dirY: dy, hitR: SHOT_RADIUS, left },
+      damage: dmg,
+      dtype: "physical",
+      id: nextId(w, "p"),
+      kind: attackProjectileKind(u),
+      onHit: windfoot ? { duration: 0.8, pct: 0.12, tag: "slow" } : { tag: "none" },
+      ownerId: u.id,
+      radius: 0,
+      speed: Math.max(SHOT_MIN_SPEED, u.projectileSpeed * 1.25),
+      targetId: null,
+      team: u.team,
+      tx: x + dx * left,
+      ty: y + dy * left,
+      x,
+      y,
+    };
+
+    w.projectiles.set(p.id, p);
+
+    return;
+  }
+
+  const reach = u.attackRange + SWING_REACH;
+  w.fx.push({
+    ang: Math.atan2(dy, dx),
+    hero: u.hero?.defId,
+    r: reach,
+    t: "swing",
+    team: u.team,
+    x: u.x,
+    y: u.y,
+  });
+  const hits = swingTargets(w, u, dx, dy, reach);
+  const first = hits[0]?.v;
+
+  if (first) {
+    applySplash(w, u, first, dmg);
+  }
+
+  for (const { v } of hits) {
+    dealDamage(w, u, v, dmg, "physical", {
+      attackerSpellAmp: spellAmp(u),
+      isAttack: true,
+      structureBonusPct: boomtinkerBuildingBonus(u, v),
+    });
+  }
+};
+
+const aimedHit = (w: World, p: Projectile, x2: number, y2: number, hitR: number) => {
+  const owner = w.units.get(p.ownerId) ?? null;
+  const sx = x2 - p.x;
+  const sy = y2 - p.y;
+  const seg2 = sx * sx + sy * sy;
+  let best: Unit | null = null;
+  let bestT = Infinity;
+
+  for (const v of w.units.values()) {
+    if (!aimedVictim(owner, p.team, v)) {
+      continue;
+    }
+
+    const cx = v.x - p.x;
+    const cy = v.y - BODY_LIFT - p.y;
+    const t = seg2 < 1e-6 ? 0 : Math.max(0, Math.min(1, (cx * sx + cy * sy) / seg2));
+    const px = p.x + sx * t - v.x;
+    const py = p.y + sy * t - (v.y - BODY_LIFT);
+    const r = v.radius + hitR;
+
+    if (px * px + py * py <= r * r && t < bestT) {
+      bestT = t;
+      best = v;
+    }
+  }
+
+  return best ? { t: bestT, v: best } : null;
+};
+
+const stepAimed = (w: World, p: Projectile, dt: number) => {
+  const a = p.aimed;
+
+  if (!a) {
+    return;
+  }
+
+  const travel = Math.min(p.speed * dt, a.left);
+  const x2 = p.x + a.dirX * travel;
+  const y2 = p.y + a.dirY * travel;
+  const hit = aimedHit(w, p, x2, y2, a.hitR);
+
+  if (hit) {
+    const owner = w.units.get(p.ownerId) ?? null;
+    p.x += (x2 - p.x) * hit.t;
+    p.y += (y2 - p.y) * hit.t;
+
+    if (owner) {
+      applySplash(w, owner, hit.v, p.damage);
+    }
+
+    dealDamage(w, owner, hit.v, p.damage, p.dtype, {
+      attackerSpellAmp: owner ? spellAmp(owner) : 0,
+      isAttack: true,
+      structureBonusPct: owner ? boomtinkerBuildingBonus(owner, hit.v) : 0,
+    });
+
+    if (p.onHit?.tag === "slow") {
+      addStatus(hit.v, {
+        id: `pslow:${p.id}`,
+        kind: "slow",
+        pct: p.onHit.pct,
+        until: w.now + p.onHit.duration * 1000,
+      });
+    }
+
+    w.projectiles.delete(p.id);
+
+    return;
+  }
+
+  p.x = x2;
+  p.y = y2;
+  a.left -= travel;
+
+  if (a.left <= 0.5) {
+    w.fx.push({ kind: p.kind, t: "fizzle", x: p.x, y: p.y });
+    w.projectiles.delete(p.id);
+  }
+};
+
 /** Resolve any wind-ups whose timer elapsed: melee hit or projectile launch. */
 export const resolvePendingAttacks = (w: World) => {
   for (const u of w.units.values()) {
@@ -672,6 +937,15 @@ export const resolvePendingAttacks = (w: World) => {
     }
 
     u.pendingAttack = null;
+
+    if (pa.aimX !== undefined && pa.aimY !== undefined) {
+      if (u.alive && !disabled(u)) {
+        resolveAimed(w, u, pa.aimX, pa.aimY);
+      }
+
+      continue;
+    }
+
     const target = w.units.get(pa.targetId);
 
     if (!target || !target.alive || !isEnemy(u, target)) {
@@ -795,6 +1069,11 @@ const impactProjectile = (w: World, p: Projectile, x: number, y: number) => {
 
 export const stepProjectiles = (w: World, dt: number) => {
   for (const p of w.projectiles.values()) {
+    if (p.aimed) {
+      stepAimed(w, p, dt);
+      continue;
+    }
+
     let { tx } = p;
     let { ty } = p;
 
@@ -840,7 +1119,7 @@ const laneCode = (lane: string) => (lane === "bottom" ? "bot" : lane);
 
 /**
  * Recompute which structures are attackable. Lane: t2 after t1. Base towers
- * after any lane t2 of that team falls. Ancient after both base towers fall.
+ * after any lane t2 of that team falls. The Guardian once either base tower falls.
  */
 export const updateStructureGating = (w: World) => {
   const aliveStruct = (id: string) => {
@@ -866,7 +1145,9 @@ export const updateStructureGating = (w: World) => {
     } else if (st.tier === "base") {
       st.attackable = !aliveStruct(`${prefix}-top-t2`) || !aliveStruct(`${prefix}-bot-t2`);
     } else if (st.tier === "ancient") {
-      st.attackable = !aliveStruct(`${prefix}-base-1`) && !aliveStruct(`${prefix}-base-2`);
+      const base1 = aliveStruct(`${prefix}-base-1`);
+      const base2 = aliveStruct(`${prefix}-base-2`);
+      st.attackable = !base1 || !base2;
     }
   }
 };

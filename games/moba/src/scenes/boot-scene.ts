@@ -173,8 +173,11 @@ export class BootScene extends Scene {
     }
 
     this.load.spritesheet("ui-icons", "assets/ui/icons.webp", ICON);
+    this.load.spritesheet("armory-icons", "assets/ui/armory.webp", ICON);
 
     this.load.image("deco-goldmine", "assets/deco/goldmine.webp");
+    this.load.image("x-crystal-amber", "assets/deco/crystal_amber.webp");
+    this.load.image("x-crystal-storm", "assets/deco/crystal_storm.webp");
     this.load.spritesheet("skull-pop", "assets/units/dead.webp", {
       frameHeight: 128,
       frameWidth: 128,

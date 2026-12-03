@@ -196,11 +196,7 @@ const renderPanel = (overlay: HTMLElement) => {
   panel.append(
     el("div", "mp-eyebrow", "Ancients of Eldermoor"),
     el("div", "mp-title", "PAUSED"),
-    el(
-      "div",
-      "mp-flavor",
-      "The war horn rests — but the battle for Eldermoor rages on without you.",
-    ),
+    el("div", "mp-flavor", "The war horn rests. Eldermoor holds its breath until you return."),
     el("div", "mp-rule"),
   );
   panel.append(settingsPanel());
