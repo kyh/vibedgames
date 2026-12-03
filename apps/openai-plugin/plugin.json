@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "vibedgames",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Seed your coding agent with a game studio: design, scaffold, generate art and audio, add multiplayer, tune feel, and ship browser games with the vg CLI.",
   "author": {
     "name": "vibedgames",
@@ -98,7 +98,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "First release: game-studio skills, game-art and 3D asset generation, a games gallery, and one-step deploys to vibedgames.com."
+        "release_notes": "Adds asset tools that inspect, optimize and process game art (sprite sheets, backgrounds, models), hosted playtests where a model plays your game and reports back, release checks, and a game-review skill that gates a build before it ships."
       }
     }
   }
