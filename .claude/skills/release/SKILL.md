@@ -139,7 +139,8 @@ The directory takes a zip of `apps/openai-plugin/` (manifest + assets) with ever
 3. Check `review.test_cases` still name live tools: every `tools_triggered` must appear in `apps/web/src/lib/mcp-tools.ts`. A renamed tool fails review.
 4. `pnpm plugin:openai` → `vibedgames-<version>.zip` at the repo root (gitignored). Confirm `unzip -l` shows `plugin.json` at the root and `skills/*/SKILL.md`, and nothing but Markdown, text, JSON, YAML and raster images (the directory rejects scripts).
 5. Commit the manifest (`release: openai-plugin@<version>`), tag `openai-plugin@<version>`, push.
-6. Hand off: upload the zip at the OpenAI plugin directory's developer dashboard (platform.openai.com → Apps/Plugins → vibedgames → New version), paste the release notes, submit for review. If a review is open, the reviewer login is `REVIEWER_EMAIL`/`REVIEWER_CODE` (production secrets).
+6. Hand off: platform.openai.com → Plugins → vibedgames → **Create draft from ZIP**, then wait for the draft's checks. **Submit for review** asks for six statements (terms, law, no money transfers, content rights, under-18 suitable, not aimed at under-13s) and an optional reviewer note: say what changed, that `/mcp` never sells or redeems credit, which tools need sign-in, and that a reviewer login is available. If a review is open, that login is `REVIEWER_EMAIL`/`REVIEWER_CODE` (production secrets); unset both once it closes.
+7. An approved version sits at **Ready to publish** until someone clicks **Publish <version>** and confirms; until then the previous version stays live. Publishing is public: confirm with the person first.
 
 ## `claude`: Claude directory connector
 
