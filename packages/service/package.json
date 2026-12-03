@@ -34,6 +34,7 @@
     "@orpc/server": "catalog:",
     "@repo/contract": "workspace:^",
     "@repo/db": "workspace:^",
+    "@repo/recipes": "workspace:^",
     "better-auth": "1.7.2",
     "zod": "catalog:"
   },

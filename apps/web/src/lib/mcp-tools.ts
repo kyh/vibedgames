@@ -3,6 +3,7 @@ import type { ORPCContext } from "@repo/service/orpc";
 import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
 import { runInput } from "@repo/contract/generate/generate-schema";
+import { RECIPE_PROCEDURES } from "@repo/contract/asset/recipe-schema";
 import {
   animate3dInput,
   imageInput,
@@ -52,6 +53,21 @@ const mutates = { destructiveHint: false, readOnlyHint: false } as const;
 const external = { ...mutates, openWorldHint: true } as const;
 
 const tool = os.$context<McpContext>();
+
+const recipeTools = Object.fromEntries(
+  Object.entries(RECIPE_PROCEDURES).map(([recipe, procedure]) => {
+    const name = `asset_${recipe.replaceAll("-", "_")}`;
+
+    return [
+      name,
+      asTool(appRouter.asset[procedure], {
+        annotations: external,
+        name,
+        title: `Run the ${recipe} recipe`,
+      }),
+    ];
+  }),
+);
 
 const generateTool = tool.meta(requiresScope("generate"));
 
@@ -155,7 +171,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Rigs a humanoid game character GLB, e.g. one generate_3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. ${forGames} ${billed}`,
+        description: `Rigs a humanoid game character GLB, e.g. one generate_3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. Next: asset_add_animations merges the clips onto \`rigged_character_glb\` as one file (free), then asset_optimize. ${forGames} ${billed}`,
         name: "generate_animate_3d",
         title: "Rig and animate a 3D character",
       }),
@@ -174,7 +190,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a textured 3D game model (GLB) from a prompt, or from an image when \`image_url\` is given (Meshy 7.1: \`${MEDIA_MODELS.model3d.join("`, `")}\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its \`model_glb\` to generate_animate_3d. ${forGames} ${billed}`,
+        description: `Generates a textured 3D game model (GLB) from a prompt, or from an image when \`image_url\` is given (Meshy 7.1: \`${MEDIA_MODELS.model3d.join("`, `")}\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its \`model_glb\` to generate_animate_3d. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect checks the result. ${forGames} ${billed}`,
         name: "generate_3d",
         title: "Generate a 3D game model",
       }),
@@ -193,7 +209,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates game images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.5: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. ${forGames} ${billed}`,
+        description: `Generates game images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.5: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. Next: generate_remove_background cuts out an opaque image, generate_video with \`image_url\` animates it, generate_3d with \`image_url\` makes it a model. ${forGames} ${billed}`,
         name: "generate_image",
         title: "Generate a game image",
       }),
@@ -212,7 +228,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Composes game music from a prompt: genre, mood, instruments, structure (ElevenLabs Music v2.5: \`${MEDIA_MODELS.music[0]}\`). ${forGames} ${billed}`,
+        description: `Composes game music from a prompt: genre, mood, instruments, structure (ElevenLabs Music v2.5: \`${MEDIA_MODELS.music[0]}\`). Next: asset_audio_master trims and normalises it to the game's loudness. ${forGames} ${billed}`,
         name: "generate_music",
         title: "Generate game music",
       }),
@@ -231,7 +247,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a game sound effect from a description: a jump, a hit, an explosion, ambience (ElevenLabs Sound Effects: \`${MEDIA_MODELS.sound[0]}\`). ${forGames} ${billed}`,
+        description: `Generates a game sound effect from a description: a jump, a hit, an explosion, ambience (ElevenLabs Sound Effects: \`${MEDIA_MODELS.sound[0]}\`). Next: asset_audio_master trims, fades and normalises it to the game's loudness. ${forGames} ${billed}`,
         name: "generate_sound",
         title: "Generate a game sound effect",
       }),
@@ -250,7 +266,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Speaks a line of game text: dialogue, narration, an announcer (ElevenLabs v4, which takes audio tags for delivery: \`${MEDIA_MODELS.speech[0]}\`). ${forGames} ${billed}`,
+        description: `Speaks a line of game text: dialogue, narration, an announcer (ElevenLabs v4, which takes audio tags for delivery: \`${MEDIA_MODELS.speech[0]}\`). Next: asset_audio_master trims and normalises the take. ${forGames} ${billed}`,
         name: "generate_speech",
         title: "Generate game speech",
       }),
@@ -269,7 +285,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a game video clip (a trailer shot, a cutscene) with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with generate_status. ${forGames} ${billed}`,
+        description: `Generates a game video clip (a trailer shot, a cutscene) with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with generate_status. Next: asset_video_to_sheet tiles an animation or effect into a sprite sheet, asset_video_probe exports chosen frames, asset_trailer_render cuts clips into a trailer. ${forGames} ${billed}`,
         name: "generate_video",
         title: "Generate a game video",
       }),
@@ -288,7 +304,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Cuts the subject out of a game asset image onto a transparent background, for sprites and props; \`prompt\` names what to keep when the cut is ambiguous (Bria Guided Remove Background: \`${MEDIA_MODELS.removeBackground[0]}\`). ${forGames} ${billed}`,
+        description: `Cuts the subject out of a game asset image onto a transparent background, for sprites and props; \`prompt\` names what to keep when the cut is ambiguous (Bria Guided Remove Background: \`${MEDIA_MODELS.removeBackground[0]}\`). The cutout loads as a sprite, or goes to generate_video or generate_3d as \`image_url\`. ${forGames} ${billed}`,
         name: "generate_remove_background",
         title: "Remove a game asset's background",
       }),
@@ -348,6 +364,32 @@ export const tools = {
     annotations: readOnly,
     name: "fork",
     title: "Fork a game's source",
+  }),
+  asset_inspect: asTool(appRouter.asset.inspect, {
+    annotations: { ...readOnly, openWorldHint: true },
+    name: "asset_inspect",
+    title: "Inspect a 3D model",
+  }),
+  asset_optimize: asTool(appRouter.asset.optimize, {
+    annotations: external,
+    name: "asset_optimize",
+    title: "Optimize a 3D model",
+  }),
+  asset_status: asTool(appRouter.asset.status, {
+    annotations: { ...readOnly, openWorldHint: true },
+    name: "asset_status",
+    title: "Follow an asset recipe job",
+  }),
+  ...recipeTools,
+  check: asTool(appRouter.playtest.check, {
+    annotations: external,
+    name: "check",
+    title: "Check a built game",
+  }),
+  playtest_run: asTool(appRouter.playtest.run, {
+    annotations: external,
+    name: "playtest_run",
+    title: "Let a model playtest a built game",
   }),
   games_browse: asTool(appRouter.games.browse, {
     _meta: {

@@ -5,6 +5,7 @@ import type {
 } from "@orpc/contract";
 
 import { adminContract } from "./admin/admin-contract.ts";
+import { assetContract } from "./asset/asset-contract.ts";
 import { apiKeyContract } from "./auth/api-key-contract.ts";
 import { authContract } from "./auth/auth-contract.ts";
 import { connectedAppsContract } from "./auth/connected-apps-contract.ts";
@@ -18,6 +19,7 @@ import { waitlistContract } from "./waitlist/waitlist-contract.ts";
 export const contract = {
   admin: adminContract,
   apiKeys: apiKeyContract,
+  asset: assetContract,
   auth: authContract,
   connectedApps: connectedAppsContract,
   credits: creditsContract,

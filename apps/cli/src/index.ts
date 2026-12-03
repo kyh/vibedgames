@@ -86,9 +86,10 @@ if (subcommand === "playtest" && process.argv.at(3) !== "run") {
   runPlaytest(process.argv.slice(3));
 }
 
-if (subcommand === "asset") {
-  const { runAsset } = await import("./commands/asset.ts");
-  await runAsset(process.argv.slice(3));
+const assetTools = subcommand === "asset" ? await import("./commands/asset-tools.ts") : null;
+
+if (assetTools?.isAssetTool(process.argv.at(3)) === true) {
+  await assetTools.runAssetTool(process.argv.slice(3));
 } else if (subcommand === "check") {
   const { runCheck } = await import("./commands/check.ts");
   await runCheck(process.argv.slice(3));

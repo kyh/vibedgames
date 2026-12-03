@@ -25,8 +25,15 @@
       "entry": ["cloudflare.config.ts", "src/index.ts"],
       "ignoreDependencies": ["wrangler"]
     },
+    "apps/media": {
+      "entry": ["cloudflare.config.ts", "container/server.ts"],
+      "ignoreDependencies": ["vibedgames", "wrangler"]
+    },
     "packages/evals": {
       "entry": ["src/vg-shim.ts"]
+    },
+    "packages/recipes": {
+      "ignoreBinaries": ["ruff"]
     },
     "packages/db": {
       "entry": ["d1-execute.ts", "drizzle.config*.ts"],

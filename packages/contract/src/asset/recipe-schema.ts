@@ -1,0 +1,713 @@
+import { z } from "zod";
+
+import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
+import { MAX_CLIPS } from "./asset-schema.ts";
+
+/** The container images recipes run in, and the instance each gets. */
+export const RECIPE_IMAGES = {
+  blender: { instance: "standard-3", microUsdPerSecond: 122 },
+  browser: { instance: "standard-2", microUsdPerSecond: 72 },
+  tools: { instance: "standard-2", microUsdPerSecond: 72 },
+} as const;
+
+export type RecipeImage = keyof typeof RECIPE_IMAGES;
+
+/** The local programs a recipe needs to run on the caller's machine instead. */
+export type RecipeTool =
+  | "agent-browser"
+  | "blender"
+  | "browser"
+  | "ffmpeg"
+  | "gltf-transform"
+  | "ktx"
+  | "vg";
+
+/** The cheapest a hosted recipe job bills, in micro-USD. */
+export const RECIPE_FLOOR_MICRO = 10_000;
+
+/** The largest input file a hosted recipe reads, and the largest output it returns, in bytes. */
+export const MAX_RECIPE_INPUT_BYTES = 200 * 1024 * 1024;
+export const MAX_RECIPE_OUTPUT_BYTES = 64 * 1024 * 1024;
+
+const mediaUrl = (what: string) =>
+  z
+    .url({ protocol: /^https$/u })
+    .describe(
+      `${what}: a URL generate or another asset step returned, or a local file put through generate upload`,
+    );
+
+const waitSeconds = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_WAIT_SECONDS)
+  .default(20)
+  .describe("How long to wait for the job before returning its id to follow with asset status");
+
+const lufs = (fallback: number) =>
+  z
+    .number()
+    .min(-40)
+    .max(-5)
+    .default(fallback)
+    .describe(`Integrated loudness to normalise to, in LUFS; ${fallback} by default`);
+
+const truePeak = z
+  .number()
+  .min(-9)
+  .max(0)
+  .default(-1)
+  .describe("Ceiling for the true peak in dBTP; -1 by default");
+
+const crf = z
+  .number()
+  .int()
+  .min(0)
+  .max(51)
+  .default(18)
+  .describe("H.264 quality, lower is better and bigger; 18 by default");
+
+export const framesToVideoInput = z.object({
+  audio_url: mediaUrl("An audio track to mux under the video, cut to its length").optional(),
+  crf,
+  fps: z.number().int().min(1).max(120).default(60).describe("Frames per second; 60 by default"),
+  frames_url: mediaUrl(
+    "A .tar of PNG or JPEG frames, played in file-name order (a local folder is packed for you)",
+  ),
+  wait_seconds: waitSeconds,
+});
+
+export const videoProbeInput = z.object({
+  frames: z
+    .array(z.number().int().min(0))
+    .max(16)
+    .default([])
+    .describe("Frame indices to export as PNG stills, e.g. 0,120,240; up to 16"),
+  scene_threshold: z
+    .number()
+    .min(0.01)
+    .max(1)
+    .default(0.3)
+    .describe("How different a frame must be to count as a cut, 0 to 1; 0.3 by default"),
+  silence_db: z
+    .number()
+    .min(-90)
+    .max(0)
+    .default(-50)
+    .describe("Audio below this level in dB counts as silence; -50 by default"),
+  silence_min_seconds: z
+    .number()
+    .min(0.05)
+    .max(10)
+    .default(0.3)
+    .describe("Shortest silence reported, in seconds; 0.3 by default"),
+  video_url: mediaUrl("The video to probe"),
+  wait_seconds: waitSeconds,
+});
+
+export const audioMasterInput = z.object({
+  audio_url: mediaUrl("The take to master"),
+  fade_in_ms: z.number().int().min(0).max(5000).default(0).describe("Fade-in length in ms"),
+  fade_out_ms: z
+    .number()
+    .int()
+    .min(0)
+    .max(5000)
+    .default(10)
+    .describe("Fade-out length in ms; 10 by default, which removes an end click"),
+  format: z
+    .enum(["ogg", "mp3", "m4a", "wav"])
+    .default("ogg")
+    .describe("Output codec: `ogg` (Opus, the default), `mp3`, `m4a` (AAC) or `wav`"),
+  lufs: lufs(-16),
+  mono: z.boolean().default(false).describe("Fold to mono, for one-shot SFX"),
+  name: z
+    .string()
+    .regex(/^[\w-]{1,64}$/u)
+    .default("audio")
+    .describe("Output file name without its extension; `audio` by default"),
+  trim_db: z
+    .number()
+    .min(-90)
+    .max(0)
+    .default(-60)
+    .describe("Trim leading and trailing audio quieter than this, in dB; -60 by default"),
+  true_peak: truePeak,
+  wait_seconds: waitSeconds,
+});
+
+export const videoToSheetInput = z.object({
+  cell_width: z
+    .number()
+    .int()
+    .min(16)
+    .max(1024)
+    .default(256)
+    .describe("Each frame's width in the sheet in px, height kept in proportion; 256 by default"),
+  columns: z.number().int().min(1).max(32).default(8).describe("Frames per row; 8 by default"),
+  end_seconds: z
+    .number()
+    .min(0)
+    .optional()
+    .describe("Where to stop; the end of the video if omitted"),
+  fps: z
+    .number()
+    .min(1)
+    .max(60)
+    .default(12)
+    .describe(
+      "Frames sampled per second, 12 by default; lowered so max_frames still spans start to end",
+    ),
+  max_frames: z
+    .number()
+    .int()
+    .min(1)
+    .max(256)
+    .default(64)
+    .describe("Most frames in the sheet; 64 by default"),
+  start_seconds: z.number().min(0).default(0).describe("Where to start, in seconds"),
+  video_url: mediaUrl("The video to sample, e.g. an animation generate video returned"),
+  wait_seconds: waitSeconds,
+});
+
+export const trailerClip = z.object({
+  in_seconds: z.number().min(0).describe("Where the clip starts in its video"),
+  out_seconds: z.number().min(0).describe("Where the clip ends in its video"),
+  video: z.number().int().min(0).describe("Index into video_urls"),
+});
+
+export const trailerRenderInput = z
+  .object({
+    clips: z
+      .array(trailerClip)
+      .min(1)
+      .max(64)
+      .describe('The edit, in order, as JSON: [{"video":0,"in_seconds":1.5,"out_seconds":3}, …]'),
+    crf,
+    crossfade_seconds: z
+      .number()
+      .min(0)
+      .max(2)
+      .default(0)
+      .describe("Crossfade between consecutive clips; 0 (hard cuts) by default"),
+    fps: z.number().int().min(12).max(120).default(60).describe("Output frame rate; 60 by default"),
+    height: z.number().int().min(144).max(2160).default(1080).describe("Output height in px"),
+    keep_clip_audio: z
+      .boolean()
+      .default(false)
+      .describe("Keep each clip's own audio under the music; dropped by default"),
+    lufs: lufs(-14),
+    lut_url: mediaUrl("A .cube colour LUT to grade every clip with").optional(),
+    music_gain_db: z
+      .number()
+      .min(-30)
+      .max(6)
+      .default(0)
+      .describe("Music level against the clip audio, in dB"),
+    music_url: mediaUrl("The music bed, cut to the edit's length").optional(),
+    true_peak: truePeak,
+    video_urls: z.array(mediaUrl("A source video")).min(1).max(32).describe("The source videos"),
+    wait_seconds: waitSeconds,
+    width: z.number().int().min(256).max(3840).default(1920).describe("Output width in px"),
+  })
+  .superRefine((input, ctx) => {
+    for (const [i, clip] of input.clips.entries()) {
+      if (clip.out_seconds <= clip.in_seconds) {
+        ctx.addIssue({
+          code: "custom",
+          message: "out_seconds must be after in_seconds",
+          path: ["clips", i, "out_seconds"],
+        });
+      }
+
+      if (clip.video >= input.video_urls.length) {
+        ctx.addIssue({
+          code: "custom",
+          message: `video ${clip.video} is past the end of video_urls`,
+          path: ["clips", i, "video"],
+        });
+      }
+    }
+  });
+
+export const fbxToGlbInput = z.object({
+  model_url: mediaUrl("An FBX or OBJ model, e.g. from a motion or 3D generator"),
+  wait_seconds: waitSeconds,
+});
+
+export const addAnimationsInput = z
+  .object({
+    animation_urls: z
+      .array(
+        mediaUrl(
+          "A GLB or FBX holding an animation, on the model's rig or any other humanoid skeleton (Mixamo, SMPL, UE5, Meshy)",
+        ),
+      )
+      .min(1)
+      .max(MAX_CLIPS)
+      .describe(`The animations to add, up to ${MAX_CLIPS}`),
+    in_place: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Drop the root's horizontal travel when retargeting, for a clip the game moves itself",
+      ),
+    keep_animations: z
+      .boolean()
+      .default(true)
+      .describe("Keep the animations model_url already has; false keeps only the added ones"),
+    model_url: mediaUrl("The rigged character GLB the animations should play on"),
+    names: z
+      .array(z.string().min(1).max(64))
+      .max(MAX_CLIPS)
+      .optional()
+      .describe("A name per animation, in order; each file's own animation name if omitted"),
+    wait_seconds: waitSeconds,
+  })
+  .refine(
+    (input) => input.names === undefined || input.names.length === input.animation_urls.length,
+    {
+      message: "names needs one entry per animation_urls entry, or none",
+      path: ["names"],
+    },
+  );
+
+export const textureCompressInput = z.object({
+  format: z
+    .enum(["webp", "ktx2", "png", "jpeg"])
+    .default("webp")
+    .describe(
+      "`webp` (the default, small on disk), `ktx2` (Basis, small in GPU memory, needs KTX2Loader), `png` or `jpeg`",
+    ),
+  max_size: z
+    .number()
+    .int()
+    .min(16)
+    .max(8192)
+    .default(1024)
+    .describe("Resize every texture to fit within this many px; 1024 by default"),
+  model_url: mediaUrl("The GLB whose textures to resize and recompress"),
+  quality: z.number().int().min(1).max(100).default(85).describe("Lossy quality; 85 by default"),
+  wait_seconds: waitSeconds,
+});
+
+export const bakeInput = z.object({
+  extrusion: z
+    .number()
+    .min(0)
+    .max(1)
+    .default(0.02)
+    .describe("How far the bake cage reaches past the low-poly surface, in metres"),
+  high_url: mediaUrl("The detailed source model GLB"),
+  low_url: mediaUrl("The game-ready GLB the maps are baked onto; it needs UVs"),
+  maps: z
+    .array(z.enum(["normal", "ao"]))
+    .min(1)
+    .default(["normal"])
+    .describe("Maps to bake: `normal` (the default) and `ao`"),
+  size: z
+    .number()
+    .int()
+    .min(128)
+    .max(4096)
+    .default(1024)
+    .describe("Map size in px; 1024 by default"),
+  wait_seconds: waitSeconds,
+});
+
+export const renderInput = z.object({
+  engine: z
+    .enum(["cycles", "workbench"])
+    .default("cycles")
+    .describe("`cycles` (lit, the default) or `workbench` (flat, fast, for silhouettes)"),
+  frames: z
+    .number()
+    .int()
+    .min(1)
+    .max(240)
+    .default(1)
+    .describe("1 renders a still; more renders a turntable video of that many frames"),
+  model_url: mediaUrl("The GLB to render"),
+  samples: z.number().int().min(1).max(256).default(32).describe("Cycles samples; 32 by default"),
+  size: z.number().int().min(64).max(2048).default(768).describe("Square image size in px"),
+  transparent: z.boolean().default(true).describe("Transparent background for stills"),
+  view: z
+    .enum(["front", "side", "back", "three-quarter", "top"])
+    .default("three-quarter")
+    .describe("Camera angle for a still, or the turntable's start"),
+  wait_seconds: waitSeconds,
+});
+
+/** The camera presets `render-model` names; `az<degrees>` adds any azimuth at 12° elevation. */
+export const RENDER_MODEL_VIEWS = [
+  "three-quarter",
+  "front",
+  "side",
+  "back",
+  "left",
+  "top",
+  "raking",
+] as const;
+
+const RENDER_VIEW = /^(?:three-quarter|front|side|back|left|top|raking|az-?\d{1,3}(?:\.\d+)?)$/u;
+
+const PROJECT_PATH = /^(?!\/)(?!(?:.*\/)?\.\.?(?:\/|$))[\w./-]{0,255}[\w-]$/u;
+
+export const renderModelInput = z.object({
+  elevation: z
+    .number()
+    .min(-89)
+    .max(89)
+    .optional()
+    .describe(
+      "Camera pitch in degrees for every view, to match the reference's before comparing silhouettes",
+    ),
+  export_meshes: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Also write meshes.json: world-space vertices and indices per mesh, for geometry gates",
+    ),
+  export_name: z
+    .string()
+    .regex(/^[A-Za-z_$][\w$]{0,127}$/u)
+    .describe("The factory function the module exports, e.g. `createTreasureChestModel`"),
+  factory: z
+    .string()
+    .regex(PROJECT_PATH)
+    .describe(
+      "The factory module's path inside project_url, e.g. `src/model/chest-factory.generated.ts`",
+    ),
+  map_stripped: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Override every material with neutral matte and write `<view>-stripped.png`: the geometry evidence a pass gate asks for beside the lit run",
+    ),
+  project_url: mediaUrl(
+    "A .tar of the factory, the local modules it imports and the `public/` files it loads, at their paths in the project (`vg asset render-model` packs it)",
+  ),
+  size: z
+    .number()
+    .int()
+    .min(128)
+    .max(2048)
+    .default(768)
+    .describe("Square image size in px; 768 by default"),
+  transparent: z
+    .boolean()
+    .default(false)
+    .describe("Transparent backdrop instead of grey, for turntable evidence"),
+  views: z
+    .array(z.string().regex(RENDER_VIEW))
+    .min(1)
+    .max(16)
+    .default(["three-quarter", "front", "side"])
+    .describe(
+      `Camera views: ${RENDER_MODEL_VIEWS.join(", ")}, or az<degrees> for any azimuth (e.g. az45, az135)`,
+    ),
+  wait_seconds: waitSeconds,
+});
+
+/** The `vg asset <tool>` commands the `tool` recipe runs hosted: every local tool but the interactive tilemap editor, and render-model, which is a recipe of its own. */
+export const HOSTED_ASSET_TOOLS = [
+  "align-framing",
+  "aseprite-inspect",
+  "build-sequence-gif",
+  "chroma-clean",
+  "image-util",
+  "manifest-check",
+  "manifest-export-json",
+  "normalize-canvas",
+  "normalize-factory",
+  "pack-spritesheet",
+  "pixel-snapper",
+  "pixel-snapper-sheet",
+  "process-sheet",
+  "rebuild-object",
+  "recover-component-frames",
+  "ref-sxs",
+  "sheet-probe",
+  "sheet-qc",
+  "size-contract",
+  "sizes",
+  "sprite-baseline",
+  "sprite-presets",
+  "sprite-prompt",
+] as const;
+
+/** The most input files one `tool` job takes by URL. */
+export const MAX_TOOL_INPUTS = 32;
+
+const PLAIN_NAME = /^(?!\.{1,2}$)[\w.-]{1,128}$/u;
+
+export const toolInput = z
+  .object({
+    archive_url: mediaUrl(
+      "A .tar of input files and folders, unpacked at the root of the run folder (`vg asset <tool> --where cloud` packs the paths its arguments name)",
+    ).optional(),
+    args: z
+      .array(z.string().max(1024))
+      .max(64)
+      .default([])
+      .describe(
+        'The tool\'s arguments, exactly as `vg asset <tool>` takes them, with files named by their path in the run folder (e.g. `["frames", "--out", "sheet.png"]`). Every file the tool writes there comes back as an output',
+      ),
+    input_names: z
+      .array(z.string().regex(PLAIN_NAME))
+      .max(MAX_TOOL_INPUTS)
+      .optional()
+      .describe(
+        "The file name each `input_urls` entry lands under, in order (e.g. `hero.png`); `input-1.png`, `input-2.png`… by default",
+      ),
+    input_urls: z
+      .array(mediaUrl("An input file the arguments name"))
+      .max(MAX_TOOL_INPUTS)
+      .default([])
+      .describe("Input files, placed at the root of the run folder under `input_names`"),
+    tool: z
+      .enum(HOSTED_ASSET_TOOLS)
+      .describe(
+        "The `vg asset` tool to run; its flags are in `vg asset <tool> --help` and the skills that use it",
+      ),
+    wait_seconds: waitSeconds,
+  })
+  .refine(
+    (input) =>
+      input.input_names === undefined || input.input_names.length === input.input_urls.length,
+    { message: "Give one input_names entry per input_urls entry.", path: ["input_names"] },
+  );
+
+/** Where a hosted playtest's page sends its decisions: a name the browser job routes to the decide API. */
+export const CLOUD_DECIDE_URL = "http://decide.vibedgames.internal/api/playtest/decide";
+
+/** The `vg check` checks that run hosted; `net` needs the multiplayer server, which a sealed container cannot reach. */
+export const HOSTED_CHECKS = ["canvas", "scripted-playtest"] as const;
+
+const gameArchive = mediaUrl(
+  "A .tar or .tgz of the built game (`tar -czf game.tgz -C dist .` puts index.html at its root) and any file the arguments name, unpacked at the root of the run folder. `--where cloud` packs it",
+);
+
+const gameSite = z
+  .string()
+  .regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[\w./-]{1,256}$/u)
+  .default(".")
+  .describe(
+    "The folder in the archive that holds the built game's index.html, served as the game; the archive's root by default",
+  );
+
+const gameArgs = (example: string) =>
+  z
+    .array(z.string().max(1024))
+    .max(64)
+    .default([])
+    .describe(
+      `The command's arguments as the CLI takes them, without \`--url\` or \`--game\`: the served build is the target (e.g. \`${example}\`). Files are named by their path in the run folder, and every file it writes there comes back as an output`,
+    );
+
+export const playtestRunInput = z.object({
+  archive_url: gameArchive,
+  args: gameArgs('["--ticks", "60", "--goal", "reach the exit", "--json"]'),
+  site: gameSite,
+  wait_seconds: waitSeconds,
+});
+
+export const checkInput = z.object({
+  archive_url: gameArchive,
+  args: gameArgs('["--out", "shot.png", "--json"]'),
+  check: z
+    .enum(HOSTED_CHECKS)
+    .describe("The `vg check` to run; its flags are in `vg check <check> --help`"),
+  site: gameSite,
+  wait_seconds: waitSeconds,
+});
+
+export const statusInput = z.object({
+  job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
+  wait_seconds: waitSeconds,
+});
+
+interface RecipeDefinition {
+  title: string;
+  description: string;
+  image: RecipeImage;
+  capSeconds: number;
+  tools: readonly RecipeTool[];
+  input: z.ZodObject;
+}
+
+/** Every hosted recipe: the image it runs in, its hard time cap, the local tools that replace it. */
+export const RECIPES = {
+  "add-animations": {
+    description:
+      "Adds animations to a rigged character GLB. Clips of the same rig (e.g. one animate-3d run) are copied joint by joint; clips on another humanoid skeleton (Mixamo, SMPL, UE5, Meshy names, or a motion generator's FBX) are retargeted in Blender and baked. Returns the character with every animation in one file. Takes the clips `generate animate-3d` returns, or a motion generator's FBX; follow with `asset optimize`.",
+    title: "Add animations to a character",
+    capSeconds: 300,
+    image: "blender",
+    input: addAnimationsInput,
+    tools: ["blender"],
+  },
+  check: {
+    description:
+      "Runs a `vg check` on a built game in headless Chromium on vibedgames' servers: `canvas` fails on a blank canvas or an uncaught page error and screenshots it; `scripted-playtest` drives a fixed input sweep and reports whether the game moved and progressed. For a caller with no shell or no browser. `result.code` is the check's exit code (0 passed, 1 failed) and `result.stdout` its report.",
+    title: "Check a built game",
+    capSeconds: 180,
+    image: "browser",
+    input: checkInput,
+    tools: ["vg", "browser", "agent-browser"],
+  },
+  "audio-master": {
+    description:
+      "Trims silence, fades the ends, normalises to a loudness target in two passes (integrated LUFS and true peak) and encodes Opus, MP3, AAC or WAV. Returns the input and output loudness. Run it on every take `generate sound`, `generate music` or `generate speech` returns before it ships, so one family plays at one level.",
+    title: "Master an audio take",
+    capSeconds: 30,
+    image: "tools",
+    input: audioMasterInput,
+    tools: ["ffmpeg"],
+  },
+  bake: {
+    description:
+      "Bakes a normal map (and optionally ambient occlusion) from a high-poly GLB onto a low-poly GLB with UVs, in Blender, and returns the low-poly GLB with the maps applied. Keeps a detailed `generate 3d` mesh's surface on a simplified copy (`asset optimize --target_triangles`); follow with `asset texture-compress`.",
+    title: "Bake maps from a detailed model onto a game-ready one",
+    capSeconds: 300,
+    image: "blender",
+    input: bakeInput,
+    tools: ["blender"],
+  },
+  "fbx-to-glb": {
+    description:
+      "Imports an FBX or OBJ in Blender, armature and animations included, and exports a GLB, for `asset inspect` and `asset optimize`. To put an FBX's animation on a character, give it to `asset add-animations` instead.",
+    title: "Convert FBX or OBJ to GLB",
+    capSeconds: 60,
+    image: "blender",
+    input: fbxToGlbInput,
+    tools: ["blender"],
+  },
+  "frames-to-video": {
+    description:
+      "Encodes a tar of PNG or JPEG frames, in file-name order, as an H.264 MP4 at a fixed frame rate, with an optional audio track. For frame-stepped game captures (the trailer skill's capture hooks); its MP4 feeds `asset trailer-render`.",
+    title: "Encode a frame sequence as video",
+    capSeconds: 120,
+    image: "tools",
+    input: framesToVideoInput,
+    tools: ["ffmpeg"],
+  },
+  "playtest-run": {
+    description:
+      "Lets the decision model play a built game in headless Chromium on vibedgames' servers and report how it went: what it pressed, how far it moved, whether the score rose, what got stuck, page errors. The game needs the diagnostics contract (the playtest skill). For a caller with no shell or no browser. `result.code` is the run's exit code (0 passed, 1 failed) and `result.stdout` its report (`--json` makes it JSON).",
+    title: "Let a model playtest a built game",
+    capSeconds: 300,
+    image: "browser",
+    input: playtestRunInput,
+    tools: ["vg", "agent-browser"],
+  },
+  "render-model": {
+    description:
+      "Renders a procedural three.js factory (TypeScript that `rebuild-object generate-threejs-factory` writes) in headless Chromium from fixed cameras framed by its own bounds, and returns a PNG per view, contact.json (mesh, material and geometry counts, socket and pivot names, bounds, page errors) and parts.json (the runtime part manifest `rebuild-object check-part-coverage` reads). The image-to-threejs skill's review step: run it lit and with `map_stripped` once per pass.",
+    title: "Render a three.js factory for review",
+    capSeconds: 120,
+    image: "browser",
+    input: renderModelInput,
+    tools: ["browser"],
+  },
+  render: {
+    description:
+      "Renders a GLB in Blender from a preset camera, as a PNG still or a turntable MP4, framed by its bounds: look at a generated or optimized model before placing it, or make a store or thumbnail shot.",
+    title: "Render a 3D model",
+    capSeconds: 300,
+    image: "blender",
+    input: renderInput,
+    tools: ["blender"],
+  },
+
+  "texture-compress": {
+    description:
+      "Resizes every texture of a GLB to fit a size and recompresses it as WebP, KTX2 (Basis), PNG or JPEG. Use it when `asset inspect` shows textures carry the bytes, or a model is over `asset optimize`'s size limit; then `asset optimize`.",
+    title: "Resize and recompress a model's textures",
+    capSeconds: 120,
+    image: "tools",
+    input: textureCompressInput,
+    tools: ["gltf-transform"],
+  },
+  tool: {
+    description:
+      "Runs one of the `vg asset` image, sprite and sheet tools (pack-spritesheet, process-sheet, pixel-snapper, chroma-clean, sheet-qc, rebuild-object…) on vibedgames' servers, for a caller with no shell: the same code the CLI runs on the user's machine. Put the inputs in through `input_urls` or `archive_url`, pass the tool's arguments as the CLI takes them, and get back every file it writes plus what it printed.",
+    title: "Run a vg asset tool",
+    capSeconds: 120,
+    image: "tools",
+    input: toolInput,
+    tools: ["vg"],
+  },
+  "trailer-render": {
+    description:
+      "Cuts clips from source videos into one edit with optional crossfades and a colour LUT, scales to one size and frame rate, lays a music bed under it, normalises loudness, and encodes H.264. Clips come from game captures (`asset frames-to-video`) or `generate video`, the bed from `generate music`; `asset video-probe` finds the in and out points.",
+    title: "Cut and mix a trailer",
+    capSeconds: 300,
+    image: "tools",
+    input: trailerRenderInput,
+    tools: ["ffmpeg"],
+  },
+  "video-probe": {
+    description:
+      "Reports a video's (or an audio file's) duration, frame rate, frame count and size, its scene cuts, silences, duplicated frames and loudness, and exports chosen frames by index as PNG. Check a `generate video` result or a capture with it before cutting a sheet or a trailer from it.",
+    title: "Probe a video frame-accurately",
+    capSeconds: 60,
+    image: "tools",
+    input: videoProbeInput,
+    tools: ["ffmpeg"],
+  },
+  "video-to-sheet": {
+    description:
+      "Samples a video at a frame rate between two times and tiles the frames into one PNG sheet, with the cell size and count. Takes an animation or effect `generate video` made (on black for additive effects, or on a flat background to remove); load the sheet with the cell size it reports.",
+    title: "Turn a video into a sprite sheet",
+    capSeconds: 30,
+    image: "tools",
+    input: videoToSheetInput,
+    tools: ["ffmpeg"],
+  },
+} as const satisfies Record<string, RecipeDefinition>;
+
+export type RecipeName = keyof typeof RECIPES;
+
+/** The asset procedure behind each recipe, the camelCase of its name; the playtest ones live under `playtest`. */
+export const RECIPE_PROCEDURES = {
+  "add-animations": "addAnimations",
+  "audio-master": "audioMaster",
+  bake: "bake",
+  "fbx-to-glb": "fbxToGlb",
+  "frames-to-video": "framesToVideo",
+  render: "render",
+  "render-model": "renderModel",
+  "texture-compress": "textureCompress",
+  tool: "tool",
+  "trailer-render": "trailerRender",
+  "video-probe": "videoProbe",
+  "video-to-sheet": "videoToSheet",
+} as const satisfies Record<Exclude<RecipeName, "check" | "playtest-run">, string>;
+
+export type RecipeInput<N extends RecipeName> = z.output<(typeof RECIPES)[N]["input"]>;
+
+export const isRecipeName = (name: string): name is RecipeName => Object.hasOwn(RECIPES, name);
+
+/** The recipes `vg asset` and the asset procedures run; the playtest ones run through `playtest` and `check`. */
+export type AssetRecipe = keyof typeof RECIPE_PROCEDURES;
+
+export const ASSET_RECIPES = Object.keys(RECIPE_PROCEDURES).filter((name): name is AssetRecipe =>
+  Object.hasOwn(RECIPE_PROCEDURES, name),
+);
+
+export const RECIPE_NAMES = Object.keys(RECIPES).filter(isRecipeName);
+
+/** The input fields of a recipe that carry files, by the `_url`/`_urls` naming every recipe follows. */
+export const fileFields = (name: RecipeName) =>
+  Object.keys(RECIPES[name].input.shape).filter(
+    (key) => key.endsWith("_url") || key.endsWith("_urls"),
+  );
+
+/** What a hosted job holds before it runs, at its time cap, clamped to $0.01–$1. */
+export const recipeHoldMicro = (name: RecipeName) => {
+  const recipe = RECIPES[name];
+  const cost = recipe.capSeconds * RECIPE_IMAGES[recipe.image].microUsdPerSecond;
+
+  return Math.min(1_000_000, Math.max(RECIPE_FLOOR_MICRO, cost));
+};

@@ -58,6 +58,7 @@ const contextWith =
       billing: undefined,
       db,
       decision: undefined,
+      mediaJobs: undefined,
       headers,
       media: undefined,
       oauthScopes,
@@ -188,6 +189,22 @@ describe("mcp endpoint", () => {
     assert.deepStrictEqual(
       names,
       [
+        "asset_add_animations",
+        "asset_audio_master",
+        "asset_bake",
+        "asset_fbx_to_glb",
+        "asset_frames_to_video",
+        "asset_inspect",
+        "asset_optimize",
+        "asset_render",
+        "asset_render_model",
+        "asset_status",
+        "asset_texture_compress",
+        "asset_tool",
+        "asset_trailer_render",
+        "asset_video_probe",
+        "asset_video_to_sheet",
+        "check",
         "credits",
         "deploy",
         "games_list",
@@ -201,6 +218,7 @@ describe("mcp endpoint", () => {
         "generate_schema",
         "generate_status",
         "generate_upload",
+        "playtest_run",
         "skills",
         "whoami",
         "generate_animate_3d",
@@ -227,6 +245,8 @@ describe("mcp endpoint", () => {
       "games_browse",
       "skills",
       "generate_models",
+      "asset_inspect",
+      "asset_status",
     ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, true, name);
     }
@@ -234,7 +254,13 @@ describe("mcp endpoint", () => {
     assert.strictEqual(byName.get("games_delete")?.annotations?.destructiveHint, true);
     assert.strictEqual(byName.get("deploy")?.annotations?.destructiveHint, true);
 
-    for (const name of ["generate_run", "generate_image", "deploy"]) {
+    for (const name of [
+      "generate_run",
+      "generate_image",
+      "deploy",
+      "asset_optimize",
+      "asset_add_animations",
+    ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, false, name);
     }
   });

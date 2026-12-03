@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { ASSET_TOOLS } from "./asset.ts";
+import { HOSTED_ASSET_TOOLS } from "@repo/contract/asset/recipe-schema";
+
+import { ASSET_TOOLS } from "./asset-tools.ts";
 
 const PYTHON_TOOLS = new Set(["align-framing", "rebuild-object", "render-model"]);
 
@@ -75,7 +77,7 @@ test("every asset tool loads and reports a usage error, not a crash", (t) => {
     rmSync(cwd, { force: true, recursive: true });
   });
 
-  const registry = path.join(import.meta.dirname, "asset.ts");
+  const registry = path.join(import.meta.dirname, "asset-tools.ts");
 
   const offenders = nodeTools.flatMap((name) => {
     const run = spawnSync(
@@ -110,4 +112,13 @@ test("vg asset <tool> --help names the tool and lists its options", () => {
   assert.equal(help.status, 0, help.stderr);
   assert.ok(help.stdout.startsWith(ASSET_TOOLS["pack-spritesheet"].description));
   assert.match(help.stdout, /--input-dir <value>/u);
+});
+
+test("every asset tool runs hosted except the interactive editor and render-model's own recipe", () => {
+  const local = new Set(["render-model", "tilemap-editor"]);
+
+  assert.deepEqual(
+    [...HOSTED_ASSET_TOOLS],
+    Object.keys(ASSET_TOOLS).filter((name) => !local.has(name)),
+  );
 });

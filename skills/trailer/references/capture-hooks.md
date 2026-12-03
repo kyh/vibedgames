@@ -72,47 +72,39 @@ Real-time screen recording drops frames under load and cannot do real slow
 motion. Step instead, and read every frame from the canvas:
 
 ```js
-// capture-take.mjs — node capture-take.mjs <url> <frames> <out.mp4>
+// capture-take.mjs — node capture-take.mjs <url> <frames> <out-dir>
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { spawn } from "node:child_process";
 
-const [url, frames, out] = process.argv.slice(2);
+const [url, frames, dir] = process.argv.slice(2);
+mkdirSync(dir, { recursive: true });
+for (const f of readdirSync(dir)) if (/^\d{6}\.(png|jpg)$/.test(f)) rmSync(`${dir}/${f}`); // drop the last take's frames only
 const browser = await chromium.launch({ args: ["--use-angle=gl"] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 await page.goto(`${url}?capture=1&seed=7`);
 await page.evaluate(() => window.__CAPTURE__.ready);
-
-const ff = spawn(
-  "ffmpeg",
-  [
-    "-y",
-    "-f",
-    "image2pipe",
-    "-framerate",
-    "60",
-    "-i",
-    "-",
-    "-c:v",
-    "libx264",
-    "-pix_fmt",
-    "yuv420p",
-    "-crf",
-    "14",
-    out,
-  ],
-  { stdio: ["pipe", "inherit", "inherit"] },
-);
 
 for (let i = 0; i < Number(frames); i++) {
   const b64 = await page.evaluate(() => {
     window.__CAPTURE__.step(1);
     return document.querySelector("canvas").toDataURL("image/png").split(",")[1];
   });
-  ff.stdin.write(Buffer.from(b64, "base64"));
+  writeFileSync(`${dir}/${String(i).padStart(6, "0")}.png`, Buffer.from(b64, "base64"));
 }
-ff.stdin.end();
 await browser.close();
 ```
+
+Then encode the folder as H.264 (`--crf 14` for a master), on this machine
+when ffmpeg is installed, else hosted:
+
+```bash
+vg asset frames-to-video --frames_url ./take-03/ --fps 60 --crf 14 --out ./trailer/take-03 --json
+```
+
+Install ffmpeg for real takes. The hosted fallback packs the folder as one
+uncompressed tar and takes at most 200 MB, which 1080p PNG frames pass in a
+few seconds of footage; hosted, capture short takes or JPEG frames
+(`toDataURL("image/jpeg", 0.95)`, `.jpg` names).
 
 The renderer needs `preserveDrawingBuffer: true` in capture mode (or read the
 pixels in the same task as the render). For a slow-motion span, set

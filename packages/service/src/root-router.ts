@@ -1,4 +1,5 @@
 import { adminRouter } from "./admin/admin-router.ts";
+import { assetRouter } from "./asset/asset-router.ts";
 import { apiKeyRouter } from "./auth/api-key-router.ts";
 import { authRouter } from "./auth/auth-router.ts";
 import { connectedAppsRouter } from "./auth/connected-apps-router.ts";
@@ -13,6 +14,7 @@ import { waitlistRouter } from "./waitlist/waitlist-router.ts";
 export const appRouter = os.router({
   admin: adminRouter,
   apiKeys: apiKeyRouter,
+  asset: assetRouter,
   auth: authRouter,
   connectedApps: connectedAppsRouter,
   credits: creditsRouter,

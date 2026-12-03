@@ -1,4 +1,4 @@
-import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
+import { MAX_FORWARD_UPLOAD_BYTES, MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 import { verifyUploadUrl } from "@repo/service/storage/signed-urls";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -7,7 +7,6 @@ import { getCloudflareEnv } from "#/lib/cloudflare.ts";
 import { jsonError } from "#/lib/json-error.ts";
 
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_BODY;
-const MAX_FORWARD_BYTES = 50 * 1024 * 1024;
 
 const badRequest = (message: string) => jsonError(400, "BAD_REQUEST", message);
 
@@ -35,7 +34,7 @@ const handler = async (request: Request) => {
   }
 
   if ("url" in allowed.target) {
-    if (length > MAX_FORWARD_BYTES) {
+    if (length > MAX_FORWARD_UPLOAD_BYTES) {
       return jsonError(413, "PAYLOAD_TOO_LARGE", "payload too large");
     }
 

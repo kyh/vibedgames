@@ -2,7 +2,7 @@
   "extends": "@kyh/tsconfig/node.json",
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"]
+    "types": ["node", "emscripten"]
   },
   "include": ["src", "test", "scripts"]
 }

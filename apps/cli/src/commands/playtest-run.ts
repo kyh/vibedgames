@@ -18,6 +18,7 @@ import {
 import { HarnessError } from "../lib/playtest/errors.ts";
 import { buildReport, runInPage, verdict } from "../lib/playtest/run.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
+import { parseWhere, takeFlag, whereArg } from "../lib/where.ts";
 import { ensureAgentBrowser, projectSessionId, resolveGameUrl } from "./playtest.ts";
 
 const HARNESS_FAILURE = 2;
@@ -25,6 +26,11 @@ const HARNESS_FAILURE = 2;
 const DEFAULT_TICK_MS = 150;
 
 const runArgs = {
+  build: {
+    description:
+      "With `--where cloud`: the built game's folder (with index.html) to play; dist/ by default.",
+    type: "string",
+  },
   controls: {
     description: `Control scheme: a preset (${PRESET_NAMES.join(", ")}) or a JSON file. Default: the game's window.__GAME_PLAYTEST__ if it publishes one, else ${DEFAULT_PRESET}.`,
     type: "string",
@@ -67,6 +73,7 @@ const runArgs = {
     type: "string",
   },
   ...outputArgs,
+  ...whereArg,
 } as const;
 
 interface ParsedArgs {
@@ -201,11 +208,15 @@ const assertReachable = (gameUrl: string) => {
   }
 };
 
-const mintSession: (client: ReturnType<typeof createClient>) => Promise<Session> = async (
-  client,
-) => {
+const mintSession: () => Promise<Session> = async () => {
+  const hosted = process.env.VG_PLAYTEST_DECIDE_URL;
+
+  if (hosted !== undefined && hosted !== "") {
+    return { decideUrl: hosted, token: "hosted" };
+  }
+
   try {
-    const { token } = await client.playtest.session();
+    const { token } = await createClient().playtest.session();
 
     return { decideUrl: new URL("/api/playtest/decide", getBaseUrl()).toString(), token };
   } catch (error) {
@@ -261,11 +272,24 @@ export const playtestRunCommand = defineCommand({
   args: runArgs,
   meta: {
     description:
-      "Let a model play the game and report how it went — reads the game's diagnostics each tick, decides what to hold, drives real input. Needs the diagnostics contract (see the playtest skill).",
+      "Let a model play the game and report how it went — reads the game's diagnostics each tick, decides what to hold, drives real input. Needs the diagnostics contract (see the playtest skill). `--where cloud` plays the built game (`--build`, dist/ by default) on vibedgames' servers instead of a browser here.",
     name: "run",
   },
   run: async ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, runArgs);
+
+    const where = parseWhere(args.where, (message) => {
+      consola.error(message);
+      process.exit(HARNESS_FAILURE);
+    });
+
+    if (where === "cloud") {
+      const { runGameInCloud } = await import("./game-cloud.ts");
+      const { rest } = takeFlag(takeFlag(rawArgs, "--where").rest, "--build");
+      await runGameInCloud({ recipe: "playtest-run" }, rest, args.build);
+
+      return;
+    }
 
     let settings: Settings;
 
@@ -276,12 +300,10 @@ export const playtestRunCommand = defineCommand({
       process.exit(HARNESS_FAILURE);
     }
 
-    if ((getToken() ?? "") === "") {
+    if ((getToken() ?? "") === "" && (process.env.VG_PLAYTEST_DECIDE_URL ?? "") === "") {
       consola.warn("Not logged in. Run `vg login` to authenticate.");
       process.exit(1);
     }
-
-    const client = createClient();
 
     const { bin } = ensureAgentBrowser();
     const browser = new GameBrowser(bin, process.env.AGENT_BROWSER_SESSION ?? projectSessionId());
@@ -298,7 +320,7 @@ export const playtestRunCommand = defineCommand({
 
     try {
       assertReachable(settings.url);
-      const session = await mintSession(client);
+      const session = await mintSession();
 
       const launched = browser.launch({
         headed: settings.headed,

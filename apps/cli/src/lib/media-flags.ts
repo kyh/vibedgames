@@ -112,7 +112,7 @@ const listOf = (value: JsonValue) => {
 export const readMediaInput = async (
   fields: Fields,
   argv: string[],
-  upload: (file: LocalFile) => Promise<string>,
+  upload: (file: LocalFile) => Promise<string> | string,
 ) => {
   const raw = parseRunInput(argv);
   const input: JsonObject = {};
