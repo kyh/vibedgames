@@ -81,10 +81,6 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg skills`                                                   | `skills`                       | (`/.well-known/agent-skills`)           |
 | `vg whoami`                                                   | `whoami`                       | `auth.me`                               |
 
-The MCP server also answers to `generate`, `deployments` and `deployments_delete`,
-the old names of `generate_run`, `games_list` and `games_delete`, until the ChatGPT
-app that snapshotted them is approved with the new ones.
-
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
 `playtest`, `check`, `distribute`, `completions`) have no tool.
 
