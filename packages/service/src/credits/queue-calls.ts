@@ -53,10 +53,6 @@ export const classifyQueueCall: (method: string, path: string) => QueueCall = (m
   return { kind: "other" };
 };
 
-/** Terminal queue statuses that fal does not bill for. */
-export const isUnbilledTerminalStatus = (status: string | null) =>
-  status !== null && ["FAILED", "CANCELLED"].includes(status.toUpperCase());
-
 /**
  * Actual usage reported by fal on a result fetch. Units are fractional in
  * principle (priced units include "megapixels" and "1m tokens"), so parse as

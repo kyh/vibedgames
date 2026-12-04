@@ -19,7 +19,7 @@ const deploymentSummary = z.object({
   createdAt: z.date(),
   fileCount: z.number().int(),
   id: z.string(),
-  status: z.enum(["pending", "ready", "failed"]),
+  status: z.enum(["pending", "ready"]),
   totalBytes: z.number().int(),
 });
 

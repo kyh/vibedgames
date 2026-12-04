@@ -3,6 +3,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 
 import type { RouterOutputs } from "@repo/contract";
+import { recipeJobEnded } from "@repo/contract/asset/recipe-job-wire";
 import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
 
 import type { createClient } from "./api.ts";
@@ -43,7 +44,7 @@ export const followJob = async (client: Client, first: Job) => {
   let job = first;
 
   await repeatWhile(async () => {
-    if ((job.status !== "queued" && job.status !== "running") || job.job_id === null) {
+    if (recipeJobEnded(job) || job.job_id === null) {
       return false;
     }
 

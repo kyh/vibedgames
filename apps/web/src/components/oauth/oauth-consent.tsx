@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { Button } from "@repo/ui/components/button";
 import { toast } from "@repo/ui/lib/toast";
 
 import { authClient } from "#/auth/client.ts";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";
+import { useAnswer } from "#/lib/use-answer.ts";
 
 interface OAuthConsentProps {
   clientName: string | null;
@@ -25,21 +25,19 @@ export const OAuthConsent = ({
   scopes,
   userName,
 }: OAuthConsentProps) => {
-  const [pending, setPending] = useState<"allow" | "deny" | null>(null);
   const name = clientName ?? "An app";
 
-  const answer = async (accept: boolean) => {
-    setPending(accept ? "allow" : "deny");
-    await authClient.oauth2.consent({
-      accept,
-      fetchOptions: {
-        onError: (ctx) => {
-          toast.error(ctx.error.message);
-          setPending(null);
-        },
-      },
-    });
-  };
+  const { answer, answered, sending } = useAnswer(async (choice: "allow" | "deny") => {
+    const { error } = await authClient.oauth2.consent({ accept: choice === "allow" });
+
+    if (error) {
+      toast.error(error.message);
+    }
+
+    return !error;
+  });
+
+  const locked = sending !== null || answered !== null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -70,20 +68,20 @@ export const OAuthConsent = ({
         <Button
           type="button"
           variant="outline"
-          loading={pending === "deny"}
-          disabled={pending !== null}
+          loading={sending === "deny"}
+          disabled={locked}
           onClick={() => {
-            void answer(false);
+            void answer("deny");
           }}
         >
           Deny
         </Button>
         <Button
           type="button"
-          loading={pending === "allow"}
-          disabled={pending !== null}
+          loading={sending === "allow" || answered === "allow"}
+          disabled={locked}
           onClick={() => {
-            void answer(true);
+            void answer("allow");
           }}
         >
           Allow

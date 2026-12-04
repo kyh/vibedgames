@@ -1,3 +1,4 @@
+import type { RouterOutputs } from "@repo/contract";
 import type { JsonValue } from "@repo/contract/json";
 import { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 import { ORPCError } from "@orpc/server";
@@ -7,12 +8,7 @@ import { os, requireSession } from "../orpc.ts";
 
 type ModelInput = Record<string, JsonValue>;
 
-interface Run {
-  endpoint_id: string;
-  request_id: string;
-  result: JsonValue;
-  status: string;
-}
+type Run = RouterOutputs["generate"]["run"];
 
 type RunModel = (
   context: ORPCContext,
