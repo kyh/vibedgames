@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
@@ -22,6 +22,30 @@ const NOTICES = {
   unknown: "No device is waiting for that code. Check it against your terminal.",
   used: "That code has already been answered.",
 } as const;
+
+type Answer = "approve" | "deny";
+
+type Approval =
+  | { step: "asking" }
+  | { step: "sending"; answer: Answer }
+  | { step: "answered"; answer: Answer };
+
+type ApprovalEvent = { type: "send"; answer: Answer } | { type: "failed" } | { type: "sent" };
+
+const approvalReducer: (approval: Approval, event: ApprovalEvent) => Approval = (
+  approval,
+  event,
+) => {
+  if (event.type === "send") {
+    return approval.step === "asking" ? { answer: event.answer, step: "sending" } : approval;
+  }
+
+  if (approval.step !== "sending") {
+    return approval;
+  }
+
+  return event.type === "sent" ? { answer: approval.answer, step: "answered" } : { step: "asking" };
+};
 
 const EnterCode = ({ notice }: { notice?: string }) => {
   const router = useRouter();
@@ -66,21 +90,20 @@ const EnterCode = ({ notice }: { notice?: string }) => {
  * approve (RFC 8628 §5.4).
  */
 export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
-  const [answer, setAnswer] = useState<"approved" | "denied" | null>(null);
-  const [pending, setPending] = useState<"approve" | "deny" | null>(null);
+  const [approval, dispatch] = useReducer(approvalReducer, { step: "asking" });
 
   if (request.state !== "pending") {
     return <EnterCode notice={request.state === "enter" ? undefined : NOTICES[request.state]} />;
   }
 
-  if (answer) {
+  if (approval.step === "answered") {
     return (
       <div className="flex flex-col gap-2 text-center">
         <h1 className="text-lg font-light">
-          {answer === "approved" ? "Device connected" : "Request denied"}
+          {approval.answer === "approve" ? "Device connected" : "Request denied"}
         </h1>
         <p className="text-muted-foreground text-sm">
-          {answer === "approved"
+          {approval.answer === "approve"
             ? "Return to your terminal; you can close this window."
             : "Nothing was connected. You can close this window."}
         </p>
@@ -88,23 +111,25 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
     );
   }
 
-  const respond = async (approve: boolean) => {
-    setPending(approve ? "approve" : "deny");
+  const respond = async (answer: Answer) => {
+    dispatch({ answer, type: "send" });
 
-    const result = approve
-      ? await authClient.device.approve({ userCode: request.userCode })
-      : await authClient.device.deny({ userCode: request.userCode });
-
-    setPending(null);
+    const result =
+      answer === "approve"
+        ? await authClient.device.approve({ userCode: request.userCode })
+        : await authClient.device.deny({ userCode: request.userCode });
 
     if (result.error) {
       toast.error(result.error.error_description ?? "Something went wrong. Please try again.");
+      dispatch({ type: "failed" });
 
       return;
     }
 
-    setAnswer(approve ? "approved" : "denied");
+    dispatch({ type: "sent" });
   };
+
+  const sending = approval.step === "sending" ? approval.answer : null;
 
   const name = request.clientName ?? "A device";
 
@@ -130,20 +155,20 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
         <Button
           type="button"
           variant="outline"
-          loading={pending === "deny"}
-          disabled={pending !== null}
+          loading={sending === "deny"}
+          disabled={sending !== null}
           onClick={() => {
-            void respond(false);
+            void respond("deny");
           }}
         >
           Deny
         </Button>
         <Button
           type="button"
-          loading={pending === "approve"}
-          disabled={pending !== null}
+          loading={sending === "approve"}
+          disabled={sending !== null}
           onClick={() => {
-            void respond(true);
+            void respond("approve");
           }}
         >
           Approve

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 
 import { cn } from "cn";
@@ -25,12 +25,57 @@ const SANITIZE = {
   numeric: /[^0-9]/gu,
 } satisfies Record<"numeric" | "alphanumeric", RegExp>;
 
-type VerifyState = "idle" | "success" | "error";
+type OtpState =
+  | { phase: "editing"; value: string }
+  | { phase: "verifying"; value: string }
+  | { phase: "success"; value: string; verified: string }
+  | { phase: "error"; value: string };
 
-const LIVE_MESSAGE: Record<VerifyState, string> = {
+type Phase = OtpState["phase"];
+
+type OtpAction =
+  | { type: "input"; value: string }
+  | { type: "verify" }
+  | { type: "verified"; result: boolean | string }
+  | { type: "cleared" };
+
+const otpReducer: (state: OtpState, action: OtpAction) => OtpState = (state, action) => {
+  switch (action.type) {
+    case "input": {
+      return state.phase === "editing" ? { phase: "editing", value: action.value } : state;
+    }
+
+    case "verify": {
+      return state.phase === "editing" ? { phase: "verifying", value: state.value } : state;
+    }
+
+    case "verified": {
+      if (state.phase !== "verifying") {
+        return state;
+      }
+
+      if (action.result === false) {
+        return { phase: "error", value: state.value };
+      }
+
+      return {
+        phase: "success",
+        value: state.value,
+        verified: action.result === true ? state.value : action.result,
+      };
+    }
+
+    default: {
+      return state.phase === "error" ? { phase: "editing", value: "" } : state;
+    }
+  }
+};
+
+const LIVE_MESSAGE: Record<Phase, string> = {
+  editing: "",
   error: "Wrong code, the field will clear. Try again.",
-  idle: "",
   success: "Code verified.",
+  verifying: "Checking the code.",
 };
 
 const idleTone = (selected: boolean, active: boolean) => {
@@ -47,9 +92,10 @@ const CELL_TONE = {
   idle: "border-input bg-input/40 text-foreground",
   selected: "border-input bg-primary/25 text-foreground",
   success: "border-success/60 bg-success/10 text-success",
-} satisfies Record<"idle" | "active" | "selected" | VerifyState, string>;
+  verifying: "border-input bg-input/40 text-foreground motion-safe:animate-pulse",
+} satisfies Record<"idle" | "active" | "selected" | Exclude<Phase, "editing">, string>;
 
-const glyphMotion = (state: VerifyState, index: number) =>
+const glyphMotion = (state: Phase, index: number) =>
   state === "error"
     ? {
         animate: { filter: "blur(2px)", opacity: 0, y: "0.5rem" },
@@ -65,7 +111,7 @@ const glyphMotion = (state: VerifyState, index: number) =>
         transition: { duration: CHAR_IN_S, ease: EASE_OUT },
       };
 
-const rowMotion = (state: VerifyState) => {
+const rowMotion = (state: Phase) => {
   if (state === "error") {
     return { animate: { ...SHAKE_KEYFRAMES, y: 0 }, transition: SHAKE_TRANSITION };
   }
@@ -127,13 +173,16 @@ const OTPInput = ({
     return normalizeValue ? normalizeValue(stripped) : stripped;
   };
 
-  const [value, setValue] = useState(() => sanitize(defaultValue));
+  const [otp, dispatch] = useReducer(otpReducer, defaultValue, (initial) => ({
+    phase: "editing" as const,
+    value: sanitize(initial),
+  }));
+
+  const { phase, value } = otp;
   const [sel, setSel] = useState({ end: 0, start: 0 });
   const [focused, setFocused] = useState(false);
-  const [state, setState] = useState<VerifyState>("idle");
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const settleTimerRef = useRef<number>(0);
   const reducedMotion = useReducedMotion();
 
   const collapsed = sel.start === sel.end;
@@ -153,7 +202,7 @@ const OTPInput = ({
   };
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setValue(sanitize(event.target.value));
+    dispatch({ type: "input", value: sanitize(event.target.value) });
   };
 
   const handleMouseDown = (event: React.MouseEvent) => {
@@ -165,89 +214,85 @@ const OTPInput = ({
   };
 
   const runVerify = useEffectEvent(async (candidate: string) => {
-    try {
-      return await Promise.resolve(verify ? verify(candidate) : true);
-    } catch {
-      return false;
+    const result = await Promise.resolve(verify ? verify(candidate) : true).catch(() => false);
+
+    dispatch({ result, type: "verified" });
+  });
+
+  const clearField = useEffectEvent(() => {
+    dispatch({ type: "cleared" });
+    const el = inputRef.current;
+
+    if (el && document.activeElement === el) {
+      el.setSelectionRange(0, 0);
+      syncSel();
+    } else {
+      setSel({ end: 0, start: 0 });
     }
   });
 
-  const settle = useEffectEvent((result: boolean | string, candidate: string) => {
-    if (result === false) {
-      setState("error");
+  const succeed = useEffectEvent((verified: string) => {
+    onSuccess?.(verified);
+  });
 
+  const full = phase === "editing" && value.length === length;
+
+  useEffect(() => {
+    const timer = full
+      ? window.setTimeout(() => {
+          dispatch({ type: "verify" });
+          void runVerify(value);
+        }, VERIFY_DELAY_MS)
+      : undefined;
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [full, value]);
+
+  useEffect(() => {
+    let timer: number | undefined;
+
+    if (otp.phase === "error") {
       const clearDelay =
         reducedMotion === true
           ? 400
           : SHAKE_TRANSITION.duration * 1000 + length * STAGGER_S * 1000 + 260;
 
-      settleTimerRef.current = window.setTimeout(() => {
-        setValue("");
-        setState("idle");
-        const el = inputRef.current;
-
-        if (el && document.activeElement === el) {
-          el.setSelectionRange(0, 0);
-          syncSel();
-        } else {
-          setSel({ end: 0, start: 0 });
-        }
-      }, clearDelay);
-    } else {
-      setState("success");
-      const successDelay = reducedMotion === true ? 0 : length * FILL_S * 1000 + 500;
-      settleTimerRef.current = window.setTimeout(
-        () => onSuccess?.(result === true ? candidate : result),
-        successDelay,
-      );
+      timer = window.setTimeout(clearField, clearDelay);
     }
-  });
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const timer =
-      state === "idle" && value.length === length
-        ? window.setTimeout(async () => {
-            const result = await runVerify(value);
-
-            if (!cancelled) {
-              settle(result, value);
-            }
-          }, VERIFY_DELAY_MS)
-        : undefined;
+    if (otp.phase === "success") {
+      const { verified } = otp;
+      const successDelay = reducedMotion === true ? 0 : length * FILL_S * 1000 + 500;
+      timer = window.setTimeout(() => {
+        succeed(verified);
+      }, successDelay);
+    }
 
     return () => {
-      cancelled = true;
       clearTimeout(timer);
     };
-  }, [value, state, length]);
-
-  useEffect(
-    () => () => {
-      clearTimeout(settleTimerRef.current);
-    },
-    [],
-  );
+  }, [otp, length, reducedMotion]);
 
   return (
     <MotionConfig reducedMotion="user">
       <div
         data-slot="otp-input"
-        data-state={state}
+        data-state={phase}
         translate="no"
         className={cn("relative flex flex-col items-center", className)}
         style={OTP_VARS}
       >
-        <motion.div className="relative flex gap-[var(--otp-gap)]" {...rowMotion(state)}>
+        <motion.div className="relative flex gap-[var(--otp-gap)]" {...rowMotion(phase)}>
           {Array.from({ length }, (_, index) => {
             const char = value[index];
-            const active = focused && state === "idle" && collapsed && caretCell === index;
+            const active = focused && phase === "editing" && collapsed && caretCell === index;
 
             const selected =
-              focused && state === "idle" && !collapsed && index >= sel.start && index < sel.end;
+              focused && phase === "editing" && !collapsed && index >= sel.start && index < sel.end;
 
-            const tone = state === "idle" ? idleTone(selected, active) : state;
+            const tone = phase === "editing" ? idleTone(selected, active) : phase;
 
             return (
               <div
@@ -259,14 +304,14 @@ const OTPInput = ({
                   CELL_TONE[tone],
                 )}
                 style={
-                  state === "success"
+                  phase === "success"
                     ? { transitionDelay: `${index * FILL_S * 1000}ms` }
                     : undefined
                 }
                 aria-hidden="true"
               >
                 {char !== undefined && char !== "" && (
-                  <motion.span key={char} className="inline-block" {...glyphMotion(state, index)}>
+                  <motion.span key={char} className="inline-block" {...glyphMotion(phase, index)}>
                     {char}
                   </motion.span>
                 )}
@@ -290,10 +335,11 @@ const OTPInput = ({
             inputMode={validationType === "numeric" ? "numeric" : "text"}
             autoComplete="one-time-code"
             autoCapitalize={validationType === "alphanumeric" ? "characters" : "off"}
-            aria-invalid={state === "error" || undefined}
+            aria-invalid={phase === "error" || undefined}
             spellCheck={false}
             autoCorrect="off"
-            readOnly={state !== "idle"}
+            aria-busy={phase === "verifying" || undefined}
+            readOnly={phase !== "editing"}
             onChange={handleChange}
             onSelect={syncSel}
             onMouseDown={handleMouseDown}
@@ -311,7 +357,7 @@ const OTPInput = ({
         </motion.div>
 
         <span className="sr-only" aria-live="polite">
-          {LIVE_MESSAGE[state]}
+          {LIVE_MESSAGE[phase]}
         </span>
       </div>
     </MotionConfig>

@@ -3,6 +3,7 @@ import { jsonValueSchema } from "../json.ts";
 import { documented } from "../openapi.ts";
 import { z } from "zod";
 
+import { jobStatus } from "./job-status.ts";
 import {
   docsInput,
   modelsInput,
@@ -28,7 +29,7 @@ const runOutput = z.object({
   endpoint_id: z.string(),
   request_id: z.string(),
   result: jsonValueSchema.describe("The model's output once COMPLETED, else null."),
-  status: z.string().describe("`IN_QUEUE`, `IN_PROGRESS`, `COMPLETED`, `FAILED` or `CANCELLED`"),
+  status: jobStatus,
 });
 
 const billed =

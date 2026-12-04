@@ -10,6 +10,7 @@ import { CheckIcon, CopyIcon, PencilIcon } from "lucide-react";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { formatUsd } from "#/lib/credits-format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
+import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 const buildInviteLink = (code: string) => {
   if (typeof window === "undefined") {
@@ -93,7 +94,7 @@ export const InviteAdmin = () => {
   const [maxUses, setMaxUses] = useState<number | "">(1);
   const [note, setNote] = useState("");
   const [customCode, setCustomCode] = useState("");
-  const [copied, setCopied] = useState<string | null>(null);
+  const { copied, copy } = useCopyToClipboard();
   const [editing, setEditing] = useState<{ id: string; maxUses: number | "" } | null>(null);
 
   const update = useMutation(
@@ -111,21 +112,6 @@ export const InviteAdmin = () => {
     update.isPending && update.variables?.id === id ? update.variables : undefined;
 
   const trimmedCustomCode = customCode.trim();
-
-  const copyLink = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(buildInviteLink(code));
-    } catch {
-      toast.error("Copy failed");
-
-      return;
-    }
-
-    setCopied(code);
-    setTimeout(() => {
-      setCopied((c) => (c === code ? null : c));
-    }, 1500);
-  };
 
   return (
     <section
@@ -333,7 +319,7 @@ export const InviteAdmin = () => {
                         variant="ghost"
                         size="sm"
                         onClick={() => {
-                          void copyLink(row.code);
+                          copy(buildInviteLink(row.code), row.code);
                         }}
                       >
                         {copied === row.code ? (

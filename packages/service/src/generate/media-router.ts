@@ -1,3 +1,4 @@
+import type { JobStatus } from "@repo/contract/generate/job-status";
 import type { JsonValue } from "@repo/contract/json";
 import { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 import { ORPCError } from "@orpc/server";
@@ -11,7 +12,7 @@ interface Run {
   endpoint_id: string;
   request_id: string;
   result: JsonValue;
-  status: string;
+  status: JobStatus;
 }
 
 type RunModel = (

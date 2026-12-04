@@ -1,6 +1,6 @@
 import type { App, McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 
 import type { GameTag } from "#/components/game/data.ts";
 import { GAME_TAGS } from "#/components/game/data.ts";
@@ -118,44 +118,63 @@ const GameDetail = ({ app, canMessage, game, onBack }: DetailProps) => (
   </article>
 );
 
-const useSearch = (app: App | null, onResult: (gallery: Gallery) => void) => {
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const run = async (connected: App, input: BrowseInput) => {
-    try {
-      onResult(
-        fromResult(await connected.callServerTool({ arguments: input, name: "games_browse" })),
-      );
-    } catch {
-      onResult(failed("The gallery could not load."));
-    }
-  };
-
-  return (input: BrowseInput) => {
-    clearTimeout(timer.current);
-
-    if (app === null) {
-      return;
-    }
-
-    timer.current = setTimeout(() => {
-      void run(app, input);
-    }, SEARCH_DELAY_MS);
-  };
+const browse = async (app: App, input: BrowseInput) => {
+  try {
+    return fromResult(await app.callServerTool({ arguments: input, name: "games_browse" }));
+  } catch {
+    return failed("The gallery could not load.");
+  }
 };
 
+interface View {
+  gallery: Gallery;
+  input: BrowseInput;
+  open: GalleryGame | null;
+  searches: number;
+}
+
+type ViewEvent =
+  | { type: "toolinput"; input: BrowseInput }
+  | { type: "toolresult"; gallery: Gallery }
+  | { type: "filter"; input: BrowseInput }
+  | { type: "searched"; gallery: Gallery }
+  | { type: "open"; game: GalleryGame }
+  | { type: "back" };
+
+const viewReducer: (view: View, event: ViewEvent) => View = (view, event) => {
+  switch (event.type) {
+    case "toolinput": {
+      return view.searches === 0 ? { ...view, input: event.input } : view;
+    }
+
+    case "toolresult": {
+      return view.searches === 0 ? { ...view, gallery: event.gallery } : view;
+    }
+
+    case "filter": {
+      return { ...view, input: event.input, searches: view.searches + 1 };
+    }
+
+    case "searched": {
+      return { ...view, gallery: event.gallery };
+    }
+
+    case "open": {
+      return { ...view, open: event.game };
+    }
+
+    default: {
+      return { ...view, open: null };
+    }
+  }
+};
+
+const initialView: View = { gallery: { status: "loading" }, input: {}, open: null, searches: 0 };
+
 export const GalleryApp = () => {
-  const [gallery, setGallery] = useState<Gallery>({ status: "loading" });
+  const [view, dispatch] = useReducer(viewReducer, initialView);
   const [changedContext, setChangedContext] = useState<McpUiHostContext>({});
-  const [input, setInput] = useState<BrowseInput>({});
-  const [open, setOpen] = useState<GalleryGame | null>(null);
+  const { gallery, input, open, searches } = view;
 
   const { app, error } = useApp({
     appInfo: { name: "vibedgames-gallery", version: "1.0.0" },
@@ -164,11 +183,11 @@ export const GalleryApp = () => {
       created.addEventListener("toolinput", ({ arguments: args }) => {
         const parsed = browseInput.safeParse(args ?? {});
 
-        setInput(parsed.success ? parsed.data : {});
+        dispatch({ input: parsed.success ? parsed.data : {}, type: "toolinput" });
       });
 
       created.addEventListener("toolresult", (result) => {
-        setGallery(fromResult(result));
+        dispatch({ gallery: fromResult(result), type: "toolresult" });
       });
 
       created.addEventListener("hostcontextchanged", (changed) => {
@@ -179,11 +198,32 @@ export const GalleryApp = () => {
 
   useHostStyles(app, app?.getHostContext());
 
-  const search = useSearch(app, setGallery);
+  useEffect(() => {
+    let current = true;
+
+    const search = async (connected: App) => {
+      const answer = await browse(connected, input);
+
+      if (current) {
+        dispatch({ gallery: answer, type: "searched" });
+      }
+    };
+
+    const timer =
+      app === null || searches === 0
+        ? undefined
+        : setTimeout(() => {
+            void search(app);
+          }, SEARCH_DELAY_MS);
+
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [app, input, searches]);
 
   const filter = (next: BrowseInput) => {
-    setInput(next);
-    search(next);
+    dispatch({ input: next, type: "filter" });
   };
 
   const canMessage = app?.getHostCapabilities()?.message !== undefined;
@@ -194,7 +234,7 @@ export const GalleryApp = () => {
   }, [theme]);
 
   const openGame = (game: GalleryGame) => {
-    setOpen(game);
+    dispatch({ game, type: "open" });
     void app?.updateModelContext({
       content: [{ text: `The user is looking at ${game.name} (${game.playUrl}).`, type: "text" }],
     });
@@ -211,7 +251,7 @@ export const GalleryApp = () => {
         canMessage={canMessage}
         game={open}
         onBack={() => {
-          setOpen(null);
+          dispatch({ type: "back" });
         }}
       />
     );

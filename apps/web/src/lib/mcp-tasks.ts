@@ -5,7 +5,8 @@ import {
   MissingRequiredClientCapabilityError,
   ProtocolError,
 } from "@modelcontextprotocol/server";
-import { TERMINAL_STATUSES } from "@repo/contract/generate/queue-path";
+import type { JobStatus } from "@repo/contract/generate/job-status";
+import { JOB_PHASE, jobEnded, jobStatus, readJobStatus } from "@repo/contract/generate/job-status";
 import { appRouter } from "@repo/service";
 import { call } from "@orpc/server";
 import { z } from "zod";
@@ -139,21 +140,21 @@ type TaskStatus = "cancelled" | "completed" | "working";
 /** The `_meta` key every task carries its generation under, by the ids generate_status and `vg generate status` take. */
 export const GENERATION_META = "com.vibedgames/generation";
 
-const PHASES = new Map([
-  ["CANCELLED", "Cancelled"],
-  ["COMPLETED", "Completed"],
-  ["FAILED", "The model failed"],
-  ["IN_PROGRESS", "Generating"],
-  ["IN_QUEUE", "Queued"],
-]);
+const TASK_STATUS = {
+  CANCELLED: "cancelled",
+  COMPLETED: "completed",
+  FAILED: "completed",
+  IN_PROGRESS: "working",
+  IN_QUEUE: "working",
+} satisfies Record<JobStatus, TaskStatus>;
 
-const taskState = (taskId: string, ref: TaskRef, status: TaskStatus, jobStatus: string) => ({
+const taskState = (taskId: string, ref: TaskRef, job: JobStatus) => ({
   _meta: { [GENERATION_META]: { endpoint_id: ref.e, request_id: ref.r } },
   createdAt: new Date(ref.c).toISOString(),
   lastUpdatedAt: new Date().toISOString(),
   pollIntervalMs: POLL_INTERVAL_MS,
-  status,
-  statusMessage: `${PHASES.get(jobStatus) ?? jobStatus}. endpoint_id: ${ref.e}, request_id: ${ref.r} (what generate_status and \`vg generate status <endpoint_id> <request_id>\` take; taskId is only for tasks/get and tasks/cancel).`,
+  status: TASK_STATUS[job],
+  statusMessage: `${JOB_PHASE[job]}. endpoint_id: ${ref.e}, request_id: ${ref.r} (what generate_status and \`vg generate status <endpoint_id> <request_id>\` take; taskId is only for tasks/get and tasks/cancel).`,
   taskId,
   ttlMs: TTL_MS,
 });
@@ -161,7 +162,7 @@ const taskState = (taskId: string, ref: TaskRef, status: TaskStatus, jobStatus: 
 const queued = z.object({
   endpoint_id: z.string().min(1),
   request_id: z.string().min(1),
-  status: z.string(),
+  status: jobStatus,
 });
 
 const toolResponse = z.looseObject({
@@ -210,13 +211,13 @@ export const asTaskResult = async (
 
   const { _meta: meta, structuredContent: job } = parsed.data.result;
 
-  if (TERMINAL_STATUSES.has(job.status)) {
+  if (jobEnded(job.status)) {
     return passThrough;
   }
 
   const ref = { c: Date.now(), e: job.endpoint_id, r: job.request_id, u: userId };
   const taskId = await mintTaskId(secret, ref);
-  const { _meta: generation, ...task } = taskState(taskId, ref, "working", job.status);
+  const { _meta: generation, ...task } = taskState(taskId, ref, job.status);
 
   return Response.json({
     id: parsed.data.id,
@@ -225,7 +226,7 @@ export const asTaskResult = async (
   });
 };
 
-const toolResult = (ref: TaskRef, status: string, result: JsonValue) => {
+const toolResult = (ref: TaskRef, status: JobStatus, result: JsonValue) => {
   const structured = { endpoint_id: ref.e, request_id: ref.r, result, status };
 
   return {
@@ -241,13 +242,8 @@ const follow = async (context: McpContext, ref: TaskRef, action: "status" | "res
     { context },
   );
 
-const statusOf = z.looseObject({ status: z.string() });
-
-const queueStatus = async (context: McpContext, ref: TaskRef) => {
-  const parsed = statusOf.safeParse(await follow(context, ref, "status"));
-
-  return parsed.success ? parsed.data.status.toUpperCase() : "UNKNOWN";
-};
+const queueStatus = async (context: McpContext, ref: TaskRef) =>
+  readJobStatus(await follow(context, ref, "status")) ?? "IN_PROGRESS";
 
 const taskParams = z.looseObject({ taskId: z.string() });
 
@@ -277,28 +273,15 @@ export const registerTasks = (server: McpServer, context: McpContext) => {
   server.server.setRequestHandler("tasks/get", { params: taskParams }, async (params, ctx) => {
     const ref = await resolve(params, ctx);
     const status = await queueStatus(context, ref);
+    const task = taskState(params.taskId, ref, status);
 
-    if (status === "CANCELLED") {
-      return taskState(params.taskId, ref, "cancelled", status);
+    if (task.status !== "completed") {
+      return task;
     }
 
-    if (status === "FAILED") {
-      return {
-        ...taskState(params.taskId, ref, "completed", status),
-        result: toolResult(ref, status, null),
-      };
-    }
+    const result = status === "COMPLETED" ? await follow(context, ref, "result") : null;
 
-    if (status !== "COMPLETED") {
-      return taskState(params.taskId, ref, "working", status);
-    }
-
-    const result = await follow(context, ref, "result");
-
-    return {
-      ...taskState(params.taskId, ref, "completed", status),
-      result: toolResult(ref, status, result),
-    };
+    return { ...task, result: toolResult(ref, status, result) };
   });
 
   server.server.setRequestHandler("tasks/update", { params: taskParams }, async (params, ctx) => {
