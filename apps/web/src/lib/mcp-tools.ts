@@ -3,7 +3,7 @@ import type { ORPCContext } from "@repo/service/orpc";
 import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
 import { runInput } from "@repo/contract/generate/generate-schema";
-import { RECIPE_PROCEDURES } from "@repo/contract/asset/recipe-schema";
+import { ASSET_RECIPES, recipeProcedure } from "@repo/contract/asset/recipe-schema";
 import {
   animate3dInput,
   imageInput,
@@ -55,12 +55,12 @@ const external = { ...mutates, openWorldHint: true } as const;
 const tool = os.$context<McpContext>();
 
 const recipeTools = Object.fromEntries(
-  Object.entries(RECIPE_PROCEDURES).map(([recipe, procedure]) => {
+  ASSET_RECIPES.map((recipe) => {
     const name = `asset_${recipe.replaceAll("-", "_")}`;
 
     return [
       name,
-      asTool(appRouter.asset[procedure], {
+      asTool(appRouter.asset[recipeProcedure(recipe)], {
         annotations: external,
         name,
         title: `Run the ${recipe} recipe`,

@@ -28,12 +28,13 @@ free, with nothing installed. Both bundles alias `ndarray-pixels` to
 ## Adding a recipe
 
 1. Declare it in `RECIPES` (input schema with `*_url` / `*_urls` file fields,
-   `capSeconds`, `image`, `tools`) and name its procedure in `RECIPE_PROCEDURES`.
+   `title`, `description`, `capSeconds`, `image`, `tools`). That alone gives it
+   the `asset.<camelCaseName>` procedure and its handler, `vg asset <name>` with
+   its flags and cloud submit, the `asset_<name>` MCP tool and shell completion.
+   Set `hosting` only when the procedure runs or bills it differently from a
+   plain container job.
 2. Add its handler to `HANDLERS` in `src/index.ts`.
-3. Add the `asset.<procedure>` contract entry and router handler, and its
-   submitter in `apps/cli/src/commands/asset-recipes.ts`. The CLI flags and the
-   `asset_<recipe>` MCP tool are generated from those.
-4. If it needs a program, make sure the matching image in
+3. If it needs a program, make sure the matching image in
    `apps/media/container/` has it.
 
 ## Test

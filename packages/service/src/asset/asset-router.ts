@@ -1,6 +1,11 @@
-import type { addAnimationsInput } from "@repo/contract/asset/recipe-schema";
+import type {
+  addAnimationsInput,
+  AssetRecipe,
+  RecipeProcedure,
+} from "@repo/contract/asset/recipe-schema";
 import type { z } from "zod";
 import { MAX_ASSET_BYTES } from "@repo/contract/asset/asset-schema";
+import { byRecipeProcedure, recipeProcedure } from "@repo/contract/asset/recipe-schema";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { ORPCError } from "@orpc/server";
 
@@ -165,23 +170,35 @@ const sameRigMerge = async (context: ORPCContext, input: AddAnimations) => {
 
 const authed = os.asset.use(requireSession);
 
+type RecipeRouter = {
+  [N in AssetRecipe as RecipeProcedure<N>]: ReturnType<
+    (typeof authed)[RecipeProcedure<N>]["handler"]
+  >;
+};
+
+interface RecipeImplementer {
+  handler: (
+    run: (options: {
+      context: ORPCContext;
+      input: Parameters<typeof submitRecipe>[2];
+    }) => ReturnType<typeof submitRecipe>,
+  ) => object;
+}
+
+const recipeHandler = (name: AssetRecipe) => {
+  const implementer: RecipeImplementer = authed[recipeProcedure(name)];
+
+  return implementer.handler(
+    async ({ context, input }) => await submitRecipe(context, name, input),
+  );
+};
+
 export const assetRouter = {
+  ...byRecipeProcedure<RecipeRouter>(recipeHandler),
   addAnimations: authed.addAnimations.handler(
     async ({ context, input }) =>
       (await sameRigMerge(context, input)) ??
       (await submitRecipe(context, "add-animations", input)),
-  ),
-  audioMaster: authed.audioMaster.handler(
-    async ({ context, input }) => await submitRecipe(context, "audio-master", input),
-  ),
-  bake: authed.bake.handler(
-    async ({ context, input }) => await submitRecipe(context, "bake", input),
-  ),
-  fbxToGlb: authed.fbxToGlb.handler(
-    async ({ context, input }) => await submitRecipe(context, "fbx-to-glb", input),
-  ),
-  framesToVideo: authed.framesToVideo.handler(
-    async ({ context, input }) => await submitRecipe(context, "frames-to-video", input),
   ),
   inspect: authed.inspect.handler(async ({ input }) => {
     const bytes = await fetchModel(input.model_url, "model_url");
@@ -200,26 +217,5 @@ export const assetRouter = {
     };
   }),
 
-  render: authed.render.handler(
-    async ({ context, input }) => await submitRecipe(context, "render", input),
-  ),
-  renderModel: authed.renderModel.handler(
-    async ({ context, input }) => await submitRecipe(context, "render-model", input),
-  ),
   status: authed.status.handler(async ({ context, input }) => await recipeStatus(context, input)),
-  textureCompress: authed.textureCompress.handler(
-    async ({ context, input }) => await submitRecipe(context, "texture-compress", input),
-  ),
-  tool: authed.tool.handler(
-    async ({ context, input }) => await submitRecipe(context, "tool", input),
-  ),
-  trailerRender: authed.trailerRender.handler(
-    async ({ context, input }) => await submitRecipe(context, "trailer-render", input),
-  ),
-  videoProbe: authed.videoProbe.handler(
-    async ({ context, input }) => await submitRecipe(context, "video-probe", input),
-  ),
-  videoToSheet: authed.videoToSheet.handler(
-    async ({ context, input }) => await submitRecipe(context, "video-to-sheet", input),
-  ),
 };
