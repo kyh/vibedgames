@@ -1,6 +1,6 @@
 import { consola } from "consola";
 
-import { HOSTED_ASSET_TOOLS } from "@repo/contract/asset/recipe-schema";
+import { HOSTED_ASSET_TOOL_NAMES } from "@repo/contract/asset/recipe-schema";
 
 import { rawTool, runRawTool } from "../lib/raw-tools.ts";
 import type { RawTool } from "../lib/raw-tools.ts";
@@ -121,11 +121,12 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
-const hostedTool = (name: string | undefined) => HOSTED_ASSET_TOOLS.find((tool) => tool === name);
+const hostedTool = (name: string | undefined) =>
+  HOSTED_ASSET_TOOL_NAMES.find((tool) => tool === name);
 
 /**
  * Run `vg asset <tool> …` with the tool's raw arguments. The tools ship inside the CLI, so they
- * run here unless `--where cloud` sends them to vibedgames' servers (the `tool` recipe).
+ * run here unless `--where cloud` sends them to vibedgames' servers (`asset.<camelCase tool>`).
  */
 export const runAssetTool = async (argv: readonly string[]) => {
   const [name, ...args] = argv;

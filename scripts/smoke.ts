@@ -129,13 +129,7 @@ const toolResult = z.object({
   }),
 });
 
-const GENERATION_LOOKUPS = new Set([
-  "generate_docs",
-  "generate_models",
-  "generate_pricing",
-  "generate_schema",
-  "generate_status",
-]);
+const GENERATION_LOOKUPS = new Set(["generate_pricing", "generate_status"]);
 
 const sseData = (stream: string) =>
   stream

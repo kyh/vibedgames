@@ -392,7 +392,7 @@ const statusCommand = defineCommand({
   },
 });
 
-const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-model", "tool"]);
+const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-model"]);
 
 /** One `vg asset <recipe>` per hosted recipe, plus `vg asset status`. */
 export const recipeCommands = {

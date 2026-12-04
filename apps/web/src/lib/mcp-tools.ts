@@ -1,9 +1,13 @@
-import type { JsonValue } from "@repo/contract/json";
 import type { ORPCContext } from "@repo/service/orpc";
 import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
-import { runInput } from "@repo/contract/generate/generate-schema";
-import { ASSET_RECIPES, recipeProcedure } from "@repo/contract/asset/recipe-schema";
+import {
+  ASSET_RECIPES,
+  HOSTED_ASSET_TOOL_NAMES,
+  HOSTED_ASSET_TOOLS,
+  hostedToolProcedure,
+  recipeProcedure,
+} from "@repo/contract/asset/recipe-schema";
 import {
   animate3dInput,
   imageInput,
@@ -69,63 +73,30 @@ const recipeTools = Object.fromEntries(
   }),
 );
 
+const hostedTools = Object.fromEntries(
+  HOSTED_ASSET_TOOL_NAMES.filter((name) => !("mcp" in HOSTED_ASSET_TOOLS[name])).map((name) => {
+    const toolName = `asset_${name.replaceAll("-", "_")}`;
+
+    return [
+      toolName,
+      asTool(appRouter.asset[hostedToolProcedure(name)], {
+        annotations: external,
+        name: toolName,
+        title: HOSTED_ASSET_TOOLS[name].title,
+      }),
+    ];
+  }),
+);
+
 const generateTool = tool.meta(requiresScope("generate"));
 
-type ModelInput = Record<string, JsonValue>;
-
-const runModel = async (context: McpContext, endpoint: string, body: ModelInput, wait: number) =>
-  await call(
-    appRouter.generate.run,
-    { endpoint_id: endpoint, input: body, wait_seconds: context.taskMode === true ? 0 : wait },
-    { context },
-  );
-
 const generateTools = {
-  generate_run: generateTool
-    .meta(
-      titledTool({
-        annotations: external,
-        description:
-          "Runs a model to make a game asset (image, video, audio clip, 3D model or text) for a game the user is building, billed against your credits; do not call it for a request that has nothing to do with a game. Pass the endpoint id and the model's input (see generate_schema). Waits up to `wait_seconds` for the result; a job still running by then returns its `request_id` and status, to follow with generate_status. Needs a positive credit balance (403 `insufficient_credits`) and a priced model (400 `unknown_endpoint`).",
-        name: "generate_run",
-        title: "Generate game media",
-      }),
-    )
-    .input(runInput)
-    .handler(
-      async ({ context, input }) =>
-        await runModel(context, input.endpoint_id, input.input, input.wait_seconds),
-    ),
-
-  generate_docs: asTool(appRouter.generate.docs, {
-    annotations: { ...readOnly, openWorldHint: true },
-    description:
-      "Searches the model documentation: how a model is prompted, what its inputs mean, which to pick for a task.",
-    name: "generate_docs",
-    title: "Search model docs",
-  }),
-
-  generate_models: asTool(appRouter.generate.models, {
-    annotations: { ...readOnly, openWorldHint: true },
-    description:
-      "Searches the game-asset models generate can run, by what they do (`query`) or by id, with a cursor for the next page.",
-    name: "generate_models",
-    title: "Search models",
-  }),
-
   generate_pricing: asTool(appRouter.generate.pricing, {
     annotations: { ...readOnly, openWorldHint: true },
-    description: "A model's price per unit, which generate bills against your credits.",
+    description:
+      "A model's price per unit, which the generate tools bill against your credits; each generate tool names its model's endpoint id.",
     name: "generate_pricing",
     title: "Model pricing",
-  }),
-
-  generate_schema: asTool(appRouter.generate.schema, {
-    annotations: { ...readOnly, openWorldHint: true },
-    description:
-      "A model's input and output schema: what generate's `input` takes. `openapi` gives the full OpenAPI document.",
-    name: "generate_schema",
-    title: "Model schema",
   }),
 
   generate_status: asTool(appRouter.generate.status, {
@@ -149,7 +120,6 @@ const waitFor = (context: McpContext, wait: number) => (context.taskMode === tru
 
 /** The tools that queue a generation, which a client with the tasks extension gets back as a task. */
 export const TASK_TOOLS: ReadonlySet<string> = new Set([
-  "generate_run",
   "generate_animate_3d",
   "generate_3d",
   "generate_image",
@@ -381,6 +351,7 @@ export const tools = {
     title: "Follow an asset recipe job",
   }),
   ...recipeTools,
+  ...hostedTools,
   check: asTool(appRouter.playtest.check, {
     annotations: external,
     name: "check",

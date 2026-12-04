@@ -13,14 +13,7 @@ export interface McpCall {
   name: string;
 }
 
-const PASSTHROUGH_TOOLS = new Set([
-  "games_browse",
-  "generate_docs",
-  "generate_models",
-  "generate_pricing",
-  "generate_schema",
-  "skills",
-]);
+const PASSTHROUGH_TOOLS = new Set(["games_browse", "generate_pricing", "skills"]);
 
 export const EVAL_GAME_URL = "https://eval-game.vibedgames.com";
 
