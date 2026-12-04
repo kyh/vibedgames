@@ -265,7 +265,7 @@ try {
 
     if (width < 520) {
       const overlaps = await read(
-        '(()=>{const a=document.querySelector("#area").getBoundingClientRect();return [...document.querySelectorAll("#score,[aria-label=Pause],[aria-label^=\\\"Turn sound\\\"]")].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top}).map(e=>e.id||e.getAttribute("aria-label"))})()',
+        '(()=>{const a=document.querySelector("#area").getBoundingClientRect();return [...document.querySelectorAll("#score,[aria-label=Pause],[aria-label^=\\"Turn sound\\"]")].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top}).map(e=>e.id||e.getAttribute("aria-label"))})()',
         z.array(z.string().nullable()),
       );
 

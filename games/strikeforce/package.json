@@ -16,7 +16,7 @@
     "@repo/embed": "workspace:*",
     "@vibedgames/multiplayer": "workspace:^",
     "@vibedgames/playtest": "workspace:^",
-    "three": "0.180.0"
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
@@ -25,10 +25,10 @@
     "@kyh/tsconfig": "catalog:",
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
-    "@types/three": "0.180.0",
+    "@types/three": "0.187.0",
     "meshoptimizer": "^1.3.0",
-    "playwright-core": "^1.65.1",
-    "sharp": "^0.35.5",
+    "playwright-core": "^1.65.2",
+    "sharp": "^0.35.6",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

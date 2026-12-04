@@ -4,7 +4,7 @@ import type { Dirent } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
-import spawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 
 import { readExplicitLocalFile } from "./media-args.ts";
 import { disambiguateTargets } from "./media-download.ts";

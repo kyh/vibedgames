@@ -536,7 +536,7 @@ export class Hud {
   }
   boostDenied() {
     this.boostPill.classList.remove("denied");
-    void this.boostPill.offsetWidth;
+    this.boostPill.getBoundingClientRect();
     this.boostPill.classList.add("denied");
   }
 

@@ -4,34 +4,35 @@ packages:
   - packages/*
 
 catalog:
-  "@cloudflare/vite-plugin": ^1.64.0
-  "@cloudflare/workers-types": ^5.20261121.1
+  # 1.65+ drops experimental.newConfig (cfBuildOutput), which the cf beta builds read; moves with cf rc and vite-plugin 2
+  "@cloudflare/vite-plugin": 1.64.0
+  "@cloudflare/workers-types": ^5.20261201.1
   "@kyh/tsconfig": ^1.4.0
-  "@orpc/client": 2.0.0-beta.45
-  "@orpc/contract": 2.0.0-beta.45
-  "@orpc/json-schema": 2.0.0-beta.45
-  "@orpc/mcp": 2.0.0-beta.45
-  "@orpc/openapi": 2.0.0-beta.45
-  "@orpc/server": 2.0.0-beta.45
-  "@orpc/tanstack-query": 2.0.0-beta.45
-  "@orpc/zod": 2.0.0-beta.45
+  "@orpc/client": 2.0.0-beta.54
+  "@orpc/contract": 2.0.0-beta.54
+  "@orpc/json-schema": 2.0.0-beta.54
+  "@orpc/mcp": 2.0.0-beta.54
+  "@orpc/openapi": 2.0.0-beta.54
+  "@orpc/server": 2.0.0-beta.54
+  "@orpc/tanstack-query": 2.0.0-beta.54
+  "@orpc/zod": 2.0.0-beta.54
   "@tailwindcss/vite": ^4.3.5
-  "@tanstack/react-query": ^5.108.2
+  "@tanstack/react-query": ^5.108.4
   "@tanstack/react-router": ^1.170.46
   "@tanstack/react-router-ssr-query": ^1.167.3
-  "@tanstack/react-start": ^1.169.7
-  "@types/node": ^26.6.6
-  "@types/react": ^19.3.0
+  "@tanstack/react-start": ^1.170.0
+  "@types/node": ^26.6.11
+  "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
-  "@vitejs/plugin-react": ^6.3.0
+  "@vitejs/plugin-react": ^6.3.1
   # exact: a beta, whose config API moves between releases
   cf: 1.0.0-beta.32
-  cn: ^0.4.0
+  cn: ^0.5.2
   react: ^19.3.1
   react-dom: ^19.3.1
   tailwindcss: ^4.3.5
   typescript: ^7.0.2
-  vite: ^8.3.8
+  vite: ^8.4.1
   # 4.163+ writes no Build Output root config.json for cf 1.0.0-beta.12, so apps/party's build fails
   wrangler: ~4.162.0
   zod: ^4.6.7
@@ -77,16 +78,16 @@ update:
 # satisfies the range, which a pinned or freshly bumped range always hits.
 minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
-# oRPC 2.0.0-beta.45, published inside the release-age window; drop these once they are a
+# oRPC 2.0.0-beta.54, published inside the release-age window; drop these once they are a
 # day old and a fresh install passes without them.
 minimumReleaseAgeExclude:
   - "@kyh/tsconfig@1.4.0"
-  - "@orpc/client@2.0.0-beta.45"
-  - "@orpc/contract@2.0.0-beta.45"
-  - "@orpc/json-schema@2.0.0-beta.45"
-  - "@orpc/openapi@2.0.0-beta.45"
-  - "@orpc/server@2.0.0-beta.45"
-  - "@orpc/shared@2.0.0-beta.45"
-  - "@orpc/tanstack-query@2.0.0-beta.45"
-  - "@orpc/zod@2.0.0-beta.45"
-  - "@orpc/mcp@2.0.0-beta.45"
+  - "@orpc/client@2.0.0-beta.54"
+  - "@orpc/contract@2.0.0-beta.54"
+  - "@orpc/json-schema@2.0.0-beta.54"
+  - "@orpc/openapi@2.0.0-beta.54"
+  - "@orpc/server@2.0.0-beta.54"
+  - "@orpc/shared@2.0.0-beta.54"
+  - "@orpc/tanstack-query@2.0.0-beta.54"
+  - "@orpc/zod@2.0.0-beta.54"
+  - "@orpc/mcp@2.0.0-beta.54"

@@ -1048,7 +1048,7 @@ export class Hud {
     el.classList.toggle("small", text.length > 6);
     el.classList.add("show");
     el.classList.remove("pop");
-    void el.offsetWidth;
+    el.getBoundingClientRect();
     el.classList.add("pop");
   }
 
@@ -1602,7 +1602,7 @@ export class Hud {
 
       if (!first) {
         this.lvlBadge.classList.remove("lvlup");
-        void this.lvlBadge.offsetWidth;
+        this.lvlBadge.getBoundingClientRect();
         this.lvlBadge.classList.add("lvlup");
       }
     }
@@ -1682,7 +1682,7 @@ export class Hud {
     }
 
     el.wrap.classList.remove("ready");
-    void el.wrap.offsetWidth;
+    el.wrap.getBoundingClientRect();
     el.wrap.classList.add("ready");
 
     if (now - this.lastReadySoundAt > 150) {

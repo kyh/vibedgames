@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { defineCommand } from "citty";
 import { consola } from "consola";
-import spawn from "cross-spawn";
+import { spawnSync } from "cross-spawn";
 import { gameOrigin } from "@repo/contract/games/game-origin";
 
 import { getBaseUrl, getConfigDir } from "../lib/config.ts";
@@ -24,7 +24,7 @@ const URL_TAKING = new Set(["open", "goto", "navigate", "url"]);
 const KNOWN_VERBS = new Set([...URL_TAKING, "diff"]);
 
 const installedVersion = (bin: string) => {
-  const res = spawn.sync(bin, ["--version"], { encoding: "utf-8", timeout: 30_000 });
+  const res = spawnSync(bin, ["--version"], { encoding: "utf-8", timeout: 30_000 });
 
   if (res.status !== 0 || res.error) {
     return null;
@@ -55,7 +55,7 @@ const resolveBinary = () => {
 };
 
 const installGlobal = () => {
-  const res = spawn.sync("npm", ["install", "-g", PKG_SPEC], {
+  const res = spawnSync("npm", ["install", "-g", PKG_SPEC], {
     stdio: "inherit",
     timeout: 10 * 60_000,
   });
@@ -75,7 +75,7 @@ const bootstrap = () => {
   }
 
   consola.start("Provisioning the browser (first run only)…");
-  const provision = spawn.sync(resolved.bin, ["install"], { stdio: "inherit" });
+  const provision = spawnSync(resolved.bin, ["install"], { stdio: "inherit" });
 
   if (provision.status !== 0) {
     consola.error(
@@ -339,7 +339,7 @@ export const runPlaytest = (rawArgs: string[]): never => {
   const args = withScopedSession(expandGameFlag(rawArgs), projectSessionId);
   const { bin } = ensureAgentBrowser();
 
-  const result = spawn.sync(bin, args, { stdio: "inherit" });
+  const result = spawnSync(bin, args, { stdio: "inherit" });
   process.exit(result.status ?? 1);
 };
 

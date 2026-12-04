@@ -92,7 +92,9 @@ export const seatBodies = (world: World, seats: Seat[]) => {
 
   for (let i = spawns.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));
-    [spawns[i], spawns[j]] = [spawns[j] ?? 0, spawns[i] ?? 0];
+    const spawn = spawns[i] ?? 0;
+    spawns[i] = spawns[j] ?? 0;
+    spawns[j] = spawn;
   }
 
   for (const [i, seat] of seats.entries()) {

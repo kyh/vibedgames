@@ -1,4 +1,3 @@
-import { once } from "node:events";
 import { readdirSync } from "node:fs";
 
 import { extract as tarExtract } from "tar";
@@ -96,7 +95,7 @@ export const fetchTemplate = async (template: TemplateSpec, target: string, forc
   const prefix = template.subdir ? template.subdir.split("/") : [];
   let unpacked = 0;
 
-  const unpack = tarExtract({
+  await tarExtract({
     cwd: target,
     filter: (entryPath) => {
       const parts = entryPath.split("/").slice(1);
@@ -110,12 +109,9 @@ export const fetchTemplate = async (template: TemplateSpec, target: string, forc
 
       return inside;
     },
+    input: tarball,
     strip: 1 + prefix.length,
   });
-
-  const closed = once(unpack, "close");
-  unpack.end(tarball);
-  await closed;
 
   if (unpacked === 0) {
     throw new Error(

@@ -206,7 +206,6 @@ const faceTexture = (skin: number) => {
   }
 
   const build = buildOf(skin);
-  const [, second] = coatOf(skin);
   const tone = SKIN_TONES[Math.floor(skin / 3) % SKIN_TONES.length] ?? SKIN_TONES[0];
   ctx.clearRect(0, 0, S, S);
   ctx.lineJoin = "round";
@@ -301,7 +300,6 @@ const faceTexture = (skin: number) => {
     ctx.roundRect(36, 100, S - 72, 56, 26);
     ctx.fill();
     eyes(128, 24, 16, 46, 0.2);
-    void second;
   } else {
     eyes(132, 18, 22, 36);
     ctx.lineWidth = 6;

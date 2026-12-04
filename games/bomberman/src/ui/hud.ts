@@ -138,7 +138,7 @@ export class Hud {
     if (this.aliveNum.textContent !== text) {
       this.aliveNum.textContent = text;
       this.alive.classList.remove("bump");
-      void this.alive.offsetWidth;
+      this.alive.getBoundingClientRect();
       this.alive.classList.add("bump");
     }
   }
@@ -197,7 +197,7 @@ export class Hud {
     this.big.textContent = text;
     this.big.dataset.tone = tone;
     this.big.classList.remove("pop");
-    void this.big.offsetWidth;
+    this.big.getBoundingClientRect();
     this.big.classList.add("pop");
     this.big.hidden = false;
     this.bigUntil = now + hold;

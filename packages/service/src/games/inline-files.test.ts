@@ -70,7 +70,7 @@ const urlFile = (content: string, path = "art/hero.png") =>
 
 describe("decodeInlineFiles with url files", () => {
   before(() => {
-    network.listen({ onUnhandledRequest: "error" });
+    network.listen({ onUnhandledFrame: "error" });
   });
 
   afterEach(() => {

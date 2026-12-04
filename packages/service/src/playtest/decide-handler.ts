@@ -1,6 +1,6 @@
 import type { JsonValue } from "@repo/contract/json";
 import { decideInput } from "@repo/contract/playtest/playtest-schema";
-import { COMMON_ERROR_STATUS_MAP, ORPCError } from "@orpc/server";
+import { COMMON_ERROR_STATUSES, ORPCError } from "@orpc/server";
 
 import type { DecisionProviderConfig } from "../orpc.ts";
 import { forwardDecision } from "./playtest-router.ts";
@@ -15,7 +15,7 @@ const CORS_HEADERS = {
   "access-control-max-age": "600",
 };
 
-const ERROR_STATUS = new Map<string, number>(Object.entries(COMMON_ERROR_STATUS_MAP));
+const ERROR_STATUS = new Map<string, number>(Object.entries(COMMON_ERROR_STATUSES));
 
 const respond = (status: number, body: JsonValue) =>
   Response.json(body, { headers: CORS_HEADERS, status });

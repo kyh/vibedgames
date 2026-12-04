@@ -21,14 +21,14 @@
     "push:remote": "dotenv -e ../../.env.production.local -- sh -c 'drizzle-kit push --explain && printf \"Apply the plan above to PRODUCTION D1? Refuse any table recreate. Type yes: \" && read answer && [ \"$answer\" = yes ] && drizzle-kit push'"
   },
   "dependencies": {
-    "drizzle-orm": "1.0.0-rc.4"
+    "drizzle-orm": "1.0.0-rc.6"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
     "@kyh/tsconfig": "catalog:",
     "@libsql/client": "^0.18.0",
     "@types/node": "catalog:",
-    "drizzle-kit": "1.0.0-rc.4",
+    "drizzle-kit": "1.0.0-rc.6",
     "typescript": "catalog:",
     "zod": "catalog:"
   }

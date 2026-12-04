@@ -375,7 +375,10 @@ export const removeChromaFringe = (
         continue;
       }
 
-      [out.data[p], out.data[p + 1], out.data[p + 2]] = rgb;
+      const [r, g, b] = rgb;
+      out.data[p] = r;
+      out.data[p + 1] = g;
+      out.data[p + 2] = b;
       out.data[p + 3] = alpha;
       kept += 1;
     }

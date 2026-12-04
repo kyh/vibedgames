@@ -119,7 +119,7 @@ const base = builder.$context<ORPCContext>();
  * (`requiresScope`); one without it gets FORBIDDEN with `insufficient_scope`,
  * and the scope it lacks in `data`, so the app can ask the person for it.
  */
-export const requireSession = base.middleware(({ context, next, procedure }) => {
+export const requireSession = base.middleware(async ({ context, next, procedure }) => {
   if (!context.session?.user) {
     throw new ORPCError("UNAUTHORIZED");
   }
@@ -133,7 +133,7 @@ export const requireSession = base.middleware(({ context, next, procedure }) => 
     });
   }
 
-  return next({
+  return await next({
     context: {
       session: { ...context.session, user: context.session.user },
     },
@@ -151,7 +151,7 @@ const sessionBase = builder.$context<SessionContext>();
  * Keeps both scoped to their intended use (deploy/generate) so a leaked key
  * or a connected app can't escalate (see `isDelegated`).
  */
-export const rejectApiKey = sessionBase.middleware(({ context, next }) => {
+export const rejectApiKey = sessionBase.middleware(async ({ context, next }) => {
   if (isDelegated(context.session)) {
     throw new ORPCError("FORBIDDEN", {
       message:
@@ -159,7 +159,7 @@ export const rejectApiKey = sessionBase.middleware(({ context, next }) => {
     });
   }
 
-  return next();
+  return await next();
 });
 
 /**
@@ -167,10 +167,10 @@ export const rejectApiKey = sessionBase.middleware(({ context, next }) => {
  * `rejectApiKey` so an admin's API key (which would otherwise pass the role
  * check) can't reach them.
  */
-export const requireAdmin = sessionBase.middleware(({ context, next }) => {
+export const requireAdmin = sessionBase.middleware(async ({ context, next }) => {
   if (context.session.user.role !== "admin") {
     throw new ORPCError("FORBIDDEN");
   }
 
-  return next();
+  return await next();
 });

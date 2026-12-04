@@ -15,7 +15,7 @@ import {
   THRONE_XP_MULT,
   levelForXp,
 } from "../data/config.ts";
-import { ITEMS, ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
+import { ITEMS, MAX_ITEMS } from "../data/items.ts";
 import { BOSS_POS, DELIVERY_PADS, isInThrone } from "../data/map.ts";
 import { creepReward } from "./creeps.ts";
 import { rand, randPick, randRange } from "./math.ts";
@@ -116,7 +116,6 @@ const awardAssists = (w: World, killer: Unit | null, victim: Unit) => {
 
 export const awardKill = (w: World, killerId: string | null, victim: Unit) => {
   const killer = killerId !== null && killerId !== "" ? findByOwner(w, killerId) : null;
-  const standing = standings(w);
 
   if (killer && killer !== victim && killer.team !== victim.team) {
     killer.kills += 1;
@@ -164,7 +163,6 @@ export const awardKill = (w: World, killerId: string | null, victim: Unit) => {
   }
 
   awardAssists(w, killer, victim);
-  void standing;
 };
 
 /** Killing a skeleton: bounty + XP to the killer, and drop a loot coin anyone
@@ -282,7 +280,6 @@ const claimDelivery = (w: World, claimant: Unit) => {
   }
 
   recomputeStats(claimant);
-  void ITEM_BY_ID;
 };
 
 const tickDeliveries = (w: World, _dt: number) => {

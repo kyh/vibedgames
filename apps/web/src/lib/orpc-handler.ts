@@ -4,7 +4,7 @@ import { appRouter } from "@repo/service";
 import { MAX_RPC_BODY_BYTES } from "@repo/service/generate/limits";
 import { SmartCoercionHandlerPlugin } from "@orpc/json-schema";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
-import { COMMON_ERROR_STATUS_MAP, onError, ORPCError } from "@orpc/server";
+import { COMMON_ERROR_STATUSES, onError, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { BatchHandlerPlugin, RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { ZodToJsonSchemaConverter } from "@orpc/zod";
@@ -17,7 +17,7 @@ const RPC_PREFIX = "/api/orpc";
 /** The REST view of the same router, described by `/openapi.json`. */
 export const REST_PREFIX = "/api/v1";
 
-const ERROR_STATUS = new Map<string, number>(Object.entries(COMMON_ERROR_STATUS_MAP));
+const ERROR_STATUS = new Map<string, number>(Object.entries(COMMON_ERROR_STATUSES));
 
 const FAULTS_BELOW_500 = new Set(["PRECONDITION_FAILED"]);
 

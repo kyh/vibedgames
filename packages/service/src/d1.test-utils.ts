@@ -12,7 +12,7 @@ const schemaStatements = () =>
   execFileSync(
     process.execPath,
     [
-      path.join(dbPackage, "node_modules/drizzle-kit/bin.cjs"),
+      path.join(dbPackage, "node_modules/drizzle-kit/bin.js"),
       "export",
       "--config",
       "drizzle.config.export.ts",
@@ -34,7 +34,7 @@ export const startD1 = async () => {
     script: "export default { fetch: () => new Response(null, { status: 404 }) };",
   });
 
-  const d1 = await miniflare.getD1Database("DB");
+  const { DB: d1 } = await miniflare.getBindings<{ DB: D1Database }>();
 
   await d1.batch(schemaStatements().map((statement) => d1.prepare(statement)));
 

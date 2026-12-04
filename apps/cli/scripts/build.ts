@@ -21,7 +21,7 @@ const NODE_ESM_BANNER = [
 
 const PYODIDE_RUNTIME = [
   "pyodide-lock.json",
-  "pyodide.asm.js",
+  "pyodide.asm.mjs",
   "pyodide.asm.wasm",
   "python_stdlib.zip",
 ];
@@ -35,9 +35,6 @@ const copyPyodide = async () => {
       await cp(path.join(from, file), path.join(to, file));
     }),
   );
-
-  // WARNING: pyodide.asm.js is CommonJS; under the CLI's "type": "module" Node would load it as ESM.
-  await writeFile(path.join(to, "package.json"), `${JSON.stringify({ type: "commonjs" })}\n`);
 };
 
 const LICENSE_FILE = /^(?:licen[cs]e|copying|notice)(?:\.|$)/iu;

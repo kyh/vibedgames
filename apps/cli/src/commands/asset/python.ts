@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { consola } from "consola";
-import spawn from "cross-spawn";
+import { spawnSync } from "cross-spawn";
 import { z } from "zod";
 
 import { which } from "@repo/recipes/tools";
@@ -201,7 +201,7 @@ const runBundled = async (script: string, argv: readonly string[]) => {
 };
 
 const runNative = (uv: string, script: string, argv: readonly string[]) => {
-  const result = spawn.sync(uv, ["run", "--python", "3.12", "--no-project", script, ...argv], {
+  const result = spawnSync(uv, ["run", "--python", "3.12", "--no-project", script, ...argv], {
     env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
     stdio: "inherit",
   });

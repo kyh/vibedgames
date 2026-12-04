@@ -14451,15 +14451,13 @@ async function Pg(n) {
   });
   let u = /* @__PURE__ */ new Map();
   for (let R of c)
-    if (
-      !(
-        !R.isMeshStandardMaterial ||
-        R.vertexColors ||
-        R.transparent ||
-        !R.name ||
-        !(n.mats.names || []).includes(R.name)
-      )
-    )
+    if (!(
+      !R.isMeshStandardMaterial ||
+      R.vertexColors ||
+      R.transparent ||
+      !R.name ||
+      !(n.mats.names || []).includes(R.name)
+    ))
       try {
         let z = R.userData && R.userData.interior ? { interior: true } : {};
         if (n.mats.get(R.name, z) !== R) continue;
@@ -43099,10 +43097,9 @@ function pT(n) {
         n.net && n.net.match ? "hard" : l.settings.difficulty || C.difficulty,
       ), // [net]
       (g.relays = k().map((Y, he) => {
-        let V = (/([a-z0-9])$/i.exec(String(Y.id || "")) || [
-          0,
-          String.fromCharCode(65 + he),
-        ])[1].toUpperCase();
+        let V = (
+          /([a-z0-9])$/i.exec(String(Y.id || "")) || [0, String.fromCharCode(65 + he)]
+        )[1].toUpperCase();
         return (
           W(Y, "live"),
           { o: Y, id: Y.id || "relay_" + he, short: V, t: 0, cut: false, cutting: false }

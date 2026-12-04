@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.2",
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.10",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@modelcontextprotocol/server": "^2.4.0",
     "@orpc/client": "catalog:",
@@ -44,7 +44,7 @@
     "@tanstack/react-start": "catalog:",
     "better-auth": "1.7.2",
     "cn": "catalog:",
-    "lucide-react": "^1.77.0",
+    "lucide-react": "^1.86.0",
     "motion": "^14.14.0",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -61,7 +61,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "cf": "catalog:",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.65.2",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-singlefile": "^2.3.4"

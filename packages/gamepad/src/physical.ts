@@ -166,7 +166,9 @@ export class PhysicalGamepad {
       }
     }
 
-    [this.prevDown, this.down] = [this.down, this.prevDown];
+    const { prevDown } = this;
+    this.prevDown = this.down;
+    this.down = prevDown;
     this.down.clear();
     this.values.clear();
     this.axes = pad ? [...pad.axes] : [];
