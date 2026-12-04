@@ -527,6 +527,10 @@ export const statusInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+/** What the asset procedures say about how a recipe runs and is billed, unless a recipe says otherwise. */
+export const RECIPE_HOSTING =
+  "Runs in a vibedgames container and bills its compute time to credits (from $0.01). `vg asset` runs it on the caller's machine instead when the tool it needs is installed.";
+
 interface RecipeDefinition {
   title: string;
   description: string;
@@ -534,6 +538,10 @@ interface RecipeDefinition {
   capSeconds: number;
   tools: readonly RecipeTool[];
   input: z.ZodObject;
+  /** How its procedure runs and bills it, and what it backs, after the description; defaults to the container sentence and `vg asset <name>`. */
+  hosting?: string;
+  /** Served by `playtest` (its own contract) instead of as `asset.<camelCase name>`, `vg asset <name>` and the `asset_<name>` tool. */
+  router?: "playtest";
 }
 
 /** Every hosted recipe: the image it runs in, its hard time cap, the local tools that replace it. */
@@ -543,6 +551,8 @@ export const RECIPES = {
       "Adds animations to a rigged character GLB. Clips of the same rig (e.g. one animate-3d run) are copied joint by joint; clips on another humanoid skeleton (Mixamo, SMPL, UE5, Meshy names, or a motion generator's FBX) are retargeted in Blender and baked. Returns the character with every animation in one file. Takes the clips `generate animate-3d` returns, or a motion generator's FBX; follow with `asset optimize`.",
     title: "Add animations to a character",
     capSeconds: 300,
+    hosting:
+      "Same-rig GLBs are merged in the call, free; any other clip runs in a vibedgames container billed by the second (from $0.01), or on the caller's machine when Blender is installed. Backs `vg asset add-animations`.",
     image: "blender",
     input: addAnimationsInput,
     tools: ["blender"],
@@ -554,6 +564,7 @@ export const RECIPES = {
     capSeconds: 180,
     image: "browser",
     input: checkInput,
+    router: "playtest",
     tools: ["vg", "browser", "agent-browser"],
   },
   "audio-master": {
@@ -599,16 +610,8 @@ export const RECIPES = {
     capSeconds: 300,
     image: "browser",
     input: playtestRunInput,
+    router: "playtest",
     tools: ["vg", "agent-browser"],
-  },
-  "render-model": {
-    description:
-      "Renders a procedural three.js factory (TypeScript that `rebuild-object generate-threejs-factory` writes) in headless Chromium from fixed cameras framed by its own bounds, and returns a PNG per view, contact.json (mesh, material and geometry counts, socket and pivot names, bounds, page errors) and parts.json (the runtime part manifest `rebuild-object check-part-coverage` reads). The image-to-threejs skill's review step: run it lit and with `map_stripped` once per pass.",
-    title: "Render a three.js factory for review",
-    capSeconds: 120,
-    image: "browser",
-    input: renderModelInput,
-    tools: ["browser"],
   },
   render: {
     description:
@@ -618,6 +621,15 @@ export const RECIPES = {
     image: "blender",
     input: renderInput,
     tools: ["blender"],
+  },
+  "render-model": {
+    description:
+      "Renders a procedural three.js factory (TypeScript that `rebuild-object generate-threejs-factory` writes) in headless Chromium from fixed cameras framed by its own bounds, and returns a PNG per view, contact.json (mesh, material and geometry counts, socket and pivot names, bounds, page errors) and parts.json (the runtime part manifest `rebuild-object check-part-coverage` reads). The image-to-threejs skill's review step: run it lit and with `map_stripped` once per pass.",
+    title: "Render a three.js factory for review",
+    capSeconds: 120,
+    image: "browser",
+    input: renderModelInput,
+    tools: ["browser"],
   },
 
   "texture-compress": {
@@ -634,6 +646,7 @@ export const RECIPES = {
       "Runs one of the `vg asset` image, sprite and sheet tools (pack-spritesheet, process-sheet, pixel-snapper, chroma-clean, sheet-qc, rebuild-object…) on vibedgames' servers, for a caller with no shell: the same code the CLI runs on the user's machine. Put the inputs in through `input_urls` or `archive_url`, pass the tool's arguments as the CLI takes them, and get back every file it writes plus what it printed.",
     title: "Run a vg asset tool",
     capSeconds: 120,
+    hosting: `${RECIPE_HOSTING} Backs \`vg asset <tool> --where cloud\`; with a shell, \`vg asset <tool>\` runs it free on the user's machine.`,
     image: "tools",
     input: toolInput,
     tools: ["vg"],
@@ -669,34 +682,43 @@ export const RECIPES = {
 
 export type RecipeName = keyof typeof RECIPES;
 
-/** The asset procedure behind each recipe, the camelCase of its name; the playtest ones live under `playtest`. */
-export const RECIPE_PROCEDURES = {
-  "add-animations": "addAnimations",
-  "audio-master": "audioMaster",
-  bake: "bake",
-  "fbx-to-glb": "fbxToGlb",
-  "frames-to-video": "framesToVideo",
-  render: "render",
-  "render-model": "renderModel",
-  "texture-compress": "textureCompress",
-  tool: "tool",
-  "trailer-render": "trailerRender",
-  "video-probe": "videoProbe",
-  "video-to-sheet": "videoToSheet",
-} as const satisfies Record<Exclude<RecipeName, "check" | "playtest-run">, string>;
-
 export type RecipeInput<N extends RecipeName> = z.output<(typeof RECIPES)[N]["input"]>;
 
 export const isRecipeName = (name: string): name is RecipeName => Object.hasOwn(RECIPES, name);
 
-/** The recipes `vg asset` and the asset procedures run; the playtest ones run through `playtest` and `check`. */
-export type AssetRecipe = keyof typeof RECIPE_PROCEDURES;
+export const RECIPE_NAMES = Object.keys(RECIPES).filter(isRecipeName);
 
-export const ASSET_RECIPES = Object.keys(RECIPE_PROCEDURES).filter((name): name is AssetRecipe =>
-  Object.hasOwn(RECIPE_PROCEDURES, name),
+/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; the playtest ones run through `playtest` and `check`. */
+export type AssetRecipe = {
+  [N in RecipeName]: (typeof RECIPES)[N] extends { router: "playtest" } ? never : N;
+}[RecipeName];
+
+export const ASSET_RECIPES = RECIPE_NAMES.filter(
+  (name): name is AssetRecipe => !("router" in RECIPES[name]),
 );
 
-export const RECIPE_NAMES = Object.keys(RECIPES).filter(isRecipeName);
+type CamelCase<S extends string> = S extends `${infer Head}-${infer Rest}`
+  ? `${Head}${Capitalize<CamelCase<Rest>>}`
+  : S;
+
+/** The `asset` procedure behind a recipe: the camelCase of its name. */
+export type RecipeProcedure<N extends AssetRecipe = AssetRecipe> = CamelCase<N>;
+
+export const recipeProcedure = <N extends AssetRecipe>(name: N) =>
+  // SAFETY: the replace upper-cases the letter after each hyphen and drops the hyphen, which is what CamelCase<N> spells.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- String.prototype.replaceAll returns string; TypeScript cannot compute the template literal type it produces
+  name.replaceAll(/-(?<letter>\w)/gu, (_, letter: string) =>
+    letter.toUpperCase(),
+  ) as RecipeProcedure<N>;
+
+/** One value per asset recipe, keyed by its procedure name; `M` gives each its own type. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- M only names the per-recipe result the caller gets back
+export const byRecipeProcedure = <M extends Record<RecipeProcedure, object>>(
+  make: (name: AssetRecipe) => object,
+) =>
+  // SAFETY: the entries pair recipeProcedure(name) with make(name) for every asset recipe; each caller's make builds the value M names for that recipe.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- Object.fromEntries cannot keep a per-key type, and make cannot be typed per recipe when it is called with the union
+  Object.fromEntries(ASSET_RECIPES.map((name) => [recipeProcedure(name), make(name)])) as M;
 
 /** The input fields of a recipe that carry files, by the `_url`/`_urls` naming every recipe follows. */
 export const fileFields = (name: RecipeName) =>

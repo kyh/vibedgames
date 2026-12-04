@@ -15,9 +15,19 @@ import { consola } from "consola";
 import { z } from "zod";
 
 import type { RouterOutputs } from "@repo/contract";
-import type { AssetRecipe, RecipeName, RecipeTool } from "@repo/contract/asset/recipe-schema";
+import type {
+  AssetRecipe,
+  RecipeInput,
+  RecipeName,
+  RecipeTool,
+} from "@repo/contract/asset/recipe-schema";
 import type { RecipeFiles, Tools } from "@repo/recipes";
-import { ASSET_RECIPES, fileFields, RECIPES } from "@repo/contract/asset/recipe-schema";
+import {
+  ASSET_RECIPES,
+  fileFields,
+  recipeProcedure,
+  RECIPES,
+} from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { exec, findTools, hasTools, runRecipe } from "@repo/recipes";
 import { GltfInputError, mergeClipsGlb, SkeletonMismatchError } from "@repo/recipes/gltf";
@@ -246,28 +256,12 @@ const mergeHere = async (argv: string[], out: string) => {
 
 type Client = ReturnType<typeof createClient>;
 
-const SUBMIT: Record<AssetRecipe, (client: Client, input: JsonObject) => Promise<Job>> = {
-  "add-animations": async (client, input) =>
-    await client.asset.addAnimations(RECIPES["add-animations"].input.parse(input)),
-  "audio-master": async (client, input) =>
-    await client.asset.audioMaster(RECIPES["audio-master"].input.parse(input)),
-  bake: async (client, input) => await client.asset.bake(RECIPES.bake.input.parse(input)),
-  "fbx-to-glb": async (client, input) =>
-    await client.asset.fbxToGlb(RECIPES["fbx-to-glb"].input.parse(input)),
-  "frames-to-video": async (client, input) =>
-    await client.asset.framesToVideo(RECIPES["frames-to-video"].input.parse(input)),
-  render: async (client, input) => await client.asset.render(RECIPES.render.input.parse(input)),
-  "render-model": async (client, input) =>
-    await client.asset.renderModel(RECIPES["render-model"].input.parse(input)),
-  "texture-compress": async (client, input) =>
-    await client.asset.textureCompress(RECIPES["texture-compress"].input.parse(input)),
-  tool: async (client, input) => await client.asset.tool(RECIPES.tool.input.parse(input)),
-  "trailer-render": async (client, input) =>
-    await client.asset.trailerRender(RECIPES["trailer-render"].input.parse(input)),
-  "video-probe": async (client, input) =>
-    await client.asset.videoProbe(RECIPES["video-probe"].input.parse(input)),
-  "video-to-sheet": async (client, input) =>
-    await client.asset.videoToSheet(RECIPES["video-to-sheet"].input.parse(input)),
+const submit = async <N extends AssetRecipe>(client: Client, name: N, input: RecipeInput<N>) => {
+  // SAFETY: asset.<recipeProcedure(name)> is the procedure whose input schema is RECIPES[name].input (asset-contract.ts derives it), so it takes RecipeInput<N>.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- TypeScript cannot correlate a generic recipe with its procedure's input type
+  const run = client.asset[recipeProcedure(name)] as (input: RecipeInput<N>) => Promise<Job>;
+
+  return await run(input);
 };
 
 const runInCloud = async (name: AssetRecipe, argv: string[], out: string) => {
@@ -283,10 +277,10 @@ const runInCloud = async (name: AssetRecipe, argv: string[], out: string) => {
   const parsed = schema.safeParse(raw);
 
   if (!parsed.success) {
-    fail(parsed.error.issues.map((i) => `--${i.path.join(".")}: ${i.message}`).join("\n"));
+    return fail(parsed.error.issues.map((i) => `--${i.path.join(".")}: ${i.message}`).join("\n"));
   }
 
-  const job = await followJob(client, await SUBMIT[name](client, raw));
+  const job = await followJob(client, await submit(client, name, parsed.data));
 
   if (job.status === "failed") {
     fail(`${name} failed: ${job.error ?? "no reason given"}`);
