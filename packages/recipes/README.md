@@ -1,0 +1,44 @@
+# @repo/recipes
+
+The one implementation of every recipe: the jobs that need ffmpeg, Blender or a
+browser, plus the plain-JS glTF operations. The `vg` CLI runs it on the user's
+machine; the [`apps/media`](../../apps/media) containers run the same code in the
+cloud, so both answer the same.
+
+Recipe inputs, time caps, images and required tools are declared once in
+`RECIPES` (`@repo/contract/asset/recipe-schema`). This package only runs them.
+
+## Layout
+
+| Path                   | What                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `src/index.ts`         | `runRecipe(name, { params, files, out, tools })`: validates params, runs the handler, lists outputs         |
+| `src/tools.ts`         | `findTools()` / `hasTools()`: which programs are installed here, for `--where auto`                         |
+| `src/ffmpeg/`          | `audio-master`, `frames-to-video`, `texture-compress`, `trailer-render`, `video-probe`, `video-to-sheet`    |
+| `src/blender/`         | `add-animations`, `bake`, `fbx-to-glb`, `render`: real `.py` modules sharing `prelude.py`                   |
+| `src/browser/`         | `render-model`: renders a three.js factory in headless Chromium                                             |
+| `src/tool/`            | `tool`: runs any `vg asset <tool>` from the built CLI, for callers with no shell                            |
+| `src/playtest/`        | `playtest-run` and `check`: serve a built game on loopback and run `vg playtest run` / `vg check`           |
+| `src/gltf/` (`./gltf`) | inspect, normalize, simplify, compress and same-rig clip merge, in pure JS (gltf-transform + meshoptimizer) |
+
+`./gltf` is imported on its own by the web Worker and the CLI: it runs anywhere,
+free, with nothing installed. Both bundles alias `ndarray-pixels` to
+`src/gltf/no-pixels.ts`, because Workers refuse the `new Function` it loads with.
+
+## Adding a recipe
+
+1. Declare it in `RECIPES` (input schema with `*_url` / `*_urls` file fields,
+   `capSeconds`, `image`, `tools`) and name its procedure in `RECIPE_PROCEDURES`.
+2. Add its handler to `HANDLERS` in `src/index.ts`.
+3. Add the `asset.<procedure>` contract entry and router handler, and its
+   submitter in `apps/cli/src/commands/asset-recipes.ts`. The CLI flags and the
+   `asset_<recipe>` MCP tool are generated from those.
+4. If it needs a program, make sure the matching image in
+   `apps/media/container/` has it.
+
+## Test
+
+```sh
+pnpm -F @repo/recipes test
+pnpm -F @repo/recipes lint:py   # ruff on the Blender scripts; CI runs it, nothing runs Blender in CI
+```

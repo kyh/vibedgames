@@ -14,14 +14,17 @@ a build later.
 ## 0. MCP tools instead of the CLI
 
 The plugin also connects the vibedgames MCP server. Its tools match the CLI's
-server commands: `whoami`, `credits`, `deploy`, `games_list`, `games_delete`,
-`fork`, `games_browse`, `skills` and the `generate_*` tools; the server lists the ones it offers. The skills (`skills` tool) work without an account. A tool that needs
+server commands, named for them with `_` for spaces: `whoami`, `credits`,
+`deploy`, `games_list`, `games_delete`, `fork`, `games_browse`, `skills`, the
+`generate_*` tools, the `asset_*` tools (`asset_status` follows their jobs),
+`playtest_run` and `check`; the server lists the ones it offers. The skills (`skills` tool) work without an account. A tool that needs
 one asks the user to sign in through the browser (OAuth) on first use, so it
 needs no token and no install.
 
 - **No shell** (ChatGPT, claude.ai): use the tools. They're the only route.
 - **With a shell:** either works. The CLI is still needed for local work:
-  `vg new`, `vg playtest`, and `vg deploy` of a build directory.
+  `vg new`, the interactive `vg playtest` primitives, `vg distribute`, and
+  `vg deploy` of a build directory.
 
 ## 1. Find the CLI
 
@@ -43,7 +46,9 @@ other agents.
 
 Only commands that reach vibedgames need an account: `deploy`, `fork`,
 `generate` (except runs the `codex` provider handles locally; `--async` runs and
-URL references fall back to vibedgames), `credits`, `playtest run`, `whoami`.
+URL references fall back to vibedgames), `credits`, `playtest run`, `whoami`,
+and any `vg asset` or `vg check` run that goes to the cloud (`--where cloud`, or
+`auto` when a tool it needs isn't installed).
 `vg new` and plain `vg playtest` work without an account. The first
 `vg playtest` installs `agent-browser` globally (`npm install -g`) and a
 browser for it; tell the user before running it the first time.
@@ -77,6 +82,6 @@ game code. A deployed game is public, so anyone could copy a token from it.
 
 ## 4. Credit (generation only)
 
-`vg generate run` spends account credit, and new accounts start at $0.
+`vg generate` and cloud runs spend account credit, and new accounts start at $0.
 `vg deploy`, hosting and multiplayer are free. To check credit:
 `vg credits --json`.
