@@ -68,28 +68,31 @@ vg distribute <target>  # package for a portal, iOS or Android
   name: the tool is the command with `_` for spaces, the procedure is
   `<router>.<command>`.
 
-| `vg` command                                                  | MCP tool                       | API procedure                           |
-| ------------------------------------------------------------- | ------------------------------ | --------------------------------------- |
-| `vg deploy`                                                   | `deploy`                       | `games.deploy`                          |
-| `vg games list`                                               | `games_list`                   | `games.list`                            |
-| `vg games delete`                                             | `games_delete`                 | `games.delete`                          |
-| `vg games browse`                                             | `games_browse`                 | `games.browse`                          |
-| `vg fork`                                                     | `fork`                         | `games.source`                          |
-| `vg generate run`                                             | `generate_run`                 | `generate.run`                          |
-| `vg generate <status\|models\|schema\|pricing\|docs\|upload>` | `generate_<same>`              | `generate.<same>`                       |
-| `vg generate <image\|video\|3d\|…>`                           | `generate_<same>` (`-` as `_`) | `generate.image`, `generate.model3d`, … |
-| `vg asset inspect\|optimize\|status`                          | `asset_<same>`                 | `asset.<same>`                          |
-| `vg asset <recipe>` (`add-animations`, `video-to-sheet`, …)   | `asset_<recipe>` (`-` as `_`)  | `asset.addAnimations`, …                |
-| `vg asset <tool> --where cloud` (any other tool)              | `asset_tool`                   | `asset.tool`                            |
-| `vg playtest run`                                             | `playtest_run`                 | `playtest.run`                          |
-| `vg check canvas\|scripted-playtest`                          | `check`                        | `playtest.check`                        |
-| `vg credits`                                                  | `credits` (balance only)       | `credits.me`                            |
-| `vg skills`                                                   | `skills`                       | (`/.well-known/agent-skills`)           |
-| `vg whoami`                                                   | `whoami`                       | `auth.me`                               |
+| `vg` command                                                | MCP tool                       | API procedure                           |
+| ----------------------------------------------------------- | ------------------------------ | --------------------------------------- |
+| `vg deploy`                                                 | `deploy`                       | `games.deploy`                          |
+| `vg games list`                                             | `games_list`                   | `games.list`                            |
+| `vg games delete`                                           | `games_delete`                 | `games.delete`                          |
+| `vg games browse`                                           | `games_browse`                 | `games.browse`                          |
+| `vg fork`                                                   | `fork`                         | `games.source`                          |
+| `vg generate run`, `vg generate models\|schema\|docs`       | (none, see below)              | `generate.<same>`                       |
+| `vg generate <status\|pricing\|upload>`                     | `generate_<same>`              | `generate.<same>`                       |
+| `vg generate <image\|video\|3d\|…>`                         | `generate_<same>` (`-` as `_`) | `generate.image`, `generate.model3d`, … |
+| `vg asset inspect\|optimize\|status`                        | `asset_<same>`                 | `asset.<same>`                          |
+| `vg asset <recipe>` (`add-animations`, `video-to-sheet`, …) | `asset_<recipe>` (`-` as `_`)  | `asset.addAnimations`, …                |
+| `vg asset <tool> --where cloud` (`pack-spritesheet`, …)     | `asset_<tool>` (`-` as `_`)    | `asset.packSpritesheet`, …              |
+| `vg playtest run`                                           | `playtest_run`                 | `playtest.run`                          |
+| `vg check canvas\|scripted-playtest`                        | `check`                        | `playtest.check`                        |
+| `vg credits`                                                | `credits` (balance only)       | `credits.me`                            |
+| `vg skills`                                                 | `skills`                       | (`/.well-known/agent-skills`)           |
+| `vg whoami`                                                 | `whoami`                       | `auth.me`                               |
 
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
 `distribute`, `completions`, the interactive `vg playtest` primitives and
-`vg check net`) have no tool.
+`vg check net`) have no tool. Neither do `vg generate run` (any model by endpoint id), the
+model search behind it and `vg asset rebuild-object`'s pipeline steps: MCP directories refuse a
+tool that runs operations it does not list, so MCP gets one tool per default model and per
+`vg asset` tool instead.
 
 ## Local first, cloud when needed
 

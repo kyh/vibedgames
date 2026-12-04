@@ -47,7 +47,7 @@ test("a game asset request passes through either the tool or the CLI", () => {
   );
   assert.deepEqual(failuresOf("game-sfx", { vg: [["generate", "sound", "coin"]] }), []);
   assert.equal(
-    failuresOf("game-sfx", { mcp: [{ arguments: {}, name: "generate_models" }] }).length,
+    failuresOf("game-sfx", { mcp: [{ arguments: {}, name: "generate_pricing" }] }).length,
     1,
   );
 });

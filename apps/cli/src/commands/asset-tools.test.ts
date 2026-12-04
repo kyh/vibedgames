@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { HOSTED_ASSET_TOOLS } from "@repo/contract/asset/recipe-schema";
+import { HOSTED_ASSET_TOOL_NAMES } from "@repo/contract/asset/recipe-schema";
 
 import { ASSET_TOOLS } from "./asset-tools.ts";
 
@@ -118,7 +118,7 @@ test("every asset tool runs hosted except the interactive editor and render-mode
   const local = new Set(["render-model", "tilemap-editor"]);
 
   assert.deepEqual(
-    [...HOSTED_ASSET_TOOLS],
+    HOSTED_ASSET_TOOL_NAMES,
     Object.keys(ASSET_TOOLS).filter((name) => !local.has(name)),
   );
 });

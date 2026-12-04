@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { after, beforeEach, describe, test } from "node:test";
 import { startD1 } from "@repo/service/d1.test-utils";
 import type { JsonValue } from "@repo/contract/json";
+import { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 import type { ORPCContext } from "@repo/service/orpc";
 import { createAuth } from "@repo/service/identity/auth";
 import { z } from "zod";
@@ -16,6 +17,8 @@ const { close, db } = await startD1();
 after(close);
 
 const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" });
+
+const [IMAGE_MODEL] = MEDIA_MODELS.image;
 
 let jobStatus = "IN_QUEUE";
 
@@ -194,8 +197,8 @@ const task = z.object({
 
 const startTask = async () => {
   const body = await rpc("tools/call", {
-    arguments: { endpoint_id: "fal-ai/flux/dev", input: { prompt: "a cat" } },
-    name: "generate_run",
+    arguments: { prompt: "a cat" },
+    name: "generate_image",
   });
 
   return task.parse(body).result.taskId;
@@ -241,17 +244,20 @@ describe("mcp tasks", () => {
 
   test("names the generation's endpoint_id and request_id beside the taskId", async () => {
     const body = await rpc("tools/call", {
-      arguments: { endpoint_id: "fal-ai/flux/dev", input: { prompt: "a cat" } },
-      name: "generate_run",
+      arguments: { prompt: "a cat" },
+      name: "generate_image",
     });
 
     const { result } = task.parse(body);
 
     assert.deepStrictEqual(result._meta[GENERATION_META], {
-      endpoint_id: "fal-ai/flux/dev",
+      endpoint_id: IMAGE_MODEL,
       request_id: "request-1",
     });
-    assert.match(result.statusMessage, /endpoint_id: fal-ai\/flux\/dev, request_id: request-1/u);
+    assert.match(
+      result.statusMessage,
+      new RegExp(`endpoint_id: ${IMAGE_MODEL}, request_id: request-1`, "u"),
+    );
     assert.ok("io.modelcontextprotocol/serverInfo" in result._meta);
 
     const polled = taskState.parse(await rpc("tasks/get", { taskId: result.taskId })).result;
@@ -263,8 +269,8 @@ describe("mcp tasks", () => {
     const body = await rpc(
       "tools/call",
       {
-        arguments: { endpoint_id: "fal-ai/flux/dev", input: { prompt: "a cat" }, wait_seconds: 0 },
-        name: "generate_run",
+        arguments: { prompt: "a cat", wait_seconds: 0 },
+        name: "generate_image",
       },
       { capabilities: { extensions: {} } },
     );
@@ -290,7 +296,7 @@ describe("mcp tasks", () => {
     const done = taskState.parse(await rpc("tasks/get", { taskId })).result;
     assert.strictEqual(done.status, "completed");
     assert.deepStrictEqual(done.result?.structuredContent, {
-      endpoint_id: "fal-ai/flux/dev",
+      endpoint_id: IMAGE_MODEL,
       request_id: "request-1",
       result: { images: [{ url: "https://media.example/a.png" }] },
       status: "COMPLETED",
@@ -305,8 +311,8 @@ describe("mcp tasks", () => {
       z.object({ result: z.looseObject({}) }).parse(body).result.resultType,
       "complete",
     );
-    assert.ok(seen.includes("PUT /queue/fal-ai/flux/requests/request-1/cancel"));
-    assert.ok(seen.includes("GET /queue/fal-ai/flux/requests/request-1/status"));
+    assert.ok(seen.includes("PUT /queue/openai/gpt-image-2.5/requests/request-1/cancel"));
+    assert.ok(seen.includes("GET /queue/openai/gpt-image-2.5/requests/request-1/status"));
   });
 
   test("refuses another account's task, and a forged one", async () => {

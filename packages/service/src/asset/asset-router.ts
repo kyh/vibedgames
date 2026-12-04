@@ -1,11 +1,18 @@
 import type {
   addAnimationsInput,
   AssetRecipe,
+  HostedAssetToolName,
+  HostedToolProcedure,
   RecipeProcedure,
 } from "@repo/contract/asset/recipe-schema";
 import type { z } from "zod";
 import { MAX_ASSET_BYTES } from "@repo/contract/asset/asset-schema";
-import { byRecipeProcedure, recipeProcedure } from "@repo/contract/asset/recipe-schema";
+import {
+  byHostedToolProcedure,
+  byRecipeProcedure,
+  hostedToolProcedure,
+  recipeProcedure,
+} from "@repo/contract/asset/recipe-schema";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { ORPCError } from "@orpc/server";
 
@@ -193,8 +200,23 @@ const recipeHandler = (name: AssetRecipe) => {
   );
 };
 
+type HostedToolRouter = {
+  [N in HostedAssetToolName as HostedToolProcedure<N>]: ReturnType<
+    (typeof authed)[HostedToolProcedure<N>]["handler"]
+  >;
+};
+
+const hostedToolHandler = (tool: HostedAssetToolName) => {
+  const implementer: RecipeImplementer = authed[hostedToolProcedure(tool)];
+
+  return implementer.handler(
+    async ({ context, input }) => await submitRecipe(context, "tool", { ...input, tool }),
+  );
+};
+
 export const assetRouter = {
   ...byRecipeProcedure<RecipeRouter>(recipeHandler),
+  ...byHostedToolProcedure<HostedToolRouter>(hostedToolHandler),
   addAnimations: authed.addAnimations.handler(
     async ({ context, input }) =>
       (await sameRigMerge(context, input)) ??

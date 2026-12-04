@@ -4,8 +4,21 @@ import { documented } from "../openapi.ts";
 import { z } from "zod";
 
 import { inspectInput, optimizeInput } from "./asset-schema.ts";
-import { byRecipeProcedure, RECIPE_HOSTING, RECIPES, statusInput } from "./recipe-schema.ts";
-import type { AssetRecipe, RecipeProcedure } from "./recipe-schema.ts";
+import {
+  byHostedToolProcedure,
+  byRecipeProcedure,
+  HOSTED_ASSET_TOOLS,
+  hostedToolInput,
+  RECIPE_HOSTING,
+  RECIPES,
+  statusInput,
+} from "./recipe-schema.ts";
+import type {
+  AssetRecipe,
+  HostedAssetToolName,
+  HostedToolProcedure,
+  RecipeProcedure,
+} from "./recipe-schema.ts";
 
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 
@@ -115,8 +128,22 @@ type RecipeContract = {
   >;
 };
 
+const hostedTool = (name: HostedAssetToolName) => {
+  const tool: (typeof HOSTED_ASSET_TOOLS)[HostedAssetToolName] = HOSTED_ASSET_TOOLS[name];
+
+  return asset(
+    tool.title,
+    `${tool.description} Inputs go in through \`input_urls\` or \`archive_url\`; returns every file it writes as an output, and what it printed as \`result.stdout\`. ${RECIPE_HOSTING} Backs \`vg asset ${name} --where cloud\`; with a shell, \`vg asset ${name}\` runs it free on the user's machine.`,
+  )
+    .input(hostedToolInput)
+    .output(recipeJob);
+};
+
+type HostedToolContract = Record<HostedToolProcedure, ReturnType<typeof hostedTool>>;
+
 export const assetContract = {
   ...byRecipeProcedure<RecipeContract>(recipeAsset),
+  ...byHostedToolProcedure<HostedToolContract>(hostedTool),
   inspect: asset(
     "Inspect a 3D model",
     `Reports what a GLB holds: triangles and vertices, its bounding box in metres, materials, each texture's pixel size and bytes, each skeleton's joints, each animation clip's name and length, and the extensions it uses. Use it before placing a generated model and after asset optimize to check the result. ${free} Backs \`vg asset inspect\`.`,

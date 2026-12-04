@@ -200,7 +200,28 @@ describe("mcp endpoint", () => {
         "asset_render_model",
         "asset_status",
         "asset_texture_compress",
-        "asset_tool",
+        "asset_align_framing",
+        "asset_aseprite_inspect",
+        "asset_build_sequence_gif",
+        "asset_chroma_clean",
+        "asset_image_util",
+        "asset_manifest_check",
+        "asset_manifest_export_json",
+        "asset_normalize_canvas",
+        "asset_normalize_factory",
+        "asset_pack_spritesheet",
+        "asset_pixel_snapper",
+        "asset_pixel_snapper_sheet",
+        "asset_process_sheet",
+        "asset_recover_component_frames",
+        "asset_ref_sxs",
+        "asset_sheet_probe",
+        "asset_sheet_qc",
+        "asset_size_contract",
+        "asset_sizes",
+        "asset_sprite_baseline",
+        "asset_sprite_presets",
+        "asset_sprite_prompt",
         "asset_trailer_render",
         "asset_video_probe",
         "asset_video_to_sheet",
@@ -211,11 +232,7 @@ describe("mcp endpoint", () => {
         "games_delete",
         "fork",
         "games_browse",
-        "generate_docs",
-        "generate_models",
         "generate_pricing",
-        "generate_run",
-        "generate_schema",
         "generate_status",
         "generate_upload",
         "playtest_run",
@@ -233,6 +250,26 @@ describe("mcp endpoint", () => {
     );
   });
 
+  test("exposes no tool that picks an unlisted operation by name", async () => {
+    const tools = z
+      .array(
+        z.looseObject({
+          inputSchema: z.looseObject({ properties: z.record(z.string(), z.unknown()).optional() }),
+          name: z.string(),
+        }),
+      )
+      .parse(await listTools());
+
+    for (const { inputSchema, name } of tools) {
+      const fields = Object.keys(inputSchema.properties ?? {});
+      assert.deepStrictEqual(
+        fields.filter((field) => field === "input" || field === "tool"),
+        [],
+        name,
+      );
+    }
+  });
+
   test("marks reads read-only and the delete destructive", async () => {
     const tools = await listTools();
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -244,7 +281,7 @@ describe("mcp endpoint", () => {
       "fork",
       "games_browse",
       "skills",
-      "generate_models",
+      "generate_pricing",
       "asset_inspect",
       "asset_status",
     ]) {
@@ -255,8 +292,8 @@ describe("mcp endpoint", () => {
     assert.strictEqual(byName.get("deploy")?.annotations?.destructiveHint, true);
 
     for (const name of [
-      "generate_run",
       "generate_image",
+      "asset_pack_spritesheet",
       "deploy",
       "asset_optimize",
       "asset_add_animations",

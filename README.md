@@ -87,18 +87,18 @@ Install guide with the same steps: [vibedgames.com/install/mcp](https://www.vibe
 
 ## What your agent can do
 
-| Job                | CLI                                                     | MCP tools                                                  |
-| ------------------ | ------------------------------------------------------- | ---------------------------------------------------------- |
-| Learn the craft    | `vg skills [name]`                                      | `skills` (also `skill://` resources)                       |
-| Scaffold a game    | `vg new <slug>`                                         | (shell only)                                               |
-| Make art and audio | `vg generate image\|video\|3d\|music\|sound\|speech\|…` | `generate_image`, `generate_video`, `generate_3d`, …       |
-| Any other model    | `vg generate run <model>`                               | `generate_run`, `generate_models`, `generate_schema`, …    |
-| Process assets     | `vg asset <tool>` (sheets, GLB optimize, audio master…) | `asset_inspect`, `asset_optimize`, `asset_tool`, `asset_*` |
-| Playtest           | `vg playtest`, `vg playtest run`, `vg check <tool>`     | `playtest_run`, `check`                                    |
-| Ship               | `vg deploy`                                             | `deploy`                                                   |
-| Manage games       | `vg games list\|delete\|browse`, `vg fork`              | `games_list`, `games_delete`, `games_browse`, `fork`       |
-| Account            | `vg whoami`, `vg credits`                               | `whoami`, `credits`                                        |
-| Package elsewhere  | `vg distribute itch\|ios\|android\|…`                   | (shell only)                                               |
+| Job                | CLI                                                     | MCP tools                                                      |
+| ------------------ | ------------------------------------------------------- | -------------------------------------------------------------- |
+| Learn the craft    | `vg skills [name]`                                      | `skills` (also `skill://` resources)                           |
+| Scaffold a game    | `vg new <slug>`                                         | (shell only)                                                   |
+| Make art and audio | `vg generate image\|video\|3d\|music\|sound\|speech\|…` | `generate_image`, `generate_video`, `generate_3d`, …           |
+| Any other model    | `vg generate run <model>`                               | (shell only)                                                   |
+| Process assets     | `vg asset <tool>` (sheets, GLB optimize, audio master…) | `asset_<tool>` (`asset_pack_spritesheet`, `asset_optimize`, …) |
+| Playtest           | `vg playtest`, `vg playtest run`, `vg check <tool>`     | `playtest_run`, `check`                                        |
+| Ship               | `vg deploy`                                             | `deploy`                                                       |
+| Manage games       | `vg games list\|delete\|browse`, `vg fork`              | `games_list`, `games_delete`, `games_browse`, `fork`           |
+| Account            | `vg whoami`, `vg credits`                               | `whoami`, `credits`                                            |
+| Package elsewhere  | `vg distribute itch\|ios\|android\|…`                   | (shell only)                                                   |
 
 One name everywhere: an MCP tool is its `vg` command with `_` for spaces, and the
 API procedure is `<router>.<command>` (`vg games list` → `games_list` →
