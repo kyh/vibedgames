@@ -2,18 +2,9 @@ import { z } from "zod";
 
 import type { JsonValue } from "../json.ts";
 
-/** A generate job's lifecycle: queued, running, then one of three endings. */
-export const JOB_STATUSES = [
-  "IN_QUEUE",
-  "IN_PROGRESS",
-  "COMPLETED",
-  "FAILED",
-  "CANCELLED",
-] as const;
-
 /** A generate job's status, as every surface (API, CLI, MCP) reports it. */
 export const jobStatus = z
-  .enum(JOB_STATUSES)
+  .enum(["IN_QUEUE", "IN_PROGRESS", "COMPLETED", "FAILED", "CANCELLED"])
   .describe(
     "`IN_QUEUE`, then `IN_PROGRESS`, then it ends `COMPLETED`, `FAILED` or `CANCELLED`. Follow a job that has not ended with generate status.",
   );
@@ -28,13 +19,14 @@ const queueAnswer = z.looseObject({
 });
 
 /**
- * The status a queue answer carries, case-folded; null when it carries none
- * or one outside the lifecycle (fal's `CANCELLATION_REQUESTED`, say).
+ * The status a queue answer carries, case-folded. An answer with none, or one
+ * outside the lifecycle (fal's `CANCELLATION_REQUESTED`, say), reads as
+ * `IN_PROGRESS`: not ended, nothing more known, so callers keep following it.
  */
 export const readJobStatus = (body: JsonValue) => {
   const parsed = queueAnswer.safeParse(body);
 
-  return parsed.success ? parsed.data.status : null;
+  return parsed.success ? parsed.data.status : "IN_PROGRESS";
 };
 
 /** True once a job can no longer change: completed, failed or cancelled. */
@@ -42,8 +34,7 @@ export const jobEnded = (status: JobStatus) =>
   status === "COMPLETED" || status === "FAILED" || status === "CANCELLED";
 
 /** True for the endings the queue does not bill, whose hold is refunded. */
-export const jobUnbilled = (status: JobStatus | null) =>
-  status === "FAILED" || status === "CANCELLED";
+export const jobUnbilled = (status: JobStatus) => status === "FAILED" || status === "CANCELLED";
 
 /** How each status reads to a person. */
 export const JOB_PHASE = {

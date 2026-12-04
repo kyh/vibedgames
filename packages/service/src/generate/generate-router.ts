@@ -373,7 +373,7 @@ const queueStatus = async (context: ORPCContext, endpointId: string, requestId: 
     target: "queue",
   });
 
-  return readJobStatus(body) ?? "IN_PROGRESS";
+  return readJobStatus(body);
 };
 
 const queueResult = async (context: ORPCContext, endpointId: string, requestId: string) =>
@@ -434,7 +434,7 @@ const runModel = async (
       return await settle(await queueStatus(context, endpointId, requestId));
     };
 
-    const status = await settle(readJobStatus(submission) ?? "IN_QUEUE");
+    const status = await settle(readJobStatus(submission));
 
     const result =
       status === "COMPLETED" ? await queueResult(context, endpointId, requestId) : null;

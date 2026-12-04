@@ -61,7 +61,7 @@ export const waitForCompletion = async (
 
     const raw = await client.generate.status({ ...job, action: "status" });
 
-    const status = readJobStatus(raw) ?? "IN_PROGRESS";
+    const status = readJobStatus(raw);
 
     if (!opts.quiet && status !== lastStatus) {
       const queuePos =

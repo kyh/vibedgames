@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 
 import { cn } from "cn";
+import type { OtpPhase } from "#/hooks/use-otp-field.ts";
+import { useOtpField } from "#/hooks/use-otp-field.ts";
 import { EASE_OUT, SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "#/lib/motion.ts";
 
 const DROP_S = 0.24;
 const STAGGER_S = 0.045;
 const FILL_S = 0.055;
-const VERIFY_DELAY_MS = 320;
 const CHAR_IN_S = 0.14;
 const CHAR_IN_Y = 16;
 const BOUNCE_S = 0.65;
@@ -25,53 +26,7 @@ const SANITIZE = {
   numeric: /[^0-9]/gu,
 } satisfies Record<"numeric" | "alphanumeric", RegExp>;
 
-type OtpState =
-  | { phase: "editing"; value: string }
-  | { phase: "verifying"; value: string }
-  | { phase: "success"; value: string; verified: string }
-  | { phase: "error"; value: string };
-
-type Phase = OtpState["phase"];
-
-type OtpAction =
-  | { type: "input"; value: string }
-  | { type: "verify" }
-  | { type: "verified"; result: boolean | string }
-  | { type: "cleared" };
-
-const otpReducer: (state: OtpState, action: OtpAction) => OtpState = (state, action) => {
-  switch (action.type) {
-    case "input": {
-      return state.phase === "editing" ? { phase: "editing", value: action.value } : state;
-    }
-
-    case "verify": {
-      return state.phase === "editing" ? { phase: "verifying", value: state.value } : state;
-    }
-
-    case "verified": {
-      if (state.phase !== "verifying") {
-        return state;
-      }
-
-      if (action.result === false) {
-        return { phase: "error", value: state.value };
-      }
-
-      return {
-        phase: "success",
-        value: state.value,
-        verified: action.result === true ? state.value : action.result,
-      };
-    }
-
-    default: {
-      return state.phase === "error" ? { phase: "editing", value: "" } : state;
-    }
-  }
-};
-
-const LIVE_MESSAGE: Record<Phase, string> = {
+const LIVE_MESSAGE: Record<OtpPhase, string> = {
   editing: "",
   error: "Wrong code, the field will clear. Try again.",
   success: "Code verified.",
@@ -93,9 +48,9 @@ const CELL_TONE = {
   selected: "border-input bg-primary/25 text-foreground",
   success: "border-success/60 bg-success/10 text-success",
   verifying: "border-input bg-input/40 text-foreground motion-safe:animate-pulse",
-} satisfies Record<"idle" | "active" | "selected" | Exclude<Phase, "editing">, string>;
+} satisfies Record<"idle" | "active" | "selected" | Exclude<OtpPhase, "editing">, string>;
 
-const glyphMotion = (state: Phase, index: number) =>
+const glyphMotion = (state: OtpPhase, index: number) =>
   state === "error"
     ? {
         animate: { filter: "blur(2px)", opacity: 0, y: "0.5rem" },
@@ -111,7 +66,7 @@ const glyphMotion = (state: Phase, index: number) =>
         transition: { duration: CHAR_IN_S, ease: EASE_OUT },
       };
 
-const rowMotion = (state: Phase) => {
+const rowMotion = (state: OtpPhase) => {
   if (state === "error") {
     return { animate: { ...SHAKE_KEYFRAMES, y: 0 }, transition: SHAKE_TRANSITION };
   }
@@ -173,12 +128,6 @@ const OTPInput = ({
     return normalizeValue ? normalizeValue(stripped) : stripped;
   };
 
-  const [otp, dispatch] = useReducer(otpReducer, defaultValue, (initial) => ({
-    phase: "editing" as const,
-    value: sanitize(initial),
-  }));
-
-  const { phase, value } = otp;
   const [sel, setSel] = useState({ end: 0, start: 0 });
   const [focused, setFocused] = useState(false);
 
@@ -201,8 +150,32 @@ const OTPInput = ({
     setSel((prev) => (prev.start === start && prev.end === end ? prev : { end, start }));
   };
 
+  const { phase, value, input } = useOtpField({
+    hold: {
+      error:
+        reducedMotion === true
+          ? 400
+          : SHAKE_TRANSITION.duration * 1000 + length * STAGGER_S * 1000 + 260,
+      success: reducedMotion === true ? 0 : length * FILL_S * 1000 + 500,
+    },
+    initialValue: sanitize(defaultValue),
+    length,
+    onCleared: () => {
+      const el = inputRef.current;
+
+      if (el && document.activeElement === el) {
+        el.setSelectionRange(0, 0);
+        syncSel();
+      } else {
+        setSel({ end: 0, start: 0 });
+      }
+    },
+    onSuccess,
+    verify,
+  });
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    dispatch({ type: "input", value: sanitize(event.target.value) });
+    input(sanitize(event.target.value));
   };
 
   const handleMouseDown = (event: React.MouseEvent) => {
@@ -212,68 +185,6 @@ const OTPInput = ({
     el?.setSelectionRange(value.length, value.length);
     syncSel();
   };
-
-  const runVerify = useEffectEvent(async (candidate: string) => {
-    const result = await Promise.resolve(verify ? verify(candidate) : true).catch(() => false);
-
-    dispatch({ result, type: "verified" });
-  });
-
-  const clearField = useEffectEvent(() => {
-    dispatch({ type: "cleared" });
-    const el = inputRef.current;
-
-    if (el && document.activeElement === el) {
-      el.setSelectionRange(0, 0);
-      syncSel();
-    } else {
-      setSel({ end: 0, start: 0 });
-    }
-  });
-
-  const succeed = useEffectEvent((verified: string) => {
-    onSuccess?.(verified);
-  });
-
-  const full = phase === "editing" && value.length === length;
-
-  useEffect(() => {
-    const timer = full
-      ? window.setTimeout(() => {
-          dispatch({ type: "verify" });
-          void runVerify(value);
-        }, VERIFY_DELAY_MS)
-      : undefined;
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [full, value]);
-
-  useEffect(() => {
-    let timer: number | undefined;
-
-    if (otp.phase === "error") {
-      const clearDelay =
-        reducedMotion === true
-          ? 400
-          : SHAKE_TRANSITION.duration * 1000 + length * STAGGER_S * 1000 + 260;
-
-      timer = window.setTimeout(clearField, clearDelay);
-    }
-
-    if (otp.phase === "success") {
-      const { verified } = otp;
-      const successDelay = reducedMotion === true ? 0 : length * FILL_S * 1000 + 500;
-      timer = window.setTimeout(() => {
-        succeed(verified);
-      }, successDelay);
-    }
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [otp, length, reducedMotion]);
 
   return (
     <MotionConfig reducedMotion="user">

@@ -243,7 +243,7 @@ const follow = async (context: McpContext, ref: TaskRef, action: "status" | "res
   );
 
 const queueStatus = async (context: McpContext, ref: TaskRef) =>
-  readJobStatus(await follow(context, ref, "status")) ?? "IN_PROGRESS";
+  readJobStatus(await follow(context, ref, "status"));
 
 const taskParams = z.looseObject({ taskId: z.string() });
 
