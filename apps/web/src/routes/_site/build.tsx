@@ -13,10 +13,10 @@ import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.t
 import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
 import { chromatic, RollingLabel, RollingText } from "#/components/ui/rolling-text.tsx";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
-import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
+import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 const InstallPrompt = () => {
-  const { copied, copy } = useCopyToClipboard();
+  const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
 
   return (
     <header className="flex shrink-0 flex-col items-start px-7 pt-4 pb-[calc(var(--spacing-nav)+--spacing(4))] sm:absolute sm:left-[25px] sm:bottom-16 sm:z-10 sm:p-0">
@@ -35,15 +35,18 @@ const InstallPrompt = () => {
           }}
           aria-label="Copy prompt to install"
         >
-          <RollingLabel words={["Copy Prompt", "Paste in your agent"]} index={copied ? 1 : 0} />
+          <RollingLabel
+            words={["Copy Prompt", "Paste in your agent"]}
+            index={copied === null ? 0 : 1}
+          />
           <motion.span
-            key={copied ? "check" : "copy"}
+            key={copied === null ? "copy" : "check"}
             initial={{ opacity: 0, scale: 0.6 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ damping: 20, stiffness: 400, type: "spring" }}
             className="flex items-center justify-center"
           >
-            {copied ? <CheckIcon /> : <CopyIcon />}
+            {copied === null ? <CopyIcon /> : <CheckIcon />}
           </motion.span>
         </Button>
       </FadeInBlur>
@@ -68,7 +71,7 @@ const randomOffset = () => ({
 const ZERO_OFFSET = { rotate: 0, x: 0, y: 0 };
 
 const CardContent = ({ card, onActivate }: { card: Offering; onActivate?: () => void }) => {
-  const { copied, copy } = useCopyToClipboard();
+  const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
 
   return (
     <button
@@ -92,18 +95,18 @@ const CardContent = ({ card, onActivate }: { card: Offering; onActivate?: () => 
         </span>
         <RollingLabel
           words={[card.tag, "Paste in your agent"]}
-          index={copied ? 1 : 0}
+          index={copied === null ? 0 : 1}
           fluid={false}
           className="flex-1 opacity-60 transition-opacity group-hover:opacity-100"
         />
         <motion.span
-          key={copied ? "check" : "copy"}
+          key={copied === null ? "copy" : "check"}
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ damping: 20, stiffness: 400, type: "spring" }}
           className="flex h-[1lh] shrink-0 items-center justify-center opacity-60 transition-opacity group-hover:opacity-100"
         >
-          {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+          {copied === null ? <CopyIcon className="size-3" /> : <CheckIcon className="size-3" />}
         </motion.span>
       </div>
     </button>

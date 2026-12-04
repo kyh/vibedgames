@@ -3,7 +3,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Db } from "@repo/db/drizzle-client";
 import type { modelsInput } from "@repo/contract/generate/generate-schema";
 import type { JsonValue } from "@repo/contract/json";
-import { endpointPath, jobPath, TERMINAL_STATUSES } from "@repo/contract/generate/queue-path";
+import type { JobStatus } from "@repo/contract/generate/job-status";
+import { jobEnded, jobUnbilled, readJobStatus } from "@repo/contract/generate/job-status";
+import { endpointPath, jobPath } from "@repo/contract/generate/queue-path";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
@@ -17,11 +19,7 @@ import {
   settleGeneration,
 } from "../credits/credit-ledger.ts";
 import { getEndpointPricing } from "../credits/endpoint-pricing.ts";
-import {
-  classifyQueueCall,
-  isUnbilledTerminalStatus,
-  parseBillableUnits,
-} from "../credits/queue-calls.ts";
+import { classifyQueueCall, parseBillableUnits } from "../credits/queue-calls.ts";
 import { os, requireSession } from "../orpc.ts";
 import { signUploadUrl } from "../storage/signed-urls.ts";
 import { forwardInput } from "./forward-input.ts";
@@ -253,14 +251,6 @@ const readRequestId = (body: JsonValue) => {
   return parsed.success ? parsed.data.request_id : null;
 };
 
-const statusResponse = z.looseObject({ status: z.string() });
-
-const readQueueStatus = (body: JsonValue) => {
-  const parsed = statusResponse.safeParse(body);
-
-  return parsed.success ? parsed.data.status : null;
-};
-
 const authed = os.generate.use(requireSession);
 
 type ForwardCall = z.input<typeof forwardInput>;
@@ -362,7 +352,7 @@ export const forward = async (context: ORPCContext, raw: ForwardCall) => {
         queueCall.requestId,
         parseBillableUnits(res.headers.get("x-fal-billable-units")),
       );
-    } else if (queueCall.kind === "status" && isUnbilledTerminalStatus(readQueueStatus(body))) {
+    } else if (queueCall.kind === "status" && jobUnbilled(readJobStatus(body))) {
       await releaseGeneration(context.db, queueCall.requestId);
     }
   } catch (error) {
@@ -383,7 +373,7 @@ const queueStatus = async (context: ORPCContext, endpointId: string, requestId: 
     target: "queue",
   });
 
-  return readQueueStatus(body)?.toUpperCase() ?? "UNKNOWN";
+  return readJobStatus(body);
 };
 
 const queueResult = async (context: ORPCContext, endpointId: string, requestId: string) =>
@@ -402,7 +392,7 @@ const confirmCancelled = async (
   await sleep(1000);
 
   try {
-    if (TERMINAL_STATUSES.has(await queueStatus(context, endpointId, requestId))) {
+    if (jobEnded(await queueStatus(context, endpointId, requestId))) {
       return;
     }
   } catch {
@@ -434,8 +424,8 @@ const runModel = async (
   try {
     const deadline = Date.now() + input.wait_seconds * 1000;
 
-    const settle: (current: string) => Promise<string> = async (current) => {
-      if (TERMINAL_STATUSES.has(current) || Date.now() + POLL_MS > deadline) {
+    const settle: (current: JobStatus) => Promise<JobStatus> = async (current) => {
+      if (jobEnded(current) || Date.now() + POLL_MS > deadline) {
         return current;
       }
 
@@ -444,7 +434,7 @@ const runModel = async (
       return await settle(await queueStatus(context, endpointId, requestId));
     };
 
-    const status = await settle(readQueueStatus(submission)?.toUpperCase() ?? "IN_QUEUE");
+    const status = await settle(readJobStatus(submission));
 
     const result =
       status === "COMPLETED" ? await queueResult(context, endpointId, requestId) : null;

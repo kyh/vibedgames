@@ -6,6 +6,7 @@ import { toast } from "@repo/ui/lib/toast";
 
 import { authClient } from "#/auth/client.ts";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";
+import { useAnswer } from "#/lib/use-answer.ts";
 
 type DeviceRequest =
   | { state: "enter" | "expired" | "unknown" | "used"; userName: string }
@@ -66,45 +67,39 @@ const EnterCode = ({ notice }: { notice?: string }) => {
  * approve (RFC 8628 §5.4).
  */
 export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
-  const [answer, setAnswer] = useState<"approved" | "denied" | null>(null);
-  const [pending, setPending] = useState<"approve" | "deny" | null>(null);
+  const userCode = request.state === "pending" ? request.userCode : "";
+
+  const { answer, answered, sending } = useAnswer(async (choice: "approve" | "deny") => {
+    const result =
+      choice === "approve"
+        ? await authClient.device.approve({ userCode })
+        : await authClient.device.deny({ userCode });
+
+    if (result.error) {
+      toast.error(result.error.error_description ?? "Something went wrong. Please try again.");
+    }
+
+    return !result.error;
+  });
 
   if (request.state !== "pending") {
     return <EnterCode notice={request.state === "enter" ? undefined : NOTICES[request.state]} />;
   }
 
-  if (answer) {
+  if (answered !== null) {
     return (
       <div className="flex flex-col gap-2 text-center">
         <h1 className="text-lg font-light">
-          {answer === "approved" ? "Device connected" : "Request denied"}
+          {answered === "approve" ? "Device connected" : "Request denied"}
         </h1>
         <p className="text-muted-foreground text-sm">
-          {answer === "approved"
+          {answered === "approve"
             ? "Return to your terminal; you can close this window."
             : "Nothing was connected. You can close this window."}
         </p>
       </div>
     );
   }
-
-  const respond = async (approve: boolean) => {
-    setPending(approve ? "approve" : "deny");
-
-    const result = approve
-      ? await authClient.device.approve({ userCode: request.userCode })
-      : await authClient.device.deny({ userCode: request.userCode });
-
-    setPending(null);
-
-    if (result.error) {
-      toast.error(result.error.error_description ?? "Something went wrong. Please try again.");
-
-      return;
-    }
-
-    setAnswer(approve ? "approved" : "denied");
-  };
 
   const name = request.clientName ?? "A device";
 
@@ -130,20 +125,20 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
         <Button
           type="button"
           variant="outline"
-          loading={pending === "deny"}
-          disabled={pending !== null}
+          loading={sending === "deny"}
+          disabled={sending !== null}
           onClick={() => {
-            void respond(false);
+            void answer("deny");
           }}
         >
           Deny
         </Button>
         <Button
           type="button"
-          loading={pending === "approve"}
-          disabled={pending !== null}
+          loading={sending === "approve"}
+          disabled={sending !== null}
           onClick={() => {
-            void respond(true);
+            void answer("approve");
           }}
         >
           Approve

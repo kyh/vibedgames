@@ -21,7 +21,7 @@ import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { formatDateCompact } from "#/lib/format.ts";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { useORPC } from "#/lib/orpc.tsx";
-import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
+import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 const gameUrl = (slug: string) => `https://${slug}.vibedgames.com`;
 
@@ -56,7 +56,7 @@ const GameTile = ({ slug, name, live }: { slug: string; name: string; live: bool
 };
 
 const NoGamesYet = () => {
-  const { copy } = useCopyToClipboard();
+  const { copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
 
   return (
     <Empty className="min-h-[calc(100dvh-14rem)]">

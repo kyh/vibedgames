@@ -9,6 +9,7 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { formatDate } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
+import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 const fmt = (d: Date | null | undefined) => (d ? formatDate(d) : "never");
 
@@ -37,7 +38,7 @@ export const ApiKeySettings = () => {
   const [name, setName] = useState("");
   const [expiresInDays, setExpiresInDays] = useState<number | "">("");
   const [newKey, setNewKey] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard();
   const openedAt = list.dataUpdatedAt;
 
   const create = useMutation(
@@ -62,25 +63,6 @@ export const ApiKeySettings = () => {
       },
     }),
   );
-
-  const copyKey = async () => {
-    if (newKey === null || newKey === "") {
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(newKey);
-    } catch {
-      toast.error("Copy failed");
-
-      return;
-    }
-
-    setCopied(true);
-    setTimeout(() => {
-      setCopied(false);
-    }, 1500);
-  };
 
   return (
     <section
@@ -110,10 +92,14 @@ export const ApiKeySettings = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  void copyKey();
+                  copy(newKey);
                 }}
               >
-                {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+                {copied === newKey ? (
+                  <CheckIcon className="size-3.5" />
+                ) : (
+                  <CopyIcon className="size-3.5" />
+                )}
                 Copy
               </Button>
             </div>

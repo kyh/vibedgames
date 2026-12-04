@@ -1,5 +1,6 @@
 import { defineCommand } from "citty";
 import type { z } from "zod";
+import type { RouterOutputs } from "@repo/contract";
 import { consola } from "consola";
 
 import {
@@ -207,12 +208,7 @@ const reportRun = (
   }
 };
 
-interface Submission {
-  endpoint_id: string;
-  request_id: string;
-  result: JsonValue;
-  status: string;
-}
+type Submission = RouterOutputs["generate"]["run"];
 
 const finishRun = async (
   client: ReturnType<typeof createClient>,
@@ -231,7 +227,7 @@ const finishRun = async (
       endpoint_id,
       hint: `Check status: vg generate status ${endpoint_id} ${requestId}`,
       request_id: requestId,
-      status: "submitted",
+      status: submission.status,
     };
 
     if (!writeStructured(payload, args)) {
@@ -243,7 +239,7 @@ const finishRun = async (
   }
 
   const completed =
-    submission.status.toUpperCase() === "COMPLETED"
+    submission.status === "COMPLETED"
       ? { request_id: requestId, result: submission.result }
       : await waitForCompletion(client, endpoint_id, requestId, {
           quiet: Boolean(args.quiet) || isStructuredOutput(args),

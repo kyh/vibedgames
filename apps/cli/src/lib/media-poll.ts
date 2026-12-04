@@ -1,4 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import type { JobStatus } from "@repo/contract/generate/job-status";
+import { readJobStatus } from "@repo/contract/generate/job-status";
 import { consola } from "consola";
 
 import type { createClient } from "./api.ts";
@@ -48,7 +50,7 @@ export const waitForCompletion = async (
   const job = { endpoint_id, request_id };
   const deadline = Date.now() + POLL_TIMEOUT_MS;
 
-  const poll: (lastStatus: string | undefined) => Promise<void> = async (lastStatus) => {
+  const poll: (lastStatus: JobStatus | undefined) => Promise<void> = async (lastStatus) => {
     if (Date.now() > deadline) {
       throw new Error(
         `Job did not complete within ${POLL_TIMEOUT_MS}ms ` +
@@ -59,34 +61,33 @@ export const waitForCompletion = async (
 
     const raw = await client.generate.status({ ...job, action: "status" });
 
-    const status = isJsonObject(raw) && isJsonString(raw.status) ? raw.status : "UNKNOWN";
-    const upper = status.toUpperCase();
+    const status = readJobStatus(raw);
 
-    if (!opts.quiet && upper !== lastStatus) {
+    if (!opts.quiet && status !== lastStatus) {
       const queuePos =
         isJsonObject(raw) && isJsonNumber(raw.queue_position) ? raw.queue_position : null;
 
       const tag =
-        queuePos === null ? upper.toLowerCase() : `${upper.toLowerCase()} (queue ${queuePos})`;
+        queuePos === null ? status.toLowerCase() : `${status.toLowerCase()} (queue ${queuePos})`;
 
       consola.log(`  ${tag}`);
     }
 
-    if (upper === "COMPLETED") {
+    if (status === "COMPLETED") {
       return;
     }
 
-    if (upper === "FAILED" || upper === "CANCELLED") {
+    if (status === "FAILED" || status === "CANCELLED") {
       const reason = pickErrorReason(raw);
       throw new Error(
         reason !== null && reason !== ""
-          ? `Job ${upper.toLowerCase()}: ${reason}`
-          : `Job ${upper.toLowerCase()}`,
+          ? `Job ${status.toLowerCase()}: ${reason}`
+          : `Job ${status.toLowerCase()}`,
       );
     }
 
     await sleep(POLL_INTERVAL_MS);
-    await poll(upper);
+    await poll(status);
   };
 
   await poll(undefined);

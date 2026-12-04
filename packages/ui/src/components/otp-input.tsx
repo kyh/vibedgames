@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 
 import { cn } from "cn";
+import type { OtpPhase } from "#/hooks/use-otp-field.ts";
+import { useOtpField } from "#/hooks/use-otp-field.ts";
 import { EASE_OUT, SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "#/lib/motion.ts";
 
 const DROP_S = 0.24;
 const STAGGER_S = 0.045;
 const FILL_S = 0.055;
-const VERIFY_DELAY_MS = 320;
 const CHAR_IN_S = 0.14;
 const CHAR_IN_Y = 16;
 const BOUNCE_S = 0.65;
@@ -25,12 +26,11 @@ const SANITIZE = {
   numeric: /[^0-9]/gu,
 } satisfies Record<"numeric" | "alphanumeric", RegExp>;
 
-type VerifyState = "idle" | "success" | "error";
-
-const LIVE_MESSAGE: Record<VerifyState, string> = {
+const LIVE_MESSAGE: Record<OtpPhase, string> = {
+  editing: "",
   error: "Wrong code, the field will clear. Try again.",
-  idle: "",
   success: "Code verified.",
+  verifying: "Checking the code.",
 };
 
 const idleTone = (selected: boolean, active: boolean) => {
@@ -47,9 +47,10 @@ const CELL_TONE = {
   idle: "border-input bg-input/40 text-foreground",
   selected: "border-input bg-primary/25 text-foreground",
   success: "border-success/60 bg-success/10 text-success",
-} satisfies Record<"idle" | "active" | "selected" | VerifyState, string>;
+  verifying: "border-input bg-input/40 text-foreground motion-safe:animate-pulse",
+} satisfies Record<"idle" | "active" | "selected" | Exclude<OtpPhase, "editing">, string>;
 
-const glyphMotion = (state: VerifyState, index: number) =>
+const glyphMotion = (state: OtpPhase, index: number) =>
   state === "error"
     ? {
         animate: { filter: "blur(2px)", opacity: 0, y: "0.5rem" },
@@ -65,7 +66,7 @@ const glyphMotion = (state: VerifyState, index: number) =>
         transition: { duration: CHAR_IN_S, ease: EASE_OUT },
       };
 
-const rowMotion = (state: VerifyState) => {
+const rowMotion = (state: OtpPhase) => {
   if (state === "error") {
     return { animate: { ...SHAKE_KEYFRAMES, y: 0 }, transition: SHAKE_TRANSITION };
   }
@@ -127,13 +128,10 @@ const OTPInput = ({
     return normalizeValue ? normalizeValue(stripped) : stripped;
   };
 
-  const [value, setValue] = useState(() => sanitize(defaultValue));
   const [sel, setSel] = useState({ end: 0, start: 0 });
   const [focused, setFocused] = useState(false);
-  const [state, setState] = useState<VerifyState>("idle");
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const settleTimerRef = useRef<number>(0);
   const reducedMotion = useReducedMotion();
 
   const collapsed = sel.start === sel.end;
@@ -152,8 +150,32 @@ const OTPInput = ({
     setSel((prev) => (prev.start === start && prev.end === end ? prev : { end, start }));
   };
 
+  const { phase, value, input } = useOtpField({
+    hold: {
+      error:
+        reducedMotion === true
+          ? 400
+          : SHAKE_TRANSITION.duration * 1000 + length * STAGGER_S * 1000 + 260,
+      success: reducedMotion === true ? 0 : length * FILL_S * 1000 + 500,
+    },
+    initialValue: sanitize(defaultValue),
+    length,
+    onCleared: () => {
+      const el = inputRef.current;
+
+      if (el && document.activeElement === el) {
+        el.setSelectionRange(0, 0);
+        syncSel();
+      } else {
+        setSel({ end: 0, start: 0 });
+      }
+    },
+    onSuccess,
+    verify,
+  });
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setValue(sanitize(event.target.value));
+    input(sanitize(event.target.value));
   };
 
   const handleMouseDown = (event: React.MouseEvent) => {
@@ -164,90 +186,24 @@ const OTPInput = ({
     syncSel();
   };
 
-  const runVerify = useEffectEvent(async (candidate: string) => {
-    try {
-      return await Promise.resolve(verify ? verify(candidate) : true);
-    } catch {
-      return false;
-    }
-  });
-
-  const settle = useEffectEvent((result: boolean | string, candidate: string) => {
-    if (result === false) {
-      setState("error");
-
-      const clearDelay =
-        reducedMotion === true
-          ? 400
-          : SHAKE_TRANSITION.duration * 1000 + length * STAGGER_S * 1000 + 260;
-
-      settleTimerRef.current = window.setTimeout(() => {
-        setValue("");
-        setState("idle");
-        const el = inputRef.current;
-
-        if (el && document.activeElement === el) {
-          el.setSelectionRange(0, 0);
-          syncSel();
-        } else {
-          setSel({ end: 0, start: 0 });
-        }
-      }, clearDelay);
-    } else {
-      setState("success");
-      const successDelay = reducedMotion === true ? 0 : length * FILL_S * 1000 + 500;
-      settleTimerRef.current = window.setTimeout(
-        () => onSuccess?.(result === true ? candidate : result),
-        successDelay,
-      );
-    }
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const timer =
-      state === "idle" && value.length === length
-        ? window.setTimeout(async () => {
-            const result = await runVerify(value);
-
-            if (!cancelled) {
-              settle(result, value);
-            }
-          }, VERIFY_DELAY_MS)
-        : undefined;
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [value, state, length]);
-
-  useEffect(
-    () => () => {
-      clearTimeout(settleTimerRef.current);
-    },
-    [],
-  );
-
   return (
     <MotionConfig reducedMotion="user">
       <div
         data-slot="otp-input"
-        data-state={state}
+        data-state={phase}
         translate="no"
         className={cn("relative flex flex-col items-center", className)}
         style={OTP_VARS}
       >
-        <motion.div className="relative flex gap-[var(--otp-gap)]" {...rowMotion(state)}>
+        <motion.div className="relative flex gap-[var(--otp-gap)]" {...rowMotion(phase)}>
           {Array.from({ length }, (_, index) => {
             const char = value[index];
-            const active = focused && state === "idle" && collapsed && caretCell === index;
+            const active = focused && phase === "editing" && collapsed && caretCell === index;
 
             const selected =
-              focused && state === "idle" && !collapsed && index >= sel.start && index < sel.end;
+              focused && phase === "editing" && !collapsed && index >= sel.start && index < sel.end;
 
-            const tone = state === "idle" ? idleTone(selected, active) : state;
+            const tone = phase === "editing" ? idleTone(selected, active) : phase;
 
             return (
               <div
@@ -259,14 +215,14 @@ const OTPInput = ({
                   CELL_TONE[tone],
                 )}
                 style={
-                  state === "success"
+                  phase === "success"
                     ? { transitionDelay: `${index * FILL_S * 1000}ms` }
                     : undefined
                 }
                 aria-hidden="true"
               >
                 {char !== undefined && char !== "" && (
-                  <motion.span key={char} className="inline-block" {...glyphMotion(state, index)}>
+                  <motion.span key={char} className="inline-block" {...glyphMotion(phase, index)}>
                     {char}
                   </motion.span>
                 )}
@@ -290,10 +246,11 @@ const OTPInput = ({
             inputMode={validationType === "numeric" ? "numeric" : "text"}
             autoComplete="one-time-code"
             autoCapitalize={validationType === "alphanumeric" ? "characters" : "off"}
-            aria-invalid={state === "error" || undefined}
+            aria-invalid={phase === "error" || undefined}
             spellCheck={false}
             autoCorrect="off"
-            readOnly={state !== "idle"}
+            aria-busy={phase === "verifying" || undefined}
+            readOnly={phase !== "editing"}
             onChange={handleChange}
             onSelect={syncSel}
             onMouseDown={handleMouseDown}
@@ -311,7 +268,7 @@ const OTPInput = ({
         </motion.div>
 
         <span className="sr-only" aria-live="polite">
-          {LIVE_MESSAGE[state]}
+          {LIVE_MESSAGE[phase]}
         </span>
       </div>
     </MotionConfig>

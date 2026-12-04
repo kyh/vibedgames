@@ -104,7 +104,7 @@ export const deployment = sqliteTable(
     id: text("id").primaryKey().notNull(),
     sourceBytes: integer("source_bytes"),
     sourceKey: text("source_key"),
-    status: text("status", { enum: ["pending", "ready", "failed"] }).notNull(),
+    status: text("status", { enum: ["pending", "ready"] }).notNull(),
     totalBytes: integer("total_bytes").notNull(),
   },
   (table) => [index("deployment_game_idx").on(table.gameId)],
