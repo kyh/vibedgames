@@ -45,7 +45,7 @@ pnpm stop    neon-slasher    # graceful stop (or just Ctrl-C / the S key)
 ### Interactive dashboard (TUI)
 
 In a terminal, `pnpm start` opens the interactive dashboard
-([Ink](https://github.com/vadimdemedes/ink)). Run it **with no arguments**
+([tui](https://github.com/vercel-labs/tui)). Run it **with no arguments**
 and it lands on the **setup screen**:
 
 - **FOLDER** — optional: where the game lives. Point it at a directory that
@@ -290,8 +290,8 @@ The factory detects whether it's running inside the vibedgames monorepo:
 `pnpm build:npm` stages the publish-ready `@vibedgames/factory` package in
 `dist/npm/factory/`: the esbuild bundle `pnpm build` writes to `dist/index.js`, copied in as `bin/vg-factory.js`,
 plus the agent markdown it reads at startup. It is plain JavaScript, so one
-package runs on every platform with Node ≥ 22; its dependencies (Ink, React,
-citty, consola) install with it.
+package runs on every platform with Node ≥ 24; its dependencies (tui, citty,
+consola, zod) install with it.
 
 The factory ships as an **optional plugin of the vg CLI**: `vg factory …`
 installs `@vibedgames/factory` globally on first use, then runs its bin with
@@ -302,9 +302,8 @@ package into the release flow.
 
 ## Run
 
-Node runs no JSX, so each script first bundles the sources with esbuild
-(`pnpm build` → `dist/index.js`, well under a second), then runs the bundle on
-plain `node`. From `apps/factory/`:
+Each script runs the TypeScript sources on plain `node` (Node ≥ 24), with no
+build step. From `apps/factory/`:
 
 ```bash
 pnpm start <slug> --idea "<one-line idea>"
@@ -316,8 +315,8 @@ From the repo root, target the package with `-F`:
 pnpm -F @repo/factory start <slug> --idea "<one-line idea>"
 ```
 
-The `start`, `stop`, `status`, and `approve-game` scripts each run `pnpm build &&
-node dist/index.js <cmd>` (`approve-game` runs `approve`: pnpm 12's builtin
+The `start`, `stop`, `status`, and `approve-game` scripts each run
+`node src/index.ts <cmd>` (`approve-game` runs `approve`: pnpm 12's builtin
 `pnpm approve` would shadow a script named `approve`); everything after the
 script name (the slug and any flags) is passed straight through. `pnpm typecheck` runs `tsc --noEmit`.
 
