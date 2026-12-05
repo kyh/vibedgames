@@ -1,7 +1,6 @@
 import * as THREE from "three";
 
-import { connectSound, isOfflineRequested, pauseGame } from "@repo/embed";
-import type { MuteAccessor } from "@repo/embed";
+import { isOfflineRequested, pauseGame } from "@repo/embed";
 import { FixedRate } from "@vibedgames/multiplayer";
 
 import { Bot } from "./ai/bot.ts";
@@ -155,9 +154,6 @@ export class Game {
   difficulty: Difficulty;
   readonly lighting: Lighting;
   readonly audio: GameAudio;
-  /** The game's sound toggle: M, the settings panel and the pause overlay all go through it. */
-  readonly sound: MuteAccessor | undefined;
-  private savedMuted: boolean;
   readonly input: Input;
   elapsed = 0;
   matchTime = 0;
@@ -270,8 +266,7 @@ export class Game {
     this.lighting = new Lighting(this.scene, this.pipeline);
     this.lighting.applyQuality(this.pipeline.quality);
     this.audio = new GameAudio();
-    this.savedMuted = Boolean(saved.muted);
-    this.audio.muted = this.savedMuted;
+    this.audio.muted = Boolean(saved.muted);
     this.input = new Input(this.pipeline.renderer.domElement, mustGet("super"), mustGet("evade"));
     this.input.onTouchMode = (on) => {
       this.hud.setTouchMode(on);
@@ -308,19 +303,6 @@ export class Game {
       this.onHotkey(event);
     });
     this.hud.syncSettings();
-    this.sound = connectSound({
-      follow: (muted) => {
-        this.audio.setMuted(muted);
-        this.hud.syncSettings();
-      },
-      get: () => this.audio.muted,
-      set: (muted) => {
-        this.audio.setMuted(muted);
-        this.hud.syncSettings();
-        this.savedMuted = muted;
-        this.save();
-      },
-    });
     this.toMenu();
 
     if (options.online) {
@@ -402,7 +384,7 @@ export class Game {
       autoTime: this.autoTime,
       bloom: this.pipeline.toggles.bloom,
       difficulty: this.difficultyName,
-      muted: this.savedMuted,
+      muted: this.audio.muted,
       quality: this.userPickedQuality ? this.pipeline.qualityName : undefined,
       time: this.lighting.time,
     });
@@ -438,7 +420,9 @@ export class Game {
   }
 
   setMuted(muted: boolean) {
-    this.sound?.set(muted);
+    this.audio.setMuted(muted);
+    this.hud.syncSettings();
+    this.save();
   }
 
   cycleTime() {

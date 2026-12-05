@@ -1,11 +1,6 @@
 import { Animations, Scale, Scene, Scenes, Sound, TintModes } from "phaser";
 import type { GameObjects, Time, Types } from "phaser";
-import {
-  connectSound,
-  createTouchControls,
-  notifyGameStarted,
-  watchControlContext,
-} from "@repo/embed";
+import { createTouchControls, notifyGameStarted, watchControlContext } from "@repo/embed";
 import type { TouchControls } from "@repo/embed";
 import { PhysicalGamepad, safeAreaInset } from "@vibedgames/gamepad";
 import { FixedRate, HOST_LIVENESS_TIMEOUT_MS } from "@vibedgames/multiplayer";
@@ -277,15 +272,6 @@ const renderStandings = (rows: readonly BoardRow[]) => {
   return frag;
 };
 
-let followedMuted: boolean | null = null;
-let liveScene: GameScene | null = null;
-
-const adopt = (scene: GameScene) => {
-  liveScene = scene;
-};
-
-const startMuted = () => followedMuted ?? storageGet(SOUND_KEY) !== "1";
-
 export class GameScene extends Scene {
   private net!: NetSession;
 
@@ -364,8 +350,7 @@ export class GameScene extends Scene {
     this.best = readBest();
     this.skin = rollSkin();
 
-    adopt(this);
-    this.applyMuted(startMuted());
+    this.setMuted(storageGet(SOUND_KEY) !== "1");
 
     this.touchControls = createTouchControls();
 
@@ -426,7 +411,7 @@ export class GameScene extends Scene {
     });
     this.input.keyboard?.on("keydown-M", (e: KeyboardEvent) => {
       if (!e.repeat) {
-        soundToggle?.set(!this.muted);
+        this.setMuted(!this.muted);
       }
     });
 
@@ -1694,8 +1679,7 @@ export class GameScene extends Scene {
     return this.muted;
   }
 
-  /** Mute or unmute this run's sound; {@link soundToggle} decides when. */
-  applyMuted(muted: boolean) {
+  setMuted(muted: boolean) {
     this.muted = muted;
     this.sound.mute = muted || this.presentationPaused;
 
@@ -1703,6 +1687,8 @@ export class GameScene extends Scene {
       this.cancelPhrase();
       this.sound.stopAll();
     }
+
+    storageSet(SOUND_KEY, muted ? "0" : "1");
 
     if (
       !muted &&
@@ -1875,16 +1861,3 @@ export class GameScene extends Scene {
     }
   }
 }
-
-/** The game's sound toggle: M and the pause overlay both go through it. */
-export const soundToggle = connectSound({
-  follow: (muted) => {
-    followedMuted = muted;
-    liveScene?.applyMuted(muted);
-  },
-  get: () => liveScene?.isMuted() ?? startMuted(),
-  set: (muted) => {
-    storageSet(SOUND_KEY, muted ? "0" : "1");
-    liveScene?.applyMuted(muted);
-  },
-});

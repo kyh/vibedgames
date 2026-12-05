@@ -22,11 +22,6 @@ const initialSoundOn = () => storageGet(SOUND_KEY) === "1";
 
 let soundOn = initialSoundOn();
 
-/** Follow a host's sound switch (the vibedgames site, YouTube) without persisting it. */
-export const followSound = (on: boolean) => {
-  soundOn = on;
-};
-
 export const rememberSound = (on: boolean) => {
   soundOn = on;
   storageSet(SOUND_KEY, on ? "1" : "0");

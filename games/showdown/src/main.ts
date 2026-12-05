@@ -89,7 +89,12 @@ launch();
 
 const pauseOverlay = createShowdownPauseOverlay({
   isLive: () => game.mode !== "solo",
-  mute: game.sound,
+  mute: {
+    get: () => game.audio.muted,
+    set: (muted) => {
+      game.setMuted(muted);
+    },
+  },
 });
 
 setPauseHandlers({

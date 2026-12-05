@@ -18,7 +18,6 @@ import type {
 } from "./hud-readability.ts";
 import { coinObjective, deliveryObjective } from "./objective-state.ts";
 import { HudNotices } from "./hud-notices.ts";
-import { sound } from "./audio.ts";
 import { terrainHeight } from "../data/terrain.ts";
 
 export { type ItemDef } from "../data/items.ts";
@@ -607,20 +606,6 @@ const injectStyle = () => {
   document.head.append(s);
 };
 
-const onMuteKey = (e: KeyboardEvent) => {
-  if (e.code !== "KeyM" || e.repeat) {
-    return;
-  }
-
-  const t = e.target;
-
-  if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) {
-    return;
-  }
-
-  sound?.set(!sound.get());
-};
-
 export class Hud {
   private readonly root: HTMLElement;
   private readonly plates = new Map<string, Plate>();
@@ -730,6 +715,19 @@ export class Hud {
     this.notices.setHidden(document.hidden);
     this.showHint("");
     this.showIntro("");
+  };
+  private readonly onMuteKey = (e: KeyboardEvent) => {
+    if (e.code !== "KeyM" || e.repeat) {
+      return;
+    }
+
+    const t = e.target;
+
+    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) {
+      return;
+    }
+
+    this.sfx.setMuted(!this.sfx.isMuted);
   };
 
   private readonly view: View;
@@ -896,7 +894,7 @@ export class Hud {
     this.arrowCoin = { el: arrowEl("ba-arrow-coin"), lastTf: "", on: false };
     this.arrowDelivery = { el: arrowEl("ba-arrow-delivery"), lastTf: "", on: false };
 
-    window.addEventListener("keydown", onMuteKey);
+    window.addEventListener("keydown", this.onMuteKey);
 
     this.timerEl.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -1226,7 +1224,7 @@ export class Hud {
 
   dispose() {
     window.removeEventListener("resize", this.remeasureTopBand);
-    window.removeEventListener("keydown", onMuteKey);
+    window.removeEventListener("keydown", this.onMuteKey);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.lowHpEl.remove();
     this.lowHpEl2.remove();

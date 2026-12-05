@@ -21,7 +21,7 @@ import { buyUpgrade } from "../sim/siege.ts";
 import { BOSS_NAME, SIEGE, TEAM_SIZE, UPGRADES } from "../data/siege.ts";
 import type { UpgradeId } from "../data/siege.ts";
 import type { FxEvent, Order, Unit, World } from "../sim/types.ts";
-import { resetSound, resumeAudio, sfx, sound, updateSoundscape } from "../render/audio.ts";
+import { resetSound, resumeAudio, sfx, toggleMute, updateSoundscape } from "../render/audio.ts";
 import { readSoundscape } from "../render/score.ts";
 import { structureAnnouncement } from "../render/objective-guidance.ts";
 import {
@@ -1033,7 +1033,7 @@ export class GameScene extends Scene {
     }
 
     kb.on("keydown-M", () => {
-      sound?.set(!sound.get());
+      toggleMute();
       resumeAudio();
     });
 

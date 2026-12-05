@@ -6,12 +6,11 @@ import {
   InputGroupInput,
 } from "@repo/ui/components/input-group";
 import { cn } from "cn";
-import { CompassIcon, RefreshCwIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { CompassIcon, RefreshCwIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { getRouteApi } from "@tanstack/react-router";
 
 import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
-import { setSiteSound, useSiteSound } from "#/lib/site-sound.ts";
 import { gameUrl } from "./data.ts";
 
 const route = getRouteApi("/_site/");
@@ -21,7 +20,6 @@ export const PlayView = () => {
   const url = gameUrl(game);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [loading, setLoading] = useState(false);
-  const soundOn = useSiteSound();
 
   const timerRef = useRef<ReturnType<typeof setTimeout>>(null);
 
@@ -92,17 +90,6 @@ export const PlayView = () => {
             />
           )}
           <InputGroupAddon align="inline-end">
-            <InputGroupButton
-              onClick={() => {
-                setSiteSound(!soundOn);
-              }}
-              size="icon-xs"
-              aria-label="Game sound"
-              aria-pressed={soundOn}
-              title={soundOn ? "Turn sound off" : "Turn sound on"}
-            >
-              {soundOn ? <Volume2Icon /> : <VolumeXIcon />}
-            </InputGroupButton>
             <InputGroupButton onClick={refresh} size="icon-xs" aria-label="Refresh game">
               <RefreshCwIcon className={cn(loading && "animate-spin")} />
             </InputGroupButton>

@@ -1,5 +1,3 @@
-import { connectSound } from "@repo/embed";
-
 interface Tone {
   kind: "tone";
   freq: number;
@@ -528,18 +526,3 @@ class Sfx {
 }
 
 export const sfx = new Sfx();
-
-/** The game's sound toggle: M and the pause overlay both go through it. */
-export const sound = connectSound({
-  follow: (muted) => {
-    sfx.muted = muted;
-  },
-  get: () => sfx.muted,
-  set: (muted) => {
-    sfx.muted = muted;
-
-    if (!muted) {
-      sfx.unlock();
-    }
-  },
-});

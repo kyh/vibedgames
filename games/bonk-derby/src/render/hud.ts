@@ -1,6 +1,6 @@
 import { isPadConnected } from "@vibedgames/gamepad/dom";
 
-import { isMuted, sfx, sound, unlockAudio } from "../audio/sfx.ts";
+import { isMuted, setMuted, sfx, unlockAudio } from "../audio/sfx.ts";
 import { BASE, CAR_RAMPS, rampCss } from "../pixel/palette.ts";
 import { CAR_KINDS, KINDS, kindPips } from "../sim/kinds.ts";
 import type { CarKind } from "../sim/kinds.ts";
@@ -372,7 +372,7 @@ export class Hud {
     if (act === "play") {
       this.callbacks.onStart();
     } else if (act === "sound") {
-      sound?.set(!isMuted());
+      setMuted(!isMuted());
       sfx.menu(true);
     } else if (act === "garage" || act === "controls") {
       unlockAudio();
@@ -623,11 +623,11 @@ export class Hud {
       this.writeHint();
     }
 
-    const soundLabel = isMuted() ? "SOUND OFF" : "SOUND ON";
+    const sound = isMuted() ? "SOUND OFF" : "SOUND ON";
 
-    if (soundLabel !== this.soundKey) {
-      this.soundKey = soundLabel;
-      this.soundText.data = soundLabel;
+    if (sound !== this.soundKey) {
+      this.soundKey = sound;
+      this.soundText.data = sound;
     }
   }
 

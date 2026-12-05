@@ -1,12 +1,12 @@
 import * as THREE from "three";
 import {
-  connectSound,
   createTouchControls,
   isPausable,
   isPlayables,
   isSystemPaused,
   markGameReady,
   pauseGame,
+  playablesAudio,
   probeWebGL,
   setPauseHandlers,
   showWebGLVeil,
@@ -20,7 +20,7 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 
-import { followMuted, isMuted, resumeSound, setMuted, setSoundPaused } from "./fx/sfx.ts";
+import { followSystemAudio, isMuted, resumeSound, setMuted, setSoundPaused } from "./fx/sfx.ts";
 import { createHandCamera } from "./input/camera.ts";
 import type { HandCamera } from "./input/camera.ts";
 import { createPongPauseOverlay } from "./pause-overlay.ts";
@@ -73,9 +73,17 @@ for (const event of ["pointerdown", "keydown"]) {
 const game = new GameScene();
 const dither = new DitherPass(window.innerWidth, window.innerHeight);
 
-const sound = connectSound({ follow: followMuted, get: isMuted, set: setMuted });
+const systemAudio = playablesAudio();
 
-const pauseOverlay = createPongPauseOverlay(() => game.hasLiveOpponent(), sound);
+if (systemAudio !== null) {
+  followSystemAudio(systemAudio.enabled());
+  systemAudio.watch(followSystemAudio);
+}
+
+const pauseOverlay = createPongPauseOverlay(
+  () => game.hasLiveOpponent(),
+  systemAudio === null ? { get: isMuted, set: setMuted } : undefined,
+);
 
 let playerPaused = false;
 
@@ -107,8 +115,8 @@ window.addEventListener("keydown", (e) => {
     if (!e.repeat) {
       game.handleGestureConfirm();
     }
-  } else if (e.code === "KeyM" && !e.repeat && sound !== undefined) {
-    sound.set(!sound.get());
+  } else if (e.code === "KeyM" && !e.repeat && systemAudio === null) {
+    setMuted(!isMuted());
   }
 });
 

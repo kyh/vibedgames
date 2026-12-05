@@ -38,30 +38,6 @@ touch-only pause button mounts only when the game is standalone on a coarse
 pointer. Inside the wrapper the wrapper's own pause button covers the action,
 so nothing mounts and the game keeps its top-right corner.
 
-## Sound
-
-The site's speaker toggle is the one sound switch inside the wrapper. Hand the
-game's own switch to `connectSound` once at boot, and route every in-game
-control (M key, touch button, the pause shell's `mute`) through what it returns:
-
-```ts
-import { connectSound } from "@repo/embed";
-
-export const sound = connectSound({
-  follow: (muted) => applyMuted(muted), // no persisting: a host owns the switch
-  get: () => muted,
-  set: (muted) => (applyMuted(muted), saveMuted(muted)), // standalone only
-});
-
-createPauseShell({ mute: sound /* … */ });
-onKey("KeyM", () => sound?.set(!sound.get()));
-```
-
-Standalone it is the game's own persisted switch. Inside the wrapper the game
-follows the site's toggle, and flipping the game's toggle flips the site's.
-Inside YouTube Playables it follows YouTube's switch and returns `undefined`, so
-the game shows no mute control.
-
 ## Overlays that a tap dismisses
 
 Any full-screen overlay a player taps away — the pause overlay, a game's own
@@ -88,9 +64,6 @@ window.addEventListener("message", (event) => {
 
 // e.g. from a pause button
 requestGamePause(iframe.contentWindow);
-
-// on a sound request from the game, and whenever the site's toggle changes
-sendGameSound(iframe.contentWindow, soundOn);
 ```
 
 ## Which games can actually freeze

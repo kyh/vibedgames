@@ -2,7 +2,7 @@ import { controlGroups, createPauseShell, resumeGame } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 
 import { CONTROLS } from "./controls.ts";
-import { resumeAudio, sound } from "./render/audio.ts";
+import { isMuted, resumeAudio, setMuted } from "./render/audio.ts";
 import {
   presentationSettings,
   setPresentationSettings,
@@ -239,10 +239,10 @@ const shell = createPauseShell({
   modalOpen: () =>
     document.activeElement instanceof Element &&
     document.activeElement.closest(".mp-settings") !== null,
-  mute: sound && {
-    get: sound.get,
+  mute: {
+    get: isMuted,
     set: (next) => {
-      sound?.set(next);
+      setMuted(next);
       resumeAudio();
     },
   },

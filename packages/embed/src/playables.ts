@@ -111,7 +111,7 @@ export const watchSystemPause = (listener: (paused: boolean) => void) => {
  * say over sound: the game plays sound exactly while `enabled()` is true, and
  * shows no mute control of its own.
  */
-interface PlayablesAudio {
+export interface PlayablesAudio {
   enabled: () => boolean;
   /** Returns an unsubscribe. */
   watch: (listener: (enabled: boolean) => void) => () => void;

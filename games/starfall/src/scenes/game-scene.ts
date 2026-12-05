@@ -12,7 +12,7 @@ import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 import type Phaser from "phaser";
-import { sfx, sound } from "../audio/sfx.ts";
+import { sfx } from "../audio/sfx.ts";
 import { installDevHooks } from "../dev/dev-hooks.ts";
 import { AttractBattle } from "../fx/attract-battle.ts";
 import { HostCombat } from "../net/host-combat.ts";
@@ -291,7 +291,12 @@ export class GameScene extends Scene {
       makeShip: (tint, level) => this.shipView.makeShipGfx(tint, level),
     });
 
-    const pauseOverlay = createStarfallPauseOverlay(sound);
+    const pauseOverlay = createStarfallPauseOverlay({
+      get: () => sfx.muted,
+      set: (next) => {
+        sfx.setMuted(next);
+      },
+    });
 
     setPauseHandlers({
       onPause: () => {

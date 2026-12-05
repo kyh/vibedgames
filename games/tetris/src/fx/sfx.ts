@@ -1,5 +1,3 @@
-import { connectSound } from "@repo/embed";
-
 const SOUND_KEY = "tetris:sound";
 
 const storageGet = (key: string) => {
@@ -61,8 +59,14 @@ const sync = () => {
   }
 };
 
-const followMuted = (next: boolean) => {
+export const isMuted = () => muted;
+
+/** Set mute and persist the choice. Runs from a user gesture (the M key or the
+ *  touch control), so turning sound on can create/resume the ctx — even while
+ *  paused, so a pose-only player gets sound on resume without another gesture. */
+export const setMuted = (next: boolean) => {
   muted = next;
+  storageSet(SOUND_KEY, muted ? "0" : "1");
 
   if (!muted) {
     ensureContext();
@@ -71,21 +75,9 @@ const followMuted = (next: boolean) => {
   sync();
 };
 
-/** The game's sound toggle (M key, touch control, pause overlay). Runs from a
- *  user gesture, so turning sound on can create/resume the ctx — even while
- *  paused, so a pose-only player gets sound on resume without another gesture. */
-export const sound = connectSound({
-  follow: followMuted,
-  get: () => muted,
-  set: (next) => {
-    followMuted(next);
-    storageSet(SOUND_KEY, muted ? "0" : "1");
-  },
-});
-
 /** Flip mute and return the new muted state. */
 export const toggleMute = () => {
-  sound?.set(!muted);
+  setMuted(!muted);
 
   return muted;
 };

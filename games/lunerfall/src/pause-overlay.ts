@@ -1,6 +1,6 @@
 import { controlGroups, createPauseShell } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
-import { sound } from "./audio/sfx.ts";
+import { sfx } from "./audio/sfx.ts";
 import { CONTROLS } from "./controls.ts";
 
 const METHOD_LABELS = {
@@ -319,7 +319,18 @@ export const createLunerfallPauseOverlay = () =>
   createPauseShell({
     css: CSS,
     fadeMs: 220,
-    mute: sound,
+    mute: {
+      get: () => sfx.muted,
+      set: (next) => {
+        if (next !== sfx.muted) {
+          sfx.toggleMute();
+        }
+
+        if (!next) {
+          sfx.unlock();
+        }
+      },
+    },
     render: renderPanel,
     styleId: STYLE_ID,
   });

@@ -3,7 +3,7 @@ import { BlendModes, Scene, Scenes } from "phaser";
 import { attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { ButtonOptions, PhaserGamepad, Viewport } from "@vibedgames/gamepad/phaser";
 
-import { sfx, sound } from "../audio/sfx.ts";
+import { sfx } from "../audio/sfx.ts";
 import { BASE_H, BASE_W, MAX_LAG, MAX_STEPS, STEP } from "../config.ts";
 import { HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
@@ -327,7 +327,7 @@ export class GameScene extends Scene implements SceneHooks {
       sfx.unlock();
     });
     this.input.keyboard?.on("keydown-M", () => {
-      sound?.set(!sfx.muted);
+      sfx.toggleMute();
       this.banners.show(sfx.muted ? "SOUND OFF" : "SOUND ON", 700, "status");
     });
 

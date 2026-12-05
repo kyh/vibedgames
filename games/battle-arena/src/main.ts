@@ -18,7 +18,6 @@ import * as THREE from "three";
 import { ModelLibrary } from "./render/models.ts";
 import { View } from "./render/view.ts";
 import { createPauseOverlay } from "./render/pause-overlay.ts";
-import { sound } from "./render/audio.ts";
 import { Controls } from "./input/controls.ts";
 import { TouchControls } from "./input/touch.ts";
 import { GameScene, chosenChamp, chosenName } from "./scenes/game-scene.ts";
@@ -416,7 +415,10 @@ const main = async () => {
 
   const pauseOverlay = createPauseOverlay({
     isLive: () => activeScene?.isLive ?? false,
-    mute: sound,
+    mute: {
+      get: () => activeScene?.audio.isMuted ?? true,
+      set: (next) => activeScene?.audio.setMuted(next),
+    },
   });
 
   setPauseHandlers({

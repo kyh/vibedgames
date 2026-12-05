@@ -1,5 +1,3 @@
-import { connectSound } from "@repo/embed";
-
 import type { DamageType } from "../data/config.ts";
 import type { AbilityKey } from "../sim/types.ts";
 import { Music } from "./music.ts";
@@ -62,18 +60,6 @@ const persistMuted = (on: boolean) => {
   }
 };
 
-let preference = readMuted();
-let live: Audio | null = null;
-
-const adopt = (audio: Audio) => {
-  live = audio;
-};
-
-const followMuted = (on: boolean) => {
-  preference = on;
-  live?.followPreference(on);
-};
-
 const D3 = 146.83;
 const F3 = 174.61;
 const A3 = 220;
@@ -104,6 +90,7 @@ export class Audio {
   private readonly voices = new VoicePool(48, 32);
   private readonly ambience = new VoicePool(8, 8);
   private group: VoiceGroup | null = null;
+  private preference = readMuted();
   private paused = false;
   private unlocked = false;
   private outcome: "playing" | "won" | "lost" | "unassigned" = "playing";
@@ -125,7 +112,6 @@ export class Audio {
   };
 
   constructor() {
-    adopt(this);
     window.addEventListener("pointerdown", this.unlock);
     window.addEventListener("keydown", this.unlock);
   }
@@ -134,17 +120,24 @@ export class Audio {
     return this.musicInst;
   }
 
+  /** Saved/session preference; the trailer override never rewrites it. */
+  get isMuted() {
+    return this.preference;
+  }
+
   private get blocked() {
-    return this.paused || (this.mutedOverride ?? preference);
+    return this.paused || (this.mutedOverride ?? this.preference);
   }
 
   private ready() {
     return !this.blocked && this.unlocked && this.ctx?.state === "running";
   }
 
-  /** Apply the shared sound switch ({@link sound}) to this match's audio. */
-  followPreference(on: boolean) {
+  setMuted(on: boolean) {
+    this.preference = on;
     this.mutedOverride = null;
+
+    persistMuted(on);
 
     if (!on && window.navigator?.userActivation?.isActive) {
       this.unlocked = true;
@@ -250,7 +243,7 @@ export class Audio {
   diagnostics() {
     return {
       context: this.ctx?.state ?? "uncreated",
-      muted: this.mutedOverride ?? preference,
+      muted: this.mutedOverride ?? this.preference,
       voices: this.voices.count,
     };
   }
@@ -279,7 +272,7 @@ export class Audio {
 
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = (this.mutedOverride ?? preference) ? 0 : 0.5;
+    this.master.gain.value = (this.mutedOverride ?? this.isMuted) ? 0 : 0.5;
     this.master.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18;
@@ -1355,13 +1348,3 @@ export class Audio {
     }
   }
 }
-
-/** The game's sound toggle: the M key and the pause overlay both go through it. */
-export const sound = connectSound({
-  follow: followMuted,
-  get: () => preference,
-  set: (on) => {
-    followMuted(on);
-    persistMuted(on);
-  },
-});

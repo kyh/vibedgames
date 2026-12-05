@@ -8,7 +8,7 @@ import type { PoseJumpHandler } from "./input/camera.ts";
 import type { NetSession } from "./net/session.ts";
 import { createFlappyPauseOverlay } from "./pause-overlay.ts";
 import { BootScene } from "./scenes/boot-scene.ts";
-import { GameScene, soundToggle } from "./scenes/game-scene.ts";
+import { GameScene } from "./scenes/game-scene.ts";
 
 declare global {
   interface Window {
@@ -84,7 +84,10 @@ initPoseCamera(poseJump);
 
 let froze = false;
 
-const pauseOverlay = createFlappyPauseOverlay(CONTROLS, soundToggle);
+const pauseOverlay = createFlappyPauseOverlay(CONTROLS, {
+  get: () => gameScene()?.isMuted() ?? true,
+  set: (next) => gameScene()?.setMuted(next),
+});
 
 setPauseHandlers({
   onPause: () => {

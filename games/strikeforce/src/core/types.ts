@@ -48,8 +48,6 @@ export interface Fx {
 
 export interface GameAudio {
   play: (name: string, options: { pos?: Vector3; gain?: number; jitter?: number }) => void;
-  /** Master level 0–1; the settings panel's volume slider calls it. */
-  setVolume: (level: number) => void;
 }
 
 export type GameState = "title" | "intro" | "playing" | "paused" | "dead" | "complete";
