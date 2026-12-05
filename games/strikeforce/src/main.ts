@@ -1,6 +1,7 @@
 import "./style.css";
 
 import {
+  createSoundToggle,
   notifyGameStarted,
   probeWebGL,
   resumeGame,
@@ -10,7 +11,7 @@ import {
 import { isPlaytestRequested } from "@vibedgames/playtest";
 
 import { bootStrikeforce } from "./core/strikeforce-core.js";
-import type { GameState, StrikeforceGame } from "./core/types.ts";
+import type { GameAudio, GameState, StrikeforceGame } from "./core/types.ts";
 import { Garrison } from "./garrison/garrison.ts";
 import { Match } from "./net/match.ts";
 import { BOTS } from "./net/rules.ts";
@@ -52,6 +53,72 @@ if (import.meta.env.DEV) {
 let game: StrikeforceGame | null = null;
 let prevState: GameState = "title";
 
+const SETTINGS_KEY = "strikeforce.settings.v1";
+const MUTED_KEY = "strikeforce:muted";
+const DEFAULT_VOLUME = 0.8;
+
+const readStored = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const writeStored = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const storedVolume = () => {
+  try {
+    const saved: unknown = JSON.parse(readStored(SETTINGS_KEY) ?? "null");
+    const level = saved instanceof Object && "volume" in saved ? Number(saved.volume) : Number.NaN;
+
+    return Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : DEFAULT_VOLUME;
+  } catch {
+    return DEFAULT_VOLUME;
+  }
+};
+
+let muted = readStored(MUTED_KEY) === "1";
+let volume = storedVolume();
+let hookedAudio: Partial<GameAudio> | null = null;
+
+const hookVolume = (audio: Partial<GameAudio>) => {
+  const own = audio.setVolume;
+
+  if (own === undefined || hookedAudio === audio) {
+    return;
+  }
+
+  hookedAudio = audio;
+  audio.setVolume = (level) => {
+    volume = level;
+    own(muted ? 0 : level);
+  };
+
+  audio.setVolume(volume);
+};
+
+const soundToggle = createSoundToggle(document.body, {
+  className: "sk-sound",
+  keyHint: "",
+  mute: {
+    get: () => muted,
+    set: (next) => {
+      muted = next;
+      writeStored(MUTED_KEY, next ? "1" : "0");
+      hookedAudio?.setVolume?.(volume);
+    },
+  },
+});
+
 setPauseHandlers({
   escapePauses: () => false,
   onPause: () => game?.game.pause(),
@@ -60,6 +127,8 @@ setPauseHandlers({
 
 match.watchState((state, g) => {
   game = g;
+  hookVolume(g.audio);
+  soundToggle.button.hidden = state !== "title";
 
   if (state === "intro" || state === "playing") {
     notifyGameStarted();
@@ -75,6 +144,10 @@ match.watchState((state, g) => {
 const boot = async () => {
   await loadSoldierRig();
   await bootStrikeforce(match, { enemies: (g) => new Garrison(g) });
+
+  if (window.__G) {
+    hookVolume(window.__G.audio);
+  }
 
   if (game) {
     installPlaytest(game, match);

@@ -1,4 +1,5 @@
 import {
+  createSoundToggle,
   createTouchControls,
   isOfflineRequested,
   notifyGameStarted,
@@ -666,6 +667,15 @@ export class GameScene extends Scene {
     });
 
     if (this.startEl) {
+      createSoundToggle(this.startEl, {
+        className: "sf-sound",
+        mute: {
+          get: () => sfx.muted,
+          set: (next) => {
+            sfx.setMuted(next);
+          },
+        },
+      });
       sealPointerEvents(this.startEl);
       this.startEl.addEventListener(
         "pointerup",

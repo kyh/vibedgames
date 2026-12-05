@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { Display, Scene, Scenes } from "phaser";
-import { watchControlContext } from "@repo/embed";
+import { createSoundToggle, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { clearSave, loadSave } from "../systems/save.ts";
 import { Sound } from "../render/audio.ts";
@@ -180,7 +180,20 @@ export class TitleScene extends Scene {
     };
 
     this.scale.on("resize", this.onResize);
+
+    const soundToggle = createSoundToggle(document.body, {
+      className: "farm-sound",
+      mute: {
+        get: () => Sound.muted,
+        set: (muted) => {
+          Sound.setMuted(muted);
+        },
+      },
+    });
+
     this.events.once(Scenes.Events.SHUTDOWN, () => {
+      soundToggle.destroy();
+
       if (this.onResize) {
         this.scale.off("resize", this.onResize);
       }

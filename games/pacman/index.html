@@ -228,6 +228,24 @@
       #btn-restart {
         display: none;
       }
+      .pm-sound {
+        position: static;
+        margin-top: 14px;
+        width: 48px;
+        height: 48px;
+        color: var(--ink);
+        background: var(--card);
+        border: 1.5px solid var(--card-edge);
+        box-shadow: 0 6px 20px rgba(212, 150, 167, 0.25);
+        backdrop-filter: none;
+      }
+      .pm-sound:hover {
+        background: var(--butter);
+      }
+      #banner:not(.shown) .pm-sound {
+        visibility: hidden;
+        pointer-events: none;
+      }
       body.touch #btn-selfie,
       body.touch #btn-restart {
         display: flex;

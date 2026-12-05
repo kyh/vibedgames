@@ -229,6 +229,20 @@
   padding: 8px 12px 10px;
   font-size: 11px;
 }
+.lf-hub-utilities .lf-hub-sound {
+  position: static;
+  width: auto;
+  height: auto;
+  min-width: 44px;
+  backdrop-filter: none;
+}
+.lf-hub-utilities .lf-hub-sound:hover {
+  background: var(--slate);
+}
+.lf-hub-sound svg {
+  width: 18px;
+  height: 18px;
+}
 .lf-hub-modes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

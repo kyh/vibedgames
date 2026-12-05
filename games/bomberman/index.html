@@ -337,6 +337,25 @@
         gap: 18px;
         background: linear-gradient(90deg, rgba(255, 250, 240, 0) 30%, rgba(255, 250, 240, 0.35));
       }
+      .kp-sound {
+        width: 48px;
+        height: 48px;
+        top: calc(16px + var(--safe-t));
+        right: calc(16px + var(--safe-r));
+        color: var(--ink);
+        background: var(--yellow);
+        border: 4px solid var(--ink);
+        box-shadow: 3px 4px 0 var(--ink);
+        backdrop-filter: none;
+      }
+      .kp-sound:hover {
+        background: var(--yellow);
+        transform: translate(-1px, -1px);
+      }
+      .kp-sound:active {
+        transform: translate(2px, 3px);
+        box-shadow: 1px 1px 0 var(--ink);
+      }
       .logo {
         position: relative;
         text-align: center;

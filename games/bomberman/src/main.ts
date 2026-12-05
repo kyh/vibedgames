@@ -121,6 +121,16 @@ const hud = new Hud({
     hud.setPickName(game?.skinName ?? "");
     store(SKIN_KEY, String(game?.currentSkin ?? 0));
   },
+  sound: {
+    get: isMuted,
+    set: (muted) => {
+      setMuted(muted);
+
+      if (!muted) {
+        unlockAudio();
+      }
+    },
+  },
   onPlay: () => {
     begin();
   },

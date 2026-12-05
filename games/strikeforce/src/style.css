@@ -1960,3 +1960,11 @@ kbd {
   right: auto;
   top: calc(188px + var(--sat));
 }
+
+.sk-sound {
+  position: fixed;
+  border-radius: 4px;
+  color: #efe6d2;
+  background: rgba(14, 14, 16, 0.72);
+  border: 1px solid rgba(239, 230, 210, 0.35);
+}

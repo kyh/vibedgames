@@ -121,6 +121,23 @@
           transform: rotate(360deg);
         }
       }
+      .mb-sound {
+        position: fixed;
+        color: #3b2a17;
+        background: #f1dcae;
+        border: 3px solid #3b2a17;
+        box-shadow: 0 3px 0 rgba(59, 42, 23, 0.4);
+        backdrop-filter: none;
+      }
+      .mb-sound:hover {
+        background: #f8e8c4;
+      }
+      @media (max-width: 600px) {
+        .mb-sound {
+          top: auto;
+          bottom: max(14px, env(safe-area-inset-bottom));
+        }
+      }
     </style>
   </head>
   <body>

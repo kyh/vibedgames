@@ -49,6 +49,10 @@ export type { MuteAccessor, PauseShell, PauseShellOptions } from "./pause-shell.
 
 export { sealPointerEvents } from "./pointer-seal.ts";
 
+export { createSoundToggle } from "./sound-toggle.ts";
+
+export type { SoundToggleOptions } from "./sound-toggle.ts";
+
 export type { PointerSealOptions } from "./pointer-seal.ts";
 
 export { createTouchControls } from "./touch-controls.ts";

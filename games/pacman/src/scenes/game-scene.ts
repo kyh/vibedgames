@@ -1,5 +1,10 @@
 import * as THREE from "three";
-import { createTouchControls, notifyGameStarted, watchControlContext } from "@repo/embed";
+import {
+  createSoundToggle,
+  createTouchControls,
+  notifyGameStarted,
+  watchControlContext,
+} from "@repo/embed";
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import type { Dir4 } from "@vibedgames/gamepad";
 import { FixedRate } from "@vibedgames/multiplayer";
@@ -9,6 +14,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 
 import { music } from "../audio/music.ts";
 import { sfx, toggleSound, unlockAudio } from "../audio/sfx.ts";
+import { isSoundOn } from "../audio/sound-pref.ts";
 import { restartHint } from "../controls.ts";
 import { IS_TOUCH } from "../input/input-mode.ts";
 import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
@@ -673,6 +679,17 @@ export class GameScene {
       className: "pac-touch",
       css: TOUCH_CONTROLS_CSS,
       styleId: "pacman-touch-controls-style",
+    });
+    createSoundToggle(this.bannerEl, {
+      className: "pm-sound",
+      mute: {
+        get: () => !isSoundOn(),
+        set: (muted) => {
+          if (muted === isSoundOn() && toggleSound()) {
+            unlockAudio();
+          }
+        },
+      },
     });
     this.scene.background = new THREE.Color(COLORS.bg);
     this.scene.fog = new THREE.Fog(COLORS.bg, FOG_NEAR, FOG_FAR);
@@ -1993,6 +2010,7 @@ export class GameScene {
     }
 
     this.bannerEl.style.opacity = title === "" ? "0" : "1";
+    this.bannerEl.classList.toggle("shown", title !== "");
     const result = this.phase === "win" || this.phase === "gameover";
     this.bannerEl.classList.toggle("has-result", result);
     this.resultEl.hidden = !result;

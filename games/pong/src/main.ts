@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  createSoundToggle,
   createTouchControls,
   isPausable,
   isPlayables,
@@ -78,6 +79,12 @@ const systemAudio = playablesAudio();
 if (systemAudio !== null) {
   followSystemAudio(systemAudio.enabled());
   systemAudio.watch(followSystemAudio);
+}
+
+const banner = document.querySelector<HTMLElement>("#banner");
+
+if (systemAudio === null && banner) {
+  createSoundToggle(banner, { className: "pg-sound", mute: { get: isMuted, set: setMuted } });
 }
 
 const pauseOverlay = createPongPauseOverlay(
