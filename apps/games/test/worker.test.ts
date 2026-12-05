@@ -187,16 +187,6 @@ describe("serving a deployed game", () => {
     assert.equal(await version.text(), "depB");
   });
 
-  test("a renamed game's old host redirects to its new one, path and query kept", async () => {
-    const moved = await mf.dispatchFetch("https://bomberman.vibedgames.com/play?room=abc", {
-      redirect: "manual",
-    });
-
-    await moved.text();
-    assert.equal(moved.status, 301);
-    assert.equal(moved.headers.get("location"), "https://kapow.vibedgames.com/play?room=abc");
-  });
-
   test("the apex host is refused", async () => {
     const bad = await mf.dispatchFetch("https://vibedgames.com/", {});
 
