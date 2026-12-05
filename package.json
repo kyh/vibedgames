@@ -32,7 +32,7 @@
     "dev:starfall": "turbo watch dev -F @repo/starfall...",
     "dev:pong": "turbo watch dev -F @repo/pong...",
     "dev:bonk-derby": "turbo watch dev -F @repo/bonk-derby...",
-    "dev:bomberman": "turbo watch dev -F @repo/bomberman...",
+    "dev:kapow": "turbo watch dev -F @repo/kapow...",
     "dev:farm": "turbo watch dev -F @repo/farm...",
     "dev:moba": "turbo watch dev -F @repo/moba...",
     "dev:crazy-waymo": "turbo watch dev -F @repo/crazy-waymo...",

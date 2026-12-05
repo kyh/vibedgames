@@ -13,7 +13,7 @@ const jsonPayloadModules = [
   "games/battle-arena/src/render/fx-void.ts",
   "games/battle-arena/src/render/telegraph.ts",
   "games/battle-arena/src/sim/types.ts",
-  "games/bomberman/src/net/wire.ts",
+  "games/kapow/src/net/wire.ts",
   "games/crazy-waymo/src/render/sky.ts",
   "games/crazy-waymo/src/shared/types.ts",
   "games/crazy-waymo/src/world/city.ts",

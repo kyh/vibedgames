@@ -56,6 +56,15 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    colorScheme: "light",
+    description: "A comic-book bomb battle royale: 64 kids, one board, and the pink closing in.",
+    name: "Kapow!",
+    preview: "/covers/kapow.webp",
+    previewPortrait: "/covers/kapow-portrait.webp",
+    slug: "kapow",
+    tags: ["multiplayer"],
+  },
+  {
     colorScheme: "dark",
     description:
       "A first-person shooter on a rain-soaked container dock at dusk, online deathmatch topped up with bots.",
@@ -133,15 +142,6 @@ export const featuredGames: FeaturedGame[] = [
     preview: "/covers/lunerfall.webp",
     previewPortrait: "/covers/lunerfall-portrait.webp",
     slug: "lunerfall",
-    tags: ["multiplayer"],
-  },
-  {
-    colorScheme: "light",
-    description: "A comic-book bomb battle royale: 64 kids, one board, and the pink closing in.",
-    name: "Kapow!",
-    preview: "/covers/bomberman.webp",
-    previewPortrait: "/covers/bomberman-portrait.webp",
-    slug: "bomberman",
     tags: ["multiplayer"],
   },
   {
