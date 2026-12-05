@@ -91,6 +91,26 @@ const noise: (dur: number, gain: number, filt: number, sweepTo?: number) => Nois
   sweepTo,
 });
 
+const SOUND_KEY = "lunerfall:sound";
+
+const storedSoundOn = () => {
+  try {
+    return localStorage.getItem(SOUND_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const storeSoundOn = (on: boolean) => {
+  try {
+    localStorage.setItem(SOUND_KEY, on ? "1" : "0");
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 class Sfx {
   private bus: Bus | null = null;
   private transition: Promise<void> | null = null;
@@ -99,7 +119,7 @@ class Sfx {
   private musicGeneration = 0;
   private musicRequested = false;
   private step = 0;
-  private muteIntent = false;
+  private muteIntent = !storedSoundOn();
   private paused = false;
   private readonly voices = new Set<Voice>();
   private readonly phrases: Phrase[] = [];
@@ -111,6 +131,7 @@ class Sfx {
 
   set muted(next: boolean) {
     this.muteIntent = next;
+    storeSoundOn(!next);
     this.applyIntent();
   }
 

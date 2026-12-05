@@ -266,7 +266,7 @@ export class Game {
     this.lighting = new Lighting(this.scene, this.pipeline);
     this.lighting.applyQuality(this.pipeline.quality);
     this.audio = new GameAudio();
-    this.audio.muted = Boolean(saved.muted);
+    this.audio.muted = saved.muted !== false;
     this.input = new Input(this.pipeline.renderer.domElement, mustGet("super"), mustGet("evade"));
     this.input.onTouchMode = (on) => {
       this.hud.setTouchMode(on);

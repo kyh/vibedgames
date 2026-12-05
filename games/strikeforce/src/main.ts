@@ -86,7 +86,7 @@ const storedVolume = () => {
   }
 };
 
-let muted = readStored(MUTED_KEY) === "1";
+let muted = readStored(MUTED_KEY) !== "0";
 let volume = storedVolume();
 let hookedAudio: Partial<GameAudio> | null = null;
 

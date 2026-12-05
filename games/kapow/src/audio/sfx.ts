@@ -8,9 +8,9 @@ const recent = new Map<string, number>();
 
 const readMuted = () => {
   try {
-    return window.localStorage.getItem(MUTE_KEY) === "1";
+    return window.localStorage.getItem(MUTE_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 };
 

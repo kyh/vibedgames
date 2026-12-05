@@ -38,7 +38,8 @@ Pause button covers touch.
 
 ## Mute buttons on the title screen and the pause menu
 
-Games have no mute key. Every game shows a speaker button on its title or home
+Games start muted until the player turns sound on (the choice is saved), and
+have no mute key. Every game shows a speaker button on its title or home
 screen, and its pause menu shows one too when `createPauseShell` gets `mute`:
 
 ```ts

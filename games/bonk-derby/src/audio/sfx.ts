@@ -34,7 +34,7 @@ interface Rig {
 const VOICE_CAP = 14;
 const MASTER = 0.6;
 
-let muted = storageGet() === "0";
+let muted = storageGet() !== "1";
 let paused = false;
 let rig: Rig | null = null;
 let voices = 0;
