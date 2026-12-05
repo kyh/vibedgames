@@ -13,6 +13,7 @@ import { createInsufficientScopeError } from "better-auth/oauth2";
 import { z } from "zod";
 
 import { jsonError } from "#/lib/json-error.ts";
+import { refuseUnknownArguments } from "#/lib/mcp-arguments.ts";
 import type { McpApps } from "#/lib/mcp-gallery.ts";
 import { registerApps } from "#/lib/mcp-gallery.ts";
 import { registerSkills } from "#/lib/mcp-skills.ts";
@@ -150,7 +151,7 @@ const securitySchemes = (name: string) => {
 };
 
 const registrar = new McpRegistrar(tools, {
-  clientInterceptors: [onError(reportFaults)],
+  clientInterceptors: [onError(reportFaults), refuseUnknownArguments],
   converters,
   plugins: [new SmartCoercionHandlerPlugin({ converters })],
 });

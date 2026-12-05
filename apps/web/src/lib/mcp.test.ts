@@ -401,6 +401,41 @@ describe("mcp endpoint", () => {
     assert.match(missing.result.content[0]?.text ?? "", /NOT_FOUND/u);
   });
 
+  test("refuses an argument a tool does not take, and names the ones it does", async () => {
+    const { body } = await rpc("tools/call", {
+      arguments: { name: "deploy", verbose: true },
+      name: "skills",
+    });
+
+    const { result } = callResult.parse(body);
+
+    assert.strictEqual(result.isError, true);
+    assert.match(
+      result.content[0]?.text ?? "",
+      /Unknown argument \\"verbose\\": this tool takes name\. Nothing ran\./u,
+    );
+  });
+
+  test("refuses any argument to a tool that takes none", async () => {
+    const { body } = await rpc("tools/call", { arguments: { id: "user_2" }, name: "whoami" });
+    const { result } = callResult.parse(body);
+
+    assert.strictEqual(result.isError, true);
+    assert.match(result.content[0]?.text ?? "", /this tool takes no arguments/u);
+  });
+
+  test("refuses a misspelled generation argument before anything is billed", async () => {
+    const { body } = await rpc("tools/call", {
+      arguments: { num_imgs: 4, prompt: "a pixel-art knight" },
+      name: "generate_image",
+    });
+
+    const { result } = callResult.parse(body);
+
+    assert.strictEqual(result.isError, true);
+    assert.match(result.content[0]?.text ?? "", /Unknown argument \\"num_imgs\\"/u);
+  });
+
   test("declares the skills extension", async () => {
     const { body } = await rpc("initialize", {
       capabilities: {},
