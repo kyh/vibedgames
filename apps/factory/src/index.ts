@@ -28,7 +28,7 @@ import {
   loadState,
   requestApproval,
 } from "./state.ts";
-import { runTui } from "./tui/main.tsx";
+import { runTui } from "./tui/main.ts";
 
 const MAX_CONTEXT_BYTES = 20_000;
 
