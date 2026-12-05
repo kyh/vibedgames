@@ -25,7 +25,7 @@ const forkArgs = {
     type: "string",
   },
   slug: {
-    description: "Slug of the project to fork (e.g. bomberman).",
+    description: "Slug of the project to fork (e.g. kapow).",
     required: true,
     type: "positional",
   },

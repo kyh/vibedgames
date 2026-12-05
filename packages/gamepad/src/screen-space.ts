@@ -34,7 +34,7 @@ export interface ScreenSpaceTransform {
  * to a `scrollFactor(0)` object and what it draws lands where it says it is.
  *
  * Measured off the framebuffer rather than derived (Chrome, Phaser 4.2.1): at
- * bomberman's portrait zoom of 0.81875 an unpinned overlay drew local
+ * kapow's portrait zoom of 0.81875 an unpinned overlay drew local
  * (309, 768) at canvas (288.6, 706) — 65px away from a 52px hit circle.
  */
 export const screenSpaceTransform = (view: CameraView) => {
