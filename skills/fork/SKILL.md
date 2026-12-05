@@ -16,7 +16,7 @@ the built bundle only.
 vg fork <source-slug> [new-slug]
 ```
 
-- `<source-slug>` — the project to fork (e.g. `bomberman`).
+- `<source-slug>` — the project to fork (e.g. `kapow`).
 - `[new-slug]` — directory + slug for your copy. Defaults to `<source-slug>-fork`.
 - Downloads the source archive, extracts it into `./<new-slug>/`, and rewrites
   `vibedgames.json` + `package.json` to the new slug (clean slate — no link
@@ -27,12 +27,12 @@ vg fork <source-slug> [new-slug]
 Then build on it and redeploy under your own slug:
 
 ```sh
-vg fork bomberman my-bomberman
-cd my-bomberman
+vg fork kapow my-kapow
+cd my-kapow
 npm install
 npm run dev          # iterate
 npm run build
-vg deploy ./dist     # ships to my-bomberman.vibedgames.com (bundle only)
+vg deploy ./dist     # ships to my-kapow.vibedgames.com (bundle only)
 ```
 
 `vg fork` requires login (`vg login`, or `VG_TOKEN` for headless/agent use; see the `vg-setup` skill).

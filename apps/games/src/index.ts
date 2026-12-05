@@ -5,6 +5,7 @@ import { assetCacheKey } from "./cache-key.ts";
 
 import { contentTypeForPath } from "./content-type.ts";
 import { injectFreshness, VERSION_PATH, versionResponse } from "./freshness.ts";
+import { renamedLocation } from "./renamed-slugs.ts";
 import {
   extractDescription,
   extractTitle,
@@ -187,6 +188,12 @@ export default {
 
     if (slug === null || slug === "") {
       return notFound("Invalid host");
+    }
+
+    const moved = renamedLocation(url, host, slug);
+
+    if (moved !== null) {
+      return Response.redirect(moved, 301);
     }
 
     const db = createDb(env.DB);

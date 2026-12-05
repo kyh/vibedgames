@@ -211,7 +211,7 @@ apps/
   media/       # Worker + Containers running hosted asset recipes (@repo/media)
   openai-plugin/ # ChatGPT/Codex plugin manifest (plugin.json, mcp.json, assets/); its `zip` script packs it with skills/
 games/         # Bundled example games, one @repo/<name> package each (not platform code):
-               # battle-arena, bomberman, bonk-derby, crazy-waymo, farm, flappy-dragons, lunerfall,
+               # battle-arena, bonk-derby, crazy-waymo, farm, flappy-dragons, kapow, lunerfall,
                # moba, pacman, pong, showdown, starfall, strikeforce, tetris
 packages/
   contract/    # oRPC contract: zod inputs, outputs, OpenAPI meta (@repo/contract)

@@ -6,7 +6,7 @@ crates drop pick-ups, knocked-out kids spill theirs, and after a while rings
 of soft pink blocks fall from the edge inwards until only the middle is left.
 Online through `@vibedgames/multiplayer`; bots fill every seat nobody holds,
 and offline it plays the same against 63 bots. Deployed at
-`bomberman.vibedgames.com`.
+`kapow.vibedgames.com`.
 
 The look (ink outlines, toon light, sound words, starbursts, scorch marks) is
 written down in [`art/LOOK.md`](./art/LOOK.md); every texture and mesh is
@@ -15,11 +15,11 @@ made in code.
 ## Develop
 
 ```bash
-pnpm dev:bomberman                        # http://localhost:5180
-pnpm --filter @repo/bomberman test        # headless sim tests
-pnpm --filter @repo/bomberman typecheck
-pnpm --filter @repo/bomberman build
-node games/bomberman/tools/match.mts 3    # three bots-only rounds: how the field thins
+pnpm dev:kapow                        # http://localhost:5180
+pnpm --filter @repo/kapow test        # headless sim tests
+pnpm --filter @repo/kapow typecheck
+pnpm --filter @repo/kapow build
+node games/kapow/tools/match.mts 3    # three bots-only rounds: how the field thins
 ```
 
 ## Routes
