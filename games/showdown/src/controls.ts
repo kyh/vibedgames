@@ -14,7 +14,6 @@ export const CONTROLS: ControlsManifest = [
   { action: "auto-aim attack", input: "TAP", method: "touch" },
   { action: "hold to aim super, release to fire", input: "SUPER", method: "touch" },
   { action: "evade", input: "DODGE BUTTON", method: "touch" },
-  { action: "pause", input: "PAUSE BUTTON", method: "touch" },
   { action: "move", input: "L-STICK", method: "controller" },
   { action: "aim", input: "R-STICK", method: "controller" },
   { action: "attack", input: "RT / A", method: "controller" },

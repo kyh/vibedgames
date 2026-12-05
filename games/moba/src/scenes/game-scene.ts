@@ -1,7 +1,6 @@
 import { PhysicalGamepad, attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { AimState, PadButton, StickState } from "@vibedgames/gamepad/phaser";
-import { createTouchControls, isOfflineRequested } from "@repo/embed";
-import type { TouchControls } from "@repo/embed";
+import { isOfflineRequested } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 import type { MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
 import type Phaser from "phaser";
@@ -58,23 +57,6 @@ const SIM_STEPS_MAX = 6;
 const HOST_STALL_MS = 4000;
 const ONLINE_FALLBACK_MS = 8000;
 const TELEPORT_PX = 120;
-
-const TOUCH_CONTROLS_CSS = `
-.moba-touch {
-  --vg-touch-bg: rgba(28, 20, 16, 0.8);
-  --vg-touch-bg-active: rgba(138, 115, 80, 0.55);
-  --vg-touch-border: 2px solid #8a7350;
-  --vg-touch-fg: #ffe8b0;
-  flex-direction: column;
-  top: calc(env(safe-area-inset-top, 0px) + 44px);
-}
-@media (orientation: landscape) {
-  .moba-touch {
-    flex-direction: row;
-    top: calc(env(safe-area-inset-top, 0px) + 10px);
-  }
-}
-`;
 
 const ABILITY_KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 
@@ -204,7 +186,6 @@ export class GameScene extends Scene {
   private moveKeys: Record<"up" | "down" | "left" | "right", Phaser.Input.Keyboard.Key[]> | null =
     null;
   private pad: ReturnType<typeof attachVirtualGamepad> | null = null;
-  private touchControls: TouchControls | null = null;
   readonly physPad = new PhysicalGamepad();
   private lastDir = { dx: 0, dy: 0 };
   private aimDir = { x: 1, y: 0 };
@@ -385,8 +366,6 @@ export class GameScene extends Scene {
       this.scale.off(Scale.Events.RESIZE, this.applyZoom, this);
       this.pad?.destroy();
       this.pad = null;
-      this.touchControls?.destroy();
-      this.touchControls = null;
       this.physPad.destroy();
       this.net?.destroy();
       this.net = null;
@@ -1054,11 +1033,6 @@ export class GameScene extends Scene {
 
   private bindTouch() {
     this.bindPad();
-    this.touchControls = createTouchControls({
-      className: "moba-touch",
-      css: TOUCH_CONTROLS_CSS,
-      styleId: "moba-touch-controls",
-    });
   }
 
   private touchSpot(id: string) {
@@ -1677,7 +1651,7 @@ export class GameScene extends Scene {
     }
 
     if (this.time.now > this.mouseAimUntil) {
-      return this.touchControls ? null : this.aimDir;
+      return null;
     }
 
     const cursor = this.cam.getWorldPoint(this.input.activePointer.x, this.input.activePointer.y);

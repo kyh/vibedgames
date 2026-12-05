@@ -42,14 +42,6 @@
         padding: calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
           calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
       }
-      /* The touch pause/mute cluster owns the top-right corner. A narrow screen
-         is the only place the centred score reaches it — "You 11 — 11 RIVAL"
-         runs under the buttons at 393px — so drop the HUD below it there. */
-      @media (pointer: coarse) and (max-width: 480px) {
-        #hud {
-          padding-top: calc(64px + env(safe-area-inset-top));
-        }
-      }
       #score {
         font-size: 17px;
         letter-spacing: 2px;
@@ -328,19 +320,6 @@
         top: 50%;
         bottom: auto;
         transform: translate(-50%, -50%);
-      }
-
-      /* Ink-on-paper skin for @repo/embed's touch pause button — the one
-         control that is keyboard-only everywhere else. */
-      .vg-touch-controls {
-        --vg-touch-bg: #d4d4d4;
-        --vg-touch-bg-active: #b3b3b3;
-        --vg-touch-fg: #000;
-        --vg-touch-border: 2px solid #000;
-        --vg-touch-radius: 0;
-      }
-      .vg-touch-controls button {
-        box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.85);
       }
 
       /* Webcam hand-tracking panel — the project's core gimmick, framed to feel

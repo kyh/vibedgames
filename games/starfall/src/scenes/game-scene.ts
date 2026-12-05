@@ -1,13 +1,11 @@
 import {
   createSoundToggle,
-  createTouchControls,
   isOfflineRequested,
   notifyGameStarted,
   sealPointerEvents,
   setPauseHandlers,
   watchControlContext,
 } from "@repo/embed";
-import type { TouchControls } from "@repo/embed";
 import { PhysicalGamepad, attachVirtualGamepad, safeAreaInset } from "@vibedgames/gamepad/phaser";
 import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
 import { isPlaytestRequested } from "@vibedgames/playtest";
@@ -178,7 +176,6 @@ export class GameScene extends Scene {
   private gamepad!: PhaserGamepad;
   private readonly pad = new PhysicalGamepad({ stickDeadZone: PAD_STICK_DEAD_ZONE });
   private unwatchControls: (() => void) | null = null;
-  private touchControls!: TouchControls;
 
   private camRollDeg = 0;
   private readonly camBase = { x: 0, y: 0 };
@@ -261,8 +258,6 @@ export class GameScene extends Scene {
       sfx.unlock();
     });
 
-    this.touchControls = createTouchControls();
-
     this.fireKey = this.input.keyboard?.addKey(Input.Keyboard.KeyCodes.SPACE) ?? null;
 
     this.gamepad = attachVirtualGamepad(this, {
@@ -326,7 +321,6 @@ export class GameScene extends Scene {
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Scale.Events.RESIZE, this.onViewportChange, this);
       this.gamepad.destroy();
-      this.touchControls.destroy();
       this.link.destroy();
     });
 

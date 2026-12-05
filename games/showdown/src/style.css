@@ -461,9 +461,6 @@ body.touch #super .core {
   position: absolute;
   inset: 0;
 }
-body:has(#menu.open) .vg-touch-controls {
-  display: none;
-}
 #gear {
   top: calc(14px + var(--sa-t));
   right: calc(14px + var(--sa-r));

@@ -975,13 +975,9 @@ body {
 .t-interact.on {
   display: block;
 }
+/* The page's Pause button pauses; the core's own stays in the DOM, unseen. */
 .t-pause {
-  width: 42px;
-  height: 42px;
-  border-radius: 0;
-  right: calc(12px + var(--sar));
-  top: calc(12px + var(--sat));
-  letter-spacing: 0.2em;
+  display: none !important;
 }
 /* touch layout: keep the thumbs' corners clear */
 .is-touch .h-ammo {

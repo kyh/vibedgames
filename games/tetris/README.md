@@ -33,6 +33,6 @@ pnpm --filter @repo/tetris test        # headless game-core smoke checks (script
 | P                                            | pause       |
 
 On a coarse pointer the six labelled circles (DROP / ROT / HOLD / PWR / ↺ ↻) plus a
-floating stick cover every verb, mute and pause sit in the top-right cluster, and the
+floating stick cover every verb, the page's Pause button pauses, and the
 webcam is opt-in — the panel reads "tap to play with the camera" and only then are the
 camera requested and MediaPipe loaded.

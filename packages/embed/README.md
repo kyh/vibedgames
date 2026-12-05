@@ -33,10 +33,8 @@ Everything no-ops when the game runs standalone: at its own origin, in a native
 shell, or framed by anything other than the wrapper, which names its iframe
 `WRAPPER_FRAME_NAME` so the game can tell.
 
-`createTouchControls()` is the one piece that runs the other way round: the
-touch-only pause button mounts only when the game is standalone on a coarse
-pointer. Inside the wrapper the wrapper's own pause button covers the action,
-so nothing mounts and the game keeps its top-right corner.
+Games draw no pause button of their own: Escape pauses, and the wrapper's
+Pause button covers touch.
 
 ## Mute buttons on the title screen and the pause menu
 
@@ -66,7 +64,7 @@ import { sealPointerEvents } from "@repo/embed";
 sealPointerEvents(startEl); // before wiring its own dismissal handler
 ```
 
-`createPauseShell` and `createTouchControls` already do this for themselves.
+`createPauseShell` and `createSoundToggle` already do this for themselves.
 The two leaks it closes, and why `preventDefault()` on the dismissal handler is
 not one of the answers, are in [`src/pointer-seal.ts`](./src/pointer-seal.ts).
 

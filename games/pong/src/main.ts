@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import {
   createSoundToggle,
-  createTouchControls,
   isPausable,
   isPlayables,
   isSystemPaused,
@@ -108,8 +107,6 @@ setPauseHandlers({
     setSoundPaused(false);
   },
 });
-
-createTouchControls();
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "Space") {

@@ -1,6 +1,5 @@
 import {
   createSoundToggle,
-  createTouchControls,
   isOfflineRequested,
   notifyGameStarted,
   probeWebGL,
@@ -121,5 +120,3 @@ setPauseHandlers({
     game.setPaused(false);
   },
 });
-
-createTouchControls();

@@ -1,4 +1,4 @@
-import { createTouchControls, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -179,8 +179,6 @@ window.addEventListener("keydown", (event) => {
     titleKey(event);
   }
 });
-
-createTouchControls();
 
 let paused = false;
 

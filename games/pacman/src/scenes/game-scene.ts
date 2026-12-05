@@ -1,10 +1,5 @@
 import * as THREE from "three";
-import {
-  createSoundToggle,
-  createTouchControls,
-  notifyGameStarted,
-  watchControlContext,
-} from "@repo/embed";
+import { createSoundToggle, notifyGameStarted, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import type { Dir4 } from "@vibedgames/gamepad";
 import { FixedRate } from "@vibedgames/multiplayer";
@@ -168,21 +163,6 @@ const REAPPEAR_S = 0.24;
 const RESULT_REVEAL_S = 0.16;
 const SYSTEM_KEYS = new Set(["Tab", "Control", "Alt", "Meta", "Escape"]);
 const MAX_FOV = 110;
-
-const TOUCH_CONTROLS_CSS = `
-.vg-touch-controls.pac-touch {
-  top: calc(env(safe-area-inset-top, 0px) + 62px);
-  --vg-touch-bg: rgba(255, 255, 255, 0.78);
-  --vg-touch-bg-active: rgba(245, 185, 66, 0.85);
-  --vg-touch-fg: #6b5e66;
-  --vg-touch-border: 1.5px solid rgba(242, 126, 157, 0.25);
-  --vg-touch-radius: 999px;
-  --vg-touch-glyph-size: 20px;
-}
-.vg-touch-controls.pac-touch button {
-  box-shadow: 0 6px 20px rgba(212, 150, 167, 0.25);
-}
-`;
 
 /** What a sighted player reads off the maze, from the player's cell. */
 export interface MazeNav {
@@ -675,11 +655,6 @@ export class GameScene {
   private readonly resultLeftEl = el("result-left");
 
   constructor() {
-    createTouchControls({
-      className: "pac-touch",
-      css: TOUCH_CONTROLS_CSS,
-      styleId: "pacman-touch-controls-style",
-    });
     createSoundToggle(this.bannerEl, {
       className: "pm-sound",
       mute: {

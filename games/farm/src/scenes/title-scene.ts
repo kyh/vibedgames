@@ -6,7 +6,6 @@ import { clearSave, loadSave } from "../systems/save.ts";
 import { Sound } from "../render/audio.ts";
 import { buildControlsCard } from "../render/controls-card.ts";
 import type { ControlsCard } from "../render/controls-card.ts";
-import { mountTouchControls } from "../touch-controls.ts";
 import { seasonName, seasonOfDay } from "../data/calendar.ts";
 
 const FARMER_VISIBLE_HEIGHT = 16;
@@ -34,7 +33,6 @@ export class TitleScene extends Scene {
 
   create() {
     document.querySelector("#veil")?.classList.add("hidden");
-    mountTouchControls();
     const { width, height } = this.scale;
 
     const bg = this.add.graphics();

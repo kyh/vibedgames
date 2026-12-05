@@ -1,7 +1,6 @@
 import { parseJson } from "@vibedgames/multiplayer";
 import { readPreference } from "./data/preferences.ts";
 import {
-  createTouchControls,
   isOfflineRequested,
   notifyGameStarted,
   probeWebGL,
@@ -378,7 +377,6 @@ const main = async () => {
     const touch = new TouchControls();
     const scene = new GameScene(view, lib, controls, opts, touch);
     activeScene = scene;
-    createTouchControls();
 
     if (import.meta.env.DEV) {
       window.__ba = scene;

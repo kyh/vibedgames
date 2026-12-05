@@ -55,10 +55,6 @@ export type { SoundToggleOptions } from "./sound-toggle.ts";
 
 export type { PointerSealOptions } from "./pointer-seal.ts";
 
-export { createTouchControls } from "./touch-controls.ts";
-
-export type { TouchControls, TouchControlsOptions } from "./touch-controls.ts";
-
 export { describeGpu, probeWebGL, showWebGLVeil, webglFailureMessage } from "./webgl.ts";
 
 export type { WebGLProbe } from "./webgl.ts";

@@ -1,7 +1,6 @@
 import { Animations, Scale, Scene, Scenes, Sound, TintModes } from "phaser";
 import type { GameObjects, Time, Types } from "phaser";
-import { createTouchControls, notifyGameStarted, watchControlContext } from "@repo/embed";
-import type { TouchControls } from "@repo/embed";
+import { notifyGameStarted, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad, safeAreaInset } from "@vibedgames/gamepad";
 import { FixedRate, HOST_LIVENESS_TIMEOUT_MS } from "@vibedgames/multiplayer";
 import { isPlaytestRequested } from "@vibedgames/playtest";
@@ -324,7 +323,6 @@ export class GameScene extends Scene {
   private phraseTimer: Time.TimerEvent | null = null;
   presentationPaused = false;
   private boardEl: HTMLElement | null = null;
-  private touchControls: TouchControls | null = null;
   private muted = true;
   private netInfoEl: HTMLElement | null = null;
   private startEl: HTMLElement | null = null;
@@ -351,8 +349,6 @@ export class GameScene extends Scene {
     this.skin = rollSkin();
 
     this.setMuted(storageGet(SOUND_KEY) !== "1");
-
-    this.touchControls = createTouchControls();
 
     this.net = new NetSession({
       fallbackMs: OFFLINE_FALLBACK_MS,
@@ -416,8 +412,6 @@ export class GameScene extends Scene {
       this.unwatchControls?.();
       this.unwatchControls = null;
       this.net.destroy();
-      this.touchControls?.destroy();
-      this.touchControls = null;
     });
 
     this.layout();
