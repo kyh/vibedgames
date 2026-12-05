@@ -21,11 +21,11 @@ pnpm --filter @repo/flappy-dragons preview     # vite preview
 
 ## Controls
 
-| Input                         | Action                 |
-| ----------------------------- | ---------------------- |
-| Space / ↑ (click, tap, pad A) | flap                   |
-| 📷 webcam                     | jump or flap your arms |
-| M                             | mute                   |
+| Input                           | Action                 |
+| ------------------------------- | ---------------------- |
+| Space / ↑ (click, tap, pad A)   | flap                   |
+| 📷 webcam                       | jump or flap your arms |
+| 🔊 button (title screen, pause) | mute                   |
 
 Multiplayer: auto-joins the shared `flappy-dragons-v3` room (up to 8 players; the suffix versions the wire format), solo fallback when the party server is unreachable. Webcam is optional — keyboard/tap always works.
 

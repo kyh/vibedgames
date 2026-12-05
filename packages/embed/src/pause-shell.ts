@@ -1,5 +1,6 @@
 import { resumeGame } from "./game.ts";
 import { sealPointerEvents } from "./pointer-seal.ts";
+import { speakerIcon } from "./sound-toggle.ts";
 
 /** z-index of every pause overlay — above any game HUD. */
 export const PAUSE_OVERLAY_Z = 2_147_483_000;
@@ -83,10 +84,10 @@ export interface PauseShellOptions {
   /** Sweep side state (close modals, …). Runs at the start of every hide(). */
   onHide?: () => void;
   /**
-   * Read/write the game's muted state. Appends a `.vg-pause-sound` toggle as
-   * the root's last child — a column-flex root puts it under your content —
-   * styled by an injected stylesheet your own CSS overrides, and binds M
-   * while paused. Omit for a game with no audio.
+   * Read/write the game's muted state. Appends a `.vg-pause-sound` toggle (a
+   * speaker icon and "sound on" / "sound off") as the root's last child — a
+   * column-flex root puts it under your content — styled by an injected
+   * stylesheet your own CSS overrides. Omit for a game with no audio.
    */
   mute?: MuteAccessor;
 }
@@ -100,6 +101,11 @@ export interface PauseShell {
 
 const SOUND_TOGGLE_CSS = `
 .vg-pause-sound {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
   margin-top: 16px;
   padding: 8px 18px;
   border-radius: 999px;
@@ -109,6 +115,7 @@ const SOUND_TOGGLE_CSS = `
   color: inherit;
   font: 600 12px ui-monospace, 'SF Mono', Menlo, monospace;
 }
+.vg-pause-sound svg { flex: none; width: 1.5em; height: 1.5em; }
 `;
 
 const injectCss = (css: string, id: string) => {
@@ -144,7 +151,7 @@ export const createPauseShell = (options: PauseShellOptions) => {
     }
 
     const muted = mute.get();
-    soundToggle.textContent = muted ? "sound off" : "sound on";
+    soundToggle.replaceChildren(speakerIcon(muted), muted ? "sound off" : "sound on");
     soundToggle.setAttribute("aria-pressed", String(!muted));
   };
 
@@ -160,7 +167,14 @@ export const createPauseShell = (options: PauseShellOptions) => {
   };
 
   const onResumeKeydown = (event: KeyboardEvent) => {
-    if (event.key === "Escape" || event.repeat || (options.modalOpen?.() ?? false)) {
+    if (
+      event.key === "Escape" ||
+      event.repeat ||
+      (isInteractive(event.target) &&
+        event.target instanceof Node &&
+        root?.contains(event.target) === true) ||
+      (options.modalOpen?.() ?? false)
+    ) {
       return;
     }
 
@@ -171,12 +185,6 @@ export const createPauseShell = (options: PauseShellOptions) => {
     const fresh = resumeKeys.delete(event.code);
 
     if (!fresh || event.key === "Escape" || (options.modalOpen?.() ?? false)) {
-      return;
-    }
-
-    if (event.code === "KeyM" && options.mute) {
-      toggleSound();
-
       return;
     }
 

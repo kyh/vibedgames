@@ -517,11 +517,6 @@ export class Sfx {
     return this.muted;
   }
 
-  /** Flip mute (the M key); returns the new state. */
-  toggleMute() {
-    return this.setMuted(!this.muted);
-  }
-
   /**
    * Pause/resume ALL audio without touching the persisted mute choice — used by
    * the wrapper pause overlay. Suspends the AudioContext (play() no-ops while

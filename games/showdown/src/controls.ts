@@ -9,7 +9,6 @@ export const CONTROLS: ControlsManifest = [
   { action: "hold to aim super, release to fire", input: "RIGHT-CLICK", method: "mouse" },
   { action: "time of day", input: "T", method: "keys" },
   { action: "pause", input: "ESC", method: "keys" },
-  { action: "mute", input: "M", method: "keys" },
   { action: "move", input: "LEFT THUMB", method: "touch" },
   { action: "drag to aim, release to fire", input: "RIGHT THUMB", method: "touch" },
   { action: "auto-aim attack", input: "TAP", method: "touch" },

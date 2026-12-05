@@ -61,8 +61,8 @@ const sync = () => {
 
 export const isMuted = () => muted;
 
-/** Set mute and persist the choice. Runs from a user gesture (the M key or the
- *  touch control), so turning sound on can create/resume the ctx — even while
+/** Set mute and persist the choice. Runs from a user gesture (a speaker
+ *  button), so turning sound on can create/resume the ctx — even while
  *  paused, so a pose-only player gets sound on resume without another gesture. */
 export const setMuted = (next: boolean) => {
   muted = next;
@@ -73,13 +73,6 @@ export const setMuted = (next: boolean) => {
   }
 
   sync();
-};
-
-/** Flip mute and return the new muted state. */
-export const toggleMute = () => {
-  setMuted(!muted);
-
-  return muted;
 };
 
 /** Wrapper pause is independent of the stored sound preference. */

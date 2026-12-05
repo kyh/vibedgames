@@ -24,12 +24,12 @@ test("the speaker button flips the game's sound and says which way it is", () =>
 
   assert.equal(toggle.button.getAttribute("aria-label"), "Sound");
   assert.equal(toggle.button.getAttribute("aria-pressed"), "false", "muted reads as not pressed");
-  assert.equal(toggle.button.title, "Sound off (M)");
+  assert.equal(toggle.button.title, "Sound off");
 
   toggle.button.click();
   assert.equal(muted, false, "a click unmutes");
   assert.equal(toggle.button.getAttribute("aria-pressed"), "true");
-  assert.equal(toggle.button.title, "Sound on (M)");
+  assert.equal(toggle.button.title, "Sound on");
   toggle.destroy();
   assert.equal(toggle.button.isConnected, false);
 });
@@ -47,7 +47,6 @@ test("taps and keys on the button never reach the game behind it", () => {
   let flips = 0;
 
   const toggle = createSoundToggle(document.body, {
-    keyHint: "",
     mute: {
       get: () => false,
       set: () => {
@@ -60,7 +59,6 @@ test("taps and keys on the button never reach the game behind it", () => {
   toggle.button.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: " " }));
   assert.equal(reached, 0);
   assert.equal(flips, 0);
-  assert.equal(toggle.button.title, "Sound on", "no key named when the game has none");
 
   toggle.destroy();
   window.removeEventListener("pointerdown", count);

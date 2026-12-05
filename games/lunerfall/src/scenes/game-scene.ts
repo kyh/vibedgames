@@ -326,10 +326,6 @@ export class GameScene extends Scene implements SceneHooks {
     this.input.once("pointerdown", () => {
       sfx.unlock();
     });
-    this.input.keyboard?.on("keydown-M", () => {
-      sfx.toggleMute();
-      this.banners.show(sfx.muted ? "SOUND OFF" : "SOUND ON", 700, "status");
-    });
 
     if (this.seat.mode === "versus") {
       this.input.keyboard?.on("keydown-ESC", () => this.scene.start("select"));

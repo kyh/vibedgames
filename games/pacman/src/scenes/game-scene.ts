@@ -1429,16 +1429,6 @@ export class GameScene {
     this.padStickDir = stickDirection4(this.pad.getStick());
   }
 
-  private toggleSound() {
-    const on = toggleSound();
-
-    if (on) {
-      unlockAudio();
-    }
-
-    this.showNotice(on ? "♪ sound on" : "♪ sound off");
-  }
-
   private toggleSelfie() {
     if (this.paused) {
       return;
@@ -1462,12 +1452,6 @@ export class GameScene {
 
     if (e.key === "Shift") {
       this.shiftHeld = true;
-
-      return;
-    }
-
-    if (e.code === "KeyM") {
-      this.toggleSound();
 
       return;
     }

@@ -122,8 +122,6 @@ window.addEventListener("keydown", (e) => {
     if (!e.repeat) {
       game.handleGestureConfirm();
     }
-  } else if (e.code === "KeyM" && !e.repeat && systemAudio === null) {
-    setMuted(!isMuted());
   }
 });
 

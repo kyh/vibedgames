@@ -149,7 +149,7 @@ test("canResume gates resuming and keeps the keys gated", () => {
   assert.equal(isPausable(), true);
 });
 
-test("the sound toggle answers M and a tap without resuming", () => {
+test("the sound toggle answers a tap without resuming, and M is not a mute key", () => {
   let muted = true;
   let soundResumes = 0;
 
@@ -177,19 +177,16 @@ test("the sound toggle answers M and a tap without resuming", () => {
   const toggle = document.querySelector<HTMLButtonElement>(".vg-pause-sound");
 
   assert.equal(toggle?.textContent, "sound off", "toggle reflects the accessor on show");
+  assert.ok(toggle.querySelector("svg"), "toggle shows the speaker icon");
+
+  toggle.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  assert.equal(muted, false, "tapping the toggle flips sound");
+  assert.equal(toggle.textContent, "sound on", "toggle redraws after a tap");
+  assert.equal(isPausable(), false, "tapping the toggle does not resume");
+  assert.equal(soundResumes, 0);
 
   key("keydown", "KeyM");
   key("keyup", "KeyM");
-  assert.equal(muted, false, "M while paused toggles sound");
-  assert.equal(toggle.textContent, "sound on", "toggle redraws after M");
-  assert.equal(isPausable(), false, "M does not resume");
-  assert.equal(soundResumes, 0);
-
-  toggle.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-  assert.equal(muted, true, "tapping the toggle flips sound");
-  assert.equal(isPausable(), false, "tapping the toggle does not resume");
-
-  key("keydown", "KeyJ");
-  key("keyup", "KeyJ");
-  assert.equal(soundResumes, 1, "other keys still resume");
+  assert.equal(muted, false, "M leaves sound alone");
+  assert.equal(soundResumes, 1, "M resumes like any other key");
 });

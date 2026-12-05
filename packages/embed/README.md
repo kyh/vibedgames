@@ -38,9 +38,10 @@ touch-only pause button mounts only when the game is standalone on a coarse
 pointer. Inside the wrapper the wrapper's own pause button covers the action,
 so nothing mounts and the game keeps its top-right corner.
 
-## A mute button on the title screen
+## Mute buttons on the title screen and the pause menu
 
-Every game shows a speaker button on its title or home screen:
+Games have no mute key. Every game shows a speaker button on its title or home
+screen, and its pause menu shows one too when `createPauseShell` gets `mute`:
 
 ```ts
 import { createSoundToggle } from "@repo/embed";
@@ -49,9 +50,9 @@ createSoundToggle(titleEl, { className: "my-sound", mute: { get: isMuted, set: s
 ```
 
 It sits in the top-right corner of `titleEl` (which must be positioned) until
-the game's CSS moves or restyles it through `className`. It redraws when the M
-key flips the sound, keeps its tap from reaching the game, and drops focus after
-a click so the next Space plays instead of muting again. Unmuting from it is a
+the game's CSS moves or restyles it through `className`. It redraws when the
+pause menu flips the sound, keeps its tap from reaching the game, and drops focus
+after a click so the next Space plays instead of muting again. Unmuting from it is a
 user gesture, so `set` should also resume the game's AudioContext.
 
 ## Overlays that a tap dismisses

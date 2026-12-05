@@ -1,4 +1,10 @@
-import { createTouchControls, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import {
+  createTouchControls,
+  notifyGameStarted,
+  probeWebGL,
+  setPauseHandlers,
+  showWebGLVeil,
+} from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -115,6 +121,7 @@ const hud = new Hud({
   onAgain: () => {
     playClick();
     game?.again();
+    notifyGameStarted();
   },
   onCycle: (step) => {
     game?.cycleSkin(step);
@@ -165,6 +172,7 @@ const begin = () => {
   hud.showGame(true);
   input.setTouchVisible(true);
   game.start();
+  notifyGameStarted();
 };
 
 const resize = () => {
@@ -187,9 +195,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (event.code === "KeyM") {
-    setMuted(!isMuted());
-  } else if (game !== null && !game.playing) {
+  if (game !== null && !game.playing) {
     if (event.code === "Enter" || event.code === "Space") {
       event.preventDefault();
       begin();

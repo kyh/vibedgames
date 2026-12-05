@@ -409,11 +409,6 @@ export class GameScene extends Scene {
         this.handleInput();
       }
     });
-    this.input.keyboard?.on("keydown-M", (e: KeyboardEvent) => {
-      if (!e.repeat) {
-        this.setMuted(!this.muted);
-      }
-    });
 
     this.scale.on(Scale.Events.RESIZE, this.layout, this);
     this.events.once(Scenes.Events.SHUTDOWN, () => {

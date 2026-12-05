@@ -108,7 +108,6 @@ const hookVolume = (audio: Partial<GameAudio>) => {
 
 const soundToggle = createSoundToggle(document.body, {
   className: "sk-sound",
-  keyHint: "",
   mute: {
     get: () => muted,
     set: (next) => {
@@ -128,7 +127,7 @@ setPauseHandlers({
 match.watchState((state, g) => {
   game = g;
   hookVolume(g.audio);
-  soundToggle.button.hidden = state !== "title";
+  soundToggle.button.hidden = state !== "title" && state !== "paused";
 
   if (state === "intro" || state === "playing") {
     notifyGameStarted();

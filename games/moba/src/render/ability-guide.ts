@@ -205,9 +205,7 @@ export class AbilityGuide {
   private closingEscape = false;
   private readonly fenceKey = (event: KeyboardEvent) => {
     if (this.open) {
-      if (event.key !== "m" && event.key !== "M") {
-        event.stopPropagation();
-      }
+      event.stopPropagation();
 
       if (event.key === "Tab" && event.type === "keydown") {
         event.preventDefault();

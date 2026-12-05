@@ -485,10 +485,6 @@ export class GameScene extends Scene {
       k.removeAllListeners();
     }
 
-    this.keys.M.on("down", () => {
-      this.toast(Sound.toggleMute() ? "Sound off" : "Sound on", "#dfe9ff");
-    });
-
     for (const [i, name] of NUM_KEY_NAMES.entries()) {
       this.keys[name].on("down", () => {
         if (!this.controlsPaused && !this.uiOpen) {

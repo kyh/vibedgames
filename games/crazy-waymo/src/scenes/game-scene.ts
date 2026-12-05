@@ -2150,10 +2150,6 @@ vec3 ocGerstner(vec2 p, float t) {
     if (this.input.consumeRestart()) {
       this.restartRun();
     }
-
-    if (this.input.consumeMute()) {
-      this.toggleMute();
-    }
   }
 
   private updateNightSystems(dt: number) {

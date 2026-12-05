@@ -18,7 +18,7 @@ import { pillarHeights, planZones, rankZones } from "../game/placement.ts";
 import type { ZonePlan, ZonePlans } from "../game/placement.ts";
 import type { Status } from "../game/state.ts";
 import { ParticlePool } from "../fx/particles.ts";
-import { resetSound, sfx, toggleMute } from "../fx/sfx.ts";
+import { resetSound, sfx } from "../fx/sfx.ts";
 import { WellFx } from "../fx/well-fx.ts";
 import { Keyboard } from "../input/keyboard.ts";
 import type { KeyboardHandlers } from "../input/keyboard.ts";
@@ -385,9 +385,6 @@ export class GameScene {
       },
       hold: () => {
         this.doHold();
-      },
-      muteToggle: () => {
-        toggleMute();
       },
       orbit: (dir) => {
         this.doOrbit(dir);

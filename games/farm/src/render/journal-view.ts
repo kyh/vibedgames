@@ -230,10 +230,6 @@ export class JournalView {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
-    if (event.key.toLowerCase() === "m") {
-      return;
-    }
-
     event.stopPropagation();
 
     if (event.key === "Escape" || event.key.toLowerCase() === "i") {

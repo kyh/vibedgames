@@ -37,7 +37,7 @@ node games/bomberman/tools/match.mts 3    # three bots-only rounds: how the fiel
 | ---------------------------------------------- | ----------- |
 | WASD / arrows (pad stick or d-pad, touch drag) | move        |
 | Space (pad A, touch 💣)                        | drop a bomb |
-| M                                              | mute        |
+| 🔊 button (title screen, pause)                | mute        |
 
 The newest direction held wins, and a turn pressed a little early or late
 slides round the corner.

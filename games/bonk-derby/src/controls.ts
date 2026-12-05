@@ -6,7 +6,6 @@ export const CONTROLS: ControlsManifest = [
   { action: "attack", input: "SPACE / J", method: "keys" },
   { action: "use your special", input: "E / L", method: "keys" },
   { action: "boost (hold)", input: "SHIFT / K", method: "keys" },
-  { action: "mute", input: "M", method: "keys" },
   { action: "drive: up to go, across to steer", input: "DRAG", method: "touch" },
   { action: "attack", input: "HIT", method: "touch" },
   { action: "use your special", input: "ITEM", method: "touch" },

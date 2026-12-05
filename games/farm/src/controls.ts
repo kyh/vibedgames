@@ -5,7 +5,6 @@ export const CONTROLS: ControlsManifest = [
   { action: "use tool / interact", input: "E / SPACE", method: "keys" },
   { action: "switch tools", input: "1–9 / 0", method: "keys" },
   { action: "inventory", input: "I", method: "keys" },
-  { action: "sound on / off", input: "M", method: "keys" },
   { action: "use tool / interact", input: "click", method: "mouse" },
   { action: "switch tools", input: "scroll", method: "mouse" },
   { action: "move (full tilt runs)", input: "drag stick", method: "touch" },

@@ -39,7 +39,8 @@ const SPEAKER = "M4 9.5h3.5L12 5.5v13l-4.5-4H4z";
 const WAVES = ["M15.5 9a4.2 4.2 0 0 1 0 6", "M18 6.5a7.8 7.8 0 0 1 0 11"];
 const CROSS = ["M16 9.5l5 5", "M21 9.5l-5 5"];
 
-const icon = (muted: boolean) => {
+/** The speaker glyph: waves when sound is on, a cross when it is off. */
+export const speakerIcon = (muted: boolean) => {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
@@ -75,7 +76,7 @@ const injectCss = () => {
 };
 
 export interface SoundToggleOptions {
-  /** The game's muted state, the same accessor its pause shell and M key use. */
+  /** The game's muted state, the same accessor its pause shell uses. */
   mute: MuteAccessor;
   /**
    * Extra class for the game's own look. The default sits in the top-right
@@ -83,14 +84,12 @@ export interface SoundToggleOptions {
    * or restyle it; the injected defaults load first, so any rule wins.
    */
   className?: string;
-  /** The game's mute key, named in the tooltip. Default "M"; "" names none. */
-  keyHint?: string;
 }
 
 /**
  * Mount a speaker button that mutes and unmutes the game, for a title or home
  * screen. It is a 44px target, labelled for screen readers, and it redraws when
- * something else flips the sound (the M key), so the two never disagree.
+ * something else flips the sound (the pause menu), so the two never disagree.
  *
  * A tap on it never reaches the game behind it, and a mouse click drops focus
  * afterwards so the next Space or Enter plays the game instead of toggling
@@ -104,8 +103,6 @@ export const createSoundToggle = (parent: HTMLElement, options: SoundToggleOptio
   button.className = ["vg-sound-toggle", options.className].filter(Boolean).join(" ");
   button.setAttribute("aria-label", "Sound");
 
-  const keyHint = options.keyHint ?? "M";
-  const hint = keyHint === "" ? "" : ` (${keyHint})`;
   let drawn: boolean | null = null;
 
   const draw = () => {
@@ -117,8 +114,8 @@ export const createSoundToggle = (parent: HTMLElement, options: SoundToggleOptio
 
     drawn = muted;
     button.setAttribute("aria-pressed", String(!muted));
-    button.title = `${muted ? "Sound off" : "Sound on"}${hint}`;
-    button.replaceChildren(icon(muted));
+    button.title = muted ? "Sound off" : "Sound on";
+    button.replaceChildren(speakerIcon(muted));
   };
 
   button.addEventListener("click", (event) => {

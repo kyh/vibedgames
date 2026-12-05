@@ -262,7 +262,6 @@ export class GameScene extends Scene {
     });
 
     this.touchControls = createTouchControls();
-    this.input.keyboard?.on("keydown-M", () => sfx.toggleMute());
 
     this.fireKey = this.input.keyboard?.addKey(Input.Keyboard.KeyCodes.SPACE) ?? null;
 

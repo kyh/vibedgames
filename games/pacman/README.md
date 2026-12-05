@@ -25,7 +25,7 @@ pnpm --filter @repo/pacman preview     # vite preview
 | 📷 turn head (← →, swipe, pad d-pad/stick)          | turn                 |
 | ↓ / swipe ↓                                         | reverse              |
 | Shift (pad LB, touch 🤳)                            | selfie cam           |
-| M (touch 🔊)                                        | mute                 |
+| 🔊 button (title screen, pause)                     | mute                 |
 | Escape (touch ⏸)                                    | pause                |
 | R / click / tap / any swipe on a banner (pad Start) | restart              |
 | tap the porthole                                    | face camera on / off |
