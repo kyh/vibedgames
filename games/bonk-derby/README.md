@@ -32,8 +32,8 @@ Test states (`__GAME_TEST_HOOKS__.setState`): `title`, `garage`, `paint` and `co
 | Space / J / X (pad A / X / RT, big button)   | your car's attack               |
 | E / L / C (pad Y / LB, item button)          | use the special you are holding |
 | Shift / K / Z (pad B / RB / LT, ring button) | boost, while held               |
-| M                                            | mute                            |
-| Escape (touch ⏸)                             | pause                           |
+| 🔊 button (title screen, pause)              | mute                            |
+| Escape (touch: the page's Pause)             | pause                           |
 
 The camera sits behind your car and turns with it, so the stick is the car's: up the screen is ahead, across is the wheel, and pulling back backs the car up. Braking with the wheel turned at speed breaks the back end loose into a slide. The title is a menu (PLAY, GARAGE, CONTROLS, SOUND) beside the car you have picked on its turntable. Arrows or the stick walk the menu and left and right swap the car; Enter, Space or pad A selects, Escape goes back. GARAGE has two tabs, CAR (six cars with their attack, stats and a line on each) and PAINT (eight colours); CONTROLS lists the keys or the touch buttons. CHANGE CAR on the results sheet opens the garage.
 

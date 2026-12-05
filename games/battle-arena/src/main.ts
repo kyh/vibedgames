@@ -1,7 +1,6 @@
 import { parseJson } from "@vibedgames/multiplayer";
 import { readPreference } from "./data/preferences.ts";
 import {
-  createTouchControls,
   isOfflineRequested,
   notifyGameStarted,
   probeWebGL,
@@ -18,6 +17,7 @@ import * as THREE from "three";
 import { ModelLibrary } from "./render/models.ts";
 import { View } from "./render/view.ts";
 import { createPauseOverlay } from "./render/pause-overlay.ts";
+import { persistMuted, readMuted } from "./render/audio.ts";
 import { Controls } from "./input/controls.ts";
 import { TouchControls } from "./input/touch.ts";
 import { GameScene, chosenChamp, chosenName } from "./scenes/game-scene.ts";
@@ -377,7 +377,6 @@ const main = async () => {
     const touch = new TouchControls();
     const scene = new GameScene(view, lib, controls, opts, touch);
     activeScene = scene;
-    createTouchControls();
 
     if (import.meta.env.DEV) {
       window.__ba = scene;
@@ -518,6 +517,16 @@ const main = async () => {
 
     const lobby = new Menu({
       initial: initialChamp,
+      sound: {
+        get: () => activeScene?.audio.isMuted ?? readMuted(),
+        set: (muted) => {
+          if (activeScene) {
+            activeScene.audio.setMuted(muted);
+          } else {
+            persistMuted(muted);
+          }
+        },
+      },
       onSelect: (id) => {
         stage.select(id);
       },

@@ -17,7 +17,6 @@ export interface GameKeys {
   E: K;
   SHIFT: K;
   I: K;
-  M: K;
   ONE: K;
   TWO: K;
   THREE: K;
@@ -30,7 +29,7 @@ export interface GameKeys {
   ZERO: K;
 }
 
-export type MineKeys = Omit<GameKeys, "I" | "M">;
+export type MineKeys = Omit<GameKeys, "I">;
 
 const NUMS = [
   "ONE",
@@ -62,7 +61,6 @@ const GAME_KEY_NAMES = [
   "E",
   "SHIFT",
   "I",
-  "M",
   "ONE",
   "TWO",
   "THREE",
@@ -91,7 +89,6 @@ export const makeGameKeys = (kb: Plugin) => {
     FOUR: a("FOUR"),
     I: a("I"),
     LEFT: a("LEFT"),
-    M: a("M"),
     NINE: a("NINE"),
     ONE: a("ONE"),
     RIGHT: a("RIGHT"),

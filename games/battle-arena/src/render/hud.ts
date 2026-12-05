@@ -716,19 +716,6 @@ export class Hud {
     this.showHint("");
     this.showIntro("");
   };
-  private readonly onMuteKey = (e: KeyboardEvent) => {
-    if (e.code !== "KeyM" || e.repeat) {
-      return;
-    }
-
-    const t = e.target;
-
-    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) {
-      return;
-    }
-
-    this.sfx.setMuted(!this.sfx.isMuted);
-  };
 
   private readonly view: View;
   private readonly fx: Fx;
@@ -893,8 +880,6 @@ export class Hud {
 
     this.arrowCoin = { el: arrowEl("ba-arrow-coin"), lastTf: "", on: false };
     this.arrowDelivery = { el: arrowEl("ba-arrow-delivery"), lastTf: "", on: false };
-
-    window.addEventListener("keydown", this.onMuteKey);
 
     this.timerEl.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -1224,7 +1209,6 @@ export class Hud {
 
   dispose() {
     window.removeEventListener("resize", this.remeasureTopBand);
-    window.removeEventListener("keydown", this.onMuteKey);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.lowHpEl.remove();
     this.lowHpEl2.remove();

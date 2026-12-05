@@ -461,9 +461,6 @@ body.touch #super .core {
   position: absolute;
   inset: 0;
 }
-body:has(#menu.open) .vg-touch-controls {
-  display: none;
-}
 #gear {
   top: calc(14px + var(--sa-t));
   right: calc(14px + var(--sa-r));
@@ -479,6 +476,30 @@ body:has(#menu.open) .vg-touch-controls {
   font-size: 22px;
   position: fixed;
   box-shadow: 0 4px #00000059;
+}
+.sd-sound {
+  position: fixed;
+  top: calc(14px + var(--sa-t));
+  right: calc(70px + var(--sa-r));
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  border: 3px solid var(--ink);
+  background: var(--panel);
+  color: var(--paper);
+  box-shadow: 0 4px #00000059;
+  backdrop-filter: none;
+  z-index: 30;
+}
+.sd-sound:hover {
+  background: var(--panel);
+  filter: brightness(1.1);
+}
+@media (max-width: 600px) {
+  .sd-sound {
+    right: auto;
+    left: calc(14px + var(--sa-l));
+  }
 }
 #settings {
   top: calc(70px + var(--sa-t));

@@ -10,7 +10,6 @@ export const CONTROLS: ControlsManifest = [
   { action: "hold piece", input: "C", method: "keys" },
   { action: "power sweep", input: "F", method: "keys" },
   { action: "recenter", input: "V", method: "keys" },
-  { action: "mute", input: "M", method: "keys" },
   { action: "pause", input: "P", method: "keys" },
   { action: "move", input: "DRAG", method: "touch" },
   { action: "rotate", input: "ROT", method: "touch" },

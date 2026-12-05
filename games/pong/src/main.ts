@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {
-  createTouchControls,
+  createSoundToggle,
   isPausable,
   isPlayables,
   isSystemPaused,
@@ -80,6 +80,12 @@ if (systemAudio !== null) {
   systemAudio.watch(followSystemAudio);
 }
 
+const banner = document.querySelector<HTMLElement>("#banner");
+
+if (systemAudio === null && banner) {
+  createSoundToggle(banner, { className: "pg-sound", mute: { get: isMuted, set: setMuted } });
+}
+
 const pauseOverlay = createPongPauseOverlay(
   () => game.hasLiveOpponent(),
   systemAudio === null ? { get: isMuted, set: setMuted } : undefined,
@@ -102,8 +108,6 @@ setPauseHandlers({
   },
 });
 
-createTouchControls();
-
 window.addEventListener("keydown", (e) => {
   if (e.code === "Space") {
     if (e.target instanceof HTMLElement && e.target.closest("button")) {
@@ -115,8 +119,6 @@ window.addEventListener("keydown", (e) => {
     if (!e.repeat) {
       game.handleGestureConfirm();
     }
-  } else if (e.code === "KeyM" && !e.repeat && systemAudio === null) {
-    setMuted(!isMuted());
   }
 });
 

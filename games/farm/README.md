@@ -27,9 +27,9 @@ Multiplayer: shared farm via `@vibedgames/multiplayer` (auto-join, offline solo 
 - E / SPACE or click — use tool / interact
 - 1–9 or scroll — switch tools
 - I — inventory and seasonal journal
-- M — sound on / off
+- 🔊 button on the title screen and pause menu — sound on / off
 - Touch: drag stick to move, tap a square to act, tap hotbar to switch tools; the
-  🔊 / ⏸ cluster (top right, touch only) covers what M and Escape do on a keyboard
+  page's Pause button covers what Escape does on a keyboard
 - Controller: stick to move, A to act, LB/RB to switch tools, Y for inventory
 
 ## Seasonal journal

@@ -1775,6 +1775,7 @@ vec3 ocGerstner(vec2 p, float t) {
     this.sfx.setMuted(!this.sfx.muted);
 
     if (!this.sfx.muted) {
+      this.sfx.ensure();
       this.sfx.ui("select");
     }
 
@@ -2148,10 +2149,6 @@ vec3 ocGerstner(vec2 p, float t) {
 
     if (this.input.consumeRestart()) {
       this.restartRun();
-    }
-
-    if (this.input.consumeMute()) {
-      this.toggleMute();
     }
   }
 

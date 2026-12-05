@@ -259,13 +259,6 @@
         opacity: 0.6;
         text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
       }
-      /* @repo/embed's touch pause button takes the top-right corner on a
-         coarse pointer: a 44px button inset by its own 10px gap. */
-      @media (pointer: coarse) {
-        #netinfo {
-          top: calc(66px + env(safe-area-inset-top));
-        }
-      }
       /* Nothing but the start card until play begins. */
       body:not(.vg-started) #board,
       body:not(.vg-started) #netinfo {
@@ -470,6 +463,16 @@
         text-shadow:
           0 1px 0 rgba(255, 251, 234, 0.75),
           0 0 12px rgba(255, 251, 234, 0.55);
+      }
+      .fd-sound {
+        color: #5a3a8c;
+        background: rgba(255, 251, 234, 0.92);
+        border: 2px solid rgba(90, 58, 140, 0.35);
+        box-shadow: 0 3px 0 rgba(90, 58, 140, 0.25);
+        backdrop-filter: none;
+      }
+      .fd-sound:hover {
+        background: #fffbea;
       }
       #start-go {
         font:

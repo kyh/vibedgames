@@ -276,7 +276,7 @@ export const setAudioPaused = (paused: boolean) => {
   music.setPaused(paused);
 };
 
-/** M key / touch speaker — one toggle for music + sfx, persisted. Returns the new state. */
+/** Speaker buttons — one toggle for music + sfx, persisted. Returns the new state. */
 export const toggleSound = () => {
   const on = !isSoundOn();
   rememberSound(on);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { describeGpu, setPauseHandlers } from "@repo/embed";
+import { createSoundToggle, describeGpu, setPauseHandlers } from "@repo/embed";
 
 import { FramePacer } from "./render/frame-pacer.ts";
 import { hasReleasedArrays } from "./render/gpu-only-geometry.ts";
@@ -158,15 +158,23 @@ const framePacer = new FramePacer(isCoarsePointer() ? "60hz" : "display");
 
 framePacer.setHidden(document.hidden);
 
-const pauseOverlay = createPauseOverlay({
-  mute: {
-    get: () => game.muted,
-    set: (next) => {
-      if (next !== game.muted) {
-        game.toggleMute();
-      }
-    },
+const sound = {
+  get: () => game.muted,
+  set: (next: boolean) => {
+    if (next !== game.muted) {
+      game.toggleMute();
+    }
   },
+};
+
+const banner = document.querySelector<HTMLElement>("#banner");
+
+if (banner) {
+  createSoundToggle(banner, { className: "cw-sound", mute: sound });
+}
+
+const pauseOverlay = createPauseOverlay({
+  mute: sound,
   onRestart: () => {
     game.restartRun();
   },

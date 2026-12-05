@@ -336,10 +336,6 @@ export class Game {
       this.cycleTime();
     }
 
-    if (code === "KeyM") {
-      this.setMuted(!this.audio.muted);
-    }
-
     if (code === "Escape") {
       mustGet("settings").classList.remove("open");
     }

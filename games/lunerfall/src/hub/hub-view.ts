@@ -1,4 +1,5 @@
-import { controlGroups, sealPointerEvents } from "@repo/embed";
+import { controlGroups, createSoundToggle, sealPointerEvents } from "@repo/embed";
+import { sfx } from "../audio/sfx.ts";
 import { CONTROLS } from "../controls.ts";
 import { HERO_ORDER, HEROES } from "../data/heroes.ts";
 import { isUnlocked, UNLOCK_COST, UPGRADES, upgradeLevel } from "../data/meta.ts";
@@ -102,6 +103,19 @@ export class HubView {
     const utilities = element("nav", "lf-hub-utilities");
     utilities.setAttribute("aria-label", "Forge and controls");
     utilities.append(this.forge, this.help);
+    createSoundToggle(utilities, {
+      className: "lf-hub-button lf-hub-sound",
+      mute: {
+        get: () => sfx.muted,
+        set: (muted) => {
+          sfx.muted = muted;
+
+          if (!muted) {
+            sfx.unlock();
+          }
+        },
+      },
+    });
     mast.append(this.bank, utilities);
     this.content.append(mast);
 

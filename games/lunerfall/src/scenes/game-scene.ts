@@ -33,7 +33,6 @@ import { reseed, unseed } from "../sys/rng.ts";
 import { RunManager } from "../sys/run.ts";
 import { Input, NEUTRAL_INPUT } from "../sys/input.ts";
 import { gameInset, isCoarse, REDUCED_MOTION, touchHudBand } from "../sys/screen.ts";
-import { mountTouchHud, unmountTouchHud } from "../touch-hud.ts";
 import { BannerHud } from "./banner-hud.ts";
 import { CheckpointSync } from "./checkpoint-sync.ts";
 import { Combat } from "./combat.ts";
@@ -138,10 +137,6 @@ export class GameScene extends Scene implements SceneHooks {
     const hudBand = this.buildChrome();
     const { party, mode } = this.partyParams(params);
     this.attachTouchControls(hudBand, mode);
-
-    if (!params.has("trailer")) {
-      mountTouchHud();
-    }
 
     this.controls = new Input(this, this.gamepad);
     const def = party.length > 0 && !this.demo ? null : this.soloRoomDef(params);
@@ -326,10 +321,6 @@ export class GameScene extends Scene implements SceneHooks {
     this.input.once("pointerdown", () => {
       sfx.unlock();
     });
-    this.input.keyboard?.on("keydown-M", () => {
-      sfx.toggleMute();
-      this.banners.show(sfx.muted ? "SOUND OFF" : "SOUND ON", 700, "status");
-    });
 
     if (this.seat.mode === "versus") {
       this.input.keyboard?.on("keydown-ESC", () => this.scene.start("select"));
@@ -340,7 +331,6 @@ export class GameScene extends Scene implements SceneHooks {
       this.controls.destroy();
       this.gamepad.destroy();
       this.seat.session?.destroy();
-      unmountTouchHud();
     });
   }
 

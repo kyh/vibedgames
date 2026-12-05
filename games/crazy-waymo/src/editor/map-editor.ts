@@ -181,7 +181,7 @@ export const startEditor = async (game: GameScene, renderer: THREE.WebGLRenderer
   window.addEventListener(
     "keydown",
     (e) => {
-      if (["enter", "r", "m", "p", "escape", " "].includes(e.key.toLowerCase())) {
+      if (["enter", "r", "p", "escape", " "].includes(e.key.toLowerCase())) {
         e.stopImmediatePropagation();
       }
     },

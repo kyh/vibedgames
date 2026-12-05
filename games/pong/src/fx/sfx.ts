@@ -50,8 +50,7 @@ export const resumeSound = () => {
   audio();
 };
 
-/** Set mute and persist the choice. Runs from the M key or the touch cluster's
- *  button, so creating/resuming the context on unmute satisfies autoplay rules
+/** Set mute and persist the choice. Runs from a speaker button, so creating/resuming the context on unmute satisfies autoplay rules
  *  even when no sound has played yet. */
 export const setMuted = (next: boolean) => {
   muted = next;
