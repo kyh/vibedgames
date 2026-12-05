@@ -1,3 +1,5 @@
+import { connectSound } from "@repo/embed";
+
 const SOUND_KEY = "bonk-derby:sound";
 
 const storageGet = () => {
@@ -139,9 +141,8 @@ export const unlockAudio = () => {
   }
 };
 
-export const setMuted = (next: boolean) => {
+const followMuted = (next: boolean) => {
   muted = next;
-  storageSet(next ? "0" : "1");
 
   if (!next) {
     unlockAudio();
@@ -149,6 +150,16 @@ export const setMuted = (next: boolean) => {
 
   applyMaster();
 };
+
+/** The game's sound toggle: the M key and the pause overlay both go through it. */
+export const sound = connectSound({
+  follow: followMuted,
+  get: () => muted,
+  set: (next) => {
+    followMuted(next);
+    storageSet(next ? "0" : "1");
+  },
+});
 
 export const setAudioPaused = (next: boolean) => {
   paused = next;

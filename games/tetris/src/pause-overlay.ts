@@ -2,7 +2,7 @@ import { controlGroups, createPauseShell, PAUSE_OVERLAY_Z, sealPointerEvents } f
 import type { ControlGroup } from "@repo/embed";
 
 import { CONTROLS, METHOD_LABEL } from "./controls.ts";
-import { isMuted, setMuted } from "./fx/sfx.ts";
+import { sound } from "./fx/sfx.ts";
 
 const LINE = "rgba(120,134,200,";
 const INK = "rgba(215,220,240,";
@@ -109,7 +109,7 @@ export const { show, hide } = createPauseShell({
   className: "tetris-pause",
   css: CSS,
   fadeMs: 220,
-  mute: { get: isMuted, set: setMuted },
+  mute: sound,
   render: renderContent,
   styleId: "tetris-pause-style",
 });

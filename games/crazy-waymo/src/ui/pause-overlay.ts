@@ -227,7 +227,7 @@ export interface PauseOverlayOptions {
    *  where a run-ending button is safe from a mis-tap. */
   onRestart: () => void;
   /** The touch half of the M key, rendered by the shell. */
-  mute: MuteAccessor;
+  mute: MuteAccessor | undefined;
 }
 
 /** Build CRAZY WAYMO's pause overlay. Same show/hide contract as the stock

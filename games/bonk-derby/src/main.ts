@@ -10,7 +10,7 @@ import "@fontsource/silkscreen/400.css";
 import "@fontsource/silkscreen/700.css";
 import * as THREE from "three";
 
-import { isMuted, setAudioPaused, setMuted, setWorldLevel, unlockAudio } from "./audio/sfx.ts";
+import { setAudioPaused, setWorldLevel, sound, unlockAudio } from "./audio/sfx.ts";
 import { IS_TOUCH, Input } from "./input/input.ts";
 import { joinRoom } from "./net/session.ts";
 import { pauseOverlay } from "./pause-overlay.ts";
@@ -176,7 +176,7 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (event.code === "KeyM") {
-    setMuted(!isMuted());
+    sound?.set(!sound.get());
   } else if (!game.playing) {
     titleKey(event);
   }

@@ -1,15 +1,26 @@
-import { isGamePausedMessage, isGameStartedMessage, requestGamePause } from "@repo/embed/host";
+import {
+  isGamePausedMessage,
+  isGameStartedMessage,
+  isSetSoundMessage,
+  isSoundRequestMessage,
+  requestGamePause,
+  sendGameSound,
+} from "@repo/embed/host";
 import type { MessageData } from "@repo/embed/host";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
+import { setSiteSound, useSiteSound } from "#/lib/site-sound.ts";
 import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
 
 const GameChromeHiddenContext = createContext(false);
 
 /** Whether the wrapper chrome is tucked away because a game is being played. */
 export const useGameChromeHidden = () => useContext(GameChromeHiddenContext);
+
+const gameFrame = () =>
+  document.querySelector<HTMLIFrameElement>("iframe[title='Game']")?.contentWindow ?? null;
 
 const DEFAULT_HIDDEN_AT = { y: 96 };
 
@@ -26,14 +37,16 @@ interface GameChromeProps {
 
 /**
  * Owns the played-game ↔ wrapper handshake: hides the chrome when the embedded
- * game announces it started, and shows a small pause button that asks the game
- * to pause and brings the chrome back.
+ * game announces it started, shows a small pause button that asks the game to
+ * pause and brings the chrome back, and keeps the game on the site's sound
+ * switch (answering its request, following its own toggle, pushing changes).
  */
 export const GameChrome = ({ children }: GameChromeProps) => {
   const pathname = usePathname();
   const game = useGameParam();
   const playing = pathname === "/";
   const [hidden, setHidden] = useState(false);
+  const soundOn = useSiteSound();
 
   const gameOrigins = useMemo(
     () => new Set(featuredGames.map((item) => new URL(gameUrl(item.slug)).origin)),
@@ -67,6 +80,10 @@ export const GameChrome = ({ children }: GameChromeProps) => {
       if (isGamePausedMessage(event.data)) {
         setHidden(false);
       }
+
+      if (isSetSoundMessage(event.data)) {
+        setSiteSound(event.data.enabled);
+      }
     };
 
     if (playing) {
@@ -78,11 +95,37 @@ export const GameChrome = ({ children }: GameChromeProps) => {
     };
   }, [gameOrigins, playing]);
 
-  const pause = useCallback(() => {
-    const frame = document.querySelector<HTMLIFrameElement>("iframe[title='Game']");
+  useEffect(() => {
+    const listening = new AbortController();
 
-    if (frame?.contentWindow) {
-      requestGamePause(frame.contentWindow);
+    const answer = (event: MessageEvent<MessageData>) => {
+      const frame = gameFrame();
+
+      if (frame !== null && event.source === frame && isSoundRequestMessage(event.data)) {
+        sendGameSound(frame, soundOn);
+      }
+    };
+
+    const frame = gameFrame();
+
+    if (playing) {
+      window.addEventListener("message", answer, { signal: listening.signal });
+
+      if (frame !== null) {
+        sendGameSound(frame, soundOn);
+      }
+    }
+
+    return () => {
+      listening.abort();
+    };
+  }, [playing, soundOn]);
+
+  const pause = useCallback(() => {
+    const frame = gameFrame();
+
+    if (frame !== null) {
+      requestGamePause(frame);
     }
 
     setHidden(false);

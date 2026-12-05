@@ -1,5 +1,6 @@
+import { connectSound } from "@repo/embed";
 import { music } from "./music.ts";
-import { isSoundOn, rememberSound } from "./sound-pref.ts";
+import { followSound, isSoundOn, rememberSound } from "./sound-pref.ts";
 
 const SAMPLE_RATE = 44_100;
 const PITCH_JITTER_BASE = 0.94;
@@ -276,12 +277,23 @@ export const setAudioPaused = (paused: boolean) => {
   music.setPaused(paused);
 };
 
-/** M key / touch speaker — one toggle for music + sfx, persisted. Returns the new state. */
-export const toggleSound = () => {
-  const on = !isSoundOn();
-  rememberSound(on);
-  sfx.sync();
-  music.sync();
+const sound = connectSound({
+  follow: (muted) => {
+    followSound(!muted);
+    sfx.sync();
+    music.sync();
+  },
+  get: () => !isSoundOn(),
+  set: (muted) => {
+    rememberSound(!muted);
+    sfx.sync();
+    music.sync();
+  },
+});
 
-  return on;
+/** M key / touch speaker / pause overlay — one toggle for music + sfx. Returns the new state. */
+export const toggleSound = () => {
+  sound?.set(isSoundOn());
+
+  return isSoundOn();
 };

@@ -9,7 +9,7 @@ import { EVADE } from "./entities/evasion.ts";
 export interface ShowdownPauseOverlayOptions {
   /** True while the arena keeps simulating behind the overlay (online play). */
   isLive: () => boolean;
-  mute: MuteAccessor;
+  mute: MuteAccessor | undefined;
 }
 
 const BANNER_ID = "showdown-pause-banner";

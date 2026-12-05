@@ -1,6 +1,6 @@
 import { createPauseOverlay } from "@repo/embed";
 
-import { isMuted, setMuted } from "./audio/sfx.ts";
+import { sound } from "./audio/sfx.ts";
 import { CONTROLS } from "./controls.ts";
 
 export const pauseOverlay = createPauseOverlay({
@@ -35,5 +35,5 @@ export const pauseOverlay = createPauseOverlay({
       title: "Falling",
     },
   ],
-  mute: { get: isMuted, set: setMuted },
+  mute: sound,
 });

@@ -159,14 +159,7 @@ const framePacer = new FramePacer(isCoarsePointer() ? "60hz" : "display");
 framePacer.setHidden(document.hidden);
 
 const pauseOverlay = createPauseOverlay({
-  mute: {
-    get: () => game.muted,
-    set: (next) => {
-      if (next !== game.muted) {
-        game.toggleMute();
-      }
-    },
-  },
+  mute: game.sound,
   onRestart: () => {
     game.restartRun();
   },

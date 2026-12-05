@@ -8,7 +8,7 @@ import {
 import "@fontsource/bangers/400.css";
 import * as THREE from "three";
 
-import { isMuted, playClick, setAudioPaused, setMuted, unlockAudio } from "./audio/sfx.ts";
+import { playClick, setAudioPaused, sound, unlockAudio } from "./audio/sfx.ts";
 import { Game } from "./game.ts";
 import type { GameDiagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
@@ -178,7 +178,7 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (event.code === "KeyM") {
-    setMuted(!isMuted());
+    sound?.set(!sound.get());
   } else if (game !== null && !game.playing) {
     if (event.code === "Enter" || event.code === "Space") {
       event.preventDefault();

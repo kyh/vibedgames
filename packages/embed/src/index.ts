@@ -35,11 +35,12 @@ export {
   isSystemPaused,
   markFirstFrame,
   markGameReady,
-  playablesAudio,
   watchSystemPause,
 } from "./playables.ts";
 
-export type { PlayablesAudio } from "./playables.ts";
+export { connectSound } from "./sound.ts";
+
+export type { GameSound } from "./sound.ts";
 
 export type { ControlHint, HelpSection, PauseOverlay, PauseOverlayOptions } from "./overlay.ts";
 

@@ -1,6 +1,7 @@
 import { choosePlayerSpawn, isPlayerSpawnSafe } from "../world/player-spawn.ts";
 import * as THREE from "three";
-import { notifyGameStarted, watchControlContext } from "@repo/embed";
+import { connectSound, notifyGameStarted, watchControlContext } from "@repo/embed";
+import type { MuteAccessor } from "@repo/embed";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 import { FixedRate } from "@vibedgames/multiplayer";
 import type { MultiplayerClient, PlayerMap } from "@vibedgames/multiplayer";
@@ -358,6 +359,8 @@ const LANDING_RING_AIR = 0.35;
 const LANDING_RING_IMPACT = 9;
 
 export class GameScene {
+  /** The game's sound toggle: M and the pause overlay both go through it. */
+  readonly sound: MuteAccessor | undefined;
   readonly scene = new THREE.Scene();
   private readonly mobileUi = isCoarsePointer();
   readonly rig: ChaseCamera;
@@ -922,6 +925,23 @@ vec3 ocGerstner(vec2 p, float t) {
       this.handleStartPress();
     });
     this.sfx.setMuted(storageGet(SOUND_KEY) !== "1");
+    this.sound = connectSound({
+      follow: (muted) => {
+        this.sfx.setMuted(muted);
+      },
+      get: () => this.sfx.muted,
+      set: (muted) => {
+        this.sfx.setMuted(muted);
+
+        if (!muted) {
+          this.sfx.ui("select");
+        }
+
+        if (!this.trailerMode) {
+          storageSet(SOUND_KEY, muted ? "0" : "1");
+        }
+      },
+    });
   }
 
   get camera() {
@@ -1772,15 +1792,7 @@ vec3 ocGerstner(vec2 p, float t) {
    *  on M must not rewrite the player's saved sound preference for the real
    *  game. */
   toggleMute() {
-    this.sfx.setMuted(!this.sfx.muted);
-
-    if (!this.sfx.muted) {
-      this.sfx.ui("select");
-    }
-
-    if (!this.trailerMode) {
-      storageSet(SOUND_KEY, this.sfx.muted ? "0" : "1");
-    }
+    this.sound?.set(!this.sfx.muted);
   }
 
   private start() {

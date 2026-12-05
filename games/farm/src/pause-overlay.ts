@@ -2,7 +2,7 @@ import { controlGroups, createPauseShell } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 
 import { CONTROLS } from "./controls.ts";
-import { Sound } from "./render/audio.ts";
+import { sound } from "./render/audio.ts";
 
 const METHOD_LABELS = {
   camera: "camera",
@@ -462,12 +462,7 @@ export const pauseOverlay = createPauseShell({
   css: CSS,
   fadeMs: 220,
   modalOpen: () => helpModal !== null,
-  mute: {
-    get: () => Sound.muted,
-    set: (next) => {
-      Sound.setMuted(next);
-    },
-  },
+  mute: sound,
   onHide: closeHelp,
   render: renderSign,
   styleId: STYLE_ID,

@@ -1,6 +1,6 @@
 import { createPauseOverlay } from "@repo/embed";
 
-import { isMuted, setMuted } from "./audio/sfx.ts";
+import { sound } from "./audio/sfx.ts";
 import { CONTROLS } from "./controls.ts";
 import { MATCH_SIZE } from "./shared/constants.ts";
 
@@ -24,5 +24,5 @@ export const pauseOverlay = createPauseOverlay({
       title: "The pink",
     },
   ],
-  mute: { get: isMuted, set: setMuted },
+  mute: sound,
 });

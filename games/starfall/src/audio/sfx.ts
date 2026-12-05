@@ -1,3 +1,4 @@
+import { connectSound } from "@repo/embed";
 import type { BattleBeat } from "../render/battle-beat.ts";
 import { battlePhrase, scoreLeadIn } from "./battle-score.ts";
 import type { MusicMode, MusicScore } from "./battle-score.ts";
@@ -517,9 +518,17 @@ export class Sfx {
     return this.muted;
   }
 
-  /** Flip mute (the M key); returns the new state. */
+  /** Mute or unmute without persisting it: a host owns the sound switch. */
+  followMuted(next: boolean) {
+    this.muted = next;
+    this.syncContext();
+  }
+
+  /** Flip mute (the M key) through {@link sound}; returns the new state. */
   toggleMute() {
-    return this.setMuted(!this.muted);
+    sound?.set(!this.muted);
+
+    return this.muted;
   }
 
   /**
@@ -776,3 +785,14 @@ export class Sfx {
 }
 
 export const sfx = new Sfx();
+
+/** The game's sound toggle: M and the pause overlay both go through it. */
+export const sound = connectSound({
+  follow: (muted) => {
+    sfx.followMuted(muted);
+  },
+  get: () => sfx.muted,
+  set: (muted) => {
+    sfx.setMuted(muted);
+  },
+});

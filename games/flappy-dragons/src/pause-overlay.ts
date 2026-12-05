@@ -169,7 +169,10 @@ const renderCard = (overlay: HTMLElement, controls: ControlsManifest) => {
   overlay.append(clouds, card);
 };
 
-export const createFlappyPauseOverlay = (controls: ControlsManifest, mute: MuteAccessor) =>
+export const createFlappyPauseOverlay = (
+  controls: ControlsManifest,
+  mute: MuteAccessor | undefined,
+) =>
   createPauseShell({
     className: "fdp-root",
     mute,

@@ -1,3 +1,5 @@
+import { connectSound } from "@repo/embed";
+
 const SOUND_KEY = "farm:sound";
 const MAX_VOICES = 32;
 const ROUTINE_LIMIT = 24;
@@ -544,7 +546,7 @@ class SoundEngine {
   }
 
   toggleMute() {
-    this.setMuted(!this.muted);
+    sound?.set(!this.muted);
 
     return this.muted;
   }
@@ -618,3 +620,14 @@ class SoundEngine {
 }
 
 export const Sound = new SoundEngine();
+
+/** The game's sound toggle: M and the pause overlay both go through it. */
+export const sound = connectSound({
+  follow: (muted) => {
+    Sound.muted = muted;
+  },
+  get: () => Sound.muted,
+  set: (muted) => {
+    Sound.setMuted(muted);
+  },
+});

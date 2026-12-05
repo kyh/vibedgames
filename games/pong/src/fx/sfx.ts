@@ -62,10 +62,10 @@ export const setMuted = (next: boolean) => {
   }
 };
 
-/** Follow a platform that owns the sound switch (YouTube Playables), without
- *  persisting it: the platform's setting is the player's choice there. */
-export const followSystemAudio = (enabled: boolean) => {
-  muted = !enabled;
+/** Follow a host that owns the sound switch (the vibedgames site, YouTube
+ *  Playables), without persisting it: the host's setting is the player's choice there. */
+export const followMuted = (next: boolean) => {
+  muted = next;
 
   if (!muted) {
     resumeSound();

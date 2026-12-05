@@ -266,7 +266,7 @@ const renderPanel = (root: HTMLElement) => {
  * shared manifest fresh on every show(), so plugging a pad in mid-run adds
  * its rows on the next pause.
  */
-export const createStarfallPauseOverlay = (mute: MuteAccessor) =>
+export const createStarfallPauseOverlay = (mute: MuteAccessor | undefined) =>
   createPauseShell({
     css: CSS,
     mute,

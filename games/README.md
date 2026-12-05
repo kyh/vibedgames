@@ -36,7 +36,7 @@ the same packages any user's game can install:
 - **`@vibedgames/gamepad`** — touch overlay + physical controllers. Every game
   ships a `src/controls.ts` manifest so the web app can render its controls.
 - **`@repo/embed`** — postMessage bridge used when the game runs inside the web
-  app's player chrome (`game-started`, pause/resume).
+  app's player chrome (`game-started`, pause/resume, the site's sound switch).
 
 Shared query-param conventions, where a game implements them:
 

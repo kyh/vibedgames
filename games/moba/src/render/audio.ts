@@ -1,3 +1,4 @@
+import { connectSound } from "@repo/embed";
 import { ScoreClock } from "./score.ts";
 import { abilityFoley, abilityNotes } from "./ability-sound.ts";
 import type { FoleyKey, SynthTone, SynthNoise } from "./ability-sound.ts";
@@ -237,26 +238,22 @@ export const resumeAudio = () => {
   audio();
 };
 
-export const isMuted = () => muted;
-
-export const setMuted = (next: boolean) => {
-  muted = next;
-  storageSet(SOUND_KEY, muted ? "0" : "1");
-  applyIntent();
-};
-
-export const toggleMute = () => {
-  setMuted(!muted);
-
-  return muted;
-};
-
 /** Session-only mute override: never persists, so the player's saved opt-in
  *  survives. Trailer mode uses this to unmute for its run. */
 export const setMutedTransient = (next: boolean) => {
   muted = next;
   applyIntent();
 };
+
+/** The game's sound toggle: M and the pause overlay both go through it. */
+export const sound = connectSound({
+  follow: setMutedTransient,
+  get: () => muted,
+  set: (next) => {
+    setMutedTransient(next);
+    storageSet(SOUND_KEY, next ? "0" : "1");
+  },
+});
 
 export const setSoundPaused = (next: boolean) => {
   paused = next;

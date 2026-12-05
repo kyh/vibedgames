@@ -1,3 +1,5 @@
+import { connectSound } from "@repo/embed";
+
 const MUTE_KEY = "kapow:muted";
 
 let ctx: AudioContext | null = null;
@@ -16,25 +18,31 @@ const readMuted = () => {
 
 let muted = readMuted();
 
-export const isMuted = () => muted;
-
-export const setMuted = (value: boolean) => {
-  muted = value;
-
-  try {
-    window.localStorage.setItem(MUTE_KEY, value ? "1" : "0");
-  } catch {
-    muted = value;
-  }
-
-  applyLevel();
-};
-
 const applyLevel = () => {
   if (master && ctx) {
     master.gain.setTargetAtTime(muted || paused ? 0 : 0.8, ctx.currentTime, 0.03);
   }
 };
+
+const followMuted = (value: boolean) => {
+  muted = value;
+  applyLevel();
+};
+
+/** The game's sound toggle: the M key and the pause overlay both go through it. */
+export const sound = connectSound({
+  follow: followMuted,
+  get: () => muted,
+  set: (value) => {
+    followMuted(value);
+
+    try {
+      window.localStorage.setItem(MUTE_KEY, value ? "1" : "0");
+    } catch {
+      muted = value;
+    }
+  },
+});
 
 export const setAudioPaused = (value: boolean) => {
   paused = value;
