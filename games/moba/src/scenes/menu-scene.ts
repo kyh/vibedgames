@@ -2,6 +2,7 @@ import { safeAreaInset } from "@vibedgames/gamepad";
 import { PhysicalGamepad } from "@vibedgames/gamepad/phaser";
 import {
   controlGroups,
+  createSoundToggle,
   isOfflineRequested,
   notifyGameStarted,
   watchControlContext,
@@ -14,6 +15,7 @@ import { CONTROLS } from "../controls.ts";
 import { HEROES, SLOT_LABEL } from "../data/heroes.ts";
 import { TEAM_SIZE } from "../data/siege.ts";
 import { chipTexts } from "../pause-overlay.ts";
+import { isMuted, resumeAudio, setMuted } from "../render/audio.ts";
 import { FONT } from "../render/font.ts";
 import { heroSheetTex } from "../render/sprites.ts";
 
@@ -109,7 +111,20 @@ export class MenuScene extends Scene {
     this.cameras.main.setBackgroundColor("#47aba9");
 
     this.scale.on(Scale.Events.RESIZE, this.queueRelayout, this);
+
+    const soundToggle = createSoundToggle(document.body, {
+      className: "mb-sound",
+      mute: {
+        get: isMuted,
+        set: (muted) => {
+          setMuted(muted);
+          resumeAudio();
+        },
+      },
+    });
+
     this.events.once(Scenes.Events.SHUTDOWN, () => {
+      soundToggle.destroy();
       this.scale.off(Scale.Events.RESIZE, this.queueRelayout, this);
       this.relayout?.remove();
       this.relayout = null;

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createTouchControls, notifyGameStarted, watchControlContext } from "@repo/embed";
+import { createSoundToggle, notifyGameStarted, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import type { Dir4 } from "@vibedgames/gamepad";
 import { FixedRate } from "@vibedgames/multiplayer";
@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 
 import { music } from "../audio/music.ts";
 import { sfx, toggleSound, unlockAudio } from "../audio/sfx.ts";
+import { isSoundOn } from "../audio/sound-pref.ts";
 import { restartHint } from "../controls.ts";
 import { IS_TOUCH } from "../input/input-mode.ts";
 import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
@@ -162,21 +163,6 @@ const REAPPEAR_S = 0.24;
 const RESULT_REVEAL_S = 0.16;
 const SYSTEM_KEYS = new Set(["Tab", "Control", "Alt", "Meta", "Escape"]);
 const MAX_FOV = 110;
-
-const TOUCH_CONTROLS_CSS = `
-.vg-touch-controls.pac-touch {
-  top: calc(env(safe-area-inset-top, 0px) + 62px);
-  --vg-touch-bg: rgba(255, 255, 255, 0.78);
-  --vg-touch-bg-active: rgba(245, 185, 66, 0.85);
-  --vg-touch-fg: #6b5e66;
-  --vg-touch-border: 1.5px solid rgba(242, 126, 157, 0.25);
-  --vg-touch-radius: 999px;
-  --vg-touch-glyph-size: 20px;
-}
-.vg-touch-controls.pac-touch button {
-  box-shadow: 0 6px 20px rgba(212, 150, 167, 0.25);
-}
-`;
 
 /** What a sighted player reads off the maze, from the player's cell. */
 export interface MazeNav {
@@ -669,10 +655,16 @@ export class GameScene {
   private readonly resultLeftEl = el("result-left");
 
   constructor() {
-    createTouchControls({
-      className: "pac-touch",
-      css: TOUCH_CONTROLS_CSS,
-      styleId: "pacman-touch-controls-style",
+    createSoundToggle(this.bannerEl, {
+      className: "pm-sound",
+      mute: {
+        get: () => !isSoundOn(),
+        set: (muted) => {
+          if (muted === isSoundOn() && toggleSound()) {
+            unlockAudio();
+          }
+        },
+      },
     });
     this.scene.background = new THREE.Color(COLORS.bg);
     this.scene.fog = new THREE.Fog(COLORS.bg, FOG_NEAR, FOG_FAR);
@@ -1412,16 +1404,6 @@ export class GameScene {
     this.padStickDir = stickDirection4(this.pad.getStick());
   }
 
-  private toggleSound() {
-    const on = toggleSound();
-
-    if (on) {
-      unlockAudio();
-    }
-
-    this.showNotice(on ? "♪ sound on" : "♪ sound off");
-  }
-
   private toggleSelfie() {
     if (this.paused) {
       return;
@@ -1445,12 +1427,6 @@ export class GameScene {
 
     if (e.key === "Shift") {
       this.shiftHeld = true;
-
-      return;
-    }
-
-    if (e.code === "KeyM") {
-      this.toggleSound();
 
       return;
     }
@@ -1993,6 +1969,7 @@ export class GameScene {
     }
 
     this.bannerEl.style.opacity = title === "" ? "0" : "1";
+    this.bannerEl.classList.toggle("shown", title !== "");
     const result = this.phase === "win" || this.phase === "gameover";
     this.bannerEl.classList.toggle("has-result", result);
     this.resultEl.hidden = !result;

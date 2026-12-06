@@ -7,7 +7,6 @@ export const CONTROLS: ControlsManifest = [
   { action: "steer", input: "← →", method: "keys" },
   { action: "boost", input: "SHIFT", method: "keys" },
   { action: "map", input: "TAB", method: "keys" },
-  { action: "mute", input: "M", method: "keys" },
   { action: "go", input: "HOLD", method: "touch" },
   { action: "steer", input: "DRAG", method: "touch" },
   { action: "stop · reverse", input: "BRAKE", method: "touch" },
@@ -28,21 +27,16 @@ export const METHOD_TAG = {
   touch: "TOUCH",
 } satisfies Record<ControlMethod, string>;
 
-/** Landing-banner keycap rows: just the verbs (no mute), grouped per visible
+/** Landing-banner keycap rows: the verbs, grouped per visible
  *  input method under the pause overlay's KEYS/TOUCH/PAD tags. */
 export const bannerControls = () => {
   const groups: { tag: string; hints: { keys: string[]; label: string }[] }[] = [];
 
   for (const group of controlGroups(CONTROLS)) {
-    const hints: { keys: string[]; label: string }[] = [];
-
-    for (const entry of group.entries) {
-      if (entry.action === "mute") {
-        continue;
-      }
-
-      hints.push({ keys: entry.input.split(" / "), label: entry.action });
-    }
+    const hints = group.entries.map((entry) => ({
+      keys: entry.input.split(" / "),
+      label: entry.action,
+    }));
 
     if (hints.length > 0) {
       groups.push({ hints, tag: METHOD_TAG[group.method] });

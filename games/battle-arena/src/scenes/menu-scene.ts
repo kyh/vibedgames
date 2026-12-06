@@ -1,4 +1,5 @@
-import { isOfflineRequested, watchControlContext } from "@repo/embed";
+import { createSoundToggle, isOfflineRequested, watchControlContext } from "@repo/embed";
+import type { MuteAccessor } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { readPreference, savePreference } from "../data/preferences.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
@@ -36,6 +37,8 @@ export interface MenuOpts {
   initial: string;
   onSelect: (id: string) => void;
   onStart: (opts: SceneOpts) => void;
+  /** The game's sound switch, for the menu's speaker button. */
+  sound: MuteAccessor;
 }
 
 type NavDirection = "left" | "right" | "up" | "down";
@@ -176,6 +179,7 @@ export class Menu {
     document.body.append(this.el);
     injectStyle();
     this.build();
+    createSoundToggle(this.el, { mute: opts.sound });
     this.unwatchControls = watchControlContext(() => {
       this.renderHelp();
     });

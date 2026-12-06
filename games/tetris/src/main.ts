@@ -1,4 +1,11 @@
-import { isPausable, pauseGame, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import {
+  createSoundToggle,
+  isPausable,
+  pauseGame,
+  probeWebGL,
+  setPauseHandlers,
+  showWebGLVeil,
+} from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -7,7 +14,7 @@ import {
 } from "@vibedgames/playtest";
 import * as THREE from "three";
 
-import { setSoundPaused } from "./fx/sfx.ts";
+import { isMuted, setMuted, setSoundPaused } from "./fx/sfx.ts";
 import { PoseCamera } from "./input/camera.ts";
 import { PoseControls } from "./input/pose-control.ts";
 import { isCoarsePointer } from "./input/touch.ts";
@@ -16,6 +23,12 @@ import { playtestManifest } from "./playtest.ts";
 import type { PlaytestDiagnostics } from "./playtest.ts";
 import { GameScene } from "./scenes/game-scene.ts";
 import { MAX_DT } from "./shared/constants.ts";
+
+const runActions = document.querySelector<HTMLElement>("#run-actions");
+
+if (runActions) {
+  createSoundToggle(runActions, { className: "tt-sound", mute: { get: isMuted, set: setMuted } });
+}
 
 const container = document.querySelector("#game");
 

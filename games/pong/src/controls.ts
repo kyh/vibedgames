@@ -1,13 +1,9 @@
-import { isPlayables } from "@repo/embed";
 import type { ControlsManifest } from "@repo/embed";
 
 import { handCameraState } from "./input/camera.ts";
 
-const MUTE_KEY = "M";
-
 export const CONTROLS: ControlsManifest = [
   { action: "serve · power shot · rematch", input: "SPACE", method: "keys" },
-  { action: "mute", input: MUTE_KEY, method: "keys" },
   { action: "steer the paddle", input: "MOUSE", method: "mouse" },
   { action: "serve · power shot · rematch", input: "CLICK", method: "mouse" },
   { action: "steer the paddle", input: "FINGER", method: "touch" },
@@ -18,13 +14,9 @@ export const CONTROLS: ControlsManifest = [
   { action: "serve · power shot · rematch", input: "A", method: "controller" },
 ];
 
-/** What this session can actually use: no hand cam until it is live, and no
- *  mute key where the platform owns sound (YouTube Playables). */
+/** What this session can actually use: no hand cam until it is live. */
 export const visibleControls = () => {
   const camera = handCameraState() === "live";
-  const mute = !isPlayables();
 
-  return CONTROLS.filter(
-    (entry) => (camera || entry.method !== "camera") && (mute || entry.input !== MUTE_KEY),
-  );
+  return CONTROLS.filter((entry) => camera || entry.method !== "camera");
 };

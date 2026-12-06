@@ -1,12 +1,11 @@
 import type Phaser from "phaser";
 import { Display, Scene, Scenes } from "phaser";
-import { watchControlContext } from "@repo/embed";
+import { createSoundToggle, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { clearSave, loadSave } from "../systems/save.ts";
 import { Sound } from "../render/audio.ts";
 import { buildControlsCard } from "../render/controls-card.ts";
 import type { ControlsCard } from "../render/controls-card.ts";
-import { mountTouchControls } from "../touch-controls.ts";
 import { seasonName, seasonOfDay } from "../data/calendar.ts";
 
 const FARMER_VISIBLE_HEIGHT = 16;
@@ -34,7 +33,6 @@ export class TitleScene extends Scene {
 
   create() {
     document.querySelector("#veil")?.classList.add("hidden");
-    mountTouchControls();
     const { width, height } = this.scale;
 
     const bg = this.add.graphics();
@@ -180,7 +178,20 @@ export class TitleScene extends Scene {
     };
 
     this.scale.on("resize", this.onResize);
+
+    const soundToggle = createSoundToggle(document.body, {
+      className: "farm-sound",
+      mute: {
+        get: () => Sound.muted,
+        set: (muted) => {
+          Sound.setMuted(muted);
+        },
+      },
+    });
+
     this.events.once(Scenes.Events.SHUTDOWN, () => {
+      soundToggle.destroy();
+
       if (this.onResize) {
         this.scale.off("resize", this.onResize);
       }

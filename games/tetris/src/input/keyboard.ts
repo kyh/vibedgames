@@ -12,7 +12,6 @@ export interface KeyboardHandlers {
   pause: () => void;
   start: () => void;
   recenter: () => void;
-  muteToggle: () => void;
 }
 
 const ONE_SHOT = new Map<string, (h: KeyboardHandlers) => void>([
@@ -44,12 +43,6 @@ const ONE_SHOT = new Map<string, (h: KeyboardHandlers) => void>([
     "f",
     (h) => {
       h.power();
-    },
-  ],
-  [
-    "m",
-    (h) => {
-      h.muteToggle();
     },
   ],
   [

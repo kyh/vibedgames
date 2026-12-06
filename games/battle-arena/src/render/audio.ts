@@ -42,7 +42,7 @@ const VOICE_CAP = 28;
 
 const jit = () => 0.92 + Math.random() * 0.16;
 
-const readMuted = () => {
+export const readMuted = () => {
   try {
     return localStorage.getItem("ba-muted") !== "0";
   } catch {
@@ -50,7 +50,7 @@ const readMuted = () => {
   }
 };
 
-const persistMuted = (on: boolean) => {
+export const persistMuted = (on: boolean) => {
   try {
     localStorage.setItem("ba-muted", on ? "1" : "0");
 

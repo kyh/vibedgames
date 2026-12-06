@@ -59,7 +59,7 @@ pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed repl
 | Shift (DODGE button, pad B / LB)              | evade in your movement or aim direction |
 | T                                             | cycle time of day (noon → dusk → night) |
 | Escape (pause button, pad START)              | pause                                   |
-| M                                             | mute (also on the pause overlay)        |
+| 🔊 button (title screen, pause)               | mute                                    |
 | ⚙ (main menu)                                 | settings: quality, bots, time, effects  |
 
 Evading briefly avoids weapon damage, with a 2.4-second cooldown. Poison gas still hurts.
