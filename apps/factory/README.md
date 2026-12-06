@@ -297,7 +297,7 @@ dependencies, so npm installs only the one for the machine it runs on.
   `bin/vg-factory` and the agent markdown beside it. The platforms are
   `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` (static musl, so any
   distro) and `win32-x64` (`scripts/platforms.ts`). scriptc links every target
-  from one machine with [zig](https://ziglang.org), so it needs zig on PATH;
+  from one machine with [zig](https://ziglang.org) 0.15, so it needs zig on PATH;
   `--host` builds the current machine's own with its own linker instead. The
   compiler and its runtime packs install once into `.cache/`, outside the
   workspace's dependencies.
@@ -321,17 +321,14 @@ development.)
 
 ### Publishing
 
-`.github/workflows/factory-native.yml` cross-compiles every platform on one
-Linux runner: on a pull request that touches the factory it proves they all
-build, and dispatched with a release tag it attaches each platform's tarball to
-that GitHub release. To publish a version:
+Every package builds on the publisher's machine; `.github/workflows/factory-native.yml`
+cross-compiles every platform the same way on a pull request that touches the
+factory, so a release meets no surprise. To publish a version:
 
-1. Bump `version` in `package.json`, push, and create the GitHub release
-   (`factory@<version>`).
-2. `gh workflow run factory-native.yml -f release_tag=factory@<version>`.
-3. `gh release download factory@<version> -p '*.tgz' -D /tmp/factory-native`,
-   then `npm publish` each tarball: the platform packages go first, since
-   `@vibedgames/factory` names them.
+1. Bump `version` in `package.json` (the platform packages take it at build).
+2. `pnpm build:native` (needs `zig version` to answer: zig 0.15, `brew install zig`).
+3. `npm publish` each `dist/native/factory-*/`: the platform packages go first,
+   since `@vibedgames/factory` names them.
 4. `pnpm build:npm && npm publish dist/npm/factory`.
 
 ## Run
