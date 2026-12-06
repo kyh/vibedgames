@@ -423,12 +423,6 @@ importers:
 
   apps/factory:
     dependencies:
-      citty:
-        specifier: ^0.2.2
-        version: 0.2.2
-      consola:
-        specifier: ^3.4.2
-        version: 3.4.2
       tui:
         specifier: ^0.2.0
         version: 0.2.0

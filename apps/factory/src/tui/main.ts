@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import path from "node:path";
+import { path } from "../node-path.ts";
 
 import { runApp } from "tui";
 

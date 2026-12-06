@@ -1,0 +1,105 @@
+name: Factory native
+
+# Cross-compiles the factory for every platform it ships on one Linux runner (scriptc links the
+# other targets with zig), so no macOS or Windows runner is ever billed. On a pull request it
+# proves every target still builds; dispatched with a release tag, it attaches each platform's
+# npm tarball to that GitHub release for the publish (apps/factory/README.md, Publishing). Only
+# the dispatched job may write, to that release.
+on:
+  pull_request:
+    paths:
+      - apps/factory/**
+      - pnpm-lock.yaml
+      - .github/workflows/factory-native.yml
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: GitHub release to attach the platform tarballs to
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      ZIG_VERSION: 0.15.1
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/setup@v2.1.0
+        with:
+          cache: true
+
+      - name: Zig
+        run: |
+          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
+
+      - name: Build every platform
+        run: pnpm -F @repo/factory build:native
+
+      - name: Smoke the Linux build
+        working-directory: apps/factory
+        run: |
+          bin=dist/native/factory-linux-x64/bin/vg-factory
+          file dist/native/*/bin/*
+          "$bin" --help
+          if "$bin" status no-such-game; then exit 1; fi
+
+      - name: Pack
+        working-directory: apps/factory/dist/native
+        run: for dir in */; do (cd "$dir" && npm pack --pack-destination ..); done
+
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      ZIG_VERSION: 0.15.1
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/setup@v2.1.0
+        with:
+          cache: true
+
+      - name: Zig
+        run: |
+          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
+
+      - name: Build every platform
+        run: pnpm -F @repo/factory build:native
+
+      - name: Smoke the Linux build
+        working-directory: apps/factory
+        run: |
+          bin=dist/native/factory-linux-x64/bin/vg-factory
+          file dist/native/*/bin/*
+          "$bin" --help
+          if "$bin" status no-such-game; then exit 1; fi
+
+      - name: Pack
+        working-directory: apps/factory/dist/native
+        run: for dir in */; do (cd "$dir" && npm pack --pack-destination ..); done
+
+      - name: Attach to the release
+        working-directory: apps/factory/dist/native
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" ./*.tgz --clobber --repo "$GITHUB_REPOSITORY"

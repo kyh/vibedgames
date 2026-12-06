@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import path from "node:path";
+import { path } from "./node-path.ts";
 
 import { z } from "zod";
 

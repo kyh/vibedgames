@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { closeSync, existsSync, openSync, readSync, statSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { path } from "./node-path.ts";
 
-import { defineCommand, runMain } from "citty";
-import { consola } from "consola";
+import { defineCommand, runMain } from "./cli.ts";
+import { log } from "./log.ts";
 
 import type { RoleName } from "./agents.ts";
 
@@ -63,7 +63,7 @@ const resolveContext = (raw: string | undefined) => {
       return { context: value };
     }
 
-    consola.error(
+    log.error(
       `Could not access --context path ${p}: ${error instanceof Error ? error.message : String(error)}`,
     );
     process.exit(1);
@@ -80,7 +80,7 @@ const resolveContext = (raw: string | undefined) => {
     try {
       return { context: readBounded(p, MAX_CONTEXT_BYTES) };
     } catch (error) {
-      consola.error(
+      log.error(
         `Could not read --context file ${p}: ${error instanceof Error ? error.message : String(error)}`,
       );
       process.exit(1);
@@ -111,7 +111,7 @@ const parseCodexRoles = (raw: string) => {
     const match = ROLE_NAMES.find((r) => r === name);
 
     if (!match) {
-      consola.error(`Unknown role in --codex-roles: "${name}". Use ${ROLE_NAMES.join(", ")}.`);
+      log.error(`Unknown role in --codex-roles: "${name}". Use ${ROLE_NAMES.join(", ")}.`);
       process.exit(1);
     }
 
@@ -125,7 +125,7 @@ const requireSlug = (raw: string) => {
   const slug = normalizeSlug(raw);
 
   if (slug === null || slug === "") {
-    consola.error(
+    log.error(
       `Invalid slug: ${raw}\n  Use lowercase letters, digits, and hyphens (e.g. "asteroid-belt").`,
     );
     process.exit(1);
@@ -155,7 +155,6 @@ const toInt = (v: string | undefined, fallback: number, min = 0) => {
 const startCommand = defineCommand({
   args: {
     "auto-deploy": {
-      default: false,
       description:
         "Deploy automatically without per-release approval. Default is OFF: nothing goes live until you approve (pnpm approve-game <slug> or the A key).",
       type: "boolean",
@@ -187,7 +186,6 @@ const startCommand = defineCommand({
       type: "string",
     },
     guarded: {
-      default: false,
       description:
         "Do NOT pass --dangerously-skip-permissions. Agents will block waiting for approval — breaks unattended autonomy. For debugging only.",
       type: "boolean",
@@ -220,7 +218,6 @@ const startCommand = defineCommand({
       type: "string",
     },
     "no-tui": {
-      default: false,
       description:
         "Disable the interactive dashboard and stream plain logs instead (automatic when stdout isn't a TTY).",
       type: "boolean",
@@ -235,7 +232,6 @@ const startCommand = defineCommand({
       type: "string",
     },
     "skip-ship": {
-      default: false,
       description: "Skip the deploy phase entirely — never even prepare a release.",
       type: "boolean",
     },
@@ -251,65 +247,71 @@ const startCommand = defineCommand({
       "Start (or resume) the autonomous agent for a game. In a terminal this opens the interactive dashboard — run it with no slug to configure a new game on the setup screen. Deploys are gated on approval unless --auto-deploy is set.",
     name: "start",
   },
-  run: async ({ args }) => {
-    const { context, contextDir } = resolveContext(args.context);
+  run: async (args) => {
+    const { context, contextDir } = resolveContext(args.option("context"));
 
-    if (!isRunner(args.runner)) {
-      consola.error(`Unknown --runner "${args.runner}". Use ${RUNNERS.join(" or ")}.`);
+    const runner = args.option("runner");
+
+    if (!isRunner(runner)) {
+      log.error(`Unknown --runner "${runner}". Use ${RUNNERS.join(" or ")}.`);
       process.exit(1);
     }
 
-    const { runner } = args;
-    const codexRoles = parseCodexRoles(args["codex-roles"]);
+    const codexRoles = parseCodexRoles(args.option("codex-roles"));
 
     const knobs = {
-      autoDeploy: args["auto-deploy"],
-      checkpointWaitMs: toInt(args["checkpoint-wait"], 120) * 1000,
-      codexModel: args["codex-model"].trim() || defaultModelFor("codex"),
+      autoDeploy: args.flag("auto-deploy"),
+      checkpointWaitMs: toInt(args.option("checkpoint-wait"), 120) * 1000,
+      codexModel: args.option("codex-model").trim() || defaultModelFor("codex"),
       codexRoles,
       context,
       contextDir,
-      idea: args.idea.trim(),
-      idleTimeoutMs: toInt(args["idle-timeout"], DEFAULT_IDLE_MINUTES) * 60_000,
-      interval: toInt(args.interval, 0),
-      maxCycles: toInt(args["max-cycles"], 0),
-      maxSessionMs: toInt(args["session-timeout"], DEFAULT_SESSION_MINUTES) * 60_000,
-      maxTurns: toInt(args["max-turns"], DEFAULT_MAX_TURNS, 1),
-      model: args.model.trim() || defaultModelFor(runner),
-      noShip: args["skip-ship"],
+      idea: args.option("idea").trim(),
+      idleTimeoutMs: toInt(args.option("idle-timeout"), DEFAULT_IDLE_MINUTES) * 60_000,
+      interval: toInt(args.option("interval"), 0),
+      maxCycles: toInt(args.option("max-cycles"), 0),
+      maxSessionMs: toInt(args.option("session-timeout"), DEFAULT_SESSION_MINUTES) * 60_000,
+      maxTurns: toInt(args.option("max-turns"), DEFAULT_MAX_TURNS, 1),
+      model: args.option("model").trim() || defaultModelFor(runner),
+      noShip: args.flag("skip-ship"),
       runner,
-      skipPermissions: !args.guarded,
+      skipPermissions: !args.flag("guarded"),
     };
 
-    const interactive = !args["no-tui"] && process.stdout.isTTY && process.stdin.isTTY;
-    const explicit = isGiven(args.slug) ? requireSlug(args.slug) : undefined;
+    const interactive = !args.flag("no-tui") && process.stdout.isTTY && process.stdin.isTTY;
+    const given = args.positional("slug");
+    const explicit = isGiven(given) ? requireSlug(given) : undefined;
 
     if (interactive) {
-      runTui({ ...knobs, dir: args.dir, slug: explicit });
+      runTui({ ...knobs, dir: args.option("dir"), slug: explicit });
 
       return;
     }
 
-    let slug = deriveSlug({ dir: args.dir, idea: knobs.idea || undefined, slug: explicit });
+    let slug = deriveSlug({
+      dir: args.option("dir"),
+      idea: knobs.idea || undefined,
+      slug: explicit,
+    });
 
     if (slug === null || slug === "") {
-      consola.error(
+      log.error(
         'Nothing identifies the game: pass a slug, --dir <folder>, or --idea "your one-line idea".',
       );
       process.exit(1);
     }
 
-    if (!isGiven(explicit) && !isGiven(args.dir)) {
+    if (!isGiven(explicit) && !isGiven(args.option("dir"))) {
       slug = availableSlug(slug);
     }
 
-    const workspace = resolveWorkspace(slug, args.dir);
+    const workspace = resolveWorkspace(slug, args.option("dir"));
     const bb = blackboard(workspace);
     const fresh = !existsSync(bb.state);
 
     if (fresh && !knobs.idea && !isGiven(context) && !hasExistingProject(workspace)) {
-      const contextAttempted = Boolean((args.context ?? "").trim());
-      consola.error(
+      const contextAttempted = Boolean(args.option("context").trim());
+      log.error(
         contextAttempted
           ? "The --context you provided is empty (blank text or an empty file). Provide non-empty context, pass --idea, or point --dir at an existing project."
           : 'Nothing to build from. Pass --idea "your one-line idea", add --context, or point --dir at an existing project.',
@@ -334,17 +336,17 @@ const stopCommand = defineCommand({
     description: "Signal a running agent to stop after its current step (writes a STOP sentinel).",
     name: "stop",
   },
-  run: ({ args }) => {
-    const slug = requireSlug(args.slug);
-    const bb = blackboard(resolveWorkspace(slug, args.dir));
+  run: (args) => {
+    const slug = requireSlug(args.positional("slug"));
+    const bb = blackboard(resolveWorkspace(slug, args.option("dir")));
 
     if (!existsSync(bb.dir)) {
-      consola.error(`No agent workspace found for "${slug}".`);
+      log.error(`No agent workspace found for "${slug}".`);
       process.exit(1);
     }
 
     writeFileSync(bb.stop, `stop requested ${new Date().toISOString()}\n`);
-    consola.success(
+    log.success(
       `Stop signalled for "${slug}". It will halt after the current specialist finishes.`,
     );
   },
@@ -353,31 +355,31 @@ const stopCommand = defineCommand({
 const statusCommand = defineCommand({
   args: {
     dir: { description: "Game directory (if you set --dir on start).", type: "string" },
-    json: { default: false, description: "Machine-readable output.", type: "boolean" },
+    json: { description: "Machine-readable output.", type: "boolean" },
     slug: { description: "Game slug.", required: true, type: "positional" },
   },
   meta: {
     description: "Show the current state of a game's agent.",
     name: "status",
   },
-  run: ({ args }) => {
-    const slug = requireSlug(args.slug);
-    const bb = blackboard(resolveWorkspace(slug, args.dir));
+  run: (args) => {
+    const slug = requireSlug(args.positional("slug"));
+    const bb = blackboard(resolveWorkspace(slug, args.option("dir")));
 
     if (!existsSync(bb.state)) {
-      consola.error(`No agent state found for "${slug}".`);
+      log.error(`No agent state found for "${slug}".`);
       process.exit(1);
     }
 
     const state = loadState(bb);
 
-    if (args.json) {
-      consola.log(JSON.stringify(state, null, 2));
+    if (args.flag("json")) {
+      log.log(JSON.stringify(state, null, 2));
 
       return;
     }
 
-    consola.box(
+    log.box(
       [
         `Game:       ${state.slug}`,
         `Idea:       ${state.idea}`,
@@ -407,24 +409,24 @@ const approveCommand = defineCommand({
       "Approve the current build for ONE deployment. A running agent publishes it at its next ship step (or immediately if it's waiting); the next release needs fresh approval.",
     name: "approve",
   },
-  run: ({ args }) => {
-    const slug = requireSlug(args.slug);
-    const bb = blackboard(resolveWorkspace(slug, args.dir));
+  run: (args) => {
+    const slug = requireSlug(args.positional("slug"));
+    const bb = blackboard(resolveWorkspace(slug, args.option("dir")));
 
     if (!existsSync(bb.dir)) {
-      consola.error(`No agent workspace found for "${slug}".`);
+      log.error(`No agent workspace found for "${slug}".`);
       process.exit(1);
     }
 
     requestApproval(bb);
-    consola.success(
+    log.success(
       `Approved "${slug}" for one deployment. A running agent publishes the current build shortly (after the in-flight step finishes); the next release needs fresh approval.`,
     );
   },
 });
 
-const main = defineCommand({
-  default: "start",
+await runMain({
+  fallback: "start",
   meta: {
     description:
       "vibedgames factory — one autonomous agent per game: it builds a browser game end-to-end and evolves it like a studio (a durable, checkpointed loop of clean-context subagents). Deploys require approval.",
@@ -437,5 +439,3 @@ const main = defineCommand({
     stop: stopCommand,
   },
 });
-
-await runMain(main);

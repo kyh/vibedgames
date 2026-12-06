@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import path from "node:path";
+import { path } from "./node-path.ts";
 
 import { claudeBin, codexBin, findRepoRoot } from "./config.ts";
 import type { Reporter } from "./reporter.ts";

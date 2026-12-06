@@ -3,12 +3,13 @@ import path from "node:path";
 
 import { z } from "zod";
 
+import { PLATFORMS } from "./platforms.ts";
+
 const packageRoot = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(packageRoot, "dist", "npm", "factory");
 
 const ownManifest = z.object({
   dependencies: z.record(z.string(), z.string()),
-  engines: z.record(z.string(), z.string()).optional(),
   version: z.string(),
 });
 
@@ -39,8 +40,17 @@ await rm(outDir, { force: true, recursive: true });
 await mkdir(path.join(outDir, "bin"), { recursive: true });
 
 await copyFile(
-  path.join(packageRoot, "dist", "index.js"),
+  path.join(packageRoot, "dist", "launcher.js"),
   path.join(outDir, "bin", "vg-factory.js"),
+);
+
+await copyFile(
+  path.join(packageRoot, "dist", "index.js"),
+  path.join(outDir, "bin", "vg-factory-node.js"),
+);
+
+const optionalDependencies = Object.fromEntries(
+  Object.keys(PLATFORMS).map((platform) => [`@vibedgames/factory-${platform}`, manifest.version]),
 );
 
 await cp(path.join(packageRoot, "agents"), path.join(outDir, "agents"), { recursive: true });
@@ -52,9 +62,10 @@ await writeFile(
       bin: { "vg-factory": "bin/vg-factory.js" },
       dependencies,
       description: "vibedgames factory — an autonomous agent that builds and runs browser games",
-      engines: manifest.engines,
+      engines: { node: ">=20.11" },
       files: ["bin", "agents"],
       name: "@vibedgames/factory",
+      optionalDependencies,
       publishConfig: { access: "public" },
       type: "module",
       version: manifest.version,

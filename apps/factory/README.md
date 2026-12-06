@@ -256,7 +256,7 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
 
 ## Prerequisites
 
-1. **Node ≥ 22** — the scripts run an esbuild bundle of the TypeScript/TSX sources.
+1. **Node ≥ 24** — the scripts run the TypeScript sources directly. (An installed factory runs its native build, so it needs no particular Node.)
 2. **A coding-agent CLI** logged in on your machine. The default runner is
    **Claude Code** (`claude` on `PATH`, or `CLAUDE_BIN`; shells out to
    `claude -p` per phase). Pass `--runner codex` to drive the **Codex CLI**
@@ -287,18 +287,52 @@ The factory detects whether it's running inside the vibedgames monorepo:
 
 ### Building the publishable CLI
 
-`pnpm build:npm` stages the publish-ready `@vibedgames/factory` package in
-`dist/npm/factory/`: the esbuild bundle `pnpm build` writes to `dist/index.js`, copied in as `bin/vg-factory.js`,
-plus the agent markdown it reads at startup. It is plain JavaScript, so one
-package runs on every platform with Node ≥ 24; its dependencies (tui, citty,
-consola, zod) install with it.
+The factory publishes as six npm packages: one native executable per platform,
+and `@vibedgames/factory`, which depends on all of them as optional
+dependencies, so npm installs only the one for the machine it runs on.
+
+- `pnpm build:native [platform…]` compiles `src/index.ts` with
+  [scriptc](https://scriptc.dev) into `dist/native/factory-<platform>/`, a
+  ready-to-publish `@vibedgames/factory-<platform>` package holding
+  `bin/vg-factory` and the agent markdown beside it. The platforms are
+  `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` (static musl, so any
+  distro) and `win32-x64` (`scripts/platforms.ts`). scriptc links every target
+  from one machine with [zig](https://ziglang.org), so it needs zig on PATH;
+  `--host` builds the current machine's own with its own linker instead. The
+  compiler and its runtime packs install once into `.cache/`, outside the
+  workspace's dependencies.
+- `pnpm build:npm` stages `@vibedgames/factory` in `dist/npm/factory/`: its
+  bin, `bin/vg-factory.js`, runs this platform's native build, and falls back
+  to the JavaScript build beside it (`bin/vg-factory-node.js`, Node ≥ 24) where
+  none is installed.
+
+A native build needs no Node, so the factory runs on whatever Node `vg` runs
+on, starts in milliseconds and uses a few MB. What scriptc cannot compile is
+kept out of the source: no default imports (`src/node-path.ts` holds the one
+for `node:path`), no `Intl` (only two of the five targets carry ICU), and no
+dependency that runs in a Node island (citty and consola did, so `src/cli.ts`
+and `src/log.ts` replace them).
 
 The factory ships as an **optional plugin of the vg CLI**: `vg factory …`
 installs `@vibedgames/factory` globally on first use, then runs its bin with
 Node, args passed through — vg itself carries none of the factory.
 (`VG_FACTORY_BIN`, the path to a `vg-factory.js`, overrides resolution for
-development.) Still to do before a real publish: bump the version and wire the
-package into the release flow.
+development.)
+
+### Publishing
+
+`.github/workflows/factory-native.yml` cross-compiles every platform on one
+Linux runner: on a pull request that touches the factory it proves they all
+build, and dispatched with a release tag it attaches each platform's tarball to
+that GitHub release. To publish a version:
+
+1. Bump `version` in `package.json`, push, and create the GitHub release
+   (`factory@<version>`).
+2. `gh workflow run factory-native.yml -f release_tag=factory@<version>`.
+3. `gh release download factory@<version> -p '*.tgz' -D /tmp/factory-native`,
+   then `npm publish` each tarball: the platform packages go first, since
+   `@vibedgames/factory` names them.
+4. `pnpm build:npm && npm publish dist/npm/factory`.
 
 ## Run
 
