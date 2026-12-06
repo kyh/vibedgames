@@ -16,6 +16,8 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 
 > **These recipes are the fast path** — 4-frame 2×2 image sheets, great for a quick playable or near-static pose. For polished animation (attack arcs, walk/run cycles, hurt, death) use the `animated-spritesheets` skill: it generates one labeled pose-board image per action, slices it, and packs an engine-loadable `spritesheet.png` + manifest in one command, holding the character's identity consistent across the whole animation.
 
+**Art direction lives in `pixel-look`**: internal resolution, one palette shared by every asset, value planes, the key direction to write into every prompt. Decide it there before the first generation, so these recipes all produce one picture.
+
 **Craft rule (all paths): no baked shadows in the sprite.** Prompt against cast/contact/ground shadows, base ellipses, and floor lines — the engine adds shadows at render time, and a baked-in shadow fights the engine's.
 
 **Ship pixel art as PNG or lossless WebP, never lossy.** Lossy WebP makes flat-colour sheets 51–85% bigger than the PNG and smears the pixel grid.

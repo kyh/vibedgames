@@ -6,7 +6,8 @@ description: "Art-direct a 3D browser game's image: turn a reference into pass/f
 # The look
 
 This is art direction for a three.js (or any 3D) game: what the frame should
-look like and how to tell whether it does. The `threejs` skill owns the API
+look like and how to tell whether it does. A 2D or pixel-art game uses
+`pixel-look` instead. The `threejs` skill owns the API
 (materials, post, shadows, z-fighting fixes); this skill owns the decisions.
 Lighting specifics: [references/lighting.md](references/lighting.md). The bar
 and the critic loop that judge it: `game-playbook` →
