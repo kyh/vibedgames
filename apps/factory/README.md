@@ -297,7 +297,7 @@ dependencies, so npm installs only the one for the machine it runs on.
   `bin/vg-factory` and the agent markdown beside it. The platforms are
   `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` (static musl, so any
   distro) and `win32-x64` (`scripts/platforms.ts`). scriptc links every target
-  from one machine with [zig](https://ziglang.org) 0.15, so it needs zig on PATH;
+  from one machine with [zig](https://ziglang.org) 0.14, so it needs zig on PATH;
   `--host` builds the current machine's own with its own linker instead. The
   compiler and its runtime packs install once into `.cache/`, outside the
   workspace's dependencies.
@@ -326,7 +326,7 @@ cross-compiles every platform the same way on a pull request that touches the
 factory, so a release meets no surprise. To publish a version:
 
 1. Bump `version` in `package.json` (the platform packages take it at build).
-2. `pnpm build:native` (needs `zig version` to answer: zig 0.15, `brew install zig`).
+2. `pnpm build:native` (needs `zig version` to answer: zig 0.14, `brew install zig@0.14`: 0.15 links its own `strcmp` over musl, which scriptc's runtime also defines).
 3. `npm publish` each `dist/native/factory-*/`: the platform packages go first,
    since `@vibedgames/factory` names them.
 4. `pnpm build:npm && npm publish dist/npm/factory`.

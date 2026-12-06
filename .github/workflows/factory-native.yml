@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TURBO_TELEMETRY_DISABLED: 1
-      ZIG_VERSION: 0.15.1
+      ZIG_VERSION: 0.14.1
     steps:
       - uses: actions/checkout@v6.1.0
         with:
