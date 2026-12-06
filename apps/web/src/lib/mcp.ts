@@ -16,6 +16,7 @@ import { jsonError } from "#/lib/json-error.ts";
 import { refuseUnknownArguments } from "#/lib/mcp-arguments.ts";
 import type { McpApps } from "#/lib/mcp-gallery.ts";
 import { registerApps } from "#/lib/mcp-gallery.ts";
+import { guideErrors } from "#/lib/mcp-guidance.ts";
 import { registerSkills } from "#/lib/mcp-skills.ts";
 import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "#/lib/mcp-tasks.ts";
 import type { McpContext, Skill } from "#/lib/mcp-tools.ts";
@@ -151,7 +152,7 @@ const securitySchemes = (name: string) => {
 };
 
 const registrar = new McpRegistrar(tools, {
-  clientInterceptors: [onError(reportFaults), refuseUnknownArguments],
+  clientInterceptors: [guideErrors, onError(reportFaults), refuseUnknownArguments],
   converters,
   plugins: [new SmartCoercionHandlerPlugin({ converters })],
 });
