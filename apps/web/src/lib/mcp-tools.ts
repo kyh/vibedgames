@@ -1,6 +1,8 @@
 import type { ORPCContext } from "@repo/service/orpc";
 import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
+import { DEPLOY_DESCRIPTION, deployOutput } from "@repo/contract/games/games-contract";
+import { deployInput } from "@repo/contract/games/games-schema";
 import {
   ASSET_RECIPES,
   HOSTED_ASSET_TOOL_NAMES,
@@ -23,10 +25,11 @@ import { appRouter } from "@repo/service";
 import type { McpToolMeta } from "@orpc/mcp";
 import { mcp } from "@orpc/mcp";
 import type { AnyProcedure } from "@orpc/server";
-import { call, DecoratedProcedure, ORPCError, os } from "@orpc/server";
+import { call, DecoratedProcedure, os } from "@orpc/server";
 import { z } from "zod";
 
 import { GALLERY_URI } from "#/lib/mcp-gallery-schema.ts";
+import { guidance, toolError } from "#/lib/mcp-guidance.ts";
 
 export { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 
@@ -116,6 +119,45 @@ const generateTools = {
   }),
 };
 
+type Deployed = z.infer<typeof deployOutput>;
+
+const publishCall = (slug: string, deploymentId: string) =>
+  `call deploy with slug "${slug}", deploymentId "${deploymentId}" and publish: true`;
+
+/** What to tell the agent after a `deploy` call, from the slug and what the call staged or published. */
+export const deployGuidance = (slug: string, deployed: Deployed) => {
+  if (deployed.published) {
+    const source = deployed.sourceUpload
+      ? " PUT the source archive to sourceUpload.url to make it forkable."
+      : "";
+
+    return `Live at ${deployed.url ?? `https://${slug}.vibedgames.com`}: give the person this link.${source}`;
+  }
+
+  if (deployed.bundleUpload) {
+    return `PUT the built game as one gzipped tar to bundleUpload.url within 15 minutes (\`tar -czf game.tgz -C dist . && curl -T game.tgz -H 'Content-Type: application/gzip' "$url"\`), then ${publishCall(slug, deployed.deploymentId)}.`;
+  }
+
+  if (deployed.uploads.length > 0) {
+    return `PUT each file in uploads to its url with its content-type header within 15 minutes, then ${publishCall(slug, deployed.deploymentId)}.`;
+  }
+
+  return `Staged ${deployed.fileCount} files. Add more with deploymentId "${deployed.deploymentId}", or ${publishCall(slug, deployed.deploymentId)} to go live.`;
+};
+
+const generationGuidance = (
+  context: McpContext,
+  { endpoint_id, request_id, status }: { endpoint_id: string; request_id: string; status: string },
+) =>
+  context.taskMode !== true && (status === "IN_QUEUE" || status === "IN_PROGRESS")
+    ? `Not done yet (${status}). Call generate_status with endpoint_id "${endpoint_id}", request_id "${request_id}" and action "status" every few seconds until it ends, then action "result" for its output.`
+    : undefined;
+
+const guideGeneration = <Run extends { endpoint_id: string; request_id: string; status: string }>(
+  context: McpContext,
+  run: Run,
+) => ({ ...run, guidance: generationGuidance(context, run) });
+
 const waitFor = (context: McpContext, wait: number) => (context.taskMode === true ? 0 : wait);
 
 /** The tools that queue a generation, which a client with the tasks extension gets back as a task. */
@@ -147,13 +189,15 @@ const mediaTools = {
       }),
     )
     .input(animate3dInput)
-    .handler(
-      async ({ context, input }) =>
+    .handler(async ({ context, input }) =>
+      guideGeneration(
+        context,
         await call(
           appRouter.generate.animate3d,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
+      ),
     ),
 
   generate_3d: generateTool
@@ -166,13 +210,15 @@ const mediaTools = {
       }),
     )
     .input(model3dInput)
-    .handler(
-      async ({ context, input }) =>
+    .handler(async ({ context, input }) =>
+      guideGeneration(
+        context,
         await call(
           appRouter.generate.model3d,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
+      ),
     ),
 
   generate_image: generateTool
@@ -185,13 +231,15 @@ const mediaTools = {
       }),
     )
     .input(imageInput)
-    .handler(
-      async ({ context, input }) =>
+    .handler(async ({ context, input }) =>
+      guideGeneration(
+        context,
         await call(
           appRouter.generate.image,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
+      ),
     ),
 
   generate_music: generateTool
@@ -204,13 +252,15 @@ const mediaTools = {
       }),
     )
     .input(musicInput)
-    .handler(
-      async ({ context, input }) =>
+    .handler(async ({ context, input }) =>
+      guideGeneration(
+        context,
         await call(
           appRouter.generate.music,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
+      ),
     ),
 
   generate_sound: generateTool
@@ -223,13 +273,15 @@ const mediaTools = {
       }),
     )
     .input(soundInput)
-    .handler(
-      async ({ context, input }) =>
+    .handler(async ({ context, input }) =>
+      guideGeneration(
+        context,
         await call(
           appRouter.generate.sound,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
+      ),
     ),
 
   generate_speech: generateTool
@@ -242,13 +294,15 @@ const mediaTools = {
       }),
     )
     .input(speechInput)
-    .handler(
-      async ({ context, input }) =>
+    .handler(async ({ context, input }) =>
+      guideGeneration(
+        context,
         await call(
           appRouter.generate.speech,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
+      ),
     ),
 
   generate_video: generateTool
@@ -261,13 +315,15 @@ const mediaTools = {
       }),
     )
     .input(videoInput)
-    .handler(
-      async ({ context, input }) =>
+    .handler(async ({ context, input }) =>
+      guideGeneration(
+        context,
         await call(
           appRouter.generate.video,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
+      ),
     ),
 
   generate_remove_background: generateTool
@@ -280,13 +336,15 @@ const mediaTools = {
       }),
     )
     .input(removeBackgroundInput)
-    .handler(
-      async ({ context, input }) =>
+    .handler(async ({ context, input }) =>
+      guideGeneration(
+        context,
         await call(
           appRouter.generate.removeBackground,
           { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
           { context },
         ),
+      ),
     ),
 };
 
@@ -315,11 +373,23 @@ export const tools = {
 
       return { balanceMicro, entries };
     }),
-  deploy: asTool(appRouter.games.deploy, {
-    annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
-    name: "deploy",
-    title: "Deploy a game",
-  }),
+  deploy: tool
+    .meta(requiresScope("games:write"))
+    .meta(
+      titledTool({
+        annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
+        description: DEPLOY_DESCRIPTION,
+        name: "deploy",
+        title: "Deploy a game",
+      }),
+    )
+    .input(deployInput)
+    .output(deployOutput.extend({ guidance }))
+    .handler(async ({ context, input }) => {
+      const deployed = await call(appRouter.games.deploy, input, { context });
+
+      return { ...deployed, guidance: deployGuidance(input.slug, deployed) };
+    }),
   games_list: asTool(appRouter.games.list, {
     annotations: readOnly,
     name: "games_list",
@@ -394,9 +464,11 @@ export const tools = {
       const skill = context.skills.find(({ name }) => name === input.name);
 
       if (!skill) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `No skill "${input.name}". Call skills without a name to list them.`,
-        });
+        throw toolError(
+          "NOT_FOUND",
+          `No skill "${input.name}".`,
+          "Call skills without a name to list them, then call it again with one of those names.",
+        );
       }
 
       return { content: skill.content, description: skill.description, name: skill.name };

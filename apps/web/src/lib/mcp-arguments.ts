@@ -1,6 +1,7 @@
 import type { AnyProcedure, AnySchema } from "@orpc/server";
-import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+
+import { toolError } from "./mcp-guidance.ts";
 
 const MAX_NAMED = 5;
 const MAX_NAME_LENGTH = 64;
@@ -49,6 +50,11 @@ const refusal = (unknown: readonly string[], names: ReadonlySet<string>) => {
   return `Unknown argument${unknown.length === 1 ? "" : "s"} ${listed}${more}: this tool ${takes}. Nothing ran.`;
 };
 
+const retry = (names: ReadonlySet<string>) =>
+  names.size === 0
+    ? "Call again with no arguments."
+    : `Call again with only ${[...names].join(", ")}, checking each against the input schema.`;
+
 /**
  * Refuses a tool call that carries an argument its input schema does not name, before the
  * procedure runs: zod's `z.object` strips unknown keys, so a misspelled or stale argument would
@@ -74,7 +80,7 @@ export const refuseUnknownArguments = <T>({
   const unknown = Object.keys(given.data).filter((name) => !names.has(name));
 
   if (unknown.length > 0) {
-    throw new ORPCError("BAD_REQUEST", { message: refusal(unknown, names) });
+    throw toolError("BAD_REQUEST", refusal(unknown, names), retry(names));
   }
 
   return next();

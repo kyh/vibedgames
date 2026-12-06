@@ -15,6 +15,23 @@ const presignedUpload = z.object({
   url: z.string(),
 });
 
+/** What `deploy` returns: the staged deployment, its upload URLs, and once published its live URL. */
+export const deployOutput = z.object({
+  bundleUpload: presignedUpload.nullable(),
+  deploymentId: z.string(),
+  fileCount: z.number().int(),
+  gameId: z.string(),
+  published: z.boolean(),
+  sourceUpload: presignedUpload.nullable(),
+  totalBytes: z.number().int(),
+  uploads: z.array(presignedUpload.extend({ path: z.string() })),
+  url: z.string().nullable(),
+});
+
+/** `deploy`'s description, shared by the API docs and the MCP tool. */
+export const DEPLOY_DESCRIPTION =
+  "Deploys a game. The usual way: pass `bundle: true`, PUT a gzipped tar of the built game (`tar -czf game.tgz -C dist .`, `index.html` at its root) to the `bundleUpload` URL it returns, then call again with the `deploymentId` and `publish: true`; publish unpacks it. Files can also be given one by one: `files` carries `utf-8` text, or with `encoding: url` the URL of an asset generate made, which the server fetches itself (up to 32 MB a call); `presign` takes a file's path, size and SHA-256 and returns a signed PUT URL for it in `uploads`. Upload URLs are on this server and last 15 minutes. A call without `deploymentId` stages a new deployment beside the live one; later calls pass it back to add or replace files. `publish: true` requires `index.html` and every presigned file at its declared size, makes the deployment live at `{slug}.vibedgames.com` and only then removes the previous one, so the game never goes dark mid-upload. With `source: true` publish also keeps the deployment's files as the game's forkable source (up to 64 MB); a caller with its own source archive passes `sourceArchive` instead and PUTs it to `sourceUpload`. 403 when the slug belongs to someone else.";
+
 const deploymentSummary = z.object({
   createdAt: z.date(),
   fileCount: z.number().int(),
@@ -63,26 +80,13 @@ export const gamesContract = {
     .meta(requiresScope("games:write"))
     .meta(
       documented({
-        description:
-          "Deploys a game. The usual way: pass `bundle: true`, PUT a gzipped tar of the built game (`tar -czf game.tgz -C dist .`, `index.html` at its root) to the `bundleUpload` URL it returns, then call again with the `deploymentId` and `publish: true`; publish unpacks it. Files can also be given one by one: `files` carries `utf-8` text, or with `encoding: url` the URL of an asset generate made, which the server fetches itself (up to 32 MB a call); `presign` takes a file's path, size and SHA-256 and returns a signed PUT URL for it in `uploads`. Upload URLs are on this server and last 15 minutes. A call without `deploymentId` stages a new deployment beside the live one; later calls pass it back to add or replace files. `publish: true` requires `index.html` and every presigned file at its declared size, makes the deployment live at `{slug}.vibedgames.com` and only then removes the previous one, so the game never goes dark mid-upload. With `source: true` publish also keeps the deployment's files as the game's forkable source (up to 64 MB); a caller with its own source archive passes `sourceArchive` instead and PUTs it to `sourceUpload`. 403 when the slug belongs to someone else.",
+        description: DEPLOY_DESCRIPTION,
         errors: [403, 404],
         summary: "Deploy a game",
       }),
     )
     .input(deployInput)
-    .output(
-      z.object({
-        bundleUpload: presignedUpload.nullable(),
-        deploymentId: z.string(),
-        fileCount: z.number().int(),
-        gameId: z.string(),
-        published: z.boolean(),
-        sourceUpload: presignedUpload.nullable(),
-        totalBytes: z.number().int(),
-        uploads: z.array(presignedUpload.extend({ path: z.string() })),
-        url: z.string().nullable(),
-      }),
-    ),
+    .output(deployOutput),
 
   list: protectedBase
     .meta(requiresScope("games:read"))
