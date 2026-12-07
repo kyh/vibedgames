@@ -4,30 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --format=esm --jsx=automatic --packages=external --platform=node --target=node22 --outfile=dist/index.js --log-level=warning",
-    "start": "pnpm build && node dist/index.js start",
-    "stop": "pnpm build && node dist/index.js stop",
-    "status": "pnpm build && node dist/index.js status",
-    "approve-game": "pnpm build && node dist/index.js approve",
+    "build": "esbuild src/index.ts src/launcher.ts --bundle --format=esm --packages=external --platform=node --target=node20 --outdir=dist --log-level=warning",
+    "build:native": "node scripts/build-native.ts",
+    "start": "node src/index.ts start",
+    "stop": "node src/index.ts stop",
+    "status": "node src/index.ts status",
+    "approve-game": "node src/index.ts approve",
     "clean": "rm -rf .turbo .cache node_modules .workspaces dist",
     "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
     "build:npm": "pnpm build && node scripts/build.ts"
   },
   "dependencies": {
-    "citty": "^0.2.2",
-    "consola": "^3.4.2",
-    "ink": "^8.0.0",
-    "react": "catalog:",
+    "tui": "^0.2.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "@types/react": "catalog:",
     "esbuild": "^0.28.2",
     "typescript": "catalog:"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   }
 }

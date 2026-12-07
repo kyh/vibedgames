@@ -1,11 +1,11 @@
 import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
 
-import { asJsonObject, asString, asNumber, isJsonString, parseJson } from "./json.ts";
+import { asJsonArray, asJsonObject, asString, asNumber, isJsonString, parseJson } from "./json.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
 import type { Activity } from "./reporter.ts";
 import type { RunOptions, RunResult } from "./runner.ts";
 import { bestEffort } from "./best-effort.ts";
+import { onLines } from "./lines.ts";
 
 const RESULT_EXIT_GRACE_MS = 10_000;
 
@@ -97,7 +97,7 @@ const parseStreamEvent: (text: string) => StreamEvent | null = (text) => {
         model: asString(evt.model),
         session_id: asString(evt.session_id),
         subtype: asString(evt.subtype),
-        tools: Array.isArray(evt.tools) ? evt.tools.filter(isJsonString) : undefined,
+        tools: asJsonArray(evt.tools)?.filter(isJsonString),
         type: "system",
       };
     }
@@ -201,7 +201,6 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
   const { promise, resolve } = Promise.withResolvers<RunResult>();
 
   let child: ReturnType<typeof spawn> | undefined;
-  let rl: ReturnType<typeof createInterface> | undefined;
   let final: RunResult = { ok: false, result: "" };
   let gotResult = false;
   let stderr = "";
@@ -231,9 +230,6 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
       clearTimeout(sessionTimer);
     }
 
-    bestEffort(() => {
-      rl?.close();
-    });
     bestEffort(() => {
       child?.stdout?.destroy();
       child?.stderr?.destroy();
@@ -265,7 +261,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
     idleTimer.unref?.();
   };
 
-  const env: NodeJS.ProcessEnv = { ...process.env };
+  const env = { ...process.env };
   const isRoot = process.getuid?.() === 0;
 
   if (opts.skipPermissions && isRoot && env.IS_SANDBOX !== "1") {
@@ -339,17 +335,13 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
     graceTimer.unref?.();
   };
 
-  if (child.stdout) {
-    rl = createInterface({ input: child.stdout });
-  }
-
-  if (!rl) {
+  if (!child.stdout) {
     settle({ error: "claude produced no stdout pipe", ok: false, result: "", sessionId });
 
     return await promise;
   }
 
-  rl.on("line", (line) => {
+  onLines(child.stdout, (line) => {
     pokeIdle();
     const trimmed = line.trim();
 

@@ -1,9 +1,8 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import path from "node:path";
+import { path } from "../node-path.ts";
 
-import { render } from "ink";
-import type { Instance } from "ink";
+import { runApp } from "tui";
 
 import {
   availableSlug,
@@ -25,8 +24,8 @@ import {
   requestApproval,
   setDirective,
 } from "../state.ts";
-import { App } from "./app.tsx";
-import type { AppController, SetupForm } from "./app.tsx";
+import { createApp } from "./app.ts";
+import type { AppController, SetupForm } from "./controller.ts";
 import { readBacklog } from "./backlog.ts";
 import { TuiSink } from "./sink.ts";
 import { TuiStore } from "./store.ts";
@@ -77,7 +76,7 @@ const expandPath = (raw: string) => {
 };
 
 /**
- * The interactive factory app. Mounts the Ink dashboard, collects a game
+ * The interactive factory app. Runs the tui dashboard, collects a game
  * config on the setup screen when the CLI didn't provide one, and starts /
  * stops / resumes the agent loop from the keyboard. Resolves only via
  * process.exit (quit key or force-quit).
@@ -86,12 +85,13 @@ export const runTui = (launch: TuiLaunch) => {
   const store = new TuiStore();
   const sink = new TuiSink(store);
 
-  let instance: Instance | null = null;
+  let app: ReturnType<typeof runApp> | null = null;
   let controls: RunControls | null = null;
   let cfg: RunConfig | null = null;
   let loopActive = false;
   let closed = false;
   let poller: ReturnType<typeof setInterval> | null = null;
+  let ticker: ReturnType<typeof setInterval> | null = null;
 
   const teardown = () => {
     if (closed) {
@@ -104,8 +104,12 @@ export const runTui = (launch: TuiLaunch) => {
       clearInterval(poller);
     }
 
+    if (ticker) {
+      clearInterval(ticker);
+    }
+
     bestEffort(() => {
-      instance?.unmount();
+      app?.stop();
     });
   };
 
@@ -340,32 +344,28 @@ export const runTui = (launch: TuiLaunch) => {
   process.on("SIGINT", onSignal);
   process.on("SIGTERM", onSignal);
 
-  instance = render(
-    <App
-      store={store}
-      controller={controller}
-      prefill={{
-        dir: launch.dir ?? "",
-        idea: launch.idea,
-        model: launch.model,
-        runner: launch.runner,
-        slug: launch.slug ?? "",
-      }}
-    />,
-    { alternateScreen: true, exitOnCtrlC: false, incrementalRendering: true, maxFps: 60 },
-  );
+  const prefill: SetupForm = {
+    dir: launch.dir ?? "",
+    idea: launch.idea,
+    model: launch.model,
+    runner: launch.runner,
+    slug: launch.slug ?? "",
+  };
+
+  const running = runApp(createApp({ controller, prefill, store }));
+  app = running;
+  store.subscribe(() => {
+    running.redraw();
+  });
+  ticker = setInterval(() => {
+    running.redraw();
+  }, 250);
   poller = setInterval(pollBacklog, 2000);
 
   if (
     (launch.slug !== undefined && launch.slug !== "") ||
     (launch.dir !== undefined && launch.dir !== "")
   ) {
-    controller.submitSetup({
-      dir: launch.dir ?? "",
-      idea: launch.idea,
-      model: launch.model,
-      runner: launch.runner,
-      slug: launch.slug ?? "",
-    });
+    controller.submitSetup(prefill);
   }
 };

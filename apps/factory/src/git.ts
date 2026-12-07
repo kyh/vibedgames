@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { path } from "./node-path.ts";
 import { bestEffort } from "./best-effort.ts";
 
 const GIT_TIMEOUT_MS = 60_000;
