@@ -161,7 +161,7 @@ const callResult = z.object({
 });
 
 describe("mcp endpoint", () => {
-  test("initializes as vibedgames with instructions", async () => {
+  test("initializes as vibedgames, its instructions naming live tools and no credential", async () => {
     const { body, response } = await rpc("initialize", {
       capabilities: {},
       clientInfo: { name: "test", version: "1.0.0" },
@@ -180,7 +180,15 @@ describe("mcp endpoint", () => {
       .parse(body);
 
     assert.strictEqual(result.serverInfo.name, "vibedgames");
-    assert.match(result.instructions, /Authorization: Bearer vg_/u);
+    assert.doesNotMatch(result.instructions, /Bearer|VG_TOKEN|npx/u);
+
+    const tools = await listTools();
+    const live = new Set(tools.map((tool) => tool.name));
+    const named = result.instructions.match(/\b(?:asset|games|generate|playtest)_\w+/gu) ?? [];
+    assert.deepStrictEqual(
+      named.filter((name) => !live.has(name)),
+      [],
+    );
   });
 
   test("names each tool for its vg command, spaces as underscores", async () => {
@@ -204,7 +212,8 @@ describe("mcp endpoint", () => {
         "asset_aseprite_inspect",
         "asset_build_sequence_gif",
         "asset_chroma_clean",
-        "asset_image_util",
+        "asset_compare_reference",
+        "asset_scale_image",
         "asset_manifest_check",
         "asset_manifest_export_json",
         "asset_normalize_canvas",
@@ -214,9 +223,8 @@ describe("mcp endpoint", () => {
         "asset_pixel_snapper_sheet",
         "asset_process_sheet",
         "asset_recover_component_frames",
-        "asset_ref_sxs",
         "asset_sheet_probe",
-        "asset_sheet_qc",
+        "asset_check_spritesheet",
         "asset_size_contract",
         "asset_sizes",
         "asset_sprite_baseline",

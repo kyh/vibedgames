@@ -13,7 +13,7 @@ criterion passes. "Better than last round" never counts; the refs do.
 
 - 4–8 real screenshots of **shipped** games in the target genre and look, cover
   four slots: wide gameplay, mid-distance action, HUD-heavy frame, environment
-  or lighting mood. Highest resolution you can find. PNG (`vg asset ref-sxs` reads
+  or lighting mood. Highest resolution you can find. PNG (`vg asset compare-reference` reads
   PNG only).
 - Save to `refs/ref-NN-<slug>.png` at the project root, with `refs/SOURCES.md`:
   file, title, URL, date, slot, "review only, not shipped".

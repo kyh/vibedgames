@@ -30,9 +30,9 @@ Fixes change every frame, so re-capture everything; partial sets are rejected.
    screenshots: a capture stalls the renderer while the clock runs, so it can
    hide flicker and popping (`playtest` → `references/canvas-determinism.md`;
    the recording command is in `vg playtest skills get core`).
-4. **Side-by-sides** — per pair, with `vg asset ref-sxs`:
-   `vg asset ref-sxs --ref refs/ref-NN-x.png --game captures/still-NN.png --out captures/sxs-NN.png`
-   writes `sxs-NN.png` + `sxs-NN-blur.png` (red strip = ref, green = game).
+4. **Side-by-sides** — per pair, with `vg asset compare-reference`:
+   `vg asset compare-reference --ref refs/ref-NN-x.png --game captures/still-NN.png --out captures/comparison-NN.png`
+   writes `comparison-NN.png` + `comparison-NN-blur.png` (red strip = ref, green = game).
 
 Keep `captures/` out of `public/` and out of the deploy.
 
@@ -41,7 +41,7 @@ Keep `captures/` out of `public/` and out of the deploy.
 ```
 ROUND R<n> COMPLETE
 commit: <sha>
-captures: stills (N), motion (N), sxs (N pairs)
+captures: stills (N), motion (N), comparisons (N pairs)
 addressed: 1, 2, 3
 not addressed: 4 (reason; proposed escalation rung if any)
 ```
@@ -57,11 +57,11 @@ implementation. Output exactly one verdict block, nothing else.
 
 Read: art/BAR.md (the only criteria you score, in its order), art/LOOK.md,
 refs/ + refs/SOURCES.md, captures/still-*.png + MANIFEST.md,
-captures/sxs-*.png and sxs-*-blur.png, captures/motion/frame-*.png.
+captures/comparison-*.png and comparison-*-blur.png, captures/motion/frame-*.png.
 Previous verdict: <path or none>. Scope: <all | C1,C3 | ...>. Round: R<n>. Commit: <sha>.
 
 1. Inventory. One still per ref at matched framing, ≥1920×1080, manifest lists
-   <sha>, every sxs has a -blur twin, 8–12 motion frames. Anything short →
+   <sha>, every comparison has a -blur twin, 8–12 motion frames. Anything short →
    VERDICT: RECAPTURE with a numbered list, and stop. Never use RECAPTURE to
    dodge a FAIL ("capture from a more flattering angle" is a FAIL).
 2. Open every still beside its ref at full resolution; walk every criterion.

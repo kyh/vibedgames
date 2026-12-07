@@ -22,13 +22,17 @@ export const ASSET_TOOLS = {
     description: "Assemble ordered frames into an animated GIF preview.",
     load: rawTool(async () => await import("./asset/build-sequence-gif.ts")),
   },
+  "check-spritesheet": {
+    description: "Quality-check a spritesheet: frame drift, clipping, jitter.",
+    load: rawTool(async () => await import("./asset/check-spritesheet.ts")),
+  },
   "chroma-clean": {
     description: "Key out a chroma background, trim fringe and despill.",
     load: rawTool(async () => await import("./asset/chroma-clean.ts")),
   },
-  "image-util": {
-    description: "Report PNG sizes, nearest-neighbour upscale, or Lanczos resize.",
-    load: rawTool(async () => await import("./asset/image-util.ts")),
+  "compare-reference": {
+    description: "Put a reference shot beside a capture, plus a blurred twin.",
+    load: rawTool(async () => await import("./asset/compare-reference.ts")),
   },
   "manifest-check": {
     description: "Check an asset manifest against the files on disk.",
@@ -70,21 +74,17 @@ export const ASSET_TOOLS = {
     description: "Recover frames from a pose board by connected components.",
     load: rawTool(async () => await import("./asset/recover-component-frames.ts")),
   },
-  "ref-sxs": {
-    description: "Put a reference shot beside a capture, plus a blurred twin.",
-    load: rawTool(async () => await import("./asset/ref-sxs.ts")),
-  },
   "render-model": {
     description: "Render a three.js factory from fixed cameras for review (local or hosted).",
     load: rawTool(async () => await import("./asset/render-model.ts")),
   },
+  "scale-image": {
+    description: "Report PNG sizes, nearest-neighbour upscale, or Lanczos resize.",
+    load: rawTool(async () => await import("./asset/scale-image.ts")),
+  },
   "sheet-probe": {
     description: "Probe a spritesheet or folder for frame grid and empty cells.",
     load: rawTool(async () => await import("./asset/sheet-probe.ts")),
-  },
-  "sheet-qc": {
-    description: "Quality-check a spritesheet: frame drift, clipping, jitter.",
-    load: rawTool(async () => await import("./asset/sheet-qc.ts")),
   },
   "size-contract": {
     description: "Derive, audit or prompt for a sprite size contract.",

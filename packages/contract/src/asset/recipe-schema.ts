@@ -440,15 +440,20 @@ export const HOSTED_ASSET_TOOLS = {
       "Assembles frames into an animated GIF preview, in the order given. `--input-dir frames --order 01,03,02,04 --out preview.gif [--durations-ms 100,100,200,100] [--pattern 'frame_{}.png'] [--flat-bg '#202020']`.",
     title: "Preview frames as a GIF",
   },
+  "check-spritesheet": {
+    description:
+      "Quality-checks a spritesheet's frames: drift between frames, clipping at cell edges, jitter, size outliers. `sheet.png --frame-width 64 --frame-height 64 [--json] [--strict] [--fail-on-hints]`.",
+    title: "Quality-check a spritesheet",
+  },
   "chroma-clean": {
     description:
       "Keys a flat chroma background (green by default) out of generated sprites and cleans the edge. `clean` does the whole pass; `key`, `fringe` and `despill` do one step each. `clean --input sprite.png --out clean.png [--chroma '#00FF00'] [--tolerance N] [--keep-largest]`, or `--input dir --out-dir out` for a folder.",
     title: "Key out a sprite's chroma background",
   },
-  "image-util": {
+  "compare-reference": {
     description:
-      "Reports PNG sizes, or scales one: `size a.png b.png…`, `upscale in.png out.png --factor 8` (nearest neighbour, for pixel art), `resize in.png out.png --size 128x128` (Lanczos).",
-    title: "Measure or scale a PNG",
+      "Puts a reference shot beside a game capture at one height, plus a blurred twin that compares value and colour blocking, for look reviews. `--ref ref.png --game shot.png --out comparison.png [--height 512] [--blur 12]`.",
+    title: "Compare a capture with its reference",
   },
   "manifest-check": {
     description:
@@ -501,20 +506,15 @@ export const HOSTED_ASSET_TOOLS = {
       "Recovers frames from a pose board whose cells bleed into each other, by connected components instead of a fixed grid. `board.png --rows 2 --cols 4 --out-dir frames [--frames 8] [--prefix walk] [--threshold N]`.",
     title: "Recover frames from a messy pose board",
   },
-  "ref-sxs": {
+  "scale-image": {
     description:
-      "Puts a reference shot beside a game capture at one height, plus a blurred twin that compares value and colour blocking, for look reviews. `--ref ref.png --game shot.png --out sxs.png [--height 512] [--blur 12]`.",
-    title: "Compare a capture with its reference",
+      "Reports PNG sizes, or scales one: `size a.png b.png…`, `upscale in.png out.png --factor 8` (nearest neighbour, for pixel art), `resize in.png out.png --size 128x128` (Lanczos).",
+    title: "Measure or scale a PNG",
   },
   "sheet-probe": {
     description:
       "Probes a spritesheet (or a folder of them) on a frame grid: rows, columns, occupied and empty cells. `sheet.png --frame 32x32 [--list] [--show-empty] [--json report.json]`.",
     title: "Probe a spritesheet's grid",
-  },
-  "sheet-qc": {
-    description:
-      "Quality-checks a spritesheet's frames: drift between frames, clipping at cell edges, jitter, size outliers. `sheet.png --frame-width 64 --frame-height 64 [--json] [--strict] [--fail-on-hints]`.",
-    title: "Quality-check a spritesheet",
   },
   "size-contract": {
     description:
