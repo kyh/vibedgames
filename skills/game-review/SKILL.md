@@ -33,6 +33,12 @@ or taste.
   game", "close enough" and "with notes" are FAILs; write the punch item.
 - **Name the target, not the fix.** A punch item says what the player sees and
   when it is done, never which library or technique to use.
+- **Use the studio term and its number.** Name the problem the way a studio
+  would, with the measured value against the target from the craft skill
+  (`game-feel`, `ship-ready`, `look`, `audio`):
+  "hitstop 0 ms on kills (target 100–200 ms)", "p99 frame 61 ms (target
+  ≤ 2× median)", "no camera lead: the player runs into enemies they could not
+  see".
 - **No subagents available?** Run each role as its own pass that starts by
   reading only the evidence folder, and tell the person the review was not
   independent.
@@ -89,9 +95,10 @@ and first frames, then plays with `vg playtest run` and by hand through
 
 Judges motion, never stills. It records runs (the recording command is in
 `vg playtest skills get core`), steps through frames, and checks the
-`game-feel` numbers: input to first visible response, acceleration curves,
-hit stop, shake, knockback, cancel windows, camera lag. Every verb the player
-uses gets a verdict. Something that animates but has no weight (no anticipation,
+`game-feel` numbers: input to first visible response, acceleration and
+deceleration curves, coyote time and input buffering, hitstop, impact frame,
+screen shake, knockback, cancel windows, camera lead and damping. Every verb
+the player uses gets a verdict. Something that animates but has no weight (no anticipation,
 no impact frame, no recovery) is a FAIL.
 
 ### Taste critic
@@ -99,7 +106,7 @@ no impact frame, no recovery) is a FAIL.
 Runs `game-playbook`'s `references/critic-loop.md` against the locked refs and
 `BAR.md`. Then it runs two more checks a scoring pass misses:
 
-- **Blind lineup.** Mix 3 to 5 stills of the game, unlabelled, with stills of
+- **Blind lineup** (a blind review). Mix 3 to 5 stills of the game, unlabelled, with stills of
   the reference games. Ask a second fresh agent to sort them by production
   tier and to name the one made by an amateur. If it picks the game, that is a
   FAIL on taste, whatever the scores said.

@@ -18,10 +18,12 @@ code-generated levels — generators should emit the same grammar.
   show the crusher cycling over a pit you can't fall into. Never explain in
   text what geometry can teach (Hayashida; Thorson).
 - **Pull with eyes, not arrows (the weenie** — Rogers, via Disneyland): the
-  goal or its marker visible from afar; leading lines (platform edges, coin
-  trails) aimed along the critical path; one saturated accent color reserved
-  for interactables; motion for anything that must not be missed.
-- **Experiential density** (Valve's Half-Life cabal): a stimulus — enemy,
+  goal or a landmark visible from afar, or one turn away, from every point;
+  leading lines (platform edges, coin trails) aimed along the golden
+  (critical) path; one saturated accent color reserved
+  for interactables (the signifier that says "you can use this"); motion for anything that must not be missed.
+- **Experiential density** (points of interest density; Valve's Half-Life
+  cabal): a stimulus — enemy,
   pickup, set piece — every few seconds of _distance traveled_, never timers.
   Audit generated levels for dead stretches >3–4s of travel.
 - **Deaths are the player's fault**: telegraph every threat (wind-up, audio
@@ -51,13 +53,15 @@ code-generated levels — generators should emit the same grammar.
    walls; the chaser now phases through walls); (d) capstone: seed + 1–2 old
    mechanics, densest moment, right before the exit.
 4. Place the weenie first, decorate second. Breadcrumb pickups along the
-   critical path.
+   golden path, and tell the place's story with what's in it (environmental
+   storytelling: a barricade, scorch marks), never a text box.
 5. Add the risky/safe fork and one signaled secret per level.
 6. Audit density (no dead stretches) and failure attribution (every kill
    source telegraphed + escapable).
 7. Playtest mechanically: log time-per-room and death positions (a death
    heatmap spike = a telegraphing failure, not "players are bad"). Self-test
-   at max speed and min skill.
+   at max speed and min skill. Telemetry from real players (not your own
+   playtests) needs the person's go-ahead and a privacy note.
 8. Optional difficulty last, Celeste-style layers: collectible on the risky
    route per level, then a "B-side" hard remix reusing the same tilemap with
    extra hazards — big replay value, near-zero new assets.
@@ -136,7 +140,7 @@ counts as designed. Apply on top of the core rules.
   every path that picks a spawn.
 - **Threat arrives from several sides** at a useful range wherever the player
   stands, in every door/gate state.
-- **The world guides the player**: from anywhere, the next place to go is
+- **The world guides the player** (wayfinding): from anywhere, the next place to go is
   readable by light the world carries (a lit doorway, a beacon), with a spoken
   or written hint when they are lost.
 - **Matching a reference map**: list every item of the target (openings per
@@ -144,4 +148,6 @@ counts as designed. Apply on top of the core rules.
   check each is present, working and framed by a camera.
 
 Related skills: `game-playbook` (build order), `onboarding` (the first 30
-seconds), `game-balance` (wave economy/scaling math), `phaser` (tilemaps).
+seconds), `game-balance` (wave economy/scaling math), `phaser` (tilemaps),
+`game-ui` (minimap, compass and waypoint markers when the world alone can't
+guide).

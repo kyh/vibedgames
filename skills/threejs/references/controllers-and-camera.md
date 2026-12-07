@@ -138,6 +138,37 @@ _lookAt
   .addScaledVector(playerVelocity, 0.25); // 0.25s of lead
 ```
 
+### Dead zone and platform snapping (stop copying every tiny move)
+
+A camera that tracks the player exactly turns every sidestep, hop and landing
+bounce into screen motion. Track a **focus point** that only moves when the
+player leaves a window around it, and whose height changes only on landing
+(numbers in `game-feel` → Camera). Feed `focus` to `updateCamera` in place of
+`player.position`.
+
+```javascript
+const focus = new THREE.Vector3().copy(player.position);
+const _goal = new THREE.Vector3();
+let groundY = player.position.y;
+
+// radius: horizontal dead zone in metres (~0.3–0.6 for a 1.8 m character)
+function updateFocus(dt, grounded, radius = 0.45, settle = 0.12) {
+  // settle: time constant in s; ~3× it (≈0.36 s) to reach a new floor height
+  _goal.set(player.position.x - focus.x, 0, player.position.z - focus.z);
+  const out = _goal.length() - radius;
+  if (out > 0) focus.addScaledVector(_goal.normalize(), out); // move by the overshoot only
+
+  if (grounded) groundY = player.position.y; // re-target height on landing
+  const below = player.position.y < groundY - 1.0; // fell off: follow at once
+  const targetY = below ? player.position.y : groundY;
+  focus.y += (targetY - focus.y) * (1 - Math.exp(-dt / (below ? 0.05 : settle)));
+}
+```
+
+The horizontal step needs no smoothing of its own: `updateCamera`'s
+frame-rate-independent lerp already damps it. Call `updateFocus` before
+`updateCamera`, after the physics step.
+
 ### Camera collision (don't clip through walls)
 
 Clamp the **desired** position (`_targetPos`), not the already-lerped `camera.position` — the ray must cover the full player→target segment, then you smooth toward the clamped point. Clamping after the lerp rays along a shorter segment and can miss a wall the camera is sliding into.

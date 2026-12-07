@@ -27,17 +27,20 @@ limits: `distribute`. Verifying any of this in a real browser: `playtest`.
 - **Measure on the player's path.** Built game (`vite build && vite preview`
   or the deployed URL), entered through the real menu, with real input, cold
   cache for load numbers. A dev-server number is a dev-server number.
-- **Report the spread, not the average.** Frame time as median, p95, p99 and
-  the worst frame; load as cold and warm. An average with no spread is not a
+- **Report the spread, not the average.** Frame time as median, p95, p99 (or
+  "1% lows", the fps of the slowest 1% of frames) and the worst frame; load as cold and warm. An average with no spread is not a
   result.
 - **Prove the instrument.** Before trusting a check, plant the fault it looks
   for (a per-frame allocation, a missing file, a stuck touch) and see it fail.
   A check that examined nothing fails.
 - **Phones are measured on phones.** Emulation results are labelled emulation.
   If no real device is available, say the phone claim is unverified.
-- **Nothing degrades silently.** A lower tier, a fallback renderer or a missing
-  file is visible in the log and, where it changes what the player sees, to
-  the player.
+- **Nothing degrades silently.** Graceful degradation means a lower tier, a
+  fallback renderer or a missing file still plays, and is visible in the log
+  and, where it changes what the player sees, to the player. Build up, not
+  down (progressive enhancement): the base game runs on the weakest
+  supported device, and extras switch on where the device proves it can
+  afford them.
 
 ## Release gate
 
