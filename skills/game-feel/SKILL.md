@@ -164,9 +164,30 @@ Working method:
 
 ## Camera
 
+A follow camera that copies every tiny move (a step back and forth, a hop
+in place, landing bounce) makes people dizzy. The camera moves for the
+player's intent, not their jitter.
+
+- **Camera window (dead zone)**: the camera holds still while the target is
+  inside a box around the frame's centre, and when the target crosses an
+  edge it moves only by the overshoot, damped, never snapping back to
+  centre. Box ~10–20% of the view's width and ~15–25% of its height for a
+  side-scroller; a circle ~5–10% of the view for top-down. Phaser:
+  `cameras.main.setDeadzone(w, h)` with `startFollow(player, true, 0.1, 0.1)`.
+- **Platform snapping (vertical)**: the camera's height ignores jumps. It
+  re-targets only when the player lands on ground at a new height, easing
+  there over 0.2–0.4 s. Exception: once the player falls below or climbs
+  above the window, follow at once so a fall is never off-screen.
 - **Camera damping + camera lead (look-ahead)**: damped follow, led 10–25% of
-  the screen toward the facing/aim direction. Phaser:
-  `startFollow(player, true, 0.08–0.15)` + manual lead offset.
+  the screen toward the facing/aim direction: shift the window itself toward
+  the facing side, so the lead survives the dead zone. Ease the lead across
+  ~0.5 s when facing flips, or a turnaround whips the view. Phaser: manual
+  lead offset (`setFollowOffset`).
+- **Check it on a recording**: tap left-right in place and hop in place for
+  five seconds. A tuned camera doesn't move; a locked camera shakes with
+  every input. Show it as a side-by-side A/B of locked against tuned.
+- First-person and mouse-look cameras get none of this: there the view is the
+  mouse (below).
 - **Screen shake / trauma** (Eiserloh): events add 0.2–0.5 to a 0–1 trauma
   value; decay to 0 over 0.5–1s; offset = maxOffset × trauma², sampled from
   smooth noise per axis. Add rotational shake (max ~5–10°) — cheapest way to
