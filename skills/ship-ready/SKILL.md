@@ -18,6 +18,10 @@ gate for that visit. Each area has a reference with the rules and the checks:
 | Crashes       | [references/stability.md](references/stability.md)         | freezes, black screen, breaks after a deploy  |
 | Accessibility | [references/accessibility.md](references/accessibility.md) | can't remap, can't hear cues, motion sickness |
 
+Report in studio terms (`studio-terms` → `references/performance.md`,
+`references/interface.md`): frame budget, frame pacing, p99 and 1% lows,
+hitches, CPU- or GPU-bound, graceful degradation, loading masking.
+
 Engine specifics live in `threejs` (→ `references/debugging-and-profiling.md`)
 and `phaser`. Touch controls and pads: `gamepad`. Native wrappers and portal
 limits: `distribute`. Verifying any of this in a real browser: `playtest`.

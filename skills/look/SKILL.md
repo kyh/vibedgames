@@ -8,7 +8,11 @@ description: "Art-direct a 3D browser game's image: turn a reference into pass/f
 This is art direction for a three.js (or any 3D) game: what the frame should
 look like and how to tell whether it does. The `threejs` skill owns the API
 (materials, post, shadows, z-fighting fixes); this skill owns the decisions.
-Lighting specifics: [references/lighting.md](references/lighting.md). The bar
+Lighting specifics: [references/lighting.md](references/lighting.md). Every
+rendering term (GI, CSM, GTAO, SSR, TAA, tone mapping, texel density…) with
+its three.js class and target, and the substitute for techniques the browser
+can't run (ray tracing, virtual shadow maps, virtual texturing): `studio-terms`
+→ `references/rendering.md`. Write look statements in those terms. The bar
 and the critic loop that judge it: `game-playbook` →
 `references/visual-bar.md`, `references/critic-loop.md`,
 `references/quality-bar.md`.
@@ -93,8 +97,15 @@ Run these over the whole game before touching a single level's grade:
 - Thin geometry (wires, railings, slats, grates) is never thinner than about a
   pixel at the distance it is seen. Swap in a far version or fade it; don't
   widen it or dither it.
-- Mipmaps and anisotropy on every repeating texture; specular aliasing tamed
-  with roughness at distance.
+- Mipmaps and anisotropy (4–8) on every repeating texture; specular aliasing
+  tamed with roughness at distance.
+- **Anti-aliasing is chosen, not defaulted**: MSAA for geometry edges,
+  `alphaToCoverage` on foliage cards, `TRAANode` on WebGPU when post
+  effects rule MSAA out, with no ghosting behind moving players. Gradients and
+  fog dithered (`material.dithering`) so nothing bands.
+- **Texel density is one number per game** (e.g. 512 px/m third-person),
+  with hero surfaces within ±2× of it, so no prop reads blurrier or sharper
+  than its neighbours.
 - Foliage keeps its silhouette under motion, zoom and every quality tier;
   plants that hide players hide them on every tier.
 - Near fire and smoke show no card edges or flat fills: soft particles

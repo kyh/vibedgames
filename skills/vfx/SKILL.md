@@ -42,7 +42,7 @@ own timing. Medium explosion ≈ 600–900ms total:
 1. **Contrast dip** (~1 frame, optional): a dark flicker right before the
    flash multiplies perceived brightness.
 2. **White flash** (50–80ms): near-white core at almost-max radius
-   immediately. Hit-stop and screen shake land here (see `game-feel`).
+   immediately. Hitstop and screen shake land here (see `game-feel`).
 3. **Sharp blast** (100–200ms): hot angular core — sharp shapes for energy,
    no noise. Debris and sparks launch at max speed now.
 4. **Fire fade** (~25% of total): shrink and cool white→yellow→orange→red.
@@ -87,7 +87,7 @@ Phaser: create emitters once, fire with `explode(n, x, y)`.
   at the feet anchors it.
 - **Level-up / big payoff**: the full arc — 300ms of particles converging
   inward (anticipation) → flash + ring + `explode(25)` (overload) → 800ms
-  rising motes (processing). Pair with hit-stop and a bass sting. The one
+  rising motes (processing). Pair with hitstop and a bass sting. The one
   effect allowed to run long.
 - **Shockwave ring**: ring sprite, scale 0.2→2.5 over 300–400ms, alpha
   0.8→0, ADD, `Cubic.Out`. Reserve for big hits — on every hit it's noise.
@@ -176,6 +176,6 @@ Contact-sheet harness: a showcase scene behind `?viewer=1` exposes
 contact sheet per kit. Half-res sheets lose thin beams — check full-res
 before calling an effect invisible.
 
-Related skills: `game-feel` (hit stop/shake/flash that pair with these),
+Related skills: `game-feel` (hitstop/shake/flash that pair with these),
 `animation` (sprite-frame FX timing), `pixel-art` (generating FX sprites on
 black for ADD), `phaser` (particle/filter APIs).

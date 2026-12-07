@@ -12,8 +12,11 @@ Anti-patterns to reject on sight: stat cards in rounded boxes inside boxes,
 a hero section with a tagline over the game, `<h1>`-styled headings in a HUD,
 one-note purple/blue gradient panels.
 
-Hierarchy follows gameplay priority: survival/status first, objective/progress
-second, immediate feedback third, flavor last. Prefer meters, icons, cooldown
+Visual hierarchy follows gameplay priority: survival/status first,
+objective/progress second, immediate feedback third, flavor last. Name UI
+problems in studio terms (`studio-terms` → `references/interface.md`):
+visual hierarchy, Fitts's and Hick's laws, progressive disclosure,
+contextual prompts, focus states, safe area. Prefer meters, icons, cooldown
 rings, badges, and compact clusters over labeled stat cards — a meter is read
 at glance-speed mid-dodge; a card is not.
 
@@ -26,6 +29,9 @@ at glance-speed mid-dodge; a card is not.
   never persistent chrome, never stacked banners over the play path.
 - **In-world (diegetic) where possible**: target markers, off-screen threat
   indicators, damage numbers, prompts anchored to the thing itself.
+- **Waypoints / markers**: an objective marker in the world, clamped to the
+  screen edge with an arrow and a distance when off-screen, faded when the
+  target is in clear view.
 - Keep all UI out of the play path — away from the player, threats, pickups,
   and the next decision.
 - **The HUD layer never eats the canvas's input.** A full-screen HUD or
@@ -60,7 +66,9 @@ channels (color + shape/motion/sound) — never color alone.
 
 - Required states beyond the HUD: pause/resume, fail/retry, win/next when
   relevant. Primary action first and biggest (resume, retry); secondary
-  actions (settings, quit) smaller.
+  actions (settings, quit) smaller and farther from the cursor or thumb
+  (Fitts's law). At most 3–5 choices on one screen (Hick's law); the rest go
+  behind one "More" or a settings page (progressive disclosure).
 - Buttons have stable dimensions plus hover/pressed/focus/disabled states.
 - Overlays pause underneath, act in one input, and never look like a landing
   page. Animate the overlay's content in, not a `<dialog>` that carries a

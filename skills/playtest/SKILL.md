@@ -159,8 +159,16 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 
 - **Plant the defect first.** A check is trusted only after it has failed on
   the fault it looks for (a hidden player, a stuck key, a missing asset). A
-  check that examined nothing reports failure, not pass; a gate that crashed
-  or timed out exits non-zero.
+  check that examined nothing reports failure, not pass (a vacuously true
+  pass is a fail); a gate that crashed or timed out exits non-zero.
+- **Name the kind of test.** A **golden / snapshot test** diffs against a
+  saved good capture or end state; **fuzzing** mashes random inputs for
+  minutes and fails on any crash, broken invariant or stuck state; a
+  **property-based test** asserts a rule over many seeded cases (every spawn
+  on the navmesh, replay equals live); a **regression gate** blocks the build
+  when a tracked number (p99 frame time, bytes before title) gets worse. A bug
+  fixed twice gets a regression gate. Terms: `studio-terms` →
+  `references/netcode.md` § Tests.
 - **The person's exact path.** Reproduce a reported bug on the build they are
   served (the deployed URL), started the way they start it, with their saved
   settings and a return visit, and see the fix there.

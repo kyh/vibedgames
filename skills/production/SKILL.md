@@ -60,8 +60,14 @@ Every spec number lives in that file and nowhere else.
 - **Batch the person's feedback**: one message or play session becomes
   register rows, and the whole batch lands in one round.
 - **Freeze what they approve.** Keep the approved capture and commit; later
-  changes are diffed against it, and a regression is fixed by restoring
-  first.
+  changes are diffed against it (an A/B capture: same camera, seed and
+  moment), and a regression is fixed by restoring first. When the cause
+  isn't obvious, bisect: `git bisect run` with a check that fails on the
+  fault.
+- **Say it in studio terms.** Updates and register rules use the names in
+  `studio-terms` with their numbers ("coyote time now 100 ms", "p99 frame
+  24 ms on the test phone"), so the person and every agent mean the same
+  thing.
 
 ## Many agents in one game
 

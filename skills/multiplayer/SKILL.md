@@ -32,23 +32,23 @@ export const PARTY_HOST = "https://party.vibedgames.com";
 2. **Player state** — per-player, owned by that player (position, health, intent flags).
 3. **Events** — fire-and-forget messages, broadcast to everyone (explosions, kills, pings).
 
-The **host** (first player) runs authoritative game logic. If the host leaves, the next-joined player is reassigned as host.
+The **host** (first player) runs authoritative game logic: it is this platform's **authoritative server**, a player's page rather than a server process. If the host leaves, the next-joined player is reassigned as host.
 
 The SDK also ships the netcode pieces every real-time game needs. Use them rather than hand-rolling a throttle or a lerp:
 
-- `FixedRate` — a steady send clock.
-- `client.serverNow()` / `client.serverClock` — one clock every client shares; stamp sends with it.
-- `Interpolator` — render remote players smoothly from those stamps; its `RemoteClock` learns each sender's relay delay.
-- `Reconciler` — correct a guest's own predicted body against the host's copy.
+- `FixedRate` — a steady send clock (the **tick rate** of your sends: 20–30 Hz).
+- `client.serverNow()` / `client.serverClock` — one clock every client shares (**clock synchronization**); stamp sends with it.
+- `Interpolator` — **entity interpolation**: render remote players ~100 ms in the past from those stamps; its `RemoteClock` is the **jitter buffer**, learning each sender's relay delay.
+- `Reconciler` — **server reconciliation** for **client-side prediction**: correct a guest's own predicted body against the host's copy, so it never **rubber-bands**.
 
 And the party server runs the services no single client can do fairly:
 
-- **Claims** — `client.claim(key)`: first come, first served, one hop (pellets, pickups, harvests).
-- **Tick rooms** — `tickRate` + `sendInput` + `onTick`: ordered inputs for lockstep/rollback games.
-- **Interest** — `interest: { radius }`: far players stop receiving each other's state.
-- **Limits** — `limits: { hp: { min, max } }`: the server drops out-of-range player state.
+- **Claims** — `client.claim(key)`: first come, first served, one hop (pellets, pickups, harvests): the fix for **race conditions** over one item.
+- **Tick rooms** — `tickRate` + `sendInput` + `onTick`: ordered inputs for lockstep and **rollback netcode** (needs **determinism** and a **fixed timestep**).
+- **Interest** — `interest: { radius }`: **interest management**; far players stop receiving each other's state.
+- **Limits** — `limits: { hp: { min, max } }`: the server drops out-of-range player state (a floor for **cheat resistance**, not a substitute for the host validating intents).
 
-See [references/architecture.md](references/architecture.md) → Throttling, Latency, Races, Lockstep and rollback.
+See [references/architecture.md](references/architecture.md) → Throttling, Latency, Races, Lockstep and rollback. Every netcode and correctness term (lag compensation, delta encoding, idempotency, invariants, liveness…) is defined against this model in `studio-terms` → `references/netcode.md`.
 
 ## Room caps (overflow to new rooms)
 

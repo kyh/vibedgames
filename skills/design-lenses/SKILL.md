@@ -31,7 +31,7 @@ and emotionally dead. The lenses find where.
    never vibes.
 6. **Severity**: `blocker` (player quits or never understands), `major`
    (understood but flat), `minor` (polish), `idea` (opportunity).
-7. **Findings as lens → evidence → fix**, fixes concrete ("80ms hit-stop +
+7. **Findings as lens → evidence → fix**, fixes concrete ("80ms hitstop +
    4px shake on collision", not "juicier"). Order: blockers, then cheapest
    major wins (audio + shake + score popups = highest fun-per-line).
 8. **Re-play after fixes**, re-asking only the failed lenses and gates.
@@ -90,6 +90,14 @@ browser-game failure mode.)
 - **Investment** — has the player made/named/shaped something they'd be sad
   to lose, and is it then put at risk? Creative investment manufactures
   stakes for free. _Smell: nothing on screen is "theirs"._
+- **Systemic design** — do objects follow consistent rules that combine
+  (anything wooden burns, any blast pushes any body), or is every interaction
+  a one-off script? _Smell: a new object needs special cases to work with the
+  old ones._
+- **Agency and expression** — do the player's choices visibly change what
+  happens (agency), and is there room to play in a personal style (routes,
+  builds, move chains)? _Smell: two players with different plans get the same
+  run._
 
 **Mechanics & structure**
 
@@ -171,4 +179,6 @@ minute 1 = no legs, regardless of polish.
 
 Related skills: `game-feel` (implements Juiciness/Feedback findings),
 `onboarding` (implements Accessibility/Flow findings), `game-balance`
-(implements Choices/Reward findings), `game-playbook` (the build recipe).
+(implements Choices/Reward findings), `game-playbook` (the build recipe),
+`studio-terms` (the design vocabulary — core loop, flow, affordance,
+signifier, risk vs reward — each with a pass/fail test).

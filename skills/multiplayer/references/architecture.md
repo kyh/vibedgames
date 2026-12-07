@@ -364,9 +364,17 @@ Respawns and teleports are not errors: place the body and call `clear()`.
 
 **The two sims must agree.** Anything the host does to the guest's copy that
 the guest doesn't predict becomes a correction the player feels as
-rubber-banding. Examples are hit-stop freezing every body, a separation push,
+rubber-banding. Examples are hitstop freezing every body, a separation push,
 a speed debuff, or a stomp bounce. Either run it on the guest too, or deliver
 it as a state edge (a `hitSeq` in the row) that the guest applies locally.
+
+**Lag compensation (rewind).** A guest aims at puppets drawn about 100 ms or
+more in the past, so a host that tests the guest's shot against where bodies
+are now makes the guest miss what they saw. Stamp each shot intent with the
+guest's `interp.renderTime()` for the target's sender; the host keeps ~250 ms
+of each body's stamped positions and tests the shot against the positions at
+that stamp. Cap the rewind at ~200 ms, so a high-ping player cannot hit
+someone already behind cover on everyone else's screen.
 
 ## Races: claims
 

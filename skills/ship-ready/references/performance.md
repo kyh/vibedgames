@@ -20,6 +20,10 @@ not the mean.
   budget names its cause. Keep the unattributed share small.
 - **Pin adaptive quality while benchmarking**, or the number measures the
   adapter.
+- **Know which side is the wall.** Halve the render scale: if frame time
+  drops, the frame is GPU-bound (pixels, overdraw, post, fill rate) and
+  triangle cuts won't help; if not, it is CPU-bound (draw calls, JS, physics,
+  GC). Optimise the side that sets the frame time.
 
 ## Written budgets
 
@@ -35,6 +39,7 @@ Write them before optimising, and keep them in one file:
 | Pixels drawn                      | ≤ ~2.5 M device px / ≤ ~1.5 M     |
 | Shader compiles after first frame | 0                                 |
 | Allocations per steady frame      | 0                                 |
+| Overdraw, worst view (average)    | ≤ 2–3×                            |
 
 ## The usual wins, in order
 
@@ -74,7 +79,9 @@ Write them before optimising, and keep them in one file:
 
 Play for 30+ minutes with level switches and watch the whole tab's memory
 (`performance.measureUserAgentSpecificMemory()` where available, otherwise the
-browser task manager) and frame time per minute. Both stay flat. Dispose
+browser task manager) and frame time per minute. Both stay flat. On a phone,
+read frame time at minute 10, not minute 1: thermal throttling lowers clocks
+after a few minutes of full load, and the tier must hold the floor when hot. Dispose
 geometries, materials, textures and render targets on level exit.
 
 ## Pace frames by what lands

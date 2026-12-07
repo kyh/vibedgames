@@ -15,15 +15,15 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 - **Write the loop sentence first**: "player does A, system responds B,
   player gets C, which lets them do A better/differently." Can't write it =
   no game yet.
-- **Nest 3 timescales**: moment loop (~1s: dodge/shoot), session loop (2–5
-  min: a run/wave/level), meta loop (across sessions: upgrades, unlocks,
-  best score). Each loop's output feeds the next one up.
+- **Nest 3 timescales**: moment loop (~1s: dodge/shoot; the **core loop**),
+  session loop (2–5 min: a run/wave/level), **meta loop** (across sessions:
+  upgrades, unlocks, best score). Each loop's output feeds the next one up.
 - **Close every skill atom**: each verb needs action + rule + feedback
   (<100ms) + perceived reward. A reward with no feedback is invisible.
 - **Full loop cycle in the first 10–30s.** Lore and intros come after the
   hook, or never. Cut content that neither repeats nor teaches the loop.
-- **Schedule against burnout**: list skill atoms, estimate when each is
-  mastered, introduce a new one (mechanic, enemy, modifier) before the old
+- **Schedule against burnout** (the **mastery curve**): list skill atoms,
+  estimate when each is mastered, introduce a new one (mechanic, enemy, modifier) before the old
   one dies — every 30–60s in a 5-minute game.
 
 ## Economy: sources & sinks (Machinations vocabulary)
@@ -70,7 +70,8 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 
 ## Reward scheduling & loot
 
-- **Default to variable-ratio** for drops/crits/bonuses (Hopson): steadiest
+- **Default to variable-ratio** (**variable reward**) for drops/crits/bonuses
+  (Hopson): steadiest
   engagement, no post-reward pause. Rewards must feel earned.
 - **Weight tables, not percentages** (Cook): integer weights per item
   including a `null` entry; roll against the sum. Compose hierarchically —
@@ -89,7 +90,7 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 
 - **Mark every loop + or −.** Positive (kills → power → kills) snowballs and
   ends runs — give it a brake (caps, exponential costs, difficulty scaling)
-  or make the snowball the point. Negative (rubber-banding) stabilizes —
+  or make the snowball the point. Negative (rubber-banding, the difficulty kind) stabilizes —
   dampen the leader, never erase them; catch-up that cancels skill reads
   unfair. Don't use catch-up mechanics to mask a broken cost curve.
 - **Public-arena levelling**: keep the veteran↔newcomer power gap narrow — a
