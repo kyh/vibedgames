@@ -238,6 +238,8 @@ sprite.setPipeline("Light2D");
 sprite.setLighting(true);
 ```
 
+Lighting needs a normal map loaded with the texture (`load.image({ key, url, normalMap })`), breaks batching, and is capped by `render.maxLights` (default 10, farthest from the camera dropped first). Recipes, mood numbers and when to use it at all: `pixel-look` → `references/light-2d.md`.
+
 ```ts
 // Phaser 3
 const mask = new Phaser.Display.Masks.BitmapMask(scene, maskObject);
@@ -313,6 +315,10 @@ sprite.vertexRoundMode = "safe"; // per-object: off | safe | safeAuto | full | f
 ```
 
 Use rounding intentionally for pixel art. Leave it off for rotated, scaled, or camera-heavy scenes.
+
+For pixel art set `pixelArt: true` (nearest filtering, rounding on) and show the internal resolution at a whole-number `scale.zoom`; never scale one sprite by a fraction next to native art. Round an entity's root once and place its parts at integer offsets from it, or they shimmer against each other.
+
+**Background light scrolls with its layer.** Glow, light pools and dither on a parallax layer are baked into that layer's art (or a `RenderTexture` drawn once) and share its `scrollFactor`. A screen-space glow or a lit object on a layer scrolling at 0.3 slides against the hills as the camera pans. Every background layer keeps a `scrollFactor` below 1. Details: `pixel-look` → `references/light-2d.md`.
 
 ### Top-Down Depth & Fake Height
 

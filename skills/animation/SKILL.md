@@ -115,6 +115,37 @@ follow-through and recovery, which don't delay input.
   is the highest life-per-frame purchase in the sheet — direction flips
   without it are where "stiff" reads come from.
 
+## Pixel motion numbers
+
+Motion that keeps a pixel picture clean (the look side is `pixel-look` §9):
+
+- **Root rounded once, parts at integer offsets.** Interpolate only the
+  root position, round it, and place every attached part (weapon, hair,
+  shadow, held item) at a whole-pixel offset from it. Parts rounded on their
+  own shimmer against each other.
+- **Small numbers at small sizes.** On an 18 px figure a 1 px bob is a
+  breath and 2 px is already a hop; scale with height (about 5 % of height
+  per px). Tail or cape swing about ±10°.
+- **No pops.** Per tick, silhouette width changes by 4 px or less, height by
+  3 px or less, and no more than 5 px of a prop appears at once. A turn takes
+  about 7 ticks through a narrowed view (the pivot frame). Urgent actions
+  (strike, dash, hurt) may snap.
+- **Never a statue.** A living thing goes at most about 12 ticks without a
+  changed pixel: a 1 px breath every 2–3 s, blinks, a twitch of hair.
+- **Secondary motion lags 80–120 ms with one overshoot**, then settles.
+- **Soft motion in held steps.** Sway, cloth and water change 6–12 times a
+  second, not every frame: pixels that change every frame with no tone
+  travelling read as boil.
+- **One wind.** Everything that sways reads one shared wind at its own
+  position. A private sine per thing reads as machinery; one phase for all
+  reads as a metronome.
+- **Motion has a size floor**: under 2 px of travel reads as noise; a mover
+  that crosses more than its own width in one tick strobes.
+- **Feet move by distance, not time**: advance the walk cycle by pixels
+  moved (stride = the cycle's no-slide length), or feet slide.
+- **Rotate by inverse mapping or not at all** at pixel scale; or pre-render
+  16–32 angles with 2 px outlines.
+
 ## Review checklist
 
 1. Silhouette test passes for idle/walk/anticipation/attack?
@@ -131,5 +162,6 @@ follow-through and recovery, which don't delay input.
 12. Watched each clip 10s straight — idle still alive, run still energetic?
 
 Related skills: `pixel-art` / `animated-spritesheets` (generate the frames),
+`pixel-look` (palette, planes, boil and the look the motion sits in),
 `vfx` (effects animation), `game-feel` (hitstop, squash from code),
 `phaser` (animation API).

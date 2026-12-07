@@ -189,6 +189,9 @@ This playbook is the index; when a step needs real depth, load the module:
   loudness per family, generated banks, QA without ears.
 - `look` — 3D art direction: reference as pass/fail statements, tone curve,
   fog and horizon, grade, honest materials, lighting characters can read in.
+- `pixel-look` — 2D and pixel-art direction: internal resolution, clusters,
+  value planes, one shared palette, parallax depth, light that stays on its
+  layer, measured bars.
 - `action-3d` — enemies and bosses, first-person weapons, collision that
   matches the picture, rigs and locomotion, the scene audit.
 - `ship-ready` — frame-time tails, cold loads, real phones, zero crashes,

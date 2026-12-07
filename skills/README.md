@@ -14,14 +14,14 @@ serves. These are the product, not tooling for this repo:
 An agent that has them can do what a studio does — design, scaffold, generate art,
 add multiplayer, tune feel, ship.
 
-| Area           | Skills                                                                                                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Craft          | `game-playbook` · `ask-me` · `teach-me` · `game-feel` · `game-balance` · `game-ui` · `level-design` · `onboarding` · `animation` · `vfx` · `audio` · `look` · `action-3d` · `design-lenses` · `finish-it` · `production` |
-| Engines        | `phaser` · `threejs` · `capacitor-ios`                                                                                                                                                                                   |
-| Features       | `multiplayer` · `gamepad`                                                                                                                                                                                                |
-| Generation     | `generate` · `model-catalog` · `model-prompting` · `media-workflow` · `pixel-art` · `character-design` · `cinematography` · `storytelling` · `regenerate-3d`                                                             |
-| Asset pipeline | `animated-spritesheets` · `aseprite` · `asset-pipeline` · `image-to-threejs` · `pixel-snapper`                                                                                                                           |
-| Tooling        | `vg-setup` · `deploy` · `distribute` · `fork` · `playtest` · `ship-ready` · `trailer`                                                                                                                                    |
+| Area           | Skills                                                                                                                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Craft          | `game-playbook` · `ask-me` · `teach-me` · `game-feel` · `game-balance` · `game-ui` · `level-design` · `onboarding` · `animation` · `vfx` · `audio` · `look` · `pixel-look` · `action-3d` · `design-lenses` · `finish-it` · `production` |
+| Engines        | `phaser` · `threejs` · `capacitor-ios`                                                                                                                                                                                                  |
+| Features       | `multiplayer` · `gamepad`                                                                                                                                                                                                               |
+| Generation     | `generate` · `model-catalog` · `model-prompting` · `media-workflow` · `pixel-art` · `character-design` · `cinematography` · `storytelling` · `regenerate-3d`                                                                            |
+| Asset pipeline | `animated-spritesheets` · `aseprite` · `asset-pipeline` · `image-to-threejs` · `pixel-snapper`                                                                                                                                          |
+| Tooling        | `vg-setup` · `deploy` · `distribute` · `fork` · `playtest` · `ship-ready` · `trailer`                                                                                                                                                   |
 
 `game-playbook` is the entry point — the build order from a one-line idea to a
 shipped game; the rest are the deep modules it routes into.

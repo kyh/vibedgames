@@ -115,6 +115,12 @@ Runs `game-playbook`'s `references/critic-loop.md` against the locked refs and
   or a HUD that looks like a web page, generic AI gloss (soft gradients,
   plastic shading, purple-blue everything), empty or flat-lit scenes, effects
   louder than the action, a title screen that sells nothing.
+- **Pixel bars** (2D and pixel-art games): it measures native-resolution
+  captures with `pixel-look` → `references/measure.md` (lone pixels,
+  flat share, contrast, largest flat region, dark share, colour count) against
+  the refs' range, and checks integer scale, one pixel size, one palette and
+  background light that scrolls with its layer on a pan. A miss it cannot
+  explain from the subject is a FAIL.
 
 ### Sound critic
 
