@@ -1,5 +1,5 @@
 import {
-  createTouchControls,
+  createSoundToggle,
   isOfflineRequested,
   notifyGameStarted,
   probeWebGL,
@@ -87,14 +87,26 @@ const launch = () => {
 
 launch();
 
+const sound = {
+  get: () => game.audio.muted,
+  set: (muted: boolean) => {
+    game.setMuted(muted);
+
+    if (!muted) {
+      game.audio.unlock();
+    }
+  },
+};
+
+const menuScreen = document.querySelector<HTMLElement>("#menu");
+
+if (menuScreen) {
+  createSoundToggle(menuScreen, { className: "sd-sound", mute: sound });
+}
+
 const pauseOverlay = createShowdownPauseOverlay({
   isLive: () => game.mode !== "solo",
-  mute: {
-    get: () => game.audio.muted,
-    set: (muted) => {
-      game.setMuted(muted);
-    },
-  },
+  mute: sound,
 });
 
 setPauseHandlers({
@@ -108,5 +120,3 @@ setPauseHandlers({
     game.setPaused(false);
   },
 });
-
-createTouchControls();

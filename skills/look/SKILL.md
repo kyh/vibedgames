@@ -9,19 +9,27 @@ This is art direction for a three.js (or any 3D) game: what the frame should
 look like and how to tell whether it does. A 2D or pixel-art game uses
 `pixel-look` instead. The `threejs` skill owns the API
 (materials, post, shadows, z-fighting fixes); this skill owns the decisions.
-Lighting specifics: [references/lighting.md](references/lighting.md). The bar
+Lighting specifics: [references/lighting.md](references/lighting.md). Each
+technique a reference or brief names (GI, CSM, GTAO, SSR, TAA, clear coat,
+volumetric fog…) as the three.js r187 class to use, its target, and the
+substitute for what the browser can't run (ray tracing, virtual shadow maps,
+virtual texturing): [references/rendering-techniques.md](references/rendering-techniques.md).
+The bar
 and the critic loop that judge it: `game-playbook` →
 `references/visual-bar.md`, `references/critic-loop.md`,
 `references/quality-bar.md`.
 
 ## 1. Write the look down before you tune it
 
+Studios call this look development: lock lighting, materials, grade and lens
+on one small test scene against the references before building content.
+
 - **Turn the reference into statements a stranger can mark pass or fail** on a
   capture. Not "make it moody" but "with nothing lit, the night is near black,
   not dusk blue"; "the player always shows a lit side and a shade side";
   "vertical FOV 55°". Cover the lens, exposure, where light comes from, the
   palette, the ground, the hands or held item, the HUD.
-- **Measure the reference.** Sample its frames: average luminance, share of
+- **Measure the reference** (reference matching). Sample its frames: average luminance, share of
   crushed blacks and blown whites, dominant hues, saturation, FOV estimate.
   Write those numbers beside each statement. An adjective in a note ("a bit
   warmer") is a direction, never a slider to turn up three times.
@@ -94,8 +102,15 @@ Run these over the whole game before touching a single level's grade:
 - Thin geometry (wires, railings, slats, grates) is never thinner than about a
   pixel at the distance it is seen. Swap in a far version or fade it; don't
   widen it or dither it.
-- Mipmaps and anisotropy on every repeating texture; specular aliasing tamed
-  with roughness at distance.
+- Mipmaps and anisotropy (4–8) on every repeating texture; specular aliasing
+  tamed with roughness at distance.
+- **Anti-aliasing is chosen, not defaulted**: MSAA for geometry edges,
+  `alphaToCoverage` on foliage cards, `TRAANode` on WebGPU when post
+  effects rule MSAA out, with no ghosting behind moving players. Gradients and
+  fog dithered (`material.dithering`) so nothing bands.
+- **Texel density is one number per game** (e.g. 512 px/m third-person),
+  with hero surfaces within ±2× of it, so no prop reads blurrier or sharper
+  than its neighbours.
 - Foliage keeps its silhouette under motion, zoom and every quality tier;
   plants that hide players hide them on every tier.
 - Near fire and smoke show no card edges or flat fills: soft particles

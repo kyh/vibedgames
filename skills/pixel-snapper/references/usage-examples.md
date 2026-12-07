@@ -41,7 +41,7 @@ After snapping, view the output at a usable size without browser resampling arti
 ```bash
 for f in "$OUT_DIR"/*-snapped.png; do
   name=$(basename "$f" .png)
-  vg asset image-util upscale \
+  vg asset scale-image upscale \
     "$f" "$OUT_DIR/${name}-x8.png" --factor 8
 done
 ```
@@ -56,7 +56,7 @@ When you don't know which `k_colors` is right for a given input, sweep:
 for k in 16 32 64 128 256; do
   vg asset pixel-snapper \
     input.png "out-k${k}.png" --k-colors "$k"
-  vg asset image-util upscale \
+  vg asset scale-image upscale \
     "out-k${k}.png" "out-k${k}-x8.png" --factor 8
 done
 ```
@@ -76,7 +76,7 @@ vg asset pixel-snapper-sheet \
 
 ## Quick Sanity Checks
 
-- **Input dims**: `vg asset image-util size input.png`.
+- **Input dims**: `vg asset scale-image size input.png`.
 - **Output dims**: same. The script also prints them on completion.
 - **Was the fallback triggered?** If output is exactly 64×64 and input is large, step-detection failed. Either change `k_colors` significantly, or this image isn't a pixel-snapping candidate.
 - **Did colors collapse to nothing?** If output is mostly one color, `k_colors` is too low; double it.
@@ -108,6 +108,6 @@ is not.
 
 ## When NOT to Use This
 
-- Input is a photograph or continuous-tone illustration → use `vg asset image-util resize in.png out.png --size WxH` (Lanczos).
+- Input is a photograph or continuous-tone illustration → use `vg asset scale-image resize in.png out.png --size WxH` (Lanczos).
 - You need to infer unknown rows/columns or extract arbitrary frames from a spritesheet → use an asset-probing workflow first.
 - The image is already at native pixel-art resolution → just leave it alone, or use a palette-only quantizer like `pngquant` if you specifically want fewer colors.

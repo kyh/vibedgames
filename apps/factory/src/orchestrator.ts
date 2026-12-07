@@ -116,26 +116,12 @@ const recordShip = (state: AgentState) => {
 };
 
 const minutesNowIn = (tz: string | undefined) => {
-  try {
-    const fmt = new Intl.DateTimeFormat("en-US", {
-      hour: "2-digit",
-      hour12: false,
-      minute: "2-digit",
-      timeZone: tz,
-    });
+  const now = new Date();
+  const utc = tz !== undefined && /^(?:utc|gmt|z)$/iu.test(tz.trim());
 
-    const parts = fmt.formatToParts(new Date());
-    const h = Number(parts.find((p) => p.type === "hour")?.value);
-    const min = Number(parts.find((p) => p.type === "minute")?.value);
-
-    if (!Number.isFinite(h) || !Number.isFinite(min)) {
-      return null;
-    }
-
-    return (h % 24) * 60 + min;
-  } catch {
-    return null;
-  }
+  return utc
+    ? now.getUTCHours() * 60 + now.getUTCMinutes()
+    : now.getHours() * 60 + now.getMinutes();
 };
 
 const RATE_LIMIT_RE =
@@ -167,11 +153,6 @@ const rateLimitDelayMs = (message: string) => {
 
   const targetMin = hour * 60 + (minute !== undefined && minute !== "" ? Number(minute) : 0);
   const nowMin = minutesNowIn(tz);
-
-  if (nowMin === null) {
-    return RATE_LIMIT_FALLBACK_MS;
-  }
-
   const delta = (targetMin - nowMin + 1440) % 1440;
 
   return delta * 60_000 + RATE_LIMIT_SLACK_MS;

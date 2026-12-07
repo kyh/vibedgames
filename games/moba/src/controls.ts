@@ -10,7 +10,6 @@ export const CONTROLS: ControlsManifest = [
   { action: "walk home", input: "B", method: "keys" },
   { action: "scores", input: "TAB", method: "keys" },
   { action: "ability guide", input: "G", method: "keys" },
-  { action: "mute", input: "M", method: "keys" },
   { action: "move", input: "LEFT THUMB", method: "touch" },
   { action: "aim + fire (tap auto-aims)", input: "✛ BUTTON", method: "touch" },
   { action: "abilities: drag to aim, lift to cast", input: "ABILITY BUTTONS", method: "touch" },

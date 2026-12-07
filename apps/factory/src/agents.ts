@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { path } from "./node-path.ts";
+import { fileURLToPath } from "node:url";
 
 /**
  * Filesystem-first agent definitions. Each subagent is a directory under
@@ -7,7 +9,9 @@ import { readFileSync } from "node:fs";
  * prepended to every subagent. Editing the markdown (prompt or emoji)
  * re-defines a subagent with no code change (restart to pick it up). The
  * published bundle sits one level below the package root exactly like `src/`
- * does, and ships `agents/` beside it, so one relative URL serves both.
+ * does, and ships `agents/` beside it, so one relative path serves both. A
+ * native build's `import.meta.url` is where it was compiled, so it finds
+ * `agents/` beside its executable's own folder instead.
  */
 
 export type RoleName = "director" | "designer" | "engineer" | "artist" | "qa" | "shipper";
@@ -19,8 +23,14 @@ export interface Role {
   system: string;
 }
 
+const besideSource = fileURLToPath(new URL("../agents", import.meta.url));
+
+const agentsDir = existsSync(besideSource)
+  ? besideSource
+  : path.resolve(path.dirname(process.execPath), "../agents");
+
 const readAgentFile = (relativePath: string) =>
-  readFileSync(new URL(`../agents/${relativePath}`, import.meta.url), "utf-8");
+  readFileSync(path.join(agentsDir, relativePath), "utf-8");
 
 interface FrontMatter {
   emoji?: string;

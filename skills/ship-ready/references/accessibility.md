@@ -52,6 +52,13 @@ A visitor who cannot play is told why at once, in the game's own look: no
 WebGL2/WebGPU, or a touch-only device for a game without touch controls. The
 message names the reason and what to do.
 
+## Localization
+
+Even an English-only game keeps every player-facing string in one table keyed
+by id, never inline, so a translation is a file and not a hunt. Layouts
+survive text 30–40% longer than English, and numbers, dates and plurals go
+through `Intl`.
+
 ## Prove each option
 
 Each option changes what it claims in a real run, both on and off, and

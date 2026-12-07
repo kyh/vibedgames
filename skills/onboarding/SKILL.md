@@ -6,7 +6,9 @@ description: "Design a game's first minute: invisible tutorials, difficulty curv
 # Onboarding & difficulty
 
 A vibedgames player arrives cold from a link, mid-conversation, with seconds
-of patience. The first session is the whole funnel. Fun is learning: the game
+of patience. The first session is the whole funnel: studios call it the
+**FTUE** (first-time user experience), and its targets are the first five
+audit items below. Fun is learning: the game
 lives while there's a pattern left to master, and difficulty must rise with
 skill to stay in the flow channel.
 
@@ -34,7 +36,7 @@ skill to stay in the flow channel.
   pulled pre-consent from CDN is the biggest per-game load lever (6.1 MB →
   0.15 MB and 2.5 MB → 0.14 MB on two games once deferred).
 
-## Teaching without a tutorial (George Fan's PvZ rules)
+## Teaching without a tutorial (teach by doing: George Fan's PvZ rules)
 
 - **Doing > reading.** Never explain in text what a situation can force the
   player to discover once. Gate progress behind doing it once — done = taught.
@@ -44,7 +46,8 @@ skill to stay in the flow channel.
   barrel before dodging it yourself.
 - **Ramp: teach → repeat with one twist → combine.** Never two new ideas at
   once; roughly one new element per level.
-- **Objects self-describe**: appearance telegraphs function; piggyback on
+- **Objects self-describe**: every affordance (what a thing lets you do) has
+  a signifier (what tells you): appearance telegraphs function; piggyback on
   real-world knowledge (red = damage, coins = money, arrows = direction).
 - **Hints are adaptive, not up-front**: "Try planting further left!" only
   after the relevant failure. No modal popups that pause play.

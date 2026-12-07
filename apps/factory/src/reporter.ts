@@ -1,4 +1,4 @@
-import { consola } from "consola";
+import { log } from "./log.ts";
 
 import type { AgentState } from "./state.ts";
 
@@ -91,7 +91,7 @@ const deployNote = (setup: RunSetup) => {
 };
 
 const banner = (setup: RunSetup) => {
-  consola.box(
+  log.box(
     [
       `🎮 vibedgames factory — autonomous game agent`,
       ``,
@@ -116,7 +116,7 @@ const banner = (setup: RunSetup) => {
 };
 
 const checkpointBanner = (message: string, waitMs: number) => {
-  consola.box(
+  log.box(
     [
       `⏸ CHECKPOINT — the agent thinks this is a good stopping point:`,
       ``,
@@ -128,7 +128,7 @@ const checkpointBanner = (message: string, waitMs: number) => {
 };
 
 const summaryBanner = (summary: RunSummary) => {
-  consola.box(
+  log.box(
     [
       `Agent stopped for "${summary.slug}".`,
       `Cycles run: ${summary.cycles} · iterations: ${summary.iterations}`,
@@ -147,8 +147,8 @@ export const createConsoleReporter: () => Reporter = () => {
 
   const turnStart = (turn: TurnInfo) => {
     current = turn;
-    consola.log("");
-    consola.start(
+    log.log("");
+    log.start(
       `${turn.emoji} ${turn.role} — phase "${turn.phase}" · cycle ${turn.cycle}${
         turn.iteration === null ? "" : ` · iteration ${turn.iteration}`
       }`,
@@ -160,23 +160,21 @@ export const createConsoleReporter: () => Reporter = () => {
 
     switch (event.kind) {
       case "init": {
-        consola.log(
-          `${tag} session started (${event.model ?? "model"}, ${event.tools ?? 0} tools)`,
-        );
+        log.log(`${tag} session started (${event.model ?? "model"}, ${event.tools ?? 0} tools)`);
 
         return;
       }
 
       case "text": {
         for (const ln of event.text.split("\n")) {
-          consola.log(`${tag} ${ln}`);
+          log.log(`${tag} ${ln}`);
         }
 
         return;
       }
 
       case "tool": {
-        consola.log(
+        log.log(
           `${tag} ⚙ ${event.name}${event.detail !== undefined && event.detail !== "" ? `  (${event.detail})` : ""}`,
         );
         break;
@@ -193,30 +191,30 @@ export const createConsoleReporter: () => Reporter = () => {
     current = null;
 
     if (result.ok) {
-      consola.success(`${role} done${costNote(result.costUsd)} · ${result.numTurns ?? "?"} turns`);
+      log.success(`${role} done${costNote(result.costUsd)} · ${result.numTurns ?? "?"} turns`);
     } else {
-      consola.error(`${role} failed: ${result.error ?? "unknown error"}`);
+      log.error(`${role} failed: ${result.error ?? "unknown error"}`);
     }
   };
 
   return {
     activity,
     checkpointEnded: () => {
-      consola.info("Continuing.");
+      log.info("Continuing.");
     },
     checkpointStarted: checkpointBanner,
     error: (msg) => {
-      consola.error(msg);
+      log.error(msg);
     },
     info: (msg) => {
-      consola.info(msg);
+      log.info(msg);
     },
     runEnded: summaryBanner,
     start: banner,
     turnEnd,
     turnStart,
     warn: (msg) => {
-      consola.warn(msg);
+      log.warn(msg);
     },
   };
 };

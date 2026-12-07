@@ -21,7 +21,9 @@ silhouettes. API details (shadow maps, acne, bias) are in `threejs` →
   many real lights the renderer can afford (including what adaptive quality
   does to that number) **before** anyone tunes.
 - **One shadow-casting key.** One directional light casts the world's
-  shadows. Its shadow camera covers the play area around the player only, and
+  shadows (cascaded shadow maps via `SunLight` or `CSM` only for big outdoor
+  views), with contact shadows or a blob under each character where the map
+  is too coarse to ground them. Its shadow camera covers the play area around the player only, and
   follows the player in texel-sized steps so shadow edges don't crawl as they
   walk.
 - **A fixed pool of real lights.** The number of point/spot lights never
@@ -54,6 +56,13 @@ silhouettes. API details (shadow maps, acne, bias) are in `threejs` →
   (`LightProbeGenerator`, irradiance volumes) or AO, not a brighter ambient.
 - **Reflections show something real**: an environment map from the sky or a
   probe of the place (`PMREMGenerator`), never a default studio HDR in a cave.
+  The web's hybrid reflection is screen-space reflections (`SSRPass` /
+  `SSRNode`) over a reflection probe fallback, with at most one planar
+  `Reflector` per view; ray-traced reflections don't exist in the browser.
+- **GI in the browser** is baked lightmaps or a probe grid
+  (`LightProbeGrid` / `LightProbeGridWebGL`) first; `SSGINode` and
+  `VXGINode` (WebGPU-only, static geometry for VXGI) only where measured
+  frame time allows. Never DDGI, ReSTIR or path tracing: none run here.
 - **Effects take the scene's light.** Particles, smoke and decals are lit by
   where they are, unless they emit.
 

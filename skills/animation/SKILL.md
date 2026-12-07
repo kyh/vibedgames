@@ -60,8 +60,10 @@ follow-through and recovery, which don't delay input.
   information.
 - **Fast transition into the strike reads as MORE powerful** — power is
   contrast in spacing, not duration. Slow windups convey weakness.
-- **Cancel windows**: dodge/move/next-attack may interrupt startup and
-  recovery; only active frames are committed (the Dead Cells trick).
+- **Cancel windows** (animation cancelling): dodge/move/next-attack may
+  interrupt startup and recovery; only active frames are committed (the Dead
+  Cells trick). Write each move's windows as data: which inputs, from which
+  frame.
 - **Never look idle before you can act**: hold the recovery pose, then pop
   to idle — the sprite is the UI for vulnerability state.
 - **Movement animation never gates movement.** Velocity changes instantly;
@@ -161,5 +163,5 @@ Motion that keeps a pixel picture clean (the look side is `pixel-look` §9):
 
 Related skills: `pixel-art` / `animated-spritesheets` (generate the frames),
 `pixel-look` (palette, planes, boil and the look the motion sits in),
-`vfx` (effects animation), `game-feel` (hit stop, squash from code),
+`vfx` (effects animation), `game-feel` (hitstop, squash from code),
 `phaser` (animation API).

@@ -17,6 +17,7 @@
     "./games/content-types": "./src/games/content-types.ts",
     "./games/featured-games": "./src/games/featured-games.ts",
     "./games/game-origin": "./src/games/game-origin.ts",
+    "./games/games-contract": "./src/games/games-contract.ts",
     "./games/games-schema": "./src/games/games-schema.ts",
     "./generate/generate-schema": "./src/generate/generate-schema.ts",
     "./generate/job-status": "./src/generate/job-status.ts",

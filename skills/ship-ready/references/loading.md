@@ -27,8 +27,9 @@ elsewhere, and for `vg distribute` portal builds.
   `index.html`, so the very first paint looks like the game.
 - **One loading screen, before the menu.** When the menu appears, pressing
   Play starts play with no second wait. In a match game, the lobby and
-  countdown are the second loading screen: stream and compile the map there,
-  and start the countdown only once the map is shown.
+  countdown are the second loading screen (**loading masking**): stream and
+  compile the map there, and start the countdown only once the map is shown.
+  **Prefetch** the next level during the current one the same way.
 - **What the player sees first loads first**: their own character, their
   weapon or tool, the first level, the first sounds. Nothing appears as a
   stand-in or an empty hand.

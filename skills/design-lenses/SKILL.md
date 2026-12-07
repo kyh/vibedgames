@@ -31,7 +31,7 @@ and emotionally dead. The lenses find where.
    never vibes.
 6. **Severity**: `blocker` (player quits or never understands), `major`
    (understood but flat), `minor` (polish), `idea` (opportunity).
-7. **Findings as lens → evidence → fix**, fixes concrete ("80ms hit-stop +
+7. **Findings as lens → evidence → fix**, fixes concrete ("80ms hitstop +
    4px shake on collision", not "juicier"). Order: blockers, then cheapest
    major wins (audio + shake + score popups = highest fun-per-line).
 8. **Re-play after fixes**, re-asking only the failed lenses and gates.
@@ -67,7 +67,8 @@ browser-game failure mode.)
   _Smell: run two has seen 100% of the content._
 - **Curiosity** — what questions live in the player's mind ("what's at 100
   points?")? _Smell: nothing teased, no visible next milestone._
-- **The Toy** — strip the goals: is it fun to merely fiddle with? _Smell:
+- **The Toy** (sandbox / toybox) — strip the goals: is it fun to merely
+  fiddle with? _Smell:
   movement functional but dead; nobody would touch it without a score._
 - **Pleasure** (pairs with MDA aesthetics) — which pleasures exist
   (sensation, anticipation, triumph, destruction); which genre-expected ones
@@ -90,6 +91,14 @@ browser-game failure mode.)
 - **Investment** — has the player made/named/shaped something they'd be sad
   to lose, and is it then put at risk? Creative investment manufactures
   stakes for free. _Smell: nothing on screen is "theirs"._
+- **Systemic design** — do objects follow consistent rules that combine
+  (anything wooden burns, any blast pushes any body), or is every interaction
+  a one-off script? _Smell: a new object needs special cases to work with the
+  old ones._
+- **Agency and expression** — do the player's choices visibly change what
+  happens (agency), and is there room to play in a personal style (routes,
+  builds, move chains)? _Smell: two players with different plans get the same
+  run._
 
 **Mechanics & structure**
 

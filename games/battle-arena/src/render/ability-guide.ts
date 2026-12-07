@@ -218,7 +218,7 @@ export class AbilityGuide {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
-    if (!this.open || event.code === "KeyM") {
+    if (!this.open) {
       return;
     }
 
@@ -232,10 +232,6 @@ export class AbilityGuide {
   };
 
   private readonly onKeyUp = (event: KeyboardEvent) => {
-    if (event.code === "KeyM") {
-      return;
-    }
-
     if (this.open || this.closingKey === event.code) {
       event.stopPropagation();
     }

@@ -15,15 +15,15 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 - **Write the loop sentence first**: "player does A, system responds B,
   player gets C, which lets them do A better/differently." Can't write it =
   no game yet.
-- **Nest 3 timescales**: moment loop (~1s: dodge/shoot), session loop (2–5
-  min: a run/wave/level), meta loop (across sessions: upgrades, unlocks,
-  best score). Each loop's output feeds the next one up.
+- **Nest 3 timescales**: moment loop (~1s: dodge/shoot; the **core loop**),
+  session loop (2–5 min: a run/wave/level), **meta loop** (across sessions:
+  upgrades, unlocks, best score). Each loop's output feeds the next one up.
 - **Close every skill atom**: each verb needs action + rule + feedback
   (<100ms) + perceived reward. A reward with no feedback is invisible.
 - **Full loop cycle in the first 10–30s.** Lore and intros come after the
   hook, or never. Cut content that neither repeats nor teaches the loop.
-- **Schedule against burnout**: list skill atoms, estimate when each is
-  mastered, introduce a new one (mechanic, enemy, modifier) before the old
+- **Schedule against burnout** (the **mastery curve**): list skill atoms,
+  estimate when each is mastered, introduce a new one (mechanic, enemy, modifier) before the old
   one dies — every 30–60s in a 5-minute game.
 
 ## Economy: sources & sinks (Machinations vocabulary)
@@ -70,7 +70,8 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 
 ## Reward scheduling & loot
 
-- **Default to variable-ratio** for drops/crits/bonuses (Hopson): steadiest
+- **Default to variable-ratio** (**variable reward**) for drops/crits/bonuses
+  (Hopson): steadiest
   engagement, no post-reward pause. Rewards must feel earned.
 - **Weight tables, not percentages** (Cook): integer weights per item
   including a `null` entry; roll against the sum. Compose hierarchically —
@@ -81,6 +82,10 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 - **Pity timers**: each miss, shrink non-target weights by
   `100 / max_rolls_before_guarantee` percent — certain by roll N, still feels
   random. Add one when the max dry streak exceeds ~2× the expected.
+- **Extrinsic rewards amplify, never replace.** Points, unlocks and streaks
+  (extrinsic) make an already-fun verb (intrinsic) last longer; on a dull verb
+  they read as a chore. Check the verb with the score hidden first
+  (`design-lenses` → the Toy).
 - **Never silently nerf an established reward rate** — extinction produces
   persistence, then frustration, then quitting (Hopson). Replace, don't
   reduce.
@@ -89,7 +94,7 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 
 - **Mark every loop + or −.** Positive (kills → power → kills) snowballs and
   ends runs — give it a brake (caps, exponential costs, difficulty scaling)
-  or make the snowball the point. Negative (rubber-banding) stabilizes —
+  or make the snowball the point. Negative (rubber-banding, the difficulty kind) stabilizes —
   dampen the leader, never erase them; catch-up that cancels skill reads
   unfair. Don't use catch-up mechanics to mask a broken cost curve.
 - **Public-arena levelling**: keep the veteran↔newcomer power gap narrow — a
@@ -103,6 +108,20 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
   minutes-long browser games, run-based usually fits. First prestige should
   arrive in the first session or two; place milestone bumps just past the
   natural wall so reset always has a visible goal.
+
+## Reasons to come back (meta features)
+
+Each one is optional; pick only those the game's loop can feed.
+
+- **Collections / completionism**: finite sets with visible progress
+  (`7/12`), every item reachable by playing, never only by paying.
+- **Social presence**: other people visible even in a solo game (ghosts of
+  others' runs, names on a board, a live player count).
+- **Daily rhythm**: a daily seed or challenge, or world state keyed to time
+  of day. A missed day costs nothing; never punish absence.
+- **Replayability**: run two shows something run one did not (seeds,
+  modifiers, routes, an unlock). Simulate it: if 20 seeded runs look alike,
+  the variation is cosmetic.
 
 ## Balance audit (scriptable — simulate the economy headlessly)
 

@@ -143,10 +143,10 @@ vg playtest diff snapshot --baseline /tmp/before.txt   # accessibility-tree diff
 
 A baseline taken without freezing the scene first is a flake generator — the freeze checklist and the "when not to take a baseline at all" judgment are in `references/canvas-determinism.md`.
 
-**Against a reference shot** — `vg asset ref-sxs` puts a locked ref beside a live capture at matched height and writes a blurred twin for the blur test, which passes only when both halves read as the same genre and production tier:
+**Against a reference shot** — `vg asset compare-reference` puts a locked ref beside a live capture at matched height and writes a blurred twin for the blur test, which passes only when both halves read as the same genre and production tier:
 
 ```sh
-vg asset ref-sxs --ref refs/ref-01.png --game captures/still-01.png --out captures/sxs-01.png
+vg asset compare-reference --ref refs/ref-01.png --game captures/still-01.png --out captures/comparison-01.png
 ```
 
 The loop that consumes these — locked refs, per-game bar, fresh critic — is `game-playbook` → `references/visual-bar.md` and `references/critic-loop.md`.
@@ -159,8 +159,15 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 
 - **Plant the defect first.** A check is trusted only after it has failed on
   the fault it looks for (a hidden player, a stuck key, a missing asset). A
-  check that examined nothing reports failure, not pass; a gate that crashed
-  or timed out exits non-zero.
+  check that examined nothing reports failure, not pass (a vacuously true
+  pass is a fail); a gate that crashed or timed out exits non-zero.
+- **Name the kind of test.** A **golden / snapshot test** diffs against a
+  saved good capture or end state; **fuzzing** mashes random inputs for
+  minutes and fails on any crash, broken invariant or stuck state; a
+  **property-based test** asserts a rule over many seeded cases (every spawn
+  on the navmesh, replay equals live); a **regression gate** blocks the build
+  when a tracked number (p99 frame time, bytes before title) gets worse. A bug
+  fixed twice gets a regression gate.
 - **The person's exact path.** Reproduce a reported bug on the build they are
   served (the deployed URL), started the way they start it, with their saved
   settings and a return visit, and see the fix there.
@@ -217,7 +224,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 ## Bundled Resources
 
 - `vg check scripted-playtest` — the progression-measuring bot; run it, read the JSON report
-- `vg asset ref-sxs` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
+- `vg asset compare-reference` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
 - `references/scripted-playtest.md` — diagnostics contract, metrics, difficulty/fairness runs
 - `references/autonomous-playtest.md` — `vg playtest run`: making a game playable by the model (`__GAME_PLAYTEST__`), flags, what the model sees, reading a run as a playtest
 - `references/canvas-determinism.md` — deterministic mode, readiness, flake triage, Phaser/Three.js specifics

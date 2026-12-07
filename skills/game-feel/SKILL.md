@@ -1,15 +1,19 @@
 ---
 name: game-feel
-description: "Tune how a game feels — input forgiveness, movement curves, hit stop, screen shake, squash and stretch, camera and audio feel — with concrete numbers."
+description: "Tune how a game feels — input forgiveness (coyote time, input buffering), movement curves, hitstop, screen shake, squash and stretch, camera, stick curves and aim assist, audio feel — with concrete numbers."
 ---
 
 # Game feel: the numbers
 
 Game feel = real-time control + simulated space + polish (Swink). The polish
-amplifies the simulation but never lies about it: if the screen shakes,
+(studios call it **juice**) amplifies the simulation but never lies about it: if the screen shakes,
 something must have hit. Small tweaks compound — Vlambeer's flat shooter
 becomes Nuclear Throne via ~30 individually-invisible tricks. Apply them in
 passes, then **play it**: feel is tuned in motion, never designed on paper.
+
+The bold names below are the terms a studio uses. Use them, with their
+numbers, in code, tuning panels and punch items: "coyote time 100 ms", not
+"a bit of leeway".
 
 All frame counts assume 60fps — which means **physics must be
 delta-time-based**. Per-frame integration (`x += vx`) runs 2× fast on a 120Hz
@@ -28,8 +32,8 @@ isn't fixed-step.
 Fudge everything slightly in the player's favor — players read forgiveness as
 their own skill (Celeste).
 
-- **Input buffer 4–10 frames**: a jump/attack pressed slightly early fires on
-  the first legal frame. Celeste ~4, Smash 10. Start at 5 for precise games,
+- **Input buffering 4–10 frames** (**jump buffering** when it's the jump): a
+  jump/attack pressed slightly early fires on the first legal frame. Celeste ~4, Smash 10. Start at 5 for precise games,
   8–10 for forgiving ones. Track a `bufferedAt` timestamp per action; consume
   in `update()`.
 - **Coyote time 5–8 frames**: jump still works after walking off a ledge
@@ -37,6 +41,9 @@ their own skill (Celeste).
 - **Corner correction**: a jump that clips a ceiling corner by a few px gets
   nudged sideways; a dash that clips a ledge pops up onto it. Celeste's
   wall-jump reaches ~2px off the wall at 320×180 — scale to your resolution.
+- **Ledge forgiveness**: a jump that arrives just short of a ledge top pops
+  onto it instead of bonking — snap up when the feet are within ~25% of body
+  height below the edge and moving toward it.
 - **Never demand frame-perfection.** Any 1-frame window gets widened.
 - **Player hurtbox smaller than the sprite** (Silksong, bullet hells): damage
   collision ~70–85% of the visual body. Near-misses that look like grazes
@@ -52,14 +59,21 @@ their own skill (Celeste).
 
 ## Movement curves
 
-- **Reach max run speed in ~6 frames, stop in ~3** (Celeste). Stopping faster
-  than starting reads "responsive"; the reverse reads "slippery".
-- **Variable jump height**: releasing jump early cuts upward velocity.
-- **Apex float**: while jump is held, halve gravity near the arc's peak
-  (Celeste) — gives air-control where players need it.
-- **Fall faster than you rise**: heavier gravity on descent + a fall-speed
-  cap. Symmetric arcs feel floaty.
-- **Keep platform momentum** for a few frames after leaving a moving platform.
+- **Acceleration and deceleration curves**: reach max run speed in ~6
+  frames, stop in ~3 (Celeste). Stopping faster than starting reads
+  "responsive"; the reverse reads "slippery". Reversing input skids at 2–3×
+  the stop rate.
+- **Air control**: 50–90% of ground acceleration in the air (high for
+  platformers, ~30–50% when committing to a jump is the design).
+- **Variable jump height**: releasing jump early cuts upward velocity
+  (`vy *= 0.4–0.5` on release while rising).
+- **Apex hang (gravity modulation)**: while jump is held, halve gravity near
+  the arc's peak (Celeste) — gives air control where players need it.
+- **Fast fall**: heavier gravity on descent (1.5–2× rising) + a fall-speed
+  cap; holding down adds ×1.5 and raises the cap. Symmetric arcs feel floaty.
+- **Momentum preservation**: inherit a moving platform's velocity on leaving
+  it, and keep horizontal speed 4–6 frames through a landing before ground
+  friction applies.
 - Phaser: implement as manual velocity writes in `update()` — Arcade `drag`
   alone can't express asymmetric accel or apex gravity.
 - **Personality is a palette, not one recipe**: the numbers above tune
@@ -98,7 +112,7 @@ Working method:
 
 ## Impact
 
-- **Hit stop**: freeze attacker AND victim 2–5 frames on light hits, 6–12 on
+- **Hitstop**: freeze attacker AND victim 2–5 frames on light hits, 6–12 on
   kills, hard cap ~20–30 (Smash ≈ `damage × 0.65 + 6` frames). Scale with
   importance. Pause tweens/anims for the parties, not the whole world, when
   multiple fights overlap. In non-Phaser loops (rAF/`useFrame`), implement as
@@ -112,6 +126,8 @@ Working method:
   level.
 - **Knockback both ways**: victim recoils from hits; shooter kicks back 1–2px
   on fire. Suspend AI steering ~150ms so the shove reads.
+- **Impact frame**: the contact frame drawn louder than the rest (white or
+  inverted silhouette, smear, burst sprite) and held through the hitstop.
 - **Hit flash**: solid white tint 1–3 frames.
 - **Particles at every contact** (muzzle, impact, dust on land), lifetimes
   0.2–0.5s.
@@ -120,6 +136,20 @@ Working method:
   live bodies.
 - **Bigger projectiles, lower accuracy, higher fire rate** — perfect accuracy
   reads sterile.
+- **Feedback layering**: every important event answers on the same frame in
+  ≥3 channels — sound, a visual (flash, particles, impact frame) and motion
+  (shake, knockback, squash) — plus haptics where available.
+- **Haptics / rumble**: `gamepad.vibrationActuator?.playEffect("dual-rumble",
+  { duration: 60–120, strongMagnitude, weakMagnitude })` (Chromium, not
+  Baseline: feature-detect) and `navigator.vibrate(10–30)` on Android (none on
+  iOS). Behind a setting, never the only channel. DualSense adaptive triggers
+  have no web API: don't promise them.
+- **Weight / heft** is all of these at once: slower acceleration,
+  anticipation, longer hitstop, a lower sound, a camera kick, a longer
+  recovery. Tune them together, never mass alone.
+- **Telegraphing**: an attack the player should dodge winds up ≥300–500 ms
+  (reaction ≈250 ms) with pose, sound and colour (`level-design`,
+  `action-3d`).
 
 ## Animation principles (Disney, applied)
 
@@ -134,9 +164,31 @@ Working method:
 
 ## Camera
 
-- **Lerp-follow with look-ahead** in the facing/aim direction. Phaser:
-  `startFollow(player, true, 0.08–0.15)` + manual look-ahead offset.
-- **Trauma shake** (Eiserloh): events add 0.2–0.5 to a 0–1 trauma
+A follow camera that copies every tiny move (a step back and forth, a hop
+in place, landing bounce) makes people dizzy. The camera moves for the
+player's intent, not their jitter.
+
+- **Camera window (dead zone)**: the camera holds still while the target is
+  inside a box around the frame's centre, and when the target crosses an
+  edge it moves only by the overshoot, damped, never snapping back to
+  centre. Box ~10–20% of the view's width and ~15–25% of its height for a
+  side-scroller; a circle ~5–10% of the view for top-down. Phaser:
+  `cameras.main.setDeadzone(w, h)` with `startFollow(player, true, 0.1, 0.1)`.
+- **Platform snapping (vertical)**: the camera's height ignores jumps. It
+  re-targets only when the player lands on ground at a new height, easing
+  there over 0.2–0.4 s. Exception: once the player falls below or climbs
+  above the window, follow at once so a fall is never off-screen.
+- **Camera damping + camera lead (look-ahead)**: damped follow, led 10–25% of
+  the screen toward the facing/aim direction: shift the window itself toward
+  the facing side, so the lead survives the dead zone. Ease the lead across
+  ~0.5 s when facing flips, or a turnaround whips the view. Phaser: manual
+  lead offset (`setFollowOffset`).
+- **Check it on a recording**: tap left-right in place and hop in place for
+  five seconds. A tuned camera doesn't move; a locked camera shakes with
+  every input. Show it as a side-by-side A/B of locked against tuned.
+- First-person and mouse-look cameras get none of this: there the view is the
+  mouse (below).
+- **Screen shake / trauma** (Eiserloh): events add 0.2–0.5 to a 0–1 trauma
   value; decay to 0 over 0.5–1s; offset = maxOffset × trauma², sampled from
   smooth noise per axis. Add rotational shake (max ~5–10°) — cheapest way to
   make 2D shake feel violent. Maxima ~5–10% of screen size. Trauma stacks
@@ -159,6 +211,20 @@ Working method:
   creation throws on a second `stop()` — a forced release only `disconnect()`s.
 - **Face/pose-only players never fire the unlock gesture.** Show a sound-hint
   pill while the context is locked; silence reads as a broken game.
+
+## Sticks, sensitivity and aim assist
+
+- **Input dead zones**: radial inner 0.1–0.2, rescaled so output starts at 0
+  at the dead-zone edge; outer ~0.95 so full tilt is reachable
+  (`@vibedgames/gamepad` defaults to 0.15).
+- **Response curves**: aim magnitude^1.5–2.5 for fine control near centre;
+  movement stays linear.
+- **Turn rate / sensitivity curves**: stick look 180–360 °/s at full tilt,
+  optional ramp to ~1.5× after 0.3–0.5 s held. Mouse look is never
+  accelerated by default.
+- **Aim assist / magnetism** (stick and touch only, never mouse): slowdown
+  cuts sensitivity 30–50% over a target; magnetism pulls within a ~3–5° cone
+  only while the stick is already moving. Off in PvP unless everyone has it.
 
 ## 3D cameras, held items and hits
 
@@ -202,7 +268,7 @@ bodies):
 ## Tuning session
 
 Numbers above are starting points, not answers. Wire the 5–6 feel constants
-(accel frames, buffer, coyote, hit-stop, shake trauma) to a debug panel or
+(accel frames, buffer, coyote, hitstop, shake trauma) to a debug panel or
 query params, play 2 minutes, adjust, repeat. If you can't decide between two
 values, the larger forgiveness / smaller effect is usually right. When a
 target feel exists (e.g. "like Celeste", "like Downwell"), run the reference

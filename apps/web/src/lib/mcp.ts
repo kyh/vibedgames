@@ -16,6 +16,7 @@ import { jsonError } from "#/lib/json-error.ts";
 import { refuseUnknownArguments } from "#/lib/mcp-arguments.ts";
 import type { McpApps } from "#/lib/mcp-gallery.ts";
 import { registerApps } from "#/lib/mcp-gallery.ts";
+import { guideErrors } from "#/lib/mcp-guidance.ts";
 import { registerSkills } from "#/lib/mcp-skills.ts";
 import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "#/lib/mcp-tasks.ts";
 import type { McpContext, Skill } from "#/lib/mcp-tools.ts";
@@ -151,7 +152,7 @@ const securitySchemes = (name: string) => {
 };
 
 const registrar = new McpRegistrar(tools, {
-  clientInterceptors: [onError(reportFaults), refuseUnknownArguments],
+  clientInterceptors: [guideErrors, onError(reportFaults), refuseUnknownArguments],
   converters,
   plugins: [new SmartCoercionHandlerPlugin({ converters })],
 });
@@ -186,18 +187,12 @@ const serverInfo = {
 };
 
 const instructions = [
-  "vibedgames hosts browser games at {slug}.vibedgames.com and gives coding agents the abilities of a game studio.",
-  "Every tool is for building, art-directing and shipping a game; for an image, video or audio request unrelated to a game, use another tool rather than these.",
-  "Start with `skills` for how to build, art-direct and ship a game; `generate_image`, `generate_video`, `generate_speech`, `generate_music`, `generate_sound`, `generate_3d`, `generate_animate_3d` and `generate_remove_background` make its assets; `deploy` puts it live.",
-  "A game's assets chain, each step's output URL the next one's input: 2D sprites are generate_image (`background: transparent`, or generate_remove_background), animated by generate_video then asset_video_to_sheet, or as a pose board (asset_sprite_prompt writes its prompt) cut by asset_process_sheet and packed by asset_pack_spritesheet, with asset_pixel_snapper for pixel art and asset_chroma_clean to key a flat background; 3D characters are generate_3d (`pose_mode`), generate_animate_3d, asset_add_animations, then asset_optimize; props generate_3d then asset_optimize (asset_texture_compress when textures are heavy, asset_render to look at it); audio is generate_sound, generate_music or generate_speech, then asset_audio_master. asset_* tools that return a `job_id` are followed with asset_status. The game-playbook skill gives the build order, and the game-review skill is the adversarial gate before deploy.",
-  "If you have a shell, the `vg` CLI does all of this in one step per job: `npx vibedgames deploy ./dist` with `VG_TOKEN` set to the same API key. Each tool here is named for its `vg` command, spaces as `_` (`vg generate image` is `generate_image`, `vg asset pack-spritesheet` is `asset_pack_spritesheet`, `vg games list` is `games_list`); `vg generate run` also runs any other model by endpoint id.",
-  "To deploy with the tool: call `deploy` with `bundle: true`, PUT the built game as one gzipped tar (`tar -czf game.tgz -C dist .`, index.html at its root) to `bundleUpload` (`curl -T game.tgz -H 'Content-Type: application/gzip' \"$url\"`), then call `deploy` with the `deploymentId` and `publish: true`. With no shell, send text files in `files` and generated assets as `encoding: url`, which the server fetches, rather than downloading them.",
-  "To test a build before it ships, `playtest_run` lets the decision model play it and `check` runs `canvas` (blank-canvas and page-error check, with a screenshot) or `scripted-playtest`: put the built game up as one tar (`tar -czf game.tgz -C dist .`) through generate_upload, pass that URL as `archive_url`, and follow a returned `job_id` with asset_status.",
-  "Big bytes never ride a tool call: uploads go to URLs on this server (generate_upload for a model input), and fork returns a URL to download source from.",
-  'A client with the io.modelcontextprotocol/tasks extension gets a generation back as a task as soon as it is queued, to follow with tasks/get. A task\'s `taskId` is only for tasks/get and tasks/cancel; its `_meta["com.vibedgames/generation"]` names the `endpoint_id` and `request_id` that generate_status and `vg generate status <endpoint_id> <request_id>` take.',
-  "`games_browse` lists the games already on vibedgames, for inspiration or to play; hosts with MCP Apps show it as a gallery.",
-  "The skills are also `skill://` resources (the io.modelcontextprotocol/skills extension: skills/list, skills/get), supporting files included.",
-  API_KEY_HINT,
+  "vibedgames builds, tests and hosts browser games at {slug}.vibedgames.com. Every tool is for a game the user is building; do not call one for an image, video or audio request that has nothing to do with a game.",
+  "Start with `skills`: the game-playbook skill gives the build order, and the game-review skill is the review before deploy. The skills name `vg` commands; each tool here is that command with spaces as `_` (`vg asset pack-spritesheet` is `asset_pack_spritesheet`).",
+  "Assets chain, each step's output URL the next one's input. 2D sprites: generate_image, then generate_remove_background; animated by generate_video then asset_video_to_sheet, or as a pose board by asset_sprite_prompt, generate_image, asset_process_sheet, then asset_pack_spritesheet. 3D characters: generate_3d, generate_animate_3d, asset_add_animations, then asset_optimize. Props: generate_3d, then asset_optimize. Audio: generate_sound, generate_music or generate_speech, then asset_audio_master.",
+  "A tool that returns a `job_id` is followed with asset_status, and a generation still running with generate_status.",
+  "To test a build before it ships, upload it as one tar through generate_upload and pass that URL as `archive_url` to `check` or `playtest_run`; then `deploy` puts it live.",
+  "Large files never ride a tool call: PUT them to the upload URL a tool returns.",
 ].join(" ");
 
 const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>

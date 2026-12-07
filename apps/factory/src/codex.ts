@@ -1,11 +1,11 @@
 import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
 
-import { asJsonObject, asString, parseJson } from "./json.ts";
+import { asJsonArray, asJsonObject, asString, parseJson } from "./json.ts";
 import type { JsonValue } from "./json.ts";
 import type { Activity } from "./reporter.ts";
 import type { RunOptions, RunResult } from "./runner.ts";
 import { bestEffort } from "./best-effort.ts";
+import { onLines } from "./lines.ts";
 
 const STDERR_TAIL_MAX = 16_000;
 
@@ -20,9 +20,9 @@ const parseCodexItem = (value: JsonValue | undefined) => {
   }
 
   return {
-    changes: Array.isArray(item.changes)
-      ? item.changes.map((change) => ({ path: asString(asJsonObject(change)?.path) }))
-      : undefined,
+    changes: asJsonArray(item.changes)?.map((change) => ({
+      path: asString(asJsonObject(change)?.path),
+    })),
     command: asString(item.command),
     message: asString(item.message),
     query: asString(item.query),
@@ -174,7 +174,6 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   const { promise, resolve } = Promise.withResolvers<RunResult>();
 
   let child: ReturnType<typeof spawn> | undefined;
-  let rl: ReturnType<typeof createInterface> | undefined;
   let sessionId: string | undefined;
   let lastMessage = "";
   let turnCompleted = false;
@@ -199,9 +198,6 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
       clearTimeout(sessionTimer);
     }
 
-    bestEffort(() => {
-      rl?.close();
-    });
     bestEffort(() => {
       child?.stdout?.destroy();
       child?.stderr?.destroy();
@@ -265,17 +261,13 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
     sessionTimer.unref?.();
   }
 
-  if (child.stdout) {
-    rl = createInterface({ input: child.stdout });
-  }
-
-  if (!rl) {
+  if (!child.stdout) {
     settle({ error: "codex produced no stdout pipe", ok: false, result: "", sessionId });
 
     return await promise;
   }
 
-  rl.on("line", (line) => {
+  onLines(child.stdout, (line) => {
     pokeIdle();
     const trimmed = line.trim();
 

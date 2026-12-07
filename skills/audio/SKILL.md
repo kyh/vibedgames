@@ -58,12 +58,22 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
   player's shot, strike or jump is clearly louder than rival shots, reloads,
   voices and every loop. Write that hierarchy down as relationships ("player
   shot ≥ 6 dB over the loudest bed") and measure it.
-- **Continuous sounds sit low.** No loop or bed is as loud as a player action,
+- **Continuous sounds sit low.** No loop or ambience bed is as loud as a player action,
   no bed has a period you can hear, and no bed contains something the player
   will read as an event (a gunshot buried in "battle ambience").
 - **Far is a different sound, not a quieter one.** Author near/far takes, or
-  at least low-pass and wet them by distance; every space has its own reverb
-  (`ConvolverNode` with a generated impulse response, see below).
+  at least low-pass and wet them by distance (audio LOD: far sources drop
+  layers, HRTF and reverb sends); every space has its own reverb zone
+  (`ConvolverNode` with a generated impulse response, see below), crossfaded
+  over ~0.5 s at the boundary.
+- **Spatial audio where position matters**: `PannerNode` with
+  `panningModel: "HRTF"` for the few sources the player must locate,
+  `"equalpower"` for the crowd. **Occlusion**: a source behind geometry is
+  low-passed to ~800–1500 Hz and 6–12 dB down, eased over ~100 ms.
+  **Doppler** is not in Web Audio: set `playbackRate` from closing speed,
+  clamped to ±10–15%, on fast movers only.
+- **Adaptive music**: stems or layers fade with intensity and change on bar
+  lines scheduled on the audio clock; stingers mark big events.
 - **Things the player needs are audible at play distance** (an enemy's steps
   in the dark, an objective cue) and also **shown on screen** for players who
   cannot hear them (`ship-ready` → accessibility).
@@ -74,13 +84,14 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
 
 ## Voices and repetition
 
-- **A voice budget with priorities.** Cap simultaneous sources (~24–32 on
-  desktop, ~16 on phones). When full, steal the **quietest, lowest-priority**
-  voice with a 10–20 ms fade, never the oldest and never with a click. Player
-  action, hits, UI, music and announcer are never stolen; enemy vocals go first.
-- **Shuffled bags, not random picks.** A frequent sound has several takes
-  (footsteps 6–8, shots 3–5) drawn from a shuffled bag that never repeats the
-  last take. Add ±3–5% rate and ±1 dB gain on top.
+- **A voice budget with priorities** (sound priority / voice limiting). Cap
+  simultaneous sources (~24–32 on desktop, ~16 on phones). When full, steal
+  the **quietest, lowest-priority** voice with a 10–20 ms fade, never the
+  oldest and never with a click. Player action, hits, UI, music and announcer
+  are never stolen; enemy vocals go first.
+- **Shuffled bags, not random picks** (randomized variation). A frequent sound
+  has several takes (footsteps 6–8, shots 3–5) drawn from a shuffled bag that
+  never repeats the last take. Add ±3–5% rate and ±1 dB gain on top.
 - **Play whole, end by rule.** A sound stops before its file ends only by a
   named rule (the action was interrupted, the voice was stolen). Echoes decay
   under the next shot; they are not cut by it.

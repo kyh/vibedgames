@@ -33,10 +33,26 @@ Everything no-ops when the game runs standalone: at its own origin, in a native
 shell, or framed by anything other than the wrapper, which names its iframe
 `WRAPPER_FRAME_NAME` so the game can tell.
 
-`createTouchControls()` is the one piece that runs the other way round: the
-touch-only pause button mounts only when the game is standalone on a coarse
-pointer. Inside the wrapper the wrapper's own pause button covers the action,
-so nothing mounts and the game keeps its top-right corner.
+Games draw no pause button of their own: Escape pauses, and the wrapper's
+Pause button covers touch.
+
+## Mute buttons on the title screen and the pause menu
+
+Games start muted until the player turns sound on (the choice is saved), and
+have no mute key. Every game shows a speaker button on its title or home
+screen, and its pause menu shows one too when `createPauseShell` gets `mute`:
+
+```ts
+import { createSoundToggle } from "@repo/embed";
+
+createSoundToggle(titleEl, { className: "my-sound", mute: { get: isMuted, set: setMuted } });
+```
+
+It sits in the top-right corner of `titleEl` (which must be positioned) until
+the game's CSS moves or restyles it through `className`. It redraws when the
+pause menu flips the sound, keeps its tap from reaching the game, and drops focus
+after a click so the next Space plays instead of muting again. Unmuting from it is a
+user gesture, so `set` should also resume the game's AudioContext.
 
 ## Overlays that a tap dismisses
 
@@ -49,7 +65,7 @@ import { sealPointerEvents } from "@repo/embed";
 sealPointerEvents(startEl); // before wiring its own dismissal handler
 ```
 
-`createPauseShell` and `createTouchControls` already do this for themselves.
+`createPauseShell` and `createSoundToggle` already do this for themselves.
 The two leaks it closes, and why `preventDefault()` on the dismissal handler is
 not one of the answers, are in [`src/pointer-seal.ts`](./src/pointer-seal.ts).
 

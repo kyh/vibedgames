@@ -364,9 +364,17 @@ Respawns and teleports are not errors: place the body and call `clear()`.
 
 **The two sims must agree.** Anything the host does to the guest's copy that
 the guest doesn't predict becomes a correction the player feels as
-rubber-banding. Examples are hit-stop freezing every body, a separation push,
+rubber-banding. Examples are hitstop freezing every body, a separation push,
 a speed debuff, or a stomp bounce. Either run it on the guest too, or deliver
 it as a state edge (a `hitSeq` in the row) that the guest applies locally.
+
+**Lag compensation (rewind).** A guest aims at puppets drawn about 100 ms or
+more in the past, so a host that tests the guest's shot against where bodies
+are now makes the guest miss what they saw. Stamp each shot intent with the
+guest's `interp.renderTime()` for the target's sender; the host keeps ~250 ms
+of each body's stamped positions and tests the shot against the positions at
+that stamp. Cap the rewind at ~200 ms, so a high-ping player cannot hit
+someone already behind cover on everyone else's screen.
 
 ## Races: claims
 
@@ -397,8 +405,12 @@ client.serverTick() + delay)` schedules a few ticks ahead to hide latency. A
 blip replays the missed ticks through `onTick`; a joiner starts from
 `tickClock` and `tickInputs()`, or from a world the host published with its
 tick, replayed forward with `tickInputs(t)`. The sim must be deterministic:
-fixed steps, no `Math.random()` without a shared seed, no frame-time
-integration.
+a fixed timestep (1/60 s from an accumulator, render interpolating between
+steps), no `Math.random()` without a shared seed, no frame-time integration.
+Floating-point results can differ across browsers and CPUs (`Math.sin`,
+`Math.pow`), so a lockstep sim keeps its state in integers or fixed-point,
+or uses its own trig tables; test it by running two copies on the same input
+log and diffing every tick.
 
 ## Big worlds: interest
 
@@ -416,6 +428,50 @@ nonsense into its own slot, not a substitute for the host validating intents.
 Room rules (`tickRate`, `interest`, `limits`, `lobby`, like `maxPlayers`) come
 from the first client into an empty room, so every client must pass the same
 ones.
+
+## Wire budget
+
+- **Bandwidth budget**: write a cap per player and measure it in DevTools →
+  Network → WS. Start at ≤ ~10 KB/s down per player at 20 Hz for an action
+  game.
+- **Delta encoding and quantisation**: patches already send only changed
+  leaves; also round what you send (positions to cm, angles to ~0.5°) so
+  idle jitter doesn't count as change.
+- **Extrapolation (dead reckoning)** covers late updates only briefly:
+  `maxExtrapolateMs` at most one send interval, `0` for grid movers.
+- **Input-to-photon latency**: your own press reaches the screen in ≤ ~50 ms
+  (≤ 3 frames); remotes add network delay plus the interpolation buffer,
+  which is why your own body is predicted. Measure from a frame-stamped
+  recording, never by feel.
+
+## Correctness
+
+The host is the one serializer: it applies intents one at a time, so
+shared state ends as if every intent ran in some order. These keep that true
+under reconnects, migrations and lag:
+
+- **Invariants**: facts that hold every tick (HP in [0, max], one owner per
+  pickup, score never decreases, each player in exactly one phase). Assert
+  them in dev builds and in the sim tests. A check that saw nothing (an empty
+  player list) fails rather than passes.
+- **Idempotency**: applying a message twice changes nothing more. Events carry
+  an id the host remembers; prefer "set HP to 40" over "subtract 10".
+  Reconnects replay.
+- **Atomicity**: a multi-field change lands whole: one `updateSharedState`
+  from one `emptyState()`, never several writes a reader can see between.
+- **Eventual consistency**: freeze inputs after a burst of play and diff every
+  client's shared state; they must match. One host's writes arrive in order
+  (linearizable for that host), but never assume an order across a host
+  change.
+- **Liveness**: a round always ends and a match always starts. Every wait has
+  a timeout and a fallback.
+- **No deadlock**: nobody waits on someone who waits on them (the host waiting
+  for "ready" from a guest who left). Countdowns drop players gone past a
+  grace period.
+- **No livelock**: two clients reacting to each other forever (each handing
+  host to the other) break ties by a fixed rule, such as lowest id.
+- **No starvation**: no player loses every tie. Claims are first come, first
+  served; rotate any other tie-break.
 
 ## Automated two-client check
 

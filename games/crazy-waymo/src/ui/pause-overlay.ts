@@ -226,7 +226,7 @@ export interface PauseOverlayOptions {
    *  has no keyboard to reach for, and pause is the one deliberate surface
    *  where a run-ending button is safe from a mis-tap. */
   onRestart: () => void;
-  /** The touch half of the M key, rendered by the shell. */
+  /** The game's sound, toggled from the pause menu. */
   mute: MuteAccessor;
 }
 

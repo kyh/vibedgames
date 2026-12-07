@@ -121,7 +121,7 @@ const inkCellOutlines = (sheet: Bitmap, count: number, frame: number, file: stri
   sheet.toFile(file);
 };
 
-test("sheet-qc flags an inked cell outline, and leaves clean art alone", () => {
+test("check-spritesheet flags an inked cell outline, and leaves clean art alone", () => {
   const dir = workspace();
   const clean = path.join(dir, "clean.png");
   const sheet = buildFigureSheet(clean, 4, 64);
@@ -141,7 +141,7 @@ test("sheet-qc flags an inked cell outline, and leaves clean art alone", () => {
   assert.equal(after.verdict, "warn", "a baked-in grid is a hard defect, not a hint");
 });
 
-test("sheet-qc does not mistake a solid rectangular sprite for a drawn grid", () => {
+test("check-spritesheet does not mistake a solid rectangular sprite for a drawn grid", () => {
   const dir = workspace();
   const sheet = path.join(dir, "blocks.png");
   buildSheet(sheet, 4, 1, 32);

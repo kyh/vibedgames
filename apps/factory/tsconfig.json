@@ -3,7 +3,6 @@
   "compilerOptions": {
     "lib": ["ES2024"],
     "types": ["node"],
-    "jsx": "react-jsx",
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true

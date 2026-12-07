@@ -25,8 +25,9 @@
 - **A new player meets enemies within seconds**, and keeps meeting them.
   The opening is survivable because early enemies die fast, not because
   they're absent.
-- **Each enemy attacks on its own readable clock**: wind-up, strike,
-  recovery. Several can hit at once. Damage is counted in blows to down.
+- **Each enemy attacks on its own readable clock** (telegraphing): wind-up
+  ≥ 300–500 ms for an attack meant to be dodged, strike, recovery as the punish
+  window. Several can hit at once. Damage is counted in blows to down.
 - **Pace in what the player experiences**: enemies met per minute, longest
   lull, blows to down. Write targets for each and measure them from real runs.
 - **The enemies-remaining number** equals alive plus still queued, every

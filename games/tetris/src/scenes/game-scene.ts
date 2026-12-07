@@ -1,9 +1,4 @@
-import {
-  createTouchControls,
-  notifyGameStarted,
-  pauseGame,
-  watchControlContext,
-} from "@repo/embed";
+import { notifyGameStarted, pauseGame, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import { Color, Scene } from "three";
 
@@ -18,7 +13,7 @@ import { pillarHeights, planZones, rankZones } from "../game/placement.ts";
 import type { ZonePlan, ZonePlans } from "../game/placement.ts";
 import type { Status } from "../game/state.ts";
 import { ParticlePool } from "../fx/particles.ts";
-import { resetSound, sfx, toggleMute } from "../fx/sfx.ts";
+import { resetSound, sfx } from "../fx/sfx.ts";
 import { WellFx } from "../fx/well-fx.ts";
 import { Keyboard } from "../input/keyboard.ts";
 import type { KeyboardHandlers } from "../input/keyboard.ts";
@@ -54,17 +49,6 @@ interface Repeat {
   das: number;
   arr: number;
 }
-
-const TOUCH_CONTROLS_CSS = `
-.tetris-touch-controls {
-  flex-direction: column;
-  --vg-touch-fg: #d7dcf0;
-  --vg-touch-bg: rgba(20, 22, 36, 0.66);
-  --vg-touch-bg-active: rgba(142, 162, 255, 0.28);
-  --vg-touch-border: 1px solid rgba(120, 134, 200, 0.28);
-  --vg-touch-radius: 10px;
-}
-`;
 
 const BEST_SCORE_KEY = "tetris-best-score";
 
@@ -216,11 +200,6 @@ export class GameScene {
     this.wellFx = new WellFx(this.scene);
     this.keyboard = new Keyboard(this.keyboardHandlers());
     this.touch = new TouchControls(this.touchHandlers());
-    createTouchControls({
-      className: "tetris-touch-controls",
-      css: TOUCH_CONTROLS_CSS,
-      styleId: "tetris-touch-controls-css",
-    });
     document.body.classList.toggle("touch", this.coarse);
     this.hud = new Hud(this.coarse, () => {
       this.startIfIdle();
@@ -385,9 +364,6 @@ export class GameScene {
       },
       hold: () => {
         this.doHold();
-      },
-      muteToggle: () => {
-        toggleMute();
       },
       orbit: (dir) => {
         this.doOrbit(dir);

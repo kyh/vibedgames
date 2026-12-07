@@ -6,7 +6,6 @@ export const CONTROLS: ControlsManifest = [
   { action: "turn", input: "← →", method: "keys" },
   { action: "reverse", input: "↓", method: "keys" },
   { action: "selfie cam", input: "SHIFT", method: "keys" },
-  { action: "mute", input: "M", method: "keys" },
   { action: "restart", input: "R", method: "keys" },
   { action: "restart", input: "CLICK", method: "mouse" },
   { action: "chomp", input: "SWIPE ↑", method: "touch" },

@@ -52,7 +52,6 @@ const FALLBACK_KEY_CODES = new Map<string, string>([
   ["d", "KeyD"],
   ["e", "KeyE"],
   ["escape", "Escape"],
-  ["m", "KeyM"],
   ["p", "KeyP"],
   ["s", "KeyS"],
   ["shift", "ShiftLeft"],

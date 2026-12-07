@@ -11,7 +11,6 @@ export class InputState {
   private touchSteer = 0;
   startPressed = false;
   restartPressed = false;
-  mutePressed = false;
   typing = false;
   private scripted: CarInput | null = null;
 
@@ -44,10 +43,6 @@ export class InputState {
 
     if (k === "r") {
       this.restartPressed = true;
-    }
-
-    if (k === "m") {
-      this.mutePressed = true;
     }
 
     this.keys.add(k);
@@ -136,12 +131,6 @@ export class InputState {
   consumeRestart() {
     const v = this.restartPressed;
     this.restartPressed = false;
-
-    return v;
-  }
-  consumeMute() {
-    const v = this.mutePressed;
-    this.mutePressed = false;
 
     return v;
   }

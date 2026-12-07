@@ -802,7 +802,6 @@ export class Hud {
           ["SPACE", "attack"],
           ["E", "special"],
           ["SHIFT", "boost"],
-          ["M", "sound on and off"],
         ];
 
     if (this.padSeen) {

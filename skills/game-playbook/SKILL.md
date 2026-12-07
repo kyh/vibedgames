@@ -105,7 +105,7 @@ damage). Each is a few lines; together they're the whole difference.
 
 - **Screen shake** on impact: `this.cameras.main.shake(80, 0.005)` (bigger for
   player damage, smaller for a hit landed).
-- **Hit-stop** on meaningful hits — freeze for a beat so blows land:
+- **Hitstop** on meaningful hits — freeze for a beat so blows land:
   `this.physics.world.pause(); this.time.delayedCall(45, () => this.physics.world.resume());`
 - **Knockback**: shove the target away from the source on hit
   (`body.setVelocity(cos*K, sin*K)`), and ignore AI steering for ~150ms so the
@@ -136,6 +136,8 @@ damage). Each is a few lines; together they're the whole difference.
   hero and enemies read BIG — a too-wide camera makes everything feel small and
   floaty. Show ~9–12 character-heights tall.
 - **Easing everywhere**: tween with `Sine/Quad/Back/Cubic`, never linear pops.
+- **Feedback layering**: each of these events answers on the same frame in
+  sound + visual + motion together; one channel alone reads as broken.
 - **Sound** (not optional): generate SFX/music with `vg generate` (audio
   models) — a hit thwack, a death pop, a loop — and play on the same events,
   through one master chain with buses (`audio`). Sound is most of the
@@ -166,7 +168,7 @@ damage). Each is a few lines; together they're the whole difference.
 This playbook is the index; when a step needs real depth, load the module:
 
 - `ask-me` — the idea is fuzzy; interview the user into a build-ready spec.
-- `game-feel` — tuning numbers for input forgiveness, movement, hit stop,
+- `game-feel` — tuning numbers for input forgiveness, movement, hitstop,
   trauma shake, audio feel. The craft checklist above is the summary; that's
   the reference.
 - `animation` — sprite animation craft: frame budgets, attack timing, cancel

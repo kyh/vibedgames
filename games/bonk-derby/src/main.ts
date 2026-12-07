@@ -1,4 +1,4 @@
-import { createTouchControls, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -10,7 +10,7 @@ import "@fontsource/silkscreen/400.css";
 import "@fontsource/silkscreen/700.css";
 import * as THREE from "three";
 
-import { isMuted, setAudioPaused, setMuted, setWorldLevel, unlockAudio } from "./audio/sfx.ts";
+import { setAudioPaused, setWorldLevel, unlockAudio } from "./audio/sfx.ts";
 import { IS_TOUCH, Input } from "./input/input.ts";
 import { joinRoom } from "./net/session.ts";
 import { pauseOverlay } from "./pause-overlay.ts";
@@ -175,14 +175,10 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (event.code === "KeyM") {
-    setMuted(!isMuted());
-  } else if (!game.playing) {
+  if (!game.playing) {
     titleKey(event);
   }
 });
-
-createTouchControls();
 
 let paused = false;
 

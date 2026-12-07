@@ -20,6 +20,10 @@ not the mean.
   budget names its cause. Keep the unattributed share small.
 - **Pin adaptive quality while benchmarking**, or the number measures the
   adapter.
+- **Know which side is the wall.** Halve the render scale: if frame time
+  drops, the frame is GPU-bound (pixels, overdraw, post, fill rate) and
+  triangle cuts won't help; if not, it is CPU-bound (draw calls, JS, physics,
+  GC). Optimise the side that sets the frame time.
 
 ## Written budgets
 
@@ -35,6 +39,7 @@ Write them before optimising, and keep them in one file:
 | Pixels drawn                      | ≤ ~2.5 M device px / ≤ ~1.5 M     |
 | Shader compiles after first frame | 0                                 |
 | Allocations per steady frame      | 0                                 |
+| Overdraw, worst view (average)    | ≤ 2–3×                            |
 
 ## The usual wins, in order
 
@@ -59,6 +64,55 @@ Write them before optimising, and keep them in one file:
 8. **Menus and previews draw only what changed.** A still 3D preview doesn't
    re-render every frame; a pause menu doesn't cost more than play.
 
+## Where the frame goes
+
+Name the cost before cutting it:
+
+- **Frame budget split.** 16.7 ms at 60 fps (8.3 at 120), divided per system
+  in writing, with ~20% left for the browser.
+- **Hitch vs stutter.** A hitch is one long frame (GC, a shader compile, an
+  upload, a sync decode); stutter is uneven pacing. Each hitch in the frame
+  log names its cause.
+- **Fill-rate or bandwidth bound.** GPU time set by pixels shaded (resolution
+  × overdraw × shader cost) or memory traffic (big textures, many full-screen
+  targets). Fix with fewer, smaller passes and the pixel budget, not fewer
+  triangles.
+- **GPU timers.** Pass timing from timestamp queries
+  (`renderer.resolveTimestampsAsync()` on WebGPU,
+  `EXT_disjoint_timer_query_webgl2` where present); the Performance panel for
+  CPU and GC.
+- **Draw calls and state changes.** One draw per mesh × material × pass
+  (shadow passes count again); switching material, shader or texture between
+  draws costs on its own. Share materials, atlas textures, sort by material.
+- **LOD, HLOD, impostors.** Lower-detail versions where the swap is under
+  ~1 px on screen; a cluster of far objects merged into one simplified mesh
+  (HLOD); a camera-facing card of a pre-rendered view for many far copies
+  (impostors), rendered into an atlas once at load.
+- **Culling.** Frustum culling is per object, so split huge meshes; add
+  distance culling per object class and small-object culling (under a few
+  pixels). Occlusion only by hand (rooms, portals, zones): the browser has no
+  hierarchical-Z occlusion.
+- **Streaming.** Load what the player is about to see, decode off the main
+  thread, upload in small pieces across frames.
+- **Shader permutations.** Every distinct mix of material features, light
+  count and fog is its own program. A fixed light count and shared materials
+  keep the set small and precompiled.
+- **Time slicing.** Spread heavy work over frames under a per-frame ms cap
+  (AI thinks for a tenth of agents per frame, paths in chunks).
+- **Workers, not threads.** Pathfinding, generation, physics and decoding can
+  move to a Web Worker; transfer `ArrayBuffer`s. `SharedArrayBuffer` needs
+  cross-origin isolation headers, which portals may not send.
+- **Data-oriented layout** for thousands of entities (bullets, particles,
+  crowds): flat typed arrays iterated in order, pooled, never one object each.
+- **Dynamic resolution.** Render scale is the first adaptive step; upscale
+  with `FSR1Node` (fragment-bound only) or `TAAUNode` on WebGPU, bilinear on
+  WebGL. Never scale the HUD.
+- **Not in the browser**: variable rate shading, async compute, GPU occlusion
+  culling, register-pressure tooling. GPU-driven indirect draws exist on
+  WebGPU but three.js won't cull or batch on the GPU for you; reach for them
+  only when a profile shows draw submission is still the wall after
+  instancing and batching.
+
 ## Adaptive quality
 
 - Step down the **world** first (shadows, post, foliage density, render scale)
@@ -74,7 +128,9 @@ Write them before optimising, and keep them in one file:
 
 Play for 30+ minutes with level switches and watch the whole tab's memory
 (`performance.measureUserAgentSpecificMemory()` where available, otherwise the
-browser task manager) and frame time per minute. Both stay flat. Dispose
+browser task manager) and frame time per minute. Both stay flat. On a phone,
+read frame time at minute 10, not minute 1: thermal throttling lowers clocks
+after a few minutes of full load, and the tier must hold the floor when hot. Dispose
 geometries, materials, textures and render targets on level exit.
 
 ## Pace frames by what lands

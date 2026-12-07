@@ -1,6 +1,6 @@
 import { Game, Scale, WEBGL } from "phaser";
 import type { Types } from "phaser";
-import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { createSoundToggle, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 
 import { CONTROLS } from "./controls.ts";
 import { initPoseCamera } from "./input/camera.ts";
@@ -84,10 +84,17 @@ initPoseCamera(poseJump);
 
 let froze = false;
 
-const pauseOverlay = createFlappyPauseOverlay(CONTROLS, {
+const sound = {
   get: () => gameScene()?.isMuted() ?? true,
-  set: (next) => gameScene()?.setMuted(next),
-});
+  set: (next: boolean) => gameScene()?.setMuted(next),
+};
+
+const pauseOverlay = createFlappyPauseOverlay(CONTROLS, sound);
+const startScreen = document.querySelector<HTMLElement>("#start");
+
+if (startScreen) {
+  createSoundToggle(startScreen, { className: "fd-sound", mute: sound });
+}
 
 setPauseHandlers({
   onPause: () => {

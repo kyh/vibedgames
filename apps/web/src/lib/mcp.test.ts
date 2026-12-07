@@ -13,7 +13,7 @@ import { handleMcpRequest } from "./mcp.ts";
 import type { McpApps } from "./mcp-gallery.ts";
 import { GALLERY_URI } from "./mcp-gallery-schema.ts";
 import type { Skill } from "./mcp-tools.ts";
-import { MEDIA_MODELS, tools as mcpTools } from "./mcp-tools.ts";
+import { deployGuidance, MEDIA_MODELS, tools as mcpTools } from "./mcp-tools.ts";
 
 const { close, db } = await startD1();
 
@@ -161,7 +161,7 @@ const callResult = z.object({
 });
 
 describe("mcp endpoint", () => {
-  test("initializes as vibedgames with instructions", async () => {
+  test("initializes as vibedgames, its instructions naming live tools and no credential", async () => {
     const { body, response } = await rpc("initialize", {
       capabilities: {},
       clientInfo: { name: "test", version: "1.0.0" },
@@ -180,7 +180,15 @@ describe("mcp endpoint", () => {
       .parse(body);
 
     assert.strictEqual(result.serverInfo.name, "vibedgames");
-    assert.match(result.instructions, /Authorization: Bearer vg_/u);
+    assert.doesNotMatch(result.instructions, /Bearer|VG_TOKEN|npx/u);
+
+    const tools = await listTools();
+    const live = new Set(tools.map((tool) => tool.name));
+    const named = result.instructions.match(/\b(?:asset|games|generate|playtest)_\w+/gu) ?? [];
+    assert.deepStrictEqual(
+      named.filter((name) => !live.has(name)),
+      [],
+    );
   });
 
   test("names each tool for its vg command, spaces as underscores", async () => {
@@ -204,7 +212,8 @@ describe("mcp endpoint", () => {
         "asset_aseprite_inspect",
         "asset_build_sequence_gif",
         "asset_chroma_clean",
-        "asset_image_util",
+        "asset_compare_reference",
+        "asset_scale_image",
         "asset_manifest_check",
         "asset_manifest_export_json",
         "asset_normalize_canvas",
@@ -214,9 +223,8 @@ describe("mcp endpoint", () => {
         "asset_pixel_snapper_sheet",
         "asset_process_sheet",
         "asset_recover_component_frames",
-        "asset_ref_sxs",
         "asset_sheet_probe",
-        "asset_sheet_qc",
+        "asset_check_spritesheet",
         "asset_size_contract",
         "asset_sizes",
         "asset_sprite_baseline",
@@ -399,6 +407,7 @@ describe("mcp endpoint", () => {
     const missing = callResult.parse(unknown.body);
     assert.strictEqual(missing.result.isError, true);
     assert.match(missing.result.content[0]?.text ?? "", /NOT_FOUND/u);
+    assert.match(missing.result.content[0]?.text ?? "", /Call skills without a name/u);
   });
 
   test("refuses an argument a tool does not take, and names the ones it does", async () => {
@@ -414,6 +423,7 @@ describe("mcp endpoint", () => {
       result.content[0]?.text ?? "",
       /Unknown argument \\"verbose\\": this tool takes name\. Nothing ran\./u,
     );
+    assert.match(result.content[0]?.text ?? "", /Call again with only name/u);
   });
 
   test("refuses any argument to a tool that takes none", async () => {
@@ -784,5 +794,46 @@ describe("mcp endpoint", () => {
 
     const response = await handleMcpRequest(request, contextWith(null), skills, apps);
     assert.strictEqual(response.status, 413);
+  });
+});
+
+describe("deployGuidance", () => {
+  const staged = {
+    bundleUpload: null,
+    deploymentId: "dep_1",
+    fileCount: 2,
+    gameId: "game_1",
+    published: false,
+    sourceUpload: null,
+    totalBytes: 10,
+    uploads: [],
+    url: null,
+  };
+
+  const upload = { headers: { "content-type": "application/gzip" }, url: "https://x.test/put" };
+
+  test("after a bundle slot, says to PUT the tar and publish with the deployment's id", () => {
+    assert.match(
+      deployGuidance("pong", { ...staged, bundleUpload: upload }),
+      /PUT the built game.*call deploy with slug "pong", deploymentId "dep_1" and publish: true\./u,
+    );
+  });
+
+  test("after presigned uploads, says to PUT each file and publish", () => {
+    assert.match(
+      deployGuidance("pong", { ...staged, uploads: [{ ...upload, path: "index.html" }] }),
+      /^PUT each file in uploads/u,
+    );
+  });
+
+  test("after staging files, offers to add more or publish", () => {
+    assert.match(deployGuidance("pong", staged), /^Staged 2 files\./u);
+  });
+
+  test("once published, hands over the live link", () => {
+    assert.equal(
+      deployGuidance("pong", { ...staged, published: true, url: "https://pong.vibedgames.com" }),
+      "Live at https://pong.vibedgames.com: give the person this link.",
+    );
   });
 });

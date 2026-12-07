@@ -36,8 +36,12 @@ and reference sheets: `character-design`. Loading and skinning:
 ## Locomotion
 
 - **Authored or captured clips blended by speed** (a 1D blend of idle, walk,
-  run), with feet planted and legs still at idle. Procedural layers add small
-  corrections, never replace a limb's pose.
+  run), with feet planted and legs still at idle. Motion matching (picking
+  each pose from a large mocap database) is too heavy for a web download;
+  the blend is the browser's answer. Procedural animation (lean into turns,
+  head look-at, tail and cloth springs) adds small corrections, never
+  replaces a limb's pose. Active ragdoll (physics driven toward the animated
+  pose) only for games whose fun is floppy bodies.
 - **Ease gait and layer weights** over 0.15–0.3 s, so the body never pops,
   flips or jitters while starting, strafing or stopping.
 - **Feet don't slide**: stride phase follows ground covered, a new gait starts

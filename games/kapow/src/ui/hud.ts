@@ -1,3 +1,5 @@
+import { createSoundToggle } from "@repo/embed";
+import type { MuteAccessor } from "@repo/embed";
 import { MATCH_SIZE, MAX_BOMBS, MAX_RANGE, MAX_SPEED_UPS } from "../shared/constants.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") => {
@@ -15,6 +17,8 @@ export interface HudHandlers {
   onPlay: () => void;
   onCycle: (step: number) => void;
   onAgain: () => void;
+  /** The game's sound switch, for the title screen's speaker button. */
+  sound: MuteAccessor;
 }
 
 export interface Standing {
@@ -95,6 +99,7 @@ export class Hud {
     });
     const hint = el("div", "hint", "MOVE  WASD / ARROWS  ·  BOMB  SPACE");
     this.title.append(logo, picker, play, hint);
+    createSoundToggle(this.title, { className: "kp-sound", mute: handlers.sound });
 
     this.results.addEventListener("click", (event) => {
       if (event.target instanceof HTMLButtonElement) {
