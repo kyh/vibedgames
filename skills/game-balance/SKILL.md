@@ -82,6 +82,10 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 - **Pity timers**: each miss, shrink non-target weights by
   `100 / max_rolls_before_guarantee` percent — certain by roll N, still feels
   random. Add one when the max dry streak exceeds ~2× the expected.
+- **Extrinsic rewards amplify, never replace.** Points, unlocks and streaks
+  (extrinsic) make an already-fun verb (intrinsic) last longer; on a dull verb
+  they read as a chore. Check the verb with the score hidden first
+  (`design-lenses` → the Toy).
 - **Never silently nerf an established reward rate** — extinction produces
   persistence, then frustration, then quitting (Hopson). Replace, don't
   reduce.
@@ -104,6 +108,20 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
   minutes-long browser games, run-based usually fits. First prestige should
   arrive in the first session or two; place milestone bumps just past the
   natural wall so reset always has a visible goal.
+
+## Reasons to come back (meta features)
+
+Each one is optional; pick only those the game's loop can feed.
+
+- **Collections / completionism**: finite sets with visible progress
+  (`7/12`), every item reachable by playing, never only by paying.
+- **Social presence**: other people visible even in a solo game (ghosts of
+  others' runs, names on a board, a live player count).
+- **Daily rhythm**: a daily seed or challenge, or world state keyed to time
+  of day. A missed day costs nothing; never punish absence.
+- **Replayability**: run two shows something run one did not (seeds,
+  modifiers, routes, an unlock). Simulate it: if 20 seeded runs look alike,
+  the variation is cosmetic.
 
 ## Balance audit (scriptable — simulate the economy headlessly)
 

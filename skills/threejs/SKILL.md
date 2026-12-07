@@ -363,6 +363,7 @@ Common hex colors:
 ## Anti-Patterns to Avoid
 
 - **Wrong OrbitControls path** → `THREE.OrbitControls` is undefined in modern Three.js. Import from `three/addons/controls/OrbitControls.js`.
+- **A big world drawn far from the origin** → 32-bit GPU floats lose precision, so close-up geometry and the camera jitter a few kilometres out. Rebase the origin: when the player passes ~1–2 km from (0,0,0), shift the world (and every stored position) back so the camera stays near zero.
 - **Loading three from a CDN (unpkg, jsDelivr, an import map)** → the game breaks when that origin does, and the pinned URL drifts from the `three` your types assume. Install from npm and let Vite bundle it.
 - **Forgetting `scene.add(object)`** → object won't render, silent failure.
 - **Old `requestAnimationFrame` instead of `setAnimationLoop`** → more verbose, doesn't handle WebXR. Use `renderer.setAnimationLoop((time) => { ... })`.
@@ -392,4 +393,4 @@ Use ES modules from the `three` package or CDN — CommonJS and the global `THRE
 
 ## See Also
 
-See the **Reference Files** table near the top for the full map of `references/` (gameplay systems, physics, controllers/camera, GLTF loading, game patterns, generated assets, advanced topics, debugging) and `vg check canvas`. For 2D games use the `phaser` skill; for engine-agnostic feel/balance/level/onboarding craft use the `game-feel`, `game-balance`, `level-design` and `onboarding` skills. When a brief names a rendering or performance technique (SSR, CSM, GTAO, TAA, impostors, HLOD, ray tracing…), `studio-terms` → `references/rendering.md` and `references/performance.md` give the r187 class that implements it, whether it is WebGPU-only, and the substitute when the browser has none.
+See the **Reference Files** table near the top for the full map of `references/` (gameplay systems, physics, controllers/camera, GLTF loading, game patterns, generated assets, advanced topics, debugging) and `vg check canvas`. For 2D games use the `phaser` skill; for engine-agnostic feel/balance/level/onboarding craft use the `game-feel`, `game-balance`, `level-design` and `onboarding` skills. When a brief names a rendering technique (SSR, CSM, GTAO, TAA, volumetric fog, ray tracing…), `look` → `references/rendering-techniques.md` gives the r187 class that implements it, whether it is WebGPU-only, and the substitute when the browser has none; performance techniques (LOD, HLOD, impostors, culling, time slicing) are in `ship-ready` → `references/performance.md`.

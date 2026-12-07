@@ -199,10 +199,6 @@ This playbook is the index; when a step needs real depth, load the module:
   agents break it, play it cold and judge feel, look, sound and release.
 - `trailer` — make the game filmable, then plan, capture, cut and gate a
   trailer or montage.
-- `studio-terms` — the studio vocabulary (coyote time, hitstop, client-side
-  prediction, frame budget, tone mapping…), each term with its target number
-  and owning skill, and what to use instead when a AAA technique doesn't exist
-  in the browser. Write specs and punch items in these terms.
 
 References in this skill:
 

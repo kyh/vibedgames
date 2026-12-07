@@ -64,8 +64,8 @@ Every spec number lives in that file and nowhere else.
   moment), and a regression is fixed by restoring first. When the cause
   isn't obvious, bisect: `git bisect run` with a check that fails on the
   fault.
-- **Say it in studio terms.** Updates and register rules use the names in
-  `studio-terms` with their numbers ("coyote time now 100 ms", "p99 frame
+- **Say it in studio terms.** Updates and register rules use the craft
+  skills' names with their numbers ("coyote time now 100 ms", "p99 frame
   24 ms on the test phone"), so the person and every agent mean the same
   thing.
 

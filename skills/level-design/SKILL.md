@@ -21,7 +21,7 @@ code-generated levels — generators should emit the same grammar.
   goal or a landmark visible from afar, or one turn away, from every point;
   leading lines (platform edges, coin trails) aimed along the golden
   (critical) path; one saturated accent color reserved
-  for interactables; motion for anything that must not be missed.
+  for interactables (the signifier that says "you can use this"); motion for anything that must not be missed.
 - **Experiential density** (points of interest density; Valve's Half-Life
   cabal): a stimulus — enemy,
   pickup, set piece — every few seconds of _distance traveled_, never timers.
@@ -60,7 +60,8 @@ code-generated levels — generators should emit the same grammar.
    source telegraphed + escapable).
 7. Playtest mechanically: log time-per-room and death positions (a death
    heatmap spike = a telegraphing failure, not "players are bad"). Self-test
-   at max speed and min skill.
+   at max speed and min skill. Telemetry from real players (not your own
+   playtests) needs the person's go-ahead and a privacy note.
 8. Optional difficulty last, Celeste-style layers: collectible on the risky
    route per level, then a "B-side" hard remix reusing the same tilemap with
    extra hazards — big replay value, near-zero new assets.
@@ -139,7 +140,7 @@ counts as designed. Apply on top of the core rules.
   every path that picks a spawn.
 - **Threat arrives from several sides** at a useful range wherever the player
   stands, in every door/gate state.
-- **The world guides the player**: from anywhere, the next place to go is
+- **The world guides the player** (wayfinding): from anywhere, the next place to go is
   readable by light the world carries (a lit doorway, a beacon), with a spoken
   or written hint when they are lost.
 - **Matching a reference map**: list every item of the target (openings per
@@ -148,4 +149,5 @@ counts as designed. Apply on top of the core rules.
 
 Related skills: `game-playbook` (build order), `onboarding` (the first 30
 seconds), `game-balance` (wave economy/scaling math), `phaser` (tilemaps),
-`studio-terms` (design and navigation terms with targets).
+`game-ui` (minimap, compass and waypoint markers when the world alone can't
+guide).

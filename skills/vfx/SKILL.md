@@ -103,7 +103,8 @@ Phaser: create emitters once, fire with `explode(n, x, y)`.
 
 ## Ambience — does it feel like a place?
 
-Combat FX make actions land; ambience makes the world exist. Audit any
+Combat FX make actions land; ambience makes the world exist (studios call it
+**ambient life**: things that move without the player). Audit any
 static-feeling scene against these, all cheap:
 
 - **Air has substance**: a handful of drifting motes/leaves/embers at low

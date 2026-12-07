@@ -6,13 +6,12 @@ description: "Tune how a game feels — input forgiveness (coyote time, input bu
 # Game feel: the numbers
 
 Game feel = real-time control + simulated space + polish (Swink). The polish
-amplifies the simulation but never lies about it: if the screen shakes,
+(studios call it **juice**) amplifies the simulation but never lies about it: if the screen shakes,
 something must have hit. Small tweaks compound — Vlambeer's flat shooter
 becomes Nuclear Throne via ~30 individually-invisible tricks. Apply them in
 passes, then **play it**: feel is tuned in motion, never designed on paper.
 
-The bold names below are the studio terms (`studio-terms` →
-`references/feel.md` defines each with its target). Use them, with their
+The bold names below are the terms a studio uses. Use them, with their
 numbers, in code, tuning panels and punch items: "coyote time 100 ms", not
 "a bit of leeway".
 
@@ -143,7 +142,8 @@ Working method:
 - **Haptics / rumble**: `gamepad.vibrationActuator?.playEffect("dual-rumble",
   { duration: 60–120, strongMagnitude, weakMagnitude })` (Chromium, not
   Baseline: feature-detect) and `navigator.vibrate(10–30)` on Android (none on
-  iOS). Behind a setting, never the only channel.
+  iOS). Behind a setting, never the only channel. DualSense adaptive triggers
+  have no web API: don't promise them.
 - **Weight / heft** is all of these at once: slower acceleration,
   anticipation, longer hitstop, a lower sound, a camera kick, a longer
   recovery. Tune them together, never mass alone.
@@ -256,4 +256,4 @@ distances by eye and SFX timing by ear; memory of feel is unreliable.
 
 Related skills: `game-playbook` (build order + basic craft pass), `phaser`
 (engine APIs), `onboarding` (difficulty feel), `design-lenses` (is it fun at
-all), `studio-terms` (every feel term with its target).
+all).

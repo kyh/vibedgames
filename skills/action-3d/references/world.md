@@ -29,6 +29,11 @@
   step-up, and no side entry onto a staircase.
 - **Step over what a person steps over**: small debris is not a wall, and no
   gap narrower than a body holds anyone.
+- **Slope handling**: walkable up to a slope limit of 45–50°, sliding above
+  it, and snapped to the ground going down (snap distance about the step
+  offset), so running over a crest never launches the player and speed runs
+  along the slope, not across it (`threejs` kinematic resolver:
+  `maxSlopeClimbAngle`, `snapToGround`).
 
 ## The solver
 
@@ -43,7 +48,8 @@
 
 ## Bodies at rest
 
-- Ragdolls fall with weight, come to rest on real geometry soon after, and
+- Ragdolls fall with weight, come to rest on real geometry within a couple
+  of seconds, and
   never spin, launch, shake or float (cap angular velocity, add damping, sleep
   thresholds).
 - Every corpse and piece of debris leaves within a fixed game-time deadline,

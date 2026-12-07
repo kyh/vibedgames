@@ -1,10 +1,15 @@
-# Rendering terms: light, surfaces, image
+# Rendering techniques in the browser
 
-Owners: `look` decides what the frame should look like; `threejs` owns the
-API (→ `references/graphics-recipes.md`). Class names are three.js r187.
+A reference image, a brief or a review will name techniques from AAA
+engines: GI, cascaded shadows, SSR, TAA, clear coat, froxel fog. This file
+turns each into what to build in three.js r187, the target that makes it
+right, and the substitute when the browser can't run it. Pick from it after
+the look page says what the frame needs (`../SKILL.md` §1), never before.
+The API details are in `threejs` → `references/graphics-recipes.md`.
+
 **WebGPU-only** marks a TSL node that needs `WebGPURenderer`; everything else
-works on `WebGLRenderer` too. Each section
-ends with what to do when a term names a technique the browser can't run.
+works on `WebGLRenderer` too. Never tell the person a game "has" a technique
+from a **Not in the browser** list; name the substitute.
 
 ## Light
 

@@ -8,23 +8,27 @@ description: "Art-direct a 3D browser game's image: turn a reference into pass/f
 This is art direction for a three.js (or any 3D) game: what the frame should
 look like and how to tell whether it does. The `threejs` skill owns the API
 (materials, post, shadows, z-fighting fixes); this skill owns the decisions.
-Lighting specifics: [references/lighting.md](references/lighting.md). Every
-rendering term (GI, CSM, GTAO, SSR, TAA, tone mapping, texel density…) with
-its three.js class and target, and the substitute for techniques the browser
-can't run (ray tracing, virtual shadow maps, virtual texturing): `studio-terms`
-→ `references/rendering.md`. Write look statements in those terms. The bar
+Lighting specifics: [references/lighting.md](references/lighting.md). Each
+technique a reference or brief names (GI, CSM, GTAO, SSR, TAA, clear coat,
+volumetric fog…) as the three.js r187 class to use, its target, and the
+substitute for what the browser can't run (ray tracing, virtual shadow maps,
+virtual texturing): [references/rendering-techniques.md](references/rendering-techniques.md).
+The bar
 and the critic loop that judge it: `game-playbook` →
 `references/visual-bar.md`, `references/critic-loop.md`,
 `references/quality-bar.md`.
 
 ## 1. Write the look down before you tune it
 
+Studios call this look development: lock lighting, materials, grade and lens
+on one small test scene against the references before building content.
+
 - **Turn the reference into statements a stranger can mark pass or fail** on a
   capture. Not "make it moody" but "with nothing lit, the night is near black,
   not dusk blue"; "the player always shows a lit side and a shade side";
   "vertical FOV 55°". Cover the lens, exposure, where light comes from, the
   palette, the ground, the hands or held item, the HUD.
-- **Measure the reference.** Sample its frames: average luminance, share of
+- **Measure the reference** (reference matching). Sample its frames: average luminance, share of
   crushed blacks and blown whites, dominant hues, saturation, FOV estimate.
   Write those numbers beside each statement. An adjective in a note ("a bit
   warmer") is a direction, never a slider to turn up three times.

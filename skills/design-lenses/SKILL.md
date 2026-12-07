@@ -67,7 +67,8 @@ browser-game failure mode.)
   _Smell: run two has seen 100% of the content._
 - **Curiosity** — what questions live in the player's mind ("what's at 100
   points?")? _Smell: nothing teased, no visible next milestone._
-- **The Toy** — strip the goals: is it fun to merely fiddle with? _Smell:
+- **The Toy** (sandbox / toybox) — strip the goals: is it fun to merely
+  fiddle with? _Smell:
   movement functional but dead; nobody would touch it without a score._
 - **Pleasure** (pairs with MDA aesthetics) — which pleasures exist
   (sensation, anticipation, triumph, destruction); which genre-expected ones
@@ -179,6 +180,4 @@ minute 1 = no legs, regardless of polish.
 
 Related skills: `game-feel` (implements Juiciness/Feedback findings),
 `onboarding` (implements Accessibility/Flow findings), `game-balance`
-(implements Choices/Reward findings), `game-playbook` (the build recipe),
-`studio-terms` (the design vocabulary — core loop, flow, affordance,
-signifier, risk vs reward — each with a pass/fail test).
+(implements Choices/Reward findings), `game-playbook` (the build recipe).

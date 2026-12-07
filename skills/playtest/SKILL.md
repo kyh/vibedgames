@@ -167,8 +167,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
   **property-based test** asserts a rule over many seeded cases (every spawn
   on the navmesh, replay equals live); a **regression gate** blocks the build
   when a tracked number (p99 frame time, bytes before title) gets worse. A bug
-  fixed twice gets a regression gate. Terms: `studio-terms` →
-  `references/netcode.md` § Tests.
+  fixed twice gets a regression gate.
 - **The person's exact path.** Reproduce a reported bug on the build they are
   served (the deployed URL), started the way they start it, with their saved
   settings and a return visit, and see the fix there.

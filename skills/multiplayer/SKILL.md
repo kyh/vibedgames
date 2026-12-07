@@ -43,12 +43,12 @@ The SDK also ships the netcode pieces every real-time game needs. Use them rathe
 
 And the party server runs the services no single client can do fairly:
 
-- **Claims** — `client.claim(key)`: first come, first served, one hop (pellets, pickups, harvests): the fix for **race conditions** over one item.
+- **Claims** — `client.claim(key)`: first come, first served, one hop (pellets, pickups, harvests): the fix for **race conditions** over one item, applied optimistically (**optimistic UI**: eat it now, undo on refusal).
 - **Tick rooms** — `tickRate` + `sendInput` + `onTick`: ordered inputs for lockstep and **rollback netcode** (needs **determinism** and a **fixed timestep**).
 - **Interest** — `interest: { radius }`: **interest management**; far players stop receiving each other's state.
 - **Limits** — `limits: { hp: { min, max } }`: the server drops out-of-range player state (a floor for **cheat resistance**, not a substitute for the host validating intents).
 
-See [references/architecture.md](references/architecture.md) → Throttling, Latency, Races, Lockstep and rollback. Every netcode and correctness term (lag compensation, delta encoding, idempotency, invariants, liveness…) is defined against this model in `studio-terms` → `references/netcode.md`.
+See [references/architecture.md](references/architecture.md) → Throttling, Latency, Races, Lockstep and rollback, Wire budget, Correctness.
 
 ## Room caps (overflow to new rooms)
 
