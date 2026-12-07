@@ -143,10 +143,10 @@ vg playtest diff snapshot --baseline /tmp/before.txt   # accessibility-tree diff
 
 A baseline taken without freezing the scene first is a flake generator — the freeze checklist and the "when not to take a baseline at all" judgment are in `references/canvas-determinism.md`.
 
-**Against a reference shot** — `vg asset ref-sxs` puts a locked ref beside a live capture at matched height and writes a blurred twin for the blur test, which passes only when both halves read as the same genre and production tier:
+**Against a reference shot** — `vg asset compare-reference` puts a locked ref beside a live capture at matched height and writes a blurred twin for the blur test, which passes only when both halves read as the same genre and production tier:
 
 ```sh
-vg asset ref-sxs --ref refs/ref-01.png --game captures/still-01.png --out captures/sxs-01.png
+vg asset compare-reference --ref refs/ref-01.png --game captures/still-01.png --out captures/comparison-01.png
 ```
 
 The loop that consumes these — locked refs, per-game bar, fresh critic — is `game-playbook` → `references/visual-bar.md` and `references/critic-loop.md`.
@@ -217,7 +217,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 ## Bundled Resources
 
 - `vg check scripted-playtest` — the progression-measuring bot; run it, read the JSON report
-- `vg asset ref-sxs` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
+- `vg asset compare-reference` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
 - `references/scripted-playtest.md` — diagnostics contract, metrics, difficulty/fairness runs
 - `references/autonomous-playtest.md` — `vg playtest run`: making a game playable by the model (`__GAME_PLAYTEST__`), flags, what the model sees, reading a run as a playtest
 - `references/canvas-determinism.md` — deterministic mode, readiness, flake triage, Phaser/Three.js specifics

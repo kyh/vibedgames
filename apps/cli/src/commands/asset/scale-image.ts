@@ -37,7 +37,7 @@ export const run = (argv: readonly string[]) => {
       const [, input = "", output = ""] = args.positionals;
 
       if (input === "" || output === "") {
-        failUsage("Usage: vg asset image-util resize <in.png> <out.png> --size WxH");
+        failUsage("Usage: vg asset scale-image resize <in.png> <out.png> --size WxH");
       }
 
       const spec = getString(args, "size") ?? "";
@@ -55,7 +55,7 @@ export const run = (argv: readonly string[]) => {
       const paths = args.positionals.slice(1);
 
       if (paths.length === 0) {
-        failUsage("Usage: vg asset image-util size <file.png> [...]");
+        failUsage("Usage: vg asset scale-image size <file.png> [...]");
       }
 
       for (const path of paths) {
@@ -73,7 +73,7 @@ export const run = (argv: readonly string[]) => {
       const [, input = "", output = ""] = args.positionals;
 
       if (input === "" || output === "") {
-        failUsage("Usage: vg asset image-util upscale <in.png> <out.png> --factor 8");
+        failUsage("Usage: vg asset scale-image upscale <in.png> <out.png> --factor 8");
       }
 
       const factor = getInt(args, "factor", 8);
@@ -96,7 +96,7 @@ export const run = (argv: readonly string[]) => {
     ]).get(args.positionals[0] ?? "");
 
     if (mode === undefined) {
-      failUsage("Usage: vg asset image-util <size|upscale|resize> ...");
+      failUsage("Usage: vg asset scale-image <size|upscale|resize> ...");
     }
 
     mode?.();

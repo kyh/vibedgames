@@ -97,13 +97,13 @@ Ship it as PNG or **lossless** WebP (`--columns` so no side exceeds 4096 px — 
    **headroom** (`--char-fill`, default ~0.5 of the cell) so attack arcs and big
    poses never clip the edge.
 5. `vg asset pack-spritesheet` — pack to `spritesheet.png` + manifest.
-6. `vg asset sheet-qc` — QC the packed sheet and report a verdict (same token in the
+6. `vg asset check-spritesheet` — QC the packed sheet and report a verdict (same token in the
    `--json` `qc` field and the human badge, just uppercased there): **`clean`** /
    **`review`** (soft hints to eyeball — size outliers, possible facing flips) /
    **`warn`** (hard defects — empty cells, edge-clipping, foot-baseline wander,
    an inked cell grid). Runs automatically; `--no-qc` skips it. **Read the
    verdict:** regenerate the board on `warn`; eyeball `review/<action>.gif` on
-   `review`. Run it standalone too: `vg asset sheet-qc sheet.png [--json] [--strict]`.
+   `review`. Run it standalone too: `vg asset check-spritesheet sheet.png [--json] [--strict]`.
    The `grid` check deserves special attention: models routinely ink the cell
    outlines despite the prompt forbidding them, and the uniform slice bakes a
    black rule into every frame. That rule then joins each frame's bounding box,
@@ -131,11 +131,11 @@ Ship it as PNG or **lossless** WebP (`--columns` so no side exceeds 4096 px — 
   that, not the frame count, makes it read as motion.
 - **Lock the facing.** The model loves to mirror a cell (often frame 1). The
   pose-board prompt pins facing in _every_ cell (`_pose_board_facing_lock`);
-  `--direction e`/`w` adds a side-profile lock. `vg asset sheet-qc` catches gross flips;
+  `--direction e`/`w` adds a side-profile lock. `vg asset check-spritesheet` catches gross flips;
   eyeball the gif for subtle ones.
 - **Lock the scale.** Same _size_ in every cell on a shared foot baseline — pose
   change fine, scale change not. The prompt says so. `normalize_canvas` can't
-  un-drift mixed scales, so `vg asset sheet-qc` flags size outliers (sparing monotonic
+  un-drift mixed scales, so `vg asset check-spritesheet` flags size outliers (sparing monotonic
   pose arcs like a death collapse).
 - **Matte.** Flat `#00FF00` (`#FF00FF` if the subject is green). Generate-time
   prompts must forbid baked shadows — the engine adds those.

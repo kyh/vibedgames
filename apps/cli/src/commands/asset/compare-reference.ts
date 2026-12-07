@@ -99,7 +99,13 @@ export const run = (argv: readonly string[]) => {
       .toFile(blurOut);
 
     console.log(
-      JSON.stringify({ blur: blurOut, game: game?.width, height, ref: ref?.width, sxs: out }),
+      JSON.stringify({
+        blur: blurOut,
+        comparison: out,
+        game: game?.width,
+        height,
+        ref: ref?.width,
+      }),
     );
   });
 };
