@@ -1,140 +1,57 @@
 ---
 name: media-workflow
-description: "Chain several `vg generate` steps into one production — ads, product shots, restorations, talking heads, try-ons, scored or subtitled video — when no single endpoint does the job."
+description: "Chain several `vg generate` steps into one piece of game media — a voiced cutscene, a talking character, a scored or subtitled clip, a batch of store or social art — when no single endpoint does the job."
 ---
 
 # `vg generate` workflow production
 
-> **Runtime:** All endpoint calls use the `vg generate` CLI. The model API keys live on the vibedgames server, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). See the `generate` skill for the command reference.
+> **Runtime:** a signed-in `vg` (`vg-setup`). Running one endpoint — schema,
+> upload, run, poll, download — is the `generate` skill's standard workflow;
+> which endpoint is `model-catalog`'s. This skill is only about wiring several
+> of them together.
 
-Use this skill when a single model call is not enough. There are two ways in:
+Use this skill when one model call is not enough. Everything here serves a
+game: its cutscenes, its characters' voices, its trailer's raw material, its
+store and social art. A media request unrelated to a game is out of scope for
+vibedgames.
 
-- **Use-case recipe** — your task matches a known kind of content production
-  (commercial, character, lip-sync, restoration…). Start from the recipe table
-  below; each recipe lists inputs, the `vg generate` call sequence, and a quality
-  bar.
-- **Custom pipeline** — no recipe matches. Design the workflow from scratch using
-  the orchestration patterns in this skill.
+## Recipes
 
-A workflow either way is a planned sequence of vg generate calls with clear
-inputs, outputs, dependencies, and quality checks.
+| Reference                                               | Use for                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------ |
+| [character-lipsync.md](references/character-lipsync.md) | A character speaking on screen (TTS → animated portrait)     |
+| [video-with-audio.md](references/video-with-audio.md)   | Narration, SFX, music or ambience on a silent clip           |
+| [recipes.md](references/recipes.md)                     | Multi-scene cutscene, character sequence, store/social batch |
 
-## Use-case recipes
-
-Match the user's intent to a recipe, then load that reference. If two apply
-(e.g. "commercial featuring a consistent character"), load both and run the more
-specific one first. If the task is a single endpoint call, skip recipes and go
-straight to the right `model-catalog` reference.
-
-| Reference                                               | Use for                                                                                                                 |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [cinematography.md](references/cinematography.md)       | Cinematic stills and video, shot language, lighting, lens, color grade                                                  |
-| [character-design.md](references/character-design.md)   | Original characters with consistent identity across shots                                                               |
-| [commercial.md](references/commercial.md)               | Product photography, ads, e-commerce batches, hero shots                                                                |
-| [storytelling.md](references/storytelling.md)           | Multi-shot narratives, short films, ads, brand films, social stories                                                    |
-| [character-lipsync.md](references/character-lipsync.md) | Talking head / lip-sync video (TTS → animated portrait)                                                                 |
-| [image-restoration.md](references/image-restoration.md) | Smart-dispatch restoration, deblur, denoise, dehaze, fix faces, document restore                                        |
-| [virtual-tryon.md](references/virtual-tryon.md)         | Apply a garment onto a person photo (with optional cleanup chain)                                                       |
-| [video-with-audio.md](references/video-with-audio.md)   | Add narration / SFX / music to a silent video                                                                           |
-| [product-shot.md](references/product-shot.md)           | Hero product photography from a packshot reference                                                                      |
-| [realism.md](references/realism.md)                     | Photoreal stills (candid, editorial, documentary, archival, food, nature, architectural) with an anti-AI-look checklist |
-
-Each recipe links to `model-catalog` for endpoint defaults rather than listing
-models inline, so the catalog stays the single source of truth.
-
-3D assets have no recipe here: meshes, rigs and animation clips are
-`model-catalog`'s `references/3d.md`; openable props as procedural code →
-`image-to-threejs`.
+One-skill jobs are not recipes here: shot language and lighting →
+`cinematography`; a consistent character → `character-design`; a multi-shot
+sequence or storyboard → `storytelling`; a game trailer → `trailer`; in-game
+sound → `audio`; sprites → `pixel-art` / `animated-spritesheets`; 3D →
+`model-catalog` → `references/3d.md`. A recipe loads those skills when it
+needs them.
 
 ## Custom pipelines
 
-Load these references as needed:
+No recipe fits? Design one:
 
-- `references/pipeline-patterns.md`
-- `references/node-rules.md`
-- `references/utility-endpoints.md`
-- `references/recipes.md` — generic workflow recipes (multi-scene video, dataset, social batch…)
-- `model-catalog` for creative model defaults
+- [references/pipeline-patterns.md](references/pipeline-patterns.md): fan-out,
+  sequential compositing, contact sheet then slice, frame bridging, start/end
+  interpolation, multi-modal assembly, variation matrix.
+- [references/node-rules.md](references/node-rules.md): what each kind of node
+  (planner, generation, edit, image-to-video, utility, QA) must do.
+- [references/utility-endpoints.md](references/utility-endpoints.md):
+  deterministic endpoints for crop, resize, composite, audio merge, subtitles.
 
-Use `model-catalog` for default creative model choices. Still inspect schemas,
-check pricing when cost matters, and use exact endpoint fields.
-
-## Inputs to collect
-
-Ask only for missing information that changes the pipeline:
-
-- Final deliverable: image set, video, clips, audio, subtitles, dataset, social
-  batch, product campaign, storyboard, style exploration.
-- Source assets: product images, character references, first frames, video,
-  audio, logo, transcript, brand guide.
-- Runtime limits: quality target, cost sensitivity, number of variants,
-  duration, aspect ratios, deadline.
-- Continuity requirements: product identity, character face, scene layout,
-  voice, color grade.
-- Model preference: ask the user only when quality, speed, cost, or audio
-  tradeoffs are not clear from the brief.
-
-## Core workflow
-
-1. Write a short pipeline graph before running anything.
-
-   ```text
-   input assets -> planner -> generation nodes -> utility nodes -> QA -> final outputs
-   ```
-
-2. Resolve endpoints for each role. Check known endpoint IDs first.
-
-   ```bash
-   vg generate models --endpoint_id openai/gpt-image-2 --json
-   vg generate models --endpoint_id fal-ai/nano-banana-pro/edit --json
-   vg generate models --endpoint_id bytedance/seedance-2.0/image-to-video --json
-   vg generate models --endpoint_id xai/grok-imagine-video/image-to-video --json
-   vg generate models --endpoint_id veed/fabric-1.0 --json
-   ```
-
-   Use text search only as fallback discovery for roles not covered by
-   `model-catalog` or the utility reference:
-
-   ```bash
-   vg generate models "image generation product photography" --json
-   vg generate models "image editing reference preservation" --json
-   vg generate models "image to video" --json
-   vg generate models "subtitle video utility" --json
-   vg generate docs "workflow utility endpoints" --json
-   ```
-
-3. Inspect every endpoint before use.
-
-   ```bash
-   vg generate schema <endpoint_id> --json
-   vg generate pricing <endpoint_id> --json
-   ```
-
-4. Upload local files once and reuse returned URLs.
-
-   ```bash
-   vg generate upload ./input.png --json
-   vg generate upload ./voiceover.wav --json
-   ```
-
-5. Run each node with JSON output. Use async for slow generation.
-
-   ```bash
-   vg generate run <endpoint_id> --<field> "<value>" --json
-   vg generate run <endpoint_id> --<field> "<value>" --async --json
-   vg generate status <endpoint_id> <request_id> --download "./outputs/workflow/{request_id}_{index}.{ext}" --json
-   ```
-
-6. For downstream nodes, pass the media URL from the previous `result` when it
-   is available. If you only have a local file path, upload it first.
-
-7. Download final assets with templates that cannot collide.
-
-   ```bash
-   --download "./outputs/workflow/{request_id}_{index}.{ext}"
-   ```
-
-8. Return a compact manifest.
+1. **Draw the graph first**: `input assets → planner → generation nodes →
+   utility nodes → QA → final outputs`, one clear transformation per node.
+2. **Fan out what is independent**; chain only where node B needs node A's
+   output, passing the URL from A's `result` (`generate` → § Chaining and
+   polling).
+3. **Consistency comes from references**: reference/edit or image-to-video
+   from an approved still beats independent text-only generations.
+4. **Deterministic work goes to utility endpoints**, never a creative model.
+5. **Record every node**: endpoint, the schema fields used, request id,
+   output URL and path, in a manifest:
 
    ```json
    {
@@ -155,33 +72,18 @@ Ask only for missing information that changes the pipeline:
    }
    ```
 
-## Pipeline rules
-
-- Keep one node responsible for one clear transformation.
-- Fan out independent generation, crop, upscale, subtitle, or variation nodes.
-- Keep sequential chains only when node B needs node A output.
-- For consistency, prefer reference/edit or image-to-video over independent
-  text-only generations.
-- For default creative model choices, follow `model-catalog` unless the user
-  names a model.
-- Use utility endpoints for deterministic work: crop, resize, grid, composite,
-  audio merge, subtitle, speed change, compression.
-- Record endpoint, schema-relevant parameters, request ID, and output path for
-  every node.
-- If a 422 error occurs, read `validation_errors`, inspect schema again, then
-  fix the exact field.
+A 422 means a wrong field: read `validation_errors`, inspect the schema again,
+fix that field.
 
 ## Quality gate
 
 Before returning, verify:
 
-- The pipeline graph matches the requested deliverable.
-- No generation model was chosen from memory alone.
-- All local source files were uploaded before use.
-- Final files were saved through `--download`.
-- Utility endpoints used exact schema fields.
-- Continuity anchors were repeated where identity or product fidelity matters.
-- Each node output is either accepted, retried, or marked with a defect.
+- The graph matches the deliverable, and no endpoint was chosen from memory.
+- Every local file was uploaded before use; every output saved with
+  `--download`.
+- Continuity anchors were repeated wherever identity matters.
+- Each node's output is accepted, retried, or marked with its defect.
 
-If the workflow becomes too complex, stop expanding and ask the user to choose
-between faster iteration, higher fidelity, or broader variation.
+If the workflow keeps growing, stop and ask the person to choose between
+faster iteration, higher fidelity, or broader variation.

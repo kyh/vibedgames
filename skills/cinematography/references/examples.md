@@ -12,13 +12,14 @@ streetlight slashes across his face, low key noir lighting, deep shadows,
 muted green and amber grade, still frame, no text
 ```
 
-## Product macro glide
+## Weapon macro glide
 
 ```text
-single continuous macro glide across the brushed steel edge of a luxury watch,
-100mm macro lens feel, black velvet surface, thin strip light reflected along
-the bevel, shallow depth of field, slow controlled camera movement, clean dark
-commercial grade, no extra text, no logo distortion
+single continuous macro glide along the chipped steel edge of a knight's
+sword resting on a stone altar, 100mm macro lens feel, thin strip of
+candlelight reflected along the bevel, dust in the air, shallow depth of
+field, slow controlled camera movement, cold steel against warm light, no
+text, no extra objects
 ```
 
 ## Sci-fi wide shot

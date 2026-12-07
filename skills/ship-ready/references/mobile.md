@@ -31,8 +31,8 @@ cancelled. None of it shows in desktop emulation.
   `pointercancel`, `lostpointercapture`, `blur` and `visibilitychange`, and
   release every held control on any of them, so no ghost finger owns the
   camera. Use `setPointerCapture` on the control the touch started on.
-- Thumb-sized targets (≥ 48 CSS px, ideally larger), clear of the safe areas
-  (`env(safe-area-inset-*)`). Touch controls: `gamepad`.
+- Thumb-sized targets clear of the safe areas (sizes and insets: `game-ui` →
+  Touch controls). Touch controls: `gamepad`.
 - Landscape for action games, with a clear rotate prompt in portrait.
 - `touch-action: none` on the canvas; prevent double-tap zoom and the
   long-press callout.

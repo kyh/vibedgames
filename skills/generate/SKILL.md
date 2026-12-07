@@ -112,6 +112,21 @@ vg generate status fal-ai/veo3.1 "$REQ" \
 - Never re-`run` after an ambiguous failure (connection lost, unclear response). Reconcile the request id or job history first; if none can be recovered, say so and get authorization before a potentially duplicate paid request.
 - Retry only idempotent reads (`status`, `--download`) with backoff. A single transient error is not a completed recovery — exhausting bounded retries leaves the job pending, not permission to submit again.
 
+### Chaining and polling
+
+- **The next step takes the URL**, `result.images[0].url` (or `--field
+  "result.images[0].url"`, quoted: an unquoted `[0]` is a glob in zsh).
+  `downloaded_files` holds local paths as plain strings, so
+  `downloaded_files[0].url` is `undefined` and poisons every later call.
+- **`status --result` fetches once; it does not wait.** A 400 saying the
+  request is still in progress means poll the same `status` call again in
+  10–15 s. Never re-`run` the job: it is already running.
+- **Fire parallel jobs, poll in sequence.** Each `run --async` returns at
+  once and all run server-side together; poll each `status` one after
+  another so one failure doesn't cancel the rest.
+- **`--download` paths are relative to the shell's cwd.** From a monorepo
+  root, pass the game's own path (`games/my-game/public/assets/…`).
+
 ### Upload then run
 
 ```bash
@@ -133,12 +148,4 @@ vg generate docs "webhook callbacks" --json
 
 ## Setup
 
-```bash
-if command -v vg >/dev/null 2>&1; then
-  vg whoami --json                         # exits 1 when signed out
-else
-  npx -y vibedgames@latest whoami --json   # no install: npx stands in for vg
-fi
-```
-
-Signing in and the no-install fallback are in the `vg-setup` skill. The vibedgames server holds the model API keys, so there is no per-machine API-key step. See [full-reference.md](references/full-reference.md) for output modes and JSON conventions.
+Signing in and the no-install fallback (`npx -y vibedgames@latest` for `vg`) are the `vg-setup` skill. The vibedgames server holds the model API keys, so there is no per-machine API-key step. Output modes and JSON conventions: [full-reference.md](references/full-reference.md).

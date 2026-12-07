@@ -32,7 +32,7 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 
 1. **Each generation call = one Bash tool call**: issue each `vg generate run` and `vg generate status` as its own bare tool call. No variable assignments, no pipes, no shell redirects. This keeps every call matching the `vg generate *` allowlist so it runs without permission prompts.
 
-2. **Parallel jobs → async**: issue each `vg generate run --async` as its own separate Bash tool call (not combined into one shell block). All jobs queue and run in parallel server-side; total time ≈ slowest single job. After all are fired, poll each with `vg generate status` sequentially (not in parallel, one failure must not cancel others).
+2. **Parallel jobs → async**: fire each `vg generate run --async` as its own Bash tool call, then poll each `vg generate status` in sequence (`generate` → § Chaining and polling).
 
 ```bash
 # Step 1, fire async (each line = its own Bash tool call, returns request_id immediately)
@@ -44,18 +44,13 @@ vg generate status fal-ai/nano-banana-pro/edit <walk_request_id> --result --down
 vg generate status fal-ai/nano-banana-pro/edit <idle_request_id> --result --download ./idle.png --json
 ```
 
-3. **URL source**: read the CDN url from `result.images[0].url` in the tool result JSON. This is the correct path for all image models (nano, gpt, Bria) and it is what you pass to the next step's `--image_urls`. `downloaded_files` is a sibling array of **local file paths (plain strings)**, not objects — `downloaded_files[0].url` is `undefined` and will silently poison every chained call.
+3. **Chaining and polling** follow `generate` (§ Chaining and polling): the next step takes `result.images[0].url`, never `downloaded_files`; a 400 "still in progress" on `status` means wait and poll again, never re-run.
 
-   ```bash
-   # quote the path — an unquoted [0] is a glob in zsh
-   vg generate run <endpoint> ... --download ./out.png --field "result.images[0].url"
-   ```
+4. **Background removal** is `vg generate remove-background --image_url <url> --prompt "<what to keep>"`, on the catalog's default cut-out model.
 
-4. **Bria sync**: Bria (`fal-ai/bria/background/remove`) has no queue endpoint and does not support `--async`. Run it sync. It completes in seconds.
+5. **`--download` into the game's own folder**, not the shell's cwd (`generate` → § Chaining and polling).
 
-5. **`--download` paths are relative to your shell's cwd, not the project root.** If the agent is operating in a monorepo from the repo root, a bare `--download walk.png` lands in the root, not next to your game. Always pass a project-relative absolute or qualified path — e.g. `--download "games/my-game/public/assets/sprites/walk.png"` — so the asset lands where the game's loader expects it.
-
-6. **Folder structure**: always save into this layout, deriving the character slug from the character description (kebab-case, e.g. `pirate-carrot`):
+6. **Folder structure**: always save into this layout inside the game's project folder, deriving the character slug from the character description (kebab-case, e.g. `pirate-carrot`):
 
 ```
 ./game-assets/
@@ -84,17 +79,17 @@ walk game-assets/pirate-carrot/sprites/walk.png
 https://...
 ```
 
-8. **400 on status poll**: `vg generate status --result` fetches the result once; it does not poll automatically. A 400 with `"Request is still in progress"` means the job is still running, wait 10 seconds and retry the exact same `vg generate status` call with the same request_id. Do **not** re-fire the original `vg generate run --async` (the job is already running server-side). Keep retrying every 10–15 seconds until you get a successful result.
-
 ---
 
 ## Models in the stack
+
+These recipes' prompts are written and tested for Nano Banana Pro (it returns PNG and holds a sheet's grid), so they name it instead of the `model-catalog` image default. A single non-pixel sprite or prop uses the catalog default with `--background transparent`.
 
 - **Nano Banana Pro**: `fal-ai/nano-banana-pro`, character + background generation; better quality and faster, recommended default
 - **Nano Banana Pro Edit**: `fal-ai/nano-banana-pro/edit`, sprite sheet generation from character image
 - **GPT-Image-2**: `openai/gpt-image-2`, character + background generation; slower than nano, use when user prefers it or wants cheaper output (`quality=low`)
 - **GPT-Image-2 Edit**: `openai/gpt-image-2/edit`, sprite sheet generation; slower than nano, requires model-specific walk prompt; use `quality=low` for cheaper runs
-- **Bria RMBG 2.0**: `fal-ai/bria/background/remove`, background removal on all sprite sheets
+- **Background removal**: `vg generate remove-background` (the `model-catalog` default), on every sprite sheet and cut-out layer
 
 ---
 
@@ -200,16 +195,16 @@ vg generate status fal-ai/nano-banana-pro/edit <attack_side_request_id> --result
 
 ## Recipe 3. Remove backgrounds
 
-Bria has no queue endpoint, run sync (no `--async`). Each is its own Bash tool call:
+Each is its own Bash tool call:
 
 ```bash
-vg generate run fal-ai/bria/background/remove --image_url "<walk_url>" --download ./game-assets/<slug>/sprites/walk-transparent.png --json
-vg generate run fal-ai/bria/background/remove --image_url "<jump_url>" --download ./game-assets/<slug>/sprites/jump-transparent.png --json
-vg generate run fal-ai/bria/background/remove --image_url "<attack_url>" --download ./game-assets/<slug>/sprites/attack-transparent.png --json
-vg generate run fal-ai/bria/background/remove --image_url "<idle_url>" --download ./game-assets/<slug>/sprites/idle-transparent.png --json
+vg generate remove-background --image_url "<walk_url>" --prompt "the character" --download ./game-assets/<slug>/sprites/walk-transparent.png --json
+vg generate remove-background --image_url "<jump_url>" --prompt "the character" --download ./game-assets/<slug>/sprites/jump-transparent.png --json
+vg generate remove-background --image_url "<attack_url>" --prompt "the character" --download ./game-assets/<slug>/sprites/attack-transparent.png --json
+vg generate remove-background --image_url "<idle_url>" --prompt "the character" --download ./game-assets/<slug>/sprites/idle-transparent.png --json
 ```
 
-**Bria is segmentation, not chroma-key.** It removes the background even when the subject shares the background's color — a white-armored character on a white background comes out clean, with the white armor intact. Do **not** reach for ffmpeg `colorkey`/`chromakey` to cut sprite backgrounds: it punches holes in any same-colored part of the subject. Bria also handles a multi-frame sheet (2×2 walk grid) in a single call, keeping every frame. After Bria, the sheet keeps its original dimensions, so a 1024² 2×2 sheet stays 1024² with 512² frames.
+**The cut-out is segmentation, not chroma-key.** It removes the background even when the subject shares the background's color — a white-armored character on a white background comes out clean, with the white armor intact. Do **not** reach for ffmpeg `colorkey`/`chromakey` to cut sprite backgrounds: it punches holes in any same-colored part of the subject. It also handles a multi-frame sheet (2×2 walk grid) in a single call, keeping every frame. After the cut, the sheet keeps its original dimensions, so a 1024² 2×2 sheet stays 1024² with 512² frames.
 
 ---
 
@@ -229,14 +224,14 @@ vg generate status fal-ai/nano-banana-pro <layer1_request_id> --result --downloa
 # Layer 2, midground (needs CHARACTER_URL + layer1 URL from above result)
 vg generate run fal-ai/nano-banana-pro/edit --prompt "$LAYER2_MID_PROMPT" --image_urls "[\"<character_url>\", \"<layer1_url>\"]" --aspect_ratio "21:9" --resolution "1K" --download ./game-assets/<slug>/backgrounds/layer2-midground.png --json
 
-# Bria bg-remove on layer 2 (sync, no queue endpoint)
-vg generate run fal-ai/bria/background/remove --image_url "<layer2_url>" --download ./game-assets/<slug>/backgrounds/layer2-transparent.png --json
+# Cut layer 2 out
+vg generate remove-background --image_url "<layer2_url>" --prompt "the midground scenery" --download ./game-assets/<slug>/backgrounds/layer2-transparent.png --json
 
 # Layer 3, foreground (needs CHARACTER_URL + layer1 URL + layer2-transparent URL from above result)
 vg generate run fal-ai/nano-banana-pro/edit --prompt "$LAYER3_FG_PROMPT" --image_urls "[\"<character_url>\", \"<layer1_url>\", \"<layer2_transparent_url>\"]" --aspect_ratio "21:9" --resolution "1K" --download ./game-assets/<slug>/backgrounds/layer3-foreground.png --json
 
-# Bria bg-remove on layer 3 (sync, no queue endpoint)
-vg generate run fal-ai/bria/background/remove --image_url "<layer3_url>" --download ./game-assets/<slug>/backgrounds/layer3-transparent.png --json
+# Cut layer 3 out
+vg generate remove-background --image_url "<layer3_url>" --prompt "the foreground scenery" --download ./game-assets/<slug>/backgrounds/layer3-transparent.png --json
 
 # GPT variant: replace nano endpoints with openai/gpt-image-2 and openai/gpt-image-2/edit
 # Use --image_size '{"width": 2688, "height": 1152}' for 21:9 with gpt
@@ -289,9 +284,9 @@ this.anims.create({
 this.add.sprite(x, y, "explosion").setBlendMode(Phaser.BlendModes.ADD).play("explode");
 ```
 
-This same pattern works for muzzle flashes, magic bursts, impact sparks, and portals — anything that reads as emitted light. For solid/opaque FX (smoke, debris) you still need real alpha (Bria per frame), so prefer ADD-friendly subjects when generating.
+This same pattern works for muzzle flashes, magic bursts, impact sparks, and portals — anything that reads as emitted light. For solid/opaque FX (smoke, debris) you still need real alpha (`remove-background` per frame), so prefer ADD-friendly subjects when generating.
 
-**Still-image FX boards use the same two lanes.** `--background transparent` on the gpt-image endpoints does not work — it returns alpha≈254 with a painted glow. Energy art (fire, lightning, magic) goes on flat black → cut luma<28, draw additive. Matter art (smoke, debris, liquid) goes on flat `#00FF00` (`#FF00FF` for green effects) → chroma-key + despill.
+**Still-image FX boards use the same two lanes.** `--background transparent` on the gpt-image endpoints fails for glowing effects — it returns alpha≈254 with the glow painted in (solid sprites and props cut fine). Energy art (fire, lightning, magic) goes on flat black → cut luma<28, draw additive. Matter art (smoke, debris, liquid) goes on flat `#00FF00` (`#FF00FF` for green effects) → chroma-key + despill.
 
 ---
 

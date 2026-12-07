@@ -57,7 +57,6 @@ Load the reference matching the user's task:
 - [text-to-audio.md](references/text-to-audio.md). TTS, music, SFX generation
 - [audio-to-text.md](references/audio-to-text.md), speech-to-text (Whisper, ElevenLabs Scribe with diarization)
 - [image-to-text.md](references/image-to-text.md). OCR, captioning, VQA, detection, segmentation
-- [campaign-ugc.md](references/campaign-ugc.md), use-case routing for marketing campaign assets and creator/UGC ads
 
 ## Utility endpoints
 

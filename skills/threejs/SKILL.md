@@ -290,6 +290,12 @@ renderer.setAnimationLoop(() => {
 });
 ```
 
+Map mouse and touch on purpose, so phones (and native wrappers) don't get the
+defaults by accident: `controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE,
+MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }` and `controls.touches = {
+ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }`. Constrain pan (say,
+vertical only) after `controls.update()` each frame, never before.
+
 ---
 
 ## Common Scene Patterns

@@ -14,7 +14,7 @@
 - [Docs: Phaser API documentation](https://docs.phaser.io)
   Primary engine reference. Use for: any engine API question — check here before answering from memory.
 - [Video: "The Secret of Good Game Feel" — GMTK](https://example.com)
-  Tight visual introduction to hit stop and screen shake. Use for: the juice lesson's recommended primary source.
+  Tight visual introduction to hitstop and screen shake. Use for: the juice lesson's recommended primary source.
 
 ## Wisdom (Communities & Playtesting)
 

@@ -27,15 +27,17 @@ ship before the craft pass.
    game — you will replace its placeholder scene and logo.
    **Looks matter?** (user names a game it should look like, or wants a
    polished/studio pass) — lock 4–8 real reference screenshots and a per-game
-   visual bar _before_ any art: `references/visual-bar.md`. A locked bar
-   replaces step 2's order with that file's light-first order (light and grade
+   visual bar _before_ any art: `game-review` → `references/visual-bar.md`.
+   A locked bar replaces step 2's order with that file's light-first order (light and grade
    over placeholders → surfaces → density → HUD → motion).
 2. **Generate the art FIRST.** The route depends on the engine you scaffolded:
 
-   **2D (`--engine phaser`)** — see `pixel-art`. Order matters:
-   - hero character → directional walk sheets (`walk-down/up/side`, left =
-     mirror) → background-remove (Bria) → normalize to exact power-of-two frames.
-   - enemies / pickups / projectiles.
+   **2D (`--engine phaser`)** — decide the look in `pixel-look` first
+   (internal resolution, one palette). Then, in this order:
+   - hero character still (`pixel-art` Recipe 1) → its animations as pose
+     boards (`animated-spritesheets`: one board per action, sliced and packed
+     into `spritesheet.png` + JSON with the exact frame size).
+   - enemies / pickups / projectiles, the same way.
    - **impact + ability VFX on PURE BLACK** (slash arcs, explosions, muzzle
      flashes) — render them with `BlendModes.ADD` so black is free transparency,
      no alpha pass needed. A generated video, sliced into a frame strip, makes
@@ -66,9 +68,14 @@ ship before the craft pass.
    credits, like `generate`), and a hosted job returns a `job_id` for
    `asset status`; `asset inspect` and `optimize` run
    on vibedgames' servers and need no job:
-   - 2D sprite: `generate image --background transparent` (or
-     `generate remove-background`) → `generate video --image_url` →
-     `asset video-to-sheet` → `load.spritesheet` with the cell size it reports.
+   - 2D still sprite or prop: `generate image --background transparent` (or
+     `generate remove-background`).
+   - 2D animated character: `asset sprite-prompt anchor` → `generate image`
+     (the anchor) → `asset sprite-prompt pose-board` → `generate image` with
+     the anchor as reference → `asset process-sheet` → `load.spritesheet`
+     with the frame size its JSON reports (`animated-spritesheets`).
+   - Emitted-light FX: `generate video` on black → `asset video-to-sheet`
+     (`pixel-art` Recipe 5).
    - 3D character: `generate 3d --pose_mode` → `generate animate-3d` →
      `asset add-animations` (one file, free) → `asset optimize`.
    - 3D prop: `generate 3d` → `asset optimize` (`asset texture-compress` first
@@ -87,7 +94,7 @@ ship before the craft pass.
    rates until the core loop is satisfying in the first 10 seconds.
    With a visual bar locked, run the critic loop before shipping: capture,
    a fresh critic subagent scores against the refs, fix the punch list, repeat
-   until every criterion passes — `references/critic-loop.md`.
+   until every criterion passes — `game-review` → `references/critic-loop.md`.
    Then the adversarial gate: `game-review` spawns fresh reviewer agents (a
    breaker, a cold player, feel, taste, sound and release critics) against a
    preview deploy. You never grade your own game; their findings are the
@@ -101,12 +108,16 @@ ship before the craft pass.
 ## The craft checklist
 
 Apply most of these to every interactive moment (hit, kill, pickup, jump, land,
-damage). Each is a few lines; together they're the whole difference.
+damage). Each is a few lines; together they're the whole difference. The
+numbers are `game-feel`'s; when this list and that skill differ, `game-feel`
+wins.
 
-- **Screen shake** on impact: `this.cameras.main.shake(80, 0.005)` (bigger for
-  player damage, smaller for a hit landed).
-- **Hitstop** on meaningful hits — freeze for a beat so blows land:
-  `this.physics.world.pause(); this.time.delayedCall(45, () => this.physics.world.resume());`
+- **Screen shake** from one trauma value, not stacked `camera.shake()` calls:
+  each event adds 0.2–0.5 trauma, it decays to 0 over 0.5–1 s, and the offset
+  is `maxOffset × trauma²` from smooth noise (`game-feel` → Camera).
+- **Hitstop** on meaningful hits — freeze attacker and victim so blows land:
+  2–5 frames on a light hit, 6–12 on a kill (~33–83 ms and 100–200 ms at
+  60 fps). Rendering keeps running; only the frozen bodies stop.
 - **Knockback**: shove the target away from the source on hit
   (`body.setVelocity(cos*K, sin*K)`), and ignore AI steering for ~150ms so the
   knockback reads.
@@ -126,7 +137,7 @@ damage). Each is a few lines; together they're the whole difference.
   ```
   (Generate a soft white dot texture procedurally in the preloader.)
 - **Hit flash**: `sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)` for
-  ~80ms (Phaser 4 — `setTintFill` is gone).
+  1–3 frames (Phaser 4 — `setTintFill` is gone).
 - **Squash & stretch / pop-in**: spawn enemies/pickups with a `Back.Out` scale
   tween from ~0.4; a brief non-uniform scale on attack/land sells weight.
 - **Ability VFX**: the additive-on-black slash/explosion sprite, swung via a
@@ -153,12 +164,13 @@ damage). Each is a few lines; together they're the whole difference.
 - A **fixed tiny canvas** or a too-wide camera — the action feels small. Go
   full-screen with a tight follow camera.
 - Loading AI sprite sheets **without exact frame dims** (jitter/garbage frames)
-  — normalize to power-of-two cells first (`pixel-art`, `asset-pipeline`).
+  — load the frame size `asset process-sheet` reports
+  (`animated-spritesheets`, `asset-pipeline`).
 - Linear tweens and instant state changes — no anticipation or follow-through.
 - Judging "done" from a static screenshot. **Play it in motion** before shipping.
 - Grading your own art. The builder can't judge its own frames — "close
   enough" and "fine for a browser game" are tells. Use a fresh critic against
-  real refs (`references/critic-loop.md`).
+  real refs (`game-review` → `references/critic-loop.md`).
 - Putting a franchise name or "in the style of <game>" in a generation prompt,
   or feeding a reference screenshot in as an image input. Describe the look;
   refs are for review only.
@@ -203,15 +215,8 @@ This playbook is the index; when a step needs real depth, load the module:
 - `trailer` — make the game filmable, then plan, capture, cut and gate a
   trailer or montage.
 
-References in this skill:
-
-- `references/visual-bar.md` — lock reference shots, decompose the look, write
-  the per-game bar, art order (light first), asset ledger, escalation ladder.
-- `references/critic-loop.md` — capture spec, the fresh-critic prompt and
-  verdict format, punch items, stuck-loop diagnosis, the final eye check.
-- `references/quality-bar.md` — the cheap tells a stranger sees first,
-  blunt scoring, anchored model judges, class sweeps, frozen approvals, and
-  how to report what was observed versus assumed.
+The bar, the captures and the critic loop live in `game-review`'s
+references (`visual-bar.md`, `critic-loop.md`, `quality-bar.md`).
 
 ## Remember
 

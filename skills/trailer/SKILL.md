@@ -75,7 +75,7 @@ Log the answers, and any defaults you took, in `trailer/DECISIONS.md`.
    ```
 
 8. **Gate the cut** (`references/gates.md`), then get a fresh reviewer that
-   didn't build it (`game-playbook` → `references/critic-loop.md`), then the
+   didn't build it (`game-review` → `references/critic-loop.md`), then the
    person. Log their notes word for word.
 
 ## Rules that decide the score

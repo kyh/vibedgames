@@ -16,6 +16,18 @@ Use it at every "done": the end of a `production` round, before `deploy` of a
 build anyone will see, and whenever the person asks for AAA quality, polish
 or taste.
 
+This skill owns how a game is judged. `look` and `pixel-look` decide what the
+frame should be; the bar that holds it to real references, the captures and
+the critic live here:
+
+- [references/visual-bar.md](references/visual-bar.md): lock 4–8 reference
+  shots before any art, decompose them into `art/LOOK.md`, write
+  `art/BAR.md` (C1–Cn), the light-first art order, the escalation ladder.
+- [references/critic-loop.md](references/critic-loop.md): the capture spec,
+  the fresh-critic prompt and verdict format, the stuck-loop diagnoser.
+- [references/quality-bar.md](references/quality-bar.md): the cheap tells a
+  stranger sees first, blunt scoring, observed versus assumed.
+
 ## Rules for every reviewer
 
 - **Fresh every round.** Spawn a new subagent or session for each role each
@@ -53,7 +65,7 @@ another, so a partial panel misses exactly the bug the fix introduced.
 | **Breaker**        | Make it crash, softlock, cheat or misbehave                 | `vg playtest`, the scripted bot, errors and console     |
 | **Cold player**    | Play it as a stranger: does the first minute work?          | `vg playtest run`, screenshots, recordings              |
 | **Feel critic**    | Is every action responsive, weighty and readable in motion? | recordings, frame-stepped clips, `game-feel` numbers    |
-| **Taste critic**   | Does it look like one shipped game, next to the refs?       | `game-playbook`'s critic loop, `quality-bar.md` tells   |
+| **Taste critic**   | Does it look like one shipped game, next to the refs?       | `references/critic-loop.md`, `quality-bar.md` tells     |
 | **Sound critic**   | Is it mixed, never silent, never harsh?                     | `vg asset video-probe` loudness, the `audio` skill's QA |
 | **Release critic** | Would it survive real players on real phones?               | the `ship-ready` gate                                   |
 
@@ -103,8 +115,8 @@ no impact frame, no recovery) is a FAIL.
 
 ### Taste critic
 
-Runs `game-playbook`'s `references/critic-loop.md` against the locked refs and
-`BAR.md`. Then it runs two more checks a scoring pass misses:
+Runs `references/critic-loop.md` against the locked refs and `art/BAR.md`.
+Then it runs three more checks a scoring pass misses:
 
 - **Blind lineup** (a blind review). Mix 3 to 5 stills of the game, unlabelled, with stills of
   the reference games. Ask a second fresh agent to sort them by production

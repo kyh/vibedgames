@@ -226,7 +226,7 @@ packages/
   evals/       # Agent evals: real Claude Code and Codex against a mock /mcp and vg (@repo/evals)
   smoke/       # What the example games' browser smokes share: polling, probes, a dev server (@repo/smoke)
   ui/          # Shared UI components (@repo/ui)
-skills/        # The skills shipped to end users (44), one directory each
+skills/        # The skills shipped to end users (43), one directory each
                # skills/* symlinked into .claude/skills/ by pnpm skills:sync
 .agents/skills/ # practices-* skills: which upstream practice each convention follows, with the link
 ```

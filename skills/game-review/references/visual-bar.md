@@ -44,6 +44,8 @@ This is the prompt vocabulary for every generation and the critic's checklist.
 5–12 criteria, numbered `C1..Cn`, each with **PASS when**, **FAIL signs**, the
 refs that justify it, and `core` or `game`. Lock it before art starts. Mid-loop
 you may add a criterion (logged); never remove, merge away or soften one.
+A long build (`production`) adds a Budgets section below the criteria
+(devices, frame floor, load, spend); the critic scores only C1–Cn.
 
 Core five, always present (wording adapts to 2D refs; intent doesn't):
 

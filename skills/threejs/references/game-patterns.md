@@ -204,7 +204,7 @@ function gameLoop() {
 }
 ```
 
-Recommended: **60–90ms at scale `0.05`** on heavy hits only. Hitstop on every minor event makes the game feel laggy instead of weighty. Never stop the render loop to freeze — the frame must keep drawing or the frozen moment can't be seen.
+Durations are `game-feel`'s: **2–5 frames (~33–83 ms) on a light hit, 6–12 (~100–200 ms) on a kill or explosion**, hard cap ~20–30 frames, at scale `0.05`. Skip it on minor events (pickups, chip damage): hitstop everywhere reads as lag, not weight. Never stop the render loop to freeze — the frame must keep drawing or the frozen moment can't be seen.
 
 For longer slow-mo (bullet-time), set `state.timeScale = 0.3` and ease it back toward 1 in the loop: `state.timeScale += (1 - state.timeScale) * Math.min(1, dt * 5)`.
 
@@ -368,16 +368,16 @@ Both should return to rest over ~180ms. Apply to a visual wrapper `Group`, never
 
 Map each event to a full feedback stack — stronger events get more layers, not just bigger numbers:
 
-| Event        | Feedback stack                                                            |
-| ------------ | ------------------------------------------------------------------------- |
-| Pickup       | scale pop + HUD counter punch + pitch-varied chime + `0.15` trauma        |
-| Player hit   | hitstop 70ms + `0.4` trauma + impact flash + rumble 180ms                 |
-| Enemy killed | hitstop 40ms + `0.3` trauma + impact flash + pitch-varied boom            |
-| Boost / dash | FOV punch +6° + stretch 1.15 + whoosh                                     |
-| Jump / land  | stretch 1.15 on takeoff, squash 0.85 on landing + `0.2` trauma on land    |
-| Explosion    | hitstop 90ms + `0.7` trauma + white screen flash + FOV punch +8° + rumble |
+| Event        | Feedback stack                                                             |
+| ------------ | -------------------------------------------------------------------------- |
+| Pickup       | scale pop + HUD counter punch + pitch-varied chime + `0.15` trauma         |
+| Player hit   | hitstop 2–5 frames + `0.4` trauma + impact flash + rumble 60–120 ms        |
+| Enemy killed | hitstop 6–12 frames + `0.3` trauma + impact flash + pitch-varied boom      |
+| Boost / dash | FOV punch +6° + stretch 1.15 + whoosh                                      |
+| Jump / land  | stretch 1.15 on takeoff, squash 0.85 on landing + `0.2` trauma on land     |
+| Explosion    | hitstop 6–12 frames + `0.7` trauma + screen flash + FOV punch +8° + rumble |
 
-(SFX pitch variation and audio wiring: [`generated-assets.md`](generated-assets.md). Deeper engine-agnostic feel theory and 2D numbers: the `game-feel` skill.)
+(SFX pitch variation and audio wiring: [`generated-assets.md`](generated-assets.md). Every feel number here comes from the `game-feel` skill, which wins if the two ever differ.)
 
 ---
 
