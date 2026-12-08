@@ -23,7 +23,7 @@ export const AccountShell = ({
 }) => (
   <>
     <SiteRail title={TITLES.get(usePathname()) ?? ""} account={{ status: "signed-in", user }} />
-    <main className="px-6 pt-28 pb-16 md:px-[calc(var(--spacing-rail)+--spacing(4))]">
+    <main className="px-6 pt-28 pb-16 md:px-rail-text">
       <div className="mx-auto max-w-3xl space-y-16">{children}</div>
     </main>
   </>

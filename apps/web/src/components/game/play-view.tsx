@@ -55,7 +55,7 @@ export const PlayView = () => {
 
   return (
     <div className="relative">
-      <div className="bg-background/80 absolute inset-0 rounded-full backdrop-blur-md" />
+      <div className="nav-surface absolute inset-0 rounded-full" />
       <FadeInBlur>
         <InputGroup className="text-foreground h-11 rounded-full md:h-9 border-none bg-transparent px-2 text-sm dark:bg-transparent">
           <InputGroupAddon>

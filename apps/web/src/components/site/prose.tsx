@@ -203,7 +203,7 @@ export const SiteLinks = ({ current, tabIndex }: Focus & { current: string }) =>
  * never disagree about what the page says.
  */
 export const Prose = ({ doc }: { doc: Doc }) => (
-  <main className="mx-auto flex min-h-dvh select-text w-full max-w-3xl flex-col gap-10 px-6 pt-28 pb-16 text-sm md:px-rail">
+  <main className="mx-auto flex min-h-dvh select-text w-full max-w-3xl flex-col gap-10 px-6 pt-28 pb-16 text-sm md:px-rail-text">
     <header className="space-y-4">
       <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
         {doc.title}

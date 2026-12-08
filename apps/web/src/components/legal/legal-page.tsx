@@ -10,7 +10,7 @@ import { Blocks, SectionHeading, SiteLinks } from "#/components/site/prose.tsx";
  */
 export const LegalPage = ({ doc }: { doc: Doc }) => (
   <>
-    <main className="mx-auto w-full max-w-3xl select-text px-6 pt-28 pb-16 md:px-rail">
+    <main className="mx-auto w-full max-w-3xl select-text px-6 pt-28 pb-16 md:px-rail-text">
       <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
         {doc.title}
       </h1>

@@ -2,9 +2,21 @@
 
 /* The site rail is `fixed`, so nothing reserves room for it. Anything that has
    to clear it sizes off this token: the rail's width on desktop, and the height
-   of the bar it becomes on mobile. */
+   of the bar it becomes on mobile. Surfaces (cards, pills) start at the rail;
+   bare text starts at `rail-text`, where a surface's own text would. */
 @theme {
-  --spacing-rail: 3.5rem;
+  --spacing-rail: 3.25rem;
+  --spacing-rail-text: 4.25rem;
+}
+
+/* Every floating nav (rail, search dock, URL bar) is the same glass, and marks
+   its current item with the same highlight. The edge is an inset ring so a
+   focus ring can still draw around it. */
+@utility nav-surface {
+  @apply bg-background/70 inset-ring-1 inset-ring-white/10 backdrop-blur-xl;
+}
+@utility nav-highlight {
+  @apply bg-white/15;
 }
 
 /* An app, not a document: chrome (nav, buttons, cards, canvases) doesn't
@@ -40,6 +52,15 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The rail stays above a growing cover, and shows itself live rather than as
+   two crossfading snapshots, so its tab highlight is seen sliding. */
+::view-transition-old(site-rail) {
+  display: none;
+}
+::view-transition-new(site-rail) {
+  animation: none;
 }
 
 /* The shared reduced-motion rule is written on `*`, which never matches these. */

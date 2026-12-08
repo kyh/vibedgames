@@ -1,58 +1,52 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { CompassIcon, HammerIcon, PlayIcon } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 
 import { Logo } from "@repo/ui/components/logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
-import { useIsMobile } from "@repo/ui/hooks/use-mobile";
 
 import type { Account } from "#/components/site/account-menu.tsx";
 import { AccountMenu } from "#/components/site/account-menu.tsx";
 import { gameChromeMotion } from "#/components/game/game-chrome.tsx";
-import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
+import { PageSheet } from "#/components/site/page-sheet.tsx";
+import type { SiteTab } from "#/components/site/site-tabs.ts";
+import { useSiteTabs } from "#/components/site/site-tabs.ts";
+import { usePathname } from "#/lib/use-game-param.ts";
 
-interface RailTabProps {
-  to: "/" | "/discover" | "/build";
-  label: string;
-  icon: LucideIcon;
-  search: { game?: string };
-}
-
-const RailTab = ({ to, label, icon: Icon, search }: RailTabProps) => {
-  const active = usePathname() === to;
-  const isMobile = useIsMobile();
+const RailTab = ({ icon: Icon, label, ...link }: SiteTab) => {
+  const active = usePathname() === link.to;
 
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Link
-            to={to}
-            search={active ? true : search}
-            viewTransition={to !== "/build"}
+            {...link}
             aria-label={label}
             className={cn(
-              "text-muted-foreground hover:text-foreground relative flex size-11 md:size-9 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30",
+              "text-muted-foreground hover:text-foreground relative flex size-9 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30",
               active && "text-foreground",
             )}
           />
         }
       >
-        {active && (
-          <motion.span
-            layoutId="rail-disc"
-            transition={{ bounce: 0.15, duration: 0.3, type: "spring" }}
-            className="absolute inset-0.5 rounded-full md:inset-0 bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
-          />
-        )}
-        <Icon className="relative size-5 md:size-4" />
+        <Icon className="relative size-4" />
       </TooltipTrigger>
-      <TooltipContent side={isMobile ? "bottom" : "right"}>{label}</TooltipContent>
+      <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   );
 };
+
+const TabHighlight = ({ index }: { index: number }) => (
+  <span
+    aria-hidden
+    style={{ translate: `0 calc(${Math.max(index, 0)} * 2.625rem)` }}
+    className={cn(
+      "absolute top-0 left-0 size-9 rounded-full nav-highlight transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+      index === -1 && "opacity-0",
+    )}
+  />
+);
 
 interface SiteRailProps {
   title: string;
@@ -65,44 +59,46 @@ interface SiteRailProps {
 
 /**
  * The site's one navigation: a left rail with the logo on top, the three tabs
- * centred and the account at the bottom. Below `md` (the boundary
- * `useIsMobile` shares, which keeps tooltips on the right side) it lies down
- * into a top bar. The page title sits beside the logo; over a page it scrolls
- * away with the content, over a game it stays with the rail.
+ * centred and the account at the bottom. The page title sits beside the logo;
+ * over a page it scrolls away with the content, over a game it stays with the
+ * rail. Below `md` (the boundary `useIsMobile` shares) the rail lies down into
+ * a top bar, whose title opens the tabs as a {@link PageSheet}.
  */
 export const SiteRail = ({ title, account, hidden = false, overGame = false }: SiteRailProps) => {
-  const game = useGameParam();
-  const gameSearch = game === undefined || game === "" ? {} : { game };
-  const backing = overGame && "md:bg-background/80 md:rounded-full md:backdrop-blur-md";
+  const tabs = useSiteTabs();
+  const pathname = usePathname();
+  const activeIndex = tabs.findIndex((tab) => tab.to === pathname);
+  const backing = overGame && "md:nav-surface md:rounded-full";
 
   return (
     <motion.header {...gameChromeMotion(hidden, { x: -24 })} className="absolute top-0 left-0 z-20">
       <p
         className={cn(
-          "text-muted-foreground left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex",
+          "text-muted-foreground [view-transition-name:site-title] left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex",
           overGame ? "fixed" : "absolute",
         )}
       >
-        <span className={cn(overGame && "text-foreground px-3 py-1.5", backing)}>{title}</span>
+        <span className={cn("px-4 py-1.5", overGame && "text-foreground", backing)}>{title}</span>
       </p>
-      <div className="bg-background/80 md:w-rail fixed inset-x-0 top-0 flex h-rail items-center gap-1 px-2 backdrop-blur-md md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:bg-transparent md:px-0 md:py-2.5 md:backdrop-blur-none">
+      <div className="max-md:nav-surface max-md:inset-ring-0 md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:py-2">
         <Link
           to="/discover"
           aria-label="Vibedgames"
           className={cn(
-            "flex size-11 shrink-0 md:size-9 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30",
+            "flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30 md:size-9",
             backing,
           )}
         >
           <Logo className="h-4.5 w-auto md:h-4" />
         </Link>
-        <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm md:hidden">
-          {title}
-        </span>
-        <nav aria-label="Main" className={cn("flex md:flex-col md:gap-1", backing)}>
-          <RailTab to="/discover" label="Discover" icon={CompassIcon} search={gameSearch} />
-          <RailTab to="/" label="Play" icon={PlayIcon} search={gameSearch} />
-          <RailTab to="/build" label="Build" icon={HammerIcon} search={{}} />
+        <div className="flex min-w-0 flex-1 md:hidden">
+          <PageSheet title={title} tabs={tabs} />
+        </div>
+        <nav aria-label="Main" className={cn("relative hidden flex-col gap-1.5 md:flex", backing)}>
+          <TabHighlight index={activeIndex} />
+          {tabs.map((tab) => (
+            <RailTab key={tab.to} {...tab} />
+          ))}
         </nav>
         <div className={cn("shrink-0", backing)}>
           <AccountMenu account={account} />

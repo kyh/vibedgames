@@ -8,7 +8,6 @@ import { Button } from "@repo/ui/components/button";
 import type { Offering } from "#/content/build.ts";
 import { buildDoc, OFFERINGS } from "#/content/build.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
-import { SocialLinks } from "#/components/site/social-links.tsx";
 import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.tsx";
 import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
 import { chromatic, RollingLabel, RollingText } from "#/components/ui/rolling-text.tsx";
@@ -19,38 +18,36 @@ const InstallPrompt = () => {
   const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
 
   return (
-    <header className="flex shrink-0 flex-col items-start px-7 pt-4 pb-8 sm:absolute sm:left-6 sm:bottom-0 md:left-rail sm:z-10 sm:p-0">
-      <FadeInBlur className="text-muted-foreground mb-2 flex sm:mb-0 items-center gap-2 text-xs">
+    <FadeInBlur className="mt-8 flex flex-col items-start gap-2">
+      <Button
+        onClick={() => {
+          copy(INSTALL_PROMPT);
+        }}
+        aria-label="Copy prompt to install"
+      >
+        <RollingLabel
+          words={["Copy Prompt", "Paste in your agent"]}
+          index={copied === null ? 0 : 1}
+        />
+        <motion.span
+          key={copied === null ? "copy" : "check"}
+          initial={{ opacity: 0, scale: 0.6 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ damping: 20, stiffness: 400, type: "spring" }}
+          className="flex items-center justify-center"
+        >
+          {copied === null ? <CopyIcon /> : <CheckIcon />}
+        </motion.span>
+      </Button>
+      <span className="text-muted-foreground flex items-center gap-2 text-xs">
         <span>Prompt to install</span>
         <span className="flex items-center gap-1.5">
           <ClaudeIcon className="size-3.5" />
           <CodexIcon className="size-3.5" />
           <CursorIcon className="size-3.5" />
         </span>
-      </FadeInBlur>
-      <FadeInBlur className="flex items-center sm:h-rail">
-        <Button
-          onClick={() => {
-            copy(INSTALL_PROMPT);
-          }}
-          aria-label="Copy prompt to install"
-        >
-          <RollingLabel
-            words={["Copy Prompt", "Paste in your agent"]}
-            index={copied === null ? 0 : 1}
-          />
-          <motion.span
-            key={copied === null ? "copy" : "check"}
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ damping: 20, stiffness: 400, type: "spring" }}
-            className="flex items-center justify-center"
-          >
-            {copied === null ? <CopyIcon /> : <CheckIcon />}
-          </motion.span>
-        </Button>
-      </FadeInBlur>
-    </header>
+      </span>
+    </FadeInBlur>
   );
 };
 
@@ -86,7 +83,7 @@ const CardContent = ({ card, onActivate }: { card: Offering; onActivate?: () => 
       <div className="font-mono text-[10px] uppercase tracking-[0.2em]">
         <span>{card.index}</span>
       </div>
-      <p className="text-xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-2xl">
+      <p className="text-xl font-medium leading-[0.9] -tracking-[0.03em] lg:text-2xl">
         {card.title}. <span className="opacity-60">{card.desc}</span>
       </p>
       <div className="-mx-5 -mb-5 flex w-[calc(100%+2.5rem)] items-start gap-1.5 border-t border-dashed border-black/40 px-5 pt-4 pb-5 font-mono text-[11px] leading-snug">
@@ -180,7 +177,7 @@ const OfferingsDeckDesktop = () => {
       ref={containerRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="hidden items-center justify-center sm:flex [@media(max-height:45rem)]:mt-[12vh]"
+      className="hidden items-center justify-center sm:flex"
     >
       {OFFERINGS.map((card, i) => {
         const off = offsets[i] ?? ZERO_OFFSET;
@@ -203,7 +200,7 @@ const OfferingsDeckDesktop = () => {
             animate={cardTarget}
             transition={SPRING}
             style={{ zIndex: card.zIndex }}
-            className="relative aspect-[0.8] w-64 shrink-0 rounded-[0.6em] first:ml-0 [&:not(:first-child)]:-ml-20"
+            className="relative aspect-[0.8] w-64 shrink-0 md:w-[min(16rem,20vw+2rem)] rounded-[0.6em] first:ml-0 [&:not(:first-child)]:-ml-20"
           >
             <motion.div
               animate={{ x: innerX }}
@@ -311,20 +308,23 @@ const OfferingsDeckMobile = () => {
 };
 
 const OfferingsDeck = () => (
-  <section className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip sm:h-dvh sm:flex-none sm:overflow-hidden">
-    <FadeInBlur className="shrink-0 self-start px-6 pt-4 sm:absolute sm:left-6 sm:top-rail md:left-rail sm:z-10 sm:max-w-4xl sm:px-0 sm:pt-0">
-      <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
-        A game studio
-        <br />
-        <span className="text-muted-foreground">
-          for your{" "}
-          <RollingText
-            words={["claude", "codex", "cursor", "agent"]}
-            color={chromatic({ palette: ROLL_PALETTE })}
-          />
-        </span>
-      </h1>
-    </FadeInBlur>
+  <section className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip sm:h-dvh sm:flex-none sm:justify-evenly sm:overflow-hidden sm:[@media(max-height:44rem)]:pt-rail">
+    <header className="shrink-0 self-start px-6 pt-4 sm:pt-0 md:px-rail-text">
+      <FadeInBlur>
+        <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
+          A game studio
+          <br />
+          <span className="text-muted-foreground">
+            for your{" "}
+            <RollingText
+              words={["claude", "codex", "cursor", "agent"]}
+              color={chromatic({ palette: ROLL_PALETTE })}
+            />
+          </span>
+        </h1>
+      </FadeInBlur>
+      <InstallPrompt />
+    </header>
 
     <OfferingsDeckDesktop />
     <div className="mx-auto mt-4 flex w-full max-w-sm flex-1 flex-col px-4 @container sm:hidden">
@@ -334,10 +334,8 @@ const OfferingsDeck = () => (
 );
 
 const BuildPage = () => (
-  <main className="flex min-h-dvh flex-col pt-rail sm:block sm:pt-0">
+  <main className="flex min-h-dvh flex-col pt-rail pb-rail sm:block sm:py-0">
     <OfferingsDeck />
-    <InstallPrompt />
-    <SocialLinks />
   </main>
 );
 

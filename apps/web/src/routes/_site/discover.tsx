@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MotionConfig } from "motion/react";
 import { useRef } from "react";
 
 import { Button } from "@repo/ui/components/button";
@@ -51,15 +52,14 @@ const DiscoverPage = () => {
   };
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <TextFallback
         doc={discoverDoc}
         note="Playing on this page needs JavaScript. Every game is also a standalone page you can open directly."
       />
-      <main className="px-1 pt-rail pb-36 md:pr-2.5 md:pl-[calc(var(--spacing-rail)-0.375rem)]">
-        {games.length > 0 ? (
-          <GameGrid games={games} activeSlug={game} />
-        ) : (
+      <main className="px-1 pt-rail pb-36 md:pt-[calc(var(--spacing-rail)-5px)] md:pr-[5px] md:pl-[calc(var(--spacing-rail)-5px)]">
+        <GameGrid games={games} activeSlug={game} />
+        {games.length === 0 && (
           <NoMatches
             onClear={() => {
               emptyInput();
@@ -84,7 +84,7 @@ const DiscoverPage = () => {
           filter({ q: undefined });
         }}
       />
-    </>
+    </MotionConfig>
   );
 };
 

@@ -1,5 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Gamepad2Icon, LogOutIcon, SettingsIcon, ShieldIcon, UserIcon } from "lucide-react";
+import {
+  Gamepad2Icon,
+  LogInIcon,
+  LogOutIcon,
+  SettingsIcon,
+  ShieldIcon,
+  UserIcon,
+} from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
 import {
@@ -11,10 +18,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
 import { useIsMobile } from "@repo/ui/hooks/use-mobile";
 
 import { authClient } from "#/auth/client.ts";
+import { GitHubIcon, XIcon } from "#/components/ui/brand-icons.tsx";
+import { siteConfig } from "#/lib/site-config.ts";
 
 export interface ShellUser {
   name: string;
@@ -38,34 +46,27 @@ const initials = (user: ShellUser) => {
   return source.slice(0, 2).toUpperCase();
 };
 
-const SignInLink = () => {
-  const isMobile = useIsMobile();
+const SOCIAL_LINKS = [
+  { href: "https://x.com/kaiyuhsu", icon: XIcon, label: "X" },
+  { href: siteConfig.repository, icon: GitHubIcon, label: "GitHub" },
+];
 
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Link
-            to="/auth/login"
-            aria-label="Sign in"
-            className="group flex size-11 items-center justify-center rounded-full outline-none md:size-9 focus-visible:ring-2 focus-visible:ring-white/30"
-          />
-        }
+const SocialItems = () => (
+  <>
+    {SOCIAL_LINKS.map(({ href, icon: Icon, label }) => (
+      <DropdownMenuItem
+        key={href}
+        render={<a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} />}
       >
-        <Avatar className="md:size-7">
-          <AvatarFallback className="transition-colors group-hover:text-foreground">
-            <UserIcon className="size-4" />
-          </AvatarFallback>
-        </Avatar>
-      </TooltipTrigger>
-      <TooltipContent side={isMobile ? "bottom" : "right"}>Sign in</TooltipContent>
-    </Tooltip>
-  );
-};
+        <Icon />
+        {label}
+      </DropdownMenuItem>
+    ))}
+  </>
+);
 
-const UserMenu = ({ user }: { user: ShellUser }) => {
+const UserItems = ({ user }: { user: ShellUser }) => {
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
 
   const signOut = async () => {
     await authClient.signOut();
@@ -73,13 +74,71 @@ const UserMenu = ({ user }: { user: ShellUser }) => {
   };
 
   return (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className="font-mono">{user.email}</DropdownMenuLabel>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem render={<Link to="/home" />}>
+        <Gamepad2Icon />
+        My games
+      </DropdownMenuItem>
+      <DropdownMenuItem render={<Link to="/settings" />}>
+        <SettingsIcon />
+        Settings
+      </DropdownMenuItem>
+      {user.isAdmin && (
+        <DropdownMenuItem render={<Link to="/admin" />}>
+          <ShieldIcon />
+          Admin
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuSeparator />
+      <SocialItems />
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        onClick={() => {
+          void signOut();
+        }}
+      >
+        <LogOutIcon />
+        Sign out
+      </DropdownMenuItem>
+    </>
+  );
+};
+
+const GuestItems = () => (
+  <>
+    <SocialItems />
+    <DropdownMenuSeparator />
+    <DropdownMenuItem render={<Link to="/auth/login" />}>
+      <LogInIcon />
+      Sign in
+    </DropdownMenuItem>
+  </>
+);
+
+/** The avatar and its menu. Until the session is known it only holds its place. */
+export const AccountMenu = ({ account }: { account: Account }) => {
+  const isMobile = useIsMobile();
+
+  if (account.status === "pending") {
+    return <div className="size-11 md:size-9" />;
+  }
+
+  const user = account.status === "signed-in" ? account.user : undefined;
+
+  return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        className="flex size-11 items-center justify-center rounded-full outline-none md:size-9 focus-visible:ring-2 focus-visible:ring-white/30"
+        className="group flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30 md:size-9"
       >
         <Avatar className="md:size-7">
-          <AvatarFallback className="md:text-xs">{initials(user)}</AvatarFallback>
+          <AvatarFallback className="group-hover:text-foreground transition-colors md:text-xs">
+            {user ? initials(user) : <UserIcon className="size-4" />}
+          </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -87,42 +146,8 @@ const UserMenu = ({ user }: { user: ShellUser }) => {
         align="end"
         className="w-auto min-w-44"
       >
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="font-mono">{user.email}</DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link to="/home" />}>
-          <Gamepad2Icon />
-          My games
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link to="/settings" />}>
-          <SettingsIcon />
-          Settings
-        </DropdownMenuItem>
-        {user.isAdmin && (
-          <DropdownMenuItem render={<Link to="/admin" />}>
-            <ShieldIcon />
-            Admin
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => {
-            void signOut();
-          }}
-        >
-          <LogOutIcon />
-          Sign out
-        </DropdownMenuItem>
+        {user ? <UserItems user={user} /> : <GuestItems />}
       </DropdownMenuContent>
     </DropdownMenu>
   );
-};
-
-export const AccountMenu = ({ account }: { account: Account }) => {
-  if (account.status === "signed-in") {
-    return <UserMenu user={account.user} />;
-  }
-
-  return account.status === "signed-out" ? <SignInLink /> : <div className="size-11 md:size-9" />;
 };
