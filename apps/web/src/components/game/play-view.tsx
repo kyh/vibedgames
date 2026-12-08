@@ -7,7 +7,6 @@ import {
 } from "@repo/ui/components/input-group";
 import { cn } from "cn";
 import { CompassIcon, RefreshCwIcon } from "lucide-react";
-import { motion } from "motion/react";
 import { getRouteApi } from "@tanstack/react-router";
 
 import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
@@ -56,12 +55,9 @@ export const PlayView = () => {
 
   return (
     <div className="relative">
-      <motion.div
-        layoutId="compose-view"
-        className="bg-input/40 absolute inset-0 rounded-md backdrop-blur-sm"
-      />
+      <div className="bg-background/80 absolute inset-0 rounded-full backdrop-blur-md" />
       <FadeInBlur>
-        <InputGroup className="text-foreground border-none bg-transparent text-sm">
+        <InputGroup className="text-foreground h-11 rounded-full md:h-9 border-none bg-transparent px-2 text-sm dark:bg-transparent">
           <InputGroupAddon>
             <InputGroupButton
               size="icon-xs"

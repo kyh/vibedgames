@@ -137,7 +137,7 @@ const GamesPage = () => {
 
   return (
     <section>
-      <h1 className="sr-only">Home</h1>
+      <h1 className="sr-only">My games</h1>
 
       {list.isError && (
         <p className="text-muted-foreground text-sm">
@@ -232,5 +232,5 @@ const GamesPage = () => {
 
 export const Route = createFileRoute("/_account/home")({
   component: GamesPage,
-  head: () => ({ meta: [{ title: "Home — Vibedgames" }] }),
+  head: () => ({ meta: [{ title: "My games — Vibedgames" }] }),
 });

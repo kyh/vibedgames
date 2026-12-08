@@ -4,7 +4,7 @@ import { Prose } from "#/components/site/prose.tsx";
 import { docsDoc } from "#/content/docs.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 
-export const Route = createFileRoute("/docs")({
+export const Route = createFileRoute("/_site/docs")({
   component: () => <Prose doc={docsDoc} />,
   head: () => docHead(docsDoc),
   headers: varyHeaders(),

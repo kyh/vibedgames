@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { GAME_TAGS } from "./featured-games.ts";
+import { GAME_CATEGORIES, GAME_TAGS } from "./featured-games.ts";
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;
 export const MAX_TOTAL_SIZE = 200 * 1024 * 1024;
@@ -158,16 +158,18 @@ export const deployInput = z.object({
 });
 
 export const browseInput = z.object({
+  category: z.enum(GAME_CATEGORIES).optional().describe("Only games in this category"),
   query: z
     .string()
     .trim()
     .max(100)
     .optional()
-    .describe("Words to match against a game's name, description and tags"),
+    .describe("Words to match against a game's name, description, category and tags"),
   tag: z.enum(GAME_TAGS).optional().describe("Only games with this tag"),
 });
 
 const galleryGame = z.object({
+  category: z.enum(GAME_CATEGORIES),
   coverUrl: z.url().describe("Landscape cover image"),
   description: z.string(),
   name: z.string(),

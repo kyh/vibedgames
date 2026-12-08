@@ -9,7 +9,7 @@ import { installView } from "#/lib/install-view.ts";
 
 const INSTALL_VARY = `${VARY}, User-Agent`;
 
-export const Route = createFileRoute("/install/")({
+export const Route = createFileRoute("/_site/install/")({
   component: () => <Prose doc={installIndexDoc} />,
   head: () => docHead(installIndexDoc),
   headers: () => ({ Vary: INSTALL_VARY }),

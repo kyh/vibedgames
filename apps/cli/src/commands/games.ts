@@ -1,7 +1,8 @@
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { GAME_TAGS } from "@repo/contract/games/featured-games";
+import type { GameFilter } from "@repo/contract/games/featured-games";
+import { GAME_CATEGORIES, GAME_TAGS } from "@repo/contract/games/featured-games";
 
 import { authErrorCode, createClient, createPublicClient } from "../lib/api.ts";
 import { getToken } from "../lib/config.ts";
@@ -39,9 +40,9 @@ const listGames = async () => {
   }
 };
 
-const browseGames = async (query: string | undefined, tag?: (typeof GAME_TAGS)[number]) => {
+const browseGames = async (filter: GameFilter) => {
   try {
-    return await createPublicClient().games.browse({ query, tag });
+    return await createPublicClient().games.browse(filter);
   } catch (error) {
     return fail(
       "Could not browse games",
@@ -171,9 +172,24 @@ const deleteCommand = defineCommand({
   },
 });
 
+const oneOf = <T extends string>(flag: string, known: readonly T[], value: string | undefined) => {
+  const match = known.find((option) => option === value);
+
+  if (value !== undefined && value !== "" && match === undefined) {
+    consola.error(`--${flag}: expected one of ${known.join(", ")}, got "${value}".`);
+    process.exit(2);
+  }
+
+  return match;
+};
+
 const browseArgs = {
+  category: {
+    description: `Only games in this category: ${GAME_CATEGORIES.join(", ")}.`,
+    type: "string",
+  },
   query: {
-    description: "Words to match against a game's name, description and tags.",
+    description: "Words to match against a game's name, description, category and tags.",
     required: false,
     type: "positional",
   },
@@ -190,14 +206,12 @@ const browseCommand = defineCommand({
   },
   run: async ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, browseArgs);
-    const tag = GAME_TAGS.find((known) => known === args.tag);
 
-    if (args.tag !== undefined && args.tag !== "" && tag === undefined) {
-      consola.error(`--tag: expected one of ${GAME_TAGS.join(", ")}, got "${args.tag}".`);
-      process.exit(2);
-    }
-
-    const result = await browseGames(args.query, tag);
+    const result = await browseGames({
+      category: oneOf("category", GAME_CATEGORIES, args.category),
+      query: args.query,
+      tag: oneOf("tag", GAME_TAGS, args.tag),
+    });
 
     if (writeStructured(result, args)) {
       return;
@@ -210,8 +224,8 @@ const browseCommand = defineCommand({
     }
 
     for (const game of result.games) {
-      const tags = game.tags.length > 0 ? ` [${game.tags.join(", ")}]` : "";
-      consola.log(`${game.slug}${tags}  ${game.playUrl}\n  ${game.description}`);
+      const labels = [game.category, ...game.tags].join(", ");
+      consola.log(`${game.slug} [${labels}]  ${game.playUrl}\n  ${game.description}`);
     }
   },
 });

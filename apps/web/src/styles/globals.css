@@ -1,9 +1,10 @@
 @import "@repo/ui/globals.css";
 
-/* The bottom nav is `fixed`, so nothing reserves room for it. Anything that has
-   to clear it sizes off this token instead of re-measuring the nav's padding. */
+/* The site rail is `fixed`, so nothing reserves room for it. Anything that has
+   to clear it sizes off this token: the rail's width on desktop, and the height
+   of the bar it becomes on mobile. */
 @theme {
-  --spacing-nav: 4.75rem;
+  --spacing-rail: 3.5rem;
 }
 
 /* An app, not a document: chrome (nav, buttons, cards, canvases) doesn't
@@ -21,5 +22,31 @@
   code {
     -webkit-user-select: text;
     user-select: text;
+  }
+}
+
+/* A gallery card growing into the full-page game, and back. The two ends can
+   differ in shape and artwork, so both snapshots fill the moving box and crop
+   instead of stretching. */
+::view-transition-group(game-cover) {
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-image-pair(game-cover) {
+  overflow: clip;
+}
+::view-transition-old(game-cover),
+::view-transition-new(game-cover) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The shared reduced-motion rule is written on `*`, which never matches these. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
   }
 }

@@ -8,7 +8,15 @@ export const GAME_TAGS = ["3d", "camera", "multiplayer"] as const;
 
 export type GameTag = (typeof GAME_TAGS)[number];
 
+/** What kind of game it is; every game has exactly one, where tags say how it plays. */
+export const GAME_CATEGORIES = ["action", "arcade", "driving", "rpg", "shooter"] as const;
+
+export type GameCategory = (typeof GAME_CATEGORIES)[number];
+
 export interface FeaturedGame {
+  category: GameCategory;
+  /** Site-relative silent gameplay loop, cut to the shape of the game's card. */
+  clip?: string;
   name: string;
   slug: string;
   description: string;
@@ -26,6 +34,8 @@ export const gameUrl = (slug: string) => `https://${slug}.vibedgames.com`;
 
 export const featuredGames: FeaturedGame[] = [
   {
+    category: "shooter",
+    clip: "/clips/starfall.mp4",
     colorScheme: "dark",
     description:
       "A top-down arena shooter for 32 players: drop in, level up and fight for the top of the board.",
@@ -36,6 +46,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    category: "action",
+    clip: "/clips/showdown.mp4",
     colorScheme: "light",
     description:
       "A 3D battle royale brawler: pick one of nine medieval champions and be the last one standing as the poison gas closes in.",
@@ -46,6 +58,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    category: "driving",
+    clip: "/clips/bonk-derby.mp4",
     colorScheme: "light",
     description:
       "A toy-car battle on a table with no walls: pick one of six cars, grab a power cube and knock the other seven off the edge.",
@@ -56,6 +70,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    category: "action",
+    clip: "/clips/kapow.mp4",
     colorScheme: "light",
     description: "A comic-book bomb battle royale: 64 kids, one board, and the pink closing in.",
     name: "Kapow!",
@@ -65,6 +81,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    category: "shooter",
+    clip: "/clips/strikeforce.mp4",
     colorScheme: "dark",
     description:
       "A first-person shooter on a rain-soaked container dock at dusk, online deathmatch topped up with bots.",
@@ -75,6 +93,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    category: "arcade",
+    clip: "/clips/flappy-dragons.mp4",
     colorScheme: "light",
     description:
       "Flap a dragon through the gaps by flapping your arms at the webcam, with other players as ghost dragons.",
@@ -85,6 +105,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["camera", "multiplayer"],
   },
   {
+    category: "arcade",
+    clip: "/clips/pacman.mp4",
     colorScheme: "dark",
     description:
       "A 3D maze chase in a plush clinic: open your mouth to chomp and turn your head to steer.",
@@ -95,6 +117,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "camera", "multiplayer"],
   },
   {
+    category: "arcade",
+    clip: "/clips/pong.mp4",
     colorScheme: "light",
     description:
       "Pong in dithered 3D, steered by your hand in front of the webcam, online one on one.",
@@ -105,6 +129,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "camera", "multiplayer"],
   },
   {
+    category: "driving",
+    clip: "/clips/crazy-waymo.mp4",
     colorScheme: "light",
     description:
       "Drive a Waymo around a real San Francisco picking up fares, with day and night on the city's own clock.",
@@ -115,6 +141,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d"],
   },
   {
+    category: "action",
+    clip: "/clips/moba.mp4",
     colorScheme: "light",
     description:
       "A keyboard-first action MOBA on a two-lane map: six heroes, creep waves, towers and jungle camps.",
@@ -125,6 +153,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: [],
   },
   {
+    category: "rpg",
+    clip: "/clips/battle-arena.mp4",
     colorScheme: "dark",
     description:
       "A 3D online action RPG: pick a champion and fight bots or other players in a hexagonal dungeon hall.",
@@ -135,6 +165,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    category: "rpg",
+    clip: "/clips/lunerfall.mp4",
     colorScheme: "dark",
     description:
       "A pixel-art roguelite dungeon crawl with five heroes, online co-op and first-to-three versus.",
@@ -145,6 +177,8 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    category: "rpg",
+    clip: "/clips/farm.mp4",
     colorScheme: "light",
     description:
       "A farming RPG: grow crops, fish, fight in the mines, raise animals and befriend the town through the seasons.",
@@ -155,3 +189,24 @@ export const featuredGames: FeaturedGame[] = [
     tags: [],
   },
 ];
+
+export interface GameFilter {
+  category?: GameCategory;
+  query?: string;
+  tag?: GameTag;
+}
+
+/** The featured games in a category, with a tag, and matching every word of `query`. */
+export const filterGames = ({ category, query = "", tag }: GameFilter) => {
+  const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
+
+  return featuredGames.filter((game) => {
+    const text = [game.name, game.description, game.category, ...game.tags].join(" ").toLowerCase();
+
+    return (
+      (category === undefined || game.category === category) &&
+      (tag === undefined || game.tags.includes(tag)) &&
+      words.every((word) => text.includes(word))
+    );
+  });
+};

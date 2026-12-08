@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { motion } from "motion/react";
 
+import { GameCanvas } from "#/components/canvas/game-canvas.tsx";
 import { gameSearchSchema } from "#/components/game/data.ts";
 import { gameChromeMotion, useGameChromeHidden } from "#/components/game/game-chrome.tsx";
 import { PlayView } from "#/components/game/play-view.tsx";
@@ -31,6 +32,7 @@ const HOME_HEADERS = {
 };
 
 const PlayPage = () => {
+  const { game } = Route.useSearch();
   const gameChromeHidden = useGameChromeHidden();
 
   return (
@@ -39,9 +41,10 @@ const PlayPage = () => {
         doc={homeDoc}
         note="This page normally embeds a playable game, which needs JavaScript. Everything below works without it."
       />
+      <GameCanvas key={game} slug={game} />
       <motion.header
         {...gameChromeMotion(gameChromeHidden)}
-        className="fixed bottom-16 left-0 z-10 flex max-h-full max-w-dvw flex-col px-4 sm:w-96"
+        className="fixed inset-x-4 bottom-2.5 z-10 md:right-auto md:left-rail md:w-100"
       >
         <PlayView />
       </motion.header>

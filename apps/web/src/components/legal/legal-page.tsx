@@ -1,8 +1,5 @@
-import { Link } from "@tanstack/react-router";
-
 import type { Doc } from "#/lib/doc.ts";
 import { Blocks, SectionHeading, SiteLinks } from "#/components/site/prose.tsx";
-import { siteConfig } from "#/lib/site-config.ts";
 
 /**
  * The Privacy Policy and the Terms of Use, rendered from their {@link Doc}.
@@ -13,11 +10,8 @@ import { siteConfig } from "#/lib/site-config.ts";
  */
 export const LegalPage = ({ doc }: { doc: Doc }) => (
   <>
-    <main className="mx-auto w-full max-w-2xl select-text px-4 py-16 sm:py-24">
-      <Link to="/" className="text-muted-foreground font-mono text-xs hover:text-foreground">
-        ← {siteConfig.name.toLowerCase()}
-      </Link>
-      <h1 className="mt-6 text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
+    <main className="mx-auto w-full max-w-3xl select-text px-6 pt-28 pb-16 md:px-rail">
+      <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
         {doc.title}
       </h1>
       <div className="mt-10 flex flex-col gap-10 text-sm leading-relaxed text-pretty [&_code]:whitespace-nowrap">

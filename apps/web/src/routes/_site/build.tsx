@@ -5,10 +5,10 @@ import { CheckIcon, ChevronRightIcon, CopyIcon } from "lucide-react";
 
 import { Button } from "@repo/ui/components/button";
 
-import { GitHubLink, RegisterLink } from "#/components/auth/register-link.tsx";
 import type { Offering } from "#/content/build.ts";
 import { buildDoc, OFFERINGS } from "#/content/build.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
+import { SocialLinks } from "#/components/site/social-links.tsx";
 import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.tsx";
 import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
 import { chromatic, RollingLabel, RollingText } from "#/components/ui/rolling-text.tsx";
@@ -19,8 +19,8 @@ const InstallPrompt = () => {
   const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
 
   return (
-    <header className="flex shrink-0 flex-col items-start px-7 pt-4 pb-[calc(var(--spacing-nav)+--spacing(4))] sm:absolute sm:left-[25px] sm:bottom-16 sm:z-10 sm:p-0">
-      <FadeInBlur className="text-muted-foreground mb-2 flex items-center gap-2 text-xs">
+    <header className="flex shrink-0 flex-col items-start px-7 pt-4 pb-8 sm:absolute sm:left-6 sm:bottom-0 md:left-rail sm:z-10 sm:p-0">
+      <FadeInBlur className="text-muted-foreground mb-2 flex sm:mb-0 items-center gap-2 text-xs">
         <span>Prompt to install</span>
         <span className="flex items-center gap-1.5">
           <ClaudeIcon className="size-3.5" />
@@ -28,7 +28,7 @@ const InstallPrompt = () => {
           <CursorIcon className="size-3.5" />
         </span>
       </FadeInBlur>
-      <FadeInBlur>
+      <FadeInBlur className="flex items-center sm:h-rail">
         <Button
           onClick={() => {
             copy(INSTALL_PROMPT);
@@ -180,7 +180,7 @@ const OfferingsDeckDesktop = () => {
       ref={containerRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="hidden items-center justify-center sm:mt-[12vh] sm:flex"
+      className="hidden items-center justify-center sm:flex [@media(max-height:45rem)]:mt-[12vh]"
     >
       {OFFERINGS.map((card, i) => {
         const off = offsets[i] ?? ZERO_OFFSET;
@@ -312,7 +312,7 @@ const OfferingsDeckMobile = () => {
 
 const OfferingsDeck = () => (
   <section className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip sm:h-dvh sm:flex-none sm:overflow-hidden">
-    <FadeInBlur className="shrink-0 self-start px-6 pt-8 sm:absolute sm:left-[25px] sm:top-[25px] sm:z-10 sm:max-w-4xl sm:px-0 sm:pt-0">
+    <FadeInBlur className="shrink-0 self-start px-6 pt-4 sm:absolute sm:left-6 sm:top-rail md:left-rail sm:z-10 sm:max-w-4xl sm:px-0 sm:pt-0">
       <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
         A game studio
         <br />
@@ -334,11 +334,10 @@ const OfferingsDeck = () => (
 );
 
 const BuildPage = () => (
-  <main className="flex min-h-dvh flex-col sm:block">
-    <RegisterLink />
+  <main className="flex min-h-dvh flex-col pt-rail sm:block sm:pt-0">
     <OfferingsDeck />
     <InstallPrompt />
-    <GitHubLink />
+    <SocialLinks />
   </main>
 );
 

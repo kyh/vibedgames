@@ -28,6 +28,12 @@ test("browseGames filters by tag, alone or with a query", () => {
   assert.deepStrictEqual(slugs({ query: "pong", tag: "camera" }), ["pong"]);
 });
 
+test("browseGames filters by category, alone or with a query", () => {
+  assert.deepStrictEqual(slugs({ category: "driving" }), ["bonk-derby", "crazy-waymo"]);
+  assert.deepStrictEqual(slugs({ category: "driving", query: "san francisco" }), ["crazy-waymo"]);
+  assert.deepStrictEqual(slugs({ category: "shooter", tag: "3d" }), ["strikeforce"]);
+});
+
 test("browseGames returns what its output schema promises, on absolute URLs", () => {
   const result = browseOutput.parse(browseGames({}));
   const pong = result.games.find((game) => game.slug === "pong");

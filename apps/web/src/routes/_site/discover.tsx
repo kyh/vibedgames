@@ -1,62 +1,89 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useWebHaptics } from "web-haptics/react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useRef } from "react";
 
-import { ScrollArea } from "@repo/ui/components/scroll-area";
+import { Button } from "@repo/ui/components/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@repo/ui/components/empty";
 
-import { GitHubLink, RegisterLink } from "#/components/auth/register-link.tsx";
+import { GameGrid } from "#/components/discover/game-grid.tsx";
+import { SearchDock } from "#/components/discover/search-dock.tsx";
+import { discoverSearchSchema, filterGames } from "#/components/game/data.ts";
 import { TextFallback } from "#/components/site/text-fallback.tsx";
 import { discoverDoc } from "#/content/discover.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
-import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
-import { featuredGames, gameSearchSchema } from "#/components/game/data.ts";
+
+const NoMatches = ({ onClear }: { onClear: () => void }) => (
+  <Empty className="min-h-[60dvh]">
+    <EmptyHeader>
+      <EmptyTitle>No games match</EmptyTitle>
+      <EmptyDescription>
+        Try another word or category, or <Link to="/build">build it yourself</Link>.
+      </EmptyDescription>
+    </EmptyHeader>
+    <EmptyContent>
+      <Button variant="secondary" onClick={onClear}>
+        Show all games
+      </Button>
+    </EmptyContent>
+  </Empty>
+);
 
 const DiscoverPage = () => {
-  const navigate = useNavigate();
-  const { game: activeGame } = Route.useSearch();
-  const { trigger } = useWebHaptics();
+  const { category, game, q = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const games = filterGames({ category, query: q });
+
+  const filter = (change: { category?: typeof category; q?: string }) => {
+    void navigate({ replace: true, search: (prev) => ({ ...prev, ...change }) });
+  };
+
+  const emptyInput = () => {
+    if (inputRef.current) {
+      inputRef.current.value = "";
+      inputRef.current.focus();
+    }
+  };
 
   return (
     <>
       <TextFallback
         doc={discoverDoc}
-        note="The gallery below needs JavaScript. Every game is a standalone page you can open directly."
+        note="Playing on this page needs JavaScript. Every game is also a standalone page you can open directly."
       />
-      <RegisterLink />
-      <header className="fixed bottom-16 left-0 z-10 flex max-w-dvw flex-col px-4">
-        <FadeInBlur>
-          <ScrollArea viewportClassName="scroll-area-fade flex max-h-[70vh] gap-4 pb-2 sm:flex-col">
-            {featuredGames.map((game) => (
-              <button
-                type="button"
-                key={game.slug}
-                onMouseEnter={() => {
-                  if (activeGame === game.slug) {
-                    return;
-                  }
-
-                  void navigate({
-                    replace: true,
-                    search: { game: game.slug },
-                    to: "/discover",
-                  });
-                }}
-                onClick={() => {
-                  void trigger("selection");
-                  void navigate({ search: { game: game.slug }, to: "/" });
-                }}
-                className="hover:border-foreground relative aspect-video w-30 shrink-0 overflow-clip rounded-lg border border-transparent transition-colors"
-              >
-                <img
-                  src={game.preview}
-                  alt={game.name}
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-              </button>
-            ))}
-          </ScrollArea>
-        </FadeInBlur>
-      </header>
-      <GitHubLink />
+      <main className="px-1 pt-rail pb-36 md:pr-2.5 md:pl-[calc(var(--spacing-rail)-0.375rem)]">
+        {games.length > 0 ? (
+          <GameGrid games={games} activeSlug={game} />
+        ) : (
+          <NoMatches
+            onClear={() => {
+              emptyInput();
+              filter({ category: undefined, q: undefined });
+            }}
+          />
+        )}
+      </main>
+      <SearchDock
+        inputRef={inputRef}
+        query={q}
+        category={category}
+        resultCount={games.length}
+        onQueryChange={(value) => {
+          filter({ q: value === "" ? undefined : value });
+        }}
+        onCategoryChange={(value) => {
+          filter({ category: value });
+        }}
+        onClearQuery={() => {
+          emptyInput();
+          filter({ q: undefined });
+        }}
+      />
     </>
   );
 };
@@ -66,5 +93,5 @@ export const Route = createFileRoute("/_site/discover")({
   head: () => docHead(discoverDoc),
   headers: varyHeaders(),
   server: { handlers: { GET: docHandler(discoverDoc) } },
-  validateSearch: gameSearchSchema,
+  validateSearch: discoverSearchSchema,
 });

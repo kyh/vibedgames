@@ -12,18 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as AccountRouteImport } from './routes/_account'
 import { Route as SiteRouteImport } from './routes/_site'
-import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteRouteImport } from './routes/auth/route'
-import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DeviceRouteImport } from './routes/device'
-import { Route as DocsRouteImport } from './routes/docs'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as OpenapiDotjsonRouteImport } from './routes/openapi[.]json'
-import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as TermsRouteImport } from './routes/terms'
 import { Route as DotwellKnownApiCatalogRouteImport } from './routes/[.]well-known.api-catalog'
 import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known.oauth-protected-resource'
 import { Route as DotwellKnownOpenaiAppsChallengeRouteImport } from './routes/[.]well-known.openai-apps-challenge'
@@ -31,20 +26,25 @@ import { Route as AccountAdminRouteImport } from './routes/_account/admin'
 import { Route as AccountHomeRouteImport } from './routes/_account/home'
 import { Route as AccountSettingsRouteImport } from './routes/_account/settings'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
+import { Route as SiteAboutRouteImport } from './routes/_site/about'
 import { Route as SiteBuildRouteImport } from './routes/_site/build'
+import { Route as SiteContactRouteImport } from './routes/_site/contact'
 import { Route as SiteDiscoverRouteImport } from './routes/_site/discover'
+import { Route as SiteDocsRouteImport } from './routes/_site/docs'
+import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
+import { Route as SiteTermsRouteImport } from './routes/_site/terms'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ApiDownloadRouteImport } from './routes/api/download'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
-import { Route as InstallIndexRouteImport } from './routes/install.index'
-import { Route as InstallCliRouteImport } from './routes/install.cli'
-import { Route as InstallMcpRouteImport } from './routes/install.mcp'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as DotwellKnownAgentSkillsIndexDotjsonRouteImport } from './routes/[.]well-known.agent-skills.index[.]json'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known.oauth-authorization-server.$'
 import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known.oauth-protected-resource.mcp'
+import { Route as SiteInstallIndexRouteImport } from './routes/_site/install.index'
+import { Route as SiteInstallCliRouteImport } from './routes/_site/install.cli'
+import { Route as SiteInstallMcpRouteImport } from './routes/_site/install.mcp'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as ApiOrpcSplatRouteImport } from './routes/api/orpc.$'
 import { Route as ApiPlaytestDecideRouteImport } from './routes/api/playtest/decide'
@@ -67,29 +67,14 @@ const SiteRoute = SiteRouteImport.update({
   id: '/_site',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AboutRoute = AboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DeviceRoute = DeviceRouteImport.update({
   id: '/device',
   path: '/device',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DocsRoute = DocsRouteImport.update({
-  id: '/docs',
-  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
@@ -107,11 +92,6 @@ const OpenapiDotjsonRoute = OpenapiDotjsonRouteImport.update({
   path: '/openapi.json',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
@@ -120,11 +100,6 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TermsRoute = TermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownApiCatalogRoute = DotwellKnownApiCatalogRouteImport.update({
@@ -164,14 +139,39 @@ const SiteIndexRoute = SiteIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SiteRoute,
 } as any)
+const SiteAboutRoute = SiteAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => SiteRoute,
+} as any)
 const SiteBuildRoute = SiteBuildRouteImport.update({
   id: '/build',
   path: '/build',
   getParentRoute: () => SiteRoute,
 } as any)
+const SiteContactRoute = SiteContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => SiteRoute,
+} as any)
 const SiteDiscoverRoute = SiteDiscoverRouteImport.update({
   id: '/discover',
   path: '/discover',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteDocsRoute = SiteDocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SitePrivacyRoute = SitePrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteTermsRoute = SiteTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => SiteRoute,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -199,21 +199,6 @@ const AuthRegisterRoute = AuthRegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => AuthRouteRoute,
 } as any)
-const InstallIndexRoute = InstallIndexRouteImport.update({
-  id: '/install/',
-  path: '/install/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InstallCliRoute = InstallCliRouteImport.update({
-  id: '/install/cli',
-  path: '/install/cli',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InstallMcpRoute = InstallMcpRouteImport.update({
-  id: '/install/mcp',
-  path: '/install/mcp',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
   id: '/oauth/consent',
   path: '/oauth/consent',
@@ -237,6 +222,21 @@ const DotwellKnownOauthProtectedResourceMcpRoute =
     path: '/mcp',
     getParentRoute: () => DotwellKnownOauthProtectedResourceRoute,
   } as any)
+const SiteInstallIndexRoute = SiteInstallIndexRouteImport.update({
+  id: '/install/',
+  path: '/install/',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteInstallCliRoute = SiteInstallCliRouteImport.update({
+  id: '/install/cli',
+  path: '/install/cli',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteInstallMcpRoute = SiteInstallMcpRouteImport.update({
+  id: '/install/mcp',
+  path: '/install/mcp',
+  getParentRoute: () => SiteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -284,43 +284,43 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/': typeof SiteIndexRoute
-  '/about': typeof AboutRoute
-  '/contact': typeof ContactRoute
   '/device': typeof DeviceRoute
-  '/docs': typeof DocsRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
-  '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/terms': typeof TermsRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openai-apps-challenge': typeof DotwellKnownOpenaiAppsChallengeRoute
   '/admin': typeof AccountAdminRoute
   '/home': typeof AccountHomeRoute
   '/settings': typeof AccountSettingsRoute
+  '/about': typeof SiteAboutRoute
   '/build': typeof SiteBuildRoute
+  '/contact': typeof SiteContactRoute
   '/discover': typeof SiteDiscoverRoute
+  '/docs': typeof SiteDocsRoute
+  '/privacy': typeof SitePrivacyRoute
+  '/terms': typeof SiteTermsRoute
   '/api/$': typeof ApiSplatRoute
   '/api/download': typeof ApiDownloadRoute
   '/api/upload': typeof ApiUploadRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/install/cli': typeof InstallCliRoute
-  '/install/mcp': typeof InstallMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
-  '/install/': typeof InstallIndexRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
+  '/install/cli': typeof SiteInstallCliRoute
+  '/install/mcp': typeof SiteInstallMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/install/': typeof SiteInstallIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
@@ -328,43 +328,43 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/': typeof SiteIndexRoute
-  '/about': typeof AboutRoute
-  '/contact': typeof ContactRoute
   '/device': typeof DeviceRoute
-  '/docs': typeof DocsRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
-  '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/terms': typeof TermsRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openai-apps-challenge': typeof DotwellKnownOpenaiAppsChallengeRoute
   '/admin': typeof AccountAdminRoute
   '/home': typeof AccountHomeRoute
   '/settings': typeof AccountSettingsRoute
+  '/about': typeof SiteAboutRoute
   '/build': typeof SiteBuildRoute
+  '/contact': typeof SiteContactRoute
   '/discover': typeof SiteDiscoverRoute
+  '/docs': typeof SiteDocsRoute
+  '/privacy': typeof SitePrivacyRoute
+  '/terms': typeof SiteTermsRoute
   '/api/$': typeof ApiSplatRoute
   '/api/download': typeof ApiDownloadRoute
   '/api/upload': typeof ApiUploadRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/install/cli': typeof InstallCliRoute
-  '/install/mcp': typeof InstallMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
-  '/install': typeof InstallIndexRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
+  '/install/cli': typeof SiteInstallCliRoute
+  '/install/mcp': typeof SiteInstallMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/install': typeof SiteInstallIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
@@ -374,44 +374,44 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/_account': typeof AccountRouteWithChildren
   '/_site': typeof SiteRouteWithChildren
-  '/about': typeof AboutRoute
-  '/contact': typeof ContactRoute
   '/device': typeof DeviceRoute
-  '/docs': typeof DocsRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
-  '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/terms': typeof TermsRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openai-apps-challenge': typeof DotwellKnownOpenaiAppsChallengeRoute
   '/_account/admin': typeof AccountAdminRoute
   '/_account/home': typeof AccountHomeRoute
   '/_account/settings': typeof AccountSettingsRoute
+  '/_site/about': typeof SiteAboutRoute
   '/_site/build': typeof SiteBuildRoute
+  '/_site/contact': typeof SiteContactRoute
   '/_site/discover': typeof SiteDiscoverRoute
+  '/_site/docs': typeof SiteDocsRoute
+  '/_site/privacy': typeof SitePrivacyRoute
+  '/_site/terms': typeof SiteTermsRoute
   '/api/$': typeof ApiSplatRoute
   '/api/download': typeof ApiDownloadRoute
   '/api/upload': typeof ApiUploadRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/install/cli': typeof InstallCliRoute
-  '/install/mcp': typeof InstallMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/_site/': typeof SiteIndexRoute
-  '/install/': typeof InstallIndexRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
+  '/_site/install/cli': typeof SiteInstallCliRoute
+  '/_site/install/mcp': typeof SiteInstallMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/_site/install/': typeof SiteInstallIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
@@ -421,43 +421,43 @@ export interface FileRouteTypes {
     | '/auth'
     | '/$'
     | '/'
-    | '/about'
-    | '/contact'
     | '/device'
-    | '/docs'
     | '/llms.txt'
     | '/mcp'
     | '/openapi.json'
-    | '/privacy'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/terms'
     | '/.well-known/api-catalog'
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openai-apps-challenge'
     | '/admin'
     | '/home'
     | '/settings'
+    | '/about'
     | '/build'
+    | '/contact'
     | '/discover'
+    | '/docs'
+    | '/privacy'
+    | '/terms'
     | '/api/$'
     | '/api/download'
     | '/api/upload'
     | '/auth/login'
     | '/auth/register'
-    | '/install/cli'
-    | '/install/mcp'
     | '/oauth/consent'
-    | '/install/'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
+    | '/install/cli'
+    | '/install/mcp'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
     | '/api/stripe/webhook'
     | '/api/trpc/$'
     | '/api/v1/$'
+    | '/install/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
   fileRoutesByTo: FileRoutesByTo
@@ -465,43 +465,43 @@ export interface FileRouteTypes {
     | '/auth'
     | '/$'
     | '/'
-    | '/about'
-    | '/contact'
     | '/device'
-    | '/docs'
     | '/llms.txt'
     | '/mcp'
     | '/openapi.json'
-    | '/privacy'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/terms'
     | '/.well-known/api-catalog'
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openai-apps-challenge'
     | '/admin'
     | '/home'
     | '/settings'
+    | '/about'
     | '/build'
+    | '/contact'
     | '/discover'
+    | '/docs'
+    | '/privacy'
+    | '/terms'
     | '/api/$'
     | '/api/download'
     | '/api/upload'
     | '/auth/login'
     | '/auth/register'
-    | '/install/cli'
-    | '/install/mcp'
     | '/oauth/consent'
-    | '/install'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
+    | '/install/cli'
+    | '/install/mcp'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
     | '/api/stripe/webhook'
     | '/api/trpc/$'
     | '/api/v1/$'
+    | '/install'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
   id:
@@ -510,44 +510,44 @@ export interface FileRouteTypes {
     | '/$'
     | '/_account'
     | '/_site'
-    | '/about'
-    | '/contact'
     | '/device'
-    | '/docs'
     | '/llms.txt'
     | '/mcp'
     | '/openapi.json'
-    | '/privacy'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/terms'
     | '/.well-known/api-catalog'
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openai-apps-challenge'
     | '/_account/admin'
     | '/_account/home'
     | '/_account/settings'
+    | '/_site/about'
     | '/_site/build'
+    | '/_site/contact'
     | '/_site/discover'
+    | '/_site/docs'
+    | '/_site/privacy'
+    | '/_site/terms'
     | '/api/$'
     | '/api/download'
     | '/api/upload'
     | '/auth/login'
     | '/auth/register'
-    | '/install/cli'
-    | '/install/mcp'
     | '/oauth/consent'
     | '/_site/'
-    | '/install/'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
+    | '/_site/install/cli'
+    | '/_site/install/mcp'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
     | '/api/stripe/webhook'
     | '/api/trpc/$'
     | '/api/v1/$'
+    | '/_site/install/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
   fileRoutesById: FileRoutesById
@@ -557,27 +557,19 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   AccountRoute: typeof AccountRouteWithChildren
   SiteRoute: typeof SiteRouteWithChildren
-  AboutRoute: typeof AboutRoute
-  ContactRoute: typeof ContactRoute
   DeviceRoute: typeof DeviceRoute
-  DocsRoute: typeof DocsRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   McpRoute: typeof McpRoute
   OpenapiDotjsonRoute: typeof OpenapiDotjsonRoute
-  PrivacyRoute: typeof PrivacyRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  TermsRoute: typeof TermsRoute
   DotwellKnownApiCatalogRoute: typeof DotwellKnownApiCatalogRoute
   DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   DotwellKnownOpenaiAppsChallengeRoute: typeof DotwellKnownOpenaiAppsChallengeRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ApiDownloadRoute: typeof ApiDownloadRoute
   ApiUploadRoute: typeof ApiUploadRoute
-  InstallCliRoute: typeof InstallCliRoute
-  InstallMcpRoute: typeof InstallMcpRoute
   OauthConsentRoute: typeof OauthConsentRoute
-  InstallIndexRoute: typeof InstallIndexRoute
   DotwellKnownAgentSkillsIndexDotjsonRoute: typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -613,13 +605,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/about': {
-      id: '/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof AboutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -627,25 +612,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/device': {
       id: '/device'
       path: '/device'
       fullPath: '/device'
       preLoaderRoute: typeof DeviceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/docs': {
-      id: '/docs'
-      path: '/docs'
-      fullPath: '/docs'
-      preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/llms.txt': {
@@ -669,13 +640,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OpenapiDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/robots.txt': {
       id: '/robots.txt'
       path: '/robots.txt'
@@ -688,13 +652,6 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terms': {
-      id: '/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/api-catalog': {
@@ -746,6 +703,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteIndexRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/about': {
+      id: '/_site/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof SiteAboutRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/_site/build': {
       id: '/_site/build'
       path: '/build'
@@ -753,11 +717,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteBuildRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/contact': {
+      id: '/_site/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof SiteContactRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/_site/discover': {
       id: '/_site/discover'
       path: '/discover'
       fullPath: '/discover'
       preLoaderRoute: typeof SiteDiscoverRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/docs': {
+      id: '/_site/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof SiteDocsRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/privacy': {
+      id: '/_site/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof SitePrivacyRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/terms': {
+      id: '/_site/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof SiteTermsRouteImport
       parentRoute: typeof SiteRoute
     }
     '/api/$': {
@@ -795,27 +787,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRegisterRouteImport
       parentRoute: typeof AuthRouteRoute
     }
-    '/install/': {
-      id: '/install/'
-      path: '/install'
-      fullPath: '/install/'
-      preLoaderRoute: typeof InstallIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/install/cli': {
-      id: '/install/cli'
-      path: '/install/cli'
-      fullPath: '/install/cli'
-      preLoaderRoute: typeof InstallCliRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/install/mcp': {
-      id: '/install/mcp'
-      path: '/install/mcp'
-      fullPath: '/install/mcp'
-      preLoaderRoute: typeof InstallMcpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/oauth/consent': {
       id: '/oauth/consent'
       path: '/oauth/consent'
@@ -843,6 +814,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/.well-known/oauth-protected-resource/mcp'
       preLoaderRoute: typeof DotwellKnownOauthProtectedResourceMcpRouteImport
       parentRoute: typeof DotwellKnownOauthProtectedResourceRoute
+    }
+    '/_site/install/': {
+      id: '/_site/install/'
+      path: '/install'
+      fullPath: '/install/'
+      preLoaderRoute: typeof SiteInstallIndexRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/install/cli': {
+      id: '/_site/install/cli'
+      path: '/install/cli'
+      fullPath: '/install/cli'
+      preLoaderRoute: typeof SiteInstallCliRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/install/mcp': {
+      id: '/_site/install/mcp'
+      path: '/install/mcp'
+      fullPath: '/install/mcp'
+      preLoaderRoute: typeof SiteInstallMcpRouteImport
+      parentRoute: typeof SiteRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -933,15 +925,31 @@ const AccountRouteWithChildren =
   AccountRoute._addFileChildren(AccountRouteChildren)
 
 interface SiteRouteChildren {
+  SiteAboutRoute: typeof SiteAboutRoute
   SiteBuildRoute: typeof SiteBuildRoute
+  SiteContactRoute: typeof SiteContactRoute
   SiteDiscoverRoute: typeof SiteDiscoverRoute
+  SiteDocsRoute: typeof SiteDocsRoute
+  SitePrivacyRoute: typeof SitePrivacyRoute
+  SiteTermsRoute: typeof SiteTermsRoute
   SiteIndexRoute: typeof SiteIndexRoute
+  SiteInstallCliRoute: typeof SiteInstallCliRoute
+  SiteInstallMcpRoute: typeof SiteInstallMcpRoute
+  SiteInstallIndexRoute: typeof SiteInstallIndexRoute
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
+  SiteAboutRoute: SiteAboutRoute,
   SiteBuildRoute: SiteBuildRoute,
+  SiteContactRoute: SiteContactRoute,
   SiteDiscoverRoute: SiteDiscoverRoute,
+  SiteDocsRoute: SiteDocsRoute,
+  SitePrivacyRoute: SitePrivacyRoute,
+  SiteTermsRoute: SiteTermsRoute,
   SiteIndexRoute: SiteIndexRoute,
+  SiteInstallCliRoute: SiteInstallCliRoute,
+  SiteInstallMcpRoute: SiteInstallMcpRoute,
+  SiteInstallIndexRoute: SiteInstallIndexRoute,
 }
 
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
@@ -966,17 +974,12 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   AccountRoute: AccountRouteWithChildren,
   SiteRoute: SiteRouteWithChildren,
-  AboutRoute: AboutRoute,
-  ContactRoute: ContactRoute,
   DeviceRoute: DeviceRoute,
-  DocsRoute: DocsRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   McpRoute: McpRoute,
   OpenapiDotjsonRoute: OpenapiDotjsonRoute,
-  PrivacyRoute: PrivacyRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  TermsRoute: TermsRoute,
   DotwellKnownApiCatalogRoute: DotwellKnownApiCatalogRoute,
   DotwellKnownOauthProtectedResourceRoute:
     DotwellKnownOauthProtectedResourceRouteWithChildren,
@@ -984,10 +987,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSplatRoute: ApiSplatRoute,
   ApiDownloadRoute: ApiDownloadRoute,
   ApiUploadRoute: ApiUploadRoute,
-  InstallCliRoute: InstallCliRoute,
-  InstallMcpRoute: InstallMcpRoute,
   OauthConsentRoute: OauthConsentRoute,
-  InstallIndexRoute: InstallIndexRoute,
   DotwellKnownAgentSkillsIndexDotjsonRoute:
     DotwellKnownAgentSkillsIndexDotjsonRoute,
   DotwellKnownOauthAuthorizationServerSplatRoute:

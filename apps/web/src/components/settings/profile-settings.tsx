@@ -5,7 +5,7 @@ import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { toast } from "@repo/ui/lib/toast";
 
-import type { ShellUser } from "#/components/account/account-shell.tsx";
+import type { ShellUser } from "#/components/site/account-menu.tsx";
 import { authClient } from "#/auth/client.ts";
 
 /** Name is editable via better-auth; email is identity, shown read-only. */

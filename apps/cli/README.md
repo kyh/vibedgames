@@ -31,7 +31,7 @@ vg whoami             # show current user
 vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug)
 vg games list         # your games and their live deployments
 vg games delete <slug> --yes   # delete one of your games, permanently
-vg games browse [query] [--tag 3d|camera|multiplayer]  # the games on vibedgames (no login)
+vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d|camera|multiplayer]  # the games on vibedgames (no login)
 vg fork <slug> [target]  # fork a project's shipped source under a new slug
 vg skills [name]      # list the game-studio skills, or print one's SKILL.md
 vg credits            # credit balance + recent usage
