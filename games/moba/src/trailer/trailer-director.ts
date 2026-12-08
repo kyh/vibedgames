@@ -1,5 +1,5 @@
 import type { Game } from "phaser";
-import { Math as PhaserMath, Scene } from "phaser";
+import { Math as PhaserMath, Scene, Scenes } from "phaser";
 
 import { SIM_DT } from "../data/config.ts";
 import type { CreepKind, Team } from "../data/config.ts";
@@ -1216,7 +1216,7 @@ class TrailerStage extends Scene {
     this.cut(WORLD.width / 2, WORLD.height / 2, this.zMap());
 
     setMutedTransient(true);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, resetSound);
+    this.events.once(Scenes.Events.SHUTDOWN, resetSound);
 
     runTrailer(buildConfig(this));
   }
