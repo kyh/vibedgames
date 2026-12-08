@@ -31,8 +31,8 @@ and emotionally dead. The lenses find where.
    never vibes.
 6. **Severity**: `blocker` (player quits or never understands), `major`
    (understood but flat), `minor` (polish), `idea` (opportunity).
-7. **Findings as lens → evidence → fix**, fixes concrete ("80ms hitstop +
-   4px shake on collision", not "juicier"). Order: blockers, then cheapest
+7. **Findings as lens → evidence → fix**, fixes concrete ("6-frame hitstop +
+   0.3 trauma on a kill", not "juicier"; numbers from `game-feel`). Order: blockers, then cheapest
    major wins (audio + shake + score popups = highest fun-per-line).
 8. **Re-play after fixes**, re-asking only the failed lenses and gates.
 

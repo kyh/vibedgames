@@ -24,7 +24,7 @@ areas on purpose has its own column.
 | `colours`        | distinct colours on screen                             | 24–96    | 24–96      | 24–96          | an unsnapped asset (hundreds), or too few ramps              |
 
 - **A reference sets the bands when there is one.** Measure the locked refs
-  (`game-playbook` → `references/visual-bar.md`) the same way and hold the game
+  (`game-review` → `references/visual-bar.md`) the same way and hold the game
   to their range, widened by about 15 %. Keep `isolatedPct`, `largestFlatPct`
   and `colours` on the generic band: soft or generated refs are not comparable
   there.

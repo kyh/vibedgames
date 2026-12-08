@@ -1,8 +1,8 @@
 # Workflow recipes
 
-## Multi-scene cinematic video
+## Multi-scene cutscene
 
-Input: concept, style, duration, aspect ratio.
+Input: the beat it tells, the game's art direction (`art/LOOK.md`), duration, aspect ratio.
 
 ```text
 1. Planner creates N scenes with start frame prompt, end frame edit prompt, and motion prompt.
@@ -15,21 +15,6 @@ Input: concept, style, duration, aspect ratio.
 ```
 
 Use `storytelling` and `cinematography` references for shot language.
-
-## Product campaign
-
-Input: product reference, brand tone, deliverables.
-
-```text
-1. Upload product reference.
-2. Generate or edit hero image while preserving product identity.
-3. Create platform variants: square, vertical, wide, PDP.
-4. Create one product reveal clip from the approved hero frame.
-5. Add controlled text only through a utility endpoint or external design step.
-6. Download all assets and return a campaign manifest.
-```
-
-Use `commercial` for product prompt rules.
 
 ## Character continuity sequence
 
@@ -45,9 +30,9 @@ Input: approved character reference, scene list.
 
 Use `character-design` for anchor and prompt patterns.
 
-## Narrated documentary
+## Narrated intro or story card
 
-Input: topic, runtime, voice direction, visual style.
+Input: the script, runtime, voice direction, the game's art direction.
 
 ```text
 1. Planner creates scene table with narration, visual prompt, and duration.
@@ -60,23 +45,9 @@ Input: topic, runtime, voice direction, visual style.
 
 Keep narration, subtitles, and visuals aligned by duration.
 
-## Dataset generator
-
-Input: task definition and target count.
-
-```text
-1. Planner creates N diverse prompt pairs.
-2. Generate original images in parallel.
-3. Apply edit or transformation in parallel.
-4. Generate captions or metadata from actual outputs.
-5. Return triplets: original, transformed, caption.
-```
-
-Keep variation controlled and track every seed or schema parameter if used.
-
 ## Style exploration
 
-Input: reference asset and target style family.
+Input: a reference asset from the game and the target style family.
 
 ```text
 1. Build a variation matrix with one changed axis per row.
@@ -88,9 +59,9 @@ Input: reference asset and target style family.
 Use systematic variation before random shotgun variation unless the user asks
 for broad ideation.
 
-## Social media batch
+## Store and social batch
 
-Input: master creative, target platforms.
+Input: the game's key art (or a captured frame), the store or social targets (`distribute` → each portal's listing sizes).
 
 ```text
 1. Generate or choose master asset.
@@ -100,4 +71,5 @@ Input: master creative, target platforms.
 5. Return outputs grouped by platform and aspect ratio.
 ```
 
-Do not rely on generated in-image text for final ad copy.
+Do not rely on generated in-image text for the title or copy: set it in the
+game's own typeface.

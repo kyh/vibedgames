@@ -33,7 +33,7 @@ Ask only for what affects the shot:
 
 ## Genmedia workflow
 
-Follow the standard workflow in the [`generate` skill](../generate/SKILL.md): resolve endpoint → inspect schema/pricing → upload references (first/last frame, style, continuity) → run (stills inline, video `--async` + `status`) → download to `./outputs/cinema/{request_id}_{index}.{ext}`. Default endpoint IDs are in the Model routing section below.
+Follow the standard workflow in the [`generate` skill](../generate/SKILL.md): resolve endpoint → inspect schema/pricing → upload references (first/last frame, style, continuity) → run (stills inline, video `--async` + `status`) → download to `./outputs/cinema/{request_id}_{index}.{ext}`. Endpoints: the Model routing section below.
 
 ## Prompt build order
 
@@ -57,21 +57,17 @@ Example structure:
 
 ## Model routing
 
-- Premium realistic still: use `openai/gpt-image-2`.
-- Premium stylized still: use `openai/gpt-image-2`, then
-  `fal-ai/nano-banana-pro`, then `fal-ai/nano-banana-2`.
-- Fast draft still: use `fal-ai/flux-2/klein/9b`.
-- Highest quality video: use `bytedance/seedance-2.0/text-to-video` or
-  `bytedance/seedance-2.0/image-to-video`.
-- Motion from a strong frame: use `bytedance/seedance-2.0/image-to-video`.
-- Fast or lower-cost video: use `xai/grok-imagine-video/text-to-video` or
-  `xai/grok-imagine-video/image-to-video`.
-- Complex camera language: inspect Seedance 2.0 first, then Kling v3 when
-  multi-prompt or element controls matter.
-- Story sequence: use the storytelling skill with this skill as shot-language
-  support.
-- Character or product continuity: use the relevant domain skill first, then
-  apply cinematography as the variable block.
+Endpoints come from `model-catalog`, the one list kept current; this skill
+names the task, the catalog names the model. With no model named:
+
+- Stills: the image default; premium, stylised and fast-draft alternatives in
+  `model-catalog` → `references/text-to-image.md`.
+- Motion from a strong frame: the image-to-video default; from a prompt, the
+  text-to-video default. Kling V3/O3 when multi-prompt or element controls
+  matter (`references/text-to-video.md`).
+- A sequence: `storytelling`, with this skill for each shot's language.
+- Character continuity: `character-design` first, then this skill's variable
+  block.
 
 ## Quality bar
 

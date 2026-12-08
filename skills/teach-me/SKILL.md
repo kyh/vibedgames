@@ -94,7 +94,7 @@ end-to-end arc looks like:
 4. **The art pipeline** — generating and integrating assets (`vg generate`,
    pixel-art workflows)
 5. **Audio** — music, SFX, and when silence is better
-6. **Juice and craft** — screen shake, hit stop, tweens, particles; why the
+6. **Juice and craft** — screen shake, hitstop, tweens, particles; why the
    same mechanics feel cheap or great
 7. **Structure** — menus, game state, saving, difficulty curves
 8. **Multiplayer** — host-authoritative sync, what it's good and bad at

@@ -2,25 +2,25 @@
 
 ## Basic sequence shapes
 
-## 15 second social ad
+## 15 second reveal (boss, item, new area)
 
-| Shot | Time   | Purpose | Visual role                           |
-| ---- | ------ | ------- | ------------------------------------- |
-| 1    | 0-2s   | Hook    | striking product or problem image     |
-| 2    | 2-6s   | Context | product in use or character reaction  |
-| 3    | 6-11s  | Proof   | feature, texture, process, result     |
-| 4    | 11-15s | Close   | memorable final frame with safe space |
+| Shot | Time   | Purpose | Visual role                                  |
+| ---- | ------ | ------- | -------------------------------------------- |
+| 1    | 0-2s   | Hook    | a sign of it before it is seen               |
+| 2    | 2-6s   | Context | where it is and who faces it                 |
+| 3    | 6-11s  | Reveal  | the full silhouette, its signature move      |
+| 4    | 11-15s | Close   | the frame play resumes from, HUD space clear |
 
-## 30 second commercial
+## 30 second opening cinematic
 
-| Shot | Time   | Purpose            | Visual role                        |
-| ---- | ------ | ------------------ | ---------------------------------- |
-| 1    | 0-3s   | Hook               | image that defines the world       |
-| 2    | 3-7s   | Product or hero    | show subject clearly               |
-| 3    | 7-13s  | Benefit            | action, feature, transformation    |
-| 4    | 13-20s | Lifestyle or proof | real context, emotion, result      |
-| 5    | 20-27s | Escalation         | strongest beauty or motion shot    |
-| 6    | 27-30s | End frame          | clean brand-safe final composition |
+| Shot | Time   | Purpose    | Visual role                           |
+| ---- | ------ | ---------- | ------------------------------------- |
+| 1    | 0-3s   | Hook       | image that defines the world          |
+| 2    | 3-7s   | Hero       | show the player character clearly     |
+| 3    | 7-13s  | Stakes     | the threat or goal, shown not told    |
+| 4    | 13-20s | World      | the places play will visit            |
+| 5    | 20-27s | Escalation | strongest motion shot                 |
+| 6    | 27-30s | Hand-off   | title card or the first frame of play |
 
 ## Short cinematic scene
 
@@ -42,10 +42,10 @@ same character face, hair, wardrobe, age, posture, and style as the approved
 reference
 ```
 
-Product anchor:
+Key item anchor:
 
 ```text
-same product shape, color, packaging, logo placement, and material as the
+same item silhouette, materials, colours and markings as the approved
 reference
 ```
 
@@ -64,6 +64,6 @@ single continuous shot, starts where previous shot ended, no time jump
 ## Pacing guidance
 
 - Fast: 1-3 second shots, strong motion, clear graphic frames.
-- Medium: 3-6 second shots, product demos, lifestyle, dialogue-like scenes.
-- Slow: 6-10 second shots, luxury, drama, architecture, atmosphere.
+- Medium: 3-6 second shots, dialogue-like scenes, reveals.
+- Slow: 6-10 second shots, drama, vistas, atmosphere.
 - Variable: fast hook, slower proof, strong final frame.

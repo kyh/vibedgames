@@ -1,6 +1,6 @@
 # Image-to-Image Endpoints
 
-Curated picks across 12 use cases (10 editing + 2 quality). The dominant pattern: **instruction-based edit endpoints** (`openai/gpt-image-2.5/flare/edit`, `google/nano-banana-2.1/edit`, `blackforestlabs/flux-3/edit-image`, `fal-ai/nano-banana-pro/edit`) handle most needs. Specialist endpoints come in for outpainting, background removal, product shots, and high-quality upscaling.
+Curated picks across 11 use cases (9 editing + 2 quality). The dominant pattern: **instruction-based edit endpoints** (`openai/gpt-image-2.5/flare/edit`, `google/nano-banana-2.1/edit`, `blackforestlabs/flux-3/edit-image`, `fal-ai/nano-banana-pro/edit`) handle most needs. Specialist endpoints come in for outpainting, background removal and high-quality upscaling.
 
 Verify with `vg generate models --endpoint_id <id> --json` before running.
 
@@ -92,17 +92,6 @@ Same character across multiple variations.
 - `fal-ai/nano-banana-2/edit`: Google
 - `fal-ai/nano-banana-pro/edit`: Google
 - `fal-ai/ideogram/character/edit`: Ideogram V3 Character Edit
-
-## Product shot / packaging fidelity
-
-Ad imagery that preserves product or packaging fidelity.
-
-- `fal-ai/bria/product-shot`: Bria AI · Product Shot
-- `fal-ai/bria/embed-product`: Bria AI · Embed Product
-- `fal-ai/qwen-image-edit-2509-lora-gallery/integrate-product`: Alibaba
-- `fal-ai/qwen-image-edit-plus-lora-gallery/integrate-product`: Alibaba
-- `fal-ai/nano-banana-pro/edit`: Google
-- `openai/gpt-image-2/edit`: OpenAI
 
 ## Quality: Upscale premium
 

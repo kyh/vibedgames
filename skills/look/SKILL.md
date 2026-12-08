@@ -15,7 +15,7 @@ volumetric fog…) as the three.js r187 class to use, its target, and the
 substitute for what the browser can't run (ray tracing, virtual shadow maps,
 virtual texturing): [references/rendering-techniques.md](references/rendering-techniques.md).
 The bar
-and the critic loop that judge it: `game-playbook` →
+and the critic loop that judge it: `game-review` →
 `references/visual-bar.md`, `references/critic-loop.md`,
 `references/quality-bar.md`.
 
@@ -33,9 +33,10 @@ on one small test scene against the references before building content.
   crushed blacks and blown whites, dominant hues, saturation, FOV estimate.
   Write those numbers beside each statement. An adjective in a note ("a bit
   warmer") is a direction, never a slider to turn up three times.
-- **One look page per game, one table of values per level** (exposure, fog
-  colour and density, grade, key light). Every later change edits that page,
-  not a scattered constant.
+- **One look page per game, `art/LOOK.md`, with one table of values per
+  level** (exposure, fog colour and density, grade, key light). The bar that
+  judges it is `art/BAR.md` (`game-review` → `references/visual-bar.md`).
+  Every later change edits the look page, not a scattered constant.
 
 ## 2. Fix global causes before tuning any one map
 
@@ -131,6 +132,6 @@ Run these over the whole game before touching a single level's grade:
 - [ ] Look page with pass/fail statements and measured numbers per level.
 - [ ] Global checks pass across every map.
 - [ ] Captures from the **player's camera**, at play distance and default
-      settings, scored against the reference (`game-playbook` →
+      settings, scored against the reference (`game-review` →
       `references/critic-loop.md`).
 - [ ] Motion checked on recorded video, not stills: no shimmer, crawl or pop.

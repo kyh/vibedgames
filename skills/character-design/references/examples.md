@@ -33,17 +33,17 @@ full-body design sheet, front view, helmet tucked under one arm, neutral gray
 background, clean readable silhouette, precise costume seams, no extra logos
 ```
 
-## Mascot concept
+## Companion creature concept
 
 ```text
 CHARACTER ANCHOR:
-round friendly tea-shop mascot, small fox-like creature with cream fur, amber
+round friendly companion creature, small fox-like with cream fur, amber
 ears, oversized green scarf, tiny ceramic cup pendant, soft plush proportions,
-warm illustrated brand mascot style
+warm illustrated game-mascot style
 
 SHOT VARIABLE:
 three-quarter standing pose, waving with one paw, simple mint background,
-clear silhouette, cheerful but not childish, no text, no extra mascots
+clear silhouette, cheerful but not childish, no text, no extra creatures
 ```
 
 ## Outfit-only edit

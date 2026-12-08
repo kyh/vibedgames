@@ -25,6 +25,31 @@ xcrun simctl io booted screenshot shot.png
 
 Debug the web view from Safari → Develop → Simulator.
 
+### 3D and WebGL games in the shell
+
+A three.js game runs in WKWebView, Safari's engine, from files inside the app.
+Most "works in the browser, blank in the app" failures are a broken contract
+between the build and the shell, not native code:
+
+- **Relative paths, always.** Build with `base: "./"` and load models, JSON
+  and textures as `./assets/knight.glb` or through an import, never
+  `/assets/…`. The same build then runs in the shell and on every portal
+  (`vg distribute` refuses root-relative URLs).
+- **Cap the pixel ratio** at `Math.min(devicePixelRatio, 2)`. An iPad at 3×
+  fills its memory, and iOS kills the web view's process with no error in
+  the game: the app shows white.
+- **Map touch on purpose.** Set `OrbitControls`' `touches` (and any custom
+  controls) explicitly (`threejs` → Camera Controls); the defaults were
+  chosen for a mouse.
+- **Resolve every animation clip at startup** and fail loudly on a missing
+  name (`threejs` → `references/generated-assets.md` § 4); a renamed clip
+  otherwise leaves a button or state that silently does nothing.
+- **Swift Package Manager only.** Capacitor 8 builds the iOS shell with SPM.
+  A plugin that asks for CocoaPods is out of date: choose an SPM one, never
+  mix the two in one project.
+- **Debug the web side first**: Safari → Develop → Simulator shows the
+  console, and a failed fetch of a model or JSON file is the usual cause.
+
 ## 2. What the person does first, in a browser
 
 1. Join the Apple Developer Program and accept the current agreements.

@@ -27,7 +27,7 @@ beats every number below. Match it before you "improve" it.
 
 ## 1. Write the look down before you draw
 
-Put one block in `art/LOOK.md` (the same page `game-playbook` →
+Put one block in `art/LOOK.md` (the same page `game-review` →
 `references/visual-bar.md` uses), with numbers, before any generation:
 
 ```

@@ -138,6 +138,8 @@ gltf.scene.traverse((o) => {
 });
 ```
 
+Resolve clips by name once, at startup, and fail loudly: `THREE.AnimationClip.findByName(gltf.animations, "attack")` for every clip the game plays, throwing with the missing name and the names that do exist. Keep the clip names in one table the game reads (an id like `attack` → the file's clip name and its loop mode), never as strings scattered through input handlers or UI, so a regenerated model with renamed clips breaks at load, not mid-game.
+
 If a clip is degenerate, regenerate the asset — don't try to fix the rig in code. And don't trust vendor "in-place" flags: if a walk clip slides the root across the world, strip/ignore the root bone's translation track in-engine rather than re-generating with a different flag.
 
 ### Hero vs procedural: don't generate 40 GLBs

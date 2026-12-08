@@ -142,8 +142,9 @@ channels (color + shape/motion/sound) — never color alone.
 
 ## Touch controls (mobile)
 
-- **~44 CSS px minimum touch targets**, with enough separation that adjacent
-  controls can't be fat-fingered.
+- **Touch targets ≥ 48 CSS px** (Apple's floor is 44 pt; thumbs in a game
+  want more), with enough separation that adjacent controls can't be
+  fat-fingered.
 - **Safe-area insets**: pad edge controls with `env(safe-area-inset-*)`;
   nothing interactive under the notch or home indicator.
 - **Release paths**: handle `pointerup`, `pointercancel`,

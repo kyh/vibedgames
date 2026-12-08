@@ -39,12 +39,13 @@ Use when the model supports only one shot at a time.
 3. Use image-to-video from approved stills when identity drift matters.
 4. Compare each result to the anchor before advancing to the next shot.
 
-## Product narrative
+## Key item narrative
 
-1. Use `commercial` to define product invariants.
-2. Plan the sequence around hook, feature, context, proof, final frame.
-3. Use the same product reference for every shot if schema allows it.
-4. Keep motion modest when packaging fidelity matters.
+1. Write the item's anchor (silhouette, materials, markings) from its
+   approved reference.
+2. Plan the sequence around hook, context, reveal, use, final frame.
+3. Use the same item reference for every shot if the schema allows it.
+4. Keep motion modest where the item's shape must hold.
 
 ## Audio narrative
 
