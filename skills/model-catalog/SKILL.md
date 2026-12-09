@@ -42,7 +42,7 @@ The endpoint each task uses when the user names none. The vibedgames MCP server'
 | Rig + animate a character    | `meshy/rigging/multi-animation`            |
 | Background removal           | `bria/guided-remove-background`            |
 
-Sprites and props: GPT Image 2.5 takes `background: transparent`, which saves a background-removal pass.
+Sprites and props: GPT Image 2.5 and Nano Banana 3 take `background: transparent`, which saves a background-removal pass. Normal, depth and PBR maps come from a map endpoint, not an edit prompt (image-to-image.md, "Normal, depth and PBR maps").
 
 ## Modality references
 
