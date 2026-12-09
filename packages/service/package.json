@@ -46,7 +46,7 @@
     "@types/react-dom": "catalog:",
     "drizzle-orm": "1.0.0-rc.6",
     "miniflare": "4.20260730.0",
-    "msw": "3.0.8",
+    "msw": "3.0.10",
     "typescript": "catalog:"
   }
 }
