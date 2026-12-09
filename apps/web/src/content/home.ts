@@ -69,5 +69,5 @@ export const homeDoc: Doc = {
       heading: "Elsewhere on this site",
     },
   ],
-  title: `${siteConfig.name} — a game studio for your agent`,
+  title: siteConfig.name,
 };

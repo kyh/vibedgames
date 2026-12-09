@@ -55,12 +55,10 @@ interface SiteRailProps {
   hidden?: boolean;
 }
 
-const GROUP = "md:nav-surface md:rounded-full md:p-1";
-
 /**
  * The site's one navigation: a left rail with the logo on top, the three tabs
- * centred and the account at the bottom, each group on its own glass. The page
- * title sits beside the logo and scrolls away with the content. Below `md`
+ * centred on their own glass and the account at the bottom. The page title
+ * sits beside the logo and scrolls away with the content. Below `md`
  * (the boundary `useIsMobile` shares) the rail lies down into a top bar, whose
  * title opens the tabs as a {@link PageSheet}.
  */
@@ -71,27 +69,30 @@ export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
 
   return (
     <motion.header {...gameChromeMotion(hidden, { x: -24 })} className="absolute top-0 left-0 z-20">
-      <p className="[view-transition-name:site-title] absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex">
-        <span className="nav-surface flex h-11 items-center rounded-full px-4">{title}</span>
+      <p className="text-muted-foreground [view-transition-name:site-title] absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex">
+        <span className="px-4">{title}</span>
       </p>
       <div className="max-md:nav-surface md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:py-2">
         <Link
           to="/discover"
           aria-label="Vibedgames"
-          className="md:nav-surface flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
         >
           <Logo className="h-4.5 w-auto md:h-4" />
         </Link>
         <div className="flex min-w-0 flex-1 md:hidden">
           <PageSheet title={title} tabs={tabs} />
         </div>
-        <nav aria-label="Main" className={cn("relative hidden flex-col gap-1.5 md:flex", GROUP)}>
+        <nav
+          aria-label="Main"
+          className="nav-surface relative hidden flex-col gap-1.5 rounded-full p-1 md:flex"
+        >
           <TabHighlight index={activeIndex} />
           {tabs.map((tab) => (
             <RailTab key={tab.to} {...tab} />
           ))}
         </nav>
-        <div className={cn("shrink-0", GROUP)}>
+        <div className="shrink-0">
           <AccountMenu account={account} />
         </div>
       </div>
