@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { GlobalAlertDialog } from "@repo/ui/components/alert-dialog";
-import { Toaster } from "@repo/ui/components/sonner";
+import { Toaster } from "@repo/ui/components/toast";
 import { TooltipProvider } from "@repo/ui/components/tooltip";
 import { cn } from "cn";
 import {
@@ -96,7 +96,7 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => {
       >
         <TooltipProvider>
           {children}
-          <Toaster position="bottom-center" />
+          <Toaster />
           <GlobalAlertDialog />
         </TooltipProvider>
         <Scripts />
