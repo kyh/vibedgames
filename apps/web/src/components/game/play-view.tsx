@@ -92,9 +92,9 @@ export const PlayView = () => {
               onClick={refresh}
               size="icon-xs"
               aria-label="Refresh game"
-              className="text-muted-foreground hover:text-foreground rounded-md bg-white/10 shadow-[inset_0_-1px_2px] shadow-white/10 hover:bg-white/15"
+              className="text-muted-foreground hover:text-foreground"
             >
-              <RefreshCwIcon className={cn("size-3", loading && "animate-spin")} />
+              <RefreshCwIcon className={cn(loading && "animate-spin")} />
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>

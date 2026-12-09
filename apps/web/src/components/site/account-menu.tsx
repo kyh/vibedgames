@@ -133,10 +133,10 @@ export const AccountMenu = ({ account }: { account: Account }) => {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        className="group flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30 md:size-9"
+        className="group md:nav-surface flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30 md:size-9"
       >
-        <Avatar className="md:size-7">
-          <AvatarFallback className="group-hover:text-foreground transition-colors md:text-xs">
+        <Avatar className="md:size-9 md:after:hidden">
+          <AvatarFallback className="group-hover:text-foreground transition-colors md:bg-transparent md:text-xs">
             {user ? initials(user) : <UserIcon className="size-4" />}
           </AvatarFallback>
         </Avatar>
