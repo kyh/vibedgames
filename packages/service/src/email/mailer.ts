@@ -7,7 +7,7 @@ export interface Email {
 
 export type Mailer = (email: Email) => Promise<void>;
 
-export const EMAIL_FROM = "vibedgames <noreply@vibedgames.com>";
+export const EMAIL_FROM = "vibedgames <noreply@notifications.vibedgames.com>";
 
 interface ResendOptions {
   apiKey: string;
