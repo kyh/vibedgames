@@ -18,15 +18,15 @@ const InstallPrompt = () => {
   const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
 
   return (
-    <FadeInBlur className="mt-8 flex flex-col items-start gap-2">
+    <FadeInBlur className="mt-8 flex flex-col items-center gap-2">
       <Button
         onClick={() => {
           copy(INSTALL_PROMPT);
         }}
-        aria-label="Copy prompt to install"
+        aria-label="Copy install prompt"
       >
         <RollingLabel
-          words={["Copy Prompt", "Paste in your agent"]}
+          words={["Install Prompt", "Paste in your agent"]}
           index={copied === null ? 0 : 1}
         />
         <motion.span
@@ -40,7 +40,7 @@ const InstallPrompt = () => {
         </motion.span>
       </Button>
       <span className="text-muted-foreground flex items-center gap-2 text-xs">
-        <span>Prompt to install</span>
+        <span>Install with agent</span>
         <span className="flex items-center gap-1.5">
           <ClaudeIcon className="size-3.5" />
           <CodexIcon className="size-3.5" />
@@ -309,7 +309,7 @@ const OfferingsDeckMobile = () => {
 
 const OfferingsDeck = () => (
   <section className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip sm:h-dvh sm:flex-none sm:justify-evenly sm:overflow-hidden sm:[@media(max-height:44rem)]:pt-rail">
-    <header className="shrink-0 self-start px-6 pt-4 sm:pt-0 md:px-rail-text">
+    <header className="shrink-0 px-6 pt-4 text-center sm:pt-0 md:px-rail-text">
       <FadeInBlur>
         <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
           A game studio

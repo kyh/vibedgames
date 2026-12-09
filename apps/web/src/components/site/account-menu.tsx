@@ -135,7 +135,7 @@ export const AccountMenu = ({ account }: { account: Account }) => {
         aria-label="Account menu"
         className="group flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30 md:size-9"
       >
-        <Avatar className="md:size-7">
+        <Avatar className="md:size-9">
           <AvatarFallback className="group-hover:text-foreground transition-colors md:text-xs">
             {user ? initials(user) : <UserIcon className="size-4" />}
           </AvatarFallback>

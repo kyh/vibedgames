@@ -72,7 +72,7 @@ export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
       <p className="text-muted-foreground [view-transition-name:site-title] absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex">
         <span className="px-4">{title}</span>
       </p>
-      <div className="max-md:nav-surface md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:py-2">
+      <div className="max-md:nav-surface md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4">
         <Link
           to="/discover"
           aria-label="Vibedgames"
