@@ -50,10 +50,5 @@ const usePageTitle = () => {
 
 /** The rail on the public pages, where the session is only known in the browser. */
 export const SiteNav = () => (
-  <SiteRail
-    title={usePageTitle()}
-    account={useAccount()}
-    hidden={useGameChromeHidden()}
-    overGame={usePathname() === "/"}
-  />
+  <SiteRail title={usePageTitle()} account={useAccount()} hidden={useGameChromeHidden()} />
 );

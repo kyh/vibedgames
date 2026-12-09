@@ -6,7 +6,7 @@ Shared UI components, hooks, and global styles for the web app.
 
 - [Base UI](https://base-ui.com) primitives, shadcn-style component wrappers
 - [Tailwind CSS 4](https://tailwindcss.com) + `class-variance-authority` + `cn`
-- [motion](https://motion.dev) for animation, [sonner](https://sonner.emilkowal.ski) for toasts
+- [motion](https://motion.dev) for animation; toasts on Base UI Toast (`toast` from `lib/toast.ts`, `<Toaster />` from `components/toast.tsx`)
 
 ## Usage
 
