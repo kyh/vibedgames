@@ -40,7 +40,7 @@ const InstallPrompt = () => {
         </motion.span>
       </Button>
       <span className="text-muted-foreground flex items-center gap-2 text-xs">
-        <span>Works with</span>
+        <span>Works with any agent</span>
         <span className="flex items-center gap-1.5">
           <ClaudeIcon className="size-3.5" />
           <CodexIcon className="size-3.5" />
