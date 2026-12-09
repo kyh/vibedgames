@@ -42,7 +42,7 @@ const TabHighlight = ({ index }: { index: number }) => (
     aria-hidden
     style={{ translate: `0 calc(${Math.max(index, 0)} * 2.625rem)` }}
     className={cn(
-      "absolute top-0 left-0 size-9 rounded-full nav-highlight transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+      "absolute top-1 left-1 size-9 rounded-full nav-highlight transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
       index === -1 && "opacity-0",
     )}
   />
@@ -53,54 +53,45 @@ interface SiteRailProps {
   account: Account;
   /** Tucked away while a game is being played. */
   hidden?: boolean;
-  /** Floats over a game, so each group needs its own backing to stay legible. */
-  overGame?: boolean;
 }
+
+const GROUP = "md:nav-surface md:rounded-full md:p-1";
 
 /**
  * The site's one navigation: a left rail with the logo on top, the three tabs
- * centred and the account at the bottom. The page title sits beside the logo;
- * over a page it scrolls away with the content, over a game it stays with the
- * rail. Below `md` (the boundary `useIsMobile` shares) the rail lies down into
- * a top bar, whose title opens the tabs as a {@link PageSheet}.
+ * centred and the account at the bottom, each group on its own glass. The page
+ * title sits beside the logo and scrolls away with the content. Below `md`
+ * (the boundary `useIsMobile` shares) the rail lies down into a top bar, whose
+ * title opens the tabs as a {@link PageSheet}.
  */
-export const SiteRail = ({ title, account, hidden = false, overGame = false }: SiteRailProps) => {
+export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
   const tabs = useSiteTabs();
   const pathname = usePathname();
   const activeIndex = tabs.findIndex((tab) => tab.to === pathname);
-  const backing = overGame && "md:nav-surface md:rounded-full";
 
   return (
     <motion.header {...gameChromeMotion(hidden, { x: -24 })} className="absolute top-0 left-0 z-20">
-      <p
-        className={cn(
-          "text-muted-foreground [view-transition-name:site-title] left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex",
-          overGame ? "fixed" : "absolute",
-        )}
-      >
-        <span className={cn("px-4 py-1.5", overGame && "text-foreground", backing)}>{title}</span>
+      <p className="[view-transition-name:site-title] absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex">
+        <span className="nav-surface flex h-11 items-center rounded-full px-4">{title}</span>
       </p>
-      <div className="max-md:nav-surface max-md:inset-ring-0 md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:py-2">
+      <div className="max-md:nav-surface md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:py-2">
         <Link
           to="/discover"
           aria-label="Vibedgames"
-          className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30 md:size-9",
-            backing,
-          )}
+          className="md:nav-surface flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
         >
           <Logo className="h-4.5 w-auto md:h-4" />
         </Link>
         <div className="flex min-w-0 flex-1 md:hidden">
           <PageSheet title={title} tabs={tabs} />
         </div>
-        <nav aria-label="Main" className={cn("relative hidden flex-col gap-1.5 md:flex", backing)}>
+        <nav aria-label="Main" className={cn("relative hidden flex-col gap-1.5 md:flex", GROUP)}>
           <TabHighlight index={activeIndex} />
           {tabs.map((tab) => (
             <RailTab key={tab.to} {...tab} />
           ))}
         </nav>
-        <div className={cn("shrink-0", backing)}>
+        <div className={cn("shrink-0", GROUP)}>
           <AccountMenu account={account} />
         </div>
       </div>

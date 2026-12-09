@@ -34,7 +34,7 @@ export const SearchDock = ({
   <motion.div
     layoutRoot
     layoutScroll
-    className="nav-surface fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-lg rounded-2xl shadow-[0_8px_32px_rgb(0_0_0/0.5)]"
+    className="nav-surface fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-lg rounded-2xl"
   >
     <search>
       <div className="flex h-12 items-center gap-3 rounded-t-2xl bg-white/10 pr-2 pl-4 ring-1 ring-transparent transition-shadow focus-within:ring-white/30">
