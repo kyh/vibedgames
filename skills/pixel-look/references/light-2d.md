@@ -38,10 +38,12 @@ hero.setLighting(true).setSelfShadow(true, 0.5); // contact shadow from the norm
 - **No normal map, no modelling.** Without one, a lit object only gets
   distance falloff. That is enough for lamp pools on flat ground; a wall,
   cliff or figure needs a normal map to show a lit side and a shade side.
-  For generated art, search `vg generate models` for a normal-map or
-  depth-estimation endpoint, run it on the unlit sprite, snap the result to
-  the same grid, and check it under a light swept across the sprite before
-  trusting it. Small rotating parts look better with a flat normal.
+  For generated art, derive one from the unlit sprite with the endpoint
+  `model-catalog` names under "Normal, depth and PBR maps"
+  (`references/image-to-image.md`). Snap the result to the same grid and
+  check it under a light swept across the sprite before trusting it: if
+  the lit side comes out upside down, invert the green channel. Small
+  rotating parts look better with a flat normal.
 - Lights live in the scene root, never in a container. Canvas mode ignores
   all of this.
 

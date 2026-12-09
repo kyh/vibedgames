@@ -1,6 +1,6 @@
 # Text-to-Image Endpoints
 
-Curated picks across 8 use cases. The standout families: **OpenAI GPT Image 2.5** (Flare for most work, Sunburst for premium detail; `background: transparent` for sprites), **Google Nano Banana** (2.1 / Pro), **Black Forest Labs FLUX.3**, **ByteDance Seedream v5**, and **ByteDance Dreamina v3.1**. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks across 8 use cases. The standout families: **OpenAI GPT Image 2.5** (Flare for most work, Sunburst for premium detail; `background: transparent` for sprites), **Google Nano Banana** (3 / 2.1 / Pro), **Black Forest Labs FLUX.3**, **ByteDance Seedream v5**, and **ByteDance Dreamina v3.1**. Verify with `vg generate models --endpoint_id <id> --json` before running.
 
 ## Premium realism
 
@@ -8,6 +8,7 @@ Final commercial photoreal, realistic ads, editorial, premium portraits.
 
 - `openai/gpt-image-2.5/flare/text-to-image`: OpenAI · GPT Image 2.5 Flare (the default; transparent backgrounds)
 - `openai/gpt-image-2.5/sunburst/text-to-image`: OpenAI · GPT Image 2.5 Sunburst (finest detail, slower)
+- `google/nano-banana-3`: Google · Nano Banana 3 (up to 8K; `background: transparent`; `thinking_level high` for dense compositions)
 - `google/nano-banana-2.1`: Google · Nano Banana 2.1 (up to 4K)
 - `blackforestlabs/flux-3/text-to-image`: Black Forest Labs · FLUX.3
 - `bytedance/seedream/v5/pro/text-to-image`: ByteDance · Seedream 5.0 Pro
@@ -21,6 +22,7 @@ Final commercial photoreal, realistic ads, editorial, premium portraits.
 Branded / illustrative output.
 
 - `openai/gpt-image-2`: OpenAI
+- `google/nano-banana-3`: Google
 - `fal-ai/nano-banana-pro`: Google
 - `fal-ai/nano-banana-2`: Google
 - `fal-ai/ideogram/v3`: Ideogram
@@ -72,6 +74,8 @@ Anime, manga, game concept-art styles. Modern endpoints with strong style + char
 
 ## Vector / SVG / transparent background
 
+- `openai/gpt-image-2.5/flare/text-to-image` and `google/nano-banana-3` with `background: transparent` (PNG): a cut-out sprite, icon or foliage card with no removal pass
+- `google/nano-banana-3/svg-layering`: a raster image split into editable SVG layers
 - `fal-ai/recraft/v4/text-to-vector`: Recraft V4 (Vector)
 - `fal-ai/recraft/v4/pro/text-to-vector`: Recraft V4 Pro (Vector)
 
@@ -95,9 +99,18 @@ Prompt patterns for 2D assets consumed by a game engine (Phaser/Three.js):
   cobblestone", "cracked asphalt"). Baked-in shadows and perspective are the
   two failure modes that break tiling — reject and regenerate. Verify by
   tiling the result 2×2 before shipping.
+- **A full PBR material** (3D ground, walls, floors): `fal-ai/patina/material`
+  takes the material prompt and returns a tiling basecolor plus normal,
+  roughness, height and metalness maps (`tiling_mode` both / horizontal /
+  vertical; `upscale_factor` 2 or 4). For a texture you already have, a
+  generated albedo or a photo, `fal-ai/patina` predicts the same maps from
+  it (`maps` picks which; image-to-image.md, "Normal, depth and PBR
+  maps"). In three.js only the basecolor is `SRGBColorSpace`; the
+  data maps stay `NoColorSpace`.
 - **Trim sheets & decals** (panel lines, hazard stripes, window bands, lane
   glyphs): prompt flat orthographic strips on a plain background; generate
-  at the aspect they'll be sliced at.
+  at the aspect they'll be sliced at (`google/nano-banana-3` takes 4:1, 8:1
+  and their portrait twins).
 - **Sky / background plates**: prompt "layered depth, readable horizon line,
   no foreground subject" — a centered subject ruins a backdrop. For Three.js
   skydomes ask for wide aspect (2:1 or wider) so the wrap doesn't stretch.

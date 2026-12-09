@@ -1,6 +1,6 @@
 # Image-to-Image Endpoints
 
-Curated picks across 11 use cases (9 editing + 2 quality). The dominant pattern: **instruction-based edit endpoints** (`openai/gpt-image-2.5/flare/edit`, `google/nano-banana-2.1/edit`, `blackforestlabs/flux-3/edit-image`, `fal-ai/nano-banana-pro/edit`) handle most needs. Specialist endpoints come in for outpainting, background removal and high-quality upscaling.
+Curated picks across 12 use cases (9 editing, 1 derived maps, 2 quality). The dominant pattern: **instruction-based edit endpoints** (`openai/gpt-image-2.5/flare/edit`, `google/nano-banana-2.1/edit`, `blackforestlabs/flux-3/edit-image`, `fal-ai/nano-banana-pro/edit`) handle most needs. Specialist endpoints come in for outpainting, background removal and high-quality upscaling.
 
 Verify with `vg generate models --endpoint_id <id> --json` before running.
 
@@ -10,6 +10,7 @@ Instruction-based edits that preserve character / face / product identity.
 
 - `openai/gpt-image-2.5/flare/edit`: OpenAI · GPT Image 2.5 Flare Edit (the default; up to 16 references)
 - `openai/gpt-image-2.5/sunburst/edit`: OpenAI · GPT Image 2.5 Sunburst Edit (tightest scoped edits)
+- `google/nano-banana-3/edit`: Google · Nano Banana 3 Edit (`mask_url` limits the edit to the white area; `background: transparent`)
 - `google/nano-banana-2.1/edit`: Google · Nano Banana 2.1 Edit
 - `blackforestlabs/flux-3/edit-image`: Black Forest Labs · FLUX.3 Edit
 - `fal-ai/nano-banana-pro/edit`: Google · Nano Banana Pro Edit
@@ -22,6 +23,7 @@ Instruction-based edits that preserve character / face / product identity.
 Combine multiple references, product+scene, person+garment.
 
 - `openai/gpt-image-2.5/flare/edit`: OpenAI (up to 16 input images)
+- `google/nano-banana-3/edit`: Google
 - `openai/gpt-image-2/edit`: OpenAI (up to 16 input images)
 - `fal-ai/nano-banana-pro/edit`: Google
 - `fal-ai/nano-banana-2/edit`: Google
@@ -93,10 +95,18 @@ Same character across multiple variations.
 - `fal-ai/nano-banana-pro/edit`: Google
 - `fal-ai/ideogram/character/edit`: Ideogram V3 Character Edit
 
+## Normal, depth and PBR maps
+
+Maps derived from an image you already have. Use these, not an edit model prompted for "the normal map of this": an edit model redraws the image, so the map drifts off it.
+
+- `google/nano-banana-3/dense-perception`: Google · `task: surface_normals` or `metric_depth`, a PNG aligned 1:1 with the input. The pick for a sprite or any non-tiling image (2D lighting in `pixel-look`).
+- `fal-ai/patina`: PATINA · basecolor, normal, roughness, height and metalness maps from a texture or photo, seamless (`maps` picks which). The pick for a tiling surface. To generate the texture too, `fal-ai/patina/material` (text-to-image.md, "Game textures").
+
 ## Quality: Upscale premium
 
 High-quality upscale for final delivery.
 
+- `google/nano-banana-3/upsample`: Google · Nano Banana 3 Upsample (2K, 4K or 8K; 1–14 images per call; 8K needs a 2K input)
 - `fal-ai/topaz/upscale/image`: Topaz Labs
 - `clarityai/crystal-upscaler`: ClarityAI · Crystal Upscaler
 - `fal-ai/seedvr/upscale/image`: SeedVR2
