@@ -5,15 +5,22 @@
    of the bar it becomes on mobile. Surfaces (cards, pills) start at the rail;
    bare text starts at `rail-text`, where a surface's own text would. */
 @theme {
-  --spacing-rail: 3.25rem;
-  --spacing-rail-text: 4.25rem;
+  --spacing-rail: 3.75rem;
+  --spacing-rail-text: 4.75rem;
+  /* A lifted card with no border: a faint lit top edge, a hairline of shadow
+     where a border would be, then soft layers that fall away below. */
+  --shadow-card:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.06), inset 0 0 0 1px rgb(255 255 255 / 0.03),
+    0 0 0 1px rgb(0 0 0 / 0.14), 0 1px 1px -0.5px rgb(0 0 0 / 0.12),
+    0 3px 3px -1.5px rgb(0 0 0 / 0.12), 0 6px 6px -3px rgb(0 0 0 / 0.1),
+    0 12px 12px -6px rgb(0 0 0 / 0.08), 0 24px 48px -12px rgb(0 0 0 / 0.3);
 }
 
-/* Every floating nav (rail, search dock, URL bar) is the same glass, and marks
-   its current item with the same highlight. The edge is an inset ring so a
-   focus ring can still draw around it. */
+/* Every floating nav (rail, search dock, URL bar) is the same frosted glass,
+   lifted by the same card shadow, and marks its current item with the same
+   highlight. No border: the shadow draws the edge. */
 @utility nav-surface {
-  @apply bg-background/70 inset-ring-1 inset-ring-white/10 backdrop-blur-xl;
+  @apply bg-neutral-900/70 shadow-card backdrop-blur-xl;
 }
 @utility nav-highlight {
   @apply bg-white/15;
