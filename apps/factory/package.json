@@ -16,7 +16,7 @@
     "build:npm": "pnpm build && node scripts/build.ts"
   },
   "dependencies": {
-    "tui": "^0.2.0",
+    "tui": "^0.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {

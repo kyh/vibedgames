@@ -4,23 +4,23 @@ packages:
   - packages/*
 
 catalog:
-  # 1.65+ drops experimental.newConfig (cfBuildOutput), which the cf beta builds read; moves with cf rc and vite-plugin 2
+  # 1.65+ drops experimental.newConfig (cfBuildOutput), which the cf beta builds read; moves with cf 1.0 and vite-plugin 2
   "@cloudflare/vite-plugin": 1.64.0
-  "@cloudflare/workers-types": ^5.20261201.1
+  "@cloudflare/workers-types": ^5.20261207.1
   "@kyh/tsconfig": ^1.4.0
-  "@orpc/client": 2.0.0-beta.54
-  "@orpc/contract": 2.0.0-beta.54
-  "@orpc/json-schema": 2.0.0-beta.54
-  "@orpc/mcp": 2.0.0-beta.54
-  "@orpc/openapi": 2.0.0-beta.54
-  "@orpc/server": 2.0.0-beta.54
-  "@orpc/tanstack-query": 2.0.0-beta.54
-  "@orpc/zod": 2.0.0-beta.54
+  "@orpc/client": 2.0.0-beta.55
+  "@orpc/contract": 2.0.0-beta.55
+  "@orpc/json-schema": 2.0.0-beta.55
+  "@orpc/mcp": 2.0.0-beta.55
+  "@orpc/openapi": 2.0.0-beta.55
+  "@orpc/server": 2.0.0-beta.55
+  "@orpc/tanstack-query": 2.0.0-beta.55
+  "@orpc/zod": 2.0.0-beta.55
   "@tailwindcss/vite": ^4.3.5
-  "@tanstack/react-query": ^5.108.4
-  "@tanstack/react-router": ^1.170.46
+  "@tanstack/react-query": ^5.108.6
+  "@tanstack/react-router": ^1.171.0
   "@tanstack/react-router-ssr-query": ^1.167.3
-  "@tanstack/react-start": ^1.170.0
+  "@tanstack/react-start": ^1.170.1
   "@types/node": ^26.6.11
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
@@ -62,8 +62,8 @@ overrides:
   "@better-auth/core": 1.7.2
 
 # apps/games/test/worker.test.ts drives Miniflare through the top-level single-worker
-# options that 5.x replaces with a per-worker `config` object. npm's `latest` tag
-# already points at a 5.x alpha, so `pnpm up --latest` reaches it unless told not to.
+# options that 5.x replaces with a per-worker `config` object. 5.x went stable on
+# 2026-12-08, beside cf 1.0 and vite-plugin 2: move the three together.
 update:
   ignoreDeps:
     - miniflare
@@ -72,23 +72,11 @@ update:
     # fail. Pinned exact at 1.7.2 until the column is migrated off.
     - better-auth
     - "@better-auth/*"
+    # Capacitor 9 rewrites pong's native iOS and Android projects (`cap migrate`), checked only on a Mac.
+    - "@capacitor/*"
 
 # Stated although 1440 is pnpm's default: only an explicit value is strict. The
 # built-in one falls back to a version inside the cooldown when no older one
 # satisfies the range, which a pinned or freshly bumped range always hits.
 minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
-# oRPC 2.0.0-beta.54 and tui 0.2.0, published inside the release-age window; drop these once they are a
-# day old and a fresh install passes without them.
-minimumReleaseAgeExclude:
-  - "@kyh/tsconfig@1.4.0"
-  - "@orpc/client@2.0.0-beta.54"
-  - "@orpc/contract@2.0.0-beta.54"
-  - "@orpc/json-schema@2.0.0-beta.54"
-  - "@orpc/openapi@2.0.0-beta.54"
-  - "@orpc/server@2.0.0-beta.54"
-  - "@orpc/shared@2.0.0-beta.54"
-  - "@orpc/tanstack-query@2.0.0-beta.54"
-  - "@orpc/zod@2.0.0-beta.54"
-  - "@orpc/mcp@2.0.0-beta.54"
-  - "tui@0.2.0"
