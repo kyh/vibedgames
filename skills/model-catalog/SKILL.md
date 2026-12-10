@@ -5,7 +5,7 @@ description: "Pick a `vg generate` endpoint for a task, and the default endpoint
 
 # Models Catalog
 
-Endpoint-first navigation for production work. Each modality reference lists curated picks organized by use case (premium realism / fast & cheap / 4K / specialized). Before reaching for free-text search, consult the modality reference that matches the task.
+Endpoint-first navigation for production work. Each modality reference lists curated picks organized by use case (premium quality / fast & cheap / 4K / specialized). Before reaching for free-text search, consult the modality reference that matches the task.
 
 > **Runtime:** All endpoint calls use the `vg generate` CLI. The model API keys live on the vibedgames server, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). See the `generate` skill for the command reference.
 

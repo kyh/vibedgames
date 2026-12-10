@@ -51,7 +51,7 @@ How brief words become numbers:
 | -------------------------- | ----------------------------------------------------------------------------------------------------- |
 | "cozy", "warm"             | warm pools on mid-tone art; low fill but not black; saturation p50 ≈ 0.35–0.43; small bright accents  |
 | "moody", "dark", "lonely"  | darkness with pools, not murk; three dark tones in fixed order (§4); 1–2 accents                      |
-| "misty", "dreamy", "vast"  | three background planes, haze ≈ 26 / 59 / 79 %; contrast only on the play plane                       |
+| "misty", "dreamy", "vast"  | three background planes at the hazy set in §7; contrast only on the play plane                        |
 | "crisp", "sunny", "noon"   | strong key from above, hard cast shadows, fill 0.15–0.28, light haze                                  |
 | "retro", "8-bit", "chunky" | a smaller canvas (320×180), not fewer colours and not outlines everywhere                             |
 | "detailed", "lush"         | a larger canvas (short side 360+); more clusters on the play plane, never in the haze; keep 30 % calm |
@@ -196,8 +196,9 @@ Either way:
 - **Every background plane has parallax under 1**, distinct from the others.
   Each plane farther is fewer tones, closer to the haze colour, smaller
   detail: 2–4 tones at least 0.15 luma apart (closer ones merge once reduced).
-- **Haze per plane** about 24 / 48 / 70 % toward the haze colour for three
-  background planes. Far built masses keep marked darks (openings, shade under
+- **Haze per plane**, toward the haze colour, for three background planes:
+  about 24 / 48 / 70 % by default, 26 / 59 / 79 % for a hazy or misty scene
+  (pixelcore's defaults and its measured hazy daylight scene). Far built masses keep marked darks (openings, shade under
   overhangs) or they turn into pale cardboard boxes.
 - **Accents are few, small, bright and real.** 1–5 per screen, each a handful
   of emissive px from its own ramp, each with a real light that lands on
@@ -241,7 +242,7 @@ else.
 
 Sprite timing is `animation`. What the look needs:
 
-- Whole px, a fixed tick. Soft motion (sway, water, cloth) changes in held
+- Whole px, a fixed 60 Hz tick (`animation` → Pixel motion numbers). Soft motion (sway, water, cloth) changes in held
   steps 6–12 times a second, not every frame.
 - **No boil.** At rest, at most about 1 % of play-plane px change colour per
   0.25 s, 0.2 % of the background. Never drift fog, haze or noise through a

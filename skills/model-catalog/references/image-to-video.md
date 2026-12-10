@@ -2,9 +2,9 @@
 
 Curated picks across 6 use cases. **Seedance 2.5** is the default for general I2V (native audio, first and last frame); **Kling 4.0** and **FLUX 3 Max** are the newest alternatives; **Kling O3 / V3** specializes in reference-to-video and 4K; **Sora 2** is included for I2V. Avatar/lipsync has its own large bucket. Verify with `vg generate models --endpoint_id <id> --json` before running.
 
-## Premium realism
+## Premium quality
 
-Final-quality image-to-video.
+Final-quality image-to-video: cutscene shots, trailer shots, animated key art.
 
 - `bytedance/seedance-2.5/us/image-to-video`: ByteDance · Seedance 2.5 (the default; native audio, optional end frame)
 - `bytedance/seedance-2.5/us/reference-to-video`: ByteDance · Seedance 2.5 Reference (up to 30 images)

@@ -13,7 +13,7 @@ The playtester runs **inside the game's page** as a two-layer loop: `vg playtest
 
 1. **Perception is code.** Several times a second the agent reads `window.__GAME_DIAGNOSTICS__` — the same contract the bot uses — and adds what the last inputs achieved: displacement, score delta, a short position trail, how many ticks in a row the player has been stuck.
 2. **Decision is the model.** That state goes straight from the page to `POST /api/playtest/decide` on the vibedgames API, carrying a short-lived token the CLI minted for this run (`playtest.session`). The server holds the provider key and forwards one request to the decision model (`--model`, default `jev-latest`): typed questions in, calibrated probabilities out, no text. One call answers everything — a `choice` for which movement to hold, a yes/no (`noul`) per action, and a `score` for how close the player is to the goal (the model's own read, 0–1, reported as `progress`).
-3. **Execution is code, at two speeds.** The answer becomes properly-formed held keys and pointer events, dispatched in the page (never agent-browser's `keydown`, which Phaser ignores). If the chosen move carries a `reflex` in `__GAME_PLAYTEST__`, that function runs **every frame** while the move is the model's intent, and its inputs are what is held — the model sets intent a few times a second, the reflex turns it into input at 60 fps. That is what makes a fast game playable: nothing waits on a round trip.
+3. **Execution is code, at two speeds.** The answer becomes properly-formed held keys and pointer events, dispatched in the page so every key of a chord lands in the same frame. If the chosen move carries a `reflex` in `__GAME_PLAYTEST__`, that function runs **every frame** while the move is the model's intent, and its inputs are what is held — the model sets intent a few times a second, the reflex turns it into input at 60 fps. That is what makes a fast game playable: nothing waits on a round trip.
 
 **The decision is the hold.** There is no fixed tick. The previous inputs stay down while the model answers, so the game runs continuously and the agent decides as fast as answers arrive — the model's own latency plus one hop to the API, typically 3–6 times a second. `--tick-ms` is a floor, not a period: the default (150 ms) only stops a very fast answer from playing at a jittery superhuman rate; raise it for a slower player. The report's `decisionsPerSecond` and `model.meanDecisionMs` say what a run actually did.
 
@@ -83,7 +83,7 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
 
 **Keep camera, microphone and other permission-gated features off under `?test=1`.** A playtest browser denies them, the rejection lands as a console error, and any console error fails the run — for a reason that has nothing to do with whether the game plays. `games/pong` skips its hand-tracking auto-start when `isPlaytestRequested()`.
 
-Gate both behind dev mode or `?test=1` if you don't want them shipping to players; `vg playtest run --game <slug>` opens the deployed URL as-is, so a game that gates on `?test=1` needs `--url https://<slug>.vibedgames.com/?test=1`.
+That gate is the rule for anything a test can change (`scripted-playtest.md` § Shipping the Hooks). `vg playtest run --game <slug>` opens the deployed URL as-is, so a gated game needs `--url https://<slug>.vibedgames.com/?test=1`; a `--where cloud` run adds `?test=1` itself.
 
 ### 3. Describe the controls, in words the model chooses between
 

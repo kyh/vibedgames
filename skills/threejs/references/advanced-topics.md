@@ -260,7 +260,7 @@ scene.add(mesh);
 
 ### BatchedMesh (many different geometries, one material)
 
-`BatchedMesh` draws many geometries under one material in one call, with per-instance frustum culling for free. Rules r184 enforces with a throw or a silent misfill:
+`BatchedMesh` draws many geometries under one material in one call, with per-instance frustum culling for free. Rules r187 enforces with a throw or a silent misfill:
 
 - **Bucket on the full attribute layout + indexness.** Every geometry in a batch must share attribute names, item sizes and whether it is indexed; key buckets on a layout string, not on the material. `mergeGeometries` has the same rule — it refuses mixed attribute sets, and one geometry missing an attribute the others carry silently kills the merge (a per-vertex GPU life-ramp attribute is the classic casualty).
 - **Distance culling is yours.** Frustum culling won't stop an instance in the view direction drawing from kilometres away; sweep `setVisibleAt` by distance, amortised across frames.

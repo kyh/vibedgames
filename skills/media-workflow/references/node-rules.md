@@ -47,6 +47,9 @@
 
 - Utility work should be deterministic: resize, crop, grid, composite, overlay,
   subtitle, join audio and video, speed change, split, merge, compress.
+- Joining clips, audio on video and loudness go through `vg asset
+  trailer-render` / `audio-master` (on this machine when ffmpeg is installed,
+  else hosted); an endpoint covers the rest.
 - Always inspect schema because utility endpoints often have exact field names.
 - Use generated result URLs for downstream inputs when available.
 - Use `vg generate upload` for local intermediate files before passing them into

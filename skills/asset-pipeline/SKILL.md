@@ -168,11 +168,11 @@ Audit visible alpha bounds inside a sheet grid and optionally write baseline-cor
 # Report per-frame alpha bounds, visible bottom pixel, required shift.
 vg asset sprite-baseline public/assets/kaede --frame 256x256 --json tmp/kaede-baselines.json
 
-# Write fixed copies whose visible feet land on y=255.
-vg asset sprite-baseline public/assets/kaede --frame 256x256 --target-bottom 255 --out-dir tmp/kaede-baseline-fixed
+# Write fixed copies whose visible feet land on y=255 (staged like generated art, `pixel-art` Execution rule 6).
+vg asset sprite-baseline public/assets/kaede --frame 256x256 --target-bottom 255 --out-dir game-assets/kaede/runs/<timestamp>-baseline
 
 # Also normalize horizontal center (for idle/standing sources).
-vg asset sprite-baseline public/assets/kaede/idle-n.png --frame 256x256 --target-bottom 255 --target-center-x 128 --out tmp/idle-n-fixed.png
+vg asset sprite-baseline public/assets/kaede/idle-n.png --frame 256x256 --target-bottom 255 --target-center-x 128 --out game-assets/kaede/runs/<timestamp>-baseline/idle-n.png
 ```
 
 ### PNG Dimension Listing (`vg asset sizes`)

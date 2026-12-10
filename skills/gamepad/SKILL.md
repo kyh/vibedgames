@@ -33,6 +33,14 @@ npm install @vibedgames/gamepad
 
 Each touch-down is routed in order: **fixed buttons → the stick → a "rest" button**. This one model covers both common layouts — a stick + rest "fire" button (twin-stick: move one thumb, any other finger fires), and a stick + fixed action button (grid/platformer: move with the stick, tap to bomb/jump). Both recipes are in [references/recipes.md](references/recipes.md).
 
+A thumb that misses a fixed button by a few px falls through to the stick and silently becomes movement. Fence the stick off the action cluster with `stick.region`, `(point, viewport) => boolean` in screen-space px (default: anywhere). A touch outside it skips the stick and goes to the rest button, or does nothing when there is none:
+
+```ts
+stick: { region: ({ x }, { width }) => x < width * 0.5 }, // only the left half anchors the stick
+```
+
+Button size and spacing against fat-fingering: `game-ui` → Touch controls.
+
 ## Safe areas (notch / home indicator)
 
 Position resolvers receive `viewport.inset` — the device safe-area insets. Subtract them for bottom/side-anchored buttons (`x: width - 72 - inset.right, y: height - 72 - inset.bottom`) so controls clear the iOS home indicator. Non-zero values require `viewport-fit=cover` in the page's viewport meta tag:
@@ -99,7 +107,7 @@ const throttle = pad.buttonValue("rt"); // analog 0–1 for driving games
 ## Local dev loop
 
 1. Desktop first: keyboard/mouse must still work with the pad attached — the adapter never sees the mouse.
-2. Touch: DevTools device mode, or `vg playtest set device "iPhone 15 Pro"` then `vg playtest tap`. Check the stick anchors under the finger, a fixed button sits clear of the home indicator, and a held touch doesn't stick after sliding off-canvas.
+2. Touch: DevTools device mode, or `vg playtest set device "iPhone 15"`, re-`open` the game, assert `matchMedia('(pointer: coarse)').matches` is true, then `vg playtest tap`. Check the stick anchors under the finger, a fixed button sits clear of the home indicator, and a held touch doesn't stick after sliding off-canvas.
 3. Pad: the `getGamepads` stub above, then a real controller on the deployed URL (browser pads only report after a button press).
 4. Phone on the LAN: the only check for `viewport-fit=cover` insets and Safari's compatibility-click leak.
 

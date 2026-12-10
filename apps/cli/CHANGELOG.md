@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `vg playtest` needs agent-browser 0.45.0 or newer and upgrades an older install on first run
+
 ## 0.10.4 — 2026-12-02
 
 - `vg init` / `vg update` install skills from vibedgames.com's Agent Skills index (`/.well-known/agent-skills`), checking each download's digest, instead of the GitHub mirror. `VG_SKILLS_SOURCE` now takes a directory of skills or an index URL

@@ -1,9 +1,35 @@
 # Prompting Kling
 
-Kling is Kuaishou's video model family. Two generations are routinely useful:
+Kling is Kuaishou's video model family. Three generations are routinely useful:
 
-- **Kling O3**: most powerful tier, separate Standard and Pro endpoints
+- **Kling 4.0**: the newest; 3-30 s with sound from one prompt, long shot briefs, multi-shot in one clip
+- **Kling O3**: separate Standard and Pro endpoints, video editing
 - **Kling v3**: multi-prompt and element controls
+
+## Kling 4.0 (`kling/v4/*`)
+
+| Endpoint                  | Starts from                | Other inputs                                                           |
+| ------------------------- | -------------------------- | ---------------------------------------------------------------------- |
+| `kling/v4/text-to-video`  | `prompt` or `multi_prompt` | `aspect_ratio` 16:9, 9:16, 1:1, 21:9                                   |
+| `kling/v4/image-to-video` | `start_image_url`          | `end_image_url`, `multi_prompt`; no `aspect_ratio` (the image sets it) |
+
+Both make 3-30 s (5 s by default) at 720p or 1080p (1080p by default: draft at 720p) with stereo audio. What differs from O3 and v3, per Kling's 4.0 guide:
+
+- **Write a shot brief, not a tag line.** The prompt limit is 8,000 tokens. Describe what is visible (side backlight outlining the armour, wet cobbles, torchlight from the left) instead of abstractions ("epic feel"), and describe what you want rather than what to avoid.
+- **Timecode the beats** for a longer clip: `0-3s: …`, `3-8s: …`, `8-12s: …`, each naming the action and the camera move. Or use `multi_prompt`: one prompt and duration per shot, joined into one clip.
+- **Sound is in the prompt.** There is no audio field; end the brief with a `Sound:` line naming the effects, ambience and any spoken line and who says it.
+- **The two negatives worth writing** are "no subtitles" and "no background music": the model may add either by default. Leave other "don't" lines out; they raise the error rate.
+- **Image-to-video:** the start image (and end image) carry the look; the prompt carries the action, the camera and the transition between the frames.
+
+```text
+0-3s: low tracking shot behind the courier as she sprints through a rain-soaked
+neon market, drones sweeping searchlights overhead.
+3-6s: she vaults a fruit stall; the camera whips left to follow and settles on
+her landing.
+6-8s: push in on her face as she looks up at the nearest drone.
+Sound: rain on canvas awnings, drone rotors, her footsteps; no background music,
+no subtitles.
+```
 
 ## Endpoints (Kling O3)
 
@@ -42,7 +68,7 @@ Kling is Kuaishou's video model family. Two generations are routinely useful:
 
 | Tier         | Use for                                                        |
 | ------------ | -------------------------------------------------------------- |
-| **Pro**      | Final output, commercial work, hero shots, best quality        |
+| **Pro**      | Final output, hero shots, trailer shots, best quality          |
 | **Standard** | Drafts, iteration, A/B exploration. ~2x faster, ~half the cost |
 
 Default to Pro for delivery. Use Standard only when iteration count matters more than per-frame quality.
@@ -129,7 +155,7 @@ Preserve: the subject, all motion, the foreground composition, the camera move.
 - Over-describe the static frame in image-to-video, describe motion.
 - Use weighted parentheses or booru tags. Kling ignores them.
 - Request extreme slow-motion (1000fps+), falls apart.
-- Cram more than 30-40 words into a single-shot prompt unless schema explicitly supports more.
+- Cram more than 30-40 words into a single-shot O3 or v3 prompt unless the schema explicitly supports more (Kling 4.0 takes long briefs, above).
 
 ## Common parameters
 

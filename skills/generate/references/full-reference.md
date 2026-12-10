@@ -48,11 +48,11 @@ Always run `schema` before `run` for an unfamiliar endpoint. The exact field nam
 ## run: execute a model
 
 ```bash
-vg generate run fal-ai/flux/dev --prompt "a cat on the moon"
-vg generate run fal-ai/flux/dev --prompt "a cat" --num_images 2
-vg generate run fal-ai/veo3.1 --prompt "a dog running" --async
-vg generate run fal-ai/flux/dev --prompt "a cat" --download
-vg generate run fal-ai/flux/dev --prompt "a cat" --num_images 3 \
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy, side view"
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --num_images 2
+vg generate run fal-ai/veo3.1 --prompt "a wolf running through a snowy forest" --async
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --download
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --num_images 3 \
  --download "./out/{index}.{ext}"
 vg generate schema fal-ai/flux/dev # the parameters a model takes as flags
 ```
@@ -80,8 +80,8 @@ vg generate run codex --provider codex --prompt "a fox" --num_images 2 \
   --download "./out/{request_id}_{index}.{ext}" --json
 
 # Image edit: pass a LOCAL file path as the reference (no upload needed).
-vg generate run codex --provider codex --image_url ./cat.png \
-  --prompt "make the sky stormy" --download ./out/ --json
+vg generate run codex --provider codex --image_url ./slime.png \
+  --prompt "recolour the slime toxic green" --download ./out/ --json
 
 # Opt in once: OpenAI image runs go to Codex from now on.
 vg config set generate.provider codex
@@ -106,7 +106,7 @@ Notes:
   "result": { "provider": "codex", "prompt": "<expanded prompt>", "images": [{ "path": "…png" }] },
   "downloaded_files": ["/abs/out/8455b74a.png"], // ← the deliverable
   "download_failures": [{ "url": "<source path>", "error": "…" }], // only if a copy failed
-  "ignored_references": ["https://…/cat.png"], // only if a non-local reference was dropped
+  "ignored_references": ["https://…/slime.png"], // only if a non-local reference was dropped
 }
 ```
 
@@ -140,7 +140,7 @@ vg generate status fal-ai/veo3.1 <request_id> --download ./out/ # implies --resu
 ## upload: file to hosted CDN
 
 ```bash
-vg generate upload ./photo.jpg
+vg generate upload ./knight.png
 vg generate upload https://example.com/image.png
 ```
 
@@ -178,11 +178,11 @@ All commands emit structured JSON when piped or called with `--json`, and
 processor:
 
 ```bash
-vg generate run fal-ai/flux/dev --prompt "a cat" --json
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --json
 vg generate models "text to video" --json
 
 # One value, printed bare, ready for $(...) capture
-vg generate run fal-ai/flux/dev --prompt "a cat" --field result.images[0].url
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --field "result.images[0].url"
 vg generate upload ./input.png --field url
 ```
 

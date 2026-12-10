@@ -10,7 +10,7 @@ Input: the beat it tells, the game's art direction (`art/LOOK.md`), duration, as
 3. Edit start frames into end frames in parallel.
 4. Run image-to-video for each scene with start and end frames if schema supports it.
 5. Download clips.
-6. Merge clips if a suitable utility endpoint is selected and verified.
+6. Join the clips in order with `vg asset trailer-render` (in/out per clip).
 7. Return clip manifest in playback order.
 ```
 
@@ -38,9 +38,11 @@ Input: the script, runtime, voice direction, the game's art direction.
 1. Planner creates scene table with narration, visual prompt, and duration.
 2. Generate TTS or upload voiceover.
 3. Generate images or clips per scene.
-4. Join each scene's audio and video.
-5. Add subtitles.
-6. Download final scene files or merged output.
+4. Lay each scene's audio on its clip with `vg asset trailer-render`
+   (video-with-audio.md).
+5. Join the scenes with `vg asset trailer-render` (`--keep_clip_audio`), or
+   keep them as separate scene files.
+6. Add subtitles.
 ```
 
 Keep narration, subtitles, and visuals aligned by duration.

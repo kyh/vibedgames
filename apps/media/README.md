@@ -53,4 +53,4 @@ built CLI and the recipes. Deploy media before the first web deploy that binds
 it. Previews have no `MEDIA_JOBS` binding, so recipes there answer 412 with the
 local command.
 
-Full design notes: the recipe section of [AGENTS.md](../../AGENTS.md).
+Full design notes: [packages/recipes/AGENTS.md](../../packages/recipes/AGENTS.md).

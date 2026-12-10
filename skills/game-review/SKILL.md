@@ -26,7 +26,7 @@ the critic live here:
 - [references/critic-loop.md](references/critic-loop.md): the capture spec,
   the fresh-critic prompt and verdict format, the stuck-loop diagnoser.
 - [references/quality-bar.md](references/quality-bar.md): the cheap tells a
-  stranger sees first, blunt scoring, observed versus assumed.
+  stranger sees first, blunt PASS/FAIL judging, observed versus assumed.
 
 ## Rules for every reviewer
 
@@ -84,8 +84,10 @@ get (the deployed or preview URL, not a dev server):
   properly" as the goal.
 - Reload mid-run, open it twice, go offline, return on a second visit with
   saved settings.
-- On a phone viewport with real touch emulation (`playtest`'s cheatsheet,
-  § Environment): every control reachable, nothing under the notch.
+- On an emulated phone (`vg playtest set device`, then re-open and confirm
+  `coarse: true`; `playtest`'s cheatsheet, § Environment and Emulation):
+  every control reachable. Safe-area insets read 0 in emulation, so a notch
+  collision is unverified until a real phone shows it.
 - Any page error, console error or failed request is a blocker unless it
   can be named as harmless.
 
@@ -116,12 +118,12 @@ no impact frame, no recovery) is a FAIL.
 ### Taste critic
 
 Runs `references/critic-loop.md` against the locked refs and `art/BAR.md`.
-Then it runs three more checks a scoring pass misses:
+Then it runs three more checks the criteria pass misses:
 
 - **Blind lineup** (a blind review). Mix 3 to 5 stills of the game, unlabelled, with stills of
   the reference games. Ask a second fresh agent to sort them by production
   tier and to name the one made by an amateur. If it picks the game, that is a
-  FAIL on taste, whatever the scores said.
+  FAIL on taste, whatever the criteria said.
 - **The tells** (`quality-bar.md`): placeholder or template art anywhere, mixed
   art styles or resolutions, scale and perspective that disagree, default fonts
   or a HUD that looks like a web page, generic AI gloss (soft gradients,
@@ -170,7 +172,7 @@ CANNOT JUDGE: <what this role could not perceive or reach, e.g. sound tone, a re
 
 ## Running the gate
 
-1. **Evidence pack.** The builder deploys the build under a review slug
+1. **Evidence pack.** The builder deploys each round's build under a review slug
    (`vg deploy ./dist --slug <game>-review`, trimming `<game>` so the slug
    stays within 40 characters: `vg deploy` always publishes live, so a
    separate slug keeps the game's own URL untouched), then

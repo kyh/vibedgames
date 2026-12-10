@@ -57,7 +57,8 @@ Log the answers, and any defaults you took, in `trailer/DECISIONS.md`.
 5. **Write the story, then the shot list** (`trailer/shots.json`), then a
    storyboard page (publish it as an artifact if the person wants to review).
 6. **Capture** each shot as code: scripted input, a seed, a director camera
-   path, speed keys on the beat grid, frame-stepped to PNG, then
+   path, speed keys on the beat grid, frame-stepped to PNG with
+   `vg playtest batch` (`references/capture-hooks.md`), then
    `vg asset frames-to-video --frames_url ./take-03/ --fps 60` (a folder is
    packed for you).
 7. **Grade and title in the engine** at capture (the grade is the game's own

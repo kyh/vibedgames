@@ -138,8 +138,11 @@ numbers live in `game-feel`.
   tween from ~0.4; a brief non-uniform scale on attack/land sells weight.
 - **Ability VFX**: the additive-on-black slash/explosion sprite, swung via a
   `scale↑ + alpha→0` tween in the facing direction.
-- **Screen flash** on player damage: a short full-screen
-  `this.cameras.main.flash(duration, r, g, b)` (`game-feel` → Impact).
+- **Screen flash** on player damage: set
+  `this.cameras.main.flashEffect.alpha = 0.3` before each
+  `this.cameras.main.flash(duration, r, g, b)` (the flash starts at that alpha
+  and fades it to 0, so set it every time; numbers: `game-feel` → Impact →
+  Screen flash).
 - **Camera**: follow the player (zoom-aware clamp) and zoom in enough that the
   hero and enemies read BIG — a too-wide camera makes everything feel small and
   floaty. Show ~9–12 character-heights tall.

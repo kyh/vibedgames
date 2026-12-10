@@ -38,7 +38,7 @@ npm install
 npm run dev        # local preview
 ```
 
-The matching skill (`phaser`, `threejs`, etc.) will load automatically in Claude Code based on the deps in `package.json`. Pass `--here` to scaffold into the current directory.
+Then load the matching engine skill (`phaser`, `threejs`). Pass `--here` to scaffold into the current directory.
 
 ## Prerequisites
 

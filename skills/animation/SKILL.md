@@ -46,8 +46,9 @@ frames beat smooth; even inbetweening reads as mush.
 | FX (slash/smoke) | 3–6                              | expand → disperse → fade; can run 15–24fps                                                |
 
 (Shipped reference points: Celeste runs on 4 frames, Shovel Knight walks on
-6.) **AI-generated sheets: cut down to these budgets** — delete
-near-duplicates first; redundancy reads as floatiness.
+6.) **Generated sheets use these budgets**: `animated-spritesheets` passes
+the count as `--frames` when it makes the board. If a sheet still holds
+near-duplicates, delete them; redundancy reads as floatiness.
 
 ## The gameplay/animation contract
 
@@ -119,7 +120,9 @@ follow-through and recovery, which don't delay input.
 
 ## Pixel motion numbers
 
-Motion that keeps a pixel picture clean (the look side is `pixel-look` §9):
+Motion that keeps a pixel picture clean (the look side is `pixel-look` §9).
+A **tick** here is one 60 Hz logic update (1/60 s, about 17 ms), the fixed
+step these numbers were measured on; a sprite frame is held for several ticks.
 
 - **Root rounded once, parts at integer offsets.** Interpolate only the
   root position, round it, and place every attached part (weapon, hair,
@@ -128,12 +131,14 @@ Motion that keeps a pixel picture clean (the look side is `pixel-look` §9):
 - **Small numbers at small sizes.** On an 18 px figure a 1 px bob is a
   breath and 2 px is already a hop; scale with height (about 5 % of height
   per px). Tail or cape swing about ±10°.
-- **No pops.** Per tick, silhouette width changes by 4 px or less, height by
-  3 px or less, and no more than 5 px of a prop appears at once. A turn takes
-  about 7 ticks through a narrowed view (the pivot frame). Urgent actions
-  (strike, dash, hurt) may snap.
-- **Never a statue.** A living thing goes at most about 12 ticks without a
-  changed pixel: a 1 px breath every 2–3 s, blinks, a twitch of hair.
+- **No pops.** Per tick (so also between two drawn frames), silhouette width
+  changes by 4 px or less, height by 3 px or less, and no more than 5 px of a
+  prop appears at once. A turn takes about 7 ticks (about 120 ms) through a
+  narrowed view: one pivot frame held that long. Urgent actions (strike,
+  dash, hurt) may snap.
+- **Never a statue.** A living thing goes at most about 12 ticks (200 ms)
+  without a changed pixel. The idle cycle's own frames, blinks and a twitch of
+  hair carry that; a 1 px breath every 2–3 s is one of them, not enough alone.
 - **Secondary motion lags 80–120 ms with one overshoot**, then settles.
 - **Soft motion in held steps.** Sway, cloth and water change 6–12 times a
   second, not every frame: pixels that change every frame with no tone

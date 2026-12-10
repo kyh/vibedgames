@@ -114,11 +114,10 @@ Then push commit + tags together:
 git push --follow-tags origin <current-branch>
 ```
 
-If on `main`, this triggers the GitHub Actions deploy — fine, since releases are intentional shipping events. Mention it in the report.
+If on `main`, this deploys whatever the pushed commits touch (Workers through Cloudflare Workers Builds, games through `deploy-games.yml`) — fine, since releases are intentional shipping events. Mention it in the report.
 
 ### npm rules
 
-- Never run `cf deploy` here. Worker deploys go through Cloudflare Workers Builds on push to main (which this skill _will_ trigger by pushing — that's fine for a release).
 - Never `--force` push or amend prior release commits. If a publish half-succeeds (e.g. one of several packages), commit + tag + push what shipped, then handle the others separately.
 - If `npm publish` fails with `EPUBLISHCONFLICT` (version already on registry), bump again rather than try to overwrite.
 - Tags must be created **after** successful publish + verify, never before. A tag without a matching registry version is worse than no tag.
@@ -149,7 +148,7 @@ vibedgames is listed as an MCP connector (`https://www.vibedgames.com/mcp`), not
 
 ## `registry`: MCP Registry
 
-Only when `server.json` metadata (title, description, icons, remotes) changed; the server itself needs no republish.
+`server.json` is the registry entry for `/mcp` (`com.vibedgames/platform`), DNS-verified by a `v=MCPv1; k=ed25519; p=…` TXT record on `vibedgames.com`; the DNS key is kept outside the repo, at `~/.config/vibedgames/mcp-registry-ed25519.pem` on the maintainer's machine. Republish only when `server.json` metadata (title, description, icons, remotes) changed; `/mcp` itself ships with each deploy.
 
 1. Bump `version` in `server.json` (the registry refuses a republished one).
 2. `mcp-publisher publish`. A 401 means the login expired: `mcp-publisher login dns --domain vibedgames.com --private-key "$(openssl pkey -in ~/.config/vibedgames/mcp-registry-ed25519.pem -outform DER | tail -c 32 | xxd -p -c 64)"`, then publish again.

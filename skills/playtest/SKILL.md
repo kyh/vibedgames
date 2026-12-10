@@ -100,7 +100,7 @@ It passes when `framesAdvanced > 100`, `maxStepDisplacement > 5` and `longestStu
 
 Adapt `--script` to the game's core verb: a runner holds forward and switches lanes, an arena game sweeps the space, a tower defense places towers through test hooks. Game-specific hooks (`forceWave()`) are encouraged where raw keys can't express the verb.
 
-Metric meanings, flags, difficulty/fairness runs, and the key-dispatch trap: `references/scripted-playtest.md`.
+Metric meanings, flags, difficulty/fairness runs, and driving keys by hand: `references/scripted-playtest.md`.
 
 ## Autonomous Playtest: Let a Model Play It
 
@@ -200,11 +200,8 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 ❌ **Stale refs** — `@e2` from a snapshot two navigations ago
 ✅ Re-`snapshot` after anything that changes the page; refs are per-snapshot
 
-❌ **`keydown`/`keyup` for game input** — agent-browser 0.34 sends them with an empty `code` and `keyCode: 0`, so Phaser and friends ignore them entirely
-✅ Dispatch the event via `eval` (what the bot script does), and always release what you hold — see `references/scripted-playtest.md`
-
-❌ **`set device "iPhone 15"` as a phone check** — viewport + UA only; `pointer: coarse` stays false, so it's the desktop build
-✅ Held CDP touch emulation, and assert `coarse: true` before believing anything — `references/cli-cheatsheet.md` § Environment
+❌ **A mobile verdict from a desktop session** — a phone-sized `set viewport` keeps `pointer: fine`, so it's the desktop build
+✅ `vg playtest set device "<name>"`, re-`open`, and assert `coarse: true` before believing anything — `references/cli-cheatsheet.md` § Environment and Emulation
 
 ❌ **Calling a game verified because it rendered**
 ✅ Run the bot; renders ≠ plays

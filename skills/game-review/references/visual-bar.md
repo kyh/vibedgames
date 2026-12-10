@@ -20,7 +20,7 @@ criterion passes. "Better than last round" never counts; the refs do.
 - **Never under `public/` or anything `vg deploy` uploads.** Refs are critic
   input, not game assets.
 - Frozen once the loop starts. A ref may change only with a logged reason, never
-  to a weaker one, and the critic re-scores from scratch.
+  to a weaker one, and the critic re-judges from scratch.
 - A "stylized" look is valid only when the refs share that stylization at the
   same craft level. Pixel-art refs → a pixel-art bar; don't force 3D.
 
@@ -45,7 +45,7 @@ This is the prompt vocabulary for every generation and the critic's checklist.
 refs that justify it, and `core` or `game`. Lock it before art starts. Mid-loop
 you may add a criterion (logged); never remove, merge away or soften one.
 A long build (`production`) adds a Budgets section below the criteria
-(devices, frame floor, load, spend); the critic scores only C1–Cn.
+(devices, frame floor, load, spend); the critic judges only C1–Cn.
 
 Core five, always present (wording adapts to 2D refs; intent doesn't):
 

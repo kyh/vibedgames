@@ -19,10 +19,9 @@ states, audio plumbing, deploy are the game too.
   condition.** Everything else is stretch.
 - **One-sentence pitch before code.** Features not in the sentence need
   explicit justification.
-- **Budget 50/50**: half for the playable loop, half for the unfun tail. If
-  the loop fills the budget, the scope is wrong.
-- **Prototype-first split** (jam culture): playable ugly loop in the first
-  ~5% of the time; the rest is feel, art, sound, content.
+- **Budget**: playable ugly loop in the first ~5% of the time; budget at
+  least half of the total for the unfun tail (menus, death states, audio,
+  deploy). If the loop eats into that half, the scope is wrong.
 - **Use the engine at hand** (Spelunky shipped in Game Maker), reuse and
   generate assets without shame.
 - **Tiny finished games grow up**: Celeste began as a 4-day PICO-8 jam game.

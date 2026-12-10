@@ -54,15 +54,19 @@ Rules:
 Use for long continuous videos.
 
 ```text
-start image -> clip 1 -> extract last frame -> clip 2 -> extract last frame -> clip N -> merge
+start image -> clip 1 -> extract last frame -> clip 2 -> extract last frame -> clip N -> join
 ```
 
 Rules:
 
-- The last frame of one clip becomes the start image of the next clip.
+- The last frame of one clip becomes the start image of the next clip:
+  `vg asset video-probe --video_url clip-01.mp4 --json` reports
+  `result.frame_count`; run it again with `--frames <frame_count - 1>` to
+  export that frame as PNG.
 - Motion prompt stays short and physically specific.
 - Keep visual anchors stable across clips.
-- Merge only after all clips pass continuity checks.
+- Join only after all clips pass continuity checks, with
+  `vg asset trailer-render --video_urls clip-01.mp4,clip-02.mp4,… --clips '<in/out per clip>'`.
 
 ## Start/end frame interpolation
 
@@ -85,35 +89,17 @@ Use for narration, music, subtitles, and visual clips.
 ```text
 scene plan -> narration text -> TTS
 scene plan -> image prompt -> image -> video
-TTS + video -> join audio video
-joined clips -> subtitles -> final assembly
+TTS + video -> vg asset trailer-render (per scene)
+scene clips -> vg asset trailer-render (join) -> subtitles -> final assembly
 ```
 
 Rules:
 
 - Visual and audio lanes can run in parallel.
-- Merge audio with each scene before final concatenation.
+- Lay each scene's audio on its clip before joining: `trailer-render` takes one
+  audio track per pass, and the join pass keeps it with `--keep_clip_audio`.
 - Keep voice settings consistent.
 - Disable generated video audio if external TTS is used and schema supports it.
-
-## Multi-expert planning
-
-Use for complex briefs with strategy, art direction, motion, and format
-variation.
-
-```text
-brief -> brand analysis
-brand analysis -> strategist
-brand analysis -> art director
-brand analysis -> motion director
-experts -> master prompt plan -> generation nodes
-```
-
-Rules:
-
-- Each expert output must be structured.
-- Master plan removes repetition across angles, backgrounds, and lighting.
-- This is a planning pattern. Generation still uses discovered vg generate models.
 
 ## Systematic variation matrix
 

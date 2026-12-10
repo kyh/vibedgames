@@ -66,19 +66,15 @@ Canvas games have almost no accessibility tree — `snapshot` covers menus and H
 ```sh
 vg playtest click @e2
 vg playtest fill @e3 "player-name"
-vg playtest press Enter                     # menus/DOM only — see the warning below
+vg playtest press Enter                     # a discrete tap
+vg playtest keydown KeyD                    # hold a key (KeyboardEvent code)…
+vg playtest keyup KeyD                      # …and release it
 vg playtest mouse move 640 360
 vg playtest mouse down left
 vg playtest scroll down 300
 ```
 
-> **Game input does not go through `keydown`/`keyup`.** Verified on agent-browser 0.34: those send an event with an empty `code` and `keyCode: 0`, which Phaser and other keyCode-matching engines ignore. `press` builds the event correctly but is a discrete tap and cannot hold. To hold a key, dispatch the event yourself:
->
-> ```sh
-> vg playtest eval "window.dispatchEvent(new KeyboardEvent('keydown',{key:'d',code:'KeyD',keyCode:68,which:68,bubbles:true}))"
-> ```
->
-> `vg check scripted-playtest` handles this and the `code` → `keyCode` mapping for you. Full explanation in `references/scripted-playtest.md`.
+Holding keys by hand (hold time, releasing, chords): `scripted-playtest.md` § Driving Keys by Hand.
 
 ## Read Game State
 
@@ -131,29 +127,25 @@ vg playtest batch --bail "open http://localhost:5173" "click @e1"
 
 ```sh
 vg playtest set viewport 1280 720           # lock before any baseline
-vg playtest set viewport 390 844 3          # phone-sized layout, DPR 3
-vg playtest set device "iPhone 15"          # viewport + UA only — NOT a touch device
+vg playtest set viewport 390 844 3          # phone-sized layout, DPR 3 — still a desktop pointer
+vg playtest set device "iPhone 15"          # viewport, UA and touch; re-open after it
 vg playtest set media dark
 vg playtest set offline on
 ```
 
-**`set device` does not make a phone.** It sets viewport and user-agent; the page still reports `pointer: fine`, `maxTouchPoints: 0`, no `ontouchstart`. Games gate their touch UI on `matchMedia('(pointer: coarse)')`, so a session set up this way runs the **desktop** build and every mobile finding from it is void. Assert before believing anything:
+**A phone check is `set device`, then a fresh `open`.** `set device "<name>"` (`iPhone 15`, `Pixel 9`, `iPad`…; an unknown name prints the supported list) sets viewport, DPR, user-agent and touch; touch events exist only after the next navigation, so open the game again after it. Games gate their touch UI on `matchMedia('(pointer: coarse)')`, so assert it before believing any mobile result:
 
 ```sh
+vg playtest set device "iPhone 15"
+vg playtest open http://localhost:5173
 vg playtest eval "({ coarse: matchMedia('(pointer: coarse)').matches, touch: navigator.maxTouchPoints })" --json
+# expect { coarse: true, touch: 5 }; anything else is the desktop build
 ```
-
-Real emulation is CDP on the session's page target, from a client that **stays attached for the whole run** — Chrome reverts every `Emulation.*` override the moment the client detaches:
-
-1. `Emulation.setDeviceMetricsOverride { width, height, deviceScaleFactor, mobile: true }`
-2. `Emulation.setTouchEmulationEnabled { enabled: true, maxTouchPoints: 5 }`
-3. Navigate or `reload` **after** the override — `ontouchstart` and `maxTouchPoints` are fixed at renderer boot.
 
 Traps that silently corrupt mobile readings:
 
-- **Never enable `Emulation.setEmitTouchEventsForMouse`** — every Playwright `click`/`mouse` command hangs forever. Dispatch gestures with `Input.dispatchTouchEvent` (tap, hold, swipe, multi-finger); `click <selector>` is still fine for tapping a DOM control.
-- **`screenshot` re-applies the portrait viewport** and returns a stale frame while `innerWidth` still reports the old width. Re-assert the viewport after shooting. A second CDP client attaching can reset the holder's emulation too.
-- **`env(safe-area-inset-*)` reads 0 in the emulator.** A missing `env()` is checkable statically; a notch collision is not observable here — never claim you saw one.
+- **`set viewport` after `set device` drops touch** (`coarse: false`, `maxTouchPoints: 0`), even after a re-open, and there is no landscape device. Re-run `set device` to get touch back, and check `coarse` again after any viewport change.
+- **`env(safe-area-inset-*)` reads 0 in emulation.** A missing `env()` is checkable statically; a notch collision is not observable here — never claim you saw one.
 
 ## Sessions
 
@@ -166,7 +158,7 @@ vg playtest --session p1 eval "window.__GAME_DIAGNOSTICS__" --json
 vg playtest session list
 ```
 
-Two concurrent sessions genuinely are isolated — verified on 0.34: `p1` and `p2` each held their own page state against the same URL at the same time. So a two-client multiplayer check is possible, with two caveats:
+Two concurrent sessions are isolated: `p1` and `p2` each held their own page state against the same URL at the same time. So a two-client multiplayer check is possible, with two caveats:
 
 - Sync through the party server hasn't been exercised this way yet. Confirm both clients actually connected before trusting a finding.
 - Concurrent WebGL sessions contend for the GPU (~8 run fine), so any _timing_ measured under contention is noise. Assert on state; take load/perf numbers serially in a fresh session — `canvas-determinism.md` § Headless Footguns.

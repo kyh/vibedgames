@@ -8,6 +8,7 @@ attachVirtualGamepad(this, {
     radius: 64, // drag distance (px) that maps to full magnitude
     deadZone: 8, // no thrust / no re-aim within this drag (parked thumb)
     knobRadius: 26, // visual puck size
+    // region: ({ x }, { width }) => x < width * 0.5, // where a touch may anchor the stick (SKILL.md → Touch routing)
   },
   // stick: false,   // disable the stick entirely (buttons-only)
   // extraPointers defaults to buttons + 2, so simultaneous holds aren't dropped

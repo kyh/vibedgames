@@ -291,7 +291,7 @@ A DOM overlay is cheaper than a render-target flash and never touches the 3D pip
 ```
 
 ```javascript
-function flashScreen(color, durationMs = 100, peak = 0.5) {
+function flashScreen(color, durationMs = 100, peak = 0.3) {
   const overlay = document.getElementById("flash-overlay");
   overlay.style.backgroundColor = color;
   overlay.animate([{ opacity: peak }, { opacity: 0 }], {
@@ -302,8 +302,10 @@ function flashScreen(color, durationMs = 100, peak = 0.5) {
 
 // Usage
 flashScreen("#4DEBFF", 150, 0.3); // cyan flash for near-miss
-flashScreen("#ffffff", 100, 0.8); // white flash for explosion/death
+flashScreen("#ffffff", 120, 0.3); // white flash for explosion/death
 ```
+
+Duration, peak and rate limit are `game-feel`'s (→ Impact → Screen flash).
 
 ### Impact Flash (material)
 
@@ -361,8 +363,8 @@ function updateSquash(dt, target) {
 }
 
 // Usage — updateSquash(dt, playerVisual) runs in the loop
-squash(1.15); // jump takeoff stretch
-squash(0.7); // landing squash
+squash(1.15); // jump takeoff stretch (Y 1.1–1.25)
+squash(0.75); // landing squash (Y 0.7–0.8)
 ```
 
 Amounts and recovery time are `game-feel`'s (→ Animation principles → Squash & stretch). Apply to a visual wrapper `Group`, never the physics body.
@@ -382,7 +384,7 @@ Map each event to a full feedback stack — stronger events get more layers, not
 | Jump / land  | stretch on takeoff, squash on landing + light trauma on land      |
 | Explosion    | kill hitstop + top trauma + screen flash + FOV punch +8° + rumble |
 
-Hitstop frames, trauma per event, hit-flash length, squash amounts and rumble durations are the `game-feel` skill's (Impact, Animation principles, Camera); read them there. SFX takes and pitch variation: the `audio` skill.
+Hitstop frames, trauma per event, hit- and screen-flash length, squash amounts and rumble durations are the `game-feel` skill's (Impact, Animation principles, Camera); read them there. SFX takes and pitch variation: the `audio` skill.
 
 ---
 

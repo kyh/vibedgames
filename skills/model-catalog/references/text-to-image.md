@@ -19,7 +19,7 @@ Key art, splash screens, high-detail concept art.
 
 ## Premium stylized
 
-Branded / illustrative output.
+Illustrated, painterly and stylized output: card art, UI illustration, stylized key art.
 
 - `openai/gpt-image-2`: OpenAI
 - `google/nano-banana-3`: Google
@@ -122,7 +122,7 @@ Prompt patterns for 2D assets consumed by a game engine (Phaser/Three.js):
 
 For prompt-craft details, see the `model-prompting` skill:
 
-- GPT Image 2 → [model-prompting/references/gpt-image-2.md](../../model-prompting/references/gpt-image-2.md)
+- GPT Image 2.5 and 2 → [model-prompting/references/gpt-image-2.md](../../model-prompting/references/gpt-image-2.md)
 - Kling family → [model-prompting/references/kling.md](../../model-prompting/references/kling.md)
 
 ## Discovery

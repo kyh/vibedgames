@@ -21,7 +21,7 @@ vg generate 3d --prompt "a treasure chest, game asset" --target_polycount 8000 \
 
 A generated mesh arrives at an arbitrary scale and origin. Normalize it to a target world height and recenter before placing — otherwise it's a kilometer wide or buried in the floor. (Full loader/cache patterns: [`gltf-loading-guide.md`](gltf-loading-guide.md).)
 
-> `loadNormalized` works for rigged models too if you call `setFromObject(model, true)` after posing; see Pattern 6 in [`gltf-loading-guide.md`](gltf-loading-guide.md).
+> `loadNormalized` is for static props: `setFromObject(model)` without `precise` measures a `SkinnedMesh` once, in whatever pose it had, and caches that box. For a rigged model, pose it first and pass `true` to each of the three `setFromObject` calls below; the posing step is Pattern 6 in [`gltf-loading-guide.md`](gltf-loading-guide.md).
 
 ```javascript
 import * as THREE from "three";

@@ -39,8 +39,9 @@ No recipe fits? Design one:
   interpolation, multi-modal assembly, variation matrix.
 - [references/node-rules.md](references/node-rules.md): what each kind of node
   (planner, generation, edit, image-to-video, utility, QA) must do.
-- [references/utility-endpoints.md](references/utility-endpoints.md):
-  deterministic endpoints for crop, resize, composite, audio merge, subtitles.
+- [references/utility-endpoints.md](references/utility-endpoints.md): the
+  `vg asset` tools for joining clips, audio on video and loudness, then
+  deterministic endpoints for crop, resize, composite, subtitles.
 
 1. **Draw the graph first**: `input assets → planner → generation nodes →
    utility nodes → QA → final outputs`, one clear transformation per node.
@@ -49,7 +50,8 @@ No recipe fits? Design one:
    polling).
 3. **Consistency comes from references**: reference/edit or image-to-video
    from an approved still beats independent text-only generations.
-4. **Deterministic work goes to utility endpoints**, never a creative model.
+4. **Deterministic work goes to `vg asset` tools or utility endpoints**, never
+   a creative model.
 5. **Record every node**: endpoint, the schema fields used, request id,
    output URL and path, in a manifest:
 

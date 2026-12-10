@@ -129,6 +129,10 @@ Working method:
 - **Impact frame**: the contact frame drawn louder than the rest (white or
   inverted silhouette, smear, burst sprite) and held through the hitstop.
 - **Hit flash**: solid white tint 1–3 frames.
+- **Screen flash**: a full-screen colour overlay at peak alpha ≤ 0.3, fading
+  out over 80–150 ms, for player damage, near-misses and milestones, not
+  every hit. Never more than 3 per second (`ship-ready` →
+  `references/accessibility.md` § Motion and flashes).
 - **Particles at every contact** (muzzle, impact, dust on land), lifetimes
   0.2–0.5s.
 - **Permanence**: corpses, craters, shell casings stay (Nijman's
@@ -153,9 +157,10 @@ Working method:
 
 ## Animation principles (Disney, applied)
 
-- **Squash & stretch, volume conserved**: scale Y 0.7 on landing → scale X
-  ~1.3. Stretch along velocity at speed; squash on impact. Typical: jump
-  stretch 1.1–1.25, land squash 1.2–1.4, recover over 100–200ms ease-out.
+- **Squash & stretch, volume conserved**: land squash Y 0.7–0.8 with X
+  widened to match (X = 1/Y in 2D, about 1.25–1.4; X and Z = 1/√Y in 3D);
+  jump stretch Y 1.1–1.25, narrowed the same way. Stretch along velocity at
+  speed; squash on impact. Recover over 100–200 ms ease-out.
 - **Anticipation on big actions only**: a wind-up before a boss leap or
   charged shot — ≥300–500 ms when the player must react to it
   (Telegraphing), 2–6 frames on the player's own charged moves. Never on

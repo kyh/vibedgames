@@ -137,3 +137,4 @@ Frequently exposed:
 - Clean audio (no music behind speech) lip-syncs more accurately.
 - For TTS-driven flows, generate a short test (one sentence) before committing to a full script, voice matching matters.
 - Keep first attempts under 10 seconds; longer clips often introduce drift.
+- The talking clip already carries its speech. To put music or ambience under it, or join several lines into one scene, use `vg asset trailer-render` with `--keep_clip_audio` ([video-with-audio.md](video-with-audio.md)).
