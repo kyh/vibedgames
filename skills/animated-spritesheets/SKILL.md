@@ -104,7 +104,9 @@ Ship it as PNG or **lossless** WebP, never lossy (`asset-pipeline` → PNG Dimen
    MIT-licensed upstream; attribution in `references/credits.md`.
 4. `vg asset normalize-canvas` — place each frame on a shared 256×256 anchor with
    **headroom** (`--char-fill`, default ~0.5 of the cell) so attack arcs and big
-   poses never clip the edge.
+   poses never clip the edge. After a pixel snap it scales by a whole multiple
+   with nearest sampling, so the grid stays crisp; run by hand on snapped frames,
+   pass `--pixel-art`.
 5. `vg asset pack-spritesheet` — pack to `spritesheet.png` + manifest.
 6. `vg asset check-spritesheet` — QC the packed sheet and report a verdict (same token in the
    `--json` `qc` field and the human badge, just uppercased there): **`clean`** /

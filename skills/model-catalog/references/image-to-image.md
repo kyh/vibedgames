@@ -10,6 +10,8 @@ Instruction-based edits that preserve character / face / item identity.
 
 - `openai/gpt-image-2.5/flare/edit`: OpenAI · GPT Image 2.5 Flare Edit (the default; up to 16 references)
 - `openai/gpt-image-2.5/sunburst/edit`: OpenAI · GPT Image 2.5 Sunburst Edit (tightest scoped edits)
+- `openai/gpt-image-2.6/flare/edit`: OpenAI · GPT Image 2.6 Flare Edit (not the default; adds `markup_image_url`, `reasoning_effort`, GIF output)
+- `openai/gpt-image-2.6/sunburst/edit`: OpenAI · GPT Image 2.6 Sunburst Edit (not the default)
 - `google/nano-banana-3/edit`: Google · Nano Banana 3 Edit (`mask_url` limits the edit to the white area; `background: transparent`)
 - `google/nano-banana-2.1/edit`: Google · Nano Banana 2.1 Edit
 - `blackforestlabs/flux-3/edit-image`: Black Forest Labs · FLUX.3 Edit
@@ -42,6 +44,7 @@ Low-cost edits, quick fixes, draft revisions.
 Instruction-based edits usually do this without a mask; use a mask when the edit must stay inside an exact region.
 
 - `openai/gpt-image-2.5/flare/edit`: OpenAI · GPT Image 2.5 Flare Edit (the default; instruction-scoped edits)
+- `openai/gpt-image-2.6/flare/edit`: OpenAI · GPT Image 2.6 Flare Edit (`markup_image_url`: a transparent PNG of circles and arrows drawn over the first image marks where to edit; not with `mask_url`)
 - `google/nano-banana-3/edit`: Google · Nano Banana 3 Edit (`mask_url` limits the edit to the white area)
 - `openai/gpt-image-2/edit`: OpenAI · GPT Image 2 Edit (mask-based and instruction-based)
 

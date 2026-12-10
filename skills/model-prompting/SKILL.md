@@ -1,6 +1,6 @@
 ---
 name: model-prompting
-description: "Prompt a specific model family well (Kling, GPT Image, Happy Horse) once the endpoint is chosen, or when its outputs keep coming back generic."
+description: "Prompt a specific model family well (Seedance, Kling, GPT Image, Happy Horse) once the endpoint is chosen, or when its outputs keep coming back generic."
 ---
 
 # Model Prompting
@@ -11,13 +11,14 @@ Model families have meaningful prompting nuances. A prompt that works on GPT Ima
 
 ## When to load which reference
 
-| Reference                                   | Load when                                                                                                                                      |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| [kling.md](references/kling.md)             | Working with Kling video models (4.0, O3, v3), multi-prompt, element controls, Standard vs Pro tier                                            |
-| [gpt-image-2.md](references/gpt-image-2.md) | Working with GPT Image 2.5 (the default image model) or GPT Image 2, generate or edit, structured prompts, exact text, multi-image compositing |
-| [happy-horse.md](references/happy-horse.md) | Working with `alibaba/happy-horse/text-to-video` or `image-to-video`, brevity-first, camera language                                           |
+| Reference                                   | Load when                                                                                                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [seedance.md](references/seedance.md)       | Working with Seedance 2.5 (the default video model) or 2.0: text-, image- or reference-to-video, timestamped beats, `@Image1` references, native audio |
+| [kling.md](references/kling.md)             | Working with Kling video models (4.0, O3, v3), multi-prompt, element controls, Standard vs Pro tier                                                    |
+| [gpt-image-2.md](references/gpt-image-2.md) | Working with GPT Image 2.5 (the default image model), 2.6 or 2, generate or edit, structured prompts, exact text, multi-image compositing              |
+| [happy-horse.md](references/happy-horse.md) | Working with `alibaba/happy-horse/text-to-video` or `image-to-video`, brevity-first, camera language                                                   |
 
-No family guide covers the default video model (Seedance); prompt it with the universal principles below and shot language from `cinematography`.
+Shot language that holds across families (framing, moves, lenses, light) lives in `cinematography`; these guides cover what each family does differently.
 
 ## Universal principles (all families)
 

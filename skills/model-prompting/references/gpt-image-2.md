@@ -1,11 +1,12 @@
 # Prompting GPT Image 2.x
 
-OpenAI's image models. Excel at detailed images with fine typography. Three modes: text-to-image, edit, and multi-image compositing. One guide covers GPT Image 2.5 and GPT Image 2: OpenAI publishes a single prompting guide for both, and the endpoints take the same parameters, so a prompt written for one runs on the other unchanged.
+OpenAI's image models. Excel at detailed images with fine typography. Three modes: text-to-image, edit, and multi-image compositing. One guide covers GPT Image 2.6, 2.5 and 2: OpenAI publishes a single prompting guide for them, and the endpoints share their core parameters, so a prompt written for one runs on the others unchanged. 2.6 adds the controls in "GPT Image 2.6 additions" below.
 
 Endpoints:
 
 - `openai/gpt-image-2.5/flare/text-to-image` and `/flare/edit`: the default (`vg generate image`), faster than GPT Image 2 at comparable or better quality
 - `openai/gpt-image-2.5/sunburst/text-to-image` and `/sunburst/edit`: finest detail and the tightest scoped edits, slower
+- `openai/gpt-image-2.6/flare/text-to-image`, `/flare/edit`, `/sunburst/text-to-image` and `/sunburst/edit`: the newest, not the default yet. Same quality levels, size limits and per-token rates as 2.5; OpenAI says it generates 50% faster. Switch after a side-by-side on game prompts (sprites with transparent background, UI text, edits)
 - `openai/gpt-image-2` and `openai/gpt-image-2/edit`: the previous generation
 
 Edit endpoints take one image to edit or up to 16 to composite.
@@ -137,7 +138,7 @@ Run `vg generate schema openai/gpt-image-2.5/flare/text-to-image --json` for the
 
 - `prompt`: the structured prompt above
 - `image_size`: `landscape_4_3` (the default), `square`, `portrait_3_4`, or custom width and height (multiples of 16, long edge up to 3840 px)
-- `quality`: `low`, `medium`, `high` (the default) or `auto`; 2.5 adds `xhigh` and `max` above `high`. `high` for finals, lower tiers for drafts
+- `quality`: `low`, `medium`, `high` (the default) or `auto`; 2.5 and 2.6 add `xhigh` and `max` above `high`. `high` for finals, lower tiers for drafts
 - `num_images`: quantity per request
 - `output_format`: `png`, `jpeg`, `webp`
 - `image_urls`: array for edit / compositing modes
@@ -146,6 +147,15 @@ Run `vg generate schema openai/gpt-image-2.5/flare/text-to-image --json` for the
   on glowing/additive art (alpha≈254 with a painted glow). Generate those on
   flat black (energy art, drawn additive) or flat `#00FF00` (`#FF00FF` for
   green subjects) and key locally; lanes in `pixel-art` Recipe 5.
+
+## GPT Image 2.6 additions
+
+Fields only the 2.6 endpoints take (pass them with `--options '<json>'` on `vg generate image`, or as flags on `vg generate run`):
+
+- `reasoning_effort`: `low`, `medium` or `high` (the default). It sets how much the model plans before rendering, separately from `quality`. OpenAI: lower suits focused edits (swap a background, change a sign); higher helps dense text and complex layouts but adds latency and can introduce unwanted changes. It costs nothing extra.
+- `markup_image_url` (edit): a transparent PNG holding only annotations (a circle, an arrow) drawn over the first input image, the same size as it. Circle what should change and say the change in the prompt. It can't be combined with `mask_url`; other input images stay references.
+- `output_format: gif`: an animated loop, with `frame_count` 2-16 (9 by default) and `frame_duration_ms` 20-2000 (200 by default); `image_size` applies to each frame. OpenAI's loop advice: give the subject a starting pose to return to, and say whether the camera moves. This is for previews and UI flourishes: in-game character animation comes from `animated-spritesheets`.
+- `output_format: svg` (text-to-image only, `num_images` 1): a vector image built from a generated reference image, for icons and logos. `quality` sets the reference; `svg_model` picks the model that turns it into paths.
 
 ## Quick code example
 

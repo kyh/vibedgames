@@ -50,6 +50,7 @@ Multi-shot / element / timeline support.
 
 For prompt-craft details, see `model-prompting`:
 
+- Seedance 2.5 and 2.0 → [model-prompting/references/seedance.md](../../model-prompting/references/seedance.md)
 - Kling family → [model-prompting/references/kling.md](../../model-prompting/references/kling.md)
 - Happy Horse → [model-prompting/references/happy-horse.md](../../model-prompting/references/happy-horse.md)
 

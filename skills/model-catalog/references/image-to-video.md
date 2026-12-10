@@ -51,6 +51,7 @@ Controlled transition between start and end frames.
 
 Multiple reference images (person / style / element) → video.
 
+- `bytedance/seedance-2.5/us/reference-to-video`: ByteDance · Seedance 2.5 (images, videos and audio; also edits and extends a video)
 - `bytedance/seedance-2.0/reference-to-video`: ByteDance · Seedance 2.0
 - `bytedance/seedance-2.0/fast/reference-to-video`: ByteDance · Fast
 - `fal-ai/bytedance/seedance/v1/lite/reference-to-video`: ByteDance · Lite
@@ -96,6 +97,7 @@ For the multi-step TTS → lipsync recipe, see [media-workflow/references/charac
 
 ## Family-specific prompting
 
+- Seedance 2.5 and 2.0 → [model-prompting/references/seedance.md](../../model-prompting/references/seedance.md)
 - Kling → [model-prompting/references/kling.md](../../model-prompting/references/kling.md)
 - Happy Horse → [model-prompting/references/happy-horse.md](../../model-prompting/references/happy-horse.md)
 
