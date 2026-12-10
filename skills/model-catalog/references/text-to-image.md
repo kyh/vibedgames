@@ -2,9 +2,9 @@
 
 Curated picks across 8 use cases. The standout families: **OpenAI GPT Image 2.5** (Flare for most work, Sunburst for premium detail; `background: transparent` for sprites), **Google Nano Banana** (3 / 2.1 / Pro), **Black Forest Labs FLUX.3**, **ByteDance Seedream v5**, and **ByteDance Dreamina v3.1**. Verify with `vg generate models --endpoint_id <id> --json` before running.
 
-## Premium realism
+## Premium detail
 
-Final commercial photoreal, realistic ads, editorial, premium portraits.
+Key art, splash screens, high-detail concept art.
 
 - `openai/gpt-image-2.5/flare/text-to-image`: OpenAI · GPT Image 2.5 Flare (the default; transparent backgrounds)
 - `openai/gpt-image-2.5/sunburst/text-to-image`: OpenAI · GPT Image 2.5 Sunburst (finest detail, slower)

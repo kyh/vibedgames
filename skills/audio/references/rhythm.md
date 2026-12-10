@@ -9,7 +9,7 @@ feel random" complaints come from charts transcribed off a mixed recording.
   per instrument with pitch and time), render the audio from it, and derive
   the chart from the featured part. Automatic onset detection on a finished
   mix never gets past "close". If the music is generated
-  (`elevenlabs/music/v2.5`), split stems with `fal-ai/demucs` and chart from
+  (`vg generate music`), split stems with `fal-ai/demucs` and chart from
   the featured stem, then check every note by ear and by onset.
 - **Every charted attack is audible over the full mix** at its charted time.
   If the featured part is buried, the mix is wrong, not the chart.

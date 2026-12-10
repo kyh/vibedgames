@@ -70,6 +70,8 @@ class GameScene extends Phaser.Scene {
       party: "vg-server",
       room: "phaser-room",
     });
+    // Phaser never calls a Scene's destroy(); free the seat on SHUTDOWN.
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.client.destroy());
   }
 
   update(_time: number, delta: number) {
@@ -93,10 +95,6 @@ class GameScene extends Phaser.Scene {
         y: this.ship.y,
       });
     }
-  }
-
-  destroy() {
-    this.client.destroy();
   }
 }
 ```

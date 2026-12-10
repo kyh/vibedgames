@@ -12,17 +12,19 @@ frames beat smooth; even inbetweening reads as mush.
 
 ## Timing & spacing
 
-- **Logic at 60fps, sprites at 8–12fps.** 12 is the pixel-art sweet spot;
-  18+ reads rushed, ≤6 reads idle. Never tie hitboxes to render framerate.
-- **Vary rate per clip**: idle 4–8fps, walk 8–10, run/attacks up to 15–20.
-- **Uneven timing for attacks**: slow anticipation (~120–200ms/frame),
-  near-instant strike (1–2 frames at ~30–60ms, one may be a smear), moderate
-  recovery (~80–150ms). Even timing for cycles (walk ~80–150ms/frame, run
-  ~50–80ms). In Phaser use per-frame `duration` overrides, not one global
+- **Logic at 60fps, sprites at 8–12fps (runs and strikes up to 15).** 12 is
+  the pixel-art sweet spot; 18+ reads rushed, ≤6 reads idle. Never tie
+  hitboxes to render framerate.
+- **Vary rate per clip**: idle 4–8fps, walk 8–10, run/attacks up to 15.
+- **Uneven timing for attacks**: enemy and heavy attacks get slow anticipation
+  (~120–200ms/frame); player light attacks keep the hit within ~100ms
+  (`game-feel`) and carry weight in recovery. Near-instant strike (1–2
+  frames at ~30–60ms, one may be a smear), moderate recovery (~80–150ms).
+  Even timing for cycles (walk ~80–150ms/frame, run ~50–80ms). In Phaser use per-frame `duration` overrides, not one global
   `frameRate`, for non-cycles. Aseprite-authored sheets: keep the exported
   per-frame durations verbatim and set no `frameRate` — hand-guessed fps ran
-  40–120% fast. Never pass `duration` to `play()` (freezes on frame 1); retime
-  with `anims.timeScale`.
+  40–120% fast. Per-frame durations and retiming: `phaser` →
+  `references/spritesheets-and-textures.md`.
 - **Slow in, slow out**: cluster spacing at a pose's start/end, big jump
   mid-motion. Five frames = small, small, HUGE, small, small.
 - **Hold the follow-through pose** a beat longer; overshoot past rest on fast
@@ -139,7 +141,8 @@ Motion that keeps a pixel picture clean (the look side is `pixel-look` §9):
 - **One wind.** Everything that sways reads one shared wind at its own
   position. A private sine per thing reads as machinery; one phase for all
   reads as a metronome.
-- **Motion has a size floor**: under 2 px of travel reads as noise; a mover
+- **Motion has a size floor**: a translating mover under 2 px reads as noise
+  (bobs, breaths and sway of 1–2 px are the exception); a mover
   that crosses more than its own width in one tick strobes.
 - **Feet move by distance, not time**: advance the walk cycle by pixels
   moved (stride = the cycle's no-slide length), or feet slide.

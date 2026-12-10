@@ -102,7 +102,7 @@ multiple input schemes, pause anywhere.
 
 ## Session shape
 
-- **First full loop ≤ 60–90s** — a complete win-or-lose cycle with a score in
+- **First win-or-lose cycle ≤ 60–90s** — complete, with a score in
   the first minute.
 - **Result screen = 1 glance, 1 button**: score, best, delta, play-again.
 - **End every session with an open loop**: next unlock, almost-beaten score,

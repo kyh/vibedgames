@@ -95,9 +95,10 @@ channels (color + shape/motion/sound) — never color alone.
 - UI reads from the game state (single source of truth) and dispatches
   intents; check for stale values after restart.
 - **Nothing before start.** Gate HUD, thumb pads and restart on a `started`
-  state; camera panels fold to one pill until a stream is live. Sound toggle
-  - the M binding live on the pause shell (games boot muted; phones still
-    need an unmute path) — never on the touch cluster, which is pause-only.
+  state; camera panels fold to one pill until a stream is live. The sound
+  toggle and the M binding live on the pause shell (games boot muted; phones
+  still need an unmute path), never on the on-screen system cluster, which
+  holds Pause only.
 - **Start overlay over a live sim**: dismiss on key/pointer RELEASE
   (`keyboard.once("keyup")`) — keydown lets the same SPACE also fire. The
   overlay covers the canvas, so attach the pointer listener to the overlay
@@ -152,8 +153,8 @@ channels (color + shape/motion/sound) — never color alone.
   virtual button is a stuck key. Controls emit the same game intents as
   keyboard. `preventDefault()` on `pointerup` does not stop the compat
   `click` that follows `touchend` ~1 ms later — cancel `touchend`.
-- The touch cluster is pause-only; every other action lives on the pause
-  overlay.
+- The on-screen system cluster (top-right) holds Pause only; mute, settings
+  and quit live on the pause overlay.
 - `touch-action: none` only on the game surface and control regions, so page
   scroll/zoom can't steal input.
 - Don't scale text with viewport width; use `clamp()` with sane floors.
@@ -169,12 +170,12 @@ channels (color + shape/motion/sound) — never color alone.
 - [ ] Pause, fail/retry (one input, <2s), win states exist and work.
 - [ ] No control hints in play; start screen teaches them; mute is icon-only.
 - [ ] Text legible over bright, dark, and moving backgrounds.
-- [ ] Mobile: 44px targets, safe-area insets, release-path handling, no
-      overlap between controls and HUD warnings.
+- [ ] Mobile: ≥48 CSS px targets, safe-area insets, release-path handling,
+      no overlap between controls and HUD warnings.
 - [ ] No layout shift, clipping, or overlap at desktop / narrow / phone
       widths.
 - [ ] Debug UI gated; no stale HUD values after restart.
 
 Related skills: `game-feel` (juice on value changes), `onboarding` (first-30s
 and control hints), `design-lenses` (Feedback/Accessibility lenses),
-`gamepad` (physical controller labels/glyphs).
+`gamepad` (touch overlay and physical controller input).

@@ -17,7 +17,7 @@ class GameScene extends Phaser.Scene {
   }
 
   update() {
-    this.gamepad.update(); // ALWAYS call once per frame: reconciles + redraws
+    this.gamepad.update(); // once per frame: reconciles lost touches + publishes edges
 
     const stick = this.gamepad.getStick();
     if (stick.active && !stick.inDeadZone) {
@@ -27,10 +27,6 @@ class GameScene extends Phaser.Scene {
   }
 }
 ```
-
-> **`update()` every frame is mandatory.** It reconciles touches whose `up`
-> event was lost (finger slid off-canvas) and redraws the overlay. Skip it and
-> the joystick "sticks" on.
 
 ## Phaser recipe: grid game (joystick → 4-way + a bomb button)
 
@@ -42,7 +38,10 @@ this.gamepad = attachVirtualGamepad(this, {
     {
       id: "bomb",
       // re-anchors on resize; viewport is the live canvas size
-      position: ({ width, height }) => ({ x: width - 84, y: height - 84 }),
+      position: ({ width, height, inset }) => ({
+        x: width - 84 - inset.right,
+        y: height - 84 - inset.bottom,
+      }),
       radius: 52,
     },
   ],
@@ -86,7 +85,7 @@ const gamepad = attachDomGamepad({
 });
 
 // in your rAF game loop:
-gamepad.update(); // ALWAYS once per frame: reconcile + edges + redraw
+gamepad.update(); // once per frame: reconcile + edges + redraw
 const stick = gamepad.getStick();
 if (gamepad.justPressed("jump")) jump();
 if (gamepad.isButtonDown("fire")) shoot();

@@ -74,8 +74,8 @@ Phaser 4 no longer defaults to old `roundPixels` behavior.
 
 For pixel art:
 
-- start with `roundPixels: false` in game config
-- enable per-object rounding only where needed via `vertexRoundMode`
+- set `pixelArt: true` (nearest filtering, `roundPixels` on) and show it at an integer zoom
+- set per-object `vertexRoundMode` to `"off"` only for objects that rotate or scale
 - test camera movement, scaling, and rotation before committing
 
 Available `vertexRoundMode` values:

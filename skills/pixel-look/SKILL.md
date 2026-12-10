@@ -49,10 +49,10 @@ How brief words become numbers:
 
 | the person says            | decide                                                                                                |
 | -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| "cozy", "warm"             | warm pools on mid-tone art; low fill but not black; saturation p50 ≈ 0.35–0.45; small bright accents  |
+| "cozy", "warm"             | warm pools on mid-tone art; low fill but not black; saturation p50 ≈ 0.35–0.43; small bright accents  |
 | "moody", "dark", "lonely"  | darkness with pools, not murk; three dark tones in fixed order (§4); 1–2 accents                      |
 | "misty", "dreamy", "vast"  | three background planes, haze ≈ 26 / 59 / 79 %; contrast only on the play plane                       |
-| "crisp", "sunny", "noon"   | strong key from above, hard cast shadows, fill 0.15–0.25, light haze                                  |
+| "crisp", "sunny", "noon"   | strong key from above, hard cast shadows, fill 0.15–0.28, light haze                                  |
 | "retro", "8-bit", "chunky" | a smaller canvas (320×180), not fewer colours and not outlines everywhere                             |
 | "detailed", "lush"         | a larger canvas (short side 360+); more clusters on the play plane, never in the haze; keep 30 % calm |
 | "pastel", "earthy", "neon" | the hue bands of the ramps and emitters; the value structure stays the same                           |

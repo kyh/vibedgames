@@ -23,7 +23,7 @@ GPT Image 2 responds to organized, structured input:
 Scene: [environment, lighting, time of day]
 Subject: [main focus, who/what]
 Important details: [materials, texture, lighting, camera angle, mood]
-Use case: [editorial photo, product mockup, UI screen, etc.]
+Use case: [key art, item icon, HUD/UI plate, character sheet, etc.]
 Constraints: [no watermark, preserve face, no logos, etc.]
 ```
 
@@ -49,7 +49,7 @@ The fifth slot is where most mediocre prompts fail silently. Describe the idea w
 
 Endpoint: `openai/gpt-image-2`
 
-Use cases: editorial photos, posters, product scenes, UI screenshots, illustrations.
+Use cases: key art, splash screens, item icons, HUD/UI plates, illustrations.
 
 Apply the five-section template above.
 
@@ -70,10 +70,10 @@ Constraints: [no extra objects, no watermark]
 Label each input by role and reference the labels in the instruction:
 
 ```text
-Image 1: base scene to preserve.
-Image 2: jacket reference.
-Instruction: Dress the person from Image 1 using the jacket from Image 2.
-Preserve the face, body shape, pose, background, lighting from Image 1.
+Image 1: approved character sheet to preserve.
+Image 2: cloak reference.
+Instruction: Dress the character from Image 1 in the cloak from Image 2.
+Preserve the face, proportions, pose, palette and line style from Image 1.
 ```
 
 Up to 16 input images supported; always assign a role to each.
@@ -112,21 +112,22 @@ GPT Image 2 is the strongest endpoint for accurate readable text inside generate
 **Weak:**
 
 ```text
-A stunning ultra-detailed cinematic masterpiece of a woman in a museum,
-beautiful, photoreal, 8K, award-winning.
+A stunning ultra-detailed cinematic masterpiece of a knight in a castle,
+beautiful, epic, 8K, award-winning.
 ```
 
 **Strong:**
 
 ```text
-Scene: museum gallery, late afternoon, soft overhead spotlights.
-Subject: a woman in her 30s in a charcoal wool coat standing three meters from
-a marble bust, looking sideways at the artwork.
-Important details: 50mm lens feel, shallow depth of field, neutral cream walls,
-warm tungsten accent on the bust, cool ambient on her face.
-Use case: editorial magazine photo.
-Constraints: no watermark, no logos, no heavy retouching, single subject in
-focus.
+Scene: ruined throne hall, late afternoon, shafts of light through broken
+windows.
+Subject: a lone knight in dented steel plate standing three meters from an
+empty throne, helmet under one arm, looking sideways at it.
+Important details: painterly key-art style, camera at chest height, cool stone
+walls, warm light on the throne, cool ambient on the knight's face, clear
+silhouette.
+Use case: title-screen key art, empty top third for the logo.
+Constraints: no text, no watermark, single subject in focus.
 ```
 
 ## Common parameters
@@ -141,10 +142,10 @@ Run `vg generate schema openai/gpt-image-2 --json` for authoritative list. Typic
 - `input_fidelity`: for edits, `high` enforces strict preservation
 - `image_urls`: array for edit / compositing modes
 - `mask_image_url`: optional mask for edit mode
-- `background`: `transparent` does not work — output comes back alpha≈254
-  with a painted glow. Generate on flat black (energy art, drawn additive) or
-  flat `#00FF00` (`#FF00FF` for green subjects) and key locally; lanes in
-  `pixel-art` Recipe 5.
+- `background`: `transparent` cuts solid sprites and props cleanly but fails
+  on glowing/additive art (alpha≈254 with a painted glow). Generate those on
+  flat black (energy art, drawn additive) or flat `#00FF00` (`#FF00FF` for
+  green subjects) and key locally; lanes in `pixel-art` Recipe 5.
 
 ## Quick code example
 

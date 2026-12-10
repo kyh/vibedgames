@@ -31,7 +31,7 @@ window.__GAME_TEST_HOOKS__ = {
 };
 ```
 
-**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. The bot awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run. Games that return `void` today (`games/lunerfall/src/sys/diag.ts`, `games/starfall/src/shared/diag.ts`) can adopt the ack lazily.
+**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. The bot awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run. `games/lunerfall/src/sys/diag.ts` and `games/starfall/src/shared/diag.ts` both ack.
 
 **Visual hooks must apply their changes while paused, without needing a gameplay tick.** `setPausedForScreenshot`, `setReducedMotion` and `hideDebugUi` are called on a frozen scene; a hook that only takes effect on the next update never takes effect. The capture order is in `canvas-determinism.md` § Screenshots.
 
@@ -150,7 +150,7 @@ Always release what you hold — a dangling keydown stays stuck in the game and 
 
 ## Headless WebGL Footguns
 
-- **Verify the renderer before reporting a frame rate.** Headless is not one thing: `vg playtest` (agent-browser) and Playwright's `channel: "chrome"`/`"chromium"` render on the real GPU (`ANGLE Metal` on a Mac), while a bare Playwright `launch()` uses the headless shell and falls back to SwiftShader. The report's `gpu.renderer` / `gpu.softwareRendered` say which happened. SwiftShader ⇒ functional-only evidence, no FPS claims. A hardware renderer (ANGLE Metal/D3D/Vulkan on a real device) ⇒ a desktop-GPU signal — still not a phone; mobile performance needs a phone.
+- **Verify the renderer before reporting a frame rate.** The report's `gpu.renderer` / `gpu.softwareRendered` say whether the run landed on SwiftShader (functional-only evidence, no FPS claims); the rules are in `canvas-determinism.md` § Headless Footguns.
 - **WebGPU screenshots are black in headless Chrome on Linux and Windows** (rendering and in-page readbacks work; only the capture fails). Use `--headed`; on Linux with no `DISPLAY`, agent-browser starts Xvfb automatically. `vg playtest doctor --webgpu` verifies the whole pipeline.
 - **Don't run two playtests concurrently against WebGL games.** The contexts contend for the GPU; the frame-time collapse drifts game time from wall time and flakes every timed phase. Run suites serially (`workers: 1`).
 

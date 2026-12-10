@@ -25,7 +25,7 @@
 - Inspect schema before setting aspect ratio, image size, count, seed, or
   negative prompt.
 - For grids, describe layout and panel count exactly.
-- For product or character continuity, prefer reference or edit workflows.
+- For key item or character continuity, prefer reference or edit workflows.
 
 ## Image editing node
 
@@ -33,7 +33,7 @@
 - Change one thing per pass.
 - State preservation rules first, edit instruction second.
 - If multiple references are used, assign roles: identity, style, background,
-  product, pose, texture.
+  key item, pose, texture.
 
 ## Image-to-video node
 
@@ -57,7 +57,7 @@
 Use a manual or vision-based check after high-risk nodes:
 
 - Identity preserved.
-- Product logo and packaging preserved.
+- Key item shape and markings preserved.
 - Crop and aspect ratio correct.
 - Text is absent, intentional, or added by a text utility.
 - Audio and subtitle timing match.

@@ -76,6 +76,7 @@ Endpoints with native 4K output.
 Talking head, avatar, lip-sync video. The widest bucket in this modality, models differ meaningfully in input requirements, motion style, and language support.
 
 - `veed/fabric-1.0`: Veed · Fabric 1.0 (image + audio)
+- `veed/fabric-1.0/text`: Veed · Fabric 1.0 Text (image + text, TTS built in)
 - `fal-ai/creatify/aurora`: Creatify · Aurora
 - `fal-ai/bytedance/omnihuman`: ByteDance · OmniHuman
 - `fal-ai/bytedance/omnihuman/v1.5`: ByteDance · OmniHuman v1.5

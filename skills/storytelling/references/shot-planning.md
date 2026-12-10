@@ -67,3 +67,5 @@ single continuous shot, starts where previous shot ended, no time jump
 - Medium: 3-6 second shots, dialogue-like scenes, reveals.
 - Slow: 6-10 second shots, drama, vistas, atmosphere.
 - Variable: fast hook, slower proof, strong final frame.
+
+Generate every clip at 4 s or more (the default video model's minimum) and cut it to the planned length with `vg asset trailer-render --clips` in/out points.

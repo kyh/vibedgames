@@ -24,7 +24,7 @@ Rules:
 Use when each step must preserve the previous result.
 
 ```text
-base scene -> add product -> add person -> add effect -> final image -> video
+base scene -> add key item -> add character -> add effect -> final image -> video
 ```
 
 Rules:
@@ -32,11 +32,11 @@ Rules:
 - One edit pass changes one thing.
 - Every edit prompt states what must be preserved.
 - Use the previous result URL as the next input when possible.
-- Check identity, product shape, and lighting before advancing.
+- Check identity, key item shape, and lighting before advancing.
 
 ## Contact sheet then slice
 
-Use for character poses, product angles, style variants, and dataset panels.
+Use for character poses, key item angles, style variants, and dataset panels.
 
 ```text
 generate grid -> crop panel 1..N -> upscale panel 1..N -> optional video
@@ -66,7 +66,7 @@ Rules:
 
 ## Start/end frame interpolation
 
-Use for precise product reveals, character motion, and controlled transitions.
+Use for precise key item reveals, character motion, and controlled transitions.
 
 ```text
 start frame -> edit into end frame -> video from start and end
@@ -117,7 +117,7 @@ Rules:
 
 ## Systematic variation matrix
 
-Use for product sets, style exploration, character sheets, and A/B testing.
+Use for item sets, style exploration, character sheets, and A/B testing.
 
 ```text
 base prompt + angle A + light A -> output 1
@@ -128,5 +128,5 @@ base prompt + angle A + light B -> output 3
 Rules:
 
 - Vary one controlled axis per node when analyzing results.
-- Keep all identity and product constraints identical.
+- Keep all identity and key item constraints identical.
 - Avoid random changes when the user needs comparable outputs.

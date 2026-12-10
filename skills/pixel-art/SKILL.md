@@ -20,7 +20,7 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 
 **Craft rule (all paths): no baked shadows in the sprite.** Prompt against cast/contact/ground shadows, base ellipses, and floor lines — the engine adds shadows at render time, and a baked-in shadow fights the engine's.
 
-**Ship pixel art as PNG or lossless WebP, never lossy.** Lossy WebP makes flat-colour sheets 51–85% bigger than the PNG and smears the pixel grid.
+**Ship pixel art as PNG or lossless WebP, never lossy** (why and how: `asset-pipeline` → PNG Dimension Listing).
 
 **Craft rule: the uniform-pixel-grid rule applies to sprites and tiles only.** FX, weather particles, and swung weapons may scale, rotate, and move sub-pixel — mixed pixel sizes on those layers read smoother, not wrong (every good pixel-art game cheats here). Don't pixel-snap particle/FX layers or force effects onto the sprite grid.
 
@@ -30,7 +30,7 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 
 ## Execution rules, follow these strictly
 
-1. **Each generation call = one Bash tool call**: issue each `vg generate run` and `vg generate status` as its own bare tool call. No variable assignments, no pipes, no shell redirects. This keeps every call matching the `vg generate *` allowlist so it runs without permission prompts.
+1. **Each generation call = one Bash tool call**: issue each `vg generate run` and `vg generate status` as its own bare tool call. No variable assignments, no pipes, no shell redirects. This keeps every call matching the `vg generate *` allowlist so it runs without permission prompts. A `$NAME_PROMPT` in the commands below stands for that prompt's text from [references/prompts.md](references/prompts.md): paste it inline.
 
 2. **Parallel jobs → async**: fire each `vg generate run --async` as its own Bash tool call, then poll each `vg generate status` in sequence (`generate` → § Chaining and polling).
 
@@ -87,32 +87,25 @@ These recipes' prompts are written and tested for Nano Banana Pro (it returns PN
 
 - **Nano Banana Pro**: `fal-ai/nano-banana-pro`, character + background generation; better quality and faster, recommended default
 - **Nano Banana Pro Edit**: `fal-ai/nano-banana-pro/edit`, sprite sheet generation from character image
-- **GPT-Image-2**: `openai/gpt-image-2`, character + background generation; slower than nano, use when user prefers it or wants cheaper output (`quality=low`)
-- **GPT-Image-2 Edit**: `openai/gpt-image-2/edit`, sprite sheet generation; slower than nano, requires model-specific walk prompt; use `quality=low` for cheaper runs
 - **Background removal**: `vg generate remove-background` (the `model-catalog` default), on every sprite sheet and cut-out layer
+- For another model, see `model-catalog`.
 
 ---
 
 ## Recipe 1. Generate character
 
-Ask the user: character description (text) or an existing image to convert. Ask model preference: `nano` (default, better quality + faster) or `gpt` (slower; use `quality=low` if user wants cheaper output).
+Ask the user: character description (text) or an existing image to convert.
 
-Define the prompt vars `$CHARACTER_STYLE_PROMPT` and `$IMAGE_TO_PIXEL_PROMPT` from [references/prompts.md](references/prompts.md) (Recipe 1), then:
+Substitute the prompt text for `$CHARACTER_STYLE_PROMPT` and `$IMAGE_TO_PIXEL_PROMPT` from [references/prompts.md](references/prompts.md) (Recipe 1) inline, then:
 
 ```bash
-# Text → pixel art character (nano)
+# Text → pixel art character
 vg generate run fal-ai/nano-banana-pro \
  --prompt "$CHARACTER_STYLE_PROMPT Character: <character_desc>" \
  --aspect_ratio "1:1" --resolution "1K" \
  --download ./game-assets/<slug>/character.png --json
 
-# Text → pixel art character (gpt)
-vg generate run openai/gpt-image-2 \
- --prompt "$CHARACTER_STYLE_PROMPT Character: <character_desc>" \
- --image_size "square_hd" --quality "high" \
- --download ./game-assets/<slug>/character.png --json
-
-# Existing image → pixel art (nano), upload source image first, then run edit
+# Existing image → pixel art, upload source image first, then run edit
 vg generate upload /path/to/image.png --json
 vg generate run fal-ai/nano-banana-pro/edit \
  --prompt "$IMAGE_TO_PIXEL_PROMPT" \
@@ -127,11 +120,11 @@ Read `result.images[0].url` from the tool result — that is `CHARACTER_URL`, ne
 
 ## Recipe 2. Generate sprite sheets
 
-Pass `CHARACTER_URL` from Recipe 1. Choose `--style side` (side-scroller) or `--style iso` (isometric RPG). Choose model: `nano` or `gpt`.
+Pass `CHARACTER_URL` from Recipe 1. Choose `--style side` (side-scroller) or `--style iso` (isometric RPG).
 
 **Side-scroller sheets**: 4-frame 2×2 grid animations. Covered types: `walk`, `jump`, `attack`, `idle`. Do not generate additional animation types (hurt, death, run, etc.) unless the user explicitly requests them.
 
-Define the side-scroller prompt vars (`$WALK_PROMPT`, `$WALK_PROMPT_GPT`, `$JUMP_PROMPT`, `$ATTACK_PROMPT`, `$IDLE_PROMPT`) from [references/prompts.md](references/prompts.md) (Recipe 2 — side-scroller). Fire all sheets async (each is its own Bash tool call), then poll sequentially:
+Substitute the side-scroller prompt text (`$WALK_PROMPT`, `$JUMP_PROMPT`, `$ATTACK_PROMPT`, `$IDLE_PROMPT`) from [references/prompts.md](references/prompts.md) (Recipe 2 — side-scroller) inline. Fire all sheets async (each is its own Bash tool call), then poll sequentially:
 
 ```bash
 # Fire all 4 async, each is its own Bash tool call
@@ -145,12 +138,6 @@ vg generate status fal-ai/nano-banana-pro/edit <walk_request_id> --result --down
 vg generate status fal-ai/nano-banana-pro/edit <jump_request_id> --result --download ./game-assets/<slug>/sprites/jump.png --json
 vg generate status fal-ai/nano-banana-pro/edit <attack_request_id> --result --download ./game-assets/<slug>/sprites/attack.png --json
 vg generate status fal-ai/nano-banana-pro/edit <idle_request_id> --result --download ./game-assets/<slug>/sprites/idle.png --json
-
-# GPT variants: replace fal-ai/nano-banana-pro/edit with openai/gpt-image-2/edit
-# Walk must use WALK_PROMPT_GPT (not WALK_PROMPT)
-# Replace --aspect_ratio with explicit --image_size:
-# 1:1 → --image_size "square_hd"
-# 21:9 → --image_size "{\"width\": 2688, \"height\": 1152}"
 ```
 
 **Isometric RPG sheets**: 3/4 overhead perspective. Covered types: `walk-down`, `walk-up`, `walk-side`, `attack-down`, `attack-up`, `attack-side`, `idle-iso`. Do not generate additional animation types unless the user explicitly requests them.
@@ -159,7 +146,7 @@ vg generate status fal-ai/nano-banana-pro/edit <idle_request_id> --result --down
 
 > Generate attack-down first, attack-up and attack-side both reference it for style consistency.
 
-Define the isometric prompt vars (`$WALK_DOWN_PROMPT`, `$WALK_UP_PROMPT`, `$WALK_SIDE_PROMPT`, `$ATTACK_DOWN_PROMPT`, `$ATTACK_UP_PROMPT`, `$ATTACK_SIDE_PROMPT`, `$IDLE_ISO_PROMPT`) from [references/prompts.md](references/prompts.md) (Recipe 2 — isometric), then:
+Substitute the isometric prompt text (`$WALK_DOWN_PROMPT`, `$WALK_UP_PROMPT`, `$WALK_SIDE_PROMPT`, `$ATTACK_DOWN_PROMPT`, `$ATTACK_UP_PROMPT`, `$ATTACK_SIDE_PROMPT`, `$IDLE_ISO_PROMPT`) from [references/prompts.md](references/prompts.md) (Recipe 2 — isometric) inline, then:
 
 ```bash
 # Fire walk sheets + idle async, each is its own Bash tool call
@@ -183,12 +170,6 @@ vg generate run fal-ai/nano-banana-pro/edit --prompt "$ATTACK_SIDE_PROMPT" --ima
 
 vg generate status fal-ai/nano-banana-pro/edit <attack_up_request_id> --result --download ./game-assets/<slug>/sprites/attack-up.png --json
 vg generate status fal-ai/nano-banana-pro/edit <attack_side_request_id> --result --download ./game-assets/<slug>/sprites/attack-side.png --json
-
-# GPT variants: replace fal-ai/nano-banana-pro/edit with openai/gpt-image-2/edit
-# Replace --aspect_ratio with explicit --image_size:
-# 1:1 → --image_size "square_hd"
-# 9:16 → --image_size "{\"width\": 720, \"height\": 1280}"
-# 16:9 → --image_size "{\"width\": 1280, \"height\": 720}"
 ```
 
 ---
@@ -212,7 +193,7 @@ vg generate remove-background --image_url "<idle_url>" --prompt "the character" 
 
 **Pipeline note:** Layer 1 (sky) and the isometric map only need `CHARACTER_DESC`, no image reference. Fire Layer 1 async immediately after character generation so it runs in parallel while you generate sprite sheets. Layers 2 and 3 are sequential (each needs the previous layer's URL from the tool result).
 
-**Side-scroller, 3-layer parallax** — define `$LAYER1_SKY_PROMPT`, `$LAYER2_MID_PROMPT`, `$LAYER3_FG_PROMPT`, `$ISO_MAP_PROMPT` from [references/prompts.md](references/prompts.md) (Recipe 4).
+**Side-scroller, 3-layer parallax** — substitute the prompt text for `$LAYER1_SKY_PROMPT`, `$LAYER2_MID_PROMPT`, `$LAYER3_FG_PROMPT`, `$ISO_MAP_PROMPT` from [references/prompts.md](references/prompts.md) (Recipe 4) inline.
 
 ```bash
 # Layer 1, sky/backdrop. Fire async (no image dep) so it runs in parallel with sprite generation
@@ -232,9 +213,6 @@ vg generate run fal-ai/nano-banana-pro/edit --prompt "$LAYER3_FG_PROMPT" --image
 
 # Cut layer 3 out
 vg generate remove-background --image_url "<layer3_url>" --prompt "the foreground scenery" --download ./game-assets/<slug>/backgrounds/layer3-transparent.png --json
-
-# GPT variant: replace nano endpoints with openai/gpt-image-2 and openai/gpt-image-2/edit
-# Use --image_size '{"width": 2688, "height": 1152}' for 21:9 with gpt
 ```
 
 **Isometric, single top-down map**
@@ -252,9 +230,10 @@ Real fire/explosion motion beats an AI-drawn frame strip, and you can sidestep a
 1. **Generate** a short clip on a pure-black background. Use `$EXPLOSION_PROMPT` from [references/prompts.md](references/prompts.md) (Recipe 5) — it prompts hard for a locked-off camera and no smoke/grey haze (grey survives ADD blend and shows as a haze square):
 
 ```bash
-REQ=$(vg generate run bytedance/seedance-2.0/fast/text-to-video --prompt "$EXPLOSION_PROMPT" --aspect_ratio "1:1" --resolution "720p" --async --field request_id)
-# then, once it completes — keep the URL, you need it in step 2:
-VIDEO_URL=$(vg generate status bytedance/seedance-2.0/fast/text-to-video "$REQ" --result --field result.video.url)
+# Each line is its own Bash tool call; the first returns endpoint_id + request_id
+vg generate video --prompt "$EXPLOSION_PROMPT" --aspect_ratio "1:1" --async --json
+# once it completes, keep result.video.url — you need it in step 2
+vg generate status <endpoint_id> <request_id> --result --json
 ```
 
 2. **Extract a frame strip.** Sample the active window (skip the empty lead-in, include the decay tail so it fades out), scale each frame to a power-of-two, and tile into one horizontal sheet. Pin exact dims so Phaser's `load.spritesheet` math is unambiguous — 16 frames at 128² makes a 2048×128 strip.
@@ -265,7 +244,7 @@ VIDEO_URL=$(vg generate status bytedance/seedance-2.0/fast/text-to-video "$REQ" 
 
 ```bash
 # 16 frames over the burst→decay window, each 128 wide, into a 2048×128 strip
-vg asset video-to-sheet --video_url "$VIDEO_URL" --start_seconds 0.5 --end_seconds 3.05 \
+vg asset video-to-sheet --video_url "<video_url>" --start_seconds 0.5 --end_seconds 3.05 \
   --fps 6.3 --cell_width 128 --columns 16 --max_frames 16 \
   --out ./game-assets/<slug>/fx --json
 # writes sheet.png; result.cell_width / cell_height / frames are the frame box for load.spritesheet
@@ -278,15 +257,15 @@ this.load.spritesheet("explosion", "assets/explosion.png", { frameWidth: 128, fr
 this.anims.create({
   key: "explode",
   frames: this.anims.generateFrameNumbers("explosion", { start: 0, end: 15 }),
-  frameRate: 32,
+  frameRate: 24, // FX timing: `animation` skill
 });
 // per blast tile:
 this.add.sprite(x, y, "explosion").setBlendMode(Phaser.BlendModes.ADD).play("explode");
 ```
 
-This same pattern works for muzzle flashes, magic bursts, impact sparks, and portals — anything that reads as emitted light. For solid/opaque FX (smoke, debris) you still need real alpha (`remove-background` per frame), so prefer ADD-friendly subjects when generating.
+This same pattern works for muzzle flashes, magic bursts, impact sparks, and portals — anything that reads as emitted light. For solid/opaque FX (smoke, debris) generate a still board on `#00FF00` (Recipe 6, `vg asset chroma-clean clean`); video→sheet is for emitted light only.
 
-**Still-image FX boards use the same two lanes.** `--background transparent` on the gpt-image endpoints fails for glowing effects — it returns alpha≈254 with the glow painted in (solid sprites and props cut fine). Energy art (fire, lightning, magic) goes on flat black → cut luma<28, draw additive. Matter art (smoke, debris, liquid) goes on flat `#00FF00` (`#FF00FF` for green effects) → chroma-key + despill.
+**Still-image FX boards use the same two lanes.** `--background transparent` on the gpt-image endpoints fails for glowing effects — it returns alpha≈254 with the glow painted in (solid sprites and props cut fine). Energy art (fire, lightning, magic) goes on flat black, drawn with ADD. Matter art (smoke, debris, liquid) goes on flat `#00FF00` (`#FF00FF` for green effects) → chroma-key + despill.
 
 ---
 
@@ -298,8 +277,6 @@ One board per effect: a 4×3 grid of 12 consecutive frames on a Recipe 5 matte (
 
 ## Parameters
 
-- **Model**: `nano` is the default: better quality and faster. `gpt` is slower; use it when the user specifically requests it or asks for the cheapest option, in that case set `--quality "low"` to significantly reduce cost
-- **Walk + gpt-image-2**: always use `WALK_PROMPT_GPT`, not `WALK_PROMPT`. GPT needs explicit side-profile orientation instructions to get the direction right
-- **Attack aspect ratio**: `21:9` (nano) or `2688×1152` (gpt) for side-scroller attacks. Isometric attacks: `9:16` for down/up, `16:9` for side
+- **Attack aspect ratio**: `21:9` for side-scroller attacks. Isometric attacks: `9:16` for down/up, `16:9` for side
 - **Isometric attack-up and attack-side**: always pass `ATTACK_DOWN_URL` as second reference image to keep attack style consistent across directions
 - **Background layers**: generate in order (1 → 2 → 3). Each references previous layers. Layer 1 keeps background; layers 2 and 3 get background-removed

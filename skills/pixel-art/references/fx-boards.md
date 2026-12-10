@@ -4,12 +4,12 @@ One generated board per effect gives every ability a silhouette players read at 
 
 ## Board shape
 
-A 4×3 grid of 12 consecutive frames, no grid lines, labels or numbers, effect ~60% of the cell, same centre and scale in every cell. The prompt carries a per-frame beat list (1–3 anticipation, 4–8 peak, 9–12 decay) and the kit's palette hexes — `$FX_BOARD_PROMPT` in [prompts.md](prompts.md) (Recipe 6). Matte per the Recipe 5 lanes: energy art on flat black (cut luma<28, draw additive), matter art on flat `#00FF00` (`#FF00FF` for green effects; key + despill). `--background transparent` returns alpha≈254 with a painted glow — never rely on it.
+A 4×3 grid of 12 consecutive frames, no grid lines, labels or numbers, effect ~60% of the cell, same centre and scale in every cell. The prompt carries a per-frame beat list (1–3 anticipation, 4–8 peak, 9–12 decay) and the kit's palette hexes — `$FX_BOARD_PROMPT` in [prompts.md](prompts.md) (Recipe 6). Matte per the Recipe 5 lanes: energy art on flat black (drawn with ADD), matter art on flat `#00FF00` (`#FF00FF` for green effects; key + despill). `--background transparent` returns alpha≈254 with a painted glow — never rely on it.
 
 ```bash
 # Fire async (own Bash tool call each; 4 in parallel is fine), then poll
-vg generate run openai/gpt-image-2 --prompt "$FX_BOARD_PROMPT" --image_size "square_hd" --quality "high" --provider vibedgames --async --json
-vg generate status openai/gpt-image-2 <request_id> --result --download ./game-assets/<slug>/fx/<effect>-board.png --json
+vg generate image --prompt "$FX_BOARD_PROMPT" --quality high --async --json
+vg generate status <endpoint_id> <request_id> --result --download ./game-assets/<slug>/fx/<effect>-board.png --json
 ```
 
 - ~$1/board at `--quality high` on the platform runner, 60–90 s each. Boards run through `--provider codex` honour the matte less reliably (one probe came back white) — eyeball every board before packing.

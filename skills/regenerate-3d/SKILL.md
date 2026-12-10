@@ -9,7 +9,6 @@ description: "Build a 3D character-selector scene entirely from `vg generate` ou
 
 End-to-end recipe to ship a polished, multi-character 3D web experience using generative models.
 It is a scene recipe, not the way to make a character: generating, rigging and animating one is the `3d.md` reference of the `model-catalog` skill, and this recipe runs exactly that path once per character.
-This is the recipe that powers a cyberpunk character selector with 10 unique operatives, each with a matching companion creature, environment-themed floor texture, animated background and color palette.
 
 ## What it builds
 
@@ -62,6 +61,8 @@ For a create-your-own mode, pre-generate a pool of extra characters with the sam
 | ----------------------- | -------------------------------- |
 | Per-character floor PBR | `fal-ai/patina/material/extract` |
 
+It is listed in model-catalog → `references/image-to-image.md` ("Normal, depth and PBR maps").
+
 Everything else (character image, 3D, rig and clips, companion edit, background video) runs on the model-catalog defaults, and its clip ids are in the `3d.md` reference.
 
 ## Three.js scene notes
@@ -70,7 +71,7 @@ Everything else (character image, 3D, rig and clips, companion edit, background 
 - **Reflection**: clone of the root with `scale.y = -1`, `BackSide`, `depthWrite = false`, `renderOrder = -1`. For characters whose origin is at the feet, `refl.position.y = root.position.y` produces a visible mirror; the floor's `transparent = true; opacity ≈ 0.5` lets it bleed through.
 - **Breathing**: per-frame `scale.setScalar(base * (1 + sin(t*1.3)*0.025))` + a small Y bob on companions. The reflection mirrors the bob so the mirror stays consistent.
 - **Palette swap**: `:root.style.setProperty('--c1', hex)` etc. Every UI element (sparklines, pulses, bars, model pills, edge map dots) derives its color from `var(--c1)` / `var(--c2)`.
-- **Normalisation**: Meshy vehicles/props come back facing ±X — yaw −π/2, scale by the length axis (not height), ground at y=0. Do it as a runtime `fit` per skin, not a bake, so a regenerated model drops in unchanged. Compress with `vg asset optimize --model_url in.glb --out public/models/out.glb`, which meshopt-compresses geometry and clips on vibedgames' servers and leaves textures as they are; the page then needs `gltfLoader.setMeshoptDecoder(MeshoptDecoder)` (from `three/examples/jsm/libs/meshopt_decoder.module.js`), or pass `--compress quantize` to skip the decoder.
+- **Normalisation**: Meshy vehicles/props come back facing ±X — yaw −π/2, scale by the length axis (not height), ground at y=0. Do it as a runtime `fit` per skin, not a bake, so a regenerated model drops in unchanged. Compress with `vg asset optimize --model_url in.glb --out public/models/out.glb`, which meshopt-compresses geometry and clips (free, on this machine) and leaves textures as they are; the page then needs `gltfLoader.setMeshoptDecoder(MeshoptDecoder)` (from `three/examples/jsm/libs/meshopt_decoder.module.js`), or pass `--compress quantize` to skip the decoder.
 - **Floor swap**: `texLoader.load()` 4 PBR maps from `assets/floor/{charId}/`, dispose old textures, set `floorMat.color` back to white (since the basecolor is already char-themed).
 - **Transition**: 9 diagonal lines sweep across the viewport (`@keyframes tfx-sweep`) on character click + a radial flash; bg video crossfades between two `<video>` elements; character GLB slides out and the new one slides in.
 

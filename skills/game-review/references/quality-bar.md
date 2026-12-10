@@ -39,8 +39,9 @@ style changes what counts (flat light is the style if the person chose it).
 
 - **The bar is a frame from a named game** (or the person's concept film) per
   screen: combat, HUD, menu, boss, results. The concept is the floor; the
-  named frame is the bar. Every comparison sheet has three panels: concept,
-  reference frame, build.
+  named frame is the bar. Every comparison sheet sets the reference frame
+  beside the build (`vg asset compare-reference`); keep the concept beside
+  them when there is one.
 - **Write the reference as pass/fail statements** a stranger can mark on a
   capture, measured where possible (`look` §1).
 

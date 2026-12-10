@@ -77,7 +77,7 @@ vg asset pixel-snapper-sheet \
 ## Quick Sanity Checks
 
 - **Input dims**: `vg asset scale-image size input.png`.
-- **Output dims**: same. The script also prints them on completion.
+- **Output dims**: same. `vg asset pixel-snapper` also prints them on completion.
 - **Was the fallback triggered?** If output is exactly 64×64 and input is large, step-detection failed. Either change `k_colors` significantly, or this image isn't a pixel-snapping candidate.
 - **Did colors collapse to nothing?** If output is mostly one color, `k_colors` is too low; double it.
 

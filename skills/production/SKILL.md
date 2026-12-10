@@ -53,7 +53,7 @@ Every spec number lives in that file and nowhere else.
   run `game-review`: a fresh adversarial panel plays the deployed build and
   its findings, with evidence, are what the update reports.
 - **One latest address.** The game's `{slug}.vibedgames.com` URL is always
-  the newest promoted build. If a round needs a separate address to compare,
+  the newest deployed build. If a round needs a separate address to compare,
   deploy it under a second slug.
 - **Each round fixes the highest-impact open gap game-wide**, re-scored from
   fresh captures. A fault that comes back twice gets a found cause before a

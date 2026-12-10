@@ -25,7 +25,7 @@ Image description and visual question-answering.
 
 ## Detection / Segmentation
 
-Nesne tespit ve maskeleme.
+Object detection and masking.
 
 - `fal-ai/moondream3-preview/detect`: Moondream 3 · Detect (open-vocabulary detection)
 - `fal-ai/moondream3-preview/point`: Moondream 3 · Point

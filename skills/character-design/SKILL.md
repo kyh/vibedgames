@@ -21,9 +21,9 @@ only the requested scene, expression, outfit, camera, or action.
 
 Only ask for missing inputs that affect identity or model routing.
 
-- Character type: realistic human, stylized, anime, mascot, fantasy, sci-fi.
+- Character type: human, stylized, anime, mascot, fantasy, sci-fi.
 - Identity anchor: age range, face shape, hair, eyes, build, posture, marks.
-- Style: photographic, 3D, illustration, manga, comic, game concept art.
+- Style: 3D, illustration, manga, comic, pixel art, game concept art.
 - Needed outputs: portrait, full body, turnaround, expression sheet, outfit
   set, action still, video shot, edit of an existing character.
 - References: source image, approved design, costume, pose, style board.

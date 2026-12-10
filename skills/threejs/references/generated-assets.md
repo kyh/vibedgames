@@ -2,7 +2,7 @@
 
 Generation and integration are separate concerns. **Generate to disk, then load like any other asset.** This reference closes the loop the generate skills stop at: a GLB or a sound effect that's actually loaded, placed, collidable, and triggered by gameplay.
 
-Making the model, rig and clips is the `model-catalog` skill's `references/3d.md`: one path, Meshy 7.1 for the mesh and Meshy rigging for the clips. For a hero prop that must **hinge, open, detach, or break** — or that you want as tweakable source code rather than a mesh file — use the `image-to-threejs` skill instead: it rebuilds a reference image as a procedural factory with a pivot/socket rig, and its decision table covers procedural vs Meshy vs kit GLBs. This file is only about getting the output _into the scene_.
+Making the model, rig and clips is the `model-catalog` skill's `references/3d.md`. For a hero prop that must **hinge, open, detach, or break** — or that you want as tweakable source code rather than a mesh file — use the `image-to-threejs` skill instead: it rebuilds a reference image as a procedural factory with a pivot/socket rig, and its decision table covers procedural vs Meshy vs kit GLBs. This file is only about getting the output _into the scene_.
 
 ---
 
@@ -10,22 +10,18 @@ Making the model, rig and clips is the `model-catalog` skill's `references/3d.md
 
 ### 1. Generate to disk
 
-3D generation is slow (1–5 min): always async, then poll. The calls (and the rig-and-animate step for characters) are in the `model-catalog` skill's `references/3d.md`; this is the prop case:
+The rig-and-animate step for characters is in the `model-catalog` skill's `references/3d.md`; async runs and polling are the `generate` skill. This is the prop case:
 
 ```bash
-REQ=$(vg generate run meshy/v7.1/text-to-3d \
-  --prompt "a treasure chest, game asset" --target_polycount 8000 \
-  --async --field request_id)
-
-vg generate status meshy/v7.1/text-to-3d "$REQ" \
-  --download "./public/models/chest/" --json
+vg generate 3d --prompt "a treasure chest, game asset" --target_polycount 8000 \
+  --download ./public/models/chest/ --json
 ```
 
 ### 2. Load + normalize + collide
 
 A generated mesh arrives at an arbitrary scale and origin. Normalize it to a target world height and recenter before placing — otherwise it's a kilometer wide or buried in the floor. (Full loader/cache patterns: [`gltf-loading-guide.md`](gltf-loading-guide.md).)
 
-> **Static props only.** On a rigged/skinned model, `Box3.setFromObject` measures the **bind-pose** bounds (the geometry's rest-pose box, transformed by the mesh's world matrix), which don't match the animated pose — so `box.min.y` often sits below the visible feet and the character **floats**. (Bones themselves have no geometry and don't contribute.) For rigged/animated GLTFs, use the mesh-only normalization (Pattern 6) in [`gltf-loading-guide.md`](gltf-loading-guide.md) instead.
+> `loadNormalized` works for rigged models too if you call `setFromObject(model, true)` after posing; see Pattern 6 in [`gltf-loading-guide.md`](gltf-loading-guide.md).
 
 ```javascript
 import * as THREE from "three";
@@ -88,7 +84,7 @@ world.createCollider(
 );
 ```
 
-For animated characters, **don't normalize with `loadNormalized`** (its `setFromObject` bounds include the skeleton — see the note above); use the mesh-only normalization in `gltf-loading-guide.md` (Pattern 6), then drive the clips with the mixer/crossfade patterns in `game-patterns.md`.
+For animated characters, measure the posed mesh as in `gltf-loading-guide.md` (Pattern 6), then drive the clips with the mixer/crossfade patterns in `game-patterns.md`.
 
 ### 3b. One character, many clips
 
@@ -110,9 +106,9 @@ actions.idle.play();
 Better, bake every clip into the rigged GLB once so the page loads one file and one mesh (free for clips of the same rig; a clip from another skeleton is retargeted):
 
 ```bash
-vg asset add-animations --model_url ./knight/idle.glb \
+vg asset add-animations --model_url ./knight/rigged.glb \
   --animation_urls ./knight/idle.glb,./knight/attack.glb,./knight/death.glb \
-  --names idle,attack,death --keep_animations false --out public/models/knight.glb
+  --names idle,attack,death --no-keep_animations --out public/models/knight.glb
 ```
 
 Then `gltf.animations` holds `idle`, `attack` and `death`. To keep separate clip files instead, ship them for their animation only: `vg asset optimize --model_url ./knight/attack.glb --strip_meshes --out public/models/knight/attack.glb` drops their meshes and textures.
@@ -176,32 +172,13 @@ Two more routes at this decision point:
 
 ## Generated SFX → Web Audio triggers
 
-Three.js's `PositionalAudio` is fine for spatial ambience, but for gameplay SFX (jump, hit, pickup) a small Web Audio pool gives lower latency and lets you overlap the same sound.
-
-### 0. Plan the audio pass as a matrix, not a wishlist
-
-Before generating anything, list events by category — it surfaces what's missing (a game with hit sounds but no pickup sound feels broken) and tells you what loops:
-
-| Category    | Events                           | Count           | Loops? | Mix note                            |
-| ----------- | -------------------------------- | --------------- | ------ | ----------------------------------- |
-| UI          | click, confirm, back             | 1 ea            | no     | quieter + shorter than gameplay SFX |
-| Movement    | jump, land, dash, footstep       | 1–2 ea          | no     | footsteps need a cooldown           |
-| Interaction | pickup, door, switch             | 1 ea            | no     | —                                   |
-| Threat      | enemy hit, player hit, explosion | 2–3 variants ea | no     | the sounds that must land hardest   |
-| Ambience    | wind/room tone, music            | 1 ea            | YES    | low volume, ducks under SFX         |
-
-Rules that keep it from sounding cheap:
-
-- **High-frequency events get a variant pool + cooldown.** For footsteps/rapid fire, generate 2–3 variants and round-robin them, and rate-limit (~80ms) so overlaps don't comb-filter. ±5% rate variation (below) is the floor, not the fix.
-- **Test loops looping.** A generated "loop" usually has a click at the seam. Play it twice back-to-back in-engine before accepting it.
-- **Don't stack loops on restart.** Ambience/music started in `init()` plays twice after a restart. Keep a handle to the looping source and stop it (or guard with an `isPlaying` flag) before starting again.
+Three.js's `PositionalAudio` is fine for spatial ambience, but for gameplay SFX (jump, hit, pickup) a small Web Audio pool gives lower latency and lets you overlap the same sound. The mix itself (the master chain and buses, take pools, rate variation, voice limits, loops) is the `audio` skill; this section only loads, unlocks and triggers.
 
 ### 1. Generate
 
 ```bash
-vg generate run elevenlabs/sound-effects/v3 \
-  --text "short metallic coin pickup chime, retro game" \
-  --download "./public/sfx/pickup.mp3" --json
+vg generate sound --text "short metallic coin pickup chime, retro game" \
+  --download ./public/sfx/pickup.mp3 --json
 ```
 
 ### 2. Load + decode once, trigger many
@@ -209,6 +186,7 @@ vg generate run elevenlabs/sound-effects/v3 \
 ```javascript
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 const buffers = new Map();
+// `master` is the input of the audio skill's master chain; nothing connects to audioCtx.destination directly
 
 async function loadSfx(name, url) {
   const data = await fetch(url).then((r) => r.arrayBuffer());
@@ -220,15 +198,15 @@ function playSfx(name, { volume = 1, rate = 1 } = {}) {
   if (!buffer) return;
   const src = audioCtx.createBufferSource();
   src.buffer = buffer;
-  src.playbackRate.value = rate; // vary ±5% per hit to avoid machine-gun sameness
+  src.playbackRate.value = rate;
   const gain = audioCtx.createGain();
   gain.gain.value = volume;
-  src.connect(gain).connect(audioCtx.destination);
+  src.connect(gain).connect(master);
   src.start(); // AudioBufferSourceNodes are one-shot; create a new one each call
 }
 
 // wire to gameplay (in fixedUpdate / collision handler):
-if (collected) playSfx("pickup", { rate: 0.95 + Math.random() * 0.1 });
+if (collected) playSfx("pickup");
 ```
 
 ### 3. The mobile gesture-unlock dance (required)
@@ -245,18 +223,14 @@ window.addEventListener("pointerdown", unlockAudio);
 window.addEventListener("keydown", unlockAudio);
 ```
 
-Randomizing `playbackRate` ±5% per trigger is the cheapest way to stop repeated SFX from sounding robotic. For music and ambience loops, `model-catalog` (`text-to-audio`) and `media-workflow` cover generation; loop them with a separate looping `BufferSource` (`src.loop = true`).
-
 ---
 
 ## Checklist
 
-- [ ] Models generated `--async`, polled, downloaded to `public/` (not generated at runtime).
+- [ ] Models generated and downloaded to `public/` (not generated at runtime).
 - [ ] Every loaded model normalized to a target height and recentered onto y=0.
 - [ ] Rigged GLBs validated before wiring: clip track counts logged, degenerate clips rejected.
 - [ ] One hero GLB per key entity; repeated props are primitives/instances, not more GLBs.
 - [ ] Colliders are primitives sized to bounds, not the GLB triangle mesh.
-- [ ] SFX decoded once, played via fresh `BufferSource` per trigger.
+- [ ] SFX decoded once, played via fresh `BufferSource` per trigger, through the `audio` skill's master chain.
 - [ ] `AudioContext` resumed on first gesture (mobile silence guard).
-- [ ] Repeated SFX get ±5% rate variation; high-frequency SFX get variant pools + cooldowns.
-- [ ] Loops tested at the seam; no duplicate ambience loops after restart.

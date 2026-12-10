@@ -7,7 +7,7 @@ description: "Run the `vg generate` CLI: search models, inspect schemas and pric
 
 `vg generate` is the agent-first CLI for generating images, video, and audio. It works in a terminal for humans (pretty output) and equally well for agents (structured JSON when piped or with `--json`). All other skills in this repo call `vg generate` for execution; they do not wrap any model HTTP API directly. Every call is forwarded through a single vibedgames server proc that attaches the credentials and proxies the request.
 
-> **Vibedgames runtime.** The vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, and `docs` — the read/write surface that maps to the queue, platform, storage, and docs APIs.
+> **Vibedgames runtime.** The vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, `docs`, and one command per asset kind (`image`, `video`, `3d`, `animate-3d`, `music`, `sound`, `speech`, `remove-background`) — the read/write surface that maps to the queue, platform, storage, and docs APIs.
 
 For the full command surface (every flag, every option, every example), see [references/full-reference.md](references/full-reference.md). For setup details, see the [Setup](#setup) section below.
 
@@ -73,8 +73,8 @@ any batch:
 3. **Record every request so it can be rerun.** Keep the exact inputs (prompt,
    seed, reference URLs, endpoint) beside each output.
 4. **Save at once, recover instead of rebuying.** Results expire upstream:
-   always `--download`. A timed-out or interrupted job is fetched with
-   `vg generate status <id> <request_id> --download …`, never submitted again.
+   always `--download`. A timed-out or interrupted job is recovered, not
+   submitted again (see "If a job's outcome is ever ambiguous" below).
 5. **One art direction.** Every generated asset follows one composed
    reference image of the game seen from the player's camera; a held or
    collected item is generated from an image of that item alone.
@@ -91,17 +91,20 @@ any batch:
 ### Run a model and download the result
 
 ```bash
-vg generate run fal-ai/flux/dev \
- --prompt "a cat on the moon" \
+vg generate image \
+ --prompt "pixel-art knight sprite, side view" \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
 
+Any other endpoint runs the same way: `vg generate run <endpoint_id> --<param> <value> …`.
+
 ### Async + poll
 
 ```bash
-REQ=$(vg generate run fal-ai/veo3.1 --prompt "a dog running" --async --field request_id)
-vg generate status fal-ai/veo3.1 "$REQ" \
+vg generate video --image_url ./knight.png --prompt "the knight swings his sword" --async --json
+# → { "endpoint_id": "…", "request_id": "…", "hint": "Check status: vg generate status …" }
+vg generate status <endpoint_id> <request_id> \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
@@ -120,7 +123,7 @@ vg generate status fal-ai/veo3.1 "$REQ" \
   `downloaded_files[0].url` is `undefined` and poisons every later call.
 - **`status --result` fetches once; it does not wait.** A 400 saying the
   request is still in progress means poll the same `status` call again in
-  10–15 s. Never re-`run` the job: it is already running.
+  10–15 s (see "If a job's outcome is ever ambiguous").
 - **Fire parallel jobs, poll in sequence.** Each `run --async` returns at
   once and all run server-side together; poll each `status` one after
   another so one failure doesn't cancel the rest.
@@ -130,10 +133,10 @@ vg generate status fal-ai/veo3.1 "$REQ" \
 ### Upload then run
 
 ```bash
-URL=$(vg generate upload ./photo.jpg --field url)
-vg generate run fal-ai/nano-banana-pro/edit \
+URL=$(vg generate upload ./knight.png --field url)
+vg generate image \
  --image_urls "$URL" \
- --prompt "make the sky stormy" \
+ --prompt "same knight, armour recoloured crimson" \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
@@ -141,7 +144,7 @@ vg generate run fal-ai/nano-banana-pro/edit \
 ### Discover when the user names a fuzzy task
 
 ```bash
-vg generate models "background removal product image" --json
+vg generate models "background removal game sprite" --json
 vg generate models --category text-to-video --limit 5 --json
 vg generate docs "webhook callbacks" --json
 ```

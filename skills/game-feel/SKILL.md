@@ -156,8 +156,10 @@ Working method:
 - **Squash & stretch, volume conserved**: scale Y 0.7 on landing → scale X
   ~1.3. Stretch along velocity at speed; squash on impact. Typical: jump
   stretch 1.1–1.25, land squash 1.2–1.4, recover over 100–200ms ease-out.
-- **Anticipation on big actions only**: 2–6 frame wind-up before a boss leap
-  or charged shot. Never on core movement — that's input lag.
+- **Anticipation on big actions only**: a wind-up before a boss leap or
+  charged shot — ≥300–500 ms when the player must react to it
+  (Telegraphing), 2–6 frames on the player's own charged moves. Never on
+  core movement — that's input lag.
 - **Overshoot and settle**: `Back.easeOut`/`Elastic.easeOut` on everything
   that appears or changes; stagger group entrances 20–50ms apart.
 - **Nothing pops**: scale-in on spawn, shrink-and-fade on death.
@@ -216,7 +218,8 @@ player's intent, not their jitter.
 
 - **Input dead zones**: radial inner 0.1–0.2, rescaled so output starts at 0
   at the dead-zone edge; outer ~0.95 so full tilt is reachable
-  (`@vibedgames/gamepad` defaults to 0.15).
+  (`PhysicalGamepad` inner `stickDeadZone` defaults to 0.15 and is rescaled;
+  it has no outer zone — clamp `magnitude / 0.95` yourself if needed).
 - **Response curves**: aim magnitude^1.5–2.5 for fine control near centre;
   movement stays linear.
 - **Turn rate / sensitivity curves**: stick look 180–360 °/s at full tilt,

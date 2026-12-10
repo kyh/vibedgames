@@ -216,12 +216,12 @@ const material = new THREE.MeshStandardMaterial({
 });
 ```
 
-If you have a real HDR file (you usually don't in a generated game), load it with `RGBELoader`:
+If you have a real HDR file (you usually don't in a generated game), load it with `HDRLoader`:
 
 ```javascript
-import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 
-new RGBELoader().load("environment.hdr", (texture) => {
+new HDRLoader().load("environment.hdr", (texture) => {
   texture.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = texture; // scene.background = texture for a visible backdrop
 });
@@ -308,9 +308,10 @@ const groundBody = new CANNON.Body({
 groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
 world.addBody(groundBody);
 
-const timeStep = 1 / 60;
-renderer.setAnimationLoop(() => {
-  world.step(timeStep);
+const timer = new THREE.Timer();
+renderer.setAnimationLoop((time) => {
+  timer.update(time);
+  world.step(1 / 60, timer.getDelta(), 3); // fixed step, remaining dt, max substeps
   mesh.position.copy(body.position);
   mesh.quaternion.copy(body.quaternion);
   renderer.render(scene, camera);
@@ -358,10 +359,10 @@ scene.add(cube);
 // Core
 import * as THREE from "three";
 
-// Addons (three/addons/ in npm, examples/jsm/ in CDN)
+// Addons (three/addons/ maps to examples/jsm/)
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 ```

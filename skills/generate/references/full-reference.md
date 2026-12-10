@@ -57,12 +57,11 @@ vg generate run fal-ai/flux/dev --prompt "a cat" --num_images 3 \
 vg generate schema fal-ai/flux/dev # the parameters a model takes as flags
 ```
 
-Any model input parameter can be passed as `--<param> <value>`. Run `vg generate run <endpoint_id> --help` to see a model's accepted parameters as CLI flags, or `vg generate schema <endpoint_id>` for the same as JSON.
+Any model input parameter can be passed as `--<param> <value>`. Run `vg generate schema <endpoint_id> --json` to see a model's accepted parameters; pass each as `--<param> <value>`.
 
 | Option                  | Description                                                                                                                                                                                                                                                                                                                                 |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--<param>`             | Any model input parameter                                                                                                                                                                                                                                                                                                                   |
-| `--logs`                | Stream logs while the model runs (pretty mode only)                                                                                                                                                                                                                                                                                         |
 | `--async`               | Submit to queue without waiting, returns a `request_id`                                                                                                                                                                                                                                                                                     |
 | `--provider <name>`     | Backend for this run: `vibedgames`, or `codex` for **image generation** through a locally-installed Codex CLI (see below). Without it, the saved `generate.provider` preference applies; the literal endpoint `codex` always uses Codex.                                                                                                    |
 | `--download [template]` | Save every media URL in the result. Optional template uses `{index}`, `{name}`, `{ext}`, `{request_id}` placeholders. Omitted → cwd with source file names. Trailing `/` or existing dir → dir + source names. Plain filename + multiple outputs → `_1`, `_2` collision suffixes. Downloaded paths appear under `downloaded_files` in JSON. |
@@ -192,14 +191,6 @@ negative indices from the end. Scalars print bare, arrays of scalars print one
 per line, and anything structural prints as JSON. An unresolvable path is an
 error, not an empty line.
 
-For a machine-readable description of every command, argument, and option:
-
-```bash
-vg generate --help --json
-```
-
-Useful when bootstrapping an agent's context with the full CLI surface.
-
 ## Common patterns
 
 ### Run + download in one go
@@ -260,7 +251,7 @@ vg generate pricing <endpoint_id> --json
 
 ## Environment
 
-The CLI itself takes no required env vars — it talks to the vibedgames proxy, which holds the generation credentials server-side. Override the proxy URL with `VIBEDGAMES_API_URL` if pointing at a non-default deployment.
+The CLI itself takes no required env vars — it talks to the vibedgames proxy, which holds the generation credentials server-side. Override the proxy URL with `VG_API_URL` if pointing at a non-default deployment.
 
 Saved preferences live in `vg config` (`vg config list --json` shows each value and where it comes from). An env var overrides its saved setting for that process:
 

@@ -5,7 +5,7 @@ description: "Build and debug 3D browser apps and games with Three.js or React T
 
 # Three.js
 
-Build performant 3D browser apps and games with Three.js using modern ES module patterns (r150+). This file covers scene setup inline; physics, controllers, gameplay architecture, and deep topics live in `references/`.
+Build performant 3D browser apps and games with Three.js using modern ES module patterns (r187). This file covers scene setup inline; physics, controllers, gameplay architecture, and deep topics live in `references/`.
 
 **Core principles:**
 
@@ -52,7 +52,7 @@ Scene setup is inline below. Read the relevant reference before working on that 
 | Arcade / custom | Pickups, triggers, hand-tuned jumps — overlap checks, no dependency      |
 | cannon-es       | A few dozen dynamic rigid bodies, pure-JS simplicity                     |
 | **Rapier**      | Serious games: stable stacking, many bodies, a real character controller |
-| None            | Showcases, product viewers, data viz, background effects                 |
+| None            | Puzzle, card and turn-based games with no rigid bodies                   |
 
 Recipes for all three are in `references/physics.md`; don't simulate things that want authored feel.
 
@@ -383,17 +383,11 @@ Common hex colors:
 
 ## Variation Guidance
 
-Each app should feel context-appropriate, not templated. Vary by scenario:
-
-- **Portfolio/showcase**: elegant, smooth animations, muted colors
-- **Game/interactive**: bright colors, snappy controls, particle effects
-- **Data visualization**: clean lines, grid helpers, clear labels
-- **Background effect**: subtle, slow movement, dark/gradient backgrounds
-- **Product viewer**: realistic lighting, PBR materials, smooth orbit
+Each game should feel its own, not templated: bright colors, snappy controls, particle effects.
 
 Vary geometry (not always a cube), material style, color palette, and animation style. Avoid converging on the default green cube at z=5 with a directional light at (1,1,1).
 
-Use ES modules from the `three` package or CDN — CommonJS and the global `THREE` are legacy.
+Use ES modules from the `three` npm package; CommonJS and the global `THREE` are legacy.
 
 ---
 

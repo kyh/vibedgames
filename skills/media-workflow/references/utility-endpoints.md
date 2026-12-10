@@ -40,7 +40,6 @@ inspect schema before use.
 - `workflowutils/canny`: Canny edge detector.
 - `workflowutils/image-preprocessors-canny`: alternate Canny endpoint.
 - `workflowutils/face`: face detection or face processing.
-- `workflowutils/brand-checker`: brand detection check.
 - `workflowutils/llm-nsfw-checker`: text safety check.
 
 ## Video utilities

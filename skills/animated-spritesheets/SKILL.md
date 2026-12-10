@@ -19,12 +19,12 @@ action — then recovering/slicing it. This is the **image-generation** method.
 
 ## The happy path
 
-You are an agent. Every step is a `vg asset` command — no Python, no `uv`, nothing
-else to install.
+Every step is a `vg asset` command — no Python, no `uv`, nothing else to install.
 
 ```bash
 # 0. (once) An approved character anchor PNG on a flat chroma matte (the identity
-#    reference). Make it via the pixel-art skill, or:
+#    reference). Make it with `vg asset sprite-prompt anchor` (pixel-art's Recipe 1
+#    prompts a white background, which process-sheet's chroma key can't cut cleanly):
 vg asset sprite-prompt anchor --direction e --chroma '#00FF00'   # -> vg generate run
 
 # 1. ASK what the action needs (frame count / fps)
@@ -51,7 +51,7 @@ vg asset process-sheet attack-board.png --action attack --rows 3 --cols 4 --fram
 
 > **`--download x.png` does not make the file a PNG.** The model chooses the
 > output format, so an endpoint that answers JPEG writes JPEG bytes into the
-> `.png` you named, and every script here — they read PNG only, by design —
+> `.png` you named, and every `vg asset` image tool — they read PNG only, by design —
 > rejects it with `Not a PNG file (bad signature)`. `vg generate` warns when
 > the bytes contradict the extension; when it does, pick an endpoint that
 > returns PNG rather than trying to convert (there is no converter in this
@@ -74,7 +74,7 @@ this.anims.create({
 }); // end = frameCount - 1
 ```
 
-Ship it as PNG or **lossless** WebP (`--columns` so no side exceeds 4096 px — mobile GPUs load a wider strip as an empty texture). Lossy WebP makes pixel-art sheets 51–85% bigger, not smaller.
+Ship it as PNG or **lossless** WebP, never lossy (`asset-pipeline` → PNG Dimension Listing). process-sheet packs one 256-px row (fine up to 16 frames); for more, repack `runtime/` with `vg asset pack-spritesheet --columns` so no side exceeds 4096 px — mobile GPUs load a wider strip as an empty texture.
 
 ## What `vg asset process-sheet` does (under the hood)
 
@@ -126,15 +126,13 @@ Ship it as PNG or **lossless** WebP (`--columns` so no side exceeds 4096 px — 
   motion sampled at evenly-spaced instants_; (2) with `--frame-prompt-style specific`
   (the default) it writes per-frame labels as **monotonic spatial progression along a single path**
   (weapon back → wind-up peak → mid-strike across centerline → contact →
-  follow-through → recover), not abstract beats. **If you add an action** to
-  `vg asset sprite-presets` / `frame_label`, label it as progression along one path —
-  that, not the frame count, makes it read as motion.
+  follow-through → recover), not abstract beats.
 - **Lock the facing.** The model loves to mirror a cell (often frame 1). The
-  pose-board prompt pins facing in _every_ cell (`_pose_board_facing_lock`);
+  pose-board prompt pins facing in _every_ cell;
   `--direction e`/`w` adds a side-profile lock. `vg asset check-spritesheet` catches gross flips;
   eyeball the gif for subtle ones.
 - **Lock the scale.** Same _size_ in every cell on a shared foot baseline — pose
-  change fine, scale change not. The prompt says so. `normalize_canvas` can't
+  change fine, scale change not. The prompt says so. `vg asset normalize-canvas` can't
   un-drift mixed scales, so `vg asset check-spritesheet` flags size outliers (sparing monotonic
   pose arcs like a death collapse).
 - **Matte.** Flat `#00FF00` (`#FF00FF` if the subject is green). Generate-time

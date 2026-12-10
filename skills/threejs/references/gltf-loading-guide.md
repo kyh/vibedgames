@@ -262,7 +262,7 @@ loadAssets(assets).then((models) => {
 
 ## Pattern 5: Caching & Reuse (with Animation Support)
 
-Load once, clone many times for performance. **CRITICAL:** Use `SkeletonUtils.clone()` for animated/skinned models!
+Load once, clone many times for performance. Clone animated/skinned models with `SkeletonUtils.clone()`: a regular `.clone()` keeps pointing at the original's bones (see **Cloned Animated Model Stays at Origin** below).
 
 ```javascript
 import * as THREE from "three";
@@ -309,8 +309,7 @@ class ModelCache {
       throw new Error(`Model ${path} not in cache. Load it first.`);
     }
 
-    // CRITICAL: Use SkeletonUtils.clone for animated models!
-    // Regular .clone() breaks skeleton bone references
+    // Skinned models need SkeletonUtils.clone; regular .clone() shares the original's bones
     const hasAnimations = cached.animations && cached.animations.length > 0;
     return hasAnimations ? SkeletonUtils.clone(cached.scene) : cached.scene.clone();
   }
@@ -351,13 +350,6 @@ function animate() {
 }
 ```
 
-**Why SkeletonUtils.clone() is required:**
-
-- Regular `.clone()` doesn't properly duplicate skeleton/bone hierarchies
-- Cloned skinned meshes reference the original skeleton's bones
-- This causes cloned models to stay at origin or move with the original
-- `SkeletonUtils.clone()` creates independent bone hierarchies for each clone
-
 **Clones share materials.** `SkeletonUtils.clone()` (and `.clone()`) reuse the material objects, and loaders dedupe kit materials across models on top of that — so a per-unit hit-flash, stealth fade or clearcoat edit on one instance leaks onto every instance of the same model. Where per-unit material state exists, clone per instance (`child.material = child.material.clone()` in a traverse), and reach for a `MeshPhysicalMaterial` clone only on the meshes that need clearcoat, not the whole model.
 
 ---
@@ -366,60 +358,36 @@ function animate() {
 
 Scale and position GLTF models consistently.
 
-**CRITICAL:** Do NOT use `box.setFromObject(model)` for animated/skinned GLTF models! It measures the `SkinnedMesh` **bind-pose** bounds (the rest-pose geometry box, transformed by the mesh's world matrix), not the visibly posed mesh — so `box.min.y` often sits well below the feet and the model floats above the ground.
+Measure with `new THREE.Box3().setFromObject(model, true)`. With `precise = true`, three reads every vertex through `getVertexPosition`, which applies the bone transform on a `SkinnedMesh`, so the box is the posed mesh. A skinned mesh's bone matrices are only filled by `skeleton.update()`, so pose the model first. `child.geometry.boundingBox` is the unskinned bind pose: never use it to ground an animated character. Without `precise`, a `SkinnedMesh` computes its box once and caches it, so re-measuring after the animation changes returns the old pose.
 
 ```javascript
-// ❌ WRONG - bind-pose bounds don't match the posed mesh, model will float
-function badNormalize(model, targetSize) {
-  const box = new THREE.Box3().setFromObject(model); // bind-pose box, not the posed mesh
-  // ... model will be positioned incorrectly
+// Fill bone matrices for the current pose (the renderer does this on render; before the first frame you must)
+function poseForMeasure(model, mixer) {
+  mixer?.update(0); // apply the playing clip's first frame, if any
+  model.updateMatrixWorld(true);
+  model.traverse((child) => {
+    if (child.isSkinnedMesh) child.skeleton.update();
+  });
 }
 
-// ✓ CORRECT - only visible mesh geometry
-function normalizeModel(model, targetSize = 1.5) {
+function normalizeModel(model, targetSize = 1.5, mixer) {
   // Reset transforms
   model.position.set(0, 0, 0);
   model.rotation.set(0, 0, 0);
+  model.scale.setScalar(1);
 
-  // Compute bounding box ONLY from visible mesh geometry
-  const box = new THREE.Box3();
-  model.traverse((child) => {
-    if (child.isMesh && child.geometry) {
-      child.geometry.computeBoundingBox();
-      const meshBox = child.geometry.boundingBox.clone();
-      meshBox.applyMatrix4(child.matrixWorld);
-      box.union(meshBox);
-    }
-  });
-
-  // Fallback for models without mesh children
-  if (box.isEmpty()) {
-    box.setFromObject(model);
-  }
+  poseForMeasure(model, mixer);
+  const box = new THREE.Box3().setFromObject(model, true); // posed, bone-transformed vertices
 
   const size = box.getSize(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.y, size.z);
 
   // Apply uniform scale
-  const scale = targetSize / maxDim;
-  model.scale.setScalar(scale);
+  model.scale.setScalar(targetSize / maxDim);
 
-  // Update world matrices after scaling
-  model.updateMatrixWorld(true);
-
-  // Recompute bounds after scale (mesh-only)
-  const scaledBox = new THREE.Box3();
-  model.traverse((child) => {
-    if (child.isMesh && child.geometry) {
-      const meshBox = child.geometry.boundingBox.clone();
-      meshBox.applyMatrix4(child.matrixWorld);
-      scaledBox.union(meshBox);
-    }
-  });
-
-  if (scaledBox.isEmpty()) {
-    scaledBox.setFromObject(model);
-  }
+  // Re-measure after scaling
+  poseForMeasure(model);
+  const scaledBox = new THREE.Box3().setFromObject(model, true);
 
   // Position so bottom of visible mesh sits at y=0
   model.position.y = -scaledBox.min.y;
@@ -429,17 +397,14 @@ function normalizeModel(model, targetSize = 1.5) {
 
 // Usage
 loader.load("models/character.gltf", (gltf) => {
-  normalizeModel(gltf.scene, 2.0); // 2 units tall, feet on ground
+  const mixer = new THREE.AnimationMixer(gltf.scene);
+  if (gltf.animations[0]) mixer.clipAction(gltf.animations[0]).play();
+  normalizeModel(gltf.scene, 2.0, mixer); // 2 units tall, feet on ground in the clip's first frame
   scene.add(gltf.scene);
 });
 ```
 
-**Why this matters:**
-
-- GLTF characters are `SkinnedMesh`es whose geometry bounding box is the **bind (rest) pose**
-- `setFromObject()` copies that bind-pose box and transforms it by the mesh's world matrix, ignoring the current animated pose
-- The rest-pose box (plus the armature root's transform) frequently extends below the posed feet
-- Result: `box.min.y` is lower than the actual feet → model floats
+The box is for the pose you measured. Ground a character in the clip it stands in (idle), not a crouch or a jump.
 
 ---
 
@@ -489,9 +454,9 @@ loader.load("model.gltf", (gltf) => {
 
 **Problem**: Character model hovers above the floor after positioning.
 
-**Cause**: `Box3.setFromObject()` measures the `SkinnedMesh` **bind-pose** bounds (transformed by the mesh's world matrix), which don't reflect the animated pose, so `box.min.y` often sits below the visible feet.
+**Cause**: The bounds came from `geometry.boundingBox` (the unskinned bind pose), from a cached `SkinnedMesh` box measured in another pose, or from bone matrices that were never filled because nothing had rendered yet.
 
-**Solution**: Compute bounds only from visible mesh geometry — see **Pattern 6: Model Normalization** above for the complete code.
+**Solution**: Pose the model (`skeleton.update()` after `updateMatrixWorld(true)`), then measure with `new THREE.Box3().setFromObject(model, true)`. See **Pattern 6: Model Normalization** above for the complete code.
 
 ### ❌ Cloned Animated Model Stays at Origin
 
@@ -628,18 +593,17 @@ loader.setDRACOLoader(dracoLoader);
 
 ## Best Practices Summary
 
-| Practice                  | Benefit                                                               |
-| ------------------------- | --------------------------------------------------------------------- |
-| **Import from npm**       | Vite bundles one pinned version; no runtime CDN dependency            |
-| **Wrap in promises**      | Better error handling, easier async/await                             |
-| **Add fallbacks**         | Graceful degradation if models fail                                   |
-| **Cache & clone**         | Better performance when spawning many instances                       |
-| **SkeletonUtils.clone()** | **Required** for animated/skinned models - regular clone breaks bones |
-| **Enable shadows**        | Traverse & set castShadow/receiveShadow                               |
-| **Normalize scale**       | Consistent sizing across different models                             |
-| **Mesh-only bounds**      | Use mesh geometry, not setFromObject() for animated models            |
-| **Show progress**         | Better UX for large models                                            |
-| **Use local server**      | Avoid CORS, proper relative paths                                     |
+| Practice                  | Benefit                                                    |
+| ------------------------- | ---------------------------------------------------------- |
+| **Import from npm**       | Vite bundles one pinned version; no runtime CDN dependency |
+| **Wrap in promises**      | Better error handling, easier async/await                  |
+| **Add fallbacks**         | Graceful degradation if models fail                        |
+| **Cache & clone**         | Better performance when spawning many instances            |
+| **SkeletonUtils.clone()** | For animated/skinned models - regular clone breaks bones   |
+| **Enable shadows**        | Traverse & set castShadow/receiveShadow                    |
+| **Normalize scale**       | Consistent sizing across different models                  |
+| **Show progress**         | Better UX for large models                                 |
+| **Use local server**      | Avoid CORS, proper relative paths                          |
 
 ---
 

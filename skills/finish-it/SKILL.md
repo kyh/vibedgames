@@ -63,8 +63,9 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
    placeholders before any item-level polish.
 6. **One juice pass, one tuning pass, timeboxed.** The second polish pass is
    the polish death-loop.
-7. **Ship** (`vg deploy`), cold-load the live URL, play one full session on
-   the deployed build, fix only blockers.
+7. **Ship**: run `game-review` against the finish line, then `vg deploy`,
+   cold-load the live URL, play one full session on the deployed build, fix
+   only blockers.
 8. **Debrief**: share the link, log deferred ideas, at most one v1.1 scoped
    to ≤5 checklist items. Ship-then-iterate beats a delayed "complete" v1 —
    deploys are cheap here.
@@ -96,5 +97,5 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
 - [ ] (Multiplayer) host-leave/rejoin tested; solo player not soft-locked
 
 Related skills: `game-playbook` (the build order that avoids stalling),
-`deploy` (the finish line), `design-lenses` (is the core loop enough),
+`game-review` (release gate), `deploy` (the finish line), `design-lenses` (is the core loop enough),
 `ask-me` (scope the next game properly before starting).

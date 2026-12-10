@@ -9,10 +9,10 @@ vg playtest run --game my-game --goal "Reach the flag on the right; pits kill, j
 
 ## How It Works
 
-The playtester is the two-layer loop the community Jev game bots use (TerraBlind's boss combat, JevPilot's autopilot), and it runs **inside the game's page**: `vg playtest run` boots the game, injects a small agent, and waits. Nothing crosses to the CLI per decision.
+The playtester runs **inside the game's page** as a two-layer loop: `vg playtest run` boots the game, injects a small agent, and waits. Nothing crosses to the CLI per decision.
 
 1. **Perception is code.** Several times a second the agent reads `window.__GAME_DIAGNOSTICS__` — the same contract the bot uses — and adds what the last inputs achieved: displacement, score delta, a short position trail, how many ticks in a row the player has been stuck.
-2. **Decision is the model.** That state goes straight from the page to `POST /api/playtest/decide` on the vibedgames API, carrying a short-lived token the CLI minted for this run (`playtest.session`). The server holds the provider key and forwards one System One request to Jev, TypeSafe's decision-only model: typed questions in, calibrated probabilities out, no text. One call answers everything — a `choice` for which movement to hold, a yes/no (`noul`) per action, and a `score` for how close the player is to the goal (the model's own read, 0–1, reported as `progress`).
+2. **Decision is the model.** That state goes straight from the page to `POST /api/playtest/decide` on the vibedgames API, carrying a short-lived token the CLI minted for this run (`playtest.session`). The server holds the provider key and forwards one request to the decision model (`--model`, default `jev-latest`): typed questions in, calibrated probabilities out, no text. One call answers everything — a `choice` for which movement to hold, a yes/no (`noul`) per action, and a `score` for how close the player is to the goal (the model's own read, 0–1, reported as `progress`).
 3. **Execution is code, at two speeds.** The answer becomes properly-formed held keys and pointer events, dispatched in the page (never agent-browser's `keydown`, which Phaser ignores). If the chosen move carries a `reflex` in `__GAME_PLAYTEST__`, that function runs **every frame** while the move is the model's intent, and its inputs are what is held — the model sets intent a few times a second, the reflex turns it into input at 60 fps. That is what makes a fast game playable: nothing waits on a round trip.
 
 **The decision is the hold.** There is no fixed tick. The previous inputs stay down while the model answers, so the game runs continuously and the agent decides as fast as answers arrive — the model's own latency plus one hop to the API, typically 3–6 times a second. `--tick-ms` is a floor, not a period: the default (150 ms) only stops a very fast answer from playing at a jittery superhuman rate; raise it for a slower player. The report's `decisionsPerSecond` and `model.meanDecisionMs` say what a run actually did.
@@ -121,7 +121,7 @@ The same JSON works as a `--controls` file for a game you don't own or can't edi
 
 ## What Worked Across Twelve Games
 
-Every example game in the repo is wired for `vg playtest run` — `games/*/src/playtest*.ts` are the worked examples. The same lessons came up in almost all of them:
+Every example game in the repo publishes `__GAME_PLAYTEST__` (grep `publishPlaytest` under `games/*/src`) — those are the worked examples. The same lessons came up in almost all of them:
 
 **The model picks intent; a reflex does the hands.** Ten of twelve games ended up with _every_ move a reflex: `fight` / `kite` / `heal` (battle-arena), `eat_pellets` / `flee` (pacman), `till` / `plant` / `water` (farm), `thread_gap` / `grab_coin` (flappy-dragons). Anything that needs facing, timing, pathing or an edge-triggered key does not survive a 200 ms-stale decision. Raw `left` / `right` moves are for games slow enough that a wrong one costs nothing.
 
@@ -184,7 +184,7 @@ Per-call state is capped at 64 KB and 32 questions server-side; a run of 60 deci
 
 ## Metrics and What They Mean
 
-The play metrics are the bot's, measured per decision instead of per scripted step; the thresholds live in `THRESHOLDS` in the CLI's `lib/playtest/run.ts`:
+The play metrics are the bot's, measured per decision instead of per scripted step; it passes at `framesAdvanced` > 100 (or > 10 per second of wall time, whichever is lower), displacement > 5 (or the scheme's `minDisplacement`) and `longestStuckRun` below 5, and warns below 0.3 mean confidence:
 
 - `framesAdvanced`, `maxTickDisplacement`, `longestStuckRun`, `consoleErrors`, `pageErrors` — the same gates as [scripted-playtest.md](scripted-playtest.md), and they fail for the same reasons. `maxTickDisplacement` is held to the scheme's `minDisplacement`. `longestStuckRun` fails at 5, not the bot's 3: the decision after a withdrawal is already in flight when it lands, so walking into one wall costs three stuck ticks by construction. A wedged playtester is one that kept going nowhere _after_ the withdrawals — geometry it can't read its way out of, which usually means the diagnostics don't describe the walls.
 - `scoreAfter > scoreBefore`, `tickOfFirstScore` — an assertion only under `--expect-progress`. A playtester that never scores under a well-written goal is a real finding about discoverability; under the default goal it's a warning.

@@ -46,7 +46,7 @@ Then choose the sequence route:
 - Audio-first: generate or upload audio, then plan visual shot lengths.
 - Lip-sync or talking avatar: `media-workflow` → `references/character-lipsync.md`.
 
-Return a shot table with endpoint, request id, prompt summary, local path, and any continuity issues. Genmedia downloads clips; it does not replace a timeline editor unless the chosen model returns a complete stitched video.
+Return a shot table with endpoint, request id, prompt summary, local path, and any continuity issues. Join the clips in shot order with `vg asset trailer-render --video_urls … --clips '<in/out per shot>'` (`--crossfade_seconds` for dissolves, `--music_url` for a bed); it runs on this machine when ffmpeg is installed, else hosted.
 
 ## Shot planning
 

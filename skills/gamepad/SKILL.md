@@ -1,6 +1,6 @@
 ---
 name: gamepad
-description: "Add touch controls (virtual joystick, d-pad, buttons) and physical gamepad support to a browser game with @vibedgames/gamepad."
+description: "Add touch controls (floating virtual joystick with 4/8-way snapping, action buttons) and physical gamepad support to a browser game with @vibedgames/gamepad."
 ---
 
 # Vibedgames Gamepad
@@ -94,12 +94,12 @@ const throttle = pad.buttonValue("rt"); // analog 0–1 for driving games
 - **Re-render control hints on `gamepadconnected`.** `isPadConnected()` is the cheap standalone check; controller rows belong on an instructions screen only while a pad is plugged in.
 - Injectable `poll` (`() => navigator.getGamepads()`-shaped) for headless tests.
 
-**Verify without a controller.** In a Playwright test, `addInitScript` overrides `navigator.getGamepads` with a stub that exposes `window.__pad.connect()` and `window.__pad.set({ axes, buttons })`; the test then sets a stick deflection or a button, ticks a frame, and asserts the game moved / started. Same stub drives a headless smoke of "pad-start while connecting" and "no phantom edge across scenes". Unit tests skip the browser entirely via the `poll` option.
+**Verify without a controller.** Register an init script with `vg playtest --init-script pad-stub.js open <url>` that overrides `navigator.getGamepads` and exposes `window.__pad.connect()` / `window.__pad.set({ axes, buttons })`, then drive it with `vg playtest eval`: set a stick deflection or a button, wait a frame, and check the game moved / started. Same stub drives a headless smoke of "pad-start while connecting" and "no phantom edge across scenes". Unit tests skip the browser entirely via the `poll` option.
 
 ## Local dev loop
 
 1. Desktop first: keyboard/mouse must still work with the pad attached — the adapter never sees the mouse.
-2. Touch: DevTools device mode, or a Playwright context with `hasTouch: true` and `page.touchscreen.tap()`. Check the stick anchors under the finger, a fixed button sits clear of the home indicator, and a held touch doesn't stick after sliding off-canvas.
+2. Touch: DevTools device mode, or `vg playtest set device "iPhone 15 Pro"` then `vg playtest tap`. Check the stick anchors under the finger, a fixed button sits clear of the home indicator, and a held touch doesn't stick after sliding off-canvas.
 3. Pad: the `getGamepads` stub above, then a real controller on the deployed URL (browser pads only report after a button press).
 4. Phone on the LAN: the only check for `viewport-fit=cover` insets and Safari's compatibility-click leak.
 
@@ -117,7 +117,7 @@ const throttle = pad.buttonValue("rt"); // analog 0–1 for driving games
 - ❌ **Re-implementing the mouse path inside the adapter.** The adapter is touch-only by design. Keep desktop controls in your own code and read the gamepad as the touch source.
 - ❌ **Forgetting to `destroy()` on scene shutdown.** Leaves pointer listeners and the overlay Graphics dangling. Tie it to `SHUTDOWN`.
 - ❌ **Dismissing an overlay on `click`, or without cancelling `touchend`.** The compatibility click leaks into the canvas as a phantom tap. Don't dismiss on `click`; use `pointerup` and cancel `touchend`.
-- ❌ **Assuming the Phaser overlay rides the camera zoom.** `@vibedgames/gamepad` < 0.1.2 drew the pad zoom-transformed (`setScrollFactor(0)` cancels scroll, not zoom — at zoom 0.82 a button sat 65px from its hit circle). 0.1.2+ counters zoom and roll at `PRE_RENDER`, so the pad works on any scene; a parallel un-zoomed HUD scene is still the cleaner home for overlays (Phaser routes input top-down, so it still receives touches).
+- ❌ **Putting your own screen-fixed HUD in a zoomed scene.** The Phaser overlay counters camera zoom and roll itself; for your own screen-fixed HUD, a separate un-zoomed scene is still the cleanest home (input routes top-down, so it still receives touches).
 
 ## Deploy
 

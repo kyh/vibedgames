@@ -11,11 +11,11 @@ description: "Audit 2D game art on disk: validate an asset manifest against PNGs
 
 An asset index (manifest) is the single source of truth for game art — centralized loading by logical name, frame metadata (grid dims, sequences, timing), and validation that disk matches code.
 
-Conventions that worked (Love2D / Rocky Roads; keep your own "what worked" notes at `docs/asset-index-learnings.md`):
+Conventions that worked:
 
 - Prefer a **native** manifest format (Lua table for Love2D) but keep it **JSON-shaped** for export.
 - Categorize by **how the asset is used**, not by size.
-- Pick a **tile size** first for tilesets (this pack: **16×16**), then derive `columns/rows`.
+- Pick a **tile size** first for tilesets, then derive `columns/rows`.
 - Treat sprite sheets as **sparse**: store **non-empty** `{col,row}` frames (alpha-based), don't assume a full grid.
 - Use **stable, sanitized keys**; keep `path` as on-disk truth (case + spaces preserved).
 - Always run a **coverage check** after asset changes.
@@ -111,16 +111,15 @@ Sparse also means **padding cells inside a row**: a non-square pack lays clips o
 
 ## Animation Normalization
 
-When importing AI-generated sprite strips or extracted video frames into game-sized frames, **preserve sequence framing first, normalize second, derive collision/body bounds only after the normalized export exists.**
+When importing frames from pose boards or hand-made strips into game-sized frames, **preserve sequence framing first, normalize second, derive collision/body bounds only after the normalized export exists.**
 
 - Use one **approved in-game frame** as the size reference, one **shared runtime anchor** for placement, one **shared scale** for the whole sequence (don't scale frames independently unless the source is genuinely inconsistent).
 - Pick the shared-scale reference deliberately:
-  - **`median-lower`** for attack/hurt — taller frames shouldn't rescale the character.
-  - **`first-frame`** for crouch-like states — frame `01` matches idle height, later frames stay shorter.
-- For video-frame imports, compute one **union crop** across the full set and crop every frame with that box.
+  - **the median of the lower frames** for attack/hurt — taller frames shouldn't rescale the character.
+  - **the first frame** for crouch-like states — frame `01` matches idle height, later frames stay shorter.
 - Align with a stable rule (**fixed center + fixed bottom**, or your runtime anchor). Don't re-center each frame from its own silhouette unless frames were hand-authored as isolated cells.
 
-Why: per-frame cropping/alignment creates fake drift ("skateboarding"); per-frame scaling shrinks tall poses; many "animation" problems are registration problems from import; keeping every video frame gives repeated cycles, not one usable loop. For video specifically: dense extraction is good for diagnosis, a curated single-cycle export is the actual game asset.
+Why: per-frame cropping/alignment creates fake drift ("skateboarding"); per-frame scaling shrinks tall poses; many "animation" problems are registration problems from import.
 
 If a character looks like it's **floating above its shadow** or stands at different heights by direction, check visible alpha bounds: measure the lowest non-transparent pixel per frame, compare the bottom baseline across directions/states, normalize PNG frames so feet land on a shared baseline (commonly `bottomY = frameHeight - 1`), then tune engine sprite origin / shadow offsets. Don't use the manifest as the first fix for bad foot placement — it describes size/atlas/frame/fps/pivot but can't repair transparent padding inside the PNG. Nearest-neighbor import preserves pixels; if in-betweens still look soft, the softness is in the source frames.
 
@@ -183,7 +182,7 @@ vg asset sizes
 vg asset sizes --root assets/ --json tmp/sizes.json
 ```
 
-Shrinking sheets for shipping: pixel art goes to **lossless** WebP (`cwebp -lossless -z 9`, or `sharp().webp({ lossless: true })`). Lossy WebP makes flat-colour sheets 51–85% _bigger_ than the PNG and blurs the pixel grid; lossless is the only mode that wins on both.
+Shrinking sheets for shipping: pixel art goes to **lossless** WebP (`sharp().webp({ lossless: true })` in the build). Lossy WebP makes flat-colour sheets 51–85% _bigger_ than the PNG and blurs the pixel grid; lossless is the only mode that wins on both.
 
 ### Tileset/Tilemap Exports and Editor (`vg asset tilemap-editor`)
 

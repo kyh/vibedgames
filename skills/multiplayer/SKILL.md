@@ -32,7 +32,7 @@ export const PARTY_HOST = "https://party.vibedgames.com";
 2. **Player state** — per-player, owned by that player (position, health, intent flags).
 3. **Events** — fire-and-forget messages, broadcast to everyone (explosions, kills, pings).
 
-The **host** (first player) runs authoritative game logic: it is this platform's **authoritative server**, a player's page rather than a server process. If the host leaves, the next-joined player is reassigned as host.
+The **host** (first player) runs authoritative game logic: it is this platform's **authoritative server**, a player's page rather than a server process. If the host leaves, the server promotes another connected player (not by join order); never assume who.
 
 The SDK also ships the netcode pieces every real-time game needs. Use them rather than hand-rolling a throttle or a lerp:
 

@@ -1,6 +1,6 @@
 # Algorithm Walkthrough
 
-The snapper recovers the true pixel grid from an upscaled/AI-faked pixel-art image in five stages. This file documents the pipeline at the level needed to debug bad outputs or extend the script. Algorithm and defaults are by Hugo Duprez (MIT — see `credits.md`).
+The snapper recovers the true pixel grid from an upscaled/AI-faked pixel-art image in five stages. This file documents the pipeline at the level needed to debug bad outputs. Algorithm and defaults are by Hugo Duprez (MIT — see `credits.md`).
 
 ## Pipeline at a Glance
 
@@ -107,7 +107,7 @@ The output image is `(len(col_cuts) - 1) × (len(row_cuts) - 1)`. That's why you
 | Output dimensions oddly small (e.g. 5×5 from a 1024² source) | Quantization collapsed too many colors → very few peaks → step estimate is huge           | Increase `k_colors` (try 256 or 512)                                                                        |
 | Output dimensions oddly large (close to source size)         | k-means kept noise → many peaks → step estimate is tiny                                   | Decrease `k_colors` (try 16 or 32)                                                                          |
 | One axis is squashed vs the other                            | x and y step estimates disagreed by > `max_step_ratio`; smaller pitch was applied to both | The source may have non-uniform scaling; pre-resize one axis before snapping                                |
-| 1-pixel-thick "ghost" rows or columns in output              | Walker snapped a cut into anti-aliasing                                                   | Tighten `peak_threshold_multiplier` (in `Config`)                                                           |
+| 1-pixel-thick "ghost" rows or columns in output              | Walker snapped a cut into anti-aliasing                                                   | Try a different `--seed` or `--k-colors`; the threshold is not exposed                                      |
 | Colors look wrong                                            | k-means assigned mixed pixels to the wrong cluster                                        | Try a different `seed`; vary `k_colors`                                                                     |
 
 ## Mental Model

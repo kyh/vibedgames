@@ -25,12 +25,9 @@
       "Bash(pnpm dev:*)"
     ],
     "deny": [
-      "Bash(wrangler deploy:*)",
-      "Bash(pnpm exec wrangler deploy:*)",
-      "Bash(pnpm * exec wrangler deploy:*)",
-      "Bash(cf deploy:*)",
-      "Bash(pnpm exec cf deploy:*)",
-      "Bash(pnpm * exec cf deploy:*)",
+      "Bash(*wrangler deploy*)",
+      "Bash(*cf deploy*)",
+      "Bash(*run deploy*)",
       "Bash(pnpm -C packages/db exec drizzle-kit push:*)",
       "Bash(*push-remote*)",
       "Bash(*push:remote*)",

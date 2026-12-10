@@ -31,7 +31,7 @@ default so silence means go:
 - **Format.** Default 1920×1080, 60 fps, 16:9; vertical 1080×1920 for
   shorts. 30 fps for App Store previews.
 - **Music.** Their track wins. Otherwise offer two or three candidates
-  (the game's own score, or generated with `elevenlabs/music/v2.5`) as short
+  (the game's own score, or generated with `vg generate music`) as short
   excerpts with a default. Never "what music do you want?".
 - **Spend.** Generation is billed to their vibedgames credit. State what will
   be generated (music, VO, any video) and the likely cost from

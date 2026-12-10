@@ -20,7 +20,7 @@ Ship one or more release channels. Each channel has its own version, change path
 | `claude`      | Claude directory connector listing (manual form)           | none: `/mcp` deploys with every push       | `apps/web/src/lib/mcp*.ts`, `skills` | `claude-connector@<date>`  |
 | `registry`    | MCP Registry entry (`mcp-publisher publish`)               | `server.json` `version`                    | `server.json`                        | `mcp-registry@`            |
 
-Aliases: `npm` = cli + multiplayer + gamepad + playtest; `directories` = openai + claude; `all` = every target; `both` = cli + multiplayer (legacy).
+Aliases: `npm` = cli + multiplayer + gamepad + playtest; `directories` = openai + claude; `all` = every target.
 
 - Current branch: !`git rev-parse --abbrev-ref HEAD`
 - Working tree: !`git status --short`
@@ -48,12 +48,7 @@ Run in parallel:
 - `npm whoami` — must be `kaiyuhsu`. If not, stop and tell the user to `npm login`.
 - `git status --porcelain` — if dirty in unrelated files, surface and ask whether to proceed.
 - `npm view <pkg> version` for each candidate (`vibedgames`, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`) — current published.
-- For each candidate package, find its last release tag and check for changes:
-  ```
-  LAST=$(git tag --list '<tag-prefix>*' --sort=-v:refname | head -1)
-  git log --oneline ${LAST:+$LAST..}HEAD -- <pkg-path>
-  ```
-  If the log is empty and `--force` was not passed, **drop that package from the release set** with a note. Release whatever remains — a single changed package (e.g. only `@vibedgames/gamepad`) still ships. Stop only if _every_ candidate drops (nothing to release).
+- The release set is what "Choosing what ships" picked: a single changed package (e.g. only `@vibedgames/gamepad`) still ships. Stop only if _every_ candidate dropped (nothing to release).
 
 ### 2. Bump
 
@@ -78,7 +73,7 @@ Keep bullets terse — sacrifice grammar for concision. Drop noise like "fix typ
 
 - `pnpm install` from repo root — defensive; deps may be unlinked after a pull.
 - For each target, force a clean build:
-  - `rm -rf <pkg-path>/dist <pkg-path>/.cache` (both — see tsBuildInfoFile note above)
+  - `rm -rf <pkg-path>/dist <pkg-path>/.cache` (both: `tsBuildInfoFile` lives in `.cache/`, and a stale one makes `tsc` skip emitting into an empty `dist/`)
   - `pnpm --filter <pkg-name> build`
 - Verify `dist/` exists and is non-empty.
 
@@ -123,7 +118,7 @@ If on `main`, this triggers the GitHub Actions deploy — fine, since releases a
 
 ### npm rules
 
-- Never run `cf deploy` here. This skill is npm-only. Worker deploys go through Cloudflare Workers Builds on push to main (which this skill _will_ trigger by pushing — that's fine for a release).
+- Never run `cf deploy` here. Worker deploys go through Cloudflare Workers Builds on push to main (which this skill _will_ trigger by pushing — that's fine for a release).
 - Never `--force` push or amend prior release commits. If a publish half-succeeds (e.g. one of several packages), commit + tag + push what shipped, then handle the others separately.
 - If `npm publish` fails with `EPUBLISHCONFLICT` (version already on registry), bump again rather than try to overwrite.
 - Tags must be created **after** successful publish + verify, never before. A tag without a matching registry version is worse than no tag.
