@@ -4,7 +4,7 @@ import { afterEach, test } from "node:test";
 import { CLI_OAUTH_CLIENT_ID } from "@repo/contract/cli";
 
 import { getConfig, saveConfig } from "../config.ts";
-import { getAccessToken, needsRefresh } from "../oauth.ts";
+import { getAccessToken, needsRefresh, revokeLogin } from "../oauth.ts";
 import { makeCleanups, makeTestServer, makeTmpDir, stubEnv } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
@@ -97,4 +97,32 @@ test("VG_TOKEN wins over a saved login", async () => {
   stubEnv(cleanups, { VG_TOKEN: "vg_key", XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-") });
   saveConfig({ baseUrl: "https://vibedgames.com", token: "saved" });
   assert.equal(await getAccessToken(), "vg_key");
+});
+
+test("revokeLogin ends the refresh token, and says when the server didn't", async () => {
+  const seen: URLSearchParams[] = [];
+  let status = 200;
+
+  const port = await makeTestServer(cleanups, async (req, res) => {
+    const form = await readForm(req).catch(() => null);
+
+    if (form) {
+      seen.push(form);
+    }
+
+    res.statusCode = status;
+    res.setHeader("content-type", "application/json");
+    res.end("null");
+  });
+
+  const login = { baseUrl: `http://127.0.0.1:${port}`, refreshToken: "r", token: "t" };
+
+  assert.equal(await revokeLogin(login), true);
+  assert.equal(seen[0]?.get("token"), "r");
+  assert.equal(seen[0]?.get("token_type_hint"), "refresh_token");
+  assert.equal(seen[0]?.get("client_id"), CLI_OAUTH_CLIENT_ID);
+
+  status = 500;
+  assert.equal(await revokeLogin(login), false);
+  assert.equal(await revokeLogin({ ...login, baseUrl: "http://127.0.0.1:1" }), false);
 });
