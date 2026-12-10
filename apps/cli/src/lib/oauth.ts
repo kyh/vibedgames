@@ -192,15 +192,24 @@ export const getAccessToken = async () => {
   }
 };
 
-/** Best-effort revocation of a saved login's refresh token, for `vg logout`. */
+/**
+ * Revokes a saved login's refresh token, for `vg logout`. False when the
+ * server didn't answer or refused, so the login may still work there.
+ */
 export const revokeLogin = async (config: Config) => {
   if (config.refreshToken === undefined || config.refreshToken === "") {
-    return;
+    return true;
   }
 
-  await postForm(authUrl(config.baseUrl, "/oauth2/revoke"), {
-    client_id: CLI_OAUTH_CLIENT_ID,
-    token: config.refreshToken,
-    token_type_hint: "refresh_token",
-  }).catch(() => null);
+  return await fetch(authUrl(config.baseUrl, "/oauth2/revoke"), {
+    body: new URLSearchParams({
+      client_id: CLI_OAUTH_CLIENT_ID,
+      token: config.refreshToken,
+      token_type_hint: "refresh_token",
+    }),
+    headers: { accept: "application/json" },
+    method: "POST",
+  })
+    .then((res) => res.ok)
+    .catch(() => false);
 };

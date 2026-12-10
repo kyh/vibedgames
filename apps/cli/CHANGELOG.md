@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `vg logout` warns when vibedgames didn't end the login, so only this computer forgot it
 - `vg playtest` needs agent-browser 0.45.0 or newer and upgrades an older install on first run
 
 ## 0.10.4 — 2026-12-02
