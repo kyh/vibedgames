@@ -31,7 +31,7 @@ const parseSize = (text = "256x256") => {
 export const run = (argv: readonly string[]) => {
   main(() => {
     const args = parseArgs([...argv], {
-      booleans: ["no-upscale"],
+      booleans: ["no-upscale", "pixel-art"],
       values: ["canvas", "char-fill", "glob", "input-dir", "out-dir", "pad", "target-height"],
     });
 
@@ -67,6 +67,7 @@ export const run = (argv: readonly string[]) => {
       charFill,
       glob: getString(args, "glob") ?? "frame-*.png",
       pad,
+      pixelArt: getFlag(args, "pixel-art"),
       targetHeight,
     });
 

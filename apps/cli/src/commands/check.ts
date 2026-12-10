@@ -10,11 +10,13 @@ import { chooseWhere, parseWhere, takeFlag } from "../lib/where.ts";
 
 /**
  * Every `vg check` tool: headless checks a skill runs against a build. The
- * canvas and net checks drive the game project's own Playwright.
+ * canvas and net checks drive the game project's own Playwright; canvas falls
+ * back to vibedgames' servers without it.
  */
 export const CHECK_TOOLS = {
   canvas: {
-    description: "Fail on a blank canvas or uncaught page error (needs playwright in the project).",
+    description:
+      "Fail on a blank canvas or uncaught page error. Runs with the project's Playwright when present, else on vibedgames' servers against the build.",
     load: rawTool(async () => await import("../checks/canvas.ts")),
   },
   net: {

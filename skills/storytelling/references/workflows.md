@@ -20,8 +20,9 @@ Use when the model supports only one shot at a time.
 2. Generate or upload a reference frame for each shot.
 3. Run each shot with unique download templates.
 4. Record endpoint, request id, prompt, local output path, and defects.
-5. Return clips in timeline order. Do not claim they are stitched unless they
-   are actually stitched by the model or another tool.
+5. Join the clips in shot order with `vg asset trailer-render --video_urls …
+   --clips '<in/out per shot>'` (`--crossfade_seconds` for dissolves,
+   `--music_url` for a bed).
 
 ## First-frame to last-frame
 
@@ -49,8 +50,8 @@ Use when the model supports only one shot at a time.
 
 ## Audio narrative
 
-1. Search for narration, music, or sound generation models with `vg generate
-   models`.
+1. Generate narration, music or sound with `vg generate speech|music|sound`
+   (defaults in `model-catalog`); search only for a role those don't cover.
 2. Inspect schema and run audio jobs with `--download`.
 3. Use transcript or beat timing to set shot durations.
 4. Return audio path and visual clip paths separately unless a model produces

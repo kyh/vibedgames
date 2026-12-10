@@ -1,41 +1,45 @@
-# Prompting GPT Image 2
+# Prompting GPT Image 2.x
 
-OpenAI's image model. Excels at detailed images with fine typography. Three modes: text-to-image, edit, and multi-image compositing.
+OpenAI's image models. Excel at detailed images with fine typography. Three modes: text-to-image, edit, and multi-image compositing. One guide covers GPT Image 2.6, 2.5 and 2: OpenAI publishes a single prompting guide for them, and the endpoints share their core parameters, so a prompt written for one runs on the others unchanged. 2.6 adds the controls in "GPT Image 2.6 additions" below.
 
 Endpoints:
 
-- `openai/gpt-image-2`: generate from prompt
-- `openai/gpt-image-2/edit`: edit one image (or composite up to 16)
+- `openai/gpt-image-2.5/flare/text-to-image` and `/flare/edit`: the default (`vg generate image`), faster than GPT Image 2 at comparable or better quality
+- `openai/gpt-image-2.5/sunburst/text-to-image` and `/sunburst/edit`: finest detail and the tightest scoped edits, slower
+- `openai/gpt-image-2.6/flare/text-to-image`, `/flare/edit`, `/sunburst/text-to-image` and `/sunburst/edit`: the newest, not the default yet. Same quality levels, size limits and per-token rates as 2.5; OpenAI says it generates 50% faster. Switch after a side-by-side on game prompts (sprites with transparent background, UI text, edits)
+- `openai/gpt-image-2` and `openai/gpt-image-2/edit`: the previous generation
+
+Edit endpoints take one image to edit or up to 16 to composite.
 
 ## Key strengths
 
-- Superior text rendering and typography (significantly better than 1.5)
+- Text rendering and typography
 - UI / interface design with proper hierarchy
-- Detail preservation in photoreal and editorial photography
 - Reliable object placement and geometric accuracy in edits
 - Up to 16 reference images for compositing tasks
+- On 2.5: edits that hold over several rounds, and a style that holds across a run of generations
 
 ## Prompt structure: five-section template
 
-GPT Image 2 responds to organized, structured input:
+GPT Image responds to organized, structured input:
 
 ```text
 Scene: [environment, lighting, time of day]
 Subject: [main focus, who/what]
 Important details: [materials, texture, lighting, camera angle, mood]
-Use case: [editorial photo, product mockup, UI screen, etc.]
+Use case: [key art, item icon, HUD/UI plate, character sheet, etc.]
 Constraints: [no watermark, preserve face, no logos, etc.]
 ```
 
-The fifth slot is where most mediocre prompts fail silently. Describe the idea without bounding it and the model gets inventive in directions you will regret.
+The fifth slot is where most mediocre prompts fail silently. Describe the idea without bounding it and the model gets inventive in directions you will regret. Keep exclusions to what would ruin the image: every "no X" removes something from the picture.
 
 ## Anti-slop rules
 
 **1. Visual facts beat vague praise.** Replace "stunning, incredible, masterpiece" with "overcast daylight, brushed aluminum, soft bounce light, 50mm feel."
 
-**2. Style tags need visual targets.** Instead of "minimalist brutalist editorial," specify "cream background, heavy black sans serif, asymmetrical type block, generous negative space."
+**2. Style tags need visual targets.** Instead of "minimalist brutalist title card," specify "cream background, heavy black sans serif, asymmetrical type block, generous negative space."
 
-**3. Say the real thing.** Use explicit language. "transit kiosk", "boarding pass", "preserve the face", rather than mood language.
+**3. Say the real thing.** Use explicit language. "inventory slot", "health bar", "preserve the face", rather than mood language.
 
 **4. In edits, separate change from preserve.** Structure edits with clear "change only X" and "keep everything else the same" sections.
 
@@ -47,17 +51,17 @@ The fifth slot is where most mediocre prompts fail silently. Describe the idea w
 
 ### Mode 1: Generate from scratch
 
-Endpoint: `openai/gpt-image-2`
+Endpoint: `openai/gpt-image-2.5/flare/text-to-image` (`vg generate image`)
 
-Use cases: editorial photos, posters, product scenes, UI screenshots, illustrations.
+Use cases: key art, splash screens, item icons, HUD/UI plates, illustrations.
 
 Apply the five-section template above.
 
 ### Mode 2: Edit one image
 
-Endpoint: `openai/gpt-image-2/edit`
+Endpoint: `openai/gpt-image-2.5/flare/edit` (`vg generate image --image_urls …`)
 
-Use cases: object replacement, clothing changes, background removal, relighting, weather swaps.
+Use cases: object replacement, outfit swaps, background removal, relighting, weather swaps.
 
 ```text
 Change: [exactly what should change]
@@ -70,20 +74,20 @@ Constraints: [no extra objects, no watermark]
 Label each input by role and reference the labels in the instruction:
 
 ```text
-Image 1: base scene to preserve.
-Image 2: jacket reference.
-Instruction: Dress the person from Image 1 using the jacket from Image 2.
-Preserve the face, body shape, pose, background, lighting from Image 1.
+Image 1: approved character sheet to preserve.
+Image 2: cloak reference.
+Instruction: Dress the character from Image 1 in the cloak from Image 2.
+Preserve the face, proportions, pose, palette and line style from Image 1.
 ```
 
 Up to 16 input images supported; always assign a role to each.
 
 ## Text-in-image patterns
 
-GPT Image 2 is the strongest endpoint for accurate readable text inside generated images. To get clean typography:
+GPT Image is the strongest family for accurate readable text inside generated images. To get clean typography:
 
-- Wrap exact text in quotes: `the sign reads "GRAND OPENING"`
-- Or use ALL CAPS for the literal: `text on the cup: HELLO WORLD`
+- Wrap exact text in quotes: `the banner reads "LEVEL 3"`
+- Or use ALL CAPS for the literal: `text on the shop sign: POTIONS`
 - Specify font: `bold serif, condensed sans, hand-lettered`
 - Specify placement: `centered upper third`, `bottom-left corner`
 - Add `no extra words`, `no duplicate text`
@@ -91,9 +95,7 @@ GPT Image 2 is the strongest endpoint for accurate readable text inside generate
 
 ## Pattern examples
 
-**Photoreal:** describe the photograph with lens choice, surface wear, ordinary background detail, believable imperfection. Include named light sources and specific materials.
-
-**Product:** material accuracy, lighting consistency, label fidelity, clean use case. Example: "museum archive photograph...under soft overhead museum light...neutral beige backdrop."
+**Item icon:** one object, three-quarter view, centred with margin, flat or simple backdrop, a silhouette that reads at 64 px, no text. Name the material and the one light source.
 
 **UI / Screenshots:** screen type, hierarchy, exact copy, state, layout logic, typography behavior. Include "clean survival HUD along the bottom, believable UI spacing."
 
@@ -101,7 +103,7 @@ GPT Image 2 is the strongest endpoint for accurate readable text inside generate
 
 1. What changes.
 2. What stays.
-3. Physical realism (lighting match, contact shadow, perspective consistency).
+3. Physical consistency (lighting match, contact shadow, perspective).
 
 **Style transfer:** name the parts. "Chunky pixel forms, limited arcade palette, bright glow accents, clean silhouette edges, playful 1980s poster energy."
 
@@ -112,51 +114,59 @@ GPT Image 2 is the strongest endpoint for accurate readable text inside generate
 **Weak:**
 
 ```text
-A stunning ultra-detailed cinematic masterpiece of a woman in a museum,
-beautiful, photoreal, 8K, award-winning.
+A stunning ultra-detailed cinematic masterpiece of a knight in a castle,
+beautiful, epic, 8K, award-winning.
 ```
 
 **Strong:**
 
 ```text
-Scene: museum gallery, late afternoon, soft overhead spotlights.
-Subject: a woman in her 30s in a charcoal wool coat standing three meters from
-a marble bust, looking sideways at the artwork.
-Important details: 50mm lens feel, shallow depth of field, neutral cream walls,
-warm tungsten accent on the bust, cool ambient on her face.
-Use case: editorial magazine photo.
-Constraints: no watermark, no logos, no heavy retouching, single subject in
-focus.
+Scene: ruined throne hall, late afternoon, shafts of light through broken
+windows.
+Subject: a lone knight in dented steel plate standing three meters from an
+empty throne, helmet under one arm, looking sideways at it.
+Important details: painterly key-art style, camera at chest height, cool stone
+walls, warm light on the throne, cool ambient on the knight's face, clear
+silhouette.
+Use case: title-screen key art, empty top third for the logo.
+Constraints: no text, no watermark, single subject in focus.
 ```
 
 ## Common parameters
 
-Run `vg generate schema openai/gpt-image-2 --json` for authoritative list. Typical:
+Run `vg generate schema openai/gpt-image-2.5/flare/text-to-image --json` for the authoritative list. Typical:
 
 - `prompt`: the structured prompt above
-- `image_size`: `landscape_4_3`, `square`, `portrait_3_4`, custom dimensions
-- `quality`: `high` for production; lower tiers for drafts
+- `image_size`: `landscape_4_3` (the default), `square`, `portrait_3_4`, or custom width and height (multiples of 16, long edge up to 3840 px)
+- `quality`: `low`, `medium`, `high` (the default) or `auto`; 2.5 and 2.6 add `xhigh` and `max` above `high`. `high` for finals, lower tiers for drafts
 - `num_images`: quantity per request
 - `output_format`: `png`, `jpeg`, `webp`
-- `input_fidelity`: for edits, `high` enforces strict preservation
 - `image_urls`: array for edit / compositing modes
-- `mask_image_url`: optional mask for edit mode
-- `background`: `transparent` does not work — output comes back alpha≈254
-  with a painted glow. Generate on flat black (energy art, drawn additive) or
-  flat `#00FF00` (`#FF00FF` for green subjects) and key locally; lanes in
-  `pixel-art` Recipe 5.
+- `mask_url`: optional mask for edit mode
+- `background`: `transparent` cuts solid sprites and props cleanly but fails
+  on glowing/additive art (alpha≈254 with a painted glow). Generate those on
+  flat black (energy art, drawn additive) or flat `#00FF00` (`#FF00FF` for
+  green subjects) and key locally; lanes in `pixel-art` Recipe 5.
+
+## GPT Image 2.6 additions
+
+Fields only the 2.6 endpoints take (pass them with `--options '<json>'` on `vg generate image`, or as flags on `vg generate run`):
+
+- `reasoning_effort`: `low`, `medium` or `high` (the default). It sets how much the model plans before rendering, separately from `quality`. OpenAI: lower suits focused edits (swap a background, change a sign); higher helps dense text and complex layouts but adds latency and can introduce unwanted changes. It costs nothing extra.
+- `markup_image_url` (edit): a transparent PNG holding only annotations (a circle, an arrow) drawn over the first input image, the same size as it. Circle what should change and say the change in the prompt. It can't be combined with `mask_url`; other input images stay references.
+- `output_format: gif`: an animated loop, with `frame_count` 2-16 (9 by default) and `frame_duration_ms` 20-2000 (200 by default); `image_size` applies to each frame. OpenAI's loop advice: give the subject a starting pose to return to, and say whether the camera moves. This is for previews and UI flourishes: in-game character animation comes from `animated-spritesheets`.
+- `output_format: svg` (text-to-image only, `num_images` 1): a vector image built from a generated reference image, for icons and logos. `quality` sets the reference; `svg_model` picks the model that turns it into paths.
 
 ## Quick code example
 
 ```bash
-vg generate run openai/gpt-image-2 \
+vg generate image \
  --prompt "<five-section structured prompt>" \
  --image_size landscape_4_3 \
  --quality high \
  --num_images 1 \
- --output_format png \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
 
-For edits, swap to `openai/gpt-image-2/edit` and pass `image_urls` (array) plus optional `mask_image_url`.
+For edits, add `--image_urls` (one image, or up to 16 to composite) and, for a mask, `--options '{"mask_url": "<url>"}'`. Another variant runs with `vg generate run <endpoint_id>` and the same fields.

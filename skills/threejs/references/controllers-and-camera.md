@@ -54,7 +54,7 @@ function updateController(dt) {
   // face movement direction (smoothed)
   if (_move.lengthSq() > 0.0001) {
     const targetYaw = Math.atan2(_move.x, _move.z);
-    player.rotation.y = dampAngle(player.rotation.y, targetYaw, 0.001, dt);
+    player.rotation.y = dampAngle(player.rotation.y, targetYaw, 0.14, dt);
   }
 }
 ```
@@ -108,16 +108,15 @@ const camOffset = new THREE.Vector3(0, 4, 8); // behind & above
 const _targetPos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
 
-// smoothing = fraction of distance REMAINING after 1s. 0.001 ≈ snappy, 0.2 ≈ floaty.
-function updateCamera(dt, smoothing = 0.0015) {
+// lag (seconds, smoothingAlpha from modules/math.ts): 0.14 ≈ snappy, 0.6 ≈ floaty.
+function updateCamera(dt, lag = 0.15) {
   // desired position = player position + offset rotated by player yaw
   _targetPos
     .copy(camOffset)
     .applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y)
     .add(player.position);
 
-  const t = 1 - Math.pow(smoothing, dt); // frame-rate independent
-  camera.position.lerp(_targetPos, t);
+  camera.position.lerp(_targetPos, smoothingAlpha(lag, dt)); // frame-rate independent
 
   // look slightly ahead/up so the player isn't centered on their own feet
   _lookAt.copy(player.position).add(new THREE.Vector3(0, 1.2, 0));
@@ -216,18 +215,18 @@ Tie every number to world geometry — a slider that feels right in isolation is
 Frame-rate-independent angle damping. `player.rotation.y` accumulates without bound, so take the _shortest_ signed turn to the target — `atan2(sin, cos)` always returns it in `(-π, π]` regardless of how large either angle has grown:
 
 ```javascript
-function dampAngle(current, target, smoothing, dt) {
+function dampAngle(current, target, lag, dt) {
   const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
-  return current + diff * (1 - Math.pow(smoothing, dt));
+  return current + diff * smoothingAlpha(lag, dt); // modules/math.ts
 }
 ```
 
 ## Tuning starting points
 
-| Feel               | SPEED | GRAVITY | JUMP_V | cam smoothing |
-| ------------------ | ----- | ------- | ------ | ------------- |
-| Snappy arcade      | 8–10  | −30     | 11     | 0.0005        |
-| Grounded/realistic | 4–6   | −20     | 8      | 0.005         |
-| Floaty/space       | 3–5   | −8      | 6      | 0.05          |
+| Feel               | SPEED | GRAVITY | JUMP_V | cam lag (s) |
+| ------------------ | ----- | ------- | ------ | ----------- |
+| Snappy arcade      | 8–10  | −30     | 11     | 0.13        |
+| Grounded/realistic | 4–6   | −20     | 8      | 0.19        |
+| Floaty/space       | 3–5   | −8      | 6      | 0.33        |
 
 These are starting points — open them in `lil-gui` and feel them. See `game-feel` for coyote time, jump buffering, and input forgiveness windows.

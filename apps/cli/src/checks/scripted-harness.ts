@@ -263,14 +263,13 @@ const keyInits = (codes: string[]) => {
 
 /**
  * In-page source pressing or releasing a set of keys — all of them in one
- * statement, since simultaneous keys should land together.
+ * statement, so simultaneous keys land in the same frame.
  *
- * NOT `vg playtest keydown/keyup`: as of agent-browser 0.34 those dispatch an
- * event with an empty `code` and `keyCode: 0`, which engines that match on
- * keyCode (Phaser among them) silently ignore. `press` populates the event
- * correctly but is a discrete tap, so it can't express a hold. Dispatching the
- * event ourselves is the only way to hold a properly-formed key. The tradeoff
- * is `isTrusted: false`, which matters only for games that check it.
+ * Dispatched in-page rather than through `vg playtest keydown/keyup`, which
+ * send one key per call (each a separate process round trip), so a chord like
+ * KeyD+Space could straddle frames. On agent-browser 0.45 those commands do
+ * form the event correctly (`code: "KeyD"`, `keyCode: 68`). The tradeoff is
+ * `isTrusted: false`, which matters only for games that check it.
  */
 export const keyParts = (type: "keydown" | "keyup", codes: string[]) => {
   if (codes.length === 0) {
@@ -459,7 +458,7 @@ const payload = (args: string[], key: string) => {
  * Evaluate in the page and return its result. agent-browser wraps every JSON
  * response as `{ success, data, error }`, with the command's payload under
  * `data` — `data.result` for `eval`, `data.messages` for `console`. Verified
- * against agent-browser 0.34.
+ * against agent-browser 0.45.
  *
  * A shape this doesn't recognize is a harness failure, not something to guess
  * around: silently returning the envelope would hand callers `undefined` for

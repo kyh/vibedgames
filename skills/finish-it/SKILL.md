@@ -19,10 +19,9 @@ states, audio plumbing, deploy are the game too.
   condition.** Everything else is stretch.
 - **One-sentence pitch before code.** Features not in the sentence need
   explicit justification.
-- **Budget 50/50**: half for the playable loop, half for the unfun tail. If
-  the loop fills the budget, the scope is wrong.
-- **Prototype-first split** (jam culture): playable ugly loop in the first
-  ~5% of the time; the rest is feel, art, sound, content.
+- **Budget**: playable ugly loop in the first ~5% of the time; budget at
+  least half of the total for the unfun tail (menus, death states, audio,
+  deploy). If the loop eats into that half, the scope is wrong.
 - **Use the engine at hand** (Spelunky shipped in Game Maker), reuse and
   generate assets without shame.
 - **Tiny finished games grow up**: Celeste began as a 4-day PICO-8 jam game.
@@ -63,8 +62,9 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
    placeholders before any item-level polish.
 6. **One juice pass, one tuning pass, timeboxed.** The second polish pass is
    the polish death-loop.
-7. **Ship** (`vg deploy`), cold-load the live URL, play one full session on
-   the deployed build, fix only blockers.
+7. **Ship**: run `game-review` against the finish line, then `vg deploy`,
+   cold-load the live URL, play one full session on the deployed build, fix
+   only blockers.
 8. **Debrief**: share the link, log deferred ideas, at most one v1.1 scoped
    to ≤5 checklist items. Ship-then-iterate beats a delayed "complete" v1 —
    deploys are cheap here.
@@ -96,5 +96,5 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
 - [ ] (Multiplayer) host-leave/rejoin tested; solo player not soft-locked
 
 Related skills: `game-playbook` (the build order that avoids stalling),
-`deploy` (the finish line), `design-lenses` (is the core loop enough),
+`game-review` (release gate), `deploy` (the finish line), `design-lenses` (is the core loop enough),
 `ask-me` (scope the next game properly before starting).

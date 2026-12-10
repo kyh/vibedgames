@@ -191,7 +191,12 @@ export const processSheet: (options: ProcessSheetOptions) => ProcessSheetResult 
     pixelSnapFrames(dKeyed, snapKColors);
   }
 
-  normalizeCanvas(dKeyed, dRuntime, { canvas: RUNTIME_CANVAS, charFill, glob: "frame-*.png" });
+  normalizeCanvas(dKeyed, dRuntime, {
+    canvas: RUNTIME_CANVAS,
+    charFill,
+    glob: "frame-*.png",
+    pixelArt: pixelSnap,
+  });
 
   const spritesheet = path.join(outDir, "spritesheet.png");
   const manifest = path.join(outDir, "spritesheet.json");

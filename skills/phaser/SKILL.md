@@ -54,12 +54,11 @@ Read these before working on the relevant feature:
 For a fresh project (Vite + TypeScript + plain Phaser, no React unless the UI demands it):
 
 ```sh
-npm create vite@latest my-game -- --template vanilla-ts
-cd my-game
-npm install phaser@^4
+vg new my-game        # Phaser 4 + Vite + TS, ready for vg deploy
+cd my-game && npm install
 ```
 
-Minimal `src/main.ts`:
+For a project not made by `vg new`, a minimal `src/main.ts`:
 
 ```ts
 import Phaser from "phaser";
@@ -214,7 +213,7 @@ this.player.x += this.speed;
 
 ### Animations
 
-Aseprite/authored sheets carry per-frame durations: create the anim with `frames: [{ key, frame, duration }]` and no `frameRate`. Never pass `duration` in `play()` — it overrides `frameRate`, and `getFirstTick` only consults `currentFrame.duration` when `state.frameRate === anim.frameRate`, so the clip freezes on frame 1. Retime with `sprite.anims.timeScale = authoredMs / targetMs`. Verify `anims.currentFrame.index` advances (1-based). Depth in `references/spritesheets-and-textures.md`.
+Per-frame durations and retiming: `references/spritesheets-and-textures.md`.
 
 ### Audio
 
@@ -280,7 +279,7 @@ Use `preserve()` or render modes (`renderMode`: `render` | `redraw` | `all`) onl
 
 ```ts
 // Add 'gpu' flag to get a TilemapGPULayer instead of TilemapLayer
-const layer = map.createLayer("Ground", tileset, 0, 0, { gpu: true });
+const layer = map.createLayer("Ground", tileset, 0, 0, true); // true = TilemapGPULayer
 
 // After editing tile data, regenerate the GPU texture
 layer.generateLayerDataTexture();
@@ -291,7 +290,7 @@ Constraints: orthographic only, one tileset, max 4096×4096 tiles.
 ### SpriteGPULayer
 
 ```ts
-const layer = this.add.spriteGPULayer(texture, frameCount);
+const layer = this.add.spriteGPULayer(texture, 100000); // size = max members, allocate up front
 
 // Reuse one config object — don't create millions of new objects
 const memberConfig = {};
@@ -341,7 +340,7 @@ e.body.enable = e.z === 0; // airborne = no hitbox, so jumps dodge attacks
 
 The shadow sells the arc — without it a lifted sprite just looks like it slid up the screen.
 
-The origin must sit on the ART's feet row, not the frame's bottom edge: measure the trim box (`vg asset sprite-baseline`, or `magick frame.png -format "%@" info:`) and set `originY = (trimY + trimH + 0.5) / frameH` — a mis-set origin is why shadows and collision look "detached".
+The origin must sit on the ART's feet row, not the frame's bottom edge: measure the trim box (`vg asset sprite-baseline <png> --frame WxH --json <out>`) and set `originY = (trimY + trimH + 0.5) / frameH` — a mis-set origin is why shadows and collision look "detached".
 
 ## Anti-Patterns to Avoid
 

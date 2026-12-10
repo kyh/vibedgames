@@ -2,9 +2,9 @@
 
 Curated picks across 6 use cases. **Seedance 2.5** is the default for general I2V (native audio, first and last frame); **Kling 4.0** and **FLUX 3 Max** are the newest alternatives; **Kling O3 / V3** specializes in reference-to-video and 4K; **Sora 2** is included for I2V. Avatar/lipsync has its own large bucket. Verify with `vg generate models --endpoint_id <id> --json` before running.
 
-## Premium realism
+## Premium quality
 
-Final-quality image-to-video.
+Final-quality image-to-video: cutscene shots, trailer shots, animated key art.
 
 - `bytedance/seedance-2.5/us/image-to-video`: ByteDance · Seedance 2.5 (the default; native audio, optional end frame)
 - `bytedance/seedance-2.5/us/reference-to-video`: ByteDance · Seedance 2.5 Reference (up to 30 images)
@@ -51,6 +51,7 @@ Controlled transition between start and end frames.
 
 Multiple reference images (person / style / element) → video.
 
+- `bytedance/seedance-2.5/us/reference-to-video`: ByteDance · Seedance 2.5 (images, videos and audio; also edits and extends a video)
 - `bytedance/seedance-2.0/reference-to-video`: ByteDance · Seedance 2.0
 - `bytedance/seedance-2.0/fast/reference-to-video`: ByteDance · Fast
 - `fal-ai/bytedance/seedance/v1/lite/reference-to-video`: ByteDance · Lite
@@ -76,6 +77,7 @@ Endpoints with native 4K output.
 Talking head, avatar, lip-sync video. The widest bucket in this modality, models differ meaningfully in input requirements, motion style, and language support.
 
 - `veed/fabric-1.0`: Veed · Fabric 1.0 (image + audio)
+- `veed/fabric-1.0/text`: Veed · Fabric 1.0 Text (image + text, TTS built in)
 - `fal-ai/creatify/aurora`: Creatify · Aurora
 - `fal-ai/bytedance/omnihuman`: ByteDance · OmniHuman
 - `fal-ai/bytedance/omnihuman/v1.5`: ByteDance · OmniHuman v1.5
@@ -95,6 +97,7 @@ For the multi-step TTS → lipsync recipe, see [media-workflow/references/charac
 
 ## Family-specific prompting
 
+- Seedance 2.5 and 2.0 → [model-prompting/references/seedance.md](../../model-prompting/references/seedance.md)
 - Kling → [model-prompting/references/kling.md](../../model-prompting/references/kling.md)
 - Happy Horse → [model-prompting/references/happy-horse.md](../../model-prompting/references/happy-horse.md)
 

@@ -26,18 +26,26 @@ window.__GAME_TEST_HOOKS__ = {
   setState(name) {}, // jump to a named state: 'active-play', 'fail', 'boss'
   //   → returns { state: name } once applied (sync or Promise); throws on unknown names
   setPausedForScreenshot(paused) {},
-  setReducedMotion(enabled) {}, // freeze shake/particles/time-based FX
+  setReducedMotion(enabled) {}, // kill shake/flashes/impact frames; keep shapes, telegraphs, washes
   hideDebugUi() {},
 };
 ```
 
-**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. The bot awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run. Games that return `void` today (`games/lunerfall/src/sys/diag.ts`, `games/starfall/src/shared/diag.ts`) can adopt the ack lazily.
+**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. The bot awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run. `games/lunerfall/src/sys/diag.ts` and `games/starfall/src/shared/diag.ts` both ack.
 
 **Visual hooks must apply their changes while paused, without needing a gameplay tick.** `setPausedForScreenshot`, `setReducedMotion` and `hideDebugUi` are called on a frozen scene; a hook that only takes effect on the next update never takes effect. The capture order is in `canvas-determinism.md` § Screenshots.
 
 Rule: JSON-serializable primitives only, never raw engine objects — `vg playtest eval … --json` has to serialize whatever you return. If gameplay randomness bypasses the seeded RNG, bot metrics are noise.
 
 **`seed(n)` must restart, not just reseed.** By the time the bot can call it, the game has already run frames (and possibly generated the level) with unseeded RNG. The contract: `seed(n)` reseeds the RNG **and** restarts/regenerates the run from that seed, so everything the bot measures is deterministic. If a restart is expensive, seed before boot instead — read a `?seed=` query param at init, which is the one boot-time path the bot knows how to drive (it reloads with the param set and records `seedApplied: "boot-param"`).
+
+## Shipping the Hooks
+
+`vg playtest run` and `vg check scripted-playtest` drive the built `dist` and deployed URLs, on this machine and on vibedgames' servers (a cloud run adds `?test=1` to the URL itself), so the hooks ship with the game. One rule covers it:
+
+- `__GAME_TEST_HOOKS__`, and any other code that changes the game for a test, is published only behind `import.meta.env.DEV || ?test=1` (`isPlaytestRequested()` from `@vibedgames/playtest`). `__GAME_DIAGNOSTICS__` is read-only and may ship ungated.
+- A test session is a throwaway: it never writes saves, progress or unlocks, never joins online play, and resets on reload.
+- No other URL parameter grants items or skips progress.
 
 ## Running It
 
@@ -129,29 +137,21 @@ vg playtest open "http://localhost:5173?test=1&seed=42"
 vg playtest wait --fn "window.__GAME_TEST_HOOKS__ !== undefined"
 vg playtest eval "window.__GAME_TEST_HOOKS__.seed(42)"
 vg playtest wait --fn "(window.__GAME_DIAGNOSTICS__?.frame ?? 0) > 10"
-vg playtest eval "window.dispatchEvent(new KeyboardEvent('keydown',{key:'d',code:'KeyD',keyCode:68,which:68,bubbles:true}))"
+vg playtest keydown KeyD
 vg playtest wait 1500
-vg playtest eval "window.dispatchEvent(new KeyboardEvent('keyup',{key:'d',code:'KeyD',keyCode:68,which:68,bubbles:true}))"
+vg playtest keyup KeyD
 vg playtest eval "window.__GAME_DIAGNOSTICS__" --json
 vg playtest errors
 ```
 
-## Driving Keys: Use `eval`, Not `keydown`
+## Driving Keys by Hand
 
-**Verified against agent-browser 0.34 — do not use `vg playtest keydown`/`keyup` for game input.** They dispatch a trusted event, but with an empty `code` and `keyCode: 0`, so any engine that matches on keyCode (Phaser included) silently ignores it. `press` populates the event correctly (`code: "KeyD"`, `keyCode: 68`) but is a discrete tap, so it cannot express a hold.
-
-The only way to hold a properly-formed key is to dispatch the event yourself — the sequence shown under [Manual Bot Steps](#manual-bot-steps) above.
-
-`vg check scripted-playtest` does exactly this, including the `code` → `keyCode` mapping. The one tradeoff is `isTrusted: false`, which matters only for games that explicitly check it.
+`vg playtest keydown <code>` / `keyup <code>` hold and release one key, with `code` and `keyCode` filled in (`KeyD` arrives as `code: "KeyD"`, `keyCode: 68`). `press` is a discrete tap, so it can't hold. `vg check scripted-playtest` and `vg playtest run` dispatch keys inside the page instead, so every key of a chord lands in the same frame; the one tradeoff is `isTrusted: false`, which matters only for games that check it.
 
 Always release what you hold — a dangling keydown stays stuck in the game and poisons the next run against the same daemon.
 
-**Hold ≥ 80 ms.** A down and up in the same tick (Playwright `press()`, two back-to-back `eval`s) can fall between rAF samples, and edge-triggered input (Phaser `JustDown`) never sees it. The script's steps are seconds-long holds; a hand-driven tap keeps the key down for at least 80 ms. Schedule combo taps by wall-clock inside one `eval` (`setTimeout` chain), not one `vg playtest` call per key — eval round-trip latency becomes the tempo, and it varies.
+**Hold ≥ 80 ms.** A down and up in the same tick (Playwright `press()`, two back-to-back `eval`s) can fall between rAF samples, and edge-triggered input (Phaser `JustDown`) never sees it. The script's steps are seconds-long holds; a hand-driven tap keeps the key down for at least 80 ms. Schedule combo taps by wall-clock inside one `eval` (a `setTimeout` chain dispatching `KeyboardEvent`s with `code` and `keyCode` set), not one `vg playtest` call per key — the round-trip latency becomes the tempo, and it varies.
 
 ## Headless WebGL Footguns
 
-- **Verify the renderer before reporting a frame rate.** Headless is not one thing: `vg playtest` (agent-browser) and Playwright's `channel: "chrome"`/`"chromium"` render on the real GPU (`ANGLE Metal` on a Mac), while a bare Playwright `launch()` uses the headless shell and falls back to SwiftShader. The report's `gpu.renderer` / `gpu.softwareRendered` say which happened. SwiftShader ⇒ functional-only evidence, no FPS claims. A hardware renderer (ANGLE Metal/D3D/Vulkan on a real device) ⇒ a desktop-GPU signal — still not a phone; mobile performance needs a phone.
-- **WebGPU screenshots are black in headless Chrome on Linux and Windows** (rendering and in-page readbacks work; only the capture fails). Use `--headed`; on Linux with no `DISPLAY`, agent-browser starts Xvfb automatically. `vg playtest doctor --webgpu` verifies the whole pipeline.
-- **Don't run two playtests concurrently against WebGL games.** The contexts contend for the GPU; the frame-time collapse drifts game time from wall time and flakes every timed phase. Run suites serially (`workers: 1`).
-
-Headed real-GPU flags, virtual time, screenshot stalls and phone emulation: `canvas-determinism.md` § Headless Footguns.
+The renderer check before any frame-rate claim, black WebGPU captures, GPU contention between concurrent runs, virtual time and screenshot stalls: `canvas-determinism.md` § Headless Footguns. Phone emulation: `cli-cheatsheet.md` § Environment and Emulation.

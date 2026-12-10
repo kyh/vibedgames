@@ -60,14 +60,10 @@ ship before the craft pass.
    `vg asset audio-master` on every take so each family plays at one level
    (see `audio`).
 
-   **The chain.** Every step returns a URL the next one takes, so assets flow
-   without downloads in between. Each is `vg <command>` in a shell or the
-   same name with `_` as an MCP tool (`asset_video_to_sheet`). Recipes
-   (`video-to-sheet`, `audio-master`, `add-animations` across skeletons, …)
-   run locally when the tool is installed, else hosted (signed in, with
-   credits, like `generate`), and a hosted job returns a `job_id` for
-   `asset status`; `asset inspect` and `optimize` run
-   on vibedgames' servers and need no job:
+   **The chain.** Each step's output URL feeds the next; chaining and polling:
+   `generate`. `vg asset` recipes run here when they can, else hosted; a
+   hosted run that returns a `job_id` is followed with `asset status`. The
+   routes:
    - 2D still sprite or prop: `generate image --background transparent` (or
      `generate remove-background`).
    - 2D animated character: `asset sprite-prompt anchor` → `generate image`
@@ -99,8 +95,9 @@ ship before the craft pass.
    breaker, a cold player, feel, taste, sound and release critics) against a
    preview deploy. You never grade your own game; their findings are the
    punch list.
-6. **Ship.** Once `game-review` finds no blocker or major, run the `ship-ready` gate (frame-time tails, cold load, a real
-   phone, crashes, accessibility), then `vg deploy ./dist` (see `deploy`); `add multiplayer` / `add touch
+6. **Ship.** Once `game-review`'s panel (its release critic runs the
+   `ship-ready` gate) finds no blocker or major, `vg deploy ./dist` (see
+   `deploy`); `add multiplayer` / `add touch
    controls` / `make it forkable` are one prompt each (see `multiplayer`,
    `gamepad`, `fork`). Link-shared games get opened on phones — if the game is
    mouse/keyboard-only, add on-screen touch controls so it's playable there.
@@ -109,18 +106,17 @@ ship before the craft pass.
 
 Apply most of these to every interactive moment (hit, kill, pickup, jump, land,
 damage). Each is a few lines; together they're the whole difference. The
-numbers are `game-feel`'s; when this list and that skill differ, `game-feel`
-wins.
+numbers live in `game-feel`.
 
-- **Screen shake** from one trauma value, not stacked `camera.shake()` calls:
-  each event adds 0.2–0.5 trauma, it decays to 0 over 0.5–1 s, and the offset
-  is `maxOffset × trauma²` from smooth noise (`game-feel` → Camera).
-- **Hitstop** on meaningful hits — freeze attacker and victim so blows land:
-  2–5 frames on a light hit, 6–12 on a kill (~33–83 ms and 100–200 ms at
-  60 fps). Rendering keeps running; only the frozen bodies stop.
+- **Screen shake** from one trauma value, not stacked `camera.shake()` calls;
+  the offset is `maxOffset × trauma²` from smooth noise (numbers: `game-feel`
+  → Camera).
+- **Hitstop** on meaningful hits — freeze attacker and victim so blows land.
+  Rendering keeps running; only the frozen bodies stop (numbers: `game-feel`
+  → Impact).
 - **Knockback**: shove the target away from the source on hit
-  (`body.setVelocity(cos*K, sin*K)`), and ignore AI steering for ~150ms so the
-  knockback reads.
+  (`body.setVelocity(cos*K, sin*K)`), and suspend AI steering briefly so the
+  knockback reads (numbers: `game-feel` → Impact).
 - **Particles** on hit/kill/pickup — a soft additive burst:
   ```ts
   const e = this.add.particles(x, y, "spark", {
@@ -136,13 +132,17 @@ wins.
   this.time.delayedCall(650, () => e.destroy());
   ```
   (Generate a soft white dot texture procedurally in the preloader.)
-- **Hit flash**: `sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)` for
-  1–3 frames (Phaser 4 — `setTintFill` is gone).
+- **Hit flash**: `sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)`
+  (Phaser 4 — `setTintFill` is gone; numbers: `game-feel` → Impact).
 - **Squash & stretch / pop-in**: spawn enemies/pickups with a `Back.Out` scale
   tween from ~0.4; a brief non-uniform scale on attack/land sells weight.
 - **Ability VFX**: the additive-on-black slash/explosion sprite, swung via a
   `scale↑ + alpha→0` tween in the facing direction.
-- **Screen flash** on player damage: `this.cameras.main.flash(120, 120, 20, 30)`.
+- **Screen flash** on player damage: set
+  `this.cameras.main.flashEffect.alpha = 0.3` before each
+  `this.cameras.main.flash(duration, r, g, b)` (the flash starts at that alpha
+  and fades it to 0, so set it every time; numbers: `game-feel` → Impact →
+  Screen flash).
 - **Camera**: follow the player (zoom-aware clamp) and zoom in enough that the
   hero and enemies read BIG — a too-wide camera makes everything feel small and
   floaty. Show ~9–12 character-heights tall.

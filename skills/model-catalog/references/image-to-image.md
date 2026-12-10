@@ -6,10 +6,12 @@ Verify with `vg generate models --endpoint_id <id> --json` before running.
 
 ## Editing: premium identity-preserving
 
-Instruction-based edits that preserve character / face / product identity.
+Instruction-based edits that preserve character / face / item identity.
 
 - `openai/gpt-image-2.5/flare/edit`: OpenAI · GPT Image 2.5 Flare Edit (the default; up to 16 references)
 - `openai/gpt-image-2.5/sunburst/edit`: OpenAI · GPT Image 2.5 Sunburst Edit (tightest scoped edits)
+- `openai/gpt-image-2.6/flare/edit`: OpenAI · GPT Image 2.6 Flare Edit (not the default; adds `markup_image_url`, `reasoning_effort`, GIF output)
+- `openai/gpt-image-2.6/sunburst/edit`: OpenAI · GPT Image 2.6 Sunburst Edit (not the default)
 - `google/nano-banana-3/edit`: Google · Nano Banana 3 Edit (`mask_url` limits the edit to the white area; `background: transparent`)
 - `google/nano-banana-2.1/edit`: Google · Nano Banana 2.1 Edit
 - `blackforestlabs/flux-3/edit-image`: Black Forest Labs · FLUX.3 Edit
@@ -20,7 +22,7 @@ Instruction-based edits that preserve character / face / product identity.
 
 ## Editing: multi-image compositing
 
-Combine multiple references, product+scene, person+garment.
+Combine multiple references, character + scene, character + costume piece.
 
 - `openai/gpt-image-2.5/flare/edit`: OpenAI (up to 16 input images)
 - `google/nano-banana-3/edit`: Google
@@ -39,9 +41,12 @@ Low-cost edits, quick fixes, draft revisions.
 
 ## Inpainting (mask-based)
 
-A single modern endpoint covers this, instruction-based has overtaken pure mask-based inpainting.
+Instruction-based edits usually do this without a mask; use a mask when the edit must stay inside an exact region.
 
-- `openai/gpt-image-2/edit`: OpenAI · GPT Image 2 Edit (best for both mask-based and instruction-based)
+- `openai/gpt-image-2.5/flare/edit`: OpenAI · GPT Image 2.5 Flare Edit (the default; instruction-scoped edits)
+- `openai/gpt-image-2.6/flare/edit`: OpenAI · GPT Image 2.6 Flare Edit (`markup_image_url`: a transparent PNG of circles and arrows drawn over the first image marks where to edit; not with `mask_url`)
+- `google/nano-banana-3/edit`: Google · Nano Banana 3 Edit (`mask_url` limits the edit to the white area)
+- `openai/gpt-image-2/edit`: OpenAI · GPT Image 2 Edit (mask-based and instruction-based)
 
 ## Outpainting / expand
 
@@ -101,6 +106,7 @@ Maps derived from an image you already have. Use these, not an edit model prompt
 
 - `google/nano-banana-3/dense-perception`: Google · `task: surface_normals` or `metric_depth`, a PNG aligned 1:1 with the input. The pick for a sprite or any non-tiling image (2D lighting in `pixel-look`).
 - `fal-ai/patina`: PATINA · basecolor, normal, roughness, height and metalness maps from a texture or photo, seamless (`maps` picks which). The pick for a tiling surface. To generate the texture too, `fal-ai/patina/material` (text-to-image.md, "Game textures").
+- `fal-ai/patina/material/extract`: PATINA · a tiling PBR material pulled from a region of an image (`prompt` names it, e.g. the floor in a concept still).
 
 ## Quality: Upscale premium
 

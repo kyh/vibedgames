@@ -32,7 +32,7 @@ real game projects. Learning state lives in these files:
 - `./lessons/*.html` — one beautiful HTML file per lesson, numbered
   `0001-<dash-case-name>.html`. The knowledge half of a lesson.
 - `./reference/*.html` — compressed cheat sheets that outlive lessons: engine
-  snippets, the juice checklist, a gamedev glossary, asset-pipeline recipes.
+  snippets, the juice checklist, asset-pipeline recipes.
 - `./assets/*` — reusable components shared across lessons (see Assets).
 - `NOTES.md` — scratchpad for the user's preferences and your working notes.
 

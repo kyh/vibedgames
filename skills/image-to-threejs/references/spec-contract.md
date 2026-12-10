@@ -202,7 +202,7 @@ flags every plank and rivet (31/31 on the door). Character-mesh gate only.
 against the reference. The color gate is what refuses over-exposed albedo (see
 below); it dominated both material and surface attempts in the validation run.
 Trap: `vg asset render-model` frames with a fixed 1.25× margin, so a frame-filling
-product-shot reference **guarantees failure** regardless of model quality.
+reference **guarantees failure** regardless of model quality.
 Before running the diagnostic:
 
 1. Align framing with the skill's `vg asset align-framing align` — it crops
@@ -212,7 +212,7 @@ Before running the diagnostic:
    `crop` mode) rather than silently over-measuring. Feed the aligned render to
    `make-comparison-sheet` too — an unaligned sheet shows the render ~40%
    too small on every comparison.
-2. Match the camera pitch — product shots sit near 0–5°, the harness default
+2. Match the camera pitch — studio references sit near 0–5°, the harness default
    is 12–22°; use `vg asset render-model --elevation` to align before comparing.
 
 `append-review` will still credit a pass without tier-1; the two gate paths

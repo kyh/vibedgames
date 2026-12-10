@@ -14,7 +14,7 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
     "preview": "vite preview",
-    "test": "node --test tools/*.test.mts",
+    "test": "node --test \"tools/*.test.mts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

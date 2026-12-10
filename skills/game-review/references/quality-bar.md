@@ -4,7 +4,7 @@ A stranger decides in about ninety seconds. What makes a browser game feel
 premium is less the amount of content than the absence of cheap tells on the
 route a new player walks: loading, title, menu, first minute. `visual-bar.md`
 locks the references; `critic-loop.md` runs the review. This file is what the
-review looks for and how to keep its scores honest.
+review looks for and how to keep its verdicts honest.
 
 ## The cheap tells
 
@@ -39,17 +39,19 @@ style changes what counts (flat light is the style if the person chose it).
 
 - **The bar is a frame from a named game** (or the person's concept film) per
   screen: combat, HUD, menu, boss, results. The concept is the floor; the
-  named frame is the bar. Every comparison sheet has three panels: concept,
-  reference frame, build.
+  named frame is the bar. Every comparison sheet sets the reference frame
+  beside the build (`vg asset compare-reference`); keep the concept beside
+  them when there is one.
 - **Write the reference as pass/fail statements** a stranger can mark on a
   capture, measured where possible (`look` §1).
 
-## Score bluntly
+## Judge bluntly
 
-- **0–10 by eye**, on fixed hero frames, side by side with the reference.
-  Pixel or colour metrics can support a score; they never close an item. Feed
-  the scorer a death screen and a loading screen: both must score near zero,
-  or the scorer is broken.
+- **PASS or FAIL per criterion, by eye**, on fixed hero frames, side by side
+  with the reference. Pixel or colour metrics can support a verdict; they
+  never close an item.
+- **Calibrate the judge first.** Feed it a death screen and a blank frame:
+  each must FAIL every criterion, or the judge is broken.
 - **The builder never grades its own work.** The verdict comes from someone
   who didn't build it and sees the artifact, not the builder's description.
 - **Judge the frame people play**: the player's camera, at play distance, on
@@ -58,13 +60,13 @@ style changes what counts (flat light is the style if the person chose it).
 
 ## Model judges are noisy instruments
 
-- Identical frames can drift 1–3 points between readings. A score change
-  counts only when the same judges saw old and new **side by side, blind, in
-  one sitting**, against fixed anchor frames (your own game's low, middle and
-  high examples), with an unchanged control frame that must hold still.
-- Three independent read-only judges beat one. Report the spread and the
-  control's drift beside every score.
-- **Judges score only what their evidence carries.** Stills can't show
+- The same frame can PASS on one reading and FAIL on the next. A criterion
+  that turns from FAIL to PASS counts only when the judge saw old and new
+  **side by side, blind, in one sitting**, with an unchanged control frame
+  whose verdicts must not change.
+- Three independent read-only judges beat one. A criterion passes only when
+  every judge passes it.
+- **Judges rule only on what their evidence carries.** Stills can't show
   motion, sound, input lag or flicker; those go to video review and to a
   person.
 - **The person's decisions travel in every judge brief and outrank it.** No
@@ -77,9 +79,9 @@ style changes what counts (flat light is the style if the person chose it).
   model, light, prop layer or effect the reference has and the build lacks,
   or removes something neither has. Retuning sky, fog or grade while models,
   surfaces and density still miss is not progress.
-- **Change the method when progress stalls.** Several passes that each move
-  the score a little, or the same axis rejected twice, means change how the
-  thing is made, not polish it again.
+- **Change the method when progress stalls.** Several passes that each
+  change a little while the criterion still fails, or the same criterion
+  failed twice, means change how the thing is made, not polish it again.
 - **Once free concepts stall, paint over the build's own frames**, so the
   target shares the build's camera, layout and HUD and every difference is
   actionable.

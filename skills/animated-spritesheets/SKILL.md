@@ -19,20 +19,24 @@ action — then recovering/slicing it. This is the **image-generation** method.
 
 ## The happy path
 
-You are an agent. Every step is a `vg asset` command — no Python, no `uv`, nothing
-else to install.
+Every step is a `vg asset` command — no Python, no `uv`, nothing else to install.
 
 ```bash
 # 0. (once) An approved character anchor PNG on a flat chroma matte (the identity
-#    reference). Make it via the pixel-art skill, or:
-vg asset sprite-prompt anchor --direction e --chroma '#00FF00'   # -> vg generate run
+#    reference). Make it with `vg asset sprite-prompt anchor` (pixel-art's Recipe 1
+#    prompts a white background, which process-sheet's chroma key can't cut cleanly).
+#    The prompt treats image 1 as the identity: run it as an edit of the character
+#    image (e.g. pixel-art Recipe 1's CHARACTER_URL) with nano-banana-pro/edit:
+vg asset sprite-prompt anchor --direction e --chroma '#00FF00'
 
-# 1. ASK what the action needs (frame count / fps)
+# 1. FRAME COUNT comes from `animation` → Frame budgets (that table owns it; attack
+#    here: 6). Pass it as --frames to steps 2 and 4. sprite-presets gives the fps
+#    and loop policy; its defaultFrames run higher than the budgets, so don't use them:
 vg asset sprite-presets --action attack --json
 
 # 2. PROMPT — get the labeled pose-board prompt (per-frame semantic poses on an
 #    implied 4x3 grid, identical-character + no-shadow litany, the craft):
-vg asset sprite-prompt pose-board --action attack --direction e --frames 8 \
+vg asset sprite-prompt pose-board --action attack --direction e --frames 6 \
   --frame-prompt-style specific --pose-board standard --style lobit-v1 --chroma '#00FF00'
 
 # 3. GENERATE the pose board with the anchor as the identity reference. The board
@@ -41,17 +45,19 @@ vg asset sprite-prompt pose-board --action attack --direction e --frames 8 \
 #    recover a clean grid:
 vg generate run fal-ai/nano-banana-pro/edit --prompt "<from step 2>" \
   --image_urls '["<anchor_url>"]' --aspect_ratio "4:3" --resolution "2K" \
-  --download attack-board.png --json
+  --download game-assets/hero/runs/<timestamp>-attack/board.png --json
 
-# 4. PROCESS into runtime frames with ONE command. Default = naive uniform slice
-#    (the robust path). Add --recover to re-center a pose that drifted off its cell
-#    (it falls back to the uniform slice if it can't, so passing it is always safe):
-vg asset process-sheet attack-board.png --action attack --rows 3 --cols 4 --frames 8 --out-dir runs/hero-attack
+# 4. PROCESS into runtime frames with ONE command, with the same --frames (without
+#    it process-sheet falls back to the preset's own count). Default = naive uniform
+#    slice (the robust path). Add --recover to re-center a pose that drifted off its
+#    cell (it falls back to the uniform slice if it can't, so passing it is always safe):
+vg asset process-sheet game-assets/hero/runs/<timestamp>-attack/board.png --action attack \
+  --rows 3 --cols 4 --frames 6 --out-dir game-assets/hero/runs/<timestamp>-attack
 ```
 
 > **`--download x.png` does not make the file a PNG.** The model chooses the
 > output format, so an endpoint that answers JPEG writes JPEG bytes into the
-> `.png` you named, and every script here — they read PNG only, by design —
+> `.png` you named, and every `vg asset` image tool — they read PNG only, by design —
 > rejects it with `Not a PNG file (bad signature)`. `vg generate` warns when
 > the bytes contradict the extension; when it does, pick an endpoint that
 > returns PNG rather than trying to convert (there is no converter in this
@@ -59,7 +65,10 @@ vg asset process-sheet attack-board.png --action attack --rows 3 --cols 4 --fram
 > returns PNG; `flux/dev` returns JPEG.
 
 The deliverable is `<out-dir>/spritesheet.png` + `spritesheet.json`, with
-`runtime/` frames and `review/<action>.gif`. Load it:
+`runtime/` frames and `review/<action>.gif`. Generated art is staged under
+`game-assets/<slug>/` (the layout is in `pixel-art`, Execution rule 6): runs go in
+`runs/<timestamp>-<subject>/`, and a sheet you keep is copied to
+`game-assets/<slug>/` and into `public/` only once approved. Load it:
 
 ```ts
 // spritesheet.json -> { frameWidth, frameHeight, frameCount, fps, animations }
@@ -70,11 +79,11 @@ this.load.spritesheet("attack", "assets/hero-attack/spritesheet.png", {
 this.anims.create({
   key: "attack",
   frameRate: 10,
-  frames: this.anims.generateFrameNumbers("attack", { start: 0, end: 7 }),
+  frames: this.anims.generateFrameNumbers("attack", { start: 0, end: 5 }),
 }); // end = frameCount - 1
 ```
 
-Ship it as PNG or **lossless** WebP (`--columns` so no side exceeds 4096 px — mobile GPUs load a wider strip as an empty texture). Lossy WebP makes pixel-art sheets 51–85% bigger, not smaller.
+Ship it as PNG or **lossless** WebP, never lossy (`asset-pipeline` → PNG Dimension Listing). process-sheet packs one 256-px row (fine up to 16 frames); for more, repack `runtime/` with `vg asset pack-spritesheet --columns` so no side exceeds 4096 px — mobile GPUs load a wider strip as an empty texture.
 
 ## What `vg asset process-sheet` does (under the hood)
 
@@ -95,7 +104,9 @@ Ship it as PNG or **lossless** WebP (`--columns` so no side exceeds 4096 px — 
    MIT-licensed upstream; attribution in `references/credits.md`.
 4. `vg asset normalize-canvas` — place each frame on a shared 256×256 anchor with
    **headroom** (`--char-fill`, default ~0.5 of the cell) so attack arcs and big
-   poses never clip the edge.
+   poses never clip the edge. After a pixel snap it scales by a whole multiple
+   with nearest sampling, so the grid stays crisp; run by hand on snapped frames,
+   pass `--pixel-art`.
 5. `vg asset pack-spritesheet` — pack to `spritesheet.png` + manifest.
 6. `vg asset check-spritesheet` — QC the packed sheet and report a verdict (same token in the
    `--json` `qc` field and the human badge, just uppercased there): **`clean`** /
@@ -117,8 +128,8 @@ Ship it as PNG or **lossless** WebP (`--columns` so no side exceeds 4096 px — 
   between frames," and reference the anchor as identity.
 - **Headroom.** Draw the character small with margin (~20–50% of the frame) so
   effects/arcs have room.
-- **Grid the model can do.** A 4×3 board (first 6–10 cells) is the sweet spot.
-  Past ~12 cells the model loses layout consistency.
+- **Grid the model can do.** A 4×3 board holds up to 12 frames, more than any
+  budget in `animation` needs. Past ~12 cells the model loses layout consistency.
 - **Make it ONE motion, not N poses.** The model's default failure is each cell as
   a separate dramatic pose, so frames jump around instead of tracing one swing.
   Two prompt moves beat this, both built into `vg asset sprite-prompt pose-board`:
@@ -126,20 +137,21 @@ Ship it as PNG or **lossless** WebP (`--columns` so no side exceeds 4096 px — 
   motion sampled at evenly-spaced instants_; (2) with `--frame-prompt-style specific`
   (the default) it writes per-frame labels as **monotonic spatial progression along a single path**
   (weapon back → wind-up peak → mid-strike across centerline → contact →
-  follow-through → recover), not abstract beats. **If you add an action** to
-  `vg asset sprite-presets` / `frame_label`, label it as progression along one path —
-  that, not the frame count, makes it read as motion.
+  follow-through → recover), not abstract beats.
 - **Lock the facing.** The model loves to mirror a cell (often frame 1). The
-  pose-board prompt pins facing in _every_ cell (`_pose_board_facing_lock`);
+  pose-board prompt pins facing in _every_ cell;
   `--direction e`/`w` adds a side-profile lock. `vg asset check-spritesheet` catches gross flips;
   eyeball the gif for subtle ones.
+- **Top-down 4-way walkers**: anchor with `--game-view top-down`, then boards
+  facing `s`, `n` and `e`; mirror `e` for west (`setFlipX`).
 - **Lock the scale.** Same _size_ in every cell on a shared foot baseline — pose
-  change fine, scale change not. The prompt says so. `normalize_canvas` can't
+  change fine, scale change not. The prompt says so. `vg asset normalize-canvas` can't
   un-drift mixed scales, so `vg asset check-spritesheet` flags size outliers (sparing monotonic
   pose arcs like a death collapse).
 - **Matte.** Flat `#00FF00` (`#FF00FF` if the subject is green). Generate-time
   prompts must forbid baked shadows — the engine adds those.
-- **Genre/action data** comes from `vg asset sprite-presets` (frames, fps, profiles).
+- **Frame counts** come from `animation` → Frame budgets; `vg asset sprite-presets`
+  gives the action list, fps, loop policy and profiles.
 
 ## Remember
 

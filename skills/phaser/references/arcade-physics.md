@@ -18,7 +18,7 @@ physics: {
     debugStaticBodyColor: 0x0000ff,
     debugVelocityColor: 0x00ff00,
     fps: 60,                        // Physics update rate
-    timeScale: 1,                   // 0.5 = half speed, 2 = double
+    timeScale: 1,                   // 2 = half speed (slow-mo), 0.5 = double speed
     checkCollision: {
       up: true,
       down: true,
@@ -354,9 +354,12 @@ this.cameras.main.startFollow(player);
 ## Debug Visualization
 
 ```javascript
-// Toggle debug at runtime
-this.physics.world.drawDebug = true;
-this.physics.world.debugGraphic.clear(); // Clear previous
+// Toggle debug at runtime (debugGraphic only exists if the game booted with debug: true)
+const world = this.physics.world;
+const on = !world.drawDebug;
+if (!world.debugGraphic) world.createDebugGraphic(); // also sets drawDebug = true
+world.drawDebug = on;
+world.debugGraphic.setVisible(on);
 
 // Custom debug rendering
 const graphics = this.add.graphics();

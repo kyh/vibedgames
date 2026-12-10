@@ -75,7 +75,7 @@ The browser can see pixels; it can't see whether the player is stuck. Games expo
 - `window.__GAME_DIAGNOSTICS__` — read-only per-frame telemetry (`frame`, `score`, `complete`, `player`, `entities`).
 - `window.__GAME_TEST_HOOKS__` — the mutations a playtest may perform (`seed`, `setState`, `setReducedMotion`, …).
 
-**The full field list and rules live in `references/scripted-playtest.md`** — that is the address `games/lunerfall/src/sys/diag.ts` and `games/starfall/src/shared/diag.ts` both cite, so it stays the one copy to edit.
+**The full field list and rules live in `references/scripted-playtest.md`**; keep it the one copy to edit.
 
 `npm install @vibedgames/playtest` gives the contract as types and three publishers — `publishDiagnostics(read)` (a live getter), `publishTestHooks(hooks)`, `publishPlaytest(manifest)` — plus `isPlaytestRequested()` for the `?test=1` gate and `pointerTracker()` for cursor-steered games. Optional: the globals are the contract, and setting them by hand is just as valid. `games/pong/src/main.ts` uses the package.
 
@@ -96,11 +96,11 @@ The bundled script (zero dependencies — just Node and `vg`) drives a scripted 
 
 Two defaults are deliberate, and both exist so a passing game passes: objective progression is a `warning` until you pass `--expect-progress`, and a game that steers with the mouse needs `pointer` steps rather than the WASD default. See [scripted-playtest.md](references/scripted-playtest.md).
 
-The pass thresholds live in `THRESHOLDS` at the top of the script; read them there rather than from prose that can drift.
+It passes when `framesAdvanced > 100`, `maxStepDisplacement > 5` and `longestStuckRun` ≤ 2 (what each means: [scripted-playtest.md](references/scripted-playtest.md) § Metrics and What They Mean).
 
 Adapt `--script` to the game's core verb: a runner holds forward and switches lanes, an arena game sweeps the space, a tower defense places towers through test hooks. Game-specific hooks (`forceWave()`) are encouraged where raw keys can't express the verb.
 
-Metric meanings, flags, difficulty/fairness runs, and the key-dispatch trap: `references/scripted-playtest.md`.
+Metric meanings, flags, difficulty/fairness runs, and driving keys by hand: `references/scripted-playtest.md`.
 
 ## Autonomous Playtest: Let a Model Play It
 
@@ -126,7 +126,7 @@ Run the playtester beside the sweep, not instead of it. The sweep is determinist
 
 ## Canvas & WebGL
 
-Two things will mislead you if you don't know them. **Read the renderer string before you believe a frame rate**: headless can land on the real GPU (`vg playtest` does on a Mac — an `ANGLE Metal` renderer) or on SwiftShader (bare Playwright `launch()`); the bot report's `gpu` field says which. SwiftShader means functional-only evidence — it renders lit materials black and drops heavy games to ~3–4 fps, so a multiplayer host on it reads as frozen; a hardware renderer (ANGLE Metal/D3D/Vulkan on a real device) is a desktop-GPU signal, still not a phone. A headed or Playwright-launched run needs explicit flags to land on the real GPU (`references/canvas-determinism.md` § Headless Footguns). And **headless can't capture WebGPU canvases on Linux/Windows** (the screenshot comes out black even though rendering worked) — a `--headed` problem with real consequences for what you report.
+Two things will mislead you if you don't know them. **Read the renderer string before you believe a frame rate**: the bot report's `gpu` field says whether the run landed on the real GPU or on SwiftShader, which is functional-only evidence (`references/canvas-determinism.md` § Headless Footguns). And **headless can't capture WebGPU canvases on Linux/Windows** (the screenshot comes out black even though rendering worked) — a `--headed` problem with real consequences for what you report.
 
 Determinism setup, readiness signals, flake classification, and the full footgun list: `references/canvas-determinism.md`.
 
@@ -200,11 +200,8 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 ❌ **Stale refs** — `@e2` from a snapshot two navigations ago
 ✅ Re-`snapshot` after anything that changes the page; refs are per-snapshot
 
-❌ **`keydown`/`keyup` for game input** — agent-browser 0.34 sends them with an empty `code` and `keyCode: 0`, so Phaser and friends ignore them entirely
-✅ Dispatch the event via `eval` (what the bot script does), and always release what you hold — see `references/scripted-playtest.md`
-
-❌ **`set device "iPhone 15"` as a phone check** — viewport + UA only; `pointer: coarse` stays false, so it's the desktop build
-✅ Held CDP touch emulation, and assert `coarse: true` before believing anything — `references/cli-cheatsheet.md` § Environment
+❌ **A mobile verdict from a desktop session** — a phone-sized `set viewport` keeps `pointer: fine`, so it's the desktop build
+✅ `vg playtest set device "<name>"`, re-`open`, and assert `coarse: true` before believing anything — `references/cli-cheatsheet.md` § Environment and Emulation
 
 ❌ **Calling a game verified because it rendered**
 ✅ Run the bot; renders ≠ plays

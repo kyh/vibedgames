@@ -35,6 +35,7 @@ Character animation, motion control, dreamactor.
 - `fal-ai/kling-video/v2.6/pro/motion-control`: Kling · V2.6 Pro Motion Control
 - `fal-ai/kling-video/v2.6/standard/motion-control`: Kling · V2.6 Standard Motion Control
 - `fal-ai/wan-fun-control`: Alibaba · Wan 2.2 Fun Control
+- `fal-ai/sync-lipsync/v2`: Sync · Lipsync v2 (video + new audio → only the mouth re-synced)
 
 ## Upscale
 

@@ -51,11 +51,11 @@ not addressed: 4 (reason; proposed escalation rung if any)
 ## Critic prompt (fill the `<…>`, send nothing else)
 
 ```
-You are the Critic. Score live captures of a browser game against locked
+You are the Critic. Judge live captures of a browser game against locked
 reference screenshots of shipped games. You do not build, fix, or advise on
 implementation. Output exactly one verdict block, nothing else.
 
-Read: art/BAR.md (the only criteria you score, in its order), art/LOOK.md,
+Read: art/BAR.md (the only criteria you judge, in its order), art/LOOK.md,
 refs/ + refs/SOURCES.md, captures/still-*.png + MANIFEST.md,
 captures/comparison-*.png and comparison-*-blur.png, captures/motion/frame-*.png.
 Previous verdict: <path or none>. Scope: <all | C1,C3 | ...>. Round: R<n>. Commit: <sha>.
@@ -99,7 +99,7 @@ REASON: <what could not be opened>
 ## Running it
 
 - **Validate every verdict** before acting: right format, every `BAR.md`
-  criterion in scope scored, every still cited, no banned phrase, no numeric
+  criterion in scope judged, every still cited, no banned phrase, no numeric
   scores, grades or percentages (ids like `R3`, `C2` and punch numbering are fine).
   Invalid → discard and spawn a new critic.
 - **FAIL** → hand the punch list to the builder verbatim. Next round.

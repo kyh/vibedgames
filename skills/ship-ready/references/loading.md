@@ -7,9 +7,9 @@ empty browser cache, empty shader cache, an ordinary connection.
 
 A game deployed with `vg deploy` is served from `{slug}.vibedgames.com` with:
 
-- `index.html` cached 60 s; every other file under the deployment cached for
-  a year as immutable (each deploy has its own path, so a new deploy never
-  mixes with an old one);
+- `index.html` and the `og.*` cover cached 60 s; every other file cached for
+  a year as immutable **at the same URL across deploys** (only the edge cache
+  is per deployment), so a changed file must get a new name;
 - text compressed by the edge, and GLB/glTF/wasm gzipped by the games Worker
   on request, so **do not precompress** files yourself;
 - a small injected script that reloads the page when a newer deployment is
@@ -17,8 +17,9 @@ A game deployed with `vg deploy` is served from `{slug}.vibedgames.com` with:
   player's progress** (settings, run state) to `localStorage` so that reload
   costs nothing.
 
-Hashed filenames (Vite's default) still matter for anything you host
-elsewhere, and for `vg distribute` portal builds.
+Keep Vite's hashed filenames, and hash or `?v=` anything loaded by a fixed
+path (`deploy` → Rules): that is what makes a redeploy reach returning
+players.
 
 ## Rules
 

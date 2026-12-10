@@ -162,9 +162,9 @@ sends only what changed — except that an array which changes length is re-sent
 whole, so key growing collections by id.
 
 For input intents (`sendEvent`), prefer **send-on-change**: only emit when the
-held-button state flips, never every frame. Address them to the host:
-`{ to: client.hostId }`. The host handles its own intents locally, without the
-server round trip.
+held-button state flips, never every frame. Send them with
+`client.sendToHost(event, payload)`: a guest's reaches the host alone, and the
+host's own is handled at once, without the server round trip.
 
 ## Reconnection UX
 
@@ -498,9 +498,8 @@ by Playwright. The traps, in the order they bite:
   with 1001, which the server takes as a leave, as when a player closes the
   tab: the seat frees and a new host is elected at once. To test a drop that
   holds the seat (`RECONNECT_GRACE_MS`, 30 s), blip the socket instead.
-- **A "blip" is `socket.close(4000)` then `socket.reconnect()`** on the
-  underlying PartySocket (expose a dev hook from your `net/` layer — the
-  client keeps its socket private). Close codes `1000` (`destroy()`) and `1001`
+- **A "blip" is `client.dropConnection()` then `client.redial()`**: the seat
+  is held for `RECONNECT_GRACE_MS`. Close codes `1000` (`destroy()`) and `1001`
   (a page unloading) are leaves and elect a new host immediately.
 - **Playwright does not throttle background tabs.** To test host migration,
   silence the host explicitly: blip it and keep it away past the 6 s liveness

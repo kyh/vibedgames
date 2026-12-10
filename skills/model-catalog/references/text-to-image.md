@@ -1,13 +1,15 @@
 # Text-to-Image Endpoints
 
-Curated picks across 8 use cases. The standout families: **OpenAI GPT Image 2.5** (Flare for most work, Sunburst for premium detail; `background: transparent` for sprites), **Google Nano Banana** (3 / 2.1 / Pro), **Black Forest Labs FLUX.3**, **ByteDance Seedream v5**, and **ByteDance Dreamina v3.1**. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks across 8 use cases. The standout families: **OpenAI GPT Image 2.5** (Flare for most work, Sunburst for premium detail; `background: transparent` for sprites; 2.6 listed beside it), **Google Nano Banana** (3 / 2.1 / Pro), **Black Forest Labs FLUX.3**, **ByteDance Seedream v5**, and **ByteDance Dreamina v3.1**. Verify with `vg generate models --endpoint_id <id> --json` before running.
 
-## Premium realism
+## Premium detail
 
-Final commercial photoreal, realistic ads, editorial, premium portraits.
+Key art, splash screens, high-detail concept art.
 
 - `openai/gpt-image-2.5/flare/text-to-image`: OpenAI · GPT Image 2.5 Flare (the default; transparent backgrounds)
 - `openai/gpt-image-2.5/sunburst/text-to-image`: OpenAI · GPT Image 2.5 Sunburst (finest detail, slower)
+- `openai/gpt-image-2.6/flare/text-to-image`: OpenAI · GPT Image 2.6 Flare (not the default; adds `reasoning_effort`, GIF and SVG output)
+- `openai/gpt-image-2.6/sunburst/text-to-image`: OpenAI · GPT Image 2.6 Sunburst (not the default; finest detail, slower)
 - `google/nano-banana-3`: Google · Nano Banana 3 (up to 8K; `background: transparent`; `thinking_level high` for dense compositions)
 - `google/nano-banana-2.1`: Google · Nano Banana 2.1 (up to 4K)
 - `blackforestlabs/flux-3/text-to-image`: Black Forest Labs · FLUX.3
@@ -19,7 +21,7 @@ Final commercial photoreal, realistic ads, editorial, premium portraits.
 
 ## Premium stylized
 
-Branded / illustrative output.
+Illustrated, painterly and stylized output: card art, UI illustration, stylized key art.
 
 - `openai/gpt-image-2`: OpenAI
 - `google/nano-banana-3`: Google
@@ -76,6 +78,7 @@ Anime, manga, game concept-art styles. Modern endpoints with strong style + char
 
 - `openai/gpt-image-2.5/flare/text-to-image` and `google/nano-banana-3` with `background: transparent` (PNG): a cut-out sprite, icon or foliage card with no removal pass
 - `google/nano-banana-3/svg-layering`: a raster image split into editable SVG layers
+- `openai/gpt-image-2.6/flare/text-to-image` with `output_format: svg` (`num_images` 1): a vector icon or logo straight from the prompt
 - `fal-ai/recraft/v4/text-to-vector`: Recraft V4 (Vector)
 - `fal-ai/recraft/v4/pro/text-to-vector`: Recraft V4 Pro (Vector)
 
@@ -122,7 +125,7 @@ Prompt patterns for 2D assets consumed by a game engine (Phaser/Three.js):
 
 For prompt-craft details, see the `model-prompting` skill:
 
-- GPT Image 2 → [model-prompting/references/gpt-image-2.md](../../model-prompting/references/gpt-image-2.md)
+- GPT Image 2.5, 2.6 and 2 → [model-prompting/references/gpt-image-2.md](../../model-prompting/references/gpt-image-2.md)
 - Kling family → [model-prompting/references/kling.md](../../model-prompting/references/kling.md)
 
 ## Discovery

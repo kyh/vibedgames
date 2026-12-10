@@ -82,7 +82,7 @@ export class GameBrowser {
    * Read the payload of a `--json` command. agent-browser wraps every JSON
    * response as `{ success, data, error }`, with the command's payload under
    * `data` — `data.result` for `eval`, `data.messages` for `console`.
-   * Verified against agent-browser 0.34. A shape this doesn't recognize is a
+   * Verified against agent-browser 0.45. A shape this doesn't recognize is a
    * harness failure, not something to guess around.
    */
   payload(args: string[], key: string) {

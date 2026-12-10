@@ -22,7 +22,7 @@ These are the ones that produce confidently wrong reports rather than errors:
 - **`--virtual-time-budget` breaks anything that touches the network.** It fast-forwards `performance.now()` while I/O stays real, so a connect-fallback timer expires before the socket connects and the client silently drops to solo. Screenshot loops may use virtual time; multiplayer runs wall-clock.
 - **Screenshot stalls advance clocks, not frames.** A capture blocks the renderer while `performance.now()` keeps running, so the frame after it jumps. Timing-sensitive capture is video-then-slice, never live screenshots. A bare `chrome --headless --screenshot` never self-exits and macOS has no `timeout` — use `gtimeout` or background + kill.
 - **When WebGL screenshots lie, assert on state.** Publish a tiny probe from the loop — `Reflect.set(globalThis, "__probe", { frame, x, y })` — and read it via `eval` or CDP `Runtime.evaluate`; `__GAME_DIAGNOSTICS__` is the full form of the same idea.
-- **`set device` is not a phone.** Viewport + UA only; `pointer: coarse` stays false and the game runs its desktop build. Held CDP touch emulation and its traps: `cli-cheatsheet.md` § Environment and Emulation.
+- **Phone emulation** — `set device`, its re-`open` and its traps: `cli-cheatsheet.md` § Environment and Emulation.
 
 ## Classify Before Fixing
 
@@ -38,7 +38,7 @@ Readiness is by far the most common. Fix it first.
 
 ## Deterministic Mode
 
-Gate it behind `?test=1` so it never ships to players:
+Gate it behind `?test=1` (what may ship behind it: `scripted-playtest.md` § Shipping the Hooks):
 
 ```javascript
 const params = new URLSearchParams(location.search);
@@ -48,7 +48,7 @@ if (isTest) {
   seedRng(Number(params.get("seed")) || 12345); // 1. seed RNG
   game.loop.targetFps = 60; // 2. fixed timestep
   game.loop.forceSetTimeOut = true;
-  setReducedMotion(true); // 3. kill shake / particles / flashes
+  setReducedMotion(true); // 3. kill shake / flashes / impact frames; keep shapes, telegraphs, washes
   await preloadAllAssets(); // 4. no first-frame asset race
 }
 ```

@@ -4,21 +4,15 @@ Every sound below goes through `vg generate`, so it is billed to the vibedgames
 account and needs no other key. Check the schema and price before the first
 call of a batch: `vg generate schema <id> --json`, `vg generate pricing <id> --json`.
 
-| Need                                    | Endpoint                                       |
-| --------------------------------------- | ---------------------------------------------- |
-| Sound effect or loopable bed (to 30 s)  | `elevenlabs/sound-effects/v3` (default)        |
-| Foley synced to a clip (trailers)       | `mirelo-ai/sfx2.0/video-to-audio`              |
-| Character line                          | `elevenlabs/tts/eleven-v4` (default)           |
-| A scene between speakers                | `fal-ai/elevenlabs/text-to-dialogue/eleven-v3` |
-| A new voice from a description          | `fal-ai/minimax/voice-design`                  |
-| Restyle a recorded line                 | `fal-ai/elevenlabs/voice-changer`              |
-| Music (vocal or instrumental)           | `elevenlabs/music/v2.5` (default)              |
-| Split a track into stems                | `fal-ai/demucs`                                |
-| Clean a noisy take                      | `fal-ai/elevenlabs/audio-isolation`            |
-| Reverb from an impulse response         | `fal-ai/workflow-utilities/impulse-response`   |
-| Trim, fade, normalise and encode a take | `vg asset audio-master`                        |
-| Measure loudness, silences (EBU R128)   | `vg asset video-probe`                         |
-| Compress dynamics                       | `fal-ai/workflow-utilities/audio-compressor`   |
+Sound effects, music and speech: `vg generate sound|music|speech` (the
+defaults). Foley synced to a clip, dialogue between speakers, voice design,
+voice changing, stems, isolation, IR reverb and compression: model-catalog →
+`references/text-to-audio.md`.
+
+| Need                                    | Tool                    |
+| --------------------------------------- | ----------------------- |
+| Trim, fade, normalise and encode a take | `vg asset audio-master` |
+| Measure loudness, silences (EBU R128)   | `vg asset video-probe`  |
 
 ## Write the spec before buying
 

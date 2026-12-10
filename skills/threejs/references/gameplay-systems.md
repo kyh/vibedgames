@@ -107,9 +107,10 @@ A responsive controller and a camera that never hides the next decision are most
 The one rule to internalize now — **frame-rate-independent smoothing.** `camera.position.lerp(target, 0.1)` moves faster at 144fps than 30fps. Make the factor depend on `dt`:
 
 ```javascript
-// smoothing ∈ (0,1): fraction of distance REMAINING after 1 second. Lower = snappier.
-const t = 1 - Math.pow(smoothing, dt);
-camera.position.lerp(targetPos, t);
+import { smoothingAlpha } from "./modules/math.ts"; // copy from modules/math.md
+
+// lag: seconds to close ~63% of the gap. Lower = snappier.
+camera.position.lerp(targetPos, smoothingAlpha(lag, dt));
 ```
 
 ---

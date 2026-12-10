@@ -25,7 +25,7 @@
 - Inspect schema before setting aspect ratio, image size, count, seed, or
   negative prompt.
 - For grids, describe layout and panel count exactly.
-- For product or character continuity, prefer reference or edit workflows.
+- For key item or character continuity, prefer reference or edit workflows.
 
 ## Image editing node
 
@@ -33,7 +33,7 @@
 - Change one thing per pass.
 - State preservation rules first, edit instruction second.
 - If multiple references are used, assign roles: identity, style, background,
-  product, pose, texture.
+  key item, pose, texture.
 
 ## Image-to-video node
 
@@ -47,6 +47,9 @@
 
 - Utility work should be deterministic: resize, crop, grid, composite, overlay,
   subtitle, join audio and video, speed change, split, merge, compress.
+- Joining clips, audio on video and loudness go through `vg asset
+  trailer-render` / `audio-master` (on this machine when ffmpeg is installed,
+  else hosted); an endpoint covers the rest.
 - Always inspect schema because utility endpoints often have exact field names.
 - Use generated result URLs for downstream inputs when available.
 - Use `vg generate upload` for local intermediate files before passing them into
@@ -57,7 +60,7 @@
 Use a manual or vision-based check after high-risk nodes:
 
 - Identity preserved.
-- Product logo and packaging preserved.
+- Key item shape and markings preserved.
 - Crop and aspect ratio correct.
 - Text is absent, intentional, or added by a text utility.
 - Audio and subtitle timing match.

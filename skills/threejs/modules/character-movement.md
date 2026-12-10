@@ -78,7 +78,7 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
   airAccelLag: 0.11,
   crouchSpeed: 3.2,
   decelLag: 0.05,
-  gravity: 9.81,
+  gravity: 9.81, // real-world default; game gravity is usually punchier (20–30), re-derive jumpVelocity with it
   jumpVelocity: 8.5,
   maxFallSpeed: 55,
   pitchMax: 1.45,
