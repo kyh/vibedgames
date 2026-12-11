@@ -16,7 +16,7 @@ Do these in order — don't write the game loop before you have art, and don't
 ship before the craft pass.
 
 0. **Setup.** Run `vg-setup` first: find `vg` (or use `npx -y vibedgames@latest`).
-   Generated art and deploy need a vibedgames account (images through the
+   Generated art and deploy need a Vibedgames account (images through the
    user's own Codex plan don't; see `generate`), so if the user wants either,
    get them signed in now; the sign-in is the one step that waits on a
    human. If they'd rather skip it, build with hand-made or placeholder art and

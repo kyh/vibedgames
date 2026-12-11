@@ -27,7 +27,7 @@ const chromiumFrom = async (dir: string) => {
 
 /**
  * Playwright's Chromium from the project in the working directory, else from
- * `VG_RENDER_MODULES` (set where vibedgames runs checks). The CLI ships as one
+ * `VG_RENDER_MODULES` (set where Vibedgames runs checks). The CLI ships as one
  * bundle without it, so a check uses a copy installed beside it.
  */
 export const loadProjectChromium = async () => {

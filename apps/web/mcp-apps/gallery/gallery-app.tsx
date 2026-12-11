@@ -102,7 +102,7 @@ const GameDetail = ({ app, canMessage, game, onBack }: DetailProps) => (
               void app.sendMessage({
                 content: [
                   {
-                    text: `Help me build a browser game like ${game.name} (${game.playUrl}) with vibedgames.`,
+                    text: `Help me build a browser game like ${game.name} (${game.playUrl}) with Vibedgames.`,
                     type: "text",
                   },
                 ],
@@ -260,7 +260,7 @@ export const GalleryApp = () => {
   return (
     <main className="gallery">
       <header className="toolbar">
-        <span className="brand">vibedgames</span>
+        <span className="brand">Vibedgames</span>
         <input
           type="search"
           aria-label="Search games"

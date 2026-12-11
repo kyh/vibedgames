@@ -93,7 +93,7 @@ export const updateCommand = defineCommand({
       return;
     }
 
-    consola.start("Updating the vg CLI and vibedgames skills...");
+    consola.start("Updating the vg CLI and Vibedgames skills...");
 
     const [cli, skills, factory] = await Promise.all([
       run(manager, globalInstallArgs(manager)),
@@ -120,7 +120,7 @@ export const updateCommand = defineCommand({
     } else if (skills.value) {
       reportSkills(skills.value);
     } else {
-      consola.info("No vibedgames skills installed here or in your home directory: run vg init");
+      consola.info("No Vibedgames skills installed here or in your home directory: run vg init");
     }
 
     if (factory) {

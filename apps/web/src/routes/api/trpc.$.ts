@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const UPGRADE_MESSAGE = "Your vibedgames CLI is out of date — run `npm i -g vibedgames@latest`.";
+const UPGRADE_MESSAGE = "Your Vibedgames CLI is out of date — run `npm i -g vibedgames@latest`.";
 
 const TRPC_BAD_REQUEST = -32_600;
 

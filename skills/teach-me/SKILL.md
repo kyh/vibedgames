@@ -45,7 +45,7 @@ Deep learning needs three things:
 - **Skills** — from building. Gamedev is a craft: the interactive lesson is
   the game project itself, run locally, played, and broken.
 - **Wisdom** — from real players. In gamedev, wisdom is _shipping_: deploy to
-  vibedgames, share the link, watch strangers play, enter a game jam.
+  Vibedgames, share the link, watch strangers play, enter a game jam.
 
 Split fluency (in-the-moment recall) from storage strength (long-term
 retention). Build storage strength with desirable difficulty: retrieval

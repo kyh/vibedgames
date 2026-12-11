@@ -26,7 +26,7 @@ Each agent operates in the shape of Vercel's [Eve](https://vercel.com/blog/intro
 - **Sandboxed workspace.** The agent works only inside its game workspace, and
   runs each subagent's tools there.
 
-The agent does not reimplement any game knowledge. It drives the **vibedgames
+The agent does not reimplement any game knowledge. It drives the **Vibedgames
 skills** and the **`vg` CLI** through its subagents.
 
 You run it with **pnpm scripts** from `apps/factory/` (or with `-F @repo/factory`
@@ -147,7 +147,7 @@ The game's project directory defaults to `apps/factory/.workspaces/<slug>/`
 (gitignored). Pass `--dir <path>` to put it anywhere you like — e.g.
 `pnpm start my-game --idea "…" --dir ~/games/my-game`. If you point it
 **outside this repo**, run `vg init` there first so Claude Code can resolve the
-vibedgames skills. (`stop`, `status`, and `approve-game` take the same `--dir`.)
+Vibedgames skills. (`stop`, `status`, and `approve-game` take the same `--dir`.)
 
 If `--dir` points at a directory that **already contains a project**, the agent
 **builds upon it** instead of scaffolding fresh: it reads the existing source,
@@ -272,7 +272,7 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
 
 ## Running installed (outside this repo)
 
-The factory detects whether it's running inside the vibedgames monorepo:
+The factory detects whether it's running inside the Vibedgames monorepo:
 
 - **In the repo (dev mode):** games default to `apps/factory/.workspaces/<slug>`
   (gitignored) and subagents resolve the dogfooded skills from
@@ -282,7 +282,7 @@ The factory detects whether it's running inside the vibedgames monorepo:
   `start`/`stop`/`status`/`approve` always agree. On first start the factory
   runs **`vg init`** in the game workspace (bootstrapped via
   `npx -y vibedgames init` when `vg` isn't installed yet), which installs the
-  vibedgames skills into the workspace **and** the `vg` CLI globally — the two
+  Vibedgames skills into the workspace **and** the `vg` CLI globally — the two
   things every subagent drives.
 
 ### Building the publishable CLI

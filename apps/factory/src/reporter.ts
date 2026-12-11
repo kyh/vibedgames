@@ -34,7 +34,7 @@ export interface RunSetup {
   /** Which coding-agent CLI runs the subagents ("claude" | "codex"). */
   runner: string;
   workspace: string;
-  /** vibedgames monorepo root in dev mode; null running installed. */
+  /** Vibedgames monorepo root in dev mode; null running installed. */
   repoRoot: string | null;
   existingProject: boolean;
   hasContext: boolean;
@@ -93,7 +93,7 @@ const deployNote = (setup: RunSetup) => {
 const banner = (setup: RunSetup) => {
   log.box(
     [
-      `🎮 vibedgames factory — autonomous game agent`,
+      `🎮 Vibedgames factory — autonomous game agent`,
       ``,
       `Game:      ${setup.slug}`,
       `Idea:      ${setup.idea || "(from existing project / context)"}`,

@@ -14,7 +14,7 @@ Vibedgames is three things that do the same jobs:
 - **The game-studio skills**: Phaser, Three.js, pixel art, VFX, game feel, level
   design, multiplayer, playtesting, deploy. Served by both.
 
-Everything runs on your machine when the tools are there, and on vibedgames'
+Everything runs on your machine when the tools are there, and on Vibedgames'
 servers when they aren't. You never have to install Python, Blender, ffmpeg or
 a browser to use any of it.
 
@@ -49,7 +49,7 @@ For chat apps and agents without a shell. Connecting and reading the skills need
 no account; the first tool that acts for you asks you to sign in (OAuth).
 
 **ChatGPT.** Open the [Vibedgames app in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789),
-click **Connect** (or **Install plugin**) and sign in to vibedgames. In a chat, type
+click **Connect** (or **Install plugin**) and sign in to Vibedgames. In a chat, type
 `@vibedgames` or pick it from **+**. The same listing brings the skills into Codex.
 
 **Claude (claude.ai, Claude Desktop, mobile).** The directory listing is on its
@@ -103,7 +103,7 @@ Install guide with the same steps: [vibedgames.com/install/mcp](https://www.vibe
 One name everywhere: an MCP tool is its `vg` command with `_` for spaces, and the
 API procedure is `<router>.<command>` (`vg games list` → `games_list` →
 `games.list`). Commands that process files take `--where auto|local|cloud`:
-`auto` runs locally when the tools are installed and in a vibedgames container
+`auto` runs locally when the tools are installed and in a Vibedgames container
 otherwise.
 
 Games import two npm packages:
@@ -117,7 +117,7 @@ your credit balance (`vg credits`).
 ## Docs
 
 - [vibedgames.com/docs](https://www.vibedgames.com/docs): CLI, HTTP API, OAuth, MCP, packages.
-- [vibedgames.com/llms.txt](https://www.vibedgames.com/llms.txt): when an agent should reach for vibedgames.
+- [vibedgames.com/llms.txt](https://www.vibedgames.com/llms.txt): when an agent should reach for Vibedgames.
 - [`/openapi.json`](https://www.vibedgames.com/openapi.json): every API operation.
 - [`skills/`](./skills): the skill sources.
 - [`games/`](./games): example games, all deployed and playable.

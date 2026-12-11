@@ -1,6 +1,6 @@
 ---
 name: distribute
-description: "Package a built browser game for somewhere other than vibedgames with `vg distribute`: a zip for web portals (itch.io, Newgrounds, CrazyGames, YouTube Playables), a native iOS app for the App Store, a native Android app for Google Play."
+description: "Package a built browser game for somewhere other than Vibedgames with `vg distribute`: a zip for web portals (itch.io, Newgrounds, CrazyGames, YouTube Playables), a native iOS app for the App Store, a native Android app for Google Play."
 ---
 
 # Vibedgames Distribute
@@ -11,7 +11,7 @@ ends at an account only the person owns, so each flow stops at a file, the
 exact page to upload it to, and what to tell the person.
 
 > **`vg` not on PATH?** Run each `vg <cmd>` as `npx -y vibedgames@latest <cmd>`.
-> Nothing here needs a vibedgames login.
+> Nothing here needs a Vibedgames login.
 
 One subcommand per platform, named for it:
 
@@ -32,7 +32,7 @@ what this machine still lacks to build each store's app, with the fix.
 
 ## 1. Make the build portable first
 
-Off vibedgames a game runs from a folder, inside someone else's page or app,
+Off Vibedgames a game runs from a folder, inside someone else's page or app,
 with nobody to sign in. Fix these in the game before packaging; `vg distribute
 web` checks the ones a file can show.
 
@@ -49,7 +49,7 @@ web` checks the ones a file can show.
 - **Storage and devices are best-effort.** Wrap `localStorage` in `try`/`catch`.
   A portal's iframe usually grants no camera or microphone, so those features
   need a fallback.
-- **The game keeps its own pause and mute.** Outside the vibedgames play page
+- **The game keeps its own pause and mute.** Outside the Vibedgames play page
   nothing draws them for it.
 - **No source maps** in the build you hand out (`source-maps` warning).
 

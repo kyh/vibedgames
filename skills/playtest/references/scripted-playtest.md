@@ -41,7 +41,7 @@ Rule: JSON-serializable primitives only, never raw engine objects — `vg playte
 
 ## Shipping the Hooks
 
-`vg playtest run` and `vg check scripted-playtest` drive the built `dist` and deployed URLs, on this machine and on vibedgames' servers (a cloud run adds `?test=1` to the URL itself), so the hooks ship with the game. One rule covers it:
+`vg playtest run` and `vg check scripted-playtest` drive the built `dist` and deployed URLs, on this machine and on Vibedgames' servers (a cloud run adds `?test=1` to the URL itself), so the hooks ship with the game. One rule covers it:
 
 - `__GAME_TEST_HOOKS__`, and any other code that changes the game for a test, is published only behind `import.meta.env.DEV || ?test=1` (`isPlaytestRequested()` from `@vibedgames/playtest`). `__GAME_DIAGNOSTICS__` is read-only and may ship ungated.
 - A test session is a throwaway: it never writes saves, progress or unlocks, never joins online play, and resets on reload.

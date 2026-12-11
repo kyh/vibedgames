@@ -122,7 +122,7 @@ export const landResult = async (job: Awaited<ReturnType<typeof followJob>>, wha
     process.stderr.write(`  ${path.relative(process.cwd(), file)}\n`);
   }
 
-  process.stderr.write(`${what} ran on vibedgames ($${job.cost_usd ?? 0})\n`);
+  process.stderr.write(`${what} ran on Vibedgames ($${job.cost_usd ?? 0})\n`);
 
   return result;
 };

@@ -42,7 +42,7 @@ export const OAuthConsent = ({
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-1 text-center">
-        <h1 className="text-lg font-light">Connect {name} to vibedgames</h1>
+        <h1 className="text-lg font-light">Connect {name} to Vibedgames</h1>
         <p className="text-muted-foreground text-sm">
           Signed in as <strong>{userName}</strong>
         </p>

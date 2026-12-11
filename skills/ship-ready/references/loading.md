@@ -3,7 +3,7 @@
 A stranger decides within seconds whether to wait. The first visit is cold:
 empty browser cache, empty shader cache, an ordinary connection.
 
-## On vibedgames, the host already does part of this
+## On Vibedgames, the host already does part of this
 
 A game deployed with `vg deploy` is served from `{slug}.vibedgames.com` with:
 

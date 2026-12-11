@@ -18,7 +18,7 @@ everyone. Assist modes and difficulty for players who need more time live in
   angle at any fps).
 - **Menus work from the keyboard**, with visible focus that lands somewhere
   sensible, real labels on controls, and a second pause key (P or Tab) because
-  the browser or a host page may take Escape (fullscreen exit, the vibedgames
+  the browser or a host page may take Escape (fullscreen exit, the Vibedgames
   wrapper, a portal frame).
 
 ## Seeing and hearing

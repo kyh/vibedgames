@@ -201,7 +201,7 @@ const browseCommand = defineCommand({
   args: browseArgs,
   meta: {
     description:
-      "Browse the games on vibedgames, for inspiration or to fork (no login needed). Same as the games_browse MCP tool.",
+      "Browse the games on Vibedgames, for inspiration or to fork (no login needed). Same as the games_browse MCP tool.",
     name: "browse",
   },
   run: async ({ args, rawArgs }) => {

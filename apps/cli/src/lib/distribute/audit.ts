@@ -1,7 +1,7 @@
 import type { PortalLimits, PortalSdk } from "./portals.ts";
 
 /**
- * What a portal does to a build that vibedgames does not: it unpacks a zip
+ * What a portal does to a build that Vibedgames does not: it unpacks a zip
  * under a path it chooses, inside an iframe on its own origin, within limits it
  * sets. Each check here is one way a build that plays at
  * `{slug}.vibedgames.com` fails once that happens.

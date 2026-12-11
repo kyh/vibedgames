@@ -2,13 +2,13 @@
 name: pixel-art
 description: "Generate 2D pixel art assets with `vg generate`: characters, still sprites, backgrounds and parallax layers, background removal, and effect sprites derived from generated video."
 metadata:
-  author: vibedgames
+  author: Vibedgames
   version: "0.1.0"
 ---
 
 # 2D Game Assets
 
-> Requires a signed-in `vg` CLI; the vibedgames server holds the model API keys. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`).
+> Requires a signed-in `vg` CLI; the Vibedgames server holds the model API keys. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`).
 
 Pipeline for 2D pixel art game assets: character → background removal → game backgrounds → FX. Each recipe is independently invokable, run just the part you need.
 

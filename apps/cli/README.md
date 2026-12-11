@@ -1,4 +1,4 @@
-# vibedgames (CLI)
+# Vibedgames (CLI)
 
 The `vg` CLI is designed to be driven by a coding agent, not a human. A human
 prompts their agent ("build me a bomberman game"); the agent runs `vg` + the
@@ -22,7 +22,7 @@ vg new <slug> --engine react-r3f # scaffold a React + R3F + drei + Vite + TS sta
 vg new <slug> --engine none      # minimal Vite + TS + canvas
 vg new <slug> --template owner/repo  # a third-party GitHub template instead (owner/repo[/sub/dir][#ref])
 vg new <slug> --here             # scaffold into the current directory
-vg init [--global] [--agent …]   # install/update the vibedgames skills + CLI
+vg init [--global] [--agent …]   # install/update the Vibedgames skills + CLI
 vg update                        # update the CLI and installed skills to latest
 vg config [list|get|set|unset]   # saved settings, e.g. vg config set generate.provider codex
 vg login              # authenticate via browser
@@ -31,7 +31,7 @@ vg whoami             # show current user
 vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug)
 vg games list         # your games and their live deployments
 vg games delete <slug> --yes   # delete one of your games, permanently
-vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d|camera|multiplayer]  # the games on vibedgames (no login)
+vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d|camera|multiplayer]  # the games on Vibedgames (no login)
 vg fork <slug> [target]  # fork a project's shipped source under a new slug
 vg skills [name]      # list the game-studio skills, or print one's SKILL.md
 vg credits            # credit balance + recent usage
@@ -99,7 +99,7 @@ tool that runs operations it does not list, so MCP gets one tool per default mod
 Commands that process files (`vg asset <tool>`, `vg playtest run`,
 `vg check canvas|scripted-playtest`) take `--where auto|local|cloud`. `auto`
 runs on this machine when the tools it needs are there (ffmpeg, Blender, the
-project's Playwright, …) and otherwise in a vibedgames container, billed by the
+project's Playwright, …) and otherwise in a Vibedgames container, billed by the
 second against your credits. Nothing has to be installed: the Python tools run on
 Pyodide bundled into the CLI (`uv` on PATH is a faster path), and glTF inspect,
 optimize and same-rig `add-animations` are plain JS that runs anywhere, free.

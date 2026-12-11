@@ -33,7 +33,7 @@ default so silence means go:
 - **Music.** Their track wins. Otherwise offer two or three candidates
   (the game's own score, or generated with `vg generate music`) as short
   excerpts with a default. Never "what music do you want?".
-- **Spend.** Generation is billed to their vibedgames credit. State what will
+- **Spend.** Generation is billed to their Vibedgames credit. State what will
   be generated (music, VO, any video) and the likely cost from
   `vg generate pricing <id> --json`, and get a yes before the first paid call.
 

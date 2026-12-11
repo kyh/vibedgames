@@ -113,7 +113,7 @@ const serveHtml = async (page: HtmlPage) => {
   );
 
   const injected = injectShareMeta(html, {
-    description: extractDescription(html) ?? `Play ${title} on vibedgames.`,
+    description: extractDescription(html) ?? `Play ${title} on Vibedgames.`,
     imageUrl: image ? `https://${host}/${image.path}` : "https://www.vibedgames.com/og.jpg",
     title,
     url: `https://${host}${pathname}`,
@@ -174,7 +174,7 @@ const assetHeaders = (contentType: string, requestedPath: string, cacheStatus: s
  *   propagate within a minute.
  * - Asset responses are held in the colo's edge cache, keyed by deployment, so
  *   a warm PoP answers without touching D1 or R2 at all.
- * - `frame-ancestors` blocks arbitrary sites from embedding games; vibedgames
+ * - `frame-ancestors` blocks arbitrary sites from embedding games; Vibedgames
  *   itself can still frame them for previews.
  */
 export default {

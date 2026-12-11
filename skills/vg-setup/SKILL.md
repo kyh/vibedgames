@@ -1,19 +1,19 @@
 ---
 name: vg-setup
-description: "Get the `vg` CLI running and signed in to vibedgames. Use before the first `vg` command in a session, when `vg` is not found, or when a command says not logged in."
+description: "Get the `vg` CLI running and signed in to Vibedgames. Use before the first `vg` command in a session, when `vg` is not found, or when a command says not logged in."
 ---
 
 # vg setup
 
 Skills that run commands use the `vg` CLI. This gets it working with no global
 install. Signing in is optional. Scaffolding, coding and local playtesting work
-without an account. Only the commands that reach vibedgames need one (step 2).
+without an account. Only the commands that reach Vibedgames need one (step 2).
 When the user will need one, ask early, so the one human step doesn't interrupt
 a build later.
 
 ## 0. MCP tools instead of the CLI
 
-The plugin also connects the vibedgames MCP server. Its tools match the CLI's
+The plugin also connects the Vibedgames MCP server. Its tools match the CLI's
 server commands, named for them with `_` for spaces: `whoami`, `credits`,
 `deploy`, `games_list`, `games_delete`, `fork`, `games_browse`, `skills`, the
 `generate_*` tools, the `asset_*` tools (`asset_status` follows their jobs),
@@ -44,9 +44,9 @@ other agents.
 
 ## 2. Check sign-in
 
-Only commands that reach vibedgames need an account: `deploy`, `fork`,
+Only commands that reach Vibedgames need an account: `deploy`, `fork`,
 `generate` (except runs the `codex` provider handles locally; `--async` runs and
-URL references fall back to vibedgames), `credits`, `playtest run`, `whoami`,
+URL references fall back to Vibedgames), `credits`, `playtest run`, `whoami`,
 and any `vg asset` or `vg check` run that goes to the cloud (`--where cloud`, or
 `auto` when a tool it needs isn't installed).
 `vg new` and plain `vg playtest` work without an account. The first

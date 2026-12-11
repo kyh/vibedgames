@@ -1,6 +1,6 @@
 ---
 name: release
-description: 'Ship vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
+description: 'Ship Vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
 allowed-tools: Bash(*), Read, Edit, Write, AskUserQuestion
 ---
 
@@ -138,7 +138,7 @@ The directory takes a zip of `apps/openai-plugin/` (manifest + assets) with ever
 
 ## `claude`: Claude directory connector
 
-vibedgames is listed as an MCP connector (`https://www.vibedgames.com/mcp`), not a plugin: the plugin was refused under directory policy 4B (AI media generation). `/mcp` and its skills ship with every push to main, so there is nothing to build: a resubmission is the listing form.
+Vibedgames is listed as an MCP connector (`https://www.vibedgames.com/mcp`), not a plugin: the plugin was refused under directory policy 4B (AI media generation). `/mcp` and its skills ship with every push to main, so there is nothing to build: a resubmission is the listing form.
 
 1. Confirm production serves what the listing claims: `curl -s https://www.vibedgames.com/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'` and list the tool names.
 2. Diff that list against the last `claude-connector@` tag's notes (`git tag -n99 <tag>`): new, renamed and removed tools are what the form's description and the reviewer need to hear.

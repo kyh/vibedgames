@@ -272,7 +272,7 @@ export const playtestRunCommand = defineCommand({
   args: runArgs,
   meta: {
     description:
-      "Let a model play the game and report how it went — reads the game's diagnostics each tick, decides what to hold, drives real input. Needs the diagnostics contract (see the playtest skill). `--where cloud` plays the built game (`--build`, dist/ by default) on vibedgames' servers instead of a browser here.",
+      "Let a model play the game and report how it went — reads the game's diagnostics each tick, decides what to hold, drives real input. Needs the diagnostics contract (see the playtest skill). `--where cloud` plays the built game (`--build`, dist/ by default) on Vibedgames' servers instead of a browser here.",
     name: "run",
   },
   run: async ({ args, rawArgs }) => {

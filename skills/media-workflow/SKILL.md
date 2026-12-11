@@ -13,7 +13,7 @@ description: "Chain several `vg generate` steps into one piece of game media —
 Use this skill when one model call is not enough. Everything here serves a
 game: its cutscenes, its characters' voices, its trailer's raw material, its
 store and social art. A media request unrelated to a game is out of scope for
-vibedgames.
+Vibedgames.
 
 ## Recipes
 

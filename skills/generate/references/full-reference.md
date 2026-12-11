@@ -9,7 +9,7 @@ npm install -g vibedgames            # optional: puts `vg` on PATH
 npx -y vibedgames@latest generate …  # same thing, no install
 ```
 
-Commands that reach vibedgames need a signed-in account (`vg login`, or an API key in `VG_TOKEN`); see the `vg-setup` skill. The `codex` provider below needs no vibedgames account. The vibedgames server holds the model API keys, so there is no per-machine API-key configuration step.
+Commands that reach Vibedgames need a signed-in account (`vg login`, or an API key in `VG_TOKEN`); see the `vg-setup` skill. The `codex` provider below needs no Vibedgames account. The Vibedgames server holds the model API keys, so there is no per-machine API-key configuration step.
 
 ## models: search and inspect
 
@@ -68,7 +68,7 @@ Any model input parameter can be passed as `--<param> <value>`. Run `vg generate
 
 ### Provider: codex (use your own Codex plan for images)
 
-If you have a Codex plan that includes image generation, the `codex` provider generates images locally through the `codex` CLI instead of the vibedgames catalog — nothing hits the vibedgames backend. Opt in once with `vg config set generate.provider codex` (or `VG_GENERATE_PROVIDER=codex` for one shell): OpenAI image runs (`openai/gpt-image-*`) that Codex can serve then go to Codex, and every other endpoint stays on vibedgames. A run Codex can't serve (`--async`, a URL reference) uses vibedgames and says so on stderr. `--provider codex` forces Codex for one run whatever the endpoint; Codex runs its own built-in image model, so use it for OpenAI-style image work only. It needs **no vibedgames auth** (`vg login` / `VG_TOKEN` are not required); the only credential is your own signed-in Codex plan.
+If you have a Codex plan that includes image generation, the `codex` provider generates images locally through the `codex` CLI instead of the Vibedgames catalog — nothing hits the Vibedgames backend. Opt in once with `vg config set generate.provider codex` (or `VG_GENERATE_PROVIDER=codex` for one shell): OpenAI image runs (`openai/gpt-image-*`) that Codex can serve then go to Codex, and every other endpoint stays on vibedgames. A run Codex can't serve (`--async`, a URL reference) uses Vibedgames and says so on stderr. `--provider codex` forces Codex for one run whatever the endpoint; Codex runs its own built-in image model, so use it for OpenAI-style image work only. It needs **no Vibedgames auth** (`vg login` / `VG_TOKEN` are not required); the only credential is your own signed-in Codex plan.
 
 ```bash
 # Text-to-image via your Codex plan. The endpoint_id is required by the
@@ -117,7 +117,7 @@ Notes:
 **Failure semantics** (deterministic, for agent control flow):
 
 - Success → exit `0`, `downloaded_files` non-empty.
-- `codex` not on `PATH`, exec non-zero, or zero images produced → the command prints a single clean `ERROR` line to stderr (no stack trace) and exits **non-zero**; the message says which (missing binary / declined request / no image access) and names the vibedgames fallback. Codex's own output already streamed to stderr above it.
+- `codex` not on `PATH`, exec non-zero, or zero images produced → the command prints a single clean `ERROR` line to stderr (no stack trace) and exits **non-zero**; the message says which (missing binary / declined request / no image access) and names the Vibedgames fallback. Codex's own output already streamed to stderr above it.
 - Every copy failed → exit `1` with `download_failures` populated and `downloaded_files` empty.
 
 ## status: async job
@@ -166,7 +166,7 @@ Searches generative-model documentation, guides, and API references.
 ## Updating
 
 ```bash
-vg update   # update the CLI and the vibedgames skills
+vg update   # update the CLI and the Vibedgames skills
 ```
 
 `vg` also checks for a newer version once a day and installs it (`vg config set update.auto false` turns that off). `npx -y vibedgames@latest` always runs the newest release.
@@ -243,7 +243,7 @@ vg generate pricing <endpoint_id> --json
 | Symptom                    | Likely cause                                            | Fix                                                                                |
 | -------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `422 Unprocessable Entity` | Wrong field name or missing required field              | `vg generate schema <endpoint_id> --json` and read `validation_errors`             |
-| `401 Unauthorized`         | The vibedgames server is missing its generation API key | The platform operator must configure the server credentials and redeploy / restart |
+| `401 Unauthorized`         | The Vibedgames server is missing its generation API key | The platform operator must configure the server credentials and redeploy / restart |
 | `Endpoint not found`       | Wrong endpoint ID, deprecated, or typo                  | `vg generate models "<task>" --json` to discover                                   |
 | `unknown_endpoint: …`      | The endpoint ID has no published price, so it can't run | `vg generate models --endpoint_id <id> --json`, or search for another endpoint     |
 | `Input validation failed`  | An endpoint or request ID with a capital or a symbol    | Spell endpoint IDs as `vg generate models` lists them, request IDs as returned     |
@@ -251,7 +251,7 @@ vg generate pricing <endpoint_id> --json
 
 ## Environment
 
-The CLI itself takes no required env vars — it talks to the vibedgames proxy, which holds the generation credentials server-side. Override the proxy URL with `VG_API_URL` if pointing at a non-default deployment.
+The CLI itself takes no required env vars — it talks to the Vibedgames proxy, which holds the generation credentials server-side. Override the proxy URL with `VG_API_URL` if pointing at a non-default deployment.
 
 Saved preferences live in `vg config` (`vg config list --json` shows each value and where it comes from). An env var overrides its saved setting for that process:
 

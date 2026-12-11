@@ -24,7 +24,7 @@ parts.json (the manifest check-part-coverage reads).
 
 Runs on this machine when the project has vite, three and playwright with its Chromium;
 otherwise packs the factory, the local modules it imports and the public/ files it loads,
-and renders on vibedgames' servers (billed from $0.01).
+and renders on Vibedgames' servers (billed from $0.01).
 
   --project <dir>       Project the factory lives in (default: .)
   --factory <file>      Factory module, relative to --project
@@ -250,7 +250,7 @@ const renderInCloud = async (project: string, input: Params, outDir: string) => 
   const result = cloudResult.safeParse(job.result);
 
   consola.success(
-    `rendered ${result.data?.views.join(", ") ?? ""} on vibedgames ($${job.cost_usd ?? 0}) -> ${outDir}`,
+    `rendered ${result.data?.views.join(", ") ?? ""} on Vibedgames ($${job.cost_usd ?? 0}) -> ${outDir}`,
   );
   report(result.data?.contact, result.data?.problems ?? []);
 };

@@ -14,7 +14,7 @@ export const logoutCommand = defineCommand({
 
     if (config && !(await revokeLogin(config))) {
       consola.warn(
-        "vibedgames didn't end this login, so only this computer forgets it. Disconnect it in Settings to stop it now.",
+        "Vibedgames didn't end this login, so only this computer forgets it. Disconnect it in Settings to stop it now.",
       );
     }
 

@@ -1,11 +1,11 @@
 ---
 name: deploy
-description: "Deploy a static browser game (Vite, Phaser, Three.js, plain HTML) to vibedgames with `vg deploy`."
+description: "Deploy a static browser game (Vite, Phaser, Three.js, plain HTML) to Vibedgames with `vg deploy`."
 ---
 
 # Vibedgames Deploy
 
-Deploy static browser games to `{slug}.vibedgames.com` using the vibedgames CLI.
+Deploy static browser games to `{slug}.vibedgames.com` using the Vibedgames CLI.
 
 > **`vg` not on PATH?** Don't stop to install it: run each `vg <cmd>` below
 > as `npx -y vibedgames@latest <cmd>` — same flags, same output. The
@@ -106,7 +106,7 @@ To ship a custom cover, drop **`og.jpg`** (1200×630+ landscape; `og.png` and
 Vite project). No meta tags needed. To fully own share meta instead, add your
 own `og:` tags — the platform then serves the page untouched.
 
-> **Somewhere other than vibedgames?** itch.io, Newgrounds, the App Store and
+> **Somewhere other than Vibedgames?** itch.io, Newgrounds, the App Store and
 > Google Play take the same build: see the `distribute` skill.
 
 ## Rules
@@ -121,7 +121,7 @@ own `og:` tags — the platform then serves the page untouched.
 - **Guard `localStorage`.** Games run inside the web app's iframe; an unguarded access throws on boot and the game is dead. Wrap reads and writes in `try`/`catch` and treat storage as best-effort
 - If the user doesn't specify a slug, ask them for one or derive it from the project name
 - If `vibedgames.json` exists in the deploy directory, the slug is read from there automatically
-- `vg games list --json` lists your games (slug, size, deploy time); `vg games delete <slug> --yes` removes one and all its files, permanently; `vg games browse` lists everyone's games on vibedgames
+- `vg games list --json` lists your games (slug, size, deploy time); `vg games delete <slug> --yes` removes one and all its files, permanently; `vg games browse` lists everyone's games on Vibedgames
 
 ## Config file (optional)
 

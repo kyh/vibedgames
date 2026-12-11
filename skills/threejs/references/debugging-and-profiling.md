@@ -5,7 +5,7 @@ A scene that builds but renders black, or runs at 12fps on a phone, is the most 
 **Verify objectively, not by eyeballing.** Use `vg check canvas` to confirm a running build actually draws non-blank pixels — it loads the page in headless Chromium, screenshots the canvas, and reports pixel variance. A green check beats "looks fine to me," and it catches black-screen regressions in CI / before `vg deploy`.
 
 ```bash
-# runs locally with playwright in the project, otherwise on vibedgames' servers against dist/ (`--where cloud` forces it)
+# runs locally with playwright in the project, otherwise on Vibedgames' servers against dist/ (`--where cloud` forces it)
 vg check canvas http://localhost:5173 --out /tmp/frame.png
 # exit 0 = rendered; 1 = blank/solid or uncaught page error; 2 = error
 ```

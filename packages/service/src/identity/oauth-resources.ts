@@ -1,5 +1,5 @@
 /**
- * The protected resources vibedgames issues OAuth access tokens for (RFC
+ * The protected resources Vibedgames issues OAuth access tokens for (RFC
  * 8707), on the host the request arrived at: `/mcp` for MCP clients, `/api`
  * for the REST and RPC API. A token's `aud` names one, and each surface
  * accepts only its own, so a token granted for MCP cannot drive the API.

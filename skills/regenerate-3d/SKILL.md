@@ -5,7 +5,7 @@ description: "Build a 3D character-selector scene entirely from `vg generate` ou
 
 # regenerate-3d Skill
 
-> **Runtime:** Asset generation steps use the `vg generate` CLI (image, 3D, video and material models); the final deliverable is a static HTML page with Three.js and the generated assets bundled in. The generation credentials live on the vibedgames server, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). See the `generate` skill for the command reference — including its async-job recovery rule (keep the `request_id`, resume with `status`, never re-`run` after an ambiguous failure).
+> **Runtime:** Asset generation steps use the `vg generate` CLI (image, 3D, video and material models); the final deliverable is a static HTML page with Three.js and the generated assets bundled in. The generation credentials live on the Vibedgames server, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). See the `generate` skill for the command reference — including its async-job recovery rule (keep the `request_id`, resume with `status`, never re-`run` after an ambiguous failure).
 
 End-to-end recipe to ship a polished, multi-character 3D web experience using generative models.
 It is a scene recipe, not the way to make a character: generating, rigging and animating one is the `3d.md` reference of the `model-catalog` skill, and this recipe runs exactly that path once per character.
@@ -51,7 +51,7 @@ Steps 1–3 and 5 are the same `vg generate` / MCP calls the `3d.md` reference s
 
 ## Generate at build time, never from the deployed page
 
-Every generation step runs on your machine through `vg generate`, and the page ships the results as static files. A deployed game is untrusted code on its own subdomain: it gets no vibedgames session, and a `VG_TOKEN` (or any provider key) embedded in the page is a key every visitor can copy and spend.
+Every generation step runs on your machine through `vg generate`, and the page ships the results as static files. A deployed game is untrusted code on its own subdomain: it gets no Vibedgames session, and a `VG_TOKEN` (or any provider key) embedded in the page is a key every visitor can copy and spend.
 
 For a create-your-own mode, pre-generate a pool of extra characters with the same pipeline (the same steps 1–3; check cost with `vg generate pricing <endpoint_id>`) and let visitors pick or shuffle through it.
 

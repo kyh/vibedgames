@@ -319,7 +319,7 @@ const recipeCommand = (name: AssetRecipe) => {
   return defineCommand({
     args,
     meta: {
-      description: `${RECIPES[name].title}. Runs locally when ${RECIPES[name].tools.join(" and ")} is installed, else on vibedgames' servers (billed from $0.01).`,
+      description: `${RECIPES[name].title}. Runs locally when ${RECIPES[name].tools.join(" and ")} is installed, else on Vibedgames' servers (billed from $0.01).`,
       name,
     },
     run: async ({ args: given, rawArgs }) => {
@@ -353,7 +353,7 @@ const recipeCommand = (name: AssetRecipe) => {
 
         if (!writeStructured(report, given)) {
           consola.success(
-            `${name} done ${chosen === "local" ? "on this machine" : "on vibedgames"}`,
+            `${name} done ${chosen === "local" ? "on this machine" : "on Vibedgames"}`,
           );
 
           for (const output of report.outputs) {

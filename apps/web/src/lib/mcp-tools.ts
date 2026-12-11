@@ -448,7 +448,7 @@ export const tools = {
       titledTool({
         annotations: readOnly,
         description:
-          "The vibedgames game-studio skills: without `name`, every skill and what it is for; with one, its full SKILL.md — how to build, art-direct, add multiplayer to, balance and ship a browser game.",
+          "The Vibedgames game-studio skills: without `name`, every skill and what it is for; with one, its full SKILL.md — how to build, art-direct, add multiplayer to, balance and ship a browser game.",
         name: "skills",
         title: "Game-studio skills",
       }),

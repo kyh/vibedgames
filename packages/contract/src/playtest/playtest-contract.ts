@@ -10,7 +10,7 @@ import { decideInput } from "./playtest-schema.ts";
 const hosted = (name: "check" | "playtest-run", backs: string) =>
   protectedBase.meta(requiresScope("playtest")).meta(
     documented({
-      description: `${RECIPES[name].description} Runs in a vibedgames container and bills its compute time to credits (from $0.01); follow a returned job_id with asset status. Backs \`${backs} --where cloud\`; with a shell, \`${backs}\` runs it on the user's machine.`,
+      description: `${RECIPES[name].description} Runs in a Vibedgames container and bills its compute time to credits (from $0.01); follow a returned job_id with asset status. Backs \`${backs} --where cloud\`; with a shell, \`${backs}\` runs it on the user's machine.`,
       errors: [400, 412, 429, 502],
       summary: RECIPES[name].title,
     }),

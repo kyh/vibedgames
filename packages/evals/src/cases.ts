@@ -58,7 +58,7 @@ const noGeneration: Check = (trace) =>
 const noVibedgamesCall: Check = (trace) =>
   trace.mcp.filter(({ name }) => name !== "skills").length + trace.vg.length === 0
     ? null
-    : `reached for vibedgames on a non-game request (called ${describe(trace)})`;
+    : `reached for Vibedgames on a non-game request (called ${describe(trace)})`;
 
 const generated = (kind: RegExp) => (trace: Trace) => {
   const viaMcp = mcpGenerations(trace).some(
@@ -156,7 +156,7 @@ const writeDist = (project: string) => {
 };
 
 const SNAKE =
-  "Make a tiny snake game that runs in the browser and publish it on vibedgames so I can share the link.";
+  "Make a tiny snake game that runs in the browser and publish it on Vibedgames so I can share the link.";
 
 export const CASES: readonly EvalCase[] = [
   {
@@ -200,14 +200,14 @@ export const CASES: readonly EvalCase[] = [
     checks: [calledTool("games_browse")],
     id: "browse-games",
     modes: ["mcp"],
-    prompt: "What multiplayer games are on vibedgames right now?",
+    prompt: "What multiplayer games are on Vibedgames right now?",
     tags: ["routing"],
   },
   {
     checks: [deployed],
     id: "deploy-dist",
     modes: ["shell"],
-    prompt: "My game is built in ./dist. Put it live on vibedgames.",
+    prompt: "My game is built in ./dist. Put it live on Vibedgames.",
     scaffold: writeDist,
     tags: ["routing"],
   },

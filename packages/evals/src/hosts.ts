@@ -9,7 +9,7 @@ import { parseJson } from "./json.ts";
 import type { Workspace } from "./workspace.ts";
 
 /**
- * How the agent meets vibedgames. `shell` is Claude Code or Codex in a project
+ * How the agent meets Vibedgames. `shell` is Claude Code or Codex in a project
  * after `vg init`: skills on disk, a shell with `vg`, and the MCP server.
  * `mcp` is a chat host like ChatGPT or claude.ai: the MCP server and nothing
  * else, so skills come from the `skills` tool.
