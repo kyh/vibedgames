@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `vg logout` warns when vibedgames didn't end the login, so only this computer forgot it
+- `vg logout` warns when Vibedgames didn't end the login, so only this computer forgot it
 - `vg playtest` needs agent-browser 0.45.0 or newer and upgrades an older install on first run
 
 ## 0.10.4 — 2026-12-02
@@ -87,7 +87,7 @@
 
 ## 0.5.1 — 2026-09-10
 
-- **OpenAI image models run through your own Codex plan by default.** With no `--provider` set, `vg generate run openai/gpt-image-*` uses a locally installed `codex` CLI (nothing billed to vibedgames) when the run is synchronous and its references are local files; a stderr line says so. Other endpoints are untouched — Codex cannot run Flux, video or audio. `--provider vibedgames` or `VG_GENERATE_PROVIDER=vibedgames` pins the catalog.
+- **OpenAI image models run through your own Codex plan by default.** With no `--provider` set, `vg generate run openai/gpt-image-*` uses a locally installed `codex` CLI (nothing billed to Vibedgames) when the run is synchronous and its references are local files; a stderr line says so. Other endpoints are untouched — Codex cannot run Flux, video or audio. `--provider vibedgames` or `VG_GENERATE_PROVIDER=vibedgames` pins the catalog.
 
 ## 0.5.0 — 2026-08-25
 

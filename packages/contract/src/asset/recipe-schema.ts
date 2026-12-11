@@ -652,7 +652,7 @@ export const statusInput = z.object({
 
 /** What the asset procedures say about how a recipe runs and is billed, unless a recipe says otherwise. */
 export const RECIPE_HOSTING =
-  "Runs in a vibedgames container and bills its compute time to credits (from $0.01). `vg asset` runs it on the caller's machine instead when the tool it needs is installed.";
+  "Runs in a Vibedgames container and bills its compute time to credits (from $0.01). `vg asset` runs it on the caller's machine instead when the tool it needs is installed.";
 
 interface RecipeDefinition {
   title: string;
@@ -679,14 +679,14 @@ export const RECIPES = {
     title: "Add animations to a character",
     capSeconds: 300,
     hosting:
-      "Same-rig GLBs are merged in the call, free; any other clip runs in a vibedgames container billed by the second (from $0.01), or on the caller's machine when Blender is installed. Backs `vg asset add-animations`.",
+      "Same-rig GLBs are merged in the call, free; any other clip runs in a Vibedgames container billed by the second (from $0.01), or on the caller's machine when Blender is installed. Backs `vg asset add-animations`.",
     image: "blender",
     input: addAnimationsInput,
     tools: ["blender"],
   },
   check: {
     description:
-      "Runs a `vg check` on a built game in headless Chromium on vibedgames' servers: `canvas` fails on a blank canvas or an uncaught page error and screenshots it; `scripted-playtest` drives a fixed input sweep and reports whether the game moved and progressed. For a caller with no shell or no browser. `result.code` is the check's exit code (0 passed, 1 failed) and `result.stdout` its report.",
+      "Runs a `vg check` on a built game in headless Chromium on Vibedgames' servers: `canvas` fails on a blank canvas or an uncaught page error and screenshots it; `scripted-playtest` drives a fixed input sweep and reports whether the game moved and progressed. For a caller with no shell or no browser. `result.code` is the check's exit code (0 passed, 1 failed) and `result.stdout` its report.",
     title: "Check a built game",
     capSeconds: 180,
     image: "browser",
@@ -732,7 +732,7 @@ export const RECIPES = {
   },
   "playtest-run": {
     description:
-      "Lets the decision model play a built game in headless Chromium on vibedgames' servers and report how it went: what it pressed, how far it moved, whether the score rose, what got stuck, page errors. The game needs the diagnostics contract (the playtest skill). For a caller with no shell or no browser. `result.code` is the run's exit code (0 passed, 1 failed) and `result.stdout` its report (`--json` makes it JSON).",
+      "Lets the decision model play a built game in headless Chromium on Vibedgames' servers and report how it went: what it pressed, how far it moved, whether the score rose, what got stuck, page errors. The game needs the diagnostics contract (the playtest skill). For a caller with no shell or no browser. `result.code` is the run's exit code (0 passed, 1 failed) and `result.stdout` its report (`--json` makes it JSON).",
     title: "Let a model playtest a built game",
     capSeconds: 300,
     image: "browser",
@@ -770,7 +770,7 @@ export const RECIPES = {
   },
   tool: {
     description:
-      "Runs one of the hosted `vg asset` image, sprite and sheet tools on vibedgames' servers: the same code the CLI runs on the user's machine. Internal: each tool is served as its own procedure, never this recipe by name.",
+      "Runs one of the hosted `vg asset` image, sprite and sheet tools on Vibedgames' servers: the same code the CLI runs on the user's machine. Internal: each tool is served as its own procedure, never this recipe by name.",
     title: "Run a hosted vg asset tool",
     capSeconds: 120,
     image: "tools",

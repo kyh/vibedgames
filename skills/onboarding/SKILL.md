@@ -5,7 +5,7 @@ description: "Design a game's first minute: invisible tutorials, difficulty curv
 
 # Onboarding & difficulty
 
-A vibedgames player arrives cold from a link, mid-conversation, with seconds
+A Vibedgames player arrives cold from a link, mid-conversation, with seconds
 of patience. The first session is the whole funnel: studios call it the
 **FTUE** (first-time user experience), and its targets are the first five
 audit items below. Fun is learning: the game

@@ -2,7 +2,7 @@
 
 This skill's teaching loop and its four `*-FORMAT.md` files are adapted from the
 `teach` skill in **Matt Pocock**'s <https://github.com/mattpocock/skills> (MIT),
-rewritten for building browser games with the vibedgames toolchain.
+rewritten for building browser games with the Vibedgames toolchain.
 
 ## License (reproduced from upstream — retained as MIT requires)
 

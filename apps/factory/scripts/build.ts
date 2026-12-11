@@ -61,7 +61,7 @@ await writeFile(
     {
       bin: { "vg-factory": "bin/vg-factory.js" },
       dependencies,
-      description: "vibedgames factory — an autonomous agent that builds and runs browser games",
+      description: "Vibedgames factory — an autonomous agent that builds and runs browser games",
       engines: { node: ">=20.11" },
       files: ["bin", "agents"],
       name: "@vibedgames/factory",

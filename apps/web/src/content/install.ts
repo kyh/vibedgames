@@ -128,7 +128,7 @@ export const installMcpDoc: Doc = {
         {
           items: [
             "**Assets** — `generate_image`, `generate_video`, `generate_3d`, `generate_music`, `generate_sound`, `generate_speech` and the rest, on default models.",
-            "**Asset processing** — `asset_video_to_sheet`, `asset_add_animations`, `asset_optimize`, `asset_audio_master` and the rest turn generated media into game-ready sprites, models and sound on vibedgames' servers; `asset_process_sheet`, `asset_pack_spritesheet`, `asset_pixel_snapper` and the other `asset_<tool>` tools cut, key and pack sprites.",
+            "**Asset processing** — `asset_video_to_sheet`, `asset_add_animations`, `asset_optimize`, `asset_audio_master` and the rest turn generated media into game-ready sprites, models and sound on Vibedgames' servers; `asset_process_sheet`, `asset_pack_spritesheet`, `asset_pixel_snapper` and the other `asset_<tool>` tools cut, key and pack sprites.",
             "**Playtest** — `playtest_run` has a model play the built game and report; `check` runs a blank-canvas or scripted-input check with a screenshot.",
             "**Deploy** — `deploy` puts a built game live at `{slug}.vibedgames.com`; `games_list`, `games_delete` and `fork` manage what is there.",
             "**Skills** — `skills` serves the same game-studio playbooks the CLI installs, and clients with MCP's skills extension load them directly.",
@@ -143,7 +143,7 @@ export const installMcpDoc: Doc = {
       blocks: [
         {
           items: [
-            "Show me some games built on vibedgames",
+            "Show me some games built on Vibedgames",
             "Generate a pixel-art knight sprite sheet for my platformer",
             "Make a short chiptune loop for the title screen",
             "Deploy the game in ./dist",

@@ -6,7 +6,7 @@ import { die, landResult, shipPaths, uploadArchive } from "../../lib/cloud-run.t
 import { followJob } from "../../lib/recipe-job.ts";
 
 /**
- * `vg asset <tool> --where cloud`: runs the tool on vibedgames' servers (`asset.<camelCase tool>`) with
+ * `vg asset <tool> --where cloud`: runs the tool on Vibedgames' servers (`asset.<camelCase tool>`) with
  * the files its arguments name, then writes what it wrote back at the same paths here.
  */
 export const runToolInCloud = async (tool: HostedAssetToolName, argv: readonly string[]) => {
@@ -24,7 +24,7 @@ export const runToolInCloud = async (tool: HostedAssetToolName, argv: readonly s
   );
 
   if (job.status === "failed") {
-    die(job.error ?? `vg asset ${tool} failed on vibedgames.`);
+    die(job.error ?? `vg asset ${tool} failed on Vibedgames.`);
   }
 
   await landResult(job, tool);

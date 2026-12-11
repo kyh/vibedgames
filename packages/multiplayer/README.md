@@ -503,7 +503,7 @@ The server enforces game-agnostic structural limits regardless
 
 ## Server
 
-Speaks the vibedgames party server's protocol
+Speaks the Vibedgames party server's protocol
 ([`apps/party`](https://github.com/kyh/vibedgames/tree/main/apps/party)), which
 handles shared state, player state, events, capacity, reconnection, host
 election, server time, claims, ticks, interest, limits, locks and lobbies

@@ -77,8 +77,8 @@ const runInit: (cwd: string, viaNpx: boolean) => Promise<boolean> = async (cwd, 
 
 /**
  * Verify the external tools the factory drives before a run, and — when
- * running installed (outside the vibedgames repo) — set the game workspace up
- * with the vibedgames skills + vg CLI via `vg init`. Hard failures are
+ * running installed (outside the Vibedgames repo) — set the game workspace up
+ * with the Vibedgames skills + vg CLI via `vg init`. Hard failures are
  * reported and return false; the run must not start without them.
  */
 export const preflight = async (workspace: string, runner: Runner, reporter: Reporter) => {
@@ -109,7 +109,7 @@ export const preflight = async (workspace: string, runner: Runner, reporter: Rep
 
     if (runner === "codex" && !existsSync(path.resolve(workspace, "AGENTS.md"))) {
       reporter.warn(
-        "codex runner: no AGENTS.md in the game workspace — run `vg init -a codex` there so codex subagents see the vibedgames skills.",
+        "codex runner: no AGENTS.md in the game workspace — run `vg init -a codex` there so codex subagents see the Vibedgames skills.",
       );
     }
 
@@ -124,7 +124,7 @@ export const preflight = async (workspace: string, runner: Runner, reporter: Rep
   }
 
   reporter.info(
-    "Setting up the game workspace — installing the vibedgames skills and vg CLI (one-time, ~a minute)…",
+    "Setting up the game workspace — installing the Vibedgames skills and vg CLI (one-time, ~a minute)…",
   );
 
   if (await runInit(workspace, !hasVg)) {

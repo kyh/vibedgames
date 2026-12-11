@@ -34,7 +34,7 @@ const embedded = () =>
   typeof window !== "undefined" && window.parent !== window && window.name === WRAPPER_FRAME_NAME;
 
 /**
- * Whether the game runs inside the wrapper page (the vibedgames play view)
+ * Whether the game runs inside the wrapper page (the Vibedgames play view)
  * rather than standalone: at its own origin, in a native shell, or framed by a
  * game portal. The wrapper owns chrome the game must not duplicate — its own
  * pause button, for one.

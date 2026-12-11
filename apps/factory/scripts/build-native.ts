@@ -101,7 +101,7 @@ const writePackage = (platform: Platform) => {
     `${JSON.stringify(
       {
         cpu: [cpu],
-        description: `The vibedgames factory, compiled for ${platform}`,
+        description: `The Vibedgames factory, compiled for ${platform}`,
         files: ["bin", "agents"],
         name: `@vibedgames/factory-${platform}`,
         os: [os],

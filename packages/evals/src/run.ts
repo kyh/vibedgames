@@ -12,7 +12,7 @@ import { createWorkspace, ensureCli } from "./workspace.ts";
 const USAGE = `Usage: pnpm eval [options]
 
 Runs each eval case through your local Claude Code and Codex, on your own
-logins, against a mock vibedgames MCP server: listings and skills come from
+logins, against a mock Vibedgames MCP server: listings and skills come from
 --upstream, generation and deploys are recorded and never billed.
 
   --host <claude|codex>   repeatable; default both

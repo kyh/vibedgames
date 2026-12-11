@@ -126,7 +126,7 @@ const hostedTool = (name: string | undefined) =>
 
 /**
  * Run `vg asset <tool> …` with the tool's raw arguments. The tools ship inside the CLI, so they
- * run here unless `--where cloud` sends them to vibedgames' servers (`asset.<camelCase tool>`).
+ * run here unless `--where cloud` sends them to Vibedgames' servers (`asset.<camelCase tool>`).
  */
 export const runAssetTool = async (argv: readonly string[]) => {
   const [name, ...args] = argv;

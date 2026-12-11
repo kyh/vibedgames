@@ -1,9 +1,9 @@
 ---
 name: fork
-description: "Fork a deployed vibedgames game's source to build on it, or make your own deploy forkable."
+description: "Fork a deployed Vibedgames game's source to build on it, or make your own deploy forkable."
 ---
 
-# Forking vibedgames projects
+# Forking Vibedgames projects
 
 `vg deploy --source` ships the project **source** alongside the built bundle.
 Once shipped, any logged-in user can pull it down, re-slug it, and build on it —

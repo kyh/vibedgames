@@ -1,6 +1,6 @@
 # Generating a sound bank
 
-Every sound below goes through `vg generate`, so it is billed to the vibedgames
+Every sound below goes through `vg generate`, so it is billed to the Vibedgames
 account and needs no other key. Check the schema and price before the first
 call of a batch: `vg generate schema <id> --json`, `vg generate pricing <id> --json`.
 
