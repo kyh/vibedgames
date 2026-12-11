@@ -17,7 +17,7 @@ vg asset pixel-snapper \
 ```bash
 vg asset pixel-snapper \
   path/to/your/sprite.png \
-  experiments/<timestamp>-pixel-snap/sprite-snapped.png \
+  game-assets/<slug>/runs/<timestamp>-pixel-snapper-sprite/sprite-snapped.png \
   --k-colors 256
 ```
 
@@ -25,7 +25,7 @@ vg asset pixel-snapper \
 
 ```bash
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
-OUT_DIR=experiments/${TIMESTAMP}-pixel-snap-batch
+OUT_DIR=game-assets/<slug>/runs/${TIMESTAMP}-pixel-snapper-batch
 mkdir -p "$OUT_DIR"
 for f in path/to/your/sprites/*.png; do
   name=$(basename "$f" .png)
@@ -70,14 +70,14 @@ Use `vg asset pixel-snapper-sheet` when the input is already a sheet with known 
 ```bash
 vg asset pixel-snapper-sheet \
   path/to/your/walk-south.png \
-  experiments/<timestamp>-pixel-snap-walk/walk-south-snapped.png \
+  game-assets/<slug>/runs/<timestamp>-pixel-snapper-walk/walk-south-snapped.png \
   --cols 6 --rows 1 --k-colors 256
 ```
 
 ## Quick Sanity Checks
 
 - **Input dims**: `vg asset scale-image size input.png`.
-- **Output dims**: same. The script also prints them on completion.
+- **Output dims**: same. `vg asset pixel-snapper` also prints them on completion.
 - **Was the fallback triggered?** If output is exactly 64×64 and input is large, step-detection failed. Either change `k_colors` significantly, or this image isn't a pixel-snapping candidate.
 - **Did colors collapse to nothing?** If output is mostly one color, `k_colors` is too low; double it.
 
@@ -88,11 +88,12 @@ repo, so the command below is written for your own sprites. Snap a directory you
 trust and compare the dimensions across runs:
 
 ```bash
-mkdir -p experiments/pixel-snapper-verification
+OUT_DIR=game-assets/<slug>/runs/$(date +%Y%m%d-%H%M%S)-pixel-snapper-verification
+mkdir -p "$OUT_DIR"
 for f in path/to/your/sprites/*.png; do
   name=$(basename "$f" .png)
   vg asset pixel-snapper \
-    "$f" "experiments/pixel-snapper-verification/${name}-snapped.png" --k-colors 256
+    "$f" "$OUT_DIR/${name}-snapped.png" --k-colors 256
 done
 ```
 

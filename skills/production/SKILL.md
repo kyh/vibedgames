@@ -14,7 +14,7 @@ the operating system for a build that runs over many rounds. It sits on top of
 ## Before the first build: the bar
 
 Write the bar in the first hour. It is one file, `art/BAR.md`, the same one
-`game-review` scores:
+`game-review` judges against:
 
 - The reference frames per screen (named shipped games or the person's
   concept art) and the criteria C1–Cn they justify (`game-review` →
@@ -47,15 +47,16 @@ Every spec number lives in that file and nowhere else.
 ## Rounds
 
 - **A round ends in a build the person can open.** `vg deploy` from a clean
-  tree, then open the URL yourself, play through the real menu, capture, and
-  only then report. "Done" means seen in that build.
+  tree under the review slug (`<game>-review`, as `game-review` → Running the
+  gate sets it up), then open the URL yourself, play through the real menu,
+  capture, and only then report. "Done" means seen in that build.
 - **The builder never grades the round.** Before reporting a round as done,
   run `game-review`: a fresh adversarial panel plays the deployed build and
   its findings, with evidence, are what the update reports.
-- **One latest address.** The game's `{slug}.vibedgames.com` URL is always
-  the newest promoted build. If a round needs a separate address to compare,
-  deploy it under a second slug.
-- **Each round fixes the highest-impact open gap game-wide**, re-scored from
+- **Two addresses, one rule.** The review slug always serves the newest
+  round. The game's own `{slug}.vibedgames.com` changes only after the
+  `game-review` gate passes, so players never get an unreviewed build.
+- **Each round fixes the highest-impact open gap game-wide**, re-judged from
   fresh captures. A fault that comes back twice gets a found cause before a
   third patch.
 - **Batch the person's feedback**: one message or play session becomes
@@ -104,7 +105,8 @@ for authored or licensed models where the player looks closely.
 Short, at an agreed interval, and in this order:
 
 1. Corrections and anything that broke since last time.
-2. The playable link and the build it serves, and whether you booted it.
+2. The playable link (the review slug until the gate passes) and the build
+   it serves, and whether you booted it.
 3. What was **seen** working, separately from what was only tested or
    reported.
 4. One thing to try.

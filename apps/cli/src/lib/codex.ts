@@ -78,7 +78,7 @@ export interface ProviderChoice {
  * - otherwise the `generate.provider` setting (`vg config`, or
  *   `VG_GENERATE_PROVIDER`) applies. Set to codex, it sends the OpenAI image
  *   runs Codex can serve (synchronous, local references only) to the local
- *   Codex CLI, and leaves every other endpoint on vibedgames.
+ *   Codex CLI, and leaves every other endpoint on Vibedgames.
  */
 export const chooseProvider: (flag: string | undefined, run: RunRequest) => ProviderChoice = (
   flag,
@@ -101,14 +101,14 @@ export const chooseProvider: (flag: string | undefined, run: RunRequest) => Prov
 
   if (run.async) {
     return {
-      note: `${from} is codex, but codex can't run --async, so this run uses vibedgames.`,
+      note: `${from} is codex, but codex can't run --async, so this run uses Vibedgames.`,
       provider: "vibedgames",
     };
   }
 
   if (!parseCodexInput(run.input).referenceCandidates.every((ref) => isLocalReference(ref))) {
     return {
-      note: `${from} is codex, but codex only attaches local reference files, so this run uses vibedgames.`,
+      note: `${from} is codex, but codex only attaches local reference files, so this run uses Vibedgames.`,
       provider: "vibedgames",
     };
   }
@@ -249,7 +249,7 @@ export const buildCodexPrompt = (
 
 /**
  * Choose the on-disk destination for a collected Codex output, mirroring
- * the `--download` template semantics used for the vibedgames path
+ * the `--download` template semantics used for the Vibedgames path
  * ({index}, {ext}, {request_id} placeholders; bare path treated as a
  * directory or a literal file by extension).
  */
@@ -425,7 +425,7 @@ export const generateImagesWithCodex = async (opts: { input: JsonObject }) => {
     throw new CodexError(
       `The \`codex\` CLI was not found. Install it (npm install -g @openai/codex) and sign in ` +
         `with \`codex login\`, point vg at it with \`vg config set generate.codex-bin <path>\`, ` +
-        `or run on vibedgames with --provider vibedgames.`,
+        `or run on Vibedgames with --provider vibedgames.`,
       { notInstalled: true },
     );
   }

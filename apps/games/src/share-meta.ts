@@ -48,7 +48,7 @@ const renderShareMeta = (meta: ShareMeta) => {
 
   return [
     `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="vibedgames" />`,
+    `<meta property="og:site_name" content="Vibedgames" />`,
     `<meta property="og:title" content="${title}" />`,
     `<meta property="og:description" content="${description}" />`,
     `<meta property="og:url" content="${url}" />`,

@@ -1,6 +1,6 @@
 ---
 name: release
-description: 'Ship vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
+description: 'Ship Vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
 allowed-tools: Bash(*), Read, Edit, Write, AskUserQuestion
 ---
 
@@ -20,7 +20,7 @@ Ship one or more release channels. Each channel has its own version, change path
 | `claude`      | Claude directory connector listing (manual form)           | none: `/mcp` deploys with every push       | `apps/web/src/lib/mcp*.ts`, `skills` | `claude-connector@<date>`  |
 | `registry`    | MCP Registry entry (`mcp-publisher publish`)               | `server.json` `version`                    | `server.json`                        | `mcp-registry@`            |
 
-Aliases: `npm` = cli + multiplayer + gamepad + playtest; `directories` = openai + claude; `all` = every target; `both` = cli + multiplayer (legacy).
+Aliases: `npm` = cli + multiplayer + gamepad + playtest; `directories` = openai + claude; `all` = every target.
 
 - Current branch: !`git rev-parse --abbrev-ref HEAD`
 - Working tree: !`git status --short`
@@ -48,12 +48,7 @@ Run in parallel:
 - `npm whoami` — must be `kaiyuhsu`. If not, stop and tell the user to `npm login`.
 - `git status --porcelain` — if dirty in unrelated files, surface and ask whether to proceed.
 - `npm view <pkg> version` for each candidate (`vibedgames`, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`) — current published.
-- For each candidate package, find its last release tag and check for changes:
-  ```
-  LAST=$(git tag --list '<tag-prefix>*' --sort=-v:refname | head -1)
-  git log --oneline ${LAST:+$LAST..}HEAD -- <pkg-path>
-  ```
-  If the log is empty and `--force` was not passed, **drop that package from the release set** with a note. Release whatever remains — a single changed package (e.g. only `@vibedgames/gamepad`) still ships. Stop only if _every_ candidate drops (nothing to release).
+- The release set is what "Choosing what ships" picked: a single changed package (e.g. only `@vibedgames/gamepad`) still ships. Stop only if _every_ candidate dropped (nothing to release).
 
 ### 2. Bump
 
@@ -78,7 +73,7 @@ Keep bullets terse — sacrifice grammar for concision. Drop noise like "fix typ
 
 - `pnpm install` from repo root — defensive; deps may be unlinked after a pull.
 - For each target, force a clean build:
-  - `rm -rf <pkg-path>/dist <pkg-path>/.cache` (both — see tsBuildInfoFile note above)
+  - `rm -rf <pkg-path>/dist <pkg-path>/.cache` (both: `tsBuildInfoFile` lives in `.cache/`, and a stale one makes `tsc` skip emitting into an empty `dist/`)
   - `pnpm --filter <pkg-name> build`
 - Verify `dist/` exists and is non-empty.
 
@@ -119,11 +114,10 @@ Then push commit + tags together:
 git push --follow-tags origin <current-branch>
 ```
 
-If on `main`, this triggers the GitHub Actions deploy — fine, since releases are intentional shipping events. Mention it in the report.
+If on `main`, this deploys whatever the pushed commits touch (Workers through Cloudflare Workers Builds, games through `deploy-games.yml`) — fine, since releases are intentional shipping events. Mention it in the report.
 
 ### npm rules
 
-- Never run `cf deploy` here. This skill is npm-only. Worker deploys go through Cloudflare Workers Builds on push to main (which this skill _will_ trigger by pushing — that's fine for a release).
 - Never `--force` push or amend prior release commits. If a publish half-succeeds (e.g. one of several packages), commit + tag + push what shipped, then handle the others separately.
 - If `npm publish` fails with `EPUBLISHCONFLICT` (version already on registry), bump again rather than try to overwrite.
 - Tags must be created **after** successful publish + verify, never before. A tag without a matching registry version is worse than no tag.
@@ -144,7 +138,7 @@ The directory takes a zip of `apps/openai-plugin/` (manifest + assets) with ever
 
 ## `claude`: Claude directory connector
 
-vibedgames is listed as an MCP connector (`https://www.vibedgames.com/mcp`), not a plugin: the plugin was refused under directory policy 4B (AI media generation). `/mcp` and its skills ship with every push to main, so there is nothing to build: a resubmission is the listing form.
+Vibedgames is listed as an MCP connector (`https://www.vibedgames.com/mcp`), not a plugin: the plugin was refused under directory policy 4B (AI media generation). `/mcp` and its skills ship with every push to main, so there is nothing to build: a resubmission is the listing form.
 
 1. Confirm production serves what the listing claims: `curl -s https://www.vibedgames.com/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'` and list the tool names.
 2. Diff that list against the last `claude-connector@` tag's notes (`git tag -n99 <tag>`): new, renamed and removed tools are what the form's description and the reviewer need to hear.
@@ -154,7 +148,7 @@ vibedgames is listed as an MCP connector (`https://www.vibedgames.com/mcp`), not
 
 ## `registry`: MCP Registry
 
-Only when `server.json` metadata (title, description, icons, remotes) changed; the server itself needs no republish.
+`server.json` is the registry entry for `/mcp` (`com.vibedgames/platform`), DNS-verified by a `v=MCPv1; k=ed25519; p=…` TXT record on `vibedgames.com`; the DNS key is kept outside the repo, at `~/.config/vibedgames/mcp-registry-ed25519.pem` on the maintainer's machine. Republish only when `server.json` metadata (title, description, icons, remotes) changed; `/mcp` itself ships with each deploy.
 
 1. Bump `version` in `server.json` (the registry refuses a republished one).
 2. `mcp-publisher publish`. A 401 means the login expired: `mcp-publisher login dns --domain vibedgames.com --private-key "$(openssl pkey -in ~/.config/vibedgames/mcp-registry-ed25519.pem -outform DER | tail -c 32 | xxd -p -c 64)"`, then publish again.

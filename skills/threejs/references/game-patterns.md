@@ -80,16 +80,16 @@ Kit attack clips vary 0.9–4.3 s; a fixed ~340 ms one-shot window shows only th
 
 ## Facing Direction for Side-Scrollers
 
-GLTF models typically face -Z (into the screen). For side-scrollers:
+glTF models face +Z (toward the default camera). For side-scrollers:
 
 ```javascript
 function normalizeModel(model, targetHeight, faceDirection = "right") {
   // ... scaling logic ...
 
   // Rotate to face correct direction
-  // GLTF default: faces -Z
-  // To face +X (right): rotate +90° around Y
-  // To face -X (left): rotate -90° around Y
+  // glTF default: faces +Z
+  // To face +X (right): rotation.y = +π/2
+  // To face -X (left): rotation.y = -π/2
 
   if (faceDirection === "right") {
     model.rotation.y = Math.PI / 2; // Face +X
@@ -139,6 +139,8 @@ function gameLoop() {
 
   switch (state.current) {
     case GameState.PLAYING:
+      // run updatePlayer/updateObstacles/checkCollisions inside gameplay-systems' fixedUpdate
+      // (fixed steps in an accumulator), not once per render frame
       updatePlayer(scaledDt);
       updateObstacles(scaledDt);
       updateBackground(scaledDt);
@@ -204,7 +206,7 @@ function gameLoop() {
 }
 ```
 
-Durations are `game-feel`'s: **2–5 frames (~33–83 ms) on a light hit, 6–12 (~100–200 ms) on a kill or explosion**, hard cap ~20–30 frames, at scale `0.05`. Skip it on minor events (pickups, chip damage): hitstop everywhere reads as lag, not weight. Never stop the render loop to freeze — the frame must keep drawing or the frozen moment can't be seen.
+Durations are `game-feel`'s (→ Impact → Hitstop): longer on a kill or explosion than on a light hit, with a hard cap. This code freezes at scale `0.05`. Skip it on minor events (pickups, chip damage): hitstop everywhere reads as lag, not weight. Never stop the render loop to freeze — the frame must keep drawing or the frozen moment can't be seen.
 
 For longer slow-mo (bullet-time), set `state.timeScale = 0.3` and ease it back toward 1 in the loop: `state.timeScale += (1 - state.timeScale) * Math.min(1, dt * 5)`.
 
@@ -247,10 +249,10 @@ function updateShake(dt) {
   camera.rotation.z += MAX_ROLL * shake * pseudoNoise(freq, 3);
 }
 
-// Usage — trauma per event:
-addTrauma(0.15); // pickup
+// Usage — trauma per event (amounts: game-feel → Camera → Screen shake / trauma):
+addTrauma(0.2); // pickup
 addTrauma(0.4); // player hit
-addTrauma(0.7); // explosion
+addTrauma(0.5); // explosion
 ```
 
 Skipping the `trauma²` curve or the cap is the classic mistake: small events feel violent and stacked events launch the camera.
@@ -289,7 +291,7 @@ A DOM overlay is cheaper than a render-target flash and never touches the 3D pip
 ```
 
 ```javascript
-function flashScreen(color, durationMs = 100, peak = 0.5) {
+function flashScreen(color, durationMs = 100, peak = 0.3) {
   const overlay = document.getElementById("flash-overlay");
   overlay.style.backgroundColor = color;
   overlay.animate([{ opacity: peak }, { opacity: 0 }], {
@@ -300,24 +302,29 @@ function flashScreen(color, durationMs = 100, peak = 0.5) {
 
 // Usage
 flashScreen("#4DEBFF", 150, 0.3); // cyan flash for near-miss
-flashScreen("#ffffff", 100, 0.8); // white flash for explosion/death
+flashScreen("#ffffff", 120, 0.3); // white flash for explosion/death
 ```
+
+Duration, peak and rate limit are `game-feel`'s (→ Impact → Screen flash).
 
 ### Impact Flash (material)
 
-Pulse `emissiveIntensity` on the hit object and decay it in the loop. The material's `emissive` **color must be non-black** or nothing shows.
+Hold `emissiveIntensity` high on the hit object for the hit-flash length, then restore it in the loop. The material's `emissive` **color must be non-black** or nothing shows.
 
 ```javascript
+const HIT_FLASH_S = 0.05; // frames: game-feel → Impact → Hit flash
+
 function flashHit(material, peak = 2.4) {
   material.userData.baseEmissive ??= material.emissiveIntensity;
+  material.userData.flashLeft = HIT_FLASH_S;
   material.emissiveIntensity = peak;
 }
 
 function updateFlashes(dt, materials) {
   for (const m of materials) {
-    const base = m.userData.baseEmissive;
-    if (base === undefined || m.emissiveIntensity <= base) continue;
-    m.emissiveIntensity = Math.max(base, m.emissiveIntensity - dt * 10);
+    if (!(m.userData.flashLeft > 0)) continue;
+    m.userData.flashLeft -= dt;
+    if (m.userData.flashLeft <= 0) m.emissiveIntensity = m.userData.baseEmissive;
   }
 }
 ```
@@ -356,11 +363,11 @@ function updateSquash(dt, target) {
 }
 
 // Usage — updateSquash(dt, playerVisual) runs in the loop
-squash(1.15); // jump takeoff stretch
-squash(0.85); // landing squash (0.75 for heavy impact)
+squash(1.15); // jump takeoff stretch (Y 1.1–1.25)
+squash(0.75); // landing squash (Y 0.7–0.8)
 ```
 
-Both should return to rest over ~180ms. Apply to a visual wrapper `Group`, never the physics body.
+Amounts and recovery time are `game-feel`'s (→ Animation principles → Squash & stretch). Apply to a visual wrapper `Group`, never the physics body.
 
 ---
 
@@ -368,16 +375,16 @@ Both should return to rest over ~180ms. Apply to a visual wrapper `Group`, never
 
 Map each event to a full feedback stack — stronger events get more layers, not just bigger numbers:
 
-| Event        | Feedback stack                                                             |
-| ------------ | -------------------------------------------------------------------------- |
-| Pickup       | scale pop + HUD counter punch + pitch-varied chime + `0.15` trauma         |
-| Player hit   | hitstop 2–5 frames + `0.4` trauma + impact flash + rumble 60–120 ms        |
-| Enemy killed | hitstop 6–12 frames + `0.3` trauma + impact flash + pitch-varied boom      |
-| Boost / dash | FOV punch +6° + stretch 1.15 + whoosh                                      |
-| Jump / land  | stretch 1.15 on takeoff, squash 0.85 on landing + `0.2` trauma on land     |
-| Explosion    | hitstop 6–12 frames + `0.7` trauma + screen flash + FOV punch +8° + rumble |
+| Event        | Feedback stack                                                    |
+| ------------ | ----------------------------------------------------------------- |
+| Pickup       | scale pop + HUD counter punch + pitch-varied chime + light trauma |
+| Player hit   | light-hit hitstop + mid trauma + impact flash + rumble            |
+| Enemy killed | kill hitstop + mid trauma + impact flash + pitch-varied boom      |
+| Boost / dash | FOV punch +6° + takeoff stretch + whoosh                          |
+| Jump / land  | stretch on takeoff, squash on landing + light trauma on land      |
+| Explosion    | kill hitstop + top trauma + screen flash + FOV punch +8° + rumble |
 
-(SFX pitch variation and audio wiring: [`generated-assets.md`](generated-assets.md). Every feel number here comes from the `game-feel` skill, which wins if the two ever differ.)
+Hitstop frames, trauma per event, hit- and screen-flash length, squash amounts and rumble durations are the `game-feel` skill's (Impact, Animation principles, Camera); read them there. SFX takes and pitch variation: the `audio` skill.
 
 ---
 
@@ -560,7 +567,7 @@ function checkNearMiss(player, obstacle, threshold = 0.8) {
 
 function triggerNearMissReward() {
   state.score += 15;
-  flashScreen("#4DEBFF", 0.15);
+  flashScreen("#4DEBFF", 150, 0.3);
   triggerSlowMo(0.5, 0.15);
   showFloatingText("CLOSE!", "#4DEBFF");
 }

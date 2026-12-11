@@ -26,7 +26,7 @@ export const registerApps = (server: McpServer, apps: McpApps) => {
     server,
     "Game gallery",
     GALLERY_URI,
-    { _meta: galleryMeta, description: "The vibedgames game gallery, as an interactive view." },
+    { _meta: galleryMeta, description: "The Vibedgames game gallery, as an interactive view." },
     () => ({
       contents: [
         { _meta: galleryMeta, mimeType: RESOURCE_MIME_TYPE, text: apps.gallery, uri: GALLERY_URI },

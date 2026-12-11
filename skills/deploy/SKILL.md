@@ -1,11 +1,11 @@
 ---
 name: deploy
-description: "Deploy a static browser game (Vite, Phaser, Three.js, plain HTML) to vibedgames with `vg deploy`."
+description: "Deploy a static browser game (Vite, Phaser, Three.js, plain HTML) to Vibedgames with `vg deploy`."
 ---
 
 # Vibedgames Deploy
 
-Deploy static browser games to `{slug}.vibedgames.com` using the vibedgames CLI.
+Deploy static browser games to `{slug}.vibedgames.com` using the Vibedgames CLI.
 
 > **`vg` not on PATH?** Don't stop to install it: run each `vg <cmd>` below
 > as `npx -y vibedgames@latest <cmd>` — same flags, same output. The
@@ -38,7 +38,7 @@ npm install
 npm run dev        # local preview
 ```
 
-The matching skill (`phaser`, `threejs`, etc.) will load automatically in Claude Code based on the deps in `package.json`. Pass `--here` to scaffold into the current directory.
+Then load the matching engine skill (`phaser`, `threejs`). Pass `--here` to scaffold into the current directory.
 
 ## Prerequisites
 
@@ -48,31 +48,8 @@ The game directory must contain an `index.html` at the root. Typically this is t
 
 ### 1. Make sure the user is logged in
 
-Always check auth before building or deploying. `whoami` exits non-zero
-when unauthenticated:
-
-```sh
-vg whoami
-```
-
-If it prints `Not logged in` (or similar) or exits with an error, run
-login _before_ anything else:
-
-```sh
-vg login
-```
-
-Run it in the background: it waits up to 10 minutes for approval. It
-prints an 8-character code and the approval URL
-(`https://www.vibedgames.com/device?user_code=…`), and tries to open a
-browser. Tell the user: "Approve code `XXXXXXXX` at <the URL it
-printed>". Always pass on the URL, because the browser won't open in a
-remote or headless shell. Wait for the CLI to print `Logged in
-successfully` before continuing. With no human to approve (CI, a headless
-agent), the user sets `VG_TOKEN` to an API key from
-https://www.vibedgames.com/settings instead; see the `vg-setup` skill.
-
-Only skip this step if `whoami` succeeded with a `name (email)` line.
+Run `vg whoami` before building. If it exits non-zero, sign in per the
+`vg-setup` skill (step 3) before anything else.
 
 ### 2. Build the game (if needed)
 
@@ -129,7 +106,7 @@ To ship a custom cover, drop **`og.jpg`** (1200×630+ landscape; `og.png` and
 Vite project). No meta tags needed. To fully own share meta instead, add your
 own `og:` tags — the platform then serves the page untouched.
 
-> **Somewhere other than vibedgames?** itch.io, Newgrounds, the App Store and
+> **Somewhere other than Vibedgames?** itch.io, Newgrounds, the App Store and
 > Google Play take the same build: see the `distribute` skill.
 
 ## Rules
@@ -144,7 +121,7 @@ own `og:` tags — the platform then serves the page untouched.
 - **Guard `localStorage`.** Games run inside the web app's iframe; an unguarded access throws on boot and the game is dead. Wrap reads and writes in `try`/`catch` and treat storage as best-effort
 - If the user doesn't specify a slug, ask them for one or derive it from the project name
 - If `vibedgames.json` exists in the deploy directory, the slug is read from there automatically
-- `vg games list --json` lists your games (slug, size, deploy time); `vg games delete <slug> --yes` removes one and all its files, permanently; `vg games browse` lists everyone's games on vibedgames
+- `vg games list --json` lists your games (slug, size, deploy time); `vg games delete <slug> --yes` removes one and all its files, permanently; `vg games browse` lists everyone's games on Vibedgames
 
 ## Config file (optional)
 

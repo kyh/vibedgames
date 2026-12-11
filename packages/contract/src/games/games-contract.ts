@@ -57,7 +57,7 @@ export const gamesContract = {
     .meta(
       documented({
         description:
-          "Browses the games on vibedgames, as the site's gallery shows them: each with its description, category (`action`, `arcade`, `driving`, `rpg`, `shooter`), tags (`3d`, `camera` for webcam control, `multiplayer`), cover image and the URL it plays at. `query` matches words in a name, description, category or tag; `category` and `tag` keep only games with them. Hosts with MCP Apps render it as a gallery to play from.",
+          "Browses the games on Vibedgames, as the site's gallery shows them: each with its description, category (`action`, `arcade`, `driving`, `rpg`, `shooter`), tags (`3d`, `camera` for webcam control, `multiplayer`), cover image and the URL it plays at. `query` matches words in a name, description, category or tag; `category` and `tag` keep only games with them. Hosts with MCP Apps render it as a gallery to play from.",
         summary: "Browse games",
       }),
     )

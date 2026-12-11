@@ -74,7 +74,7 @@ const asset = (summary: string, description: string) =>
     }),
   );
 
-const free = "Runs on vibedgames' servers and is not billed.";
+const free = "Runs on Vibedgames' servers and is not billed.";
 
 /** A hosted recipe job as every procedure that starts or follows one answers it. */
 export const recipeJob = z.object({

@@ -35,7 +35,7 @@ export const SETTINGS: Record<SettingKey, SettingSpec> = {
   "generate.provider": {
     default: "vibedgames",
     description:
-      "Where `vg generate run` sends work. codex: OpenAI image runs that Codex can serve go to your own Codex plan; everything else stays on vibedgames. `--provider` overrides it for one run.",
+      "Where `vg generate run` sends work. codex: OpenAI image runs that Codex can serve go to your own Codex plan; everything else stays on Vibedgames. `--provider` overrides it for one run.",
     env: { name: "VG_GENERATE_PROVIDER", read: (raw) => raw.trim().toLowerCase() },
     values: ["vibedgames", "codex"],
   },

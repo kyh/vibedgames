@@ -32,7 +32,7 @@ real game projects. Learning state lives in these files:
 - `./lessons/*.html` — one beautiful HTML file per lesson, numbered
   `0001-<dash-case-name>.html`. The knowledge half of a lesson.
 - `./reference/*.html` — compressed cheat sheets that outlive lessons: engine
-  snippets, the juice checklist, a gamedev glossary, asset-pipeline recipes.
+  snippets, the juice checklist, asset-pipeline recipes.
 - `./assets/*` — reusable components shared across lessons (see Assets).
 - `NOTES.md` — scratchpad for the user's preferences and your working notes.
 
@@ -45,7 +45,7 @@ Deep learning needs three things:
 - **Skills** — from building. Gamedev is a craft: the interactive lesson is
   the game project itself, run locally, played, and broken.
 - **Wisdom** — from real players. In gamedev, wisdom is _shipping_: deploy to
-  vibedgames, share the link, watch strangers play, enter a game jam.
+  Vibedgames, share the link, watch strangers play, enter a game jam.
 
 Split fluency (in-the-moment recall) from storage strength (long-term
 retention). Build storage strength with desirable difficulty: retrieval

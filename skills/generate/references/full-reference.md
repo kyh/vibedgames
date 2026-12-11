@@ -9,7 +9,7 @@ npm install -g vibedgames            # optional: puts `vg` on PATH
 npx -y vibedgames@latest generate …  # same thing, no install
 ```
 
-Commands that reach vibedgames need a signed-in account (`vg login`, or an API key in `VG_TOKEN`); see the `vg-setup` skill. The `codex` provider below needs no vibedgames account. The vibedgames server holds the model API keys, so there is no per-machine API-key configuration step.
+Commands that reach Vibedgames need a signed-in account (`vg login`, or an API key in `VG_TOKEN`); see the `vg-setup` skill. The `codex` provider below needs no Vibedgames account. The Vibedgames server holds the model API keys, so there is no per-machine API-key configuration step.
 
 ## models: search and inspect
 
@@ -48,28 +48,27 @@ Always run `schema` before `run` for an unfamiliar endpoint. The exact field nam
 ## run: execute a model
 
 ```bash
-vg generate run fal-ai/flux/dev --prompt "a cat on the moon"
-vg generate run fal-ai/flux/dev --prompt "a cat" --num_images 2
-vg generate run fal-ai/veo3.1 --prompt "a dog running" --async
-vg generate run fal-ai/flux/dev --prompt "a cat" --download
-vg generate run fal-ai/flux/dev --prompt "a cat" --num_images 3 \
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy, side view"
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --num_images 2
+vg generate run fal-ai/veo3.1 --prompt "a wolf running through a snowy forest" --async
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --download
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --num_images 3 \
  --download "./out/{index}.{ext}"
 vg generate schema fal-ai/flux/dev # the parameters a model takes as flags
 ```
 
-Any model input parameter can be passed as `--<param> <value>`. Run `vg generate run <endpoint_id> --help` to see a model's accepted parameters as CLI flags, or `vg generate schema <endpoint_id>` for the same as JSON.
+Any model input parameter can be passed as `--<param> <value>`. Run `vg generate schema <endpoint_id> --json` to see a model's accepted parameters; pass each as `--<param> <value>`.
 
 | Option                  | Description                                                                                                                                                                                                                                                                                                                                 |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--<param>`             | Any model input parameter                                                                                                                                                                                                                                                                                                                   |
-| `--logs`                | Stream logs while the model runs (pretty mode only)                                                                                                                                                                                                                                                                                         |
 | `--async`               | Submit to queue without waiting, returns a `request_id`                                                                                                                                                                                                                                                                                     |
 | `--provider <name>`     | Backend for this run: `vibedgames`, or `codex` for **image generation** through a locally-installed Codex CLI (see below). Without it, the saved `generate.provider` preference applies; the literal endpoint `codex` always uses Codex.                                                                                                    |
 | `--download [template]` | Save every media URL in the result. Optional template uses `{index}`, `{name}`, `{ext}`, `{request_id}` placeholders. Omitted → cwd with source file names. Trailing `/` or existing dir → dir + source names. Plain filename + multiple outputs → `_1`, `_2` collision suffixes. Downloaded paths appear under `downloaded_files` in JSON. |
 
 ### Provider: codex (use your own Codex plan for images)
 
-If you have a Codex plan that includes image generation, the `codex` provider generates images locally through the `codex` CLI instead of the vibedgames catalog — nothing hits the vibedgames backend. Opt in once with `vg config set generate.provider codex` (or `VG_GENERATE_PROVIDER=codex` for one shell): OpenAI image runs (`openai/gpt-image-*`) that Codex can serve then go to Codex, and every other endpoint stays on vibedgames. A run Codex can't serve (`--async`, a URL reference) uses vibedgames and says so on stderr. `--provider codex` forces Codex for one run whatever the endpoint; Codex runs its own built-in image model, so use it for OpenAI-style image work only. It needs **no vibedgames auth** (`vg login` / `VG_TOKEN` are not required); the only credential is your own signed-in Codex plan.
+If you have a Codex plan that includes image generation, the `codex` provider generates images locally through the `codex` CLI instead of the Vibedgames catalog — nothing hits the Vibedgames backend. Opt in once with `vg config set generate.provider codex` (or `VG_GENERATE_PROVIDER=codex` for one shell): OpenAI image runs (`openai/gpt-image-*`) that Codex can serve then go to Codex, and every other endpoint stays on vibedgames. A run Codex can't serve (`--async`, a URL reference) uses Vibedgames and says so on stderr. `--provider codex` forces Codex for one run whatever the endpoint; Codex runs its own built-in image model, so use it for OpenAI-style image work only. It needs **no Vibedgames auth** (`vg login` / `VG_TOKEN` are not required); the only credential is your own signed-in Codex plan.
 
 ```bash
 # Text-to-image via your Codex plan. The endpoint_id is required by the
@@ -81,8 +80,8 @@ vg generate run codex --provider codex --prompt "a fox" --num_images 2 \
   --download "./out/{request_id}_{index}.{ext}" --json
 
 # Image edit: pass a LOCAL file path as the reference (no upload needed).
-vg generate run codex --provider codex --image_url ./cat.png \
-  --prompt "make the sky stormy" --download ./out/ --json
+vg generate run codex --provider codex --image_url ./slime.png \
+  --prompt "recolour the slime toxic green" --download ./out/ --json
 
 # Opt in once: OpenAI image runs go to Codex from now on.
 vg config set generate.provider codex
@@ -107,7 +106,7 @@ Notes:
   "result": { "provider": "codex", "prompt": "<expanded prompt>", "images": [{ "path": "…png" }] },
   "downloaded_files": ["/abs/out/8455b74a.png"], // ← the deliverable
   "download_failures": [{ "url": "<source path>", "error": "…" }], // only if a copy failed
-  "ignored_references": ["https://…/cat.png"], // only if a non-local reference was dropped
+  "ignored_references": ["https://…/slime.png"], // only if a non-local reference was dropped
 }
 ```
 
@@ -118,7 +117,7 @@ Notes:
 **Failure semantics** (deterministic, for agent control flow):
 
 - Success → exit `0`, `downloaded_files` non-empty.
-- `codex` not on `PATH`, exec non-zero, or zero images produced → the command prints a single clean `ERROR` line to stderr (no stack trace) and exits **non-zero**; the message says which (missing binary / declined request / no image access) and names the vibedgames fallback. Codex's own output already streamed to stderr above it.
+- `codex` not on `PATH`, exec non-zero, or zero images produced → the command prints a single clean `ERROR` line to stderr (no stack trace) and exits **non-zero**; the message says which (missing binary / declined request / no image access) and names the Vibedgames fallback. Codex's own output already streamed to stderr above it.
 - Every copy failed → exit `1` with `download_failures` populated and `downloaded_files` empty.
 
 ## status: async job
@@ -141,7 +140,7 @@ vg generate status fal-ai/veo3.1 <request_id> --download ./out/ # implies --resu
 ## upload: file to hosted CDN
 
 ```bash
-vg generate upload ./photo.jpg
+vg generate upload ./knight.png
 vg generate upload https://example.com/image.png
 ```
 
@@ -167,7 +166,7 @@ Searches generative-model documentation, guides, and API references.
 ## Updating
 
 ```bash
-vg update   # update the CLI and the vibedgames skills
+vg update   # update the CLI and the Vibedgames skills
 ```
 
 `vg` also checks for a newer version once a day and installs it (`vg config set update.auto false` turns that off). `npx -y vibedgames@latest` always runs the newest release.
@@ -179,11 +178,11 @@ All commands emit structured JSON when piped or called with `--json`, and
 processor:
 
 ```bash
-vg generate run fal-ai/flux/dev --prompt "a cat" --json
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --json
 vg generate models "text to video" --json
 
 # One value, printed bare, ready for $(...) capture
-vg generate run fal-ai/flux/dev --prompt "a cat" --field result.images[0].url
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --field "result.images[0].url"
 vg generate upload ./input.png --field url
 ```
 
@@ -191,14 +190,6 @@ vg generate upload ./input.png --field url
 negative indices from the end. Scalars print bare, arrays of scalars print one
 per line, and anything structural prints as JSON. An unresolvable path is an
 error, not an empty line.
-
-For a machine-readable description of every command, argument, and option:
-
-```bash
-vg generate --help --json
-```
-
-Useful when bootstrapping an agent's context with the full CLI surface.
 
 ## Common patterns
 
@@ -252,7 +243,7 @@ vg generate pricing <endpoint_id> --json
 | Symptom                    | Likely cause                                            | Fix                                                                                |
 | -------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `422 Unprocessable Entity` | Wrong field name or missing required field              | `vg generate schema <endpoint_id> --json` and read `validation_errors`             |
-| `401 Unauthorized`         | The vibedgames server is missing its generation API key | The platform operator must configure the server credentials and redeploy / restart |
+| `401 Unauthorized`         | The Vibedgames server is missing its generation API key | The platform operator must configure the server credentials and redeploy / restart |
 | `Endpoint not found`       | Wrong endpoint ID, deprecated, or typo                  | `vg generate models "<task>" --json` to discover                                   |
 | `unknown_endpoint: …`      | The endpoint ID has no published price, so it can't run | `vg generate models --endpoint_id <id> --json`, or search for another endpoint     |
 | `Input validation failed`  | An endpoint or request ID with a capital or a symbol    | Spell endpoint IDs as `vg generate models` lists them, request IDs as returned     |
@@ -260,7 +251,7 @@ vg generate pricing <endpoint_id> --json
 
 ## Environment
 
-The CLI itself takes no required env vars — it talks to the vibedgames proxy, which holds the generation credentials server-side. Override the proxy URL with `VIBEDGAMES_API_URL` if pointing at a non-default deployment.
+The CLI itself takes no required env vars — it talks to the Vibedgames proxy, which holds the generation credentials server-side. Override the proxy URL with `VG_API_URL` if pointing at a non-default deployment.
 
 Saved preferences live in `vg config` (`vg config list --json` shows each value and where it comes from). An env var overrides its saved setting for that process:
 

@@ -5,11 +5,10 @@ description: "Build a 3D character-selector scene entirely from `vg generate` ou
 
 # regenerate-3d Skill
 
-> **Runtime:** Asset generation steps use the `vg generate` CLI (image, 3D, video and material models); the final deliverable is a static HTML page with Three.js and the generated assets bundled in. The generation credentials live on the vibedgames server, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). See the `generate` skill for the command reference — including its async-job recovery rule (keep the `request_id`, resume with `status`, never re-`run` after an ambiguous failure).
+> **Runtime:** Asset generation steps use the `vg generate` CLI (image, 3D, video and material models); the final deliverable is a static HTML page with Three.js and the generated assets bundled in. The generation credentials live on the Vibedgames server, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). See the `generate` skill for the command reference — including its async-job recovery rule (keep the `request_id`, resume with `status`, never re-`run` after an ambiguous failure).
 
 End-to-end recipe to ship a polished, multi-character 3D web experience using generative models.
 It is a scene recipe, not the way to make a character: generating, rigging and animating one is the `3d.md` reference of the `model-catalog` skill, and this recipe runs exactly that path once per character.
-This is the recipe that powers a cyberpunk character selector with 10 unique operatives, each with a matching companion creature, environment-themed floor texture, animated background and color palette.
 
 ## What it builds
 
@@ -52,7 +51,7 @@ Steps 1–3 and 5 are the same `vg generate` / MCP calls the `3d.md` reference s
 
 ## Generate at build time, never from the deployed page
 
-Every generation step runs on your machine through `vg generate`, and the page ships the results as static files. A deployed game is untrusted code on its own subdomain: it gets no vibedgames session, and a `VG_TOKEN` (or any provider key) embedded in the page is a key every visitor can copy and spend.
+Every generation step runs on your machine through `vg generate`, and the page ships the results as static files. A deployed game is untrusted code on its own subdomain: it gets no Vibedgames session, and a `VG_TOKEN` (or any provider key) embedded in the page is a key every visitor can copy and spend.
 
 For a create-your-own mode, pre-generate a pool of extra characters with the same pipeline (the same steps 1–3; check cost with `vg generate pricing <endpoint_id>`) and let visitors pick or shuffle through it.
 
@@ -62,6 +61,8 @@ For a create-your-own mode, pre-generate a pool of extra characters with the sam
 | ----------------------- | -------------------------------- |
 | Per-character floor PBR | `fal-ai/patina/material/extract` |
 
+It is listed in model-catalog → `references/image-to-image.md` ("Normal, depth and PBR maps").
+
 Everything else (character image, 3D, rig and clips, companion edit, background video) runs on the model-catalog defaults, and its clip ids are in the `3d.md` reference.
 
 ## Three.js scene notes
@@ -70,7 +71,7 @@ Everything else (character image, 3D, rig and clips, companion edit, background 
 - **Reflection**: clone of the root with `scale.y = -1`, `BackSide`, `depthWrite = false`, `renderOrder = -1`. For characters whose origin is at the feet, `refl.position.y = root.position.y` produces a visible mirror; the floor's `transparent = true; opacity ≈ 0.5` lets it bleed through.
 - **Breathing**: per-frame `scale.setScalar(base * (1 + sin(t*1.3)*0.025))` + a small Y bob on companions. The reflection mirrors the bob so the mirror stays consistent.
 - **Palette swap**: `:root.style.setProperty('--c1', hex)` etc. Every UI element (sparklines, pulses, bars, model pills, edge map dots) derives its color from `var(--c1)` / `var(--c2)`.
-- **Normalisation**: Meshy vehicles/props come back facing ±X — yaw −π/2, scale by the length axis (not height), ground at y=0. Do it as a runtime `fit` per skin, not a bake, so a regenerated model drops in unchanged. Compress with `vg asset optimize --model_url in.glb --out public/models/out.glb`, which meshopt-compresses geometry and clips on vibedgames' servers and leaves textures as they are; the page then needs `gltfLoader.setMeshoptDecoder(MeshoptDecoder)` (from `three/examples/jsm/libs/meshopt_decoder.module.js`), or pass `--compress quantize` to skip the decoder.
+- **Normalisation**: Meshy vehicles/props come back facing ±X — yaw −π/2, scale by the length axis (not height), ground at y=0. Do it as a runtime `fit` per skin, not a bake, so a regenerated model drops in unchanged. Compress with `vg asset optimize --model_url in.glb --out public/models/out.glb`, which meshopt-compresses geometry and clips (free, on this machine) and leaves textures as they are; the page then needs `gltfLoader.setMeshoptDecoder(MeshoptDecoder)` (from `three/examples/jsm/libs/meshopt_decoder.module.js`), or pass `--compress quantize` to skip the decoder.
 - **Floor swap**: `texLoader.load()` 4 PBR maps from `assets/floor/{charId}/`, dispose old textures, set `floorMat.color` back to white (since the basecolor is already char-themed).
 - **Transition**: 9 diagonal lines sweep across the viewport (`@keyframes tfx-sweep`) on character click + a radial flash; bg video crossfades between two `<video>` elements; character GLB slides out and the new one slides in.
 

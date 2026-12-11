@@ -85,7 +85,7 @@ const newArgs = {
   },
   template: {
     description:
-      "Fetch a third-party template from GitHub instead of a bundled preset: owner/repo, owner/repo/sub/dir, either with #branch, #tag or #commit. Needs network; not maintained by vibedgames.",
+      "Fetch a third-party template from GitHub instead of a bundled preset: owner/repo, owner/repo/sub/dir, either with #branch, #tag or #commit. Needs network; not maintained by Vibedgames.",
     type: "string",
   },
 } as const;

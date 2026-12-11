@@ -20,7 +20,7 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
   upgrades, unlocks, best score). Each loop's output feeds the next one up.
 - **Close every skill atom**: each verb needs action + rule + feedback
   (<100ms) + perceived reward. A reward with no feedback is invisible.
-- **Full loop cycle in the first 10–30s.** Lore and intros come after the
+- **Core loop cycle in the first 10–30s.** Lore and intros come after the
   hook, or never. Cut content that neither repeats nor teaches the loop.
 - **Schedule against burnout** (the **mastery curve**): list skill atoms,
   estimate when each is mastered, introduce a new one (mechanic, enemy, modifier) before the old

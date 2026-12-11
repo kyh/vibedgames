@@ -1,18 +1,16 @@
 # Characters, rigs and motion in 3D
 
-Generating the mesh and clips: `model-catalog` → `references/3d.md`
-(`meshy/v7.1/image-to-3d`, then `meshy/rigging/multi-animation`). Identity
-and reference sheets: `character-design`. Loading and skinning:
-`threejs` → `references/gltf-loading-guide.md`.
+Generating, remeshing and rigging the mesh and clips: `model-catalog` →
+`references/3d.md`. Identity and reference sheets: `character-design`.
+Loading and skinning: `threejs` → `references/gltf-loading-guide.md`.
 
 ## Prepare before you rig
 
 - **Generate from a clean, rig-ready image**: A-pose or T-pose, arms clear of
   the body, simple hands, no props in hand, the outfit the game uses.
 - **Reduce before rigging, on the mesh you ship.** A rig binds to the mesh it
-  was given; decimate or remesh first (`tripo3d/tripo/remesh` to a target
-  polycount, e.g. ~20k triangles for a hero), keeping face and hands intact.
-  Keep that exact mesh beside its paid rig.
+  was given, so decimate or remesh first (`model-catalog` → `references/3d.md`),
+  keeping face and hands intact.
 - **One canon sheet per character** (turnarounds, proportions, colours), and
   every round compares the build against it.
 - **Prove the pipeline on two different bodies** (say a slight human and a

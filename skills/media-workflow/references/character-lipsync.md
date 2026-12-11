@@ -43,9 +43,9 @@ Two-step: TTS first, then talking-head.
 ```bash
 URL_FACE=$(vg generate upload ./portrait.jpg --field url)
 
-# Step 1: TTS
-URL_AUDIO=$(vg generate run fal-ai/minimax/speech-2.6-turbo \
- --text "Hello, welcome to our presentation." \
+# Step 1: TTS on the default speech model (check the output path with --json first)
+URL_AUDIO=$(vg generate speech \
+ --text "The gate won't hold. Get to the tower." \
  --field result.audio.url)
 
 # Step 2: animate the portrait with the generated audio
@@ -61,7 +61,7 @@ Alternative: `veed/fabric-1.0/text` accepts text directly when supported.
 ```bash
 vg generate run veed/fabric-1.0/text \
  --image_url "$URL_FACE" \
- --text "Hello, welcome to our presentation." \
+ --text "The gate won't hold. Get to the tower." \
  --async \
  --json
 ```
@@ -103,7 +103,7 @@ Use this when the rest of the performance (head movement, expression, gestures) 
 | `fal-ai/creatify/aurora` | image + audio (+ direction) → video | Avatar with visual direction controls      |
 | `fal-ai/sync-lipsync/v2` | video + audio → synced video        | Replace mouth in existing footage          |
 
-For TTS endpoint selection, see [model-catalog/text-to-audio.md](../../model-catalog/references/text-to-audio.md).
+These are the picks for each flow; for another talking-head or lipsync endpoint see [model-catalog/image-to-video.md](../../model-catalog/references/image-to-video.md) ("Avatar / talking head / lipsync") and [video-to-video.md](../../model-catalog/references/video-to-video.md). For TTS endpoint selection, see [model-catalog/text-to-audio.md](../../model-catalog/references/text-to-audio.md).
 
 ## Quality bar
 
@@ -137,3 +137,4 @@ Frequently exposed:
 - Clean audio (no music behind speech) lip-syncs more accurately.
 - For TTS-driven flows, generate a short test (one sentence) before committing to a full script, voice matching matters.
 - Keep first attempts under 10 seconds; longer clips often introduce drift.
+- The talking clip already carries its speech. To put music or ambience under it, or join several lines into one scene, use `vg asset trailer-render` with `--keep_clip_audio` ([video-with-audio.md](video-with-audio.md)).

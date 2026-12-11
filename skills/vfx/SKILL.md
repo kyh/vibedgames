@@ -91,9 +91,9 @@ Phaser: create emitters once, fire with `explode(n, x, y)`.
   effect allowed to run long.
 - **Shockwave ring**: ring sprite, scale 0.2→2.5 over 300–400ms, alpha
   0.8→0, ADD, `Cubic.Out`. Reserve for big hits — on every hit it's noise.
-- **Damage flash**: sprite solid white/red 1–2 frames; screen-level = a rect
-  at alpha 0.2–0.35 fading over 150–250ms. One flash per event, never a
-  strobe.
+- **Damage flash**: sprite solid white/red (frames: `game-feel` → Hit
+  flash); screen-level = a full-screen rect fading to 0 (peak alpha and
+  duration: `game-feel` → Screen flash). One flash per event, never a strobe.
 - **Rain/snow**: emit along a line above the camera (`emitZone` edge). Rain:
   life ~1200ms, speedY 400–700, thin streaks, alpha 0.3–0.5, NORMAL. Snow:
   speedY 30–80, sinusoidal drift, life 4–8s, far fewer particles than

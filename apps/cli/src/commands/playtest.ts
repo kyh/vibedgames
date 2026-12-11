@@ -12,7 +12,7 @@ import { isNewerVersion } from "../lib/update.ts";
 import { SLUG_RE, findProjectRoot, readProjectConfig } from "../lib/config-file.ts";
 
 const PKG = "agent-browser";
-const MIN_VERSION = "0.34.0";
+const MIN_VERSION = "0.45.0";
 const PKG_SPEC = `${PKG}@^${MIN_VERSION}`;
 
 const UNKNOWN_VERSION = "unknown";

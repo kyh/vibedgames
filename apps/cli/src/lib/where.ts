@@ -3,7 +3,7 @@ const WHERE = ["auto", "local", "cloud"] as const;
 type Where = (typeof WHERE)[number];
 
 const WHERE_HELP =
-  "`auto` (the default) runs on this machine when it can, else on vibedgames' servers; `local` or `cloud` forces one.";
+  "`auto` (the default) runs on this machine when it can, else on Vibedgames' servers; `local` or `cloud` forces one.";
 
 /** The `--where` flag every step that can run either side takes. */
 export const whereArg = {
@@ -40,7 +40,7 @@ export const chooseWhere = (
   fail: (message: string) => never,
 ) => {
   if (where === "local" && !canRunHere) {
-    fail(`--where local needs ${needs}; run without it to use vibedgames' servers.`);
+    fail(`--where local needs ${needs}; run without it to use Vibedgames' servers.`);
   }
 
   return where === "cloud" || !canRunHere ? "cloud" : "local";

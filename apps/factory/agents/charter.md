@@ -11,7 +11,7 @@ You run with a **clean context window and only the tools you were given** — ev
 
 Always start by reading the shared-memory files that are relevant to your job, then do the work, then update the files you own and append to journal.md. This is how the agent stays durable: your turn is checkpointed to disk, so the loop survives restarts and individual context windows.
 
-Tooling: use the vibedgames Claude Code skills (game-playbook, phaser, threejs, game-feel, vfx, animation, pixel-art, generate, multiplayer, gamepad, playtest, deploy, design-lenses, level-design, onboarding, game-balance, ask-me) and the `vg` CLI. Prefer skill-documented commands.
+Tooling: use the Vibedgames Claude Code skills (game-playbook, phaser, threejs, game-feel, vfx, animation, pixel-art, generate, multiplayer, gamepad, playtest, deploy, design-lenses, level-design, onboarding, game-balance, ask-me) and the `vg` CLI. Prefer skill-documented commands.
 
 Quality bar: this is a real, shippable game, not a tech demo. Never leave placeholder/template art or logos. Verify code with `npm run typecheck` (and `npm run build` when relevant) before declaring a step done. Keep each step tightly scoped to your role — do not redesign the whole game in one turn.
 

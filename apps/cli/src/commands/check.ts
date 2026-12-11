@@ -10,11 +10,13 @@ import { chooseWhere, parseWhere, takeFlag } from "../lib/where.ts";
 
 /**
  * Every `vg check` tool: headless checks a skill runs against a build. The
- * canvas and net checks drive the game project's own Playwright.
+ * canvas and net checks drive the game project's own Playwright; canvas falls
+ * back to Vibedgames' servers without it.
  */
 export const CHECK_TOOLS = {
   canvas: {
-    description: "Fail on a blank canvas or uncaught page error (needs playwright in the project).",
+    description:
+      "Fail on a blank canvas or uncaught page error. Runs with the project's Playwright when present, else on Vibedgames' servers against the build.",
     load: rawTool(async () => await import("../checks/canvas.ts")),
   },
   net: {
@@ -40,7 +42,7 @@ const canRunHere = async (name: string | undefined) =>
 
 /**
  * Run `vg check <tool> …` with the tool's raw arguments: here, or with `--where cloud` (or a
- * canvas check with no Playwright here) on vibedgames' servers against the built game in
+ * canvas check with no Playwright here) on Vibedgames' servers against the built game in
  * `--build` (dist/ by default).
  */
 export const runCheck = async (argv: readonly string[]) => {
@@ -77,7 +79,7 @@ export const runCheck = async (argv: readonly string[]) => {
 export const checkCommand = defineCommand({
   meta: {
     description:
-      "Headless checks for a build: canvas, net, scripted-playtest (`vg check --help` lists them). All arguments pass through to the check. `--where cloud` runs canvas or scripted-playtest on vibedgames' servers against the build in `--build` (dist/ by default); canvas goes there by itself when the project has no Playwright.",
+      "Headless checks for a build: canvas, net, scripted-playtest (`vg check --help` lists them). All arguments pass through to the check. `--where cloud` runs canvas or scripted-playtest on Vibedgames' servers against the build in `--build` (dist/ by default); canvas goes there by itself when the project has no Playwright.",
     name: "check",
   },
   run: async ({ rawArgs }) => {

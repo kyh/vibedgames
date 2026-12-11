@@ -16,13 +16,13 @@ This is the 3D sibling of `animated-spritesheets`: generate one clean image with
 
 ## Pick this or a mesh — they are not interchangeable
 
-| Need                                                         | Use                                               |
-| ------------------------------------------------------------ | ------------------------------------------------- |
-| Prop that **hinges, opens, detaches, or breaks**             | **this skill** — the rig is the point             |
-| Prop you want to **tweak in code** (size, palette, variants) | **this skill** — it's source                      |
-| Organic/photoreal shape, character, anything sculpted        | `vg generate` → Meshy (`model-catalog`'s `3d.md`) |
-| Generic set dressing, many objects, ship today               | Kenney kit GLBs — free and instant                |
-| Whole scenes, crowds, LOD-heavy fills                        | **not this** — see the token budget below         |
+| Need                                                         | Use                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------- |
+| Prop that **hinges, opens, detaches, or breaks**             | **this skill** — the rig is the point                   |
+| Prop you want to **tweak in code** (size, palette, variants) | **this skill** — it's source                            |
+| Organic/photoreal shape, character, anything sculpted        | `vg generate 3d` (`model-catalog` → `references/3d.md`) |
+| Generic set dressing, many objects, ship today               | Kenney kit GLBs — free and instant                      |
+| Whole scenes, crowds, LOD-heavy fills                        | **not this** — see the token budget below               |
 
 **Budget before you start.** Upstream measures ~**80k–180k tokens per object**
 and **150k–350k per character**, dominated by 5–8 render-review cycles. This is
@@ -47,7 +47,7 @@ Nothing else to install. The pipeline's Python runs inside `vg` (it uses `uv`
 instead when that is on PATH, which is faster; `VG_PYTHON=bundled` or `VG_PYTHON=uv` forces one). `vg asset render-model` renders in
 the project's own browser when it has `three`, `vite` and `playwright` with its
 Chromium; otherwise it packs the factory, the local modules it imports and the
-`public/` files it loads and renders on vibedgames (billed from $0.01).
+`public/` files it loads and renders on Vibedgames (billed from $0.01).
 `--where local|cloud` forces one.
 
 ## The loop
@@ -63,12 +63,14 @@ One object, isolated, evenly lit. The intake gate rejects busy scenes, and every
 ambiguity becomes a review cycle later.
 
 ```bash
-vg generate run fal-ai/flux/dev \
+vg generate image \
   --prompt "A single <object>, <identity-defining features>, three-quarter view, centered, \
-isolated on a plain flat light-grey background, even diffuse studio lighting, no cast shadow, \
-full object visible with margin, sharp focus, product reference photo, no text, no props" \
+isolated game-prop reference on a plain flat light-grey background, even diffuse studio lighting, \
+no cast shadow, full object visible with margin, sharp focus, no text, no props" \
   --image_size square_hd --download "./ref/<name>.{ext}" --json
 ```
+
+That runs the default model; `model-catalog` picks another if you need one.
 
 **Look at what came back.** Models routinely ignore the view angle — a
 "three-quarter view" request often returns dead-on frontal, which hides the depth
@@ -246,8 +248,8 @@ with `--map-stripped` (a whole-run material override that writes
 `<view>-stripped.png` + `contact-stripped.json` beside the lit run's files, so
 the two evidence sets never clobber each other). `contact.json` carries
 mesh/material/geometry counts, socket and pivot names, and bounds.
-`--elevation` overrides the camera pitch — match the reference's (product
-shots sit near 0–5°; the defaults are 12–22°) before any silhouette
+`--elevation` overrides the camera pitch — match the reference's (studio
+references sit near 0–5°; the defaults are 12–22°) before any silhouette
 comparison, or IoU gates false-negative on framing alone. The `raking` view
 (azimuth 15°, elevation 3°) is for surface-pass evidence on flat props, where
 `side` is dead edge-on. Every run also writes `parts.json`, the runtime part
@@ -270,9 +272,9 @@ the authoring step calls for). Details and traps: `references/spec-contract.md`.
   normalizer marks the file generated-and-unchecked rather than rewriting
   internals that change upstream — safety is enforced at the typed import site.
 
-Name it `<object>-factory.generated.ts` — the `.generated.ts` suffix is what
-`oxlint.config.ts` ignores (keeping the generator's `Record<string, any>` out of
-`pnpm lint`), and the object-named prefix keeps a second prop from colliding.
+Name it `<object>-factory.generated.ts` so lint configs can ignore generated
+code (the generator's `Record<string, any>`), and so a second prop doesn't
+collide.
 Pass `--keep-action-profile` if you read colliders or fracture groups at
 runtime.
 
@@ -341,7 +343,7 @@ reads as rubber-stamping.
 Passes emit progressively: **blockout emits macro components only; meso parts
 (strapping, plates, fittings) appear at structural-pass.** Before crediting,
 run `check-part-coverage --spec spec.json --manifest runs/<pass>/parts.json`
-— it reconciles spec-vs-built and catches parts the generator silently
+(add `--warn-only` at blockout) — it reconciles spec-vs-built and catches parts the generator silently
 skipped. A hand-authored hinge carrier shows up as a `part-not-specified`
 note, which is correct: it is an armature, not a part.
 

@@ -172,7 +172,7 @@ const ensureLocalD1 = async () => {
 };
 
 const main = async () => {
-  console.log("\n  Bootstrapping vibedgames (local only)\n");
+  console.log("\n  Bootstrapping Vibedgames (local only)\n");
 
   if (!(await confirm())) {
     console.log("  Aborted.\n");

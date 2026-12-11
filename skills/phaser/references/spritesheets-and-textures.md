@@ -71,14 +71,14 @@ sprite.anims.timeScale = authoredMs / targetMs; // retime here, never via play({
 ## Texture Wrap Modes
 
 ```ts
-import { WrapMode } from "phaser/textures";
+import * as Phaser from "phaser";
 
-texture.setWrap(WrapMode.CLAMP_TO_EDGE); // Always available
-texture.setWrap(WrapMode.REPEAT); // Power-of-two textures only
-texture.setWrap(WrapMode.MIRRORED_REPEAT); // Power-of-two textures only
+texture.setWrap(Phaser.Textures.WrapMode.CLAMP_TO_EDGE); // Always available
+texture.setWrap(Phaser.Textures.WrapMode.REPEAT); // Power-of-two textures only
+texture.setWrap(Phaser.Textures.WrapMode.MIRRORED_REPEAT); // Power-of-two textures only
 ```
 
-Use `TextureManager#addFlatColor(key, color, alpha, width, height)` to create a placeholder flat-color texture while waiting for real assets.
+Use `TextureManager#addFlatColor(key, width, height, color, alpha)` to create a placeholder flat-color texture while waiting for real assets.
 
 ## Compressed Textures
 

@@ -15,7 +15,7 @@ Everything else — camera rigs, enemy waves, pathfinding, steering, minimaps, i
 | `kinematic-resolver.ts` | `KinematicResolver` — wraps Rapier's `KinematicCharacterController` (collider offset, autostep, snap-to-ground, grounded shapecast probe, kinematic translation) and resolves many actors per step.                                                                                                  | This is the single fiddliest thing to wire up in a 3D game, and getting it subtly wrong looks like "physics is janky".                                                                     |
 | `vfx.ts`                | `beatEnvelope` (five-beat intensity as a pure function of effect age), `crossedCues` (one-shot sounds on the effect clock, safe under scrub), `createDepthPrepass` + `DEPTH_FADE_GLSL` (soft particles, contact rims), `CameraFacingStrip` + `layLightning`, `worldToScreenUv` + `SHOCKWAVE_SHADER`. | The depth feedback loop, 1 px `THREE.Line`, stale strip bounds, mirrored behind-camera distortion and stacked scrub sounds all fail quietly. Usage: `vfx` skill → `references/threejs.md`. |
 
-All are Y-up / -Z-forward (Three.js canonical). No coordinate-basis abstraction — if you genuinely need Z-up, adapt the frame helpers in `character-movement.ts`.
+All are Y-up / -Z-forward (Three.js canonical). No coordinate-basis abstraction — if you genuinely need Z-up, adapt the frame helpers in `character-movement.ts`. glTF models face +Z, so a model mesh takes `rotation.y = state.yaw + Math.PI` (or bake the turn with `vg asset optimize --yaw_degrees 180`).
 
 ## How they fit together
 
@@ -42,10 +42,12 @@ const state = controller.commit(intent, resolver.getResult(actor) ?? undefined);
 // state.position / state.frame drive the mesh + camera
 ```
 
+`resolveQueuedMoves` steps the Rapier world (and sets `world.timestep`); with the resolver, it replaces `stepPhysics`'s `world.step()`: don't call both.
+
 Without physics, skip the resolver and `controller.commit(controller.plan({ ... }))` — the controller integrates gravity and jumps ballistically on its own.
 
 Rapier is never imported here; you pass the initialized module and world in (see `references/physics.md`). Relative imports carry their `.ts` extension, as the `vg new` templates do.
 
 ## When you DON'T need these
 
-Showcases, product viewers, and anything without a character that walks and collides don't need the resolver or controller. `math.ts` is useful almost anywhere (smoothing, deterministic rolls). Reach for only what the game actually uses.
+Games without a character that walks and collides (puzzle, card, turn-based) don't need the resolver or controller. `math.ts` is useful almost anywhere (smoothing, deterministic rolls). Reach for only what the game actually uses.

@@ -267,7 +267,7 @@ const toolCommands = Object.fromEntries(
 export const assetCommand = defineCommand({
   meta: {
     description:
-      "Process game assets: 3D models, audio and video (inspect, optimize, add animations, convert, bake, render, master, cut, probe; on this machine when it can, else on vibedgames' servers), plus local image, sprite and tilemap tools.",
+      "Process game assets: 3D models, audio and video (inspect, optimize, add animations, convert, bake, render, master, cut, probe; on this machine when it can, else on Vibedgames' servers), plus local image, sprite and tilemap tools.",
     name: "asset",
   },
   subCommands: {

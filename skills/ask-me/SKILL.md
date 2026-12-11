@@ -66,9 +66,10 @@ anything already answered; drill deeper wherever an answer is vague.
 10. **Audio.** Music vibe + the 3-5 sounds that matter most (hit, pickup,
     death, win).
 11. **Multiplayer.** Single-player first is almost always the right call.
-    If multiplayer: the platform is host-authoritative, last-write-wins —
-    great for turn-based, room-based, and host-controlled games; wrong for
-    twitch PvP. Say so if the idea fights the model.
+    If multiplayer: the host (a player's page) is authoritative; the SDK has
+    prediction/reconciliation for real-time action and tick rooms for
+    lockstep/rollback (`multiplayer` skill). Say so if the idea needs a
+    dedicated server or anti-cheat beyond that.
 12. **Title and slug.** It deploys to `{slug}.vibedgames.com` — pick both.
 
 13. **The riskiest assumption.** Which single belief, if false, kills this

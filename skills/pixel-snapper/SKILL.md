@@ -59,8 +59,8 @@ See `references/usage-examples.md` for batch processing and verification recipes
 2. **Pick `k_colors`** — start 256 for AI renders; for quantized retro art try 16, 32, 64 ascending until detail survives without noise.
 3. **Run** — sanity-check printed dims against expectation (a "32×32 sprite" snaps near 32×32, not 5×5 or 800×800).
 4. **Inspect** the `iw*8` nearest-neighbour upscale.
-5. **Iterate** — common fixes: different `k_colors` (halve/double); non-square cells (snapper picks the smaller pitch → may need pre-resize); exactly 64×64 output = step-detection fallback fired (input may lack detectable pixel structure). The script prints a warning for both collapse modes and `--strict` turns them into exit 1, so a batch can stop instead of writing a 2×2 file that looks like a success.
-6. **Save to `experiments/`**, never directly into `public/assets/`. Promote only after visual approval.
+5. **Iterate** — common fixes: different `k_colors` (halve/double); non-square cells (snapper picks the smaller pitch → may need pre-resize); exactly 64×64 output = step-detection fallback fired (input may lack detectable pixel structure). `vg asset pixel-snapper` prints a warning for both collapse modes and `--strict` turns them into exit 1, so a batch can stop instead of writing a 2×2 file that looks like a success.
+6. **Save to `game-assets/<slug>/runs/<timestamp>-pixel-snapper-<subject>/`**, never directly into `public/`. Copy the approved result to `game-assets/<slug>/`, and into `public/` from there (the layout is in `pixel-art`, Execution rule 6).
 
 ## Anti-Patterns
 
@@ -71,7 +71,7 @@ DO NOT treat snapping as a mandatory cleanup step for every asset — use it onl
 - **Trusting dimensions as the only quality check** — a snapped 100×100 can be missing limbs/fingers/weapon edges. Always view the nearest-neighbour upscale side-by-side with the source.
 - **Trying to set output resolution** — there's no `--width`/`--height` by design. Snap first (recover native), then nearest-neighbour upscale to a multiple; don't snap-and-resize in one step.
 - **Running on already-snapped outputs** — re-snapping round-trips k-means and loses data. Always snap from the original source; keep snapped outputs as terminal artifacts.
-- **Dropping snapped output straight into `public/assets/`** — save to `experiments/<timestamp>-pixel-snapper-<subject>/`, promote after review.
+- **Dropping snapped output straight into `public/`** — save to `game-assets/<slug>/runs/<timestamp>-pixel-snapper-<subject>/`, promote after review.
 
 ## Variation Guidance
 

@@ -34,16 +34,16 @@ same island chain, same palette of warm sandstone, teal water and white
 canvas, same glider and hero outfit as the approved references
 ```
 
-## Cinematic reunion scene
+## Companion reunion cutscene
 
-| Shot | Duration | Prompt                                                                                                     |
-| ---- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| 1    | 5s       | empty train platform in blue hour rain, wide locked-off frame, practical lights reflected on wet ground    |
-| 2    | 4s       | close-up of woman noticing someone off screen, same coat and hairstyle, soft backlight, restrained emotion |
-| 3    | 4s       | medium shot of man stepping from train doorway, matching eyeline, cool station light                       |
-| 4    | 5s       | slow tracking two-shot as they walk toward each other, shallow depth of field, no crowd distraction        |
-| 5    | 6s       | close hands meeting, rain on sleeves, quiet emotional detail                                               |
-| 6    | 6s       | wide final frame of both under station clock, warm practical light, unresolved calm                        |
+| Shot | Duration | Prompt                                                                                                                          |
+| ---- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 5s       | empty airship dock in blue hour rain, wide locked-off frame, lantern light reflected on wet planks                              |
+| 2    | 4s       | close-up of the courier noticing someone off screen, same coat and goggles as the reference, soft backlight, restrained emotion |
+| 3    | 4s       | medium shot of her lost companion stepping off the gangway, matching eyeline, cool dock light                                   |
+| 4    | 5s       | slow tracking two-shot as they walk toward each other, shallow depth of field, no crowd distraction                             |
+| 5    | 6s       | close on gloved hands meeting, rain on sleeves, quiet emotional detail                                                          |
+| 6    | 6s       | wide final frame of both under the dock's beacon, warm lantern light, unresolved calm                                           |
 
 ## Legendary item reveal
 

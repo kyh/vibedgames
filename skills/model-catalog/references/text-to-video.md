@@ -2,9 +2,9 @@
 
 Curated picks across 4 use cases. **ByteDance Seedance 2.5** is the default premium choice (native audio, up to 30s); **Kling 4.0** and **FLUX 3 Max** are the newest premium alternatives; **Kling V3/O3** specializes in multi-shot and 4K. Verify with `vg generate models --endpoint_id <id> --json` before running.
 
-## Premium realism
+## Premium quality
 
-Final-quality video.
+Final-quality video: cutscene shots, trailer shots, establishing shots.
 
 - `bytedance/seedance-2.5/us/text-to-video`: ByteDance · Seedance 2.5 (the default; native audio, 4-30s)
 - `kling/v4/text-to-video`: Kling · 4.0 (3-30s, 1080p)
@@ -50,6 +50,7 @@ Multi-shot / element / timeline support.
 
 For prompt-craft details, see `model-prompting`:
 
+- Seedance 2.5 and 2.0 → [model-prompting/references/seedance.md](../../model-prompting/references/seedance.md)
 - Kling family → [model-prompting/references/kling.md](../../model-prompting/references/kling.md)
 - Happy Horse → [model-prompting/references/happy-horse.md](../../model-prompting/references/happy-horse.md)
 

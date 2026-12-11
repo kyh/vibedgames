@@ -33,27 +33,27 @@ If you keep adding adjectives, quality drops. The model wants direction, not ent
 ### Single-beat (~20 words)
 
 ```text
-A young woman in a red coat walks down a wet city street at night, neon
-reflections.
+A courier runs through a rain-soaked neon market at night, drones
+overhead.
 ```
 
 That is a complete prompt. Don't expand.
 
-### With camera language (40-60 words)
+### With camera language (about 30 words)
 
 Add lens type, camera move, and lighting cue at the end:
 
 ```text
-A young woman in a red coat walks down a wet city street at night, neon
-reflections, 35mm telephoto compression, slow tracking shot from behind,
+A courier runs through a rain-soaked neon market at night, drones
+overhead, 35mm telephoto compression, slow tracking shot from behind,
 sodium vapor practicals.
 ```
 
 ### Multi-beat action, use shot lists with timecodes
 
 ```text
-Shot 1 (wide establishing, 0-1s): empty wet street under neon signs.
-Shot 2 (mid tracking, 1-4s): woman in red coat walks toward camera.
+Shot 1 (wide establishing, 0-1s): empty neon market in the rain.
+Shot 2 (mid tracking, 1-4s): the courier sprints toward camera, drones overhead.
 Shot 3 (close push-in, 4-6s): rain hitting her shoulder, breath visible in cold air.
 ```
 

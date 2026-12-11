@@ -18,7 +18,7 @@ read-time grid (one every 2–4 bars) so each lands before the next.
 ## Music and the clock
 
 - Order of preference: the person's track, the game's own score, music they
-  own or licensed, then generated (`elevenlabs/music/v2.5`; give it a
+  own or licensed, then generated (`vg generate music`; give it a
   structured prompt per section: intro, build, drop, break, outro, with
   durations that match your edit).
 - Measure it fully: BPM, the bar map, drops, holes, the ending. Measure a
@@ -54,7 +54,7 @@ post blur, light leaks).
 
 **Voice**: characters, not an announcer. About 5–8 lines a minute, each on the
 shot of its speaker or the thing it names. The game's own lines first; new
-lines through `elevenlabs/tts/eleven-v4`, voices chosen by the person from
+lines through `vg generate speech`, voices chosen by the person from
 samples.
 
 ## The shot list

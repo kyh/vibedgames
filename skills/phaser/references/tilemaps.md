@@ -285,7 +285,7 @@ Set properties in Tiled: Tileset Editor → Select tile → Add Property
 // Collide tiles with "collides: true" property
 groundLayer.setCollisionByProperty({ collides: true });
 
-// Multiple property conditions (AND logic)
+// Multiple properties (OR logic: any match collides)
 groundLayer.setCollisionByProperty({
   solid: true,
   type: "wall",
@@ -706,7 +706,7 @@ Tiled uses parallax origin (default 0,0) and view center distance:
 
 ## Animated Tiles
 
-Phaser doesn't natively support Tiled tile animations. Solutions:
+Phaser 4 plays animations authored in Tiled's tile animation editor automatically, on `TilemapLayer` and `TilemapGPULayer`. Use the manual swap or sprites below only for animation that Tiled does not hold.
 
 ### Manual Animation
 
@@ -743,20 +743,6 @@ groundLayer.forEachTile((tile) => {
     groundLayer.removeTileAt(tile.x, tile.y);
   }
 });
-```
-
-### Plugin: phaser-animated-tiles
-
-```javascript
-// Use community plugin for automatic Tiled animation support
-// https://github.com/nkholski/phaser-animated-tiles
-this.load.scenePlugin('AnimatedTiles', AnimatedTiles, 'animatedTiles', 'animatedTiles');
-
-create() {
-  const map = this.make.tilemap({ key: 'map' });
-  // ... create layers
-  this.animatedTiles.init(map);
-}
 ```
 
 ---
@@ -958,7 +944,7 @@ Tiled's Terrain Sets enable automatic tile selection for natural-looking maps.
 
 ## Performance Tips
 
-1. **Use Static Layers**: If tiles don't change, layer is faster
+1. **Use `TilemapGPULayer`** for large static orthographic single-tileset layers (see SKILL.md)
 2. **Cull Off-Screen**: Phaser automatically culls, but verify with large maps
 3. **Limit Layer Count**: Merge purely visual layers when possible
 4. **Use Texture Atlas**: Combine tilesets into single atlas

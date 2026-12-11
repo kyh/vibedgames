@@ -5,9 +5,9 @@ description: "Run the `vg generate` CLI: search models, inspect schemas and pric
 
 # vg generate: model endpoint runner
 
-`vg generate` is the agent-first CLI for generating images, video, and audio. It works in a terminal for humans (pretty output) and equally well for agents (structured JSON when piped or with `--json`). All other skills in this repo call `vg generate` for execution; they do not wrap any model HTTP API directly. Every call is forwarded through a single vibedgames server proc that attaches the credentials and proxies the request.
+`vg generate` is the agent-first CLI for generating images, video, and audio. It works in a terminal for humans (pretty output) and equally well for agents (structured JSON when piped or with `--json`). All other skills in this repo call `vg generate` for execution; they do not wrap any model HTTP API directly. Every call is forwarded through a single Vibedgames server proc that attaches the credentials and proxies the request.
 
-> **Vibedgames runtime.** The vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, and `docs` — the read/write surface that maps to the queue, platform, storage, and docs APIs.
+> **Vibedgames runtime.** The Vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, `docs`, and one command per asset kind (`image`, `video`, `3d`, `animate-3d`, `music`, `sound`, `speech`, `remove-background`) — the read/write surface that maps to the queue, platform, storage, and docs APIs.
 
 For the full command surface (every flag, every option, every example), see [references/full-reference.md](references/full-reference.md). For setup details, see the [Setup](#setup) section below.
 
@@ -35,9 +35,11 @@ For the full command surface (every flag, every option, every example), see [ref
 
 The asset commands pick the default model from the model-catalog skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
 
-To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect|optimize|add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on vibedgames' servers), and each takes the URL a 3D generation returned (model-catalog → `references/3d.md`).
+To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect|optimize|add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (model-catalog → `references/3d.md`).
 
-> **Images can run through your own Codex plan.** Opt in once with `vg config set generate.provider codex`: OpenAI image runs (`openai/gpt-image-*`) then go to the local `codex` CLI on the user's own Codex plan, with no vibedgames auth or credits, while every other endpoint (Flux, video, audio, 3D) stays on the vibedgames catalog. A run Codex can't serve (`--async`, a URL reference) uses vibedgames and says so on stderr. `--provider codex|vibedgames` decides a single run, and the literal endpoint `codex` always uses Codex. On the codex path: images only, synchronous, local reference files only, and output is saved straight to disk — read `downloaded_files[]` from the `--json` result (there are no URLs). If `codex` is missing the run exits non-zero; rerun with `--provider vibedgames`. Full contract (recognized inputs, JSON shape, failure semantics): [full-reference.md](references/full-reference.md#provider-codex-use-your-own-codex-plan-for-images).
+A `vg asset` recipe that runs hosted (ffmpeg, Blender or a browser not installed here) returns a `job_id` in its `--json` result (`null` when it ran on this machine). The command waits and downloads by itself; if it is interrupted, or an MCP `asset_*` tool hands back a `job_id`, follow it with `vg asset status <job_id> --out <dir>`, which waits for the job and downloads its outputs, instead of submitting again.
+
+> **Images can run through your own Codex plan.** Opt in once with `vg config set generate.provider codex`: OpenAI image runs (`openai/gpt-image-*`) then go to the local `codex` CLI on the user's own Codex plan, with no Vibedgames auth or credits, while every other endpoint (Flux, video, audio, 3D) stays on the Vibedgames catalog. A run Codex can't serve (`--async`, a URL reference) uses Vibedgames and says so on stderr. `--provider codex|vibedgames` decides a single run, and the literal endpoint `codex` always uses Codex. On the codex path: images only, synchronous, local reference files only, and output is saved straight to disk — read `downloaded_files[]` from the `--json` result (there are no URLs). If `codex` is missing the run exits non-zero; rerun with `--provider vibedgames`. Full contract (recognized inputs, JSON shape, failure semantics): [full-reference.md](references/full-reference.md#provider-codex-use-your-own-codex-plan-for-images).
 
 ## Credits
 
@@ -73,8 +75,8 @@ any batch:
 3. **Record every request so it can be rerun.** Keep the exact inputs (prompt,
    seed, reference URLs, endpoint) beside each output.
 4. **Save at once, recover instead of rebuying.** Results expire upstream:
-   always `--download`. A timed-out or interrupted job is fetched with
-   `vg generate status <id> <request_id> --download …`, never submitted again.
+   always `--download`. A timed-out or interrupted job is recovered, not
+   submitted again (see "If a job's outcome is ever ambiguous" below).
 5. **One art direction.** Every generated asset follows one composed
    reference image of the game seen from the player's camera; a held or
    collected item is generated from an image of that item alone.
@@ -91,17 +93,20 @@ any batch:
 ### Run a model and download the result
 
 ```bash
-vg generate run fal-ai/flux/dev \
- --prompt "a cat on the moon" \
+vg generate image \
+ --prompt "pixel-art knight sprite, side view" \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
 
+Any other endpoint runs the same way: `vg generate run <endpoint_id> --<param> <value> …`.
+
 ### Async + poll
 
 ```bash
-REQ=$(vg generate run fal-ai/veo3.1 --prompt "a dog running" --async --field request_id)
-vg generate status fal-ai/veo3.1 "$REQ" \
+vg generate video --image_url ./knight.png --prompt "the knight swings his sword" --async --json
+# → { "endpoint_id": "…", "request_id": "…", "hint": "Check status: vg generate status …" }
+vg generate status <endpoint_id> <request_id> \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
@@ -120,7 +125,7 @@ vg generate status fal-ai/veo3.1 "$REQ" \
   `downloaded_files[0].url` is `undefined` and poisons every later call.
 - **`status --result` fetches once; it does not wait.** A 400 saying the
   request is still in progress means poll the same `status` call again in
-  10–15 s. Never re-`run` the job: it is already running.
+  10–15 s (see "If a job's outcome is ever ambiguous").
 - **Fire parallel jobs, poll in sequence.** Each `run --async` returns at
   once and all run server-side together; poll each `status` one after
   another so one failure doesn't cancel the rest.
@@ -130,10 +135,10 @@ vg generate status fal-ai/veo3.1 "$REQ" \
 ### Upload then run
 
 ```bash
-URL=$(vg generate upload ./photo.jpg --field url)
-vg generate run fal-ai/nano-banana-pro/edit \
+URL=$(vg generate upload ./knight.png --field url)
+vg generate image \
  --image_urls "$URL" \
- --prompt "make the sky stormy" \
+ --prompt "same knight, armour recoloured crimson" \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
@@ -141,11 +146,11 @@ vg generate run fal-ai/nano-banana-pro/edit \
 ### Discover when the user names a fuzzy task
 
 ```bash
-vg generate models "background removal product image" --json
+vg generate models "background removal game sprite" --json
 vg generate models --category text-to-video --limit 5 --json
 vg generate docs "webhook callbacks" --json
 ```
 
 ## Setup
 
-Signing in and the no-install fallback (`npx -y vibedgames@latest` for `vg`) are the `vg-setup` skill. The vibedgames server holds the model API keys, so there is no per-machine API-key step. Output modes and JSON conventions: [full-reference.md](references/full-reference.md).
+Signing in and the no-install fallback (`npx -y vibedgames@latest` for `vg`) are the `vg-setup` skill. The Vibedgames server holds the model API keys, so there is no per-machine API-key step. Output modes and JSON conventions: [full-reference.md](references/full-reference.md).

@@ -398,7 +398,7 @@ Shadows have three distinct failure looks, and they pull in opposite directions 
 
    Halving the frustum buys the same sharpness as doubling `mapSize`, and costs nothing. Use `CameraHelper(light.shadow.camera)` to see what you're actually covering — most "blurry shadows" are a frustum ten times bigger than the scene.
 
-Runtime rules: **never toggle `light.castShadow` with `shadowMap.autoUpdate = false`** — the light binds a stale depth texture and the console floods with `GL_INVALID_OPERATION`. Fade `light.shadow.intensity` to 0 instead, and after disposing a shadow map force one pass (`renderer.shadowMap.needsUpdate = true`). Static scenes take a one-shot map: `autoUpdate = false` plus `needsUpdate = true` once after setup; shadows off entirely on `(pointer: coarse)`. `PCFSoftShadowMap` is coerced to `PCFShadowMap` in r184 — not a quality knob.
+Runtime rules: **never toggle `light.castShadow` with `shadowMap.autoUpdate = false`** — the light binds a stale depth texture and the console floods with `GL_INVALID_OPERATION`. Fade `light.shadow.intensity` to 0 instead, and after disposing a shadow map force one pass (`renderer.shadowMap.needsUpdate = true`). Static scenes take a one-shot map: `autoUpdate = false` plus `needsUpdate = true` once after setup; shadows off entirely on `(pointer: coarse)`. `PCFSoftShadowMap` is coerced to `PCFShadowMap` (r184+, still in r187) — not a quality knob.
 
 A shadow that outlives the object casting it is not a shadow bug: the mesh was removed from the scene graph but its geometry was never disposed, or a pooled object was hidden with `visible = false` (which still casts). Set `castShadow = false` when parking a pooled object.
 

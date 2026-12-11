@@ -5,7 +5,7 @@ A scene that builds but renders black, or runs at 12fps on a phone, is the most 
 **Verify objectively, not by eyeballing.** Use `vg check canvas` to confirm a running build actually draws non-blank pixels — it loads the page in headless Chromium, screenshots the canvas, and reports pixel variance. A green check beats "looks fine to me," and it catches black-screen regressions in CI / before `vg deploy`.
 
 ```bash
-# needs playwright in the game project (pnpm add -D playwright)
+# runs locally with playwright in the project, otherwise on Vibedgames' servers against dist/ (`--where cloud` forces it)
 vg check canvas http://localhost:5173 --out /tmp/frame.png
 # exit 0 = rendered; 1 = blank/solid or uncaught page error; 2 = error
 ```
@@ -48,7 +48,7 @@ console.log(renderer.info.memory); // { geometries, textures }
 
 ### Render budget starting points
 
-Measure the **worst active-play view**, not the menu. These are starting contracts, not hard limits — overrun deliberately, but know you did. `check-canvas.ts` compares these numbers automatically when the page exposes diagnostics (see below).
+Measure the **worst active-play view**, not the menu. These are starting contracts, not hard limits — overrun deliberately, but know you did. `vg check canvas` compares these numbers automatically when the page exposes diagnostics (see below).
 
 | Metric (worst active-play view)       | Desktop | Mobile |
 | ------------------------------------- | ------- | ------ |
@@ -127,7 +127,7 @@ A grep hit is a lead, not a finding — confirm each at its `file:line`. Inside 
 - Identical meshes drawn individually instead of through `InstancedMesh` (§ Performance, fixes table)
 - Uncapped device pixel ratio (§ Mobile-specific)
 - Assets loaded per instance instead of through one shared, cached loader ([`gltf-loading-guide.md`](gltf-loading-guide.md))
-- Debug tooling still in the production bundle — the `vg new --engine threejs` template ships `lil-gui` and `stats.js` on purpose, and shipping them is easy to miss
+- Debug tooling (lil-gui, stats.js, test hooks) still in the production bundle
 
 **What no tool will flag — check these by hand**
 
@@ -167,7 +167,7 @@ vg playtest screenshot /tmp/first.png
 
 Capture the first stable frame, then capture again after moving the camera and interacting: several rows below only fail at a grazing angle or after a transition. With no browser available, check the causes from source and label each finding **inferred, not observed** — reading code and guessing is how you "fix" a defect that was never there.
 
-**Use a real GPU.** SwiftShader — Playwright's bundled headless shell, any headless run without a GPU — renders every lit `MeshStandardMaterial` black and only unlit/additive shows, so a software-rendered frame proves nothing about a lit scene. Launch `channel: "chrome"`, or headed with `--enable-gpu --use-angle=metal --ignore-gpu-blocklist`; `check-canvas.ts` prints the renderer in its `gpu` block and flags `SOFTWARE`. Under Vite HMR a hot-reloaded module spawns a second scene instance in the page and debug hooks point at the stale one — reload before probing.
+**Use a real GPU.** SwiftShader — Playwright's bundled headless shell, any headless run without a GPU — renders every lit `MeshStandardMaterial` black and only unlit/additive shows, so a software-rendered frame proves nothing about a lit scene. Launch `channel: "chrome"`, or headed with `--enable-gpu --use-angle=metal --ignore-gpu-blocklist`; `vg check canvas` prints the renderer in its `gpu` block and flags `SOFTWARE`. Under Vite HMR a hot-reloaded module spawns a second scene instance in the page and debug hooks point at the stale one — reload before probing.
 
 A row fails only when the evidence shows the failure condition.
 
@@ -243,7 +243,7 @@ console.log({
 
 | Problem                                            | First thing to check                                                                                                          |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Black screen                                       | scene.add → light → camera position (`check-canvas.ts` to confirm objectively)                                                |
+| Black screen                                       | scene.add → light → camera position (`vg check canvas` to confirm objectively)                                                |
 | Low FPS                                            | `renderer.info.render.calls`, then DPR cap                                                                                    |
 | FPS drops over time                                | allocation in the loop, then undisposed resources                                                                             |
 | Bad on mobile only                                 | DPR cap, then resize handling                                                                                                 |

@@ -31,7 +31,7 @@
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",
     "@vibedgames/playtest": "workspace:^",
-    "n8ao": "^2.1.0",
+    "n8ao": "^2.1.1",
     "polygon-clipping": "^0.15.7",
     "three": "^0.187.0"
   },

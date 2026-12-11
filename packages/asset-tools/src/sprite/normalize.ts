@@ -17,6 +17,10 @@ import { loadFrames, median } from "./frames.ts";
  * which is robust to a jump or lunge inflating the union. The character is
  * aimed at a fraction of the cell rather than filling it, leaving headroom so
  * an attack arc never clips.
+ *
+ * `pixelArt` keeps a snapped pixel grid intact: the scale is rounded to a
+ * whole multiple (or a whole divisor below 1) and resampling is nearest, since
+ * any other scale or kernel smears the grid the snapper just recovered.
  */
 export const normalizeCanvas = (
   inputDir: string,
@@ -28,6 +32,7 @@ export const normalizeCanvas = (
     allowUpscale?: boolean;
     targetHeight?: number | null;
     charFill?: number;
+    pixelArt?: boolean;
   } = {},
 ) => {
   const {
@@ -37,6 +42,7 @@ export const normalizeCanvas = (
     allowUpscale = true,
     targetHeight = null,
     charFill = 0.5,
+    pixelArt = false,
   } = options;
 
   const frames = loadFrames(inputDir, glob);
@@ -66,6 +72,10 @@ export const normalizeCanvas = (
     scale = Math.min(scale, 1);
   }
 
+  if (pixelArt) {
+    scale = scale >= 1 ? Math.floor(scale) : 1 / Math.ceil(1 / scale);
+  }
+
   const newWidth = Math.max(1, roundHalfToEven(unionWidth * scale));
   const newHeight = Math.max(1, roundHalfToEven(unionHeight * scale));
   const pasteX = Math.floor((canvas.width - newWidth) / 2);
@@ -76,7 +86,7 @@ export const normalizeCanvas = (
   for (const frame of frames) {
     const cropped = frame.image
       .crop({ bottom: unionBottom, left: unionLeft, right: unionRight, top: unionTop })
-      .resize(newWidth, newHeight, "lanczos");
+      .resize(newWidth, newHeight, pixelArt ? "nearest" : "lanczos");
 
     const out = Bitmap.create(canvas.width, canvas.height);
     out.pasteMasked(cropped, pasteX, pasteY, cropped.channel(3));

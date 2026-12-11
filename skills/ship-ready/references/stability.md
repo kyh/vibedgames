@@ -44,10 +44,14 @@ Each crash class gets a guard in the structure, not a patch on the one case:
 
 ## Builds
 
-- **Dev commands are absent from public builds.** No URL parameter, console
-  global or key that grants items, skips progress or disables a check. Guard
-  with `import.meta.env.DEV` so the bundler removes them. Test hooks that
-  must ship (`__GAME_DIAGNOSTICS__`) are read-only.
+- **Test hooks ship only behind `import.meta.env.DEV || ?test=1`.**
+  `vg playtest run` and `vg check scripted-playtest` drive the built `dist`
+  and deployed URLs, locally and on Vibedgames' servers, so the hooks stay in
+  the build behind that gate. A test session is a throwaway: it never writes
+  saves, progress or unlocks, never joins online play, and resets on reload.
+  No other URL parameter, console global or key grants items, skips progress
+  or disables a check. `__GAME_DIAGNOSTICS__` is read-only. The same rule:
+  `playtest` → `references/scripted-playtest.md` § Shipping the Hooks.
 - **Boot the fallback path on every change to defaults**: if the game prefers
   WebGPU, a gate also boots and plays it on WebGL2, and records which backend
   it got.

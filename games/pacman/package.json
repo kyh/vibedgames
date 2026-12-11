@@ -8,12 +8,12 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
     "preview": "vite preview",
-    "test": "node --test tools/*.test.mts",
+    "test": "node --test \"tools/*.test.mts\"",
     "test:online": "node tools/two-client.mts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "1.2.3",
+    "@mediapipe/tasks-vision": "1.3.0",
     "@repo/embed": "workspace:*",
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",

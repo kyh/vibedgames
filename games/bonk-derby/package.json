@@ -14,12 +14,12 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
     "preview": "vite preview",
-    "test": "node --test tools/*.test.mts",
+    "test": "node --test \"tools/*.test.mts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@dimforge/rapier3d": "0.21.0",
-    "@fontsource/silkscreen": "^5.3.0",
+    "@fontsource/silkscreen": "^5.3.1",
     "@repo/embed": "workspace:*",
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",

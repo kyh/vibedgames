@@ -1,6 +1,6 @@
-# Install vibedgames
+# Install Vibedgames
 
-You are an AI coding agent. The user wants to install **vibedgames** — a
+You are an AI coding agent. The user wants to install **Vibedgames** — a
 platform for deploying browser games to `{slug}.vibedgames.com` with
 built-in multiplayer. Execute the step below.
 
@@ -40,5 +40,5 @@ No shell? Connect the MCP server instead: https://www.vibedgames.com/install/mcp
 
 Docs: https://www.vibedgames.com/docs — the full CLI, API and package
 reference. https://www.vibedgames.com/llms.txt says when to reach for
-vibedgames and what to run first. Every page on www.vibedgames.com also
+Vibedgames and what to run first. Every page on www.vibedgames.com also
 answers `Accept: text/markdown`.

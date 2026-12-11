@@ -40,7 +40,7 @@ Add `--pretty` to indent the JSON. Decoding is capped by `--max-decompress-mib`
 
 Structure-only: frame count + per-frame durations + total timeline; layer hierarchy (child levels), blend modes, opacities, flags, optional UUIDs; per-frame/per-layer cel placement, linked cels, z-index, opacity; tags (ranges + direction/repeat); slices (frame-keyed rects, optional 9-slice + pivot); tilesets/tilemaps (tile dims, count, masks with ID + flips); palettes + transparency index; user data on layers/cels/tags/tilesets.
 
-With `--decode-cels`: tight per-cel/frame bounds (non-transparent extents), empty-frame detection, sprite-sheet packing hints.
+With `--decode-cels`: per-cel `decodedBounds` (tight non-transparent extents; union them per frame yourself).
 
 ## Common Workflows
 
@@ -61,10 +61,10 @@ Use slice keys per frame for runtime hitboxes. Use pivot when present; otherwise
 `aseprite -b` → `spritesheet.png` + `spritesheet.json`, then `this.load.aseprite(key, png, json)` + `this.anims.createFromAseprite(key)`. The rules that keep it correct:
 
 - **Hide editor-only layers with a Lua script, not `--ignore-layer`** — the CLI flag silently no-ops on some files. Match the usual suspects: `bg`, `BG`, `Background`, `Text`, `Reflection`, `Layer 1`. Recipe in `references/inference-recipes.md` §9.
-- **Frame 0 is often a blank guide spacer.** Check `--decode-cels` empty-frame detection and drop it from the tag range or the export, or every clip starts with a hole.
+- **Frame 0 is often a blank guide spacer.** A frame whose cels all have `decodedBounds: null` (or no cels) under `--decode-cels` is a blank spacer; drop it from the tag range or the export, or every clip starts with a hole.
 - **`--format json-array`, `--sheet-type packed` or `rows`, NO `--trim`.** `createFromAseprite` looks frames up by index (`frames[i.toString()]`), which only the array layout gives; trim moves the feet per frame, so bottom-anchored origins drift. Keep the canvas fixed.
 - **Build anims from the exported per-frame `duration`s** — `createFromAseprite` does this; hand-rolled anims must pass `frames: [{ key, frame, duration }]` with no `frameRate`.
-- **Never pass `duration` to `play()`** — freezes on frame 1. Retime with `sprite.anims.timeScale`. Depth in the `phaser` skill, `references/spritesheets-and-textures.md`.
+- **Per-frame durations and retiming:** `phaser` → `references/spritesheets-and-textures.md`.
 
 ## Anti-Patterns
 

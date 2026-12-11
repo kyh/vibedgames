@@ -124,6 +124,6 @@ aseprite -b hero.aseprite --script hide-editor-layers.lua \
 
 Then check the result before wiring it:
 
-- `vg asset aseprite-inspect hero.aseprite --json --decode-cels` → any empty frame at index 0 is a guide spacer; start tags at 1 or drop it from the sheet.
+- `vg asset aseprite-inspect hero.aseprite --json --decode-cels` → a frame 0 whose cels all have `decodedBounds: null` (or no cels) is a guide spacer; start tags at 1 or drop it from the sheet.
 - `hero.json` `frames[]` must be an array (json-array) with a per-frame `duration` — Phaser's `createFromAseprite` looks frames up by index string and builds anims from those durations.
-- Load: `this.load.aseprite("hero", "hero.png", "hero.json")`; `this.anims.createFromAseprite("hero")`; `sprite.play("attack")`. Retime with `anims.timeScale`, never `play({ duration })` (freezes on frame 1).
+- Load: `this.load.aseprite("hero", "hero.png", "hero.json")`; `this.anims.createFromAseprite("hero")`; `sprite.play("attack")`. Per-frame durations and retiming: `phaser` → `references/spritesheets-and-textures.md`.

@@ -1,9 +1,9 @@
 ---
 name: fork
-description: "Fork a deployed vibedgames game's source to build on it, or make your own deploy forkable."
+description: "Fork a deployed Vibedgames game's source to build on it, or make your own deploy forkable."
 ---
 
-# Forking vibedgames projects
+# Forking Vibedgames projects
 
 `vg deploy --source` ships the project **source** alongside the built bundle.
 Once shipped, any logged-in user can pull it down, re-slug it, and build on it —
@@ -57,7 +57,7 @@ The archive is the **project root** (the directory containing
 
 - always excluded: `node_modules`, `.git`, `dist`/`build`/`.next`/`.turbo`/`.cache`, logs
 - **secrets always excluded**: `.env*`, `*.key`, `*.pem`, `id_*`, `.npmrc`, `.git-credentials`
-- plus anything your `.gitignore` (or a `.vibedgames­ignore`) lists
+- plus anything your `.gitignore` (or a `.vibedgamesignore`) lists
 
 `vg deploy` prints the file count + size of the source it's about to ship.
 
@@ -76,8 +76,8 @@ The archive is the **project root** (the directory containing
   (one no registry serves) is copied into `vendor/<name>/` and depended on as
   `file:./vendor/<name>`. Install with npm, which links those folders; pnpm
   copies them under `node_modules`, where Node will not run their TypeScript.
-- **Source size cap** is 25 MB (archived). Keep large generated assets in
-  `.gitignore` if they blow past it; regenerate them via `vg generate`.
+- **Source size cap** is 100 MB (archived). Keep large generated assets in
+  `.gitignore` if they push it past that; regenerate them with `vg generate`.
 
 ## Deploy
 

@@ -1,6 +1,6 @@
 # @repo/web
 
-Main web app for vibedgames. Game hub, authentication, dashboard — and the host
+Main web app for Vibedgames. Game hub, authentication, dashboard — and the host
 Worker for the oRPC API.
 
 ## Stack
@@ -32,7 +32,7 @@ Worker for the oRPC API.
 | `/api/upload`, `/api/download`                       | every upload/download URL the API hands out (HMAC-signed, through the R2 binding)         |
 | `/api/playtest/decide`                               | the in-page playtester's decisions: cross-origin, honours only a `playtest.session` token |
 | `/api/trpc/*`                                        | legacy: tells CLI copies up to 0.4.x to upgrade                                           |
-| `/.well-known/agent-skills/*`                        | the vibedgames skills, served for agents to fetch                                         |
+| `/.well-known/agent-skills/*`                        | the Vibedgames skills, served for agents to fetch                                         |
 | `/llms.txt`, `/robots.txt`, `/sitemap.xml`           | machine-readable site descriptions                                                        |
 | anything else                                        | `404` with a markdown recovery note (`src/routes/$.tsx`)                                  |
 

@@ -13,7 +13,7 @@ export interface PortalLimits {
 }
 
 /**
- * A portal SDK the game must call, and that vibedgames adds to the package
+ * A portal SDK the game must call, and that Vibedgames adds to the package
  * rather than to the game: it is a script from the portal's own host, which
  * has no business loading for a player anywhere else.
  */

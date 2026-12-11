@@ -109,7 +109,7 @@ a black or white screen, often only at one camera angle.
 - `normalize(v + vec3(1e-5))` on anything that can collapse to zero.
 - `max(d, 1e-4)` under every divide; `smoothstep(e0, e1, x)` needs `e0 < e1`.
 - Cap the hot core near 4–6× in the shader, so a halo stays a halo.
-- three r186's `EffectComposer` already renders in `HalfFloatType`, so HDR
+- three's `EffectComposer` already renders in `HalfFloatType`, so HDR
   survives to bloom. For MSAA pass your own target:
   `new EffectComposer(renderer, new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 }))`.
 - Bloom threshold at about 1.0 or above, radius 0.2–0.35, strength

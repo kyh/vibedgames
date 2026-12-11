@@ -21,7 +21,7 @@ import type { InstallReport } from "../lib/skills-install.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const description =
-  "Install or update the vibedgames skills (this project, or --global) and the vg CLI.";
+  "Install or update the Vibedgames skills (this project, or --global) and the vg CLI.";
 
 const initArgs = {
   agent: {
@@ -43,7 +43,7 @@ const initArgs = {
 export const reportSkills = (report: InstallReport) => {
   const where = path.relative(process.cwd(), report.dir) || report.dir;
   consola.success(
-    `Installed ${report.installed.length} vibedgames skills into ${where} for ${report.agents.join(", ")}`,
+    `Installed ${report.installed.length} Vibedgames skills into ${where} for ${report.agents.join(", ")}`,
   );
 
   if (report.removed.length > 0) {
@@ -67,7 +67,7 @@ export const initCommand = defineCommand({
 
     const manager = detectPackageManager(import.meta.filename);
 
-    consola.start("Installing/updating vibedgames skills and the vg CLI...");
+    consola.start("Installing/updating Vibedgames skills and the vg CLI...");
 
     const [skills, cli] = await Promise.all([
       settleSync(syncSkills(targetFor(args.global ? "global" : "project"), agents)),

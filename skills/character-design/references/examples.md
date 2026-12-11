@@ -3,20 +3,20 @@
 Use these as quality references and rewrite them for the user's actual
 character. Keep anchors shorter than the examples when possible.
 
-## Realistic editorial character
+## Playable rogue
 
 ```text
 CHARACTER ANCHOR:
-Maren, woman in her early 30s, oval face with high cheekbones, almond green
-eyes, straight nose, soft defined lips, light olive skin with a small mole
-under the left eye, dark auburn shoulder-length wavy hair with a center part,
-slim athletic build, upright calm posture, charcoal wool coat and small silver
-ear cuff, realistic cinematic photography
+Maren, playable rogue, woman in her early 30s, oval face with high cheekbones,
+almond green eyes, small scar through the left eyebrow, dark auburn
+shoulder-length wavy hair with a center part, slim athletic build, low ready
+stance, charcoal hooded leather coat, twin curved daggers on the hips, small
+silver ear cuff, painterly game concept art matching the game's style
 
 SHOT VARIABLE:
-waist-up portrait in a quiet train station at blue hour, thoughtful expression,
-three-quarter angle, soft practical lights behind her, shallow depth of field,
-35mm documentary lens feel, no extra people in focus
+waist-up portrait in a lamplit thieves' market at night, wary expression,
+three-quarter angle, warm lantern rim light behind her, cool fill on her face,
+clean readable silhouette, no extra characters in focus
 ```
 
 ## Stylized sci-fi pilot

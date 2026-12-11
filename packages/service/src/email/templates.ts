@@ -17,19 +17,19 @@ It expires in 5 minutes. ${ignore}`,
 export const signInCodeEmail = (otp: string) =>
   ({
     ...codeMessage(
-      "Your vibedgames sign-in code:",
+      "Your Vibedgames sign-in code:",
       otp,
       "If you didn't ask for it, ignore this email.",
     ),
-    subject: `${otp} is your vibedgames sign-in code`,
+    subject: `${otp} is your Vibedgames sign-in code`,
   }) satisfies Message;
 
 export const confirmEmailCode = (otp: string) =>
   ({
     ...codeMessage(
-      "Enter this code in Settings to confirm this address for your vibedgames account:",
+      "Enter this code in Settings to confirm this address for your Vibedgames account:",
       otp,
       "If you didn't ask for it, ignore this email.",
     ),
-    subject: `${otp} confirms your email for vibedgames`,
+    subject: `${otp} confirms your email for Vibedgames`,
   }) satisfies Message;

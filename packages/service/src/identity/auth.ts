@@ -143,7 +143,7 @@ export const createAuth = (opts: AuthOptions) => {
           loginPage: "/auth/login",
           refreshTokenReuseInterval: 30,
           resource: resources.mcp,
-          resources: [{ identifier: resources.api, name: "vibedgames API" }],
+          resources: [{ identifier: resources.api, name: "Vibedgames API" }],
           scopes: allScopes,
         }),
       ),

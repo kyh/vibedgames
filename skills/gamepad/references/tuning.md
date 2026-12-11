@@ -8,6 +8,7 @@ attachVirtualGamepad(this, {
     radius: 64, // drag distance (px) that maps to full magnitude
     deadZone: 8, // no thrust / no re-aim within this drag (parked thumb)
     knobRadius: 26, // visual puck size
+    // region: ({ x }, { width }) => x < width * 0.5, // where a touch may anchor the stick (SKILL.md → Touch routing)
   },
   // stick: false,   // disable the stick entirely (buttons-only)
   // extraPointers defaults to buttons + 2, so simultaneous holds aren't dropped
@@ -68,9 +69,10 @@ const jumping = pad.isButtonDown("jump");
 
 `setScrollFactor(0)` cancels the camera's scroll and nothing else — a zoomed
 or rolled camera still transforms the object. The Phaser adapter counters that
-itself every frame (`@vibedgames/gamepad` ≥ 0.1.2, drawn at `PRE_RENDER` so a
-camera moved later in the frame can't leave it a frame behind). For your own
-HUD objects, `screenSpaceTransform(cameraView(scene.cameras.main))` gives the
+itself every frame (drawn at `PRE_RENDER` so a camera moved later in the
+frame can't leave it a frame behind). For your own HUD objects (import these
+from `@vibedgames/gamepad/phaser`),
+`screenSpaceTransform(cameraView(scene.cameras.main))` gives the
 position/rotation/scale under which local coordinates are canvas pixels, and
 `screenSpacePosition(transform, x, y)` places a sibling object at canvas point
 (`x`, `y`).

@@ -114,7 +114,7 @@ const FRAGMENT = `
   uniform float showSunDisc;
   uniform float time;
 
-  // >>> vibedgames patch 2/5
+  // >>> Vibedgames patch 2/5
   uniform float horizonRolloff;
   uniform vec3 fogColor;
   const float horizonScale = ${HORIZON_SCALE.toFixed(3)};
@@ -203,7 +203,7 @@ const FRAGMENT = `
     vec3 Lin = pow( vSunE * ( ( betaRTheta + betaMTheta ) / ( vBetaR + vBetaM ) ) * ( 1.0 - Fex ), vec3( 1.5 ) );
     Lin *= mix( vec3( 1.0 ), pow( vSunE * ( ( betaRTheta + betaMTheta ) / ( vBetaR + vBetaM ) ) * Fex, vec3( 1.0 / 2.0 ) ), clamp( pow( 1.0 - dot( up, vSunDirection ), 5.0 ), 0.0, 1.0 ) );
 
-    // >>> vibedgames patch 3/5: GRAZING-ANGLE ROLLOFF (see the file header).
+    // >>> Vibedgames patch 3/5: GRAZING-ANGLE ROLLOFF (see the file header).
     //
     // Preetham carries no absorption: the model conserves every photon it
     // scatters, so along the ~36x path the horizon looks down it just keeps
@@ -280,7 +280,7 @@ const FRAGMENT = `
 
     }
 
-    // >>> vibedgames patch 4/5: HORIZON WELD + BANDING DITHER (constants at
+    // >>> Vibedgames patch 4/5: HORIZON WELD + BANDING DITHER (constants at
     // the top of the file). The weld runs on the final composed color so the
     // low clouds and the setting disc converge with the sky; at
     // direction.y <= 0 the dome IS the fog color, which also replaces the

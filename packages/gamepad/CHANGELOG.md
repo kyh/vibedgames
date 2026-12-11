@@ -10,6 +10,9 @@
 
 ## 0.1.3 — 2026-09-10
 
+- Added: `region` on the stick. `region: (point, viewport) => boolean` limits
+  where a touch may anchor the stick (screen px); a touch outside it goes to the
+  buttons or does nothing, so a missed button tap doesn't grab the stick.
 - Added: `setVisible(boolean)` on both the Phaser and DOM adapters. Hides the
   overlay regardless of the `visible` policy — e.g. behind a start screen — and
   brings it back; input keeps working while hidden.

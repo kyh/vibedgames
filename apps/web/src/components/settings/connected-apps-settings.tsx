@@ -51,7 +51,7 @@ export const ConnectedAppsSettings = () => {
       <header>
         <h2 className="text-base font-semibold">Connected apps</h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          Apps you let act for you, such as an AI assistant connected to vibedgames. Disconnecting
+          Apps you let act for you, such as an AI assistant connected to Vibedgames. Disconnecting
           one stops it within the hour.
         </p>
       </header>

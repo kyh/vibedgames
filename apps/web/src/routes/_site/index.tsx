@@ -44,7 +44,7 @@ const PlayPage = () => {
       <GameCanvas key={game} slug={game} />
       <motion.header
         {...gameChromeMotion(gameChromeHidden)}
-        className="fixed inset-x-4 bottom-2.5 z-10 md:right-auto md:bottom-2 md:left-rail md:w-100"
+        className="fixed inset-x-4 bottom-4 z-10 md:right-auto md:left-rail md:w-100"
       >
         <PlayView />
       </motion.header>
