@@ -1,17 +1,17 @@
 # Crazy Waymo garage review
 
-All six playable cars share the same procedural models across the garage, local play and multiplayer. The bodywork is logo-free. Each car has four independently rotating wheels, its own brake state and a roof or hatch detail visible from the chase camera.
+All six playable cars share the same procedural models across the garage, local play and multiplayer. The bodywork is logo-free. Each car has four independently rotating wheels, its own brake state and a distinct rear light design visible from the chase camera. The tire radius is 0.224 model units, down from 0.365. The wheel arches and visual rotation use the smaller radius. Physics and suspension settings are unchanged.
 
 ![Six garage cars side by side with their rear views](garage.jpg)
 
-| Car             | Front                           | Rear                                      | Garage triangles |
-| --------------- | ------------------------------- | ----------------------------------------- | ---------------: |
-| Mint sprout     | ![Waymo](waymo-after.jpg)       | ![Leaf sensor](waymo-rear.jpg)            |            7,322 |
-| Weekend getaway | ![Cruise](cruise-after.jpg)     | ![Leather luggage](cruise-rear.jpg)       |            7,078 |
-| Sky camper      | ![Zoox](zoox-after.jpg)         | ![Split doors and bedroll](zoox-rear.jpg) |            6,802 |
-| Bunny           | ![Lyft](lyft-after.jpg)         | ![Cotton tail](lyft-rear.jpg)             |            7,266 |
-| Midnight kitten | ![Uber](uber-after.jpg)         | ![Curled tail](uber-rear.jpg)             |            6,726 |
-| Honey racer     | ![Cybercab](cybercab-after.jpg) | ![Wing and stripes](cybercab-rear.jpg)    |            7,150 |
+| Car      | Front                                                  | Rear                                            | Garage triangles |
+| -------- | ------------------------------------------------------ | ----------------------------------------------- | ---------------: |
+| Waymo    | ![White SUV](waymo-after.jpg)                          | ![Roof sensor and angled lamps](waymo-rear.jpg) |            7,092 |
+| Cruise   | ![White and orange shuttle](cruise-after.jpg)          | ![Vertical lamps](cruise-rear.jpg)              |            6,668 |
+| Zoox     | ![Charcoal shuttle with teal trim](zoox-after.jpg)     | ![Teal corner lights](zoox-rear.jpg)            |            6,584 |
+| Lyft     | ![White sedan with pink trim](lyft-after.jpg)          | ![Oval lamps](lyft-rear.jpg)                    |            6,348 |
+| Uber     | ![Black sedan](uber-after.jpg)                         | ![Double strip lamps](uber-rear.jpg)            |            6,128 |
+| Cybercab | ![Gold coupe with panoramic glass](cybercab-after.jpg) | ![Single light bar](cybercab-rear.jpg)          |            4,378 |
 
 Counts include the stand and contact shadow. The 540 × 346 captures use the garage renderer with a blue backdrop. Compare the earlier [Waymo](waymo-before.jpg), [Lyft](lyft-before.jpg) and [Uber](uber-before.jpg) designs.
 
