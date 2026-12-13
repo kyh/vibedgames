@@ -1,6 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "prompt": "vibedgames is agent-driven — read AGENTS.md first. Local stack: `pnpm install`, copy the env template (`.env.example` -> `.env`), run `pnpm dev:web` once so the Miniflare D1 exists, then `pnpm db:local`. Seeded browser login: user@vibedgames.com / password123 (admin@vibedgames.com for admin). Gate every change with `pnpm verify`. Never run `cf deploy`, `wrangler deploy` or `pnpm db:push-remote` — those hit production. `pnpm db:push` and `pnpm db:studio` are local-only and safe. `vg deploy` against `http://localhost:5173` is safe: uploads proxy into the local Miniflare R2 bucket. `http://127.0.0.1:5173` is not — that host skips the proxy and writes to production R2.",
   "permissions": {
     "allow": [
       "Bash(pnpm verify:*)",
@@ -8,7 +7,6 @@
       "Bash(pnpm db:push:*)",
       "Bash(pnpm db:seed-local:*)",
       "Bash(pnpm dogfood:*)",
-      "Bash(pnpm dev:web:*)",
       "Bash(agent-browser:*)",
       "Bash(pnpm typecheck *)",
       "Bash(pnpm lint *)",
@@ -22,19 +20,23 @@
       "mcp__plugin_context7_context7__resolve-library-id",
       "mcp__claude-in-chrome__tabs_context_mcp",
       "mcp__claude-in-chrome__find",
-      "mcp__claude-in-chrome__read_page"
+      "mcp__claude-in-chrome__read_page",
+      "Bash(pnpm bootstrap:*)",
+      "Bash(pnpm dev:*)"
     ],
     "deny": [
-      "Bash(wrangler deploy:*)",
-      "Bash(pnpm exec wrangler deploy:*)",
-      "Bash(pnpm * exec wrangler deploy:*)",
-      "Bash(cf deploy:*)",
-      "Bash(pnpm exec cf deploy:*)",
-      "Bash(pnpm * exec cf deploy:*)",
-      "Bash(pnpm db:push-remote)",
-      "Bash(pnpm run db:push-remote)",
-      "Bash(pnpm -F db push:remote)",
-      "Bash(pnpm -C packages/db exec drizzle-kit push:*)"
+      "Bash(*wrangler deploy*)",
+      "Bash(*cf deploy*)",
+      "Bash(*run deploy*)",
+      "Bash(pnpm -C packages/db exec drizzle-kit push:*)",
+      "Bash(*push-remote*)",
+      "Bash(*push:remote*)",
+      "Bash(*cf d1 *)",
+      "Bash(*wrangler *--remote*)",
+      "Bash(*admin:create*--remote*)",
+      "Bash(*invite:create*--remote*)",
+      "Bash(*d1-execute*--remote*)",
+      "Read(.env.production*)"
     ]
   },
   "hooks": {
@@ -44,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ \"$CLAUDE_CODE_REMOTE\" = \"true\" ] && cd \"$CLAUDE_PROJECT_DIR\" && pnpm install || true",
+            "command": "[ \"$CLAUDE_CODE_REMOTE\" != \"true\" ] || (cd \"$CLAUDE_PROJECT_DIR\" && pnpm install) || true",
             "timeout": 600
           }
         ]
@@ -56,7 +58,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$(git rev-parse --show-toplevel)\" && pnpm exec ultracite fix --hook"
+            "command": "payload=$(cat); file=$(printf '%s' \"$payload\" | jq -r '.tool_input.file_path // empty'); [ -n \"$file\" ] || exit 0; root=$(git -C \"$(dirname \"$file\")\" rev-parse --show-toplevel 2>/dev/null) || exit 0; bin=\"$root/node_modules/.bin/ultracite\"; [ -x \"$bin\" ] || exit 0; cd \"$root\" && printf '%s' \"$payload\" | \"$bin\" fix --hook"
           }
         ]
       }

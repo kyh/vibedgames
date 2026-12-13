@@ -6,31 +6,18 @@ export interface PostalAddress {
   addressCountry: string;
 }
 
-/**
- * Contact details for `Organization.contactPoint` / `.address`.
- *
- * Only monitored channels: schema.org contact data is a legitimacy signal that
- * agents and AI search surface verbatim, so a mailbox nobody reads (or an
- * address nobody occupies) is worse than none. Phone and postal address stay
- * unset by owner decision. Whatever is set flows into the JSON-LD and
- * `/contact` — see `lib/structured-data.ts`.
- */
-export interface SiteContact {
+interface SiteContact {
   email: string | null;
   telephone: string | null;
   address: PostalAddress | null;
 }
 
-/**
- * The person who runs Vibedgames, and where privacy requests and legal notices
- * go. The Privacy Policy and Terms of Use name both, so unlike the `contact`
- * fields neither may be unset; `contact.email` is this same mailbox.
- */
 const operator = {
   email: "kai@kyh.io",
   name: "Kaiyu Hsu",
 };
 
+// WARNING: monitored channels only; JSON-LD and /contact surface them verbatim, so an unread one is worse than none.
 const contact: SiteContact = {
   address: null,
   email: operator.email,
@@ -64,5 +51,5 @@ export const siteConfig = {
   summary:
     "Vibedgames is an agent-native platform for building, hosting and shipping browser games: a coding agent installs the vg CLI and the bundled game-studio skills, generates art and audio, adds real-time multiplayer, and deploys the game to its own {slug}.vibedgames.com subdomain.",
   twitter: "@kaiyuhsu",
-  url: "https://vibedgames.com",
+  url: "https://www.vibedgames.com",
 };

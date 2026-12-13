@@ -13,36 +13,26 @@ import {
 import { Field, FieldLabel } from "@repo/ui/components/field";
 import { OTPInput } from "@repo/ui/components/otp-input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { SkeletonReveal } from "@/components/ui/skeleton-reveal";
-import { formatUsd, kindLabel } from "@/lib/credits-format";
-import { formatDate } from "@/lib/format";
-import { useORPC } from "@/lib/orpc";
+import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { formatUsd, kindLabel } from "#/lib/credits-format.ts";
+import { formatDate } from "#/lib/format.ts";
+import { authClient } from "#/auth/client.ts";
+import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
+import { useORPC } from "#/lib/orpc.tsx";
 
-/** The success cascade's length, so the dialog closes only once it has played. */
 const REDEEMED_CLOSE_MS = 1200;
 
-/** How long to watch for a paid checkout's credit after Stripe sends the person back. */
 const PURCHASE_WATCH_MS = 60_000;
 const PURCHASE_POLL_MS = 2000;
 
-/** Whether a purchase entry from around or after the checkout has landed. */
 const landedSince = (entries: { kind: string; createdAt: Date }[] | undefined, since: number) =>
   entries?.some(
     (e) => e.kind === "purchase" && e.createdAt.getTime() > since - PURCHASE_WATCH_MS,
   ) ?? false;
 
-/**
- * A small link under the buy presets (a full button while codes are the only
- * way to add credit) that opens the code field in a dialog.
- * A `?code=` link opens it straight away with the code filled in. A full code
- * redeems itself; a refused one shakes and clears inside `OTPInput`, and its
- * message comes from the query client's default mutation `onError`
- * (lib/query-client.ts). After a success the dialog closes once the cells'
- * confirm cascade has played.
- */
 const RedeemCode = ({
   defaultValue,
   onRedeemed,
@@ -50,19 +40,22 @@ const RedeemCode = ({
 }: {
   defaultValue: string;
   onRedeemed: () => void;
-  /** A full button rather than a link under the presets: codes are the only way in. */
   primary?: boolean;
 }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
   const [open, setOpen] = useState(defaultValue !== "");
+
   const redeem = useMutation(
     orpc.credits.redeem.mutationOptions({
-      onSuccess: (data) => {
-        qc.invalidateQueries({ queryKey: orpc.credits.me.queryKey() });
+      onSuccess: async (data) => {
         toast.success(`Added ${formatUsd(data.creditedMicro)} of credit`);
         onRedeemed();
-        setTimeout(() => setOpen(false), REDEEMED_CLOSE_MS);
+        setTimeout(() => {
+          setOpen(false);
+        }, REDEEMED_CLOSE_MS);
+
+        await qc.invalidateQueries({ queryKey: orpc.credits.me.key() });
       },
     }),
   );
@@ -105,6 +98,7 @@ const RedeemCode = ({
             verify={async (code) => {
               try {
                 await redeem.mutateAsync({ code });
+
                 return true;
               } catch {
                 return false;
@@ -117,9 +111,86 @@ const RedeemCode = ({
   );
 };
 
-/** One click per preset: the server makes a Stripe Checkout and the page goes there. */
+const VerifyEmailToRedeem = ({ email }: { email: string }) => {
+  const orpc = useORPC();
+  const qc = useQueryClient();
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+
+  const send = async () => {
+    setState("sending");
+
+    const { error } = await authClient.emailOtp.sendVerificationOtp({
+      email,
+      type: "email-verification",
+    });
+
+    if (error) {
+      toast.error(codeErrorMessage(error));
+      setState("idle");
+
+      return;
+    }
+
+    setState("sent");
+  };
+
+  if (state === "sent") {
+    return (
+      <div className="space-y-2">
+        <p className="text-muted-foreground text-xs">
+          Enter the code we sent to {email}, then redeem your code here.
+        </p>
+        <Field>
+          <FieldLabel className="sr-only" htmlFor="confirm-email-code">
+            Confirmation code
+          </FieldLabel>
+          <OTPInput
+            id="confirm-email-code"
+            data-test="confirm-email-code-input"
+            length={SIGN_IN_CODE_LENGTH}
+            group
+            verify={async (otp) => {
+              const { error } = await authClient.emailOtp.verifyEmail({ email, otp });
+
+              if (error) {
+                toast.error(codeErrorMessage(error));
+
+                return false;
+              }
+
+              return true;
+            }}
+            onSuccess={() => {
+              void qc.invalidateQueries({ queryKey: orpc.credits.me.key() });
+            }}
+          />
+        </Field>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1">
+      <p className="text-muted-foreground text-xs">Confirm {email} to redeem a code.</p>
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-auto px-0 text-xs"
+        loading={state === "sending"}
+        onClick={() => {
+          void send();
+        }}
+      >
+        Send a confirmation code
+      </Button>
+    </div>
+  );
+};
+
 const BuyCredits = ({ children }: { children: React.ReactNode }) => {
   const orpc = useORPC();
+
   const checkout = useMutation(
     orpc.credits.checkout.mutationOptions({
       onSuccess: ({ url }) => {
@@ -140,7 +211,9 @@ const BuyCredits = ({ children }: { children: React.ReactNode }) => {
             size="sm"
             disabled={checkout.isPending && checkout.variables?.amountUsd !== amountUsd}
             loading={checkout.isPending && checkout.variables?.amountUsd === amountUsd}
-            onClick={() => checkout.mutate({ amountUsd })}
+            onClick={() => {
+              checkout.mutate({ amountUsd });
+            }}
           >
             ${amountUsd}
           </Button>
@@ -154,7 +227,6 @@ const BuyCredits = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-/** Card purchases stay off until the server holds both Stripe keys; codes still add credit. */
 const AddCredit = ({ children }: { children: React.ReactNode }) => (
   <div className="space-y-2">
     <div className="text-sm font-medium">Add credit</div>
@@ -189,11 +261,13 @@ const CreditsSkeleton = () => (
 
 export const CreditsSettings = ({
   code,
+  email,
   purchase,
   onCodeRedeemed,
 }: {
   /** A credit code from the link (`?code=`), prefilled into the redeem field. */
   code?: string;
+  email: string;
   /** True when Stripe has just sent the person back from a paid checkout. */
   purchase: boolean;
   /** Drops `?code=` once used, so a reload doesn't redeem it again. */
@@ -201,10 +275,8 @@ export const CreditsSettings = ({
 }) => {
   const orpc = useORPC();
   const sectionRef = useRef<HTMLElement>(null);
-  // The webhook usually lands before the redirect does, but not always: poll
-  // briefly until a purchase newer than the checkout shows up. `null` once
-  // the watch is over, or when there was no checkout to watch.
   const [watchingSince, setWatchingSince] = useState(() => (purchase ? Date.now() : null));
+
   const credits = useQuery({
     ...orpc.credits.me.queryOptions(),
     refetchInterval: (query) =>
@@ -212,8 +284,10 @@ export const CreditsSettings = ({
         ? PURCHASE_POLL_MS
         : false,
   });
+
   const purchaseLanded =
     watchingSince !== null && landedSince(credits.data?.entries, watchingSince);
+
   const watching = watchingSince !== null && !purchaseLanded;
 
   useEffect(() => {
@@ -223,16 +297,20 @@ export const CreditsSettings = ({
   }, [purchaseLanded]);
 
   useEffect(() => {
-    if (watchingSince === null) {
-      return;
-    }
-    const timer = setTimeout(() => setWatchingSince(null), PURCHASE_WATCH_MS);
-    return () => clearTimeout(timer);
+    const timer =
+      watchingSince === null
+        ? undefined
+        : setTimeout(() => {
+            setWatchingSince(null);
+          }, PURCHASE_WATCH_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
   }, [watchingSince]);
 
-  // A code link or a checkout return lands here with the section in view.
   useEffect(() => {
-    if (code || purchase) {
+    if ((code !== undefined && code !== "") || purchase) {
       sectionRef.current?.scrollIntoView({ block: "start" });
     }
   }, [code, purchase]);
@@ -280,11 +358,19 @@ export const CreditsSettings = ({
 
                 {credits.data.purchasesEnabled ? (
                   <BuyCredits>
-                    <RedeemCode defaultValue={code ?? ""} onRedeemed={onCodeRedeemed} />
+                    {credits.data.mustVerifyEmail ? (
+                      <VerifyEmailToRedeem email={email} />
+                    ) : (
+                      <RedeemCode defaultValue={code ?? ""} onRedeemed={onCodeRedeemed} />
+                    )}
                   </BuyCredits>
                 ) : (
                   <AddCredit>
-                    <RedeemCode defaultValue={code ?? ""} onRedeemed={onCodeRedeemed} primary />
+                    {credits.data.mustVerifyEmail ? (
+                      <VerifyEmailToRedeem email={email} />
+                    ) : (
+                      <RedeemCode defaultValue={code ?? ""} onRedeemed={onCodeRedeemed} primary />
+                    )}
                   </AddCredit>
                 )}
 

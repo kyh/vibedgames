@@ -1,10 +1,10 @@
-import { itemName, sameItem, sellValue } from "../data/items";
-import type { Item } from "../data/items";
-import { LANDMARKS } from "../world/landmarks";
-import type { Landmark } from "../world/landmarks";
-import type { World } from "../world/world";
-import type { Inventory } from "./inventory";
-import type { NpcId } from "../data/npcs";
+import { itemName, sameItem, sellValue } from "../data/items.ts";
+import type { Item } from "../data/items.ts";
+import { LANDMARKS } from "../world/landmarks.ts";
+import type { Landmark } from "../world/landmarks.ts";
+import type { World } from "../world/world.ts";
+import type { Inventory } from "./inventory.ts";
+import type { NpcId } from "../data/npcs.ts";
 
 export interface Request {
   id: string;
@@ -20,9 +20,11 @@ export interface Request {
 
 const stop = (name: string) => {
   const place = LANDMARKS.find((p) => p.name === name);
+
   if (!place) {
     throw new Error(`Missing stop ${name}`);
   }
+
   return place;
 };
 
@@ -102,10 +104,12 @@ export const REQUESTS: readonly Request[] = [
   },
 ];
 
-export const restoreRequests = (raw?: readonly string[]): Set<string> =>
-  new Set(REQUESTS.filter((r) => Array.isArray(raw) && raw.includes(r.id)).map((r) => r.id));
+export const restoreRequests = (raw?: readonly string[]) =>
+  new Set(REQUESTS.flatMap((r) => (Array.isArray(raw) && raw.includes(r.id) ? [r.id] : [])));
+
 export const trailComplete = (completed: ReadonlySet<string>) =>
   REQUESTS.every((r) => completed.has(r.id));
+
 export const litAt = (completed: ReadonlySet<string>, x: number, y: number) =>
   (trailComplete(completed) && LANDMARKS.some((p) => p.x === x && p.y === y)) ||
   REQUESTS.some((r) => r.place.x === x && r.place.y === y && completed.has(r.id));
@@ -121,29 +125,35 @@ export interface RequestState {
 
 const offering = (inv: Inventory, request: Request) => {
   let best: Item | null = null;
+
   for (const slot of [...inv.slots, ...inv.pack]) {
     if (
       slot &&
       slot.qty > 0 &&
-      request.accepts?.(slot.item) &&
+      Boolean(request.accepts?.(slot.item)) &&
       (!best || sellValue(slot.item) < sellValue(best))
     ) {
       best = slot.item;
     }
   }
+
   return best;
 };
 
 export const requestStatus = (state: RequestState, request: Request) => {
   const { completed, inv, world, tx, ty } = state;
+
   if (completed.has(request.id)) {
     return { kind: "lit" } as const;
   }
+
   const item = offering(inv, request);
+
   if (!request.accepts) {
     const tended =
-      state.tendedCrop ||
+      Boolean(state.tendedCrop) ||
       [...world.crops].some(([i, c]) => world.watered[i] === 1 || c.daysGrown > 0);
+
     if (!tended) {
       return { kind: "plant" } as const;
     }
@@ -152,6 +162,7 @@ export const requestStatus = (state: RequestState, request: Request) => {
   } else if (Math.max(Math.abs(tx - request.place.x), Math.abs(ty - request.place.y)) > 3) {
     return { item, kind: "travel" } as const;
   }
+
   return {
     item,
     kind: "ready",
@@ -159,17 +170,20 @@ export const requestStatus = (state: RequestState, request: Request) => {
   } as const;
 };
 
-// Re-evaluate inventory and position when the player confirms. A delayed co-op
-// correction must never substitute a different item for the one on the button.
 export const deliver = (state: RequestState, request: Request, shown: Item | null) => {
   const status = requestStatus(state, request);
+
   if (status.kind !== "ready") {
     return 0;
   }
+
   const { item } = status;
+
   if (item && (!shown || !sameItem(shown, item) || !state.inv.remove(item))) {
     return 0;
   }
+
   state.completed.add(request.id);
+
   return 50 + (item ? sellValue(item) : 0);
 };

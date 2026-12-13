@@ -1,10 +1,9 @@
 import type { ControlsManifest } from "@repo/embed";
 
-import { handCameraState } from "./input/camera";
+import { handCameraState } from "./input/camera.ts";
 
 export const CONTROLS: ControlsManifest = [
   { action: "serve · power shot · rematch", input: "SPACE", method: "keys" },
-  { action: "mute", input: "M", method: "keys" },
   { action: "steer the paddle", input: "MOUSE", method: "mouse" },
   { action: "serve · power shot · rematch", input: "CLICK", method: "mouse" },
   { action: "steer the paddle", input: "FINGER", method: "touch" },
@@ -15,9 +14,9 @@ export const CONTROLS: ControlsManifest = [
   { action: "serve · power shot · rematch", input: "A", method: "controller" },
 ];
 
-export const visibleControls = (): ControlsManifest => {
-  if (handCameraState() === "live") {
-    return CONTROLS;
-  }
-  return CONTROLS.filter((entry) => entry.method !== "camera");
+/** What this session can actually use: no hand cam until it is live. */
+export const visibleControls = () => {
+  const camera = handCameraState() === "live";
+
+  return CONTROLS.filter((entry) => camera || entry.method !== "camera");
 };

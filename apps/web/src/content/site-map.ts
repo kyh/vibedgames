@@ -1,5 +1,5 @@
 /**
- * Public, crawlable apex pages, in sitemap order, each with the day its
+ * Public, crawlable web-host pages, in sitemap order, each with the day its
  * content last changed (`<lastmod>`, and `dateModified` in the page's
  * JSON-LD). User games live on `{slug}.vibedgames.com` subdomains served by a
  * separate worker and are not listed here.
@@ -11,8 +11,10 @@ export const SITEMAP_PAGES = [
   { lastModified: "2026-09-27", path: "/" },
   { lastModified: "2026-09-10", path: "/discover" },
   { lastModified: "2026-09-10", path: "/build" },
-  { lastModified: "2026-10-24", path: "/docs" },
-  { lastModified: "2026-10-08", path: "/install" },
+  { lastModified: "2026-12-01", path: "/docs" },
+  { lastModified: "2026-12-01", path: "/install" },
+  { lastModified: "2026-12-01", path: "/install/cli" },
+  { lastModified: "2026-12-01", path: "/install/mcp" },
   { lastModified: "2026-09-10", path: "/about" },
   { lastModified: "2026-10-03", path: "/contact" },
   { lastModified: "2026-10-08", path: "/privacy" },
@@ -21,7 +23,6 @@ export const SITEMAP_PAGES = [
 
 export const SITEMAP_PATHS = SITEMAP_PAGES.map((page) => page.path);
 
-/** Newest `lastModified` of any page: the fallback for a path not listed. */
 const NEWEST =
   SITEMAP_PAGES.map((page) => page.lastModified)
     .toSorted()

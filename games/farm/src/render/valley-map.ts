@@ -1,37 +1,44 @@
 import type { PhysicalGamepad, Dir4 } from "@vibedgames/gamepad";
 import { sealPointerEvents } from "@repo/embed";
-import { MAP_W, MAP_H, TILE } from "../config";
-import type { GameScene } from "../scenes/game-scene";
-import { LANDMARKS } from "../world/landmarks";
-import type { Landmark } from "../world/landmarks";
-import { HOME_REGION, REGION_NAMES, regionAt } from "../world/regions";
-import { paintChart } from "./valley-chart";
-import { openRequests, readyRequest } from "./request-board";
-import { litAt } from "../systems/requests";
+import { MAP_W, MAP_H, TILE } from "../config.ts";
+import type { GameScene } from "../scenes/game-scene.ts";
+import { LANDMARKS } from "../world/landmarks.ts";
+import type { Landmark } from "../world/landmarks.ts";
+import { HOME_REGION, REGION_NAMES, regionAt } from "../world/regions.ts";
+import { paintChart } from "./valley-chart.ts";
+import { openRequests, readyRequest } from "./request-board.ts";
+import { litAt } from "../systems/requests.ts";
 import "./valley-map.css";
 
 const node = <K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = "") => {
   const el = document.createElement(tag);
   el.className = `valley-${style}`;
   el.textContent = text;
+
   return el;
 };
+
 const button = (style: string, label: string, action: () => void) => {
   const el = node("button", style, label);
   el.type = "button";
   el.addEventListener("click", action);
+
   return el;
 };
+
 const pinAt = (el: HTMLElement, x: number, y: number) => {
   el.style.left = `clamp(14px, ${(100 * x) / MAP_W}%, 100% - 14px)`;
   el.style.top = `${(100 * y) / MAP_H}%`;
 };
+
 const icon = (name: string) => {
   const el = node("span", "icon");
   el.style.backgroundImage = `url(assets/obj/${name}.webp)`;
+
   if (["duck", "cow", "chicken", "mushroom_blue"].includes(name)) {
     el.style.backgroundSize = "400% 100%";
   }
+
   return el;
 };
 
@@ -43,8 +50,12 @@ export class ValleyMap {
   private readonly caption = node("div", "caption");
   private readonly route = node("canvas", "route");
   private readonly entries = new Map<Landmark, HTMLButtonElement[]>();
-  private readonly mapButton = button("toggle", "Map", () => this.toggle());
-  private readonly requestButton = button("toggle", "Requests", () => this.toggle(true));
+  private readonly mapButton = button("toggle", "Map", () => {
+    this.toggle();
+  });
+  private readonly requestButton = button("toggle", "Requests", () => {
+    this.toggle(true);
+  });
   private readonly unsealRequests: () => void;
   private nextCheck = 0;
   private pending: "requests" | "map" | null = null;
@@ -55,7 +66,9 @@ export class ValleyMap {
   };
   private readonly unseal: () => void;
   private readonly unsealButton: () => void;
-  private readonly closeButton = button("close", "×", () => this.close());
+  private readonly closeButton = button("close", "×", () => {
+    this.close();
+  });
 
   constructor(game: GameScene) {
     this.game = game;
@@ -79,6 +92,7 @@ export class ValleyMap {
     });
     this.root.addEventListener("keydown", (e) => {
       e.stopPropagation();
+
       if (
         e.code === "ArrowUp" ||
         e.code === "ArrowDown" ||
@@ -88,8 +102,10 @@ export class ValleyMap {
         e.preventDefault();
         this.moveFocus(e.code === "ArrowUp" || e.code === "ArrowLeft" ? -1 : 1);
       }
+
       if (e.code === "KeyQ" || e.code === "KeyV" || e.code === "Escape") {
         e.preventDefault();
+
         if (!e.repeat) {
           this.close();
         }
@@ -105,6 +121,7 @@ export class ValleyMap {
     } else if (this.open) {
       if (pad.justPressed("lb") || pad.justPressed("rb")) {
         const page = this.root.querySelector(".trail-page");
+
         if (page) {
           page.scrollBy(0, (pad.justPressed("lb") ? -1 : 1) * Math.max(40, page.clientHeight - 24));
         }
@@ -122,16 +139,17 @@ export class ValleyMap {
     }
   }
   private moveFocus(delta: number) {
-    // Each map pin has a matching list entry. Skip duplicates during navigation.
     const buttons = [
       ...this.root.querySelectorAll<HTMLButtonElement>(
         "button:not(.valley-pin):not([hidden]):enabled",
       ),
     ];
+
     const i =
       document.activeElement instanceof HTMLButtonElement
         ? buttons.indexOf(document.activeElement)
         : -1;
+
     buttons[(Math.max(0, i) + buttons.length + delta) % buttons.length]?.focus();
   }
   update() {
@@ -143,6 +161,7 @@ export class ValleyMap {
       g.fishing.active ||
       !g.scene.isVisible("Hud");
     this.requestButton.hidden = this.mapButton.hidden;
+
     if (this.mapButton.hidden) {
       this.pending = null;
     } else if (this.pending && !g.acting) {
@@ -150,12 +169,14 @@ export class ValleyMap {
       this.pending = null;
       this.toggle(which === "requests");
     }
+
     if (!this.requestButton.hidden && g.time.now >= this.nextCheck) {
       this.nextCheck = g.time.now + 400;
       const ready = readyRequest(g);
       this.requestButton.dataset.ready = String(Boolean(ready));
       this.requestButton.title = ready ? `Ready · ${ready.place.name}` : "Lantern trail (Q)";
     }
+
     if (this.open && (g.controlsPaused || g.transitioning || !g.uiOpen)) {
       this.close();
     }
@@ -163,38 +184,51 @@ export class ValleyMap {
   toggle(requests = false) {
     if (this.open) {
       this.close();
+
       return;
     }
+
     const g = this.game;
+
     if (g.uiOpen || g.controlsPaused || g.fishing.active || g.transitioning) {
       return;
     }
+
     if (g.acting) {
       this.pending = requests ? "requests" : "map";
+
       return;
     }
+
     if (requests) {
       openRequests(g, this.root, {
-        close: () => this.close(),
+        close: () => {
+          this.close();
+        },
         map: (place) => {
           this.build();
           this.select(place);
           this.entries.get(place)?.[0]?.focus();
         },
-        travel: (place) => this.travel(place),
+        travel: (place) => {
+          this.travel(place);
+        },
       });
     } else {
       this.build();
     }
+
     g.uiOpen = true;
     this.root.showModal();
     this.list.scrollTop = 0;
+
     if (!requests) {
       this.closeButton.focus();
     }
   }
   private travel(place: Landmark) {
     this.close();
+
     if (!this.game.travelToLandmark(place.x, place.y)) {
       this.game.toast("This stop is unavailable.");
     }
@@ -203,6 +237,7 @@ export class ValleyMap {
     if (!this.open) {
       return;
     }
+
     this.root.close();
     this.game.closeUi();
     this.mapButton.blur();
@@ -242,14 +277,18 @@ export class ValleyMap {
     this.list.replaceChildren();
     this.entries.clear();
     let homeGroup = false;
+
     for (const [index, place] of LANDMARKS.entries()) {
       const home = regionAt(place.x, place.y) === HOME_REGION;
+
       if (homeGroup !== home) {
         homeGroup = home;
         this.list.append(node("strong", "group", home ? "Home Valley ✓" : "Outer islands"));
       }
+
       this.addPlace(place, index);
     }
+
     const frame = node("div", "frame");
     frame.append(this.chart);
     sheet.append(frame, aside);
@@ -260,24 +299,30 @@ export class ValleyMap {
   }
   private addPlace(place: Landmark, index: number) {
     const number = String(index + 1);
+
     const choose = () => {
       this.select(place);
       this.caption.querySelector<HTMLButtonElement>("button:enabled")?.focus();
     };
+
     const pin = button("pin", number, choose);
     const { tx, ty } = this.game.feetTile();
+
     if (Math.abs(tx - place.x) <= 2 && Math.abs(ty - place.y) <= 2) {
       pin.dataset.near = "true";
     }
+
     if (place.name === "Coop" || place.name === "Barn") {
       pin.dataset.pen = place.name;
     }
+
     pin.title = place.name;
     pin.setAttribute("aria-label", place.name);
     pinAt(pin, place.x + 0.5, place.y + 0.5);
     const row = button("row", "", choose);
     const visited = this.game.discoveredRegions.has(regionAt(place.x, place.y));
     row.append(node("span", "number", number), icon(place.icon), node("span", "name", place.name));
+
     if (litAt(this.game.completedRequests, place.x, place.y)) {
       row.append(node("span", "check", "✦"));
       pin.dataset.lit = "true";
@@ -286,10 +331,12 @@ export class ValleyMap {
       check.title = "Region visited";
       row.append(check);
     }
+
     for (const el of [row, pin]) {
       el.setAttribute("aria-pressed", "false");
       el.dataset.visited = String(visited);
     }
+
     this.entries.set(place, [row, pin]);
     this.chart.append(pin);
     this.list.append(row);
@@ -300,36 +347,50 @@ export class ValleyMap {
         el.setAttribute("aria-pressed", String(entry === place));
       }
     }
+
     const { x, y, name, hint } = place;
     const path = this.game.pathTo(x, y);
     const { tx, ty } = this.game.feetTile();
     const text = node("div", "description");
     text.append(node("strong", "destination", name), node("span", "hint", hint));
+
     const walk = button("walk", "Walk here", () => {
       this.close();
       this.game.walkToLandmark(x, y);
     });
+
     if (!path.length) {
       walk.textContent = tx === x && ty === y ? "You’re here" : "No route";
       walk.disabled = true;
     }
+
     this.caption.replaceChildren(text, walk);
+
     if (litAt(this.game.completedRequests, x, y) && (tx !== x || ty !== y)) {
-      this.caption.append(button("walk", "Travel", () => this.travel(place)));
+      this.caption.append(
+        button("walk", "Travel", () => {
+          this.travel(place);
+        }),
+      );
     }
+
     const ctx = this.route.getContext("2d");
+
     if (!ctx) {
       return;
     }
+
     ctx.clearRect(0, 0, this.route.width, this.route.height);
     ctx.beginPath();
     ctx.moveTo(this.game.player.x, this.game.player.y);
+
     for (const point of path) {
       ctx.lineTo(point.x, point.y);
     }
+
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    // Keep the dotted route legible even when the chart fits a phone.
+
     const scale = Math.max(1, this.route.width / (this.route.clientWidth * 2.5));
     ctx.lineWidth = 14 * scale;
     ctx.strokeStyle = "#583327";

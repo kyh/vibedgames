@@ -20,7 +20,7 @@ pnpm --filter @repo/showdown typecheck   # tsc --noEmit
 pnpm --filter @repo/showdown build       # vite build
 pnpm --filter @repo/showdown preview     # vite preview
 pnpm --filter @repo/showdown test        # headless smoke checks (tools/*-smoke.mts), incl. a host + predicting guest over a jittery link
-pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed replays the same brawl (tools/seed-smoke.mjs; --soak N for balance runs)
+pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed replays the same brawl (tools/seed-check.mts; --soak N for balance runs)
 ```
 
 ## Routes
@@ -59,7 +59,7 @@ pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed repl
 | Shift (DODGE button, pad B / LB)              | evade in your movement or aim direction |
 | T                                             | cycle time of day (noon → dusk → night) |
 | Escape (pause button, pad START)              | pause                                   |
-| M                                             | mute (also on the pause overlay)        |
+| 🔊 button (title screen, pause)               | mute                                    |
 | ⚙ (main menu)                                 | settings: quality, bots, time, effects  |
 
 Evading briefly avoids weapon damage, with a 2.4-second cooldown. Poison gas still hurts.

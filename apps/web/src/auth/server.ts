@@ -1,70 +1,89 @@
 import type {
   BillingConfig,
   DecisionProviderConfig,
+  MediaJobs,
   MediaProviderConfig,
   R2Config,
+  UrlSigning,
 } from "@repo/service/orpc";
-import { createAuth as initAuth } from "@repo/service/auth/auth";
+import { createAuth as initAuth } from "@repo/service/identity/auth";
+import { mailerOf, NO_EMAIL_WARNING } from "@repo/service/email/mailer";
+import { oauthResources } from "@repo/service/identity/oauth-resources";
+import { reviewerSignInOf } from "@repo/service/identity/reviewer-sign-in";
 import { createORPCContext } from "@repo/service/orpc";
 import { createDb } from "@repo/db/drizzle-client";
 import { getRequestHeaders } from "@tanstack/react-start/server";
+import { resolveDynamicBaseURL } from "better-auth";
 
-import { getCloudflareEnv } from "@/lib/cloudflare";
+import { getCloudflareEnv } from "#/lib/cloudflare.ts";
 
-/**
- * Per-request db + auth factory.
- *
- * D1 is bound per-request via the Worker `env`, so unlike the t3-turbo
- * template (which uses a module-level `db`/`auth` singleton backed by
- * Vercel Postgres HTTP), we construct both inside each handler.
- *
- * The baseUrl is derived from the incoming request's Host header so it
- * correctly reflects localhost in dev, preview domains, and production.
- */
+type Env = ReturnType<typeof getCloudflareEnv>;
+
+const authInstances = new WeakMap<Env, Map<string, ReturnType<typeof initAuth>>>();
+
+let warnedNoEmail = false;
+
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1"]);
+
+const authFor = (
+  env: Env,
+  db: ReturnType<typeof createDb>,
+  allowedHosts: string[],
+  baseUrl: string,
+  productionUrl: string,
+  mailer: ReturnType<typeof mailerOf>,
+) => {
+  let byOrigin = authInstances.get(env);
+
+  if (!byOrigin) {
+    byOrigin = new Map();
+    authInstances.set(env, byOrigin);
+  }
+
+  let auth = byOrigin.get(baseUrl);
+
+  if (!auth) {
+    if (!mailer && !warnedNoEmail) {
+      warnedNoEmail = true;
+      console.warn(NO_EMAIL_WARNING);
+    }
+
+    auth = initAuth({
+      allowedHosts,
+      baseURL: baseUrl,
+      db,
+      github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET },
+      google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
+      mailer,
+      oauthProxySecret: env.OAUTH_PROXY_SECRET === "" ? undefined : env.OAUTH_PROXY_SECRET,
+      productionURL: env.OAUTH_PROXY_URL ?? productionUrl,
+      reviewer: reviewerSignInOf(env.REVIEWER_EMAIL, env.REVIEWER_CODE),
+      secret: env.BETTER_AUTH_SECRET,
+    });
+    byOrigin.set(baseUrl, auth);
+  }
+
+  return auth;
+};
+
 export const getServerContext = () => {
   const env = getCloudflareEnv();
   const db = createDb(env.DB);
 
-  // Derive baseUrl from the actual request so dev/preview/production all work.
-  const headers = new Headers(getRequestHeaders());
-  const host = headers.get("host") ?? headers.get("x-forwarded-host");
-  const isLocalhost = host === "localhost" || host?.startsWith("localhost:");
-  const forwardedProto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const protocol = forwardedProto || (isLocalhost ? "http" : "https");
-  const baseUrl = host ? `${protocol}://${host}` : "http://localhost:3000";
+  const allowedHosts = [...env.AUTH_ALLOWED_HOSTS];
+  const baseUrl = resolveDynamicBaseURL({ allowedHosts }, new Headers(getRequestHeaders()), "");
+  const isLocalhost = LOOPBACK_HOSTNAMES.has(new URL(baseUrl).hostname);
 
   const productionUrl = env.PRODUCTION_URL || baseUrl;
 
-  const auth = initAuth({
-    baseURL: baseUrl,
-    db,
-    productionURL: productionUrl,
-    secret: env.BETTER_AUTH_SECRET,
-  });
+  const mailer = mailerOf({ apiKey: env.RESEND_API_KEY, local: isLocalhost });
+  const auth = authFor(env, db, allowedHosts, baseUrl, productionUrl, mailer);
 
-  // R2 config is optional at build time — a missing value here means the
-  // deploy router will throw INTERNAL_SERVER_ERROR rather than the whole
-  // request blowing up at handler construction.
-  //
-  // In local dev we route uploads through `/api/r2-upload` so they land in
-  // the Miniflare-simulated bucket instead of leaking into prod R2. The
-  // proxy URL is HMAC-signed with BETTER_AUTH_SECRET; the S3 keys are still kept
-  // for the `deletePrefix` and read paths (those go through the binding,
-  // which is local-safe).
-  let r2: R2Config | undefined;
-  if (env.GAMES_BUCKET && env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) {
-    r2 = {
-      accessKeyId: env.R2_ACCESS_KEY_ID,
-      accountId: env.R2_ACCOUNT_ID,
-      bucket: env.GAMES_BUCKET,
-      bucketName: env.R2_BUCKET_NAME,
-      secretAccessKey: env.R2_SECRET_ACCESS_KEY,
-    };
-    if (isLocalhost) {
-      r2.proxyUploadBaseUrl = baseUrl;
-      r2.proxyUploadSecret = env.BETTER_AUTH_SECRET;
-    }
-  }
+  const r2: R2Config = { bucket: env.GAMES_BUCKET };
+
+  const signing: UrlSigning | undefined = env.BETTER_AUTH_SECRET
+    ? { baseUrl, secret: env.BETTER_AUTH_SECRET }
+    : undefined;
 
   const media: MediaProviderConfig = {
     fal: env.FAL_API_KEY,
@@ -86,8 +105,40 @@ export const getServerContext = () => {
     stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
   };
 
-  return { auth, baseUrl, billing, db, decision, media, productionUrl, r2 };
+  const recipeService: MediaJobs | undefined = env.MEDIA_JOBS;
+
+  const mediaJobs: MediaJobs | undefined =
+    recipeService === undefined
+      ? undefined
+      : { fetch: async (request) => await recipeService.fetch(request) };
+
+  return {
+    auth,
+    baseUrl,
+    billing,
+    db,
+    decision,
+    media,
+    mediaJobs,
+    productionUrl,
+    r2,
+    sendsEmail: mailer !== undefined,
+    signing,
+  };
 };
+
+/** The social sign-in providers this deployment has credentials for, in button order. */
+export const socialSignInProviders = () => {
+  const providers = getServerContext().auth.options.socialProviders ?? {};
+
+  return (["github", "google"] as const).filter((id) => id in providers);
+};
+
+/**
+ * Which protected resource a request is for: OAuth access tokens are
+ * audience-bound, so one granted for MCP never drives the API and back.
+ */
+export type OAuthSurface = keyof ReturnType<typeof oauthResources>;
 
 /**
  * The one place the Worker bindings are mapped onto the oRPC context.
@@ -96,17 +147,34 @@ export const getServerContext = () => {
  * SSR client in `lib/orpc.tsx` — so a binding added here can't reach one and
  * silently miss the other.
  */
-export const createRpcContext = (headers: Headers) => {
-  const { db, auth: betterAuth, billing, productionUrl, r2, media, decision } = getServerContext();
-  return createORPCContext({
+export const createRpcContext = async (headers: Headers, surface: OAuthSurface = "api") => {
+  const {
+    baseUrl,
+    db,
+    auth: betterAuth,
+    billing,
+    productionUrl,
+    r2,
+    media,
+    mediaJobs,
+    decision,
+    sendsEmail,
+    signing,
+  } = getServerContext();
+
+  return await createORPCContext({
     auth: betterAuth,
     billing,
     db,
     decision,
     headers,
     media,
+    mediaJobs,
+    oauthResource: oauthResources(baseUrl)[surface],
     productionURL: productionUrl,
     r2,
+    sendsEmail,
+    signing,
   });
 };
 
@@ -117,8 +185,9 @@ export const createRpcContext = (headers: Headers) => {
  * reused for both the handler and any internal getSession calls.
  */
 export const auth = {
-  handler: (request: Request) => {
+  handler: async (request: Request) => {
     const { auth: betterAuth } = getServerContext();
-    return betterAuth.handler(request);
+
+    return await betterAuth.handler(request);
   },
 };

@@ -1,13 +1,8 @@
+import { runInOrder } from "@repo/contract/run-in-order";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PLAYTEST_TOKEN_TTL_MS, mintPlaytestToken, verifyPlaytestToken } from "./session-token";
-
-/**
- * The token is handed to untrusted game pages, so what it can and cannot
- * do is the whole point: genuine and unexpired verifies; anything tampered,
- * re-signed with another secret, or past its time does not.
- */
+import { PLAYTEST_TOKEN_TTL_MS, mintPlaytestToken, verifyPlaytestToken } from "./session-token.ts";
 
 const SECRET = "test-secret-0123456789";
 
@@ -39,20 +34,30 @@ test("two mints differ, and each verifies only under its own secret", async () =
 test("a tampered token is rejected", async () => {
   const { token } = await mintPlaytestToken(SECRET, "user-1");
   const [prefix, payload, signature] = token.split(".");
-  assert.ok(prefix && payload && signature);
-  // Forge the claims: a different user under the original signature.
+  assert.ok(
+    prefix !== undefined &&
+      prefix !== "" &&
+      payload !== undefined &&
+      payload !== "" &&
+      signature !== undefined &&
+      signature !== "",
+  );
+
   const forgedPayload = Buffer.from(
     JSON.stringify({ e: Date.now() + 60_000, n: "x", u: "user-2" }),
   ).toString("base64url");
+
   assert.equal(await verifyPlaytestToken(SECRET, `${prefix}.${forgedPayload}.${signature}`), null);
-  // Damage the signature — at the FIRST character: the last one of a 32-byte
-  // digest carries two padding bits, so some swaps there decode to the same bytes.
   const flipped = signature.startsWith("A") ? "B" : "A";
   assert.equal(
     await verifyPlaytestToken(SECRET, `${prefix}.${payload}.${flipped}${signature.slice(1)}`),
     null,
   );
-  for (const bad of ["", "pt", "pt.a", `${token}.extra`, "nope.payload.sig", `vg_${token}`]) {
-    assert.equal(await verifyPlaytestToken(SECRET, bad), null, JSON.stringify(bad));
-  }
+
+  await runInOrder(
+    ["", "pt", "pt.a", `${token}.extra`, "nope.payload.sig", `vg_${token}`],
+    async (bad) => {
+      assert.equal(await verifyPlaytestToken(SECRET, bad), null, JSON.stringify(bad));
+    },
+  );
 });

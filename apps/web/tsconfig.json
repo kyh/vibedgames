@@ -1,12 +1,12 @@
 {
   "extends": "@kyh/tsconfig/base.json",
   "compilerOptions": {
-    "lib": ["ES2023", "dom", "dom.iterable"],
+    "lib": ["ES2024", "dom", "dom.iterable"],
     "jsx": "preserve",
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
   },
   "include": ["**/*.ts", "**/*.tsx", "env.d.ts", ".cloudflare/types/index.d.ts"],
   "exclude": ["node_modules", ".wrangler", ".tanstack", ".cloudflare/output"]

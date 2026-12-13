@@ -7,11 +7,10 @@ import {
 } from "@repo/ui/components/input-group";
 import { cn } from "cn";
 import { CompassIcon, RefreshCwIcon } from "lucide-react";
-import { motion } from "motion/react";
 import { getRouteApi } from "@tanstack/react-router";
 
-import { FadeInBlur } from "@/components/ui/fade-in-blur";
-import { gameUrl } from "./data";
+import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
+import { gameUrl } from "./data.ts";
 
 const route = getRouteApi("/_site/");
 
@@ -26,14 +25,20 @@ export const PlayView = () => {
   const refresh = useCallback(() => {
     const iframe =
       iframeRef.current ?? document.querySelector<HTMLIFrameElement>("iframe[title='Game']");
+
     if (!iframe) {
       return;
     }
+
     setLoading(true);
+
     if (timerRef.current) {
       clearTimeout(timerRef.current);
     }
-    timerRef.current = setTimeout(() => setLoading(false), 1500);
+
+    timerRef.current = setTimeout(() => {
+      setLoading(false);
+    }, 1500);
     const src = new URL(iframe.src);
     src.searchParams.set("t", Date.now().toString());
     iframe.src = src.toString();
@@ -50,16 +55,14 @@ export const PlayView = () => {
 
   return (
     <div className="relative">
-      <motion.div
-        layoutId="compose-view"
-        className="bg-input/40 absolute inset-0 rounded-md backdrop-blur-sm"
-      />
+      <div className="nav-surface absolute inset-0 rounded-xl" />
       <FadeInBlur>
-        <InputGroup className="text-foreground border-none bg-transparent text-sm">
-          <InputGroupAddon>
+        <InputGroup className="text-foreground h-11 gap-0.5 rounded-xl border-none bg-transparent pr-1.5 pl-1 shadow-none md:h-9 dark:bg-transparent">
+          <InputGroupAddon className="p-0">
             <InputGroupButton
               size="icon-xs"
               nativeButton={false}
+              className="opacity-60 hover:opacity-100"
               render={
                 <a
                   href={url}
@@ -75,14 +78,22 @@ export const PlayView = () => {
           {game && (
             <InputGroupInput
               type="text"
-              className="py-2.5 font-mono text-xs sm:text-xs"
-              onClick={(event) => event.currentTarget.select()}
+              aria-label="Game URL"
+              className="truncate px-1 py-2.5 text-sm font-medium md:text-sm"
+              onClick={(event) => {
+                event.currentTarget.select();
+              }}
               value={url}
               readOnly
             />
           )}
-          <InputGroupAddon align="inline-end">
-            <InputGroupButton onClick={refresh} size="icon-xs" aria-label="Refresh game">
+          <InputGroupAddon align="inline-end" className="p-0">
+            <InputGroupButton
+              onClick={refresh}
+              size="icon-xs"
+              aria-label="Refresh game"
+              className="text-muted-foreground hover:text-foreground"
+            >
               <RefreshCwIcon className={cn(loading && "animate-spin")} />
             </InputGroupButton>
           </InputGroupAddon>

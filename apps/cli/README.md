@@ -1,4 +1,4 @@
-# vibedgames (CLI)
+# Vibedgames (CLI)
 
 The `vg` CLI is designed to be driven by a coding agent, not a human. A human
 prompts their agent ("build me a bomberman game"); the agent runs `vg` + the
@@ -22,14 +22,18 @@ vg new <slug> --engine react-r3f # scaffold a React + R3F + drei + Vite + TS sta
 vg new <slug> --engine none      # minimal Vite + TS + canvas
 vg new <slug> --template owner/repo  # a third-party GitHub template instead (owner/repo[/sub/dir][#ref])
 vg new <slug> --here             # scaffold into the current directory
-vg init [--global] [--agent …]   # install/update the vibedgames skills + CLI
+vg init [--global] [--agent …]   # install/update the Vibedgames skills + CLI
 vg update                        # update the CLI and installed skills to latest
 vg config [list|get|set|unset]   # saved settings, e.g. vg config set generate.provider codex
 vg login              # authenticate via browser
 vg logout             # clear credentials
 vg whoami             # show current user
 vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug)
+vg games list         # your games and their live deployments
+vg games delete <slug> --yes   # delete one of your games, permanently
+vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d|camera|multiplayer]  # the games on Vibedgames (no login)
 vg fork <slug> [target]  # fork a project's shipped source under a new slug
+vg skills [name]      # list the game-studio skills, or print one's SKILL.md
 vg credits            # credit balance + recent usage
 vg factory [args…]    # autonomous game agent (optional plugin, installs on first use)
 vg completions <bash|zsh|fish>   # print shell completions
@@ -41,7 +45,67 @@ vg generate pricing <model>       # fetch pricing for a model
 vg generate status <model> <id>   # check an async request (--result, --cancel)
 vg generate upload <file>         # upload an asset, get a URL
 vg generate docs <query>          # search generative-model documentation
+vg generate image|video|3d|animate-3d|music|sound|speech|remove-background  # on default models
+
+vg asset <tool>       # sprite, sheet, model and audio tools (`vg asset --help`)
+vg asset status <job_id>  # follow a hosted asset, playtest or check job
+vg check <tool>       # headless checks: canvas, net, scripted-playtest
+vg playtest <args…>   # drive a real browser; `vg playtest run` has a model play
+vg distribute <target>  # package for a portal, iOS or Android
 ```
+
+## Conventions for agents
+
+- **Output.** Every command that returns data takes `--json` (or `VG_JSON_OUTPUT=1`)
+  and `--field <path>`. Data goes to stdout; progress, warnings and errors go to
+  stderr. Colour is off unless stdout is a terminal (`FORCE_COLOR` turns it back on).
+- **Exit codes.** `0` success, `1` failure (not logged in, the API refused, a
+  file is missing, input the API rejects), `2` bad usage: an unknown flag, or a
+  confirmation an agent has to pass explicitly (`--yes`).
+- **No prompts without a TTY.** Anything destructive refuses with exit 2 and
+  names the flag to pass instead of waiting for input.
+- **One name everywhere.** A command, its MCP tool and its API procedure share a
+  name: the tool is the command with `_` for spaces, the procedure is
+  `<router>.<command>`.
+
+| `vg` command                                                | MCP tool                       | API procedure                           |
+| ----------------------------------------------------------- | ------------------------------ | --------------------------------------- |
+| `vg deploy`                                                 | `deploy`                       | `games.deploy`                          |
+| `vg games list`                                             | `games_list`                   | `games.list`                            |
+| `vg games delete`                                           | `games_delete`                 | `games.delete`                          |
+| `vg games browse`                                           | `games_browse`                 | `games.browse`                          |
+| `vg fork`                                                   | `fork`                         | `games.source`                          |
+| `vg generate run`, `vg generate models\|schema\|docs`       | (none, see below)              | `generate.<same>`                       |
+| `vg generate <status\|pricing\|upload>`                     | `generate_<same>`              | `generate.<same>`                       |
+| `vg generate <image\|video\|3d\|…>`                         | `generate_<same>` (`-` as `_`) | `generate.image`, `generate.model3d`, … |
+| `vg asset inspect\|optimize\|status`                        | `asset_<same>`                 | `asset.<same>`                          |
+| `vg asset <recipe>` (`add-animations`, `video-to-sheet`, …) | `asset_<recipe>` (`-` as `_`)  | `asset.addAnimations`, …                |
+| `vg asset <tool> --where cloud` (`pack-spritesheet`, …)     | `asset_<tool>` (`-` as `_`)    | `asset.packSpritesheet`, …              |
+| `vg playtest run`                                           | `playtest_run`                 | `playtest.run`                          |
+| `vg check canvas\|scripted-playtest`                        | `check`                        | `playtest.check`                        |
+| `vg credits`                                                | `credits` (balance only)       | `credits.me`                            |
+| `vg skills`                                                 | `skills`                       | (`/.well-known/agent-skills`)           |
+| `vg whoami`                                                 | `whoami`                       | `auth.me`                               |
+
+Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
+`distribute`, `completions`, the interactive `vg playtest` primitives and
+`vg check net`) have no tool. Neither do `vg generate run` (any model by endpoint id), the
+model search behind it and `vg asset rebuild-object`'s pipeline steps: MCP directories refuse a
+tool that runs operations it does not list, so MCP gets one tool per default model and per
+`vg asset` tool instead.
+
+## Local first, cloud when needed
+
+Commands that process files (`vg asset <tool>`, `vg playtest run`,
+`vg check canvas|scripted-playtest`) take `--where auto|local|cloud`. `auto`
+runs on this machine when the tools it needs are there (ffmpeg, Blender, the
+project's Playwright, …) and otherwise in a Vibedgames container, billed by the
+second against your credits. Nothing has to be installed: the Python tools run on
+Pyodide bundled into the CLI (`uv` on PATH is a faster path), and glTF inspect,
+optimize and same-rig `add-animations` are plain JS that runs anywhere, free.
+A cloud run returns a `job_id`; `vg asset status <job_id>` follows it, and the
+CLI writes the job's output files back here. Cloud playtests pack the built
+folder (`--build`, `dist/` by default) and run it in a hosted browser.
 
 Most commands support `--json` for machine-readable output, and `--field <path>`
 to print one value out of it — `vg generate upload x.png --field url` prints the
@@ -49,14 +113,15 @@ bare URL, ready for `$(...)` capture, so no JSON processor is needed. The path i
 dotted, takes `images[0]` or `images.0`, and counts negative indices from the
 end; a path that doesn't resolve is an error rather than an empty line.
 
-`vg init` downloads the skills from `kyh/vibedgames-plugins` and installs one copy
+`vg init` downloads the skills from vibedgames.com's Agent Skills index
+(`/.well-known/agent-skills/index.json`, each download checked against its digest) and installs one copy
 of each in `.agents/skills/`, which Codex, Cursor and most other agents read
 directly; Claude Code (and agents with a skills dir of their own) gets a symlink
 per skill. `--agent` narrows or widens the set (`'*'` for every supported agent),
 `--global` targets your home directory instead of the project. Re-running it, or
 `vg update`, refreshes the skills and removes any dropped upstream. Nothing but
-the download leaves your machine. `VG_SKILLS_SOURCE` points it at a local checkout
-(any directory with the same `plugins/` layout) instead. `vg update` runs
+the download leaves your machine. `VG_SKILLS_SOURCE` points it at a local directory
+of skills (one `<name>/SKILL.md` per skill) or another index URL instead. `vg update` runs
 automatically once a day — turn that off with `vg config set update.auto false`.
 
 Both self-update with whichever package manager installed the CLI, detected
@@ -66,25 +131,29 @@ If that manager isn't on PATH, the CLI prints the exact command to run instead
 of failing with a bare exit code.
 
 `vg factory` is a pure passthrough to the [factory](../factory) binary, which is
-installed as a platform-specific optional package on first use — the CLI itself
-carries none of it.
+installed globally as its own package (`@vibedgames/factory`) on first use — the CLI
+itself carries none of it.
 
-`vg generate` calls the `generate.forward` proc — the server holds the
-provider API key, so generation works for any logged-in user with no local keys.
+`vg generate` calls the `generate.*` procedures (`run`, `status`, `models`,
+`schema`, `pricing`, `docs`, `upload` and one per asset type), the same ones the MCP `generate_*`
+tools call — the server holds the provider API key, so generation works for any logged-in user with no local keys.
 
 ## Using with a coding agent
 
 Run `vg init` in your project to install the full set of game-building skills
 (design, Phaser, Three.js, asset generation, multiplayer, deploy — see
-[`plugins/`](../../plugins)). The agent picks them up on its next session.
+[`skills/`](../../skills)). The agent picks them up on its next session.
 
 ## How deploy works
 
 1. Picks the build output (`dist`/`build`/`out`) when the directory is a project root
-2. Walks the directory, hashes files, validates `index.html` exists
-3. Calls `deploy.create` API — gets presigned R2 upload URLs
-4. Uploads files to R2 with bounded concurrency
-5. Calls `deploy.finalize` — game goes live at `{slug}.vibedgames.com`
+2. Walks the directory, checks the caps and that `index.html` exists, and packs it into one
+   `.tgz` bundle
+3. Calls `games.deploy` with `bundle: true` (and the `--source` archive) — stages a deployment
+   beside the live one and gets a signed `/api/upload` URL for the bundle
+4. PUTs the bundle there
+5. Calls `games.deploy` again with `publish: true` — the server unpacks the bundle and the game
+   switches to the new deployment at `{slug}.vibedgames.com`; until then the old one keeps serving
 
 Passing `--source` also uploads a forkable source archive, which is what
 `vg fork <slug>` downloads. It is off by default: the archive is readable by
@@ -92,7 +161,10 @@ any logged-in user, so shipping it is a publish and should be a deliberate act.
 
 ## Auth
 
-Uses a device-code polling flow: CLI generates a 6-char code, opens the browser,
-polls until the user confirms. Token stored at `~/.config/vg/auth.json`.
+`vg login` is OAuth device authorization (RFC 8628): the CLI prints a code,
+opens `/device` in the browser, and polls until the person approves it there.
+The access token and its refresh token are stored at `~/.config/vg/auth.json`
+and refreshed as needed; `vg logout` revokes them, as does Disconnect under
+Settings → Connected apps.
 `VG_TOKEN` overrides it (for CI and headless agents) and `VG_API_URL` points the
 CLI at a non-production API.

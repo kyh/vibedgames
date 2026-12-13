@@ -4,20 +4,19 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "tsx scripts/bundle.ts",
     "clean": "rm -rf .cache .turbo dist node_modules",
-    "test": "node --import tsx --test test/*.test.ts",
+    "test": "node --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
     "typescript": "catalog:"
   }
 }

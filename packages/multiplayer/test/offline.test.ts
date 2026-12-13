@@ -1,24 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTimeout as delay } from "node:timers/promises";
+import { once } from "node:events";
 
-import { MultiplayerClient } from "../src/client.js";
-import { OFFLINE_PLAYER_ID } from "../src/types.js";
-import type { JsonValue } from "../src/types.js";
+import { WebSocketServer } from "ws";
 
-/** Nothing listens here: a client that dials it is never admitted. */
+import { MultiplayerClient } from "../src/client.ts";
+import { OFFLINE_PLAYER_ID } from "../src/types.ts";
+import type { FrameClock, JsonValue } from "../src/types.ts";
+
 const UNREACHABLE = "http://127.0.0.1:9";
 
 const offlineClient = (
   heard: [string, JsonValue, string][] = [],
   claims: [string, string | null][] = [],
-): MultiplayerClient =>
+  claimEvents = new EventTarget(),
+) =>
   new MultiplayerClient({
     host: UNREACHABLE,
     initialState: { round: 1 },
     offline: true,
-    onClaim: (key, owner) => claims.push([key, owner]),
-    onEvent: (event, payload, from) => heard.push([event, payload, from]),
+    onClaim: (key, owner) => {
+      claims.push([key, owner]);
+      claimEvents.dispatchEvent(new CustomEvent("claim", { detail: [key, owner] }));
+    },
+    onEvent: (event, payload, from) => {
+      heard.push([event, payload, from]);
+    },
     party: "vg-server",
     room: "offline-test",
   });
@@ -29,6 +36,7 @@ test("an offline client is a room of one: it hosts, and its state applies locall
   client.subscribe(() => {
     notified += 1;
   });
+
   try {
     assert.equal(client.connectionStatus, "offline");
     assert.equal(client.playerId, OFFLINE_PLAYER_ID);
@@ -55,6 +63,7 @@ test("an offline client is a room of one: it hosts, and its state applies locall
 test("offline, events reach their own audience at once, and host intents are handled here", () => {
   const heard: [string, JsonValue, string][] = [];
   const client = offlineClient(heard);
+
   try {
     client.sendEvent("broadcast", 1);
     client.sendEvent("aimed-here", 2, { to: OFFLINE_PLAYER_ID });
@@ -75,7 +84,9 @@ test("offline, events reach their own audience at once, and host intents are han
 
 test("offline claims are granted at once, lapse on their TTL, and release or clear", async () => {
   const claims: [string, string | null][] = [];
-  const client = offlineClient([], claims);
+  const claimEvents = new EventTarget();
+  const client = offlineClient([], claims, claimEvents);
+
   try {
     client.claim("pellet:1");
     assert.deepEqual(claims, [["pellet:1", OFFLINE_PLAYER_ID]], "granted before claim() returns");
@@ -83,7 +94,11 @@ test("offline claims are granted at once, lapse on their TTL, and release or cle
 
     client.claim("door", { ttlMs: 30 });
     assert.equal(client.ownerOf("door"), OFFLINE_PLAYER_ID);
-    await delay(80);
+    const { promise: released, resolve: onLapse } = Promise.withResolvers<Event>();
+    claimEvents.addEventListener("claim", onLapse, { once: true });
+    const lapse = await released;
+    assert.ok(lapse instanceof CustomEvent);
+    assert.deepEqual(lapse.detail, ["door", null]);
     assert.equal(client.ownerOf("door"), null, "the TTL ran out");
     assert.deepEqual(claims.at(-1), ["door", null], "and onClaim heard it");
 
@@ -105,60 +120,56 @@ test("offline claims are granted at once, lapse on their TTL, and release or cle
   }
 });
 
-/** Stands in for the browser's frames, which the client counts `fallbackMs` on. */
-const stubFrames = () => {
-  const host: {
-    requestAnimationFrame?: (draw: (time: number) => void) => number;
-    cancelAnimationFrame?: (handle: number) => void;
-  } = globalThis;
+const testFrames = () => {
   const pending = new Map<number, (time: number) => void>();
   let handles = 0;
-  host.requestAnimationFrame = (draw) => {
-    handles += 1;
-    pending.set(handles, draw);
-    return handles;
+
+  const clock: FrameClock = {
+    cancel: (handle) => {
+      pending.delete(handle);
+    },
+    request: (draw) => {
+      handles += 1;
+      pending.set(handles, draw);
+
+      return handles;
+    },
   };
-  host.cancelAnimationFrame = (handle) => {
-    pending.delete(handle);
-  };
-  /** Draw frames at 60 fps from `from` until `to` (ms). */
-  const run = (from: number, to: number): void => {
+
+  const run = (from: number, to: number) => {
     for (let time = from; time <= to; time += 1000 / 60) {
       const draws = [...pending.values()];
       pending.clear();
+
       for (const draw of draws) {
         draw(time);
       }
     }
   };
-  const restore = (): void => {
-    delete host.requestAnimationFrame;
-    delete host.cancelAnimationFrame;
-  };
-  return { pending, restore, run };
+
+  return { clock, pending, run };
 };
 
-const dialing = (): MultiplayerClient =>
+const dialing = (frames: FrameClock) =>
   new MultiplayerClient({
     fallbackMs: 4000,
+    frames,
     host: UNREACHABLE,
     party: "vg-server",
     room: "fallback-test",
   });
 
 test("fallbackMs counts rendered frames: no room in time, and the client goes offline", () => {
-  const frames = stubFrames();
-  const client = dialing();
+  const frames = testFrames();
+  const client = dialing(frames.clock);
   let notified = 0;
   client.subscribe(() => {
     notified += 1;
   });
+
   try {
     assert.equal(client.connectionStatus, "connecting");
-    // Counting starts at the first frame, whenever it comes.
     frames.run(60_000, 62_000);
-    // A hidden tab renders nothing; when it shows again, the gap counts as
-    // one frame, not as the minute it was hidden.
     frames.run(122_000, 123_500);
     assert.equal(client.connectionStatus, "connecting", "3.6 s of frames: inside the deadline");
     const before = notified;
@@ -169,35 +180,63 @@ test("fallbackMs counts rendered frames: no room in time, and the client goes of
     assert.equal(frames.pending.size, 0, "the heartbeat stopped");
   } finally {
     client.destroy();
-    frames.restore();
   }
 });
 
-test("a client a room admitted never falls back, even redirected to an overflow room", () => {
-  const frames = stubFrames();
-  const client = dialing();
+test("a client a room admitted never falls back, even redirected to an overflow room", async () => {
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address instanceof Object, "the server listens on a port");
+  const sync = { claims: {}, hostId: "host", players: {}, state: {}, tick: null, time: 0 };
+  let dials = 0;
+
+  server.on("connection", (socket) => {
+    dials += 1;
+
+    if (dials === 1) {
+      socket.send(JSON.stringify({ data: sync, type: "sync" }));
+      socket.send(
+        JSON.stringify({ data: { capacity: 2, room: "fallback-test~2" }, type: "room_full" }),
+      );
+    }
+  });
+
+  const frames = testFrames();
+
+  const client = new MultiplayerClient({
+    fallbackMs: 4000,
+    frames: frames.clock,
+    host: `127.0.0.1:${address.port}`,
+    party: "vg-server",
+    room: "fallback-test",
+  });
+
+  const statuses: string[] = [];
+  const reconnecting = new EventTarget();
+
+  client.subscribe(() => {
+    statuses.push(client.connectionStatus);
+
+    if (client.connectionStatus === "reconnecting") {
+      reconnecting.dispatchEvent(new Event("reconnecting"));
+    }
+  });
+
   try {
-    // No server here: hand the client's message handler what one would send.
-    // oxlint-disable-next-line anti-slop/no-reflect-get -- a test feeding server messages to the SDK's private handler, with no server to send them
-    const deliver: (event: { data: string }) => void = Reflect.get(client, "handleMessage");
-    const sync = { claims: {}, hostId: "host", players: {}, state: {}, tick: null, time: 0 };
-    deliver({ data: JSON.stringify({ data: sync, type: "sync" }) });
-    assert.equal(client.connectionStatus, "connected");
-    // Back from a drop whose seat lapsed, into a room that filled meanwhile.
-    deliver({
-      data: JSON.stringify({ data: { capacity: 2, room: "fallback-test~2" }, type: "room_full" }),
-    });
-    assert.equal(client.connectionStatus, "reconnecting", "admitted before, so not connecting");
+    await once(reconnecting, "reconnecting");
+    assert.ok(statuses.includes("connected"), "the room admitted it first");
     frames.run(0, 10_000);
     assert.equal(client.connectionStatus, "reconnecting", "and it never falls back");
   } finally {
     client.destroy();
-    frames.restore();
+    server.close();
   }
 });
 
 test("getSnapshot hands out the same object until the state in it changes", () => {
   const client = offlineClient();
+
   try {
     const first = client.getSnapshot();
     assert.equal(client.getSnapshot(), first, "unchanged: the same object, as React requires");
@@ -213,6 +252,7 @@ test("getSnapshot hands out the same object until the state in it changes", () =
 
 test("offline, the room's lock and meta are this client's to set", () => {
   const client = offlineClient();
+
   try {
     const before = client.getSnapshot();
     assert.deepEqual(client.roomInfo, { locked: false, meta: {} });

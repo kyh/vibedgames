@@ -1,14 +1,14 @@
 import * as THREE from "three";
 
-import { COLORS, FLOOR_Y, SCARED_MS, SCARED_WARN_MS } from "../shared/constants";
+import { COLORS, FLOOR_Y, SCARED_MS, SCARED_WARN_MS } from "../shared/constants.ts";
 
 const SEGMENTS = 80;
 
 /** Floor ring under Pacman that drains with the power clock (a track + a shrinking arc). */
 export class PowerHalo {
-  private group = new THREE.Group();
-  private arcGeometry = new THREE.RingGeometry(0.6, 0.69, SEGMENTS, 1, Math.PI / 2);
-  private arcMaterial = new THREE.MeshBasicMaterial({
+  private readonly group = new THREE.Group();
+  private readonly arcGeometry = new THREE.RingGeometry(0.6, 0.69, SEGMENTS, 1, Math.PI / 2);
+  private readonly arcMaterial = new THREE.MeshBasicMaterial({
     color: COLORS.power,
     depthWrite: false,
     opacity: 0.9,
@@ -27,6 +27,7 @@ export class PowerHalo {
         transparent: true,
       }),
     );
+
     const arc = new THREE.Mesh(this.arcGeometry, this.arcMaterial);
     arc.position.z = 0.002;
     this.group.add(track, arc);
@@ -35,11 +36,13 @@ export class PowerHalo {
     scene.add(this.group);
   }
 
-  update(x: number, z: number, remainingMs: number): void {
+  update(x: number, z: number, remainingMs: number) {
     this.group.visible = remainingMs > 0;
+
     if (!this.group.visible) {
       return;
     }
+
     this.group.position.set(x, FLOOR_Y + 0.025, z);
     const fraction = Math.min(1, remainingMs / SCARED_MS);
     this.arcGeometry.setDrawRange(0, Math.ceil(fraction * SEGMENTS) * 6);

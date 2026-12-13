@@ -1,6 +1,3 @@
-// Actual parcel plans and Three geometry, without a GPU or frame throttling.
-// Run alone: pnpm exec vite-node tools/benchmark-parcel-stream.mts
-// Add --cost to compare direct construction, generator resumption and clock checks.
 import { Group } from "three";
 import { landmarkProtection } from "../src/world/landmarks.ts";
 import { planParcels } from "../src/world/parcel-plan.ts";
@@ -16,8 +13,10 @@ import { buildParcelGeometry, buildParcelGeometrySteps } from "../src/world/parc
 import { visibleParcelPlans } from "../src/world/parcel-visibility.ts";
 import { WORLD_HALF_X, WORLD_HALF_Z } from "../src/shared/constants.ts";
 import { buildAuditWorld, loadParcelSource } from "./geometry-audit.mts";
+import { inOrder, range } from "../src/shared/paced.ts";
 
 const world = buildAuditWorld();
+
 const parcels = planParcels({
   network: world.network,
   reserved: landmarkProtection(world.plan, world.network).reserved,
@@ -25,9 +24,12 @@ const parcels = planParcels({
   standAt: world.standAt,
   terrain: world.terrain,
 });
+
 const fabric = visibleParcelPlans(parcels.plans).filter((p) => p.height < 13);
+
 const summary = (values: readonly number[]) => {
   const sorted = values.toSorted((a, b) => a - b);
+
   return {
     max: sorted.at(-1) ?? 0,
     median: sorted[Math.floor(sorted.length * 0.5)] ?? 0,
@@ -37,54 +39,72 @@ const summary = (values: readonly number[]) => {
 
 if (process.argv.includes("--cost")) {
   const cells = [...streamCells(fabric, parcels.lots)]
-    .map(([key, cell]) => {
+    .flatMap(([key, cell]) => {
       const x = (Math.floor(key / 4096) + 0.5) * STREAM_CELL - WORLD_HALF_X;
       const z = ((key % 4096) + 0.5) * STREAM_CELL - WORLD_HALF_Z;
       const distance = Math.hypot(x + 740, z - 604.5);
-      return {
-        detail: parcelDetailForDistance(distance, 1),
-        distance,
-        lots: cell.lots,
-        plans: cell.plans,
-      };
+
+      if (distance >= streamRadiusFor(1, 1)) {
+        return [];
+      }
+
+      return [
+        {
+          detail: parcelDetailForDistance(distance, 1),
+          distance,
+          lots: cell.lots,
+          plans: cell.plans,
+        },
+      ];
     })
-    .filter((cell) => cell.distance < streamRadiusFor(1, 1))
     .toSorted((a, b) => a.distance - b.distance);
+
   const modes = ["direct", "generator", "clock-per-parcel"];
   const times = new Map<string, number[]>();
-  for (let round = 0; round < 6; round += 1) {
-    for (let index = 0; index < modes.length; index += 1) {
+
+  for await (const round of inOrder(range(6))) {
+    for await (const index of inOrder(range(modes.length))) {
       const mode = modes[(index + round) % modes.length];
-      if (!mode) {
+
+      if (mode === undefined || mode === "") {
         continue;
       }
+
       let vertices = 0;
       const started = performance.now();
-      for (const cell of cells) {
+
+      for await (const cell of inOrder(cells)) {
         if (mode === "direct") {
           const built = await buildParcelGeometry(cell.plans, cell.detail, undefined, cell.lots);
           vertices += built.stats.vertices;
         } else {
           const steps = buildParcelGeometrySteps(cell.plans, cell.detail, cell.lots);
           let next = steps.next();
-          while (!next.done) {
+
+          while (next.done !== true) {
             if (mode === "clock-per-parcel" && performance.now() === Infinity) {
               throw new Error("Invalid clock");
             }
+
             next = steps.next();
           }
+
           vertices += next.value.stats.vertices;
         }
       }
+
       const elapsed = performance.now() - started;
+
       if (round > 0) {
         const samples = times.get(mode) ?? [];
         samples.push(elapsed);
         times.set(mode, samples);
       }
+
       console.log(JSON.stringify({ elapsed, mode, round, vertices }));
     }
   }
+
   console.log(
     JSON.stringify({
       cells: cells.length,
@@ -107,24 +127,31 @@ if (process.argv.includes("--cost")) {
     let first = stream.stats();
     let settledAt = 0;
     let detailedAt = 0;
+
     const states: {
       readonly frame: number;
       readonly resident: number;
       readonly detailed: number;
     }[] = [];
+
     for (let frame = 0; frame < 240; frame += 1) {
       const before = performance.now();
       stream.update(x, z, radius);
       samples.push(performance.now() - before);
+
       if (frame === 0) {
         first = stream.stats();
       }
+
       const state = stream.stats();
+
       if (state.pending === 0 && settledAt === 0) {
         settledAt = frame + 1;
       }
+
       states.push({ detailed: state.detailedCells, frame: frame + 1, resident: state.resident });
     }
+
     detailedAt =
       states.find((state) => state.detailed === stream.stats().detailedCells)?.frame ?? 0;
     console.log(

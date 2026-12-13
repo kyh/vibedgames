@@ -1,16 +1,11 @@
 import { defineMeta, oc } from "@orpc/contract";
 
-import { protectedProcedureSpec, publicProcedureSpec, sessionOnlyProcedureSpec } from "./openapi";
-
-/**
- * Each base declares what its procedures promise in the OpenAPI document; the
- * middleware that keeps the promise is @repo/service's, applied on the
- * implementer so it runs before input validation. Nothing ties the two
- * together at compile time — a procedure on `sessionOnlyBase` whose router
- * skips `rejectApiKey` documents a 403 it never sends — so each base also
- * records its credential on every procedure built from it, and the service's
- * `root-router.test.ts` holds every procedure's router to it.
- */
+import type { RequiredScope } from "./auth/oauth-scopes.ts";
+import {
+  protectedProcedureSpec,
+  publicProcedureSpec,
+  sessionOnlyProcedureSpec,
+} from "./openapi.ts";
 
 /**
  * Who may call a procedure: anyone, any credential (session cookie, session
@@ -21,11 +16,24 @@ export type Credential = "none" | "any" | "session" | "admin";
 
 const [requires, getRequiredCredential] = defineMeta(
   "credential",
-  (incoming: Credential): Credential => incoming,
+  (incoming: Credential) => incoming,
 );
 
 /** The credential a procedure's base declares; read by nothing at runtime. */
 export { getRequiredCredential };
+
+const [requiresScope, getRequiredScope] = defineMeta(
+  "scope",
+  (incoming: RequiredScope) => incoming,
+);
+
+/**
+ * The scope an OAuth access token needs to call a procedure
+ * (`auth/oauth-scopes.ts`). Every procedure an access token can reach, those
+ * on `protectedBase`, declares one; @repo/service's `requireSession` refuses a
+ * token without it.
+ */
+export { getRequiredScope, requiresScope };
 
 /** No credentials. Implementations use `os.<feature>.<proc>` directly. */
 export const publicBase = oc.meta(publicProcedureSpec, requires("none"));

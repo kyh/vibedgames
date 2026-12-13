@@ -3,47 +3,32 @@
   "configurations": [
     {
       "name": "web",
-      "runtimeExecutable": "/bin/zsh",
-      "runtimeArgs": [
-        "-c",
-        "export PATH=\"$HOME/Library/Application Support/fnm/aliases/default/bin:$PATH\"; exec pnpm dev:web"
-      ],
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["dev:web"],
       "port": 5173
     },
     {
       "name": "crazy-waymo",
-      "runtimeExecutable": "/bin/zsh",
-      "runtimeArgs": [
-        "-c",
-        "export PATH=\"$HOME/Library/Application Support/fnm/aliases/default/bin:$PATH\"; cd games/crazy-waymo && exec node node_modules/vite/bin/vite.js"
-      ],
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["-F", "@repo/crazy-waymo", "dev"],
       "port": 5193
     },
     {
       "name": "showdown",
-      "runtimeExecutable": "/bin/zsh",
-      "runtimeArgs": [
-        "-c",
-        "export PATH=\"$HOME/Library/Application Support/fnm/aliases/default/bin:$PATH\"; cd games/showdown && exec node node_modules/vite/bin/vite.js"
-      ],
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["-F", "@repo/showdown", "dev"],
       "port": 5195
     },
     {
       "name": "moba",
-      "runtimeExecutable": "/bin/zsh",
-      "runtimeArgs": [
-        "-c",
-        "export PATH=\"$HOME/Library/Application Support/fnm/aliases/default/bin:$PATH\"; cd games/moba && exec node node_modules/vite/bin/vite.js"
-      ],
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["-F", "@repo/moba", "dev"],
       "port": 5182
     },
     {
       "name": "lunerfall",
-      "runtimeExecutable": "/bin/zsh",
-      "runtimeArgs": [
-        "-c",
-        "export PATH=\"$HOME/Library/Application Support/fnm/aliases/default/bin:$PATH\"; cd games/lunerfall && exec node node_modules/vite/bin/vite.js"
-      ],
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["-F", "@repo/lunerfall", "dev"],
       "port": 5192
     }
   ]

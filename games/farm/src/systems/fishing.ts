@@ -1,20 +1,19 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath } from "phaser";
 import { safeAreaInset } from "@vibedgames/gamepad/phaser";
-import { TILE, DEPTH } from "../config";
-import { store } from "./store";
-import { rollFish } from "../data/fish";
-import type { FishDef, FishingSpot } from "../data/fish";
-import { fishingSpotAt } from "../world/regions";
-import { BAR_H, reelLayout } from "../render/fishing-layout";
-import { floatText, burst, rewardArc } from "../render/fx";
-import type { Item } from "../data/items";
-import { Sound } from "../render/audio";
-import type { GameScene } from "../scenes/game-scene";
+import { TILE, DEPTH } from "../config.ts";
+import { store } from "./store.ts";
+import { rollFish } from "../data/fish.ts";
+import type { FishDef, FishingSpot } from "../data/fish.ts";
+import { fishingSpotAt } from "../world/regions.ts";
+import { BAR_H, reelLayout } from "../render/fishing-layout.ts";
+import { floatText, burst, rewardArc } from "../render/fx.ts";
+import type { Item } from "../data/items.ts";
+import { Sound } from "../render/audio.ts";
+import type { GameScene } from "../scenes/game-scene.ts";
 
 type State = "idle" | "casting" | "waiting" | "bite" | "reeling" | "done";
 
-// Self-contained fishing minigame. Owns its bobber (world) and reel bar (screen).
 export class Fishing {
   /** Trailer mode: compress the wait, auto-hook the bite, and play the reel
    *  minigame perfectly — all through the real state machine. Dead otherwise. */
@@ -23,7 +22,7 @@ export class Fishing {
    *  payoff landing inside the shot — is deterministic. Dead (null) otherwise. */
   trailerFish: FishDef | null = null;
   private state: State = "idle";
-  private scene: GameScene;
+  private readonly scene: GameScene;
   private bobber: Phaser.GameObjects.Arc | null = null;
   private bang: Phaser.GameObjects.Text | null = null;
   private g: Phaser.GameObjects.Graphics | null = null;
@@ -36,7 +35,6 @@ export class Fishing {
   private target: FishDef | null = null;
   private spot: FishingSpot = "valley";
 
-  // reel state
   private zonePos = 0;
   private zoneVel = 0;
   private zoneH = 36;
@@ -49,14 +47,15 @@ export class Fishing {
     this.scene = scene;
   }
 
-  get active(): boolean {
+  get active() {
     return this.state !== "idle";
   }
 
-  startCast(tx: number, ty: number): void {
+  startCast(tx: number, ty: number) {
     if (this.state !== "idle") {
       return;
     }
+
     this.spot = fishingSpotAt(tx, ty);
     this.scene.faceTowards(tx, ty);
     this.state = "casting";
@@ -66,35 +65,42 @@ export class Fishing {
     Sound.water();
     this.pending = this.scene.time.delayedCall(750, () => {
       this.pending = null;
+
       if (this.state !== "casting") {
         return;
       }
+
       this.scene.acting = false;
       this.beginWaiting();
     });
   }
 
-  private beginWaiting(): void {
+  private beginWaiting() {
     this.state = "waiting";
     this.scene.playerAnim("p-idle");
+
     const b = this.scene.add
       .circle(this.bobberPos.x, this.bobberPos.y, 2.2, 0xff_5d_5d)
       .setDepth(DEPTH.crop + 5);
+
     b.setStrokeStyle(1, 0xff_ff_ff, 0.8);
     this.bobber = b;
     this.timer = PhaserMath.FloatBetween(1.6, 4.8) * (store.lessons.has("finn", 4) ? 0.65 : 1);
+
     if (!this.trailerAuto) {
       this.scene.toast("Wait for ! then press again to hook.", "#9fd8ff");
     }
   }
 
-  onActionPress(): void {
+  onActionPress() {
     if (this.scene.controlsPaused) {
       return;
     }
+
     if (this.state === "done" || this.state === "casting") {
       return;
     }
+
     if (this.state === "waiting") {
       this.cancel("Reeled in early.");
     } else if (this.state === "bite") {
@@ -102,7 +108,7 @@ export class Fishing {
     }
   }
 
-  private hook(): void {
+  private hook() {
     this.state = "reeling";
     Sound.click();
     this.bang?.destroy();
@@ -120,10 +126,11 @@ export class Fishing {
     this.scene.playerAnim("p-reeling");
   }
 
-  update(dt: number): void {
+  update(dt: number) {
     if (this.state === "idle") {
       return;
     }
+
     if (this.trailerAuto) {
       if (this.state === "waiting") {
         this.timer = Math.min(this.timer, 0.45);
@@ -131,19 +138,24 @@ export class Fishing {
         this.hook();
       }
     }
+
     if (this.state === "waiting") {
       this.timer -= dt;
+
       if (this.bobber) {
         this.bobber.y = this.bobberPos.y + Math.sin(this.scene.time.now / 250) * 1.2;
       }
+
       if (this.timer <= 0) {
         this.startBite();
       }
     } else if (this.state === "bite") {
       this.timer -= dt;
+
       if (this.bang) {
         this.bang.y = this.bobberPos.y - 14 + Math.sin(this.scene.time.now / 80) * 2;
       }
+
       if (this.timer <= 0) {
         this.cancel("It got away…");
       }
@@ -152,13 +164,15 @@ export class Fishing {
     }
   }
 
-  private startBite(): void {
+  private startBite() {
     this.state = "bite";
     this.timer = 1;
     Sound.thud();
+
     if (this.bobber) {
       this.bobber.y += 2;
     }
+
     this.bang = this.scene.add
       .text(this.bobberPos.x, this.bobberPos.y - 14, "!", {
         color: "#ffe27a",
@@ -172,30 +186,33 @@ export class Fishing {
       .setDepth(DEPTH.particles + 20);
   }
 
-  private tickReel(dt: number): void {
-    // trailerAuto: thrust when the fish sits above the zone's center (perfect play)
+  private tickReel(dt: number) {
     const held = this.trailerAuto
       ? this.fishPos < this.zonePos + this.zoneH / 2
       : this.scene.actionHeld();
-    // zone physics: gravity down, thrust up while held
+
     this.zoneVel += (held ? -560 : 320) * dt;
     this.zoneVel = PhaserMath.Clamp(this.zoneVel, -180, 180);
     this.zonePos += this.zoneVel * dt;
+
     if (this.zonePos < 0) {
       this.zonePos = 0;
       this.zoneVel = 0;
     }
+
     if (this.zonePos > BAR_H - this.zoneH) {
       this.zonePos = BAR_H - this.zoneH;
       this.zoneVel = 0;
     }
-    // fish wanders, more erratic with difficulty
+
     const diff = this.target?.difficulty ?? 1;
     this.fishTimer -= dt;
+
     if (this.fishTimer <= 0) {
       this.fishTimer = PhaserMath.FloatBetween(0.4, 1.2) / (0.6 + diff * 0.2);
       this.fishTarget = PhaserMath.Between(6, BAR_H - 6);
     }
+
     this.fishPos = PhaserMath.Linear(
       this.fishPos,
       this.fishTarget,
@@ -206,6 +223,7 @@ export class Fishing {
     this.progress += inZone ? 0.42 * dt : -(0.18 + diff * 0.05) * dt;
     this.progress = PhaserMath.Clamp(this.progress, 0, 1);
     this.drawReel(inZone);
+
     if (this.progress >= 1) {
       this.land();
     } else if (this.progress <= 0) {
@@ -213,42 +231,38 @@ export class Fishing {
     }
   }
 
-  private drawReel(inZone: boolean): void {
-    // Local meter coordinates. Place the entire panel once after drawing.
+  private drawReel(inZone: boolean) {
     const bx = 16;
     const by = 12;
-    if (!this.g) {
-      this.g = this.scene.add
-        .graphics()
-        .setScrollFactor(0)
-        .setDepth(DEPTH.night + 10);
-    }
+
+    this.g ??= this.scene.add
+      .graphics()
+      .setScrollFactor(0)
+      .setDepth(DEPTH.night + 10);
+
     const { g } = this;
     g.clear();
-    // frame
+
     g.fillStyle(0x1a_14_10, 0.85);
     g.fillRoundedRect(bx - 16, by - 12, 56, BAR_H + 24, 8);
-    // track
+
     g.fillStyle(0x0e_18_30, 1);
     g.fillRoundedRect(bx - 2, by, 24, BAR_H, 6);
-    // catch zone
+
     g.fillStyle(inZone ? 0x8e_f0_7a : 0x4f_9d_3f, 0.9);
     g.fillRoundedRect(bx - 1, by + this.zonePos, 22, this.zoneH, 5);
-    // progress bar (left)
+
     g.fillStyle(0x2a_1e_0e, 1);
     g.fillRoundedRect(bx - 14, by, 8, BAR_H, 3);
     g.fillStyle(0xff_d3_4d, 1);
     g.fillRoundedRect(bx - 14, by + BAR_H * (1 - this.progress), 8, BAR_H * this.progress, 3);
-    // fish marker
-    if (!this.fishIcon) {
-      this.fishIcon = this.scene.add
-        .image(0, 0, "obj-fish")
-        .setScrollFactor(0)
-        .setDepth(DEPTH.night + 11)
-        .setScale(1.6);
-    }
 
-    // no button prompts in trailer captures — the meter alone tells the story
+    this.fishIcon ??= this.scene.add
+      .image(0, 0, "obj-fish")
+      .setScrollFactor(0)
+      .setDepth(DEPTH.night + 11)
+      .setScale(1.6);
+
     if (!this.hint && !this.trailerAuto) {
       this.hint = this.scene.add
         .text(0, 0, "HOLD", {
@@ -263,8 +277,7 @@ export class Fishing {
         .setDepth(DEPTH.night + 11)
         .setOrigin(0.5, 0);
     }
-    // Scroll factor zero cancels panning only. Undo zoom around the camera
-    // center too, otherwise the HUD moves offscreen at normal farm zoom.
+
     const { width, height, zoom } = this.scene.cameras.main;
     const { x, y, scale } = reelLayout(width, height, safeAreaInset(), this.trailerAuto);
     const left = (x - width / 2) / zoom + width / 2;
@@ -279,24 +292,28 @@ export class Fishing {
       .setPosition(left + (bx + 12) * unit, top + (by + BAR_H + 16) * unit);
   }
 
-  private land(): void {
+  private land() {
     const fish = this.target;
     this.cleanup();
     this.state = "done";
     this.scene.acting = false;
     this.scene.playerAnim("p-caught");
+
     if (fish) {
       const item: Item = { fish: fish.id, kind: "fish" };
       const leftover = store.inv.add(item, 1);
       this.scene.showDiscovery(
         store.collections.recordCatch(fish.id, this.scene.season(), 1 - leftover),
       );
+
       if (leftover === 0) {
         rewardArc(this.scene, this.bobberPos.x, this.bobberPos.y, this.scene.player, item);
       }
+
       if (this.spot !== "valley") {
         this.scene.trailSeason.fishing(this.scene.day, this.scene.timeMin, this.spot, fish.id);
       }
+
       const xp = 10 + fish.difficulty * 4;
       this.scene.awardXP("fishing", xp);
       floatText(
@@ -315,6 +332,7 @@ export class Fishing {
       });
       Sound.harvest();
     }
+
     this.scene.requestSave();
     this.pending = this.scene.time.delayedCall(650, () => {
       this.pending = null;
@@ -323,7 +341,7 @@ export class Fishing {
     });
   }
 
-  private cancel(msg: string): void {
+  private cancel(msg: string) {
     this.cleanup();
     this.state = "idle";
     this.scene.acting = false;
@@ -331,7 +349,7 @@ export class Fishing {
     this.scene.toast(msg, "#9fd8ff");
   }
 
-  private cleanup(): void {
+  private cleanup() {
     this.bobber?.destroy();
     this.bobber = null;
     this.bang?.destroy();
@@ -345,10 +363,11 @@ export class Fishing {
   }
 
   /** A local co-op pause freezes the catch, never the partner's world clock. */
-  setPaused(paused: boolean): void {
+  setPaused(paused: boolean) {
     if (this.pending) {
       this.pending.paused = paused;
     }
+
     if (this.active) {
       if (paused) {
         this.scene.player.anims.pause();

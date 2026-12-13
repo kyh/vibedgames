@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import island from "../public/assets/map.json" with { type: "json" };
-import { FARM_SEED } from "../src/config";
-import { Inventory } from "../src/systems/inventory";
-import { deliver, litAt, REQUESTS, requestStatus, restoreRequests } from "../src/systems/requests";
-import { pathTo } from "../src/systems/pathfind";
-import { generateFarm } from "../src/world/mapgen";
-import { parseWorldMap } from "../src/world/worldmap";
-import { tileIdx } from "../src/world/world";
+import { FARM_SEED } from "../src/config.ts";
+import { Inventory } from "../src/systems/inventory.ts";
+import {
+  deliver,
+  litAt,
+  REQUESTS,
+  requestStatus,
+  restoreRequests,
+} from "../src/systems/requests.ts";
+import { pathTo } from "../src/systems/pathfind.ts";
+import { generateFarm } from "../src/world/mapgen.ts";
+import { parseWorldMap } from "../src/world/worldmap.ts";
+import { tileIdx } from "../src/world/world.ts";
 
 const start = () => ({
   completed: new Set<string>(),

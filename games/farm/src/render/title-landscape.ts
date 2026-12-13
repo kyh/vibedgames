@@ -1,13 +1,14 @@
-// Art is rasterized once per viewport size. Integer steps keep the distant
-// hills, crop rows and clouds on the same grid as the animated foreground.
 type Brush = CanvasRenderingContext2D;
+
 const noise = (n: number) => {
   const v = Math.sin(n * 71.83) * 2342.61;
+
   return v - Math.floor(v);
 };
 
 const oval = (ctx: Brush, x: number, y: number, rx: number, ry: number, color: string) => {
   ctx.fillStyle = color;
+
   for (let j = -ry; j <= ry; j += 1) {
     const span = Math.round(rx * Math.sqrt(1 - (j / (ry + 0.25)) ** 2));
     ctx.fillRect(Math.round(x) - span, Math.round(y) + j, 2 * span + 1, 1);
@@ -27,6 +28,7 @@ const sky = (ctx: Brush, w: number, h: number) => {
   oval(ctx, x, y, r + 10, r + 10, "#fff6ce38");
   oval(ctx, x, y, r + 5, r + 5, "#fff6ce73");
   oval(ctx, x, y, r, r, "#fffbd2");
+
   for (const [cx, cy, n] of [
     [0.01, 0.19, 16],
     [0.18, 0.29, 8],
@@ -55,18 +57,23 @@ const sky = (ctx: Brush, w: number, h: number) => {
 const ridge = (ctx: Brush, w: number, h: number, band: number, color: string, shade: string) => {
   const peak = (x: number) =>
     Math.round(h * (band + Math.sin(x / 26 + band * 80) * 0.055 + Math.cos(x / 11) * 0.014));
+
   for (let i = 0; i < w; i += 1) {
     const top = peak(i);
     ctx.fillStyle = color;
     ctx.fillRect(i, top, 1, h - top);
+
     if (peak(i - 1) < peak(i)) {
       ctx.fillStyle = shade;
       ctx.fillRect(i, top, 1, Math.round(h * 0.045));
     }
   }
+
   ctx.fillStyle = color;
+
   for (let i = 0; i < w; i += 2) {
     const height = 2 + Math.floor(noise(i * band) * 7);
+
     for (let j = 0; j < height; j += 1) {
       const reach = Math.floor(j / 3);
       ctx.fillRect(i - reach, peak(i) - height + 1 + j, reach * 2 + 1, 1);
@@ -85,7 +92,7 @@ const meadow = (ctx: Brush, w: number, h: number) => {
     ctx.fillStyle = "#81bf50";
     ctx.fillRect(x, edge, 1, h - edge);
   }
-  // The track gets wider towards the camera.
+
   for (let y = Math.floor(h * 0.55); y < h; y += 1) {
     const t = (y / h - 0.55) / 0.45;
     const radius = Math.floor((0.012 + 0.12 * t) * w);
@@ -94,6 +101,7 @@ const meadow = (ctx: Brush, w: number, h: number) => {
     ctx.fillRect(mid - radius - 2, y, radius * 2 + 4, 1);
     ctx.fillStyle = "#e8b779";
     ctx.fillRect(mid - radius, y, radius * 2, 1);
+
     for (let i = 0; i < w / 12; i += 1) {
       const x = Math.floor(noise(y * 47 + i) * w);
       const onTrail = Math.abs(x - mid) < radius;
@@ -102,6 +110,7 @@ const meadow = (ctx: Brush, w: number, h: number) => {
       const dirt = lit ? "#f6cf8c" : "#d79c66";
       ctx.fillStyle = onTrail ? dirt : turf;
       ctx.fillRect(x, y, 2, 1);
+
       if (!onTrail && lit) {
         ctx.fillRect(x - 1, y - 1, 1, 1);
       }

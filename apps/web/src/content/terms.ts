@@ -1,17 +1,6 @@
-import type { Doc } from "@/lib/doc";
-import { p } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
-
-/**
- * The Terms of Use, on General Legal's website terms of use template with its
- * JAMS arbitration option. Sections 1–11 keep the template's numbers so its
- * cross-references hold; what is specific to Vibedgames (your games, the
- * rules for what you deploy, generation credits, the open-source code) sits in
- * Section 2 from 2.7 on, carried over from the terms these replace.
- *
- * Rendered as HTML by `components/legal/legal-page` and served verbatim as
- * markdown, so there is no second copy to keep in step.
- */
+import type { Doc } from "#/lib/doc.ts";
+import { p } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const { email, name: operator } = siteConfig.operator;
 const mail = `[${email}](mailto:${email})`;
@@ -27,7 +16,7 @@ export const termsDoc: Doc = {
   lead: [
     p("**Version 2.0 Last revised:** October 7, 2026"),
     p(
-      `The website located at vibedgames.com, together with the game hosting at \`{slug}.vibedgames.com\`, the multiplayer servers, the API, the \`vg\` command-line tool and the vibedgames agent skills and plugin (collectively, the “**Site**”) is owned and operated by ${operator} (“**Vibedgames**,” “**us**,” “**our**,” or “**we**”). Certain features of the Site may be subject to additional guidelines or rules posted on the Site, which are incorporated by reference into these Terms.`,
+      `The website located at vibedgames.com, together with the game hosting at \`{slug}.vibedgames.com\`, the multiplayer servers, the API, the \`vg\` command-line tool and the Vibedgames agent skills and plugin (collectively, the “**Site**”) is owned and operated by ${operator} (“**Vibedgames**,” “**us**,” “**our**,” or “**we**”). Certain features of the Site may be subject to additional guidelines or rules posted on the Site, which are incorporated by reference into these Terms.`,
     ),
     p(
       "These Terms of Use (“**Terms**”) govern your use of the Site. By accessing or using the Site, or by clicking “I agree” (or a similar button or checkbox) when that option is presented to you, you agree to these Terms on behalf of yourself or the entity you represent, and you confirm that you have the authority to do so. You must be at least 13 years old to use the Site. If you are under 18 (or the age of majority where you live), you may use the Site only with the permission and involvement of a parent or legal guardian, who agrees to these Terms on your behalf. If you do not agree to these Terms, please do not use the Site.",
@@ -44,7 +33,7 @@ export const termsDoc: Doc = {
           `1.1 **Creating an Account.** Some features of the Site may require you to register for an account. When you register, you agree to provide accurate and complete information and to keep that information current. You can delete your account at any time by emailing us at ${mail} from the email address on your account. We may suspend or terminate your account as described in Section 8.`,
         ),
         p(
-          "1.2 **Account Security.** You are responsible for keeping your login credentials confidential and for all activity that occurs under your account. Your login credentials include your password, the login the `vg` CLI saves on your computer and any API keys you create; revoke a key as soon as you think it has leaked. If you believe your account has been accessed without your authorization, please notify us immediately. We are not liable for any losses resulting from your failure to keep your credentials secure.",
+          "1.2 **Account Security.** You are responsible for keeping your login credentials confidential and for all activity that occurs under your account. Your login credentials include the email account that receives your sign-in codes, the login the `vg` CLI saves on your computer and any API keys you create; revoke a key as soon as you think it has leaked. If you believe your account has been accessed without your authorization, please notify us immediately. We are not liable for any losses resulting from your failure to keep your credentials secure.",
         ),
       ],
       heading: "1. Accounts",
@@ -79,7 +68,7 @@ export const termsDoc: Doc = {
           "2.9 **Permitted Uses.** As an exception to Section 2.2, you may crawl and index the pages of vibedgames.com, and use them as input to, and for training, artificial intelligence models, to the extent our robots.txt file allows.",
         ),
         p(
-          `2.10 **Open-Source Software.** The vibedgames source code, including the \`vg\` CLI, the npm packages and the agent skills, is published under the MIT License at [github.com/kyh/vibedgames](${siteConfig.repository}). Source code that we publish under an open-source license, such as the MIT License, is governed by that license, and nothing in these Terms limits your rights under it. These Terms govern the hosted Site.`,
+          `2.10 **Open-Source Software.** The Vibedgames source code, including the \`vg\` CLI, the npm packages and the agent skills, is published under the MIT License at [github.com/kyh/vibedgames](${siteConfig.repository}). Source code that we publish under an open-source license, such as the MIT License, is governed by that license, and nothing in these Terms limits your rights under it. These Terms govern the hosted Site.`,
         ),
         p(
           "2.11 **Generation Credits.** New accounts start with no generation credits. You can buy credits, which our payment processor, Stripe, charges to your card, and we may also grant credits through codes or promotions. Credits are priced in US dollars, are used up at the cost of each generation, have no cash value, cannot be transferred, and do not expire unless we tell you otherwise. Purchases are final and non-refundable except where the law requires otherwise, or where we choose to refund a purchase you have not used. Generation stops when your balance runs out. Generated assets come from third-party AI models. You are responsible for how you use them, and each model’s own terms may also apply.",

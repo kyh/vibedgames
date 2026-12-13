@@ -1,16 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { createRpcContext } from "@/auth/server";
-import { handleRpcRequest } from "@/lib/orpc-handler";
+import { createRpcContext } from "#/auth/server.ts";
+import { handleRpcRequest } from "#/lib/orpc-handler.ts";
 
-const handler = async (req: Request): Promise<Response> =>
-  handleRpcRequest(req, await createRpcContext(req.headers));
+const handler = async (req: Request) =>
+  await handleRpcRequest(req, await createRpcContext(req.headers));
+
+const postOnly = () => new Response(null, { headers: { allow: "POST" }, status: 405 });
 
 export const Route = createFileRoute("/api/orpc/$")({
   server: {
     handlers: {
-      GET: ({ request }) => handler(request),
-      POST: ({ request }) => handler(request),
+      ANY: postOnly,
+      POST: async ({ request }) => await handler(request),
     },
   },
 });

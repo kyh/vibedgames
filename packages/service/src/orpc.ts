@@ -1,68 +1,16 @@
-/**
- * tl;dr - this is where all the oRPC server stuff is created and plugged in.
- */
-import type { Auth } from "./auth/auth";
+import type { Auth } from "./identity/auth.ts";
 import type { Db } from "@repo/db/drizzle-client";
 import { contract } from "@repo/contract";
 import { implement, ORPCError, os as builder } from "@orpc/server";
+import { getRequiredScope } from "@repo/contract/base";
 
-import { API_KEY_SESSION_PREFIX, resolveApiKeySession } from "./auth/api-key";
+import type { R2Config, UrlSigning } from "./storage/signed-urls.ts";
+import { isDelegated, resolveCaller } from "./identity/caller.ts";
 
-/**
- * Minimal structural view of the R2 binding methods this package (and, through
- * `R2Config`, the web app's R2 proxy routes) uses. Declared here rather than
- * imported from `@cloudflare/workers-types` so the context names only what the
- * code calls: any object with these methods stands in for the binding, and
- * nothing that reads `ORPCContext` needs the Workers globals.
- */
-export interface R2BucketLike {
-  get: (key: string) => Promise<{
-    size: number;
-    httpMetadata?: { contentType?: string };
-    arrayBuffer: () => Promise<ArrayBuffer>;
-  } | null>;
-  head: (key: string) => Promise<{
-    size: number;
-    httpMetadata?: { contentType?: string };
-  } | null>;
-  list: (options: { prefix?: string; cursor?: string; limit?: number }) => Promise<{
-    objects: { key: string }[];
-    truncated: boolean;
-    cursor?: string;
-  }>;
-  delete: (key: string) => Promise<void>;
-  // The real binding resolves with the written object's metadata; this
-  // package only ever awaits the write, so just the key is modeled.
-  put: (
-    key: string,
-    value: ArrayBuffer | ArrayBufferView | ReadableStream | string,
-    options?: { httpMetadata?: { contentType?: string } },
-  ) => Promise<{ key: string } | null>;
-}
+export type { R2BucketLike, R2Config, UrlSigning } from "./storage/signed-urls.ts";
 
 /**
- * R2 credentials needed for minting S3 presigned URLs. The R2 *binding* can
- * read/write objects but cannot mint presigns; that requires an S3 API key.
- *
- * When `proxyUploadBaseUrl` is set (typically only in local dev), `presignPut`
- * returns an HMAC-signed URL that points back at the worker's own
- * `/api/r2-upload` endpoint instead of direct-to-R2. The worker then writes
- * via the `bucket` binding, so uploads land in whatever bucket the binding
- * resolves to (Miniflare-simulated locally, real R2 in prod). Keeps dev fully
- * isolated from prod R2.
- */
-export interface R2Config {
-  bucket: R2BucketLike;
-  bucketName: string;
-  accountId: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  proxyUploadBaseUrl?: string;
-  proxyUploadSecret?: string;
-}
-
-/**
- * Server-held config for the fal proxy that backs `generate.forward`. fal
+ * Server-held config for the fal proxy that backs the generate procedures. fal
  * is the single gateway we route through; per-target base URLs let
  * deployments point each fal target at a Cloudflare AI Gateway prefix
  * for caching, rate limits, fallbacks, and observability.
@@ -99,6 +47,11 @@ export interface BillingConfig {
   stripeApiBaseUrl?: string;
 }
 
+/** What the asset recipe procedures need of the media Worker: its fetch. */
+export interface MediaJobs {
+  fetch: (request: Request) => Promise<Response>;
+}
+
 /**
  * Per-request context.
  *
@@ -112,18 +65,24 @@ export interface CreateORPCContextOptions {
   auth: Auth;
   productionURL?: string;
   r2?: R2Config;
+  signing?: UrlSigning;
   media?: MediaProviderConfig;
   decision?: DecisionProviderConfig;
   billing?: BillingConfig;
+  /** The media Worker's service binding that runs hosted recipe jobs; unset where there is none (Previews). */
+  mediaJobs?: MediaJobs;
+  /** Whether this deployment delivers email, so an unconfirmed address can be asked to confirm with a code. */
+  sendsEmail?: boolean;
+  /**
+   * The protected resource this request is for (`oauth-resources.ts`): an
+   * OAuth access token is accepted only when it was issued for it. Unset, no
+   * OAuth token is accepted at all.
+   */
+  oauthResource?: string;
 }
 
 export const createORPCContext = async (opts: CreateORPCContextOptions) => {
-  // Try a normal better-auth session first (cookie or session bearer token).
-  // Fall back to a long-lived API key (`vg_…`) so CLI/HTTP clients can
-  // authenticate in CI; both resolve to the same `Session` shape.
-  const session =
-    (await opts.auth.api.getSession({ headers: opts.headers })) ??
-    (await resolveApiKeySession(opts.auth, opts.db, opts.headers));
+  const { oauthScopes, session } = await resolveCaller(opts);
 
   return {
     auth: opts.auth,
@@ -132,9 +91,13 @@ export const createORPCContext = async (opts: CreateORPCContextOptions) => {
     decision: opts.decision,
     headers: opts.headers,
     media: opts.media,
+    mediaJobs: opts.mediaJobs,
+    oauthScopes,
     productionURL: opts.productionURL,
     r2: opts.r2,
+    sendsEmail: opts.sendsEmail ?? false,
     session,
+    signing: opts.signing,
   };
 };
 
@@ -150,12 +113,27 @@ export const os = implement(contract).$context<ORPCContext>();
 
 const base = builder.$context<ORPCContext>();
 
-/** Pairs with `protectedBase`. Apply as `os.<feature>.use(requireSession)`. */
-export const requireSession = base.middleware(({ context, next }) => {
+/**
+ * Pairs with `protectedBase`. Apply as `os.<feature>.use(requireSession)`.
+ * An OAuth access token must also carry the scope the procedure declares
+ * (`requiresScope`); one without it gets FORBIDDEN with `insufficient_scope`,
+ * and the scope it lacks in `data`, so the app can ask the person for it.
+ */
+export const requireSession = base.middleware(async ({ context, next, procedure }) => {
   if (!context.session?.user) {
     throw new ORPCError("UNAUTHORIZED");
   }
-  return next({
+
+  const required = getRequiredScope(procedure);
+
+  if (context.oauthScopes && required && !context.oauthScopes.includes(required)) {
+    throw new ORPCError("FORBIDDEN", {
+      data: { error: "insufficient_scope", scope: required },
+      message: `insufficient_scope: this app was not granted "${required}". Reconnect it to grant it.`,
+    });
+  }
+
+  return await next({
     context: {
       session: { ...context.session, user: context.session.user },
     },
@@ -168,19 +146,20 @@ const sessionBase = builder.$context<SessionContext>();
 
 /**
  * Pairs with `sessionOnlyBase`; apply after `requireSession`. Rejects callers
- * authenticated with an API key — for surfaces an automation/CI credential must
- * not reach (managing API keys, admin actions). Keeps API keys scoped to their
- * intended use (deploy/generate) so a leaked key can't escalate. API-key
- * sessions are synthesized with a namespaced `apikey:` token (see
- * `resolveApiKeySession`); real better-auth tokens never collide with it.
+ * authenticated with an API key or an OAuth access token — for surfaces a
+ * delegated credential must not reach (managing API keys, admin actions).
+ * Keeps both scoped to their intended use (deploy/generate) so a leaked key
+ * or a connected app can't escalate (see `isDelegated`).
  */
-export const rejectApiKey = sessionBase.middleware(({ context, next }) => {
-  if (context.session.session.token.startsWith(API_KEY_SESSION_PREFIX)) {
+export const rejectApiKey = sessionBase.middleware(async ({ context, next }) => {
+  if (isDelegated(context.session)) {
     throw new ORPCError("FORBIDDEN", {
-      message: "This action requires an interactive login, not an API key. Use the web app.",
+      message:
+        "This action requires an interactive login, not an API key or a connected app. Use the web app.",
     });
   }
-  return next();
+
+  return await next();
 });
 
 /**
@@ -188,9 +167,10 @@ export const rejectApiKey = sessionBase.middleware(({ context, next }) => {
  * `rejectApiKey` so an admin's API key (which would otherwise pass the role
  * check) can't reach them.
  */
-export const requireAdmin = sessionBase.middleware(({ context, next }) => {
+export const requireAdmin = sessionBase.middleware(async ({ context, next }) => {
   if (context.session.user.role !== "admin") {
     throw new ORPCError("FORBIDDEN");
   }
-  return next();
+
+  return await next();
 });

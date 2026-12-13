@@ -1,6 +1,6 @@
-import { baseWeaponForLevel } from "../shared/constants";
-import type { BoosterKind, Weapon } from "../shared/constants";
-import { WeaponMastery } from "../shared/weapon-mastery";
+import { baseWeaponForLevel } from "../shared/constants.ts";
+import type { BoosterKind, Weapon } from "../shared/constants.ts";
+import { WeaponMastery } from "../shared/weapon-mastery.ts";
 
 /** My ship: pose, life cycle and loadout. One mutable record the scene owns
  *  and hands to every collaborator that flies, arms or draws the local pilot;
@@ -35,7 +35,7 @@ export interface Pilot {
   mastery: WeaponMastery;
 }
 
-export const newPilot = (): Pilot => ({
+export const newPilot: () => Pilot = () => ({
   alive: true,
   boosts: new Map(),
   invulnUntil: 0,
@@ -52,9 +52,6 @@ export const newPilot = (): Pilot => ({
   spawned: false,
   specialBase: null,
   thrust: 0,
-  // Boot at the real L1 base loadout so the HUD never shows a name the level
-  // system would immediately rewrite (WEAPON_DEFAULT is the template,
-  // baseWeaponForLevel is the loadout).
   weapon: baseWeaponForLevel(1),
   weaponUntil: 0,
 });

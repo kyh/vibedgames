@@ -1,13 +1,13 @@
-import { TILE } from "../config";
-import { DAYS_PER_SEASON, seasonOfDay } from "../data/calendar";
-import type { Season } from "../data/calendar";
-import { NPCS } from "../data/npcs";
-import type { NpcId } from "../data/npcs";
-import type { SpawnResolver } from "./footing";
-import { REQUESTS } from "./requests";
-import type { Request } from "./requests";
-import { tileIdx } from "../world/world";
-import type { World } from "../world/world";
+import { TILE } from "../config.ts";
+import { DAYS_PER_SEASON, seasonOfDay } from "../data/calendar.ts";
+import type { Season } from "../data/calendar.ts";
+import { NPCS } from "../data/npcs.ts";
+import type { NpcId } from "../data/npcs.ts";
+import type { SpawnResolver } from "./footing.ts";
+import { REQUESTS } from "./requests.ts";
+import type { Request } from "./requests.ts";
+import { tileIdx } from "../world/world.ts";
+import type { World } from "../world/world.ts";
 
 interface Story {
   title: string;
@@ -20,16 +20,14 @@ interface Outing {
   stories: Record<Season, Story>;
 }
 
-// The first day of each week is for home. Each of the next three shifts
-// repeats twice, rotating weekdays each week. A new season restarts the rota.
-const scheduled = (outing: Outing, day: number): boolean => {
+const scheduled = (outing: Outing, day: number) => {
   const date = (day - 1) % DAYS_PER_SEASON;
   const weekday = date % 7;
   const week = Math.floor(date / 7);
+
   return weekday !== 0 && (weekday + 1 + week) % 3 === outing.phase;
 };
 
-// Offsets keep the landing, lantern and fishing casts clear.
 const outings = new Map<string, Outing>(
   Object.entries({
     cape: {
@@ -263,19 +261,24 @@ const outings = new Map<string, Outing>(
   } satisfies Record<string, Outing>),
 );
 
-export const visitHint = (request: Request, day: number, present: boolean): string => {
+export const visitHint = (request: Request, day: number, present: boolean) => {
   const outing = outings.get(request.id);
+
   if (!outing) {
     return "";
   }
+
   let date = day;
+
   if (!present) {
     do {
       date += 1;
     } while (!scheduled(outing, date));
   }
+
   const when = present ? "today" : `on day ${date}`;
   const story = outing.stories[seasonOfDay(date)];
+
   return `${NPCS[request.author].name} visits ${request.place.name} ${when} · ${story.title}`;
 };
 
@@ -288,30 +291,37 @@ export const dailyPost = (
 ) => {
   for (const request of REQUESTS) {
     const outing = outings.get(request.id);
+
     if (request.author !== id || !completed.has(request.id) || !outing || !scheduled(outing, day)) {
       continue;
     }
+
     const { x, y } = request.place;
     const [dx, dy] = outing.offset;
-    // A farmer may have planted at yesterday's meeting spot. Look on the
-    // same side of the trail first, then on the opposite side.
+
     for (const [a, b] of [
       [dx, dy],
       [dx, -dy],
       [dx, 0],
       [-dx, dy],
       [-dx, 0],
-      // The verge can be completely cultivated at the mill. Its north
-      // lane remains open even when both growing beds are full.
+
       [0, -3],
     ] as const) {
       const tx = x + a;
       const ty = y + b;
-      if (world.tilled[tileIdx(tx, ty)] || world.objectAt(tx, ty) || world.isSolidTile(tx, ty)) {
+
+      if (
+        Boolean(world.tilled[tileIdx(tx, ty)]) ||
+        world.objectAt(tx, ty) ||
+        world.isSolidTile(tx, ty)
+      ) {
         continue;
       }
+
       const point = { x: (tx + 0.5) * TILE, y: ty * TILE + 10 };
       const safe = resolve(point);
+
       if (safe.x === point.x && safe.y === point.y) {
         return {
           home: safe,
@@ -320,6 +330,8 @@ export const dailyPost = (
       }
     }
   }
+
   const { tx, ty } = NPCS[id].homeTile;
+
   return { home: resolve({ x: tx * TILE + 8, y: ty * TILE + 12 }), visit: null };
 };

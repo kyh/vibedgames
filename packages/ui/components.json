@@ -11,11 +11,11 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@repo/ui/components",
-    "utils": "@repo/ui/lib/utils",
-    "hooks": "@repo/ui/hooks",
-    "lib": "@repo/ui/lib",
-    "ui": "@repo/ui/components"
+    "components": "#/components",
+    "utils": "#/lib/utils",
+    "hooks": "#/hooks",
+    "lib": "#/lib",
+    "ui": "#/components"
   },
   "rtl": false,
   "menuColor": "default",

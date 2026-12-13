@@ -26,7 +26,7 @@ Each agent operates in the shape of Vercel's [Eve](https://vercel.com/blog/intro
 - **Sandboxed workspace.** The agent works only inside its game workspace, and
   runs each subagent's tools there.
 
-The agent does not reimplement any game knowledge. It drives the **vibedgames
+The agent does not reimplement any game knowledge. It drives the **Vibedgames
 skills** and the **`vg` CLI** through its subagents.
 
 You run it with **pnpm scripts** from `apps/factory/` (or with `-F @repo/factory`
@@ -38,14 +38,14 @@ pnpm start --dir ~/games/my-proto    # adopt & evolve whatever project lives in 
 pnpm start   neon-slasher --idea "a top-down neon slasher where every hit shakes the screen"
 # …builds, generates art, iterates forever — but does NOT publish until you approve…
 pnpm status  neon-slasher    # peek at progress
-pnpm approve neon-slasher    # publish the current build to neon-slasher.vibedgames.com
+pnpm approve-game neon-slasher    # publish the current build to neon-slasher.vibedgames.com
 pnpm stop    neon-slasher    # graceful stop (or just Ctrl-C / the S key)
 ```
 
 ### Interactive dashboard (TUI)
 
 In a terminal, `pnpm start` opens the interactive dashboard
-([Ink](https://github.com/vadimdemedes/ink)). Run it **with no arguments**
+([tui](https://github.com/vercel-labs/tui)). Run it **with no arguments**
 and it lands on the **setup screen**:
 
 - **FOLDER** — optional: where the game lives. Point it at a directory that
@@ -77,7 +77,7 @@ runtime without stopping it:
 - **`p`** — pause after the current step / resume
 - **`s`** — stop after the current step · **`⇧S`** — stop at the next release
   point (a ship, or a ship-ready build)
-- **`a`** — approve one deployment (same as `pnpm approve <slug>`)
+- **`a`** — approve one deployment (same as `pnpm approve-game <slug>`)
 - **`enter`** — resume a stopped agent from its saved phase
 - **`↑↓` / `PgUp`** — scroll the activity feed
 - **`q` / Ctrl-C** — stop, then exit; press again while stopping to force quit
@@ -130,7 +130,7 @@ identifiable up front: a slug, `--dir`, or `--idea`).
 
 By default **nothing goes live without you.** The agent builds, playtests, and
 keeps improving the game locally; when it reaches a release point it does **not**
-publish — it just records that a build is ready. Run `pnpm approve <slug>`
+publish — it just records that a build is ready. Run `pnpm approve-game <slug>`
 and the agent ships the **current** build (after the in-flight step finishes,
 so what goes live is the build you approved, not a newer one). Approval grants
 **one** deployment; the next release needs fresh approval. Pass `--auto-deploy`
@@ -147,7 +147,7 @@ The game's project directory defaults to `apps/factory/.workspaces/<slug>/`
 (gitignored). Pass `--dir <path>` to put it anywhere you like — e.g.
 `pnpm start my-game --idea "…" --dir ~/games/my-game`. If you point it
 **outside this repo**, run `vg init` there first so Claude Code can resolve the
-vibedgames skills. (`stop`, `status`, and `approve` take the same `--dir`.)
+Vibedgames skills. (`stop`, `status`, and `approve-game` take the same `--dir`.)
 
 If `--dir` points at a directory that **already contains a project**, the agent
 **builds upon it** instead of scaffolding fresh: it reads the existing source,
@@ -238,7 +238,7 @@ survives restarts and individual context windows):
 - `journal.md` — append-only history every subagent writes to
 - `trace.jsonl` — one span per turn (role, phase, cost, duration, outcome) — the agent's observability trail
 - `STOP` — sentinel; `pnpm stop` writes it, the loop halts after the current step
-- `APPROVE` — one-shot deploy approval; `pnpm approve` writes it, the next ship consumes it
+- `APPROVE` — one-shot deploy approval; `pnpm approve-game` writes it, the next ship consumes it
 
 The game itself is scaffolded directly into the game directory (default
 `apps/factory/.workspaces/<slug>/`, gitignored; override with `--dir`).
@@ -256,7 +256,7 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
 
 ## Prerequisites
 
-1. **Node ≥ 22** — the scripts run the TypeScript/TSX sources with `tsx`.
+1. **Node ≥ 24** — the scripts run the TypeScript sources directly. (An installed factory runs its native build, so it needs no particular Node.)
 2. **A coding-agent CLI** logged in on your machine. The default runner is
    **Claude Code** (`claude` on `PATH`, or `CLAUDE_BIN`; shells out to
    `claude -p` per phase). Pass `--runner codex` to drive the **Codex CLI**
@@ -272,7 +272,7 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
 
 ## Running installed (outside this repo)
 
-The factory detects whether it's running inside the vibedgames monorepo:
+The factory detects whether it's running inside the Vibedgames monorepo:
 
 - **In the repo (dev mode):** games default to `apps/factory/.workspaces/<slug>`
   (gitignored) and subagents resolve the dogfooded skills from
@@ -282,28 +282,59 @@ The factory detects whether it's running inside the vibedgames monorepo:
   `start`/`stop`/`status`/`approve` always agree. On first start the factory
   runs **`vg init`** in the game workspace (bootstrapped via
   `npx -y vibedgames init` when `vg` isn't installed yet), which installs the
-  vibedgames skills into the workspace **and** the `vg` CLI globally — the two
+  Vibedgames skills into the workspace **and** the `vg` CLI globally — the two
   things every subagent drives.
 
 ### Building the publishable CLI
 
-`pnpm build:npm` stages the publish-ready `@vibedgames/factory` package in
-`dist/npm/factory/`: one esbuild bundle of the sources (`bin/vg-factory.js`)
-plus the agent markdown it reads at startup. It is plain JavaScript, so one
-package runs on every platform with Node ≥ 22; its dependencies (Ink, React,
-citty, consola) install with it.
+The factory publishes as six npm packages: one native executable per platform,
+and `@vibedgames/factory`, which depends on all of them as optional
+dependencies, so npm installs only the one for the machine it runs on.
+
+- `pnpm build:native [platform…]` compiles `src/index.ts` with
+  [scriptc](https://scriptc.dev) into `dist/native/factory-<platform>/`, a
+  ready-to-publish `@vibedgames/factory-<platform>` package holding
+  `bin/vg-factory` and the agent markdown beside it. The platforms are
+  `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` (static musl, so any
+  distro) and `win32-x64` (`scripts/platforms.ts`). scriptc links every target
+  from one machine with [zig](https://ziglang.org) 0.16, so it needs zig on PATH;
+  `--host` builds the current machine's own with its own linker instead. The
+  compiler and its runtime packs install once into `.cache/`, outside the
+  workspace's dependencies.
+- `pnpm build:npm` stages `@vibedgames/factory` in `dist/npm/factory/`: its
+  bin, `bin/vg-factory.js`, runs this platform's native build, and falls back
+  to the JavaScript build beside it (`bin/vg-factory-node.js`, Node ≥ 24) where
+  none is installed.
+
+A native build needs no Node, so the factory runs on whatever Node `vg` runs
+on, starts in milliseconds and uses a few MB. What scriptc cannot compile is
+kept out of the source: no default imports (`src/node-path.ts` holds the one
+for `node:path`), no `Intl` (only two of the five targets carry ICU), and no
+dependency that runs in a Node island (citty and consola did, so `src/cli.ts`
+and `src/log.ts` replace them).
 
 The factory ships as an **optional plugin of the vg CLI**: `vg factory …`
 installs `@vibedgames/factory` globally on first use, then runs its bin with
 Node, args passed through — vg itself carries none of the factory.
 (`VG_FACTORY_BIN`, the path to a `vg-factory.js`, overrides resolution for
-development.) Still to do before a real publish: bump the version and wire the
-package into the release flow.
+development.)
+
+### Publishing
+
+Every package builds on the publisher's machine; `.github/workflows/factory-native.yml`
+cross-compiles every platform the same way on a pull request that touches the
+factory, so a release meets no surprise. To publish a version:
+
+1. Bump `version` in `package.json` (the platform packages take it at build).
+2. `pnpm build:native` (needs `zig version` to answer: zig 0.16, the one scriptc 0.5's runtime packs are built with (its clang 21): 0.15 fails the musl link and 0.14 the Windows one).
+3. `npm publish` each `dist/native/factory-*/`: the platform packages go first,
+   since `@vibedgames/factory` names them.
+4. `pnpm build:npm && npm publish dist/npm/factory`.
 
 ## Run
 
-There's no build step — the scripts run the TypeScript/TSX sources directly
-with `tsx`. From `apps/factory/`:
+Each script runs the TypeScript sources on plain `node` (Node ≥ 24), with no
+build step. From `apps/factory/`:
 
 ```bash
 pnpm start <slug> --idea "<one-line idea>"
@@ -315,10 +346,10 @@ From the repo root, target the package with `-F`:
 pnpm -F @repo/factory start <slug> --idea "<one-line idea>"
 ```
 
-The `start`, `stop`, `status`, and `approve` scripts each run `tsx
-src/index.ts <cmd>`; everything after the script name (the slug and any flags)
-is passed straight through. `pnpm typecheck` runs `tsc --noEmit` (the only
-TypeScript step — nothing is emitted).
+The `start`, `stop`, `status`, and `approve-game` scripts each run
+`node src/index.ts <cmd>` (`approve-game` runs `approve`: pnpm 12's builtin
+`pnpm approve` would shadow a script named `approve`); everything after the
+script name (the slug and any flags) is passed straight through. `pnpm typecheck` runs `tsc --noEmit`.
 
 ### `start` options
 
@@ -336,7 +367,7 @@ TypeScript step — nothing is emitted).
 | `--idle-timeout`    | `45`                              | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                   |
 | `--session-timeout` | `120`                             | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                        |
 | `--interval`        | `0`                               | ms to pause between subagent runs.                                                                                                                         |
-| `--auto-deploy`     | off                               | Deploy automatically. Default OFF — deploys wait for `pnpm approve <slug>`.                                                                                |
+| `--auto-deploy`     | off                               | Deploy automatically. Default OFF — deploys wait for `pnpm approve-game <slug>`.                                                                           |
 | `--skip-ship`       | off                               | Never prepare a release at all (use while testing).                                                                                                        |
 | `--dir`             | `apps/factory/.workspaces/<slug>` | Where the game lives — its project directory.                                                                                                              |
 | `--guarded`         | off                               | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                       |
@@ -347,7 +378,7 @@ Re-running `pnpm start <slug>` **resumes** from the saved phase.
 ### Other commands
 
 ```bash
-pnpm approve <slug>   # grant one deployment of the current build
+pnpm approve-game <slug>   # grant one deployment of the current build
 pnpm status  <slug>   # show phase / shipped / live URL / pending approval (--json for machine output)
 pnpm stop    <slug>   # graceful stop after the current step
 ```
@@ -360,7 +391,7 @@ block waiting for approvals and is no longer autonomous). That means subagents
 run shell/file tools and **`vg generate` (costs money)** without asking.
 
 - **Deploys are gated by default** — nothing publishes to production until you
-  run `pnpm approve <slug>`. Only `--auto-deploy` lets the loop publish on
+  run `pnpm approve-game <slug>`. Only `--auto-deploy` lets the loop publish on
   its own (it writes to production R2 and serves a live game).
 - Use `--max-cycles` while you're trying it out; `--skip-ship` if you never want
   it to even prepare a release.

@@ -1,58 +1,101 @@
-import { exec } from "node:child_process";
+import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { createPublicClient } from "../lib/api.js";
-import { getBaseUrl, saveConfig } from "../lib/config.js";
+import { getBaseUrl, saveConfig } from "../lib/config.ts";
+import { OAuthError, pollDeviceToken, requestDeviceCode } from "../lib/oauth.ts";
 
-const POLL_INTERVAL_MS = 2000;
-// 5 min at 2s intervals
-const MAX_POLLS = 150;
+const SLOW_DOWN_STEP_MS = 5000;
 
-const openBrowser = (url: string): void => {
-  const openers: Partial<Record<NodeJS.Platform, string>> = { darwin: "open", win32: "start" };
-  const cmd = openers[process.platform] ?? "xdg-open";
-  exec(`${cmd} "${url}"`);
+const openBrowser = (url: string, baseUrl: string) => {
+  let target: URL;
+
+  try {
+    target = new URL(url);
+  } catch {
+    return;
+  }
+
+  if (target.origin !== new URL(baseUrl).origin) {
+    return;
+  }
+
+  const openers: Partial<Record<NodeJS.Platform, [string, string[]]>> = {
+    darwin: ["open", [target.href]],
+    win32: ["rundll32", ["url.dll,FileProtocolHandler", target.href]],
+  };
+
+  const [cmd, args] = openers[process.platform] ?? ["xdg-open", [target.href]];
+  const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
+  child.on("error", () => {
+    consola.debug("could not open a browser");
+  });
+  child.unref();
+};
+
+const fail = (message: string): never => {
+  consola.error(message);
+  process.exit(1);
 };
 
 export const loginCommand = defineCommand({
   meta: {
-    description: "Authenticate with vibedgames",
+    description:
+      "Sign in to Vibedgames in a browser. Agents without one set VG_TOKEN to an API key instead.",
     name: "login",
   },
   run: async () => {
     const baseUrl = getBaseUrl();
-    const client = createPublicClient(baseUrl);
+    const device = await requestDeviceCode(baseUrl);
 
-    const { code } = await client.auth.cliInit();
+    consola.box(`Code: ${device.userCode}`);
+    consola.info(
+      `Opening ${device.verificationUriComplete}: approve there if it shows this same code.`,
+    );
+    openBrowser(device.verificationUriComplete, baseUrl);
 
-    consola.box(`Code: ${code}`);
-    consola.info("Opening browser to complete authentication...");
+    consola.start("Waiting for approval...");
 
-    const authUrl = `${baseUrl}/auth/cli?code=${code}`;
-    openBrowser(authUrl);
+    const deadline = Date.now() + device.expiresIn * 1000;
 
-    consola.start("Waiting for confirmation...");
+    const poll: (intervalMs: number) => Promise<boolean> = async (intervalMs) => {
+      if (Date.now() >= deadline) {
+        return false;
+      }
 
-    for (let i = 0; i < MAX_POLLS; i += 1) {
-      await sleep(POLL_INTERVAL_MS);
+      await sleep(intervalMs);
 
-      const result = await client.auth.cliPoll({ code });
-
-      if (result.status === "confirmed") {
-        saveConfig({ baseUrl, token: result.token });
+      try {
+        saveConfig(await pollDeviceToken(baseUrl, device.deviceCode));
         consola.success("Logged in successfully");
-        return;
-      }
 
-      if (result.status === "expired") {
-        consola.error("Code expired. Run `vg login` to try again.");
-        process.exit(1);
+        return true;
+      } catch (error) {
+        if (!(error instanceof OAuthError)) {
+          throw error;
+        }
+
+        if (error.code === "slow_down") {
+          return await poll(intervalMs + SLOW_DOWN_STEP_MS);
+        }
+
+        if (error.code === "access_denied") {
+          fail("Login was denied in the browser.");
+        } else if (error.code === "expired_token") {
+          fail("Code expired. Run `vg login` to try again.");
+        } else if (error.code !== "authorization_pending") {
+          throw error;
+        }
+
+        return await poll(intervalMs);
       }
+    };
+
+    if (await poll(device.interval * 1000)) {
+      return;
     }
 
-    consola.error("Timed out waiting for confirmation.");
-    process.exit(1);
+    fail("Timed out waiting for approval. Run `vg login` to try again.");
   },
 });

@@ -1,10 +1,11 @@
 import { useRouterState } from "@tanstack/react-router";
+import { z } from "zod";
+
+const gameParam = z.looseObject({ game: z.string().optional() });
 
 export const usePathname = () => useRouterState({ select: (s) => s.location.pathname });
 
 export const useGameParam = () =>
   useRouterState({
-    // SAFETY: the root route has no validateSearch, so search is untyped; the
-    // only read is the optional `game` key, consumed defensively as a string.
-    select: (s) => (s.location.search as { game?: string }).game,
+    select: (s) => gameParam.safeParse(s.location.search).data?.game,
   });

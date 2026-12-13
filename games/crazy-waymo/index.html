@@ -663,6 +663,10 @@
           rgba(16, 9, 5, 0.78) 82%
         );
       }
+      #banner:not(.show) .cw-sound {
+        visibility: hidden;
+        pointer-events: none;
+      }
       #banner.show {
         opacity: 1;
       }
@@ -994,13 +998,6 @@
       body.chatting #touch.on.play {
         display: none;
       }
-      /* The shared @repo/embed pause button owns the top-right corner on a
-         touch device; the cards that live there start below it. */
-      @media (pointer: coarse) {
-        #fare-card {
-          top: calc(98px + env(safe-area-inset-top));
-        }
-      }
       @media (pointer: coarse) and (max-width: 520px) {
         #area {
           max-width: calc(100vw - 232px);
@@ -1105,12 +1102,6 @@
       @keyframes netwait {
         to {
           opacity: 0.3;
-        }
-      }
-      /* Below the shared pause button; must follow the base rule to win. */
-      @media (pointer: coarse) {
-        #netinfo {
-          top: calc(76px + env(safe-area-inset-top));
         }
       }
     </style>

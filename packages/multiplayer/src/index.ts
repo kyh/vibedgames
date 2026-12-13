@@ -1,25 +1,40 @@
-export { MultiplayerClient } from "./client.js";
-export type { MultiplayerClientOptions, MultiplayerSnapshot, TickClock } from "./client.js";
-export { ServerClock } from "./server-clock.js";
+export { MultiplayerClient } from "./client.ts";
 
-export { FixedRate } from "./fixed-rate.js";
-export { Interpolator, lerp, lerpAngle } from "./interpolation.js";
-export type { InterpolatorOptions } from "./interpolation.js";
-export { RemoteClock } from "./remote-clock.js";
-export type { RemoteClockOptions, SenderClock } from "./remote-clock.js";
-export { netStats } from "./net-stats.js";
-export type { NetClientInfo, NetProbe, NetStats } from "./net-stats.js";
-export { Reconciler } from "./prediction.js";
-export type { Correction, ReconcilerOptions } from "./prediction.js";
-export { applyPatch, diffState, readPatch } from "./patch.js";
-export type { PatchOp, PatchSegment } from "./patch.js";
-export { isLobbyName, listRooms, quickMatch } from "./lobby.js";
-export type { LobbyOptions } from "./lobby.js";
+export type { MultiplayerClientOptions, MultiplayerSnapshot, TickClock } from "./client.ts";
+
+export { ServerClock } from "./server-clock.ts";
+
+export { FixedRate } from "./fixed-rate.ts";
+
+export { Interpolator, lerp, lerpAngle } from "./interpolation.ts";
+
+export type { InterpolatorOptions } from "./interpolation.ts";
+
+export { RemoteClock } from "./remote-clock.ts";
+
+export type { RemoteClockOptions, SenderClock } from "./remote-clock.ts";
+
+export { netStats } from "./net-stats.ts";
+
+export type { NetClientInfo, NetProbe, NetStats } from "./net-stats.ts";
+
+export { Reconciler } from "./prediction.ts";
+
+export type { Correction, ReconcilerOptions } from "./prediction.ts";
+
+export { applyPatch, diffState, readPatch } from "./patch.ts";
+
+export type { PatchOp, PatchSegment } from "./types.ts";
+
+export { isLobbyName, listRooms, quickMatch } from "./lobby.ts";
+
+export type { LobbyOptions } from "./lobby.ts";
 
 export type {
   ClaimInfo,
   ClaimMap,
   ClientMessage,
+  FrameClock,
   InterestRule,
   JsonRecord,
   JsonValue,
@@ -35,7 +50,8 @@ export type {
   ServerMessage,
   TickInfo,
   TickSync,
-} from "./types.js";
+} from "./types.ts";
+
 export {
   EVICTION_TIMEOUT_MS,
   HEARTBEAT_INTERVAL_MS,
@@ -58,7 +74,7 @@ export {
   ROOM_CAP_QUERY_PARAM,
   ROOM_RULES_QUERY_PARAM,
   TIME_PROBE_INTERVAL_MS,
-} from "./types.js";
+} from "./types.ts";
 
 export type {
   MultiplayerSchemas,
@@ -66,5 +82,11 @@ export type {
   StandardSchemaV1,
   StandardSchemaIssue,
   StandardSchemaResult,
-} from "./validation.js";
-export { findStructuralIssue, MAX_MESSAGE_BYTES, MAX_STATE_DEPTH } from "./validation.js";
+} from "./validation.ts";
+
+export {
+  findStructuralIssue,
+  MAX_MESSAGE_BYTES,
+  MAX_STATE_DEPTH,
+  parseJson,
+} from "./validation.ts";

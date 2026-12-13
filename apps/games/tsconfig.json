@@ -3,10 +3,10 @@
   "compilerOptions": {
     // the runtime types come with the generated Env
     "types": [],
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "include": [".", ".cloudflare/types/index.d.ts"],
-  // tests/ is plain JS and imports the bundled worker out of the build output, which drags it
-  // back into the program.
-  "exclude": ["node_modules", "dist", "tests"]
+  // test/ runs under Node, a project of its own (test/tsconfig.json)
+  "exclude": ["node_modules", "dist", "test"]
 }

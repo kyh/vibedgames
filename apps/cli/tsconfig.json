@@ -1,8 +1,8 @@
 {
-  "extends": "@kyh/tsconfig/base.json",
+  "extends": "@kyh/tsconfig/node.json",
   "compilerOptions": {
-    "lib": ["ES2023"],
-    "types": ["node"]
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "emscripten"]
   },
-  "include": ["src"]
+  "include": ["src", "test", "scripts"]
 }

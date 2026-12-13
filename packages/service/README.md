@@ -9,16 +9,16 @@ The server half of the oRPC API: implements [`@repo/contract`](../contract) — 
 ## Stack
 
 - [oRPC](https://orpc.unnoq.com) with [Zod](https://zod.dev)
-- [better-auth](https://better-auth.com) — config lives in `src/auth/auth.ts`
+- [better-auth](https://better-auth.com) — config lives in `src/identity/auth.ts`
 - `@repo/db` for data access (Drizzle + D1)
-- `aws4fetch` for presigning R2 upload URLs (`src/deploy/r2-presign.ts`)
+- HMAC-signed `/api/upload` / `/api/download` URLs for R2 bytes (`src/storage/signed-urls.ts`)
 
 ## Credits
 
 Generation is metered; deploys and hosting are free. `src/credits/` owns the
 append-only micro-USD ledger — balance is `SUM(delta_micro)`, there is no cached
 balance column, and idempotency lives in deterministic entry ids
-(`signup:{userId}`, `hold:{requestId}`, …). `generate.forward` blocks a non-admin's
+(`signup:{userId}`, `hold:{requestId}`, …). The generate procedures' internal `forward` hop blocks a non-admin's
 submits at balance ≤ 0 or to an endpoint with no published price, debits an estimated
 hold, settles to actual provider cost, and refunds the hold on a failed/cancelled job.
 Pricing that cannot answer never blocks a submit: it goes ahead and settles at its hold
@@ -27,5 +27,5 @@ Pricing that cannot answer never blocks a submit: it goes ahead and settles at i
 ## Notes
 
 - Runs inside the web app's Cloudflare Worker — context carries D1, R2, and auth bindings.
-- R2 is declared structurally (`R2BucketLike` in `src/orpc.ts`): the context names only the binding methods the code calls, so any object with them stands in for the bucket.
-- Local dev presigns through the Worker's R2 binding instead of S3 when the Host header is `localhost` — so `vg deploy` against `http://localhost:5173` never touches production R2. `127.0.0.1` misses that check.
+- R2 is declared structurally (`R2BucketLike` in `src/storage/signed-urls.ts`): the context names only the binding methods the code calls, so any object with them stands in for the bucket.
+- Upload and download URLs are signed on the request's own host and streamed through the R2 binding — there are no S3 keys, so `vg deploy` against the dev Worker (`localhost` or `127.0.0.1`) lands in the local Miniflare bucket.

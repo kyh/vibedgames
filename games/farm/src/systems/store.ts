@@ -1,13 +1,9 @@
-// Shared persistent player state. Lives across scenes (farm <-> mine) so both
-// read/write the same inventory, skills, gold and vitals. The World and the
-// day/time clock stay owned by GameScene; only player-carried state is here.
-
-import { Lessons } from "./lessons";
-import { Inventory } from "./inventory";
-import { Skills } from "./skills";
-import { Collections } from "./collections";
-import type { AnimalSave } from "./save";
-import { HP_REGEN_PER_DAY, MAX_HP, MAX_ENERGY, START_GOLD } from "../config";
+import { Lessons } from "./lessons.ts";
+import { Inventory } from "./inventory.ts";
+import { Skills } from "./skills.ts";
+import { Collections } from "./collections.ts";
+import type { AnimalSave } from "./save.ts";
+import { HP_REGEN_PER_DAY, MAX_HP, MAX_ENERGY, START_GOLD } from "../config.ts";
 
 /**
  * Finished farm work this session. The purse is spent as well as earned, so
@@ -25,7 +21,7 @@ export interface Work {
   watered: number;
 }
 
-const freshWork = (): Work => ({
+const freshWork = () => ({
   felled: 0,
   foraged: 0,
   goldEarned: 0,
@@ -36,7 +32,7 @@ const freshWork = (): Work => ({
   watered: 0,
 });
 
-export const workScore = (w: Work): number =>
+export const workScore = (w: Work) =>
   w.tilled +
   w.planted +
   w.watered +
@@ -55,16 +51,15 @@ class Store {
   hp = MAX_HP;
   work = freshWork();
 
-  // persistent across scenes (farm <-> mine)
   animals: AnimalSave[] = [];
   animalSeq = 1;
   npcFriendship: Record<string, number> = {};
 
-  maxHp(): number {
+  maxHp() {
     return MAX_HP + this.skills.bonusMaxHp();
   }
 
-  initNew(): void {
+  initNew() {
     this.lessons = new Lessons();
     this.inv = Inventory.fresh();
     this.skills = Skills.fresh();
@@ -78,27 +73,25 @@ class Store {
     this.npcFriendship = {};
   }
 
-  animalSave(): AnimalSave[] {
+  animalSave() {
     return this.animals;
   }
-  loadAnimals(a: AnimalSave[], seq: number): void {
+  loadAnimals(a: AnimalSave[], seq: number) {
     this.animals = a;
     this.animalSeq = seq;
   }
 
-  /** A night's sleep: full energy — 55% after passing out or fainting — and
-   *  some HP back, or half of it after a faint. */
-  rest(exhausted: boolean, fainted: boolean): void {
+  rest(exhausted: boolean, fainted: boolean) {
     this.energy = exhausted || fainted ? Math.floor(MAX_ENERGY * 0.55) : MAX_ENERGY;
     this.hp = fainted
       ? Math.floor(this.maxHp() * 0.5)
       : Math.min(this.maxHp(), this.hp + HP_REGEN_PER_DAY);
   }
 
-  spendEnergy(n: number): void {
+  spendEnergy(n: number) {
     this.energy = Math.max(0, this.energy - n);
   }
-  damage(n: number): void {
+  damage(n: number) {
     this.hp = Math.max(0, this.hp - n);
   }
 }

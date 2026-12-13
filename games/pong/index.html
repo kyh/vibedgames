@@ -42,14 +42,6 @@
         padding: calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
           calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
       }
-      /* The touch pause/mute cluster owns the top-right corner. A narrow screen
-         is the only place the centred score reaches it — "You 11 — 11 RIVAL"
-         runs under the buttons at 393px — so drop the HUD below it there. */
-      @media (pointer: coarse) and (max-width: 480px) {
-        #hud {
-          padding-top: calc(64px + env(safe-area-inset-top));
-        }
-      }
       #score {
         font-size: 17px;
         letter-spacing: 2px;
@@ -209,9 +201,9 @@
         left: 50%;
         transform: translateX(-50%);
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto auto;
         align-items: center;
-        column-gap: 16px;
+        column-gap: 10px;
         width: min(360px, calc(100vw - 24px));
         padding: 8px 10px 8px 14px;
         background: #d4d4d4;
@@ -248,8 +240,28 @@
         cursor: pointer;
         touch-action: manipulation;
       }
-      #match-action {
+      .pg-sound {
+        position: static;
         grid-column: 2;
+        grid-row: 1 / 3;
+        width: 44px;
+        height: 44px;
+        border-radius: 0;
+        color: #000;
+        background: #d4d4d4;
+        border: 2px solid #000;
+        box-shadow: 2px 2px 0 #999;
+        backdrop-filter: none;
+      }
+      .pg-sound:hover {
+        background: #e4e4e4;
+      }
+      .pg-sound:active {
+        transform: translate(2px, 2px);
+        box-shadow: 1px 1px 0 #999;
+      }
+      #match-action {
+        grid-column: 3;
         grid-row: 1 / 3;
         min-width: 104px;
         padding: 0 12px;
@@ -308,19 +320,6 @@
         top: 50%;
         bottom: auto;
         transform: translate(-50%, -50%);
-      }
-
-      /* Ink-on-paper skin for @repo/embed's touch pause button — the one
-         control that is keyboard-only everywhere else. */
-      .vg-touch-controls {
-        --vg-touch-bg: #d4d4d4;
-        --vg-touch-bg-active: #b3b3b3;
-        --vg-touch-fg: #000;
-        --vg-touch-border: 2px solid #000;
-        --vg-touch-radius: 0;
-      }
-      .vg-touch-controls button {
-        box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.85);
       }
 
       /* Webcam hand-tracking panel — the project's core gimmick, framed to feel

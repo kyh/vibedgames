@@ -3,20 +3,20 @@ import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon, PencilIcon } from "lucide-react";
 
-import { SkeletonReveal } from "@/components/ui/skeleton-reveal";
-import { formatUsd } from "@/lib/credits-format";
-import { useORPC } from "@/lib/orpc";
+import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { formatUsd } from "#/lib/credits-format.ts";
+import { useORPC } from "#/lib/orpc.tsx";
+import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
-// The register page carries the code through to /settings, which redeems it;
-// an existing account signs in from there and lands in the same place.
 const buildInviteLink = (code: string) => {
   if (typeof window === "undefined") {
     return `/auth/register?invite=${code}`;
   }
+
   return `${window.location.origin}/auth/register?invite=${code}`;
 };
 
@@ -42,12 +42,15 @@ const codeStatus = (row: {
   if (row.revokedAt) {
     return "revoked";
   }
+
   if (row.expiresAt && row.expiresAt.getTime() < Date.now()) {
     return "expired";
   }
+
   if (row.maxUses !== null && row.usedCount >= row.maxUses) {
     return "used";
   }
+
   return "available";
 };
 
@@ -62,9 +65,11 @@ const updateToast = (revoked: boolean | undefined) => {
   if (revoked === true) {
     return "Code revoked";
   }
+
   if (revoked === false) {
     return "Code restored";
   }
+
   return "Code updated";
 };
 
@@ -73,45 +78,40 @@ export const InviteAdmin = () => {
   const qc = useQueryClient();
 
   const list = useQuery(orpc.auth.listInvites.queryOptions());
+
   const create = useMutation(
     orpc.auth.createInvites.mutationOptions({
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: orpc.auth.listInvites.queryKey() });
+      onSuccess: async () => {
         toast.success("Credit codes created");
+
+        await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
       },
     }),
   );
+
   const [count, setCount] = useState(1);
   const [creditUsd, setCreditUsd] = useState(20);
   const [maxUses, setMaxUses] = useState<number | "">(1);
   const [note, setNote] = useState("");
   const [customCode, setCustomCode] = useState("");
-  const [copied, setCopied] = useState<string | null>(null);
-  // Row currently having its max-uses edited inline; "" = unlimited.
+  const { copied, copy } = useCopyToClipboard();
   const [editing, setEditing] = useState<{ id: string; maxUses: number | "" } | null>(null);
 
   const update = useMutation(
     orpc.auth.updateInvite.mutationOptions({
-      onSuccess: (_data, variables) => {
-        qc.invalidateQueries({ queryKey: orpc.auth.listInvites.queryKey() });
+      onSuccess: async (_data, variables) => {
         toast.success(updateToast(variables.revoked));
         setEditing(null);
+
+        await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
       },
     }),
   );
 
-  const trimmedCustomCode = customCode.trim();
+  const updatingRow = (id: string) =>
+    update.isPending && update.variables?.id === id ? update.variables : undefined;
 
-  const copyLink = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(buildInviteLink(code));
-    } catch {
-      toast.error("Copy failed");
-      return;
-    }
-    setCopied(code);
-    setTimeout(() => setCopied((c) => (c === code ? null : c)), 1500);
-  };
+  const trimmedCustomCode = customCode.trim();
 
   return (
     <section
@@ -152,7 +152,9 @@ export const InviteAdmin = () => {
                   max={100}
                   disabled={trimmedCustomCode !== ""}
                   value={count}
-                  onChange={(e) => setCount(Number(e.target.value) || 1)}
+                  onChange={(e) => {
+                    setCount(Number(e.target.value) || 1);
+                  }}
                 />
               </FieldContent>
             </Field>
@@ -166,7 +168,9 @@ export const InviteAdmin = () => {
                   max={1000}
                   step={0.01}
                   value={creditUsd}
-                  onChange={(e) => setCreditUsd(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    setCreditUsd(Number(e.target.value) || 0);
+                  }}
                 />
               </FieldContent>
             </Field>
@@ -178,9 +182,9 @@ export const InviteAdmin = () => {
                   type="number"
                   min={1}
                   value={maxUses}
-                  onChange={(e) =>
-                    setMaxUses(e.target.value === "" ? "" : Number(e.target.value) || 1)
-                  }
+                  onChange={(e) => {
+                    setMaxUses(e.target.value === "" ? "" : Number(e.target.value) || 1);
+                  }}
                 />
               </FieldContent>
             </Field>
@@ -194,7 +198,9 @@ export const InviteAdmin = () => {
                   placeholder="e.g. LAUNCH — 6 chars, replaces count"
                   className="font-mono uppercase"
                   value={customCode}
-                  onChange={(e) => setCustomCode(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    setCustomCode(e.target.value.toUpperCase());
+                  }}
                 />
               </FieldContent>
             </Field>
@@ -206,7 +212,9 @@ export const InviteAdmin = () => {
                   type="text"
                   placeholder="e.g. twitter giveaway"
                   value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  onChange={(e) => {
+                    setNote(e.target.value);
+                  }}
                 />
               </FieldContent>
             </Field>
@@ -234,6 +242,7 @@ export const InviteAdmin = () => {
             <ul className="divide-y divide-white/10 border-t border-white/10">
               {list.data.codes.map((row) => {
                 const status = codeStatus(row);
+
                 return (
                   <li key={row.id} className="flex items-center gap-3 py-3 text-sm">
                     <code className="font-mono text-base">{row.code}</code>
@@ -260,22 +269,18 @@ export const InviteAdmin = () => {
                           placeholder="∞"
                           className="h-7 w-16"
                           value={editing.maxUses}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             setEditing({
                               id: row.id,
                               maxUses: e.target.value === "" ? "" : Number(e.target.value) || 1,
-                            })
-                          }
+                            });
+                          }}
                         />
                         <Button
                           type="submit"
                           variant="ghost"
                           size="sm"
-                          loading={
-                            update.isPending &&
-                            update.variables?.id === row.id &&
-                            update.variables?.maxUses !== undefined
-                          }
+                          loading={updatingRow(row.id)?.maxUses !== undefined}
                         >
                           Save
                         </Button>
@@ -283,7 +288,9 @@ export const InviteAdmin = () => {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => setEditing(null)}
+                          onClick={() => {
+                            setEditing(null);
+                          }}
                         >
                           Cancel
                         </Button>
@@ -293,13 +300,15 @@ export const InviteAdmin = () => {
                         type="button"
                         title="Edit max uses"
                         className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1"
-                        onClick={() => setEditing({ id: row.id, maxUses: row.maxUses ?? "" })}
+                        onClick={() => {
+                          setEditing({ id: row.id, maxUses: row.maxUses ?? "" });
+                        }}
                       >
                         {row.usedCount}/{row.maxUses ?? "∞"} uses
                         <PencilIcon className="size-3" />
                       </button>
                     )}
-                    {row.note && (
+                    {row.note !== null && row.note !== "" && (
                       <span className="text-muted-foreground min-w-0 truncate italic">
                         {row.note}
                       </span>
@@ -310,7 +319,7 @@ export const InviteAdmin = () => {
                         variant="ghost"
                         size="sm"
                         onClick={() => {
-                          void copyLink(row.code);
+                          copy(buildInviteLink(row.code), row.code);
                         }}
                       >
                         {copied === row.code ? (
@@ -325,12 +334,10 @@ export const InviteAdmin = () => {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          loading={
-                            update.isPending &&
-                            update.variables?.id === row.id &&
-                            update.variables?.revoked === true
-                          }
-                          onClick={() => update.mutate({ id: row.id, revoked: true })}
+                          loading={updatingRow(row.id)?.revoked === true}
+                          onClick={() => {
+                            update.mutate({ id: row.id, revoked: true });
+                          }}
                         >
                           Revoke
                         </Button>
@@ -340,12 +347,10 @@ export const InviteAdmin = () => {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          loading={
-                            update.isPending &&
-                            update.variables?.id === row.id &&
-                            update.variables?.revoked === false
-                          }
-                          onClick={() => update.mutate({ id: row.id, revoked: false })}
+                          loading={updatingRow(row.id)?.revoked === false}
+                          onClick={() => {
+                            update.mutate({ id: row.id, revoked: false });
+                          }}
                         >
                           Unrevoke
                         </Button>

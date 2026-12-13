@@ -1,11 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { mcpApps } from "virtual:mcp-apps";
 
-import { createRpcContext } from "@/auth/server";
-import { agentSkills } from "@/lib/agent-skills";
-import { handleMcpRequest } from "@/lib/mcp";
+import { createRpcContext } from "#/auth/server.ts";
+import { agentSkills } from "#/lib/agent-skills.ts";
+import { handleMcpRequest } from "#/lib/mcp.ts";
 
-const handler = ({ request }: { request: Request }) =>
-  handleMcpRequest(request, createRpcContext, agentSkills);
+const handler = async ({ request }: { request: Request }) =>
+  await handleMcpRequest(
+    request,
+    async (headers) => await createRpcContext(headers, "mcp"),
+    agentSkills,
+    mcpApps,
+  );
 
 export const Route = createFileRoute("/mcp")({
   server: {

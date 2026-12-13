@@ -3,10 +3,10 @@ import { useRouter } from "@tanstack/react-router";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 
-import type { ShellUser } from "@/components/account/account-shell";
-import { authClient } from "@/auth/client";
+import type { ShellUser } from "#/components/site/account-menu.tsx";
+import { authClient } from "#/auth/client.ts";
 
 /** Name is editable via better-auth; email is identity, shown read-only. */
 export const ProfileSettings = ({ user }: { user: ShellUser }) => {
@@ -17,21 +17,24 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
   const trimmed = name.trim();
   const dirty = trimmed !== "" && trimmed !== user.name;
 
-  const save = async (e: React.FormEvent) => {
+  const save = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+
     if (!dirty) {
       return;
     }
+
     setSaving(true);
     const { error } = await authClient.updateUser({ name: trimmed });
     setSaving(false);
+
     if (error) {
       toast.error(error.message ?? "Couldn't update name");
+
       return;
     }
+
     toast.success("Name updated");
-    // Re-runs the _account beforeLoad so route context (and the shell's
-    // avatar initials) pick up the new name.
     await router.invalidate();
   };
 
@@ -61,7 +64,9 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
                 required
                 maxLength={100}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
               />
             </FieldContent>
           </Field>

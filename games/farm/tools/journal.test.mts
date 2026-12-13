@@ -1,23 +1,27 @@
+import type { JsonValue } from "../src/json.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Collections } from "../src/systems/collections";
-import { Inventory } from "../src/systems/inventory";
-import { store } from "../src/systems/store";
-import { SEASONS, seasonOfDay } from "../src/data/calendar";
-import { World } from "../src/world/world";
-import { CROPS } from "../src/data/crops";
-import { FISH } from "../src/data/fish";
-import { loadSave, writeSave } from "../src/systems/save";
-import type { SaveData } from "../src/systems/save";
+import { Collections } from "../src/systems/collections.ts";
+import { Inventory } from "../src/systems/inventory.ts";
+import { store } from "../src/systems/store.ts";
+import { SEASONS, seasonOfDay } from "../src/data/calendar.ts";
+import { World } from "../src/world/world.ts";
+import { CROPS } from "../src/data/crops.ts";
+import { FISH } from "../src/data/fish.ts";
+import { loadSave, writeSave } from "../src/systems/save.ts";
+import type { SaveData } from "../src/systems/save.ts";
 
 test("season pages list every eligible crop and fish, including cold-hardy winter vegetables", () => {
   const journal = Collections.empty();
+
   for (const season of SEASONS) {
     const page = journal.page(season);
     const crops = Object.values(CROPS).filter((c) => c.seasons.includes(season));
+
     const fish = Object.values(FISH).filter(
       (f) => f.seasons === "all" || f.seasons.includes(season),
     );
+
     assert.equal(page.total, crops.length + fish.length);
     assert.equal(page.discovered, 0);
     assert.equal(page.complete, false);
@@ -26,6 +30,7 @@ test("season pages list every eligible crop and fish, including cold-hardy winte
       new Set([...crops, ...fish].map((d) => d.name)),
     );
   }
+
   const winter = journal.page("winter");
   assert.equal(winter.total, 7);
   assert.deepEqual(
@@ -48,9 +53,11 @@ test("only an accepted, in-season quantity records a discovery", () => {
   const leftover = inv.add({ crop: "potato", kind: "produce" }, 5);
   assert.equal(leftover, 3);
   assert.equal(journal.recordHarvest("potato", "spring", 5 - leftover)?.name, "Potato");
+
   for (const qty of [-1, 0, 0.5, Number.NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
     assert.equal(journal.recordCatch("carp", "spring", qty), null);
   }
+
   assert.equal(journal.recordHarvest("potato", "winter", 1), null);
   assert.equal(journal.recordCatch("trout", "winter", 1), null);
   assert.equal(journal.page("spring").discovered, 1);
@@ -59,17 +66,21 @@ test("only an accepted, in-season quantity records a discovery", () => {
 test("each entry and each season completion fires once, across years", () => {
   const journal = Collections.empty();
   let completions = 0;
+
   for (const entry of journal.page("winter").entries) {
     const { item } = entry;
+
     const discover = () =>
       item.kind === "fish"
         ? journal.recordCatch(item.fish, "winter", 1)
         : journal.recordHarvest(item.crop, "winter", 1);
+
     const discovery = discover();
     assert.ok(discovery);
     completions += Number(discovery.completedSeason);
     assert.equal(discover(), null);
   }
+
   assert.equal(completions, 1);
   assert.equal(Collections.fromJSON(journal.toJSON()).page("winter").complete, true);
   assert.equal(seasonOfDay(113), "spring");
@@ -79,10 +90,21 @@ test("each entry and each season completion fires once, across years", () => {
 });
 
 test("fromJSON drops malformed, duplicate and out-of-season entries", () => {
-  for (const raw of [undefined, null, [], "bad", { discoveries: [], v: 2 }, { v: 1 }]) {
+  const malformed: (JsonValue | undefined)[] = [
+    undefined,
+    null,
+    [],
+    "bad",
+    { discoveries: [], v: 2 },
+    { v: 1 },
+  ];
+
+  for (const raw of malformed) {
     assert.equal(Collections.fromJSON(raw).toJSON().discoveries.length, 0);
   }
+
   const good = { item: { fish: "trout", kind: "fish" }, season: "summer" };
+
   const journal = Collections.fromJSON({
     discoveries: [
       good,
@@ -96,6 +118,7 @@ test("fromJSON drops malformed, duplicate and out-of-season entries", () => {
     ],
     v: 1,
   });
+
   assert.deepEqual(journal.toJSON().discoveries, [good]);
   assert.equal(journal.recordCatch("trout", "summer", 1), null);
   store.collections = journal;
@@ -103,21 +126,23 @@ test("fromJSON drops malformed, duplicate and out-of-season entries", () => {
   assert.equal(store.collections.toJSON().discoveries.length, 0);
 });
 
+const fillStorage = () => {
+  for (const size of [256 * 1024, 16 * 1024, 1024, 64, 1]) {
+    const chunk = "x".repeat(size);
+
+    for (let i = 0; i < 1_000_000; i += 1) {
+      try {
+        localStorage.setItem(`filler-${size}-${i}`, chunk);
+      } catch {
+        break;
+      }
+    }
+  }
+};
+
 test("save outcome reports storage failures; a v3 save without a journal still loads", () => {
-  const values = new Map<string, string>();
-  let failWrites = false;
-  Object.assign(globalThis, {
-    localStorage: {
-      getItem: (k: string) => values.get(k) ?? null,
-      removeItem: (k: string) => values.delete(k),
-      setItem: (k: string, v: string) => {
-        if (failWrites) {
-          throw new Error("full");
-        }
-        values.set(k, v);
-      },
-    },
-  });
+  localStorage.clear();
+
   const save: SaveData = {
     canCharge: 4,
     day: 28,
@@ -138,15 +163,25 @@ test("save outcome reports storage failures; a v3 save without a journal still l
       watered: [...new Uint8Array(86 * 48)],
     },
   };
+
   assert.deepEqual(writeSave(save), { kind: "success" });
   const loaded = loadSave();
   assert.equal(loaded?.gold, 81);
   assert.equal(Collections.fromJSON(loaded?.collections).page("spring").discovered, 0);
-  failWrites = true;
-  assert.deepEqual(writeSave({ ...save, gold: 900 }), { kind: "failure" });
+  fillStorage();
+
+  const bigger: SaveData = {
+    ...save,
+    gold: 900,
+    world: { ...save.world, tilled: Array.from({ length: 65_536 }, (_, i) => i) },
+  };
+
+  assert.deepEqual(writeSave(bigger), { kind: "failure" });
   assert.equal(loadSave()?.gold, 81);
-  values.set("farm-rpg-save-v1", JSON.stringify({ ...save, day: "invalid" }));
+  localStorage.clear();
+  localStorage.setItem("farm-rpg-save-v1", JSON.stringify({ ...save, day: "invalid" }));
   assert.equal(loadSave(), null);
+  localStorage.clear();
 });
 
 test("Carrot survives the first frost and winter kale grows only on watered days through spring", () => {
@@ -160,9 +195,11 @@ test("Carrot survives the first frost and winter kale grows only on watered days
   farm.crops.set(2, { crop: "kale", daysGrown: 0 });
   farm.growOvernight(seasonOfDay(108), false);
   assert.equal(farm.crops.get(2)?.daysGrown, 0);
+
   for (let day = 109; day <= 113; day += 1) {
     farm.watered[2] = 1;
     farm.growOvernight(seasonOfDay(day), false);
   }
+
   assert.equal(farm.crops.get(2)?.daysGrown, CROPS.kale.growthDays);
 });

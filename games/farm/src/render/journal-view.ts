@@ -1,10 +1,11 @@
 import { sealPointerEvents } from "@repo/embed";
-import { SEASONS, seasonName } from "../data/calendar";
-import type { Season } from "../data/calendar";
-import type { CollectionEntry, CollectionPage } from "../systems/collections";
+import { SEASONS, seasonName } from "../data/calendar.ts";
+import type { Season } from "../data/calendar.ts";
+import type { CollectionEntry, CollectionPage } from "../systems/collections.ts";
 import "./journal.css";
 
 export type BagPage = "inventory" | "skills" | "journal";
+
 interface JournalActions {
   page: (page: BagPage) => void;
   close: () => void;
@@ -14,8 +15,10 @@ const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   const node = document.createElement(tag);
   node.className = className;
   node.textContent = text;
+
   return node;
 };
+
 const button = (text: string, action: () => void) => {
   const node = element("button", "farm-bag-button", text);
   node.type = "button";
@@ -23,15 +26,15 @@ const button = (text: string, action: () => void) => {
     event.stopPropagation();
     action();
   });
+
   return node;
 };
 
-/** Native navigation around the existing Phaser inventory. This view observes
- * personal discoveries; it never changes inventory, collection or clock state. */
-const entrySection = (title: string, entries: CollectionEntry[]): HTMLElement => {
+const entrySection = (title: string, entries: CollectionEntry[]) => {
   const section = element("section", "farm-journal-group");
   section.append(element("h3", "", title));
   const list = element("ul", "farm-journal-list");
+
   for (const entry of entries) {
     const row = element("li", "farm-journal-entry");
     row.dataset.found = String(entry.discovered);
@@ -50,7 +53,9 @@ const entrySection = (title: string, entries: CollectionEntry[]): HTMLElement =>
     );
     list.append(row);
   }
+
   section.append(list);
+
   return section;
 };
 
@@ -62,7 +67,9 @@ export class JournalView {
   private readonly scroll = element("div", "farm-journal-scroll");
   private readonly seasons = new Map<Season, HTMLButtonElement>();
   private readonly inventoryButton: HTMLButtonElement;
-  private readonly skillsButton = button("Skills", () => this.selectPage("skills"));
+  private readonly skillsButton = button("Skills", () => {
+    this.selectPage("skills");
+  });
   private readonly journalButton: HTMLButtonElement;
   private readonly closeButton: HTMLButtonElement;
   private readonly priorFocus = document.activeElement;
@@ -90,8 +97,12 @@ export class JournalView {
     const frame = element("div", "farm-bag-frame");
     const nav = element("nav", "farm-bag-nav");
     nav.setAttribute("aria-label", "Bag pages");
-    this.inventoryButton = button("Inventory", () => this.selectPage("inventory"));
-    this.journalButton = button("Journal", () => this.selectPage("journal"));
+    this.inventoryButton = button("Inventory", () => {
+      this.selectPage("inventory");
+    });
+    this.journalButton = button("Journal", () => {
+      this.selectPage("journal");
+    });
     this.closeButton = button("Close", actions.close);
     this.closeButton.classList.add("farm-bag-close");
     nav.append(this.inventoryButton, this.skillsButton, this.journalButton, this.closeButton);
@@ -100,21 +111,25 @@ export class JournalView {
     head.append(this.heading, this.progress);
     const tabs = element("nav", "farm-journal-seasons");
     tabs.setAttribute("aria-label", "Journal season");
+
     for (const tabSeason of SEASONS) {
       const tab = button(seasonName(tabSeason), () => {
         this.season = tabSeason;
         this.refresh();
         this.scroll.scrollTop = 0;
       });
+
       tab.dataset.season = tabSeason;
       this.seasons.set(tabSeason, tab);
       tabs.append(tab);
     }
+
     const explanation = element(
       "p",
       "farm-journal-note",
       "Harvest or catch these in their season. Finds stay recorded across years.",
     );
+
     this.scroll.tabIndex = 0;
     this.scroll.setAttribute("role", "region");
     this.scroll.setAttribute("aria-label", "Seasonal crop and fish checklist");
@@ -149,46 +164,51 @@ export class JournalView {
     this.inventoryButton.focus({ preventScroll: true });
   }
 
-  get page(): BagPage {
+  get page() {
     return this.selectedPage;
   }
 
-  setInventoryBounds(left: number, top: number, width: number, split: boolean): void {
+  setInventoryBounds(left: number, top: number, width: number, split: boolean) {
     this.skillsButton.hidden = !split;
     this.inventoryButton.textContent = split ? "Pack" : "Inventory";
+
     if (!split && this.page === "skills") {
       this.selectPage("inventory");
     }
+
     this.root.style.setProperty("--bag-left", `${left}px`);
     this.root.style.setProperty("--bag-top", `${top}px`);
     this.root.style.setProperty("--bag-width", `${width}px`);
   }
 
-  cyclePage(step: number): void {
+  cyclePage(step: number) {
     const buttons = [this.inventoryButton, this.skillsButton, this.journalButton].filter(
-      (b) => !b.hidden,
+      (b) => b.hidden === false,
     );
+
     const current = buttons.findIndex((target) => target.getAttribute("aria-pressed") === "true");
     const target = buttons[(current + step + buttons.length) % buttons.length];
     target?.click();
     target?.focus({ preventScroll: true });
   }
 
-  browseSeason(step: number): void {
+  browseSeason(step: number) {
     const next = SEASONS[(SEASONS.indexOf(this.season) + step + SEASONS.length) % SEASONS.length];
+
     if (next) {
       this.seasons.get(next)?.click();
     }
   }
 
-  scrollPage(step: number): void {
+  scrollPage(step: number) {
     this.scroll.scrollTop += step * Math.max(32, this.scroll.clientHeight - 42);
   }
 
-  private selectPage(page: BagPage): void {
+  private selectPage(page: BagPage) {
     if (this.destroyed) {
       return;
     }
+
     this.selectedPage = page;
     this.root.dataset.page = page;
     this.panel.hidden = page !== "journal";
@@ -199,43 +219,48 @@ export class JournalView {
     this.refresh();
   }
 
-  refresh(): void {
+  refresh() {
     if (this.destroyed || this.page !== "journal") {
       return;
     }
+
     const page = this.readPage(this.season);
     const signature = `${page.season}:${page.entries.map((entry) => Number(entry.discovered)).join("")}`;
+
     if (signature === this.signature) {
       return;
     }
+
     this.signature = signature;
     this.heading.textContent = `${seasonName(page.season)} findings`;
     this.progress.textContent = `${page.discovered} / ${page.total} found${page.complete ? " · Collection complete" : ""}`;
     this.progress.classList.toggle("is-complete", page.complete);
+
     for (const [season, tab] of this.seasons) {
       tab.setAttribute("aria-pressed", String(season === page.season));
     }
+
     const crops = page.entries.filter((entry) => entry.item.kind === "produce");
     const fish = page.entries.filter((entry) => entry.item.kind === "fish");
     const sections: HTMLElement[] = [];
+
     if (crops.length > 0) {
       sections.push(entrySection("In the fields", crops));
     }
+
     if (fish.length > 0) {
       sections.push(entrySection("From the water", fish));
     }
+
     this.scroll.replaceChildren(...sections);
   }
 
-  private onKeyDown = (event: KeyboardEvent): void => {
-    // M keeps its existing sound shortcut. Other game actions stay out of the
-    // focused native controls; default Enter/Space activation is preserved.
-    if (event.key.toLowerCase() === "m") {
-      return;
-    }
+  private readonly onKeyDown = (event: KeyboardEvent) => {
     event.stopPropagation();
+
     if (event.key === "Escape" || event.key.toLowerCase() === "i") {
       event.preventDefault();
+
       if (!event.repeat) {
         this.closeKey = event.key.toLowerCase();
       }
@@ -245,13 +270,16 @@ export class JournalView {
         this.skillsButton,
         this.journalButton,
         this.closeButton,
-      ].filter((node) => !node.hidden);
+      ].filter((node) => node.hidden === false);
+
       if (this.page === "journal") {
         targets.push(...this.seasons.values(), this.scroll);
       }
+
       const active = document.activeElement;
       const index = active instanceof HTMLElement ? targets.indexOf(active) : -1;
       const next = event.shiftKey ? index - 1 : index + 1;
+
       if (index === -1 || next < 0 || next >= targets.length) {
         event.preventDefault();
         (event.shiftKey ? targets.at(-1) : targets[0])?.focus({ preventScroll: true });
@@ -259,14 +287,14 @@ export class JournalView {
     }
   };
 
-  private onKeyUp = (event: KeyboardEvent): void => {
+  private readonly onKeyUp = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
+
     if (key === "escape" || key === "i") {
-      // The opening I release is not a second close. Dismiss on a fresh pair
-      // so neither its repeat nor release can reopen the underlying scene.
       if (this.closeKey !== key) {
         return;
       }
+
       event.stopPropagation();
       event.preventDefault();
       this.closeKey = null;
@@ -274,19 +302,20 @@ export class JournalView {
     } else if (key === "enter" || key === " ") {
       event.stopPropagation();
     }
-    // Movement key releases may reach Phaser to neutralize pre-open holds.
   };
 
-  destroy(restoreFocus = true): void {
+  destroy(restoreFocus = true) {
     if (this.destroyed) {
       return;
     }
+
     this.destroyed = true;
     document.removeEventListener("keydown", this.onKeyDown, true);
     document.removeEventListener("keyup", this.onKeyUp, true);
     this.unseal();
     this.root.remove();
     document.body.classList.remove("farm-inventory-open");
+
     if (restoreFocus && this.priorFocus instanceof HTMLElement && this.priorFocus.isConnected) {
       this.priorFocus.focus({ preventScroll: true });
     }

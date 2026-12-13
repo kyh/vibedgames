@@ -1,6 +1,6 @@
-# Install vibedgames
+# Install Vibedgames
 
-You are an AI coding agent. The user wants to install **vibedgames** — a
+You are an AI coding agent. The user wants to install **Vibedgames** — a
 platform for deploying browser games to `{slug}.vibedgames.com` with
 built-in multiplayer. Execute the step below.
 
@@ -13,7 +13,7 @@ npx vibedgames init
 One command does two things:
 
 1. Installs the skills for Claude Code, Cursor, and Codex from
-   [kyh/vibedgames-plugins](https://github.com/kyh/vibedgames-plugins).
+   vibedgames.com (`/.well-known/agent-skills`).
    Skills live once in `./.agents/skills/`, which Cursor and Codex read
    directly, and are symlinked into `.claude/skills/` for Claude Code.
    Windows without symlink support falls back to copies.
@@ -36,7 +36,9 @@ game"_. The `deploy` skill will prompt the user to authenticate
 (`vg login`, device-code flow) the first time they ship something — no
 need to log in now.
 
-Docs: https://vibedgames.com/docs — the full CLI, API and package
-reference. https://vibedgames.com/llms.txt says when to reach for
-vibedgames and what to run first. Every page on the apex domain also
+No shell? Connect the MCP server instead: https://www.vibedgames.com/install/mcp
+
+Docs: https://www.vibedgames.com/docs — the full CLI, API and package
+reference. https://www.vibedgames.com/llms.txt says when to reach for
+Vibedgames and what to run first. Every page on www.vibedgames.com also
 answers `Accept: text/markdown`.

@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Inventory } from "../src/systems/inventory";
-import { hintFor } from "../src/ui/action-hints";
-import type { HintContext } from "../src/ui/action-hints";
-import { World, tileIdx } from "../src/world/world";
-import { CELL } from "../src/world/worldmap";
+import { Inventory } from "../src/systems/inventory.ts";
+import { hintFor } from "../src/ui/action-hints.ts";
+import type { HintContext } from "../src/ui/action-hints.ts";
+import { World, tileIdx } from "../src/world/world.ts";
+import { CELL } from "../src/world/worldmap.ts";
 
-const plot = (): HintContext => {
+const plot: () => HintContext = () => {
   const world = new World();
   world.kind.fill(CELL.grass);
   world.tilled[tileIdx(4, 4)] = 1;
+
   return {
     amHost: true,
     canCharge: 3,

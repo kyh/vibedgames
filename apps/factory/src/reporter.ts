@@ -1,4 +1,4 @@
-import { consola } from "consola";
+import { log } from "./log.ts";
 
 import type { AgentState } from "./state.ts";
 
@@ -34,7 +34,7 @@ export interface RunSetup {
   /** Which coding-agent CLI runs the subagents ("claude" | "codex"). */
   runner: string;
   workspace: string;
-  /** vibedgames monorepo root in dev mode; null running installed. */
+  /** Vibedgames monorepo root in dev mode; null running installed. */
   repoRoot: string | null;
   existingProject: boolean;
   hasContext: boolean;
@@ -66,8 +66,8 @@ export interface Reporter {
   info: (msg: string) => void;
   warn: (msg: string) => void;
   error: (msg: string) => void;
-  /** Refresh the header/status view. No-op for the console reporter. */
-  stateChanged: (state: AgentState, approvalPending: boolean) => void;
+  /** Refresh the header/status view. The console reporter has none. */
+  stateChanged?: (state: AgentState, approvalPending: boolean) => void;
   /** The agent flagged a good stopping point; auto-continues after waitMs. */
   checkpointStarted: (message: string, waitMs: number) => void;
   /** The checkpoint resolved (operator responded, or the countdown ran out). */
@@ -76,27 +76,24 @@ export interface Reporter {
   runEnded: (summary: RunSummary) => void;
 }
 
-const costNote = (c?: number): string => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
+const costNote = (c?: number) => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
 
-/**
- * The deploy line of the run banner: disabled, automatic, or gated on a
- * per-release approval.
- */
-const deployNote = (setup: RunSetup): string => {
+const deployNote = (setup: RunSetup) => {
   if (setup.noShip) {
     return `Deploy:    disabled (--skip-ship)`;
   }
+
   if (setup.autoDeploy) {
     return `Deploy:    AUTOMATIC → ${setup.slug}.vibedgames.com`;
   }
-  return `Deploy:    on approval only — \`pnpm approve ${setup.slug}\` → ${setup.slug}.vibedgames.com`;
+
+  return `Deploy:    on approval only — \`pnpm approve-game ${setup.slug}\` → ${setup.slug}.vibedgames.com`;
 };
 
-/** The run banner, printed once at start. */
-const banner = (setup: RunSetup): void => {
-  consola.box(
+const banner = (setup: RunSetup) => {
+  log.box(
     [
-      `🎮 vibedgames factory — autonomous game agent`,
+      `🎮 Vibedgames factory — autonomous game agent`,
       ``,
       `Game:      ${setup.slug}`,
       `Idea:      ${setup.idea || "(from existing project / context)"}`,
@@ -104,9 +101,9 @@ const banner = (setup: RunSetup): void => {
       `Game dir:  ${setup.workspace}`,
       setup.existingProject ? `Source:    building on existing files in the game dir` : null,
       setup.hasContext
-        ? `Context:   provided${setup.contextDir ? ` (+ reference dir: ${setup.contextDir})` : ""}`
+        ? `Context:   provided${setup.contextDir !== null && setup.contextDir !== "" ? ` (+ reference dir: ${setup.contextDir})` : ""}`
         : null,
-      setup.repoRoot ? `Repo:      ${setup.repoRoot}` : null,
+      setup.repoRoot !== null && setup.repoRoot !== "" ? `Repo:      ${setup.repoRoot}` : null,
       `Mode:      ${setup.guarded ? "guarded (will block on approvals!)" : "unattended (tools auto-approved)"}`,
       deployNote(setup),
       setup.maxCycles > 0
@@ -118,8 +115,8 @@ const banner = (setup: RunSetup): void => {
   );
 };
 
-const checkpointBanner = (message: string, waitMs: number): void => {
-  consola.box(
+const checkpointBanner = (message: string, waitMs: number) => {
+  log.box(
     [
       `⏸ CHECKPOINT — the agent thinks this is a good stopping point:`,
       ``,
@@ -130,12 +127,14 @@ const checkpointBanner = (message: string, waitMs: number): void => {
   );
 };
 
-const summaryBanner = (summary: RunSummary): void => {
-  consola.box(
+const summaryBanner = (summary: RunSummary) => {
+  log.box(
     [
       `Agent stopped for "${summary.slug}".`,
       `Cycles run: ${summary.cycles} · iterations: ${summary.iterations}`,
-      summary.deployUrl ? `Live: ${summary.deployUrl}` : "Not yet shipped.",
+      summary.deployUrl !== null && summary.deployUrl !== ""
+        ? `Live: ${summary.deployUrl}`
+        : "Not yet shipped.",
       `Approx spend: $${summary.totalCostUsd.toFixed(2)}`,
       `Resume anytime: pnpm start ${summary.slug}`,
     ].join("\n"),
@@ -143,72 +142,79 @@ const summaryBanner = (summary: RunSummary): void => {
 };
 
 /** Plain streamed logs — the original output, kept for non-TTY runs and --no-tui. */
-export const createConsoleReporter = (): Reporter => {
+export const createConsoleReporter: () => Reporter = () => {
   let current: TurnInfo | null = null;
 
-  const turnStart = (turn: TurnInfo): void => {
+  const turnStart = (turn: TurnInfo) => {
     current = turn;
-    consola.log("");
-    consola.start(
+    log.log("");
+    log.start(
       `${turn.emoji} ${turn.role} — phase "${turn.phase}" · cycle ${turn.cycle}${
         turn.iteration === null ? "" : ` · iteration ${turn.iteration}`
       }`,
     );
   };
 
-  const activity = (event: Activity): void => {
+  const activity = (event: Activity) => {
     const tag = `  ${current?.role ?? "agent"} ·`;
+
     switch (event.kind) {
       case "init": {
-        consola.log(
-          `${tag} session started (${event.model ?? "model"}, ${event.tools ?? 0} tools)`,
-        );
+        log.log(`${tag} session started (${event.model ?? "model"}, ${event.tools ?? 0} tools)`);
+
         return;
       }
+
       case "text": {
         for (const ln of event.text.split("\n")) {
-          consola.log(`${tag} ${ln}`);
+          log.log(`${tag} ${ln}`);
         }
+
         return;
       }
+
       case "tool": {
-        consola.log(`${tag} ⚙ ${event.name}${event.detail ? `  (${event.detail})` : ""}`);
+        log.log(
+          `${tag} ⚙ ${event.name}${event.detail !== undefined && event.detail !== "" ? `  (${event.detail})` : ""}`,
+        );
+        break;
       }
-      // no default
+
+      default: {
+        break;
+      }
     }
   };
 
-  const turnEnd = (result: TurnResult): void => {
+  const turnEnd = (result: TurnResult) => {
     const role = current?.role ?? "agent";
     current = null;
+
     if (result.ok) {
-      consola.success(`${role} done${costNote(result.costUsd)} · ${result.numTurns ?? "?"} turns`);
+      log.success(`${role} done${costNote(result.costUsd)} · ${result.numTurns ?? "?"} turns`);
     } else {
-      consola.error(`${role} failed: ${result.error ?? "unknown error"}`);
+      log.error(`${role} failed: ${result.error ?? "unknown error"}`);
     }
   };
 
   return {
     activity,
     checkpointEnded: () => {
-      consola.info("Continuing.");
+      log.info("Continuing.");
     },
     checkpointStarted: checkpointBanner,
     error: (msg) => {
-      consola.error(msg);
+      log.error(msg);
     },
     info: (msg) => {
-      consola.info(msg);
+      log.info(msg);
     },
     runEnded: summaryBanner,
     start: banner,
-    stateChanged: () => {
-      /* the header lives in the TUI; streamed logs already narrate state */
-    },
     turnEnd,
     turnStart,
     warn: (msg) => {
-      consola.warn(msg);
+      log.warn(msg);
     },
   };
 };

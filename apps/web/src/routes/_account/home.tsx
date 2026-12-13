@@ -14,25 +14,17 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
 
-import { SkeletonReveal } from "@/components/ui/skeleton-reveal";
-import { formatDateCompact } from "@/lib/format";
-import { INSTALL_PROMPT } from "@/lib/install-prompt";
-import { useORPC } from "@/lib/orpc";
-import { useCopyToClipboard } from "@/lib/use-copy-to-clipboard";
+import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { formatDateCompact } from "#/lib/format.ts";
+import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
+import { useORPC } from "#/lib/orpc.tsx";
+import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 const gameUrl = (slug: string) => `https://${slug}.vibedgames.com`;
 
-/**
- * The game's real favicon (served from its live subdomain), falling back to
- * a monogram tile — most games ship `<link rel="icon" href="data:,">` and
- * have no favicon file. Live is the default state so it gets no marker; a
- * grey dot flags a game with no current deployment (first deploy still
- * uploading, or an abandoned one). The current deployment can only ever be
- * a finalized/ready one, so there's no in-between state to render.
- */
 const GameTile = ({ slug, name, live }: { slug: string; name: string; live: boolean }) => {
   const [faviconFailed, setFaviconFailed] = useState(false);
 
@@ -48,7 +40,9 @@ const GameTile = ({ slug, name, live }: { slug: string; name: string; live: bool
             src={`${gameUrl(slug)}/favicon.png`}
             alt=""
             loading="lazy"
-            onError={() => setFaviconFailed(true)}
+            onError={() => {
+              setFaviconFailed(true);
+            }}
             className="size-full rounded-md object-cover"
           />
         )}
@@ -62,7 +56,7 @@ const GameTile = ({ slug, name, live }: { slug: string; name: string; live: bool
 };
 
 const NoGamesYet = () => {
-  const { copy } = useCopyToClipboard();
+  const { copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
 
   return (
     <Empty className="min-h-[calc(100dvh-14rem)]">
@@ -77,7 +71,7 @@ const NoGamesYet = () => {
             <button
               type="button"
               onClick={() => {
-                void copy(INSTALL_PROMPT);
+                copy(INSTALL_PROMPT);
               }}
               className="hover:text-foreground cursor-pointer rounded-sm underline underline-offset-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30"
             >
@@ -114,18 +108,16 @@ const GamesSkeleton = () => (
 const GamesPage = () => {
   const orpc = useORPC();
   const qc = useQueryClient();
-  // One shared row highlight that springs to the hovered row (motion
-  // layoutId) instead of per-row hover backgrounds. Hover and focus-within
-  // paint the SAME surface as the rail disc in account-shell — one highlight
-  // recipe app-wide; keep them in lockstep.
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
 
-  const list = useQuery(orpc.deploy.list.queryOptions());
+  const list = useQuery(orpc.games.list.queryOptions());
+
   const remove = useMutation(
-    orpc.deploy.delete.mutationOptions({
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: orpc.deploy.list.queryKey() });
+    orpc.games.delete.mutationOptions({
+      onSuccess: async () => {
         toast.success("Game deleted");
+
+        await qc.invalidateQueries({ queryKey: orpc.games.list.key() });
       },
     }),
   );
@@ -135,7 +127,7 @@ const GamesPage = () => {
       action: {
         label: "Delete",
         onClick: async () => {
-          await remove.mutateAsync({ gameId: game.id });
+          await remove.mutateAsync({ slug: game.slug });
         },
       },
       description:
@@ -145,7 +137,7 @@ const GamesPage = () => {
 
   return (
     <section>
-      <h1 className="sr-only">Home</h1>
+      <h1 className="sr-only">My games</h1>
 
       {list.isError && (
         <p className="text-muted-foreground text-sm">
@@ -164,15 +156,23 @@ const GamesPage = () => {
                 <span>Last Updated</span>
               </div>
               {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover-only row highlight; the keyboard path is the CSS :focus-within styling on each row */}
-              <ul className="pt-1 text-sm" onMouseLeave={() => setHoveredRow(null)}>
+              <ul
+                className="pt-1 text-sm"
+                onMouseLeave={() => {
+                  setHoveredRow(null);
+                }}
+              >
                 {list.data.games.map((g) => {
                   const name = g.name ?? g.slug;
                   const deployed = g.deployment !== null;
+
                   return (
                     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover-only row highlight; the keyboard path is the CSS :focus-within styling below
                     <li
                       key={g.id}
-                      onMouseEnter={() => setHoveredRow(g.id)}
+                      onMouseEnter={() => {
+                        setHoveredRow(g.id);
+                      }}
                       className="group relative -mx-3 flex items-center gap-3 rounded-lg px-3 py-2 focus-within:bg-white/10 focus-within:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] focus-within:backdrop-blur-sm"
                     >
                       {hoveredRow === g.id && (
@@ -207,8 +207,10 @@ const GamesPage = () => {
                           size="sm"
                           aria-label={`Delete ${name}`}
                           className="peer absolute top-1/2 right-0 z-10 -translate-y-1/2 opacity-0 transition-opacity duration-100 group-hover:opacity-100 focus-visible:opacity-100"
-                          onClick={() => confirmDelete(g)}
-                          loading={remove.isPending && remove.variables?.gameId === g.id}
+                          onClick={() => {
+                            confirmDelete(g);
+                          }}
+                          loading={remove.isPending && remove.variables?.slug === g.slug}
                         >
                           <Trash2Icon className="size-3.5" />
                         </Button>
@@ -230,5 +232,5 @@ const GamesPage = () => {
 
 export const Route = createFileRoute("/_account/home")({
   component: GamesPage,
-  head: () => ({ meta: [{ title: "Home — Vibedgames" }] }),
+  head: () => ({ meta: [{ title: "My games — Vibedgames" }] }),
 });

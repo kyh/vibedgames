@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { jsonValueSchema } from "../json";
+import { jsonValueSchema } from "../json.ts";
 
 /** Serialized `state`, per call. The provider's own ceiling is far higher. */
 export const MAX_STATE_BYTES = 64 * 1024;
@@ -50,8 +50,6 @@ export const decideInput = z.object({
       (questions) => Object.keys(questions).length <= MAX_QUESTIONS,
       `at most ${MAX_QUESTIONS} questions`,
     ),
-  // Any JSON. Size-checked in the handler, where the bytes are what matter
-  // rather than the shape.
   state: stateSchema,
 });
 

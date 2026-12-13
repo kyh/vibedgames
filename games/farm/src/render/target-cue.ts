@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
-import { TILE } from "../config";
+import { TILE } from "../config.ts";
 
-// Pixel corners leave the crop, ore or tool impact in the center unobscured.
 export const drawTarget = (
   g: Phaser.GameObjects.Graphics,
   tx: number,
@@ -12,6 +11,7 @@ export const drawTarget = (
   const x = tx * TILE;
   const y = ty * TILE;
   g.fillStyle(color, active ? 0.11 : 0.05).fillRect(x, y, TILE, TILE);
+
   for (const dx of [-1, 1]) {
     for (const dy of [-1, 1]) {
       const cx = x + (dx === 1 ? 0 : TILE - 1);

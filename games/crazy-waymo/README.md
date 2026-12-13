@@ -12,7 +12,7 @@ pnpm --filter @repo/crazy-waymo test        # headless world-gen invariant harne
 vg playtest --game crazy-waymo              # drive the deployed build in a real browser
 ```
 
-World tooling (see [CLAUDE.md](./CLAUDE.md) for when each is required): `pnpm bake:world` regenerates + installs `public/world/*.bin`, `pnpm bake:map` re-bakes the OSM vector network + street mask, `pnpm lint:streets` prints a street-mask sanity report.
+World tooling (see [AGENTS.md](./AGENTS.md) for when each is required): `pnpm bake:world` regenerates + installs `public/world/*.bin`, `pnpm bake:map` re-bakes the OSM vector network + street mask, `pnpm lint:streets` prints a street-mask sanity report.
 
 ## Routes
 
@@ -34,17 +34,17 @@ World tooling (see [CLAUDE.md](./CLAUDE.md) for when each is required): `pnpm ba
 
 ## Controls
 
-| Input                         | Action                                                   |
-| ----------------------------- | -------------------------------------------------------- |
-| W / ↑ (pad RT, touch HOLD)    | go                                                       |
-| S / ↓ (pad LT, touch BRAKE)   | stop / reverse                                           |
-| ← → (pad L-stick, touch DRAG) | steer                                                    |
-| Shift (pad B/RB, touch 🔥)    | boost                                                    |
-| M (touch 🔊)                  | mute                                                     |
-| Esc (touch: the page's Pause) | pause — the overlay also holds RESTART RUN               |
-| Tab (touch: tap the minimap)  | city map — tap a street and the taxi drives itself there |
-| R                             | restart                                                  |
+| Input                           | Action                                                   |
+| ------------------------------- | -------------------------------------------------------- |
+| W / ↑ (pad RT, touch HOLD)      | go                                                       |
+| S / ↓ (pad LT, touch BRAKE)     | stop / reverse                                           |
+| ← → (pad L-stick, touch DRAG)   | steer                                                    |
+| Shift (pad B/RB, touch 🔥)      | boost                                                    |
+| 🔊 button (title screen, pause) | mute                                                     |
+| Esc (touch: the page's Pause)   | pause — the overlay also holds RESTART RUN               |
+| Tab (touch: tap the minimap)    | city map — tap a street and the taxi drives itself there |
+| R                               | restart                                                  |
 
 Multiplayer: everyone auto-joins a shared room via `@vibedgames/multiplayer` — other drivers nearby appear as remote cars with chat bubbles.
 
-Architecture, world-bake rules (`WORLD_REV`), and headless verification hooks: [CLAUDE.md](./CLAUDE.md).
+Architecture, world-bake rules (`WORLD_REV`), and headless verification hooks: [AGENTS.md](./AGENTS.md).

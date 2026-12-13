@@ -1,9 +1,10 @@
-import { MAX_ENERGY } from "../config";
-import { itemName, sameItem } from "../data/items";
-import type { Item } from "../data/items";
-import type { Inventory } from "./inventory";
+import { MAX_ENERGY } from "../config.ts";
+import { itemName, sameItem } from "../data/items.ts";
+import type { Item } from "../data/items.ts";
+import type { Inventory } from "./inventory.ts";
 
 export const MILL = { x: 72, y: 46 };
+
 export const millCounter = (x: number, y: number) =>
   y === MILL.y && (x === MILL.x || x === MILL.x + 1);
 
@@ -16,6 +17,7 @@ interface Recipe {
 }
 
 const carrot: Item = { crop: "carrot", kind: "produce" };
+
 export const BAKES = [
   {
     energy: 18,
@@ -35,6 +37,7 @@ export const BAKES = [
 ] as const satisfies readonly Recipe[];
 
 export type Bake = (typeof BAKES)[number];
+
 export type Serve = "eat" | "sell";
 
 interface Baker {
@@ -50,8 +53,6 @@ export const available = (baker: Baker, input: Item) =>
 export const energyGain = (baker: Baker, recipe: Bake) =>
   Math.min(MAX_ENERGY - baker.energy, recipe.energy);
 
-// The order is either eaten or sold on the spot. Nothing is withdrawn until
-// every ingredient and the selected outcome have been checked again.
 export const bake = (
   baker: Baker,
   recipe: Bake,
@@ -62,25 +63,31 @@ export const bake = (
   if (pending) {
     return "Waiting for the farm to sync.";
   }
+
   if (recipe.id === "cake" && !known) {
     return "Learn the recipe from Willow first.";
   }
+
   if (serve === "eat" && energyGain(baker, recipe) <= 0) {
     return "Your energy is full.";
   }
+
   for (const item of recipe.ingredients) {
     if (available(baker, item) < 1) {
       return `Bring one ${itemName(item).toLowerCase()}.`;
     }
   }
+
   for (const item of recipe.ingredients) {
     baker.inv.remove(item);
   }
+
   if (serve === "eat") {
     baker.energy += energyGain(baker, recipe);
   } else {
     baker.gold += recipe.price;
     baker.work.goldEarned += recipe.price;
   }
+
   return null;
 };

@@ -1,3 +1,4 @@
+import { parseJson } from "@repo/contract/json";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -6,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -15,14 +17,9 @@ import path from "node:path";
 import ignore from "ignore";
 import { create as tarCreate, extract as tarExtract } from "tar";
 
-import { isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import { isJsonObject, isJsonString } from "./types.ts";
+import type { JsonObject, JsonValue } from "./types.ts";
 
-/**
- * Patterns ALWAYS excluded from a source archive, regardless of .gitignore —
- * build output, VCS internals, and (critically) secrets. Source upload is a
- * publish: anything left in the folder becomes forkable by anyone.
- */
 const HARD_EXCLUDES = [
   "node_modules",
   ".git",
@@ -36,7 +33,7 @@ const HARD_EXCLUDES = [
   "coverage",
   ".DS_Store",
   "*.log",
-  // secrets — never ship these
+  // WARNING: secrets below must never ship in an archive.
   ".env",
   ".env.*",
   "*.pem",
@@ -49,196 +46,267 @@ const HARD_EXCLUDES = [
   "id_ed25519",
   ".npmrc",
   ".git-credentials",
-  // archives (avoid bundling our own output)
   "*.tgz",
   "*.tar.gz",
 ];
 
-export interface SourceArchive {
-  /** absolute path to the temp .tgz */
-  path: string;
-  sha256: string;
-  bytes: number;
-  /** posix relative paths included, for display */
-  files: string[];
-}
-
-/**
- * Build the exclusion predicate. HARD_EXCLUDES live in their OWN matcher,
- * checked independently of the user's .gitignore/.vibedgamesignore — so a
- * negation like `!.env` in a user ignore file can NOT un-exclude a secret.
- * A path is excluded if EITHER matcher says so.
- */
-const buildIgnorer = (root: string): ((rel: string) => boolean) => {
+const buildIgnorer: (root: string) => (rel: string) => boolean = (root) => {
   const hard = ignore().add(HARD_EXCLUDES);
   const user = ignore();
+
   for (const name of [".gitignore", ".vibedgamesignore"]) {
     const p = path.join(root, name);
+
     if (existsSync(p)) {
       user.add(readFileSync(p, "utf-8"));
     }
   }
+
   return (rel) => hard.ignores(rel) || user.ignores(rel);
 };
 
-/** Walk `root`, returning posix relative paths of files not ignored. Ignored
- *  directories are pruned (not descended into) for speed. */
-const collectFiles = (root: string, ignored: (rel: string) => boolean): string[] => {
+const collectFiles = (root: string, ignored: (rel: string) => boolean) => {
   const out: string[] = [];
-  const walk = (dir: string): void => {
+
+  const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, entry.name);
       const rel = path.relative(root, abs).split(path.sep).join("/");
+
       if (!rel) {
         continue;
       }
-      // `ignore` matches dirs via a trailing slash; test both forms.
+
       if (entry.isDirectory()) {
         if (ignored(`${rel}/`) || ignored(rel)) {
           continue;
         }
+
         walk(abs);
       } else if (entry.isFile()) {
         if (ignored(rel)) {
           continue;
         }
+
         out.push(rel);
       }
     }
   };
+
   walk(root);
+
   return out.toSorted();
 };
 
-/** Version of an installed dependency, searching node_modules up the tree. */
-const installedVersion = (root: string, name: string): string | null => {
-  let dir = root;
-  while (true) {
-    const p = path.join(dir, "node_modules", name, "package.json");
-    if (existsSync(p)) {
-      try {
-        const pkg: JsonValue = JSON.parse(readFileSync(p, "utf-8"));
-        const v = isJsonObject(pkg) ? pkg.version : undefined;
-        if (isJsonString(v)) {
-          return v;
-        }
-      } catch {
-        /* fall through to parent */
-      }
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) {
-      return null;
-    }
-    dir = parent;
-  }
-};
-const resolveSpec = (root: string, name: string, spec: string): string | null => {
-  if (spec.startsWith("workspace:")) {
-    const range = spec.slice("workspace:".length);
-    // Explicit range (e.g. workspace:^1.2.3) — keep the literal range.
-    if (/\d/u.test(range)) {
-      return range;
-    }
-    const v = installedVersion(root, name);
-    if (!v) {
-      return null;
-    }
-    if (range === "~") {
-      return `~${v}`;
-    }
-    if (range === "*") {
-      return v;
-      // exact pin
-    }
-    // "" or "^"
-    return `^${v}`;
-  }
-  // catalog: / catalog:<name> — resolve to the installed version, caret-pinned.
-  const v = installedVersion(root, name);
-  return v ? `^${v}` : null;
-};
-const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
-
-/**
- * Rewrite `workspace:` / `catalog:` dep specs in package.json to the concrete
- * versions currently installed in node_modules — mirroring what `pnpm publish`
- * does — so the forked project installs from npm. Returns the rewritten JSON
- * string, or null if there's nothing to change (the common standalone case).
- */
-const rewriteWorkspaceProtocols = (root: string): string | null => {
-  let pkg: JsonValue;
+const readManifest = (file: string) => {
   try {
-    pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf-8"));
+    const pkg: JsonValue = parseJson(readFileSync(file, "utf-8"));
+
+    return isJsonObject(pkg) ? pkg : null;
   } catch {
     return null;
   }
-  if (!isJsonObject(pkg)) {
+};
+
+const findInstalled = (from: string, name: string) => {
+  let dir = from;
+
+  while (true) {
+    const pkgDir = path.join(dir, "node_modules", name);
+    const manifestPath = path.join(pkgDir, "package.json");
+    const manifest = existsSync(manifestPath) ? readManifest(manifestPath) : null;
+
+    if (manifest !== null) {
+      return { dir: realpathSync(pkgDir), manifest };
+    }
+
+    const parent = path.dirname(dir);
+
+    if (parent === dir) {
+      return null;
+    }
+
+    dir = parent;
+  }
+};
+
+const resolveRange = (manifest: JsonObject, spec: string) => {
+  const v = manifest.version;
+
+  if (!isJsonString(v) || v === "") {
     return null;
   }
+
+  const range = spec.startsWith("workspace:") ? spec.slice("workspace:".length) : "^";
+
+  if (/\d/u.test(range)) {
+    return range;
+  }
+
+  if (range === "~") {
+    return `~${v}`;
+  }
+
+  if (range === "*") {
+    return v;
+  }
+
+  return `^${v}`;
+};
+
+const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+
+const VENDOR_DIR = "vendor";
+
+interface SourcePlan {
+  diskPathByArchivePath: Map<string, string>;
+  manifestTextByArchivePath: Map<string, string>;
+  slotByVendoredDir: Map<string, string>;
+}
+
+const archivePaths = (plan: SourcePlan) =>
+  [
+    ...new Set([...plan.diskPathByArchivePath.keys(), ...plan.manifestTextByArchivePath.keys()]),
+  ].toSorted();
+
+const manifestText = (manifest: JsonObject) => `${JSON.stringify(manifest, null, 2)}\n`;
+
+const fileSpec = (fromSlot: string, toSlot: string) => {
+  const rel = path.posix.relative(fromSlot, toSlot);
+
+  return `file:${rel.startsWith(".") ? rel : `./${rel}`}`;
+};
+
+const vendorPackage = (
+  pkg: { dir: string; manifest: JsonObject },
+  name: string,
+  plan: SourcePlan,
+) => {
+  const existing = plan.slotByVendoredDir.get(pkg.dir);
+
+  if (existing !== undefined) {
+    return existing;
+  }
+
+  const slot = `${VENDOR_DIR}/${name.split("/").at(-1) ?? name}`;
+
+  if (archivePaths(plan).some((p) => p.startsWith(`${slot}/`))) {
+    throw new Error(`Cannot vendor ${name}: "${slot}" already exists in the archive.`);
+  }
+
+  plan.slotByVendoredDir.set(pkg.dir, slot);
+
+  for (const rel of collectFiles(pkg.dir, buildIgnorer(pkg.dir))) {
+    if (rel !== "package.json") {
+      plan.diskPathByArchivePath.set(`${slot}/${rel}`, path.join(pkg.dir, rel));
+    }
+  }
+
+  const manifest = { ...pkg.manifest };
+  delete manifest.devDependencies;
+  delete manifest.scripts;
+  rewriteDependencies(pkg.dir, manifest, slot, plan);
+  plan.manifestTextByArchivePath.set(`${slot}/package.json`, manifestText(manifest));
+
+  return slot;
+};
+
+const rewriteDependencies = (dir: string, manifest: JsonObject, slot: string, plan: SourcePlan) => {
   let changed = false;
+
   for (const field of DEP_FIELDS) {
-    const deps = pkg[field];
+    const deps = manifest[field];
+
     if (!isJsonObject(deps)) {
       continue;
     }
+
     for (const [name, spec] of Object.entries(deps)) {
-      if (!isJsonString(spec)) {
+      if (!isJsonString(spec) || !(spec.startsWith("workspace:") || spec.startsWith("catalog:"))) {
         continue;
       }
-      if (!spec.startsWith("workspace:") && !spec.startsWith("catalog:")) {
+
+      const installed = findInstalled(dir, name);
+
+      if (installed === null) {
         continue;
       }
-      const resolved = resolveSpec(root, name, spec);
-      if (resolved && resolved !== spec) {
+
+      const resolved =
+        spec.startsWith("workspace:") && installed.manifest.private === true
+          ? fileSpec(slot, vendorPackage(installed, name, plan))
+          : resolveRange(installed.manifest, spec);
+
+      if (resolved !== null && resolved !== spec) {
         deps[name] = resolved;
         changed = true;
       }
     }
   }
-  return changed ? `${JSON.stringify(pkg, null, 2)}\n` : null;
+
+  return changed;
 };
+
 /**
  * Create a gzipped tar of `root`'s source (respecting .gitignore +
- * HARD_EXCLUDES) at a temp path. Returns the archive path, its sha256, byte
- * size, and the list of included files.
+ * HARD_EXCLUDES) at a temp path, installable outside its monorepo:
+ * `workspace:` and `catalog:` specs become the installed versions, and a
+ * private workspace package, which no registry serves, is copied into
+ * `vendor/<name>/` and depended on as `file:`. Returns the archive path, its
+ * sha256, byte size, and the list of included files.
  */
-export const packSource = async (root: string, tmpDir: string): Promise<SourceArchive> => {
-  const ignored = buildIgnorer(root);
-  const files = collectFiles(root, ignored);
-  if (files.length === 0) {
+export const packSource = async (root: string, tmpDir: string) => {
+  const rootFiles = collectFiles(root, buildIgnorer(root));
+
+  if (rootFiles.length === 0) {
     throw new Error("No source files to archive (everything was ignored?).");
   }
+
   mkdirSync(tmpDir, { recursive: true });
 
-  // If package.json uses pnpm-only protocols (workspace:/catalog:), a forked
-  // copy wouldn't `npm install` standalone. Rewrite them to concrete installed
-  // versions in the ARCHIVED package.json only (disk untouched) by staging the
-  // file list into a temp dir. No protocols → no staging (fast path).
-  const rewritten = files.includes("package.json") ? rewriteWorkspaceProtocols(root) : null;
-  let cwd = root;
-  let stage: string | null = null;
-  if (rewritten) {
-    stage = mkdtempSync(path.join(tmpDir, "stage-"));
-    for (const f of files) {
-      const dest = path.join(stage, f);
-      mkdirSync(path.dirname(dest), { recursive: true });
-      copyFileSync(path.join(root, f), dest);
+  const plan: SourcePlan = {
+    diskPathByArchivePath: new Map(rootFiles.map((f) => [f, path.join(root, f)])),
+    manifestTextByArchivePath: new Map(),
+    slotByVendoredDir: new Map(),
+  };
+
+  const manifest = rootFiles.includes("package.json")
+    ? readManifest(path.join(root, "package.json"))
+    : null;
+
+  if (manifest !== null && rewriteDependencies(root, manifest, "", plan)) {
+    plan.manifestTextByArchivePath.set("package.json", manifestText(manifest));
+  }
+
+  const files = archivePaths(plan);
+
+  const stage =
+    plan.manifestTextByArchivePath.size > 0 ? mkdtempSync(path.join(tmpDir, "stage-")) : null;
+
+  if (stage !== null) {
+    for (const [rel, from] of plan.diskPathByArchivePath) {
+      mkdirSync(path.dirname(path.join(stage, rel)), { recursive: true });
+      copyFileSync(from, path.join(stage, rel));
     }
-    writeFileSync(path.join(stage, "package.json"), rewritten);
-    cwd = stage;
+
+    for (const [rel, text] of plan.manifestTextByArchivePath) {
+      mkdirSync(path.dirname(path.join(stage, rel)), { recursive: true });
+      writeFileSync(path.join(stage, rel), text);
+    }
   }
 
   const tarball = path.join(tmpDir, `vg-source-${process.pid}-${files.length}.tgz`);
+
   try {
-    await tarCreate({ cwd, file: tarball, gzip: true, portable: true }, files);
+    await tarCreate({ cwd: stage ?? root, file: tarball, gzip: true, portable: true }, files);
   } finally {
-    if (stage) {
+    if (stage !== null) {
       rmSync(stage, { force: true, recursive: true });
     }
   }
 
   const buf = readFileSync(tarball);
+
   return {
     bytes: statSync(tarball).size,
     files,
@@ -247,9 +315,21 @@ export const packSource = async (root: string, tmpDir: string): Promise<SourceAr
   };
 };
 
+/**
+ * A deploy bundle: the build's files as a gzipped tar at a temp path, rooted
+ * at `dir` so `index.html` sits at the top, as `games.deploy` unpacks it.
+ */
+export const packBuild = async (dir: string, files: string[], tmpDir: string) => {
+  mkdirSync(tmpDir, { recursive: true });
+  const tarball = path.join(tmpDir, `vg-build-${process.pid}-${files.length}.tgz`);
+  await tarCreate({ cwd: dir, file: tarball, gzip: true, portable: true }, files);
+
+  return { bytes: statSync(tarball).size, path: tarball };
+};
+
 /** Extract a gzipped tar into `destDir` (created if needed). tar strips
  *  leading slashes and rejects `..` paths, so extraction stays inside dest. */
-export const extractSource = async (archivePath: string, destDir: string): Promise<void> => {
+export const extractSource = async (archivePath: string, destDir: string) => {
   mkdirSync(destDir, { recursive: true });
   await tarExtract({ cwd: destDir, file: archivePath });
 };

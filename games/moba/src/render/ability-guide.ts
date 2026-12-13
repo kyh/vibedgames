@@ -1,13 +1,9 @@
-// The native ability guide: a DOM toggle + dialog beside the HUD that explains
-// the local hero's kit. DOM rather than Phaser so it scrolls, wraps and is
-// reachable by keyboard/screen reader; ability buttons keep their cast action.
-
-import { HERO_BY_ID } from "../data/heroes";
-import type { AbilityKey } from "../data/heroes";
-import type { MatchResult } from "../scenes/game-scene";
-import type { Unit } from "../sim/types";
-import { FONT } from "./font";
-import { abilityExplanation, experienceProgress } from "./hud-presentation";
+import { HERO_BY_ID, SLOT_LABEL } from "../data/heroes.ts";
+import type { AbilityKey } from "../data/heroes.ts";
+import type { MatchResult } from "../scenes/game-scene.ts";
+import type { Unit } from "../sim/types.ts";
+import { FONT } from "./font.ts";
+import { abilityExplanation } from "./hud-presentation.ts";
 
 const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 
@@ -20,8 +16,8 @@ const CSS = `
   .moba-ability-guide button[aria-pressed=true]{background:#325c69;color:#fff2ce;border-color:#203b43}
   .moba-ability-guide .guide-toggle{position:absolute;width:112px;pointer-events:auto;background:#d4bb8c url(assets/ui/carved3.webp) center/100% 100% no-repeat;border:0}
   .moba-ability-guide .guide-toggle .guide-key{display:none}
-  .moba-ability-guide .guide-toggle[data-flat=true]{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:5px 0 0;background:none;color:#4a3320;font-size:12px;line-height:1}
-  .moba-ability-guide .guide-toggle[data-flat=true] .guide-key{display:block;font-size:9px;color:#8a7350}
+  .moba-ability-guide .guide-toggle[data-flat=true]{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:8px 0 0;background:none;color:#4a3320;font-size:12px;line-height:1}
+  .moba-ability-guide .guide-toggle[data-flat=true] .guide-key{display:block;font-size:11px;color:#5a3e22}
   .moba-ability-guide .guide-toggle[data-flat=true]:hover,.moba-ability-guide .guide-toggle[data-flat=true][aria-expanded=true]{color:#9c2f2f}
   .moba-ability-guide section{position:absolute;box-sizing:border-box;pointer-events:auto;display:flex;flex-direction:column;border:3px solid #786044;border-radius:3px;background:#e6d2a9;box-shadow:0 4px 0 #352c2260;overflow:hidden}
   .moba-ability-guide header{display:flex;flex-shrink:0;align-items:center;gap:8px;padding:7px 10px 0}
@@ -77,24 +73,24 @@ export interface AbilityGuideOptions {
   onClose: () => void;
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className = "",
-  text = "",
-): HTMLElementTagNameMap[K] => {
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
   const node = document.createElement(tag);
+
   if (className) {
     node.className = className;
   }
+
   if (text) {
     node.textContent = text;
   }
+
   return node;
 };
 
-const button = (className: string, text: string): HTMLButtonElement => {
+const button = (className: string, text: string) => {
   const node = el("button", className, text);
   node.type = "button";
+
   return node;
 };
 
@@ -105,8 +101,8 @@ export class AbilityGuide {
   private readonly panel = el("section");
   private readonly close = button("guide-close", "×");
   private readonly title = el("h2");
-  private readonly experience = el("p", "guide-xp");
-  private readonly tabs = KEYS.map((key) => ({ button: button("", key), key }));
+  private readonly arcana = el("p", "guide-xp");
+  private readonly tabs = KEYS.map((key) => ({ button: button("", SLOT_LABEL[key]), key }));
   private readonly copy = el("div", "guide-copy");
   private readonly name = el("h3");
   private readonly rank = el("p", "guide-rank");
@@ -135,14 +131,16 @@ export class AbilityGuide {
     this.panel.setAttribute("aria-label", "Champion ability guide");
     this.close.setAttribute("aria-label", "Close ability guide");
     const heading = el("div", "guide-heading");
-    heading.append(this.title, this.experience);
+    heading.append(this.title, this.arcana);
     const header = el("header");
     header.append(heading, this.close);
     const nav = el("nav");
     nav.setAttribute("aria-label", "Inspect an ability");
+
     for (const tab of this.tabs) {
       nav.append(tab.button);
     }
+
     this.copy.tabIndex = 0;
     this.copy.setAttribute("aria-label", "Ability details");
     this.copy.append(this.name, this.rank, this.description, this.costs, this.unlock);
@@ -150,37 +148,52 @@ export class AbilityGuide {
     this.panel.append(header, nav, this.copy, this.more);
     this.root.append(this.toggle, this.panel);
 
-    this.copy.addEventListener("scroll", () => this.refreshOverflow());
+    this.copy.addEventListener("scroll", () => {
+      this.refreshOverflow();
+    });
+
     for (const event of ["pointerdown", "pointerup", "pointermove", "click"]) {
-      this.root.addEventListener(event, (e) => e.stopPropagation());
+      this.root.addEventListener(event, (e) => {
+        e.stopPropagation();
+      });
     }
+
     this.root.addEventListener("keydown", this.fenceKey);
     this.root.addEventListener("keyup", this.fenceKey);
-    this.toggle.addEventListener("click", () => this.toggleGuide());
-    this.close.addEventListener("click", () => this.closeGuide());
+    this.toggle.addEventListener("click", () => {
+      this.toggleGuide();
+    });
+    this.close.addEventListener("click", () => {
+      this.closeGuide();
+    });
+
     for (const tab of this.tabs) {
       tab.button.addEventListener("click", () => {
         this.selected = tab.key;
         this.refresh();
       });
     }
+
     document.head.append(this.style);
     document.body.append(this.root);
   }
 
-  get open(): boolean {
-    return !this.panel.hidden;
+  get open() {
+    return this.panel.hidden === false;
   }
 
   /** The toggle's action, shared with its G key twin in the HUD scene. */
-  toggleGuide(): void {
-    if (this.gs.matchResult || this.gs.controlsPaused || this.options.blocked()) {
+  toggleGuide() {
+    if (this.gs.matchResult !== null || this.gs.controlsPaused || this.options.blocked()) {
       return;
     }
+
     if (this.open) {
       this.closeGuide();
+
       return;
     }
+
     this.panel.hidden = false;
     this.root.dataset.open = "true";
     this.toggle.setAttribute("aria-expanded", "true");
@@ -190,44 +203,51 @@ export class AbilityGuide {
   }
 
   private closingEscape = false;
-  /** Keys inside the dialog belong to it: Tab cycles focus, Escape closes
-   *  (and its keyup is swallowed so the pause overlay never sees a stray
-   *  Escape release), Q/W/E/R inspect. Only M (mute) passes through. */
-  private readonly fenceKey = (event: KeyboardEvent): void => {
+  private readonly fenceKey = (event: KeyboardEvent) => {
     if (this.open) {
-      if (event.key !== "m" && event.key !== "M") {
-        event.stopPropagation();
-      }
+      event.stopPropagation();
+
       if (event.key === "Tab" && event.type === "keydown") {
         event.preventDefault();
+
         const focusable: HTMLElement[] = [
           this.close,
           ...this.tabs.map((tab) => tab.button),
           this.copy,
         ];
+
         const { activeElement } = document;
+
         const current =
           activeElement instanceof HTMLElement ? focusable.indexOf(activeElement) : -1;
+
         focusable[
           (current + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length
         ]?.focus();
+
         return;
       }
+
       if (event.key === "Escape") {
         if (event.type === "keydown") {
           event.preventDefault();
           this.closingEscape = true;
           this.closeGuide();
         }
+
         return;
       }
+
       if (event.key.toUpperCase() === "G") {
         if (event.type === "keydown") {
           this.closeGuide();
         }
+
         return;
       }
-      const key = KEYS.find((k) => k === event.key.toUpperCase());
+
+      const key = KEYS.find((k) => SLOT_LABEL[k] === event.key.toUpperCase());
+
       if (key && event.type === "keydown") {
         this.selected = key;
         this.refresh();
@@ -240,51 +260,64 @@ export class AbilityGuide {
     }
   };
 
-  closeGuide(focus = true): void {
+  closeGuide(focus = true) {
     if (!this.open) {
       return;
     }
+
     this.panel.hidden = true;
     this.root.dataset.open = "false";
     this.toggle.setAttribute("aria-expanded", "false");
     this.options.onClose();
+
     if (focus) {
       this.toggle.focus();
     }
   }
 
   /** Hide the whole surface (result screen), not just the dialog. */
-  hide(): void {
+  hide() {
     this.closeGuide(false);
     this.root.hidden = true;
   }
 
-  refresh(): void {
+  refresh() {
     const me = this.gs.player;
     const hero = me?.hero;
-    this.root.hidden = !hero || !!this.gs.matchResult || this.options.blocked();
+    const blocked = this.options.blocked();
+    this.toggle.disabled = blocked;
+    this.root.hidden =
+      !hero || !!this.gs.matchResult || (blocked && this.toggle.dataset.flat !== "true");
+
     if (!me || !hero || !this.open) {
       return;
     }
-    const signature = `${hero.defId}:${hero.level}:${Math.floor(hero.xp)}:${hero.abilityPoints}:${
-      me.alive
-    }:${this.selected}:${KEYS.map((key) => hero.abilities[key].rank).join(",")}`;
+
+    const signature = `${hero.defId}:${hero.upgrades.arcana}:${me.alive}:${this.selected}:${KEYS.map(
+      (key) => hero.abilities[key].rank,
+    ).join(",")}`;
+
     if (signature === this.signature) {
       this.refreshOverflow();
+
       return;
     }
+
     this.signature = signature;
     const explanation = abilityExplanation(hero, this.selected);
+
     if (!explanation) {
       return;
     }
+
     this.title.textContent = HERO_BY_ID[hero.defId]?.name ?? "Your champion";
-    this.experience.textContent = `Level ${hero.level} · ${experienceProgress(hero).text}`;
+    this.arcana.textContent = `Arcana tier ${hero.upgrades.arcana}`;
     this.name.textContent = explanation.name;
     this.rank.textContent = explanation.rank;
     this.description.textContent = explanation.description;
     this.costs.textContent = explanation.costs;
-    this.unlock.textContent = me.alive ? explanation.unlock : "Upgrade after respawning";
+    this.unlock.textContent = explanation.unlock;
+
     for (const tab of this.tabs) {
       tab.button.setAttribute("aria-pressed", String(tab.key === this.selected));
       tab.button.setAttribute(
@@ -292,19 +325,22 @@ export class AbilityGuide {
         `Inspect ${tab.key}: ${HERO_BY_ID[hero.defId]?.abilities[tab.key].name ?? tab.key}`,
       );
     }
+
     this.refreshOverflow();
   }
 
-  private refreshOverflow(): void {
+  private refreshOverflow() {
     const more =
       this.open && this.copy.scrollHeight - this.copy.clientHeight - this.copy.scrollTop > 2;
+
     const visibility = more ? "visible" : "hidden";
+
     if (this.more.style.visibility !== visibility) {
       this.more.style.visibility = visibility;
     }
   }
 
-  place(at: GuidePlacement): void {
+  place(at: GuidePlacement) {
     this.toggle.dataset.flat = String(at.flat);
     this.toggle.style.width = `${at.toggleWidth}px`;
     this.toggle.style.height = `${at.toggleHeight}px`;
@@ -317,7 +353,7 @@ export class AbilityGuide {
   }
 
   /** DOM, not a Phaser object: the owning scene must remove it on shutdown. */
-  destroy(): void {
+  destroy() {
     this.root.remove();
     this.style.remove();
   }

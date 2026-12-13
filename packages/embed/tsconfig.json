@@ -1,9 +1,8 @@
 {
-  "extends": "@kyh/tsconfig/base.json",
+  "extends": "@kyh/tsconfig/node.json",
   "compilerOptions": {
-    "lib": ["ES2023", "dom", "dom.iterable"],
-    "module": "ESNext",
-    "moduleResolution": "bundler"
+    "lib": ["ES2024", "dom", "dom.iterable"],
+    "types": ["node"]
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist"]

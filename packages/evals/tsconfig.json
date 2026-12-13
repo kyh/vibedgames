@@ -1,0 +1,9 @@
+{
+  "extends": "@kyh/tsconfig/node.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  "include": ["src", "test"],
+  "exclude": ["node_modules"]
+}

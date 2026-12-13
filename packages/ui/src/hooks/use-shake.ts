@@ -1,6 +1,6 @@
 import { useAnimate, useReducedMotion } from "motion/react";
 
-import { SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "@repo/ui/lib/motion";
+import { SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "#/lib/motion.ts";
 
 /**
  * Horizontal error shake. Attach the returned `scope` to the element to nudge,
@@ -14,11 +14,16 @@ import { SHAKE_KEYFRAMES, SHAKE_TRANSITION } from "@repo/ui/lib/motion";
 export const useShake = () => {
   const [scope, animate] = useAnimate();
   const reduceMotion = useReducedMotion();
+
   const shake = () => {
-    if (reduceMotion || !scope.current) {
+    const target: unknown = scope.current;
+
+    if (reduceMotion === true || !(target instanceof Element)) {
       return;
     }
-    animate(scope.current, SHAKE_KEYFRAMES, SHAKE_TRANSITION);
+
+    animate(target, SHAKE_KEYFRAMES, SHAKE_TRANSITION);
   };
+
   return [scope, shake] as const;
 };

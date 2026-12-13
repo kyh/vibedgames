@@ -1,23 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEASONS } from "../src/data/calendar";
-import type { Season } from "../src/data/calendar";
-import { FISH, FISH_IDS, localCatch, rollFish } from "../src/data/fish";
-import type { FishId, FishingSpot } from "../src/data/fish";
-import { BAR_H, reelLayout } from "../src/render/fishing-layout";
-import { hotbarGrid } from "../src/render/hotbar-layout";
-import { hintFor } from "../src/ui/action-hints";
-import { fishingSpotAt } from "../src/world/regions";
-import { World } from "../src/world/world";
+import { SEASONS } from "../src/data/calendar.ts";
+import type { Season } from "../src/data/calendar.ts";
+import { FISH, FISH_IDS, localCatch, rollFish } from "../src/data/fish.ts";
+import type { FishId, FishingSpot } from "../src/data/fish.ts";
+import { BAR_H, reelLayout } from "../src/render/fishing-layout.ts";
+import { hotbarGrid } from "../src/render/hotbar-layout.ts";
+import { hintFor } from "../src/ui/action-hints.ts";
+import { fishingSpotAt } from "../src/world/regions.ts";
+import { World } from "../src/world/world.ts";
 
-// Sample each equal-sized slice of the random interval once for repeatable
-// odds checks, including rare catches at both ends of the skill curve.
 const tally = (spot: FishingSpot, season: Season, level: number) => {
   const counts = new Map<FishId, number>();
+
   for (let i = 0; i < 2048; i += 1) {
     const fish = rollFish(season, level, () => (i + 0.5) / 2048, spot);
     counts.set(fish.id, (counts.get(fish.id) ?? 0) + 1);
   }
+
   return counts;
 };
 
@@ -25,13 +25,17 @@ test("fishing spots improve the local catch without locking journal entries", ()
   for (const season of SEASONS) {
     const eligible = FISH_IDS.filter((id) => {
       const { seasons } = FISH[id];
+
       return seasons === "all" || seasons.includes(season);
     });
+
     for (const level of [0, 10]) {
       const ordinary = tally("valley", season, level);
+
       for (const spot of ["lake", "cove"] as const) {
         const local = tally(spot, season, level);
         assert.deepEqual([...local.keys()], eligible);
+
         for (const fish of localCatch(spot, season)) {
           assert.ok((local.get(fish.id) ?? 0) > (ordinary.get(fish.id) ?? 0), fish.id);
         }
@@ -42,6 +46,7 @@ test("fishing spots improve the local catch without locking journal entries", ()
 
 test("rod hints reflect the season and the bobber's destination", () => {
   const world = new World();
+
   const cast = (tx: number, ty: number, day: number) =>
     hintFor({
       amHost: true,
@@ -54,6 +59,7 @@ test("rod hints reflect the season and the bobber's destination", () => {
       ty,
       world,
     }) ?? "";
+
   assert.equal(fishingSpotAt(115, 17), "lake");
   assert.equal(fishingSpotAt(145, 72), "cove");
   assert.match(cast(115, 17, 29), /Rainbow Trout/u);
@@ -65,6 +71,7 @@ test("rod hints reflect the season and the bobber's destination", () => {
 
 test("the fishing meter and prompt fit between the HUD and hotbar after resizing", () => {
   const safe = { bottom: 8, left: 0, right: 0, top: 0 };
+
   for (const [width, height] of [
     [320, 568],
     [390, 844],

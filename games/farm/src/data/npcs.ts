@@ -1,4 +1,4 @@
-import type { Item } from "./items";
+import type { Item } from "./items.ts";
 
 export type NpcId = "willow" | "finn" | "hazel";
 
@@ -16,11 +16,8 @@ export interface NpcDef {
 
 export type NpcTable = { [K in NpcId]: NpcDef };
 
-// Gifts of an unlisted kind get a polite shrug.
-const taste =
-  (by: Partial<Record<Item["kind"], GiftReaction>>) =>
-  (it: Item): GiftReaction =>
-    by[it.kind] ?? "neutral";
+const taste = (by: Partial<Record<Item["kind"], GiftReaction>>) => (it: Item) =>
+  by[it.kind] ?? "neutral";
 
 const HAZEL_ORES: ReadonlySet<string> = new Set(["crystal", "copper", "coal"]);
 const hazelTaste = taste({ fish: "like", forage: "dislike" });
@@ -78,6 +75,7 @@ export const REACTION_DELTA = {
   love: 25,
   neutral: 5,
 } satisfies Record<GiftReaction, number>;
+
 export const REACTION_LINE = {
   dislike: "Hmph. Not really my thing.",
   like: "How thoughtful, thank you!",
@@ -85,19 +83,16 @@ export const REACTION_LINE = {
   neutral: "Oh… thanks, I suppose.",
 } satisfies Record<GiftReaction, string>;
 
-export const giftable = (item: Item): boolean =>
+export const giftable = (item: Item) =>
   (item.kind === "resource" && HAZEL_ORES.has(item.res)) ||
   item.kind === "produce" ||
   item.kind === "fish" ||
   item.kind === "forage" ||
   item.kind === "animal_product";
 
-export const hearts = (friendship: number): number =>
-  // 0..10 hearts, 50 pts each
+export const hearts = (friendship: number) =>
   Math.max(0, Math.min(10, Math.floor(friendship / 50)));
 
-// Trail repairs change how the villagers greet the farmer. Each has a memory
-// of the storm and a reason to keep visiting after the lanterns are lit.
 const MEMORIES = {
   finn: [
     "Fog like milk that night. The bell on my net was all I could hear.",
@@ -121,15 +116,20 @@ const MEMORIES = {
 
 export const greetingFor = (id: NpcId, day: number, lit: number, friendship: number) => {
   const lines = MEMORIES[id];
+
   if (lit === 2 && friendship >= 150 && day % 2 === 0) {
     return lines[3];
   }
+
   if (day % 3 === 1) {
     return lines[Math.min(2, lit)] ?? lines[0];
   }
+
   const npc = NPCS[id];
+
   if (day % 3 === 2) {
     return npc.greeting;
   }
+
   return npc.lines[(Math.floor(day / 3) - 1) % npc.lines.length] ?? npc.greeting;
 };

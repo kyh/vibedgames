@@ -1,34 +1,42 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { defineCommand } from "citty";
+import type { z } from "zod";
+import type { RouterOutputs } from "@repo/contract";
 import { consola } from "consola";
-import { endpointPath, queueAppId } from "@repo/contract/generate/queue-path";
 
-import { createClient, forwardJson } from "../lib/api.js";
+import {
+  animate3dInput,
+  imageInput,
+  model3dInput,
+  musicInput,
+  removeBackgroundInput,
+  soundInput,
+  speechInput,
+  videoInput,
+} from "@repo/contract/generate/media-schema";
+
+import { createClient } from "../lib/api.ts";
 import {
   CodexError,
   generateImagesWithCodex,
   placeCodexOutputs,
   chooseProvider,
-} from "../lib/codex.js";
-import { parseDownloadFlag, parseRunInput, readExplicitLocalFile } from "../lib/media-args.js";
-import type { DownloadFlag } from "../lib/media-args.js";
-import { downloadMedia, extractMediaRefs } from "../lib/media-download.js";
-import { waitForCompletion } from "../lib/media-poll.js";
-import { uploadFile } from "../lib/media-upload.js";
-import { isJsonOutput, outputArgs, writeJson, writeStructured } from "../lib/output.js";
-import { isJsonNumber, isJsonObject, isJsonString } from "../lib/types.js";
-import type { JsonObject, JsonValue } from "../lib/types.js";
+} from "../lib/codex.ts";
+import { parseDownloadFlag, parseRunInput, readExplicitLocalFile } from "../lib/media-args.ts";
+import type { DownloadFlag } from "../lib/media-args.ts";
+import { downloadMedia, extractMediaRefs } from "../lib/media-download.ts";
+import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
+import { waitForCompletion } from "../lib/media-poll.ts";
+import { uploadFile } from "../lib/media-upload.ts";
+import { isJsonOutput, outputArgs, writeJson, writeStructured } from "../lib/output.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "../lib/types.ts";
+import type { JsonObject, JsonValue } from "../lib/types.ts";
 
-// One source of truth for the download shapes: they are `downloadMedia`'s own
-// result, not a second copy that can drift from it.
 type DownloadOutcome = Awaited<ReturnType<typeof downloadMedia>>;
+
 type DownloadFailure = DownloadOutcome["failed"][number];
+
 type FormatMismatch = DownloadOutcome["mislabeled"][number];
 
-// Action-specific fields for the status-command payload. `result` wraps
-// the raw fal payload under `result:` so fal's own keys can't clobber
-// our top-level (action / endpoint_id / request_id). `status` cherry-
-// picks known fields for the same reason.
 interface ActionFields {
   status?: string;
   queue_position?: number;
@@ -36,92 +44,71 @@ interface ActionFields {
   result?: JsonValue;
 }
 
-const buildActionFields = (
-  action: "status" | "result" | "cancel",
-  data: JsonValue,
-): ActionFields => {
+const buildActionFields = (action: "status" | "result" | "cancel", data: JsonValue) => {
   if (action === "result") {
     return { result: data };
   }
+
   if (action === "status" && isJsonObject(data)) {
     const fields: ActionFields = {};
+
     if (isJsonString(data.status)) {
       fields.status = data.status;
     }
+
     if (isJsonNumber(data.queue_position)) {
       fields.queue_position = data.queue_position;
     }
+
     if (data.logs !== undefined) {
       fields.logs = data.logs;
     }
+
     return fields;
   }
+
   return {};
 };
 
-/**
- * True when stdout is carrying data rather than a progress narrative, so
- * spinners and status lines must stay off it. `--field` counts: its whole
- * point is that the output can be captured by a shell verbatim.
- */
-const isStructuredOutput = (args: { json?: boolean; field?: string }): boolean =>
+const isStructuredOutput = (args: { json?: boolean; field?: string }) =>
   isJsonOutput(args) || Boolean(args.field);
 
-const extractMediaUrls = (result: JsonValue): string[] =>
-  extractMediaRefs(result).map((r) => r.url);
+const extractMediaUrls = (result: JsonValue) => extractMediaRefs(result).map((r) => r.url);
 
-// ---- run --------------------------------------------------------------------
-
-/**
- * A downloaded file whose extension does not match the bytes inside it.
- *
- * The model, not the CLI, picks the output format, so asking for `board.png`
- * from an endpoint that returns JPEG produces a `.png` full of JPEG. The next
- * tool in the pipeline reports "bad signature" with no hint of where it came
- * from, so name it here while the cause is still on screen.
- */
-const warnMislabeled = (mislabeled: FormatMismatch[]): void => {
+const warnMislabeled = (mislabeled: FormatMismatch[]) => {
   for (const m of mislabeled) {
     consola.warn(`  ${m.path} holds ${m.actual.toUpperCase()} data, not what its extension says`);
   }
 };
-// Delegate image generation to the local Codex CLI instead of the
-// vibedgames model runner. Produces local files directly (Codex writes
-// to disk), so there's no queue, no request polling, and no vibedgames
-// backend call. The `--download` template still controls output naming;
-// without it we default to cwd.
+
 const runViaCodex = async (opts: {
   args: { async?: boolean; json?: boolean; field?: string; quiet?: boolean };
   finalInput: JsonObject;
   downloadFlag: DownloadFlag;
   endpoint_id: string;
-}): Promise<void> => {
+}) => {
   const { args, finalInput, downloadFlag, endpoint_id } = opts;
-  if (args.async) {
+
+  if (args.async === true) {
     consola.error("--async is not supported with --provider codex (Codex runs synchronously).");
     process.exit(1);
   }
 
   let result: Awaited<ReturnType<typeof generateImagesWithCodex>>;
+
   try {
     result = await generateImagesWithCodex({ input: finalInput });
   } catch (error) {
     if (error instanceof CodexError) {
-      // Expected, user-facing failure (codex missing / declined / exec
-      // error). Present it cleanly with a deterministic exit code instead
-      // of an unhandled stack trace — consola.error goes to stderr, so it
-      // never corrupts a --json consumer's stdout. Codex's own output
-      // already streamed straight to stderr as it ran (and the message
-      // already names the vibedgames fallback), so we don't reprint here.
       consola.error(error.message);
       process.exit(1);
     }
+
     throw error;
   }
+
   const { requestId, rawFiles, prompt, ignoredReferences } = result;
-  // Warn about dropped (non-local) references on stderr regardless of
-  // --json/--quiet — stderr never corrupts the JSON payload — and also
-  // record them in the JSON so an agent parsing stdout sees the signal.
+
   for (const ref of ignoredReferences) {
     consola.warn(`Ignored non-local reference (codex needs a local file path): ${ref}`);
   }
@@ -137,18 +124,22 @@ const runViaCodex = async (opts: {
     result: { images: downloaded.map((path) => ({ path })), prompt, provider: "codex" },
     status: "completed",
   };
+
   if (failed.length > 0) {
     payload.download_failures = failed;
   }
+
   if (ignoredReferences.length > 0) {
     payload.ignored_references = ignoredReferences;
   }
 
   if (!writeStructured(payload, args)) {
     consola.success(`Codex generated ${downloaded.length} image(s) (${requestId})`);
+
     for (const path of downloaded) {
       consola.log(`  ${path}`);
     }
+
     for (const f of failed) {
       consola.warn(`  failed: ${f.url} (${f.error})`);
     }
@@ -158,48 +149,121 @@ const runViaCodex = async (opts: {
     process.exit(1);
   }
 };
+
 const buildRunPayload = (
   endpointId: string,
   completed: { request_id: string; result: JsonValue },
   downloaded: DownloadOutcome | undefined,
-): RunCompletedPayload => {
+) => {
   const payload: RunCompletedPayload = {
     endpoint_id: endpointId,
     request_id: completed.request_id,
     result: completed.result,
     status: "completed",
   };
+
   if (!downloaded) {
     return payload;
   }
+
   payload.downloaded_files = downloaded.downloaded;
+
   if (downloaded.failed.length > 0) {
     payload.download_failures = downloaded.failed;
   }
+
   if (downloaded.mislabeled.length > 0) {
     payload.download_format_mismatches = downloaded.mislabeled;
   }
+
   return payload;
 };
 
 const reportRun = (
   completed: { request_id: string; result: JsonValue },
   downloaded: DownloadOutcome | undefined,
-): void => {
+) => {
   consola.success(`Run completed (${completed.request_id})`);
+
   if (downloaded) {
     for (const file of downloaded.downloaded) {
       consola.log(`  ${file}`);
     }
+
     for (const f of downloaded.failed) {
       consola.warn(`  failed: ${f.url} (${f.error})`);
     }
+
     warnMislabeled(downloaded.mislabeled);
   }
-  if (!downloaded?.downloaded.length) {
+
+  if (
+    downloaded === undefined ||
+    downloaded.downloaded.length === undefined ||
+    downloaded.downloaded.length === 0
+  ) {
     for (const url of extractMediaUrls(completed.result)) {
       consola.log(`  ${url}`);
     }
+  }
+};
+
+type Submission = RouterOutputs["generate"]["run"];
+
+const finishRun = async (
+  client: ReturnType<typeof createClient>,
+  opts: {
+    args: { async?: boolean; json?: boolean; field?: string; quiet?: boolean };
+    downloadFlag: DownloadFlag;
+    submission: Submission;
+  },
+) => {
+  const { args, downloadFlag, submission } = opts;
+  const { endpoint_id } = submission;
+  const requestId = submission.request_id;
+
+  if (args.async === true) {
+    const payload = {
+      endpoint_id,
+      hint: `Check status: vg generate status ${endpoint_id} ${requestId}`,
+      request_id: requestId,
+      status: submission.status,
+    };
+
+    if (!writeStructured(payload, args)) {
+      consola.success(`Submitted ${endpoint_id}`);
+      consola.log(`  request_id: ${requestId}`);
+    }
+
+    return;
+  }
+
+  const completed =
+    submission.status === "COMPLETED"
+      ? { request_id: requestId, result: submission.result }
+      : await waitForCompletion(client, endpoint_id, requestId, {
+          quiet: Boolean(args.quiet) || isStructuredOutput(args),
+        });
+
+  let downloaded: Awaited<ReturnType<typeof downloadMedia>> | undefined;
+
+  if (downloadFlag.mode === "on") {
+    const refs = extractMediaRefs(completed.result);
+    downloaded = await downloadMedia({
+      refs,
+      requestId: completed.request_id,
+      template: downloadFlag.template,
+    });
+  }
+
+  const payload = buildRunPayload(endpoint_id, completed, downloaded);
+
+  if (!writeStructured(payload, args)) {
+    reportRun(completed, downloaded);
+  }
+
+  if (downloaded && downloaded.failed.length > 0 && downloaded.downloaded.length === 0) {
+    process.exit(1);
   }
 };
 
@@ -230,8 +294,6 @@ const runCommand = defineCommand({
   meta: { description: "Run a model (waits for result by default).", name: "run" },
   run: async ({ args, rawArgs }) => {
     const downloadFlag = parseDownloadFlag(rawArgs);
-    // parseRunInput already skips non-`--` tokens, so the positional
-    // endpoint_id and any subcommand name in argv are no-ops.
     const finalInput = parseRunInput(rawArgs);
     const { endpoint_id } = args;
 
@@ -240,67 +302,26 @@ const runCommand = defineCommand({
       endpointId: endpoint_id,
       input: finalInput,
     });
-    if (choice.note) {
-      // stderr: stdout belongs to a --json consumer.
+
+    if (choice.note !== undefined && choice.note !== "") {
       process.stderr.write(`${choice.note}\n`);
     }
+
     if (choice.provider === "codex") {
       await runViaCodex({ args, downloadFlag, endpoint_id, finalInput });
+
       return;
     }
 
     const client = createClient();
 
-    const submission = await forwardJson(client, {
-      body: finalInput,
-      method: "POST",
-      path: `/${endpointPath(endpoint_id)}`,
-      target: "queue",
-    });
-    const requestId =
-      isJsonObject(submission) && isJsonString(submission.request_id)
-        ? submission.request_id
-        : null;
-    if (!requestId) {
-      throw new Error("queue submit did not return a request_id.");
-    }
-
-    if (args.async) {
-      const payload = {
-        endpoint_id,
-        hint: `Check status: vg generate status ${endpoint_id} ${requestId}`,
-        request_id: requestId,
-        status: "submitted",
-      };
-      if (!writeStructured(payload, args)) {
-        consola.success(`Submitted ${endpoint_id}`);
-        consola.log(`  request_id: ${requestId}`);
-      }
-      return;
-    }
-
-    const completed = await waitForCompletion(client, endpoint_id, requestId, {
-      quiet: Boolean(args.quiet) || isStructuredOutput(args),
+    const submission = await client.generate.run({
+      endpoint_id,
+      input: finalInput,
+      wait_seconds: 0,
     });
 
-    let downloaded: Awaited<ReturnType<typeof downloadMedia>> | undefined;
-    if (downloadFlag.mode === "on") {
-      const refs = extractMediaRefs(completed.result);
-      downloaded = await downloadMedia({
-        refs,
-        requestId: completed.request_id,
-        template: downloadFlag.template,
-      });
-    }
-
-    const payload = buildRunPayload(endpoint_id, completed, downloaded);
-    if (!writeStructured(payload, args)) {
-      reportRun(completed, downloaded);
-    }
-
-    if (downloaded && downloaded.failed.length > 0 && downloaded.downloaded.length === 0) {
-      process.exit(1);
-    }
+    await finishRun(client, { args, downloadFlag, submission });
   },
 });
 
@@ -325,59 +346,44 @@ interface CodexRunPayload {
   ignored_references?: string[];
 }
 
-// ---- status -----------------------------------------------------------------
-
-/** Cancellation is confirmed asynchronously, and the platform refunds a
- *  cancelled job's credit hold when a status poll reports the terminal state —
- *  so confirm with a few polls instead of leaving the refund to whenever the
- *  user next checks. Best-effort: a miss just defers it. */
-const confirmCancelled = async (
-  client: ReturnType<typeof createClient>,
-  ep: string,
-  requestId: string,
-): Promise<void> => {
-  const statusPath = `/${ep}/requests/${requestId}/status`;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await sleep(1000);
-    try {
-      const poll = await forwardJson(client, { method: "GET", path: statusPath, target: "queue" });
-      const status =
-        isJsonObject(poll) && isJsonString(poll.status) ? poll.status.toUpperCase() : "";
-      if (["CANCELLED", "FAILED", "COMPLETED"].includes(status)) {
-        break;
-      }
-    } catch {
-      break;
-    }
-  }
-};
-
 const reportStatus = (
   action: "status" | "result" | "cancel",
   endpointId: string,
   requestId: string,
   data: JsonValue,
   downloaded: DownloadOutcome | undefined,
-): void => {
+) => {
   if (action === "status") {
     const status = isJsonObject(data) && isJsonString(data.status) ? data.status : "?";
     consola.log(`status: ${status}`);
+
     if (isJsonObject(data) && isJsonNumber(data.queue_position)) {
       consola.log(`queue_position: ${data.queue_position}`);
     }
+
     return;
   }
+
   consola.success(`${action} ${endpointId} ${requestId}`);
+
   if (downloaded) {
     for (const p of downloaded.downloaded) {
       consola.log(`  ${p}`);
     }
+
     for (const f of downloaded.failed) {
       consola.warn(`  failed: ${f.url} (${f.error})`);
     }
+
     warnMislabeled(downloaded.mislabeled);
   }
-  if (action === "result" && !downloaded?.downloaded.length) {
+
+  if (
+    action === "result" &&
+    (downloaded === undefined ||
+      downloaded.downloaded.length === undefined ||
+      downloaded.downloaded.length === 0)
+  ) {
     for (const url of extractMediaUrls(data)) {
       consola.log(`  ${url}`);
     }
@@ -402,39 +408,32 @@ const statusCommand = defineCommand({
     name: "status",
   },
   run: async ({ args, rawArgs }) => {
-    if (args.result && args.cancel) {
+    if (args.result === true && args.cancel === true) {
       consola.error("Pick one of --result or --cancel.");
       process.exit(1);
     }
+
     const downloadFlag = parseDownloadFlag(rawArgs);
-    const wantResult = args.result || downloadFlag.mode === "on";
+    const wantResult = args.result === true || downloadFlag.mode === "on";
     let action: "status" | "result" | "cancel" = "status";
-    if (args.cancel) {
+
+    if (args.cancel === true) {
       action = "cancel";
     } else if (wantResult) {
       action = "result";
     }
 
-    const ep = queueAppId(args.endpoint_id);
     const client = createClient();
-    const suffixes = { cancel: "/cancel", result: "", status: "/status" };
-    const path = `/${ep}/requests/${args.request_id}${suffixes[action]}`;
-    const data = await forwardJson(client, {
-      method: action === "cancel" ? "PUT" : "GET",
-      path,
-      query: action === "status" && args.logs ? { logs: "1" } : undefined,
-      target: "queue",
+
+    const data = await client.generate.status({
+      action,
+      endpoint_id: args.endpoint_id,
+      logs: Boolean(args.logs),
+      request_id: args.request_id,
     });
 
-    // Cancellation is confirmed asynchronously, and the platform refunds a
-    // cancelled job's credit hold when a status poll reports the terminal
-    // state — so confirm with a few polls instead of leaving the refund to
-    // whenever the user next checks. Best-effort: a miss just defers it.
-    if (action === "cancel") {
-      await confirmCancelled(client, ep, args.request_id);
-    }
-
     let downloaded: Awaited<ReturnType<typeof downloadMedia>> | undefined;
+
     if (action === "result" && downloadFlag.mode === "on") {
       const refs = extractMediaRefs(data);
       downloaded = await downloadMedia({
@@ -450,11 +449,14 @@ const statusCommand = defineCommand({
       request_id: args.request_id,
       ...buildActionFields(action, data),
     };
+
     if (downloaded) {
       payload.downloaded_files = downloaded.downloaded;
+
       if (downloaded.failed.length > 0) {
         payload.download_failures = downloaded.failed;
       }
+
       if (downloaded.mislabeled.length > 0) {
         payload.download_format_mismatches = downloaded.mislabeled;
       }
@@ -479,38 +481,55 @@ interface StatusPayload extends ActionFields {
   download_format_mismatches?: FormatMismatch[];
 }
 
-// ---- models -----------------------------------------------------------------
-
-const splitList = (value: string | undefined): string[] => {
-  if (!value) {
+const splitList = (value: string | undefined) => {
+  if (value === undefined || value === "") {
     return [];
   }
+
   return value
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
 };
-const printModels = (data: JsonValue): void => {
+
+const printModels = (data: JsonValue) => {
   const models = isJsonObject(data) && Array.isArray(data.models) ? data.models : [];
+
   for (const m of models) {
     if (!isJsonObject(m)) {
       continue;
     }
-    const id = String(m.endpoint_id ?? "?");
+
+    const id = isJsonString(m.endpoint_id) ? m.endpoint_id : "?";
     const meta: JsonObject = isJsonObject(m.metadata) ? m.metadata : {};
-    const tags: string[] = [];
-    if (meta.category) {
-      tags.push(String(meta.category));
-    }
-    if (meta.status) {
-      tags.push(String(meta.status));
-    }
+
+    const tags = [meta.category, meta.status].filter(
+      (tag): tag is string => isJsonString(tag) && tag !== "",
+    );
+
     consola.log(`${id}${tags.length > 0 ? `  [${tags.join(", ")}]` : ""}`);
   }
-  if (isJsonObject(data) && data.next_cursor) {
-    consola.log(`\nnext_cursor: ${String(data.next_cursor)}`);
+
+  if (isJsonObject(data) && isJsonString(data.next_cursor) && data.next_cursor !== "") {
+    consola.log(`\nnext_cursor: ${data.next_cursor}`);
   }
 };
+
+const MODEL_STATUSES = ["active", "deprecated", "all"] as const;
+
+const MODEL_EXPANSIONS = ["openapi-3.0", "enterprise_status"] as const;
+
+const pickOne = <T extends string>(allowed: readonly T[], value: string, flag: string) => {
+  const found = allowed.find((option) => option === value);
+
+  if (found === undefined || found === "") {
+    consola.error(`--${flag} takes ${allowed.join(" | ")}, not "${value}".`);
+    process.exit(1);
+  }
+
+  return found;
+};
+
 const modelsCommand = defineCommand({
   args: {
     category: { description: "Filter by category.", type: "string" },
@@ -530,43 +549,27 @@ const modelsCommand = defineCommand({
   },
   meta: { description: "Search/list available models.", name: "models" },
   run: async ({ args }) => {
-    const query: Record<string, string | string[]> = {};
-    if (args.query) {
-      query.q = args.query;
-    }
-    if (args.category) {
-      query.category = args.category;
-    }
-    if (args.status && args.status !== "all") {
-      query.status = args.status;
-    }
-    query.limit = args.limit ?? "20";
-    if (args.cursor) {
-      query.cursor = args.cursor;
-    }
     const endpointIds = splitList(args.endpoint_id);
-    if (endpointIds.length > 0) {
-      query.endpoint_id = endpointIds;
-    }
-    const expand = splitList(args.expand);
-    if (expand.length > 0) {
-      query.expand = expand;
-    }
+    const expand = splitList(args.expand).map((e) => pickOne(MODEL_EXPANSIONS, e, "expand"));
 
-    const client = createClient();
-    const data = await forwardJson(client, {
-      method: "GET",
-      path: "/v1/models",
-      query,
-      target: "platform",
+    const data = await createClient().generate.models({
+      category: args.category === undefined || args.category === "" ? undefined : args.category,
+      cursor: args.cursor === undefined || args.cursor === "" ? undefined : args.cursor,
+      endpoint_id: endpointIds.length > 0 ? endpointIds : undefined,
+      expand: expand.length > 0 ? expand : undefined,
+      limit: args.limit !== undefined && args.limit !== "" ? Number(args.limit) : 20,
+      query: args.query === undefined || args.query === "" ? undefined : args.query,
+      status:
+        args.status !== undefined && args.status !== ""
+          ? pickOne(MODEL_STATUSES, args.status, "status")
+          : undefined,
     });
+
     if (!writeStructured(data, args)) {
       printModels(data);
     }
   },
 });
-
-// ---- schema -----------------------------------------------------------------
 
 const schemaCommand = defineCommand({
   args: {
@@ -576,27 +579,16 @@ const schemaCommand = defineCommand({
   },
   meta: { description: "Fetch a model's input/output schema.", name: "schema" },
   run: async ({ args }) => {
-    const expand = args.format === "openapi" ? ["openapi-3.0"] : [];
-    const client = createClient();
-    const query: Record<string, string | string[]> = {};
-    query.endpoint_id = args.endpoint_id;
-    query.limit = "1";
-    if (expand.length > 0) {
-      query.expand = expand;
-    }
-    const data = await forwardJson(client, {
-      method: "GET",
-      path: "/v1/models",
-      query,
-      target: "platform",
+    const data = await createClient().generate.schema({
+      endpoint_id: args.endpoint_id,
+      format: args.format === "openapi" ? "openapi" : "compact",
     });
+
     if (!writeStructured(data, args)) {
       writeJson(data);
     }
   },
 });
-
-// ---- pricing ----------------------------------------------------------------
 
 const pricingCommand = defineCommand({
   args: {
@@ -605,20 +597,13 @@ const pricingCommand = defineCommand({
   },
   meta: { description: "Fetch pricing for a model.", name: "pricing" },
   run: async ({ args }) => {
-    const client = createClient();
-    const data = await forwardJson(client, {
-      method: "GET",
-      path: "/v1/models/pricing",
-      query: { endpoint_id: args.endpoint_id },
-      target: "platform",
-    });
+    const data = await createClient().generate.pricing({ endpoint_id: args.endpoint_id });
+
     if (!writeStructured(data, args)) {
       writeJson(data);
     }
   },
 });
-
-// ---- docs -------------------------------------------------------------------
 
 const docsCommand = defineCommand({
   args: {
@@ -627,25 +612,13 @@ const docsCommand = defineCommand({
   },
   meta: { description: "Search generative-model documentation.", name: "docs" },
   run: async ({ args }) => {
-    const client = createClient();
-    const data = await forwardJson(client, {
-      body: {
-        id: 1,
-        jsonrpc: "2.0",
-        method: "tools/call",
-        params: { arguments: { query: args.query }, name: "search_fal" },
-      },
-      method: "POST",
-      path: "/docs/mcp",
-      target: "docs",
-    });
+    const data = await createClient().generate.docs({ query: args.query });
+
     if (!writeStructured(data, args)) {
       writeJson(data);
     }
   },
 });
-
-// ---- upload -----------------------------------------------------------------
 
 const uploadCommand = defineCommand({
   args: {
@@ -658,26 +631,136 @@ const uploadCommand = defineCommand({
   },
   run: async ({ args }) => {
     const stat = readExplicitLocalFile(args.path);
+
     if (!stat) {
       consola.error(`File not found: ${args.path}`);
       process.exit(1);
     }
+
     const client = createClient();
     const url = await uploadFile(client, stat);
+
     if (!writeStructured({ url }, args)) {
       process.stdout.write(`${url}\n`);
     }
   },
 });
 
-// ---- top-level --------------------------------------------------------------
+type Client = ReturnType<typeof createClient>;
+
+const mediaCommand = <S extends z.ZodObject>(
+  name: string,
+  description: string,
+  schema: S,
+  submit: (client: Client, body: z.output<S>) => Promise<Submission>,
+) =>
+  defineCommand({
+    args: {
+      ...mediaFlagArgs(schema.shape),
+      async: {
+        description: "Submit to queue and return request_id without waiting.",
+        type: "boolean",
+      },
+      download: {
+        description:
+          "Download media from result. Optional value is a path or template with {index},{name},{ext},{request_id}.",
+        type: "string",
+      },
+      options: {
+        description: "Any other model input as a JSON object; the flags above win.",
+        type: "string",
+      },
+      ...outputArgs,
+      quiet: { description: "Suppress progress output while waiting.", type: "boolean" },
+    },
+    meta: { description, name },
+    run: async ({ args, rawArgs }) => {
+      const client = createClient();
+      const downloadFlag = parseDownloadFlag(rawArgs);
+
+      const input = await readMediaInput(
+        schema.shape,
+        rawArgs,
+        async (file) => await uploadFile(client, file),
+      );
+
+      const parsed = schema.safeParse({ ...input, wait_seconds: 0 });
+
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          consola.error(`--${issue.path.join(".") || "input"}: ${issue.message}`);
+        }
+
+        process.exit(1);
+      }
+
+      await finishRun(client, {
+        args,
+        downloadFlag,
+        submission: await submit(client, parsed.data),
+      });
+    },
+  });
+
+const mediaCommands = {
+  "3d": mediaCommand(
+    "3d",
+    "Generate a textured 3D model (GLB) from a prompt or an image.",
+    model3dInput,
+    async (client, body) => await client.generate.model3d(body),
+  ),
+  "animate-3d": mediaCommand(
+    "animate-3d",
+    "Rig a humanoid GLB and bake animation clips onto it.",
+    animate3dInput,
+    async (client, body) => await client.generate.animate3d(body),
+  ),
+  image: mediaCommand(
+    "image",
+    "Generate images from a prompt, or edit and combine reference images.",
+    imageInput,
+    async (client, body) => await client.generate.image(body),
+  ),
+  music: mediaCommand(
+    "music",
+    "Compose music from a prompt.",
+    musicInput,
+    async (client, body) => await client.generate.music(body),
+  ),
+  "remove-background": mediaCommand(
+    "remove-background",
+    "Cut an image's subject out onto a transparent background.",
+    removeBackgroundInput,
+    async (client, body) => await client.generate.removeBackground(body),
+  ),
+  sound: mediaCommand(
+    "sound",
+    "Generate a sound effect from a description.",
+    soundInput,
+    async (client, body) => await client.generate.sound(body),
+  ),
+  speech: mediaCommand(
+    "speech",
+    "Speak a line of text.",
+    speechInput,
+    async (client, body) => await client.generate.speech(body),
+  ),
+  video: mediaCommand(
+    "video",
+    "Generate a video clip from a prompt, or animate an image.",
+    videoInput,
+    async (client, body) => await client.generate.video(body),
+  ),
+};
 
 export const generateCommand = defineCommand({
   meta: {
-    description: "Generate, edit, and inspect images, video, and audio.",
+    description:
+      "Generate game media (image, video, audio, 3D) on default models, or run any model. Same as the generate_* MCP tools.",
     name: "generate",
   },
   subCommands: {
+    ...mediaCommands,
     docs: docsCommand,
     models: modelsCommand,
     pricing: pricingCommand,

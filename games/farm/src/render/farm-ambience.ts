@@ -1,16 +1,19 @@
 import type Phaser from "phaser";
-import { DEPTH, TILE } from "../config";
-import type { Season } from "../data/calendar";
-import type { Weather } from "../systems/weather";
-import type { World } from "../world/world";
-import { SeasonalTrees } from "./seasonal-trees";
-import { CELL } from "../world/worldmap";
-import { AMBIENT_ATLAS, prepareAmbientPixels } from "./ambient-pixels";
-import { ValleyWildlife } from "./valley-wildlife";
+import { DEPTH, TILE } from "../config.ts";
+import type { Season } from "../data/calendar.ts";
+import type { Weather } from "../systems/weather.ts";
+import type { World } from "../world/world.ts";
+import { SeasonalTrees } from "./seasonal-trees.ts";
+import { CELL } from "../world/worldmap.ts";
+import { AMBIENT_ATLAS, prepareAmbientPixels } from "./ambient-pixels.ts";
+import { ValleyWildlife } from "./valley-wildlife.ts";
 
 type Mood = "rain" | "storm" | "snow" | "petals" | "leaves" | "fireflies" | "clear";
+
 type ActiveMood = Exclude<Mood, "clear">;
+
 type View = Phaser.Geom.Rectangle;
+
 type FarmScene = Phaser.Scene & {
   player: Phaser.GameObjects.Sprite;
   world: World;
@@ -77,20 +80,23 @@ const MOOD_STYLE: Record<ActiveMood, MoodStyle> = {
   },
 };
 
-const moodFor = (weather: Weather, season: Season, timeMin: number): Mood => {
+const moodFor = (weather: Weather, season: Season, timeMin: number) => {
   if (weather !== "sunny") {
     return weather;
   }
+
   if (season === "fall") {
     return "leaves";
   }
+
   if (timeMin >= 18 * 60 && (season === "spring" || season === "summer")) {
     return "fireflies";
   }
+
   return season === "spring" ? "petals" : "clear";
 };
 
-const pool = (scene: Phaser.Scene, count: number, depth: number): Mote[] =>
+const pool = (scene: Phaser.Scene, count: number, depth: number) =>
   Array.from({ length: count }, () => ({
     age: 0,
     image: scene.add.image(0, 0, AMBIENT_ATLAS, "speck").setDepth(depth).setVisible(false),
@@ -125,45 +131,53 @@ export class FarmAmbience {
     this.wildlife = new ValleyWildlife(scene);
   }
 
-  private random(): number {
-    // Decoration cannot consume Math.random calls used by yields and fishing.
+  private random() {
     // oxlint-disable-next-line no-bitwise -- uint32 wrap for the LCG
     this.rng = (Math.imul(this.rng, 1_664_525) + 1_013_904_223) >>> 0;
+
     return this.rng / 4_294_967_296;
   }
 
-  update(dt: number, weather: Weather, season: Season, timeMin: number): void {
+  update(dt: number, weather: Weather, season: Season, timeMin: number) {
     const view = this.scene.cameras.main.worldView;
+
     if (view.width <= 0 || view.height <= 0) {
       return;
     }
+
     this.trees.update(this.scene, this.scene.objSprites, season);
     const reduced = this.motion.matches;
     this.wildlife.update(dt, view, season, weather, timeMin, reduced);
     const mood = reduced ? "clear" : moodFor(weather, season, timeMin);
+
     if (mood !== this.mood || reduced !== this.reduced) {
       this.mood = mood;
       this.reduced = reduced;
       this.acc = 0;
+
       for (const mote of this.motes) {
         mote.image.setVisible(false);
       }
+
       for (const mote of this.surface) {
         mote.image.setVisible(false);
       }
     }
+
     if (reduced) {
       return;
     }
-    // Scale precipitation with visible area, capping the load for ultrawide
-    // views. A phone should never get a desktop screen's worth of rain.
+
     const area = Math.min(1.45, (view.width * view.height) / 85_000);
+
     if (mood !== "clear") {
       this.spawn(dt * area, mood, view);
       this.advance(dt, mood, view);
     }
+
     if (weather === "sunny" && timeMin < 18 * 60) {
       this.glints += dt * area * 15;
+
       while (this.glints >= 1) {
         this.glints -= 1;
         this.touchWater(
@@ -173,28 +187,31 @@ export class FarmAmbience {
         );
       }
     }
+
     for (const mote of this.surface) {
       if (!mote.image.visible) {
         continue;
       }
+
       mote.age += dt;
       const t = Math.min(1, mote.age / mote.life);
       const pulse = Math.sin(t * Math.PI);
       const glint = mote.image.frame.name === "gleam";
       mote.image.setScale(glint ? 0.5 + pulse * 0.5 : 0.25 + t * 0.9).setAlpha(pulse * 0.68);
+
       if (t === 1) {
         mote.image.setVisible(false);
       }
     }
   }
 
-  private touchWater(x: number, y: number, sunny: boolean): void {
+  private touchWater(x: number, y: number, sunny: boolean) {
     const k = this.scene.world.cellKind(Math.floor(x / TILE), Math.floor(y / TILE));
+
     if (k !== CELL.water && k !== CELL.void) {
       return;
     }
-    // The largest ring is 13×6 pixels. Test its perimeter so rings cannot
-    // cross a riverbank, jetty or plank even if their centre lands in water.
+
     if (
       this.scene.world.cellKind(Math.floor((x - 7) / TILE), Math.floor((y - 3) / TILE)) !== k ||
       this.scene.world.cellKind(Math.floor((x + 7) / TILE), Math.floor((y - 3) / TILE)) !== k ||
@@ -203,11 +220,14 @@ export class FarmAmbience {
     ) {
       return;
     }
+
     const mote = this.surface[this.waterCursor];
     this.waterCursor = (this.waterCursor + 1) % this.surface.length;
+
     if (!mote) {
       return;
     }
+
     const glint = sunny && this.random() < 0.65;
     const frame = k === CELL.void ? "wake" : "ring";
     mote.age = 0;
@@ -219,17 +239,20 @@ export class FarmAmbience {
       .setTint(glint ? 0xff_fa_c9 : 0xca_f2_ff);
   }
 
-  private spawn(dt: number, mood: ActiveMood, view: View): void {
+  private spawn(dt: number, mood: ActiveMood, view: View) {
     const style = MOOD_STYLE[mood];
     const rain = style.frame === "streak";
     this.acc += dt * style.rate;
+
     while (this.acc >= 1) {
       this.acc -= 1;
       const mote = this.motes[this.cursor];
       this.cursor = (this.cursor + 1) % this.motes.length;
+
       if (!mote) {
         continue;
       }
+
       mote.age = 0;
       mote.life = rain ? (view.height * this.random() + 5) / style.vy : style.life;
       mote.vx = style.vx * (0.8 + this.random() * 0.4);
@@ -252,34 +275,42 @@ export class FarmAmbience {
     }
   }
 
-  private advance(dt: number, mood: ActiveMood, view: View): void {
+  private advance(dt: number, mood: ActiveMood, view: View) {
     const style = MOOD_STYLE[mood];
     const rain = style.frame === "streak";
     const { player } = this.scene;
+
     for (const mote of this.motes) {
       const { image } = mote;
+
       if (!image.visible) {
         continue;
       }
+
       mote.age += dt;
       const flutter = Math.sin(mote.age * 3 + mote.phase);
       image.x += (mote.vx + (rain ? 0 : flutter * 6)) * dt;
       image.y += mote.vy * dt;
+
       if (mote.age >= mote.life) {
         if (rain) {
           this.touchWater(image.x, image.y, false);
         }
+
         image.setVisible(false);
         continue;
       }
+
       if (image.x < view.x - 20 || image.y > view.bottom + 12) {
         image.setVisible(false);
         continue;
       }
+
       if (mood === "leaves" || mood === "petals") {
         image.rotation = mote.phase + 0.9 * mote.age;
         image.scaleX = 0.4 + Math.abs(flutter) * 0.6;
       }
+
       const nearFace = Math.abs(player.x - image.x) < 10 && Math.abs(player.y - 11 - image.y) < 16;
       const glow = mood === "fireflies" ? 0.58 + flutter * 0.38 : 1;
       const fade = rain ? 1 : Math.min(1, mote.age * 3, (mote.life - mote.age) * 2);

@@ -1,10 +1,8 @@
 import type Phaser from "phaser";
 
 type K = Phaser.Input.Keyboard.Key;
-type Plugin = Phaser.Input.Keyboard.KeyboardPlugin;
 
-// Typed key bundles so accessing a named key is a Key, not Key | undefined
-// (which noUncheckedIndexedAccess would give for a string-indexed Record).
+type Plugin = Phaser.Input.Keyboard.KeyboardPlugin;
 
 export interface GameKeys {
   W: K;
@@ -19,7 +17,6 @@ export interface GameKeys {
   E: K;
   SHIFT: K;
   I: K;
-  M: K;
   ONE: K;
   TWO: K;
   THREE: K;
@@ -32,9 +29,7 @@ export interface GameKeys {
   ZERO: K;
 }
 
-// The mine has no inventory/mute bindings; a GameKeys is structurally a
-// MineKeys, so MineScene reuses makeGameKeys.
-export type MineKeys = Omit<GameKeys, "I" | "M">;
+export type MineKeys = Omit<GameKeys, "I">;
 
 const NUMS = [
   "ONE",
@@ -48,11 +43,42 @@ const NUMS = [
   "NINE",
   "ZERO",
 ] as const;
+
 export type NumKeyName = (typeof NUMS)[number];
+
 export const NUM_KEY_NAMES: readonly NumKeyName[] = NUMS;
 
-export const makeGameKeys = (kb: Plugin): GameKeys => {
-  const a = (n: string): K => kb.addKey(n, false);
+const GAME_KEY_NAMES = [
+  "W",
+  "A",
+  "S",
+  "D",
+  "UP",
+  "DOWN",
+  "LEFT",
+  "RIGHT",
+  "SPACE",
+  "E",
+  "SHIFT",
+  "I",
+  "ONE",
+  "TWO",
+  "THREE",
+  "FOUR",
+  "FIVE",
+  "SIX",
+  "SEVEN",
+  "EIGHT",
+  "NINE",
+  "ZERO",
+] as const satisfies readonly (keyof GameKeys)[];
+
+/** Every bound key, for a sweep that resets or unbinds them all. */
+export const allGameKeys = (keys: GameKeys) => GAME_KEY_NAMES.map((name) => keys[name]);
+
+export const makeGameKeys = (kb: Plugin) => {
+  const a = (n: string) => kb.addKey(n, false);
+
   return {
     A: a("A"),
     D: a("D"),
@@ -63,7 +89,6 @@ export const makeGameKeys = (kb: Plugin): GameKeys => {
     FOUR: a("FOUR"),
     I: a("I"),
     LEFT: a("LEFT"),
-    M: a("M"),
     NINE: a("NINE"),
     ONE: a("ONE"),
     RIGHT: a("RIGHT"),

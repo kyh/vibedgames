@@ -1,4 +1,5 @@
-import installMd from "@/lib/install.md?raw";
+import { mergeHeaders } from "#/lib/content-negotiation.ts";
+import installMd from "#/lib/install.md?raw";
 
 /**
  * `/install`, `/llms.txt` and the AI-crawler view of `/` all serve the same
@@ -8,9 +9,8 @@ import installMd from "@/lib/install.md?raw";
 export const installResponse = (init: ResponseInit = {}) =>
   new Response(installMd, {
     ...init,
-    headers: {
-      "Cache-Control": "public, max-age=300",
-      "Content-Type": "text/markdown; charset=utf-8",
-      ...init.headers,
-    },
+    headers: mergeHeaders(
+      { "Cache-Control": "public, max-age=300", "Content-Type": "text/markdown; charset=utf-8" },
+      init.headers,
+    ),
   });

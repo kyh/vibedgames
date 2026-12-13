@@ -1,8 +1,9 @@
+import { parseJson } from "@repo/contract/json";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { isJsonObject, isJsonString } from "./types.js";
-import type { JsonValue } from "./types.js";
+import { isJsonObject, isJsonString } from "./types.ts";
+import type { JsonValue } from "./types.ts";
 
 export interface ProjectConfig {
   slug: string;
@@ -18,51 +19,60 @@ const FILENAME = "vibedgames.json";
  */
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/u;
 
-// Walk from `dir` up toward the filesystem root, stopping at the first
-// vibedgames.json. Lets `vg deploy ./dist` pick up the config from the
-// project root even when the build step doesn't copy it into the output.
-const findConfigPath = (dir: string): string | null => {
+const findConfigPath = (dir: string) => {
   let current = path.resolve(dir);
+
   while (true) {
     const candidate = path.join(current, FILENAME);
+
     if (existsSync(candidate)) {
       return candidate;
     }
+
     const parent = path.dirname(current);
+
     if (parent === current) {
       return null;
     }
+
     current = parent;
   }
 };
 
 /** The directory containing the nearest vibedgames.json at or above `dir`,
  *  or null if none — i.e. the project root to archive as forkable source. */
-export const findProjectRoot = (dir: string): string | null => {
+export const findProjectRoot = (dir: string) => {
   const found = findConfigPath(dir);
-  return found ? path.dirname(found) : null;
+
+  return found !== null && found !== "" ? path.dirname(found) : null;
 };
 
-export const readProjectConfig = (dir: string): ProjectConfig | null => {
+export const readProjectConfig = (dir: string) => {
   const file = findConfigPath(dir);
-  if (!file) {
+
+  if (file === null || file === "") {
     return null;
   }
+
   const raw = readFileSync(file, "utf-8");
-  const parsed: JsonValue = JSON.parse(raw);
+  const parsed: JsonValue = parseJson(raw);
+
   if (!isJsonObject(parsed) || !isJsonString(parsed.slug)) {
     throw new Error(`${FILENAME} is malformed — missing "slug".`);
   }
+
   const config: ProjectConfig = { slug: parsed.slug };
+
   if (isJsonString(parsed.name)) {
     config.name = parsed.name;
   }
+
   return config;
 };
 
-export const writeProjectConfig = (dir: string, config: ProjectConfig): void => {
+export const writeProjectConfig = (dir: string, config: ProjectConfig) => {
   const file = path.join(dir, FILENAME);
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
 };
 
-export const projectConfigPath = (dir: string): string => path.join(dir, FILENAME);
+export const projectConfigPath = (dir: string) => path.join(dir, FILENAME);

@@ -1,41 +1,102 @@
-/**
- * Run a SQL file against the vibedgames D1: the local Miniflare file by default, production with
- * --remote. `cf` has no local D1 query, so local writes go to the SQLite file directly — the same
- * file `db:push` targets.
- *
- *   pnpm -F db exec tsx d1-execute.ts --file seed.sql [--remote]
- */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline/promises";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
+import { z } from "zod";
 
-import { localD1File } from "./local-d1.ts";
+import { D1_DATABASE_ID, localD1File } from "./local-d1.ts";
 
-// apps/web/cloudflare.config.ts -> env.DB
-const D1_DATABASE_ID = "8aba7674-bee1-4532-b5f0-36243172cf81";
+const batchSchema = z.array(z.object({ params: z.array(z.string()).optional(), sql: z.string() }));
+
+type Statement = z.infer<typeof batchSchema>[number];
+
+const readBatch = (file: string) => batchSchema.parse(JSON.parse(readFileSync(file, "utf-8")));
+
+const runScriptLocally = (file: string) => {
+  const db = new DatabaseSync(localD1File());
+
+  try {
+    db.exec(readFileSync(file, "utf-8"));
+  } finally {
+    db.close();
+  }
+};
+
+const runBatchLocally = (batch: Statement[]) => {
+  const db = new DatabaseSync(localD1File());
+
+  try {
+    db.exec("BEGIN");
+
+    for (const { params = [], sql } of batch) {
+      db.prepare(sql).run(...params);
+    }
+
+    db.exec("COMMIT");
+  } finally {
+    db.close();
+  }
+};
+
+const confirmRemote = async (batch: Statement[]) => {
+  if (!process.stdin.isTTY) {
+    throw new Error("--remote writes to PRODUCTION D1 and asks first: run it from a terminal.");
+  }
+
+  console.log(`\nPlan for PRODUCTION D1 (${D1_DATABASE_ID}):\n`);
+
+  for (const { params = [], sql } of batch) {
+    console.log(`  ${sql}\n    params: ${JSON.stringify(params)}\n`);
+  }
+
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await prompt.question("Apply the plan above to PRODUCTION? Type yes: ");
+
+  prompt.close();
+
+  return answer === "yes";
+};
+
+const runBatchRemotely = async (file: string) => {
+  if (!(await confirmRemote(readBatch(file)))) {
+    console.error("Not applied.");
+
+    return 1;
+  }
+
+  const web = path.join(import.meta.dirname, "..", "..", "apps", "web");
+
+  const result = spawnSync(
+    "pnpm",
+    ["exec", "cf", "d1", "query", D1_DATABASE_ID, "--batch", `@${file}`],
+    { cwd: web, stdio: "inherit" },
+  );
+
+  return result.status ?? 1;
+};
 
 const { values } = parseArgs({
-  options: { file: { type: "string" }, remote: { default: false, type: "boolean" } },
+  options: {
+    batch: { type: "string" },
+    file: { type: "string" },
+    remote: { default: false, type: "boolean" },
+  },
 });
-if (values.file === undefined) {
-  throw new Error("--file is required");
-}
-const sql = readFileSync(path.resolve(values.file), "utf-8");
 
-if (values.remote) {
-  const web = path.join(import.meta.dirname, "..", "..", "apps", "web");
-  const result = spawnSync("pnpm", ["exec", "cf", "d1", "query", D1_DATABASE_ID, "--sql", sql], {
-    cwd: web,
-    stdio: "inherit",
-  });
-  process.exit(result.status ?? 1);
-}
+if (values.file !== undefined && values.batch === undefined && !values.remote) {
+  runScriptLocally(path.resolve(values.file));
+} else if (values.batch !== undefined && values.file === undefined) {
+  const file = path.resolve(values.batch);
 
-const db = new DatabaseSync(localD1File());
-try {
-  db.exec(sql);
-} finally {
-  db.close();
+  if (values.remote) {
+    process.exitCode = await runBatchRemotely(file);
+  } else {
+    runBatchLocally(readBatch(file));
+  }
+} else {
+  throw new Error(
+    "Pass --file <script.sql> (local D1 only) or --batch <statements.json> [--remote].",
+  );
 }

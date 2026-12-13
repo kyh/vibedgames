@@ -1,11 +1,9 @@
 {
   "extends": "@kyh/tsconfig/base.json",
   "compilerOptions": {
-    "lib": ["ES2023", "dom", "dom.iterable"],
+    "lib": ["ES2024", "dom", "dom.iterable"],
     "jsx": "preserve",
-    "paths": {
-      "@repo/ui/*": ["./src/*"]
-    }
+    "allowImportingTsExtensions": true
   },
   "include": ["src"],
   "exclude": ["node_modules"]

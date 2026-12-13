@@ -1,8 +1,3 @@
-// JSON values at an I/O boundary (saves, fetched files, wire payloads),
-// before their domain shape has been checked. Predicates narrow without
-// `typeof` sniffing; JSON cannot encode NaN/Infinity/functions, so the
-// checks cover the whole domain.
-
 export type JsonValue =
   | string
   | number
@@ -17,8 +12,33 @@ export interface JsonObject {
 
 export const isJsonNumber = (v: JsonValue | undefined): v is number => Number.isFinite(v);
 
-export const isJsonString = (v: JsonValue | undefined): v is string => String(v) === v;
+export const isJsonString = (v: JsonValue | undefined): v is string =>
+  Object.prototype.toString.call(v) === "[object String]";
 
 /** A plain JSON object: not a primitive, not an array. */
 export const isJsonObject = (v: JsonValue | undefined): v is JsonObject =>
   Object(v) === v && !Array.isArray(v);
+
+const isJsonLeaf = (v: unknown): v is string | number | boolean | null =>
+  v === null ||
+  v === true ||
+  v === false ||
+  Number.isFinite(v) ||
+  Object.prototype.toString.call(v) === "[object String]";
+
+/** Narrows an engine-typed `any` (Phaser's caches) to the JSON it holds. */
+export const isJsonValue = (v: unknown): v is JsonValue => {
+  if (isJsonLeaf(v)) {
+    return true;
+  }
+
+  if (Array.isArray(v)) {
+    return v.every((item) => isJsonValue(item));
+  }
+
+  return (
+    v instanceof Object &&
+    Object.getPrototypeOf(v) === Object.prototype &&
+    Object.values(v).every((item) => isJsonValue(item))
+  );
+};

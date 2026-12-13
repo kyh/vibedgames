@@ -1,0 +1,381 @@
+{
+  "commit": "9fbd0ca",
+  "steps": [
+    {
+      "description": "Report the exact next sculpt pipeline command",
+      "name": "next",
+      "script": "forge/next.py"
+    },
+    {
+      "description": "Generate a reconstruction report from the pass ledger",
+      "name": "report",
+      "script": "forge/report.py"
+    },
+    {
+      "description": "Minimal local checklist state for img2threejs",
+      "name": "state",
+      "script": "forge/state.py"
+    },
+    {
+      "description": "Check material bindings against geometry, UV, rig, collision and LOD contracts",
+      "name": "compatibility",
+      "script": "forge/materials/compatibility.py"
+    },
+    {
+      "description": "Analyze a reference crop → finishClass + PBR recipe",
+      "name": "analyze-texture",
+      "script": "forge/stage1_intake/analyze_texture.py"
+    },
+    {
+      "description": "Detail → PBR/geometry property auto-binding (Plan 1.3 Workstream J)",
+      "name": "bind-detail-properties",
+      "script": "forge/stage1_intake/bind_detail_properties.py"
+    },
+    {
+      "description": "Slice a reference image into inspection zones and scaffold a detailInventory to fill in",
+      "name": "build-detail-inventory",
+      "script": "forge/stage1_intake/build_detail_inventory.py"
+    },
+    {
+      "description": "Intake-correctness cross-check (Plan 1.3 §4.6) — no semantic garbage-in",
+      "name": "check-intake-correctness",
+      "script": "forge/stage1_intake/check_intake_correctness.py"
+    },
+    {
+      "description": "Reference-admission gate (Plan 1.3 §4.5.2) — no meaningless references",
+      "name": "check-reference-admission",
+      "script": "forge/stage1_intake/check_reference_admission.py"
+    },
+    {
+      "description": "",
+      "name": "cs2-manifest",
+      "script": "forge/stage1_intake/cs2_manifest.py"
+    },
+    {
+      "description": "Approximate a neutral (de-lit) albedo from a single reference photo",
+      "name": "delight-albedo",
+      "script": "forge/stage1_intake/delight_albedo.py"
+    },
+    {
+      "description": "Detect whether a reference image depicts a CS2 weapon/item",
+      "name": "detect-cs2",
+      "script": "forge/stage1_intake/detect_cs2.py"
+    },
+    {
+      "description": "Reference-effect detectors for the img2threejs presentation stage",
+      "name": "detect-reference-effects",
+      "script": "forge/stage1_intake/detect_reference_effects.py"
+    },
+    {
+      "description": "Optional exactness upgrade: extract a CS2 skin's authored paint textures from the user's own",
+      "name": "extract-cs2-textures",
+      "script": "forge/stage1_intake/extract_cs2_textures.py"
+    },
+    {
+      "description": "Extract reference-grounded gradient stops (stdlib)",
+      "name": "extract-gradient-stops",
+      "script": "forge/stage1_intake/extract_gradient_stops.py"
+    },
+    {
+      "description": "Measure what a reference image actually says about its hair",
+      "name": "extract-hair-evidence",
+      "script": "forge/stage1_intake/extract_hair_evidence.py"
+    },
+    {
+      "description": "Overlay a labelled proportion/landmark guide grid on a reference image and scaffold anatomy",
+      "name": "extract-landmarks",
+      "script": "forge/stage1_intake/extract_landmarks.py"
+    },
+    {
+      "description": "Extract a structured per-component color/material recipe from a crop",
+      "name": "extract-part-color-recipe",
+      "script": "forge/stage1_intake/extract_part_color_recipe.py"
+    },
+    {
+      "description": "Extract reference-derived PBR map evidence from an object image",
+      "name": "extract-pbr-evidence",
+      "script": "forge/stage1_intake/extract_pbr_evidence.py"
+    },
+    {
+      "description": "Resolve CS2 skin metadata (paint index, float range, rarity, CDN image) from the CSGO-API",
+      "name": "fetch-cs2-metadata",
+      "script": "forge/stage1_intake/fetch_cs2_metadata.py"
+    },
+    {
+      "description": "Label a multipart GLB's mesh nodes from MEASURED world-space bounds, never from their names",
+      "name": "label-glb-nodes",
+      "script": "forge/stage1_intake/label_glb_nodes.py"
+    },
+    {
+      "description": "Locate a local CS2 install's paks VPK (`pak01_dir.vpk`) so the optional exact-texture upgrade",
+      "name": "locate-cs2-vpk",
+      "script": "forge/stage1_intake/locate_cs2_vpk.py"
+    },
+    {
+      "description": "Analyze admitted material regions and connect them to the registry",
+      "name": "material-region-analysis",
+      "script": "forge/stage1_intake/material_region_analysis.py"
+    },
+    {
+      "description": "Probe a binary glTF (GLB) as an explicit reference-mesh artifact",
+      "name": "probe-glb",
+      "script": "forge/stage1_intake/probe_glb.py"
+    },
+    {
+      "description": "Probe basic technical properties of a reference image before visual analysis",
+      "name": "probe-image",
+      "script": "forge/stage1_intake/probe_image.py"
+    },
+    {
+      "description": "Run an optional vision adapter without adding dependencies to forge",
+      "name": "run-vision-adapter",
+      "script": "forge/stage1_intake/run_vision_adapter.py"
+    },
+    {
+      "description": "Search registered specification collections with local BM25",
+      "name": "search-specs",
+      "script": "forge/stage1_intake/search_specs.py"
+    },
+    {
+      "description": "Estimate a starting referenceCamera block for a reference image",
+      "name": "solve-camera-pose",
+      "script": "forge/stage1_intake/solve_camera_pose.py"
+    },
+    {
+      "description": "Apply region-level material analysis to an ObjectSculptSpec",
+      "name": "apply-material-analysis",
+      "script": "forge/stage2_spec/apply_material_analysis.py"
+    },
+    {
+      "description": "Deterministic geometry derivation from a reference mask (Plan 1.3 §4, Phase 2)",
+      "name": "derive-geometry",
+      "script": "forge/stage2_spec/derive_geometry.py"
+    },
+    {
+      "description": "Canonical humanoid proportions, so a reference-free stylized figure can be specified",
+      "name": "humanoid-proportions",
+      "script": "forge/stage2_spec/humanoid_proportions.py"
+    },
+    {
+      "description": "Create a pre-spec assessment and quality contract skeleton before ObjectSculptSpec authoring",
+      "name": "new-pre-spec-assessment",
+      "script": "forge/stage2_spec/new_pre_spec_assessment.py"
+    },
+    {
+      "description": "Create a starter ObjectSculptSpec JSON file",
+      "name": "new-sculpt-spec",
+      "script": "forge/stage2_spec/new_sculpt_spec.py"
+    },
+    {
+      "description": "Validate an ObjectSculptSpec JSON file for procedural Three.js generation",
+      "name": "validate-sculpt-spec",
+      "script": "forge/stage2_spec/validate_sculpt_spec.py"
+    },
+    {
+      "description": "Emit a projection/UV-bake descriptor for photo-projected texturing",
+      "name": "bake-projected-texture",
+      "script": "forge/stage3_build/bake_projected_texture.py"
+    },
+    {
+      "description": "Decimate a mesh by quadric error metric",
+      "name": "decimate",
+      "script": "forge/stage3_build/decimate.py"
+    },
+    {
+      "description": "Generate a TypeScript Three.js factory skeleton from an ObjectSculptSpec",
+      "name": "generate-threejs-factory",
+      "script": "forge/stage3_build/generate_threejs_factory.py"
+    },
+    {
+      "description": "img2threejs per-module code cache",
+      "name": "module-cache",
+      "script": "forge/stage3_build/module_cache.py"
+    },
+    {
+      "description": "Build morph-target deltas from posed meshes",
+      "name": "morph-targets",
+      "script": "forge/stage3_build/morph_targets.py"
+    },
+    {
+      "description": "Gate procedural sculpt generation through ordered build passes",
+      "name": "orchestrate-passes",
+      "script": "forge/stage3_build/orchestrate_passes.py"
+    },
+    {
+      "description": "Unwrap a mesh into a UV layout",
+      "name": "uv-unwrap",
+      "script": "forge/stage3_build/uv_unwrap.py"
+    },
+    {
+      "description": "Carve a visual hull from a descriptor JSON",
+      "name": "visual-hull",
+      "script": "forge/stage3_build/visual_hull.py"
+    },
+    {
+      "description": "Append a self-correction review entry to an ObjectSculptSpec JSON file",
+      "name": "append-review",
+      "script": "forge/stage4_review/append_review.py"
+    },
+    {
+      "description": "Attachment Anchor Gate: does every worn/held item actually relate to what it hangs from?",
+      "name": "attachment-anchor",
+      "script": "forge/stage4_review/attachment_anchor.py"
+    },
+    {
+      "description": "Divine Eye calibration harness (Plan 1.3 §5) — fit/validate the Eye on a labeled corpus",
+      "name": "calibrate-eye",
+      "script": "forge/stage4_review/calibrate_eye.py"
+    },
+    {
+      "description": "Assembly gate: does the BUILT model actually contain the parts the spec promised?",
+      "name": "check-part-coverage",
+      "script": "forge/stage4_review/check_part_coverage.py"
+    },
+    {
+      "description": "Compare browser-captured GLB/procedural diagnostic passes",
+      "name": "compare-region-passes",
+      "script": "forge/stage4_review/compare_region_passes.py"
+    },
+    {
+      "description": "Bounded correction-loop stop policy (§3.6)",
+      "name": "correction-loop",
+      "script": "forge/stage4_review/correction_loop.py"
+    },
+    {
+      "description": "Evaluate the blocking CS2 knife review contract",
+      "name": "cs2-review",
+      "script": "forge/stage4_review/cs2_review.py"
+    },
+    {
+      "description": "Deterministic Phase-3 §3.2 multi-angle \"degenerate-view\" check",
+      "name": "diagnose-render-multi-angle",
+      "script": "forge/stage4_review/diagnose_render_multi_angle.py"
+    },
+    {
+      "description": "Tier-1 cheap, deterministic diagnostics — run BEFORE any expensive AI-vision",
+      "name": "diagnose-render",
+      "script": "forge/stage4_review/diagnose_render.py"
+    },
+    {
+      "description": "The Divine Eye — deterministic multi-signal render↔reference evaluator",
+      "name": "divine-eye",
+      "script": "forge/stage4_review/divine_eye.py"
+    },
+    {
+      "description": "Deterministic bounded analysis-by-synthesis fitting",
+      "name": "fit-params",
+      "script": "forge/stage4_review/fit_params.py"
+    },
+    {
+      "description": "Compare a render's hair against the reference's, and say which differences are which kind",
+      "name": "hair-gate",
+      "script": "forge/stage4_review/hair_gate.py"
+    },
+    {
+      "description": "Appearance difference INSIDE the silhouette, banded by height, against a baseline render",
+      "name": "interior-difference",
+      "script": "forge/stage4_review/interior_difference.py"
+    },
+    {
+      "description": "Check edge-loop density at rig joints",
+      "name": "joint-loops",
+      "script": "forge/stage4_review/joint_loops.py"
+    },
+    {
+      "description": "Create a side-by-side visual acceptance sheet for AI vision review",
+      "name": "make-comparison-sheet",
+      "script": "forge/stage4_review/make_comparison_sheet.py"
+    },
+    {
+      "description": "Deterministic per-material crop comparison and mismatch classification",
+      "name": "material-comparator",
+      "script": "forge/stage4_review/material_comparator.py"
+    },
+    {
+      "description": "Apply bounded, material-scoped feedback from crop comparison results",
+      "name": "material-feedback",
+      "script": "forge/stage4_review/material_feedback.py"
+    },
+    {
+      "description": "Blocking acceptance gate for the wired material pipeline",
+      "name": "material-gate",
+      "script": "forge/stage4_review/material_gate.py"
+    },
+    {
+      "description": "Build deterministic material camera/crop/microscope review plans",
+      "name": "material-views",
+      "script": "forge/stage4_review/material_views.py"
+    },
+    {
+      "description": "Compare a candidate mesh against a reference mesh, band by band, and say WHERE it is wrong",
+      "name": "mesh-reference-compare",
+      "script": "forge/stage4_review/mesh_reference_compare.py"
+    },
+    {
+      "description": "Stdlib objectness (OSIM-lite) similarity",
+      "name": "objectness",
+      "script": "forge/stage4_review/objectness.py"
+    },
+    {
+      "description": "Detect one part passing through another",
+      "name": "pairwise-penetration",
+      "script": "forge/stage4_review/pairwise_penetration.py"
+    },
+    {
+      "description": "Per-feature verification for img2threejs review",
+      "name": "per-feature",
+      "script": "forge/stage4_review/per_feature.py"
+    },
+    {
+      "description": "Deterministic manifest and evidence controller for browser Three.js renders",
+      "name": "render-bridge",
+      "script": "forge/stage4_review/render_bridge.py"
+    },
+    {
+      "description": "Find bald patches before anything is rendered",
+      "name": "scalp-exposure",
+      "script": "forge/stage4_review/scalp_exposure.py"
+    },
+    {
+      "description": "Detect a surface that has folded through its own volume, on a mesh whose topology is valid",
+      "name": "self-intersection",
+      "script": "forge/stage4_review/self_intersection.py"
+    },
+    {
+      "description": "Gate a swept component's SHAPE — bend radius, angular span and taper — on executed geometry",
+      "name": "swept-arc-gate",
+      "script": "forge/stage4_review/swept_arc_gate.py"
+    },
+    {
+      "description": "Mandatory turntable coverage gate with interior-hole (background-enclosure) detection",
+      "name": "turntable-gate",
+      "script": "forge/stage4_review/turntable_gate.py"
+    },
+    {
+      "description": "Validate the shared GLB/procedural browser render profile",
+      "name": "validate-render-profile",
+      "script": "forge/stage4_review/validate_render_profile.py"
+    },
+    {
+      "description": "Gate colour-region boundaries on executed geometry, before any browser render",
+      "name": "vertex-region-gate",
+      "script": "forge/stage4_review/vertex_region_gate.py"
+    },
+    {
+      "description": "VLM gating layer (Plan 1.3 §3.4) — the model as gated, calibrated, cross-checked lubricant",
+      "name": "vlm-gate",
+      "script": "forge/stage4_review/vlm_gate.py"
+    },
+    {
+      "description": "Bind skin weights by geodesic voxel distance",
+      "name": "geodesic-skinning",
+      "script": "forge/stage5_rig/geodesic_skinning.py"
+    },
+    {
+      "description": "Validate the code-only alpha skeleton/skinning payload",
+      "name": "validate-rig-payload",
+      "script": "forge/stage5_rig/validate_rig_payload.py"
+    }
+  ],
+  "version": "1.5.1"
+}

@@ -1,0 +1,9 @@
+{
+  "extends": "@kyh/tsconfig/node.json",
+  "compilerOptions": {
+    // trailer-capture.ts hands callbacks to the page, where they run against the DOM
+    "lib": ["ESNext", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["scripts/**/*.ts"]
+}

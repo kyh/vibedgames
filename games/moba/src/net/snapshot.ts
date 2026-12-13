@@ -1,12 +1,17 @@
-// World <-> wire. Two shapes travel: the full keyframe (`Snapshot`, the World
-// with its Maps as records) that late joiners and a promoted host start from,
-// and the per-step `Tick` — only what changed — that guests replay (see
-// net/stream.ts). Both are JSON-shaped type aliases so they ride the SDK as-is.
-
 import type { MultiplayerClient } from "@vibedgames/multiplayer";
 
-import type { FxEvent, GroundEffect, Mine, Projectile, Unit, World } from "../sim/types";
-import type { JsonObject, JsonValue } from "./json";
+import type {
+  FxEvent,
+  GroundEffect,
+  Mine,
+  Projectile,
+  Telegraph,
+  Unit,
+  World,
+} from "../sim/types.ts";
+import { isSnapshot } from "./rows.ts";
+import { isJsonNumber, isJsonString } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
 
 export type Snapshot = {
   now: number;
@@ -22,13 +27,15 @@ export type Snapshot = {
   mines: Record<string, Mine>;
   grounds: GroundEffect[];
   campRespawnAt: Record<string, number>;
+  telegraphs?: Telegraph[];
 };
 
 /** A view, not a copy: units/projectiles/mines/grounds are the World's own
  *  objects, so whatever keeps a snapshot copies it — the keyframe the host
  *  publishes, restoreHostState, the guest mirror. */
-export const encodeWorld = (w: World): Snapshot => ({
+export const encodeWorld = (w: World) => ({
   campRespawnAt: w.campRespawnAt,
+  telegraphs: w.telegraphs,
   gameTime: w.gameTime,
   grounds: w.groundEffects,
   mines: Object.fromEntries(w.mines),
@@ -74,7 +81,7 @@ export type Tick = {
 };
 
 /** A fresh World a guest renders from (never simulated locally). */
-export const emptyGuestWorld = (): World => ({
+export const emptyGuestWorld: () => World = () => ({
   campRespawnAt: {},
   fx: [],
   gameTime: 0,
@@ -86,18 +93,21 @@ export const emptyGuestWorld = (): World => ({
   projectiles: new Map(),
   rngState: 1,
   seq: 0,
+  telegraphs: [],
   units: new Map(),
   waveCount: 0,
   winner: null,
 });
 
 /** Make `map` hold exactly `rec`'s entries, keeping the Map's identity. */
-export const rebuildMap = <T>(map: Map<string, T>, rec: Record<string, T>): void => {
+export const rebuildMap = <T>(map: Map<string, T>, rec: Record<string, T>) => {
   const seen = new Set<string>();
+
   for (const [k, val] of Object.entries(rec)) {
     seen.add(k);
     map.set(k, val);
   }
+
   for (const k of map.keys()) {
     if (!seen.has(k)) {
       map.delete(k);
@@ -106,7 +116,7 @@ export const rebuildMap = <T>(map: Map<string, T>, rec: Record<string, T>): void
 };
 
 /** Mutate a guest's World in place from a decoded snapshot (preserves identity). */
-export const applySnapshot = (w: World, snap: Snapshot): void => {
+export const applySnapshot = (w: World, snap: Snapshot) => {
   w.now = snap.now;
   w.gameTime = snap.gameTime;
   w.phase = snap.phase;
@@ -120,6 +130,7 @@ export const applySnapshot = (w: World, snap: Snapshot): void => {
   rebuildMap(w.mines, snap.mines);
   w.groundEffects = snap.grounds ?? [];
   w.campRespawnAt = snap.campRespawnAt ?? {};
+  w.telegraphs = snap.telegraphs ?? [];
 };
 
 type SharedState = MultiplayerClient["sharedState"];
@@ -127,64 +138,65 @@ type SharedState = MultiplayerClient["sharedState"];
 /** The host-authored snapshot out of shared state, or null before the first
  *  broadcast. Only the hosting peer writes `snap` (encodeWorld output); the
  *  key-presence check filters empty rooms and foreign/stale documents. */
-export const sharedSnapshot = (state: SharedState): Snapshot | null => {
+export const sharedSnapshot = (state: SharedState) => {
   const { snap } = state;
-  if (!(snap instanceof Object) || !("units" in snap) || !("gameTime" in snap)) {
-    return null;
-  }
-  // SAFETY: `snap` is written exclusively by the trusted host via encodeWorld
-  // and transported as JSON, so an object carrying the units+gameTime
-  // discriminators is the host's Snapshot; guests only read it for rendering.
-  return snap as Snapshot;
+
+  return isSnapshot(snap) ? snap : null;
 };
 
 const isFiniteNumber = (x: SharedState[string] | undefined): x is number => Number.isFinite(x);
 
 /** The server-clock stamp of the keyframe in `snap` (the step it was taken
  *  after), or null when shared state holds none. */
-export const sharedSnapAt = (state: SharedState): number | null => {
-  const v = state["snapAt"];
+export const sharedSnapAt = (state: SharedState) => {
+  const v = state.snapAt;
+
   return isFiniteNumber(v) ? v : null;
 };
 
-// Known one-shot fx tags, for validating a broadcast fx batch at ingest.
 const FX_TAGS = [
   "hit",
   "death",
   "explosion",
   "cast",
   "blink",
-  "levelup",
+  "empower",
   "gold",
   "heal",
   "structureDown",
   "kill",
   "notify",
   "ability",
+  "swing",
+  "fizzle",
+  "slam",
+  "teamGold",
 ];
-/** Older peers omit `actor`; anything malformed is stripped rather than trusted
- *  to pick a body or claim local audio priority. */
-const castActor = (value: JsonValue | undefined): { unitId: string; at: number } | null => {
+
+const castActor = (value: JsonValue | undefined) => {
   if (!(value instanceof Object) || !("unitId" in value) || !("at" in value)) {
     return null;
   }
+
   const { unitId, at } = value;
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- protocol boundary
-  if (typeof unitId !== "string" || !unitId || unitId.length > 128) {
+
+  if (!isJsonString(unitId) || unitId === "" || unitId.length > 128) {
     return null;
   }
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- protocol boundary
-  if (typeof at !== "number" || !Number.isFinite(at) || at < 0) {
+
+  if (!isJsonNumber(at) || at < 0) {
     return null;
   }
+
   return { at, unitId };
 };
 
 /** Validate a tick's fx array into typed FxEvents, dropping bad shapes. */
-export const parseFxBatch = (v: JsonValue | undefined): FxEvent[] => {
+export const parseFxBatch = (v: JsonValue | undefined) => {
   if (!Array.isArray(v)) {
     return [];
   }
+
   return v
     .filter(
       (e): e is FxEvent => e instanceof Object && "t" in e && FX_TAGS.some((tag) => tag === e.t),
@@ -193,8 +205,10 @@ export const parseFxBatch = (v: JsonValue | undefined): FxEvent[] => {
       if (event.t !== "cast") {
         return event;
       }
+
       const actor = castActor(event.actor);
       const { actor: _actor, ...cast } = event;
+
       return actor ? { ...cast, actor } : cast;
     });
 };

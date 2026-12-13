@@ -1,13 +1,13 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { notFoundMarkdown } from "@/content/not-found";
+import { notFoundMarkdown } from "#/content/not-found.ts";
 import {
   MARKDOWN,
   markdownResponse,
   negotiate,
   notAcceptableResponse,
-} from "@/lib/content-negotiation";
-import { varyHeaders } from "@/lib/doc-route";
+} from "#/lib/content-negotiation.ts";
+import { varyHeaders } from "#/lib/doc-route.ts";
 
 /**
  * Catch-all for paths nothing else matches.
@@ -21,22 +21,24 @@ export const Route = createFileRoute("/$")({
   component: () => null,
   headers: varyHeaders(),
   loader: () => {
-    // Renders the root `notFoundComponent` and, in SSR, sets the 404 status.
-    throw notFound();
+    notFound({ throw: true });
   },
   server: {
     handlers: {
       GET: ({ request, next }) => {
         const result = negotiate(request.headers.get("accept"));
+
         if (result.kind === "not-acceptable") {
           return notAcceptableResponse(request);
         }
+
         if (result.kind === "match" && result.type === MARKDOWN) {
           return markdownResponse(notFoundMarkdown(new URL(request.url).pathname), {
             headers: { "Cache-Control": "no-store" },
             status: 404,
           });
         }
+
         return next();
       },
     },

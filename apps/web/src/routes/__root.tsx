@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { GlobalAlertDialog } from "@repo/ui/components/alert-dialog";
-import { Toaster } from "@repo/ui/components/sonner";
+import { Toaster } from "@repo/ui/components/toast";
 import { TooltipProvider } from "@repo/ui/components/tooltip";
 import { cn } from "cn";
 import {
@@ -11,17 +11,14 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 
-import { NotFoundPage } from "@/components/site/not-found";
-import { canonicalUrl, varyHeaders } from "@/lib/doc-route";
-import { SITE_IMAGE, SITE_IMAGE_ALT, siteVideo } from "@/lib/og-media";
-import { siteConfig } from "@/lib/site-config";
-import { serializeJsonLd, siteGraph } from "@/lib/structured-data";
+import { NotFoundPage } from "#/components/site/not-found.tsx";
+import { canonicalUrl, varyHeaders } from "#/lib/doc-route.ts";
+import { SITE_IMAGE, SITE_IMAGE_ALT, siteVideo } from "#/lib/og-media.ts";
+import { siteConfig } from "#/lib/site-config.ts";
+import { serializeJsonLd, siteGraph } from "#/lib/structured-data.ts";
 
 import appCss from "../styles/globals.css?url";
 
-// No `orpc` here: the utils reach components through `ORPCProvider` (see
-// lib/orpc.tsx). Carrying them in both channels means the next field lands in
-// one and not the other.
 interface RouterContext {
   queryClient: QueryClient;
 }
@@ -58,8 +55,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { content: "1200", property: "og:image:width" },
       { content: "630", property: "og:image:height" },
       { content: SITE_IMAGE_ALT, property: "og:image:alt" },
-      // The trailer, on every page: the image above stays the card,
-      // and players that show video loop this instead. See `lib/og-media.ts`.
       { content: `${siteConfig.url}${siteVideo.path}`, property: "og:video" },
       { content: `${siteConfig.url}${siteVideo.path}`, property: "og:video:url" },
       { content: `${siteConfig.url}${siteVideo.path}`, property: "og:video:secure_url" },
@@ -77,9 +72,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { content: siteConfig.shortName, name: "apple-mobile-web-app-title" },
     ],
   }),
-  // Site-wide `Vary: Accept`. Routes that negotiate markdown need it; routes
-  // that do not are still safer with it, since a cache that keys on URL alone
-  // could otherwise reuse one of their responses for a different Accept.
   headers: varyHeaders(),
   notFoundComponent: NotFoundPage,
 });
@@ -95,13 +87,7 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => {
       <head>
         <HeadContent />
         <link rel="canonical" href={canonical} />
-        {/* Server-rendered on purpose: a crawler that never runs JS still gets
-            the identity graph. See `lib/structured-data.ts`. */}
-        <script
-          type="application/ld+json"
-          // oxlint-disable-next-line react/no-danger -- JSON-LD is only readable to a crawler when it is inline text, and `serializeJsonLd` escapes `<` so no string can close the tag
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteGraph()) }}
-        />
+        <script type="application/ld+json">{serializeJsonLd(siteGraph())}</script>
       </head>
       <body
         className={cn(
@@ -110,7 +96,7 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => {
       >
         <TooltipProvider>
           {children}
-          <Toaster position="bottom-center" />
+          <Toaster />
           <GlobalAlertDialog />
         </TooltipProvider>
         <Scripts />

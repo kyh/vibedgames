@@ -1,14 +1,14 @@
 import { Game, Scale, WEBGL } from "phaser";
 import type { Types } from "phaser";
-import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { createSoundToggle, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 
-import { CONTROLS } from "./controls";
-import { initPoseCamera } from "./input/camera";
-import type { PoseJumpHandler } from "./input/camera";
-import type { NetSession } from "./net/session";
-import { createFlappyPauseOverlay } from "./pause-overlay";
-import { BootScene } from "./scenes/boot-scene";
-import { GameScene } from "./scenes/game-scene";
+import { CONTROLS } from "./controls.ts";
+import { initPoseCamera } from "./input/camera.ts";
+import type { PoseJumpHandler } from "./input/camera.ts";
+import type { NetSession } from "./net/session.ts";
+import { createFlappyPauseOverlay } from "./pause-overlay.ts";
+import { BootScene } from "./scenes/boot-scene.ts";
+import { GameScene } from "./scenes/game-scene.ts";
 
 declare global {
   interface Window {
@@ -24,7 +24,6 @@ const config: Types.Core.GameConfig = {
   parent: "game",
   pixelArt: true,
   scale: {
-    // Fill the window; GameScene re-lays-out the backdrop + HUD on resize.
     height: "100%",
     mode: Scale.RESIZE,
     width: "100%",
@@ -34,13 +33,14 @@ const config: Types.Core.GameConfig = {
 };
 
 const webgl = probeWebGL();
+
 if (!webgl.ok) {
   showWebGLVeil(webgl);
-  // Module-level boot has no early return: the uncaught throw logs the reason and stops.
   throw new Error(`WebGL unavailable: ${webgl.reason}`);
 }
 
 const game = new Game(config);
+
 game.canvas.addEventListener("webglcontextlost", () => {
   console.error("WebGL context lost");
   showWebGLVeil(
@@ -49,33 +49,31 @@ game.canvas.addEventListener("webglcontextlost", () => {
   );
 });
 
-// Scale.RESIZE can read stale parent bounds when a resize lands while the tab
-// is hidden or the browser throttles events (tab switch, phone rotation): the
-// canvas lags one size behind. Re-check once layout settles and on tab return.
 let settle: ReturnType<typeof setTimeout> | undefined;
-const refreshScale = (): void => {
+
+const refreshScale = () => {
   clearTimeout(settle);
-  settle = setTimeout(() => game.scale.refresh(), 150);
+  settle = setTimeout(() => {
+    game.scale.refresh();
+  }, 150);
 };
+
 window.addEventListener("resize", refreshScale);
+
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
     refreshScale();
   }
 });
 
-const gameScene = (): GameScene | null => {
+const gameScene = () => {
   const scene = game.scene.getScene("Game");
+
   return game.scene.isActive("Game") && scene instanceof GameScene ? scene : null;
 };
 
-// Webcam pose-jump (legacy signature feature): detected physical jumps route
-// into the scene through the same path as tap/keyboard input — EXCEPT while
-// wrapper-paused. Pose events aren't DOM input, so neither the pause overlay
-// nor the embed key gate can block them; ungated, a jump in front of the
-// camera would flap (or worse, restart into a fresh countdown) behind the
-// PAUSED screen.
 let wrapperPaused = false;
+
 const poseJump: PoseJumpHandler = (strength, refire) => {
   if (!wrapperPaused) {
     gameScene()?.poseJump(strength, refire);
@@ -84,25 +82,30 @@ const poseJump: PoseJumpHandler = (strength, refire) => {
 
 initPoseCamera(poseJump);
 
-// Wrapper-requested pause: never freeze a live race (other players are still
-// flying), only the local sim. `froze` tracks whether onPause actually froze
-// anything, so onResume only wakes what it put to sleep. Presentation (the
-// get-ready 3-2-1, sound, fanfares) is local-only, so it pauses in BOTH paths.
 let froze = false;
-// Mirrors the start screen's controls card (same manifest). Sound lives here
-// too: it is the one screen a phone player can always reach.
-const pauseOverlay = createFlappyPauseOverlay(CONTROLS, {
+
+const sound = {
   get: () => gameScene()?.isMuted() ?? true,
-  set: (next) => gameScene()?.setMuted(next),
-});
+  set: (next: boolean) => gameScene()?.setMuted(next),
+};
+
+const pauseOverlay = createFlappyPauseOverlay(CONTROLS, sound);
+const startScreen = document.querySelector<HTMLElement>("#start");
+
+if (startScreen) {
+  createSoundToggle(startScreen, { className: "fd-sound", mute: sound });
+}
+
 setPauseHandlers({
   onPause: () => {
     wrapperPaused = true;
     pauseOverlay.show();
     gameScene()?.setPresentationPaused(true);
+
     if (gameScene()?.isOnline() ?? false) {
       return;
     }
+
     froze = true;
     game.loop.sleep();
   },
@@ -110,15 +113,16 @@ setPauseHandlers({
     wrapperPaused = false;
     pauseOverlay.hide();
     gameScene()?.setPresentationPaused(false);
+
     if (!froze) {
       return;
     }
+
     froze = false;
     game.loop.wake();
   },
 });
 
 if (import.meta.env.DEV) {
-  // Synthetic driver for headless testing: window.__fbPoseJump(0.8, false)
   window.__fbPoseJump = poseJump;
 }

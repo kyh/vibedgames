@@ -1,10 +1,10 @@
 import type Phaser from "phaser";
-import { DEPTH, TILE } from "../config";
-import type { Season } from "../data/calendar";
-import type { Weather } from "../systems/weather";
-import { getWorldMap } from "../world/map-store";
-import { spriteFoot } from "../world/sprite-foot";
-import { AMBIENT_ATLAS } from "./ambient-pixels";
+import { DEPTH, TILE } from "../config.ts";
+import type { Season } from "../data/calendar.ts";
+import type { Weather } from "../systems/weather.ts";
+import { getWorldMap } from "../world/map-store.ts";
+import { spriteFoot } from "../world/sprite-foot.ts";
+import { AMBIENT_ATLAS } from "./ambient-pixels.ts";
 
 interface Anchor {
   image: Phaser.GameObjects.Image;
@@ -14,14 +14,13 @@ interface Anchor {
 }
 
 type View = Phaser.Geom.Rectangle;
+
 const nearby = (point: Anchor, view: View) =>
   point.x > view.x - 40 &&
   point.y > view.y - 40 &&
   point.x < view.right + 40 &&
   point.y < view.bottom + 40;
 
-// The flower beds, wildflower clearings and orchard have different colonies.
-// Keep routes tied to the world, including when the camera leaves and returns.
 const clearings = [
   [28, 19, 0xff_ee_8b],
   [38, 21, 0xff_c3_d6],
@@ -43,13 +42,7 @@ const clearings = [
   [123, 59, 0xff_f5_b5],
 ] as const;
 
-const anchor = (
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  frame: string,
-  color: number,
-): Anchor => ({
+const anchor = (scene: Phaser.Scene, x: number, y: number, frame: string, color: number) => ({
   image: scene.add
     .image(x, y, AMBIENT_ATLAS, frame)
     .setTint(color)
@@ -68,22 +61,27 @@ export class ValleyWildlife {
     this.butterflies = clearings.map(([x, y, color]) =>
       anchor(scene, (x + 0.5) * TILE, y * TILE, "butterfly", color),
     );
-    // Follow the actual fireplace positions, including the forge. Where the
-    // art contains a separate flame over a hearth, only light it once.
+
     const map = getWorldMap();
+
     for (const s of map.sprites) {
       if (s.sprite !== "spr_deco_campfire" && !s.sprite.startsWith("spr_deco_fire_")) {
         continue;
       }
+
       const def = map.deco[s.sprite];
+
       if (!def) {
         continue;
       }
+
       const { x, y } = spriteFoot(s, def);
       const center = y - (def.fh * s.sy) / 2;
+
       if (this.fires.some((f) => Math.abs(x - f.x) < 8 && Math.abs(center - f.y) < 12)) {
         continue;
       }
+
       const fire = anchor(scene, x, center, "halo", 0xff_a1_39);
       fire.image.setDepth(DEPTH.night + 1).setDisplaySize(62, 48);
       this.fires.push(fire);
@@ -97,37 +95,46 @@ export class ValleyWildlife {
     weather: Weather,
     minutes: number,
     reduced: boolean,
-  ): void {
+  ) {
     this.seconds += dt;
     const daylight = weather === "sunny" && season !== "winter" && minutes < 18 * 60 && !reduced;
+
     for (const point of this.butterflies) {
       const active = daylight && nearby(point, view);
       const { image, x, y, phase } = point;
       image.setVisible(active);
+
       if (!active) {
         continue;
       }
+
       const t = this.seconds + phase;
-      // Alternate rapid wing beats with a glide and a brief rest.
+
       const lift = Math.max(0, Math.sin(t * 0.64) + 0.38);
       const flap = Math.sin(t * 28);
       const closed = lift > 0 && flap > 0.1;
       const frame = closed ? "closed" : "butterfly";
+
       if (image.frame.name !== frame) {
         image.setFrame(frame);
       }
+
       image.setPosition(
         Math.round(x + Math.sin(t * 1.37) * lift * 14),
         Math.round(y - lift * (9 + Math.cos(t * 2.34) * 6) - Math.abs(flap) * lift),
       );
     }
+
     const dusk = Math.min(1, Math.max(0, (minutes - 17 * 60) / 120));
+
     for (const fire of this.fires) {
       const active = nearby(fire, view);
       fire.image.setVisible(active);
+
       if (!active) {
         continue;
       }
+
       const flicker = reduced ? 0 : 0.018 * Math.sin(this.seconds * 8 + fire.phase);
       fire.image.setAlpha(0.1 + dusk * 0.37 + flicker);
     }

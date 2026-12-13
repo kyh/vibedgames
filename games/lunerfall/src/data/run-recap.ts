@@ -1,7 +1,5 @@
-import { HERO_NAMES } from "./animations";
-import type { HeroName } from "./animations";
-
-/* oxlint-disable anti-slop/no-unknown-parameters -- This module is the parser for untyped Phaser scene-entry data. */
+import { HERO_NAMES } from "./animations.ts";
+import type { HeroName } from "./animations.ts";
 
 type Reached = Readonly<{ hero: HeroName; biome: number; depth: number; gold: number }>;
 
@@ -20,8 +18,7 @@ export type RunRecap =
 const whole = (value: unknown, minimum: number): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= minimum;
 
-/** Untyped scene data: every recap field may be absent or of the wrong type. */
-type RecapCandidate = Partial<{
+export type RecapCandidate = Partial<{
   kind: unknown;
   hero: unknown;
   biome: unknown;
@@ -32,23 +29,25 @@ type RecapCandidate = Partial<{
   bestScore: unknown;
 }>;
 
-const isCandidate = (value: unknown): value is RecapCandidate =>
+/** Scene data is untyped: an object that might hold a recap. */
+export const isRecapCandidate = (value: unknown): value is RecapCandidate =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Scene data is untyped and may survive an earlier Scene.start. Validate the
  * explicit recap value and copy primitives; never retain the caller's object. */
-export const readRunRecap = (value: unknown): RunRecap | null => {
-  if (!isCandidate(value)) {
-    return null;
-  }
+export const readRunRecap: (value: RecapCandidate) => RunRecap | null = (value) => {
   const hero = HERO_NAMES.find((name) => name === value.hero);
+
   if (!hero || !whole(value.biome, 1) || !whole(value.depth, 1) || !whole(value.gold, 0)) {
     return null;
   }
+
   const reached = { biome: value.biome, depth: value.depth, gold: value.gold, hero };
+
   if (value.kind === "coop-guest") {
     return { kind: "coop-guest", ...reached };
   }
+
   if (
     value.kind !== "banked" ||
     !whole(value.score, 0) ||
@@ -57,6 +56,7 @@ export const readRunRecap = (value: unknown): RunRecap | null => {
   ) {
     return null;
   }
+
   return {
     kind: "banked",
     ...reached,

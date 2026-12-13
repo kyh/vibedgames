@@ -1,3 +1,4 @@
+import { parseJson } from "@repo/contract/json";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -5,10 +6,10 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { run } from "../lib/run.js";
-import type { RunResult } from "../lib/run.js";
-import { isJsonObject, isJsonString } from "../lib/types.js";
-import type { JsonValue } from "../lib/types.js";
+import { run } from "../lib/run.ts";
+import type { RunResult } from "../lib/run.ts";
+import { isJsonObject, isJsonString } from "../lib/types.ts";
+import type { JsonValue } from "../lib/types.ts";
 
 /**
  * `vg factory` — the autonomous game factory, shipped as an optional plugin.
@@ -22,75 +23,89 @@ import type { JsonValue } from "../lib/types.js";
 
 export const FACTORY_PACKAGE = "@vibedgames/factory";
 
-const npmGlobalRoot = (): string | null => {
+const npmGlobalRoot = () => {
   try {
     const res = spawnSync("npm", ["root", "-g"], { encoding: "utf-8", timeout: 30_000 });
+
     if (res.status !== 0 || res.error !== undefined) {
       return null;
     }
+
     const root = res.stdout.trim();
+
     return root || null;
   } catch {
     return null;
   }
 };
 
-/** The installed factory entry script, or null. VG_FACTORY_BIN overrides (dev). */
-const findEntry = (): string | null => {
+const findEntry = () => {
   const override = process.env.VG_FACTORY_BIN;
-  if (override) {
+
+  if (override !== undefined && override !== "") {
     return existsSync(override) ? override : null;
   }
+
   const root = npmGlobalRoot();
-  if (!root) {
+
+  if (root === null || root === "") {
     return null;
   }
+
   const entry = path.join(root, FACTORY_PACKAGE, "bin", "vg-factory.js");
+
   return existsSync(entry) ? entry : null;
 };
 
 /** The globally installed factory's version, or null when it isn't installed. */
-export const installedFactoryVersion = (): string | null => {
+export const installedFactoryVersion = () => {
   const root = npmGlobalRoot();
-  if (!root) {
+
+  if (root === null || root === "") {
     return null;
   }
+
   try {
-    const manifest: JsonValue = JSON.parse(
+    const manifest: JsonValue = parseJson(
       readFileSync(path.join(root, FACTORY_PACKAGE, "package.json"), "utf-8"),
     );
+
     return isJsonObject(manifest) && isJsonString(manifest.version) ? manifest.version : null;
   } catch {
     return null;
   }
 };
 
-// Always npm: `runFactory` installs with npm and finds the package under npm's
-// global root, so an update through another manager would land where it never looks.
-export const updateFactory = (): Promise<RunResult> =>
-  run("npm", ["install", "-g", `${FACTORY_PACKAGE}@latest`]);
+export const updateFactory: () => Promise<RunResult> = async () =>
+  await run("npm", ["install", "-g", `${FACTORY_PACKAGE}@latest`]);
 
 /** Resolve (installing on first use) and exec the factory. Never returns. */
 export const runFactory = (args: string[]): never => {
   let entry = findEntry();
-  if (!entry) {
+
+  if (entry === null || entry === "") {
     consola.start(`Installing the factory (${FACTORY_PACKAGE})…`);
     const install = spawnSync("npm", ["install", "-g", FACTORY_PACKAGE], { stdio: "inherit" });
+
     if (install.status !== 0 || install.error !== undefined) {
       consola.error(
         `Couldn't install the factory. Try manually: npm install -g ${FACTORY_PACKAGE}`,
       );
       process.exit(1);
     }
+
     entry = findEntry();
-    if (!entry) {
+
+    if (entry === null || entry === "") {
       consola.error(
         `Installed ${FACTORY_PACKAGE} but couldn't find its entry under npm's global root. Check \`npm root -g\`.`,
       );
       process.exit(1);
     }
+
     consola.success("Factory installed.");
   }
+
   const result = spawnSync(process.execPath, [entry, ...args], { stdio: "inherit" });
   process.exit(result.status ?? 1);
 };
@@ -98,12 +113,10 @@ export const runFactory = (args: string[]): never => {
 export const factoryCommand = defineCommand({
   meta: {
     description:
-      "Run the vibedgames factory — an autonomous agent that builds a browser game and evolves it like a studio (optional plugin; installs on first use). All arguments are passed through: `vg factory` opens the dashboard, `vg factory start <slug>` resumes a game.",
+      "Run the factory, an autonomous agent that builds and evolves a game (installs on first use; arguments pass through, e.g. `vg factory start <slug>`).",
     name: "factory",
   },
   run: ({ rawArgs }) => {
-    // Normally unreachable (index.ts routes `vg factory` before citty), but
-    // keeps the command functional if invoked programmatically.
     runFactory(rawArgs);
   },
 });

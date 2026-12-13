@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+- `vg logout` warns when Vibedgames didn't end the login, so only this computer forgot it
+- `vg playtest` needs agent-browser 0.45.0 or newer and upgrades an older install on first run
+
+## 0.10.4 — 2026-12-02
+
+- `vg init` / `vg update` install skills from vibedgames.com's Agent Skills index (`/.well-known/agent-skills`), checking each download's digest, instead of the GitHub mirror. `VG_SKILLS_SOURCE` now takes a directory of skills or an index URL
+- MCP tools renamed to match the commands (`games_list`, `games_delete`, …) and the API's `games` router
+- `vg deploy --source` vendors private workspace dependencies
+
+## 0.10.3 — 2026-12-01
+
+- `vg generate run … --field <path>` no longer sends `field` to the model as an input
+
+## 0.10.2 — 2026-11-30
+
+- `vg asset rebuild-object <step>`: the image-to-threejs pipeline (img2threejs 1.5.1, vendored) ships in the CLI; no more `git clone`. `next <spec>` names the next step
+- Internal: scripts and tests run on plain Node
+
+## 0.10.1 — 2026-11-29
+
+- `vg asset <tool> --help` and `vg check <tool> --help`: the tool's description and the options it accepts, in place of "No help available."
+
+## 0.10.0 — 2026-11-29
+
+- `vg asset <tool>`: the skills' asset scripts as commands — `pack-spritesheet`, `process-sheet`, `chroma-clean`, `pixel-snapper`, `sheet-qc`, `tilemap-editor`, `render-model` and the rest
+- `vg check <tool>`: playtest, canvas and net checks
+- `vg generate image|video|3d|animate-3d|music|sound|speech|remove-background`: one command per asset type, on the server's default models
+- Web host is `www.vibedgames.com`
+
+## 0.9.0 — 2026-11-17
+
+- `vg distribute`: package a build per platform — `itch`, `newgrounds`, `crazygames`, `poki`, `gamedistribution`, `youtube`, `web` (portal zips, audited against each portal's limits; `--preview` serves them as the portal does, with a stand-in YouTube SDK), `ios` / `android` (Capacitor shells generated from `vibedgames.json`), `targets`
+- `vg login`: OAuth device flow; tokens refresh, `vg logout` revokes. Logins from older versions keep working until their session ends
+- `vg deploy`: one bundle upload, published in a second call; the live game keeps serving until then
+- `vg deployments` list / delete; `vg skills` reads the bundled skills
+- All uploads and downloads go through vibedgames.com
+
 ## 0.8.1 — 2026-10-11
 
 - `vg update` (and the daily background update) keeps an installed factory current
@@ -48,7 +87,7 @@
 
 ## 0.5.1 — 2026-09-10
 
-- **OpenAI image models run through your own Codex plan by default.** With no `--provider` set, `vg generate run openai/gpt-image-*` uses a locally installed `codex` CLI (nothing billed to vibedgames) when the run is synchronous and its references are local files; a stderr line says so. Other endpoints are untouched — Codex cannot run Flux, video or audio. `--provider vibedgames` or `VG_GENERATE_PROVIDER=vibedgames` pins the catalog.
+- **OpenAI image models run through your own Codex plan by default.** With no `--provider` set, `vg generate run openai/gpt-image-*` uses a locally installed `codex` CLI (nothing billed to Vibedgames) when the run is synchronous and its references are local files; a stderr line says so. Other endpoints are untouched — Codex cannot run Flux, video or audio. `--provider vibedgames` or `VG_GENERATE_PROVIDER=vibedgames` pins the catalog.
 
 ## 0.5.0 — 2026-08-25
 

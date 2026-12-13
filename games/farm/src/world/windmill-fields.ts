@@ -1,7 +1,7 @@
-import { TILE } from "../config";
-import { footbridge, variation } from "./painter";
-import type { Painter } from "./painter";
-import { bridge, headland, roundPaths, cottage, fence, lake, trail } from "./scenery";
+import { TILE } from "../config.ts";
+import { footbridge, variation } from "./painter.ts";
+import type { Painter } from "./painter.ts";
+import { bridge, headland, roundPaths, cottage, fence, lake, trail } from "./scenery.ts";
 
 const millRoad = (p: Painter) => {
   footbridge(p, 70, 37, 42);
@@ -47,8 +47,6 @@ const millRoad = (p: Painter) => {
   bridge(p, 64, 69, 60);
 };
 
-// Bare planting beds live below dynamic soil, leaving the underlying grass
-// tillable. The existing farm's animated duck moves from the yard to the pond.
 const garden = (p: Painter) => {
   p.map.sprites = p.map.sprites.map((s) =>
     s.sprite === "spr_deco_duck_01" && s.x === 1228 && s.y === 740
@@ -62,11 +60,14 @@ const garden = (p: Painter) => {
   p.prop("spr_deco_crate_02", 79, 45);
   p.prop("spr_deco_crate_01", 80, 44);
   p.prop("spr_deco_barrel_water", 80, 58);
+
   for (const y of [49, 58]) {
     fence(p, 72, 74, y);
     fence(p, 77, 79, y);
   }
+
   p.trail(75, 48, 75, 59);
+
   for (const left of [71, 77]) {
     for (let x = left; x < left + 4; x += 1) {
       for (let y = 51; y <= 56; y += 1) {
@@ -74,7 +75,7 @@ const garden = (p: Painter) => {
       }
     }
   }
-  // A double-height sunflower border on the seaward side of the gardens.
+
   for (const [x, y] of [
     [69, 51],
     [70, 51],
@@ -92,12 +93,14 @@ const garden = (p: Painter) => {
 
 const pond = (p: Painter) => {
   lake(p, 88, 48, 99, 57);
-  // A fishing platform at the end of a short timber jetty.
+
   bridge(p, 87, 91, 54);
+
   for (const x of [89, 91]) {
     p.tile("decoration_01", x, 53, 233);
     p.tile("decoration_01", x, 55, 233);
   }
+
   p.prop("spr_deco_bucket", 87, 53);
   p.prop("spr_deco_chair_01", 86, 53);
   p.prop("spr_deco_coracle", 95, 51);
@@ -122,10 +125,12 @@ const orchard = (p: Painter) => {
   p.prop("spr_deco_mushroom_blue_01", 73, 63);
   p.prop("spr_deco_mushroom_red_01", 91, 65);
   p.prop("spr_deco_mushroom_blue_02", 98, 64);
+
   for (const x of [85, 88, 91, 94, 97]) {
     p.prop("spr_deco_tree_01", x, 62);
     p.prop("spr_deco_tree_01", x - 1, 65);
   }
+
   for (const [x, y] of [
     [86, 61],
     [92, 61],
@@ -142,6 +147,7 @@ const orchard = (p: Painter) => {
     p.tile("decoration_01", x, y + 1, 305);
     p.tile("decoration_01", x + 1, y + 1, 306);
   }
+
   fence(p, 84, 88, 67);
   fence(p, 91, 94, 67);
 };
@@ -172,11 +178,11 @@ const hedgerows = (p: Painter) => {
   ] as const) {
     p.prop(variation(x, y) < 0.45 ? "spr_deco_tree_01" : "spr_deco_tree_02", x, y);
   }
-  // White and gold meadow flowers around the fields, blue forget-me-nots
-  // beside the pond. Keep the four crossings and the crop beds clear.
+
   for (let y = 39; y <= 69; y += 1) {
     for (let x = 69; x <= 105; x += 1) {
       const land = p.read("land", x, y);
+
       if (
         (land !== 193 && (land < 129 || land > 134)) ||
         p.read("paths", x, y) >= 0 ||
@@ -187,9 +193,12 @@ const hedgerows = (p: Painter) => {
       ) {
         continue;
       }
+
       const palette =
         x >= 86 && y <= 57 ? [95, 97, 98, 225, 156, 284] : [225, 226, 227, 304, 93, 285];
+
       const value = variation(x + 100, y);
+
       if (value < 0.32) {
         p.tile("shadows", x, y, palette[Math.floor(value * 18)] ?? 225);
       }

@@ -1,20 +1,31 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import type { Doc } from "@/lib/doc";
-import { aboutDoc } from "@/content/about";
-import { contactDoc } from "@/content/contact";
-import { docsDoc } from "@/content/docs";
-import { homeDoc } from "@/content/home";
-import { llmsTxt } from "@/content/llms";
-import { notFoundMarkdown } from "@/content/not-found";
-import { privacyDoc } from "@/content/privacy";
-import { SITEMAP_PATHS } from "@/content/site-map";
-import { termsDoc } from "@/content/terms";
-import { docToMarkdown, docToText, headingId } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { aboutDoc } from "#/content/about.ts";
+import { contactDoc } from "#/content/contact.ts";
+import { docsDoc } from "#/content/docs.ts";
+import { homeDoc } from "#/content/home.ts";
+import { installCliDoc, installIndexDoc, installMcpDoc } from "#/content/install.ts";
+import { llmsTxt } from "#/content/llms.ts";
+import { notFoundMarkdown } from "#/content/not-found.ts";
+import { privacyDoc } from "#/content/privacy.ts";
+import { SITEMAP_PATHS } from "#/content/site-map.ts";
+import { termsDoc } from "#/content/terms.ts";
+import { docToMarkdown, docToText, headingId } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
-const docs: Doc[] = [homeDoc, aboutDoc, contactDoc, privacyDoc, termsDoc, docsDoc];
+const docs: Doc[] = [
+  homeDoc,
+  aboutDoc,
+  contactDoc,
+  privacyDoc,
+  termsDoc,
+  docsDoc,
+  installIndexDoc,
+  installCliDoc,
+  installMcpDoc,
+];
 
 describe("every prose page", () => {
   for (const doc of docs) {
@@ -39,8 +50,6 @@ describe("every prose page", () => {
       });
 
       test("gives each section heading a #fragment of its own", () => {
-        // headingId has no -1 suffix for a repeat, so two sections slugging
-        // alike would share one HTML id.
         const ids = doc.sections.map((section) => headingId(section.heading));
         assert.equal(new Set(ids).size, ids.length, `${doc.path} repeats a section heading`);
       });
@@ -49,8 +58,6 @@ describe("every prose page", () => {
 });
 
 describe("trust anchor pages", () => {
-  // AI agents check /about, /contact, /privacy and /terms to decide whether a
-  // business is real. Thin pages read as placeholders, so hold them to a floor.
   for (const doc of [aboutDoc, contactDoc, privacyDoc, termsDoc]) {
     test(`${doc.path} carries at least 500 characters of prose`, () => {
       assert.ok(
@@ -67,19 +74,19 @@ describe("trust anchor pages", () => {
 
   test("/privacy covers what is stored, who processes it and deletion", () => {
     const markdown = docToMarkdown(privacyDoc).toLowerCase();
+
     for (const topic of ["cookie", "delet", "retention", "cloudflare"]) {
       assert.match(markdown, new RegExp(topic, "u"));
     }
   });
 });
 
-/** The `#fragment` each of a doc's section headings answers to. */
 const anchorsOf = (doc: Doc) => new Set(doc.sections.map((section) => headingId(section.heading)));
 
 describe("legal pages", () => {
   const legal = [privacyDoc, termsDoc];
   const docByPath = new Map(legal.map((doc) => [doc.path, doc]));
-  const CREDIT = /^This template was prepared and made publicly available by General Legal, PC/u;
+  const CREDIT = "This template was prepared and made publicly available by General Legal, PC";
 
   for (const doc of legal) {
     describe(doc.path, () => {
@@ -107,7 +114,7 @@ describe("legal pages", () => {
 
       test("ends with the General Legal credit, after a rule", () => {
         const [credit] = doc.endnote ?? [];
-        assert.ok(credit?.kind === "p" && CREDIT.test(credit.text));
+        assert.ok(credit?.kind === "p" && credit.text.startsWith(CREDIT));
         assert.match(markdown, /\n---\n\nThis template was prepared/u);
       });
 
@@ -115,8 +122,10 @@ describe("legal pages", () => {
         const links = [...markdown.matchAll(/\]\((?<href>[^)\s]+)\)/gu)].map(
           (match) => match.groups?.href ?? "",
         );
+
         const fragments = links.filter((href) => href.includes("#"));
         assert.ok(fragments.length > 0);
+
         for (const href of fragments) {
           const [base = "", fragment = ""] = href.split("#");
           const target = base === "" ? doc : docByPath.get(new URL(base).pathname);
@@ -131,6 +140,7 @@ describe("legal pages", () => {
     const index = privacyDoc.lead.find(
       (block) => block.kind === "ul" && block.items.every((item) => item.includes("](#")),
     );
+
     assert.ok(index?.kind === "ul");
     assert.deepEqual(
       index.items,
@@ -140,6 +150,7 @@ describe("legal pages", () => {
 
   test("/privacy keeps the promises the page has always made", () => {
     const text = docToText(privacyDoc);
+
     for (const promise of [
       "We do not sell your personal information",
       "we do not show ads",
@@ -154,6 +165,7 @@ describe("legal pages", () => {
 
   test("/terms is the JAMS variant, under California law, with a 30-day opt-out", () => {
     const text = docToText(termsDoc);
+
     for (const clause of [
       "Version 2.0",
       "JAMS",
@@ -216,7 +228,9 @@ describe("llms.txt", () => {
     const links = [...llmsTxt.matchAll(/\]\((?<href>[^)]+)\)/gu)].map(
       (match) => match.groups?.href ?? "",
     );
+
     assert.ok(links.length > 0);
+
     for (const link of links) {
       assert.match(link, /^https:\/\//u);
     }

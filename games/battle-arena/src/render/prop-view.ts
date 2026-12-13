@@ -1,18 +1,18 @@
 import * as THREE from "three";
-import type { PropSpec } from "../data/props";
-import { terrainHeight } from "../data/terrain";
-import type { Unit } from "../sim/types";
-import type { Fx } from "./fx";
-import { cloneMats } from "./instance-mats";
-import type { ModelLibrary } from "./models";
+import type { PropSpec } from "../data/props.ts";
+import { terrainHeight } from "../data/terrain.ts";
+import type { Unit } from "../sim/types.ts";
+import type { Fx } from "./fx.ts";
+import { cloneMats } from "./instance-mats.ts";
+import type { ModelLibrary } from "./models.ts";
 
 /** A destructible prop (barrel/crate/keg): the sim unit is authoritative for
  *  alive/hp; this shows the model, a hit flash + squash bounce, and hides the
  *  body on break (the shatter itself is the propBreak fx event). */
 export class PropView {
   readonly group = new THREE.Group();
-  private mats: THREE.MeshStandardMaterial[];
-  private baseScale: number;
+  private readonly mats: THREE.MeshStandardMaterial[];
+  private readonly baseScale: number;
   private wasAlive = true;
   private squash = 0;
   private lastHitShown = -1;
@@ -28,22 +28,26 @@ export class PropView {
     scene.add(this.group);
   }
 
-  update(u: Unit, now: number, dt: number, fx: Fx | null): void {
+  update(u: Unit, now: number, dt: number, fx: Fx | null) {
     if (!this.wasAlive && u.alive) {
-      // respawn pop
       fx?.dust(u.x, u.y, 4);
     }
+
     this.wasAlive = u.alive;
     this.group.visible = u.alive;
+
     if (!u.alive) {
       return;
     }
+
     if (u.lastHitAt !== this.lastHitShown) {
       this.lastHitShown = u.lastHitAt;
+
       if (now - u.lastHitAt < 150) {
         this.squash = 1;
       }
     }
+
     this.squash *= Math.max(0, 1 - 8 * dt);
     const bs = this.baseScale;
     this.group.scale.set(
@@ -52,13 +56,15 @@ export class PropView {
       bs * (1 + 0.1 * this.squash),
     );
     const flash = Math.max(0, 1 - (now - u.lastHitAt) / 110);
+
     for (const m of this.mats) {
       m.emissive.setRGB(flash, flash * 0.85, flash * 0.6);
     }
   }
 
-  dispose(scene: THREE.Scene): void {
+  dispose(scene: THREE.Scene) {
     scene.remove(this.group);
+
     for (const m of this.mats) {
       m.dispose();
     }

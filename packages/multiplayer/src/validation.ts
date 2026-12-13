@@ -1,20 +1,4 @@
-/**
- * Two validation layers, split by where they can actually run:
- *
- * 1. STRUCTURAL (server + client): the party server is one shared deployment
- *    serving every game's rooms, so it can never run per-game schemas — it
- *    enforces game-agnostic shape limits instead (`findStructuralIssue`,
- *    `MAX_MESSAGE_BYTES`). These constants live here so the server and SDK
- *    agree on the same limits.
- *
- * 2. GAME SCHEMAS (client only): game authors know their state's shape, so
- *    they register schemas on `MultiplayerClient` via `schemas` — validated
- *    before send (fail fast on your own bugs) and on receive (drop other
- *    clients' malformed data). Schemas use the Standard Schema interface
- *    (https://standardschema.dev), so zod v3.24+, valibot, arktype, or any
- *    compliant validator plugs in without this package depending on one.
- */
-import type { JsonRecord, JsonValue } from "./types.js";
+import type { JsonRecord, JsonValue } from "./types.ts";
 
 /**
  * Minimal vendored Standard Schema v1 interface (the spec is designed to be
@@ -54,6 +38,39 @@ export const MAX_MESSAGE_BYTES = 1_048_576;
  */
 export const MAX_STATE_DEPTH = 32;
 
+const isJsonValue = (value: unknown): value is JsonValue => {
+  if (value === null || Number.isFinite(value)) {
+    return true;
+  }
+
+  if (Array.isArray(value)) {
+    return value.every((item) => isJsonValue(item));
+  }
+
+  const tag = Object.prototype.toString.call(value);
+
+  if (tag === "[object String]" || tag === "[object Boolean]") {
+    return true;
+  }
+
+  return (
+    tag === "[object Object]" &&
+    value instanceof Object &&
+    Object.values(value).every((item) => isJsonValue(item))
+  );
+};
+
+/** Parses `text` as JSON, refusing anything `JSON.parse` would not give back as plain JSON. */
+export const parseJson = (text: string) => {
+  const parsed: unknown = JSON.parse(text);
+
+  if (!isJsonValue(parsed)) {
+    throw new TypeError("not JSON");
+  }
+
+  return parsed;
+};
+
 /** Keys that could poison prototypes when patches are merged downstream. */
 export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
   "__proto__",
@@ -71,40 +88,54 @@ export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
  * check per element, keeping the walk proportional to container count, not
  * payload size. The 1 MiB message cap bounds total work.
  */
-export const findNestingIssue = (value: JsonValue, depth: number): string | null => {
+export const findNestingIssue: (value: JsonValue, depth: number) => string | null = (
+  value,
+  depth,
+) => {
   if (depth > MAX_STATE_DEPTH) {
     return `nesting exceeds ${MAX_STATE_DEPTH} levels`;
   }
+
   if (Array.isArray(value)) {
     for (const item of value) {
       if (!(item instanceof Object)) {
         continue;
       }
+
       const issue = findNestingIssue(item, depth + 1);
-      if (issue) {
+
+      if (issue !== null && issue !== "") {
         return issue;
       }
     }
+
     return null;
   }
+
   if (value instanceof Object) {
     for (const key in value) {
       if (!Object.hasOwn(value, key)) {
         continue;
       }
+
       if (FORBIDDEN_KEYS.has(key)) {
         return `forbidden key "${key}"`;
       }
+
       const child = value[key];
+
       if (child === undefined || !(child instanceof Object)) {
         continue;
       }
+
       const issue = findNestingIssue(child, depth + 1);
-      if (issue) {
+
+      if (issue !== null && issue !== "") {
         return issue;
       }
     }
   }
+
   return null;
 };
 
@@ -115,10 +146,11 @@ export const findNestingIssue = (value: JsonValue, depth: number): string | null
  * or null when the patch is acceptable. The party server runs this on every
  * `player_state_patch` before merging; a `state_patch` is ops (`readPatch`).
  */
-export const findStructuralIssue = (data: JsonValue): string | null => {
+export const findStructuralIssue: (data: JsonValue) => string | null = (data) => {
   if (data === null || Array.isArray(data) || !(data instanceof Object)) {
     return "patch must be a plain object";
   }
+
   return findNestingIssue(data, 1);
 };
 

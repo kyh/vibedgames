@@ -1,10 +1,8 @@
 import type Phaser from "phaser";
-import type { NpcDef, NpcId } from "../data/npcs";
-import { CHAR_FRAMES } from "../data/character";
-import { TILE, CHAR_ORIGIN_Y } from "../config";
+import type { NpcDef, NpcId } from "../data/npcs.ts";
+import { CHAR_FRAMES } from "../data/character.ts";
+import { TILE, CHAR_ORIGIN_Y } from "../config.ts";
 
-// Draw each accessory once at sprite resolution. The dark contour and the
-// two lighter shades match the character strips' pixel scale.
 const HATS: Record<NpcId, readonly string[]> = {
   finn: [
     "      ####        ",
@@ -80,8 +78,7 @@ const HEAD_Y = {
   idle: [23, 23, 23, 24, 24, 24, 24, 24, 23],
   walk: [24, 25, 24, 23, 24, 25, 24, 23],
 };
-// WebP decoding can shift individual channels by one. Match each fabric
-// and skin shade with a narrow tolerance, preserving the original ink.
+
 const colors = {
   finn: {
     bib: 0x30_7f_b3,
@@ -123,6 +120,7 @@ const rgb = (hex: number) =>
 
 const recolor = (pixels: Uint8ClampedArray, id: NpcId) => {
   const c = colors[id];
+
   const shades = (
     [
       [0x3e_27_31, c.hair],
@@ -138,10 +136,12 @@ const recolor = (pixels: Uint8ClampedArray, id: NpcId) => {
       [0x25_2c_43, c.hem],
     ] as const
   ).map(([src, dst]) => [rgb(src), rgb(dst)] as const);
+
   for (let i = 0; i < pixels.length; i += 4) {
-    if (!pixels[i + 3]) {
+    if ((pixels[i + 3] ?? 0) === 0) {
       continue;
     }
+
     for (const [src, dst] of shades) {
       if (
         Math.abs((pixels[i] ?? 0) - src[0]) <= 2 &&
@@ -155,23 +155,27 @@ const recolor = (pixels: Uint8ClampedArray, id: NpcId) => {
   }
 };
 
-// Bake hats, hairstyles and facial hair into the strip once. Frame flipping,
-// depth and animation timing then belong to a single sprite.
 const villagerClip = (scene: Phaser.Scene, id: NpcId, action: "idle" | "walk") => {
   const key = `villager-${id}-${action}`;
+
   if (scene.anims.exists(key)) {
     return key;
   }
+
   const base = `p-${action}`;
   const source = scene.textures.get(base);
   const strip = source.getSourceImage();
+
   if (!(strip instanceof HTMLImageElement || strip instanceof ImageBitmap)) {
     return base;
   }
+
   const texture = scene.textures.createCanvas(key, strip.width, strip.height);
+
   if (!texture) {
     return base;
   }
+
   const ctx = texture.context;
   ctx.drawImage(strip, 0, 0);
   const image = ctx.getImageData(0, 0, strip.width, strip.height);
@@ -180,21 +184,25 @@ const villagerClip = (scene: Phaser.Scene, id: NpcId, action: "idle" | "walk") =
   const palette = new Map(PALETTE);
   palette.set("H", `#${colors[id].sheen.toString(16)}`);
   palette.set("h", `#${colors[id].hair.toString(16)}`);
+
   for (let i = 0; i < CHAR_FRAMES[action]; i += 1) {
     const frame = source.get(i);
     texture.add(i, 0, frame.cutX, frame.cutY, frame.width, frame.height);
     const left = frame.cutX + frame.width / 2 - 9;
     const top = frame.cutY + (HEAD_Y[action][i] ?? 23) - (id === "willow" ? 4 : 3);
+
     for (const [y, row] of HATS[id].entries()) {
-      for (const [x, code] of [...row].entries()) {
+      for (const [x, code] of row.split("").entries()) {
         const color = palette.get(code);
-        if (color) {
+
+        if (color !== undefined) {
           ctx.fillStyle = color;
           ctx.fillRect(left + x, top + y, 1, 1);
         }
       }
     }
   }
+
   texture.refresh();
   scene.anims.create({
     frameRate: scene.anims.get(base)?.frameRate,
@@ -202,6 +210,7 @@ const villagerClip = (scene: Phaser.Scene, id: NpcId, action: "idle" | "walk") =
     key,
     repeat: -1,
   });
+
   return key;
 };
 
@@ -209,6 +218,7 @@ export const dressVillager = (scene: Phaser.Scene, x: number, y: number, def: Np
   const idle = villagerClip(scene, def.id, "idle");
   const walk = villagerClip(scene, def.id, "walk");
   const body = scene.add.sprite(x, y, idle).setOrigin(0.5, CHAR_ORIGIN_Y).play(idle);
+
   const plate = scene.add
     .text(0, 0, `${def.name} · ${def.role}`, {
       backgroundColor: "#4c301edd",
@@ -221,6 +231,7 @@ export const dressVillager = (scene: Phaser.Scene, x: number, y: number, def: Np
     .setOrigin(0.5, 1)
     .setVisible(false)
     .setDepth(640_000);
+
   return {
     body,
     hide: () => plate.setVisible(false),
@@ -230,9 +241,11 @@ export const dressVillager = (scene: Phaser.Scene, x: number, y: number, def: Np
       const dy = player.y - body.y;
       const near = body.visible && !staged && Math.hypot(dx, dy) < TILE * 3;
       plate.setVisible(near);
+
       if (!near) {
         return;
       }
+
       const { zoom } = scene.cameras.main;
       const playerAbove = Math.abs(dx) < TILE && dy < 0;
       const labelY = playerAbove ? body.y + 6 : body.y - body.displayOriginY + 15;

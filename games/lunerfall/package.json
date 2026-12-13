@@ -8,8 +8,8 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
     "preview": "vite preview",
-    "test": "tsx tools/sim.mts && tsx tools/netcode.mts",
-    "test:online": "node --import tsx tools/two-client.mjs",
+    "test": "node tools/sim.mts && node tools/netcode.mts",
+    "test:online": "node tools/two-client.mts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -21,9 +21,9 @@
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
+    "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
-    "playwright-core": "^1.64.1",
-    "tsx": "^4.23.15",
+    "playwright-core": "^1.65.2",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

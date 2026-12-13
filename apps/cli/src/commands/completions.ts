@@ -1,5 +1,9 @@
 import { defineCommand } from "citty";
 
+import { ASSET_RECIPES } from "@repo/contract/asset/recipe-schema";
+
+import { ASSET_TOOLS } from "./asset-tools.ts";
+
 type Shell = "bash" | "zsh" | "fish";
 
 const SUPPORTED = new Set<string>(["bash", "zsh", "fish"]);
@@ -12,24 +16,50 @@ const SUBCOMMANDS = [
   "login",
   "logout",
   "deploy",
+  "games",
   "playtest",
   "factory",
   "fork",
   "generate",
+  "asset",
   "credits",
+  "skills",
   "config",
   "update",
   "completions",
   "whoami",
+  "check",
+  "distribute",
 ];
 
-const GENERATE_SUBCOMMANDS = ["run", "status", "models", "schema", "pricing", "docs", "upload"];
+const GENERATE_SUBCOMMANDS = [
+  "run",
+  "status",
+  "models",
+  "schema",
+  "pricing",
+  "docs",
+  "upload",
+  "image",
+  "video",
+  "3d",
+  "animate-3d",
+  "music",
+  "sound",
+  "speech",
+  "remove-background",
+];
+
+const ASSET_SUBCOMMANDS = [
+  "inspect",
+  "optimize",
+  ...ASSET_RECIPES,
+  "status",
+  ...Object.keys(ASSET_TOOLS),
+];
 
 const COMMON_FLAGS = ["--help", "--version"];
 
-// CLI-level flags across the generate subcommands. Model parameters are
-// arbitrary per model endpoint and passed as `--<param>`, so they can't be
-// enumerated here — these are just the stable, command-defined flags.
 const GENERATE_FLAGS = [
   "--async",
   "--download",
@@ -47,7 +77,7 @@ const GENERATE_FLAGS = [
   "--quiet",
 ];
 
-const bashScript = (): string =>
+const bashScript = () =>
   `# vg completions for bash. Source this file or write it to a file in your
 # bash completion directory (e.g. /etc/bash_completion.d/vg).
 _vg_completions() {
@@ -72,6 +102,14 @@ _vg_completions() {
       COMPREPLY=( $(compgen -W "${GENERATE_FLAGS.join(" ")} ${COMMON_FLAGS.join(" ")}" -- "$cur") )
       return
       ;;
+    asset)
+      if [[ $COMP_CWORD -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "${ASSET_SUBCOMMANDS.join(" ")} ${COMMON_FLAGS.join(" ")}" -- "$cur") )
+        return
+      fi
+      COMPREPLY=( $(compgen -W "${COMMON_FLAGS.join(" ")}" -- "$cur") )
+      return
+      ;;
     *)
       COMPREPLY=( $(compgen -W "${COMMON_FLAGS.join(" ")}" -- "$cur") )
       return
@@ -81,13 +119,14 @@ _vg_completions() {
 complete -F _vg_completions vg
 `;
 
-const zshScript = (): string =>
+const zshScript = () =>
   `# vg completions for zsh. Source this file or place it on your fpath.
 _vg() {
-  local -a subcmds generate_subs generate_flags common_flags
+  local -a subcmds generate_subs generate_flags asset_subs common_flags
   subcmds=(${SUBCOMMANDS.map((s) => `"${s}"`).join(" ")})
   generate_subs=(${GENERATE_SUBCOMMANDS.map((s) => `"${s}"`).join(" ")})
   generate_flags=(${GENERATE_FLAGS.map((s) => `"${s}"`).join(" ")})
+  asset_subs=(${ASSET_SUBCOMMANDS.map((s) => `"${s}"`).join(" ")})
   common_flags=(${COMMON_FLAGS.map((s) => `"${s}"`).join(" ")})
 
   if (( CURRENT == 2 )); then
@@ -102,6 +141,13 @@ _vg() {
       fi
       _values "vg generate flag" "\${generate_flags[@]}" "\${common_flags[@]}"
       ;;
+    asset)
+      if (( CURRENT == 3 )); then
+        _values "vg asset subcommand" "\${asset_subs[@]}" "\${common_flags[@]}"
+        return
+      fi
+      _values "vg flag" "\${common_flags[@]}"
+      ;;
     *)
       _values "vg flag" "\${common_flags[@]}"
       ;;
@@ -110,23 +156,27 @@ _vg() {
 compdef _vg vg
 `;
 
-const fishFlag = (flag: string, condition: string): string => {
+const fishFlag = (flag: string, condition: string) => {
   const isShort = flag.startsWith("-") && !flag.startsWith("--");
   const name = flag.replace(/^--?/u, "");
   const opt = isShort ? "-s" : "-l";
+
   return `complete -c vg -n '${condition}' ${opt} '${name}'`;
 };
 
-const fishScript = (): string => {
+const fishScript = () => {
   const generateFlagLines = [...GENERATE_FLAGS, ...COMMON_FLAGS].map((flag) =>
     fishFlag(flag, "__fish_seen_subcommand_from generate"),
   );
-  // For all other subcommands, only the common flags are meaningful.
+
   const otherSubcommands = SUBCOMMANDS.filter((s) => s !== "generate");
+
   const otherFlagLines = COMMON_FLAGS.flatMap((flag) =>
     otherSubcommands.map((sub) => fishFlag(flag, `__fish_seen_subcommand_from ${sub}`)),
   );
+
   const topLevelFlagLines = COMMON_FLAGS.map((flag) => fishFlag(flag, "__fish_use_subcommand"));
+
   return `# vg completions for fish.
 complete -c vg -f
 complete -c vg -n '__fish_use_subcommand' -a '${SUBCOMMANDS.join(" ")}'
@@ -135,6 +185,10 @@ ${GENERATE_SUBCOMMANDS.map(
   (sub) => `complete -c vg -n '__fish_seen_subcommand_from generate' -a '${sub}'`,
 ).join("\n")}
 ${generateFlagLines.join("\n")}
+${ASSET_SUBCOMMANDS.map(
+  (sub) =>
+    `complete -c vg -n '__fish_seen_subcommand_from asset; and not __fish_seen_subcommand_from ${ASSET_SUBCOMMANDS.join(" ")}' -a '${sub}'`,
+).join("\n")}
 ${otherFlagLines.join("\n")}
 `;
 };
@@ -148,22 +202,25 @@ export const completionsCommand = defineCommand({
     },
   },
   meta: {
-    description: "Print shell completions for vg. Pipe into your shell's completion dir.",
+    description: "Print shell completions for bash, zsh or fish.",
     name: "completions",
   },
   run: ({ args }) => {
-    const shell = String(args.shell ?? "");
+    const shell = args.shell ?? "";
+
     if (!isShell(shell)) {
       process.stderr.write(
         `Unsupported shell "${shell}". Expected: ${[...SUPPORTED].join(", ")}\n`,
       );
       process.exit(1);
     }
+
     const scripts: Record<Shell, () => string> = {
       bash: bashScript,
       fish: fishScript,
       zsh: zshScript,
     };
+
     process.stdout.write(scripts[shell]());
   },
 });

@@ -1,12 +1,26 @@
 import { z } from "zod";
 
-import { protectedBase } from "../base";
-import { jsonValueSchema } from "../json";
-import { documented } from "../openapi";
-import { decideInput } from "./playtest-schema";
+import { protectedBase, requiresScope } from "../base.ts";
+import { jsonValueSchema } from "../json.ts";
+import { documented } from "../openapi.ts";
+import { recipeJob } from "../asset/asset-contract.ts";
+import { RECIPES } from "../asset/recipe-schema.ts";
+import { decideInput } from "./playtest-schema.ts";
+
+const hosted = (name: "check" | "playtest-run", backs: string) =>
+  protectedBase.meta(requiresScope("playtest")).meta(
+    documented({
+      description: `${RECIPES[name].description} Runs in a Vibedgames container and bills its compute time to credits (from $0.01); follow a returned job_id with asset status. Backs \`${backs} --where cloud\`; with a shell, \`${backs}\` runs it on the user's machine.`,
+      errors: [400, 412, 429, 502],
+      summary: RECIPES[name].title,
+    }),
+  );
 
 export const playtestContract = {
+  check: hosted("check", "vg check <check>").input(RECIPES.check.input).output(recipeJob),
+
   decide: protectedBase
+    .meta(requiresScope("playtest"))
     .meta(
       documented({
         description:
@@ -21,6 +35,7 @@ export const playtestContract = {
     ),
 
   session: protectedBase
+    .meta(requiresScope("playtest"))
     .meta(
       documented({
         description:
@@ -35,4 +50,8 @@ export const playtestContract = {
         token: z.string(),
       }),
     ),
+
+  run: hosted("playtest-run", "vg playtest run")
+    .input(RECIPES["playtest-run"].input)
+    .output(recipeJob),
 };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -12,19 +12,18 @@ import {
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { toast } from "@repo/ui/lib/toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { SkeletonReveal } from "@/components/ui/skeleton-reveal";
-import { formatUsd } from "@/lib/credits-format";
-import { formatDate } from "@/lib/format";
-import { useORPC } from "@/lib/orpc";
+import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { formatUsd } from "#/lib/credits-format.ts";
+import { formatDate } from "#/lib/format.ts";
+import { useORPC } from "#/lib/orpc.tsx";
 
 type Role = "user" | "admin";
 
 interface UserForm {
   email: string;
-  password: string;
   name: string;
   role: Role;
 }
@@ -32,11 +31,56 @@ interface UserForm {
 const initialForm: UserForm = {
   email: "",
   name: "",
-  password: "",
   role: "user",
 };
 
-const parseRole = (value: string): Role => (value === "admin" ? "admin" : "user");
+interface GrantDraft {
+  amount: string;
+  key: string;
+  note: string;
+  target: { id: string; email: string };
+}
+
+type Grant = { open: false; draft: GrantDraft | null } | { open: true; draft: GrantDraft };
+
+type GrantEvent =
+  | { type: "open"; target: GrantDraft["target"] }
+  | { type: "edit"; field: "amount" | "note"; value: string }
+  | { type: "close" };
+
+const grantReducer: (grant: Grant, event: GrantEvent) => Grant = (grant, event) => {
+  if (event.type === "open") {
+    return {
+      draft: { amount: "", key: crypto.randomUUID(), note: "", target: event.target },
+      open: true,
+    };
+  }
+
+  if (event.type === "close" || !grant.open) {
+    return { draft: grant.draft, open: false };
+  }
+
+  return { draft: { ...grant.draft, [event.field]: event.value }, open: true };
+};
+
+const grantRequest = (draft: GrantDraft) => {
+  const amountUsd = Number(draft.amount);
+
+  if (!Number.isFinite(amountUsd) || amountUsd === 0 || amountUsd < -1000 || amountUsd > 1000) {
+    return null;
+  }
+
+  const note = draft.note.trim();
+
+  return {
+    amountUsd,
+    key: draft.key,
+    note: note === "" ? undefined : note,
+    userId: draft.target.id,
+  };
+};
+
+const parseRole: (value: string) => Role = (value) => (value === "admin" ? "admin" : "user");
 
 const UsersSkeleton = () => (
   <ul className="divide-y divide-white/10 border-t border-white/10">
@@ -59,48 +103,38 @@ export const UserAdmin = () => {
   const list = useQuery(orpc.admin.users.list.queryOptions());
   const balances = useQuery(orpc.admin.credits.balances.queryOptions());
   const [form, setForm] = useState(initialForm);
-  const [grantTarget, setGrantTarget] = useState<{ id: string; email: string } | null>(null);
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  // Idempotency key for the pending grant: minted per dialog-open, so a
-  // retried submit of the same dialog can't grant twice, while reopening
-  // starts a fresh grant.
-  const [grantKey, setGrantKey] = useState("");
+  const [grant, dispatchGrant] = useReducer(grantReducer, { draft: null, open: false });
 
   const create = useMutation(
     orpc.admin.users.create.mutationOptions({
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: orpc.admin.users.list.queryKey() });
+      onSuccess: async () => {
         setForm(initialForm);
         toast.success("User created");
-      },
-    }),
-  );
-  const grant = useMutation(
-    orpc.admin.credits.grant.mutationOptions({
-      onSuccess: ({ balanceMicro }) => {
-        qc.invalidateQueries({ queryKey: orpc.admin.credits.balances.queryKey() });
-        setGrantTarget(null);
-        toast.success(`Credits updated — new balance ${formatUsd(balanceMicro)}`);
+
+        await qc.invalidateQueries({ queryKey: orpc.admin.users.list.key() });
       },
     }),
   );
 
-  const balanceByUser = new Map(
-    balances.data?.balances.map((b): [string, number] => [b.userId, b.balanceMicro]),
+  const grantCredits = useMutation(
+    orpc.admin.credits.grant.mutationOptions({
+      onSuccess: async ({ balanceMicro }) => {
+        dispatchGrant({ type: "close" });
+        toast.success(`Credits updated — new balance ${formatUsd(balanceMicro)}`);
+
+        await qc.invalidateQueries({ queryKey: orpc.admin.credits.balances.key() });
+      },
+    }),
   );
+
+  const balanceByUser = new Map(balances.data?.balances.map((b) => [b.userId, b.balanceMicro]));
+
   const balanceLabel = (userId: string) => {
     if (!balances.data) {
       return "—";
     }
-    return formatUsd(balanceByUser.get(userId) ?? 0);
-  };
 
-  const openGrant = (target: { id: string; email: string }) => {
-    setAmount("");
-    setNote("");
-    setGrantKey(crypto.randomUUID());
-    setGrantTarget(target);
+    return formatUsd(balanceByUser.get(userId) ?? 0);
   };
 
   return (
@@ -132,7 +166,9 @@ export const UserAdmin = () => {
                   type="text"
                   required
                   value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  onChange={(e) => {
+                    setForm((f) => ({ ...f, name: e.target.value }));
+                  }}
                 />
               </FieldContent>
             </Field>
@@ -145,21 +181,9 @@ export const UserAdmin = () => {
                   required
                   autoComplete="off"
                   value={form.email}
-                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                />
-              </FieldContent>
-            </Field>
-            <Field className="gap-1">
-              <FieldLabel htmlFor="user-password">Password</FieldLabel>
-              <FieldContent>
-                <Input
-                  id="user-password"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={form.password}
-                  onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                  onChange={(e) => {
+                    setForm((f) => ({ ...f, email: e.target.value }));
+                  }}
                 />
               </FieldContent>
             </Field>
@@ -170,7 +194,9 @@ export const UserAdmin = () => {
                   id="user-role"
                   className="bg-input text-foreground h-9 rounded-md border border-white/10 px-2 text-sm"
                   value={form.role}
-                  onChange={(e) => setForm((f) => ({ ...f, role: parseRole(e.target.value) }))}
+                  onChange={(e) => {
+                    setForm((f) => ({ ...f, role: parseRole(e.target.value) }));
+                  }}
                 >
                   <option value="user">user</option>
                   <option value="admin">admin</option>
@@ -208,7 +234,7 @@ export const UserAdmin = () => {
                       admin
                     </span>
                   )}
-                  {u.banned && (
+                  {u.banned === true && (
                     <span className="shrink-0 rounded bg-red-900/40 px-2 py-0.5 text-xs text-red-200">
                       banned
                     </span>
@@ -222,7 +248,9 @@ export const UserAdmin = () => {
                     variant="ghost"
                     size="sm"
                     className="shrink-0"
-                    onClick={() => openGrant({ email: u.email, id: u.id })}
+                    onClick={() => {
+                      dispatchGrant({ target: { email: u.email, id: u.id }, type: "open" });
+                    }}
                   >
                     Grant credits
                   </Button>
@@ -234,10 +262,10 @@ export const UserAdmin = () => {
       </div>
 
       <Dialog
-        open={grantTarget !== null}
+        open={grant.open}
         onOpenChange={(open) => {
           if (!open) {
-            setGrantTarget(null);
+            dispatchGrant({ type: "close" });
           }
         }}
       >
@@ -246,33 +274,27 @@ export const UserAdmin = () => {
             <DialogTitle>Grant credits</DialogTitle>
             <DialogDescription>
               Adjust generation credits for{" "}
-              <span className="font-mono select-text">{grantTarget?.email}</span>. Use a negative
-              amount to claw back.
+              <span className="font-mono select-text">{grant.draft?.target.email}</span>. Use a
+              negative amount to claw back.
             </DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!grantTarget) {
+
+              if (!grant.open) {
                 return;
               }
-              const amountUsd = Number(amount);
-              if (
-                !Number.isFinite(amountUsd) ||
-                amountUsd === 0 ||
-                amountUsd < -1000 ||
-                amountUsd > 1000
-              ) {
+
+              const request = grantRequest(grant.draft);
+
+              if (!request) {
                 toast.error("Amount must be non-zero, between -$1,000 and $1,000");
+
                 return;
               }
-              const trimmedNote = note.trim();
-              grant.mutate({
-                amountUsd,
-                key: grantKey,
-                note: trimmedNote === "" ? undefined : trimmedNote,
-                userId: grantTarget.id,
-              });
+
+              grantCredits.mutate(request);
             }}
             className="space-y-3"
           >
@@ -287,8 +309,10 @@ export const UserAdmin = () => {
                   min={-1000}
                   max={1000}
                   placeholder="e.g. 20 or -5"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  value={grant.draft?.amount ?? ""}
+                  onChange={(e) => {
+                    dispatchGrant({ field: "amount", type: "edit", value: e.target.value });
+                  }}
                 />
               </FieldContent>
             </Field>
@@ -300,14 +324,16 @@ export const UserAdmin = () => {
                   type="text"
                   maxLength={500}
                   placeholder="e.g. goodwill for failed generations"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  value={grant.draft?.note ?? ""}
+                  onChange={(e) => {
+                    dispatchGrant({ field: "note", type: "edit", value: e.target.value });
+                  }}
                 />
               </FieldContent>
             </Field>
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
-              <Button type="submit" loading={grant.isPending}>
+              <Button type="submit" loading={grantCredits.isPending}>
                 Grant
               </Button>
             </DialogFooter>

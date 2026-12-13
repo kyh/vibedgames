@@ -1,20 +1,10 @@
 import { defineConfig } from "oxlint";
 import antiSlop from "ultracite/oxlint/anti-slop";
 import core from "ultracite/oxlint/core";
+import landmines from "ultracite/oxlint/landmines";
 import react from "ultracite/oxlint/react";
 import tanstack from "ultracite/oxlint/tanstack";
 
-// Game modules whose payload types must stay `type X = { ... }`. TypeScript
-// grants a type alias an implicit index signature but never an interface —
-// declaration merging can add members later, so the compiler cannot assume an
-// interface's keys. Everything declared here is handed to a JSON-shaped
-// index-signature type (`JsonValue`, `JsonRecord`, world-bin's wire trees, a
-// `ShaderMaterial` uniform map), which an interface cannot satisfy. The escape
-// the rule pushes toward — `[key: string]: unknown` on every interface — is
-// strictly worse: it admits any key at all and discards the exact payloads
-// these unions exist to enforce. Each game is independent, so each one carries
-// its own entries; the fix outside `games/` was to make the consuming boundary
-// generic over the payload type instead.
 const jsonPayloadModules = [
   "games/battle-arena/src/net/snapshot.ts",
   "games/battle-arena/src/render/fx-bolt.ts",
@@ -23,8 +13,7 @@ const jsonPayloadModules = [
   "games/battle-arena/src/render/fx-void.ts",
   "games/battle-arena/src/render/telegraph.ts",
   "games/battle-arena/src/sim/types.ts",
-  "games/bomberman/src/shared/constants.ts",
-  "games/bomberman/src/sim/host-sim.ts",
+  "games/kapow/src/net/wire.ts",
   "games/crazy-waymo/src/render/sky.ts",
   "games/crazy-waymo/src/shared/types.ts",
   "games/crazy-waymo/src/world/city.ts",
@@ -49,19 +38,37 @@ const jsonPayloadModules = [
   "games/showdown/src/net/snapshot.ts",
 ];
 
+const noDatabase = {
+  group: ["@repo/db", "@repo/db/**"],
+  message:
+    "Only @repo/service, apps/games and apps/web/src/auth/server.ts hold a D1 binding. Go through an oRPC procedure.",
+};
+
+const noService = {
+  group: ["@repo/service", "@repo/service/**"],
+  message: "@repo/service is server code. Type against @repo/contract.",
+};
+
+const noNode = {
+  group: ["node:*"],
+  message:
+    "@repo/contract ships to browsers and the CLI bundle. Node built-ins belong in @repo/service.",
+};
+
 export default defineConfig({
-  extends: [core, react, antiSlop],
+  extends: [core, react, antiSlop, landmines],
+  jsPlugins: landmines.jsPlugins,
+  options: { denyWarnings: true, reportUnusedDisableDirectives: "error", typeAware: true },
   ignorePatterns: [
     ...(core.ignorePatterns ?? []),
     "*.generated.ts",
-    "dist-electron",
-    ".wxt",
+    ".agents",
     ".claude",
     ".codex",
     ".conductor",
     ".playwright-mcp",
     "sandbox",
-    "**/scripts/_lib/**",
+    "games/strikeforce/src/core/strikeforce-core.js",
   ],
   overrides: [
     ...tanstack.overrides.map((override) => ({
@@ -72,13 +79,41 @@ export default defineConfig({
       files: jsonPayloadModules,
       rules: { "typescript/consistent-type-definitions": "off" },
     },
+    {
+      files: ["apps/web/**"],
+      excludeFiles: ["apps/web/src/auth/server.ts"],
+      rules: { "no-restricted-imports": ["error", { patterns: [noDatabase] }] },
+    },
+    {
+      files: ["apps/cli/**", "apps/party/**", "packages/ui/**", "packages/contract/**"],
+      rules: { "no-restricted-imports": ["error", { patterns: [noDatabase, noService] }] },
+    },
+    {
+      files: ["packages/contract/src/**"],
+      excludeFiles: ["**/*.test.ts"],
+      rules: { "no-restricted-imports": ["error", { patterns: [noDatabase, noService, noNode] }] },
+    },
   ],
   rules: {
-    // Sequential awaits in loops are deliberate here (rate-limited source reads, ordered writes).
-    "no-await-in-loop": "off",
-    // Scripts read top-down: entry point first, helpers below. A reference from
-    // inside a function body runs after the module has evaluated, so only
-    // same-scope use (a real TDZ error) is worth failing on.
+    "import/extensions": ["error", "always", { checkTypeImports: true, ignorePackages: true }],
+    "anti-slop/require-safety-comment-for-type-assertion": "off",
+    "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        allowForKnownSafeCalls: [
+          { from: "package", package: "node:test", name: ["describe", "it", "suite", "test"] },
+        ],
+      },
+    ],
+    "landmines-testing/no-fixed-sleep": [
+      "error",
+      { allow: { "apps/party/test/integration.test.ts": 1 } },
+    ],
     "no-use-before-define": ["error", { functions: false, variables: false }],
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      { considerDefaultExhaustiveForUnions: true },
+    ],
   },
 });

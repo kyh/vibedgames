@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import type { GoldenGatePlan } from "../world/golden-gate";
-import { goldenGateSilhouette, goldenGateSolvedPlan } from "../world/golden-gate";
-import { SilhouetteMesh } from "./silhouette-mesh";
+import type { GoldenGatePlan } from "../world/golden-gate.ts";
+import { goldenGateSilhouette, goldenGateSolvedPlan } from "../world/golden-gate.ts";
+import { SilhouetteMesh } from "./silhouette-mesh.ts";
 
 /**
  * Every landmark stand-in the running world has, as one scene object with one
@@ -28,31 +28,35 @@ export class LandmarkSilhouettes {
 
   constructor() {
     this.object.name = "landmark-silhouettes";
-    // bars are world-space; this never moves
     this.object.matrixAutoUpdate = false;
   }
 
-  update(fogColor: THREE.Color, night: number, fog: THREE.Fog | null): void {
+  update(fogColor: THREE.Color, night: number, fog: THREE.Fog | null) {
     const plan = goldenGateSolvedPlan();
+
     if (plan !== this.goldenGatePlan) {
       this.goldenGatePlan = plan;
+
       if (this.goldenGate) {
         this.object.remove(this.goldenGate.mesh);
         this.goldenGate.dispose();
         this.goldenGate = null;
       }
+
       if (plan) {
         this.goldenGate = new SilhouetteMesh(goldenGateSilhouette(plan));
         this.object.add(this.goldenGate.mesh);
       }
     }
+
     this.goldenGate?.update(fogColor, night, fog);
   }
 
-  dispose(): void {
+  dispose() {
     if (!this.goldenGate) {
       return;
     }
+
     this.object.remove(this.goldenGate.mesh);
     this.goldenGate.dispose();
     this.goldenGate = null;

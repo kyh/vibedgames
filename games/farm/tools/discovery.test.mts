@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FARM_SEED } from "../src/config";
-import { Inventory } from "../src/systems/inventory";
-import { loadSave, restoreRegions, writeSave } from "../src/systems/save";
-import type { SaveData } from "../src/systems/save";
-import { store } from "../src/systems/store";
-import { HOME_REGION, REGION_NAMES, regionAt } from "../src/world/regions";
-import { World } from "../src/world/world";
+import { FARM_SEED } from "../src/config.ts";
+import { Inventory } from "../src/systems/inventory.ts";
+import { loadSave, restoreRegions, writeSave } from "../src/systems/save.ts";
+import type { SaveData } from "../src/systems/save.ts";
+import { store } from "../src/systems/store.ts";
+import { HOME_REGION, REGION_NAMES, regionAt } from "../src/world/regions.ts";
+import { World } from "../src/world/world.ts";
 
 test("every bridge leads to a named destination, with home on the return trip", () => {
   const names = [
@@ -17,6 +17,7 @@ test("every bridge leads to a named destination, with home on the return trip", 
     regionAt(22, 55),
     regionAt(27, 68),
   ];
+
   assert.deepEqual(names, REGION_NAMES);
   assert.equal(regionAt(27, 67), "Copper Quarry");
   assert.equal(regionAt(44, 42), HOME_REGION);
@@ -25,15 +26,8 @@ test("every bridge leads to a named destination, with home on the return trip", 
 });
 
 test("region discovery survives saving, without leaking into a fresh or older farm", () => {
-  let raw: string | null = null;
-  Object.assign(globalThis, {
-    localStorage: {
-      getItem: () => raw,
-      setItem: (_key: string, value: string) => {
-        raw = value;
-      },
-    },
-  });
+  localStorage.clear();
+
   const save: SaveData = {
     canCharge: 10,
     day: 1,
@@ -48,6 +42,7 @@ test("region discovery survives saving, without leaking into a fresh or older fa
     v: 5,
     world: new World().toJSON(),
   };
+
   const found = restoreRegions();
   found.add(regionAt(115, 16));
   found.add(regionAt(115, 16));
@@ -59,7 +54,7 @@ test("region discovery survives saving, without leaking into a fresh or older fa
   assert.deepEqual([...restoreRegions()], [HOME_REGION]);
   writeSave(save);
   assert.deepEqual([...restoreRegions(loadSave()?.discoveredRegions)], [HOME_REGION]);
-  // A truncated world or an unrecognized crop must not enable Continue.
+
   for (const bad of [
     { resourceHp: null },
     { resourceHp: { "tree:10:20": -1 } },
@@ -67,9 +62,13 @@ test("region discovery survives saving, without leaking into a fresh or older fa
     { watered: [1] },
     { width: 86 },
   ]) {
-    raw = JSON.stringify({ ...save, world: { ...save.world, ...bad } });
+    localStorage.setItem(
+      "farm-rpg-save-v1",
+      JSON.stringify({ ...save, world: { ...save.world, ...bad } }),
+    );
     assert.equal(loadSave(), null);
   }
+
   assert.deepEqual([...restoreRegions("Shell Cove")], [HOME_REGION]);
   assert.deepEqual(
     [...restoreRegions(["Shell Cove", 1, null, "bad", "Shell Cove"])],

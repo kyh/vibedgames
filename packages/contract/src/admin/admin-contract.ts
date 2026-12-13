@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { adminBase } from "../base";
-import { documented } from "../openapi";
-import { createUserInput, grantCreditsInput } from "./admin-schema";
+import { adminBase } from "../base.ts";
+import { documented } from "../openapi.ts";
+import { createUserInput, grantCreditsInput } from "./admin-schema.ts";
 
 const adminUser = z.object({
   banExpires: z.date().nullish(),
@@ -50,7 +50,8 @@ export const adminContract = {
     create: adminBase
       .meta(
         documented({
-          description: "Creates a user with an email and password. Admin only.",
+          description:
+            "Creates a user who signs in with a code emailed to their address, or a social provider using it. Admin only.",
           summary: "Create a user",
         }),
       )

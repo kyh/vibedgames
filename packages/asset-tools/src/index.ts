@@ -1,13 +1,8 @@
 /**
- * `@repo/asset-tools` — the image and sprite-sheet logic behind the
- * asset-pipeline skills.
+ * `@repo/asset-tools` — the image and sprite-sheet logic behind `vg asset`.
  *
- * This package exists so that logic can be written once, typed, and covered by
- * tests, while the skills still ship plain `node` scripts the way
- * `check-canvas.mjs` always has. `pnpm build` bundles this entry point into a
- * dependency-free `scripts/_lib/asset-tools.mjs` inside each skill that needs
- * it, so a skill directory stays self-contained and copyable — no
- * `node_modules`, no Python, no `uv`.
+ * The CLI bundles it, so the skills that use it ship only Markdown: a plugin
+ * directory refuses scripts from an unverified publisher.
  *
  * Everything here is pure Node: the only runtime import in the whole package
  * is `node:zlib`, which powers the PNG codec.
@@ -24,12 +19,18 @@ export {
   getString,
   main,
   parseArgs,
-} from "./args.js";
-export { parseColor, toHex } from "./image/color.js";
-export { diffImages, type DiffResult } from "./image/diff.js";
-export { drawDigits, drawLine, fillRect, strokeRect } from "./image/draw.js";
-export { encodeGif, type GifFrame } from "./image/gif.js";
-export { decodePng, type DecodedPng, encodePng, readPngSize } from "./image/png.js";
+} from "./args.ts";
+
+export { parseColor, toHex } from "./image/color.ts";
+
+export { diffImages, type DiffResult } from "./image/diff.ts";
+
+export { drawDigits, drawLine, fillRect, strokeRect } from "./image/draw.ts";
+
+export { encodeGif, type GifFrame } from "./image/gif.ts";
+
+export { decodePng, type DecodedPng, encodePng, readPngSize } from "./image/png.ts";
+
 export {
   Bitmap,
   readImageSize,
@@ -37,7 +38,7 @@ export {
   type ResampleMode,
   type RGB,
   type RGBA,
-} from "./image/raster.js";
+} from "./image/raster.ts";
 
 export {
   ASEPRITE_COMMON_TYPOS,
@@ -54,8 +55,19 @@ export {
   type InspectOptions,
   type PropertyValue,
   type UserData,
-} from "./asset/aseprite.js";
-export { LuaParseError, type LuaValue, parseLua } from "./asset/lua.js";
+} from "./asset/aseprite.ts";
+
+export {
+  isFiniteJsonNumber,
+  isJsonObject,
+  isJsonString,
+  type JsonObject,
+  type JsonValue,
+  parseJsonText,
+} from "./asset/json.ts";
+
+export { LuaParseError, type LuaValue, parseLua } from "./asset/lua.ts";
+
 export {
   createTilemapEditor,
   DEFAULT_MAP_HEIGHT,
@@ -63,7 +75,8 @@ export {
   type EditorHandle,
   type EditorOptions,
   isInside,
-} from "./asset/tilemap-server.js";
+} from "./asset/tilemap-server.ts";
+
 export {
   autoDetectManifest,
   checkManifest,
@@ -71,7 +84,8 @@ export {
   extractManifestPaths,
   type ManifestCheck,
   MANIFEST_CANDIDATES,
-} from "./asset/manifest.js";
+} from "./asset/manifest.ts";
+
 export {
   defaultRoot,
   parseFrame,
@@ -82,15 +96,18 @@ export {
   walkFiles,
   writeJsonFile,
   writeTextFile,
-} from "./asset/paths.js";
+} from "./asset/paths.ts";
+
 export {
   analyzeBaseline,
   type BaselineReport,
   type FrameBaseline,
   probeSheet,
   type ProbeResult,
-} from "./asset/sheet.js";
-export { collectSizes, type SizeRow, sizesToCsv } from "./asset/sizes.js";
+} from "./asset/sheet.ts";
+
+export { collectSizes, type SizeRow, sizesToCsv } from "./asset/sizes.ts";
+
 export {
   cropBox,
   exportMapRender,
@@ -112,119 +129,65 @@ export {
   tilemapPayload,
   type TilesetMeta,
   tilesetMetaFromManifest,
-} from "./asset/tilemap.js";
+} from "./asset/tilemap.ts";
 
-export { globFrames, type LoadedFrame, loadFrames, median } from "./sprite/frames.js";
+export { globFrames } from "./sprite/frames.ts";
+
 export {
-  chromaFringeChannels,
   cleanChroma,
-  colorDistance,
-  decontaminateMatte,
   despillChroma,
-  type DespillRecord,
-  fringeWarning,
   HIGH_FRINGE_REMOVAL_RATIO,
-  type FringeRecord,
-  isGreenMatte,
-  isKeyableFringeChroma,
-  keepLargestComponents,
   keyMatte,
-  type KeyRecord,
   removeChromaFringe,
-} from "./sprite/chroma.js";
-export { normalizeCanvas } from "./sprite/normalize.js";
+} from "./sprite/chroma.ts";
+
+export { normalizeCanvas } from "./sprite/normalize.ts";
+
 export {
-  type ActionFacts,
   ACTIONS,
-  type ActionPreset,
   actionFacts,
   canonicalProfiles,
   coerceFrameCount,
   formatPythonValue,
-  type Profile,
   PROFILES,
   resolveProfile,
-  type SelectionPolicy,
-  type Timing,
-} from "./sprite/presets.js";
-export {
-  type Component,
-  findComponents,
-  recoverFrames,
-  type RecoverResult,
-} from "./sprite/recover.js";
-export { buildSequenceGif } from "./sprite/sequence-gif.js";
-export {
-  frameGeometry,
-  frameMetrics,
-  type FrameMetrics,
-  qc,
-  type QcCheck,
-  type QcReport,
-  runQc,
-  verdictFor,
-} from "./sprite/qc.js";
-export {
-  computeProfiles,
-  DEFAULT_SNAP_CONFIG,
-  estimateStepSize,
-  quantize,
-  resample,
-  resolveStepSizes,
-  sanitizeCuts,
-  type SnapConfig,
-  type SheetSnapInfo,
-  snapImage,
-  snapSheet,
-  snapWarning,
-  walk,
-} from "./sprite/pixel-snap.js";
+} from "./sprite/presets.ts";
+
+export { recoverFrames } from "./sprite/recover.ts";
+
+export { buildSequenceGif } from "./sprite/sequence-gif.ts";
+
+export { runQc } from "./sprite/qc.ts";
+
+export { DEFAULT_SNAP_CONFIG, snapImage, snapSheet, snapWarning } from "./sprite/pixel-snap.ts";
+
 export {
   auditSizeContract,
-  cellSizeOf,
-  type Check,
-  contractChecks,
-  DEFAULT_TOLERANCES,
   deriveSizeContract,
   FRAME_HEIGHT,
   FRAME_WIDTH,
   loadSizeContract,
-  type Measurement,
-  measureSource,
   promptGuidanceForContract,
-  summarizeMeasurements,
-  type Tolerances,
-} from "./sprite/size-contract.js";
+} from "./sprite/size-contract.ts";
+
 export {
-  ACTION_IDS,
-  ANCHOR_GAME_VIEWS,
-  ANCHOR_ROLES,
-  cellHeight,
-  cellWidth,
-  type Direction,
-  DIRECTIONS,
-  frameLabel,
-  getActionId,
   getDirection,
-  POSE_BOARD_PRESETS,
-  type PoseBoardPreset,
   renderAnchorPrompt,
-  renderFrameGuidance,
   renderPoseBoardPrompt,
-  resolveAnchorGameView,
-  resolveAnchorRole,
   resolvePoseBoardPreset,
-  styleBlock,
   totalCells,
   withStyle,
-} from "./sprite/prompt.js";
-export { packSpritesheet, type PackResult, type SpritesheetManifest } from "./sprite/pack.js";
+} from "./sprite/prompt.ts";
+
+export { packSpritesheet } from "./sprite/pack.ts";
 
 export {
   dropUserDataAssignment,
   HEADER,
   MARKER,
   normalizeFactory,
-} from "./skill/normalize-factory.js";
+} from "./skill/normalize-factory.ts";
 
-export { roundHalfToEven } from "./pymath.js";
+export { roundHalfToEven } from "./pymath.ts";
+
+export { processSheet } from "./sprite/process-sheet.ts";

@@ -6,7 +6,6 @@ export interface Landmark {
   hint: string;
 }
 
-// Route to the approach, never the obstacle or the roof above it.
 export const LANDMARKS: readonly Landmark[] = [
   { hint: "Sleep here to start a new day.", icon: "chicken", name: "Farmhouse", x: 31, y: 16 },
   {

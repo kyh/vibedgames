@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { outputArgs, writeStructured } from "../lib/output.js";
+import { outputArgs, writeStructured } from "../lib/output.ts";
 import {
   isSettingKey,
   removeSetting,
@@ -11,9 +11,9 @@ import {
   SETTINGS,
   settingsPath,
   validate,
-} from "../lib/settings.js";
-import type { ResolvedSetting, SettingKey } from "../lib/settings.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
+} from "../lib/settings.ts";
+import type { ResolvedSetting } from "../lib/settings.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const keyArg = {
   description: `Setting name: ${SETTING_KEYS.join(", ")}.`,
@@ -21,23 +21,25 @@ const keyArg = {
   type: "positional",
 } as const;
 
-const requireKey = (key: string): SettingKey => {
+const requireKey = (key: string) => {
   if (isSettingKey(key)) {
     return key;
   }
+
   consola.error(`Unknown setting: ${key}. Settings: ${SETTING_KEYS.join(", ")}.`);
-  process.exit(1);
+
+  return process.exit(1);
 };
 
-/** "from VG_X" / "saved" / "default", for the human output. */
-const describeSource = (setting: ResolvedSetting): string => {
+const describeSource = (setting: ResolvedSetting) => {
   if (setting.source === "env") {
     return `from ${SETTINGS[setting.key].env.name}`;
   }
+
   return setting.source === "config" ? "saved" : "default";
 };
 
-const warnIfEnvWins = (setting: ResolvedSetting): void => {
+const warnIfEnvWins = (setting: ResolvedSetting) => {
   if (setting.source === "env") {
     consola.warn(
       `${SETTINGS[setting.key].env.name} is set in this environment, so ${setting.key} is ${setting.value} here.`,
@@ -55,9 +57,11 @@ const listCommand = defineCommand({
   },
   run: ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, listArgs);
+
     const settings = SETTING_KEYS.map((key) => {
       const setting = resolveSetting(key);
       const spec = SETTINGS[key];
+
       return {
         description: spec.description,
         env: spec.env.name,
@@ -67,14 +71,17 @@ const listCommand = defineCommand({
         values: spec.values ? [...spec.values] : null,
       };
     });
+
     if (writeStructured({ path: settingsPath(), settings }, args)) {
       return;
     }
+
     for (const setting of settings) {
       consola.log(
         `${setting.key} = ${setting.value}  (${describeSource(resolveSetting(setting.key))})`,
       );
     }
+
     consola.log(`\nSaved settings live in ${settingsPath()}`);
   },
 });
@@ -87,10 +94,11 @@ const getCommand = defineCommand({
   run: ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, getArgs);
     const setting = resolveSetting(requireKey(args.key));
+
     if (writeStructured({ key: setting.key, source: setting.source, value: setting.value }, args)) {
       return;
     }
-    // Bare on stdout, so `$(vg config get …)` captures it.
+
     process.stdout.write(`${setting.value}\n`);
   },
 });
@@ -113,12 +121,15 @@ const setCommand = defineCommand({
     const key = requireKey(args.key);
     const value = args.value.trim();
     const problem = validate(key, value);
-    if (problem) {
+
+    if (problem !== null && problem !== "") {
       consola.error(problem);
       process.exit(1);
     }
+
     saveSetting(key, value);
     const setting = resolveSetting(key);
+
     if (
       writeStructured(
         { effective: setting.value, key, path: settingsPath(), source: setting.source, value },
@@ -127,6 +138,7 @@ const setCommand = defineCommand({
     ) {
       return;
     }
+
     consola.success(`${key} = ${value}`);
     warnIfEnvWins(setting);
   },
@@ -142,21 +154,21 @@ const unsetCommand = defineCommand({
     const key = requireKey(args.key);
     const removed = removeSetting(key);
     const setting = resolveSetting(key);
+
     if (writeStructured({ key, removed, source: setting.source, value: setting.value }, args)) {
       return;
     }
+
     consola.success(`${key} = ${setting.value}  (${describeSource(setting)})`);
     warnIfEnvWins(setting);
   },
 });
 
 export const configCommand = defineCommand({
-  // Declared so citty skips `--field <value>` when looking for a subcommand.
   args: outputArgs,
   default: "list",
   meta: {
-    description:
-      "Show and change saved vg settings, e.g. `vg config set generate.provider codex` to send OpenAI image generation through your own Codex plan.",
+    description: "Show and change saved vg settings, e.g. `vg config set generate.provider codex`.",
     name: "config",
   },
   subCommands: {

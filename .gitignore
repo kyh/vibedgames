@@ -15,18 +15,10 @@ __pycache__/
 *.pyc
 
 # tanstack router
-routeTree.gen.ts
 .tanstack/
 
-# nitro
-.nitro/
-.output/
-
-# expo
-.expo/
+# build output
 dist/
-expo-env.d.ts
-apps/expo/.gitignore
 
 # misc
 .DS_Store
@@ -54,22 +46,27 @@ yarn-error.log*
 # game factory (apps/factory) — generated per-game agent workspaces
 apps/factory/.workspaces/
 
-# Supabase
-.branches
-.temp
-local.*
-.superset
-
 # claude
 .claude/scheduled_tasks.lock
 .claude/worktrees
 .playwright-mcp
-
-# local-only showcase terrain/unit sheets
-.vercel
 
 # factory per-game blackboard (apps/factory)
 .vgfactory/
 
 # throwaway test beds for skills (not repo content)
 /sandbox/
+
+# vg distribute: portal zips and native shells, regenerated from vibedgames.json
+games/*/distribute/
+games/*/ios/
+games/*/android/
+games/*/capacitor.config.json
+
+# Critic-loop inputs and outputs: third-party reference shots and live captures
+# are review material, never repo or deploy content.
+games/*/refs/*.png
+games/*/captures/
+
+# pnpm plugin:openai output
+/vibedgames-*.zip

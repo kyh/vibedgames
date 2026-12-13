@@ -1,0 +1,226 @@
+---
+name: game-playbook
+description: "Build a browser game end to end from a one-line idea, plus the craft checklist that separates a tech demo from something fun."
+---
+
+# Crafting a great game
+
+The platform promise is "studio-grade games from a prompt." The gap between a
+tech demo and that is two things: **the right build order** and **craft**. This
+skill is the playbook. The engine/asset/deploy skills own the pieces; this owns
+how they fit together and how to make the result _fun_.
+
+## The recipe (a complete game from "make a <genre> game")
+
+Do these in order — don't write the game loop before you have art, and don't
+ship before the craft pass.
+
+0. **Setup.** Run `vg-setup` first: find `vg` (or use `npx -y vibedgames@latest`).
+   Generated art and deploy need a Vibedgames account (images through the
+   user's own Codex plan don't; see `generate`), so if the user wants either,
+   get them signed in now; the sign-in is the one step that waits on a
+   human. If they'd rather skip it, build with hand-made or placeholder art and
+   run it locally; signing in can come later.
+
+1. **Scaffold.** `vg new <slug> --engine phaser` for 2D, `--engine threejs` for
+   3D. (See the `phaser` / `threejs` skills.) The template is a skeleton, not a
+   game — you will replace its placeholder scene and logo.
+   **Looks matter?** (user names a game it should look like, or wants a
+   polished/studio pass) — lock 4–8 real reference screenshots and a per-game
+   visual bar _before_ any art: `game-review` → `references/visual-bar.md`.
+   A locked bar replaces step 2's order with that file's light-first order (light and grade
+   over placeholders → surfaces → density → HUD → motion).
+2. **Generate the art FIRST.** The route depends on the engine you scaffolded:
+
+   **2D (`--engine phaser`)** — decide the look in `pixel-look` first
+   (internal resolution, one palette). Then, in this order:
+   - hero character still (`pixel-art` Recipe 1) → its animations as pose
+     boards (`animated-spritesheets`: one board per action, sliced and packed
+     into `spritesheet.png` + JSON with the exact frame size).
+   - enemies / pickups / projectiles, the same way.
+   - **impact + ability VFX on PURE BLACK** (slash arcs, explosions, muzzle
+     flashes) — render them with `BlendModes.ADD` so black is free transparency,
+     no alpha pass needed. A generated video, sliced into a frame strip, makes
+     great fire/explosion (see `pixel-art` Recipe 5).
+   - ground/tiles or a parallax/arena backdrop.
+     Replace the template's logo/bg — never ship placeholder art.
+
+   **3D (`--engine threejs`)** — meshes and props, not sprite sheets:
+   - hero characters and organic shapes, rigged and animated or not →
+     `model-catalog`'s `references/3d.md` (one path: mesh, then rig + clips).
+   - hero props that must **hinge, open, detach, or break** (chests, doors,
+     levers) → `image-to-threejs`: a procedural factory with a pivot/socket
+     rig, built from one generated reference image.
+   - loading, normalizing, and placing any of it → the `threejs` skill's
+     `references/generated-assets.md`.
+   - repeated set dressing → primitives/instances or a kit GLB, never a
+     fresh generation per copy.
+
+   **Sound (both engines)** — `vg generate sound|music|speech`, then
+   `vg asset audio-master` on every take so each family plays at one level
+   (see `audio`).
+
+   **The chain.** Each step's output URL feeds the next; chaining and polling:
+   `generate`. `vg asset` recipes run here when they can, else hosted; a
+   hosted run that returns a `job_id` is followed with `asset status`. The
+   routes:
+   - 2D still sprite or prop: `generate image --background transparent` (or
+     `generate remove-background`).
+   - 2D animated character: `asset sprite-prompt anchor` → `generate image`
+     (the anchor) → `asset sprite-prompt pose-board` → `generate image` with
+     the anchor as reference → `asset process-sheet` → `load.spritesheet`
+     with the frame size its JSON reports (`animated-spritesheets`).
+   - Emitted-light FX: `generate video` on black → `asset video-to-sheet`
+     (`pixel-art` Recipe 5).
+   - 3D character: `generate 3d --pose_mode` → `generate animate-3d` →
+     `asset add-animations` (one file, free) → `asset optimize`.
+   - 3D prop: `generate 3d` → `asset optimize` (`asset texture-compress` first
+     when `asset inspect` shows heavy textures; `asset render` to look at it).
+   - Sound: `generate sound|music|speech` → `asset audio-master`.
+
+3. **Core loop with the proven shell** (see `phaser`): full-screen
+   `Scale.RESIZE`, a **zoom-aware follow camera** (clamp the centre yourself —
+   Phaser's `setBounds` reveals void), directional `applyAnim(dir, moving)`,
+   Arcade physics for movement + `overlap` hit detection, `load.spritesheet`
+   with the EXACT frame dims you normalized to.
+4. **Craft pass** — the checklist below. This is what makes it great.
+5. **Verify it's actually fun.** Run it (see `playtest` / `run`), play it —
+   move, attack, take a hit, die, restart. A game that only "looks done" in a
+   static screenshot usually feels dead in motion. Tune speeds/cooldowns/spawn
+   rates until the core loop is satisfying in the first 10 seconds.
+   With a visual bar locked, run the critic loop before shipping: capture,
+   a fresh critic subagent scores against the refs, fix the punch list, repeat
+   until every criterion passes — `game-review` → `references/critic-loop.md`.
+   Then the adversarial gate: `game-review` spawns fresh reviewer agents (a
+   breaker, a cold player, feel, taste, sound and release critics) against a
+   preview deploy. You never grade your own game; their findings are the
+   punch list.
+6. **Ship.** Once `game-review`'s panel (its release critic runs the
+   `ship-ready` gate) finds no blocker or major, `vg deploy ./dist` (see
+   `deploy`); `add multiplayer` / `add touch
+   controls` / `make it forkable` are one prompt each (see `multiplayer`,
+   `gamepad`, `fork`). Link-shared games get opened on phones — if the game is
+   mouse/keyboard-only, add on-screen touch controls so it's playable there.
+
+## The craft checklist
+
+Apply most of these to every interactive moment (hit, kill, pickup, jump, land,
+damage). Each is a few lines; together they're the whole difference. The
+numbers live in `game-feel`.
+
+- **Screen shake** from one trauma value, not stacked `camera.shake()` calls;
+  the offset is `maxOffset × trauma²` from smooth noise (numbers: `game-feel`
+  → Camera).
+- **Hitstop** on meaningful hits — freeze attacker and victim so blows land.
+  Rendering keeps running; only the frozen bodies stop (numbers: `game-feel`
+  → Impact).
+- **Knockback**: shove the target away from the source on hit
+  (`body.setVelocity(cos*K, sin*K)`), and suspend AI steering briefly so the
+  knockback reads (numbers: `game-feel` → Impact).
+- **Particles** on hit/kill/pickup — a soft additive burst:
+  ```ts
+  const e = this.add.particles(x, y, "spark", {
+    speed: { min: 50, max: 220 },
+    lifespan: { min: 240, max: 520 },
+    scale: { start: 1, end: 0 },
+    alpha: { start: 1, end: 0 },
+    tint,
+    blendMode: Phaser.BlendModes.ADD,
+    emitting: false,
+  });
+  e.explode(14);
+  this.time.delayedCall(650, () => e.destroy());
+  ```
+  (Generate a soft white dot texture procedurally in the preloader.)
+- **Hit flash**: `sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)`
+  (Phaser 4 — `setTintFill` is gone; numbers: `game-feel` → Impact).
+- **Squash & stretch / pop-in**: spawn enemies/pickups with a `Back.Out` scale
+  tween from ~0.4; a brief non-uniform scale on attack/land sells weight.
+- **Ability VFX**: the additive-on-black slash/explosion sprite, swung via a
+  `scale↑ + alpha→0` tween in the facing direction.
+- **Screen flash** on player damage: set
+  `this.cameras.main.flashEffect.alpha = 0.3` before each
+  `this.cameras.main.flash(duration, r, g, b)` (the flash starts at that alpha
+  and fades it to 0, so set it every time; numbers: `game-feel` → Impact →
+  Screen flash).
+- **Camera**: follow the player (zoom-aware clamp) and zoom in enough that the
+  hero and enemies read BIG — a too-wide camera makes everything feel small and
+  floaty. Show ~9–12 character-heights tall.
+- **Easing everywhere**: tween with `Sine/Quad/Back/Cubic`, never linear pops.
+- **Feedback layering**: each of these events answers on the same frame in
+  sound + visual + motion together; one channel alone reads as broken.
+- **Sound** (not optional): generate SFX/music with `vg generate` (audio
+  models) — a hit thwack, a death pop, a loop — and play on the same events,
+  through one master chain with buses (`audio`). Sound is most of the
+  distance between a prototype and a game.
+- **Readable HUD**: monospace/tabular numbers, hearts for HP, a clear
+  win/lose banner. Surface connection state for multiplayer.
+
+## Anti-patterns (what makes a game feel cheap)
+
+- Shipping the template's placeholder scene/logo instead of generated art.
+- Movement with **no feedback** — no shake, no particles, no knockback, no
+  flash. Functionally correct, feels dead.
+- A **fixed tiny canvas** or a too-wide camera — the action feels small. Go
+  full-screen with a tight follow camera.
+- Loading AI sprite sheets **without exact frame dims** (jitter/garbage frames)
+  — load the frame size `asset process-sheet` reports
+  (`animated-spritesheets`, `asset-pipeline`).
+- Linear tweens and instant state changes — no anticipation or follow-through.
+- Judging "done" from a static screenshot. **Play it in motion** before shipping.
+- Grading your own art. The builder can't judge its own frames — "close
+  enough" and "fine for a browser game" are tells. Use a fresh critic against
+  real refs (`game-review` → `references/critic-loop.md`).
+- Putting a franchise name or "in the style of <game>" in a generation prompt,
+  or feeding a reference screenshot in as an image input. Describe the look;
+  refs are for review only.
+
+## Deep modules
+
+This playbook is the index; when a step needs real depth, load the module:
+
+- `ask-me` — the idea is fuzzy; interview the user into a build-ready spec.
+- `game-feel` — tuning numbers for input forgiveness, movement, hitstop,
+  trauma shake, audio feel. The craft checklist above is the summary; that's
+  the reference.
+- `animation` — sprite animation craft: frame budgets, attack timing, cancel
+  windows, smears, silhouette readability.
+- `vfx` — particle recipes (explosions, sparks, trails, weather), color
+  rules, mobile performance budgets.
+- `level-design` — level/wave/arena structure: kishōtenketsu beats, weenies,
+  experiential density, wave grammar, difficulty sawtooth.
+- `onboarding` — the first 30 seconds, teaching without tutorials, difficulty
+  curves, failure/retry loops, assist modes.
+- `game-balance` — loops, economies, cost curves, loot tables, prestige math,
+  dominant-strategy audits.
+- `design-lenses` — structured critique when the game exists but isn't fun;
+  severity-ranked findings mapped to the modules above.
+- `finish-it` — the project is sprawling or stalled; cut to a shippable core
+  and ship it.
+- `audio` — the mix: one master chain, buses, voice limits, take pools,
+  loudness per family, generated banks, QA without ears.
+- `look` — 3D art direction: reference as pass/fail statements, tone curve,
+  fog and horizon, grade, honest materials, lighting characters can read in.
+- `pixel-look` — 2D and pixel-art direction: internal resolution, clusters,
+  value planes, one shared palette, parallax depth, light that stays on its
+  layer, measured bars.
+- `action-3d` — enemies and bosses, first-person weapons, collision that
+  matches the picture, rigs and locomotion, the scene audit.
+- `ship-ready` — frame-time tails, cold loads, real phones, zero crashes,
+  accessibility. The release gate.
+- `production` — long builds and many agents: the ask register, rounds that
+  end in a deployed build, streams that own their paths.
+- `game-review` — the adversarial gate before shipping: fresh reviewer
+  agents break it, play it cold and judge feel, look, sound and release.
+- `trailer` — make the game filmable, then plan, capture, cut and gate a
+  trailer or montage.
+
+The bar, the captures and the critic loop live in `game-review`'s
+references (`visual-bar.md`, `critic-loop.md`, `quality-bar.md`).
+
+## Remember
+
+A great first game = generated art (not placeholders) + a tight full-screen
+follow camera + a core loop where every hit shakes, flashes, knocks back, and
+sprays particles. Build the art, build the loop, then spend real time on the
+craft pass — it's 10% of the code and 90% of the difference.

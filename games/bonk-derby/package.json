@@ -1,0 +1,39 @@
+{
+  "name": "@repo/bonk-derby",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#rapier": {
+      "node": "./src/physics/rapier-node.ts",
+      "default": "./src/physics/rapier-browser.ts"
+    }
+  },
+  "scripts": {
+    "build": "vite build",
+    "clean": "rm -rf .turbo dist node_modules",
+    "dev": "vite",
+    "preview": "vite preview",
+    "test": "node --test \"tools/*.test.mts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d": "0.21.0",
+    "@fontsource/silkscreen": "^5.3.1",
+    "@repo/embed": "workspace:*",
+    "@vibedgames/gamepad": "workspace:^",
+    "@vibedgames/multiplayer": "workspace:^",
+    "@vibedgames/playtest": "workspace:^",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@kyh/tsconfig": "catalog:",
+    "@repo/smoke": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/three": "^0.187.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-wasm": "^3.6.0"
+  }
+}

@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { path } from "./node-path.ts";
+import { fileURLToPath } from "node:url";
 
 /**
  * Filesystem-first agent definitions. Each subagent is a directory under
@@ -7,7 +9,9 @@ import { readFileSync } from "node:fs";
  * prepended to every subagent. Editing the markdown (prompt or emoji)
  * re-defines a subagent with no code change (restart to pick it up). The
  * published bundle sits one level below the package root exactly like `src/`
- * does, and ships `agents/` beside it, so one relative URL serves both.
+ * does, and ships `agents/` beside it, so one relative path serves both. A
+ * native build's `import.meta.url` is where it was compiled, so it finds
+ * `agents/` beside its executable's own folder instead.
  */
 
 export type RoleName = "director" | "designer" | "engineer" | "artist" | "qa" | "shipper";
@@ -19,56 +23,56 @@ export interface Role {
   system: string;
 }
 
-const readAgentFile = (relativePath: string): string =>
-  readFileSync(new URL(`../agents/${relativePath}`, import.meta.url), "utf-8");
+const besideSource = fileURLToPath(new URL("../agents", import.meta.url));
+
+const agentsDir = existsSync(besideSource)
+  ? besideSource
+  : path.resolve(path.dirname(process.execPath), "../agents");
+
+const readAgentFile = (relativePath: string) =>
+  readFileSync(path.join(agentsDir, relativePath), "utf-8");
 
 interface FrontMatter {
   emoji?: string;
 }
 
-interface ParsedAgentFile {
-  meta: FrontMatter;
-  body: string;
-}
-
-/**
- * Split a markdown file into its leading `--- … ---` frontmatter and body.
- * Frontmatter is a few `key: value` lines. Dependency-free on purpose — the
- * only field we read is a simple scalar.
- */
-const parseAgentFile = (raw: string): ParsedAgentFile => {
+const parseAgentFile = (raw: string) => {
   const normalized = raw.replace(/^﻿/u, "");
   const match = /^---\r?\n(?<front>[\s\S]*?)\r?\n---\r?\n?(?<rest>[\s\S]*)$/u.exec(normalized);
+
   if (!match?.groups) {
     return { body: normalized.trim(), meta: {} };
   }
+
   const { front = "", rest = "" } = match.groups;
 
   const meta: FrontMatter = {};
+
   for (const line of front.split(/\r?\n/u)) {
     const kv = /^(?<key>[A-Za-z][\w-]*)\s*:\s*(?<value>.*)$/u.exec(line.trim());
     const value = kv?.groups?.value?.trim();
-    if (kv?.groups?.key === "emoji" && value) {
+
+    if (kv?.groups?.key === "emoji" && value !== undefined && value !== "") {
       meta.emoji = value;
     }
   }
+
   return { body: rest.trim(), meta };
 };
 
-/**
- * Compose each subagent's system prompt as `charter + role body`, built once
- * at startup from the agent definitions.
- */
-export const loadRoles = () => {
+const loadRoles = () => {
   const charter = readAgentFile("charter.md").trim();
-  const build = (name: RoleName): Role => {
+
+  const build = (name: RoleName) => {
     const { meta, body } = parseAgentFile(readAgentFile(`${name}/AGENT.md`));
+
     return {
       emoji: meta.emoji ?? "🤖",
       name,
       system: `${charter}\n\n${body}`,
     };
   };
+
   return {
     artist: build("artist"),
     designer: build("designer"),

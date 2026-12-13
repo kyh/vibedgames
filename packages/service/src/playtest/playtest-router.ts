@@ -4,69 +4,64 @@ import { MAX_STATE_BYTES } from "@repo/contract/playtest/playtest-schema";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
-import type { DecisionProviderConfig } from "../orpc";
+import type { DecisionProviderConfig, ORPCContext } from "../orpc.ts";
 import {
   fetchProviderResponse,
   readJsonBounded,
   throwProviderError,
-} from "../generate/provider-io";
-import { os, requireSession } from "../orpc";
-import { mintPlaytestToken } from "./session-token";
+} from "../generate/provider-io.ts";
+import { submitRecipe } from "../asset/recipe-jobs.ts";
+import { os, requireSession } from "../orpc.ts";
+import { mintPlaytestToken } from "./session-token.ts";
 
-// ---- The decision-model proxy -----------------------------------------------
-//
-// `playtest.decide` is the one hop the CLI's `vg playtest run` makes per tick: game state
-// plus typed questions in, calibrated answers out. The server holds the
-// TypeSafe key; the CLI never sees it. Unlike `generate.forward` this is not
-// a generic passthrough — the request shape is TypeSafe's System One request
-// and nothing else, so a caller cannot use the key against any other path.
-//
-// Not metered. A whole run costs a fraction of a cent at the provider's
-// published pricing, so the credit ledger would record noise; the size caps
-// (the request's in @repo/contract's playtest schema, the reply's below) bound
-// what one call can spend.
-
-const DEFAULT_BASE_URL = "https://api.typesafe.ai";
+export const DEFAULT_BASE_URL = "https://api.typesafe.ai";
 const DEFAULT_MODEL = "jev-latest";
 
 const MAX_RESPONSE_BYTES = 256 * 1024;
 
-/** Just enough of the provider's reply to know the answers are there. */
 const decideResponse = z.looseObject({
   answers: z.record(z.string(), z.unknown()),
 });
 
 const pickKey = (decision: DecisionProviderConfig | undefined) => {
-  if (!decision?.typesafe) {
+  if (decision === undefined || decision.typesafe === undefined || decision.typesafe === "") {
     throw new ORPCError("PRECONDITION_FAILED", {
       message: "The decision model is not configured on the server (TYPESAFE_API_KEY missing).",
     });
   }
-  const base = decision.typesafeBaseUrl?.trim() || DEFAULT_BASE_URL;
+
+  const configured = decision.typesafeBaseUrl?.trim() ?? "";
+  const base = configured === "" ? DEFAULT_BASE_URL : configured;
+
   return { apiKey: decision.typesafe, base: base.endsWith("/") ? base.slice(0, -1) : base };
 };
 
-const serializeState = (state: DecideInput["state"]): string => {
+const serializeState = (state: DecideInput["state"]) => {
   let serialized: string | undefined;
+
   try {
     serialized = JSON.stringify(state);
   } catch {
     serialized = undefined;
   }
+
   if (serialized === undefined) {
     throw new ORPCError("BAD_REQUEST", { message: "state must be JSON-serializable." });
   }
+
   if (new TextEncoder().encode(serialized).byteLength > MAX_STATE_BYTES) {
     throw new ORPCError("PAYLOAD_TOO_LARGE", {
       message: `state exceeds ${MAX_STATE_BYTES} bytes — send less of the game's diagnostics per tick.`,
     });
   }
+
   return serialized;
 };
 
-const readErrorText = async (res: Response): Promise<string> => {
+const readErrorText = async (res: Response) => {
   try {
     const text = await res.text();
+
     return text.slice(0, 800);
   } catch {
     return "";
@@ -82,14 +77,13 @@ const readErrorText = async (res: Response): Promise<string> => {
 export const forwardDecision = async (
   decision: DecisionProviderConfig | undefined,
   input: DecideInput,
-): Promise<JsonValue> => {
+) => {
   const { apiKey, base } = pickKey(decision);
   const state = serializeState(input.state);
-  // Assembled around the already-serialized state rather than stringifying
-  // the input twice: the byte check above is on exactly what goes out.
   const body = `{"model":${JSON.stringify(input.model ?? DEFAULT_MODEL)},"questions":${JSON.stringify(input.questions)},"state":${state}}`;
 
   const provider = "decision model";
+
   const res = await fetchProviderResponse({
     credentialed: true,
     init: {
@@ -107,54 +101,83 @@ export const forwardDecision = async (
   });
 
   if (!res.ok) {
-    // A schema rejection is the caller's to fix, so it must not be dressed up
-    // as a gateway fault; a rate limit is worth a client backoff; a rejected
-    // key is the deploy's problem and says so.
     if (res.status === 422 || res.status === 400) {
       const detail = await readErrorText(res);
       throw new ORPCError("BAD_REQUEST", {
         message: `${provider} rejected the request: ${detail}`,
       });
     }
+
     if (res.status === 429 || res.status === 529) {
       throw new ORPCError("TOO_MANY_REQUESTS", {
         message: `${provider} is rate-limited or overloaded; retry with backoff.`,
       });
     }
+
     if (res.status === 401 || res.status === 403) {
       throw new ORPCError("BAD_GATEWAY", {
         message: `${provider} rejected the server's key (${res.status}); TYPESAFE_API_KEY needs attention.`,
       });
     }
+
     await throwProviderError(res, provider);
   }
 
   const parsed: JsonValue = await readJsonBounded(res, `${provider} response`, MAX_RESPONSE_BYTES);
+
   if (!decideResponse.safeParse(parsed).success) {
     throw new ORPCError("BAD_GATEWAY", { message: `${provider} response had no answers.` });
   }
+
   return parsed;
 };
 
 const authed = os.playtest.use(requireSession);
 
+const tokenSecret = (context: ORPCContext) => {
+  const secret = context.decision?.tokenSecret;
+
+  if (secret === undefined || secret === "") {
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message: "Playtest tokens are not configured on the server.",
+    });
+  }
+
+  return secret;
+};
+
+const decideUrl = (context: ORPCContext) => {
+  if (context.productionURL === undefined || context.productionURL === "") {
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message: "Hosted playtests do not run on this deployment.",
+    });
+  }
+
+  return new URL("/api/playtest/decide", context.productionURL).toString();
+};
+
 export const playtestRouter = {
+  check: authed.check.handler(
+    async ({ context, input }) => await submitRecipe(context, "check", input),
+  ),
+
   decide: authed.decide.handler(
     async ({ context, input }) => await forwardDecision(context.decision, input),
   ),
+
+  run: authed.run.handler(async ({ context, input }) => {
+    const url = decideUrl(context);
+    const { token } = await mintPlaytestToken(tokenSecret(context), context.session.user.id);
+
+    return await submitRecipe(context, "playtest-run", input, { token, url });
+  }),
 
   /**
    * A token for one in-page playtest run: minutes-long, bound to this user,
    * honoured only by `/api/playtest/decide`. The CLI hands it to the game
    * page it is driving, which is untrusted code — so this is all it gets.
    */
-  session: authed.session.handler(async ({ context }) => {
-    const secret = context.decision?.tokenSecret;
-    if (!secret) {
-      throw new ORPCError("PRECONDITION_FAILED", {
-        message: "Playtest tokens are not configured on the server.",
-      });
-    }
-    return await mintPlaytestToken(secret, context.session.user.id);
-  }),
+  session: authed.session.handler(
+    async ({ context }) => await mintPlaytestToken(tokenSecret(context), context.session.user.id),
+  ),
 };

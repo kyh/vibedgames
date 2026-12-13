@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 — 2026-12-03
+
+- `dropConnection(code?)` and `redial()` close and reopen the socket the way a
+  dropped network would, without leaving the room, for rehearsing a blip.
+- `parseJson(text)` parses JSON, refusing anything that isn't plain JSON.
+- Type cycle broken; ships with no `as` casts.
+
 ## 0.3.0 — 2026-10-10
 
 **Breaking: requires the matching party server.** The protocol drops the

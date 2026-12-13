@@ -1,8 +1,8 @@
-import type { Season } from "../data/calendar";
-import type { Item } from "../data/items";
-import type { SkillId } from "./skills";
-import { hearts } from "../data/npcs";
-import type { NpcId } from "../data/npcs";
+import type { Season } from "../data/calendar.ts";
+import type { Item } from "../data/items.ts";
+import type { SkillId } from "./skills.ts";
+import { hearts } from "../data/npcs.ts";
+import type { NpcId } from "../data/npcs.ts";
 
 const lessons = {
   finn: {
@@ -39,11 +39,13 @@ const milestones = {
     "The last page is yours. Come see me each morning for seeds from our own little garden.",
   ],
 } as const;
+
 const benefits = {
   finn: ["Faster bites", "Bonus fishing XP", "Daily fish"],
   hazel: ["Easier mining", "Bonus mining XP", "Daily copper"],
   willow: ["More double harvests", "Bonus farming XP", "Daily seeds"],
 } as const;
+
 const ranks = [4, 7, 10] as const;
 
 export class Lessons {
@@ -53,8 +55,10 @@ export class Lessons {
       for (const id of ["willow", "finn", "hazel"] as const) {
         if (saved.includes(id)) {
           this.known.add(id);
+
           for (const rank of ranks) {
             const key = `${id}-${rank}`;
+
             if (saved.includes(key)) {
               this.known.add(key);
             }
@@ -68,55 +72,71 @@ export class Lessons {
   }
   learn(id: NpcId, place: string | undefined, friendship: number) {
     const lesson = lessons[id];
+
     if (this.has(id)) {
       for (const [i, rank] of ranks.entries()) {
         if (hearts(friendship) >= rank && !this.has(id, rank)) {
           this.known.add(`${id}-${rank}`);
+
           return milestones[id][i] ?? null;
         }
       }
+
       return null;
     }
+
     if (lesson.place !== place || hearts(friendship) < 1) {
       return null;
     }
+
     this.known.add(id);
+
     return lesson.line;
   }
-  dailyGift(id: NpcId, season: Season, received: ReadonlySet<string>): Item | null {
+  dailyGift(id: NpcId, season: Season, received: ReadonlySet<string>) {
     if (!this.has(id, 10) || received.has(id)) {
       return null;
     }
+
     const gifts: Record<NpcId, Item> = {
       finn: { fish: "sardine", kind: "fish" },
       hazel: { kind: "resource", res: "copper" },
       willow: { crop: season === "summer" ? "wheat" : "carrot", kind: "seed" },
     };
+
     return gifts[id];
   }
   bonus(skill: SkillId) {
     if (skill === "mining" && this.has("hazel", 7)) {
       return 1;
     }
+
     if (skill === "fishing" && this.has("finn", 7)) {
       return 3;
     }
+
     if (skill === "farming" && this.has("willow", 7)) {
       return 1;
     }
+
     return 0;
   }
   describe(id: NpcId, place: string, friendship: number) {
     const { skill, place: home } = lessons[id];
+
     if (place !== home) {
       return null;
     }
+
     if (this.has(id)) {
       const i = ranks.findIndex((rank) => !this.has(id, rank));
+
       const next =
         i === -1 ? "Daily gift on your first chat" : `${ranks[i]} ♥ · ${benefits[id][i]}`;
+
       return `${skill} learned · ${hearts(friendship)}/10 ♥ · ${next}`;
     }
+
     return `${skill} · Talk during a visit at one heart (${Math.min(50, friendship)}/50)`;
   }
   toJSON() {

@@ -1,3 +1,4 @@
+import { parseJson } from "@repo/contract/json";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -5,13 +6,13 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { createClient } from "../lib/api.js";
-import { extractSource } from "../lib/archive.js";
-import { SLUG_RE } from "../lib/config-file.js";
-import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.js";
-import { assertKnownFlags } from "../lib/strict-args.js";
-import { isJsonObject } from "../lib/types.js";
-import type { JsonValue } from "../lib/types.js";
+import { createClient } from "../lib/api.ts";
+import { extractSource } from "../lib/archive.ts";
+import { SLUG_RE } from "../lib/config-file.ts";
+import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
+import { isJsonObject } from "../lib/types.ts";
+import type { JsonValue } from "../lib/types.ts";
 
 const forkArgs = {
   force: {
@@ -24,7 +25,7 @@ const forkArgs = {
     type: "string",
   },
   slug: {
-    description: "Slug of the project to fork (e.g. bomberman).",
+    description: "Slug of the project to fork (e.g. kapow).",
     required: true,
     type: "positional",
   },
@@ -36,16 +37,20 @@ const forkArgs = {
   ...outputArgs,
 } as const;
 
-const rewritePackageName = (dir: string, slug: string): void => {
+const rewritePackageName = (dir: string, slug: string) => {
   const pkgPath = path.resolve(dir, "package.json");
+
   if (!existsSync(pkgPath)) {
     return;
   }
+
   try {
-    const pkg: JsonValue = JSON.parse(readFileSync(pkgPath, "utf-8"));
+    const pkg: JsonValue = parseJson(readFileSync(pkgPath, "utf-8"));
+
     if (!isJsonObject(pkg)) {
       throw new Error("package.json is not a JSON object");
     }
+
     pkg.name = slug;
     delete pkg.repository;
     delete pkg.bugs;
@@ -57,11 +62,12 @@ const rewritePackageName = (dir: string, slug: string): void => {
     );
   }
 };
+
 export const forkCommand = defineCommand({
   args: forkArgs,
   meta: {
     description:
-      "Fork another project's source so you can build on it. Downloads the source a project shipped with `vg deploy`, extracts it locally, and rewrites it to a new slug.",
+      "Download a deployed game's source into a new project under a new slug, to build on it. Same as the fork MCP tool.",
     name: "fork",
   },
   run: async ({ args, rawArgs }) => {
@@ -69,12 +75,14 @@ export const forkCommand = defineCommand({
 
     const source = args.slug.trim().toLowerCase();
     const target = (args.target ?? `${source}-fork`).trim().toLowerCase();
+
     if (!SLUG_RE.test(target)) {
       consola.error(`Invalid target slug "${target}". Use lowercase letters, digits, and hyphens.`);
       process.exit(1);
     }
 
     const dir = path.resolve(process.cwd(), target);
+
     if (existsSync(dir)) {
       if (!args.force) {
         consola.error(
@@ -82,20 +90,20 @@ export const forkCommand = defineCommand({
         );
         process.exit(1);
       }
-      // --force means replace, not merge — clear stale files first so the fork
-      // isn't a dirty mix of the archive and whatever was already there.
+
       rmSync(dir, { force: true, recursive: true });
     }
 
     const client = createClient();
 
-    // ---- Resolve + download source -----------------------------------------
-    if (!isJsonOutput(args) && !args.field) {
+    if (!isJsonOutput(args) && (args.field === undefined || args.field === "")) {
       consola.start(`Forking ${source}`);
     }
+
     let src;
+
     try {
-      src = await client.deploy.getSource({ slug: source });
+      src = await client.games.source({ slug: source });
     } catch (error) {
       consola.error(error instanceof Error ? error.message : String(error));
       process.exit(1);
@@ -103,11 +111,14 @@ export const forkCommand = defineCommand({
 
     const tmp = path.join(tmpdir(), "vibedgames", `fork-${process.pid}.tgz`);
     mkdirSync(path.join(tmpdir(), "vibedgames"), { recursive: true });
+
     try {
       const res = await fetch(src.url);
+
       if (!res.ok) {
         throw new Error(`download failed: ${res.status} ${res.statusText}`);
       }
+
       writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
       await extractSource(tmp, dir);
     } catch (error) {
@@ -117,7 +128,6 @@ export const forkCommand = defineCommand({
       rmSync(tmp, { force: true });
     }
 
-    // ---- Re-slug the fork (clean slate — no provenance recorded) ------------
     const name = args.name ?? target.replaceAll("-", " ");
     writeFileSync(
       path.resolve(dir, "vibedgames.json"),

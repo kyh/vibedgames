@@ -1,15 +1,14 @@
-import { cottage, headland, roundPaths } from "./scenery";
-import { edgeTile, footbridge, variation } from "./painter";
-import type { Painter } from "./painter";
-import type { World } from "./world";
+import { cottage, headland, roundPaths } from "./scenery.ts";
+import { edgeTile, footbridge, variation } from "./painter.ts";
+import type { Painter } from "./painter.ts";
+import type { World } from "./world.ts";
 
 type Points = readonly (readonly [number, number])[];
 
-// Paint a ribbon of variable width. Each span is one cross-section of the
-// route; neighbouring spans overlap so the path always turns on dry land.
-const ribbon = (p: Painter, axis: "east" | "south", start: number, spans: Points): void => {
+const ribbon = (p: Painter, axis: "east" | "south", start: number, spans: Points) => {
   for (const [i, [low, high]] of spans.entries()) {
     const cursor = start + i;
+
     if (axis === "east") {
       p.trail(cursor, low, cursor, high);
     } else {
@@ -18,52 +17,58 @@ const ribbon = (p: Painter, axis: "east" | "south", start: number, spans: Points
   }
 };
 
-// Complete the three ore deposits cut across by the old south boundary.
-// Every new seam is a single two-by-two stamp from the existing tile sheet.
-const vein = (p: Painter, x: number, y: number, first: number): void => {
+const vein = (p: Painter, x: number, y: number, first: number) => {
   for (let i = 0; i < 4; i += 1) {
     const row = Math.floor(i / 2);
     p.tile("decoration_02", x + (i % 2), y + row, first + 64 * row + (i % 2));
   }
 };
 
-const track = (p: Painter, x: number, top: number, bottom: number): void => {
+const track = (p: Painter, x: number, top: number, bottom: number) => {
   for (let y = top; y <= bottom; y += 1) {
     p.tile("decoration_01", x, y, 560);
   }
 };
 
-const excavation = (p: Painter): void => {
+const excavation = (p: Painter) => {
   headland(
     p,
     0,
     Array.from({ length: 19 }, () => 48),
     [62, 62, 63, 64, 65, 65, 65, 65, 64, 63, 62, 62, 62, 63, 63, 62, 61, 60, 59],
   );
-  // Continue the excavated dark soil, tapering to a grassy shelf by the sea.
+
   for (let y = 48; y <= 59; y += 1) {
     const edge = Math.min(15, 70 - y);
+
     for (let x = 0; x < edge; x += 1) {
       const mottling = (x * x + 3 * y + x * y) % 13;
       p.tile("land", x, y, mottling < 3 ? 2058 + mottling : 2061);
     }
+
     p.tile("land", edge, y, y < 56 ? p.read("land", 15, 47) : 3_145_728 + 2124);
     p.tile("land", 16, y, 193);
   }
+
   for (let x = 0; x <= 10; x += 1) {
     p.tile("land", x, 60, 7_340_032 + 2125);
   }
+
   for (let x = 9; x <= 11; x += 1) {
     p.tile("paths", x, 48, p.read("paths", x - 8, 45));
   }
+
   for (let y = 48; y <= 62; y += 1) {
     p.tile("decoration_01", 0, y, 236);
   }
+
   track(p, 7, 48, 55);
   p.tile("decoration_01", 7, 56, p.read("decoration_01", 4, 46));
+
   for (let x = 8; x <= 15; x += 1) {
     p.tile("decoration_01", x, 56, 495);
   }
+
   p.prop("spr_deco_minecart", 7, 51);
   p.prop("spr_deco_minecart", 7, 52);
   vein(p, 2, 50, 1779);
@@ -76,7 +81,7 @@ const excavation = (p: Painter): void => {
   p.prop("spr_deco_mushroom_blue_02", 13, 50);
 };
 
-const depot = (p: Painter): void => {
+const depot = (p: Painter) => {
   headland(
     p,
     23,
@@ -92,28 +97,34 @@ const depot = (p: Painter): void => {
       63,
     ],
   );
-  // Join both sides of the old rail bridge without a second shoreline.
+
   for (let y = 48; y <= 51; y += 1) {
     for (let x = 32; x <= 35; x += 1) {
       p.tile("land", x, y, x === 35 ? 259 : 193);
     }
+
     for (let x = 41; x <= 64; x += 1) {
       p.tile("land", x, y, p.read("land", x, 47));
     }
   }
+
   p.tile("land", 32, 48, 198);
   p.tile("land", 32, 49, 198);
   p.tile("land", 32, 50, 194);
+
   for (let x = 36; x <= 40; x += 1) {
     p.tile("decoration_01", x, 48, 872);
   }
+
   track(p, 33, 48, 53);
   track(p, 52, 48, 54);
+
   for (const x of [54, 60, 63]) {
     for (let dx = 0; dx <= 1; dx += 1) {
       p.tile("decoration_02", x + dx, 48, p.read("decoration_02", x + dx, 47) + 64);
     }
   }
+
   vein(p, 43, 51, 1521);
   vein(p, 55, 50, 1779);
   vein(p, 57, 51, 1777);
@@ -181,20 +192,20 @@ const depot = (p: Painter): void => {
     [60, 60],
     [60, 60],
   ]);
-  // Extend the town's unfinished pier to provide a second way in.
-  // The joint is a walkway, and the old end posts no longer sit below it.
+
   p.tile("decoration_01", 26, 45, -1);
   p.tile("paths", 26, 45, 424);
   p.tile("decoration_01", 26, 46, -1);
   p.tile("decoration_01", 25, 46, -1);
+
   for (let y = 46; y <= 50; y += 1) {
     p.tile("paths", 26, y, 360);
     p.tile("paths", 25, y, 359);
     p.tile("paths", 27, y, 361);
   }
+
   for (let x = 18; x <= 23; x += 1) {
     for (let dy = -1; dy <= 1; dy += 1) {
-      // The transparent border above and below the planks is not a deck.
       const layer = dy === 0 ? "paths" : "decoration_01";
       p.tile(layer, x, 55 + dy, p.read("paths", x - 9, 22 + dy));
     }
@@ -291,9 +302,7 @@ const grove: Points = [
   [31, 82],
 ];
 
-// Repeat complete motifs from the original island, with their shadows.
-const landmarks = (p: Painter): void => {
-  // Miners' cottage and a small open-air forge by the track.
+const landmarks = (p: Painter) => {
   cottage(p, 30, 57);
   p.trail(28, 60, 31, 60);
   p.prop("spr_deco_barrel_closed", 32, 60);
@@ -317,23 +326,28 @@ const landmarks = (p: Painter): void => {
   p.prop("spr_deco_mushroom_red_01", 59, 66);
   p.prop("spr_deco_mushroom_red_01", 28, 62);
   p.prop("spr_deco_mushroom_red_01", 46, 85);
-  // A flower-lined walk from the memorial to the spring.
+
   for (let dx = 0; dx < 2; dx += 1) {
     for (let dy = 0; dy < 4; dy += 1) {
       p.tile("decoration_01", 30 + dx, 75 + dy, p.read("decoration_01", 7 + dx, 31 + dy));
     }
+
     p.tile("shadows", 30 + dx, 79, p.read("shadows", 7 + dx, 35));
   }
+
   for (let x = 19; x <= 25; x += 1) {
     p.tile("decoration_01", x, 74, 109);
   }
+
   p.tile("decoration_01", 19, 74, 108);
   p.tile("decoration_01", 25, 74, 110);
+
   for (const x of [19, 21, 23, 25, 29, 32]) {
     p.tile("decoration_01", x, 78, 227);
     p.tile("decoration_01", x, 77, 225);
     p.tile("decoration_01", x, 76, 161);
   }
+
   const berries: Points = [
     [15, 61],
     [24, 57],
@@ -349,8 +363,10 @@ const landmarks = (p: Painter): void => {
     [45, 76],
     [49, 77],
   ];
+
   for (const [x, y] of berries) {
     const first = x % 2 === 0 ? 241 : 113;
+
     for (let dx = 0; dx < 2; dx += 1) {
       p.tile("decoration_01", x + dx, y - 1, first + dx);
       p.tile("decoration_01", x + dx, y, first + 64 + dx);
@@ -358,7 +374,7 @@ const landmarks = (p: Painter): void => {
   }
 };
 
-const spring = (p: Painter): void => {
+const spring = (p: Painter) => {
   headland(
     p,
     13,
@@ -416,8 +432,7 @@ const spring = (p: Painter): void => {
     [48, 48],
     [48, 48],
   ]);
-  // Narrow inlet below the grove. The diagonal bank tiles retain their
-  // walkable grass lips, leaving the deeper turquoise center fishable.
+
   const pond = [
     [36, 473, 473, 473],
     [35, 471, 470, 470, 470, 472],
@@ -429,20 +444,24 @@ const spring = (p: Painter): void => {
     [34, 474, 470, 470, 470, 470, 470, 470, 534],
     [35, 538, 538, 538, 538, 538, 538],
   ] as const;
+
   for (const [i, [left, ...row]] of pond.entries()) {
     for (const [dx, value] of row.entries()) {
       p.tile("land", left + dx, 70 + i, value);
     }
   }
+
   p.prop("spr_deco_duck_01", 39, 76);
   p.prop("spr_deco_glint_01", 37, 73);
   p.tile("decoration_01", 33, 74, 161);
   p.tile("decoration_01", 42, 75, 227);
   p.tile("decoration_01", 34, 72, 225);
   p.prop("spr_deco_duck_01", 37, 77);
+
   for (const [x, y] of grove) {
     p.prop((x + y) % 3 === 0 ? "spr_deco_tree_01" : "spr_deco_tree_02", x, y);
   }
+
   for (const x of [20, 22, 24]) {
     for (const y of [75, 77]) {
       const marker = 1067 + ((x + y) % 5);
@@ -450,6 +469,7 @@ const spring = (p: Painter): void => {
       p.tile("decoration_01", x, y + 1, marker + 64);
     }
   }
+
   const mushrooms: Points = [
     [17, 80],
     [19, 81],
@@ -459,27 +479,28 @@ const spring = (p: Painter): void => {
     [43, 76],
     [46, 83],
   ];
+
   for (const [x, y] of mushrooms) {
     p.prop("spr_deco_mushroom_red_01", x, y);
   }
 };
 
-// Stretch just the middle of the original offshore sandbar. Its painted
-// diagonal corners and foaming outer edge stay intact around a larger beach.
-const cove = (p: Painter): void => {
-  // Duplicate full sand rows and columns only, never the diagonal corners.
+const cove = (p: Painter) => {
   const sourceRows = [2, 3, 4, 5, 5, 5, 6, 7, 8];
+
   for (const [j, sy] of sourceRows.entries()) {
     const columns =
       sy < 5 ? [77, 78, 79, 79, 79, 80, 81, 82, 83] : [77, 78, 78, 78, 79, 80, 81, 82, 83];
+
     for (const [i, sx] of columns.entries()) {
       if (sy === 8 && sx === 77) {
         continue;
       }
+
       const x = i + 2;
       const y = j + 73;
+
       if (j === 3 || j === 4) {
-        // These two rows are inserted between the upper and lower banks.
         p.tile(
           "land",
           x,
@@ -491,12 +512,13 @@ const cove = (p: Painter): void => {
       }
     }
   }
-  // A weathered plank crossing carries on through the gap in the trees.
+
   for (let x = 10; x <= 13; x += 1) {
     p.tile("paths", x, 78, 358);
     p.tile("decoration_01", x, 77, 294);
     p.tile("decoration_01", x, 79, 422);
   }
+
   p.prop("spr_deco_coracle", 6, 72);
   p.prop("spr_deco_oar", 5, 74);
   p.prop("spr_deco_crate_01", 4, 75);
@@ -511,15 +533,15 @@ const cove = (p: Painter): void => {
   p.tile("decoration_01", 9, 77, 290);
 };
 
-// Scatter pebbles by the tracks and wildflowers near the spring. Stay off
-// paths and water, and don't overwrite the rail, ore or monument stamps.
-const scatter = (p: Painter): void => {
+const scatter = (p: Painter) => {
   for (let y = 49; y <= 83; y += 1) {
     for (let x = 1; x <= 63; x += 1) {
       const land = p.read("land", x, y);
+
       if (land !== 193 && (land < 2058 || land > 2061)) {
         continue;
       }
+
       if (
         p.read("paths", x, y) >= 0 ||
         p.read("building", x, y) >= 0 ||
@@ -528,7 +550,9 @@ const scatter = (p: Painter): void => {
       ) {
         continue;
       }
+
       const density = variation(x + 19, y + 41);
+
       if (density < 0.16) {
         const base = y < 60 ? 287 : 95 + Math.floor(variation(x, y + 12) * 3) * 64;
         p.tile("decoration_01", x, y, base + Math.floor(density * 25));
@@ -539,7 +563,7 @@ const scatter = (p: Painter): void => {
   }
 };
 
-export const paintQuarry = (p: Painter): void => {
+export const paintQuarry = (p: Painter) => {
   excavation(p);
   depot(p);
   spring(p);
@@ -578,7 +602,7 @@ const rocks: Points = [
   [56, 62],
 ];
 
-export const addQuarryRocks = (world: World): void => {
+export const addQuarryRocks = (world: World) => {
   for (const [tx, ty] of rocks) {
     world.addObject({ h: 1, hp: 3, maxHp: 3, tx, ty, type: "rock", w: 1 });
   }

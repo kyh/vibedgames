@@ -1,0 +1,101 @@
+import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
+import { motion } from "motion/react";
+
+import { Logo } from "@repo/ui/components/logo";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
+
+import type { Account } from "#/components/site/account-menu.tsx";
+import { AccountMenu } from "#/components/site/account-menu.tsx";
+import { gameChromeMotion } from "#/components/game/game-chrome.tsx";
+import { PageSheet } from "#/components/site/page-sheet.tsx";
+import type { SiteTab } from "#/components/site/site-tabs.ts";
+import { useSiteTabs } from "#/components/site/site-tabs.ts";
+import { usePathname } from "#/lib/use-game-param.ts";
+
+const RailTab = ({ icon: Icon, label, ...link }: SiteTab) => {
+  const active = usePathname() === link.to;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Link
+            {...link}
+            aria-label={label}
+            className={cn(
+              "text-muted-foreground hover:text-foreground relative flex size-9 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30",
+              active && "text-foreground",
+            )}
+          />
+        }
+      >
+        <Icon className="relative size-4" />
+      </TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
+};
+
+const TabHighlight = ({ index }: { index: number }) => (
+  <span
+    aria-hidden
+    style={{ translate: `0 calc(${Math.max(index, 0)} * 2.625rem)` }}
+    className={cn(
+      "absolute top-1 left-1 size-9 rounded-full nav-highlight transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+      index === -1 && "opacity-0",
+    )}
+  />
+);
+
+interface SiteRailProps {
+  title: string;
+  account: Account;
+  /** Tucked away while a game is being played. */
+  hidden?: boolean;
+}
+
+/**
+ * The site's one navigation: a left rail with the logo on top, the three tabs
+ * centred on their own glass and the account at the bottom. The page title
+ * sits beside the logo and scrolls away with the content. Below `md`
+ * (the boundary `useIsMobile` shares) the rail lies down into a top bar, whose
+ * title opens the tabs as a {@link PageSheet}.
+ */
+export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
+  const tabs = useSiteTabs();
+  const pathname = usePathname();
+  const activeIndex = tabs.findIndex((tab) => tab.to === pathname);
+
+  return (
+    <motion.header {...gameChromeMotion(hidden, { x: -24 })} className="absolute top-0 left-0 z-20">
+      <p className="text-muted-foreground [view-transition-name:site-title] absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex">
+        <span className="px-4">{title}</span>
+      </p>
+      <div className="max-md:nav-surface md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4">
+        <Link
+          to="/discover"
+          aria-label="Vibedgames"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+        >
+          <Logo className="h-4.5 w-auto md:h-4" />
+        </Link>
+        <div className="flex min-w-0 flex-1 md:hidden">
+          <PageSheet title={title} tabs={tabs} />
+        </div>
+        <nav
+          aria-label="Main"
+          className="nav-surface relative hidden flex-col gap-1.5 rounded-full p-1 md:flex"
+        >
+          <TabHighlight index={activeIndex} />
+          {tabs.map((tab) => (
+            <RailTab key={tab.to} {...tab} />
+          ))}
+        </nav>
+        <div className="shrink-0">
+          <AccountMenu account={account} />
+        </div>
+      </div>
+    </motion.header>
+  );
+};

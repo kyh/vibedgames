@@ -1,8 +1,8 @@
 import path from "node:path";
 
-import { Bitmap } from "../image/raster.js";
-import { roundHalfToEven } from "../pymath.js";
-import { loadFrames, median } from "./frames.js";
+import { Bitmap } from "../image/raster.ts";
+import { roundHalfToEven } from "../pymath.ts";
+import { loadFrames, median } from "./frames.ts";
 
 /**
  * Put every frame of one action on a shared runtime canvas.
@@ -17,6 +17,10 @@ import { loadFrames, median } from "./frames.js";
  * which is robust to a jump or lunge inflating the union. The character is
  * aimed at a fraction of the cell rather than filling it, leaving headroom so
  * an attack arc never clips.
+ *
+ * `pixelArt` keeps a snapped pixel grid intact: the scale is rounded to a
+ * whole multiple (or a whole divisor below 1) and resampling is nearest, since
+ * any other scale or kernel smears the grid the snapper just recovered.
  */
 export const normalizeCanvas = (
   inputDir: string,
@@ -28,8 +32,9 @@ export const normalizeCanvas = (
     allowUpscale?: boolean;
     targetHeight?: number | null;
     charFill?: number;
+    pixelArt?: boolean;
   } = {},
-): string[] => {
+) => {
   const {
     glob = "frame-*.png",
     canvas = { height: 256, width: 256 },
@@ -37,10 +42,12 @@ export const normalizeCanvas = (
     allowUpscale = true,
     targetHeight = null,
     charFill = 0.5,
+    pixelArt = false,
   } = options;
 
   const frames = loadFrames(inputDir, glob);
   const boxes = frames.map((f) => f.image.getBBox()).filter((b) => b !== null);
+
   if (boxes.length === 0) {
     throw new Error(`all frames in ${inputDir} are empty`);
   }
@@ -55,35 +62,38 @@ export const normalizeCanvas = (
   const availableWidth = canvas.width - 2 * pad;
   const availableHeight = canvas.height - 2 * pad;
 
-  // Median visible height stands in for "how big is the character", ignoring
-  // the vertical travel baked into the union.
   const charHeight = median(boxes.map((b) => b.bottom - b.top)) || 1;
   const charTarget = targetHeight ?? canvas.height * charFill;
   const scaleChar = charTarget / charHeight;
-  // Never let the union overflow the cell, so nothing is ever cut off.
   const scaleFit = Math.min(availableWidth / unionWidth, availableHeight / unionHeight);
   let scale = Math.min(scaleChar, scaleFit);
+
   if (!allowUpscale) {
     scale = Math.min(scale, 1);
   }
 
+  if (pixelArt) {
+    scale = scale >= 1 ? Math.floor(scale) : 1 / Math.ceil(1 / scale);
+  }
+
   const newWidth = Math.max(1, roundHalfToEven(unionWidth * scale));
   const newHeight = Math.max(1, roundHalfToEven(unionHeight * scale));
-  // centred horizontally
   const pasteX = Math.floor((canvas.width - newWidth) / 2);
-  // union bottom on the ground line
   const pasteY = canvas.height - pad - newHeight;
 
   const written: string[] = [];
+
   for (const frame of frames) {
     const cropped = frame.image
       .crop({ bottom: unionBottom, left: unionLeft, right: unionRight, top: unionTop })
-      .resize(newWidth, newHeight, "lanczos");
+      .resize(newWidth, newHeight, pixelArt ? "nearest" : "lanczos");
+
     const out = Bitmap.create(canvas.width, canvas.height);
     out.pasteMasked(cropped, pasteX, pasteY, cropped.channel(3));
     const dst = path.join(outDir, path.basename(frame.path));
     out.toFile(dst);
     written.push(dst);
   }
+
   return written;
 };

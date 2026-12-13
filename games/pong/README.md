@@ -42,8 +42,8 @@ shorter trails, and still score/callout feedback.
 | ---------------------------------- | ---------------------------- |
 | ✋ hand (mouse, finger, pad stick) | steer the paddle             |
 | ✊ fist (Space, click, tap, pad A) | serve · power shot · rematch |
-| M · 🔊 button                      | mute                         |
-| Escape · ⏸ button                  | pause                        |
+| 🔊 button (title screen, pause)    | mute                         |
+| Escape (touch: the page's Pause)   | pause                        |
 
 Hand tracking costs ~17 MB of third-party wasm + model and a camera prompt, so it never loads during boot: a desktop starts it after first paint, a touch device opts in by tapping the "ENABLE HAND CONTROL" pill. The pause menu only advertises ✋/✊ while tracking is live.
 

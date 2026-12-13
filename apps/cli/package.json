@@ -1,34 +1,63 @@
 {
   "name": "vibedgames",
-  "version": "0.8.1",
+  "version": "0.10.4",
   "private": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kyh/vibedgames",
+    "directory": "apps/cli"
+  },
   "bin": {
     "vg": "./dist/index.js"
   },
   "files": [
+    "assets",
     "dist",
     "templates"
   ],
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs --watch",
+    "build": "node scripts/build.ts",
+    "dev": "node scripts/build.ts --watch",
     "clean": "rm -rf .turbo dist node_modules",
-    "test": "node --import tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "test": "NODE_USE_ENV_PROXY=0 node --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p templates/none && tsc --noEmit -p templates/phaser && tsc --noEmit -p templates/react-r3f && tsc --noEmit -p templates/threejs",
+    "vendor:rebuild-object": "node scripts/vendor-rebuild-object.ts"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@orpc/client": "catalog:",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@repo/asset-tools": "workspace:^",
     "@repo/contract": "workspace:^",
-    "@types/cross-spawn": "^6.0.6",
+    "@repo/recipes": "workspace:^",
+    "@types/emscripten": "^1.41.6",
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "catalog:",
     "citty": "^0.2.2",
     "consola": "^3.4.2",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^8.0.0",
     "esbuild": "^0.28.2",
-    "ignore": "^7.0.14",
-    "tar": "^7.5.22",
-    "typescript": "catalog:"
+    "fflate": "^0.8.4",
+    "ignore": "^7.0.17",
+    "msw": "3.0.10",
+    "phaser": "^4.2.1",
+    "playwright-core": "^1.65.2",
+    "pyodide": "314.0.8",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tar": "^8.1.5",
+    "three": "^0.187.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "zod": "catalog:"
+  },
+  "engines": {
+    "node": ">=20.11"
   }
 }

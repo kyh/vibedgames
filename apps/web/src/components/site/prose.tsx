@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 
-import type { Block, Doc, InlineNode } from "@/lib/doc";
-import { headingId, parseInline } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Block, Doc, InlineNode } from "#/lib/doc.ts";
+import { headingId, parseInline } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
-/** A site path or a `#fragment` on this page: no `rel`, same tab. */
 const isInternal = (href: string) => href.startsWith("/") || href.startsWith("#");
 
 const LINK_CLASS = "text-foreground underline underline-offset-4";
@@ -40,6 +39,7 @@ const Inline = ({ nodes, tabIndex }: Focus & { nodes: InlineNode[] }) => (
           </strong>
         );
       }
+
       if (node.kind === "code") {
         return (
           <code key={key} className="bg-input/40 rounded px-1 py-0.5 font-mono text-[0.9em]">
@@ -47,9 +47,11 @@ const Inline = ({ nodes, tabIndex }: Focus & { nodes: InlineNode[] }) => (
           </code>
         );
       }
+
       if (node.kind === "link") {
         return <InlineLink key={key} node={node} tabIndex={tabIndex} />;
       }
+
       return <span key={key}>{node.text}</span>;
     })}
   </>
@@ -59,13 +61,9 @@ const Text = ({ text, tabIndex }: Focus & { text: string }) => (
   <Inline nodes={parseInline(text)} tabIndex={tabIndex} />
 );
 
-/**
- * Wide tables scroll inside their own box, so a narrow screen never scrolls
- * the whole page sideways to read one. The box is a named, focusable region,
- * so a keyboard can scroll it too; a row's first cell names the row.
- */
 const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "table" }> }) => {
   const captionId = useId();
+
   return (
     <section aria-labelledby={captionId} tabIndex={tabIndex ?? 0} className="overflow-x-auto">
       <table className="text-muted-foreground w-full min-w-[32rem] border-collapse text-left text-xs leading-relaxed">
@@ -124,6 +122,7 @@ export const Blocks = ({ blocks, tabIndex }: Focus & { blocks: Block[] }) => (
           </p>
         );
       }
+
       if (block.kind === "ul") {
         return (
           <ul key={key} className="text-muted-foreground list-disc space-y-2 pl-5 leading-relaxed">
@@ -135,9 +134,11 @@ export const Blocks = ({ blocks, tabIndex }: Focus & { blocks: Block[] }) => (
           </ul>
         );
       }
+
       if (block.kind === "table") {
         return <Table key={key} block={block} tabIndex={tabIndex} />;
       }
+
       return (
         <pre
           key={key}
@@ -154,6 +155,7 @@ const FOOTER_LINKS = [
   { label: "Play", to: "/" },
   { label: "Discover", to: "/discover" },
   { label: "Build", to: "/build" },
+  { label: "Install", to: "/install" },
   { label: "Docs", to: "/docs" },
   { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
@@ -167,16 +169,20 @@ const FOOTER_LINKS = [
  */
 export const SiteLinks = ({ current, tabIndex }: Focus & { current: string }) => (
   <>
-    {FOOTER_LINKS.filter((link) => link.to !== current).map((link) => (
-      <Link
-        key={link.to}
-        to={link.to}
-        tabIndex={tabIndex}
-        className="hover:text-foreground transition-colors"
-      >
-        {link.label}
-      </Link>
-    ))}
+    {FOOTER_LINKS.flatMap((link) =>
+      link.to === current
+        ? []
+        : [
+            <Link
+              key={link.to}
+              to={link.to}
+              tabIndex={tabIndex}
+              className="hover:text-foreground transition-colors"
+            >
+              {link.label}
+            </Link>,
+          ],
+    )}
     <a href="/llms.txt" tabIndex={tabIndex} className="hover:text-foreground transition-colors">
       llms.txt
     </a>
@@ -197,12 +203,9 @@ export const SiteLinks = ({ current, tabIndex }: Focus & { current: string }) =>
  * never disagree about what the page says.
  */
 export const Prose = ({ doc }: { doc: Doc }) => (
-  <main className="mx-auto flex min-h-dvh select-text w-full max-w-2xl flex-col gap-10 px-4 py-16 text-sm sm:py-24">
+  <main className="mx-auto flex min-h-dvh select-text w-full max-w-3xl flex-col gap-10 px-6 pt-28 pb-16 text-sm md:px-rail-text">
     <header className="space-y-4">
-      <Link to="/" className="text-muted-foreground hover:text-foreground font-mono text-xs">
-        ← {siteConfig.name}
-      </Link>
-      <h1 className="mt-6 text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
+      <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
         {doc.title}
       </h1>
       <p className="text-muted-foreground leading-relaxed">

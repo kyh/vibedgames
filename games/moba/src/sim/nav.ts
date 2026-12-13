@@ -1,23 +1,24 @@
-// Lazily-built navigation grid for the (static) map. Heroes A* against this;
-// creeps follow authored lane waypoints and only steer locally.
-
-import { WORLD, buildBlockers, cellElev, isRampCell } from "../data/map";
-import { NavGrid } from "./grid";
-import type { Vec2 } from "./math";
+import { WORLD, buildBlockers, cellElev, isRampCell } from "../data/map.ts";
+import { NavGrid } from "./grid.ts";
+import type { Vec2 } from "./math.ts";
 
 let _nav: NavGrid | null = null;
 
-export const nav = (): NavGrid => {
-  if (!_nav) {
-    _nav = new NavGrid(WORLD.width, WORLD.height, WORLD.cell, buildBlockers(), {
-      elev: (c, r) => cellElev(c, r),
-      ramp: (c, r) => isRampCell(c, r),
-    });
-  }
+export const nav = () => {
+  _nav ??= new NavGrid(WORLD.width, WORLD.height, WORLD.cell, buildBlockers(), {
+    elev: (c, r) => cellElev(c, r),
+    ramp: (c, r) => isRampCell(c, r),
+  });
+
   return _nav;
 };
 
-export const findPath = (from: Vec2, to: Vec2): Vec2[] => {
+export const findPath = (from: Vec2, to: Vec2) => {
   const path = nav().findPath(from, to);
-  return path ?? [{ x: to.x, y: to.y }];
+
+  if (!path) {
+    return [{ x: to.x, y: to.y }];
+  }
+
+  return path.length > 1 ? path.slice(1) : path;
 };

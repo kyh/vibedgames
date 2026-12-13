@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import island from "../public/assets/map.json" with { type: "json" };
-import { isSellable, sellValue } from "../src/data/items";
-import { Inventory } from "../src/systems/inventory";
-import { generateFarm } from "../src/world/mapgen";
-import { parseWorldMap } from "../src/world/worldmap";
+import { isSellable, sellValue } from "../src/data/items.ts";
+import { Inventory } from "../src/systems/inventory.ts";
+import { generateFarm } from "../src/world/mapgen.ts";
+import { parseWorldMap } from "../src/world/worldmap.ts";
 
 test("the five visible crates target one bin without taking over the surrounding grass", () => {
   const { world } = generateFarm(1, parseWorldMap(island));
   const bin = world.objectAt(8, 9);
   assert.equal(bin?.type, "bin");
+
   for (let x = 5; x <= 9; x += 1) {
     for (let y = 8; y <= 11; y += 1) {
       const crate = (y === 9 && x >= 6 && x <= 8) || (y === 10 && x >= 6 && x <= 7);
@@ -94,10 +95,12 @@ test("ship specific produce across both bags and leave one egg and every carrot"
     lines.map((line) => line.qty),
     [7, 6, 8],
   );
+
   const total = inv.sellItems([
     { item: parsnip, qty: 7 },
     { item: egg, qty: 7 },
   ]);
+
   assert.equal(total, 7 * (sellValue(parsnip) + sellValue(egg)));
   assert.deepEqual(inv.saleQuote().lines, [
     { item: carrot, qty: 6 },
@@ -113,9 +116,11 @@ test("a stale, duplicate or invalid order leaves the entire inventory intact", (
   inv.add(egg, 1);
   const before = structuredClone(inv.toJSON());
   const line = { item: fish, qty: 2 };
+
   for (const qty of [2, -1, 0.5, Number.NaN]) {
     assert.equal(inv.sellItems([line, { item: egg, qty }]), 0);
   }
+
   assert.equal(inv.sellItems([line, line]), 0);
   assert.equal(inv.sellItems([line, { item: { crop: "parsnip", kind: "seed" }, qty: 1 }]), 0);
   assert.deepEqual(inv.toJSON(), before);

@@ -1,10 +1,18 @@
 import { z } from "zod";
 
-import { MAX_PURCHASE_USD, MIN_PURCHASE_USD } from "./credits-limits";
+import { MAX_PURCHASE_USD, MIN_PURCHASE_USD } from "./credits-limits.ts";
 
-// Matched trimmed and upper-cased, so any spelling a person might paste is
-// accepted here and judged by the lookup.
-export const redeemInput = z.object({ code: z.string().trim().toUpperCase().min(1).max(64) });
+export const redeemInput = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(1)
+    .max(64)
+    .describe(
+      "The credit code to redeem, as you were given it, e.g. `ABC123`; case and surrounding spaces don't matter",
+    ),
+});
 
 export const checkoutInput = z.object({
   amountUsd: z

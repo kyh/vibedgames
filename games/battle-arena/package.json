@@ -7,10 +7,10 @@
     "build": "vite build",
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
-    "fx:shots": "node tools/fx-shots.mjs",
+    "fx:shots": "node tools/fx-shots.mts",
     "preview": "vite preview",
-    "test": "tsx tools/verify-timing.mts && tsx --test tools/verify-logic.mts tools/verify-netcode.mts tools/verify-handover.mts",
-    "test:online": "node tools/two-client.mjs",
+    "test": "node tools/verify-timing.mts && node --test tools/verify-logic.mts tools/verify-netcode.mts tools/verify-handover.mts",
+    "test:online": "node tools/two-client.mts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -18,14 +18,15 @@
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",
     "@vibedgames/playtest": "workspace:^",
-    "three": "^0.186.1"
+    "three": "^0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
     "@kyh/tsconfig": "catalog:",
+    "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
-    "@types/three": "^0.186.0",
-    "playwright-core": "^1.64.1",
-    "tsx": "^4.23.15",
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.65.2",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

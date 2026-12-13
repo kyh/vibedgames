@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { generateOpenAPISpec } from "@/lib/openapi-spec";
+import { generateOpenAPISpec } from "#/lib/openapi-spec.ts";
 
 export const Route = createFileRoute("/openapi.json")({
   server: {
@@ -8,7 +8,6 @@ export const Route = createFileRoute("/openapi.json")({
       GET: async () =>
         Response.json(await generateOpenAPISpec(), {
           headers: {
-            // A public description, safe to hand to any origin's API tooling.
             "Access-Control-Allow-Origin": "*",
             "Cache-Control": "public, max-age=3600",
           },

@@ -5,7 +5,7 @@ Drizzle ORM schema + client for Cloudflare D1 (SQLite). **Source of truth for th
 ## Schema
 
 - `src/drizzle-schema.ts` — platform tables: `inviteCode`, `waitlist`, `game`, `deployment`, `deploymentFile`, `creditEntry` (append-only micro-USD ledger), `generation` (per-request generation lifecycle)
-- `src/drizzle-schema-auth.ts` — better-auth tables (user/session/account, plus verification, apikey and rate_limit) — **maintained by hand**: `@better-auth/cli` is stuck at 1.4.21 and would drop `account.issuer`, the hand-added indexes and `rate_limit`, so `generate:auth-schema` refuses to run
+- `src/drizzle-schema-auth.ts` — better-auth tables (user/session/account, plus verification, apikey, rate_limit, and the OAuth provider's jwks, `oauth_*` and device_code tables) — **maintained by hand**: `@better-auth/cli` is stuck at 1.4.21 and would drop `account.issuer`, the hand-added indexes and `rate_limit`, so `generate:auth-schema` refuses to run
 - `src/drizzle-client.ts` — `Db` client factory bound to a D1 instance
 
 ## Workflow
@@ -23,12 +23,12 @@ Edit schema → `pnpm db:push` → restart `dev:web` if the change doesn't show.
 
 ## Seed data (`seed.sql`)
 
-- `user@vibedgames.com` / `password123` — regular user (browser login)
-- `admin@vibedgames.com` / `password123` — admin, owns the sample games
+- `user@vibedgames.com` — regular user (browser login: `pnpm sign-in-code` prints a code)
+- `admin@vibedgames.com` — admin, owns the sample games (`pnpm sign-in-code admin@vibedgames.com`)
 - `dev@vibedgames.local` — bearer-token identity (role `admin`)
 - long-lived session token `dev-local-session-token-0000000000`
-- invite code `DEV123`, unlimited uses
-- five sample games on the admin account so `/home` and `/admin/users` aren't empty
+- credit code `DEV123`, $20, unlimited uses (once per account)
+- five sample games on the admin account so `/home` and the users list in `/admin` aren't empty
 
 Re-running the seed replaces rows, which invalidates existing browser sessions —
 sign in again after seeding. `/` and `/discover` never read D1; they render the

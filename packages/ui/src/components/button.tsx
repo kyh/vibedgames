@@ -3,7 +3,7 @@ import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { useWebHaptics } from "web-haptics/react";
 
-import { Spinner } from "@repo/ui/components/spinner";
+import { Spinner } from "#/components/spinner.tsx";
 import { cn } from "cn";
 
 const buttonVariants = cva(
@@ -11,8 +11,6 @@ const buttonVariants = cva(
   {
     compoundVariants: [
       {
-        // Loading also sets `disabled`; keep the primary fill (not the muted
-        // disabled fill) so a loading button still reads as primary.
         className:
           "disabled:bg-primary disabled:text-primary-foreground [&>:first-child]:bg-primary",
         loading: true,
@@ -78,18 +76,19 @@ const Button = ({
   ...props
 }: ButtonProps) => {
   const { trigger } = useWebHaptics();
+
   return (
     <ButtonPrimitive
       data-slot="button"
       className={cn(buttonVariants({ className, loading, size, variant }))}
-      disabled={loading || disabled}
+      disabled={loading === true || disabled}
       onClick={(event) => {
-        trigger(variant === "destructive" ? "warning" : "selection");
+        void trigger(variant === "destructive" ? "warning" : "selection");
         onClick?.(event);
       }}
       {...props}
     >
-      {loading && (
+      {loading === true && (
         <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-md">
           <Spinner className="size-4" />
         </span>

@@ -1,77 +1,98 @@
 #!/usr/bin/env node
-import { defineCommand, runMain } from "citty";
+import { PACKAGE_VERSION } from "./lib/package-root.ts";
 
-import { PACKAGE_VERSION } from "./lib/package-root.js";
+// WARNING: citty fixes its colour choice at import (even into a pipe); keep this before the dynamic import.
+if (!process.stdout.isTTY && process.env.FORCE_COLOR === undefined) {
+  process.env.NO_COLOR = "1";
+}
 
-/** A command imported only when it runs: `key` names its export in the module. */
+const { defineCommand, runMain } = await import("citty");
+
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "EPIPE") {
+      process.exit(0);
+    }
+
+    throw error;
+  });
+}
+
 const lazy =
   <M, K extends keyof M>(load: () => Promise<M>, key: K) =>
-  async (): Promise<M[K]> => {
+  async () => {
     const module = await load();
+
     return module[key];
   };
 
 const main = defineCommand({
   meta: {
     description:
-      "vibedgames CLI — agent-native game deploy & asset tooling (use --json for machine-readable output)",
+      "Vibedgames CLI: build, make assets for, playtest and deploy browser games. Made for coding agents: data commands take --json or --field <path>, messages go to stderr, exit 0 ok, 1 failed, 2 bad usage. Each MCP tool is named for its command (`vg generate image` = generate_image).",
     name: "vg",
     version: PACKAGE_VERSION,
   },
-  // Each command is imported when it runs, so a call loads that command's code
-  // and dependencies alone. `vg --help` loads them all, for their descriptions.
   subCommands: {
-    completions: lazy(() => import("./commands/completions.js"), "completionsCommand"),
-    config: lazy(() => import("./commands/config.js"), "configCommand"),
-    credits: lazy(() => import("./commands/credits.js"), "creditsCommand"),
-    deploy: lazy(() => import("./commands/deploy.js"), "deployCommand"),
-    factory: lazy(() => import("./commands/factory.js"), "factoryCommand"),
-    fork: lazy(() => import("./commands/fork.js"), "forkCommand"),
-    generate: lazy(() => import("./commands/generate.js"), "generateCommand"),
-    init: lazy(() => import("./commands/init.js"), "initCommand"),
-    login: lazy(() => import("./commands/login.js"), "loginCommand"),
-    logout: lazy(() => import("./commands/logout.js"), "logoutCommand"),
-    new: lazy(() => import("./commands/new.js"), "newCommand"),
-    // `run` is the one `vg playtest` verb that is ours rather than
-    // agent-browser's: the model-driven playtest. index.ts routes every other
-    // `vg playtest …` straight to the binary below. Only the meta is reused:
-    // citty runs a parent's `run` AFTER its subcommand, so carrying the
-    // passthrough here would forward `run …` to agent-browser once the
-    // playtest had finished and turn every passing run into an exit 1.
+    asset: lazy(async () => await import("./commands/asset.ts"), "assetCommand"),
+    check: lazy(async () => await import("./commands/check.ts"), "checkCommand"),
+    completions: lazy(async () => await import("./commands/completions.ts"), "completionsCommand"),
+    config: lazy(async () => await import("./commands/config.ts"), "configCommand"),
+    credits: lazy(async () => await import("./commands/credits.ts"), "creditsCommand"),
+    deploy: lazy(async () => await import("./commands/deploy.ts"), "deployCommand"),
+    distribute: lazy(async () => await import("./commands/distribute.ts"), "distributeCommand"),
+    factory: lazy(async () => await import("./commands/factory.ts"), "factoryCommand"),
+    fork: lazy(async () => await import("./commands/fork.ts"), "forkCommand"),
+    games: lazy(async () => await import("./commands/games.ts"), "gamesCommand"),
+    generate: lazy(async () => await import("./commands/generate.ts"), "generateCommand"),
+    init: lazy(async () => await import("./commands/init.ts"), "initCommand"),
+    login: lazy(async () => await import("./commands/login.ts"), "loginCommand"),
+    logout: lazy(async () => await import("./commands/logout.ts"), "logoutCommand"),
+    new: lazy(async () => await import("./commands/new.ts"), "newCommand"),
     playtest: async () => {
-      const { playtestCommand } = await import("./commands/playtest.js");
+      const { playtestCommand } = await import("./commands/playtest.ts");
+
       return defineCommand({
         meta: playtestCommand.meta,
         subCommands: {
-          run: lazy(() => import("./commands/playtest-run.js"), "playtestRunCommand"),
+          run: lazy(async () => await import("./commands/playtest-run.ts"), "playtestRunCommand"),
         },
       });
     },
-    update: lazy(() => import("./commands/update.js"), "updateCommand"),
-    whoami: lazy(() => import("./commands/whoami.js"), "whoamiCommand"),
+    skills: lazy(async () => await import("./commands/skills.ts"), "skillsCommand"),
+    update: lazy(async () => await import("./commands/update.ts"), "updateCommand"),
+    whoami: lazy(async () => await import("./commands/whoami.ts"), "whoamiCommand"),
   },
 });
 
-// Skip for update/init (they already update) and completions (runs in shell
-// startup — must stay side-effect free).
 const subcommand = process.argv.at(2);
-if (subcommand && !["update", "init", "completions"].includes(subcommand)) {
-  const { maybeScheduleAutoUpdate } = await import("./lib/update.js");
+
+if (
+  subcommand !== undefined &&
+  subcommand !== "" &&
+  !["update", "init", "completions"].includes(subcommand)
+) {
+  const { maybeScheduleAutoUpdate } = await import("./lib/update.ts");
   maybeScheduleAutoUpdate();
 }
 
-// `vg factory` and `vg playtest` are pure passthroughs to their binaries —
-// route them before citty runs so flags like --help/--version reach the binary
-// instead of being intercepted here. (The registered commands keep them in
-// `vg --help`.)
 if (subcommand === "factory") {
-  const { runFactory } = await import("./commands/factory.js");
+  const { runFactory } = await import("./commands/factory.ts");
   runFactory(process.argv.slice(3));
 }
 
 if (subcommand === "playtest" && process.argv.at(3) !== "run") {
-  const { runPlaytest } = await import("./commands/playtest.js");
+  const { runPlaytest } = await import("./commands/playtest.ts");
   runPlaytest(process.argv.slice(3));
 }
 
-await runMain(main);
+const assetTools = subcommand === "asset" ? await import("./commands/asset-tools.ts") : null;
+
+if (assetTools?.isAssetTool(process.argv.at(3)) === true) {
+  await assetTools.runAssetTool(process.argv.slice(3));
+} else if (subcommand === "check") {
+  const { runCheck } = await import("./commands/check.ts");
+  await runCheck(process.argv.slice(3));
+} else {
+  await runMain(main);
+}

@@ -1,10 +1,10 @@
-import type { Season } from "../data/calendar";
-import type { NpcId } from "../data/npcs";
-import type { CropId } from "../data/crops";
-import type { FishingSpot, FishId } from "../data/fish";
-import { SEASONS, DAYS_PER_SEASON, seasonOfDay } from "../data/calendar";
-import { isJsonObject } from "../json";
-import type { SkillId } from "./skills";
+import type { Season } from "../data/calendar.ts";
+import type { NpcId } from "../data/npcs.ts";
+import type { CropId } from "../data/crops.ts";
+import type { FishingSpot, FishId } from "../data/fish.ts";
+import { SEASONS, DAYS_PER_SEASON, seasonOfDay } from "../data/calendar.ts";
+import { isJsonObject } from "../json.ts";
+import type { SkillId } from "./skills.ts";
 
 interface Challenge {
   target: number;
@@ -12,12 +12,14 @@ interface Challenge {
   title: string;
   skill: SkillId;
 }
+
 export interface TrailRecord {
   ribbons?: Season[];
   season: number;
   claimed: string[];
   counts: Record<string, number>;
 }
+
 const seasonIndex = (day: number) => Math.floor((day - 1) / DAYS_PER_SEASON);
 const nightHours = { fall: 17, spring: 18, summer: 20, winter: 16 };
 
@@ -27,8 +29,10 @@ const project = (title: string, task: string, target: number, skill: SkillId) =>
   task,
   title,
 });
+
 const pages =
   "Find glowing pages west by the graves, north toward the bridge and east by the pond.";
+
 const projects = {
   cape: {
     fall: project("Early tide", "Catch a fish at Shell Cove before 10 AM.", 1, "fishing"),
@@ -89,31 +93,37 @@ const projects = {
 } satisfies Record<string, Record<Season, Challenge>>;
 
 const challenges = new Map(Object.entries(projects));
-export const challengeAt = (id: string, day: number): Challenge => {
+
+export const challengeAt = (id: string, day: number) => {
   const stop = challenges.get(id);
+
   if (!stop) {
     throw new Error(`Unknown trail stop ${id}`);
   }
+
   return stop[seasonOfDay(day)];
 };
-// Each season, including the same season in a later year, starts a new page.
-// Count only confirmed actions. Signing off always requires visiting the stop.
+
 export class TrailSeason {
   private record: TrailRecord = { claimed: [], counts: {}, season: -1 };
   constructor(saved?: TrailRecord) {
     if (saved && Array.isArray(saved.claimed) && isJsonObject(saved.counts)) {
       const claimed = [...challenges.keys()].filter((id) => saved.claimed.includes(id));
+
       const ribbons = SEASONS.filter(
         (season) => Array.isArray(saved.ribbons) && saved.ribbons.includes(season),
       );
+
       this.record = { claimed, counts: saved.counts, ribbons, season: saved.season };
     }
   }
   page(day: number) {
     const season = seasonIndex(day);
+
     if (this.record.season !== season) {
       this.record = { claimed: [], counts: {}, ribbons: this.record.ribbons ?? [], season };
     }
+
     return this.record;
   }
   add(day: number, id: string, amount = 1) {
@@ -123,13 +133,15 @@ export class TrailSeason {
   private distinct(day: number, id: string, key: string) {
     const { counts } = this.page(day);
     const flag = `${id}-${key}`;
-    if (!counts[flag]) {
+
+    if ((counts[flag] ?? 0) === 0) {
       counts[flag] = 1;
       this.add(day, id);
     }
   }
   shipment(day: number, total: number) {
     const season = seasonOfDay(day);
+
     if (season === "spring" || season === "winter") {
       this.add(day, "porch", total);
     }
@@ -146,40 +158,52 @@ export class TrailSeason {
   }
   harvest(day: number, crop: CropId) {
     const season = seasonOfDay(day);
+
     if (season === "summer" && crop !== "wheat") {
       return;
     }
+
     if (season === "fall" && crop !== "pumpkin") {
       return;
     }
+
     this.add(day, "mill");
   }
   fishing(day: number, time: number, spot: FishingSpot, fish: FishId) {
     if (spot === "valley") {
       return;
     }
+
     const season = seasonOfDay(day);
     const id = spot === "lake" ? "pine" : "cape";
+
     if ((spot === "lake" && season === "fall") || (spot === "cove" && season === "summer")) {
       this.distinct(day, id, fish);
+
       return;
     }
+
     if (spot === "lake" && season === "summer" && time < 1200) {
       return;
     }
+
     if (spot === "lake" && season === "winter" && fish !== "carp" && fish !== "pike") {
       return;
     }
+
     if (spot === "cove" && season === "spring" && fish !== "sardine") {
       return;
     }
+
     if (spot === "cove" && season === "fall" && time >= 600) {
       return;
     }
+
     this.add(day, id);
   }
   outing(day: number, recap: { deepest: number; defeated: number; gathered: number }) {
     const season = seasonOfDay(day);
+
     if (season === "winter" || season === "summer") {
       const { counts } = this.page(day);
       counts.forge = Math.max(
@@ -195,20 +219,26 @@ export class TrailSeason {
     const { claimed, counts } = this.page(day);
     const signed = claimed.includes(id);
     const vigil = near && time >= nightHours[seasonOfDay(day)] * 60;
+
     const count =
       id === "garden" && goal.target === 1 ? Number(vigil || signed) : (counts[id] ?? 0);
+
     return { ...goal, count, ready: !signed && near && count >= goal.target, signed };
   }
   sign(id: string, day: number, time: number, near: boolean) {
     const state = this.progress(id, day, time, near);
+
     if (!state.ready) {
       return false;
     }
+
     const record = this.page(day);
     record.claimed.push(id);
+
     if (record.claimed.length === challenges.size) {
       record.ribbons = [...new Set([...(record.ribbons ?? []), seasonOfDay(day)])];
     }
+
     return true;
   }
 }

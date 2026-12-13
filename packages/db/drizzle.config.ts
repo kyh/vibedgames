@@ -6,7 +6,7 @@ import type { Config } from "drizzle-kit";
  * For local development, use `drizzle.config.local.ts` (`pnpm db:push`, `studio`),
  * which points at the local SQLite file under `apps/web/.wrangler/state/v3/d1`.
  *
- * For remote pushes / migrations, set:
+ * A remote push (`push:remote`, `push:preview`) reads:
  *   CLOUDFLARE_ACCOUNT_ID
  *   CLOUDFLARE_DATABASE_ID
  *   CLOUDFLARE_D1_TOKEN
@@ -19,6 +19,5 @@ export default {
   },
   dialect: "sqlite",
   driver: "d1-http",
-  out: "./drizzle",
   schema: ["./src/drizzle-schema-auth.ts", "./src/drizzle-schema.ts"],
 } satisfies Config;

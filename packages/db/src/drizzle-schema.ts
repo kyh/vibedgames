@@ -1,6 +1,3 @@
-/**
- * Application schema
- */
 import { sql } from "drizzle-orm";
 import {
   index,
@@ -12,7 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import { user } from "./drizzle-schema-auth";
+import { user } from "./drizzle-schema-auth.ts";
 
 /**
  * Credit codes: a signed-in user redeems one for `creditMicro` of generation
@@ -56,8 +53,6 @@ export const waitlist = sqliteTable(
     source: text("source"),
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   },
-  // SQLite doesn't auto-index FK columns; user deletions would otherwise
-  // seq-scan to satisfy ON DELETE SET NULL.
   (table) => [index("waitlist_user_id_idx").on(table.userId)],
 );
 
@@ -108,11 +103,8 @@ export const deployment = sqliteTable(
       .references(() => game.id, { onDelete: "cascade" }),
     id: text("id").primaryKey().notNull(),
     sourceBytes: integer("source_bytes"),
-    // Optional source archive (tar.gz) for forking, stored OUTSIDE the served
-    // bundle prefix at `sources/{gameId}/{deploymentId}/source.tgz`. Null
-    // unless the deploy opted in (`vg deploy --source`), which is the norm.
     sourceKey: text("source_key"),
-    status: text("status", { enum: ["pending", "ready", "failed"] }).notNull(),
+    status: text("status", { enum: ["pending", "ready"] }).notNull(),
     totalBytes: integer("total_bytes").notNull(),
   },
   (table) => [index("deployment_game_idx").on(table.gameId)],
@@ -187,7 +179,7 @@ export const creditEntry = sqliteTable(
 );
 
 /**
- * One row per generation submitted through `generate.forward`, keyed by the
+ * One row per generation submitted through the generate procedures, keyed by the
  * provider's request id. Tracks the credit lifecycle:
  *
  *   held    — an estimated hold was debited at submit

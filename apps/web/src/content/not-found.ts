@@ -1,6 +1,6 @@
-import type { Doc } from "@/lib/doc";
-import { docToMarkdown } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { docToMarkdown } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 /**
  * The 404 body.
@@ -10,12 +10,14 @@ import { siteConfig } from "@/lib/site-config";
  * on its own — llms.txt for orientation, the sitemap for what exists, and the
  * docs index for the developer surface.
  */
-export const notFoundDoc = (pathname?: string): Doc => {
-  const requested = pathname && pathname !== "/" ? pathname : null;
+export const notFoundDoc: (pathname?: string) => Doc = (pathname?) => {
+  const requested = pathname !== undefined && pathname !== "" && pathname !== "/" ? pathname : null;
+
   return {
-    description: requested
-      ? `There is no page at ${requested} on ${siteConfig.url}.`
-      : `That page does not exist on ${siteConfig.url}.`,
+    description:
+      requested !== null && requested !== ""
+        ? `There is no page at ${requested} on ${siteConfig.url}.`
+        : `That page does not exist on ${siteConfig.url}.`,
     lead: [
       {
         kind: "p",

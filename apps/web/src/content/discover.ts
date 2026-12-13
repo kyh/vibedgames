@@ -1,6 +1,6 @@
-import type { Doc } from "@/lib/doc";
-import { featuredGames, gameUrl } from "@/components/game/data";
-import { siteConfig } from "@/lib/site-config";
+import type { Doc } from "#/lib/doc.ts";
+import { featuredGames, gameUrl } from "#/components/game/data.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 export const discoverDoc: Doc = {
   description: `Browser games built and shipped on ${siteConfig.name}, each playable in one click at its own subdomain.`,

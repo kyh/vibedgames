@@ -1,15 +1,15 @@
-import type { Doc } from "@/lib/doc";
+import type { Doc } from "#/lib/doc.ts";
 import {
   MARKDOWN,
   markdownResponse,
   negotiate,
   notAcceptableResponse,
   VARY,
-} from "@/lib/content-negotiation";
-import { docToMarkdown } from "@/lib/doc";
-import { pageImage, pageImageAlt } from "@/lib/og-media";
-import { siteConfig } from "@/lib/site-config";
-import { pageGraph } from "@/lib/structured-data";
+} from "#/lib/content-negotiation.ts";
+import { docToMarkdown } from "#/lib/doc.ts";
+import { pageImage, pageImageAlt } from "#/lib/og-media.ts";
+import { siteConfig } from "#/lib/site-config.ts";
+import { pageGraph } from "#/lib/structured-data.ts";
 
 /**
  * Server GET handler for a page with a markdown representation.
@@ -24,12 +24,15 @@ export const docHandler =
   <TNext>(doc: Doc) =>
   ({ request, next }: { request: Request; next: () => TNext }) => {
     const result = negotiate(request.headers.get("accept"));
+
     if (result.kind === "not-acceptable") {
       return notAcceptableResponse(request);
     }
+
     if (result.kind === "match" && result.type === MARKDOWN) {
       return markdownResponse(docToMarkdown(doc));
     }
+
     return next();
   };
 
@@ -43,12 +46,13 @@ export const varyHeaders =
   () => ({ Vary: vary });
 
 /**
- * Absolute canonical URL for a pathname: no trailing slash, and the apex has
+ * Absolute canonical URL for a pathname: no trailing slash, and the root has
  * no path at all. The search string is never part of it, so the `?game=`
  * variants of `/` all consolidate onto one URL.
  */
 export const canonicalUrl = (pathname: string) => {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/u, "") : "";
+
   return `${siteConfig.url}${path}`;
 };
 
@@ -64,9 +68,11 @@ export const docHead = (doc: Doc) => {
   const title = doc.title.includes(siteConfig.name)
     ? doc.title
     : `${doc.title} — ${siteConfig.name}`;
+
   const canonical = canonicalUrl(doc.path);
   const image = `${siteConfig.url}${pageImage(doc.path)}`;
   const imageAlt = pageImageAlt(doc.path, title);
+
   return {
     meta: [
       { title },

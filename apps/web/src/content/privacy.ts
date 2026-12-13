@@ -1,22 +1,10 @@
-import type { Doc, Section } from "@/lib/doc";
-import { headingId, p, table, ul } from "@/lib/doc";
-import { siteConfig } from "@/lib/site-config";
-
-/**
- * The Privacy Policy, on General Legal's GDPR-enhanced privacy policy
- * template: its sections, its defined terms and its wording, kept only where
- * true of Vibedgames. Every fact here is checked against the code that does
- * it — the auth config, the schema, the routers, the CLI — so a change to what
- * the platform collects, keeps or sends changes this file in the same commit.
- *
- * Rendered as HTML by `components/legal/legal-page` and served verbatim as
- * markdown, so there is no second copy to keep in step.
- */
+import type { Doc, Section } from "#/lib/doc.ts";
+import { headingId, p, table, ul } from "#/lib/doc.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const { email, name: operator } = siteConfig.operator;
 const mail = `[${email}](mailto:${email})`;
 
-/** Top-level headings, named once so the Index and every cross-reference land on them. */
 const H = {
   changes: "Changes to this Privacy Policy",
   children: "Children",
@@ -36,9 +24,9 @@ const H = {
 
 const link = (heading: string, label: string = heading) => `[${label}](#${headingId(heading)})`;
 
-/** Who we may disclose a category to, for the CCPA table. */
 const DISCLOSED_TO =
   "Service providers; Professional advisors; Authorities and others; Business transferees";
+
 const OPERATIONS = "Service delivery and operations; Compliance and protection";
 
 const sections: Section[] = [
@@ -49,12 +37,12 @@ const sections: Section[] = [
       ),
       ul(
         "**Contact data**, such as your name and email address.",
-        "**Profile data**, such as the password that you set to establish an online account on the Service (we store only a hash of it), the invite code you signed up with if you joined before public launch, and the API keys you create for the CLI and CI and their names (we store only a hash of each key and its first few characters, so you can tell your keys apart).",
+        "**Profile data**, such as the invite code you signed up with if you joined before public launch, and the API keys you create for the CLI and CI and their names (we store only a hash of each key and its first few characters, so you can tell your keys apart).",
         "**Communications data** based on our exchanges with you, including when you email us, contact us through GitHub or social media, or otherwise.",
-        "**Transactional data**, such as the history of your generation credit balance: the credits you buy, the codes you redeem, the credits granted to your account and, for each asset-generation request, the model used, the provider’s request identifier, its status and what it cost. This is how we keep your credit balance.",
+        "**Transactional data**, such as the history of your generation credit balance: the credits you buy, the codes you redeem, the credits granted to your account and, for each asset-generation request, the model used, the provider’s request identifier, its status and what it cost, and for each asset job our servers run, the job, its status, how long it ran and what it cost. This is how we keep your credit balance.",
         "**Payment data**, when you buy credits: Stripe, our payment processor, collects your card details on its own checkout page and we never receive them. We receive the purchase's identifier, amount and status, and Stripe may tell us your email address and billing country.",
         "**Marketing data**, such as the email address you give us to join the waitlist (and a link to your account, if you are signed in when you join).",
-        "**User-generated content and input data**, such as the games you deploy (their files, name and slug) and, if you deploy with `--source`, your project source (without the files your `.gitignore` or `.vibedgamesignore` excludes, or secret files such as `.env`); the prompts, settings and input files you send to generate assets with `vg generate`; the snapshots of a game’s state, and the questions about it, that `vg playtest run` sends while a model plays the game; and the messages multiplayer games send between players, as well as associated metadata. Metadata includes information on how, when and by whom a piece of content was collected and how that content has been formatted, such as when a game was deployed and each deployed file’s path, type, size and checksum.",
+        "**User-generated content and input data**, such as the games you deploy (their files, name and slug) and, if you deploy with `--source`, your project source (without the files your `.gitignore` or `.vibedgamesignore` excludes, or secret files such as `.env`); the prompts, settings and input files you send to generate assets with `vg generate`, and the 3D models, audio, video and other files you process with `vg asset`; the snapshots of a game’s state, and the questions about it, that `vg playtest run` sends while a model plays the game; and the messages multiplayer games send between players, as well as associated metadata. Metadata includes information on how, when and by whom a piece of content was collected and how that content has been formatted, such as when a game was deployed and each deployed file’s path, type, size and checksum.",
         "**Other data** not specifically listed here, which we will use as described in this Privacy Policy or as otherwise disclosed at the time of collection.",
       ),
       p(
@@ -82,7 +70,7 @@ const sections: Section[] = [
         "**Cookies and other technologies.** Some of our automatic data collection is facilitated by cookies and other technologies. The Service uses these:",
       ),
       ul(
-        "**Essential.** One first-party cookie, set by us on vibedgames.com, keeps you signed in to the web app. It is never sent to the game subdomains, so games cannot read it, and it expires when you sign out or after at most seven days without use. Our hosting provider, Cloudflare, may also set its own security cookies on vibedgames.com, for example when you pass one of its security checks. Similarly, the `vg` CLI saves your login in a file on your computer (`~/.config/vg/auth.json`), which `vg logout` deletes.",
+        "**Essential.** One first-party cookie, set by us on the web app's own host (www.vibedgames.com, or vibedgames.com for a sign-in that started there), keeps you signed in to the web app. It is never sent to the game subdomains, so games cannot read it, and it expires when you sign out or after at most seven days without use. Our hosting provider, Cloudflare, may also set its own security cookies on vibedgames.com, for example when you pass one of its security checks. Similarly, the `vg` CLI saves your login in a file on your computer (`~/.config/vg/auth.json`), which `vg logout` deletes.",
         "**Functionality / performance.** Some games save data in your browser’s web storage on their own subdomain: for example, the example games we publish remember your best score and your sound settings there. That data stays in your browser, and we do not receive it.",
       ),
       p(
@@ -92,7 +80,7 @@ const sections: Section[] = [
         "**Chat and other artificial intelligence (“AI”) technologies**, such as those provided by third-party AI model providers, that generate assets and play games to operate the asset-generation and automated-playtest features that you can use to create images, video, audio and 3D models with `vg generate`, and to have a model play your game with `vg playtest run`, through the Service. These AI model providers and other third parties may access and use your prompts, the settings and files you submit for generation, the files the models generate, and the game-state snapshots and questions a playtest sends, to facilitate the provision of the Service.",
       ),
       p(
-        "Our generation provider passes each request on to the model you choose, which another company may operate. The files you upload for generation go directly from your computer to that provider’s storage, and the provider hosts them, and the files it generates, under its own terms and retention policies.",
+        "Our generation provider passes each request on to the model you choose, which another company may operate. The files you upload for generation go directly from your computer to that provider’s storage, and the provider hosts them, and the files it generates, under its own terms and retention policies. When you inspect, optimize or merge a 3D model with `vg asset`, our servers fetch it from that storage, process it in memory, and put the result back in the same storage, where the provider hosts it the same way. When another `vg asset` command (such as mastering audio, cutting a trailer, converting or retargeting a model) runs on our servers rather than on your computer, our servers fetch its input files from that storage into a short-lived container with no internet access, process them there, put the results back in the same storage and delete the container and everything in it. When the tool it needs is installed on your computer, the command runs there and the files do not reach us.",
       ),
       p(
         "Some of the example games we publish also offer camera controls, which use on-device machine-learning models to follow your face, hands or body. If you allow camera access, the video is analyzed in your browser and is not sent to us or to anyone else; when you turn the feature on, the game downloads the model it needs from its own subdomain or from a third-party content delivery network.",
@@ -157,10 +145,11 @@ const sections: Section[] = [
         "Account data stays until your account is deleted.",
         "Credit and generation records stay with your account.",
         "Signing out of the web app deletes that session’s record, including its IP address and user agent. A session also expires after at most seven days without use.",
+        "A sign-in or confirmation code expires five minutes after we send it, or after three wrong tries.",
         "The per-IP counters we keep to rate-limit sign-in and other account requests each cover a minute or less, and expired counters are deleted as new requests come in.",
         "Revoking an API key deletes it.",
         "Each game keeps only its current deployment: a new deploy replaces the old files and any source, and deleting a game deletes its files, its source and its records. Players’ browsers may keep copies of the files of games they have played.",
-        "We do not store your prompts, the files you upload for generation or the files generated for you; the AI model provider that handles a request keeps those files under its own retention policies. We pass playtest snapshots on to the AI model provider and do not keep them.",
+        "We do not store your prompts, the files you upload for generation or the files generated for you; the AI model provider that handles a request keeps those files under its own retention policies. A `vg asset` recipe that runs on your machine sends us nothing. One that runs on our servers reads its inputs into a container that is deleted when the job ends, and we keep its results for up to seven days so they can be fetched, then delete them. Those results, and the 3D models we inspect, optimize or merge, are also handed to the AI model provider’s storage, which keeps them under its own retention policies. We pass playtest snapshots on to the AI model provider and do not keep them.",
         "We relay multiplayer messages without storing them. A room’s game state is held in memory only while players are in the room, and if a player’s connection drops we hold their seat and last state for 30 seconds so they can rejoin.",
         "Waitlist entries stay until you ask us to remove them.",
       ),
@@ -178,6 +167,7 @@ const sections: Section[] = [
       ul(
         "**Cloudflare**, which hosts the site, the games, the database, file storage and the multiplayer servers.",
         "**AI model providers**, which receive the prompts, inputs and game state described above, and only when you run a command that needs them.",
+        "**Resend**, which delivers the sign-in and confirmation codes we email to your address.",
       ),
       p(
         "**Third parties designated by you.** We may share your personal information with third parties where you have instructed us or provided your consent to do so.",
@@ -232,7 +222,7 @@ const sections: Section[] = [
         "Games on `{slug}.vibedgames.com` are made by the people who deploy them. A game may run its own code, store data in your browser, load content from other services or collect information of its own. Apart from the example games we publish, those practices are their developers’, not ours, and this Privacy Policy does not cover them.",
       ),
       p(
-        "The `vg` CLI and the tools it runs also contact third-party services directly from your computer: it checks the npm registry for a new version once a day and installs updates from it (`vg config set update.auto false` turns this off); `vg init` and `vg update` download the skills from GitHub, as does `vg new --template` for a third-party template; the first `vg playtest` installs its browser-automation tool from npm and downloads a browser; and `vg generate` uploads your input files to, and downloads results from, the AI model provider’s storage. Those services handle these requests under their own privacy policies.",
+        "The `vg` CLI and the tools it runs also contact third-party services directly from your computer: it checks the npm registry for a new version once a day and installs updates from it (`vg config set update.auto false` turns this off); `vg init` and `vg update` download the skills from GitHub, as does `vg new --template` for a third-party template; the first `vg playtest` installs its browser-automation tool from npm and downloads a browser; `vg generate` and `vg asset` upload your input files to, and download results from, the AI model provider’s storage, and `vg asset` downloads any file you give it as a web address. Those services handle these requests under their own privacy policies.",
       ),
     ],
     heading: H.other,
@@ -243,7 +233,7 @@ const sections: Section[] = [
         "We employ technical, organizational and physical safeguards designed to protect the personal information we collect. However, security risk is inherent in all internet and information technologies and we cannot guarantee the security of your personal information.",
       ),
       p(
-        "For example, we store passwords and API keys only as hashes, keep the sign-in cookie away from the game subdomains, and rate-limit sign-in attempts.",
+        "For example, we sign you in with single-use codes that expire in minutes, store API keys only as hashes, keep the sign-in cookie away from the game subdomains, and rate-limit sign-in attempts.",
       ),
     ],
     heading: H.security,
@@ -590,7 +580,7 @@ export const privacyDoc: Doc = {
       `**California Notice at Collection/State Privacy Rights Notice**: See the ${link(H.state)} section below for important information about your rights under applicable state privacy laws.`,
     ),
     p(
-      `${operator} (“**Vibedgames**,” “**we**,” “**us**” or “**our**”) provides Vibedgames, an agent-native platform for building, hosting and shipping browser games. This Privacy Policy describes how Vibedgames processes personal information that we collect through our digital or online properties or services that link to this Privacy Policy (including, as applicable, our website at vibedgames.com, the games we host on its subdomains, our multiplayer servers, the \`vg\` command-line tool and the vibedgames agent skills and plugin) and the other activities described in this Privacy Policy (collectively, the “**Service**”).`,
+      `${operator} (“**Vibedgames**,” “**we**,” “**us**” or “**our**”) provides Vibedgames, an agent-native platform for building, hosting and shipping browser games. This Privacy Policy describes how Vibedgames processes personal information that we collect through our digital or online properties or services that link to this Privacy Policy (including, as applicable, our website at vibedgames.com, the games we host on its subdomains, our multiplayer servers, the \`vg\` command-line tool and the Vibedgames agent skills and plugin) and the other activities described in this Privacy Policy (collectively, the “**Service**”).`,
     ),
     p(
       `**Notice to European users**: Please see the ${link(H.europe)} section below for additional information for individuals located in the European Economic Area or United Kingdom (which we refer to as “**Europe**”, and “**European**” should be understood accordingly).`,

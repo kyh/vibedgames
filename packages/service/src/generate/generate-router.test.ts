@@ -1,133 +1,70 @@
+import { runInOrder } from "@repo/contract/run-in-order";
 import assert from "node:assert/strict";
-import { afterEach, describe, test } from "node:test";
-import type { D1PreparedStatement, D1Result } from "@cloudflare/workers-types";
+import { after, describe, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
-import { createDb } from "@repo/db/drizzle-client";
+import { creditEntry, generation } from "@repo/db/drizzle-schema";
+import { user } from "@repo/db/drizzle-schema-auth";
 import { call } from "@orpc/server";
 
-import { createAuth } from "../auth/auth";
-import { MICRO_PER_USD } from "../credits/credit-ledger";
-import type { ORPCContext } from "../orpc";
-import { generateRouter } from "./generate-router";
+import { createAuth } from "../identity/auth.ts";
+import { MICRO_PER_USD } from "../credits/credit-ledger.ts";
+import type { ORPCContext } from "../orpc.ts";
+import { startD1 } from "../d1.test-utils.ts";
+import { startUpstream } from "../upstream.test-utils.ts";
+import type { UpstreamReply } from "../upstream.test-utils.ts";
+import { forward, generateRouter } from "./generate-router.ts";
 
-/**
- * The credit ledger reads a queue hop off `path` as sent, while fal gets
- * `new URL(base + path)`, percent-decodes it and finds the application
- * whatever its case. Wherever the two disagree a hop dodges its bill:
- * `/owner\model` reaches fal as a submit to `owner/model` but reads as no
- * submit at all, skipping the balance gate and the hold; a `.` segment, a tab,
- * a `%` or a capital has the ledger price an endpoint fal never runs; and
- * `%72equests` fetches a result the ledger never settles. So the input schema
- * refuses every such spelling, and for what it accepts the endpoint priced is
- * the endpoint fal is asked to run. fal reads `requests` as its keyword only
- * right after the application id, so a POST with that segment anywhere else
- * still runs a job: every queue POST is billed as a submit. A submit is then
- * only as good as its
- * price: one the price list doesn't name is refused, and only pricing that
- * cannot answer falls back to the flat hold.
- *
- * fal is a stubbed `fetch`. The database answers its one read, the balance,
- * with $20, and keeps every write batch so a test can read back
- * the hold. Priced endpoints are cached for the life of the process, so every
- * test names endpoints of its own.
- */
+const d1 = await startD1();
 
-const unavailable = (): never => {
-  throw new Error("this test's database only reads the balance and batches writes");
+after(d1.close);
+
+const { db } = d1;
+
+const seedUser = async () => {
+  await db.delete(generation);
+  await db.delete(creditEntry);
+  await db.delete(user);
+  await db.insert(user).values({ email: "user@vibedgames.com", id: "user-1", name: "User" });
+  await db.insert(creditEntry).values({
+    deltaMicro: 20 * MICRO_PER_USD,
+    id: "grant:user-1",
+    kind: "admin_grant",
+    userId: "user-1",
+  });
 };
 
-const d1Result = <T>(): D1Result<T> => ({
-  meta: {
-    changed_db: false,
-    changes: 0,
-    duration: 0,
-    last_row_id: 0,
-    rows_read: 0,
-    rows_written: 0,
-    size_after: 0,
-  },
-  results: [],
-  success: true,
-});
+const heldGeneration = async () => {
+  const [held] = await db
+    .select({
+      holdMicro: generation.holdMicro,
+      unit: generation.unit,
+      unitPriceMicro: generation.unitPriceMicro,
+    })
+    .from(generation);
 
-// The balance read, the handler's only one: every caller here holds $20.
-function raw<T = unknown[]>(options: { columnNames: true }): Promise<[string[], ...T[]]>;
-function raw<T = unknown[]>(options?: { columnNames?: false }): Promise<T[]>;
-function raw(): Promise<unknown[]> {
-  return Promise.resolve([[20 * MICRO_PER_USD]]);
-}
-
-interface Write {
-  query: string;
-  params: unknown[];
-}
-
-/** Every statement the handler batched since the last `stubFal()`. */
-const writes: Write[] = [];
-const bound = new WeakMap<D1PreparedStatement, Write>();
-
-const prepare = (query: string, params: unknown[] = []): D1PreparedStatement => {
-  const statement: D1PreparedStatement = {
-    all: <T>() => Promise.resolve(d1Result<T>()),
-    bind: (...values) => prepare(query, values),
-    first: () => Promise.resolve(null),
-    raw,
-    run: <T>() => Promise.resolve(d1Result<T>()),
-  };
-  bound.set(statement, { params, query });
-  return statement;
+  return held ?? null;
 };
 
-const db = createDb({
-  batch: <T>(statements: D1PreparedStatement[]) => {
-    for (const statement of statements) {
-      const write = bound.get(statement);
-      if (write) {
-        writes.push(write);
-      }
-    }
-    return Promise.resolve(statements.map(() => d1Result<T>()));
-  },
-  dump: unavailable,
-  exec: unavailable,
-  prepare,
-  withSession: unavailable,
-});
+const ledgerWrites = async () => {
+  const generations = await db.select().from(generation);
+  const entries = await db.select().from(creditEntry);
 
-/** The generation row a hold inserted, read back by column; null if none was. */
-const heldGeneration = () => {
-  const insert = writes.find(({ query }) => query.startsWith('insert into "generation"'));
-  const groups = /\((?<columns>[^)]*)\) values \((?<values>.*)\) on conflict/u.exec(
-    insert?.query ?? "",
-  )?.groups;
-  if (!insert || !groups?.columns || !groups.values) {
-    return null;
-  }
-  const params = [...insert.params];
-  const values = groups.values.split(", ");
-  const row = new Map(
-    groups.columns
-      .split(", ")
-      .map((column, i) => [column.slice(1, -1), values[i] === "?" ? params.shift() : null]),
-  );
-  return {
-    holdMicro: row.get("hold_micro"),
-    unit: row.get("unit"),
-    unitPriceMicro: row.get("unit_price_micro"),
-  };
+  return [...generations, ...entries.filter((entry) => entry.id !== "grant:user-1")];
 };
 
 const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" });
 
 const now = new Date();
 
-const contextAs = (role: string): ORPCContext => ({
+const contextAs: (role: string) => ORPCContext = (role) => ({
   auth,
   billing: undefined,
   db,
   decision: undefined,
+  mediaJobs: undefined,
   headers: new Headers(),
-  media: { fal: "fal-test-key" },
+  media,
+  oauthScopes: null,
   productionURL: undefined,
   r2: undefined,
   session: {
@@ -152,21 +89,15 @@ const contextAs = (role: string): ORPCContext => ({
       updatedAt: now,
     },
   },
+  sendsEmail: false,
+  signing: undefined,
 });
 
-const realFetch = globalThis.fetch;
-afterEach(() => {
-  globalThis.fetch = realFetch;
-});
+type Upstream = () => UpstreamReply;
 
-type Upstream = () => Promise<Response>;
+const json = (status: number, body: JsonValue) => () => ({ json: body, status });
 
-const json =
-  (status: number, body: JsonValue): Upstream =>
-  () =>
-    Promise.resolve(Response.json(body, { status }));
-
-const unreachable: Upstream = () => Promise.reject(new TypeError("fetch failed"));
+const unreachable: Upstream = () => ({ drop: true });
 
 const priceList = (endpointId: string) =>
   json(200, {
@@ -175,46 +106,65 @@ const priceList = (endpointId: string) =>
     prices: [{ currency: "USD", endpoint_id: endpointId, unit: "image", unit_price: 0.025 }],
   })();
 
-/**
- * fal as `fetch`, recording every URL the handler asks for, with the ledger's
- * writes cleared. By default the price list names whatever endpoint it is
- * asked about at $0.025 an image and the estimate has no history; a queue call
- * answers as a submit does.
- */
-const stubFal = ({
+interface Routes {
+  estimate: Upstream;
+  price: (endpointId: string) => UpstreamReply;
+  other: (url: URL) => UpstreamReply;
+}
+
+const queued: Upstream = () => ({ json: { request_id: "request-1" } });
+let routes: Routes = { estimate: unreachable, other: queued, price: priceList };
+
+const targetOf = (url: URL) => {
+  const [, target = "", ...rest] = url.pathname.split("/");
+
+  return new URL(`/${rest.join("/")}${url.search}`, `https://${target}.upstream`);
+};
+
+const upstream = await startUpstream((request) => {
+  const url = targetOf(request.url);
+
+  if (url.hostname === "platform.upstream" && url.pathname === "/v1/models/pricing") {
+    return routes.price(url.searchParams.get("endpoint_id") ?? "");
+  }
+
+  if (url.hostname === "platform.upstream" && url.pathname === "/v1/models/pricing/estimate") {
+    return routes.estimate();
+  }
+
+  return routes.other(url);
+});
+
+after(upstream.close);
+
+const media = {
+  fal: "fal-test-key",
+  falDocsBaseUrl: `${upstream.origin}/docs`,
+  falPlatformBaseUrl: `${upstream.origin}/platform`,
+  falQueueBaseUrl: `${upstream.origin}/queue`,
+  falStorageBaseUrl: `${upstream.origin}/storage`,
+};
+
+const fetchedUrls = () => upstream.requests.map((request) => targetOf(request.url));
+
+const stubFal = async ({
   estimate = json(404, { error: { message: "Endpoint(s) not found", type: "not_found" } }),
   price = priceList,
 }: {
   estimate?: Upstream;
-  price?: (endpointId: string) => Promise<Response>;
-} = {}): URL[] => {
-  writes.length = 0;
-  const fetched: URL[] = [];
-  globalThis.fetch = (input) => {
-    const url = new URL(String(input));
-    fetched.push(url);
-    if (url.pathname === "/v1/models/pricing") {
-      return price(url.searchParams.get("endpoint_id") ?? "");
-    }
-    if (url.pathname === "/v1/models/pricing/estimate") {
-      return estimate();
-    }
-    return Promise.resolve(Response.json({ request_id: "request-1" }));
-  };
-  return fetched;
+  price?: (endpointId: string) => UpstreamReply;
+} = {}) => {
+  await seedUser();
+  upstream.requests.length = 0;
+  routes = { estimate, other: queued, price };
 };
 
-const ranOnQueue = (fetched: URL[]): boolean =>
-  fetched.some((url) => url.origin === "https://queue.fal.run");
+const ranOnQueue = () => fetchedUrls().some((url) => url.hostname === "queue.upstream");
 
-const submit = (path: string, role: string) =>
-  call(
-    generateRouter.forward,
-    { method: "POST", path, target: "queue" },
-    { context: contextAs(role) },
-  );
+const submit = async (path: string, role: string) =>
+  await forward(contextAs(role), { method: "POST", path, target: "queue" });
 
-describe("generate.forward path", () => {
+describe("forward path", () => {
   test("refuses a path the URL parser would rewrite, before anything is fetched", async () => {
     const rewritten = [
       "/owner\\model",
@@ -229,11 +179,12 @@ describe("generate.forward path", () => {
       "/fal-ai/flux dev",
       "/fal-ai/flüx/dev",
     ];
-    for (const path of rewritten) {
-      const fetched = stubFal();
+
+    await runInOrder(rewritten, async (path) => {
+      await stubFal();
       await assert.rejects(submit(path, "user"), { code: "BAD_REQUEST" }, JSON.stringify(path));
-      assert.deepEqual(fetched, [], JSON.stringify(path));
-    }
+      assert.deepEqual(fetchedUrls(), [], JSON.stringify(path));
+    });
   });
 
   test("refuses a queue path fal would decode, case-fold or read past, and only a queue path", async () => {
@@ -252,19 +203,16 @@ describe("generate.forward path", () => {
       { method: "POST", path: "/fal-ai/flux@1/dev" },
       { method: "POST", path: "/fal-ai/flux/dev+" },
     ];
-    for (const { method, path } of folded) {
-      const fetched = stubFal();
+
+    await runInOrder(folded, async ({ method, path }) => {
+      await stubFal();
       await assert.rejects(
-        call(
-          generateRouter.forward,
-          { method, path, target: "queue" },
-          { context: contextAs("user") },
-        ),
+        forward(contextAs("user"), { method, path, target: "queue" }),
         { code: "BAD_REQUEST" },
         path,
       );
-      assert.deepEqual(fetched, [], path);
-    }
+      assert.deepEqual(fetchedUrls(), [], path);
+    });
 
     const elsewhere: { path: string; target: "platform" | "storage" | "docs" }[] = [
       { path: "/v1/models/Fal%2Dai", target: "platform" },
@@ -272,19 +220,16 @@ describe("generate.forward path", () => {
       { path: "/storage/upload/Initiate%20Now", target: "storage" },
       { path: "/docs/MCP", target: "docs" },
     ];
-    for (const { path, target } of elsewhere) {
-      const fetched = stubFal();
-      await call(
-        generateRouter.forward,
-        { method: "GET", path, target },
-        { context: contextAs("user") },
-      );
+
+    await runInOrder(elsewhere, async ({ path, target }) => {
+      await stubFal();
+      await forward(contextAs("user"), { method: "GET", path, target });
       assert.deepEqual(
-        fetched.map((url) => url.pathname),
+        fetchedUrls().map((url) => url.pathname),
         [path],
         target,
       );
-    }
+    });
   });
 
   test("prices the endpoint fal is asked to run", async () => {
@@ -294,22 +239,27 @@ describe("generate.forward path", () => {
       "/fal-ai/kling-video/v2.1/master/text-to-video",
       "/fal-ai/flux/schnell/",
     ];
-    for (const path of accepted) {
-      const fetched = stubFal();
+
+    await runInOrder(accepted, async (path) => {
+      await stubFal();
       await submit(path, "user");
-      const priced = fetched.find((url) => url.pathname === "/v1/models/pricing");
-      const ran = fetched.find((url) => url.origin === "https://queue.fal.run");
+
+      const priced = fetchedUrls().find(
+        (url) => url.hostname === "platform.upstream" && url.pathname === "/v1/models/pricing",
+      );
+
+      const ran = fetchedUrls().find((url) => url.hostname === "queue.upstream");
       assert.ok(priced && ran, `${path} was not priced and sent`);
       assert.equal(
         priced.searchParams.get("endpoint_id"),
         ran.pathname.split("/").filter(Boolean).join("/"),
         path,
       );
-    }
+    });
   });
 });
 
-describe("generate.forward submit", () => {
+describe("forward submit", () => {
   test("refuses a member's submit to an endpoint no price is published for", async () => {
     const unpriced = {
       "a 400": json(400, {
@@ -318,8 +268,9 @@ describe("generate.forward submit", () => {
       "a 404": json(404, { error: { message: "Endpoint(s) not found", type: "not_found" } }),
       "an empty price list": json(200, { has_more: false, next_cursor: null, prices: [] }),
     };
-    for (const [answer, price] of Object.entries(unpriced)) {
-      const fetched = stubFal({ price });
+
+    await runInOrder(Object.entries(unpriced), async ([answer, price]) => {
+      await stubFal({ price });
       await assert.rejects(
         submit("/fal-ai/flux/dex", "user"),
         {
@@ -328,9 +279,21 @@ describe("generate.forward submit", () => {
         },
         answer,
       );
-      assert.ok(!ranOnQueue(fetched), `ran on ${answer}`);
-      assert.deepEqual(writes, [], answer);
-    }
+      assert.ok(!ranOnQueue(), `ran on ${answer}`);
+      assert.deepEqual(await ledgerWrites(), [], answer);
+    });
+  });
+
+  test("refuses a broke member's submit without pointing at a way to add credit", async () => {
+    await stubFal();
+    await db.delete(creditEntry);
+
+    await assert.rejects(submit("/fal-ai/flux/dev", "user"), {
+      code: "FORBIDDEN",
+      message:
+        "insufficient_credits: your balance is $0.00. Generation is paused until the account has credit.",
+    });
+    assert.ok(!ranOnQueue());
   });
 
   test("bills every queue POST as a submit, whatever `requests` segment it holds", async () => {
@@ -339,22 +302,28 @@ describe("generate.forward submit", () => {
       "/fal-ai/flux/requests",
       "/fal-ai/flux/requests/request-1/status",
     ];
-    for (const path of posts) {
-      const fetched = stubFal();
-      await submit(path, "user");
-      const priced = fetched.find((url) => url.pathname === "/v1/models/pricing");
-      assert.equal(priced?.searchParams.get("endpoint_id"), path.slice(1), path);
-      assert.ok(heldGeneration(), `${path} was not held`);
-    }
 
-    const fetched = stubFal({
+    await runInOrder(posts, async (path) => {
+      await stubFal();
+      await submit(path, "user");
+
+      const priced = fetchedUrls().find(
+        (url) => url.hostname === "platform.upstream" && url.pathname === "/v1/models/pricing",
+      );
+
+      assert.equal(priced?.searchParams.get("endpoint_id"), path.slice(1), path);
+      assert.ok(await heldGeneration(), `${path} was not held`);
+    });
+
+    await stubFal({
       price: json(404, { error: { message: "Endpoint(s) not found", type: "not_found" } }),
     });
+
     await assert.rejects(submit("/owner/unpriced/sub/requests", "user"), {
       code: "BAD_REQUEST",
       message: /^unknown_endpoint:/u,
     });
-    assert.ok(!ranOnQueue(fetched));
+    assert.ok(!ranOnQueue());
   });
 
   test("submits on the default hold when pricing cannot answer", async () => {
@@ -363,41 +332,47 @@ describe("generate.forward submit", () => {
       "a 503": json(503, { error: { message: "Service unavailable", type: "server_error" } }),
       "no answer": unreachable,
     };
-    for (const [answer, price] of Object.entries(down)) {
-      const fetched = stubFal({ estimate: unreachable, price });
+
+    await runInOrder(Object.entries(down), async ([answer, price]) => {
+      await stubFal({ estimate: unreachable, price });
       await submit("/fal-ai/pricing-down/model", "user");
-      assert.ok(ranOnQueue(fetched), `did not run on ${answer}`);
+      assert.ok(ranOnQueue(), `did not run on ${answer}`);
       assert.deepEqual(
-        heldGeneration(),
+        await heldGeneration(),
         { holdMicro: 100_000, unit: null, unitPriceMicro: null },
         answer,
       );
-    }
+    });
   });
 
   test("lets an admin submit to an endpoint no price is published for, on the default hold", async () => {
-    const fetched = stubFal({
+    await stubFal({
       price: json(404, { error: { message: "Endpoint(s) not found", type: "not_found" } }),
     });
+
     await submit("/fal-ai/unpriced/for-admin", "admin");
-    assert.ok(ranOnQueue(fetched));
-    assert.deepEqual(heldGeneration(), { holdMicro: 100_000, unit: null, unitPriceMicro: null });
+    assert.ok(ranOnQueue());
+    assert.deepEqual(await heldGeneration(), {
+      holdMicro: 100_000,
+      unit: null,
+      unitPriceMicro: null,
+    });
   });
 
   test("holds a priced endpoint at its estimate, else one unit, and keeps its unit price", async () => {
-    let fetched = stubFal({ estimate: json(200, { total_cost: 0.05 }) });
+    await stubFal({ estimate: json(200, { total_cost: 0.05 }) });
     await submit("/fal-ai/priced/with-history", "user");
-    assert.ok(ranOnQueue(fetched));
-    assert.deepEqual(heldGeneration(), {
+    assert.ok(ranOnQueue());
+    assert.deepEqual(await heldGeneration(), {
       holdMicro: 50_000,
       unit: "image",
       unitPriceMicro: 25_000,
     });
 
-    fetched = stubFal();
+    await stubFal();
     await submit("/fal-ai/priced/first-run", "user");
-    assert.ok(ranOnQueue(fetched));
-    assert.deepEqual(heldGeneration(), {
+    assert.ok(ranOnQueue());
+    assert.deepEqual(await heldGeneration(), {
       holdMicro: 25_000,
       unit: "image",
       unitPriceMicro: 25_000,
@@ -405,23 +380,22 @@ describe("generate.forward submit", () => {
   });
 });
 
-// CLAUDE.md: what the caller reads never names the media provider. Its
-// endpoint ids pass through verbatim, so a match followed by `-` is an id.
-describe("generate.forward errors", () => {
+describe("forward errors", () => {
   const BRAND = /\bfal\b(?!-)/iu;
 
   test("names no provider when an upstream call fails", async () => {
-    stubFal();
-    globalThis.fetch = () => Promise.resolve(Response.json({ detail: "boom" }, { status: 500 }));
+    await stubFal();
+    routes = { ...routes, other: json(500, { detail: "boom" }) };
     await assert.rejects(
-      call(
-        generateRouter.forward,
-        { method: "GET", path: "/fal-ai/flux/requests/request-1/status", target: "queue" },
-        { context: contextAs("user") },
-      ),
+      forward(contextAs("user"), {
+        method: "GET",
+        path: "/fal-ai/flux/requests/request-1/status",
+        target: "queue",
+      }),
       (error: Error) => {
         assert.match(error.message, /failed \(500\)/u);
         assert.doesNotMatch(error.message, BRAND);
+
         return true;
       },
     );
@@ -429,15 +403,280 @@ describe("generate.forward errors", () => {
 
   test("names no provider when media is not configured", async () => {
     await assert.rejects(
-      call(
-        generateRouter.forward,
+      forward(
+        { ...contextAs("user"), media: undefined },
         { method: "GET", path: "/v1/models", target: "platform" },
-        { context: { ...contextAs("user"), media: undefined } },
       ),
       (error: Error) => {
         assert.doesNotMatch(error.message, BRAND);
+
         return true;
       },
     );
+  });
+});
+
+describe("generate.upload", () => {
+  const signing = { baseUrl: "https://vibedgames.com", secret: "test-secret" };
+
+  test("opens a storage slot and hands back our signed URL for it", async () => {
+    await stubFal();
+    routes = {
+      ...routes,
+      other: json(200, {
+        file_url: "https://media.example/file.png",
+        upload_url: "https://storage.example/slot?token=1",
+      }),
+    };
+
+    const slot = await call(
+      generateRouter.upload,
+      { contentType: "image/png", fileName: "ref.png" },
+      { context: { ...contextAs("user"), signing } },
+    );
+
+    assert.strictEqual(slot.fileUrl, "https://media.example/file.png");
+    assert.deepStrictEqual(slot.headers, { "content-type": "image/png" });
+    const upload = new URL(slot.uploadUrl);
+    assert.strictEqual(upload.origin + upload.pathname, "https://vibedgames.com/api/upload");
+    assert.strictEqual(upload.searchParams.get("to"), "https://storage.example/slot?token=1");
+    const [asked] = upstream.requests;
+    assert.strictEqual(asked && targetOf(asked.url).pathname, "/storage/upload/initiate");
+    assert.deepStrictEqual(JSON.parse(asked?.body ?? "null"), {
+      content_type: "image/png",
+      file_name: "ref.png",
+    });
+  });
+
+  test("refuses a slot that is not HTTPS", async () => {
+    await stubFal();
+    routes = {
+      ...routes,
+      other: json(200, {
+        file_url: "http://media.example/file.png",
+        upload_url: "https://storage.example/slot",
+      }),
+    };
+    await assert.rejects(
+      call(
+        generateRouter.upload,
+        { contentType: "image/png", fileName: "ref.png" },
+        { context: { ...contextAs("user"), signing } },
+      ),
+      { code: "BAD_GATEWAY" },
+    );
+  });
+});
+
+const queueHops = () =>
+  fetchedUrls()
+    .filter((url) => url.hostname === "queue.upstream")
+    .map((url) => `${url.pathname}${url.search}`);
+
+const onQueue = (replies: Record<string, JsonValue>) => (url: URL) => {
+  const body = replies[`${url.pathname}${url.search}`];
+
+  return body === undefined ? { json: { error: "unexpected hop" }, status: 404 } : { json: body };
+};
+
+describe("generate.run", () => {
+  test("submits the full endpoint and fetches the output from its app once completed", async () => {
+    await stubFal();
+    routes = {
+      ...routes,
+      other: onQueue({
+        "/fal-ai/flux/dev": { request_id: "request-1", status: "COMPLETED" },
+        "/fal-ai/flux/requests/request-1": { images: [{ url: "https://media.example/a.png" }] },
+      }),
+    };
+
+    const run = await call(
+      generateRouter.run,
+      { endpoint_id: "fal-ai/flux/dev", input: { prompt: "a cat" }, wait_seconds: 0 },
+      { context: contextAs("user") },
+    );
+
+    assert.deepStrictEqual(run, {
+      endpoint_id: "fal-ai/flux/dev",
+      request_id: "request-1",
+      result: { images: [{ url: "https://media.example/a.png" }] },
+      status: "COMPLETED",
+    });
+    assert.deepStrictEqual(queueHops(), ["/fal-ai/flux/dev", "/fal-ai/flux/requests/request-1"]);
+    assert.ok(await heldGeneration(), "the submit was not held against the ledger");
+  });
+
+  test("returns the request id without polling when it may not wait", async () => {
+    await stubFal();
+    routes = {
+      ...routes,
+      other: onQueue({ "/fal-ai/flux/dev": { request_id: "request-1", status: "IN_QUEUE" } }),
+    };
+
+    const run = await call(
+      generateRouter.run,
+      { endpoint_id: "fal-ai/flux/dev", input: {}, wait_seconds: 0 },
+      { context: contextAs("user") },
+    );
+
+    assert.deepStrictEqual(run, {
+      endpoint_id: "fal-ai/flux/dev",
+      request_id: "request-1",
+      result: null,
+      status: "IN_QUEUE",
+    });
+    assert.deepStrictEqual(queueHops(), ["/fal-ai/flux/dev"]);
+  });
+
+  test("holds an endpoint id to the queue path rules", async () => {
+    await stubFal();
+    await assert.rejects(
+      call(
+        generateRouter.run,
+        { endpoint_id: "FAL-AI/FLUX/DEV", input: {}, wait_seconds: 0 },
+        { context: contextAs("user") },
+      ),
+      { code: "BAD_REQUEST" },
+    );
+    assert.equal(ranOnQueue(), false);
+  });
+});
+
+describe("generate.status", () => {
+  test("reaches a job's status, with logs, and its output on the endpoint's app", async () => {
+    await stubFal();
+    routes = {
+      ...routes,
+      other: onQueue({
+        "/fal-ai/flux/requests/request-1": { images: [] },
+        "/fal-ai/flux/requests/request-1/status?logs=1": { logs: [], status: "IN_PROGRESS" },
+      }),
+    };
+
+    const context = { context: contextAs("user") };
+    const job = { endpoint_id: "fal-ai/flux/dev", request_id: "request-1" };
+
+    assert.deepStrictEqual(
+      await call(generateRouter.status, { ...job, action: "status", logs: true }, context),
+      { logs: [], status: "IN_PROGRESS" },
+    );
+    assert.deepStrictEqual(
+      await call(generateRouter.status, { ...job, action: "result", logs: false }, context),
+      { images: [] },
+    );
+  });
+});
+
+describe("generate.status cancel", () => {
+  test("still polls the job, which refunds its hold, when the cancel itself is refused", async () => {
+    await stubFal();
+    routes = {
+      ...routes,
+      other: onQueue({ "/fal-ai/flux/requests/request-1/status": { status: "FAILED" } }),
+    };
+
+    await assert.rejects(
+      call(
+        generateRouter.status,
+        { action: "cancel", endpoint_id: "fal-ai/flux/dev", request_id: "request-1" },
+        { context: contextAs("user") },
+      ),
+    );
+    assert.deepStrictEqual(queueHops(), [
+      "/fal-ai/flux/requests/request-1/cancel",
+      "/fal-ai/flux/requests/request-1/status",
+    ]);
+  });
+});
+
+describe("generate catalog", () => {
+  test("spells a model search as the platform's query", async () => {
+    await stubFal();
+    routes = { ...routes, other: json(200, { models: [] }) };
+
+    await call(
+      generateRouter.models,
+      {
+        category: "text-to-image",
+        endpoint_id: ["fal-ai/flux/dev"],
+        expand: ["openapi-3.0"],
+        limit: 5,
+        query: "pixel art",
+        status: "all",
+      },
+      { context: contextAs("user") },
+    );
+
+    const [asked] = fetchedUrls();
+    assert.strictEqual(asked?.pathname, "/v1/models");
+    assert.deepStrictEqual(
+      [...(asked?.searchParams ?? [])],
+      [
+        ["limit", "5"],
+        ["q", "pixel art"],
+        ["category", "text-to-image"],
+        ["endpoint_id", "fal-ai/flux/dev"],
+        ["expand", "openapi-3.0"],
+      ],
+    );
+  });
+
+  test("asks for one model's OpenAPI document as its schema", async () => {
+    await stubFal();
+    routes = { ...routes, other: json(200, { models: [] }) };
+
+    await call(
+      generateRouter.schema,
+      { endpoint_id: "fal-ai/flux/dev", format: "openapi" },
+      { context: contextAs("user") },
+    );
+
+    const [asked] = fetchedUrls();
+    assert.strictEqual(
+      `${asked?.pathname}${asked?.search}`,
+      "/v1/models?endpoint_id=fal-ai%2Fflux%2Fdev&limit=1&expand=openapi-3.0",
+    );
+  });
+});
+
+describe("generate assets", () => {
+  test("edits on the image model's edit endpoint, with the typed fields over the options", async () => {
+    await stubFal();
+    routes = { ...routes, other: json(200, { request_id: "request-1", status: "IN_QUEUE" }) };
+
+    await call(
+      generateRouter.image,
+      {
+        image_urls: ["https://media.example/a.png"],
+        options: { prompt: "ignored", seed: 7 },
+        prompt: "make it night",
+        wait_seconds: 0,
+      },
+      { context: contextAs("user") },
+    );
+
+    const submitted = upstream.requests.find(
+      (request) => targetOf(request.url).hostname === "queue.upstream",
+    );
+
+    assert.equal(submitted && targetOf(submitted.url).pathname, "/openai/gpt-image-2.5/flare/edit");
+    assert.deepStrictEqual(JSON.parse(submitted?.body ?? "null"), {
+      image_urls: ["https://media.example/a.png"],
+      prompt: "make it night",
+      seed: 7,
+    });
+  });
+
+  test("refuses a video's last frame without its first, before anything is fetched", async () => {
+    await stubFal();
+    await assert.rejects(
+      call(
+        generateRouter.video,
+        { end_image_url: "https://media.example/z.png", prompt: "a run", wait_seconds: 0 },
+        { context: contextAs("user") },
+      ),
+      { code: "BAD_REQUEST" },
+    );
+    assert.deepEqual(fetchedUrls(), []);
   });
 });
