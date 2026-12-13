@@ -9,7 +9,7 @@ All six playable cars share the same procedural models across the garage, local 
 | Waymo    | ![White SUV](waymo-after.jpg)                          | ![Roof sensor and angled lamps](waymo-rear.jpg) |            7,744 |
 | Cruise   | ![White and orange shuttle](cruise-after.jpg)          | ![Vertical lamps](cruise-rear.jpg)              |            6,836 |
 | Zoox     | ![Charcoal shuttle with teal trim](zoox-after.jpg)     | ![Teal corner lights](zoox-rear.jpg)            |            6,752 |
-| Lyft     | ![White sedan with pink trim](lyft-after.jpg)          | ![Oval lamps](lyft-rear.jpg)                    |            7,448 |
+| Lyft     | ![White sedan with pink trim](lyft-after.jpg)          | ![Oval lamps](lyft-rear.jpg)                    |            7,916 |
 | Uber     | ![Black sedan](uber-after.jpg)                         | ![Double strip lamps](uber-rear.jpg)            |            7,224 |
 | Cybercab | ![Gold coupe with panoramic glass](cybercab-after.jpg) | ![Single light bar](cybercab-rear.jpg)          |            4,450 |
 
@@ -17,9 +17,17 @@ Counts include the stand and contact shadow. The 540 × 346 captures use the gar
 
 ## Compact proportions
 
-The left column shows the first small-wheel pass. The right column shows the taller cabins, rounded hoods, painted arches and window trim on Waymo, Lyft and Uber. The tires stay the same size in both columns. Cruise and Zoox retain their shuttle profiles, and Cybercab retains its low roof. The garage views include the final door seams and seat adjustments. The driving captures predate those two details.
+The left column shows the first small-wheel pass. The right column shows the taller cabins, rounded hoods, painted arches and window trim on Waymo, Lyft and Uber. The tires stay the same size in both columns. Cruise and Zoox retain their shuttle profiles, and Cybercab retains its low roof. The garage views include the final door seams and seat adjustments. The earlier Waymo driving captures predate those two details.
 
 ![Three pairs of garage views before and after the trim and profile changes](compact-comparison.jpg)
+
+## Lyft roof rack
+
+Two strapped cases sit on Lyft’s roof. The rack and luggage add 468 triangles to the existing trim mesh without adding a draw call. The other five cars keep their rooflines. These chase camera captures use a 960 × 540 viewport.
+
+| Downtown                                     | Golden Gate Park                     |
+| -------------------------------------------- | ------------------------------------ |
+| ![Lyft approaching the plaza](lyft-city.jpg) | ![Lyft in the meadow](lyft-park.jpg) |
 
 ## Street fleet
 

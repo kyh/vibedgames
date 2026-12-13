@@ -220,6 +220,45 @@ const sensorDeck = (trim: Parts, lit: Parts, roof: number) => {
   }
 };
 
+const luggageRack = (trim: Parts, roof: number) => {
+  const leather = 0x78_3d_28;
+  const strap = 0xff_e6_b3;
+  const z = -0.085;
+  const base = roof + 0.125;
+  trim.box(0xd5_76_36, 0, base + 0.092, z, 0.856, 0.184, 0.583, 0.049);
+  trim.box(0xed_8c_98, 0.036, base + 0.268, z, 0.684, 0.17, 0.496, 0.049);
+
+  for (const side of [-1, 1]) {
+    const x = 0.214 * side;
+    trim.box(silver, 0, base - 0.019, z + side * 0.204, 1.008, 0.038, 0.045);
+    trim.box(0xb2_96_78, side * 0.457, base + 0.012, z, 0.041, 0.058, 0.69);
+    trim.box(strap, x, base + 0.356, z, 0.043, 0.014, 0.502);
+    trim.box(leather, 0, base + 0.094, z + side * 0.294, 0.784, 0.021, 0.014);
+
+    for (const end of [-1, 1]) {
+      trim.box(graphite, side * 0.411, roof + 0.062, z + end * 0.204, 0.068, 0.078, 0.068);
+      trim.add(
+        new THREE.BoxGeometry(0.042, 0.365, 0.013).rotateX(-end * 0.196),
+        strap,
+        x,
+        base + 0.175,
+        z + end * 0.281,
+      );
+      trim.box(gold, x, base + 0.103, z + end * 0.302, 0.067, 0.048, 0.023);
+    }
+  }
+
+  trim.box(leather, 0.036, base + 0.26, z - 0.257, 0.162, 0.035, 0.035);
+};
+
+const roofEquipment = (trim: Parts, lit: Parts, id: string, roof: number) => {
+  if (id === "waymo") {
+    sensorDeck(trim, lit, roof);
+  } else if (id === "lyft") {
+    luggageRack(trim, roof);
+  }
+};
+
 const styles = {
   waymo: [0xf5_f8_ff, 0x18_b2_c6, 1.4, -1.1, 0.77, -0.875, 0.44, 0.79],
   cruise: [0xfc_f9_f4, 0xff_52_23, 1.53, -1.26, 1.26, -1.11, 1.11, 0.87],
@@ -615,9 +654,7 @@ const buildTemplate = (id: string) => {
     }
   }
 
-  if (id === "waymo") {
-    sensorDeck(trim, lit, roof);
-  }
+  roofEquipment(trim, lit, id, roof);
 
   const brightwork = new THREE.Mesh(trim.geometry(), trimMat);
   brightwork.castShadow = true;
