@@ -6,14 +6,20 @@ All six playable cars share the same procedural models across the garage, local 
 
 | Car      | Front                                                  | Rear                                            | Garage triangles |
 | -------- | ------------------------------------------------------ | ----------------------------------------------- | ---------------: |
-| Waymo    | ![White SUV](waymo-after.jpg)                          | ![Roof sensor and angled lamps](waymo-rear.jpg) |            7,092 |
-| Cruise   | ![White and orange shuttle](cruise-after.jpg)          | ![Vertical lamps](cruise-rear.jpg)              |            6,668 |
-| Zoox     | ![Charcoal shuttle with teal trim](zoox-after.jpg)     | ![Teal corner lights](zoox-rear.jpg)            |            6,584 |
-| Lyft     | ![White sedan with pink trim](lyft-after.jpg)          | ![Oval lamps](lyft-rear.jpg)                    |            6,348 |
-| Uber     | ![Black sedan](uber-after.jpg)                         | ![Double strip lamps](uber-rear.jpg)            |            6,128 |
-| Cybercab | ![Gold coupe with panoramic glass](cybercab-after.jpg) | ![Single light bar](cybercab-rear.jpg)          |            4,378 |
+| Waymo    | ![White SUV](waymo-after.jpg)                          | ![Roof sensor and angled lamps](waymo-rear.jpg) |            7,744 |
+| Cruise   | ![White and orange shuttle](cruise-after.jpg)          | ![Vertical lamps](cruise-rear.jpg)              |            6,836 |
+| Zoox     | ![Charcoal shuttle with teal trim](zoox-after.jpg)     | ![Teal corner lights](zoox-rear.jpg)            |            6,752 |
+| Lyft     | ![White sedan with pink trim](lyft-after.jpg)          | ![Oval lamps](lyft-rear.jpg)                    |            7,448 |
+| Uber     | ![Black sedan](uber-after.jpg)                         | ![Double strip lamps](uber-rear.jpg)            |            7,224 |
+| Cybercab | ![Gold coupe with panoramic glass](cybercab-after.jpg) | ![Single light bar](cybercab-rear.jpg)          |            4,450 |
 
 Counts include the stand and contact shadow. The 540 × 346 captures use the garage renderer with a blue backdrop. Compare the earlier [Waymo](waymo-before.jpg), [Lyft](lyft-before.jpg) and [Uber](uber-before.jpg) designs.
+
+## Compact proportions
+
+The left column shows the first small-wheel pass. The right column shows the taller cabins, rounded hoods, painted arches and window trim on Waymo, Lyft and Uber. The tires stay the same size in both columns. Cruise and Zoox retain their shuttle profiles, and Cybercab retains its low roof. The garage views include the final door seams and seat adjustments. The driving captures predate those two details.
+
+![Three pairs of garage views before and after the trim and profile changes](compact-comparison.jpg)
 
 ## Street fleet
 
