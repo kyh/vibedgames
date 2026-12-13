@@ -10,9 +10,9 @@ export const ZOOM = 3.25;
 export const zoomForWidth = (width: number): number =>
   Math.max(2, Math.min(ZOOM, Math.round((width / (TILE * 9)) * 4) / 4));
 
-// World size in tiles (the world map, public/assets/map.json).
-export const MAP_W = 86;
-export const MAP_H = 48;
+// World size in tiles (after extending the original island).
+export const MAP_W = 148;
+export const MAP_H = 90;
 
 // Player
 // px/sec (world units, pre-zoom)
@@ -84,13 +84,13 @@ export const DEPTH = {
 // starting farm.
 // Versioned with the wire format: a tab still running an older bundle during a
 // deploy joins its own room instead of half-reading this one's keys.
-export const MP_ROOM = "farm-default-v3";
+export const MP_ROOM = "farm-default-v5";
 export const MP_MAX_PLAYERS = 4;
 /** Farmers farther apart than this (world px, feet to feet) stop receiving
  *  each other's player state — the bulk of the room's traffic — and hide each
  *  other. Past the corner of a 1920×1080 view (591×332 world px at zoom 3.25)
  *  even when the camera rests against the world's edge, so nobody pops in
- *  on screen. The world is 1376×768. */
+ *  on screen. */
 export const MP_INTEREST_RADIUS = 720;
 /** A farmer's feet never leave the world (movement clamps inside it), so the
  *  server drops any player-state patch that puts them outside — a hacked

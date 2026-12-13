@@ -1,7 +1,10 @@
 import type Phaser from "phaser";
 import { Tilemaps } from "phaser";
+import { spriteFoot } from "../world/sprite-foot";
 import { TILE, DEPTH } from "../config";
 import {
+  DECO_CLIMB,
+  STRUCTURE_SPACERS,
   tileIndex,
   tileFlipX,
   tileFlipY,
@@ -62,7 +65,8 @@ const markOccupied = (
   const occupied = new Uint8Array(w * h);
   for (const l of layers) {
     for (let i = 0; i < w * h; i += 1) {
-      if ((l.grid[i] ?? -1) >= 0 && keep(i % w, Math.trunc(i / w))) {
+      const v = l.grid[i] ?? -1;
+      if (v >= 0 && !STRUCTURE_SPACERS.has(tileIndex(v)) && keep(i % w, Math.trunc(i / w))) {
         occupied[i] = 1;
       }
     }
@@ -70,7 +74,8 @@ const markOccupied = (
   return occupied;
 };
 
-// Flood-fill (8-neighbour) connected components over the occupancy grid.
+// Only edge-adjacent tiles share a base. Diagonal contacts between buildings
+// must not pull a roof in front of an actor standing south of its doorstep.
 const labelComponents = (w: number, h: number, occupied: Uint8Array): Components => {
   const compId = new Int32Array(w * h).fill(-1);
   const bottoms: number[] = [];
@@ -94,7 +99,7 @@ const labelComponents = (w: number, h: number, occupied: Uint8Array): Components
         bottom = Math.max(bottom, cy);
         for (let dy = -1; dy <= 1; dy += 1) {
           for (let dx = -1; dx <= 1; dx += 1) {
-            if (dx === 0 && dy === 0) {
+            if (Math.abs(dx) + Math.abs(dy) !== 1) {
               continue;
             }
             const nx = cx + dx;
@@ -266,10 +271,12 @@ const mountedDepth = (
   structures: Components,
   s: WorldMapSprite,
   def: DecoDef,
-  bottomY: number,
 ): number => {
-  const ax = Math.floor((s.x - def.ox + def.fw / 2) / TILE);
-  const ay = Math.floor((bottomY - 1) / TILE);
+  const { x, y: bottomY } = spriteFoot(s, def);
+  // The blades attach at the hub, even when they extend below the tower.
+  const hub = s.sprite.startsWith("spr_deco_windmill");
+  const ax = Math.floor(x / TILE);
+  const ay = Math.floor((hub ? s.y : bottomY - 1) / TILE);
   if (ax < 0 || ax >= map.w || ay < 0 || ay >= map.h) {
     return DEPTH.entityBase + bottomY;
   }
@@ -310,16 +317,13 @@ const placeSprites = (
     if (isPureShadow) {
       spr.setAlpha(0.3);
     }
-    const bottomY = s.y - def.oy + def.fh;
     const isOverlay = s.sprite.startsWith("chimneysmoke") || s.sprite.startsWith("spr_deco_glint");
     if (isOverlay) {
       spr.setDepth(D.overlayFx);
-    } else if (s.layer === "Assets_2") {
+    } else if (s.layer === "Assets_2" || isPureShadow) {
       spr.setDepth(D.groundProps);
     } else {
-      spr.setDepth(
-        isPureShadow ? DEPTH.entityBase + bottomY : mountedDepth(map, structures, s, def, bottomY),
-      );
+      spr.setDepth(mountedDepth(map, structures, s, def));
     }
     if (def.frames > 1 && scene.anims.exists(key)) {
       spr.play(key);
@@ -327,6 +331,36 @@ const placeSprites = (
     }
   }
   return skipped;
+};
+
+const drawStructures = (map: WorldMap, imageTile: ImageTile): Components => {
+  // Only building tiles define a footprint. A line of wall, foliage or
+  // furniture between two houses should never merge their sort depths.
+  const buildings = map.tileLayers.filter((l) => l.name === "building");
+  const structures = renderComponents(map, buildings, (x, y) => !inField(x, y), imageTile);
+  for (const name of ["walls", "decoration_02", "decoration_03"]) {
+    const layer = layerByName(map, name);
+    if (!layer) {
+      continue;
+    }
+    for (const [i, v] of layer.grid.entries()) {
+      if (v < 0 || STRUCTURE_SPACERS.has(tileIndex(v))) {
+        continue;
+      }
+      const x = i % map.w;
+      const y = Math.floor(i / map.w);
+      if (inField(x, y)) {
+        continue;
+      }
+      const id = structures.compId[i] ?? -1;
+      const base = structures.bottoms[id] ?? y;
+      // Where a ladder or footbridge is the walking surface it belongs
+      // beneath the player's feet, even on the upper decoration layer.
+      const deck = id < 0 && DECO_CLIMB.has(tileIndex(v));
+      imageTile(v, x, y, deck ? D.groundProps : DEPTH.entityBase + (base + 1) * TILE);
+    }
+  }
+  return structures;
 };
 
 export const buildWorldMap = (
@@ -403,14 +437,7 @@ export const buildWorldMap = (
     renderSolidDeco(map, deco1, imageTile);
   }
 
-  // ---- structures: connected components across the tall layers ----
-  // building/walls/decoration_02/decoration_03 fuse into one component per
-  // structure; forest canopies cluster separately. Components y-sort by their
-  // bottom row so the player walks behind and in front correctly.
-  const structureLayers = ["building", "walls", "decoration_02", "decoration_03"]
-    .map((n) => layerByName(map, n))
-    .filter((l): l is WorldMapTileLayer => l !== null);
-  const structures = renderComponents(map, structureLayers, (x, y) => !inField(x, y), imageTile);
+  const structures = drawStructures(map, imageTile);
   const forest = layerByName(map, "forest");
   if (forest) {
     renderComponents(map, [forest], () => true, imageTile);
@@ -424,6 +451,7 @@ export const buildWorldMap = (
   if (cloudShadow) {
     const l = makeLayer(cloudShadow, D.cloudShadow);
     if (l) {
+      l.setAlpha(0.5);
       cloudTargets.push(l);
     }
   }
@@ -431,6 +459,8 @@ export const buildWorldMap = (
   if (clouds) {
     const l = makeLayer(clouds, D.clouds);
     if (l) {
+      // Allow the player and shorelines to remain visible under drifting clouds.
+      l.setAlpha(0.5);
       cloudTargets.push(l);
     }
   }

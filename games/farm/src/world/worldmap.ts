@@ -1,6 +1,9 @@
 // Typed access to the world map (public/assets/map.json) plus the gameplay
 // classification of its tile indices: which cells walk, till, fish, and collide.
 
+import { expandMap } from "./valley";
+import { TILE } from "../config";
+import { spriteFoot } from "./sprite-foot";
 import { isJsonNumber, isJsonObject, isJsonString } from "../json";
 import type { JsonValue } from "../json";
 
@@ -69,7 +72,12 @@ const parseTileLayers = (raw: JsonValue | undefined, w: number, h: number): Worl
     if (!isJsonString(name) || !isNumberArray(grid)) {
       throw new Error("map.json: bad layer");
     }
-    out.push({ grid, h, name, w });
+    const width = isJsonNumber(l["w"]) ? l["w"] : w;
+    const height = isJsonNumber(l["h"]) ? l["h"] : h;
+    if (grid.length !== width * height) {
+      throw new Error("map.json: wrong layer size");
+    }
+    out.push({ grid, h: height, name, w: width });
   }
   return out;
 };
@@ -137,7 +145,7 @@ export const parseWorldMap = (v: JsonValue): WorldMap => {
   const sprites = parseSprites(o["sprites"]);
   const deco = parseDeco(o["deco"]);
   const animations = Array.isArray(o["animations"]) ? o["animations"].filter(isNumberArray) : [];
-  return {
+  return expandMap({
     animationFps: isJsonNumber(animationFps) ? animationFps : 5,
     animations,
     deco,
@@ -145,7 +153,7 @@ export const parseWorldMap = (v: JsonValue): WorldMap => {
     sprites,
     tileLayers,
     w,
-  };
+  });
 };
 
 export const layerByName = (map: WorldMap, name: string): WorldMapTileLayer | null =>
@@ -163,12 +171,9 @@ const LAND_GRASS = new Set([
   // Classifying rims as water walled every bank off invisibly.
   471, 472, 473, 474, 475, 477, 534, 536, 537, 538, 539, 540,
 ]);
-// Sand, including the animated foam waterline (147-152 sea foam, 339-344
-// sand-foam edges): the beach ring is wet sand you can walk, so shorelines
-// and the mine-cave spit connect; open water beyond still blocks.
-const LAND_SAND = new Set([
-  69, 71, 72, 73, 147, 148, 149, 150, 151, 152, 339, 340, 341, 342, 343, 344,
-]);
+// Sand and wet corners. The straight shoreline (340/343) and cliff foam
+// (147–152) have open water at the tile center in both animation frames.
+const LAND_SAND = new Set([69, 71, 72, 73, 339, 341, 342, 344]);
 // the dark excavated mining yard (bottom-left) — walkable, not tillable
 const LAND_DIRT = new Set([
   1803, 1804, 1867, 1868, 1929, 1930, 1931, 1932, 1994, 1995, 2058, 2059, 2060, 2061,
@@ -178,35 +183,34 @@ const LAND_DIRT = new Set([
 // river/pond family — fills, grass edges, corners, sparkles. 264 is the
 // fully-transparent spacer over open sea.
 const LAND_WATER = new Set([
-  211, 212, 213, 214, 215, 403, 404, 405, 406, 407, 408, 414, 415, 416, 417, 264, 470, 478, 479,
-  480, 481, 542, 543, 544, 545, 859,
+  147, 148, 149, 150, 151, 152, 211, 212, 213, 214, 215, 216, 340, 343, 403, 404, 405, 406, 407,
+  408, 414, 415, 416, 417, 264, 470, 478, 479, 480, 481, 542, 543, 544, 545, 859,
 ]);
 // Cliff faces and bridge posts painted on the land layer — known solids.
 const LAND_SOLID = new Set([101, 165, 202, 203, 266, 267, 268, 394, 396, 418]);
 
 // Structural posts that hold bridges up — never walkable.
 const PATH_SOLID = new Set([101, 165, 359, 361]);
-// Translucent dressing on the paths layer that is NOT a walkway: grass tufts
-// hanging over cliff faces, dust/speckle transitions, rail shadows. These
-// inherit the land class. Every other paths tile is walkway art (dirt path,
-// bridges, stairs, ramps, decks) and overrides the land class — that's what
-// the layer is for, so bridges over the river walk.
-const PATH_OVERLAY = new Set([
-  // grass tufts over cliff faces
-  205, 206, 207, 397, 398, 399, 400,
-  // dust / speckle / shadow transition fringes
-  135, 137, 138, 140, 294, 336, 422, 452, 454, 455, 456, 463, 465, 467, 483, 484, 485, 486, 487,
-  489, 515, 516, 517, 518, 519, 526, 527, 528, 529, 530, 546, 548, 549, 550, 551, 552,
+// Only actual planks, ramps, ladders, cave mouths and road surfaces may
+// replace terrain. Unfamiliar tiles and transparent trim (including the
+// bridge edges 744 and 872) inherit the ground.
+const PATH_WALK = new Set([
+  136, 139, 142, 334, 358, 360, 424, 449, 450, 451, 453, 457, 458, 459, 460, 461, 462, 464, 468,
+  469, 482, 490, 491, 513, 521, 522, 524, 532, 533, 554, 555, 650, 808, 810,
 ]);
+
+// Empty atlas padding appears in the source building and wall rectangles.
+export const STRUCTURE_SPACERS = new Set([648, 769, 840, 917]);
 
 // Walkable overrides painted on the decoration layers: ladders against cliff
 // faces / over the stone wall (174, 810) and the plank footbridge over the
 // south-beach inlet (358, 360). They force the cell walkable.
-const DECO_CLIMB = new Set([174, 810, 358, 360]);
+export const DECO_CLIMB = new Set([174, 810, 358, 360]);
 
 // Free-standing solid props on the decoration layers (fences, rocks, graves,
 // furniture). Everything else there is walk-over dressing.
 const DECO_SOLID = new Set([
+  101, 165, 293, 357, 359, 361,
   // wooden + stone fences, hedges (NOT 170 — that's the open gate piece, and
   // NOT 174 — that's the wall ladder)
   38, 39, 113, 114, 166, 167, 173, 175, 108, 109, 110, 111, 177, 178,
@@ -282,10 +286,7 @@ export const classifyPathIndex = (i: number): PathClass => {
   if (PATH_SOLID.has(i)) {
     return "solid";
   }
-  if (PATH_OVERLAY.has(i)) {
-    return "overlay";
-  }
-  return "walk";
+  return PATH_WALK.has(i) ? "walk" : "overlay";
 };
 
 type Layer = WorldMapTileLayer | null;
@@ -320,6 +321,45 @@ const decoKindAt = (deco: readonly Layer[], i: number, inFieldCell: boolean, bas
   return kind;
 };
 
+// Trees are removable world objects. Permanent furnishings instead occupy
+// their painted base, leaving overhangs, shadows and effects passable.
+const SOLID_SPRITES = new Set([
+  "spr_deco_anvil",
+  "spr_deco_barrel_closed",
+  "spr_deco_barrel_open",
+  "spr_deco_barrel_swords",
+  "spr_deco_barrel_water",
+  "spr_deco_campfire",
+  "spr_deco_chair_01",
+  "spr_deco_chest_01_open",
+  "spr_deco_chest_02_closed",
+  "spr_deco_cook_chinmney",
+  "spr_deco_coracle_land",
+  "spr_deco_crate_01",
+  "spr_deco_crate_02",
+  "spr_deco_firepit",
+  "spr_deco_minecart",
+  "spr_deco_sidetable_01",
+  "spr_deco_trough",
+  "spr_deco_well",
+  "spr_deco_well_covered",
+]);
+
+const blockFurniture = (map: WorldMap, kind: Uint8Array): void => {
+  for (const sprite of map.sprites) {
+    const def = map.deco[sprite.sprite];
+    if (!def || !SOLID_SPRITES.has(sprite.sprite)) {
+      continue;
+    }
+    const foot = spriteFoot(sprite, def);
+    const x = Math.floor(foot.x / TILE);
+    const y = Math.floor((foot.y - 1) / TILE);
+    if (x >= 0 && x < map.w && y >= 0 && y < map.h && !inField(x, y)) {
+      kind[y * map.w + x] = CELL.solid;
+    }
+  }
+};
+
 // Collapse the painted layers into one gameplay cell kind per tile.
 export const buildSemantics = (map: WorldMap): Semantics => {
   const { w, h } = map;
@@ -346,25 +386,24 @@ export const buildSemantics = (map: WorldMap): Semantics => {
     }
     // field plots till like grass
     const inFieldCell = inField(i % w, Math.trunc(i / w));
-    if (inFieldCell && cell !== CELL.solid) {
+    if (inFieldCell && (cell === CELL.grass || cell === CELL.dirt)) {
       cell = CELL.grass;
     }
-    // Solid structures override everything EXCEPT a walkway: where GM paints
-    // road tiles through a structure (the village archway) the road passes
-    // underneath — the structure y-sorts over the player. The forest layer is
-    // treetop canopy, not collision: the player walks beneath it (it renders
-    // above); trunks block via the placed tree objects instead.
-    const structure = (building?.grid[i] ?? -1) >= 0 || (walls?.grid[i] ?? -1) >= 0;
-    if (structure && pc !== "walk") {
-      cell = CELL.solid;
-    }
-    kind[i] = decoKindAt(deco, i, inFieldCell, cell);
+    // Roads continue beneath roofs in the painted map. Even a ladder drawn
+    // against a house must not open the house itself.
+    const buildingTile = building?.grid[i] ?? -1;
+    const wallTile = walls?.grid[i] ?? -1;
+    const structure =
+      (buildingTile >= 0 && !STRUCTURE_SPACERS.has(tileIndex(buildingTile))) ||
+      (wallTile >= 0 && !STRUCTURE_SPACERS.has(tileIndex(wallTile)));
+    kind[i] = structure ? CELL.solid : decoKindAt(deco, i, inFieldCell, cell);
   }
   if (unknownLand.size > 0) {
     console.warn(`worldmap: ${unknownLand.size} unclassified land tile indices treated as solid:`, [
       ...unknownLand,
     ]);
   }
+  blockFurniture(map, kind);
   return { kind };
 };
 

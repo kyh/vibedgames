@@ -1,5 +1,8 @@
+import { addQuarryRocks } from "./quarry";
 import { TILE } from "../config";
-import { World } from "./world";
+import { spriteFoot } from "./sprite-foot";
+import { flood } from "../systems/pathfind";
+import { World, tileIdx } from "./world";
 import type { WorldObject } from "./world";
 import { CELL } from "./worldmap";
 import type { WorldMap, WorldMapSprite } from "./worldmap";
@@ -27,7 +30,8 @@ export interface GenResult {
 // past each building's south face so the player can always face into them.
 const ANCHORS: Omit<WorldObject, "id">[] = [
   { h: 3, hp: 1, maxHp: 1, solid: false, tx: 31, ty: 15, type: "house", w: 4 },
-  { h: 3, hp: 1, maxHp: 1, solid: false, tx: 6, ty: 10, type: "bin", w: 2 },
+  // The five stacked crates fill x6–8 at y9 and x6–7 at y10.
+  { h: 2, hp: 1, maxHp: 1, rowWidths: [2, 3], solid: false, tx: 7, ty: 10, type: "bin", w: 3 },
   { h: 3, hp: 1, maxHp: 1, solid: false, tx: 56, ty: 28, type: "shop", w: 4 },
   { h: 3, hp: 1, maxHp: 1, solid: false, tx: 44, ty: 41, type: "cave", w: 3 },
   { h: 4, hp: 1, maxHp: 1, solid: false, tx: 62, ty: 10, type: "barn", w: 3 },
@@ -39,8 +43,7 @@ const ANCHORS: Omit<WorldObject, "id">[] = [
 export const SPAWN = { tx: 31, ty: 16 } as const;
 export const MINE_EXIT = { tx: 44, ty: 42 } as const;
 
-// the sandy excavation canyon by the mine cave — rocks respawn here (the
-// bottom-left yard in the GM scene has no walkable connection to the map)
+// The original rock shelf sits above the southern pier.
 const ROCK_YARD = { x0: 23, x1: 30, y0: 41, y1: 43 } as const;
 
 interface Consumed {
@@ -56,6 +59,11 @@ interface Consumed {
 // compute the identical set — chopped trees stay gone.
 export const consumedSprites = (map: WorldMap, world: World): Consumed[] => {
   const out: Consumed[] = [];
+  // Decorative islets need their trees drawn but must never offer unreachable chores.
+  const { dist } = flood(
+    { isSolidTile: (x, y) => world.isTerrainBlocked(x, y) },
+    tileIdx(SPAWN.tx, SPAWN.ty),
+  );
   const taken = new Set<number>();
   for (const s of map.sprites) {
     const def = map.deco[s.sprite];
@@ -67,14 +75,13 @@ export const consumedSprites = (map: WorldMap, world: World): Consumed[] => {
     if (!isTree && !isMushroom) {
       continue;
     }
-    const baseX = s.x - def.ox + def.fw / 2;
-    const baseY = s.y - def.oy + def.fh;
+    const { x: baseX, y: baseY } = spriteFoot(s, def);
     const tx = Math.floor(baseX / TILE);
     const ty = Math.floor((baseY - 1) / TILE);
     const k = world.cellKind(tx, ty);
     const walkable = k === CELL.grass || k === CELL.sand || k === CELL.dirt;
     const key = ty * map.w + tx;
-    if (!walkable || taken.has(key)) {
+    if (!walkable || (dist[key] ?? -1) < 0 || taken.has(key)) {
       continue;
     }
     taken.add(key);
@@ -123,6 +130,10 @@ export const generateFarm = (seed: number, worldMap: WorldMap): GenResult => {
   for (let attempt = 0; attempt < 400 && rocks < 8; attempt += 1) {
     const tx = ROCK_YARD.x0 + Math.floor(rng() * (ROCK_YARD.x1 - ROCK_YARD.x0 + 1));
     const ty = ROCK_YARD.y0 + Math.floor(rng() * (ROCK_YARD.y1 - ROCK_YARD.y0 + 1));
+    // Keep the approach from the ladder to the south pier clear.
+    if (tx === 26 || tx === 27) {
+      continue;
+    }
     const k = w.cellKind(tx, ty);
     if ((k !== CELL.dirt && k !== CELL.sand) || w.objectAt(tx, ty) !== null) {
       continue;
@@ -131,5 +142,6 @@ export const generateFarm = (seed: number, worldMap: WorldMap): GenResult => {
     rocks += 1;
   }
 
+  addQuarryRocks(w);
   return { spawn: SPAWN, world: w };
 };

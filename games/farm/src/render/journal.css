@@ -28,7 +28,8 @@
   pointer-events: auto;
 }
 
-.farm-bag[data-page="inventory"] .farm-bag-nav {
+.farm-bag:not([data-page="journal"]) .farm-bag-nav {
+  box-sizing: border-box;
   position: fixed;
   left: var(--bag-left, 12px);
   top: var(--bag-top, 12px);
@@ -156,17 +157,6 @@
   padding: 3px 5px 8px 0;
 }
 
-.farm-journal-scroll.is-winter {
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-
-.farm-journal-winter {
-  margin: 0;
-  color: #6b512c;
-  font-size: 12px;
-}
-
 .farm-journal-group h3 {
   margin: 0 0 8px;
   padding-bottom: 5px;
@@ -260,6 +250,32 @@
   }
   .farm-journal-note {
     margin: 6px 0;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 440px) {
+  .farm-bag-nav .farm-bag-button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 400px) {
+  .farm-bag[data-page="journal"] .farm-bag-frame {
+    gap: 5px;
+  }
+  .farm-journal-panel {
+    padding: 5px 10px;
+  }
+  .farm-journal-head {
+    display: flex;
+    margin-bottom: 4px;
+  }
+  .farm-journal-heading {
+    font-size: 18px;
+  }
+  .farm-journal-note {
+    margin: 4px 0;
     font-size: 11px;
   }
 }

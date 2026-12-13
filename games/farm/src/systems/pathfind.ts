@@ -16,15 +16,27 @@ export interface Flood {
   parent: Int32Array;
 }
 
+// In tenths of a tile the extra distance for a diagonal rounds to 4.
+const stepPenalty = (prev: number, cur: number, next: number, diagonal: boolean) => {
+  const bend = prev !== -1 && cur - prev !== next - cur;
+  return (diagonal ? 4 : 0) + (bend ? 1 : 0);
+};
+
 // BFS from `start` over walkable cells (8-dir, no corner cutting). The queue
 // is iterated while it grows — array iterators read length lazily.
-export const flood = (world: World, start: number): Flood => {
+export const flood = (world: Pick<World, "isSolidTile">, start: number): Flood => {
   const dist = new Int32Array(W * H).fill(-1);
   const parent = new Int32Array(W * H).fill(-1);
+  // The BFS layer fixes the step count. Among routes in the same layer
+  // prefer fewer diagonal strides (sqrt(2) tiles) and fewer turns. All
+  // possible parents are visited before a child leaves the queue.
+  const effort = new Int32Array(W * H);
   const queue: number[] = [start];
   dist[start] = 0;
   const walkable = (x: number, y: number) => inMap(x, y) && !world.isSolidTile(x, y);
   for (const cur of queue) {
+    const steps = (dist[cur] ?? 0) + 1;
+    const prev = parent[cur] ?? -1;
     const cx = cur % W;
     const cy = Math.trunc(cur / W);
     for (let oy = -1; oy <= 1; oy += 1) {
@@ -34,20 +46,25 @@ export const flood = (world: World, start: number): Flood => {
         }
         const nx = cx + ox;
         const ny = cy + oy;
-        if (!walkable(nx, ny)) {
+        const ni = ny * W + nx;
+        const seen = dist[ni] ?? -1;
+        if ((seen !== -1 && seen < steps) || !walkable(nx, ny)) {
           continue;
         }
         // diagonals only when both orthogonal cells are open
-        if (ox !== 0 && oy !== 0 && (!walkable(cx + ox, cy) || !walkable(cx, cy + oy))) {
+        const diagonal = ox !== 0 && oy !== 0;
+        if (diagonal && (!walkable(cx + ox, cy) || !walkable(cx, cy + oy))) {
           continue;
         }
-        const ni = ny * W + nx;
-        if (dist[ni] !== -1) {
+        const cost = (effort[cur] ?? 0) + stepPenalty(prev, cur, ni, diagonal);
+        if (seen === -1) {
+          dist[ni] = steps;
+          queue.push(ni);
+        } else if (cost >= (effort[ni] ?? 0)) {
           continue;
         }
-        dist[ni] = (dist[cur] ?? 0) + 1;
+        effort[ni] = cost;
         parent[ni] = cur;
-        queue.push(ni);
       }
     }
   }
@@ -55,9 +72,9 @@ export const flood = (world: World, start: number): Flood => {
 };
 
 // The clicked cell if reachable, else the nearest reachable cell beside it.
-const pickGoal = (dist: Int32Array, tx: number, ty: number): number => {
+const pickGoal = (dist: Int32Array, tx: number, ty: number, beside: boolean): number => {
   const clicked = ty * W + tx;
-  if ((dist[clicked] ?? -1) >= 0) {
+  if (!beside && (dist[clicked] ?? -1) >= 0) {
     return clicked;
   }
   let goal = -1;
@@ -66,12 +83,14 @@ const pickGoal = (dist: Int32Array, tx: number, ty: number): number => {
     for (let ox = -1; ox <= 1; ox += 1) {
       const nx = tx + ox;
       const ny = ty + oy;
-      if (!inMap(nx, ny)) {
+      if ((ox === 0 && oy === 0) || !inMap(nx, ny)) {
         continue;
       }
       const d = dist[ny * W + nx] ?? -1;
-      if (d >= 0 && d < best) {
-        best = d;
+      // Only a cardinal neighbour can aim a tool at the clicked cell.
+      const score = d + (ox !== 0 && oy !== 0 ? W * H : 0);
+      if (d >= 0 && score < best) {
+        best = score;
         goal = ny * W + nx;
       }
     }
@@ -101,10 +120,15 @@ export const pathTo = (
   from: { tx: number; ty: number },
   tx: number,
   ty: number,
+  // Crops and interaction zones can be walkable but need a free hand's reach.
+  beside = false,
 ): Waypoint[] => {
+  if (!inMap(tx, ty) || !inMap(from.tx, from.ty)) {
+    return [];
+  }
   const start = from.ty * W + from.tx;
   const { dist, parent } = flood(world, start);
-  const goal = pickGoal(dist, tx, ty);
+  const goal = pickGoal(dist, tx, ty, beside);
   if (goal < 0 || goal === start) {
     return [];
   }

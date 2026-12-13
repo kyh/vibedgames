@@ -204,7 +204,5 @@ export const sellValue = (item: Item): number => {
   }
 };
 
-// Selling is always "everything at once" (the bin, the shop's sell-all), so
-// whatever the farmer still means to use is never for sale: tools, and seeds —
-// a sale would take the stock they have yet to plant.
+// Tools and seeds stay in the bag regardless of the selected sale categories.
 export const isSellable = (item: Item): boolean => item.kind !== "tool" && item.kind !== "seed";

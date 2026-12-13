@@ -55,10 +55,6 @@ export class BootScene extends Scene {
     }
 
     // objects still spawned by gameplay (mine nodes, soil, icons)
-    this.load.image("obj-rock", "assets/obj/rock.webp");
-    this.load.image("obj-ore-coal", "assets/obj/ore_coal.webp");
-    this.load.image("obj-ore-copper", "assets/obj/ore_copper.webp");
-    this.load.image("obj-ore-crystal", "assets/obj/ore_crystal.webp");
     this.load.image("obj-soil", "assets/obj/soil.webp");
     this.load.image("obj-seeds", "assets/obj/seeds.webp");
     this.load.image("obj-wood", "assets/obj/wood.webp");
@@ -97,7 +93,24 @@ export class BootScene extends Scene {
 
   create(): void {
     setWorldMap(parseWorldMap(this.cache.json.get("map")));
+    this.makeNodeTextures();
     this.makeAnimsAndStart();
+  }
+
+  // The compact 18×16 atlas variants match a single walk-grid cell. The old
+  // standalone exports clipped the right edge and included stray pixels from
+  // the next row. Keep the same texture keys for the chart and inventory.
+  private makeNodeTextures(): void {
+    const atlas = this.textures.get("atlas");
+    for (const [key, top] of [
+      ["obj-ore-coal", 381],
+      ["obj-ore-crystal", 413],
+      ["obj-ore-copper", 445],
+      ["obj-rock", 477],
+    ] as const) {
+      atlas.add(key, 0, 855, top, 18, 16);
+      this.textures.createCanvas(key, 18, 16)?.drawFrame("atlas", key).refresh();
+    }
   }
 
   private makeAnimsAndStart(): void {
@@ -197,10 +210,10 @@ export class BootScene extends Scene {
       g.fillRect(9, 7, 5, 4);
     });
     this.makeIcon("obj-ladder", (g) => {
-      g.fillStyle(0x8a_5a_2c, 1);
+      g.fillStyle(0xea_a7_4d, 1);
       g.fillRect(2, 0, 2, 16);
       g.fillRect(12, 0, 2, 16);
-      g.fillStyle(0xb5_80_3f, 1);
+      g.fillStyle(0xff_db_88, 1);
       for (let y = 2; y < 16; y += 4) {
         g.fillRect(2, y, 12, 2);
       }

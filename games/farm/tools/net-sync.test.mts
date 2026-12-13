@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ServerClock } from "@vibedgames/multiplayer";
-import { DAY_END_MIN, FARM_SEED, MAP_W, PENDING_EDIT_MS } from "../src/config";
+import { DAY_END_MIN, FARM_SEED, MAP_H, MAP_W, PENDING_EDIT_MS } from "../src/config";
 import { CROP_ORDER, CROPS } from "../src/data/crops";
 import type { JsonObject } from "../src/json";
 import { anchorClock, clockPatch, clockTime, readClock, turnDay } from "../src/net/clock-sync";
@@ -20,6 +20,7 @@ import {
   unpackTile,
 } from "../src/net/tile-codec";
 import type { TileState } from "../src/net/tile-codec";
+import { restoreFarm } from "../src/systems/save";
 import { store } from "../src/systems/store";
 import { generateFarm } from "../src/world/mapgen";
 import { isClearable, tileIdx } from "../src/world/world";
@@ -129,8 +130,9 @@ test("a tile packs into one primitive and back, for every crop and generation", 
   ]) {
     assert.equal(unpackTile(bad), null, `rejects ${JSON.stringify(bad)}`);
   }
-  assert.equal(tileIdxOfKey(tileKey(4127)), 4127);
-  for (const key of ["t4128", "tiles", "ct", "o12", "t", "t-1", "x7"]) {
+  const count = MAP_W * MAP_H;
+  assert.equal(tileIdxOfKey(tileKey(count - 1)), count - 1);
+  for (const key of [tileKey(count), "tiles", "ct", "o12", "t", "t-1", "x7"]) {
     assert.equal(tileIdxOfKey(key), null, key);
   }
 });
@@ -261,6 +263,7 @@ test("a guest's own change outranks older host values until echoed or expired", 
   world.watered[idx] = 0;
   const harvested = tileValue(world, idx);
   sync.protectTile(idx, 1000);
+  assert.equal(sync.pending, true);
   // ...whose overnight update, sent before the harvest reached it, arrives:
   // the crop must not come back to be harvested twice.
   net.writer.updateSharedState({ [tileKey(idx)]: ripe + 128 });
@@ -270,6 +273,7 @@ test("a guest's own change outranks older host values until echoed or expired", 
   // The host applies the harvest: its echo matches and releases the tile.
   net.writer.updateSharedState({ [tileKey(idx)]: harvested });
   sync.adopt(net.shared(), 1200);
+  assert.equal(sync.pending, false);
   assert.equal(tileValue(world, idx), harvested);
   // From here on host values apply at once.
   net.writer.updateSharedState({ [tileKey(idx)]: harvested + 2 });
@@ -285,6 +289,7 @@ test("a guest's own change outranks older host values until echoed or expired", 
   sync.expire(net.shared(), 2000 + PENDING_EDIT_MS - 1);
   assert.equal(world.crops.get(idx)?.crop, "carrot");
   sync.expire(net.shared(), 2000 + PENDING_EDIT_MS);
+  assert.equal(sync.pending, false);
   assert.equal(tileValue(world, idx), harvested + 2);
   assert.deepEqual(redrawn, [idx]);
 });
@@ -424,4 +429,118 @@ test("a guest recovers at each new day the host starts", () => {
   // Joining a room behind this farmer's own save: adopt its day, no free night.
   const behind = turnDay({ day: 3, timeMin: 900 }, anchorClock(2, 400, "rain", true, 0));
   assert.deepEqual(behind, { exhausted: false, rested: false });
+});
+
+test("an old host keeps soil and cleared resources while the guest sees the expanded farm", () => {
+  const oldIndex = 9 * 86 + 14;
+  const current = tileIdx(14, 9);
+  const legacyRows = new Uint8Array(86 * 48);
+  legacyRows[oldIndex] = 1;
+  const obstructed = 11 * 86 + 6;
+  legacyRows[obstructed] = 1;
+  const original = generated.filter((o) => o.tx < 86 && o.ty < 48);
+  const damaged = original.find((o) => o.type === "tree" && o.tx === 28 && o.ty === 16);
+  const felled = original.find((o) => o.type === "tree" && o !== damaged);
+  const extra = generated.find((o) => (o.tx >= 86 || o.ty >= 48) && isClearable(o));
+  assert.ok(felled && damaged && extra);
+  const host = restoreFarm(
+    {
+      crops: [
+        [oldIndex, { crop: "parsnip", daysGrown: 2 }],
+        [obstructed, { crop: "wheat", daysGrown: 3 }],
+      ],
+      nextId: original.length + 1,
+      // Shift ids to exercise the case where map edits reorder generated props.
+      objects: original
+        .filter((o) => o !== felled)
+        .map((o, i) => ({
+          ...o,
+          hp: o === damaged ? 1 : o.hp,
+          id: i + 1,
+          tx: o === damaged ? 30 : o.tx,
+        })),
+      tilled: [...legacyRows],
+      watered: [...legacyRows],
+    },
+    FARM_SEED,
+    map,
+  );
+  assert.equal(host.tilled.length, MAP_W * MAP_H);
+  assert.equal(host.tilled[oldIndex], 0);
+  assert.equal(host.tilled[current], 1);
+  assert.equal(host.watered[current], 1);
+  assert.equal(host.crops.get(current)?.daysGrown, 2);
+  const moved = [...host.crops.keys()].find((idx) => idx !== current);
+  assert.ok(moved !== undefined);
+  assert.equal(host.crops.get(moved)?.daysGrown, 3);
+  assert.equal(host.watered[moved], 1);
+  assert.equal(host.isSolidTile(moved % MAP_W, Math.floor(moved / MAP_W)), false);
+  assert.equal(host.objects.find((o) => o.id === damaged.id)?.hp, 1);
+  assert.deepEqual(
+    host.objects.find((o) => o.id === extra.id),
+    extra,
+  );
+  assert.ok(!host.objects.some((o) => o.id === felled.id));
+
+  const farm = room();
+  const guest = freshFarm();
+  syncOver(host).sync.publishWorld(farm.writer, null, 12);
+  syncOver(guest).sync.adopt(farm.shared(), 0);
+  assert.equal(tileValue(guest, current), tileValue(host, current));
+  assert.deepEqual(
+    guest.objects.map((o) => o.id),
+    host.objects.map((o) => o.id),
+  );
+
+  // A subsequent load must neither rebase a second time nor respawn valley resources.
+  const cleared = host.objects.find((o) => o.id === extra.id);
+  assert.ok(cleared);
+  host.removeObject(cleared);
+  const roundTrip = restoreFarm(host.toJSON(), FARM_SEED, map);
+  assert.deepEqual(roundTrip.toJSON(), host.toJSON());
+});
+
+test("saving farm changes by location keeps co-op ids correct after a map revision", () => {
+  const host = freshFarm();
+  const felled = tree(host);
+  host.removeObject(felled);
+  const damaged = tree(host);
+  damaged.hp = 1;
+  const saved = host.toJSON();
+  assert.equal(Object.keys(saved.resourceHp).length, 2);
+
+  // Reorder the map file. The same tree has a different wire id now.
+  const revised = { ...map, sprites: map.sprites.toReversed() };
+  const current = generateFarm(FARM_SEED, revised).world;
+  const now = current.objectAt(damaged.tx, damaged.ty);
+  assert.ok(now);
+  assert.notEqual(now.id, damaged.id);
+  const restored = restoreFarm(saved, FARM_SEED, revised);
+  assert.equal(restored.objectAt(felled.tx, felled.ty), null);
+  assert.deepEqual(restored.objectAt(damaged.tx, damaged.ty), { ...now, hp: 1 });
+  assert.deepEqual(restored.toJSON(), saved);
+
+  // Host correction after an optimistic clear must survive another load.
+  const back = current.objectAt(felled.tx, felled.ty);
+  assert.ok(back);
+  restored.restoreObject(back);
+  const corrected = restoreFarm(restored.toJSON(), FARM_SEED, revised);
+  assert.deepEqual(corrected.objectAt(felled.tx, felled.ty), back);
+});
+
+test("an early expanded save never brings obsolete object ids or footprints into co-op", () => {
+  const host = freshFarm();
+  const { crops, height, tilled, watered, width } = host.toJSON();
+  const saved = {
+    crops,
+    height,
+    nextId: host.nextId,
+    objects: host.objects.map((o) => ({ ...o, id: o.id + 1000 })),
+    tilled,
+    watered,
+    width,
+  };
+  const restored = restoreFarm(saved, FARM_SEED, map);
+  assert.deepEqual(restored.objects, host.objects);
+  assert.equal(restored.nextId, host.nextId);
 });

@@ -1,5 +1,8 @@
+import { millCounter } from "../systems/mill";
+import { millStand } from "../render/mill";
+import { HOME_REGION, regionAt } from "../world/regions";
 import type Phaser from "phaser";
-import { Animations, Cameras, Math as PhaserMath, Scene, Scenes } from "phaser";
+import { Animations, Cameras, Scene, Scenes } from "phaser";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
 import type { MultiplayerClient, MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
@@ -37,10 +40,12 @@ import { openSession } from "../net/session";
 import { RemoteFarmers, farmerTag } from "../net/remote-farmers";
 import { parseTileIntent } from "../net/tile-codec";
 import type { TileIntent } from "../net/tile-codec";
-import { World, GROUND, inBounds, tileIdx } from "../world/world";
-import type { WorldObject } from "../world/world";
+import { GROUND, inBounds, tileIdx } from "../world/world";
+import type { World, WorldObject } from "../world/world";
+import { drawTarget } from "../render/target-cue";
 import { hintFor } from "../ui/action-hints";
 import { tintFor } from "../render/night-tint";
+import { canStand, spawnResolver, walk } from "../systems/footing";
 import { pathTo } from "../systems/pathfind";
 import type { Waypoint } from "../systems/pathfind";
 import { generateFarm, MINE_EXIT, consumedSprites } from "../world/mapgen";
@@ -49,6 +54,7 @@ import { buildWorldMap } from "../render/worldmap-render";
 import { CELL } from "../world/worldmap";
 import type { WorldMapSprite } from "../world/worldmap";
 import { Inventory } from "../systems/inventory";
+import type { SaleLine } from "../systems/inventory";
 import { Collections } from "../systems/collections";
 import type { CollectionDiscovery } from "../systems/collections";
 import { Skills, SKILL_NAMES } from "../systems/skills";
@@ -57,7 +63,11 @@ import { store } from "../systems/store";
 import { CROPS, cropStage, isMature } from "../data/crops";
 import type { CropId } from "../data/crops";
 import type { Item, ForageId, ToolId } from "../data/items";
-import { loadSave, writeSave } from "../systems/save";
+import { mountLanterns } from "../render/lanterns";
+import { Lessons } from "../systems/lessons";
+import { TrailSeason } from "../systems/trail-season";
+import { restoreRequests, litAt } from "../systems/requests";
+import { loadSave, restoreFarm, restoreRegions, writeSave } from "../systems/save";
 import type { SaveData } from "../systems/save";
 import { burst, floatText, shake, pop, rewardArc } from "../render/fx";
 import { FarmAmbience } from "../render/farm-ambience";
@@ -71,14 +81,14 @@ import { makeGameKeys, NUM_KEY_NAMES } from "../systems/keys";
 import type { GameKeys } from "../systems/keys";
 import { stickMove } from "../systems/stick";
 import type { StickMove } from "../systems/stick";
-import { isTap } from "../systems/touch";
+import { isTap, isTouchDevice } from "../systems/touch";
 import { AnimalManager } from "../entities/animals";
 import { NpcManager } from "../entities/npcs";
 
 type CharAction = "dig" | "water" | "axe" | "mine" | "doing";
 
 /** Presentation receipt for this visit. Never persisted or used to award gold. */
-export type DayRecap = Readonly<{ day: number; shippedGold: number; shipments: number }>;
+export type DayRecap = NonNullable<SaveData["shipping"]>;
 export type MineRecap = Readonly<{
   deepest: number;
   defeated: number;
@@ -121,13 +131,44 @@ const ACTION_TIMING = {
   water: [9, 5, 3],
 } satisfies Record<CharAction, [number, number, number]>;
 
-/** What actionHint last looked at; idx -1 forces a recompute. */
 interface HintKey {
+  guide: "keys" | "pad" | "touch" | undefined;
   idx: number;
   item: Item | null;
+  day: number;
+  energy: number;
+  charge: number;
+  host: boolean;
+  tilled: boolean;
+  watered: boolean;
+  crop: CropId | undefined;
+  growth: number | undefined;
 }
 
+const dayOneGuide = (
+  completed: ReadonlySet<string>,
+  day: number,
+  pad: boolean,
+  touch: boolean,
+): HintKey["guide"] => {
+  if (day !== 1 || completed.has("porch")) {
+    return undefined;
+  }
+  if (pad) {
+    return "pad";
+  }
+  return touch ? "touch" : "keys";
+};
+
 export class GameScene extends Scene {
+  private region = HOME_REGION;
+  receivedToday = new Set<string>();
+  talkedToday = new Set<string>();
+  giftedToday = new Set<string>();
+  trailSeason = new TrailSeason();
+  tendedCrop = false;
+  completedRequests = new Set<string>();
+  discoveredRegions = restoreRegions();
   world!: World;
   day = 1;
   timeMin = DAY_START_MIN;
@@ -142,15 +183,19 @@ export class GameScene extends Scene {
   private shipping: DayRecap = { day: 1, shipments: 0, shippedGold: 0 };
 
   private seed = 0;
-  /** A staged solo run (test hooks): never joins the co-op room, mine trips included. */
+  /** A local farm or staged run never joins the co-op room, mine trips included. */
   private solo = false;
   player!: Phaser.GameObjects.Sprite;
   private shadow!: Phaser.GameObjects.Sprite;
   facing = { x: 0, y: 1 };
   acting = false;
+  // Two follow-ups cover a quick hoe → seed → water sequence.
+  private readonly pendingTools: { item: Item; source: number; tx: number; ty: number }[] = [];
+  private swingSlot = -1;
   private moving = false;
   // click-to-move: waypoint pixel positions the player walks through
   private clickPath: Waypoint[] = [];
+  private arrival: "landmark" | { tx: number; ty: number } | null = null;
   private pathStuck = 0;
 
   private soilImgs = new Map<number, Phaser.GameObjects.Image>();
@@ -159,6 +204,7 @@ export class GameScene extends Scene {
   objSprites = new Map<number, Phaser.GameObjects.Sprite>();
   private highlight!: Phaser.GameObjects.Graphics;
   private highlightIdx = -1;
+  private highlightActive = false;
   private nightOverlay!: Phaser.GameObjects.Rectangle;
 
   private keys!: GameKeys;
@@ -236,8 +282,8 @@ export class GameScene extends Scene {
   private lastShared: JsonObject | null = null;
   /** This farmer's claims still waiting on the server's word. */
   private readonly claims = new ClaimBook();
-  /** actionHint memo: what it last looked at (idx -1 = stale). */
-  private hintKey: HintKey = { idx: -1, item: null };
+  private hintKey?: HintKey;
+  private readonly touchHints = isTouchDevice();
   private hint: string | null = null;
 
   constructor() {
@@ -256,7 +302,7 @@ export class GameScene extends Scene {
   }
 
   create(data: {
-    mode: "new" | "continue";
+    mode: "new" | "continue" | "private";
     fromMine?: boolean;
     fainted?: boolean;
     mineRecap?: MineRecap;
@@ -270,6 +316,7 @@ export class GameScene extends Scene {
     this.cropImgs = new Map();
     this.objSprites = new Map();
     this.acting = false;
+    this.pendingTools.length = 0;
     this.transitioning = false;
     this.uiOpen = false;
     this.controlsPaused = false;
@@ -284,7 +331,6 @@ export class GameScene extends Scene {
     this.saveAcc = 0;
     this.trailerMove = null;
 
-    this.adoptSolo(data);
     if (data?.fromMine) {
       // returning from the mine — world/state already initialized; just rebuild
       this.restoreFromStore();
@@ -314,6 +360,7 @@ export class GameScene extends Scene {
 
     this.buildGround();
     this.buildObjects();
+
     this.buildSoilAndCrops();
 
     this.shadow = this.add
@@ -325,13 +372,17 @@ export class GameScene extends Scene {
     this.player.on(Animations.Events.ANIMATION_START, () => {
       this.poseRevision += 1;
     });
+    const resolveSpawn = spawnResolver(this.world);
+    this.pendingSpawn = resolveSpawn(this.pendingSpawn);
     this.player.setPosition(this.pendingSpawn.x, this.pendingSpawn.y);
     this.farmPosition = { ...this.pendingSpawn };
+    this.updateRegion(false);
     this.farmReady = true;
 
-    this.highlight = this.add.graphics().setDepth(DEPTH.highlight);
+    this.highlight = this.add.graphics().setDepth(DEPTH.particles - 1);
     // scene instances persist across restarts: a stale idx would skip the first draw
     this.highlightIdx = -1;
+    this.hintKey = undefined;
 
     this.nightOverlay = this.add
       .rectangle(0, 0, this.scale.width, this.scale.height, 0x14_22_4a, 0)
@@ -343,7 +394,7 @@ export class GameScene extends Scene {
     }
     this.onResizeHandler = (gs: Phaser.Structs.Size) => {
       this.nightOverlay.setSize(gs.width, gs.height);
-      this.cameras.main.setZoom(zoomForWidth(gs.width));
+      this.cameras.main.setZoom(zoomForWidth(gs.width)).centerOn(this.player.x, this.player.y);
     };
     this.scale.on("resize", this.onResizeHandler);
     this.events.once(Scenes.Events.SHUTDOWN, () => {
@@ -362,8 +413,8 @@ export class GameScene extends Scene {
     this.fishing = new Fishing(this);
     this.animals = new AnimalManager(this, this.world);
     this.npcs = new NpcManager(this);
-    this.animals.spawnAll();
-    this.npcs.spawnAll();
+    this.animals.spawnAll(resolveSpawn);
+    this.npcs.spawnAll(resolveSpawn);
 
     this.setupInput();
     const releaseMusic = Sound.startMusic("farm");
@@ -377,6 +428,8 @@ export class GameScene extends Scene {
     this.pad.update();
 
     if (!trailerStaging) {
+      mountLanterns(this);
+      millStand(this);
       if (this.scene.isActive("Hud")) {
         this.scene.get("Hud").events.emit("hud-rebind");
       } else {
@@ -422,6 +475,10 @@ export class GameScene extends Scene {
     if (!recap) {
       return;
     }
+    if (!recap.fainted) {
+      this.trailSeason.outing(this.day, recap);
+      this.requestSave();
+    }
     this.time.delayedCall(420, () =>
       this.toast(
         `${recap.fainted ? "Rescued" : "Home"} · Floor ${recap.deepest} · ${recap.gathered} minerals · ${recap.defeated} defeated · ${recap.gold >= 0 ? "+" : ""}${recap.gold}g`,
@@ -430,27 +487,23 @@ export class GameScene extends Scene {
     );
   }
 
-  private openFarm(data: { mode: "new" | "continue"; solo?: { seed: number } }): void {
+  private openFarm(data: { mode: "new" | "continue" | "private"; solo?: { seed: number } }): void {
     // A new farm keeps its own day; in the room a guest re-adopts the host's.
     this.clockAnchor = null;
     const s = data.mode === "continue" ? loadSave() : null;
+    // Only a fresh start or resume chooses the session. A mine return keeps it.
+    this.solo = data.solo !== undefined || data.mode === "private" || s?.privateFarm === true;
+    if (this.solo) {
+      this.net?.destroy();
+      this.net = undefined;
+    }
     if (s) {
       this.loadFrom(s);
     } else {
       this.startNew(data.solo?.seed);
     }
-    this.shipping = { day: this.day, shipments: 0, shippedGold: 0 };
-  }
-
-  /** A mine trip keeps whichever kind of run it left; any other start decides afresh. */
-  private adoptSolo(data: { fromMine?: boolean; solo?: { seed: number } }): void {
-    if (!data.fromMine) {
-      this.solo = data.solo !== undefined;
-    }
-    if (this.solo) {
-      this.net?.destroy();
-      this.net = undefined;
-    }
+    this.shipping =
+      s?.shipping?.day === this.day ? s.shipping : { day: this.day, shipments: 0, shippedGold: 0 };
   }
 
   private startNew(seed = FARM_SEED): void {
@@ -458,6 +511,13 @@ export class GameScene extends Scene {
     // exchange needed). Solo new games are deterministic too — acceptable for
     // a demo, and it keeps the shared world trivially consistent.
     this.seed = seed;
+    this.receivedToday.clear();
+    this.talkedToday.clear();
+    this.giftedToday.clear();
+    this.tendedCrop = false;
+    this.trailSeason = new TrailSeason();
+    this.completedRequests.clear();
+    this.discoveredRegions = restoreRegions();
     const gen = generateFarm(this.seed, getWorldMap());
     this.world = gen.world;
     store.initNew();
@@ -469,7 +529,15 @@ export class GameScene extends Scene {
 
   private loadFrom(s: SaveData): void {
     this.seed = s.seed;
-    this.world = World.fromJSON(s.world, getWorldMap());
+    this.receivedToday = new Set(Array.isArray(s.receivedToday) ? s.receivedToday : []);
+    this.talkedToday = new Set(Array.isArray(s.talkedToday) ? s.talkedToday : []);
+    this.giftedToday = new Set(Array.isArray(s.giftedToday) ? s.giftedToday : []);
+    store.lessons = new Lessons(s.lessons);
+    this.tendedCrop = s.tendedCrop === true;
+    this.trailSeason = new TrailSeason(s.trailSeason);
+    this.completedRequests = restoreRequests(s.completedRequests);
+    this.discoveredRegions = restoreRegions(s.discoveredRegions);
+    this.world = restoreFarm(s.world, s.seed, getWorldMap());
     store.inv = Inventory.fromJSON(s.inv);
     store.skills = Skills.fromJSON(s.skills);
     store.collections = Collections.fromJSON(s.collections);
@@ -536,7 +604,7 @@ export class GameScene extends Scene {
       const dist = Math.max(Math.abs(tx - f.tx), Math.abs(ty - f.ty));
       if (dist <= 1) {
         this.clickPath = [];
-        if (dist > 0) {
+        if (dist > 0 && !this.acting) {
           this.faceTowards(tx, ty);
         }
         this.tryAction({ tx, ty });
@@ -624,7 +692,7 @@ export class GameScene extends Scene {
     }
     if (this.scene.isActive("Inventory")) {
       this.scene.stop("Inventory");
-      this.uiOpen = false;
+      this.closeUi();
     } else if (!this.uiOpen) {
       this.uiOpen = true;
       this.scene.launch("Inventory");
@@ -790,6 +858,22 @@ export class GameScene extends Scene {
     }
   }
 
+  private updateRegion(announce: boolean): void {
+    const { tx, ty } = this.feetTile();
+    const next = regionAt(tx, ty);
+    if (announce && next === this.region) {
+      return;
+    }
+    this.region = next;
+    if (!this.discoveredRegions.has(next)) {
+      this.discoveredRegions.add(next);
+      this.requestSave();
+    }
+    if (announce) {
+      this.toast(next);
+    }
+  }
+
   override update(_t: number, dms: number): void {
     const dt = Math.min(dms, 50) / 1000;
     this.gamepad?.update();
@@ -799,6 +883,9 @@ export class GameScene extends Scene {
     }
     this.followHost();
     const busy = this.uiOpen || this.transitioning || this.fishing.active;
+    if (busy) {
+      this.pendingTools.length = 0;
+    }
     this.runClock(dt, !busy);
     if (!busy) {
       if (!this.controlsPaused) {
@@ -810,6 +897,7 @@ export class GameScene extends Scene {
     if (!this.controlsPaused) {
       this.fishing.update(dt);
     }
+    this.updateRegion(true);
     this.animals.update(dt);
     this.npcs.update(dt);
     this.updateHighlight();
@@ -845,6 +933,9 @@ export class GameScene extends Scene {
   /** Live co-op keeps its clock and connection; only this farmer takes a break. */
   setControlsPaused(paused: boolean): void {
     this.controlsPaused = paused;
+    this.pendingTools.length = 0;
+    // Close native overlays before a host pause freezes the scene loop.
+    this.events.emit("controls-paused");
     this.moving = false;
     this.clickPath = [];
     this.pathStuck = 0;
@@ -880,12 +971,18 @@ export class GameScene extends Scene {
       }
     }
     if (this.farmSync.applyIntent(intent)) {
+      this.requestSave();
       this.redrawTile(intent.idx);
       this.farmSync.publishTiles(net, [intent.idx]);
       if (intent.action === "plant") {
         this.releaseSpent(net, intent.idx, intent.gen);
       }
     }
+  }
+
+  /** Optimistic co-op rewards can still be reclaimed by another farmer. */
+  hasPendingClaims(): boolean {
+    return this.claims.pending || (!this.amHost && this.farmSync.pending);
   }
 
   /** The server named an owner for a claim: this farmer's own claims settle,
@@ -916,6 +1013,7 @@ export class GameScene extends Scene {
     switch (target.kind) {
       case "harvest": {
         if (this.farmSync.harvest(net, target.idx, target.gen)) {
+          this.requestSave();
           this.redrawTile(target.idx);
         }
         break;
@@ -923,6 +1021,7 @@ export class GameScene extends Scene {
       case "clear": {
         const gone = this.farmSync.clear(net, target.id);
         if (gone) {
+          this.requestSave();
           this.objectGone(gone);
         }
         break;
@@ -1034,8 +1133,8 @@ export class GameScene extends Scene {
     if (!this.sys.isActive()) {
       return;
     }
-    if (idx === this.hintKey.idx) {
-      this.hintKey.idx = -1;
+    if (idx === this.hintKey?.idx) {
+      this.hintKey = undefined;
     }
     const cs = this.world.crops.get(idx);
     if (cs) {
@@ -1055,7 +1154,7 @@ export class GameScene extends Scene {
 
   /** Another farmer cleared this object, or the host's world has no such one. */
   private objectGone(o: WorldObject): void {
-    this.hintKey.idx = -1;
+    this.hintKey = undefined;
     const spr = this.objSprites.get(o.id);
     this.objSprites.delete(o.id);
     if (spr && this.sys.isActive()) {
@@ -1065,7 +1164,7 @@ export class GameScene extends Scene {
 
   /** The host's world still has this object: it stands here again. */
   private objectBack(o: WorldObject): void {
-    this.hintKey.idx = -1;
+    this.hintKey = undefined;
     if (this.sys.isActive()) {
       this.spawnObjectSprite(o);
     }
@@ -1087,6 +1186,12 @@ export class GameScene extends Scene {
     }
     this.lastShared = shared;
     this.farmSync.expire(shared, now);
+    // A rejected clear or a host change can put a trunk back under our feet.
+    if (!canStand(this.world, this.player.x, this.player.y)) {
+      const { x, y } = spawnResolver(this.world)(this.player);
+      this.player.setPosition(x, y);
+      this.clickPath = [];
+    }
   }
 
   /** Guest: the host's clock anchor (runClock reads the minute off it). A later
@@ -1234,21 +1339,30 @@ export class GameScene extends Scene {
     return { dx: 0, dy: 0, run: false };
   }
 
-  /** Steer along the click-to-move path; returns the leg's unit direction, or
-   *  null once the next waypoint is reached (or there is no path). */
+  /** Continue through a reached waypoint without flashing idle between tiles. */
   private pathStep(): { dx: number; dy: number } | null {
-    const [wpt] = this.clickPath;
-    if (!wpt) {
-      return null;
-    }
-    const vx = wpt.x - this.player.x;
-    const vy = wpt.y - this.player.y;
-    const d = Math.hypot(vx, vy);
-    if (d < 2.5) {
+    while (this.clickPath.length > 0) {
+      const [wpt] = this.clickPath;
+      if (!wpt) {
+        break;
+      }
+      const dx = wpt.x - this.player.x;
+      const dy = wpt.y - this.player.y;
+      if (Math.hypot(dx, dy) >= 2.5) {
+        return { dx, dy };
+      }
       this.clickPath.shift();
-      return null;
     }
-    return { dx: vx / d, dy: vy / d };
+    if (this.arrival === "landmark") {
+      this.faceLandmark();
+    } else if (this.arrival) {
+      const { tx, ty } = this.arrival;
+      const from = this.feetTile();
+      if (Math.abs(from.tx - tx) + Math.abs(from.ty - ty) === 1) {
+        this.faceTowards(tx, ty);
+      }
+    }
+    return null;
   }
 
   /** A click path that makes no progress (snagged on a corner) gets dropped. */
@@ -1275,7 +1389,7 @@ export class GameScene extends Scene {
 
     // keyboard/stick input cancels click-to-move; otherwise steer along the path
     if (dx !== 0 || dy !== 0) {
-      this.clickPath = [];
+      this.clickPath.length = 0;
     } else if (this.clickPath.length > 0) {
       const step = this.pathStep();
       if (step) {
@@ -1287,28 +1401,35 @@ export class GameScene extends Scene {
     if (this.moving) {
       this.facing =
         Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
-      const run = (k.SHIFT.isDown || stickRun) && store.energy > 0;
+      // Cross long stretches at a run, slowing to a walk near the destination.
+      const run = (k.SHIFT.isDown || stickRun || this.clickPath.length > 3) && store.energy > 0;
       const speed = run ? RUN_SPEED : WALK_SPEED;
-      const len = Math.hypot(dx, dy) || 1;
+      const len = Math.hypot(dx, dy);
       const beforeX = this.player.x;
       const beforeY = this.player.y;
-      this.moveResolved((dx / len) * speed * dt, (dy / len) * speed * dt);
-      this.trackPathProgress(
-        Math.hypot(this.player.x - beforeX, this.player.y - beforeY),
-        speed * dt,
-        dt,
-      );
+      const [goal] = this.clickPath;
+      const stride = goal
+        ? Math.min(speed * dt, Math.hypot(goal.x - beforeX, goal.y - beforeY))
+        : speed * dt;
+      walk(this.world, this.player, (dx / len) * stride, (dy / len) * stride);
+      const moved = Math.hypot(this.player.x - beforeX, this.player.y - beforeY);
+      this.trackPathProgress(moved, speed * dt, dt);
+      // Turn toward a wall or a tree even while standing still. Only actual
+      // steps animate or make sound, including when sliding along a fence.
+      if (Math.abs(dx) > len * 0.2) {
+        this.player.setFlipX(dx < 0);
+      }
+      if (moved < 0.001) {
+        this.moving = false;
+        this.setAnim("idle");
+        return;
+      }
       this.stepTimer -= dt;
       if (this.stepTimer <= 0) {
         Sound.footstep();
         this.stepTimer = run ? 0.22 : 0.32;
       }
       this.setAnim(run ? "run" : "walk");
-      if (dx < 0) {
-        this.player.setFlipX(true);
-      } else if (dx > 0) {
-        this.player.setFlipX(false);
-      }
       this.tryForagePickup();
     } else {
       this.setAnim("idle");
@@ -1322,15 +1443,96 @@ export class GameScene extends Scene {
     return pathTo(this.world, this.feetTile(), tx, ty);
   }
 
-  private startClickMove(tx: number, ty: number, wx: number, wy: number): void {
-    if (this.acting) {
+  walkToLandmark(tx: number, ty: number): void {
+    this.startClickMove(tx, ty, (tx + 0.5) * TILE, (ty + 0.5) * TILE, true);
+  }
+
+  /** Travel only to lit stops, and only if the landing is still clear. */
+  travelToLandmark(tx: number, ty: number): boolean {
+    if (
+      this.acting ||
+      this.uiOpen ||
+      this.transitioning ||
+      this.controlsPaused ||
+      this.fishing.active ||
+      !litAt(this.completedRequests, tx, ty)
+    ) {
+      return false;
+    }
+    const target = { x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE + 1 };
+    const safe = spawnResolver(this.world)(target);
+    if (safe.x !== target.x || safe.y !== target.y) {
+      return false;
+    }
+    this.transitioning = true;
+    this.clickPath = [];
+    this.moving = false;
+    this.stepTimer = 0;
+    this.setAnim("idle");
+    const cam = this.cameras.main;
+    cam.once(Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      // Recheck after the fade in case the host restored a solid object.
+      if (canStand(this.world, target.x, target.y)) {
+        this.player.setPosition(target.x, target.y);
+        this.shadow.setPosition(target.x, target.y + 1);
+        this.facing = { x: 0, y: 1 };
+        this.faceLandmark();
+        cam.centerOn(target.x, target.y);
+        this.updateRegion(true);
+        this.save();
+        Sound.wake();
+        burst(this, target.x, target.y, {
+          colors: [0xff_f3_b5, 0xa7_dc_74, 0xf4_c4_68],
+          count: 10,
+          gravity: 74,
+          life: 640,
+          matter: "leaf",
+          speed: 38,
+          up: true,
+        });
+      }
+      cam.once(Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
+        this.transitioning = false;
+      });
+      cam.fadeFrom(220, 19, 39, 46, true);
+    });
+    cam.fade(140, 19, 39, 46, true);
+    return true;
+  }
+
+  /** Arrive ready to use the shop, enter the mine or cast from a pier. */
+  private faceLandmark(): void {
+    const { tx, ty } = this.feetTile();
+    const sides = [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ] as const;
+    const target =
+      sides.find(([dx, dy]) => this.world.objectAt(tx + dx, ty + dy)) ??
+      sides.find(([dx, dy]) => this.world.getGround(tx + dx, ty + dy) === GROUND.water) ??
+      sides.find(([dx, dy]) => this.world.canTill(tx + dx, ty + dy));
+    if (target) {
+      this.faceTowards(tx + target[0], ty + target[1]);
+    }
+  }
+
+  private startClickMove(tx: number, ty: number, wx: number, wy: number, landmark = false): void {
+    if (this.acting || this.transitioning) {
       return;
     }
-    const path = this.pathTo(tx, ty);
-    if (path.length === 0) {
+    const object = this.world.objectAt(tx, ty);
+    const beside =
+      !landmark &&
+      ((object !== null && object.type !== "forage") ||
+        this.world.crops.has(tileIdx(tx, ty)) ||
+        this.npcs.visitorAt(tx, ty) !== null);
+    this.clickPath = pathTo(this.world, this.feetTile(), tx, ty, beside);
+    if (this.clickPath.length === 0) {
       return;
     }
-    this.clickPath = path;
+    this.arrival = landmark ? "landmark" : { tx, ty };
     this.pathStuck = 0;
     this.showClickMarker(wx, wy);
   }
@@ -1348,28 +1550,6 @@ export class GameScene extends Scene {
       scaleY: 0.3,
       targets: g,
     });
-  }
-
-  private moveResolved(mx: number, my: number): void {
-    const hh = 3;
-    const hw = 4;
-    const solid = (x: number, y: number) =>
-      this.world.isSolidTile(Math.floor(x / TILE), Math.floor(y / TILE));
-    const collides = (px: number, py: number) =>
-      solid(px - hw, py - hh) ||
-      solid(px + hw, py - hh) ||
-      solid(px - hw, py + hh) ||
-      solid(px + hw, py + hh);
-    const nx = this.player.x + mx;
-    if (!collides(nx, this.player.y)) {
-      this.player.x = nx;
-    }
-    const ny = this.player.y + my;
-    if (!collides(this.player.x, ny)) {
-      this.player.y = ny;
-    }
-    this.player.x = PhaserMath.Clamp(this.player.x, hw, MAP_W * TILE - hw);
-    this.player.y = PhaserMath.Clamp(this.player.y, hh + 4, MAP_H * TILE - hh);
   }
 
   private setAnim(name: "idle" | "walk" | "run" | null): void {
@@ -1400,21 +1580,19 @@ export class GameScene extends Scene {
     // trailer shots: no target-tile chrome
     const hidden = trailerStaging || this.uiOpen || this.transitioning || this.fishing.active;
     const idx = hidden ? -1 : this.targetIdx();
-    if (idx === this.highlightIdx) {
+    const { tx, ty } = this.targetTile();
+    const active =
+      idx >= 0 &&
+      (millCounter(tx, ty) || this.world.objectAt(tx, ty) !== null || this.world.tilled[idx] === 1);
+    if (idx === this.highlightIdx && this.highlightActive === active) {
       return;
     }
     this.highlightIdx = idx;
+    this.highlightActive = active;
     this.highlight.clear();
-    if (idx < 0) {
-      return;
+    if (idx >= 0) {
+      drawTarget(this.highlight, tx, ty, active ? 0xff_da_76 : 0xff_ff_ff, active);
     }
-    const { tx, ty } = this.targetTile();
-    const x = tx * TILE;
-    const y = ty * TILE;
-    this.highlight.lineStyle(1, 0xff_ff_ff, 0.55);
-    this.highlight.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
-    this.highlight.fillStyle(0xff_ff_ff, 0.08);
-    this.highlight.fillRect(x, y, TILE, TILE);
   }
 
   // walk-over pickup of forage at the player's feet
@@ -1428,9 +1606,58 @@ export class GameScene extends Scene {
 
   // ---------------------------------------------------------------- actions
 
+  // Buffer explicit tool changes only. Never replay a menu, a gift or a
+  // harvest just because the target changed during the previous swing.
+  private queueTool(tx: number, ty: number): void {
+    const source = store.inv.selected;
+    const previous = this.pendingTools.at(-1)?.source ?? this.swingSlot;
+    if (source === previous || this.pendingTools.length >= 2 || !inBounds(tx, ty)) {
+      return;
+    }
+    const item = store.inv.selectedItem();
+    if (
+      item?.kind === "seed" ||
+      (item?.kind === "tool" && (item.tool === "hoe" || item.tool === "can"))
+    ) {
+      this.pendingTools.push({ item, source, tx, ty });
+    }
+  }
+
+  private continueTools(): void {
+    if (this.pendingTools.length === 0) {
+      return;
+    }
+    const { dx, dy } = this.moveIntent();
+    if (this.controlsPaused || this.transitioning || this.uiOpen || dx !== 0 || dy !== 0) {
+      this.pendingTools.length = 0;
+      return;
+    }
+    const from = this.feetTile();
+    while (!this.acting && this.pendingTools.length > 0) {
+      const next = this.pendingTools.shift();
+      if (!next || store.inv.slots[next.source]?.item !== next.item) {
+        continue;
+      }
+      const { tx, ty, item, source } = next;
+      const distance = Math.max(Math.abs(tx - from.tx), Math.abs(ty - from.ty));
+      if (distance > 1 || this.world.objectAt(tx, ty)) {
+        continue;
+      }
+      if (distance > 0) {
+        this.faceTowards(tx, ty);
+      }
+      if (item.kind === "seed") {
+        this.plantSeed(item.crop, tileIdx(tx, ty), source);
+      } else if (item.kind === "tool") {
+        this.useTool(item.tool, tx, ty, tileIdx(tx, ty));
+      }
+      this.swingSlot = source;
+    }
+  }
+
   /** Public: the trailer director drives staged actions through this exact path. */
   tryAction(target?: { tx: number; ty: number }): void {
-    if (this.controlsPaused || this.uiOpen || this.acting || this.transitioning) {
+    if (this.controlsPaused || this.uiOpen || this.transitioning) {
       return;
     }
     if (this.game.loop.frame === this.uiClosedFrame) {
@@ -1441,9 +1668,22 @@ export class GameScene extends Scene {
       return;
     }
     const { tx, ty } = target ?? this.targetTile();
+    if (this.acting) {
+      this.queueTool(tx, ty);
+      return;
+    }
     const obj = inBounds(tx, ty) ? this.world.objectAt(tx, ty) : null;
     const item = store.inv.selectedItem();
 
+    if (millCounter(tx, ty)) {
+      const from = this.feetTile();
+      if (Math.max(Math.abs(from.tx - tx), Math.abs(from.ty - ty)) <= 1) {
+        this.faceTowards(tx, ty);
+        this.uiOpen = true;
+        this.events.emit("open-mill");
+      }
+      return;
+    }
     if (obj) {
       this.actOnObject(obj, tx, ty, item);
       return;
@@ -1502,7 +1742,8 @@ export class GameScene extends Scene {
       }
       case "bin": {
         this.faceTowards(tx, ty);
-        this.shipProduce();
+        this.uiOpen = true;
+        this.events.emit("review-shipment");
         break;
       }
       case "cave": {
@@ -1571,7 +1812,14 @@ export class GameScene extends Scene {
     if (inBounds(tx, ty) && this.world.getGround(tx, ty) === GROUND.water) {
       this.beginAction("water", () => this.refillCan());
     } else if (idx >= 0 && this.world.tilled[idx]) {
-      if (this.canCharge <= 0) {
+      if (this.world.watered[idx]) {
+        this.toast(
+          this.world.crops.has(idx)
+            ? "Already watered. Sleep to grow."
+            : "Soil watered. Ready for seeds.",
+          "#9fd8ff",
+        );
+      } else if (this.canCharge <= 0) {
         this.toast("Out of water — refill at the pond.", "#9fd8ff");
       } else {
         this.beginAction("water", () => this.waterTile(idx));
@@ -1581,7 +1829,7 @@ export class GameScene extends Scene {
     }
   }
 
-  private plantSeed(crop: CropId, idx: number): void {
+  private plantSeed(crop: CropId, idx: number, source = store.inv.selected): void {
     if (idx >= 0 && this.world.tilled[idx] && !this.world.crops.has(idx)) {
       if (!CROPS[crop].seasons.includes(seasonOfDay(this.day))) {
         this.toast(`${CROPS[crop].name} won't grow in ${seasonOfDay(this.day)}.`, "#ffd27a");
@@ -1592,7 +1840,9 @@ export class GameScene extends Scene {
         this.toast(`${farmerTag(holder)} is planting there.`, "#ffd27a");
         return;
       }
-      this.beginAction("doing", () => this.plant(idx, crop));
+      // Hotbar selection can change during the animation. Charge the source
+      // stack only if it still holds the seed this swing started with.
+      this.beginAction("doing", () => this.plant(idx, crop, source));
     } else {
       this.toast(this.world.tilled[idx] ? "Already planted." : "Till the soil first.", "#ffd27a");
     }
@@ -1617,9 +1867,11 @@ export class GameScene extends Scene {
     }
     this.clickPath = [];
     this.acting = true;
+    this.swingSlot = store.inv.selected;
     const [rate, , impactFrame] = ACTION_TIMING[action];
     this.player.play(`p-${action}`, true);
-    if (action !== "doing") {
+    // Pouring costs energy on impact, once we know the plot is still dry.
+    if (action !== "doing" && action !== "water") {
       store.spendEnergy(ENERGY_PER_SWING);
     }
     this.time.delayedCall((impactFrame / rate) * 1000, () => {
@@ -1631,7 +1883,10 @@ export class GameScene extends Scene {
     // next non-action clip to finish (casting, caught) and re-idle mid-pose.
     this.player.once(`animationcomplete-p-${action}`, () => {
       this.acting = false;
-      this.player.play("p-idle", true);
+      this.continueTools();
+      if (!this.acting) {
+        this.player.play("p-idle", true);
+      }
     });
     return true;
   }
@@ -1656,7 +1911,8 @@ export class GameScene extends Scene {
   }
 
   awardXP(skill: SkillId, amount: number): void {
-    const newLevel = store.skills.addXP(skill, amount);
+    const newLevel = store.skills.addXP(skill, amount + store.lessons.bonus(skill));
+    this.requestSave();
     if (newLevel !== null) {
       this.events.emit("levelup", skill, newLevel);
       Sound.wake();
@@ -1673,7 +1929,7 @@ export class GameScene extends Scene {
   // ---- effects ----
 
   private till(idx: number): void {
-    if (idx < 0) {
+    if (idx < 0 || this.world.tilled[idx]) {
       return;
     }
     this.world.tilled[idx] = 1;
@@ -1695,10 +1951,12 @@ export class GameScene extends Scene {
   }
 
   private waterTile(idx: number): void {
-    // Re-soaking wet soil is allowed but is not work done.
-    if (!this.world.watered[idx]) {
-      store.work.watered += 1;
+    // Another farmer can finish watering during the swing.
+    if (!this.world.tilled[idx] || this.world.watered[idx]) {
+      return;
     }
+    store.spendEnergy(ENERGY_PER_SWING);
+    store.work.watered += 1;
     this.world.watered[idx] = 1;
     this.canCharge = Math.max(0, this.canCharge - 1);
     this.refreshSoilTint(idx);
@@ -1718,7 +1976,9 @@ export class GameScene extends Scene {
   }
 
   private refillCan(): void {
+    store.spendEnergy(ENERGY_PER_SWING);
     this.canCharge = CAN_MAX;
+    this.requestSave();
     burst(this, this.player.x, this.player.y - 8, {
       colors: [0x6f_c6_ff, 0x9f_e0_ff],
       count: 12,
@@ -1729,20 +1989,23 @@ export class GameScene extends Scene {
     this.toast("Watering can refilled!", "#9fd8ff");
   }
 
-  private plant(idx: number, crop: CropId): void {
+  private plant(idx: number, crop: CropId, source: number): void {
     const gen = (this.world.gens[idx] ?? 0) + 1;
-    const slot = store.inv.slots[store.inv.selected];
+    const slot = store.inv.slots[source];
     // Planted during the swing: the host's word, or someone's claim came first.
     if (
+      !this.world.tilled[idx] ||
       this.world.crops.has(idx) ||
-      !slot ||
+      !CROPS[crop].seasons.includes(seasonOfDay(this.day)) ||
+      slot?.item.kind !== "seed" ||
+      slot.item.crop !== crop ||
       slot.qty < 1 ||
       this.otherHolder({ gen, idx, kind: "plant" }) !== null
     ) {
       return;
     }
     const ticket = this.claim({ gen, idx, kind: "plant" });
-    store.inv.consumeSlot(store.inv.selected, 1);
+    store.inv.consumeSlot(source, 1);
     this.world.crops.set(idx, { crop, daysGrown: 0 });
     this.world.gens[idx] = gen;
     store.work.planted += 1;
@@ -1802,14 +2065,21 @@ export class GameScene extends Scene {
     const cs = this.world.crops.get(idx);
     const gen = this.world.gens[idx] ?? 0;
     // Gone during the swing: the host's word, or someone's claim came first.
-    if (!cs || this.otherHolder({ gen, idx, kind: "harvest" }) !== null) {
+    if (
+      !cs ||
+      !isMature(CROPS[cs.crop], cs.daysGrown) ||
+      this.otherHolder({ gen, idx, kind: "harvest" }) !== null
+    ) {
       return;
     }
     const ticket = this.claim({ gen, idx, kind: "harvest" });
     const def = CROPS[cs.crop];
     const [lo, hi] = def.yield;
     let n = lo + Math.trunc(Math.random() * (hi - lo + 1));
-    if (Math.random() < store.skills.yieldBonusChance()) {
+    if (
+      Math.random() <
+      store.skills.yieldBonusChance() + (store.lessons.has("willow", 4) ? 0.15 : 0)
+    ) {
       n += 1;
     }
     const item: Item = { crop: cs.crop, kind: "produce" };
@@ -1858,6 +2128,10 @@ export class GameScene extends Scene {
       },
       // The journal and the skill count a harvest once it is this farmer's.
       won: () => {
+        this.tendedCrop = true;
+        if (regionAt(tx, ty) === "Windmill Fields") {
+          this.trailSeason.harvest(this.day, cs.crop);
+        }
         this.showDiscovery(store.collections.recordHarvest(cs.crop, season, accepted));
         this.awardXP("farming", 12);
       },
@@ -2080,8 +2354,8 @@ export class GameScene extends Scene {
     return true;
   }
 
-  sellAll(): number {
-    const total = store.inv.sellAll();
+  sellGoods(selection: readonly SaleLine[]): number {
+    const total = store.inv.sellItems(selection);
     if (total > 0) {
       store.gold += total;
       store.work.goldEarned += total;
@@ -2091,9 +2365,10 @@ export class GameScene extends Scene {
     return total;
   }
 
-  private shipProduce(): void {
-    const total = this.sellAll();
+  shipProduce(selection: readonly SaleLine[]): void {
+    const total = this.sellGoods(selection);
     if (total > 0) {
+      this.trailSeason.shipment(this.day, total);
       const previous = this.shipping.day === this.day ? this.shipping : null;
       this.shipping = {
         day: this.day,
@@ -2112,11 +2387,14 @@ export class GameScene extends Scene {
       }
       this.toast(`Shipped goods for ${total}g!`, "#ffe27a");
     } else {
-      this.toast("Nothing to ship. Gather produce first.", "#ffd27a");
+      this.toast("Nothing to ship. Tools and seeds stay with you.", "#ffd27a");
     }
   }
 
   closeUi(): void {
+    // Moving another slot in the bag may change an onboarding shortcut
+    // without changing the currently equipped item.
+    this.hintKey = undefined;
     this.uiOpen = false;
     this.uiClosedFrame = this.game.loop.frame;
   }
@@ -2296,19 +2574,31 @@ export class GameScene extends Scene {
       animals: store.animalSave(),
       canCharge: this.canCharge,
       collections: store.collections.toJSON(),
+      completedRequests: [...this.completedRequests],
       day: this.day,
+      discoveredRegions: [...this.discoveredRegions],
       energy: store.energy,
+      giftedToday: [...this.giftedToday],
       gold: store.gold,
       hp: store.hp,
       inv: store.inv.toJSON(),
+      lessons: store.lessons.toJSON(),
       npcFriendship: store.npcFriendship,
       player: this.farmPosition,
+      receivedToday: [...this.receivedToday],
       seed: this.seed,
+      shipping: this.shipping,
       skills: store.skills.toJSON(),
+      talkedToday: [...this.talkedToday],
+      tendedCrop: this.tendedCrop,
       timeMin: this.timeMin,
-      v: 3,
+      trailSeason: this.trailSeason.page(this.day),
+      v: 5,
       world: this.world.toJSON(),
     };
+    if (this.solo) {
+      d.privateFarm = true;
+    }
     const outcome = writeSave(d);
     this.saveDirty = outcome.kind === "failure";
     // The mine saves through this stopped scene; its own HUD shows the retry hint.
@@ -2324,19 +2614,16 @@ export class GameScene extends Scene {
     }
   }
 
-  /** Read-only teaching beside the selected tool (ui/action-hints). Memoised on
-   *  (target tile, selected item); every busy state drops the memo, so an
-   *  action's outcome (tilled, watered, out of energy) re-reads on the next
-   *  idle frame instead of every frame. */
+  private hintsHidden(): boolean {
+    return (
+      this.controlsPaused || this.uiOpen || this.transitioning || this.acting || this.fishing.active
+    );
+  }
+
+  /** Sleep, rain and co-op can change a plot while the farmer stands still. */
   actionHint(): string | null {
-    if (
-      this.controlsPaused ||
-      this.uiOpen ||
-      this.transitioning ||
-      this.acting ||
-      this.fishing.active
-    ) {
-      this.hintKey.idx = -1;
+    if (this.hintsHidden()) {
+      this.hintKey = undefined;
       return null;
     }
     const idx = this.targetIdx();
@@ -2344,16 +2631,49 @@ export class GameScene extends Scene {
       return null;
     }
     const item = store.inv.selectedItem();
-    if (idx !== this.hintKey.idx || item !== this.hintKey.item) {
-      this.hintKey.idx = idx;
-      this.hintKey.item = item;
+    if (millCounter(idx % MAP_W, Math.trunc(idx / MAP_W))) {
+      return "Open the mill bakery";
+    }
+    const visitHint = this.npcs.visitorHint(idx % MAP_W, Math.trunc(idx / MAP_W), item);
+    if (visitHint) {
+      return visitHint;
+    }
+    const key = this.hintKey;
+    const guide = dayOneGuide(
+      this.completedRequests,
+      this.day,
+      this.pad.connected,
+      this.touchHints,
+    );
+    const { day, canCharge: charge, amHost: host } = this;
+    const { energy } = store;
+    const tilled = this.world.tilled[idx] === 1;
+    const watered = this.world.watered[idx] === 1;
+    const plant = this.world.crops.get(idx);
+    const crop = plant?.crop;
+    const growth = plant?.daysGrown;
+    if (
+      key?.idx !== idx ||
+      key.item !== item ||
+      key.guide !== guide ||
+      key.day !== day ||
+      key.energy !== energy ||
+      key.charge !== charge ||
+      key.host !== host ||
+      key.tilled !== tilled ||
+      key.watered !== watered ||
+      key.crop !== crop ||
+      key.growth !== growth
+    ) {
+      this.hintKey = { charge, crop, day, energy, growth, guide, host, idx, item, tilled, watered };
       this.hint = hintFor({
-        amHost: this.amHost,
-        canCharge: this.canCharge,
-        energy: store.energy,
+        amHost: host,
+        canCharge: charge,
+        day,
+        energy,
+        guide: guide ? { device: guide, inventory: store.inv } : undefined,
         hasPickaxe: store.inv.count((it) => it.kind === "tool" && it.tool === "pickaxe") > 0,
         item,
-        season: this.season(),
         tx: idx % MAP_W,
         ty: Math.trunc(idx / MAP_W),
         world: this.world,

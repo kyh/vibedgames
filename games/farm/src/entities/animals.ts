@@ -2,6 +2,8 @@ import type Phaser from "phaser";
 import { Math as PhaserMath } from "phaser";
 import { TILE, DEPTH } from "../config";
 import type { World } from "../world/world";
+import { spawnResolver, walk } from "../systems/footing";
+import type { SpawnResolver } from "../systems/footing";
 import { store } from "../systems/store";
 import { ANIMALS, isAnimalKind, randomAnimalName } from "../data/animals";
 import type { AnimalKind, BuildingKind } from "../data/animals";
@@ -25,7 +27,6 @@ export class AnimalManager {
   private scene: GameScene;
   private world: World;
   private live: Live[] = [];
-  private pettedToday = new Set<number>();
 
   constructor(scene: GameScene, world: World) {
     this.scene = scene;
@@ -40,9 +41,9 @@ export class AnimalManager {
     return { x: 12 * TILE, y: 12 * TILE };
   }
 
-  spawnAll(): void {
+  spawnAll(resolveSpawn: SpawnResolver): void {
     for (const d of store.animals) {
-      this.spawnOne(d);
+      this.spawnOne(d, resolveSpawn);
     }
   }
 
@@ -63,14 +64,18 @@ export class AnimalManager {
     return { tx: Math.floor(l.spr.x / TILE), ty: Math.floor((l.spr.y - 1) / TILE) };
   }
 
-  private spawnOne(d: AnimalSave): void {
+  private spawnOne(d: AnimalSave, resolveSpawn = spawnResolver(this.world)): void {
     if (!isAnimalKind(d.kind)) {
       return;
     }
     const def = ANIMALS[d.kind];
     const home = this.homeOf(d.building);
-    const x = d.x || home.x + PhaserMath.Between(-20, 20);
-    const y = d.y || home.y + PhaserMath.Between(-12, 12);
+    const { x, y } = resolveSpawn({
+      x: d.x || home.x + PhaserMath.Between(-20, 20),
+      y: d.y || home.y + PhaserMath.Between(-12, 12),
+    });
+    d.x = x;
+    d.y = y;
     const shadow = this.scene.add
       .sprite(x, y, "char-shadow-tex")
       .setOrigin(0.5, 0.5)
@@ -124,29 +129,38 @@ export class AnimalManager {
   }
 
   tryPet(tx: number, ty: number): boolean {
+    let previous: Live | undefined;
     for (const l of this.live) {
       const ax = Math.floor(l.spr.x / TILE);
       const ay = Math.floor((l.spr.y - 1) / TILE);
-      if (Math.abs(ax - tx) <= 1 && Math.abs(ay - ty) <= 1) {
-        if (this.pettedToday.has(l.data.id)) {
-          floatText(this.scene, l.spr.x, l.spr.y - 16, "♥", "#ffcdd8");
-        } else {
-          this.pettedToday.add(l.data.id);
-          l.data.friendship = Math.min(100, l.data.friendship + 8);
-          burst(this.scene, l.spr.x, l.spr.y - 14, {
-            colors: [0xff_5d_7a, 0xff_9e_d2, 0xff_ff_ff],
-            count: 7,
-            speed: 40,
-            up: true,
-          });
-          floatText(this.scene, l.spr.x, l.spr.y - 16, "♥", "#ff8aa8");
-          Sound.plant();
-          this.scene.tweens.add({ duration: 90, scaleY: 0.85, targets: l.spr, yoyo: true });
-        }
-        return true;
+      if (Math.abs(ax - tx) > 1 || Math.abs(ay - ty) > 1) {
+        continue;
       }
+      // Keep looking when animals overlap. The day lives on the saved animal
+      // so a reload or a round trip to the mine cannot grant a second pet.
+      if (l.data.lastPettedDay === this.scene.day) {
+        previous = l;
+        continue;
+      }
+      l.data.lastPettedDay = this.scene.day;
+      this.scene.trailSeason.pet(this.scene.day);
+      l.data.friendship = Math.min(100, l.data.friendship + 8);
+      this.scene.requestSave();
+      burst(this.scene, l.spr.x, l.spr.y - 14, {
+        colors: [0xff_5d_7a, 0xff_9e_d2, 0xff_ff_ff],
+        count: 7,
+        speed: 40,
+        up: true,
+      });
+      floatText(this.scene, l.spr.x, l.spr.y - 16, "♥", "#ff8aa8");
+      Sound.plant();
+      this.scene.tweens.add({ duration: 90, scaleY: 0.85, targets: l.spr, yoyo: true });
+      return true;
     }
-    return false;
+    if (previous) {
+      floatText(this.scene, previous.spr.x, previous.spr.y - 16, "♥", "#ffcdd8");
+    }
+    return Boolean(previous);
   }
 
   update(dt: number): void {
@@ -166,8 +180,11 @@ export class AnimalManager {
       const dist = Math.hypot(dx, dy);
       if (dist > 1.5 && day) {
         const sp = 14 * dt;
-        l.spr.x += (dx / dist) * sp;
-        l.spr.y += (dy / dist) * sp;
+        const { x, y } = l.spr;
+        walk(this.scene.world, l.spr, (dx / dist) * sp, (dy / dist) * sp);
+        if (x === l.spr.x && y === l.spr.y) {
+          l.target = { x, y };
+        }
         if (dx < -0.2) {
           l.spr.setFlipX(true);
         } else if (dx > 0.2) {
@@ -184,7 +201,7 @@ export class AnimalManager {
 
   // produce overnight; returns a short summary for the morning toast
   runOvernight(): void {
-    this.pettedToday.clear();
+    let missed = 0;
     const counts = new Map<string, number>();
     for (const l of this.live) {
       if (!isAnimalKind(l.data.kind)) {
@@ -195,15 +212,20 @@ export class AnimalManager {
       if (l.data.friendship >= 60 && Math.random() < 0.5) {
         qty += 1;
       }
-      store.inv.add({ kind: "animal_product", product: def.product }, qty);
-      counts.set(def.product, (counts.get(def.product) ?? 0) + qty);
+      const left = store.inv.add({ kind: "animal_product", product: def.product }, qty);
+      missed += left;
+      if (left < qty) {
+        counts.set(def.product, (counts.get(def.product) ?? 0) + qty - left);
+      }
       l.data.producedToday = true;
       l.data.friendship = Math.min(100, l.data.friendship + 1);
     }
-    if (counts.size > 0) {
+    if (counts.size > 0 || missed) {
       const parts = [...counts.entries()].map(([p, n]) => `${n} ${p}`);
+      const received = parts.length ? `Your animals gave you ${parts.join(", ")}.` : "";
+      const full = missed ? `Bag full. ${missed} left behind.` : "";
       this.scene.time.delayedCall(900, () =>
-        this.scene.toast(`Your animals gave you ${parts.join(", ")}.`, "#fff0c0"),
+        this.scene.toast([received, full].filter(Boolean).join(" "), "#fff0c0"),
       );
     }
   }

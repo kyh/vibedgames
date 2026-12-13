@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MAX_CLAIM_KEY_LENGTH } from "@vibedgames/multiplayer";
-import { FARM_SEED } from "../src/config";
+import { FARM_SEED, MAP_W } from "../src/config";
 import { CROPS } from "../src/data/crops";
 import type { Item } from "../src/data/items";
 import type { JsonObject } from "../src/json";
@@ -115,7 +115,7 @@ const freshFarm = (): World => generateFarm(FARM_SEED, map).world;
 const ripeTile = (worlds: World[], gen: number): number => {
   const [first] = worlds;
   assert.ok(first);
-  const idx = first.tilled.findIndex((_, i) => first.canTill(i % 86, Math.trunc(i / 86)));
+  const idx = first.tilled.findIndex((_, i) => first.canTill(i % MAP_W, Math.trunc(i / MAP_W)));
   for (const world of worlds) {
     world.tilled[idx] = 1;
     world.gens[idx] = gen;
@@ -353,4 +353,20 @@ test("a reconnect's claims settle by the room's sync, never by a stale player id
   guest.book.poll(guest.net);
   assert.equal(gaveBack, false, "won");
   assert.equal(ticket.lostTo, null);
+});
+
+test("requests must wait for every optimistic co-op reward to settle", () => {
+  const guest = farmer(partyServer(), "guest", freshFarm());
+  const first = claimKey(EPOCH, { id: 18, kind: "clear" });
+  const second = claimKey(EPOCH, { gen: 2, idx: 11, kind: "harvest" });
+  assert.equal(guest.book.pending, false);
+  guest.book.ask(guest.net, first);
+  guest.book.ask(guest.net, second);
+  guest.book.hear(guest.net, first, "guest");
+  assert.equal(guest.book.pending, true);
+  guest.book.hear(guest.net, second, "host");
+  assert.equal(guest.book.pending, false);
+  guest.book.ask(guest.net, first);
+  guest.book.clear();
+  assert.equal(guest.book.pending, false);
 });

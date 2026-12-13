@@ -113,9 +113,26 @@ export const FISH_IDS = [
 const inSeason = (def: FishDef, season: Season): boolean =>
   def.seasons === "all" || def.seasons.includes(season);
 
+// A local preference changes only relative odds. Every fish on the
+// season's journal page can still be caught at every fishing spot.
+export type FishingSpot = "valley" | "lake" | "cove";
+const LOCAL_CATCH: Record<FishingSpot, readonly FishId[]> = {
+  cove: ["sardine", "tuna", "pufferfish", "salmon"],
+  lake: ["carp", "bass", "trout", "pike"],
+  valley: [],
+};
+
+export const localCatch = (spot: FishingSpot, season: Season): FishDef[] =>
+  LOCAL_CATCH[spot].map((id) => FISH[id]).filter((f) => inSeason(f, season));
+
 // Pick a fish weighted by season, with higher fishing skill nudging toward
 // rarer (lower-weight, higher-value) catches. rng() -> [0,1).
-export const rollFish = (season: Season, fishingLevel: number, rng: () => number): FishDef => {
+export const rollFish = (
+  season: Season,
+  fishingLevel: number,
+  rng: () => number,
+  spot: FishingSpot = "valley",
+): FishDef => {
   const pool = FISH_IDS.map((id) => FISH[id]).filter((f) => inSeason(f, season));
   // skill shifts weight from common toward rare: rarePull in [0..~0.9]
   const rarePull = Math.min(0.9, fishingLevel * 0.09);
@@ -123,7 +140,7 @@ export const rollFish = (season: Season, fishingLevel: number, rng: () => number
     // higher for rarer fish
     const rareness = 1 / f.weight;
     const w = f.weight * (1 - rarePull) + rareness * 40 * rarePull;
-    return { f, w };
+    return { f, w: LOCAL_CATCH[spot].includes(f.id) ? w * 1.75 : w };
   });
   const total = weighted.reduce((s, x) => s + x.w, 0);
   let r = rng() * total;

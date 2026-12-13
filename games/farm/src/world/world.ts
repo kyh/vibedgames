@@ -39,6 +39,8 @@ export interface WorldObject {
   w: number;
   // footprint height in tiles (collision)
   h: number;
+  // Optional row widths from the bottom up, aligned to the footprint's left edge.
+  rowWidths?: readonly number[];
   hp: number;
   maxHp: number;
   // e.g. forage kind, ore kind, tree art
@@ -54,6 +56,10 @@ export const inBounds = (tx: number, ty: number): boolean =>
 export const isClearable = (o: WorldObject): boolean =>
   o.type === "tree" || o.type === "rock" || o.type === "forage";
 
+// Generated ids are stable only within the current co-op room. Save files
+// instead identify a resource by its kind and position across map revisions.
+export const resourceKey = (o: WorldObject): string => `${o.type}:${o.tx}:${o.ty}`;
+
 export const tileIdx = (tx: number, ty: number): number => ty * MAP_W + tx;
 
 // Wide footprints straddle their anchor column, leaning left on even widths.
@@ -62,7 +68,8 @@ const footprintX0 = (o: WorldObject): number => o.tx - Math.floor((o.w - 1) / 2)
 // Buildings/trees occupy their footprint counting up from the anchor tile.
 const covers = (o: WorldObject, tx: number, ty: number): boolean => {
   const x0 = footprintX0(o);
-  return tx >= x0 && tx <= x0 + o.w - 1 && ty >= o.ty - o.h + 1 && ty <= o.ty;
+  const width = o.rowWidths?.[o.ty - ty] ?? o.w;
+  return tx >= x0 && tx < x0 + width && ty >= o.ty - o.h + 1 && ty <= o.ty;
 };
 
 const footprintKeys = (o: WorldObject): number[] => {
@@ -70,7 +77,7 @@ const footprintKeys = (o: WorldObject): number[] => {
   const x0 = footprintX0(o);
   for (let ty = o.ty - o.h + 1; ty <= o.ty; ty += 1) {
     for (let tx = x0; tx < x0 + o.w; tx += 1) {
-      if (inBounds(tx, ty)) {
+      if (inBounds(tx, ty) && covers(o, tx, ty)) {
         keys.push(tileIdx(tx, ty));
       }
     }
@@ -90,8 +97,9 @@ export class World {
   gens: Uint16Array = new Uint16Array(MAP_W * MAP_H);
   objects: WorldObject[] = [];
   nextId = 1;
+  private readonly cleared = new Set<string>();
   // tile idx -> first object (in array order) covering it. Objects never move,
-  // so the index only changes in addObject/removeObject/fromJSON.
+  // so the index only changes in addObject/removeObject/restoreObject.
   private occupied = new Map<number, WorldObject>();
 
   constructor(worldMap?: WorldMap) {
@@ -101,7 +109,7 @@ export class World {
   }
 
   cellKind(tx: number, ty: number): Cell {
-    const v = this.kind[tileIdx(tx, ty)] ?? CELL.void;
+    const v = inBounds(tx, ty) ? (this.kind[tileIdx(tx, ty)] ?? CELL.void) : CELL.void;
     // SAFETY: `kind` bytes are only ever written from CELL constants (the
     // buildSemantics classifiers), so every stored value is a Cell member.
     return v as Cell;
@@ -133,6 +141,7 @@ export class World {
   /** Put back an object removed earlier, under its original id — co-op object
    *  keys name generated ids, which addObject would not keep. */
   restoreObject(o: WorldObject): void {
+    this.cleared.delete(resourceKey(o));
     this.objects.push(o);
     this.indexObject(o);
     this.nextId = Math.max(this.nextId, o.id + 1);
@@ -142,6 +151,9 @@ export class World {
     const i = this.objects.indexOf(o);
     if (i !== -1) {
       this.objects.splice(i, 1);
+      if (isClearable(o)) {
+        this.cleared.add(resourceKey(o));
+      }
     }
     for (const key of footprintKeys(o)) {
       if (this.occupied.get(key) !== o) {
@@ -174,12 +186,16 @@ export class World {
     return this.occupied.get(tileIdx(tx, ty)) ?? null;
   }
 
-  isSolidTile(tx: number, ty: number): boolean {
+  isTerrainBlocked(tx: number, ty: number): boolean {
     if (!inBounds(tx, ty)) {
       return true;
     }
     const k = this.cellKind(tx, ty);
-    if (k === CELL.solid || k === CELL.water || k === CELL.void) {
+    return k === CELL.solid || k === CELL.water || k === CELL.void;
+  }
+
+  isSolidTile(tx: number, ty: number): boolean {
+    if (this.isTerrainBlocked(tx, ty)) {
       return true;
     }
     const o = this.objectAt(tx, ty);
@@ -233,25 +249,24 @@ export class World {
 
   // ---- serialization (dynamic state only; terrain rebuilds from the world map) ----
   toJSON() {
+    // Omitted resources are untouched. Zero means cleared. A returned
+    // co-op resource no longer appears here after the host corrects a claim.
+    const resourceHp: Record<string, number> = {};
+    for (const key of this.cleared) {
+      resourceHp[key] = 0;
+    }
+    for (const o of this.objects) {
+      if (isClearable(o) && o.hp < o.maxHp) {
+        resourceHp[resourceKey(o)] = o.hp;
+      }
+    }
     return {
       crops: [...this.crops.entries()],
-      nextId: this.nextId,
-      objects: this.objects,
+      height: MAP_H,
+      resourceHp,
       tilled: [...this.tilled],
       watered: [...this.watered],
+      width: MAP_W,
     };
-  }
-
-  static fromJSON(d: ReturnType<World["toJSON"]>, worldMap: WorldMap): World {
-    const w = new World(worldMap);
-    w.tilled = new Uint8Array(d.tilled);
-    w.watered = new Uint8Array(d.watered);
-    w.crops = new Map(d.crops);
-    w.objects = d.objects;
-    w.nextId = d.nextId;
-    for (const o of w.objects) {
-      w.indexObject(o);
-    }
-    return w;
   }
 }

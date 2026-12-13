@@ -1,5 +1,8 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scene, Scenes } from "phaser";
+import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
+import type { Dir4 } from "@vibedgames/gamepad";
+import { safeAreaInset } from "@vibedgames/gamepad/phaser";
 import { store } from "../systems/store";
 import { HOTBAR, TOTAL } from "../systems/inventory";
 import { itemIcon, itemName, sellValue, isSellable } from "../data/items";
@@ -14,8 +17,15 @@ import { slotIconScale } from "../render/hotbar-layout";
 const FONT = "ui-monospace, monospace";
 const SZ = 44;
 const GAP = 5;
+const DPAD: readonly Dir4[] = ["up", "down", "left", "right"];
 
 export class InventoryScene extends Scene {
+  private readonly pad = new PhysicalGamepad();
+  private stick: Dir4 | null = null;
+  private cursor = -1;
+  private perRow = HOTBAR;
+  private gameScene!: GameScene;
+  private split = false;
   private picked = -1;
   private cells: { x: number; y: number; idx: number }[] = [];
   private g!: Phaser.GameObjects.Graphics;
@@ -105,14 +115,21 @@ export class InventoryScene extends Scene {
     if (!(game instanceof GameScene)) {
       throw new Error("Inventory requires the Game scene");
     }
+    this.gameScene = game;
+    this.pad.update();
+    this.stick = stickDirection4(this.pad.getStick());
+    this.cursor = this.pad.connected ? store.inv.selected : -1;
     const journal = new JournalView(
       seasonOfDay(game.day),
       (season) => store.collections.page(season),
       {
         close: () => this.close(),
         page: (page) => {
-          this.cameras.main.visible = page === "inventory";
-          this.input.enabled = page === "inventory";
+          this.cameras.main.visible = page !== "journal";
+          this.input.enabled = page !== "journal";
+          if (this.journal && page !== "journal") {
+            this.draw();
+          }
         },
       },
     );
@@ -162,56 +179,49 @@ export class InventoryScene extends Scene {
     );
   }
 
-  // Wide screens: grid of 12 with the skill panel on the right. Narrow
-  // (portrait phone): grid reflows to 6 per row, skills stack below.
+  // A short phone cannot fit a six-row pack plus all five skill tracks.
+  // Keep every slot accessible by moving skills onto their own page there.
   private layout(): void {
     this.cells = [];
-    const W = this.scale.width;
-    const H = this.scale.height;
-    // The native page navigation sits above both original panels.
-    const header = 72;
-    const availableH = H - header;
-    const wide = W >= 700;
-    const perRow = wide ? HOTBAR : 6;
-    this.skillRow = wide ? 44 : 36;
-    const hotRows = Math.ceil(HOTBAR / perRow);
-    const packRows = Math.ceil((TOTAL - HOTBAR) / perRow);
-    let sz = Math.min(SZ, Math.floor((W - 56 + GAP) / perRow) - GAP);
-    if (wide) {
-      // side-by-side: grid + 32 padding + 12 gap + 200 skills + 16 margins
-      sz = Math.min(sz, Math.floor((W - 260 + GAP) / perRow) - GAP);
-    }
-    if (!wide) {
-      // stacked layout must also fit the height (grid + skills + margins)
-      const stackedSkillH = 56 + SKILL_IDS.length * this.skillRow + 10;
-      const gridBudget = availableH - 20 - 52 - 14 - 44 - 12 - stackedSkillH;
-      sz = Math.max(24, Math.min(sz, Math.floor(gridBudget / (hotRows + packRows)) - GAP));
-    }
+    const { top, left, right, bottom } = safeAreaInset();
+    const W = this.scale.width - left - right;
+    const H = this.scale.height - top - bottom;
+    const header = top + 72;
+    const availableH = H - 82;
+    const wide = W >= 766 && H >= 390;
+    this.split = !wide && H < 738;
+    const perRow = wide || (this.split && W >= 470 && W > H) ? HOTBAR : 6;
+    this.perRow = perRow;
+    const hotRows = HOTBAR / perRow;
+    const packRows = (TOTAL - HOTBAR) / perRow;
+    const side = wide ? 212 : 0;
+    const stacked = !wide && !this.split;
+    const below = stacked ? 286 : 0;
+    const pitch = Math.floor(
+      Math.min(
+        SZ + GAP,
+        (W - 52 - side + GAP) / perRow,
+        (availableH - below - 110 + GAP) / (hotRows + packRows),
+      ),
+    );
+    const sz = Math.max(18, pitch - GAP);
     this.sz = sz;
-    const gridW = perRow * (sz + GAP) - GAP;
-    const panelW = gridW + 32;
+    const panelW = Math.max(280, perRow * (sz + GAP) - GAP + 32);
     const hotY0 = 52 + sz / 2;
     const packY0 = hotY0 + hotRows * (sz + GAP) + 14;
     const panelH = packY0 - sz / 2 + packRows * (sz + GAP) - GAP + 44;
-    if (wide) {
-      // skill rows must fit beside the (possibly short) grid panel
-      this.skillRow = Math.max(28, Math.min(44, Math.floor((panelH - 66) / SKILL_IDS.length)));
-    }
-    const skillW = wide ? 200 : panelW;
-    const skillH = wide ? panelH : 56 + SKILL_IDS.length * this.skillRow + 10;
-    let px: number;
-    let py: number;
-    if (wide) {
-      const groupW = panelW + 12 + skillW;
-      px = (W - groupW) / 2;
-      py = header + (availableH - panelH) / 2;
-      this.skillPanel = { h: skillH, w: skillW, x: px + panelW + 12, y: py };
-    } else {
-      px = (W - panelW) / 2;
-      py = header + Math.max(0, (availableH - (panelH + 12 + skillH)) / 2);
-      this.skillPanel = { h: skillH, w: skillW, x: px, y: py + panelH + 12 };
-    }
-    const startX = px + 16 + sz / 2;
+    const groupW = panelW + side;
+    const px = Math.round(left + (W - groupW) / 2);
+    const py = Math.round(header + Math.max(0, (availableH - panelH - below) / 2));
+    const skillH = stacked ? below - 12 : Math.max(panelH, Math.min(availableH, 246));
+    this.skillRow = Math.min(44, Math.floor((skillH - 52) / SKILL_IDS.length));
+    this.skillPanel = {
+      h: skillH,
+      w: wide ? 200 : panelW,
+      x: wide ? px + panelW + 12 : px,
+      y: stacked ? py + panelH + 12 : py,
+    };
+    const startX = px + panelW / 2 - ((perRow - 1) * (sz + GAP)) / 2;
     for (let i = 0; i < TOTAL; i += 1) {
       const local = i < HOTBAR ? i : i - HOTBAR;
       const y0 = i < HOTBAR ? hotY0 : packY0;
@@ -223,7 +233,7 @@ export class InventoryScene extends Scene {
     this.info.setWordWrapWidth(panelW - 24).setFontSize(panelW < 400 ? 11 : 14);
     this.panel = { panelH, panelW, px, py };
     this.titleText.setPosition(px + 14, py + 10);
-    this.journal?.setInventoryBounds(px, py - 64, wide ? panelW + 12 + skillW : panelW);
+    this.journal?.setInventoryBounds(px, py - 64, groupW, this.split);
     this.draw();
   }
 
@@ -232,7 +242,7 @@ export class InventoryScene extends Scene {
   private skillRow = 44;
 
   private onClick(p: Phaser.Input.Pointer): void {
-    if (this.journal?.page === "journal") {
+    if (this.journal?.page !== "inventory") {
       return;
     }
     const hit = this.cells.find(
@@ -241,19 +251,75 @@ export class InventoryScene extends Scene {
     if (!hit) {
       return;
     }
+    this.cursor = -1;
+    this.activateSlot(hit.idx);
+  }
+
+  private activateSlot(index: number): void {
     Sound.click();
     if (this.picked < 0) {
-      if (store.inv.slotAt(hit.idx)) {
-        this.picked = hit.idx;
+      if (store.inv.slotAt(index)) {
+        this.picked = index;
       }
     } else {
-      store.inv.swap(this.picked, hit.idx);
+      store.inv.swap(this.picked, index);
       this.picked = -1;
     }
     this.draw();
   }
 
+  private pollPad(): void {
+    this.pad.update();
+    const stick = stickDirection4(this.pad.getStick());
+    const dir = DPAD.find((d) => this.pad.justPressed(d)) ?? (stick === this.stick ? null : stick);
+    this.stick = stick;
+    if (!this.pad.connected) {
+      this.cursor = -1;
+      return;
+    }
+    if (this.gameScene.controlsPaused || !this.journal) {
+      return;
+    }
+    if (this.pad.justPressed("b")) {
+      if (this.picked >= 0) {
+        this.picked = -1;
+      } else {
+        this.close();
+      }
+      return;
+    }
+    if (this.pad.justPressed("lb") || this.pad.justPressed("rb")) {
+      this.journal.cyclePage(this.pad.justPressed("rb") ? 1 : -1);
+      return;
+    }
+    if (this.journal.page === "inventory") {
+      this.moveCursor(dir);
+    } else if (this.journal.page === "journal" && dir) {
+      if (dir === "left" || dir === "right") {
+        this.journal.browseSeason(dir === "left" ? -1 : 1);
+      } else {
+        this.journal.scrollPage(dir === "up" ? -1 : 1);
+      }
+    }
+  }
+
+  private moveCursor(dir: Dir4 | null): void {
+    if (!dir && !this.pad.justPressed("a")) {
+      return;
+    }
+    const step = { down: this.perRow, left: -1, right: 1, up: -this.perRow };
+    const current = this.cursor < 0 ? store.inv.selected : this.cursor;
+    this.cursor = dir ? (current + step[dir] + TOTAL) % TOTAL : current;
+    if (this.pad.justPressed("a")) {
+      this.activateSlot(this.cursor);
+    }
+  }
+
   override update(): void {
+    this.pollPad();
+    if (this.closing) {
+      return;
+    }
     if (this.journal?.page === "journal") {
       if (this.time.now >= this.nextJournalRefresh) {
         this.nextJournalRefresh = this.time.now + 200;
@@ -284,6 +350,7 @@ export class InventoryScene extends Scene {
       w,
       h,
       this.picked,
+      this.cursor,
       store.gold,
     ];
     for (let i = 0; i < TOTAL; i += 1) {
@@ -305,6 +372,10 @@ export class InventoryScene extends Scene {
   private draw(): void {
     this.drawSig = this.drawSignature();
     const { g } = this;
+    const bag = this.journal?.page === "inventory";
+    this.titleText.setVisible(bag);
+    this.info.setVisible(bag);
+    g.setVisible(bag);
     const { sz } = this;
     g.clear();
     const { px, py, panelW, panelH } = this.panel;
@@ -331,19 +402,23 @@ export class InventoryScene extends Scene {
       g.fillRoundedRect(c.x - sz / 2, c.y - sz / 2, sz, sz, 6);
       g.lineStyle(2, sel ? 0xff_9d_3a : 0x8a_6a_35, 1);
       g.strokeRoundedRect(c.x - sz / 2, c.y - sz / 2, sz, sz, 6);
+      if (this.cursor === c.idx) {
+        g.lineStyle(3, 0x24_4c_78, 1);
+        g.strokeRoundedRect(c.x - sz / 2 - 1, c.y - sz / 2 - 1, sz + 2, sz + 2, 6);
+      }
       const slot = store.inv.slotAt(c.idx);
       const icon = this.icons[c.idx];
       const qtyt = this.qtys[c.idx];
       if (!icon || !qtyt) {
         continue;
       }
-      if (slot) {
+      if (bag && slot) {
         const ic = itemIcon(slot.item);
         icon
           .setVisible(true)
           .setTexture(ic.key, ic.frame)
           .setPosition(c.x, c.y)
-          .setScale(slotIconScale(icon, sz >= 40 ? 32 : 24));
+          .setScale(slotIconScale(icon, Math.min(32, sz - 3)));
         qtyt
           .setText(slot.qty > 1 ? `${slot.qty}` : "")
           .setPosition(c.x + sz / 2 - 4, c.y + sz / 2 - 3);
@@ -353,17 +428,37 @@ export class InventoryScene extends Scene {
       }
     }
     // info line: hovered/picked item
-    const focus = this.picked >= 0 ? store.inv.slotAt(this.picked) : null;
-    this.info.setText(
-      focus
-        ? `${itemName(focus.item)}${isSellable(focus.item) ? `  ·  ${sellValue(focus.item)}g each` : ""}`
-        : "Tap an item, then a slot to move it.",
-    );
-
+    const focus = store.inv.slotAt(this.picked >= 0 ? this.picked : this.cursor);
+    if (this.cursor >= 0) {
+      const item = focus ? itemName(focus.item) : "Empty";
+      this.info.setText(
+        this.picked >= 0 ? `${item} · A Drop · B Cancel` : `${item} · A Move · LB/RB Pages`,
+      );
+    } else {
+      this.info.setText(
+        focus
+          ? `${itemName(focus.item)}${isSellable(focus.item) ? `  ·  ${sellValue(focus.item)}g each` : ""}`
+          : "Tap an item, then a slot to move it.",
+      );
+    }
     this.drawSkills();
   }
 
   private drawSkills(): void {
+    const show = !this.split || this.journal?.page === "skills";
+    for (const node of [
+      this.skillG,
+      this.skillTitle,
+      this.skillGold,
+      ...this.skillLabels,
+      ...this.skillPerks,
+      ...this.skillProgress,
+    ]) {
+      node.setVisible(show);
+    }
+    if (!show) {
+      return;
+    }
     const g = this.skillG;
     g.clear();
     const { x, y, w, h } = this.skillPanel;
@@ -380,7 +475,7 @@ export class InventoryScene extends Scene {
       .setPosition(x + w - 16, y + 12)
       .setOrigin(1, 0)
       .setText(`${store.gold}g`);
-    let ry = y + 56;
+    let ry = y + 47;
     for (const id of SKILL_IDS) {
       const s = store.skills.get(id);
       const need = xpToNext(s.level);
@@ -413,7 +508,7 @@ export class InventoryScene extends Scene {
         );
       }
     }
-    let ry = y + 56;
+    let ry = y + 47;
     for (const [i, id] of SKILL_IDS.entries()) {
       const lbl = this.skillLabels[i];
       if (!lbl) {

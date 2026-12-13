@@ -2,6 +2,7 @@
 // read/write the same inventory, skills, gold and vitals. The World and the
 // day/time clock stay owned by GameScene; only player-carried state is here.
 
+import { Lessons } from "./lessons";
 import { Inventory } from "./inventory";
 import { Skills } from "./skills";
 import { Collections } from "./collections";
@@ -45,6 +46,7 @@ export const workScore = (w: Work): number =>
   w.goldEarned;
 
 class Store {
+  lessons = new Lessons();
   inv: Inventory = Inventory.fresh();
   skills: Skills = Skills.fresh();
   collections = Collections.empty();
@@ -63,6 +65,7 @@ class Store {
   }
 
   initNew(): void {
+    this.lessons = new Lessons();
     this.inv = Inventory.fresh();
     this.skills = Skills.fresh();
     this.collections = Collections.empty();

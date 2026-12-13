@@ -103,6 +103,11 @@ export class FarmSync {
     return this.farmEpoch;
   }
 
+  /** Guest edits that can still be rolled back when the host answers. */
+  get pending(): boolean {
+    return this.pendingTiles.size > 0 || this.pendingClears.size > 0;
+  }
+
   /** A new scene start on the same farm: a guest takes the host's farm whole
    *  again on its next adopt; the farm keeps its epoch, so a host back from
    *  the mine republishes under it and its claims stay good. */

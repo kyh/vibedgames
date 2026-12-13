@@ -15,6 +15,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
+import { MAP_H, MAP_W } from "../src/config.ts";
+
 const gameDir = path.resolve(import.meta.dirname, "..");
 const { chromium } = createRequire(path.join(gameDir, "package.json"))("playwright-core");
 
@@ -22,9 +24,6 @@ const PARTY = "http://localhost:8787";
 const DEV_PORT = 5325;
 /** Past the window in which a silent host gets replaced (~7 s locally). */
 const HOST_STALE_MS = 9000;
-/** Farm tiles are indexed row-major over the fixed 86×48 map. */
-const MAP_W = 86;
-const MAP_H = 48;
 
 /** Fetch that answers null when the server is down; any status (even 404) counts as up. */
 const probe = async (url) => {
@@ -112,8 +111,8 @@ const till = (page) =>
     { h: MAP_H, w: MAP_W },
   );
 
-/** ~1.5 s of the other farmer's clip on this client: [clip, frameIndex] per
- *  33 ms, plus how many times a packet re-seeked the clip meanwhile. */
+/** Sample the remote clip every 33 ms. Inspect each actual frame transition
+ *  for backward motion, since a busy tab can miss frame 1 at a loop boundary. */
 const sampleRemoteClip = (page) =>
   page.evaluate(
     () =>
@@ -123,21 +122,25 @@ const sampleRemoteClip = (page) =>
         const { anims } = farmer.sprite;
         const { setCurrentFrame } = anims;
         let seeks = 0;
+        let back = 0;
         // Phaser steps frames through setCurrentFrame too; only count the
         // network path (RemoteFarmers.seekClip, unminified under vite dev).
         anims.setCurrentFrame = (frame) => {
           if (String(new Error("stack probe").stack).includes("seekClip")) {
             seeks += 1;
           }
+          if (frame.index < anims.currentFrame?.index && frame.index !== 1) {
+            back += 1;
+          }
           return setCurrentFrame.call(anims, frame);
         };
         const samples = [];
         const id = setInterval(() => {
-          samples.push([anims.currentAnim?.key, anims.currentFrame?.index]);
+          samples.push(anims.currentAnim?.key);
           if (samples.length >= 45) {
             clearInterval(id);
             anims.setCurrentFrame = setCurrentFrame;
-            resolve({ samples, seeks });
+            resolve({ back, samples, seeks });
           }
         }, 33);
       }),
@@ -145,21 +148,9 @@ const sampleRemoteClip = (page) =>
 
 /** Swing the selected tool at a tile until the swing lands and the farmer is idle again. */
 const swingAt = async (page, tx, ty) => {
+  await waitFor(page, () => !window.__gs.acting, "ready for next swing");
   await page.evaluate(({ x, y }) => window.__gs.tryAction({ tx: x, ty: y }), { x: tx, y: ty });
-  await waitFor(page, () => !window.__gs.acting, "swing done", { timeoutMs: 3000 });
-};
-
-/** Frames may hold or step forward (or wrap to 1); a step back is a stale network frame. */
-const backwardSteps = (samples) => {
-  let steps = 0;
-  for (let i = 1; i < samples.length; i += 1) {
-    const [, prev] = samples[i - 1];
-    const [, cur] = samples[i];
-    if (cur < prev && cur !== 1) {
-      steps += 1;
-    }
-  }
-  return steps;
+  await waitFor(page, () => !window.__gs.acting, "swing done");
 };
 
 const startVite = async () => {
@@ -235,6 +226,14 @@ const main = async () => {
       timeoutMs: 5000,
     });
     step("guest's till reaches the host world", true, `tile ${guestTile}`);
+    const persisted = await host.evaluate((i) => {
+      const gs = window.__gs;
+      // Flush a pending debounced save without issuing any host action.
+      gs.retryPendingSave(3.1);
+      const raw = localStorage.getItem("farm-rpg-save-v1");
+      return raw && JSON.parse(raw).world.tilled[i] === 1;
+    }, guestTile);
+    step("a guest edit alone updates the host's saved farm", persisted);
     const hostTile = await till(host);
     await waitFor(guest, (i) => window.__gs.world.tilled[i] === 1, "guest adopts host till", {
       arg: hostTile,
@@ -287,12 +286,16 @@ const main = async () => {
 
     // The other farmer's walk clip runs locally between packets: no re-seeks
     // while the clip is unchanged, frames only hold or advance.
+    // The porch ends at a wall after one step. Use the long village road
+    // so a blocked farmer correctly switching to idle cannot end the sample.
+    await host.evaluate(() => {
+      window.__gs.player.setPosition(39 * 16 + 8, 30 * 16 + 9);
+    });
     await host.keyboard.down("d");
     await wait(600);
-    const { samples, seeks } = await sampleRemoteClip(guest);
+    const { back, samples, seeks } = await sampleRemoteClip(guest);
     await host.keyboard.up("d");
-    const walking = samples.filter(([k]) => k === "p-walk").length;
-    const back = backwardSteps(samples);
+    const walking = samples.filter((k) => k === "p-walk").length;
     step(
       "remote walk clip runs locally between packets",
       walking >= 40 && seeks === 0 && back === 0,
@@ -304,7 +307,8 @@ const main = async () => {
     const home = await host.evaluate(() => {
       const { player } = window.__gs;
       const was = { x: player.x, y: player.y };
-      player.setPosition(80 * 16 + 8, 20 * 16 + 12);
+      // Use walkable ground in the new valley. The old target was open sea.
+      player.setPosition(120 * 16 + 8, 30 * 16 + 12);
       return was;
     });
     await waitFor(guest, () => window.__gs.remoteFarmers.count() === 0, "far host hidden", {
