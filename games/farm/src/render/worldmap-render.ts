@@ -1,7 +1,10 @@
 import type Phaser from "phaser";
 import { Tilemaps } from "phaser";
+import { spriteFoot } from "../world/sprite-foot.ts";
 import { TILE, DEPTH } from "../config.ts";
 import {
+  DECO_CLIMB,
+  STRUCTURE_SPACERS,
   tileIndex,
   tileFlipX,
   tileFlipY,
@@ -15,13 +18,19 @@ import type { WorldMap, WorldMapTileLayer, WorldMapSprite, DecoDef } from "../wo
 const D = {
   cloudShadow: 800_000,
   clouds: 850_000,
+
   cloudsUnder: DEPTH.ground + 0.2,
+
   decoFlat: DEPTH.decalLow,
+
   groundProps: DEPTH.decalLow + 0.5,
   land: DEPTH.ground + 0.4,
+
   overlayFx: 700_000,
   paths: DEPTH.ground + 0.6,
+
   sea: DEPTH.ground,
+
   shadows: DEPTH.ground + 0.8,
 } as const;
 
@@ -53,7 +62,9 @@ const markOccupied = (
 
   for (const l of layers) {
     for (let i = 0; i < w * h; i += 1) {
-      if ((l.grid[i] ?? -1) >= 0 && keep(i % w, Math.trunc(i / w))) {
+      const v = l.grid[i] ?? -1;
+
+      if (v >= 0 && !STRUCTURE_SPACERS.has(tileIndex(v)) && keep(i % w, Math.trunc(i / w))) {
         occupied[i] = 1;
       }
     }
@@ -92,7 +103,7 @@ const labelComponents = (w: number, h: number, occupied: Uint8Array) => {
 
         for (let dy = -1; dy <= 1; dy += 1) {
           for (let dx = -1; dx <= 1; dx += 1) {
-            if (dx === 0 && dy === 0) {
+            if (Math.abs(dx) + Math.abs(dy) !== 1) {
               continue;
             }
 
@@ -105,7 +116,7 @@ const labelComponents = (w: number, h: number, occupied: Uint8Array) => {
 
             const ni = ny * w + nx;
 
-            if ((occupied[ni] ?? 0) !== 0 && compId[ni] === -1) {
+            if (Boolean(occupied[ni]) && compId[ni] === -1) {
               compId[ni] = id;
               queue.push(ni);
             }
@@ -231,7 +242,7 @@ const decorateLayer = (
         continue;
       }
 
-      const t: Phaser.Tilemaps.Tile | null = tl.getTileAt(x, y);
+      const t = tl.getTileAt(x, y);
 
       if (t === null) {
         continue;
@@ -274,15 +285,12 @@ const renderSolidDeco = (map: WorldMap, deco1: WorldMapTileLayer, imageTile: Ima
   }
 };
 
-const mountedDepth = (
-  map: WorldMap,
-  structures: Components,
-  s: WorldMapSprite,
-  def: DecoDef,
-  bottomY: number,
-) => {
-  const ax = Math.floor((s.x - def.ox + def.fw / 2) / TILE);
-  const ay = Math.floor((bottomY - 1) / TILE);
+const mountedDepth = (map: WorldMap, structures: Components, s: WorldMapSprite, def: DecoDef) => {
+  const { x, y: bottomY } = spriteFoot(s, def);
+
+  const hub = s.sprite.startsWith("spr_deco_windmill");
+  const ax = Math.floor(x / TILE);
+  const ay = Math.floor((hub ? s.y : bottomY - 1) / TILE);
 
   if (ax < 0 || ax >= map.w || ay < 0 || ay >= map.h) {
     return DEPTH.entityBase + bottomY;
@@ -327,23 +335,21 @@ const placeSprites = (
     const spr = scene.add.sprite(s.x, s.y, "deco-atlas", `${s.sprite}/0`);
     spr.setOrigin(def.fw > 0 ? def.ox / def.fw : 0.5, def.fh > 0 ? def.oy / def.fh : 0.5);
     spr.setScale(s.sx, s.sy);
+
     const isPureShadow = s.sprite.endsWith("shadow") && !s.sprite.endsWith("withshadow");
 
     if (isPureShadow) {
       spr.setAlpha(0.3);
     }
 
-    const bottomY = s.y - def.oy + def.fh;
     const isOverlay = s.sprite.startsWith("chimneysmoke") || s.sprite.startsWith("spr_deco_glint");
 
     if (isOverlay) {
       spr.setDepth(D.overlayFx);
-    } else if (s.layer === "Assets_2") {
+    } else if (s.layer === "Assets_2" || isPureShadow) {
       spr.setDepth(D.groundProps);
     } else {
-      spr.setDepth(
-        isPureShadow ? DEPTH.entityBase + bottomY : mountedDepth(map, structures, s, def, bottomY),
-      );
+      spr.setDepth(mountedDepth(map, structures, s, def));
     }
 
     if (def.frames > 1 && scene.anims.exists(key)) {
@@ -353,6 +359,40 @@ const placeSprites = (
   }
 
   return skipped;
+};
+
+const drawStructures = (map: WorldMap, imageTile: ImageTile) => {
+  const buildings = map.tileLayers.filter((l) => l.name === "building");
+  const structures = renderComponents(map, buildings, (x, y) => !inField(x, y), imageTile);
+
+  for (const name of ["walls", "decoration_02", "decoration_03"]) {
+    const layer = layerByName(map, name);
+
+    if (!layer) {
+      continue;
+    }
+
+    for (const [i, v] of layer.grid.entries()) {
+      if (v < 0 || STRUCTURE_SPACERS.has(tileIndex(v))) {
+        continue;
+      }
+
+      const x = i % map.w;
+      const y = Math.floor(i / map.w);
+
+      if (inField(x, y)) {
+        continue;
+      }
+
+      const id = structures.compId[i] ?? -1;
+      const base = structures.bottoms[id] ?? y;
+
+      const deck = id < 0 && DECO_CLIMB.has(tileIndex(v));
+      imageTile(v, x, y, deck ? D.groundProps : DEPTH.entityBase + (base + 1) * TILE);
+    }
+  }
+
+  return structures;
 };
 
 export const buildWorldMap = (
@@ -392,6 +432,7 @@ export const buildWorldMap = (
 
   const imageTile: ImageTile = (v, tx, ty, depth) => {
     const idx = tileIndex(v);
+
     const img = scene.add.image(tx * TILE + TILE / 2, ty * TILE + TILE / 2, "atlas", idx);
     img.setFlip(tileFlipX(v), tileFlipY(v));
 
@@ -439,13 +480,7 @@ export const buildWorldMap = (
     renderSolidDeco(map, deco1, imageTile);
   }
 
-  const structureLayers = ["building", "walls", "decoration_02", "decoration_03"].flatMap((n) => {
-    const l = layerByName(map, n);
-
-    return l === null ? [] : [l];
-  });
-
-  const structures = renderComponents(map, structureLayers, (x, y) => !inField(x, y), imageTile);
+  const structures = drawStructures(map, imageTile);
   const forest = layerByName(map, "forest");
 
   if (forest) {
@@ -461,6 +496,7 @@ export const buildWorldMap = (
     const l = makeLayer(cloudShadow, D.cloudShadow);
 
     if (l) {
+      l.setAlpha(0.5);
       cloudTargets.push(l);
     }
   }
@@ -471,6 +507,7 @@ export const buildWorldMap = (
     const l = makeLayer(clouds, D.clouds);
 
     if (l) {
+      l.setAlpha(0.5);
       cloudTargets.push(l);
     }
   }

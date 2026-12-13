@@ -1,3 +1,5 @@
+import { parseJson } from "@vibedgames/multiplayer";
+import { isJsonObject } from "../src/json.ts";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -5,13 +7,13 @@ import { flagValue, poll, repeat, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 
+import { MAP_W, MAP_H } from "../src/config.ts";
+
 const gameDir = path.resolve(import.meta.dirname, "..");
 
 const PARTY = "http://localhost:8787";
 const DEV_PORT = 5325;
 const HOST_STALE_MS = 9000;
-const MAP_W = 86;
-const MAP_H = 48;
 
 const probe = async (url: string) => {
   try {
@@ -153,7 +155,11 @@ type ClipSample = [key: string | undefined, index: number | undefined];
 
 const sampleRemoteClip = async (page: Page) =>
   await page.evaluate(async () => {
-    const { promise, resolve } = Promise.withResolvers<{ samples: ClipSample[]; seeks: number }>();
+    const { promise, resolve } = Promise.withResolvers<{
+      back: number;
+      samples: ClipSample[];
+      seeks: number;
+    }>();
 
     const [farmer] = window.__gs?.remoteFarmers?.farmers.values() ?? [];
 
@@ -164,9 +170,14 @@ const sampleRemoteClip = async (page: Page) =>
     const { anims } = farmer.sprite;
     const setCurrentFrame = anims.setCurrentFrame.bind(anims);
     let seeks = 0;
+    let back = 0;
     anims.setCurrentFrame = (next) => {
       if ((new Error("stack probe").stack ?? "").includes("seekClip")) {
         seeks += 1;
+      }
+
+      if (next.index !== 1 && next.index < (anims.currentFrame?.index ?? 0)) {
+        back += 1;
       }
 
       return setCurrentFrame(next);
@@ -180,7 +191,7 @@ const sampleRemoteClip = async (page: Page) =>
       if (samples.length >= 45) {
         clearInterval(id);
         anims.setCurrentFrame = setCurrentFrame;
-        resolve({ samples, seeks });
+        resolve({ back, samples, seeks });
       }
     }, 33);
 
@@ -188,26 +199,18 @@ const sampleRemoteClip = async (page: Page) =>
   });
 
 const swingAt = async (page: Page, tx: number, ty: number) => {
+  await waitFor(
+    async () => await page.evaluate(() => window.__gs?.acting === false),
+    "ready for next swing",
+  );
   await page.evaluate(
     ({ x, y }) => {
       window.__gs?.tryAction({ tx: x, ty: y });
     },
     { x: tx, y: ty },
   );
-  await waitFor(
-    async () => await page.evaluate(() => window.__gs?.acting === false),
-    "swing done",
-    3000,
-  );
+  await waitFor(async () => await page.evaluate(() => window.__gs?.acting === false), "swing done");
 };
-
-const backwardSteps = (samples: ClipSample[]) =>
-  samples.filter((sample, i) => {
-    const prev = samples[i - 1]?.[1];
-    const [, cur] = sample;
-
-    return i > 0 && prev !== undefined && cur !== undefined && cur < prev && cur !== 1;
-  }).length;
 
 const startDev = async () => {
   const urlArg = flagValue("--url");
@@ -220,6 +223,19 @@ const startDev = async () => {
   const child = await startVite({ gameDir, port: DEV_PORT, timeoutMs: 20_000, url: base });
 
   return { base, child };
+};
+
+const guestEditSaved = async (host: Page, guestTile: number) => {
+  const persisted = await host.evaluate(() => {
+    window.__gs?.retryPendingSave(3.1);
+
+    return localStorage.getItem("farm-rpg-save-v1");
+  });
+
+  const data = parseJson(persisted ?? "null");
+  const world = isJsonObject(data) ? data.world : null;
+
+  return isJsonObject(world) && Array.isArray(world.tilled) && world.tilled[guestTile] === 1;
 };
 
 const main = async () => {
@@ -276,6 +292,8 @@ const main = async () => {
       5000,
     );
     step("guest's till reaches the host world", true, `tile ${guestTile}`);
+
+    step("a guest edit alone updates the host's saved farm", await guestEditSaved(host, guestTile));
     const hostTile = await till(host);
     await waitFor(async () => await isTilled(guest, hostTile), "guest adopts host till", 5000);
     step("host's till reaches the guest world", true, `tile ${hostTile}`);
@@ -340,12 +358,15 @@ const main = async () => {
     );
     step("host's picked mushroom is gone on the guest", true, `object ${picked}`);
 
+    await host.evaluate(() => {
+      window.__gs?.player.setPosition(39 * 16 + 8, 30 * 16 + 9);
+    });
     await host.keyboard.down("d");
     await wait(600);
-    const { samples, seeks } = await sampleRemoteClip(guest);
+    const { back, samples, seeks } = await sampleRemoteClip(guest);
     await host.keyboard.up("d");
     const walking = samples.filter(([k]) => k === "p-walk").length;
-    const back = backwardSteps(samples);
+
     step(
       "remote walk clip runs locally between packets",
       walking >= 40 && seeks === 0 && back === 0,
@@ -360,7 +381,7 @@ const main = async () => {
       }
 
       const was = { x: player.x, y: player.y };
-      player.setPosition(80 * 16 + 8, 20 * 16 + 12);
+      player.setPosition(120 * 16 + 8, 30 * 16 + 12);
 
       return was;
     });

@@ -1,8 +1,8 @@
+import { parseJson, MAX_CLAIM_KEY_LENGTH } from "@vibedgames/multiplayer";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { MAX_CLAIM_KEY_LENGTH, parseJson } from "@vibedgames/multiplayer";
-import { FARM_SEED } from "../src/config.ts";
+import { FARM_SEED, MAP_W } from "../src/config.ts";
 import { CROPS } from "../src/data/crops.ts";
 import type { Item } from "../src/data/items.ts";
 import type { JsonObject } from "../src/json.ts";
@@ -87,12 +87,14 @@ const farmer = (server: Server, playerId: string, world: World) => {
     bag: Inventory.fresh(),
     book: new ClaimBook(),
     claims,
+
     flush() {
       for (const { key, ttlMs } of outbox.splice(0)) {
         server.claim(net.playerId, key, ttlMs);
       }
     },
     net,
+
     read(onClaim: (key: string, owner: string | null) => void = () => {}) {
       for (const [key, owner] of server.inbox(net.playerId).splice(0)) {
         if (owner === null) {
@@ -116,7 +118,7 @@ const freshFarm = () => generateFarm(FARM_SEED, map).world;
 const ripeTile = (worlds: World[], gen: number) => {
   const [first] = worlds;
   assert.ok(first);
-  const idx = first.tilled.findIndex((_, i) => first.canTill(i % 86, Math.trunc(i / 86)));
+  const idx = first.tilled.findIndex((_, i) => first.canTill(i % MAP_W, Math.trunc(i / MAP_W)));
 
   for (const world of worlds) {
     world.tilled[idx] = 1;
@@ -264,6 +266,7 @@ test("the host claims like anyone: a guest's claim that lands first wins", () =>
   assert.ok(hostTicket && guestTicket);
   guest.flush();
   host.flush();
+
   host.read(room.onClaim);
   guest.read(hear(guest));
   assert.equal(hostTicket.lostTo, "guest");
@@ -361,11 +364,29 @@ test("a reconnect's claims settle by the room's sync, never by a stale player id
       gaveBack = true;
     },
   });
+
   server.claim("new-id", key);
   guest.read();
   assert.equal(ticket.lostTo, null, "unheard while connecting");
+
   guest.net.playerId = "new-id";
   guest.book.poll(guest.net);
   assert.equal(gaveBack, false, "won");
   assert.equal(ticket.lostTo, null);
+});
+
+test("requests must wait for every optimistic co-op reward to settle", () => {
+  const guest = farmer(partyServer(), "guest", freshFarm());
+  const first = claimKey(EPOCH, { id: 18, kind: "clear" });
+  const second = claimKey(EPOCH, { gen: 2, idx: 11, kind: "harvest" });
+  assert.equal(guest.book.pending, false);
+  guest.book.ask(guest.net, first);
+  guest.book.ask(guest.net, second);
+  guest.book.hear(guest.net, first, "guest");
+  assert.equal(guest.book.pending, true);
+  guest.book.hear(guest.net, second, "host");
+  assert.equal(guest.book.pending, false);
+  guest.book.ask(guest.net, first);
+  guest.book.clear();
+  assert.equal(guest.book.pending, false);
 });

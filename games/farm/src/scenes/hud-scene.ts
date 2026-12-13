@@ -1,5 +1,7 @@
+import { MILL_SIZE, millMenu } from "../render/mill.ts";
+import type { Bake } from "../systems/mill.ts";
 import type Phaser from "phaser";
-import { BlendModes, Math as PhaserMath, Scene, Scenes } from "phaser";
+import { BlendModes, Scene, Scenes } from "phaser";
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import type { Dir4 } from "@vibedgames/gamepad";
 import { attachVirtualGamepad, safeAreaInset } from "@vibedgames/gamepad/phaser";
@@ -8,6 +10,8 @@ import type { MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
 import { HOTBAR } from "../systems/inventory.ts";
 import { store } from "../systems/store.ts";
 import { itemIcon, itemName } from "../data/items.ts";
+import { saleCounter, saleDraft, saleLayout } from "../render/sale-counter.ts";
+import type { SaleDraft } from "../render/sale-counter.ts";
 import { CROPS, CROP_ORDER } from "../data/crops.ts";
 import { MAX_ENERGY, CAN_MAX } from "../config.ts";
 import { seasonName, seasonIcon } from "../data/calendar.ts";
@@ -18,6 +22,8 @@ import { ANIMALS, COOP_ANIMALS, BARN_ANIMALS } from "../data/animals.ts";
 import type { AnimalKind, BuildingKind } from "../data/animals.ts";
 import { SKILL_NAMES } from "../systems/skills.ts";
 import type { SkillId } from "../systems/skills.ts";
+import { ValleyMap } from "../render/valley-map.ts";
+import { bagIcon, drawSlot, drawVitals, weatherWindow, woodFrame } from "../render/farm-hud-art.ts";
 import { Sound } from "../render/audio.ts";
 import { hotbarGrid, hotbarKey, slotIconScale } from "../render/hotbar-layout.ts";
 import { skillPerk } from "../render/skill-readout.ts";
@@ -32,13 +38,8 @@ const BIG_BTN_H = 44;
 const FOCUS_RING = 0xff_e2_7a;
 const FOCUS_RING_GAP = 3;
 const DPAD: readonly Dir4[] = ["up", "down", "left", "right"];
-const SLOT = 42;
+const SLOT = 48;
 const PAD = 4;
-
-const BAR_FULL = 0x7e_d9_57;
-const BAR_HP_FULL = 0xff_7b_7b;
-const BAR_LOW = 0xff_cf_4d;
-const BAR_EMPTY = 0xff_5d_5d;
 
 const CONNECTION_NOTICE: Partial<
   Record<MultiplayerConnectionStatus, { text: string; color: string }>
@@ -47,25 +48,15 @@ const CONNECTION_NOTICE: Partial<
   reconnecting: { color: "#ffd27a", text: "Reconnecting…" },
 };
 
-export type ModalKind = "shop" | "animals" | "sleep";
+type SaleKind = "shipping" | "selling";
+
+export type ModalKind = "mill" | "shop" | "animals" | "sleep" | SaleKind;
 
 interface ModalButton {
   node: Phaser.GameObjects.Container;
   ring: Phaser.GameObjects.Graphics;
   press: () => void;
 }
-
-const barColor = (frac: number, full: number) => {
-  if (frac > 0.5) {
-    return full;
-  }
-
-  if (frac > 0.25) {
-    return BAR_LOW;
-  }
-
-  return BAR_EMPTY;
-};
 
 const formatClock = (min: number) => {
   const h = Math.floor(min / 60);
@@ -92,13 +83,6 @@ const sleepDetail = (preview: ReturnType<GameScene["overnightPreview"]>) => {
   return "";
 };
 
-const panelRect = (g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) => {
-  g.fillStyle(0x00_00_00, 0.4);
-  g.fillRoundedRect(x, y, w, h, 8);
-  g.lineStyle(2, 0xf3_e2_bf, 0.5);
-  g.strokeRoundedRect(x, y, w, h, 8);
-};
-
 interface ToastNotice {
   message: string;
   color: string;
@@ -122,10 +106,13 @@ export class HudScene extends Scene {
     key: Phaser.GameObjects.Text;
     zone: Phaser.GameObjects.Zone;
   }[] = [];
+
   private slot = SLOT;
+
   private perRow = HOTBAR;
   private inset: Inset = { bottom: 0, left: 0, right: 0, top: 0 };
   private touchUi: Phaser.GameObjects.Container[] = [];
+  private valley!: ValleyMap;
   private topPanel!: Phaser.GameObjects.Graphics;
   private dayText!: Phaser.GameObjects.Text;
   private seasonText!: Phaser.GameObjects.Text;
@@ -137,19 +124,25 @@ export class HudScene extends Scene {
   private toolTip!: Phaser.GameObjects.Text;
   private actionTip: Phaser.GameObjects.Text | null = null;
   private notices: ToastNotice[] = [];
+
   private netNotice!: Phaser.GameObjects.Text;
+
   private netShown: MultiplayerConnectionStatus | null = null;
   private dayCard: DayCard | null = null;
   private modal: Phaser.GameObjects.Container | null = null;
   private modalKind: ModalKind | null = null;
+  private saleSelection?: SaleDraft;
   private modalButtons: ModalButton[] = [];
   private modalFocus = -1;
+
   private modalOpenedFrame = 0;
   private readonly pad = new PhysicalGamepad();
   private padStickDir: Dir4 | null = null;
   private dialogueBox: Phaser.GameObjects.Container | null = null;
+  private tray!: Phaser.GameObjects.Graphics;
   private hotbar!: Phaser.GameObjects.Container;
   private onResize?: () => void;
+
   private hudSig = "";
 
   constructor() {
@@ -164,6 +157,23 @@ export class HudScene extends Scene {
     }
 
     this.g = game;
+    this.valley = new ValleyMap(game);
+
+    const updateValley = () => {
+      this.valley.update();
+    };
+
+    game.events.on("controls-paused", updateValley);
+    this.events.once(Scenes.Events.SHUTDOWN, () => {
+      game.events.off("controls-paused", updateValley);
+      this.valley.destroy();
+    });
+    this.input.keyboard?.on("keydown-V", (event: KeyboardEvent) => {
+      if (!event.repeat) {
+        this.valley.toggle();
+      }
+    });
+
     this.slotNodes = [];
     this.modal = null;
     this.modalButtons = [];
@@ -181,7 +191,9 @@ export class HudScene extends Scene {
     for (const e of [
       "toast",
       "daybanner",
+      "open-mill",
       "open-shop",
+      "review-shipment",
       "open-animal-shop",
       "confirm-sleep",
       "levelup",
@@ -198,14 +210,15 @@ export class HudScene extends Scene {
       fontStyle: "bold",
     });
     this.seasonText = this.add.text(0, 0, "", {
-      color: "#dfe9ff",
+      color: "#f6d795",
       fontFamily: FONT,
       fontSize: "12px",
     });
     this.clockText = this.add.text(0, 0, "", {
-      color: "#dfe9ff",
+      color: "#fff6d5",
       fontFamily: FONT,
-      fontSize: "13px",
+      fontSize: "14px",
+      fontStyle: "bold",
     });
 
     this.rightPanel = this.add.graphics();
@@ -219,7 +232,7 @@ export class HudScene extends Scene {
         .text(0, 0, "", {
           color: "#fff6d5",
           fontFamily: FONT,
-          fontSize: "10px",
+          fontSize: "11px",
           fontStyle: "bold",
           stroke: "#231a12",
           strokeThickness: 2,
@@ -230,9 +243,12 @@ export class HudScene extends Scene {
 
     this.toolTip = this.add
       .text(0, 0, "", {
+        backgroundColor: "#36221ded",
         color: "#fff6d5",
         fontFamily: FONT,
-        fontSize: "12px",
+        fontSize: "14px",
+        fontStyle: "bold",
+        padding: { x: 8, y: 3 },
         stroke: "#2a1e0e",
         strokeThickness: 3,
       })
@@ -241,9 +257,12 @@ export class HudScene extends Scene {
     this.actionTip = this.add
       .text(0, 0, "", {
         align: "center",
+        backgroundColor: "#36221ded",
         color: "#ffe27a",
         fontFamily: FONT,
-        fontSize: "12px",
+        fontSize: "14px",
+        fontStyle: "bold",
+        padding: { x: 8, y: 3 },
         stroke: "#2a1e0e",
         strokeThickness: 3,
       })
@@ -296,6 +315,12 @@ export class HudScene extends Scene {
         this.dayBanner(day, season, weather, recap);
       },
     );
+    this.g.events.on("review-shipment", () => {
+      this.openSale("shipping");
+    });
+    this.g.events.on("open-mill", () => {
+      this.openMill();
+    });
     this.g.events.on("open-shop", () => {
       this.openShop();
     });
@@ -329,6 +354,8 @@ export class HudScene extends Scene {
 
   private buildHotbar() {
     this.hotbar = this.add.container(0, 0);
+    this.tray = this.add.graphics();
+    this.hotbar.add(this.tray);
 
     for (let i = 0; i < HOTBAR; i += 1) {
       const bg = this.add.graphics();
@@ -347,14 +374,13 @@ export class HudScene extends Scene {
 
       const key = this.add
         .text(0, 0, hotbarKey(i), {
-          color: "#fff",
+          color: "#57311d",
           fontFamily: FONT,
-          fontSize: "10px",
-          stroke: "#000",
-          strokeThickness: 2,
+          fontSize: "11px",
+          fontStyle: "bold",
         })
         .setOrigin(0, 0)
-        .setAlpha(0.7);
+        .setAlpha(1);
 
       const zone = this.makeSlotZone(i, SLOT);
       this.slotNodes.push({ bg, icon, key, qty, zone });
@@ -381,28 +407,20 @@ export class HudScene extends Scene {
       return;
     }
 
-    const mk = (icon: string, onTap: () => void) => {
-      const c = this.add.container(0, 0).setDepth(60);
-      const g = this.add.graphics();
-      g.fillStyle(0x00_00_00, 0.35);
-      g.fillCircle(0, 0, 24);
-      g.lineStyle(2, 0xf3_e2_bf, 0.5);
-      g.strokeCircle(0, 0, 24);
-      const t = this.add.text(0, 0, icon, { fontSize: "22px" }).setOrigin(0.5);
-      const z = this.add.zone(0, 0, 52, 52).setInteractive({ useHandCursor: true });
-      z.on("pointerdown", () => {
-        Sound.click();
-        onTap();
-      });
-      c.add([g, t, z]);
-      this.touchUi.push(c);
+    const c = this.add.container(0, 0).setDepth(60);
+    const g = this.add.graphics();
+    bagIcon(g);
+    const z = this.add.zone(0, 0, 44, 44).setInteractive({ useHandCursor: true });
+    z.on("pointerdown", () => {
+      if (this.g.controlsPaused || this.g.uiOpen) {
+        return;
+      }
 
-      return t;
-    };
-
-    mk("🎒", () => {
+      Sound.click();
       this.g.toggleInventory();
     });
+    c.add([g, z]);
+    this.touchUi.push(c);
   }
 
   private slotPos(i: number, W: number, H: number) {
@@ -411,7 +429,11 @@ export class HudScene extends Scene {
     const rows = Math.ceil(HOTBAR / this.perRow);
 
     return {
-      x: (W - total) / 2 + this.slot / 2 + (i % this.perRow) * pitch,
+      x:
+        this.inset.left +
+        (W - this.inset.left - this.inset.right - total) / 2 +
+        this.slot / 2 +
+        (i % this.perRow) * pitch,
       y:
         H -
         this.slot / 2 -
@@ -432,11 +454,12 @@ export class HudScene extends Scene {
     const H = this.scale.height;
     this.inset = safeAreaInset();
     const { top: it, right: ir, left: il } = this.inset;
-    const { slot, perRow } = hotbarGrid(W - 12 - il - ir, SLOT, PAD);
+    const { slot, perRow } = hotbarGrid(W - 24 - il - ir, SLOT, PAD);
 
     if (slot !== this.slot || perRow !== this.perRow) {
       this.slot = slot;
       this.perRow = perRow;
+
       this.hudSig = "";
 
       for (const [i, n] of this.slotNodes.entries()) {
@@ -456,44 +479,75 @@ export class HudScene extends Scene {
       const { x, y } = this.slotPos(i, W, H);
       n.icon.setPosition(x, y);
       n.qty.setPosition(x + slot / 2 - 4, y + slot / 2 - 3);
-      n.key.setPosition(x - slot / 2 + 3, y - slot / 2 + 2);
+      n.key.setPosition(x - slot / 2 + 5, y - slot / 2 + 4);
       n.zone.setPosition(x, y);
     }
 
-    this.dayText.setPosition(24 + il, 18 + it);
-    this.seasonText.setPosition(24 + il, 38 + it);
-    this.clockText.setPosition(24 + il, 56 + it);
-    this.goldText.setPosition(W - 22 - ir, 28 + it);
-    this.vitals?.hp.setPosition(W - 92 - ir, 50 + it);
-    this.vitals?.energy.setPosition(W - 92 - ir, 64 + it);
-    this.toolTip.setPosition(W / 2, this.hotbarTop(H) - 8);
+    const { x, y, right, width, showWindow } = this.panelGeometry(W);
+    const textX = x + (showWindow ? 61 : 12);
+    this.dayText.setPosition(textX, y + 9);
+    this.clockText.setPosition(textX, y + 27);
+    this.seasonText.setPosition(textX, y + 46);
+    this.goldText.setPosition(right + width - 12, y + 17);
+    this.vitals?.hp.setPosition(right + width / 2 + 10, y + 36);
+    this.vitals?.energy.setPosition(right + width / 2 + 10, y + 54);
+    const center = il + (W - il - ir) / 2;
+
+    const short = H - it - this.inset.bottom < 420 && W - il - ir >= 500;
+    const tipX = short ? W - ir - 12 : center;
+    const anchor = short ? 1 : 0.5;
+    const wrap = short ? (W - il - ir) / 2 - 48 : W - 48 - il - ir;
+    this.toolTip.setOrigin(anchor, 1).setPosition(tipX, this.hotbarTop(H) - 14);
     this.actionTip
-      ?.setPosition(W / 2, this.hotbarTop(H) - 29)
-      .setWordWrapWidth(Math.max(80, W - 40 - il - ir));
+      ?.setOrigin(anchor, 1)
+      .setPosition(tipX, this.hotbarTop(H) - 43)
+      .setWordWrapWidth(Math.max(80, wrap));
     this.layoutNotices();
     this.layoutDayBanner();
 
     for (const [i, c] of this.touchUi.entries()) {
-      c.setPosition(34 + il, 108 + it + i * 56);
+      c.setPosition(34 + il, 105 + it + i * 56);
     }
 
-    if (this.modal) {
-      this.modal.setPosition(W / 2, H / 2);
-    }
+    this.layoutModal(W, H);
 
     if (this.dialogueBox) {
-      this.dialogueBox.setPosition(W / 2, this.dialogueY(H));
+      this.dialogueBox.setPosition(W / 2, this.dialogueY(H, this.dialogueBox.height));
     }
   }
 
-  private dialogueY(H: number) {
-    return this.hotbarTop(H) - 60;
+  private layoutModal(W: number, H: number) {
+    if (this.modal && this.modalKind === "mill") {
+      this.sizeMill(this.modal);
+    } else if (this.modal && this.modalKind === "shop") {
+      const focus = this.modalFocus;
+      this.dismissModal();
+      this.openShop();
+      this.focusModalButton(focus);
+    } else if (this.modal && (this.modalKind === "selling" || this.modalKind === "shipping")) {
+      this.openSale(this.modalKind, this.saleSelection);
+    } else if (this.modal) {
+      this.modal.setPosition(W / 2, H / 2);
+    }
+  }
+
+  private dialogueY(H: number, height: number) {
+    return this.hotbarTop(H) - 14 - height / 2;
   }
 
   override update() {
+    this.valley.update();
+
+    if (this.dialogueBox && this.g.transitioning) {
+      this.tweens.killTweensOf(this.dialogueBox);
+      this.dialogueBox.destroy();
+      this.dialogueBox = null;
+    }
+
     this.pollModalPad();
     const W = this.scale.width;
     const H = this.scale.height;
+
     const sig = this.hudSignature(W, H);
 
     if (sig !== this.hudSig) {
@@ -503,9 +557,7 @@ export class HudScene extends Scene {
 
     this.dayText.setText(`Day ${this.g.day}`);
     const s = this.g.season();
-    this.seasonText.setText(
-      `${seasonIcon(s)} ${seasonName(s)}   ${WEATHER_ICON[this.g.weather]} ${WEATHER_NAME[this.g.weather]}`,
-    );
+    this.seasonText.setText(`${seasonName(s)} · ${WEATHER_NAME[this.g.weather]}`);
     this.clockText.setText(formatClock(this.g.timeMin));
     this.goldText.setText(`${store.gold}g`);
     this.vitals?.hp.setText(`HP ${Math.ceil(store.hp)}/${store.maxHp()}`);
@@ -518,7 +570,9 @@ export class HudScene extends Scene {
       tip += `  💧${this.g.canCharge}/${CAN_MAX}`;
     }
 
-    this.toolTip.setText(tip);
+    this.toolTip
+      .setText(tip)
+      .setVisible(Boolean(tip) && !this.g.uiOpen && !this.g.fishing.active && !this.dialogueBox);
     const hint = this.g.uiOpen || this.dialogueBox ? null : this.g.actionHint();
     this.actionTip?.setText(hint ?? "").setVisible(hint !== null);
     this.showConnection(this.g.connectionStatus());
@@ -545,6 +599,8 @@ export class HudScene extends Scene {
       W,
       H,
       store.inv.selected,
+      Math.floor(this.g.timeMin / 60),
+      this.g.weather,
       store.gold,
       store.hp,
       store.maxHp(),
@@ -566,9 +622,31 @@ export class HudScene extends Scene {
     return parts.join("|");
   }
 
+  private panelGeometry(W: number) {
+    const { left, right, top } = this.inset;
+    const width = Math.min(189, Math.floor((W - left - right - 28) / 2));
+
+    return {
+      right: W - right - 10 - width,
+      showWindow: width >= 181,
+      width,
+      x: left + 10,
+      y: top + 8,
+    };
+  }
+
   private redrawGraphics(W: number, H: number) {
     const { slot } = this;
-    const { top: it, right: ir, left: il } = this.inset;
+    const start = this.slotPos(0, W, H);
+    const top = this.hotbarTop(H);
+    this.tray.clear();
+    woodFrame(
+      this.tray,
+      Math.floor(start.x - slot / 2) - 8,
+      top - 8,
+      this.perRow * (slot + PAD) - PAD + 16,
+      H - this.inset.bottom - top + 2,
+    );
 
     for (let i = 0; i < HOTBAR; i += 1) {
       const n = this.slotNodes[i];
@@ -580,12 +658,7 @@ export class HudScene extends Scene {
       const { x, y } = this.slotPos(i, W, H);
       const sel = i === store.inv.selected;
       n.bg.clear();
-      n.bg.fillStyle(0x00_00_00, 0.35);
-      n.bg.fillRoundedRect(x - slot / 2, y - slot / 2, slot, slot, 7);
-      n.bg.fillStyle(sel ? 0x6a_5a_2a : 0x20_24_2f, 0.7);
-      n.bg.fillRoundedRect(x - slot / 2 + 2, y - slot / 2 + 2, slot - 4, slot - 4, 6);
-      n.bg.lineStyle(2, sel ? 0xff_e2_7a : 0x00_00_00, sel ? 1 : 0.3);
-      n.bg.strokeRoundedRect(x - slot / 2, y - slot / 2, slot, slot, 7);
+      drawSlot(n.bg, x, y, slot, sel);
       n.key.setVisible(slot >= 34 && hotbarKey(i) !== "");
       const invSlot = store.inv.slots[i];
 
@@ -602,32 +675,18 @@ export class HudScene extends Scene {
       }
     }
 
+    const { x, y, right, width, showWindow } = this.panelGeometry(W);
     this.topPanel.clear();
-    panelRect(this.topPanel, 12 + il, 10 + it, 150, 64);
+    woodFrame(this.topPanel, x, y, width, 71);
+
+    if (showWindow) {
+      weatherWindow(this.topPanel, x + 10, y + 12, this.g.weather, Math.floor(this.g.timeMin / 60));
+    }
 
     this.rightPanel.clear();
-    panelRect(this.rightPanel, W - 172 - ir, 10 + it, 160, 70);
-    this.drawBars(W - 164 - ir, 44 + it);
-  }
-
-  private drawBars(x: number, y: number) {
-    const g = this.bars;
-    g.clear();
-    const w = 144;
-    const hpFrac = PhaserMath.Clamp(store.hp / store.maxHp(), 0, 1);
-    g.fillStyle(0x2a_1e_0e, 1);
-    g.fillRoundedRect(x, y, w, 12, 4);
-    g.fillStyle(barColor(hpFrac, BAR_HP_FULL), 1);
-    g.fillRoundedRect(x, y, Math.max(2, w * hpFrac), 12, 4);
-    g.lineStyle(1, 0xff_ff_ff, 0.25);
-    g.strokeRoundedRect(x, y, w, 12, 4);
-    const enFrac = PhaserMath.Clamp(store.energy / MAX_ENERGY, 0, 1);
-    g.fillStyle(0x2a_1e_0e, 1);
-    g.fillRoundedRect(x, y + 15, w, 10, 4);
-    g.fillStyle(barColor(enFrac, BAR_FULL), 1);
-    g.fillRoundedRect(x, y + 15, Math.max(2, w * enFrac), 10, 4);
-    g.lineStyle(1, 0xff_ff_ff, 0.25);
-    g.strokeRoundedRect(x, y + 15, w, 10, 4);
+    woodFrame(this.rightPanel, right, y, width, 71);
+    this.bars.clear();
+    drawVitals(this.bars, right, y, width, store.hp / store.maxHp(), store.energy / MAX_ENERGY);
   }
 
   private toast(text: string, color = "#fff6d5") {
@@ -683,17 +742,38 @@ export class HudScene extends Scene {
 
   private layoutNotices() {
     const W = this.scale.width;
-    let y = 92 + this.inset.top;
+    const width = W - this.inset.left - this.inset.right;
+    const height = this.scale.height - this.inset.top - this.inset.bottom;
+    const compact = height < 510;
 
-    if (this.netNotice.visible) {
-      this.netNotice.setPosition(W / 2, y);
-      y += this.netNotice.height + 8;
+    const panel = this.panelGeometry(W);
+    const gap = panel.right - panel.x - panel.width - 16;
+    const above = gap >= (compact ? 134 : 274);
+    const beside = compact && !above && width >= 440;
+
+    let wrap = above ? gap : width - 40;
+    let center = this.inset.left + width / 2;
+    let y = this.inset.top + (above ? 10 : 136);
+
+    if (beside) {
+      wrap = width - 310;
+      center = W - this.inset.right - 56 - wrap / 2;
+      y = this.inset.top + 83;
     }
 
-    for (const notice of this.notices) {
-      notice.node.setWordWrapWidth(Math.max(80, W - 48 - this.inset.left - this.inset.right));
-      notice.node.setPosition(W / 2, y);
-      y += notice.node.height + 8;
+    const bottom = this.inset.top + (above && compact ? 81 : height / 2 - 46);
+
+    if (this.netNotice.visible) {
+      this.netNotice.setWordWrapWidth(wrap).setPosition(center, y);
+      y += this.netNotice.height + 4;
+    }
+
+    const order = compact ? this.notices.toReversed() : this.notices;
+
+    for (const [i, { node }] of order.entries()) {
+      node.setFontSize(compact ? 12 : 14).setWordWrapWidth(Math.max(80, wrap));
+      node.setVisible(i === 0 || y + node.height <= bottom).setPosition(center, y);
+      y += node.height + 4;
     }
   }
 
@@ -801,8 +881,24 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
     const W = this.scale.width;
     const H = this.scale.height;
     const w = Math.min(460, W - 24);
-    const h = 96;
-    const c = this.add.container(W / 2, this.dialogueY(H)).setDepth(130);
+
+    const text = this.add
+      .text(-w / 2 + 16, 0, d.text, {
+        color: "#3a2a14",
+        fontFamily: FONT,
+        fontSize: "15px",
+        wordWrap: { width: w - 32 },
+      })
+      .setOrigin(0, 0);
+
+    const h = Math.max(90, text.height + 50);
+    text.setY(38 - h / 2);
+
+    const c = this.add
+      .container(W / 2, this.dialogueY(H, h))
+      .setSize(w, h)
+      .setDepth(130);
+
     const g = this.add.graphics();
     g.fillStyle(0x00_00_00, 0.3);
     g.fillRoundedRect(-w / 2 + 4, -h / 2 + 5, w, h, 12);
@@ -838,15 +934,6 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
       })
       .setOrigin(1, 0);
 
-    const text = this.add
-      .text(-w / 2 + 16, -6, d.text, {
-        color: "#3a2a14",
-        fontFamily: FONT,
-        fontSize: "15px",
-        wordWrap: { width: w - 32 },
-      })
-      .setOrigin(0, 0);
-
     c.add([g, name, role, hearts, text]);
     this.dialogueBox = c;
     c.setAlpha(0);
@@ -868,7 +955,7 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
 
   /** Whether a modal owns the Escape key right now (wrapper pause defers). */
   get modalOpen() {
-    return this.modal !== null;
+    return this.modal !== null || this.valley.open;
   }
 
   get openModal() {
@@ -885,6 +972,7 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
   }
 
   private dismissModal() {
+    this.saleSelection = undefined;
     this.modal?.destroy();
     this.modal = null;
     this.modalButtons = [];
@@ -918,6 +1006,8 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
     this.padStickDir = stickDir;
 
     if (!this.modalArmed) {
+      this.valley.pollPad(this.pad, DPAD.find((d) => this.pad.justPressed(d)) ?? flicked);
+
       return;
     }
 
@@ -1039,7 +1129,7 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
     closeTarget.on("pointerdown", () => {
       this.closeModal();
     });
-    c.add([dim, panel, titleT, close, closeTarget]);
+    c.add([dim, panel, this.add.zone(0, 0, w, h).setInteractive(), titleT, close, closeTarget]);
     this.modal = c;
     this.modalKind = kind;
     this.modalButtons = [];
@@ -1049,18 +1139,76 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
     return c;
   }
 
+  private sizeMill(panel: Phaser.GameObjects.Container) {
+    const { left, right, top, bottom } = this.inset;
+    const width = this.scale.width - left - right;
+    const height = this.scale.height - top - bottom;
+    panel
+      .setScale(Math.min(1, (width - 24) / MILL_SIZE.w, (height - 24) / MILL_SIZE.h))
+      .setPosition(left + width / 2, top + height / 2);
+  }
+  private openMill(recipe?: Bake) {
+    this.dismissModal();
+    const panel = this.modalShell("mill", MILL_SIZE.w, MILL_SIZE.h, "Mill bakery");
+    this.sizeMill(panel);
+    millMenu(
+      this,
+      this.g,
+      panel,
+      {
+        button: (x, y, label, color, action) => this.bigBtn(x, y, label, color, action),
+        close: () => {
+          this.closeModal();
+        },
+        show: (choice) => {
+          this.openMill(choice);
+        },
+      },
+      recipe,
+    );
+  }
+
   private openShop() {
-    const W = this.scale.width;
-    const H = this.scale.height;
-    const rowH = 33;
-    const cols = 54 + CROP_ORDER.length * rowH + 78 <= H - 24 ? 1 : 2;
+    const { left, right, top, bottom } = this.inset;
+    const W = this.scale.width - left - right;
+    const H = this.scale.height - top - bottom;
+    const pauseGap = isTouchDevice() ? 46 : 0;
+    const available = W - 24 - pauseGap;
+    const cols = H < 510 && available >= 472 ? 2 : 1;
     const perCol = Math.ceil(CROP_ORDER.length / cols);
-    const colW = Math.min(400, cols === 1 ? W - 64 : (W - 88) / 2);
-    const w = Math.min(W - 24, cols * colW + 40 + (cols - 1) * 8);
-    const h = Math.min(H - 24, 54 + perCol * rowH + 78);
-    const c = this.modalShell("shop", w, h, "🏪  General Store");
+
+    const colW = Math.min(
+      380,
+      Math.max(224, Math.floor((available - 24 - (cols - 1) * 16) / cols)),
+    );
+
+    const rowH = Math.min(44, Math.max(31, Math.floor((H - 134) / perCol)));
+    const w = cols * colW + 24 + (cols - 1) * 16;
+    const h = 110 + perCol * rowH;
+    const c = this.modalShell("shop", w, h, "General Store");
+    const scale = Math.min(1, available / w, (H - 24) / h);
+    c.setScale(scale).setPosition(
+      left + Math.min(W / 2, W - pauseGap - 12 - (w * scale) / 2),
+      top + H / 2,
+    );
     const season = this.g.season();
-    const startY = -h / 2 + 54;
+
+    const guide =
+      season === "winter"
+        ? "Winter crops · Carrot and kale"
+        : "Days watered · Sale per crop  /  Buy";
+
+    const help = this.add
+      .text(0, -h / 2 + 50, guide, {
+        color: "#704523",
+        fontFamily: FONT,
+        fontSize: w < 300 ? "10px" : "12px",
+        fontStyle: "bold",
+      })
+      .setOrigin(0.5);
+
+    c.add(help);
+    const startY = -h / 2 + 60 + rowH / 2;
 
     const columnX = (col: number) => {
       if (cols === 1) {
@@ -1070,7 +1218,12 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
       return col === 0 ? -(colW / 2 + 8) : colW / 2 + 8;
     };
 
-    for (const [i, id] of CROP_ORDER.entries()) {
+    const plantingOrder = CROP_ORDER.toSorted(
+      (a, b) =>
+        Number(CROPS[b].seasons.includes(season)) - Number(CROPS[a].seasons.includes(season)),
+    );
+
+    for (const [i, id] of plantingOrder.entries()) {
       const def = CROPS[id];
       const inSeason = def.seasons.includes(season);
       const cx = columnX(Math.floor(i / perCol));
@@ -1078,62 +1231,164 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
       const row = this.add.container(cx, ry);
 
       const icon = this.add
-        .image(-colW / 2 + 20, 0, `crop-${id}-icon`)
+        .image(-colW / 2 + 15, 0, `crop-${id}-icon`)
         .setScale(2)
         .setAlpha(inSeason ? 1 : 0.4);
 
       const name = this.add
-        .text(-colW / 2 + 40, 0, def.name, {
-          color: inSeason ? "#3a2a14" : "#9a8a6a",
+        .text(-colW / 2 + 33, -6, def.name, {
+          color: inSeason ? "#3a2a14" : "#755e47",
           fontFamily: FONT,
-          fontSize: "14px",
+          fontSize: colW < 260 ? "13px" : "15px",
         })
         .setOrigin(0, 0.5);
+
+      const seasons = def.seasons.map(seasonName);
+      const chars = colW < 248 && seasons.length === 3 ? 2 : 3;
+      const seasonList = colW < 330 ? seasons.map((v) => v.slice(0, chars)) : seasons;
+      const label = inSeason && colW < 274 ? "Now" : seasonList.join("/");
+      const separator = colW < 248 ? " " : " · ";
+      const details = `${label} ${def.growthDays}d${separator}${def.sellPrice}g`;
 
       const seasonTag = this.add
-        .text(-colW / 2 + 40, 11, def.seasons.map(seasonName).join("/"), {
-          color: "#a07b4c",
+        .text(-colW / 2 + 33, 9, details, {
+          color: inSeason ? "#275c2c" : "#735028",
           fontFamily: FONT,
-          fontSize: "9px",
+          fontSize: colW < 274 ? "10px" : "11px",
         })
         .setOrigin(0, 0.5);
 
-      const price = this.add
-        .text(colW / 2 - 132, 0, `${def.seedPrice}g`, {
-          color: "#7a5a1a",
-          fontFamily: FONT,
-          fontSize: "13px",
-        })
-        .setOrigin(1, 0.5);
-
-      const buy1 = this.shopBtn(colW / 2 - 90, "Buy", () => {
+      const buy1 = this.shopBtn(colW / 2 - 69, `${def.seedPrice}g`, () => {
         if (this.g.buySeed(id, 1)) {
-          this.flash(price);
+          this.flash(name);
         }
       });
 
-      const buy5 = this.shopBtn(colW / 2 - 30, "x5", () => {
+      const buy5 = this.shopBtn(colW / 2 - 20, "x5", () => {
         if (this.g.buySeed(id, 5)) {
-          this.flash(price);
+          this.flash(name);
         }
       });
 
-      row.add([icon, name, seasonTag, price, buy1, buy5]);
+      row.add([icon, name, seasonTag, buy1, buy5]);
       c.add(row);
     }
 
-    const sellRow = this.add.container(0, h / 2 - 32);
+    const sellRow = this.add.container(0, h / 2 - 26);
 
-    const sellBtn = this.shopBtn(0, "Sell all crops, fish & goods", () => {
-      const total = this.g.sellAll();
-      this.toast(
-        total > 0 ? `Sold everything for ${total}g!` : "Nothing to sell.",
-        total > 0 ? "#ffe27a" : "#ffd27a",
-      );
-    });
+    const sellBtn = this.shopBtn(
+      0,
+      store.inv.saleQuote().total ? "Review goods for sale" : "No goods to sell",
+      () => {
+        this.openSale("selling");
+      },
+    );
 
     sellRow.add(sellBtn);
     c.add(sellRow);
+  }
+
+  private openSale(kind: SaleKind, previous?: SaleDraft) {
+    const quote = store.inv.saleQuote();
+
+    if (!quote.total) {
+      if (kind === "shipping" || this.modalKind !== "shop") {
+        this.dismissModal();
+        this.g.closeUi();
+        this.toast("Nothing to sell. Tools and seeds stay with you.", "#ffd27a");
+      }
+
+      return;
+    }
+
+    this.dismissModal();
+    const selected = saleDraft(quote.lines, previous);
+    this.saleSelection = selected;
+    const bin = kind === "shipping";
+    const { left, right, top, bottom } = this.inset;
+
+    const height = this.scale.height - top - bottom - 24;
+    const narrow = isTouchDevice() && this.scale.width - left - right < 564;
+    const topGap = narrow && height >= 420 ? 124 : 0;
+    const sideGap = narrow && !topGap ? 46 : 0;
+    const width = this.scale.width - left - right - sideGap - 24;
+    const layout = saleLayout(width, height - topGap, selected.lines.length, selected.start);
+    const { w, h, pages, page } = layout;
+    const panel = this.modalShell(kind, w, h, bin ? "Shipping bin" : "Sell goods");
+    const scale = Math.min(1, width / w, (height - topGap) / h);
+    panel.setPosition(
+      left + 12 + width / 2,
+      top + 12 + Math.max(height / 2, topGap + (h * scale) / 2),
+    );
+    panel.setScale(scale);
+
+    const total = this.add
+      .text(0, h / 2 - 80, "", {
+        align: "center",
+        color: "#5f371c",
+        fontFamily: FONT,
+        fontSize: w < 355 ? "12px" : "14px",
+        fontStyle: "bold",
+      })
+      .setOrigin(0.5);
+
+    const btnY = h / 2 - 32;
+    const offset = Math.min(80, w / 4);
+
+    const keep = this.bigBtn(-offset, btnY, "Cancel", 0x6f_4b_34, () => {
+      if (bin) {
+        this.closeModal();
+      } else {
+        this.dismissModal();
+        this.openShop();
+      }
+    });
+
+    const sell = this.bigBtn(offset, btnY, bin ? "Ship" : "Sell", 0x3b_75_37, () => {
+      if (!selected.lines.some((line) => line.qty > 0)) {
+        return;
+      }
+
+      if (this.g.hasPendingClaims()) {
+        total.setText("Farm syncing…\nTry again shortly");
+
+        return;
+      }
+
+      if (quote.contents !== store.inv.saleQuote().contents) {
+        this.openSale(kind, selected);
+
+        return;
+      }
+
+      this.closeModal();
+
+      if (bin) {
+        this.g.shipProduce(selected.lines);
+      } else {
+        this.toast(`Sold goods for ${this.g.sellGoods(selected.lines)}g!`, "#ffe27a");
+      }
+    });
+
+    panel.add([total, keep, sell]);
+    saleCounter({
+      draft: selected,
+      jump: (start) => {
+        const focus = this.modalFocus;
+        this.openSale(kind, { ...selected, start });
+        this.focusModalButton(focus);
+      },
+      layout,
+      panel,
+      stock: quote.lines,
+      update: (gold, count) => {
+        const position = pages > 1 ? `Page ${page + 1}/${pages}\n` : "";
+        const amount = count === 1 ? "1 item" : `${count} items`;
+        total.setText(position + (gold ? `${amount} · +${gold}g` : "Choose quantities"));
+        sell.setAlpha(gold ? 1 : 0.45);
+      },
+      wire: (node, size, press) => this.wireModalButton(node, size, press),
+    });
   }
 
   private openAnimalShop(building: BuildingKind) {
@@ -1194,15 +1449,20 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
 
   private shopBtn(x: number, label: string, onClick: () => void) {
     const c = this.add.container(x, 0);
-    const tw = label.length * 7.2 + 20;
+    const tw = label.length * 7.9 + 16;
     const g = this.add.graphics();
-    g.fillStyle(0x5f_ae_3a, 1);
+    g.fillStyle(0x3b_75_37, 1);
     g.fillRoundedRect(-tw / 2, -12, tw, 24, 8);
     g.lineStyle(2, 0xff_ff_ff, 0.4);
     g.strokeRoundedRect(-tw / 2, -12, tw, 24, 8);
 
     const t = this.add
-      .text(0, 0, label, { color: "#fff", fontFamily: FONT, fontSize: "13px", fontStyle: "bold" })
+      .text(0, 0, label, {
+        color: "#fff",
+        fontFamily: FONT,
+        fontSize: label.length > 5 ? "12px" : "13px",
+        fontStyle: "bold",
+      })
       .setOrigin(0.5);
 
     c.add([g, t]);
@@ -1214,7 +1474,7 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
   }
 
   private flash(t: Phaser.GameObjects.Text) {
-    this.tweens.add({ duration: 90, scale: 1.4, targets: t, yoyo: true });
+    this.tweens.add({ duration: 90, scale: 1.12, targets: t, yoyo: true });
   }
 
   private openSleep() {
@@ -1239,13 +1499,14 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
     const btnY = h / 2 - inset - BIG_BTN_H / 2;
     const c = this.modalShell("sleep", width, h, "Rest for the night?");
     body.setY(-h / 2 + bodyTop + body.height / 2);
+    const offset = Math.min(80, width / 4);
 
-    const yes = this.bigBtn(-80, btnY, "Sleep", 0x3a_86_c8, () => {
+    const yes = this.bigBtn(-offset, btnY, "Sleep", 0x3a_86_c8, () => {
       this.dismissModal();
       this.g.doSleep();
     });
 
-    const no = this.bigBtn(80, btnY, "Not yet", 0xb0_5a_3a, () => {
+    const no = this.bigBtn(offset, btnY, "Not yet", 0xb0_5a_3a, () => {
       this.closeModal();
     });
 

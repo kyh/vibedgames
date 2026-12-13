@@ -4,7 +4,7 @@ import type { Season } from "../data/calendar.ts";
 import type { CollectionEntry, CollectionPage } from "../systems/collections.ts";
 import "./journal.css";
 
-export type BagPage = "inventory" | "journal";
+export type BagPage = "inventory" | "skills" | "journal";
 
 interface JournalActions {
   page: (page: BagPage) => void;
@@ -67,6 +67,9 @@ export class JournalView {
   private readonly scroll = element("div", "farm-journal-scroll");
   private readonly seasons = new Map<Season, HTMLButtonElement>();
   private readonly inventoryButton: HTMLButtonElement;
+  private readonly skillsButton = button("Skills", () => {
+    this.selectPage("skills");
+  });
   private readonly journalButton: HTMLButtonElement;
   private readonly closeButton: HTMLButtonElement;
   private readonly priorFocus = document.activeElement;
@@ -102,7 +105,7 @@ export class JournalView {
     });
     this.closeButton = button("Close", actions.close);
     this.closeButton.classList.add("farm-bag-close");
-    nav.append(this.inventoryButton, this.journalButton, this.closeButton);
+    nav.append(this.inventoryButton, this.skillsButton, this.journalButton, this.closeButton);
 
     const head = element("header", "farm-journal-head");
     head.append(this.heading, this.progress);
@@ -165,10 +168,40 @@ export class JournalView {
     return this.selectedPage;
   }
 
-  setInventoryBounds(left: number, top: number, width: number) {
+  setInventoryBounds(left: number, top: number, width: number, split: boolean) {
+    this.skillsButton.hidden = !split;
+    this.inventoryButton.textContent = split ? "Pack" : "Inventory";
+
+    if (!split && this.page === "skills") {
+      this.selectPage("inventory");
+    }
+
     this.root.style.setProperty("--bag-left", `${left}px`);
     this.root.style.setProperty("--bag-top", `${top}px`);
     this.root.style.setProperty("--bag-width", `${width}px`);
+  }
+
+  cyclePage(step: number) {
+    const buttons = [this.inventoryButton, this.skillsButton, this.journalButton].filter(
+      (b) => b.hidden === false,
+    );
+
+    const current = buttons.findIndex((target) => target.getAttribute("aria-pressed") === "true");
+    const target = buttons[(current + step + buttons.length) % buttons.length];
+    target?.click();
+    target?.focus({ preventScroll: true });
+  }
+
+  browseSeason(step: number) {
+    const next = SEASONS[(SEASONS.indexOf(this.season) + step + SEASONS.length) % SEASONS.length];
+
+    if (next) {
+      this.seasons.get(next)?.click();
+    }
+  }
+
+  scrollPage(step: number) {
+    this.scroll.scrollTop += step * Math.max(32, this.scroll.clientHeight - 42);
   }
 
   private selectPage(page: BagPage) {
@@ -180,6 +213,7 @@ export class JournalView {
     this.root.dataset.page = page;
     this.panel.hidden = page !== "journal";
     this.inventoryButton.setAttribute("aria-pressed", String(page === "inventory"));
+    this.skillsButton.setAttribute("aria-pressed", String(page === "skills"));
     this.journalButton.setAttribute("aria-pressed", String(page === "journal"));
     this.actions.page(page);
     this.refresh();
@@ -218,14 +252,6 @@ export class JournalView {
       sections.push(entrySection("From the water", fish));
     }
 
-    this.scroll.classList.toggle("is-winter", crops.length === 0);
-
-    if (crops.length === 0) {
-      sections.unshift(
-        element("p", "farm-journal-winter", "Winter fields rest. There are still fish to find."),
-      );
-    }
-
     this.scroll.replaceChildren(...sections);
   }
 
@@ -239,7 +265,12 @@ export class JournalView {
         this.closeKey = event.key.toLowerCase();
       }
     } else if (event.key === "Tab") {
-      const targets: HTMLElement[] = [this.inventoryButton, this.journalButton, this.closeButton];
+      const targets: HTMLElement[] = [
+        this.inventoryButton,
+        this.skillsButton,
+        this.journalButton,
+        this.closeButton,
+      ].filter((node) => node.hidden === false);
 
       if (this.page === "journal") {
         targets.push(...this.seasons.values(), this.scroll);

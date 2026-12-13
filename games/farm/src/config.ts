@@ -1,4 +1,5 @@
 export const TILE = 16;
+
 export const ZOOM = 3.25;
 
 /** Camera zoom derived from viewport width so narrow (portrait phone) screens
@@ -6,11 +7,12 @@ export const ZOOM = 3.25;
 export const zoomForWidth = (width: number) =>
   Math.max(2, Math.min(ZOOM, Math.round((width / (TILE * 9)) * 4) / 4));
 
-export const MAP_W = 86;
-export const MAP_H = 48;
+export const MAP_W = 148;
+export const MAP_H = 90;
 
 export const WALK_SPEED = 62;
 export const RUN_SPEED = 104;
+
 export const CHAR_ORIGIN_Y = 39.5 / 64;
 
 export const MAX_ENERGY = 100;
@@ -19,13 +21,16 @@ export const ENERGY_PER_SWING = 2;
 export const CAN_MAX = 40;
 
 export const DAY_START_MIN = 6 * 60;
+
 export const DAY_END_MIN = 26 * 60;
+
 export const REAL_SECONDS_PER_GAME_HOUR = 22;
 export const GAME_MIN_PER_REAL_SEC = 60 / REAL_SECONDS_PER_GAME_HOUR;
 
 export const START_GOLD = 350;
 
 export const MAX_HP = 100;
+
 export const HP_REGEN_PER_DAY = 30;
 export const FAINT_GOLD_LOSS_FRAC = 0.08;
 export const SWORD_BASE_DAMAGE = 6;
@@ -48,19 +53,20 @@ export const DEPTH = {
   highlight: 2,
   decalLow: 3,
   crop: 5,
+
   entityBase: 10,
   particles: 900_000,
   night: 1_000_000,
 } as const;
 
-export const MP_ROOM = "farm-default-v3";
+export const MP_ROOM = "farm-default-v5";
 export const MP_MAX_PLAYERS = 4;
 
 /** Farmers farther apart than this (world px, feet to feet) stop receiving
  *  each other's player state — the bulk of the room's traffic — and hide each
  *  other. Past the corner of a 1920×1080 view (591×332 world px at zoom 3.25)
  *  even when the camera rests against the world's edge, so nobody pops in
- *  on screen. The world is 1376×768. */
+ *  on screen. */
 export const MP_INTEREST_RADIUS = 720;
 
 /** A farmer's feet never leave the world (movement clamps inside it), so the

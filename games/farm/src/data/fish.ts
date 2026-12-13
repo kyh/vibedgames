@@ -17,8 +17,10 @@ export interface FishDef {
   id: FishId;
   name: string;
   value: number;
+
   difficulty: number;
   seasons: readonly Season[] | "all";
+
   weight: number;
 }
 
@@ -111,12 +113,24 @@ export const FISH_IDS = [
 const inSeason = (def: FishDef, season: Season) =>
   def.seasons === "all" || def.seasons.includes(season);
 
-export const rollFish = (season: Season, fishingLevel: number, rng: () => number) => {
-  const pool = FISH_IDS.flatMap((id) => {
-    const f = FISH[id];
+export type FishingSpot = "valley" | "lake" | "cove";
 
-    return inSeason(f, season) ? [f] : [];
-  });
+const LOCAL_CATCH: Record<FishingSpot, readonly FishId[]> = {
+  cove: ["sardine", "tuna", "pufferfish", "salmon"],
+  lake: ["carp", "bass", "trout", "pike"],
+  valley: [],
+};
+
+export const localCatch = (spot: FishingSpot, season: Season) =>
+  LOCAL_CATCH[spot].map((id) => FISH[id]).filter((f) => inSeason(f, season));
+
+export const rollFish = (
+  season: Season,
+  fishingLevel: number,
+  rng: () => number,
+  spot: FishingSpot = "valley",
+) => {
+  const pool = FISH_IDS.flatMap((id) => (inSeason(FISH[id], season) ? [FISH[id]] : []));
 
   const rarePull = Math.min(0.9, fishingLevel * 0.09);
 
@@ -124,7 +138,7 @@ export const rollFish = (season: Season, fishingLevel: number, rng: () => number
     const rareness = 1 / f.weight;
     const w = f.weight * (1 - rarePull) + rareness * 40 * rarePull;
 
-    return { f, w };
+    return { f, w: LOCAL_CATCH[spot].includes(f.id) ? w * 1.75 : w };
   });
 
   const total = weighted.reduce((s, x) => s + x.w, 0);

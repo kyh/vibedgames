@@ -1,5 +1,8 @@
+import { addQuarryRocks } from "./quarry.ts";
 import { TILE } from "../config.ts";
-import { World } from "./world.ts";
+import { spriteFoot } from "./sprite-foot.ts";
+import { flood } from "../systems/pathfind.ts";
+import { World, tileIdx } from "./world.ts";
 import type { WorldObject } from "./world.ts";
 import { CELL } from "./worldmap.ts";
 import type { WorldMap, WorldMapSprite } from "./worldmap.ts";
@@ -26,10 +29,12 @@ export interface GenResult {
 
 const ANCHORS: Omit<WorldObject, "id">[] = [
   { h: 3, hp: 1, maxHp: 1, solid: false, tx: 31, ty: 15, type: "house", w: 4 },
-  { h: 3, hp: 1, maxHp: 1, solid: false, tx: 6, ty: 10, type: "bin", w: 2 },
+
+  { h: 2, hp: 1, maxHp: 1, rowWidths: [2, 3], solid: false, tx: 7, ty: 10, type: "bin", w: 3 },
   { h: 3, hp: 1, maxHp: 1, solid: false, tx: 56, ty: 28, type: "shop", w: 4 },
   { h: 3, hp: 1, maxHp: 1, solid: false, tx: 44, ty: 41, type: "cave", w: 3 },
   { h: 4, hp: 1, maxHp: 1, solid: false, tx: 62, ty: 10, type: "barn", w: 3 },
+
   { h: 3, hp: 1, maxHp: 1, solid: false, tx: 58, ty: 13, type: "coop", w: 3 },
 ];
 
@@ -47,6 +52,12 @@ interface Consumed {
 
 export const consumedSprites = (map: WorldMap, world: World) => {
   const out: Consumed[] = [];
+
+  const { dist } = flood(
+    { isSolidTile: (x, y) => world.isTerrainBlocked(x, y) },
+    tileIdx(SPAWN.tx, SPAWN.ty),
+  );
+
   const taken = new Set<number>();
 
   for (const s of map.sprites) {
@@ -63,15 +74,14 @@ export const consumedSprites = (map: WorldMap, world: World) => {
       continue;
     }
 
-    const baseX = s.x - def.ox + def.fw / 2;
-    const baseY = s.y - def.oy + def.fh;
+    const { x: baseX, y: baseY } = spriteFoot(s, def);
     const tx = Math.floor(baseX / TILE);
     const ty = Math.floor((baseY - 1) / TILE);
     const k = world.cellKind(tx, ty);
     const walkable = k === CELL.grass || k === CELL.sand || k === CELL.dirt;
     const key = ty * map.w + tx;
 
-    if (!walkable || taken.has(key)) {
+    if (!walkable || (dist[key] ?? -1) < 0 || taken.has(key)) {
       continue;
     }
 
@@ -122,6 +132,11 @@ export const generateFarm = (seed: number, worldMap: WorldMap) => {
   for (let attempt = 0; attempt < 400 && rocks < 8; attempt += 1) {
     const tx = ROCK_YARD.x0 + Math.floor(rng() * (ROCK_YARD.x1 - ROCK_YARD.x0 + 1));
     const ty = ROCK_YARD.y0 + Math.floor(rng() * (ROCK_YARD.y1 - ROCK_YARD.y0 + 1));
+
+    if (tx === 26 || tx === 27) {
+      continue;
+    }
+
     const k = w.cellKind(tx, ty);
 
     if ((k !== CELL.dirt && k !== CELL.sand) || w.objectAt(tx, ty) !== null) {
@@ -131,6 +146,8 @@ export const generateFarm = (seed: number, worldMap: WorldMap) => {
     w.addObject({ h: 1, hp: 3, maxHp: 3, tx, ty, type: "rock", w: 1 });
     rocks += 1;
   }
+
+  addQuarryRocks(w);
 
   return { spawn: SPAWN, world: w };
 };

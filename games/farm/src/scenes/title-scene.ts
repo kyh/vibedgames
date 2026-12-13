@@ -1,31 +1,98 @@
 import type Phaser from "phaser";
-import { Display, Scene, Scenes } from "phaser";
+import { Scene, Scenes } from "phaser";
 import { createSoundToggle, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
+import { FARM_SEED } from "../config.ts";
 import { clearSave, loadSave } from "../systems/save.ts";
 import { Sound } from "../render/audio.ts";
 import { buildControlsCard } from "../render/controls-card.ts";
-import type { ControlsCard } from "../render/controls-card.ts";
-import { seasonName, seasonOfDay } from "../data/calendar.ts";
+import { drawTitleFarm } from "../render/title-farm.ts";
 
-const FARMER_VISIBLE_HEIGHT = 16;
-const FARMER_CENTER_OFFSET_Y = -1;
+const button = (
+  scene: Scene,
+  label: string,
+  icon: string,
+  primary: boolean,
+  action: () => void,
+  detail?: string,
+) => {
+  const root = scene.add.container(0, 0);
+  const bg = scene.add.graphics();
 
-const drawBackdrop = (g: Phaser.GameObjects.Graphics, w: number, h: number) => {
-  g.fillGradientStyle(0x9f_d8_f0, 0x9f_d8_f0, 0x8f_ce_5a, 0x6f_b8_4a, 1);
-  g.fillRect(0, 0, w, h);
-  g.fillStyle(0xff_f3_c4, 0.5);
-  g.fillCircle(w * 0.8, h * 0.2, 80);
-  g.fillStyle(0xff_f3_c4, 0.8);
-  g.fillCircle(w * 0.8, h * 0.2, 52);
+  const plank = (fill: number, inset: number, dy: number) => {
+    const x = -142 + inset;
+    const y = -29 + inset + dy;
+    bg.fillStyle(fill);
+    bg.fillRect(x + 6, y, 272 - 2 * inset, 58 - 2 * inset);
+    bg.fillRect(x, y + 6, 284 - 2 * inset, 46 - 2 * inset);
+    bg.fillRect(x + 3, y + 3, 278 - 2 * inset, 52 - 2 * inset);
+  };
+
+  plank(0x4b_2b_23, 0, 5);
+  plank(0x4b_2b_23, 0, 0);
+  plank(0xbb_69_31, 3, 1);
+  plank(0xff_dc_87, 4, 0);
+  plank(0x88_49_2b, 6, 0);
+  plank(primary ? 0xff_cd_5c : 0xff_ec_b8, 8, 0);
+  bg.fillStyle(0xff_f8_d2, 0.8);
+  bg.fillRect(-130, -21, 260, 3);
+
+  const txt = scene.add
+    .text(0, detail === undefined ? 0 : -8, label, {
+      color: "#502b20",
+      fontFamily: "Georgia, serif",
+      fontSize: detail === undefined ? 24 : 21,
+      fontStyle: "bold",
+    })
+    .setOrigin(0.5);
+
+  root.add([bg, scene.add.image(-105, -1, icon).setScale(2), txt]);
+
+  if (detail !== undefined) {
+    root.add(
+      scene.add
+        .text(0, 12, detail, {
+          color: "#613c29",
+          fontFamily: "monospace",
+          fontSize: 14,
+          fontStyle: "bold",
+        })
+        .setOrigin(0.5),
+    );
+  }
+
+  bg.fillStyle(0x84_48_27);
+
+  for (let i = 0; i < 4; i += 1) {
+    bg.fillRect(105 + i * 3, -9 + i * 2, 4, 18 - i * 4);
+  }
+
+  const zone = scene.add.zone(0, 0, 284, 58).setInteractive({ useHandCursor: true });
+  root.add(zone);
+  zone.on("pointerover", () => {
+    bg.setY(-2);
+    txt.setY(detail === undefined ? -2 : -10);
+  });
+  zone.on("pointerout", () => {
+    bg.setY(0);
+    txt.setY(detail === undefined ? 0 : -8);
+  });
+  zone.on("pointerdown", () => {
+    Sound.resume();
+    Sound.click();
+    action();
+  });
+
+  return root;
 };
 
+type Dialog = "help" | "choose" | "new" | "private";
+
 export class TitleScene extends Scene {
-  private onResize?: (gs: Phaser.Structs.Size) => void;
   private readonly pad = new PhysicalGamepad();
-  private unwatchControls?: () => void;
-  private controlsCard: ControlsCard | null = null;
   private canContinue = false;
+  private dialog: Phaser.GameObjects.Container | null = null;
+  private dialogKind: Dialog = "help";
 
   constructor() {
     super("Title");
@@ -33,151 +100,6 @@ export class TitleScene extends Scene {
 
   create() {
     document.querySelector("#veil")?.classList.add("hidden");
-    const { width, height } = this.scale;
-
-    const bg = this.add.graphics();
-    drawBackdrop(bg, width, height);
-
-    const farmer = this.add.sprite(0, 0, "p-idle").setScale(5).play("p-idle");
-
-    const title = this.add
-      .text(0, 0, "FARM", {
-        align: "center",
-        color: "#fff6d5",
-        fontFamily: "ui-monospace, monospace",
-        fontSize: "84px",
-        fontStyle: "900",
-        stroke: "#7a4a18",
-        strokeThickness: 10,
-      })
-      .setOrigin(0.5)
-      .setLineSpacing(-6);
-
-    title.setShadow(0, 8, "rgba(0,0,0,0.25)", 12, true, true);
-
-    const tag = this.add
-      .text(0, 0, "a cozy farming RPG", {
-        color: "#eaffd0",
-        fontFamily: "ui-monospace, monospace",
-        fontSize: "20px",
-      })
-      .setOrigin(0.5);
-
-    const intro = this.add
-      .text(0, 0, "Till → plant → water → sleep", {
-        color: "#fff6d5",
-        fontFamily: "ui-monospace, monospace",
-        fontSize: "14px",
-        stroke: "#547f2c",
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5);
-
-    const newBtn = this.makeButton("🌱  New Farm", "#5fae3a");
-    const contBtn = this.makeButton("☀  Continue", "#3a86c8");
-    let cardBand = "";
-
-    const saved = loadSave();
-    this.canContinue = saved !== null;
-    contBtn.container.setAlpha(saved === null ? 0.35 : 1);
-
-    const saveDetail = this.add
-      .text(
-        0,
-        15,
-        saved === null
-          ? "No saved farm yet"
-          : `Day ${saved.day} · ${seasonName(seasonOfDay(saved.day))}`,
-        { color: "#e5f3ff", fontFamily: "ui-monospace, monospace", fontSize: "11px" },
-      )
-      .setOrigin(0.5);
-
-    contBtn.text.setFontSize(20).setY(-7);
-    contBtn.container.add(saveDetail);
-
-    newBtn.zone.on("pointerdown", () => {
-      Sound.resume();
-      Sound.click();
-      this.startNew();
-    });
-
-    if (saved !== null) {
-      contBtn.zone.on("pointerdown", () => {
-        Sound.resume();
-        Sound.click();
-        this.scene.start("Game", { mode: "continue" });
-      });
-    }
-
-    this.input.keyboard?.on("keydown-N", () => {
-      this.startNew();
-    });
-    this.input.keyboard?.on("keydown-ENTER", () => {
-      if (saved === null) {
-        this.startNew();
-      } else {
-        this.scene.start("Game", { mode: "continue" });
-      }
-    });
-
-    if (saved !== null) {
-      this.input.keyboard?.on("keydown-C", () => this.scene.start("Game", { mode: "continue" }));
-    }
-
-    const layout = () => {
-      const w = this.scale.width;
-      const cx = w / 2;
-      const h = this.scale.height;
-      const compact = h < 520;
-      title.setFontSize(compact ? 50 : 84);
-      title.setPosition(cx, h * (compact ? 0.13 : 0.26));
-      tag
-        .setText(compact ? "Till → plant → water → sleep" : "a cozy farming RPG")
-        .setFontSize(compact ? 14 : 20)
-        .setPosition(cx, title.y + (compact ? 48 : 92));
-      farmer.setVisible(!compact);
-      newBtn.container.setPosition(cx, h * (compact ? 0.39 : 0.66));
-      contBtn.container.setPosition(cx, newBtn.container.y + (compact ? 60 : 70));
-      intro.setVisible(!compact).setPosition(cx, newBtn.container.y - 48);
-
-      const farmerScale = Math.min(
-        5,
-        Math.max(1, Math.floor((intro.y - tag.y - 44) / FARMER_VISIBLE_HEIGHT)),
-      );
-
-      farmer
-        .setScale(farmerScale)
-        .setPosition(cx, (tag.y + intro.y) / 2 - FARMER_CENTER_OFFSET_Y * farmerScale);
-      const top = contBtn.container.y + (compact ? 34 : 38);
-      const bottom = h - (compact ? 8 : 16);
-      const band = { maxHeight: bottom - top, maxWidth: w - 24 };
-      const bandKey = `${Math.round(band.maxWidth)}x${Math.round(band.maxHeight)}`;
-
-      if (bandKey !== cardBand) {
-        cardBand = bandKey;
-        this.controlsCard?.container.destroy();
-        this.controlsCard = buildControlsCard(this, band);
-      }
-
-      const card = this.controlsCard;
-
-      if (card) {
-        const scale = Math.min(1, band.maxHeight / card.height, band.maxWidth / card.width);
-        card.container.setScale(scale).setPosition(cx, bottom - (card.height * scale) / 2);
-      }
-    };
-
-    if (this.onResize) {
-      this.scale.off("resize", this.onResize);
-    }
-
-    this.onResize = (gs: Phaser.Structs.Size) => {
-      bg.clear();
-      drawBackdrop(bg, gs.width, gs.height);
-      layout();
-    };
-
-    this.scale.on("resize", this.onResize);
 
     const soundToggle = createSoundToggle(document.body, {
       className: "farm-sound",
@@ -189,25 +111,115 @@ export class TitleScene extends Scene {
       },
     });
 
-    this.events.once(Scenes.Events.SHUTDOWN, () => {
-      soundToggle.destroy();
+    const saved = loadSave();
+    this.canContinue = saved !== null;
 
-      if (this.onResize) {
-        this.scale.off("resize", this.onResize);
+    const mode =
+      Boolean(saved?.privateFarm) || (saved !== null && saved.seed !== FARM_SEED)
+        ? "Solo"
+        : "Shared";
+
+    const fresh =
+      saved === null
+        ? this.newChoice("new")
+        : button(this, "New Farm", "crop-carrot-icon", false, () => {
+            this.showDialog("choose");
+          });
+
+    const resume =
+      saved === null
+        ? null
+        : button(
+            this,
+            "Continue",
+            "crop-sunflower-icon",
+            true,
+            () => {
+              this.confirm();
+            },
+            `${mode} · Day ${saved.day}`,
+          );
+
+    const how = button(this, "How to Play", "ui-water", false, () => {
+      this.showDialog();
+    });
+
+    const choices = resume ? [resume, fresh, how] : [fresh, this.newChoice("private"), how];
+    let release: (() => void) | undefined;
+
+    const layout = () => {
+      const { width: w, height: h } = this.scale;
+
+      if (w <= 0 || h <= 0) {
+        return;
+      }
+
+      release?.();
+      const portrait = w < h;
+      const compact = h < 500 && !portrait;
+      const landscapeHeight = compact ? 0.394 : 0.3;
+      const height = portrait ? 0.235 : landscapeHeight;
+      const scale = Math.min(1.2, w / 342, (h * height) / (choices.length * 70));
+      const landscape = compact ? 0.49 : 0.536;
+      const mid = h * (portrait ? Math.min(0.465, 0.39 + 0.2 * (w / h - 0.46)) : landscape);
+      const menuTop = mid - scale * 35 * choices.length;
+      release = drawTitleFarm(this, w, h, menuTop);
+
+      for (const [i, choice] of choices.entries()) {
+        choice
+          .setScale(scale)
+          .setPosition(w / 2, mid + scale * 70 * (i - (choices.length - 1) / 2));
+      }
+
+      if (this.dialog) {
+        this.showDialog(this.dialogKind);
+      }
+    };
+
+    this.input.keyboard?.on("keydown-N", () => {
+      this.startNew("new");
+    });
+    this.input.keyboard?.on("keydown-S", () => {
+      this.startNew("private");
+    });
+    this.input.keyboard?.on("keydown-ENTER", () => {
+      this.confirm();
+    });
+    this.input.keyboard?.on("keydown-H", () => {
+      if (this.dialog) {
+        this.closeDialog();
+      } else {
+        this.showDialog();
+      }
+    });
+    this.input.keyboard?.on("keydown-ESC", () => {
+      this.closeDialog();
+    });
+    this.input.keyboard?.on("keydown-Y", () => {
+      this.confirmReset();
+    });
+
+    if (saved !== null) {
+      this.input.keyboard?.on("keydown-C", () => {
+        this.confirm();
+      });
+    }
+
+    this.scale.on("resize", layout);
+
+    const unwatch = watchControlContext(() => {
+      if (this.dialog) {
+        this.showDialog(this.dialogKind);
       }
     });
 
-    const rebuildCard = () => {
-      cardBand = "";
-      layout();
-    };
-
-    this.unwatchControls?.();
-    this.unwatchControls = watchControlContext(rebuildCard);
     this.events.once(Scenes.Events.SHUTDOWN, () => {
-      this.unwatchControls?.();
-      this.unwatchControls = undefined;
-      this.controlsCard = null;
+      this.scale.off("resize", layout);
+      unwatch();
+      soundToggle.destroy();
+      this.dialog = null;
+      this.dialogKind = "help";
+      release?.();
     });
     layout();
   }
@@ -216,46 +228,183 @@ export class TitleScene extends Scene {
     this.pad.update();
 
     if (this.pad.justPressed("a")) {
-      if (this.canContinue) {
-        this.scene.start("Game", { mode: "continue" });
-      } else {
-        this.startNew();
-      }
+      this.confirm();
+    }
+
+    if (this.pad.justPressed("x")) {
+      this.startNew("private");
+    }
+
+    if (this.pad.justPressed("y")) {
+      this.confirmReset();
+    }
+
+    if (this.pad.justPressed("b")) {
+      this.closeDialog();
     }
   }
 
-  private startNew() {
-    clearSave();
-    this.scene.start("Game", { mode: "new" });
+  private confirm() {
+    if (this.dialogKind === "choose") {
+      this.startNew("new");
+    } else if (this.dialog) {
+      this.closeDialog();
+    } else if (this.canContinue) {
+      this.scene.start("Game", { mode: "continue" });
+    } else {
+      this.startNew("new");
+    }
+  }
+  private newChoice(mode: "new" | "private") {
+    const shared = mode === "new";
+
+    return button(
+      this,
+      shared ? "Shared Farm" : "Solo Farm",
+      shared ? "crop-carrot-icon" : "crop-sunflower-icon",
+      shared,
+      () => {
+        this.startNew(mode);
+      },
+      shared ? "Host’s farm & clock" : "On this device only",
+    );
   }
 
-  private makeButton(label: string, color: string) {
-    const container = this.add.container(0, 0);
-    const bg = this.add.graphics();
-    const h = 56;
-    const w = 280;
-    const c = Display.Color.HexStringToColor(color).color;
-    bg.fillStyle(0x00_00_00, 0.18);
-    bg.fillRoundedRect(-w / 2 + 3, -h / 2 + 5, w, h, 14);
-    bg.fillStyle(c, 1);
-    bg.fillRoundedRect(-w / 2, -h / 2, w, h, 14);
-    bg.lineStyle(3, 0xff_ff_ff, 0.5);
-    bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
+  private startNew(mode: "new" | "private") {
+    if (this.dialog && this.dialogKind !== "choose") {
+      return;
+    }
 
-    const txt = this.add
-      .text(0, 0, label, {
-        color: "#ffffff",
-        fontFamily: "ui-monospace, monospace",
-        fontSize: "24px",
+    if (this.canContinue) {
+      this.showDialog(mode);
+
+      return;
+    }
+
+    this.replaceFarm(mode);
+  }
+  private confirmReset() {
+    if (this.dialogKind === "new" || this.dialogKind === "private") {
+      this.replaceFarm(this.dialogKind);
+    }
+  }
+  private replaceFarm(mode: "new" | "private") {
+    this.closeDialog();
+    clearSave();
+    this.scene.start("Game", { mode });
+  }
+  private closeDialog() {
+    this.dialog?.destroy();
+    this.dialog = null;
+    this.dialogKind = "help";
+  }
+  private showDialog(kind: Dialog = "help") {
+    this.closeDialog();
+    this.dialogKind = kind;
+    const reset = kind === "new" || kind === "private";
+    const mode = kind === "new" ? "shared" : "solo";
+    const choose = kind === "choose";
+    const { width: w, height: h } = this.scale;
+    const box = this.add.container(w / 2, h / 2).setDepth(5);
+    this.dialog = box;
+    const bg = this.add.rectangle(0, 0, w, h, 0x24_24_33, 0.76).setInteractive();
+    bg.on("pointerdown", () => {
+      this.closeDialog();
+    });
+    const width = Math.min(kind === "help" ? 840 : 420, w - 24);
+    const panelHeight = choose ? 346 : 452;
+    const height = Math.min(reset ? 272 : panelHeight, h - 24);
+    const heading = choose ? "New Farm" : "How to Play";
+
+    const helpText = choose
+      ? "One save slot on this device. Choose how you want to play."
+      : "Till a plot, plant seeds and water daily. Sleep at the farmhouse.";
+
+    const panel = this.add
+      .rectangle(0, 0, width, height, 0x65_3a_24)
+      .setStrokeStyle(4, 0xff_d7_86)
+      .setInteractive();
+
+    const header = this.add
+      .text(0, -height / 2 + 28, reset ? "Replace your farm?" : heading, {
+        color: "#ffedbd",
+        fontFamily: "Georgia, serif",
+        fontSize: 25,
         fontStyle: "bold",
       })
       .setOrigin(0.5);
 
-    const zone = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-    container.add([bg, txt, zone]);
-    zone.on("pointerover", () => container.setScale(1.05));
-    zone.on("pointerout", () => container.setScale(1));
+    const hint = this.add
+      .text(
+        0,
+        -height / 2 + 63,
+        reset ? `Starting a ${mode} farm will erase your save. This cannot be undone.` : helpText,
+        {
+          align: "center",
+          color: "#ffedbd",
+          fontFamily: "monospace",
+          fontSize: 14,
+          wordWrap: { width: width - 26 },
+        },
+      )
+      .setOrigin(0.5);
 
-    return { container, text: txt, zone };
+    if (choose) {
+      const scale = Math.min(1, (width - 24) / 284, (height - 100) / 218);
+      box.add([bg, panel, header, hint]);
+
+      const options = [
+        this.newChoice("new"),
+        this.newChoice("private"),
+        button(this, "Back", "ui-water", false, () => {
+          this.closeDialog();
+        }),
+      ];
+
+      for (const [i, choice] of options.entries()) {
+        box.add(choice.setScale(scale).setY(height / 2 - (189 - 71 * i) * scale));
+      }
+
+      return;
+    }
+
+    if (reset) {
+      const scale = Math.min(1, (width - 24) / 284, (height - 100) / 145);
+
+      const keep = button(this, "Keep Farm", "crop-sunflower-icon", true, () => {
+        this.closeDialog();
+      })
+        .setScale(scale)
+        .setY(height / 2 - 118 * scale);
+
+      const erase = button(this, "Start Over", "crop-carrot-icon", false, () => {
+        this.replaceFarm(kind);
+      })
+        .setScale(scale)
+        .setY(height / 2 - 48 * scale);
+
+      box.add([bg, panel, header, hint, keep, erase]);
+
+      return;
+    }
+
+    const back = button(this, "Back", "crop-sunflower-icon", false, () => {
+      this.closeDialog();
+    })
+      .setScale(0.8)
+      .setY(height / 2 - 39);
+
+    box.add([bg, panel, header, hint, back]);
+    const maxWidth = width - 25;
+    const maxHeight = height - 174;
+    const card = buildControlsCard(this, { maxHeight, maxWidth });
+
+    if (card) {
+      box.add(
+        card.container
+          .setScale(Math.min(1.2, maxWidth / card.width, maxHeight / card.height))
+          .setY(12),
+      );
+    }
   }
 }

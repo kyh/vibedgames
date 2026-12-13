@@ -26,6 +26,8 @@ import { isTap } from "../systems/touch.ts";
 import type { OreId } from "../data/items.ts";
 import { burst, floatText, shake } from "../render/fx.ts";
 import { Sound } from "../render/audio.ts";
+import { drawTarget } from "../render/target-cue.ts";
+import { slide } from "../systems/footing.ts";
 import { buildMineWorld } from "../render/mine-world.ts";
 
 const MW = 32;
@@ -33,7 +35,7 @@ const MH = 24;
 
 const mineIdx = (tx: number, ty: number) => ty * MW + tx;
 
-const oreKindFor: (roll: number) => "stone" | OreId = (roll) => {
+const oreKindFor = (roll: number) => {
   if (roll > 0.92) {
     return "crystal";
   }
@@ -44,6 +46,8 @@ const oreKindFor: (roll: number) => "stone" | OreId = (roll) => {
 
   return roll > 0.55 ? "coal" : "stone";
 };
+
+const SKELETON_SIGHT = 110;
 
 const ORE_NAME = { coal: "Coal", copper: "Copper", crystal: "Crystal" } satisfies Record<
   OreId,
@@ -74,6 +78,7 @@ interface Enemy {
   hurt: number;
   contactUntil: number;
   dead: boolean;
+
   kx: number;
   ky: number;
 }
@@ -120,9 +125,13 @@ export class MineScene extends Scene {
   private keys!: MineKeys;
   private transitioning = false;
   private stepTimer = 0;
+  private cue!: Phaser.GameObjects.Graphics;
+  private cueKey = "";
+  private readonly terrain = { isSolidTile: (x: number, y: number) => !this.isOpenTile(x, y) };
   private onResizeHandler?: (gs: Phaser.Structs.Size) => void;
   /** Attached by MineHud — the pad must render there, above the vignette. */
   gamepad?: PhaserGamepad;
+
   private readonly pad = new PhysicalGamepad();
   private farm: GameScene | null = null;
   private visit = { deepest: 1, defeated: 0, gathered: 0, startingGold: 0 };
@@ -141,6 +150,7 @@ export class MineScene extends Scene {
     this.visit.deepest = Math.max(this.visit.deepest, this.depth);
     const farm = this.scene.get("Game");
     this.farm = farm instanceof GameScene ? farm : null;
+
     this.nodes = [];
     this.enemies = [];
     this.transitioning = false;
@@ -153,6 +163,8 @@ export class MineScene extends Scene {
     this.trailerMove = null;
     this.cameras.main.setBackgroundColor("#0a0c12");
     this.buildTiles(this.generate());
+    this.cue = this.add.graphics().setDepth(DEPTH.particles - 1);
+    this.cueKey = "";
 
     this.shadow = this.add
       .sprite(0, 0, "char-shadow-tex")
@@ -273,7 +285,7 @@ export class MineScene extends Scene {
     this.carveWalls();
     this.placeLadders();
     const seeds = this.seedOre();
-    this.seedEnemies();
+    this.seedEnemies(seeds);
 
     return seeds;
   }
@@ -317,15 +329,13 @@ export class MineScene extends Scene {
     this.ladderUp = { tx: Math.trunc(MW / 2), ty: 2 };
     this.clearAround(this.ladderUp.tx, this.ladderUp.ty);
 
-    for (let tries = 0; tries < 200; tries += 1) {
-      const tx = rng.between(3, MW - 4);
-      const ty = rng.between(MH - 8, MH - 3);
+    const tx = rng.between(3, MW - 4);
+    const ty = rng.between(MH - 8, MH - 3);
+    this.ladderDown = { tx, ty };
+    this.clearAround(tx, ty);
 
-      if (!this.isWall(tx, ty)) {
-        this.ladderDown = { tx, ty };
-        this.clearAround(tx, ty);
-        break;
-      }
+    for (let y = ty; y < MH - 1; y += 1) {
+      this.walls[mineIdx(tx, y)] = 0;
     }
   }
 
@@ -342,7 +352,11 @@ export class MineScene extends Scene {
         continue;
       }
 
-      if (Math.abs(tx - this.ladderUp.tx) + Math.abs(ty - this.ladderUp.ty) < 3) {
+      if (
+        Math.abs(tx - this.ladderUp.tx) + Math.abs(ty - this.ladderUp.ty) < 3 ||
+        (tx === this.ladderDown.tx && ty >= this.ladderDown.ty) ||
+        Math.abs(tx - this.ladderDown.tx) + Math.abs(ty - this.ladderDown.ty) < 2
+      ) {
         continue;
       }
 
@@ -353,7 +367,7 @@ export class MineScene extends Scene {
     return seeds;
   }
 
-  private seedEnemies() {
+  private seedEnemies(nodes: NodeSeed[]) {
     const rng = PhaserMath.RND;
     const enemyCount = 2 + Math.floor(this.depth * 1.3);
 
@@ -361,11 +375,11 @@ export class MineScene extends Scene {
       const tx = rng.between(2, MW - 3);
       const ty = rng.between(4, MH - 3);
 
-      if (this.isWall(tx, ty)) {
+      if (this.isWall(tx, ty) || nodes.some((node) => node.tx === tx && node.ty === ty)) {
         continue;
       }
 
-      if (Math.abs(tx - this.ladderUp.tx) + Math.abs(ty - this.ladderUp.ty) < 5) {
+      if (Math.hypot(tx - this.ladderUp.tx, ty - this.ladderUp.ty - 1) * TILE < SKELETON_SIGHT) {
         continue;
       }
 
@@ -477,11 +491,13 @@ export class MineScene extends Scene {
   }
 
   private buildTiles(seeds: NodeSeed[]) {
-    buildMineWorld(this, this.walls, MW, MH);
+    buildMineWorld(this, this.walls, MW, MH, this.depth);
+
     this.add
       .image(this.ladderUp.tx * TILE + 8, this.ladderUp.ty * TILE + 8, "obj-ladder")
       .setDepth(DEPTH.soil)
-      .setTint(0x9f_d8_ff);
+      .setTint(0x88_e4_ff)
+      .setTintMode(TintModes.FILL);
     this.add
       .image(this.ladderDown.tx * TILE + 8, this.ladderDown.ty * TILE + 8, "obj-ladder")
       .setDepth(DEPTH.soil);
@@ -513,11 +529,7 @@ export class MineScene extends Scene {
 
   private addNode(seed: NodeSeed) {
     const key = seed.kind === "stone" ? "obj-rock" : `obj-ore-${seed.kind}`;
-
-    const spr = this.add
-      .sprite(seed.tx * TILE + 8, (seed.ty + 1) * TILE + 1, key)
-      .setOrigin(0.5, 1);
-
+    const spr = this.add.sprite(seed.tx * TILE + 8, (seed.ty + 1) * TILE, key).setOrigin(0.5, 1);
     spr.setDepth(DEPTH.entityBase + (seed.ty + 1) * TILE);
     this.nodes.push({ ...seed, spr });
   }
@@ -552,63 +564,43 @@ export class MineScene extends Scene {
     this.keys.E.on("down", () => {
       this.tryAction();
     });
-    this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
-      if (p.button !== 0) {
+
+    const actAt = (p: Phaser.Input.Pointer) => {
+      if (this.acting || this.controlsPaused || this.transitioning || this.hudHit(p)) {
         return;
       }
 
-      if (p.wasTouch) {
-        return;
-      }
-
-      if (this.hudHit(p)) {
-        return;
-      }
-
-      this.tryAction();
-    });
-    this.input.on("pointerup", (p: Phaser.Input.Pointer) => {
-      if (!p.wasTouch || this.transitioning) {
-        return;
-      }
-
-      if (this.hudHit(p)) {
-        return;
-      }
-
-      if (!isTap(p)) {
-        return;
-      }
-
-      const wp = this.cameras.main.getWorldPoint(p.x, p.y);
-      const tx = Math.floor(wp.x / TILE);
-      const ty = Math.floor(wp.y / TILE);
+      const point = this.cameras.main.getWorldPoint(p.x, p.y);
       const f = this.feetTile();
-      const onUp = f.tx === this.ladderUp.tx && f.ty === this.ladderUp.ty;
-      const onDown = f.tx === this.ladderDown.tx && f.ty === this.ladderDown.ty;
-      const underfoot = tx === f.tx && ty === f.ty;
-
-      if (underfoot && onUp) {
-        this.exitToFarm();
-
-        return;
-      }
-
-      if (underfoot && onDown) {
-        this.descend();
-
-        return;
-      }
-
-      const dx = tx - f.tx;
-      const dy = ty - f.ty;
+      const dx = Math.floor(point.x / TILE) - f.tx;
+      const dy = Math.floor(point.y / TILE) - f.ty;
 
       if (dx !== 0 || dy !== 0) {
         this.faceDelta(dx, dy);
       }
 
       this.tryAction();
+    };
+
+    this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
+      if (p.button === 0 && !p.wasTouch) {
+        actAt(p);
+      }
     });
+
+    this.input.on("pointerup", (p: Phaser.Input.Pointer) => {
+      if (p.wasTouch && isTap(p)) {
+        actAt(p);
+      }
+    });
+    this.input.on(
+      "wheel",
+      (_p: Phaser.Input.Pointer, _o: Phaser.GameObjects.GameObject[], _dx: number, dy: number) => {
+        if (!this.controlsPaused && !this.transitioning) {
+          store.inv.cycle(Math.sign(dy));
+        }
+      },
+    );
   }
 
   private hudHit(p: Phaser.Input.Pointer) {
@@ -642,7 +634,7 @@ export class MineScene extends Scene {
     if (!this.transitioning) {
       this.handleMovement(dt);
       this.updateEnemies(dt);
-      this.checkLadders();
+      this.updateCue();
     }
 
     this.player.setDepth(DEPTH.entityBase + this.player.y);
@@ -650,6 +642,10 @@ export class MineScene extends Scene {
   }
 
   private faceDelta(dx: number, dy: number) {
+    if (Math.abs(dx) > Math.abs(dy) * 0.2) {
+      this.player.setFlipX(dx < 0);
+    }
+
     this.facing =
       Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
   }
@@ -712,27 +708,29 @@ export class MineScene extends Scene {
       const run = (k.SHIFT.isDown || stickRun) && store.energy > 0;
       const speed = run ? RUN_SPEED : WALK_SPEED;
       const len = Math.hypot(dx, dy) || 1;
+      const { x, y } = this.player;
       this.moveBy((dx / len) * speed * dt, (dy / len) * speed * dt);
+
+      if (Math.hypot(this.player.x - x, this.player.y - y) < 0.001) {
+        this.setMovementAnimation("p-idle");
+
+        return;
+      }
+
       this.stepTimer -= dt;
 
       if (this.stepTimer <= 0) {
         Sound.footstep();
-        this.stepTimer = 0.3;
+        this.stepTimer = run ? 0.22 : 0.32;
       }
 
-      this.setMovementAnimation("p-walk");
-
-      if (dx < 0) {
-        this.player.setFlipX(true);
-      } else if (dx > 0) {
-        this.player.setFlipX(false);
-      }
+      this.setMovementAnimation(run ? "p-run" : "p-walk");
     } else {
       this.setMovementAnimation("p-idle");
     }
   }
 
-  private setMovementAnimation(key: "p-idle" | "p-walk") {
+  private setMovementAnimation(key: "p-idle" | "p-walk" | "p-run") {
     const next = this.time.now < this.hurtUntil ? "p-hurt" : key;
 
     if (this.player.anims.currentAnim?.key !== next) {
@@ -741,70 +739,106 @@ export class MineScene extends Scene {
   }
 
   private moveBy(mx: number, my: number) {
-    const hh = 3;
-    const hw = 4;
-
-    const solid = (x: number, y: number) => {
-      const tx = Math.floor(x / TILE);
-      const ty = Math.floor(y / TILE);
-
-      if (this.isWall(tx, ty)) {
-        return true;
-      }
-
-      return this.nodeAt(tx, ty) !== undefined;
-    };
-
-    const hit = (px: number, py: number) =>
-      solid(px - hw, py - hh) ||
-      solid(px + hw, py - hh) ||
-      solid(px - hw, py + hh) ||
-      solid(px + hw, py + hh);
-
-    const nx = this.player.x + mx;
-
-    if (!hit(nx, this.player.y)) {
-      this.player.x = nx;
-    }
-
-    const ny = this.player.y + my;
-
-    if (!hit(this.player.x, ny)) {
-      this.player.y = ny;
-    }
+    slide(this.terrain, this.player, mx, my);
   }
 
   private feetTile() {
     return { tx: Math.floor(this.player.x / TILE), ty: Math.floor((this.player.y - 1) / TILE) };
   }
 
+  private inReach(e: Enemy) {
+    const hx = this.player.x + this.facing.x * 16;
+    const hy = this.player.y - 6 + this.facing.y * 14;
+
+    return !e.dead && Math.abs(e.spr.x - hx) < 18 && Math.abs(e.spr.y - hy) < 18;
+  }
+
+  private target() {
+    const feet = this.feetTile();
+    const tx = feet.tx + this.facing.x;
+    const ty = feet.ty + this.facing.y;
+    const node = this.nodeAt(tx, ty) ?? this.nodeAt(feet.tx, feet.ty);
+    const item = store.inv.selectedItem();
+
+    return {
+      enemy: this.enemies.some((e) => this.inReach(e)),
+      node,
+      pick: item?.kind === "tool" && item.tool === "pickaxe",
+      tx,
+      ty,
+    };
+  }
+
+  private updateCue() {
+    const { enemy, node, pick, tx, ty } = this.target();
+    const hidden = this.trailerNoInput || this.onLadder() || this.acting || this.isWall(tx, ty);
+    const key = hidden ? "hidden" : [tx, ty, node?.kind, pick, enemy].join("/");
+
+    if (key === this.cueKey) {
+      return;
+    }
+
+    this.cueKey = key;
+    this.cue.clear();
+
+    if (!hidden) {
+      const normal = enemy ? 0xff_86_72 : 0xee_f5_ff;
+      const color = pick && node ? 0xff_da_76 : normal;
+      drawTarget(this.cue, tx, ty, color, Boolean(node ?? enemy));
+    }
+  }
+
+  actionHint() {
+    if (this.transitioning || this.acting) {
+      return "";
+    }
+
+    if (store.energy <= 0) {
+      return "Out of energy · Return to the blue ladder";
+    }
+
+    const { node, pick, enemy } = this.target();
+
+    if (enemy && !(node && pick)) {
+      return "Skeleton in reach";
+    }
+
+    if (node) {
+      const name = node.kind === "stone" ? "Stone" : ORE_NAME[node.kind];
+
+      return pick
+        ? `${name} · ${node.hp} ${node.hp === 1 ? "hit" : "hits"} left`
+        : `${name} · Equip your pickaxe`;
+    }
+
+    return pick ? "Face a rock to mine" : "Find the gold ladder to descend";
+  }
+
   /** Public: the trailer director drives staged swings through this exact path. */
   tryAction() {
-    if (this.acting || this.transitioning) {
+    if (this.acting || this.controlsPaused || this.transitioning) {
       return;
     }
 
-    const item = store.inv.selectedItem();
-    const f = this.feetTile();
-    const target = { tx: f.tx + this.facing.x, ty: f.ty + this.facing.y };
-
-    if (item?.kind === "tool" && item.tool === "sword") {
-      this.swing();
-
-      return;
-    }
-
-    if (item?.kind === "tool" && item.tool === "pickaxe") {
-      const node = this.nodeAt(target.tx, target.ty) ?? this.nodeAt(f.tx, f.ty);
-
-      if (node) {
-        this.mineNode(node);
-
-        return;
+    if (this.onLadder()) {
+      if (this.feetTile().ty === this.ladderUp.ty) {
+        this.exitToFarm();
+      } else {
+        this.descend();
       }
+
+      return;
     }
 
-    this.swing();
+    const { node, pick, enemy } = this.target();
+
+    if (pick && node) {
+      this.mineNode(node);
+    } else if (!pick || enemy) {
+      this.swing();
+    } else {
+      floatText(this, this.player.x, this.player.y - 20, "Face a rock", "#ffe27a");
+    }
   }
 
   private swing() {
@@ -817,22 +851,16 @@ export class MineScene extends Scene {
     this.acting = true;
     this.hurtUntil = 0;
     store.spendEnergy(ENERGY_PER_SWING);
+
     this.invulnUntil = Math.max(this.invulnUntil, this.time.now + 350);
     this.player.play("p-attack", true);
     Sound.chop("local");
     this.time.delayedCall(180, () => {
-      const hx = this.player.x + this.facing.x * 16;
-      const hy = this.player.y - 6 + this.facing.y * 14;
-      const reach = 18;
       const dmg = store.skills.swordDamage(SWORD_BASE_DAMAGE);
       let hitAny = false;
 
       for (const e of this.enemies) {
-        if (e.dead) {
-          continue;
-        }
-
-        if (Math.abs(e.spr.x - hx) < reach && Math.abs(e.spr.y - hy) < reach) {
+        if (this.inReach(e)) {
           this.hitEnemy(e, dmg);
           hitAny = true;
         }
@@ -943,7 +971,9 @@ export class MineScene extends Scene {
 
     this.acting = true;
     this.hurtUntil = 0;
-    store.spendEnergy(ENERGY_PER_SWING);
+    store.spendEnergy(
+      store.lessons.has("hazel", 4) ? Math.max(0, ENERGY_PER_SWING - 1) : ENERGY_PER_SWING,
+    );
     this.player.play("p-mine", true);
     Sound.mine();
     this.time.delayedCall(440, () => {
@@ -955,7 +985,7 @@ export class MineScene extends Scene {
         speed: 55,
       });
       shake(this, 0.004, 90);
-      const lv = store.skills.addXP("mining", 3);
+      const lv = store.skills.addXP("mining", 3 + store.lessons.bonus("mining"));
 
       if (lv !== null) {
         floatText(this, this.player.x, this.player.y - 26, `Mining Lv.${lv}!`, "#ffe27a");
@@ -979,7 +1009,10 @@ export class MineScene extends Scene {
   }
 
   private dropNode(node: Node) {
-    const bonus = Math.random() < store.skills.oreBonusChance() ? 1 : 0;
+    const bonus =
+      Math.random() < store.skills.oreBonusChance() + (store.lessons.has("hazel") ? 0.12 : 0)
+        ? 1
+        : 0;
 
     if (node.kind === "stone") {
       const accepted = 1 + bonus - store.inv.add({ kind: "resource", res: "stone" }, 1 + bonus);
@@ -995,7 +1028,7 @@ export class MineScene extends Scene {
       const accepted = 1 + bonus - store.inv.add({ kind: "resource", res: node.kind }, 1 + bonus);
       this.visit.gathered += accepted;
       const name = ORE_NAME[node.kind];
-      const lv = store.skills.addXP("mining", 4);
+      const lv = store.skills.addXP("mining", 4 + store.lessons.bonus("mining"));
 
       if (lv !== null) {
         floatText(this, this.player.x, this.player.y - 26, `Mining Lv.${lv}!`, "#ffe27a");
@@ -1042,7 +1075,7 @@ export class MineScene extends Scene {
         const dy = this.player.y - e.spr.y;
         const dist = Math.hypot(dx, dy);
 
-        if (dist < 110 && dist > 12) {
+        if (dist < SKELETON_SIGHT && dist > 12) {
           moving = true;
           const sp = (28 + this.depth * 2) * dt;
           this.moveEnemy(e, (dx / dist) * sp, (dy / dist) * sp);
@@ -1090,6 +1123,7 @@ export class MineScene extends Scene {
     floatText(this, this.player.x, this.player.y - 22, `-${dmg}`, "#ff6b6b");
     const d = Math.hypot(fromDx, fromDy) || 1;
     this.knock = { x: (-fromDx / d) * 180, y: (-fromDy / d) * 180 };
+
     this.player.setTint(0xff_44_44).setTintMode(TintModes.FILL);
     this.tweens.add({
       alpha: 0.4,
@@ -1123,21 +1157,6 @@ export class MineScene extends Scene {
     );
   }
 
-  private checkLadders() {
-    const f = this.feetTile();
-    const useDown = this.keys.SPACE.isDown || this.keys.E.isDown || this.pad.isButtonDown("a");
-
-    if (!useDown) {
-      return;
-    }
-
-    if (f.tx === this.ladderUp.tx && f.ty === this.ladderUp.ty) {
-      this.exitToFarm();
-    } else if (f.tx === this.ladderDown.tx && f.ty === this.ladderDown.ty) {
-      this.descend();
-    }
-  }
-
   /** Public: the trailer director drives the staged descent through this path. */
   descend() {
     if (this.transitioning) {
@@ -1146,7 +1165,7 @@ export class MineScene extends Scene {
 
     this.transitioning = true;
     this.persist();
-    this.cameras.main.fadeOut(350, 0, 0, 0);
+    this.cameras.main.fade(350, 0, 0, 0, true);
     this.cameras.main.once(Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       this.scene.restart({ depth: this.depth + 1 });
     });
@@ -1160,7 +1179,7 @@ export class MineScene extends Scene {
     this.transitioning = true;
     this.persist();
     this.scene.stop("MineHud");
-    this.cameras.main.fadeOut(450, 0, 0, 0);
+    this.cameras.main.fade(450, 0, 0, 0, true);
     this.cameras.main.once(Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       this.scene.start("Game", { fromMine: true, mineRecap: this.recap(false) });
     });

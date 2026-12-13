@@ -39,3 +39,15 @@ records a personal discovery (only what fits in the bag counts; purchases and
 other farmers' finds don't). Finds persist across years.
 
 `pnpm --filter @repo/farm test` covers the journal and save rules.
+
+## Exploring the valley
+
+Press **V** or select **Map** to trace a walking route. Choose **Walk here** to follow it, and move manually to cancel. The front step faces a planting bed. Use the hoe, parsnip seeds, then the watering can on that square. Sleep at the farmhouse and water each morning until harvest.
+
+Open **Requests** with **Q** to read letters from Willow, Finn and Hazel. Light the first lantern by tending a crop. Carry an offering to each of the five other stops to earn gold, friendship and permanent fast travel. The board shows the exact item before you give it. In co-op, each farmer keeps their own progress.
+
+Lighting all six lanterns unlocks travel to every map marker. Return to a lit stop to meet visiting villagers and sign its seasonal book. Each 28-day season brings six stamps, with a bonus for the final signature. Carrots and kale also grow in winter.
+
+On a controller, press **Select** for the map or **X** for requests. Use the D-pad to move focus, **A** to choose, **B** to close, and the shoulder buttons to scroll a letter. Choose **Solo Farm** on the title screen to keep the world local. Shared farms follow the host’s clock and land.
+
+At one heart, meet Finn at Pine Lake, Hazel at Copper Quarry and Willow at Windmill Fields to learn their specialties. Talk again at four, seven and ten hearts for new perks and daily gifts. The bakery north of Windmill Fields takes carrots or wheat. Willow’s cake needs a carrot and an egg. Signing all six seasonal projects adds a permanent ribbon to every lantern.

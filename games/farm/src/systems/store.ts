@@ -1,3 +1,4 @@
+import { Lessons } from "./lessons.ts";
 import { Inventory } from "./inventory.ts";
 import { Skills } from "./skills.ts";
 import { Collections } from "./collections.ts";
@@ -41,6 +42,7 @@ export const workScore = (w: Work) =>
   w.goldEarned;
 
 class Store {
+  lessons = new Lessons();
   inv: Inventory = Inventory.fresh();
   skills: Skills = Skills.fresh();
   collections = Collections.empty();
@@ -58,6 +60,7 @@ class Store {
   }
 
   initNew() {
+    this.lessons = new Lessons();
     this.inv = Inventory.fresh();
     this.skills = Skills.fresh();
     this.collections = Collections.empty();

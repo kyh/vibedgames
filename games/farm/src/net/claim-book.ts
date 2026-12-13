@@ -11,6 +11,10 @@ export interface ClaimNet {
 export class ClaimBook {
   private readonly waiting = new Map<string, ClaimTicket[]>();
 
+  get pending() {
+    return this.waiting.size > 0;
+  }
+
   /** Claim `key` now. A re-claim of a key this farmer holds renews it. */
   ask(net: ClaimNet, key: string, ttlMs?: number) {
     const ticket = new ClaimTicket();

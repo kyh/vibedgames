@@ -1,3 +1,6 @@
+import { expandMap } from "./valley.ts";
+import { TILE } from "../config.ts";
+import { spriteFoot } from "./sprite-foot.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
 import type { JsonValue } from "../json.ts";
 
@@ -5,6 +8,7 @@ export interface WorldMapTileLayer {
   name: string;
   w: number;
   h: number;
+
   grid: number[];
 }
 
@@ -45,6 +49,7 @@ export interface WorldMap {
 export const tileIndex = (v: number) => v & 0xf_ff_ff;
 export const tileFlipX = (v: number) => ((v >> 20) & 1) === 1;
 export const tileFlipY = (v: number) => ((v >> 21) & 1) === 1;
+
 export const tileRotate = (v: number) => ((v >> 22) & 1) === 1;
 /* oxlint-enable no-bitwise */
 
@@ -69,7 +74,14 @@ const parseTileLayers = (raw: JsonValue | undefined, w: number, h: number) => {
       throw new Error("map.json: bad layer");
     }
 
-    out.push({ grid, h, name, w });
+    const width = isJsonNumber(l.w) ? l.w : w;
+    const height = isJsonNumber(l.h) ? l.h : h;
+
+    if (grid.length !== width * height) {
+      throw new Error("map.json: wrong layer size");
+    }
+
+    out.push({ grid, h: height, name, w: width });
   }
 
   return out;
@@ -150,7 +162,7 @@ export const parseWorldMap = (v: JsonValue) => {
   const deco = parseDeco(o.deco);
   const animations = Array.isArray(o.animations) ? o.animations.filter(isNumberArray) : [];
 
-  return {
+  return expandMap({
     animationFps: isJsonNumber(animationFps) ? animationFps : 5,
     animations,
     deco,
@@ -158,7 +170,7 @@ export const parseWorldMap = (v: JsonValue) => {
     sprites,
     tileLayers,
     w,
-  };
+  });
 };
 
 export const layerByName = (map: WorldMap, name: string) =>
@@ -166,53 +178,64 @@ export const layerByName = (map: WorldMap, name: string) =>
 
 const LAND_GRASS = new Set([
   66, 129, 130, 131, 132, 133, 134, 193, 194, 195, 196, 197, 198, 200, 257, 258, 259, 260, 261, 262,
-  263, 270, 271, 272, 273, 326, 327, 329, 330, 332, 2123, 2124, 2125, 471, 472, 473, 474, 475, 477,
-  534, 536, 537, 538, 539, 540,
+  263, 270, 271, 272, 273, 326, 327, 329, 330, 332, 2123, 2124, 2125,
+
+  471, 472, 473, 474, 475, 477, 534, 536, 537, 538, 539, 540,
 ]);
 
-const LAND_SAND = new Set([
-  69, 71, 72, 73, 147, 148, 149, 150, 151, 152, 339, 340, 341, 342, 343, 344,
-]);
+const LAND_SAND = new Set([69, 71, 72, 73, 339, 341, 342, 344]);
 
 const LAND_DIRT = new Set([
   1803, 1804, 1867, 1868, 1929, 1930, 1931, 1932, 1994, 1995, 2058, 2059, 2060, 2061,
 ]);
 
 const LAND_WATER = new Set([
-  211, 212, 213, 214, 215, 403, 404, 405, 406, 407, 408, 414, 415, 416, 417, 264, 470, 478, 479,
-  480, 481, 542, 543, 544, 545, 859,
+  147, 148, 149, 150, 151, 152, 211, 212, 213, 214, 215, 216, 340, 343, 403, 404, 405, 406, 407,
+  408, 414, 415, 416, 417, 264, 470, 478, 479, 480, 481, 542, 543, 544, 545, 859,
 ]);
 
 const LAND_SOLID = new Set([101, 165, 202, 203, 266, 267, 268, 394, 396, 418]);
 
 const PATH_SOLID = new Set([101, 165, 359, 361]);
 
-const PATH_OVERLAY = new Set([
-  205, 206, 207, 397, 398, 399, 400, 135, 137, 138, 140, 294, 336, 422, 452, 454, 455, 456, 463,
-  465, 467, 483, 484, 485, 486, 487, 489, 515, 516, 517, 518, 519, 526, 527, 528, 529, 530, 546,
-  548, 549, 550, 551, 552,
+const PATH_WALK = new Set([
+  136, 139, 142, 334, 358, 360, 424, 449, 450, 451, 453, 457, 458, 459, 460, 461, 462, 464, 468,
+  469, 482, 490, 491, 513, 521, 522, 524, 532, 533, 554, 555, 650, 808, 810,
 ]);
 
-const DECO_CLIMB = new Set([174, 810, 358, 360]);
+export const STRUCTURE_SPACERS = new Set([648, 769, 840, 917]);
+
+export const DECO_CLIMB = new Set([174, 810, 358, 360]);
 
 const DECO_SOLID = new Set([
-  38, 39, 113, 114, 166, 167, 173, 175, 108, 109, 110, 111, 177, 178, 103, 104, 106, 229, 231, 232,
-  233, 296, 305, 306, 307, 308, 351, 352, 369, 433, 499, 500, 701, 241, 242, 236, 300, 301, 1003,
-  1004, 1005, 1006, 1067, 1068, 1069, 1070, 1071, 1521, 1522, 1523, 1524, 1525, 1526, 1585, 1586,
-  1587, 1588, 1589, 1590, 1591, 1777, 1778, 1779, 1780, 1781, 1782, 1841, 1842, 1843, 1844, 1845,
-  1846, 1907, 1908, 1909, 1910, 1971, 1972, 1973, 1974, 2163, 2164, 1324, 1325, 613, 614, 615, 616,
-  650, 677, 678, 679, 680, 684, 685, 846, 847, 861, 862, 863, 875, 876, 878, 879, 882, 936, 988,
-  1010, 1061, 1062, 1063, 1064, 1138, 1260, 1261, 1265, 1266, 1267, 1268, 1330, 1359, 1376, 1377,
-  1378, 1388, 1389, 1423, 2228, 2230, 2279, 2343, 797, 798, 799, 1131, 1132, 1133, 1134, 1135, 1248,
-  1249, 1250,
+  101, 165, 293, 357, 359, 361,
+
+  38, 39, 113, 114, 166, 167, 173, 175, 108, 109, 110, 111, 177, 178,
+
+  103, 104, 106, 229, 231, 232, 233, 296, 305, 306, 307, 308, 351, 352, 369, 433, 499, 500, 701,
+  241, 242,
+
+  236, 300, 301, 1003, 1004, 1005, 1006, 1067, 1068, 1069, 1070, 1071, 1521, 1522, 1523, 1524, 1525,
+  1526, 1585, 1586, 1587, 1588, 1589, 1590, 1591, 1777, 1778, 1779, 1780, 1781, 1782, 1841, 1842,
+  1843, 1844, 1845, 1846, 1907, 1908, 1909, 1910, 1971, 1972, 1973, 1974, 2163, 2164, 1324, 1325,
+
+  613, 614, 615, 616, 650, 677, 678, 679, 680, 684, 685, 846, 847, 861, 862, 863, 875, 876, 878,
+  879, 882, 936, 988, 1010, 1061, 1062, 1063, 1064, 1138, 1260, 1261, 1265, 1266, 1267, 1268, 1330,
+  1359, 1376, 1377, 1378, 1388, 1389, 1423, 2228, 2230, 2279, 2343, 797, 798, 799, 1131, 1132, 1133,
+  1134, 1135, 1248, 1249, 1250,
 ]);
 
 export const CELL = {
   dirt: 3,
+
   grass: 1,
+
   sand: 2,
+
   solid: 5,
+
   void: 0,
+
   water: 4,
 } as const;
 
@@ -227,7 +250,7 @@ export interface Semantics {
   kind: Uint8Array;
 }
 
-export const classifyLandIndex: (i: number) => Cell = (i) => {
+export const classifyLandIndex = (i: number) => {
   if (LAND_GRASS.has(i)) {
     return CELL.grass;
   }
@@ -256,16 +279,12 @@ export const isKnownLandIndex = (i: number) =>
 
 export type PathClass = "solid" | "walk" | "overlay";
 
-export const classifyPathIndex: (i: number) => PathClass = (i) => {
+export const classifyPathIndex = (i: number) => {
   if (PATH_SOLID.has(i)) {
     return "solid";
   }
 
-  if (PATH_OVERLAY.has(i)) {
-    return "overlay";
-  }
-
-  return "walk";
+  return PATH_WALK.has(i) ? "walk" : "overlay";
 };
 
 type Layer = WorldMapTileLayer | null;
@@ -308,6 +327,46 @@ const decoKindAt = (deco: readonly Layer[], i: number, inFieldCell: boolean, bas
   return kind;
 };
 
+const SOLID_SPRITES = new Set([
+  "spr_deco_anvil",
+  "spr_deco_barrel_closed",
+  "spr_deco_barrel_open",
+  "spr_deco_barrel_swords",
+  "spr_deco_barrel_water",
+  "spr_deco_campfire",
+  "spr_deco_chair_01",
+  "spr_deco_chest_01_open",
+  "spr_deco_chest_02_closed",
+  "spr_deco_cook_chinmney",
+  "spr_deco_coracle_land",
+  "spr_deco_crate_01",
+  "spr_deco_crate_02",
+  "spr_deco_firepit",
+  "spr_deco_minecart",
+  "spr_deco_sidetable_01",
+  "spr_deco_trough",
+  "spr_deco_well",
+  "spr_deco_well_covered",
+]);
+
+const blockFurniture = (map: WorldMap, kind: Uint8Array) => {
+  for (const sprite of map.sprites) {
+    const def = map.deco[sprite.sprite];
+
+    if (!def || !SOLID_SPRITES.has(sprite.sprite)) {
+      continue;
+    }
+
+    const foot = spriteFoot(sprite, def);
+    const x = Math.floor(foot.x / TILE);
+    const y = Math.floor((foot.y - 1) / TILE);
+
+    if (x >= 0 && x < map.w && y >= 0 && y < map.h && !inField(x, y)) {
+      kind[y * map.w + x] = CELL.solid;
+    }
+  }
+};
+
 export const buildSemantics = (map: WorldMap) => {
   const { w, h } = map;
   const kind = new Uint8Array(w * h).fill(CELL.void);
@@ -325,6 +384,7 @@ export const buildSemantics = (map: WorldMap) => {
 
   for (let i = 0; i < w * h; i += 1) {
     let cell: Cell = landKindAt(land, i, unknownLand) ?? CELL.void;
+
     const pv = paths?.grid[i] ?? -1;
     const pc = pv >= 0 ? classifyPathIndex(tileIndex(pv)) : null;
 
@@ -336,17 +396,18 @@ export const buildSemantics = (map: WorldMap) => {
 
     const inFieldCell = inField(i % w, Math.trunc(i / w));
 
-    if (inFieldCell && cell !== CELL.solid) {
+    if (inFieldCell && (cell === CELL.grass || cell === CELL.dirt)) {
       cell = CELL.grass;
     }
 
-    const structure = (building?.grid[i] ?? -1) >= 0 || (walls?.grid[i] ?? -1) >= 0;
+    const buildingTile = building?.grid[i] ?? -1;
+    const wallTile = walls?.grid[i] ?? -1;
 
-    if (structure && pc !== "walk") {
-      cell = CELL.solid;
-    }
+    const structure =
+      (buildingTile >= 0 && !STRUCTURE_SPACERS.has(tileIndex(buildingTile))) ||
+      (wallTile >= 0 && !STRUCTURE_SPACERS.has(tileIndex(wallTile)));
 
-    kind[i] = decoKindAt(deco, i, inFieldCell, cell);
+    kind[i] = structure ? CELL.solid : decoKindAt(deco, i, inFieldCell, cell);
   }
 
   if (unknownLand.size > 0) {
@@ -354,6 +415,8 @@ export const buildSemantics = (map: WorldMap) => {
       ...unknownLand,
     ]);
   }
+
+  blockFurniture(map, kind);
 
   return { kind };
 };

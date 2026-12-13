@@ -4,6 +4,7 @@ export const CONTROLS: ControlsManifest = [
   { action: "move (SHIFT runs)", input: "WASD / arrows", method: "keys" },
   { action: "use tool / interact", input: "E / SPACE", method: "keys" },
   { action: "switch tools", input: "1–9 / 0", method: "keys" },
+  { action: "map / requests", input: "V / Q", method: "keys" },
   { action: "inventory", input: "I", method: "keys" },
   { action: "use tool / interact", input: "click", method: "mouse" },
   { action: "switch tools", input: "scroll", method: "mouse" },
@@ -15,4 +16,5 @@ export const CONTROLS: ControlsManifest = [
   { action: "use tool / interact", input: "A", method: "controller" },
   { action: "switch tools", input: "LB / RB", method: "controller" },
   { action: "inventory", input: "Y", method: "controller" },
+  { action: "map / requests", input: "SELECT / X", method: "controller" },
 ];

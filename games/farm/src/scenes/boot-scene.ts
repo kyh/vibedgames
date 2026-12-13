@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scene } from "phaser";
 import { CHAR_FRAMES } from "../data/character.ts";
-import { CROP_ORDER } from "../data/crops.ts";
 import { isJsonValue } from "../json.ts";
+import { CROP_ORDER } from "../data/crops.ts";
 import { parseWorldMap } from "../world/worldmap.ts";
 import { setWorldMap, getWorldMap } from "../world/map-store.ts";
 import { disableSaves } from "../systems/save.ts";
@@ -48,10 +48,6 @@ export class BootScene extends Scene {
       this.load.image(`crop-${c}-icon`, `assets/crops/${c}_icon.webp`);
     }
 
-    this.load.image("obj-rock", "assets/obj/rock.webp");
-    this.load.image("obj-ore-coal", "assets/obj/ore_coal.webp");
-    this.load.image("obj-ore-copper", "assets/obj/ore_copper.webp");
-    this.load.image("obj-ore-crystal", "assets/obj/ore_crystal.webp");
     this.load.image("obj-soil", "assets/obj/soil.webp");
     this.load.image("obj-seeds", "assets/obj/seeds.webp");
     this.load.image("obj-wood", "assets/obj/wood.webp");
@@ -90,11 +86,26 @@ export class BootScene extends Scene {
     const raw: unknown = this.cache.json.get("map");
 
     if (!isJsonValue(raw)) {
-      throw new Error("map.json: not an object");
+      throw new Error("Invalid map");
     }
 
     setWorldMap(parseWorldMap(raw));
+    this.makeNodeTextures();
     this.makeAnimsAndStart();
+  }
+
+  private makeNodeTextures() {
+    const atlas = this.textures.get("atlas");
+
+    for (const [key, top] of [
+      ["obj-ore-coal", 381],
+      ["obj-ore-crystal", 413],
+      ["obj-ore-copper", 445],
+      ["obj-rock", 477],
+    ] as const) {
+      atlas.add(key, 0, 855, top, 18, 16);
+      this.textures.createCanvas(key, 18, 16)?.drawFrame("atlas", key).refresh();
+    }
   }
 
   private makeAnimsAndStart() {
@@ -125,6 +136,7 @@ export class BootScene extends Scene {
     mk("e-skel-walk", "e-skel-walk", 10, -1);
     mk("e-skel-death", "e-skel-death", 12, 0);
     mk("e-skel-hurt", "e-skel-hurt", (7 * 1000) / SKELETON_HURT_MS, 0);
+
     this.anims.create({
       frameRate: (3 * 1000) / SKELETON_CONTACT_MS,
       frames: this.anims.generateFrameNumbers("e-skel-attack", { end: 6, start: 4 }),
@@ -191,10 +203,10 @@ export class BootScene extends Scene {
       g.fillRect(9, 7, 5, 4);
     });
     this.makeIcon("obj-ladder", (g) => {
-      g.fillStyle(0x8a_5a_2c, 1);
+      g.fillStyle(0xea_a7_4d, 1);
       g.fillRect(2, 0, 2, 16);
       g.fillRect(12, 0, 2, 16);
-      g.fillStyle(0xb5_80_3f, 1);
+      g.fillStyle(0xff_db_88, 1);
 
       for (let y = 2; y < 16; y += 4) {
         g.fillRect(2, y, 12, 2);
@@ -233,9 +245,7 @@ export class BootScene extends Scene {
   private async startGallery() {
     const { GalleryScene } = await import("./gallery-scene.ts");
 
-    const existing: Scene | null = this.scene.get("Gallery");
-
-    if (existing === null) {
+    if (this.scene.get("Gallery") === null) {
       this.scene.add("Gallery", GalleryScene);
     }
 

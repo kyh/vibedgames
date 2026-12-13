@@ -1,6 +1,16 @@
 import type { Item, Slot } from "../data/items.ts";
-import { isSellable, itemStackable, sameItem, sellValue } from "../data/items.ts";
+import { isSellable, itemName, itemStackable, sameItem, sellValue } from "../data/items.ts";
 import { BACKPACK } from "../config.ts";
+
+export interface SaleLine {
+  readonly item: Item;
+  qty: number;
+}
+
+export type SaleSelection = ReadonlySet<Item["kind"]>;
+
+const included = (item: Item, selection?: SaleSelection) =>
+  isSellable(item) && (!selection || selection.has(item.kind));
 
 export const HOTBAR = 12;
 export const STACK_MAX = 99;
@@ -152,19 +162,62 @@ export class Inventory {
     return true;
   }
 
-  sellAll() {
+  saleQuote(selection?: SaleSelection) {
+    const groups = new Map<Item["kind"], { count: number; value: number }>();
+    const lines: SaleLine[] = [];
+    const contents: string[] = [];
     let total = 0;
 
-    for (let i = 0; i < TOTAL; i += 1) {
-      const s = this.at(i);
-
-      if (s && isSellable(s.item)) {
-        total += sellValue(s.item) * s.qty;
-        this.set(i, null);
+    for (const s of [...this.slots, ...this.pack]) {
+      if (!s || !included(s.item, selection)) {
+        continue;
       }
+
+      const line = lines.find(({ item }) => sameItem(item, s.item));
+
+      if (line) {
+        line.qty += s.qty;
+      } else {
+        lines.push({ item: s.item, qty: s.qty });
+      }
+
+      const value = sellValue(s.item) * s.qty;
+      const row = groups.get(s.item.kind) ?? { count: 0, value: 0 };
+      row.count += s.qty;
+      row.value += value;
+      groups.set(s.item.kind, row);
+      total += value;
+      contents.push(`${itemName(s.item)}:${s.qty}`);
+    }
+
+    return { contents: contents.join("|"), groups, lines, total };
+  }
+
+  sellItems(lines: readonly SaleLine[]) {
+    const available = this.saleQuote().lines;
+    let total = 0;
+
+    for (const { item, qty } of lines) {
+      const index = available.findIndex((entry) => sameItem(entry.item, item));
+      const stock = available[index];
+
+      if (!stock || !Number.isSafeInteger(qty) || qty < 0 || qty > stock.qty) {
+        return 0;
+      }
+
+      available.splice(index, 1);
+      total += qty * sellValue(item);
+    }
+
+    for (const { item, qty } of lines) {
+      this.remove(item, qty);
     }
 
     return total;
+  }
+
+  sellAll(selection?: SaleSelection) {
+    return this.sellItems(this.saleQuote(selection).lines);
   }
 
   swap(a: number, b: number) {
