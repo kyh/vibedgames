@@ -3,12 +3,10 @@ import * as THREE from "three";
 import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
 import type { Player, PlayerMap, SenderClock } from "@vibedgames/multiplayer";
 
-import type { ModelCache } from "../assets/loader.ts";
-
 import { isFiniteJsonNumber, isJsonObject, isJsonString } from "../shared/json.ts";
 import type { JsonValue } from "../shared/json.ts";
 import type { RobotaxiSkin, Surface } from "../vehicle/car.ts";
-import { buildSkinBody, skinById, skinModelUrl } from "../vehicle/car.ts";
+import { buildSkinBody, skinById } from "../vehicle/car.ts";
 import { slopeQuaternion } from "../world/terrain.ts";
 
 const RENDER_RADIUS_SQ = 520 * 520;
@@ -151,7 +149,6 @@ interface View {
   body: THREE.Object3D;
   template: THREE.Object3D;
   skin: string;
-  dressedAt: number;
   readonly beaconMat: THREE.MeshBasicMaterial;
   readonly color: THREE.Color;
   away: boolean;
@@ -186,29 +183,24 @@ export class RemoteCars {
 
   private readonly peers = new Map<string, Peer>();
   private readonly bodies = new Map<string, THREE.Object3D>();
-  private readonly requestedSkins = new Set<string>();
   private readonly beaconGeo = new THREE.SphereGeometry(0.32, 12, 8);
   private readonly scratchN = new THREE.Vector3();
   private lastPlayers: PlayerMap | null = null;
   private generation = 0;
   private staged = false;
   private visible = 0;
-  private skinLoads = 0;
 
-  private readonly cache: ModelCache;
   private readonly surface: Surface;
   private readonly clock: SenderClock;
   private readonly onChat?: (anchor: THREE.Object3D, text: string) => void;
   private readonly build: (skin: RobotaxiSkin) => THREE.Object3D;
 
   constructor(
-    cache: ModelCache,
     surface: Surface,
     clock: SenderClock,
     onChat?: (anchor: THREE.Object3D, text: string) => void,
-    build: (skin: RobotaxiSkin) => THREE.Object3D = (skin) => buildSkinBody(cache, skin),
+    build: (skin: RobotaxiSkin) => THREE.Object3D = buildSkinBody,
   ) {
-    this.cache = cache;
     this.surface = surface;
     this.clock = clock;
     this.onChat = onChat;
@@ -315,7 +307,7 @@ export class RemoteCars {
     if (!view) {
       view = this.makeView(peer);
       peer.view = view;
-    } else if (view.skin !== latest.skin || view.dressedAt !== this.skinLoads) {
+    } else if (view.skin !== latest.skin) {
       this.dress(view, latest.skin);
     }
 
@@ -467,7 +459,6 @@ export class RemoteCars {
       beaconMat,
       body,
       color,
-      dressedAt: this.skinLoads,
       group,
       skin: peer.latest.skin,
       template,
@@ -476,7 +467,6 @@ export class RemoteCars {
 
   private dress(view: View, skin: string) {
     view.skin = skin;
-    view.dressedAt = this.skinLoads;
     const template = this.template(skin);
 
     if (template === view.template) {
@@ -490,14 +480,7 @@ export class RemoteCars {
   }
 
   private template(skinId: string) {
-    let skin = skinById(skinId);
-    const url = skinModelUrl(skin);
-
-    if (skin.fit && !this.cache.has(url)) {
-      void this.requestSkin(url);
-      skin = skinById(null);
-    }
-
+    const skin = skinById(skinId);
     let body = this.bodies.get(skin.id);
 
     if (!body) {
@@ -506,16 +489,6 @@ export class RemoteCars {
     }
 
     return body;
-  }
-
-  private async requestSkin(url: string) {
-    if (this.requestedSkins.has(url)) {
-      return;
-    }
-
-    this.requestedSkins.add(url);
-    await this.cache.ensure(url);
-    this.skinLoads += 1;
   }
 
   private drop(peer: Peer) {

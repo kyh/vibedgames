@@ -1,14 +1,10 @@
-import { setTimeout as settle } from "node:timers/promises";
-
 import * as THREE from "three";
 import { FixedRate, netStats } from "@vibedgames/multiplayer";
 import type { PlayerMap } from "@vibedgames/multiplayer";
 
-import { ModelCache } from "../src/assets/loader.ts";
 import { blendPose, DROP_RADIUS, readRemoteState, RemoteCars } from "../src/net/remote-cars.ts";
 import { CAR, MP_INTEREST } from "../src/shared/constants.ts";
 import type { JsonObject } from "../src/shared/json.ts";
-import { skinById, skinModelUrl } from "../src/vehicle/car.ts";
 import type { Surface } from "../src/vehicle/car.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
@@ -24,19 +20,6 @@ const noise = (i: number) => {
 };
 
 const flat: Surface = { heightAt: () => 0, normalInto: (out) => out.set(0, 1, 0) };
-
-const stubCache = () => {
-  const cache = new ModelCache();
-  const loaded = new Set([skinModelUrl(skinById(null))]);
-  cache.has = (url) => loaded.has(url);
-  cache.ensure = async (url) => {
-    loaded.add(url);
-
-    await Promise.resolve();
-  };
-
-  return cache;
-};
 
 interface Packet {
   arrive: number;
@@ -102,7 +85,6 @@ class Receiver {
   readonly chats: string[] = [];
   readonly origin = new THREE.Vector3();
   readonly remote = new RemoteCars(
-    stubCache(),
     flat,
     this.clock,
     (_anchor, text) => {
@@ -507,7 +489,7 @@ const checkRouteChange = (check: Check) => {
   }
 };
 
-const checkCullAndBodies = async (check: Check) => {
+const checkCullAndBodies = (check: Check) => {
   const rx = new Receiver();
 
   const at = (x: number, from: number, to: number) => {
@@ -542,19 +524,18 @@ const checkCullAndBodies = async (check: Check) => {
   const skins = new Receiver();
   skins.send(drive("z1", 0, 4000, () => parkedAt(10, { skin: "zoox" })));
   skins.run(SKEW_MS + 500);
-  const standIn = bodyOf(skins.car())?.name;
-  await settle(0);
+  const firstFrame = bodyOf(skins.car())?.name;
   skins.run(SKEW_MS + 600);
   const dressed = bodyOf(skins.car())?.name;
   skins.send(drive("z2", 600, 4000, () => parkedAt(-10, { skin: "zoox" })));
   skins.send(drive("z1", 4000, 5000, () => parkedAt(10, { skin: "waymo" })));
   skins.run(SKEW_MS + 4500);
   check(
-    "a peer's skin shows the default until its model lands, and each skin is built once",
-    standIn === "waymo" &&
+    "a peer shows the chosen body immediately and each skin is built once",
+    firstFrame === "zoox" &&
       dressed === "zoox" &&
       skins.remote.count() === 2 &&
-      skins.builds.join(",") === "waymo,zoox",
+      skins.builds.join(",") === "zoox,waymo",
     `builds: ${skins.builds.join(",")}`,
   );
   check(
@@ -641,7 +622,7 @@ const checkStaged = (check: Check) => {
   );
 };
 
-export const checkRemoteCars = async (check: Check) => {
+export const checkRemoteCars = (check: Check) => {
   checkWireFormat(check);
   checkBlend(check);
   checkSmoothMotion(check);
@@ -650,6 +631,6 @@ export const checkRemoteCars = async (check: Check) => {
   checkOwnerDrop(check);
   checkRouteChange(check);
   checkInterest(check);
-  await checkCullAndBodies(check);
+  checkCullAndBodies(check);
   checkStaged(check);
 };

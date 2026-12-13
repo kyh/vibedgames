@@ -1,3 +1,4 @@
+import { cabinetPanels } from "./cabinet-art.ts";
 import {
   float32ArrayOf,
   indexArrayOf,
@@ -47,6 +48,7 @@ import type { Garage } from "./garages.ts";
 import { buildReservation } from "./reservation.ts";
 import { buildFurniture } from "./furniture.ts";
 import type { LampHead, ParkedSpec } from "./furniture.ts";
+import { buildGateScenery } from "./gate-scenery.ts";
 import { buildGoldenGate, goldenGateBeacons, goldenGatePlan } from "./golden-gate.ts";
 import { RoadNetwork } from "./network.ts";
 import { generateCity } from "./grid.ts";
@@ -2496,6 +2498,9 @@ export class CityModel {
 
     if (gg) {
       registerBeacons("golden-gate", goldenGateBeacons(gg));
+      const group = buildGateScenery(gg, this.terrain);
+      this.group.add(group);
+      this.chunks.push({ cx: gg.ax, cz: gg.northEndZ, dist: drawDistance(), group, radius: 285 });
     }
   }
 
@@ -2881,7 +2886,20 @@ export class CityModel {
     this.restItems.length = 0;
     let batchN = 0;
 
+    const cabinets: THREE.Matrix4[] = [];
+
     for await (const bucket of inOrder(batchBuckets.values())) {
+      if (
+        bucket.material instanceof THREE.MeshStandardMaterial &&
+        bucket.material.color.getHex() === 0x24_26_2a
+      ) {
+        for (const item of bucket.items) {
+          if (item.tint?.getHex() === 0x8f_9a_8f) {
+            cabinets.push(item.matrix);
+          }
+        }
+      }
+
       await this.breathe();
       onProgress?.(batchN / batchBuckets.size);
       batchN += 1;
@@ -2890,6 +2908,10 @@ export class CityModel {
 
     for (const bounds of this.propBounds) {
       bounds?.expandByScalar(2);
+    }
+
+    if (cabinets.length > 0) {
+      this.group.add(cabinetPanels(cabinets));
     }
 
     this.cache.parkGround.shade.needsUpdate = true;

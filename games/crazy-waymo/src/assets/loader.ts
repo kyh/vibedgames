@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+import { sculptGrove } from "../render/park-grove.ts";
+import { finishTractor, streetVehicle } from "./street-fleet.ts";
 import { ParkGround } from "../render/park-ground.ts";
 import { finishParkMaterial, parkFamily } from "../render/park-material.ts";
 import { createSfTreeModel } from "./sf-trees.ts";
@@ -209,6 +211,7 @@ export class ModelCache {
 
         if (!Array.isArray(child.material)) {
           if (plant && child.material instanceof THREE.MeshStandardMaterial) {
+            sculptGrove(child.geometry, plant);
             finishParkMaterial(child.material, plant, this.parkGround.shade);
           }
 
@@ -232,8 +235,21 @@ export class ModelCache {
       return;
     }
 
+    const vehicle = streetVehicle(url);
+
+    if (vehicle) {
+      this.storeTemplate(url, vehicle);
+
+      return;
+    }
+
     try {
       const gltf = await this.loader.loadAsync(url);
+
+      if (url.endsWith("/cars/tractor.glb") || url.endsWith("/cars/tractor-shovel.glb")) {
+        finishTractor(gltf.scene, url.endsWith("tractor-shovel.glb"));
+      }
+
       this.storeTemplate(url, gltf.scene);
     } catch (error) {
       throw error instanceof Error ? error : new Error(String(error));

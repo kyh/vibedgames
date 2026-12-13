@@ -2,7 +2,38 @@ import * as THREE from "three";
 
 import { WORLD_W, WORLD_H } from "../shared/constants.ts";
 import { Rng } from "../shared/rng.ts";
+import { BOTANICAL_U, FOLIAGE_V } from "./park-grove.ts";
 import { PARK_TRAIL } from "./park-trail.ts";
+
+const paintSprays = (pixels: Uint8Array, size: number, rng: Rng) => {
+  for (let i = 0; i < 68; i += 1) {
+    const baseX = rng.int(size);
+    const baseY = rng.int(size);
+    const lean = rng.range(0, Math.PI * 2);
+
+    for (let j = -1; j <= 1; j += 1) {
+      const angle = lean + j * rng.range(0.83, 1.26);
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      const radius = rng.range(2.25, 4.4);
+      const strength = rng.range(0.65, 1);
+
+      for (let row = -8; row <= 8; row += 1) {
+        for (let col = -8; col <= 8; col += 1) {
+          const u = (dx * col + dy * row) / radius - 0.92;
+          const v = (dx * row - dy * col) / radius;
+          const bladeDistance = u * u + 2.45 * Math.abs(v);
+          const coverage = 1 - THREE.MathUtils.smoothstep(bladeDistance, 0.55, 1.26);
+          const x = (baseX + col + size) % size;
+          const y = (baseY + row + size) % size;
+          const k = (x + y * size) * 2 + 1;
+          const ink = coverage * strength * (v > 0 ? 255 : 183);
+          pixels[k] = Math.max(pixels[k] ?? 0, ink);
+        }
+      }
+    }
+  }
+};
 
 const makeField = () => {
   const size = 128;
@@ -32,9 +63,10 @@ const makeField = () => {
     for (let x = 0; x < size; x += 1) {
       const i = (y * size + x) * 2;
       data[i] = 170 * broad(x, y) + 85 * fine(x, y);
-      data[i + 1] = rng.next() * 255;
     }
   }
+
+  paintSprays(data, size, rng);
 
   const field = new THREE.DataTexture(data, size, size, THREE.RGFormat);
   field.wrapS = THREE.RepeatWrapping;
@@ -46,6 +78,40 @@ const makeField = () => {
 
   return field;
 };
+
+const grovePalette = `
+vec3 gardenColor(vec2 atlas, float seed) {
+  vec3 bottom = vec3(0.04,0.12,0.038);
+  vec3 top = vec3(0.47,0.66,0.08);
+  if (atlas.x < ${BOTANICAL_U.blossom + 0.01}) {
+    bottom = vec3(1.0,0.48,0.018);
+    float hue=fract(seed*5.73);
+    top = mix(vec3(0.94,0.18,0.45), vec3(1.0,0.81,0.36),smoothstep(0.16,0.42,hue));
+    top = mix(top,vec3(0.91,0.84,1.0),smoothstep(0.54,0.7,hue));
+    float bud=smoothstep(0.77,0.81,hue);
+    top=mix(top,vec3(0.46,0.71,0.19),bud);
+    bottom=mix(bottom,vec3(0.12,0.43,0.07),bud);
+  } else if (atlas.x < ${BOTANICAL_U.cypress + 0.01}) {
+    bottom = vec3(0.019,0.10,0.062);
+    top = vec3(0.28,0.54,0.117);
+  } else if (atlas.x < ${BOTANICAL_U.eucalyptus + 0.01}) {
+    bottom = vec3(0.028,0.145,0.11);
+    top = vec3(0.195,0.56,0.218);
+  } else if (atlas.x < ${BOTANICAL_U.fern + 0.01}) {
+    bottom = vec3(0.014,0.117,0.058);
+    top = vec3(0.477,0.78,0.158);
+  } else if (atlas.x < ${BOTANICAL_U.oak + 0.01}) {
+    top = mix(vec3(0.36,0.58,0.055),vec3(0.90,0.53,0.073),smoothstep(0.60,0.96,seed));
+  } else if (atlas.x < ${BOTANICAL_U.pine + 0.01}) {
+    bottom = vec3(0.012,0.087,0.066);
+    top = vec3(0.115,0.425,0.208);
+  } else {
+    bottom = vec3(0.038,0.138,0.112);
+    top = vec3(0.245,0.535,0.103);
+  }
+  return mix(bottom,top,atlas.y / ${FOLIAGE_V});
+}
+`;
 
 let field: THREE.DataTexture | undefined;
 
@@ -80,6 +146,9 @@ export const finishParkMaterial = (
   const thicket = family === "hedge";
   const planter = family === "planter";
   const tile = planted || thicket || family === "tile";
+  const grove = planted || thicket;
+  const hillside = family === "tree";
+  const paletteVarying = grove || hillside ? "varying vec3 vGarden;" : "";
   mat.roughness = 0.95;
   mat.customProgramCacheKey = () => `park-${family}`;
   mat.onBeforeCompile = (shader) => {
@@ -87,7 +156,10 @@ export const finishParkMaterial = (
     shader.uniforms.uParkShade = { value: shade };
     shader.uniforms.uParkField = { value: field };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec4 vPark;")
+      .replace(
+        "#include <common>",
+        `#include <common>\nvarying vec4 vPark;\n${paletteVarying}\n${grove ? grovePalette : ""}`,
+      )
       .replace(
         "#include <begin_vertex>",
         `
@@ -117,6 +189,23 @@ vec4 parkPos = vec4(transformed,1.0);
 #ifdef USE_INSTANCING
   parkPos = instanceMatrix * parkPos;
 #endif
+${
+  grove
+    ? `float treeSeed = 0.5;
+#if defined(USE_BATCHING) || defined(USE_INSTANCING)
+  treeSeed = variation.x + 0.5;
+#endif
+vGarden = gardenColor(uv,treeSeed);`
+    : ""
+}
+${
+  hillside
+    ? `vGarden = vec3(1.0);
+#if defined(USE_BATCHING) || defined(USE_INSTANCING)
+vGarden = mix(vec3(0.64,0.96,1.86),vec3(1.46,1.06,0.75),variation.y+0.5);
+#endif`
+    : ""
+}
 // The park kit's base is 0.10 high in template space.
 vPark = vec4((modelMatrix * parkPos).xyz, ${tile ? "smoothstep(0.101, 0.16, position.y)" : "1.0"});
 `,
@@ -124,7 +213,7 @@ vPark = vec4((modelMatrix * parkPos).xyz, ${tile ? "smoothstep(0.101, 0.16, posi
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec4 vPark;\nuniform sampler2D uParkField;\nuniform sampler2D uParkShade;\n${tile ? PARK_TRAIL : ""}`,
+        `#include <common>\nvarying vec4 vPark;\nuniform sampler2D uParkField;\nuniform sampler2D uParkShade;\n${paletteVarying}\n${tile ? PARK_TRAIL : ""}`,
       )
       .replace(
         "#include <color_fragment>",
@@ -132,11 +221,13 @@ vPark = vec4((modelMatrix * parkPos).xyz, ${tile ? "smoothstep(0.101, 0.16, posi
 #include <color_fragment>
 // Palette greens only. Paths, lamps, flowers and bark keep their authored colors.
 float plant = smoothstep(0.035, 0.105, diffuseColor.g - max(diffuseColor.r, 0.69 * diffuseColor.b));
+${grove ? "if (vMapUv.x < 0.16) plant = 1.0;" : ""}
 vec2 patchUV = vPark.xz + vPark.y * vec2(0.51, 0.73);
 float patchField = texture2D(uParkField, patchUV / 24.0).r;
 vec2 leafField = texture2D(uParkField, patchUV / 3.7).rg;
 float warm = smoothstep(0.23, 0.78, patchField);
-float up = transformDirectionByInverseViewMatrix(vNormal, viewMatrix).y;
+vec3 foliageNormal = transformDirectionByInverseViewMatrix(vNormal, viewMatrix);
+float up = foliageNormal.y;
 vec3 grass = mix(vec3(0.095,0.265,0.048), vec3(0.36,0.52,0.095), warm);
 vec3 leaves = mix(vec3(0.035,0.155,0.086), vec3(0.21,0.43,0.044),
   smoothstep(-0.43,1.18,up + 0.65 * (warm - 0.5)));
@@ -144,29 +235,30 @@ vec3 leaves = mix(vec3(0.035,0.155,0.086), vec3(0.21,0.43,0.044),
 // using the same filtered field. No additional samples at either tier.
 leaves *= mix(vec3(0.78,0.96,1.12),vec3(1.23,1.06,0.84),warm);
 leaves *= 0.88 + 0.24 * smoothstep(0.37,0.63,leafField.r);
-// Warmer high foliage and layered, scalloped highlights on nearby crowns.
-vec2 leafUV = patchUV * vec2(1.85,2.7);
-leafUV.x += 0.5*mod(floor(leafUV.y),2.0);
-vec2 leaf = fract(leafUV) - 0.5;
-float fleck = 1.0 - smoothstep(0.28,0.47,length(leaf*vec2(0.86,1.36)));
-float closeLeaf = 1.0-smoothstep(0.12,0.58,length(fwidth(leafUV)));
-leaves *= 1.0 + closeLeaf*(fleck-0.32)*0.31;
+// Change projection as the crown turns away from the overhead leaf field.
+// Bark and the side view of each spray share a texture fetch.
+vec2 sideUV = vec2(dot(vPark.xz,vec2(0.84,-0.54)),vPark.y) / 3.1;
+vec2 barkUV = vec2(dot(vPark.xz,vec2(1.36,1.71)) + 0.043*vPark.y, vPark.y*0.105);
+vec2 sideField = texture2D(uParkField,mix(barkUV,sideUV,plant)).rg;
+float topWeight = smoothstep(0.08,0.61,abs(dot(foliageNormal,vec3(-0.38,0.75,-0.55))));
+float fleck = mix(sideField.g,leafField.g,topWeight);
 ${
-  thicket || planted
-    ? `// Ochre tips along the sunniest parts of the grove.
-float gold = smoothstep(0.64,0.9,patchField+leafField.r*0.08);
-leaves = mix(leaves, vec3(0.56,0.38,0.046)*(0.73+0.48*up),gold*0.74);`
+  grove
+    ? `if (vMapUv.x < 0.16) {
+  // Keep cool reflected light beneath the canopy and give groups of
+  // leaves a soft value step along their painted edges.
+  float cluster = smoothstep(0.37,0.53,mix(sideField.r,leafField.r,topWeight));
+  leaves = vGarden * (0.85 + 0.17*warm + 0.12*cluster);
+  leaves += vec3(0.009,0.026,0.024)*(1.0-smoothstep(-0.55,0.33,up));
+}`
     : ""
 }
-${
-  thicket
-    ? `// Small clusters of coastal pinks sit on the hedge canopy.
-float buds = smoothstep(0.61,0.74,leafField.r)*smoothstep(-0.05,0.72,up);
-leaves = mix(leaves,vec3(0.95,0.32,0.42),buds*fleck*closeLeaf);`
-    : ""
-}
+${hillside ? "leaves *= vGarden;" : ""}
+// Highlight only the sun-facing tips; the mip chain retires small marks.
+float glint = smoothstep(0.11,0.67,fleck) * smoothstep(-0.27,0.56,up);
+leaves += (leaves*0.42 + vec3(0.119,0.139,0.042))*glint;
 vec3 green = mix(grass, leaves, vPark.w);
-green *= 0.77 + 0.46 * leafField.r + 0.23 * (leafField.g - 0.5);
+green *= 0.82 + 0.36 * leafField.r;
 ${
   planter
     ? `// Warm floral accents on low cool-coloured shrubs break up roadside rows.
@@ -181,8 +273,7 @@ vec3 bark = mix(vec3(0.117,0.061,0.037), vec3(0.33,0.194,0.083),leafField.r);
 ${
   planted || (!tile && !planter)
     ? `// Vertically stretched grain is stable in world space at every LOD.
-vec2 barkUv = vec2(dot(vPark.xz,vec2(1.36,1.71)) + 0.043*vPark.y, vPark.y*0.105);
-float furrow = texture2D(uParkField,barkUv).r;
+float furrow = sideField.r;
 bark *= 0.52 + 0.86*furrow + 0.19*smoothstep(0.38,0.49,furrow);`
     : ""
 }
@@ -191,7 +282,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, green, plant);
 ${
   tile
     ? `float occlusion = texture2D(uParkShade, vPark.xz / vec2(${WORLD_W.toFixed(1)}, ${WORLD_H.toFixed(1)}) + 0.5).r;
-diffuseColor.rgb = parkTrail(diffuseColor.rgb, vPark.xz, leafField.r, occlusion, plant * (1.0 - vPark.w));
+diffuseColor.rgb = parkTrail(diffuseColor.rgb, vPark.xz, leafField, occlusion, plant * (1.0 - vPark.w));
 diffuseColor.rgb *= 1.0 - 0.52 * occlusion * (1.0 - vPark.w);`
     : ""
 }

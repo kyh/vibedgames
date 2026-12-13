@@ -128,8 +128,8 @@ export class ChaseCamera {
     const perp = this.scrPerp.set(fwd.y, -fwd.x);
 
     const speedFrac = THREE.MathUtils.clamp(car.speed / CAR.maxSpeed, 0, 1);
-    const height = THREE.MathUtils.lerp(CAMERA.height, CAMERA.height - 1.1, speedFrac);
-    const distance = THREE.MathUtils.lerp(CAMERA.distance, CAMERA.distance + 1.5, speedFrac);
+    const height = THREE.MathUtils.lerp(CAMERA.height, 4.1, speedFrac);
+    const distance = THREE.MathUtils.lerp(CAMERA.distance, 14.5, speedFrac);
 
     const desired = this.scrDesired.set(
       car.position.x - fwd.x * distance,

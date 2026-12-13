@@ -1,6 +1,6 @@
+import { ContactShadow } from "../vehicle/contact-shadow.ts";
 import * as THREE from "three";
 
-import type { ModelCache } from "../assets/loader.ts";
 import { ROBOTAXI_SKINS, buildSkinBody } from "../vehicle/car.ts";
 
 const VIEW_W = 150;
@@ -23,14 +23,14 @@ export class GaragePreview {
   private hovered: string | null = null;
   private angle = REST_ANGLE;
 
-  constructor(cache: ModelCache) {
+  constructor() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     this.renderer.setSize(Math.round(VIEW_W * dpr), Math.round(VIEW_H * dpr), false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.camera = new THREE.PerspectiveCamera(30, VIEW_W / VIEW_H, 0.1, 60);
 
-    this.scene.add(new THREE.HemisphereLight(0xe8_f0_ff, 0x33_37_3f, 1.15));
+    this.scene.add(new THREE.HemisphereLight(0xe8_f0_ff, 0xd0_af_ae, 1.42));
     const key = new THREE.DirectionalLight(0xff_ff_ff, 2.1);
     key.position.set(2.5, 4, 3);
     this.scene.add(key);
@@ -39,19 +39,27 @@ export class GaragePreview {
     this.scene.add(rim);
 
     const podiumMat = new THREE.MeshStandardMaterial({
-      color: 0x27_2d_3a,
+      color: 0x87_76_80,
       metalness: 0.35,
       roughness: 0.45,
     });
 
     for (const sk of ROBOTAXI_SKINS) {
-      const body = buildSkinBody(cache, sk);
+      const body = buildSkinBody(sk);
       const box = new THREE.Box3().setFromObject(body);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
       const turntable = new THREE.Group();
       body.position.set(-center.x, -box.min.y, -center.z);
-      turntable.add(body);
+      const contact = new ContactShadow();
+      contact.setLayout(
+        body.children
+          .filter((child) => child.name.startsWith("wheel-"))
+          .map((child) => child.position),
+      );
+      contact.update(0, true);
+      contact.mesh.position.y = 0.004;
+      turntable.add(body, contact.mesh);
       const podR = Math.max(size.x, size.z) * 0.62;
 
       const podium = new THREE.Mesh(
@@ -140,8 +148,8 @@ export class GaragePreview {
 
     turntable.visible = true;
     turntable.rotation.y = angle;
-    this.camera.position.set(0, dist * 0.42, dist);
-    this.camera.lookAt(0, 0.62, 0);
+    this.camera.position.set(0, dist * 0.329, dist);
+    this.camera.lookAt(0, 0.81, 0);
     this.renderer.render(this.scene, this.camera);
     turntable.visible = false;
     slot.ctx.clearRect(0, 0, slot.canvas.width, slot.canvas.height);

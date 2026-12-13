@@ -15,7 +15,7 @@ import { ParkedCars } from "../game/parked-cars.ts";
 import { Traffic } from "../game/traffic.ts";
 import { PhysicsWorld } from "../physics/physics-world.ts";
 import { Rng } from "../shared/rng.ts";
-import { Car, skinById, skinModelUrl } from "../vehicle/car.ts";
+import { Car, skinById } from "../vehicle/car.ts";
 import { RaycastVehicle } from "../vehicle/raycast-vehicle.ts";
 import { CityModel, tileHoldRadius } from "../world/city.ts";
 import { contextLostBefore } from "../render/safe-mode.ts";
@@ -593,10 +593,6 @@ export const loadWorld = async (deps: WorldLoaderDeps) => {
   const spawn = deps.computeSpawn(city);
   const skin = skinById(storageGet("crazy-waymo:skin"));
   const skinId = skin.id;
-
-  if (skin.fit) {
-    await deps.cache.ensure(skinModelUrl(skin));
-  }
 
   const car = new Car(deps.cache, skinId);
   car.setSurface(city);

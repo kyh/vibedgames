@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { WORLD_H, WORLD_W } from "../shared/constants.ts";
 import { Rng } from "../shared/rng.ts";
+import type { Car } from "../vehicle/car.ts";
 import type { CityModel } from "../world/city.ts";
 import { GGP_LAKE, STOW_WATER_SEGMENTS, STOW_WATER_Y } from "../world/lake.ts";
 
@@ -54,13 +55,18 @@ const bankApron = (city: CityModel) => {
         radiusAt(i + 2)) /
       9;
 
-    const lip = radius - 0.039 + 0.011 * Math.sin(a * 13) + 0.008 * Math.cos(a * 23);
+    const lip =
+      Math.min(radius, radiusAt(i) + 0.01) -
+      0.042 +
+      0.011 * Math.sin(a * 13) +
+      0.008 * Math.cos(a * 23);
 
     for (const [offset, lift] of [
-      [-0.025, -0.043],
+      [-0.032, -0.043],
       [0, 0.045],
       [0.047, 0.102],
-      [0.092, -0.046],
+      [Math.max(0.105, 1.01 - lip), 0.044],
+      [Math.max(0.142, 1.052 - lip), -0.061],
     ] as const) {
       const px = x * (lip + offset);
       const pz = z * (lip + offset);
@@ -68,9 +74,9 @@ const bankApron = (city: CityModel) => {
       positions.push(px, Math.max(h, 0) + lift, pz);
     }
 
-    for (let ring = 0; ring < 3; ring += 1) {
-      const first = i * 4 + ring;
-      const next = ((i + 1) % segments) * 4 + ring;
+    for (let ring = 0; ring < 4; ring += 1) {
+      const first = i * 5 + ring;
+      const next = ((i + 1) % segments) * 5 + ring;
       indices.push(first, next, first + 1, next, next + 1, first + 1);
     }
   }
@@ -81,6 +87,39 @@ const bankApron = (city: CityModel) => {
   geo.computeVertexNormals();
 
   return geo;
+};
+
+const footingJoints = (city: CityModel) => {
+  const caps = new Map<string, THREE.Vector3>();
+
+  for (const solid of city.solids) {
+    if (solid.maxY === undefined || Math.abs(solid.maxZ - solid.minZ - 0.8) > 0.001) {
+      continue;
+    }
+
+    const x = (solid.minX + solid.maxX) / 2 - X;
+    const z = (solid.minZ + solid.maxZ) / 2 - Z;
+
+    if (Math.abs(x) > GGP_LAKE.ru + 1 || Math.abs(z) > GGP_LAKE.rv + 1) {
+      continue;
+    }
+
+    const half = (solid.maxX - solid.minX - 0.8) / 2;
+    const yaw = solid.yaw ?? 0;
+
+    for (const side of [-1, 1]) {
+      const px = x + side * Math.cos(yaw) * half;
+      const pz = z - side * Math.sin(yaw) * half;
+      const key = `${Math.round(px * 10)},${Math.round(pz * 10)}`;
+      const top = solid.maxY - 1.28 - WATER;
+
+      if ((caps.get(key)?.y ?? -Infinity) < top) {
+        caps.set(key, new THREE.Vector3(px, top, pz));
+      }
+    }
+  }
+
+  return caps.values();
 };
 
 const garden = (city: CityModel) => {
@@ -122,7 +161,7 @@ const garden = (city: CityModel) => {
       new THREE.Vector3(dx * range, -0.08, dz * range),
     );
 
-    const jet = new THREE.TubeGeometry(path, 20, high ? 0.082 : 0.055, 4, false);
+    const jet = new THREE.TubeGeometry(path, 20, high ? 0.106 : 0.072, 4, false);
     const position = jet.getAttribute("position");
 
     for (let k = 0; k < position.count; k += 1) {
@@ -152,6 +191,12 @@ const garden = (city: CityModel) => {
     .translate(0, 0.012, 0);
   append(sheet, 0xff_ff_ff, -1);
   append(bankApron(city), 0x9e_90_71);
+
+  for (const { x, y, z } of footingJoints(city)) {
+    const cap = new THREE.CylinderGeometry(0.48, 0.54, 0.73, 10);
+    cap.translate(x, y - 0.301, z);
+    append(cap, 0x9e_8c_70);
+  }
 
   for (let j = 0; j < 16; j += 1) {
     const angle = ((j + 0.5) * Math.PI) / 8;
@@ -200,6 +245,7 @@ const garden = (city: CityModel) => {
 };
 
 export class LakeGarden {
+  private readonly hull = { value: new THREE.Vector4() };
   private readonly clock = { value: 0 };
   readonly mesh = new THREE.Mesh(
     new THREE.BufferGeometry(),
@@ -215,11 +261,12 @@ export class LakeGarden {
     mesh.visible = false;
     mesh.position.set(X, WATER, Z);
     mesh.material.onBeforeCompile = (shader) => {
+      shader.uniforms.uHull = this.hull;
       shader.uniforms.uFountainTime = this.clock;
       shader.vertexShader = shader.vertexShader
         .replace(
           "#include <common>",
-          "#include <common>\nattribute float flow;\nvarying float vFlow;\nvarying vec3 vPond;\nuniform float uFountainTime;",
+          "#include <common>\nattribute float flow;\nvarying float vFlow;\nvarying vec3 vPond;\nuniform float uFountainTime;\nuniform vec4 uHull;",
         )
         .replace(
           "#include <begin_vertex>",
@@ -235,15 +282,16 @@ if (flow > 2.5) {
   // stay seated in the same ripple. Let the sheltered arcs move less.
   float head = max(0.0, position.y);
   transformed.y += head * 0.055 * sin(2.7*uFountainTime + position.x);
+  transformed.z += head * 0.042 * cos(2.6*uFountainTime+position.x*1.6+flow*9.0);
   transformed.x += head * 0.048 * sin(1.9*uFountainTime + position.z);
-  transformed += normal * 0.013 * sin(flow*31.4159 - 11.0*uFountainTime);
+  transformed += normal * 0.023 * sin(flow*31.4159 - 11.0*uFountainTime);
 }
 `,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "#include <common>",
-          "#include <common>\nvarying float vFlow;\nvarying vec3 vPond;\nuniform float uFountainTime;",
+          "#include <common>\nvarying float vFlow;\nvarying vec3 vPond;\nuniform float uFountainTime;\nuniform vec4 uHull;",
         )
         .replace(
           "#include <color_fragment>",
@@ -267,6 +315,16 @@ if (vFlow < -0.5) {
   foam += ripples*(1.0-smoothstep(3.4,5.4,radius))*0.28;
   diffuseColor.rgb = mix(vec3(0.025,0.19,0.32),vec3(0.115,0.52,0.47),shore);
   diffuseColor.rgb *= 1.0+wave*0.058;
+  vec2 boat = p - uHull.xy;
+  if(dot(boat,boat)<14.0){
+    vec2 axis = uHull.zw;
+    vec2 local = vec2(dot(boat,axis.yx*vec2(1.0,-1.0)),dot(boat,axis));
+    float distanceToHull = length(vec2(local.x,max(0.0,abs(local.y)-0.61))) + 0.07*wave;
+    float foamRing = 1.0-smoothstep(0.045,0.166,abs(distanceToHull-0.97));
+    float spread = fract(0.68*uFountainTime);
+    float swell = (1.0-spread)*(1.0-smoothstep(0.018,0.083,abs(distanceToHull-1.04-spread*1.47)));
+    diffuseColor.rgb += vec3(0.56,0.94,1.0)*(foamRing*(0.67+wave*.15)+swell);
+  }
   diffuseColor.rgb += vec3(0.54,0.8,0.79)*(0.32*foam+glint)*(1.0-smoothstep(0.88,0.99,bank));
 } else if (vFlow > 0.5) {
   if (vFlow > 1.6 && vFlow < 2.1 && sin(vFlow*87.0-uFountainTime*16.0) < -0.52) discard;
@@ -275,6 +333,16 @@ if (vFlow < -0.5) {
 }
 `,
         );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      if(vFlow>0.5){
+        float sparkle=pow(max(0.0,sin(36.0*vFlow-13.0*uFountainTime)),4.0);
+        outgoingLight += mix(vec3(0.18,0.43,0.6),vec3(0.89,1.1,1.22),sparkle);
+      }
+      #include <opaque_fragment>
+      `,
+      );
     };
   }
 
@@ -283,13 +351,24 @@ if (vFlow < -0.5) {
     this.mesh.geometry = garden(city);
   }
 
-  update(city: CityModel, camera: THREE.Vector3, dt: number) {
+  update(city: CityModel, camera: THREE.Vector3, dt: number, car: Car) {
     const { mesh } = this;
     mesh.visible =
       mesh.position.distanceToSquared(camera) < 160 ** 2 && city.waterHeightAt(X, Z) === WATER;
 
     if (!mesh.visible) {
       return;
+    }
+
+    if (car.waterContact.kind === "floating") {
+      this.hull.value.set(
+        car.position.x - X,
+        car.position.z - Z,
+        Math.sin(car.heading),
+        Math.cos(car.heading),
+      );
+    } else {
+      this.hull.value.set(100, 100, 0, 1);
     }
 
     this.clock.value += dt;

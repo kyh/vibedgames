@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometriesOrNull } from "../shared/three-guards.ts";
 
 const FLOOR_Y = 4;
 const FLOOR_TOP = 30;
@@ -52,22 +51,51 @@ const cumulusGeometry = () => {
     { sx: 0.33, sy: 0.3, sz: 0.25, x: 0.1, y: -0.03, z: -0.19 },
   ];
 
-  const pieces = lobes.map((lobe) => {
-    const geometry = new THREE.SphereGeometry(1, 10, 6);
-    geometry.scale(lobe.sx, lobe.sy, lobe.sz);
-    geometry.translate(lobe.x, lobe.y, lobe.z);
+  const geometry = new THREE.SphereGeometry(1, 22, 12);
+  const positions = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
 
-    return geometry;
-  });
+  const density = (x: number, y: number, z: number) => {
+    let sum = 0;
 
-  const geometry = mergeGeometriesOrNull(pieces);
+    for (const l of lobes) {
+      const d = ((x - l.x) / l.sx) ** 2 + ((y - l.y) / l.sy) ** 2 + ((z - l.z) / l.sz) ** 2;
+      sum += Math.exp(-3.4 * d);
+    }
 
-  for (const piece of pieces) {
-    piece.dispose();
-  }
+    return sum;
+  };
 
-  if (!geometry) {
-    throw new Error("Cloud lobe layouts must agree");
+  const n = new THREE.Vector3();
+
+  for (let i = 0; i < positions.count; i += 1) {
+    const dx = positions.getX(i) * 1.3;
+    const dy = positions.getY(i);
+    const dz = positions.getZ(i);
+    let low = 0;
+    let high = 0.78;
+
+    for (let step = 0; step < 14; step += 1) {
+      const t = (low + high) * 0.5;
+
+      if (density(dx * t, dy * t, dz * t) > 0.034) {
+        low = t;
+      } else {
+        high = t;
+      }
+    }
+
+    const x = dx * low;
+    const y = dy * low;
+    const z = dz * low;
+    positions.setXYZ(i, x, y, z);
+    const e = 0.001;
+    n.set(
+      density(x - e, y, z) - density(x + e, y, z),
+      density(x, y - e, z) - density(x, y + e, z),
+      density(x, y, z - e) - density(x, y, z + e),
+    ).normalize();
+    normals.setXYZ(i, n.x, n.y, n.z);
   }
 
   return geometry;

@@ -143,10 +143,10 @@ export class SkyClouds {
 
       const cx = (Math.random() * 1.5 - 0.75) * WORLD_W;
       const cz = (Math.random() * 1.3 - 0.65) * WORLD_H;
-      const cy = 175 + Math.random() * 130;
+      const cy = 230 + Math.random() * 130;
       const speed = 3.5 + Math.random() * 3;
       const roll = Math.random();
-      const heroW = 190 + roll * roll * 380;
+      const heroW = 176 + roll * roll * 325;
 
       for (let k = 0; k < puffs; k += 1, i += 1) {
         const hero = k === 0;

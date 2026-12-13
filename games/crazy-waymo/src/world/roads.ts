@@ -7,6 +7,7 @@ import type { DrapeField, SurfaceSampler } from "./conform.ts";
 import { junctionControl } from "./junction-control.ts";
 import type { JunctionControl } from "./junction-control.ts";
 import type { NetEdge, RoadNetwork } from "./network.ts";
+import { gradeNight } from "../render/grade.ts";
 import { applyMaterialBreakup, ROAD_BREAKUP } from "../render/material-breakup.ts";
 import { busLoadAt, SF_TRANSIT } from "./sf-transit.ts";
 
@@ -413,8 +414,15 @@ const MAT_ROAD_BASE = new THREE.MeshStandardMaterial({
 export const lowDetailSurfaces = () =>
   typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
+export const streetNight = {
+  get value() {
+    return gradeNight();
+  },
+};
+
 export const applyAsphaltSpeckle = (mat: THREE.MeshStandardMaterial) => {
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uStreetNight = streetNight;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -441,6 +449,7 @@ vRoadNrm = roadNL > 1e-4 ? roadN / roadNL : vec3(0.0, 1.0, 0.0);`,
         "#include <common>",
         `#include <common>
 ${lowDetailSurfaces() ? "" : "#define ROAD_SURFACE_FULL 1"}
+uniform float uStreetNight;
 varying vec3 vRoadPos;
 varying vec3 vRoadNrm;
 varying vec2 vRoadUv;
@@ -601,6 +610,12 @@ float roadPolish = 0.0;
     // palette value moves.
     float lip = smoothstep(0.34, 0.42, dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)));
     float walk = cream * (1.0 - lip);
+    if (uStreetNight > 0.001) {
+      float pool = smoothstep(0.31, 0.86, roadNoise(wp * 0.12));
+      vec3 bounce = mix(vec3(0.014,0.018,0.037),vec3(0.14,0.082,0.033),pool);
+      totalEmissiveRadiance += uStreetNight * cream *
+        (bounce * 0.65 + lip * vec3(0.064,0.069,0.091));
+    }
     // Pour-to-pour drift, ~85u — block scale, so a corner is where the value
     // changes rather than mid-block.
     diffuseColor.rgb *= 1.0 + cream * (roadNoise(wp * 0.012) - 0.5) * 0.10;
@@ -646,6 +661,18 @@ const MAT_ROAD_MARK = new THREE.MeshStandardMaterial({
   roughness: 0.9,
   vertexColors: true,
 });
+
+MAT_ROAD_MARK.onBeforeCompile = (shader) => {
+  shader.uniforms.uStreetNight = streetNight;
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float uStreetNight;")
+    .replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
+float roadReflector = 0.032 + smoothstep(10.0,50.0,length(vViewPosition))*0.12;
+totalEmissiveRadiance += diffuseColor.rgb * uStreetNight * roadReflector;`,
+    );
+};
 
 ROAD_MATERIALS.roadmark = MAT_ROAD_MARK;
 

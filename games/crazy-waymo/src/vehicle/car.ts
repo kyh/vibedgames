@@ -1,12 +1,10 @@
 import * as THREE from "three";
 
 import type { ModelCache } from "../assets/loader.ts";
-import { modelUrl, PLAYER_CAR } from "../assets/manifest.ts";
 import { ContactShadow, SHADOW_LIFT } from "./contact-shadow.ts";
-import { addInkHulls } from "./ink-hull.ts";
 import { coachwork, setBrakeLamps } from "./coachwork.ts";
 import type { RaycastVehicle } from "./raycast-vehicle.ts";
-import { applySunRim, applyTrafficSunRim, RIM_HERO } from "./sun-rim.ts";
+import { applyTrafficSunRim } from "./sun-rim.ts";
 import { radialGlowTexture } from "../fx/lamp-glow.ts";
 import { CAR, ROAD_Y, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
 import type { Solid } from "../world/city.ts";
@@ -28,6 +26,7 @@ export interface Surface {
 }
 
 const MODEL_YAW_OFFSET = 0;
+const CHASSIS_RISE = 0.62;
 const COLLIDE_RADIUS = 1.05;
 const WHEEL_RADIUS = 0.35;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -40,12 +39,6 @@ const clampInsideMap = (v: number, half: number) =>
 export interface RobotaxiSkin {
   id: string;
   label: string;
-  model: string;
-
-  mustache?: boolean;
-  /** Generated (non-Kenney) models: normalize to this z-length, ground at
-   *  y 0, recenter — plus an extra yaw if the mesh doesn't face +Z. */
-  fit?: { length: number; yaw?: number };
   price: number;
   blurb: string;
   accent: string;
@@ -57,7 +50,7 @@ export interface RobotaxiSkin {
 export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
   {
     accent: "#4bd1a0",
-    blurb: "the original",
+    blurb: "little sprout",
     dropoffLines: [
       "smoothest unprotected left ever",
       "rate us in the app!",
@@ -67,7 +60,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     heckles: ["Not you again, Waymo!", "The cone community sees you!", "Phoenix misses you!"],
     id: "waymo",
     label: "WAYMO",
-    model: PLAYER_CAR,
     pickupLines: [
       "please keep hands off the wheel",
       "the Waymo Driver is in control",
@@ -78,18 +70,16 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
   },
   {
     accent: "#ff8b3d",
-    blurb: "pour one out",
+    blurb: "weekend getaway",
     dropoffLines: [
       "tell no one",
       "5 stars for old times",
       "still smoother than 2023",
       "origin story over",
     ],
-    fit: { length: 2.7, yaw: -Math.PI / 2 },
     heckles: ["Aren't you BANNED?!", "Does the DMV know you're out?", "Cruise?! You're alive?!"],
     id: "cruise",
     label: "CRUISE",
-    model: "robotaxi-cruise",
     pickupLines: [
       "we're back! probably",
       "hi, this car's name is Tostada",
@@ -100,22 +90,16 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
   },
   {
     accent: "#2fbfae",
-    blurb: "the toaster",
+    blurb: "sky camper",
     dropoffLines: [
       "it's not a car™",
       "exiting the carriage",
       "four-wheel steering flex",
       "Amazon thanks you",
     ],
-    fit: { length: 2.55, yaw: -Math.PI / 2 },
-    heckles: [
-      "Which end is the FRONT?!",
-      "The toaster fights back!",
-      "It doesn't even have a FACE!",
-    ],
+    heckles: ["Which end is the FRONT?!", "The toaster fights back!", "What a happy little bus!"],
     id: "zoox",
     label: "ZOOX",
-    model: "robotaxi-zoox",
     pickupLines: [
       "no steering wheel, no problem",
       "face-to-face seating, deal with it",
@@ -126,33 +110,27 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
   },
   {
     accent: "#ff2db8",
-    blurb: "peace, love, carstache",
+    blurb: "hop aboard",
     dropoffLines: [
       "round up for charity?",
-      "peace, love, carstache",
+      "hop aboard",
       "tell your friends!",
-      "the mustache waves goodbye",
+      "one last bunny hop",
     ],
-    heckles: [
-      "Nice mustache, jerk!",
-      "2014 called, wants its 'stache back",
-      "Wait, a HUMAN did that?!",
-    ],
+    heckles: ["Watch those ears!", "Rabbit crossing!", "Wait, a HUMAN did that?!"],
     id: "lyft",
     label: "LYFT",
-    model: "lyft-sedan",
-    mustache: true,
     pickupLines: [
       "fist bump!",
-      "love the pink 'stache",
+      "love the pink ears",
       "sit up front, it's the law",
-      "the 'stache is load-bearing",
+      "the ears are load-bearing",
     ],
     price: 600,
   },
   {
     accent: "#e8e8e8",
-    blurb: "your driver has arrived",
+    blurb: "midnight kitten",
     dropoffLines: [
       "4.9 stars, don't ruin it",
       "water bottle's on me",
@@ -162,7 +140,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     heckles: ["Surge THIS!", "You drive like a 4.2!", "My Uber driver would NEVER"],
     id: "uber",
     label: "UBER",
-    model: "uber-sedan",
     pickupLines: [
       "your driver has arrived",
       "surge pricing, sorry",
@@ -173,18 +150,16 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
   },
   {
     accent: "#c9cbd1",
-    blurb: "cameras only, good luck",
+    blurb: "honey racer",
     dropoffLines: [
       "tip in DOGE?",
       "the beta ends eventually",
       "wireless charging, somewhere",
       "*butterfly doors*",
     ],
-    fit: { length: 2.75, yaw: Math.PI / 2 },
     heckles: ["Where are your MIRRORS?!", "CAMERAS?! That's it?!", "Elon, come get your car"],
     id: "cybercab",
     label: "CYBERCAB",
-    model: "robotaxi-cybercab",
     pickupLines: [
       "two seats, zero pedals",
       "cameras only, trust me",
@@ -194,12 +169,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     price: 44_000,
   },
 ];
-
-/** The GLB a skin's body is built from. The generated operator bodies are not
- *  in the boot preload (see manifest GEN_ROBOTAXIS) — await
- *  `cache.ensure(skinModelUrl(skin))` before buildSkinBody or the body comes
- *  back as the loader's fallback box. */
-export const skinModelUrl = (skin: RobotaxiSkin) => modelUrl("cars", skin.model);
 
 export const skinById = (id: string | undefined | null) => {
   const [first] = ROBOTAXI_SKINS;
@@ -215,63 +184,7 @@ export const skinById = (id: string | undefined | null) => {
   return ROBOTAXI_SKINS.find((s) => s.id === id) ?? first;
 };
 
-const STACHE_PINK = new THREE.MeshStandardMaterial({ color: 0xff_2d_b8, roughness: 0.55 });
-
-applySunRim(STACHE_PINK, RIM_HERO);
-
-const stacheGeometry = new THREE.SphereGeometry(0.5, 12, 8);
-
-export const buildCarstache = () => {
-  const g = new THREE.Group();
-
-  const lobe = (x: number, y: number, sx: number, sy: number, roll: number) => {
-    const m = new THREE.Mesh(stacheGeometry, STACHE_PINK);
-    m.scale.set(sx, sy, 0.16);
-    m.position.set(x, y, 1.386);
-    m.rotation.z = roll;
-    m.castShadow = true;
-    g.add(m);
-  };
-
-  lobe(-0.27, 0.6, 0.62, 0.3, 0.28);
-  lobe(0.27, 0.6, 0.62, 0.3, -0.28);
-  lobe(-0.62, 0.5, 0.4, 0.2, 0.8);
-  lobe(0.62, 0.5, 0.4, 0.2, -0.8);
-
-  return g;
-};
-
-export const buildSkinBody = (cache: ModelCache, skin: RobotaxiSkin) => {
-  if (!skin.fit) {
-    const hero = coachwork(skin.id);
-
-    if (skin.mustache === true) {
-      hero.add(buildCarstache());
-    }
-
-    return hero;
-  }
-
-  const inner = cache.instance(skinModelUrl(skin));
-  inner.rotation.y = skin.fit.yaw ?? 0;
-  inner.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(inner);
-  const center = box.getCenter(new THREE.Vector3());
-  const sc = skin.fit.length / Math.max(box.max.z - box.min.z, 0.001);
-  const body = new THREE.Group();
-  inner.position.set(-center.x * sc, -box.min.y * sc, -center.z * sc);
-  inner.scale.setScalar(sc);
-  body.add(inner);
-  body.traverse((c) => {
-    if (c instanceof THREE.Mesh && c.material instanceof THREE.MeshStandardMaterial) {
-      c.material.roughness = Math.min(0.46, c.material.roughness);
-      applySunRim(c.material, RIM_HERO);
-    }
-  });
-  addInkHulls(body, 1.65);
-
-  return body;
-};
+export const buildSkinBody = (skin: RobotaxiSkin) => coachwork(skin.id);
 
 interface NightRig {
   readonly group: THREE.Group;
@@ -305,7 +218,7 @@ const buildNightRig = () => {
 
     const hs = new THREE.Sprite(head);
     hs.scale.setScalar(0.85);
-    hs.position.set(sx * 0.5, 0.58, 1.34);
+    hs.position.set(sx * 0.436, 0.684, 1.407);
     group.add(hs);
     headMats.push(head);
 
@@ -320,7 +233,7 @@ const buildNightRig = () => {
 
     const ts = new THREE.Sprite(tail);
     ts.scale.setScalar(0.5);
-    ts.position.set(sx * 0.52, 0.6, -1.38);
+    ts.position.set(sx * 0.465, 0.681, -1.38);
     group.add(ts);
     tailMats.push(tail);
   }
@@ -405,7 +318,7 @@ export class Car {
     this.cache = cache;
     this.object3D = new THREE.Group();
     this.object3D.scale.setScalar(1.12);
-    this.body = buildSkinBody(cache, skinById(skinId));
+    this.body = buildSkinBody(skinById(skinId));
     this.collectWheels();
     this.contactShadow = new ContactShadow();
     this.contactShadow.setLayout(this.wheelLayout());
@@ -439,7 +352,7 @@ export class Car {
     const skin = skinById(skinId);
     this.body.remove(this.nightRig.group);
     this.object3D.remove(this.body);
-    this.body = buildSkinBody(this.cache, skin);
+    this.body = buildSkinBody(skin);
     this.collectWheels();
     this.contactShadow.setLayout(this.wheelLayout());
     this.body.add(this.nightRig.group);
@@ -455,6 +368,7 @@ export class Car {
     }
 
     this.nightFactor = f;
+    this.contactShadow.tailLight.value = f * 0.32;
     const rig = this.nightRig;
     rig.spot.intensity = 70 * f;
 
@@ -711,7 +625,7 @@ export class Car {
     this.q3a.slerpQuaternions(this.prevQuat, this.simQuat, alpha);
     const fwd = this.v3a.set(0, 0, 1).applyQuaternion(this.q3a);
     this.heading = Math.atan2(fwd.x, fwd.z);
-    this.position.set(t.x, t.y - 0.62, t.z);
+    this.position.set(t.x, t.y - CHASSIS_RISE, t.z);
     this.object3D.position.copy(this.position);
     this.object3D.quaternion.copy(this.q3a);
 
@@ -1044,8 +958,10 @@ export class Car {
         w.node.rotation.y = steerAngle;
       }
 
-      const travel = rest - veh.wheelVisual(w.phys).suspension;
-      w.node.position.y = w.restY + THREE.MathUtils.clamp(travel, -0.12, 0.2) * invScale;
+      const { suspension, contactY } = veh.wheelVisual(w.phys);
+      const travel = rest - suspension;
+      const offset = THREE.MathUtils.clamp(CHASSIS_RISE + contactY, -0.21, 0.115);
+      w.node.position.y = w.restY + offset * invScale;
       this.contactShadow.setWheelTravel(i, travel);
     }
   }

@@ -22,15 +22,17 @@ const DEFAULT_LAYOUT: readonly { x: number; z: number }[] = [
 ];
 
 const VERT = `
+uniform vec2 uHalf;
 varying vec2 vP;
 void main() {
-	vP = position.xz;
+	vP = position.xz * uHalf;
 	gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 }
 `;
 
 const FRAG = `
 uniform vec3 uTint;
+uniform float uTail;
 uniform float uBodyK;
 uniform vec2 uBodyRadii;
 uniform vec2 uHalf;
@@ -55,13 +57,16 @@ void main() {
 	}
 	vec2 g = abs( vP ) / uHalf;
 	occ *= ( 1.0 - smoothstep( 0.74, 0.98, g.x ) ) * ( 1.0 - smoothstep( 0.74, 0.98, g.y ) );
-	if ( occ < 0.004 ) discard;
-	gl_FragColor = vec4( uTint, occ );
+	float pool = uTail * min(1.0, uBodyK*2.2) * (1.0 - smoothstep(0.0,1.0,length((vec2(abs(vP.x),vP.y)-vec2(0.47,-1.33))/vec2(0.5,0.42))));
+    float a = occ + pool*(1.0-occ);
+    if(a < 0.004) discard;
+    gl_FragColor = vec4(mix(uTint,vec3(1.0,0.044,0.013),pool/a),a);
 }
 `;
 
 export class ContactShadow {
   readonly mesh: THREE.Mesh;
+  readonly tailLight = { value: 0 };
   private readonly uBodyK = { value: SHADOW_BODY };
   private readonly uBodyRadii = { value: new THREE.Vector2(1, 1) };
   private readonly uHalf = { value: new THREE.Vector2(1, 1) };
@@ -87,6 +92,7 @@ export class ContactShadow {
         uBodyRadii: this.uBodyRadii,
         uHalf: this.uHalf,
         uLobe: this.uLobe,
+        uTail: this.tailLight,
         uTint: { value: new THREE.Color(SHADOW_TINT) },
       },
       vertexShader: VERT,

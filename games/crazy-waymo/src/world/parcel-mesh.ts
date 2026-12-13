@@ -15,7 +15,14 @@ import {
   SignBuf,
 } from "./parcel-geo-buf.ts";
 import type { FacadeParams } from "./parcel-geo-buf.ts";
-import { shopSignIndex, SIGN_LABEL_ASPECT } from "./parcel-signs.ts";
+import {
+  shopSignIndex,
+  SIGN_LABEL_ASPECT,
+  SIGN_COLUMNS,
+  SIGN_ROWS,
+  SIGN_CROP_START,
+  SIGN_CROP_END,
+} from "./parcel-signs.ts";
 import { roofVariantOf } from "./parcel-roofs.ts";
 import type { RoofVariant } from "./parcel-roofs.ts";
 import { distantFootprint } from "./parcel-lod.ts";
@@ -924,6 +931,8 @@ const windowStrips = (
   for (let s = fromStorey; s < toStorey; s += 1) {
     const y0 = y0Base + (s - fromStorey) * storeyH + sill;
     const b = c.bodyBucket;
+    const floorCode = 160 + ((c.p.id + s * 17) % 64);
+    const officeGlass = floorCode * 0x01_00_00 + (col.glass % 0x01_00_00);
     decal(
       c.lit(s) ? b.glassLit : b.glassDark,
       w,
@@ -932,7 +941,7 @@ const windowStrips = (
       y0,
       stripH,
       OFF,
-      col.glass,
+      officeGlass,
     );
   }
 };
@@ -1192,8 +1201,131 @@ const shopLantern = (g: GeoBuf, w: Wall, a: number, y: number, depth: number) =>
   box(g, cx, cz, w.tx, w.tz, 0.02, 0.02, y - 0.3, y - 0.18, 0xd8_ae_52, { sides: true });
 };
 
+export const SHOP_TEXT_SHARE = 0.75;
+
+export const SHOP_ACCENTS: readonly number[] = [
+  0x26_7e_63, 0xce_5b_31, 0x39_65_8c, 0xb6_4b_7a, 0x37_74_50, 0x27_57_8d, 0x29_75_65, 0xb7_2c_24,
+  0x77_45_94, 0x54_91_42, 0xd4_7d_2b, 0xb4_46_36, 0x16_7e_86, 0x3d_53_73, 0xcf_4b_25, 0xb2_3e_70,
+];
+
+const DOWNTOWN_SHOPS = [5, 15, 12, 1, 14, 11, 13, 3] as const;
+
+const NORTH_BEACH_BAKERS = [4, 5, 1] as const;
+const NORTH_BEACH_CAFES = [11, 15, 12] as const;
+
+const shopUv = (sign: SignBuf, index: number, badge: boolean) => {
+  const column = index % SIGN_COLUMNS;
+  const row = Math.floor(index / SIGN_COLUMNS);
+  const u0 = (column + (badge ? SHOP_TEXT_SHARE : 0)) / SIGN_COLUMNS;
+  const u1 = (column + (badge ? 1 : SHOP_TEXT_SHARE)) / SIGN_COLUMNS;
+  const v0 = 1 - (row + (badge ? 1 : SIGN_CROP_END)) / SIGN_ROWS;
+  const v1 = 1 - (row + (badge ? 0 : SIGN_CROP_START)) / SIGN_ROWS;
+  sign.coordinates.push(u1, v0, u0, v0, u0, v1, u1, v1);
+};
+
+const bladeSign = (b: Bucket, w: Wall, a: number, y: number, index: number) => {
+  const x = w.x0 + w.tx * a;
+  const z = w.z0 + w.tz * a;
+  const depth = 0.68;
+  const size = 0.79;
+  box(
+    b.wall,
+    x + (w.nx * depth) / 2,
+    z + (w.nz * depth) / 2,
+    w.nx,
+    w.nz,
+    depth / 2,
+    0.035,
+    y - 0.044,
+    y + 0.044,
+    0x49_3e_36,
+    { sides: true, top: true, bottom: true },
+  );
+
+  for (const direction of [-1, 1]) {
+    const side = {
+      ...w,
+      x0: x + w.tx * direction * 0.04,
+      z0: z + w.tz * direction * 0.04,
+      nx: w.tx * direction,
+      nz: w.tz * direction,
+      tx: -w.nx * direction,
+      tz: -w.nz * direction,
+    };
+
+    decal(b.sign, side, -depth * direction - size / 2, size, y - size / 2, size, 0, 0xff_ff_ff);
+    shopUv(b.sign, index, true);
+  }
+};
+
+const shopPlanter = (g: GeoBuf, w: Wall, center: number, span: number, y: number, seed: number) => {
+  const x = w.x0 + w.tx * center + w.nx * 0.29;
+  const z = w.z0 + w.tz * center + w.nz * 0.29;
+  const base = seed % 2 === 0 ? 0x9d_48_33 : 0x22_53_59;
+  box(g, x, z, w.tx, w.tz, span / 2, 0.21, y - 0.13, y + 0.21, base, { top: true, sides: true });
+  decal(g, w, center - span / 2, span, y + 0.14, 0.06, 0.515, 0xe8_b6_68);
+
+  for (let k = 0; k < 4; k += 1) {
+    const u = center + ((k - 1.5) * span) / 4;
+    const v = y + 0.38 + ((seed + k) % 3) * 0.054;
+    const radius = span * 0.19;
+    const cx = x + (u - center) * w.tx;
+    const cz = z + (u - center) * w.tz;
+    const extent = 0.17;
+    const leaf = k % 2 === 0 ? 0x4b_a9_4d : 0x28_88_62;
+    g.quad(
+      cx - radius * w.tx,
+      y + 0.19,
+      cz - radius * w.tz,
+      cx + radius * w.tx,
+      y + 0.19,
+      cz + radius * w.tz,
+      cx + radius * w.tx * 0.65 + extent * w.nx,
+      v,
+      cz + radius * w.tz * 0.65 + extent * w.nz,
+      cx - radius * w.tx * 0.65 + extent * w.nx,
+      v,
+      cz - radius * w.tz * 0.65 + extent * w.nz,
+      w.nx,
+      0,
+      w.nz,
+      leaf,
+    );
+    g.quad(
+      cx - radius * w.tx,
+      v - 0.06,
+      cz - radius * w.tz,
+      cx + extent * w.nx,
+      v,
+      cz + extent * w.nz,
+      cx + radius * w.tx,
+      v - 0.06,
+      cz + radius * w.tz,
+      cx - extent * w.nx,
+      v + 0.06,
+      cz - extent * w.nz,
+      0,
+      1,
+      0,
+      0x83_bc_3c,
+    );
+
+    if (k !== 2) {
+      const petals = seed % 2 === 0 ? 0xff_cc_32 : 0xff_51_61;
+      decal(g, w, u - 0.062, 0.124, v - 0.06, 0.124, 0.475, petals);
+    }
+  }
+};
+
+const SHOP_WINDOW_UV = SHOP_ACCENTS.map((_, index) => {
+  const type = 240 + index;
+
+  return new Uint8Array([type, 0, 0, type, 255, 0, type, 255, 255, type, 0, 255]);
+});
+
 const shopDisplay = (
-  wall: GeoBuf,
+  b: Bucket,
+  index: number,
   w: Wall,
   x: number,
   width: number,
@@ -1202,13 +1334,14 @@ const shopDisplay = (
   colors: ParcelColors,
   seed: number,
 ) => {
+  const { wall } = b;
   const paneWidth = width / 3;
   const trim = shade(colors.body, 0.43);
   const lintel = y + height * 0.78;
   decal(wall, w, x, width, lintel, 0.074, 0.081, trim);
   decal(wall, w, x, width, y, 0.13, 0.081, trim);
 
-  if (seed % 5 < 2) {
+  if (seed % 5 === 1) {
     return;
   }
 
@@ -1217,37 +1350,18 @@ const shopDisplay = (
   const left = seed % 2 === 0;
   const panel = x + (left ? 0 : 2) * paneWidth;
   const display = x + (left ? 2 : 0) * paneWidth;
-  const posterY = y + height * 0.27;
+  const badge = Math.min(height * 0.55, paneWidth * 0.73);
   decal(
-    wall,
+    b.sign,
     w,
-    panel + paneWidth * 0.19,
-    paneWidth * 0.62,
-    posterY,
-    height * 0.38,
-    0.08,
-    colors.trim,
+    panel + (paneWidth - badge) / 2,
+    badge,
+    y + height * 0.46 - badge / 2,
+    badge,
+    0.093,
+    0xff_ff_ff,
   );
-  decal(
-    wall,
-    w,
-    panel + paneWidth * 0.23,
-    paneWidth * 0.54,
-    posterY + height * 0.03,
-    height * 0.24,
-    0.091,
-    colors.awning,
-  );
-  decal(
-    wall,
-    w,
-    panel + paneWidth * 0.23,
-    paneWidth * 0.38,
-    posterY + height * 0.3,
-    0.05,
-    0.091,
-    trim,
-  );
+  shopUv(b.sign, index, true);
   const shelf = y + height * 0.26;
   decal(wall, w, display + 0.05, paneWidth - 0.1, shelf, 0.08, 0.081, trim);
 
@@ -1262,6 +1376,117 @@ const shopDisplay = (
       height * size,
       0.079,
       i === 1 ? colors.awning : trim,
+    );
+  }
+};
+
+const shopStyle = (p: ParcelPlan, w: Wall, unit: number, colors: ParcelColors) => {
+  const downtown =
+    p.character === "highrise" || p.district === "Union Square" || p.district === "Jackson Square";
+
+  const seed = Math.abs(Math.floor(p.seed / 64) + Math.round(w.x0 * 13 + w.z0 * 7)) + unit;
+  const local = shopSignIndex(p.district, p.seed, unit);
+  const northBeach = p.district === "North Beach" || p.district === "Russian Hill";
+  const address = Math.floor((w.x0 + w.z0) / 6.5) + unit;
+  const facing = Math.abs(w.nx) > Math.abs(w.nz) ? w.nx : w.nz;
+  const neighbours = facing > 0 ? NORTH_BEACH_BAKERS : NORTH_BEACH_CAFES;
+  let index = local;
+
+  if (downtown) {
+    index = DOWNTOWN_SHOPS[seed % DOWNTOWN_SHOPS.length] ?? local;
+  } else if (northBeach) {
+    index = neighbours[Math.abs(address) % neighbours.length] ?? local;
+  }
+
+  const accent = downtown || northBeach ? (SHOP_ACCENTS[index] ?? colors.awning) : colors.awning;
+  const signH = downtown ? 0.39 : 0.34;
+
+  const blade = downtown && (unit === 0 || seed % 3 === 0);
+  const solid = (downtown || northBeach) && index % 2 === 1;
+
+  return { accent, blade, index, seed, signH, solid };
+};
+
+const shopCanopy = (
+  b: Bucket,
+  w: Wall,
+  start: number,
+  glassW: number,
+  ay: number,
+  glassY0: number,
+  accent: number,
+  solid: boolean,
+  chinese: boolean,
+) => {
+  const unitW = glassW + 0.4;
+  const drop = solid ? 0.055 : 0.15;
+  const depth = Math.min(solid ? 0.62 : 0.76, unitW * 0.24);
+  const end = start + glassW;
+
+  const stripes =
+    chinese || solid ? 1 : Math.max(5, Math.min(11, Math.round(glassW / 0.96) * 2 + 1));
+
+  const rim = ay + 0.03 - drop;
+
+  for (let k = 0; k < stripes; k += 1) {
+    const left = start + (glassW * k) / stripes;
+    const right = start + (glassW * (k + 1)) / stripes;
+    const stripe = k % 2 === 0 ? accent : 0xee_e2_c1;
+    const color = chinese ? 0x28_64_5b : stripe;
+    const ax = w.x0 + w.tx * left;
+    const az = w.z0 + w.tz * left;
+    const bx = w.x0 + w.tx * right;
+    const bz = w.z0 + w.tz * right;
+    b.wall.quad(
+      ax,
+      ay + 0.03,
+      az,
+      bx,
+      ay + 0.03,
+      bz,
+      bx + w.nx * depth,
+      rim,
+      bz + w.nz * depth,
+      ax + w.nx * depth,
+      rim,
+      az + w.nz * depth,
+      0,
+      1,
+      0,
+      color,
+    );
+    decal(b.wall, w, left, right - left, rim - 0.13, 0.13, depth, shade(color, 0.84));
+  }
+
+  if (solid) {
+    decal(b.wall, w, start, glassW, rim - 0.12, 0.028, depth + 0.009, 0xff_cf_77);
+    ledge(b.wall, w, start, end, glassY0, 0.13, 0.2, shade(accent, 0.64), false);
+  }
+
+  if (chinese && unitW >= 1.6) {
+    for (const a of [start + glassW * 0.18, end - glassW * 0.18]) {
+      shopLantern(b.wall, w, a, ay - 0.46, depth * 0.8);
+    }
+  }
+
+  for (const a of [start, end]) {
+    const x = w.x0 + w.tx * a;
+    const z = w.z0 + w.tz * a;
+    const dir = a === start ? -1 : 1;
+    b.wall.triangle(
+      x,
+      rim,
+      z,
+      x,
+      ay + 0.03,
+      z,
+      x + w.nx * depth,
+      rim,
+      z + w.nz * depth,
+      w.tx * dir,
+      0,
+      w.tz * dir,
+      shade(accent, 0.7),
     );
   }
 };
@@ -1283,7 +1508,9 @@ const storefront = (
     return;
   }
 
-  const signH = 0.34;
+  const unit = Math.round(a0 / unitW);
+
+  const { accent, blade, index, seed, signH, solid } = shopStyle(p, w, unit, colors);
   const glassY0 = p.seatY + 0.14;
   const glassH = st.groundH - 0.14 - signH - 0.12;
 
@@ -1292,22 +1519,36 @@ const storefront = (
   }
 
   decal(b.glassLit, w, a0 + margin, glassW, glassY0, glassH, OFF, colors.glass);
+  const shopUvBytes = SHOP_WINDOW_UV[index];
+
+  if (shopUvBytes) {
+    b.glassLit.col.set(shopUvBytes, (b.glassLit.nv - 4) * 3);
+  }
+
   const mullion = shade(colors.body, 0.55);
 
   for (let k = 1; k <= 2; k += 1) {
     decal(b.wall, w, a0 + margin + (glassW * k) / 3 - 0.03, 0.06, glassY0, glassH, OFF2, mullion);
   }
 
+  const furnished = blade && c.detail === 2 && glassW >= 2.8;
+
+  if (furnished) {
+    const flowerX = a0 + margin + glassW * (seed % 2 === 0 ? 0.84 : 0.16);
+    shopPlanter(b.wall, w, flowerX, Math.min(1.32, glassW * 0.3), glassY0, seed);
+  }
+
   if (c.detail === 2 && glassW >= 2.45 && glassH >= 0.98) {
     shopDisplay(
-      b.wall,
+      b,
+      index,
       w,
       a0 + margin,
       glassW,
       glassY0,
       glassH,
-      colors,
-      Math.abs(p.seed + Math.round(a0)),
+      { ...colors, awning: accent },
+      seed,
     );
   }
 
@@ -1324,10 +1565,15 @@ const storefront = (
       signY,
       signH,
       0.11,
-      shade(colors.awning, 0.45),
+      shade(accent, 0.55),
       true,
     );
-    const labelWidth = Math.min(signWidth - 0.16, (signH - 0.05) * SIGN_LABEL_ASPECT);
+
+    const labelWidth = Math.min(
+      signWidth - 0.16,
+      (signH - 0.05) * SIGN_LABEL_ASPECT * SHOP_TEXT_SHARE,
+    );
+
     decal(
       b.sign,
       w,
@@ -1338,77 +1584,30 @@ const storefront = (
       0.126,
       0xff_ff_ff,
     );
-    b.sign.label(shopSignIndex(p.district, p.seed, Math.round(a0 / unitW)));
+    shopUv(b.sign, index, false);
+
+    if (furnished) {
+      bladeSign(b, w, signStart + 0.14, signY + 0.39, index);
+    }
+
     decal(b.wall, w, signStart, signWidth, signY, 0.035, 0.13, colors.trim);
     decal(b.wall, w, signStart, signWidth, signY + signH - 0.035, 0.035, 0.13, colors.trim);
   } else {
-    decal(b.wall, w, signStart, signWidth, signY, signH, OFF, shade(colors.awning, 0.45));
+    decal(b.wall, w, signStart, signWidth, signY, signH, OFF, shade(accent, 0.55));
   }
 
   if (awning && c.detail >= 2) {
-    const ay = glassY0 + glassH + 0.06;
-    const depth = Math.min(0.72, unitW * 0.24);
-    const start = a0 + margin;
-    const end = start + glassW;
-    const chinese = p.district === "Chinatown";
-    const stripes = chinese ? 1 : Math.max(4, Math.min(14, Math.round(glassW / 0.24)));
-
-    for (let k = 0; k < stripes; k += 1) {
-      const left = start + (glassW * k) / stripes;
-      const right = start + (glassW * (k + 1)) / stripes;
-      const stripe = k % 2 === 0 ? colors.awning : 0xee_e2_c1;
-      const color = chinese ? 0x28_64_5b : stripe;
-      const ax = w.x0 + w.tx * left;
-      const az = w.z0 + w.tz * left;
-      const bx = w.x0 + w.tx * right;
-      const bz = w.z0 + w.tz * right;
-      b.wall.quad(
-        ax,
-        ay + 0.03,
-        az,
-        bx,
-        ay + 0.03,
-        bz,
-        bx + w.nx * depth,
-        ay - 0.12,
-        bz + w.nz * depth,
-        ax + w.nx * depth,
-        ay - 0.12,
-        az + w.nz * depth,
-        0,
-        1,
-        0,
-        color,
-      );
-      decal(b.wall, w, left, right - left, ay - 0.25, 0.13, depth, color);
-    }
-
-    if (chinese && unitW >= 1.6) {
-      for (const a of [start + glassW * 0.18, end - glassW * 0.18]) {
-        shopLantern(b.wall, w, a, ay - 0.46, depth * 0.8);
-      }
-    }
-
-    for (const a of [start, end]) {
-      const x = w.x0 + w.tx * a;
-      const z = w.z0 + w.tz * a;
-      const dir = a === start ? -1 : 1;
-      b.wall.triangle(
-        x,
-        ay - 0.12,
-        z,
-        x,
-        ay + 0.03,
-        z,
-        x + w.nx * depth,
-        ay - 0.12,
-        z + w.nz * depth,
-        w.tx * dir,
-        0,
-        w.tz * dir,
-        shade(colors.awning, 0.7),
-      );
-    }
+    shopCanopy(
+      b,
+      w,
+      a0 + margin,
+      glassW,
+      signY,
+      glassY0,
+      accent,
+      solid,
+      p.district === "Chinatown",
+    );
   }
 };
 

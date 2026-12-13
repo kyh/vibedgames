@@ -3,7 +3,7 @@ import { isMesh } from "../src/shared/three-guards.ts";
 import { coachwork, setBrakeLamps } from "../src/vehicle/coachwork.ts";
 
 export const checkCoachwork = (check: (name: string, passed: boolean) => void) => {
-  for (const id of ["waymo", "lyft", "uber"]) {
+  for (const id of ["waymo", "cruise", "zoox", "lyft", "uber", "cybercab"]) {
     const local = coachwork(id);
     const remote = coachwork(id);
     let faces = 0;

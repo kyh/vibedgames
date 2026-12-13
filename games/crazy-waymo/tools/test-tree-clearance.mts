@@ -3,6 +3,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
+import { sculptGrove } from "../src/render/park-grove.ts";
 import { GroveLod, groveProxy } from "../src/world/grove-lod.ts";
 import { ModelCache } from "../src/assets/loader.ts";
 import type { CityRestPayload } from "../src/world/city.ts";
@@ -236,7 +237,24 @@ export const checkTreeClearanceSources = async (check: Check) => {
     const expected = path.startsWith("parks/") ? 4 : 1;
 
     if (expected === 4) {
-      checkGrove(check, source.geometry);
+      const geo = source.geometry.clone();
+      geo.computeBoundingBox();
+      const bounds = geo.boundingBox?.clone();
+      geo.computeVertexNormals();
+      sculptGrove(geo, "grove");
+      const current = measureTreeTrunks([new THREE.Mesh(geo)], "kaykit");
+      check(
+        "Sculpted grove preserves baked extents and measured trunk clearance",
+        !!bounds &&
+          !!geo.boundingBox &&
+          bounds.equals(geo.boundingBox) &&
+          JSON.stringify(current) === JSON.stringify(source.trunks),
+      );
+      check(
+        "Sculpted grove fits the original triangle budget",
+        !!geo.index && !!source.geometry.index && geo.index.count <= source.geometry.index.count,
+      );
+      checkGrove(check, geo);
     }
 
     check(

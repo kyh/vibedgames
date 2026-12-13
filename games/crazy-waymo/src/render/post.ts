@@ -216,8 +216,8 @@ const FinalGradeShader = {
       float lum = dot(c, LUMA);
       float shadowW = (1.0 - smoothstep(0.0, 0.55, lum)) * dayW;
       float highW = smoothstep(mix(0.40, 0.24, uWarmth), 1.0, lum) * dayW;
-      c += vec3(0.0016, 0.0004, 0.0036) * shadowW;
-      c *= mix(vec3(1.0), vec3(0.935, 0.930, 1.080), shadowW * (0.70 - 0.38 * uWarmth));
+      c += vec3(0.008, 0.006, 0.012) * shadowW;
+      c *= mix(vec3(1.0), vec3(1.035, 1.031, 1.073), shadowW * (0.70 - 0.38 * uWarmth));
       vec3 warmTint = mix(vec3(1.115, 1.005, 0.878), vec3(1.16, 1.00, 0.80), uWarmth);
       c *= mix(vec3(1.0), warmTint, highW * (0.65 + 0.35 * uWarmth));
       c = max(c, 0.0);
@@ -271,7 +271,7 @@ const FinalGradeShader = {
     tDiffuse: { value: null },
     uAspect: { value: 16 / 9 },
     uCA: { value: 0 },
-    uContrast: { value: 0.12 },
+    uContrast: { value: 0.084 },
     uExposure: { value: 0.62 },
     uGrain: { value: 0 },
     uInvViewProj: { value: new THREE.Matrix4() },

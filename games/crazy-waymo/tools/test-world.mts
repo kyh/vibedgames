@@ -10,6 +10,7 @@ import { checkFlotation } from "./test-flotation.mts";
 import { checkLake } from "./test-lake.mts";
 import { checkMarineFog } from "./test-marine-fog.mts";
 import { checkCoachwork } from "./test-coachwork.mts";
+import { checkStreetFleet } from "./test-street-fleet.mts";
 import { checkMeadow } from "./test-meadow.mts";
 import { checkRidge } from "./test-ridge.mts";
 import { checkTerrainMaterials } from "./test-terrain-material.mts";
@@ -131,6 +132,8 @@ const plan = generateCity();
 checkTerrainMaterials(check, plan);
 
 checkCoachwork(check);
+
+await checkStreetFleet(check);
 
 checkMeadow(check);
 
@@ -944,7 +947,7 @@ await checkVehicleParking(check);
 
 checkFrameTiming(check);
 
-await checkRemoteCars(check);
+checkRemoteCars(check);
 
 checkStaticWorldGroup(check);
 

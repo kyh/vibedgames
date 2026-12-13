@@ -163,7 +163,16 @@ transformed *= 1.0 - smoothstep(uMeadowReach * 0.64,uMeadowReach,distance(camera
       rng.reseed((gx * GRID_Z + gz) * CLUSTERS + patch);
       const span = ROAD_TILE / 2 - 1.7;
       const px = city.worldX(gx) + rng.range(-span, span);
-      const pz = city.worldZ(gz) + rng.range(-span, span);
+      const centerZ = city.worldZ(gz);
+      let pz = centerZ + rng.range(-span, span);
+      const distance = trailDistance(px, pz);
+      const verge = distance < 4.2;
+
+      if (verge) {
+        const side = trailDistance(px, pz + 0.01) > distance ? 1 : -1;
+        pz = THREE.MathUtils.clamp(pz + side * (2.82 - distance), centerZ - span, centerZ + span);
+      }
+
       const edge = city.network.nearest(px, pz, 18);
 
       if (edge && edge.dist < edge.edge.half + 4) {
@@ -172,13 +181,13 @@ transformed *= 1.0 - smoothstep(uMeadowReach * 0.64,uMeadowReach,distance(camera
 
       const tint = rng.pick(BLOOMS);
 
-      const bed = trailDistance(px, pz) < 5 || patch % 2 === 0;
+      const bed = distance < 5 || patch % 2 === 0;
       const radius = bed ? 1.35 : 0.95;
 
       for (let i = 0; i < this.density; i += 1) {
         const t = rng.range(-1, 1);
         const wx = px + radius * t;
-        const wz = pz + 0.5 * t * t + rng.range(-0.65, 0.6);
+        const wz = pz + (verge ? rng.range(-0.28, 0.42) : 0.5 * t * t + rng.range(-0.65, 0.6));
 
         if (trailDistance(wx, wz) < 2.45) {
           continue;

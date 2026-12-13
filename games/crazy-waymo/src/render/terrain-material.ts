@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants.ts";
 import type { GroundBlend, GroundBlendAt } from "../world/ground.ts";
-import { lowDetailSurfaces } from "../world/roads.ts";
+import { lowDetailSurfaces, streetNight } from "../world/roads.ts";
 import { GGP_LAKE, STOW_WATER_Y } from "../world/lake.ts";
 import { PARK_TRAIL } from "./park-trail.ts";
 
@@ -49,6 +49,7 @@ export const createTerrainBlendTexture = (blendAt: GroundBlendAt) => {
 const TERRAIN_COMMON = `
 ${PARK_TRAIL}
 uniform sampler2D uTerrainBlend;
+uniform float uStreetNight;
 uniform sampler2D uParkShade;
 varying vec3 vTerrainPos;
 varying vec3 vTerrainNormal;
@@ -132,6 +133,15 @@ diffuseColor.rgb *= 1.0 - smoothstep(0.03, 0.5,
 diffuseColor.rgb = parkTrail(diffuseColor.rgb, tmWp, tmClumps + 0.5, tmShade,
   smoothstep(0.12,0.68,tmWeight.r));
 diffuseColor.rgb *= 1.0 - 0.52 * tmShade;
+if (tmUv.y < 0.032 && tmUv.x < 0.43 && tmUv.x > 0.08) {
+  float ridge = tmNoise(tmWp * vec2(0.022,0.015) + vec2(vTerrainPos.y * 0.013,tmBroad * 0.29));
+  float grass = smoothstep(0.27,0.78, ridge + (tmBroad - 0.5) * 0.45);
+  float crag = 1.0 - smoothstep(0.29,0.62,vTerrainNormal.y + 0.36 * (tmBroad-0.5));
+  vec3 slope = mix(vec3(0.024,0.17,0.026),vec3(0.56,0.61,0.065),grass);
+  vec3 cliff = mix(vec3(0.16,0.107,0.065),vec3(0.36,0.26,0.15),ridge);
+  vec3 hillside = mix(slope,cliff,crag*0.62) * (0.8 + tmBroad*0.4 + tmClumps*0.28);
+  diffuseColor.rgb = mix(diffuseColor.rgb,hillside,smoothstep(0.25,3.8,vTerrainPos.y)*0.94);
+}
 // Downtown pedestrian square between two aligned street ends. The compass
 // is inlaid in the ground, keeping drive height and collision unchanged.
 vec2 plaza = tmWp - vec2(781.5,-772.0);
@@ -153,7 +163,14 @@ if (dot(plaza,plaza)<400.0 && tmPaved>0.01) {
   vec3 disk = mix(slate, mix(brass,vec3(0.79,0.7,0.48),step(0.0,uv.x*uv.y)),point);
   paver = mix(paver,disk,1.0-smoothstep(7.26-aa,7.26+aa,radius));
   paver = mix(paver,brass,trim);
-  diffuseColor.rgb = mix(diffuseColor.rgb,paver,(1.0-smoothstep(13.0,19.0,radius))*tmPaved);
+  float apron = (1.0-smoothstep(13.0,19.0,radius))*tmPaved;
+  diffuseColor.rgb = mix(diffuseColor.rgb,paver,apron);
+  vec3 inlay = mix(vec3(0.018,0.065,0.109),vec3(0.61,0.32,0.073),max(point,trim));
+  vec2 fromLamp = axis - vec2(6.6,6.6);
+  float wash = 1.0-smoothstep(0.0,5.3,length(fromLamp));
+  vec3 litStone = paver * (0.12 + vec3(0.61,0.44,0.26)*wash);
+  totalEmissiveRadiance += uStreetNight * apron *
+    mix(inlay,litStone,smoothstep(7.65,8.35,radius));
 }
 // The coarse bank triangles intersect the level pond along straight chords.
 // Continue shallow colour across that seam and feather it into wet pebbles.
@@ -197,13 +214,14 @@ export const createTerrainMaterial = (blendAt: GroundBlendAt, shade: THREE.DataT
   });
 
   material.name = "semantic-terrain";
-  material.customProgramCacheKey = () => `semantic-terrain-v3-${lowDetail ? "phone" : "full"}`;
+  material.customProgramCacheKey = () => `semantic-terrain-v4-${lowDetail ? "phone" : "full"}`;
   material.addEventListener("dispose", () => {
     texture.dispose();
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uParkShade = { value: shade };
     shader.uniforms.uTerrainBlend = { value: texture };
+    shader.uniforms.uStreetNight = streetNight;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",

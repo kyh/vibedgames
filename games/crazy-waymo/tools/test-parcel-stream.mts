@@ -113,6 +113,61 @@ const checkLodReplacement = (check: Check) => {
   lod.update(4000, 4000, 0);
 };
 
+const checkPreview = (check: Check) => {
+  const root = new Group();
+  const plans = Array.from({ length: 8 }, (_, cell) => block(960 + cell * 80)).flat();
+  const stream = streamer(root, plans, [], 1);
+  const view = new Matrix4().makeRotationY(-Math.PI / 2);
+  stream.update(0, 0, 600, view);
+  stream.update(1000, 0, 600, view);
+  const previews = root.children.filter((group) => group.name === "parcel-preview");
+  const bounds = new Box3();
+  let disposed = 0;
+
+  const onDispose = () => {
+    disposed += 1;
+  };
+
+  for (const group of previews) {
+    bounds.expandByObject(group);
+
+    for (const child of group.children) {
+      if (isMesh(child)) {
+        child.geometry.addEventListener("dispose", onDispose);
+      }
+    }
+  }
+
+  check(
+    "Distant buildings appear before detailed cells finish on a camera jump",
+    stream.stats().pending > 0 &&
+      previews.length > 0 &&
+      bounds.min.x === 1135 &&
+      bounds.min.y === 0 &&
+      Math.abs(bounds.max.y - 4.8) < 0.001,
+    `${previews.length} preview cells x=${bounds.min.x} y=${bounds.min.y}..${bounds.max.y}, ${stream.stats().pending} still pending`,
+  );
+  drain(stream, 1000, 0, 600);
+  const expectedRoot = new Group();
+  const expected = streamer(expectedRoot, plans, [], 1);
+  expected.update(1000, 0, 600, view);
+  check(
+    "Completed cells replace previews without duplicate meshes or retained bytes",
+    disposed === previews.length &&
+      root.children.every((group) => group.name === "parcel-cell") &&
+      stream.stats().bytes === expected.stats().bytes &&
+      stream.stats().verts === expected.stats().verts,
+  );
+  stream.update(0, 0, 600, view);
+  stream.update(1000, 0, 600, view);
+  stream.removeTile(0);
+  stream.update(1000, 0, 600, view);
+  check(
+    "Evicting a partially streamed destination retires preview work",
+    stream.stats().pending === 0 && stream.stats().bytes === 0 && root.children.length === 0,
+  );
+};
+
 export const checkParcelStreaming = async (check: Check) => {
   const forward = new Matrix4();
   check(
@@ -238,6 +293,8 @@ export const checkParcelStreaming = async (check: Check) => {
     );
     editor.update(4000, 4000, 0);
 
+    clockStep = 0.055;
+    checkPreview(check);
     clockStep = 10;
     const slowRoot = new Group();
     const slow = streamer(slowRoot, [...plans, ...block(1000)], [], 1);

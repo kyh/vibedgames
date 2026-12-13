@@ -15,7 +15,7 @@ export interface EmitOpts {
   dir?: { x: number; y: number; z: number };
   dirSpeed?: number;
   intensity?: number;
-  channel?: boolean;
+  channel?: boolean | "promotion";
   mask?: keyof typeof PARTICLE_MASK;
 }
 
@@ -43,7 +43,7 @@ const VERT = `
       return;
     }
     vGrain = aGrain;
-    vColor = aColor * mix(vec3(1.0), uTierCol, aChannel);
+    vColor = aColor * mix(vec3(1.0), uTierCol, min(aChannel, 1.0));
     vAlpha = clamp(aLife / max(aMax, 0.0001), 0.0, 1.0);
     float shrinkRamp = mix(0.6, 1.4, vAlpha);
     float growRamp = mix(1.5, 0.7, vAlpha);
@@ -54,6 +54,13 @@ const VERT = `
     float speedSq = dot(projected,projected);
     vAxis = speedSq > 0.001 ? projected * inversesqrt(speedSq) : vec2(0.0,1.0);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    if (aGrain == ${PARTICLE_MASK.streak}.0) {
+      mv.z += min(0.15, 0.17*aSize);
+      mv.y += 0.13*aSize;
+    }
+    if (aChannel > 1.5) {
+      vAlpha *= smoothstep(0.0, 0.085, aMax - aLife);
+    }
     gl_Position = projectionMatrix * mv;
     gl_PointSize = aSize * ramp * uScale / max(-mv.z, 0.1);
   }
@@ -173,7 +180,7 @@ export class ParticleField {
       this.size[i] = o.size * (0.7 + Math.random() * 0.6);
       this.life[i] = o.life;
       this.max[i] = o.life;
-      this.chan[i] = o.channel === true ? 1 : 0;
+      this.chan[i] = o.channel === "promotion" ? 2 : Number(o.channel === true);
       this.grain[i] = mask;
       this.grav[i] = o.gravity;
       this.drag[i] = o.drag;

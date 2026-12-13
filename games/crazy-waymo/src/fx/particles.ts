@@ -72,10 +72,12 @@ const FRAG_SPARKS = `
       // Slim amber/cyan streak with a sharp leading edge and a soft tail.
       float along = dot(d,vAxis);
       float across = dot(d,vec2(-vAxis.y,vAxis.x));
-      r = along * along + across * across * (6.0 - 5.0 * along);
+      float reach = along - 0.045;
+      r = 1.38*reach*reach + across*across*(22.0-24.0*along);
     }
     if (r > 0.25) discard;
-    float soft = 1.0 - smoothstep(0.0, 0.25, r);
+    float edge = 1.0-smoothstep(0.28,0.47,max(abs(d.x),abs(d.y)));
+    float soft = edge * (1.0 - smoothstep(0.0, 0.2, r));
     vec3 color = mix(vColor * 0.35, vColor, pow(vAlpha, 0.6));
     // Hot core confined to the inner ~35% radius — r is SQUARED distance, so
     // a wider ramp would cover most of the sprite and every spark would
@@ -84,7 +86,7 @@ const FRAG_SPARKS = `
     float mx = max(color.r, max(color.g, color.b));
     color = mix(color, vec3(mx), core * 0.45);
     color = reinhardClip(color * uFxGain);
-    gl_FragColor = vec4(color, vAlpha * vAlpha * soft);
+    gl_FragColor = vec4(color, vAlpha * vAlpha * soft * smoothstep(1.5, 5.0, 1.0 / gl_FragCoord.w));
   }
 `;
 
@@ -233,7 +235,7 @@ export class Fx {
       intensity: t.coreInt,
       life: 0.4,
       mask: "streak",
-      size: t.core * 1.4,
+      size: t.core * 1.23,
       speed: 4.6 + 1.3 * tier,
       spread: 1.2,
       up: 2.5 + 0.5 * tier,
@@ -308,7 +310,7 @@ export class Fx {
     this.tmpDir.y = 0;
     this.tmpDir.z = iz;
     this.sparks.emit(x, y, z, {
-      channel: true,
+      channel: "promotion",
       color: this.white,
       count,
       dir: this.tmpDir,
@@ -318,22 +320,22 @@ export class Fx {
       intensity: 3,
       life: 0.62,
       mask: "streak",
-      size: 0.68 + 0.12 * tier,
+      size: 0.49 + 0.088 * tier,
       speed: 6.5,
       spread: 1.4,
       up: 3.2,
     });
     this.sparks.emit(x, y + 0.2, z, {
-      channel: true,
+      channel: "promotion",
       color: this.white,
-      count: Math.max(1, Math.trunc(count / 2)),
+      count: Math.max(1, Math.trunc(count / 4)),
       dir: this.tmpDir,
       dirSpeed: 0.6,
       drag: 2.5,
       gravity: 2,
-      intensity: 1.75,
+      intensity: 0.85,
       life: 0.4,
-      size: 1.7,
+      size: 0.54,
       speed: 3,
       spread: 1.2,
       up: 1.6,
@@ -342,14 +344,14 @@ export class Fx {
 
   promotionFlare(x: number, y: number, z: number, tier: FxTier) {
     this.sparks.emit(x, y, z, {
-      channel: true,
+      channel: "promotion",
       color: this.white,
       count: 1,
       drag: 4.5,
       gravity: -0.5,
       intensity: 1.3 + 0.3 * tier,
       life: 0.3,
-      size: 2 + 1 * tier,
+      size: 0.85 + 0.3 * tier,
       speed: 0.3,
       spread: 0.2,
       up: 0.2,
@@ -361,7 +363,7 @@ export class Fx {
     this.tmpDir.y = 0;
     this.tmpDir.z = iz;
     this.sparks.emit(x, y + 0.15, z, {
-      channel: true,
+      channel: "promotion",
       color: this.white,
       count: 1,
       dir: this.tmpDir,
@@ -370,7 +372,7 @@ export class Fx {
       gravity: 0,
       intensity: 0.95 + 0.16 * tier,
       life: 0.34,
-      size: 4.2 + 1.2 * tier,
+      size: 1.3 + 0.4 * tier,
       speed: 0,
       spread: 0.1,
       up: 0.05,
