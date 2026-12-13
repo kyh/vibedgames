@@ -1,3 +1,4 @@
+import { isMesh } from "../shared/three-guards.ts";
 import * as THREE from "three";
 
 import { WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
@@ -8,7 +9,6 @@ import type { DetailLevel, ParcelGeometry } from "./parcel-mesh.ts";
 import type { ParcelLot, ParcelPlan } from "./parcel-plan.ts";
 import { packedCentre, unpackLots, unpackPlans } from "./parcel-pack.ts";
 import type { PackedLots, PackedPlans } from "./parcel-pack.ts";
-import { isMesh } from "../shared/three-guards.ts";
 
 export const STREAM_CELL = 80;
 const STREAM_PAD = 60;
@@ -151,6 +151,24 @@ const cellIndices = (p: PackedPlans | PackedLots) => {
   return cells;
 };
 
+export const parcelPriority = (distance: number, dx: number, dz: number, view?: THREE.Matrix4) => {
+  const near = 2 * STREAM_CELL;
+
+  if (!view || distance <= near) {
+    return distance;
+  }
+
+  const m = view.elements;
+  const depth = -(dx * m[8] + dz * m[10]);
+  const lateral = Math.abs(dx * m[0] + dz * m[2]);
+
+  if (depth > 0 && lateral <= depth + STREAM_CELL) {
+    return distance;
+  }
+
+  return distance + Math.min(720, (distance - near) * 3);
+};
+
 interface Want {
   readonly cell: Cell;
   readonly distance: number;
@@ -265,7 +283,7 @@ export class ParcelStreamer {
    * between parcels, nearest first, and atomically replace completed cells.
    * Editor show-all is explicit synchronous work, independent of the budget.
    */
-  update(x: number, z: number, radius: number) {
+  update(x: number, z: number, radius: number, view?: THREE.Matrix4) {
     const started = performance.now();
     const fill = this.view === null || radius === Infinity;
 
@@ -277,7 +295,7 @@ export class ParcelStreamer {
       this.view === null || Math.hypot(x - this.view.x, z - this.view.z) > STREAM_CELL * 2;
 
     this.view = { x, z };
-    const want = this.wanted(x, z, reach, jump);
+    const want = this.wanted(x, z, reach, jump, view);
     this.pending = want.length;
     const { building } = this;
 
@@ -341,7 +359,7 @@ export class ParcelStreamer {
     }
   }
 
-  private wanted(x: number, z: number, radius: number, jump: boolean) {
+  private wanted(x: number, z: number, radius: number, jump: boolean, view?: THREE.Matrix4) {
     const want: Want[] = [];
     const drop = radius + (jump ? 0 : STREAM_HYSTERESIS);
 
@@ -353,12 +371,12 @@ export class ParcelStreamer {
 
       if (c.residence.kind === "absent") {
         if (d < radius) {
-          want.push({ cell: c, detail, distance: d });
+          want.push({ cell: c, detail, distance: parcelPriority(d, c.cx - x, c.cz - z, view) });
         }
       } else if (d > drop) {
         this.free(c);
       } else if (detail !== oldDetail) {
-        want.push({ cell: c, detail, distance: d });
+        want.push({ cell: c, detail, distance: parcelPriority(d, c.cx - x, c.cz - z, view) });
       }
     }
 

@@ -1192,6 +1192,80 @@ const shopLantern = (g: GeoBuf, w: Wall, a: number, y: number, depth: number) =>
   box(g, cx, cz, w.tx, w.tz, 0.02, 0.02, y - 0.3, y - 0.18, 0xd8_ae_52, { sides: true });
 };
 
+const shopDisplay = (
+  wall: GeoBuf,
+  w: Wall,
+  x: number,
+  width: number,
+  y: number,
+  height: number,
+  colors: ParcelColors,
+  seed: number,
+) => {
+  const paneWidth = width / 3;
+  const trim = shade(colors.body, 0.43);
+  const lintel = y + height * 0.78;
+  decal(wall, w, x, width, lintel, 0.074, 0.081, trim);
+  decal(wall, w, x, width, y, 0.13, 0.081, trim);
+
+  if (seed % 5 < 2) {
+    return;
+  }
+
+  decal(wall, w, x + paneWidth * 1.84, 0.055, y + height * 0.25, height * 0.25, 0.087, 0xf2_b9_58);
+  decal(wall, w, x + paneWidth + 0.04, paneWidth - 0.08, y + 0.13, 0.12, 0.083, colors.trim);
+  const left = seed % 2 === 0;
+  const panel = x + (left ? 0 : 2) * paneWidth;
+  const display = x + (left ? 2 : 0) * paneWidth;
+  const posterY = y + height * 0.27;
+  decal(
+    wall,
+    w,
+    panel + paneWidth * 0.19,
+    paneWidth * 0.62,
+    posterY,
+    height * 0.38,
+    0.08,
+    colors.trim,
+  );
+  decal(
+    wall,
+    w,
+    panel + paneWidth * 0.23,
+    paneWidth * 0.54,
+    posterY + height * 0.03,
+    height * 0.24,
+    0.091,
+    colors.awning,
+  );
+  decal(
+    wall,
+    w,
+    panel + paneWidth * 0.23,
+    paneWidth * 0.38,
+    posterY + height * 0.3,
+    0.05,
+    0.091,
+    trim,
+  );
+  const shelf = y + height * 0.26;
+  decal(wall, w, display + 0.05, paneWidth - 0.1, shelf, 0.08, 0.081, trim);
+
+  for (let i = 0; i < 3; i += 1) {
+    const size = 0.065 + 0.03 * ((seed + i) % 4);
+    decal(
+      wall,
+      w,
+      display + paneWidth * (0.14 + i * 0.26),
+      paneWidth * 0.18,
+      shelf + 0.08,
+      height * size,
+      0.079,
+      i === 1 ? colors.awning : trim,
+    );
+  }
+};
+
 const storefront = (
   c: Ctx,
   w: Wall,
@@ -1222,6 +1296,19 @@ const storefront = (
 
   for (let k = 1; k <= 2; k += 1) {
     decal(b.wall, w, a0 + margin + (glassW * k) / 3 - 0.03, 0.06, glassY0, glassH, OFF2, mullion);
+  }
+
+  if (c.detail === 2 && glassW >= 2.45 && glassH >= 0.98) {
+    shopDisplay(
+      b.wall,
+      w,
+      a0 + margin,
+      glassW,
+      glassY0,
+      glassH,
+      colors,
+      Math.abs(p.seed + Math.round(a0)),
+    );
   }
 
   const signY = glassY0 + glassH + 0.06;

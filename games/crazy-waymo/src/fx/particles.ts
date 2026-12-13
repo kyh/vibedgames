@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { BoostPlume } from "./boost-plume.ts";
 import { FxRings } from "./fx-rings.ts";
-import { ParticleField } from "./particle-field.ts";
+import { ParticleField, PARTICLE_MASK } from "./particle-field.ts";
 import type { EmitOpts } from "./particle-field.ts";
 import { REINHARD_GLSL } from "./reinhard.ts";
 import { GRIND_COLOR } from "./tier.ts";
@@ -17,33 +17,44 @@ const FRAG_SMOKE = `
   varying float vAlpha;
   varying vec3 vColor;
   varying float vGrain;
+  varying vec2 vAxis;
   void main() {
     vec2 d = gl_PointCoord - vec2(0.5);
-    float r = dot(d, d);
-    // Shrink with life: the disc radius (squared) follows sqrt(alpha), and a
-    // crisp disc tops out at ~70% of the sprite — a hard-edged full-size
-    // sprite reads twice as big as the soft one it replaced.
+    // Water droplets and torn blades turn with their ballistic trajectory.
+    // Discard outside each silhouette before writing depth.
+    if (vGrain == ${PARTICLE_MASK.drop}.0 || vGrain == ${PARTICLE_MASK.blade}.0) {
+      vec2 p = vec2(dot(d,vAxis), dot(d,vec2(-vAxis.y,vAxis.x)));
+      bool water = vGrain == ${PARTICLE_MASK.drop}.0;
+      p.y *= water ? 1.5 - p.x * 0.85 : 2.55;
+      float metric = water ? dot(p,p) : abs(p.x)*0.42 + abs(p.y)*0.54;
+      float radius = 0.18 * smoothstep(2.0, 6.0, 1.0 / gl_FragCoord.w);
+      float edge = max(fwidth(metric), 0.002);
+      if (metric >= radius) discard;
+      float coverage = 1.0 - smoothstep(radius-edge, radius, metric);
+      vec3 light = min(uAmbient + uSunTint, vec3(1.0));
+      vec3 tint = water
+        ? mix(vec3(0.35,0.74,0.98),vec3(1.0),smoothstep(-0.08,0.12,-d.y))
+        : vColor * mix(0.68,1.3,smoothstep(-0.04,0.04,p.y));
+      gl_FragColor = vec4(tint * light,coverage);
+      return;
+    }
     float lensFade = smoothstep(3.0, 9.0, 1.0 / gl_FragCoord.w);
-    float radius = 0.1 * clamp(sqrt(vAlpha) * 1.15, 0.0, 1.0) * lensFade;
-    if (r > radius) discard;
-    float aa = fwidth(r) * 1.5;
-    float disc = 1.0 - smoothstep(radius - aa, radius, r);
-    float chip = 1.0 - smoothstep(0.29, 0.35, abs(d.x) + abs(d.y) * 0.7);
-    float shape = mix(disc, chip, vGrain);
-    // Cartoon smoke is cream, not grey: the surface tint is lifted toward
-    // paper white (debris chips keep their own colour).
-    vec3 base = mix(vColor, vec3(1.0), 0.35 * (1.0 - vGrain));
-    vec3 color = mix(base * 0.35, base, pow(vAlpha, 0.6));
-    // Two flat bands: the whole puff takes the scene light once (so night
-    // smoke still darkens), then a lit cap above a tilted terminator and a
-    // lavender-shaded belly below — a cel shadow, not a grey falloff. The
-    // ceiling keeps stacked puffs from blowing out under the post S-curve.
-    float cap = smoothstep(-0.03, 0.03, -d.y - d.x * 0.35 + 0.04);
-    color *= min(uAmbient + uSunTint, vec3(1.0));
-    color *= mix(vec3(0.78, 0.76, 0.9), vec3(1.0), cap);
-    // Rim: the outer ring a step darker — the puff's own ink line.
-    color *= mix(1.0, 0.8, smoothstep(radius * 0.66, radius * 0.82, r) * (1.0 - vGrain));
-    gl_FragColor = vec4(color, shape);
+    vec3 light = min(uAmbient + uSunTint, vec3(1.0));
+    if (vGrain > 0.5) {
+      float chip = abs(d.x) + abs(d.y)*0.7;
+      if (chip > 0.35) discard;
+      gl_FragColor = vec4(vColor*light,(1.0-smoothstep(0.29,0.35,chip))*lensFade);
+      return;
+    }
+    // Two offset billows stretched in the projected wind direction.
+    vec2 q = vec2(dot(d,vAxis), dot(d,vec2(-vAxis.y,vAxis.x)));
+    q.y += q.x*q.x*0.6;
+    vec2 a = (q-vec2(0.085,0.03))*vec2(2.8,4.1);
+    vec2 b = (q+vec2(0.15,0.05))*vec2(3.4,3.1);
+    float veil = 1.0-smoothstep(0.04,1.0,min(dot(a,a),dot(b,b)));
+    if (veil <= 0.0) discard;
+    vec3 smoke = mix(vColor,vec3(1.0),0.39-0.3*d.y);
+    gl_FragColor = vec4(smoke*light, veil * vAlpha * lensFade * 0.42);
   }
 `;
 
@@ -51,17 +62,25 @@ const FRAG_SPARKS = `
   uniform float uFxGain;
   varying float vAlpha;
   varying vec3 vColor;
+  varying vec2 vAxis;
+  varying float vGrain;
   ${REINHARD_GLSL}
   void main() {
     vec2 d = gl_PointCoord - vec2(0.5);
     float r = dot(d, d);
+    if (vGrain == ${PARTICLE_MASK.streak}.0) {
+      // Slim amber/cyan streak with a sharp leading edge and a soft tail.
+      float along = dot(d,vAxis);
+      float across = dot(d,vec2(-vAxis.y,vAxis.x));
+      r = along * along + across * across * (6.0 - 5.0 * along);
+    }
     if (r > 0.25) discard;
-    float soft = smoothstep(0.25, 0.0, r);
+    float soft = 1.0 - smoothstep(0.0, 0.25, r);
     vec3 color = mix(vColor * 0.35, vColor, pow(vAlpha, 0.6));
     // Hot core confined to the inner ~35% radius — r is SQUARED distance, so
     // a wider ramp would cover most of the sprite and every spark would
     // render as a fat white splat instead of a pinprick.
-    float core = pow(smoothstep(0.03, 0.0, r), 2.0);
+    float core = pow(1.0 - smoothstep(0.0, 0.03, r), 2.0);
     float mx = max(color.r, max(color.g, color.b));
     color = mix(color, vec3(mx), core * 0.45);
     color = reinhardClip(color * uFxGain);
@@ -95,8 +114,8 @@ export class Fx {
   });
   readonly plume = new BoostPlume(this.fxGain);
   readonly rings = new FxRings(this.fxGain);
-  readonly water = new WaterFx((x, y, z, strength, velX, velZ, kind) => {
-    this.waterSpray(x, y, z, strength, velX, velZ, kind);
+  readonly water = new WaterFx((x, y, z, strength, velX, velZ, kind, outwardX, outwardZ) => {
+    this.waterSpray(x, y, z, strength, velX, velZ, kind, outwardX, outwardZ);
   });
   private readonly tmp = new THREE.Color();
   private readonly white = new THREE.Color(1, 1, 1);
@@ -110,6 +129,7 @@ export class Fx {
     drag: 1.8,
     gravity: 12,
     life: 0,
+    mask: "drop",
     size: 0,
     speed: 0,
     spread: 0,
@@ -117,12 +137,6 @@ export class Fx {
   };
 
   addTo(scene: THREE.Scene) {
-    const smokeMat = this.smoke.points.material;
-
-    if (!Array.isArray(smokeMat)) {
-      smokeMat.depthWrite = true;
-    }
-
     scene.add(this.smoke.points);
     scene.add(this.sparks.points);
     scene.add(this.plume.mesh);
@@ -167,14 +181,14 @@ export class Fx {
     this.tmp.setRGB(profile.color.r, profile.color.g, profile.color.b);
     this.smoke.emit(x, y + 0.3, z, {
       color: this.tmp,
-      count: 2,
+      count: 1,
       drag: 2.4,
       gravity: -1.2,
-      life: 0.6,
-      size: 1.9,
+      life: 0.43,
+      size: 0.74,
       speed: 1,
       spread: 1.2,
-      up: 1.5,
+      up: 0.85,
     });
 
     if (boosting) {
@@ -218,7 +232,8 @@ export class Fx {
       gravity: 14,
       intensity: t.coreInt,
       life: 0.4,
-      size: t.core,
+      mask: "streak",
+      size: t.core * 1.4,
       speed: 4.6 + 1.3 * tier,
       spread: 1.2,
       up: 2.5 + 0.5 * tier,
@@ -233,7 +248,7 @@ export class Fx {
       gravity: 2,
       intensity: t.haloInt,
       life: 0.3,
-      size: t.halo,
+      size: t.halo * 0.55,
       speed: 1.5,
       spread: 0.9,
       up: 1.2,
@@ -250,7 +265,7 @@ export class Fx {
         gravity: 0,
         intensity: 1.45,
         life: 0.12,
-        size: 2.3 + 0.4 * tier,
+        size: 0.88 + 0.22 * tier,
         speed: 0.2,
         spread: 0.2,
         up: 0.2,
@@ -272,7 +287,8 @@ export class Fx {
       gravity: 11,
       intensity: 1.5,
       life: 0.7,
-      size: 0.16,
+      mask: "streak",
+      size: 0.22,
       speed: 0.4,
       spread: 1.5,
       up: 6.2,
@@ -301,7 +317,8 @@ export class Fx {
       gravity: 13,
       intensity: 3,
       life: 0.62,
-      size: 0.6 + 0.12 * tier,
+      mask: "streak",
+      size: 0.68 + 0.12 * tier,
       speed: 6.5,
       spread: 1.4,
       up: 3.2,
@@ -376,7 +393,7 @@ export class Fx {
       gravity: 0,
       intensity: 2.8,
       life: 0.14,
-      size: 0.8,
+      size: 0.25,
       speed: 0.4,
       spread: 0.2,
       up: 0.2,
@@ -391,7 +408,7 @@ export class Fx {
       gravity: 0,
       intensity: 2.4,
       life: 0.18,
-      size: 1.25,
+      size: 0.42,
       speed: 0.6,
       spread: 0.3,
       up: 0.3,
@@ -406,7 +423,7 @@ export class Fx {
       gravity: 0,
       intensity: 1.8,
       life: 0.22,
-      size: 1.5,
+      size: 0.52,
       speed: 0.7,
       spread: 0.4,
       up: 0.35,
@@ -429,7 +446,7 @@ export class Fx {
       gravity: 0,
       intensity: 3,
       life: 0.16,
-      size: 1.5,
+      size: 0.55,
       speed: 0.5,
       spread: 0.25,
       up: 0.3,
@@ -444,7 +461,7 @@ export class Fx {
       gravity: 0,
       intensity: 2.6,
       life: 0.24,
-      size: 1.9,
+      size: 0.68,
       speed: 0.9,
       spread: 0.5,
       up: 0.4,
@@ -459,7 +476,7 @@ export class Fx {
       gravity: 6,
       intensity: 2.4,
       life: 0.35,
-      size: 0.7,
+      size: 0.35,
       speed: 4.5,
       spread: 1.2,
       up: 1.4,
@@ -486,20 +503,24 @@ export class Fx {
     velX: number,
     velZ: number,
     kind: WaterSprayKind,
+    outwardX: number,
+    outwardZ: number,
   ) {
     const options = this.waterSprayOptions;
     const entry = kind === "entry";
     const wake = kind === "wake";
     const surfaceCount = wake ? 1 : 4;
-    const surfaceUp = wake ? 0.9 : 1.4;
+    const surfaceUp = wake ? 0.9 + strength : 1.4;
     options.count = entry ? 5 + Math.round(strength * 15) : surfaceCount;
-    options.speed = entry ? 0.8 + strength * 2 : 0.3;
+    options.speed = entry ? 0.6 + strength * 1.5 : 0.3;
     options.spread = entry ? 0.8 : 0.4;
     options.up = entry ? 1.7 + strength * 4 : surfaceUp;
-    options.size = entry ? 0.16 + strength * 0.1 : 0.13;
+    options.size = entry ? 0.16 + strength * 0.14 : 0.13 + strength * 0.07;
     options.life = entry ? 0.35 + strength * 0.28 : 0.3;
-    this.waterDirection.x = velX * 0.2;
-    this.waterDirection.z = velZ * 0.2;
+
+    const sideSpeed = (entry ? 4.5 : 2.1) * strength;
+    this.waterDirection.x = velX * 0.2 + outwardX * sideSpeed;
+    this.waterDirection.z = velZ * 0.2 + outwardZ * sideSpeed;
     this.smoke.emit(x, y, z, options);
   }
 
@@ -521,9 +542,9 @@ export class Fx {
       dir: direction,
       dirSpeed: power * (grain ? 1 : 0.55),
       drag: recipe.drag,
-      grain,
       gravity: recipe.gravity,
       life: recipe.life,
+      mask: grain ? (recipe.mask ?? "chip") : "round",
       size: recipe.size,
       speed: 0,
       spread: recipe.spread,

@@ -30,8 +30,8 @@ const BROADLEAF_CROWNS: readonly Crown[] = [
   { rx: 0.23, ry: 0.3, rz: 0.24, x: 0.25, y: 0.57, z: -0.035 },
 ];
 
-const LEAF_SHADE = new THREE.Color(0x34_5d_43);
-const LEAF_SUN = new THREE.Color(0x9c_ab_58);
+const LEAF_SHADE = new THREE.Color(0x1e_54_49);
+const LEAF_SUN = new THREE.Color(0xa6_c4_53);
 const BARK_SHADE = new THREE.Color(0x57_43_38);
 const BARK_SUN = new THREE.Color(0x99_77_51);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -50,8 +50,11 @@ const leafTexture = () => {
       const variation = seed - Math.floor(seed);
       const dx = u + (row % 2) * 0.5 - col - 0.5;
       const dy = v - row - 0.5;
-      const leaflet = 1 - THREE.MathUtils.smoothstep(dx * dx * 4.2 + dy * dy * 2.8, 0.03, 0.65);
-      const shade = x < 16 ? 255 : Math.round((0.8 + leaflet * 0.13 + variation * 0.07) * 255);
+
+      const axis = dy + dx * (variation - 0.5);
+      const edge = Math.abs(dx) * 1.8 + Math.abs(axis - Math.abs(dx) * 0.52) * 3.4;
+      const leaflet = 1 - THREE.MathUtils.smoothstep(edge, 0.52, 1);
+      const shade = x < 16 ? 255 : Math.round((0.74 + leaflet * 0.21 + variation * 0.05) * 255);
       const i = (y * size + x) * 4;
       pixels[i] = shade;
       pixels[i + 1] = shade;
@@ -91,7 +94,11 @@ const paint = (geometry: THREE.BufferGeometry, foliage: boolean, seed: number) =
     tint.lerpColors(
       foliage ? LEAF_SHADE : BARK_SHADE,
       foliage ? LEAF_SUN : BARK_SUN,
-      THREE.MathUtils.clamp((foliage ? 0.26 + 0.66 * top : 0.42 + 0.24 * top) + variation, 0, 1),
+      THREE.MathUtils.clamp(
+        (foliage ? 0.11 + 0.78 * top + 0.085 * Math.sin(seed) : 0.42 + 0.24 * top) + variation,
+        0,
+        1,
+      ),
     );
     colors[i * 3] = tint.r;
     colors[i * 3 + 1] = tint.g;

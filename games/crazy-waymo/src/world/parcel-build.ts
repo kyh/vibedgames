@@ -60,6 +60,22 @@ const SIGN = new THREE.MeshStandardMaterial({
 
 SIGN.name = "parcel-shop-lettering";
 
+const signClock = { value: 0 };
+
+SIGN.onBeforeCompile = (shader) => {
+  shader.uniforms.uSignTime = signClock;
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float uSignTime;")
+    .replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
+#ifdef USE_EMISSIVEMAP
+float sweep = fract(vEmissiveMapUv.x * 1.5 + vEmissiveMapUv.y * 3.1 - uSignTime * 0.23);
+totalEmissiveRadiance *= 1.0 + 1.2 * (1.0 - smoothstep(0.0,0.065,abs(sweep - 0.5)));
+#endif`,
+    );
+};
+
 const signMaterial = () => {
   if (SIGN.map || typeof document === "undefined") {
     return SIGN;
@@ -106,6 +122,51 @@ const NIGHT_EMISSIVE = 1.05;
 
 const FACADE_NIGHT = { value: 0 };
 
+for (const glass of [GLASS_DARK, GLASS_LIT]) {
+  glass.customProgramCacheKey = () => "parcel-sky-glass-v2";
+  glass.onBeforeCompile = (shader) => {
+    shader.uniforms.uFacadeNight = FACADE_NIGHT;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vPaneWorld;")
+      .replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\nvPaneWorld = (modelMatrix * vec4(transformed,1.0)).xyz;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float uFacadeNight;\nvarying vec3 vPaneWorld;",
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+// Fine mullions subdivide long near shopfronts. A stable room tint and
+// ceiling-to-sill gradient keep neighbouring night panes distinct.
+float bay = dot(vPaneWorld.xz,vec2(0.642,0.493));
+float width = max(fwidth(bay),0.001);
+float divider = smoothstep(0.008,0.028+width,abs(fract(bay)-0.5));
+float paneDetail = 1.0-smoothstep(0.08,0.3,width);
+float room = fract(sin(floor(bay + 0.5)*127.17)*1531.73);
+float paneMask = mix(1.0,0.17+0.83*divider,paneDetail);
+vec3 eye = normalize(vViewPosition);
+vec3 reflected = transformDirectionByInverseViewMatrix(reflect(-eye, normal), viewMatrix);
+float sky = smoothstep(-0.12, 0.27, reflected.y);
+// Broad sky streak, projected in reflection space so it rolls across
+// adjoining panes as the taxi turns. No environment capture or extra pass.
+float cloud = 1.0 - smoothstep(0.02, 0.13, abs(reflected.y - 0.22 + reflected.x * 0.19));
+float edge = 1.0 - clamp(dot(eye, normal), 0.0, 1.0);
+vec3 horizon = mix(vec3(0.042,0.07,0.105),vec3(0.19,0.53,0.83),sky);
+horizon += vec3(0.32,0.29,0.24) * cloud * sky;
+diffuseColor.rgb = mix(diffuseColor.rgb, horizon,
+  (0.52 + edge * edge * 0.34) * (1.0 - uFacadeNight));
+diffuseColor.rgb *= paneMask;
+totalEmissiveRadiance *= paneMask * mix(vec3(0.44,0.53,0.66),vec3(1.0,0.91,0.78),room)
+ * (0.86 + 0.14*sin(vPaneWorld.y*3.1));
+`,
+      );
+  };
+}
+
 const FACADE = new THREE.MeshStandardMaterial({
   color: 0xff_ff_ff,
   metalness: 0,
@@ -120,7 +181,7 @@ applyMaterialBreakup(FACADE, CITY_BREAKUP);
 {
   const prev = FACADE.onBeforeCompile.bind(FACADE);
   const prevKey = FACADE.customProgramCacheKey.bind(FACADE);
-  FACADE.customProgramCacheKey = () => `${prevKey()}|facade-sashes-v3`;
+  FACADE.customProgramCacheKey = () => `${prevKey()}|facade-sashes-v4`;
   FACADE.onBeforeCompile = (shader, renderer) => {
     prev(shader, renderer);
     shader.uniforms.uFacadeNight = FACADE_NIGHT;
@@ -271,7 +332,9 @@ if (!fBlank && fv < fF.z) {
     float mullion = step(0.045, shopU) * step(shopU, 0.955);
     diffuseColor.rgb = mix(fFrame * 0.52, fGlass * (0.55 + fv * 0.3), mullion);
     fOpen = mullion;
-    fLit = step(0.25, fSeed / 255.0);
+    float bayId = floor((fu+fHalf)/shopPitch);
+    float display = facadeHash(vec3(bayId, 0.0, fSeed));
+    fLit = step(0.25, fSeed / 255.0) * (0.36+0.57*display) * smoothstep(0.16,1.1,fv);
   } else if (fShop && fv >= fF.z - 0.42 && fv < fF.z - 0.1 && abs(fu) < fHalf - 0.2) {
     diffuseColor.rgb = diffuseColor.rgb * 0.55;
   } else if (fHouse && fHalf > 1.2) {
@@ -286,6 +349,12 @@ if (!fBlank && fv < fF.z) {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.44, 0.47), 0.85);
   }
 }
+// Soft ambient occlusion below the eaves and where the ground meets
+// the facade. Keep the emissive window mask independent of wall shade.
+float fBase = smoothstep(0.0, 1.65, fv);
+float fEave = smoothstep(0.14, 0.58, fRoofY - fv);
+diffuseColor.rgb *= mix(vec3(0.63,0.70,0.80), vec3(1.0), fBase);
+diffuseColor.rgb *= 1.0 - 0.15 * (1.0 - fEave) * step(0.16, fRoofY - fv);
 vec3 fEmit = vec3(1.0, 0.78, 0.47) * (0.95 * uFacadeNight * fLit * fOpen);`,
       )
       .replace(
@@ -297,7 +366,8 @@ totalEmissiveRadiance += fEmit;`,
 }
 
 /** Lamp factor 0 (day) .. 1 (night) — window glow tracks it. */
-export const setParcelNight = (night: number) => {
+export const setParcelNight = (night: number, elapsed = 0) => {
+  signClock.value = elapsed;
   GLASS_LIT.emissiveIntensity = NIGHT_EMISSIVE * Math.max(0, Math.min(1, night));
   FACADE_NIGHT.value = Math.max(0, Math.min(1, night));
   SIGN.emissiveIntensity = FACADE_NIGHT.value * 0.38;

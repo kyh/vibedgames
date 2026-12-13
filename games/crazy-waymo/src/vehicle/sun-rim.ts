@@ -18,7 +18,11 @@ export const rimGlsl = (strength: number) => `
 {
 	float rimNdv = abs( dot( normalize( vViewPosition ), normal ) );
 	float rimFres = pow( 1.0 - clamp( rimNdv, 0.0, 1.0 ), 4.0 );
-	float rimLit = clamp( dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) ) * ${RIM_LIT_GAIN.toFixed(2)}, 0.0, 1.0 );
+  // Cool skylight separates fleet silhouettes when the sun fades.
+  float moon = 1.0 - smoothstep(0.26,0.84,directionalLights[0].color.r);
+  float sky = smoothstep(-0.15,0.65,transformDirectionByInverseViewMatrix(normal,viewMatrix).y);
+  outgoingLight += vec3(0.075,0.125,0.22) * moon * (0.52*sky + rimFres) * ${strength === RIM_HERO ? "1.0" : "0.65"};
+  float rimLit = clamp( dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) ) * ${RIM_LIT_GAIN.toFixed(2)}, 0.0, 1.0 );
 	outgoingLight += directionalLights[ 0 ].color * ( rimFres * rimLit * rimLit * ${strength.toFixed(2)} );
 }
 #endif

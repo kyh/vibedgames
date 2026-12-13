@@ -1181,6 +1181,20 @@ const deYoung = (ctx: LandmarkCtx) => {
     );
   }
 
+  for (let i = 0; i < floors; i += 1) {
+    const t = i / (floors - 1);
+    const side = 9.32 - t * 1.4;
+    g.add(box(side, 0.21, side, MAT.slate, 20 + t * 1.4, 10.36 + i * 2.5, -1 - t * 2, t * 0.5));
+
+    for (const end of [-1, 1]) {
+      const dx = end * Math.cos(t * 0.5) * side * 0.5;
+      const dz = -end * Math.sin(t * 0.5) * side * 0.5;
+      g.add(
+        box(0.14, 1.15, 4.5, MAT.glass, 20 + t * 1.4 + dx, 9.2 + i * 2.5, -1 - t * 2 + dz, t * 0.5),
+      );
+    }
+  }
+
   g.add(box(9, 2.4, 9, MAT.glass, 21.4, 30.6, -3, 0.5));
   g.add(box(9.6, 0.7, 9.6, MAT.slate, 21.4, 32, -3, 0.5));
 
@@ -1195,6 +1209,16 @@ const conservatory = (ctx: LandmarkCtx) => {
 
   for (const sx of [-10.5, 10.5]) {
     g.add(box(9.2, 2.8, 7, MAT.white, sx, 2.6, 0));
+
+    for (const facing of [-1, 1]) {
+      for (let j = -3; j <= 3; j += 1) {
+        g.add(box(1.04, 1.95, 0.12, MAT.glass, sx + j * 1.25, 2.62, facing * 3.52));
+      }
+
+      for (let j = -2; j <= 2; j += 1) {
+        g.add(box(0.12, 1.95, 1.05, MAT.glass, sx + facing * 4.62, 2.62, j * 1.28));
+      }
+    }
 
     const vault = mesh(
       new THREE.CylinderGeometry(3.5, 3.5, 9, 12, 1, false, 0, Math.PI),
@@ -1222,6 +1246,14 @@ const conservatory = (ctx: LandmarkCtx) => {
   }
 
   g.add(cyl(5, 5.4, 5, 14, MAT.white, 0, 3.7, 0));
+
+  for (let i = 0; i < 14; i += 1) {
+    const angle = ((i + 0.5) * Math.PI) / 7;
+    g.add(
+      box(1.63, 3.24, 0.37, MAT.glass, Math.sin(angle) * 5.11, 3.82, Math.cos(angle) * 5.11, angle),
+    );
+  }
+
   g.add(dome(5.2, 6.4, MAT.glass, 0, 6.2, 0, 16));
 
   for (let i = 0; i < 5; i += 1) {
@@ -1234,6 +1266,16 @@ const conservatory = (ctx: LandmarkCtx) => {
   g.add(cyl(1.2, 1.5, 2.6, 8, MAT.white, 0, 13.6, 0));
   g.add(mesh(new THREE.ConeGeometry(1.6, 2.2, 8), MAT.white, 0, 16, 0));
   g.add(box(6, 4.4, 3, MAT.white, 0, 3.4, 7.4));
+
+  for (const side of [-1, 1]) {
+    g.add(box(1.15, 3.12, 0.16, MAT.glass, side * 0.63, 2.78, 8.94));
+    g.add(box(1.06, 2.34, 0.16, MAT.glass, side * 2.04, 3.12, 8.94));
+    g.add(box(0.14, 2.38, 1.87, MAT.glass, side * 3.03, 3.12, 7.43));
+  }
+
+  g.add(box(6.4, 0.29, 3.4, MAT.white, 0, 5.63, 7.4));
+  g.add(box(5.26, 0.54, 0.17, MAT.glass, 0, 4.96, 8.94));
+
   beaconAt(ctx, 0, 7, 0, 0xd8_f0_e0, 9);
 
   for (const sx of [-10.5, 10.5]) {

@@ -1,10 +1,10 @@
 import { mock } from "node:test";
 import { isDeepStrictEqual } from "node:util";
-import { Box3, Group } from "three";
+import { Box3, Group, Matrix4 } from "three";
 import { buildParcelGeometry, buildParcelGeometrySteps } from "../src/world/parcel-mesh.ts";
 import type { DetailLevel } from "../src/world/parcel-mesh.ts";
 import type { ParcelLot, ParcelPlan } from "../src/world/parcel-plan.ts";
-import { ParcelStreamer } from "../src/world/parcel-stream.ts";
+import { parcelPriority, ParcelStreamer } from "../src/world/parcel-stream.ts";
 import { packLots, packPlans } from "../src/world/parcel-pack.ts";
 import { isMesh } from "../src/shared/three-guards.ts";
 import { inOrder } from "../src/shared/paced.ts";
@@ -114,6 +114,23 @@ const checkLodReplacement = (check: Check) => {
 };
 
 export const checkParcelStreaming = async (check: Check) => {
+  const forward = new Matrix4();
+  check(
+    "Nearby rear parcels still build before distant front parcels",
+    parcelPriority(140, 0, 140, forward) < parcelPriority(400, 0, -400, forward),
+  );
+  check(
+    "Pending visible hillside builds before offscreen distant blocks",
+    parcelPriority(630, 0, -630, forward) < parcelPriority(350, 0, 350, forward),
+  );
+  check(
+    "Turning the camera reverses streaming priority",
+    parcelPriority(350, 0, 350, forward.makeRotationY(Math.PI)) === 350,
+  );
+  check(
+    "Without a camera, parcel priority remains distance based",
+    parcelPriority(350, 0, 350) === 350,
+  );
   const plans = block(0);
   const [first] = plans;
 

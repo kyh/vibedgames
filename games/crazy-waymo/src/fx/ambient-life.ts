@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { WORLD_H, WORLD_W } from "../shared/constants.ts";
 
-const GULL_COUNT = 48;
+const GULL_COUNT = 56;
 const KITE_COUNT = 7;
 
 const PERCH_COUNT = 900;
@@ -18,6 +18,7 @@ const GULL_PERCH_R = 150;
 const PIGEON_COLORS = [0x6d_70_78, 0x8a_8d_94, 0x55_58_5f, 0x9a_a0_a8];
 
 const FLOCKS: readonly { u: number; v: number; y: number; r: number }[] = [
+  { r: 19, u: 0.22, v: 0.4, y: 15 },
   { r: 55, u: 0.035, v: 0.32, y: 42 },
   { r: 45, u: 0.03, v: 0.58, y: 36 },
   { r: 50, u: 0.4, v: 0.075, y: 46 },
@@ -89,7 +90,9 @@ const GULL_VERT = `
     vec2 right = vec2(fwd.y, -fwd.x);
     // Wing flap: tips (|x|=1) beat, body stays level.
     vec3 p = position * aOrbit.w;
-    p.y += sin(uTime * 9.0 + aOrbit.z * 7.0) * 0.55 * abs(position.x) * aOrbit.w;
+    float flap = smoothstep(-0.25,0.35,sin(uTime * 1.6 + aOrbit.z));
+    p.y += (0.18 + flap * sin(uTime * 9.0 + aOrbit.z * 7.0) * 0.59) * abs(position.x) * aOrbit.w;
+    p.y += 0.32 * p.x * sign(aOrbit.y);
     vec3 world = c + vec3(right.x * p.x + fwd.x * p.z, p.y, right.y * p.x + fwd.y * p.z);
     vShade = 0.82 + 0.18 * abs(position.x);
     vec4 mvPosition = viewMatrix * vec4(world, 1.0);

@@ -493,7 +493,7 @@ export class RemoteCars {
     let skin = skinById(skinId);
     const url = skinModelUrl(skin);
 
-    if (!this.cache.has(url)) {
+    if (skin.fit && !this.cache.has(url)) {
       void this.requestSkin(url);
       skin = skinById(null);
     }

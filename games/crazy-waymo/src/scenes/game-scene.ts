@@ -14,6 +14,9 @@ import { ChaseCamera } from "../fx/camera-rig.ts";
 import { SkyClouds } from "../fx/clouds.ts";
 import { Harbor } from "../fx/harbor.ts";
 import { ImpactStars } from "../fx/impact-stars.ts";
+import { LakeGarden } from "../fx/lake-garden.ts";
+import { SidewalkLife } from "../fx/sidewalk-life.ts";
+import { Meadow } from "../fx/meadow.ts";
 import type { SmashCones } from "../fx/cones.ts";
 import type { Debris } from "../fx/debris.ts";
 import type { LampGlow } from "../fx/lamp-glow.ts";
@@ -25,6 +28,7 @@ import { SignalLights } from "../fx/signal-lights.ts";
 import type { SkidMarks } from "../fx/skids.ts";
 import { SpeedLines } from "../fx/speedlines.ts";
 import { VehicleFxRig } from "../fx/vehicle-fx.ts";
+
 import { SEA_Y } from "../world/water.ts";
 import { VehicleLights } from "../fx/vehicle-lights.ts";
 import { Shockwaves } from "../fx/shockwaves.ts";
@@ -394,10 +398,14 @@ export class GameScene {
   private signalLights: SignalLights | null = null;
   skids: SkidMarks | null = null;
   private debris: Debris | null = null;
+
   private readonly speedLines = this.mobileUi ? new SpeedLines() : null;
   private readonly clouds = new SkyClouds(this.mobileUi);
+  private readonly lakeGarden = new LakeGarden();
+  private readonly pedestrians = new SidewalkLife(this.mobileUi);
+  private readonly meadow = new Meadow(this.mobileUi);
   private readonly marineSky = new MarineSky();
-  trails: DriftTrails | null = null;
+  private trails: DriftTrails | null = null;
   private readonly vehicleFx = new VehicleFxRig(
     this.fx,
     () => this.trails,
@@ -622,6 +630,7 @@ export class GameScene {
     this.sun.position.copy(SUN_DIR).multiplyScalar(90);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = this.mobileUi ? 1.15 : 1.65;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 260;
     const sc = this.sun.shadow.camera;
@@ -886,6 +895,7 @@ vec3 ocGerstner(vec2 p, float t) {
     }
 
     this.scene.add(this.clouds.group);
+    this.scene.add(this.meadow.mesh, this.lakeGarden.mesh, this.pedestrians.mesh);
     this.scene.add(this.marineSky.mesh);
     this.scene.add(this.shocks.group);
     this.scene.add(this.impactStars.group);
@@ -1166,6 +1176,7 @@ vec3 ocGerstner(vec2 p, float t) {
 
     const { city } = loaded;
     this.city = city;
+    this.lakeGarden.prepare(city);
     this.spawn = loaded.spawn;
     this.rig.setGround((x, z, y) => city.cameraFloorAt(x, z, y));
     this.skinId = loaded.skinId;
@@ -1501,7 +1512,9 @@ vec3 ocGerstner(vec2 p, float t) {
   }
 
   private async loadShowroom() {
-    this.showroomLoad ??= this.cache.preload(ROBOTAXI_SKINS.map(skinModelUrl));
+    this.showroomLoad ??= this.cache.preload(
+      ROBOTAXI_SKINS.filter((skin) => skin.fit).map(skinModelUrl),
+    );
 
     await this.showroomLoad;
   }
@@ -2083,6 +2096,17 @@ vec3 ocGerstner(vec2 p, float t) {
     this.fx.update(dt);
     this.impactStars.update(dt);
     const chase = this.car?.position ?? this.rig.camera.position;
+
+    if (this.city && this.car) {
+      this.lakeGarden.update(this.city, this.camera.position, dt);
+
+      if (this.solidIndex) {
+        this.pedestrians.update(this.city, this.solidIndex, this.camera.position, dt);
+      }
+
+      this.meadow.update(this.city, this.camera.position.x, this.camera.position.z, dt);
+    }
+
     this.ambient?.update(dt, this.dayNight.lamp, this.sceneFog, chase.x, chase.z);
     this.skids?.update(dt);
     this.trails?.update(dt);
@@ -2162,7 +2186,7 @@ vec3 ocGerstner(vec2 p, float t) {
       1 - night,
     );
     this.lampGlow?.setIntensity(night);
-    setParcelNight(night);
+    setParcelNight(night, this.oceanTime.value);
     setSalesforceNight(night);
     this.lampGlow?.updateNear(this.rig.camera.position.x, this.rig.camera.position.z, dt);
     this.beacons?.setIntensity(night);
@@ -3000,13 +3024,12 @@ vec3 ocGerstner(vec2 p, float t) {
   private trailerStage: TrailerStage | null = null;
   private trailerFrame: ((dt: number) => void) | null = null;
 
-  /** Load the trailer's taxi before revealing footage; leave saved equipment alone. */
-  async prepareTrailer() {
+  /** Equip the trailer taxi without changing saved equipment. */
+  prepareTrailer() {
     if (!this.trailerMode) {
       return;
     }
 
-    await this.cache.ensure(skinModelUrl(skinById("waymo")));
     this.skinId = "waymo";
     this.car?.setSkin(this.skinId);
   }

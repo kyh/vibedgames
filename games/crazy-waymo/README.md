@@ -14,6 +14,24 @@ vg playtest --game crazy-waymo              # drive the deployed build in a real
 
 World tooling (see [AGENTS.md](./AGENTS.md) for when each is required): `pnpm bake:world` regenerates + installs `public/world/*.bin`, `pnpm bake:map` re-bakes the OSM vector network + street mask, `pnpm lint:streets` prints a street-mask sanity report.
 
+## Device benchmark
+
+On a trusted local network, run `pnpm dev --host` from this game directory and open
+`http://<development-machine>:5193/tools/device-benchmark.html` on the target device.
+Start driving, then leave the controls untouched and keep the page visible at a fixed size.
+The dev-only harness drives Golden Gate Park and downtown in daylight, then downtown at
+night. Each route gets four seconds to settle and six seconds of forward input.
+
+Copy the JSON results after the run. Compare three runs on the same device, orientation
+and browser. Check displacement for collisions and compare quality tiers and pixel ratios
+alongside the median and p95 frame intervals. The intervals measure time between accepted
+game updates. Draw calls and triangles include all render passes. Traffic can vary and
+GPU timing depends on browser support for EXT_disjoint_timer_query_webgl2. A null gpuMs means no completed timing samples were available.
+A route with fewer than 60 updates or under five world units of displacement is marked
+inconclusive. Check the capture for collisions before interpreting results.
+
+[Visual review and geometry measurements](art/park-lighting/README.md)
+
 ## Routes
 
 | URL                  | What                                                                                                                                                      |

@@ -1,9 +1,11 @@
 import * as THREE from "three";
 
+import type { Bounds } from "../assets/loader.ts";
 import { GlowLayer } from "./glow-layer.ts";
 
 /** What this pass needs off a traffic car. `TrafficCar` satisfies it. */
 export interface LitVehicle {
+  readonly lampBounds?: Bounds;
   readonly position: THREE.Vector3;
   readonly object3D: THREE.Object3D;
   readonly wrecked: boolean;
@@ -19,7 +21,7 @@ const TAIL_FWD = -1.7;
 const TAIL_UP = 0.62;
 const POOL_FWD = 5.2;
 const HEAD_SIZE = 1.4;
-const TAIL_SIZE = 0.8;
+const TAIL_SIZE = 1.02;
 const POOL_SIZE = 9;
 const POOL_LIFT = 0.09;
 
@@ -111,19 +113,24 @@ export class VehicleLights {
       const up = this.up.set(0, 1, 0).applyQuaternion(q);
       const p = car.position;
 
+      const bounds = car.lampBounds;
+      const nose = bounds ? bounds.min.z + bounds.size.z + 0.055 : HEAD_FWD;
+      const tail = bounds ? bounds.min.z - 0.055 : TAIL_FWD;
+      const lampSide = bounds ? bounds.size.x * 0.36 : LAMP_SIDE;
+
       for (const side of SIDES) {
         this.halo.push(
-          p.x + fwd.x * HEAD_FWD + right.x * LAMP_SIDE * side + up.x * HEAD_UP,
-          p.y + fwd.y * HEAD_FWD + right.y * LAMP_SIDE * side + up.y * HEAD_UP,
-          p.z + fwd.z * HEAD_FWD + right.z * LAMP_SIDE * side + up.z * HEAD_UP,
+          p.x + fwd.x * nose + right.x * lampSide * side + up.x * HEAD_UP,
+          p.y + fwd.y * nose + right.y * lampSide * side + up.y * HEAD_UP,
+          p.z + fwd.z * nose + right.z * lampSide * side + up.z * HEAD_UP,
           HEAD_COLOR,
           HEAD_SIZE,
         );
         // oxlint-disable-next-line unicorn/prefer-single-call -- GlowLayer.push takes one light per call, not an array element
         this.halo.push(
-          p.x + fwd.x * TAIL_FWD + right.x * LAMP_SIDE * side + up.x * TAIL_UP,
-          p.y + fwd.y * TAIL_FWD + right.y * LAMP_SIDE * side + up.y * TAIL_UP,
-          p.z + fwd.z * TAIL_FWD + right.z * LAMP_SIDE * side + up.z * TAIL_UP,
+          p.x + fwd.x * tail + right.x * lampSide * side + up.x * TAIL_UP,
+          p.y + fwd.y * tail + right.y * lampSide * side + up.y * TAIL_UP,
+          p.z + fwd.z * tail + right.z * lampSide * side + up.z * TAIL_UP,
           TAIL_COLOR,
           TAIL_SIZE,
         );

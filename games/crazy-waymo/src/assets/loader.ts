@@ -1,8 +1,10 @@
+import { isMesh } from "../shared/three-guards.ts";
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-import { isMesh } from "../shared/three-guards.ts";
+import { ParkGround } from "../render/park-ground.ts";
+import { finishParkMaterial, parkFamily } from "../render/park-material.ts";
 import { createSfTreeModel } from "./sf-trees.ts";
 
 export interface Bounds {
@@ -68,9 +70,11 @@ const computeMeshBounds = (obj: THREE.Object3D) => {
 const canonTag = (u: string) => u.replace(/^(?:\.\/|\/)+/u, "");
 
 export class ModelCache {
+  readonly parkGround = new ParkGround();
   private readonly loader = new GLTFLoader();
   private readonly templates = new Map<string, THREE.Object3D>();
   private readonly boundsCache = new Map<string, Bounds>();
+
   private readonly canonMats = new Map<string, THREE.Material>();
   private readonly texFingerprints = new Map<THREE.Texture, string>();
   private fpCtx: CanvasRenderingContext2D | null = null;
@@ -169,6 +173,7 @@ export class ModelCache {
     }
 
     const key = [
+      mat.customProgramCacheKey(),
       mat.color.getHex(),
       mat.roughness,
       mat.metalness,
@@ -196,12 +201,17 @@ export class ModelCache {
   }
 
   private storeTemplate(url: string, scene: THREE.Object3D) {
+    const plant = parkFamily(url);
     scene.traverse((child) => {
       if (isMesh(child)) {
         child.castShadow = true;
         child.receiveShadow = true;
 
         if (!Array.isArray(child.material)) {
+          if (plant && child.material instanceof THREE.MeshStandardMaterial) {
+            finishParkMaterial(child.material, plant, this.parkGround.shade);
+          }
+
           child.material = this.dedupMaterial(child.material);
         }
       }

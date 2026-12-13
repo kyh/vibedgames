@@ -213,6 +213,7 @@ export class Traffic {
         this.network,
         this.rng,
         this.nodeClaims,
+        cache.bounds(modelUrl("cars", model)),
       );
 
       car.update(0, city, 0, 0);

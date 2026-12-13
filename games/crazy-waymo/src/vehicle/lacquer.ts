@@ -70,6 +70,10 @@ const addNoise = (
 };
 
 const addSwirls = (field: Float32Array, size: number, rand: () => number) => {
+  if (typeof document === "undefined") {
+    return field;
+  }
+
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;

@@ -1,3 +1,4 @@
+import type { Bounds } from "../assets/loader.ts";
 import type { RigidBody } from "#rapier";
 import * as THREE from "three";
 
@@ -88,6 +89,7 @@ interface NodePhase {
 }
 
 export class TrafficCar {
+  readonly lampBounds?: Bounds;
   readonly object3D: THREE.Object3D;
   readonly kind: VehicleKind;
   readonly position = new THREE.Vector3();
@@ -129,7 +131,9 @@ export class TrafficCar {
     network: RoadNetwork,
     rng: Rng,
     nodeClaims: Map<number, { car: TrafficCar; t: number }>,
+    lampBounds?: Bounds,
   ) {
+    this.lampBounds = lampBounds;
     this.network = network;
     this.rng = rng;
     this.nodeClaims = nodeClaims;

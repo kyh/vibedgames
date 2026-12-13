@@ -3,6 +3,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
+import { GroveLod, groveProxy } from "../src/world/grove-lod.ts";
 import { ModelCache } from "../src/assets/loader.ts";
 import type { CityRestPayload } from "../src/world/city.ts";
 import type { ParcelPlan } from "../src/world/parcel-plan.ts";
@@ -30,6 +31,7 @@ import { inOrder } from "../src/shared/paced.ts";
 type Check = (name: string, condition: boolean, detail?: string) => void;
 
 interface Source {
+  readonly geometry: THREE.BufferGeometry;
   readonly trunks: readonly TreeTrunkProfile[];
   readonly node: THREE.Matrix4;
 }
@@ -124,6 +126,7 @@ const loadTreeSources = async () => {
     }
 
     sourceCache.set(path, {
+      geometry: meshes[0].geometry,
       node: meshes[0].matrixWorld.clone(),
       trunks: measureTreeTrunks(meshes, kind),
     });
@@ -185,11 +188,57 @@ export const treeRootSeatSamples = async (
   return result;
 };
 
+const checkGrove = (check: Check, geometry: THREE.BufferGeometry) => {
+  const proxy = groveProxy(geometry);
+
+  if (!proxy?.index || !geometry.index) {
+    throw new Error("Missing grove proxy");
+  }
+
+  check(
+    "Distant grove removes at least 20% of submitted triangles",
+    proxy.index.count < geometry.index.count * 0.8,
+    `${geometry.index.count / 3} to ${proxy.index.count / 3}`,
+  );
+  check(
+    "Grove LOD keeps the source vertex attributes",
+    proxy.attributes.position === geometry.attributes.position &&
+      proxy.attributes.uv === geometry.attributes.uv,
+  );
+
+  const mesh = new THREE.BatchedMesh(
+    1,
+    geometry.getAttribute("position").count * 2,
+    geometry.index.count * 2,
+    new THREE.MeshStandardMaterial(),
+  );
+
+  const near = mesh.addGeometry(geometry);
+  const far = mesh.addGeometry(proxy);
+  const id = mesh.addInstance(near);
+  const lod = new GroveLod();
+  lod.register(0, { far, id, mesh, near });
+  lod.update(0, 210, 1);
+  lod.update(0, 182, 1);
+  check(
+    "Approaching the grove retains its distant shape inside the hysteresis band",
+    mesh.getGeometryIdAt(id) === far,
+  );
+  lod.update(0, 120, 1);
+  check("Close grove restores full detail", mesh.getGeometryIdAt(id) === near);
+  mesh.dispose();
+};
+
 export const checkTreeClearanceSources = async (check: Check) => {
   const sources = await loadTreeSources();
 
   for (const [path, source] of sources) {
     const expected = path.startsWith("parks/") ? 4 : 1;
+
+    if (expected === 4) {
+      checkGrove(check, source.geometry);
+    }
+
     check(
       `tree source exposes each connected trunk: ${path}`,
       source.trunks.length === expected,
@@ -220,12 +269,16 @@ export const checkTreeClearanceSources = async (check: Check) => {
   );
 
   const rootA = treeSeat(
-    { node: mesh.matrixWorld, trunks: measureTreeTrunks([mesh], "sf") },
+    { geometry: mesh.geometry, node: mesh.matrixWorld, trunks: measureTreeTrunks([mesh], "sf") },
     rootPlacement.clone().multiply(mesh.matrixWorld),
   );
 
   const rootB = treeSeat(
-    { node: translated.matrixWorld, trunks: measureTreeTrunks([translated], "sf") },
+    {
+      geometry: translated.geometry,
+      node: translated.matrixWorld,
+      trunks: measureTreeTrunks([translated], "sf"),
+    },
     rootPlacement.clone().multiply(translated.matrixWorld),
   );
 

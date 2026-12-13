@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+export const PARTICLE_MASK = { blade: 2, chip: 1, drop: 3, round: 0, streak: 4 } as const;
+
 export interface EmitOpts {
   count: number;
   color: THREE.Color;
@@ -14,7 +16,7 @@ export interface EmitOpts {
   dirSpeed?: number;
   intensity?: number;
   channel?: boolean;
-  grain?: boolean;
+  mask?: keyof typeof PARTICLE_MASK;
 }
 
 const VERT = `
@@ -24,22 +26,36 @@ const VERT = `
   attribute vec3 aColor;
   attribute float aChannel;
   attribute float aGrain;
+  attribute vec3 aVelocity;
   uniform float uScale;
   uniform float uGrow;
   uniform vec3 uTierCol;
   varying float vAlpha;
   varying vec3 vColor;
   varying float vGrain;
+  varying vec2 vAxis;
   void main() {
+    // Point sizes below one pixel may clamp to one on mobile GPUs.
+    // Clip retired slots outright so they cannot leave pinholes in depth.
+    if (aLife <= 0.0) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 1.0;
+      return;
+    }
     vGrain = aGrain;
     vColor = aColor * mix(vec3(1.0), uTierCol, aChannel);
     vAlpha = clamp(aLife / max(aMax, 0.0001), 0.0, 1.0);
     float shrinkRamp = mix(0.6, 1.4, vAlpha);
     float growRamp = mix(1.5, 0.7, vAlpha);
-    float ramp = mix(shrinkRamp, growRamp, uGrow * (1.0 - aGrain));
+    float ramp = mix(shrinkRamp, growRamp, uGrow * (1.0 - step(0.5, aGrain)));
+    // gl_PointCoord has a downward Y axis. Keep a safe fallback for a drop
+    // at the top of its arc or a spark travelling directly at the camera.
+    vec2 projected = (mat3(modelViewMatrix) * aVelocity).xy * vec2(1.0,-1.0);
+    float speedSq = dot(projected,projected);
+    vAxis = speedSq > 0.001 ? projected * inversesqrt(speedSq) : vec2(0.0,1.0);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = (aLife <= 0.0) ? 0.0 : aSize * ramp * uScale / max(-mv.z, 0.1);
+    gl_PointSize = aSize * ramp * uScale / max(-mv.z, 0.1);
   }
 `;
 
@@ -64,6 +80,7 @@ export class ParticleField {
   private cursor = 0;
   private readonly mat: THREE.ShaderMaterial;
   private readonly posAttr: THREE.BufferAttribute;
+  private readonly velocityAttr: THREE.BufferAttribute;
   private readonly lifeAttr: THREE.BufferAttribute;
   private readonly emitAttrs: readonly THREE.BufferAttribute[];
   private readonly scaleUniform = { value: typeof window === "undefined" ? 1 : window.innerHeight };
@@ -89,6 +106,7 @@ export class ParticleField {
 
     const geo = new THREE.BufferGeometry();
     this.posAttr = new THREE.BufferAttribute(this.pos, 3);
+    this.velocityAttr = new THREE.BufferAttribute(this.vel, 3);
     this.lifeAttr = new THREE.BufferAttribute(this.life, 1);
     const colAttr = new THREE.BufferAttribute(this.col, 3);
     const sizeAttr = new THREE.BufferAttribute(this.size, 1);
@@ -97,7 +115,7 @@ export class ParticleField {
     const grainAttr = new THREE.BufferAttribute(this.grain, 1);
     this.emitAttrs = [colAttr, sizeAttr, maxAttr, chanAttr, grainAttr];
 
-    for (const a of [this.posAttr, this.lifeAttr, ...this.emitAttrs]) {
+    for (const a of [this.posAttr, this.lifeAttr, this.velocityAttr, ...this.emitAttrs]) {
       a.setUsage(THREE.DynamicDrawUsage);
     }
 
@@ -108,6 +126,7 @@ export class ParticleField {
     geo.setAttribute("aMax", maxAttr);
     geo.setAttribute("aChannel", chanAttr);
     geo.setAttribute("aGrain", grainAttr);
+    geo.setAttribute("aVelocity", this.velocityAttr);
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
 
     this.mat = new THREE.ShaderMaterial({
@@ -120,6 +139,7 @@ export class ParticleField {
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
+    this.points.visible = false;
   }
 
   setScale(px: number) {
@@ -134,6 +154,7 @@ export class ParticleField {
     const dz = dir ? dir.z * ds : 0;
     const intensity = o.intensity ?? 1;
     const first = this.cursor;
+    const mask = PARTICLE_MASK[o.mask ?? "round"];
 
     for (let k = 0; k < o.count; k += 1) {
       const i = this.cursor;
@@ -153,7 +174,7 @@ export class ParticleField {
       this.life[i] = o.life;
       this.max[i] = o.life;
       this.chan[i] = o.channel === true ? 1 : 0;
-      this.grain[i] = o.grain === true ? 1 : 0;
+      this.grain[i] = mask;
       this.grav[i] = o.gravity;
       this.drag[i] = o.drag;
     }
@@ -166,6 +187,8 @@ export class ParticleField {
       return;
     }
 
+    this.points.visible = true;
+    mark(this.velocityAttr, start, count);
     mark(this.posAttr, start, count);
     mark(this.lifeAttr, start, count);
 
@@ -175,6 +198,10 @@ export class ParticleField {
   }
 
   update(dt: number) {
+    if (!this.points.visible) {
+      return;
+    }
+
     let lo = this.n;
     let hi = -1;
 
@@ -202,9 +229,12 @@ export class ParticleField {
     }
 
     if (hi < lo) {
+      this.points.visible = false;
+
       return;
     }
 
+    mark(this.velocityAttr, lo, hi - lo + 1);
     mark(this.posAttr, lo, hi - lo + 1);
     mark(this.lifeAttr, lo, hi - lo + 1);
   }

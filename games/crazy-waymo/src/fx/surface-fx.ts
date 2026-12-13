@@ -7,6 +7,7 @@ type Tint = Readonly<{ r: number; g: number; b: number }>;
 export type PavedSurface = Extract<WheelSurface, "road" | "concrete">;
 
 export type MatterRecipe = Readonly<{
+  mask?: "chip" | "blade";
   color: Tint;
   count: number;
   size: number;
@@ -68,7 +69,8 @@ export const SURFACE_FX = {
       drag: 2.3,
       gravity: 12,
       life: 0.38,
-      size: 0.22,
+      mask: "blade",
+      size: 0.26,
       spread: 1.1,
       up: 2.1,
     },

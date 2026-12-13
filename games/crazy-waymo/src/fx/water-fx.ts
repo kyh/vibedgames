@@ -1,6 +1,5 @@
-import * as THREE from "three";
-
 import type { WaterContact } from "../vehicle/water-contact.ts";
+import * as THREE from "three";
 
 const CAPACITY = 24;
 const SEGMENTS = 20;
@@ -19,6 +18,8 @@ type Spray = (
   velX: number,
   velZ: number,
   kind: WaterSprayKind,
+  outwardX: number,
+  outwardZ: number,
 ) => void;
 
 interface Wave {
@@ -209,8 +210,8 @@ export class WaterFx {
     velZ: number,
     kind: WaterSprayKind,
   ) {
-    this.spray(x - dz * 0.85, y, z + dx * 0.85, strength, velX, velZ, kind);
-    this.spray(x + dz * 0.85, y, z - dx * 0.85, strength, velX, velZ, kind);
+    this.spray(x - dz * 0.85, y, z + dx * 0.85, strength, velX, velZ, kind, -dz, dx);
+    this.spray(x + dz * 0.85, y, z - dx * 0.85, strength, velX, velZ, kind, dz, -dx);
   }
 
   private spawn(
@@ -272,8 +273,12 @@ export class WaterFx {
         const side = wave.kind === "ripple" ? Math.sin(angle) : across;
         const edgeFade = wave.kind === "ripple" ? 1 : Math.min(1, (1 - Math.abs(across)) * 4);
 
+        const crest = 0.5 + 0.5 * Math.sin(5 * angle + wave.age * 6);
+        const shoulder = wave.kind === "ripple" ? 1 : 0.5 + Math.abs(across) * 0.7;
+        const density = shoulder * (0.72 + 0.28 * crest);
+
         for (let edge = 0; edge < 3; edge += 1) {
-          const offset = (edge - 1) * thickness;
+          const offset = (edge - 1) * thickness * (0.8 + 0.8 * crest);
           const localAlong = along * radius + (wave.kind === "ripple" ? along : -1) * offset;
           const localSide = side * radius + (wave.kind === "ripple" ? side * offset : 0);
           const vertex = live * VERTICES + row * 3 + edge;
@@ -283,7 +288,13 @@ export class WaterFx {
             wave.y,
             wave.z + wave.dz * localAlong + wave.dx * localSide,
           );
-          this.colors.setXYZW(vertex, 1, 1, 1, edge === 1 ? alpha * edgeFade : 0);
+          this.colors.setXYZW(
+            vertex,
+            0.63 + 0.37 * crest,
+            0.92 + 0.08 * crest,
+            1,
+            edge === 1 ? alpha * edgeFade * density : 0,
+          );
         }
       }
 

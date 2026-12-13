@@ -6,7 +6,7 @@ export const HAZE_BASE = 18;
 export const HAZE_SCALE = 26;
 export const HAZE_AMOUNT = 0.82;
 
-const FOG_CHROMA_RATE = 1.4;
+const FOG_CHROMA_RATE = 1.55;
 const FOG_CHROMA_MAX = 0.96;
 const FOG_MAX = 0.92;
 

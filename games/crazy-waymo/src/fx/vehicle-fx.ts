@@ -9,6 +9,7 @@ import { TIER_FX } from "./particles.ts";
 import { scorchTint } from "./skids.ts";
 import type { SkidMarks } from "./skids.ts";
 import { TIER_COLORS, tierColor } from "./tier.ts";
+import { setWheelBend } from "./wheel-bend.ts";
 import type { DriftTrails } from "./trails.ts";
 import {
   isPavedSurface,
@@ -134,6 +135,14 @@ export class VehicleFxRig {
 
     this.readContacts(car, floating, surfaceAt);
     const { grounded, left: leftSurface, paved, right: rightSurface } = this.contacts;
+    setWheelBend(
+      this.leftContact,
+      this.rightContact,
+      leftSurface === "grass",
+      rightSurface === "grass",
+      car.velX,
+      car.velZ,
+    );
 
     const tier: FxTier = drifting && !floating ? car.driftTier : 0;
 
@@ -165,10 +174,11 @@ export class VehicleFxRig {
       this.lastSkid = null;
     }
 
-    this.emitTrails(car, drifting, paved);
+    const showCharge = paved || (grounded && tier > 0);
+    this.emitTrails(car, drifting, showCharge);
 
-    if (drifting && paved) {
-      this.emitSparks(dt, car);
+    if (drifting && showCharge) {
+      this.emitSparks(dt, car, paved);
     } else {
       this.sparkCarry = 0;
       this.jetCarry = 0;
@@ -237,7 +247,7 @@ export class VehicleFxRig {
     }
   }
 
-  private emitTrails(car: Car, drifting: boolean, pavedContact: boolean) {
+  private emitTrails(car: Car, drifting: boolean, hasContact: boolean) {
     const trails = this.getTrails();
 
     if (!trails) {
@@ -246,25 +256,26 @@ export class VehicleFxRig {
 
     const cornering = Math.abs(car.slip) > 0.12 && car.speed > 20;
 
-    if (!pavedContact || (!drifting && !car.isBoosting && !cornering)) {
+    if (!hasContact || (!drifting && !car.isBoosting && !cornering)) {
       trails.break();
 
       return;
     }
 
     const kind = trailKind(car);
-    const strength = Math.min(1, car.speed / CAR.maxSpeed);
+    const strength = Math.max(car.driftTier * 0.34, Math.min(1, car.speed / CAR.maxSpeed));
     trails.emit(0, this.ax + this.px * 0.7, this.az + this.pz * 0.7, car.heading, kind, strength);
     trails.emit(1, this.ax - this.px * 0.7, this.az - this.pz * 0.7, car.heading, kind, strength);
   }
 
-  private emitSparks(dt: number, car: Car) {
+  private emitSparks(dt: number, car: Car, paved: boolean) {
     const tier = car.driftTier;
     const t = TIER_FX[tier];
     this.fx.setTierChannel(tierColor(tier));
-    const y = this.ay + 0.25;
 
-    this.sparkCarry += dt * t.rate;
+    const y = this.ay + (paved ? 0.25 : 0.56);
+
+    this.sparkCarry += dt * (paved ? t.rate : 18);
     let n = Math.floor(this.sparkCarry);
     this.sparkCarry -= n;
     n = Math.min(n, 10);
@@ -312,7 +323,7 @@ export class VehicleFxRig {
       );
     }
 
-    if (t.jet > 0) {
+    if (paved && t.jet > 0) {
       this.jetCarry += dt * t.jet;
       const nj = Math.min(Math.floor(this.jetCarry), 6);
       this.jetCarry -= Math.floor(this.jetCarry);
@@ -332,7 +343,7 @@ export class VehicleFxRig {
       this.jetCarry = 0;
     }
 
-    if (t.pulse > 0) {
+    if (paved && t.pulse > 0) {
       this.pulseClock += dt;
       const interval = 1 / t.pulse;
 

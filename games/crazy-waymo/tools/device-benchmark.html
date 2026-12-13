@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Crazy Waymo device benchmark</title>
+    <style>
+      body {
+        margin: 0;
+        background: #141923;
+        color: white;
+        font: 15px system-ui;
+      }
+      iframe {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      #status {
+        position: fixed;
+        top: 0;
+        padding: 6px;
+        background: #111b;
+        pointer-events: none;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe src="/?offline=1" title="Crazy Waymo"></iframe>
+    <div id="status">Start a run, then leave controls untouched for 30 seconds.</div>
+    <pre></pre>
+    <script type="module" src="./device-benchmark.ts"></script>
+  </body>
+</html>

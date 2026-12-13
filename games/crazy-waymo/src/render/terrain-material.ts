@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { WORLD_H, WORLD_HALF_X, WORLD_HALF_Z, WORLD_W } from "../shared/constants.ts";
 import type { GroundBlend, GroundBlendAt } from "../world/ground.ts";
 import { lowDetailSurfaces } from "../world/roads.ts";
+import { GGP_LAKE, STOW_WATER_Y } from "../world/lake.ts";
+import { PARK_TRAIL } from "./park-trail.ts";
 
 export const TERRAIN_BLEND_SIZE = 512;
 export const TERRAIN_BLEND_BYTES = TERRAIN_BLEND_SIZE * TERRAIN_BLEND_SIZE * 4;
@@ -45,7 +47,9 @@ export const createTerrainBlendTexture = (blendAt: GroundBlendAt) => {
 };
 
 const TERRAIN_COMMON = `
+${PARK_TRAIL}
 uniform sampler2D uTerrainBlend;
+uniform sampler2D uParkShade;
 varying vec3 vTerrainPos;
 varying vec3 vTerrainNormal;
 float tmHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -73,6 +77,7 @@ vec2 tmWp = vTerrainPos.xz;
 vec2 tmUv = (tmWp + vec2(${WORLD_HALF_X.toFixed(1)}, ${WORLD_HALF_Z.toFixed(1)}))
   / vec2(${WORLD_W.toFixed(1)}, ${WORLD_H.toFixed(1)});
 vec4 tmWeight = texture2D(uTerrainBlend, tmUv);
+float tmShade = texture2D(uParkShade, tmUv).r;
 float tmBareSand = smoothstep(${BARE_SAND.sandStart}, ${BARE_SAND.sandFull}, tmWeight.g)
   * (1.0 - smoothstep(${BARE_SAND.turfStart}, ${BARE_SAND.turfFull}, tmWeight.r));
 float tmPaved = max(0.0, 1.0 - dot(tmWeight, vec4(1.0)));
@@ -113,17 +118,56 @@ float tmVariation = dot(tmWeight, vec4(tmTurfValue, tmSandValue, tmStoneValue, t
 float tmSandLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
 diffuseColor.rgb = mix(diffuseColor.rgb, tmSandLum * vec3(1.13, 1.0, 0.72), tmBareSand * 0.7);
 diffuseColor.rgb *= 1.0 + tmVariation + (tmBroad - 0.5) * 0.13;
-// Toon pass (2026-10): turf goes storybook lawn. The baked turf chroma swings
-// from olive to straw; pulling it toward one fresh kart-track green at its own
-// luminance keeps the clump/soil value variation and drops the dry tint.
-// Linear-light green, unit luma.
+// Alternate shaded clover and pale sunlit grasses across the same field
+// as the clumps. Keep sand, exposed stone and the path weights intact.
+float tmSun = smoothstep(0.19, 0.82, tmBroad + 0.32 * tmClumps);
+vec3 tmGrass = mix(vec3(0.34,1.23,0.42), vec3(0.84,1.14,0.24), tmSun);
 float tmTurfLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 1.2, 0.3) * tmTurfLum,
-  tmWeight.r * (1.0 - tmBareSand) * 0.5);
+diffuseColor.rgb = mix(diffuseColor.rgb, tmGrass * tmTurfLum,
+  tmWeight.r * (1.0 - tmBareSand) * 0.72);
 // Soil only changes turf's character. Golden grass stays golden, without sand bands.
 diffuseColor.rgb *= mix(vec3(1.0), vec3(1.08, 0.88, 0.7), tmSoil * tmWeight.r * 0.6);
 diffuseColor.rgb *= 1.0 - smoothstep(0.03, 0.5,
   1.0 - clamp(vTerrainNormal.y, 0.0, 1.0)) * 0.08;
+diffuseColor.rgb = parkTrail(diffuseColor.rgb, tmWp, tmClumps + 0.5, tmShade,
+  smoothstep(0.12,0.68,tmWeight.r));
+diffuseColor.rgb *= 1.0 - 0.52 * tmShade;
+// Downtown pedestrian square between two aligned street ends. The compass
+// is inlaid in the ground, keeping drive height and collision unchanged.
+vec2 plaza = tmWp - vec2(781.5,-772.0);
+if (dot(plaza,plaza)<400.0 && tmPaved>0.01) {
+  vec2 uv = vec2(plaza.x+plaza.y,plaza.x-plaza.y)*0.70710678;
+  float radius = length(uv);
+  float aa = max(0.018,tmPx*0.48);
+  vec2 slab = tmCells(uv, vec2(1.35,0.71),tmPx,0.033);
+  vec3 paver = vec3(0.51,0.418,0.32)*(1.0 + slab.x*0.22-slab.y*0.32);
+  float rim = min(abs(radius-7.5),abs(radius-6.44));
+  float trim = 1.0-smoothstep(0.12,0.16+aa,rim);
+  vec2 axis = abs(uv);
+  vec2 diagonal = abs(plaza);
+  float longPoint = max(axis.x,axis.y)+min(axis.x,axis.y)*4.1;
+  float shortPoint = max(diagonal.x,diagonal.y)+min(diagonal.x,diagonal.y)*3.5;
+  float point = 1.0-smoothstep(5.4,5.4+aa*3.5,min(longPoint,shortPoint*1.34));
+  vec3 brass = vec3(0.77,0.48,0.15);
+  vec3 slate = vec3(0.085,0.16,0.21)*(1.0-slab.y*0.18);
+  vec3 disk = mix(slate, mix(brass,vec3(0.79,0.7,0.48),step(0.0,uv.x*uv.y)),point);
+  paver = mix(paver,disk,1.0-smoothstep(7.26-aa,7.26+aa,radius));
+  paver = mix(paver,brass,trim);
+  diffuseColor.rgb = mix(diffuseColor.rgb,paver,(1.0-smoothstep(13.0,19.0,radius))*tmPaved);
+}
+// The coarse bank triangles intersect the level pond along straight chords.
+// Continue shallow colour across that seam and feather it into wet pebbles.
+vec2 bank = (tmWp - vec2(${((GGP_LAKE.u - 0.5) * WORLD_W).toFixed(3)},${((GGP_LAKE.v - 0.5) * WORLD_H).toFixed(3)})) / vec2(${GGP_LAKE.ru},${GGP_LAKE.rv});
+if (dot(bank,bank)<1.44) {
+  float h = vTerrainPos.y - ${STOW_WATER_Y} + tmClumps*0.12 + tmGrain*0.04;
+  float wavelet = 1.0 - smoothstep(0.01,0.048,abs(h-0.075));
+  // The gravel apron covers the waterline. Keep exposed land on the
+  // outside of the apron stone-coloured, even at the shallow launch gaps.
+  vec3 shallows = mix(vec3(0.12,0.115,0.085),vec3(0.29,0.255,0.17),smoothstep(0.42,0.94,length(bank)));
+  vec3 bankColor = mix(shallows,vec3(0.25,0.195,0.11)*(1.0+tmClumps*0.6),smoothstep(0.025,0.19,h));
+  bankColor += vec3(0.09,0.075,0.055)*wavelet;
+  diffuseColor.rgb=mix(bankColor,diffuseColor.rgb,max(smoothstep(0.14,0.57,h),smoothstep(0.99,1.2,length(bank))));
+}
 // Sand touching sea level is smoother; inland golden slopes cannot enter this term.
 float tmWet = tmBareSand * (1.0 - smoothstep(0.1, 1.65, vTerrainPos.y));
 float tmRelief = tmWeight.r * tmClumps * 0.045 + tmBareSand * tmRipple * 0.006
@@ -142,7 +186,7 @@ const TERRAIN_NORMAL = `
 `;
 
 /** One shared ground material for live and baked tiles. It owns its sole texture. */
-export const createTerrainMaterial = (blendAt: GroundBlendAt) => {
+export const createTerrainMaterial = (blendAt: GroundBlendAt, shade: THREE.DataTexture) => {
   const texture = createTerrainBlendTexture(blendAt);
   const lowDetail = lowDetailSurfaces();
 
@@ -153,11 +197,12 @@ export const createTerrainMaterial = (blendAt: GroundBlendAt) => {
   });
 
   material.name = "semantic-terrain";
-  material.customProgramCacheKey = () => `semantic-terrain-v2-${lowDetail ? "phone" : "full"}`;
+  material.customProgramCacheKey = () => `semantic-terrain-v3-${lowDetail ? "phone" : "full"}`;
   material.addEventListener("dispose", () => {
     texture.dispose();
   });
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uParkShade = { value: shade };
     shader.uniforms.uTerrainBlend = { value: texture };
     shader.vertexShader = shader.vertexShader
       .replace(

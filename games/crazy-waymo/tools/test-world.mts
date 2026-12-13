@@ -9,6 +9,9 @@ import { checkWaterReservations } from "./test-water-reservations.mts";
 import { checkFlotation } from "./test-flotation.mts";
 import { checkLake } from "./test-lake.mts";
 import { checkMarineFog } from "./test-marine-fog.mts";
+import { checkCoachwork } from "./test-coachwork.mts";
+import { checkMeadow } from "./test-meadow.mts";
+import { checkRidge } from "./test-ridge.mts";
 import { checkTerrainMaterials } from "./test-terrain-material.mts";
 import { auditWaterBarriers } from "./water-barrier-audit.mts";
 import {
@@ -126,6 +129,12 @@ const t0 = performance.now();
 const plan = generateCity();
 
 checkTerrainMaterials(check, plan);
+
+checkCoachwork(check);
+
+checkMeadow(check);
+
+checkRidge(check);
 
 const network = new RoadNetwork();
 

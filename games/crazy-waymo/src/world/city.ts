@@ -1,3 +1,11 @@
+import {
+  float32ArrayOf,
+  indexArrayOf,
+  isMesh,
+  mergeGeometriesOrNull,
+} from "../shared/three-guards.ts";
+import { delay, nextFrame } from "../shared/wait.ts";
+import { inOrder, paced, range } from "../shared/paced.ts";
 import * as THREE from "three";
 
 import { geoLayoutKey, meshSourceOf } from "../assets/loader.ts";
@@ -79,25 +87,20 @@ import { stowWaterHeightAt } from "./lake.ts";
 import { buildParcelFabric, parcelDetailLevel, parkOnLots } from "./parcel-build.ts";
 import { visibleParcelPlans } from "./parcel-visibility.ts";
 import { ParcelStreamer, streamRadiusFor } from "./parcel-stream.ts";
+
 import { frontSegment, emptyParcelPlan, planParcels } from "./parcel-plan.ts";
 import type { ParcelLot, ParcelPlan, ParcelPlanResult } from "./parcel-plan.ts";
 import { packLots, packPlans, unpackPlans } from "./parcel-pack.ts";
 import type { ParcelSource } from "./parcel-source.ts";
 import { buildParcelClearance } from "./parcel-clearance.ts";
 import type { ParcelClearance } from "./parcel-clearance.ts";
-import { buildTreeClearance } from "./tree-clearance.ts";
+import { buildTreeClearance, getTreeTrunks } from "./tree-clearance.ts";
 import { districtAt, makeTerrain } from "./sf-map.ts";
+import { GroveLod, groveProxy } from "./grove-lod.ts";
+import { RidgeCull } from "./ridge-cull.ts";
 import type { Terrain } from "./terrain.ts";
 import type { Solid, SurfaceDeck } from "../shared/types.ts";
 import { DriveSurface } from "./surface.ts";
-import {
-  float32ArrayOf,
-  indexArrayOf,
-  isMesh,
-  mergeGeometriesOrNull,
-} from "../shared/three-guards.ts";
-import { delay, nextFrame } from "../shared/wait.ts";
-import { inOrder, paced, range } from "../shared/paced.ts";
 
 export type { Garage } from "./garages.ts";
 
@@ -411,6 +414,26 @@ interface BatchBucket {
   indices: number;
 }
 
+const allocateBatch = (bucket: BatchBucket, multiDraw: boolean) => {
+  const grove = multiDraw
+    ? bucket.items.find((item) => (item.src?.url ?? "").endsWith("park-base-decorated-trees.glb"))
+        ?.geo
+    : undefined;
+
+  const proxy = grove ? groveProxy(grove) : null;
+
+  const batched = new THREE.BatchedMesh(
+    bucket.items.length,
+    bucket.verts + (proxy?.getAttribute("position").count ?? 0),
+    bucket.indices + (proxy?.index?.count ?? 0),
+    bucket.material,
+  );
+
+  const far = proxy ? batched.addGeometry(proxy) : -1;
+
+  return { batched, far, grove: proxy ? grove : undefined };
+};
+
 export interface SolidSink {
   readonly add: (tile: number, solids: readonly Solid[]) => void;
   readonly remove: (tile: number) => void;
@@ -431,6 +454,7 @@ export const tileHoldRadius = () => drawDistance() + 60;
 const NEAR_ALWAYS = 170;
 export const DETAIL_DISTANCE = 440;
 export const BIG_SILHOUETTE_H = 13;
+
 const STREAM_CELL = 80;
 const STREAM_PAD = STREAM_CELL * 0.71 + ROAD_TILE * 2;
 export const MID_SILHOUETTE_H = 5;
@@ -477,6 +501,10 @@ const gpuOnlyGeometry = () => isCoarsePointer() && !editorMode();
 const noFacade = () => false;
 
 interface StreamPass {
+  readonly farLimit: number;
+  readonly midLimit: number;
+  readonly groundReach: number;
+  readonly eye: THREE.Vector3;
   readonly camX: number;
   readonly camZ: number;
   readonly detail: number;
@@ -486,6 +514,7 @@ interface StreamPass {
   readonly flagTall: Uint8Array;
   readonly nx: number;
   readonly pad: number;
+  readonly shadows: boolean;
   readonly scale: number;
   readonly showAll: boolean;
   readonly tallDetail: number;
@@ -518,7 +547,7 @@ const flipImposters = (
 const SCRATCH_SCALE = new THREE.Vector3();
 const STREAM_MAT = new THREE.Matrix4();
 const STREAM_FRUSTUM = new THREE.Frustum();
-const STREAM_SPHERE = new THREE.Sphere();
+const STREAM_BOX = new THREE.Box3();
 
 const BUILDINGS_PREFIX = modelUrl("buildings", "").slice(0, -".glb".length);
 
@@ -1139,6 +1168,10 @@ export class CityModel {
   }
   private readonly batches: { mesh: PropBatch; chunkIds: Uint16Array }[] = [];
   private batchChunkGrid = { nx: 1, nz: 1 };
+
+  private readonly groves = new GroveLod();
+  private ridges?: RidgeCull;
+  private readonly propBounds: THREE.Box3[] = [];
   private chunkVisible: Uint8Array | null = null;
   private readonly chunkInstancesNear = new Map<number, [number, number][]>();
   private readonly chunkInstancesTall = new Map<number, [number, number][]>();
@@ -2170,6 +2203,7 @@ export class CityModel {
 
     const groundMat = createTerrainMaterial(
       makeGroundBlendAt(this.landClassAt, this.paintedFloorAt),
+      this.cache.parkGround.shade,
     );
 
     let ground: THREE.Group;
@@ -2197,6 +2231,7 @@ export class CityModel {
     }
 
     ground.name = "terrain-ground";
+    this.ridges = new RidgeCull(ground);
     this.group.add(ground);
 
     for (const tile of ground.children) {
@@ -2496,6 +2531,24 @@ export class CityModel {
     ];
   }
 
+  private recordPlanting(item: BatchItem, pos: THREE.Vector3) {
+    const source = item.src?.url ?? "";
+
+    if (source.includes("/parks/park-base")) {
+      const park = this.cache.parkGround;
+      park.recordLawn(this.gridX(pos.x), this.gridZ(pos.z), item.matrix);
+
+      if (source.endsWith("decorated-trees.glb")) {
+        for (const trunk of getTreeTrunks(this.cache, source)) {
+          const foot = new THREE.Vector3(trunk.rootX, 0, trunk.rootZ).applyMatrix4(item.matrix);
+          park.stamp(foot.x, foot.z);
+        }
+      }
+    } else if (source.includes("/props/kk-tree-") || source.includes("/props/tree-")) {
+      this.cache.parkGround.stamp(pos.x, pos.z);
+    }
+  }
+
   private async buildBucketBatch(bucket: BatchBucket, ctx: BatchBuildCtx) {
     const { gpuOnly, mode, multiDraw, nx, nz, pos, untagged } = ctx;
     const translucent = bucket.material.transparent && bucket.material.opacity < 1;
@@ -2505,13 +2558,7 @@ export class CityModel {
     }
 
     applyMaterialBreakup(bucket.material, CITY_BREAKUP);
-
-    const batched = new THREE.BatchedMesh(
-      bucket.items.length,
-      bucket.verts,
-      bucket.indices,
-      bucket.material,
-    );
+    const { batched, far, grove } = allocateBatch(bucket, multiDraw);
 
     batched.castShadow = !translucent && !propShadowsDisabled(bucket.material, multiDraw);
     batched.receiveShadow = true;
@@ -2560,9 +2607,14 @@ export class CityModel {
         }
 
         pos.setFromMatrixPosition(item.matrix);
+        this.recordPlanting(item, pos);
         const ccx = Math.min(nx - 1, Math.max(0, Math.floor((pos.x + WORLD_HALF_X) / STREAM_CELL)));
         const ccz = Math.min(nz - 1, Math.max(0, Math.floor((pos.z + WORLD_HALF_Z) / STREAM_CELL)));
         chunkIds[iid] = ccz * nx + ccx;
+
+        if (item.geo === grove) {
+          this.groves.register(ccz * nx + ccx, { far, id: iid, mesh: batched, near: gid });
+        }
       }
     }
 
@@ -2574,7 +2626,7 @@ export class CityModel {
       batched.castShadow = false;
     }
 
-    if (!batched.castShadow && !bucket.material.transparent) {
+    if (!batched.castShadow && !bucket.material.transparent && !grove) {
       batched.perObjectFrustumCulled = false;
     }
 
@@ -2647,6 +2699,12 @@ export class CityModel {
       const key = chunkIds[iid] ?? 0;
       const item = bucket.items[iid];
       const { extent, worldH } = itemExtents(item);
+
+      if (item?.geo.boundingBox) {
+        this.propBounds[key] ??= new THREE.Box3();
+        const box = this.propBounds[key];
+        box.union(STREAM_BOX.copy(item.geo.boundingBox).applyMatrix4(item.matrix));
+      }
 
       const hold =
         item && extent >= LANDMARK_MEMBER_MIN
@@ -2817,6 +2875,9 @@ export class CityModel {
       volumes,
     };
 
+    this.groves.clear();
+    this.propBounds.length = 0;
+    this.cache.parkGround.reset();
     this.restItems.length = 0;
     let batchN = 0;
 
@@ -2826,6 +2887,12 @@ export class CityModel {
       batchN += 1;
       await this.buildBucketBatch(bucket, ctx);
     }
+
+    for (const bounds of this.propBounds) {
+      bounds?.expandByScalar(2);
+    }
+
+    this.cache.parkGround.shade.needsUpdate = true;
 
     if (imposters.length > 0) {
       await this.buildImposterBatch(imposters, multiDraw);
@@ -2868,11 +2935,14 @@ export class CityModel {
   updateStreaming(camera: THREE.Camera, showAll = false) {
     const camX = camera.position.x;
     const camZ = camera.position.z;
+
+    camera.updateWorldMatrix(true, false);
     this.tileStreamer?.update(camX, camZ, showAll ? Infinity : tileHoldRadius());
     this.parcelStreamer?.update(
       camX,
       camZ,
       showAll ? Infinity : streamRadiusFor(liveQuality().detailScale),
+      camera.matrixWorld,
     );
 
     for (const c of this.chunks) {
@@ -2898,13 +2968,18 @@ export class CityModel {
       camX,
       camZ,
       detail: DETAIL_DISTANCE * scale,
+      eye: camera.position,
+      farLimit: imposterDistance(),
       flagFar: this.chunkVisible,
       flagLandmark: this.chunkVisibleLandmark,
       flagNear: this.chunkVisibleNear,
       flagTall: this.chunkVisibleTall,
+      groundReach: 2 * drawDistance(),
+      midLimit: midImposterDistance(),
       nx,
       pad: STREAM_PAD,
       scale,
+      shadows: liveQuality().shadowCast,
       showAll,
       tallDetail: TALL_DETAIL_DISTANCE * scale,
       total,
@@ -2915,21 +2990,42 @@ export class CityModel {
     }
   }
 
+  private visibleAcrossTerrain(pass: StreamPass, bounds: THREE.Box3, dist: number) {
+    if (!STREAM_FRUSTUM.intersectsBox(bounds)) {
+      return false;
+    }
+
+    if (!this.ridges || dist <= 220 || dist + pass.pad >= pass.groundReach) {
+      return true;
+    }
+
+    return !(
+      this.ridges.blocks(pass.eye, bounds, 0.25) || this.ridges.blocks(pass.eye, bounds, 0.5)
+    );
+  }
+
   private updateStreamCell(key: number, pass: StreamPass) {
     const { camX, camZ, detail, flagFar, flagNear, flagTall, nx, pad, showAll, tallDetail } = pass;
     const cx = ((key % nx) + 0.5) * STREAM_CELL - WORLD_HALF_X;
     const cz = (Math.floor(key / nx) + 0.5) * STREAM_CELL - WORLD_HALF_Z;
-    const dist = Math.hypot(camX - cx, camZ - cz);
-    let inFrustum = false;
+    const bounds = this.propBounds[key];
 
-    if (dist - pad < imposterDistance()) {
-      STREAM_SPHERE.center.set(cx, 14, cz);
-      STREAM_SPHERE.radius = pad + 30;
-      inFrustum = STREAM_FRUSTUM.intersectsSphere(STREAM_SPHERE);
+    if (!bounds) {
+      return;
     }
 
-    const near = dist < NEAR_ALWAYS;
-    const visFar: 0 | 1 = showAll || near || (inFrustum && dist - pad < imposterDistance()) ? 1 : 0;
+    const dist = Math.hypot(camX - cx, camZ - cz);
+
+    const near = pass.shadows && dist < NEAR_ALWAYS;
+
+    const inFrustum =
+      !showAll &&
+      !near &&
+      dist - pad < pass.farLimit &&
+      this.visibleAcrossTerrain(pass, bounds, dist);
+
+    const visFar: 0 | 1 = showAll || near || inFrustum ? 1 : 0;
+
     const visNear: 0 | 1 = showAll || near || (inFrustum && dist < detail) ? 1 : 0;
 
     if (flagFar[key] !== visFar) {
@@ -2940,6 +3036,11 @@ export class CityModel {
     this.updateLandmarkCell(key, pass, near, inFrustum, dist);
     const visTall: 0 | 1 = showAll || near || (inFrustum && dist < tallDetail) ? 1 : 0;
     this.flipChunk(flagTall, key, visTall, this.chunkInstancesTall);
+
+    if (visTall) {
+      this.groves.update(key, showAll ? 0 : dist, pass.scale);
+    }
+
     this.updateImposterCell(key, pass, visFar, visNear, dist);
   }
 
@@ -2977,7 +3078,7 @@ export class CityModel {
     this.imposterMidVisible ??= new Uint8Array(pass.total).fill(0);
     const visImp: 0 | 1 = visFar === 1 && visNear === 0 ? 1 : 0;
     flipImposters(this.imposterVisible, key, visImp, this.imposterInstances, mesh);
-    const visMid: 0 | 1 = visImp === 1 && dist - pass.pad < midImposterDistance() ? 1 : 0;
+    const visMid: 0 | 1 = visImp === 1 && dist - pass.pad < pass.midLimit ? 1 : 0;
     flipImposters(this.imposterMidVisible, key, visMid, this.imposterMidInstances, mesh);
   }
 
@@ -3012,6 +3113,10 @@ export class CityModel {
     }
 
     return this.plan.cells[gx]?.[gz] === "road";
+  }
+
+  parkLawnAt(gx: number, gz: number) {
+    return this.cache.parkGround.lawnAt(gx, gz);
   }
 
   surfaceKindAt(x: number, z: number, y?: number) {

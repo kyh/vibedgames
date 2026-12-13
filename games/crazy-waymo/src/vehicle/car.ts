@@ -4,7 +4,7 @@ import type { ModelCache } from "../assets/loader.ts";
 import { modelUrl, PLAYER_CAR } from "../assets/manifest.ts";
 import { ContactShadow, SHADOW_LIFT } from "./contact-shadow.ts";
 import { addInkHulls } from "./ink-hull.ts";
-import { applyLacquer } from "./lacquer.ts";
+import { coachwork, setBrakeLamps } from "./coachwork.ts";
 import type { RaycastVehicle } from "./raycast-vehicle.ts";
 import { applySunRim, applyTrafficSunRim, RIM_HERO } from "./sun-rim.ts";
 import { radialGlowTexture } from "../fx/lamp-glow.ts";
@@ -37,60 +37,11 @@ const RESCUE_INSET = 8;
 const clampInsideMap = (v: number, half: number) =>
   Math.min(half - RESCUE_INSET, Math.max(-(half - RESCUE_INSET), v));
 
-const LIDAR_WHITE = new THREE.MeshStandardMaterial({ color: 0xee_f0_f2, roughness: 0.7 });
-
-const LIDAR_DARK = new THREE.MeshStandardMaterial({
-  color: 0x24_27_2e,
-  metalness: 0.2,
-  roughness: 0.5,
-});
-
-const LIDAR_BLUE = new THREE.MeshStandardMaterial({
-  color: 0x2f_7d_e0,
-  emissive: 0x1a_5f_bf,
-  emissiveIntensity: 0.4,
-  roughness: 0.2,
-});
-
-applySunRim(LIDAR_WHITE, RIM_HERO);
-
-applySunRim(LIDAR_DARK, RIM_HERO);
-
-applySunRim(LIDAR_BLUE, RIM_HERO);
-
-const BODY_ROUGHNESS = 0.32;
-const BODY_CLEARCOAT_ROUGHNESS = 0.09;
-
-const lacquerMaterial = (src: THREE.MeshStandardMaterial, tint: THREE.Color | null) => {
-  const m = new THREE.MeshPhysicalMaterial({
-    alphaTest: src.alphaTest,
-    clearcoat: 1,
-    clearcoatRoughness: BODY_CLEARCOAT_ROUGHNESS,
-    color: src.color.clone(),
-    map: src.map,
-    metalness: 0,
-    opacity: src.opacity,
-    roughness: BODY_ROUGHNESS,
-    side: src.side,
-    transparent: src.transparent,
-    vertexColors: src.vertexColors,
-  });
-
-  if (tint) {
-    m.color.multiply(tint).lerp(tint, 0.55);
-  }
-
-  applyLacquer(m, RIM_HERO);
-
-  return m;
-};
-
 export interface RobotaxiSkin {
   id: string;
   label: string;
   model: string;
-  tint?: number;
-  lidar: boolean;
+
   mustache?: boolean;
   /** Generated (non-Kenney) models: normalize to this z-length, ground at
    *  y 0, recenter — plus an extra yaw if the mesh doesn't face +Z. */
@@ -116,7 +67,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     heckles: ["Not you again, Waymo!", "The cone community sees you!", "Phoenix misses you!"],
     id: "waymo",
     label: "WAYMO",
-    lidar: true,
     model: PLAYER_CAR,
     pickupLines: [
       "please keep hands off the wheel",
@@ -139,7 +89,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     heckles: ["Aren't you BANNED?!", "Does the DMV know you're out?", "Cruise?! You're alive?!"],
     id: "cruise",
     label: "CRUISE",
-    lidar: false,
     model: "robotaxi-cruise",
     pickupLines: [
       "we're back! probably",
@@ -166,7 +115,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     ],
     id: "zoox",
     label: "ZOOX",
-    lidar: false,
     model: "robotaxi-zoox",
     pickupLines: [
       "no steering wheel, no problem",
@@ -192,7 +140,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     ],
     id: "lyft",
     label: "LYFT",
-    lidar: false,
     model: "lyft-sedan",
     mustache: true,
     pickupLines: [
@@ -215,7 +162,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     heckles: ["Surge THIS!", "You drive like a 4.2!", "My Uber driver would NEVER"],
     id: "uber",
     label: "UBER",
-    lidar: false,
     model: "uber-sedan",
     pickupLines: [
       "your driver has arrived",
@@ -238,7 +184,6 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     heckles: ["Where are your MIRRORS?!", "CAMERAS?! That's it?!", "Elon, come get your car"],
     id: "cybercab",
     label: "CYBERCAB",
-    lidar: false,
     model: "robotaxi-cybercab",
     pickupLines: [
       "two seats, zero pedals",
@@ -274,13 +219,15 @@ const STACHE_PINK = new THREE.MeshStandardMaterial({ color: 0xff_2d_b8, roughnes
 
 applySunRim(STACHE_PINK, RIM_HERO);
 
+const stacheGeometry = new THREE.SphereGeometry(0.5, 12, 8);
+
 export const buildCarstache = () => {
   const g = new THREE.Group();
 
   const lobe = (x: number, y: number, sx: number, sy: number, roll: number) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), STACHE_PINK);
+    const m = new THREE.Mesh(stacheGeometry, STACHE_PINK);
     m.scale.set(sx, sy, 0.16);
-    m.position.set(x, y, 1.3);
+    m.position.set(x, y, 1.386);
     m.rotation.z = roll;
     m.castShadow = true;
     g.add(m);
@@ -294,98 +241,34 @@ export const buildCarstache = () => {
   return g;
 };
 
-export const buildWaymoSensors = () => {
-  const g = new THREE.Group();
-
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    g.add(m);
-
-    return m;
-  };
-
-  const roofY = 1.3;
-  add(new THREE.CylinderGeometry(0.15, 0.19, 0.12, 12), LIDAR_WHITE, 0, roofY + 0.05, 0.08);
-  add(new THREE.CylinderGeometry(0.24, 0.24, 0.2, 16), LIDAR_DARK, 0, roofY + 0.2, 0.08);
-  add(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 16), LIDAR_BLUE, 0, roofY + 0.25, 0.08);
-  add(
-    new THREE.SphereGeometry(0.24, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-    LIDAR_WHITE,
-    0,
-    roofY + 0.3,
-    0.08,
-  );
-
-  const doorX = 0.63;
-  const podY = 0.9;
-
-  for (const sx of [-1, 1] as const) {
-    add(new THREE.BoxGeometry(0.2, 0.15, 0.3), LIDAR_DARK, sx * doorX, podY, 0.42);
-    add(
-      new THREE.CylinderGeometry(0.055, 0.055, 0.08, 10),
-      LIDAR_BLUE,
-      sx * (doorX + 0.1),
-      podY,
-      0.42,
-    ).rotateZ(Math.PI / 2);
-  }
-
-  for (const z of [1.28, -1.28] as const) {
-    add(new THREE.BoxGeometry(0.46, 0.11, 0.09), LIDAR_DARK, 0, 0.42, z);
-  }
-
-  return g;
-};
-
 export const buildSkinBody = (cache: ModelCache, skin: RobotaxiSkin) => {
-  let body = cache.instance(modelUrl("cars", skin.model));
+  if (!skin.fit) {
+    const hero = coachwork(skin.id);
 
-  if (skin.fit) {
-    const inner = body;
-    inner.rotation.y = skin.fit.yaw ?? 0;
-    inner.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(inner);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const sc = skin.fit.length / Math.max(size.z, 0.001);
-    const wrap = new THREE.Group();
-    inner.position.set(-center.x * sc, -box.min.y * sc, -center.z * sc);
-    inner.scale.setScalar(sc);
-    wrap.add(inner);
-    body = wrap;
+    if (skin.mustache === true) {
+      hero.add(buildCarstache());
+    }
+
+    return hero;
   }
 
-  const tint = skin.tint === undefined ? null : new THREE.Color(skin.tint);
-
-  if (!skin.fit || tint) {
-    body.traverse((c) => {
-      if (c instanceof THREE.Mesh && c.material instanceof THREE.MeshStandardMaterial) {
-        c.material = lacquerMaterial(c.material, tint);
-      }
-    });
-  } else {
-    body.traverse((c) => {
-      if (
-        c instanceof THREE.Mesh &&
-        !Array.isArray(c.material) &&
-        c.material instanceof THREE.MeshStandardMaterial
-      ) {
-        applySunRim(c.material, RIM_HERO);
-      }
-    });
-  }
-
-  if (skin.lidar) {
-    body.add(buildWaymoSensors());
-  }
-
-  if (skin.mustache === true) {
-    body.add(buildCarstache());
-  }
-
-  addInkHulls(body);
+  const inner = cache.instance(skinModelUrl(skin));
+  inner.rotation.y = skin.fit.yaw ?? 0;
+  inner.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(inner);
+  const center = box.getCenter(new THREE.Vector3());
+  const sc = skin.fit.length / Math.max(box.max.z - box.min.z, 0.001);
+  const body = new THREE.Group();
+  inner.position.set(-center.x * sc, -box.min.y * sc, -center.z * sc);
+  inner.scale.setScalar(sc);
+  body.add(inner);
+  body.traverse((c) => {
+    if (c instanceof THREE.Mesh && c.material instanceof THREE.MeshStandardMaterial) {
+      c.material.roughness = Math.min(0.46, c.material.roughness);
+      applySunRim(c.material, RIM_HERO);
+    }
+  });
+  addInkHulls(body, 1.65);
 
   return body;
 };
@@ -403,7 +286,7 @@ const buildNightRig = () => {
   const headMats: THREE.SpriteMaterial[] = [];
   const tailMats: THREE.SpriteMaterial[] = [];
 
-  const spot = new THREE.SpotLight(0xff_ed_c9, 0, 70, 0.58, 0.7, 1.1);
+  const spot = new THREE.SpotLight(0xff_ed_c9, 0, 70, 0.73, 0.64, 1.1);
   spot.position.set(0, 1, 0.9);
   spot.castShadow = false;
   spot.target.position.set(0, -0.6, 16);
@@ -493,6 +376,7 @@ export class Car {
   private squash = 0;
   private steerSmoothed = 0;
   private wheelSpin = 0;
+  private brakeLamps: THREE.Mesh | null = null;
   private surface: Surface | null = null;
   private readonly scratchN = new THREE.Vector3();
   private readonly targetQuat = new THREE.Quaternion();
@@ -539,6 +423,8 @@ export class Car {
   }
 
   private collectWheels() {
+    const lamps = this.body.getObjectByName("stop-lamps");
+    this.brakeLamps = lamps instanceof THREE.Mesh ? lamps : null;
     this.wheels.length = 0;
     this.body.traverse((c) => {
       if (c.name.startsWith("wheel")) {
@@ -886,6 +772,10 @@ export class Car {
   }
 
   update(dt: number, input: CarInput, solids: SolidIndex) {
+    if (this.brakeLamps) {
+      setBrakeLamps(this.brakeLamps, input.brake > 0.05 && this.forwardSpeed > 0.5);
+    }
+
     this.tickTrafficRim(dt);
 
     if (this.vehicle) {
