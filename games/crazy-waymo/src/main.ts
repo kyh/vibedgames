@@ -134,13 +134,16 @@ container.append(renderer.domElement);
 
 const trailerMode = new URLSearchParams(window.location.search).has("trailer");
 
-setRenderCapabilities({ multiDraw: renderer.extensions.has("WEBGL_multi_draw") });
-
 const gpu = describeGpu(renderer.getContext());
 
 if (safeMode()) {
   renderer.shadowMap.enabled = false;
 }
+
+setRenderCapabilities({
+  multiDraw: renderer.extensions.has("WEBGL_multi_draw"),
+  shadowsDisabled: !renderer.shadowMap.enabled,
+});
 
 const game = new GameScene(window.innerWidth / window.innerHeight, trailerMode);
 

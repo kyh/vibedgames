@@ -13,6 +13,7 @@ interface PackedGroup {
   readonly matrices: Float32Array;
   readonly colors: Float32Array;
   readonly ids: Uint32Array;
+  readonly candidates?: Set<number>;
 }
 
 type Entry =
@@ -68,6 +69,9 @@ const inheritSourceLook = (
 /**
  * Opaque noncasters keep the city's existing chunk visibility contract, but
  * repeated geometry uses real instancing on drivers without WEBGL_multi_draw.
+ * On renderers with shadow maps disabled, the single camera frustum filters
+ * streamed candidates before Three uploads the active prefix. Keep empty
+ * groups available to the next camera while they have streamed candidates.
  * Stable city IDs map to a compact active prefix. Hiding one member swaps the
  * last active slot into its place; updates touch only changed matrix/color
  * ranges. Unique geometry stays in one BatchedMesh to avoid scene-node growth.
@@ -80,11 +84,11 @@ export class InstancedProps extends THREE.Group {
   private activeSingles = 0;
   private disposed = false;
 
-  constructor(source: THREE.BatchedMesh, items: readonly PropInstance[]) {
+  constructor(source: THREE.BatchedMesh, items: readonly PropInstance[], shadowsDisabled = false) {
     super();
 
-    if (source.castShadow || source.material.transparent) {
-      throw new Error("Instanced props require opaque noncasting source material");
+    if ((source.castShadow && !shadowsDisabled) || source.material.transparent) {
+      throw new Error("Instanced props require an opaque single-pass source");
     }
 
     if (source.instanceCount !== items.length) {
@@ -138,6 +142,7 @@ export class InstancedProps extends THREE.Group {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
     const group: PackedGroup = {
+      candidates: source.castShadow ? new Set<number>() : undefined,
       colors: new Float32Array(members.length * 3),
       ids: new Uint32Array(members.length),
       matrices: new Float32Array(members.length * 16),
@@ -174,6 +179,7 @@ export class InstancedProps extends THREE.Group {
       this.entries[id] = { group, kind: "packed", slot, source: index };
 
       if (slot !== null) {
+        group.candidates?.add(id);
         group.ids[slot] = id;
         mesh.setMatrixAt(slot, item.matrix);
         mesh.setColorAt(slot, tint);
@@ -189,8 +195,46 @@ export class InstancedProps extends THREE.Group {
 
     mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
     mesh.visible = mesh.count > 0;
+
+    if (group.candidates) {
+      this.cullForCamera(mesh, group.candidates);
+    }
+
     this.packed.push(group);
     this.add(mesh);
+  }
+
+  private cullForCamera(mesh: THREE.InstancedMesh, candidates: Set<number>) {
+    const { geometry } = mesh;
+
+    if (!geometry.boundingSphere) {
+      geometry.computeBoundingSphere();
+    }
+
+    const local = geometry.boundingSphere;
+
+    if (!local) {
+      throw new Error("Missing prop bounds");
+    }
+
+    const world = new THREE.Sphere();
+    const matrix = new THREE.Matrix4();
+    mesh.frustumCulled = true;
+    mesh.intersectsFrustum = (frustum) => {
+      for (const id of candidates) {
+        const entry = this.entries[id];
+
+        if (entry?.kind !== "packed") {
+          throw new Error("Invalid prop candidate");
+        }
+
+        matrix.fromArray(entry.group.matrices, entry.source * 16).premultiply(mesh.matrixWorld);
+        world.copy(local).applyMatrix4(matrix);
+        this.updateSlot(id, entry, frustum.intersectsSphere(world));
+      }
+
+      return mesh.count > 0;
+    };
   }
 
   private addSingles(source: THREE.BatchedMesh, singles: readonly Member[]) {
@@ -204,7 +248,7 @@ export class InstancedProps extends THREE.Group {
 
     const mesh = new THREE.BatchedMesh(singles.length, vertices, indices, source.material);
     inheritSourceLook(mesh, source, "unique");
-    mesh.perObjectFrustumCulled = false;
+    mesh.perObjectFrustumCulled = source.castShadow;
     mesh.sortObjects = false;
 
     for (const { id, item } of singles) {
@@ -254,6 +298,26 @@ export class InstancedProps extends THREE.Group {
       return;
     }
 
+    const { candidates, mesh } = entry.group;
+
+    if (candidates) {
+      if (visible) {
+        candidates.add(id);
+      } else {
+        candidates.delete(id);
+        this.updateSlot(id, entry, false);
+      }
+
+      mesh.visible = candidates.size > 0;
+
+      return;
+    }
+
+    this.updateSlot(id, entry, visible);
+    mesh.visible = mesh.count > 0;
+  }
+
+  private updateSlot(id: number, entry: Extract<Entry, { kind: "packed" }>, visible: boolean) {
     if ((entry.slot !== null) === visible) {
       return;
     }
@@ -302,8 +366,6 @@ export class InstancedProps extends THREE.Group {
 
       entry.slot = null;
     }
-
-    mesh.visible = mesh.count > 0;
   }
 
   private static markSlot(group: PackedGroup, slot: number) {
@@ -350,8 +412,9 @@ export const compatiblePropBatch = (
   source: THREE.BatchedMesh,
   items: readonly PropInstance[],
   multiDraw: boolean,
+  shadowsDisabled = false,
 ) => {
-  if (multiDraw || source.castShadow || source.material.transparent) {
+  if (multiDraw || (source.castShadow && !shadowsDisabled) || source.material.transparent) {
     return source;
   }
 
@@ -361,7 +424,7 @@ export const compatiblePropBatch = (
     return source;
   }
 
-  const replacement = new InstancedProps(source, items);
+  const replacement = new InstancedProps(source, items, shadowsDisabled);
   source.dispose();
 
   return replacement;

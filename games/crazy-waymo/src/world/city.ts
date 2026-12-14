@@ -2635,7 +2635,12 @@ export class CityModel {
       batched.perObjectFrustumCulled = false;
     }
 
-    const mesh = compatiblePropBatch(batched, bucket.items, multiDraw);
+    const mesh = compatiblePropBatch(
+      batched,
+      bucket.items,
+      multiDraw,
+      renderCapabilities().shadowsDisabled,
+    );
 
     if (gpuOnly) {
       if (mesh instanceof THREE.BatchedMesh) {
