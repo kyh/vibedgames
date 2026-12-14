@@ -21,6 +21,12 @@ The left column shows the previous lineup. The right column shows the curved gla
 
 ![Three pairs of garage views before and after the trim and profile changes](compact-comparison.jpg)
 
+## Lyft driving video
+
+[Watch the Lyft driving reel](lyft-drive.mp4) for front and rear views through turns, a fast slide onto a park trail and a brief meadow pass. The on-road drift starts at 0:09. The game registered both charge tiers and fired the mini-turbo on release. A cropped half-speed replay starts at 0:12.
+
+These are separate takes from build `e2107ecb4` using scripted driving inputs, the game’s physics and a mix of tracking and chase cameras. The silent video uses 20 captured frames per simulated second and omits the HUD. Software rendering makes this a visual review only.
+
 ## Steering motion
 
 ![Steering in both directions and settling to center](lean.gif)
