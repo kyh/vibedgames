@@ -1221,6 +1221,9 @@ importers:
       '@vibedgames/playtest':
         specifier: workspace:^
         version: link:../../packages/playtest
+      cannon-es:
+        specifier: ^0.20.0
+        version: 0.20.0
       three:
         specifier: 0.187.0
         version: 0.187.0

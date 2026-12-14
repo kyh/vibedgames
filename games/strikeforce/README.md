@@ -1,6 +1,6 @@
 # Strikeforce
 
-First-person shooter on a rain-soaked container dock at dusk, in three modes
+First-person shooter in a rain-soaked waterfront city at dusk, in three modes
 picked on the title screen:
 
 - **Deathmatch** (online, the default) — every player for themselves, up to
@@ -38,7 +38,7 @@ at a party server on another port with `--party 8797`.
 | `/`              | the game; quick-matches into the fullest open match             |
 | `/?room=dock7`   | a private match: everyone with the same code plays together     |
 | `/?offline=1`    | never dials the party server (you and the bots)                 |
-| `/?bots=0`       | no bots (alone, warmup); `?bots=4` tops the dock up to four     |
+| `/?bots=0`       | no bots (alone, warmup); `?bots=4` tops the city up to four     |
 | `/?mode=mission` | start in a mode: `deathmatch` (default), `mission` or `holdout` |
 | `/?autostart=1`  | skip the title and deploy at once                               |
 | `/?q=low`        | force a quality preset (`low` `medium` `high` `ultra`)          |
@@ -57,7 +57,7 @@ at a party server on another port with `--party 8797`.
 | R (X)                                    | reload                     |
 | Q / 1 2 / wheel (Y)                      | swap rifle / sidearm       |
 | hold E (hold X, USE)                     | cut a relay (Mission)      |
-| Space (A)                                | jump                       |
+| Space (A)                                | jump, vault or climb       |
 | Shift (L-stick click)                    | sprint                     |
 | C / Ctrl (B, LB)                         | crouch                     |
 | F                                        | melee                      |
@@ -66,26 +66,36 @@ at a party server on another port with `--party 8797`.
 
 `src/controls.ts` is the same list for the web app's controls panel.
 
-## The dock
+## Kestrel City
 
-About 140 × 58 m. The original yard — container rows, the shed, the quay
-and the boat — and, west of the old gate, the **West Lot**: a haul road down
-the middle with freight cover across it, container rows with cut-throughs to
-the north and south, fenced at x = -110. The old gate line keeps two runs of
-fence with three passages (south end, the open gate, north end). The skyline
-stacks and the crane that stood there moved out; everything in the lot is
-real, collidable yard built with the level's own `stack`/`place` helpers
-(`westLot` in the core).
+All modes use Kestrel City by default. The 140 × 58 m map runs from Old Town in the west through the gate to the
+workshop and the eastern quay. The three mission relays and extraction boat
+remain in the waterfront district.
+
+Move forward and press jump near a low barrier to vault it. Approach a yellow
+landing in front of an Old Town shop and press jump to climb onto it, then
+press jump again toward the roof. Sprint and jump across the narrow alleys
+between paired shop roofs. Looking down shows your legs. A blocked route
+falls back to the normal jump.
+
+Walk into a traffic cone or can to send it tumbling. The 42 loose props use
+a separate 90 Hz rigid-body simulation with gravity, contact friction and
+sleep. Each client simulates the props locally from nearby players, bots
+and impacts. Their resting positions can differ across clients. They reset
+each round and never block a route or provide cover.
+
+See [the lighting and camera checks](art/LOOK.md) for the dusk grade and
+quality settings.
 
 ## The match
 
 `src/net/rules.ts` is the whole rulebook, pure and unit-tested. Anyone may
 shoot anyone. A death comes back after 3 s, at the arena spawn (a walkable
-grid over the whole dock) farthest from every enemy. First to 25 kills, or
+grid over the whole city) farthest from every enemy. First to 25 kills, or
 the most kills when ten minutes run out, takes it; then ten seconds of
-results and a fresh match on a full dock.
+results and a fresh match in a full arena.
 
-**Bots** (`src/net/bots.ts`): the host tops the dock up to six fighters, and
+**Bots** (`src/net/bots.ts`): the host fills the match to six fighters, and
 each player who deploys takes a bot's seat (`botSeats` in `rules.ts`), so a
 lone player is in a live match at once and a full room has none. A bot is a
 fighter in the rules roster like anyone, named `BOT-n`. The host thinks for
@@ -177,7 +187,7 @@ Mission and Holdout alike.
   helmet takes two.
 
 **Radar** (`src/minimap.ts`, every mode): a round minimap, top-right (under
-health on touch), that turns with you. The dock is baked once from the
+health on touch), that turns with you. The city is baked once from the
 level's walkable grid. An enemy's shot pings where it was fired from for
 2.5 s, so firing gives you away; in Mission the relays still standing show,
 pinned to the rim when out of range.
@@ -216,7 +226,7 @@ Wire format: `src/net/protocol.ts`. A wire change bumps `ROOM_PREFIX`.
 
 | Path                           | What                                                           |
 | ------------------------------ | -------------------------------------------------------------- |
-| `src/core/strikeforce-core.js` | the game: renderer, dock, weapons, audio, HUD, menus           |
+| `src/core/strikeforce-core.js` | the game: renderer, city, weapons, audio, HUD, menus           |
 | `src/core/types.ts`            | the typed slice of the game object the TypeScript layer drives |
 | `src/net/rules.ts`             | the deathmatch rules (host)                                    |
 | `src/net/match.ts`             | the match controller: `G.net`, host and client                 |
@@ -225,7 +235,7 @@ Wire format: `src/net/protocol.ts`. A wire change bumps `ROOM_PREFIX`.
 | `src/soldier/`                 | the soldier rig, kits, gait, model, brain and tracer           |
 | `tools/build-soldier.mts`      | packs Meshy's rig and clips into `public/models/soldier.glb`   |
 | `src/garrison/`                | the crew in Mission and Holdout: the core's enemies module     |
-| `src/net/map.ts`               | arena spawns on the dock                                       |
+| `src/net/map.ts`               | arena spawns in the city                                       |
 | `src/net/match-hud.ts`         | kills bar, match clock, Tab scoreboard                         |
 | `src/minimap.ts`               | the radar                                                      |
 | `src/controls.ts`              | controls manifest for `@repo/embed`                            |

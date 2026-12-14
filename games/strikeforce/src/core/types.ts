@@ -193,6 +193,7 @@ export interface StrikeforceGame {
   camera: PerspectiveCamera;
   player: PlayerBody;
   explosives: Explosives;
+  streetProps: { reset: () => void };
   /** The dock's crew: they only spawn in the solo PvE modes. */
   enemies: { list: { alive: boolean; pos: Vector3 }[] };
   hud: Hud;

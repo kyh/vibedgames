@@ -85,7 +85,7 @@ export const featuredGames: FeaturedGame[] = [
     clip: "/clips/strikeforce.mp4",
     colorScheme: "dark",
     description:
-      "A first-person shooter on a rain-soaked container dock at dusk, online deathmatch topped up with bots.",
+      "Vault barricades and cross rooftops in a rain-soaked city at dusk. Play online deathmatch with bots or take on a solo mission.",
     name: "Strikeforce",
     preview: "/covers/strikeforce.webp",
     previewPortrait: "/covers/strikeforce-portrait.webp",
