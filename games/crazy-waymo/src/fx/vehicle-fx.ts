@@ -1,3 +1,4 @@
+import { BODY_LENGTH_SCALE } from "../vehicle/coachwork.ts";
 import * as THREE from "three";
 
 import { CAR } from "../shared/constants.ts";
@@ -126,9 +127,10 @@ export class VehicleFxRig {
     const forward = this.forward.set(0, 0, 1).applyQuaternion(q);
     const left = this.left.set(-1, 0, 0).applyQuaternion(q);
     this.up.set(0, 1, 0).applyQuaternion(q);
-    this.ax = car.position.x - forward.x * 1.6;
-    this.ay = car.position.y - forward.y * 1.6;
-    this.az = car.position.z - forward.z * 1.6;
+    const rear = 1.6 * BODY_LENGTH_SCALE;
+    this.ax = car.position.x - forward.x * rear;
+    this.ay = car.position.y - forward.y * rear;
+    this.az = car.position.z - forward.z * rear;
     this.px = left.x;
     this.py = left.y;
     this.pz = left.z;

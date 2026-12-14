@@ -7,6 +7,8 @@ import { isFiniteJsonNumber, isJsonObject, isJsonString } from "../shared/json.t
 import type { JsonValue } from "../shared/json.ts";
 import type { RobotaxiSkin, Surface } from "../vehicle/car.ts";
 import { buildSkinBody, skinById } from "../vehicle/car.ts";
+import { TurnLean } from "../vehicle/turn-lean.ts";
+import { VISUAL_WHEEL_RADIUS } from "../vehicle/coachwork.ts";
 import { slopeQuaternion } from "../world/terrain.ts";
 
 const RENDER_RADIUS_SQ = 520 * 520;
@@ -145,6 +147,10 @@ const colorForId = (id: string) => {
 };
 
 interface View {
+  lean: TurnLean;
+  lastYaw: number;
+  lastTime: number;
+  sprung: THREE.Object3D | undefined;
   readonly group: THREE.Group;
   body: THREE.Object3D;
   template: THREE.Object3D;
@@ -328,6 +334,28 @@ export class RemoteCars {
     slopeQuaternion(view.group.quaternion, pose.h, n);
     view.group.position.set(pose.x, pose.y, pose.z);
 
+    if (view.sprung) {
+      const dt = (now - view.lastTime) / 1000;
+
+      if (dt > 0 && dt < 0.25) {
+        const delta = pose.h - view.lastYaw;
+
+        const steer = THREE.MathUtils.clamp(
+          -Math.atan2(Math.sin(delta), Math.cos(delta)) / (dt * 2),
+          -1,
+          1,
+        );
+
+        view.lean.update(dt, steer, Math.hypot(pose.vx, pose.vz), false, !away);
+      } else if (dt !== 0) {
+        view.lean.reset();
+      }
+
+      view.lean.pose(view.sprung, VISUAL_WHEEL_RADIUS);
+      view.lastTime = now;
+      view.lastYaw = pose.h;
+    }
+
     if (peer.chat !== null) {
       this.onChat?.(view.group, peer.chat);
       peer.chat = null;
@@ -455,6 +483,10 @@ export class RemoteCars {
 
     return {
       attached: false,
+      lean: new TurnLean(),
+      lastTime: -Infinity,
+      lastYaw: 0,
+      sprung: body.getObjectByName("sprung-body"),
       away: false,
       beaconMat,
       body,
@@ -476,6 +508,7 @@ export class RemoteCars {
     view.group.remove(view.body);
     view.template = template;
     view.body = template.clone();
+    view.sprung = view.body.getObjectByName("sprung-body");
     view.group.add(view.body);
   }
 

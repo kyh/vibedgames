@@ -311,6 +311,8 @@ const cargo = (car: Casting, id: string, paint: number, length: number) => {
     return;
   }
 
+  const railLength = length - 0.016;
+  const railCenter = 0.15 - railLength / 2;
   const fire = id === "firetruck";
   const height = fire ? 1.44 : 1.77;
   const color = id === "ambulance" || id === "delivery" ? cream : paint;
@@ -326,31 +328,47 @@ const cargo = (car: Casting, id: string, paint: number, length: number) => {
     const x = sign * 0.62;
 
     if (fire) {
-      car.bar(chrome, x, 1.13, -0.65, 0.03, 0.43, 1.57);
+      car.bar(chrome, x, 1.13, railCenter, 0.03, 0.43, railLength);
 
       for (let i = 0; i < 3; i += 1) {
-        car.bar(0x78_8f_a3, sign * 0.631, 1.03 + i * 0.095, -0.65, 0.019, 0.018, 1.536);
+        car.bar(
+          0x78_8f_a3,
+          sign * 0.631,
+          1.03 + i * 0.095,
+          railCenter,
+          0.019,
+          0.018,
+          railLength - 0.034,
+        );
       }
 
-      car.bar(cream, sign * 0.29, height + 0.1, -0.67, 0.06, 0.14, 1.83);
+      car.bar(cream, sign * 0.29, height + 0.1, railCenter, 0.06, 0.14, railLength + 0.18);
     } else if (id === "garbage-truck") {
       for (let i = 0; i < 4; i += 1) {
-        car.bar(0x36_83_69, x, 1.27, -1.24 + i * 0.39, 0.05, 0.72, 0.07);
+        car.bar(0x36_83_69, x, 1.27, railCenter + ((i - 1.5) * railLength) / 4, 0.05, 0.72, 0.07);
       }
     } else if (id === "ambulance") {
-      car.bar(paint, x, 0.955, -0.65, 0.04, 0.125, 1.57);
-      car.bar(paint, x, 1.125, -0.65, 0.04, 0.055, 1.56);
-      car.bar(glass, x, 1.394, -1.043, 0.04, 0.243, 0.47);
-      car.bar(glass, x, 1.394, -0.389, 0.04, 0.243, 0.47);
+      car.bar(paint, x, 0.955, railCenter, 0.04, 0.125, railLength);
+      car.bar(paint, x, 1.125, railCenter, 0.04, 0.055, railLength);
+      car.bar(glass, x, 1.394, railCenter - 0.26, 0.04, 0.243, 0.385);
+      car.bar(glass, x, 1.394, railCenter + 0.26, 0.04, 0.243, 0.385);
     } else {
-      car.bar(paint, x, 0.955, -0.65, 0.04, 0.125, 1.57);
-      car.bar(gold, x, 1.12, -0.65, 0.04, 0.07, 1.57);
+      car.bar(paint, x, 0.955, railCenter, 0.04, 0.125, railLength);
+      car.bar(gold, x, 1.12, railCenter, 0.04, 0.07, railLength);
     }
   }
 
   if (fire) {
     for (let i = 0; i < 7; i += 1) {
-      car.bar(chrome, 0, height + 0.09, -1.43 + i * 0.25, 0.63, 0.055, 0.055);
+      car.bar(
+        chrome,
+        0,
+        height + 0.09,
+        railCenter + ((i - 3) * railLength) / 6,
+        0.63,
+        0.055,
+        0.055,
+      );
     }
   }
 };
@@ -417,6 +435,15 @@ const modelName = (url: string) => {
   return model.replace("stationwagon", "suv-luxury").replace(/^hatchback$/u, "hatchback-sports");
 };
 
+const compactProfile = (style: Style) => {
+  const [paint, originalLength, roof, rearEdge, frontEdge] = style;
+  const length = Math.max(0.952, originalLength * 0.79);
+  const rear = rearEdge > 0 ? rearEdge : Math.max(-length + 0.046, rearEdge * 0.87);
+  const front = Math.min(length - 0.045, frontEdge * 0.9);
+
+  return { paint, length, roof, rear, front };
+};
+
 export const streetVehicle = (url: string) => {
   const id = modelName(url);
   const style = styles.get(id);
@@ -425,40 +452,40 @@ export const streetVehicle = (url: string) => {
     return null;
   }
 
-  const [paint, length, roof, rear, front] = style;
+  const { paint, length, roof, rear, front } = compactProfile(style);
   const car = new Casting();
   const sporty = roof < 1.25;
   const cab = rear > 0;
   const w = cab ? 0.655 : 0.605;
-  const middle = sporty ? 0.676 : 0.808;
+  const middle = sporty ? 0.647 : 0.758;
   const back = -length;
   const center = (rear + front) / 2;
   car.shell(paint, [
-    [0.18, w - 0.093, back + 0.12, length - 0.12, 0.18],
-    [0.32, w, back + 0.01, length - 0.01, 0.23],
-    [middle - 0.13, w, back, length, 0.23],
+    [0.111, w - 0.04, back + 0.12, length - 0.12, 0.18],
+    [0.32, w, back + 0.01, length - 0.01, 0.164],
+    [middle - 0.13, w, back, length, 0.164],
     [middle - 0.047, w - 0.024, back + 0.048, length - 0.048, 0.23],
     [middle, w - 0.091, back + 0.145, length - 0.145, 0.2],
   ]);
   car.shell(glass, [
     [middle - 0.06, w - 0.044, rear, front, 0.21],
     [middle + 0.05, w - 0.061, rear + 0.02, front - 0.028, 0.2],
-    [roof - 0.13, w - 0.124, rear + 0.14, front - (sporty ? 0.31 : 0.18), 0.205],
+    [roof - 0.13, w - 0.124, rear + 0.072, front - (sporty ? 0.194 : 0.092), 0.205],
   ]);
   car.shell(sporty ? paint : cream, [
-    [roof - 0.15, w - 0.105, rear + 0.09, front - (sporty ? 0.245 : 0.14), 0.169],
-    [roof - 0.067, w - 0.126, rear + 0.12, front - (sporty ? 0.27 : 0.16), 0.195],
-    [roof, w - 0.226, rear + 0.24, front - (sporty ? 0.39 : 0.27), 0.15],
+    [roof - 0.15, w - 0.105, rear + 0.034, front - (sporty ? 0.161 : 0.054), 0.169],
+    [roof - 0.067, w - 0.126, rear + 0.046, front - (sporty ? 0.173 : 0.075), 0.195],
+    [roof, w - 0.226, rear + 0.152, front - (sporty ? 0.27 : 0.144), 0.15],
   ]);
   car.lamps(length, 1, w * 0.69, 0.557);
   car.lamps(back, -1, w * 0.704, sporty ? 0.535 : 0.594);
 
   for (const sign of sides) {
-    const x = sign * (w - 0.187);
+    const x = sign * (w - 0.127);
 
     for (const axle of sides) {
-      const radius = sporty ? 0.317 : 0.344;
-      car.wheel(x, radius, axle * (length - 0.47), radius, 0.268, sign, paint);
+      const radius = cab ? 0.194 : 0.16;
+      car.wheel(x, radius, axle * (length - 0.316), radius, 0.176, sign, paint);
     }
 
     const bumper = sign * (length - 0.007);
@@ -472,7 +499,7 @@ export const streetVehicle = (url: string) => {
       0,
       1,
     );
-    car.bar(cream, sign * w, 0.37, 0, 0.04, 0.07, 2 * length - 1.4);
+    car.bar(cream, sign * w, 0.37, 0, 0.04, 0.07, 2 * length - 1.11);
 
     if (!sporty) {
       const span = roof - 0.105 - middle;
@@ -543,18 +570,19 @@ export const finishTractor = (scene: THREE.Object3D, shovel: boolean) => {
         return;
       }
 
+      const radius = bounds.max.y * 0.56;
       car.wheel(
         0,
-        0,
-        0,
-        bounds.max.y,
+        radius - bounds.max.y,
+        -mesh.position.z * 0.2,
+        radius,
         bounds.max.x - bounds.min.x,
         mesh.position.x > 0 ? 1 : -1,
         paint,
       );
     } else if (mesh.name === "body") {
       car.shell(paint, [
-        [0.18, 0.46, -0.96, 0.84, 0.11],
+        [0.025, 0.46, -0.96, 0.84, 0.11],
         [0.58, 0.49, -0.96, 0.86, 0.12],
         [0.76, 0.41, -0.87, 0.78, 0.14],
       ]);
@@ -592,6 +620,11 @@ export const finishTractor = (scene: THREE.Object3D, shovel: boolean) => {
     }
 
     mesh.geometry = car.geometry();
+
+    if (!mesh.name.startsWith("wheel")) {
+      mesh.geometry.scale(1, 1, 0.8).translate(0, 0, -mesh.position.z * 0.2);
+    }
+
     mesh.material = enamel;
   });
 };

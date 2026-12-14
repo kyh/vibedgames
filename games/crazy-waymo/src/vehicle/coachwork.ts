@@ -8,7 +8,8 @@ import { applySunRim, RIM_HERO } from "./sun-rim.ts";
 
 type Section = readonly [y: number, halfWidth: number, rear: number, nose: number, corner: number];
 
-export const VISUAL_WHEEL_RADIUS = 0.224;
+export const BODY_LENGTH_SCALE = 0.775;
+export const VISUAL_WHEEL_RADIUS = 0.166;
 const arch = VISUAL_WHEEL_RADIUS + 0.045;
 
 const shell = (sections: readonly Section[], axles?: readonly number[]) => {
@@ -36,7 +37,7 @@ const shell = (sections: readonly Section[], axles?: readonly number[]) => {
 
           if (axles && layer === 0) {
             for (const axle of axles) {
-              const d = Math.abs(depth - axle);
+              const d = Math.abs((depth - axle) * BODY_LENGTH_SCALE);
 
               if (d < arch) {
                 bottom = Math.max(bottom, VISUAL_WHEEL_RADIUS + Math.sqrt(arch ** 2 - d ** 2));
@@ -185,10 +186,10 @@ const wheelGeometry = (hub: number) => {
 
   const points = profile.map(([r = 0, x]) => new THREE.Vector2(r * VISUAL_WHEEL_RADIUS, x));
   parts.add(new THREE.LatheGeometry(points, 20).rotateZ(-Math.PI / 2), rubber, 0, 0, 0);
-  parts.add(new THREE.CircleGeometry(0.151, 20).rotateY(Math.PI / 2), hub, 0.102, 0, 0);
-  parts.add(new THREE.CircleGeometry(0.009, 6).rotateY(Math.PI / 2), rubber, 0.106, 0.132, 0);
-  parts.add(new THREE.CircleGeometry(0.117, 20).rotateY(Math.PI / 2), graphite, 0.104, 0, 0);
-  parts.add(new THREE.SphereGeometry(1, 12, 5).scale(0.027, 0.098, 0.098), silver, 0.107, 0, 0);
+  parts.add(new THREE.CircleGeometry(0.107, 20).rotateY(Math.PI / 2), hub, 0.102, 0, 0);
+  parts.add(new THREE.CircleGeometry(0.009, 6).rotateY(Math.PI / 2), rubber, 0.106, 0.095, 0);
+  parts.add(new THREE.CircleGeometry(0.082, 20).rotateY(Math.PI / 2), graphite, 0.104, 0, 0);
+  parts.add(new THREE.SphereGeometry(1, 12, 5).scale(0.024, 0.068, 0.068), silver, 0.107, 0, 0);
 
   return parts.geometry();
 };
@@ -260,12 +261,12 @@ const roofEquipment = (trim: Parts, lit: Parts, id: string, roof: number) => {
 };
 
 const styles = {
-  waymo: [0xf5_f8_ff, 0x18_b2_c6, 1.4, -1.1, 0.77, -0.875, 0.44, 0.79],
-  cruise: [0xfc_f9_f4, 0xff_52_23, 1.53, -1.26, 1.26, -1.11, 1.11, 0.87],
-  zoox: [0x33_40_49, 0x40_dc_c4, 1.46, -1.25, 1.25, -1.08, 1.08, 0.89],
-  lyft: [0xff_f7_f8, 0xff_39_a9, 1.346, -0.932, 0.755, -0.58, 0.41, 0.76],
-  uber: [0x19_20_2c, silver, 1.29, -0.99, 0.74, -0.624, 0.366, 0.79],
-  cybercab: [gold, graphite, 1.012, -1.106, 0.928, -0.42, 0.19, 0.85],
+  waymo: [0xf5_f8_ff, 0x18_b2_c6, 1.4, -1.1, 0.83, -0.966, 0.566, 0.79],
+  cruise: [0xfc_f9_f4, 0xff_52_23, 1.53, -1.26, 1.26, -1.159, 1.159, 0.87],
+  zoox: [0x33_40_49, 0x40_dc_c4, 1.46, -1.25, 1.25, -1.149, 1.149, 0.89],
+  lyft: [0xff_f7_f8, 0xff_39_a9, 1.346, -0.963, 0.795, -0.765, 0.544, 0.76],
+  uber: [0x19_20_2c, silver, 1.29, -1.02, 0.79, -0.798, 0.52, 0.79],
+  cybercab: [gold, graphite, 1.091, -1.106, 0.928, -0.59, 0.318, 0.85],
 } as const;
 
 const doorSeam = (trim: Parts, side: number, paint: number) => {
@@ -407,15 +408,16 @@ const fitWheels = (
     trim.add(
       new THREE.TorusGeometry(VISUAL_WHEEL_RADIUS + flare + 0.009, flare, 5, 16, Math.PI + 0.28)
         .rotateZ(-0.14)
-        .rotateY(Math.PI / 2),
+        .rotateY(Math.PI / 2)
+        .scale(1, 1, 1 / BODY_LENGTH_SCALE),
       paint,
-      0.668 * s,
+      0.658 * s,
       VISUAL_WHEEL_RADIUS,
       z,
     );
     const tire = new THREE.Mesh(coupe ? goldWheel : wheel, wheelMat);
     tire.name = `wheel-${z > 0 ? "front" : "back"}${s < 0 ? "-right" : "-left"}`;
-    tire.position.set(s * 0.598, VISUAL_WHEEL_RADIUS, z);
+    tire.position.set(s * 0.598, VISUAL_WHEEL_RADIUS, z * BODY_LENGTH_SCALE);
     tire.scale.x = s;
     tire.rotation.order = "YXZ";
     tire.castShadow = true;
@@ -544,7 +546,7 @@ const lowerBody = (belt: Section, axles: readonly number[], flat: boolean) => {
       ];
 
   return shell(
-    [[0.165, 0.663, -1.262, 1.262, 0.15], [0.51, 0.683, -1.3, 1.3, 0.208], ...hood, belt],
+    [[0.158, 0.663, -1.262, 1.262, 0.15], [0.51, 0.683, -1.3, 1.3, 0.16], ...hood, belt],
     axles,
   );
 };
@@ -660,7 +662,15 @@ const buildTemplate = (id: string) => {
   brightwork.castShadow = true;
   const brakes = new THREE.Mesh(tail.geometry(), running);
   brakes.name = rearName;
-  root.add(body, glass, brightwork, new THREE.Mesh(lit.geometry(), lights), brakes);
+  const sprung = new THREE.Group();
+  sprung.name = "sprung-body";
+
+  for (const panel of [body, glass, brightwork, new THREE.Mesh(lit.geometry(), lights), brakes]) {
+    panel.geometry.scale(1, 1, BODY_LENGTH_SCALE);
+    sprung.add(panel);
+  }
+
+  root.add(sprung);
 
   return root;
 };

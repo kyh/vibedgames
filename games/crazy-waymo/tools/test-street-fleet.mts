@@ -87,7 +87,7 @@ export const checkStreetFleet = async (check: Check) => {
         bounds.size.x > 1 &&
         bounds.size.x < 1.7 &&
         bounds.size.z > 2 &&
-        bounds.size.z < 3.5 &&
+        bounds.size.z < 2.8 &&
         mesh.geometry.hasAttribute("color") &&
         mesh.geometry.hasAttribute("normal") &&
         mesh.geometry.hasAttribute("uv") &&

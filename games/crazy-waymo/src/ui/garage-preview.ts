@@ -72,7 +72,7 @@ export class GaragePreview {
       turntable.visible = false;
       this.scene.add(turntable);
       this.turntables.set(sk.id, turntable);
-      const maxDim = Math.max(size.x, size.y * 1.4, size.z);
+      const maxDim = Math.max(Math.hypot(size.x, size.z), size.y * 1.4);
       this.camDist.set(sk.id, maxDim * 1.72);
     }
   }

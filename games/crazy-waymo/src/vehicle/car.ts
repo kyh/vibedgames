@@ -2,7 +2,13 @@ import * as THREE from "three";
 
 import type { ModelCache } from "../assets/loader.ts";
 import { ContactShadow, SHADOW_LIFT } from "./contact-shadow.ts";
-import { coachwork, lampHeight, setBrakeLamps, VISUAL_WHEEL_RADIUS } from "./coachwork.ts";
+import {
+  BODY_LENGTH_SCALE,
+  coachwork,
+  lampHeight,
+  setBrakeLamps,
+  VISUAL_WHEEL_RADIUS,
+} from "./coachwork.ts";
 import type { RaycastVehicle } from "./raycast-vehicle.ts";
 import { applyTrafficSunRim } from "./sun-rim.ts";
 import { radialGlowTexture } from "../fx/lamp-glow.ts";
@@ -10,6 +16,7 @@ import { CAR, ROAD_Y, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts"
 import type { Solid } from "../world/city.ts";
 import type { SolidIndex } from "../world/solid-index.ts";
 import { slopeQuaternion } from "../world/terrain.ts";
+import { TurnLean } from "./turn-lean.ts";
 import { DRY_WATER_CONTACT } from "./water-contact.ts";
 
 export interface CarInput {
@@ -196,6 +203,7 @@ interface NightRig {
 const buildNightRig = () => {
   const group = new THREE.Group();
   const glows = new THREE.Group();
+  glows.scale.z = BODY_LENGTH_SCALE;
   group.add(glows);
   const tex = radialGlowTexture();
   const headMats: THREE.SpriteMaterial[] = [];
@@ -286,7 +294,8 @@ export class Car {
   private yVel = 0;
   private vyGround = 0;
   slip = 0;
-  private roll = 0;
+  private readonly lean = new TurnLean();
+  private sprung: THREE.Object3D = new THREE.Group();
   private pitch = 0;
   private squash = 0;
   private steerSmoothed = 0;
@@ -329,7 +338,7 @@ export class Car {
     this.object3D.add(this.contactShadow.mesh);
     this.nightRig = buildNightRig();
     this.nightRig.glows.position.y = lampHeight(skin.id);
-    this.body.add(this.nightRig.group);
+    this.sprung.add(this.nightRig.group);
     this.setHeadlights(0);
     this.object3D.add(this.body);
     this.trafficRimDone = applyTrafficSunRim(cache);
@@ -340,6 +349,13 @@ export class Car {
   }
 
   private collectWheels() {
+    const sprung = this.body.getObjectByName("sprung-body");
+
+    if (!sprung) {
+      throw new TypeError("Missing sprung body");
+    }
+
+    this.sprung = sprung;
     const lamps = this.body.getObjectByName("stop-lamps");
     this.brakeLamps = lamps instanceof THREE.Mesh ? lamps : null;
     this.wheels.length = 0;
@@ -354,13 +370,13 @@ export class Car {
 
   setSkin(skinId: string) {
     const skin = skinById(skinId);
-    this.body.remove(this.nightRig.group);
+    this.sprung.remove(this.nightRig.group);
     this.object3D.remove(this.body);
     this.body = buildSkinBody(skin);
     this.collectWheels();
     this.contactShadow.setLayout(this.wheelLayout());
     this.nightRig.glows.position.y = lampHeight(skin.id);
-    this.body.add(this.nightRig.group);
+    this.sprung.add(this.nightRig.group);
     const nf = this.nightFactor;
     this.nightFactor = -1;
     this.setHeadlights(Math.max(0, nf));
@@ -447,7 +463,11 @@ export class Car {
     this.yVel = 0;
     this.vyGround = 0;
     this.slip = 0;
-    this.roll = 0;
+    this.lean.reset();
+    this.squash = 0;
+    this.lean.pose(this.sprung, VISUAL_WHEEL_RADIUS);
+    this.body.rotation.x = 0;
+    this.body.scale.setScalar(1);
     this.pitch = 0;
     this.steerSmoothed = 0;
 
@@ -676,6 +696,14 @@ export class Car {
     this.wasAirborne = airborneNow;
     this.yVel = lv.y;
 
+    this.lean.update(
+      dt,
+      this.steerSmoothed,
+      this.forwardSpeed,
+      this.isDrifting,
+      !airborneNow && !floating,
+    );
+    this.lean.pose(this.sprung, VISUAL_WHEEL_RADIUS);
     this.syncWheelsFromPhysics(dt, veh);
     this.contactShadow.update(dt, !airborneNow && !floating);
     this.squash = Math.max(0, this.squash - dt * 5.5);
@@ -743,7 +771,7 @@ export class Car {
 
     this.integrateAndCollide(dt, solids);
     this.verticalStep(dt);
-    this.visualLean(dt, input, speedFrac, physicsDrift, vForward);
+    this.visualLean(dt, input, physicsDrift, vForward);
     this.spinWheels(dt, vForward);
     this.contactShadow.update(dt, !this.airborne);
 
@@ -917,15 +945,8 @@ export class Car {
     }
   }
 
-  private visualLean(
-    dt: number,
-    input: CarInput,
-    speedFrac: number,
-    physicsDrift: boolean,
-    vForward: number,
-  ) {
-    const targetRoll = -input.steer * speedFrac * (physicsDrift ? 0.34 : 0.18);
-    this.roll += (targetRoll - this.roll) * Math.min(1, dt * 10);
+  private visualLean(dt: number, input: CarInput, physicsDrift: boolean, vForward: number) {
+    this.lean.update(dt, this.steerSmoothed, vForward, physicsDrift, !this.airborne);
     const targetPitch = pitchFor(input, vForward);
     this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * 8);
     this.squash = Math.max(0, this.squash - dt * 5.5);
@@ -1102,7 +1123,7 @@ export class Car {
     }
 
     this.object3D.position.copy(this.position);
-    this.body.rotation.z = this.roll;
+    this.lean.pose(this.sprung, VISUAL_WHEEL_RADIUS);
     this.body.rotation.x = this.pitch;
     const sq = this.squash;
     this.body.scale.set(1 + 0.12 * sq, 1 - 0.26 * sq, 1 + 0.12 * sq);
