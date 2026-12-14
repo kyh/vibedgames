@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { WORLD_H, WORLD_W } from "../shared/constants.ts";
 
-const GULL_COUNT = 48;
+const GULL_COUNT = 56;
 const KITE_COUNT = 7;
 
 const PERCH_COUNT = 900;
@@ -18,6 +18,7 @@ const GULL_PERCH_R = 150;
 const PIGEON_COLORS = [0x6d_70_78, 0x8a_8d_94, 0x55_58_5f, 0x9a_a0_a8];
 
 const FLOCKS: readonly { u: number; v: number; y: number; r: number }[] = [
+  { r: 19, u: 0.22, v: 0.4, y: 15 },
   { r: 55, u: 0.035, v: 0.32, y: 42 },
   { r: 45, u: 0.03, v: 0.58, y: 36 },
   { r: 50, u: 0.4, v: 0.075, y: 46 },
@@ -79,19 +80,23 @@ const GULL_VERT = `
   attribute vec3 aCenter;
   attribute vec4 aOrbit; // radius, angular speed, phase, scale
   uniform float uTime;
-  varying float vShade;
+  varying vec3 vFeather;
   #include <fog_pars_vertex>
   void main() {
     float ang = uTime * aOrbit.y + aOrbit.z;
     vec3 c = aCenter + vec3(cos(ang) * aOrbit.x, sin(ang * 0.7) * 3.0, sin(ang) * aOrbit.x);
     // Face along the orbit tangent (right-handed frame, gulls fly forward).
-    vec2 fwd = normalize(vec2(-sin(ang), cos(ang)));
+    vec2 fwd = sign(aOrbit.y)*vec2(-sin(ang), cos(ang));
     vec2 right = vec2(fwd.y, -fwd.x);
     // Wing flap: tips (|x|=1) beat, body stays level.
     vec3 p = position * aOrbit.w;
-    p.y += sin(uTime * 9.0 + aOrbit.z * 7.0) * 0.55 * abs(position.x) * aOrbit.w;
+    float flap = smoothstep(-0.25,0.35,sin(uTime * 1.6 + aOrbit.z));
+    p.y += (0.18 + flap * sin(uTime * 9.0 + aOrbit.z * 7.0) * 0.59) * abs(position.x) * aOrbit.w;
+    p.y += 0.32 * p.x * sign(aOrbit.y);
     vec3 world = c + vec3(right.x * p.x + fwd.x * p.z, p.y, right.y * p.x + fwd.y * p.z);
-    vShade = 0.82 + 0.18 * abs(position.x);
+    vFeather = mix(vec3(0.95,0.96,1.0),vec3(0.072,0.089,0.16),smoothstep(0.72,0.92,abs(position.x)));
+    if(position.z>0.39)vFeather=vec3(1.0,0.49,0.082);
+    vFeather *= 0.93+position.y*0.65;
     vec4 mvPosition = viewMatrix * vec4(world, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
@@ -100,10 +105,10 @@ const GULL_VERT = `
 
 const GULL_FRAG = `
   uniform float uDay;
-  varying float vShade;
+  varying vec3 vFeather;
   #include <fog_pars_fragment>
   void main() {
-    gl_FragColor = vec4(vec3(0.96, 0.97, 0.99) * vShade * (0.35 + 0.65 * uDay), 1.0);
+    gl_FragColor = vec4(vFeather * (0.35 + 0.65 * uDay), 1.0);
     #include <fog_fragment>
   }
 `;
@@ -195,14 +200,66 @@ const PERCH_FRAG = `
 `;
 
 const gullGeometry = () => {
-  // prettier-ignore
-  const pos = new Float32Array([
-    -1, 0, -0.1,   0, 0, 0.4,   0, 0, -0.25,
-     1, 0, -0.1,   0, 0, -0.25, 0, 0, 0.4,
-  ]);
+  const pos: number[] = [];
+
+  for (const side of [-1, 1]) {
+    const wing = [
+      [0.02, 0.02, 0.174, -0.137],
+      [0.365, 0.116, 0.215, -0.087],
+      [0.692, 0.09, 0.118, -0.116],
+      [1, -0.04, -0.18, -0.21],
+    ] as const;
+
+    let prev: readonly [number, number, number, number] = wing[0];
+
+    for (const v of wing.slice(1)) {
+      const [x, y, f, r] = v;
+      const [a, b, c, d] = prev;
+      pos.push(
+        side * a,
+        b,
+        c,
+        side * x,
+        y,
+        f,
+        side * x,
+        y,
+        r,
+        side * a,
+        b,
+        c,
+        side * x,
+        y,
+        r,
+        side * a,
+        b,
+        d,
+      );
+      prev = v;
+    }
+
+    pos.push(0, 0, -0.15, side * 0.133, 0.018, -0.47, 0, 0.02, -0.436);
+  }
+
+  const body = new THREE.SphereGeometry(1, 8, 5).scale(0.102, 0.098, 0.356);
+  const head = new THREE.SphereGeometry(0.095, 7, 4).translate(0, 0.059, 0.301);
+
+  const beak = new THREE.ConeGeometry(0.047, 0.16, 5)
+    .rotateX(Math.PI / 2)
+    .translate(0, 0.06, 0.447);
+
+  for (const part of [body, head, beak]) {
+    const p = part.getAttribute("position");
+
+    for (const k of part.index?.array ?? []) {
+      pos.push(p.getX(k), p.getY(k), p.getZ(k));
+    }
+
+    part.dispose();
+  }
 
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
 
   return geo;
 };
@@ -265,7 +322,7 @@ export class AmbientLife {
       const dir = i % 2 === 0 ? 1 : -1;
       orbits[i * 4 + 1] = dir * (0.14 + rng() * 0.12);
       orbits[i * 4 + 2] = rng() * Math.PI * 2;
-      orbits[i * 4 + 3] = 1.6 + rng() * 1.1;
+      orbits[i * 4 + 3] = 0.91 + rng() * 0.49;
     }
 
     gullGeo.setAttribute("aCenter", new THREE.InstancedBufferAttribute(centers, 3));

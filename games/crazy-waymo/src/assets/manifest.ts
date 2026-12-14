@@ -3,8 +3,6 @@ import { BASE_URL } from "#vite-env";
 export const modelUrl = (category: string, name: string) =>
   `${BASE_URL}models/${category}/${name}.glb`;
 
-export const PLAYER_CAR = "waymo";
-
 export const TRAFFIC_CARS = [
   "sedan",
   "sedan-sports",
@@ -23,14 +21,6 @@ export const TRAFFIC_CARS = [
 export const SERVICE_CARS = ["ambulance", "firetruck", "garbage-truck"] as const;
 export const CONSTRUCTION_VEHICLES = ["tractor", "tractor-shovel"] as const;
 export const POLICE_CAR = "police";
-
-export const GEN_ROBOTAXIS = [
-  "robotaxi-cruise",
-  "robotaxi-zoox",
-  "robotaxi-cybercab",
-  "lyft-sedan",
-  "uber-sedan",
-] as const;
 
 export const ROAD_BRIDGE = "road-bridge";
 export const BRIDGE_PILLAR = "bridge-pillar";
@@ -188,7 +178,6 @@ export const PROPS = [
 const ROADS = [ROAD_BRIDGE, BRIDGE_PILLAR, BRIDGE_PILLAR_WIDE] as const;
 
 export const earlyModelUrls = () => [
-  modelUrl("cars", PLAYER_CAR),
   modelUrl("props", TREE_LARGE),
   modelUrl("props", TREE_SMALL),
   modelUrl("props", PROP_WATERTOWER),
@@ -197,7 +186,7 @@ export const earlyModelUrls = () => [
 
 export const allModelUrls = () => {
   const urls: string[] = [];
-  urls.push(modelUrl("cars", PLAYER_CAR), modelUrl("cars", POLICE_CAR));
+  urls.push(modelUrl("cars", POLICE_CAR));
 
   for (const c of TRAFFIC_CARS) {
     urls.push(modelUrl("cars", c));
@@ -243,6 +232,7 @@ export const lateModelUrls = () => {
 };
 
 export const editorModelUrls = () => [
+  modelUrl("cars", "waymo"),
   ...KK_CARS.map((c) => modelUrl("cars", c)),
   ...KK_PROPS_EXTRA.map((p) => modelUrl("props", p)),
 ];

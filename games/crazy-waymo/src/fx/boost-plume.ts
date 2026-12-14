@@ -129,6 +129,7 @@ const PLUME_VERT = `
 
 const PLUME_FRAG = `
   uniform float uIntensity;
+  uniform float uTime;
   uniform float uGain;
   uniform vec3 uTint;
   varying float vU;
@@ -154,7 +155,12 @@ const PLUME_FRAG = `
     float headOn = 1.0 - 0.68 * smoothstep(0.75, 0.97, vAlign);
     float a = axial * (0.42 * body + 0.74 * spine) * mix(1.0, 0.80, vAlign) * headOn * vFade
       * ${PLUME_ALPHA};
-    rgb *= uIntensity * uGain;
+    // Sweeping pressure bands travel down the core without modulating the
+    // entire flame. The root and outer silhouette stay steady at speed.
+    float wave = abs(fract(3.7 * vU - uTime * 2.6) - 0.5) + abs(vSide) * 0.55;
+    float pulse = (1.0 - smoothstep(0.19, 0.36, wave)) * smoothstep(0.08, 0.24, vU);
+    rgb = mix(rgb, mid, pulse * 0.32);
+    rgb *= uIntensity * uGain * (0.92 + 0.32 * pulse);
     float mx = max(rgb.r, max(rgb.g, rgb.b));
     float knee = ${REINHARD_CLIP} * (1.0 + 1.6 * a);
     rgb *= 1.0 / (1.0 + mx * knee);
@@ -231,6 +237,7 @@ export class BoostPlume {
     const mat = new THREE.ShaderMaterial({
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      forceSinglePass: true,
       fragmentShader: PLUME_FRAG,
       side: THREE.DoubleSide,
       transparent: true,

@@ -1,14 +1,15 @@
+import { isMesh } from "../shared/three-guards.ts";
 import * as THREE from "three";
 
 import { WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
 import { drawDistance } from "../render/quality.ts";
+import { parcelPreview } from "./parcel-preview.ts";
 import { parcelMeshOf } from "./parcel-build.ts";
 import { buildParcelGeometrySteps } from "./parcel-mesh.ts";
 import type { DetailLevel, ParcelGeometry } from "./parcel-mesh.ts";
 import type { ParcelLot, ParcelPlan } from "./parcel-plan.ts";
 import { packedCentre, unpackLots, unpackPlans } from "./parcel-pack.ts";
 import type { PackedLots, PackedPlans } from "./parcel-pack.ts";
-import { isMesh } from "../shared/three-guards.ts";
 
 export const STREAM_CELL = 80;
 const STREAM_PAD = 60;
@@ -16,6 +17,9 @@ const STREAM_PAD = 60;
 /** A cell is freed this far beyond the build radius, so a U-turn does not thrash. */
 export const STREAM_HYSTERESIS = 80;
 const BUILD_BUDGET_MS = 3;
+const PREVIEW_BYTES_PER_CORNER = 5 * 18 + 9 * Uint32Array.BYTES_PER_ELEMENT;
+const PREVIEW_MS = 1.25;
+const PREVIEW_BYTES = 4 * 1024 * 1024;
 const FACADE_RADIUS = 220;
 const FACADE_HYSTERESIS = 40;
 
@@ -93,6 +97,7 @@ export const geometryBytes = (geometry: ParcelGeometry) => {
 };
 
 interface CellSource {
+  readonly previewEstimate: number;
   readonly plans: PackedPlans;
   readonly planIdx: Uint32Array;
   readonly lots: PackedLots;
@@ -111,7 +116,7 @@ interface Cell {
     | {
         readonly kind: "resident";
         readonly group: THREE.Group;
-        readonly detail: DetailLevel;
+        readonly detail: DetailLevel | "preview";
         readonly verts: number;
         readonly bytes: number;
       };
@@ -151,10 +156,29 @@ const cellIndices = (p: PackedPlans | PackedLots) => {
   return cells;
 };
 
+export const parcelPriority = (distance: number, dx: number, dz: number, view?: THREE.Matrix4) => {
+  const near = 2 * STREAM_CELL;
+
+  if (!view || distance <= near) {
+    return distance;
+  }
+
+  const m = view.elements;
+  const depth = -(dx * m[8] + dz * m[10]);
+  const lateral = Math.abs(dx * m[0] + dz * m[2]);
+
+  if (depth > 0 && lateral <= depth + STREAM_CELL) {
+    return distance;
+  }
+
+  return distance + Math.min(720, (distance - near) * 3);
+};
+
 interface Want {
   readonly cell: Cell;
   readonly distance: number;
   readonly detail: DetailLevel;
+  readonly previewPriority: number;
 }
 
 export class ParcelStreamer {
@@ -164,6 +188,8 @@ export class ParcelStreamer {
   private builtMs = 0;
   private pending = 0;
   private building: CellBuild | null = null;
+  private preview: Pick<CellBuild, "cell" | "steps"> | null = null;
+  private previewBytes = 0;
   private readonly root: THREE.Object3D;
   private readonly detail: DetailLevel;
 
@@ -187,6 +213,9 @@ export class ParcelStreamer {
       const gx = Math.floor(key / 4096);
       const gz = key % 4096;
 
+      const planIdx = Uint32Array.from(planCells.get(key) ?? []);
+      const corners = planIdx.reduce((sum, i) => sum + (plans.n[i] ?? 0), 0);
+
       const cell: Cell = {
         cx: (gx + 0.5) * STREAM_CELL - WORLD_HALF_X,
         cz: (gz + 0.5) * STREAM_CELL - WORLD_HALF_Z,
@@ -195,7 +224,8 @@ export class ParcelStreamer {
         source: {
           lotIdx: Uint32Array.from(lotCells.get(key) ?? []),
           lots,
-          planIdx: Uint32Array.from(planCells.get(key) ?? []),
+          planIdx,
+          previewEstimate: corners * PREVIEW_BYTES_PER_CORNER,
           plans,
         },
         targetDetail: 0,
@@ -214,6 +244,10 @@ export class ParcelStreamer {
 
   /** Drop a tile's cells: resident geometry disposes, queued work is abandoned. */
   removeTile(tile: number) {
+    if (this.preview?.cell.tile === tile) {
+      this.preview = null;
+    }
+
     if (this.building && this.building.cell.tile === tile) {
       this.building = null;
     }
@@ -240,7 +274,7 @@ export class ParcelStreamer {
         continue;
       }
 
-      if (c.residence.detail > 0) {
+      if (c.residence.detail !== "preview" && c.residence.detail > 0) {
         detailedCells += 1;
       }
 
@@ -265,7 +299,7 @@ export class ParcelStreamer {
    * between parcels, nearest first, and atomically replace completed cells.
    * Editor show-all is explicit synchronous work, independent of the budget.
    */
-  update(x: number, z: number, radius: number) {
+  update(x: number, z: number, radius: number, view?: THREE.Matrix4) {
     const started = performance.now();
     const fill = this.view === null || radius === Infinity;
 
@@ -277,7 +311,7 @@ export class ParcelStreamer {
       this.view === null || Math.hypot(x - this.view.x, z - this.view.z) > STREAM_CELL * 2;
 
     this.view = { x, z };
-    const want = this.wanted(x, z, reach, jump);
+    const want = this.wanted(x, z, reach, jump, view);
     this.pending = want.length;
     const { building } = this;
 
@@ -288,12 +322,15 @@ export class ParcelStreamer {
       this.building = null;
     }
 
+    want.sort((a, b) => a.distance - b.distance);
+    this.updatePreviews(want, started, jump, fill);
+
     if (want.length === 0) {
       return;
     }
 
-    want.sort((a, b) => a.distance - b.distance);
     const deadline = fill ? Infinity : started + BUILD_BUDGET_MS;
+
     let advanced = false;
 
     while (want.length > 0 && (!advanced || performance.now() < deadline)) {
@@ -341,7 +378,78 @@ export class ParcelStreamer {
     }
   }
 
-  private wanted(x: number, z: number, radius: number, jump: boolean) {
+  private updatePreviews(want: readonly Want[], started: number, jump: boolean, fill: boolean) {
+    if (jump) {
+      this.preview = null;
+    }
+
+    if (fill || want.length <= 4) {
+      this.preview = null;
+
+      return;
+    }
+
+    const t0 = performance.now();
+    this.coverVisibleGaps(want, started + PREVIEW_MS);
+    this.builtMs += performance.now() - t0;
+  }
+
+  private coverVisibleGaps(want: readonly Want[], deadline: number) {
+    const gaps = want.filter(
+      ({ cell, previewPriority }) =>
+        previewPriority < Infinity &&
+        cell !== this.building?.cell &&
+        cell !== want[0]?.cell &&
+        cell.source.planIdx.length > 0,
+    );
+
+    gaps.sort((a, b) => a.previewPriority - b.previewPriority);
+
+    if (this.preview && !gaps.some(({ cell }) => cell === this.preview?.cell)) {
+      this.preview = null;
+    }
+
+    for (const next of gaps) {
+      const { cell } = next;
+
+      if (cell.residence.kind !== "absent") {
+        continue;
+      }
+
+      if (performance.now() >= deadline || this.previewBytes >= PREVIEW_BYTES) {
+        return;
+      }
+
+      if (!this.preview) {
+        const { plans, planIdx, previewEstimate } = cell.source;
+
+        if (this.previewBytes + previewEstimate > PREVIEW_BYTES) {
+          continue;
+        }
+
+        this.preview = { cell, steps: parcelPreview(plans, planIdx, cell.cx, cell.cz, STREAM_PAD) };
+      }
+
+      const job = this.preview;
+      let result = job.steps.next();
+
+      while (result.done !== true && performance.now() < deadline) {
+        result = job.steps.next();
+      }
+
+      if (result.done !== true) {
+        return;
+      }
+
+      this.preview = null;
+
+      if (job.cell.residence.kind === "absent") {
+        this.install(job.cell, "preview", result.value);
+      }
+    }
+  }
+
+  private wanted(x: number, z: number, radius: number, jump: boolean, view?: THREE.Matrix4) {
     const want: Want[] = [];
     const drop = radius + (jump ? 0 : STREAM_HYSTERESIS);
 
@@ -353,26 +461,44 @@ export class ParcelStreamer {
 
       if (c.residence.kind === "absent") {
         if (d < radius) {
-          want.push({ cell: c, detail, distance: d });
+          const distance = parcelPriority(d, c.cx - x, c.cz - z, view);
+          const m = view?.elements;
+
+          const previewPriority =
+            m && distance === d && d > STREAM_CELL * 2
+              ? d + Math.abs((c.cx - x) * m[0] + (c.cz - z) * m[2])
+              : Infinity;
+
+          want.push({ cell: c, detail, distance, previewPriority });
         }
-      } else if (d > drop) {
+      } else if (d > drop || (oldDetail === "preview" && d >= radius)) {
         this.free(c);
       } else if (detail !== oldDetail) {
-        want.push({ cell: c, detail, distance: d });
+        want.push({
+          cell: c,
+          detail,
+          distance: parcelPriority(d, c.cx - x, c.cz - z, view),
+          previewPriority: Infinity,
+        });
       }
     }
 
     return want;
   }
 
-  private install(c: Cell, detail: DetailLevel, geometry: ParcelGeometry) {
+  private install(c: Cell, detail: DetailLevel | "preview", geometry: ParcelGeometry) {
+    if (this.preview?.cell === c) {
+      this.preview = null;
+    }
+
     const group = new THREE.Group();
-    group.name = "parcel-cell";
+    group.name = detail === "preview" ? "parcel-preview" : "parcel-cell";
 
     for (const g of geometry.geos) {
       const mesh = parcelMeshOf(g);
       mesh.name = `parcel-${g.tier}-${g.mat}`;
-      mesh.castShadow = detail > 0 && (g.mat === "wall" || g.mat === "facade");
+      mesh.castShadow =
+        detail !== "preview" && detail > 0 && (g.mat === "wall" || g.mat === "facade");
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
@@ -386,6 +512,11 @@ export class ParcelStreamer {
       kind: "resident",
       verts: geometry.stats.vertices,
     };
+
+    if (detail === "preview") {
+      this.previewBytes += c.residence.bytes;
+    }
+
     this.root.add(group);
     group.updateMatrixWorld(true);
     group.traverse((object) => {
@@ -404,6 +535,10 @@ export class ParcelStreamer {
       if (isMesh(child)) {
         child.geometry.dispose();
       }
+    }
+
+    if (c.residence.detail === "preview") {
+      this.previewBytes -= c.residence.bytes;
     }
 
     this.root.remove(c.residence.group);

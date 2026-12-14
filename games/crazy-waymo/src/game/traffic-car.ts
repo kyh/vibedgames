@@ -1,3 +1,4 @@
+import type { Bounds } from "../assets/loader.ts";
 import type { RigidBody } from "#rapier";
 import * as THREE from "three";
 
@@ -88,6 +89,7 @@ interface NodePhase {
 }
 
 export class TrafficCar {
+  readonly lampBounds?: Bounds;
   readonly object3D: THREE.Object3D;
   readonly kind: VehicleKind;
   readonly position = new THREE.Vector3();
@@ -112,6 +114,7 @@ export class TrafficCar {
   private brakeTimer = 0;
   private honkCooldown = 0;
   private yaw = 0;
+  private lean = 0;
   private readonly targetQuat = new THREE.Quaternion();
   private clearedNode = -1;
   private stopHeld = 0;
@@ -129,7 +132,9 @@ export class TrafficCar {
     network: RoadNetwork,
     rng: Rng,
     nodeClaims: Map<number, { car: TrafficCar; t: number }>,
+    lampBounds?: Bounds,
   ) {
+    this.lampBounds = lampBounds;
     this.network = network;
     this.rng = rng;
     this.nodeClaims = nodeClaims;
@@ -172,6 +177,13 @@ export class TrafficCar {
 
   private writeMatrices() {
     CAR_M4.makeRotationFromQuaternion(this.object3D.quaternion).setPosition(this.object3D.position);
+
+    if (!this.wrecked && Math.abs(this.lean) > 0.0001) {
+      const m = CAR_M4.elements;
+      m[4] += this.lean * m[0];
+      m[5] += this.lean * m[1];
+      m[6] += this.lean * m[2];
+    }
 
     for (const p of this.parts) {
       PART_M4.multiplyMatrices(CAR_M4, p.local);
@@ -363,6 +375,8 @@ export class TrafficCar {
       d += Math.PI * 2;
     }
 
+    const targetLean = THREE.MathUtils.clamp(-d * speed * 0.033, -0.093, 0.093);
+    this.lean = dt === 0 ? 0 : THREE.MathUtils.lerp(this.lean, targetLean, Math.min(1, dt * 9));
     this.yaw += d * Math.min(1, dt * 8);
     const n = city.normalInto(SCRATCH_N, px, pz);
     slopeQuaternion(this.targetQuat, this.yaw, n);

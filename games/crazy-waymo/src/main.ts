@@ -327,7 +327,7 @@ if (trailerMode) {
   void (async () => {
     const [{ startTrailer }] = await Promise.all([import("./trailer/trailer-director.ts"), loaded]);
     await game.ready;
-    await game.prepareTrailer();
+    game.prepareTrailer();
     startTrailer(game, () => {
       drawScene();
 

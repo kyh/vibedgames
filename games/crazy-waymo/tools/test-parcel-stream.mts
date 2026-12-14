@@ -1,10 +1,10 @@
 import { mock } from "node:test";
 import { isDeepStrictEqual } from "node:util";
-import { Box3, Group } from "three";
+import { Box3, Group, Matrix4 } from "three";
 import { buildParcelGeometry, buildParcelGeometrySteps } from "../src/world/parcel-mesh.ts";
 import type { DetailLevel } from "../src/world/parcel-mesh.ts";
 import type { ParcelLot, ParcelPlan } from "../src/world/parcel-plan.ts";
-import { ParcelStreamer } from "../src/world/parcel-stream.ts";
+import { parcelPriority, ParcelStreamer } from "../src/world/parcel-stream.ts";
 import { packLots, packPlans } from "../src/world/parcel-pack.ts";
 import { isMesh } from "../src/shared/three-guards.ts";
 import { inOrder } from "../src/shared/paced.ts";
@@ -113,7 +113,79 @@ const checkLodReplacement = (check: Check) => {
   lod.update(4000, 4000, 0);
 };
 
+const checkPreview = (check: Check) => {
+  const root = new Group();
+  const plans = Array.from({ length: 8 }, (_, cell) => block(960 + cell * 80)).flat();
+  const stream = streamer(root, plans, [], 1);
+  const view = new Matrix4().makeRotationY(-Math.PI / 2);
+  stream.update(0, 0, 600, view);
+  stream.update(1000, 0, 600, view);
+  const previews = root.children.filter((group) => group.name === "parcel-preview");
+  const bounds = new Box3();
+  let disposed = 0;
+
+  const onDispose = () => {
+    disposed += 1;
+  };
+
+  for (const group of previews) {
+    bounds.expandByObject(group);
+
+    for (const child of group.children) {
+      if (isMesh(child)) {
+        child.geometry.addEventListener("dispose", onDispose);
+      }
+    }
+  }
+
+  check(
+    "Distant buildings appear before detailed cells finish on a camera jump",
+    stream.stats().pending > 0 &&
+      previews.length > 0 &&
+      bounds.min.x === 1135 &&
+      bounds.min.y === 0 &&
+      Math.abs(bounds.max.y - 4.8) < 0.001,
+    `${previews.length} preview cells x=${bounds.min.x} y=${bounds.min.y}..${bounds.max.y}, ${stream.stats().pending} still pending`,
+  );
+  drain(stream, 1000, 0, 600);
+  const expectedRoot = new Group();
+  const expected = streamer(expectedRoot, plans, [], 1);
+  expected.update(1000, 0, 600, view);
+  check(
+    "Completed cells replace previews without duplicate meshes or retained bytes",
+    disposed === previews.length &&
+      root.children.every((group) => group.name === "parcel-cell") &&
+      stream.stats().bytes === expected.stats().bytes &&
+      stream.stats().verts === expected.stats().verts,
+  );
+  stream.update(0, 0, 600, view);
+  stream.update(1000, 0, 600, view);
+  stream.removeTile(0);
+  stream.update(1000, 0, 600, view);
+  check(
+    "Evicting a partially streamed destination retires preview work",
+    stream.stats().pending === 0 && stream.stats().bytes === 0 && root.children.length === 0,
+  );
+};
+
 export const checkParcelStreaming = async (check: Check) => {
+  const forward = new Matrix4();
+  check(
+    "Nearby rear parcels still build before distant front parcels",
+    parcelPriority(140, 0, 140, forward) < parcelPriority(400, 0, -400, forward),
+  );
+  check(
+    "Pending visible hillside builds before offscreen distant blocks",
+    parcelPriority(630, 0, -630, forward) < parcelPriority(350, 0, 350, forward),
+  );
+  check(
+    "Turning the camera reverses streaming priority",
+    parcelPriority(350, 0, 350, forward.makeRotationY(Math.PI)) === 350,
+  );
+  check(
+    "Without a camera, parcel priority remains distance based",
+    parcelPriority(350, 0, 350) === 350,
+  );
   const plans = block(0);
   const [first] = plans;
 
@@ -221,6 +293,28 @@ export const checkParcelStreaming = async (check: Check) => {
     );
     editor.update(4000, 4000, 0);
 
+    clockStep = 0.055;
+    checkPreview(check);
+    const gapRoot = new Group();
+    const oversized = Array.from({ length: 8400 }, (_, i) => house(1135, 0, i));
+
+    const gaps = streamer(
+      gapRoot,
+      [...block(960), ...block(1040), ...oversized, ...block(1280)],
+      [],
+      1,
+    );
+
+    const view = new Matrix4().makeRotationY(-Math.PI / 2);
+    gaps.update(0, 0, 600, view);
+    gaps.update(1000, 0, 600, view);
+    check(
+      "A preview larger than the entire budget cannot block a smaller visible cell",
+      gapRoot.children.some(
+        (group) => group.name === "parcel-preview" && new Box3().setFromObject(group).min.x >= 1280,
+      ),
+    );
+    gaps.removeTile(0);
     clockStep = 10;
     const slowRoot = new Group();
     const slow = streamer(slowRoot, [...plans, ...block(1000)], [], 1);

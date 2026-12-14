@@ -1,9 +1,10 @@
 import * as THREE from "three";
 
-const TOON_EDGE = 0.08;
-const TOON_SOFT = 0.06;
-const TOON_FLOOR = 0.3;
-const TOON_MIX = 0.85;
+const TOON_EDGE = 0.19;
+const TOON_SOFT = 0.18;
+const TOON_FLOOR = 0.22;
+const TOON_MIX = 0.48;
+
 const TOON_FADE_LO = 0.1;
 const TOON_FADE_HI = 0.3;
 const TOON_VIBRANCE = 0.42;

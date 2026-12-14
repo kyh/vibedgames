@@ -114,7 +114,9 @@ export const applyMaterialBreakup = (mat: THREE.Material, cfg: BreakupConfig) =>
 
   const prev = mat.onBeforeCompile.bind(mat);
   const prevKey = mat.customProgramCacheKey();
-  const cfgKey = `kbreakup:${JSON.stringify(cfg)}`;
+  const paint = mat.color.getHex();
+  const steel = !mat.map && (paint === 0xc0_36_2c || paint === 0xa9_32_27);
+  const cfgKey = `kbreakup:${JSON.stringify(cfg)}:${steel}`;
 
   mat.onBeforeCompile = (shader, renderer) => {
     prev(shader, renderer);
@@ -164,6 +166,22 @@ vec2 kbPlane(vec3 p, float period) { return (p.xz + p.y * 0.71) / period; }`,
       .replace(
         FRAG_ANCHOR,
         `{
+  ${
+    steel
+      ? `// Warm upper flanges, cooler undersides and a narrow line of
+  // reflected sky along the outer faces of the suspension cables.
+  vec3 steelN = transformDirectionByInverseViewMatrix(normal, viewMatrix);
+  float rim = 1.0 - abs(dot(normal,normalize(vViewPosition)));
+  float sky = smoothstep(-0.76,0.89,steelN.y);
+  diffuseColor.rgb *= mix(vec3(0.71,0.72,0.89),vec3(1.95,2.5,1.88),sky);
+  diffuseColor.rgb += vec3(0.26,0.057,0.023) * rim*rim;
+  // Plate joins follow the tower height, fading below pixel scale.
+  float band = abs(fract(vKbWorld.y*0.5)-0.5);
+  float join = (1.0 - smoothstep(0.008,0.038,band)) * (1.0 - smoothstep(0.035,0.16,fwidth(vKbWorld.y)));
+  diffuseColor.rgb *= 1.0 - 0.29*join;
+  roughnessFactor *= 0.83;`
+      : ""
+  }
   float kbA = kbNoise(kbPlane(vKbWorld, ${f(cfg.period)})) - 0.5;
   diffuseColor.rgb *= mix(vec3(1.0), mix(${hueRatio(cfg.cool)}, ${hueRatio(cfg.warm)}, kbA + 0.5), ${f(cfg.hueAmp)});
   float kbSettle = smoothstep(${f(cfg.settleNear)}, ${f(cfg.settleFar)}, distance(vKbWorld, cameraPosition));

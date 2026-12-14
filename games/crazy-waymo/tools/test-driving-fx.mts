@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { BoostPlume } from "../src/fx/boost-plume.ts";
 import { DriftTrails } from "../src/fx/trails.ts";
 import { ChaseCamera } from "../src/fx/camera-rig.ts";
+import { renderCapabilities, setRenderCapabilities } from "../src/render/capabilities.ts";
 import { CAMERA } from "../src/shared/constants.ts";
 import { buildFreeways, isFreewayDeckContact } from "../src/world/freeways.ts";
 import { makeLandClassAt, wheelSurface } from "../src/world/land-class.ts";
@@ -98,6 +99,80 @@ const sampleFreewayDeck = (
   return { approach, matched, samples, slopes, span, underpass };
 };
 
+const findConcrete = (group: THREE.Group) => {
+  const m = group.getObjectByName("freeway-concrete");
+
+  if (!m || !isMesh(m)) {
+    throw new TypeError("Freeway structure missing");
+  }
+
+  return m;
+};
+
+const orderedTriangles = (mesh: THREE.Mesh) => {
+  const pos = mesh.geometry.getAttribute("position");
+  const uv = mesh.geometry.getAttribute("uv");
+  const normal = mesh.geometry.getAttribute("normal");
+  const keys: string[] = [];
+
+  for (let i = 0; i < pos.count; i += 3) {
+    let key = "";
+
+    for (let j = i; j < i + 3; j += 1) {
+      key += `${[
+        pos.getX(j),
+        pos.getY(j),
+        pos.getZ(j),
+        normal.getX(j),
+        normal.getY(j),
+        normal.getZ(j),
+        uv.getX(j),
+        uv.getY(j),
+      ].join(",")}|`;
+    }
+
+    keys.push(key);
+  }
+
+  return keys.toSorted();
+};
+
+const checkViaduct = (check: Check, world: AuditWorld) => {
+  const saved = renderCapabilities();
+
+  try {
+    setRenderCapabilities({ multiDraw: false });
+    const base = buildFreeways(world.terrain, world.network);
+    setRenderCapabilities({ multiDraw: true });
+    const split = buildFreeways(world.terrain, world.network);
+    const before = findConcrete(base);
+    const after = findConcrete(split);
+    check(
+      "Viaduct sections retain one multi-draw batch",
+      after instanceof THREE.BatchedMesh && after.instanceCount > 1 && after.perObjectFrustumCulled,
+    );
+    const first = orderedTriangles(before);
+    const second = orderedTriangles(after);
+    check(
+      "Sectioning preserves the position, winding, normals and member channels of every viaduct triangle",
+      first.length === second.length && first.every((k, i) => k === second[i]),
+      `${first.length} triangles`,
+    );
+
+    for (const group of [base, split]) {
+      group.traverse((object) => {
+        if (object instanceof THREE.BatchedMesh) {
+          object.dispose();
+        } else if (isMesh(object)) {
+          object.geometry.dispose();
+        }
+      });
+    }
+  } finally {
+    setRenderCapabilities(saved);
+  }
+};
+
 const checkFreewayContacts = (check: Check, world: AuditWorld) => {
   const group = buildFreeways(world.terrain, world.network);
   const deck = group.getObjectByName("freeway-deck");
@@ -138,6 +213,7 @@ const checkFreewayContacts = (check: Check, world: AuditWorld) => {
 /** This shipped pier stands over a ground cut, below the uncorrected field. */
 export const checkWorldDrivingFx = (check: Check, world: AuditWorld, rest: CityRestPayload) => {
   checkFreewayContacts(check, world);
+  checkViaduct(check, world);
   const surface = new DriveSurface(world.terrain, world.plan, () => world.network);
   surface.addDecks(rest.decks);
   const x = 196.144;
@@ -353,6 +429,14 @@ const checkHillCamera = (check: Check) => {
 
 const checkTrailsAndPlume = (check: Check) => {
   const trails = new DriftTrails((x) => x * 0.4);
+  const side = trails.mesh.geometry.getAttribute("aSide");
+  check(
+    "drift ribbon shades both edges in one pass",
+    !Array.isArray(trails.mesh.material) &&
+      trails.mesh.material.forceSinglePass &&
+      side.getX(0) === -1 &&
+      side.getX(1) === 1,
+  );
   trails.emit(0, 10, 10, 0, 1, 1);
   trails.emit(0, 10, 11, 0, 1, 1);
   trails.update(1 / 60);
@@ -436,6 +520,32 @@ export const checkDrivingFx = (check: Check) => {
   camera.snapTo({ heading: 0, position: new THREE.Vector3(0, 1.2, 0) });
   check("overhead deck is never mistaken for the camera floor", camera.camera.position.y < 6);
 
+  const moving = {
+    forwardSpeed: 30,
+    speed: 30,
+    steer: 0,
+    heading: 0,
+    position: new THREE.Vector3(),
+    velAngle: 0,
+    slip: 0,
+    isBoosting: false,
+  };
+
+  const chase = new ChaseCamera(16 / 9);
+  const solids = new SolidIndex([]);
+  chase.snapTo(moving);
+
+  for (let i = 0; i < 120; i += 1) {
+    moving.position.z += 0.5;
+    chase.update(1 / 60, moving, solids);
+  }
+
+  const gap = moving.position.z - chase.camera.position.z;
+  check(
+    "High-speed camera stays within 13 units of a moving car",
+    gap > 10 && gap < 13,
+    gap.toFixed(2),
+  );
   checkStackedDecks(check, camera);
   checkHillCamera(check);
   checkTrailsAndPlume(check);

@@ -55,6 +55,8 @@ const GROUND_SEGS_Z = Math.max(20, Math.round(GROUND_TILE_D / 9));
 const GROUND_STEP_X = GROUND_TILE_W / GROUND_SEGS_X;
 const GROUND_STEP_Z = GROUND_TILE_D / GROUND_SEGS_Z;
 
+export const GROUND_VERTEX_REACH = Math.max(GROUND_STEP_X, GROUND_STEP_Z) + 0.1;
+
 const scrFwd = new THREE.Vector3();
 const scrRight = new THREE.Vector3();
 const scrRealFwd = new THREE.Vector3();

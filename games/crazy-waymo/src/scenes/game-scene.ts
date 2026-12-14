@@ -14,6 +14,9 @@ import { ChaseCamera } from "../fx/camera-rig.ts";
 import { SkyClouds } from "../fx/clouds.ts";
 import { Harbor } from "../fx/harbor.ts";
 import { ImpactStars } from "../fx/impact-stars.ts";
+import { LakeGarden } from "../fx/lake-garden.ts";
+import { SidewalkLife } from "../fx/sidewalk-life.ts";
+import { Meadow } from "../fx/meadow.ts";
 import type { SmashCones } from "../fx/cones.ts";
 import type { Debris } from "../fx/debris.ts";
 import type { LampGlow } from "../fx/lamp-glow.ts";
@@ -25,6 +28,7 @@ import { SignalLights } from "../fx/signal-lights.ts";
 import type { SkidMarks } from "../fx/skids.ts";
 import { SpeedLines } from "../fx/speedlines.ts";
 import { VehicleFxRig } from "../fx/vehicle-fx.ts";
+
 import { SEA_Y } from "../world/water.ts";
 import { VehicleLights } from "../fx/vehicle-lights.ts";
 import { Shockwaves } from "../fx/shockwaves.ts";
@@ -79,7 +83,7 @@ import type { Car, CarInput } from "../vehicle/car.ts";
 import type { CityModel, Garage } from "../world/city.ts";
 import { HECKLES, SpeechBubbles, TRAFFIC_QUIPS } from "../fx/speech-bubbles.ts";
 import type { TrafficQuip } from "../fx/speech-bubbles.ts";
-import { ROBOTAXI_SKINS, skinById, skinModelUrl } from "../vehicle/car.ts";
+import { ROBOTAXI_SKINS, skinById } from "../vehicle/car.ts";
 import { districtAt, landFactor } from "../world/sf-map.ts";
 import {
   CeilingIndex,
@@ -93,8 +97,6 @@ import { delay } from "../shared/wait.ts";
 import { unreachable } from "../shared/unreachable.ts";
 
 const HALF_PI = Math.PI / 2;
-
-const GARAGE_PREFETCH_DIST = 140;
 
 const clampToPlayArea = (v: number, half: number) =>
   Math.min(half - STAGE_MARGIN, Math.max(-(half - STAGE_MARGIN), v));
@@ -348,7 +350,7 @@ export interface TrailerStage {
   sayTraffic: (car: TrafficCar, quip: TrafficQuip) => void;
   /** Open the garage showroom over the shot with its pad markers. Every skin
    *  equips without a purchase and nothing reaches saved progress. */
-  openShowroom: () => Promise<void>;
+  openShowroom: () => void;
   closeShowroom: () => void;
   /** Put the taxi back in a skin between takes (session only). */
   wearSkin: (skinId: string) => void;
@@ -381,7 +383,7 @@ export class GameScene {
   private garageOpen = false;
   private garageEl: HTMLDivElement | null = null;
   private garagePreview: GaragePreview | null = null;
-  private showroomLoad: Promise<void> | null = null;
+
   private readonly ownedSkins = new Set<string>(["waymo"]);
   private readonly netRate = new FixedRate(NET_TICK_HZ);
   private netAt = 0;
@@ -394,10 +396,14 @@ export class GameScene {
   private signalLights: SignalLights | null = null;
   skids: SkidMarks | null = null;
   private debris: Debris | null = null;
+
   private readonly speedLines = this.mobileUi ? new SpeedLines() : null;
   private readonly clouds = new SkyClouds(this.mobileUi);
+  private readonly lakeGarden = new LakeGarden();
+  private readonly pedestrians = new SidewalkLife(this.mobileUi);
+  private readonly meadow = new Meadow(this.mobileUi);
   private readonly marineSky = new MarineSky();
-  trails: DriftTrails | null = null;
+  private trails: DriftTrails | null = null;
   private readonly vehicleFx = new VehicleFxRig(
     this.fx,
     () => this.trails,
@@ -622,6 +628,7 @@ export class GameScene {
     this.sun.position.copy(SUN_DIR).multiplyScalar(90);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = this.mobileUi ? 1.15 : 1.65;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 260;
     const sc = this.sun.shadow.camera;
@@ -718,7 +725,10 @@ vec3 ocGerstner(vec2 p, float t) {
             // ~300u this term is 1 and the crest lines are untouched.
             float ocPxN = fwidth(vOceanPos.x) + fwidth(vOceanPos.z);
             float ocFlat = 1.0 - smoothstep(2.0, 14.0, ocPxN);
-            normal = normalize(normal + vec3(-g.x, 0.0, -g.z) * (0.28 * ocFlat / max(1.0 - g.y, 0.35)));
+            // The wave slopes are in world space. Rotate them with the camera
+            // before combining with Three's view-space lighting normal.
+            vec3 ocTilt = mat3(viewMatrix) * vec3(-g.x, 0.0, -g.z);
+            normal = normalize(normal + ocTilt * (0.28 * ocFlat / max(1.0 - g.y, 0.35)));
           }`,
         )
         .replace(
@@ -780,16 +790,23 @@ vec3 ocGerstner(vec2 p, float t) {
             vec2 gcell = floor(wp * 0.42);
             float seed = ocHash(gcell);
             float tw = fract(seed * 7.13 + t * (0.10 + seed * 0.14));
-            float glint = smoothstep(0.965, 0.995, seed) * smoothstep(0.30, 0.5, tw) * smoothstep(0.7, 0.5, tw);
+            float glint = smoothstep(0.76, 0.99, seed) * smoothstep(0.13, 0.5, tw) * (1.0 - smoothstep(0.5, 0.87, tw));
             // Sub-cell jitter so lit cells read as points, not squares.
-            vec2 sub = fract(wp * 0.42) - vec2(ocHash(gcell + 19.7), ocHash(gcell + 7.3));
-            glint *= smoothstep(0.30, 0.08, length(sub));
+            vec2 sub = fract(wp * 0.42) - 0.5 - (vec2(ocHash(gcell + 19.7), ocHash(gcell + 7.3)) - 0.5)*vec2(0.32,0.76);
+            glint *= 1.0 - smoothstep(0.075, 0.32, length(sub * vec2(1.0,3.1)));
             // Glints favor wave crests (and crests pick up a faint sheen),
             // so the sparkle travels with the swell instead of sitting in a
             // static random field.
             float crest = smoothstep(0.15, 0.60, ocGerstner(wp, t).y);
             glint *= 0.35 + 0.65 * crest;
-            diffuseColor.rgb *= 1.0 + crest * 0.05;
+            // Short wind streaks crossing the longer swell, filtered out
+            // before foreshortening can turn them into distant stripes.
+            float ripple = sin(dot(wp,vec2(0.73,3.85)) + swell*7.0 - t*1.6);
+            float crossWave = sin(dot(wp,vec2(-1.32,2.04)) + t*1.07);
+            float detail = 1.0 - smoothstep(0.21,0.89,ocPx);
+            float streak = smoothstep(1.26,1.93,ripple+crossWave) * detail;
+            diffuseColor.rgb *= 0.94 + crest * 0.17 + detail*(ripple*0.057 + crossWave*0.06);
+            diffuseColor.rgb += vec3(0.07,0.19,0.22) * streak;
             diffuseColor.rgb += vec3(glint * 3.2 * ocSharp);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.97, 0.98), clamp(foam, 0.0, 0.9));
           }`,
@@ -886,6 +903,7 @@ vec3 ocGerstner(vec2 p, float t) {
     }
 
     this.scene.add(this.clouds.group);
+    this.scene.add(this.meadow.mesh, this.lakeGarden.mesh, this.pedestrians.mesh);
     this.scene.add(this.marineSky.mesh);
     this.scene.add(this.shocks.group);
     this.scene.add(this.impactStars.group);
@@ -1166,6 +1184,7 @@ vec3 ocGerstner(vec2 p, float t) {
 
     const { city } = loaded;
     this.city = city;
+    this.lakeGarden.prepare(city);
     this.spawn = loaded.spawn;
     this.rig.setGround((x, z, y) => city.cameraFloorAt(x, z, y));
     this.skinId = loaded.skinId;
@@ -1347,7 +1366,7 @@ vec3 ocGerstner(vec2 p, float t) {
       room: localTrailerPeers ? "crazy-waymo-trailer-local" : DEV_ROOM || MP_ROOM,
     });
 
-    const remoteCars = new RemoteCars(this.cache, city, net.serverClock, (anchor, text) => {
+    const remoteCars = new RemoteCars(city, net.serverClock, (anchor, text) => {
       this.bubbles.say(anchor, text, { lift: 3 });
     });
 
@@ -1489,21 +1508,11 @@ vec3 ocGerstner(vec2 p, float t) {
 
     const d = Math.hypot(g.padX - car.position.x, g.padZ - car.position.z);
 
-    if (d < GARAGE_PREFETCH_DIST) {
-      void this.loadShowroom();
-    }
-
     if (!this.garageOpen && d < 5.5 && car.speed < 4) {
       this.openGarage();
     } else if (this.garageOpen && d > 8) {
       this.closeGarage();
     }
-  }
-
-  private async loadShowroom() {
-    this.showroomLoad ??= this.cache.preload(ROBOTAXI_SKINS.map(skinModelUrl));
-
-    await this.showroomLoad;
   }
 
   private garageCardsHtml() {
@@ -1598,7 +1607,7 @@ vec3 ocGerstner(vec2 p, float t) {
           storageSet("crazy-waymo:skin", sk.id);
         }
 
-        void this.wearSkin(sk.id);
+        this.car?.setSkin(sk.id);
         this.hud.setOperator(sk.label, sk.accent);
         this.renderGarage();
       });
@@ -1608,26 +1617,12 @@ vec3 ocGerstner(vec2 p, float t) {
     el.style.display = "flex";
 
     if (!this.garagePreview) {
-      void this.mountShowroom(el);
+      this.mountShowroom(el);
     }
   }
 
-  private async wearSkin(skinId: string) {
-    await this.loadShowroom();
-
-    if (this.skinId === skinId) {
-      this.car?.setSkin(skinId);
-    }
-  }
-
-  private async mountShowroom(container: HTMLDivElement) {
-    await this.loadShowroom();
-
-    if (this.garagePreview) {
-      return;
-    }
-
-    const preview = new GaragePreview(this.cache);
+  private mountShowroom(container: HTMLDivElement) {
+    const preview = new GaragePreview();
     preview.bind(container);
     this.garagePreview = preview;
 
@@ -2083,6 +2078,17 @@ vec3 ocGerstner(vec2 p, float t) {
     this.fx.update(dt);
     this.impactStars.update(dt);
     const chase = this.car?.position ?? this.rig.camera.position;
+
+    if (this.city && this.car) {
+      this.lakeGarden.update(this.city, this.camera.position, dt, this.car);
+
+      if (this.solidIndex) {
+        this.pedestrians.update(this.city, this.solidIndex, this.camera.position, dt);
+      }
+
+      this.meadow.update(this.city, this.camera.position.x, this.camera.position.z, dt);
+    }
+
     this.ambient?.update(dt, this.dayNight.lamp, this.sceneFog, chase.x, chase.z);
     this.skids?.update(dt);
     this.trails?.update(dt);
@@ -2162,7 +2168,7 @@ vec3 ocGerstner(vec2 p, float t) {
       1 - night,
     );
     this.lampGlow?.setIntensity(night);
-    setParcelNight(night);
+    setParcelNight(night, this.oceanTime.value);
     setSalesforceNight(night);
     this.lampGlow?.updateNear(this.rig.camera.position.x, this.rig.camera.position.z, dt);
     this.beacons?.setIntensity(night);
@@ -3000,13 +3006,12 @@ vec3 ocGerstner(vec2 p, float t) {
   private trailerStage: TrailerStage | null = null;
   private trailerFrame: ((dt: number) => void) | null = null;
 
-  /** Load the trailer's taxi before revealing footage; leave saved equipment alone. */
-  async prepareTrailer() {
+  /** Equip the trailer taxi without changing saved equipment. */
+  prepareTrailer() {
     if (!this.trailerMode) {
       return;
     }
 
-    await this.cache.ensure(skinModelUrl(skinById("waymo")));
     this.skinId = "waymo";
     this.car?.setSkin(this.skinId);
   }
@@ -3064,18 +3069,12 @@ vec3 ocGerstner(vec2 p, float t) {
       cones,
       fares,
       hud: this.hud,
-      openShowroom: async () => {
-        await this.loadShowroom();
-
+      openShowroom: () => {
         if (this.garageRings) {
           this.garageRings.visible = true;
         }
 
         this.openGarage();
-
-        if (this.garageEl) {
-          await this.mountShowroom(this.garageEl);
-        }
       },
       placeCar: (x, z, yaw, speed, y) => {
         const sx = clampToPlayArea(x, WORLD_HALF_X);

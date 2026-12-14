@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { renderCapabilities } from "../render/capabilities.ts";
 import { WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts";
 import type { RoadNetwork } from "./network.ts";
 import { applyMaterialBreakup, ROAD_BREAKUP } from "../render/material-breakup.ts";
@@ -1564,11 +1565,68 @@ const geoFrom = (pos: Float32Array, nor: Float32Array | null, uv?: Float32Array)
   return geo;
 };
 
+const concreteSections = (data: ReturnType<typeof buildData>) => {
+  const { bodyPos, bodyNor, bodyUv } = data;
+
+  if (!renderCapabilities().multiDraw || bodyPos.length === 0) {
+    return new THREE.Mesh(geoFrom(bodyPos, bodyNor, bodyUv), MAT_CONCRETE);
+  }
+
+  const sections = new Map<number, number[]>();
+  let longest = 0;
+
+  for (let i = 0; i < bodyPos.length; i += 9) {
+    const key =
+      Math.floor((bodyPos[i] ?? 0) / 160) * 1024 + Math.floor((bodyPos[i + 2] ?? 0) / 160);
+
+    let list = sections.get(key);
+
+    if (!list) {
+      list = [];
+      sections.set(key, list);
+    }
+
+    list.push(i);
+    longest = Math.max(longest, list.length);
+  }
+
+  const positions = new Float32Array(longest * 9);
+  const normals = new Float32Array(longest * 9);
+  const uv = new Float32Array(longest * 6);
+  const batch = new THREE.BatchedMesh(sections.size, bodyPos.length / 3, 0, MAT_CONCRETE);
+  batch.sortObjects = false;
+
+  for (const list of sections.values()) {
+    let offset = 0;
+
+    for (const i of list) {
+      positions.set(bodyPos.subarray(i, i + 9), offset * 9);
+      normals.set(bodyNor.subarray(i, i + 9), offset * 9);
+      const texel = (i / 3) * 2;
+      uv.set(bodyUv.subarray(texel, texel + 6), offset * 6);
+      offset += 1;
+    }
+
+    const section = geoFrom(
+      positions.subarray(0, offset * 9),
+      normals.subarray(0, offset * 9),
+      uv.subarray(0, offset * 6),
+    );
+
+    batch.addInstance(batch.addGeometry(section));
+  }
+
+  batch.computeBoundingSphere();
+
+  return batch;
+};
+
 export const buildFreeways = (terrain: Terrain, network?: RoadNetwork) => {
   const data = buildData(terrain, network);
   const group = new THREE.Group();
   const deckMesh = new THREE.Mesh(geoFrom(data.deckPos, data.deckNor), MAT_DECK);
-  const bodyMesh = new THREE.Mesh(geoFrom(data.bodyPos, data.bodyNor, data.bodyUv), MAT_CONCRETE);
+  const bodyMesh = concreteSections(data);
+
   deckMesh.name = "freeway-deck";
   bodyMesh.name = "freeway-concrete";
   deckMesh.receiveShadow = true;

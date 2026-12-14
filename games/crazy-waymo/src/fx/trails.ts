@@ -58,6 +58,9 @@ export class DriftTrails {
     this.colAttr = new THREE.BufferAttribute(this.colors, 4);
     this.posAttr.setUsage(THREE.DynamicDrawUsage);
     this.colAttr.setUsage(THREE.DynamicDrawUsage);
+
+    const side = Float32Array.from({ length: maxVerts }, (_, i) => (i % 2 === 0 ? -1 : 1));
+    geo.setAttribute("aSide", new THREE.BufferAttribute(side, 1));
     geo.setAttribute("position", this.posAttr);
     geo.setAttribute("color", this.colAttr);
     geo.setIndex(new THREE.BufferAttribute(index, 1));
@@ -67,22 +70,39 @@ export class DriftTrails {
     const mat = new THREE.MeshBasicMaterial({
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      forceSinglePass: true,
       side: THREE.DoubleSide,
       transparent: true,
       vertexColors: true,
     });
 
     mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nattribute float aSide;\nvarying float vSide;",
+        )
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSide = aSide;");
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", `#include <common>\n${REINHARD_GLSL}`)
+        .replace("#include <common>", `#include <common>\nvarying float vSide;\n${REINHARD_GLSL}`)
         .replace(
           "#include <opaque_fragment>",
-          "outgoingLight = reinhardClip(outgoingLight);\n#include <opaque_fragment>",
+          `// Hot spine, softer shoulders. Fade out the narrow core at distance
+// instead of turning it into a one-pixel crawling line.
+float widthPx = fwidth(vSide);
+float offset = abs(vSide);
+float spine = (1.0 - smoothstep(0.03,0.3,offset)) * (1.0 - smoothstep(0.16,0.6,widthPx));
+float edge = 1.0 - smoothstep(0.45,1.0,offset);
+diffuseColor.a *= edge * (0.54 + 0.46*spine);
+float peak = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+outgoingLight = reinhardClip(mix(outgoingLight, vec3(peak), 0.39*spine) * (1.0 + 0.45*spine));
+#include <opaque_fragment>`,
         );
     };
 
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
     this.mesh.renderOrder = 2;
   }
 
@@ -159,7 +179,6 @@ export class DriftTrails {
   }
 
   update(dt: number) {
-    let anyAlive = false;
     let vi = 0;
     let ii = 0;
 
@@ -184,7 +203,7 @@ export class DriftTrails {
         }
 
         s.age += dt;
-        anyAlive = true;
+
         const fade = Math.max(0, 1 - s.age / LIFE);
         const w = HALF_W * (0.4 + 0.6 * fade);
         const vx = s.x + s.px * w;
@@ -230,9 +249,9 @@ export class DriftTrails {
 
     const geo = this.mesh.geometry;
     geo.setDrawRange(0, ii);
-    this.mesh.visible = anyAlive;
+    this.mesh.visible = ii > 0;
 
-    if (anyAlive) {
+    if (this.mesh.visible) {
       this.posAttr.clearUpdateRanges();
       this.posAttr.addUpdateRange(0, vi);
       this.posAttr.needsUpdate = true;

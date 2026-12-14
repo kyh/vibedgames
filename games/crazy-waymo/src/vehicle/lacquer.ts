@@ -8,8 +8,8 @@ export const PAINT_NORMAL_SCALE = 0.1;
 export const COAT_NORMAL_SCALE = 0.12;
 export const COAT_ROUGH_MIN = 0.04;
 export const COAT_ROUGH_MAX = 0.086;
-export const PAINT_ENV_FACE_SCALE = 0.82;
-export const PAINT_ENV_GRAZE_SCALE = 1.3;
+export const PAINT_ENV_FACE_SCALE = 0.92;
+export const PAINT_ENV_GRAZE_SCALE = 1.49;
 export const PAINT_ENV_FACE_CHROMA = 0.45;
 export const PAINT_ENV_GRAZE_CHROMA = 0.26;
 export const PAINT_ENV_POWER = 3;
@@ -70,6 +70,10 @@ const addNoise = (
 };
 
 const addSwirls = (field: Float32Array, size: number, rand: () => number) => {
+  if (typeof document === "undefined") {
+    return field;
+  }
+
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;

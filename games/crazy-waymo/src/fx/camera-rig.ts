@@ -49,6 +49,7 @@ export class ChaseCamera {
   readonly camera: THREE.PerspectiveCamera;
   private designFov = CAMERA.fov;
   private camYaw = 0;
+  private readonly previousTarget = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private shake = 0;
   private shakeT = 0;
@@ -92,6 +93,7 @@ export class ChaseCamera {
   }
 
   snapTo(car: Pick<Car, "heading" | "position">) {
+    this.previousTarget.copy(car.position);
     this.camYaw = car.heading;
     const fwd = new THREE.Vector2(Math.sin(this.camYaw), Math.cos(this.camYaw));
     const x = car.position.x - fwd.x * CAMERA.distance;
@@ -128,8 +130,8 @@ export class ChaseCamera {
     const perp = this.scrPerp.set(fwd.y, -fwd.x);
 
     const speedFrac = THREE.MathUtils.clamp(car.speed / CAR.maxSpeed, 0, 1);
-    const height = THREE.MathUtils.lerp(CAMERA.height, CAMERA.height - 1.1, speedFrac);
-    const distance = THREE.MathUtils.lerp(CAMERA.distance, CAMERA.distance + 1.5, speedFrac);
+    const height = THREE.MathUtils.lerp(CAMERA.height, 4.1, speedFrac);
+    const distance = THREE.MathUtils.lerp(CAMERA.distance, 11.3, speedFrac);
 
     const desired = this.scrDesired.set(
       car.position.x - fwd.x * distance,
@@ -160,7 +162,12 @@ export class ChaseCamera {
       this.avoidClip(car.position, desired, solids);
     }
 
-    this.camera.position.lerp(desired, Math.min(1, CAMERA.posLerp * dt));
+    const followX = (car.position.x - this.previousTarget.x) * 0.82;
+    const followZ = (car.position.z - this.previousTarget.z) * 0.82;
+    this.previousTarget.copy(car.position);
+    this.camera.position.x += followX;
+    this.camera.position.z += followZ;
+    this.camera.position.lerp(desired, 1 - Math.exp(-CAMERA.posLerp * dt));
 
     const eyeRise = this.camera.position.y - car.position.y;
 
@@ -176,7 +183,7 @@ export class ChaseCamera {
     );
 
     const la = (CAMERA.lookAhead + CAMERA.lookAheadSpeed * speedFrac) * hillAim;
-    const steerBias = car.steer * -4.5;
+    const steerBias = car.steer * -2.7;
 
     const lookTarget = this.scrLook.set(
       car.position.x + fwd.x * la + perp.x * steerBias,

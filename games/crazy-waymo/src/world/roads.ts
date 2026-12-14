@@ -7,6 +7,7 @@ import type { DrapeField, SurfaceSampler } from "./conform.ts";
 import { junctionControl } from "./junction-control.ts";
 import type { JunctionControl } from "./junction-control.ts";
 import type { NetEdge, RoadNetwork } from "./network.ts";
+import { gradeNight } from "../render/grade.ts";
 import { applyMaterialBreakup, ROAD_BREAKUP } from "../render/material-breakup.ts";
 import { busLoadAt, SF_TRANSIT } from "./sf-transit.ts";
 
@@ -413,8 +414,15 @@ const MAT_ROAD_BASE = new THREE.MeshStandardMaterial({
 export const lowDetailSurfaces = () =>
   typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
+export const streetNight = {
+  get value() {
+    return gradeNight();
+  },
+};
+
 export const applyAsphaltSpeckle = (mat: THREE.MeshStandardMaterial) => {
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uStreetNight = streetNight;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -441,6 +449,7 @@ vRoadNrm = roadNL > 1e-4 ? roadN / roadNL : vec3(0.0, 1.0, 0.0);`,
         "#include <common>",
         `#include <common>
 ${lowDetailSurfaces() ? "" : "#define ROAD_SURFACE_FULL 1"}
+uniform float uStreetNight;
 varying vec3 vRoadPos;
 varying vec3 vRoadNrm;
 varying vec2 vRoadUv;
@@ -503,9 +512,10 @@ float roadPolish = 0.0;
   // sidewalk seam of a merged mesh takes both sides of the gate below, and
   // fwidth() inside a divergent branch is undefined.
   vec2 dwp = fwidth(wp);
+  vec2 roadAxis = dFdx(wp)*dFdy(vRoadUv.x) - dFdy(wp)*dFdx(vRoadUv.x);
   float px = max(dwp.x, dwp.y);
   float dphase = fwidth(phase);
-  float speck = roadHash(floor(wp * 1.7));
+  float speck = roadHash(floor(wp * 5.3));
   // The mid octave used to be roadHash(floor(wp * 0.21)) — hard-edged 4.8u
   // squares at ±4.5%. From the air that averages to nothing; from the chase cam
   // a 4.8u square is a third of the screen, so the roadway read as SOFT DIRTY
@@ -513,7 +523,7 @@ float roadPolish = 0.0;
   // to the patches and their seams below (which have edges), so this octave
   // drops to a fine, smooth aggregate mottle and gets out of the way.
   float coarse = roadNoise(wp * 0.9);
-  diffuseColor.rgb *= 1.0 + (speck - 0.5) * 0.05 + (coarse - 0.5) * 0.035;
+  diffuseColor.rgb *= 1.0 + (speck - 0.5) * 0.098 * (1.0 - smoothstep(0.05, 0.23, px)) + (coarse - 0.5) * 0.045;
   // Asphalt is the only base color with a blue cast; walk/curb are cream.
   float asph = smoothstep(0.0, 0.03, diffuseColor.b - diffuseColor.r);
   if (asph > 0.01) {
@@ -540,7 +550,16 @@ float roadPolish = 0.0;
       // through it, so the last ~0.9u before the kerb goes darker and duller.
       // Cheap, and the single biggest read of the two — phones keep it.
       float gutter = smoothstep(halfW - 0.95, halfW - 0.15, lat) * asph;
-      diffuseColor.rgb *= 1.0 - gutter * 0.15;
+      diffuseColor.rgb *= 1.0 - gutter * 0.22;
+      // Use the dominant street axis so diagonal blocks never get continuous grates.
+      float along = abs(roadAxis.x) > abs(roadAxis.y) ? wp.x : wp.y;
+      float slot = abs(mod(along+12.0,24.0)-12.0);
+      float channel = abs(halfW - lat - 0.31);
+      float close = 1.0-smoothstep(0.055,0.22,px);
+      float grate = (1.0-smoothstep(0.42,0.47+px,slot)) *
+        (1.0-smoothstep(0.15,0.19+px,channel))*close;
+      float bars = (1.0-smoothstep(0.025,0.07,px))*step(0.52,fract(along*8.0));
+      diffuseColor.rgb *= 1.0-grate*(0.38+0.34*bars);
       #ifdef ROAD_SURFACE_FULL
         // Polished wheel paths: each direction's lane sits centred at half the
         // roadway and runs its tyres ~0.5u either side of that, so four ribbons
@@ -556,7 +575,7 @@ float roadPolish = 0.0;
         // A raking sun turned the sheen into hard streaks, and at a junction
         // the lateral coordinate has no single meaning (see LATERAL_REACH) so
         // the ribbons wandered and crossed. Kept as a hint of lane wear only.
-        diffuseColor.rgb *= 1.0 + roadPolish * 0.012;
+        diffuseColor.rgb *= 1.0 + roadPolish * 0.047;
       #endif
     }
     // Steep blocks are scored concrete, not asphalt (Filbert, 22nd, Jones).
@@ -583,7 +602,7 @@ float roadPolish = 0.0;
   // adjacent blocks were not poured on the same day.
   float cream = smoothstep(0.0, 0.03, diffuseColor.r - diffuseColor.b) * (1.0 - asph);
   if (cream > 0.01) {
-    // The kerb is a single cast lip: no panels, no joints, and it has to stay
+    // The precast kerb has to stay
     // the brightest line in the street section or the walk/roadway edge stops
     // reading. It is paler than the walk in the LINEAR colours the shader sees
     // (0.43 vs 0.30 luma — sRGB 0xb3b0a6 over 0x9a9586), which is the only
@@ -591,6 +610,12 @@ float roadPolish = 0.0;
     // palette value moves.
     float lip = smoothstep(0.34, 0.42, dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)));
     float walk = cream * (1.0 - lip);
+    if (uStreetNight > 0.001) {
+      float pool = smoothstep(0.31, 0.86, roadNoise(wp * 0.12));
+      vec3 bounce = mix(vec3(0.014,0.018,0.037),vec3(0.14,0.082,0.033),pool);
+      totalEmissiveRadiance += uStreetNight * cream *
+        (bounce * 0.65 + lip * vec3(0.064,0.069,0.091));
+    }
     // Pour-to-pour drift, ~85u — block scale, so a corner is where the value
     // changes rather than mid-block.
     diffuseColor.rgb *= 1.0 + cream * (roadNoise(wp * 0.012) - 0.5) * 0.10;
@@ -602,7 +627,8 @@ float roadPolish = 0.0;
     vec2 jf = abs(fract(wp / 1.55) - 0.5);
     float jd = (0.5 - max(jf.x, jf.y)) * 1.55; // world distance to the nearest score
     float joint = (1.0 - smoothstep(0.0, 0.05 + px, jd)) * (1.0 - smoothstep(0.10, 0.5, px));
-    diffuseColor.rgb *= 1.0 - joint * walk * 0.20;
+    diffuseColor.rgb *= 1.0 - joint * (walk * 0.24 + lip * cream * 0.17);
+    diffuseColor.rgb *= 1.0 + cream * lip * (0.06 - 0.24 * (1.0 - abs(vRoadNrm.y)));
     #ifdef ROAD_SURFACE_FULL
       // Replaced panels: the same machinery as the roadway's patches at a
       // pavement's scale, so a walk has run-length instead of one value.
@@ -616,7 +642,7 @@ float roadPolish = 0.0;
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
 // Burnished wheel paths are the one part of the roadway with any sheen.
-roughnessFactor *= 1.0 - roadPolish * 0.10;`,
+roughnessFactor *= 1.0 - roadPolish * 0.17;`,
       );
   };
 };
@@ -635,6 +661,18 @@ const MAT_ROAD_MARK = new THREE.MeshStandardMaterial({
   roughness: 0.9,
   vertexColors: true,
 });
+
+MAT_ROAD_MARK.onBeforeCompile = (shader) => {
+  shader.uniforms.uStreetNight = streetNight;
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float uStreetNight;")
+    .replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
+float roadReflector = 0.032 + smoothstep(10.0,50.0,length(vViewPosition))*0.12;
+totalEmissiveRadiance += diffuseColor.rgb * uStreetNight * roadReflector;`,
+    );
+};
 
 ROAD_MATERIALS.roadmark = MAT_ROAD_MARK;
 

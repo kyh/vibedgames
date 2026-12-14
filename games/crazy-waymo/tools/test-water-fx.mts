@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { PARTICLE_MASK } from "../src/fx/particle-field.ts";
 import { Fx } from "../src/fx/particles.ts";
 import { WaterFx } from "../src/fx/water-fx.ts";
 import type { WaterSprayKind } from "../src/fx/water-fx.ts";
@@ -116,6 +117,24 @@ const checkWaterPool = (check: Check) => {
 
   for (let frame = 0; frame < 600; frame += 1) {
     fx.water.contact(1 / 60, FAST, 0, -0.7, frame / 3, 0, 20);
+
+    if (frame === 0) {
+      const spray = fx.smoke.points.geometry;
+      const position = spray.getAttribute("position");
+      const velocity = spray.getAttribute("aVelocity");
+      const mask = spray.getAttribute("aGrain");
+      const count = liveParticles(fx);
+      let outward = 0;
+
+      for (let i = 0; i < count; i += 1) {
+        if (mask.getX(i) === PARTICLE_MASK.drop && position.getX(i) * velocity.getX(i) > 0) {
+          outward += 1;
+        }
+      }
+
+      check("entry droplets fan away from the taxi", count > 0 && outward === count);
+    }
+
     fx.update(1 / 60);
     peakParticles = Math.max(peakParticles, liveParticles(fx));
     peakTriangles = Math.max(peakTriangles, geometry.drawRange.count / 3);

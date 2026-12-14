@@ -15,7 +15,7 @@ import { ParkedCars } from "../game/parked-cars.ts";
 import { Traffic } from "../game/traffic.ts";
 import { PhysicsWorld } from "../physics/physics-world.ts";
 import { Rng } from "../shared/rng.ts";
-import { Car, skinById, skinModelUrl } from "../vehicle/car.ts";
+import { Car, skinById } from "../vehicle/car.ts";
 import { RaycastVehicle } from "../vehicle/raycast-vehicle.ts";
 import { CityModel, tileHoldRadius } from "../world/city.ts";
 import { contextLostBefore } from "../render/safe-mode.ts";
@@ -377,7 +377,14 @@ const finishLoad = async (
   deps.scene.add(fares.group);
   const skids = new SkidMarks((x, z) => city.heightAt(x, z));
   deps.scene.add(skids.mesh);
-  const trails = new DriftTrails((x, z) => city.heightAt(x, z));
+
+  const trails = new DriftTrails((x, z) => {
+    const ground = city.heightAt(x, z);
+    const lawn = city.parkLawnAt(city.gridX(x), city.gridZ(z));
+
+    return Math.max(ground, lawn ?? ground);
+  });
+
   deps.scene.add(trails.mesh);
   const lampGlow = new LampGlow(city.lampHeads, deps.lampGlowBudget);
   deps.scene.add(lampGlow.group);
@@ -586,7 +593,7 @@ export const loadWorld = async (deps: WorldLoaderDeps) => {
   const spawn = deps.computeSpawn(city);
   const skin = skinById(storageGet("crazy-waymo:skin"));
   const skinId = skin.id;
-  await deps.cache.ensure(skinModelUrl(skin));
+
   const car = new Car(deps.cache, skinId);
   car.setSurface(city);
   deps.scene.add(car.object3D);

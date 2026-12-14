@@ -216,8 +216,8 @@ const FinalGradeShader = {
       float lum = dot(c, LUMA);
       float shadowW = (1.0 - smoothstep(0.0, 0.55, lum)) * dayW;
       float highW = smoothstep(mix(0.40, 0.24, uWarmth), 1.0, lum) * dayW;
-      c += vec3(0.0016, 0.0004, 0.0036) * shadowW;
-      c *= mix(vec3(1.0), vec3(0.935, 0.930, 1.080), shadowW * (0.70 - 0.38 * uWarmth));
+      c += vec3(0.008, 0.006, 0.012) * shadowW;
+      c *= mix(vec3(1.0), vec3(1.035, 1.031, 1.073), shadowW * (0.70 - 0.38 * uWarmth));
       vec3 warmTint = mix(vec3(1.115, 1.005, 0.878), vec3(1.16, 1.00, 0.80), uWarmth);
       c *= mix(vec3(1.0), warmTint, highW * (0.65 + 0.35 * uWarmth));
       c = max(c, 0.0);
@@ -271,7 +271,7 @@ const FinalGradeShader = {
     tDiffuse: { value: null },
     uAspect: { value: 16 / 9 },
     uCA: { value: 0 },
-    uContrast: { value: 0.12 },
+    uContrast: { value: 0.084 },
     uExposure: { value: 0.62 },
     uGrain: { value: 0 },
     uInvViewProj: { value: new THREE.Matrix4() },
@@ -333,8 +333,8 @@ const SUBJECT_EST_ARM = CAMERA.distance + 1.5;
 const SUBJECT_EST_DROP = CAMERA.height - 1.1;
 const SUBJECT_LIFT = 0.9;
 
-const AO_RADIUS = 1.2;
-const AO_INTENSITY = 3;
+const AO_RADIUS = 1.35;
+const AO_INTENSITY = 3.45;
 const AO_COLOR = 0x2a_18_40;
 const AO_DENOISE_RADIUS = 4;
 
@@ -450,7 +450,7 @@ const InkShader = {
       float lap = (4.0 * c - sum) / max(c, 1e-6) / (1.0 + uDistSoft / c);
       float ridge = smoothstep(0.03, 0.08, lap);
       float valley = smoothstep(0.06, 0.16, -lap) * (1.0 - step(0.9, -lap)) * 0.55;
-      float edge = max(ridge, valley) * smoothstep(uFade.y, uFade.x, 1.0 / c);
+      float edge = max(ridge, valley) * (1.0 - smoothstep(uFade.x, uFade.y, 1.0 / max(c, 1e-6)));
       col.rgb = mix(col.rgb, uInk, edge * uStrength);
       gl_FragColor = col;
     }
@@ -460,12 +460,13 @@ const InkShader = {
     tDepth: { value: null },
     tDiffuse: { value: null },
     uDistSoft: { value: 0.012 },
-    uFade: { value: new THREE.Vector2(200, 450) },
+    uFade: { value: new THREE.Vector2(42, 180) },
     uFar: { value: 1000 },
-    uInk: { value: new THREE.Color(0x1b_14_28).convertSRGBToLinear() },
+
+    uInk: { value: new THREE.Color(0x1b_14_28) },
     uNear: { value: 0.1 },
     uStep: { value: 1 },
-    uStrength: { value: 0.9 },
+    uStrength: { value: 0.46 },
     uTexel: { value: new THREE.Vector2(1 / 1920, 1 / 1080) },
   },
   vertexShader: `
@@ -477,8 +478,9 @@ const InkShader = {
   `,
 };
 
-const INK_DAY = 0.9;
-const INK_NIGHT = 0.45;
+const INK_DAY = 0.46;
+const INK_NIGHT = 0.26;
+
 const INK_ROWS_PER_TEXEL = 540;
 
 export class PostPipeline {

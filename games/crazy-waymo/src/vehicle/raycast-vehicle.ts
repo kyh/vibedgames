@@ -246,10 +246,13 @@ export class RaycastVehicle {
   }
 
   wheelVisual(i: number) {
+    const suspension = this.controller.wheelSuspensionLength(i) ?? this.params.suspensionRestLength;
+
     return {
+      contactY: WHEEL_CONNECTION.y - suspension - WHEEL_RADIUS,
       rotation: this.controller.wheelRotation(i) ?? 0,
       steering: this.controller.wheelSteering(i) ?? 0,
-      suspension: this.controller.wheelSuspensionLength(i) ?? this.params.suspensionRestLength,
+      suspension,
     };
   }
 

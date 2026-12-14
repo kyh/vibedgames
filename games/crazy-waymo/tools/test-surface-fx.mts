@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { PARTICLE_MASK } from "../src/fx/particle-field.ts";
 import { Fx } from "../src/fx/particles.ts";
 import {
   readTireContact,
@@ -104,6 +105,37 @@ const checkTireThrow = (check: Check) => {
       SURFACE_FX.grass.debris.color.g > SURFACE_FX.grass.debris.color.r &&
       SURFACE_FX.gravel.debris.gravity > SURFACE_FX.grass.debris.gravity &&
       SURFACE_FX.rock.rate < SURFACE_FX.gravel.rate,
+  );
+};
+
+const checkParticleMasks = (check: Check) => {
+  const fx = new Fx();
+  const { geometry } = fx.smoke.points;
+  const { grass } = SURFACE_FX;
+  fx.kickup(0, 0, 0, grass, { x: 0, y: 0, z: -1 }, 3.8);
+  check(
+    "grass blades follow the tire throw behind the dust",
+    geometry.getAttribute("aGrain").getX(grass.dust.count) === PARTICLE_MASK.blade &&
+      geometry.getAttribute("aVelocity").getZ(grass.dust.count) < 0,
+  );
+  fx.driftShower(0, 0, 0, 1, 2, 0, 1, 10);
+  const mask = fx.sparks.points.geometry.getAttribute("aGrain");
+  check(
+    "drift cores streak while the halos remain round",
+    mask.getX(0) === PARTICLE_MASK.streak && mask.getX(2) === PARTICLE_MASK.round,
+  );
+  const life = fx.sparks.points.geometry.getAttribute("aLife");
+  const next = alive(life);
+  fx.promotionFlare(1, 0.2, -1, 2);
+  check(
+    "the tier flash adds one short glint to the existing spark pool",
+    alive(life) === next + 1 && mask.getX(next) === PARTICLE_MASK.glint && life.getX(next) <= 0.31,
+  );
+  fx.update(1);
+  fx.update(0);
+  check(
+    "idle particle pools skip both draws",
+    !fx.smoke.points.visible && !fx.sparks.points.visible,
   );
 };
 
@@ -221,5 +253,6 @@ export const checkSurfaceFx = (check: Check) => {
 
   checkTireContact(check);
   checkTireThrow(check);
+  checkParticleMasks(check);
   checkParticlePool(check);
 };

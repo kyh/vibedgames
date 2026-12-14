@@ -6,12 +6,12 @@ export const SHADOW_LOBE_R = 0.56;
 export const SHADOW_DROOP = 0.1;
 export const SHADOW_LOAD = 0.09;
 export const SHADOW_LOBE_MAX = 0.78;
-export const SHADOW_BODY = 0.46;
+export const SHADOW_BODY = 0.53;
 export const SHADOW_TINT = 0x0c_16_1c;
 export const SHADOW_LIFT = SKID_LIFT + 0.02;
 const AIR_FADE_RATE = 9;
-const BODY_RADIUS_X = 1.06;
-const BODY_RADIUS_Z = 1.3;
+const BODY_RADIUS_X = 1.18;
+const BODY_RADIUS_Z = 1.68;
 const QUAD_MARGIN = 0.95;
 
 const DEFAULT_LAYOUT: readonly { x: number; z: number }[] = [
@@ -22,15 +22,17 @@ const DEFAULT_LAYOUT: readonly { x: number; z: number }[] = [
 ];
 
 const VERT = `
+uniform vec2 uHalf;
 varying vec2 vP;
 void main() {
-	vP = position.xz;
+	vP = position.xz * uHalf;
 	gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 }
 `;
 
 const FRAG = `
 uniform vec3 uTint;
+uniform float uTail;
 uniform float uBodyK;
 uniform vec2 uBodyRadii;
 uniform vec2 uHalf;
@@ -55,13 +57,16 @@ void main() {
 	}
 	vec2 g = abs( vP ) / uHalf;
 	occ *= ( 1.0 - smoothstep( 0.74, 0.98, g.x ) ) * ( 1.0 - smoothstep( 0.74, 0.98, g.y ) );
-	if ( occ < 0.004 ) discard;
-	gl_FragColor = vec4( uTint, occ );
+	float pool = uTail * min(1.0, uBodyK*2.2) * (1.0 - smoothstep(0.0,1.0,length((vec2(abs(vP.x),vP.y)-vec2(0.47,-1.05))/vec2(0.5,0.42))));
+    float a = occ + pool*(1.0-occ);
+    if(a < 0.004) discard;
+    gl_FragColor = vec4(mix(uTint,vec3(1.0,0.044,0.013),pool/a),a);
 }
 `;
 
 export class ContactShadow {
   readonly mesh: THREE.Mesh;
+  readonly tailLight = { value: 0 };
   private readonly uBodyK = { value: SHADOW_BODY };
   private readonly uBodyRadii = { value: new THREE.Vector2(1, 1) };
   private readonly uHalf = { value: new THREE.Vector2(1, 1) };
@@ -87,6 +92,7 @@ export class ContactShadow {
         uBodyRadii: this.uBodyRadii,
         uHalf: this.uHalf,
         uLobe: this.uLobe,
+        uTail: this.tailLight,
         uTint: { value: new THREE.Color(SHADOW_TINT) },
       },
       vertexShader: VERT,

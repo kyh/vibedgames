@@ -1613,7 +1613,7 @@ class Director {
 
           if (!this.preparing && !opened && t > 1100) {
             opened = true;
-            void this.stage.openShowroom();
+            this.stage.openShowroom();
           }
 
           for (const [i, beat] of beats.entries()) {
