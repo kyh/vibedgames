@@ -1,23 +1,23 @@
 # Crazy Waymo garage review
 
-All six playable cars share the same procedural models across the garage, local play and multiplayer. The bodywork is logo-free. Each car has four independently rotating wheels, its own brake state and a distinct rear light design visible from the chase camera. The tire radius is 0.166 model units, down from 0.224. The bodies are 22.5% shorter from bumper to bumper. The wheel arches and visual rotation use the smaller radius. Physics and suspension settings are unchanged.
+All six playable cars share the same procedural models across the garage, local play and multiplayer. Lyft keeps its pink mustache. The cars have no wordmarks or badges. Each car has four independently rotating wheels, its own brake state and a distinct rear light design visible from the chase camera. The tire radius is 0.166 model units, down from 0.224. The bodies are 22.5% shorter from bumper to bumper. The wheel arches and visual rotation use the smaller radius. Physics and suspension settings are unchanged.
 
 ![Six garage cars side by side with their rear views](garage.jpg)
 
-| Car      | Front                                                  | Rear                                            | Garage triangles |
-| -------- | ------------------------------------------------------ | ----------------------------------------------- | ---------------: |
-| Waymo    | ![White SUV](waymo-after.jpg)                          | ![Roof sensor and angled lamps](waymo-rear.jpg) |            7,744 |
-| Cruise   | ![White and orange shuttle](cruise-after.jpg)          | ![Vertical lamps](cruise-rear.jpg)              |            6,836 |
-| Zoox     | ![Charcoal shuttle with teal trim](zoox-after.jpg)     | ![Teal corner lights](zoox-rear.jpg)            |            6,752 |
-| Lyft     | ![White sedan with pink trim](lyft-after.jpg)          | ![Oval lamps](lyft-rear.jpg)                    |            7,916 |
-| Uber     | ![Black sedan](uber-after.jpg)                         | ![Double strip lamps](uber-rear.jpg)            |            7,224 |
-| Cybercab | ![Gold coupe with panoramic glass](cybercab-after.jpg) | ![Single light bar](cybercab-rear.jpg)          |            4,450 |
+| Car      | Front                                                      | Rear                                            | Garage triangles |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------- | ---------------: |
+| Waymo    | ![White SUV](waymo-after.jpg)                              | ![Roof sensor and angled lamps](waymo-rear.jpg) |            7,976 |
+| Cruise   | ![White and orange shuttle](cruise-after.jpg)              | ![Vertical lamps](cruise-rear.jpg)              |            7,180 |
+| Zoox     | ![Charcoal shuttle with teal trim](zoox-after.jpg)         | ![Teal corner lights](zoox-rear.jpg)            |            7,096 |
+| Lyft     | ![White sedan with a curled pink mustache](lyft-after.jpg) | ![Oval lamps](lyft-rear.jpg)                    |            8,144 |
+| Uber     | ![Black sedan](uber-after.jpg)                             | ![Double strip lamps](uber-rear.jpg)            |            7,456 |
+| Cybercab | ![Gold coupe with panoramic glass](cybercab-after.jpg)     | ![Single light bar](cybercab-rear.jpg)          |            4,530 |
 
 Counts include the stand and contact shadow. The 540 × 346 captures use the garage renderer with a blue backdrop. Compare the earlier [Waymo](waymo-before.jpg), [Lyft](lyft-before.jpg) and [Uber](uber-before.jpg) designs.
 
 ## Compact proportions
 
-The left column shows the previous lineup. The right column shows the shorter wheelbase, upright pillars and smaller tires on Waymo, Lyft and Uber. Each garage view fits the car to its own turntable, so compare the proportions within each frame. Cruise and Zoox retain their shuttle profiles, and Cybercab retains its low roof.
+The left column shows the previous lineup. The right column shows the curved glass, tapered roofs and softer shoulders on Waymo, Lyft and Uber. Each garage view fits the car to its own turntable, so compare the proportions within each frame. Cruise and Zoox retain their shuttle profiles, and Cybercab retains its low roof.
 
 ![Three pairs of garage views before and after the trim and profile changes](compact-comparison.jpg)
 
@@ -27,13 +27,13 @@ The left column shows the previous lineup. The right column shows the shorter wh
 
 This garage demonstration drives the production body spring at a simulated speed of 16 game units per second. Steering changes direction, then returns to center. The wheels stay on the platform as the body leans around axle height. The steady lean reaches about 6.4 degrees in normal turns and 8.2 degrees in drifts, with a brief rebound. The spring relaxes at rest and in the air.
 
-The garage images and steering preview include the final lower body clearance adjustment. The driving stills were taken just before that adjustment.
+The garage, steering preview, street lineup and Lyft driving stills show the rounded cabins. The map, drift and traffic stills document the preceding build with straighter pillars.
 
 The player and multiplayer cars pivot the body separately from the wheels. Traffic uses a smaller lean in the existing batch transform, keeping the ground plane fixed. These changes leave physical tire size, collision shapes and steering response intact.
 
-## Lyft roof rack
+## Lyft mustache and roof rack
 
-Two strapped cases sit on Lyft’s roof. The rack and luggage add 468 triangles to the existing trim mesh without adding a draw call. The other five cars keep their rooflines. These chase camera captures use a 960 × 540 viewport.
+Two curved pink lobes replace the grille and lean with the body. Two strapped cases sit on Lyft’s roof. The rack and luggage add 468 triangles to the existing trim mesh without adding a draw call. The other five cars keep their rooflines. These chase camera captures use a 960 × 540 viewport.
 
 | Downtown                                     | Golden Gate Park                     |
 | -------------------------------------------- | ------------------------------------ |

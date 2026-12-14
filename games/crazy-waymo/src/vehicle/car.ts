@@ -128,7 +128,7 @@ export const ROBOTAXI_SKINS: readonly RobotaxiSkin[] = [
     label: "LYFT",
     pickupLines: [
       "fist bump!",
-      "love the pink trim",
+      "love the pink mustache",
       "sit up front, it's the law",
       "let’s take the scenic route",
     ],

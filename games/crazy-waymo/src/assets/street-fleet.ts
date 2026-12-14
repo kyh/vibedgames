@@ -463,19 +463,19 @@ export const streetVehicle = (url: string) => {
   car.shell(paint, [
     [0.111, w - 0.04, back + 0.12, length - 0.12, 0.18],
     [0.32, w, back + 0.01, length - 0.01, 0.164],
-    [middle - 0.13, w, back, length, 0.164],
-    [middle - 0.047, w - 0.024, back + 0.048, length - 0.048, 0.23],
-    [middle, w - 0.091, back + 0.145, length - 0.145, 0.2],
+    [middle - 0.13, w, back, length, 0.255],
+    [middle - 0.047, w - 0.024, back + 0.048, length - 0.048, 0.29],
+    [middle, w - 0.091, back + 0.145, length - 0.145, 0.249],
   ]);
   car.shell(glass, [
     [middle - 0.06, w - 0.044, rear, front, 0.21],
     [middle + 0.05, w - 0.061, rear + 0.02, front - 0.028, 0.2],
-    [roof - 0.13, w - 0.124, rear + 0.072, front - (sporty ? 0.194 : 0.092), 0.205],
+    [roof - 0.13, w - 0.124, rear + 0.122, front - (sporty ? 0.23 : 0.146), 0.232],
   ]);
   car.shell(sporty ? paint : cream, [
-    [roof - 0.15, w - 0.105, rear + 0.034, front - (sporty ? 0.161 : 0.054), 0.169],
-    [roof - 0.067, w - 0.126, rear + 0.046, front - (sporty ? 0.173 : 0.075), 0.195],
-    [roof, w - 0.226, rear + 0.152, front - (sporty ? 0.27 : 0.144), 0.15],
+    [roof - 0.15, w - 0.105, rear + 0.09, front - (sporty ? 0.198 : 0.11), 0.242],
+    [roof - 0.067, w - 0.126, rear + 0.131, front - (sporty ? 0.237 : 0.151), 0.246],
+    [roof, w - 0.275, rear + 0.286, front - (sporty ? 0.39 : 0.279), 0.194],
   ]);
   car.lamps(length, 1, w * 0.69, 0.557);
   car.lamps(back, -1, w * 0.704, sporty ? 0.535 : 0.594);
