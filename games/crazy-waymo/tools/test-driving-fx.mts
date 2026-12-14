@@ -520,6 +520,32 @@ export const checkDrivingFx = (check: Check) => {
   camera.snapTo({ heading: 0, position: new THREE.Vector3(0, 1.2, 0) });
   check("overhead deck is never mistaken for the camera floor", camera.camera.position.y < 6);
 
+  const moving = {
+    forwardSpeed: 30,
+    speed: 30,
+    steer: 0,
+    heading: 0,
+    position: new THREE.Vector3(),
+    velAngle: 0,
+    slip: 0,
+    isBoosting: false,
+  };
+
+  const chase = new ChaseCamera(16 / 9);
+  const solids = new SolidIndex([]);
+  chase.snapTo(moving);
+
+  for (let i = 0; i < 120; i += 1) {
+    moving.position.z += 0.5;
+    chase.update(1 / 60, moving, solids);
+  }
+
+  const gap = moving.position.z - chase.camera.position.z;
+  check(
+    "High-speed camera stays within 13 units of a moving car",
+    gap > 10 && gap < 13,
+    gap.toFixed(2),
+  );
   checkStackedDecks(check, camera);
   checkHillCamera(check);
   checkTrailsAndPlume(check);

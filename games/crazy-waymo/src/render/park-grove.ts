@@ -94,26 +94,8 @@ class Grove {
   }
 
   fern(x: number, z: number, yaw: number, peak: number) {
-    for (let i = 0; i < 8; i += 1) {
-      const a = yaw + i * 2.4;
-      const dx = Math.cos(a);
-      const dz = Math.sin(a);
-      const r = 0.218 - i * 0.018;
-      const y = i === 7 ? peak : 0.165 + i * 0.021 + Math.cos(i * 4) * 0.04;
-      const root = this.vertex(x, 0.1, z, "fern", 0);
-
-      const edge = this.vertex(
-        x + dx * r * 0.52 - dz * 0.051,
-        y * 0.62 + 0.076,
-        z + dz * r * 0.52 + dx * 0.051,
-        "fern",
-        0.44,
-      );
-
-      const tip = this.vertex(x + dx * r, y, z + dz * r, "fern", 1);
-      const mid = this.vertex(x + dx * r * 0.48, y * 0.64 + 0.095, z + dz * r * 0.48, "fern", 0.67);
-      this.triangles.push(root, edge, mid, mid, edge, tip, root, mid, tip, root, tip, edge);
-    }
+    const rise = (peak - 0.1) * 0.36;
+    this.crown("fern", x, 0.1 + rise * 0.82, z, 0.183 + 0.025 * Math.sin(yaw * 4), rise, yaw, 5);
   }
 
   shrubs(peak: number) {

@@ -16,6 +16,7 @@ import { CAR, ROAD_Y, WORLD_HALF_X, WORLD_HALF_Z } from "../shared/constants.ts"
 import type { Solid } from "../world/city.ts";
 import type { SolidIndex } from "../world/solid-index.ts";
 import { slopeQuaternion } from "../world/terrain.ts";
+import { WeightTransfer } from "./weight-transfer.ts";
 import { TurnLean } from "./turn-lean.ts";
 import { DRY_WATER_CONTACT } from "./water-contact.ts";
 
@@ -27,6 +28,7 @@ export interface CarInput {
 }
 
 export interface Surface {
+  vehicleLift?: (x: number, y: number, z: number) => number;
   heightAt: (x: number, z: number) => number;
   normalInto: (out: THREE.Vector3, x: number, z: number) => THREE.Vector3;
   waterHeightAt?: (x: number, z: number) => number | null;
@@ -297,6 +299,7 @@ export class Car {
   private readonly lean = new TurnLean();
   private sprung: THREE.Object3D = new THREE.Group();
   private pitch = 0;
+  private readonly transfer = new WeightTransfer();
   private squash = 0;
   private steerSmoothed = 0;
   private wheelSpin = 0;
@@ -467,8 +470,10 @@ export class Car {
     this.squash = 0;
     this.lean.pose(this.sprung, VISUAL_WHEEL_RADIUS);
     this.body.rotation.x = 0;
-    this.body.scale.setScalar(1);
+    this.sprung.scale.setScalar(1);
     this.pitch = 0;
+    this.transfer.reset();
+    this.sprung.rotation.x = 0;
     this.steerSmoothed = 0;
 
     if (this.surface) {
@@ -630,6 +635,12 @@ export class Car {
     }
   }
 
+  private alignToLawn() {
+    const { x, y, z } = this.position;
+    const lift = this.surface?.vehicleLift?.(x, y, z) ?? 0;
+    this.object3D.position.set(x, y + lift, z);
+  }
+
   syncFromPhysics(dt: number, alpha = 1) {
     const veh = this.vehicle;
 
@@ -651,7 +662,7 @@ export class Car {
     const fwd = this.v3a.set(0, 0, 1).applyQuaternion(this.q3a);
     this.heading = Math.atan2(fwd.x, fwd.z);
     this.position.set(t.x, t.y - CHASSIS_RISE, t.z);
-    this.object3D.position.copy(this.position);
+    this.alignToLawn();
     this.object3D.quaternion.copy(this.q3a);
 
     const lv = veh.chassis.linvel();
@@ -696,19 +707,16 @@ export class Car {
     this.wasAirborne = airborneNow;
     this.yVel = lv.y;
 
-    this.lean.update(
-      dt,
-      this.steerSmoothed,
-      this.forwardSpeed,
-      this.isDrifting,
-      !airborneNow && !floating,
-    );
+    const grounded = !airborneNow && !floating;
+    this.lean.update(dt, this.steerSmoothed, this.forwardSpeed, this.isDrifting, grounded);
     this.lean.pose(this.sprung, VISUAL_WHEEL_RADIUS);
+    this.transfer.update(dt, this.wallContact ? 0 : deltaV, grounded);
+    this.sprung.rotation.x = this.transfer.angle;
     this.syncWheelsFromPhysics(dt, veh);
-    this.contactShadow.update(dt, !airborneNow && !floating);
+    this.contactShadow.update(dt, grounded);
     this.squash = Math.max(0, this.squash - dt * 5.5);
     const sq = this.squash;
-    this.body.scale.set(1 + 0.12 * sq, 1 - 0.26 * sq, 1 + 0.12 * sq);
+    this.sprung.scale.set(1 + 0.09 * sq, 1 - 0.18 * sq, 1 + 0.09 * sq);
 
     if (t.y < -20 && this.surface) {
       const x = clampInsideMap(t.x, WORLD_HALF_X);
@@ -1122,10 +1130,10 @@ export class Car {
       this.object3D.quaternion.slerp(this.targetQuat, Math.min(1, dt * rate));
     }
 
-    this.object3D.position.copy(this.position);
+    this.alignToLawn();
     this.lean.pose(this.sprung, VISUAL_WHEEL_RADIUS);
-    this.body.rotation.x = this.pitch;
+    this.sprung.rotation.x = this.pitch;
     const sq = this.squash;
-    this.body.scale.set(1 + 0.12 * sq, 1 - 0.26 * sq, 1 + 0.12 * sq);
+    this.sprung.scale.set(1 + 0.09 * sq, 1 - 0.18 * sq, 1 + 0.09 * sq);
   }
 }

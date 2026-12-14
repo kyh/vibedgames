@@ -3137,6 +3137,10 @@ export class CityModel {
     return this.plan.cells[gx]?.[gz] === "road";
   }
 
+  vehicleLift(x: number, y: number, z: number) {
+    return this.cache.parkGround.vehicleLift(x, y, z);
+  }
+
   parkLawnAt(gx: number, gz: number) {
     return this.cache.parkGround.lawnAt(gx, gz);
   }

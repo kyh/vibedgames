@@ -50,8 +50,8 @@ vec3 parkTrail(vec3 base, vec2 worldXZ, vec2 field, float shade, float grass) {
   float r = d + 0.18*sprigs + 0.39*(grain-0.5) + 0.38*shade + 0.33*grit;
   float wear = smoothstep(0.0,18.0,endDist) * grass;
   float aa = min(pixel*0.72,0.48);
-  float verge = 1.0 - smoothstep(2.03-aa,2.58+aa,r);
-  float tread = 1.0 - smoothstep(1.88-aa,2.13+aa,r);
+  float verge = 1.0 - smoothstep(1.83-aa,2.83+aa,r);
+  float tread = 1.0 - smoothstep(1.66-aa,2.23+aa,r);
   vec3 granite = mix(vec3(0.48,0.315,0.143),vec3(0.67,0.50,0.286),grain);
   // The verge darkens toward the outer edge and is flecked with loose stones.
   float grooves = 1.0 - smoothstep(0.16-aa,0.32+aa,abs(d-0.86+0.08*(grain-0.5)));

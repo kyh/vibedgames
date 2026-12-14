@@ -17,37 +17,35 @@ const tuft = (mobile: boolean) => {
   const gold = new THREE.Color(0xff_ba_54);
   const rim = new THREE.Color(0xff_f9_dc);
 
+  const leaf = new THREE.Color(0x76_b9_43);
+
+  for (let i = 0; i < 3; i += 1) {
+    const a = (i * Math.PI * 2) / 3;
+    const x = Math.sin(a);
+    const z = Math.cos(a);
+    const left = [x * 0.168 - z * 0.106, 0.212, z * 0.168 + x * 0.106];
+    const right = [x * 0.168 + z * 0.106, 0.212, z * 0.168 - x * 0.106];
+    points.push(0, -0.045, 0, ...left, ...right, ...left, x * 0.28, 0.192, z * 0.28, ...right);
+    colors.push(...root, ...leaf, ...leaf, ...leaf, ...tip, ...leaf);
+  }
+
   for (let i = 0; i < 6; i += 1) {
     const a = (i * Math.PI) / 3;
     const b = a + Math.PI / 3;
     const x = Math.sin(a);
     const z = Math.cos(a);
-    const reach = i % 2 ? 0.41 : 0.24;
-    const h = i % 2 ? 0.42 : 0.38;
-    points.push(
-      0.08 * x - 0.09 * z,
-      -0.09,
-      0.08 * z + 0.09 * x,
-      0.08 * x + 0.09 * z,
-      -0.09,
-      0.08 * z - 0.09 * x,
-      reach * x,
-      i % 2 ? 0.21 : 0.34,
-      reach * z,
-    );
-    colors.push(...root, ...root, ...tip);
-
+    const h = i % 2 ? 0.304 : 0.28;
     const x2 = Math.sin(b);
     const z2 = Math.cos(b);
     const mid = (a + b) * 0.5;
-    const px = Math.sin(mid) * 0.168;
-    const pz = Math.cos(mid) * 0.168;
-    const y = i % 2 ? 0.38 : 0.42;
-    points.push(0, 0.31, 0, x * 0.113, h, z * 0.113, x2 * 0.113, y, z2 * 0.113);
+    const px = Math.sin(mid) * 0.141;
+    const pz = Math.cos(mid) * 0.141;
+    const y = i % 2 ? 0.28 : 0.304;
+    points.push(0, 0.202, 0, x * 0.113, h, z * 0.113, x2 * 0.113, y, z2 * 0.113);
     colors.push(...gold, ...rim, ...rim);
 
     if (!mobile) {
-      points.push(x * 0.113, h, z * 0.113, px, h + 0.028, pz, x2 * 0.113, y, z2 * 0.113);
+      points.push(x * 0.113, h, z * 0.113, px, 0.32, pz, x2 * 0.113, y, z2 * 0.113);
       colors.push(...rim, ...rim, ...rim);
     }
   }
@@ -204,7 +202,7 @@ transformed *= 1.0 - smoothstep(uMeadowReach * 0.64,uMeadowReach,distance(camera
 
         matrix
           .makeRotationY(rng.range(0, Math.PI * 2))
-          .scale(this.scale.setScalar(bed ? rng.range(0.95, 1.65) : rng.range(0.6, 1.12)));
+          .scale(this.scale.setScalar(bed ? rng.range(0.92, 1.49) : rng.range(0.6, 1.12)));
         matrix.setPosition(wx, y, wz);
         matrix.toArray(cell.matrices, cell.count * 16);
         color.setHex(bed && i % 4 !== 3 ? tint : 0x75_ab_3c).toArray(cell.colors, cell.count * 3);

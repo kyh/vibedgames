@@ -282,8 +282,14 @@ diffuseColor.rgb = mix(diffuseColor.rgb, green, plant);
 ${
   tile
     ? `float occlusion = texture2D(uParkShade, vPark.xz / vec2(${WORLD_W.toFixed(1)}, ${WORLD_H.toFixed(1)}) + 0.5).r;
-diffuseColor.rgb = parkTrail(diffuseColor.rgb, vPark.xz, leafField, occlusion, plant * (1.0 - vPark.w));
-diffuseColor.rgb *= 1.0 - 0.52 * occlusion * (1.0 - vPark.w);`
+float turf = plant * (1.0 - vPark.w);
+float blades = smoothstep(0.095,0.53,leafField.g);
+float dryTips = smoothstep(0.32,0.69,leafField.r);
+vec3 stroke = mix(vec3(-0.044,-0.08,-0.015),vec3(0.17,0.156,0.036),dryTips);
+diffuseColor.rgb += turf*(0.75*blades*stroke + (dryTips-0.5)*vec3(0.037,0.055,0.005));
+diffuseColor.rgb = parkTrail(diffuseColor.rgb, vPark.xz, leafField, occlusion, turf);
+float shade = occlusion * (1.0 - vPark.w);
+diffuseColor.rgb *= 1.0 - vec3(0.7,0.62,0.41)*shade;`
     : ""
 }
 `,

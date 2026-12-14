@@ -332,7 +332,8 @@ export class RemoteCars {
     const pose = this.staged ? latest : (peer.interp.sample(now) ?? latest);
     const n = this.surface.normalInto(this.scratchN, pose.x, pose.z);
     slopeQuaternion(view.group.quaternion, pose.h, n);
-    view.group.position.set(pose.x, pose.y, pose.z);
+    const lift = this.surface.vehicleLift?.(pose.x, pose.y, pose.z) ?? 0;
+    view.group.position.set(pose.x, pose.y + lift, pose.z);
 
     if (view.sprung) {
       const dt = (now - view.lastTime) / 1000;

@@ -31,6 +31,25 @@ const misplacedTufts = (mesh: THREE.InstancedMesh, city: CityModel) => {
   return misplaced;
 };
 
+const checkLawnClearance = (check: Check, city: CityModel, x: number, z: number) => {
+  const edge = x + ROAD_TILE / 2;
+  const lift = city.vehicleLift(x, 3.31, z);
+  check(
+    "Vehicle sits on the rendered turf above the driving surface",
+    Math.abs(lift - 0.378) < 0.001,
+  );
+  check(
+    "Lawn lift crosses tile boundaries continuously",
+    city.vehicleLift(edge + 0.1, 3.31, z) === lift && city.vehicleLift(edge + 1.5, 3.31, z) < lift,
+  );
+  check(
+    "Lawn lift clears on roads, bridges and beneath terraces",
+    city.vehicleLift(edge + 2, 3.31, z) === 0 &&
+      city.vehicleLift(x, 6, z) === 0 &&
+      city.vehicleLift(x, 0, z) === 0,
+  );
+};
+
 export const checkMeadow = (check: Check) => {
   const cache = new ModelCache();
   const { parkGround } = cache;
@@ -42,6 +61,7 @@ export const checkMeadow = (check: Check) => {
   parkGround.recordLawn(34, 80, tile);
   check("visual planting height includes the scaled park tile", city.parkLawnAt(34, 80) === 3.65);
   check("an omitted tile has no visual terrace", city.parkLawnAt(35, 80) === undefined);
+  checkLawnClearance(check, city, x, z);
   parkGround.stamp(x, z);
   const pixels = parkGround.shade.image.data;
   check(
@@ -62,6 +82,10 @@ export const checkMeadow = (check: Check) => {
     const { count } = mesh;
     const limit = mobile ? 500 : 900;
     const tier = mobile ? "phone" : "desktop";
+    check(
+      `${tier} rounded leaves fit the existing tuft budget`,
+      mesh.geometry.getAttribute("position").count <= (mobile ? 12 : 18) * 3,
+    );
     check(
       `${tier} meadow stays in one bounded, non-casting batch`,
       count > 0 &&

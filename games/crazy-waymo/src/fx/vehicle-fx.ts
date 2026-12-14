@@ -24,7 +24,7 @@ const SPARK_INHERIT = 0.68;
 const SPARK_THROW_BACK = 2;
 const SPARK_THROW_OUT = 1.6;
 const JET_INHERIT = 0.66;
-const PROMO_BURST = [0, 16, 28] as const;
+const PROMO_BURST = [0, 12, 19] as const;
 const PULSE_R0 = 0.35;
 const PULSE_R1 = 3.1;
 const PULSE_LIFE = 0.3;
@@ -129,7 +129,7 @@ export class VehicleFxRig {
     this.up.set(0, 1, 0).applyQuaternion(q);
     const rear = 1.6 * BODY_LENGTH_SCALE;
     this.ax = car.position.x - forward.x * rear;
-    this.ay = car.position.y - forward.y * rear;
+    this.ay = car.object3D.position.y - forward.y * rear;
     this.az = car.position.z - forward.z * rear;
     this.px = left.x;
     this.py = left.y;
@@ -375,7 +375,7 @@ export class VehicleFxRig {
 
   private firePromotion(car: Car, tier: FxTier, paved: boolean) {
     this.fx.setTierChannel(tierColor(tier));
-    const { y } = car.position;
+    const { y } = car.object3D.position;
     const burst = PROMO_BURST[tier];
     const skids = paved ? this.getSkids() : null;
     scorchTint(this.tmpColor.set(tierColor(tier)), this.tmpScorch);
@@ -385,13 +385,18 @@ export class VehicleFxRig {
     for (const s of [-1, 1] as const) {
       const wx = this.ax + this.px * 0.8 * s;
       const wz = this.az + this.pz * 0.8 * s;
-      this.fx.promotionBurst(wx, y + 0.3, wz, tier, burst, car.velX * 0.5, car.velZ * 0.5);
-      this.fx.promotionFlare(
-        this.ax + this.px * 0.72 * s,
-        y + 0.9,
-        this.az + this.pz * 0.72 * s,
+      const sparkX = wx - fwdX * 0.68 + this.px * s * 0.2;
+      const sparkZ = wz - fwdZ * 0.68 + this.pz * s * 0.2;
+      this.fx.promotionBurst(
+        sparkX,
+        y + 0.21,
+        sparkZ,
         tier,
+        burst,
+        car.velX * 0.35,
+        car.velZ * 0.35,
       );
+      this.fx.promotionFlare(sparkX, y + 0.34, sparkZ, tier);
       skids?.stampSegment(
         wx - fwdX * 0.45,
         wz - fwdZ * 0.45,
@@ -419,7 +424,14 @@ export class VehicleFxRig {
       car.velZ,
       1.6,
     );
-    this.fx.promotionPool(car.position.x, y, car.position.z, tier, car.velX, car.velZ);
+    this.fx.promotionPool(
+      this.ax - fwdX * 0.65,
+      y,
+      this.az - fwdZ * 0.65,
+      tier,
+      car.velX,
+      car.velZ,
+    );
   }
 
   private fireIgnition(car: Car) {

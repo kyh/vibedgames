@@ -1,10 +1,21 @@
 import { Box3 } from "three";
+import { WeightTransfer } from "../src/vehicle/weight-transfer.ts";
 import { TurnLean } from "../src/vehicle/turn-lean.ts";
 import { isMesh } from "../src/shared/three-guards.ts";
 
 import { coachwork, setBrakeLamps, VISUAL_WHEEL_RADIUS } from "../src/vehicle/coachwork.ts";
 
 export const checkCoachwork = (check: (name: string, passed: boolean) => void) => {
+  const transfer = new WeightTransfer();
+  transfer.update(0.2, -4, true);
+  check("Acceleration lifts the nose", transfer.angle < -0.03);
+  transfer.update(0.25, 7, true);
+  check(
+    "Braking pitches forward within the wheel clearance",
+    transfer.angle > 0.04 && transfer.angle < 0.07,
+  );
+  transfer.update(1, 12, false);
+  check("Losing contact releases brake dive", Math.abs(transfer.angle) < 0.001);
   const lean = new TurnLean();
   lean.update(0.25, 1, 0, false, true);
   check("Steering while stopped leaves the body level", lean.angle === 0);

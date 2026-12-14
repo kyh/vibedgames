@@ -137,7 +137,7 @@ const wheelMat = new THREE.MeshStandardMaterial({
 const glassMat = new THREE.MeshStandardMaterial({
   color: 0x19_33_49,
   transparent: true,
-  opacity: 0.535,
+  opacity: 0.59,
   metalness: 0.24,
   roughness: 0.16,
 });
@@ -150,7 +150,7 @@ glassMat.onBeforeCompile = (shader) => {
 vec3 skyRay = transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition), normal),viewMatrix);
 float streak = 1.0 - smoothstep(0.045,0.22,abs(skyRay.y+skyRay.x*0.2-0.41));
 outgoingLight += vec3(0.052,0.117,0.18)*directionalLights[0].color*
- (0.42*smoothstep(-0.2,0.7,skyRay.y)+0.42*streak);
+ (0.61*smoothstep(-0.2,0.7,skyRay.y)+0.68*streak);
 #endif
 #include <opaque_fragment>`,
   );
@@ -611,7 +611,7 @@ const buildTemplate = (id: string) => {
   const coat = new THREE.MeshPhysicalMaterial({
     color: paint,
     clearcoat: 1,
-    clearcoatRoughness: 0.21,
+    clearcoatRoughness: 0.16,
     roughness: 0.32,
     metalness: coupe ? 0.42 : 0.08,
   });

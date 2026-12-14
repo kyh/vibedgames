@@ -64,7 +64,7 @@ export const CAMERA = {
   distance: 10.1,
   driftSwing: 0.6,
   fov: 58,
-  fovBoost: 70,
+  fovBoost: 66,
   height: 4.15,
   lookAhead: 12,
   lookAheadSpeed: 9,

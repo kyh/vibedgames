@@ -23,9 +23,17 @@ The left column shows the previous lineup. The right column shows the curved gla
 
 ## Lyft driving video
 
-[Watch the Lyft driving reel](lyft-drive.mp4) for front and rear views through turns, a fast slide onto a park trail and a brief meadow pass. The on-road drift starts at 0:09. The game registered both charge tiers and fired the mini-turbo on release. A cropped half-speed replay starts at 0:12.
+[Watch the Lyft driving reel](lyft-drive.mp4) for front and rear views of steering, wheel contact on the meadow and a charged turn. The drift sequence starts at 6.2 seconds. The game registered both charge tiers and fired the mini-turbo on release. A cropped half-speed replay starts at 9.2 seconds.
 
-These are separate takes from build `e2107ecb4` using scripted driving inputs, the game’s physics and a mix of tracking and chase cameras. The silent video uses 20 captured frames per simulated second and omits the HUD. Software rendering makes this a visual review only.
+The silent video combines separate takes with scripted driving inputs, game physics and a mix of tracking and chase cameras. It omits the HUD. Software WebGL captured 20 frames per simulated second, so the video shows motion and framing only.
+
+### Before and after
+
+The left column shows the previous reel. The right column shows the same inputs with the updated car and effects. Compare tire contact on the grass, the blue charge and the orange charge.
+
+![Lyft driving on grass and charging two drift tiers](lyft-compare.jpg)
+
+The west lawn stood 0.40 units above the driving surface. Player and remote cars now use the recorded lawn height for their visual placement, with a short transition at tile edges. Collision shapes and handling are unchanged. Acceleration, braking and landing move the sprung body independently of the wheels. The chase camera follows most of the car’s horizontal movement before smoothing, and the brighter charge particles start behind the rear axle.
 
 ## Steering motion
 
@@ -33,7 +41,7 @@ These are separate takes from build `e2107ecb4` using scripted driving inputs, t
 
 This garage demonstration drives the production body spring at a simulated speed of 16 game units per second. Steering changes direction, then returns to center. The wheels stay on the platform as the body leans around axle height. The steady lean reaches about 6.4 degrees in normal turns and 8.2 degrees in drifts, with a brief rebound. The spring relaxes at rest and in the air.
 
-The garage, steering preview, street lineup and Lyft driving stills show the rounded cabins. The map, drift and traffic stills document the preceding build with straighter pillars.
+The garage, steering preview, street lineup and Lyft driving stills show the rounded cabins. The map, drift and traffic stills below document earlier builds. Use the driving reel and comparison above for the latest camera, materials and particles.
 
 The player and multiplayer cars pivot the body separately from the wheels. Traffic uses a smaller lean in the existing batch transform, keeping the ground plane fixed. These changes leave physical tire size, collision shapes and steering response intact.
 
