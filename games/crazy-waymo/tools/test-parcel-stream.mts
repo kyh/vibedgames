@@ -295,6 +295,26 @@ export const checkParcelStreaming = async (check: Check) => {
 
     clockStep = 0.055;
     checkPreview(check);
+    const gapRoot = new Group();
+    const oversized = Array.from({ length: 8400 }, (_, i) => house(1135, 0, i));
+
+    const gaps = streamer(
+      gapRoot,
+      [...block(960), ...block(1040), ...oversized, ...block(1280)],
+      [],
+      1,
+    );
+
+    const view = new Matrix4().makeRotationY(-Math.PI / 2);
+    gaps.update(0, 0, 600, view);
+    gaps.update(1000, 0, 600, view);
+    check(
+      "A preview larger than the entire budget cannot block a smaller visible cell",
+      gapRoot.children.some(
+        (group) => group.name === "parcel-preview" && new Box3().setFromObject(group).min.x >= 1280,
+      ),
+    );
+    gaps.removeTile(0);
     clockStep = 10;
     const slowRoot = new Group();
     const slow = streamer(slowRoot, [...plans, ...block(1000)], [], 1);

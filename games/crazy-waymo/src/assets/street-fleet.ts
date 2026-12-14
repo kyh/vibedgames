@@ -91,7 +91,9 @@ class Casting {
   shell(tint: number, decks: readonly Deck[], offset = 0, steps = 3, lean = 0) {
     const first = this.positions.length / 3;
 
-    for (const [level, [y, w, rear, front, r]] of decks.entries()) {
+    for (const [level, [y, w, rear, front, cornerRadius]] of decks.entries()) {
+      const r = Math.min(cornerRadius, w * 0.98, (front - rear) * 0.49);
+
       for (let corner = 0; corner < 4; corner += 1) {
         const x = offset + level * lean + (corner < 2 ? 1 : -1) * (w - r);
         const z = corner === 0 || corner === 3 ? front - r : rear + r;

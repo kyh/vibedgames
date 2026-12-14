@@ -17,6 +17,35 @@ import { isMesh } from "../src/shared/three-guards.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
 
+const consistentCaps = (
+  positions: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+  index: THREE.BufferAttribute,
+) => {
+  const winding = new Map<number, number>();
+
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    const b = index.getX(i + 1);
+    const c = index.getX(i + 2);
+
+    if (positions.getY(a) !== positions.getY(b) || positions.getY(a) !== positions.getY(c)) {
+      continue;
+    }
+
+    const area =
+      (positions.getX(b) - positions.getX(a)) * (positions.getZ(c) - positions.getZ(a)) -
+      (positions.getZ(b) - positions.getZ(a)) * (positions.getX(c) - positions.getX(a));
+
+    if ((winding.get(a) ?? area) * area < 0) {
+      return false;
+    }
+
+    winding.set(a, area);
+  }
+
+  return true;
+};
+
 const tractor = async (name: string, material: THREE.Material, check: Check) => {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const doc = await io.read(`public/models/cars/${name}.glb`);
@@ -77,6 +106,10 @@ export const checkStreetFleet = async (check: Check) => {
     const faces = mesh.geometry.index.count / 3;
     const positions = mesh.geometry.getAttribute("position");
     const bounds = cache.bounds(url);
+    check(
+      `${mesh.name} horizontal caps keep consistent winding`,
+      consistentCaps(positions, mesh.geometry.index),
+    );
     check(
       `${mesh.name} is a grounded and batchable fleet model`,
       src?.url === url &&

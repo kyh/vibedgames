@@ -97,6 +97,7 @@ export const geometryBytes = (geometry: ParcelGeometry) => {
 };
 
 interface CellSource {
+  readonly previewEstimate: number;
   readonly plans: PackedPlans;
   readonly planIdx: Uint32Array;
   readonly lots: PackedLots;
@@ -212,6 +213,9 @@ export class ParcelStreamer {
       const gx = Math.floor(key / 4096);
       const gz = key % 4096;
 
+      const planIdx = Uint32Array.from(planCells.get(key) ?? []);
+      const corners = planIdx.reduce((sum, i) => sum + (plans.n[i] ?? 0), 0);
+
       const cell: Cell = {
         cx: (gx + 0.5) * STREAM_CELL - WORLD_HALF_X,
         cz: (gz + 0.5) * STREAM_CELL - WORLD_HALF_Z,
@@ -220,7 +224,8 @@ export class ParcelStreamer {
         source: {
           lotIdx: Uint32Array.from(lotCells.get(key) ?? []),
           lots,
-          planIdx: Uint32Array.from(planCells.get(key) ?? []),
+          planIdx,
+          previewEstimate: corners * PREVIEW_BYTES_PER_CORNER,
           plans,
         },
         targetDetail: 0,
@@ -416,15 +421,10 @@ export class ParcelStreamer {
       }
 
       if (!this.preview) {
-        const { plans, planIdx } = cell.source;
-        let corners = 0;
+        const { plans, planIdx, previewEstimate } = cell.source;
 
-        for (const i of planIdx) {
-          corners += plans.n[i] ?? 0;
-        }
-
-        if (this.previewBytes + corners * PREVIEW_BYTES_PER_CORNER > PREVIEW_BYTES) {
-          return;
+        if (this.previewBytes + previewEstimate > PREVIEW_BYTES) {
+          continue;
         }
 
         this.preview = { cell, steps: parcelPreview(plans, planIdx, cell.cx, cell.cz, STREAM_PAD) };

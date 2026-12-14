@@ -84,19 +84,22 @@ const roadsidePlant = (family: ParkFamily) => {
     return `
   // The hillside templates use signed normalized coordinates, with roots at -1.
   float group = fract(dot(groveOrigin,vec2(0.016,0.011)));
-  float spire = smoothstep(0.48,0.67,group+variation.x*0.46);
+  float clearing = smoothstep(0.22,0.52,fract(dot(groveOrigin,vec2(-0.047,0.033))));
+  float spire = smoothstep(0.44,0.7,group+variation.x*0.48)*clearing;
   float layer = smoothstep(-0.38,0.86,position.y);
   transformed.xz *= 1.0 - spire*(0.21+0.59*layer);
-  transformed.y += max(position.y+0.44,0.0)*(spire*(1.22+0.45*variation.y)-0.11);
+  transformed.y += max(position.y+0.44,0.0)*(spire*(1.07+0.81*variation.y)-0.11);
   transformed.x += 0.12*layer*variation.x;`;
   }
 
   if (family === "planter") {
     return `
   float bed = smoothstep(-0.08,0.3,position.y);
-  float lift = fract(dot(groveOrigin,vec2(0.16,0.37)));
+  float lift = fract(dot(groveOrigin,vec2(0.314,0.573)));
   float spray = sin(dot(position.xz,vec2(7.0,4.0))+lift*6.28);
-  transformed.y += bed*(0.08+0.63*lift+0.28*spray);
+  float upright = smoothstep(0.28,0.83,lift);
+  transformed.y += bed*mix(-0.21+0.06*spray,0.62+0.29*spray,upright);
+  transformed.xz *= 1.0+bed*(0.21-0.29*upright);
   transformed.x += bed*variation.x*0.34;`;
   }
 
@@ -340,9 +343,10 @@ green *= 0.82 + 0.36 * leafField.r;
 ${
   planter
     ? `// Warm floral accents on low cool-coloured shrubs break up roadside rows.
+float variationTint = smoothstep(0.33,0.72,patchField);
 float shrub = plant * smoothstep(-0.18,0.45,up);
-float flower = smoothstep(0.47,0.69,leafField.r);
-green = mix(green, mix(vec3(0.8,0.19,0.18),vec3(1.0,0.62,0.13),warm),shrub*flower);
+float flower = smoothstep(0.43,0.67,leafField.r+0.14*variationTint);
+green = mix(green, mix(vec3(1.0,0.22,0.34),vec3(1.0,0.76,0.21),variationTint),shrub*flower);
 `
     : ""
 }
