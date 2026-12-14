@@ -271,6 +271,7 @@ const pitchFor = (input: CarInput, vForward: number) => {
 
 export class Car {
   readonly object3D: THREE.Group;
+  rearAxleOffset = 0;
   private body: THREE.Object3D;
   private readonly wheels: { node: THREE.Object3D; front: boolean; restY: number; phys: number }[] =
     [];
@@ -366,6 +367,11 @@ export class Car {
       if (c.name.startsWith("wheel")) {
         const front = c.name.includes("front");
         const phys = (front ? 0 : 2) + (c.position.x < 0 ? 0 : 1);
+
+        if (!front) {
+          this.rearAxleOffset = -c.position.z * this.object3D.scale.z;
+        }
+
         this.wheels.push({ front, node: c, phys, restY: c.position.y });
       }
     });

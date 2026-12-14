@@ -12,42 +12,38 @@ import { applyWheelBend } from "./wheel-bend.ts";
 const tuft = (mobile: boolean) => {
   const points: number[] = [];
   const colors: number[] = [];
-  const root = new THREE.Color(0x35_70_34);
+  const root = new THREE.Color(0x70_9d_33);
   const tip = new THREE.Color(0xb7_d8_4c);
-  const gold = new THREE.Color(0xff_ba_54);
   const rim = new THREE.Color(0xff_f9_dc);
-
   const leaf = new THREE.Color(0x76_b9_43);
 
   for (let i = 0; i < 3; i += 1) {
     const a = (i * Math.PI * 2) / 3;
     const x = Math.sin(a);
     const z = Math.cos(a);
-    const left = [x * 0.168 - z * 0.106, 0.212, z * 0.168 + x * 0.106];
-    const right = [x * 0.168 + z * 0.106, 0.212, z * 0.168 - x * 0.106];
-    points.push(0, -0.045, 0, ...left, ...right, ...left, x * 0.28, 0.192, z * 0.28, ...right);
+    const left = [x * 0.13 - z * 0.053, 0.092, z * 0.13 + x * 0.053];
+    const right = [x * 0.13 + z * 0.053, 0.092, z * 0.13 - x * 0.053];
+    points.push(0, -0.035, 0, ...left, ...right, ...left, x * 0.172, 0.184, z * 0.172, ...right);
     colors.push(...root, ...leaf, ...leaf, ...leaf, ...tip, ...leaf);
   }
 
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i * Math.PI) / 3;
-    const b = a + Math.PI / 3;
-    const x = Math.sin(a);
-    const z = Math.cos(a);
-    const h = i % 2 ? 0.304 : 0.28;
-    const x2 = Math.sin(b);
-    const z2 = Math.cos(b);
-    const mid = (a + b) * 0.5;
-    const px = Math.sin(mid) * 0.141;
-    const pz = Math.cos(mid) * 0.141;
-    const y = i % 2 ? 0.28 : 0.304;
-    points.push(0, 0.202, 0, x * 0.113, h, z * 0.113, x2 * 0.113, y, z2 * 0.113);
-    colors.push(...gold, ...rim, ...rim);
+  for (const side of [-1, 1]) {
+    points.push(-0.027, 0, side * 0.022, 0.027, 0, -side * 0.022, 0, 0.361, 0);
+    colors.push(...root, ...root, ...leaf);
+  }
 
-    if (!mobile) {
-      points.push(x * 0.113, h, z * 0.113, px, 0.32, pz, x2 * 0.113, y, z2 * 0.113);
-      colors.push(...rim, ...rim, ...rim);
-    }
+  const petals = mobile ? 4 : 10;
+
+  const edge = (i: number) => {
+    const a = (i * 2 * Math.PI) / petals;
+    const r = mobile || i % 2 ? 0.156 : 0.111;
+
+    return [Math.cos(a) * r, 0.347 + Math.sin(a) * r * 0.54, Math.sin(a) * r];
+  };
+
+  for (let i = 0; i < petals; i += 1) {
+    points.push(0, 0.306, 0, ...edge(i + 1), ...edge(i));
+    colors.push(...rim, ...rim, ...rim);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -109,23 +105,47 @@ export class Meadow {
       shader.uniforms.uMeadowReach = this.reach;
       shader.uniforms.uMeadowTime = this.time;
 
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vPetal;")
+        .replace(
+          "#include <color_fragment>",
+          `
+#include <color_fragment>
+if (vPetal.z > 0.5) {
+  float disk = dot(vPetal.xy,vPetal.xy);
+  float pollen = 1.0-smoothstep(0.0011,0.0021,disk);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.0,0.56,0.057),pollen);
+}
+`,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `
+outgoingLight += diffuseColor.rgb * mix(0.21,0.35,vPetal.z);
+#include <opaque_fragment>
+`,
+        );
       shader.vertexShader = shader.vertexShader
         .replace(
           "#include <color_vertex>",
           `
 #include <color_vertex>
 if (color.r < 0.9) vColor.rgb = color.rgb;
+vPetal = vec3(position.xz,step(0.9,color.r)*step(0.31,instanceColor.r));
 `,
         )
         .replace(
           "#include <common>",
-          "#include <common>\nuniform float uMeadowTime;\nuniform float uMeadowReach;",
+          "#include <common>\nuniform float uMeadowTime;\nuniform float uMeadowReach;\nvarying vec3 vPetal;",
         )
         .replace(
           "#include <begin_vertex>",
           `
 #include <begin_vertex>
 vec3 anchor = instanceMatrix[3].xyz;
+vec2 habit = fract(anchor.xz * vec2(0.391,0.719) + anchor.zx * 0.17);
+transformed.y *= 0.7 + habit.x * 0.86;
+transformed.xz *= 0.79 + habit.y * 0.43;
 float gust = sin(dot(anchor.xz,vec2(0.54,0.31)) + uMeadowTime * 2.3);
 transformed.x += max(0.0,position.y) * (0.14 + 0.13 * gust);
 transformed *= 1.0 - smoothstep(uMeadowReach * 0.64,uMeadowReach,distance(cameraPosition,anchor));

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export const PARTICLE_MASK = { blade: 2, chip: 1, drop: 3, round: 0, streak: 4 } as const;
+export const PARTICLE_MASK = { blade: 2, chip: 1, drop: 3, round: 0, streak: 4, glint: 5 } as const;
 
 export interface EmitOpts {
   count: number;

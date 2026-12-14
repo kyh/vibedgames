@@ -124,6 +124,13 @@ const checkParticleMasks = (check: Check) => {
     "drift cores streak while the halos remain round",
     mask.getX(0) === PARTICLE_MASK.streak && mask.getX(2) === PARTICLE_MASK.round,
   );
+  const life = fx.sparks.points.geometry.getAttribute("aLife");
+  const next = alive(life);
+  fx.promotionFlare(1, 0.2, -1, 2);
+  check(
+    "the tier flash adds one short glint to the existing spark pool",
+    alive(life) === next + 1 && mask.getX(next) === PARTICLE_MASK.glint && life.getX(next) <= 0.31,
+  );
   fx.update(1);
   fx.update(0);
   check(

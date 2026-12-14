@@ -75,6 +75,15 @@ const FRAG_SPARKS = `
       float reach = along - 0.045;
       r = 1.38*reach*reach + across*across*(22.0-24.0*along);
     }
+    if (vGrain == ${PARTICLE_MASK.glint}.0) {
+      vec2 p = abs(vec2(dot(d,vAxis),dot(d,vec2(-vAxis.y,vAxis.x))));
+      float star = p.x + 1.3*p.y + 24.0*p.x*p.y;
+      float rays = 1.0-smoothstep(0.13,0.46,star);
+      float aura = 0.18*(1.0-smoothstep(0.0,0.15,r));
+      vec3 hot = mix(vColor,vec3(2.1),1.0-smoothstep(0.0,0.006,r));
+      gl_FragColor = vec4(reinhardClip(hot*uFxGain), (rays+aura)*vAlpha*vAlpha);
+      return;
+    }
     if (r > 0.25) discard;
     float edge = 1.0-smoothstep(0.28,0.47,max(abs(d.x),abs(d.y)));
     float soft = edge * (1.0 - smoothstep(0.0, 0.2, r));
@@ -235,7 +244,7 @@ export class Fx {
       intensity: t.coreInt,
       life: 0.4,
       mask: "streak",
-      size: t.core * 1.23,
+      size: t.core * 1.05,
       speed: 4.6 + 1.3 * tier,
       spread: 1.2,
       up: 2.5 + 0.5 * tier,
@@ -248,15 +257,15 @@ export class Fx {
       dirSpeed: dirSpeed * 0.7,
       drag: 2.4,
       gravity: 2,
-      intensity: t.haloInt,
+      intensity: t.haloInt * 0.6,
       life: 0.3,
-      size: t.halo * 0.55,
+      size: t.halo * 0.42,
       speed: 1.5,
       spread: 0.9,
       up: 1.2,
     });
 
-    if (Math.random() < 0.6) {
+    if (Math.random() < 0.37) {
       this.sparks.emit(x, y + 0.05, z, {
         channel: true,
         color: this.white,
@@ -267,7 +276,8 @@ export class Fx {
         gravity: 0,
         intensity: 1.45,
         life: 0.12,
-        size: 0.88 + 0.22 * tier,
+        mask: "glint",
+        size: 0.48 + 0.11 * tier,
         speed: 0.2,
         spread: 0.2,
         up: 0.2,
@@ -297,6 +307,27 @@ export class Fx {
     });
   }
 
+  boostJet(x: number, y: number, z: number, color: THREE.Color, dx: number, dz: number) {
+    this.tmpDir.x = dx;
+    this.tmpDir.y = 0;
+    this.tmpDir.z = dz;
+    this.sparks.emit(x, y, z, {
+      color,
+      count: 7,
+      dir: this.tmpDir,
+      dirSpeed: 1,
+      drag: 2.7,
+      gravity: 6,
+      intensity: 2.6,
+      life: 0.235,
+      mask: "streak",
+      size: 1.06,
+      speed: 2.4,
+      spread: 1.8,
+      up: 1.9,
+    });
+  }
+
   promotionBurst(
     x: number,
     y: number,
@@ -317,13 +348,13 @@ export class Fx {
       dirSpeed: 1,
       drag: 1.1,
       gravity: 13,
-      intensity: 3,
+      intensity: 2.1,
       life: 0.62,
       mask: "streak",
-      size: 0.38 + 0.066 * tier,
-      speed: 6.5,
+      size: 0.34 + 0.045 * tier,
+      speed: 4.5,
       spread: 1.4,
-      up: 3.2,
+      up: 2.7,
     });
     this.sparks.emit(x, y + 0.2, z, {
       channel: "promotion",
@@ -335,7 +366,8 @@ export class Fx {
       gravity: 2,
       intensity: 0.85,
       life: 0.4,
-      size: 0.54,
+      mask: "glint",
+      size: 0.57,
       speed: 3,
       spread: 1.2,
       up: 1.6,
@@ -349,9 +381,10 @@ export class Fx {
       count: 1,
       drag: 4.5,
       gravity: -0.5,
-      intensity: 0.82 + 0.18 * tier,
+      intensity: 1.65 + 0.23 * tier,
       life: 0.3,
-      size: 0.61 + 0.19 * tier,
+      mask: "glint",
+      size: 0.85 + 0.23 * tier,
       speed: 0.3,
       spread: 0.2,
       up: 0.2,
@@ -370,9 +403,9 @@ export class Fx {
       dirSpeed: 0.75,
       drag: 5,
       gravity: 0,
-      intensity: 0.56 + 0.13 * tier,
+      intensity: 0.22 + 0.08 * tier,
       life: 0.34,
-      size: 1.3 + 0.4 * tier,
+      size: 1.04 + 0.25 * tier,
       speed: 0,
       spread: 0.1,
       up: 0.05,

@@ -23,17 +23,29 @@ The left column shows the previous lineup. The right column shows the curved gla
 
 ## Lyft driving video
 
-[Watch the Lyft driving reel](lyft-drive.mp4) for front and rear views of steering, wheel contact on the meadow and a charged turn. The drift sequence starts at 6.2 seconds. The game registered both charge tiers and fired the mini-turbo on release. A cropped half-speed replay starts at 9.2 seconds.
+[Watch the Lyft driving reel](lyft-drive.mp4) to see the steering lean, meadow planting and two charge tiers. The game registered the mini-turbo on release.
 
-The silent video combines separate takes with scripted driving inputs, game physics and a mix of tracking and chase cameras. It omits the HUD. Software WebGL captured 20 frames per simulated second, so the video shows motion and framing only.
+| Start   | Shot                                                        |
+| ------- | ----------------------------------------------------------- |
+| 0.00 s  | Front tracking and downtown steering from the previous reel |
+| 5.20 s  | Two new meadow passes at wheel height                       |
+| 6.85 s  | Chase camera through the drift                              |
+| 9.85 s  | Cropped half-speed replay                                   |
+| 14.85 s | Previous and current drift side by side                     |
+
+The silent reel combines separate takes with scripted controls and game physics. Software WebGL rendered 20 frames per simulated second without the HUD. The replay shows motion and framing. Hardware frame times need separate measurement.
 
 ### Before and after
 
-The left column shows the previous reel. The right column shows the same inputs with the updated car and effects. Compare tire contact on the grass, the blue charge and the orange charge.
+The left column shows the previous reel. The right column shows the new planting, cyan charge, orange charge and boost release with matching driving inputs. The boost now sends two short jets behind the car.
 
-![Lyft driving on grass and charging two drift tiers](lyft-compare.jpg)
+![Lyft in the meadow and three moments in the drift](lyft-compare.jpg)
 
-The west lawn stood 0.40 units above the driving surface. Player and remote cars now use the recorded lawn height for their visual placement, with a short transition at tile edges. Collision shapes and handling are unchanged. Acceleration, braking and landing move the sprung body independently of the wheels. The chase camera follows most of the car’s horizontal movement before smoothing, and the brighter charge particles start behind the rear axle.
+The game reads the rear axle position from each model when the driver selects a car. The bright spark stays near the tire while the longer streaks travel away. Removing the extra skid stamps at each charge leaves a continuous pair of tracks.
+
+The park mixes folded fern blades, flowering shrubs and taller tree groups. Each meadow plant uses 12 triangles on mobile and 18 on desktop. The grove uses 1,394 triangles near the camera and 1,070 at a distance.
+
+The west lawn stood 0.40 units above the driving surface. Player and remote cars now use the recorded lawn height for their visual placement, with a short transition at tile edges. Collision shapes and handling are unchanged. Acceleration, braking and landing move the sprung body independently of the wheels. The chase camera follows most of the car’s horizontal movement before smoothing, and the charge particles follow the rear wheels.
 
 ## Steering motion
 
@@ -72,7 +84,7 @@ The early slide, charged slide and release were captured from separate runs. The
 | ![Drifting on asphalt](../park-lighting/drift-blue.jpg)              | ![Holding a charge across grass](../park-lighting/drift-orange.jpg) |
 | ![Second charge on the touch tier](../park-lighting/drift-touch.jpg) | ![Releasing the charge](../park-lighting/release.jpg)               |
 
-The second charge now ramps up over 85 ms as the sparks separate. This sequence holds the camera and car fixed and advances the effects to 0, 33, 66, 100, 160 and 250 ms, reading left to right.
+These six frames from the new chase view show the orange charge at 50 ms intervals. Read left to right across each row.
 
 ![Second drift charge over a quarter second](promotion.jpg)
 

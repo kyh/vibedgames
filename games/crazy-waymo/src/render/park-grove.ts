@@ -15,9 +15,20 @@ export const BOTANICAL_U = {
 
 export const FOLIAGE_V = 0.2;
 
+/** Offsets within each species column identify plants sharing one pivot. */
+export const SHRUB_CENTERS = [
+  [-0.73, -0.15],
+  [0.77, 0.07],
+  [0.13, 0.48],
+  [-0.68, 0.65],
+  [-0.06, -0.68],
+  [0.12, -0.14],
+] as const;
+
 type Species = keyof typeof BOTANICAL_U;
 
 class Grove {
+  private cluster = 0;
   readonly points: number[] = [];
   readonly uvs: number[] = [];
   readonly triangles: number[] = [];
@@ -25,7 +36,7 @@ class Grove {
   vertex(x: number, y: number, z: number, species: Species, height: number) {
     const i = this.points.length / 3;
     this.points.push(x, y, z);
-    this.uvs.push(BOTANICAL_U[species], height * FOLIAGE_V);
+    this.uvs.push(BOTANICAL_U[species] + this.cluster * 0.001, height * FOLIAGE_V);
 
     return i;
   }
@@ -44,7 +55,7 @@ class Grove {
     const bottom = this.vertex(x, y - height, z, species, 0);
     const top = this.vertex(x + 0.09 * radius, y + height, z, species, 1);
     const first = bottom + 2;
-    const levels = pine ? [-0.63, 0.48] : [-0.655, 0, 0.655];
+    const levels = pine || sides === 4 ? [-0.55, 0.49] : [-0.655, 0, 0.655];
 
     for (const [row, level] of levels.entries()) {
       for (let i = 0; i < sides; i += 1) {
@@ -86,29 +97,66 @@ class Grove {
 
     for (let i = 0; i < 10; i += 1) {
       const angle = yaw + (TAU * i) / 10;
-      const r = i % 2 ? 0.032 : 0.062;
+      const r = i % 2 ? 0.041 : 0.063;
       const lift = 0.015 - 0.49 * r * Math.cos(angle - yaw);
       this.vertex(x + Math.cos(angle) * r, y + lift, z + Math.sin(angle) * r, "blossom", 1);
       this.triangles.push(heart, heart + 1 + ((i + 1) % 10), heart + 1 + i);
     }
   }
 
-  fern(x: number, z: number, yaw: number, peak: number) {
-    const rise = (peak - 0.1) * 0.36;
-    this.crown("fern", x, 0.1 + rise * 0.82, z, 0.183 + 0.025 * Math.sin(yaw * 4), rise, yaw, 5);
+  private nextPlant() {
+    const center = SHRUB_CENTERS[this.cluster];
+
+    if (!center) {
+      throw new Error("Missing shrub center");
+    }
+
+    this.cluster += 1;
+
+    return center;
+  }
+
+  fern(yaw: number, peak: number) {
+    const [x, z] = this.nextPlant();
+
+    for (let i = 0; i < 7; i += 1) {
+      const a = yaw + i * 2.4;
+      const dx = Math.cos(a);
+      const dz = Math.sin(a);
+      const span = 0.256 - i * 0.024;
+      const h = (peak - 0.1) * (0.37 + 0.1 * i);
+
+      const blade = (r: number, w: number, v: number) =>
+        this.vertex(
+          x + span * r * dx - w * dz,
+          0.095 + h * v,
+          z + span * r * dz + w * dx,
+          "fern",
+          v,
+        );
+
+      const base = blade(0, 0, 0);
+      const left = blade(0.52, -0.069, 0.52);
+      const right = blade(0.52, 0.069, 0.52);
+      const rib = blade(0.53, 0, 0.77);
+      const tip = blade(1, 0, 1);
+      this.triangles.push(base, right, rib, base, rib, left, left, rib, tip, rib, right, tip);
+    }
   }
 
   shrubs(peak: number) {
-    this.fern(-0.73, -0.15, 1.9, 0.35);
-    this.fern(0.77, 0.07, 0.7, peak);
-    this.fern(0.13, 0.48, 2.1, 0.31);
+    this.fern(1.9, 0.35);
+    this.fern(0.7, peak);
+    this.fern(2.1, 0.31);
 
-    for (const [x, z, angle, lift, flowers] of [
-      [-0.68, 0.65, 0.3, 0, 3],
-      [-0.06, -0.68, 2, 0.031, 0],
-      [0.12, -0.14, 1.5, 0, 2],
+    for (const [angle, lift, flowers] of [
+      [0.3, 0, 3],
+      [2, 0.031, 0],
+      [1.5, 0, 2],
     ] as const) {
-      this.crown("sage", x, 0.176 + lift, z, 0.234 + lift, 0.17, angle, 7);
+      const [x, z] = this.nextPlant();
+      this.crown("sage", x, 0.176 + lift, z, 0.202 + lift, flowers ? 0.152 : 0.104, angle, 6);
+      this.crown("fern", x + 0.163, 0.168, z - 0.11, 0.13, 0.146, angle, 4);
 
       for (let i = 0; i < flowers; i += 1) {
         const a = angle + i * 1.17;
@@ -118,6 +166,8 @@ class Grove {
   }
 
   trees(peak: number) {
+    this.cluster = 0;
+
     for (let i = 0; i < 4; i += 1) {
       const r = 0.388 - i * 0.058;
       this.crown(

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { CAR } from "../shared/constants.ts";
 import type { Car } from "../vehicle/car.ts";
 import type { WheelSurface } from "../world/land-class.ts";
-import { FLAME_HOT, clampAxisToCone } from "./boost-plume.ts";
+import { clampAxisToCone } from "./boost-plume.ts";
 import type { Fx, FxTier } from "./particles.ts";
 import { TIER_FX } from "./particles.ts";
 import { scorchTint } from "./skids.ts";
@@ -24,13 +24,13 @@ const SPARK_INHERIT = 0.68;
 const SPARK_THROW_BACK = 2;
 const SPARK_THROW_OUT = 1.6;
 const JET_INHERIT = 0.66;
-const PROMO_BURST = [0, 12, 19] as const;
+const PROMO_BURST = [0, 9, 13] as const;
 const PULSE_R0 = 0.35;
 const PULSE_R1 = 3.1;
 const PULSE_LIFE = 0.3;
 const PULSE_THICKNESS = 0.05;
 const PULSE_INTENSITY = 0.95;
-const EXHAUST_BACK = 1.9;
+const EXHAUST_BACK = 1.9 * BODY_LENGTH_SCALE;
 const EXHAUST_SIDE = 0.55;
 const EXHAUST_UP = 0.5;
 const PLUME_ROOT_BIAS = 0.2;
@@ -81,7 +81,6 @@ export class VehicleFxRig {
   private readonly left = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
   private readonly tmpColor = new THREE.Color();
-  private readonly tmpHot = new THREE.Color();
   private readonly tmpScorch = new THREE.Color();
   private readonly cone = { x: 0, y: 0, z: -1 };
   private readonly dir = { speed: 0, x: 0, z: 0 };
@@ -127,7 +126,7 @@ export class VehicleFxRig {
     const forward = this.forward.set(0, 0, 1).applyQuaternion(q);
     const left = this.left.set(-1, 0, 0).applyQuaternion(q);
     this.up.set(0, 1, 0).applyQuaternion(q);
-    const rear = 1.6 * BODY_LENGTH_SCALE;
+    const rear = car.rearAxleOffset;
     this.ax = car.position.x - forward.x * rear;
     this.ay = car.object3D.position.y - forward.y * rear;
     this.az = car.position.z - forward.z * rear;
@@ -149,7 +148,7 @@ export class VehicleFxRig {
     const tier: FxTier = drifting && !floating ? car.driftTier : 0;
 
     if (tier > this.prevTier && drifting && grounded) {
-      this.firePromotion(car, tier, paved);
+      this.firePromotion(car, tier);
     }
 
     this.prevTier = tier;
@@ -275,7 +274,7 @@ export class VehicleFxRig {
     const t = TIER_FX[tier];
     this.fx.setTierChannel(tierColor(tier));
 
-    const y = this.ay + (paved ? 0.25 : 0.56);
+    const y = this.ay + (paved ? 0.095 : 0.56);
 
     this.sparkCarry += dt * (paved ? t.rate : 18);
     let n = Math.floor(this.sparkCarry);
@@ -373,39 +372,29 @@ export class VehicleFxRig {
     }
   }
 
-  private firePromotion(car: Car, tier: FxTier, paved: boolean) {
+  private firePromotion(car: Car, tier: FxTier) {
     this.fx.setTierChannel(tierColor(tier));
     const { y } = car.object3D.position;
     const burst = PROMO_BURST[tier];
-    const skids = paved ? this.getSkids() : null;
-    scorchTint(this.tmpColor.set(tierColor(tier)), this.tmpScorch);
+
     const fwdX = Math.sin(car.heading);
     const fwdZ = Math.cos(car.heading);
 
     for (const s of [-1, 1] as const) {
       const wx = this.ax + this.px * 0.8 * s;
       const wz = this.az + this.pz * 0.8 * s;
-      const sparkX = wx - fwdX * 0.68 + this.px * s * 0.2;
-      const sparkZ = wz - fwdZ * 0.68 + this.pz * s * 0.2;
+      const sparkX = wx - fwdX * 0.39 + this.px * s * 0.2;
+      const sparkZ = wz - fwdZ * 0.39 + this.pz * s * 0.2;
       this.fx.promotionBurst(
         sparkX,
         y + 0.21,
         sparkZ,
         tier,
         burst,
-        car.velX * 0.35,
-        car.velZ * 0.35,
+        car.velX * 0.23 - fwdX * 3.2 + this.px * s * 1.6,
+        car.velZ * 0.23 - fwdZ * 3.2 + this.pz * s * 1.6,
       );
-      this.fx.promotionFlare(sparkX, y + 0.34, sparkZ, tier);
-      skids?.stampSegment(
-        wx - fwdX * 0.45,
-        wz - fwdZ * 0.45,
-        wx + fwdX * 0.45,
-        wz + fwdZ * 0.45,
-        0.5 + 0.1 * tier,
-        this.tmpScorch,
-        0.4 + 0.14 * tier,
-      );
+      this.fx.promotionFlare(wx, y + 0.115, wz, tier);
     }
 
     this.tmpColor.set(tierColor(tier));
@@ -414,7 +403,7 @@ export class VehicleFxRig {
       y + 0.12,
       car.position.z,
       0.6,
-      2.6 + 2 * tier,
+      2.3 + 0.95 * tier,
       0.22 + 0.04 * tier,
       0.06,
       this.tmpColor,
@@ -436,59 +425,20 @@ export class VehicleFxRig {
 
   private fireIgnition(car: Car) {
     const tier = car.miniTurboTier;
-    const { x } = car.position;
-    const { y } = car.position;
-    const { z } = car.position;
-    this.tmpColor.set(TIER_COLORS[2]);
-    this.fx.rings.spawn(
-      x,
-      y + 0.3,
-      z,
-      0.9,
-      7.5 + 2.2 * tier,
-      0.34,
-      0.055,
-      this.tmpColor,
-      1.55 + 0.45 * tier,
-      0.9,
-      car.velX,
-      car.velZ,
-      1.4,
-    );
-    this.tmpHot.set(FLAME_HOT);
-    this.fx.rings.spawn(
-      x,
-      y + 0.52,
-      z,
-      0.5,
-      4.8,
-      0.24,
-      0.075,
-      this.tmpHot,
-      1.25,
-      0.9,
-      car.velX,
-      car.velZ,
-      1.5,
-    );
-    this.tmpColor.set(TIER_COLORS[2]);
-    this.fx.rings.spawn(
-      x,
-      y + 1.05,
-      z,
-      2.2,
-      9.5 + 2 * tier,
-      0.2,
-      0.035,
-      this.tmpColor,
-      0.95 + 0.42 * tier,
-      0.9,
-      car.velX,
-      car.velZ,
-      1.2,
-    );
-    this.fx.plume.ignite(0.45 + 0.25 * tier);
-    this.tmpColor.set(tier === 1 ? TIER_COLORS[0] : TIER_COLORS[1]);
+    this.tmpColor.set(tier === 0 ? TIER_COLORS[2] : tierColor(tier));
+
+    for (const side of [-1, 1]) {
+      this.fx.boostJet(
+        this.ax + this.px * side * 0.68 - this.forward.x * 0.45,
+        this.ay + 0.19,
+        this.az + this.pz * side * 0.68 - this.forward.z * 0.45,
+        this.tmpColor,
+        -this.forward.x * 12 + this.px * side * 2,
+        -this.forward.z * 12 + this.pz * side * 2,
+      );
+    }
+
+    this.fx.plume.ignite(0.55 + 0.25 * tier);
     this.fx.plume.setTint(this.tmpColor);
   }
 

@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { WORLD_W, WORLD_H } from "../shared/constants.ts";
 import { Rng } from "../shared/rng.ts";
-import { BOTANICAL_U, FOLIAGE_V } from "./park-grove.ts";
+import { BOTANICAL_U, FOLIAGE_V, SHRUB_CENTERS } from "./park-grove.ts";
 import { PARK_TRAIL } from "./park-trail.ts";
 
 const paintSprays = (pixels: Uint8Array, size: number, rng: Rng) => {
@@ -79,7 +79,43 @@ const makeField = () => {
   return field;
 };
 
+const roadsidePlant = (family: ParkFamily) => {
+  if (family === "tree") {
+    return `
+  // The hillside templates use signed normalized coordinates, with roots at -1.
+  float group = fract(dot(groveOrigin,vec2(0.016,0.011)));
+  float spire = smoothstep(0.48,0.67,group+variation.x*0.46);
+  float layer = smoothstep(-0.38,0.86,position.y);
+  transformed.xz *= 1.0 - spire*(0.21+0.59*layer);
+  transformed.y += max(position.y+0.44,0.0)*(spire*(1.22+0.45*variation.y)-0.11);
+  transformed.x += 0.12*layer*variation.x;`;
+  }
+
+  if (family === "planter") {
+    return `
+  float bed = smoothstep(-0.08,0.3,position.y);
+  float lift = fract(dot(groveOrigin,vec2(0.16,0.37)));
+  float spray = sin(dot(position.xz,vec2(7.0,4.0))+lift*6.28);
+  transformed.y += bed*(0.08+0.63*lift+0.28*spray);
+  transformed.x += bed*variation.x*0.34;`;
+  }
+
+  return "";
+};
+
 const grovePalette = `
+float shrubId(float u) {
+  return floor(fract(u*50.0+0.015)*20.0);
+}
+
+float patchSeed(float id, vec2 origin) {
+  return fract(dot(origin,vec2(0.0131,0.0193)) + id*0.61803);
+}
+
+const vec2 shrubCenters[${SHRUB_CENTERS.length}] = vec2[](
+  ${SHRUB_CENTERS.map(([x, z]) => `vec2(${x},${z})`).join(",")}
+);
+
 vec3 gardenColor(vec2 atlas, float seed) {
   vec3 bottom = vec3(0.04,0.12,0.038);
   vec3 top = vec3(0.47,0.66,0.08);
@@ -109,13 +145,23 @@ vec3 gardenColor(vec2 atlas, float seed) {
     bottom = vec3(0.038,0.138,0.112);
     top = vec3(0.245,0.535,0.103);
   }
+  if (atlas.x > 0.13 || (atlas.x > 0.07 && atlas.x < 0.09)) {
+    float cool = smoothstep(0.35,0.92,seed);
+    bottom = mix(vec3(0.026,0.09,0.025), vec3(0.018,0.115,0.104),cool);
+    top = mix(vec3(0.57,0.78,0.095),vec3(0.147,0.57,0.33),cool);
+    top = mix(top,vec3(0.94,0.315,0.15),1.0-smoothstep(0.015,0.12,seed));
+  } else if (atlas.x > 0.09 && atlas.x < 0.11) {
+    float blush = smoothstep(0.73,0.86,seed);
+    bottom = mix(bottom,vec3(0.4,0.067,0.11),blush);
+    top = mix(top,vec3(1.0,0.665,0.655),blush);
+  }
   return mix(bottom,top,atlas.y / ${FOLIAGE_V});
 }
 `;
 
 let field: THREE.DataTexture | undefined;
 
-type ParkFamily = "grove" | "hedge" | "tile" | "tree" | "planter";
+type ParkFamily = "grove" | "hedge" | "tile" | "tree" | "bush" | "planter";
 
 export const parkFamily = (url: string) => {
   if (url.endsWith("/props/planter.glb")) {
@@ -134,7 +180,11 @@ export const parkFamily = (url: string) => {
     return "tile";
   }
 
-  return /\/props\/kk-(?:tree|bush)-/u.test(url) ? "tree" : null;
+  if (url.includes("/props/kk-bush-")) {
+    return "bush";
+  }
+
+  return url.includes("/props/kk-tree-") ? "tree" : null;
 };
 
 export const finishParkMaterial = (
@@ -147,7 +197,7 @@ export const finishParkMaterial = (
   const planter = family === "planter";
   const tile = planted || thicket || family === "tile";
   const grove = planted || thicket;
-  const hillside = family === "tree";
+  const hillside = family === "tree" || family === "bush";
   const paletteVarying = grove || hillside ? "varying vec3 vGarden;" : "";
   mat.roughness = 0.95;
   mat.customProgramCacheKey = () => `park-${family}`;
@@ -166,8 +216,9 @@ export const finishParkMaterial = (
 #include <begin_vertex>
 // Bend in local space before both Three's projection and the texture lookup.
 ${
-  planted || thicket || (!tile && !planter)
-    ? `
+  family === "tile"
+    ? ""
+    : `
 #if defined(USE_BATCHING) || defined(USE_INSTANCING)
   #ifdef USE_BATCHING
     vec2 groveOrigin = batchingMatrix[3].xz;
@@ -175,12 +226,39 @@ ${
     vec2 groveOrigin = instanceMatrix[3].xz;
   #endif
   vec2 variation = fract(groveOrigin * vec2(0.137,0.279) + groveOrigin.yx*0.347) - 0.5;
+${
+  grove
+    ? `
+  float shrub = shrubId(uv.x);
+  if (uv.x < 0.15 && shrub > 0.5 && shrub < 6.5) {
+    float seed = patchSeed(shrub,groveOrigin);
+    vec2 pivot = shrubCenters[int(shrub)-1];
+    float reach = 0.59 + 0.48*fract(seed*4.31);
+    transformed.xz = pivot + (transformed.xz-pivot)*vec2(reach,1.52-reach*0.68);
+    transformed.y = 0.1 + (transformed.y-0.1)*(0.44+0.64*fract(seed*2.61));
+    transformed.xz += 0.205*variation;
+  } else if (uv.x > 0.035 && uv.x < 0.13) {
+    // Stretch the pine layers from below the crown, leaving trunks fixed.
+    float ridge = smoothstep(0.18,0.81,fract(groveOrigin.x*0.008 + groveOrigin.y*0.005));
+    if (uv.x > 0.11) {
+      float fir = ridge * (0.64 + 0.36*variation.x);
+      transformed.xz = mix(transformed.xz,vec2(-0.49,-0.53),0.48*fir);
+      transformed.y += max(0.0,position.y-0.46)*fir;
+    } else if (uv.x < 0.05) {
+      transformed.y -= max(0.0,position.y-0.49)*0.43*ridge;
+    } else if (uv.x < 0.07) {
+      transformed.xz = mix(transformed.xz,vec2(-0.4,0.41),0.35*(1.0-ridge));
+      transformed.y += max(0.0,position.y-0.5)*(0.33-ridge*0.61);
+    }
+  }
+`
+    : roadsidePlant(family)
+}
   // A continuous local gradient keeps seams joined across shared crowns.
   float habit = dot(variation,transformed.xz);
   float tip = max(transformed.y - ${thicket ? "0.105" : "0.36"},0.0);
   transformed += tip*vec3(variation.x*0.21,variation.y*0.39+habit*0.41,variation.y*0.17);
 #endif`
-    : ""
 }
 vec4 parkPos = vec4(transformed,1.0);
 #ifdef USE_BATCHING
@@ -193,7 +271,7 @@ ${
   grove
     ? `float treeSeed = 0.5;
 #if defined(USE_BATCHING) || defined(USE_INSTANCING)
-  treeSeed = variation.x + 0.5;
+  treeSeed = patchSeed(shrub,groveOrigin);
 #endif
 vGarden = gardenColor(uv,treeSeed);`
     : ""
@@ -262,8 +340,8 @@ green *= 0.82 + 0.36 * leafField.r;
 ${
   planter
     ? `// Warm floral accents on low cool-coloured shrubs break up roadside rows.
-float shrub = smoothstep(0.025,0.12,diffuseColor.b - diffuseColor.r)*plant*vPark.w;
-float flower = smoothstep(0.64,0.81,leafField.r);
+float shrub = plant * smoothstep(-0.18,0.45,up);
+float flower = smoothstep(0.47,0.69,leafField.r);
 green = mix(green, mix(vec3(0.8,0.19,0.18),vec3(1.0,0.62,0.13),warm),shrub*flower);
 `
     : ""
@@ -271,7 +349,7 @@ green = mix(green, mix(vec3(0.8,0.19,0.18),vec3(1.0,0.62,0.13),warm),shrub*flowe
 float wood = smoothstep(0.04,0.16,diffuseColor.r-diffuseColor.g) * vPark.w;
 vec3 bark = mix(vec3(0.117,0.061,0.037), vec3(0.33,0.194,0.083),leafField.r);
 ${
-  planted || (!tile && !planter)
+  planted || hillside
     ? `// Vertically stretched grain is stable in world space at every LOD.
 float furrow = sideField.r;
 bark *= 0.52 + 0.86*furrow + 0.19*smoothstep(0.38,0.49,furrow);`

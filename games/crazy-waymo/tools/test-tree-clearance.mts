@@ -3,7 +3,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
-import { sculptGrove } from "../src/render/park-grove.ts";
+import { sculptGrove, SHRUB_CENTERS } from "../src/render/park-grove.ts";
 import { GroveLod, groveProxy } from "../src/world/grove-lod.ts";
 import { ModelCache } from "../src/assets/loader.ts";
 import type { CityRestPayload } from "../src/world/city.ts";
@@ -253,6 +253,21 @@ export const checkTreeClearanceSources = async (check: Check) => {
       check(
         "Sculpted grove fits the original triangle budget",
         !!geo.index && !!source.geometry.index && geo.index.count <= source.geometry.index.count,
+      );
+      const uv = geo.getAttribute("uv");
+      const plants = new Set<number>();
+
+      for (let i = 0; i < uv.count; i += 1) {
+        if (uv.getX(i) < 0.15) {
+          plants.add(Math.round(uv.getX(i) * 1000) % 20);
+        }
+      }
+
+      check(
+        "the canopy and each shrub retain separate variation keys in the foliage atlas",
+        plants.size === SHRUB_CENTERS.length + 1 &&
+          plants.has(0) &&
+          SHRUB_CENTERS.every((_, index) => plants.has(index + 1)),
       );
       checkGrove(check, geo);
     }
