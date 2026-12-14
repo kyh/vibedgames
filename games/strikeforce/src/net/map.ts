@@ -7,20 +7,20 @@ export interface Spawn {
   yaw: number;
 }
 
-const DOCK = { x0: -106, x1: 27, z0: -26, z1: 24 };
+const CITY = { x0: -106, x1: 27, z0: -26, z1: 24 };
 const STEP = 9;
-const CENTRE = { x: 0, z: -6 };
+const CENTRE = { x: -39, z: 4 };
 
 const yawTowards = (from: { x: number; z: number }, to: { x: number; z: number }) =>
   Math.atan2(-(to.x - from.x), -(to.z - from.z));
 
-/** Walkable points with a little room around them, spread over the dock. */
+/** Walkable points with a little room around them, spread over the city. */
 export const arenaSpawns = (game: StrikeforceGame) => {
   const { nav } = game.physics;
   const points: Spawn[] = [];
 
-  for (let x = DOCK.x0; x <= DOCK.x1; x += STEP) {
-    for (let z = DOCK.z0; z <= DOCK.z1; z += STEP) {
+  for (let x = CITY.x0; x <= CITY.x1; x += STEP) {
+    for (let z = CITY.z0; z <= CITY.z1; z += STEP) {
       const roomy = [
         [0, 0],
         [1, 0],
@@ -70,7 +70,7 @@ export const safestSpawn = (
   return best;
 };
 
-/** Deathmatch has no objectives: every relay on the dock goes dark. */
+/** Deathmatch has no objectives: every relay in the city goes dark. */
 export const darkenRelays = (game: StrikeforceGame) => {
   for (const relay of game.game.run.relays) {
     relay.o.object?.userData.setState?.("cut");

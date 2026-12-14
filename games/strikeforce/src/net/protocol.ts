@@ -4,8 +4,8 @@ import type { Fighter, MatchState, Phase } from "./rules.ts";
 import { isRecord, isStr, numOr, nums } from "./wire.ts";
 
 export const PARTY = "vg-server";
-export const LOBBY = "strikeforce";
-export const ROOM_PREFIX = "strikeforce-v4-";
+export const LOBBY = "strikeforce-city";
+export const ROOM_PREFIX = "strikeforce-v5-";
 
 /** A full dock. Overflow rooms take the seventeenth. */
 export const MAX_PLAYERS = 16;

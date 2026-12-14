@@ -1,3 +1,7 @@
+import { looseProps } from "./loose-props.ts";
+import { createLegs, plantHand } from "./body.ts";
+import { advanceTraversal, planTraversal } from "./traversal.ts";
+import { district } from "./district.ts";
 import * as THREE from "three";
 
 const {
@@ -96,12 +100,12 @@ const ut = THREE;
 var ar = (n, e) => {
   for (var t in e) Object.defineProperty(n, t, { get: e[t], enumerable: true });
 };
-// [map] The dock runs west past the old gate into the West Lot (x down to -110).
+// [map] The city runs west past the old gate into Old Town (x down to -110).
 var Kn = { min: new K(-112, 0, -30), max: new K(40, 30, 30), groundY: 0, seaY: -1.6, quayX: 30 },
   Z0 = { dir: new K(0.916, 0.225, 0.331).normalize(), color: new Qe(1, 0.72, 0.42), intensity: 9 },
   T0 = {
-    zenith: new Qe(0.055, 0.085, 0.13),
-    horizon: new Qe(0.95, 0.55, 0.28),
+    zenith: new Qe(0.085, 0.14, 0.22),
+    horizon: new Qe(0.95, 0.65, 0.4),
     horizonAway: new Qe(0.16, 0.22, 0.3),
     fog: new Qe(0.42, 0.47, 0.52),
   },
@@ -158,7 +162,7 @@ var Kn = { min: new K(-112, 0, -30), max: new K(40, 30, 30), groundY: 0, seaY: -
       ao: true,
       planar: 0.5,
       bloom: true,
-      motionBlur: true,
+      motionBlur: false,
       rain: 1,
     },
     ultra: {
@@ -171,7 +175,7 @@ var Kn = { min: new K(-112, 0, -30), max: new K(40, 30, 30), groundY: 0, seaY: -
       ao: true,
       planar: 1,
       bloom: true,
-      motionBlur: true,
+      motionBlur: false,
       rain: 1,
     },
   };
@@ -1070,6 +1074,7 @@ gl_FragColor = vec4(ao, ao, ao, 1.0);
 uniform sampler2D tDepthHalf, tShadow;
 uniform mat4 uShadowMatrix, uCamWorld;
 uniform vec3 uCamPos, uSunRad, uAmb;
+uniform vec3 uStreetLamps[6];
 uniform vec2 uTanHalf;
 uniform float uHasShadow, uMaxDist, uSigma, uFarZ, uFarHaze, uFlicker, uBoxDust;
 uniform vec3 uBoxMin, uBoxMax;
@@ -1111,6 +1116,17 @@ for (int i = 0; i < VOL_STEPS; i++) {
   vec3 src = uSunRad * (ph * sh * mix(nearW, 1.6, inb)) + uAmb * (0.40 + 0.60 * sh) * mix(1.0, 0.22, inb);
   acc += T * src * (1.0 - Ti);
   T *= Ti; tPrev = t1;
+}
+// Moist air under each fixture, bounded by the visible depth interval.
+for (int i=0; i<6; i++) {
+  vec3 rel = uStreetLamps[i] - uCamPos;
+  float along = dot(rel,rd);
+  vec3 delta = rd * clamp(along,0.,dist) - rel;
+  float d2 = dot(delta,delta);
+  float fall = clamp(-delta.y,0.,5.);
+  float beam = exp(-dot(delta.xz,delta.xz)/(0.22+0.26*fall*fall));
+  float scatter = (0.23/(1.+d2*2.) + beam*0.105) * (1.-smoothstep(0.,0.35,delta.y));
+  acc += vec3(1.,.57,.25)*scatter*(1.-smoothstep(0.,29.,d2))*smoothstep(0.,1.,along);
 }
 // analytic continuation for far geometry (ship, cranes, skyline): fades into the horizon colour of that direction
 if (!isSky && dist > uMaxDist) {
@@ -1484,7 +1500,7 @@ ${ge}`,
       aoStrength: 0.95,
       bloom: 0.065,
       bloomMix: 0.62,
-      dirt: 0.1,
+      dirt: 0.075,
       streak: 0.03,
       streakThreshold: 2.2,
       flare: 0.16,
@@ -1493,9 +1509,9 @@ ${ge}`,
       maxExposure: 2,
       adaptTau: 1.5,
       agxMix: 0.25,
-      ca: 13e-4,
-      vignette: 0.3,
-      grain: 0.02,
+      ca: 6e-4,
+      vignette: 0.23,
+      grain: 0.012,
       sharpen: 0.3,
       lookPower: 1.18,
       lookSat: 1.22,
@@ -1573,6 +1589,7 @@ ${ge}`,
         uCamWorld: { value: new Je() },
         uCamPos: { value: new K() },
         uSunRad: { value: new K() },
+        uStreetLamps: { value: Array.from({ length: 6 }, () => new K(1000, 1000, 1000)) },
         uAmb: { value: new K() },
         uTanHalf: { value: new We() },
         uHasShadow: { value: 0 },
@@ -1821,6 +1838,7 @@ ${ge}`,
         Oe.uCamPos.value.setFromMatrixPosition(ge.matrixWorld),
         Oe.uTanHalf.value.set(ne, ye),
         (Oe.uFarZ.value = ge.far));
+      if (e.level?.streetLamps?.length === 6) Oe.uStreetLamps.value = e.level.streetLamps;
       let Ke = ce.intensity * x.volSunScale;
       Oe.uSunRad.value.set(ce.color.r * Ke, ce.color.g * Ke, ce.color.b * Ke);
       let Bt = x.volAmbient * (1 + Y * 1.5);
@@ -2001,7 +2019,7 @@ ${ge}`,
   };
   return fe;
 }
-var n_ = 2,
+var n_ = 2.6,
   i_ = 1;
 async function ov(n) {
   let e = n.params || {},
@@ -11223,6 +11241,7 @@ var Av = {};
 ar(Av, { create: () => Pg, showcase: () => mP });
 var lP = /* @__PURE__ */ new Set(["traffic_cone", "jerry_can"]);
 function uw(n) {
+  const loose = [];
   let e = new At();
   e.name = "level-static";
   let t = new At();
@@ -11409,6 +11428,10 @@ function uw(n) {
         new At()
       );
     let W = n.props.build(C, N);
+    if (lP.has(C) && !N.lying && !Q.noCol) {
+      loose.push({ mesh: W, kind: C });
+      Q = { ...Q, dynamic: true };
+    }
     return (
       W.position.set(A, Z, F),
       (W.rotation.y = H),
@@ -11488,6 +11511,8 @@ function uw(n) {
     updaters: s,
     placed: o,
     explosives: r,
+    loose,
+    streetLamps: [],
     rng: a,
     rnd: l,
     M: c,
@@ -13907,22 +13932,11 @@ var uP = Math.PI,
 function fP(n) {
   let e = n.place,
     t = n.stack;
-  (t(-19.45, -5.12, [
-    [20, "green"],
-    [20, "grey"],
-    [20, "orange"],
-  ]),
-    t(-13.3, -5.12, [[20, "white", { reefer: true, flip: true }]]),
-    t(3.7, -5.12, [
-      [20, "blue", { doors: 0.8, flip: true }],
-      [20, "white"],
-    ]),
+  (t(-13.3, -5.12, [[20, "white", { reefer: true, flip: true }]]),
     t(13.53, -5.12, [
       [20, "teal"],
       [20, "grey"],
     ]),
-    t(-19.45, 2.08, [[20, "blue"]]),
-    t(-13.35, 2.08, [[20, "red"]]),
     t(0.8, 2.08, [
       [40, "orange"],
       [40, "teal"],
@@ -13932,30 +13946,6 @@ function fP(n) {
       [20, "red"],
       [20, "yellow"],
     ]),
-    t(-21.1, 9.92, [[20, "yellow"]], 0, 0.3),
-    t(
-      -13.6,
-      9.92,
-      [
-        [20, "green"],
-        [20, "blue"],
-        [20, "orange"],
-      ],
-      0,
-      0.3,
-    ),
-    t(
-      -21.6,
-      12.42,
-      [
-        [20, "red"],
-        [20, "white"],
-        [20, "teal"],
-      ],
-      0,
-      0.3,
-    ),
-    t(-15.4, 12.42, [[20, "grey", { doors: 0.6 }]], 0, 0.3),
     t(4.43, 12.42, [[20, "blue"]], 0, 0),
     t(13.53, 12.42, [[20, "green"]], 0, 0),
     n.stairs(-0.1, 12.42, 0, 0, { seed: 9 }),
@@ -13965,30 +13955,6 @@ function fP(n) {
   (e("sandbags", 15.95, 12.42, ss, { seed: 61 }, 2.59),
     e("crate_wood", 14.3, 11.75, 0.1, { seed: 62 }, 2.59),
     e("sandbags", 2.3, 11.75, 0, { seed: 63 }, 2.59),
-    t(-16.4, 20.12, [
-      [40, "grey"],
-      [40, "green"],
-    ]),
-    t(-2.25, 20.12, [[20, "red"]]),
-    t(3.85, 20.12, [
-      [20, "white"],
-      [20, "blue"],
-    ]),
-    t(13.53, 20.12, [
-      [20, "orange"],
-      [20, "teal"],
-      [20, "red"],
-    ]),
-    t(-16.4, 22.62, [
-      ["hc", "teal"],
-      [40, "yellow"],
-      [40, "blue"],
-    ]),
-    t(0.8, 22.62, [
-      [40, "green"],
-      ["hc", "orange"],
-    ]),
-    t(13.53, 22.62, [[20, "grey", { doors: 0.4 }]]),
     t(
       -22.6,
       -19.2,
@@ -14171,137 +14137,6 @@ function fP(n) {
     n.decal("rust_run", 1, 9, 3.2, Zs.Z1 + 0.064, "z+"),
     n.decal("grime_streak", 1.2, -14, 3.9, Zs.Z1 + 0.064, "z+"));
 }
-// [map] The West Lot: 70 x 58 m of container yard between the old gate
-// (x = -38) and the west fence (x = -110). A haul road runs down the middle
-// (z 1..9, the gate road carried on); container rows with cut-throughs fill
-// the north and south, and freight cover breaks up the road's sightline.
-function westLot(n) {
-  let e = n.place,
-    t = n.stack;
-  // North rows (z -6 .. -27; -Z is north, as the compass reads): 40 ft = 12.2 m, 20 ft = 6.1 m along x.
-  (t(-100, -6, [
-    [40, "grey"],
-    [40, "teal"],
-  ]),
-    t(-79, -6, [[20, "orange"]]),
-    t(-62, -6, [
-      [40, "red"],
-      [40, "white"],
-      [40, "blue"],
-    ]),
-    t(-47.5, -6, [[20, "green", { doors: 0.6 }]]),
-    t(-103.5, -13.5, [
-      [40, "yellow"],
-      [40, "grey"],
-    ]),
-    t(-87, -13.5, [
-      [40, "blue"],
-      [40, "orange"],
-      ["hc", "green"],
-    ]),
-    t(-70, -13.5, [[20, "red"]]),
-    t(-55, -13.5, [
-      [40, "teal"],
-      [40, "grey"],
-    ]),
-    t(-97, -21, [
-      [20, "white"],
-      [20, "red"],
-    ]),
-    t(-82, -21, [
-      [40, "green"],
-      [40, "yellow"],
-    ]),
-    t(-64, -21, [[40, "orange", { doors: 0.5 }]]),
-    t(-49, -21, [
-      [20, "blue"],
-      [20, "grey"],
-      [20, "teal"],
-    ]),
-    t(-90, -27, [[40, "red"]]),
-    t(-60, -27, [
-      [40, "grey"],
-      [40, "white"],
-    ]),
-    // South rows (z 13 .. 25.5, the quay side).
-    t(-101, 13, [
-      [20, "teal"],
-      [20, "orange"],
-    ]),
-    t(-85, 13, [[40, "white"]]),
-    t(-68, 13, [
-      [20, "green"],
-      [20, "blue"],
-    ]),
-    t(-51, 13, [
-      [40, "red"],
-      [40, "yellow"],
-    ]),
-    t(-95, 19.5, [
-      [40, "grey"],
-      [40, "red"],
-      [40, "teal"],
-    ]),
-    t(-77, 19.5, [[20, "yellow", { doors: 0.7 }]]),
-    t(-59, 19.5, [
-      [40, "orange"],
-      [40, "grey"],
-    ]),
-    t(-104, 25.5, [[20, "blue"]]),
-    t(-83, 25.5, [
-      [40, "green"],
-      [40, "white"],
-    ]),
-    t(-55, 25.5, [
-      [20, "red"],
-      [20, "teal"],
-    ]),
-    // Road cover: boxes turned across the road, freight, barriers.
-    t(-76, 2.6, [[20, "grey"]], Math.PI / 2),
-    t(
-      -58,
-      7.4,
-      [
-        [20, "blue"],
-        [20, "orange"],
-      ],
-      Math.PI / 2,
-    ),
-    t(-93, 7.6, [[20, "white"]], Math.PI / 2));
-  for (let [x, z, y] of [
-    [-84, 4.8, 0.08],
-    [-67, 3.2, -0.05],
-    [-50, 5.5, 0.04],
-    [-99, 2.2, 0],
-  ])
-    e("jersey_barrier", x, z, y, { seed: Math.round(-x * 7 + z * 3) });
-  (e("forklift", -71, 9, 0.6, { seed: 71 }),
-    e("crate_stack", -88, 0.9, 0.2, { seed: 72 }),
-    e("crate_stack", -63.5, 9.1, -0.3, { seed: 73 }),
-    e("pallet_stack", -81, 8.6, 0.1, { seed: 74 }),
-    e("sandbags", -53.5, 1.6, 0, { seed: 75 }),
-    e("sandbags", -104, 9.2, 0, { seed: 76 }),
-    e("dumpster", -73.5, -9.6, 0, { seed: 77 }),
-    e("dumpster", -91, 16.4, Math.PI, { seed: 78 }),
-    e("tire_stack", -58, -17.2, 0, { seed: 79 }),
-    e("cable_reel", -95.5, -17.4, 0, { seed: 80 }),
-    e("ibc_tote", -66, 16.2, 0.3, { seed: 81 }),
-    e("generator", -45.5, 16.6, ss, { seed: 82 }),
-    e("pipe_stack", -76, -24.6, 0, { seed: 83 }),
-    e("tarp_cargo", -102.5, -24.5, 0.1, { seed: 84 }),
-    e("light_mast", -95, 0.2, 0, { seed: 85 }),
-    e("light_mast", -64, 10.6, 0, { seed: 86 }),
-    e("light_mast", -82, -28.6, 0, { seed: 87 }),
-    e("light_mast", -70, 27.2, 0, { seed: 88 }),
-    e("floodlight_stand", -107.5, 5, ss, { seed: 89 }));
-  for (let [x, z] of [
-    [-86, 6],
-    [-61, 4.4],
-    [-97, 8.4],
-    [-45, 2.2],
-  ])
-    e("traffic_cone", x, z, 0, { seed: Math.round(-x * 5 + z * 3) });
-}
 function hP(n) {
   let e = n.place,
     t = -38,
@@ -14409,7 +14244,7 @@ async function Pg(n) {
   let e = new At();
   ((e.name = "level"), n.scene.add(e));
   let t = uw(n);
-  (fP(t), hP(t), westLot(t)); // [map]
+  (fP(t), hP(t), district(t)); // [map]
   let i = dw(t),
     s = mw(t),
     o = t.place("relay_node", 1.5, 7.5, 0.35, { seed: 1 }, 0),
@@ -14490,7 +14325,7 @@ async function Pg(n) {
       p += (z.index ? z.index.count : z.attributes.position.count) / 3;
     }
   });
-  let d = { pos: Rt(-32, 0, 6), yaw: -ss },
+  let d = { pos: Rt(-62, 0, 5.4), yaw: -ss },
     m = [
       { id: "relay_a", label: "Relay A — Yard", zone: "yard", pos: Rt(1.5, 0, 7.5), object: o },
       {
@@ -14517,11 +14352,15 @@ async function Pg(n) {
       x(-3.2, 16.6, "yard"),
       x(-16, 26, "yard"),
       x(6, 26, "yard"),
-      x(4.2, -5.12, "yard"),
+      x(4.2, -7.8, "yard"),
       x(-7.8, 21.4, "yard"),
-      x(-11.3, 12.5, "yard"),
+      x(-11.3, 15, "yard"),
+      x(-87.5, -9, "old town"),
+      x(-88, 18, "old town"),
+      x(-42, 14, "old town"),
+      x(-65, -19, "old town"),
       x(17.5, 22.2, "yard"),
-      v(10, 11, 23.5, "yard"),
+      v(10, 11, 25.5, "yard"),
       v(2, 11, 21.5, "yard"),
       v(13, 9, 11, "yard"),
       v(-4, 12.5, -4.5, "yard"),
@@ -14555,7 +14394,7 @@ async function Pg(n) {
       v(22, 13, -14, "quay"),
     ],
     b = [
-      { name: "west lot", min: [-112, -30], max: [-40, 30] }, // [map]
+      { name: "old town", min: [-112, -30], max: [-40, 30] }, // [map]
       { name: "gate", min: [-40, -30], max: [-24, 30] },
       { name: "yard", min: [-24, -10], max: [16, 30] },
       { name: "shed", min: [-24, -30], max: [16, -10] },
@@ -14563,6 +14402,11 @@ async function Pg(n) {
     ],
     g = [{ min: Rt(Zs.X0, 0, Zs.Z0), max: Rt(Zs.X1, Zs.RIDGE, Zs.Z1) }],
     E = [
+      { pos: [-103, 4.8, 6], look: [-79, 3.4, 1] },
+      { pos: [-91, 3.1, 5], look: [-68, 3.4, 8] },
+      { pos: [-76, 2.2, 3.6], look: [-59, 2.9, 8] },
+      { pos: [-59, 3.2, 4.6], look: [-49, 3, 0] },
+      { pos: [-45, 2.4, 5], look: [-30, 2.2, 6] },
       { pos: [-34, 1.6, 6.2], look: [-12, 2.6, 6.6] },
       { pos: [-20, 1.3, 5.6], look: [0, 2.2, 7] },
       { pos: [-6.2, 2.1, 7.9], look: [2, 1.6, 7.6] },
@@ -14673,6 +14517,8 @@ async function Pg(n) {
     },
     placed: t.placed,
     explosives: t.explosives,
+    loose: t.loose,
+    streetLamps: t.streetLamps,
     groundSurfaceAt(R, z) {
       return t.isMetal(R, z) ? "metal" : "concrete";
     },
@@ -16313,7 +16159,7 @@ var Pv = new Qe(12172214),
     return i * i * (3 - 2 * i);
   },
   Tw = (n, e) => 1 - 0.6 * Aw(38, 160, Math.hypot(n + 5, e));
-// [map] The West Lot's footprint: the skyline builds nothing inside it.
+// [map] Old Town footprint: the skyline builds nothing inside it.
 function inWestLot(x, z, hx = 0, hz = 0) {
   return x + hx > -113 && x - hx < -37 && z + hz > -31 && z - hz < 29;
 }
@@ -16680,7 +16526,7 @@ function Rw(n, e) {
       z,
       2,
       3,
-    ), // [map] moved out of the West Lot
+    ), // [map] moved out of Old Town
     S(-6, -62.6, E, -6, 7),
     S(-12, 60.1, E, 4, 5));
   for (let [C, A, F] of [
@@ -17547,6 +17393,10 @@ float sf2 = 1.0 - smoothstep(25.0, 60.0, gDist), sf3 = 1.0 - smoothstep(8.0, 22.
 float sn1 = gVN(gxz * 2.5 + 3.0), sn2 = mix(0.5, gVN(gxz * 6.7 + 17.0), sf2), sn3 = mix(0.5, gVN(gxz * 20.0 + 9.0), sf3);
 float sn = sn1 * 0.5 + sn2 * 0.3 + sn3 * 0.2;
 float depth = 0.5 - mk.r + (sn - 0.5) * 0.11 + (d1.g - 0.5) * 0.03 + (grain - 0.5) * 0.012 + groove * 0.04 + crack * 0.02 - paint * 0.01;
+// Runoff next to the curbs breaks up the road with irregular, rain-rippled pools.
+float curbDistance = abs(abs(gxz.y-4.5)-3.65);
+float runoff = (1.0-smoothstep(0.15,1.2,curbDistance))*(1.0-smoothstep(-45.0,-38.0,gxz.x));
+depth = max(depth,runoff*(0.1+sn1*0.13) - 0.082 + (sn2-0.5)*0.11);
 float puddle = smoothstep(0.0, 0.035, depth) * uWetG;                 // mirror weight (~5 cm ramp)
 float deep = smoothstep(0.0, 0.22, depth);                           // 0 at the rim (bed shows) .. 1 a hand deep
 float bandW = 0.05 + 0.15 * sn1 * sn1 + 0.05 * d1.g;                  // soaked band, roughly 10-30 cm, varies along the shore
@@ -21432,13 +21282,16 @@ async function f1(n) {
   (n.events.on("player:step", (j) => {
     let O = (j && j.pos) || (n.player && n.player.pos);
     O &&
-      ((j && j.surface === "water") || ee(O.x, O.z)) &&
+      ((j && j.surface === "water") || (O.y < 0.1 && ee(O.x, O.z))) &&
       (jo.set(O.x, Math.max(0, O.y), O.z), k(jo, j && j.sprint ? 0.55 : 0.4));
   }),
     n.events.on("player:land", (j) => {
       let O = n.player && n.player.pos;
       if (O) {
-        if ((jo.set(O.x, Math.max(0, O.y), O.z), (j && j.surface === "water") || ee(O.x, O.z)))
+        if (
+          (jo.set(O.x, Math.max(0, O.y), O.z),
+          (j && j.surface === "water") || (O.y < 0.1 && ee(O.x, O.z)))
+        )
           k(jo, 0.9);
         else if (j && j.speed > 5) {
           let q = g(jo, Ri);
@@ -28974,7 +28827,7 @@ var Nt = {
     rollStrafe: 0.02,
     landDip: 0.36,
     landDipMax: 0.2,
-    fovSprint: 6,
+    fovSprint: 2.5,
     fovAds: 52,
     adsLook: 0.6,
     regenDelay: 4,
@@ -29044,10 +28897,12 @@ function xE(n) {
       baseFov: zi.fov,
       hurtPulse: 0,
       lookScale: 1,
+      traversal: null,
       lastSafe: C,
       tuning: Nt,
       reset(J) {
         let G = J || (n.level && n.level.playerStart) || { pos: new K(), yaw: 0 };
+        A.traversal = null;
         (A.pos.copy(G.pos),
           (A.yaw = G.yaw || 0),
           (A.pitch = 0),
@@ -29093,7 +28948,11 @@ function xE(n) {
           A.addShake(0.22 + J / 70),
           n.events.emit("player:hit", { amount: J, fromPos: G }),
           A.health <= 0 &&
-            ((A.alive = false), (R = 0), (A.sprinting = false), n.events.emit("player:dead", {})));
+            ((A.alive = false),
+            (A.traversal = null),
+            (R = 0),
+            (A.sprinting = false),
+            n.events.emit("player:dead", {})));
       },
       heal(J) {
         A.alive && (A.health = Math.min(A.maxHealth, A.health + J));
@@ -29182,6 +29041,27 @@ function xE(n) {
         (A.yaw > Math.PI * 4 || A.yaw < -Math.PI * 4) && (A.yaw = A.yaw % (Math.PI * 2))),
       oe && G.crouch ? (A.crouching = true) : A.crouching && F() && (A.crouching = false),
       (o = A.crouching ? Nt.crouchHeight : Nt.standHeight));
+    if (oe && A.onGround && !A.crouching && G.move.y > 0.45 && G.pressed("jump")) {
+      A.traversal = planTraversal(A.pos, A.yaw, n.physics.boxes, zi.radius, zi.height);
+      if (A.traversal) {
+        a = r = c = u = 0;
+        n.events.emit("player:jump", { pos: A.pos });
+      }
+    }
+    if (A.traversal) {
+      A.crouching = false;
+      advanceTraversal(A, J);
+      l = A.onGround;
+      h = p = d = 0;
+      m = -0.034 * (A.traversal?.weight ?? 0);
+      if (l) {
+        x.v -= 0.55;
+        n.events.emit("player:land", { speed: 5.5, surface: H(), pos: A.pos });
+      }
+      Q(J);
+      W(J);
+      return;
+    }
     let le = oe ? G.move.x : 0,
       xe = oe ? G.move.y : 0,
       j = le * le + xe * xe > 0.01,
@@ -29325,7 +29205,7 @@ function xE(n) {
     let ee = Math.sin(A.yaw),
       le = Math.cos(A.yaw);
     A.eye.set(A.pos.x + p * le, A.pos.y + s + d + x.x, A.pos.z - p * ee);
-    let xe = Hn(A.pitch + b, -1.55, 1.55),
+    let xe = Hn(A.pitch + b - 0.19 * (A.traversal?.weight ?? 0), -1.55, 1.55),
       j = A.yaw + g;
     (k.set(xe, j, 0, "YXZ"), A.forward.set(0, 0, -1).applyEuler(k));
     let O = M * M,
@@ -35754,6 +35634,9 @@ function vS(n, e = 1) {
             u.lerpVectors(k.from.pole, u, I),
             x.lerpVectors(k.from.sh, x, I),
             (A = tn(f, k.from.pose, U.pose, I))),
+          n.player?.traversal &&
+            (plantHand(n.player.traversal, k.side, l, c, x),
+            (A = tn(f, A, di.open, n.player.traversal.weight))),
           k.last.p.copy(l),
           k.last.q.copy(c),
           k.last.pose.set(A),
@@ -38022,6 +37905,7 @@ async function I5(n) {
       re = Math.min(X.magSize - X.ammo, X.reserve);
     ((X.ammo += re), (X.reserve -= re), (B.seated = true));
   }
+  const legs = createLegs(n.camera, Ro);
   let p = vS(n, Ro),
     d = { G: n, S: a, mats: o, mk: i, rng: r, ev: f, arms: p },
     m = wS(d),
@@ -38061,6 +37945,7 @@ async function I5(n) {
       },
       setVisible(B) {
         ((g = !!B), (b.root.visible = g), p.setVisible(g));
+        legs(n.player, 0, g);
       },
       muzzleWorld: S,
       reloadNow: z,
@@ -38492,6 +38377,7 @@ async function I5(n) {
   function O(B) {
     let X = n.player,
       re = n.input;
+    if (X) legs(X, B, g);
     if (
       (X && re && !X.alive && !l.pause && (W.active || oe(), le(B), xe(B)), !X || !re || !X.alive)
     ) {
@@ -38511,7 +38397,7 @@ async function I5(n) {
       he = Y.def,
       V = Y.slot,
       ne = u.active,
-      ye = !!re.fire && g && !l.noFire,
+      ye = !!re.fire && g && !l.noFire && !X.traversal,
       Te = ye && !a.prevFire;
     ((a.prevFire = ye), ye || (a.dryDone = false));
     let Re = (!!X.sprinting || l.sprint) && !ye && !re.ads && !a.reload;
@@ -38586,7 +38472,7 @@ async function I5(n) {
             alpha: 0.22,
           }))),
       (a.heat = Math.max(0, a.heat - B * 0.2)));
-    let Ve = (!!re.ads || l.ads) && !a.reload && !ne && a.sprintT < 0.35;
+    let Ve = (!!re.ads || l.ads) && !X.traversal && !a.reload && !ne && a.sprintT < 0.35;
     ((a.adsLin = Hn(a.adsLin + (Ve ? B : -B) / he.adsTime, 0, 1)),
       (a.adsE = Ot(a.adsLin)),
       (E.ads = a.adsE),
@@ -38946,7 +38832,11 @@ async function I5(n) {
       se.copy($).applyQuaternion(ue),
       $.sub(se),
       fe.set($.x + a.kX.x, $.y + a.kU.x, $.z + a.kZ.x - Bt).applyQuaternion(q),
-      X.root.position.set(ws + Fe + fe.x, cl + He + fe.y, I0 + De + fe.z),
+      X.root.position.set(
+        ws + Fe + fe.x,
+        cl + He + fe.y - 0.43 * (re.traversal?.weight ?? 0),
+        I0 + De + fe.z,
+      ),
       X.root.quaternion.copy(q).multiply(ue));
   }
   if (
@@ -42198,9 +42088,9 @@ var lT = "strikeforce.settings.v1",
   ],
   nL = {
     deathmatch:
-      "Online, every player for themselves; bots fill in until the dock is busy. First to 25 kills takes it.",
+      "Online, every player for themselves; bots fill in until the city is busy. First to 25 kills takes it.",
     mission:
-      "Solo against the dock's crew. Cut three relays and reach the boat. About five minutes.",
+      "Solo against the waterfront crew. Cut three relays and reach the boat. About five minutes.",
     holdout:
       "Endless waves of the crew that keep growing. Resupply between waves. How long can you hold?",
   },
@@ -42241,7 +42131,7 @@ var sL = `
   <div><dt>Reload</dt><dd><kbd>R</kbd></dd></div>
   <div><dt>Swap weapon</dt><dd><kbd>Q</kbd>, wheel, or <kbd>1</kbd> <kbd>2</kbd></dd></div>
   <div><dt>Cut a relay (Mission)</dt><dd>Hold <kbd>E</kbd></dd></div>
-  <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
+  <div><dt>Jump / Vault</dt><dd><kbd>Space</kbd></dd></div>
   <div><dt>Sprint</dt><dd><kbd>Shift</kbd></dd></div>
   <div><dt>Crouch</dt><dd><kbd>C</kbd> or <kbd>Ctrl</kbd></dd></div>
   <div><dt>Melee</dt><dd><kbd>F</kbd></dd></div>
@@ -42254,7 +42144,7 @@ var sL = `
   <div><dt>Reload</dt><dd><kbd>X</kbd></dd></div>
   <div><dt>Cut a relay (Mission)</dt><dd>Hold <kbd>X</kbd> at a relay</dd></div>
   <div><dt>Swap weapon</dt><dd><kbd>Y</kbd> or D-pad</dd></div>
-  <div><dt>Jump</dt><dd><kbd>A</kbd></dd></div>
+  <div><dt>Jump / Vault</dt><dd><kbd>A</kbd></dd></div>
   <div><dt>Crouch</dt><dd><kbd>B</kbd> or <kbd>LB</kbd></dd></div>
   <div><dt>Sprint</dt><dd>Click the left stick</dd></div>
   <div><dt>Melee</dt><dd><kbd>RB</kbd> or click the right stick</dd></div>
@@ -42267,7 +42157,7 @@ var sL = `
   <div><dt>Fire</dt><dd>Hold FIRE, drag to track</dd></div>
   <div><dt>Aim</dt><dd>AIM toggles</dd></div>
   <div><dt>Reload</dt><dd>RLD</dd></div>
-  <div><dt>Jump</dt><dd>JUMP</dd></div>
+  <div><dt>Jump / Vault</dt><dd>JUMP</dd></div>
   <div><dt>Cut a relay (Mission)</dt><dd>Hold USE at a relay</dd></div>
   <div><dt>Sprint</dt><dd>Push the stick fully forward</dd></div>
 </dl>`;
@@ -42283,9 +42173,9 @@ function hT(n, e) {
 
   <section class="m-screen m-title" data-s="title" aria-label="Strikeforce">
     <div class="m-title-main">
-      <div class="m-eyebrow"><span class="m-tag">PvP</span><span>Kestrel Terminal</span><span class="m-dim">Deathmatch · solo</span></div>
+      <div class="m-eyebrow"><span class="m-tag">PvP</span><span>Kestrel City</span><span class="m-dim">Deathmatch · solo</span></div>
       <h1 class="m-word">STRIKEFORCE</h1>
-      <p class="m-premise">A container dock at dusk and a rifle. Every player for themselves, or the dock alone against its crew.</p>
+      <p class="m-premise">Fight through Old Town at dusk. Vault street barriers and climb the yellow ledges to reach the rooftops.</p>
       <div class="m-actions">
         <button class="btn primary" data-act="deploy">Deploy</button>
         <button class="btn" data-act="settings">Settings</button>
@@ -42296,11 +42186,11 @@ function hT(n, e) {
         <label id="l-td" data-pve>Difficulty</label><div class="seg" role="group" aria-labelledby="l-td" data-pve>${ab.map((W) => `<button data-d="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div>
         <div class="m-pick-note" data-f="modenote"></div>
       </div>
-      <p class="m-note">Every surface, machine and sound is generated in your browser. Nothing is downloaded.</p>
+      <p class="m-note">Move forward and jump at a barrier to vault. Jump again at the next ledge to climb.</p>
     </div>
     <aside class="m-legend" aria-label="Controls at a glance">
       <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><kbd>Mouse</kbd> Look</span><span><kbd>LMB</kbd> Fire</span><span><kbd>RMB</kbd> Aim</span><span><kbd>R</kbd> Reload</span></div>
-      <div><span><kbd>Q</kbd> Sidearm</span><span><kbd>E</kbd> Cut relay</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>C</kbd> Crouch</span><span><kbd>Esc</kbd> Pause</span></div>
+      <div><span><kbd>Q</kbd> Sidearm</span><span><kbd>E</kbd> Cut relay</span><span><kbd>Space</kbd> Jump / Vault</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>C</kbd> Crouch</span><span><kbd>Esc</kbd> Pause</span></div>
       <div class="lg-pad"><em>Controller</em><span>Sticks move and look</span><span><kbd>RT</kbd> Fire</span><span><kbd>LT</kbd> Aim</span><span><kbd>X</kbd> Reload / use</span><span><kbd>Y</kbd> Sidearm</span><span><kbd>A</kbd> Deploy</span></div>
       <div class="lg-touch"><em>Touch</em><span>Left thumb moves</span><span>Right thumb looks</span><span>Fire · Aim · Reload · Jump on screen</span></div>
     </aside>
@@ -42369,7 +42259,7 @@ function hT(n, e) {
     </div>
   </div>
 
-  <div class="loc-card" aria-hidden="true"><i></i><b>Kestrel Terminal · Berth 4</b><span>Every player for themselves</span></div>
+  <div class="loc-card" aria-hidden="true"><i></i><b>Kestrel City · Old Town</b><span>Every player for themselves</span></div>
 `),
     t.appendChild(s));
   let o = (W) => s.querySelector(W),
@@ -43066,7 +42956,7 @@ function pT(n) {
       !n.params.fov &&
         Math.abs(ye.fov - xi.titleFov) > 0.01 &&
         ((ye.fov = xi.titleFov), ye.updateProjectionMatrix()),
-      (e.fade = Math.max(1 - ou(0, 1.8, F.t), ou(he - 1.6, he, F.t))));
+      (e.fade = Math.max(0.38 * (1 - ou(0, 1.2, F.t)), ou(he - 1.6, he, F.t))));
   }
   function Q() {
     if (
@@ -43105,6 +42995,7 @@ function pT(n) {
           { o: Y, id: Y.id || "relay_" + he, short: V, t: 0, cut: false, cutting: false }
         );
       })),
+      n.streetProps?.reset(),
       i.reset(s.playerStart),
       o.reset && o.reset(),
       (e.saturation = t),
@@ -43781,7 +43672,7 @@ async function cL(net, modules) {
       d && d.cam && o({ cam: [...d.cam, ...(d.target || [0, 1, 0])].join(",") }));
   } else {
     if (
-      (await fa("Stacking containers", 0.34),
+      (await fa("Building city blocks", 0.34),
       await r("level", "level", () => Pg(t), true),
       await fa("Raising the cranes", 0.5),
       await r("backdrop", "backdrop", () => Iv(t)),
@@ -43792,6 +43683,13 @@ async function cL(net, modules) {
       let p = ns(new w0(400, 400).rotateX(-Math.PI / 2), t.mats.get("asphalt"), { cast: false });
       t.scene.add(p);
     }
+    t.streetProps = looseProps(t.level.loose, t.physics.boxes);
+    t.events.on("explosion", ({ pos, size }) => {
+      if (pos) t.streetProps.disturb(pos, 6 * (size || 1), 18);
+    });
+    t.events.on("impact", ({ point }) => {
+      if (point) t.streetProps.disturb(point, 1.3, 6);
+    });
     (t.physics.build(),
       await fa("Loading tracers and smoke", 0.66),
       await r("fx", "fx", () => f1(t)),
@@ -43897,7 +43795,17 @@ async function cL(net, modules) {
               ((h.err.sc = 1),
               console.error("[loop] showcase update threw: " + ((v && v.stack) || v)));
           }
-      } else x && (h("player", m), h("weapon", m), h("enemies", m), h("explosives", m));
+      } else if (x) {
+        h("player", m);
+        h("weapon", m);
+        h("enemies", m);
+        h("explosives", m);
+        const actors = t.net?.match
+          ? t.net.enemies()
+          : t.enemies.list.filter((actor) => actor.alive).map((actor) => actor.pos);
+        if (t.player.alive) actors.push(t.player.pos);
+        t.streetProps.update(m, actors);
+      }
       if (
         t.weapon &&
         t.weapon.setWetness &&

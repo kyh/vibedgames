@@ -547,6 +547,7 @@ export class Match implements NetHooks {
     this.seenRound = m.round;
 
     if (m.phase === "live" && !first) {
+      game.streetProps.reset();
       game.hud.warn(`Deathmatch · first to ${RULES.kills}`, 3);
     } else if (m.phase === "over") {
       const who = m.champ === this.me ? "You win" : `${callsignOf(m.champ)} wins`;
