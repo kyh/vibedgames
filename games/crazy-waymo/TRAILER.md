@@ -1,32 +1,24 @@
 # City action reel
 
-Open `?trailer=1`. Eight short cuts mix two charged drifts, a fast hill descent
-and landmark drives. Gameplay uses the normal chase camera/HUD; camera cuts use
-roadside and tracking views. About 27 seconds of action before capture timing.
-Golden Gate leads into the original Twin Peaks crane pullback for the ending.
-No hero shots, title cards or promotional overlays.
+Open `?trailer=1` for five shots of the current Waymo. The reel runs for 15.95 seconds of simulation, plus scenery loading. It uses the game's car, physics, traffic, day cycle and effects. Trailer sessions stay offline and never write the saved best.
 
-| Shot                  | View     | Location                                          |
-| --------------------- | -------- | ------------------------------------------------- |
-| `intersection-drift`  | Roadside | Broad downtown junction; drift and turbo release  |
-| `north-beach`         | Gameplay | Coit Tower / North Beach approach                 |
-| `ferry-building`      | Tracking | Embarcadero / Ferry Building                      |
-| `gameplay-drift`      | Gameplay | Second junction; charged drift and exit           |
-| `hill-descent`        | Gameplay | Fast descent down a city hill                     |
-| `palace-of-fine-arts` | Tracking | Palace of Fine Arts                               |
-| `golden-gate`         | Camera   | Golden Gate crossing                              |
-| `twin-peaks-vista`    | Crane    | Twin Peaks road; pull back to reveal city and bay |
+| Shot               | Seconds | Action                                                         |
+| ------------------ | ------: | -------------------------------------------------------------- |
+| `hill-lead`        |     2.6 | Track the car from the front as it leans down the hill         |
+| `drift-orbit`      |     3.6 | Swing around the junction through the charge and mini-turbo    |
+| `jump-game`        |    1.55 | Follow the launch and landing on Nob Hill with the driving HUD |
+| `bridge-sprint`    |     4.0 | Boost through the Golden Gate towers in the evening light      |
+| `twin-peaks-vista` |     4.2 | Pull back from the summit road to reveal the bay               |
 
-Driving uses ordinary car inputs and Rapier. Streets resolve against the actual
-vector road network. Traffic uses its normal routing and collision behavior.
-Only the two drift scenes stage a traffic reaction. The other cuts leave room for
-driving and landmarks. The jokes use the game's dialogue pool and bubble renderer.
-Drifts must charge, release a real mini-turbo and avoid wall contact or playback
-reports a failed take. Trailer sessions stay offline and never write the saved best.
+Use `&manual=1` to start with sound, `&loop=1` to repeat, or `&clean=1` to hide the HUD and dialogue. Escape returns to the game. The wider shot catalog remains available by name. For example, `?trailer=1&scene=drift-orbit,bridge-sprint&clean=1` runs just those two shots.
 
-`&manual=1` waits for Play trailer (unlocks sound), `&loop=1` repeats, and Escape
-returns to the game. `&scene=ferry-building` selects one shot. `&clean=1` removes
-HUD and speech bubbles for video-model input while retaining the same camera views.
+The Discover card uses a separate silent 640×360 H.264 loop at 30 fps in `apps/web/public/clips/crazy-waymo.mp4`. Its three shots use every other simulation tick at 60 Hz. The illustrated covers live in `apps/web/public/covers` and the landscape share image in `public/og.jpg`. The stills below are clean in-game captures.
+
+![Hill descent](art/trailer/hill.webp)
+![Intersection drift](art/trailer/drift.webp)
+![Nob Hill jump](art/trailer/jump.webp)
+![Golden Gate boost](art/trailer/bridge.webp)
+![Twin Peaks at dusk](art/trailer/bay.webp)
 
 ## Capture
 

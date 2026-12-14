@@ -660,7 +660,7 @@ class Director {
       "drift-golden": () =>
         this.driftShot({
           approach: 34,
-          corner: 3,
+          corner: 0,
           id: "drift-golden",
           phase: 0.42,
           quip: null,
@@ -682,10 +682,10 @@ class Director {
           approach: 34,
           corner: 0,
           id: "drift-orbit",
-          phase: 0.37,
+          phase: 0.275,
           quip: null,
           seconds: 3.6,
-          view: { from: 1.9, kind: "orbit", radius: 7.5, rate: -0.55, up: 1.6, ...tele(40, 6) },
+          view: { from: 1.9, kind: "orbit", radius: 6.3, rate: -0.55, up: 1.35, ...tele(38, 1) },
         }),
       "embarcadero-side": () =>
         this.cityShot({
@@ -716,8 +716,8 @@ class Director {
       "hill-lead": () =>
         this.hillShot(
           "hill-lead",
-          { ahead: 8, kind: "lead", lag: 4, side: -1.2, up: 1, ...tele(30, 7) },
-          0.3,
+          { ahead: 7.5, kind: "lead", lag: 4, side: -1.2, up: 1.2, ...tele(30, 2) },
+          0.275,
         ),
       "jump-front": () =>
         this.jumpShot("jump-front", {
@@ -742,7 +742,7 @@ class Director {
             side: 0,
             up: 2.3,
           },
-          2.4,
+          1.55,
         ),
       "jump-land": () =>
         this.jumpShot(
@@ -1205,39 +1205,10 @@ class Director {
   }
 
   private static readonly SCENE_ORDER = [
-    "lidar-close",
     "hill-lead",
-    "embarcadero-side",
-    "whip-by",
     "drift-orbit",
-    "drift-drone",
-    "drift-low",
-    "jump-under",
-    "hill-chase",
-    "boost-sun",
-    "painted-ladies",
-    "downtown-low",
-    "dragon-gate",
-    "plow-tripod",
-    "plow-chase",
-    "plow-close",
-    "drift-at-lens",
-    "drift-at-lens-2",
-    "jump-front",
-    "plow-drone",
-    "pack-weave",
-    "passenger-run",
-    "passenger-tripod",
-    "fleet-comment",
-    "pack-lead",
-    "pack-drone",
-    "pack-side",
-    "night-chase",
-    "night-whip",
+    "jump-game",
     "bridge-sprint",
-    "bridge-lead",
-    "golden-gate",
-    "drift-golden",
     "twin-peaks-vista",
   ] as const;
 
