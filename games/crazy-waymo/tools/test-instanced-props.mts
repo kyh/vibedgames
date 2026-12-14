@@ -74,7 +74,74 @@ const drawn = (node: PropBatch) => {
   return rows.toSorted();
 };
 
+const checkCameraCulling = (check: Check) => {
+  const tree = new THREE.BoxGeometry(1, 5, 1);
+  const material = new THREE.MeshStandardMaterial();
+
+  const items = [0, 3, 100, 103].map((x, i) => ({
+    geo: tree,
+    matrix: new THREE.Matrix4().makeTranslation(x, 0, 0),
+    tint: new THREE.Color(i / 4, 0.5, 1),
+  }));
+
+  const source = sourceBatch(items, material);
+  source.castShadow = true;
+  const expected = sourceBatch(items, material);
+  const batch = compatiblePropBatch(source, items, false, true);
+  batch.updateMatrixWorld(true);
+  const [mesh] = batch.children;
+
+  if (!(mesh instanceof THREE.InstancedMesh)) {
+    throw new TypeError("Expected a single camera-culled group");
+  }
+
+  const frustum = new THREE.Frustum();
+  const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 40);
+
+  const aim = (x: number) => {
+    camera.position.set(x, 0, 20).applyMatrix4(batch.matrixWorld);
+    camera.quaternion.copy(batch.quaternion);
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+
+    return mesh.visible && mesh.intersectsFrustum(frustum);
+  };
+
+  const matches = (ids: number[]) => {
+    for (const id of items.keys()) {
+      expected.setVisibleAt(id, ids.includes(id));
+    }
+
+    return JSON.stringify(drawn(batch)) === JSON.stringify(drawn(expected));
+  };
+
+  check("Shadow-disabled fallback submits just the visible props", aim(0) && matches([0, 1]));
+  const { version } = mesh.instanceMatrix;
+  check(
+    "Stationary camera leaves instance uploads untouched",
+    aim(0) && mesh.instanceMatrix.version === version,
+  );
+  check(
+    "Looking away culls the entire group without dropping streamed candidates",
+    !aim(50) && mesh.count === 0,
+  );
+  batch.setVisibleAt(3, false);
+  check(
+    "Camera turn restores the correct transforms and tints, excluding streamed-out props",
+    aim(100) && matches([2]),
+  );
+  batch.setVisibleAt(3, true);
+  check("A streamed-in prop joins the next camera pass", aim(100) && matches([2, 3]));
+  batch.dispose();
+  expected.dispose();
+  material.dispose();
+  tree.dispose();
+};
+
 export const checkInstancedProps = (check: Check) => {
+  checkCameraCulling(check);
   const box = new THREE.BoxGeometry(1, 2, 3);
   const wide = new THREE.BoxGeometry(2, 1, 1);
   const cone = new THREE.ConeGeometry(1, 2, 5);
