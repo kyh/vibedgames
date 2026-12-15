@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 — 2026-12-15
 
+- **Breaking:** `vg factory` removed. Install `@vibedgames/factory` separately and run `vg-factory start`
+- **Breaking:** plain `vg init` installs the CLI only; `vg init --skills` installs skills locally. `--agent`/`--global` and updates of existing installs unchanged. A failed global install warns and suggests `npx vibedgames`
+- `vg skills <name> --file <path>` reads a skill's linked reference files
+- `vg new` scaffolds updated to current tools and review guidance
 - `vg distribute ios` and `android` now bundle the game in Swift and Kotlin WebViews.
 - `vg logout` warns when Vibedgames didn't end the login, so only this computer forgot it
 - `vg playtest` needs agent-browser 0.45.0 or newer and upgrades an older install on first run
