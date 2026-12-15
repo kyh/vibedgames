@@ -1991,3 +1991,7 @@ kbd {
   max-height: 65dvh;
   background: black;
 }
+
+body:has(.menu.panel-open) .sk-sound {
+  display: none;
+}
