@@ -35,7 +35,6 @@ vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d
 vg fork <slug> [target]  # fork a project's shipped source under a new slug
 vg skills [name]      # list the game-studio skills, or print one's SKILL.md
 vg credits            # credit balance + recent usage
-vg factory [args…]    # autonomous game agent (optional plugin, installs on first use)
 vg completions <bash|zsh|fish>   # print shell completions
 
 vg generate run <model> [params]   # run a generative model (waits for result)
@@ -130,9 +129,7 @@ one would write a second copy into a prefix your shell may not be looking at.
 If that manager isn't on PATH, the CLI prints the exact command to run instead
 of failing with a bare exit code.
 
-`vg factory` is a pure passthrough to the [factory](../factory) binary, which is
-installed globally as its own package (`@vibedgames/factory`) on first use — the CLI
-itself carries none of it.
+Install the [studio plugin](../factory) separately with `npm install -g @vibedgames/factory` and launch `vg-factory start`.
 
 `vg generate` calls the `generate.*` procedures (`run`, `status`, `models`,
 `schema`, `pricing`, `docs`, `upload` and one per asset type), the same ones the MCP `generate_*`

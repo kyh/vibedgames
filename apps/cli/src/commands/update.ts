@@ -9,8 +9,6 @@ import {
 import type { PackageManager } from "../lib/package-manager.ts";
 import { PACKAGE_VERSION } from "../lib/package-root.ts";
 import { isMissingCommand, run } from "../lib/run.ts";
-import type { RunResult } from "../lib/run.ts";
-import { FACTORY_PACKAGE, installedFactoryVersion, updateFactory } from "./factory.ts";
 import { findInstall, settleSync, syncSkills } from "../lib/skills-install.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 import { fetchLatestVersion, isNewerVersion } from "../lib/update.ts";
@@ -22,40 +20,15 @@ const updateInstalledSkills = async (global: boolean) => {
   return found ? await syncSkills(found.target, found.agents) : null;
 };
 
-const autoUpdate = async (
-  manager: PackageManager,
-  global: boolean,
-  factoryVersion: string | null,
-) => {
-  const [latest, latestFactory] = await Promise.all([
-    fetchLatestVersion("vibedgames"),
-    factoryVersion === null ? null : fetchLatestVersion(FACTORY_PACKAGE),
-  ]);
+const autoUpdate = async (manager: PackageManager, global: boolean) => {
+  const latest = await fetchLatestVersion("vibedgames");
 
-  const cliNewer = latest !== null && isNewerVersion(latest, PACKAGE_VERSION);
-
-  const factoryNewer =
-    factoryVersion !== null &&
-    latestFactory !== null &&
-    isNewerVersion(latestFactory, factoryVersion);
-
-  await Promise.all([
-    cliNewer && run(manager, globalInstallArgs(manager)),
-    cliNewer && settleSync(updateInstalledSkills(global)),
-    factoryNewer && updateFactory(),
-  ]);
-};
-
-const reportFactory = (result: RunResult) => {
-  if (result.code === 0) {
-    consola.success(`${FACTORY_PACKAGE} updated to latest`);
-
-    return;
+  if (latest !== null && isNewerVersion(latest, PACKAGE_VERSION)) {
+    await Promise.all([
+      run(manager, globalInstallArgs(manager)),
+      settleSync(updateInstalledSkills(global)),
+    ]);
   }
-
-  consola.warn(
-    `Couldn't update the factory (npm exit ${result.code}). Update manually: npm install -g ${FACTORY_PACKAGE}@latest`,
-  );
 };
 
 const updateArgs = {
@@ -77,7 +50,7 @@ export const updateCommand = defineCommand({
   args: updateArgs,
   meta: {
     description:
-      "Update the vg CLI, skills and factory to latest (runs daily; `vg config set update.auto false` stops that).",
+      "Update the vg CLI and skills to latest (runs daily; `vg config set update.auto false` stops that).",
     name: "update",
   },
   run: async ({ args, rawArgs }) => {
@@ -85,20 +58,17 @@ export const updateCommand = defineCommand({
 
     const manager = detectPackageManager(import.meta.filename);
 
-    const factoryVersion = installedFactoryVersion();
-
     if (args.auto) {
-      await autoUpdate(manager, args.global, factoryVersion);
+      await autoUpdate(manager, args.global);
 
       return;
     }
 
     consola.start("Updating the vg CLI and Vibedgames skills...");
 
-    const [cli, skills, factory] = await Promise.all([
+    const [cli, skills] = await Promise.all([
       run(manager, globalInstallArgs(manager)),
       settleSync(updateInstalledSkills(args.global)),
-      factoryVersion === null ? null : updateFactory(),
     ]);
 
     if (cli.code === 0) {
@@ -121,10 +91,6 @@ export const updateCommand = defineCommand({
       reportSkills(skills.value);
     } else {
       consola.info("No Vibedgames skills installed here or in your home directory: run vg init");
-    }
-
-    if (factory) {
-      reportFactory(factory);
     }
 
     if (cli.code !== 0 && !skills.ok) {

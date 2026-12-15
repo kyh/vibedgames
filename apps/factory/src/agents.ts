@@ -2,6 +2,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { path } from "./node-path.ts";
 import { fileURLToPath } from "node:url";
 
+const skills = {
+  artist: ["asset-pipeline", "generate", "media-workflow"],
+  creative: ["game-playbook", "design-lenses", "playtest"],
+  designer: ["game-playbook", "game-balance", "onboarding", "level-design"],
+  director: ["finish-it", "design-lenses", "production"],
+  engineer: ["game-feel", "animation", "vfx", "playtest"],
+  qa: ["playtest", "onboarding", "game-feel", "game-review"],
+  shipper: ["ship-ready", "deploy"],
+  visual: ["cinematography", "game-ui", "asset-pipeline"],
+} satisfies Record<RoleName, string[]>;
+
 /**
  * Filesystem-first agent definitions. Each subagent is a directory under
  * `apps/factory/agents/<role>/` holding an `AGENT.md` — a file's name and place
@@ -14,7 +25,15 @@ import { fileURLToPath } from "node:url";
  * `agents/` beside its executable's own folder instead.
  */
 
-export type RoleName = "director" | "designer" | "engineer" | "artist" | "qa" | "shipper";
+export type RoleName =
+  | "creative"
+  | "visual"
+  | "director"
+  | "designer"
+  | "engineer"
+  | "artist"
+  | "qa"
+  | "shipper";
 
 export interface Role {
   name: RoleName;
@@ -28,6 +47,16 @@ const besideSource = fileURLToPath(new URL("../agents", import.meta.url));
 const agentsDir = existsSync(besideSource)
   ? besideSource
   : path.resolve(path.dirname(process.execPath), "../agents");
+
+const packageRoot = path.dirname(agentsDir);
+const packagedSkills = path.join(packageRoot, "skills");
+const packaged = existsSync(packagedSkills);
+export const skillsDir = packaged ? packagedSkills : path.resolve(packageRoot, "../../skills");
+
+const catalog = readFileSync(
+  path.resolve(packageRoot, packaged ? "samples.md" : "../../games/README.md"),
+  "utf-8",
+);
 
 const readAgentFile = (relativePath: string) =>
   readFileSync(path.join(agentsDir, relativePath), "utf-8");
@@ -69,17 +98,24 @@ const loadRoles = () => {
     return {
       emoji: meta.emoji ?? "🤖",
       name,
-      system: `${charter}\n\n${body}`,
+      system: `${charter}\n\n${body}
+
+Before working, read and follow these published skill files under ${skillsDir}:
+${skills[name].map((skill) => `${skill}/SKILL.md`).join(", ")}.
+Resolve references and scripts relative to their skill directory. Use the phaser or threejs skill for the chosen engine and additional skills when relevant. Record skills applied and verification evidence in the journal.
+${name === "creative" ? catalog : ""}`,
     };
   };
 
   return {
     artist: build("artist"),
+    creative: build("creative"),
     designer: build("designer"),
     director: build("director"),
     engineer: build("engineer"),
     qa: build("qa"),
     shipper: build("shipper"),
+    visual: build("visual"),
   } satisfies Record<RoleName, Role>;
 };
 

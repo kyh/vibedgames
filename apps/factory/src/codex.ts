@@ -343,7 +343,10 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   child.on("close", (code) => {
     if ((failure !== undefined && failure !== "") || code !== 0 || !turnCompleted) {
       settle({
-        error: failure ?? stderr.trim() ?? `codex exited with code ${code}`,
+        error:
+          (failure ?? "") ||
+          stderr.trim() ||
+          `codex exited with code ${code} without a successful turn`,
         ok: false,
         result: lastMessage,
         sessionId,

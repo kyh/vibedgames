@@ -87,7 +87,7 @@ const deployNote = (setup: RunSetup) => {
     return `Deploy:    AUTOMATIC → ${setup.slug}.vibedgames.com`;
   }
 
-  return `Deploy:    on approval only — \`pnpm approve-game ${setup.slug}\` → ${setup.slug}.vibedgames.com`;
+  return `Deploy:    on approval only — \`vg-factory approve ${setup.slug}\` → ${setup.slug}.vibedgames.com`;
 };
 
 const banner = (setup: RunSetup) => {
@@ -108,7 +108,7 @@ const banner = (setup: RunSetup) => {
       deployNote(setup),
       setup.maxCycles > 0
         ? `Stops at:  ${setup.maxCycles} cycles`
-        : `Runs:      until you stop it (Ctrl-C or \`pnpm stop ${setup.slug}\`)`,
+        : `Runs:      until you stop it (Ctrl-C or \`vg-factory stop ${setup.slug}\`)`,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -136,7 +136,7 @@ const summaryBanner = (summary: RunSummary) => {
         ? `Live: ${summary.deployUrl}`
         : "Not yet shipped.",
       `Approx spend: $${summary.totalCostUsd.toFixed(2)}`,
-      `Resume anytime: pnpm start ${summary.slug}`,
+      `Resume anytime: vg-factory start ${summary.slug}`,
     ].join("\n"),
   );
 };

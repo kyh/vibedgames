@@ -95,6 +95,8 @@ const writePackage = (platform: Platform) => {
 
   rmSync(dir, { force: true, recursive: true });
   mkdirSync(path.join(dir, "bin"), { recursive: true });
+  cpSync(path.resolve(packageRoot, "../../skills"), path.join(dir, "skills"), { recursive: true });
+  cpSync(path.resolve(packageRoot, "../../games/README.md"), path.join(dir, "samples.md"));
   cpSync(path.join(packageRoot, "agents"), path.join(dir, "agents"), { recursive: true });
   writeFileSync(
     path.join(dir, "package.json"),
@@ -102,7 +104,7 @@ const writePackage = (platform: Platform) => {
       {
         cpu: [cpu],
         description: `The Vibedgames factory, compiled for ${platform}`,
-        files: ["bin", "agents"],
+        files: ["bin", "agents", "skills", "samples.md"],
         name: `@vibedgames/factory-${platform}`,
         os: [os],
         publishConfig: { access: "public" },

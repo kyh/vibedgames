@@ -53,6 +53,12 @@ const optionalDependencies = Object.fromEntries(
   Object.keys(PLATFORMS).map((platform) => [`@vibedgames/factory-${platform}`, manifest.version]),
 );
 
+await cp(path.resolve(packageRoot, "../../skills"), path.join(outDir, "skills"), {
+  recursive: true,
+});
+
+await cp(path.resolve(packageRoot, "../../games/README.md"), path.join(outDir, "samples.md"));
+
 await cp(path.join(packageRoot, "agents"), path.join(outDir, "agents"), { recursive: true });
 
 await writeFile(
@@ -63,7 +69,7 @@ await writeFile(
       dependencies,
       description: "Vibedgames factory — an autonomous agent that builds and runs browser games",
       engines: { node: ">=20.11" },
-      files: ["bin", "agents"],
+      files: ["bin", "agents", "skills", "samples.md"],
       name: "@vibedgames/factory",
       optionalDependencies,
       publishConfig: { access: "public" },
