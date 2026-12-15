@@ -1,6 +1,6 @@
 ---
 name: procedural-animation
-description: Animate Phaser rigs with time-based poses, blinking, gaze, squash, spring motion and interruptible reactions without sprite sheets.
+description: Animate 2D gameplay in Phaser. Use for simultaneous characters, item handoffs, steering, followers, timed actions and interruptible reactions.
 ---
 
 # Animate from gameplay state
@@ -31,34 +31,50 @@ ear.rotation = restAngle + Math.sin(elapsed * 2.5 - 0.4) * 0.04;
 - Playtest rapid hits, a long idle, a slow frame and a mid-reaction restart.
   Verify the pose returns to rest and the collider stays fixed.
 
-## One timeline per action
+## Choose the pattern from the action
 
-Lock the attempted target at input. Use elapsed scene time for anticipation,
-contact, return and recovery. Resolve once when time crosses contact
-(`previous < contact && elapsed >= contact`). Sync the sound and object
-transfer to that event. Hold mutually exclusive poses apart until their
-shared joint is free. Give misses a visible escape and reaction.
+Use scene time. Give each moving part one owner. Pick timings from travel
+distance, speed and the pose that must read. The examples below illustrate
+different problems and can be combined.
 
-For timing games, wait through the input lock and inspect the first enabled
-frame. A replacement target that appears inside the success zone lets the
-player repeat the action without aiming. Start the next approach outside
-that zone. Test repeated input, the slowest and fastest rounds and a late
-frame that crosses contact. With reduced motion, keep the gameplay signal
-and drop looping celebration, camera movement and decorative trails.
+### Concurrent work and handoffs
 
-### Worked example for a timing game
+Consider a workshop with several makers sharing a kiln. Each maker can
+shape a piece while another fires one. The kiln accepts one piece at a
+time. Keep the queue, the kiln and each maker on separate timelines.
 
-A frog tries to catch a moving firefly. Use these times as a starting point
-and tune them against a recorded run.
+| Moment    | Visible performance                                                                                            | Rule to test                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Reserve   | The chosen maker looks toward the kiln and lifts the pot. Other hands keep working.                            | Reserve the slot and piece together. A second tap cannot claim either.                       |
+| Transfer  | The pot follows the wrist, then the moving shelf. Bake its world pose into the shelf's local space at release. | Exactly one owner before and after contact. No teleport when a parent is scaled or mirrored. |
+| Fire      | The door closes, light spills over the nearest surfaces and the maker steps back.                              | Advance the kiln independently. The player can still work elsewhere.                         |
+| Collect   | The recipient takes the finished pot and inspects its glaze before leaving.                                    | Credit the order once at acceptance. Keep the same recipient visible through the reaction.   |
+| Interrupt | A blocked delivery recoils. A cancelled reservation releases the piece.                                        | Define who owns it if the shift ends mid-transfer. Clear pending callbacks on restart.       |
 
-| Elapsed    | Visible action                                                | Game and audio cues                                                    |
-| ---------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Input      | Eyes track the target and legs compress.                      | Snapshot the displayed position and lock repeat input.                 |
-| 0–210 ms   | Leap and extend the tongue toward the aim point.              | Play a rising swoop.                                                   |
-| 210 ms     | The tongue reaches the target or passes through empty space.  | Resolve the saved attempt once. Play a chime or a descending miss cue. |
-| 210–490 ms | Carry the insect along the returning tip or let it escape.    | Keep the mouth open on both paths.                                     |
-| 490–960 ms | Swallow and send a glint to the counter, or recoil and frown. | Show the updated count or lost heart.                                  |
-| 960 ms     | Introduce a fresh target or reveal the result.                | Enable the next attempt or switch input to replay.                     |
+Use a stable action ID and owner ID across callbacks. Resolve contact on
+`previous < contact && elapsed >= contact` even if a slow frame crosses it.
+Keep scoring in the model. Sound, hand pose and HUD consume the same event.
+Try simultaneous requests, a stale callback after reset and the last order
+arriving at the deadline.
 
-Reuse the sequence of decisions for the requested theme. A cooking game
-might use a ladle, a pour and a splash. Choose the timings from that action.
+### Continuous steering and following
+
+For a glider convoy, separate the leading craft's collision body from its
+visual bank. Let steering affect velocity, bank follow lateral acceleration
+and ribbons lag behind the turn. Keep the camera on the body. When a new
+craft joins, show it turn and merge before settling into formation.
+
+For followers on a winding path, store recent world positions with cumulative
+distance. Sample a point one spacing behind the leader per follower and
+interpolate between adjacent samples. Trim history beyond the last follower.
+Reset history on teleport. Check sudden reversal, stopping, restarting and
+a turn near an obstacle. A follower should trace the bend without cutting
+through the obstacle or stacking on the leader.
+
+### Short timing windows
+
+For a catch, snapshot the visible aim on input, show anticipation and
+reach, then attach the object at contact or show its escape. Hold the
+receiving pose until release is complete. If the mechanic requires fresh
+timing, spawn the next target outside the success zone and verify that
+mashing cannot score repeatedly. Keep the timing cue under reduced motion.

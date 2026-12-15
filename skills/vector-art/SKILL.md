@@ -10,6 +10,30 @@ light direction, shadow hue and outline width. Compare the hero with the
 background in grayscale at phone size. Keep the strongest contrast on the
 action. Give each interactive shape a distinct profile even without color.
 
+Use the project's renderer. In Phaser, draw cached shapes into textures
+and move them with Scene objects. Keep input and updates in the Scene.
+Frame the same interaction in portrait and landscape before detailing it.
+For fixed boards, let scenery extend to the edges while keeping essential
+objects in reach. For scrolling worlds, separate the navigation cue and
+target silhouette so neither hides the other near a viewport edge.
+
+## Check the opening composition at both sizes
+
+- For guided movement, fit the player and first visible objective together
+  with room for their full silhouettes. Move the first encounter or adjust
+  the camera when it would start clipped. When discovery requires an unseen
+  destination, show the next useful landmark. Fade a directional arrow as
+  its target enters view so it never covers the subject.
+- For a stationary scene, anchor related rows together. Let their spacing
+  follow the reach of an arm or the path of a handoff. Recompose the
+  surrounding setting for spare height or width. Keep the props, material
+  details and cast shadows that give the location its identity.
+- Inspect at real CSS size and device pixel ratio. A large world texture
+  enlarged to fill a tall screen can blur the hero. Cache scenery separately,
+  then render the hero and text at their final display resolution.
+
+## Build the frame
+
 1. Block in a distant low-contrast layer, a playable plane and foreground
    overlaps. Use curved contours, varied spacing and cropped edge details.
 2. Sketch the hero in local coordinates. Use a few continuous Bézier curves
@@ -40,6 +64,16 @@ Keep the canvas padded for strokes. Texture memory starts around width ×
 height × 4 bytes per RGBA surface. Avoid baking a full screen for each pose.
 Check a narrow phone, high zoom, scene restart and the built game with
 `playtest`. Fix clipping, seams and fuzzy edges before adding more detail.
+
+## Check the range of every procedural shape
+
+Compute the minimum as well as the maximum for a radius that combines
+oscillation, layer offsets and randomness. A negative ellipse radius can
+stop the entire first frame. Choose a positive range by construction,
+for example `base * (1 + 0.3 * Math.sin(phase))` with positive `base`.
+Reject non-finite coordinates. Use transforms for mirroring. Test minimum
+and maximum inputs and repeat cold starts with recorded seeds. Check
+that the first frame renders, time advances and a real input changes play.
 
 ## Integrate an illustrated character with painted scenery
 

@@ -118,7 +118,10 @@ no impact frame, no recovery) is a FAIL.
 ### Taste critic
 
 Runs `references/critic-loop.md` against the locked refs and `art/BAR.md`.
-Then it runs three more checks the criteria pass misses:
+If the visual critic returns RECAPTURE, complete the missing evidence
+before judging taste. If a medium remains inaccessible, report BLOCKED
+and list the affected criteria under CANNOT JUDGE. A visual WIN still
+needs the following taste checks:
 
 - **Blind lineup** (a blind review). Mix 3 to 5 stills of the game, unlabelled, with stills of
   the reference games. Ask a second fresh agent to sort them by production
@@ -131,8 +134,9 @@ Then it runs three more checks the criteria pass misses:
   louder than the action, a title screen that sells nothing.
 - **Illustrated 2D** (`vector-art`): check the hero against its surroundings
   for consistent lighting and contact. Review the silent sequence before
-  reading status copy. Verify contact through release on hits and misses,
-  then compare the blurred play and result frames.
+  reading status copy. Follow each relevant action to recovery, checking
+  contact through release when present. Compare blurred play with each
+  outcome or milestone.
 - **Pixel bars** (pixel-art layers): it measures native-resolution
   captures with `pixel-look` → `references/measure.md` (lone pixels,
   flat share, contrast, largest flat region, dark share, colour count) against

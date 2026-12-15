@@ -36,6 +36,26 @@ ship before the craft pass.
 
    **2D (Phaser)**
 
+   Keep the chosen engine even for a one-file build. Use a Phaser Scene
+   for input, time and rendering. Canvas paths can supply textures inside
+   it. Respect a requested engine or an existing project's renderer.
+
+   Before drawing, name the player's verb, what changes in the world and
+   what can interrupt it. Pick the relevant animation pattern below. Show
+   the action at the object before changing its label or removing it.
+
+   - **Simultaneous actors or stations.** Use `procedural-animation` for
+     independent timelines and `character-rigging` for handoffs. Let the
+     recipient react before replacing it. Other actors keep moving.
+   - **Continuous movement.** Use `procedural-animation` for steering,
+     banking and delayed follow-through. Show a lasting world change when
+     an objective is completed, such as an opened route or a new follower.
+   - **Controls and results.** Use `game-ui` and `motion-design`. Compose
+     a phone and a wide layout. Avoid centering a shrunken board in empty
+     gutters. Extend the setting and reposition controls around play.
+
+   Choose art independently of those behaviors.
+
    - **Vector or illustrated characters.** Start with `vector-art`. Separate
      moving parts with `character-rigging` and time anticipation, contact,
      recovery and misses with `procedural-animation`. Use `motion-design`
@@ -44,6 +64,11 @@ ship before the craft pass.
      articulated hero. Match the scene's light, contact shadows and palette.
      Frame the play area for phone and desktop. Keep the hero, targets and
      controls independent of the backdrop.
+   - **Opening and payoff.** Inspect the first phone and desktop frames
+     with `vector-art`. Keep the first intended subject in view. A guide
+     should never cover it. Stage the result in the world before displaying
+     replay. For example, let companions gather around the player or let a
+     once-empty room show the work completed. A changed label alone fails.
    - **Sprite animation.** Use `animated-spritesheets` for frame animation.
      For pixel art, set the internal resolution and palette in `pixel-look`
      first, then work in this order:
@@ -103,9 +128,14 @@ ship before the craft pass.
    with the EXACT frame dims you normalized to.
 4. **Craft pass** — the checklist below. This is what makes it great.
 5. **Verify it's actually fun.** Run it (see `playtest` / `run`), play it —
-   try the main action, succeed, miss, finish a round and restart. A game that only "looks done" in a
-   static screenshot usually feels dead in motion. Tune speeds/cooldowns/spawn
-   rates until the core loop is satisfying in the first 10 seconds.
+   try the main action and each applicable outcome. For open-ended games,
+   reach a milestone and check what the next interaction changes.
+   Test the last required action and one extra input. If a goal ends the
+   round, stop scoring exactly there. If it is a quota in an ongoing run,
+   show that it was met and what further progress earns. For timed rounds,
+   test expiry during an action. Test restart if available. For procedural scenes, test multiple
+   seeds and check for page errors before judging the artwork.
+   Tune the pace until the first interaction feels responsive.
    For finished games, run the critic loop before shipping: capture,
    a fresh critic subagent scores against the refs, fix the punch list, repeat
    until every criterion passes — `game-review` → `references/critic-loop.md`.
@@ -238,6 +268,6 @@ references (`visual-bar.md`, `critic-loop.md`, `quality-bar.md`).
 
 ## Remember
 
-Watch a first-time player attempt one complete round without hints from
+Watch a first-time player attempt a round or milestone without hints from
 the builder. Record where they hesitated, how they recognized the result
 and whether they could start again. Report any missing playtest evidence.

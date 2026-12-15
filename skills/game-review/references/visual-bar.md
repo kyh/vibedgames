@@ -13,8 +13,9 @@ criterion passes. "Better than last round" never counts; the refs do.
 ## 1. Lock the refs
 
 - 4–8 real screenshots of **shipped** games in the target genre and look, cover
-  four slots: wide gameplay, mid-distance action, HUD-heavy frame, environment
-  or lighting mood. Highest resolution you can find. PNG (`vg asset compare-reference` reads
+  wide gameplay, mid-distance action, controls or HUD, and environment
+  or lighting mood. For HUD-free games show the interaction cues in context. For casual 2D, include a result or milestone frame
+  for comparison with play in the same mode. Highest resolution you can find. PNG (`vg asset compare-reference` reads
   PNG only).
 - Save to `refs/ref-NN-<slug>.png` at the project root, with `refs/SOURCES.md`:
   file, title, URL, date, slot, "review only, not shipped".
@@ -58,23 +59,32 @@ Core five, always present (wording adapts to 2D refs; intent doesn't):
 | C4  | Live capture         | every still is a `vg playtest screenshot` of the running build at the current commit; crop only                                                                                                      | mockups, composited plates, retouching, old build                                |
 | C5  | In motion            | frames sampled across a real run match still quality                                                                                                                                                 | placeholders, missing textures, flicker, popping, z-fighting                     |
 
-For each 2D casual game, add these observable checks to the core five.
-Tie each to a specific reference and record the evidence for each mode.
+For casual 2D, add C6–C8 before starting art. In each mode name the
+action and its meaningful branches. For open-ended play choose a visible
+milestone and the transition back to play. Record which branches exist so
+the reviewer can distinguish an absent mechanic from missing evidence.
 
-- **C6 Composition.** At phone and desktop sizes the player can distinguish
-  interactive pieces from scenery. Check the actual playable area, type,
-  controls and surrounding space at both sizes.
-- **C7 Action.** With status text covered and audio muted, a fresh reviewer
-  can point to the action and distinguish its outcomes. If a character leads
-  the scene, its pose or expression responds to what happened. A shared idle
-  bounce or a label change alone fails. Sample contact through release on
-  both branches. Fail if a prop crosses a closed joint or detaches during
-  recoil. Check that the next target requires a new action.
-- **C8 Resolution.** Capture the last move through replay. The scene makes
-  success and failure distinct where both exist. Verify that available sound
-  cues land with the action and that reduced motion preserves the result.
-  Blur the result alongside the gameplay frame. Fail if the persistent HUD
-  or backdrop competes with the outcome. Check replay after partial progress.
+- **C6 Composition.** On phone and desktop, distinguish controls and targets
+  from scenery in play and at the outcome. Fail on clipped text, unreachable
+  controls or a key action too small to follow at the actual display size.
+  Compare both opening frames. Fail if the first visible objective is
+  accidentally cropped, a guide hides its subject or reflow strips away
+  the scene's defining props and leaves empty bands.
+- **C7 Action.** A fresh reviewer watching without status copy or sound can
+  identify the attempt and its outcome. Follow each existing branch through
+  recovery. Fail if the only difference is text or a generic pulse. For
+  physical contact, check attachments through release. For a timing game
+  that spawns a fresh target, verify the next attempt needs fresh timing.
+  For continuous control, check steering, interruption and resumption.
+- **C8 Resolution.** Compare blurred play and outcome frames. A reward or
+  setback must read above the persistent HUD. Hide the result text and
+  replay button in a review copy. Check for an actual change in the scene,
+  performance or earned objects. A generic result panel or small label
+  alone fails. In continuous play, the
+  changed object or route should guide the next move. Check any sound cues
+  against the action and verify reduced motion retains the outcome. Check
+  replay and restart from partial progress where available. Otherwise
+  follow the return to control.
 
 Additional game-specific criteria — only what the refs actually show, each with observables:
 HUD craft (`game-ui`), hero silhouette readability, VFX that lights the scene
