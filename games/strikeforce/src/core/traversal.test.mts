@@ -60,3 +60,26 @@ test("no traversal through tall walls, fences, low ceilings or a blocked landing
   assert.equal(plan(barrier, slab(-1, 2, 3, 2.2)), null);
   assert.equal(plan(barrier, slab(1.46, 3, 3)), null);
 });
+
+test("alternate grips keep both palms on the top face without changing the landing", () => {
+  const corner = slab(0.8, 1.45, 1.04);
+  const widths = new Set<number>();
+
+  corner.max.x = 0.16;
+
+  for (let sequence = 0; sequence < 3; sequence += 1) {
+    const move = planTraversal(start, 0, [corner], 0.32, 1.8, sequence);
+
+    assert.ok(move);
+    assert.deepEqual(move.end, plan(barrier)?.end);
+    widths.add(move.palms[1].x - move.palms[0].x);
+
+    for (const palm of move.palms) {
+      assert.equal(palm.y, corner.max.y);
+      assert.ok(palm.x < corner.max.x && palm.x > corner.min.x);
+      assert.ok(palm.z < corner.max.z && palm.z > corner.min.z);
+    }
+  }
+
+  assert.equal(widths.size, 3);
+});

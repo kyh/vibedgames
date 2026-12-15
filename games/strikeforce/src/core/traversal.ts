@@ -26,7 +26,58 @@ const ease = (t: number) => {
   return u * u * (3 - 2 * u);
 };
 
+const reachable = (box: Collider | undefined, rise: number): box is Collider =>
+  box !== undefined && rise >= 0.46 && rise <= 1.85;
+
 const canVault = (rise: number, y: number) => rise <= 1.15 && y < 0.15;
+
+const inset = (value: number, min: number, max: number) => {
+  const margin = Math.min(0.065, (max - min) / 2);
+
+  return Math.max(min + margin, Math.min(value, max - margin));
+};
+
+const grips = [
+  { width: 0.32, delay: 0.045, stagger: 0.055 },
+  { width: 0.37, delay: 0.075, stagger: 0.12 },
+  { width: 0.29, delay: 0.025, stagger: 0.015 },
+] as const;
+
+const planGrip = (
+  pos: Vector3,
+  yaw: number,
+  edge: number,
+  obstacle: Collider,
+  sequence: number,
+) => {
+  const variant = sequence % grips.length;
+  const lead = sequence % 2 === 0 ? -1 : 1;
+  const { width, delay, stagger } = grips[variant] ?? grips[0];
+  const dx = -Math.sin(yaw);
+  const dz = -Math.cos(yaw);
+  const { min, max } = obstacle;
+
+  const contact = (side: number) => {
+    const distance = edge + 0.055 + (side === lead ? stagger : 0);
+
+    return pos
+      .clone()
+      .set(
+        inset(pos.x + dx * distance - dz * side * width, min.x, max.x),
+        max.y,
+        inset(pos.z + dz * distance + dx * side * width, min.z, max.z),
+      );
+  };
+
+  return {
+    bounds: { x: min.x, y: min.z, z: max.x, w: max.z },
+    palms: [contact(-1), contact(1)] as const,
+    yaw,
+    lead,
+    variant,
+    delay,
+  };
+};
 
 export const planTraversal = (
   pos: Vector3,
@@ -34,6 +85,7 @@ export const planTraversal = (
   boxes: readonly Collider[],
   radius: number,
   height: number,
+  sequence = 0,
 ) => {
   const dx = -Math.sin(yaw);
   const dz = -Math.cos(yaw);
@@ -58,6 +110,7 @@ export const planTraversal = (
 
   let top = pos.y;
   let edge = 0;
+  let obstacle: Collider | undefined;
 
   for (let i = 1; i <= 13; i += 1) {
     const p = along(i * 0.1);
@@ -68,6 +121,7 @@ export const planTraversal = (
           return null;
         }
 
+        obstacle = b;
         top = b.max.y;
         edge = i * 0.1;
       }
@@ -80,7 +134,7 @@ export const planTraversal = (
 
   const rise = top - pos.y;
 
-  if (rise < 0.46 || rise > 1.85) {
+  if (!reachable(obstacle, rise)) {
     return null;
   }
 
@@ -127,6 +181,7 @@ export const planTraversal = (
   }
 
   return {
+    ...planGrip(pos, yaw, edge, obstacle, sequence),
     start: pos.clone(),
     end: along(distance),
     peak,
