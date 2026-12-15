@@ -1,3 +1,16 @@
+import { BASES } from "../data/map.ts";
+import type { FxEvent, World } from "../sim/types.ts";
+
+export const anchorImpact = (fx: FxEvent, world: World) => {
+  if (fx.t !== "death" || fx.kind !== "structure") {
+    return fx;
+  }
+
+  const victim = world.units.get(fx.unitId);
+
+  return victim?.boss ? { ...fx, ...BASES[victim.team].ancient } : fx;
+};
+
 /** Packed effect spritesheets (authored horizontal strips, one row of `frames`). */
 export interface SpellSheet {
   key: string;

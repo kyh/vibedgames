@@ -823,23 +823,20 @@ const buildConfig = (stage: TrailerStage) => {
     scene(stage, "unbreaking-vow", 2000, (s) => {
       const w = s.installWorld(44);
       const iron = heroAt(w, "ironvow", "radiant", "uv-iron", 1580, 2000);
-      const ally = heroAt(w, "stormcaller", "radiant", "uv-ally", 1476, 2044, { hpFrac: 0.28 });
+      const ally = heroAt(w, "stormcaller", "radiant", "uv-ally", 1390, 2100, { hpFrac: 0.28 });
 
       const foes = [
         heroAt(w, "duskblade", "dire", "uv-d1", 1688, 1932, { facing: -1 }),
         heroAt(w, "emberhex", "dire", "uv-d2", 1698, 2060, { facing: -1 }),
-        heroAt(w, "boomtinker", "dire", "uv-d3", 1576, 2140, { facing: -1 }),
+        heroAt(w, "boomtinker", "dire", "uv-d3", 1576, 2190, { facing: -1 }),
       ];
 
-      const kinds: CreepKind[] = ["melee", "melee", "melee", "melee", "ranged", "ranged"];
-      const creeps = creepPack(w, "dire", "top", kinds, 1668, 2020, 36);
-
-      for (const f of [...foes, ...creeps]) {
+      for (const f of foes) {
         issueOrder(w, f, { targetId: ally.id, type: "attackUnit" });
       }
 
       s.worldView.playerHeroId = iron.id;
-      s.pump(0.5);
+      s.pump(0.12);
       s.cut(1584, 1994, s.zb(1.95));
       s.glide(1580, 1990, s.zb(2.05), 2000, easeOut);
 
@@ -1194,7 +1191,6 @@ class TrailerStage extends Scene {
   private world!: World;
   private view!: WorldView;
   private acc = 0;
-  private labelTimer = 0;
   private pose: CamPose = { x: WORLD.width / 2, y: WORLD.height / 2, z: 0.5 };
   private camMove: CamMove | null = null;
   private camFollow: CamFollow = { kind: "none" };
@@ -1207,10 +1203,8 @@ class TrailerStage extends Scene {
   create() {
     this.view = new WorldView(this);
     this.view.buildTerrain();
-    this.view.buildStructures();
     const cam = this.cameras.main;
     cam.roundPixels = true;
-    cam.setBackgroundColor("#0a0e16");
 
     this.installWorld(7);
     this.cut(WORLD.width / 2, WORLD.height / 2, this.zMap());
@@ -1235,7 +1229,7 @@ class TrailerStage extends Scene {
     this.view.playerHeroId = "";
     this.view.playerTeam = "radiant";
     this.world = w;
-    this.view.resetStructures(w);
+    this.view.resetStructures();
     this.acc = 0;
     this.camMove = null;
     this.camFollow = { kind: "none" };
@@ -1350,15 +1344,8 @@ class TrailerStage extends Scene {
       }
     }
 
-    this.view.sync(this.world, dt);
-    this.labelTimer += dt;
-
-    if (this.labelTimer > 0.25) {
-      this.labelTimer = 0;
-      this.view.refreshLabels(this.world);
-    }
-
     this.applyCamera(this.hold ? 0 : dt);
+    this.view.sync(this.world, dt);
   }
 }
 

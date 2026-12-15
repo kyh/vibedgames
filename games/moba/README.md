@@ -1,10 +1,16 @@
 # Ancients of Eldermoor
 
-Twin-stick action MOBA (Phaser): two-lane two-island map, 6 heroes, creep waves, towers, jungle camps. Deployed at `moba.vibedgames.com`.
+Twin-stick action MOBA (Three.js battlefield and champion showcase, Phaser scene lifecycle, input and HUD): two-lane two-island map, 6 heroes, creep waves, towers, jungle camps. Deployed at `moba.vibedgames.com`.
 
 **Boss Siege**, 4v4: no levels, mana or items. Shoot crystals for team gold, buy tiers at the Armory (V at base: Firepower, Vitality, Swift Boots, Arcana, Bulwark; Arcana raises every ability's rank), take Grimhorn at the centre for team gold and +15% Might, and break a lane (then either base tower) to reach the enemy Guardian, the giant knight at their keep gate. Kill it to win. Bosses telegraph every attack on the ground (`src/sim/siege.ts`, `src/data/siege.ts`).
 
 Controls: WASD moves, the mouse aims, hold left click to fire aimed shots (melee heroes swing an arc), Q E F R cast at the cursor, Space / right click dash, B walks home. Touch: left thumb moves, the ✛ button drags to aim and fires (a tap auto-aims), and ability buttons drag to aim and cast on release. Controller: right stick aims, RT fires.
+
+## Rendering
+
+The game has one entry point. Three.js draws the battlefield beneath the transparent Phaser canvas. The match, trailer and character viewer use the same WorldView. The simulation and network protocol use planar coordinates. The renderer maps them to X and Z and computes terrain height separately. Keep pointer picking, overlays and the minimap aligned through `src/three/projection.ts`.
+
+The six champions, creeps and bosses use the original animated sprite sheets on camera-facing Three.js sprites. The menu and battlefield share Phaser animation definitions and team colors. Portraits use the original icons or an idle frame. The champion backdrop is an original generated illustration. Combat and champion previews reuse the spell sheets and icons.
 
 ## Develop
 

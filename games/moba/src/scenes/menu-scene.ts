@@ -1,118 +1,85 @@
-import { safeAreaInset } from "@vibedgames/gamepad";
 import { PhysicalGamepad } from "@vibedgames/gamepad/phaser";
 import {
-  controlGroups,
   createSoundToggle,
+  controlGroups,
   isOfflineRequested,
   notifyGameStarted,
   watchControlContext,
 } from "@repo/embed";
-import type { ControlMethod } from "@repo/embed";
-import type Phaser from "phaser";
-import { Scale, Scene, Scenes } from "phaser";
-
+import { Scene, Scenes } from "phaser";
 import { CONTROLS } from "../controls.ts";
-import { HEROES, SLOT_LABEL } from "../data/heroes.ts";
+import { isMuted, setMuted, resumeAudio } from "../render/audio.ts";
 import { TEAM_SIZE } from "../data/siege.ts";
-import { chipTexts } from "../pause-overlay.ts";
-import { isMuted, resumeAudio, setMuted } from "../render/audio.ts";
-import { FONT } from "../render/font.ts";
-import { heroSheetTex } from "../render/sprites.ts";
+import { HEROES, SLOT_LABEL } from "../data/heroes.ts";
+import type { AbilityKey, HeroDef } from "../data/heroes.ts";
+import { abilityIconFrame } from "../render/fx-map.ts";
+import { createStage } from "./menu-stage.ts";
+import "./menu.css";
 
-const GROUP_LABEL = {
-  camera: "CAMERA",
-  controller: "GAMEPAD",
-  keys: "KEYBOARD",
-  mouse: "MOUSE",
-  touch: "TOUCH",
-} satisfies Record<ControlMethod, string>;
+const skills: AbilityKey[] = ["Q", "W", "E", "R"];
+const directions = ["left", "right", "up", "down"] satisfies ("left" | "right" | "up" | "down")[];
 
-interface MenuAction {
-  online: boolean;
-  color: "blue" | "red";
-  button: Phaser.GameObjects.NineSlice;
-  label: Phaser.GameObjects.Text;
-  ring: Phaser.GameObjects.Rectangle;
-}
+const element = <K extends keyof HTMLElementTagNameMap>(
+  parent: HTMLElement,
+  tag: K,
+  cls: string,
+  label = "",
+) => {
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.textContent = label;
+  parent.append(el);
 
-type MenuFocus = { kind: "champion" } | { kind: "action"; action: MenuAction };
-
-type FocusDirection = "left" | "right" | "up" | "down";
-
-const ARROW_DIRECTION = new Map<string, FocusDirection>([
-  ["ArrowLeft", "left"],
-  ["ArrowRight", "right"],
-  ["ArrowUp", "up"],
-  ["ArrowDown", "down"],
-]);
+  return el;
+};
 
 export class MenuScene extends Scene {
   private selected = "ironvow";
-  private cards: { id: string; ring: Phaser.GameObjects.Rectangle }[] = [];
-  private detail!: Phaser.GameObjects.Text;
-  private detailName!: Phaser.GameObjects.Text;
-  private compactH = false;
-  private detailLimitY = Number.POSITIVE_INFINITY;
-  private relayout: Phaser.Time.TimerEvent | null = null;
-  private unwatchControls: (() => void) | null = null;
-  private controlsPlaque: Phaser.GameObjects.Container | null = null;
-  private actions: MenuAction[] = [];
-  private focus: MenuFocus = { kind: "champion" };
-  private cardColumns = 6;
-  private pad: PhysicalGamepad | null = null;
-  private padConfirmArmed = false;
-  private keyboardConfirmArmed = true;
-  private starting = false;
-  private navigationHint: Phaser.GameObjects.Text | null = null;
+  private frame?: () => void;
 
   constructor() {
     super("Menu");
   }
 
   create() {
-    this.cards = [];
-    this.controlsPlaque = null;
-    this.actions = [];
-    this.focus = { kind: "champion" };
-    this.starting = false;
-    this.navigationHint = null;
-    this.padConfirmArmed = false;
-    this.keyboardConfirmArmed = true;
-
     const veil = document.querySelector("#veil");
+    veil?.classList.add("hidden");
+    setTimeout(() => veil?.remove(), 600);
+    const params = new URLSearchParams(location.search);
 
-    if (veil) {
-      veil.classList.add("hidden");
-      setTimeout(() => {
-        veil.remove();
-      }, 600);
+    const hero =
+      HEROES.find((h) => h.id === params.get("hero")) ??
+      HEROES.find((h) => h.id === this.selected) ??
+      HEROES[0];
+
+    if (!hero) {
+      return;
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const heroParam = params.get("hero");
-
-    if (heroParam !== null && heroParam !== "" && HEROES.some((h) => h.id === heroParam)) {
-      this.selected = heroParam;
-    }
+    this.selected = hero.id;
+    const offline = isOfflineRequested();
 
     if (params.get("auto") === "1") {
       notifyGameStarted();
       this.scene.start("Game", {
         heroId: this.selected,
-        online: params.get("online") === "1",
+        online: !offline && params.get("online") === "1",
       });
 
       return;
     }
 
-    const W = this.scale.width;
-    const H = this.scale.height;
-    this.compactH = H < 520;
-    this.cameras.main.setBackgroundColor("#47aba9");
+    const root = element(document.body, "main", "champions");
+    root.id = "champions";
+    const header = element(root, "header", "masthead");
+    const title = element(header, "h1", "wordmark");
+    title.innerHTML =
+      '<svg viewBox="0 0 60 64" aria-hidden="true"><path fill="#113b50" stroke="#e5c27b" stroke-width="2" d="M30 5 54 13V32Q53 46 30 60Q7 46 6 32V13Z"/><path fill="#f4cf80" d="M30 0 36 20 48 16 37 29 30 54 23 29 12 16 24 20Z"/><path fill="#4cdfdb" stroke="#fff2b5" d="M30 13 36 25 30 39 24 25Z"/></svg>Ancients <i>of</i> Eldermoor';
+    const mode = element(header, "div", "mode", `Boss Siege · ${TEAM_SIZE}v${TEAM_SIZE}`);
+    mode.classList.add("eyebrow");
+    const help = element(header, "button", "how", "How to play");
 
-    this.scale.on(Scale.Events.RESIZE, this.queueRelayout, this);
-
-    const soundToggle = createSoundToggle(document.body, {
+    const toggle = createSoundToggle(header, {
       className: "mb-sound",
       mute: {
         get: isMuted,
@@ -123,683 +90,265 @@ export class MenuScene extends Scene {
       },
     });
 
-    this.events.once(Scenes.Events.SHUTDOWN, () => {
-      soundToggle.destroy();
-      this.scale.off(Scale.Events.RESIZE, this.queueRelayout, this);
-      this.relayout?.remove();
-      this.relayout = null;
-      this.unwatchControls?.();
-      this.unwatchControls = null;
-      this.pad?.destroy();
-      this.pad = null;
-    });
-    this.pad = new PhysicalGamepad();
-    this.input.keyboard?.on("keydown", this.onMenuKeyDown, this);
-    this.input.keyboard?.on("keyup", this.onMenuKeyUp, this);
+    const roster = element(root, "nav", "roster");
+    element(roster, "h2", "eyebrow", "Choose your champion");
+    const stage = element(root, "section", "stage");
+    const display = createStage(element(stage, "div", "model"), this);
+    const poses = element(stage, "div", "poses");
 
-    this.buildBackdrop(W, H);
-    this.buildTitle(W);
-    const gridBottom = this.buildHeroCards(W);
-    this.buildDetailPanel(W, gridBottom);
-    const btnY = this.buildStartButtons(W, H);
-    this.buildModeTag(W, btnY);
-    this.buildControlsPlaque(btnY);
-    this.unwatchControls?.();
-    this.unwatchControls = watchControlContext(() => {
-      this.buildControlsPlaque(btnY);
-      this.preview(this.selected);
-    });
-
-    this.select(this.selected);
-  }
-
-  private buildBackdrop(W: number, H: number) {
-    const water = this.add.tileSprite(0, 0, W, H, "t-water").setOrigin(0).setScrollFactor(0);
-    this.tweens.add({
-      duration: 24_000,
-      repeat: -1,
-      targets: water,
-      tilePositionX: 128,
-      tilePositionY: 64,
-    });
-
-    for (let i = 0; i < 6; i += 1) {
-      const n = 1 + (i % 4);
-      const x = (0.06 + 0.88 * ((i * 0.61) % 1)) * W;
-      const y = (0.58 + 0.32 * ((i * 0.37) % 1)) * H;
-      const rk = this.add.sprite(x, y, `wrock${n}`, 0).setScale(0.55).setAlpha(0.9);
-      const anim = this.anims.get(`wrock${n}-anim`);
-
-      if (anim && anim.frames.length > 0) {
-        rk.play({ key: `wrock${n}-anim`, startFrame: (i * 3) % anim.frames.length });
-      }
-    }
-
-    for (let i = 0; i < 4; i += 1) {
-      const c = this.add
-        .image(((i + 0.4) / 4) * W, (0.12 + 0.74 * ((i * 0.53) % 1)) * H, "clouds", i % 8)
-        .setAlpha(0.4)
-        .setScale(0.8);
-
-      this.tweens.add({
-        duration: 26_000 + i * 5000,
-        ease: "Sine.InOut",
-        repeat: -1,
-        targets: c,
-        x: c.x + 320,
-        yoyo: true,
+    for (const action of ["walk", "attack", "cast"] satisfies ("walk" | "attack" | "cast")[]) {
+      element(poses, "button", "pose", action).addEventListener("click", () => {
+        display.preview(action);
       });
     }
-  }
 
-  private buildTitle(W: number) {
-    const titleY = this.compactH ? 36 : 64;
-    this.add
-      .nineslice(
-        W / 2,
-        titleY,
-        "ui-ribbon-blue",
-        0,
-        Math.min(720, W - 24),
-        this.compactH ? 66 : 84,
-        58,
-        58,
-        22,
-        22,
-      )
-      .setOrigin(0.5);
+    const details = element(root, "article", "details");
+    const role = element(details, "div", "eyebrow");
+    const name = element(details, "h2", "name");
+    const epithet = element(details, "div", "epithet");
+    const spells = element(details, "div", "spells");
+    const spellName = element(details, "h3", "spell-name");
+    const desc = element(details, "p", "desc");
+    const footer = element(root, "footer", "actions");
+    const actions = [element(footer, "button", "bots", "Play vs bots")];
 
-    const title = this.add
-      .text(W / 2, titleY - 6, "ANCIENTS OF ELDERMOOR", {
-        color: "#f4eee0",
-        fontFamily: FONT,
-        fontSize: this.compactH ? "28px" : "36px",
-        stroke: "#1e2a3a",
-        strokeThickness: 6,
-      })
-      .setOrigin(0.5);
-
-    title.setScale(Math.min(1, (Math.min(720, W - 24) - 60) / Math.max(1, title.width)));
-
-    if (!this.compactH) {
-      this.navigationHint = this.add
-        .text(W / 2, 116, "", {
-          color: "#eafaf8",
-          fontFamily: FONT,
-          fontSize: "16px",
-          stroke: "#1e3a38",
-          strokeThickness: 4,
-        })
-        .setOrigin(0.5);
-    }
-  }
-
-  private buildHeroCards(W: number) {
-    const n = HEROES.length;
-    const cols = W < 720 ? 3 : n;
-    this.cardColumns = cols;
-    const rows = Math.ceil(n / cols);
-    const cardW = Math.min(160, (W - 48) / cols - 12);
-    const f = cardW / 160;
-    const cardH = 204 * f;
-    const stepX = cardW + 12;
-    const stepY = cardH + 12;
-    const gy0 = this.compactH ? 80 : 150;
-    const x0 = (W - (cols * stepX - 12)) / 2 + cardW / 2;
-
-    for (const [i, h] of HEROES.entries()) {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const card = this.add.container(x0 + col * stepX, gy0 + row * stepY + cardH / 2).setScale(f);
-
-      const panel = this.add
-        .nineslice(0, 0, "ui-carved9", 0, 160, 204, 20, 20, 20, 20)
-        .setInteractive({ useHandCursor: true });
-
-      const ring = this.add
-        .rectangle(0, 0, 166, 210, 0x00_00_00, 0)
-        .setStrokeStyle(4, 0xff_e1_4a, 1)
-        .setVisible(false);
-
-      card.add([panel, ring]);
-      const tex = heroSheetTex(h.id);
-
-      if (this.textures.exists(tex)) {
-        card.add(this.add.sprite(0, -30, tex, 0).setScale(0.72).setTint(h.tint));
-      }
-
-      const nameText = this.add
-        .text(0, 30, h.name, { color: "#4a3320", fontFamily: FONT, fontSize: "16px" })
-        .setOrigin(0.5);
-
-      if (nameText.width > 144) {
-        nameText.setScale(144 / nameText.width);
-      }
-
-      card.add(nameText);
-      card.add(
-        this.add
-          .text(0, 52, h.role, {
-            align: "center",
-            color: "#7a6240",
-            fontFamily: FONT,
-            fontSize: "11px",
-            wordWrap: { width: 142 },
-          })
-          .setOrigin(0.5, 0),
-      );
-      panel.on("pointerover", () => {
-        this.preview(h.id);
-      });
-      panel.on("pointerout", () => {
-        this.preview(this.selected);
-      });
-      panel.on("pointerdown", () => {
-        this.select(h.id);
-      });
-      this.cards.push({ id: h.id, ring });
+    if (!offline) {
+      actions.push(element(footer, "button", "online", "Play online"));
     }
 
-    return gy0 + rows * stepY;
-  }
+    let starting = false;
 
-  private buildDetailPanel(W: number, gridBottom: number) {
-    this.detailName = this.add
-      .text(W / 2, gridBottom + (this.compactH ? 16 : 30), "", {
-        color: "#fff3c4",
-        fontFamily: FONT,
-        fontSize: this.compactH ? "17px" : "21px",
-        stroke: "#27343c",
-        strokeThickness: 5,
-      })
-      .setOrigin(0.5);
-    this.detail = this.add
-      .text(W / 2, gridBottom + (this.compactH ? 36 : 58), "", {
-        align: "center",
-        color: "#f0fffd",
-        fontFamily: FONT,
-        fontSize: this.compactH ? "12px" : "14px",
-        lineSpacing: 6,
-        stroke: "#1e3a38",
-        strokeThickness: 3,
-        wordWrap: { width: Math.min(820, W - 48) },
-      })
-      .setOrigin(0.5, 0);
-  }
-
-  private buildStartButtons(W: number, H: number) {
-    const inset = safeAreaInset();
-    const btnY = H - (this.compactH ? 52 : 72) - inset.bottom;
-
-    const mkBtn = (x: number, w: number, label: string, color: "blue" | "red", online: boolean) => {
-      const b = this.add
-        .nineslice(x, btnY, `ui-btn-${color}`, 0, w, 66, 28, 28, 20, 26)
-        .setInteractive({ useHandCursor: true });
-
-      const t = this.add
-        .text(x, btnY - 4, label, { color: "#1e3a44", fontFamily: FONT, fontSize: "21px" })
-        .setOrigin(0.5);
-
-      if (t.width > w - 34) {
-        t.setFontSize(Math.floor((21 * (w - 34)) / t.width));
+    const start = (button: HTMLButtonElement, online: boolean) => {
+      if (starting) {
+        return;
       }
 
-      b.on("pointerover", () => this.tweens.add({ duration: 110, scale: 1.05, targets: [b, t] }));
-      b.on("pointerout", () => this.tweens.add({ duration: 110, scale: 1, targets: [b, t] }));
-
-      const ring = this.add
-        .rectangle(x, btnY, w + 6, 64, 0x00_00_00, 0)
-        .setStrokeStyle(3, 0xff_e1_4a)
-        .setVisible(false);
-
-      const action = { button: b, color, label: t, online, ring };
-      this.actions.push(action);
-      b.on("pointerdown", () => {
-        this.beginMatch(action);
-      });
+      starting = true;
+      button.textContent = "Loading…";
+      notifyGameStarted();
+      this.time.delayedCall(80, () => this.scene.start("Game", { heroId: this.selected, online }));
     };
 
-    if (isOfflineRequested()) {
-      mkBtn(W / 2, Math.min(272, W - 48), "PLAY vs BOTS", "blue", false);
-    } else {
-      const btnW = Math.min(272, (W - 40) / 2 - 8);
-      mkBtn(W / 2 - btnW / 2 - 8, btnW, "PLAY vs BOTS", "blue", false);
-      mkBtn(W / 2 + btnW / 2 + 8, btnW, "PLAY ONLINE", "red", true);
+    for (const [i, button] of actions.entries()) {
+      button.addEventListener("click", () => {
+        start(button, i === 1);
+      });
     }
 
-    return btnY;
-  }
+    const guide = element(root, "dialog", "guide");
+    const close = element(guide, "button", "how", "Close");
+    close.addEventListener("click", () => {
+      guide.close();
+    });
+    help.addEventListener("click", () => {
+      guide.showModal();
+    });
+    element(guide, "h2", "", "How to play");
+    element(
+      guide,
+      "p",
+      "",
+      "Break crystals to earn gold and buy gear at your base. Team up to bring down the enemy Guardian while defending your own.",
+    );
+    const controls = element(guide, "div", "bindings");
 
-  private buildModeTag(W: number, btnY: number) {
-    this.add
-      .text(
-        W / 2,
-        btnY - 57,
-        `BOSS SIEGE ${TEAM_SIZE}v${TEAM_SIZE}  ·  shoot crystals, gear up, topple the Guardian`,
-        {
-          align: "center",
-          backgroundColor: "#f3e3bdee",
-          color: "#3d2b18",
-          fontFamily: FONT,
-          fontSize: this.compactH ? "13px" : "15px",
-          padding: { x: 14, y: 6 },
-        },
-      )
-      .setOrigin(0.5)
-      .setDepth(5);
-  }
+    const refresh = () => {
+      controls.replaceChildren();
 
-  private readonly onMenuKeyDown = (event: KeyboardEvent) => {
-    if (this.starting) {
-      return;
-    }
+      for (const group of controlGroups(CONTROLS, {
+        coarse: matchMedia("(pointer: coarse)").matches,
+      })) {
+        element(controls, "h3", "eyebrow", group.method);
 
-    const direction = ARROW_DIRECTION.get(event.key);
-
-    if (direction) {
-      event.preventDefault();
-      this.moveFocus(direction);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-
-      if (!event.repeat && this.keyboardConfirmArmed) {
-        this.keyboardConfirmArmed = false;
-        this.confirmFocus();
+        for (const entry of group.entries) {
+          const row = element(controls, "div", "binding");
+          element(row, "kbd", "", entry.input);
+          element(row, "span", "", entry.action);
+        }
       }
-    }
-  };
+    };
 
-  private readonly onMenuKeyUp = (event: KeyboardEvent) => {
-    if (event.key === "Enter") {
-      this.keyboardConfirmArmed = true;
+    refresh();
+    const unwatch = watchControlContext(refresh);
+
+    const cards = HEROES.map((h) => {
+      const card = element(roster, "button", "champion");
+      card.append(display.portrait(h.id));
+      const label = element(card, "span", "", h.name);
+      element(label, "small", "", h.role);
+      card.addEventListener("click", () => {
+        select(h);
+      });
+
+      return card;
+    });
+
+    const buttons = skills.map((key) => {
+      const btn = element(spells, "button", "skill");
+      element(btn, "span", "", SLOT_LABEL[key]);
+
+      return btn;
+    });
+
+    const explain = (h: HeroDef, key: AbilityKey) => {
+      const spell = h.abilities[key];
+      spellName.textContent = spell.name;
+      desc.textContent = spell.desc;
+
+      for (const [i, btn] of buttons.entries()) {
+        btn.setAttribute("aria-pressed", String(key === skills[i]));
+      }
+    };
+
+    const select = (h: HeroDef) => {
+      this.selected = h.id;
+      display.select(h.id);
+      role.textContent = h.role;
+      name.textContent = h.name;
+      epithet.textContent = h.title;
+
+      for (const [i, card] of cards.entries()) {
+        card.setAttribute("aria-pressed", String(h === HEROES[i]));
+      }
+
+      for (const [i, key] of skills.entries()) {
+        const btn = buttons[i];
+
+        if (!btn) {
+          continue;
+        }
+
+        const spell = h.abilities[key];
+        const frame = abilityIconFrame(spell.effect) ?? 0;
+        btn.style.backgroundPosition = `${(frame % 6) * 20}% ${Math.floor(frame / 6) * 50}%`;
+        btn.setAttribute("aria-label", `${SLOT_LABEL[key]} · ${spell.name}`);
+      }
+
+      explain(h, "Q");
+    };
+
+    for (const [i, btn] of buttons.entries()) {
+      btn.addEventListener("click", () => {
+        const h = HEROES.find((entry) => entry.id === this.selected);
+        const key = skills[i];
+
+        if (h && key) {
+          explain(h, key);
+          display.preview("cast", h.abilities[key].effect);
+        }
+      });
     }
-  };
+
+    select(hero);
+
+    const move = (direction: string) => {
+      const index =
+        document.activeElement instanceof HTMLButtonElement
+          ? actions.indexOf(document.activeElement)
+          : -1;
+
+      if (direction === "down" || (index !== -1 && direction !== "up")) {
+        actions[index === -1 ? 0 : (index + 1) % actions.length]?.focus();
+
+        return;
+      }
+
+      const current = HEROES.findIndex((h) => h.id === this.selected);
+      const offset = Number(direction === "right") - Number(direction === "left");
+      const next = (current + offset + cards.length) % cards.length;
+      cards[next]?.focus();
+      cards[next]?.click();
+    };
+
+    const confirm = () => {
+      if (guide.open) {
+        guide.close();
+      } else if (
+        document.activeElement instanceof HTMLButtonElement &&
+        root.contains(document.activeElement) &&
+        !cards.some((c) => c === document.activeElement)
+      ) {
+        document.activeElement.click();
+      } else {
+        actions[0]?.focus();
+      }
+    };
+
+    const keydown = (e: KeyboardEvent) => {
+      if (starting || this.scene.isPaused()) {
+        return;
+      }
+
+      if (guide.open) {
+        return;
+      }
+
+      const direction = directions.find((d) => `arrow${d}` === e.key.toLowerCase());
+
+      if (direction) {
+        e.preventDefault();
+        move(direction);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+
+        if (!e.repeat) {
+          confirm();
+        }
+      } else if (!e.repeat) {
+        const i = skills.findIndex((key) => SLOT_LABEL[key] === e.key.toUpperCase());
+        buttons[i]?.click();
+      }
+    };
+
+    window.addEventListener("keydown", keydown);
+    const pad = new PhysicalGamepad();
+    let armed = false;
+    this.frame = () => {
+      display.draw();
+      pad.update();
+
+      if (!pad.connected) {
+        armed = false;
+
+        return;
+      }
+
+      if (!pad.isButtonDown("a")) {
+        armed = true;
+      }
+
+      if (pad.justPressed("b")) {
+        if (guide.open) {
+          guide.close();
+        } else {
+          move("up");
+        }
+      } else if (armed && pad.justPressed("a")) {
+        armed = false;
+        confirm();
+      }
+
+      if (!guide.open) {
+        for (const d of directions) {
+          if (pad.justPressed(d)) {
+            move(d);
+          }
+        }
+      }
+    };
+
+    this.events.once(Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener("keydown", keydown);
+      pad.destroy();
+      toggle.destroy();
+      unwatch();
+      display.dispose();
+      root.remove();
+      this.frame = undefined;
+    });
+  }
 
   override update() {
-    if (this.starting || !this.pad) {
-      return;
-    }
-
-    this.pad.update();
-
-    if (!this.pad.connected) {
-      this.padConfirmArmed = false;
-
-      return;
-    }
-
-    if (!this.pad.isButtonDown("a")) {
-      this.padConfirmArmed = true;
-    }
-
-    for (const direction of ["left", "right", "up", "down"] satisfies (
-      | "left"
-      | "right"
-      | "up"
-      | "down"
-    )[]) {
-      if (this.pad.justPressed(direction)) {
-        this.moveFocus(direction);
-      }
-    }
-
-    if (this.pad.justPressed("b")) {
-      this.focus = { kind: "champion" };
-      this.paintFocus();
-    } else if (this.padConfirmArmed && this.pad.justPressed("a")) {
-      this.padConfirmArmed = false;
-      this.confirmFocus();
-    }
-  }
-
-  private moveFocus(direction: FocusDirection) {
-    if (this.starting) {
-      return;
-    }
-
-    if (this.focus.kind === "action") {
-      if (direction === "up") {
-        this.focus = { kind: "champion" };
-      } else if (direction === "left" || direction === "right") {
-        const index = this.actions.indexOf(this.focus.action);
-
-        const action =
-          this.actions[
-            (index + (direction === "left" ? -1 : 1) + this.actions.length) % this.actions.length
-          ];
-
-        if (action) {
-          this.focus = { action, kind: "action" };
-        }
-      }
-
-      this.paintFocus();
-
-      return;
-    }
-
-    const index = Math.max(
-      0,
-      HEROES.findIndex((hero) => hero.id === this.selected),
-    );
-
-    if (direction === "down" && index + this.cardColumns >= HEROES.length) {
-      this.focusPlay();
-
-      return;
-    }
-
-    const hero = HEROES[this.nextCardIndex(index, direction)];
-
-    if (hero) {
-      this.select(hero.id);
-    }
-  }
-
-  private nextCardIndex(index: number, direction: FocusDirection) {
-    switch (direction) {
-      case "left": {
-        return (index + HEROES.length - 1) % HEROES.length;
-      }
-
-      case "right": {
-        return (index + 1) % HEROES.length;
-      }
-
-      case "up": {
-        return index >= this.cardColumns ? index - this.cardColumns : index;
-      }
-
-      case "down": {
-        return Math.min(HEROES.length - 1, index + this.cardColumns);
-      }
-
-      default: {
-        return index;
-      }
-    }
-  }
-
-  private focusPlay() {
-    const action = this.actions.find((entry) => !entry.online);
-
-    if (!action) {
-      return;
-    }
-
-    this.focus = { action, kind: "action" };
-    this.paintFocus();
-  }
-
-  private confirmFocus() {
-    if (this.starting) {
-      return;
-    }
-
-    if (this.focus.kind === "champion") {
-      this.focusPlay();
-    } else {
-      this.beginMatch(this.focus.action);
-    }
-  }
-
-  private beginMatch(action: MenuAction) {
-    if (this.starting) {
-      return;
-    }
-
-    this.starting = true;
-    this.focus = { action, kind: "action" };
-    this.paintFocus();
-    action.button.setTexture(`ui-btn-${action.color}-pressed`);
-    action.label.setText("LOADING…").setY(action.button.y);
-    const heroId = this.selected;
-    notifyGameStarted();
-    this.time.delayedCall(80, () => this.scene.start("Game", { heroId, online: action.online }));
-  }
-
-  private paintFocus() {
-    for (const card of this.cards) {
-      card.ring
-        .setVisible(card.id === this.selected)
-        .setStrokeStyle(
-          this.focus.kind === "champion" ? 4 : 2,
-          0xff_e1_4a,
-          this.focus.kind === "champion" ? 1 : 0.65,
-        );
-    }
-
-    for (const action of this.actions) {
-      action.ring.setVisible(this.focus.kind === "action" && this.focus.action === action);
-    }
-
-    if (this.navigationHint) {
-      const tapOnly =
-        window.matchMedia("(pointer: coarse)").matches && !(this.pad?.connected ?? false);
-
-      let text: string;
-
-      if (this.focus.kind === "champion") {
-        text = tapOnly
-          ? "Choose a champion · tap to pick"
-          : "Choose a champion · arrows / D-pad · Enter / A";
-      } else {
-        const play = this.focus.action.online ? "PLAY ONLINE" : "PLAY vs BOTS";
-        text = tapOnly ? `${play} · tap to play` : `${play} · Enter / A to play · ↑ to return`;
-      }
-
-      this.navigationHint.setText(text).setScale(1);
-      this.navigationHint.setScale(
-        Math.min(1, (this.scale.width - 32) / Math.max(1, this.navigationHint.width)),
-      );
-    }
-  }
-
-  private buildControlsPlaque(btnY: number) {
-    this.controlsPlaque?.destroy();
-    this.controlsPlaque = null;
-    const W = this.scale.width;
-    const coarse = window.matchMedia("(pointer: coarse)").matches;
-    const groups = controlGroups(CONTROLS, { coarse });
-
-    if (groups.length === 0) {
-      return;
-    }
-
-    const compact = this.compactH;
-    const container = this.add.container(0, 0);
-    this.controlsPlaque = container;
-
-    const dense = compact || W < 480;
-    const fontSize = dense ? "9px" : "12px";
-    const chipH = dense ? 14 : 18;
-    const lineH = chipH + (dense ? 4 : 9);
-    const gapX = dense ? 8 : 12;
-    const maxW = compact ? Number.POSITIVE_INFINITY : Math.min(900, W - 64);
-
-    type Obj = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
-
-    interface Item {
-      objs: Obj[];
-      width: number;
-    }
-
-    const rows: Item[][] = [];
-    let row: Item[] = [];
-    let rowW = 0;
-
-    const flushRow = () => {
-      if (row.length > 0) {
-        rows.push(row);
-      }
-
-      row = [];
-      rowW = 0;
-    };
-
-    const addItem = (item: Item) => {
-      const grown = row.length > 0 ? rowW + gapX + item.width : item.width;
-
-      if (row.length > 0 && grown > maxW) {
-        flushRow();
-      }
-
-      rowW = row.length > 0 ? rowW + gapX + item.width : item.width;
-      row.push(item);
-    };
-
-    for (const group of groups) {
-      if (!compact) {
-        flushRow();
-      }
-
-      const caption = this.add
-        .text(20, 0, GROUP_LABEL[group.method], {
-          color: "#d5ae5f",
-          fontFamily: FONT,
-          fontSize: dense ? "9px" : "11px",
-        })
-        .setOrigin(0, 0.5);
-
-      const ruleL = this.add.rectangle(0, 0, 14, 1, 0x8a_73_50).setOrigin(0, 0.5).setAlpha(0.8);
-
-      const ruleR = this.add
-        .rectangle(20 + Math.ceil(caption.width) + 6, 0, 14, 1, 0x8a_73_50)
-        .setOrigin(0, 0.5)
-        .setAlpha(0.8);
-
-      addItem({ objs: [ruleL, caption, ruleR], width: 40 + Math.ceil(caption.width) });
-
-      for (const entry of group.entries) {
-        const objs: Obj[] = [];
-        const chips = this.add.graphics();
-        objs.push(chips);
-        let x = 0;
-
-        for (const text of chipTexts(entry.input)) {
-          const cap = this.add
-            .text(0, 0, text, { color: "#ffe8b0", fontFamily: FONT, fontSize })
-            .setOrigin(0.5);
-
-          const w = Math.max(chipH + 4, Math.ceil(cap.width) + 12);
-          chips.fillStyle(0x2f_23_15, 1);
-          chips.fillRoundedRect(x, -chipH / 2, w, chipH, 5);
-          chips.lineStyle(1.5, 0x8a_73_50, 1);
-          chips.strokeRoundedRect(x, -chipH / 2, w, chipH, 5);
-          cap.setPosition(x + w / 2, 0);
-          objs.push(cap);
-          x += w + 3;
-        }
-
-        const action = this.add
-          .text(x + 3, 0, entry.action, { color: "#d8cbb2", fontFamily: FONT, fontSize })
-          .setOrigin(0, 0.5);
-
-        objs.push(action);
-        addItem({ objs, width: x + 3 + Math.ceil(action.width) });
-      }
-    }
-
-    flushRow();
-
-    let maxRowW = 0;
-    let y = 0;
-
-    for (const line of rows) {
-      const width = line.reduce((sum, item) => sum + item.width, 0) + gapX * (line.length - 1);
-      maxRowW = Math.max(maxRowW, width);
-      let x = -width / 2;
-
-      for (const item of line) {
-        for (const obj of item.objs) {
-          obj.setPosition(obj.x + x, obj.y + y);
-          container.add(obj);
-        }
-
-        x += item.width + gapX;
-      }
-
-      y += lineH;
-    }
-
-    const contentH = (rows.length - 1) * lineH + chipH;
-
-    if (compact) {
-      container.setScale(Math.min(1, (W - 24) / maxRowW)).setPosition(W / 2, btnY + 42);
-      this.detailLimitY = btnY - 76;
-
-      return;
-    }
-
-    const padX = 20;
-    const padY = 12;
-    const panelW = maxRowW + padX * 2;
-    const panelH = contentH + padY * 2;
-    const panelTop = -chipH / 2 - padY;
-    const panel = this.add.graphics();
-    panel.fillStyle(0x15_0e_07, 0.82);
-    panel.fillRoundedRect(-panelW / 2, panelTop, panelW, panelH, 10);
-    panel.lineStyle(2, 0x8a_73_50, 0.9);
-    panel.strokeRoundedRect(-panelW / 2, panelTop, panelW, panelH, 10);
-    container.addAt(panel, 0);
-
-    const cornerDirs: readonly (readonly [number, number])[] = [
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1],
-    ];
-
-    for (const [dx, dy] of cornerDirs) {
-      const corner = this.add
-        .rectangle(dx * (panelW / 2 - 9), panelTop + (dy > 0 ? panelH - 9 : 9), 6, 6, 0xd5_ae_5f)
-        .setRotation(Math.PI / 4);
-
-      container.add(corner);
-    }
-
-    container.setPosition(W / 2, btnY - 80 - (panelTop + panelH));
-    this.detailLimitY = container.y + panelTop - 6;
-  }
-
-  private readonly queueRelayout = () => {
-    this.relayout?.remove();
-    this.relayout = this.time.delayedCall(150, () => this.scene.restart());
-  };
-
-  private preview(id: string) {
-    const h = HEROES.find((x) => x.id === id);
-
-    if (!h) {
-      return;
-    }
-
-    this.detailName.setText(`${h.name}, ${h.title}  —  ${h.role}`);
-
-    const abilities = (["Q", "W", "E", "R"] as const)
-      .map((k) => `[${SLOT_LABEL[k]}] ${h.abilities[k].name}`)
-      .join("    ");
-
-    const fits = () => this.detail.y + this.detail.height <= this.detailLimitY;
-    this.detail.setText(this.compactH ? abilities : `${h.blurb}\n\n${abilities}`);
-
-    if (!fits()) {
-      this.detail.setText(abilities);
-    }
-
-    if (!fits()) {
-      this.detail.setText("");
-    }
-  }
-
-  private select(id: string) {
-    if (this.starting) {
-      return;
-    }
-
-    this.selected = id;
-    this.focus = { kind: "champion" };
-    this.preview(id);
-    this.paintFocus();
+    this.frame?.();
   }
 }

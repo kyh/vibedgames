@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import { Math as PhaserMath } from "phaser";
 
 import type { ObjectiveNotice, StatusNotice } from "../scenes/game-scene.ts";
-import { FONT } from "./font.ts";
+
 import { reducedMotion } from "./presentation-settings.ts";
 
 const NOTICE_PRIORITY = { ending: 3, major: 2, objective: 1 } satisfies Record<
@@ -40,7 +40,7 @@ export class AnnouncementBanner {
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.ribbon = scene.add
-      .nineslice(0, 0, "ui-ribbon-blue", 0, 560, 76, 58, 58, 22, 22)
+      .nineslice(0, 0, "hud-plate", 0, 560, 76, 20, 20, 22, 22)
       .setOrigin(0.5)
       .setDepth(45_990)
       .setAlpha(0);
@@ -48,7 +48,8 @@ export class AnnouncementBanner {
       .text(0, 0, "", {
         align: "center",
         color: "#ffe6a3",
-        fontFamily: FONT,
+        fontFamily: "Georgia, serif",
+        fontStyle: "bold",
         fontSize: "26px",
         stroke: "#1e2a3a",
         strokeThickness: 5,

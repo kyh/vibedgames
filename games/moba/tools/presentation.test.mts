@@ -1,5 +1,9 @@
+import { anchorImpact } from "../src/render/fx-map.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Texture } from "three";
+import { setCell } from "../src/three/actors.ts";
+import { project, unproject } from "../src/three/projection.ts";
 
 import { enemyOf } from "../src/data/config.ts";
 import type { Team } from "../src/data/config.ts";
@@ -326,7 +330,15 @@ for (const team of ["radiant", "dire"] satisfies Team[]) {
       assert.match(structureAnnouncement(world, base, team).text, /GUARDIAN EXPOSED/u);
       assert.equal(unit(world, `${prefix}-base-2`).alive, true, "one base tower is sufficient");
 
-      const ancient = destroy(world, player, `${prefix}-ancient`);
+      const guardian = unit(world, `${prefix}-ancient`);
+      guardian.x += 168;
+      const ancient = destroy(world, player, guardian.id);
+      const death = world.fx.find((f) => f.t === "death" && f.unitId === guardian.id);
+      assert.ok(death?.t === "death");
+      const impact = anchorImpact(death, world);
+      assert.ok(impact.t === "death");
+      assert.deepEqual({ x: impact.x, y: impact.y }, BASES[guardian.team].ancient);
+      assert.equal(guardian.x, death.x);
       assert.equal(world.winner, team);
       assert.equal(objectiveGuidance(world, player), null, "terminal match has no stale route");
       assert.equal(structureAnnouncement(world, ancient, team).priority, "ending");
@@ -715,4 +727,51 @@ test("presentation settings parse strictly, survive denied storage, and unsubscr
   unwatch();
   setPresentationSettings({ effects: "full", motion: "reduced", view: "standard" });
   assert.equal(changes, 1, "a destroyed scene must not receive setting changes");
+});
+
+test("orthographic picking inverts a projected raised target across sizes and zooms", () => {
+  for (const [width, height, zoom] of [
+    [390, 844, 1.02],
+    [1440, 900, 1.25],
+    [800, 390, 0.55],
+  ] as const) {
+    const frame = { width, height, zoom, x: 1010, y: 1536 };
+
+    for (const elevation of [0, 2, 35, 48, 83]) {
+      const screen = project(frame, 1231, 1369, elevation);
+      const point = unproject(frame, screen.x, screen.y, elevation);
+      assert.ok(Math.abs(point.x - 1231) < 1e-6);
+      assert.ok(Math.abs(point.y - 1369) < 1e-6);
+    }
+  }
+});
+
+test("sprite facing mirrors a single cell without changing animation rows", () => {
+  const map = new Texture();
+  const frame = { cutX: 192, cutY: 384, cutWidth: 192, cutHeight: 192 };
+
+  for (const facing of [1, -1]) {
+    setCell(map, frame, 1152, 768, facing);
+    assert.equal(map.repeat.x, facing / 6);
+    assert.equal(map.offset.x, facing === 1 ? 1 / 6 : 2 / 6);
+    assert.equal(map.repeat.y, 0.25);
+    assert.equal(map.offset.y, 0.25);
+  }
+});
+
+test("Cinder Trail sends the target animation to peers at the actual burn zone", () => {
+  const { world, unit: caster } = fixture("emberhex");
+  const point = { x: caster.x + 120, y: caster.y };
+  assert.equal(castAbility(world, caster, { key: "W", point }), true);
+  const zone = world.groundEffects.find((g) => g.effect === "emberhex:W");
+  assert.ok(zone);
+
+  const hits = parseFxBatch(world.fx).filter(
+    (fx) => fx.t === "ability" && fx.effect === "emberhex:W",
+  );
+
+  assert.equal(hits.length, 1);
+  const [event] = hits;
+  assert.ok(event?.t === "ability");
+  assert.deepEqual([event.x2, event.y2, event.radius], [zone.x, zone.y, zone.radius]);
 });

@@ -10,9 +10,10 @@ import { KEYFRAME_MS, SIM_DT, TEAMS } from "../data/config.ts";
 import type { Team } from "../data/config.ts";
 import { HEROES, HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
-import { ELEV_LIFT, TOWERS, WORLD, elevationFrac } from "../data/map.ts";
+import { TOWERS, WORLD } from "../data/map.ts";
 import { castAbility } from "../sim/abilities.ts";
-import { BODY_LIFT, dealDamage, isEnemy } from "../sim/combat.ts";
+import { DEPTH } from "../three/projection.ts";
+import { dealDamage, isEnemy } from "../sim/combat.ts";
 import { dist2 } from "../sim/math.ts";
 import type { Vec2 } from "../sim/math.ts";
 import { createWorld, dashHero, issueOrder, spawnHero, step } from "../sim/world.ts";
@@ -73,7 +74,6 @@ const AIM_RESEND_MS = 45;
 const AIM_RESEND_RAD = 0.035;
 
 const AUTO_AIM_PAD = 220;
-const BODY_LIFT_PX = BODY_LIFT;
 
 /** Ids of the touch aim buttons the HUD lays out. */
 export const TOUCH_FIRE = "fire";
@@ -169,7 +169,6 @@ export class GameScene extends Scene {
   private playerId = "";
   private acc = 0;
   private hostClock: number | null = null;
-  private labelTimer = 0;
   private cam!: Phaser.Cameras.Scene2D.Camera;
   private followGo = false;
   private heroChoice = "ironvow";
@@ -261,7 +260,6 @@ export class GameScene extends Scene {
     this.playerId = "";
     this.acc = 0;
     this.hostClock = null;
-    this.labelTimer = 0;
     this.followGo = false;
     this.ended = false;
     this.hitStopUntil = 0;
@@ -309,13 +307,11 @@ export class GameScene extends Scene {
     this.resetMatchState();
 
     this.view = new WorldView(this);
-    this.view.poseOf = this.poseOf;
+    this.view.poseOf = (id) => this.poseOf(id) ?? undefined;
     this.view.buildTerrain();
-    this.view.buildStructures();
 
     this.cam = this.cameras.main;
     this.cam.roundPixels = true;
-    this.cam.setBackgroundColor("#0a0e16");
     this.applyZoom();
 
     const stopPresentationSettings = watchPresentationSettings(() => {
@@ -927,7 +923,14 @@ export class GameScene extends Scene {
   }
   /** The currently-visible world rectangle, for the minimap viewport box. */
   get cameraView() {
-    return this.cam.worldView;
+    const v = this.cam.worldView;
+
+    return {
+      x: v.x,
+      y: v.y + (v.height * (1 - 1 / DEPTH)) / 2,
+      width: v.width,
+      height: v.height / DEPTH,
+    };
   }
   /** Hand the HUD any feed entries collected since the last frame, then clear. */
   drainFeed() {
@@ -942,7 +945,12 @@ export class GameScene extends Scene {
   }
 
   private readonly applyZoom = () => {
-    const standard = PhaserMath.Clamp(this.scale.height / 900, 0.55, 1.3);
+    const standard = PhaserMath.Clamp(
+      Math.max(this.scale.width / 1450, this.scale.height / 830),
+      0.55,
+      1.65,
+    );
+
     this.cam.setZoom(
       presentationSettings().view === "close" ? Math.max(0.82, standard * 1.15) : standard,
     );
@@ -1278,9 +1286,9 @@ export class GameScene extends Scene {
     }
 
     const p = this.input.activePointer;
-    const at = this.cam.getWorldPoint(p.x, p.y);
+    const at = this.view.cursor(p.x, p.y, 35);
     const dx = at.x - me.x;
-    const dy = at.y - (me.y - BODY_LIFT_PX);
+    const dy = at.y - me.y;
     const d = Math.hypot(dx, dy);
 
     return d < 8 ? this.aimDir : { x: dx / d, y: dy / d };
@@ -1511,7 +1519,7 @@ export class GameScene extends Scene {
       return;
     }
 
-    const cursor = this.cam.getWorldPoint(this.input.activePointer.x, this.input.activePointer.y);
+    const cursor = this.view.cursor(this.input.activePointer.x, this.input.activePointer.y);
 
     if (def.targeting === "unit") {
       const target = this.unitCastTarget(me, def, cursor, fromHud);
@@ -1654,12 +1662,7 @@ export class GameScene extends Scene {
       return null;
     }
 
-    const cursor = this.cam.getWorldPoint(this.input.activePointer.x, this.input.activePointer.y);
-    const dx = cursor.x - me.x;
-    const dy = cursor.y - me.y;
-    const d = Math.hypot(dx, dy);
-
-    return d < 12 ? this.aimDir : { x: dx / d, y: dy / d };
+    return this.cursorDir();
   }
 
   private guideFor(g: GameScene["aimGuide"]) {
@@ -1792,7 +1795,7 @@ export class GameScene extends Scene {
       }
 
       const r = (u.radius + 28) * (u.radius + 28);
-      const ly = u.y - elevationFrac(u.x, u.y) * ELEV_LIFT;
+      const ly = u.y - (u.structure ? 66 : 32);
       const d = dist2({ x, y }, { x: u.x, y: ly });
 
       if (d <= r && d < bestD) {
@@ -1842,7 +1845,7 @@ export class GameScene extends Scene {
     }
 
     const p = this.input.activePointer;
-    const wp = this.cam.getWorldPoint(p.x, p.y);
+    const wp = this.view.cursor(p.x, p.y);
 
     return this.unitAt(wp.x, wp.y, (u) => isEnemy(me, u) && u.alive);
   }
@@ -1930,20 +1933,13 @@ export class GameScene extends Scene {
     this.updateTargetReticle();
     this.view.setAim(this.aimDirection());
     this.view.setAimGuide(this.guideFor(this.aimGuide));
+    this.updateCamera(dt);
     this.view.sync(this.world, dt);
     updateSoundscape(
       this.result
         ? { kind: "ended", time: this.world.now / 1000 }
         : readSoundscape(this.world, this.playerId),
     );
-    this.labelTimer += dt;
-
-    if (this.labelTimer > 0.25) {
-      this.labelTimer = 0;
-      this.view.refreshLabels(this.world);
-    }
-
-    this.updateCamera(dt);
 
     if (this.world.phase === "ended" && !this.ended) {
       this.ended = true;
@@ -2208,7 +2204,7 @@ export class GameScene extends Scene {
 
     const { cam } = this;
     const hw = cam.width / (2 * cam.zoom);
-    const hh = cam.height / (2 * cam.zoom);
+    const hh = cam.height / (2 * cam.zoom * DEPTH);
     const cx = PhaserMath.Clamp(target.x, hw, WORLD.width - hw);
     const cy = PhaserMath.Clamp(target.y, hh, WORLD.height - hh);
     const sx = cx - cam.width / 2;
@@ -2354,7 +2350,7 @@ export class GameScene extends Scene {
             kills: h.kills,
           }
         : undefined,
-      ...(me ? this.sense(this.world, me, this.cam.worldView) : undefined),
+      ...(me ? this.sense(this.world, me, this.cameraView) : undefined),
     };
   }
 

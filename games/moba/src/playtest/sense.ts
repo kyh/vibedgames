@@ -1,3 +1,4 @@
+import { LIFT, DEPTH } from "../three/projection.ts";
 import { enemyOf } from "../data/config.ts";
 import { HERO_BY_ID } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
@@ -66,7 +67,7 @@ const unitStep = (from: Vec2, to: Vec2) => {
 };
 
 const onScreen = (u: Unit, view: ViewRect) => {
-  const y = u.y - elevationFrac(u.x, u.y) * ELEV_LIFT;
+  const y = u.y - ((elevationFrac(u.x, u.y) * ELEV_LIFT + 35) * LIFT) / DEPTH;
   const sx = (u.x - view.x) / view.width;
   const sy = (y - view.y) / view.height;
 
