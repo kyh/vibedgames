@@ -15,7 +15,9 @@ Build performant 3D browser apps and games with Three.js using modern ES module 
 4. **Performance through simplicity**: fewer objects, fewer draw calls, reusable geometries/materials.
 5. **Match the camera and controls to the interaction.** Use a fixed step for physics and a follow camera when tracking a moving player. A tabletop scene can use a fixed camera with picking.
 
-**For a small interactive world**, frame the subject from the player's view
+## Staging a small interactive world
+
+Frame the subject from the player's view
 before detailing it. Check projected silhouettes on phone and desktop.
 Stagger actors in depth and adjust elevation so roofs, counters and props
 leave faces and hands visible. Frame the sides and base as carefully
@@ -25,6 +27,24 @@ a recognizable silhouette and an action visible from the camera. Reserve
 the strongest local light for the active area and show spill on adjacent
 materials. Compare the opening and completed world with labels hidden.
 A change in activity or pose should remain legible after particles disperse.
+
+- Compose the camera for each aspect ratio. Check the projected bounds
+  of the entire action, including moving parts at full extension. On a
+  phone, adjust the angle or stagger the layout to keep faces and props
+  readable. On a wide screen, inspect the top and bottom edges for cropping.
+- Ground feet, wheels and props with local contact shadows. Use bevels,
+  trim, joints and a few material changes where the player looks. Keep
+  distant scenery quieter than the next target. Reuse geometry and batch
+  static details so the action can respond on the next frame.
+- For HTML over transparent WebGL, put a solid fallback color and the sky
+  on a full-size stage (`position: fixed; inset: 0`). Keep the canvas and
+  HUD in that same coordinate system. Use UTF-8 and a device-width viewport.
+  Give the longest result and replay text a bounded, high-contrast box
+  with room to wrap inside the safe area. Check `game-ui` before capture.
+- Make progress visible on the affected object. Animate a joint, a carried
+  object or a local mechanism through contact and recovery. Check that
+  each completed action remains readable when you cover the HUD. On
+  replay restore the original actors, lighting and camera together.
 
 ---
 

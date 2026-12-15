@@ -105,7 +105,14 @@ how they fit together and how to make the result _fun_.
      - ground/tiles or a parallax/arena backdrop.
        Replace temporary art before shipping.
 
-   **3D (`--engine threejs`)** — meshes and props, not sprite sheets:
+   **3D (`--engine threejs`).** Start with the staging checks in `threejs`.
+   For a code-drawn world, build a recognizable silhouette, then add local
+   material detail and contact shadows. Compose the camera and overlays
+   together. Reserve the largest clear area for the action and keep the
+   changing parts visible at phone size. Give every interaction a distinct
+   physical response that persists when the prompt changes.
+
+   For imported assets, choose the workflow by what needs to move.
    - hero characters and organic shapes, rigged and animated or not →
      `model-catalog`'s `references/3d.md` (one path: mesh, then rig + clips).
    - hero props that must **hinge, open, detach, or break** (chests, doors,
