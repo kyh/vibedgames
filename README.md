@@ -111,7 +111,7 @@ packages/
   gamepad/       npm: @vibedgames/gamepad
   playtest/      npm: @vibedgames/playtest (the contract a playtest drives a game through)
   embed/         postMessage bridge between an embedded game and its wrapper
-  evals/         Agent evals: real Claude Code and Codex against a mock /mcp and vg
+  evals/         Agent tool-use evals and blind visual benchmarks
   smoke/         Helpers the example games' browser smokes share
   ui/            Shared UI components (Base UI + Tailwind)
 skills/          The game-studio skills (served by /mcp, vg init --skills and the OpenAI plugin)
@@ -133,6 +133,7 @@ pnpm dev:web | dev:party | dev:<game>  # one service or one example game
 pnpm build                             # build everything
 pnpm verify                            # typecheck + lint + format + knip + test (before every commit)
 pnpm db:push                           # push schema to local D1
+pnpm eval:visual                       # see packages/evals/visual/README.md for inputs
 pnpm dogfood                           # link the local vg CLI + sync skills
 ```
 

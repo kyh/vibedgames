@@ -23,6 +23,10 @@ how they fit together and how to make the result _fun_.
    self-contained web game with a root `index.html` and relative asset paths.
    Test the loop early with temporary shapes if needed. Replace the starter
    rectangle or cube and demo controls as you finish the first interaction.
+   For standalone HTML, put `<meta charset="utf-8">` first in the head,
+   declare a device-width viewport and size the game root explicitly.
+   Check the longest prompt and its symbols against the actual rendered
+   backdrop on both devices. See `game-ui` for overlay checks.
 
    **Set the quality target by default.** For finished games, lock 4–8
    gameplay screenshots from leading shipped games in the target genre and
@@ -32,6 +36,24 @@ how they fit together and how to make the result _fun_.
 
 2. **Choose the art workflow per layer.** Respect the requested style and
    supplied assets. Use the visual bar for build order.
+
+   **Plan three views before detailing the scene.** Sketch the opening,
+   first action and completed world side by side for both aspect ratios.
+   Identify the landmark that frames the action, what occupies the extra
+   space on each device, and which physical change shows progress with
+   every label covered. Reserve clear space around the subject and touch
+   targets. Check these views again after drawing the HUD.
+   - **Wide screens.** Give the newly visible sides a purpose. Reveal a
+     second depth plane, local activity or a view through the setting.
+     Vary repeated structures by use, wear, light and silhouette. Keep
+     the highest contrast at the next interaction.
+   - **Tall screens.** Recompose in depth. Bring a near surface into
+     view, tier related objects or adjust the camera pitch. Keep faces,
+     contact points and prompts readable at phone size.
+   - **Payoff.** Make the last success visibly different from another
+     incremental step. Change the subject's pose or the arrangement of
+     the scene and let that change persist after effects fade. Test text
+     contrast against the brightest frame behind it.
 
    **2D (Phaser)**
 
@@ -134,6 +156,10 @@ how they fit together and how to make the result _fun_.
    show that it was met and what further progress earns. For timed rounds,
    test expiry during an action. Test restart if available. For procedural scenes, test multiple
    seeds and check for page errors before judging the artwork.
+   Verify the settled state after each input, including on a slow device.
+   If a transition takes longer than intended, check for per-frame texture
+   redraws and compare simulation time with elapsed time. Confirm that the
+   next input reaches the intended state before declaring replay working.
    Tune the pace until the first interaction feels responsive.
    For finished games, use `game-review` for one review cycle including the
    visual critic. Fix blockers and major findings, then verify the new build.

@@ -28,6 +28,11 @@ target silhouette so neither hides the other near a viewport edge.
   follow the reach of an arm or the path of a handoff. Recompose the
   surrounding setting for spare height or width. Keep the props, material
   details and cast shadows that give the location its identity.
+- Cover the hero and HUD. Can you tell how people use this place?
+  Break repeated modules with functional details, for example a repaired
+  joint, an open shutter casting a shadow, or a hanging tool. Concentrate
+  them in a few groups and preserve calm space along the movement path.
+  Check that held items clear the face and stay attached through release.
 - Inspect at real CSS size and device pixel ratio. A large world texture
   enlarged to fill a tall screen can blur the hero. Cache scenery separately,
   then render the hero and text at their final display resolution.

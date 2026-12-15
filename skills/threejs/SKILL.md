@@ -13,7 +13,18 @@ Build performant 3D browser apps and games with Three.js using modern ES module 
 2. **Primitives as building blocks**: built-in geometries (Box, Sphere, Torus) cover most simple cases.
 3. **Animation as transformation**: change position/rotation/scale over time in `renderer.setAnimationLoop`.
 4. **Performance through simplicity**: fewer objects, fewer draw calls, reusable geometries/materials.
-5. **A scene is not a game**: gameplay needs a fixed-timestep loop, a controller driven by input, collision, and a follow camera — see the Reference Files below before building one.
+5. **Match the camera and controls to the interaction.** Use a fixed step for physics and a follow camera when tracking a moving player. A tabletop scene can use a fixed camera with picking.
+
+**For a small interactive world**, frame the subject from the player's view
+before detailing it. Check projected silhouettes on phone and desktop.
+Stagger actors in depth and adjust elevation so roofs, counters and props
+leave faces and hands visible. Frame the sides and base as carefully
+as the top. Inspect paths, decals and seams from both cameras for
+intersecting geometry or flickering coplanar surfaces. Give each station
+a recognizable silhouette and an action visible from the camera. Reserve
+the strongest local light for the active area and show spill on adjacent
+materials. Compare the opening and completed world with labels hidden.
+A change in activity or pose should remain legible after particles disperse.
 
 ---
 

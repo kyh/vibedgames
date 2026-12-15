@@ -8,3 +8,5 @@ How `pnpm eval` works. When to run it is in the root `AGENTS.md` (Agent evals), 
 - **Host isolation.** Claude runs with `--setting-sources project --strict-mcp-config`, so the maintainer's own plugins and MCP servers stay out; Codex gets a temp `CODEX_HOME` holding only a symlink to `auth.json`, and its MCP calls are pre-approved (`default_tools_approval_mode`), as a person would click Approve. Both get an empty `ZDOTDIR` (Codex runs commands in `zsh -lc`, whose rc files would put the real `vg` back ahead of the shim) and `VG_API_URL` set to the mock, so no run reaches prod. Each run's transcript, stderr and project stay under the temp dir a failure prints.
 
 `long` cases (`--all`) build and publish a whole game. Results land in `packages/evals/results/` (gitignored).
+
+For fresh game art comparisons, use the separate [blind visual benchmark](visual/README.md). It captures local builds with Chromium and requires independent visual verdicts.

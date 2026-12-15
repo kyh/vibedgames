@@ -184,8 +184,7 @@ Either way:
   dither belong to the layer's own pixels and scroll with it. Nothing
   computed per frame from the screen sits over a parallax layer: a glow disc
   behind a lamp or a light beam in screen space slides against the hills when
-  the camera pans and the depth collapses. Measured: 9–87 % of background px
-  re-formed per pan when light was screen-space.
+  the camera pans and the depth collapses.
 - **Low fill, strong key.** Contrast comes from the ratio, not from dark
   paint: sun to shadow about 1.7–2 : 1 on mid-tone art; tops to undersides 3 :
   1 or more.
@@ -196,12 +195,18 @@ Either way:
 
 ## 7. Depth and emissive accents
 
-- **Every background plane has parallax under 1**, distinct from the others.
+- On a fixed board, separate planes through overlap, scale and value.
+  Use openings to reveal a distant silhouette and let a near object
+  interrupt a repeated wall pattern. Check the expanded sides at the
+  widest aspect ratio. Leave a visible gap between controls, character
+  outlines and background rims after snapping to the grid.
+
+- **In scrolling scenes**, give each background plane a distinct parallax factor below 1.
   Each plane farther is fewer tones, closer to the haze colour, smaller
   detail: 2–4 tones at least 0.15 luma apart (closer ones merge once reduced).
 - **Haze per plane**, toward the haze colour, for three background planes:
   about 24 / 48 / 70 % by default, 26 / 59 / 79 % for a hazy or misty scene
-  (pixelcore's defaults and its measured hazy daylight scene). Far built masses keep marked darks (openings, shade under
+  as a starting point. Far built masses keep marked darks (openings, shade under
   overhangs) or they turn into pale cardboard boxes.
 - **Accents are few, small, bright and real.** 1–5 per screen, each a handful
   of emissive px from its own ramp, each with a real light that lands on
