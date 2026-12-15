@@ -4,6 +4,8 @@ import { advanceTraversal, planTraversal } from "./traversal.ts";
 import { district } from "./district.ts";
 import * as THREE from "three";
 
+const WORLD_NEAR = 0.16;
+
 const {
   RGBAFormat: $0,
   Object3D: A0,
@@ -1563,7 +1565,7 @@ ${ge}`,
     ),
     S = a("depthhalf", q9, {
       tDepth: { value: null },
-      uNear: { value: 0.08 },
+      uNear: { value: WORLD_NEAR },
       uFar: { value: 900 },
     }),
     R = a(
@@ -1632,7 +1634,7 @@ ${ge}`,
       tAO: { value: y.aoA.texture },
       tVol: { value: y.volA.texture },
       uHalfRes: { value: new We() },
-      uNear: { value: 0.08 },
+      uNear: { value: WORLD_NEAR },
       uFar: { value: 900 },
       uAoOn: { value: 1 },
       uVolOn: { value: 1 },
@@ -2066,7 +2068,7 @@ async function ov(n) {
       console.error(`[render] shader error in ${j}: ${xe.trim().slice(0, 700)}`));
   };
   let r = new mr(),
-    a = new zn(zi.fov, 16 / 9, 0.08, 900);
+    a = new zn(zi.fov, 16 / 9, WORLD_NEAR, 900);
   (a.layers.set(Ia), (a.rotation.order = "YXZ"), r.add(a));
   let l = new zn(zi.viewFov, 16 / 9, 0.01, 10);
   l.layers.set(Ro);
@@ -18997,7 +18999,7 @@ function Vv(
     uPx: { value: 1e-3 },
     uDepth: { value: null },
     uRes: { value: new We(1, 1) },
-    uNearFar: { value: new We(0.08, 900) },
+    uNearFar: { value: new We(WORLD_NEAR, 900) },
     uSoft: { value: 0 },
   };
   t &&
@@ -38200,7 +38202,7 @@ async function I5(n) {
         Te.shell(H, N))),
       n.render &&
         n.render.lightPool &&
-        n.render.lightPool.flash(A, 16756832, Y.flashLight, 9, 0.05),
+        n.render.lightPool.flash(A, 16756832, Y.flashLight * 0.25, 9, 0.075),
       n.events.emit("weapon:fire", {
         origin: Z,
         dir: C,
@@ -42179,6 +42181,7 @@ function hT(n, e) {
       <div class="m-actions">
         <button class="btn primary" data-act="deploy">Deploy</button>
         <button class="btn" data-act="settings">Settings</button>
+        <button class="btn" data-act="media">Media</button>
         <button class="btn m-only-narrow" data-act="controls">Controls</button>
       </div>
       <div class="m-pick">
@@ -42230,12 +42233,24 @@ function hT(n, e) {
 
   <div class="panel" role="dialog" aria-modal="true" aria-label="Settings and controls" tabindex="-1" hidden>
     <header class="panel-h">
+      <span class="media-title">Kestrel City</span>
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" data-tab="settings" aria-selected="true">Settings</button>
         <button class="tab" role="tab" data-tab="controls" aria-selected="false">Controls</button>
       </div>
       <button class="btn small" data-act="close-panel">Close</button>
     </header>
+    <div class="panel-b" data-pane="media" hidden>
+      <h3>Gameplay trailer</h3>
+      <video controls playsinline preload="none" src="./media/trailer.mp4" aria-label="Strikeforce gameplay trailer"></video>
+      <h3>Screenshots</h3>
+      <img loading="lazy" src="./media/01-hotel.jpg" alt="Hotel approach at dusk" width="1600" height="900">
+      <img loading="lazy" src="./media/02-vault.jpg" alt="Vault over a street barrier" width="1600" height="900">
+      <img loading="lazy" src="./media/03-rooftop.jpg" alt="Rooftop overlooking the Metro crossing" width="1600" height="900">
+      <img loading="lazy" src="./media/04-cinema.jpg" alt="Firefight outside the cinema" width="1600" height="900">
+      <img loading="lazy" src="./media/05-central.jpg" alt="Close combat at Central" width="1600" height="900">
+      <img loading="lazy" src="./media/06-crossfire.jpg" alt="Crossfire outside the hotel" width="1600" height="900">
+    </div>
     <div class="panel-b" data-pane="settings">
       <div class="row" data-pve><label id="l-d">Difficulty (solo)</label>
         <div class="seg" role="group" aria-labelledby="l-d">${ab.map((W) => `<button data-d="${W[0]}" aria-pressed="false">${W[1]}</button>`).join("")}</div></div>
@@ -42384,12 +42399,16 @@ function hT(n, e) {
   function S() {
     return a.hidden
       ? false
-      : ((a.hidden = true),
+      : (a.querySelector("video").pause(),
+        (a.hidden = true),
         s.classList.remove("panel-open"),
         d && d.focus && s.contains(d) ? d.focus() : z(),
         true);
   }
   function R(W) {
+    a.classList.toggle("media-open", W === "media");
+    a.setAttribute("aria-label", W === "media" ? "Kestrel City media" : "Settings and controls");
+    if (W === "media") a.querySelector("video").poster = "./media/05-central.jpg";
     for (let J of r(".tab")) J.setAttribute("aria-selected", String(J.dataset.tab === W));
     for (let J of r(".panel-b")) J.hidden = J.dataset.pane !== W;
   }
@@ -42424,8 +42443,8 @@ function hT(n, e) {
       return;
     }
     let G = J.dataset.act;
-    G === "settings"
-      ? w("settings")
+    G === "settings" || G === "media"
+      ? w(G)
       : G === "controls"
         ? w("controls")
         : G === "close-panel"
@@ -42445,7 +42464,9 @@ function hT(n, e) {
         (W.code === "Escape" && !a.hidden && (S(), W.stopPropagation(), W.preventDefault()),
         W.code === "Tab" && !a.hidden)
       ) {
-        let J = [...a.querySelectorAll("button, input")].filter((oe) => oe.offsetParent !== null);
+        let J = [...a.querySelectorAll("button, input, video")].filter(
+          (oe) => oe.offsetParent !== null,
+        );
         if (!J.length) return;
         let G = J[0],
           te = J[J.length - 1];

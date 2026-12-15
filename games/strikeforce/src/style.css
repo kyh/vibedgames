@@ -1964,3 +1964,34 @@ kbd {
   background: rgba(14, 14, 16, 0.72);
   border: 1px solid rgba(239, 230, 210, 0.35);
 }
+
+.panel.media-open {
+  width: min(840px, 100vw);
+}
+.media-title,
+.media-open .tabs {
+  display: none;
+}
+.media-open .media-title {
+  display: block;
+  padding: 12px 0;
+  font: 600 16px/1 var(--f-label);
+  letter-spacing: 0.2em;
+  color: var(--signal);
+  text-transform: uppercase;
+}
+[data-pane="media"] :is(video, img) {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 12px;
+}
+[data-pane="media"] video {
+  max-height: 65dvh;
+  background: black;
+}
+
+body:has(.menu.panel-open) .sk-sound {
+  display: none;
+}

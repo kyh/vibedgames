@@ -53,6 +53,9 @@ const pane = (color: number, emissive: number) =>
     metalness: 0.35,
   });
 
+const hasBalcony = (floor: number, end: boolean, id: number) =>
+  floor > 0 && !end && (id + floor) % 3 === 1;
+
 const blinds = (
   draw: (u: number, y: number, span: number) => void,
   u: number,
@@ -99,8 +102,17 @@ export const district = (level: Level) => {
   const colors = ["paint_red", "paint_teal", "paint_blue", "paint_green"];
   const walls = ["brick", "concrete", "concrete_painted", "concrete_dirty"];
 
-  const solid = (mat: Finish, x: number, z: number, w: number, d: number, height: number) => {
-    box(mat, w, height, d, x, height / 2, z);
+  const solid = (
+    mat: Finish,
+    x: number,
+    z: number,
+    w: number,
+    d: number,
+    height: number,
+    cap = 0,
+  ) => {
+    const body = height - cap;
+    box(mat, w, body, d, x, body / 2, z);
     col(x - w / 2, 0, z - d / 2, x + w / 2, height, z + d / 2);
   };
 
@@ -109,7 +121,7 @@ export const district = (level: Level) => {
   const building = (x: number, z: number, w: number, d: number, floors: number, id: number) => {
     const height = floors * 3.2;
     const accent = colors[id % 4] ?? "paint_red";
-    solid(walls[id % 4] ?? "brick", x, z, w, d, height);
+    solid(walls[id % 4] ?? "brick", x, z, w, d, height, 0.16);
     box("steel_dark", w + 0.15, 0.16, d + 0.15, x, height - 0.08, z);
 
     for (const side of [-1, 1]) {
@@ -136,6 +148,7 @@ export const district = (level: Level) => {
 
         for (let floor = 0; floor < floors; floor += 1) {
           const y = floor * 3.2 + 1.42;
+          const balcony = hasBalcony(floor, end, id);
 
           for (let i = 0; i < bays; i += 1) {
             const u = width * ((i + 0.5) / bays - 0.5);
@@ -144,13 +157,16 @@ export const district = (level: Level) => {
             detail("steel_dark", u, y, span + 0.14, 1.94, 0.045);
             detail(lit ? warm : glass, u, y, span, 1.8, 0.025, 0.046);
             detail("steel_dark", u, y, 0.065, 1.82, 0.04, 0.073);
-            detail("concrete", u, y - 0.98, span + 0.24, 0.1, 0.18);
+
+            if (!balcony) {
+              detail("concrete", u, y - 0.98, span + 0.24, 0.1, 0.18);
+            }
 
             if (lit) {
-              detail("steel_dark", u, y + 0.36, span, 0.07, 0.04, 0.073);
+              detail("steel_dark", u, y + 0.36, span, 0.07, 0.04, 0.09);
               blinds(
                 (cx, cy, widthOfSlat) => {
-                  detail("steel_worn", cx, cy, widthOfSlat, 0.045, 0.035, 0.084);
+                  detail("steel_worn", cx, cy, widthOfSlat - 0.04, 0.045, 0.035, 0.14);
                 },
                 u,
                 y,
@@ -159,7 +175,7 @@ export const district = (level: Level) => {
             }
           }
 
-          if (floor > 0 && !end && (id + floor) % 3 === 1) {
+          if (balcony) {
             detail("concrete_dirty", 0, y - 1, width - 0.32, 0.14, 0.55);
             detail("steel_dark", 0, y - 0.21, width - 0.32, 0.06, 0.06, 0.48);
 
@@ -170,8 +186,8 @@ export const district = (level: Level) => {
         }
 
         if (!end) {
-          detail(accent, 0, 2.75, width, 0.73, 0.2);
-          detail("steel_dark", 0, 2.34, width, 0.11, 0.34);
+          detail(accent, 0, 2.755, width, 0.72, 0.2);
+          detail("steel_dark", 0, 2.34, width + 0.05, 0.11, 0.34);
           detail(strip, 0, 2.273, width - 0.35, 0.048, 0.105, 0.19);
           detail("steel_galv", width * 0.5 - 0.14, 1.12, 0.1, 2.24, 0.17);
           detail("steel_dark", width * 0.5 - 0.14, 0.31, 0.15, 0.46, 0.2);
@@ -181,11 +197,11 @@ export const district = (level: Level) => {
             Math.min(0.43, w * 0.09),
             x,
             2.76,
-            z + side * (edge + 0.211),
+            z + side * (edge + 0.225),
             side > 0 ? "z+" : "z-",
             { color: "white", font: "sans", distress: 0.09 },
           );
-          detail("steel_dark", -w * 0.31, 1.16, 1.2, 2.32, 0.125);
+          detail("steel_dark", -w * 0.31, 1.15, 1.2, 2.3, 0.125);
           detail(glass, -w * 0.31, 1.38, 0.95, 1.55, 0.04, 0.13);
           detail("steel_galv", -w * 0.31 + 0.31, 1, 0.04, 0.35, 0.06, 0.175);
         }
@@ -219,8 +235,8 @@ export const district = (level: Level) => {
       for (const sign of [-1, 1]) {
         const cx = x + sign * 5;
         const cz = z - side * 3.45;
-        solid("concrete_dirty", cx, cz, 3.6, 1.86, 1.52);
-        box("paint_yellow", 3.63, 0.11, 1.89, cx, 1.45, cz);
+        solid("concrete_dirty", cx, cz, 3.6, 1.86, 1.52, 0.11);
+        box("paint_yellow", 3.63, 0.11, 1.89, cx, 1.465, cz);
 
         for (const offset of [-1.45, 1.45]) {
           box("steel_dark", 0.14, 1.4, 1.9, cx + offset, 0.7, cz);
@@ -264,7 +280,7 @@ export const district = (level: Level) => {
         label(
           side > 0 ? "QUAY RD" : "OLD TOWN",
           0.235,
-          post + facing * 0.045,
+          post + facing * 0.06,
           3.74,
           curb - side * 0.95,
           facing > 0 ? "x+" : "x-",
@@ -391,7 +407,9 @@ const streetDetails = (level: Level) => {
 };
 
 const paintRoad = (box: Level["box"]) => {
-  for (const x of [-87.5, -64.5, -41.5]) {
+  const crossings = [-87.5, -64.5, -41.5];
+
+  for (const x of crossings) {
     for (let j = 0; j < 10; j += 1) {
       box("paint_white", 3, 0.012, 0.42, x, 0.01, 0.6 + j * 0.86);
     }
@@ -402,6 +420,10 @@ const paintRoad = (box: Level["box"]) => {
   }
 
   for (let x = -106; x < -39; x += 5) {
+    if (crossings.some((center) => Math.abs(center - x) < 2.7)) {
+      continue;
+    }
+
     box("paint_yellow", 2.4, 0.012, 0.1, x, 0.01, 4.5);
   }
 };
