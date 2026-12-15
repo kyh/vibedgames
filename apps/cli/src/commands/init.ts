@@ -100,13 +100,10 @@ export const initCommand = defineCommand({
           ? `Couldn't find ${manager} to update the vg CLI. Update manually: ${globalInstallCommand(manager)}`
           : `Couldn't install the vg CLI globally (${manager} exit ${cli.code}). Install manually: ${globalInstallCommand(manager)}`,
       );
+      consola.info("Continue with your existing vg installation or run npx vibedgames.");
     }
 
     if (skills === null) {
-      if (cli.code !== 0) {
-        throw new Error("Could not install the vg CLI.");
-      }
-
       consola.info(
         "Use the Vibedgames plugin, MCP or vg skills <name>. For offline access, run vg init --skills.",
       );

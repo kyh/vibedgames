@@ -8,7 +8,7 @@ import type { TestContext } from "node:test";
 import { ROLES } from "./agents.ts";
 import { roleForPhase } from "./roles.ts";
 import { blackboard } from "./state.ts";
-import { verifyHandoff } from "./studio.ts";
+import { assignmentForTurn, verifyHandoff } from "./studio.ts";
 
 const setup = (t: TestContext) => {
   const root = mkdtempSync(path.join(tmpdir(), "studio-"));
@@ -90,4 +90,23 @@ test("an earlier playtest report cannot satisfy a new QA turn", (t) => {
   const bb = setup(t);
   writeFileSync(bb.playtest, "Old findings");
   assert.notEqual(verifyHandoff(bb, "qa", Date.now() + 1000), null);
+});
+
+test("only the same resumed assignment accepts a report from the interrupted turn", (t) => {
+  const bb = setup(t);
+  const previous = { ...assignmentForTurn("playtest", "qa", Date.now() - 1000), sessionId: "qa-1" };
+  writeFileSync(bb.playtest, "Findings before interruption");
+  const now = Date.now() + 1000;
+  const resumed = assignmentForTurn("playtest", "qa", now, previous);
+  assert.equal(resumed.sessionId, "qa-1");
+  assert.equal(verifyHandoff(bb, "qa", resumed.startedAt), null);
+
+  for (const next of [
+    assignmentForTurn("playtest", "qa", now),
+    assignmentForTurn("work", "qa", now, previous),
+    assignmentForTurn("playtest", "designer", now, previous),
+  ]) {
+    assert.equal(next.sessionId, undefined);
+    assert.notEqual(verifyHandoff(bb, "qa", next.startedAt), null);
+  }
 });
