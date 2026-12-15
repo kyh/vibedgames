@@ -9,6 +9,10 @@ import { isJsonObject, isJsonString } from "../lib/types.ts";
 import type { JsonValue } from "../lib/types.ts";
 
 const skillsArgs = {
+  file: {
+    description: "Read a reference, e.g. vg skills threejs --file references/gameplay-systems.md.",
+    type: "string",
+  },
   name: {
     description: "A skill's name; omit to list every skill and what it is for.",
     required: false,
@@ -69,6 +73,10 @@ export const skillsCommand = defineCommand({
     assertKnownFlags(rawArgs, skillsArgs);
 
     if (args.name === undefined || args.name === "") {
+      if (args.file !== undefined) {
+        throw new Error("--file requires a skill name.");
+      }
+
       const skills = await listSkills();
 
       if (writeStructured({ skills }, args)) {
@@ -83,6 +91,17 @@ export const skillsCommand = defineCommand({
     }
 
     const name = args.name.trim();
+
+    if (args.file !== undefined && args.file !== "SKILL.md") {
+      const { readSkillReference } = await import("../lib/skills-install.ts");
+      const content = await readSkillReference(name, args.file);
+
+      if (!writeStructured({ content, file: args.file, name }, args)) {
+        process.stdout.write(content);
+      }
+
+      return;
+    }
 
     const res = await fetchOrExit(
       discoveryUrl(`${encodeURIComponent(name)}/SKILL.md`),

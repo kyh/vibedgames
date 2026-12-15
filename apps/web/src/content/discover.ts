@@ -7,7 +7,7 @@ export const discoverDoc: Doc = {
   lead: [
     {
       kind: "p",
-      text: "Every game below was built by a coding agent and deployed with a single command. They run in the browser with nothing to install, and each lives at its own `{slug}.vibedgames.com` subdomain.",
+      text: "Every game below was built by a coding agent and published on Vibedgames. They run in the browser with nothing to install, and each lives at its own `{slug}.vibedgames.com` subdomain.",
     },
   ],
   path: "/discover",
@@ -27,7 +27,7 @@ export const discoverDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "Point your coding agent at [/build](/build) for the install prompt, or read [/docs](/docs) for the CLI and API surface. Deploys and hosting are free.",
+          text: "[Connect the plugin or MCP server](/install/mcp), then [try a game prompt](/build). Deploys and hosting are free.",
         },
       ],
       heading: "Ship your own",

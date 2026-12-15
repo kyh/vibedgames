@@ -21,15 +21,21 @@ import type { InstallReport } from "../lib/skills-install.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const description =
-  "Install or update the Vibedgames skills (this project, or --global) and the vg CLI.";
+  "Install or update vg. Use --skills for local copies of the game-building skills.";
 
 const initArgs = {
   agent: {
     alias: "a",
-    default: DEFAULT_AGENTS.join(","),
+    required: false,
     description:
       "Comma-separated target agents (default: Claude Code, Cursor and Codex). Skills live once in .agents/skills/, which Codex, Cursor and most agents read directly; Claude Code and agents with a skills dir of their own get a symlink per skill. Pass '*' for every supported agent.",
     type: "string",
+  },
+  skills: {
+    default: false,
+    description:
+      "Install local skills for offline use. --agent and --global also request a local install.",
+    type: "boolean",
   },
   global: {
     alias: "g",
@@ -52,7 +58,7 @@ export const reportSkills = (report: InstallReport) => {
 
   for (const agent of report.copiedFor) {
     consola.info(
-      `Symlinks aren't available here, so ${agent} got copies of the skills; vg init and vg update refresh them.`,
+      `Symlinks aren't available here, so ${agent} got copies of the skills; vg init --skills and vg update refresh them.`,
     );
   }
 };
@@ -63,18 +69,22 @@ export const initCommand = defineCommand({
   run: async ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, initArgs);
 
-    const agents = parseAgents(args.agent);
-
+    const local = args.skills || args.global || args.agent !== undefined;
+    const agents = args.agent === undefined ? DEFAULT_AGENTS : parseAgents(args.agent);
     const manager = detectPackageManager(import.meta.filename);
 
-    consola.start("Installing/updating Vibedgames skills and the vg CLI...");
+    consola.start(
+      local
+        ? "Installing/updating Vibedgames skills and the vg CLI..."
+        : "Installing/updating the vg CLI...",
+    );
 
     const [skills, cli] = await Promise.all([
-      settleSync(syncSkills(targetFor(args.global ? "global" : "project"), agents)),
+      local ? settleSync(syncSkills(targetFor(args.global ? "global" : "project"), agents)) : null,
       run(manager, globalInstallArgs(manager)),
     ]);
 
-    if (skills.ok) {
+    if (skills?.ok === true) {
       reportSkills(skills.value);
     }
 
@@ -90,6 +100,18 @@ export const initCommand = defineCommand({
           ? `Couldn't find ${manager} to update the vg CLI. Update manually: ${globalInstallCommand(manager)}`
           : `Couldn't install the vg CLI globally (${manager} exit ${cli.code}). Install manually: ${globalInstallCommand(manager)}`,
       );
+    }
+
+    if (skills === null) {
+      if (cli.code !== 0) {
+        throw new Error("Could not install the vg CLI.");
+      }
+
+      consola.info(
+        "Use the Vibedgames plugin, MCP or vg skills <name>. For offline access, run vg init --skills.",
+      );
+
+      return;
     }
 
     if (!skills.ok) {

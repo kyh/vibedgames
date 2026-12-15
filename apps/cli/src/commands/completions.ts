@@ -18,7 +18,6 @@ const SUBCOMMANDS = [
   "deploy",
   "games",
   "playtest",
-  "factory",
   "fork",
   "generate",
   "asset",

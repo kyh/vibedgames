@@ -25,6 +25,7 @@ import {
   installSkills,
   parseAgents,
   readManifest,
+  readSkillReference,
   SUPPORTED_AGENTS,
 } from "../skills-install.ts";
 import type { InstallTarget } from "../skills-install.ts";
@@ -217,6 +218,11 @@ test("fetchSkillsSource installs from the discovery index, archives and SKILL.md
     { digest: "sha256:0", name: "later", type: "future-type", url: "later" },
   ]);
 
+  assert.equal(
+    await readSkillReference("deploy", "scripts/run.mjs", new URL(indexUrl)),
+    "#!/usr/bin/env node\n",
+  );
+  await assert.rejects(readSkillReference("deploy", "../outside", new URL(indexUrl)), /No file/u);
   const fetched = await fetchSkillsSource({ VG_SKILLS_SOURCE: indexUrl });
 
   try {

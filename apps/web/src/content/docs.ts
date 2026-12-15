@@ -3,78 +3,73 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 export const docsDoc: Doc = {
   description:
-    "Developer documentation for Vibedgames: the vg CLI, the oRPC API, authentication, the multiplayer and gamepad packages, and the machine-readable endpoints an agent can fetch.",
+    "Use the Vibedgames plugin and MCP tools to design, test and publish browser games. Find authentication details, API endpoints and game packages.",
   lead: [
     {
       kind: "p",
-      text: "Vibedgames is driven from a terminal by a coding agent. This page is the index of everything that agent can call: the CLI commands, the HTTP API behind them, the npm packages a game imports, and the machine-readable files published on this domain.",
+      text: "[Connect the Vibedgames plugin or MCP server](/install/mcp) in ChatGPT, Codex, Claude or your coding agent. Start with the `game-playbook` skill and describe the first thing you want the player to do.",
     },
     {
       kind: "p",
-      text: "If you are an agent reading this for the first time, start with [/llms.txt](/llms.txt) — it says when Vibedgames is the right tool and which command to run first.",
+      text: "Reading skills and browsing examples are public. A tool that acts on your account asks you to sign in. Hosted playtests, processing and generation use credits. Hosting and deployment are free.",
     },
   ],
   path: "/docs",
   sections: [
     {
+      heading: "Connect your agent",
       blocks: [
         {
           kind: "p",
-          text: "One command installs the game-building skills into the project and puts the `vg` binary on PATH:",
+          text: "Open the [plugin or connector guide](/install) for your client. For a custom MCP connection, add this Streamable HTTP server.",
         },
-        { code: "npx vibedgames init", kind: "code", lang: "sh" },
+        { kind: "code", code: `${siteConfig.url}/mcp` },
         {
           kind: "p",
-          text: "The full install guide, including what to do when a global npm install is not permitted, is at [/install/cli](/install/cli); agents fetching [/install](/install) get it as markdown. To connect a chat app or another MCP client instead, see [/install/mcp](/install/mcp).",
+          text: "Try asking your agent to show three multiplayer games, then design a short co-op challenge with a shared goal.",
         },
       ],
-      heading: "Install",
     },
     {
+      heading: "MCP tools",
       blocks: [
         {
-          kind: "p",
-          text: "Every command takes `--json` for machine-readable output and `--field <path>` to print a single value out of it, and exits with deterministic codes. `vg <command> --help` is authoritative. Commands that process files (`vg asset`, `vg playtest run`, `vg check`) take `--where auto|local|cloud`: `auto` runs on this machine when the tools it needs are installed and in a Vibedgames container otherwise, so nothing beyond `vg` ever has to be installed.",
-        },
-        {
-          code: [
-            "vg new <slug>            # scaffold a Phaser 4 + Vite + TypeScript game",
-            "vg new <slug> --engine threejs | react-r3f | none",
-            "vg init                  # install the skills + CLI into a project",
-            "vg update                # update the CLI and installed skills",
-            "vg config                # saved settings (generate.provider, update.auto, …)",
-            "vg login | logout | whoami",
-            "vg deploy [dir]          # ship a built game to {slug}.vibedgames.com",
-            "vg games list            # your games; `vg games delete <slug> --yes` removes one",
-            "vg games browse [query]  # the games on Vibedgames, to play or fork",
-            "vg fork <slug> [target]  # fork another project's shipped source",
-            "vg skills [name]         # list the game-studio skills, or print one",
-            "vg credits               # generation credit balance and recent usage",
-            "vg playtest <url>        # drive a real browser against a game",
-            "vg playtest run          # a model plays the game and reports",
-            "vg check <tool>          # headless checks: canvas, net, scripted-playtest",
-            "vg asset <tool>          # sprite, sheet, model and audio processing",
-            "vg asset status <job_id> # follow a hosted asset, playtest or check job",
-            "vg distribute <target>   # package for itch, Poki, iOS, Android, …",
-            "",
-            "vg generate image | video | 3d | animate-3d | music | sound | speech | remove-background",
-            "vg generate models [query]      # search the model endpoint catalog",
-            "vg generate schema <model>      # a model's input/output schema",
-            "vg generate pricing <model>     # a model's pricing",
-            "vg generate run <model> [args]  # run a model, wait for the result",
-            "vg generate status <model> <id> # poll, fetch or cancel an async job",
-            "vg generate upload <file>       # upload an asset, get a URL",
-            "vg generate docs <query>        # search model documentation",
-          ].join("\n"),
-          kind: "code",
-          lang: "sh",
+          kind: "table",
+          caption: "Tools for building a browser game",
+          head: ["Task", "Tools"],
+          rows: [
+            ["Find games and read skills", "`games_browse`, `skills`"],
+            [
+              "Make art and animation",
+              "`generate_image`, `generate_video`, `generate_3d`, `generate_animate_3d`, `generate_remove_background`",
+            ],
+            ["Make audio", "`generate_music`, `generate_sound`, `generate_speech`"],
+            [
+              "Check prices and follow jobs",
+              "`generate_pricing`, `generate_status`, `asset_status`",
+            ],
+            [
+              "Process assets",
+              "`asset_inspect`, `asset_optimize`, `asset_pack_spritesheet`, `asset_audio_master`",
+            ],
+            ["Test a build", "`playtest_run`, `check`"],
+            ["Publish and manage games", "`deploy`, `games_list`, `games_delete`, `fork`"],
+            ["Check your account", "`whoami`, `credits`"],
+          ],
         },
         {
           kind: "p",
-          text: `Command reference: [apps/cli/README.md](${siteConfig.repository}/blob/main/apps/cli/README.md). Package: [vibedgames on npm](${siteConfig.npm}).`,
+          text: "For a hosted test, call `generate_upload`, PUT the built game as a gzipped tar archive to the upload URL and pass the resulting file URL to `playtest_run` or `check`. Use `asset_status` to follow the job.",
+        },
+        {
+          kind: "p",
+          text: "To publish a build, call `deploy` with `bundle: true`, PUT the archive to `bundleUpload`, then call `deploy` with the returned `deploymentId` and `publish: true`. For small games, send text files and generated asset URLs directly. Set `source: true` to make the game forkable.",
+        },
+        {
+          kind: "p",
+          text: "For tasks that need a shell, such as scaffolding a project or packaging a local build, see [local tools](/install/cli).",
         },
       ],
-      heading: "The vg CLI",
     },
     {
       blocks: [
@@ -84,32 +79,12 @@ export const docsDoc: Doc = {
         },
         {
           kind: "p",
-          text: "Authentication is [better-auth](https://better-auth.com). The CLI uses OAuth device authorization: it prints an eight-character code, the person approves it at [/device](/device), and the CLI polls until a token is issued and saved to `~/.config/vg/auth.json`. For CI and headless agents, set `VG_TOKEN` to a token obtained that way or to an API key (`vg_…`), and `VG_API_URL` to point at a non-production API. Raw HTTP calls send it as `Authorization: Bearer <token>`.",
+          text: "Authentication uses [better-auth](https://better-auth.com). Connectors use OAuth. A client without OAuth can send an API key from [Settings](/settings) as `Authorization: Bearer <key>`. For direct HTTP requests, store the key in `VG_TOKEN` and send it as a bearer token. Keep credentials out of game code.",
         },
         {
           code: [
             "curl -s -X POST https://www.vibedgames.com/api/v1/games/list \\",
             '  -H "Authorization: Bearer $VG_TOKEN"',
-          ].join("\n"),
-          kind: "code",
-          lang: "sh",
-        },
-        {
-          kind: "p",
-          text: "Auth endpoints live under `/api/auth/*` and are rate limited. Deploys and hosting are free; only `vg generate` and cloud runs (`--where cloud`) are metered, against a per-account credit balance readable with `vg credits`.",
-        },
-        {
-          kind: "p",
-          text: "Agents that speak MCP get the same platform as tools at `https://www.vibedgames.com/mcp` (Streamable HTTP, stateless), one per `vg` command that reaches the server, named for it with `_` for spaces: `whoami`, `credits` (the balance and recent ledger entries), `deploy`, `games_list` and `games_delete` (`vg games list`, `vg games delete`), `fork`, the asset tools `generate_image`, `generate_video`, `generate_speech`, `generate_music`, `generate_sound`, `generate_3d`, `generate_animate_3d` and `generate_remove_background` (`vg generate image`, `vg generate animate-3d`, …, each on the default model the model-catalog skill names, with that model's main inputs typed) with `generate_status`, `generate_pricing` and `generate_upload` (`vg generate run`, any other model by endpoint id, is CLI only), the asset processing tools `asset_inspect`, `asset_optimize`, one `asset_<recipe>` per hosted recipe (`asset_add_animations`, `asset_video_to_sheet`, `asset_audio_master`, `asset_render`, …) and one `asset_<tool>` per hosted `vg asset` image and sheet tool (`asset_process_sheet`, `asset_pack_spritesheet`, `asset_pixel_snapper`, …), with `asset_status` to follow their jobs, `playtest_run` (`vg playtest run`) and `check` (`vg check canvas|scripted-playtest`), which take the built game as a `.tgz` URL from `generate_upload`, `games_browse` (`vg games browse`), which lists the games on the site (hosts that support MCP Apps, such as Claude and ChatGPT, show it as a gallery to play from), and `skills`, which serves the bundled game-studio skills; the same skills, supporting files included, are `skill://` resources under the MCP Skills extension (`skills/list`, `skills/get`). An agent with a shell deploys with `npx vibedgames deploy ./dist`, the same API key in `VG_TOKEN`. The `deploy` tool is the same procedure: call it with `bundle: true`, PUT the build as one `.tgz` (`tar -czf game.tgz -C dist .`) to the `bundleUpload` URL it returns, then call it with the `deploymentId` and `publish: true`, which unpacks it and goes live. With no shell, text files ride the call and URLs of assets `generate` made are fetched by the server. `source: true` keeps the deployed files as the game's forkable source. Large bytes never ride a tool call: `generate_upload` returns an `/api/upload` URL to PUT a model input to, and `fork` an `/api/download` URL for source: an agent's shell only ever needs to reach vibedgames.com. Connectors sign in with OAuth: in ChatGPT, open the [Vibedgames app](https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789) and connect; in Claude, add the URL as a custom connector ([steps](/install/mcp)); approve the app on Vibedgames and it gets a token for `/mcp` alone. Anything else sends an API key (`vg_…`, from [Settings](/settings)) as `Authorization: Bearer`; browser cookies are ignored.",
-        },
-        {
-          code: [
-            "# OAuth: the client identifies itself and opens the consent page",
-            "claude mcp add --transport http vibedgames https://www.vibedgames.com/mcp",
-            "",
-            "# or an API key",
-            "claude mcp add --transport http vibedgames https://www.vibedgames.com/mcp \\",
-            '  --header "Authorization: Bearer $VG_API_KEY"',
           ].join("\n"),
           kind: "code",
           lang: "sh",
@@ -127,7 +102,6 @@ export const docsDoc: Doc = {
           items: [
             `[@vibedgames/multiplayer](https://www.npmjs.com/package/@vibedgames/multiplayer) — host-authoritative shared state and React hooks over WebSockets, backed by Cloudflare Durable Objects. Source: [packages/multiplayer](${siteConfig.repository}/tree/main/packages/multiplayer).`,
             `[@vibedgames/gamepad](https://www.npmjs.com/package/@vibedgames/gamepad) — on-screen joystick and buttons, plus physical controller input, so a desktop-built game works on a phone. Source: [packages/gamepad](${siteConfig.repository}/tree/main/packages/gamepad).`,
-            `[vibedgames](${siteConfig.npm}) — the \`vg\` CLI itself.`,
           ],
           kind: "ul",
         },
@@ -138,7 +112,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "The game-studio skills — design critique, Phaser and Three.js, pixel art and spritesheets, VFX, game feel, level design, multiplayer, playtesting, deploy — are published under the Agent Skills discovery convention:",
+          text: "Call `skills` without arguments for the catalog, or with a name for the full guide. Clients with the MCP Skills extension can use `skills/list`, `skills/get` and resources such as `skill://game-playbook/SKILL.md`. The public discovery index also provides skills and references.",
         },
         {
           items: [
@@ -158,7 +132,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           items: [
-            "[/llms.txt](/llms.txt) — what Vibedgames is for, when an agent should use it, and the entry command.",
+            "[/llms.txt](/llms.txt) — what Vibedgames is for, when an agent should use it, and which tools to use.",
             "[/openapi.json](/openapi.json) — the OpenAPI 3.1 description of the HTTP API.",
             "[/mcp](/mcp) — the API as MCP tools, for agents that speak MCP; authenticated by OAuth or an API key.",
             "[/.well-known/api-catalog](/.well-known/api-catalog) — the API catalog (RFC 9727) pointing at the OpenAPI document and these docs.",

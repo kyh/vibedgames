@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
-import { extract as tarExtract } from "tar";
+import { entries as tarEntries, extract as tarExtract } from "tar";
 import { z } from "zod";
 
 import { getBaseUrl } from "./config.ts";
@@ -168,6 +168,49 @@ const download = async (url: URL) => {
 
 const sha256 = (bytes: Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 
+const loadIndex = async (indexUrl: URL) => {
+  const index = skillIndex.parse(parseJson(new TextDecoder().decode(await download(indexUrl))));
+
+  return index.skills.flatMap((raw) => {
+    const entry = indexEntry.safeParse(raw);
+
+    return entry.success && (entry.data.type === "skill-md" || entry.data.type === "archive")
+      ? [entry.data]
+      : [];
+  });
+};
+
+const verifiedDownload = async (entry: z.infer<typeof indexEntry>, indexUrl: URL) => {
+  const bytes = await download(new URL(entry.url, indexUrl));
+
+  if (sha256(bytes) !== entry.digest) {
+    throw new Error(`The ${entry.name} skill's download does not match its digest.`);
+  }
+
+  return bytes;
+};
+
+export const readSkillReference = async (
+  name: string,
+  file: string,
+  indexUrl = new URL(INDEX_PATH, getBaseUrl()),
+) => {
+  const index = await loadIndex(indexUrl);
+  const match = index.find((entry) => entry.name === name && entry.type === "archive");
+
+  if (match) {
+    const bytes = await verifiedDownload(match, indexUrl);
+
+    for await (const entry of tarEntries([bytes])) {
+      if (entry.path === file && entry.type === "File" && entry.size <= MAX_SKILL_BYTES) {
+        return await entry.text();
+      }
+    }
+  }
+
+  throw new Error(`No file "${file}" in the ${name} skill.`);
+};
+
 const unpackArchive = async (bytes: Uint8Array, dir: string, name: string) => {
   const file = `${dir}.tar.gz`;
   writeFileSync(file, bytes);
@@ -226,24 +269,10 @@ export const fetchSkillsSource = async (env: NodeJS.ProcessEnv = process.env) =>
   };
 
   try {
-    const index = skillIndex.parse(parseJson(new TextDecoder().decode(await download(indexUrl))));
-
-    const entries = index.skills.flatMap((raw) => {
-      const entry = indexEntry.safeParse(raw);
-
-      return entry.success && (entry.data.type === "skill-md" || entry.data.type === "archive")
-        ? [entry.data]
-        : [];
-    });
-
+    const entries = await loadIndex(indexUrl);
     await Promise.all(
       entries.map(async (entry) => {
-        const bytes = await download(new URL(entry.url, indexUrl));
-
-        if (sha256(bytes) !== entry.digest) {
-          throw new Error(`The ${entry.name} skill's download does not match its digest.`);
-        }
-
+        const bytes = await verifiedDownload(entry, indexUrl);
         const dir = path.join(work, entry.name);
 
         if (entry.type === "archive") {

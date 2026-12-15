@@ -1,18 +1,28 @@
-# @repo/factory — autonomous game factory
+# Vibedgames Factory
 
-The **factory** runs one autonomous **agent** per game. Each agent builds **one**
-browser game end-to-end and then **runs it like a studio** — shipping bug fixes,
-new features, gameplay & balance iteration, content, and polish — with no human
-in the loop. You start an agent with a one-line idea; it keeps running until you
-stop it.
+Install the studio separately from the base CLI. You need Node 24 or later, Git and a signed-in Claude Code or Codex CLI.
+
+```sh
+npm install -g vibedgames  # skip if vg is already on PATH
+vg login
+npx @vibedgames/factory start neon-drift --idea "A downhill night race through a flooded city" --max-cycles 1
+```
+
+The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Use `--runner codex` for Codex. Resume with `npx @vibedgames/factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
+
+The factory ships the [sample catalog](../../games) and role prompts. Each specialist reads its [assigned skills](../../skills) through the Vibedgames plugin, MCP or existing agent skills. A headless runner without those connections can use `vg skills <name>` and `vg skills <name> --file <path>` on demand. For offline access, run `vg init --skills` once in the game directory or `vg init --global` for all projects. The factory never installs skills.
+
+The creative director uses browser captures or local references. The factory checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Existing workspaces resume their saved phase. The producer can commission new creative or visual work later.
+
+For a persistent `vg-factory` command, install or update with `npm install -g @vibedgames/factory@latest`. The base CLI no longer installs, runs or updates the plugin.
 
 Each agent operates in the shape of Vercel's [Eve](https://vercel.com/blog/introducing-eve):
 
 - **A durable, checkpointed loop.** Every turn is written to disk (`.vgfactory/`),
   so an agent survives crashes, restarts, and individual context windows and
   resumes exactly where it stopped.
-- **Clean-context subagents.** Each phase spawns a fresh headless Claude Code
-  session — a specialist (director / designer / engineer / artist / QA /
+- **Clean-context subagents.** Each phase spawns a fresh headless Claude Code or Codex
+  session — a specialist (producer / creative director / gameplay designer / visual director / engineer / artist / adversarial playtester /
   shipper) that starts with a clean context window and the full toolbelt.
   Everything it needs to know lives on disk, not in memory.
 - **Filesystem-first definitions.** A subagent is a directory of markdown under
@@ -29,7 +39,7 @@ Each agent operates in the shape of Vercel's [Eve](https://vercel.com/blog/intro
 The agent does not reimplement any game knowledge. It drives the **Vibedgames
 skills** and the **`vg` CLI** through its subagents.
 
-You run it with **pnpm scripts** from `apps/factory/` (or with `-F @repo/factory`
+You run it with **pnpm scripts** from `apps/factory/` (or with `-F @vibedgames/factory`
 from the repo root):
 
 ```
@@ -145,9 +155,7 @@ the next release point ships.
 
 The game's project directory defaults to `apps/factory/.workspaces/<slug>/`
 (gitignored). Pass `--dir <path>` to put it anywhere you like — e.g.
-`pnpm start my-game --idea "…" --dir ~/games/my-game`. If you point it
-**outside this repo**, run `vg init` there first so Claude Code can resolve the
-Vibedgames skills. (`stop`, `status`, and `approve-game` take the same `--dir`.)
+`pnpm start my-game --idea "…" --dir ~/games/my-game`. (`stop`, `status`, and `approve` take the same `--dir`.)
 
 If `--dir` points at a directory that **already contains a project**, the agent
 **builds upon it** instead of scaffolding fresh: it reads the existing source,
@@ -172,18 +180,20 @@ first. With `--context`, `--idea` is optional.
 ## How it works
 
 A single Node process runs the agent's **durable phase machine**. Each phase
-invokes one subagent as a fresh headless Claude Code session with a role-specific
+invokes one subagent as a fresh headless Claude Code or Codex session with a role-specific
 system prompt (loaded from [`agents/`](./agents)), the full toolbelt, the
-dogfooded skills, and the `vg` CLI available:
+published skills, and the `vg` CLI available:
 
-| Phase      | Subagent    | Does                                                                  |
-| ---------- | ----------- | --------------------------------------------------------------------- |
-| `spec`     | 🧭 Designer | Turns the seed idea into a build-ready `spec.md`                      |
-| `scaffold` | 🛠️ Engineer | `vg new` the engine (phaser/threejs) + install                        |
-| `assets`   | 🎨 Artist   | `vg generate` the first art set (sprites, VFX, bg)                    |
-| `build`    | 🛠️ Engineer | Core loop + mandatory craft pass                                      |
-| `playtest` | 🔎 QA       | Drives the build, files findings + bugs                               |
-| `ship`     | 🚀 Shipper  | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com` |
+| Phase      | Subagent                  | Does                                                                  |
+| ---------- | ------------------------- | --------------------------------------------------------------------- |
+| `concept`  | 💡 Creative director      | Compares directions and captures references for the preview           |
+| `spec`     | 🧭 Gameplay designer      | Defines the loop and testable targets in `spec.md`                    |
+| `visual`   | 🎥 Visual director        | Specifies framing, motion, UI and asset requirements in `visual.md`   |
+| `scaffold` | 🛠️ Engineer               | `vg new` the engine (phaser/threejs) + install                        |
+| `assets`   | 🎨 Artist                 | `vg generate` the first art set (sprites, VFX, bg)                    |
+| `build`    | 🛠️ Engineer               | Core loop + mandatory craft pass                                      |
+| `playtest` | 🔎 Adversarial playtester | Tests edge cases and files reproducible findings                      |
+| `ship`     | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com` |
 
 After the first ship it enters the **forever loop**, where the Director runs the
 game like a product owner — triaging a typed backlog (bug / feature / gameplay /
@@ -192,7 +202,7 @@ highest-impact work for the game's current maturity so it keeps _growing_, not
 just glistening:
 
 ```
-plan (🎬 Director triages the backlog & assigns the next item) → work (designer | engineer | artist | QA) → playtest → ship → plan → …
+plan (🎬 Director triages the backlog & assigns the next item) → work (creative | visual | designer | engineer | artist | QA) → playtest → ship → plan → …
 ```
 
 ### Subagent definitions (filesystem-first)
@@ -203,6 +213,8 @@ Each subagent is defined by files on disk, not constants in code:
 agents/
   charter.md            # shared system prompt, prepended to every subagent
   director/AGENT.md     # role prompt + frontmatter (emoji)
+  creative/AGENT.md
+  visual/AGENT.md
   designer/AGENT.md
   engineer/AGENT.md
   artist/AGENT.md
@@ -264,28 +276,12 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
    either way: one fresh clean-context session per phase, streamed into the
    dashboard. Checked at start; a missing binary fails fast. Codex reports
    token usage but not dollars, so the spend counter only tracks claude runs.
-3. **`vg` CLI + skills linked locally:** run `pnpm dogfood` once at the repo
-   root. The orchestrator runs each subagent with its cwd inside this repo so
-   Claude Code resolves the skills from `<repo>/.claude/skills`.
-4. Anything `vg generate` / `vg deploy` need (a logged-in `vg`, env from
-   `.env`). The subagents call `vg login`-gated commands.
+3. Run `pnpm dogfood` at the repo root to link the development CLI. In this checkout, agents can reuse the linked skills.
+4. Use `vg login` for generation and deployment.
 
-## Running installed (outside this repo)
+### Building the plugin
 
-The factory detects whether it's running inside the Vibedgames monorepo:
-
-- **In the repo (dev mode):** games default to `apps/factory/.workspaces/<slug>`
-  (gitignored) and subagents resolve the dogfooded skills from
-  `<repo>/.claude/skills`.
-- **Installed (npm / a copied package):** games default to
-  **`~/vibedgames/<slug>`** — a visible folder, stable regardless of cwd so
-  `start`/`stop`/`status`/`approve` always agree. On first start the factory
-  runs **`vg init`** in the game workspace (bootstrapped via
-  `npx -y vibedgames init` when `vg` isn't installed yet), which installs the
-  Vibedgames skills into the workspace **and** the `vg` CLI globally — the two
-  things every subagent drives.
-
-### Building the publishable CLI
+From `apps/factory`, run `pnpm build:npm` to stage the package in `dist/npm/factory`. Install that directory with `npm install -g ./dist/npm/factory` to test locally. Games default to `apps/factory/.workspaces/<slug>` in this checkout and `~/vibedgames/<slug>` elsewhere.
 
 The factory publishes as six npm packages: one native executable per platform,
 and `@vibedgames/factory`, which depends on all of them as optional
@@ -294,7 +290,7 @@ dependencies, so npm installs only the one for the machine it runs on.
 - `pnpm build:native [platform…]` compiles `src/index.ts` with
   [scriptc](https://scriptc.dev) into `dist/native/factory-<platform>/`, a
   ready-to-publish `@vibedgames/factory-<platform>` package holding
-  `bin/vg-factory` and the agent markdown beside it. The platforms are
+  `bin/vg-factory` with agent prompts and the sample catalog. The platforms are
   `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` (static musl, so any
   distro) and `win32-x64` (`scripts/platforms.ts`). scriptc links every target
   from one machine with [zig](https://ziglang.org) 0.16, so it needs zig on PATH;
@@ -312,12 +308,6 @@ kept out of the source: no default imports (`src/node-path.ts` holds the one
 for `node:path`), no `Intl` (only two of the five targets carry ICU), and no
 dependency that runs in a Node island (citty and consola did, so `src/cli.ts`
 and `src/log.ts` replace them).
-
-The factory ships as an **optional plugin of the vg CLI**: `vg factory …`
-installs `@vibedgames/factory` globally on first use, then runs its bin with
-Node, args passed through — vg itself carries none of the factory.
-(`VG_FACTORY_BIN`, the path to a `vg-factory.js`, overrides resolution for
-development.)
 
 ### Publishing
 
@@ -343,7 +333,7 @@ pnpm start <slug> --idea "<one-line idea>"
 From the repo root, target the package with `-F`:
 
 ```bash
-pnpm -F @repo/factory start <slug> --idea "<one-line idea>"
+pnpm -F @vibedgames/factory start <slug> --idea "<one-line idea>"
 ```
 
 The `start`, `stop`, `status`, and `approve-game` scripts each run

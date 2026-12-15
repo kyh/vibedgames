@@ -1,13 +1,7 @@
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { path } from "./node-path.ts";
-
-import { claudeBin, codexBin, findRepoRoot } from "./config.ts";
+import { spawnSync } from "node:child_process";
+import { claudeBin, codexBin } from "./config.ts";
 import type { Reporter } from "./reporter.ts";
 import type { Runner } from "./runner.ts";
-import { bestEffort } from "./best-effort.ts";
-
-const INIT_TIMEOUT_MS = 5 * 60_000;
 
 const onPath = (bin: string) => {
   try {
@@ -33,55 +27,7 @@ export const vgAuthenticated = () => {
   }
 };
 
-interface TimeoutCell {
-  handle?: ReturnType<typeof setTimeout>;
-}
-
-const runInit: (cwd: string, viaNpx: boolean) => Promise<boolean> = async (cwd, viaNpx) => {
-  const { promise, resolve } = Promise.withResolvers<boolean>();
-  const initArgs = ["init", "-a", "claude-code,codex"];
-
-  const child = viaNpx
-    ? spawn("npx", ["-y", "vibedgames", ...initArgs], { cwd, stdio: "ignore" })
-    : spawn("vg", initArgs, { cwd, stdio: "ignore" });
-
-  let settled = false;
-  const timeout: TimeoutCell = {};
-
-  const settle = (ok: boolean) => {
-    if (settled) {
-      return;
-    }
-
-    settled = true;
-    clearTimeout(timeout.handle);
-    resolve(ok);
-  };
-
-  timeout.handle = setTimeout(() => {
-    bestEffort(() => {
-      child.kill("SIGKILL");
-    });
-    settle(false);
-  }, INIT_TIMEOUT_MS);
-  timeout.handle.unref?.();
-  child.on("error", () => {
-    settle(false);
-  });
-  child.on("close", (code) => {
-    settle(code === 0);
-  });
-
-  return await promise;
-};
-
-/**
- * Verify the external tools the factory drives before a run, and — when
- * running installed (outside the Vibedgames repo) — set the game workspace up
- * with the Vibedgames skills + vg CLI via `vg init`. Hard failures are
- * reported and return false; the run must not start without them.
- */
-export const preflight = async (workspace: string, runner: Runner, reporter: Reporter) => {
+export const preflight = (runner: Runner, reporter: Reporter) => {
   if (runner === "claude" && !onPath(claudeBin())) {
     reporter.error(
       `\`${claudeBin()}\` not found — the factory drives headless Claude Code sessions. Install it (npm install -g @anthropic-ai/claude-code) and log in, or point CLAUDE_BIN at the binary.`,
@@ -98,43 +44,12 @@ export const preflight = async (workspace: string, runner: Runner, reporter: Rep
     return false;
   }
 
-  const inRepo = findRepoRoot() !== null;
-
-  if (inRepo) {
-    if (!onPath("vg")) {
-      reporter.warn(
-        "`vg` not found on PATH — run `pnpm dogfood` at the repo root so subagents can scaffold/generate/deploy.",
-      );
-    }
-
-    if (runner === "codex" && !existsSync(path.resolve(workspace, "AGENTS.md"))) {
-      reporter.warn(
-        "codex runner: no AGENTS.md in the game workspace — run `vg init -a codex` there so codex subagents see the Vibedgames skills.",
-      );
-    }
-
-    return true;
-  }
-
-  const hasVg = onPath("vg");
-  const hasSkills = existsSync(path.resolve(workspace, ".claude", "skills"));
-
-  if (hasVg && hasSkills) {
-    return true;
-  }
-
-  reporter.info(
-    "Setting up the game workspace — installing the Vibedgames skills and vg CLI (one-time, ~a minute)…",
-  );
-
-  if (await runInit(workspace, !hasVg)) {
-    reporter.info("Workspace ready.");
-
+  if (onPath("vg")) {
     return true;
   }
 
   reporter.error(
-    "Workspace setup failed. Run `npx -y vibedgames init` inside the game folder, then start again.",
+    "Install the vg CLI with npm install -g vibedgames or run pnpm dogfood in the repo.",
   );
 
   return false;

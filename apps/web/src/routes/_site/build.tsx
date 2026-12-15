@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion, useInView } from "motion/react";
 import { CheckIcon, ChevronRightIcon, CopyIcon } from "lucide-react";
 
@@ -23,10 +23,10 @@ const InstallPrompt = () => {
         onClick={() => {
           copy(INSTALL_PROMPT);
         }}
-        aria-label="Copy install prompt"
+        aria-label="Copy game prompt"
       >
         <RollingLabel
-          words={["Install Prompt", "Paste in your agent"]}
+          words={["Copy prompt", "Paste in your agent"]}
           index={copied === null ? 0 : 1}
         />
         <motion.span
@@ -40,7 +40,9 @@ const InstallPrompt = () => {
         </motion.span>
       </Button>
       <span className="text-muted-foreground flex items-center gap-2 text-xs">
-        <span>Works with any agent</span>
+        <Link to="/install/mcp" className="underline underline-offset-2 hover:text-foreground">
+          Connect plugin or MCP
+        </Link>
         <span className="flex items-center gap-1.5">
           <ClaudeIcon className="size-3.5" />
           <CodexIcon className="size-3.5" />

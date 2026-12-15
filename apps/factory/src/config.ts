@@ -10,10 +10,7 @@ const isVibedgamesRepo = (dir: string) =>
 
 /**
  * Find the Vibedgames monorepo root, or null when running installed (from
- * npm) / outside a checkout. In the repo the orchestrator runs `claude` with
- * the dogfooded skills from `<repoRoot>/.claude/skills`; installed, the game
- * workspace gets its own skills via `vg init` (see preflight.ts) and callers
- * must not assume a repo exists.
+ * npm) / outside a checkout.
  */
 export const findRepoRoot = (start: string = process.cwd()) => {
   let dir = start;

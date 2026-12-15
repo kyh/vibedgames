@@ -92,6 +92,8 @@ const resolveContext = (raw: string | undefined) => {
 
 const ROLE_NAMES: readonly RoleName[] = [
   "director",
+  "creative",
+  "visual",
   "designer",
   "engineer",
   "artist",
@@ -156,7 +158,7 @@ const startCommand = defineCommand({
   args: {
     "auto-deploy": {
       description:
-        "Deploy automatically without per-release approval. Default is OFF: nothing goes live until you approve (pnpm approve-game <slug> or the A key).",
+        "Deploy automatically without per-release approval. Default is OFF: nothing goes live until you approve (vg-factory approve <slug> or the A key).",
       type: "boolean",
     },
     "checkpoint-wait": {
@@ -182,7 +184,7 @@ const startCommand = defineCommand({
     },
     dir: {
       description:
-        "Where the game lives — its project directory (default apps/factory/.workspaces/<slug>). Points at an existing project? The agent builds upon it. Outside this repo, run `vg init` first so the skills path.resolve.",
+        "Where the game lives — its project directory (default apps/factory/.workspaces/<slug>). Points at an existing project? The agent builds upon it.",
       type: "string",
     },
     guarded: {
@@ -390,7 +392,7 @@ const statusCommand = defineCommand({
         state.deployUrl !== null && state.deployUrl !== ""
           ? `Live:       ${state.deployUrl}`
           : `Live:       —`,
-        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : "none (run `pnpm approve-game <slug>` to publish)"}`,
+        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : "none (run `vg-factory approve <slug>` to publish)"}`,
         `Spend:      ~$${state.totalCostUsd.toFixed(2)}`,
         `Updated:    ${state.updatedAt}`,
         `Game dir:   ${bb.root}`,
@@ -429,8 +431,8 @@ await runMain({
   fallback: "start",
   meta: {
     description:
-      "Vibedgames factory — one autonomous agent per game: it builds a browser game end-to-end and evolves it like a studio (a durable, checkpointed loop of clean-context subagents). Deploys require approval.",
-    name: "factory",
+      "@vibedgames/factory — run a game studio with npx @vibedgames/factory start. Deploys require approval by default.",
+    name: "vg-factory",
   },
   subCommands: {
     approve: approveCommand,
