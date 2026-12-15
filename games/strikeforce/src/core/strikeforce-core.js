@@ -1,5 +1,5 @@
 import { looseProps } from "./loose-props.ts";
-import { createLegs, plantHand } from "./body.ts";
+import { braceCamera, createLegs, createPalmShadow, plantHand } from "./body.ts";
 import { advanceTraversal, planTraversal } from "./traversal.ts";
 import { district } from "./district.ts";
 import * as THREE from "three";
@@ -28846,6 +28846,7 @@ var Nt = {
   },
   Pz = Math.sqrt(2 * Nt.gravity * Nt.jumpApex);
 function xE(n) {
+  let traversalSequence = 0;
   let e = n.camera,
     t = () => (n.render && n.render.post) || i,
     i = {},
@@ -29044,8 +29045,16 @@ function xE(n) {
       oe && G.crouch ? (A.crouching = true) : A.crouching && F() && (A.crouching = false),
       (o = A.crouching ? Nt.crouchHeight : Nt.standHeight));
     if (oe && A.onGround && !A.crouching && G.move.y > 0.45 && G.pressed("jump")) {
-      A.traversal = planTraversal(A.pos, A.yaw, n.physics.boxes, zi.radius, zi.height);
+      A.traversal = planTraversal(
+        A.pos,
+        A.yaw,
+        n.physics.boxes,
+        zi.radius,
+        zi.height,
+        traversalSequence,
+      );
       if (A.traversal) {
+        traversalSequence += 1;
         a = r = c = u = 0;
         n.events.emit("player:jump", { pos: A.pos });
       }
@@ -29207,7 +29216,12 @@ function xE(n) {
     let ee = Math.sin(A.yaw),
       le = Math.cos(A.yaw);
     A.eye.set(A.pos.x + p * le, A.pos.y + s + d + x.x, A.pos.z - p * ee);
-    let xe = Hn(A.pitch + b - 0.19 * (A.traversal?.weight ?? 0), -1.55, 1.55),
+    const move = A.traversal;
+    const brace = move
+      ? move.weight * (1 - THREE.MathUtils.smoothstep(move.time / move.duration, 0.29, 0.67))
+      : 0;
+
+    let xe = Hn(A.pitch + b - 0.19 * (move?.weight ?? 0) - 0.27 * brace, -1.55, 1.55),
       j = A.yaw + g;
     (k.set(xe, j, 0, "YXZ"), A.forward.set(0, 0, -1).applyEuler(k));
     let O = M * M,
@@ -29215,11 +29229,10 @@ function xE(n) {
       ue = O * Nt.shakePitch * (Math.sin(q * 43.1) + 0.6 * Math.sin(q * 71.7 + 1.3)),
       de = O * Nt.shakeYaw * (Math.sin(q * 37.3 + 2.1) + 0.6 * Math.sin(q * 83.9)),
       $ = O * Nt.shakeRoll * (Math.sin(q * 29.7 + 0.7) + 0.5 * Math.sin(q * 61.3 + 4));
-    if (
-      (e.position.copy(A.eye),
-      e.rotation.set(xe + ue + oe + x.x * 0.12, j + de, m + $ + te + p * 0.35, "YXZ"),
-      !n.params || !n.params.fov)
-    ) {
+    e.position.copy(A.eye);
+    const bank = move ? braceCamera(move, e.position, A.pos.y) : 0;
+    e.rotation.set(xe + ue + oe + x.x * 0.12, j + de, m + $ + te + p * 0.35 + bank, "YXZ");
+    if (!n.params || !n.params.fov) {
       let se = u0(A.baseFov + (A.sprinting ? Nt.fovSprint : 0), Nt.fovAds, A.ads);
       ((z = J > 0 ? j0(z, se, A.ads > 0.02 && A.ads < 0.98 ? 30 : 7, J) : se),
         Math.abs(e.fov - z) > 0.01 && ((e.fov = z), e.updateProjectionMatrix()));
@@ -35541,6 +35554,7 @@ function vS(n, e = 1) {
     r = [o.r, o.l];
   (o.r.pose.set(di.relaxed), o.l.pose.set(di.relaxed));
   let a = s.map((S, R) => ({
+      shadow: createPalmShadow(n.scene),
       last: A5(S.side),
       from: A5(S.side),
       fromL: { p: new W0(), q: new Ur() },
@@ -35603,7 +35617,10 @@ function vS(n, e = 1) {
         (y = 1));
     },
     update(S, R, z) {
-      if (E >= 0 || !R || !R.armTargets) return;
+      if (E >= 0 || !R || !R.armTargets) {
+        for (const state of a) state.shadow.update(null, state.side, 0);
+        return;
+      }
       R.armTargets(o, S);
       let I = y < 1 && b > 0 ? cS((y += S / b)) : 1;
       if ((I >= 1 && (y = 1), T)) {
@@ -35635,11 +35652,26 @@ function vS(n, e = 1) {
             c.slerpQuaternions(k.from.q, c, I),
             u.lerpVectors(k.from.pole, u, I),
             x.lerpVectors(k.from.sh, x, I),
-            (A = tn(f, k.from.pose, U.pose, I))),
-          n.player?.traversal &&
-            (plantHand(n.player.traversal, k.side, l, c, x),
-            (A = tn(f, A, di.open, n.player.traversal.weight))),
-          k.last.p.copy(l),
+            (A = tn(f, k.from.pose, U.pose, I))));
+        let contact = 0;
+        if (!M && n.player?.traversal) {
+          contact = plantHand(
+            n.player.traversal,
+            k.side,
+            l,
+            c,
+            x,
+            u,
+            n.camera,
+            n.viewCamera.fov,
+            C.group.scale,
+          );
+          A = tn(f, A, di.flat, contact);
+        }
+        k.shadow.update(n.player?.traversal ?? null, k.side, C.group.visible ? contact : 0);
+        if (!contact) C.group.scale.setScalar(1);
+        if (!M) C.mesh.layers.set(contact ? Ia : e);
+        (k.last.p.copy(l),
           k.last.q.copy(c),
           k.last.pose.set(A),
           k.last.pole.copy(u),
@@ -35652,6 +35684,11 @@ function vS(n, e = 1) {
       _ = true;
     },
     startDrop(S = Math.random) {
+      for (const state of a) state.shadow.update(null, state.side, 0);
+      for (const arm of s) {
+        arm.group.scale.setScalar(1);
+        arm.mesh.layers.set(e);
+      }
       if (_) {
         ((E = 0), (y = 1));
         for (let R of a)
@@ -35700,6 +35737,7 @@ function vS(n, e = 1) {
       }));
     },
     dispose() {
+      for (const state of a) state.shadow.dispose();
       for (let S of s) S.dispose();
     },
   };
