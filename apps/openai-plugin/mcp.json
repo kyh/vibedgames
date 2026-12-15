@@ -8,6 +8,8 @@
         "com.openai": {
           "auth": {
             "type": "mixed",
+            "authorizationUrl": "https://www.vibedgames.com/api/auth/oauth2/authorize",
+            "tokenUrl": "https://www.vibedgames.com/api/auth/oauth2/token",
             "client": {
               "mode": "cimd"
             }
