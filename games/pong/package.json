@@ -21,10 +21,6 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@capacitor/android": "^8.6.2",
-    "@capacitor/cli": "^8.6.2",
-    "@capacitor/core": "^8.6.2",
-    "@capacitor/ios": "^8.6.2",
     "@kyh/tsconfig": "catalog:",
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",

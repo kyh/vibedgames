@@ -19,7 +19,7 @@ older). `vg distribute targets` says whether this machine is ready.
 ## 1. Run it
 
 ```sh
-npx cap run ios --target <simulator-udid>      # xcrun simctl list devices available
+open ios/App/App.xcodeproj    # Choose a simulator and press Run in Xcode.
 xcrun simctl io booted screenshot shot.png
 ```
 
@@ -44,9 +44,6 @@ between the build and the shell, not native code:
 - **Resolve every animation clip at startup** and fail loudly on a missing
   name (`threejs` → `references/generated-assets.md` § 4); a renamed clip
   otherwise leaves a button or state that silently does nothing.
-- **Swift Package Manager only.** Capacitor 8 builds the iOS shell with SPM.
-  A plugin that asks for CocoaPods is out of date: choose an SPM one, never
-  mix the two in one project.
 - **Debug the web side first**: Safari → Develop → Simulator shows the
   console, and a failed fetch of a model or JSON file is the usual cause.
 
@@ -109,9 +106,9 @@ outward-facing step: confirm with the person before running it.
 Take the screenshots from the simulator at the exact size, mid-play:
 
 ```sh
-xcrun simctl boot "iPhone 16 Pro Max" && npx cap run ios --target <its-udid>
+xcrun simctl boot "iPhone 16 Pro Max"  # Select this simulator in Xcode and press Run.
 xcrun simctl io booted screenshot iphone-1.png      # 1320×2868
-xcrun simctl boot "iPad Pro 13-inch (M4)" && npx cap run ios --target <its-udid>
+xcrun simctl boot "iPad Pro 13-inch (M4)"  # Select this simulator in Xcode and press Run.
 xcrun simctl io booted screenshot ipad-1.png        # 2064×2752
 ```
 
@@ -131,6 +128,4 @@ xcrun simctl io booted screenshot ipad-1.png        # 2064×2752
 - **Crashes and blank screens on iPad.** Reviewers test there. Run the iPad
   simulator before every submission.
 
-Apps that use a required-reason API need a `PrivacyInfo.xcprivacy`. The bare
-shell does not; a Capacitor plugin you add later might
-(https://capacitorjs.com/docs/ios/privacy-manifest).
+Apps that use a required-reason API need a `PrivacyInfo.xcprivacy`. Review added native code and SDKs against Apple’s [required-reason API list](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api).

@@ -41,7 +41,6 @@ const main = defineCommand({
     credits: lazy(async () => await import("./commands/credits.ts"), "creditsCommand"),
     deploy: lazy(async () => await import("./commands/deploy.ts"), "deployCommand"),
     distribute: lazy(async () => await import("./commands/distribute.ts"), "distributeCommand"),
-    factory: lazy(async () => await import("./commands/factory.ts"), "factoryCommand"),
     fork: lazy(async () => await import("./commands/fork.ts"), "forkCommand"),
     games: lazy(async () => await import("./commands/games.ts"), "gamesCommand"),
     generate: lazy(async () => await import("./commands/generate.ts"), "generateCommand"),
@@ -74,11 +73,6 @@ if (
 ) {
   const { maybeScheduleAutoUpdate } = await import("./lib/update.ts");
   maybeScheduleAutoUpdate();
-}
-
-if (subcommand === "factory") {
-  const { runFactory } = await import("./commands/factory.ts");
-  runFactory(process.argv.slice(3));
 }
 
 if (subcommand === "playtest" && process.argv.at(3) !== "run") {

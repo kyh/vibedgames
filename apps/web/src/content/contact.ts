@@ -37,7 +37,7 @@ export const contactDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: `Open an issue at [${siteConfig.issues}](${siteConfig.issues}). Include the command you ran, the full output (add \`--json\` if it was a \`vg\` command), the CLI version from \`vg --version\`, and the game slug if a deploy is involved. Issues covering the CLI, the web app, the multiplayer package and the agent skills all belong in that one repository.`,
+          text: `Open an issue at [${siteConfig.issues}](${siteConfig.issues}). Include your agent, the tool you used, the error message and the game slug if relevant. Remove credentials and private project details. Issues covering the CLI, the web app, the multiplayer package and the agent skills all belong in that one repository.`,
         },
       ],
       heading: "Bugs and feature requests",

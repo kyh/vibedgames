@@ -15,7 +15,18 @@ import { z } from "zod";
 import { asJsonObject, asNumber, parseJson } from "./json.ts";
 import { bestEffort } from "./best-effort.ts";
 
-const PHASES = ["spec", "scaffold", "assets", "build", "playtest", "ship", "plan", "work"] as const;
+const PHASES = [
+  "concept",
+  "spec",
+  "visual",
+  "scaffold",
+  "assets",
+  "build",
+  "playtest",
+  "ship",
+  "plan",
+  "work",
+] as const;
 
 /**
  * The agent advances a single game through a fixed phase machine — a durable,

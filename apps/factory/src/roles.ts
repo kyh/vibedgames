@@ -22,7 +22,14 @@ const readNext: (bb: Blackboard) => NextAssignment = (bb) => {
     if (parsed) {
       const { role } = parsed;
 
-      if (role === "designer" || role === "engineer" || role === "artist" || role === "qa") {
+      if (
+        role === "creative" ||
+        role === "visual" ||
+        role === "designer" ||
+        role === "engineer" ||
+        role === "artist" ||
+        role === "qa"
+      ) {
         return { role, task: asString(parsed.task) ?? "", type: asString(parsed.type) };
       }
     }
@@ -36,6 +43,14 @@ const readNext: (bb: Blackboard) => NextAssignment = (bb) => {
 /** Which subagent runs a given phase. `work` is routed dynamically. */
 export const roleForPhase: (phase: Phase, bb: Blackboard) => RoleName = (phase, bb) => {
   switch (phase) {
+    case "concept": {
+      return "creative";
+    }
+
+    case "visual": {
+      return "visual";
+    }
+
     case "spec": {
       return "designer";
     }
@@ -77,6 +92,11 @@ interface NextAssignment {
   task: string;
 }
 
+const brief = (bb: Blackboard) =>
+  existsSync(bb.context)
+    ? "First read ./.vgfactory/context.md for the operator's brief / reference, and honor it. "
+    : "";
+
 const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
   phase,
   state,
@@ -84,11 +104,17 @@ const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
 ) => {
   const { slug } = state;
 
-  const ctx = existsSync(bb.context)
-    ? "First read ./.vgfactory/context.md for the operator's brief / reference, and honor it. "
-    : "";
+  const ctx = brief(bb);
 
   switch (phase) {
+    case "concept": {
+      return `${ctx}Develop the creative direction and reference board for "${slug}". Seed: ${state.idea}. Inspect and preserve any existing project.`;
+    }
+
+    case "visual": {
+      return `${ctx}Direct the visual production of "${slug}" from the gameplay spec and creative board. Write .vgfactory/visual.md.`;
+    }
+
     case "spec": {
       if (state.existingProject) {
         return `${ctx}The game directory ALREADY contains a project — build UPON it, don't start over. Read the existing source (package.json, src/, index.html, any README) to understand what it is and which engine/stack it uses. Then write ./.vgfactory/spec.md describing the current game honestly and a concrete plan to finish/evolve it, and record the detected engine as a line exactly like \`engine: phaser\`, \`engine: threejs\`, or \`engine: other\`. Slug is "${slug}". Append a one-line summary to journal.md.`;
@@ -108,7 +134,7 @@ const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
     case "assets": {
       const note = state.existingProject
         ? "The project may already ship art — only generate what's MISSING or what the spec calls for; never delete existing assets."
-        : "This is the FIRST art pass — produce at least a hero, one enemy, one pickup, an impact VFX, and a background/tileset.";
+        : "Produce the priority assets in visual.md for the first playable.";
 
       return `${ctx}Read ./.vgfactory/spec.md and produce the art for "${slug}" per your role instructions. ${note} Record frame sizes and file paths in journal.md.`;
     }
@@ -150,11 +176,14 @@ const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
 
       const close = {
         artist: `Generate/update the assets, place them where the game loads them, and record file paths + exact frame sizes. When done, set the item's status to "done" in backlog.json and append a note to journal.md naming the files.`,
+        creative:
+          "Refresh concept.md and board.json with supporting captures, then mark the assignment done.",
         designer: `Append the design to the "Features & iterations" section of spec.md with crisp acceptance criteria. When done, set the item's status to "done" in backlog.json and append a note to journal.md.`,
         director: "",
         engineer: `If it's a bug, reproduce it and fix the root cause; verify with typecheck + build. When done, set the item's status to "done" in backlog.json and append a 2–3 line note to journal.md.`,
         qa: `Playtest as described, record findings in ./.vgfactory/playtest.md, and file/triage concrete items in backlog.json. Do NOT change game code — your output is findings; leave status updates to the director.`,
         shipper: "",
+        visual: "Update visual.md and mark the assignment done.",
       } satisfies Record<RoleName, string>;
 
       return `Current assignment from the director (./.vgfactory/next.json)${kind}:\n\n${next.task}\n\nDo exactly this for "${slug}". ${close[next.role]}`;

@@ -39,7 +39,7 @@ jobs:
           echo "$RUNNER_TEMP/zig-x86_64-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
 
       - name: Build every platform
-        run: pnpm -F @repo/factory build:native
+        run: pnpm -F @vibedgames/factory build:native
 
       - name: Smoke the Linux build
         working-directory: apps/factory

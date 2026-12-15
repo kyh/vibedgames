@@ -1,44 +1,16 @@
-# Install Vibedgames
+# Connect Vibedgames
 
-You are an AI coding agent. The user wants to install **Vibedgames** — a
-platform for deploying browser games to `{slug}.vibedgames.com` with
-built-in multiplayer. Execute the step below.
+Use the Vibedgames plugin or MCP server to help the user build a browser game. Reuse an existing connection. You can read the skills without signing in or installing local files.
 
-## Install skills and the CLI
+## Choose your client
 
-```
-npx vibedgames init
-```
+- **ChatGPT and Codex** — open the [Vibedgames plugin](https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789) and choose **Connect** or **Install plugin**.
+- **Claude, Claude Code, Cursor and other MCP clients** — add `https://www.vibedgames.com/mcp` as a Streamable HTTP server. See [client instructions](https://www.vibedgames.com/install/mcp).
 
-One command does two things:
+## Build the first playable version
 
-1. Installs the skills for Claude Code, Cursor, and Codex from
-   vibedgames.com (`/.well-known/agent-skills`).
-   Skills live once in `./.agents/skills/`, which Cursor and Codex read
-   directly, and are symlinked into `.claude/skills/` for Claude Code.
-   Windows without symlink support falls back to copies.
-2. Tries to globally install the `vibedgames` npm package so `vg` is on
-   PATH for subsequent commands (`vg deploy`, `vg login`, `vg whoami`).
-   This step can fail on systems where global `npm install` needs sudo
-   — init will warn but won't abort. If `vg` isn't on PATH afterward,
-   fall back to `npx vibedgames <cmd>` or tell the user to run
-   `npm install -g vibedgames` (or `sudo npm install -g vibedgames`).
+Read `skill://game-playbook/SKILL.md` or call the `skills` tool with `name` set to `game-playbook`. Ask what the player should do in the first ten seconds. Use `games_browse` for examples, the generation tools for assets, and `playtest_run` or `check` to verify the build. Use `deploy` when the user wants to publish.
 
-If you're a different agent, pass `--agent <name>` (`vg init --help`
-lists the supported ones). Any agent that reads `.agents/skills/` works
-with the default install.
+A tool that needs an account will prompt the user to sign in. Generating assets and running hosted checks can spend credits. Reading skills, deploying and hosting are free.
 
-## You're done
-
-The skills you just installed tell you how to handle prompts like _"add
-multiplayer"_, _"generate pixel art for the player"_, or _"deploy this
-game"_. The `deploy` skill will prompt the user to authenticate
-(`vg login`, device-code flow) the first time they ship something — no
-need to log in now.
-
-No shell? Connect the MCP server instead: https://www.vibedgames.com/install/mcp
-
-Docs: https://www.vibedgames.com/docs — the full CLI, API and package
-reference. https://www.vibedgames.com/llms.txt says when to reach for
-Vibedgames and what to run first. Every page on www.vibedgames.com also
-answers `Accept: text/markdown`.
+See the [developer docs](https://www.vibedgames.com/docs) for tools and authentication and the [local tools guide](https://www.vibedgames.com/install/cli) for tasks that require a shell.

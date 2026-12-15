@@ -29,6 +29,8 @@ import {
 } from "./state.ts";
 import type { AgentState, Blackboard, Phase } from "./state.ts";
 import { repeatWhile } from "./repeat-while.ts";
+import type { StudioSession } from "./studio.ts";
+import { assignmentForTurn, verifyHandoff } from "./studio.ts";
 import { appendSpan } from "./trace.ts";
 
 /** Handles the caller (TUI keys, signal handlers) uses to steer a running loop. */
@@ -95,11 +97,13 @@ const advance = (state: AgentState) => {
   const transitions = {
     assets: "build",
     build: "playtest",
+    concept: "spec",
     plan: "work",
     playtest: "ship",
     scaffold: "assets",
     ship: "plan",
-    spec: "scaffold",
+    spec: "visual",
+    visual: "scaffold",
     work: "playtest",
   } satisfies Record<Phase, Phase>;
 
@@ -182,7 +186,7 @@ const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => 
   lastApproval: null,
   lastPlaytestHead: null,
   model: opts.model,
-  phase: "spec",
+  phase: "concept",
   phaseFailures: 0,
   runner: opts.runner,
   shipped: false,
@@ -262,21 +266,30 @@ const announceRun = (
 };
 
 const qualityGate = async (
-  workspace: string,
-  phase: Phase,
+  bb: Blackboard,
   role: RoleName,
-  res: RunResult,
+  phase: Phase,
+  startedAt: number,
   reporter: Reporter,
 ) => {
+  const failure = verifyHandoff(bb, role, startedAt);
+
+  if (failure !== null) {
+    return failure;
+  }
+
+  if (role === "creative") {
+    reporter.info(`Reference board: ${bb.dir}/preview.html`);
+  }
+
   const gated =
-    res.ok &&
-    (phase === "scaffold" || phase === "build" || (phase === "work" && role === "engineer"));
+    phase === "scaffold" || phase === "build" || (phase === "work" && role === "engineer");
 
   if (!gated) {
     return null;
   }
 
-  const gate = await runGate(workspace);
+  const gate = await runGate(bb.root);
 
   if (gate.ok) {
     if (!gate.skipped) {
@@ -295,7 +308,7 @@ interface TurnOutcome {
   phase: Phase;
   role: Role;
   res: RunResult;
-  resuming: string | undefined;
+  retry: StudioSession | undefined;
   failure: string | null;
 }
 
@@ -319,7 +332,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   if (owner !== null) {
     const who = owner > 0 ? `pid ${owner}` : "another process";
     reporter.error(
-      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`pnpm stop ${opts.slug}\`, or wait for it to finish.`,
+      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`vg-factory stop ${opts.slug}\`, or wait for it to finish.`,
     );
 
     return false;
@@ -336,7 +349,10 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   const state = initWorkspace(bb, seed);
   reconcileState(bb, opts, state, reporter);
 
-  if (!(await preflight(opts.workspace, opts.runner, reporter))) {
+  if (
+    !preflight(opts.runner, reporter) ||
+    (opts.runner === "claude" && opts.codexRoles.length > 0 && !preflight("codex", reporter))
+  ) {
     process.off("exit", onExit);
     releaseLock(bb);
 
@@ -349,11 +365,12 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     );
   }
 
+  let blocked = false;
   let stopping = false;
   let paused = false;
   let checkpointSkip = false;
   let stopAtReleaseFlag = false;
-  let resumeSessionId: string | undefined;
+  let retry: StudioSession | undefined;
   let approvalNudgedHead: string | null | undefined;
   const abort = new AbortController();
 
@@ -509,7 +526,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     if (!opts.autoDeploy && !approvalPending(bb, state.lastApproval)) {
       reporter.warn(
-        `Build ready but NOT deployed — approval required. Run \`pnpm approve-game ${state.slug}\` (or press A in the dashboard) to publish it.`,
+        `Build ready but NOT deployed — approval required. Run \`vg-factory approve ${state.slug}\` (or press A in the dashboard) to publish it.`,
       );
       appendJournal(bb, "ship: build ready, awaiting human approval (not deployed).");
       const buildHead = headCommit(opts.workspace);
@@ -518,7 +535,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
         approvalNudgedHead = buildHead;
         notifyOperator(
           "factory: approval needed",
-          `${state.slug}: build ready to deploy — run \`pnpm approve-game ${state.slug}\``,
+          `${state.slug}: build ready to deploy — run \`vg-factory approve ${state.slug}\``,
         );
       }
 
@@ -602,7 +619,15 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     const turnStartedAt = Date.now();
     const useCodex = opts.runner === "codex" || opts.codexRoles.includes(role.name);
     const exec = useCodex ? runCodex : runClaude;
-    const resuming = useCodex ? undefined : resumeSessionId;
+
+    const assignment = assignmentForTurn(
+      phase,
+      role.name,
+      turnStartedAt,
+      useCodex ? undefined : retry,
+    );
+
+    const resuming = assignment.sessionId;
 
     const prompt =
       resuming !== undefined && resuming !== ""
@@ -636,34 +661,39 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     saveState(bb, state);
     reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
+    const failure = res.ok
+      ? await qualityGate(bb, role.name, phase, assignment.startedAt, reporter)
+      : (res.error ?? "") || "Runner exited without confirming completion";
+
     appendSpan(bb, {
       costUsd: res.costUsd,
       cycle: state.cycle,
-      detail: truncate(res.ok ? res.result : (res.error ?? "unknown error"), 200),
+      detail: truncate(failure ?? res.result, 200),
       durationMs: Date.now() - turnStartedAt,
       iteration: state.iteration,
       model: state.model,
       numTurns: res.numTurns,
-      ok: res.ok,
+      ok: failure === null,
       phase,
       role: role.name,
       ts: new Date().toISOString(),
       turn: state.cycle,
     });
 
-    const gateError = await qualityGate(opts.workspace, phase, role.name, res, reporter);
-
     return {
-      failure: res.ok ? gateError : (res.error ?? "unknown error"),
+      failure,
       phase,
       res,
-      resuming,
+      retry:
+        !useCodex && resuming === undefined && res.sessionId !== undefined && res.sessionId !== ""
+          ? { ...assignment, sessionId: res.sessionId }
+          : undefined,
       role,
     };
   };
 
   const handleFailure = async (outcome: TurnOutcome, failure: string) => {
-    const { phase, res, resuming, role } = outcome;
+    const { phase, res, role } = outcome;
     const stallMs = rateLimitDelayMs(failure);
 
     if (stallMs !== null && !stopping) {
@@ -697,7 +727,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       );
     }
 
-    resumeSessionId = resuming !== undefined && resuming !== "" ? undefined : res.sessionId;
+    ({ retry } = outcome);
     reporter.turnEnd({
       costUsd: res.costUsd,
       error: truncate(failure, 400),
@@ -706,10 +736,21 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     });
 
     if (state.phaseFailures >= MAX_RETRIES) {
+      if (phase === "concept" || phase === "spec" || phase === "visual" || phase === "playtest") {
+        reporter.error(
+          `Stopping at ${phase} after ${MAX_RETRIES} failures. Check the journal and resume to retry.`,
+        );
+        state.phaseFailures = 0;
+        blocked = true;
+        stopping = true;
+
+        return;
+      }
+
       reporter.warn(
         `${MAX_RETRIES} consecutive failures on "${phase}" — skipping ahead to avoid a stuck loop.`,
       );
-      resumeSessionId = undefined;
+      retry = undefined;
       notifyOperator(
         `factory: phase skipped (${state.slug})`,
         `"${phase}" failed ${MAX_RETRIES}× and was skipped — worth a look: ${truncate(failure, 140)}`,
@@ -736,7 +777,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   const finishTurn = async (outcome: TurnOutcome) => {
     const { phase, res, role } = outcome;
     state.phaseFailures = 0;
-    resumeSessionId = undefined;
+    retry = undefined;
     appendJournal(
       bb,
       `${role.name} (${phase}) done${costNote(res.costUsd)}: ${truncate(res.result)}`,
@@ -820,5 +861,5 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     totalCostUsd: state.totalCostUsd,
   });
 
-  return true;
+  return !blocked;
 };

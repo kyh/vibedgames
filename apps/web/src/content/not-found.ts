@@ -32,8 +32,8 @@ export const notFoundDoc: (pathname?: string) => Doc = (pathname?) => {
             items: [
               "[/llms.txt](/llms.txt) — what Vibedgames is for, when to use it, and the first command to run.",
               "[/sitemap.xml](/sitemap.xml) — every page on this domain.",
-              "[/docs](/docs) — the CLI, the API, the packages and the machine-readable endpoints.",
-              "[/install](/install) — install the CLI and the agent skills.",
+              "[/docs](/docs) — MCP tools, the API, the packages and the machine-readable endpoints.",
+              "[/install](/install) — connect the plugin or MCP server.",
               "[/discover](/discover) — games shipped on the platform.",
               "[/about](/about) · [/contact](/contact) · [/privacy](/privacy) — who runs this and how to reach them.",
             ],

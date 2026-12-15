@@ -45,12 +45,12 @@ const formatBytes = (bytes: number) =>
     ? `${(bytes / 1024).toFixed(1)} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
-const requireBuild = (dir: string) => {
+const requireBuild = (dir: string, requireOutput = false) => {
   if (!existsSync(dir)) {
     return fail(`Directory does not exist: ${dir}`);
   }
 
-  const build = resolveBuildDir(dir);
+  const build = resolveBuildDir(dir, requireOutput);
 
   if (build.kind === "unbuilt") {
     return fail(
@@ -328,11 +328,8 @@ const nativeArgs = {
 } as const;
 
 const NEXT_STEPS: Record<Platform, string[]> = {
-  android: [
-    "npx cap run android",
-    "npx cap build android --androidreleasetype AAB --keystorepath <keystore> --keystorepass <pass> --keystorealias <alias> --keystorealiaspass <pass>",
-  ],
-  ios: ["npx cap run ios", "npx cap open ios"],
+  android: ["gradle -p android :app:installDebug", "gradle -p android :app:bundleRelease"],
+  ios: ["open ios/App/App.xcodeproj"],
 };
 
 const requireNative = (dir: string, appId: string | undefined) => {
@@ -363,9 +360,9 @@ const requireNative = (dir: string, appId: string | undefined) => {
   }
 };
 
-const shellOrFail = async (input: Parameters<typeof prepareShell>[0]) => {
+const shellOrFail = (input: Parameters<typeof prepareShell>[0]) => {
   try {
-    return await prepareShell(input);
+    return prepareShell(input);
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
@@ -383,9 +380,9 @@ const nativeCommand = (platform: Platform, store: string) =>
       const say = narrator(args);
       const dir = path.resolve(args.dir);
       const { project, native } = requireNative(dir, args["app-id"]);
-      const buildDir = requireBuild(project.root);
+      const buildDir = requireBuild(project.root, true);
 
-      const shell = await shellOrFail({ buildDir, native, platform, project, say });
+      const shell = shellOrFail({ buildDir, native, platform, project, say });
 
       const toolchain = await checkToolchain(platform);
 

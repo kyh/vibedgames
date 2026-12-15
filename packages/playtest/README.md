@@ -144,4 +144,4 @@ A reflex that returns `null` holds nothing. Return `stuck: true` with the inputs
 
 The full contract — field meanings, what makes `seed` honest, how the model
 reads a run — is in the `playtest` skill that ships with the `vibedgames` CLI
-(`vg init` installs it). This README is the API; that skill is the method.
+(`vg init --skills` installs it). This README is the API; that skill is the method.

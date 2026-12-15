@@ -37,15 +37,21 @@ const iosMissing = async () => {
 
 const androidMissing: (env: NodeJS.ProcessEnv) => Promise<string[]> = async (env) => {
   const missing: string[] = [];
-  const hasJavaHome = env.JAVA_HOME !== undefined && existsSync(env.JAVA_HOME);
-  const java = hasJavaHome ? null : await run("java", ["-version"]);
+  const compiler = env.JAVA_HOME === undefined ? "javac" : path.join(env.JAVA_HOME, "bin", "javac");
+  const java = await run(compiler, ["-version"]);
 
-  if (java !== null && java.code !== 0) {
+  if (java.code !== 0) {
     missing.push(
       existsSync(STUDIO_JDK)
         ? `No JDK on PATH. Android Studio ships one: export JAVA_HOME="${STUDIO_JDK}"`
         : "No JDK: install JDK 21 (or Android Studio, which bundles one) and set JAVA_HOME.",
     );
+  }
+
+  const gradle = await run("gradle", ["--version"]);
+
+  if (gradle.code !== 0 || !/Gradle 9\.[1-9]\d*\./u.test(gradle.output)) {
+    missing.push("Install Gradle 9.1.0 to build the Android project on the command line.");
   }
 
   const sdk = androidSdkDir(env);

@@ -1,6 +1,6 @@
 # Google Play
 
-Needs JDK 21 and the Android SDK (Android Studio brings both). `vg distribute
+Needs Gradle 9.1.0, JDK 21 and Android SDK 36. `vg distribute
 targets` prints the exact `export JAVA_HOME=…` / `export ANDROID_HOME=…` lines
 when they are installed but not exported.
 
@@ -9,7 +9,7 @@ when they are installed but not exported.
 `vg distribute android` writes these from `vibedgames.json` on every run:
 
 - `versionName` and `versionCode` (from `version` and `build`).
-- Immersive full screen (`MainActivity.java`): system bars hidden, a swipe
+- Immersive full screen (`MainActivity.kt`): system bars hidden, a swipe
   from the edge shows them for a moment.
 - `android:screenOrientation` when `orientation` is not `any`.
 - `CAMERA` / `RECORD_AUDIO` from `permissions`, each with its hardware marked
@@ -22,9 +22,12 @@ The project targets API 36, which Play requires of every new app and update.
 ## 1. Run it
 
 ```sh
-npx cap run android                         # a running emulator or a plugged-in phone
+gradle -p android :app:installDebug
+adb shell am start -n com.yourstudio.mygame/games.vibed.shell.MainActivity
 adb exec-out screencap -p > shot.png
 ```
+
+Replace `com.yourstudio.mygame` with the app id.
 
 No device: `$ANDROID_HOME/emulator/emulator -list-avds`, then `emulator -avd
 <name> -no-window &` and `adb wait-for-device`. Debug the web view at
@@ -46,10 +49,10 @@ upload key, but every update must be signed with it.
 Raise `distribute.build`, build the game, run `vg distribute android`, then:
 
 ```sh
-npx cap build android --androidreleasetype AAB \
-  --keystorepath ~/keys/my-game-upload.jks --keystorepass YOUR_KEYSTORE_PASSWORD \
-  --keystorealias upload --keystorealiaspass YOUR_KEY_PASSWORD
-# → android/app/build/outputs/bundle/release/app-release-signed.aab
+gradle -p android :app:bundleRelease
+jarsigner -keystore ~/keys/my-game-upload.jks -signedjar app-release-signed.aab \
+  android/app/build/outputs/bundle/release/app-release.aab upload
+jarsigner -verify app-release-signed.aab
 ```
 
 Play takes only `.aab` bundles for new apps.
@@ -88,6 +91,5 @@ from a screenshot as the reference.
 - A camera or microphone permission with no privacy policy that names it.
 - A data safety form that says "no data collected" when the game talks to a
   multiplayer server.
-- A target API below Play's floor: update Capacitor (`@capacitor/*` in
-  `package.json`), delete `android/`, run `vg distribute android` again.
+- A target API below Play's floor. Update `vg` and regenerate the project.
 - A `versionCode` Play has already seen: raise `distribute.build`.

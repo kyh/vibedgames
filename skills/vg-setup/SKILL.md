@@ -1,30 +1,15 @@
 ---
 name: vg-setup
-description: "Get the `vg` CLI running and signed in to Vibedgames. Use before the first `vg` command in a session, when `vg` is not found, or when a command says not logged in."
+description: "Connect to Vibedgames through the plugin or MCP, choose tools for a game-building task, and set up the optional CLI for local work."
 ---
 
-# vg setup
+# Connect to Vibedgames
 
-Skills that run commands use the `vg` CLI. This gets it working with no global
-install. Signing in is optional. Scaffolding, coding and local playtesting work
-without an account. Only the commands that reach Vibedgames need one (step 2).
-When the user will need one, ask early, so the one human step doesn't interrupt
-a build later.
+Use the Vibedgames plugin or MCP tools when connected. Read the `game-playbook` skill first. The `skills` tool and `skill://` resources are available without signing in. If the agent needs a connection, use the [setup guide](https://www.vibedgames.com/install/mcp).
 
-## 0. MCP tools instead of the CLI
+Use `games_browse` for examples, `generate_*` for art and audio, `asset_*` for processing, `playtest_run` and `check` for hosted tests, and `deploy` for publishing. A connected tool can request OAuth when it needs an account. Skip CLI setup and CLI login for these tasks.
 
-The plugin also connects the Vibedgames MCP server. Its tools match the CLI's
-server commands, named for them with `_` for spaces: `whoami`, `credits`,
-`deploy`, `games_list`, `games_delete`, `fork`, `games_browse`, `skills`, the
-`generate_*` tools, the `asset_*` tools (`asset_status` follows their jobs),
-`playtest_run` and `check`; the server lists the ones it offers. The skills (`skills` tool) work without an account. A tool that needs
-one asks the user to sign in through the browser (OAuth) on first use, so it
-needs no token and no install.
-
-- **No shell** (ChatGPT, claude.ai): use the tools. They're the only route.
-- **With a shell:** either works. The CLI is still needed for local work:
-  `vg new`, the interactive `vg playtest` primitives, `vg distribute`, and
-  `vg deploy` of a build directory.
+Continue below for local tasks such as `vg new`, interactive browser controls and `vg distribute`, or when the agent only has a shell.
 
 ## 1. Find the CLI
 
@@ -39,7 +24,7 @@ command -v vg
   time; an alias won't carry over.
 
 `npm install -g vibedgames` puts a real `vg` on PATH. Only run it if the user
-wants that. `vg init` also adds the skills to a project for Cursor, Codex and
+wants that. `vg init --skills` also adds the skills to a project for Cursor, Codex and
 other agents.
 
 ## 2. Check sign-in

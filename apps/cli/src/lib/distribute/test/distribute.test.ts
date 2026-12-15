@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { on } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -9,12 +16,7 @@ import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { z } from "zod";
 
-import {
-  mainActivitySource,
-  readApplicationId,
-  setGradleVersion,
-  setManifest,
-} from "../android-shell.ts";
+import { setManifest } from "../android-shell.ts";
 import { auditBuild, remoteHosts } from "../audit.ts";
 import type { BuildFile } from "../audit.ts";
 import { readDistributeProject, writeDistributeFields } from "../config.ts";
@@ -297,16 +299,6 @@ test("the Android manifest gains orientation and permissions once, and loses the
   assert.equal(setManifest(once, { ...NATIVE, orientation: "any", permissions: {} }), MANIFEST);
 });
 
-test("Gradle takes the version; the activity is declared in the app's package", () => {
-  const gradle = 'applicationId "com.studio.game"\nversionCode 1\nversionName "1.0"\n';
-  assert.equal(readApplicationId(gradle), "com.studio.game");
-  assert.equal(
-    setGradleVersion(gradle, NATIVE),
-    'applicationId "com.studio.game"\nversionCode 7\nversionName "1.2.0"\n',
-  );
-  assert.match(mainActivitySource("com.studio.game"), /^package com\.studio\.game;/u);
-});
-
 test("every portal that needs an SDK or review says so", () => {
   assert.equal(findPortal("poki")?.limits.network, "restricted");
   assert.equal(findPortal("itch")?.limits.maxFiles, 1000);
@@ -427,4 +419,94 @@ test("--preview packs, then serves the zip until stopped", async (t) => {
   assert.match(await game.text(), /hi/u);
   const page = await fetch(result.preview.url);
   assert.equal(page.status, 200);
+});
+
+for (const platform of ["ios", "android"]) {
+  test(`${platform} bundles local assets, refreshes permissions and removes stale assets`, () => {
+    const root = makeTmpDir(cleanups, "vg-native-");
+    const dist = path.join(root, "dist");
+    const config = path.join(root, "vibedgames.json");
+    const ios = platform === "ios";
+    const output = path.join(root, platform);
+    const game = path.join(output, ios ? "App/App/game" : "app/src/main/assets/game");
+
+    const metadata = path.join(
+      output,
+      ios ? "App/App/Info.plist" : "app/src/main/AndroidManifest.xml",
+    );
+
+    const settings = path.join(
+      output,
+      ios ? "App/App.xcodeproj/project.pbxproj" : "app/build.gradle",
+    );
+
+    mkdirSync(dist);
+    writeFileSync(
+      config,
+      JSON.stringify({
+        slug: "my-game",
+        name: "A & B",
+        distribute: { ...NATIVE, icon: undefined },
+      }),
+    );
+    writeFileSync(path.join(dist, "index.html"), "first");
+    writeFileSync(path.join(dist, "old.js"), "old");
+    const initial = vg(root, platform, "--json");
+    assert.equal(initial.code, 0, initial.stderr);
+    assert.match(initial.stdout, /"icon": false/u);
+    assert.equal(existsSync(path.join(root, "package.json")), false);
+    assert.equal(readFileSync(path.join(game, "old.js"), "utf-8"), "old");
+    assert.match(
+      readFileSync(metadata, "utf-8"),
+      ios ? /NSCameraUsageDescription/u : /permission.CAMERA/u,
+    );
+    assert.match(readFileSync(settings, "utf-8"), /com\.studio\.game/u);
+    assert.match(readFileSync(settings, "utf-8"), /1\.2\.0/u);
+
+    if (ios) {
+      writeFileSync(
+        settings,
+        readFileSync(settings, "utf-8").replace(
+          "PRODUCT_NAME = App;",
+          "PRODUCT_NAME = App; DEVELOPMENT_TEAM = TEAM;",
+        ),
+      );
+    }
+
+    writeDistributeFields(root, { build: 8, permissions: {} });
+    unlinkSync(path.join(dist, "old.js"));
+    writeFileSync(path.join(dist, "index.html"), "second");
+    const refreshed = vg(root, platform, "--json");
+    assert.equal(refreshed.code, 0, refreshed.stderr);
+    assert.equal(readFileSync(path.join(game, "index.html"), "utf-8"), "second");
+    assert.equal(existsSync(path.join(game, "old.js")), false);
+    assert.doesNotMatch(
+      readFileSync(metadata, "utf-8"),
+      /NSCameraUsageDescription|permission.CAMERA/u,
+    );
+    assert.match(
+      readFileSync(settings, "utf-8"),
+      ios ? /CURRENT_PROJECT_VERSION = 8/u : /versionCode 8/u,
+    );
+
+    if (ios) {
+      assert.match(readFileSync(settings, "utf-8"), /DEVELOPMENT_TEAM = TEAM/u);
+    }
+  });
+}
+
+test("native generation leaves existing projects and linked files alone", () => {
+  const root = makeTmpDir(cleanups, "vg-native-");
+  mkdirSync(path.join(root, "dist"));
+  writeFileSync(path.join(root, "dist/index.html"), "game");
+  writeFileSync(
+    path.join(root, "vibedgames.json"),
+    JSON.stringify({ slug: "my-game", distribute: { ...NATIVE, icon: undefined } }),
+  );
+  mkdirSync(path.join(root, "ios"));
+  assert.match(vg(root, "ios").stderr, /move it aside/u);
+  assert.equal(existsSync(path.join(root, "ios/App")), false);
+  symlinkSync(path.join(root, "vibedgames.json"), path.join(root, "dist/leak"));
+  assert.match(vg(root, "android").stderr, /symbolic link/u);
+  assert.equal(existsSync(path.join(root, "android")), false);
 });

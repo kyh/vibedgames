@@ -110,8 +110,12 @@ a zip: `references/youtube-playables.md`.
 
 ## 3. Native apps
 
-A native app is the same build inside a Capacitor shell. Everything about the
-shell comes from the `distribute` block of `vibedgames.json`:
+The app bundles the build locally in a Swift WKWebView on iOS or a Kotlin
+WebView on Android. Run these commands locally in the game project. Building
+the generated iOS project needs a Mac with Xcode. Android builds need
+Gradle 9.1.0, JDK 21 and Android SDK 36.
+
+Configure the shell in the `distribute` block of `vibedgames.json`:
 
 ```json
 {
@@ -144,13 +148,10 @@ vg distribute ios --app-id com.yourstudio.mygame --json   # first run saves the 
 vg distribute android --json
 ```
 
-Each run installs Capacitor if the project lacks it, creates `ios/` or
-`android/` if missing, copies the current build in, and rewrites identity,
-version, orientation, permissions, icons and splash screens from
-`vibedgames.json`. **Run it again after every build and every config change.**
-Do not hand-edit what it manages (`Info.plist` keys, the manifest's
-`vg:distribute` block, `MainActivity.java`, `capacitor.config.json`): the next
-run overwrites it. Commit `ios/` and `android/`.
+Each run refreshes the bundled files, native source, metadata, icons and
+launch appearance. Run it after every build and config change. Keep the
+`.vg-native` marker with the project. Changes to generated files are
+overwritten. Xcode signing settings in the project file survive a refresh.
 
 ```json
 {
@@ -161,7 +162,7 @@ run overwrites it. Commit `ios/` and `android/`.
   "icon": true,
   "project": "/abs/project/ios/App/App.xcodeproj",
   "toolchain_missing": [],
-  "next": ["npx cap run ios", "npx cap open ios"]
+  "next": ["open ios/App/App.xcodeproj"]
 }
 ```
 
@@ -175,10 +176,11 @@ Run it before you call it done. A shell that builds can still show a blank
 web view:
 
 ```sh
-npx cap run ios --target "$(xcrun simctl list devices available | grep -m1 -oE '[0-9A-F-]{36}')"
-xcrun simctl io booted screenshot shot.png     # look at it: the game, edge to edge
+open ios/App/App.xcodeproj   # Select a simulator in Xcode and press Run.
+xcrun simctl io booted screenshot shot.png
 
-npx cap run android                            # an emulator or a plugged-in phone
+gradle -p android :app:installDebug
+adb shell am start -n com.yourstudio.mygame/games.vibed.shell.MainActivity
 adb exec-out screencap -p > shot.png
 ```
 
@@ -217,8 +219,8 @@ submitted by a service on someone else's behalf (guideline 4.2.6).
 - **`No app id yet`** → pass `--app-id` once; it is saved to `vibedgames.json`.
 - **`no build output`** → run the project's build; the source `index.html` cannot ship.
 - **`The game must sit in its own folder`** → a plain-HTML game: move it into `dist/` so the shell has one folder to copy.
-- **`capacitor.config.ts is in the way`** → move its settings into `capacitor.config.json` and delete it.
-- **`android/ was created as …`** → the `appId` changed; delete `android/` and run again.
+- **Existing native project** → move the folder aside before generating a new project.
+- **Different appId** → restore the original id or move the old folder aside.
 - **Blank screen in the app, fine in the browser** → an absolute path or a request the shell blocks. Open Safari → Develop → Simulator (or `chrome://inspect` for Android) and read the console.
 - **Old game in the app** → you built but did not re-run `vg distribute <platform>`.
 - **Portal shows a 403 or a file listing** → the zip was made by hand with a folder at its root. Use the zip this command wrote.
