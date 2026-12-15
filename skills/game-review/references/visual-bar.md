@@ -1,8 +1,9 @@
 # Visual bar: hold a game to real reference shots
 
-For when looks matter: the user names a game it should look like, asks for a
-"polished" or "studio-quality" pass, or the game plays fine but its screenshots
-read like a browser toy. It costs real rounds — skip it for a jam prototype.
+Use this review by default for finished games. An explicit prototype can
+skip it. Run it before promoting a prototype to a showcase or a default
+example. Select references that match the intended audience and art direction.
+Use store marketing images only as supplementary art references.
 
 The idea: _playable is the floor, visual parity is the gate._ Lock real
 screenshots of shipped games, write a per-game bar from them, and let a fresh
@@ -57,12 +58,36 @@ Core five, always present (wording adapts to 2D refs; intent doesn't):
 | C4  | Live capture         | every still is a `vg playtest screenshot` of the running build at the current commit; crop only                                                                                                      | mockups, composited plates, retouching, old build                                |
 | C5  | In motion            | frames sampled across a real run match still quality                                                                                                                                                 | placeholders, missing textures, flicker, popping, z-fighting                     |
 
-Game-specific (C6+) — only what the refs actually show, each with observables:
+For each 2D casual game, add these observable checks to the core five.
+Tie each to a specific reference and record the evidence for each mode.
+
+- **C6 Composition.** At phone and desktop sizes the player can distinguish
+  interactive pieces from scenery. Check the actual playable area, type,
+  controls and surrounding space at both sizes.
+- **C7 Action.** With status text covered and audio muted, a fresh reviewer
+  can point to the action and distinguish its outcomes. If a character leads
+  the scene, its pose or expression responds to what happened. A shared idle
+  bounce or a label change alone fails. Sample contact through release on
+  both branches. Fail if a prop crosses a closed joint or detaches during
+  recoil. Check that the next target requires a new action.
+- **C8 Resolution.** Capture the last move through replay. The scene makes
+  success and failure distinct where both exist. Verify that available sound
+  cues land with the action and that reduced motion preserves the result.
+  Blur the result alongside the gameplay frame. Fail if the persistent HUD
+  or backdrop competes with the outcome. Check replay after partial progress.
+
+Additional game-specific criteria — only what the refs actually show, each with observables:
 HUD craft (`game-ui`), hero silhouette readability, VFX that lights the scene
 (`vfx`), night/threat grade, crowd or horde density, wet reflections, far-field
 depth, a genre signature named in `LOOK.md`. Never "feels premium".
 
 ## 5. Build the art in this order
+
+For vector games first establish the background values and focal silhouette,
+then finish one playable interaction using `vector-art` and `motion-design`.
+Use `character-rigging` and `procedural-animation` when a character performs
+the action. Review the full interaction before reusing it across modes.
+For spatial scenes follow the sequence below.
 
 Lighting first — it's the cheapest lever and multiplies every asset after it.
 After each step, capture and run a critic check scoped to that step's criteria.

@@ -16,6 +16,18 @@ from a text description of a frame.
 
 Fixes change every frame, so re-capture everything; partial sets are rejected.
 
+For casual 2D games, include a phone viewport and a desktop viewport at
+native aspect ratios. Capture each mode during play and at the result.
+Include the original input-to-result clip alongside sampled frames so a
+reviewer can assess timing. Supply a second viewing with status copy covered
+and sound muted for C7. Keep originals intact for all visual comparisons.
+View the silent action first, before reading the builder's explanation.
+In addition to evenly sampled frames, inspect consecutive frames around
+contact and release on hit and miss. Compare blurred gameplay and result
+pairs separately. Capture the first playable frame after a success.
+Record sound and reduced-motion observations separately. If media cannot
+be evaluated, mark the relevant criterion unverified.
+
 1. **Stills** — one per ref, framed to that ref's slot, camera distance and
    subject. `vg playtest set viewport 1920 1080` first, then drive the game to
    the state with `__GAME_TEST_HOOKS__`, freeze it (`playtest` →
@@ -60,7 +72,13 @@ refs/ + refs/SOURCES.md, captures/still-*.png + MANIFEST.md,
 captures/comparison-*.png and comparison-*-blur.png, captures/motion/frame-*.png.
 Previous verdict: <path or none>. Scope: <all | C1,C3 | ...>. Round: R<n>. Commit: <sha>.
 
-1. Inventory. One still per ref at matched framing, ≥1920×1080, manifest lists
+For casual 2D games, watch the muted clip with status text covered first.
+Record the action and result before reading the unmasked status. Review the
+original clip, sound and reduced-motion evidence for C8. Missing evidence
+requires RECAPTURE.
+
+1. Inventory. One still per ref at matched framing (≥1920×1080 for desktop,
+   native phone viewport for mobile), manifest lists
    <sha>, every comparison has a -blur twin, 8–12 motion frames. Anything short →
    VERDICT: RECAPTURE with a numbered list, and stop. Never use RECAPTURE to
    dodge a FAIL ("capture from a more flattering angle" is a FAIL).

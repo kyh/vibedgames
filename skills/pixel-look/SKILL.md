@@ -11,6 +11,9 @@ like and how to tell whether it does. `pixel-art` and
 owns how sprites move. This skill owns the decisions that make those assets
 read as one finished picture. It is the 2D twin of `look`, which covers 3D.
 
+For smooth illustrated characters or a painted scene with a moving rig,
+use `vector-art`. Apply the pixel grid checks only to pixel-art layers.
+
 References:
 
 - [references/light-2d.md](references/light-2d.md): Phaser 4 lights and

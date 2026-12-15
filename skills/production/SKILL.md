@@ -18,7 +18,7 @@ Write the bar in the first hour. It is one file, `art/BAR.md`, the same one
 
 - The reference frames per screen (named shipped games or the person's
   concept art) and the criteria C1–Cn they justify (`game-review` →
-  `references/visual-bar.md`; `look` or `pixel-look` for the statements).
+  `references/visual-bar.md`; `look`, `vector-art` or `pixel-look` for the statements).
 - A Budgets section: target devices, the frame-rate floor, load and size
   budgets (`ship-ready`), and spend caps for generation (`vg generate
   pricing` per endpoint, and a total the person agreed to).

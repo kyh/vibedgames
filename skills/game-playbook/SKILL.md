@@ -25,25 +25,39 @@ ship before the craft pass.
 1. **Scaffold.** `vg new <slug> --engine phaser` for 2D, `--engine threejs` for
    3D. (See the `phaser` / `threejs` skills.) The template is a skeleton, not a
    game — you will replace its placeholder scene and logo.
-   **Looks matter?** (user names a game it should look like, or wants a
-   polished/studio pass) — lock 4–8 real reference screenshots and a per-game
-   visual bar _before_ any art: `game-review` → `references/visual-bar.md`.
-   A locked bar replaces step 2's order with that file's light-first order (light and grade
-   over placeholders → surfaces → density → HUD → motion).
-2. **Generate the art FIRST.** The route depends on the engine you scaffolded:
+   **Set the quality target by default.** For finished games, lock 4–8
+   gameplay screenshots from leading shipped games in the target genre and
+   medium before art starts. Use `game-review` → `references/visual-bar.md`.
+   Prove one complete interaction before expanding to more modes. An
+   explicit rough prototype can defer review until the production pass.
 
-   **2D (`--engine phaser`)** — decide the look in `pixel-look` first
-   (internal resolution, one palette). Then, in this order:
-   - hero character still (`pixel-art` Recipe 1) → its animations as pose
-     boards (`animated-spritesheets`: one board per action, sliced and packed
-     into `spritesheet.png` + JSON with the exact frame size).
-   - enemies / pickups / projectiles, the same way.
-   - **impact + ability VFX on PURE BLACK** (slash arcs, explosions, muzzle
-     flashes) — render them with `BlendModes.ADD` so black is free transparency,
-     no alpha pass needed. A generated video, sliced into a frame strip, makes
-     great fire/explosion (see `pixel-art` Recipe 5).
-   - ground/tiles or a parallax/arena backdrop.
-     Replace the template's logo/bg — never ship placeholder art.
+2. **Choose the art workflow per layer.** Respect the requested style and
+   supplied assets. Use the visual bar for build order.
+
+   **2D (Phaser)**
+
+   - **Vector or illustrated characters.** Start with `vector-art`. Separate
+     moving parts with `character-rigging` and time anticipation, contact,
+     recovery and misses with `procedural-animation`. Use `motion-design`
+     for controls, rewards and replay. Finished code-drawn art can ship.
+   - **Hybrid scenes.** Pair a painted setting from `generate` with an
+     articulated hero. Match the scene's light, contact shadows and palette.
+     Frame the play area for phone and desktop. Keep the hero, targets and
+     controls independent of the backdrop.
+   - **Sprite animation.** Use `animated-spritesheets` for frame animation.
+     For pixel art, set the internal resolution and palette in `pixel-look`
+     first, then work in this order:
+
+     - hero character still (`pixel-art` Recipe 1) → its animations as pose
+       boards (`animated-spritesheets`: one board per action, sliced and packed
+       into `spritesheet.png` + JSON with the exact frame size).
+     - enemies / pickups / projectiles, the same way.
+     - **impact + ability VFX on PURE BLACK** (slash arcs, explosions, muzzle
+       flashes) — render them with `BlendModes.ADD` so black is free transparency,
+       no alpha pass needed. A generated video, sliced into a frame strip, makes
+       great fire/explosion (see `pixel-art` Recipe 5).
+     - ground/tiles or a parallax/arena backdrop.
+       Replace the template's logo/bg — never ship placeholder art.
 
    **3D (`--engine threejs`)** — meshes and props, not sprite sheets:
    - hero characters and organic shapes, rigged and animated or not →
@@ -66,7 +80,9 @@ ship before the craft pass.
    routes:
    - 2D still sprite or prop: `generate image --background transparent` (or
      `generate remove-background`).
-   - 2D animated character: `asset sprite-prompt anchor` → `generate image`
+   - Articulated 2D character: draw the layered rig with `vector-art` and
+     `character-rigging`. Use the sheet workflow only for frame-based parts.
+   - Frame-animated 2D character: `asset sprite-prompt anchor` → `generate image`
      (the anchor) → `asset sprite-prompt pose-board` → `generate image` with
      the anchor as reference → `asset process-sheet` → `load.spritesheet`
      with the frame size its JSON reports (`animated-spritesheets`).
@@ -78,17 +94,19 @@ ship before the craft pass.
      when `asset inspect` shows heavy textures; `asset render` to look at it).
    - Sound: `generate sound|music|speech` → `asset audio-master`.
 
-3. **Core loop with the proven shell** (see `phaser`): full-screen
+3. **Core loop.** For fixed boards and single-screen games, fit the stage
+   to the viewport, keep tap targets stable and drive the rig from game
+   state. For scrolling sprite games use the `phaser` shell with full-screen
    `Scale.RESIZE`, a **zoom-aware follow camera** (clamp the centre yourself —
    Phaser's `setBounds` reveals void), directional `applyAnim(dir, moving)`,
    Arcade physics for movement + `overlap` hit detection, `load.spritesheet`
    with the EXACT frame dims you normalized to.
 4. **Craft pass** — the checklist below. This is what makes it great.
 5. **Verify it's actually fun.** Run it (see `playtest` / `run`), play it —
-   move, attack, take a hit, die, restart. A game that only "looks done" in a
+   try the main action, succeed, miss, finish a round and restart. A game that only "looks done" in a
    static screenshot usually feels dead in motion. Tune speeds/cooldowns/spawn
    rates until the core loop is satisfying in the first 10 seconds.
-   With a visual bar locked, run the critic loop before shipping: capture,
+   For finished games, run the critic loop before shipping: capture,
    a fresh critic subagent scores against the refs, fix the punch list, repeat
    until every criterion passes — `game-review` → `references/critic-loop.md`.
    Then the adversarial gate: `game-review` spawns fresh reviewer agents (a
@@ -104,9 +122,9 @@ ship before the craft pass.
 
 ## The craft checklist
 
-Apply most of these to every interactive moment (hit, kill, pickup, jump, land,
-damage). Each is a few lines; together they're the whole difference. The
-numbers live in `game-feel`.
+Match feedback to the action. For a sorting puzzle, show the piece travel,
+settle and change the board. For a pet, stage anticipation and a reaction
+that depends on the choice. For action games, select from these techniques.
 
 - **Screen shake** from one trauma value, not stacked `camera.shake()` calls;
   the offset is `maxOffset × trauma²` from smooth noise (numbers: `game-feel`
@@ -201,7 +219,7 @@ This playbook is the index; when a step needs real depth, load the module:
   loudness per family, generated banks, QA without ears.
 - `look` — 3D art direction: reference as pass/fail statements, tone curve,
   fog and horizon, grade, honest materials, lighting characters can read in.
-- `pixel-look` — 2D and pixel-art direction: internal resolution, clusters,
+- `pixel-look` — pixel-art direction: internal resolution, clusters,
   value planes, one shared palette, parallax depth, light that stays on its
   layer, measured bars.
 - `action-3d` — enemies and bosses, first-person weapons, collision that
@@ -220,7 +238,6 @@ references (`visual-bar.md`, `critic-loop.md`, `quality-bar.md`).
 
 ## Remember
 
-A great first game = generated art (not placeholders) + a tight full-screen
-follow camera + a core loop where every hit shakes, flashes, knocks back, and
-sprays particles. Build the art, build the loop, then spend real time on the
-craft pass — it's 10% of the code and 90% of the difference.
+Watch a first-time player attempt one complete round without hints from
+the builder. Record where they hesitated, how they recognized the result
+and whether they could start again. Report any missing playtest evidence.

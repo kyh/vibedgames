@@ -16,7 +16,7 @@ Use it at every "done": the end of a `production` round, before `deploy` of a
 build anyone will see, and whenever the person asks for AAA quality, polish
 or taste.
 
-This skill owns how a game is judged. `look` and `pixel-look` decide what the
+This skill owns how a game is judged. `look`, `vector-art` and `pixel-look` decide what the
 frame should be; the bar that holds it to real references, the captures and
 the critic live here:
 
@@ -129,7 +129,11 @@ Then it runs three more checks the criteria pass misses:
   or a HUD that looks like a web page, generic AI gloss (soft gradients,
   plastic shading, purple-blue everything), empty or flat-lit scenes, effects
   louder than the action, a title screen that sells nothing.
-- **Pixel bars** (2D and pixel-art games): it measures native-resolution
+- **Illustrated 2D** (`vector-art`): check the hero against its surroundings
+  for consistent lighting and contact. Review the silent sequence before
+  reading status copy. Verify contact through release on hits and misses,
+  then compare the blurred play and result frames.
+- **Pixel bars** (pixel-art layers): it measures native-resolution
   captures with `pixel-look` → `references/measure.md` (lone pixels,
   flat share, contrast, largest flat region, dark share, colour count) against
   the refs' range, and checks integer scale, one pixel size, one palette and
