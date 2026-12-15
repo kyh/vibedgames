@@ -63,7 +63,7 @@ Any model input parameter can be passed as `--<param> <value>`. Run `vg generate
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--<param>`             | Any model input parameter                                                                                                                                                                                                                                                                                                                   |
 | `--async`               | Submit to queue without waiting, returns a `request_id`                                                                                                                                                                                                                                                                                     |
-| `--provider <name>`     | Backend for this run: `vibedgames`, or `codex` for **image generation** through a locally-installed Codex CLI (see below). Without it, the saved `generate.provider` preference applies; the literal endpoint `codex` always uses Codex.                                                                                                    |
+| `--provider <name>`     | Backend for this run: `vibedgames`, or `codex` for **image generation** through a locally-installed Codex CLI (see below). Without it, the saved `generate.provider` preference applies; the literal endpoint `codex` implies Codex unless overridden.                                                                                      |
 | `--download [template]` | Save every media URL in the result. Optional template uses `{index}`, `{name}`, `{ext}`, `{request_id}` placeholders. Omitted → cwd with source file names. Trailing `/` or existing dir → dir + source names. Plain filename + multiple outputs → `_1`, `_2` collision suffixes. Downloaded paths appear under `downloaded_files` in JSON. |
 
 ### Provider: codex (use your own Codex plan for images)
@@ -141,10 +141,9 @@ vg generate status fal-ai/veo3.1 <request_id> --download ./out/ # implies --resu
 
 ```bash
 vg generate upload ./knight.png
-vg generate upload https://example.com/image.png
 ```
 
-Accepts a local path or a remote URL. Returns a CDN URL usable as model input.
+Pass a local file path. The command returns a hosted URL usable as model input. If you already have a supported URL, pass it directly to the model’s URL field.
 
 ## pricing: cost per call
 
@@ -173,7 +172,8 @@ vg update   # update the CLI and the Vibedgames skills
 
 ## Agent-first design
 
-All commands emit structured JSON when piped or called with `--json`, and
+Use `--json` or set `VG_JSON_OUTPUT=1` for structured output, even in a pipe.
+
 `--field` pulls one value out of it so nothing has to be piped through a JSON
 processor:
 
@@ -205,17 +205,20 @@ vg generate run fal-ai/flux/dev \
 ### Async submission, then poll until done
 
 ```bash
-REQ=$(vg generate run <endpoint_id> --prompt "..." --async --field request_id)
+ENDPOINT=fal-ai/flux/dev
+REQ=$(vg generate run "$ENDPOINT" --prompt "pixel-art slime" --async --field request_id) || exit 1
+printf 'Request ID %s\n' "$REQ" >&2
 
 # Poll until status is COMPLETED
-while true; do
- STATUS=$(vg generate status <endpoint_id> "$REQ" --field status)
+for attempt in {1..120}; do
+ STATUS=$(vg generate status "$ENDPOINT" "$REQ" --field status) || exit 1
  [ "$STATUS" = "COMPLETED" ] && break
- [ "$STATUS" = "FAILED" ] && { vg generate status <endpoint_id> "$REQ" --json; exit 1; }
+ [ "$STATUS" = "FAILED" ] && { vg generate status "$ENDPOINT" "$REQ" --json; exit 1; }
  sleep 5
 done
+[ "$STATUS" = "COMPLETED" ] || exit 1  # Resume polling the same request later.
 
-vg generate status <endpoint_id> "$REQ" \
+vg generate status "$ENDPOINT" "$REQ" \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
@@ -225,7 +228,7 @@ vg generate status <endpoint_id> "$REQ" \
 ```bash
 URL=$(vg generate upload ./input.png --field url)
 vg generate run fal-ai/nano-banana-pro/edit \
- --image_urls "$URL" \
+ --image_urls "[\"$URL\"]" \
  --prompt "..." \
  --download "./out/{request_id}_{index}.{ext}" \
  --json

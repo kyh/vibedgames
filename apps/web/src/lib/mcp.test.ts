@@ -180,7 +180,7 @@ describe("mcp endpoint", () => {
       .parse(body);
 
     assert.strictEqual(result.serverInfo.name, "vibedgames");
-    assert.doesNotMatch(result.instructions, /Bearer|VG_TOKEN|npx/u);
+    assert.doesNotMatch(result.instructions, /Bearer|VG_TOKEN|npx|`vg /u);
 
     const tools = await listTools();
     const live = new Set(tools.map((tool) => tool.name));
@@ -823,6 +823,20 @@ describe("deployGuidance", () => {
     assert.match(
       deployGuidance("pong", { ...staged, uploads: [{ ...upload, path: "index.html" }] }),
       /^PUT each file in uploads/u,
+    );
+  });
+
+  test("uploads every staged file and the source archive before publishing", () => {
+    const advice = deployGuidance("pong", {
+      ...staged,
+      bundleUpload: upload,
+      sourceUpload: upload,
+      uploads: [{ ...upload, path: "cover.png" }],
+    });
+
+    assert.match(
+      advice,
+      /bundleUpload\.url.*each file in uploads.*sourceUpload\.url.*publish: true/u,
     );
   });
 

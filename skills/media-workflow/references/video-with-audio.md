@@ -46,7 +46,6 @@ vg generate run mirelo-ai/sfx2.0/video-to-audio \
  --video_url "$URL_VIDEO" \
  --text_prompt "dungeon ambience, distant dripping water, low torch crackle" \
  --download "./outputs/with-audio/{request_id}_{index}.{ext}" \
- --async \
  --json
 ```
 

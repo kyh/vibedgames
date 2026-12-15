@@ -50,7 +50,7 @@ export const updateCommand = defineCommand({
   args: updateArgs,
   meta: {
     description:
-      "Update the vg CLI and skills to latest (runs daily; `vg config set update.auto false` stops that).",
+      "Update the vg CLI and any installed skills (daily version check; `vg config set update.auto false` stops that).",
     name: "update",
   },
   run: async ({ args, rawArgs }) => {
@@ -64,7 +64,7 @@ export const updateCommand = defineCommand({
       return;
     }
 
-    consola.start("Updating the vg CLI and Vibedgames skills...");
+    consola.start("Updating the vg CLI and any installed Vibedgames skills...");
 
     const [cli, skills] = await Promise.all([
       run(manager, globalInstallArgs(manager)),

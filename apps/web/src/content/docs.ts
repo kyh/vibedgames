@@ -11,7 +11,7 @@ export const docsDoc: Doc = {
     },
     {
       kind: "p",
-      text: "Reading skills and browsing examples are public. A tool that acts on your account asks you to sign in. Hosted playtests, processing and generation use credits. Hosting and deployment are free.",
+      text: "Reading skills and browsing examples are public. A tool that acts on your account asks you to sign in. Hosted playtests, checks and other container jobs charge for compute time, starting at $0.01. Generation prices depend on the model. Hosting and deployment are free.",
     },
   ],
   path: "/docs",
@@ -59,11 +59,11 @@ export const docsDoc: Doc = {
         },
         {
           kind: "p",
-          text: "For a hosted test, call `generate_upload`, PUT the built game as a gzipped tar archive to the upload URL and pass the resulting file URL to `playtest_run` or `check`. Use `asset_status` to follow the job.",
+          text: "For a hosted test, pack the build as a gzipped tar with `index.html` at the root. Call `generate_upload` with `fileName` and `contentType`, then PUT the archive to `uploadUrl` with the returned `headers`. Pass `fileUrl` as `archive_url` to `playtest_run` or `check`. Use `check` with `canvas` to check rendering without test hooks. Both `scripted-playtest` and `playtest_run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` when opened with `?test=1`. Follow a returned `job_id` with `asset_status`.",
         },
         {
           kind: "p",
-          text: "To publish a build, call `deploy` with `bundle: true`, PUT the archive to `bundleUpload`, then call `deploy` with the returned `deploymentId` and `publish: true`. For small games, send text files and generated asset URLs directly. Set `source: true` to make the game forkable.",
+          text: "To publish, call `deploy` with a `slug` and `bundle: true`. PUT the gzipped tar to `bundleUpload.url` with `bundleUpload.headers`, then call `deploy` with the same `slug`, the returned `deploymentId` and `publish: true`. Add `source: true` on the publish call to make the built files forkable. For small games, you can send text files and generated asset URLs directly in `files` with the slug and `publish: true`.",
         },
         {
           kind: "p",

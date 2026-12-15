@@ -18,8 +18,7 @@ Once connected, try this prompt.
 click **Connect** (or **Install plugin**) and sign in to Vibedgames. In a chat, type
 `@vibedgames` or pick it from **+**. The same listing brings the skills into Codex.
 
-**Claude (claude.ai, Claude Desktop, mobile).** The directory listing is on its
-way; until then add it as a custom connector:
+**Claude (claude.ai, Claude Desktop, mobile).** Add Vibedgames as a custom connector.
 
 1. Open [Customize → Connectors → Add custom connector](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Vibedgames&connectorUrl=https%3A%2F%2Fwww.vibedgames.com%2Fmcp)
    (**+ Add** → **Add custom connector**).
@@ -75,10 +74,10 @@ API procedure is `<router>.<command>` (`vg games list` → `games_list` →
 `auto` runs locally when the tools are installed and in a Vibedgames container
 otherwise.
 
-Games import two npm packages:
+Games can use these packages for multiplayer, controls and testing.
 [`@vibedgames/multiplayer`](./packages/multiplayer) (host-authoritative shared
-state over WebSockets) and [`@vibedgames/gamepad`](./packages/gamepad) (touch
-and controller input).
+state over WebSockets), [`@vibedgames/gamepad`](./packages/gamepad) (touch
+and controller input) and [`@vibedgames/playtest`](./packages/playtest) (diagnostics and test hooks).
 
 Deploys, hosting and multiplayer are free. Generation and cloud runs bill against
 your credit balance (`vg credits`).

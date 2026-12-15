@@ -459,7 +459,7 @@ const main = async (argv: readonly string[]) => {
 
   if (chromium === null) {
     console.error(
-      "Playwright not found. Install it: pnpm add -D playwright (Chromium is pre-resolved in this environment).",
+      "Playwright not found. In the game project run npm install -D playwright and npx playwright install chromium.",
     );
 
     return 2;

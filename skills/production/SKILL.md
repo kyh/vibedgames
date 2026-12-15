@@ -1,6 +1,6 @@
 ---
 name: production
-description: "Run a long game build — one agent or many — so the person's notes land in few rounds: a written bar, a register of their asks in their own words, streams that own their paths, rounds that end in a deployed build, and updates that show evidence. Use when a game takes many rounds of feedback, several agents share one game, or fixes keep not reaching the build."
+description: "Run a long game build — one agent or many — so the person's notes land in few rounds: a written bar, a register of their asks in their own words, streams that own their paths, rounds that end in a tested build, and updates that show evidence. Use when a game takes many rounds of feedback, several agents share one game, or fixes keep not reaching the build."
 ---
 
 # Production
@@ -13,8 +13,9 @@ the operating system for a build that runs over many rounds. It sits on top of
 
 ## Before the first build: the bar
 
-Write the bar in the first hour. It is one file, `art/BAR.md`, the same one
-`game-review` judges against:
+Write the criteria in the project brief (`art/BAR.md` by default).
+In factory runs use the existing `.vgfactory/spec.md` and visual guide.
+Use the same criteria in `game-review`.
 
 - The reference frames per screen (named shipped games or the person's
   concept art) and the criteria C1–Cn they justify (`game-review` →
@@ -40,22 +41,19 @@ Every spec number lives in that file and nowhere else.
 - **Rank by repeats.** A note the person gave three times outranks anything
   new. Twice-reported classes get an automated check (`playtest`) that sees
   the problem the way they do.
-- **Status rises only on evidence** from the exact deployed build, gathered by
+- **Status rises only on evidence** from the exact build under review, gathered by
   someone other than whoever made the fix.
 - Superseded asks are marked, not deleted.
 
 ## Rounds
 
-- **A round ends in a build the person can open.** `vg deploy` from a clean
-  tree under the review slug (`<game>-review`, as `game-review` → Running the
-  gate sets it up), then open the URL yourself, play through the real menu,
-  capture, and only then report. "Done" means seen in that build.
-- **The builder never grades the round.** Before reporting a round as done,
-  run `game-review`: a fresh adversarial panel plays the deployed build and
-  its findings, with evidence, are what the update reports.
-- **Two addresses, one rule.** The review slug always serves the newest
-  round. The game's own `{slug}.vibedgames.com` changes only after the
-  `game-review` gate passes, so players never get an unreviewed build.
+- **End each round with a playable build.** Serve the built files locally
+  or open an authorized preview. Play through the real entry point and
+  capture the result before reporting.
+- **Review with evidence.** Run `game-review` on that build and report
+  findings. Keep publishing separate. A review slug is public and requires
+  authorization. In factory runs only the assigned shipper may deploy.
+
 - **Each round fixes the highest-impact open gap game-wide**, re-judged from
   fresh captures. A fault that comes back twice gets a found cause before a
   third patch.

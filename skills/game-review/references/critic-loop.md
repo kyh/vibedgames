@@ -28,19 +28,31 @@ For each casual mode and device, include these files in the manifest:
 
 | Evidence                           | What to capture                                                                                                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `opening.png`                      | First stable view before input, including any guide. Capture without test-state overrides and compare phone and desktop openings.                                                                       |
 | `play.png`, `outcome-<branch>.png` | Full viewport during play and at each distinct outcome or milestone. Make a comparison and blur pair for each in step 4. These can double as the matching stills in step 1.                             |
 | `run.webm`                         | Original recording through each applicable outcome and replay or return to control. Index the decisive input, one extra input, and any in-flight timeout or restart from partial progress by timestamp. |
-| `blind.webm`                       | A silent copy with status text masked. Keep the play area, faces and contacts visible. Only this copy may be altered.                                                                                   |
+| `blind.webm`                       | A silent copy with status text masked. Mask replay controls at the outcome too. Keep the play area, faces and contacts visible. Only this copy may be altered.                                          |
 | `detail/<branch>/frame-*.png`      | Probe consecutive frames around contact and release or the relevant state change using step 3. Include the first frame with control restored.                                                           |
 | `reduced.webm`                     | Repeat each outcome with reduced motion. Index the segments and note the motion differences.                                                                                                            |
 
 Index cue times against the original run. If the recording omits game audio,
-include synchronized master output using `audio` → `references/qa-without-ears.md`.
+save synchronized master output alongside it using `audio` → `references/qa-without-ears.md`.
+List the audio file, start offset and cue timestamps in the manifest.
 For a deliberately silent design record that choice in the bar.
+
+Before recording `reduced.webm`, enable the system preference or emulate
+`prefers-reduced-motion: reduce` in the browser before navigation. Confirm
+`matchMedia('(prefers-reduced-motion: reduce)').matches` in the page.
+For an in-game setting, activate it and verify its state instead. Record
+the method and observed state in the manifest. Restore the default for
+normal runs.
 
 1. **Stills** — one per ref, framed to that ref's slot, camera distance and
    subject. Use `vg playtest set viewport 1920 1080` for desktop and
-   `vg playtest set device` for phone (see `playtest`). Drive the game to
+   `vg playtest set device "iPhone 15"` for phone. Reopen the game with
+   `vg playtest open <url>` after setting the device, verify
+   `navigator.maxTouchPoints > 0` and avoid resizing that session.
+   Capture the opening first. Drive the game to
    the state with `__GAME_TEST_HOOKS__`, freeze it (`playtest` →
    `references/canvas-determinism.md`), and
    `vg playtest screenshot still-NN.png`. Use absolute paths to the
@@ -85,14 +97,17 @@ For casual 2D, open captures/casual/*/*/blind.webm FIRST. Record what
 happens before reading the manifest, previous verdict or unmasked material.
 Include the observation under C7.
 
-Read art/BAR.md (the only criteria you judge, in order), art/LOOK.md,
+Read the supplied criteria and visual guide (defaults art/BAR.md and art/LOOK.md),
 refs/ + refs/SOURCES.md and captures/MANIFEST.md. In each capture directory
 read still-*.png, comparison-*.png, comparison-*-blur.png and motion/frame-*.png.
 Use captures/ for the standard review. For casual 2D use every
 captures/casual/<mode>/<device>/ directory, both phone and desktop.
-Read play.png, each outcome-<branch>.png and their comparison pairs,
+Compare both opening.png files for C6. Read play.png, each outcome-<branch>.png and their comparison pairs,
 run.webm with cue evidence, detail/<branch>/frame-*.png, blind.webm and
-reduced.webm. Compare play with each outcome at blur size.
+reduced.webm. Check the recorded motion preference. If run.webm lacks
+audio and sound is intended, inspect the synchronized master file at
+the manifest offset and compare cue times with visible actions.
+Compare play with each outcome at blur size.
 Previous verdict: <path or none>. Scope: <all | C1,C3 | ...>. Round: R<n>. Commit: <sha>.
 
 1. Inventory per directory. Require one matched still per applicable ref

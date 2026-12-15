@@ -5,7 +5,9 @@ description: "Run the `vg generate` CLI: search models, inspect schemas and pric
 
 # vg generate: model endpoint runner
 
-`vg generate` is the agent-first CLI for generating images, video, and audio. It works in a terminal for humans (pretty output) and equally well for agents (structured JSON when piped or with `--json`). All other skills in this repo call `vg generate` for execution; they do not wrap any model HTTP API directly. Every call is forwarded through a single Vibedgames server proc that attaches the credentials and proxies the request.
+For game assets, use the connected generation tool for the medium, such as `generate_image` or `generate_music`. Read its schema for the inputs. If a job is pending, poll `generate_status` with the returned `endpoint_id` and `request_id`, then use `action: "result"` once complete. Pass output URLs directly to the next tool.
+
+Use the CLI below for catalog searches, custom endpoints and local files. Pass `--json` for structured output even when piping.
 
 > **Vibedgames runtime.** The Vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, `docs`, and one command per asset kind (`image`, `video`, `3d`, `animate-3d`, `music`, `sound`, `speech`, `remove-background`) — the read/write surface that maps to the queue, platform, storage, and docs APIs.
 
@@ -21,17 +23,18 @@ For the full command surface (every flag, every option, every example), see [ref
 
 ## Command index
 
-| Command                                               | Purpose                                                       |
-| ----------------------------------------------------- | ------------------------------------------------------------- |
-| `vg generate models <query>`                          | Search the catalog (or `--category`, or `--endpoint_id`)      |
-| `vg generate schema <endpoint_id>`                    | Inspect inputs/outputs (compact or `--format openapi`)        |
-| `vg generate run <endpoint_id> --<param> <value>`     | Execute a model                                               |
-| `vg generate status <endpoint_id> <request_id>`       | Poll an async job (with `--result`, `--cancel`, `--download`) |
-| `vg generate upload <path>`                           | Upload a local file (returns a URL usable as a model input)   |
-| `vg generate pricing <endpoint_id>`                   | Check cost per call                                           |
-| `vg generate docs <query>`                            | Search generative-model documentation                         |
-| `vg generate image\|video\|3d\|animate-3d --prompt …` | Make one asset on the default model for it, inputs typed      |
-| `vg generate music\|sound\|speech\|remove-background` | Same, for audio and cut-outs; `--help` lists each one's flags |
+| Command                                                                  | Purpose                                                       |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `vg generate models <query>`                                             | Search the catalog (or `--category`, or `--endpoint_id`)      |
+| `vg generate schema <endpoint_id>`                                       | Inspect inputs/outputs (compact or `--format openapi`)        |
+| `vg generate run <endpoint_id> --<param> <value>`                        | Execute a model                                               |
+| `vg generate status <endpoint_id> <request_id>`                          | Poll an async job (with `--result`, `--cancel`, `--download`) |
+| `vg generate upload <path>`                                              | Upload a local file (returns a URL usable as a model input)   |
+| `vg generate pricing <endpoint_id>`                                      | Check cost per call                                           |
+| `vg generate docs <query>`                                               | Search generative-model documentation                         |
+| `vg generate image\|video\|3d --prompt …`                                | Make one asset on the default model for it, inputs typed      |
+| `vg generate animate-3d --model_url hero.glb --animation_action_ids 0,4` | Rig a character and bake clips by action ID                   |
+| `vg generate music\|sound\|speech\|remove-background`                    | Same, for audio and cut-outs; `--help` lists each one's flags |
 
 The asset commands pick the default model from the model-catalog skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
 
@@ -39,11 +42,11 @@ To make a generated GLB game-ready (inspect it, scale and ground it, simplify, c
 
 A `vg asset` recipe that runs hosted (ffmpeg, Blender or a browser not installed here) returns a `job_id` in its `--json` result (`null` when it ran on this machine). The command waits and downloads by itself; if it is interrupted, or an MCP `asset_*` tool hands back a `job_id`, follow it with `vg asset status <job_id> --out <dir>`, which waits for the job and downloads its outputs, instead of submitting again.
 
-> **Images can run through your own Codex plan.** Opt in once with `vg config set generate.provider codex`: OpenAI image runs (`openai/gpt-image-*`) then go to the local `codex` CLI on the user's own Codex plan, with no Vibedgames auth or credits, while every other endpoint (Flux, video, audio, 3D) stays on the Vibedgames catalog. A run Codex can't serve (`--async`, a URL reference) uses Vibedgames and says so on stderr. `--provider codex|vibedgames` decides a single run, and the literal endpoint `codex` always uses Codex. On the codex path: images only, synchronous, local reference files only, and output is saved straight to disk — read `downloaded_files[]` from the `--json` result (there are no URLs). If `codex` is missing the run exits non-zero; rerun with `--provider vibedgames`. Full contract (recognized inputs, JSON shape, failure semantics): [full-reference.md](references/full-reference.md#provider-codex-use-your-own-codex-plan-for-images).
+> **Images can run through your own Codex plan.** The preference applies to `vg generate run` only. The typed `vg generate image` command always uses Vibedgames. With `vg config set generate.provider codex`, OpenAI image runs (`openai/gpt-image-*`) then go to the local `codex` CLI on the user's own Codex plan, with no Vibedgames auth or credits, while every other endpoint (Flux, video, audio, 3D) stays on the Vibedgames catalog. A run Codex can't serve (`--async`, a URL reference) uses Vibedgames and says so on stderr. `--provider codex|vibedgames` decides a single run, and the literal endpoint `codex` implies Codex unless overridden. On the codex path: images only, synchronous, local reference files only, and output is saved straight to disk — read `downloaded_files[]` from the `--json` result (there are no URLs). If `codex` is missing, a paid fallback needs an actual catalog endpoint and `--provider vibedgames`. Full contract (recognized inputs, JSON shape, failure semantics): [full-reference.md](references/full-reference.md#provider-codex-use-your-own-codex-plan-for-images).
 
 ## Credits
 
-Every `vg generate run` debits the account's credit balance: an estimated hold at submit, corrected to the actual cost when the result is fetched. Failed or cancelled jobs are refunded automatically. New accounts start at $0.00.
+Each generation submitted to Vibedgames debits the account's credit balance: an estimated hold at submit, corrected to the actual cost when the result is fetched. Failed or cancelled jobs are refunded automatically. New accounts start at $0.00.
 
 - **Check balance:** `vg credits` (or `vg credits --json` for agents). `vg generate pricing <id> --json` estimates cost before running.
 - **If a submit fails with a FORBIDDEN error whose message starts with `insufficient_credits:`, STOP.** Retries cannot succeed — the balance is exhausted, and switching endpoints or re-queueing will fail the same way. Tell the human the balance; resume once `vg credits` shows a positive balance. Never start or complete a payment yourself.
@@ -69,8 +72,8 @@ any batch:
    reference and accepted. Only then buy the rest, and stop the batch the
    moment the route is shown not to reach the bar.
 2. **Agree a cap and log every call.** Ask the human for a spend cap, check
-   `vg generate pricing` per endpoint, and append each call (endpoint, request
-   id, estimate) to a ledger file before it runs. The running total comes from
+   `vg generate pricing` per endpoint, and log the endpoint and estimate before each call.
+   Add the request ID as soon as the submission returns. The running total comes from
    `vg credits --json` and the ledger, not from memory.
 3. **Record every request so it can be rerun.** Keep the exact inputs (prompt,
    seed, reference URLs, endpoint) beside each output.
@@ -105,7 +108,9 @@ Any other endpoint runs the same way: `vg generate run <endpoint_id> --<param> <
 
 ```bash
 vg generate video --image_url ./knight.png --prompt "the knight swings his sword" --async --json
-# → { "endpoint_id": "…", "request_id": "…", "hint": "Check status: vg generate status …" }
+# Substitute both IDs from the response. Repeat this read until COMPLETED.
+vg generate status <endpoint_id> <request_id> --json
+# Only then fetch the result.
 vg generate status <endpoint_id> <request_id> \
  --download "./out/{request_id}_{index}.{ext}" \
  --json

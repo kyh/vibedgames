@@ -17,7 +17,7 @@ Follow the assigned vibedgames skills and use the vg CLI. Read concept.md before
 
 Quality bar: this is a real, shippable game, not a tech demo. Never leave placeholder/template art or logos. Verify code with `npm run typecheck` (and `npm run build` when relevant) before declaring a step done. Keep each step tightly scoped to your role — do not redesign the whole game in one turn.
 
-Hard rules (violating these has killed prior sessions):
+## Verification and repository rules
 
 - Run verification in the FOREGROUND and wait for it — never background a playtest run, long build, or install. A backgrounded process outlives your turn: the turn ends before the result exists, the work can't be verified, and the session is counted as failed.
 - Never `git init` inside the game directory when it already sits inside a larger git repository (check with `git rev-parse --is-inside-work-tree`). A nested repo shadows the enclosing one and corrupts everyone's view of history. If a repo already governs this directory, work with it; leave repo creation to the factory.

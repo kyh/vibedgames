@@ -7,7 +7,9 @@ description: "Connect to Vibedgames through the plugin or MCP, choose tools for 
 
 Use the Vibedgames plugin or MCP tools when connected. Read the `game-playbook` skill first. The `skills` tool and `skill://` resources are available without signing in. If the agent needs a connection, use the [setup guide](https://www.vibedgames.com/install/mcp).
 
-Use `games_browse` for examples, `generate_*` for art and audio, `asset_*` for processing, `playtest_run` and `check` for hosted tests, and `deploy` for publishing. A connected tool can request OAuth when it needs an account. Skip CLI setup and CLI login for these tasks.
+Use the tools your connection exposes. Look for `games_browse` for examples, `generate_*` for art and audio, `asset_*` for processing, `playtest_run` and `check` for hosted tests, and `deploy` for publishing. Check each input schema. Connected tools can request OAuth directly. If a tool is missing and you have a shell, use the CLI below.
+
+`playtest_run` requires a build that publishes `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` under `?test=1`. For an uninstrumented canvas game, use `check` with `check: "canvas"` for a boot check. See the `playtest` skill for the archive upload and manual input checks.
 
 Continue below for local tasks such as `vg new`, interactive browser controls and `vg distribute`, or when the agent only has a shell.
 
@@ -24,17 +26,18 @@ command -v vg
   time; an alias won't carry over.
 
 `npm install -g vibedgames` puts a real `vg` on PATH. Only run it if the user
-wants that. `vg init --skills` also adds the skills to a project for Cursor, Codex and
-other agents.
+wants that. `vg init --skills` attempts a global CLI install or update too,
+and adds project skills for Cursor, Codex and other agents. Use `vg skills <name>`
+to read one skill without installing it.
 
 ## 2. Check sign-in
 
-Only commands that reach Vibedgames need an account: `deploy`, `fork`,
+Only commands that reach Vibedgames need an account: `deploy`, `fork`, `games list`, `games delete`,
 `generate` (except runs the `codex` provider handles locally; `--async` runs and
 URL references fall back to Vibedgames), `credits`, `playtest run`, `whoami`,
 and any `vg asset` or `vg check` run that goes to the cloud (`--where cloud`, or
 `auto` when a tool it needs isn't installed).
-`vg new` and plain `vg playtest` work without an account. The first
+`vg games browse`, `vg new` and plain `vg playtest` work without an account. The first
 `vg playtest` installs `agent-browser` globally (`npm install -g`) and a
 browser for it; tell the user before running it the first time.
 
@@ -65,8 +68,8 @@ Then re-run `vg whoami --json` to confirm.
 Never ask the user to paste a token into the chat, and never write one into
 game code. A deployed game is public, so anyone could copy a token from it.
 
-## 4. Credit (generation only)
+## 4. Credit for generation and cloud jobs
 
-`vg generate` and cloud runs spend account credit, and new accounts start at $0.
+Hosted generation and cloud processing spend account credit. New accounts start at $0. Use `--where local` on supported processing commands to prevent a paid cloud fallback.
 `vg deploy`, hosting and multiplayer are free. To check credit:
 `vg credits --json`.

@@ -70,7 +70,7 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
 Then:
 
 ```sh
-vg playtest run --url http://localhost:5173
+vg playtest run --url 'http://localhost:5173/?test=1'
 ```
 
 ## The three globals

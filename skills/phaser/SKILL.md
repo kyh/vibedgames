@@ -5,7 +5,7 @@ description: "Build 2D browser games with Phaser 4: scenes, sprites, Arcade/Matt
 
 # Phaser 4 Game Development
 
-**This skill covers Phaser 4 only.** If a project lists `phaser@^3`, treat it as a migration target — read `references/migration-hotspots.md` first, then bump to `phaser@^4`. Do not start new work on v3.
+**This skill covers Phaser 4 only.** Use v4 for new projects. Respect the installed version in existing games. When a migration is requested, read `references/migration-hotspots.md` before changing dependencies.
 
 Build 2D browser games using Phaser 4's WebGL-first renderer, scene model, and updated rendering APIs.
 

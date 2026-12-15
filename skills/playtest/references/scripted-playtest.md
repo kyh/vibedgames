@@ -31,7 +31,7 @@ window.__GAME_TEST_HOOKS__ = {
 };
 ```
 
-**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. The bot awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run. `games/lunerfall/src/sys/diag.ts` and `games/starfall/src/shared/diag.ts` both ack.
+**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. The bot awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run.
 
 **Visual hooks must apply their changes while paused, without needing a gameplay tick.** `setPausedForScreenshot`, `setReducedMotion` and `hideDebugUi` are called on a frozen scene; a hook that only takes effect on the next update never takes effect. The capture order is in `canvas-determinism.md` § Screenshots.
 
@@ -52,9 +52,9 @@ Rule: JSON-serializable primitives only, never raw engine objects — `vg playte
 Run from the project root:
 
 ```sh
-vg check scripted-playtest --url http://localhost:5173
-vg check scripted-playtest --game my-game --seed 42      # a deployed game
-vg check scripted-playtest --url http://localhost:5173 --script ./sweep.json
+vg check scripted-playtest --url 'http://localhost:5173/?test=1'
+vg check scripted-playtest --url 'https://my-game.vibedgames.com/?test=1' --seed 42      # a deployed game
+vg check scripted-playtest --url 'http://localhost:5173/?test=1' --script ./sweep.json
 ```
 
 | Flag                    | Meaning                                                                          |
@@ -115,8 +115,8 @@ A script is a fixed sweep. For a playtester that chooses its inputs from the gam
 For games with fail states, run the bot twice and compare:
 
 ```sh
-vg check scripted-playtest --url http://localhost:5173 --reaction-delay 0
-vg check scripted-playtest --url http://localhost:5173 --reaction-delay 300
+vg check scripted-playtest --url 'http://localhost:5173/?test=1' --reaction-delay 0
+vg check scripted-playtest --url 'http://localhost:5173/?test=1' --reaction-delay 300
 ```
 
 - Delayed bot does as well as the fast one → difficulty pressure is decorative.

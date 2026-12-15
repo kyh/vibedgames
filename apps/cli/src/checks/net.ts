@@ -514,7 +514,9 @@ const check = async (options: Options & { url: string }) => {
   const chromium = await loadProjectChromium();
 
   if (chromium === null) {
-    console.error("Playwright not found. Install it in the game project: npm i -D playwright");
+    console.error(
+      "Playwright not found. In the game project run npm install -D playwright and npx playwright install chromium.",
+    );
 
     return 2;
   }

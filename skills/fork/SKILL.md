@@ -12,6 +12,8 @@ the built bundle only.
 
 ## Fork an existing project
 
+The connected `fork` tool takes the source `slug` and returns a temporary archive URL. Download and inspect the archive before installing dependencies. Choose a fresh slug for your copy. The CLI handles download, extraction and renaming for you.
+
 ```sh
 vg fork <source-slug> [new-slug]
 ```
@@ -41,7 +43,7 @@ there's nothing to fork.
 
 ## Ship source so others can fork you
 
-Source upload is **off by default**. Opt in per deploy:
+Source upload is **off by default**. The CLI needs a `vibedgames.json` at or above the deploy directory. Without it, even a deploy with `--slug` and `--source` skips the source upload. Check the source count and size in the output. Opt in per deploy:
 
 ```sh
 vg deploy ./dist --source
@@ -56,8 +58,8 @@ The archive is the **project root** (the directory containing
 `vibedgames.json`), gzipped, respecting `.gitignore` and a hard exclude list:
 
 - always excluded: `node_modules`, `.git`, `dist`/`build`/`.next`/`.turbo`/`.cache`, logs
-- **secrets always excluded**: `.env*`, `*.key`, `*.pem`, `id_*`, `.npmrc`, `.git-credentials`
-- plus anything your `.gitignore` (or a `.vibedgamesignore`) lists
+- excluded credential filenames include `.env`, `.env.*`, `*.key`, `*.pem`, `*.p12`, `*.pfx`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519`, `.npmrc` and `.git-credentials`. Check for secrets under other names before publishing
+- plus exclusions from the project root’s `.gitignore` and `.vibedgamesignore`
 
 `vg deploy` prints the file count + size of the source it's about to ship.
 

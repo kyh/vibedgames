@@ -33,9 +33,9 @@ on one small test scene against the references before building content.
   crushed blacks and blown whites, dominant hues, saturation, FOV estimate.
   Write those numbers beside each statement. An adjective in a note ("a bit
   warmer") is a direction, never a slider to turn up three times.
-- **One look page per game, `art/LOOK.md`, with one table of values per
+- **One look page per game, `.vgfactory/visual.md` in factory runs or `art/LOOK.md` by default, with one table of values per
   level** (exposure, fog colour and density, grade, key light). The bar that
-  judges it is `art/BAR.md` (`game-review` → `references/visual-bar.md`).
+  judges it lives in the brief or `art/BAR.md` (`game-review` → `references/visual-bar.md`).
   Every later change edits the look page, not a scattered constant.
 
 ## 2. Fix global causes before tuning any one map

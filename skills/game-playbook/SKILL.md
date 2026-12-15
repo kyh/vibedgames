@@ -12,19 +12,18 @@ how they fit together and how to make the result _fun_.
 
 ## The recipe (a complete game from "make a <genre> game")
 
-Do these in order — don't write the game loop before you have art, and don't
-ship before the craft pass.
+0. **Choose the tools available here.** Use connected Vibedgames tools for
+   generation, asset processing, hosted checks and authorized publishing.
+   CLI examples below show shell equivalents. See `vg-setup` for connection
+   or local setup. Sign in when a task requires it. Local play and hand-made
+   art can proceed without an account.
+1. **Start with one playable interaction.** Keep an existing project's engine
+   and conventions. In a new local project use `vg new <slug> --engine phaser`
+   for 2D or `--engine threejs` for 3D. With only hosted tools, build a
+   self-contained web game with a root `index.html` and relative asset paths.
+   Test the loop early with temporary shapes if needed. Replace the starter
+   rectangle or cube and demo controls as you finish the first interaction.
 
-0. **Setup.** Run `vg-setup` first: find `vg` (or use `npx -y vibedgames@latest`).
-   Generated art and deploy need a Vibedgames account (images through the
-   user's own Codex plan don't; see `generate`), so if the user wants either,
-   get them signed in now; the sign-in is the one step that waits on a
-   human. If they'd rather skip it, build with hand-made or placeholder art and
-   run it locally; signing in can come later.
-
-1. **Scaffold.** `vg new <slug> --engine phaser` for 2D, `--engine threejs` for
-   3D. (See the `phaser` / `threejs` skills.) The template is a skeleton, not a
-   game — you will replace its placeholder scene and logo.
    **Set the quality target by default.** For finished games, lock 4–8
    gameplay screenshots from leading shipped games in the target genre and
    medium before art starts. Use `game-review` → `references/visual-bar.md`.
@@ -82,7 +81,7 @@ ship before the craft pass.
        no alpha pass needed. A generated video, sliced into a frame strip, makes
        great fire/explosion (see `pixel-art` Recipe 5).
      - ground/tiles or a parallax/arena backdrop.
-       Replace the template's logo/bg — never ship placeholder art.
+       Replace temporary art before shipping.
 
    **3D (`--engine threejs`)** — meshes and props, not sprite sheets:
    - hero characters and organic shapes, rigged and animated or not →
@@ -127,7 +126,7 @@ ship before the craft pass.
    Arcade physics for movement + `overlap` hit detection, `load.spritesheet`
    with the EXACT frame dims you normalized to.
 4. **Craft pass** — the checklist below. This is what makes it great.
-5. **Verify it's actually fun.** Run it (see `playtest` / `run`), play it —
+5. **Verify it's actually fun.** Run it (see `playtest`), play it —
    try the main action and each applicable outcome. For open-ended games,
    reach a milestone and check what the next interaction changes.
    Test the last required action and one extra input. If a goal ends the
@@ -136,19 +135,12 @@ ship before the craft pass.
    test expiry during an action. Test restart if available. For procedural scenes, test multiple
    seeds and check for page errors before judging the artwork.
    Tune the pace until the first interaction feels responsive.
-   For finished games, run the critic loop before shipping: capture,
-   a fresh critic subagent scores against the refs, fix the punch list, repeat
-   until every criterion passes — `game-review` → `references/critic-loop.md`.
-   Then the adversarial gate: `game-review` spawns fresh reviewer agents (a
-   breaker, a cold player, feel, taste, sound and release critics) against a
-   preview deploy. You never grade your own game; their findings are the
-   punch list.
-6. **Ship.** Once `game-review`'s panel (its release critic runs the
-   `ship-ready` gate) finds no blocker or major, `vg deploy ./dist` (see
-   `deploy`); `add multiplayer` / `add touch
-   controls` / `make it forkable` are one prompt each (see `multiplayer`,
-   `gamepad`, `fork`). Link-shared games get opened on phones — if the game is
-   mouse/keyboard-only, add on-screen touch controls so it's playable there.
+   For finished games, use `game-review` for one review cycle including the
+   visual critic. Fix blockers and major findings, then verify the new build.
+6. **Ship when requested.** Follow `ship-ready` and `deploy` for the reviewed
+   build. In a factory run, hand off to the assigned shipper. For local work
+   report what was played and any outstanding hosted checks. Check phone
+   controls before sharing a game players will open on mobile.
 
 ## The craft checklist
 
@@ -196,9 +188,8 @@ that depends on the choice. For action games, select from these techniques.
   floaty. Show ~9–12 character-heights tall.
 - **Easing everywhere**: tween with `Sine/Quad/Back/Cubic`, never linear pops.
 - **Feedback layering**: each of these events answers on the same frame in
-  sound + visual + motion together; one channel alone reads as broken.
-- **Sound** (not optional): generate SFX/music with `vg generate` (audio
-  models) — a hit thwack, a death pop, a loop — and play on the same events,
+  visuals, motion and sound where applicable; one channel alone reads as broken.
+- **Sound** (unless intentionally silent): use authored or generated SFX/music — a hit thwack, a death pop, a loop — and play on the same events,
   through one master chain with buses (`audio`). Sound is most of the
   distance between a prototype and a game.
 - **Readable HUD**: monospace/tabular numbers, hearts for HP, a clear
@@ -206,7 +197,7 @@ that depends on the choice. For action games, select from these techniques.
 
 ## Anti-patterns (what makes a game feel cheap)
 
-- Shipping the template's placeholder scene/logo instead of generated art.
+- Shipping demo controls, text or temporary shapes.
 - Movement with **no feedback** — no shake, no particles, no knockback, no
   flash. Functionally correct, feels dead.
 - A **fixed tiny canvas** or a too-wide camera — the action feels small. Go

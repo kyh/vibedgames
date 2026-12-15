@@ -92,7 +92,7 @@ export const deployInput = z.object({
     .boolean()
     .default(false)
     .describe(
-      "true returns a `bundleUpload` URL to PUT the whole built game to as one gzipped tar, `index.html` at its root (`tar -czf game.tgz -C dist .`); a later call with `publish: true` unpacks it. The usual way in. Default false",
+      "true returns `bundleUpload.url` and `bundleUpload.headers` to PUT the whole built game to as one gzipped tar, `index.html` at its root (`tar -czf game.tgz -C dist .`); a later call with `publish: true` unpacks it. The usual way in. Default false",
     ),
   deploymentId: z
     .string()
@@ -153,7 +153,7 @@ export const deployInput = z.object({
     })
     .optional()
     .describe(
-      "Your own forkable source archive (a .tar.gz of the project, what `vg deploy --source` packs), which you PUT to the `sourceUpload` URL this call returns; omit for none. Not with `source: true`",
+      "Your own forkable source archive (a .tar.gz of the project, what `vg deploy --source` packs), which you PUT to `sourceUpload.url` with `sourceUpload.headers` before publishing; omit for none. Not with `source: true`",
     ),
 });
 

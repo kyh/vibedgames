@@ -150,7 +150,7 @@ Run `vg generate schema openai/gpt-image-2.5/flare/text-to-image --json` for the
 
 ## GPT Image 2.6 additions
 
-Fields only the 2.6 endpoints take (pass them with `--options '<json>'` on `vg generate image`, or as flags on `vg generate run`):
+Use `vg generate run openai/gpt-image-2.6/flare/text-to-image` or `vg generate run openai/gpt-image-2.6/flare/edit` for these fields. The `--options` flag on `vg generate image` keeps the default 2.5 endpoint.
 
 - `reasoning_effort`: `low`, `medium` or `high` (the default). It sets how much the model plans before rendering, separately from `quality`. OpenAI: lower suits focused edits (swap a background, change a sign); higher helps dense text and complex layouts but adds latency and can introduce unwanted changes. It costs nothing extra.
 - `markup_image_url` (edit): a transparent PNG holding only annotations (a circle, an arrow) drawn over the first input image, the same size as it. Circle what should change and say the change in the prompt. It can't be combined with `mask_url`; other input images stay references.

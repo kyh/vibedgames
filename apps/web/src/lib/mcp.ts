@@ -188,11 +188,11 @@ const serverInfo = {
 
 const instructions = [
   "Vibedgames builds, tests and hosts browser games at {slug}.vibedgames.com. Every tool is for a game the user is building; do not call one for an image, video or audio request that has nothing to do with a game.",
-  "Start with `skills`: the game-playbook skill gives the build order, and the game-review skill is the review before deploy. The skills name `vg` commands; each tool here is that command with spaces as `_` (`vg asset pack-spritesheet` is `asset_pack_spritesheet`).",
-  "For iOS and Android apps, read the distribute skill and run `vg distribute ios` or `vg distribute android` locally in the game project. Packaging and signing happen outside MCP.",
+  "Call `skills` with name `game-playbook` for the build order and `game-review` before publishing. Use the connected tools for hosted work. Check each tool’s input schema for the arguments it accepts.",
+  "For iOS and Android packaging and signing, read the distribute skill for local steps.",
   "Assets chain, each step's output URL the next one's input. 2D sprites: generate_image, then generate_remove_background; animated by generate_video then asset_video_to_sheet, or as a pose board by asset_sprite_prompt, generate_image, asset_process_sheet, then asset_pack_spritesheet. 3D characters: generate_3d, generate_animate_3d, asset_add_animations, then asset_optimize. Props: generate_3d, then asset_optimize. Audio: generate_sound, generate_music or generate_speech, then asset_audio_master.",
   "A tool that returns a `job_id` is followed with asset_status, and a generation still running with generate_status.",
-  "To test a build before it ships, upload it as one tar through generate_upload and pass that URL as `archive_url` to `check` or `playtest_run`; then `deploy` puts it live.",
+  "To test a build, call generate_upload, PUT the game tar archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `check` or `playtest_run`. For an uninstrumented canvas build use `check` with `canvas`. Scripted and goal-directed play require both __GAME_DIAGNOSTICS__ and __GAME_TEST_HOOKS__ in test mode. Use `deploy` to publish when requested.",
   "Large files never ride a tool call: PUT them to the upload URL a tool returns.",
 ].join(" ");
 

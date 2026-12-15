@@ -54,7 +54,7 @@ const ENGINES = new Map<string, EnginePreset>([
     {
       kind: "bundled",
       label: "minimal Vite + TypeScript canvas",
-      skill: "deploy",
+      skill: "game-playbook",
       template: "none",
     },
   ],
@@ -184,14 +184,41 @@ const writeVibedgamesJson = (target: string, slug: string) => {
   );
 };
 
+const skillHint = (preset: EnginePreset) =>
+  `Read the \`${preset.skill}\` skill through the Vibedgames plugin, MCP or \`vg skills ${preset.skill}\`.`;
+
 const writeReadme = (target: string, slug: string, preset: EnginePreset) => {
   const readmePath = path.resolve(target, "README.md");
 
-  const footer =
-    `\n\n---\n\n## Vibedgames\n\n` +
-    `This project was scaffolded with \`vg new ${slug}\` (${preset.label}).\n\n` +
-    `\`\`\`sh\nnpm install\nnpm run dev      # local preview\nnpm run build\nvg deploy ./dist # ships to ${slug}.vibedgames.com\n\`\`\`\n\n` +
-    `For engine-specific work, the \`${preset.skill}\` skill loads automatically in Claude Code.\n`;
+  const footer = [
+    "",
+    "",
+    "---",
+    "",
+    "## Vibedgames",
+    "",
+    `This project uses ${preset.label}.`,
+    "",
+    "```sh",
+    "npm install",
+    "npm run dev      # stop with Ctrl+C before building",
+    "npm run build",
+    "```",
+    "",
+    ...(preset.kind === "bundled"
+      ? [
+          "Run `npm run preview` after the build. Open its URL, try the controls and check for browser errors.",
+          "",
+        ]
+      : []),
+    "```sh",
+    "# To publish, sign in with vg login or set VG_TOKEN",
+    `vg deploy ./dist # ships to ${slug}.vibedgames.com`,
+    "```",
+    "",
+    skillHint(preset),
+    "",
+  ].join("\n");
 
   if (existsSync(readmePath)) {
     const existing = readFileSync(readmePath, "utf-8");
@@ -240,7 +267,7 @@ export const newCommand = defineCommand({
     }
 
     const preset: EnginePreset | undefined = template
-      ? { kind: "remote", label: `custom: ${args.template}`, skill: "deploy", template }
+      ? { kind: "remote", label: `custom: ${args.template}`, skill: "game-playbook", template }
       : ENGINES.get(args.engine);
 
     if (!preset) {
@@ -292,11 +319,15 @@ export const newCommand = defineCommand({
     consola.info("Next steps:");
     consola.log(`  cd ${args.here ? "." : slug}`);
     consola.log("  npm install");
-    consola.log("  npm run dev");
-    consola.log("  # then: npm run build && vg deploy ./dist");
+    consola.log("  npm run dev  # stop with Ctrl+C before building");
+    consola.log("  npm run build");
+
+    if (preset.kind === "bundled") {
+      consola.log("  npm run preview  # test the controls, then stop with Ctrl+C");
+    }
+
+    consola.log("  # To publish, use vg login or set VG_TOKEN, then vg deploy ./dist");
     consola.log("");
-    consola.log(
-      `Skill to load for engine work: ${preset.skill}  (Claude Code: triggered automatically by package.json deps)`,
-    );
+    consola.log(skillHint(preset));
   },
 });

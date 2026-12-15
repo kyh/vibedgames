@@ -62,12 +62,11 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
    placeholders before any item-level polish.
 6. **One juice pass, one tuning pass, timeboxed.** The second polish pass is
    the polish death-loop.
-7. **Ship**: run `game-review` against the finish line, then `vg deploy`,
-   cold-load the live URL, play one full session on the deployed build, fix
-   only blockers.
-8. **Debrief**: share the link, log deferred ideas, at most one v1.1 scoped
-   to ≤5 checklist items. Ship-then-iterate beats a delayed "complete" v1 —
-   deploys are cheap here.
+7. **Review** the built game against the finish line with `game-review`.
+   If publishing is requested, follow `deploy` or hand off to the assigned
+   shipper. Cold-load the released URL and play one full session.
+8. **Debrief** with the tested build or live link. Log deferred ideas and
+   scope the next release to at most five checklist items.
 9. **If the user resists** ("one more feature"): offer to swap it for an
    existing checklist item. Never silently extend.
 
@@ -78,7 +77,7 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
 - [ ] Lose state reachable, clear, instant one-input restart
 - [ ] Win/goal state reachable (or endless loop with score + best visible)
 - [ ] Restart fully resets state — replay 3+ times (no stale timers/listeners)
-- [ ] No placeholder art/text ("TODO", magenta boxes, template logo)
+- [ ] No placeholder art/text ("TODO", magenta boxes, starter controls)
 - [ ] Page title + favicon + meta description set
 - [ ] Mobile viewport meta; page doesn't scroll/zoom under game input; canvas
       scales to the window

@@ -75,5 +75,5 @@ console.log();
 const refs = checkSkillRefs(ROOT);
 
 if (!reportSkillRefs(refs, ROOT)) {
-  console.log("  ⚠ skill references above are broken — fix before committing.");
+  process.exitCode = 1;
 }

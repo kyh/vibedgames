@@ -14,14 +14,14 @@ serves. These are the product, not tooling for this repo:
 An agent that has them can do what a studio does — design, scaffold, generate art,
 add multiplayer, tune feel, ship.
 
-| Area           | Skills                                                                                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Craft          | `game-playbook` · `ask-me` · `teach-me` · `game-feel` · `game-balance` · `game-ui` · `level-design` · `onboarding` · `animation` · `vfx` · `audio` · `look` · `pixel-look` · `action-3d` · `design-lenses` · `finish-it` · `production` · `game-review` |
-| Engines        | `phaser` · `threejs`                                                                                                                                                                                                                                    |
-| Features       | `multiplayer` · `gamepad`                                                                                                                                                                                                                               |
-| Generation     | `generate` · `model-catalog` · `model-prompting` · `media-workflow` · `pixel-art` · `character-design` · `cinematography` · `storytelling` · `regenerate-3d`                                                                                            |
-| Asset pipeline | `animated-spritesheets` · `aseprite` · `asset-pipeline` · `image-to-threejs` · `pixel-snapper`                                                                                                                                                          |
-| Tooling        | `vg-setup` · `deploy` · `distribute` · `fork` · `playtest` · `ship-ready` · `trailer`                                                                                                                                                                   |
+| Area           | Skills                                                                                                                                                                                                                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Craft          | `game-playbook` · `ask-me` · `teach-me` · `game-feel` · `game-balance` · `game-ui` · `level-design` · `onboarding` · `animation` · `vector-art` · `motion-design` · `character-rigging` · `procedural-animation` · `vfx` · `audio` · `look` · `pixel-look` · `action-3d` · `design-lenses` · `finish-it` · `production` · `game-review` |
+| Engines        | `phaser` · `threejs`                                                                                                                                                                                                                                                                                                                    |
+| Features       | `multiplayer` · `gamepad`                                                                                                                                                                                                                                                                                                               |
+| Generation     | `generate` · `model-catalog` · `model-prompting` · `media-workflow` · `pixel-art` · `character-design` · `cinematography` · `storytelling` · `regenerate-3d`                                                                                                                                                                            |
+| Asset pipeline | `animated-spritesheets` · `aseprite` · `asset-pipeline` · `image-to-threejs` · `pixel-snapper`                                                                                                                                                                                                                                          |
+| Tooling        | `vg-setup` · `deploy` · `distribute` · `fork` · `playtest` · `ship-ready` · `trailer`                                                                                                                                                                                                                                                   |
 
 `game-playbook` is the entry point — the build order from a one-line idea to a
 shipped game; the rest are the deep modules it routes into.
@@ -40,7 +40,7 @@ cross-skill references. Those symlinks are committed, so a fresh clone — or a
 remote Claude Code session — resolves the skills with no setup; only the
 `npm link` step is per-machine.
 
-Re-run `pnpm skills:sync` after adding or removing a skill, then commit the
+Update the table above after adding or removing a skill. Run `pnpm skills:sync` to verify the inventory and links, then commit the
 `.claude/skills/` change.
 
 ## Conventions

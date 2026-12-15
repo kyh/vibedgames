@@ -14,7 +14,7 @@ The factory ships the [sample catalog](../../games) and role prompts. Each speci
 
 The creative director uses browser captures or local references. The factory checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Existing workspaces resume their saved phase. The producer can commission new creative or visual work later.
 
-For a persistent `vg-factory` command, install or update with `npm install -g @vibedgames/factory@latest`. The base CLI no longer installs, runs or updates the plugin.
+For a persistent `vg-factory` command, install or update with `npm install -g @vibedgames/factory@latest`. Run `vg-factory approve <slug>` to approve one deployment.
 
 Each agent operates in the shape of Vercel's [Eve](https://vercel.com/blog/introducing-eve):
 
@@ -195,7 +195,7 @@ published skills, and the `vg` CLI available:
 | `playtest` | 🔎 Adversarial playtester | Tests edge cases and files reproducible findings                      |
 | `ship`     | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com` |
 
-After the first ship it enters the **forever loop**, where the Director runs the
+After the first release decision, even if publication is deferred, it enters the **forever loop**, where the Director runs the
 game like a product owner — triaging a typed backlog (bug / feature / gameplay /
 balance / content / polish / art), fixing ship-stoppers first, then picking the
 highest-impact work for the game's current maturity so it keeps _growing_, not
@@ -279,7 +279,7 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
 3. Run `pnpm dogfood` at the repo root to link the development CLI. In this checkout, agents can reuse the linked skills.
 4. Use `vg login` for generation and deployment.
 
-### Building the plugin
+### Building the factory package
 
 From `apps/factory`, run `pnpm build:npm` to stage the package in `dist/npm/factory`. Install that directory with `npm install -g ./dist/npm/factory` to test locally. Games default to `apps/factory/.workspaces/<slug>` in this checkout and `~/vibedgames/<slug>` elsewhere.
 
@@ -343,25 +343,25 @@ script name (the slug and any flags) is passed straight through. `pnpm typecheck
 
 ### `start` options
 
-| Flag                | Default                           | Meaning                                                                                                                                                    |
-| ------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--idea`            | — (one of idea/context/existing)  | Seed idea. Optional with `--context` or when `--dir` has a project.                                                                                        |
-| `--context`         | —                                 | Extra brief: literal text, a file (read inline), or a directory (referenced).                                                                              |
-| `--runner`          | `claude`                          | Which coding-agent CLI runs the subagents: `claude` or `codex`.                                                                                            |
-| `--model`           | per runner                        | `claude-fable-5` (claude) / `gpt-5.6-sol` (codex); pass a cheaper tier to save.                                                                            |
-| `--codex-roles`     | —                                 | Comma-separated roles routed to codex even under the claude runner (e.g. `engineer`) — bulk build work on a cheaper runner, judgment roles stay on claude. |
-| `--codex-model`     | `gpt-5.6-sol`                     | Model for `--codex-roles` turns.                                                                                                                           |
-| `--max-cycles`      | `0` (forever)                     | Stop after N subagent runs (lifetime count, persisted).                                                                                                    |
-| `--checkpoint-wait` | `120`                             | Seconds an agent checkpoint waits for feedback before auto-continuing (0 = skip).                                                                          |
-| `--max-turns`       | `40`                              | Per-subagent agentic turn ceiling.                                                                                                                         |
-| `--idle-timeout`    | `45`                              | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                   |
-| `--session-timeout` | `120`                             | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                        |
-| `--interval`        | `0`                               | ms to pause between subagent runs.                                                                                                                         |
-| `--auto-deploy`     | off                               | Deploy automatically. Default OFF — deploys wait for `pnpm approve-game <slug>`.                                                                           |
-| `--skip-ship`       | off                               | Never prepare a release at all (use while testing).                                                                                                        |
-| `--dir`             | `apps/factory/.workspaces/<slug>` | Where the game lives — its project directory.                                                                                                              |
-| `--guarded`         | off                               | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                       |
-| `--no-tui`          | off                               | Plain streamed logs instead of the interactive dashboard (automatic when not a TTY).                                                                       |
+| Flag                | Default                          | Meaning                                                                                                                                                    |
+| ------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--idea`            | — (one of idea/context/existing) | Seed idea. Optional with `--context` or when `--dir` has a project.                                                                                        |
+| `--context`         | —                                | Extra brief: literal text, a file (read inline), or a directory (referenced).                                                                              |
+| `--runner`          | `claude`                         | Which coding-agent CLI runs the subagents: `claude` or `codex`.                                                                                            |
+| `--model`           | per runner                       | `claude-fable-5` (claude) / `gpt-5.6-sol` (codex); pass a cheaper tier to save.                                                                            |
+| `--codex-roles`     | —                                | Comma-separated roles routed to codex even under the claude runner (e.g. `engineer`) — bulk build work on a cheaper runner, judgment roles stay on claude. |
+| `--codex-model`     | `gpt-5.6-sol`                    | Model for `--codex-roles` turns.                                                                                                                           |
+| `--max-cycles`      | `0` (forever)                    | Stop after N subagent runs (lifetime count, persisted).                                                                                                    |
+| `--checkpoint-wait` | `120`                            | Seconds an agent checkpoint waits for feedback before auto-continuing (0 = skip).                                                                          |
+| `--max-turns`       | `40`                             | Per-subagent agentic turn ceiling.                                                                                                                         |
+| `--idle-timeout`    | `45`                             | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                   |
+| `--session-timeout` | `120`                            | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                        |
+| `--interval`        | `0`                              | ms to pause between subagent runs.                                                                                                                         |
+| `--auto-deploy`     | off                              | Deploy automatically. Default OFF — deploys wait for `pnpm approve-game <slug>`.                                                                           |
+| `--skip-ship`       | off                              | Never prepare a release at all (use while testing).                                                                                                        |
+| `--dir`             | `~/vibedgames/<slug>`            | Project directory. In this checkout the default is `apps/factory/.workspaces/<slug>`.                                                                      |
+| `--guarded`         | off                              | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                       |
+| `--no-tui`          | off                              | Plain streamed logs instead of the interactive dashboard (automatic when not a TTY).                                                                       |
 
 Re-running `pnpm start <slug>` **resumes** from the saved phase.
 

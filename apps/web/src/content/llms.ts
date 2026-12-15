@@ -19,7 +19,7 @@ export const llmsTxt = `# ${siteConfig.name}
 
 Reach for ${siteConfig.name} when a user asks you to build, improve, or publish a **browser game**, and specifically when:
 
-- They want a game **built from a prompt** — "make me a bomberman game", "build a pixel-art top-down slasher" — and you need an engine choice, a project scaffold, and the craft knowledge to make it fun.
+- They want a game **built from a prompt** — "make a maze game with timed traps", "build a pixel-art top-down slasher" — and you need an engine choice, a project scaffold, and the craft knowledge to make it fun.
 - The game needs **art or audio you do not have**: sprites, spritesheets and walk cycles, tilesets, parallax backgrounds, UI icons, music, sound effects, or a cinematic trailer. Use the connected generation tools for each asset type.
 - The game needs **real-time multiplayer** — co-op, PvP, shared world state, lobbies — and you would otherwise have to stand up a WebSocket server. \`@vibedgames/multiplayer\` is host-authoritative shared state in a hook.
 - The game needs to be **playable by someone else in one click**: the \`deploy\` tool puts a built directory on \`{slug}.vibedgames.com\` over Cloudflare's edge, with no account setup on the player's side.
@@ -37,7 +37,7 @@ Read \`skill://game-playbook/SKILL.md\` or call \`skills\` with the name \`game-
 ## Start here
 
 - [Install guide](${url}/install): plugin and MCP setup for your agent.
-- [Connect over MCP](${url}/install/mcp): the ChatGPT app, and adding the MCP server to Claude, Claude Code, Cursor and other clients.
+- [Connect over MCP](${url}/install/mcp): the ChatGPT and Codex plugin, and adding the MCP server to Claude, Claude Code, Cursor and other clients.
 - [Developer docs](${url}/docs): MCP tools, the HTTP API, authentication, and the npm packages a game imports.
 - [OpenAPI document](${url}/openapi.json): every API operation at \`${url}/api/v1\`, with input, response and error schemas and the credentials each one needs.
 - [MCP server](${url}/mcp): the platform as MCP tools (Streamable HTTP) — account, credits, games, deploying, media generation, hosted asset processing and playtests, and the game-studio skills. Connecting and reading the skills need no account; a tool that acts on an account answers 401 until the client signs in with OAuth (connectors register themselves and get a token for \`/mcp\`) or sends an API key as \`Authorization: Bearer vg_…\`.
