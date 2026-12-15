@@ -32,6 +32,15 @@ A change in activity or pose should remain legible after particles disperse.
   of the entire action, including moving parts at full extension. On a
   phone, adjust the angle or stagger the layout to keep faces and props
   readable. On a wide screen, inspect the top and bottom edges for cropping.
+- Set a clear top plane for paths, floors and water. When scattering rocks
+  or supports beneath it, bound the **top of each transformed mesh**,
+  including its largest random scale and rotation. For an upright object
+  extending a height `h` above its origin use `y <= deckY - h - clearance`.
+  For rotated or nested objects, check `new THREE.Box3().setFromObject(mesh, true).max.y`
+  in world space after placement against the world-space deck height.
+  Lower intrusions or reserve a clear footprint around the path. Inspect
+  grazing angles as well as the default view. Keep intentional landmarks
+  and edge dressing outside that footprint.
 - Ground feet, wheels and props with local contact shadows. Use bevels,
   trim, joints and a few material changes where the player looks. Keep
   distant scenery quieter than the next target. Reuse geometry and batch
@@ -41,6 +50,32 @@ A change in activity or pose should remain legible after particles disperse.
   HUD in that same coordinate system. Use UTF-8 and a device-width viewport.
   Give the longest result and replay text a bounded, high-contrast box
   with room to wrap inside the safe area. Check `game-ui` before capture.
+
+  For a full-window standalone document, size the actual backdrop as well
+  as the canvas. Replace the colors to match the art direction.
+
+  ```css
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    background-color: #18213a;
+    background-image: linear-gradient(#18213a, #617696);
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+  }
+  ```
+
+  Check `document.body.getBoundingClientRect().height` after load if the
+  sky lives on the body. It should cover `innerHeight`. For an opaque WebGL
+  scene, paint the sky in the scene instead.
+
 - Make progress visible on the affected object. Animate a joint, a carried
   object or a local mechanism through contact and recovery. Check that
   each completed action remains readable when you cover the HUD. On

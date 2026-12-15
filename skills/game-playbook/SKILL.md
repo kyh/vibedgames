@@ -25,6 +25,9 @@ how they fit together and how to make the result _fun_.
    rectangle or cube and demo controls as you finish the first interaction.
    For standalone HTML, put `<meta charset="utf-8">` first in the head,
    declare a device-width viewport and size the game root explicitly.
+   For full-screen games start with `html, body { margin: 0; width: 100%; height: 100%; }`.
+   Fixed canvases do not give the body height. A sky gradient painted on
+   a zero-height body disappears, even when the canvas fills the window.
    Check the longest prompt and its symbols against the actual rendered
    backdrop on both devices. See `game-ui` for overlay checks.
 
