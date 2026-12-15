@@ -69,7 +69,7 @@ export const buildDoc: Doc = {
     { code: INSTALL_PROMPT, kind: "code" },
     {
       kind: "p",
-      text: "Or install directly, then keep prompting — the skills it installs carry the rest:",
+      text: "If you need the CLI, run this command. Your agent can read skills through the plugin, MCP or `vg skills`.",
     },
     { code: "npx vibedgames init", kind: "code", lang: "sh" },
   ],

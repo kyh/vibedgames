@@ -7,7 +7,7 @@ export const aboutDoc: Doc = {
   lead: [
     {
       kind: "p",
-      text: "Vibedgames seeds a coding agent with the abilities of a full game studio. A person describes the game they want; their agent installs the `vg` CLI and the bundled skills, scaffolds the project, generates the art and audio, wires up real-time multiplayer, and ships the result to a public URL. There is no engine to learn, no server to rent, and no art pipeline to assemble.",
+      text: "Vibedgames seeds a coding agent with the abilities of a full game studio. A person describes the game they want; their agent uses the `vg` CLI and on-demand skills, scaffolds the project, generates the art and audio, wires up real-time multiplayer, and ships the result to a public URL. There is no engine to learn, no server to rent, and no art pipeline to assemble.",
     },
     {
       kind: "p",
@@ -23,7 +23,7 @@ export const aboutDoc: Doc = {
             "**Hosting** — `vg deploy` uploads a built game directory and serves it at `{slug}.vibedgames.com` on Cloudflare's edge, backed by R2 object storage. Deploys and hosting are free.",
             "**Multiplayer** — `@vibedgames/multiplayer` gives a game shared, host-authoritative state over WebSockets, backed by Cloudflare Durable Objects. Adding it is a hook and a room name.",
             "**Asset generation** — `vg generate` reaches a catalog of more than a thousand image, video, audio and 3D model endpoints, so sprites, tilesets, music and sound effects come out of the same terminal the game is built in.",
-            "**Skills** — the game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, installed with `npx vibedgames init` and published at [/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json).",
+            "**Skills** — the game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, available through MCP or `vg skills` and published at [/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json).",
             "**Touch controls** — `@vibedgames/gamepad` adds an on-screen joystick and buttons so a desktop-built game is playable on a phone.",
           ],
           kind: "ul",
@@ -58,7 +58,7 @@ export const aboutDoc: Doc = {
         {
           items: [
             "[Developer docs](/docs) — the CLI, the packages, the machine-readable endpoints.",
-            "[Install guide](/install) — the one command that installs the skills and the CLI.",
+            "[Install guide](/install) — CLI setup and optional offline skills.",
             "[llms.txt](/llms.txt) — when an agent should reach for Vibedgames, and how to call it.",
             "[Discover](/discover) — games already shipped on the platform.",
           ],

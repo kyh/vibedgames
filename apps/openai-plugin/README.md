@@ -5,7 +5,7 @@ audio, add multiplayer, tune feel, and ship browser games with the `vg` CLI.
 
 The skills in [`skills/`](../../skills) reach agents three ways: the Vibedgames MCP
 server (`https://www.vibedgames.com/mcp`, which signs in with OAuth on first use)
-serves them over MCP's skills extension, `vg init` installs them into a project
+serves them over MCP's skills extension, `vg init --skills` installs them into a project
 from `/.well-known/agent-skills`, and `pnpm plugin:openai` packs them with the
 OpenAI (ChatGPT and Codex) manifest in this folder (`plugin.json`, `mcp.json`,
 `assets/`) into the zip that directory takes. Skills
@@ -43,7 +43,7 @@ them (Playwright, ffmpeg, Blender, uv); without them the same command runs in a
 Vibedgames container. The skills never read credentials; `vg` uses only its own Vibedgames token.
 `vg` itself also checks npm for a newer version once a day and, when there is one,
 installs it and updates the Vibedgames skills (`vg config set update.auto false` turns
-both off); `vg update` does the same on demand. `vg init` fetches the skills from vibedgames.com,
+both off); `vg update` does the same on demand. `vg init --skills` fetches the skills from vibedgames.com,
 `vg playtest` its browser tool from npm, and `vg new --template` a third-party template
 from GitHub.
 

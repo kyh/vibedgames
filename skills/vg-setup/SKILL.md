@@ -39,7 +39,7 @@ command -v vg
   time; an alias won't carry over.
 
 `npm install -g vibedgames` puts a real `vg` on PATH. Only run it if the user
-wants that. `vg init` also adds the skills to a project for Cursor, Codex and
+wants that. `vg init --skills` also adds the skills to a project for Cursor, Codex and
 other agents.
 
 ## 2. Check sign-in

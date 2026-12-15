@@ -2,7 +2,7 @@
 
 The `vg` CLI is designed to be driven by a coding agent, not a human. A human
 prompts their agent ("build me a bomberman game"); the agent runs `vg` + the
-bundled skills to scaffold, generate assets, add multiplayer, and deploy.
+published skills to scaffold, generate assets, add multiplayer, and deploy.
 Machine-readable output (`--json`), deterministic exit codes, and self-describing
 errors are first-class — optimised so an agent never gets stuck on friction a
 human would tolerate.
@@ -22,7 +22,7 @@ vg new <slug> --engine react-r3f # scaffold a React + R3F + drei + Vite + TS sta
 vg new <slug> --engine none      # minimal Vite + TS + canvas
 vg new <slug> --template owner/repo  # a third-party GitHub template instead (owner/repo[/sub/dir][#ref])
 vg new <slug> --here             # scaffold into the current directory
-vg init [--global] [--agent …]   # install/update the Vibedgames skills + CLI
+vg init [--skills] [--global] [--agent …]   # install vg with optional offline skills
 vg update                        # update the CLI and installed skills to latest
 vg config [list|get|set|unset]   # saved settings, e.g. vg config set generate.provider codex
 vg login              # authenticate via browser
@@ -33,7 +33,7 @@ vg games list         # your games and their live deployments
 vg games delete <slug> --yes   # delete one of your games, permanently
 vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d|camera|multiplayer]  # the games on Vibedgames (no login)
 vg fork <slug> [target]  # fork a project's shipped source under a new slug
-vg skills [name]      # list the game-studio skills, or print one's SKILL.md
+vg skills [name] [--file <path>]  # list skills or read a skill or reference online
 vg credits            # credit balance + recent usage
 vg completions <bash|zsh|fish>   # print shell completions
 
@@ -112,11 +112,13 @@ bare URL, ready for `$(...)` capture, so no JSON processor is needed. The path i
 dotted, takes `images[0]` or `images.0`, and counts negative indices from the
 end; a path that doesn't resolve is an error rather than an empty line.
 
-`vg init` downloads the skills from vibedgames.com's Agent Skills index
+`vg init` installs the CLI alone. If you already have `vg` on PATH, skip this step.
+
+`vg init --skills` downloads the skills from vibedgames.com's Agent Skills index
 (`/.well-known/agent-skills/index.json`, each download checked against its digest) and installs one copy
 of each in `.agents/skills/`, which Codex, Cursor and most other agents read
 directly; Claude Code (and agents with a skills dir of their own) gets a symlink
-per skill. `--agent` narrows or widens the set (`'*'` for every supported agent),
+per skill. Both `--agent` and `--global` imply `--skills`. `--agent` narrows or widens the set (`'*'` for every supported agent),
 `--global` targets your home directory instead of the project. Re-running it, or
 `vg update`, refreshes the skills and removes any dropped upstream. Nothing but
 the download leaves your machine. `VG_SKILLS_SOURCE` points it at a local directory
@@ -137,9 +139,7 @@ tools call — the server holds the provider API key, so generation works for an
 
 ## Using with a coding agent
 
-Run `vg init` in your project to install the full set of game-building skills
-(design, Phaser, Three.js, asset generation, multiplayer, deploy — see
-[`skills/`](../../skills)). The agent picks them up on its next session.
+Use the Vibedgames plugin or MCP skills when connected. Otherwise, read `vg skills game-playbook` and follow links with `vg skills <name> --file <path>`. Both commands read from the public skill catalog without creating local skill directories. For offline use or agent discovery from disk, run `vg init --skills` and restart the agent.
 
 ## How deploy works
 

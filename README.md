@@ -26,20 +26,21 @@ Paste this into your coding agent:
 Read https://www.vibedgames.com/install then help me build my game
 ```
 
-The agent installs the skills and the CLI itself. Then just keep prompting.
+The agent can use the Vibedgames plugin, MCP or the CLI to read skills on demand.
 
 ## Install the CLI and skills
 
 For agents with a shell. In your game's folder:
 
 ```sh
-npx vibedgames init                       # skills into .agents/skills (+ .claude/skills), vg on PATH
+npx vibedgames init                       # put vg on PATH if needed
+vg skills game-playbook                   # read a skill on demand
 vg new my-game                            # Phaser 4 + Vite + TS (--engine threejs | react-r3f | none)
 vg login                                  # device code in the browser; or set VG_TOKEN to an API key
 vg deploy ./dist --slug my-game           # live at my-game.vibedgames.com
 ```
 
-`vg init` targets Claude Code, Codex and Cursor by default; `--agent <name>` adds
+For optional offline copies, `vg init --skills` targets Claude Code, Codex and Cursor by default; `--agent <name>` adds
 others. `vg update` keeps the CLI and skills current (it also runs daily). Full
 command list and agent conventions: [`apps/cli/README.md`](./apps/cli/README.md).
 
@@ -147,7 +148,7 @@ packages/
   evals/         Agent evals: real Claude Code and Codex against a mock /mcp and vg
   smoke/         Helpers the example games' browser smokes share
   ui/            Shared UI components (Base UI + Tailwind)
-skills/          The game-studio skills (served by /mcp, vg init and the OpenAI plugin)
+skills/          The game-studio skills (served by /mcp, vg init --skills and the OpenAI plugin)
 ```
 
 [AGENTS.md](./AGENTS.md) is the full guide to working on the repo.

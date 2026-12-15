@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { ROLES, skillsDir } from "./agents.ts";
+import { ROLES } from "./agents.ts";
 import { roleForPhase } from "./roles.ts";
 import { blackboard } from "./state.ts";
 import { verifyHandoff } from "./studio.ts";
@@ -37,6 +37,9 @@ test("bootstrap and producer assignments route to the studio specialists", (t) =
 
 test("each specialist points at real published skills", () => {
   for (const role of Object.values(ROLES)) {
+    assert.match(role.system, /vg skills <name>/u);
+    assert.match(role.system, /skill:\/\//u);
+    const skillsDir = path.resolve(import.meta.dirname, "../../../skills");
     const paths = role.system.match(/[a-z-]+\/SKILL\.md/gu) ?? [];
     assert.ok(paths.length);
 

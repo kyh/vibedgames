@@ -11,7 +11,7 @@ const CLAUDE_ADD_CONNECTOR_URL = `https://claude.ai/customize/connectors?modal=a
 
 export const installCliDoc: Doc = {
   description:
-    "Install the Vibedgames skills and the `vg` CLI into a project, so a coding agent can scaffold, art-direct, add multiplayer to and deploy a browser game.",
+    "Set up the `vg` CLI with on-demand skills, so a coding agent can scaffold, art-direct, add multiplayer to and deploy a browser game.",
   lead: [
     {
       kind: "p",
@@ -23,12 +23,15 @@ export const installCliDoc: Doc = {
   sections: [
     {
       blocks: [
-        { kind: "p", text: "Or run it yourself, in the game's folder:" },
+        {
+          kind: "p",
+          text: "If `vg` is already on PATH, skip installation. Otherwise run the following command.",
+        },
         { code: "npx vibedgames init", kind: "code", lang: "sh" },
         {
           items: [
-            "**Skills** land in `.agents/skills/`, which Codex and Cursor read, and are linked into `.claude/skills/` for Claude Code. `--agent <name>` targets another agent; `vg init --help` lists them.",
-            "**The `vg` CLI** is installed globally, so `vg deploy`, `vg generate` and the rest are on PATH. Where a global npm install needs sudo, init warns and carries on: use `npx vibedgames <command>`, or `npm install -g vibedgames`.",
+            "**Skills** are available through the plugin, MCP or `vg skills <name>`. For offline copies, `vg init --skills` writes to `.agents/skills/` and links Claude Code. `--global` and `--agent <name>` also request a local install.",
+            "**The `vg` CLI** is installed globally, so `vg deploy`, `vg generate` and the rest are on PATH. If you lack permission to install globally, use `npx vibedgames <command>`.",
             "**Signing in** waits for the first deploy: the `deploy` skill runs `vg login`, which opens a device-code page in the browser.",
           ],
           kind: "ul",
@@ -131,7 +134,7 @@ export const installMcpDoc: Doc = {
             "**Asset processing** — `asset_video_to_sheet`, `asset_add_animations`, `asset_optimize`, `asset_audio_master` and the rest turn generated media into game-ready sprites, models and sound on Vibedgames' servers; `asset_process_sheet`, `asset_pack_spritesheet`, `asset_pixel_snapper` and the other `asset_<tool>` tools cut, key and pack sprites.",
             "**Playtest** — `playtest_run` has a model play the built game and report; `check` runs a blank-canvas or scripted-input check with a screenshot.",
             "**Deploy** — `deploy` puts a built game live at `{slug}.vibedgames.com`; `games_list`, `games_delete` and `fork` manage what is there.",
-            "**Skills** — `skills` serves the same game-studio playbooks the CLI installs, and clients with MCP's skills extension load them directly.",
+            "**Skills** — `skills` serves the same game-studio playbooks the CLI reads, and clients with MCP's skills extension load them directly.",
             "**Browse** — `games_browse` lists the games on the site. Claude and ChatGPT show it as a gallery to play from.",
           ],
           kind: "ul",

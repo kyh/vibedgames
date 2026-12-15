@@ -10,7 +10,9 @@ vg-factory start neon-drift --idea "A downhill night race through a flooded city
 
 The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Use `--runner codex` for Codex. Resume with `vg-factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
 
-The plugin ships a snapshot of the [published skills](../../skills) and the [sample catalog](../../games). Each role gets paths to its required skills, references and scripts. The creative director uses browser captures or local references. The factory checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Existing workspaces resume their saved phase. The producer can commission new creative or visual work later.
+The factory ships the [sample catalog](../../games) and role prompts. Each specialist reads its [assigned skills](../../skills) through the Vibedgames plugin, MCP or existing agent skills. A headless runner without those connections can use `vg skills <name>` and `vg skills <name> --file <path>` on demand. For offline access, run `vg init --skills` once in the game directory or `vg init --global` for all projects. The factory never installs skills.
+
+The creative director uses browser captures or local references. The factory checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Existing workspaces resume their saved phase. The producer can commission new creative or visual work later.
 
 Update with `npm install -g @vibedgames/factory@latest`. The base CLI no longer installs, runs or updates the plugin.
 
@@ -274,7 +276,7 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
    either way: one fresh clean-context session per phase, streamed into the
    dashboard. Checked at start; a missing binary fails fast. Codex reports
    token usage but not dollars, so the spend counter only tracks claude runs.
-3. Run `pnpm dogfood` at the repo root to link the development CLI. Source runs read skills directly from `skills`.
+3. Run `pnpm dogfood` at the repo root to link the development CLI. In this checkout, agents can reuse the linked skills.
 4. Use `vg login` for generation and deployment.
 
 ### Building the plugin
@@ -288,7 +290,7 @@ dependencies, so npm installs only the one for the machine it runs on.
 - `pnpm build:native [platform…]` compiles `src/index.ts` with
   [scriptc](https://scriptc.dev) into `dist/native/factory-<platform>/`, a
   ready-to-publish `@vibedgames/factory-<platform>` package holding
-  `bin/vg-factory` with agent prompts, published skills and the sample catalog. The platforms are
+  `bin/vg-factory` with agent prompts and the sample catalog. The platforms are
   `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` (static musl, so any
   distro) and `win32-x64` (`scripts/platforms.ts`). scriptc links every target
   from one machine with [zig](https://ziglang.org) 0.16, so it needs zig on PATH;

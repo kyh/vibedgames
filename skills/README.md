@@ -6,7 +6,7 @@ serves. These are the product, not tooling for this repo:
 - `/mcp` serves them over MCP's skills extension (and the `skills` tool), which is
   how Claude and the Claude directory connector get them.
 - `/.well-known/agent-skills` serves them as an Agent Skills discovery index;
-  `vg init` installs from it into a user's project (for Claude Code, Cursor and
+  `vg init --skills` installs from it into a user's project (for Claude Code, Cursor and
   Codex), and `vg update` refreshes them.
 - `pnpm plugin:openai` packs them with the OpenAI manifest in
   [`apps/openai-plugin/`](../apps/openai-plugin) into the zip the ChatGPT and Codex directory takes.

@@ -49,12 +49,10 @@ const agentsDir = existsSync(besideSource)
   : path.resolve(path.dirname(process.execPath), "../agents");
 
 const packageRoot = path.dirname(agentsDir);
-const packagedSkills = path.join(packageRoot, "skills");
-const packaged = existsSync(packagedSkills);
-export const skillsDir = packaged ? packagedSkills : path.resolve(packageRoot, "../../skills");
+const samples = path.join(packageRoot, "samples.md");
 
 const catalog = readFileSync(
-  path.resolve(packageRoot, packaged ? "samples.md" : "../../games/README.md"),
+  existsSync(samples) ? samples : path.resolve(packageRoot, "../../games/README.md"),
   "utf-8",
 );
 
@@ -100,9 +98,10 @@ const loadRoles = () => {
       name,
       system: `${charter}\n\n${body}
 
-Before working, read and follow these published skill files under ${skillsDir}:
-${skills[name].map((skill) => `${skill}/SKILL.md`).join(", ")}.
-Resolve references and scripts relative to their skill directory. Use the phaser or threejs skill for the chosen engine and additional skills when relevant. Record skills applied and verification evidence in the journal.
+Before working, read and follow these Vibedgames skills:
+${skills[name].map((skill) => `skill://${skill}/SKILL.md`).join(", ")}.
+Use the connected Vibedgames plugin or MCP resources if available. The MCP skills tool accepts a name. Reuse skills already visible to this runner, including existing project or home .agents/skills entries. If unavailable, run vg skills <name> for each missing skill. Read linked files via skill://<name>/<path> or vg skills <name> --file <path>. Do not install or copy skills. If a required skill is unavailable, report the failure.
+Use the phaser or threejs skill for the chosen engine and additional skills when relevant. Record skills applied and verification evidence in the journal.
 ${name === "creative" ? catalog : ""}`,
     };
   };

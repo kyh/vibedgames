@@ -90,7 +90,7 @@ export const updateCommand = defineCommand({
     } else if (skills.value) {
       reportSkills(skills.value);
     } else {
-      consola.info("No Vibedgames skills installed here or in your home directory: run vg init");
+      consola.info("Skills are available through the Vibedgames plugin, MCP or vg skills <name>.");
     }
 
     if (cli.code !== 0 && !skills.ok) {

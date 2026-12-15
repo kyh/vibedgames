@@ -20,7 +20,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "One command installs the game-building skills into the project and puts the `vg` binary on PATH:",
+          text: "Use the plugin, MCP or `vg skills <name>` for on-demand skills. If `vg` is missing, install the CLI with this command.",
         },
         { code: "npx vibedgames init", kind: "code", lang: "sh" },
         {
@@ -40,7 +40,7 @@ export const docsDoc: Doc = {
           code: [
             "vg new <slug>            # scaffold a Phaser 4 + Vite + TypeScript game",
             "vg new <slug> --engine threejs | react-r3f | none",
-            "vg init                  # install the skills + CLI into a project",
+            "vg init [--skills]       # install vg with optional offline skills",
             "vg update                # update the CLI and installed skills",
             "vg config                # saved settings (generate.provider, update.auto, …)",
             "vg login | logout | whoami",

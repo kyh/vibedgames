@@ -16,7 +16,7 @@ export const homeDoc: Doc = {
   lead: [
     {
       kind: "p",
-      text: "A person describes the game they want; their coding agent installs the `vg` CLI and the bundled game-studio skills, scaffolds the project, generates the sprites, music and sound effects, adds real-time multiplayer, and deploys the result to its own subdomain. There is no engine to learn, no server to rent, and no art pipeline to assemble. Deploys, hosting and multiplayer are free; only asset generation is metered.",
+      text: "A person describes the game they want; their coding agent uses the `vg` CLI and game-studio skills, scaffolds the project, generates the sprites, music and sound effects, adds real-time multiplayer, and deploys the result to its own subdomain. There is no engine to learn, no server to rent, and no art pipeline to assemble. Deploys, hosting and multiplayer are free; only asset generation is metered.",
     },
     {
       kind: "p",
@@ -57,7 +57,7 @@ export const homeDoc: Doc = {
         {
           items: [
             "[Discover](/discover) — every game shipped on the platform.",
-            "[Build](/build) — the prompt that installs the CLI and skills into your agent.",
+            "[Build](/build) — the prompt that sets up your agent.",
             "[Developer docs](/docs) — the CLI, the API, the packages, the endpoints.",
             "[About](/about) — what Vibedgames is and how it is built.",
             "[Contact](/contact) — support, security and press channels.",

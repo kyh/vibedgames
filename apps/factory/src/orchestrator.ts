@@ -1,7 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { skillsDir } from "./agents.ts";
 import type { Role, RoleName } from "./agents.ts";
 import { claudeBin, codexBin, findRepoRoot } from "./config.ts";
 import { runClaude } from "./claude.ts";
@@ -627,7 +626,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
         : task;
 
     const res = await exec({
-      addDirs: [skillsDir, repoRoot, state.contextDir].filter((d): d is string => Boolean(d)),
+      addDirs: [repoRoot, state.contextDir].filter((d): d is string => Boolean(d)),
       bin: useCodex ? codexBin() : claudeBin(),
       cwd: opts.workspace,
       idleTimeoutMs: opts.idleTimeoutMs,

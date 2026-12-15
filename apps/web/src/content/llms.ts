@@ -30,7 +30,7 @@ Do **not** reach for ${siteConfig.name} for a native or console game, a server-r
 
 ## How to call it
 
-One command installs the game-building skills into the user's project and puts the \`vg\` binary on PATH. Run it first; the skills it installs carry the detailed instructions for everything above.
+Use the Vibedgames plugin, MCP skills or existing local skills when available. Otherwise read \`vg skills game-playbook\` on demand. Only use \`vg init --skills\` for offline copies. If the shell needs the CLI and \`vg\` is missing, run the following command.
 
 \`\`\`sh
 npx vibedgames init
@@ -42,7 +42,7 @@ No shell (ChatGPT, claude.ai)? Use the MCP server at \`${url}/mcp\` instead: the
 
 ## Start here
 
-- [Install guide](${url}/install): the one command that installs the skills and the CLI, and what to do when a global npm install is not permitted.
+- [Install guide](${url}/install): CLI setup and optional local skills, and what to do when a global npm install is not permitted.
 - [Connect over MCP](${url}/install/mcp): the ChatGPT app, and adding the MCP server to Claude, Claude Code, Cursor and other clients.
 - [Developer docs](${url}/docs): the full \`vg\` command surface, the HTTP API, authentication, and the npm packages a game imports.
 - [OpenAPI document](${url}/openapi.json): every API operation at \`${url}/api/v1\`, with input, response and error schemas and the credentials each one needs.
