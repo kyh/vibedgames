@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `vg distribute ios` and `android` now bundle the game in Swift and Kotlin WebViews.
 - `vg logout` warns when Vibedgames didn't end the login, so only this computer forgot it
 - `vg playtest` needs agent-browser 0.45.0 or newer and upgrades an older install on first run
 

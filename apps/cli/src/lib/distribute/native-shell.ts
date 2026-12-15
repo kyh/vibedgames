@@ -1,28 +1,21 @@
-import { parseJson } from "@repo/contract/json";
 import {
-  copyFileSync,
+  cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
+import { PNG } from "pngjs";
 
-import { run } from "../run.ts";
-import type { RunResult } from "../run.ts";
-import { isJsonObject } from "../types.ts";
-import type { JsonObject, JsonValue } from "../types.ts";
-import {
-  mainActivitySource,
-  readApplicationId,
-  setGradleVersion,
-  setManifest,
-} from "./android-shell.ts";
+import { ASSETS_DIR } from "../package-root.ts";
+import { androidFiles } from "./android-shell.ts";
 import type { DistributeProject, NativeConfig } from "./config.ts";
-import { iosPlistEntries, setPlistEntries, setXcodeBuildSettings } from "./ios-shell.ts";
+import { iosFiles, setXcodeBuildSettings } from "./ios-shell.ts";
 import { readPngSize } from "./png.ts";
 
 export const PLATFORMS = ["ios", "android"] as const;
@@ -38,258 +31,154 @@ export interface ShellInput {
   say: (message: string) => void;
 }
 
-const CAPACITOR = "^8.0.0";
-const ASSETS = "@capacitor/assets@^4.0.0";
-const MIN_ICON = 1024;
-const OUTPUT_TAIL = 2000;
+const template = (file: string) => readFileSync(path.join(ASSETS_DIR, "native", file), "utf-8");
+const iconSize = 1024;
 
-interface PackageManagerCommand {
-  bin: string;
-  add: string[];
-}
+const makeIcon = ({ project, native, platform }: ShellInput) => {
+  const file = native.icon === null ? null : path.resolve(project.root, native.icon);
 
-const LOCKFILES: [string, PackageManagerCommand][] = [
-  ["pnpm-lock.yaml", { add: ["add", "-D"], bin: "pnpm" }],
-  ["yarn.lock", { add: ["add", "-D"], bin: "yarn" }],
-  ["bun.lock", { add: ["add", "-d"], bin: "bun" }],
-  ["bun.lockb", { add: ["add", "-d"], bin: "bun" }],
-  ["package-lock.json", { add: ["install", "-D"], bin: "npm" }],
-];
+  if (file !== null) {
+    if (!existsSync(file)) {
+      throw new Error(`distribute.icon points at ${native.icon}, which does not exist.`);
+    }
 
-const projectPackageManager = (root: string) => {
-  let current = root;
+    const size = readPngSize(file);
 
-  while (true) {
-    for (const [lockfile, manager] of LOCKFILES) {
-      if (existsSync(path.join(current, lockfile))) {
-        return manager;
+    if (!size || size.width !== size.height || size.width < iconSize || size.width > 8192) {
+      throw new Error(`${native.icon} must be a square PNG of 1024 to 8192px.`);
+    }
+  }
+
+  const source = file === null ? null : PNG.sync.read(readFileSync(file));
+  const width = platform === "ios" ? iconSize : 432;
+  const output = new PNG({ height: width, width });
+  const background = Buffer.from(native.backgroundColor.slice(1), "hex");
+
+  for (let y = 0; y < width; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const target = (y * width + x) * 4;
+
+      if (!source) {
+        output.data.writeUInt32BE(0x77_77_77_ff, target);
+        continue;
       }
-    }
 
-    const parent = path.dirname(current);
+      const pixel =
+        (Math.floor((y * source.width) / width) * source.width +
+          Math.floor((x * source.width) / width)) *
+        4;
 
-    if (parent === current) {
-      return { add: ["install", "-D"], bin: "npm" };
-    }
+      const alpha = source.data.readUInt8(pixel + 3) / 255;
 
-    current = parent;
-  }
-};
-
-const readJsonObject = (file: string) => {
-  const parsed: JsonValue = parseJson(readFileSync(file, "utf-8"));
-
-  if (!isJsonObject(parsed)) {
-    throw new Error(`${file} must hold a JSON object.`);
-  }
-
-  return parsed;
-};
-
-const expectOk = (result: RunResult, doing: string) => {
-  if (result.code !== 0) {
-    throw new Error(`${doing} failed:\n${result.output.slice(-OUTPUT_TAIL).trim()}`);
-  }
-};
-
-const declaredPackages = (manifest: JsonObject) => {
-  const names = new Set<string>();
-
-  for (const field of ["dependencies", "devDependencies"]) {
-    const block = manifest[field];
-
-    if (isJsonObject(block)) {
-      for (const name of Object.keys(block)) {
-        names.add(name);
+      for (let channel = 0; channel < 3; channel += 1) {
+        output.data[target + channel] = Math.round(
+          source.data.readUInt8(pixel + channel) * alpha +
+            background.readUInt8(channel) * (1 - alpha),
+        );
       }
+
+      output.data[target + 3] = 255;
     }
   }
 
-  return names;
+  return PNG.sync.write(output, { colorType: 2 });
 };
 
-const ensureCapacitor = async ({ project, platform, say }: ShellInput) => {
-  const manifestPath = path.join(project.root, "package.json");
-
-  if (!existsSync(manifestPath)) {
-    writeFileSync(
-      manifestPath,
-      `${JSON.stringify({ name: project.slug, private: true }, null, 2)}\n`,
-    );
+const rejectLink = (file: string) => {
+  if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
+    throw new Error(`Cannot package a symbolic link: ${file}`);
   }
-
-  const declared = declaredPackages(readJsonObject(manifestPath));
-
-  const wanted = ["@capacitor/core", "@capacitor/cli", `@capacitor/${platform}`].filter(
-    (name) => !declared.has(name),
-  );
-
-  if (wanted.length === 0) {
-    return;
-  }
-
-  const manager = projectPackageManager(project.root);
-  say(`Installing ${wanted.join(", ")} with ${manager.bin}`);
-  expectOk(
-    await run(
-      manager.bin,
-      [...manager.add, ...wanted.map((name) => `${name}@${CAPACITOR}`)],
-      project.root,
-    ),
-    `${manager.bin} ${manager.add.join(" ")}`,
-  );
 };
 
-const CODE_CONFIGS = ["capacitor.config.ts", "capacitor.config.js", "capacitor.config.mjs"];
+export const prepareShell = (input: ShellInput) => {
+  const { project, native, platform, buildDir, say } = input;
+  const ios = platform === "ios";
+  const root = path.join(project.root, platform);
+  const marker = path.join(root, ".vg-native");
+  rejectLink(root);
+  rejectLink(marker);
 
-const writeCapacitorConfig = ({ project, native, buildDir }: ShellInput) => {
-  const code = CODE_CONFIGS.find((name) => existsSync(path.join(project.root, name)));
+  if (existsSync(root)) {
+    if (!existsSync(marker)) {
+      throw new Error(
+        `${platform}/ is an existing native project. Back it up and move it aside before generating a new project.`,
+      );
+    }
 
-  if (code !== undefined) {
-    throw new Error(
-      `${code} is in the way: \`vg distribute\` writes capacitor.config.json from vibedgames.json, and Capacitor reads the code config first. Move its settings into capacitor.config.json and delete it.`,
-    );
+    if (readFileSync(marker, "utf-8").trim() !== native.appId) {
+      throw new Error(
+        `${platform}/ was created with a different appId. Restore the original appId or move the project aside.`,
+      );
+    }
   }
 
-  const file = path.join(project.root, "capacitor.config.json");
-  const existing = existsSync(file) ? readJsonObject(file) : {};
-
-  const config: JsonObject = {
-    ...existing,
-    appId: native.appId,
-    appName: project.name,
-    backgroundColor: native.backgroundColor,
-    webDir: path.relative(project.root, buildDir).split(path.sep).join("/"),
-  };
-
-  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
-};
-
-const cap: (root: string, args: string[]) => Promise<RunResult> = async (root, args) =>
-  await run("npx", ["--no-install", "cap", ...args], root);
-
-const rewrite = (file: string, transform: (text: string) => string) => {
-  if (!existsSync(file)) {
-    throw new Error(`${file} is missing: delete the platform folder and run this again.`);
+  if (
+    path.resolve(buildDir) === path.resolve(project.root) ||
+    !existsSync(path.join(buildDir, "index.html"))
+  ) {
+    throw new Error("The game must sit in its own folder (dist/, build/ or out/) with index.html.");
   }
 
-  writeFileSync(file, transform(readFileSync(file, "utf-8")));
-};
-
-const applyIos = ({ project, native }: ShellInput) => {
-  const app = path.join(project.root, "ios", "App");
-  rewrite(path.join(app, "App", "Info.plist"), (plist) =>
-    setPlistEntries(plist, iosPlistEntries(native)),
-  );
-  rewrite(path.join(app, "App.xcodeproj", "project.pbxproj"), (pbxproj) =>
-    setXcodeBuildSettings(pbxproj, native),
-  );
-
-  return "ios/App/App.xcodeproj";
-};
-
-const applyAndroid = ({ project, native }: ShellInput) => {
-  const app = path.join(project.root, "android", "app");
-  const gradle = path.join(app, "build.gradle");
-  const created = existsSync(gradle) ? readApplicationId(readFileSync(gradle, "utf-8")) : null;
-
-  if (created !== null && created !== native.appId) {
-    throw new Error(
-      `android/ was created as ${created}, but vibedgames.json now says ${native.appId}. Delete android/ and run this again.`,
-    );
+  if (ios && native.appId.includes("_")) {
+    throw new Error("Apple bundle IDs cannot contain underscores.");
   }
 
-  rewrite(gradle, (text) => setGradleVersion(text, native));
-  rewrite(path.join(app, "src", "main", "AndroidManifest.xml"), (manifest) =>
-    setManifest(manifest, native),
-  );
-  const activityDir = path.join(app, "src", "main", "java", ...native.appId.split("."));
-  mkdirSync(activityDir, { recursive: true });
-  writeFileSync(path.join(activityDir, "MainActivity.java"), mainActivitySource(native.appId));
+  const icon = makeIcon(input);
+  const pbx = "App/App.xcodeproj/project.pbxproj";
 
-  return "android";
-};
+  const files = ios
+    ? iosFiles(native, project.name, template("game.swift"), template("project.pbxproj"), icon)
+    : androidFiles(native, project.name, template("main-activity.kt"), icon);
 
-const generateIcons = async ({ project, native, platform, say }: ShellInput) => {
-  if (native.icon === null) {
-    return false;
+  const game = ios ? "App/App/game" : "app/src/main/assets/game";
+
+  for (const relative of [...Object.keys(files), game]) {
+    let dir = root;
+
+    for (const part of relative.split("/")) {
+      dir = path.join(dir, part);
+      rejectLink(dir);
+    }
   }
 
-  const source = path.resolve(project.root, native.icon);
-
-  if (!existsSync(source)) {
-    throw new Error(`distribute.icon points at ${native.icon}, which does not exist.`);
+  if (ios && existsSync(path.join(root, pbx))) {
+    Object.assign(files, {
+      [pbx]: setXcodeBuildSettings(readFileSync(path.join(root, pbx), "utf-8"), native),
+    });
   }
 
-  const size = readPngSize(source);
-
-  if (size === null || size.width !== size.height || size.width < MIN_ICON) {
-    throw new Error(
-      `${native.icon} must be a square PNG of ${MIN_ICON}px or more${size ? ` (it is ${size.width}×${size.height})` : ""}.`,
-    );
-  }
-
-  say("Generating icons and splash screens");
-  const staging = mkdtempSync(path.join(tmpdir(), "vg-distribute-"));
+  say(`Bundling the game for ${platform}`);
+  const staging = mkdtempSync(path.join(project.root, ".vg-native-"));
 
   try {
-    copyFileSync(source, path.join(staging, "logo.png"));
-    const color = native.backgroundColor;
-    expectOk(
-      await run(
-        "npx",
-        [
-          "--yes",
-          ASSETS,
-          "generate",
-          `--${platform}`,
-          "--assetPath",
-          staging,
-          "--iconBackgroundColor",
-          color,
-          "--iconBackgroundColorDark",
-          color,
-          "--splashBackgroundColor",
-          color,
-          "--splashBackgroundColorDark",
-          color,
-        ],
-        project.root,
-      ),
-      "Icon generation",
-    );
+    cpSync(buildDir, path.join(staging, "game"), {
+      recursive: true,
+      filter: (file) => {
+        rejectLink(file);
+
+        return true;
+      },
+    });
+    mkdirSync(root, { recursive: true });
+    writeFileSync(marker, `${native.appId}\n`);
+
+    for (const [relative, contents] of Object.entries(files)) {
+      const file = path.join(root, relative);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, contents);
+    }
+
+    const destination = path.join(root, game);
+    mkdirSync(path.dirname(destination), { recursive: true });
+
+    if (existsSync(destination)) {
+      renameSync(destination, path.join(staging, "previous"));
+    }
+
+    renameSync(path.join(staging, "game"), destination);
   } finally {
     rmSync(staging, { force: true, recursive: true });
   }
 
-  return true;
-};
-
-/**
- * Create the platform's Capacitor project if it is not there, copy the build
- * into it, and bring its identity, version, orientation, permissions and icons
- * in line with vibedgames.json. Safe to run after every build.
- */
-export const prepareShell = async (input: ShellInput) => {
-  const { project, platform, buildDir, say } = input;
-
-  if (path.resolve(buildDir) === path.resolve(project.root)) {
-    throw new Error(
-      "The game must sit in its own folder (dist/, build/ or out/): the shell copies that whole folder into the app, and the project root holds the shell itself.",
-    );
-  }
-
-  await ensureCapacitor(input);
-  writeCapacitorConfig(input);
-
-  if (!existsSync(path.join(project.root, platform))) {
-    say(`Creating the ${platform} project`);
-    expectOk(await cap(project.root, ["add", platform]), `cap add ${platform}`);
-  }
-
-  say("Copying the build into the shell");
-  expectOk(await cap(project.root, ["sync", platform]), `cap sync ${platform}`);
-  const shell = platform === "ios" ? applyIos(input) : applyAndroid(input);
-
-  return { icon: await generateIcons(input), project: shell };
+  return { icon: native.icon !== null, project: ios ? "ios/App/App.xcodeproj" : "android" };
 };

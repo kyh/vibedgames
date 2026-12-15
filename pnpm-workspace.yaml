@@ -72,8 +72,6 @@ update:
     # fail. Pinned exact at 1.7.2 until the column is migrated off.
     - better-auth
     - "@better-auth/*"
-    # Capacitor 9 rewrites pong's native iOS and Android projects (`cap migrate`), checked only on a Mac.
-    - "@capacitor/*"
 
 # Stated although 1440 is pnpm's default: only an explicit value is strict. The
 # built-in one falls back to a version inside the cooldown when no older one

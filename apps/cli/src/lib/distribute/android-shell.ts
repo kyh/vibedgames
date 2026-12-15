@@ -60,40 +60,80 @@ export const setManifest = (manifest: string, config: NativeConfig) => {
   return `${next.slice(0, end).trimEnd()}\n${block.join("\n")}\n${next.slice(end)}`;
 };
 
-/** The applicationId the Android project was created with. */
-export const readApplicationId = (buildGradle: string) =>
-  /applicationId\s+"(?<id>[^"]+)"/u.exec(buildGradle)?.groups?.id ?? null;
+export const androidFiles = (
+  config: NativeConfig,
+  name: string,
+  activity: string,
+  icon: Buffer,
+) => {
+  const main = "app/src/main";
+  const res = `${main}/res`;
 
-export const setGradleVersion = (buildGradle: string, config: NativeConfig) =>
-  buildGradle
-    .replace(/versionCode\s+\d+/u, `versionCode ${config.build}`)
-    .replace(/versionName\s+"[^"]*"/u, `versionName "${config.version}"`);
+  const title = name
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll(/['"\\]/gu, "\\$&");
 
-/**
- * The activity, with the system bars hidden: a game is drawn edge to edge, and
- * a swipe from the edge still brings the bars back for a moment.
- */
-export const mainActivitySource = (appId: string) => `package ${appId};
+  return {
+    "settings.gradle": `pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = "Game"
+include ':app'
+`,
+    "gradle.properties": "android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2048m\n",
+    "app/build.gradle": `plugins { id 'com.android.application' version '9.0.0' }
 
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (!hasFocus) {
-            return;
-        }
-        WindowInsetsControllerCompat bars =
-            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        bars.setSystemBarsBehavior(
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        );
-        bars.hide(WindowInsetsCompat.Type.systemBars());
+android {
+    namespace 'games.vibed.shell'
+    compileSdk 36
+    defaultConfig {
+        applicationId "${config.appId}"
+        minSdk 26
+        targetSdk 36
+        versionCode ${config.build}
+        versionName "${config.version}"
     }
 }
-`;
+
+dependencies {
+    implementation 'androidx.core:core:1.17.0'
+    implementation 'androidx.webkit:webkit:1.14.0'
+}
+`,
+    [`${main}/java/games/vibed/shell/MainActivity.kt`]: activity,
+    [`${main}/AndroidManifest.xml`]: setManifest(
+      `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="@string/title" android:icon="@mipmap/icon"
+        android:theme="@style/GameTheme" android:usesCleartextTraffic="false">
+        <activity android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode|screenLayout"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+`,
+      config,
+    ),
+    [`${res}/values/game.xml`]: `<resources>
+    <string name="title" formatted="false">"${title}"</string>
+    <color name="background">${config.backgroundColor}</color>
+    <style name="GameTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>
+`,
+    [`${res}/mipmap-anydpi-v26/icon.xml`]: `<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/background"/>
+    <foreground android:drawable="@drawable/logo"/>
+</adaptive-icon>
+`,
+    [`${res}/drawable-nodpi/logo.png`]: icon,
+  };
+};
