@@ -9,7 +9,12 @@ import type { Browser, Page, Route } from "playwright-core";
 import { z } from "zod";
 
 const usage =
-  "pnpm eval:visual <arcade|puzzle|depth> <baseline-dir> <candidate-dir> <new-output-dir>";
+  "pnpm eval:visual <arcade|puzzle|depth|rail> <baseline-dir> <candidate-dir> <new-output-dir> [--stepped]";
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { stepped: { default: false, type: "boolean" } },
+});
 
 const origin = "http://game.test";
 
@@ -51,7 +56,16 @@ const serve = async (root: string, route: Route) => {
 };
 
 const frameAt = async (page: Page, folder: string, name: string, time: number) => {
-  await page.waitForFunction((target) => performance.now() >= target, time);
+  if (values.stepped) {
+    const remaining = time - (await page.evaluate(() => performance.now()));
+    const ticks = Math.ceil(remaining / 100);
+    await runInOrder(Array.from({ length: ticks }), async (_, index) => {
+      await page.clock.fastForward(Math.min(100, remaining - index * 100));
+    });
+  } else {
+    await page.waitForFunction((target) => performance.now() >= target, time);
+  }
+
   const requestedAt = await page.evaluate(() => performance.now());
   await page.screenshot({ path: path.join(folder, `${name}.png`) });
 
@@ -81,6 +95,7 @@ const capture = async (
       await serve(root, route);
     });
     const page = await context.newPage();
+    page.setDefaultTimeout(90_000);
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
       if (message.type() === "error") {
@@ -93,16 +108,30 @@ const capture = async (
       }
     });
     page.on("requestfailed", (request) => errors.push(request.url()));
+
+    if (values.stepped) {
+      const epoch = Date.UTC(2026, 0, 1);
+      await page.clock.install({ time: epoch });
+      await page.clock.pauseAt(epoch + 60_000);
+    }
+
     await page.goto(origin);
-    await page.locator("canvas").first().waitFor({ state: "visible", timeout: 10_000 });
+    await page.locator("canvas:visible").first().waitFor({ state: "visible" });
     const now = async () => await page.evaluate(() => performance.now());
     const opening = await frameAt(page, folder, "opening", (await now()) + 1000);
 
     const viewport = await page.evaluate(() => ({
+      bodyGradient: getComputedStyle(document.body).backgroundImage.includes("gradient("),
+      bodyHeight: document.body.getBoundingClientRect().height,
+      characterSet: document.characterSet,
       height: window.innerHeight,
       scale: window.visualViewport?.scale,
       width: window.innerWidth,
     }));
+
+    if (viewport.bodyGradient && viewport.bodyHeight === 0) {
+      errors.push("Body gradient has zero height. Size the backdrop or move it to the game stage.");
+    }
 
     if (viewport.width !== device.viewport.width || viewport.height !== device.viewport.height) {
       errors.push("Unexpected layout size. Check viewport metadata and page overflow.");
@@ -117,12 +146,20 @@ const capture = async (
 
       const start = await now();
       const action = await frameAt(page, folder, `${name}-action`, start + 300);
+
+      const motion = values.stepped
+        ? await runInOrder(
+            [800, 1400],
+            async (ms) => await frameAt(page, folder, `${name}-${ms}`, start + ms),
+          )
+        : [];
+
       const end = await frameAt(page, folder, name, start + 1600);
 
-      return { action, end, inputRequestedAt, left, start, top };
+      return { action, end, inputRequestedAt, left, motion, start, top };
     });
 
-    return { errors, opening, steps, viewport };
+    return { errors, opening, stepped: values.stepped, steps, viewport };
   } catch (error) {
     errors.push(String(error));
 
@@ -135,7 +172,11 @@ const capture = async (
 const gallery = (game: string) => {
   const frames = [
     "opening",
-    ...inputs(game === "puzzle").flatMap(({ name }) => [`${name}-action`, name]),
+    ...inputs(game === "puzzle").flatMap(({ name }) => [
+      `${name}-action`,
+      ...(values.stepped ? [`${name}-800`, `${name}-1400`] : []),
+      name,
+    ]),
   ];
 
   const sections = devices.map(({ name }) => {
@@ -162,15 +203,13 @@ header{position:sticky;top:0;padding:12px;background:#15171a}
 figcaption{grid-column:1/-1;color:#ccc}h2,figcaption{text-transform:capitalize}
 img{width:100%;max-height:78vh;object-fit:contain}section{padding:1rem;scroll-margin-top:50px}
 nav{padding:1rem}a{color:#a9dafa}figure{margin-bottom:2rem}
-</style><nav>${game} · <a href="#phone">Phone</a> · <a href="#desktop">Desktop</a> · Open any frame at full size</nav>
+</style><nav>${game}${values.stepped ? " · Simulated time (ms)" : ""} · <a href="#phone">Phone</a> · <a href="#desktop">Desktop</a> · Open any frame at full size</nav>
 <header><strong>A</strong><strong>B</strong></header>${sections.join("\n")}</html>`;
 };
 
 const main = async () => {
-  const { positionals } = parseArgs({ allowPositionals: true });
-
   const parsed = z
-    .tuple([z.enum(["arcade", "puzzle", "depth"]), z.string(), z.string(), z.string()])
+    .tuple([z.enum(["arcade", "puzzle", "depth", "rail"]), z.string(), z.string(), z.string()])
     .safeParse(positionals);
 
   if (!parsed.success) {
@@ -204,6 +243,7 @@ const main = async () => {
         builds,
         candidateLabel: flip ? "A" : "B",
         game,
+        stepped: values.stepped,
         version: browser.version(),
       }),
     );

@@ -30,4 +30,4 @@ Three more isolated builders used the revised skills on the same briefs. Two new
 
 A separate Chromium test isolated the market's HTML overlay without changing its score. The original document decoded as Windows-1252. All children were positioned outside normal flow, leaving the gradient's container zero pixels high. The phone replay control split into two rectangles. With explicit UTF-8, a viewport-sized background and an inline-block control, the star glyph rendered correctly, the container heights were 844 and 900 pixels, and the control occupied one rectangle at each size.
 
-The playbook and UI skill now call for those checks. The overlay diagnosis verifies the specific fix. A new set of builders would be needed to measure how reliably the added instructions prevent these defects.
+The playbook and UI skill now call for those checks. The overlay diagnosis verifies the specific fix. The [Three.js follow-up](threejs-trial.md) tests the updated instructions with new builders and a second brief.
