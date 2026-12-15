@@ -3,18 +3,18 @@
 Install the studio separately from the base CLI. You need Node 24 or later, Git and a signed-in Claude Code or Codex CLI.
 
 ```sh
-npm install -g vibedgames @vibedgames/factory
+npm install -g vibedgames  # skip if vg is already on PATH
 vg login
-vg-factory start neon-drift --idea "A downhill night race through a flooded city" --max-cycles 1
+npx @vibedgames/factory start neon-drift --idea "A downhill night race through a flooded city" --max-cycles 1
 ```
 
-The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Use `--runner codex` for Codex. Resume with `vg-factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
+The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Use `--runner codex` for Codex. Resume with `npx @vibedgames/factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
 
 The factory ships the [sample catalog](../../games) and role prompts. Each specialist reads its [assigned skills](../../skills) through the Vibedgames plugin, MCP or existing agent skills. A headless runner without those connections can use `vg skills <name>` and `vg skills <name> --file <path>` on demand. For offline access, run `vg init --skills` once in the game directory or `vg init --global` for all projects. The factory never installs skills.
 
 The creative director uses browser captures or local references. The factory checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Existing workspaces resume their saved phase. The producer can commission new creative or visual work later.
 
-Update with `npm install -g @vibedgames/factory@latest`. The base CLI no longer installs, runs or updates the plugin.
+For a persistent `vg-factory` command, install or update with `npm install -g @vibedgames/factory@latest`. The base CLI no longer installs, runs or updates the plugin.
 
 Each agent operates in the shape of Vercel's [Eve](https://vercel.com/blog/introducing-eve):
 
@@ -39,7 +39,7 @@ Each agent operates in the shape of Vercel's [Eve](https://vercel.com/blog/intro
 The agent does not reimplement any game knowledge. It drives the **Vibedgames
 skills** and the **`vg` CLI** through its subagents.
 
-You run it with **pnpm scripts** from `apps/factory/` (or with `-F @repo/factory`
+You run it with **pnpm scripts** from `apps/factory/` (or with `-F @vibedgames/factory`
 from the repo root):
 
 ```
@@ -333,7 +333,7 @@ pnpm start <slug> --idea "<one-line idea>"
 From the repo root, target the package with `-F`:
 
 ```bash
-pnpm -F @repo/factory start <slug> --idea "<one-line idea>"
+pnpm -F @vibedgames/factory start <slug> --idea "<one-line idea>"
 ```
 
 The `start`, `stop`, `status`, and `approve-game` scripts each run

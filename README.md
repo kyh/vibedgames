@@ -6,48 +6,13 @@ Describe the game. Your agent designs it, makes the art and audio, adds
 multiplayer, playtests it and ships it to `{slug}.vibedgames.com`. No engine to
 learn, no servers to rent, no art pipeline to assemble.
 
-Vibedgames is three things that do the same jobs:
+## Connect your agent
 
-- **The `vg` CLI** for agents with a shell (Claude Code, Codex, Cursor, …).
-- **The MCP server** at `https://www.vibedgames.com/mcp` for chat apps
-  (ChatGPT, Claude) and any MCP client. Same platform as tools, nothing to install.
-- **The game-studio skills**: Phaser, Three.js, pixel art, VFX, game feel, level
-  design, multiplayer, playtesting, deploy. Served by both.
+Start with the [Vibedgames plugin or MCP server](https://www.vibedgames.com/install/mcp). The connection provides game-building skills, asset generation, hosted playtests and deployment. Reading skills is free and anonymous. Sign in when a tool needs your account.
 
-Everything runs on your machine when the tools are there, and on Vibedgames'
-servers when they aren't. You never have to install Python, Blender, ffmpeg or
-a browser to use any of it.
+Once connected, try this prompt.
 
-## Quick start
-
-Paste this into your coding agent:
-
-```
-Read https://www.vibedgames.com/install then help me build my game
-```
-
-The agent can use the Vibedgames plugin, MCP or the CLI to read skills on demand.
-
-## Install the CLI and skills
-
-For agents with a shell. In your game's folder:
-
-```sh
-npx vibedgames init                       # put vg on PATH if needed
-vg skills game-playbook                   # read a skill on demand
-vg new my-game                            # Phaser 4 + Vite + TS (--engine threejs | react-r3f | none)
-vg login                                  # device code in the browser; or set VG_TOKEN to an API key
-vg deploy ./dist --slug my-game           # live at my-game.vibedgames.com
-```
-
-For optional offline copies, `vg init --skills` targets Claude Code, Codex and Cursor by default; `--agent <name>` adds
-others. `vg update` keeps the CLI and skills current (it also runs daily). Full
-command list and agent conventions: [`apps/cli/README.md`](./apps/cli/README.md).
-
-## Connect the MCP server
-
-For chat apps and agents without a shell. Connecting and reading the skills need
-no account; the first tool that acts for you asks you to sign in (OAuth).
+> Use Vibedgames to design a one-button racing game. Show me two ideas, then build a playable first lap and test the controls.
 
 **ChatGPT.** Open the [Vibedgames app in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789),
 click **Connect** (or **Install plugin**) and sign in to Vibedgames. In a chat, type
@@ -72,8 +37,7 @@ custom connector.
 claude mcp add --transport http vibedgames https://www.vibedgames.com/mcp
 ```
 
-Then sign in from `/mcp` when a tool asks. (With a shell, the CLI above does
-more: scaffolding and local playtests.)
+Then sign in from `/mcp` when a tool asks.
 
 **Cursor, VS Code, Windsurf and other clients.** Add a remote (Streamable HTTP) server:
 
@@ -85,6 +49,10 @@ A client that can't do OAuth sends an API key from
 [Settings](https://www.vibedgames.com/settings) as `Authorization: Bearer vg_…`.
 
 Install guide with the same steps: [vibedgames.com/install/mcp](https://www.vibedgames.com/install/mcp).
+
+## Optional local tools
+
+For project scaffolding, interactive browser controls or packaging, use the [CLI reference](./apps/cli/README.md). Run `npx vibedgames <command>` from a shell or reuse `vg` if installed. The plugin and MCP provide skills on demand.
 
 ## What your agent can do
 
@@ -132,7 +100,6 @@ apps/
   games/         Worker serving deployed games at {slug}.vibedgames.com
   party/         PartyServer: real-time multiplayer backend
   media/         Worker + Containers running hosted asset, playtest and check jobs
-  factory/       Autonomous agent that builds a game and runs it like a studio
   openai-plugin/ ChatGPT/Codex plugin manifest (pnpm plugin:openai packs it with skills/)
 games/           Example games
 packages/

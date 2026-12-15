@@ -21,7 +21,7 @@ export const OFFERINGS: Offering[] = [
     color: "#F59279",
     desc: "Build, tweak, ship, all from prompting.",
     index: "01",
-    tag: "use vibedgames.com to help me build my game",
+    tag: "use the Vibedgames plugin to design my first level",
     title: "Just Chat",
     zIndex: 2,
   },
@@ -53,25 +53,20 @@ export const OFFERINGS: Offering[] = [
     color: "#73B7E5",
     desc: "A built-in tutor. Learn gamedev by shipping real games.",
     index: "05",
-    tag: "/teach-me how to build a platformer",
+    tag: "teach me how to build a platformer",
     title: "Learn as you build",
     zIndex: 3,
   },
 ];
 
 export const buildDoc: Doc = {
-  description: `${siteConfig.name} is a game studio for your agent — install it once, then build, generate assets, add multiplayer and ship by prompting.`,
+  description: `${siteConfig.name} is a game studio for your agent — connect the plugin or MCP, then build, generate assets, add multiplayer and ship by prompting.`,
   lead: [
     {
       kind: "p",
-      text: "Paste this into Claude Code, Codex, Cursor or any coding agent that can run commands:",
+      text: "[Connect the Vibedgames plugin or MCP server](/install/mcp), then paste this into your agent.",
     },
     { code: INSTALL_PROMPT, kind: "code" },
-    {
-      kind: "p",
-      text: "If you need the CLI, run this command. Your agent can read skills through the plugin, MCP or `vg skills`.",
-    },
-    { code: "npx vibedgames init", kind: "code", lang: "sh" },
   ],
   path: "/build",
   sections: [
@@ -90,7 +85,7 @@ export const buildDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "Read [/docs](/docs) for the full CLI and API surface, [/llms.txt](/llms.txt) if you are the agent, and [/discover](/discover) for games already shipped on the platform.",
+          text: "Read [/docs](/docs) for the tool and API reference, [/llms.txt](/llms.txt) if you are the agent, and [/discover](/discover) for games already shipped on the platform.",
         },
       ],
       heading: "Next",

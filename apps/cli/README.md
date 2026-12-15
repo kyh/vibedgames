@@ -1,13 +1,10 @@
 # Vibedgames (CLI)
 
-The `vg` CLI is designed to be driven by a coding agent, not a human. A human
-prompts their agent ("build me a bomberman game"); the agent runs `vg` + the
-published skills to scaffold, generate assets, add multiplayer, and deploy.
-Machine-readable output (`--json`), deterministic exit codes, and self-describing
-errors are first-class — optimised so an agent never gets stuck on friction a
-human would tolerate.
+Start with the [Vibedgames plugin or MCP server](https://www.vibedgames.com/install/mcp) for game design, assets, hosted playtesting and deployment. Use the CLI for local work such as scaffolding a project, driving a browser or packaging a build. Commands support structured output for coding agents.
 
-## Install
+## Optional local setup
+
+Use `npx vibedgames <command>` for a single command. To keep `vg` on PATH, run the following once.
 
 ```sh
 npm i -g vibedgames
@@ -130,8 +127,6 @@ from its install path (npm, pnpm, yarn or bun) — installing with a different
 one would write a second copy into a prefix your shell may not be looking at.
 If that manager isn't on PATH, the CLI prints the exact command to run instead
 of failing with a bare exit code.
-
-Install the [studio plugin](../factory) separately with `npm install -g @vibedgames/factory` and launch `vg-factory start`.
 
 `vg generate` calls the `generate.*` procedures (`run`, `status`, `models`,
 `schema`, `pricing`, `docs`, `upload` and one per asset type), the same ones the MCP `generate_*`

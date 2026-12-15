@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildDoc } from "#/content/build.ts";
+import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { describe, test } from "node:test";
 
 import type { Doc } from "#/lib/doc.ts";
@@ -17,6 +20,7 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 const docs: Doc[] = [
   homeDoc,
+  buildDoc,
   aboutDoc,
   contactDoc,
   privacyDoc,
@@ -190,7 +194,14 @@ describe("/docs", () => {
   const markdown = docToMarkdown(docsDoc);
 
   test("names the developer resources an agent searches for", () => {
-    for (const needle of ["vg deploy", "vg generate", "oRPC", "better-auth", "VG_TOKEN"]) {
+    for (const needle of [
+      "deploy",
+      "generate_image",
+      "playtest_run",
+      "oRPC",
+      "better-auth",
+      "VG_TOKEN",
+    ]) {
       assert.match(markdown, new RegExp(needle.replaceAll(/[/.]/gu, "\\$&"), "u"));
     }
   });
@@ -200,6 +211,26 @@ describe("/docs", () => {
       assert.match(markdown, new RegExp(path.replaceAll(/[/.]/gu, "\\$&"), "u"));
     }
   });
+});
+
+test("public setup points to the plugin or MCP without requiring a CLI install", () => {
+  const install = readFileSync(new URL("../src/lib/install.md", import.meta.url), "utf-8");
+
+  for (const text of [
+    install,
+    INSTALL_PROMPT,
+    llmsTxt,
+    ...[installCliDoc, installIndexDoc, installMcpDoc, buildDoc, homeDoc, docsDoc].map((doc) =>
+      docToMarkdown(doc),
+    ),
+  ]) {
+    assert.match(text, /plugin/iu);
+    assert.match(text, /MCP/u);
+    assert.doesNotMatch(
+      text,
+      /vibedgames init|vg init|vg-factory|@vibedgames\/factory|vg factory/u,
+    );
+  }
 });
 
 describe("llms.txt", () => {
@@ -214,9 +245,9 @@ describe("llms.txt", () => {
     assert.match(llmsTxt, /Do \*\*not\*\* reach for Vibedgames/u);
   });
 
-  test("tells an agent the first command to run", () => {
+  test("points agents at the connected game-playbook skill", () => {
     assert.ok(llmsTxt.includes("## How to call it"));
-    assert.match(llmsTxt, /npx vibedgames init/u);
+    assert.match(llmsTxt, /skill:\/\/game-playbook\/SKILL\.md/u);
   });
 
   test("links both legal pages", () => {

@@ -1,35 +1,16 @@
-# Install Vibedgames
+# Connect Vibedgames
 
-You are an AI coding agent. The user wants to install **Vibedgames** — a
-platform for deploying browser games to `{slug}.vibedgames.com` with
-built-in multiplayer.
+Use the Vibedgames plugin or MCP server to help the user build a browser game. Reuse an existing connection. You can read the skills without signing in or installing local files.
 
-## Use existing skills
+## Choose your client
 
-If the Vibedgames plugin or MCP server is connected, start with the
-`game-playbook` skill. Use the MCP `skills` tool or read
-`skill://game-playbook/SKILL.md`. Reuse any skills already available to your agent.
-Without a shell, use https://www.vibedgames.com/install/mcp.
+- **ChatGPT and Codex** — open the [Vibedgames plugin](https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789) and choose **Connect** or **Install plugin**.
+- **Claude, Claude Code, Cursor and other MCP clients** — add `https://www.vibedgames.com/mcp` as a Streamable HTTP server. See [client instructions](https://www.vibedgames.com/install/mcp).
 
-## CLI setup
+## Build the first playable version
 
-If `vg` is already on PATH, use it directly. Otherwise run:
+Read `skill://game-playbook/SKILL.md` or call the `skills` tool with `name` set to `game-playbook`. Ask what the player should do in the first ten seconds. Use `games_browse` for examples, the generation tools for assets, and `playtest_run` or `check` to verify the build. Use `deploy` when the user wants to publish.
 
-```sh
-npx vibedgames init
-```
+A tool that needs an account will prompt the user to sign in. Generating assets and running hosted checks can spend credits. Reading skills, deploying and hosting are free.
 
-This installs the CLI globally. If global installation is unavailable, use
-`npx vibedgames <command>`. Sign in with `vg login` when a command requires it.
-
-If the agent has no skill connection, run `vg skills game-playbook` and read
-linked references with `vg skills <name> --file <path>`. These commands read
-online without installing files. Only run `vg init --skills` for offline access
-or when the user wants local agent discovery. This installs into
-`.agents/skills/` and links Claude Code to that directory. `--global` and
-`--agent <name>` also request local copies.
-
-Docs: https://www.vibedgames.com/docs — the full CLI, API and package
-reference. https://www.vibedgames.com/llms.txt says when to reach for
-Vibedgames and what to run first. Every page on www.vibedgames.com also
-answers `Accept: text/markdown`.
+See the [developer docs](https://www.vibedgames.com/docs) for tools and authentication and the [local tools guide](https://www.vibedgames.com/install/cli) for tasks that require a shell.

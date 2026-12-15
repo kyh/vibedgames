@@ -16,15 +16,15 @@ export const homeDoc: Doc = {
   lead: [
     {
       kind: "p",
-      text: "A person describes the game they want; their coding agent uses the `vg` CLI and game-studio skills, scaffolds the project, generates the sprites, music and sound effects, adds real-time multiplayer, and deploys the result to its own subdomain. There is no engine to learn, no server to rent, and no art pipeline to assemble. Deploys, hosting and multiplayer are free; only asset generation is metered.",
+      text: "Connect the [Vibedgames plugin or MCP server](/install/mcp) and describe your game. Your agent can generate sprites, music and sound effects, test the game and publish it. Hosting and multiplayer are free. Asset generation and hosted processing use credits.",
     },
     {
       kind: "p",
-      text: "This page embeds one of the games already shipped on the platform. Use the game switcher to change which one, Discover to browse them all, and Build to copy the prompt that installs everything into your agent.",
+      text: "This page embeds one of the games already shipped on the platform. Use the game switcher to change which one, Discover to browse them all, and Build to copy a starter prompt.",
     },
     {
       kind: "p",
-      text: "Building on it: the [developer docs](/docs) cover the CLI and the HTTP API, which is described by an [OpenAPI document](/openapi.json).",
+      text: "Building on it: the [developer docs](/docs) cover MCP tools and the HTTP API, which is described by an [OpenAPI document](/openapi.json).",
     },
   ],
   path: "/",
@@ -33,12 +33,11 @@ export const homeDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "Paste this into your coding agent, or run the install directly:",
+          text: "[Connect ChatGPT, Codex, Claude or another agent](/install/mcp). Ask it to use the game-playbook skill to design a first playable level.",
         },
-        { code: "npx vibedgames init", kind: "code", lang: "sh" },
         {
           kind: "p",
-          text: "Agents: read [/llms.txt](/llms.txt) for when to reach for this platform and which command to run first, and [/docs](/docs) for the full command and API surface.",
+          text: "Try asking the agent to show you examples with `games_browse`, then describe the controls and art style you want.",
         },
       ],
       heading: "Get started",
@@ -58,7 +57,7 @@ export const homeDoc: Doc = {
           items: [
             "[Discover](/discover) — every game shipped on the platform.",
             "[Build](/build) — the prompt that sets up your agent.",
-            "[Developer docs](/docs) — the CLI, the API, the packages, the endpoints.",
+            "[Developer docs](/docs) — MCP tools, the API, the packages, the endpoints.",
             "[About](/about) — what Vibedgames is and how it is built.",
             "[Contact](/contact) — support, security and press channels.",
             "[Privacy](/privacy) — what is stored and how to have it deleted.",

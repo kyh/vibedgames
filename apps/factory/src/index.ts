@@ -431,7 +431,7 @@ await runMain({
   fallback: "start",
   meta: {
     description:
-      "Vibedgames factory — one autonomous agent per game: it builds a browser game end-to-end and evolves it like a studio (a durable, checkpointed loop of clean-context subagents). Deploys require approval.",
+      "@vibedgames/factory — run a game studio with npx @vibedgames/factory start. Deploys require approval by default.",
     name: "vg-factory",
   },
   subCommands: {

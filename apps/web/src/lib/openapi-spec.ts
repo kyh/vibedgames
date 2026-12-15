@@ -18,7 +18,7 @@ export const generateOpenAPISpec = async () =>
       info: {
         contact: { email: siteConfig.contact.email ?? undefined, url: `${siteConfig.url}/contact` },
         description: [
-          `The ${siteConfig.name} platform API: deploy browser games, generate assets, run playtests. The \`vg\` CLI is the reference client.`,
+          `The ${siteConfig.name} platform API: deploy browser games, generate assets, run playtests. Agents can connect through the Vibedgames plugin or the MCP server at ${siteConfig.url}/mcp.`,
           `Every operation is a POST with a JSON body under ${REST_PREFIX}; errors are JSON with a stable \`code\` and a \`message\`.`,
           `The same procedures are also served at \`POST /api/orpc/<router>/<procedure>\` in oRPC's own wire format (body wrapped as \`{"json": …}\`), which the CLI and web app use.`,
           "Operations without a security requirement are public. The rest take a session cookie, a bearer token from `vg login`, or an API key (`vg_…`); a few refuse API keys and need a real session.",

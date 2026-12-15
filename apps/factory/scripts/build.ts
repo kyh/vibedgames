@@ -10,6 +10,7 @@ const outDir = path.join(packageRoot, "dist", "npm", "factory");
 
 const ownManifest = z.object({
   dependencies: z.record(z.string(), z.string()),
+  name: z.literal("@vibedgames/factory"),
   version: z.string(),
 });
 
@@ -66,7 +67,7 @@ await writeFile(
       description: "Vibedgames factory — an autonomous agent that builds and runs browser games",
       engines: { node: ">=20.11" },
       files: ["bin", "agents", "samples.md"],
-      name: "@vibedgames/factory",
+      name: manifest.name,
       optionalDependencies,
       publishConfig: { access: "public" },
       type: "module",
@@ -77,4 +78,4 @@ await writeFile(
   )}\n`,
 );
 
-console.log(`Staged @vibedgames/factory@${manifest.version} in ${outDir}`);
+console.log(`Staged ${manifest.name}@${manifest.version} in ${outDir}`);

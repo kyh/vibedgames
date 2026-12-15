@@ -3,15 +3,11 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 export const aboutDoc: Doc = {
   description:
-    "Vibedgames is an agent-native platform for building, hosting and shipping browser games — the CLI, skills and infrastructure a coding agent needs to work like a game studio.",
+    "Vibedgames is an agent-native platform for building, hosting and shipping browser games — the plugins, skills and infrastructure a coding agent needs to work like a game studio.",
   lead: [
     {
       kind: "p",
-      text: "Vibedgames seeds a coding agent with the abilities of a full game studio. A person describes the game they want; their agent uses the `vg` CLI and on-demand skills, scaffolds the project, generates the art and audio, wires up real-time multiplayer, and ships the result to a public URL. There is no engine to learn, no server to rent, and no art pipeline to assemble.",
-    },
-    {
-      kind: "p",
-      text: 'The platform is built for that agent, not for a dashboard. Every command speaks `--json`, exits with deterministic codes, and returns errors that describe their own fix, because friction a person would shrug off — "now open this URL and click confirm" — stops an agent cold.',
+      text: "[Connect the Vibedgames plugin or MCP server](/install/mcp) to your agent and describe your game. Your agent can help you pick an engine, make the artwork and audio, test the first level and publish a playable link.",
     },
   ],
   path: "/about",
@@ -20,10 +16,10 @@ export const aboutDoc: Doc = {
       blocks: [
         {
           items: [
-            "**Hosting** — `vg deploy` uploads a built game directory and serves it at `{slug}.vibedgames.com` on Cloudflare's edge, backed by R2 object storage. Deploys and hosting are free.",
+            "**Hosting** — the `deploy` tool publishes a game and serves it at `{slug}.vibedgames.com` on Cloudflare's edge, backed by R2 object storage. Deploys and hosting are free.",
             "**Multiplayer** — `@vibedgames/multiplayer` gives a game shared, host-authoritative state over WebSockets, backed by Cloudflare Durable Objects. Adding it is a hook and a room name.",
-            "**Asset generation** — `vg generate` reaches a catalog of more than a thousand image, video, audio and 3D model endpoints, so sprites, tilesets, music and sound effects come out of the same terminal the game is built in.",
-            "**Skills** — the game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, available through MCP or `vg skills` and published at [/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json).",
+            "**Asset generation** — create sprites, animation, 3D models, music and sound effects through the connected tools.",
+            "**Skills** — the game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, available through the plugin or MCP and published at [/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json).",
             "**Touch controls** — `@vibedgames/gamepad` adds an on-screen joystick and buttons so a desktop-built game is playable on a phone.",
           ],
           kind: "ul",
@@ -57,8 +53,8 @@ export const aboutDoc: Doc = {
       blocks: [
         {
           items: [
-            "[Developer docs](/docs) — the CLI, the packages, the machine-readable endpoints.",
-            "[Install guide](/install) — CLI setup and optional offline skills.",
+            "[Developer docs](/docs) — MCP tools, the packages, the machine-readable endpoints.",
+            "[Install guide](/install) — plugin and MCP setup.",
             "[llms.txt](/llms.txt) — when an agent should reach for Vibedgames, and how to call it.",
             "[Discover](/discover) — games already shipped on the platform.",
           ],
