@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Box3, Vector3 } from "three";
-import { createActor } from "../src/three/actors.ts";
+import { Texture } from "three";
+import { setCell } from "../src/three/actors.ts";
 import { project, unproject } from "../src/three/projection.ts";
 
 import { enemyOf } from "../src/data/config.ts";
@@ -737,27 +737,15 @@ test("orthographic picking inverts a projected raised target across sizes and zo
   }
 });
 
-test("each champion builds a distinct finite articulated mesh on both teams", () => {
-  const signatures = new Set<string>();
+test("sprite facing mirrors a single cell without changing animation rows", () => {
+  const map = new Texture();
+  const frame = { cutX: 192, cutY: 384, cutWidth: 192, cutHeight: 192 };
 
-  for (const hero of HEROES) {
-    for (const team of ["radiant", "dire"] as const) {
-      const actor = createActor(hero.id, team);
-
-      for (const progress of [0, 0.4, 0.8]) {
-        actor.pose(progress, progress, progress, progress);
-        const box = new Box3().setFromObject(actor.root);
-        assert.ok(!box.isEmpty());
-        assert.ok(
-          Number.isFinite(box.min.x + box.min.y + box.min.z + box.max.x + box.max.y + box.max.z),
-        );
-
-        if (team === "radiant" && progress === 0) {
-          signatures.add(box.getSize(new Vector3()).toArray().join(","));
-        }
-      }
-    }
+  for (const facing of [1, -1]) {
+    setCell(map, frame, 1152, 768, facing);
+    assert.equal(map.repeat.x, facing / 6);
+    assert.equal(map.offset.x, facing === 1 ? 1 / 6 : 2 / 6);
+    assert.equal(map.repeat.y, 0.25);
+    assert.equal(map.offset.y, 0.25);
   }
-
-  assert.equal(signatures.size, HEROES.length);
 });

@@ -1,3 +1,5 @@
+import { unitSprite, heroSheetTex } from "./sprites.ts";
+import type { AttackCue } from "./attack-pose.ts";
 import type Phaser from "phaser";
 import * as THREE from "three";
 import type { Team } from "../data/config.ts";
@@ -21,33 +23,29 @@ export interface AimGuide {
   area: number;
 }
 
-const actorKey = (u: Unit) => {
-  if (u.boss) {
-    return u.boss.kind;
+const actorKey = (u: Unit) =>
+  u.structure && u.boss ? heroSheetTex("ironvow", u.team) : unitSprite(u).animBase;
+
+const actorHeight = (u: Unit) => {
+  if (u.boss || u.creep?.boss === true) {
+    return 123;
   }
 
   if (u.hero) {
-    return u.hero.defId;
+    return 74;
   }
 
-  if (u.creep?.crystal) {
-    return u.creep.crystal;
-  }
-
-  if (u.creep?.boss === true) {
-    return "boss";
-  }
-
-  if (u.neutral === true) {
-    return u.radius >= 32 ? "gnoll" : "skull";
-  }
-
-  return u.creep?.ckind ?? "melee";
+  return u.radius > 22 ? 54 : 40;
 };
 
-const makeBody = (u: Unit) => {
+const makeBody = (u: Unit, host: Phaser.Scene) => {
   const id = actorKey(u);
-  const model = u.creep?.crystal ? createCrystal(u.creep.crystal) : createActor(id, u.team);
+
+  const model = u.creep?.crystal
+    ? createCrystal(u.creep.crystal)
+    : createActor(host, id, actorHeight(u));
+
+  const swing: Swing = {};
   const root = new THREE.Group();
   root.add(model.root);
 
@@ -70,7 +68,9 @@ const makeBody = (u: Unit) => {
     shade.geometry.dispose();
     shade.material.dispose();
 
-    if (u.creep?.crystal) {
+    if ("dispose" in model) {
+      model.dispose();
+    } else {
       disposeTree(model.root);
     }
 
@@ -83,12 +83,54 @@ const makeBody = (u: Unit) => {
     release,
     root,
     model,
-    yaw: u.team === "radiant" ? 1 : -1,
+    facing: u.facing,
+    swing,
+    step: u.boss?.step,
     cast: -1,
     attack: -1,
     fall: 0,
     lastAttack: u.lastAttackAt,
   };
+};
+
+interface Swing {
+  cue?: AttackCue;
+}
+
+const updateSwing = (
+  body: ReturnType<typeof makeBody>,
+  u: Unit,
+  world: World,
+  x: number,
+  y: number,
+  speed: number,
+  clock: number,
+) => {
+  const target = u.pendingAttack ? world.units.get(u.pendingAttack.targetId) : undefined;
+  let dir: Vec2 | null = speed > 2 ? { x: u.vx, y: u.vy } : null;
+
+  if (target) {
+    dir = { x: target.x - x, y: target.y - y };
+  } else if (u.hero?.firing === true) {
+    dir = { x: u.hero.aimX, y: u.hero.aimY };
+  }
+
+  if (dir && Math.abs(dir.x) > 0.01) {
+    body.facing = dir.x > 0 ? 1 : -1;
+  }
+
+  if (u.pendingAttack) {
+    body.swing.cue = {
+      startedAt: u.lastAttackAt,
+      resolveAt: u.pendingAttack.resolveAt,
+      facing: body.facing,
+    };
+  }
+
+  if (body.step !== u.boss?.step) {
+    body.step = u.boss?.step;
+    body.attack = clock;
+  }
 };
 
 const disposeTree = (tree: THREE.Object3D) => {
@@ -215,6 +257,7 @@ export class WorldView {
       return source instanceof HTMLImageElement ? source : undefined;
     });
     host.events.once("shutdown", () => {
+      this.clearUnitViews();
       this.effects.dispose();
       disposeTree(scene);
       sun.shadow.dispose();
@@ -407,7 +450,7 @@ export class WorldView {
         return;
       }
 
-      body = makeBody(u);
+      body = makeBody(u, this.host);
       this.bodies.set(u.id, body);
       this.scene.add(body.root);
     }
@@ -425,25 +468,11 @@ export class WorldView {
     model.root.rotation.x = -body.fall * 1.45;
     root.scale.setScalar(1 - body.fall ** 4);
     const speed = Math.hypot(u.vx, u.vy);
-    const target = u.pendingAttack ? world.units.get(u.pendingAttack.targetId) : undefined;
-    let dir: Vec2 | null = speed > 2 ? { x: u.vx, y: u.vy } : null;
-
-    if (target) {
-      dir = { x: target.x - x, y: target.y - y };
-    } else if (u.hero?.firing === true) {
-      dir = { x: u.hero.aimX, y: u.hero.aimY };
-    }
-
-    if (dir) {
-      const turn = Math.atan2(dir.x, dir.y) - body.yaw;
-      body.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-18 * dt));
-    }
-
-    root.rotation.y = body.yaw;
+    updateSwing(body, u, world, x, y, speed, this.clock);
 
     if (body.lastAttack !== u.lastAttackAt) {
       body.lastAttack = u.lastAttackAt;
-      body.attack = this.clock;
+      body.attack = u.pendingAttack ? -1 : this.clock;
 
       if (u.hero) {
         sfx.shot({ gain: this.gain(x, y) * 0.6 });
@@ -458,6 +487,10 @@ export class WorldView {
       Math.min(1, speed / 140),
       action(body.attack, 0.38),
       action(body.cast, 0.57),
+      body.facing,
+      body.fall,
+      body.swing.cue,
+      world.now,
     );
   }
   private towerRanges(ctx: CanvasRenderingContext2D, w: World) {

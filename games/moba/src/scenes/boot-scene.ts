@@ -1,5 +1,7 @@
+import { registerAnims } from "../render/anims.ts";
 import { Scene } from "phaser";
 
+import { teamColor, heroSheetTex } from "../render/sprites.ts";
 import { TEAMS } from "../data/config.ts";
 import { HEROES } from "../data/heroes.ts";
 import { heroPortrait } from "../render/hud-presentation.ts";
@@ -17,7 +19,7 @@ export class BootScene extends Scene {
     super("Boot");
   }
 
-  private galleryAssets() {
+  private unitAssets() {
     const f = { frameHeight: UNIT, frameWidth: UNIT };
 
     for (const u of UNIT_KEYS) {
@@ -30,6 +32,32 @@ export class BootScene extends Scene {
       }
     }
 
+    this.load.spritesheet("e-skull-idle", "assets/enemies/skull_idle.webp", {
+      frameHeight: UNIT,
+      frameWidth: UNIT,
+    });
+    this.load.spritesheet("e-skull-run", "assets/enemies/skull_run.webp", {
+      frameHeight: UNIT,
+      frameWidth: UNIT,
+    });
+    this.load.spritesheet("e-gnoll-idle", "assets/enemies/gnoll_idle.webp", {
+      frameHeight: UNIT,
+      frameWidth: UNIT,
+    });
+    this.load.spritesheet("e-gnoll-walk", "assets/enemies/gnoll_walk.webp", {
+      frameHeight: UNIT,
+      frameWidth: UNIT,
+    });
+    this.load.spritesheet("e-minotaur-idle", "assets/enemies/minotaur_idle.webp", {
+      frameHeight: 320,
+      frameWidth: 320,
+    });
+    this.load.spritesheet("e-minotaur-walk", "assets/enemies/minotaur_walk.webp", {
+      frameHeight: 320,
+      frameWidth: 320,
+    });
+  }
+  private galleryAssets() {
     for (const c of COLORS) {
       this.load.image(`b-castle-${c}`, `assets/buildings/castle_${c}.webp`);
       this.load.image(`b-tower-${c}`, `assets/buildings/tower_${c}.webp`);
@@ -100,31 +128,6 @@ export class BootScene extends Scene {
 
     this.load.spritesheet("sheep", "assets/deco/sheep.webp", { frameHeight: 128, frameWidth: 128 });
 
-    this.load.spritesheet("e-skull-idle", "assets/enemies/skull_idle.webp", {
-      frameHeight: UNIT,
-      frameWidth: UNIT,
-    });
-    this.load.spritesheet("e-skull-run", "assets/enemies/skull_run.webp", {
-      frameHeight: UNIT,
-      frameWidth: UNIT,
-    });
-    this.load.spritesheet("e-gnoll-idle", "assets/enemies/gnoll_idle.webp", {
-      frameHeight: UNIT,
-      frameWidth: UNIT,
-    });
-    this.load.spritesheet("e-gnoll-walk", "assets/enemies/gnoll_walk.webp", {
-      frameHeight: UNIT,
-      frameWidth: UNIT,
-    });
-    this.load.spritesheet("e-minotaur-idle", "assets/enemies/minotaur_idle.webp", {
-      frameHeight: 320,
-      frameWidth: 320,
-    });
-    this.load.spritesheet("e-minotaur-walk", "assets/enemies/minotaur_walk.webp", {
-      frameHeight: 320,
-      frameWidth: 320,
-    });
-
     this.load.spritesheet("fx-explosion", "assets/fx/explosion.webp", {
       frameHeight: UNIT,
       frameWidth: UNIT,
@@ -155,15 +158,21 @@ export class BootScene extends Scene {
     });
   }
   preload() {
+    this.unitAssets();
     const params = new URLSearchParams(window.location.search);
 
     if (params.has("viewer") || params.has("gallery")) {
       this.galleryAssets();
     }
 
-    for (const { id } of HEROES) {
+    for (const { id, sheet } of HEROES) {
       for (const team of TEAMS) {
-        this.load.image(heroPortrait(id, team), `assets/ui/portraits/${id}-${team}.webp`);
+        if (sheet === "tnt" || sheet === "barrel") {
+          continue;
+        }
+
+        const file = sheet === "torch" ? "torch" : `${sheet}-${teamColor(team)}`;
+        this.load.image(heroPortrait(id, team), `assets/ui/portraits/${file}.png`);
       }
     }
 
@@ -203,6 +212,36 @@ export class BootScene extends Scene {
   }
 
   create() {
+    for (const { id, sheet } of HEROES) {
+      if (sheet !== "tnt" && sheet !== "barrel") {
+        continue;
+      }
+
+      for (const team of TEAMS) {
+        const barrel = sheet === "barrel";
+        const frame = this.textures.getFrame(heroSheetTex(id, team), barrel ? 6 : 0);
+        const portrait = this.textures.createCanvas(heroPortrait(id, team), 128, 128);
+
+        if (portrait && frame.source.image instanceof HTMLImageElement) {
+          const ctx = portrait.getContext();
+          ctx.imageSmoothingEnabled = false;
+          const side = barrel ? 74 : 94;
+          ctx.drawImage(
+            frame.source.image,
+            frame.cutX + (frame.width - side) / 2,
+            frame.cutY + (barrel ? 26 : 48),
+            side,
+            side,
+            0,
+            0,
+            128,
+            128,
+          );
+          portrait.refresh();
+        }
+      }
+    }
+
     this.makeUtilTextures();
     void this.route();
   }
@@ -210,10 +249,7 @@ export class BootScene extends Scene {
   private async route() {
     const params = new URLSearchParams(window.location.search);
 
-    if (params.has("viewer") || params.has("gallery")) {
-      const { registerAnims } = await import("../render/anims.ts");
-      registerAnims(this);
-    }
+    registerAnims(this);
 
     if (params.has("trailer")) {
       const { launchTrailer } = await import("../trailer/trailer-director.ts");

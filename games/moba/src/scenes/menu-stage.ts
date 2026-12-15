@@ -1,3 +1,6 @@
+import type Phaser from "phaser";
+import { heroSheetTex } from "../render/sprites.ts";
+import { heroPortrait } from "../render/hud-presentation.ts";
 import * as T from "three";
 
 import { createActor } from "../three/actors.ts";
@@ -7,7 +10,7 @@ import { reducedMotion } from "../render/presentation-settings.ts";
 
 type Champion = ReturnType<typeof createActor>;
 
-export const createStage = (host: HTMLElement) => {
+export const createStage = (host: HTMLElement, game: Phaser.Scene) => {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setSize(128, 128, false);
   const canvas = renderer.domElement;
@@ -22,17 +25,10 @@ export const createStage = (host: HTMLElement) => {
   const actors = new Map<string, Champion>();
 
   const portrait = (id: string) => {
-    const actor = createActor(id, "radiant");
-    actors.set(id, actor);
-    actor.root.rotation.y = 0.32;
-    scene.add(actor.root);
-    camera.position.set(0, 80, 300);
-    camera.lookAt(0, 56, 0);
-    renderer.render(scene, camera);
-    scene.remove(actor.root);
+    actors.set(id, createActor(game, heroSheetTex(id), 90));
     const img = new Image();
     img.alt = "";
-    img.src = canvas.toDataURL();
+    img.src = game.textures.getBase64(heroPortrait(id, "radiant"));
 
     return img;
   };
@@ -125,7 +121,7 @@ export const createStage = (host: HTMLElement) => {
   let frames = 0;
 
   let current: Champion | undefined;
-  let rotation = -0.28;
+  let facing = 1;
   let drag: number | undefined;
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
@@ -137,7 +133,11 @@ export const createStage = (host: HTMLElement) => {
       return;
     }
 
-    rotation += (e.clientX - drag) * 0.016;
+    if (Math.abs(e.clientX - drag) < 3) {
+      return;
+    }
+
+    facing = e.clientX > drag ? 1 : -1;
     drag = e.clientX;
   });
 
@@ -161,7 +161,7 @@ export const createStage = (host: HTMLElement) => {
         scene.add(current.root);
       }
 
-      rotation = -0.28;
+      facing = 1;
       started = -Infinity;
     },
     preview(action: typeof mode, effect?: string) {
@@ -208,12 +208,17 @@ export const createStage = (host: HTMLElement) => {
         mode === "walk" && t < 2 ? 1 : 0,
         mode === "attack" ? progress : 0,
         mode === "cast" ? progress : 0,
+        facing,
       );
-      current.root.rotation.y = rotation + Math.sin(time * 0.001) * 0.09;
       renderer.render(scene, camera);
     },
     dispose() {
       observer.disconnect();
+
+      for (const actor of actors.values()) {
+        actor.dispose();
+      }
+
       base.traverse((obj) => {
         if (obj instanceof T.Mesh) {
           if (obj.geometry instanceof T.BufferGeometry) {

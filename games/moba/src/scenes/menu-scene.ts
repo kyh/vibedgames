@@ -93,7 +93,7 @@ export class MenuScene extends Scene {
     const roster = element(root, "nav", "roster");
     element(roster, "h2", "eyebrow", "Choose your champion");
     const stage = element(root, "section", "stage");
-    const display = createStage(element(stage, "div", "model"));
+    const display = createStage(element(stage, "div", "model"), this);
     const poses = element(stage, "div", "poses");
 
     for (const action of ["walk", "attack", "cast"] satisfies ("walk" | "attack" | "cast")[]) {
