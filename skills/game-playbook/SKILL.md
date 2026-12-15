@@ -12,40 +12,110 @@ how they fit together and how to make the result _fun_.
 
 ## The recipe (a complete game from "make a <genre> game")
 
-Do these in order — don't write the game loop before you have art, and don't
-ship before the craft pass.
+0. **Choose the tools available here.** Use connected Vibedgames tools for
+   generation, asset processing, hosted checks and authorized publishing.
+   CLI examples below show shell equivalents. See `vg-setup` for connection
+   or local setup. Sign in when a task requires it. Local play and hand-made
+   art can proceed without an account.
+1. **Start with one playable interaction.** Keep an existing project's engine
+   and conventions. In a new local project use `vg new <slug> --engine phaser`
+   for 2D or `--engine threejs` for 3D. With only hosted tools, build a
+   self-contained web game with a root `index.html` and relative asset paths.
+   Test the loop early with temporary shapes if needed. Replace the starter
+   rectangle or cube and demo controls as you finish the first interaction.
+   For standalone HTML, put `<meta charset="utf-8">` first in the head,
+   declare a device-width viewport and size the game root explicitly.
+   For full-screen games start with `html, body { margin: 0; width: 100%; height: 100%; }`.
+   Fixed canvases do not give the body height. A sky gradient painted on
+   a zero-height body disappears, even when the canvas fills the window.
+   Check the longest prompt and its symbols against the actual rendered
+   backdrop on both devices. See `game-ui` for overlay checks.
 
-0. **Setup.** Run `vg-setup` first: find `vg` (or use `npx -y vibedgames@latest`).
-   Generated art and deploy need a Vibedgames account (images through the
-   user's own Codex plan don't; see `generate`), so if the user wants either,
-   get them signed in now; the sign-in is the one step that waits on a
-   human. If they'd rather skip it, build with hand-made or placeholder art and
-   run it locally; signing in can come later.
+   **Set the quality target by default.** For finished games, lock 4–8
+   gameplay screenshots from leading shipped games in the target genre and
+   medium before art starts. Use `game-review` → `references/visual-bar.md`.
+   Prove one complete interaction before expanding to more modes. An
+   explicit rough prototype can defer review until the production pass.
 
-1. **Scaffold.** `vg new <slug> --engine phaser` for 2D, `--engine threejs` for
-   3D. (See the `phaser` / `threejs` skills.) The template is a skeleton, not a
-   game — you will replace its placeholder scene and logo.
-   **Looks matter?** (user names a game it should look like, or wants a
-   polished/studio pass) — lock 4–8 real reference screenshots and a per-game
-   visual bar _before_ any art: `game-review` → `references/visual-bar.md`.
-   A locked bar replaces step 2's order with that file's light-first order (light and grade
-   over placeholders → surfaces → density → HUD → motion).
-2. **Generate the art FIRST.** The route depends on the engine you scaffolded:
+2. **Choose the art workflow per layer.** Respect the requested style and
+   supplied assets. Use the visual bar for build order.
 
-   **2D (`--engine phaser`)** — decide the look in `pixel-look` first
-   (internal resolution, one palette). Then, in this order:
-   - hero character still (`pixel-art` Recipe 1) → its animations as pose
-     boards (`animated-spritesheets`: one board per action, sliced and packed
-     into `spritesheet.png` + JSON with the exact frame size).
-   - enemies / pickups / projectiles, the same way.
-   - **impact + ability VFX on PURE BLACK** (slash arcs, explosions, muzzle
-     flashes) — render them with `BlendModes.ADD` so black is free transparency,
-     no alpha pass needed. A generated video, sliced into a frame strip, makes
-     great fire/explosion (see `pixel-art` Recipe 5).
-   - ground/tiles or a parallax/arena backdrop.
-     Replace the template's logo/bg — never ship placeholder art.
+   **Plan three views before detailing the scene.** Sketch the opening,
+   first action and completed world side by side for both aspect ratios.
+   Identify the landmark that frames the action, what occupies the extra
+   space on each device, and which physical change shows progress with
+   every label covered. Reserve clear space around the subject and touch
+   targets. Check these views again after drawing the HUD.
+   - **Wide screens.** Give the newly visible sides a purpose. Reveal a
+     second depth plane, local activity or a view through the setting.
+     Vary repeated structures by use, wear, light and silhouette. Keep
+     the highest contrast at the next interaction.
+   - **Tall screens.** Recompose in depth. Bring a near surface into
+     view, tier related objects or adjust the camera pitch. Keep faces,
+     contact points and prompts readable at phone size.
+   - **Payoff.** Make the last success visibly different from another
+     incremental step. Change the subject's pose or the arrangement of
+     the scene and let that change persist after effects fade. Test text
+     contrast against the brightest frame behind it.
 
-   **3D (`--engine threejs`)** — meshes and props, not sprite sheets:
+   **2D (Phaser)**
+
+   Keep the chosen engine even for a one-file build. Use a Phaser Scene
+   for input, time and rendering. Canvas paths can supply textures inside
+   it. Respect a requested engine or an existing project's renderer.
+
+   Before drawing, name the player's verb, what changes in the world and
+   what can interrupt it. Pick the relevant animation pattern below. Show
+   the action at the object before changing its label or removing it.
+
+   - **Simultaneous actors or stations.** Use `procedural-animation` for
+     independent timelines and `character-rigging` for handoffs. Let the
+     recipient react before replacing it. Other actors keep moving.
+   - **Continuous movement.** Use `procedural-animation` for steering,
+     banking and delayed follow-through. Show a lasting world change when
+     an objective is completed, such as an opened route or a new follower.
+   - **Controls and results.** Use `game-ui` and `motion-design`. Compose
+     a phone and a wide layout. Avoid centering a shrunken board in empty
+     gutters. Extend the setting and reposition controls around play.
+
+   Choose art independently of those behaviors.
+
+   - **Vector or illustrated characters.** Start with `vector-art`. Separate
+     moving parts with `character-rigging` and time anticipation, contact,
+     recovery and misses with `procedural-animation`. Use `motion-design`
+     for controls, rewards and replay. Finished code-drawn art can ship.
+   - **Hybrid scenes.** Pair a painted setting from `generate` with an
+     articulated hero. Match the scene's light, contact shadows and palette.
+     Frame the play area for phone and desktop. Keep the hero, targets and
+     controls independent of the backdrop.
+   - **Opening and payoff.** Inspect the first phone and desktop frames
+     with `vector-art`. Keep the first intended subject in view. A guide
+     should never cover it. Stage the result in the world before displaying
+     replay. For example, let companions gather around the player or let a
+     once-empty room show the work completed. A changed label alone fails.
+   - **Sprite animation.** Use `animated-spritesheets` for frame animation.
+     For pixel art, set the internal resolution and palette in `pixel-look`
+     first, then work in this order:
+
+     - hero character still (`pixel-art` Recipe 1) → its animations as pose
+       boards (`animated-spritesheets`: one board per action, sliced and packed
+       into `spritesheet.png` + JSON with the exact frame size).
+     - enemies / pickups / projectiles, the same way.
+     - **impact + ability VFX on PURE BLACK** (slash arcs, explosions, muzzle
+       flashes) — render them with `BlendModes.ADD` so black is free transparency,
+       no alpha pass needed. A generated video, sliced into a frame strip, makes
+       great fire/explosion (see `pixel-art` Recipe 5).
+     - ground/tiles or a parallax/arena backdrop.
+       Replace temporary art before shipping.
+
+   **3D (`--engine threejs`).** Start with the staging checks in `threejs`.
+   For a code-drawn world, build a recognizable silhouette, then add local
+   material detail and contact shadows. Compose the camera and overlays
+   together. Reserve the largest clear area for the action and keep the
+   changing parts visible at phone size. Give every interaction a distinct
+   physical response that persists when the prompt changes.
+
+   For imported assets, choose the workflow by what needs to move.
    - hero characters and organic shapes, rigged and animated or not →
      `model-catalog`'s `references/3d.md` (one path: mesh, then rig + clips).
    - hero props that must **hinge, open, detach, or break** (chests, doors,
@@ -66,7 +136,9 @@ ship before the craft pass.
    routes:
    - 2D still sprite or prop: `generate image --background transparent` (or
      `generate remove-background`).
-   - 2D animated character: `asset sprite-prompt anchor` → `generate image`
+   - Articulated 2D character: draw the layered rig with `vector-art` and
+     `character-rigging`. Use the sheet workflow only for frame-based parts.
+   - Frame-animated 2D character: `asset sprite-prompt anchor` → `generate image`
      (the anchor) → `asset sprite-prompt pose-board` → `generate image` with
      the anchor as reference → `asset process-sheet` → `load.spritesheet`
      with the frame size its JSON reports (`animated-spritesheets`).
@@ -78,35 +150,39 @@ ship before the craft pass.
      when `asset inspect` shows heavy textures; `asset render` to look at it).
    - Sound: `generate sound|music|speech` → `asset audio-master`.
 
-3. **Core loop with the proven shell** (see `phaser`): full-screen
+3. **Core loop.** For fixed boards and single-screen games, fit the stage
+   to the viewport, keep tap targets stable and drive the rig from game
+   state. For scrolling sprite games use the `phaser` shell with full-screen
    `Scale.RESIZE`, a **zoom-aware follow camera** (clamp the centre yourself —
    Phaser's `setBounds` reveals void), directional `applyAnim(dir, moving)`,
    Arcade physics for movement + `overlap` hit detection, `load.spritesheet`
    with the EXACT frame dims you normalized to.
 4. **Craft pass** — the checklist below. This is what makes it great.
-5. **Verify it's actually fun.** Run it (see `playtest` / `run`), play it —
-   move, attack, take a hit, die, restart. A game that only "looks done" in a
-   static screenshot usually feels dead in motion. Tune speeds/cooldowns/spawn
-   rates until the core loop is satisfying in the first 10 seconds.
-   With a visual bar locked, run the critic loop before shipping: capture,
-   a fresh critic subagent scores against the refs, fix the punch list, repeat
-   until every criterion passes — `game-review` → `references/critic-loop.md`.
-   Then the adversarial gate: `game-review` spawns fresh reviewer agents (a
-   breaker, a cold player, feel, taste, sound and release critics) against a
-   preview deploy. You never grade your own game; their findings are the
-   punch list.
-6. **Ship.** Once `game-review`'s panel (its release critic runs the
-   `ship-ready` gate) finds no blocker or major, `vg deploy ./dist` (see
-   `deploy`); `add multiplayer` / `add touch
-   controls` / `make it forkable` are one prompt each (see `multiplayer`,
-   `gamepad`, `fork`). Link-shared games get opened on phones — if the game is
-   mouse/keyboard-only, add on-screen touch controls so it's playable there.
+5. **Verify it's actually fun.** Run it (see `playtest`), play it —
+   try the main action and each applicable outcome. For open-ended games,
+   reach a milestone and check what the next interaction changes.
+   Test the last required action and one extra input. If a goal ends the
+   round, stop scoring exactly there. If it is a quota in an ongoing run,
+   show that it was met and what further progress earns. For timed rounds,
+   test expiry during an action. Test restart if available. For procedural scenes, test multiple
+   seeds and check for page errors before judging the artwork.
+   Verify the settled state after each input, including on a slow device.
+   If a transition takes longer than intended, check for per-frame texture
+   redraws and compare simulation time with elapsed time. Confirm that the
+   next input reaches the intended state before declaring replay working.
+   Tune the pace until the first interaction feels responsive.
+   For finished games, use `game-review` for one review cycle including the
+   visual critic. Fix blockers and major findings, then verify the new build.
+6. **Ship when requested.** Follow `ship-ready` and `deploy` for the reviewed
+   build. In a factory run, hand off to the assigned shipper. For local work
+   report what was played and any outstanding hosted checks. Check phone
+   controls before sharing a game players will open on mobile.
 
 ## The craft checklist
 
-Apply most of these to every interactive moment (hit, kill, pickup, jump, land,
-damage). Each is a few lines; together they're the whole difference. The
-numbers live in `game-feel`.
+Match feedback to the action. For a sorting puzzle, show the piece travel,
+settle and change the board. For a pet, stage anticipation and a reaction
+that depends on the choice. For action games, select from these techniques.
 
 - **Screen shake** from one trauma value, not stacked `camera.shake()` calls;
   the offset is `maxOffset × trauma²` from smooth noise (numbers: `game-feel`
@@ -148,9 +224,8 @@ numbers live in `game-feel`.
   floaty. Show ~9–12 character-heights tall.
 - **Easing everywhere**: tween with `Sine/Quad/Back/Cubic`, never linear pops.
 - **Feedback layering**: each of these events answers on the same frame in
-  sound + visual + motion together; one channel alone reads as broken.
-- **Sound** (not optional): generate SFX/music with `vg generate` (audio
-  models) — a hit thwack, a death pop, a loop — and play on the same events,
+  visuals, motion and sound where applicable; one channel alone reads as broken.
+- **Sound** (unless intentionally silent): use authored or generated SFX/music — a hit thwack, a death pop, a loop — and play on the same events,
   through one master chain with buses (`audio`). Sound is most of the
   distance between a prototype and a game.
 - **Readable HUD**: monospace/tabular numbers, hearts for HP, a clear
@@ -158,7 +233,7 @@ numbers live in `game-feel`.
 
 ## Anti-patterns (what makes a game feel cheap)
 
-- Shipping the template's placeholder scene/logo instead of generated art.
+- Shipping demo controls, text or temporary shapes.
 - Movement with **no feedback** — no shake, no particles, no knockback, no
   flash. Functionally correct, feels dead.
 - A **fixed tiny canvas** or a too-wide camera — the action feels small. Go
@@ -201,7 +276,7 @@ This playbook is the index; when a step needs real depth, load the module:
   loudness per family, generated banks, QA without ears.
 - `look` — 3D art direction: reference as pass/fail statements, tone curve,
   fog and horizon, grade, honest materials, lighting characters can read in.
-- `pixel-look` — 2D and pixel-art direction: internal resolution, clusters,
+- `pixel-look` — pixel-art direction: internal resolution, clusters,
   value planes, one shared palette, parallax depth, light that stays on its
   layer, measured bars.
 - `action-3d` — enemies and bosses, first-person weapons, collision that
@@ -220,7 +295,6 @@ references (`visual-bar.md`, `critic-loop.md`, `quality-bar.md`).
 
 ## Remember
 
-A great first game = generated art (not placeholders) + a tight full-screen
-follow camera + a core loop where every hit shakes, flashes, knocks back, and
-sprays particles. Build the art, build the loop, then spend real time on the
-craft pass — it's 10% of the code and 90% of the difference.
+Watch a first-time player attempt a round or milestone without hints from
+the builder. Record where they hesitated, how they recognized the result
+and whether they could start again. Report any missing playtest evidence.

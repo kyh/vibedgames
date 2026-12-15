@@ -1,0 +1,3 @@
+Build an illustrated Phaser 4 arcade game on a windswept cliff. A courier glides from roof to roof collecting letters. Tap anywhere to launch the next jump, with a readable landing and a companion who responds. After three deliveries, celebrate in the world. Tap again to restart.
+
+Create a finished, visually distinctive game for both 390×844 and 1440×900. Start in play. Each tap must resolve within 1.4 seconds. Use only local engine files and original code-drawn art. Deliver index.html and any local scripts. No network, publishing or external assets. Use the supplied Vibedgames skills starting with game-playbook. Independent review and reference checks are handled separately.

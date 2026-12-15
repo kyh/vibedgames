@@ -16,7 +16,7 @@ Use it at every "done": the end of a `production` round, before `deploy` of a
 build anyone will see, and whenever the person asks for AAA quality, polish
 or taste.
 
-This skill owns how a game is judged. `look` and `pixel-look` decide what the
+This skill owns how a game is judged. `look`, `vector-art` and `pixel-look` decide what the
 frame should be; the bar that holds it to real references, the captures and
 the critic live here:
 
@@ -27,6 +27,11 @@ the critic live here:
   the fresh-critic prompt and verdict format, the stuck-loop diagnoser.
 - [references/quality-bar.md](references/quality-bar.md): the cheap tells a
   stranger sees first, blunt PASS/FAIL judging, observed versus assumed.
+
+Use existing project documents for the criteria and look. The paths
+`art/BAR.md` and `art/LOOK.md` below are defaults. In a factory run use
+`.vgfactory/spec.md` and `.vgfactory/visual.md` and record QA in
+`.vgfactory/playtest.md`. Follow your assigned role and hand off open checks.
 
 ## Rules for every reviewer
 
@@ -51,14 +56,16 @@ the critic live here:
   "hitstop 0 ms on kills (target 100–200 ms)", "p99 frame 61 ms (target
   ≤ 2× median)", "no camera lead: the player runs into enemies they could not
   see".
-- **No subagents available?** Run each role as its own pass that starts by
+- **Delegation unavailable or outside scope?** Run each role as its own pass that starts by
   reading only the evidence folder, and tell the person the review was not
   independent.
 
 ## The panel
 
-Run every role every round, in parallel. A fix in one area regresses
-another, so a partial panel misses exactly the bug the fix introduced.
+Cover every applicable role for release. For a focused iteration, check
+the changed interaction and adjacent regressions. Mark anything outside
+the review scope as untested. For intentionally silent games, verify that
+visual cues alone convey each event and skip audio measurements.
 
 | Role               | Mandate                                                     | Tools                                                   |
 | ------------------ | ----------------------------------------------------------- | ------------------------------------------------------- |
@@ -118,7 +125,10 @@ no impact frame, no recovery) is a FAIL.
 ### Taste critic
 
 Runs `references/critic-loop.md` against the locked refs and `art/BAR.md`.
-Then it runs three more checks the criteria pass misses:
+If the visual critic returns RECAPTURE, complete the missing evidence
+before judging taste. If a medium remains inaccessible, report BLOCKED
+and list the affected criteria under CANNOT JUDGE. A visual WIN still
+needs the following taste checks:
 
 - **Blind lineup** (a blind review). Mix 3 to 5 stills of the game, unlabelled, with stills of
   the reference games. Ask a second fresh agent to sort them by production
@@ -129,7 +139,12 @@ Then it runs three more checks the criteria pass misses:
   or a HUD that looks like a web page, generic AI gloss (soft gradients,
   plastic shading, purple-blue everything), empty or flat-lit scenes, effects
   louder than the action, a title screen that sells nothing.
-- **Pixel bars** (2D and pixel-art games): it measures native-resolution
+- **Illustrated 2D** (`vector-art`): check the hero against its surroundings
+  for consistent lighting and contact. Review the silent sequence before
+  reading status copy. Follow each relevant action to recovery, checking
+  contact through release when present. Compare blurred play with each
+  outcome or milestone.
+- **Pixel bars** (pixel-art layers): it measures native-resolution
   captures with `pixel-look` → `references/measure.md` (lone pixels,
   flat share, contrast, largest flat region, dark share, colour count) against
   the refs' range, and checks integer scale, one pixel size, one palette and
@@ -172,15 +187,14 @@ CANNOT JUDGE: <what this role could not perceive or reach, e.g. sound tone, a re
 
 ## Running the gate
 
-1. **Evidence pack.** The builder deploys each round's build under a review slug
-   (`vg deploy ./dist --slug <game>-review`, trimming `<game>` so the slug
-   stays within 40 characters: `vg deploy` always publishes live, so a
-   separate slug keeps the game's own URL untouched), then
-   captures everything the critic loop asks for into `captures/`, named with
-   the commit. Nothing old is relabelled as new.
-2. **Spawn the panel** in parallel, each with its prompt: its role section
-   above, the verdict format, the build URL, the commit and the paths. Send
-   nothing else.
+1. **Evidence pack.** Serve the production build locally or use an existing
+   authorized preview. A review slug is public too. Never publish just to
+   run a review. Capture the critic loop evidence in `captures/` with the
+   commit or build identifier. Record which hosted checks remain untested.
+2. **Assign each applicable role** to a fresh reviewer when delegation is
+   available and authorized. Give them the role, verdict format, reachable
+   build or captures, build identifier and evidence paths. If they cannot
+   play, mark interactive criteria unverified.
 3. **Validate each verdict.** Wrong format, an uncited PASS, a banned phrase,
    or a reviewer that edited code: throw it away and spawn a new one.
 4. **Merge** into one punch list: dedupe, keep the highest severity, order
@@ -188,10 +202,10 @@ CANNOT JUDGE: <what this role could not perceive or reach, e.g. sound tone, a re
 5. **Repeat** with a fresh panel until the gate passes. Post one line per
    round: `R<n>: 2 blockers, 5 majors (breaker 1/2, taste 0/3, ...); next: builder R<n+1>`.
    Round count is never a reason to stop or to soften.
-6. **Gate:** no BLOCKER and no MAJOR from any role, the taste critic's blind
-   lineup does not pick the game, and the person has listened and played
-   (everything under CANNOT JUDGE). Then `vg deploy` under the game's own
-   slug.
+6. **Gate.** Require no BLOCKER or MAJOR and a passing blind comparison.
+   Report any CANNOT JUDGE items, including human listening for games with
+   audio. Never infer a pass from missing evidence. Hand the verdict to the
+   release owner. Only publish when authorized, following `deploy`.
 
 If the same findings come back three rounds running, stop fixing items and
 spawn a fresh diagnoser with the last verdicts and captures (`critic-loop.md`,

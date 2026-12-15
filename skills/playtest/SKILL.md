@@ -9,10 +9,10 @@ A build that compiles proves nothing. A game that renders proves almost nothing.
 
 ## The Tool: `vg playtest`
 
-Everything here runs through one command. `vg playtest` is a passthrough to [agent-browser](https://github.com/vercel-labs/agent-browser), a native browser-automation CLI built for agents — `vg` installs it and its browser on first use, so **there is nothing to add to the game's `package.json` to drive it**. No test runner, no devDependencies, no MCP server to configure. (The one optional dependency is on the game's side: `@vibedgames/playtest` types and publishes the diagnostics contract below.)
+For interactive local testing, use the CLI. `vg playtest` is a passthrough to [agent-browser](https://github.com/vercel-labs/agent-browser), a native browser-automation CLI built for agents — `vg` installs it and its browser on first use, so **there is nothing to add to the game's `package.json` to drive it**. No test runner, no devDependencies, no MCP server to configure. (The one optional dependency is on the game's side: `@vibedgames/playtest` types and publishes the diagnostics contract below.)
 
 ```sh
-vg playtest open http://localhost:5173   # launch + navigate (headless by default)
+vg playtest open 'http://localhost:5173/?test=1'   # launch + navigate (headless by default)
 vg playtest snapshot -i                  # interactive elements, with @eN refs
 vg playtest click @e2                    # act on a ref from that snapshot
 vg playtest eval "window.__GAME_DIAGNOSTICS__" --json
@@ -48,11 +48,15 @@ That is the fastest possible loop after `vg deploy`: ship it, then play it.
 
 ## Start Here: The 60-Second Smoke Check
 
-Before anything clever, prove the game boots and doesn't throw:
+The smoke check below, `playtest_run` and `vg playtest run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__`. For gated hooks use `vg playtest open 'https://my-game.vibedgames.com/?test=1'` interactively. For `vg playtest run` and `vg check scripted-playtest`, supply the test URL with `--url`.
+
+For hosted testing, pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root. When available, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `check` or `playtest_run`. Follow the returned `job_id` with `asset_status`.
+
+For a canvas game without hooks, run `vg check canvas http://localhost:5173 --where local --out shot.png --json` against a running preview. Local checks require Playwright and its Chromium browser (`npm install -D playwright`, then `npx playwright install chromium`). For hosted checks, use `check` with `check: "canvas", args: ["--out", "shot.png", "--json"]` or `vg check canvas --where cloud --build dist --out shot.png --json`. Inspect the screenshot and exit code. This checks for blank rendering and uncaught errors. Test input and progress separately with the interactive browser commands above.
 
 ```sh
 vg playtest batch \
-  "open http://localhost:5173" \
+  "open http://localhost:5173/?test=1" \
   "wait --fn 'window.__GAME_TEST_HOOKS__ !== undefined'" \
   "eval 'window.__GAME_TEST_HOOKS__.setState(\"active-play\")'" \
   "wait --fn '(window.__GAME_DIAGNOSTICS__?.frame ?? 0) > 10'" \
@@ -77,7 +81,7 @@ The browser can see pixels; it can't see whether the player is stuck. Games expo
 
 **The full field list and rules live in `references/scripted-playtest.md`**; keep it the one copy to edit.
 
-`npm install @vibedgames/playtest` gives the contract as types and three publishers — `publishDiagnostics(read)` (a live getter), `publishTestHooks(hooks)`, `publishPlaytest(manifest)` — plus `isPlaytestRequested()` for the `?test=1` gate and `pointerTracker()` for cursor-steered games. Optional: the globals are the contract, and setting them by hand is just as valid. `games/pong/src/main.ts` uses the package.
+`npm install @vibedgames/playtest` gives the contract as types and three publishers — `publishDiagnostics(read)` (a live getter), `publishTestHooks(hooks)`, `publishPlaytest(manifest)` — plus `isPlaytestRequested()` for the `?test=1` gate and `pointerTracker()` for cursor-steered games. Optional: the globals are the contract, and setting them by hand is just as valid.
 
 Two rules worth knowing before you read it: JSON-serializable primitives only, never raw engine objects; and `seed(n)` must **restart** the run, not just reseed it, or everything measured afterwards is still unseeded.
 
@@ -89,7 +93,7 @@ A smoke check proves the game loads; a scripted playtest proves it _plays_. It d
 
 ```sh
 # from the project root
-vg check scripted-playtest --url http://localhost:5173 --seed 12345
+vg check scripted-playtest --url 'http://localhost:5173/?test=1' --seed 12345
 ```
 
 The bundled script (zero dependencies — just Node and `vg`) drives a scripted sweep of held keys and pointer moves, samples diagnostics **during** each step, and prints a JSON report. It measures four things: the loop survived (`framesAdvanced`), input reaches the player (`distanceTravelled`), the objective is reachable (`scoreAfter` / `stepOfFirstScore`), and the player never wedged (`longestStuckRun`) — plus zero console and page errors. Exit `0` means it plays, `1` means it doesn't and the report names which check failed, `2` means the harness itself broke.
@@ -107,18 +111,18 @@ Metric meanings, flags, difficulty/fairness runs, and driving keys by hand: `ref
 The sweep proves the game _can_ be played. It cannot tell you whether a player who is _trying_ gets anywhere — whether the objective is findable from what the game shows, whether the first hazard is readable, whether a run ends in a wall. For that, hand the controls to a model:
 
 ```sh
-vg playtest run --url http://localhost:5173 --goal "Reach the flag on the right; pits kill, jump them"
-vg playtest run --game my-game --json        # the deployed game, full report as JSON
+vg playtest run --url 'http://localhost:5173/?test=1' --goal "Reach the flag on the right; pits kill, jump them"
+vg playtest run --url 'https://my-game.vibedgames.com/?test=1' --json        # the deployed game, full report as JSON
 vg playtest run --where cloud --build dist   # no browser here: Vibedgames plays the build on its servers
 ```
 
-`--where cloud` (also on `vg check canvas` and `vg check scripted-playtest`) packs the built folder and any file the arguments name, plays it in a Vibedgames container billed by the second, prints the same report and writes the files the run wrote back here; `vg check canvas` goes there by itself when the project has no Playwright. With no shell at all, the MCP tools `playtest_run` and `check` take the build as a tar URL.
+`--where cloud` (also on `vg check canvas` and `vg check scripted-playtest`) packs the built folder and any file the arguments name, plays it in a Vibedgames container billed by the second, prints the same report and writes the files the run wrote back here; `vg check canvas` goes there by itself when the project has no Playwright.
 
 `run` is the one `vg playtest` verb that is ours rather than agent-browser's, so `vg playtest run --help` documents it and `vg playtest --help` (the binary's help) does not list it.
 
 The loop runs inside the game's page. Several times a second it reads `__GAME_DIAGNOSTICS__`, asks a decision-only model (straight from the page to the Vibedgames API with a short-lived token — nothing to configure beyond a signed-in `vg`; see `vg-setup`) which movement to hold and which actions to take, dispatches them as real held input, and repeats. Code does perception and keystrokes; the model only decides, and the decision latency is the hold, so it plays at about a player's reaction time. For fast games, a move in `__GAME_PLAYTEST__` can carry a `reflex(game)` that runs every frame while it is the model's intent — the model picks _what_ to do a few times a second, the reflex does it at 60 fps. Same report shape and exit codes as the bot, plus `decisions` (what it chose, how sure it was, `reflexFrames`, and `progress` — the model's own 0–1 read of how close the player got to the goal, first to last), `decisionsPerSecond`, `model` (calls, tokens, latency) and a per-decision `timeline`.
 
-**Make the game playable by the model first** — that is most of the work, and it's the game author's. Publish what a player sees in `__GAME_DIAGNOSTICS__` (nearest hazard and pickup as `dx`/`dy`, where the goal is, `canJump`), and describe the controls and the rules in `window.__GAME_PLAYTEST__` so the playtester needs no `--controls` file — `publishDiagnostics` / `publishPlaytest` from `@vibedgames/playtest`, or the bare globals. The snippet for both is in [autonomous-playtest.md](references/autonomous-playtest.md) § Make Your Game Playable by the Model; `games/pong/src/main.ts` is a live example.
+**Make the game playable by the model first** — that is most of the work, and it's the game author's. Publish what a player sees in `__GAME_DIAGNOSTICS__` (nearest hazard and pickup as `dx`/`dy`, where the goal is, `canJump`), and describe the controls and the rules in `window.__GAME_PLAYTEST__` so the playtester needs no `--controls` file — `publishDiagnostics` / `publishPlaytest` from `@vibedgames/playtest`, or the bare globals. The snippet for both is in [autonomous-playtest.md](references/autonomous-playtest.md) § Make Your Game Playable by the Model.
 
 Two things to know before trusting a run. **The model sees only the diagnostics** — no pixels — so a playtester that can't decide (`decisions.meanConfidence` below 0.3 warns) is an audit finding about the contract, not about the model. And **the goal is where the rules live**: what wins, what kills, which way progress is; the model has no memory between decisions beyond the `recent` block the harness supplies.
 

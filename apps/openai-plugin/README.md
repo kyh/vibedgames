@@ -3,7 +3,7 @@
 Connect the Vibedgames plugin in ChatGPT or Codex to design games, generate assets, run hosted playtests and deploy. Other clients can [connect over MCP](https://www.vibedgames.com/install/mcp). Both provide skill access without a separate CLI setup.
 
 The skills in [`skills/`](../../skills) reach agents three ways: the Vibedgames MCP
-server (`https://www.vibedgames.com/mcp`, which signs in with OAuth on first use)
+server (`https://www.vibedgames.com/mcp`, which requests OAuth when a tool needs account access)
 serves them over MCP's skills extension, `vg init --skills` installs them into a project
 from `/.well-known/agent-skills`, and `pnpm plugin:openai` packs them with the
 OpenAI (ChatGPT and Codex) manifest in this folder (`plugin.json`, `mcp.json`,
@@ -19,15 +19,15 @@ The skills are local text. Data reaches the Vibedgames service
 (vibedgames.com, hosted on Cloudflare) only when a skill runs a `vg` command
 that talks to it, or when your agent calls a Vibedgames MCP tool:
 
-| Command           | Sends                                    | Where it goes                                                                                            | Kept                                                  |
-| ----------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `vg deploy`       | built game files; source with `--source` | Vibedgames storage, served at `{slug}.vibedgames.com`                                                    | until the next deploy or game deletion                |
-| `vg generate`     | prompt and input files                   | a third-party AI model provider: the prompt via Vibedgames, input files uploaded straight to its storage | not stored by Vibedgames                              |
-| `vg playtest run` | game state snapshots                     | Vibedgames, forwarded to a third-party AI model provider                                                 | not stored                                            |
-| cloud runs        | input files or the built game            | a short-lived Vibedgames container (`vg asset`, `vg playtest run`, `vg check` with `--where cloud`)      | results up to seven days; the container is deleted    |
-| multiplayer       | player messages                          | Vibedgames multiplayer servers, relayed to players in the same room                                      | not stored                                            |
-| `vg login`        | OAuth sign-in                            | Vibedgames; the token is saved on your machine                                                           | until you log out or revoke it                        |
-| MCP sign-in       | OAuth sign-in                            | Vibedgames; the token is kept by your agent's MCP client (Claude Code, claude.ai, ChatGPT, …)            | until you disconnect the app in Settings or revoke it |
+| Command           | Sends                                    | Where it goes                                                                                                                                             | Kept                                                  |
+| ----------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `vg deploy`       | built game files; source with `--source` | Vibedgames storage, served at `{slug}.vibedgames.com`                                                                                                     | until the next deploy or game deletion                |
+| `vg generate`     | prompt and input files                   | Vibedgames forwards the prompt and streams uploaded files to a third-party AI model provider                                                              | not stored by Vibedgames                              |
+| `vg playtest run` | game state snapshots                     | Vibedgames, forwarded to a third-party AI model provider                                                                                                  | not stored                                            |
+| cloud runs        | input files or the built game            | Vibedgames streams uploads to provider storage for processing in a short-lived container (`vg asset`, `vg playtest run`, `vg check` with `--where cloud`) | results up to seven days; the container is deleted    |
+| multiplayer       | player messages                          | Vibedgames multiplayer servers, relayed to players in the same room                                                                                       | not stored                                            |
+| `vg login`        | OAuth sign-in                            | Vibedgames; the token is saved on your machine                                                                                                            | until you log out or revoke it                        |
+| MCP sign-in       | OAuth sign-in                            | Vibedgames; the token is kept by your agent's MCP client (Claude Code, claude.ai, ChatGPT, …)                                                             | until you disconnect the app in Settings or revoke it |
 
 Each MCP tool sends the same data to the same place as the matching `vg` command (`deploy`, `generate`, …).
 

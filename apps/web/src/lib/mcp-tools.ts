@@ -113,9 +113,9 @@ const generateTools = {
   generate_upload: asTool(appRouter.generate.upload, {
     annotations: external,
     description:
-      "Opens an upload slot for a game asset model input that takes a file's URL (a reference image, an audio clip to transform). PUT the file's bytes to `uploadUrl` (on this server, valid 15 minutes) with the `headers` given, e.g. `curl -T file.png -H 'Content-Type: image/png' \"$uploadUrl\"`, then pass `fileUrl` to the model.",
+      "Upload a game asset, model input or built game archive. PUT the bytes to `uploadUrl` within 15 minutes with the returned `headers`. Pass `fileUrl` to the next tool, for example as `archive_url` for playtest_run or check. Publishing uses deploy's own upload slot.",
     name: "generate_upload",
-    title: "Upload a model input",
+    title: "Upload a game file",
   }),
 };
 
@@ -127,19 +127,27 @@ const publishCall = (slug: string, deploymentId: string) =>
 /** What to tell the agent after a `deploy` call, from the slug and what the call staged or published. */
 export const deployGuidance = (slug: string, deployed: Deployed) => {
   if (deployed.published) {
-    const source = deployed.sourceUpload
-      ? " PUT the source archive to sourceUpload.url to make it forkable."
-      : "";
-
-    return `Live at ${deployed.url ?? `https://${slug}.vibedgames.com`}: give the person this link.${source}`;
+    return `Live at ${deployed.url ?? `https://${slug}.vibedgames.com`}: give the person this link.`;
   }
 
+  const steps = [];
+
   if (deployed.bundleUpload) {
-    return `PUT the built game as one gzipped tar to bundleUpload.url within 15 minutes (\`tar -czf game.tgz -C dist . && curl -T game.tgz -H 'Content-Type: application/gzip' "$url"\`), then ${publishCall(slug, deployed.deploymentId)}.`;
+    steps.push(
+      "PUT the built game as a gzipped tar with index.html at its root to bundleUpload.url using bundleUpload.headers.",
+    );
   }
 
   if (deployed.uploads.length > 0) {
-    return `PUT each file in uploads to its url with its content-type header within 15 minutes, then ${publishCall(slug, deployed.deploymentId)}.`;
+    steps.push("PUT each file in uploads to its url with its headers.");
+  }
+
+  if (deployed.sourceUpload) {
+    steps.push("PUT the source archive to sourceUpload.url using sourceUpload.headers.");
+  }
+
+  if (steps.length > 0) {
+    return `${steps.join(" ")} Complete all uploads within 15 minutes, then ${publishCall(slug, deployed.deploymentId)}.`;
   }
 
   return `Staged ${deployed.fileCount} files. Add more with deploymentId "${deployed.deploymentId}", or ${publishCall(slug, deployed.deploymentId)} to go live.`;

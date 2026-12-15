@@ -73,7 +73,10 @@ const runArgs = {
     type: "string",
   },
   ...outputArgs,
-  ...whereArg,
+  where: {
+    ...whereArg.where,
+    description: "auto and local drive a browser here. Use cloud to upload and play a build.",
+  },
 } as const;
 
 interface ParsedArgs {
@@ -272,7 +275,7 @@ export const playtestRunCommand = defineCommand({
   args: runArgs,
   meta: {
     description:
-      "Let a model play the game and report how it went — reads the game's diagnostics each tick, decides what to hold, drives real input. Needs the diagnostics contract (see the playtest skill). `--where cloud` plays the built game (`--build`, dist/ by default) on Vibedgames' servers instead of a browser here.",
+      "Let a model play the game and report how it went — reads the game's diagnostics each tick, decides what to hold, drives real input. Requires vg login or VG_TOKEN and the diagnostics contract (see the playtest skill). `--where cloud` plays the built game (`--build`, dist/ by default) on Vibedgames' servers instead of a browser here.",
     name: "run",
   },
   run: async ({ args, rawArgs }) => {

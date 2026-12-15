@@ -14,6 +14,7 @@ import {
   DEFAULT_RUNNER,
   DEFAULT_SESSION_MINUTES,
   defaultModelFor,
+  defaultWorkspaceLabel,
   deriveSlug,
   normalizeSlug,
   resolveWorkspace,
@@ -183,8 +184,7 @@ const startCommand = defineCommand({
       type: "string",
     },
     dir: {
-      description:
-        "Where the game lives — its project directory (default apps/factory/.workspaces/<slug>). Points at an existing project? The agent builds upon it.",
+      description: `Project directory (default ${defaultWorkspaceLabel()}). The agent builds on any existing project there.`,
       type: "string",
     },
     guarded: {

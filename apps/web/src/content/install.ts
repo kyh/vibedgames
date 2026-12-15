@@ -114,7 +114,7 @@ export const installMcpDoc: Doc = {
         },
         {
           kind: "p",
-          text: "Deploying and hosting are free. Generating assets and hosted processing or playtest runs use credit; see [the docs](/docs) for how it is metered.",
+          text: "Deploying and hosting are free. Use `generate_pricing` to check a model’s price and `credits` to see your balance. Hosted container jobs such as playtests and checks charge for compute time, starting at $0.01.",
         },
       ],
       heading: "Accounts and cost",

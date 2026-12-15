@@ -1,0 +1,3 @@
+Build a pixel-art Phaser 4 puzzle game in a flooded clocktower. Tap the three distinct valves in the indicated sequence to drain the chamber and wake a sleeping mechanical owl. Show feedback for a wrong valve. Tap again after success to restart. Place the valve centers at 25%, 50%, 75% of viewport width and 65% of height. Order is middle, left, right.
+
+Create a finished, visually distinctive game for both 390×844 and 1440×900. Start in play. Each tap must resolve within 1.4 seconds. Use only local engine files and original code-drawn art. Deliver index.html and any local scripts. No network, publishing or external assets. Use the supplied Vibedgames skills starting with game-playbook. Independent review and reference checks are handled separately.

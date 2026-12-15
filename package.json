@@ -17,6 +17,7 @@
     "sign-in-code": "pnpm --silent -F @repo/service sign-in-code",
     "smoke": "node scripts/smoke.ts",
     "eval": "pnpm --silent -F @repo/evals start",
+    "eval:visual": "node scripts/visual-benchmark.ts",
     "bootstrap": "node scripts/bootstrap.ts",
     "dogfood": "node scripts/dogfood.ts",
     "dogfood:reset": "node scripts/dogfood-reset.ts",

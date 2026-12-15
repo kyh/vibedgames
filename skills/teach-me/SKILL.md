@@ -101,7 +101,7 @@ end-to-end arc looks like:
 9. **Shipping** — deploy (`vg deploy`), playtesting, reading player feedback,
    iterating
 
-The repo's skills (game-playbook, phaser, pixel-art, multiplayer, deploy) are
+The Vibedgames skills (game-playbook, phaser, pixel-art, multiplayer, deploy) are
 your domain references — teach _from_ them, don't just run them for the user.
 
 ## The mission

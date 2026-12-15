@@ -30,7 +30,7 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 
 ## Execution rules, follow these strictly
 
-1. **Each generation call = one Bash tool call**: issue each `vg generate run` and `vg generate status` as its own bare tool call. No variable assignments, no pipes, no shell redirects. This keeps every call matching the `vg generate *` allowlist so it runs without permission prompts. A `$NAME_PROMPT` in the commands below stands for that prompt's text from [references/prompts.md](references/prompts.md): paste it inline.
+1. **Prepare the prompts.** Each `$NAME_PROMPT` stands for text from [references/prompts.md](references/prompts.md). Set the variable or substitute the prompt inline before running the example.
 
 2. **Parallel jobs → async**: fire each `vg generate run --async` as its own Bash tool call, then poll each `vg generate status` in sequence (`generate` → § Chaining and polling).
 
@@ -39,7 +39,8 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 vg generate run fal-ai/nano-banana-pro --prompt "$CHARACTER_STYLE_PROMPT Character: <hero_desc>" --aspect_ratio "1:1" --resolution "1K" --async --json
 vg generate run fal-ai/nano-banana-pro --prompt "$CHARACTER_STYLE_PROMPT Character: <enemy_desc>" --aspect_ratio "1:1" --resolution "1K" --async --json
 
-# Step 2, poll sequentially (each line = its own Bash tool call)
+# Poll each request with vg generate status fal-ai/nano-banana-pro <request_id> --json.
+# Fetch each result once its status is COMPLETED.
 vg generate status fal-ai/nano-banana-pro <hero_request_id> --result --download ./game-assets/<hero-slug>/character.png --json
 vg generate status fal-ai/nano-banana-pro <enemy_request_id> --result --download ./game-assets/<enemy-slug>/character.png --json
 ```

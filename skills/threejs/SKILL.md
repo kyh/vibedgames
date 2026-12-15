@@ -13,7 +13,73 @@ Build performant 3D browser apps and games with Three.js using modern ES module 
 2. **Primitives as building blocks**: built-in geometries (Box, Sphere, Torus) cover most simple cases.
 3. **Animation as transformation**: change position/rotation/scale over time in `renderer.setAnimationLoop`.
 4. **Performance through simplicity**: fewer objects, fewer draw calls, reusable geometries/materials.
-5. **A scene is not a game**: gameplay needs a fixed-timestep loop, a controller driven by input, collision, and a follow camera — see the Reference Files below before building one.
+5. **Match the camera and controls to the interaction.** Use a fixed step for physics and a follow camera when tracking a moving player. A tabletop scene can use a fixed camera with picking.
+
+## Staging a small interactive world
+
+Frame the subject from the player's view
+before detailing it. Check projected silhouettes on phone and desktop.
+Stagger actors in depth and adjust elevation so roofs, counters and props
+leave faces and hands visible. Frame the sides and base as carefully
+as the top. Inspect paths, decals and seams from both cameras for
+intersecting geometry or flickering coplanar surfaces. Give each station
+a recognizable silhouette and an action visible from the camera. Reserve
+the strongest local light for the active area and show spill on adjacent
+materials. Compare the opening and completed world with labels hidden.
+A change in activity or pose should remain legible after particles disperse.
+
+- Compose the camera for each aspect ratio. Check the projected bounds
+  of the entire action, including moving parts at full extension. On a
+  phone, adjust the angle or stagger the layout to keep faces and props
+  readable. On a wide screen, inspect the top and bottom edges for cropping.
+- Set a clear top plane for paths, floors and water. When scattering rocks
+  or supports beneath it, bound the **top of each transformed mesh**,
+  including its largest random scale and rotation. For an upright object
+  extending a height `h` above its origin use `y <= deckY - h - clearance`.
+  For rotated or nested objects, check `new THREE.Box3().setFromObject(mesh, true).max.y`
+  in world space after placement against the world-space deck height.
+  Lower intrusions or reserve a clear footprint around the path. Inspect
+  grazing angles as well as the default view. Keep intentional landmarks
+  and edge dressing outside that footprint.
+- Ground feet, wheels and props with local contact shadows. Use bevels,
+  trim, joints and a few material changes where the player looks. Keep
+  distant scenery quieter than the next target. Reuse geometry and batch
+  static details so the action can respond on the next frame.
+- For HTML over transparent WebGL, put a solid fallback color and the sky
+  on a full-size stage (`position: fixed; inset: 0`). Keep the canvas and
+  HUD in that same coordinate system. Use UTF-8 and a device-width viewport.
+  Give the longest result and replay text a bounded, high-contrast box
+  with room to wrap inside the safe area. Check `game-ui` before capture.
+
+  For a full-window standalone document, size the actual backdrop as well
+  as the canvas. Replace the colors to match the art direction.
+
+  ```css
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    background-color: #18213a;
+    background-image: linear-gradient(#18213a, #617696);
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+  }
+  ```
+
+  Check `document.body.getBoundingClientRect().height` after load if the
+  sky lives on the body. It should cover `innerHeight`. For an opaque WebGL
+  scene, paint the sky in the scene instead.
+
+- Make progress visible on the affected object. Animate a joint, a carried
+  object or a local mechanism through contact and recovery. Check that
+  each completed action remains readable when you cover the HUD. On
+  replay restore the original actors, lighting and camera together.
 
 ---
 

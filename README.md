@@ -18,8 +18,7 @@ Once connected, try this prompt.
 click **Connect** (or **Install plugin**) and sign in to Vibedgames. In a chat, type
 `@vibedgames` or pick it from **+**. The same listing brings the skills into Codex.
 
-**Claude (claude.ai, Claude Desktop, mobile).** The directory listing is on its
-way; until then add it as a custom connector:
+**Claude (claude.ai, Claude Desktop, mobile).** Add Vibedgames as a custom connector.
 
 1. Open [Customize → Connectors → Add custom connector](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Vibedgames&connectorUrl=https%3A%2F%2Fwww.vibedgames.com%2Fmcp)
    (**+ Add** → **Add custom connector**).
@@ -75,10 +74,10 @@ API procedure is `<router>.<command>` (`vg games list` → `games_list` →
 `auto` runs locally when the tools are installed and in a Vibedgames container
 otherwise.
 
-Games import two npm packages:
+Games can use these packages for multiplayer, controls and testing.
 [`@vibedgames/multiplayer`](./packages/multiplayer) (host-authoritative shared
-state over WebSockets) and [`@vibedgames/gamepad`](./packages/gamepad) (touch
-and controller input).
+state over WebSockets), [`@vibedgames/gamepad`](./packages/gamepad) (touch
+and controller input) and [`@vibedgames/playtest`](./packages/playtest) (diagnostics and test hooks).
 
 Deploys, hosting and multiplayer are free. Generation and cloud runs bill against
 your credit balance (`vg credits`).
@@ -112,7 +111,7 @@ packages/
   gamepad/       npm: @vibedgames/gamepad
   playtest/      npm: @vibedgames/playtest (the contract a playtest drives a game through)
   embed/         postMessage bridge between an embedded game and its wrapper
-  evals/         Agent evals: real Claude Code and Codex against a mock /mcp and vg
+  evals/         Agent tool-use evals and blind visual benchmarks
   smoke/         Helpers the example games' browser smokes share
   ui/            Shared UI components (Base UI + Tailwind)
 skills/          The game-studio skills (served by /mcp, vg init --skills and the OpenAI plugin)
@@ -134,6 +133,7 @@ pnpm dev:web | dev:party | dev:<game>  # one service or one example game
 pnpm build                             # build everything
 pnpm verify                            # typecheck + lint + format + knip + test (before every commit)
 pnpm db:push                           # push schema to local D1
+pnpm eval:visual                       # see packages/evals/visual/README.md for inputs
 pnpm dogfood                           # link the local vg CLI + sync skills
 ```
 

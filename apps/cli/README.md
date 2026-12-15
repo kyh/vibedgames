@@ -92,11 +92,14 @@ tool that runs operations it does not list, so MCP gets one tool per default mod
 
 ## Local first, cloud when needed
 
-Commands that process files (`vg asset <tool>`, `vg playtest run`,
-`vg check canvas|scripted-playtest`) take `--where auto|local|cloud`. `auto`
-runs on this machine when the tools it needs are there (ffmpeg, Blender, the
-project's Playwright, …) and otherwise in a Vibedgames container, billed by the
-second against your credits. Nothing has to be installed: the Python tools run on
+For `vg playtest run` and `vg check scripted-playtest`, `--where auto` drives
+a local browser. Model play requires `vg login` or `VG_TOKEN` even with a local
+browser. Use `--where cloud` to upload a build for a hosted browser run.
+
+For `vg asset <tool>` and `vg check canvas`, `--where auto` runs locally when
+the required tools are available (ffmpeg, Blender, the project's Playwright, …)
+and otherwise in a Vibedgames container, billed by the second against your
+credits. Use `--where local` to prevent fallback. The Python tools run on
 Pyodide bundled into the CLI (`uv` on PATH is a faster path), and glTF inspect,
 optimize and same-rig `add-animations` are plain JS that runs anywhere, free.
 A cloud run returns a `job_id`; `vg asset status <job_id>` follows it, and the
@@ -119,8 +122,11 @@ per skill. Both `--agent` and `--global` imply `--skills`. `--agent` narrows or 
 `--global` targets your home directory instead of the project. Re-running it, or
 `vg update`, refreshes the skills and removes any dropped upstream. Nothing but
 the download leaves your machine. `VG_SKILLS_SOURCE` points it at a local directory
-of skills (one `<name>/SKILL.md` per skill) or another index URL instead. `vg update` runs
-automatically once a day — turn that off with `vg config set update.auto false`.
+of skills (one `<name>/SKILL.md` per skill) or another index URL instead. `vg update`
+refreshes the project installation if present, otherwise the home installation.
+Use `vg update --global` to select the home installation explicitly. Outside CI,
+the CLI checks for a new CLI version at most once a day and refreshes installed
+skills when it finds one. Disable this with `vg config set update.auto false`.
 
 Both self-update with whichever package manager installed the CLI, detected
 from its install path (npm, pnpm, yarn or bun) — installing with a different

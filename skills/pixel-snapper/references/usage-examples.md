@@ -81,11 +81,9 @@ vg asset pixel-snapper-sheet \
 - **Was the fallback triggered?** If output is exactly 64×64 and input is large, step-detection failed. Either change `k_colors` significantly, or this image isn't a pixel-snapping candidate.
 - **Did colors collapse to nothing?** If output is mostly one color, `k_colors` is too low; double it.
 
-## Reproducing the Reference Test
+## Check a sprite set
 
-The port was verified against a four-character concept set that does not live in this
-repo, so the command below is written for your own sprites. Snap a directory you
-trust and compare the dimensions across runs:
+Snap a directory of your own sprites and compare the dimensions across runs.
 
 ```bash
 OUT_DIR=game-assets/<slug>/runs/$(date +%Y%m%d-%H%M%S)-pixel-snapper-verification

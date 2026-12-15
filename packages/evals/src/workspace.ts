@@ -107,14 +107,18 @@ export const createWorkspace = (label: string, apiUrl: string) => {
     project,
     root,
     installSkills: () => {
-      const result = spawnSync(path.join(bin, "vg"), ["init", "--agent", "claude-code,codex"], {
-        cwd: project,
-        encoding: "utf-8",
-        env,
-      });
+      const result = spawnSync(
+        path.join(bin, "vg"),
+        ["init", "--skills", "--agent", "claude-code,codex"],
+        {
+          cwd: project,
+          encoding: "utf-8",
+          env,
+        },
+      );
 
       if (result.status !== 0) {
-        throw new Error(`vg init failed: ${result.stderr}`);
+        throw new Error(`vg init --skills failed: ${result.stderr}`);
       }
 
       writeFileSync(log, "");

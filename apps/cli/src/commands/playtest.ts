@@ -69,7 +69,7 @@ const bootstrap = () => {
 
   if (!resolved) {
     consola.error(
-      `Couldn't install ${PKG}, or it isn't on PATH afterwards. Try manually: npm install -g ${PKG_SPEC} — and check that npm's global bin directory is in your PATH (\`npm bin -g\`).`,
+      `Couldn't install ${PKG}, or it isn't on PATH afterwards. Try manually: npm install -g ${PKG_SPEC} — and check your PATH for npm's global executable directory (\`npm prefix -g\` on Windows, its bin/ subdirectory on Unix).`,
     );
     process.exit(1);
   }

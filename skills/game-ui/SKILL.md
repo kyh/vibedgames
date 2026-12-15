@@ -160,6 +160,20 @@ channels (color + shape/motion/sound) — never color alone.
 - Don't scale text with viewport width; use `clamp()` with sane floors.
   Verify portrait and landscape if both are supported.
 
+## HTML overlays
+
+- Declare UTF-8 near the start of the document and check the rendered
+  symbols, including icons in CSS pseudo-elements. Test over HTTP.
+- When every child is fixed or absolute, the wrapper can collapse to zero
+  height. Give the stage explicit dimensions (for example `position: fixed`
+  with `inset: 0`) and paint the base background there. Confirm its bounding
+  box covers the viewport before judging transparent canvas layers.
+- Test the longest state, often the replay prompt, on the narrowest screen.
+  Keep the whole control in one box with `display: inline-block`,
+  `box-sizing: border-box` and a maximum width within the safe area. Let text
+  wrap inside that box or shorten it. Include decorative glyphs and padding
+  when measuring. Capture the final layout with fonts loaded.
+
 ## Ship checklist
 
 - [ ] First screen is the game (or a deliberate modal), not a landing page.

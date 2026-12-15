@@ -184,9 +184,9 @@ export const generateContract = {
     .meta(
       documented({
         description:
-          "Opens an upload slot for a model input (a reference image, an audio clip to transform). PUT the bytes to `uploadUrl`, a 15-minute signed URL on this server, with the `headers` given; the server streams them on to generate's storage. Then pass `fileUrl` to the model. Backs `vg generate upload`.",
+          "Opens an upload slot for a model input or a built game archive for hosted checks. PUT the bytes to `uploadUrl`, a 15-minute signed URL on this server, with the `headers` given; the server streams them on to generate's storage. Then pass `fileUrl` to the model or hosted check. Backs `vg generate upload`.",
         errors: [412, 502],
-        summary: "Upload a model input",
+        summary: "Upload a model input or test archive",
       }),
     )
     .input(uploadInput)

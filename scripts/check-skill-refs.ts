@@ -95,9 +95,45 @@ export const checkSkillRefs = (root: string = DEFAULT_ROOT) => {
 
   const issues: SkillRefIssue[] = [];
 
+  const index = path.join(skillsRoot, "README.md");
+  const indexed = new Set<string>();
+
   for (const file of mdFiles) {
     const text = readFileSync(file, "utf-8");
+
+    if (file === index) {
+      for (const row of text.split("\n").filter((line) => line.startsWith("|"))) {
+        for (const [ref, name] of row.matchAll(/`(?<name>[a-z0-9-]+)`/gu)) {
+          if (name !== undefined) {
+            if (!skills.has(name) || indexed.has(name)) {
+              issues.push({ file, ref, why: "unknown or duplicate skill in index" });
+            }
+
+            indexed.add(name);
+          }
+        }
+      }
+    }
+
+    for (const [ref, name, target] of text.matchAll(
+      /`(?<name>[a-z0-9-]+)`\s*→\s*`(?<target>references\/[\w.-]+\.md)`/gu,
+    )) {
+      if (
+        name !== undefined &&
+        target !== undefined &&
+        !fileExists(path.join(skillsRoot, name, target))
+      ) {
+        issues.push({ file, ref, why: "cross-skill reference missing" });
+      }
+    }
+
     issues.push(...linkIssues(root, file, text), ...skillPathIssues(root, skills, file, text));
+  }
+
+  for (const ref of skills) {
+    if (!indexed.has(ref)) {
+      issues.push({ file: index, ref, why: "skill missing from index" });
+    }
   }
 
   return { fileCount: mdFiles.length, issues };

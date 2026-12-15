@@ -6,8 +6,8 @@ description: "Art-direct a 3D browser game's image: turn a reference into pass/f
 # The look
 
 This is art direction for a three.js (or any 3D) game: what the frame should
-look like and how to tell whether it does. A 2D or pixel-art game uses
-`pixel-look` instead. The `threejs` skill owns the API
+look like and how to tell whether it does. Use `vector-art` for illustrated 2D and
+`pixel-look` for pixel art. The `threejs` skill owns the API
 (materials, post, shadows, z-fighting fixes); this skill owns the decisions.
 Lighting specifics: [references/lighting.md](references/lighting.md). Each
 technique a reference or brief names (GI, CSM, GTAO, SSR, TAA, clear coat,
@@ -33,9 +33,9 @@ on one small test scene against the references before building content.
   crushed blacks and blown whites, dominant hues, saturation, FOV estimate.
   Write those numbers beside each statement. An adjective in a note ("a bit
   warmer") is a direction, never a slider to turn up three times.
-- **One look page per game, `art/LOOK.md`, with one table of values per
+- **One look page per game, `.vgfactory/visual.md` in factory runs or `art/LOOK.md` by default, with one table of values per
   level** (exposure, fog colour and density, grade, key light). The bar that
-  judges it is `art/BAR.md` (`game-review` → `references/visual-bar.md`).
+  judges it lives in the brief or `art/BAR.md` (`game-review` → `references/visual-bar.md`).
   Every later change edits the look page, not a scattered constant.
 
 ## 2. Fix global causes before tuning any one map

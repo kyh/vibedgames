@@ -161,8 +161,8 @@ biggest time sink** (full contract: `references/spec-contract.md`):
   Group). Only the scaffold's placeholder `root` **component** renders as a
   unit cube — delete or repurpose it; don't invent a giant carrier box.
 - `performanceBudget.targetTriangles` picks the tessellation tier for every
-  segmented primitive (≤ 6k low, ≤ 60k standard, else hero — and hero is
-  the old default, so an absent budget changes nothing).
+  segmented primitive (≤ 6k low, ≤ 60k standard, else hero). Without a
+  budget the tier defaults to hero.
 
 **The rig is where the token spend pays off — but know what is real:**
 

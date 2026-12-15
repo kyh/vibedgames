@@ -12,7 +12,7 @@ vg generate image --prompt "$FX_BOARD_PROMPT" --quality high --async --json
 vg generate status <endpoint_id> <request_id> --result --download ./game-assets/<slug>/runs/<timestamp>-<effect>/board.png --json
 ```
 
-- Cost and time per board: `vg generate pricing <endpoint_id>` (the id the first call returns). Boards run through `--provider codex` honour the matte less reliably; eyeball every board before slicing.
+- Cost and time per board: `vg generate pricing <endpoint_id>` (the id the first call returns). Boards made separately with `vg generate run codex --prompt "…"` honour the matte less reliably; eyeball every board before slicing.
 
 ## Slicing a board into a strip
 

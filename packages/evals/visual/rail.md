@@ -1,0 +1,3 @@
+Build a tactile Three.js game about a mountain railway crossing a river gorge. Tap anywhere to assemble the next of three missing bridge spans. Each piece must travel visibly into place. When the last locks in, send a little steam train across to a hillside station. Leave the train at its destination. Tap again to restart.
+
+Create a finished, visually distinctive game for both 390×844 and 1440×900. Start in play. Each tap must resolve within 1.4 seconds. Use only local engine files and original code-drawn art. Deliver index.html and any local scripts. No network, publishing or external assets. Use the supplied Vibedgames skills starting with game-playbook. Independent review and reference checks are handled separately.
