@@ -1,3 +1,4 @@
+import { anchorImpact } from "./fx-map.ts";
 import { unitSprite, heroSheetTex } from "./sprites.ts";
 import type { AttackCue } from "./attack-pose.ts";
 import type Phaser from "phaser";
@@ -287,6 +288,8 @@ export class WorldView {
     this.bodies.clear();
   }
   resetStructures() {
+    this.effects.clear();
+
     for (const b of this.buildings.values()) {
       this.scene.remove(b.root);
       disposeTree(b.root);
@@ -325,8 +328,8 @@ export class WorldView {
 
     sfx.ability(fx.effect, gain, id === this.playerHeroId);
   }
-  private play(fx: FxEvent, w: World) {
-    this.effects.event(fx, w);
+  private play(fx: FxEvent, world: World) {
+    this.effects.event(anchorImpact(fx, world), this.clock * 1000);
     this.plates.event(fx, this.playerHeroId, this.playerTeam);
 
     if (!("x" in fx)) {

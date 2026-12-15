@@ -128,10 +128,6 @@ export class BootScene extends Scene {
 
     this.load.spritesheet("sheep", "assets/deco/sheep.webp", { frameHeight: 128, frameWidth: 128 });
 
-    this.load.spritesheet("fx-explosion", "assets/fx/explosion.webp", {
-      frameHeight: UNIT,
-      frameWidth: UNIT,
-    });
     this.load.spritesheet("fx-fire", "assets/fx/fire.webp", { frameHeight: 128, frameWidth: 128 });
     this.load.spritesheet("fx-arrow", "assets/fx/arrow.webp", { frameHeight: 64, frameWidth: 64 });
     this.load.spritesheet("fx-dust1", "assets/fx/dust1.webp", { frameHeight: 64, frameWidth: 64 });
@@ -143,8 +139,10 @@ export class BootScene extends Scene {
         frameWidth: 64,
       });
     }
-
-    this.load.spritesheet("fx-explode1", "assets/fx/explode1.webp", {
+  }
+  preload() {
+    this.unitAssets();
+    this.load.spritesheet("fx-splash", "assets/fx/splash.webp", {
       frameHeight: UNIT,
       frameWidth: UNIT,
     });
@@ -152,13 +150,14 @@ export class BootScene extends Scene {
       frameHeight: UNIT,
       frameWidth: UNIT,
     });
-    this.load.spritesheet("fx-splash", "assets/fx/splash.webp", {
+    this.load.spritesheet("fx-explode1", "assets/fx/explode1.webp", {
       frameHeight: UNIT,
       frameWidth: UNIT,
     });
-  }
-  preload() {
-    this.unitAssets();
+    this.load.spritesheet("fx-explosion", "assets/fx/explosion.webp", {
+      frameHeight: UNIT,
+      frameWidth: UNIT,
+    });
     const params = new URLSearchParams(window.location.search);
 
     if (params.has("viewer") || params.has("gallery")) {

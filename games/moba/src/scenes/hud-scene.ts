@@ -141,6 +141,7 @@ export class HudScene extends Scene {
   private guide: AbilityGuide | null = null;
   banner!: AnnouncementBanner;
   result: ResultCard | null = null;
+  private resultDelay = 500;
   private objectiveText: Phaser.GameObjects.Text | null = null;
   private respawnTipText: Phaser.GameObjects.Text | null = null;
   private guidanceNextAt = 0;
@@ -237,6 +238,7 @@ export class HudScene extends Scene {
     this.shopRows = [];
     this.feedLines = [];
     this.result = null;
+    this.resultDelay = 500;
     this.uiButtons = [];
     this.shopOpen = false;
     this.boardOpen = false;
@@ -1662,6 +1664,12 @@ export class HudScene extends Scene {
     const result = this.gs.matchResult;
 
     if (result) {
+      this.resultDelay -= delta;
+
+      if (this.resultDelay > 0 && !reducedMotion()) {
+        return;
+      }
+
       if (!this.result || this.result.canReplay !== this.gs.canReplay) {
         this.buildResult(result);
       }

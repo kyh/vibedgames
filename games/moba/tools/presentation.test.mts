@@ -1,3 +1,4 @@
+import { anchorImpact } from "../src/render/fx-map.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Texture } from "three";
@@ -329,7 +330,15 @@ for (const team of ["radiant", "dire"] satisfies Team[]) {
       assert.match(structureAnnouncement(world, base, team).text, /GUARDIAN EXPOSED/u);
       assert.equal(unit(world, `${prefix}-base-2`).alive, true, "one base tower is sufficient");
 
-      const ancient = destroy(world, player, `${prefix}-ancient`);
+      const guardian = unit(world, `${prefix}-ancient`);
+      guardian.x += 168;
+      const ancient = destroy(world, player, guardian.id);
+      const death = world.fx.find((f) => f.t === "death" && f.unitId === guardian.id);
+      assert.ok(death?.t === "death");
+      const impact = anchorImpact(death, world);
+      assert.ok(impact.t === "death");
+      assert.deepEqual({ x: impact.x, y: impact.y }, BASES[guardian.team].ancient);
+      assert.equal(guardian.x, death.x);
       assert.equal(world.winner, team);
       assert.equal(objectiveGuidance(world, player), null, "terminal match has no stale route");
       assert.equal(structureAnnouncement(world, ancient, team).priority, "ending");
@@ -748,4 +757,21 @@ test("sprite facing mirrors a single cell without changing animation rows", () =
     assert.equal(map.repeat.y, 0.25);
     assert.equal(map.offset.y, 0.25);
   }
+});
+
+test("Cinder Trail sends the target animation to peers at the actual burn zone", () => {
+  const { world, unit: caster } = fixture("emberhex");
+  const point = { x: caster.x + 120, y: caster.y };
+  assert.equal(castAbility(world, caster, { key: "W", point }), true);
+  const zone = world.groundEffects.find((g) => g.effect === "emberhex:W");
+  assert.ok(zone);
+
+  const hits = parseFxBatch(world.fx).filter(
+    (fx) => fx.t === "ability" && fx.effect === "emberhex:W",
+  );
+
+  assert.equal(hits.length, 1);
+  const [event] = hits;
+  assert.ok(event?.t === "ability");
+  assert.deepEqual([event.x2, event.y2, event.radius], [zone.x, zone.y, zone.radius]);
 });

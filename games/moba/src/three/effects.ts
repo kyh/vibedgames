@@ -1,3 +1,5 @@
+import { createImpacts } from "./impacts.ts";
+import type { SpellCastFx, SpellSheet } from "../render/fx-map.ts";
 import {
   AdditiveBlending,
   NormalBlending,
@@ -23,6 +25,14 @@ import type { Vec2 } from "../sim/math.ts";
 import type { FxEvent, Status, World } from "../sim/types.ts";
 import { createBatch, createMasks } from "./effect-batch.ts";
 import { groundHeight } from "./landscape.ts";
+
+const strips: SpellSheet[] = [
+  { key: "fx-explosion", frame: 192, frames: 9, fps: 15 },
+  { key: "fx-explode1", frame: 192, frames: 8, fps: 16 },
+  { key: "fx-explode2", frame: 192, frames: 10, fps: 17 },
+  { key: "fx-splash", frame: 192, frames: 9, fps: 16 },
+  ...SPELL_SHEETS,
+];
 
 const TAU = Math.PI * 2;
 
@@ -83,6 +93,7 @@ export const createEffects = (
   const solids = createBatch(scene, atlas, false, 2048);
   const shine = lights.draw;
   const paint = solids.draw;
+  const impacts = createImpacts(paint, shine);
   const loader = new TextureLoader();
   const sheets = new Map<string, Texture>();
   const clips: { sprite: Sprite; start: number; frames: number; fps: number }[] = [];
@@ -97,11 +108,10 @@ export const createEffects = (
   const near = (x: number, y: number) =>
     Math.abs(x - centerX) < 1800 && Math.abs(y - centerY) < 1900;
 
-  const spell = (effect: string, x: number, y: number, start: number, angle = 0) => {
-    const spec = abilityCastFx(effect);
-    const sheet = SPELL_SHEETS.find((s) => s.key === spec?.sheet);
+  const playStrip = (spec: SpellCastFx, x: number, y: number, start: number, angle = 0) => {
+    const sheet = strips.find((item) => item.key === spec.sheet);
 
-    if (!spec || !sheet || clips.length >= 20 || !near(x, y)) {
+    if (!sheet || clips.length >= 24 || !near(x, y)) {
       return;
     }
 
@@ -109,7 +119,8 @@ export const createEffects = (
 
     if (!source) {
       const img = imageFor?.(spec.sheet);
-      source = img ? new Texture(img) : loader.load(`./assets/spell/${spec.sheet}.webp`);
+      const path = spec.sheet.replace(/^fx-/u, "fx/").replace(/^sp-/u, "spell/sp-");
+      source = img ? new Texture(img) : loader.load(`./assets/${path}.webp`);
       source.colorSpace = SRGBColorSpace;
       sheets.set(spec.sheet, source);
     }
@@ -137,12 +148,62 @@ export const createEffects = (
     clips.push({ sprite, start, frames: sheet.frames, fps: sheet.fps });
   };
 
-  const event = (fx: FxEvent, world: World) => {
+  const spell = (effect: string, x: number, y: number, start: number, angle = 0) => {
+    const spec = abilityCastFx(effect);
+
+    if (spec) {
+      playStrip(spec, x, y, start, angle);
+    }
+  };
+
+  const detonate = (fx: Cue, start: number) => {
+    if (fx.t === "death" && fx.kind === "structure") {
+      playStrip(
+        { at: "target", sheet: "fx-explosion", scale: 2.25, offsetY: -25 },
+        fx.x,
+        fx.y,
+        start,
+      );
+
+      if (!quiet) {
+        for (const side of [-1, 1]) {
+          playStrip(
+            { at: "target", sheet: "fx-explode2", scale: 1.55, offsetY: -14 },
+            fx.x + side * 73,
+            fx.y + 42,
+            start + (side === 1 ? 170 : 90),
+          );
+        }
+      }
+    }
+
+    if (fx.t === "explosion") {
+      if (fx.color === 0xff_5a_1a) {
+        spell("emberhex:R", fx.x, fx.y, start);
+      }
+
+      const sheet = fx.color === 0xff_7a_2a ? "fx-explode2" : "fx-explosion";
+      playStrip(
+        { at: "target", sheet, scale: Math.min(2.3, Math.max(0.92, fx.radius / 70)) },
+        fx.x,
+        fx.y,
+        start,
+      );
+    }
+
+    if (fx.t === "ability" && fx.effect === "boomtinker:R") {
+      playStrip({ at: "target", sheet: "fx-explode1", scale: 2.6 }, fx.x2, fx.y2, start);
+    }
+
+    if (fx.t === "ability" && fx.effect === "brewkeeper:Q") {
+      playStrip({ at: "target", sheet: "fx-splash", scale: 1.2 }, fx.x2, fx.y2, start);
+    }
+  };
+
+  const event = (fx: FxEvent, start: number) => {
     if (fx.t === "kill" || fx.t === "notify" || fx.t === "gold" || fx.t === "structureDown") {
       return;
     }
-
-    const start = world.now;
 
     if (fx.t === "ability" && fx.effect === "emberhex:R") {
       return;
@@ -164,9 +225,7 @@ export const createEffects = (
       }
     }
 
-    if (fx.t === "explosion" && fx.color === 0xff_5a_1a) {
-      spell("emberhex:R", fx.x, fx.y, start);
-    }
+    detonate(fx, start);
 
     const duration = durationFor(fx);
 
@@ -240,6 +299,20 @@ export const createEffects = (
     const expand = 1 - fade ** 3;
     const col = effectColor(fx.effect);
 
+    if (fx.effect === "duskblade:R" && !quiet) {
+      impacts.slash(x, h, y, p);
+
+      return;
+    }
+
+    if (fx.effect === "boomtinker:R") {
+      impacts.blast(x, h, y, fx.radius, p, false, quiet);
+    }
+
+    if (fx.effect === "stormcaller:W" && !quiet) {
+      impacts.bolt(x, h, y, fade, 2);
+    }
+
     if (fx.effect === "duskblade:W") {
       const a = Math.atan2(y - fx.y, x - fx.x);
 
@@ -289,12 +362,12 @@ export const createEffects = (
       const a = i * 2.4;
       const size = 28 * Math.sin(p * Math.PI);
       shine(
-        "glint",
+        level ? "glint" : "cross",
         x + Math.cos(a) * 42,
         h + 10 + p * (level ? 175 : 90) * (1 + 0.3 * Math.cos(i)),
         y + Math.sin(a) * 42,
         size,
-        size * 1.4,
+        level ? size * 1.4 : size,
         col,
       );
     }
@@ -325,6 +398,23 @@ export const createEffects = (
     shine("glow", x, h + 36, y + 20, range * 1.6, range * 1.6, col, 0.75 * fade);
     shine("glint", x, h + 36, y + 24, range * 2 * fade, range * 1.2 * fade, WHITE, fade, dir + 0.5);
     burst(x, y, h + 37, p, col, range, 8, dir);
+  };
+
+  const explosionCue = (fx: Extract<Cue, { t: "death" | "explosion" }>, p: number, h: number) => {
+    const { x, y } = fx;
+    const fade = 1 - p;
+    const expand = 1 - fade ** 3;
+    const r = fx.t === "explosion" ? fx.radius : deathRadius[fx.kind];
+    const col = fx.t === "explosion" ? fx.color : deathColor[fx.kind];
+
+    if (fx.t === "explosion" || fx.kind === "structure") {
+      impacts.blast(x, h, y, r, p, fx.t === "death", quiet);
+    }
+
+    const d = r * 2.12 * expand;
+    shine("ripple", x, h, y, d, d, col, fade, 0, true);
+    shine("glow", x, h + 37, y, d, d, col, fade * fade);
+    burst(x, y, h + 45, p, col, r * 1.3, 24);
   };
 
   const transient = (fx: Cue, p: number) => {
@@ -398,12 +488,7 @@ export const createEffects = (
 
       case "death":
       case "explosion": {
-        const r = fx.t === "explosion" ? fx.radius : deathRadius[fx.kind];
-        const col = fx.t === "explosion" ? fx.color : deathColor[fx.kind];
-        const d = r * 2.12 * expand;
-        shine("ripple", x, h, y, d, d, col, fade, 0, true);
-        shine("glow", x, h + 37, y, d, d, col, fade * fade);
-        burst(x, y, h + 45, p, col, r * 1.3, 24);
+        explosionCue(fx, p, h);
         break;
       }
 
@@ -456,7 +541,10 @@ export const createEffects = (
             continue;
           }
 
-          shine("spark", sx, h + 106, sy, 225, 7, WHITE, 1 - phase * 5, -1.45);
+          if (!quiet) {
+            impacts.bolt(sx, h, sy, 1 - phase * 5, a);
+          }
+
           shine("glow", sx, h + 12, sy, 100, 65, col, 1 - phase * 5);
         } else if (kind === "fire") {
           shine("glow", sx, h + 24, sy, 72, 90, col, 0.7 * alpha);
@@ -472,11 +560,13 @@ export const createEffects = (
             -1.5 + 0.22 * Math.cos(a + time * 6),
           );
         } else {
-          shine("glint", sx, h + phase * 70, sy, 18, 31, col, alpha);
+          shine(kind === "heal" ? "cross" : "glint", sx, h + phase * 70, sy, 21, 21, col, alpha);
         }
       }
     }
+  };
 
+  const mines = (world: World) => {
     for (const mine of world.mines.values()) {
       const { x, y } = mine;
 
@@ -712,6 +802,7 @@ export const createEffects = (
     }
 
     ground(world, poseOf);
+    mines(world);
     projectiles(world, poseOf);
     statuses(world, poseOf);
 
@@ -722,7 +813,7 @@ export const createEffects = (
         continue;
       }
 
-      const p = (world.now - cue.start) / cue.duration;
+      const p = (timeSeconds * 1000 - cue.start) / cue.duration;
 
       if (p >= 1 || p < 0) {
         events.splice(i, 1);
@@ -738,10 +829,12 @@ export const createEffects = (
         continue;
       }
 
-      const frame = Math.floor(((world.now - clip.start) * clip.fps) / 1000);
+      const frame = Math.floor(((timeSeconds * 1000 - clip.start) * clip.fps) / 1000);
       const { map } = clip.sprite.material;
 
-      if (!map || frame >= clip.frames || frame < 0) {
+      clip.sprite.visible = frame >= 0;
+
+      if (!map || frame >= clip.frames) {
         removeClip(clip.sprite);
         clips.splice(i, 1);
       } else {
@@ -754,10 +847,17 @@ export const createEffects = (
     solids.flush();
   };
 
-  const dispose = () => {
+  const clear = () => {
     for (const clip of clips) {
       removeClip(clip.sprite);
     }
+
+    clips.length = 0;
+    events.length = 0;
+  };
+
+  const dispose = () => {
+    clear();
 
     for (const source of sheets.values()) {
       source.dispose();
@@ -768,5 +868,5 @@ export const createEffects = (
     atlas.dispose();
   };
 
-  return { event, update, dispose };
+  return { event, update, clear, dispose };
 };

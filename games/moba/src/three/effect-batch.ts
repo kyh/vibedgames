@@ -25,6 +25,9 @@ const cells = {
   shell: 6,
   arrow: 7,
   bomb: 8,
+  smoke: 9,
+  shard: 10,
+  cross: 11,
 };
 
 type Stamp = keyof typeof cells;
@@ -32,7 +35,7 @@ type Stamp = keyof typeof cells;
 export const createMasks = () => {
   const canvas = document.createElement("canvas");
   canvas.width = SIZE * 3;
-  canvas.height = SIZE * 3;
+  canvas.height = SIZE * 4;
   const ctx = canvas.getContext("2d");
 
   if (!ctx) {
@@ -143,6 +146,36 @@ export const createMasks = () => {
     diamond(-46, -42, 12, 18);
   });
 
+  stamp("smoke", () => {
+    for (let i = 0; i < 6; i += 1) {
+      c.beginPath();
+      c.arc(52, 0, 58 + 7 * Math.sin(i * 4), 0, TAU);
+      c.fill();
+      c.rotate(TAU / 6);
+    }
+  });
+  stamp("shard", () => {
+    c.beginPath();
+    c.moveTo(-104, -26);
+    c.lineTo(-38, -102);
+    c.lineTo(101, -59);
+    c.lineTo(66, 95);
+    c.lineTo(-64, 62);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#705760";
+    c.beginPath();
+    c.moveTo(-104, -26);
+    c.lineTo(50, -3);
+    c.lineTo(66, 95);
+    c.lineTo(-64, 62);
+    c.fill();
+  });
+  stamp("cross", () => {
+    c.fillRect(-36, -111, 72, 222);
+    c.fillRect(-111, -36, 222, 72);
+  });
+
   return new CanvasTexture(canvas);
 };
 
@@ -231,7 +264,7 @@ export const createBatch = (
         z + (flat ? 1 : sin) * dy,
       );
       colors.setXYZW(k, ink.r, ink.g, ink.b, alpha);
-      uvs.setXY(k, ((cell % 3) + u) / 3, 1 - (Math.floor(cell / 3) + v) / 3);
+      uvs.setXY(k, ((cell % 3) + u) / 3, 1 - (Math.floor(cell / 3) + v) / 4);
     }
 
     count += 1;
@@ -258,7 +291,7 @@ export const createBatch = (
         const k = count * 4 + i;
         positions.setXYZ(k, x + radius * Math.cos(a), y, z + radius * Math.sin(a));
         colors.setXYZW(k, ink.r, ink.g, ink.b, alpha);
-        uvs.setXY(k, 5 / 6, 5 / 6);
+        uvs.setXY(k, 5 / 6, 7 / 8);
       }
 
       count += 1;

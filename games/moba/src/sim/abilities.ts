@@ -506,6 +506,16 @@ const castEmberhex: Caster = ({ w, c, def, rank, p, amp }) => {
     }
 
     case "emberhex:W": {
+      w.fx.push({
+        t: "ability",
+        effect: def.effect,
+        team: c.team,
+        x: c.x,
+        y: c.y,
+        x2: p.x,
+        y2: p.y,
+        radius: v(def, "radius", rank),
+      });
       createGround(w, c, def.effect, p, {
         dtype: "magic",
         enemyDps: v(def, "dps", rank),
