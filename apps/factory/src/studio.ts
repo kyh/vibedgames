@@ -5,7 +5,24 @@ import { path } from "./node-path.ts";
 import type { RoleName } from "./agents.ts";
 import { asJsonArray, asJsonObject, asString, parseJson } from "./json.ts";
 import type { JsonValue } from "./json.ts";
-import type { Blackboard } from "./state.ts";
+import type { Blackboard, Phase } from "./state.ts";
+
+export interface StudioSession {
+  phase: Phase;
+  role: RoleName;
+  sessionId: string;
+  startedAt: number;
+}
+
+export const assignmentForTurn = (
+  phase: Phase,
+  role: RoleName,
+  startedAt: number,
+  previous?: StudioSession,
+) =>
+  previous?.phase === phase && previous.role === role
+    ? previous
+    : { phase, role, startedAt, sessionId: undefined };
 
 const label = (value: JsonValue | undefined) => {
   const text = asString(value)?.trim();

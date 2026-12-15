@@ -29,6 +29,9 @@ const init = (...args: string[]) => {
 
   assert.match(run.stdout + run.stderr, /to update the vg CLI/u);
 
+  assert.match(run.stdout + run.stderr, /npx vibedgames/u);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+
   return { cwd, home };
 };
 

@@ -29,7 +29,8 @@ import {
 } from "./state.ts";
 import type { AgentState, Blackboard, Phase } from "./state.ts";
 import { repeatWhile } from "./repeat-while.ts";
-import { verifyHandoff } from "./studio.ts";
+import type { StudioSession } from "./studio.ts";
+import { assignmentForTurn, verifyHandoff } from "./studio.ts";
 import { appendSpan } from "./trace.ts";
 
 /** Handles the caller (TUI keys, signal handlers) uses to steer a running loop. */
@@ -307,7 +308,7 @@ interface TurnOutcome {
   phase: Phase;
   role: Role;
   res: RunResult;
-  resuming: string | undefined;
+  retry: StudioSession | undefined;
   failure: string | null;
 }
 
@@ -369,7 +370,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   let paused = false;
   let checkpointSkip = false;
   let stopAtReleaseFlag = false;
-  let resumeSessionId: string | undefined;
+  let retry: StudioSession | undefined;
   let approvalNudgedHead: string | null | undefined;
   const abort = new AbortController();
 
@@ -618,7 +619,15 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     const turnStartedAt = Date.now();
     const useCodex = opts.runner === "codex" || opts.codexRoles.includes(role.name);
     const exec = useCodex ? runCodex : runClaude;
-    const resuming = useCodex ? undefined : resumeSessionId;
+
+    const assignment = assignmentForTurn(
+      phase,
+      role.name,
+      turnStartedAt,
+      useCodex ? undefined : retry,
+    );
+
+    const resuming = assignment.sessionId;
 
     const prompt =
       resuming !== undefined && resuming !== ""
@@ -653,7 +662,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
     const failure = res.ok
-      ? await qualityGate(bb, role.name, phase, turnStartedAt, reporter)
+      ? await qualityGate(bb, role.name, phase, assignment.startedAt, reporter)
       : (res.error ?? "") || "Runner exited without confirming completion";
 
     appendSpan(bb, {
@@ -675,13 +684,16 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       failure,
       phase,
       res,
-      resuming,
+      retry:
+        !useCodex && resuming === undefined && res.sessionId !== undefined && res.sessionId !== ""
+          ? { ...assignment, sessionId: res.sessionId }
+          : undefined,
       role,
     };
   };
 
   const handleFailure = async (outcome: TurnOutcome, failure: string) => {
-    const { phase, res, resuming, role } = outcome;
+    const { phase, res, role } = outcome;
     const stallMs = rateLimitDelayMs(failure);
 
     if (stallMs !== null && !stopping) {
@@ -715,7 +727,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       );
     }
 
-    resumeSessionId = resuming !== undefined && resuming !== "" ? undefined : res.sessionId;
+    ({ retry } = outcome);
     reporter.turnEnd({
       costUsd: res.costUsd,
       error: truncate(failure, 400),
@@ -738,7 +750,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       reporter.warn(
         `${MAX_RETRIES} consecutive failures on "${phase}" — skipping ahead to avoid a stuck loop.`,
       );
-      resumeSessionId = undefined;
+      retry = undefined;
       notifyOperator(
         `factory: phase skipped (${state.slug})`,
         `"${phase}" failed ${MAX_RETRIES}× and was skipped — worth a look: ${truncate(failure, 140)}`,
@@ -765,7 +777,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   const finishTurn = async (outcome: TurnOutcome) => {
     const { phase, res, role } = outcome;
     state.phaseFailures = 0;
-    resumeSessionId = undefined;
+    retry = undefined;
     appendJournal(
       bb,
       `${role.name} (${phase}) done${costNote(res.costUsd)}: ${truncate(res.result)}`,
