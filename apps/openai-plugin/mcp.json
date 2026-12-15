@@ -10,9 +10,27 @@
             "type": "mixed",
             "authorizationUrl": "https://www.vibedgames.com/api/auth/oauth2/authorize",
             "tokenUrl": "https://www.vibedgames.com/api/auth/oauth2/token",
+            "registrationUrl": "https://www.vibedgames.com/api/auth/oauth2/register",
             "client": {
               "mode": "cimd"
-            }
+            },
+            "authorizationServerBase": "https://www.vibedgames.com/api/auth",
+            "resource": "https://www.vibedgames.com/mcp",
+            "baseScopes": [],
+            "oidcEnabled": true,
+            "oidcConfigurationUrl": "https://www.vibedgames.com/api/auth/.well-known/openid-configuration",
+            "oidcUserinfoEndpoint": "https://www.vibedgames.com/api/auth/oauth2/userinfo",
+            "oidcScopesSupported": [
+              "openid",
+              "profile",
+              "email",
+              "offline_access",
+              "credits:read",
+              "games:read",
+              "games:write",
+              "generate",
+              "playtest"
+            ]
           }
         }
       }
