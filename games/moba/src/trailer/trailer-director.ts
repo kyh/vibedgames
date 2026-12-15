@@ -1194,7 +1194,6 @@ class TrailerStage extends Scene {
   private world!: World;
   private view!: WorldView;
   private acc = 0;
-  private labelTimer = 0;
   private pose: CamPose = { x: WORLD.width / 2, y: WORLD.height / 2, z: 0.5 };
   private camMove: CamMove | null = null;
   private camFollow: CamFollow = { kind: "none" };
@@ -1207,10 +1206,8 @@ class TrailerStage extends Scene {
   create() {
     this.view = new WorldView(this);
     this.view.buildTerrain();
-    this.view.buildStructures();
     const cam = this.cameras.main;
     cam.roundPixels = true;
-    cam.setBackgroundColor("#0a0e16");
 
     this.installWorld(7);
     this.cut(WORLD.width / 2, WORLD.height / 2, this.zMap());
@@ -1235,7 +1232,7 @@ class TrailerStage extends Scene {
     this.view.playerHeroId = "";
     this.view.playerTeam = "radiant";
     this.world = w;
-    this.view.resetStructures(w);
+    this.view.resetStructures();
     this.acc = 0;
     this.camMove = null;
     this.camFollow = { kind: "none" };
@@ -1350,15 +1347,8 @@ class TrailerStage extends Scene {
       }
     }
 
-    this.view.sync(this.world, dt);
-    this.labelTimer += dt;
-
-    if (this.labelTimer > 0.25) {
-      this.labelTimer = 0;
-      this.view.refreshLabels(this.world);
-    }
-
     this.applyCamera(this.hold ? 0 : dt);
+    this.view.sync(this.world, dt);
   }
 }
 

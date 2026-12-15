@@ -1,5 +1,8 @@
 import { Scene } from "phaser";
 
+import { TEAMS } from "../data/config.ts";
+import { HEROES } from "../data/heroes.ts";
+import { heroPortrait } from "../render/hud-presentation.ts";
 import { SPELL_SHEETS } from "../render/fx-map.ts";
 
 const ICON = { frameHeight: 64, frameWidth: 64 };
@@ -14,7 +17,7 @@ export class BootScene extends Scene {
     super("Boot");
   }
 
-  preload() {
+  private galleryAssets() {
     const f = { frameHeight: UNIT, frameWidth: UNIT };
 
     for (const u of UNIT_KEYS) {
@@ -26,14 +29,6 @@ export class BootScene extends Scene {
         );
       }
     }
-
-    for (const sheet of ["warrior", "pawn", "archer"]) {
-      for (const color of ["blue", "red"]) {
-        this.load.image(`portrait-${sheet}-${color}`, `assets/ui/portraits/${sheet}-${color}.png`);
-      }
-    }
-
-    this.load.image("portrait-torch", "assets/ui/portraits/torch.png");
 
     for (const c of COLORS) {
       this.load.image(`b-castle-${c}`, `assets/buildings/castle_${c}.webp`);
@@ -158,6 +153,19 @@ export class BootScene extends Scene {
       frameHeight: UNIT,
       frameWidth: UNIT,
     });
+  }
+  preload() {
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.has("viewer") || params.has("gallery")) {
+      this.galleryAssets();
+    }
+
+    for (const { id } of HEROES) {
+      for (const team of TEAMS) {
+        this.load.image(heroPortrait(id, team), `assets/ui/portraits/${id}-${team}.webp`);
+      }
+    }
 
     this.load.image("ui-panel", "assets/ui/panel.webp");
     this.load.image("ui-carved9", "assets/ui/carved9.webp");
@@ -200,9 +208,12 @@ export class BootScene extends Scene {
   }
 
   private async route() {
-    const { registerAnims } = await import("../render/anims.ts");
-    registerAnims(this);
     const params = new URLSearchParams(window.location.search);
+
+    if (params.has("viewer") || params.has("gallery")) {
+      const { registerAnims } = await import("../render/anims.ts");
+      registerAnims(this);
+    }
 
     if (params.has("trailer")) {
       const { launchTrailer } = await import("../trailer/trailer-director.ts");

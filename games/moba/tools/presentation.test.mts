@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Box3, Vector3 } from "three";
+import { createActor } from "../src/three/actors.ts";
+import { project, unproject } from "../src/three/projection.ts";
 
 import { enemyOf } from "../src/data/config.ts";
 import type { Team } from "../src/data/config.ts";
@@ -715,4 +718,46 @@ test("presentation settings parse strictly, survive denied storage, and unsubscr
   unwatch();
   setPresentationSettings({ effects: "full", motion: "reduced", view: "standard" });
   assert.equal(changes, 1, "a destroyed scene must not receive setting changes");
+});
+
+test("orthographic picking inverts a projected raised target across sizes and zooms", () => {
+  for (const [width, height, zoom] of [
+    [390, 844, 1.02],
+    [1440, 900, 1.25],
+    [800, 390, 0.55],
+  ] as const) {
+    const frame = { width, height, zoom, x: 1010, y: 1536 };
+
+    for (const elevation of [0, 2, 35, 48, 83]) {
+      const screen = project(frame, 1231, 1369, elevation);
+      const point = unproject(frame, screen.x, screen.y, elevation);
+      assert.ok(Math.abs(point.x - 1231) < 1e-6);
+      assert.ok(Math.abs(point.y - 1369) < 1e-6);
+    }
+  }
+});
+
+test("each champion builds a distinct finite articulated mesh on both teams", () => {
+  const signatures = new Set<string>();
+
+  for (const hero of HEROES) {
+    for (const team of ["radiant", "dire"] as const) {
+      const actor = createActor(hero.id, team);
+
+      for (const progress of [0, 0.4, 0.8]) {
+        actor.pose(progress, progress, progress, progress);
+        const box = new Box3().setFromObject(actor.root);
+        assert.ok(!box.isEmpty());
+        assert.ok(
+          Number.isFinite(box.min.x + box.min.y + box.min.z + box.max.x + box.max.y + box.max.z),
+        );
+
+        if (team === "radiant" && progress === 0) {
+          signatures.add(box.getSize(new Vector3()).toArray().join(","));
+        }
+      }
+    }
+  }
+
+  assert.equal(signatures.size, HEROES.length);
 });

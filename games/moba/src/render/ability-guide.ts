@@ -8,31 +8,31 @@ import { abilityExplanation } from "./hud-presentation.ts";
 const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 
 const CSS = `
-  .moba-ability-guide{position:fixed;inset:0;z-index:90;pointer-events:none;color:#352c22}
+  .moba-ability-guide{position:fixed;inset:0;z-index:90;pointer-events:none;color:#ffeabb}
   .moba-ability-guide[data-open=true]{pointer-events:auto}
   .moba-ability-guide [hidden]{display:none!important}
-  .moba-ability-guide button{min-height:44px;border:1px solid #786044;border-radius:2px;background:#ead7ae;color:#352c22;font:14px ${FONT};cursor:pointer}
+  .moba-ability-guide button{min-height:44px;border:1px solid #786044;border-radius:2px;background:#103747;color:#ffeabb;font:14px ${FONT};cursor:pointer}
   .moba-ability-guide button:focus-visible,.moba-ability-guide .guide-copy:focus-visible{outline:3px solid #164f62;outline-offset:2px}
   .moba-ability-guide button[aria-pressed=true]{background:#325c69;color:#fff2ce;border-color:#203b43}
-  .moba-ability-guide .guide-toggle{position:absolute;width:112px;pointer-events:auto;background:#d4bb8c url(assets/ui/carved3.webp) center/100% 100% no-repeat;border:0}
+  .moba-ability-guide .guide-toggle{position:absolute;width:112px;pointer-events:auto;background:linear-gradient(#174556,#071326);border:1px solid #dbae72;border-radius:6px}
   .moba-ability-guide .guide-toggle .guide-key{display:none}
-  .moba-ability-guide .guide-toggle[data-flat=true]{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:8px 0 0;background:none;color:#4a3320;font-size:12px;line-height:1}
-  .moba-ability-guide .guide-toggle[data-flat=true] .guide-key{display:block;font-size:11px;color:#5a3e22}
-  .moba-ability-guide .guide-toggle[data-flat=true]:hover,.moba-ability-guide .guide-toggle[data-flat=true][aria-expanded=true]{color:#9c2f2f}
-  .moba-ability-guide section{position:absolute;box-sizing:border-box;pointer-events:auto;display:flex;flex-direction:column;border:3px solid #786044;border-radius:3px;background:#e6d2a9;box-shadow:0 4px 0 #352c2260;overflow:hidden}
+  .moba-ability-guide .guide-toggle[data-flat=true]{display:flex;flex-direction:column;font-family:Arial,sans-serif;align-items:center;gap:4px;min-height:0;padding:8px 0 0;background:none;border:0;color:#ffe9b5;font-size:12px;line-height:1}
+  .moba-ability-guide .guide-toggle[data-flat=true] .guide-key{display:block;font-size:11px;color:#91cace}
+  .moba-ability-guide .guide-toggle[data-flat=true]:hover,.moba-ability-guide .guide-toggle[data-flat=true][aria-expanded=true]{color:#53f7ef}
+  .moba-ability-guide section{position:absolute;box-sizing:border-box;pointer-events:auto;display:flex;flex-direction:column;border:3px solid #786044;border-radius:3px;background:linear-gradient(#14334b,#081324);box-shadow:0 4px 0 #06172966;overflow:hidden}
   .moba-ability-guide header{display:flex;flex-shrink:0;align-items:center;gap:8px;padding:7px 10px 0}
   .moba-ability-guide .guide-heading{flex:1;min-width:0}
   .moba-ability-guide h2{margin:0;font:19px ${FONT}}
   .moba-ability-guide .guide-close{flex:none;width:44px;font-size:20px}
-  .moba-ability-guide .guide-xp{margin:3px 0;font:12px system-ui,sans-serif;color:#5d482d}
+  .moba-ability-guide .guide-xp{margin:3px 0;font:12px system-ui,sans-serif;color:#bce0e7}
   .moba-ability-guide nav{display:flex;flex-shrink:0;gap:6px;padding:6px 10px 8px}
   .moba-ability-guide nav button{flex:1}
   .moba-ability-guide .guide-copy{min-height:0;padding:0 12px 12px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;font:15px/1.4 system-ui,sans-serif}
   .moba-ability-guide h3{margin:0 0 5px;font:20px ${FONT}}
   .moba-ability-guide p{margin:6px 0}
-  .moba-ability-guide .guide-rank,.moba-ability-guide .guide-costs,.moba-ability-guide .guide-unlock{font-size:13px;color:#5d482d}
+  .moba-ability-guide .guide-rank,.moba-ability-guide .guide-costs,.moba-ability-guide .guide-unlock{font-size:13px;color:#bce0e7}
   .moba-ability-guide .guide-unlock{border-top:1px solid #bca177;padding-top:8px}
-  .moba-ability-guide .guide-more{height:16px;flex:none;margin:0;text-align:center;font:11px/16px system-ui,sans-serif;color:#70532e;pointer-events:none;visibility:hidden}
+  .moba-ability-guide .guide-more{height:16px;flex:none;margin:0;text-align:center;font:11px/16px system-ui,sans-serif;color:#e8c17f;pointer-events:none;visibility:hidden}
   @media(max-width:759px),(max-height:519px){
     .moba-ability-guide header{padding:4px 8px 2px}
     .moba-ability-guide h2{font-size:17px;line-height:1.05}

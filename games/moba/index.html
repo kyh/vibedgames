@@ -6,6 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
+    <link rel="icon" href="assets/ui/portraits/ironvow-radiant.webp" />
     <title>Ancients of Eldermoor</title>
     <meta
       name="description"
@@ -79,7 +80,9 @@
         align-items: center;
         justify-content: center;
         gap: 18px;
-        background: radial-gradient(circle at 50% 38%, #182338, #0a0e16 70%);
+        background:
+          linear-gradient(#04152870, #031323ee),
+          url("./assets/eldermoor.webp") center / cover;
         transition: opacity 0.5s ease;
         text-align: center;
       }
@@ -95,7 +98,8 @@
         font-size: clamp(28px, 6vw, 64px);
         font-weight: 900;
         letter-spacing: 1px;
-        font-family: "Lilita One", system-ui, sans-serif;
+        font-family: Georgia, serif;
+        font-variant: small-caps;
         background: linear-gradient(180deg, #ffe6a3, #d59b3a);
         -webkit-background-clip: text;
         background-clip: text;
@@ -103,7 +107,7 @@
         text-shadow: 0 2px 30px rgba(213, 155, 58, 0.25);
       }
       #veil .sub {
-        color: #8ea0c8;
+        color: #b7f6ee;
         font-size: 14px;
         letter-spacing: 3px;
         text-transform: uppercase;

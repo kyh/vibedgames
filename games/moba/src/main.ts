@@ -19,10 +19,10 @@ import { HudScene } from "./scenes/hud-scene.ts";
 import { MenuScene } from "./scenes/menu-scene.ts";
 
 const config: Types.Core.GameConfig = {
-  backgroundColor: "#0a0e16",
+  transparent: true,
   disableContextMenu: true,
   parent: "game",
-  pixelArt: true,
+  pixelArt: false,
   roundPixels: true,
   scale: {
     height: "100%",

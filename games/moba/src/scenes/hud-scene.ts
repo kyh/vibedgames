@@ -1,13 +1,22 @@
 import { safeAreaInset } from "@vibedgames/gamepad";
 import type Phaser from "phaser";
-import { Scale, Scene, Scenes } from "phaser";
+import { Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 
 import type { Team } from "../data/config.ts";
 import { HERO_BY_ID, SLOT_LABEL, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
 import { UPGRADES, UPGRADE_BY_ID, isUpgradeId } from "../data/siege.ts";
-import { BASES, BRIDGES, GRID, WORLD, isHighCell, isLandCell } from "../data/map.ts";
-import { FONT } from "../render/font.ts";
+import {
+  BASES,
+  BRIDGES,
+  LANE_IDS,
+  lanePath,
+  GRID,
+  WORLD,
+  isHighCell,
+  isLandCell,
+} from "../data/map.ts";
+import { createHudSkin } from "../render/hud-skin.ts";
 import { abilityIconFrame } from "../render/fx-map.ts";
 import { actionAvailability } from "../render/action-availability.ts";
 import type { UnavailableReason } from "../render/action-availability.ts";
@@ -23,6 +32,7 @@ import type { HeroState, Unit, World } from "../sim/types.ts";
 const touchDevice = () =>
   window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
+const FONT = "Trebuchet MS, Arial, sans-serif";
 const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 const MINIMAP_SIZE = 232;
 const MINIMAP_H = Math.round(MINIMAP_SIZE * (WORLD.height / WORLD.width));
@@ -30,16 +40,16 @@ const ARC_R = 28;
 const ARC_START_DEG = 2;
 const ARC_SPAN_DEG = 88;
 const DEG = Math.PI / 180;
-const INFO_W = 288;
+const INFO_W = 304;
 const INFO_H = 104;
 const INFO_PAD = 12;
 const ACTION_ROW_TOP = 64;
 const ACTION_ROW_H = 34;
-const ACTION_CELL_PAD = 14;
-const GUIDE_CELL_W = 84;
-const ACTION_INK = "#4a3320";
-const ACTION_HOT_INK = "#9c2f2f";
-const ACTION_KEY_INK = "#5a3e22";
+const ACTION_CELL_PAD = 10;
+const GUIDE_CELL_W = 76;
+const ACTION_INK = "#ffe9b5";
+const ACTION_HOT_INK = "#53f7ef";
+const ACTION_KEY_INK = "#91cace";
 
 const AVAILABILITY_LABEL = {
   cooldown: "WAIT",
@@ -100,10 +110,10 @@ const slotStroke = (s: Slot, w: number, color: number) => {
 
 const shopCostColor = (owned: boolean, afford: boolean) => {
   if (owned) {
-    return "#2e7d32";
+    return "#76efaa";
   }
 
-  return afford ? "#8a6510" : "#a05050";
+  return afford ? "#ffd071" : "#ff9187";
 };
 
 interface Slot {
@@ -125,6 +135,8 @@ export class HudScene extends Scene {
   private slots: Slot[] = [];
   private hpBar!: Phaser.GameObjects.Rectangle;
   private hpTrack: Phaser.GameObjects.Rectangle | null = null;
+  private heroName: Phaser.GameObjects.Text | null = null;
+  private heroRole: Phaser.GameObjects.Text | null = null;
   private hpText!: Phaser.GameObjects.Text;
   private guide: AbilityGuide | null = null;
   banner!: AnnouncementBanner;
@@ -186,6 +198,7 @@ export class HudScene extends Scene {
   private mapNextRedrawAt = 0;
 
   private feedLines: { text: Phaser.GameObjects.Text; until: number }[] = [];
+  private enemyScore: Phaser.GameObjects.Text | null = null;
   private teamScore!: Phaser.GameObjects.Text;
 
   private board!: Phaser.GameObjects.Container;
@@ -231,6 +244,7 @@ export class HudScene extends Scene {
     this.mapNextRedrawAt = 0;
     this.guidanceNextAt = 0;
     this.touchUi = touchDevice();
+    createHudSkin(this.textures);
     this.gs.touchLayout = this;
 
     this.scale.on(Scale.Events.RESIZE, this.layout, this);
@@ -381,38 +395,51 @@ export class HudScene extends Scene {
 
   private build() {
     this.infoPanel = this.add
-      .nineslice(8, 8, "ui-carved9", 0, 226, 112, 20, 20, 20, 20)
+      .nineslice(8, 8, "hud-plate", 0, 226, 112, 20, 20, 20, 20)
       .setOrigin(0, 0)
       .setDepth(-1);
     this.goldText = this.add.text(24, 20, "", {
-      color: "#8a6510",
+      color: "#ffd071",
       fontFamily: FONT,
       fontSize: "18px",
     });
     this.clockText = this.add.text(24, 46, "", {
-      color: "#5a4630",
+      color: "#cbdeef",
       fontFamily: FONT,
       fontSize: "14px",
     });
     this.kdaText = this.add.text(24, 68, "", {
-      color: "#5a4630",
+      color: "#cbdeef",
       fontFamily: FONT,
       fontSize: "14px",
     });
     this.apText = this.add.text(24, 90, "", {
-      color: "#9c2f2f",
+      color: "#53f7ef",
       fontFamily: FONT,
       fontSize: "14px",
     });
-    this.infoRule = this.add.rectangle(0, 0, 256, 1, 0x4a_33_20, 0.25).setOrigin(0, 0.5);
+    this.goldText.setFontStyle("bold");
+    this.clockText.setFontStyle("bold");
+    this.infoRule = this.add.rectangle(0, 0, 256, 1, 0xcf_b6_83, 0.25).setOrigin(0, 0.5);
 
     this.barPanel = this.add
-      .nineslice(0, 0, "ui-carved3", 0, this.barW + 120, 64, 24, 24, 18, 18)
+      .nineslice(0, 0, "hud-plate", 0, this.barW + 120, 64, 24, 24, 18, 18)
       .setDepth(-1);
-    this.portraitFrame = this.add.image(0, 0, "ui-panel").setDisplaySize(74, 74);
-    this.portrait = this.add.image(0, 0, "ui-panel").setDisplaySize(74, 74);
+    this.portraitFrame = this.add.image(0, 0, "hud-avatar").setDisplaySize(74, 74);
+    this.portrait = this.add.image(0, 0, "hud-slot").setDisplaySize(74, 74);
+    this.heroName = this.add
+      .text(0, 0, "", {
+        fontFamily: "Georgia, serif",
+        fontSize: "18px",
+        fontStyle: "bold",
+        color: "#ffe9b5",
+      })
+      .setOrigin(0, 0.5);
+    this.heroRole = this.add
+      .text(0, 0, "", { fontFamily: FONT, fontSize: "11px", color: "#a0d9da" })
+      .setOrigin(0, 0.5);
     this.hpTrack = this.add.rectangle(0, 0, this.barW, 16, 0x24_43_33).setOrigin(0, 0.5);
-    this.hpBar = this.add.rectangle(0, 0, this.barW, 16, 0x44_d0_7a).setOrigin(0, 0.5);
+    this.hpBar = this.add.rectangle(0, 0, this.barW, 16, 0x14_ac_80).setOrigin(0, 0.5);
     this.hpText = this.add
       .text(0, 0, "", {
         color: "#ffffff",
@@ -425,15 +452,15 @@ export class HudScene extends Scene {
 
     for (const key of KEYS) {
       const circle = this.add
-        .circle(0, 0, ARC_R, 0x1c_14_10, 0.8)
-        .setStrokeStyle(2, 0x8a_73_50)
+        .circle(0, 0, ARC_R, 0x0a_1c_2c, 0.8)
+        .setStrokeStyle(2, 0xb3_94_60)
         .setVisible(false);
 
-      const panel = this.add.image(0, 0, "ui-panel").setDisplaySize(62, 62);
+      const panel = this.add.image(0, 0, "hud-slot").setDisplaySize(62, 62);
 
       const box = this.add
-        .rectangle(0, 0, 58, 58, 0x1c_14_10, 0.12)
-        .setStrokeStyle(2, 0x8a_73_50)
+        .rectangle(0, 0, 58, 58, 0x0a_1c_2c, 0.12)
+        .setStrokeStyle(2, 0xb3_94_60)
         .setInteractive({ useHandCursor: true });
 
       const icon = this.add.image(0, 0, "spell-icons", 0).setDisplaySize(50, 50).setVisible(false);
@@ -441,6 +468,9 @@ export class HudScene extends Scene {
       const keyLabel = this.add
         .text(0, 0, SLOT_LABEL[key], {
           color: "#ffe8b0",
+          backgroundColor: "#08182d",
+          fontStyle: "bold",
+          padding: { x: 3, y: 1 },
           fontFamily: FONT,
           fontSize: "14px",
           stroke: "#1c1410",
@@ -462,7 +492,7 @@ export class HudScene extends Scene {
         })
         .setOrigin(0.5);
 
-      const pips = [0, 1, 2, 3].map(() => this.add.rectangle(0, 0, 10, 4, 0x8a_73_50));
+      const pips = [0, 1, 2, 3].map(() => this.add.rectangle(0, 0, 10, 4, 0xb3_94_60));
       box.on("pointerdown", () => {
         this.gs.castSlot(key, true);
       });
@@ -482,13 +512,13 @@ export class HudScene extends Scene {
     }
 
     this.dashCircle = this.add
-      .circle(0, 0, ARC_R, 0x1c_14_10, 0.8)
+      .circle(0, 0, ARC_R, 0x0a_1c_2c, 0.8)
       .setStrokeStyle(2, 0x6a_b0_ff)
       .setVisible(false);
 
     if (this.touchUi) {
       this.fireCircle = this.add
-        .circle(0, 0, 46, 0x1c_14_10, 0.72)
+        .circle(0, 0, 46, 0x0a_1c_2c, 0.72)
         .setStrokeStyle(3, 0xff_d3_6a)
         .setDepth(2);
       this.fireGlyph = this.add
@@ -516,9 +546,9 @@ export class HudScene extends Scene {
       }
     }
 
-    this.dashPanel = this.add.image(0, 0, "ui-panel").setDisplaySize(54, 62);
+    this.dashPanel = this.add.image(0, 0, "hud-slot").setDisplaySize(54, 62);
     this.dashBox = this.add
-      .rectangle(0, 0, 50, 58, 0x1c_14_10, 0.12)
+      .rectangle(0, 0, 50, 58, 0x0a_1c_2c, 0.12)
       .setStrokeStyle(2, 0x6a_b0_ff)
       .setInteractive({ useHandCursor: true });
     this.dashBox.on("pointerdown", () => {
@@ -527,7 +557,7 @@ export class HudScene extends Scene {
     this.dashLabel = this.add
       .text(0, 0, this.touchUi ? "⚡\ndash" : "SPACE\ndash", {
         align: "center",
-        color: "#3a5a78",
+        color: "#84f4fa",
         fontFamily: FONT,
         fontSize: "11px",
         lineSpacing: 2,
@@ -544,7 +574,7 @@ export class HudScene extends Scene {
         .setInteractive({ useHandCursor: true });
 
       const img = this.add
-        .image(0, 0, "ui-panel")
+        .image(0, 0, "hud-slot")
         .setDisplaySize(44, 44)
         .setDepth(40_010)
         .setVisible(false)
@@ -605,10 +635,12 @@ export class HudScene extends Scene {
       .setOrigin(0.5)
       .setVisible(false);
     this.objectiveText = this.add.text(0, 0, "", {
+      backgroundColor: "rgba(7,20,34,.82)",
+      padding: { x: 8, y: 4 },
       color: "#fff0bf",
       fontFamily: FONT,
       fontSize: "13px",
-      stroke: "#2d3529",
+      stroke: "#061c27",
       strokeThickness: 3,
     });
     this.respawnTipText = this.add
@@ -617,7 +649,7 @@ export class HudScene extends Scene {
         color: "#fff0bf",
         fontFamily: FONT,
         fontSize: "15px",
-        stroke: "#2d3529",
+        stroke: "#061c27",
         strokeThickness: 3,
       })
       .setOrigin(0.5, 0)
@@ -683,7 +715,7 @@ export class HudScene extends Scene {
     const st = pad.getStick();
 
     if (st.active) {
-      gfx.fillStyle(0x1c_14_10, 0.25).fillCircle(st.anchorX, st.anchorY, 64);
+      gfx.fillStyle(0x0a_1c_2c, 0.25).fillCircle(st.anchorX, st.anchorY, 64);
       gfx.lineStyle(3, 0xff_e8_b0, 0.45).strokeCircle(st.anchorX, st.anchorY, 64);
       const k = Math.min(1, 64 / Math.max(1, st.distance));
       gfx.fillStyle(0xff_e8_b0, 0.7).fillCircle(st.anchorX + st.dx * k, st.anchorY + st.dy * k, 26);
@@ -730,7 +762,7 @@ export class HudScene extends Scene {
     const H = this.scale.height;
     const portrait = H > W;
     const x = this.compact ? this.mapX : this.guideCell.x;
-    const y = this.compact ? this.mapY + this.mapH + 10 : this.guideCell.y;
+    const y = this.compact ? this.mapY + this.mapH + 16 : this.guideCell.y;
     const panelX = this.compact ? this.mapX : this.infoPanel.x;
     const panelY = this.compact ? y + 52 : this.infoPanel.y + this.infoPanel.height + 8;
     this.guide?.place({
@@ -772,11 +804,11 @@ export class HudScene extends Scene {
 
     const panelH = 92 + rows.length * 46;
     this.shopPanelH = panelH;
-    const bg = this.add.nineslice(0, 0, "ui-carved9", 0, panelW, panelH, 20, 20, 20, 20);
+    const bg = this.add.nineslice(0, 0, "hud-plate", 0, panelW, panelH, 20, 20, 20, 20);
 
     const title = this.add
       .text(0, -panelH / 2 + 26, "ARMORY", {
-        color: "#4a3320",
+        color: "#ffe9b5",
         fontFamily: FONT,
         fontSize: "24px",
       })
@@ -788,7 +820,7 @@ export class HudScene extends Scene {
 
     const sub = this.add
       .text(0, -panelH / 2 + 52, this.shopSubText, {
-        color: "#7a6240",
+        color: "#c1d9de",
         fontFamily: FONT,
         fontSize: "12px",
       })
@@ -798,7 +830,7 @@ export class HudScene extends Scene {
 
     const close = this.add
       .text(panelW / 2 - 26, -panelH / 2 + 26, "✕", {
-        color: "#8a3a2a",
+        color: "#f79089",
         fontFamily: FONT,
         fontSize: "22px",
         padding: { x: 10, y: 8 },
@@ -811,7 +843,7 @@ export class HudScene extends Scene {
     });
     this.shopGold = this.add
       .text(-panelW / 2 + 24, -panelH / 2 + 27, "", {
-        color: "#8a6510",
+        color: "#ffd071",
         fontFamily: FONT,
         fontSize: "17px",
       })
@@ -823,7 +855,7 @@ export class HudScene extends Scene {
       const y = -panelH / 2 + 84 + i * 46;
 
       const row = this.add
-        .rectangle(0, y, panelW - 36, 40, 0x4a_33_20, 0.08)
+        .rectangle(0, y, panelW - 36, 40, 0xcf_b6_83, 0.08)
         .setStrokeStyle(1, 0xb8_98_68)
         .setInteractive({ useHandCursor: true });
 
@@ -833,7 +865,7 @@ export class HudScene extends Scene {
 
       const name = this.add
         .text(-panelW / 2 + 60, y - 8, it.name, {
-          color: "#4a3320",
+          color: "#ffe9b5",
           fontFamily: FONT,
           fontSize: "13px",
         })
@@ -841,7 +873,7 @@ export class HudScene extends Scene {
 
       const desc = this.add
         .text(-panelW / 2 + 60, y + 9, it.desc, {
-          color: "#7a6240",
+          color: "#c1d9de",
           fontFamily: FONT,
           fontSize: "9px",
           wordWrap: { width: panelW - 160 },
@@ -849,8 +881,8 @@ export class HudScene extends Scene {
         .setOrigin(0, 0.5);
 
       const cost = this.add
-        .text(panelW / 2 - 26, y, `🪙${it.cost}`, {
-          color: "#8a6510",
+        .text(panelW / 2 - 26, y, `◈${it.cost}`, {
+          color: "#ffd071",
           fontFamily: FONT,
           fontSize: "13px",
         })
@@ -882,7 +914,7 @@ export class HudScene extends Scene {
 
   private flashRow(row: Phaser.GameObjects.Rectangle, color: number) {
     row.setFillStyle(color, 0.5);
-    this.time.delayedCall(140, () => row.setFillStyle(0x4a_33_20, 0.08));
+    this.time.delayedCall(140, () => row.setFillStyle(0xcf_b6_83, 0.08));
   }
 
   private toggleShop() {
@@ -907,7 +939,7 @@ export class HudScene extends Scene {
 
   private buildMinimap() {
     this.mapFrame = this.add
-      .nineslice(0, 0, "ui-carved9", 0, MINIMAP_SIZE + 28, MINIMAP_H + 28, 20, 20, 20, 20)
+      .nineslice(0, 0, "hud-plate", 0, MINIMAP_SIZE + 28, MINIMAP_H + 28, 20, 20, 20, 20)
       .setOrigin(0, 0)
       .setDepth(39_998);
     this.mapTerrain = this.add.graphics().setDepth(39_999);
@@ -933,8 +965,8 @@ export class HudScene extends Scene {
     const oy = this.mapY;
     const cell = (WORLD.width / GRID.cols) * this.mapScale;
     g.clear();
-    g.fillStyle(0x2e_8f_8a, 1).fillRect(ox, oy, this.mapW, this.mapH);
-    g.lineStyle(2, 0x3a_2c_20, 0.8).strokeRect(ox, oy, this.mapW, this.mapH);
+    g.fillStyle(0x08_1c_32, 1).fillRect(ox, oy, this.mapW, this.mapH);
+    g.lineStyle(2, 0xd1_ae_73, 0.8).strokeRect(ox, oy, this.mapW, this.mapH);
 
     for (let cy = 0; cy < GRID.rows; cy += 1) {
       for (let cx = 0; cx < GRID.cols; cx += 1) {
@@ -942,12 +974,20 @@ export class HudScene extends Scene {
           continue;
         }
 
-        g.fillStyle(isHighCell(cx, cy) ? 0x4a_7c_34 : 0x5d_91_41, 1);
+        g.fillStyle(isHighCell(cx, cy) ? 0x2d_62_62 : 0x1c_42_4c, 1);
         g.fillRect(ox + cx * cell, oy + cy * cell, cell + 0.5, cell + 0.5);
       }
     }
 
-    g.fillStyle(0x9a_6a_3a, 1);
+    for (const lane of LANE_IDS) {
+      const points = lanePath(lane, "radiant").map(
+        (p) => new PhaserMath.Vector2(ox + p.x * this.mapScale, oy + p.y * this.mapScale),
+      );
+
+      g.lineStyle(cell * 1.7, 0x85_b8_ae, 0.32).strokePoints(points);
+    }
+
+    g.fillStyle(0x9d_7a_50, 1);
 
     for (const b of BRIDGES) {
       g.fillRect(
@@ -1008,17 +1048,26 @@ export class HudScene extends Scene {
 
   private buildFeed() {
     this.scoreRibbon = this.add
-      .nineslice(0, 0, "ui-ribbon-yellow", 0, 252, 60, 58, 58, 22, 22)
+      .nineslice(0, 0, "hud-score", 0, 252, 60, 58, 58, 22, 22)
       .setOrigin(0.5, 0)
       .setDepth(39_990);
     this.scorePanel = this.add
-      .image(0, 0, "ui-panel")
+      .image(0, 0, "hud-slot")
       .setDisplaySize(84, 28)
       .setOrigin(0.5, 0)
       .setDepth(39_990)
       .setVisible(false);
     this.teamScore = this.add
-      .text(0, 0, "", { color: "#5a3a10", fontFamily: FONT, fontSize: "20px" })
+      .text(0, 0, "", { color: "#95fff0", fontFamily: "Georgia, serif", fontSize: "20px" })
+      .setOrigin(0.5, 0)
+      .setDepth(40_000);
+    this.enemyScore = this.add
+      .text(0, 0, "", {
+        color: "#ffaba1",
+        fontFamily: "Georgia, serif",
+        fontSize: "23px",
+        fontStyle: "bold",
+      })
       .setOrigin(0.5, 0)
       .setDepth(40_000);
     this.banner = new AnnouncementBanner(this);
@@ -1126,7 +1175,7 @@ export class HudScene extends Scene {
     const W = this.scale.width;
     const H = this.scale.height;
     const panelW = Math.min(880, Math.max(340, W - 80));
-    const stacked = panelW < 560;
+    const stacked = panelW < 760;
     const colW = stacked ? panelW - 48 : panelW / 2 - 54;
     const rowH = 24;
 
@@ -1146,7 +1195,7 @@ export class HudScene extends Scene {
 
     this.board.setPosition(W / 2, H / 2);
     this.board.setScale(Math.min(1, (H - 24) / panelH, (W - 24) / panelW));
-    this.board.add(this.add.nineslice(0, 0, "ui-carved9", 0, panelW, panelH, 20, 20, 20, 20));
+    this.board.add(this.add.nineslice(0, 0, "hud-plate", 0, panelW, panelH, 20, 20, 20, 20));
 
     const teamKills = { dire: 0, radiant: 0 } satisfies Record<Team, number>;
 
@@ -1163,7 +1212,7 @@ export class HudScene extends Scene {
           -panelH / 2 + 26,
           `SCOREBOARD     ☀ ${teamKills.radiant}  –  ${teamKills.dire} 🌙`,
           {
-            color: "#4a3320",
+            color: "#ffe9b5",
             fontFamily: FONT,
             fontSize: "22px",
           },
@@ -1175,7 +1224,7 @@ export class HudScene extends Scene {
 
     for (const [ti, roster] of rosters.entries()) {
       const colX = stacked ? -panelW / 2 + 24 : -panelW / 2 + 34 + ti * (panelW / 2);
-      const headColor = roster.team === "radiant" ? "#2a6f9e" : "#9e2f2a";
+      const headColor = roster.team === "radiant" ? "#69dce9" : "#ff8985";
       let y = stacked ? stackY : -panelH / 2 + 62;
       this.board.add(
         this.add
@@ -1189,7 +1238,7 @@ export class HudScene extends Scene {
       this.board.add(
         this.add
           .text(colX + colW, y, "K / D / A    Net", {
-            color: "#7a6240",
+            color: "#c1d9de",
             fontFamily: FONT,
             fontSize: "11px",
           })
@@ -1212,7 +1261,7 @@ export class HudScene extends Scene {
     this.board.add(
       this.add
         .text(0, panelH / 2 - 22, this.touchUi ? "tap SCORES to close" : "hold TAB to view", {
-          color: "#9a8a70",
+          color: "#9ba8b2",
           fontFamily: FONT,
           fontSize: "11px",
         })
@@ -1228,7 +1277,7 @@ export class HudScene extends Scene {
     this.board.add(
       this.add
         .text(colX, y, name + status, {
-          color: dead ? "#9a8a70" : "#4a3320",
+          color: dead ? "#9ba8b2" : "#ffe9b5",
           fontFamily: FONT,
           fontSize: "13px",
         })
@@ -1237,8 +1286,8 @@ export class HudScene extends Scene {
     const net = Math.floor(h.gold);
     this.board.add(
       this.add
-        .text(colX + colW, y, `${h.kills}/${h.deaths}/${h.assists}    🪙${net}`, {
-          color: "#6b5530",
+        .text(colX + colW, y, `${h.kills}/${h.deaths}/${h.assists}    ◈${net}`, {
+          color: "#c0d3d5",
           fontFamily: FONT,
           fontSize: "12px",
         })
@@ -1258,7 +1307,7 @@ export class HudScene extends Scene {
     const inset = safeAreaInset();
     const compact = this.touchUi || W < 1100 || H < 520;
     const portraitOrient = H > W;
-    const narrowHeader = portraitOrient && W - inset.left - inset.right < 360;
+    const narrowHeader = portraitOrient && W - inset.left - inset.right < 384;
     this.compact = compact;
 
     const ctx: LayoutCtx = {
@@ -1288,6 +1337,9 @@ export class HudScene extends Scene {
   };
 
   private layoutWidgetForms(compact: boolean) {
+    this.heroName?.setVisible(!compact);
+    this.heroRole?.setVisible(!compact);
+
     for (const s of this.slots) {
       s.panel.setVisible(!compact);
       s.box.setVisible(!compact);
@@ -1368,10 +1420,10 @@ export class HudScene extends Scene {
     this.kdaText.setFontSize(compact ? 11 : 13);
 
     if (compact && portraitOrient) {
-      this.infoPanel.setPosition(stripX, iy).setSize(narrowHeader ? 132 : 150, 40);
-      this.goldText.setPosition(stripX + 10, iy + 5);
-      this.clockText.setPosition(stripX + (narrowHeader ? 10 : 84), iy + (narrowHeader ? 23 : 7));
-      this.kdaText.setPosition(stripX + (narrowHeader ? 60 : 10), iy + 23);
+      this.infoPanel.setPosition(stripX, iy).setSize(132, 40);
+      this.goldText.setPosition(stripX + 16, iy + 6);
+      this.clockText.setPosition(stripX + (narrowHeader ? 16 : 84), iy + (narrowHeader ? 20 : 7));
+      this.kdaText.setPosition(stripX + (narrowHeader ? 56 : 16), iy + 20);
     } else if (compact) {
       this.infoPanel.setPosition(stripX, iy).setSize(220, 30);
       this.goldText.setPosition(stripX + 12, iy + 6);
@@ -1459,18 +1511,20 @@ export class HudScene extends Scene {
   private layoutScore({ W, cx, inset, compact, portraitOrient }: LayoutCtx, stripX: number) {
     this.scoreRibbon.setVisible(!compact);
     this.scorePanel.setVisible(compact);
+    this.enemyScore?.setVisible(!compact).setPosition(cx + 53, 17);
+    this.teamScore.setFontStyle("bold");
 
     if (compact) {
       this.teamScore.setFontSize(portraitOrient ? 11 : 13);
-      const sx = portraitOrient ? W - 50 - inset.right : Math.max(cx, stripX + 220 + 60);
+      const sx = portraitOrient ? W - 40 - inset.right : Math.max(cx, stripX + 220 + 60);
       this.scorePanel
         .setPosition(sx, 6 + inset.top)
-        .setDisplaySize(portraitOrient ? 74 : 100, portraitOrient ? 26 : 30);
+        .setDisplaySize(portraitOrient ? 64 : 100, portraitOrient ? 26 : 30);
       this.teamScore.setPosition(sx, (portraitOrient ? 12 : 13) + inset.top);
     } else {
-      this.teamScore.setFontSize(20);
+      this.teamScore.setFontSize(23);
       this.scoreRibbon.setPosition(cx, 4).setSize(252, 60);
-      this.teamScore.setPosition(cx, 18);
+      this.teamScore.setPosition(cx - 53, 17);
     }
   }
 
@@ -1513,18 +1567,20 @@ export class HudScene extends Scene {
   }
 
   private layoutDesktopDock({ H, inset }: LayoutCtx) {
-    const dockLeft = (16 + inset.left + this.mapX - 32 - 768) / 2;
+    const dockLeft = Math.min((this.scale.width - 642) / 2, this.mapX - 668);
     const baseY = H - 54 - inset.bottom;
     this.barW = 184;
     this.portraitSize = 62;
-    this.barPanel.setPosition(dockLeft + 141, baseY).setSize(282, 92);
+    this.barPanel.setPosition(dockLeft + 321, baseY).setSize(642, 92);
     this.portrait.setPosition(dockLeft + 43, baseY - 2);
-    this.portraitFrame?.setPosition(dockLeft + 43, baseY).setDisplaySize(74, 78);
+    this.portraitFrame?.setPosition(dockLeft + 43, baseY).setDisplaySize(76, 76);
 
     const barX = dockLeft + 88;
-    this.hpBar.setPosition(barX, baseY - 2);
+    this.heroName?.setPosition(barX, baseY - 23);
+    this.heroRole?.setPosition(barX, baseY + 23);
+    this.hpBar.setPosition(barX, baseY + 2);
     this.hpBar.height = 20;
-    this.hpText.setPosition(barX + this.barW / 2, baseY - 2).setFontSize(13);
+    this.hpText.setPosition(barX + this.barW / 2, baseY + 2).setFontSize(13);
 
     const startX = dockLeft + 386;
     const slotPos: { x: number; y: number }[] = [];
@@ -1593,20 +1649,13 @@ export class HudScene extends Scene {
       return;
     }
 
-    const { texture, crop } = heroPortrait(me.hero.defId, me.team);
+    const texture = heroPortrait(me.hero.defId, me.team);
 
     if (!this.textures.exists(texture)) {
       return;
     }
 
-    this.portrait.setTexture(texture, 0);
-    this.portrait
-      .setCrop(crop.x, crop.y, crop.width, crop.height)
-      .setOrigin(
-        (crop.x + crop.width / 2) / this.portrait.width,
-        (crop.y + crop.height / 2) / this.portrait.height,
-      )
-      .setScale(this.portraitSize / Math.max(crop.width, crop.height));
+    this.portrait.setTexture(texture).setDisplaySize(this.portraitSize, this.portraitSize);
   }
 
   override update(_t: number, delta: number) {
@@ -1697,7 +1746,8 @@ export class HudScene extends Scene {
       }
     }
 
-    this.teamScore.setText(`☀ ${rk}   –   ${dk} 🌙`);
+    this.teamScore.setText(this.compact ? `${rk}  –  ${dk}` : String(rk));
+    this.enemyScore?.setText(String(dk));
   }
 
   private updateDangerPulse() {
@@ -1715,10 +1765,12 @@ export class HudScene extends Scene {
   }
 
   private updateTopLeft(h: HeroState, world: World) {
-    this.goldText.setText(`🪙 ${Math.floor(h.gold)}`);
+    this.goldText.setText(`◈  ${Math.floor(h.gold)}`);
     const mins = Math.floor(world.gameTime / 60);
     const secs = Math.floor(world.gameTime % 60);
-    this.clockText.setText(`⏱ ${mins}:${secs.toString().padStart(2, "0")}`);
+    this.clockText.setText(
+      `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`,
+    );
     this.kdaText.setText(`KDA ${h.kills}/${h.deaths}/${h.assists}`);
     this.apText.setText(this.siegeHint(h, world));
   }
@@ -1751,7 +1803,7 @@ export class HudScene extends Scene {
     const cooling = left > 0;
     const availability = actionAvailability(me, world.now, { kind: "dash" });
     const blocked = availability.kind === "blocked" && availability.reason !== "cooldown";
-    const stroke = blocked || cooling ? 0x8a_73_50 : 0x4a_90_d9;
+    const stroke = blocked || cooling ? 0xb3_94_60 : 0x64_d4_e4;
 
     if (this.compact) {
       this.dashCd.setVisible(false);
@@ -1773,7 +1825,7 @@ export class HudScene extends Scene {
       this.dashLabel.setText(this.dashLabelText(this.compact)).setFontSize(this.compact ? 20 : 11);
     }
 
-    const labelColor = label !== null && label !== "" ? "#ffe8b0" : "#3a5a78";
+    const labelColor = label !== null && label !== "" ? "#ffe8b0" : "#84f4fa";
 
     if (this.dashLabel.style.color !== labelColor) {
       this.dashLabel.setColor(labelColor);
@@ -1781,9 +1833,12 @@ export class HudScene extends Scene {
   }
 
   private updatePortraitAndBars(me: Unit, h: HeroState) {
+    const hero = HERO_BY_ID[h.defId];
+    this.heroName?.setText(hero?.name ?? h.defId);
+    this.heroRole?.setText(hero?.role.toUpperCase() ?? "");
     const portrait = heroPortrait(h.defId, me.team);
 
-    if (this.portrait.texture.key !== portrait.texture) {
+    if (this.portrait.texture.key !== portrait) {
       this.fitPortrait();
     }
 
@@ -1839,11 +1894,11 @@ export class HudScene extends Scene {
       this.slotVeil(s, true, Math.min(1, cue.cdLeft / cue.cdTotal), 0x00_00_00, 0.6);
       cue.label = cue.cdLeft >= 1 ? `${Math.ceil(cue.cdLeft)}` : "";
       s.icon.setAlpha(0.4);
-      slotStroke(s, 2, 0x8a_73_50);
+      slotStroke(s, 2, 0xb3_94_60);
     } else {
       this.slotVeil(s, false, 0, 0x00_00_00, 0);
       s.icon.setAlpha(1);
-      slotStroke(s, 3, 0x3f_9e_4d);
+      slotStroke(s, 3, 0x6c_e4_ce);
     }
   }
 
@@ -1868,7 +1923,7 @@ export class HudScene extends Scene {
       cue.label = `${AVAILABILITY_LABEL[availability.reason]}${cooling ? `\n${Math.ceil(cdLeft)}s` : ""}`;
       cue.fontSize = this.compact ? 9 : 10;
       s.icon.setAlpha(passive ? 0.8 : 0.35);
-      slotStroke(s, 2, passive ? 0x8a_73_50 : 0xa6_6c_58);
+      slotStroke(s, 2, passive ? 0xb3_94_60 : 0xa6_6c_58);
     } else if (me.alive && h.channel?.key === s.key && h.channel.until > world.now) {
       cue.label = `CHANNEL${cdLeft > 0 ? `\nCD ${Math.ceil(cdLeft)}s` : ""}`;
       cue.fontSize = this.compact ? 9 : 10;
@@ -1880,7 +1935,7 @@ export class HudScene extends Scene {
     const home = BASES[me.team];
     const away = Math.hypot(me.x - home.fountain.x, me.y - home.fountain.y) > home.shopRadius;
     const text = away ? "Return to base to buy  ·  B walks home" : this.shopSubText;
-    const color = away ? "#a03a2a" : "#7a6240";
+    const color = away ? "#ff9e89" : "#c1d9de";
 
     if (this.shopSub && this.shopSub.text !== text) {
       this.shopSub.setText(text).setColor(color);
@@ -1888,7 +1943,7 @@ export class HudScene extends Scene {
   }
 
   private updateArmory(h: HeroState) {
-    this.shopGold?.setText(`🪙${Math.floor(h.gold)}`);
+    this.shopGold?.setText(`◈${Math.floor(h.gold)}`);
 
     for (const r of this.shopRows) {
       if (!isUpgradeId(r.id)) {

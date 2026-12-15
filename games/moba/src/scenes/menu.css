@@ -1,0 +1,495 @@
+#champions {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  isolation: isolate;
+  --gold: #f8d995;
+  --ivory: #fff1cc;
+  --aqua: #80eee7;
+  background:
+    linear-gradient(0deg, #04111ff7, #05142724 38%, #05142716 65%, #061529e8),
+    linear-gradient(
+      90deg,
+      #06172afc,
+      #07192cc9 21%,
+      #07344c14 45%,
+      #07344c08 57%,
+      #07182ac9 76%,
+      #041427fa
+    ),
+    #173149 url("/assets/eldermoor.webp") center/cover;
+  display: grid;
+  grid-template-columns: 26% 45% 29%;
+  grid-template-rows: 14% 71% 15%;
+  padding: env(safe-area-inset-top) max(4vw, env(safe-area-inset-left), env(safe-area-inset-right))
+    env(safe-area-inset-bottom);
+  color: var(--ivory);
+  font:
+    clamp(12px, 1.2vw, 20px)/1.45 system-ui,
+    sans-serif;
+  text-shadow: 0 2px 5px #06101f;
+  & h1,
+  & h2,
+  & h3,
+  & p {
+    margin: 0;
+    font-weight: 400;
+  }
+  & button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+    font: inherit;
+    text-shadow: inherit;
+    transition:
+      filter 0.18s,
+      color 0.18s,
+      box-shadow 0.18s;
+  }
+  & button:hover {
+    filter: brightness(1.22);
+    color: white;
+  }
+  & button:focus-visible,
+  .actions button:focus {
+    outline: 2px solid var(--aqua);
+    outline-offset: 3px;
+  }
+  .masthead,
+  .actions {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+  .masthead {
+    justify-content: space-between;
+  }
+  .masthead::after,
+  .actions::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      #d8bc7db0 14%,
+      #d8bc7d40 50%,
+      #d8bc7db0 86%,
+      transparent
+    );
+  }
+  .wordmark {
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+    font:
+      small-caps 600 min(3.2vw, 5vh)/1 Georgia,
+      serif;
+    color: var(--gold);
+    letter-spacing: 0.018em;
+  }
+  .wordmark i {
+    font-size: 0.66em;
+    font-variant: normal;
+    font-weight: 400;
+  }
+  .wordmark svg {
+    width: 1.3em;
+    margin-right: 0.12em;
+  }
+  .how,
+  .poses {
+    border-radius: 50px;
+    border: 1px solid #c4af7888;
+    background: #06172abc;
+    box-shadow: inset 0 0 12px #72c9df21;
+  }
+  .how {
+    padding: 0.5em 1.25em;
+    font:
+      1.1em Georgia,
+      serif;
+  }
+  .roster {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: min(1vh, 1vw);
+  }
+  .eyebrow {
+    font:
+      bold min(1vw, 1.8vh) system-ui,
+      sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--aqua);
+  }
+  .roster h2 {
+    margin: 0 0 1.2vh 0.5em;
+    color: var(--gold);
+  }
+  .champion {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 1vw;
+    border-radius: 5em 0 0 5em;
+    position: relative;
+    font:
+      min(1.53vw, 2.85vh)/1.2 Georgia,
+      serif;
+  }
+  .champion img {
+    width: min(8.5vh, 6vw);
+    border: 2px solid #ad8a52;
+    border-radius: 50%;
+    background: radial-gradient(#427086, #0d223c);
+    box-shadow: 0 2px 7px #030a18c9;
+  }
+  .champion small {
+    display: block;
+    font:
+      min(1vw, 1.8vh) system-ui,
+      sans-serif;
+    color: #bad0d8;
+    margin-top: 0.16em;
+  }
+  .champion:hover,
+  .champion[aria-pressed="true"] {
+    background: linear-gradient(90deg, #138590ba, #12778e89 55%, transparent);
+  }
+  .champion[aria-pressed="true"] img,
+  .skill[aria-pressed="true"] {
+    border-color: #ffdc91;
+    box-shadow:
+      0 0 0 2px #18232d,
+      0 0 0 3px #e7b865,
+      0 0 18px #32e3ed9e;
+  }
+  .champion[aria-pressed="true"] {
+    color: #fff4cc;
+  }
+  .champion[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    right: 5%;
+    width: 0.38em;
+    aspect-ratio: 1;
+    transform: rotate(45deg);
+    background: #a5fffc;
+    box-shadow: 0 0 12px #60fafd;
+  }
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 0;
+    padding: 0 0 2vh;
+  }
+  .model {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    filter: drop-shadow(0 10px 16px #07152990);
+  }
+  .model canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+  }
+  .model canvas:active {
+    cursor: grabbing;
+  }
+  .poses {
+    display: flex;
+    align-items: center;
+    padding: 0.52em 0.15em;
+    color: #d6e8f2;
+  }
+  .pose {
+    padding: 0 1.2em;
+    font:
+      500 0.85em system-ui,
+      sans-serif;
+    text-transform: capitalize;
+  }
+  .pose + .pose {
+    border-left: 1px solid #a99a7680;
+  }
+  .details {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding-left: 2vw;
+  }
+  .name {
+    font:
+      min(4.2vw, 7.5vh)/1.05 Georgia,
+      serif;
+    margin: 0.2em 0 0.12em;
+    letter-spacing: -0.035em;
+  }
+  .epithet {
+    font:
+      italic min(1.9vw, 3.4vh) Georgia,
+      serif;
+    color: var(--gold);
+  }
+  .spells {
+    display: flex;
+    gap: min(1.3vw, 2.7vh);
+    margin: 4vh 0 3vh;
+    padding-top: 3.4vh;
+    position: relative;
+  }
+  .spells::before {
+    content: "";
+    height: 1px;
+    inset: 0 0 auto;
+    position: absolute;
+    background: linear-gradient(90deg, #e1b86e, transparent);
+  }
+  .skill {
+    width: min(4.6vw, 9vh);
+    aspect-ratio: 1;
+    border: 1px solid #ceaa66;
+    border-radius: 12%;
+    position: relative;
+    background: #173149 url("/assets/spell/icons.webp") 0 0/600% 300%;
+  }
+  .skill span {
+    position: absolute;
+    bottom: -0.4em;
+    left: -0.4em;
+    font:
+      bold min(1vw, 2vh)/1.55 system-ui,
+      sans-serif;
+    background: #09192e;
+    border: 1px solid #ceaa66;
+    border-radius: 20%;
+    width: 1.72em;
+  }
+  .spell-name {
+    font:
+      min(1.85vw, 3.7vh) Georgia,
+      serif;
+    color: var(--gold);
+  }
+  .desc {
+    margin-top: 0.5em;
+    color: #d6e8f2;
+    min-height: 6em;
+    text-wrap: pretty;
+    font-size: min(1.2vw, 2.4vh);
+  }
+  .actions {
+    justify-content: center;
+    gap: 2vw;
+  }
+  .actions::before {
+    top: 0;
+    bottom: auto;
+  }
+  .actions button {
+    width: min(21vw, 36vh);
+    height: min(5vw, 8vh);
+    border: 2px solid #e3bf78;
+    border-radius: 6px;
+    background: linear-gradient(#253f57, #10243e 60%, #193550);
+    font:
+      small-caps 600 min(2vw, 3.7vh) Georgia,
+      serif;
+    letter-spacing: 0.025em;
+    box-shadow:
+      inset 0 0 0 2px #031020a0,
+      inset 0 0 0 3px #f2d5a34a,
+      0 4px 12px #06111f;
+  }
+  .actions .online {
+    background: linear-gradient(#218e91, #10606b 60%, #117c85);
+  }
+  .guide {
+    background: #07192df7;
+    color: inherit;
+    width: min(92vw, 530px);
+    max-height: 85%;
+    border: 1px solid #b39b66;
+    border-radius: 8px;
+    padding: 2em;
+    touch-action: pan-y;
+    font-size: clamp(12px, 1vw, 16px);
+  }
+  .guide::backdrop {
+    background: #0009;
+    backdrop-filter: blur(5px);
+  }
+  .guide button {
+    float: right;
+  }
+  .guide h2 {
+    font:
+      2em Georgia,
+      serif;
+    margin-bottom: 0.8em;
+  }
+  .guide h3 {
+    margin: 1.5em 0 0.5em;
+    font-size: 1em;
+  }
+  .binding {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+    padding: 0.3em 0;
+  }
+  .binding kbd {
+    color: var(--gold);
+    min-width: 7em;
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  #champions {
+    grid-template-columns: 1fr;
+    grid-template-rows: 9% 10% 44% 25% 12%;
+    background-image:
+      linear-gradient(0deg, #04111f 0%, #051427ec 33%, #05142722 59%, #0514275c 73%, #061529fa),
+      url("/assets/eldermoor.webp");
+    .wordmark {
+      font-size: 4.85vw;
+    }
+    .how {
+      font-size: 1em;
+      padding: 0.4em 0.7em;
+    }
+    .roster {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-around;
+    }
+    .roster h2,
+    .champion span,
+    .champion[aria-pressed="true"]::after {
+      display: none;
+    }
+    .champion,
+    .champion img {
+      width: min(12.5vw, 7.5vh);
+    }
+    .stage {
+      padding-bottom: 0;
+    }
+    .poses {
+      padding: 0.3em 0;
+    }
+    .details {
+      padding: 0;
+      display: grid;
+      grid-template-columns: 45% 55%;
+      grid-template-rows: auto auto auto auto;
+      justify-items: start;
+      align-content: center;
+    }
+    .details .eyebrow {
+      font-size: min(2.4vw, 1.7vh);
+    }
+    .name {
+      font-size: min(6.4vw, 4vh);
+    }
+    .epithet {
+      font-size: min(3.6vw, 2.3vh);
+    }
+    .spells {
+      grid-column: 2;
+      grid-row: 1/4;
+      align-self: center;
+      justify-self: end;
+      gap: 2.4vw;
+      margin: 0;
+      padding: 0;
+    }
+    .spells::before {
+      display: none;
+    }
+    .skill {
+      width: min(10vw, 6vh);
+    }
+    .skill span {
+      font-size: min(2.4vw, 1.8vh);
+    }
+    .spell-name,
+    .desc {
+      grid-column: 1/-1;
+    }
+    .spell-name {
+      font-size: min(4.2vw, 2.6vh);
+      margin-top: 1.7vh;
+    }
+    .desc {
+      font-size: min(3.4vw, 2vh);
+      min-height: 3em;
+    }
+    .actions {
+      gap: 4vw;
+    }
+    .actions button {
+      width: 42vw;
+      height: min(13vw, 7vh);
+      font-size: min(5vw, 3.5vh);
+    }
+  }
+}
+#champions .mode {
+  margin: 0 auto;
+}
+#champions .mb-sound {
+  position: static;
+  margin-left: 1vw;
+  width: min(42px, 9vw);
+  height: min(42px, 9vw);
+  border: 1px solid #c4af7888;
+  background: #06172abc;
+  box-shadow: none;
+}
+#champions .mb-sound[hidden] {
+  display: none;
+}
+@media (max-aspect-ratio: 11/10) {
+  #champions .mode {
+    display: none;
+  }
+  #champions .masthead .how {
+    margin-left: auto;
+  }
+  #champions .wordmark {
+    font-size: 4.3vw;
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  #champions .champion {
+    border-radius: 50%;
+  }
+  #champions .name {
+    font-size: min(5.8vw, 3.8vh);
+  }
+  #champions .mode {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.2em 1em;
+    background: #081a2c;
+    border-radius: 0 0 1em 1em;
+    font-size: min(2vw, 1.1vh);
+  }
+}

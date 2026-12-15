@@ -2,9 +2,9 @@ import { safeAreaInset } from "@vibedgames/gamepad";
 import type Phaser from "phaser";
 
 import type { MatchResult } from "../scenes/game-scene.ts";
-import { FONT } from "./font.ts";
+
 import { reducedMotion } from "./presentation-settings.ts";
-import { heroSheetTex } from "./sprites.ts";
+import { heroPortrait } from "./hud-presentation.ts";
 
 export type ResultAction = "again" | "menu";
 
@@ -30,18 +30,6 @@ interface PropagatingEvent {
 
 const stopPointer = (_p: Phaser.Input.Pointer, _x: number, _y: number, event: PropagatingEvent) => {
   event.stopPropagation();
-};
-
-const verdictOf = (neutral: boolean, won: boolean) => {
-  if (neutral) {
-    return { ribbon: "ui-ribbon-blue", title: "MATCH COMPLETE" };
-  }
-
-  if (won) {
-    return { ribbon: "ui-ribbon-yellow", title: "VICTORY" };
-  }
-
-  return { ribbon: "ui-ribbon-red", title: "DEFEAT" };
 };
 
 const fullHeightOf = (narrow: boolean, both: boolean) => {
@@ -121,17 +109,23 @@ export class ResultCard {
     this.root = scene.add.container(0, 0).setDepth(50_001);
     const won = data.kind === "assigned" && data.outcome === "victory";
     const neutral = data.kind === "unassigned";
-    const verdict = verdictOf(neutral, won);
-    this.panel = scene.add.nineslice(0, 0, "ui-carved9", 0, 600, 236, 20, 20, 20, 20);
-    this.ribbon = scene.add.nineslice(0, 0, verdict.ribbon, 0, 560, 100, 58, 58, 22, 22);
+    const verdict = won ? "VICTORY" : "DEFEAT";
+    const verdictColor = won ? "#ffdf98" : "#ffab97";
+    this.panel = scene.add.nineslice(0, 0, "hud-plate", 0, 600, 236, 20, 20, 20, 20);
+    this.ribbon = scene.add.nineslice(0, 0, "hud-plate", 0, 560, 100, 20, 20, 22, 22);
 
     const text = (value: string, size: number, color: string) =>
       scene.add
-        .text(0, 0, value, { align: "center", color, fontFamily: FONT, fontSize: size })
+        .text(0, 0, value, {
+          align: "center",
+          color,
+          fontFamily: size >= 19 ? "Georgia, serif" : "Arial, sans-serif",
+          fontSize: size,
+        })
         .setOrigin(0.5);
 
-    this.title = text(verdict.title, 64, won ? "#5a3a10" : "#f4eee0");
-    this.title.setStroke(won ? "#fff3c4" : "#283342", 5);
+    this.title = text(neutral ? "MATCH COMPLETE" : verdict, 64, neutral ? "#f4eee0" : verdictColor);
+    this.title.setFontStyle("bold").setStroke("#061428", 3);
     const minutes = Math.floor(data.duration / 60);
 
     const seconds = Math.floor(data.duration % 60)
@@ -146,19 +140,19 @@ export class ResultCard {
     this.root.add([this.panel, this.ribbon, this.title, this.context]);
 
     if (data.kind === "assigned") {
-      const frame = scene.add.rectangle(0, 0, 1, 1, 0x4a_33_20, 0.1).setStrokeStyle(2, 0x8a_73_50);
-      const portrait = scene.add.image(0, 0, heroSheetTex(data.heroId, data.team), 0);
-      const name = text(data.heroName, 26, "#4a3320");
-      const role = text(`${data.heroTitle}\n${data.role}`, 14, "#6b533c");
-      const kda = text(`${data.kills} / ${data.deaths} / ${data.assists}`, 36, "#4a3320");
-      const kdaLabel = text("KILLS  /  DEATHS  /  ASSISTS", 12, "#6b533c");
+      const frame = scene.add.rectangle(0, 0, 1, 1, 0xcf_b6_83, 0.1).setStrokeStyle(2, 0xb3_94_60);
+      const portrait = scene.add.image(0, 0, heroPortrait(data.heroId, data.team));
+      const name = text(data.heroName, 26, "#ffe9b5");
+      const role = text(`${data.heroTitle}\n${data.role}`, 14, "#9ac8ce");
+      const kda = text(`${data.kills} / ${data.deaths} / ${data.assists}`, 36, "#ffe9b5");
+      const kdaLabel = text("KILLS  /  DEATHS  /  ASSISTS", 12, "#9ac8ce");
 
       const stats = [
         { label: "ARMORY TIERS", value: data.armory },
         { label: "GOLD HELD", value: Math.floor(data.gold) },
       ].map((stat) => ({
-        label: text(stat.label, 11, "#6b533c"),
-        value: text(String(stat.value), 21, "#4a3320"),
+        label: text(stat.label, 11, "#9ac8ce"),
+        value: text(String(stat.value), 21, "#ffe9b5"),
       }));
 
       this.root.add([frame, portrait, name, role, kda, kdaLabel]);
@@ -169,17 +163,17 @@ export class ResultCard {
 
       this.personal = { frame, kda, kdaLabel, name, portrait, role, stats };
     } else {
-      this.neutral = text("The battle has ended.\nNo personal hero was assigned.", 22, "#4a3320");
+      this.neutral = text("The battle has ended.\nNo personal hero was assigned.", 22, "#ffe9b5");
       this.root.add(this.neutral);
     }
 
     const addButton = (action: ResultAction, color: "blue" | "red", caption: string) => {
       const bg = scene.add
-        .nineslice(0, 0, `ui-btn-${color}`, 0, 250, 60, 28, 28, 20, 26)
+        .nineslice(0, 0, "hud-plate", 0, 250, 60, 28, 28, 20, 26)
         .setDepth(this.veil.depth + 1)
         .setInteractive({ useHandCursor: true });
 
-      const label = text(caption, 19, "#1e3a44");
+      const label = text(caption, 19, color === "blue" ? "#84f4fa" : "#ffe3a7");
       this.root.add([bg, label]);
       this.buttons.push({ action, bg, label });
       bg.on("pointerover", () => {
@@ -200,7 +194,7 @@ export class ResultCard {
           }
 
           this.clicked = true;
-          bg.setTexture(`ui-btn-${color}-pressed`);
+          bg.setAlpha(0.7);
           label.setText("…").setY(bg.y);
           scene.time.delayedCall(40, () => {
             onLeave(action);
@@ -252,7 +246,7 @@ export class ResultCard {
   private layoutFrame(narrow: boolean, width: number) {
     this.ribbon.setPosition(0, narrow ? -178 : -155).setSize(narrow ? 360 : 560, narrow ? 88 : 104);
     this.title.setPosition(0, narrow ? -184 : -163).setFontSize(this.titleSize(narrow));
-    this.context.setPosition(0, narrow ? -128 : -105).setFontSize(narrow ? 12 : 15);
+    this.context.setPosition(0, narrow ? -125 : -98).setFontSize(narrow ? 12 : 15);
     this.panel.setPosition(0, narrow ? 18 : 20).setSize(width, narrow ? 266 : 226);
   }
 
@@ -280,7 +274,7 @@ export class ResultCard {
       const x = buttonX(narrow, both, i);
       const y = narrow ? 194 + i * 66 : 186;
       button.bg.setPosition(x, y);
-      button.label.setPosition(x, y - (this.clicked ? 0 : 4));
+      button.label.setPosition(x, y);
     }
   }
 

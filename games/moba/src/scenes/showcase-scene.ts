@@ -146,12 +146,10 @@ export class ShowcaseScene extends Scene {
     this.listButtons = [];
     this.actionBar = [];
 
-    this.cameras.main.setBackgroundColor("#2c4a2e");
     this.cameras.main.centerOn(STAGE.x + DUMMY_DX / 2, STAGE.y);
     this.cameras.main.setZoom(1);
 
     this.view = new WorldView(this);
-    this.add.ellipse(STAGE.x + DUMMY_DX / 2, STAGE.y + 40, 760, 300, 0x3a_5e_3c).setDepth(-900);
 
     this.buildChrome();
     this.buildList();

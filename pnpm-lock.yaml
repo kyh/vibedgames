@@ -1018,6 +1018,9 @@ importers:
       phaser:
         specifier: ^4.2.1
         version: 4.2.1
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
     devDependencies:
       '@kyh/tsconfig':
         specifier: 'catalog:'
@@ -1028,6 +1031,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
       playwright-core:
         specifier: ^1.65.2
         version: 1.65.2
