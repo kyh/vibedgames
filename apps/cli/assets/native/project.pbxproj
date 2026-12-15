@@ -1,0 +1,50 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+  AA0000000000000000000001 = {isa = PBXProject; buildConfigurationList = AA0000000000000000000010; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = AA0000000000000000000002; productRefGroup = AA0000000000000000000003; projectDirPath = ""; targets = (AA0000000000000000000004); };
+  AA0000000000000000000002 = {isa = PBXGroup; children = (AA0000000000000000000005, AA0000000000000000000006, AA0000000000000000000007, AA0000000000000000000008, AA0000000000000000000003); sourceTree = "<group>"; };
+  AA0000000000000000000003 = {isa = PBXGroup; children = (AA0000000000000000000009); name = Products; sourceTree = "<group>"; };
+  AA0000000000000000000004 = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000011; buildPhases = (AA000000000000000000000A, AA000000000000000000000B, AA000000000000000000000C); buildRules = (); dependencies = (); name = App; productName = App; productReference = AA0000000000000000000009; productType = "com.apple.product-type.application"; };
+  AA0000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Game.swift; sourceTree = "<group>"; };
+  AA0000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = folder; path = App/game; sourceTree = "<group>"; };
+  AA0000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = App/Assets.xcassets; sourceTree = "<group>"; };
+  AA0000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = App/Info.plist; sourceTree = "<group>"; };
+  AA0000000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  AA000000000000000000000A = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AA000000000000000000000D); runOnlyForDeploymentPostprocessing = 0; };
+  AA000000000000000000000B = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  AA000000000000000000000C = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AA000000000000000000000E, AA000000000000000000000F); runOnlyForDeploymentPostprocessing = 0; };
+  AA000000000000000000000D = {isa = PBXBuildFile; fileRef = AA0000000000000000000005; };
+  AA000000000000000000000E = {isa = PBXBuildFile; fileRef = AA0000000000000000000006; };
+  AA000000000000000000000F = {isa = PBXBuildFile; fileRef = AA0000000000000000000007; };
+  AA0000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000012, AA0000000000000000000013); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  AA0000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000014, AA0000000000000000000015); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  AA0000000000000000000012 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+  AA0000000000000000000013 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; };
+  AA0000000000000000000014 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+    ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+    CURRENT_PROJECT_VERSION = 1;
+    INFOPLIST_FILE = App/Info.plist;
+    IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+    MARKETING_VERSION = 1.0;
+    PRODUCT_BUNDLE_IDENTIFIER = com.example.app;
+    PRODUCT_NAME = App;
+    SWIFT_VERSION = 5.0;
+    TARGETED_DEVICE_FAMILY = "1,2";
+  }; };
+  AA0000000000000000000015 = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+    ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+    CURRENT_PROJECT_VERSION = 1;
+    INFOPLIST_FILE = App/Info.plist;
+    IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+    MARKETING_VERSION = 1.0;
+    PRODUCT_BUNDLE_IDENTIFIER = com.example.app;
+    PRODUCT_NAME = App;
+    SWIFT_VERSION = 5.0;
+    TARGETED_DEVICE_FAMILY = "1,2";
+  }; };
+ };
+ rootObject = AA0000000000000000000001;
+}

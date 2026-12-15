@@ -16,8 +16,11 @@ export type BuildDir =
 
 const BUILD_OUTPUTS = ["dist", "build", "out"];
 
-export const resolveBuildDir: (dir: string) => BuildDir = (dir) => {
-  if (!existsSync(path.join(dir, "package.json"))) {
+export const resolveBuildDir: (dir: string, requireOutput?: boolean) => BuildDir = (
+  dir,
+  requireOutput = false,
+) => {
+  if (!requireOutput && !existsSync(path.join(dir, "package.json"))) {
     return { dir, kind: "plain" };
   }
 
