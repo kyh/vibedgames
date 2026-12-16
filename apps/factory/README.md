@@ -311,15 +311,20 @@ and `src/log.ts` replace them).
 
 ### Publishing
 
-Every package builds on the publisher's machine; `.github/workflows/factory-native.yml`
-cross-compiles every platform the same way on a pull request that touches the
-factory, so a release meets no surprise. To publish a version:
+A pushed tag `@vibedgames/factory@<version>` publishes, from
+`.github/workflows/publish.yml` over npm trusted publishing (no token,
+provenance attached). On a macOS runner it runs `pnpm build:native` (zig 0.16,
+the one scriptc 0.5's runtime packs are built with: 0.15 fails the musl link
+and 0.14 the Windows one) and `pnpm build:npm`, runs the darwin-arm64 binary,
+then publishes the platform packages before `@vibedgames/factory`, since it
+names them. `.github/workflows/factory-native.yml` cross-compiles every
+platform the same way on a pull request that touches the factory, so a release
+meets no surprise. To publish a version:
 
-1. Bump `version` in `package.json` (the platform packages take it at build).
-2. `pnpm build:native` (needs `zig version` to answer: zig 0.16, the one scriptc 0.5's runtime packs are built with (its clang 21): 0.15 fails the musl link and 0.14 the Windows one).
-3. `npm publish` each `dist/native/factory-*/`: the platform packages go first,
-   since `@vibedgames/factory` names them.
-4. `pnpm build:npm && npm publish dist/npm/factory`.
+1. Bump `version` in `package.json` (the platform packages take it at build)
+   and merge it to `main`.
+2. `git tag -a @vibedgames/factory@<version> -m @vibedgames/factory@<version>`
+   on that commit, and push the tag alone.
 
 ## Run
 
