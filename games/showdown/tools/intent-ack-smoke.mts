@@ -70,3 +70,27 @@ test("intents that stay far late for a second resync the offset", () => {
     "the restarted clock is waited on, not rushed",
   );
 });
+
+test("a slower route after an outage is learned once the burst has drained", () => {
+  const ack = new IntentAck();
+  let seq = 0;
+
+  for (let tick = 0; tick < 300; tick += 6) {
+    seq += 1;
+    lead(ack, seq, tick, tick + 6);
+  }
+
+  for (let tick = 300; tick < 420; tick += 6) {
+    seq += 1;
+    ack.schedule(move(seq, tick), 486);
+  }
+
+  ack.due(486, 0);
+
+  for (let tick = 420; tick < 900; tick += 6) {
+    seq += 1;
+    lead(ack, seq, tick, tick + (seq % 2 === 0 ? 20 : 26));
+  }
+
+  assert.equal(ack.bufferedSteps, 6, "the new route's jitter sets the buffer");
+});

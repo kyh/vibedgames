@@ -27,7 +27,7 @@ const OUTAGE_STEPS = 60;
  * a step a second while it moves, each costing at most one step's slip.
  * A burst over RESYNC_STEPS late (the guest's link came back after an
  * outage) runs at once and leaves the offset alone, and so does the rest of
- * it still landing late on later steps; only lateness that stays
+ * it still landing late over the next second; only lateness that stays
  * that far off for a second, or intents from the future, mean the guest's
  * clock restarted and resync it.
  */
@@ -39,7 +39,7 @@ export class IntentAck {
   private standing = true;
   private loweredAt = 0;
   private farLateSince: number | null = null;
-  private recovering = false;
+  private recoverUntil = Number.NEGATIVE_INFINITY;
   private readonly lateness: number[] = [];
   private readonly queue: SequencedIntent[] = [];
 
@@ -61,13 +61,17 @@ export class IntentAck {
 
     const tail =
       this.farLateSince === null &&
-      this.recovering &&
+      step <= this.recoverUntil &&
       this.offset !== null &&
       lateness > this.offset + MAX_BUFFER_STEPS;
 
     const outage = burst || tail;
 
-    this.recovering = outage;
+    if (burst) {
+      this.recoverUntil = step + OUTAGE_STEPS;
+    } else if (!tail) {
+      this.recoverUntil = Number.NEGATIVE_INFINITY;
+    }
 
     if (
       this.offset === null ||
