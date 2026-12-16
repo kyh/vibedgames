@@ -71,12 +71,6 @@ jobs:
             echo "dist-tag=$dist_tag"
           } >> "$GITHUB_OUTPUT"
 
-      # Trusted publishing needs npm >= 11.5.1; the runtime pnpm installs ships without npm.
-      - name: npm
-        run: |
-          pnpm add -g npm@12.2.3
-          test "$(npm --version)" = 12.2.3
-
       - name: Zig
         if: steps.tag.outputs.name == '@vibedgames/factory'
         run: |
@@ -102,6 +96,13 @@ jobs:
           bin=dist/native/factory-darwin-arm64/bin/vg-factory
           "$bin" --help
           if "$bin" status no-such-game; then exit 1; fi
+
+      # Trusted publishing needs npm >= 11.5.1; the runtime pnpm installs ships without npm. Only
+      # after the build: npm 12 blocks install scripts, and build:native's scriptc install runs one.
+      - name: npm
+        run: |
+          pnpm add -g npm@12.2.3
+          test "$(npm --version)" = 12.2.3
 
       - name: Publish
         env:
