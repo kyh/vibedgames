@@ -70,6 +70,11 @@ await writeFile(
       name: manifest.name,
       optionalDependencies,
       publishConfig: { access: "public" },
+      repository: {
+        directory: "apps/factory",
+        type: "git",
+        url: "git+https://github.com/kyh/vibedgames.git",
+      },
       type: "module",
       version: manifest.version,
     },

@@ -107,6 +107,11 @@ const writePackage = (platform: Platform) => {
         name: `@vibedgames/factory-${platform}`,
         os: [os],
         publishConfig: { access: "public" },
+        repository: {
+          directory: "apps/factory",
+          type: "git",
+          url: "git+https://github.com/kyh/vibedgames.git",
+        },
         version,
       },
       null,
