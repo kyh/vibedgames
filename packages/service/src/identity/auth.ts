@@ -18,6 +18,7 @@ import { z } from "zod";
 
 import type { Mailer } from "../email/mailer.ts";
 import { confirmEmailCode, signInCodeEmail } from "../email/templates.ts";
+import { publicChatGptAppClients } from "./chatgpt-app-clients.ts";
 import { fetchClientMetadataResource } from "./cimd-fetch.ts";
 import { oauthResources } from "./oauth-resources.ts";
 import type { ReviewerSignIn } from "./reviewer-sign-in.ts";
@@ -148,7 +149,10 @@ export const createAuth = (opts: AuthOptions) => {
           scopes: allScopes,
         }),
       ),
-      cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+      cimd({
+        fetchClientMetadataResource: publicChatGptAppClients(fetchClientMetadataResource),
+        metadataProfile: "mcp-2026-07-28",
+      }),
       oauthDeviceAuthorization({ expiresIn: "10m", verificationUri: "/device" }),
       seedFailureContained(firstPartyCliClient(resources.api)),
     ],
@@ -279,7 +283,12 @@ const errorResponsesLogged = () =>
         return;
       }
 
-      const body = oauthErrorBody.safeParse(await response.clone().json().catch(() => null));
+      const body = oauthErrorBody.safeParse(
+        await response
+          .clone()
+          .json()
+          .catch(() => null),
+      );
 
       if (body.success) {
         ctx.logger.warn(
