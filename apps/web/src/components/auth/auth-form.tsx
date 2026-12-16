@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getRouteApi, useHydrated, useRouter, useSearch } from "@tanstack/react-router";
+import { getRouteApi, Link, useHydrated, useRouter, useSearch } from "@tanstack/react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from "@repo/ui/components/field";
@@ -13,6 +13,9 @@ import { z } from "zod";
 
 import { authClient } from "#/auth/client.ts";
 import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
+
+import { ClaudeButton } from "./claude-button.tsx";
+import { opensOnClaude, signInFailureOf } from "./claude-sign-in.ts";
 
 const DEFAULT_NEXT_PATH = "/home";
 
@@ -207,12 +210,42 @@ const CodeStep = ({
 
 const PROVIDER_LABELS = { github: "GitHub", google: "Google" } as const;
 
+type Provider = "claude" | keyof typeof PROVIDER_LABELS;
+
 const authRoute = getRouteApi("/auth");
+
+const useSocialSignIn = (callbackUrl?: string) => {
+  const search = authRoute.useSearch();
+  const [pending, setPending] = useState<Provider | null>(null);
+
+  const start = (provider: Provider) => {
+    setPending(provider);
+    void authClient.signIn.social({
+      callbackURL: safeNextPath(callbackUrl ?? search.nextPath),
+      errorCallbackURL: `${window.location.pathname}${window.location.search}`,
+      fetchOptions: {
+        onError: (ctx) => {
+          toast.error(ctx.error.message);
+          setPending(null);
+        },
+      },
+      provider,
+    });
+  };
+
+  return { pending, start };
+};
+
+const SignInFailure = ({ message }: { message: string | null }) =>
+  message === null ? null : (
+    <p role="alert" className="text-destructive text-center text-sm">
+      {message}
+    </p>
+  );
 
 const SocialSignIn = ({ callbackUrl }: { callbackUrl?: string }) => {
   const { socialProviders } = authRoute.useLoaderData();
-  const search = authRoute.useSearch();
-  const [pending, setPending] = useState<string | null>(null);
+  const { pending, start } = useSocialSignIn(callbackUrl);
 
   if (socialProviders.length === 0) {
     return null;
@@ -220,33 +253,79 @@ const SocialSignIn = ({ callbackUrl }: { callbackUrl?: string }) => {
 
   return (
     <div className="grid gap-2">
-      {socialProviders.map((provider) => (
-        <Button
-          key={provider}
-          type="button"
-          variant="outline"
-          loading={pending === provider}
-          disabled={pending !== null}
-          onClick={() => {
-            setPending(provider);
-            void authClient.signIn.social({
-              callbackURL: safeNextPath(callbackUrl ?? search.nextPath),
-              errorCallbackURL: `${window.location.pathname}${window.location.search}`,
-              fetchOptions: {
-                onError: (ctx) => {
-                  toast.error(ctx.error.message);
-                  setPending(null);
-                },
-              },
-              provider,
-            });
-          }}
-        >
-          Continue with {PROVIDER_LABELS[provider]}
-        </Button>
-      ))}
+      {socialProviders.map((provider) =>
+        provider === "claude" ? (
+          <ClaudeButton
+            key={provider}
+            className="w-full"
+            redirecting={pending === provider}
+            onClick={() => {
+              if (pending === null) {
+                start(provider);
+              }
+            }}
+          />
+        ) : (
+          <Button
+            key={provider}
+            type="button"
+            variant="outline"
+            loading={pending === provider}
+            disabled={pending !== null}
+            onClick={() => {
+              start(provider);
+            }}
+          >
+            Continue with {PROVIDER_LABELS[provider]}
+          </Button>
+        ),
+      )}
       <p className="text-muted-foreground text-center text-xs">or</p>
     </div>
+  );
+};
+
+const ClaudeOnly = ({
+  callbackUrl,
+  failure,
+  onElsewhere,
+}: {
+  callbackUrl?: string;
+  failure: string | null;
+  onElsewhere: () => void;
+}) => {
+  const { pending, start } = useSocialSignIn(callbackUrl);
+
+  return (
+    <>
+      <p className="text-muted-foreground text-center text-sm">
+        Sign in to Vibedgames, or create your account, with your Claude account.
+      </p>
+      <ClaudeButton
+        className="w-full"
+        redirecting={pending !== null}
+        onClick={() => {
+          if (pending === null) {
+            start("claude");
+          }
+        }}
+      />
+      <SignInFailure message={failure} />
+      <p className="text-muted-foreground text-center text-xs">
+        By continuing you agree to our{" "}
+        <Link to="/terms" className="underline">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link to="/privacy" className="underline">
+          Privacy Policy
+        </Link>
+        .
+      </p>
+      <Button variant="link" size="sm" type="button" className="px-0" onClick={onElsewhere}>
+        Use a different login
+      </Button>
+    </>
   );
 };
 
@@ -263,12 +342,35 @@ export const creditCodeCallback = (code?: string) =>
 
 /** Signs in or up: a social provider, or an email address and the code sent to it. */
 export const AuthForm = ({ className, callbackUrl, ...props }: AuthFormProps) => {
+  const { socialProviders } = authRoute.useLoaderData();
+  const search = authRoute.useSearch();
   const [email, setEmail] = useState<string>();
+
+  const [claudeOnly, setClaudeOnly] = useState(() =>
+    opensOnClaude(search.idp_hint, socialProviders.includes("claude")),
+  );
+
+  const failure = signInFailureOf(search.error);
+
+  if (claudeOnly) {
+    return (
+      <div className={cn("grid gap-6", className)} {...props}>
+        <ClaudeOnly
+          callbackUrl={callbackUrl}
+          failure={failure}
+          onElsewhere={() => {
+            setClaudeOnly(false);
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={cn("grid gap-6", className)} {...props}>
       {email === undefined ? (
         <>
+          <SignInFailure message={failure} />
           <SocialSignIn callbackUrl={callbackUrl} />
           <EmailStep onSent={setEmail} />
         </>
