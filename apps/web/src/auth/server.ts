@@ -14,6 +14,7 @@ import { createORPCContext } from "@repo/service/orpc";
 import { createDb } from "@repo/db/drizzle-client";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { resolveDynamicBaseURL } from "better-auth";
+import { waitUntil } from "cloudflare:workers";
 
 import { getCloudflareEnv } from "#/lib/cloudflare.ts";
 
@@ -62,6 +63,8 @@ const authFor = (
       secret: env.BETTER_AUTH_SECRET,
     });
     byOrigin.set(baseUrl, auth);
+    // WARNING: init fetches (Claude discovery) belong to this request; without waitUntil a cached instance awaits them forever once it ends.
+    waitUntil(auth.$context);
   }
 
   return auth;
