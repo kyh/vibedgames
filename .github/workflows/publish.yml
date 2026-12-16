@@ -112,10 +112,14 @@ jobs:
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
           publish() {
-            if npm view "$1@$VERSION" version > /dev/null 2>&1; then
+            if found=$(npm view "$1@$VERSION" version 2>&1); then
               echo "$1@$VERSION is on npm already"
-            else
+            elif grep -q 'code E404' <<< "$found"; then
               npm publish "$2" --access public --tag "$DIST_TAG"
+            else
+              echo "$found"
+              echo "::error::Could not tell whether $1@$VERSION is on npm"
+              exit 1
             fi
           }
           if [ "$NAME" = @vibedgames/factory ]; then
