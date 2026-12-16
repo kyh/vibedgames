@@ -18,7 +18,6 @@ import { z } from "zod";
 
 import type { Mailer } from "../email/mailer.ts";
 import { confirmEmailCode, signInCodeEmail } from "../email/templates.ts";
-import { publicChatGptAppClients } from "./chatgpt-app-clients.ts";
 import { authorizeDefaults } from "./authorize-defaults.ts";
 import { fetchClientMetadataResource } from "./cimd-fetch.ts";
 import { oauthResources } from "./oauth-resources.ts";
@@ -152,7 +151,7 @@ export const createAuth = (opts: AuthOptions) => {
       ),
       authorizeDefaults({ resource: resources.mcp, scopes: connectorScopes }),
       cimd({
-        fetchClientMetadataResource: publicChatGptAppClients(fetchClientMetadataResource),
+        fetchClientMetadataResource,
         metadataProfile: "mcp-2026-07-28",
       }),
       oauthDeviceAuthorization({ expiresIn: "10m", verificationUri: "/device" }),
