@@ -13,7 +13,7 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
  const owner=env.SCENES.getByName(request.headers.get("owner"));
  const id=request.headers.get("scene");
  if(request.method==="PUT"){
- try{return Response.json(await owner.commit(id,0,request.body))}
+ try{return Response.json(await owner.commit(id,0,request.body,Number(request.headers.get("deadline"))))}
  catch{return new Response(null,{status:409})}
  }
  if(request.method==="GET")return await owner.read(id);
@@ -57,13 +57,15 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
     const data = new Uint8Array(1_200_000);
     data[1_100_000] = 21;
 
-    const save = async () =>
+    const save = async (deadline = Date.now() + 60_000) =>
       await worker.dispatchFetch("https://media/scenes", {
-        headers: { scene, owner: "alice" },
+        headers: { scene, owner: "alice", deadline: String(deadline) },
         method: "PUT",
         body: data,
       });
 
+    const expired = await save(0);
+    assert.equal(expired.status, 409);
     const saved = await save();
     assert.equal(saved.status, 200);
     const stale = await save();

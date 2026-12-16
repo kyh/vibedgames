@@ -125,17 +125,29 @@ const peek = async (body: ReadableStream<unknown>) => {
   return { head, stream };
 };
 
-const withinCap = async (cap: number, work: Promise<void>) => {
+const withinCap = async (cap: number, run: (beginCommit: () => number) => Promise<void>) => {
+  const deadline = Date.now() + cap * 1000;
+  const timeout = () => new JobFailureError(`The job passed its ${cap} s cap and was stopped.`);
+  let expired = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   // oxlint-disable-next-line promise/avoid-new -- the cap is a timer, which has no promise form here
   const overrun = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      reject(new JobFailureError(`The job passed its ${cap} s cap and was stopped.`));
+      expired = true;
+      reject(timeout());
     }, cap * 1000);
   });
 
-  work.catch(() => null);
+  const work = run(() => {
+    if (expired || Date.now() >= deadline) {
+      throw timeout();
+    }
+
+    clearTimeout(timer);
+
+    return deadline;
+  });
 
   try {
     await Promise.race([work, overrun]);
@@ -294,7 +306,9 @@ export class RecipeJob extends Container {
       const files = await this.stageAll(body.files);
 
       const scene = recipe.startsWith("blender-") ? await this.stageScene(body, files) : undefined;
-      await withinCap(RECIPES[recipe].capSeconds, this.execute(recipe, files, body.params, scene));
+      await withinCap(RECIPES[recipe].capSeconds, async (beginCommit) => {
+        await this.execute(recipe, files, body.params, beginCommit, scene);
+      });
     } catch (error) {
       await this.update({
         endedAt: Date.now(),
@@ -372,6 +386,7 @@ export class RecipeJob extends Container {
     recipe: RecipeName,
     files: Record<string, string | string[]>,
     params: StartBody["params"],
+    beginCommit: () => number,
     scene?: Awaited<ReturnType<RecipeJob["stageScene"]>>,
   ) {
     const started = Date.now();
@@ -416,7 +431,7 @@ export class RecipeJob extends Container {
         }
 
         const { stream } = await peek(data.body);
-        checkpoint = await store.commit(id, revision, stream);
+        checkpoint = await store.commit(id, revision, stream, beginCommit());
         answer.outputs = [];
       } else if (
         answer.outputs.length > 8 ||

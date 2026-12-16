@@ -48,9 +48,21 @@ test(
         ["0_1_front.png", "0_1_right.png"],
       );
 
+      const hidden = await runRecipe("blender-execute-code", {
+        params: {
+          ...params,
+          code: "bpy.ops.mesh.primitive_cube_add()\nbpy.context.object.hide_viewport = True",
+        },
+        files,
+        out: path.join(root, "hidden"),
+      });
+
+      const [withHelper] = hidden.outputs;
+      assert.ok(withHelper);
+
       const exported = await runRecipe("blender-export", {
         params,
-        files,
+        files: { scene: withHelper.path },
         out: path.join(root, "export"),
       });
 

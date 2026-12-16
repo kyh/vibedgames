@@ -126,23 +126,38 @@ export class BlenderScenes extends DurableObject<Env> {
     );
   }
 
-  async commit(id: string, base: number, stream: ReadableStream<Uint8Array>) {
+  async commit(id: string, base: number, stream: ReadableStream<Uint8Array>, deadline: number) {
     const blob = crypto.randomUUID();
     let total = 0;
     let index = 0;
 
     try {
-      for await (const value of stream) {
-        total += value.length;
+      const signal = AbortSignal.timeout(Math.max(0, deadline - Date.now()));
+      await stream.pipeTo(
+        new WritableStream<Uint8Array>({
+          write: (value: Uint8Array) => {
+            total += value.length;
 
-        if (total > MAX_RECIPE_OUTPUT_BYTES) {
-          throw new JobFailureError("Scene exceeds 64 MiB.");
-        }
+            if (total > MAX_RECIPE_OUTPUT_BYTES) {
+              throw new JobFailureError("Scene exceeds 64 MiB.");
+            }
 
-        for (let i = 0; i < value.length; i += CHUNK) {
-          this.sql.exec("INSERT INTO chunks VALUES(?,?,?)", blob, index, value.slice(i, i + CHUNK));
-          index += 1;
-        }
+            for (let i = 0; i < value.length; i += CHUNK) {
+              this.sql.exec(
+                "INSERT INTO chunks VALUES(?,?,?)",
+                blob,
+                index,
+                value.slice(i, i + CHUNK),
+              );
+              index += 1;
+            }
+          },
+        }),
+        { signal },
+      );
+
+      if (Date.now() >= deadline) {
+        throw new JobFailureError("Scene edit timed out before commit.");
       }
 
       if (!total || this.head(id) !== base) {

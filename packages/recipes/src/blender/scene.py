@@ -52,10 +52,19 @@ def export(scene):
     if fmt == "blend":
         bpy.ops.wm.save_as_mainfile(filepath=dest, copy=True)
         return
-    objects = resolve(scene, P.get("objects"))
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in objects:
-        obj.select_set(True)
+    names = P.get("objects")
+    selectable = set(bpy.context.selectable_objects)
+    objects = resolve(scene, names)
+    if names and any(obj not in selectable for obj in objects):
+        fail("Requested object is hidden or unselectable. Unhide it before exporting.")
+    selected = selectable.intersection(objects)
+    if not selected:
+        fail("No selectable objects to export.")
+    for obj in bpy.context.view_layer.objects:
+        if obj in selected:
+            obj.select_set(True)
+        elif obj.select_get():
+            obj.select_set(False)
     anim = P["include_animations"]
     apply = P["apply_modifiers"]
     if fmt == "glb":
