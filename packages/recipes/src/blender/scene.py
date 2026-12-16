@@ -15,9 +15,14 @@ def inspect_scene(scene):
         fail("Unknown root")
     objects = [root, *root.children_recursive] if root else scene.objects
     matches = [o for o in objects if P["query"].casefold() in o.name.casefold()]
+    fields = P.get("fields")
     rows = []
     for obj in matches[: P["limit"]]:
         mesh = obj.data if obj.type == "MESH" else None
+        triangles = 0
+        if mesh and (not fields or "triangles" in fields):
+            mesh.calc_loop_triangles()
+            triangles = len(mesh.loop_triangles)
         row = {
             "name": obj.name,
             "type": obj.type,
@@ -27,10 +32,10 @@ def inspect_scene(scene):
             "dimensions": list(obj.dimensions),
             "materials": [s.name for s in obj.material_slots][:32],
             "vertices": len(mesh.vertices) if mesh else 0,
-            "triangles": len(mesh.loop_triangles) if mesh else 0,
+            "triangles": triangles,
             "bones": len(obj.data.bones) if obj.type == "ARMATURE" else 0,
         }
-        rows.append({k: v for k, v in row.items() if not P.get("fields") or k in P["fields"]})
+        rows.append({k: v for k, v in row.items() if not fields or k in fields})
     return {
         "count": len(matches),
         "objects": rows,
