@@ -444,7 +444,7 @@ const runModel = async (
     const reason = error instanceof Error ? error.message : "no reason given";
     throw new ORPCError(error instanceof ORPCError ? error.code : "BAD_GATEWAY", {
       cause: error,
-      message: `Submitted as request ${requestId} on ${endpointId}, then the poll failed (${reason}). Follow it with generate status rather than generating again.`,
+      message: `Submitted as request ${requestId} on ${endpointId}, then the poll failed (${reason}). Follow it with job status rather than generating again.`,
     });
   }
 };

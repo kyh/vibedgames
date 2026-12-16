@@ -1,4 +1,4 @@
-import { defineCommand } from "citty";
+import { defineCommand, runCommand as runSubcommand } from "citty";
 import type { z } from "zod";
 import type { RouterOutputs } from "@repo/contract";
 import { consola } from "consola";
@@ -225,7 +225,7 @@ const finishRun = async (
   if (args.async === true) {
     const payload = {
       endpoint_id,
-      hint: `Check status: vg generate status ${endpoint_id} ${requestId}`,
+      hint: `Check status: vg job status ${endpoint_id} ${requestId}`,
       request_id: requestId,
       status: submission.status,
     };
@@ -397,17 +397,33 @@ const statusCommand = defineCommand({
       description: "Download media from the result (implies --result).",
       type: "string",
     },
-    endpoint_id: { required: true, type: "positional" },
+    job_or_endpoint: {
+      required: true,
+      type: "positional",
+      description: "A job_id, or a generation endpoint followed by its request_id.",
+    },
+    out: { type: "string", description: "Download the finished recipe outputs to a folder." },
     logs: { description: "Include logs.", type: "boolean" },
-    request_id: { required: true, type: "positional" },
+    request_id: { required: false, type: "positional" },
     result: { description: "Fetch the completed result.", type: "boolean" },
     ...outputArgs,
   },
   meta: {
-    description: "Check job status, fetch result, or cancel.",
+    description: "Follow a job by job_id or check a generation by endpoint_id and request_id.",
     name: "status",
   },
   run: async ({ args, rawArgs }) => {
+    if (args.request_id === undefined) {
+      const { recipeStatusCommand } = await import("./asset-recipes.ts");
+      await runSubcommand(recipeStatusCommand, { rawArgs });
+
+      return;
+    }
+
+    if (args.out !== undefined) {
+      throw new Error("Use --download for a generation.");
+    }
+
     if (args.result === true && args.cancel === true) {
       consola.error("Pick one of --result or --cancel.");
       process.exit(1);
@@ -427,7 +443,7 @@ const statusCommand = defineCommand({
 
     const data = await client.generate.status({
       action,
-      endpoint_id: args.endpoint_id,
+      endpoint_id: args.job_or_endpoint,
       logs: Boolean(args.logs),
       request_id: args.request_id,
     });
@@ -445,7 +461,7 @@ const statusCommand = defineCommand({
 
     const payload: StatusPayload = {
       action,
-      endpoint_id: args.endpoint_id,
+      endpoint_id: args.job_or_endpoint,
       request_id: args.request_id,
       ...buildActionFields(action, data),
     };
@@ -463,13 +479,18 @@ const statusCommand = defineCommand({
     }
 
     if (!writeStructured(payload, args)) {
-      reportStatus(action, args.endpoint_id, args.request_id, data, downloaded);
+      reportStatus(action, args.job_or_endpoint, args.request_id, data, downloaded);
     }
 
     if (downloaded && downloaded.failed.length > 0 && downloaded.downloaded.length === 0) {
       process.exit(1);
     }
   },
+});
+
+export const jobCommand = defineCommand({
+  meta: { name: "job", description: "Follow Blender, asset, playtest and generation jobs." },
+  subCommands: { status: statusCommand },
 });
 
 interface StatusPayload extends ActionFields {
@@ -766,7 +787,7 @@ export const generateCommand = defineCommand({
     pricing: pricingCommand,
     run: runCommand,
     schema: schemaCommand,
-    status: statusCommand,
+
     upload: uploadCommand,
   },
 });

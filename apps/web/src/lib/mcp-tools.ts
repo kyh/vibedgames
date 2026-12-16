@@ -1,10 +1,15 @@
+import {
+  assetCommands,
+  blenderExportInput,
+  blenderRenderInput,
+  jobStatusInput,
+} from "@repo/contract/asset/workflow";
 import type { ORPCContext } from "@repo/service/orpc";
 import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
 import { DEPLOY_DESCRIPTION, deployOutput } from "@repo/contract/games/games-contract";
 import { deployInput } from "@repo/contract/games/games-schema";
 import {
-  ASSET_RECIPES,
   HOSTED_ASSET_TOOL_NAMES,
   HOSTED_ASSET_TOOLS,
   hostedToolProcedure,
@@ -62,7 +67,7 @@ const external = { ...mutates, openWorldHint: true } as const;
 const tool = os.$context<McpContext>();
 
 const recipeTools = Object.fromEntries(
-  ASSET_RECIPES.map((recipe) => {
+  assetCommands.map((recipe) => {
     const name = `asset_${recipe.replaceAll("-", "_")}`;
 
     return [
@@ -102,13 +107,22 @@ const generateTools = {
     title: "Model pricing",
   }),
 
-  generate_status: asTool(appRouter.generate.status, {
-    annotations: { ...external, destructiveHint: true, idempotentHint: true },
-    description:
-      "Follows a generate job: its status (`status`), its output once COMPLETED (`result`, which settles the bill), or `cancel`.",
-    name: "generate_status",
-    title: "Generation status",
-  }),
+  job_status: generateTool
+    .meta(
+      titledTool({
+        annotations: { ...external, destructiveHint: true, idempotentHint: true },
+        name: "job_status",
+        title: "Follow a job",
+        description:
+          "For Blender, assets or playtests, supply job_id and optional wait_seconds. For generation, supply endpoint_id and request_id with action status, result (settles billing) or cancel. Never resubmit a pending job.",
+      }),
+    )
+    .input(jobStatusInput)
+    .handler(async ({ context, input }) =>
+      "job_id" in input
+        ? await call(appRouter.asset.status, input, { context })
+        : await call(appRouter.generate.status, input, { context }),
+    ),
 
   generate_upload: asTool(appRouter.generate.upload, {
     annotations: external,
@@ -158,7 +172,7 @@ const generationGuidance = (
   { endpoint_id, request_id, status }: { endpoint_id: string; request_id: string; status: string },
 ) =>
   context.taskMode !== true && (status === "IN_QUEUE" || status === "IN_PROGRESS")
-    ? `Not done yet (${status}). Call generate_status with endpoint_id "${endpoint_id}", request_id "${request_id}" and action "status" every few seconds until it ends, then action "result" for its output.`
+    ? `Not done yet (${status}). Call job_status with endpoint_id "${endpoint_id}", request_id "${request_id}" and action "status" every few seconds until it ends, then action "result" for its output.`
     : undefined;
 
 const guideGeneration = <Run extends { endpoint_id: string; request_id: string; status: string }>(
@@ -184,14 +198,14 @@ const forGames =
   "Only for assets of a game the user is building; do not call it for a request that has nothing to do with a game.";
 
 const billed =
-  "Billed against your credits; waits up to `wait_seconds`, then returns the `request_id` to follow with generate_status.";
+  "Billed against your credits; waits up to `wait_seconds`, then returns the `request_id` to follow with job_status.";
 
 const mediaTools = {
   generate_animate_3d: generateTool
     .meta(
       titledTool({
         annotations: external,
-        description: `Rigs a humanoid game character GLB, e.g. one generate_3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. Next: asset_add_animations merges the clips onto \`rigged_character_glb\` as one file (free), then asset_optimize. ${forGames} ${billed}`,
+        description: `Rigs a humanoid game character GLB, e.g. one generate_3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. Next: blender_add_animations merges the clips onto \`rigged_character_glb\` as one file (free), then asset_optimize. ${forGames} ${billed}`,
         name: "generate_animate_3d",
         title: "Rig and animate a 3D character",
       }),
@@ -317,7 +331,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a game video clip (a trailer shot, a cutscene) with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with generate_status. Next: asset_video_to_sheet tiles an animation or effect into a sprite sheet, asset_video_probe exports chosen frames, asset_trailer_render cuts clips into a trailer. ${forGames} ${billed}`,
+        description: `Generates a game video clip (a trailer shot, a cutscene) with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with job_status. Next: asset_video_to_sheet tiles an animation or effect into a sprite sheet, asset_video_probe exports chosen frames, asset_trailer_render cuts clips into a trailer. ${forGames} ${billed}`,
         name: "generate_video",
         title: "Generate a game video",
       }),
@@ -423,11 +437,78 @@ export const tools = {
     name: "asset_optimize",
     title: "Optimize a 3D model",
   }),
-  asset_status: asTool(appRouter.asset.status, {
-    annotations: { ...readOnly, openWorldHint: true },
-    name: "asset_status",
-    title: "Follow an asset recipe job",
+  blender_session: asTool(appRouter.asset.blenderSession, {
+    annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
+    name: "blender_session",
+    title: "Manage Blender scenes",
   }),
+  blender_search_assets: asTool(appRouter.asset.blenderSearchAssets, {
+    annotations: { ...readOnly, openWorldHint: true },
+    name: "blender_search_assets",
+    title: "Search Poly Haven",
+  }),
+  blender_execute_code: asTool(appRouter.asset.blenderExecuteCode, {
+    annotations: external,
+    name: "blender_execute_code",
+    title: "Execute Blender Python",
+  }),
+  blender_get_scene_info: asTool(appRouter.asset.blenderGetSceneInfo, {
+    annotations: external,
+    name: "blender_get_scene_info",
+    title: "Inspect Blender scene",
+  }),
+  blender_look: asTool(appRouter.asset.blenderLook, {
+    annotations: external,
+    name: "blender_look",
+    title: "Preview Blender scene",
+  }),
+  blender_import_asset: asTool(appRouter.asset.blenderImportAsset, {
+    annotations: external,
+    name: "blender_import_asset",
+    title: "Import into Blender",
+  }),
+  blender_bake: asTool(appRouter.asset.bake, {
+    annotations: external,
+    name: "blender_bake",
+    title: "Bake mesh maps",
+  }),
+  blender_add_animations: asTool(appRouter.asset.addAnimations, {
+    annotations: external,
+    name: "blender_add_animations",
+    title: "Add animations to a character",
+  }),
+  blender_export: generateTool
+    .meta(
+      titledTool({
+        annotations: external,
+        name: "blender_export",
+        title: "Export a Blender scene or convert a file",
+        description:
+          "Supply session_id to export GLB, FBX, OBJ, USD or the complete blend scene. Or supply model_url to convert an FBX or OBJ directly to GLB. Billed from $0.01. Follow job_id with job_status.",
+      }),
+    )
+    .input(blenderExportInput)
+    .handler(async ({ context, input }) =>
+      "session_id" in input
+        ? await call(appRouter.asset.blenderExport, input, { context })
+        : await call(appRouter.asset.fbxToGlb, input, { context }),
+    ),
+  blender_render: generateTool
+    .meta(
+      titledTool({
+        annotations: external,
+        name: "blender_render",
+        title: "Render a camera or turntable",
+        description:
+          "Supply session_id for a scene camera or model_url for a GLB turntable. One frame returns a still. Set frames above one for video. Billed from $0.01. Follow job_id with job_status.",
+      }),
+    )
+    .input(blenderRenderInput)
+    .handler(async ({ context, input }) =>
+      "session_id" in input
+        ? await call(appRouter.asset.blenderRender, input, { context })
+        : await call(appRouter.asset.render, input, { context }),
+    ),
   ...recipeTools,
   ...hostedTools,
   check: asTool(appRouter.playtest.check, {

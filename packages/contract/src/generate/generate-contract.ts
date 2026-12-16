@@ -33,7 +33,7 @@ const runOutput = z.object({
 });
 
 const billed =
-  "Billed against your credits; waits up to `wait_seconds`, then returns the `request_id` to follow with generate status.";
+  "Billed against your credits; waits up to `wait_seconds`, then returns the `request_id` to follow with job status.";
 
 const asset = (summary: string, description: string) =>
   protectedBase
@@ -96,7 +96,7 @@ export const generateContract = {
 
   video: asset(
     "Generate a video",
-    `Generates a video clip with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with generate status. ${billed} Backs \`vg generate video\`.`,
+    `Generates a video clip with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with job status. ${billed} Backs \`vg generate video\`.`,
   )
     .input(videoInput)
     .output(runOutput),
@@ -171,7 +171,7 @@ export const generateContract = {
     .meta(
       documented({
         description:
-          "Follows a generate job: its status (`status`), its output once COMPLETED (`result`, which settles the bill), or `cancel`, which waits briefly for the queue to settle the job so its hold is refunded. Backs `vg generate status`.",
+          "Follows a generate job: its status (`status`), its output once COMPLETED (`result`, which settles the bill), or `cancel`, which waits briefly for the queue to settle the job so its hold is refunded. Backs `vg job status`.",
         errors: [412, 502],
         summary: "Follow a generation",
       }),

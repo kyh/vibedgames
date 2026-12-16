@@ -45,7 +45,7 @@ The motor crossfade is 100 ms (exactly 14 cycles); road uses an equal-power
 100 ms crossfade. No detuning, ticking, amplitude gating, or rhythmic modulation.
 Speed and load change pitch/gain smoothly in the game.
 
-For the remaining 30 clips, download each completed request with `vg generate status <endpoint> <request_id>
+For the remaining 30 clips, download each completed request with `vg job status <endpoint> <request_id>
 --download /tmp/originals/<name>.mp3 --json`, then process the named clip from the game directory:
 
 ```sh

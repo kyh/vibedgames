@@ -35,6 +35,13 @@ export { findTools, hasTools, which } from "./tools.ts";
 type Handler = (ctx: RecipeContext<never>) => Promise<RecipeOutcome>;
 
 const HANDLERS: Record<RecipeName, Handler> = {
+  "blender-execute-code": async (ctx) => await runBlender(ctx, "blender-execute-code"),
+  "blender-get-scene-info": async (ctx) => await runBlender(ctx, "blender-get-scene-info"),
+  "blender-look": async (ctx) => await runBlender(ctx, "blender-look"),
+  "blender-import-asset": async (ctx) => await runBlender(ctx, "blender-import-asset"),
+  "blender-export": async (ctx) => await runBlender(ctx, "blender-export"),
+  "blender-render": async (ctx) => await runBlender(ctx, "blender-render"),
+
   "audio-master": audioMaster,
   check: runCheck,
   bake: async (ctx) => await runBlender(ctx, "bake"),

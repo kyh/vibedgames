@@ -1,0 +1,51 @@
+---
+name: blender
+description: "Create, edit, inspect, animate and export game assets in persistent cloud Blender scenes using Vibedgames MCP."
+---
+
+# Blender for game assets
+
+Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. The MCP server runs Blender 4.2 in a fresh offline container per job. Scene data survives in private snapshots. Python variables, temporary files and UI state do not.
+
+## CLI and MCP
+
+Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hyphens with underscores, so `vg blender execute-code` becomes `blender_execute_code`. Both accept the same scene IDs. For an assembled Three.js roster, see [Build a character selector](references/character-selector.md).
+
+```sh
+SCENE=$(vg blender session --action create --name Village --field session_id)
+vg blender execute-code --session_id "$SCENE" --revision 0 --code 'bpy.ops.mesh.primitive_cube_add()'
+vg blender get-scene-info --session_id "$SCENE"
+vg blender look --session_id "$SCENE" --out previews/
+vg blender export --session_id "$SCENE" --format glb --out village.glb
+```
+
+Session jobs always run in the cloud. File-only commands can run locally when the required tools are installed. Use `vg blender export --model_url prop.fbx --out prop.glb` for direct conversion or `vg blender render --model_url prop.glb --mode turntable --frames 60 --out spin.mp4` for a preview. Choose exactly one source per render or export.
+
+## Author and verify
+
+1. Call `blender_session` with `{"action":"create","name":"Village"}`, or use `list` and `resume` with a known `session_id`. A new scene is empty. Pass its ID and current `revision` on every scene job.
+2. Start from procedural geometry with `blender_execute_code`, or call `blender_import_asset` with a `model_url` returned by generation, export or upload. For CC0 assets use `blender_search_assets`, then pass the returned `source`, `id` and `asset_type` to import. Poly Haven supplies 1K models, environment HDRIs and diffuse images. Assign imported texture images in your material nodes.
+3. Wait for each job. If queued or running, call `job_status` with its `job_id` until done or failed. Jobs consume credits from $0.01. Use the completed job's `result.revision` for the next edit. On a conflict, resume and inspect before editing again.
+4. Use `blender_get_scene_info` to check names, dimensions, triangle counts and animation clips. Narrow with `query`, `root`, `fields` or `limit`. Counts describe base geometry. Inspect the final GLB for evaluated geometry.
+5. Call `blender_look` and examine its PNG output URLs before changing the model again. Use `mode: "angles"` and a `target` name list for silhouettes, `frames` for animation poses, or `camera` for composition. Viewport mode creates one headless preview. Correct visible errors and repeat.
+6. Use `blender_export` with `format: "glb"` for the game, then `asset_inspect` and `asset_optimize`. Load the optimized file in the engine and check scale, textures and clips. Use `blender_render` for camera stills or video. Set a scene camera and lighting first.
+
+## Example edit
+
+Replace the session ID and revision with the values returned by the previous step.
+
+```json
+{
+  "session_id": "b5884981-015d-473a-a504-b73d041b43d7",
+  "revision": 0,
+  "code": "bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=1.2, depth=0.3, location=(0,0,0.15))\nbase=bpy.context.object\nbase.name='Plinth'\nedge=base.modifiers.new('Soft edges','BEVEL')\nedge.width=0.04\nedge.segments=2"
+}
+```
+
+Batch related changes. Use stable names and look up objects by name on subsequent calls. The script has `bpy` and a list of staged paths called `inputs` in `input_urls` order. Keep scripts self-contained. Avoid UI operators, network access, secrets and untrusted scripts. Only scene edits persist. Print short diagnostics to `result.stdout`.
+
+## Revisions and files
+
+- Use `blender_session` with `action: "fork"` and an optional revision before experimenting. `restore` copies a chosen revision to a new head. Delete a scene only when requested. Each snapshot must fit 64 MiB.
+- Exporting creates downloadable files. A `blend` export includes the entire scene. GLB is the default. FBX, geometry-only OBJ and USD are also available.
+- For one-off jobs without a session, use `blender_export` with `model_url`, `blender_add_animations`, `blender_bake` or `blender_render` with `model_url`. Keep the same-rig animation merge free by passing the original rig and its clips directly. Use `generate_3d` and `generate_animate_3d` for AI generation. Follow generation jobs with `job_status` using `endpoint_id` and `request_id`.

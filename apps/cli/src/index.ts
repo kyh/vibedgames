@@ -34,6 +34,8 @@ const main = defineCommand({
     version: PACKAGE_VERSION,
   },
   subCommands: {
+    blender: lazy(async () => await import("./commands/blender.ts"), "blenderCommand"),
+    job: lazy(async () => await import("./commands/generate.ts"), "jobCommand"),
     asset: lazy(async () => await import("./commands/asset.ts"), "assetCommand"),
     check: lazy(async () => await import("./commands/check.ts"), "checkCommand"),
     completions: lazy(async () => await import("./commands/completions.ts"), "completionsCommand"),
@@ -63,6 +65,23 @@ const main = defineCommand({
     whoami: lazy(async () => await import("./commands/whoami.ts"), "whoamiCommand"),
   },
 });
+
+const group = process.argv.at(2);
+const operation = process.argv.at(3);
+
+if ((group === "generate" || group === "asset") && operation === "status") {
+  process.argv[2] = "job";
+} else if (
+  group === "asset" &&
+  operation !== undefined &&
+  ["add-animations", "bake", "fbx-to-glb", "render"].includes(operation)
+) {
+  process.argv[2] = "blender";
+
+  if (operation === "fbx-to-glb") {
+    process.argv[3] = "export";
+  }
+}
 
 const subcommand = process.argv.at(2);
 

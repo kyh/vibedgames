@@ -44,13 +44,18 @@ export const docsDoc: Doc = {
               "`generate_image`, `generate_video`, `generate_3d`, `generate_animate_3d`, `generate_remove_background`",
             ],
             ["Make audio", "`generate_music`, `generate_sound`, `generate_speech`"],
-            [
-              "Check prices and follow jobs",
-              "`generate_pricing`, `generate_status`, `asset_status`",
-            ],
+            ["Check prices and follow jobs", "`generate_pricing`, `job_status`"],
             [
               "Process assets",
               "`asset_inspect`, `asset_optimize`, `asset_pack_spritesheet`, `asset_audio_master`",
+            ],
+            [
+              "Author 3D scenes",
+              "`blender_session`, `blender_import_asset`, `blender_execute_code`, `blender_get_scene_info`, `blender_look`",
+            ],
+            [
+              "Find, process and export models",
+              "`blender_search_assets`, `blender_add_animations`, `blender_bake`, `blender_render`, `blender_export`",
             ],
             ["Test a build", "`playtest_run`, `check`"],
             ["Publish and manage games", "`deploy`, `games_list`, `games_delete`, `fork`"],
@@ -59,7 +64,7 @@ export const docsDoc: Doc = {
         },
         {
           kind: "p",
-          text: "For a hosted test, pack the build as a gzipped tar with `index.html` at the root. Call `generate_upload` with `fileName` and `contentType`, then PUT the archive to `uploadUrl` with the returned `headers`. Pass `fileUrl` as `archive_url` to `playtest_run` or `check`. Use `check` with `canvas` to check rendering without test hooks. Both `scripted-playtest` and `playtest_run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` when opened with `?test=1`. Follow a returned `job_id` with `asset_status`.",
+          text: "For a hosted test, pack the build as a gzipped tar with `index.html` at the root. Call `generate_upload` with `fileName` and `contentType`, then PUT the archive to `uploadUrl` with the returned `headers`. Pass `fileUrl` as `archive_url` to `playtest_run` or `check`. Use `check` with `canvas` to check rendering without test hooks. Both `scripted-playtest` and `playtest_run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` when opened with `?test=1`. Follow a returned `job_id` with `job_status`.",
         },
         {
           kind: "p",

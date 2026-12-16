@@ -123,7 +123,7 @@ Not in the browser: **virtual shadow maps**, **ray-traced shadows**, **RTAO**,
 - **Thin-film interference**: oil-slick or soap-bubble colours.
   `iridescence`, `iridescenceIOR`.
 - **Normal mapping**: fine surface detail in a tangent-space map. Bake from a
-  detailed mesh with `vg asset bake`.
+  detailed mesh with `vg blender bake`.
 - **Detail maps**: a second, tiled normal or albedo layer for close-up detail.
   Blend in the shader at 4–8× the base tiling.
 - **Triplanar mapping**: project textures along three axes for terrain and

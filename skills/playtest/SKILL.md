@@ -50,7 +50,7 @@ That is the fastest possible loop after `vg deploy`: ship it, then play it.
 
 The smoke check below, `playtest_run` and `vg playtest run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__`. For gated hooks use `vg playtest open 'https://my-game.vibedgames.com/?test=1'` interactively. For `vg playtest run` and `vg check scripted-playtest`, supply the test URL with `--url`.
 
-For hosted testing, pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root. When available, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `check` or `playtest_run`. Follow the returned `job_id` with `asset_status`.
+For hosted testing, pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root. When available, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `check` or `playtest_run`. Follow the returned `job_id` with `job_status`.
 
 For a canvas game without hooks, run `vg check canvas http://localhost:5173 --where local --out shot.png --json` against a running preview. Local checks require Playwright and its Chromium browser (`npm install -D playwright`, then `npx playwright install chromium`). For hosted checks, use `check` with `check: "canvas", args: ["--out", "shot.png", "--json"]` or `vg check canvas --where cloud --build dist --out shot.png --json`. Inspect the screenshot and exit code. This checks for blank rendering and uncaught errors. Test input and progress separately with the interactive browser commands above.
 

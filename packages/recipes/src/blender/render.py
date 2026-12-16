@@ -1,6 +1,7 @@
 import math
 import os
 
+import _cycles
 import bpy
 from mathutils import Vector
 
@@ -71,7 +72,7 @@ else:
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = P["samples"]
-    scene.cycles.use_denoising = True
+    scene.cycles.use_denoising = getattr(_cycles, "with_openimagedenoise", False)
 
 frames = P["frames"]
 if frames == 1:

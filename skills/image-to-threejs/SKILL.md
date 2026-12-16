@@ -7,6 +7,8 @@ metadata:
 
 # Image to Three.js
 
+When the deliverable is an editable Blender scene or a baked GLB, follow the `blender` skill. Use this workflow for a JavaScript factory.
+
 Rebuild an object as **procedural Three.js code** driven by one generated
 reference image. The output is a TypeScript factory — primitives, procedural
 materials, and a named pivot/socket rig — not a `.glb`.

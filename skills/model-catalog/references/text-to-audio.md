@@ -87,7 +87,7 @@ vg generate models "sound effect" --json
 
 ## See also
 
-- For TTS chained into talking-head video: [media-workflow/references/character-lipsync.md](../../media-workflow/references/character-lipsync.md)
-- For TTS chained into video narration: [media-workflow/references/video-with-audio.md](../../media-workflow/references/video-with-audio.md)
+- For TTS chained into talking-head video: [asset-pipeline/references/character-lipsync.md](../../asset-pipeline/references/character-lipsync.md)
+- For TTS chained into video narration: [asset-pipeline/references/video-with-audio.md](../../asset-pipeline/references/video-with-audio.md)
 - For STT (audio → text), see [audio-to-text.md](audio-to-text.md)
 - For mixing, loudness and wiring sounds into a game: the `audio` skill

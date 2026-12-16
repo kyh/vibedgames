@@ -5,6 +5,8 @@ description: "Build a browser game end to end from a one-line idea, plus the cra
 
 # Crafting a great game
 
+For custom 3D game assets, follow the `blender` skill from a private scene through visual checks and GLB export.
+
 The platform promise is "studio-grade games from a prompt." The gap between a
 tech demo and that is two things: **the right build order** and **craft**. This
 skill is the playbook. The engine/asset/deploy skills own the pieces; this owns
@@ -132,7 +134,7 @@ how they fit together and how to make the result _fun_.
 
    **The chain.** Each step's output URL feeds the next; chaining and polling:
    `generate`. `vg asset` recipes run here when they can, else hosted; a
-   hosted run that returns a `job_id` is followed with `asset status`. The
+   hosted run that returns a `job_id` is followed with `job status`. The
    routes:
    - 2D still sprite or prop: `generate image --background transparent` (or
      `generate remove-background`).
@@ -145,9 +147,9 @@ how they fit together and how to make the result _fun_.
    - Emitted-light FX: `generate video` on black → `asset video-to-sheet`
      (`pixel-art` Recipe 5).
    - 3D character: `generate 3d --pose_mode` → `generate animate-3d` →
-     `asset add-animations` (one file, free) → `asset optimize`.
+     `blender add-animations` (one file, free) → `asset optimize`.
    - 3D prop: `generate 3d` → `asset optimize` (`asset texture-compress` first
-     when `asset inspect` shows heavy textures; `asset render` to look at it).
+     when `asset inspect` shows heavy textures; `blender render` to look at it).
    - Sound: `generate sound|music|speech` → `asset audio-master`.
 
 3. **Core loop.** For fixed boards and single-screen games, fit the stage
