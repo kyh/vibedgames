@@ -11,6 +11,7 @@ import {
   CLAUDE_PROVIDER_ID,
   claudeEmailVerifiedOf,
   claudeSignInOf,
+  claudeUserOf,
   requireClaudeIssuer,
 } from "./claude-sign-in.ts";
 
@@ -70,6 +71,36 @@ describe("sign-in with Claude", () => {
       false,
     );
     assert.equal(claudeEmailVerifiedOf(profileOf({ email_verified: true })), false);
+  });
+
+  test("signs in only on a verified address, so an unproved one makes and links no account", () => {
+    assert.deepEqual(claudeUserOf(profileOf({ email: "kai@example.com", email_verified: true })), {
+      emailVerified: true,
+    });
+    assert.deepEqual(claudeUserOf(profileOf({ email: "kai@example.com" })), {
+      email: "",
+      emailVerified: false,
+    });
+  });
+
+  test("keeps every other sign-in up when Claude's discovery document can't be read", async () => {
+    const config = claudeSignInOf({ clientId: "clid_test", clientSecret: "secret" });
+
+    const auth = betterAuth({
+      baseURL: BASE_URL,
+      plugins: [
+        genericOAuth({
+          config: [
+            { ...config, discoveryUrl: "http://127.0.0.1:9/.well-known/openid-configuration" },
+          ],
+        }),
+      ],
+      secret: randomBytes(32).toString("base64"),
+    });
+
+    const response = await auth.handler(new Request(`${BASE_URL}/api/auth/ok`));
+
+    assert.equal(response.status, 200);
   });
 
   test("refuses a callback that doesn't name Claude's issuer, before it spends the code", async () => {

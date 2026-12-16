@@ -18,6 +18,14 @@ export const claudeEmailVerifiedOf = (profile: GenericOAuthUserInfo) =>
   verifiedClaudeEmailSchema.safeParse(profile).success;
 
 /**
+ * The user a Claude profile signs in as: its address only when Claude verified it and it is ASCII.
+ * Without one better-auth refuses the sign-in (`email_not_found`), so no account is made on, or
+ * linked by, an address nobody proved.
+ */
+export const claudeUserOf = (profile: GenericOAuthUserInfo) =>
+  claudeEmailVerifiedOf(profile) ? { emailVerified: true } : { email: "", emailVerified: false };
+
+/**
  * Sign-in with Claude as an OpenID provider. The endpoints and issuer are named as well as
  * discovered: better-auth 1.7.2 stops every sign-in when discovery fails with no issuer set, so a
  * Worker that can't reach Anthropic as it starts keeps its other sign-ins, and checks the ID token
@@ -30,7 +38,7 @@ export const claudeSignInOf = (credentials: { clientId: string; clientSecret: st
     clientId: credentials.clientId,
     clientSecret: credentials.clientSecret,
     discoveryUrl: `${CLAUDE_ISSUER}/.well-known/openid-configuration`,
-    mapProfileToUser: (profile) => ({ emailVerified: claudeEmailVerifiedOf(profile) }),
+    mapProfileToUser: claudeUserOf,
     name: "Claude",
     pkce: true,
     providerId: CLAUDE_PROVIDER_ID,
