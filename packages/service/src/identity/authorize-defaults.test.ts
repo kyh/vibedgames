@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { test } from "node:test";
 
+import { CONNECTOR_OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
 import { z } from "zod";
 
 import type { Email } from "../email/mailer.ts";
@@ -19,7 +20,7 @@ const claims = z.object({ aud: z.union([z.string(), z.array(z.string())]) });
 const audienceOf = (token: string) =>
   claims.parse(JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString())).aud;
 
-test("an authorization that names no resource yields a token for /mcp", async () => {
+test("an authorization that names no resource or scope yields a connector token for /mcp", async () => {
   const d1 = await startD1();
   const sent: Email[] = [];
 
@@ -86,6 +87,9 @@ test("an authorization that names no resource yields a token for /mcp", async ()
 
     const consentPage = new URL(toConsent.headers.get("location") ?? "", ORIGIN);
     assert.equal(consentPage.searchParams.get("resource"), `${ORIGIN}/mcp`);
+    const scopes = consentPage.searchParams.get("scope")?.split(" ") ?? [];
+    assert.ok(CONNECTOR_OAUTH_SCOPES.every((scope) => scopes.includes(scope)));
+    assert.ok(!scopes.includes("credits:write"));
 
     const { url } = consented.parse(
       await json("/api/auth/oauth2/consent", {
