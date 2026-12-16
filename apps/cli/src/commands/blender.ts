@@ -69,6 +69,10 @@ const sceneCommand = (
       assertKnownFlags(rawArgs, args);
 
       if (fileRecipe && takeFlag(rawArgs, "--model_url").value !== undefined) {
+        if (takeFlag(rawArgs, "--session_id").value !== undefined) {
+          throw new Error("Pass --session_id or --model_url, not both.");
+        }
+
         const render = fileRecipe === "render";
         const { rest, value } = takeFlag(rawArgs, render ? "--mode" : "--format");
 
