@@ -34,7 +34,7 @@ export const manageScene = async (
 export const searchAssets = async (input: z.output<typeof blenderSearchInput>) => {
   const response = await fetch(`https://api.polyhaven.com/assets?t=${input.asset_type}`, {
     headers: { "User-Agent": "Vibedgames/1.0 (https://www.vibedgames.com)" },
-    redirect: "error",
+    redirect: "manual",
   });
 
   if (!response.ok) {

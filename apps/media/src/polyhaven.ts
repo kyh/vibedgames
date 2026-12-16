@@ -11,7 +11,7 @@ export const fetchAsset = async (
 
   const response = await fetch(`https://api.polyhaven.com/files/${encodeURIComponent(id)}`, {
     headers,
-    redirect: "error",
+    redirect: "manual",
   });
 
   if (!response.ok) {
@@ -82,7 +82,7 @@ const download = async (url: string, headers: Record<string, string>) => {
     throw new JobFailureError("Unexpected asset host.");
   }
 
-  const res = await fetch(url, { headers, redirect: "error" });
+  const res = await fetch(url, { headers, redirect: "manual" });
 
   if (!res.ok || !res.body) {
     throw new JobFailureError("Poly Haven download failed.");
