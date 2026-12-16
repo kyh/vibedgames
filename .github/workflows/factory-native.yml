@@ -1,9 +1,8 @@
 name: Factory native
 
 # Cross-compiles the factory for every platform it ships, on one Linux runner (scriptc links the
-# other targets with zig), so no macOS or Windows runner is ever billed. The release builds the
-# same way on the owner's machine (apps/factory/README.md, Publishing); this proves every target
-# still builds.
+# other targets with zig), so no macOS or Windows runner runs on a pull request. The release
+# builds the same way from its tag (publish.yml); this proves every target still builds first.
 on:
   pull_request:
     paths:

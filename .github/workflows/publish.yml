@@ -1,0 +1,135 @@
+name: Publish
+
+# Pushing a tag `<npm name>@<version>` publishes that package at that version, from the tagged
+# commit, over npm trusted publishing: OIDC, no token, provenance attached. The tag must name a
+# commit on main whose package.json carries that version; a version already on npm is skipped, so
+# a failed run can be re-run. `@vibedgames/factory` builds on a Mac runner the way it builds on the
+# owner's Mac (scriptc cross-links every platform with zig), and its darwin-arm64 binary must run
+# before anything ships.
+on:
+  push:
+    tags:
+      - "vibedgames@*"
+      - "@vibedgames/factory@*"
+      - "@vibedgames/gamepad@*"
+      - "@vibedgames/multiplayer@*"
+      - "@vibedgames/playtest@*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  publish:
+    runs-on: ${{ startsWith(github.ref_name, '@vibedgames/factory@') && 'macos-latest' || 'ubuntu-latest' }}
+    # npm's trusted publisher names this environment: no other job can publish.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      TAG: ${{ github.ref_name }}
+      ZIG_VERSION: 0.16.0
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/setup@v2.1.0
+        with:
+          cache: true
+
+      - name: Resolve the tag
+        id: tag
+        run: |
+          name="${TAG%@*}"
+          version="${TAG##*@}"
+          case "$name" in
+            vibedgames) dir=apps/cli ;;
+            @vibedgames/factory) dir=apps/factory ;;
+            @vibedgames/gamepad) dir=packages/gamepad ;;
+            @vibedgames/multiplayer) dir=packages/multiplayer ;;
+            @vibedgames/playtest) dir=packages/playtest ;;
+            *) echo "::error::$TAG names no package this repo publishes"; exit 1 ;;
+          esac
+          manifest="$(node -p "const p = require('./$dir/package.json'); p.name + '@' + p.version")"
+          if [ "$manifest" != "$TAG" ]; then
+            echo "::error::Tag $TAG, but $dir/package.json is $manifest"; exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG is not on main"; exit 1
+          fi
+          case "$version" in *-*) dist_tag=next ;; *) dist_tag=latest ;; esac
+          {
+            echo "name=$name"
+            echo "dir=$dir"
+            echo "version=$version"
+            echo "dist-tag=$dist_tag"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Zig
+        if: steps.tag.outputs.name == '@vibedgames/factory'
+        run: |
+          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-aarch64-macos-${ZIG_VERSION}.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-aarch64-macos-${ZIG_VERSION}" >> "$GITHUB_PATH"
+
+      - name: Build
+        env:
+          NAME: ${{ steps.tag.outputs.name }}
+        run: |
+          if [ "$NAME" = @vibedgames/factory ]; then
+            pnpm -F @vibedgames/factory build:native
+            pnpm -F @vibedgames/factory build:npm
+            file apps/factory/dist/native/*/bin/*
+          else
+            pnpm turbo run build --filter="$NAME"
+          fi
+
+      - name: Smoke the darwin-arm64 build
+        if: steps.tag.outputs.name == '@vibedgames/factory'
+        working-directory: apps/factory
+        run: |
+          bin=dist/native/factory-darwin-arm64/bin/vg-factory
+          "$bin" --help
+          if "$bin" status no-such-game; then exit 1; fi
+
+      # Trusted publishing needs npm >= 11.5.1; the runtime pnpm installs ships without npm. Only
+      # after the build: npm 12 blocks install scripts, and build:native's scriptc install runs one.
+      - name: npm
+        run: |
+          pnpm add -g npm@12.2.3
+          test "$(npm --version)" = 12.2.3
+
+      - name: Publish
+        env:
+          DIR: ${{ steps.tag.outputs.dir }}
+          DIST_TAG: ${{ steps.tag.outputs.dist-tag }}
+          NAME: ${{ steps.tag.outputs.name }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          publish() {
+            if found=$(npm view "$1@$VERSION" version 2>&1); then
+              echo "$1@$VERSION is on npm already"
+            elif grep -q 'code E404' <<< "$found"; then
+              npm publish "$2" --access public --tag "$DIST_TAG"
+            else
+              echo "$found"
+              echo "::error::Could not tell whether $1@$VERSION is on npm"
+              exit 1
+            fi
+          }
+          if [ "$NAME" = @vibedgames/factory ]; then
+            # The platform packages first: the factory names each as an optional dependency.
+            for dir in apps/factory/dist/native/factory-*/; do
+              publish "@vibedgames/$(basename "$dir")" "$dir"
+            done
+            publish @vibedgames/factory apps/factory/dist/npm/factory
+          else
+            # pnpm packs the tarball so catalog: and workspace: ranges become versions.
+            (cd "$DIR" && pnpm pack --pack-destination "$RUNNER_TEMP/pack")
+            publish "$NAME" "$(ls "$RUNNER_TEMP"/pack/*.tgz)"
+          fi

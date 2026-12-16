@@ -296,8 +296,10 @@ describe("mcp endpoint", () => {
     }
 
     assert.strictEqual(byName.get("job_status")?.annotations?.destructiveHint, true);
+    assert.strictEqual(byName.get("job_status")?.annotations?.idempotentHint, true);
     assert.strictEqual(byName.get("games_delete")?.annotations?.destructiveHint, true);
     assert.strictEqual(byName.get("deploy")?.annotations?.destructiveHint, true);
+    assert.strictEqual(byName.get("deploy")?.annotations?.openWorldHint, true);
 
     for (const name of [
       "generate_image",

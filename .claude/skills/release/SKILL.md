@@ -1,6 +1,6 @@
 ---
 name: release
-description: 'Ship Vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
+description: 'Ship Vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/factory`; CI publishes them on a tag), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
 allowed-tools: Bash(*), Read, Edit, Write, AskUserQuestion
 ---
 
@@ -16,11 +16,12 @@ Ship one or more release channels. Each channel has its own version, change path
 | `multiplayer` | `@vibedgames/multiplayer` on npm                           | `packages/multiplayer/package.json`        | `packages/multiplayer`               | `@vibedgames/multiplayer@` |
 | `gamepad`     | `@vibedgames/gamepad` on npm                               | `packages/gamepad/package.json`            | `packages/gamepad`                   | `@vibedgames/gamepad@`     |
 | `playtest`    | `@vibedgames/playtest` on npm                              | `packages/playtest/package.json`           | `packages/playtest`                  | `@vibedgames/playtest@`    |
+| `factory`     | `@vibedgames/factory` + five platform packages on npm      | `apps/factory/package.json`                | `apps/factory`                       | `@vibedgames/factory@`     |
 | `openai`      | zip for the ChatGPT/Codex plugin directory (manual upload) | `apps/openai-plugin/plugin.json` `version` | `apps/openai-plugin`, `skills`       | `openai-plugin@`           |
 | `claude`      | Claude directory connector listing (manual form)           | none: `/mcp` deploys with every push       | `apps/web/src/lib/mcp*.ts`, `skills` | `claude-connector@<date>`  |
 | `registry`    | MCP Registry entry (`mcp-publisher publish`)               | `server.json` `version`                    | `server.json`                        | `mcp-registry@`            |
 
-Aliases: `npm` = cli + multiplayer + gamepad + playtest; `directories` = openai + claude; `all` = every target.
+Aliases: `npm` = cli + multiplayer + gamepad + playtest + factory; `directories` = openai + claude; `all` = every target.
 
 - Current branch: !`git rev-parse --abbrev-ref HEAD`
 - Working tree: !`git status --short`
@@ -41,18 +42,20 @@ Start every run with `pnpm verify` on a clean tree. A red gate stops the release
 
 ## npm targets: process
 
+CI publishes; this section prepares the release and pushes its tags. `.github/workflows/publish.yml` runs on a tag `<npm name>@<version>`: it checks the tag names a commit on main whose `package.json` carries that version, builds, and publishes over npm trusted publishing (no token, provenance attached). `@vibedgames/factory` builds on a macOS runner with zig, runs its darwin-arm64 binary, then publishes the five `@vibedgames/factory-*` packages before itself. A version already on npm is skipped, so a failed run can be re-run.
+
 ### 1. Preflight
 
 Run in parallel:
 
-- `npm whoami` — must be `kaiyuhsu`. If not, stop and tell the user to `npm login`.
 - `git status --porcelain` — if dirty in unrelated files, surface and ask whether to proceed.
-- `npm view <pkg> version` for each candidate (`vibedgames`, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`) — current published.
+- `git fetch origin main && git status -sb` — must be on `main`, level with `origin/main`. CI refuses a tag on a commit that is not on main.
+- `npm view <pkg> version` for each candidate (`vibedgames`, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/factory`) — current published.
 - The release set is what "Choosing what ships" picked: a single changed package (e.g. only `@vibedgames/gamepad`) still ships. Stop only if _every_ candidate dropped (nothing to release).
 
 ### 2. Bump
 
-Edit `version` in each remaining target's `package.json`. Keep semver. If the published `latest` is ahead of the local file (out-of-band publish), use the published version as the floor and bump from there.
+Edit `version` in each remaining target's `package.json`. Keep semver. If the published `latest` is ahead of the local file (out-of-band publish), use the published version as the floor and bump from there. A prerelease version (`0.4.0-beta.1`) publishes under the `next` dist-tag.
 
 ### 3. Changelog
 
@@ -69,58 +72,40 @@ For each remaining target, prepend a new entry to `<pkg-path>/CHANGELOG.md` (cre
 
 Keep bullets terse — sacrifice grammar for concision. Drop noise like "fix typo" or pure dependency bumps unless they're the whole release. If unsure, show the proposed entry to the user before writing.
 
-### 4. Install + build
+### 4. Build check
 
-- `pnpm install` from repo root — defensive; deps may be unlinked after a pull.
-- For each target, force a clean build:
-  - `rm -rf <pkg-path>/dist <pkg-path>/.cache` (both: `tsBuildInfoFile` lives in `.cache/`, and a stale one makes `tsc` skip emitting into an empty `dist/`)
-  - `pnpm --filter <pkg-name> build`
-- Verify `dist/` exists and is non-empty.
+`pnpm install`, then `pnpm turbo run build --filter=<pkg-name>` for each target (for `factory`, `pnpm -F @vibedgames/factory build:npm`; `factory-native.yml` already proved the native build on the PR), so a broken build stops here. CI builds again from the tag; nothing local ships.
 
-### 5. Publish
+### 5. Commit, push, tag
 
-For each target, from its directory:
+Single commit covering all bumps + changelogs, pushed to main, then one annotated tag per package. Chain with `&&` so a failed commit or push is never followed by a tag:
 
 ```
-pnpm publish --access public --no-git-checks
-```
-
-- `--access public` is required.
-- `--no-git-checks` because we commit + tag _after_ publish (so we don't tag a commit for a publish that failed).
-
-### 6. Verify
-
-`npm view <pkg> dist-tags` — confirm `latest` matches the new version. Registry can lag a few seconds; retry once after `sleep 5` if needed before flagging.
-
-### 7. Commit, tag, push
-
-Single commit covering all bumps + changelogs:
-
-```
-release: <pkg>@<version>[, <pkg>@<version>]
-```
-
-Stage the changed `package.json` and `CHANGELOG.md` files only. Then create one annotated tag per released package pointing at that commit:
-
-```
+git add <pkg-path>/package.json <pkg-path>/CHANGELOG.md &&
+git commit -m 'release: <pkg>@<version>[, <pkg>@<version>]' &&
+git push origin main &&
 git tag -a '<pkg-name>@<version>' -m '<pkg-name>@<version>'
 ```
 
-For `@vibedgames/multiplayer` this means a tag literally named `@vibedgames/multiplayer@0.0.3` — git accepts `@` in tag names.
-
-Then push commit + tags together:
+For `@vibedgames/multiplayer` this means a tag literally named `@vibedgames/multiplayer@0.0.3` — git accepts `@` in tag names. Push **one tag per `git push`**: GitHub starts no run when more than three tags arrive in one push.
 
 ```
-git push --follow-tags origin <current-branch>
+git push origin '<pkg-name>@<version>'
 ```
 
-If on `main`, this deploys whatever the pushed commits touch (Workers through Cloudflare Workers Builds, games through `deploy-games.yml`) — fine, since releases are intentional shipping events. Mention it in the report.
+The push to main deploys whatever it touches (Workers through Cloudflare Workers Builds, games through `deploy-games.yml`) — fine, since releases are intentional shipping events. Mention it in the report.
+
+### 6. Watch and verify
+
+`gh run list --workflow publish.yml --limit 5`, then `gh run watch <id> --exit-status` for each tag's run. Once green, `npm view <pkg> dist-tags` must show the new version (for `factory`, also `npm view @vibedgames/factory-darwin-arm64@<version> version`, which a prerelease under `next` also answers). Registry can lag a few seconds; retry once after `sleep 5` before flagging.
+
+A red run publishes nothing past its failure, but a native package's run may already have published some platform packages before it. If the cause is in CI or on npm (a missing trusted publisher), fix it and `gh run rerun <id>`; already-published packages are skipped, and the rerun builds from the same commit. If the cause is in the release commit, check `npm view <each package of that release>@<version> version` first: only if every one fails with `npm error code E404` and the failed run's log (`gh run view <id> --log`) shows no `npm publish` that succeeded may you delete the tag (`git push origin :refs/tags/<tag> && git tag -d <tag>`), fix on main, and tag the same version again. If any answers, that version is spent, since a retag would skip it and ship a mix of two commits' builds: fix on main and cut the next patch. Any other failure (a timeout, a 5xx) settles nothing: try again later.
 
 ### npm rules
 
-- Never `--force` push or amend prior release commits. If a publish half-succeeds (e.g. one of several packages), commit + tag + push what shipped, then handle the others separately.
-- If `npm publish` fails with `EPUBLISHCONFLICT` (version already on registry), bump again rather than try to overwrite.
-- Tags must be created **after** successful publish + verify, never before. A tag without a matching registry version is worse than no tag.
+- Only CI publishes. Never `npm publish` from a machine: the packages trust `publish.yml` alone, and a local publish carries no provenance.
+- A tag whose run published is final: never move or delete it. If the release was wrong, cut the next patch.
+- Never `--force` push or amend prior release commits.
 - Skipping is the default for packages with no path-scoped commits since their last tag. Pass `--force` to override.
 - Bootstrap: if no prior tag exists for a package, treat all of its history as "the changes" — but cap the changelog bullets at the last 20 commits to keep it readable.
 

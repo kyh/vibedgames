@@ -110,7 +110,7 @@ const generateTools = {
   job_status: generateTool
     .meta(
       titledTool({
-        annotations: { ...external, destructiveHint: true },
+        annotations: { ...external, destructiveHint: true, idempotentHint: true },
         name: "job_status",
         title: "Follow a job",
         description:
@@ -399,7 +399,7 @@ export const tools = {
     .meta(requiresScope("games:write"))
     .meta(
       titledTool({
-        annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
+        annotations: { ...external, destructiveHint: true },
         description: DEPLOY_DESCRIPTION,
         name: "deploy",
         title: "Deploy a game",
