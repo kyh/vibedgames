@@ -298,6 +298,8 @@ describe("mcp endpoint", () => {
 
     assert.strictEqual(byName.get("games_delete")?.annotations?.destructiveHint, true);
     assert.strictEqual(byName.get("deploy")?.annotations?.destructiveHint, true);
+    assert.strictEqual(byName.get("deploy")?.annotations?.openWorldHint, true);
+    assert.strictEqual(byName.get("generate_status")?.annotations?.destructiveHint, true);
 
     for (const name of [
       "generate_image",
