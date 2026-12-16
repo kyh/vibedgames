@@ -1,0 +1,72 @@
+.claude-button {
+  --claude-button-fill: #ffffff;
+  --claude-button-fill-hover: #f5f4ed;
+  --claude-button-text: #141413;
+  --claude-button-border: #87867f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10em / 14);
+  box-sizing: border-box;
+  min-height: calc(40em / 14);
+  padding: calc(8em / 14) calc(12em / 14);
+  border: 1px solid var(--claude-button-border);
+  border-radius: calc(8em / 14);
+  background: var(--claude-button-fill);
+  font:
+    500 0.875rem/1.4286 ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-size: 0.875rem;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.dark .claude-button,
+.claude-button-dark {
+  --claude-button-fill: #141413;
+  --claude-button-fill-hover: #262624;
+  --claude-button-text: #faf9f5;
+  --claude-button-border: #73726c;
+}
+
+.claude-button,
+.claude-button:link,
+.claude-button:visited,
+.claude-button:hover,
+.claude-button:focus,
+.claude-button:active {
+  color: var(--claude-button-text);
+  text-decoration: none;
+}
+
+.claude-button:hover {
+  background: var(--claude-button-fill-hover);
+}
+
+.claude-button:focus-visible {
+  outline: 2px solid var(--claude-button-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--claude-button-fill);
+}
+
+.claude-button:disabled {
+  cursor: progress;
+}
+
+.claude-button svg {
+  flex: none;
+  width: calc(20em / 14);
+  height: calc(20em / 14);
+}
+
+.claude-button path {
+  fill: #d97757;
+  stroke: none;
+}
