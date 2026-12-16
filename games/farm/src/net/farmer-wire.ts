@@ -1,4 +1,4 @@
-import { FixedRate, Interpolator, lerp } from "@vibedgames/multiplayer";
+import { FixedRate, Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
 
 import { NET_TICK_HZ } from "../config.ts";
 import { CHAR_FRAMES } from "../data/character.ts";
@@ -14,6 +14,8 @@ export interface FarmerSample {
   moving: boolean;
   /** Off the farm (down the mine): not drawn. */
   away: boolean;
+  /** Bumped by the sender each time the farmer is put somewhere new (a door, a respawn): never glide across one. */
+  warp: number;
   /** The sender's clip, or null for a sender that reports motion only. */
   clip: CharAction | null;
   /** Bumped by the sender each time a clip (re)starts. */
@@ -71,7 +73,8 @@ export const blendFarmer = (a: FarmerSample, b: FarmerSample, k: number) => {
  * default 100 ms, or more on a jittery route or a page too busy to read its
  * messages on time, so the farmer's stream never runs dry.
  */
-export const farmerTrack = () => new Interpolator({ lerp: blendFarmer });
+export const farmerTrack = (clock = new RemoteClock()) =>
+  new Interpolator({ clock, lerp: blendFarmer });
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -87,6 +90,7 @@ export class FarmerSender {
   private seekRevision = -1;
   private seekPlaying = false;
   private gone = false;
+  private warps = 0;
 
   /**
    * This frame's update, or null between ticks. `now` is the room's server
@@ -120,6 +124,11 @@ export class FarmerSender {
     this.gone = false;
   }
 
+  /** The farmer was put somewhere new: peers show it there at once instead of gliding. */
+  warp() {
+    this.warps += 1;
+  }
+
   private snapshot(body: FarmerBody, moving: boolean, revision: number, now: number) {
     const { anims } = body;
 
@@ -128,6 +137,7 @@ export class FarmerSender {
       h: false,
       m: moving,
       t: this.nextStamp(now),
+      w: this.warps,
       x: round1(body.x),
       y: round1(body.y),
     };
@@ -181,6 +191,7 @@ export const readFarmer = (state: JsonValue | undefined) => {
     moving: state.m === true,
     playing: state.p !== false,
     revision: 0,
+    warp: isJsonNumber(state.w) ? state.w : 0,
     x,
     y,
   };

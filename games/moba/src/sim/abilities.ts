@@ -7,7 +7,7 @@ import { dist, dist2, pointSegDist } from "./math.ts";
 import type { Vec2 } from "./math.ts";
 import { addStatus, cleanseSlows, disabled, silenced, spellAmp } from "./stats.ts";
 import type { GroundEffect, Unit, World } from "./types.ts";
-import { nextId } from "./types.ts";
+import { nextId, warp } from "./types.ts";
 
 const TICK = 0.5;
 
@@ -287,6 +287,7 @@ const castDuskblade: Caster = ({ w, c, def, rank, p, target }) => {
       const ang = Math.atan2(p.y - c.y, p.x - c.x);
       c.x += Math.cos(ang) * d;
       c.y += Math.sin(ang) * d;
+      warp(c);
       c.path = [];
       c.order = { type: "idle" };
       addStatus(c, {
@@ -348,6 +349,7 @@ const castDuskblade: Caster = ({ w, c, def, rank, p, target }) => {
       addStatus(c, { kind: "untargetable", until: w.now + v(def, "untargetable", rank) * 1000 });
       c.x = target.x + (c.x < target.x ? 30 : -30);
       c.y = target.y + 6;
+      warp(c);
       const total = per * (strikes - 1) + per * v(def, "critMult", rank);
       dealDamage(w, c, target, total, "physical", { crit: true });
       w.fx.push({
@@ -658,6 +660,7 @@ const castBoomtinker: Caster = ({ w, c, def, rank, p, amp }) => {
       const from = { x: c.x, y: c.y };
       c.x = p.x;
       c.y = p.y;
+      warp(c);
       c.path = [];
       c.order = { type: "idle" };
       addStatus(c, { kind: "unstoppable", until: w.now + 400 });

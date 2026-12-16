@@ -178,6 +178,11 @@ const createServer = (clock: Clock) => {
     },
     drop: (id: string) => {
       downlinks.delete(id);
+
+      for (const changes of pending.values()) {
+        changes.delete(id);
+      }
+
       schedule(id, null);
     },
     receive: (message: InputWire) => {
@@ -274,8 +279,6 @@ const createClient = (clock: Clock, server: Server, roll: () => number, opts: Cl
         for (let tick = n + 1; tick <= message.n; tick += 1) {
           applyTick(tick, missed.get(tick) ?? {});
         }
-
-        driver?.relearn();
       }
 
       if (heldInput !== null) {
@@ -334,6 +337,7 @@ const createClient = (clock: Clock, server: Server, roll: () => number, opts: Cl
     drop: () => {
       connected = false;
       downlink.cut();
+      uplink.cut();
       server.drop(opts.id);
     },
     play: (pilot: (view: SimState, now: number) => SlotInput) => {

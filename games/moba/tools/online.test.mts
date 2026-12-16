@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ServerClock, netStats, parseJson } from "@vibedgames/multiplayer";
+import { RemoteClock, ServerClock, netStats, parseJson } from "@vibedgames/multiplayer";
 
 import { SIM_DT } from "../src/data/config.ts";
 import { restoreHostState } from "../src/net/host-state.ts";
@@ -13,6 +13,7 @@ import { parseIntent } from "../src/net/protocol.ts";
 import type { Intent } from "../src/net/protocol.ts";
 import { emptyGuestWorld, encodeWorld, sharedSnapAt, sharedSnapshot } from "../src/net/snapshot.ts";
 import { TickEncoder, applyTick, parseTick } from "../src/net/stream.ts";
+import { castAbility } from "../src/sim/abilities.ts";
 import { dealDamage } from "../src/sim/combat.ts";
 import type { Vec2 } from "../src/sim/math.ts";
 import type { FxEvent, World } from "../src/sim/types.ts";
@@ -257,6 +258,7 @@ interface StreamGuest {
   readonly heroId: string;
   readonly view: World;
   readonly mirror: GuestMirror;
+  readonly clock: RemoteClock;
   readonly predictor: HeroPredictor;
   readonly down: Link;
   frame: (now: number) => void;
@@ -265,7 +267,8 @@ interface StreamGuest {
 
 const streamGuest = (heroId: string, down: Link) => {
   const view = emptyGuestWorld();
-  const mirror = new GuestMirror(view);
+  const clock = new RemoteClock();
+  const mirror = new GuestMirror(view, clock);
   const predictor = new HeroPredictor();
 
   const take = (payload: JsonValue, now: number) => {
@@ -295,6 +298,7 @@ const streamGuest = (heroId: string, down: Link) => {
   };
 
   return {
+    clock,
     down,
     drawn: (id = heroId) => {
       const u = view.units.get(id);
@@ -577,7 +581,7 @@ test("effects are never lost, however many ticks land in one frame", () => {
   const host = createWorld(4244);
   spawnHero(host, "ironvow", "radiant", "guest", false, 2);
   const view = emptyGuestWorld();
-  const mirror = new GuestMirror(view);
+  const mirror = new GuestMirror(view, new RemoteClock());
   const encoder = new TickEncoder();
   mirror.keyframe(structuredClone(encodeWorld(host)), SERVER_EPOCH_MS, true);
   encoder.reset(host);
@@ -730,6 +734,7 @@ test("through a host migration the others play straight on: one clock, no reset,
       host.guests.push(c.down);
       host.keyframe(now);
       c.mirror.hostChanged();
+      c.clock.relearn();
       guests = [c];
     }
 
@@ -815,6 +820,7 @@ test("a new host's slower route is eased onto: the view keeps its delay in hand"
       host.guests.push(fromB);
       host.keyframe(now);
       c.mirror.hostChanged();
+      c.clock.relearn();
     }
 
     host?.frame(now);
@@ -868,6 +874,7 @@ test("a guest back from a drop by a slower route keeps its delay in hand", () =>
     if (f === DROPS) {
       a.guests.length = 0;
       c.mirror.reset();
+      c.clock.relearn();
       route = slow;
     }
 
@@ -895,4 +902,56 @@ test("a guest back from a drop by a slower route keeps its delay in hand", () =>
       `${(f - BACK) / 60} s back: trails by ${after} ms, ${before} before the drop`,
     );
   }
+});
+
+test("a blink jumps on the host's timeline: no glide across, never early", () => {
+  const world = createWorld(4260);
+  const watcher = spawnHero(world, "ironvow", "radiant", "c", false, 4);
+  const runner = spawnHero(world, "duskblade", "radiant", "r", false, 3);
+  assert.ok(runner.hero);
+  runner.hero.abilities.Q.rank = 1;
+  const c = streamGuest(watcher.id, link(60, 20));
+  const a = streamHost(world, readServerClock(-12));
+  a.guests.push(c.down);
+  a.keyframe(0);
+  const BLINK = 90;
+  const from = { x: runner.x, y: runner.y };
+  let to = from;
+  let landedAt = Number.NaN;
+  let now = 0;
+
+  for (let f = 1; f <= BLINK + 60; f += 1) {
+    now += FRAME_MS;
+
+    if (f === BLINK) {
+      assert.ok(castAbility(world, runner, { key: "Q", point: { x: from.x + 300, y: from.y } }));
+      to = { x: runner.x, y: runner.y };
+    }
+
+    a.frame(now);
+    c.frame(now);
+
+    if (f < BLINK) {
+      continue;
+    }
+
+    const drawn = c.drawn(runner.id);
+
+    const off = Math.min(
+      Math.hypot(drawn.x - from.x, drawn.y - from.y),
+      Math.hypot(drawn.x - to.x, drawn.y - to.y),
+    );
+
+    assert.ok(off < 1, `frame ${f}: drawn ${off.toFixed(1)} px off both ends of the blink`);
+
+    if (Number.isNaN(landedAt) && Math.hypot(drawn.x - to.x, drawn.y - to.y) < 1) {
+      landedAt = now;
+    }
+  }
+
+  assert.ok(Math.hypot(to.x - from.x, to.y - from.y) > 100, "the blink went somewhere");
+  assert.ok(
+    landedAt - (now - 60 * FRAME_MS) >= INTERP_DELAY_MS,
+    `drawn landing ${landedAt - (now - 60 * FRAME_MS)} ms after the cast`,
+  );
 });

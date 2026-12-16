@@ -2,6 +2,7 @@ import type { JsonObject } from "../data/json.ts";
 import { FULL_SNAPSHOT_TICKS, MAX_CATCH_UP_TICKS, SIM_DT } from "../data/config.ts";
 import type { FxEvent, Unit, World } from "../sim/types.ts";
 import { step } from "../sim/world.ts";
+import { StepBlend } from "../sim/step-blend.ts";
 import { FrameEncoder } from "./frames.ts";
 import { InputBuffer, applyInput } from "./input.ts";
 import type { InputPacket } from "./input.ts";
@@ -13,6 +14,8 @@ const TICK_MS = SIM_DT * 1000;
 export interface HostLink {
   /** The room's server time (ms) — every stamp on the wire. */
   now: () => number;
+  /** Whether `now` reads the server's time yet: until then nothing is sent. */
+  ready: () => boolean;
   /** The hero a guest's input may drive this tick, or null (dead, gone, round over). */
   inputHero: (ownerId: string) => Unit | null;
   sendFrame: (frame: Frame) => void;
@@ -31,6 +34,16 @@ export class HostNet {
   private fullAt = Number.NEGATIVE_INFINITY;
   private phase: World["phase"] | null = null;
   private lastStamp = Number.NEGATIVE_INFINITY;
+  private readonly blend: StepBlend;
+
+  constructor(blend = new StepBlend()) {
+    this.blend = blend;
+  }
+
+  /** How far into the next tick the wall clock is (0–1): where to draw between the last two. */
+  get alpha() {
+    return this.acc / TICK_MS;
+  }
 
   /** Queue a guest's input packet for the tick it is due on. */
   receive(ownerId: string, packet: InputPacket) {
@@ -72,6 +85,12 @@ export class HostNet {
   /** Publish the world now rather than on the next tick — a new match must
    *  reach shared state with its generation in the same patch. */
   publishNow(world: World, link: HostLink) {
+    if (!link.ready()) {
+      this.resync();
+
+      return;
+    }
+
     this.phase = world.phase;
     this.fullAt = this.tick;
     link.publish(encodeWorld(world), this.stamp(link.now()));
@@ -132,11 +151,20 @@ export class HostNet {
       }
     }
 
+    this.blend.remember(world);
+
     if (playing) {
       step(world);
     }
 
     this.collectFx(world);
+
+    if (!link.ready()) {
+      this.resync();
+      this.outFx.length = 0;
+
+      return;
+    }
 
     if (world.phase !== this.phase || this.tick - this.fullAt >= FULL_SNAPSHOT_TICKS) {
       this.phase = world.phase;

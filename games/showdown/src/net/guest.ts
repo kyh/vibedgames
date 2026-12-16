@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { RemoteClock } from "@vibedgames/multiplayer";
 
 import { placeLob } from "../combat/bombs.ts";
 import {
@@ -20,10 +21,9 @@ import { pushOwnApart } from "../roster-sim.ts";
 import { clamp } from "../utils.ts";
 import { GRID } from "../world/grid.ts";
 import { conformGroundGeometry } from "../world/terrain.ts";
-import { FrameClock } from "./frame-clock.ts";
 import { spawnFromNet } from "./host.ts";
 import { IntentLink } from "./intent-link.ts";
-import { maxHpFor, PuppetTrack } from "./interpolation.ts";
+import { hostRenderTime, maxHpFor, PuppetTrack } from "./interpolation.ts";
 import type { FxRecord, LobRow, ShotRow } from "./presentation.ts";
 import { replayBatch } from "./presentation.ts";
 import type { Arrival } from "./session.ts";
@@ -109,7 +109,7 @@ export class GuestView implements GhostSink {
   /** Sequence of the last frame folded in. */
   seq = -1;
   private readonly game: Game;
-  private readonly clock = new FrameClock();
+  private readonly clock: RemoteClock;
   private readonly tracks = new Map<Brawler, PuppetTrack>();
   private roster: Brawler[] = [];
   private rosterVersion = -1;
@@ -129,8 +129,10 @@ export class GuestView implements GhostSink {
   private ownHp = 0;
   private ownReady = false;
 
-  constructor(game: Game) {
+  /** `clock` times the host's frames: the client's `hostClock`, relearnt on every host change and reconnect. */
+  constructor(game: Game, clock: RemoteClock) {
     this.game = game;
+    this.clock = clock;
     this.link = new IntentLink(() => game.session);
   }
 
@@ -146,7 +148,7 @@ export class GuestView implements GhostSink {
   get interpDelayMs() {
     const now = this.clock.synced ? (this.game.session?.serverTime() ?? null) : null;
 
-    return now === null ? null : Math.round(now - this.clock.renderTime(performance.now()));
+    return now === null ? null : Math.round(now - hostRenderTime(this.clock, performance.now()));
   }
 
   /** Where this guest last drew its own body — newer than any frame, for a promotion. */
@@ -188,10 +190,13 @@ export class GuestView implements GhostSink {
     this.enqueue(stamp, arrival);
   }
 
-  /** Per step, before the bodies move: the local phase clock, remote poses, due events. */
-  update(dt: number, now: number) {
+  /** Per sim step, before the bodies move: the local phase clock. */
+  update(dt: number) {
     this.tickPhase(dt);
+  }
 
+  /** Per rendered frame at local time `now`: remote bodies where the host's stream is drawn, and the events it has reached. */
+  draw(now: number) {
     if (!this.clock.synced) {
       return;
     }
@@ -200,7 +205,7 @@ export class GuestView implements GhostSink {
       track.pose(b, now, this.game.world);
     }
 
-    this.playDue(this.clock.renderTime(now));
+    this.playDue(hostRenderTime(this.clock, now));
   }
 
   /** After the bodies moved: the push other bodies give ours, then the host's correction. */
@@ -243,8 +248,8 @@ export class GuestView implements GhostSink {
    * The host changed: new acknowledgments, and our input must reach it at
    * once. Its frames are stamped on the same server clock as the last host's,
    * so the timeline — remote bodies, queued rows and events — runs straight
-   * on; the frame clock relearns the new host's route from its first frame and
-   * eases onto it.
+   * on; the client's `hostClock` relearns the new host's route from its first
+   * frame and eases onto it.
    */
   hostChanged() {
     this.prediction.reset(this.own);
@@ -394,7 +399,7 @@ export class GuestView implements GhostSink {
     this.link.resend();
   }
 
-  private applyFrame(frame: FrameState, { host, receivedAt }: Arrival) {
+  private applyFrame(frame: FrameState, { receivedAt }: Arrival) {
     this.seq = frame.seq;
 
     if (this.game.session) {
@@ -402,7 +407,7 @@ export class GuestView implements GhostSink {
     }
 
     this.lastFrameT = frame.t;
-    this.clock.arrived(frame.t, receivedAt, host);
+    this.clock.observe(frame.t, receivedAt);
     this.syncPhase(frame);
 
     for (const [i, state] of frame.brawlers.entries()) {

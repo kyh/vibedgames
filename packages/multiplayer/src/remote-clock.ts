@@ -10,6 +10,25 @@ const HOLD_PERCENTILE = 0.95;
 const GAP_HISTORY = 8;
 const MIN_SILENCE_MS = 300;
 const CLOCK_RESTART_MS = 1000;
+const CLOCK_JUMP_MS = 3_600_000;
+
+const live = new Set<WeakRef<RemoteClock>>();
+
+/**
+ * Relearn every live `RemoteClock` on the page: the client calls this when its
+ * own connection comes back, since every sender's route to it is new.
+ */
+export const relearnAllClocks = () => {
+  for (const ref of live) {
+    const clock = ref.deref();
+
+    if (clock === undefined) {
+      live.delete(ref);
+    } else {
+      clock.relearn();
+    }
+  }
+};
 
 /**
  * The clock an `Interpolator` renders against: something that learns from
@@ -54,8 +73,11 @@ export interface RemoteClockOptions {
  * jumping it.
  *
  * One clock per sender: share it across every entity that sender reports (a
- * host's world snapshot). Stamps in server time carry straight on through a
- * host change, so `relearn()` the clock then; the new host's route differs.
+ * host's world snapshot: use the client's `hostClock`, which relearns itself
+ * when the host changes). Every clock relearns itself when this page's own
+ * connection comes back. A stamp more than an hour ahead of the last one is a
+ * new timebase (a sender that stamped `serverNow()` before its clock synced),
+ * and resets the clock rather than skewing it.
  */
 export class RemoteClock implements SenderClock {
   private readonly windowMs: number;
@@ -72,6 +94,7 @@ export class RemoteClock implements SenderClock {
 
   constructor(options: RemoteClockOptions = {}) {
     this.windowMs = options.windowMs ?? 3000;
+    live.add(new WeakRef(this));
   }
 
   /** True once at least one timestamp has been observed. */
@@ -86,6 +109,10 @@ export class RemoteClock implements SenderClock {
    * updates (a shot between two poses) reads as one more update and shrinks it.
    */
   observe(sentAt: number, receivedAt: number = now()) {
+    if (this.lastStamp !== null && sentAt - this.lastStamp > CLOCK_JUMP_MS) {
+      this.reset();
+    }
+
     const offset = receivedAt - sentAt;
     const head = this.buckets.at(-1);
 

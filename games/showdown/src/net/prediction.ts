@@ -3,6 +3,7 @@ import { Reconciler } from "@vibedgames/multiplayer";
 import type { EvasionState } from "../entities/evasion.ts";
 import { KNOCK_DECAY } from "../entities/movement.ts";
 import type { LeapArc, Planar } from "../entities/movement.ts";
+import { SIM_STEP_MS } from "./protocol.ts";
 
 /** Errors at or under this are left alone (world units): one frame of timing slack at full speed. */
 export const DEAD_ZONE = 0.12;
@@ -80,12 +81,21 @@ export class OwnPrediction {
     smoothingMs: 100,
     snapDistance: SNAP_DISTANCE,
   });
-  /** Local sim time (ms), advanced by the guest loop one step at a time. */
+  /**
+   * Local sim time (ms), advanced by the guest loop one fixed step at a time.
+   * The host steps the same SIM_STEP_MS and reports how many whole steps the
+   * newest intent has run (`ackAge`), so a row lands exactly on a step this
+   * history recorded.
+   */
   clock = 0;
+  /** Fixed sim steps begun so far: the tick an intent leaving this step carries. */
+  tick = 0;
   /** How far the host's copy trails the prediction (ms, smoothed): about one round trip. */
   lagMs: number | null = null;
   /** Size of the last correction the host asked for (world units), for diagnostics. */
   lastError = 0;
+  /** Host rows matched against the history, and how many of those moved the body (diagnostics). */
+  readonly corrections = { corrected: 0, errorMax: 0, errorSum: 0, matched: 0 };
   private stepStart = 0;
   private seq = 0;
   private readonly sentAt = new Map<number, number>();
@@ -103,6 +113,7 @@ export class OwnPrediction {
   beginStep(dtMs: number) {
     this.stepStart = this.clock;
     this.clock += dtMs;
+    this.tick += 1;
   }
 
   /** Allocate the sequence number for an intent leaving this step. */
@@ -143,7 +154,7 @@ export class OwnPrediction {
   private momentOf(row: OwnRow) {
     const sent = row.ack > 0 ? this.sentAt.get(row.ack) : undefined;
 
-    return sent === undefined ? null : sent + row.ackAge;
+    return sent === undefined ? null : sent + Math.round(row.ackAge / SIM_STEP_MS) * SIM_STEP_MS;
   }
 
   private awaits(ack: number, at: number) {
@@ -190,9 +201,21 @@ export class OwnPrediction {
       this.reconciler.reconcile(row.x, row.z, at);
       const { pending } = this.reconciler;
       this.lastError = Math.hypot(pending.x, pending.y);
+      this.tally(this.lastError);
     }
 
     return verdict;
+  }
+
+  private tally(error: number) {
+    const stats = this.corrections;
+    stats.matched += 1;
+
+    if (error > 0) {
+      stats.corrected += 1;
+      stats.errorSum += error;
+      stats.errorMax = Math.max(stats.errorMax, error);
+    }
   }
 
   private settleEvade(body: OwnBody, row: OwnRow, at: number | null) {

@@ -20,6 +20,7 @@ import { HostIntents } from "../net/intents.ts";
 import { PeerRoster } from "../net/peer-roster.ts";
 import { PlayerNet } from "../net/player-net.ts";
 import { emptyShared } from "../net/shared-world.ts";
+import { SIM_STEP_S, SimStepper } from "../net/sim-step.ts";
 import { WorldSync } from "../net/world-sync.ts";
 import {
   buildControls,
@@ -88,7 +89,7 @@ const MULTIPLAYER_HOST = import.meta.env.DEV
   ? "http://localhost:8787"
   : "https://party.vibedgames.com";
 
-const ROOM_DEFAULT = "starfall-arena-v9";
+const ROOM_DEFAULT = "starfall-arena-v10";
 
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
 const ROOM = ROOM_PARAM === null || ROOM_PARAM === "" ? ROOM_DEFAULT : ROOM_PARAM;
@@ -148,6 +149,8 @@ export class GameScene extends Scene {
     },
   });
   private readonly roster = new PeerRoster(this.link);
+  private readonly stepper = new SimStepper();
+  private lastFrameAt = Number.NaN;
   private readonly intents = new HostIntents();
   private readonly trauma = new TraumaCamera();
   private hud!: Hud;
@@ -235,11 +238,10 @@ export class GameScene extends Scene {
         isOfflineRequested() ||
         isPlaytestRequested() ||
         new URLSearchParams(location.search).has("trailer"),
-      onReadmitted: () => {
-        this.roster.relearn();
-      },
       onUpdate: () => {
-        this.roster.ingest(performance.now());
+        const perfNow = performance.now();
+        this.roster.ingest(perfNow);
+        this.sync.ingest(perfNow);
       },
       room: ROOM,
     });
@@ -537,6 +539,9 @@ export class GameScene extends Scene {
   }
 
   override update(time: number, delta: number) {
+    const perfNow = performance.now();
+    const elapsedMs = Number.isFinite(this.lastFrameAt) ? perfNow - this.lastFrameAt : 0;
+    this.lastFrameAt = perfNow;
     const dt = Math.min(delta, 100) / 1000;
     this.pad.update();
 
@@ -562,7 +567,6 @@ export class GameScene extends Scene {
     }
 
     const now = simNow();
-    const perfNow = performance.now();
     this.roster.refresh(perfNow);
 
     this.ensureSpawned();
@@ -575,17 +579,8 @@ export class GameScene extends Scene {
     this.weapons.updateBeams(dt, now);
     this.weapons.tickMines(now);
     this.weapons.tickSentry(now);
-    this.sync.advanceWorld(dt, now);
-    this.sync.reconcile(now);
+    const stepped = this.stepWorld(now, perfNow, elapsedMs, dt);
     this.remoteFire.update(perfNow);
-
-    if (this.link.amHost) {
-      this.host.hostTick(now, dt, delta);
-
-      if (this.sync.roomHasWorld()) {
-        this.hud.observeBossEncounters(this.world);
-      }
-    }
 
     this.hits.detectMyHits(now);
     this.shield.detectIncomingDamage(now, dt);
@@ -609,7 +604,11 @@ export class GameScene extends Scene {
 
     this.hud.tickSector(now);
     this.intents.flush(this.link);
-    this.net.netSend(delta, now);
+    this.net.netSend(elapsedMs, now);
+
+    if (stepped) {
+      this.stepper.drawBetween(this.world);
+    }
 
     this.shipView.syncShips(now);
     this.view.syncAsteroids(now);
@@ -632,7 +631,33 @@ export class GameScene extends Scene {
     this.syncScreenUi();
     this.hud.updateBattlePresentation(now);
     this.hud.updateHud(now);
+    this.stepper.restore();
     this.publishDiag();
+  }
+
+  private stepWorld(now: number, perfNow: number, elapsedMs: number, dt: number) {
+    if (!this.link.amHost) {
+      this.stepper.idle();
+      this.sync.reconcile(now, perfNow, dt);
+
+      return false;
+    }
+
+    const steps = this.stepper.advance(perfNow);
+
+    for (let i = 0; i < steps; i += 1) {
+      this.stepper.remember(this.world);
+      this.sync.advanceWorld(SIM_STEP_S);
+      this.host.hostTick(now - this.stepper.behindMs(i, steps), SIM_STEP_S);
+    }
+
+    this.host.hostShare(elapsedMs, now - this.stepper.behindMs(steps - 1, steps));
+
+    if (this.sync.roomHasWorld()) {
+      this.hud.observeBossEncounters(this.world);
+    }
+
+    return true;
   }
 
   private readonly onViewportChange = () => {
@@ -748,6 +773,7 @@ export class GameScene extends Scene {
     diag.player.speed = Math.hypot(this.pilot.shipVX, this.pilot.shipVY);
     diag.entities = this.world.enemies.length + this.world.asteroids.length;
     diag.beams = this.weapons.beams.length;
+    this.publishNet();
 
     if (PLAYTEST_SURFACE) {
       this.publishSenses();
@@ -765,6 +791,31 @@ export class GameScene extends Scene {
             y: b.y,
           }
         : null;
+  }
+
+  private publishNet() {
+    const { myId, offline, peerStates } = this.link;
+
+    if (offline || myId === null || myId === "") {
+      diag.net = null;
+
+      return;
+    }
+
+    const net = diag.net ?? { drawn: {}, id: myId, self: null };
+    net.id = myId;
+    const { pilot } = this;
+    net.self = pilot.spawned && pilot.alive ? { x: pilot.shipX, y: pilot.shipY } : null;
+    const drawn: Record<string, Vec> = {};
+
+    for (const [id, st] of peerStates) {
+      if (st?.present === true && st.alive) {
+        drawn[id] = { x: st.x, y: st.y };
+      }
+    }
+
+    net.drawn = drawn;
+    diag.net = net;
   }
 
   private publishSenses() {

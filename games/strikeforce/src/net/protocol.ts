@@ -20,7 +20,7 @@ export const MATCH_HZ = 10;
 export const BODY_HZ = 20;
 export const MATCH_KEY = "match";
 
-/** The host's bots: `{ [botId]: [t, x, y, z, yaw, pitch] }`, at BODY_HZ. */
+/** The host's bots: `{ [botId]: [t, x, y, z, yaw, pitch, alive(1|0), life] }`, at BODY_HZ. */
 export const BOTS_KEY = "bots";
 
 /** Events. Payloads are positional arrays to keep the wire small. */
@@ -33,7 +33,10 @@ export const EV = {
   hurt: "hurt",
   /** host → everyone: `[killerId, victimId, head(1|0)]` */
   kill: "kill",
-  /** anyone → others: `[mx, my, mz, ex, ey, ez, weapon(0 rifle | 1 pistol)]` */
+  /**
+   * anyone → others: `[mx, my, mz, ex, ey, ez, weapon(0 rifle | 1 pistol), t, botId?]`,
+   * `t` the serverNow() it was fired at; a host's bot names itself.
+   */
   shot: "shot",
 } as const;
 

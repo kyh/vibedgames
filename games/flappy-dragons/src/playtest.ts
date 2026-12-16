@@ -66,6 +66,13 @@ const coinLine: Line = (diag) => {
   return Math.min(LINE_LOW, Math.max(LINE_HIGH, coinFromCentre + FLAP_RISE / 2));
 };
 
+/** The thread_gap pilot as a plain predicate: true on the frames it would flap (the DEV `?auto` driver). */
+export const createAutopilot = () => {
+  const fly = createPilot()(() => LINE_CENTRE);
+
+  return (diag: FlappyDiagnostics) => fly(diag) === FLAP;
+};
+
 export const publishPlaytestSurface = (scene: GameScene) => {
   publishDiagnostics(() => scene.diagnostics());
   publishTestHooks({

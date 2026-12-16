@@ -28,6 +28,9 @@ const MAX_LEAD_MS = 250;
 const LATE_STEP_MS = 8;
 const ON_TIME_STEP_MS = 0.4;
 const SNAP_TICKS = 30;
+const CATCH_UP_TICKS = 3;
+const HORIZON_SLEW = 0.1;
+const MAX_FILL_TICKS = 6;
 const RIVAL_DELAY_MS = 50;
 
 const slotInputs: (record: MatchRecord, inputs: Record<string, JsonValue> | null) => SlotInputs = (
@@ -51,6 +54,7 @@ export class TickDriver {
   private leadMs: number;
   private lastSent: SlotInput | null = null;
   private sampled = Number.NEGATIVE_INFINITY;
+  private lastServerMs = Number.NaN;
 
   constructor(room: TickRoom, record: MatchRecord, mySlot: Slot) {
     this.room = room;
@@ -120,12 +124,6 @@ export class TickDriver {
     return (this.rival.renderTime(localNow) - this.record.epoch) / TICK_MS + 1;
   }
 
-  /** Back from a drop, the ticks missed meanwhile came in one burst, which
-   *  says nothing about how the stream arrives: measure it afresh. */
-  relearn() {
-    this.ticks.relearn();
-  }
-
   /**
    * Each frame: move the horizon with the server's clock, send this player's
    * input for the newest tick when it changed, and predict up to it. Returns
@@ -147,24 +145,61 @@ export class TickDriver {
     }
 
     this.adaptLead();
-    const target = (this.room.serverNow() - clock.epoch + this.leadMs) / clock.ms;
-    this.horizon = target < this.horizon - SNAP_TICKS ? target : Math.max(this.horizon, target);
+    const serverMs = this.room.serverNow();
+    const target = (serverMs - clock.epoch + this.leadMs) / clock.ms;
+    this.horizon = this.slewHorizon(target, (serverMs - this.lastServerMs) / clock.ms);
+    this.lastServerMs = serverMs;
     const tick = Math.floor(this.horizon);
 
     if (tick > this.sampled) {
+      const from = this.sampled;
       this.sampled = tick;
-
-      if (!sameInput(input, this.lastSent)) {
-        const at = Math.max(tick, this.engine.confirmedTick + 1);
-        this.engine.setLocal(at, input);
-        this.room.sendInput(encodeInput(input), at);
-        this.lastSent = input;
-      }
+      this.sendThrough(from, tick, input);
     }
 
     this.engine.predictTo(tick);
 
     return this.horizon;
+  }
+
+  private sendThrough(from: number, tick: number, input: SlotInput) {
+    const prev = this.lastSent;
+    const span = tick - from;
+
+    if (prev !== null && span > 1 && span <= MAX_FILL_TICKS && prev.x !== input.x) {
+      for (let t = Math.max(from + 1, this.engine.confirmedTick + 1); t < tick; t += 1) {
+        this.send(t, { ...prev, x: Math.round(prev.x + ((input.x - prev.x) * (t - from)) / span) });
+      }
+    }
+
+    this.send(Math.max(tick, this.engine.confirmedTick + 1), input);
+  }
+
+  private send(at: number, input: SlotInput) {
+    if (sameInput(input, this.lastSent)) {
+      return;
+    }
+
+    this.engine.setLocal(at, input);
+    this.room.sendInput(encodeInput(input), at);
+    this.lastSent = input;
+  }
+
+  private slewHorizon(target: number, elapsed: number) {
+    const free = this.horizon + elapsed;
+    const gap = target - free;
+
+    if (!(elapsed > 0) || gap > CATCH_UP_TICKS || target < this.horizon - SNAP_TICKS) {
+      return target < this.horizon - SNAP_TICKS ? target : Math.max(this.horizon, target);
+    }
+
+    if (gap < -CATCH_UP_TICKS) {
+      return Math.max(this.horizon, target);
+    }
+
+    const slew = elapsed * HORIZON_SLEW;
+
+    return free + Math.min(slew, Math.max(-slew, gap));
   }
 
   private catchUp() {

@@ -63,6 +63,15 @@ const MAX_EXTRAPOLATE_MS = 100;
 
 const scratch = { x: 0, y: 0, z: 0 };
 
+/**
+ * The moment the host's stream is drawn at, local time `localNow`: INTERP_DELAY_MS
+ * behind `clock`, or as far as the stream needs — what every puppet's
+ * `Interpolator` renders at. Rows, fx and loot changes play at this moment
+ * too, so each lands with the body it belongs to.
+ */
+export const hostRenderTime = (clock: SenderClock, localNow: number) =>
+  clock.now(localNow) - Math.max(INTERP_DELAY_MS, clock.hold?.(localNow, INTERP_DELAY_MS) ?? 0);
+
 export const maxHpFor = (def: BrawlerDef, cubes: number) => def.hp + cubes * TUNING.cubeHp;
 
 /** Fold a host row's discrete state into a puppet, `age` seconds after the frame that carried it. */

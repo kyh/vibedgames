@@ -13,17 +13,27 @@ interface Pose {
   x: number;
   y: number;
   yaw: number;
+  life: number;
 }
 
-const lerpPose = (a: Pose, b: Pose, k: number) => ({
-  x: lerp(a.x, b.x, k),
-  y: lerp(a.y, b.y, k),
-  yaw: lerpAngle(a.yaw, b.yaw, k),
-});
-
 const TELEPORT_DIST = 6;
-const MAX_AHEAD_MS = 150;
+const MAX_AHEAD_MS = 100;
 const MAX_SHOT_AHEAD_MS = 150;
+
+const lerpPose = (a: Pose, b: Pose, k: number) => {
+  const jump = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 > TELEPORT_DIST * TELEPORT_DIST;
+
+  if (jump || a.life !== b.life) {
+    return k < 1 ? a : b;
+  }
+
+  return {
+    life: b.life,
+    x: lerp(a.x, b.x, k),
+    y: lerp(a.y, b.y, k),
+    yaw: lerpAngle(a.yaw, b.yaw, k),
+  };
+};
 
 const readOnly: (clock: RemoteClock) => SenderClock = (clock) => ({
   hold: (localNow, floor) => clock.hold(localNow, floor),
@@ -55,7 +65,21 @@ interface RemoteBody {
   pose: Pose;
   aimX: number;
   aimY: number;
-  pushed: Pose | null;
+  alive: boolean;
+}
+
+interface Due {
+  t: number;
+  n: number;
+  gt: number;
+  frame: Frame | null;
+  snap: Snapshot | null;
+}
+
+interface Mark {
+  t: number;
+  n: number;
+  gt: number;
 }
 
 interface ShotBase {
@@ -399,8 +423,16 @@ const applyScalars = (world: World, frame: Frame) => {
 };
 
 const updatePose = (body: RemoteBody, row: JsonObject) => {
-  const { x, y, aimX, aimY } = row;
+  const { x, y, aimX, aimY, alive } = row;
   const pose = { ...body.pose };
+
+  if (alive === true || alive === false) {
+    if (alive && !body.alive) {
+      pose.life += 1;
+    }
+
+    body.alive = alive;
+  }
 
   if (isJsonNumber(x)) {
     pose.x = x;
@@ -419,29 +451,49 @@ const updatePose = (body: RemoteBody, row: JsonObject) => {
   body.pose = pose;
 };
 
+const markOf = (frame: Frame) => ({ gt: frame.gt, n: frame.n, t: frame.t });
+
+const ownBase: (x: number, y: number) => OwnReport = (x, y) => ({
+  ack: null,
+  ackAt: null,
+  alive: true,
+  dashUntil: 0,
+  dashVx: 0,
+  dashVy: 0,
+  jumpUntil: 0,
+  n: 0,
+  x,
+  y,
+});
+
 export class NetMirror {
   /**
-   * The host's time as of the newest frame's arrival: the stamp (the room's
-   * server time) a frame landing now by the fastest route of the last few
-   * seconds would carry. Latency only ever adds, so jitter shows as frames
-   * arriving late against it, never early, and the delay bodies render behind
-   * it covers that jitter alone — not the whole host → server → guest trip,
-   * which a fixed delay behind raw server time would have to cover for the
-   * slowest player. It is read off local arrival times, so this guest's own
-   * server-clock estimate plays no part. A new host keeps the timebase and
-   * changes the route: `relearn()` it then. Frames alone teach it.
+   * The host stream's clock: the stamp (the room's server time) a frame
+   * landing now by the fastest route of the last few seconds would carry. The
+   * game passes `client.hostClock`, which relearns itself when the host or
+   * this page's connection changes. Frames alone teach it.
    */
-  readonly clock = new RemoteClock();
+  readonly clock: RemoteClock;
   /** Id of the guest's own hero (predicted, never interpolated). */
   ownId = "";
-  private readonly bodyClock = readOnly(this.clock);
+  private readonly bodyClock: SenderClock;
+  private readonly timeline: Interpolator<number>;
   private readonly bodies = new Map<string, RemoteBody>();
+  private readonly props = new Set<string>();
   private readonly shots = new Map<string, ShotBase>();
-  private latest: { t: number; n: number; gt: number } | null = null;
+  private readonly due: Due[] = [];
+  private head: Mark | null = null;
+  private shown: Mark | null = null;
   private floorNow = Number.NEGATIVE_INFINITY;
   private renderedAt: number | null = null;
   private own: OwnReport | null = null;
   private whole = false;
+
+  constructor(clock = new RemoteClock()) {
+    this.clock = clock;
+    this.bodyClock = readOnly(clock);
+    this.timeline = this.interpolator();
+  }
 
   /**
    * The host → server → guest trip the mirror renders behind (ms): `server`
@@ -459,12 +511,21 @@ export class NetMirror {
     return Math.round(server.now(at) - this.clock.now(at));
   }
 
-  /** Forget interpolation and timing: a new match or a new world (positions
-   *  restart). The clock stays: every host stamps the server's time. */
+  /** The host's time the world is drawn at (local time `localNow`): every body,
+   *  shot, effect and state change from the host is shown on it. */
+  renderTime(localNow: number) {
+    return this.timeline.renderTime(localNow);
+  }
+
+  /** Forget interpolation, timing and waiting updates: a new match or a new
+   *  world (positions restart). The clock stays: every host stamps the server's time. */
   reset() {
     this.bodies.clear();
+    this.props.clear();
     this.shots.clear();
-    this.latest = null;
+    this.due.length = 0;
+    this.head = null;
+    this.shown = null;
     this.floorNow = Number.NEGATIVE_INFINITY;
     this.own = null;
     this.whole = false;
@@ -472,21 +533,21 @@ export class NetMirror {
 
   /**
    * Make this copy the host's world as of the newest frame, ready to step:
-   * the clock on that frame's tick, and remote bodies and projectiles back
-   * where the host last put them (they are drawn behind and ahead of it). The
-   * own hero stays as prediction drew it. False, with nothing touched, unless
-   * the copy is whole — a snapshot that arrived live and every frame since;
-   * the one found on joining misses whatever changed before we arrived.
+   * every update still waiting applied, the clock on that frame's tick, and
+   * remote bodies and projectiles back where the host last put them. The own
+   * hero stays as prediction drew it. False, with nothing touched, unless the
+   * copy is whole — a snapshot that arrived live and every frame since; the
+   * one found on joining misses whatever changed before we arrived.
    */
   takeOver(world: World) {
-    const { latest } = this;
-
-    if (!this.whole || !latest) {
+    if (!this.whole || !this.head) {
       return false;
     }
 
-    world.now = latest.n;
-    world.gameTime = latest.gt;
+    this.applyDue(world, Number.POSITIVE_INFINITY);
+    const { head } = this;
+    world.now = head.n;
+    world.gameTime = head.gt;
 
     for (const [id, body] of this.bodies) {
       const u = world.units.get(id);
@@ -511,10 +572,185 @@ export class NetMirror {
     return true;
   }
 
-  /** Apply one frame. Returns the host's view of the own hero, if present.
-   *  Frames are deltas, so every one is applied, whatever its stamp. */
+  /** Take one frame: bodies learn their newest pose now, everything else waits
+   *  for render time to reach the frame's stamp. Returns the host's view of the
+   *  own hero, if present, at once (prediction reconciles against it). */
   applyFrame(world: World, frame: Frame, receivedAt: number) {
     this.clock.observe(frame.t, receivedAt);
+
+    for (const id of frame.ug ?? []) {
+      this.props.delete(id);
+    }
+
+    for (const [id, row] of Object.entries(frame.u ?? {})) {
+      this.takeRow(world, id, row);
+    }
+
+    this.pushPoses(frame.t, receivedAt);
+
+    if (!this.shown || frame.t > this.shown.t) {
+      this.enqueue({ ...markOf(frame), frame, snap: null });
+    }
+
+    if (!this.head || frame.t > this.head.t) {
+      this.head = markOf(frame);
+    }
+
+    return this.ownReport(frame.n);
+  }
+
+  /** Adopt a full snapshot (the ~1 Hz resync, a late join, a new match).
+   *  `live` is false for the one found on joining, which frames sent before
+   *  we arrived have already moved past. A resync during play waits its turn
+   *  on the timeline; any other is taken at once. */
+  applySnapshot(world: World, snap: Snapshot, t: number | null, receivedAt: number, live: boolean) {
+    if (this.head && snap.now < this.head.n) {
+      this.reset();
+    }
+
+    this.whole = live;
+
+    if (t !== null && this.shown && live) {
+      this.enqueue({ frame: null, gt: snap.gameTime, n: snap.now, snap: structuredClone(snap), t });
+
+      return;
+    }
+
+    const newer = t === null ? [] : this.due.filter((entry) => entry.t > t);
+    this.due.splice(0, this.due.length, ...newer);
+    this.adoptSnapshot(world, snap);
+    this.bodies.clear();
+
+    for (const u of world.units.values()) {
+      if (u.id === this.ownId) {
+        this.own = this.reportOf(u, snap.now);
+      } else if (u.kind === "prop") {
+        this.props.add(u.id);
+      } else {
+        const body = this.body(u.id, u.x, u.y);
+        body.aimX = u.aimX;
+        body.aimY = u.aimY;
+        body.alive = u.alive;
+        body.pose = { life: 0, x: u.x, y: u.y, yaw: Math.atan2(u.aimY, u.aimX) };
+      }
+    }
+
+    if (t !== null) {
+      const mark = { gt: snap.gameTime, n: snap.now, t };
+      this.shown = mark;
+
+      if (!this.head || t > this.head.t) {
+        this.head = mark;
+      }
+
+      this.pushPoses(t, receivedAt);
+    }
+  }
+
+  /** Bring the world to this render frame: the host's updates due by render
+   *  time applied, the sim clock on render time, every remote body at its
+   *  interpolated pose, every projectile at its extrapolated spot. */
+  render(world: World, localNow: number) {
+    if (!this.head) {
+      return;
+    }
+
+    this.renderedAt = localNow;
+    const renderAt = this.renderTime(localNow);
+    this.applyDue(world, renderAt);
+    const { shown } = this;
+
+    if (!shown) {
+      return;
+    }
+
+    const [next] = this.due;
+    let { n, gt } = shown;
+
+    if (next && next.t > shown.t) {
+      const k = Math.min(1, Math.max(0, (renderAt - shown.t) / (next.t - shown.t)));
+      n += (next.n - shown.n) * k;
+      gt += (next.gt - shown.gt) * k;
+    } else if (world.phase === "playing") {
+      const ahead = Math.min(MAX_AHEAD_MS, Math.max(0, renderAt - shown.t));
+      n += ahead;
+      gt += ahead / 1000;
+    }
+
+    world.now = Math.max(this.floorNow, n);
+    world.gameTime = gt + (world.now - n) / 1000;
+    this.floorNow = world.now;
+
+    for (const [id, body] of this.bodies) {
+      const u = world.units.get(id);
+      const pose = body.interp.sample(localNow);
+
+      if (u && pose) {
+        u.x = pose.x;
+        u.y = pose.y;
+        u.aimX = Math.cos(pose.yaw);
+        u.aimY = Math.sin(pose.yaw);
+      }
+    }
+
+    for (const [id, base] of this.shots) {
+      const p = world.projectiles.get(id);
+
+      if (p) {
+        const dt = Math.min(MAX_SHOT_AHEAD_MS, Math.max(0, world.now - base.n)) / 1000;
+        p.x = base.x + p.vx * dt;
+        p.y = base.y + p.vy * dt;
+      }
+    }
+  }
+
+  private interpolator<T>(lerpFn: (a: T, b: T, k: number) => T = (a) => a) {
+    return new Interpolator<T>({ clock: this.bodyClock, delayMs: INTERP_DELAY_MS, lerp: lerpFn });
+  }
+
+  private enqueue(entry: Due) {
+    let at = this.due.length;
+
+    while (at > 0 && (this.due[at - 1]?.t ?? 0) > entry.t) {
+      at -= 1;
+    }
+
+    this.due.splice(at, 0, entry);
+  }
+
+  private applyDue(world: World, renderAt: number) {
+    let applied = 0;
+
+    for (const entry of this.due) {
+      if (entry.t > renderAt) {
+        break;
+      }
+
+      if (entry.frame) {
+        this.applyFrameNow(world, entry.frame);
+      } else if (entry.snap) {
+        this.adoptSnapshot(world, entry.snap);
+      }
+
+      this.shown = { gt: entry.gt, n: entry.n, t: entry.t };
+      applied += 1;
+    }
+
+    if (applied > 0) {
+      this.due.splice(0, applied);
+    }
+  }
+
+  private adoptSnapshot(world: World, snap: Snapshot) {
+    applySnapshot(world, snap);
+    this.shots.clear();
+
+    for (const p of world.projectiles.values()) {
+      this.shots.set(p.id, { n: snap.now, x: p.x, y: p.y });
+    }
+  }
+
+  private applyFrameNow(world: World, frame: Frame) {
     applyScalars(world, frame);
     this.applyUnits(world, frame);
     this.applyProjectiles(world, frame);
@@ -539,98 +775,32 @@ export class NetMirror {
     if (frame.fx) {
       world.fx.push(...frame.fx);
     }
-
-    this.latest = { gt: frame.gt, n: frame.n, t: frame.t };
-    this.pushPoses(world, frame.t, receivedAt);
-
-    return this.ownReport(world, frame.n);
   }
 
-  /** Adopt a full snapshot (the ~1 Hz resync, a late join, a new match).
-   *  `live` is false for the one found on joining, which frames sent before
-   *  we arrived have already moved past. */
-  applySnapshot(world: World, snap: Snapshot, t: number | null, receivedAt: number, live: boolean) {
-    if (this.latest && snap.now < this.latest.n) {
-      this.bodies.clear();
-      this.shots.clear();
-      this.latest = null;
-      this.floorNow = Number.NEGATIVE_INFINITY;
-    }
+  private takeRow(world: World, id: string, row: JsonObject) {
+    if (id === this.ownId) {
+      this.updateOwn(row);
 
-    this.whole = live;
-    applySnapshot(world, snap);
-
-    for (const id of this.bodies.keys()) {
-      const u = world.units.get(id);
-
-      if (!u || u.kind === "prop" || id === this.ownId) {
-        this.bodies.delete(id);
-      }
-    }
-
-    for (const u of world.units.values()) {
-      if (u.id === this.ownId) {
-        this.own = this.reportOf(u, snap.now);
-      } else if (u.kind !== "prop") {
-        const body = this.body(u);
-        body.aimX = u.aimX;
-        body.aimY = u.aimY;
-        body.pose = { x: u.x, y: u.y, yaw: Math.atan2(u.aimY, u.aimX) };
-      }
-    }
-
-    this.shots.clear();
-
-    for (const p of world.projectiles.values()) {
-      this.shots.set(p.id, { n: snap.now, x: p.x, y: p.y });
-    }
-
-    if (t !== null && (!this.latest || live)) {
-      const first = !this.latest;
-      this.latest = { gt: snap.gameTime, n: snap.now, t };
-
-      if (first) {
-        this.pushPoses(world, t, receivedAt);
-      }
-    }
-  }
-
-  /** Bring the world to this render frame: the sim clock, every remote body at
-   *  its interpolated pose, every projectile at its extrapolated spot. */
-  render(world: World, localNow: number) {
-    const { latest } = this;
-
-    if (!latest) {
       return;
     }
 
-    this.renderedAt = localNow;
-    const playing = world.phase === "playing";
-    const ahead = Math.min(MAX_AHEAD_MS, Math.max(0, this.clock.now(localNow) - latest.t));
-    world.now = Math.max(this.floorNow, latest.n + (playing ? ahead : 0));
-    this.floorNow = world.now;
-    world.gameTime = latest.gt + (playing ? (world.now - latest.n) / 1000 : 0);
-
-    for (const [id, body] of this.bodies) {
-      const u = id === this.ownId ? undefined : world.units.get(id);
-      const pose = body.interp.sample(localNow);
-
-      if (u && pose) {
-        u.x = pose.x;
-        u.y = pose.y;
-        u.aimX = Math.cos(pose.yaw);
-        u.aimY = Math.sin(pose.yaw);
-      }
+    if (row.kind === "prop") {
+      this.props.add(id);
     }
 
-    for (const [id, base] of this.shots) {
-      const p = world.projectiles.get(id);
+    if (this.props.has(id) || world.units.get(id)?.kind === "prop") {
+      return;
+    }
 
-      if (p) {
-        const dt = Math.min(MAX_SHOT_AHEAD_MS, Math.max(0, world.now - base.n)) / 1000;
-        p.x = base.x + p.vx * dt;
-        p.y = base.y + p.vy * dt;
-      }
+    const { x, y } = row;
+    let body = this.bodies.get(id);
+
+    if (!body && isJsonNumber(x) && isJsonNumber(y)) {
+      body = this.body(id, x, y);
+    }
+
+    if (body) {
+      updatePose(body, row);
     }
   }
 
@@ -658,12 +828,10 @@ export class NetMirror {
 
       if (id === this.ownId) {
         assignRow(fields, row, UNIT_TEMPLATE, created ? NO_SKIP : OWN_SKIP);
-        this.updateOwn(u, row);
-      } else if (u.kind === "prop" || row.kind === "prop") {
+      } else if (u.kind === "prop" || row.kind === "prop" || !this.bodies.has(id)) {
         assignRow(fields, row, UNIT_TEMPLATE, NO_SKIP);
       } else {
         assignRow(fields, row, UNIT_TEMPLATE, REMOTE_SKIP);
-        updatePose(this.body(u), row);
       }
     }
   }
@@ -701,53 +869,37 @@ export class NetMirror {
     }
   }
 
-  private body(u: Unit) {
-    let body = this.bodies.get(u.id);
+  private body(id: string, x: number, y: number) {
+    let body = this.bodies.get(id);
 
     if (!body) {
       body = {
-        aimX: u.aimX,
-        aimY: u.aimY,
-        interp: new Interpolator<Pose>({
-          clock: this.bodyClock,
-          delayMs: INTERP_DELAY_MS,
-          lerp: lerpPose,
-        }),
-        pose: { x: u.x, y: u.y, yaw: Math.atan2(u.aimY, u.aimX) },
-        pushed: null,
+        aimX: 0,
+        aimY: 1,
+        alive: true,
+        interp: this.interpolator(lerpPose),
+        pose: { life: 0, x, y, yaw: Math.atan2(1, 0) },
       };
-      this.bodies.set(u.id, body);
+      this.bodies.set(id, body);
     }
 
     return body;
   }
 
-  private pushPoses(world: World, t: number, receivedAt: number) {
-    for (const [id, body] of this.bodies) {
-      if (id === this.ownId || !world.units.has(id)) {
-        this.bodies.delete(id);
-        continue;
-      }
-
-      const last = body.pushed;
-
-      if (last && Math.hypot(body.pose.x - last.x, body.pose.y - last.y) > TELEPORT_DIST) {
-        body.interp.clear();
-      }
-
+  private pushPoses(t: number, receivedAt: number) {
+    for (const body of this.bodies.values()) {
       body.interp.push(t, body.pose, receivedAt);
-      body.pushed = body.pose;
     }
   }
 
-  private updateOwn(u: Unit, row: JsonObject) {
-    const { x, y, ack, ackAt, dashUntil, dashVx, dashVy, jumpUntil } = row;
+  private updateOwn(row: JsonObject) {
+    const { x, y, alive, ack, ackAt, dashUntil, dashVx, dashVy, jumpUntil } = row;
 
     if (!this.own && !(isJsonNumber(x) && isJsonNumber(y))) {
       return;
     }
 
-    const own = this.own ?? this.reportOf(u, 0);
+    const own = this.own ?? ownBase(isJsonNumber(x) ? x : 0, isJsonNumber(y) ? y : 0);
 
     if (isJsonNumber(x)) {
       own.x = x;
@@ -755,6 +907,10 @@ export class NetMirror {
 
     if (isJsonNumber(y)) {
       own.y = y;
+    }
+
+    if (alive === true || alive === false) {
+      own.alive = alive;
     }
 
     if (isJsonNumber(ack)) {
@@ -799,15 +955,13 @@ export class NetMirror {
     };
   }
 
-  private ownReport(world: World, n: number) {
-    const u = world.units.get(this.ownId);
+  private ownReport(n: number) {
     const { own } = this;
 
-    if (!u || !own) {
+    if (!own) {
       return null;
     }
 
-    own.alive = u.alive;
     own.n = n;
 
     return { ...own };

@@ -4,7 +4,7 @@ import type { BodyEdge } from "../entities/player-body.ts";
 
 /** Bump on any incompatible change to this file's formats: it is part of the
  * party room id, so a tab on an older build never shares a run with a newer one. */
-export const WIRE_VERSION = 4;
+export const WIRE_VERSION = 5;
 
 /** Wire order of the enemy FSM states; rows carry the index. */
 export const ENEMY_STATES = [
@@ -63,6 +63,7 @@ export interface PlayerPose {
   attackStep: number;
   swingId: number;
   specialId: number;
+  warps: number;
 }
 
 export type NetPlayerRow = [
@@ -75,6 +76,7 @@ export type NetPlayerRow = [
   attackStep: number,
   swingId: number,
   specialId: number,
+  warps: number,
 ];
 
 export const encodePlayer: (p: PlayerPose) => NetPlayerRow = (p) => [
@@ -93,10 +95,11 @@ export const encodePlayer: (p: PlayerPose) => NetPlayerRow = (p) => [
   p.attackStep,
   p.swingId,
   p.specialId,
+  p.warps,
 ];
 
 export const decodePlayer: (row: NetPlayerRow) => PlayerPose = (row) => {
-  const [x, y, vx, vy, flags, iframes, attackStep, swingId, specialId] = row;
+  const [x, y, vx, vy, flags, iframes, attackStep, swingId, specialId, warps] = row;
 
   return {
     attackStep,
@@ -112,6 +115,7 @@ export const decodePlayer: (row: NetPlayerRow) => PlayerPose = (row) => {
     swingId,
     vx,
     vy,
+    warps,
     x,
     y,
   };

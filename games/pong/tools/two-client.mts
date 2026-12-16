@@ -181,8 +181,8 @@ const pairUp = async (browser: Browser, room: string, errors: string[]) => {
   await pong(host.page);
   await confirm(host.page);
   const solo = await until(host.page, () => window.__pong?.diagnostics().phase === "rally", 3000);
-  const { net } = await diag(host.page);
-  check(solo !== null && net.clock === "local", "host serves a solo match vs the AI");
+  const { rollback } = await diag(host.page);
+  check(solo !== null && rollback.clock === "local", "host serves a solo match vs the AI");
   const hostInfo = await netInfo(host.page);
   check(hostInfo.includes("RIVAL CAN JOIN"), "host HUD advertises the open seat");
 

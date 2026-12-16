@@ -156,6 +156,26 @@ export class HostNet {
     return moved;
   }
 
+  /** Draw the guest's body at local time `now`, on its own tick timeline. */
+  drawGuest(now: number) {
+    const { remote } = this.seat;
+
+    if (!remote) {
+      return;
+    }
+
+    const copy = this.guestCopy();
+
+    if (!copy) {
+      remote.render();
+
+      return;
+    }
+
+    const at = copy.drawAt(remote.body, now);
+    remote.renderAt(at.x, at.y);
+  }
+
   /** After the host's sim step: log what combat did to the guest's body. */
   drainGuest() {
     const { remote } = this.seat;
@@ -283,6 +303,7 @@ export class HostNet {
     if (
       sess?.isHost !== true ||
       sess.offline ||
+      !sess.clockSynced ||
       this.seat.role !== "host" ||
       this.seat.authority.kind !== "ready"
     ) {

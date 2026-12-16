@@ -1,5 +1,6 @@
-import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
+import { FixedRate, Interpolator, lerp, lerpAngle } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import * as THREE from "three";
 
 import {
@@ -92,6 +93,7 @@ export interface GameDiagnostics {
   host: boolean;
   round: string;
   zoneRing: number;
+  net: NetDiagnostics | null;
 }
 
 const CLOCK_SANE = 1e9;
@@ -357,8 +359,8 @@ export class Game {
   private readonly marker = new Marker();
   private readonly chars = new Map<string, Character>();
   private readonly remote = new Map<string, Interpolator<Pose>>();
-  private readonly botClock = new RemoteClock();
   private readonly lastPose = new Map<string, Pose>();
+  private readonly placed = new Map<string, Pose>();
   private readonly hiddenPickups = new Set<number>();
   private readonly pending = new Map<number, { cell: number; at: number }>();
   private predictSeq = 0;
@@ -367,9 +369,9 @@ export class Game {
   private skin = 0;
   readonly name: string;
   private me: Body | null = null;
-  private sendAcc = 0;
+  private readonly bodyRate = new FixedRate(BODY_SEND_HZ);
   private announcedAt = 0;
-  private botAcc = 0;
+  private readonly botRate = new FixedRate(BOT_SEND_HZ);
   private readonly dirty = new Set<string>();
   private lastFrame = 0;
   private readonly camPos = new THREE.Vector3(GRID / 2, 30, GRID / 2 + 18);
@@ -647,16 +649,17 @@ export class Game {
         }
 
         this.simAt = now;
+        this.sendBots(world, realDt * 1000);
       } else {
         world.fallZone(now);
         world.cool(now);
       }
 
       this.handleEvents(world.drain(), now);
-      this.sendMe(now, dt);
+      this.sendMe(now, realDt * 1000);
       this.roundFlow(world, now, host);
     } else {
-      this.sendMe(now, dt);
+      this.sendMe(now, realDt * 1000);
     }
 
     this.draw(now, dt);
@@ -669,7 +672,6 @@ export class Game {
     }
 
     this.wasHost = host;
-    this.botClock.relearn();
 
     if (host && this.world) {
       this.world.reseed(Math.floor(Math.random() * 2 ** 31));
@@ -876,7 +878,11 @@ export class Game {
       let interp = this.remote.get(id);
 
       if (!interp) {
-        interp = new Interpolator<Pose>({ clock: this.botClock, delayMs: 100, lerp: lerpPose });
+        interp = new Interpolator<Pose>({
+          clock: this.client.hostClock,
+          delayMs: 100,
+          lerp: lerpPose,
+        });
         this.remote.set(id, interp);
       }
 
@@ -1051,17 +1057,18 @@ export class Game {
     if (live) {
       this.judgeGuests(world, now);
     }
+  }
 
-    this.botAcc += dt;
-
-    if (this.botAcc >= 1 / BOT_SEND_HZ && Math.abs(now - this.now()) < 0.05) {
-      this.botAcc = 0;
-      const bots = [...world.bodies.values()].filter((b) => b.bot);
-      this.client.updateSharedState({
-        bots: packBots(bots),
-        bt: Math.round(this.client.serverNow()),
-      });
+  private sendBots(world: World, elapsedMs: number) {
+    if (!this.botRate.due(elapsedMs)) {
+      return;
     }
+
+    const bots = [...world.bodies.values()].filter((b) => b.bot);
+    this.client.updateSharedState({
+      bots: packBots(bots),
+      bt: Math.round(this.client.serverNow()),
+    });
   }
 
   private judgeGuests(world: World, now: number) {
@@ -1118,9 +1125,9 @@ export class Game {
     }
   }
 
-  private sendMe(now: number, dt: number) {
+  private sendMe(now: number, elapsedMs: number) {
     const { me } = this;
-    this.sendAcc += dt;
+    const due = this.bodyRate.due(elapsedMs);
 
     if (!me || !this.round) {
       if (this.started && now - this.announcedAt > 0.5) {
@@ -1135,11 +1142,10 @@ export class Game {
       return;
     }
 
-    if (this.sendAcc < 1 / BODY_SEND_HZ) {
+    if (!due) {
       return;
     }
 
-    this.sendAcc = 0;
     this.client.updateMyState({
       a: me.alive ? 1 : 0,
       f: Math.round(me.face * 100) / 100,
@@ -1492,7 +1498,7 @@ export class Game {
   }
 
   private poseOf(body: Body) {
-    if (this.client.isHost || body.id === this.id()) {
+    if (this.simulated(body)) {
       return { f: body.face, x: body.x, y: body.y };
     }
 
@@ -1502,13 +1508,17 @@ export class Game {
     return sample ?? { f: body.face, x: body.x, y: body.y };
   }
 
+  private simulated(body: Body) {
+    return body.id === this.id() || (body.bot && this.client.isHost);
+  }
+
   private draw(now: number, dt: number) {
     const { world } = this;
     const { camera } = this.stage;
 
     if (world) {
       for (const [id, player] of Object.entries(this.client.players)) {
-        if (id === this.id() || this.client.isHost) {
+        if (id === this.id()) {
           continue;
         }
 
@@ -1603,6 +1613,7 @@ export class Game {
     this.board.update(world, now, fx, fy, reach);
     this.things.update(world, now, this.hiddenPickups, (id) => world.bodies.get(id)?.skin ?? 0);
     this.fx.update(now, dt);
+    this.placed.clear();
 
     for (const body of world.bodies.values()) {
       if (!body.alive) {
@@ -1610,6 +1621,7 @@ export class Game {
       }
 
       const pose = this.poseOf(body);
+      this.placed.set(body.id, pose);
 
       if (Math.abs(pose.x - fx) > reach * 1.25 || Math.abs(pose.y - fy) > reach * 1.1) {
         const c = this.chars.get(body.id);
@@ -1634,7 +1646,7 @@ export class Game {
       let { pace } = body;
       let face = pose.f;
 
-      if (!(this.client.isHost || body.id === this.id()) && last) {
+      if (!this.simulated(body) && last) {
         const moved = Math.hypot(pose.x - last.x, pose.y - last.y);
         pace = dt > 0 ? moved / dt : 0;
 
@@ -1700,10 +1712,35 @@ export class Game {
             y: me.y,
           }
         : null,
+      net: this.netDiagnostics(),
       phase,
       round: round?.id ?? "",
       zoneRing: world ? openRing(now - world.go, world.grid) : 0,
     } satisfies GameDiagnostics;
+  }
+
+  private netDiagnostics() {
+    const { me, world } = this;
+
+    if (!this.id()) {
+      return null;
+    }
+
+    const drawn: NetDiagnostics["drawn"] = {};
+
+    for (const [id, pose] of this.placed) {
+      if (id !== this.id() && world?.bodies.get(id)?.bot === false) {
+        drawn[id] = { x: pose.x, z: pose.y };
+      }
+    }
+
+    const net: NetDiagnostics = {
+      drawn,
+      id: this.id(),
+      self: me?.alive === true ? { x: me.x, z: me.y } : null,
+    };
+
+    return net;
   }
 
   /** What the bot brain would press for the local body (playtests drive with it). */

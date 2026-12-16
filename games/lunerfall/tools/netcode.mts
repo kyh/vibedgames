@@ -63,7 +63,9 @@ const rng = (seed: number) => {
   };
 };
 
-const link = <T,>(oneWay: number, jitter: number, seed: number) => {
+const STALL_MS = 200;
+
+const link = <T,>(oneWay: number, jitter: number, seed: number, stall = 0) => {
   const roll = rng(seed);
   const queue: { at: number; msg: T }[] = [];
   let last = 0;
@@ -85,7 +87,8 @@ const link = <T,>(oneWay: number, jitter: number, seed: number) => {
   return {
     arrivals,
     send: (now: number, msg: T) => {
-      last = Math.max(last, now + oneWay + (roll() * 2 - 1) * jitter);
+      const held = roll() < stall ? STALL_MS : 0;
+      last = Math.max(last, now + oneWay + (roll() * 2 - 1) * jitter + held);
       queue.push({ at: last, msg });
     },
   };
@@ -124,6 +127,81 @@ const serverClock = (origin: number, oneWay: number, jitter: number, seed: numbe
 
 const guestLocal = (now: number) => now + GUEST_ORIGIN;
 
+type Track = { at: number; x: number }[];
+
+const CRUISE_SHARE = 0.18;
+
+const xAt = (track: Track, at: number) => {
+  let lo = 0;
+  let hi = track.length - 1;
+  const first = track[lo];
+  const last = track[hi];
+
+  if (!first || !last || at < first.at || at > last.at) {
+    return null;
+  }
+
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+
+    if ((track[mid]?.at ?? 0) <= at) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+
+  const a = track[lo];
+  const b = track[hi];
+
+  if (!a || !b) {
+    return null;
+  }
+
+  return b.at > a.at ? a.x + ((b.x - a.x) * (at - a.at)) / (b.at - a.at) : a.x;
+};
+
+const evenness = (truth: Track, drawn: Track) => {
+  let best = { error: Infinity, shift: 0 };
+
+  for (let shift = 0; shift <= 1000; shift += 1) {
+    let sum = 0;
+    let n = 0;
+
+    for (const f of drawn) {
+      const x = xAt(truth, f.at - shift);
+
+      if (x !== null) {
+        sum += Math.abs(f.x - x);
+        n += 1;
+      }
+    }
+
+    if (n > drawn.length / 2 && sum / n < best.error) {
+      best = { error: sum / n, shift };
+    }
+  }
+
+  let moving = 0;
+  let uneven = 0;
+
+  for (let i = 1; i < drawn.length; i += 1) {
+    const a = drawn[i - 1];
+    const b = drawn[i];
+    const p = a ? xAt(truth, a.at - best.shift) : null;
+    const q = b ? xAt(truth, b.at - best.shift) : null;
+
+    if (!a || !b || p === null || q === null || Math.abs(q - p) < CRUISE_SHARE * (b.at - a.at)) {
+      continue;
+    }
+
+    moving += 1;
+    uneven += Math.abs(b.x - a.x - (q - p)) > 0.5 * Math.abs(q - p) ? 1 : 0;
+  }
+
+  return { moving, uneven };
+};
+
 interface Snap {
   t: number;
   x: number;
@@ -149,6 +227,7 @@ interface Scenario {
   host?: (t: number, copy: PlayerBody) => void;
   freeze?: [from: number, to: number];
   head?: { x: number; y: number };
+  stall?: number;
 }
 
 interface Outcome {
@@ -167,6 +246,8 @@ interface Outcome {
   copySteps: number;
   copyIdle: number;
   copyBunched: number;
+  copyMoving: number;
+  copyUneven: number;
 }
 
 const tenth = (v: number) => Math.round(v * 10) / 10;
@@ -180,7 +261,7 @@ const run = (sc: Scenario) => {
   const guestBody = new PlayerBody(grid, sc.spawnX, sc.spawnY, kit);
   const copy = new GuestCopy();
   const prediction = new Prediction();
-  const up = link<NetInputs>(sc.oneWay, sc.jitter, 7);
+  const up = link<NetInputs>(sc.oneWay, sc.jitter, 7, sc.stall);
   const down = link<Snap>(sc.oneWay, sc.jitter, 11);
   const snapRate = new FixedRate(30);
 
@@ -188,6 +269,8 @@ const run = (sc: Scenario) => {
     claims: 0,
     copyBunched: 0,
     copyIdle: 0,
+    copyMoving: 0,
+    copyUneven: 0,
     copySteps: 0,
     correctionPx: 0,
     corrections: 0,
@@ -209,6 +292,8 @@ const run = (sc: Scenario) => {
   const own = new PlayerBody(grid, 12 * TILE, FLOOR_Y, kit);
   const ownPath: { at: number; x: number }[] = [];
   const relay = new RemoteClock();
+  const ticked: Track = [];
+  const drawnCopy: Track = [];
 
   const puppet = new Interpolator<PlayerPose>({
     clock: relay,
@@ -267,6 +352,11 @@ const run = (sc: Scenario) => {
     }
 
     ownPath.push({ at: now, x: own.x });
+
+    if (now >= COPY_SETTLE_MS) {
+      const local = hostTime.local(now);
+      drawnCopy.push({ at: hostTime.clock.now(local), x: copy.drawAt(hostBody, local).x });
+    }
 
     if (snapRate.due(frameMs)) {
       host.stamp = Math.max(host.stamp + 1, Math.round(hostTime.clock.now(hostTime.local(now))));
@@ -381,6 +471,7 @@ const run = (sc: Scenario) => {
       guest.acc -= STEP_MS;
       guestStep();
       guest.tickAt = guestTime.local(now) - guest.acc;
+      ticked.push({ at: guestTime.clock.now(guest.tickAt), x: guestBody.x });
     }
 
     const msg = prediction.flush(1, Math.floor(guestTime.clock.now(guest.tickAt)));
@@ -425,6 +516,9 @@ const run = (sc: Scenario) => {
   }
 
   out.endError = Math.hypot(guestBody.x - hostBody.x, guestBody.y - hostBody.y);
+  const even = evenness(ticked, drawnCopy);
+  out.copyMoving = even.moving;
+  out.copyUneven = even.uneven;
 
   return out;
 };
@@ -435,7 +529,8 @@ const fmt = (o: Outcome) =>
   `${o.corrections} corrections, ${o.correctionPx.toFixed(1)} px (pull-back ${o.pullBack.toFixed(1)} px, max ${o.maxFix.toFixed(2)}), ` +
   `${o.replays} replays (max jump ${o.maxJump.toFixed(1)} px), end error ${o.endError.toFixed(3)} px; ` +
   `host's hero drawn ${o.drawn} frames, ${o.dry} dry, max off ${o.drawError.toFixed(2)} px (relay ${o.relay.toFixed(0)} ms); ` +
-  `copy steps ${share(o.copyIdle, o.copySteps)} idle, ${share(o.copyBunched, o.copySteps)} bunched`;
+  `copy steps ${share(o.copyIdle, o.copySteps)} idle, ${share(o.copyBunched, o.copySteps)} bunched, ` +
+  `drawn ${share(o.copyUneven, o.copyMoving)} uneven of ${o.copyMoving} moving frames`;
 
 console.log("lunerfall netcode harness\n");
 
@@ -621,6 +716,27 @@ for (const oneWay of [60, 120]) {
   );
   check("…never corrects the guest", o.corrections === 0);
   check("…and the guest ends where the host's copy is", o.endError < 0.05);
+}
+
+{
+  const o = run({
+    ...floor,
+    frameJitter: 4,
+    guestHz: 60,
+    input: (t) => (Math.floor(t / 0.7) % 2 === 0 ? { right: true } : { left: true }),
+    jitter: 20,
+    name: "stalls",
+    oneWay: 100,
+    seconds: 14,
+    stall: 0.04,
+  });
+
+  console.log(`  uplink held ${STALL_MS} ms now and then: ${fmt(o)}`);
+  check(
+    "the host draws the guest's copy at the guest's own pace through stalls",
+    o.copyMoving > 500 && o.copyUneven < 0.03 * o.copyMoving,
+  );
+  check("…never corrects the guest", o.corrections === 0);
 }
 
 {

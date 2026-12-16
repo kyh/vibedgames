@@ -1,5 +1,5 @@
 import { Interpolator, lerp, lerpAngle } from "@vibedgames/multiplayer";
-import type { Player } from "@vibedgames/multiplayer";
+import type { Player, SenderClock } from "@vibedgames/multiplayer";
 import { Raycaster, Vector3 } from "three";
 import type { Mesh, Object3D } from "three";
 
@@ -9,7 +9,8 @@ import { BOTS, isBot } from "./rules.ts";
 import type { Point } from "./rules.ts";
 import { isNum } from "./wire.ts";
 
-interface Pose {
+export interface Pose {
+  alive: boolean;
   x: number;
   y: number;
   z: number;
@@ -22,10 +23,13 @@ const MUZZLE_REACH = 1.6;
 const CHEST = 1.2;
 const HEAD = 1.6;
 
+const BLOW_WAIT_MS = 2000;
+
 const struck = new Vector3();
 const along = new Vector3();
 
 const lerpPose = (a: Pose, b: Pose, k: number) => ({
+  alive: k < 0.5 ? a.alive : b.alive,
   crouch: lerp(a.crouch, b.crouch, k),
   pitch: lerp(a.pitch, b.pitch, k),
   x: lerp(a.x, b.x, k),
@@ -65,6 +69,10 @@ export interface Opponent {
   connected: boolean;
   /** The interpolated pose this frame, or null before the first report. */
   pose: Pose | null;
+  /** The pose put on screen this frame, alive; null when hidden or dead. */
+  drawn: Pose | null;
+  /** A killing round waiting for the body to be drawn falling. */
+  blow: { from: Point; head: boolean; at: number } | null;
 }
 
 export interface PlayerEvents {
@@ -72,19 +80,51 @@ export interface PlayerEvents {
   left: (p: Opponent) => void;
 }
 
-const readReport = (p: Opponent, player: Player) => {
+const readReport = (p: Opponent, player: Player, sims: boolean) => {
   const s = player.state ?? {};
   const { t, x, y, z, yaw, pitch } = s;
+  const life = isNum(s.l) ? s.l : p.life;
   p.connected = player.connected !== false;
   p.alive = s.a === 1;
   p.deployed = s.d === 1;
   p.hp = isNum(s.hp) ? s.hp : p.hp;
-  p.life = isNum(s.l) ? s.l : p.life;
 
-  if (isNum(t) && isNum(x) && isNum(y) && isNum(z) && isNum(yaw) && isNum(pitch)) {
-    p.interp.push(t, { crouch: s.c === 1 ? 1 : 0, pitch, x, y, yaw, z });
-    p.reported = { x, y, z };
+  if (life !== p.life) {
+    p.interp.clear();
+    p.life = life;
   }
+
+  if (!isNum(t) || !isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw) || !isNum(pitch)) {
+    return;
+  }
+
+  p.reported = { x, y, z };
+
+  if (!sims) {
+    p.interp.push(t, { alive: p.alive, crouch: s.c === 1 ? 1 : 0, pitch, x, y, yaw, z });
+  }
+};
+
+const strike = (p: Opponent, pose: Pose, wall: number) => {
+  const { blow } = p;
+
+  if (!blow) {
+    return;
+  }
+
+  if (wall - blow.at > BLOW_WAIT_MS) {
+    p.blow = null;
+
+    return;
+  }
+
+  if (pose.alive) {
+    return;
+  }
+
+  p.blow = null;
+  struck.set(pose.x, pose.y + (blow.head ? HEAD : CHEST), pose.z);
+  p.avatar?.hit(struck, along.set(struck.x - blow.from.x, 0, struck.z - blow.from.z));
 };
 
 export class Players {
@@ -98,35 +138,20 @@ export class Players {
     this.events = events;
   }
 
-  /** Read every other player's report and pose its avatar. `seat` is the host's roster. */
-  update(
+  /**
+   * Read every other player's report. Bots share `hostClock`: one sender
+   * stamps them all. `sims` says which bodies this page simulates itself:
+   * their reports are not buffered, `draw` takes them from the sim.
+   */
+  read(
     players: Record<string, Player>,
     myId: string,
-    seat: (id: string) => { alive: boolean } | null,
-    dt: number,
+    hostClock: SenderClock,
+    sims: (id: string) => boolean,
   ) {
     for (const [id, player] of Object.entries(players)) {
-      if (id === myId) {
-        continue;
-      }
-
-      const p = this.all.get(id) ?? this.add(id);
-      readReport(p, player);
-      const fighter = seat(id);
-
-      if (fighter) {
-        this.dress(p);
-      }
-
-      p.pose = p.interp.sample() ?? null;
-      const shown = Boolean(p.pose && p.avatar && fighter);
-
-      if (p.avatar) {
-        p.avatar.root.visible = shown;
-
-        if (p.pose && shown) {
-          p.avatar.update({ ...p.pose, aiming: true, alive: fighter?.alive ?? false }, dt);
-        }
+      if (id !== myId) {
+        readReport(this.all.get(id) ?? this.add(id, hostClock), player, sims(id));
       }
     }
 
@@ -141,6 +166,43 @@ export class Players {
     }
   }
 
+  /**
+   * Pose every avatar: a remote body at its Interpolator's sample, one this
+   * page simulates (`local`) where the sim has it. `seat`: in the roster.
+   */
+  draw(seat: (id: string) => boolean, local: (id: string) => Pose | null, dt: number) {
+    const wall = performance.now();
+
+    for (const p of this.all.values()) {
+      const seated = seat(p.id);
+
+      if (seated) {
+        this.dress(p);
+      }
+
+      p.pose = local(p.id) ?? p.interp.sample() ?? null;
+      const shown = Boolean(p.pose && p.avatar && seated);
+      p.drawn = shown && p.pose?.alive === true ? p.pose : null;
+
+      if (!p.avatar) {
+        continue;
+      }
+
+      p.avatar.root.visible = shown;
+
+      if (p.pose && shown) {
+        strike(p, p.pose, wall);
+        p.avatar.update({ ...p.pose, aiming: true }, dt);
+      }
+    }
+  }
+
+  /** The moment, on `id`'s timeline, its body is drawn at; null for one with none. */
+  renderTime(id: string) {
+    const p = this.all.get(id);
+
+    return p && p.interp.latest !== undefined ? p.interp.renderTime() : null;
+  }
   /**
    * The nearest living enemy hitbox along a shot, closer than `maxDist`.
    * `isEnemy` says which ids may be hit.
@@ -190,11 +252,19 @@ export class Players {
   }
 
   /**
-   * A shot was fired from `muzzle`: whoever is standing there kicks. The wire
-   * carries no shooter (a bot's shot comes from the host), but a muzzle is
-   * never more than an arm and a carbine from its owner.
+   * `shooter` fired from `muzzle`: its carbine kicks. Without a shooter,
+   * whoever is standing there kicks: a muzzle is never more than an arm and
+   * a carbine from its owner.
    */
-  fired(muzzle: Vector3) {
+  fired(muzzle: Vector3, shooter: string | null) {
+    const own = shooter === null ? undefined : this.all.get(shooter);
+
+    if (own) {
+      own.avatar?.fire();
+
+      return;
+    }
+
     let nearest: Opponent | null = null;
     let best = MUZZLE_REACH;
 
@@ -216,22 +286,22 @@ export class Players {
 
   /**
    * `victim` was killed by a round from `from`: its body is thrown the way
-   * the round was going. The wire says who shot whom, not where it struck.
+   * the round was going once it is drawn falling. The wire says who shot
+   * whom, not where it struck.
    */
   felled(victim: string, from: Point, head: boolean) {
     const p = this.all.get(victim);
 
-    if (!p?.pose) {
-      return;
+    if (p) {
+      p.blow = { at: performance.now(), from: { x: from.x, y: from.y, z: from.z }, head };
     }
-
-    struck.set(p.pose.x, p.pose.y + (head ? HEAD : CHEST), p.pose.z);
-    p.avatar?.hit(struck, along.set(struck.x - from.x, 0, struck.z - from.z));
   }
 
   /** Keep every avatar out of the scene's way (solo PvE, the title). */
   hide() {
     for (const p of this.all.values()) {
+      p.drawn = null;
+
       if (p.avatar) {
         p.avatar.root.visible = false;
       }
@@ -246,16 +316,20 @@ export class Players {
     this.all.clear();
   }
 
-  private add(id: string) {
+  private add(id: string, hostClock: SenderClock) {
     const p: Opponent = {
       alive: false,
       avatar: null,
+      blow: null,
       callsign: callsignOf(id),
       connected: true,
       deployed: false,
+      drawn: null,
       hp: 100,
       id,
-      interp: new Interpolator<Pose>({ lerp: lerpPose }),
+      interp: new Interpolator<Pose>(
+        isBot(id) ? { clock: hostClock, lerp: lerpPose } : { lerp: lerpPose },
+      ),
       life: -1,
       pose: null,
       reported: null,

@@ -426,7 +426,7 @@ const checkOwnerDrop = (check: Check) => {
   );
 };
 
-const acrossDrop = (whose: "ours" | "owner") => {
+const acrossDrop = () => {
   const rx = new Receiver();
   const speed = 30;
   const before = drive("d", 0, 4000, cruise(speed), (i) => 40 + 20 * noise(i));
@@ -436,17 +436,9 @@ const acrossDrop = (whose: "ours" | "owner") => {
   rx.send([...before, ...after]);
   rx.run(lost + 100);
 
-  if (whose === "owner") {
-    rx.setConnected("d", false);
-  }
-
+  rx.setConnected("d", false);
   rx.run(back - 1);
-
-  if (whose === "ours") {
-    rx.remote.relearn();
-  } else {
-    rx.setConnected("d", true);
-  }
+  rx.setConnected("d", true);
 
   const from = back + 250;
   const until = SKEW_MS + 8600;
@@ -477,16 +469,12 @@ const acrossDrop = (whose: "ours" | "owner") => {
 };
 
 const checkRouteChange = (check: Check) => {
-  for (const whose of ["ours", "owner"] as const) {
-    const back = acrossDrop(whose);
-    check(
-      whose === "ours"
-        ? "back from our own drop onto a slower route, a taxi runs smoothly within a quarter second, never past its newest update"
-        : "an owner back from its drop by a slower route runs smoothly within a quarter second, never past its newest update",
-      back.frames > 0 && back.starved === 0 && back.minStep > 0.8 && back.maxStep < 1.2,
-      `${back.starved} of ${back.frames} frames past the newest, per-frame speed ${(back.minStep * 100).toFixed(0)}–${(back.maxStep * 100).toFixed(0)}% of true`,
-    );
-  }
+  const back = acrossDrop();
+  check(
+    "an owner back from its drop by a slower route runs smoothly within a quarter second, never past its newest update",
+    back.frames > 0 && back.starved === 0 && back.minStep > 0.8 && back.maxStep < 1.2,
+    `${back.starved} of ${back.frames} frames past the newest, per-frame speed ${(back.minStep * 100).toFixed(0)}–${(back.maxStep * 100).toFixed(0)}% of true`,
+  );
 };
 
 const checkCullAndBodies = (check: Check) => {

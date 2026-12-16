@@ -426,6 +426,19 @@ const lerpView: (p: CarView, q: CarView, k: number) => CarView = (p, q, k) => {
 
 const TELEPORT = 9;
 
+/** Where a shot is and which way it points. */
+export interface ShotPose {
+  x: number;
+  z: number;
+  a: number;
+}
+
+const lerpShotPose = (p: ShotPose, q: ShotPose, k: number) => ({
+  a: lerpAngle(p.a, q.a, k),
+  x: lerp(p.x, q.x, k),
+  z: lerp(p.z, q.z, k),
+});
+
 export class RemoteTrack {
   private readonly clock: RemoteClock;
   private readonly interp: Interpolator<CarView>;
@@ -470,8 +483,17 @@ export class RemoteTrack {
     return this.interp.sample();
   }
 
-  /** Our own connection came back, or the host changed: the route is new. */
-  relearn() {
-    this.clock.relearn();
+  /** The moment on the sender's clock its car is drawn at: draw its shots at this time too. */
+  renderTime() {
+    return this.interp.renderTime();
+  }
+
+  /** A playback of something else this sender reports (a seeker's flight), on the same timeline as its car. */
+  follower() {
+    return new Interpolator<ShotPose>({
+      clock: this.clock,
+      delayMs: this.interp.delayMs,
+      lerp: lerpShotPose,
+    });
   }
 }

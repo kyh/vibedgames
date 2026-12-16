@@ -24,6 +24,9 @@ export const STOMP = 2048;
 
 const PRESSES = [JUMP, DASH, ATTACK, SPECIAL];
 
+/** The most ticks one `in` message carries. */
+export const MAX_TICKS = 32;
+
 const has = (bits: number, flag: number) => Math.floor(bits / flag) % 2 === 1;
 const on = (set: boolean, flag: number) => (set ? flag : 0);
 

@@ -14,6 +14,7 @@ export type {
   ActionOption,
   Diagnostics,
   MoveOption,
+  NetDiagnostics,
   PlayerPosition,
   PlaytestManifest,
   PlaytestPointer,

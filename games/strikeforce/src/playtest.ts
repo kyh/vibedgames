@@ -74,6 +74,7 @@ export const installPlaytest = (game: StrikeforceGame, match: Match) => {
       health: Math.round(player.health),
       kills: me?.kills ?? 0,
       mode: game.game.run.mode,
+      net: match.netDiagnostics(),
       phase: m?.phase ?? "connecting",
       player: {
         x: Math.round(player.pos.x * 100) / 100,

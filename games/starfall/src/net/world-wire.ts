@@ -33,8 +33,8 @@ import type { WireRecord, WireValue } from "./wire-read.ts";
  *   revised after the arena began moves the epoch, never the rows.
  * - Movers keyed by id — asteroids `as`, enemy shots `es`, shards `sh`, items
  *   `it` — as `[t, x, y, vx, vy, …]`: the position at arena time `t`, then the
- *   velocity and what else the row carries. A guest ages each row to its own
- *   now. The host rewrites a row when the entity turns, changes, or drifts
+ *   velocity and what else the row carries. A guest draws each row's line at
+ *   the host timeline's render time. The host rewrites a row when the entity turns, changes, or drifts
  *   from the line the row describes (DRIFT_PX); a spawn adds a key and a
  *   removal deletes one.
  * - The UFO `uf` (one row, cruising to its destination), the beacon `bc` (one
@@ -42,7 +42,9 @@ import type { WireRecord, WireValue } from "./wire-read.ts";
  * - `ec`: every enemy's details (kind, hp, telegraphs, lances), keyed, with
  *   arena-time deadlines: a hit or a telegraph is one leaf.
  * - `en`: every enemy's motion, `[t, rows]` — steering changes it every tick,
- *   so the whole set goes each share, as an array (the smallest whole).
+ *   so the whole set goes each share, as an array (the smallest whole). It
+ *   goes even when empty: its `t` is the share's stamp, which times the
+ *   host's stream on every guest (net/world-sync.ts).
  * - `playW`, `playH`, `sectorBossIdx`: primitives.
  * - `sb`: every present player's sector score, `[id, pts, id, pts, …]`,
  *   relayed a couple of times a second (HostDirector) — only the host sees
@@ -272,11 +274,7 @@ export const encodeWorld = (w: SharedState, now: number, stamp: number, room: Wi
   }
 
   patch[DETAILS_KEY] = details;
-  const hot = readHot(room[HOT_KEY]);
-
-  if (w.enemies.length > 0 || hot === null || hot.rows.length > 0) {
-    patch[HOT_KEY] = [at, w.enemies.map(enemyHotRow)];
-  }
+  patch[HOT_KEY] = [at, w.enemies.map(enemyHotRow)];
 
   return patch;
 };

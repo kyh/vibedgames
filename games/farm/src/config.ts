@@ -87,9 +87,10 @@ export const NET_TICK_HZ = 20;
 /** How long a guest's own farming outranks older host values for that tile. */
 export const PENDING_EDIT_MS = 1500;
 
-/** A remote farmer moving further than this between updates went through a
- *  door (the mine, a reload): place them there instead of gliding. */
-export const REMOTE_SNAP_PX = 32;
+/** A remote farmer moving further than this between updates was put somewhere
+ *  new that its warp count missed: place them there instead of gliding. Three
+ *  times what a run covers in a 300 ms sender hitch. */
+export const REMOTE_SNAP_PX = 96;
 
 /** Fixed seed for a co-op / new farm so all clients build the same map. */
 export const FARM_SEED = 20_240_719;

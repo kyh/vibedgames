@@ -20,7 +20,7 @@ export const DROP_RADIUS = 580;
 const DROP_RADIUS_SQ = DROP_RADIUS * DROP_RADIUS;
 const SNAP_DIST_SQ = 40 * 40;
 const INTERP_DELAY_MS = 100;
-const MAX_EXTRAPOLATE_MS = 200;
+const MAX_EXTRAPOLATE_MS = 100;
 const INTERP_CAPACITY = 16;
 const MAX_COAST_SPAN_MS = 250;
 const AWAY_MS = 1500;
@@ -188,6 +188,8 @@ export class RemoteCars {
   showBeacons = true;
 
   private readonly peers = new Map<string, Peer>();
+  /** Where each taxi was drawn this frame, by player id: on screen or not. */
+  readonly drawn = new Map<string, { x: number; y: number; z: number }>();
   private readonly bodies = new Map<string, THREE.Object3D>();
   private readonly beaconGeo = new THREE.SphereGeometry(0.32, 12, 8);
   private readonly scratchN = new THREE.Vector3();
@@ -245,14 +247,20 @@ export class RemoteCars {
   update(origin: THREE.Vector3, now: number = performance.now()) {
     const serverNow = this.clock.now(now);
     let visible = 0;
+    this.drawn.clear();
 
     for (const peer of this.peers.values()) {
       const dx = peer.latest.x - origin.x;
       const dz = peer.latest.z - origin.z;
       const radiusSq = peer.view?.attached === true ? DROP_RADIUS_SQ : RENDER_RADIUS_SQ;
+      const pose = this.present(peer, serverNow) ? this.poseOf(peer, now) : null;
 
-      if (this.present(peer, serverNow) && dx * dx + dz * dz <= radiusSq) {
-        this.place(peer, now, serverNow);
+      if (pose) {
+        this.drawn.set(peer.id, { x: pose.x, y: pose.y, z: pose.z });
+      }
+
+      if (pose && dx * dx + dz * dz <= radiusSq) {
+        this.place(peer, pose, now, serverNow);
         visible += 1;
       } else {
         this.hide(peer);
@@ -279,14 +287,6 @@ export class RemoteCars {
     return this.visible;
   }
 
-  /** Back in the room after our own connection dropped: every owner's
-   *  updates now reach us by a new route, which each clock measures afresh. */
-  relearn() {
-    for (const peer of this.peers.values()) {
-      peer.clock.relearn();
-    }
-  }
-
   dispose() {
     for (const peer of this.peers.values()) {
       this.drop(peer);
@@ -306,7 +306,11 @@ export class RemoteCars {
     );
   }
 
-  private place(peer: Peer, now: number, serverNow: number) {
+  private poseOf(peer: Peer, now: number) {
+    return this.staged ? peer.latest : (peer.interp.sample(now) ?? peer.latest);
+  }
+
+  private place(peer: Peer, pose: RemotePose, now: number, serverNow: number) {
     const { latest } = peer;
     let { view } = peer;
 
@@ -329,7 +333,6 @@ export class RemoteCars {
       view.beaconMat.color.copy(away ? AWAY_BEACON : view.color);
     }
 
-    const pose = this.staged ? latest : (peer.interp.sample(now) ?? latest);
     const n = this.surface.normalInto(this.scratchN, pose.x, pose.z);
     slopeQuaternion(view.group.quaternion, pose.h, n);
     const lift = this.surface.vehicleLift?.(pose.x, pose.y, pose.z) ?? 0;

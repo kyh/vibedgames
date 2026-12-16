@@ -1,4 +1,5 @@
-import { Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
+import { Interpolator, lerp } from "@vibedgames/multiplayer";
+import type { RemoteClock } from "@vibedgames/multiplayer";
 
 import { SIM_DT } from "../data/config.ts";
 import { dist2 } from "../sim/math.ts";
@@ -15,6 +16,12 @@ import { applyTick } from "./stream.ts";
 export const INTERP_DELAY_MS = 100;
 
 const STEP_MS = SIM_DT * 1000;
+const EXTRAPOLATE_MS = 100;
+
+interface Warp {
+  t: number;
+  body: Interpolator<Vec2>;
+}
 
 interface Pending {
   t: number;
@@ -64,9 +71,11 @@ export const placeFollowers = (view: World) => {
 export class GuestMirror {
   /** Local time (performance.now) the newest host tick arrived; 0 before any. */
   lastTickAt = 0;
-  private readonly clock = new RemoteClock();
+  private readonly clock: RemoteClock;
   private readonly view: World;
   private readonly bodies = new Map<string, Interpolator<Vec2>>();
+  private readonly warps = new Map<string, number>();
+  private readonly warped = new Map<string, Warp>();
   private readonly pending: Pending[] = [];
   private replica: World | null = null;
   private based = false;
@@ -75,9 +84,13 @@ export class GuestMirror {
   private shownN = 0;
   private shownG = 0;
   private viewNow = 0;
+  private newestT = Number.NEGATIVE_INFINITY;
+  private between = false;
 
-  constructor(view: World) {
+  /** `clock`: the client's `hostClock`, which every host tick is stamped against. */
+  constructor(view: World, clock: RemoteClock) {
     this.view = view;
+    this.clock = clock;
   }
 
   /** The host's world as of its newest tick, or null before any keyframe
@@ -105,7 +118,7 @@ export class GuestMirror {
     const rematch = this.replica !== null && replica.gameTime < this.replica.gameTime - 1;
 
     if (rematch) {
-      this.bodies.clear();
+      this.forgetBodies();
     }
 
     this.replica = replica;
@@ -126,6 +139,8 @@ export class GuestMirror {
       return;
     }
 
+    this.between = false;
+    this.newestT = Math.max(this.newestT, tick.t);
     this.pending.push({ keyframe: null, t: tick.t, tick: structuredClone(tick) });
     const goneUnits = (tick.ux ?? []).flatMap((id) => replica.units.get(id) ?? []);
     const goneShots = (tick.px ?? []).flatMap((id) => replica.projectiles.get(id) ?? []);
@@ -133,7 +148,7 @@ export class GuestMirror {
 
     for (const u of replica.units.values()) {
       if (u.kind !== "structure") {
-        this.body(u.id).push(tick.t, { x: u.x, y: u.y }, receivedAt);
+        this.trail(u.id, u.warps ?? 0, tick.t).push(tick.t, { x: u.x, y: u.y }, receivedAt);
       }
     }
 
@@ -142,7 +157,8 @@ export class GuestMirror {
     }
 
     for (const u of goneUnits) {
-      this.bodies.get(u.id)?.push(tick.t, fallOf(tick, u.id) ?? { x: u.x, y: u.y }, receivedAt);
+      const body = this.warped.get(u.id)?.body ?? this.bodies.get(u.id);
+      body?.push(tick.t, fallOf(tick, u.id) ?? { x: u.x, y: u.y }, receivedAt);
     }
 
     for (const p of goneShots) {
@@ -175,6 +191,13 @@ export class GuestMirror {
       return;
     }
 
+    for (const [id, warp] of this.warped) {
+      if (warp.t <= renderAt) {
+        this.bodies.set(id, warp.body);
+        this.warped.delete(id);
+      }
+    }
+
     if (Number.isFinite(this.shownT) && view.phase === "playing") {
       const ahead = Math.min(Math.max(renderAt - this.shownT, 0), STEP_MS);
       this.viewNow = Math.max(this.viewNow, this.shownN + ahead);
@@ -182,19 +205,23 @@ export class GuestMirror {
       view.gameTime = this.shownG + (this.viewNow - this.shownN) / 1000;
     }
 
+    const still = this.between && renderAt >= this.newestT;
+
     for (const u of view.units.values()) {
       if (u.kind !== "structure" && u.id !== ownId) {
-        this.place(u, localNow);
+        this.place(u, localNow, still);
       }
     }
 
     for (const p of view.projectiles.values()) {
-      this.place(p, localNow);
+      this.place(p, localNow, still);
     }
 
     for (const id of this.bodies.keys()) {
       if (!holds(view, id) && !(this.replica && holds(this.replica, id))) {
         this.bodies.delete(id);
+        this.warps.delete(id);
+        this.warped.delete(id);
       }
     }
   }
@@ -203,29 +230,51 @@ export class GuestMirror {
    * The host changed. Its ticks are deltas against its own opening keyframe,
    * so the replica rests until that arrives (prediction holds still meanwhile,
    * as the world does between hosts). The view's queue and every body's
-   * history are stamped on the room's clock: they play on. The new host's
-   * ticks reach us by another route, which the clock measures afresh and
-   * eases onto; timed by the old route's faster trips, they would be drawn
-   * early for seconds.
+   * history are stamped on the room's clock: they play on, up to the old
+   * host's last tick and no further — the world stood still between hosts, so
+   * nothing is carried past it until the new host's first tick. The new
+   * host's ticks reach us by another route, which the host clock relearns
+   * itself.
    */
   hostChanged() {
     this.based = false;
-    this.clock.relearn();
+    this.between = true;
   }
 
   /** Forget the stream — the connection dropped, or this client took over as
    *  host. Ticks are ignored until the next keyframe. The ticks after a
-   *  reconnect may come by another route (a phone off wifi), so the clock
-   *  measures it afresh, as for a new host, keeping its offset to ease from. */
+   *  reconnect may come by another route (a phone off wifi), which the host
+   *  clock relearns itself. */
   reset() {
-    this.bodies.clear();
+    this.forgetBodies();
     this.pending.length = 0;
     this.replica = null;
     this.based = false;
     this.replicaWhole = false;
     this.shownT = Number.NEGATIVE_INFINITY;
+    this.newestT = Number.NEGATIVE_INFINITY;
+    this.between = false;
     this.lastTickAt = 0;
-    this.clock.relearn();
+  }
+
+  private forgetBodies() {
+    this.bodies.clear();
+    this.warps.clear();
+    this.warped.clear();
+  }
+
+  private trail(id: string, warps: number, t: number) {
+    const seen = this.warps.get(id);
+    this.warps.set(id, warps);
+
+    if (seen !== undefined && seen !== warps) {
+      const warp = { body: this.interpolator(), t };
+      this.warped.set(id, warp);
+
+      return warp.body;
+    }
+
+    return this.warped.get(id)?.body ?? this.body(id);
   }
 
   private show(item: Pending) {
@@ -247,24 +296,29 @@ export class GuestMirror {
     this.shownT = item.t;
   }
 
+  private interpolator() {
+    return new Interpolator<Vec2>({
+      clock: this.clock,
+      delayMs: INTERP_DELAY_MS,
+      lerp: lerpPose,
+      maxExtrapolateMs: EXTRAPOLATE_MS,
+    });
+  }
+
   private body(id: string) {
     let body = this.bodies.get(id);
 
     if (!body) {
-      body = new Interpolator<Vec2>({
-        clock: this.clock,
-        delayMs: INTERP_DELAY_MS,
-        lerp: lerpPose,
-        maxExtrapolateMs: STEP_MS,
-      });
+      body = this.interpolator();
       this.bodies.set(id, body);
     }
 
     return body;
   }
 
-  private place(at: Vec2 & { id: string }, localNow: number) {
-    const pose = this.bodies.get(at.id)?.sample(localNow);
+  private place(at: Vec2 & { id: string }, localNow: number, still: boolean) {
+    const body = this.bodies.get(at.id);
+    const pose = still ? body?.latest : body?.sample(localNow);
 
     if (pose) {
       at.x = pose.x;

@@ -876,7 +876,7 @@ const script = (f: number) => ({
     tag === runTag(["host", "1", "x"].join(":")) && tag !== runTag("host:2:x"),
   );
   const pose = decodePlayer(encodePlayer(b));
-  const far = { ...pose, x: pose.x + 120 };
+  const far = { ...pose, x: pose.x + 300 };
   check(
     "a puppet holds, then steps across a teleport instead of gliding",
     lerpPlayer(pose, far, 0.6).x === pose.x && lerpPlayer(pose, far, 1.2).x === far.x,
@@ -885,6 +885,11 @@ const script = (f: number) => ({
   check(
     "…and blends ordinary motion",
     Math.abs(lerpPlayer(pose, near, 0.5).x - (pose.x + 2)) < 1e-9,
+  );
+  const dashed = { ...pose, x: pose.x + 96, y: pose.y + 60 };
+  check(
+    "…and a dash across a late snapshot",
+    Math.abs(lerpPlayer(pose, dashed, 0.5).x - (pose.x + 48)) < 1e-9,
   );
 }
 

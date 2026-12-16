@@ -3,9 +3,9 @@ import { test } from "node:test";
 
 import { FixedRate } from "../src/fixed-rate.ts";
 import { Interpolator, lerp, lerpAngle } from "../src/interpolation.ts";
-import { netStats } from "../src/net-stats.ts";
+import { netStats, trackClient } from "../src/net-stats.ts";
 import { Reconciler } from "../src/prediction.ts";
-import { RemoteClock } from "../src/remote-clock.ts";
+import { RemoteClock, relearnAllClocks } from "../src/remote-clock.ts";
 import { ServerClock } from "../src/server-clock.ts";
 
 interface Pose {
@@ -186,6 +186,66 @@ test("Interpolator counts the frames it draws past the newest update, for __VG_N
   );
 
   assert.deepEqual(globalThis.__VG_NET__?.stats(), after, "the page global reads the same totals");
+});
+
+test("__VG_NET__ reports how far behind server time remotes are drawn", () => {
+  const clock = new ServerClock();
+  clock.sample(0, 1_000_000, 0);
+  let serverNow = 1_000_000;
+
+  const untrack = trackClient({
+    netInfo: () => ({ isHost: false, playerId: "a", room: "r", rttMs: 0, status: "connected" }),
+    serverNow: () => serverNow,
+  });
+
+  const interp = new Interpolator<Pose>({ clock, delayMs: 100, lerp: lerpPose });
+
+  for (const [stamp, x] of [
+    [1_000_000, 0],
+    [1_000_100, 10],
+  ] as const) {
+    interp.push(stamp, { x }, 0);
+  }
+
+  globalThis.__VG_NET__?.reset();
+
+  for (let i = 0; i < 20; i += 1) {
+    serverNow = 1_000_150 + i;
+    interp.sample(150 + i);
+  }
+
+  const { delayMs } = netStats();
+  untrack();
+  assert.ok(delayMs !== null && delayMs.p50 >= 95 && delayMs.p50 <= 105, `p50 ${delayMs?.p50}`);
+  assert.ok(delayMs !== null && delayMs.p95 >= 95 && delayMs.p95 <= 105, `p95 ${delayMs?.p95}`);
+});
+
+test("A stamp an hour ahead is a new timebase: the clock and buffer restart on it", () => {
+  const clock = new RemoteClock();
+  const interp = new Interpolator<Pose>({ clock, delayMs: 100, lerp: lerpPose });
+
+  for (let i = 0; i < 10; i += 1) {
+    interp.push(5000 + i * 50, { x: i }, 5040 + i * 50);
+  }
+
+  const epoch = 1_800_000_000_000;
+
+  for (let i = 0; i < 10; i += 1) {
+    interp.push(epoch + i * 50, { x: 100 + i }, 5600 + i * 50);
+  }
+
+  assert.equal(clock.now(6100), epoch + 500, "offset from the new timebase alone");
+  assert.equal(interp.sample(6100)?.x, 108, "drawn from the new stream, 100 ms behind");
+});
+
+test("Every live RemoteClock relearns when the page's own connection comes back", () => {
+  const clock = new RemoteClock();
+  clock.observe(0, 10_040);
+  clock.observe(50, 10_090);
+  assert.equal(clock.now(10_100), 60);
+  relearnAllClocks();
+  clock.observe(100, 10_490);
+  assert.equal(clock.now(10_500), 110, "a route 350 ms slower is taken from its first arrival");
 });
 
 test("Interpolator renders jittery 20 Hz updates as steady motion", () => {

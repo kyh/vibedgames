@@ -21,7 +21,7 @@ export const CHECK_TOOLS = {
   },
   net: {
     description:
-      "Measure multiplayer smoothness across simulated clients (needs playwright in the project).",
+      "Measure the latency and jitter two lagged, lossy clients see of each other (needs playwright in the project).",
     load: rawTool(async () => await import("../checks/net.ts")),
   },
   "scripted-playtest": {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { COURSE_SNAP_PX, courseStart, courseX, followCourse } from "../src/net/course.ts";
-import { RIVAL_TELEPORT_PX, RivalMotion } from "../src/net/rival-motion.ts";
+import { RivalMotion } from "../src/net/rival-motion.ts";
 import type { DragonPose } from "../src/net/rival-motion.ts";
 import { FLAP_VELOCITY, GRAVITY, MAX_TILT, PIPE_SPEED, tiltFor } from "../src/shared/constants.ts";
 
@@ -129,7 +129,7 @@ test("a crash flies on into the wreck and greys out mid-blend, without skipping 
   assert.ok(Math.abs(late.y - 122.4) < 1e-9, `late y ${late.y}`);
 });
 
-test("a respawn or a jump no flight covers appears at once instead of gliding", () => {
+test("a respawn appears at once; a long dive after a sender hitch still blends", () => {
   const motion = new RivalMotion();
 
   for (let i = 0; i <= 4; i += 1) {
@@ -141,7 +141,6 @@ test("a respawn or a jump no flight covers appears at once instead of gliding", 
   assert.equal(motion.sample(1290)?.y, 200, "and holds there, no glide back");
 
   const flight = new RivalMotion();
-  const dive = 240 + RIVAL_TELEPORT_PX + 10;
 
   for (const [t, y] of [
     [0, 200],
@@ -150,10 +149,9 @@ test("a respawn or a jump no flight covers appears at once instead of gliding", 
     flight.push(T0 + t, 0, pose(y), t + 1000);
   }
 
-  const mid = flight.sample(1050 + 100 - 25)?.y ?? Number.NaN;
-  assert.ok(mid > 200 && mid < 240, `blended ${mid}`);
-  flight.push(T0 + 100, 0, pose(dive), 1100);
-  assert.equal(flight.sample(1100)?.y, dive);
+  flight.push(T0 + 350, 0, pose(440), 1350);
+  const mid = flight.sample(1350 + 100 - 150)?.y ?? Number.NaN;
+  assert.ok(mid > 240 && mid < 440, `blended across the hitch: ${mid}`);
 });
 
 test("back from a drop by a slower route, a rival is drawn as far behind as before", () => {

@@ -5,6 +5,7 @@ import type { Dir4 } from "@vibedgames/gamepad";
 import { FixedRate } from "@vibedgames/multiplayer";
 import type { ClaimMap, JsonValue } from "@vibedgames/multiplayer";
 import { isPlaytestRequested } from "@vibedgames/playtest";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import { music } from "../audio/music.ts";
@@ -20,7 +21,7 @@ import { PelletField } from "../render/pellet-field.ts";
 import { PowerHalo } from "../render/power-halo.ts";
 import { TraumaCamera } from "../render/trauma-camera.ts";
 import { readPacSample } from "../net/pac-track.ts";
-import { PELLET_CLAIM_PREFIX, PelletClaims } from "../net/pellet-claims.ts";
+import { PELLET_CLAIM_PREFIX, PelletClaims, pelletClaimKey } from "../net/pellet-claims.ts";
 import type { LostEat } from "../net/pellet-claims.ts";
 import { RemotePacs } from "../net/remote-pacs.ts";
 import { isJsonNumber, isJsonObject, joinRoom } from "../net/session.ts";
@@ -33,6 +34,8 @@ import {
   OFFLINE_FALLBACK_MS,
   PAC_LIMITS,
   NET_TICK_HZ,
+  RIVAL_EAT_HOLD_MS,
+  RIVAL_EAT_REACH,
   BASE_FOV,
   BEST_KEY,
   CAM_BACK,
@@ -190,6 +193,7 @@ export interface GameDiagnostics {
   invulnerable: boolean;
   /** Null unless a playtest asked for it — two maze floods a frame. */
   nav: MazeNav | null;
+  net: NetDiagnostics | null;
 }
 
 /* oxlint-disable no-bitwise -- mulberry32 is int32 hash arithmetic */
@@ -559,7 +563,6 @@ export class GameScene {
     room: ROOM,
   });
   remotePacs: RemotePacs;
-  private ownDrop = false;
   rivalIds: string[] = [];
   private readonly netRate = new FixedRate(NET_TICK_HZ);
   private spawnCount = 0;
@@ -569,6 +572,7 @@ export class GameScene {
   pellets = new PelletClaims<EatUndo>();
   private claimsSeen: ClaimMap | null = null;
   private boardStale = true;
+  private readonly rivalEats = new Map<string, number>();
   private scaredBy: string | null = null;
   private netInfoText = "";
   private readonly boardEl = el("board");
@@ -716,9 +720,6 @@ export class GameScene {
     this.fx = new FxPool(this.scene);
     this.powerHalo = new PowerHalo(this.scene);
     this.remotePacs = new RemotePacs(this.scene);
-    this.net.subscribe(() => {
-      this.watchOwnConnection();
-    });
     this.best = loadBest();
     this.bindInput();
     this.setPhase("title");
@@ -745,17 +746,6 @@ export class GameScene {
     return Object.entries(this.net.players)
       .filter(([id, p]) => id !== me && p.connected !== false && readPacSample(p.state) !== null)
       .map(([id]) => id);
-  }
-
-  private watchOwnConnection() {
-    const status = this.net.connectionStatus;
-
-    if (status === "reconnecting") {
-      this.ownDrop = true;
-    } else if (status === "connected" && this.ownDrop) {
-      this.ownDrop = false;
-      this.remotePacs.relearn();
-    }
   }
 
   private handleNetEvent(event: string, payload: JsonValue, from: string) {
@@ -830,9 +820,11 @@ export class GameScene {
         this.loseEat(lost);
       }
 
-      if (this.showEaten(this.pellets.eaten(claims, this.boardRound))) {
+      if (this.showEaten(this.pellets.eaten(claims, this.boardRound), claims)) {
         this.updateHud();
       }
+
+      this.boardStale = this.rivalEats.size > 0;
     }
 
     if (this.netLive) {
@@ -844,7 +836,7 @@ export class GameScene {
     this.checkRaceWin();
   }
 
-  private showEaten(eaten: ReadonlySet<string>) {
+  private showEaten(eaten: ReadonlySet<string>, claims: ClaimMap) {
     let rebuilt = false;
 
     for (const cell of this.appliedEaten) {
@@ -856,14 +848,40 @@ export class GameScene {
       }
     }
 
-    return this.applyEaten(eaten) || rebuilt;
+    return this.applyEaten(eaten, claims) || rebuilt;
   }
 
-  private applyEaten(cells: Iterable<string>) {
+  private rivalStillComing(cell: string, claims: ClaimMap) {
+    const owner = claims[pelletClaimKey(this.boardRound, cell) ?? ""]?.owner;
+
+    const pose =
+      owner === undefined || owner === this.net.playerId ? null : this.remotePacs.drawnPose(owner);
+
+    const at = GameScene.parseCellKey(cell);
+    const now = performance.now();
+    const since = this.rivalEats.get(cell) ?? now;
+
+    if (
+      pose === null ||
+      at === null ||
+      now - since > RIVAL_EAT_HOLD_MS ||
+      Math.hypot(pose.x - at.col, pose.z - at.row) < RIVAL_EAT_REACH
+    ) {
+      this.rivalEats.delete(cell);
+
+      return false;
+    }
+
+    this.rivalEats.set(cell, since);
+
+    return true;
+  }
+
+  private applyEaten(cells: Iterable<string>, claims: ClaimMap) {
     let removed = false;
 
     for (const cell of cells) {
-      if (!this.appliedEaten.has(cell)) {
+      if (!this.appliedEaten.has(cell) && !this.rivalStillComing(cell, claims)) {
         this.appliedEaten.add(cell);
         this.removeCellVisual(cell);
         removed = true;
@@ -918,6 +936,7 @@ export class GameScene {
     this.boardRound = round;
     this.pellets.clear();
     this.appliedEaten.clear();
+    this.rivalEats.clear();
     this.boardStale = true;
     this.resetBoard();
   }
@@ -978,16 +997,17 @@ export class GameScene {
    * Network I/O. main.ts runs it every frame, paused or not: the room never
    * waits on one player's pause menu, so a paused pac keeps reporting
    * (standing still) and a paused first host still names the round. Claims
-   * need no host at all.
+   * need no host at all. `elapsedMs` is the real wall time since the last
+   * frame, unclamped, so the send rate holds through a hitch.
    */
-  updateNet(dt: number) {
+  updateNet(elapsedMs: number) {
     this.rivalIds = this.presentRivals();
 
     if (this.net.isHost && this.netLive && this.readSharedRound() === null) {
       this.net.updateSharedState({ round: this.boardRound });
     }
 
-    if (this.netRate.due(dt * 1000)) {
+    if (this.netRate.due(elapsedMs)) {
       if (this.net.connectionStatus !== "offline") {
         this.sendMyState();
       }
@@ -1196,6 +1216,29 @@ export class GameScene {
     out.pelletsLeft = this.pelletsLeft();
     out.invulnerable = this.graceMs > 0;
     out.nav = this.navDiagnostics ? this.readMaze() : null;
+    out.net = this.netDiagnostics();
+  }
+
+  private netDiagnostics() {
+    const id = this.net.playerId;
+
+    if (id === null || id === "") {
+      return null;
+    }
+
+    const drawn: NetDiagnostics["drawn"] = {};
+
+    for (const [rival, pose] of Object.entries(this.remotePacs.drawnPoses())) {
+      drawn[rival] = { x: pose.x, z: pose.z };
+    }
+
+    const net: NetDiagnostics = {
+      drawn,
+      id,
+      self: this.inRound ? { x: this.pac.x, z: this.pac.z } : null,
+    };
+
+    return net;
   }
 
   private readMaze() {

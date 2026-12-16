@@ -405,6 +405,7 @@ export const readDiagnostics: (game: Game) => FarmDiagnostics = (game) => {
     return {
       ...base,
       entities: scene.world.objects.length,
+      net: scene.netDiagnostics(),
       phase: "farm",
       player: { x: scene.player.x, y: scene.player.y },
       ...farmView(scene, modal, prompt === "sleep"),

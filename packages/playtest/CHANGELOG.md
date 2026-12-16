@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `Diagnostics.net` (`NetDiagnostics`): this page's player id, its own body and
+  where it drew every other player this frame, which `vg check net` lines up
+  across two pages to measure latency and jitter.
+
 ## 0.2.0 — 2026-09-18
 
 - `ReflexInputs.stuck` — a reflex reports that it is wedged, so the playtest can withdraw the move

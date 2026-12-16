@@ -3,8 +3,10 @@ import * as THREE from "three";
 import type { PlayerMap } from "@vibedgames/multiplayer";
 
 import { PacTrack, readPacSample } from "./pac-track.ts";
+import type { PacPose } from "./pac-track.ts";
 
 interface RemotePac {
+  drawn: PacPose | null;
   group: THREE.Group;
   mat: THREE.MeshStandardMaterial;
   track: PacTrack;
@@ -57,6 +59,8 @@ export class RemotePacs {
       pac.track.push(sample);
       const pose = pac.track.sample();
 
+      pac.drawn = pose ?? null;
+
       if (pose) {
         pac.group.position.set(pose.x, BODY_Y + Math.sin(t * 3 + pose.x) * 0.03, pose.z);
       }
@@ -71,11 +75,22 @@ export class RemotePacs {
     }
   }
 
-  /** Back in the room after our own connection dropped: every rival's route to us is new. */
-  relearn() {
-    for (const pac of this.pacs.values()) {
-      pac.track.relearn();
+  /** Where rival `id`'s pac was put this frame; null while it has none. */
+  drawnPose(id: string) {
+    return this.pacs.get(id)?.drawn ?? null;
+  }
+
+  /** Where each rival's pac was put this frame, by player id (maze cells). */
+  drawnPoses() {
+    const drawn: Record<string, PacPose> = {};
+
+    for (const [id, pac] of this.pacs) {
+      if (pac.drawn) {
+        drawn[id] = pac.drawn;
+      }
     }
+
+    return drawn;
   }
 
   private spawn(id: string) {
@@ -91,7 +106,7 @@ export class RemotePacs {
     const group = new THREE.Group();
     group.add(body);
     this.group.add(group);
-    const pac: RemotePac = { group, mat, seen: this.pass, track: new PacTrack() };
+    const pac: RemotePac = { drawn: null, group, mat, seen: this.pass, track: new PacTrack() };
     this.pacs.set(id, pac);
 
     return pac;

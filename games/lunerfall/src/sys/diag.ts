@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -43,6 +44,7 @@ export interface Diagnostics extends PilotView {
   incoming: { dx: number; dy: number; vx: number } | null;
   exits: (PilotTarget & { open: boolean; leadsTo: string })[];
   pickup: (PilotTarget & { kind: string }) | null;
+  net: NetDiagnostics | null;
 }
 
 export interface DiagWorld {
@@ -59,6 +61,7 @@ const OTHERS = 2;
 
 const beat = { complete: false, frame: 0, score: 0 };
 let world: DiagWorld | null = null;
+let seen: { frame: number; diag: Diagnostics } | null = null;
 const foeNav = new Navigator();
 const pickupNav = new Navigator();
 const exitNavs = [new Navigator(), new Navigator()];
@@ -79,6 +82,7 @@ const idle: () => Diagnostics = () => ({
   nearestEnemy: null,
   onWall: 0,
   otherEnemies: [],
+  net: null,
   phase: "menu",
   pickup: null,
   player: { facing: 1, speed: 0, vy: 0, x: 0, y: 0 },
@@ -112,6 +116,32 @@ const liveFoes = (room: RoomState) => {
   }
 
   return foes;
+};
+
+const netOf = (w: DiagWorld) => {
+  const id = w.seat.session?.playerId;
+
+  if (id === undefined || id === null || id === "" || w.seat.session?.offline !== false) {
+    return null;
+  }
+
+  const { player, remote, remoteId } = w.seat;
+  const drawn: NetDiagnostics["drawn"] = {};
+
+  if (remote && remoteId !== null && remoteId !== "" && !remote.body.dead) {
+    drawn[remoteId] = { x: remote.drawn.x, y: remote.drawn.y };
+  }
+
+  const net: NetDiagnostics = {
+    drawn,
+    id,
+    self:
+      w.run.state === "active" && !player.body.dead
+        ? { x: player.drawn.x, y: player.drawn.y }
+        : null,
+  };
+
+  return net;
 };
 
 const observe = (w: DiagWorld) => {
@@ -183,6 +213,7 @@ const observe = (w: DiagWorld) => {
     invulnerable: body.iframes > 0,
     maxHearts: w.run.maxHearts,
     nearestEnemy,
+    net: netOf(w),
     onWall: body.wallDir,
     otherEnemies: foes.slice(1, 1 + OTHERS).map((f) => brief(f)),
     phase,
@@ -207,6 +238,7 @@ const observe = (w: DiagWorld) => {
 /** The running GameScene hands over its state in create() and takes it back on shutdown. */
 export const attachDiag = (w: DiagWorld | null) => {
   world = w;
+  seen = null;
 };
 
 /** Once per rendered frame: the heartbeat, and the two fields that outlive the scene (a death is read from the hub). */
@@ -227,6 +259,7 @@ const restartSolo = (game: Phaser.Game, seed?: number) => {
   }
 
   beat.frame = 0;
+  seen = null;
   beat.score = 0;
   beat.complete = false;
   game.registry.set("party", "");
@@ -341,8 +374,16 @@ const publishManifest = () => {
   });
 };
 
+const read = () => {
+  if (seen?.frame !== beat.frame) {
+    seen = { diag: world ? observe(world) : idle(), frame: beat.frame };
+  }
+
+  return seen.diag;
+};
+
 export const installTestHooks = (game: Phaser.Game) => {
-  publishDiagnostics(() => (world ? observe(world) : idle()) satisfies Diagnostics);
+  publishDiagnostics(read);
 
   if (!import.meta.env.DEV && !isPlaytestRequested()) {
     return;

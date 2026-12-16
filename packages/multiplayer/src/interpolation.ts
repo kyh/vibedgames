@@ -64,6 +64,7 @@ interface Sample<T> {
 }
 
 const CLOCK_RESTART_MS = 1000;
+const CLOCK_JUMP_MS = 3_600_000;
 const DEFAULT_GAP_MS = 50;
 const GAP_HISTORY = 8;
 const MIN_SILENCE_MS = 300;
@@ -120,7 +121,7 @@ export class Interpolator<T> {
         return false;
       }
 
-      if (sentAt < newest.t) {
+      if (sentAt < newest.t || sentAt - newest.t > CLOCK_JUMP_MS) {
         this.clear();
 
         if (this.ownsClock) {
@@ -157,7 +158,7 @@ export class Interpolator<T> {
     }
 
     const renderAt = this.renderTime(localNow);
-    countFrame(renderAt - last.t, this.maxExtrapolateMs);
+    countFrame(renderAt, last.t, this.maxExtrapolateMs);
 
     if (renderAt >= last.t) {
       const prev = samples.at(-2);

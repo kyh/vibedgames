@@ -36,6 +36,7 @@ const MENU_DIAGNOSTICS = {
   complete: false,
   fight: null,
   kills: 0,
+  net: null,
   online: null,
   phase: "menu",
   player: undefined,

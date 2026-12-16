@@ -219,11 +219,15 @@ const applyIntent = (b: Brawler, intent: SequencedIntent) => {
 };
 
 /**
- * Drain the intent queue into picks and brawler actions. Guests only learn
- * picks from it. `stepStartMs` is the sim time this step began: each body
- * remembers the newest intent it ran and since when, which its row reports.
+ * Drain the intent queue into picks, and play the brawler actions due this
+ * sim step: `step` counts the host's fixed steps of wall-clock time,
+ * dropped ones included (a stall past the catch-up cap), so a guest's intents
+ * stay as far behind it however the host stalls; `stepStartMs` is the sim
+ * time this step began. Each guest's intents are played spaced as the guest's
+ * own steps were (see `IntentAck`), and each body remembers the newest intent
+ * it ran and since when, which its row reports. Guests only learn picks.
  */
-export const applyRemoteIntents = (game: Game, stepStartMs: number) => {
+export const applyRemoteIntents = (game: Game, step: number, stepStartMs: number) => {
   const { session } = game;
 
   if (!session) {
@@ -242,10 +246,18 @@ export const applyRemoteIntents = (game: Game, stepStartMs: number) => {
       continue;
     }
 
-    const b = humanBrawler(game, from);
+    humanBrawler(game, from)?.ack.schedule(intent, step);
+  }
 
-    if (b?.ack.take(intent.seq, stepStartMs) === true) {
-      applyIntent(b, intent);
+  if (game.mode !== "host") {
+    return;
+  }
+
+  for (const b of game.brawlers) {
+    if (b.remoteControlled) {
+      for (const intent of b.ack.due(step, stepStartMs)) {
+        applyIntent(b, intent);
+      }
     }
   }
 };

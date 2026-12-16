@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `client.hostClock`: one `RemoteClock` for everything a host snapshot carries,
+  relearned automatically when the host changes.
+- Every `RemoteClock` relearns itself when the page's own connection comes
+  back; games no longer watch `connectionStatus` for it.
+- A stamp more than an hour past the previous one (stamped with `serverNow()`
+  before the clock synced) restarts the clock and the `Interpolator`'s buffer
+  instead of skewing every remote from that sender.
+- `netStats().delayMs`: median and 95th percentile of how far behind server
+  time remotes were drawn.
+
 ## 0.3.1 — 2026-12-03
 
 - `dropConnection(code?)` and `redial()` close and reopen the socket the way a

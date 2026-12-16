@@ -10,7 +10,10 @@ import {
   quantizeLook,
   STILL,
 } from "../src/net/input-intent.ts";
+import { IntentLink } from "../src/net/intent-link.ts";
 import { parseIntent } from "../src/net/intents.ts";
+import { SIM_STEP_MS } from "../src/net/protocol.ts";
+import type { SequencedIntent } from "../src/net/protocol.ts";
 
 test("keyboard directions survive quantization exactly; a thumb stick snaps to 32 headings", () => {
   const diagonal = Math.SQRT1_2;
@@ -59,42 +62,52 @@ test("wire input is bounded: unknown headings stand still and passive facing acc
   assert.equal(lookAngle(null), null);
 });
 
-test("intents need a sequence number; joins do not", () => {
-  assert.deepEqual(parseIntent({ dir: 3, kind: "input", look: null, seq: 9 }), {
+test("intents need a sequence number and a sim tick; joins do not", () => {
+  assert.deepEqual(parseIntent({ dir: 3, kind: "input", look: null, seq: 9, tick: 4 }), {
     dir: 3,
     kind: "input",
     look: null,
     seq: 9,
+    tick: 4,
   });
 
   for (const seq of [0, -1, 1.5, "1", null]) {
-    assert.equal(parseIntent({ dir: 3, kind: "input", look: null, seq }), null);
+    assert.equal(parseIntent({ dir: 3, kind: "input", look: null, seq, tick: 4 }), null);
   }
 
-  assert.deepEqual(parseIntent({ dx: 4, dz: -4, kind: "evade", seq: 2 }), {
+  for (const tick of [-1, 1.5, "1", null]) {
+    assert.equal(parseIntent({ dir: 3, kind: "input", look: null, seq: 9, tick }), null);
+  }
+
+  assert.equal(parseIntent({ dir: 3, kind: "input", look: null, seq: 9 }), null);
+
+  assert.deepEqual(parseIntent({ dx: 4, dz: -4, kind: "evade", seq: 2, tick: 4 }), {
     dx: 1,
     dz: -1,
     kind: "evade",
     seq: 2,
+    tick: 4,
   });
-  assert.equal(parseIntent({ dx: "left", dz: 0, kind: "evade", seq: 2 }), null);
+  assert.equal(parseIntent({ dx: "left", dz: 0, kind: "evade", seq: 2, tick: 4 }), null);
   assert.deepEqual(parseIntent({ kind: "join", kit: "ace", name: "a very long name indeed" }), {
     kind: "join",
     kit: "ace",
     name: "a very long ",
   });
   assert.equal(parseIntent({ kind: "join", kit: "constructor", name: "x" }), null);
-  assert.equal(parseIntent({ kind: "again", seq: 1 }), null);
+  assert.equal(parseIntent({ kind: "again", seq: 1, tick: 4 }), null);
 });
 
-test("input leaves at most 30 times a second, at once after a quiet spell, and refreshes while held", () => {
+test("input leaves at most 30 times a second, at once on a change, and refreshes every half second", () => {
   const gate = new InputGate();
   const still = { dir: STILL, look: null };
   const east = { dir: 8, look: null };
   assert.equal(gate.due(still, 0), true);
   gate.mark(still, 0);
-  assert.equal(gate.due(still, 10_000), false, "idle stays quiet");
-  assert.equal(gate.due(east, 10_000), true, "a change after a quiet spell goes at once");
+  assert.equal(gate.due(still, 400), false, "standing still stays quiet between refreshes");
+  assert.equal(gate.due(still, 500), true, "and refreshes too, so the host keeps timing it");
+  gate.mark(still, 9900);
+  assert.equal(gate.due(east, 10_000), true, "a change goes at once");
   gate.mark(east, 10_000);
   assert.equal(gate.due({ dir: 9, look: null }, 10_020), false, "inside the 33 ms gap");
   assert.equal(gate.due({ dir: 9, look: null }, 10_034), true);
@@ -103,4 +116,28 @@ test("input leaves at most 30 times a second, at once after a quiet spell, and r
   gate.mark(east, 10_500);
   gate.force();
   assert.equal(gate.due(east, 10_501), true, "forced resend ignores the gap");
+});
+
+test("input steered while no host is reachable leaves the moment one is", () => {
+  const sent: SequencedIntent[] = [];
+  let reachable = false;
+
+  const link = new IntentLink(() => ({
+    reachable,
+    sendIntent: (intent) => {
+      sent.push(intent);
+    },
+  }));
+
+  const own = { moveX: 0, moveZ: 0 };
+  link.prediction.beginStep(SIM_STEP_MS);
+  link.steer(own, 1, 0, null, 1000);
+  assert.equal(sent.length, 0, "nothing goes out while reconnecting");
+  assert.equal(own.moveX, 1, "the body still runs the held input");
+  link.steer(own, 1, 0, null, 2000);
+  reachable = true;
+  link.prediction.beginStep(SIM_STEP_MS);
+  link.steer(own, 1, 0, null, 2017);
+  assert.equal(sent.length, 1, "the held input is resent on reconnect, not at the next refresh");
+  assert.ok(sent[0]?.kind === "input" && sent[0].dir === quantizeDirection(1, 0));
 });

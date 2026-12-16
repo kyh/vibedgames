@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { notifyGameStarted } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { lerp } from "@vibedgames/multiplayer";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 
 import { ParticlePool } from "../fx/particles.ts";
 import { sfx } from "../fx/sfx.ts";
@@ -48,6 +49,7 @@ import {
   HAND_LERP_ACCEL,
   HAND_LERP_BASE,
   HAND_RANGE,
+  HIT_HALF_X,
   HAND_TIMEOUT_MS,
   INK,
   INVERT_FLASH_S,
@@ -99,8 +101,11 @@ import { SPIN_TICKS } from "../shared/spin.ts";
 
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
 const ROOM = ROOM_PARAM === null || ROOM_PARAM === "" ? MP_ROOM : ROOM_PARAM;
+const AUTOPILOT = import.meta.env.DEV && new URLSearchParams(location.search).has("auto");
+const AUTO_AIM_X = HIT_HALF_X * 0.6;
 
 const BALL_JUMP = 2;
+const MAX_BALL_SLIDE_TICKS = 6;
 const SCAN_TICKS = 60;
 
 const UNIT_SCALE = new THREE.Vector3(1, 1, 1);
@@ -240,7 +245,7 @@ const sampleAt = (engine: Rollback, at: number, rival: Slot) => {
 };
 
 const ballTick = (horizon: number, rival: number, progress: number) =>
-  horizon - progress * Math.max(0, horizon - rival);
+  horizon - progress * clamp(horizon - rival, 0, MAX_BALL_SLIDE_TICKS);
 
 const awaitsConfirmation = (event: SimEvent, state: SimState, mine: Slot) => {
   if (event.kind !== "point") {
@@ -273,6 +278,7 @@ export class GameScene {
   private readonly ballEase = new THREE.Vector2();
   private readonly drawnBall = new THREE.Vector2();
   private rivalX = 0;
+  private autoAim: 1 | -1 = 1;
   private returns = 0;
   private powerShots = 0;
   private spinShots = 0;
@@ -611,6 +617,12 @@ export class GameScene {
       return;
     }
 
+    if (AUTOPILOT) {
+      this.autoSteer(dt);
+
+      return;
+    }
+
     const { flip } = this;
 
     const hand = this.currentHandX();
@@ -639,6 +651,18 @@ export class GameScene {
       const targetX = flip * padX * PADDLE_X_MAX;
       this.localX += (targetX - this.localX) * frameLerp(PAD_LERP, dt);
     }
+  }
+
+  private autoSteer(dt: number) {
+    const ball = this.drawnBall.x;
+    const rivalOffset = this.rivalX - ball;
+
+    if (Math.abs(rivalOffset) > HIT_HALF_X / 2) {
+      this.autoAim = rivalOffset > 0 ? 1 : -1;
+    }
+
+    const targetX = clamp(ball + this.autoAim * AUTO_AIM_X, -PADDLE_X_MAX, PADDLE_X_MAX);
+    this.localX += (targetX - this.localX) * frameLerp(PAD_LERP, dt);
   }
 
   private padSteerX() {
@@ -1166,14 +1190,15 @@ export class GameScene {
       frame: this.frame,
       handActive: this.currentHandX() !== null,
       longestRally: settled.longest,
-      net: {
+      net: this.netDiagnostics(),
+      opponent: { x: flip * this.rivalX },
+      rollback: {
         clock: this.control.driver.kind,
         confirmed: engine.confirmedTick,
         mispredicted: engine.stats.mispredicted,
         resimulated: engine.stats.resimulated,
         slot,
       },
-      opponent: { x: flip * this.rivalX },
       opponentScore: slot === 0 ? settled.scoreB : settled.scoreA,
       paused: this.pause === "frozen",
       phase: settled.phase,
@@ -1188,6 +1213,27 @@ export class GameScene {
       score: (slot === 0 ? settled.scoreA : settled.scoreB) * 10 + this.returns,
       spinShots: this.spinShots,
     };
+  }
+
+  private netDiagnostics() {
+    const { driver, session } = this.control;
+    const id = session.playerId;
+
+    if (id === null || id === "" || session.connectionStatus === "offline") {
+      return null;
+    }
+
+    const mine = this.slot === 0 ? -PADDLE_Y : PADDLE_Y;
+    const drawn: NetDiagnostics["drawn"] = {};
+
+    if (driver.kind === "tick") {
+      const { record } = driver;
+      drawn[driver.mySlot === 0 ? record.b : record.a] = { x: this.rivalX, y: -mine };
+    }
+
+    const net: NetDiagnostics = { drawn, id, self: { x: this.localX, y: mine } };
+
+    return net;
   }
 
   /** DEV / two-client harness: the match this client follows, and a

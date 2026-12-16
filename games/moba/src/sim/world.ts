@@ -61,7 +61,7 @@ import {
   tickTelegraphs,
 } from "./siege.ts";
 import type { Mine, Unit, World } from "./types.ts";
-import { nextId, rand } from "./types.ts";
+import { nextId, rand, warp } from "./types.ts";
 
 export { enemyOf } from "../data/config.ts";
 
@@ -590,6 +590,7 @@ const respawnHero = (w: World, u: Unit) => {
   u.alive = true;
   u.x = b.heroSpawn.x + (h.slot - 2) * 70;
   u.y = b.heroSpawn.y;
+  warp(u);
   u.hp = u.maxHp;
   u.statuses = u.statuses.filter((s) => s.kind === "might" && s.until > w.now);
   u.order = { type: "idle" };

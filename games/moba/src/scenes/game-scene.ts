@@ -3,6 +3,7 @@ import type { AimState, PadButton, StickState } from "@vibedgames/gamepad/phaser
 import { isOfflineRequested } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 import type { MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import type Phaser from "phaser";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 
@@ -447,7 +448,7 @@ export class GameScene extends Scene {
     });
 
     this.net = net;
-    this.mirror = new GuestMirror(this.world);
+    this.mirror = new GuestMirror(this.world, net.hostClock);
     this.predictor = new HeroPredictor();
     net.subscribe(() => {
       this.onNetChange(net);
@@ -789,7 +790,7 @@ export class GameScene extends Scene {
   }
 
   private prepareOnlineHost(net: MultiplayerClient) {
-    if (this.adoptedHost || !this.amHost) {
+    if (this.adoptedHost || !this.amHost || !net.serverClock.synced) {
       return;
     }
 
@@ -2096,6 +2097,10 @@ export class GameScene extends Scene {
     }
 
     if (this.amHost) {
+      if (!net.serverClock.synced) {
+        return;
+      }
+
       this.prepareOnlineHost(net);
 
       if (net.playerId !== null && net.playerId !== "" && (this.picks[net.playerId] ?? "") === "") {
@@ -2320,6 +2325,32 @@ export class GameScene extends Scene {
     return h ? Math.round(this.damageDealt) + h.kills * 500 + h.assists * 200 : 0;
   }
 
+  private netDiagnostics() {
+    const id = this.net?.playerId;
+
+    if (!this.online || id === undefined || id === null || id === "") {
+      return null;
+    }
+
+    const drawn: NetDiagnostics["drawn"] = {};
+
+    for (const u of this.world.units.values()) {
+      const h = u.hero;
+
+      if (h && !h.isBot && u.alive && u.id !== this.playerId) {
+        const { x, y } = this.poseOf(u.id) ?? u;
+        drawn[h.ownerId] = { x, y };
+      }
+    }
+
+    const me = this.player;
+    const self = me?.alive === true ? (this.poseOf(me.id) ?? me) : null;
+
+    const net: NetDiagnostics = { drawn, id, self: self ? { x: self.x, y: self.y } : null };
+
+    return net;
+  }
+
   diagnostics() {
     const me = this.player;
     const h = me?.hero;
@@ -2329,6 +2360,7 @@ export class GameScene extends Scene {
       entities: this.world.units.size,
       frame: this.game.loop.frame,
       fx: this.view.fxCounts(),
+      net: this.netDiagnostics(),
       phase: this.world.phase,
       player: me
         ? {

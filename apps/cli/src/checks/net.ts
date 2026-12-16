@@ -3,6 +3,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Browser, BrowserContext, BrowserType, Page } from "playwright-core";
 
+import { motionOf } from "./net-trace.ts";
+import type { MotionReport } from "./net-trace.ts";
 import { loadProjectChromium } from "./project-playwright.ts";
 
 type NetProbe = NonNullable<typeof globalThis.__VG_NET__>;
@@ -16,8 +18,11 @@ interface Options {
   json: boolean;
   latency: number;
   loadTimeout: number;
+  loss: number;
+  maxFrozen: number;
   maxStalled: number;
   maxStarved: number;
+  maxUneven: number;
   minFps: number;
   noDraw: boolean;
   roomParam: string;
@@ -32,8 +37,11 @@ type NumberOption =
   | "jitter"
   | "latency"
   | "loadTimeout"
+  | "loss"
+  | "maxFrozen"
   | "maxStalled"
   | "maxStarved"
+  | "maxUneven"
   | "minFps"
   | "seconds"
   | "warmup";
@@ -41,14 +49,17 @@ type NumberOption =
 type Verdict = "never connected" | "too slow" | "not measurable" | "stalls" | "choppy" | "smooth";
 
 const USAGE =
-  "usage: vg check net <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--min-fps n] [--max-stalled n] [--max-starved n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
+  "usage: vg check net <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
 
 const NUMBER_FLAGS = new Map<string, NumberOption>([
   ["--jitter", "jitter"],
   ["--latency", "latency"],
   ["--load-timeout", "loadTimeout"],
+  ["--loss", "loss"],
+  ["--max-frozen", "maxFrozen"],
   ["--max-stalled", "maxStalled"],
   ["--max-starved", "maxStarved"],
+  ["--max-uneven", "maxUneven"],
   ["--min-fps", "minFps"],
   ["--seconds", "seconds"],
   ["--warmup", "warmup"],
@@ -115,8 +126,11 @@ const parseArgs: (argv: string[]) => Parsed = (argv) => {
     json: false,
     latency: 80,
     loadTimeout: 30,
+    loss: 0.02,
+    maxFrozen: 0.05,
     maxStalled: 0.02,
     maxStarved: 0.1,
+    maxUneven: 0.2,
     minFps: 20,
     noDraw: false,
     roomParam: "room",
@@ -165,9 +179,11 @@ const parseArgs: (argv: string[]) => Parsed = (argv) => {
 
 type Frame = string | Buffer;
 
+const RESEND_MS = 200;
+
 const delayed = (
   send: (data: Frame) => void,
-  { latency, jitter }: { latency: number; jitter: number },
+  { latency, jitter, loss }: { latency: number; jitter: number; loss: number },
 ) => {
   const queue: { at: number; data: Frame }[] = [];
   let last = 0;
@@ -192,7 +208,8 @@ const delayed = (
   };
 
   return (data: Frame) => {
-    const at = Math.max(last, Date.now() + latency + Math.random() * jitter);
+    const resend = Math.random() < loss ? RESEND_MS : 0;
+    const at = Math.max(last, Date.now() + latency + Math.random() * jitter + resend);
     last = at;
     queue.push({ at, data });
     timer ??= setTimeout(pump, Math.max(0, at - Date.now()));
@@ -228,8 +245,17 @@ const launchBrowser: (
 
 const COUNT_FRAMES = `
 globalThis.__NET_CHECK_FRAMES__ = 0;
+globalThis.__NET_CHECK_TRACE__ = null;
+const vec = (p) => [Number(p?.x) || 0, Number(p?.y) || 0, Number(p?.z) || 0];
 const tick = () => {
   globalThis.__NET_CHECK_FRAMES__ += 1;
+  const trace = globalThis.__NET_CHECK_TRACE__;
+  const net = trace ? globalThis.__GAME_DIAGNOSTICS__?.net : null;
+  if (trace && net && typeof net.id === "string" && net.id !== "") {
+    const drawn = {};
+    for (const [id, p] of Object.entries(net.drawn ?? {})) drawn[id] = vec(p);
+    trace.push({ at: performance.timeOrigin + performance.now(), drawn, id: net.id, self: net.self ? vec(net.self) : null });
+  }
   requestAnimationFrame(tick);
 };
 requestAnimationFrame(tick);
@@ -355,8 +381,10 @@ const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
 
 interface ClientReport {
   connected: boolean;
+  delayMs: { p50: number; p95: number } | null;
   errors: string[];
   fps: number;
+  motion: MotionReport | null;
   role: "none" | "host" | "guest";
   rttMs: number | null;
   stalled: number;
@@ -375,15 +403,23 @@ const judge: (client: ClientReport, options: Options) => Verdict = (client, opti
     return "too slow";
   }
 
-  if (stats.frames === 0) {
+  const { motion } = client;
+
+  if (stats.frames === 0 && motion === null) {
     return "not measurable";
   }
 
-  if (ratio(stats.stalled, stats.frames) > options.maxStalled) {
+  if (
+    (stats.frames > 0 && ratio(stats.stalled, stats.frames) > options.maxStalled) ||
+    (motion !== null && motion.frozen > options.maxFrozen)
+  ) {
     return "stalls";
   }
 
-  if (ratio(stats.starved, stats.frames) > options.maxStarved) {
+  if (
+    (stats.frames > 0 && ratio(stats.starved, stats.frames) > options.maxStarved) ||
+    (motion !== null && motion.uneven > options.maxUneven)
+  ) {
     return "choppy";
   }
 
@@ -418,6 +454,14 @@ const measure = async (pages: OpenClient[], options: Options) => {
     ),
   );
 
+  await Promise.all(
+    pages.map(async ({ page }) => {
+      await page.evaluate(() => {
+        globalThis.__NET_CHECK_TRACE__ = [];
+      });
+    }),
+  );
+
   const started = Date.now();
   await Promise.all(
     pages.map(async ({ page }) => {
@@ -426,18 +470,36 @@ const measure = async (pages: OpenClient[], options: Options) => {
   );
   const elapsed = (Date.now() - started) / 1000;
 
+  const traces = await Promise.all(
+    pages.map(
+      async ({ page }) =>
+        await page.evaluate(() => {
+          const trace = globalThis.__NET_CHECK_TRACE__ ?? [];
+          globalThis.__NET_CHECK_TRACE__ = null;
+
+          return trace;
+        }),
+    ),
+  );
+
   return await Promise.all(
     pages.map(async ({ page, errors }, i) => {
       const frames = await page.evaluate(() => globalThis.__NET_CHECK_FRAMES__);
       const net = await readNet(page);
+      const mine = traces[i] ?? [];
+      const theirs = traces[1 - i] ?? [];
+      const subject = theirs.find((frame) => frame.id !== "")?.id;
+      const motion = subject === undefined ? null : motionOf(mine, theirs, subject);
       const self = net?.clients.find((c) => c.status === "connected") ?? net?.clients[0] ?? null;
-      const stats = net?.stats ?? { frames: 0, stalled: 0, starved: 0, updates: 0 };
+      const stats = net?.stats ?? { delayMs: null, frames: 0, stalled: 0, starved: 0, updates: 0 };
       const rtt = self?.rttMs ?? null;
 
       const client: ClientReport = {
         connected: self?.status === "connected",
+        delayMs: stats.delayMs,
         errors,
         fps: Math.round(((frames ?? Number.NaN) - (startFrames[i] ?? Number.NaN)) / elapsed),
+        motion,
         role: roleOf(self),
         rttMs: rtt !== null && Number.isFinite(rtt) ? Math.round(rtt) : null,
         stalled: Number(ratio(stats.stalled, stats.frames).toFixed(4)),
@@ -471,7 +533,14 @@ interface Report {
   exitCode: number;
   jitterMs: number;
   latencyMs: number;
-  limits: { maxStalled: number; maxStarved: number; minFps: number };
+  limits: {
+    maxFrozen: number;
+    maxStalled: number;
+    maxStarved: number;
+    maxUneven: number;
+    minFps: number;
+  };
+  loss: number;
   noDraw: boolean;
   ok: boolean;
   room: string;
@@ -481,7 +550,7 @@ interface Report {
 
 const printReport = (report: Report, options: Options) => {
   console.log(
-    `net-check ${report.url}\n  ${options.latency} ms ± ${options.jitter} ms one way, ${options.seconds} s measured`,
+    `net-check ${report.url}\n  ${options.latency} ms ± ${options.jitter} ms one way, ${(options.loss * 100).toFixed(1)}% of messages resent after ${RESEND_MS} ms, ${options.seconds} s measured`,
   );
 
   for (const client of report.clients) {
@@ -490,6 +559,24 @@ const printReport = (report: Report, options: Options) => {
         `${client.stats.frames} frames · starved ${(client.starved * 100).toFixed(1)}% · ` +
         `stalled ${(client.stalled * 100).toFixed(1)}% · ${client.stats.updates} updates`,
     );
+
+    if (client.delayMs !== null) {
+      console.log(
+        `        remotes drawn ${Math.round(client.delayMs.p50)} ms behind server time (p95 ${Math.round(client.delayMs.p95)} ms)`,
+      );
+    }
+
+    const { motion } = client;
+
+    if (motion === null) {
+      console.log("        other player's body: not traced (publish __GAME_DIAGNOSTICS__.net)");
+    } else {
+      console.log(
+        `        other player's body: ${motion.latencyMs} ms late · off its path ${motion.errorRms.toFixed(3)} rms, ` +
+          `${motion.errorP95.toFixed(3)} p95 · uneven ${(motion.uneven * 100).toFixed(1)}% · ` +
+          `frozen ${(motion.frozen * 100).toFixed(1)}% of ${motion.moving} moving frames`,
+      );
+    }
 
     for (const error of client.errors.slice(0, 3)) {
       console.log(`    page error: ${error}`);
@@ -506,7 +593,9 @@ const printReport = (report: Report, options: Options) => {
       `  A page ran below ${options.minFps} fps: this machine is the bottleneck, not the netcode.${hint}`,
     );
   } else if (report.exitCode === 3) {
-    console.log("  Nothing was drawn through Interpolator, so this check can't judge the netcode.");
+    console.log(
+      "  Nothing was drawn through Interpolator and no __GAME_DIAGNOSTICS__.net was published, so this check can't judge the netcode.",
+    );
   }
 };
 
@@ -539,10 +628,13 @@ const check = async (options: Options & { url: string }) => {
       jitterMs: options.jitter,
       latencyMs: options.latency,
       limits: {
+        maxFrozen: options.maxFrozen,
         maxStalled: options.maxStalled,
         maxStarved: options.maxStarved,
+        maxUneven: options.maxUneven,
         minFps: options.minFps,
       },
+      loss: options.loss,
       noDraw: options.noDraw,
       ok: exitCode === 0,
       room,

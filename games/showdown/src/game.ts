@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { isOfflineRequested, pauseGame } from "@repo/embed";
 import { FixedRate } from "@vibedgames/multiplayer";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 
 import { Bot } from "./ai/bot.ts";
 import { AimGuide } from "./aim-guide.ts";
@@ -33,7 +34,7 @@ import { applyRemoteIntents, onlineSeats, reconcileSeats, restoreFromWorld } fro
 import type { Pick } from "./net/host.ts";
 import { setRecorders } from "./net/presentation.ts";
 import type { FxRecord } from "./net/presentation.ts";
-import { SNAPSHOT_HZ, seatId } from "./net/protocol.ts";
+import { SIM_STEP_MS, SNAPSHOT_HZ, seatId } from "./net/protocol.ts";
 import { Session } from "./net/session.ts";
 import { encodeBoxes, encodeCubes, encodeFrame, encodeMatch } from "./net/snapshot.ts";
 import { controlPlayer } from "./player-control.ts";
@@ -98,6 +99,7 @@ const COUNTDOWN_GO_S = 0.4;
 const ATTRACT_RESTART_S = 2.5;
 const MAX_STEP_S = 0.05;
 const MAX_CATCH_UP_S = 0.25;
+const SIM_STEP_S = SIM_STEP_MS / 1000;
 const OFFLINE_TOAST = "Couldn't reach the party server — playing vs bots";
 const GUEST_WAIT = "Waiting for the next brawl…";
 const MAX_PENDING_FX = 400;
@@ -219,6 +221,8 @@ export class Game {
    * it — and already showed the action when it predicted it — skips the copy.
    */
   fxActor: Brawler | null = null;
+  /** Online: where the last rendered frame put our body and every other human's. */
+  netDrawn: NetDiagnostics | null = null;
   private knownHostId: string | null = null;
   private onlineKit: BrawlerId = "dusty";
   private onlineName = "Player";
@@ -229,6 +233,10 @@ export class Game {
   private rosterKey = "";
   private rosterVersion = 0;
   private last: number;
+  private simAcc = 0;
+  private wallStep = 0;
+  private lostS = 0;
+  private readonly between: Brawler[] = [];
   private warmup = WARMUP_FRAMES;
   private readonly onLoadProgress: ((progress: number, label: string) => void) | undefined;
 
@@ -354,6 +362,23 @@ export class Game {
     }
 
     this.netGuest?.link.steer(this.player, 0, 0, null);
+  }
+
+  /** Host: the longest any guest's intents are held to replay them evenly (ms), or null when not hosting. */
+  get inputBufferMs() {
+    if (this.mode !== "host") {
+      return null;
+    }
+
+    let steps = 0;
+
+    for (const b of this.brawlers) {
+      if (b.remoteControlled) {
+        steps = Math.max(steps, b.ack.bufferedSteps);
+      }
+    }
+
+    return Math.round(steps * SIM_STEP_MS);
   }
 
   /** The guest view while this client is a guest: how its own controls reach the host. */
@@ -769,7 +794,7 @@ export class Game {
     setRecorders(this.effects, this.hud, this.combat, null);
     this.clearEntities();
     this.mode = "guest";
-    this.guest = new GuestView(this);
+    this.guest = new GuestView(this, session.client.hostClock);
     this.combat.ghosts = this.guest;
     this.guest.ingest(session.baseline());
     this.hud.hideResult();
@@ -991,7 +1016,6 @@ export class Game {
 
   private present(dt: number) {
     this.effects.update(dt);
-    updateVisibility(this);
     this.updateTime(dt);
     updateCamera(this, dt);
     this.world.update(dt, this.elapsed);
@@ -1020,7 +1044,7 @@ export class Game {
 
     if (this.mode === "host") {
       reconcileSeats(this);
-      applyRemoteIntents(this, stepStart * 1000);
+      applyRemoteIntents(this, this.wallStep, stepStart * 1000);
     }
 
     controlPlayer(this);
@@ -1040,7 +1064,7 @@ export class Game {
       this.updateGas(dt);
     }
 
-    this.present(dt);
+    updateVisibility(this);
   }
 
   private pollSession() {
@@ -1107,12 +1131,11 @@ export class Game {
 
     setNetStatus("Connecting…");
     this.elapsed += dt;
-    this.present(dt);
   }
 
   private broadcast() {
     const { session } = this;
-    const now = session?.serverTime() ?? null;
+    const now = session?.serverTime(this.simAcc * 1000) ?? null;
 
     if (!session || now === null) {
       return;
@@ -1172,7 +1195,7 @@ export class Game {
     }
 
     this.elapsed += dt;
-    applyRemoteIntents(this, 0);
+    applyRemoteIntents(this, this.wallStep, 0);
     guest.prediction.beginStep(dt * 1000);
 
     for (const arrival of session.takeArrivals()) {
@@ -1181,12 +1204,11 @@ export class Game {
 
     if (!guest.hasWorld) {
       setNetStatus("Waiting for the host…");
-      this.present(dt);
 
       return;
     }
 
-    guest.update(dt, performance.now());
+    guest.update(dt);
     controlPlayer(this);
 
     for (const b of this.brawlers) {
@@ -1202,18 +1224,21 @@ export class Game {
       this.announceGas();
     }
 
+    updateVisibility(this);
+  }
+
+  /** One sim step and the frame that shows it, for a driver stepping the game by hand (the seed check). */
+  advance(dt: number) {
+    for (const b of this.brawlers) {
+      b.beginStep();
+    }
+
+    this.update(dt);
     this.present(dt);
   }
 
+  /** One fixed sim step for whoever advances the world here. */
   update(dt: number) {
-    this.pipeline.resize();
-
-    if (this.paused) {
-      this.updatePaused(dt);
-
-      return;
-    }
-
     switch (this.mode) {
       case "host": {
         this.updateHost(dt);
@@ -1243,27 +1268,71 @@ export class Game {
   }
 
   private stepFrame(raw: number) {
-    if (this.mode !== "host" && this.mode !== "guest") {
-      const dt = Math.min(MAX_STEP_S, Math.max(1e-4, raw));
+    const speed = this.mode === "solo" ? this.simSteps : 1;
+    const cap = speed > 1 ? MAX_STEP_S : MAX_CATCH_UP_S;
+    this.simAcc += Math.min(cap, raw) * speed;
+    this.lostS += Math.max(0, raw - cap);
 
-      for (let i = 0; i < this.simSteps; i += 1) {
-        this.update(dt);
+    while (this.lostS >= SIM_STEP_S) {
+      this.lostS -= SIM_STEP_S;
+      this.wallStep += 1;
+    }
+
+    while (this.simAcc >= SIM_STEP_S) {
+      this.simAcc -= SIM_STEP_S;
+      this.wallStep += 1;
+
+      for (const b of this.brawlers) {
+        b.beginStep();
       }
+
+      this.update(SIM_STEP_S);
+    }
+  }
+
+  private showBetweenSteps() {
+    const alpha = clamp(this.simAcc / SIM_STEP_S, 0, 1);
+
+    for (const b of this.brawlers) {
+      if (b.drive !== "puppet") {
+        b.showBetween(alpha);
+        this.between.push(b);
+      }
+    }
+  }
+
+  private restoreSimPoses() {
+    for (const b of this.between) {
+      b.restoreSimPose();
+    }
+
+    this.between.length = 0;
+  }
+
+  private recordDrawn() {
+    const id = this.session?.playerId ?? null;
+
+    if (id === null || this.mode === "connecting") {
+      this.netDrawn = null;
 
       return;
     }
 
-    let remaining = Math.min(MAX_CATCH_UP_S, Math.max(1e-4, raw));
+    const drawn: NetDiagnostics["drawn"] = {};
 
-    while (remaining > 0) {
-      const step = Math.min(MAX_STEP_S, remaining);
-      remaining -= step;
-      this.update(step);
+    for (const b of this.brawlers) {
+      if (b.alive && b.owner !== null && b.owner !== id && b !== this.player) {
+        const { x, y, z } = b.root.position;
+        drawn[b.owner] = { x, y, z };
+      }
     }
+
+    const own = this.player?.alive === true ? this.player.root.position : null;
+    this.netDrawn = { drawn, id, self: own ? { x: own.x, y: own.y, z: own.z } : null };
   }
 
   private readonly frame = (now: number) => {
-    const raw = (now - this.last) / 1000;
+    const raw = Math.max(0, (now - this.last) / 1000);
     const dt = Math.min(MAX_STEP_S, Math.max(1e-4, raw));
     this.last = now;
     this.input.poll();
@@ -1281,13 +1350,25 @@ export class Game {
     this.frameStats.calls = info.render.calls;
     this.frameStats.triangles = info.render.triangles;
     info.reset();
-    this.stepFrame(raw);
+    this.pipeline.resize();
 
-    if (this.mode === "host" && this.netRate.due(raw * 1000)) {
-      this.broadcast();
+    if (this.paused) {
+      this.updatePaused(dt);
+    } else {
+      this.stepFrame(raw);
+
+      if (this.mode === "host" && this.netRate.due(raw * 1000)) {
+        this.broadcast();
+      }
+
+      this.netGuest?.draw(now);
+      this.showBetweenSteps();
+      this.present(dt);
     }
 
+    this.recordDrawn();
     this.pipeline.render(dt);
+    this.restoreSimPoses();
 
     if (this.warmup > 0) {
       this.warmup -= 1;

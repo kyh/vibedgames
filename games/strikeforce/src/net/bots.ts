@@ -5,6 +5,7 @@ import type { StrikeforceGame } from "../core/types.ts";
 import { SoldierBrain } from "../soldier/soldier-brain.ts";
 import type { Combatant, Orders, Profile, Shot } from "../soldier/soldier-brain.ts";
 import { safestSpawn } from "./map.ts";
+import type { Pose } from "./players.ts";
 import type { Spawn } from "./map.ts";
 import { q3 } from "./protocol.ts";
 import { isBot } from "./rules.ts";
@@ -114,11 +115,12 @@ export class Bots {
     }
   }
 
-  /** Every bot's body, for BOTS_KEY: `{ [id]: [t, x, y, z, yaw, pitch] }`. */
-  encode(now: number) {
+  /** Every bot's body, for BOTS_KEY: `{ [id]: [t, x, y, z, yaw, pitch, alive, life] }`. */
+  encode(now: number, roster: ReadonlyMap<string, Fighter>) {
     const out: JsonRecord = {};
 
     for (const [id, { brain }] of this.brains) {
+      const fighter = roster.get(id);
       out[id] = [
         Math.round(now),
         q3(brain.pos.x),
@@ -126,10 +128,34 @@ export class Bots {
         q3(brain.pos.z),
         q3(brain.yaw),
         q3(brain.pitch),
+        fighter?.alive === true ? 1 : 0,
+        fighter?.life ?? 0,
       ];
     }
 
     return out;
+  }
+
+  /** Where this host's sim has bot `id` now, or null for a bot it does not run. */
+  pose(id: string, roster: ReadonlyMap<string, Fighter>) {
+    const seat = this.brains.get(id);
+    const fighter = roster.get(id);
+
+    if (!seat || !fighter) {
+      return null;
+    }
+
+    const { brain } = seat;
+
+    return {
+      alive: fighter.alive,
+      crouch: 0,
+      pitch: brain.pitch,
+      x: brain.pos.x,
+      y: brain.pos.y,
+      yaw: brain.yaw,
+      z: brain.pos.z,
+    } satisfies Pose;
   }
 
   private seat(id: string, fighter: Fighter, from: Point | undefined) {
@@ -170,8 +196,8 @@ export class Bots {
 }
 
 /**
- * The bots in a BOTS_KEY record as player reports, alive and life from the
- * match roster, so `Players` treats them like anyone else.
+ * The bots in a BOTS_KEY record as player reports, so `Players` treats them
+ * like anyone else. Alive and life ride with each body, on its timeline.
  */
 export const botPlayers = (
   raw: JsonValue | undefined,
@@ -184,22 +210,22 @@ export const botPlayers = (
   }
 
   for (const [id, body] of Object.entries(raw)) {
-    const v = nums(body, 6);
+    const v = nums(body, 8);
     const fighter = roster.get(id);
 
     if (!v || !fighter) {
       continue;
     }
 
-    const [t = 0, x = 0, y = 0, z = 0, yaw = 0, pitch = 0] = v;
+    const [t = 0, x = 0, y = 0, z = 0, yaw = 0, pitch = 0, alive = 0, life = 0] = v;
     out[id] = {
       id,
       state: {
-        a: fighter.alive ? 1 : 0,
+        a: alive,
         c: 0,
         d: 1,
         hp: fighter.hp,
-        l: fighter.life,
+        l: life,
         pitch,
         t,
         x,

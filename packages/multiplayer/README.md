@@ -121,16 +121,19 @@ jumping. Draw anything else from that sender (its shots, its effects) at
 out of the clock: it sizes the buffer from the gaps between the stamps it sees,
 so a shot stamped between two poses reads as one more pose and shrinks it.
 Entities from one sender (a host's world snapshot) share one clock:
-`new Interpolator({ clock: hostClock, lerp })`, and `hostClock.relearn()` when
-the host changes: the new host's route differs, while its stamps carry straight
-on, so the clock eases onto the new route instead of jumping (a route over
-250 ms slower or faster is taken at once: easing onto one much slower would
-freeze remotes for seconds). Relearn every clock you keep when your own connection
-comes back (`connectionStatus` from `reconnecting` to `connected`) too: every
-sender's route to you is new, and a clock timed by the old, quicker one runs
-remotes past their newest update until its window forgets it, about 2 s of
-freeze on a route 400 ms slower. Stamps in server time stay continuous across
-reloads and host changes and mean the same instant to every client.
+`new Interpolator({ clock: client.hostClock, lerp })`. `client.hostClock`
+relearns itself when the host changes: the new host's route differs, while its
+stamps carry straight on, so the clock eases onto the new route instead of
+jumping (a route over 250 ms slower or faster is taken at once: easing onto one
+much slower would freeze remotes for seconds). Every `RemoteClock` relearns
+itself when your own connection comes back (`connectionStatus` from
+`reconnecting` to `connected`): every sender's route to you is new, and a clock
+timed by the old, quicker one would run remotes past their newest update until
+its window forgot it, about 2 s of freeze on a route 400 ms slower. A stamp more
+than an hour past the previous one (a sender that stamped `serverNow()` before
+its clock synced) restarts the clock and buffer rather than skewing them.
+Stamps in server time stay continuous across reloads and host changes and mean
+the same instant to every client.
 
 Don't render on `client.serverClock` directly: a stamp reaches you a whole relay
 (sender → server → you, often 100–200 ms) after it was taken, so ~100 ms behind
@@ -162,11 +165,14 @@ Teleports are not errors: place the body, then call `clear()`.
 **Net stats** — how often remotes ran out of data. Every frame an
 `Interpolator` renders is counted; one drawn past the newest update (the next
 came too late, so it extrapolated or held) is _starved_, and one held still past
-`maxExtrapolateMs` is _stalled_ — a visible freeze. `netStats()` returns the
-page's totals. Tooling reads the same numbers, and each live client's room, host
-flag and round trip, from `window.__VG_NET__`: the multiplayer skill's
-`net-check` script plays two clients under injected latency and judges a game by
-them, with nothing for the game to wire up.
+`maxExtrapolateMs` is _stalled_ — a visible freeze — and `delayMs` gives the
+median and 95th percentile of how far behind server time remotes were drawn:
+the latency a player sees on everyone else. `netStats()` returns the page's
+totals. Tooling reads the same numbers, and each live client's room, host flag
+and round trip, from `window.__VG_NET__`: `vg check net` plays two clients
+under injected latency and resend stalls and judges a game by them, and by
+where each page drew the other player (`__GAME_DIAGNOSTICS__.net`, typed in
+`@vibedgames/playtest`).
 
 ## Model: host-authoritative, last-write-wins
 

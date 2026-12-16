@@ -2,6 +2,7 @@ import { PartySocket } from "partysocket";
 
 import { trackClient } from "./net-stats.ts";
 import { applyPatch, cloneJson, clonePatch, diffState, readPatch } from "./patch.ts";
+import { RemoteClock, relearnAllClocks } from "./remote-clock.ts";
 import { ServerClock } from "./server-clock.ts";
 import type {
   ClaimMap,
@@ -274,6 +275,7 @@ export class MultiplayerClient {
   private warnedAsyncSchema = false;
   private warnedRefusedPatch = false;
   private readonly clock = new ServerClock();
+  private readonly _hostClock = new RemoteClock();
   private lastProbeAt = Number.NEGATIVE_INFINITY;
   private probeTimers: ReturnType<typeof setTimeout>[] = [];
   private _claims: ClaimMap = {};
@@ -326,6 +328,7 @@ export class MultiplayerClient {
         rttMs: Number.isNaN(this.clock.rtt) ? null : this.clock.rtt,
         status: this._connectionStatus,
       }),
+      serverNow: () => (this.clock.synced ? this.clock.now() : null),
     });
   }
 
@@ -580,6 +583,17 @@ export class MultiplayerClient {
    */
   serverNow(localNow?: number) {
     return this.clock.now(localNow);
+  }
+
+  /**
+   * The clock to render the host's stream on: share it across every entity a
+   * host snapshot carries (`new Interpolator({ clock: client.hostClock, lerp })`).
+   * It relearns itself when the host changes (the new host's route differs,
+   * while its server-time stamps carry straight on) and, like every
+   * `RemoteClock`, when this page's own connection comes back.
+   */
+  get hostClock() {
+    return this._hostClock;
   }
 
   /** Fastest recent round trip to the server (ms); NaN until measured. */
@@ -1232,8 +1246,23 @@ export class MultiplayerClient {
     }
   }
 
+  private adoptHost(id: string) {
+    if (id !== this._hostId) {
+      this._hostClock.relearn();
+    }
+
+    this._hostId = id;
+  }
+
   private applySync(data: Extract<ServerMessage, { type: "sync" }>["data"]) {
     const wasHost = this._hostId !== null && this._hostId === this._playerId;
+
+    if (this._connectionStatus === "reconnecting") {
+      relearnAllClocks();
+    } else if (data.hostId !== this._hostId) {
+      this._hostClock.relearn();
+    }
+
     this._connectionStatus = "connected";
     this.admitted = true;
     this._playerId = this.socket?.id ?? null;
@@ -1434,7 +1463,7 @@ export class MultiplayerClient {
       }
 
       case "host": {
-        this._hostId = message.data.id;
+        this.adoptHost(message.data.id);
         this.maybeSeedInitialState(message.data.id);
 
         return true;

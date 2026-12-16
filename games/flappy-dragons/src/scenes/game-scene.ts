@@ -4,6 +4,7 @@ import { notifyGameStarted, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad, safeAreaInset } from "@vibedgames/gamepad";
 import { FixedRate, HOST_LIVENESS_TIMEOUT_MS } from "@vibedgames/multiplayer";
 import { isPlaytestRequested } from "@vibedgames/playtest";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 
 import { CONTROLS } from "../controls.ts";
 import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
@@ -11,7 +12,7 @@ import { isCoarsePointer, recalibratePose, setPoseLocked } from "../input/camera
 import { courseStart, courseX, followCourse } from "../net/course.ts";
 import { RivalMotion } from "../net/rival-motion.ts";
 import { NetSession, isJsonNumber, isJsonObject } from "../net/session.ts";
-import { publishPlaytestSurface } from "../playtest.ts";
+import { createAutopilot, publishPlaytestSurface } from "../playtest.ts";
 import type { JsonValue, Player, PlayerMap } from "@vibedgames/multiplayer";
 import { FlightFx, prefersReducedMotion } from "./flight-fx.ts";
 import {
@@ -72,6 +73,7 @@ interface BgLayer {
 }
 
 interface Ghost {
+  drawn: { x: number; y: number } | null;
   sprite: GameObjects.Sprite;
   skin: number;
   gap: number;
@@ -99,6 +101,7 @@ const GHOST_SCALE_MAX = 1.06;
 const TOUCH = isCoarsePointer();
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
 const ROOM = ROOM_PARAM === null || ROOM_PARAM === "" ? MP_ROOM : ROOM_PARAM;
+const AUTOPILOT = import.meta.env.DEV && new URLSearchParams(location.search).has("auto");
 
 const HINT_FLAP = TOUCH ? "TAP TO FLAP" : "CLICK · SPACE — FLAP";
 const HINT_RESTART = TOUCH ? "TAP ANYWHERE TO RESTART" : "CLICK OR PRESS SPACE TO RESTART";
@@ -312,7 +315,6 @@ export class GameScene extends Scene {
   private boardAcc = 0;
   private boardSig = "";
   private lastNetInfo = "";
-  private ownDrop = false;
 
   private hintEl: HTMLElement | null = null;
   private gatesEl: HTMLElement | null = null;
@@ -332,6 +334,7 @@ export class GameScene extends Scene {
   countingDown = false;
   private countdownTimer: Time.TimerEvent | null = null;
   private goWord = "JUMP!";
+  private readonly autopilot = AUTOPILOT ? createAutopilot() : null;
 
   constructor() {
     super("Game");
@@ -355,9 +358,6 @@ export class GameScene extends Scene {
       maxPlayers: MP_MAX_PLAYERS,
       offline: isPlaytestRequested(),
       room: ROOM,
-    });
-    this.net.subscribe(() => {
-      this.watchOwnConnection();
     });
 
     this.bgLayers = BG_FACTORS.map((factor, i) => ({
@@ -462,6 +462,7 @@ export class GameScene extends Scene {
         roomAbove: Math.round(this.birdY - gap.top),
         roomBelow: Math.round(gap.top + PIPE_GAP - (this.birdY + BIRD_H)),
       },
+      net: this.netDiagnostics(),
       phase: this.phase,
       player: { alive: this.alive, x: Math.round(this.worldX) + BIRD_X, y: this.birdY },
       score: this.score,
@@ -755,16 +756,19 @@ export class GameScene extends Scene {
       this.handleInput();
     }
 
+    this.drive();
+
     this.rivalIds = this.presentRivals();
     const stepMs = Math.min(elapsedMs, this.sharedCourse ? MAX_RACE_STEP_MS : MAX_DT_MS);
     const now = this.net.serverNow(time);
+    const fromX = this.worldX;
     this.ensureSeed();
     this.advanceWorld(now, stepMs);
 
     if (this.phase === "ready") {
       this.hover(time, dt);
     } else if (this.phase === "playing") {
-      this.fly(stepMs / 1000);
+      this.flyThrough(stepMs, fromX);
     } else if (this.phase === "gameover" && this.sharedCourse && time - this.diedAt >= RESPAWN_MS) {
       this.respawn();
     }
@@ -775,7 +779,7 @@ export class GameScene extends Scene {
 
     this.applyParallax();
     this.syncPipes();
-    this.syncGhosts(time);
+    this.syncGhosts(time, now);
     this.flightFx.update(
       dt,
       this.viewW(),
@@ -789,6 +793,42 @@ export class GameScene extends Scene {
     this.updateBoard(dt);
   }
 
+  private netDiagnostics() {
+    const id = this.net.playerId;
+
+    if (id === null || id === "" || this.net.connectionStatus === "offline") {
+      return null;
+    }
+
+    const drawn: NetDiagnostics["drawn"] = {};
+
+    for (const [rival, ghost] of this.ghosts) {
+      if (ghost.drawn) {
+        drawn[rival] = ghost.drawn;
+      }
+    }
+
+    const net: NetDiagnostics = {
+      drawn,
+      id,
+      self: this.alive ? { x: this.worldX + BIRD_X, y: this.birdY } : null,
+    };
+
+    return net;
+  }
+
+  private drive() {
+    if (!this.autopilot) {
+      return;
+    }
+
+    if (!this.started || (this.phase === "gameover" && !this.sharedCourse)) {
+      this.handleInput();
+    } else if (this.autopilot(this.diagnostics())) {
+      this.handleInput();
+    }
+  }
+
   private hover(time: number, dt: number) {
     this.birdY += (this.readyY() - this.birdY) * (1 - Math.exp(-READY_EASE * dt));
     this.bird.y = this.birdY + DRAGON_SPRITE_OFFSET_Y + Math.sin(time / 300) * 4;
@@ -796,6 +836,20 @@ export class GameScene extends Scene {
     if (!this.racing) {
       this.readyDrift += READY_DRIFT * dt;
     }
+  }
+
+  private flyThrough(stepMs: number, fromX: number) {
+    const toX = this.worldX;
+    const span = toX - fromX;
+    const sweep = span >= 0 && span <= (PIPE_SPEED * stepMs) / 1000 + COURSE_LURCH_PX;
+    const steps = Math.max(1, Math.ceil(stepMs / MAX_DT_MS));
+
+    for (let i = 1; i <= steps && this.phase === "playing"; i += 1) {
+      this.worldX = sweep ? fromX + (span * i) / steps : toX;
+      this.fly(stepMs / steps / 1000);
+    }
+
+    this.worldX = toX;
   }
 
   private fly(h: number) {
@@ -1349,21 +1403,7 @@ export class GameScene extends Scene {
     }
   }
 
-  private watchOwnConnection() {
-    const status = this.net.connectionStatus;
-
-    if (status === "reconnecting") {
-      this.ownDrop = true;
-    } else if (status === "connected" && this.ownDrop) {
-      this.ownDrop = false;
-
-      for (const ghost of this.ghosts.values()) {
-        ghost.motion.relearn();
-      }
-    }
-  }
-
-  private syncGhosts(time: number) {
+  private syncGhosts(time: number, now: number | null) {
     if (!this.racing) {
       for (const g of this.ghosts.values()) {
         g.sprite.destroy();
@@ -1386,6 +1426,7 @@ export class GameScene extends Scene {
       }
 
       ghost.seen = frame;
+      ghost.drawn = null;
       laneX += ghost.gap;
 
       if (ghost.away) {
@@ -1399,7 +1440,14 @@ export class GameScene extends Scene {
         continue;
       }
 
-      ghost.sprite.setPosition(laneX, pose.y + DRAGON_SPRITE_OFFSET_Y);
+      const behindMs = now === null ? 0 : Math.max(0, now - ghost.motion.renderTime(time));
+      ghost.sprite.setPosition(
+        laneX - (PIPE_SPEED * behindMs) / 1000,
+        pose.y + DRAGON_SPRITE_OFFSET_Y,
+      );
+      ghost.drawn = pose.live
+        ? { x: this.worldX + BIRD_X + ghost.sprite.x - laneX, y: pose.y }
+        : null;
       ghost.sprite.setRotation(tiltFor(pose.vy));
 
       if (pose.live !== ghost.live) {
@@ -1455,6 +1503,7 @@ export class GameScene extends Scene {
       sprite.play(`fly-${peer.skin}`);
       ghost = {
         away: false,
+        drawn: null,
         gap: GHOST_GAP_MIN + hashId(id, 1) * (GHOST_GAP_MAX - GHOST_GAP_MIN),
         live: null,
         motion: new RivalMotion(),

@@ -314,10 +314,20 @@ export const RIVAL_DELAY_MS = 100;
 
 /**
  * How far past its newest report a rival is carried on when the next one is
- * late (ms) — one whole step. Never past the next cell centre (pac-track), so
- * it cannot overshoot into a wall.
+ * late (ms) — one whole step. Never past the next cell centre (pac-track): a
+ * step once begun always ends there, so this guess is never wrong and a pac
+ * whose reports stall finishes its step instead of freezing mid-cell.
  */
 export const RIVAL_EXTRAPOLATE_MS = 200;
+
+/**
+ * A pellet a rival claimed stays on screen until its drawn pac is this close
+ * (cells), so it vanishes into the pac's mouth on the rival's own timeline
+ * rather than a cell ahead of it; never longer than RIVAL_EAT_HOLD_MS.
+ */
+export const RIVAL_EAT_REACH = 0.5;
+
+export const RIVAL_EAT_HOLD_MS = 600;
 
 /**
  * A pellet claim still unanswered after this long (ms) is sent again: it was

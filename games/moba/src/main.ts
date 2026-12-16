@@ -134,7 +134,7 @@ const boot = async () => {
     return scene instanceof GameScene && game.scene.isActive("Game") ? scene : null;
   };
 
-  publishDiagnostics(() => ({
+  const read = () => ({
     ...(activeGame()?.diagnostics() ?? {
       complete: false,
       frame: game.loop.frame,
@@ -142,7 +142,17 @@ const boot = async () => {
       score: 0,
     }),
     audio: soundDiagnostics(),
-  }));
+  });
+
+  let seen: { frame: number; diag: ReturnType<typeof read> } | null = null;
+
+  publishDiagnostics(() => {
+    if (seen?.frame !== game.loop.frame) {
+      seen = { diag: read(), frame: game.loop.frame };
+    }
+
+    return seen.diag;
+  });
 
   if (import.meta.env.DEV) {
     window.__game = game;

@@ -4,6 +4,7 @@ import { netStats } from "@vibedgames/multiplayer";
 import { isJsonNumber, isJsonObject } from "../src/data/json.ts";
 import { SPAWNS, CAMPS } from "../src/data/map.ts";
 import { HostNet } from "../src/net/host-net.ts";
+import { StepBlend } from "../src/sim/step-blend.ts";
 import type { HostLink } from "../src/net/host-net.ts";
 import { inputWire, parseInput } from "../src/net/input.ts";
 import { NetMirror, parseFrame } from "../src/net/mirror.ts";
@@ -82,6 +83,7 @@ const match = (opts: MatchOptions = {}) => {
       return owner !== HOST && u?.alive === true && world.phase === "playing" ? u : null;
     },
     now: () => now,
+    ready: () => true,
     publish: (snap, t) => {
       snapshots += 1;
       snapshotBytes = JSON.stringify(snap).length;
@@ -386,6 +388,100 @@ test("remote bodies move smoothly through jitter; nothing is lost", () => {
   assert.equal(m.guestHero.swingCount, swings + 1, "one click, one swing");
   m.run(500);
   assert.equal(m.fxReceived, m.fxSent, "every fx the host sent arrived");
+});
+
+test("a guest shows the host's changes on the timeline its bodies are drawn on", () => {
+  const m = match({ jitterMs: 30, oneWayMs: 80 });
+  settle(m);
+  const { hostHero, world } = m;
+  setHeroInput(hostHero, 1, 0, 1, 0, false);
+  m.run(800);
+  const { hp } = hostHero;
+  hostHero.hp -= 50;
+  const sentFrom = m.frames.length;
+  const shown: { now: number; x: number }[] = [];
+  m.onGuestFrame(() => {
+    const copy = m.guestWorld.units.get(hostHero.id);
+
+    if (shown.length === 0 && copy && copy.hp < hp) {
+      shown.push({ now: m.guestWorld.now, x: copy.x });
+    }
+  });
+  const path = new Map<number, number>();
+
+  for (let i = 0; i < 100 && shown.length === 0; i += 1) {
+    m.run(5);
+    path.set(Math.round(world.now), hostHero.x);
+  }
+
+  m.onGuestFrame(null);
+  const hit = m.frames.slice(sentFrom).find((f) => f.u?.[hostHero.id]?.hp !== undefined);
+  assert.ok(hit, "the host sent the change");
+  const [first] = shown;
+  assert.ok(first, "the guest showed the change");
+  const late = first.now - hit.n;
+  assert.ok(
+    late >= -1 && late <= 34,
+    `shown at the tick it happened on (${late.toFixed(1)} ms off)`,
+  );
+  const hostX = path.get(Math.round(hit.n));
+  assert.ok(hostX !== undefined, "the host's position at that tick was recorded");
+  const off = Math.abs(first.x - hostX);
+  assert.ok(off < 0.1, `the body is drawn where the host had it then (${off.toFixed(3)} u)`);
+  setHeroInput(hostHero, 0, 0, 1, 0, false);
+});
+
+test("a host draws its fixed-step sim between steps, at the wall clock's alpha", () => {
+  const world = createWorld(7);
+
+  const hero = spawnHero(world, {
+    champId: "knight",
+    id: "h-host",
+    isBot: false,
+    name: "host",
+    ownerId: HOST,
+    slot: 0,
+    team: HOST,
+  });
+
+  Object.assign(hero, { x: OPEN_GROUND.x, y: OPEN_GROUND.y });
+  const blend = new StepBlend();
+  const net = new HostNet(blend);
+  let sent = 0;
+  let ready = false;
+
+  const link: HostLink = {
+    inputHero: () => null,
+    now: () => 1000,
+    publish: () => {
+      sent += 1;
+    },
+    ready: () => ready,
+    sendFrame: () => {
+      sent += 1;
+    },
+  };
+
+  setHeroInput(hero, 1, 0, 1, 0, false);
+  net.advance(world, 500, link);
+  assert.equal(sent, 0, "nothing is sent before the server clock is synced");
+  ready = true;
+  const drawn: number[] = [];
+
+  for (let i = 0; i < 60; i += 1) {
+    net.advance(world, 1000 / 60, link);
+    blend.draw(world, net.alpha);
+    drawn.push(hero.x);
+    blend.restore();
+  }
+
+  assert.ok(sent > 0, "frames flow once it is");
+  const steps = drawn.slice(1).map((x, i) => x - (drawn[i] ?? x));
+  const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+  const worst = Math.max(...steps.map((d) => Math.abs(d - mean)));
+  assert.ok(mean > 0.05, `the hero moves (${mean.toFixed(3)} u a frame)`);
+  assert.ok(worst < mean * 0.05, `every frame moves it the same (worst ${worst.toFixed(4)} u off)`);
+  setHeroInput(hero, 0, 0, 1, 0, false);
 });
 
 test("a jittery route draws remote bodies further back instead of running them dry", () => {
