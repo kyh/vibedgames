@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `vg check net` simulates loss (`--loss`, default 2%: a message held 200 ms, in order) and traces what each page drew for the other player through `__GAME_DIAGNOSTICS__.net`: latency, distance off its path, uneven, frozen and missing frames (`--max-frozen`, `--max-uneven`, `--max-missing`). Jitter is now symmetric (80 ± 40 ms is 40–120 ms), and a body that never moved is not judged smooth
+
 ## 0.11.0 — 2026-12-15
 
 - **Breaking:** `vg factory` removed. Install `@vibedgames/factory` separately and run `vg-factory start`

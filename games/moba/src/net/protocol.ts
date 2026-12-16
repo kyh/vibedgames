@@ -22,22 +22,30 @@ export const roomFromLocation = () => {
   return /^[\w-]{1,32}$/u.test(code) ? `${ROOM_PREFIX}-${code}` : `${ROOM_PREFIX}-default`;
 };
 
-/** Every intent but `join` may carry `seq`: the guest's input counter, which
- *  the host echoes back as the newest input it has applied to that hero, so the
- *  guest can line its prediction up with the host's copy (net/predict.ts). */
+/** Every intent but `join` may carry `seq` and `tick`: the guest's input
+ *  counter, which the host echoes back as the newest input it has applied to
+ *  that hero, and the prediction step the guest played it before — the host
+ *  plays it the same number of its own steps later (net/input.ts), so the
+ *  two copies run each input for the same steps. `keep` is the guest saying
+ *  it still holds what it held; `pose` restates where its prediction put the
+ *  hero, for a new host to take over from (net/predict.ts). */
 export type Intent =
   | { kind: "join"; defId: string }
-  | { kind: "order"; order: Order; seq?: number }
-  | {
+  | ({ kind: "order"; order: Order } & Stamp)
+  | ({
       kind: "cast";
       key: AbilityKey;
       point?: { x: number; y: number };
       targetId?: string;
-      seq?: number;
-    }
-  | { kind: "dash"; dx: number; dy: number; seq?: number }
-  | { kind: "aim"; x: number; y: number; firing: boolean; seq?: number }
-  | { kind: "upgrade"; id: UpgradeId; seq?: number };
+    } & Stamp)
+  | ({ kind: "dash"; dx: number; dy: number } & Stamp)
+  | ({ kind: "aim"; x: number; y: number; firing: boolean } & Stamp)
+  | ({ kind: "upgrade"; id: UpgradeId } & Stamp)
+  | ({ kind: "keep" } & Stamp)
+  | ({ kind: "pose"; x: number; y: number } & Stamp);
+
+/** A guest input's place in its sender's stream. */
+export type Stamp = Partial<Record<"seq" | "tick", number>>;
 
 export const INTENT_EVENT = "intent";
 export const TICK_EVENT = "tick";
@@ -165,6 +173,14 @@ const parseIntentBody: (v: JsonObject) => Intent | null = (v) => {
       return isUpgradeId(v.id) ? { id: v.id, kind: "upgrade" } : null;
     }
 
+    case "keep": {
+      return { kind: "keep" };
+    }
+
+    case "pose": {
+      return isJsonNumber(v.x) && isJsonNumber(v.y) ? { kind: "pose", x: v.x, y: v.y } : null;
+    }
+
     default: {
       return null;
     }
@@ -181,6 +197,10 @@ export const parseIntent: (v: JsonValue) => Intent | null = (v) => {
 
   if (intent && intent.kind !== "join" && isSeq(v.seq)) {
     intent.seq = v.seq;
+  }
+
+  if (intent && intent.kind !== "join" && isSeq(v.tick)) {
+    intent.tick = v.tick;
   }
 
   return intent;

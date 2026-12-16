@@ -17,6 +17,7 @@ export const INTERP_DELAY_MS = 100;
 
 const STEP_MS = SIM_DT * 1000;
 const EXTRAPOLATE_MS = 100;
+const HOST_BRIDGE_MS = 200;
 
 interface Warp {
   t: number;
@@ -139,6 +140,10 @@ export class GuestMirror {
       return;
     }
 
+    if (this.between) {
+      this.bridgeHosts(tick.t, receivedAt);
+    }
+
     this.between = false;
     this.newestT = Math.max(this.newestT, tick.t);
     this.pending.push({ keyframe: null, t: tick.t, tick: structuredClone(tick) });
@@ -255,6 +260,16 @@ export class GuestMirror {
     this.newestT = Number.NEGATIVE_INFINITY;
     this.between = false;
     this.lastTickAt = 0;
+  }
+
+  private bridgeHosts(t: number, receivedAt: number) {
+    for (const body of this.bodies.values()) {
+      const at = body.latest;
+
+      if (at) {
+        body.push(t - HOST_BRIDGE_MS, at, receivedAt);
+      }
+    }
   }
 
   private forgetBodies() {

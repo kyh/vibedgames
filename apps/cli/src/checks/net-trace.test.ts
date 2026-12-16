@@ -50,3 +50,26 @@ test("no verdict without enough frames of the subject drawn", () => {
   assert.equal(motionOf(observer.slice(0, 10), subject, "s"), null);
   assert.equal(motionOf(observer, subject, "nobody"), null);
 });
+
+test("a body that never moves is not judged smooth", () => {
+  const still: Vec = [1, 0, 1];
+  const subject: TraceFrame[] = [];
+  const observer: TraceFrame[] = [];
+
+  for (let at = 0; at < 20_000; at += FRAME_MS) {
+    subject.push({ at, drawn: {}, id: "s", self: still });
+    observer.push({ at, drawn: { s: still }, id: "o", self: null });
+  }
+
+  const report = motionOf(observer, subject, "s");
+  assert.ok(report !== null);
+  assert.equal(report.moving, 0);
+});
+
+test("a live body the observer stops drawing counts as missing", () => {
+  const { observer, subject } = pages((at) => walk(at - 150));
+  const gappy = observer.map((frame) => (frame.at > 10_000 ? { ...frame, drawn: {} } : frame));
+  const report = motionOf(gappy, subject, "s");
+  assert.ok(report !== null);
+  assert.ok(report.missing > 0.45 && report.missing < 0.55, `missing ${report.missing}`);
+});

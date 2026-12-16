@@ -82,8 +82,25 @@ between packets.
 6. **Teleports are named, not guessed.** Bump a life/warp counter in the wire
    on respawn and teleport, and `clear()` on it. A distance threshold alone also
    fires on a sender's 300 ms hitch and pops the body.
-7. **Measure it.** Publish `__GAME_DIAGNOSTICS__.net` and run `vg check net`
-   (Local dev loop, step 4) before calling multiplayer done.
+7. **Push every arrival.** Subscribe to the client and push each update into
+   the `Interpolator` as it lands. Reading the newest state once per frame
+   drops the rest of a burst, leaving holes the buffer then coasts across
+   (flappy-dragons popped 50–190 px until it pushed every update).
+8. **A starved body stops.** The host stops a guest's body after ~450–750 ms
+   without its inputs, and a guest stops predicting its own after as long
+   without the host. A held direction walked through a 3 s outage snaps the
+   body hundreds of pixels when the link comes back (moba: 508 px → 10 px).
+   Count ticks against the wall clock too: an engine's frame-delta cap ate 55
+   ticks on a 2 s host freeze in battle-arena, and every guest input landed
+   1.8 s late for the rest of the match.
+9. **A new host takes over from what it drew.** On promotion keep your own body
+   where you predicted it and ease every other body out from where it was on
+   screen; never restart them from stale or extrapolated state.
+10. **Measure it, with the network misbehaving.** Publish
+    `__GAME_DIAGNOSTICS__.net` and run `vg check net` (Local dev loop, step 4),
+    then drop a guest for 3 s, freeze the host's page for 2 s and close the
+    host, and watch for snaps and freezes after each. Steady lag alone passed
+    games that broke on the first hiccup.
 
 ## Room caps (overflow to new rooms)
 
@@ -203,7 +220,7 @@ setSpawn(SPAWNS[idx]);
 1. Run the game's dev server, open it in **two browser tabs** with the same room id (use an incognito window for tab 2 if the game reads per-browser storage). Tab 1 is host.
 2. Smoke both directions: move in tab 2, confirm tab 1 renders it; trigger a host write in tab 1, confirm tab 2 receives the patch.
 3. **Host migration:** close tab 1. Tab 2 must promote to host and the round must survive (if the world resets here, you're re-seeding on promotion — see Seeding host-side).
-4. **Latency pass:** run the net check against the dev server. It opens two headless clients in a fresh room with 80 ms ± 40 ms one-way lag on the party socket and 2% of messages held 200 ms (a TCP resend), moves both, and judges what each page drew for the other:
+4. **Latency pass:** run the net check against the dev server. It opens two headless clients in a fresh room with 40–120 ms of one-way lag on the party socket and 2% of messages held 200 ms (a TCP resend), moves both, and judges what each page drew for the other:
 
    ```bash
    vg check net http://localhost:5173 --json        # add --loss 0 for a clean network
@@ -219,7 +236,7 @@ setSpawn(SPAWNS[idx]);
    }
    ```
 
-   Per page it reports how late the other player's body was drawn, how far off its path, and the share of moving frames drawn **uneven** (speed off by over half) or **frozen**, plus `Interpolator` starvation and how far behind server time remotes were drawn. Smooth is frozen ≤ 5% and uneven ≤ 20%. Exit 0 is smooth; 1 is choppy, stalling or never connected; 3 means it couldn't judge (no `net` diagnostics and nothing drawn through `Interpolator`, or the machine ran a page under 20 fps; with no GPU, as in most containers, add `--no-draw` for a WebGL game: its draws become no-ops and everything else runs). It needs `playwright` in the game project, a `?room=` query param (rename with `--room-param`), play that starts without clicks, and keys from your `window.__GAME_PLAYTEST__` moves (else arrows + WASD). Expect about 300 ms of latency on a clean 80 ms route (two relay hops plus the buffer) and 400–450 ms at 2% loss, where the buffer grows to ride out resends instead of freezing. By hand, the same pass is DevTools → Network → a custom ~200 ms latency profile (it applies to WebSockets) in one of two tabs. Localhost's ~0 ms round trip hides jitter, rubber-banding and event/state races; this is where they show.
+   Per page it reports how late the other player's body was drawn, how far off its path, and the share of moving frames drawn **uneven** (speed off by over half) or **frozen**, plus `Interpolator` starvation and how far behind server time remotes were drawn. Smooth is frozen ≤ 5% and uneven ≤ 20%, with the other body **missing** (alive, not drawn) in ≤ 2% of frames; a body that never moved is not judged, so drive it. Exit 0 is smooth; 1 is choppy, stalling or never connected; 3 means it couldn't judge (no `net` diagnostics and nothing drawn through `Interpolator`, or the machine ran a page under 20 fps; with no GPU, as in most containers, add `--no-draw` for a WebGL game: its draws become no-ops and everything else runs). It needs `playwright` in the game project, a `?room=` query param (rename with `--room-param`), play that starts without clicks, and keys from your `window.__GAME_PLAYTEST__` moves (else arrows + WASD). Expect about 300 ms of latency on a clean 80 ms route (two relay hops plus the buffer) and 400–450 ms at 2% loss, where the buffer grows to ride out resends instead of freezing. By hand, the same pass is DevTools → Network → a custom ~200 ms latency profile (it applies to WebSockets) in one of two tabs. Localhost's ~0 ms round trip hides jitter, rubber-banding and event/state races; this is where they show.
 
 5. **Automated two-client check:** a Playwright harness with two headless contexts in one room — run one suite at a time, unique room id per run, `client.destroy()` before closing a context, assert on both clients' state. The full trap list — GPU flags, grace/eviction timing, blips vs leaves, virtual time — is in [references/architecture.md](references/architecture.md) → Automated two-client check.
 

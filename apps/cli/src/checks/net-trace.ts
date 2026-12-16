@@ -20,6 +20,8 @@ export interface MotionReport {
   frozen: number;
   /** Frames judged: the subject moving and drawn. */
   moving: number;
+  /** Share of the observer's frames, once it first drew the subject, where the subject was alive but not drawn. */
+  missing: number;
 }
 
 const MAX_SHIFT_MS = 1000;
@@ -151,12 +153,14 @@ export const motionOf = (observer: TraceFrame[], subject: TraceFrame[], subjectI
   }
 
   const { frozen, moving, uneven } = stepsOf(truth, drawn, shift);
+  const missing = missingOf(observer, truth, subjectId, shift);
 
   const report: MotionReport = {
     errorP95: percentile(errors, 0.95),
     errorRms: Math.sqrt(errors.reduce((sum, e) => sum + e * e, 0) / Math.max(1, errors.length)),
     frozen: moving > 0 ? frozen / moving : 0,
     latencyMs: shift,
+    missing,
     moving,
     uneven: moving > 0 ? uneven / moving : 0,
   };
@@ -164,11 +168,33 @@ export const motionOf = (observer: TraceFrame[], subject: TraceFrame[], subjectI
   return report;
 };
 
+const missingOf = (observer: TraceFrame[], truth: Sample[], subjectId: string, shift: number) => {
+  const start = observer.findIndex((f) => f.drawn[subjectId] !== undefined);
+  let alive = 0;
+  let missing = 0;
+
+  for (const frame of start === -1 ? [] : observer.slice(start)) {
+    if (positionAt(truth, frame.at - shift) !== null) {
+      alive += 1;
+
+      if (frame.drawn[subjectId] === undefined) {
+        missing += 1;
+      }
+    }
+  }
+
+  return alive > 0 ? missing / alive : 0;
+};
+
 const stepsOf = (truth: Sample[], drawn: Sample[], shift: number) => {
   const cruise = typicalSpeed(truth);
   let moving = 0;
   let uneven = 0;
   let frozen = 0;
+
+  if (cruise <= 0) {
+    return { frozen, moving, uneven };
+  }
 
   for (let i = 1; i < drawn.length; i += 1) {
     const a = drawn[i - 1];

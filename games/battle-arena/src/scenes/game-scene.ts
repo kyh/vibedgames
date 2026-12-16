@@ -182,6 +182,7 @@ export class GameScene {
   private picks: Record<string, HeroPick> = {};
   private assign: Record<string, OnlineSeat> = {};
   private joinResendAt = -Infinity;
+  private wallAt: number | null = null;
   private matchGeneration: number | null = null;
   private readonly blend = new StepBlend();
   private hostNet = new HostNet(this.blend);
@@ -356,6 +357,14 @@ export class GameScene {
     return !!net && net.hostId !== null && net.players[net.hostId]?.connected === false;
   }
 
+  private sinceWall() {
+    return this.wallAt === null ? 0 : performance.now() - this.wallAt;
+  }
+
+  private get hostSilent() {
+    return this.online.kind === "guest" && this.predictor.hostSilent;
+  }
+
   private statusLine(me: Unit | null) {
     const status = this.net?.connectionStatus;
 
@@ -368,7 +377,11 @@ export class GameScene {
     }
 
     if (me) {
-      return this.hostDropped ? "Host reconnecting…" : "";
+      if (this.hostDropped) {
+        return "Host reconnecting…";
+      }
+
+      return this.hostSilent ? "Reconnecting…" : "";
     }
 
     return this.world.phase === "ended" ? "" : "Joining the arena…";
@@ -915,6 +928,7 @@ export class GameScene {
     const seat = this.prepareOnline();
 
     if (!net || !seat) {
+      this.wallAt = null;
       this.drainActionInput();
 
       return;
@@ -922,6 +936,9 @@ export class GameScene {
 
     this.announcePick(net);
     const host = seat.kind === "host";
+    const wallNow = performance.now();
+    const wallMs = this.wallAt === null ? elapsed * 1000 : wallNow - this.wallAt;
+    this.wallAt = wallNow;
 
     if (host) {
       this.reconcileHeroes(net);
@@ -944,7 +961,7 @@ export class GameScene {
     }
 
     if (host) {
-      this.hostNet.advance(this.world, elapsed * 1000, this.hostLink(net, seat.id));
+      this.hostNet.advance(this.world, wallMs, this.hostLink(net, seat.id));
     } else if (me && this.world.phase === "playing") {
       if (this.hostDropped) {
         this.holdNeutral(me);
@@ -953,8 +970,8 @@ export class GameScene {
       this.predictor.advance(
         me,
         this.world.units,
-        elapsed * 1000,
-        performance.now(),
+        wallMs,
+        wallNow,
         this.world.now,
         this.held,
         (p) => {
@@ -1248,7 +1265,7 @@ export class GameScene {
         const packet = parseInput(payload);
 
         if (packet && from !== seat.id) {
-          this.hostNet.receive(from, packet);
+          this.hostNet.receive(from, packet, this.sinceWall());
         }
 
         break;

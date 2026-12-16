@@ -103,6 +103,7 @@ const match = (opts: MatchOptions = {}) => {
   const guestDt = 1000 / (opts.guestFps ?? 60);
   let nextHost = now;
   let nextGuest = now;
+  let hostAt = now;
   let onGuestFrame: ((me: Unit | null) => void) | null = null;
 
   const guestFrame = () => {
@@ -155,7 +156,8 @@ const match = (opts: MatchOptions = {}) => {
       }
     }
 
-    hostNet.advance(world, hostDt, link);
+    hostNet.advance(world, now - hostAt, link);
+    hostAt = now;
     world.fx.length = 0;
   };
 
@@ -352,6 +354,88 @@ test("a respawn snaps the predicted hero home; knockback and blinks converge", (
   const blinked = m.me();
   assert.ok(blinked && firstSeen > 0, "the guest followed the blink");
   assert.ok(Math.abs(blinked.x - m.guestHero.x) < 0.08, "and rests on it");
+});
+
+const WEAVE = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
+
+const weave = (m: Match, ms: number) => {
+  const end = m.now + ms;
+  let i = 0;
+
+  while (m.now < end) {
+    const [mx, my] = WEAVE[i % WEAVE.length] ?? [0, 0];
+    m.held.mx = mx;
+    m.held.my = my;
+    m.run(Math.min(700, end - m.now));
+    i += 1;
+  }
+};
+
+const ownSteps = (m: Match) => {
+  const steps: number[] = [];
+  let last: { x: number; y: number } | null = null;
+  m.onGuestFrame((u) => {
+    if (u && last) {
+      steps.push(Math.hypot(u.x - last.x, u.y - last.y));
+    }
+
+    last = u ? { x: u.x, y: u.y } : null;
+  });
+
+  return steps;
+};
+
+const restsOnHost = (m: Match, what: string) => {
+  m.held.mx = 0;
+  m.held.my = 0;
+  m.run(1500);
+  const me = m.me();
+  assert.ok(me);
+  const gap = Math.hypot(me.x - m.guestHero.x, me.y - m.guestHero.y);
+  assert.ok(gap < 0.08, `${what}: the predicted body rests where the host has it (${gap})`);
+};
+
+test("a host frozen for 2 s keeps its tick on the wall clock: no standing input lag", () => {
+  const m = match({ jitterMs: 40, oneWayMs: 80 });
+  settle(m);
+  weave(m, 3000);
+  m.run(2000, false);
+  weave(m, 3000);
+  let worst = 0;
+  m.onGuestFrame(() => {
+    worst = Math.max(worst, m.predictor.correction);
+  });
+  weave(m, 5600);
+  assert.ok(worst < 0.05, `weaving after the stall needs no correction (${worst.toFixed(3)})`);
+  const steps = ownSteps(m);
+  weave(m, 2800);
+  const fastest = Math.max(...steps);
+  assert.ok(fastest < 0.15, `the own body walks, never lurches (${fastest.toFixed(3)} per frame)`);
+  restsOnHost(m, "after a host stall");
+});
+
+test("a 3 s outage both ways: the hero stops on both sides and comes back without a snap", () => {
+  const m = match({ jitterMs: 40, oneWayMs: 80 });
+  settle(m);
+  weave(m, 3000);
+  const steps = ownSteps(m);
+  m.toGuest.holdUntil(m.now + 3000);
+  m.toHost.holdUntil(m.now + 3000);
+  weave(m, 12_000);
+  const lurch = Math.max(...steps);
+  assert.ok(lurch < 0.6, `the outage ends in an eased correction (${lurch.toFixed(3)} per frame)`);
+  let worst = 0;
+  m.onGuestFrame(() => {
+    worst = Math.max(worst, m.predictor.correction);
+  });
+  weave(m, 5600);
+  assert.ok(worst < 0.05, `then no standing input lag (${worst.toFixed(3)})`);
+  restsOnHost(m, "after an outage");
 });
 
 test("remote bodies move smoothly through jitter; nothing is lost", () => {

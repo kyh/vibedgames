@@ -23,6 +23,7 @@ export const FULL_SNAPSHOT_TICKS = 30;
 export const INTERP_DELAY_MS = 100;
 export const INPUT_KEEPALIVE_MS = 200;
 export const INPUT_JITTER_TICKS = 2;
+export const INPUT_STARVED_MS = 750;
 export const ONLINE_FALLBACK_MS = 8000;
 
 export const THRONE_RADIUS = 11;

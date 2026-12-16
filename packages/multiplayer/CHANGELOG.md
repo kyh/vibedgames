@@ -11,6 +11,13 @@
   instead of skewing every remote from that sender.
 - `netStats().delayMs`: median and 95th percentile of how far behind server
   time remotes were drawn.
+- `RemoteClock.hold()` leaves out outage bursts (over 500 ms later than the
+  hold, unless they keep coming), so one stall no longer doubles the delay
+  for ten seconds.
+- `Interpolator` never extrapolates across a gap it bridged: no overshoot and
+  snap back after a stall.
+- The socket redials after 250–500 ms (was 3 s or more), backing off 1.5× to
+  5 s, and redials a link that has been silent for 4 s.
 
 ## 0.3.1 — 2026-12-03
 

@@ -19,6 +19,7 @@ export class Pipe {
   private readonly oneWayMs: number;
   private readonly jitterMs: number;
   private readonly salt: number;
+  private heldUntil = Number.NEGATIVE_INFINITY;
   bytes = 0;
 
   constructor(oneWayMs: number, jitterMs: number, salt: number) {
@@ -41,8 +42,18 @@ export class Pipe {
     this.queue.push({ at, text });
   }
 
+  /** An outage until `until`: nothing is delivered before it, then everything
+   *  held back lands at once, in order (a stalled TCP stream resuming). */
+  holdUntil(until: number) {
+    this.heldUntil = until;
+  }
+
   receive(now: number) {
     const out: JsonValue[] = [];
+
+    if (now < this.heldUntil) {
+      return out;
+    }
 
     while (this.queue[0] && this.queue[0].at <= now) {
       const next = this.queue.shift();

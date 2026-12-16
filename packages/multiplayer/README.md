@@ -112,11 +112,16 @@ arrivals how long one sender's updates take to reach you — sender to server to
 you — so the delay only has to cover jitter. The clock also measures that
 jitter: each update must stay the newest until the next one lands, so it tracks
 each send interval plus how late the next update arrives (`hold()`, covering 95%
-of the last five seconds). The `Interpolator` renders at the larger of that and
+of the last five seconds). An outage is not jitter: a burst landing over half
+a second later than the rest is left out, unless bursts keep coming, so one
+stall doesn't double the delay for the next ten seconds. The `Interpolator` renders at the larger of that and
 `delayMs`, and the buffer grows on a jittery route, or on a device busy enough
 to read its messages a frame late, instead of running dry. Changes slew, the
 first measurement included, so playback slows or speeds a little rather than
-jumping. Draw anything else from that sender (its shots, its effects) at
+jumping. After a long gap (a sender idle, or a stall) the entity holds where
+it was until one send interval before the next update, and never extrapolates
+from that bridged pair, so it cuts to where the sender is instead of
+overshooting it. Draw anything else from that sender (its shots, its effects) at
 `interp.renderTime()`, so it stays on the same timeline, and keep their stamps
 out of the clock: it sizes the buffer from the gaps between the stamps it sees,
 so a shot stamped between two poses reads as one more pose and shrinks it.
@@ -379,6 +384,10 @@ A dropped connection holds the player's seat, identity and state for 30s
 pause rather than a leave + rejoin. A deliberate `destroy()` skips the grace
 window and leaves immediately, and so does closing or reloading the page: the
 token lives in the page's memory, so the server frees the seat at once.
+
+The socket redials 250–500 ms after a drop, backing off 1.5× to at most 5 s.
+A link that goes silent without closing (a phone changing networks) is probed
+after 1.5 s and redialed after 4 s with nothing heard from the server.
 
 While the connection is down (`"reconnecting"`), state updates and inputs apply
 locally but are not queued: on reconnect the client sends its latest player state and held

@@ -11,6 +11,8 @@ const GAP_HISTORY = 8;
 const MIN_SILENCE_MS = 300;
 const CLOCK_RESTART_MS = 1000;
 const CLOCK_JUMP_MS = 3_600_000;
+const OUTAGE_MS = 500;
+const OUTAGE_BURSTS = 2;
 
 const live = new Set<WeakRef<RemoteClock>>();
 
@@ -88,6 +90,8 @@ export class RemoteClock implements SenderClock {
   private lastStamp: number | null = null;
   private readonly gaps: number[] = [];
   private readonly holds: { at: number; ms: number }[] = [];
+  private readonly outages: number[] = [];
+  private outage = false;
   private holdTarget: number | null = null;
   private holdApplied: number | null = null;
   private holdRead = 0;
@@ -148,7 +152,9 @@ export class RemoteClock implements SenderClock {
    * arrives, so render time must trail by each send interval plus however
    * late the next update lands — on a jittery route, or a busy device that
    * reads its messages a frame late. This covers 95% of the last five
-   * seconds' updates (a rarer late one extrapolates), ignores idle silences,
+   * seconds' updates (a rarer late one extrapolates), ignores idle silences
+   * and outages (a burst landing over half a second later than the rest,
+   * unless it keeps happening: then that is the route, not a stall),
    * and moves at most 10% of elapsed time per read, so a change slows or
    * speeds playback a little instead of jumping it. 0 until enough updates
    * have arrived. `floor` is the least delay the reader draws at, the one it
@@ -210,7 +216,13 @@ export class RemoteClock implements SenderClock {
       return;
     }
 
-    this.holds.push({ at: receivedAt, ms: receivedAt - this.target - last });
+    const ms = receivedAt - this.target - last;
+
+    if (this.inOutage(ms, receivedAt)) {
+      return;
+    }
+
+    this.holds.push({ at: receivedAt, ms });
 
     while (
       this.holds.length > HOLD_SAMPLES ||
@@ -223,6 +235,32 @@ export class RemoteClock implements SenderClock {
       const sorted = this.holds.map((hold) => hold.ms).toSorted((a, b) => a - b);
       this.holdTarget = sorted[Math.floor((sorted.length - 1) * HOLD_PERCENTILE)] ?? null;
     }
+  }
+
+  private inOutage(ms: number, receivedAt: number) {
+    while (this.outages[0] !== undefined && receivedAt - this.outages[0] > HOLD_WINDOW_MS) {
+      this.outages.shift();
+    }
+
+    const limit = this.outage ? 0 : OUTAGE_MS;
+
+    if (
+      this.holdTarget === null ||
+      ms <= this.holdTarget + limit ||
+      (!this.outage && this.outages.length >= OUTAGE_BURSTS)
+    ) {
+      this.outage = false;
+
+      return false;
+    }
+
+    if (!this.outage) {
+      this.outages.push(receivedAt);
+    }
+
+    this.outage = true;
+
+    return true;
   }
 
   /**
@@ -262,6 +300,8 @@ export class RemoteClock implements SenderClock {
   relearn() {
     this.buckets.length = 0;
     this.holds.length = 0;
+    this.outages.length = 0;
+    this.outage = false;
     this.gaps.length = 0;
     this.lastStamp = null;
   }
@@ -272,6 +312,8 @@ export class RemoteClock implements SenderClock {
     this.target = null;
     this.applied = null;
     this.holds.length = 0;
+    this.outages.length = 0;
+    this.outage = false;
     this.gaps.length = 0;
     this.lastStamp = null;
     this.holdTarget = null;

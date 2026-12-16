@@ -349,6 +349,20 @@ const outCause = (me: Body, killer: string | null | undefined) => {
   return me.killer === me.id ? "OWN BOMB!" : "SQUASHED!";
 };
 
+const mirrorDead = (world: World, state: JsonRecord) => {
+  for (const [id, v] of Object.entries(rec(state.dead))) {
+    const body = world.bodies.get(id);
+
+    if (!body || !body.alive) {
+      continue;
+    }
+
+    const a = arr(v);
+    world.kill(body, num(a[2]) / 1000, str(a[1]) || null, num(a[3]) === 1 ? "zone" : "fire", false);
+    body.place = num(a[0], body.place);
+  }
+};
+
 export class Game {
   private world: World | null = null;
   private round: RoundInfo | null = null;
@@ -770,7 +784,7 @@ export class Game {
     mirrorFires(world, state, now);
     this.mirrorBombs(world, state, now);
     mirrorPicks(world, state);
-    this.mirrorDead(world, state);
+    mirrorDead(world, state);
     this.mirrorBots(world, state);
     this.mirrorPeople(world);
   }
@@ -839,26 +853,6 @@ export class Game {
         world.bombs.delete(-pid);
         this.pending.delete(pid);
       }
-    }
-  }
-
-  private mirrorDead(world: World, state: JsonRecord) {
-    for (const [id, v] of Object.entries(rec(state.dead))) {
-      const body = world.bodies.get(id);
-
-      if (!body || !body.alive || id === this.id()) {
-        continue;
-      }
-
-      const a = arr(v);
-      world.kill(
-        body,
-        num(a[2]) / 1000,
-        str(a[1]) || null,
-        num(a[3]) === 1 ? "zone" : "fire",
-        false,
-      );
-      body.place = num(a[0], body.place);
     }
   }
 

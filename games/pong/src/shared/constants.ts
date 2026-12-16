@@ -50,7 +50,7 @@ export const TICK_RATE = 60;
 export const TICK_S = 1 / TICK_RATE;
 export const TICK_MS = 1000 / TICK_RATE;
 
-export const MP_ROOM = "pong-v3";
+export const MP_ROOM = "pong-v4";
 export const MP_MAX_PLAYERS = 2;
 export const OFFLINE_FALLBACK_MS = 4000;
 export const BALL_SNAP = 3;

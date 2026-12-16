@@ -66,7 +66,7 @@ export const VICTORY_TIME = 5;
 export const RESULTS_TIME = 9;
 
 /** A guest silent this long (a hidden or frozen tab) is out: it can no longer judge its own blasts. */
-export const GUEST_QUIET_MS = 3000;
+export const GUEST_QUIET_MS = 10_000;
 
 /** People who join this long after the go still take over a bot. */
 export const LATE_JOIN = 25;

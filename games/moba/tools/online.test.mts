@@ -8,6 +8,9 @@ import { restoreHostState } from "../src/net/host-state.ts";
 import { isJsonObject } from "../src/net/json.ts";
 import type { JsonValue } from "../src/net/json.ts";
 import { GuestMirror, INTERP_DELAY_MS } from "../src/net/mirror.ts";
+import { GuestInput } from "../src/net/guest-input.ts";
+import { INPUT_KEEPALIVE_MS, INPUT_STARVED_MS, isTimed } from "../src/net/input.ts";
+import type { TimedIntent } from "../src/net/input.ts";
 import { HeroPredictor } from "../src/net/predict.ts";
 import { parseIntent } from "../src/net/protocol.ts";
 import type { Intent } from "../src/net/protocol.ts";
@@ -168,17 +171,23 @@ const readServerClock = (lopsidedMs: number) => {
 interface Link {
   send: (now: number, payload: JsonValue) => void;
   receive: (now: number) => JsonValue[];
+  stall: (until: number) => void;
 }
 
 const link = (latencyMs: number, jitterMs: number) => {
   const queue: { at: number; payload: JsonValue }[] = [];
   let sent = 0;
   let lastAt = 0;
+  let stalledUntil = 0;
 
   return {
     receive: (now: number) => {
       const out: JsonValue[] = [];
       let [next] = queue;
+
+      if (now < stalledUntil) {
+        return out;
+      }
 
       while (next && next.at <= now) {
         out.push(next.payload);
@@ -196,13 +205,17 @@ const link = (latencyMs: number, jitterMs: number) => {
       lastAt = Math.max(lastAt, now + latencyMs + noise(sent) * jitterMs);
       queue.push({ at: lastAt, payload: wire(payload) });
     },
+    stall: (until: number) => {
+      stalledUntil = until;
+    },
   };
 };
 
 interface StreamHost {
   readonly world: World;
   readonly guests: Link[];
-  readonly acks: Map<string, { seq: number; at: number }>;
+  readonly inputs: Map<string, GuestInput>;
+  receive: (heroId: string, intent: TimedIntent) => void;
   readonly stamps: number[];
   keyframe: (now: number) => void;
   frame: (now: number) => void;
@@ -211,25 +224,38 @@ interface StreamHost {
 const streamHost = (world: World, clock: ServerClock) => {
   const encoder = new TickEncoder();
   const guests: Link[] = [];
-  const acks = new Map<string, { seq: number; at: number }>();
+  const inputs = new Map<string, GuestInput>();
   const stamps: number[] = [];
   let acc = 0;
+  let hostTick = 0;
 
   return {
-    acks,
     frame: (now: number) => {
       acc += FRAME_MS;
       const stampNow = clock.now(now);
 
       while (acc >= STEP_MS) {
         acc -= STEP_MS;
+        hostTick += 1;
+
+        for (const [heroId, input] of inputs) {
+          input.step(hostTick, world, world.units.get(heroId) ?? null, (u, p) => {
+            if (p.kind === "order") {
+              issueOrder(world, u, p.order);
+            } else if (p.kind === "dash") {
+              dashHero(world, u, p.dx, p.dy);
+            } else if (p.kind === "pose") {
+              u.x = p.x;
+              u.y = p.y;
+            }
+          });
+        }
+
         step(world, SIM_DT);
 
-        const rows = [...acks].map<[string, number, number]>(([id, a]) => [
-          id,
-          a.seq,
-          Math.round(world.now - a.at),
-        ]);
+        const rows = [...inputs].flatMap<[string, number, number]>(([id, { buffer }]) =>
+          buffer.ack > 0 ? [[id, buffer.ack, Math.round(world.now - buffer.ackAt)]] : [],
+        );
 
         const t = Math.round(stampNow - acc);
         stamps.push(t);
@@ -241,6 +267,7 @@ const streamHost = (world: World, clock: ServerClock) => {
       }
     },
     guests,
+    inputs,
     keyframe: (now: number) => {
       const snapAt = Math.round(clock.now(now));
       encoder.reset(world);
@@ -248,6 +275,16 @@ const streamHost = (world: World, clock: ServerClock) => {
       for (const guest of guests) {
         guest.send(now, { snap: encodeWorld(world), snapAt });
       }
+    },
+    receive: (heroId: string, intent: TimedIntent) => {
+      let input = inputs.get(heroId);
+
+      if (!input) {
+        input = new GuestInput();
+        inputs.set(heroId, input);
+      }
+
+      input.buffer.push(intent, hostTick + 1);
     },
     stamps,
     world,
@@ -313,7 +350,8 @@ const streamGuest = (heroId: string, down: Link) => {
 
       mirror.frame(now, heroId);
       const { latest } = mirror;
-      predictor.frame(latest?.units.get(heroId), latest, now);
+      const silent = mirror.lastTickAt > 0 && now - mirror.lastTickAt > INPUT_STARVED_MS;
+      predictor.frame(latest?.units.get(heroId), latest, now, silent);
       predictor.draw(view);
     },
     heroId,
@@ -328,6 +366,7 @@ class Session {
   readonly heroId: string;
   readonly guest: StreamGuest;
   now = 0;
+  private sentAt = 0;
   private readonly streamer: StreamHost;
   private readonly up: Link;
 
@@ -350,12 +389,17 @@ class Session {
   }
 
   press(intent: Intent) {
-    const seq = this.predictor.input(intent, this.now);
-    this.up.send(this.now, { ...intent, seq });
+    const stamp = this.predictor.input(intent);
+    this.sentAt = this.now;
+    this.up.send(this.now, { ...intent, ...stamp });
   }
 
   frame() {
     this.now += FRAME_MS;
+
+    if (this.predictor.walking && this.now - this.sentAt >= INPUT_KEEPALIVE_MS) {
+      this.press({ kind: "keep" });
+    }
 
     for (const payload of this.up.receive(this.now)) {
       this.apply(payload);
@@ -375,6 +419,11 @@ class Session {
     return this.guest.drawn(id);
   }
 
+  outage(ms: number) {
+    this.up.stall(this.now + ms);
+    this.guest.down.stall(this.now + ms);
+  }
+
   hostUnit(id = this.heroId) {
     const u = this.host.units.get(id);
     assert.ok(u, `${id} on the host`);
@@ -384,20 +433,9 @@ class Session {
 
   private apply(payload: JsonValue) {
     const intent = parseIntent(payload);
-    const u = this.host.units.get(this.heroId);
 
-    if (!intent || intent.kind === "join" || !u) {
-      return;
-    }
-
-    if (intent.seq !== undefined) {
-      this.streamer.acks.set(u.id, { at: this.host.now, seq: intent.seq });
-    }
-
-    if (intent.kind === "order") {
-      issueOrder(this.host, u, intent.order);
-    } else if (intent.kind === "dash") {
-      dashHero(this.host, u, intent.dx, intent.dy);
+    if (intent && isTimed(intent)) {
+      this.streamer.receive(this.heroId, intent);
     }
   }
 }
@@ -414,19 +452,27 @@ const soloSession = (latencyMs: number, jitterMs: number) => {
 const RUN_EAST: Intent = { kind: "order", order: { dx: 1, dy: 0, type: "moveDir" } };
 const STOP: Intent = { kind: "order", order: { type: "hold" } };
 
-test("a guest's own hero moves the frame its input happens, a round trip before the host's", () => {
+test("a guest's own hero moves within a step of its input, a round trip before the host's", () => {
   const s = soloSession(60, 30);
   const before = s.drawn();
   const hostBefore = s.hostUnit().x;
   s.press(RUN_EAST);
+  let frames = 0;
+
+  while (s.drawn().x === before.x && frames < 10) {
+    s.frame();
+    frames += 1;
+  }
+
+  assert.ok(frames * FRAME_MS <= STEP_MS + FRAME_MS, `moving after ${frames} frames`);
+  assert.equal(s.hostUnit().x, hostBefore, "the host has not even heard of it yet");
+  const from = s.drawn();
   s.frame();
-  const after = s.drawn();
   const speed = s.hostUnit().moveSpeedBase;
   assert.ok(
-    Math.abs(after.x - before.x - speed * (FRAME_MS / 1000)) < 0.5,
-    `moved a frame's worth on the input frame (${after.x - before.x})`,
+    Math.abs(s.drawn().x - from.x - speed * (FRAME_MS / 1000)) < 0.5,
+    `then a frame's worth a frame (${s.drawn().x - from.x})`,
   );
-  assert.equal(s.hostUnit().x, hostBefore, "the host has not even heard of it yet");
 });
 
 test("running straight through latency and jitter, the guest's hero stays inside the dead zone", () => {
@@ -453,12 +499,47 @@ test("running straight through latency and jitter, the guest's hero stays inside
   );
 });
 
+test("through a 3 s outage both copies stop walking, and the guest comes back by a small correction", () => {
+  const s = soloSession(60, 30);
+  s.press(RUN_EAST);
+  s.frames(60);
+  const speed = s.hostUnit().moveSpeedBase;
+  const hostAt = s.hostUnit().x;
+  s.outage(3000);
+  s.frames(Math.round(3000 / FRAME_MS) - 1);
+  const hostWalked = s.hostUnit().x - hostAt;
+  assert.ok(
+    hostWalked < speed * ((INPUT_STARVED_MS + 300) / 1000),
+    `the host stopped the hero it heard nothing from (${hostWalked} px)`,
+  );
+  const stood = s.drawn();
+  s.frames(20);
+  assert.ok(stood.x - s.drawn().x < 1, "the guest stood too");
+  let prev = s.drawn();
+  let worst = 0;
+
+  for (let i = 0; i < 120; i += 1) {
+    s.frame();
+    const at = s.drawn();
+    worst = Math.max(worst, Math.hypot(at.x - prev.x, at.y - prev.y) - speed * (FRAME_MS / 1000));
+    prev = at;
+  }
+
+  assert.ok(worst < 12, `no snap on the way back (${worst} px over a frame's walk)`);
+  s.press(STOP);
+  s.frames(60);
+  const host = s.hostUnit();
+  const end = s.drawn();
+  const apart = Math.hypot(host.x - end.x, host.y - end.y);
+  assert.ok(apart <= DEAD_ZONE_PX, `and the two stop together again (${apart} px)`);
+});
+
 test("a dash is predicted the frame it is pressed and lands where the host's does", () => {
   const s = soloSession(60, 30);
   const before = s.drawn();
   s.press({ dx: 1, dy: 0, kind: "dash" });
-  s.frame();
-  assert.ok(s.drawn().x - before.x > 15, "dashing on the press frame");
+  s.frames(Math.ceil(STEP_MS / FRAME_MS) + 1);
+  assert.ok(s.drawn().x - before.x > 15, "dashing within a step of the press");
   s.frames(40);
   const host = s.hostUnit();
   const end = s.drawn();
@@ -856,6 +937,9 @@ test("a guest back from a drop by a slower route keeps its delay in hand", () =>
     receive: (now) => route.receive(now),
     send: (now, payload) => {
       route.send(now, payload);
+    },
+    stall: (until) => {
+      route.stall(until);
     },
   };
 

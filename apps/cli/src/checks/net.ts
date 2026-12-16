@@ -20,6 +20,7 @@ interface Options {
   loadTimeout: number;
   loss: number;
   maxFrozen: number;
+  maxMissing: number;
   maxStalled: number;
   maxStarved: number;
   maxUneven: number;
@@ -39,6 +40,7 @@ type NumberOption =
   | "loadTimeout"
   | "loss"
   | "maxFrozen"
+  | "maxMissing"
   | "maxStalled"
   | "maxStarved"
   | "maxUneven"
@@ -49,7 +51,7 @@ type NumberOption =
 type Verdict = "never connected" | "too slow" | "not measurable" | "stalls" | "choppy" | "smooth";
 
 const USAGE =
-  "usage: vg check net <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
+  "usage: vg check net <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--max-missing n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
 
 const NUMBER_FLAGS = new Map<string, NumberOption>([
   ["--jitter", "jitter"],
@@ -57,6 +59,7 @@ const NUMBER_FLAGS = new Map<string, NumberOption>([
   ["--load-timeout", "loadTimeout"],
   ["--loss", "loss"],
   ["--max-frozen", "maxFrozen"],
+  ["--max-missing", "maxMissing"],
   ["--max-stalled", "maxStalled"],
   ["--max-starved", "maxStarved"],
   ["--max-uneven", "maxUneven"],
@@ -128,6 +131,7 @@ const parseArgs: (argv: string[]) => Parsed = (argv) => {
     loadTimeout: 30,
     loss: 0.02,
     maxFrozen: 0.05,
+    maxMissing: 0.02,
     maxStalled: 0.02,
     maxStarved: 0.1,
     maxUneven: 0.2,
@@ -180,6 +184,7 @@ const parseArgs: (argv: string[]) => Parsed = (argv) => {
 type Frame = string | Buffer;
 
 const RESEND_MS = 200;
+const MIN_MOVING_FRAMES = 60;
 
 const delayed = (
   send: (data: Frame) => void,
@@ -209,7 +214,8 @@ const delayed = (
 
   return (data: Frame) => {
     const resend = Math.random() < loss ? RESEND_MS : 0;
-    const at = Math.max(last, Date.now() + latency + Math.random() * jitter + resend);
+    const lag = Math.max(0, latency + (Math.random() * 2 - 1) * jitter);
+    const at = Math.max(last, Date.now() + lag + resend);
     last = at;
     queue.push({ at, data });
     timer ??= setTimeout(pump, Math.max(0, at - Date.now()));
@@ -404,21 +410,23 @@ const judge: (client: ClientReport, options: Options) => Verdict = (client, opti
   }
 
   const { motion } = client;
+  const moved = motion !== null && motion.moving >= MIN_MOVING_FRAMES;
 
-  if (stats.frames === 0 && motion === null) {
+  if (stats.frames === 0 && !moved) {
     return "not measurable";
   }
 
   if (
     (stats.frames > 0 && ratio(stats.stalled, stats.frames) > options.maxStalled) ||
-    (motion !== null && motion.frozen > options.maxFrozen)
+    (motion !== null && motion.missing > options.maxMissing) ||
+    (moved && motion.frozen > options.maxFrozen)
   ) {
     return "stalls";
   }
 
   if (
     (stats.frames > 0 && ratio(stats.starved, stats.frames) > options.maxStarved) ||
-    (motion !== null && motion.uneven > options.maxUneven)
+    (moved && motion.uneven > options.maxUneven)
   ) {
     return "choppy";
   }
@@ -535,6 +543,7 @@ interface Report {
   latencyMs: number;
   limits: {
     maxFrozen: number;
+    maxMissing: number;
     maxStalled: number;
     maxStarved: number;
     maxUneven: number;
@@ -570,11 +579,17 @@ const printReport = (report: Report, options: Options) => {
 
     if (motion === null) {
       console.log("        other player's body: not traced (publish __GAME_DIAGNOSTICS__.net)");
+    } else if (motion.moving < MIN_MOVING_FRAMES) {
+      console.log(
+        `        other player's body: barely moved (${motion.moving} moving frames), motion not judged · ` +
+          `missing ${(motion.missing * 100).toFixed(1)}%`,
+      );
     } else {
       console.log(
         `        other player's body: ${motion.latencyMs} ms late · off its path ${motion.errorRms.toFixed(3)} rms, ` +
           `${motion.errorP95.toFixed(3)} p95 · uneven ${(motion.uneven * 100).toFixed(1)}% · ` +
-          `frozen ${(motion.frozen * 100).toFixed(1)}% of ${motion.moving} moving frames`,
+          `frozen ${(motion.frozen * 100).toFixed(1)}% of ${motion.moving} moving frames · ` +
+          `missing ${(motion.missing * 100).toFixed(1)}%`,
       );
     }
 
@@ -629,6 +644,7 @@ const check = async (options: Options & { url: string }) => {
       latencyMs: options.latency,
       limits: {
         maxFrozen: options.maxFrozen,
+        maxMissing: options.maxMissing,
         maxStalled: options.maxStalled,
         maxStarved: options.maxStarved,
         maxUneven: options.maxUneven,

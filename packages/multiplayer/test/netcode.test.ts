@@ -359,6 +359,27 @@ test("RemoteClock's hold ignores idle silences and other entities' copies of a s
   assert.equal(clock.hold(13_100), 0, "a reset clock has measured nothing");
 });
 
+test("RemoteClock's hold rides out a stall instead of doubling for seconds", () => {
+  const clock = new RemoteClock();
+
+  for (const { at, t } of stream(20, 10, 0)) {
+    clock.observe(t, t >= 3000 && t < 6000 ? 13_060 : at);
+  }
+
+  clock.hold(17_000);
+  const hold = clock.hold(19_000);
+  assert.ok(Math.abs(hold - 50) < 1, `a 3 s burst is an outage, not the route (${hold})`);
+
+  const slow = new RemoteClock();
+
+  for (const { at, t } of stream(20, 10, 0)) {
+    slow.observe(t, Math.floor(t / 250) % 2 === 1 ? at + 700 : at);
+  }
+
+  slow.hold(17_000);
+  assert.ok(slow.hold(27_000) > 500, "a route that is late half the time is the route");
+});
+
 test("RemoteClock slews a changed hold instead of jumping render time", () => {
   const clock = new RemoteClock();
 
@@ -494,6 +515,19 @@ test("Interpolator holds an idle entity instead of gliding across a send gap", (
   assert.equal(interp.sample(6100 + 100 - 2600)?.x, 0);
   const mid = interp.sample(1000 + 5175 + 100)?.x ?? Number.NaN;
   assert.ok(mid > 0 && mid < 10, `moving within the last interval (${mid})`);
+});
+
+test("Interpolator never extrapolates across a gap it bridged", () => {
+  const interp = new Interpolator<Pose>({ delayMs: 100, lerp: lerpPose, maxExtrapolateMs: 100 });
+
+  for (let i = 0; i <= 20; i += 1) {
+    interp.push(i * 50, { x: i * 5 }, 1000 + i * 50);
+  }
+
+  interp.push(4000, { x: 400 }, 5000);
+  assert.equal(interp.sample(5000 + 100 + 80)?.x, 400, "held at the newest, no overshoot");
+  interp.push(4050, { x: 405 }, 5050);
+  assert.ok((interp.sample(5050 + 100 + 50)?.x ?? 0) > 405, "a real pair extrapolates again");
 });
 
 test("Interpolator walks a slow steady sender evenly, not hold-then-dash", () => {

@@ -447,6 +447,14 @@ Floating-point results can differ across browsers and CPUs (`Math.sin`,
 or uses its own trig tables; test it by running two copies on the same input
 log and diffing every tick.
 
+An input that reaches the server after its tick is moved to the next one, and
+a later input from the same player for that tick replaces it: after a stall a
+burst of late inputs collapses onto one tick, so a remote body whose input is
+its position holds, then jumps. When the path matters, put the tick the input
+was meant for (and the gap since the sender's last one) inside the input, and
+draw the remote from that rebuilt timeline through an `Interpolator`, as pong
+does in `src/net/rival-track.ts`.
+
 ## Big worlds: interest
 
 `interest: { radius }` stops the server sending a player the state of anyone

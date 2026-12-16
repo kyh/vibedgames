@@ -2,11 +2,12 @@ import { Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
 import type { JsonValue, TickClock } from "@vibedgames/multiplayer";
 
 import { TICK_MS } from "../shared/constants.ts";
-import { encodeInput, readInput, sameInput } from "../shared/input.ts";
+import { encodeInput, readInput, readStamp, sameInput } from "../shared/input.ts";
 import type { SlotInput } from "../shared/input.ts";
 import { newMatch, paddleOf } from "../shared/sim.ts";
 import type { Slot } from "../shared/sim.ts";
 import type { MatchRecord } from "./match-record.ts";
+import { RivalTrack } from "./rival-track.ts";
 import { Rollback } from "./rollback.ts";
 import type { SlotInputs } from "./rollback.ts";
 
@@ -43,16 +44,19 @@ export class TickDriver {
   readonly record: MatchRecord;
   readonly mySlot: Slot;
   readonly engine: Rollback;
-  /** The rival's paddle as the room confirms it, drawn a little behind the
-   *  newest confirmed tick so a gap or a burst in the stream never shows. */
+  /** The rival's paddle where its owner steered it (see RivalTrack), drawn a
+   *  little behind the newest tick so a gap or a burst in the stream never shows. */
   readonly rival: Interpolator<number>;
   private readonly room: TickRoom;
   private readonly rivalSlot: Slot;
+  private readonly rivalId: string;
+  private readonly track: RivalTrack;
   private readonly ticks = new RemoteClock();
   private brokenTimeline = false;
   private horizon: number;
   private leadMs: number;
   private lastSent: SlotInput | null = null;
+  private lastSentAt = Number.NaN;
   private sampled = Number.NEGATIVE_INFINITY;
   private lastServerMs = Number.NaN;
 
@@ -61,6 +65,7 @@ export class TickDriver {
     this.record = record;
     this.mySlot = mySlot;
     this.rivalSlot = mySlot === 0 ? 1 : 0;
+    this.rivalId = mySlot === 0 ? record.b : record.a;
     this.rival = new Interpolator({ clock: this.ticks, delayMs: RIVAL_DELAY_MS, lerp });
 
     const base = newMatch({
@@ -74,6 +79,7 @@ export class TickDriver {
     const clock = room.tickClock;
     const known = clock === null ? record.start - 1 : Math.min(record.start - 1, clock.n);
     this.engine = new Rollback(base, mySlot, slotInputs(record, room.tickInputs(known)));
+    this.track = new RivalTrack(base.tick, paddleOf(base, this.rivalSlot).x);
     this.horizon = base.tick;
     const { rtt } = room;
     const half = Number.isFinite(rtt) ? rtt / 2 : DEFAULT_HALF_RTT_MS;
@@ -109,7 +115,7 @@ export class TickDriver {
       return;
     }
 
-    if (!this.confirm(n, slotInputs(this.record, inputs), receivedAt)) {
+    if (!this.confirm(n, inputs, receivedAt)) {
       this.brokenTimeline = true;
     }
   }
@@ -180,9 +186,11 @@ export class TickDriver {
       return;
     }
 
+    const back = Number.isNaN(this.lastSentAt) ? 0 : Math.max(0, at - this.lastSentAt);
     this.engine.setLocal(at, input);
-    this.room.sendInput(encodeInput(input), at);
+    this.room.sendInput(encodeInput(input, { at, back }), at);
     this.lastSent = input;
+    this.lastSentAt = at;
   }
 
   private slewHorizon(target: number, elapsed: number) {
@@ -212,7 +220,7 @@ export class TickDriver {
     for (let n = this.engine.confirmedTick + 1; n <= clock.n; n += 1) {
       const inputs = this.room.tickInputs(n);
 
-      if (inputs === null || !this.engine.confirm(n, slotInputs(this.record, inputs))) {
+      if (inputs === null || !this.confirm(n, inputs, null)) {
         this.brokenTimeline = true;
 
         return;
@@ -220,13 +228,18 @@ export class TickDriver {
     }
   }
 
-  private confirm(n: number, inputs: SlotInputs, receivedAt?: number) {
-    if (!this.engine.confirm(n, inputs)) {
+  private confirm(n: number, inputs: Record<string, JsonValue>, receivedAt?: number | null) {
+    if (!this.engine.confirm(n, slotInputs(this.record, inputs))) {
       return false;
     }
 
     const { x } = paddleOf(this.engine.confirmed, this.rivalSlot);
-    this.rival.push(this.record.epoch + n * TICK_MS, x, receivedAt);
+
+    this.track.confirm(n, x, readStamp(inputs[this.rivalId]), (tick, at) => {
+      if (receivedAt !== null) {
+        this.rival.push(this.record.epoch + tick * TICK_MS, at, receivedAt);
+      }
+    });
 
     return true;
   }

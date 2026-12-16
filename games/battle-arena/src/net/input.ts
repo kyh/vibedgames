@@ -1,4 +1,4 @@
-import { INPUT_JITTER_TICKS } from "../data/config.ts";
+import { INPUT_JITTER_TICKS, INPUT_STARVED_MS, SIM_DT } from "../data/config.ts";
 import { HALF } from "../data/map.ts";
 import { isJsonNumber } from "../data/json.ts";
 import type { JsonObject, JsonValue } from "../data/json.ts";
@@ -189,6 +189,17 @@ export const applyInput = (w: World, u: Unit, p: InputPacket) => {
 const SLACK_BUCKET_TICKS = 30;
 const SLACK_WINDOW_TICKS = 90;
 const MAX_EXTRA_TICKS = 2;
+const STARVED_TICKS = Math.ceil(INPUT_STARVED_MS / (SIM_DT * 1000));
+
+const stopped = {
+  atk: false,
+  casts: [],
+  dash: null,
+  items: [],
+  jump: false,
+  mx: 0,
+  my: 0,
+} satisfies Partial<InputPacket>;
 
 const idle = (p: InputPacket) => p.mx === 0 && p.my === 0 && !hasActions(p);
 
@@ -200,10 +211,18 @@ const idle = (p: InputPacket) => p.mx === 0 && p.my === 0 && !hasActions(p);
  * apply it − guest tick) plus INPUT_JITTER_TICKS of headroom, grown to cover
  * the slowest recent arrival but never more than MAX_EXTRA_TICKS further, so
  * one lag spike cannot buy a second of delay (a packet slower still is applied
- * on arrival). It rises at once only when a packet would otherwise be late —
+ * on arrival). The window keeps the last bucket from before a silence, so the
+ * burst an outage releases is judged against the route as it was, never
+ * alone. It rises at once only when a packet would otherwise be late —
  * stretching the input being held, the one correction a slower route costs;
- * every other move is a tick a second while the hero stands idle, where
- * shifting the schedule is invisible.
+ * otherwise it moves a tick a second while the hero stands idle, where
+ * shifting the schedule is invisible — unless even the slowest packet has
+ * waited more than MAX_EXTRA_TICKS beyond need for a whole window (a clock
+ * that jumped): then it drops to fit at once, one correction instead of a
+ * standing lag. A guest silent for INPUT_STARVED_MS of ticks run (an outage:
+ * the keepalive never leaves that long a gap) stops walking and attacking
+ * rather than running on its last input; its guest stops predicting after
+ * the same silence from the host, so the two agree when it comes back.
  */
 export class InputBuffer {
   /** Newest seq applied, and World.now when it was (the snapshot reports both). */
@@ -213,10 +232,14 @@ export class InputBuffer {
   private readonly buckets: { start: number; min: number; max: number }[] = [];
   private offset: number | null = null;
   private movedAt = 0;
+  private earlySince: number | null = null;
+  private quiet = 0;
   private applied: InputPacket | null = null;
 
   /** Queue a packet whose first chance to be applied is host tick `hostTick`. */
   push(p: InputPacket, hostTick: number) {
+    this.quiet = 0;
+
     if (p.seq <= this.ack || this.queue.some((q) => q.seq === p.seq)) {
       return;
     }
@@ -246,6 +269,18 @@ export class InputBuffer {
       apply(head);
       [head] = this.queue;
     }
+
+    this.quiet += 1;
+    const { applied } = this;
+
+    if (
+      this.quiet > STARVED_TICKS &&
+      applied &&
+      (applied.mx !== 0 || applied.my !== 0 || applied.atk)
+    ) {
+      this.applied = { ...applied, ...stopped };
+      apply(this.applied);
+    }
   }
 
   private observe(slack: number, hostTick: number) {
@@ -259,7 +294,7 @@ export class InputBuffer {
     }
 
     while (
-      this.buckets.length > 1 &&
+      this.buckets.length > 2 &&
       hostTick - (this.buckets[0]?.start ?? hostTick) > SLACK_WINDOW_TICKS
     ) {
       this.buckets.shift();
@@ -286,6 +321,19 @@ export class InputBuffer {
     if (this.offset === null || needed > this.offset) {
       this.offset = this.offset === null ? wanted : needed;
       this.movedAt = hostTick;
+      this.earlySince = null;
+
+      return;
+    }
+
+    if (max + MAX_EXTRA_TICKS >= this.offset) {
+      this.earlySince = null;
+    } else if (this.earlySince === null) {
+      this.earlySince = hostTick;
+    } else if (hostTick - this.earlySince >= SLACK_WINDOW_TICKS) {
+      this.offset = Math.max(wanted, max);
+      this.movedAt = hostTick;
+      this.earlySince = null;
 
       return;
     }

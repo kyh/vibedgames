@@ -74,6 +74,7 @@ interface BgLayer {
 
 interface Ghost {
   drawn: { x: number; y: number } | null;
+  fade: number;
   sprite: GameObjects.Sprite;
   skin: number;
   gap: number;
@@ -97,6 +98,9 @@ const GHOST_GAP_MIN = 30;
 const GHOST_GAP_MAX = 68;
 const GHOST_SCALE_MIN = 0.82;
 const GHOST_SCALE_MAX = 1.06;
+const GHOST_ALPHA_LIVE = 0.55;
+const GHOST_ALPHA_DOWN = 0.28;
+const GHOST_FADE_PER_S = 6;
 
 const TOUCH = isCoarsePointer();
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
@@ -143,12 +147,22 @@ const markAway = (ghost: Ghost, away: boolean) => {
 
   ghost.away = away;
   ghost.live = null;
+  ghost.fade = 0;
 
   if (away) {
     ghost.sprite.setAlpha(0.16).setTint(0x90_99_b0);
   } else {
     ghost.motion.relearn();
   }
+};
+
+const hearGhost = (ghost: Ghost, peer: Peer, receivedAt: number) => {
+  if (ghost.skin !== peer.skin) {
+    ghost.skin = peer.skin;
+    ghost.sprite.play(`fly-${peer.skin}`);
+  }
+
+  ghost.motion.push(peer.t, peer.life, { live: peer.live, vy: peer.vy, y: peer.y }, receivedAt);
 };
 
 const randomSeed = () => 1 + Math.floor(Math.random() * 0x7f_ff_ff_ff);
@@ -186,6 +200,8 @@ const readPeer = (state: Player["state"]) => {
     y,
   };
 };
+
+type Peer = NonNullable<ReturnType<typeof readPeer>>;
 
 const readCourse = (course: JsonValue | undefined) => {
   if (!isJsonObject(course)) {
@@ -407,7 +423,13 @@ export class GameScene extends Scene {
     });
 
     this.scale.on(Scale.Events.RESIZE, this.layout, this);
+
+    const unhear = this.net.subscribe(() => {
+      this.hearRivals();
+    });
+
     this.events.once(Scenes.Events.SHUTDOWN, () => {
+      unhear();
       this.scale.off(Scale.Events.RESIZE, this.layout, this);
       this.unwatchControls?.();
       this.unwatchControls = null;
@@ -779,7 +801,7 @@ export class GameScene extends Scene {
 
     this.applyParallax();
     this.syncPipes();
-    this.syncGhosts(time, now);
+    this.syncGhosts(time, dt, now);
     this.flightFx.update(
       dt,
       this.viewW(),
@@ -1403,7 +1425,7 @@ export class GameScene extends Scene {
     }
   }
 
-  private syncGhosts(time: number, now: number | null) {
+  private syncGhosts(time: number, dt: number, now: number | null) {
     if (!this.racing) {
       for (const g of this.ghosts.values()) {
         g.sprite.destroy();
@@ -1430,35 +1452,39 @@ export class GameScene extends Scene {
       laneX += ghost.gap;
 
       if (ghost.away) {
-        ghost.sprite.x = laneX;
+        ghost.sprite.setVisible(true).setX(laneX);
         continue;
       }
 
       const pose = ghost.motion.sample(time);
 
       if (!pose) {
+        ghost.fade = 0;
+        ghost.sprite.setVisible(false);
         continue;
       }
 
+      ghost.fade = Math.min(1, ghost.fade + dt * GHOST_FADE_PER_S);
       const behindMs = now === null ? 0 : Math.max(0, now - ghost.motion.renderTime(time));
-      ghost.sprite.setPosition(
-        laneX - (PIPE_SPEED * behindMs) / 1000,
-        pose.y + DRAGON_SPRITE_OFFSET_Y,
-      );
+      ghost.sprite
+        .setVisible(true)
+        .setPosition(laneX - (PIPE_SPEED * behindMs) / 1000, pose.y + DRAGON_SPRITE_OFFSET_Y)
+        .setRotation(tiltFor(pose.vy));
       ghost.drawn = pose.live
         ? { x: this.worldX + BIRD_X + ghost.sprite.x - laneX, y: pose.y }
         : null;
-      ghost.sprite.setRotation(tiltFor(pose.vy));
 
       if (pose.live !== ghost.live) {
         ghost.live = pose.live;
 
         if (pose.live) {
-          ghost.sprite.setAlpha(0.55).clearTint();
+          ghost.sprite.clearTint();
         } else {
-          ghost.sprite.setAlpha(0.28).setTint(0x90_99_b0);
+          ghost.sprite.setTint(0x90_99_b0);
         }
       }
+
+      ghost.sprite.setAlpha((pose.live ? GHOST_ALPHA_LIVE : GHOST_ALPHA_DOWN) * ghost.fade);
     }
 
     for (const [id, ghost] of this.ghosts) {
@@ -1504,6 +1530,7 @@ export class GameScene extends Scene {
       ghost = {
         away: false,
         drawn: null,
+        fade: 0,
         gap: GHOST_GAP_MIN + hashId(id, 1) * (GHOST_GAP_MAX - GHOST_GAP_MIN),
         live: null,
         motion: new RivalMotion(),
@@ -1513,14 +1540,27 @@ export class GameScene extends Scene {
       };
       this.ghosts.set(id, ghost);
       markAway(ghost, away);
-    } else if (ghost.skin !== peer.skin) {
-      ghost.skin = peer.skin;
-      ghost.sprite.play(`fly-${peer.skin}`);
     }
 
-    ghost.motion.push(peer.t, peer.life, { live: peer.live, vy: peer.vy, y: peer.y }, time);
+    hearGhost(ghost, peer, time);
 
     return ghost;
+  }
+
+  private hearRivals() {
+    const at = performance.now();
+
+    for (const [id, ghost] of this.ghosts) {
+      const state = this.net.players[id]?.state;
+
+      if (state?.t !== ghost.motion.stamp) {
+        const peer = readPeer(state);
+
+        if (peer) {
+          hearGhost(ghost, peer, at);
+        }
+      }
+    }
   }
 
   private broadcast(elapsedMs: number, now: number | null) {

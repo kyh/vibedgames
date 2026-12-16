@@ -45,8 +45,10 @@ export class HostNet {
     return this.acc / TICK_MS;
   }
 
-  /** Queue a guest's input packet for the tick it is due on. */
-  receive(ownerId: string, packet: InputPacket) {
+  /** Queue a guest's input packet for the tick it is due on. `sinceAdvanceMs`
+   *  is the wall time since the last advance: a packet handled after a long
+   *  frame is due on the tick the wall clock has reached, not the stale one. */
+  receive(ownerId: string, packet: InputPacket, sinceAdvanceMs = 0) {
     let buffer = this.inputs.get(ownerId);
 
     if (!buffer) {
@@ -54,7 +56,10 @@ export class HostNet {
       this.inputs.set(ownerId, buffer);
     }
 
-    buffer.push(packet, this.tick + 1);
+    buffer.push(
+      packet,
+      this.tick + 1 + Math.floor((this.acc + Math.max(0, sinceAdvanceMs)) / TICK_MS),
+    );
   }
 
   /** fx already in the world when this host took over came from the old
@@ -96,7 +101,9 @@ export class HostNet {
     link.publish(encodeWorld(world), this.stamp(link.now()));
   }
 
-  /** Advance by a frame's elapsed time: run the ticks due, at most
+  /** Advance by a frame's real wall-clock elapsed time (never an engine-capped
+   *  delta: the tick count must keep pace with the guests' clocks, or every
+   *  guest input lands later from then on): run the ticks due, at most
    *  MAX_CATCH_UP_TICKS of them; a longer stall skips sim time, and its frames
    *  leave a gap in the stamps rather than squeezing into less of it. */
   advance(world: World, elapsedMs: number, link: HostLink) {
