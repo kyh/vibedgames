@@ -10,7 +10,7 @@ import {
 } from "@better-auth/oauth-provider";
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
 import { CONNECTOR_OAUTH_SCOPES, OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
-import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
+import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, formCsrfMiddleware } from "better-auth/api";
 import { admin, bearer, emailOTP, jwt, oAuthProxy } from "better-auth/plugins";
@@ -109,7 +109,6 @@ export const createAuth = (opts: AuthOptions) => {
     }),
     disabledPaths: ["/token"],
     hooks: { before: guardSignInCodes(mailer !== undefined) },
-    onAPIError: { onError: logAPIError },
     plugins: [
       oAuthProxy({
         currentURL: baseURL,
@@ -129,6 +128,7 @@ export const createAuth = (opts: AuthOptions) => {
         requireName: true,
       }),
       jwt(),
+      errorResponsesLogged(),
       nativeLoopbackClients(),
       seedFailureContained(
         mcp({
@@ -271,22 +271,23 @@ const oauthErrorBody = z.object({
   error_description: z.string().optional(),
 });
 
-type APIErrorHandler = NonNullable<NonNullable<BetterAuthOptions["onAPIError"]>["onError"]>;
+const errorResponsesLogged = () =>
+  ({
+    id: "error-responses-logged",
+    onResponse: async (response, ctx) => {
+      if (response.status < 400 || response.status >= 500) {
+        return;
+      }
 
-const logAPIError: APIErrorHandler = (error, ctx) => {
-  if (!(error instanceof APIError) || error.statusCode >= 500) {
-    ctx.logger.error("auth request failed", error);
+      const body = oauthErrorBody.safeParse(await response.clone().json().catch(() => null));
 
-    return;
-  }
-
-  const body = oauthErrorBody.safeParse(error.body);
-  ctx.logger.warn(
-    body.success
-      ? `${error.statusCode} ${body.data.error} ${body.data.error_description ?? ""}`
-      : `${error.statusCode} ${error.message}`,
-  );
-};
+      if (body.success) {
+        ctx.logger.warn(
+          `${response.status} ${body.data.error} ${body.data.error_description ?? ""}`,
+        );
+      }
+    },
+  }) satisfies BetterAuthPlugin;
 
 const seedFailureContained: <P extends BetterAuthPlugin>(plugin: P) => P = <
   P extends BetterAuthPlugin,
