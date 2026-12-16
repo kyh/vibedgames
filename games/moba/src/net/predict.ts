@@ -296,20 +296,24 @@ export class HeroPredictor {
   }
 
   private play(body: Unit | null) {
-    for (const intent of this.queued.splice(0)) {
-      if (body?.alive !== true) {
-        continue;
-      }
-
-      if (intent.kind === "order") {
-        issueOrder(this.ctx, body, intent.order);
-      } else if (intent.kind === "dash") {
-        dashHero(this.ctx, body, intent.dx, intent.dy);
+    if (body !== null && !this.silent) {
+      for (const intent of this.queued.splice(0)) {
+        if (body.alive) {
+          this.apply(body, intent);
+        }
       }
     }
 
     this.ctx.fx.length = 0;
     this.ctx.groundEffects = [];
+  }
+
+  private apply(body: Unit, intent: Intent) {
+    if (intent.kind === "order") {
+      issueOrder(this.ctx, body, intent.order);
+    } else if (intent.kind === "dash") {
+      dashHero(this.ctx, body, intent.dx, intent.dy);
+    }
   }
 
   private partial(body: Unit) {
