@@ -238,7 +238,7 @@ const useSocialSignIn = (callbackUrl?: string) => {
 
 const SignInFailure = ({ message }: { message: string | null }) =>
   message === null ? null : (
-    <p role="alert" className="text-destructive text-center text-sm">
+    <p role="alert" className="text-destructive text-center text-sm select-text">
       {message}
     </p>
   );

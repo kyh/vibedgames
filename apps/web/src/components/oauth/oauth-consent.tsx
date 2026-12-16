@@ -44,7 +44,7 @@ export const OAuthConsent = ({
       <div className="grid gap-1 text-center">
         <h1 className="text-lg font-light">Connect {name} to Vibedgames</h1>
         <p className="text-muted-foreground text-sm">
-          Signed in as <strong>{account}</strong>
+          Signed in as <strong className="select-text">{account}</strong>
         </p>
       </div>
       <div className="grid gap-3 text-sm">
