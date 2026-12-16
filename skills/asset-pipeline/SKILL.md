@@ -1,9 +1,13 @@
 ---
 name: asset-pipeline
-description: "Audit 2D game art on disk: validate an asset manifest against PNGs, probe sprite sheets and tilesets for occupied frames, report sizes, fix sprite baselines."
+description: "Prepare game assets, chain voice, animation and video generation, validate manifests and normalize sprite sheets and tilesets."
 ---
 
-# Gamedev Assets
+# Game asset pipeline
+
+- For cutscenes, narration, talking portraits and batch generation, follow [multi-step media](references/media.md). The [lip-sync](references/character-lipsync.md) and [video sound](references/video-with-audio.md) guides cover individual shots.
+- For 3D authoring, use the `blender` skill. Inspect and optimize the resulting GLB with `vg asset inspect` and `vg asset optimize`.
+- For sprites and tiles, build the manifest below and check it against the files before shipping.
 
 `vg asset` commands keep a game's art pipeline consistent and debuggable. Run from repo root. No Python, no `uv`, nothing to install beyond `vg`.
 

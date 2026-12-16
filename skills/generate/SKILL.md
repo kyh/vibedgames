@@ -5,7 +5,9 @@ description: "Run the `vg generate` CLI: search models, inspect schemas and pric
 
 # vg generate: model endpoint runner
 
-For game assets, use the connected generation tool for the medium, such as `generate_image` or `generate_music`. Read its schema for the inputs. If a job is pending, poll `generate_status` with the returned `endpoint_id` and `request_id`, then use `action: "result"` once complete. Pass output URLs directly to the next tool.
+For editable geometry, route the generated model URL to `blender_import_asset` using the `blender` skill. Follow Blender jobs with `job_status`.
+
+For game assets, use the connected generation tool for the medium, such as `generate_image` or `generate_music`. Read its schema for the inputs. If a job is pending, poll `job_status` with the returned `endpoint_id` and `request_id`, then use `action: "result"` once complete. Pass output URLs directly to the next tool.
 
 Use the CLI below for catalog searches, custom endpoints and local files. Pass `--json` for structured output even when piping.
 
@@ -28,7 +30,7 @@ For the full command surface (every flag, every option, every example), see [ref
 | `vg generate models <query>`                                             | Search the catalog (or `--category`, or `--endpoint_id`)      |
 | `vg generate schema <endpoint_id>`                                       | Inspect inputs/outputs (compact or `--format openapi`)        |
 | `vg generate run <endpoint_id> --<param> <value>`                        | Execute a model                                               |
-| `vg generate status <endpoint_id> <request_id>`                          | Poll an async job (with `--result`, `--cancel`, `--download`) |
+| `vg job status <endpoint_id> <request_id>`                               | Poll an async job (with `--result`, `--cancel`, `--download`) |
 | `vg generate upload <path>`                                              | Upload a local file (returns a URL usable as a model input)   |
 | `vg generate pricing <endpoint_id>`                                      | Check cost per call                                           |
 | `vg generate docs <query>`                                               | Search generative-model documentation                         |
@@ -38,9 +40,9 @@ For the full command surface (every flag, every option, every example), see [ref
 
 The asset commands pick the default model from the model-catalog skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
 
-To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect|optimize|add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (model-catalog → `references/3d.md`).
+To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect`, `vg asset optimize` and `vg blender add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (model-catalog → `references/3d.md`).
 
-A `vg asset` recipe that runs hosted (ffmpeg, Blender or a browser not installed here) returns a `job_id` in its `--json` result (`null` when it ran on this machine). The command waits and downloads by itself; if it is interrupted, or an MCP `asset_*` tool hands back a `job_id`, follow it with `vg asset status <job_id> --out <dir>`, which waits for the job and downloads its outputs, instead of submitting again.
+A `vg asset` or `vg blender` recipe that runs hosted (ffmpeg, Blender or a browser not installed here) returns a `job_id` in its `--json` result (`null` when it ran on this machine). The command waits and downloads by itself; if it is interrupted, or an MCP `asset_*` or `blender_*` tool hands back a `job_id`, follow it with `vg job status <job_id> --out <dir>`, which waits for the job and downloads its outputs, instead of submitting again.
 
 > **Images can run through your own Codex plan.** The preference applies to `vg generate run` only. The typed `vg generate image` command always uses Vibedgames. With `vg config set generate.provider codex`, OpenAI image runs (`openai/gpt-image-*`) then go to the local `codex` CLI on the user's own Codex plan, with no Vibedgames auth or credits, while every other endpoint (Flux, video, audio, 3D) stays on the Vibedgames catalog. A run Codex can't serve (`--async`, a URL reference) uses Vibedgames and says so on stderr. `--provider codex|vibedgames` decides a single run, and the literal endpoint `codex` implies Codex unless overridden. On the codex path: images only, synchronous, local reference files only, and output is saved straight to disk — read `downloaded_files[]` from the `--json` result (there are no URLs). If `codex` is missing, a paid fallback needs an actual catalog endpoint and `--provider vibedgames`. Full contract (recognized inputs, JSON shape, failure semantics): [full-reference.md](references/full-reference.md#provider-codex-use-your-own-codex-plan-for-images).
 
@@ -59,7 +61,7 @@ The canonical genmedia loop that every domain skill (character-design, cinematog
 1. **Resolve the endpoint.** Verify a known ID with `vg generate models --endpoint_id <id> --json`; fall back to `vg generate models "<task>" --json` / `vg generate docs "<topic>" --json` only when no routed endpoint covers the role.
 2. **Inspect before running.** `vg generate schema <id> --json` for exact fields, `vg generate pricing <id> --json` when cost matters. Use only schema-supported fields (seed, reference image, image strength, negative prompt) and record what you used.
 3. **Upload references** with `vg generate upload <path> --json`; reuse the returned URL.
-4. **Run.** Stills usually complete inline; video/audio/3D need `--async` then `vg generate status <id> <request_id> --json` to poll.
+4. **Run.** Stills usually complete inline; video/audio/3D need `--async` then `vg job status <id> <request_id> --json` to poll.
 5. **Download** via `--download "./outputs/<dir>/{request_id}_{index}.{ext}"`, reading paths from `downloaded_files[]` — never curl URLs.
 
 ## Batches for a game
@@ -109,16 +111,16 @@ Any other endpoint runs the same way: `vg generate run <endpoint_id> --<param> <
 ```bash
 vg generate video --image_url ./knight.png --prompt "the knight swings his sword" --async --json
 # Substitute both IDs from the response. Repeat this read until COMPLETED.
-vg generate status <endpoint_id> <request_id> --json
+vg job status <endpoint_id> <request_id> --json
 # Only then fetch the result.
-vg generate status <endpoint_id> <request_id> \
+vg job status <endpoint_id> <request_id> \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
 
 **If a job's outcome is ever ambiguous, recover — don't resubmit.**
 
-- Capture `request_id` the moment a submit returns (`--field request_id`, or `request_id` in the `--json` result) and resume with `vg generate status <endpoint_id> <request_id>`.
+- Capture `request_id` the moment a submit returns (`--field request_id`, or `request_id` in the `--json` result) and resume with `vg job status <endpoint_id> <request_id>`.
 - Never re-`run` after an ambiguous failure (connection lost, unclear response). Reconcile the request id or job history first; if none can be recovered, say so and get authorization before a potentially duplicate paid request.
 - Retry only idempotent reads (`status`, `--download`) with backoff. A single transient error is not a completed recovery — exhausting bounded retries leaves the job pending, not permission to submit again.
 

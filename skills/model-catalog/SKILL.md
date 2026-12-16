@@ -5,6 +5,8 @@ description: "Pick a `vg generate` endpoint for a task, and the default endpoint
 
 # Models Catalog
 
+For procedural models or further edits to generated assets, use the `blender` skill and export a GLB.
+
 Endpoint-first navigation for production work. Each modality reference lists curated picks organized by use case (premium quality / fast & cheap / 4K / specialized). Before reaching for free-text search, consult the modality reference that matches the task.
 
 > **Runtime:** For default models, use the connected tools in the table below when available. For catalog searches, schema inspection and custom endpoints, use `vg generate`. The `vg-setup` skill covers CLI access and sign-in.

@@ -71,7 +71,7 @@ names the task, the catalog names the model. With no model named:
   (`references/image-to-image.md`).
 - Character video: approve a still first, then the image-to-video default
   (`references/image-to-video.md`; its "Fast / cheap" list for drafts).
-- Talking head or lip-sync: `media-workflow` →
+- Talking head or lip-sync: `asset-pipeline` →
   `references/character-lipsync.md`.
 - A game sprite or 3D character: `pixel-art`, `animated-spritesheets` or
   `model-catalog` → `references/3d.md`, which pick their own endpoints.

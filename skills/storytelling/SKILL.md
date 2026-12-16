@@ -44,7 +44,7 @@ Then choose the sequence route:
 - Image-to-video per shot: maximum continuity from approved stills.
 - Manual per-shot generation: when the model only supports one prompt.
 - Audio-first: generate or upload audio, then plan visual shot lengths.
-- Lip-sync or talking avatar: `media-workflow` → `references/character-lipsync.md`.
+- Lip-sync or talking avatar: `asset-pipeline` → `references/character-lipsync.md`.
 
 Return a shot table with endpoint, request id, prompt summary, local path, and any continuity issues. Join the clips in shot order with `vg asset trailer-render --video_urls … --clips '<in/out per shot>'` (`--crossfade_seconds` for dissolves, `--music_url` for a bed); it runs on this machine when ffmpeg is installed, else hosted.
 
@@ -91,7 +91,7 @@ names the task, the catalog names the model. With no model named:
   `references/text-to-video.md` lists the multi-shot and 4K specialists
   (Kling V3/O3) and the fast draft models.
 - Keyframes, boards and text-heavy frames: the image default.
-- Shots with a speaking character: `media-workflow` →
+- Shots with a speaking character: `asset-pipeline` →
   `references/character-lipsync.md`.
 
 ## Quality bar

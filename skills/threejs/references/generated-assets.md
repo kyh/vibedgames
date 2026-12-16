@@ -1,5 +1,7 @@
 # Generated Assets in a Running Game
 
+Custom geometry follows the `blender` skill. Pass the GLB from `blender_export` through the same loading and validation steps below.
+
 Generation and integration are separate concerns. **Generate to disk, then load like any other asset.** This reference closes the loop the generate skills stop at: a GLB or a sound effect that's actually loaded, placed, collidable, and triggered by gameplay.
 
 Making the model, rig and clips is the `model-catalog` skill's `references/3d.md`. For a hero prop that must **hinge, open, detach, or break** — or that you want as tweakable source code rather than a mesh file — use the `image-to-threejs` skill instead: it rebuilds a reference image as a procedural factory with a pivot/socket rig, and its decision table covers procedural vs Meshy vs kit GLBs. This file is only about getting the output _into the scene_.
@@ -106,7 +108,7 @@ actions.idle.play();
 Better, bake every clip into the rigged GLB once so the page loads one file and one mesh (free for clips of the same rig; a clip from another skeleton is retargeted):
 
 ```bash
-vg asset add-animations --model_url ./knight/rigged.glb \
+vg blender add-animations --model_url ./knight/rigged.glb \
   --animation_urls ./knight/idle.glb,./knight/attack.glb,./knight/death.glb \
   --names idle,attack,death --no-keep_animations --out public/models/knight.glb
 ```

@@ -42,7 +42,7 @@ const waitSeconds = z
   .min(0)
   .max(MAX_WAIT_SECONDS)
   .default(20)
-  .describe("How long to wait for the job before returning its id to follow with asset status");
+  .describe("How long to wait for the job before returning its id to follow with job status");
 
 const lufs = (fallback: number) =>
   z
@@ -668,18 +668,175 @@ interface RecipeDefinition {
    * `asset_<name>` tool: `playtest` by its own contract, `tools` as one procedure per
    * HOSTED_ASSET_TOOLS entry.
    */
-  router?: "playtest" | "tools";
+  router?: "blender" | "playtest" | "tools";
 }
+
+export const blenderSessionInput = z
+  .object({
+    action: z
+      .enum(["create", "resume", "list", "fork", "restore", "delete"])
+      .describe("create, resume, list, fork, restore or delete"),
+    name: z.string().trim().min(1).max(100).optional().describe("Name for a new scene or fork"),
+    session_id: z.uuid().optional().describe("ID from create or list"),
+    revision: z.number().int().nonnegative().optional().describe("Revision to fork or restore"),
+  })
+  .refine(
+    (input) =>
+      input.action === "create" || input.action === "list" || input.session_id !== undefined,
+    { path: ["session_id"], message: "Choose a session_id from blender_session list." },
+  )
+  .refine((input) => input.action !== "restore" || input.revision !== undefined, {
+    path: ["revision"],
+    message: "Choose the revision to restore.",
+  });
+
+export const blenderSearchInput = z.object({
+  source: z.literal("polyhaven").default("polyhaven").describe("Poly Haven library"),
+  query: z.string().max(100).default("").describe("Filter by asset id, name or tag"),
+  asset_type: z
+    .enum(["models", "hdris", "textures"])
+    .default("models")
+    .describe("models, hdris or textures"),
+  limit: z.number().int().min(1).max(40).default(12).describe("Maximum matches to return"),
+});
+
+const scene = {
+  session_id: z.uuid().describe("Private scene from blender_session"),
+  revision: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe("Expected current revision. A stale edit fails."),
+  wait_seconds: waitSeconds.describe("Seconds to wait before returning a job_id for job_status"),
+};
+
+const view = z.enum(["front", "back", "left", "right", "top", "three_quarter"]);
+
+const sceneJob = <T extends z.ZodObject>(title: string, description: string, input: T) =>
+  ({
+    title,
+    description,
+    input,
+    image: "blender",
+    tools: ["blender"],
+    capSeconds: 180,
+    router: "blender",
+  }) as const;
 
 /** Every hosted recipe: the image it runs in, its hard time cap, the local tools that replace it. */
 export const RECIPES = {
+  "blender-execute-code": sceneJob(
+    "Execute Blender Python",
+    "Run a Python script in a fresh offline Blender container. bpy is available. Saves a private revision on success.",
+    z.object({
+      ...scene,
+      code: z
+        .string()
+        .trim()
+        .min(1)
+        .max(100_000)
+        .describe("Python with bpy and staged inputs available"),
+      input_urls: z.array(mediaUrl("File available in the Python inputs list")).max(16).optional(),
+    }),
+  ),
+  "blender-get-scene-info": sceneJob(
+    "Inspect Blender scene",
+    "Read scene objects, geometry, transforms, materials and animation names.",
+    z.object({
+      ...scene,
+      query: z.string().max(128).default(""),
+      root: z.string().optional(),
+      fields: z
+        .array(
+          z.enum([
+            "name",
+            "type",
+            "location",
+            "rotation",
+            "scale",
+            "dimensions",
+            "materials",
+            "triangles",
+            "vertices",
+            "bones",
+          ]),
+        )
+        .optional(),
+      limit: z.number().int().min(1).max(100).default(20),
+    }),
+  ),
+  "blender-look": sceneJob(
+    "Preview Blender scene",
+    "Inspect a scene from several angles, its camera or animation frames. Returns PNGs.",
+    z.object({
+      ...scene,
+      mode: z
+        .enum(["angles", "camera", "frames", "viewport"])
+        .default("angles")
+        .describe("Preview angles, camera, frames or viewport"),
+      target: z.array(z.string()).max(64).optional().describe("Object names to frame"),
+      views: z.array(view).min(1).max(6).default(["front", "right", "top", "three_quarter"]),
+      frames: z.array(z.number().int()).min(1).max(8).optional(),
+      max_size: z.number().int().min(64).max(1024).default(512).describe("Longest edge in pixels"),
+      shading: z.enum(["solid", "rendered"]).default("rendered").describe("solid or rendered"),
+    }),
+  ),
+  "blender-import-asset": sceneJob(
+    "Import into Blender",
+    "Import a media-host GLB, OBJ, FBX or image with model_url, or a Poly Haven asset by id.",
+    z
+      .object({
+        ...scene,
+        model_url: mediaUrl("Model or image").optional(),
+        source: z.enum(["media", "polyhaven"]).default("media"),
+        id: z
+          .string()
+          .regex(/^[a-zA-Z0-9_-]{1,100}$/u)
+          .optional(),
+        asset_type: z
+          .enum(["models", "hdris", "textures"])
+          .default("models")
+          .describe("models, hdris or textures"),
+      })
+      .refine(
+        (input) =>
+          input.source === "media"
+            ? input.model_url !== undefined && input.id === undefined
+            : input.id !== undefined && input.model_url === undefined,
+        { message: "Provide model_url for media or id for Poly Haven." },
+      ),
+  ),
+  "blender-export": sceneJob(
+    "Export Blender scene",
+    "Write a downloadable file. Exporting blend includes the whole scene.",
+    z.object({
+      ...scene,
+      format: z.enum(["glb", "fbx", "obj", "usd", "blend"]).default("glb"),
+      objects: z.array(z.string()).min(1).max(128).optional(),
+      apply_modifiers: z.boolean().default(true),
+      include_animations: z.boolean().default(true),
+    }),
+  ),
+  "blender-render": sceneJob(
+    "Render Blender camera",
+    "Render a still or an animation from the scene camera.",
+    z.object({
+      ...scene,
+      frame: z.number().int().default(1),
+      frames: z.number().int().min(1).max(240).default(1),
+      samples: z.number().int().min(1).max(256).default(32),
+      size: z.number().int().min(64).max(2048).default(768),
+    }),
+  ),
+
   "add-animations": {
     description:
       "Adds animations to a rigged character GLB. Clips of the same rig (e.g. one animate-3d run) are copied joint by joint; clips on another humanoid skeleton (Mixamo, SMPL, UE5, Meshy names, or a motion generator's FBX) are retargeted in Blender and baked. Returns the character with every animation in one file. Takes the clips `generate animate-3d` returns, or a motion generator's FBX; follow with `asset optimize`.",
     title: "Add animations to a character",
     capSeconds: 300,
     hosting:
-      "Same-rig GLBs are merged in the call, free; any other clip runs in a Vibedgames container billed by the second (from $0.01), or on the caller's machine when Blender is installed. Backs `vg asset add-animations`.",
+      "Same-rig GLBs are merged in the call, free; any other clip runs in a Vibedgames container billed by the second (from $0.01), or on the caller's machine when Blender is installed. Backs `vg blender add-animations`.",
     image: "blender",
     input: addAnimationsInput,
     tools: ["blender"],
@@ -714,7 +871,7 @@ export const RECIPES = {
   },
   "fbx-to-glb": {
     description:
-      "Imports an FBX or OBJ in Blender, armature and animations included, and exports a GLB, for `asset inspect` and `asset optimize`. To put an FBX's animation on a character, give it to `asset add-animations` instead.",
+      "Imports an FBX or OBJ in Blender, armature and animations included, and exports a GLB, for `asset inspect` and `asset optimize`. To put an FBX's animation on a character, give it to `blender add-animations` instead.",
     title: "Convert FBX or OBJ to GLB",
     capSeconds: 60,
     image: "blender",

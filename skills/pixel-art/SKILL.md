@@ -32,17 +32,17 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 
 1. **Prepare the prompts.** Each `$NAME_PROMPT` stands for text from [references/prompts.md](references/prompts.md). Set the variable or substitute the prompt inline before running the example.
 
-2. **Parallel jobs → async**: fire each `vg generate run --async` as its own Bash tool call, then poll each `vg generate status` in sequence (`generate` → § Chaining and polling).
+2. **Parallel jobs → async**: fire each `vg generate run --async` as its own Bash tool call, then poll each `vg job status` in sequence (`generate` → § Chaining and polling).
 
 ```bash
 # Step 1, fire async (each line = its own Bash tool call, returns request_id immediately)
 vg generate run fal-ai/nano-banana-pro --prompt "$CHARACTER_STYLE_PROMPT Character: <hero_desc>" --aspect_ratio "1:1" --resolution "1K" --async --json
 vg generate run fal-ai/nano-banana-pro --prompt "$CHARACTER_STYLE_PROMPT Character: <enemy_desc>" --aspect_ratio "1:1" --resolution "1K" --async --json
 
-# Poll each request with vg generate status fal-ai/nano-banana-pro <request_id> --json.
+# Poll each request with vg job status fal-ai/nano-banana-pro <request_id> --json.
 # Fetch each result once its status is COMPLETED.
-vg generate status fal-ai/nano-banana-pro <hero_request_id> --result --download ./game-assets/<hero-slug>/character.png --json
-vg generate status fal-ai/nano-banana-pro <enemy_request_id> --result --download ./game-assets/<enemy-slug>/character.png --json
+vg job status fal-ai/nano-banana-pro <hero_request_id> --result --download ./game-assets/<hero-slug>/character.png --json
+vg job status fal-ai/nano-banana-pro <enemy_request_id> --result --download ./game-assets/<enemy-slug>/character.png --json
 ```
 
 3. **Chaining and polling** follow `generate` (§ Chaining and polling): the next step takes `result.images[0].url`, never `downloaded_files`; a 400 "still in progress" on `status` means wait and poll again, never re-run.
@@ -140,7 +140,7 @@ vg generate remove-background --image_url "<character_url>" --prompt "the charac
 vg generate run fal-ai/nano-banana-pro --prompt "$LAYER1_SKY_PROMPT" --aspect_ratio "21:9" --resolution "1K" --async --json
 
 # Poll Layer 1, then read its URL from the result
-vg generate status fal-ai/nano-banana-pro <layer1_request_id> --result --download ./game-assets/<slug>/backgrounds/layer1-sky.png --json
+vg job status fal-ai/nano-banana-pro <layer1_request_id> --result --download ./game-assets/<slug>/backgrounds/layer1-sky.png --json
 
 # Layer 2, midground (needs CHARACTER_URL + layer1 URL from above result)
 vg generate run fal-ai/nano-banana-pro/edit --prompt "$LAYER2_MID_PROMPT" --image_urls "[\"<character_url>\", \"<layer1_url>\"]" --aspect_ratio "21:9" --resolution "1K" --download ./game-assets/<slug>/backgrounds/layer2-midground.png --json
@@ -173,7 +173,7 @@ Real fire/explosion motion beats an AI-drawn frame strip, and you can sidestep a
 # Each line is its own Bash tool call; the first returns endpoint_id + request_id
 vg generate video --prompt "$EXPLOSION_PROMPT" --aspect_ratio "1:1" --async --json
 # once it completes, keep result.video.url — you need it in step 2
-vg generate status <endpoint_id> <request_id> --result --json
+vg job status <endpoint_id> <request_id> --result --json
 ```
 
 2. **Find the active window.** Clips from different models start and end differently, so look before you cut. `vg asset video-probe` reports `duration_seconds` and `fps` and exports stills at the frame indices you name (indices past the end are skipped):

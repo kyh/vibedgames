@@ -6,7 +6,7 @@ import type { JsonValue } from "../json.ts";
 export const jobStatus = z
   .enum(["IN_QUEUE", "IN_PROGRESS", "COMPLETED", "FAILED", "CANCELLED"])
   .describe(
-    "`IN_QUEUE`, then `IN_PROGRESS`, then it ends `COMPLETED`, `FAILED` or `CANCELLED`. Follow a job that has not ended with generate status.",
+    "`IN_QUEUE`, then `IN_PROGRESS`, then it ends `COMPLETED`, `FAILED` or `CANCELLED`. Follow a job that has not ended with job status.",
   );
 
 export type JobStatus = z.infer<typeof jobStatus>;

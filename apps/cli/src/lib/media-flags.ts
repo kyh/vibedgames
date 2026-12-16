@@ -69,7 +69,11 @@ export const mediaFlagArgs = (fields: Fields) =>
         return [
           key,
           {
-            description: `${describe(schema)}.${many}${local}`.replaceAll("..", "."),
+            description:
+              `${describe(schema) || key.replaceAll("_", " ")}.${many}${local}`.replaceAll(
+                "..",
+                ".",
+              ),
             type: kind === "boolean" ? ("boolean" as const) : ("string" as const),
           },
         ];

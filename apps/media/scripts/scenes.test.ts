@@ -1,0 +1,86 @@
+import { z } from "zod";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { build } from "esbuild";
+import { Miniflare } from "miniflare";
+
+test("private Blender snapshots survive forks, reject stale writers and restore without overwriting history", async () => {
+  const bundle = await build({
+    stdin: {
+      contents: `
+ export {BlenderScenes} from "./src/scenes.ts";
+ export default {async fetch(request,env){
+ const owner=env.SCENES.getByName(request.headers.get("owner"));
+ const id=request.headers.get("scene");
+ if(request.method==="PUT"){
+ try{return Response.json(await owner.commit(id,0,request.body))}
+ catch{return new Response(null,{status:409})}
+ }
+ if(request.method==="GET")return await owner.read(id);
+ return await owner.manage(await request.json());
+ }}`,
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    external: ["cloudflare:workers"],
+    format: "esm",
+    write: false,
+  });
+
+  const worker = new Miniflare({
+    modules: true,
+    script: bundle.outputFiles[0]?.text ?? "",
+    durableObjects: { SCENES: { className: "BlenderScenes", useSQLite: true } },
+    compatibilityDate: "2026-04-12",
+  });
+
+  const send = async (action: string, scene = "", owner = "alice") =>
+    await worker.dispatchFetch("https://media/scenes", {
+      method: "POST",
+      headers: { owner },
+      body: JSON.stringify({
+        action,
+        session_id: scene,
+        revision: action === "restore" ? 0 : undefined,
+      }),
+    });
+
+  const create = async (action: string, scene = "") => {
+    const response = await send(action, scene);
+    const result = z.object({ session_id: z.uuid() }).parse(await response.json());
+
+    return result.session_id;
+  };
+
+  try {
+    const scene = await create("create");
+    const data = new Uint8Array(1_200_000);
+    data[1_100_000] = 21;
+
+    const save = async () =>
+      await worker.dispatchFetch("https://media/scenes", {
+        headers: { scene, owner: "alice" },
+        method: "PUT",
+        body: data,
+      });
+
+    const saved = await save();
+    assert.equal(saved.status, 200);
+    const stale = await save();
+    assert.equal(stale.status, 409);
+    const other = await send("resume", scene, "bob");
+    assert.equal(other.status, 404);
+    const fork = await create("fork", scene);
+    const restored = await send("restore", scene);
+    assert.deepEqual(await restored.json(), { session_id: scene, revision: 2 });
+    await send("delete", scene);
+
+    const response = await worker.dispatchFetch("https://media/scenes", {
+      headers: { scene: fork, owner: "alice" },
+    });
+
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), data);
+  } finally {
+    await worker.dispose();
+  }
+});

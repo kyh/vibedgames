@@ -9,7 +9,7 @@ A 4×3 grid of 12 consecutive frames, no grid lines, labels or numbers, effect ~
 ```bash
 # Fire async (own Bash tool call each; 4 in parallel is fine), then poll
 vg generate image --prompt "$FX_BOARD_PROMPT" --quality high --async --json
-vg generate status <endpoint_id> <request_id> --result --download ./game-assets/<slug>/runs/<timestamp>-<effect>/board.png --json
+vg job status <endpoint_id> <request_id> --result --download ./game-assets/<slug>/runs/<timestamp>-<effect>/board.png --json
 ```
 
 - Cost and time per board: `vg generate pricing <endpoint_id>` (the id the first call returns). Boards made separately with `vg generate run codex --prompt "…"` honour the matte less reliably; eyeball every board before slicing.

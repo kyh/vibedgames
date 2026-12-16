@@ -27,12 +27,16 @@ export const download = async (url: string, target: string) => {
 };
 
 /** Downloads a finished hosted job's outputs into `out`. */
-export const finish = async (job: Job, out: string) => {
+export const finish = async (job: Job, out: string, single = false) => {
+  if (single && job.outputs.length !== 1) {
+    throw new Error("Use a folder for multiple outputs.");
+  }
+
   const outputs = await runInOrder(job.outputs, async (output) => ({
     bytes: output.bytes,
     content_type: output.content_type,
     name: output.name,
-    path: await download(output.url, path.join(out, output.name)),
+    path: await download(output.url, single ? out : path.join(out, output.name)),
     url: output.url,
   }));
 

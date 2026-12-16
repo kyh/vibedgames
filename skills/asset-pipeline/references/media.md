@@ -1,27 +1,14 @@
----
-name: media-workflow
-description: "Chain several `vg generate` steps into one piece of game media — a voiced cutscene, a talking character, a scored or subtitled clip, a batch of store or social art — when no single endpoint does the job."
----
+# Multi-step game media
 
-# `vg generate` workflow production
-
-> **Runtime:** a signed-in `vg` (`vg-setup`). Running one endpoint — schema,
-> upload, run, poll, download — is the `generate` skill's standard workflow;
-> which endpoint is `model-catalog`'s. This skill is only about wiring several
-> of them together.
-
-Use this skill when one model call is not enough. Everything here serves a
-game: its cutscenes, its characters' voices, its trailer's raw material, its
-store and social art. A media request unrelated to a game is out of scope for
-Vibedgames.
+Use the `generate` skill for individual calls and `model-catalog` for endpoint selection. Chain those calls here for dialogue, cutscenes, trailer footage and store art.
 
 ## Recipes
 
-| Reference                                               | Use for                                                      |
-| ------------------------------------------------------- | ------------------------------------------------------------ |
-| [character-lipsync.md](references/character-lipsync.md) | A character speaking on screen (TTS → animated portrait)     |
-| [video-with-audio.md](references/video-with-audio.md)   | Narration, SFX, music or ambience on a silent clip           |
-| [recipes.md](references/recipes.md)                     | Multi-scene cutscene, character sequence, store/social batch |
+| Reference                                    | Use for                                                      |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| [character-lipsync.md](character-lipsync.md) | A character speaking on screen (TTS → animated portrait)     |
+| [video-with-audio.md](video-with-audio.md)   | Narration, SFX, music or ambience on a silent clip           |
+| [recipes.md](recipes.md)                     | Multi-scene cutscene, character sequence, store/social batch |
 
 One-skill jobs are not recipes here: shot language and lighting →
 `cinematography`; a consistent character → `character-design`; a multi-shot
@@ -34,12 +21,12 @@ needs them.
 
 No recipe fits? Design one:
 
-- [references/pipeline-patterns.md](references/pipeline-patterns.md): fan-out,
+- [pipeline-patterns.md](pipeline-patterns.md): fan-out,
   sequential compositing, contact sheet then slice, frame bridging, start/end
   interpolation, multi-modal assembly, variation matrix.
-- [references/node-rules.md](references/node-rules.md): what each kind of node
+- [node-rules.md](node-rules.md): what each kind of node
   (planner, generation, edit, image-to-video, utility, QA) must do.
-- [references/utility-endpoints.md](references/utility-endpoints.md): the
+- [utility-endpoints.md](utility-endpoints.md): the
   `vg asset` tools for joining clips, audio on video and loudness, then
   deterministic endpoints for crop, resize, composite, subtitles.
 

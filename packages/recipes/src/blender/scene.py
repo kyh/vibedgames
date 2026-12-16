@@ -1,0 +1,216 @@
+import contextlib
+import io
+import math
+import os
+
+import bpy
+from mathutils import Vector
+
+from prelude import ARGS, IN, OUT, P, bounds, fail, import_model, reset, write_result
+
+
+def inspect_scene(scene):
+    root = scene.objects.get(P["root"]) if P.get("root") else None
+    if P.get("root") and not root:
+        fail("Unknown root")
+    objects = [root, *root.children_recursive] if root else scene.objects
+    matches = [o for o in objects if P["query"].casefold() in o.name.casefold()]
+    rows = []
+    for obj in matches[: P["limit"]]:
+        mesh = obj.data if obj.type == "MESH" else None
+        row = {
+            "name": obj.name,
+            "type": obj.type,
+            "location": list(obj.location),
+            "rotation": list(obj.rotation_euler),
+            "scale": list(obj.scale),
+            "dimensions": list(obj.dimensions),
+            "materials": [s.name for s in obj.material_slots][:32],
+            "vertices": len(mesh.vertices) if mesh else 0,
+            "triangles": len(mesh.loop_triangles) if mesh else 0,
+            "bones": len(obj.data.bones) if obj.type == "ARMATURE" else 0,
+        }
+        rows.append({k: v for k, v in row.items() if not P.get("fields") or k in P["fields"]})
+    return {
+        "count": len(matches),
+        "objects": rows,
+        "animations": list(bpy.data.actions.keys())[:100],
+    }
+
+
+def resolve(scene, names):
+    if not names:
+        return list(scene.objects)
+    if any(name not in scene.objects for name in names):
+        fail("Unknown object. Check blender_get_scene_info.")
+    return [scene.objects[name] for name in names]
+
+
+def export(scene):
+    fmt = P["format"]
+    dest = os.path.join(OUT, "scene." + fmt)
+    if fmt == "blend":
+        bpy.ops.wm.save_as_mainfile(filepath=dest, copy=True)
+        return
+    objects = resolve(scene, P.get("objects"))
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    anim = P["include_animations"]
+    apply = P["apply_modifiers"]
+    if fmt == "glb":
+        bpy.ops.export_scene.gltf(
+            filepath=dest, use_selection=True, export_apply=apply, export_animations=anim
+        )
+    elif fmt == "fbx":
+        bpy.ops.export_scene.fbx(
+            filepath=dest,
+            use_selection=True,
+            use_mesh_modifiers=apply,
+            bake_anim=anim,
+            path_mode="COPY",
+            embed_textures=True,
+        )
+    elif fmt == "obj":
+        bpy.ops.wm.obj_export(
+            filepath=dest,
+            export_selected_objects=True,
+            apply_modifiers=apply,
+            export_materials=False,
+        )
+    else:
+        bpy.ops.wm.usd_export(
+            filepath=dest, selected_objects_only=True, export_animation=anim, export_textures=False
+        )
+
+
+VIEWS = {
+    "front": (0, -1, 0),
+    "right": (1, 0, 0),
+    "left": (-1, 0, 0),
+    "back": (0, 1, 0),
+    "top": (0, 0, 1),
+    "three_quarter": (1, -1, 0.7),
+}
+
+
+def render(scene, preview):
+    render = scene.render
+    size = P.get("max_size", P.get("size"))
+    ratio = render.resolution_x / render.resolution_y if P.get("mode", "camera") == "camera" else 1
+    render.resolution_x = max(4, int(size * min(1, ratio)))
+    render.resolution_y = max(4, int(size / max(1, ratio)))
+    render.resolution_percentage = 100
+    render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = P.get("samples", 4)
+    scene.cycles.use_denoising = False
+    render.image_settings.file_format = "PNG"
+    if not preview or P["mode"] == "camera":
+        if not scene.camera:
+            fail("Set scene.camera first or use blender_look in angles mode.")
+        scene.frame_set(P.get("frame", scene.frame_current))
+        if not preview and P["frames"] > 1:
+            scene.frame_start = P["frame"]
+            scene.frame_end = P["frame"] + P["frames"] - 1
+            render.image_settings.file_format = "FFMPEG"
+            render.ffmpeg.format = "MPEG4"
+            render.ffmpeg.codec = "H264"
+            render.filepath = os.path.join(OUT, "animation.mp4")
+            bpy.ops.render.render(animation=True)
+        else:
+            render.filepath = os.path.join(OUT, "camera.png")
+            bpy.ops.render.render(write_still=True)
+        return
+    objects = resolve(scene, P.get("target"))
+    camera = bpy.data.objects.new("preview", bpy.data.cameras.new("preview"))
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    if P["shading"] == "solid":
+        bpy.context.view_layer.material_override = bpy.data.materials.new("clay")
+    if not any(o.type == "LIGHT" for o in scene.objects):
+        light = bpy.data.lights.new("key", "SUN")
+        light.energy = 3
+        sun = bpy.data.objects.new("key", light)
+        sun.rotation_euler = (math.radians(45), 0, math.radians(25))
+        scene.collection.objects.link(sun)
+        if not scene.world:
+            scene.world = bpy.data.worlds.new("fill")
+            scene.world.color = (0.4, 0.4, 0.4)
+    frames = [scene.frame_current]
+    views = P["views"]
+    if P["mode"] == "frames":
+        frames = P.get("frames") or [
+            round(scene.frame_start + (scene.frame_end - scene.frame_start) * i / 5)
+            for i in range(6)
+        ]
+        views = views[:1]
+    elif P["mode"] == "viewport":
+        views = views[:1]
+    for index, frame in enumerate(frames):
+        scene.frame_set(frame)
+        lo, hi = bounds(objects)
+        center = (lo + hi) / 2
+        distance = max((hi - lo).length, 0.01) * 1.7
+        camera.data.clip_start = distance / 100
+        camera.data.clip_end = distance * 10
+        for view in views:
+            camera.location = center + Vector(VIEWS[view]).normalized() * distance
+            camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+            render.filepath = os.path.join(OUT, f"{index}_{frame}_{view}.png")
+            bpy.ops.render.render(write_still=True)
+
+
+def add_asset():
+    path = IN.get("model_url")
+    if not path:
+        fail("Provide model_url or a Poly Haven id.")
+    if path.lower().endswith((".jpg", ".jpeg", ".png", ".hdr", ".exr", ".webp")):
+        image = bpy.data.images.load(path)
+        image.pack()
+        image.use_fake_user = True
+        if P["asset_type"] == "hdris":
+            world = bpy.data.worlds.new("Environment")
+            bpy.context.scene.world = world
+            world.use_nodes = True
+            tree = world.node_tree
+            node = tree.nodes.new("ShaderNodeTexEnvironment")
+            node.image = image
+            tree.links.new(node.outputs[0], tree.nodes.get("Background").inputs[0])
+        return {"image": image.name}
+    objects, _ = import_model(path)
+    return {"imported": [o.name for o in objects][:100]}
+
+
+def main():
+    if IN.get("scene"):
+        bpy.ops.wm.open_mainfile(filepath=IN["scene"], load_ui=False, use_scripts=False)
+    else:
+        reset()
+    scene = bpy.context.scene
+    recipe = ARGS["recipe"]
+    if recipe == "blender-get-scene-info":
+        return inspect_scene(scene)
+    if recipe == "blender-export":
+        export(scene)
+        return {"format": P["format"]}
+    if recipe in ("blender-render", "blender-look"):
+        render(scene, recipe == "blender-look")
+        return {}
+    if recipe == "blender-import-asset":
+        result = add_asset()
+    else:
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exec(
+                compile(P["code"], "<blender_execute_code>", "exec"),
+                {"__name__": "__main__", "bpy": bpy, "inputs": IN.get("input_urls", [])},
+            )
+        result = {"stdout": stdout.getvalue()[-8192:]}
+    bpy.ops.file.pack_all()
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "session.blend"), compress=True)
+    return result
+
+
+write_result(main())

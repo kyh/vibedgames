@@ -1,3 +1,4 @@
+import { blenderCommands } from "@repo/contract/asset/workflow";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, describe, test } from "node:test";
@@ -184,29 +185,28 @@ describe("mcp endpoint", () => {
 
     const tools = await listTools();
     const live = new Set(tools.map((tool) => tool.name));
-    const named = result.instructions.match(/\b(?:asset|games|generate|playtest)_\w+/gu) ?? [];
+
+    const named =
+      result.instructions.match(/\b(?:asset|blender|games|generate|playtest)_\w+/gu) ?? [];
+
     assert.deepStrictEqual(
       named.filter((name) => !live.has(name)),
       [],
     );
   });
 
-  test("names each tool for its vg command, spaces as underscores", async () => {
+  test("lists one canonical name per tool, grouping Blender tools together", async () => {
     const tools = await listTools();
     const names = tools.map((tool) => tool.name).toSorted();
     assert.deepStrictEqual(
       names,
       [
-        "asset_add_animations",
+        ...blenderCommands.map((command) => `blender_${command.replaceAll("-", "_")}`),
         "asset_audio_master",
-        "asset_bake",
-        "asset_fbx_to_glb",
         "asset_frames_to_video",
         "asset_inspect",
         "asset_optimize",
-        "asset_render",
         "asset_render_model",
-        "asset_status",
         "asset_texture_compress",
         "asset_align_framing",
         "asset_aseprite_inspect",
@@ -241,7 +241,7 @@ describe("mcp endpoint", () => {
         "fork",
         "games_browse",
         "generate_pricing",
-        "generate_status",
+        "job_status",
         "generate_upload",
         "playtest_run",
         "skills",
@@ -291,11 +291,11 @@ describe("mcp endpoint", () => {
       "skills",
       "generate_pricing",
       "asset_inspect",
-      "asset_status",
     ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, true, name);
     }
 
+    assert.strictEqual(byName.get("job_status")?.annotations?.destructiveHint, true);
     assert.strictEqual(byName.get("games_delete")?.annotations?.destructiveHint, true);
     assert.strictEqual(byName.get("deploy")?.annotations?.destructiveHint, true);
 
@@ -304,7 +304,7 @@ describe("mcp endpoint", () => {
       "asset_pack_spritesheet",
       "deploy",
       "asset_optimize",
-      "asset_add_animations",
+      "blender_add_animations",
     ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, false, name);
     }
@@ -529,6 +529,43 @@ describe("mcp endpoint", () => {
     assert.deepStrictEqual(contents, [
       { mimeType: "text/markdown", text: "# Scenes", uri: "skill://phaser/references/scenes.md" },
     ]);
+  });
+
+  test("advertises the file and scene inputs and both job identifiers", async () => {
+    const tools = await listTools();
+
+    const fields = (name: string) =>
+      z
+        .object({ inputSchema: z.object({ properties: z.record(z.string(), z.unknown()) }) })
+        .parse(tools.find((t) => t.name === name)).inputSchema.properties;
+
+    for (const name of ["blender_render", "blender_export"]) {
+      const input = fields(name);
+      assert.ok("session_id" in input && "model_url" in input);
+    }
+
+    const status = fields("job_status");
+    assert.ok("job_id" in status && "endpoint_id" in status && "request_id" in status);
+  });
+
+  test("rejects mixed sources and conflicting job ids before submitting work", async () => {
+    const mixed = { session_id: crypto.randomUUID(), model_url: "https://example.com/mesh.glb" };
+
+    const cases = [
+      ["blender_render", mixed],
+      ["blender_export", mixed],
+      [
+        "job_status",
+        { job_id: "rcp_blender_12345678", request_id: "request", endpoint_id: "fal-ai/test" },
+      ],
+    ] as const;
+
+    await Promise.all(
+      cases.map(async ([name, args]) => {
+        const { body } = await rpc("tools/call", { name, arguments: args });
+        assert.equal(callResult.parse(body).result.isError, true);
+      }),
+    );
   });
 
   test("asks generate_3d for a prompt or an image", async () => {
