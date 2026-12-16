@@ -7,6 +7,7 @@ const MAX_BUFFER_STEPS = 6;
 const RESYNC_STEPS = 120;
 const SLACK_STEPS = 1;
 const LOWER_EVERY_STEPS = 60;
+const OUTAGE_STEPS = 60;
 
 /**
  * Host side, per remote human body: plays the guest's intents on the guest's
@@ -24,6 +25,10 @@ const LOWER_EVERY_STEPS = 60;
  * when arrivals get later. It sinks to a step above that at once while the
  * guest stands still, where playing its next intent sooner moves nothing, and
  * a step a second while it moves, each costing at most one step's slip.
+ * A burst over RESYNC_STEPS late (the guest's link came back after an
+ * outage) runs at once and leaves the offset alone; only lateness that stays
+ * that far off for a second, or intents from the future, mean the guest's
+ * clock restarted and resync it.
  */
 export class IntentAck {
   /** Newest intent applied. */
@@ -32,6 +37,8 @@ export class IntentAck {
   private offset: number | null = null;
   private standing = true;
   private loweredAt = 0;
+  private farLateSince: number | null = null;
+  private outageStep: number | null = null;
   private readonly lateness: number[] = [];
   private readonly queue: SequencedIntent[] = [];
 
@@ -43,18 +50,40 @@ export class IntentAck {
 
     const lateness = step - intent.tick;
 
-    if (this.offset === null || Math.abs(lateness - this.offset) > RESYNC_STEPS) {
+    if (this.offset !== null && lateness - this.offset > RESYNC_STEPS) {
+      this.farLateSince ??= step;
+    } else {
+      this.farLateSince = null;
+    }
+
+    const outage =
+      (this.farLateSince !== null && step - this.farLateSince <= OUTAGE_STEPS) ||
+      step === this.outageStep;
+
+    if (outage) {
+      this.outageStep = step;
+    }
+
+    if (
+      this.offset === null ||
+      lateness - this.offset < -RESYNC_STEPS ||
+      (this.farLateSince !== null && !outage)
+    ) {
       this.lateness.length = 0;
       this.offset = lateness + SLACK_STEPS;
+      this.farLateSince = null;
     }
 
-    this.lateness.push(lateness);
+    if (!outage) {
+      this.lateness.push(lateness);
 
-    if (this.lateness.length > LATENESS_SAMPLES) {
-      this.lateness.shift();
+      if (this.lateness.length > LATENESS_SAMPLES) {
+        this.lateness.shift();
+      }
+
+      this.offset = Math.max(this.offset, this.typicalLateness());
     }
 
-    this.offset = Math.max(this.offset, this.typicalLateness());
     const at = this.queue.findIndex((queued) => queued.seq > intent.seq);
     this.queue.splice(at === -1 ? this.queue.length : at, 0, intent);
 
