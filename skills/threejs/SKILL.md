@@ -319,6 +319,8 @@ renderer.setAnimationLoop((time) => {
 });
 ```
 
+For pickups and idle props. A hull on water rides the water's own waves instead: `references/graphics-recipes.md` → "Floating hulls".
+
 3. **Mouse interaction**:
 
 ```javascript

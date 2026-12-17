@@ -18,6 +18,7 @@ Instruction-based edits that preserve character / face / item identity.
 - `fal-ai/nano-banana-pro/edit`: Google · Nano Banana Pro Edit
 - `fal-ai/nano-banana-2/edit`: Google · Nano Banana 2 Edit
 - `openai/gpt-image-2/edit`: OpenAI · GPT Image 2 Edit
+- `bytedance/seedream/v5.5/edit`: ByteDance · Seedream 5.5 Edit (up to 10 references; `background: transparent` with `output_format: png`)
 - `fal-ai/bytedance/seedream/v5/lite/edit`: ByteDance · Seedream v5 lite Edit
 
 ## Editing: multi-image compositing
@@ -26,6 +27,7 @@ Combine multiple references, character + scene, character + costume piece.
 
 - `openai/gpt-image-2.5/flare/edit`: OpenAI (up to 16 input images)
 - `google/nano-banana-3/edit`: Google
+- `bytedance/seedream/v5.5/edit`: ByteDance (up to 10 input images)
 - `openai/gpt-image-2/edit`: OpenAI (up to 16 input images)
 - `fal-ai/nano-banana-pro/edit`: Google
 - `fal-ai/nano-banana-2/edit`: Google

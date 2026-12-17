@@ -101,6 +101,18 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
   tail) fire their cues from the effect's own clock, never `setTimeout`, and
   fire nothing on a pause, reset or scrub (`crossedCues` in
   `threejs/modules/vfx.md`; `vfx` → `references/threejs.md` §10).
+- **One state change, one event.** Fire a gameplay sound from the state
+  transition (closed → open, alive → dead), never from a condition checked
+  every frame (`isClosed`, `nearDoor`, key held). The same event drives the
+  sound and the visible change, so the moment still reads with sound off.
+  Holding a key, standing in a trigger zone, a blocked action and a silent
+  reset replay nothing. A blocked swing plays its own bump, never the
+  success click. Keep the transitions that have a cue in one data table
+  (`door.closed → latch`); a transition missing from it, like a silent
+  reset, plays nothing. Repeating sounds keep their own clock: a footstep
+  fires on each foot contact and a multi-beat effect on each of its cues,
+  so one held key or one press can rightly log several sounds. QA checks
+  the table, not raw counts (`references/qa-without-ears.md` § 4).
 
 ## Files
 

@@ -151,6 +151,8 @@ change. A starting point for an action game:
 | A quiet stretch, integrated                   | −26 LUFS ± 3 |
 | Output true peak                              | ≤ −1 dBTP    |
 | Gaps in a rapid-fire burst (dropped triggers) | 0            |
+| Replays of one transition's cue               | 0            |
+| Mapped transitions that played no cue         | 0            |
 | Non-finite samples                            | 0            |
 
 Prove each check fails on a planted fault (bypass the limiter, mute a bus)

@@ -100,6 +100,16 @@ Log the answers, and any defaults you took, in `trailer/DECISIONS.md`.
   text, frame counters, white-out effects, or HUD the plan didn't ask for.
 - **Keep the person's words.** A paraphrase that strengthens a note ("sick
   depth of field" → "shallow DOF everywhere") produces the wrong fix.
+- **Label every shot by where it came from**, in the `source` field of
+  `shots.json`: `gameplay` (a person playing the build), `scripted` (the build
+  driven by recorded inputs or a director camera), `offline` (a scene
+  rendered outside the game) or `generated` (an image or video model). A
+  `generated` or `offline` shot is never cut, captioned or described as
+  play, and a click never starts a film presented as an interactive moment.
+  Store rules follow from it: an App Store preview uses only
+  footage captured from the app; Steam's first trailer is mostly gameplay
+  and at least one trailer is marked as gameplay. So an App Store preview
+  and Steam's first trailer carry only `gameplay` and `scripted` shots.
 
 ## Deliverables
 

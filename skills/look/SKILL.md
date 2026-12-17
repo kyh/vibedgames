@@ -33,6 +33,10 @@ on one small test scene against the references before building content.
   crushed blacks and blown whites, dominant hues, saturation, FOV estimate.
   Write those numbers beside each statement. An adjective in a note ("a bit
   warmer") is a direction, never a slider to turn up three times.
+- **No shot of the game's own world to match?** Render a gray-box capture
+  of the test scene in the intended look (`model-catalog` →
+  `references/video-to-video.md`, "Blockout to look target") and measure
+  that. Keep it labelled as generated: it shows a target, never the game.
 - **One look page per game, `.vgfactory/visual.md` in factory runs or `art/LOOK.md` by default, with one table of values per
   level** (exposure, fog colour and density, grade, key light). The bar that
   judges it lives in the brief or `art/BAR.md` (`game-review` → `references/visual-bar.md`).
@@ -52,6 +56,16 @@ Run these over the whole game before touching a single level's grade:
   grade or lights (menus included).
 - Every LOD uses the same material as its base mesh; no opaque material marked
   alpha-test.
+- **No accidental miniature.** A full-size world that reads as a model
+  village has a scale cue wrong, not a texture. Check, in this order, the
+  camera's eye height against a person in the shot, a door or character of
+  known size near the subject, the horizon against the reference, depth of
+  field (a shallow blur on distant buildings is the tilt-shift toy look:
+  turn it off), and how fast the ground passes at walking speed.
+- **No copied street.** Repeated rooflines, equal roof heights and the same
+  damage or sign on every block give a kit away. Vary a few facades,
+  heights and rooflines per address from a fixed seed, so the route still
+  looks the same on the way back.
 
 ## 3. The image pipeline
 

@@ -91,6 +91,19 @@ get (the deployed or preview URL, not a dev server):
   properly" as the goal.
 - Reload mid-run, open it twice, go offline, return on a second visit with
   saved settings.
+- **Two takes from one start.** Open the same seed (`?test=1&seed=<n>`) at
+  the same spot. Take A does what the designer intended (open the door,
+  take the jump). Take B deliberately does something else (walk past, stand
+  still, go the wrong way). Both stay under the player's controls the whole
+  time. A prompt, trigger zone or cutscene that takes over the camera or
+  body when B only passes by is a blocker. Report the first frame where the
+  two takes differ and what input caused it. Then recover: fail once, retry,
+  reach the goal twice without a reload. One action must give one reward,
+  one sound and no stale prompt.
+- **Art off, same outcome.** Where the game can swap final art for its
+  stand-ins (a debug flag, the gray-box build), replay take A both ways.
+  If the result changes, the art is driving gameplay: collision, pivot or
+  timing came from the mesh or sprite instead of the code.
 - On an emulated phone (`vg playtest set device`, then re-open and confirm
   `coarse: true`; `playtest`'s cheatsheet, § Environment and Emulation):
   every control reachable. Safe-area insets read 0 in emulation, so a notch

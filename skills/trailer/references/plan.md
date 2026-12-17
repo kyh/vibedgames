@@ -67,6 +67,7 @@ samples.
   "frames": [1440, 1560],
   "bars": "9.1–10.1",
   "view": "third",
+  "source": "scripted",
   "action": "hero dashes through the gate as it slams",
   "payoff": [1548],
   "beat": "10.1",
