@@ -2,6 +2,7 @@ import { choosePlayerSpawn, isPlayerSpawnSafe } from "../world/player-spawn.ts";
 import * as THREE from "three";
 import { notifyGameStarted, watchControlContext } from "@repo/embed";
 import { isPlaytestRequested } from "@vibedgames/playtest";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import { FixedRate } from "@vibedgames/multiplayer";
 import type { MultiplayerClient, PlayerMap } from "@vibedgames/multiplayer";
 
@@ -40,7 +41,7 @@ import type { ParkedCars } from "../game/parked-cars.ts";
 import { Traffic } from "../game/traffic.ts";
 import type { TrafficCar } from "../game/traffic-car.ts";
 import { InputState } from "../input/keyboard.ts";
-import { connectRoom, showRoomStatus, watchReadmission } from "../net/session.ts";
+import { connectRoom, showRoomStatus } from "../net/session.ts";
 import { RemoteCars } from "../net/remote-cars.ts";
 import type { PhysicsWorld } from "../physics/physics-world.ts";
 import { Autopilot } from "../playtest/autopilot.ts";
@@ -259,6 +260,7 @@ const devParams = import.meta.env.DEV ? new URLSearchParams(window.location.sear
 const DEV_ROOM = devParams?.get("room") ?? "";
 const DEV_ONLINE = devParams?.has("online") === true;
 const DEV_ONLINE_START_SEED = 1;
+const SIM_GAP_MS = 250;
 
 const parseSpawn = (raw: string | null) => {
   if (raw === null || raw === "") {
@@ -386,6 +388,7 @@ export class GameScene {
 
   private readonly ownedSkins = new Set<string>(["waymo"]);
   private readonly netRate = new FixedRate(NET_TICK_HZ);
+  private simWallAt = 0;
   private netAt = 0;
   private readonly netInfoEl = document.querySelector("#netinfo");
 
@@ -1370,9 +1373,6 @@ vec3 ocGerstner(vec2 p, float t) {
       this.bubbles.say(anchor, text, { lift: 3 });
     });
 
-    watchReadmission(net, () => {
-      remoteCars.relearn();
-    });
     this.scene.add(remoteCars.group);
     this.net = net;
     this.remoteCars = remoteCars;
@@ -1892,6 +1892,29 @@ vec3 ocGerstner(vec2 p, float t) {
     return spawn;
   }
 
+  /** The `vg check net` view: this taxi as drawn and every other player's as placed this frame. */
+  netDiagnostics() {
+    const { car, net } = this;
+    const id = net?.playerId ?? null;
+
+    if (id === null) {
+      return null;
+    }
+
+    const driving = this.mode.kind === "countdown" || this.mode.kind === "playing";
+
+    const self =
+      car && driving ? { x: car.position.x, y: car.position.y, z: car.position.z } : null;
+
+    const diagnostics: NetDiagnostics = {
+      drawn: Object.fromEntries(this.remoteCars?.drawn ?? []),
+      id,
+      self,
+    };
+
+    return diagnostics;
+  }
+
   /** What src/playtest reads; null until the world is in. */
   playtestView() {
     const { car, city, fares } = this;
@@ -2386,8 +2409,11 @@ vec3 ocGerstner(vec2 p, float t) {
     traffic.update(dt, city, car.position.x, car.position.z, car.heading);
     this.signalLights?.update(traffic.time);
     this.physics?.streamSolids(car.position.x, car.position.z);
+    const wall = performance.now();
+    const gap = wall - this.simWallAt;
+    this.simWallAt = wall;
     this.physics?.step(
-      dt,
+      gap > 0 && gap < SIM_GAP_MS ? gap / 1000 : dt,
       (fdt) => {
         car.physicsFixedStep(fdt);
       },

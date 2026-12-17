@@ -126,6 +126,8 @@ export type Unit = {
   facing: 1 | -1;
   radius: number;
   alive: boolean;
+  /** Bumps on every jump that is not motion (a blink, a leap, a respawn): a viewer starts its trail afresh. */
+  warps?: number;
   neutral?: boolean;
   homeX?: number;
   homeY?: number;
@@ -353,6 +355,11 @@ export type GroundEffect = {
   followOwner?: boolean;
   channel?: boolean;
   detonate?: { dmg: number; amp: number; burnDps: number; burnDur: number };
+};
+
+/** The unit jumped rather than moved: viewers clear its trail instead of gliding across. */
+export const warp = (u: Unit) => {
+  u.warps = (u.warps ?? 0) + 1;
 };
 
 export const nextId = (w: World, prefix: string) => {

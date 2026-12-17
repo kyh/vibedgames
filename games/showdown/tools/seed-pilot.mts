@@ -123,7 +123,7 @@ const playMatch = ({ hz, moveName, sampleEvery, seed, ticks, tune, untilEnded }:
     }
 
     applyInputs(input, moves[current]?.reflex?.(null) ?? {});
-    game.update(1 / hz);
+    game.advance(1 / hz);
     game.camera.updateMatrixWorld();
 
     if (game.player?.alive === true) {

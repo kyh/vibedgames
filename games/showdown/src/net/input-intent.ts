@@ -61,8 +61,10 @@ export const parseInputState = (payload: JsonObject) => {
 /**
  * Decides when a guest's input goes out: at most INPUT_HZ messages a second,
  * immediately on a change once that gap has passed, and refreshed every half
- * second while held. `applied` is what the host has been sent — the guest
- * moves by it, so a change held back by the rate cap moves neither copy.
+ * second, standing still included: a lost message heals, and the host keeps
+ * measuring how late this guest's intents arrive before it next moves.
+ * `applied` is what the host has been sent — the guest moves by it, so a
+ * change held back by the rate cap moves neither copy.
  */
 export class InputGate {
   applied: InputState = { dir: STILL, look: null };
@@ -80,13 +82,19 @@ export class InputGate {
       return true;
     }
 
-    return (next.dir !== STILL || next.look !== null) && elapsed >= REFRESH_MS;
+    return elapsed >= REFRESH_MS;
   }
 
   mark(next: InputState, now: number) {
     this.applied = next;
     this.sentAt = now;
     this.forced = false;
+  }
+
+  /** The body moves by `next`, but it could not be sent (no live host): send it as soon as one is. */
+  hold(next: InputState) {
+    this.applied = next;
+    this.forced = true;
   }
 
   /** Send the current input at the next chance whether or not it changed (a new body, a new host). */

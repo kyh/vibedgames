@@ -4,7 +4,7 @@ import {
   publishPlaytest,
   publishTestHooks,
 } from "@vibedgames/playtest";
-import type { Diagnostics } from "@vibedgames/playtest";
+import type { Diagnostics, NetDiagnostics } from "@vibedgames/playtest";
 
 import type { GameScene } from "../scenes/game-scene.ts";
 import type { CarInput } from "../vehicle/car.ts";
@@ -29,6 +29,7 @@ interface WaymoDiagnostics extends Diagnostics {
   stuck: boolean;
   stuckSeconds: number;
   nav: NavReadout | null;
+  net: NetDiagnostics | null;
   pickups: { nearest: FareSummary; richest: FareSummary; sameFare: boolean } | null;
 }
 
@@ -90,6 +91,7 @@ export const installPlaytest = (game: GameScene) => {
         frame: 0,
         hasPassenger: false,
         nav: null,
+        net: game.netDiagnostics(),
         passengerPatience: 1,
         phase: "loading",
         pickups: null,
@@ -115,6 +117,7 @@ export const installPlaytest = (game: GameScene) => {
       frame: view.frame,
       hasPassenger,
       nav: navigator.read(),
+      net: game.netDiagnostics(),
       passengerPatience: Math.round(fares.patienceFrac() * 100) / 100,
       phase: view.phase,
       pickups: options

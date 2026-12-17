@@ -86,6 +86,8 @@ renderer.domElement.addEventListener("webglcontextlost", () => {
 await document.fonts.load("400 16px 'Silkscreen'").catch(() => null);
 
 const playtest = isPlaytestRequested();
+const params = new URLSearchParams(window.location.search);
+const roomParam = import.meta.env.DEV ? params.get("room") : null;
 
 const client = joinRoom({
   fallbackMs: FALLBACK_MS,
@@ -94,7 +96,7 @@ const client = joinRoom({
   onEvent: (event, payload, from) => {
     game.onRoomEvent(event, payload, from);
   },
-  room: ROOM_ID,
+  room: roomParam ?? ROOM_ID,
 });
 
 const input = new Input();
@@ -113,7 +115,7 @@ const hud = new Hud({
   },
 });
 
-const sunParam = new URLSearchParams(window.location.search).get("sun");
+const sunParam = params.get("sun");
 const sunSize = sunParam === null ? 1024 : Number(sunParam) || 0;
 
 const game = new GameScene(
@@ -212,6 +214,7 @@ const diag: Diagnostics = {
   frame: 0,
   home: { ahead: 0, side: 0 },
   knockOffs: 0,
+  net: null,
   paused: false,
   phase: "title",
   place: 1,
@@ -337,4 +340,8 @@ if (import.meta.env.DEV || playtest) {
 
 if (import.meta.env.DEV) {
   Object.assign(window, { __bonkDerby: { client, game } });
+
+  if (params.has("play")) {
+    game.start();
+  }
 }

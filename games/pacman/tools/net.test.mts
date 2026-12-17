@@ -4,7 +4,6 @@ import { test } from "node:test";
 import type { ClaimMap } from "@vibedgames/multiplayer";
 
 import { PacTrack, lerpPose, readPacSample } from "../src/net/pac-track.ts";
-import type { PacSample } from "../src/net/pac-track.ts";
 import {
   PELLET_CELLS,
   PELLET_CLAIM_PREFIX,
@@ -315,59 +314,6 @@ test("a calm route draws a rival RIVAL_DELAY_MS behind; a jittery one only as fa
   }
 });
 
-interface Delivery {
-  at: number;
-  report: PacSample;
-}
-
-const acrossDrop = () => {
-  const deliveries: Delivery[] = [];
-  let last = Number.NEGATIVE_INFINITY;
-
-  for (const [i, report] of walk(200, { t: T0, x: 1, z: 1 }).entries()) {
-    if (i < 60 || i >= 80) {
-      last = Math.max(last, local(report.t) + (i < 60 ? 50 : 450) + noise(i) * 20);
-      deliveries.push({ at: last, report });
-    }
-  }
-
-  return deliveries;
-};
-
-test("back from our own drop onto a much slower route, a rival plays on at once", () => {
-  const deliveries = acrossDrop();
-  const back = deliveries[60]?.at ?? Number.NaN;
-  const end = (deliveries.at(-1)?.at ?? 0) - 300;
-  const track = new PacTrack();
-  const steps: number[] = [];
-  let relearned = false;
-  let prev = Number.NaN;
-
-  for (let at = deliveries[0]?.at ?? 0; at < end; at += FRAME_MS) {
-    if (!relearned && at >= back) {
-      relearned = true;
-      track.relearn();
-    }
-
-    const newest = deliveries.findLast((delivery) => delivery.at <= at)?.report;
-    assert.ok(newest);
-    track.push(newest, at);
-    const x = track.sample(at)?.x ?? Number.NaN;
-
-    if (at >= back) {
-      assert.ok(x <= newest.x + 1e-9, `${(at - back).toFixed(0)} ms back: ${x}`);
-    }
-
-    if (at >= back + 200) {
-      steps.push(x - prev);
-    }
-
-    prev = x;
-  }
-
-  assertSteady(steps);
-});
-
 test("a respawn snaps the pac home instead of gliding it back through the walls", () => {
   const track = new PacTrack();
   const reports = walk(3, { t: T0, x: 1.5, z: 1 });
@@ -385,28 +331,21 @@ test("a respawn snaps the pac home instead of gliding it back through the walls"
   assert.ok(pose && pose.x >= 1 && pose.x <= 1.25 && pose.z === 1, JSON.stringify(pose));
 });
 
-test("a jump past the neighbouring cell snaps; a step into it blends", () => {
-  const jumped = new PacTrack();
+test("a report after a sender hitch blends across the gap; only a new spawn snaps", () => {
+  const track = new PacTrack();
 
-  for (const report of walk(6, { t: T0, x: 7, z: 1 })) {
-    jumped.push(report, arrival(report.t));
+  for (const report of walk(6, { t: T0, x: 3, z: 1 })) {
+    track.push(report, arrival(report.t));
   }
 
-  const far = { spawn: 1, t: T0 + 300, x: 3, z: 5 };
-  jumped.push(far, arrival(far.t));
-  assert.deepEqual(jumped.sample(arrival(far.t)), { x: 3, z: 5 });
+  const hitched = { spawn: 1, t: T0 + 550, x: 4.5, z: 1 };
+  track.push(hitched, arrival(hitched.t));
+  const mid = track.sample(arrival(T0 + 400) + RIVAL_DELAY_MS)?.x ?? Number.NaN;
+  assert.ok(mid > 4.25 && mid < 4.5, `blends across the hitch (${mid})`);
 
-  const stepped = new PacTrack();
-
-  for (let i = 0; i < 5; i += 1) {
-    const still = { spawn: 1, t: T0 + i * 50, x: 3, z: 1 };
-    stepped.push(still, arrival(still.t));
-  }
-
-  const late = { spawn: 1, t: T0 + 300, x: 3.75, z: 1 };
-  stepped.push(late, arrival(late.t));
-  const mid = stepped.sample(arrival(T0 + 250) + RIVAL_DELAY_MS)?.x ?? Number.NaN;
-  assert.ok(mid > 3 && mid < 3.75, `blends across the step (${mid})`);
+  const teleported = { spawn: 2, t: T0 + 600, x: 4.5, z: 6 };
+  track.push(teleported, arrival(teleported.t));
+  assert.deepEqual(track.sample(arrival(teleported.t)), { x: 4.5, z: 6 });
 });
 
 test("a late report carries the pac on to the next cell centre and no further", () => {

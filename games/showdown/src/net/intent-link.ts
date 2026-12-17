@@ -50,10 +50,12 @@ export class IntentLink {
 
       if (port?.reachable === true) {
         const seq = this.prediction.stamp("input");
-        port.sendIntent({ dir: next.dir, kind: "input", look: next.look, seq });
+        const { tick } = this.prediction;
+        port.sendIntent({ dir: next.dir, kind: "input", look: next.look, seq, tick });
+        this.gate.mark(next, now);
+      } else {
+        this.gate.hold(next);
       }
-
-      this.gate.mark(next, now);
     }
 
     if (body) {
@@ -72,7 +74,8 @@ export class IntentLink {
     }
 
     const seq = this.prediction.stamp(kind);
-    port.sendIntent({ dx: aim.dx, dz: aim.dz, kind, seq, x: aim.x, z: aim.z });
+    const { tick } = this.prediction;
+    port.sendIntent({ dx: aim.dx, dz: aim.dz, kind, seq, tick, x: aim.x, z: aim.z });
 
     if (kind === "super" && body.leap) {
       this.prediction.leapSent(seq, leapFlight(body.def));
@@ -88,7 +91,8 @@ export class IntentLink {
     }
 
     const seq = this.prediction.stamp("evade");
-    port.sendIntent({ dx, dz, kind: "evade", seq });
+    const { tick } = this.prediction;
+    port.sendIntent({ dx, dz, kind: "evade", seq, tick });
     this.prediction.evadeSent(body, seq);
   }
 

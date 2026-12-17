@@ -229,3 +229,15 @@ test("malformed farmer state degrades to a plain walk/stand, never to a bad fram
     "an update without a server-time stamp is no farmer",
   );
 });
+
+test("a warp rides the wire as a count, so peers place the farmer at once instead of gliding", () => {
+  const sender = new FarmerSender();
+  sender.tick(body(100, "idle"), false, 1, 1000);
+  const first = sender.tick(body(100, "idle"), false, 1, 1060);
+  sender.warp();
+  const later = sender.tick(body(400, "idle"), false, 1, 1120);
+
+  assert.ok(first && later);
+  assert.equal(readFarmer(first)?.sample.warp, 0);
+  assert.equal(readFarmer(later)?.sample.warp, 1);
+});

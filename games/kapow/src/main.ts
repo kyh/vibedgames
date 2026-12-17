@@ -95,6 +95,7 @@ await document.fonts.load("400 40px 'Bangers'").catch(() => null);
 const playtest = isPlaytestRequested();
 const params = new URLSearchParams(window.location.search);
 const autoStart = playtest || params.has("play");
+const roomParam = params.get("room");
 
 let game: Game | null = null;
 
@@ -105,7 +106,7 @@ const client = joinRoom({
   onEvent: (event, payload, from) => {
     game?.onRoomEvent(event, payload, from);
   },
-  room: ROOM_ID,
+  room: roomParam === null || roomParam === "" ? ROOM_ID : roomParam,
 });
 
 const input = new Input();

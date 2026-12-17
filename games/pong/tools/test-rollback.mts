@@ -7,7 +7,7 @@ import type { MatchRecord } from "../src/net/match-record.ts";
 import { TickDriver } from "../src/net/tick-driver.ts";
 import type { TickRoom } from "../src/net/tick-driver.ts";
 import { TICK_MS } from "../src/shared/constants.ts";
-import { bump, paddleStep, readInput } from "../src/shared/input.ts";
+import { PADDLE_STEPS, bump, paddleStep, readInput, readStamp } from "../src/shared/input.ts";
 import type { SlotInput } from "../src/shared/input.ts";
 import { newMatch, paddleOf, simChecksum, stepSim } from "../src/shared/sim.ts";
 import type { SimEvent, SimState, Slot } from "../src/shared/sim.ts";
@@ -178,6 +178,11 @@ const createServer = (clock: Clock) => {
     },
     drop: (id: string) => {
       downlinks.delete(id);
+
+      for (const changes of pending.values()) {
+        changes.delete(id);
+      }
+
       schedule(id, null);
     },
     receive: (message: InputWire) => {
@@ -214,6 +219,7 @@ const createClient = (clock: Clock, server: Server, roll: () => number, opts: Cl
   let driver: TickDriver | null = null;
   const confirmed = new Map<number, number>();
   const rivalDrawn: { at: number; newest: number; x: number }[] = [];
+  const steered = new Map<number, number>();
   let connected = true;
 
   const record = () => {
@@ -274,8 +280,6 @@ const createClient = (clock: Clock, server: Server, roll: () => number, opts: Cl
         for (let tick = n + 1; tick <= message.n; tick += 1) {
           applyTick(tick, missed.get(tick) ?? {});
         }
-
-        driver?.relearn();
       }
 
       if (heldInput !== null) {
@@ -291,6 +295,13 @@ const createClient = (clock: Clock, server: Server, roll: () => number, opts: Cl
     rtt: 110,
     sendInput: (input, at) => {
       heldInput = input;
+      const stamp = readStamp(input);
+      const sent = readInput(input);
+
+      if (stamp !== null && sent !== null) {
+        steered.set(stamp.at, sent.x / PADDLE_STEPS);
+      }
+
       const message: InputWire = { from: opts.id, input, kind: "input", n: at };
 
       if (connected) {
@@ -334,6 +345,7 @@ const createClient = (clock: Clock, server: Server, roll: () => number, opts: Cl
     drop: () => {
       connected = false;
       downlink.cut();
+      uplink.cut();
       server.drop(opts.id);
     },
     play: (pilot: (view: SimState, now: number) => SlotInput) => {
@@ -370,6 +382,7 @@ const createClient = (clock: Clock, server: Server, roll: () => number, opts: Cl
       });
     },
     rivalDrawn,
+    steered,
     seat: (match: MatchRecord, slot: Slot) => {
       driver = new TickDriver(room, match, slot);
       record();
@@ -536,27 +549,46 @@ test("the rival's paddle was mispredicted throughout, and rollback repaired ever
   }
 });
 
-test("the rival's paddle is drawn from confirmed ticks, where the lockstep result has it", (t) => {
-  const { paddles } = reference(run.server, run.last);
+const steeringOf = (client: Client) => {
+  const ticks = [...client.steered.keys()].toSorted((p, q) => p - q);
+  const track = new Map<number, number>();
+  let x = 0;
+  let i = 0;
+
+  for (let tick = MATCH.start; tick <= (ticks.at(-1) ?? 0); tick += 1) {
+    while ((ticks[i] ?? Number.POSITIVE_INFINITY) <= tick) {
+      x = client.steered.get(ticks[i] ?? tick) ?? x;
+      i += 1;
+    }
+
+    track.set(tick, x);
+  }
+
+  return track;
+};
+
+test("the rival's paddle is drawn where its owner steered it, a little behind the newest tick", (t) => {
+  const absent = new Set(reference(run.server, run.last).absentB);
 
   for (const [client, rival] of [
-    [run.a, 1],
-    [run.b, 0],
+    [run.a, run.b],
+    [run.b, run.a],
   ] as const) {
-    let exact = 0;
+    const steering = steeringOf(rival);
+    let close = 0;
     const behind: number[] = [];
 
     for (const { at, newest, x } of client.rivalDrawn) {
       const tick = Math.floor(at);
-      const now = paddles.get(tick)?.[rival];
-      const before = paddles.get(tick - 1)?.[rival];
+      const now = steering.get(tick);
+      const before = steering.get(tick - 1);
 
-      if (now === undefined || before === undefined) {
+      if (now === undefined || before === undefined || absent.has(tick) || absent.has(tick - 1)) {
         continue;
       }
 
-      if (Math.abs(x - (before + (now - before) * (at - tick))) < 1e-9) {
-        exact += 1;
+      if (Math.abs(x - (before + (now - before) * (at - tick))) < 0.05) {
+        close += 1;
       }
 
       behind.push(newest + 1 - at);
@@ -565,10 +597,10 @@ test("the rival's paddle is drawn from confirmed ticks, where the lockstep resul
     behind.sort((p, q) => p - q);
     const medianMs = (behind[Math.floor(behind.length / 2)] ?? 0) * TICK_MS;
     t.diagnostic(
-      `${exact} of ${behind.length} frames exact, drawn ${Math.round(medianMs)} ms behind the newest tick (median)`,
+      `${close} of ${behind.length} frames on the steered path, drawn ${Math.round(medianMs)} ms behind the newest tick (median)`,
     );
-    assert.ok(exact > behind.length * 0.9, `${exact} of ${behind.length} exact`);
-    assert.ok(medianMs > 0 && medianMs < 100, `median ${medianMs} ms behind`);
+    assert.ok(close > behind.length * 0.9, `${close} of ${behind.length} on the path`);
+    assert.ok(medianMs > 0 && medianMs < 150, `median ${medianMs} ms behind`);
   }
 });
 

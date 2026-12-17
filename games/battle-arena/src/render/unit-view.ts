@@ -315,13 +315,7 @@ export class UnitView {
     );
   }
 
-  update(
-    u: Unit,
-    now: number,
-    dt: number,
-    fx: Fx | null,
-    opts: { spinning: boolean; smooth: boolean },
-  ) {
+  update(u: Unit, now: number, dt: number, fx: Fx | null, opts: { spinning: boolean }) {
     const { spinning } = opts;
     const respawned = u.alive && !this.wasAlive;
     const jumped = (u.x - this.group.position.x) ** 2 + (u.y - this.group.position.z) ** 2 > 36;
@@ -332,7 +326,7 @@ export class UnitView {
         : 0;
 
     const groundY = terrainHeight(u.x, u.y);
-    this.place(u, dt, respawned || jumped, !opts.smooth, hopY, groundY);
+    this.place(u, dt, respawned || jumped, hopY, groundY);
     this.wasAlive = u.alive;
 
     if (!u.alive) {
@@ -406,7 +400,7 @@ export class UnitView {
     this.statusFx?.update(u, dt, now);
   }
 
-  private place(u: Unit, dt: number, snap: boolean, exact: boolean, hopY: number, groundY: number) {
+  private place(u: Unit, dt: number, snap: boolean, hopY: number, groundY: number) {
     if (!this.placed || snap) {
       this.recoilZ = 0;
       this.recoilX = 0;
@@ -416,9 +410,8 @@ export class UnitView {
       this.yaw = Math.atan2(u.aimX, u.aimY) + MODEL_YAW;
       this.placed = true;
     } else {
-      const a = exact ? 1 : Math.min(1, 26 * dt);
-      this.group.position.x += (u.x - this.group.position.x) * a;
-      this.group.position.z += (u.y - this.group.position.z) * a;
+      this.group.position.x = u.x;
+      this.group.position.z = u.y;
       this.groundY += (groundY - this.groundY) * Math.min(1, 18 * dt);
       this.group.position.y = this.groundY + hopY;
     }
@@ -742,6 +735,10 @@ export class UnitView {
         0.2,
       );
     }
+  }
+
+  drawnAt() {
+    return this.placed ? { x: this.group.position.x, z: this.group.position.z } : null;
   }
 
   plateAnchor() {

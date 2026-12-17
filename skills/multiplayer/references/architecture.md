@@ -264,9 +264,19 @@ remotes, predict yourself**. Make the driver explicit per body, so exactly one
 thing advances each body per frame:
 `bodyDrive = "sim" | "predict" | "puppet"`.
 
-- `sim` is the host's or solo player's body.
+- `sim` is a body this page simulates: the host's or solo player's own, and on
+  the host the units its sim moves. Drawn between its last two fixed steps by
+  the accumulator's alpha.
 - `predict` is a guest's own body.
-- `puppet` is everyone else the guest sees.
+- `puppet` is every body this page does not simulate, **on the host too**: a
+  client-authoritative game's other players, and every host-simulated unit on
+  a guest.
+
+A host that runs every guest's body from its packets still has puppets: it
+holds each guest at its newest packet, so drawing that body steps it at the
+send rate and freezes it between packets. Kapow!'s host drew guests that way
+and froze them in 73% of their moving frames; interpolating them brought that
+to 0.1%. Simulate and judge on the newest values; draw through `Interpolator`.
 
 **Remotes (puppets): `Interpolator`.** Never chase the newest value. An
 exponential lerp toward it surges on every packet and stalls on every gap, and
@@ -299,8 +309,11 @@ const pose = interp.sample(); // undefined until the first update
   interval plus how late the next update lands) and the buffer grows past
   `delayMs` when that is more: a jittery route, or a device too busy to read its
   messages on time. Never hand-tune the delay up for one bad network.
-- **One timeline per sender.** Anything else you draw from a sender — its
-  shots, its effects, a hit flash — goes at `interp.renderTime()`, never at
+- **One timeline per sender.** Anything else you draw or apply from a sender —
+  its shots, its effects, a hit flash, an hp bar, a death, a status — goes at
+  `interp.renderTime()`: queue it by stamp and apply it once render time
+  reaches the stamp, never on arrival (battle-arena's guests saw shots spawn
+  metres ahead of their casters and hits land before contact). Never at
   `clock.now() - DELAY`: the delay grows with the stream, and a hand-computed
   one drifts off the bodies it belongs to. With no Interpolator to ask, use
   `clock.now(t) - Math.max(DELAY, clock.hold(t, DELAY))`: passing your floor
@@ -309,27 +322,38 @@ const pose = interp.sample(); // undefined until the first update
   it sees, and a shot stamped between two poses reads as one more pose, so the
   buffer comes out too small.
 - **Discontinuities.** Call `clear()` on a respawn or teleport, so the entity
-  snaps instead of gliding through walls.
+  snaps instead of gliding through walls. Name them in the wire: a life or
+  warp counter the sender bumps, which the receiver clears on. A distance
+  threshold alone also fires on a sender's hitch (300 ms of running is several
+  tiles) and pops a body that should glide; if you keep one, set it past what
+  a hitch covers. To snap at the right moment rather than early, start a fresh
+  `Interpolator` and swap it in when render time reaches the warp's stamp.
 - **Which clock.** Each `Interpolator` reads stamps through a `RemoteClock`
   (a private one by default), which learns from arrivals how long a sender's
   updates take to reach you, so the delay only covers jitter. Never render on
   `client.serverClock` with a fixed delay: a server-time stamp arrives a whole
   relay (sender → server → you, often 100–200 ms) after it was taken.
 - **Host snapshots.** The host stamps each snapshot with `client.serverNow()`
-  too; the units in it share one `RemoteClock`
-  (`new Interpolator({ clock: hostClock, lerp })`). `relearn()` it when `hostId`
-  changes: the new host's route differs, while its stamps carry straight on, so
-  the clock eases onto the new route instead of jumping.
-- **Your own reconnect.** When `connectionStatus` goes from `reconnecting` back
-  to `connected`, `relearn()` every clock you keep, per sender or per host:
-  every route to you is new. A clock timed by the old, quicker route runs
-  remotes past their newest update until its window forgets it (pacman froze
-  rivals about 2 s on a route 400 ms slower). Give each `Interpolator` an
-  explicit `RemoteClock` so you hold a reference to relearn (the
-  `Interpolator` never resets a clock it was handed: stamp with
-  `serverNow()`, which never jumps back). Watch the status in
-  a `subscribe` listener rather than the frame loop: a drop and its reconnect
-  can both land while the tab is hidden.
+  too; the units in it share `client.hostClock`
+  (`new Interpolator({ clock: client.hostClock, lerp })`), which relearns
+  itself when `hostId` changes: the new host's route differs, while its stamps
+  carry straight on, so the clock eases onto the new route instead of jumping.
+  Don't dead-reckon host units and bleed each snapshot's error in: a steering
+  unit rubber-bands on every packet. Only an exact straight-line mover (a
+  bullet) may be drawn from its stamp along its line, at render time, and it
+  stops once the stream has been quiet ~250 ms.
+- **Reconnects relearn themselves.** When this page's connection comes back
+  (`reconnecting` → `connected`), the client relearns every live
+  `RemoteClock`, since every route to you is new; a clock timed by the old,
+  quicker route would run remotes past their newest update until its window
+  forgot it (pacman froze rivals about 2 s on a route 400 ms slower). A peer
+  coming back from its own drop is a new route only from that peer: relearn its
+  clock when its `connected` goes false → true.
+- **Stamps before sync.** `serverNow()` reads the local clock until the first
+  probe returns. A clock that sees a stamp jump more than an hour ahead takes it
+  as a new timebase and restarts, so a sender's early stamps cost only a
+  restart; gate sends, deadlines and host timers on `client.serverClock.synced`
+  anyway.
 - **Grid or step movers.** Stamp each step when it starts, like any other
   update. Never stamp a future arrival time: the clock reads every stamp as send
   time, so a shifted stamp skews every entity from that sender. Set `delayMs` to
@@ -361,6 +385,17 @@ What happens to the remaining error depends on its size:
   _is_ the feedback.
 
 Respawns and teleports are not errors: place the body and call `clear()`.
+
+**The host steps on a fixed tick, and applies inputs at the tick they were
+predicted for.** Step the host sim from an accumulator over wall-clock time
+(1/60 or 1/30 s, catch-up capped at ~0.25 s) and the guest's prediction on the
+same step with the same code. Tag each intent with the guest's prediction tick
+and apply it on the host at `tick + offset`, where the offset is a small
+measured input buffer (a high percentile of lateness, a step of slack),
+rather than on arrival: arrival jitter otherwise starts and stops the guest's
+copy at different steps from its prediction. Showdown's guests corrected 15%
+of snapshot rows with a variable host step and inputs on arrival, and 0.8%
+with both fixed.
 
 **The two sims must agree.** Anything the host does to the guest's copy that
 the guest doesn't predict becomes a correction the player feels as
@@ -411,6 +446,14 @@ Floating-point results can differ across browsers and CPUs (`Math.sin`,
 `Math.pow`), so a lockstep sim keeps its state in integers or fixed-point,
 or uses its own trig tables; test it by running two copies on the same input
 log and diffing every tick.
+
+An input that reaches the server after its tick is moved to the next one, and
+a later input from the same player for that tick replaces it: after a stall a
+burst of late inputs collapses onto one tick, so a remote body whose input is
+its position holds, then jumps. When the path matters, put the tick the input
+was meant for (and the gap since the sender's last one) inside the input, and
+draw the remote from that rebuilt timeline through an `Interpolator`, as pong
+does in `src/net/rival-track.ts`.
 
 ## Big worlds: interest
 
@@ -476,12 +519,19 @@ under reconnects, migrations and lag:
 ## Automated two-client check
 
 For lag, start with `vg check net` (SKILL.md → Local dev loop): it
-already runs two clients in a fresh room with lag on the party socket
-(Playwright WebSocket routing, frames delayed but never reordered), drives both
-from your playtest moves, and judges each by `window.__VG_NET__` — the SDK's
-count of `Interpolator` frames drawn past the newest update (starved) or frozen
-(stalled). It reports each page's frame rate and calls a page under 20 fps "too
-slow" rather than blaming the netcode; run it with a real GPU when you can.
+already runs two clients in a fresh room with lag and resend stalls on the
+party socket (Playwright WebSocket routing, frames delayed but never
+reordered), drives both from your playtest moves, and judges each two ways:
+what the page drew for the other player (from `__GAME_DIAGNOSTICS__.net`,
+lined up against the other page's own position frame by frame: latency, path
+error, uneven and frozen frames), and `window.__VG_NET__` — the SDK's count of
+`Interpolator` frames drawn past the newest update (starved) or frozen
+(stalled), and how far behind server time remotes were drawn. The first catches
+a body drawn without an `Interpolator`, which the SDK cannot see. It reports
+each page's frame rate and calls a page under 20 fps "too slow" rather than
+blaming the netcode; run it with a real GPU when you can. Runs vary: a run where
+the players fight, die and respawn has fewer moving frames to judge, so repeat
+a surprising result before acting on it.
 `--set-state <name>` calls a `__GAME_TEST_HOOKS__` state first, for a game whose
 menu stands between load and the room (`active-play` usually starts a solo run,
 so it isn't the default).

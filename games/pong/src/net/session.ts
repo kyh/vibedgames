@@ -1,5 +1,6 @@
 import { isOfflineRequested } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 import type { JsonRecord, JsonValue, Player, PlayerMap, TickInfo } from "@vibedgames/multiplayer";
 
 const MULTIPLAYER_HOST = import.meta.env.DEV
@@ -41,7 +42,7 @@ export class NetSession {
       fallbackMs: opts.fallbackMs,
       host: MULTIPLAYER_HOST,
       maxPlayers: opts.maxPlayers,
-      offline: isOfflineRequested(),
+      offline: isOfflineRequested() || isPlaytestRequested(),
       onEvent: opts.onEvent,
       onTick: opts.onTick,
       party: "vg-server",

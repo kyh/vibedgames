@@ -167,6 +167,9 @@ export class Brawler {
   freezeT = 0;
   readonly lightColor: THREE.Color;
   readonly superColor: THREE.Color;
+  /** Where the sim had this body when its latest fixed step began. */
+  readonly stepFrom = new THREE.Vector3();
+  private readonly simPose = new THREE.Vector3();
 
   private readonly weaponRestRotation: THREE.Euler;
   private readonly weaponRestPosition: THREE.Vector3;
@@ -192,6 +195,7 @@ export class Brawler {
     this.model = buildBrawlerModel(def, this.hueShift);
     this.root = this.model.root;
     this.root.position.set(options.x, game.world.heightAt(options.x, options.z), options.z);
+    this.stepFrom.copy(this.root.position);
     game.scene.add(this.root);
     this.weaponRestRotation = this.model.weapon.rotation.clone();
     this.weaponRestPosition = this.model.weapon.position.clone();
@@ -325,6 +329,23 @@ export class Brawler {
     if (source && source !== this && source.drive === "sim" && !source.remoteControlled) {
       source.freezeT = Math.max(source.freezeT, seconds);
     }
+  }
+
+  /** A fixed sim step is about to move this body. */
+  beginStep() {
+    this.stepFrom.copy(this.root.position);
+  }
+
+  /** Draw the body `alpha` of the way from where its latest step began to where it ended. */
+  showBetween(alpha: number) {
+    const pos = this.root.position;
+    this.simPose.copy(pos);
+    pos.lerpVectors(this.stepFrom, this.simPose, alpha);
+  }
+
+  /** Put back the pose the sim left the body in, once the frame is drawn. */
+  restoreSimPose() {
+    this.root.position.copy(this.simPose);
   }
 
   /** A person plays this brawler (locally or from another client), not a bot brain. */

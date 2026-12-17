@@ -1,4 +1,4 @@
-import { RemoteClock } from "@vibedgames/multiplayer";
+import { Interpolator, lerp, RemoteClock } from "@vibedgames/multiplayer";
 
 import { STEP } from "../config.ts";
 import type { BodyEdge, PlayerBody } from "../entities/player-body.ts";
@@ -11,12 +11,23 @@ const DELAY_MS = 2 * TICK_MS;
 const BACKLOG = 2;
 const COAST_AFTER = 30;
 const EDGE_KEEP = 120;
+const TRAIL_MS = 2 * TICK_MS;
 
 interface Waiting {
   seq: number;
   bits: number;
   at: number;
 }
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+const lerpPoint = (a: Point, b: Point, k: number) => ({
+  x: lerp(a.x, b.x, k),
+  y: lerp(a.y, b.y, k),
+});
 
 export class GuestCopy {
   /** Newest guest tick applied to the copy in this room; -1 before the first. */
@@ -34,6 +45,13 @@ export class GuestCopy {
   private n = 0;
   private steps = 0;
   private readonly log: { at: number; row: NetEdge }[] = [];
+  private readonly trail = new Interpolator<Point>({
+    clock: { now: (localNow) => this.playAt(localNow ?? performance.now()), synced: true },
+    delayMs: TRAIL_MS,
+    lerp: lerpPoint,
+  });
+  private warps = -1;
+  private readonly play = { at: Number.NEGATIVE_INFINITY, lag: 0 };
 
   /** The guest's sends reach this tab by a new route (the guest back from a
    * drop, or this tab back from its own): measure it afresh. The playback
@@ -87,7 +105,8 @@ export class GuestCopy {
   step(body: PlayerBody, frozen: boolean, now: number) {
     body.journal ??= [];
     this.steps += 1;
-    const playAt = this.clock.now(now) - Math.max(DELAY_MS, this.clock.hold(now, DELAY_MS));
+    this.noticeWarp(body);
+    const playAt = this.playAt(now);
     let due = 0;
 
     while ((this.waiting[due]?.at ?? Number.POSITIVE_INFINITY) <= playAt) {
@@ -103,6 +122,7 @@ export class GuestCopy {
 
       advanceTick(body, 0);
       this.age += 1;
+      this.trail.push(playAt, { x: body.x, y: body.y });
 
       return true;
     }
@@ -127,11 +147,37 @@ export class GuestCopy {
       this.rematch ||= unpackInput(tick.bits).attackPressed;
       this.stomps += isStomp(bits) ? 1 : 0;
       advanceTick(body, bits);
+      this.trail.push(tick.at, { x: body.x, y: body.y });
       this.ack = tick.seq;
       this.age = 0;
     }
 
     return true;
+  }
+
+  /** Where to draw the copy at local time `now`: on the guest's own tick
+   * timeline at the copy's play time, however many ticks each host step applied. */
+  drawAt(body: PlayerBody, now: number) {
+    this.noticeWarp(body);
+
+    return this.trail.sample(now) ?? { x: body.x, y: body.y };
+  }
+
+  private noticeWarp(body: PlayerBody) {
+    if (body.warps !== this.warps) {
+      this.warps = body.warps;
+      this.trail.clear();
+    }
+  }
+
+  private playAt(now: number) {
+    if (now > this.play.at) {
+      this.play.at = now;
+      this.play.lag =
+        now - this.clock.now(now) + Math.max(DELAY_MS, this.clock.hold(now, DELAY_MS));
+    }
+
+    return now - this.play.lag;
   }
 
   /** After the host's sim step: log what combat did to the copy. */

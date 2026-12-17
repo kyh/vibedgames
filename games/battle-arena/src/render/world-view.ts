@@ -265,11 +265,6 @@ export class WorldView {
   private fireballFlip = false;
   fx: Fx | null = null;
   localId = "";
-  /** Ease bodies toward their sim positions (a world stepped at the sim rate).
-   *  An online guest turns it off: its positions are already continuous —
-   *  remote bodies interpolated, its own predicted — and easing them again only
-   *  adds lag (and judder against the camera). */
-  smoothUnits = true;
 
   private readonly scene: THREE.Scene;
   private readonly lib: ModelLibrary;
@@ -281,6 +276,11 @@ export class WorldView {
 
   plateAnchor(id: string) {
     return this.units.get(id)?.plateAnchor() ?? null;
+  }
+
+  /** Where a unit's body was placed on the ground this frame (world x, z), or null. */
+  drawnAt(id: string) {
+    return this.units.get(id)?.drawnAt() ?? null;
   }
 
   setupBoss() {
@@ -378,7 +378,6 @@ export class WorldView {
 
       seen.add(u.id);
       this.unitView(u).update(u, now, dt, this.fx, {
-        smooth: this.smoothUnits,
         spinning: this.spinners.has(u.id),
       });
     }

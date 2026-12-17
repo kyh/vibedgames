@@ -248,6 +248,7 @@ const diag: PacmanDiagnostics = {
   lives: 0,
   moving: false,
   nav: null,
+  net: null,
   paused: false,
   pelletsLeft: 0,
   phase: "title",
@@ -260,18 +261,25 @@ publishDiagnostics(() => diag);
 
 const pelletStep = (d: PacmanDiagnostics) => d.nav?.pellet?.step ?? null;
 
+const tapKey = (code: string) => {
+  window.dispatchEvent(new KeyboardEvent("keydown", { code, key: code === "Space" ? " " : code }));
+};
+
 const timer = new THREE.Timer();
+let autopilot: (() => void) | null = null;
 
 renderer.setAnimationLoop((time) => {
   timer.update(time);
-  const dt = Math.min(timer.getDelta(), MAX_DT);
+  const elapsed = timer.getDelta();
+  const dt = Math.min(elapsed, MAX_DT);
+  autopilot?.();
 
   if (!paused) {
     game.update(dt);
     diag.frame += 1;
   }
 
-  game.updateNet(dt);
+  game.updateNet(elapsed * 1000);
   renderer.render(game.scene, game.camera);
   diag.paused = paused;
   game.writeDiagnostics(diag);
@@ -323,6 +331,40 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
   const follow: (choose: (d: PacmanDiagnostics) => Dir | null) => Reflex<PacmanDiagnostics> =
     (choose) => (d) =>
       d ? stepTowards(d, choose(d)) : undefined;
+
+  const dangerous = (d: PacmanDiagnostics) => {
+    const ghost = d.nav?.ghosts[0];
+
+    return ghost !== undefined && !ghost.frightened && ghost.steps <= 5 && !d.invulnerable;
+  };
+
+  const autoStep = follow((d) =>
+    dangerous(d) ? (d.nav?.fleeStep ?? pelletStep(d)) : pelletStep(d),
+  );
+
+  let bannerFrames = 0;
+
+  const drive = () => {
+    if (diag.phase === "title" || diag.phase === "gameover" || diag.phase === "win") {
+      bannerFrames += 1;
+
+      if (bannerFrames % 60 === 1) {
+        tapKey("KeyR");
+      }
+
+      return;
+    }
+
+    bannerFrames = 0;
+
+    for (const code of autoStep(diag)?.keys ?? []) {
+      tapKey(code);
+    }
+  };
+
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("auto")) {
+    autopilot = drive;
+  }
 
   publishPlaytest<PacmanDiagnostics>({
     goal: [

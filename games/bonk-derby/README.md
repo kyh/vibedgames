@@ -14,12 +14,14 @@ node tools/balance.mts 48                      # in the game folder: bot rounds,
 
 ## Routes
 
-| URL           | What                                           |
-| ------------- | ---------------------------------------------- |
-| `/`           | the game                                       |
-| `/?offline=1` | never dial the party server: solo against bots |
-| `/?test=1`    | playtest manifest + hooks (always offline)     |
-| `/?sun=0`     | no shadow pass, for software renderers         |
+| URL           | What                                               |
+| ------------- | -------------------------------------------------- |
+| `/`           | the game                                           |
+| `/?offline=1` | never dial the party server: solo against bots     |
+| `/?test=1`    | playtest manifest + hooks (always offline)         |
+| `/?sun=0`     | no shadow pass, for software renderers             |
+| `/?room=<id>` | dev only: join that room instead of the shared one |
+| `/?play`      | dev only: skip the title and drive at once         |
 
 Test states (`__GAME_TEST_HOOKS__.setState`): `title`, `garage`, `paint` and `controls` (the title's screens), `active-play` (the count before a round), `cubes` (the first cubes are down), `shrink` (just before the rim starts to blink), `finale` (six seconds left), `results`, `special-<name>` (puts that special in your slot), `hurt` (87 % damage on your car), `bonk` (a blow's effects on your car), `replay` (a bot knocks your car off the board, so the replay runs) and `next-map` (the host starts a round on the next board). `sun` and `sun-off` switch the shadow pass.
 
@@ -90,7 +92,7 @@ Auto-joins the shared `bonk-derby-v3` room (8 players, overflow into sibling roo
 
 - Every player simulates their own car in their own physics world and reports it 20 times a second (place, full orientation, velocity and wheels on the floor), stamped in server time; everybody else's car stands in that world as a body of its own weight, held to where its owner last reported it by a stiff spring. Drive into one and it gives, your car slows, and on its owner's screen your car arrives and shoves theirs: a push crosses the wire as the two springs, not as an event. Only a car's owner throws it. What is drawn plays back through an `Interpolator` on a clock per sender. The host simulates the bots the same way, and owns the round clock and the scores in shared state.
 - Hits are the attacker's call. The client whose attack or shot connected sends the blow to the room; the client that owns the car that was hit applies it (or refuses it: just back in, shielded, already hit by that blow, a clash). The attacker shows the throw at once and blends into the reports when they arrive. A blow off the wire is only taken from the client that simulates the car that dealt it (the host, for a bot), and is held to what the hardest real blow of its kind could carry.
-- Rockets, seekers, pucks, mines and slicks belong to the client that let them go: it alone decides what they hit, sweeping each along the way it came so a jump of the clock cannot carry it through a car, and their rows ride its car's report so everyone else draws them in step. A slick is the one exception: the car that crosses it slips on its own client, so a new mine or slick is only believed beside its owner and not one straight after another.
+- Rockets, seekers, pucks, mines and slicks belong to the client that let them go: it alone decides what they hit, sweeping each along the way it came so a jump of the clock cannot carry it through a car, and their rows ride its car's report so everyone else draws them in step, on the owner's timeline: a puck or rocket where it was at the moment its owner's car is drawn, a seeker played back through an `Interpolator` on the owner's clock. A slick is the one exception: the car that crosses it slips on its own client, so a new mine or slick is only believed beside its owner and not one straight after another.
 - A rebound is the thrown car's to call: its client counts the times a blow has thrown it into something solid, the count rides its report with the name of the car whose attack threw it and how many blows into a juggle it is, and the client that simulates that car hands it its attack back after the beat that link earns. Stun and the juggle count are the hit car's own too, so they hold at any lag.
 - A fall is counted where it happens: each car carries a count of its own falls and who knocked it off, and the host turns a count that went up into a point, one a car every two seconds at most. Knock-offs still in the air at the horn count for a moment after it.
 - Hazards, cubes and the rim are functions of the round clock, so every client sees the same board. Taking a cube is a first-come claim on the server; what it holds is a function of the round, the cube and the taker's place.

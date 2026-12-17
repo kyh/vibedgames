@@ -38,8 +38,9 @@ The SDK also ships the netcode pieces every real-time game needs. Use them rathe
 
 - `FixedRate` — a steady send clock (the **tick rate** of your sends: 20–30 Hz).
 - `client.serverNow()` / `client.serverClock` — one clock every client shares (**clock synchronization**); stamp sends with it.
-- `Interpolator` — **entity interpolation**: render remote players ~100 ms in the past from those stamps; its `RemoteClock` is the **jitter buffer**, learning each sender's relay delay.
+- `Interpolator` — **entity interpolation**: render remote players ~100 ms in the past from those stamps; its `RemoteClock` is the **jitter buffer**, learning each sender's relay delay. Every clock relearns itself when your own connection comes back; `client.hostClock` is the one clock for everything a host snapshot carries, and relearns itself when the host changes.
 - `Reconciler` — **server reconciliation** for **client-side prediction**: correct a guest's own predicted body against the host's copy, so it never **rubber-bands**.
+- `vg check net` — two clients through a lagged, lossy socket; it measures the **latency** and **jitter** of what each page actually drew for the other, from `__GAME_DIAGNOSTICS__.net`.
 
 And the party server runs the services no single client can do fairly:
 
@@ -49,6 +50,57 @@ And the party server runs the services no single client can do fairly:
 - **Limits** — `limits: { hp: { min, max } }`: the server drops out-of-range player state (a floor for **cheat resistance**, not a substitute for the host validating intents).
 
 See [references/architecture.md](references/architecture.md) → Throttling, Latency, Races, Lockstep and rollback, Wire budget, Correctness.
+
+## No jitter: the rules
+
+Every online game follows all of these; each one is a bug found in a shipped
+example game, and each shows as stutter, rubber-banding or a body that freezes
+between packets.
+
+1. **Every body you don't simulate is drawn through an `Interpolator`, on every
+   page, the host's included.** The host's sim holds each guest at its newest
+   packet; drawing that steps the guest at the send rate and freezes it
+   between packets (Kapow! froze guests on the host's screen in 73% of moving
+   frames until it interpolated them). Never snap to the newest state, chase it
+   with `x += (target - x) * k`, or tween per packet.
+2. **A body you do simulate on a fixed step is drawn between its last two
+   steps** by the accumulator's alpha, never at the step and never through a
+   chase-lerp.
+3. **One timeline per sender.** A sender's shots, hit flashes, hp and deaths
+   are applied at `interp.renderTime()`, not on arrival, or they land 100–300 ms
+   ahead of the bodies they belong to. Host-simulated units, projectiles and
+   pickups on a guest share `client.hostClock`.
+4. **The host sim runs on a fixed step over wall-clock time** (capped
+   catch-up), and a host-simulated guest's inputs are applied at the step they
+   were predicted for (a tick number in each intent, buffered on the host).
+   A variable step, or inputs applied on arrival, disagree with the guest's
+   prediction and show as constant small corrections.
+5. **Send on `FixedRate` fed wall-clock elapsed ms**, stamped
+   `t: Math.round(client.serverNow())`, and only once
+   `client.serverClock.synced` (or offline). An engine's clamped delta loses
+   time on a slow page.
+6. **Teleports are named, not guessed.** Bump a life/warp counter in the wire
+   on respawn and teleport, and `clear()` on it. A distance threshold alone also
+   fires on a sender's 300 ms hitch and pops the body.
+7. **Push every arrival.** Subscribe to the client and push each update into
+   the `Interpolator` as it lands. Reading the newest state once per frame
+   drops the rest of a burst, leaving holes the buffer then coasts across
+   (flappy-dragons popped 50–190 px until it pushed every update).
+8. **A starved body stops.** The host stops a guest's body after ~450–750 ms
+   without its inputs, and a guest stops predicting its own after as long
+   without the host. A held direction walked through a 3 s outage snaps the
+   body hundreds of pixels when the link comes back (moba: 508 px → 10 px).
+   Count ticks against the wall clock too: an engine's frame-delta cap ate 55
+   ticks on a 2 s host freeze in battle-arena, and every guest input landed
+   1.8 s late for the rest of the match.
+9. **A new host takes over from what it drew.** On promotion keep your own body
+   where you predicted it and ease every other body out from where it was on
+   screen; never restart them from stale or extrapolated state.
+10. **Measure it, with the network misbehaving.** Publish
+    `__GAME_DIAGNOSTICS__.net` and run `vg check net` (Local dev loop, step 4),
+    then drop a guest for 3 s, freeze the host's page for 2 s and close the
+    host, and watch for snaps and freezes after each. Steady lag alone passed
+    games that broke on the first hiccup.
 
 ## Room caps (overflow to new rooms)
 
@@ -168,13 +220,23 @@ setSpawn(SPAWNS[idx]);
 1. Run the game's dev server, open it in **two browser tabs** with the same room id (use an incognito window for tab 2 if the game reads per-browser storage). Tab 1 is host.
 2. Smoke both directions: move in tab 2, confirm tab 1 renders it; trigger a host write in tab 1, confirm tab 2 receives the patch.
 3. **Host migration:** close tab 1. Tab 2 must promote to host and the round must survive (if the world resets here, you're re-seeding on promotion — see Seeding host-side).
-4. **Latency pass:** run the net check against the dev server. It opens two headless clients in a fresh room with 80 ms ± 40 ms one-way lag on the party socket, moves both, and reports how often each drew the other past the newest update (`starved`) or froze (`stalled`):
+4. **Latency pass:** run the net check against the dev server. It opens two headless clients in a fresh room with 40–120 ms of one-way lag on the party socket and 2% of messages held 200 ms (a TCP resend), moves both, and judges what each page drew for the other:
 
    ```bash
-   vg check net http://localhost:5173 --json
+   vg check net http://localhost:5173 --json        # add --loss 0 for a clean network
    ```
 
-   Exit 0 is smooth; 1 is choppy, stalling or never connected; 3 means it couldn't judge (remotes not drawn through `Interpolator`, or the machine ran a page under 20 fps; with no GPU, as in most containers, add `--no-draw` for a WebGL game: its draws become no-ops and everything else runs). It needs `playwright` in the game project, a `?room=` query param (rename with `--room-param`), and keys from your `window.__GAME_PLAYTEST__` moves (else arrows + WASD). By hand, the same pass is DevTools → Network → a custom ~200 ms latency profile (it applies to WebSockets) in one of two tabs. Localhost's ~0 ms round trip hides jitter, rubber-banding and event/state races; this is where they show.
+   Publish what it compares in `__GAME_DIAGNOSTICS__` (type `NetDiagnostics` from `@vibedgames/playtest`):
+
+   ```ts
+   net: {
+     id: client.playerId,
+     self: me.alive ? { x: me.x, y: me.y } : null, // your own body this frame
+     drawn: { [otherId]: { x, y } }, // every other human as you rendered them this frame, off screen too
+   }
+   ```
+
+   Per page it reports how late the other player's body was drawn, how far off its path, and the share of moving frames drawn **uneven** (speed off by over half) or **frozen**, plus `Interpolator` starvation and how far behind server time remotes were drawn. Smooth is frozen ≤ 5% and uneven ≤ 20%, with the other body **missing** (alive, not drawn) in ≤ 2% of frames; a body that never moved is not judged, so drive it. Exit 0 is smooth; 1 is choppy, stalling or never connected; 3 means it couldn't judge (no `net` diagnostics and nothing drawn through `Interpolator`, or the machine ran a page under 20 fps; with no GPU, as in most containers, add `--no-draw` for a WebGL game: its draws become no-ops and everything else runs). It needs `playwright` in the game project, a `?room=` query param (rename with `--room-param`), play that starts without clicks, and keys from your `window.__GAME_PLAYTEST__` moves (else arrows + WASD). Expect about 300 ms of latency on a clean 80 ms route (two relay hops plus the buffer) and 400–450 ms at 2% loss, where the buffer grows to ride out resends instead of freezing. By hand, the same pass is DevTools → Network → a custom ~200 ms latency profile (it applies to WebSockets) in one of two tabs. Localhost's ~0 ms round trip hides jitter, rubber-banding and event/state races; this is where they show.
 
 5. **Automated two-client check:** a Playwright harness with two headless contexts in one room — run one suite at a time, unique room id per run, `client.destroy()` before closing a context, assert on both clients' state. The full trap list — GPU flags, grace/eviction timing, blips vs leaves, virtual time — is in [references/architecture.md](references/architecture.md) → Automated two-client check.
 
@@ -219,7 +281,9 @@ phone in the room. Until then, the feature is "works locally".
 
 - ❌ **Mutating the local mirror directly.** `client.sharedState.score = 100` (or pushing into an array read from it) is never sent, and nothing overwrites it: a patch touches only the leaves that changed, so the edit outlives it and this client's copy drifts from the room's. Write through `updateSharedState`; `structuredClone` anything read from shared state before editing it.
 - ❌ **Sending positions as events.** Position belongs in `updateMyState`. Events are for things that _happened_.
-- ❌ **Drawing remotes at their newest value.** Snapping, per-packet tweens and exponential "chase the latest" lerps all show network jitter as stutter. Stamp sends with `t: client.serverNow()` and render through `Interpolator` (never on `client.serverClock` with a fixed delay — a stamp arrives a whole relay late).
+- ❌ **Drawing remotes at their newest value.** Snapping, per-packet tweens and exponential "chase the latest" lerps all show network jitter as stutter. Stamp sends with `t: client.serverNow()` and render through `Interpolator` (never on `client.serverClock` with a fixed delay — a stamp arrives a whole relay late). This includes the host: its sim holds guests at their newest packet, so the host draws guests through `Interpolator` too.
+- ❌ **Correcting host-simulated units toward each snapshot.** Dead-reckoning a steering enemy and bleeding the error in at a rate rubber-bands it on every packet. Interpolate it on `client.hostClock`; only an exact straight-line mover may be drawn from its stamp.
+- ❌ **Applying a frame's hp, deaths, shots and fx on arrival** while bodies are drawn 100+ ms back. Queue them by stamp and apply at `renderTime()`.
 - ❌ **Letting the host settle races.** A guest's pickup waits a round trip and the host wins every tie. Use `client.claim(key)`.
 - ❌ **Making a guest wait for the host to move its own character.** That is a full round trip of input lag. Predict locally and correct with `Reconciler` — against where the body _was_, never where it is now.
 - ❌ **`acc = 0` or `frame % n` send throttles.** They drift, alternate gap lengths, or scale with refresh rate. Use `FixedRate`.

@@ -1,4 +1,5 @@
 import { isPlaytestRequested, publishDiagnostics, publishTestHooks } from "@vibedgames/playtest";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 
 /** True when the playtest surface (hooks, manifest, rich senses) is live. */
 export const PLAYTEST_SURFACE = import.meta.env.DEV || isPlaytestRequested();
@@ -77,6 +78,8 @@ export interface Diagnostics {
   /** Viewport in CSS px and camera zoom: the ship sits at its centre, so a
    *  relative vector maps to a pointer position through these. */
   view: { w: number; h: number; zoom: number };
+  /** Online: my ship and every other living ship as this page drew it this frame. */
+  net: NetDiagnostics | null;
 }
 
 export const diag: Diagnostics = {
@@ -90,6 +93,7 @@ export const diag: Diagnostics = {
   frame: 0,
   invulnerable: false,
   level: 1,
+  net: null,
   pickups: [],
   player: { speed: 0, x: 0, y: 0 },
   respawnInMs: 0,

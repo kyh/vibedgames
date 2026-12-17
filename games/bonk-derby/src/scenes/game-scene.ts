@@ -1,6 +1,12 @@
 import { notifyGameStarted } from "@repo/embed";
-import { FixedRate, RemoteClock } from "@vibedgames/multiplayer";
-import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import { FixedRate } from "@vibedgames/multiplayer";
+import type {
+  Interpolator,
+  JsonRecord,
+  JsonValue,
+  MultiplayerClient,
+} from "@vibedgames/multiplayer";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import * as THREE from "three";
 
 import { driveAudio, idleAudio, setWorldLevel, sfx } from "../audio/sfx.ts";
@@ -16,7 +22,7 @@ import {
   swingOf,
   viewOf,
 } from "../net/pose.ts";
-import type { CarView, PoseReport, ShotRow } from "../net/pose.ts";
+import type { CarView, PoseReport, ShotPose, ShotRow } from "../net/pose.ts";
 import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "../net/wire.ts";
 import { BASE, CAR_RAMPS, RAMP, rampCss, tone } from "../pixel/palette.ts";
 import { PX_PER_UNIT, PixelStage } from "../pixel/stage.ts";
@@ -84,14 +90,13 @@ import type { Field, FieldEvent } from "../sim/field.ts";
 import { hazardGone, hazardThreat, pistonAt, shrinkAt } from "../sim/hazards.ts";
 import { CAR_KINDS, KINDS } from "../sim/kinds.ts";
 import type { CarKind } from "../sim/kinds.ts";
-import { shotLife } from "../sim/shots.ts";
+import { moveShot, shotLife } from "../sim/shots.ts";
 import type { Shot } from "../sim/shots.ts";
 import {
   GIANT_SCALE,
   GIANT_WEIGHT,
   MINE_THROW,
   ROCKET_THROW,
-  SEEKER_SPEED,
   SEEKER_THROW,
   SHOCK_THROW,
   STOMP_THROW,
@@ -194,6 +199,7 @@ export interface GameDiagnostics {
   falls: number;
   knockOffs: number;
   car: string;
+  net: NetDiagnostics | null;
 }
 
 const BOARD_WARM_MS = 1500;
@@ -398,7 +404,6 @@ export class GameScene {
   private director = makeDirector();
   private readonly racers = new Map<string, Racer>();
   private readonly slots = new Map<string, number>();
-  private readonly botClock = new RemoteClock();
   private readonly sendClock = new FixedRate(SEND_HZ);
   private readonly botSend = new FixedRate(BOT_SEND_HZ);
   private readonly inputs = new Map<string, CarInput>();
@@ -407,7 +412,7 @@ export class GameScene {
   private readonly shoved = new Map<string, number>();
   private readonly fellAt = new Map<string, number>();
   private readonly heard = new Map<string, PoseReport>();
-  private readonly steered = new Map<string, number>();
+  private readonly seekers = new Map<string, Interpolator<ShotPose>>();
   private readonly landed = new Set<number>();
   private readonly shown = new Map<number, { x: number; z: number }>();
   private readonly botColours: number[] = [];
@@ -437,12 +442,11 @@ export class GameScene {
   private frame = 0;
   private readonly floorAt = (x: number, z: number) => onBoard(this.arena, x, z, this.dropped);
   private acc = 0;
+  private sentAt = 0;
   private yaw = NORTH;
   private attackQueued = false;
   private specialQueued = false;
   private wasHost = false;
-  private lastHostId: string | null = null;
-  private lastStatus = "";
   private lastCount = "";
   private roundTitle = "";
   private lastTick = 0;
@@ -749,7 +753,7 @@ export class GameScene {
     }
 
     this.settleClaims(seconds);
-    this.publish(dt, now);
+    this.publish(now);
 
     if (this.hosting()) {
       this.hostTick(now);
@@ -772,6 +776,7 @@ export class GameScene {
     out.place = this.myPlace;
     out.knockOffs = this.knockOffs;
     out.car = this.kind;
+    out.net = this.netDiagnostics();
 
     if (!this.started || !me) {
       out.phase = "title";
@@ -837,6 +842,33 @@ export class GameScene {
         Object.assign(out.cube, seen(cube.x, cube.z), { distance: round1(gap) });
       }
     }
+  }
+
+  private netDiagnostics() {
+    const id = this.client.playerId;
+
+    if (id === null) {
+      return null;
+    }
+
+    const drawn: NetDiagnostics["drawn"] = {};
+    let self: NetDiagnostics["self"] = null;
+
+    for (const racer of this.racers.values()) {
+      if (racer.seen && racer.view.mode !== "out") {
+        const pose = { x: racer.x, y: racer.view.y, z: racer.z };
+
+        if (racer.who === "me") {
+          self = pose;
+        } else if (racer.who === "human") {
+          drawn[racer.key] = pose;
+        }
+      }
+    }
+
+    const net: NetDiagnostics = { drawn, id, self };
+
+    return net;
   }
 
   private myKey() {
@@ -950,21 +982,6 @@ export class GameScene {
     }
 
     this.wasHost = client.isHost;
-    const status = client.connectionStatus;
-    const reconnected = this.lastStatus === "reconnecting" && status === "connected";
-
-    if (client.hostId !== this.lastHostId || reconnected) {
-      this.botClock.relearn();
-    }
-
-    if (reconnected) {
-      for (const racer of this.racers.values()) {
-        racer.track?.relearn();
-      }
-    }
-
-    this.lastHostId = client.hostId;
-    this.lastStatus = status;
   }
 
   private boardFor(arena: Arena) {
@@ -1006,7 +1023,7 @@ export class GameScene {
     this.fellAt.clear();
     this.shoved.clear();
     this.foretold.clear();
-    this.steered.clear();
+    this.seekers.clear();
     this.landed.clear();
     this.shown.clear();
     this.glow.clear();
@@ -1377,7 +1394,7 @@ export class GameScene {
       }
     }
 
-    this.hearShots(now);
+    this.hearShots();
     this.dropShots();
 
     for (const racer of this.racers.values()) {
@@ -1421,12 +1438,10 @@ export class GameScene {
     }
   }
 
-  private hearShots(now: number) {
+  private hearShots() {
     const { shots } = this.field;
 
     for (const [owner, report] of this.heard) {
-      const lag = clamp((now - report.t) / 1000, 0, 0.4);
-
       for (const row of report.shots) {
         const id = `${owner}:${report.round}:${row.seq}`;
         let shot = shots.find((other) => other.id === id);
@@ -1436,17 +1451,53 @@ export class GameScene {
           shots.push(shot);
         }
 
-        if (shot && row.kind === "seeker" && this.steered.get(id) !== report.t) {
-          this.steered.set(id, report.t);
-          const x = row.x + Math.cos(row.a) * SEEKER_SPEED * lag;
-          const z = row.z + Math.sin(row.a) * SEEKER_SPEED * lag;
-          shot.x += (x - shot.x) * 0.5;
-          shot.z += (z - shot.z) * 0.5;
-          shot.a = row.a;
+        const track = this.racers.get(owner)?.track;
+
+        if (shot && row.kind === "seeker" && track) {
+          let flight = this.seekers.get(id);
+
+          if (!flight) {
+            flight = track.follower();
+            this.seekers.set(id, flight);
+          }
+
+          flight.push(report.t, { a: row.a, x: row.x, z: row.z });
           shot.target = row.target;
         }
       }
     }
+  }
+
+  private placeShot(shot: Shot) {
+    const track = shot.own ? null : this.racers.get(shot.by)?.track;
+
+    if (!track) {
+      return true;
+    }
+
+    if (shot.kind === "seeker") {
+      const pose = this.seekers.get(shot.id)?.sample();
+
+      if (pose) {
+        Object.assign(shot, pose);
+      }
+
+      return true;
+    }
+
+    const at = (track.renderTime() - this.state.startAt) / 1000;
+
+    if (shot.kind !== "puck" && shot.kind !== "rocket") {
+      return at >= shot.t0;
+    }
+
+    if (at < shot.t0) {
+      return false;
+    }
+
+    moveShot(shot, at, 0, null);
+
+    return true;
   }
 
   private believed(owner: string, row: ShotRow) {
@@ -1477,9 +1528,15 @@ export class GameScene {
 
       if (shot && !shot.own && report?.shots.some((row) => row.seq === seq) !== true) {
         shots.splice(i, 1);
-        this.steered.delete(shot.id);
+        this.seekers.delete(shot.id);
         const early = this.field.time - shot.t0 < shotLife(shot.kind) - 0.05;
         this.popShot(shot, early || shot.kind === "rocket");
+      }
+    }
+
+    for (const id of this.seekers.keys()) {
+      if (!shots.some((shot) => shot.id === id)) {
+        this.seekers.delete(id);
       }
     }
   }
@@ -1527,12 +1584,12 @@ export class GameScene {
     const { field, fx } = this;
     const pressed = this.started && !this.paused ? this.input.read() : null;
     this.queue(pressed?.attack === true, pressed?.special === true);
-    const shared = this.client.isHost && field.ghosts.size > 0;
+    const solo = this.client.connectionStatus === "offline";
 
     if (fx.hitstop > 0) {
       fx.hitstop -= dt;
 
-      if (!shared) {
+      if (solo) {
         this.acc = 0;
         field.time = seconds;
 
@@ -1755,15 +1812,22 @@ export class GameScene {
     }
   }
 
-  private publish(dt: number, now: number) {
+  private publish(now: number) {
     const { client, field, me } = this;
     const { round } = this.state;
+    const wall = performance.now();
+    const elapsed = this.sentAt > 0 ? wall - this.sentAt : 0;
+    this.sentAt = wall;
 
-    if (me && this.sendClock.due(dt * 1000)) {
+    if (client.connectionStatus !== "offline" && !client.serverClock.synced) {
+      return;
+    }
+
+    if (me && this.sendClock.due(elapsed)) {
       client.updateMyState(encodeCar(me, now, round, this.colour, field.shots));
     }
 
-    if (client.isHost && this.botSend.due(dt * 1000)) {
+    if (client.isHost && this.botSend.due(elapsed)) {
       const rows: JsonRecord = {};
 
       for (const car of field.cars.values()) {
@@ -1827,7 +1891,8 @@ export class GameScene {
       rebounds: 0,
       special: "",
       swing: 0,
-      track: who === "me" ? null : new RemoteTrack(who === "bot" ? this.botClock : undefined),
+      track:
+        who === "me" ? null : new RemoteTrack(who === "bot" ? this.client.hostClock : undefined),
       uses: 0,
       laidAt: -LAID_GAP,
       safeUntil: this.clock + SAFE_SECONDS + SAFE_SLACK,
@@ -1877,7 +1942,7 @@ export class GameScene {
     for (const [key, racer] of this.racers) {
       if (racer.seen) {
         if (!field.cars.has(key) && !racer.track) {
-          racer.track = new RemoteTrack(racer.who === "bot" ? this.botClock : undefined);
+          racer.track = new RemoteTrack(racer.who === "bot" ? this.client.hostClock : undefined);
         }
 
         this.follow(racer, dt);
@@ -1929,6 +1994,10 @@ export class GameScene {
     this.trailT -= dt;
 
     for (const shot of field.shots) {
+      if (!this.placeShot(shot)) {
+        continue;
+      }
+
       const ramp = this.racers.get(shot.by)?.ramp ?? RAMP.white;
       drawShot(stage, this.lights, this.glow, shot, seconds, this.clock, ramp);
 
@@ -1940,7 +2009,7 @@ export class GameScene {
     this.trailT = this.trailT <= 0 ? TRAIL_EVERY : this.trailT;
     this.record(seconds);
 
-    return dt;
+    return fx.hitstop > 0 ? 0 : dt;
   }
 
   private showOwn() {

@@ -6,6 +6,7 @@ import { Animations, Cameras, Scene, Scenes } from "phaser";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
 import type { MultiplayerClient } from "@vibedgames/multiplayer";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import { notifyGameStarted } from "@repo/embed";
 import {
   TILE,
@@ -115,6 +116,7 @@ export const enableTrailerStaging = () => {
 
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
 const ROOM = ROOM_PARAM === null || ROOM_PARAM === "" ? MP_ROOM : ROOM_PARAM;
+const MAX_WALK_MS = 100;
 
 const ACTION_TIMING = {
   axe: [16, 10, 7],
@@ -235,6 +237,7 @@ export class GameScene extends Scene {
   net?: MultiplayerClient;
   remoteFarmers?: RemoteFarmers;
   private readonly farmerSender = new FarmerSender();
+  private walkedAt = 0;
 
   private poseRevision = 0;
   private readonly farmSync = new FarmSync(
@@ -356,6 +359,7 @@ export class GameScene extends Scene {
     const resolveSpawn = spawnResolver(this.world);
     this.pendingSpawn = resolveSpawn(this.pendingSpawn);
     this.player.setPosition(this.pendingSpawn.x, this.pendingSpawn.y);
+    this.farmerSender.warp();
     this.farmPosition = { ...this.pendingSpawn };
     this.updateRegion(false);
     this.farmReady = true;
@@ -910,6 +914,9 @@ export class GameScene extends Scene {
 
   override update(_t: number, dms: number) {
     const dt = Math.min(dms, 50) / 1000;
+    const wall = performance.now();
+    const walked = this.walkedAt > 0 ? Math.min(wall - this.walkedAt, MAX_WALK_MS) / 1000 : dt;
+    this.walkedAt = wall;
     this.gamepad?.update();
     this.pollPad();
 
@@ -928,7 +935,7 @@ export class GameScene extends Scene {
 
     if (!busy) {
       if (!this.controlsPaused) {
-        this.handleMovement(dt);
+        this.handleMovement(walked);
       }
     } else if (!this.acting && !this.fishing.active) {
       this.setAnim("idle");
@@ -952,6 +959,23 @@ export class GameScene extends Scene {
     this.trailerFrame?.(dt);
 
     this.retryPendingSave(dt);
+  }
+
+  /** The `vg check net` view: this farmer and every other one as drawn this frame. */
+  netDiagnostics() {
+    const id = this.net?.playerId ?? null;
+
+    if (id === null) {
+      return null;
+    }
+
+    const diagnostics: NetDiagnostics = {
+      drawn: Object.fromEntries(this.remoteFarmers?.drawn ?? []),
+      id,
+      self: { x: this.player.x, y: this.player.y },
+    };
+
+    return diagnostics;
   }
 
   /**
@@ -1246,6 +1270,7 @@ export class GameScene extends Scene {
     if (!canStand(this.world, this.player.x, this.player.y)) {
       const { x, y } = spawnResolver(this.world)(this.player);
       this.player.setPosition(x, y);
+      this.farmerSender.warp();
       this.clickPath = [];
     }
   }
@@ -1557,6 +1582,7 @@ export class GameScene extends Scene {
     cam.once(Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       if (canStand(this.world, target.x, target.y)) {
         this.player.setPosition(target.x, target.y);
+        this.farmerSender.warp();
         this.shadow.setPosition(target.x, target.y + 1);
         this.facing = { x: 0, y: 1 };
         this.faceLandmark();

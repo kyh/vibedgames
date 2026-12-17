@@ -21,10 +21,6 @@ interface ConnectOptions {
   /** Offline by intent (?offline=1, a playtest, the trailer): never dial. */
   offline: boolean;
   onUpdate: () => void;
-  /** Back in the room after a drop (reconnecting → connected): every
-   *  sender's route to this client is new. Seen in the subscribe listener,
-   *  so a drop and its reconnect inside a hidden tab are not missed. */
-  onReadmitted?: () => void;
   room: string;
 }
 
@@ -93,15 +89,7 @@ export class Link {
     });
 
     this.client = client;
-    let status = client.connectionStatus;
     client.subscribe(() => {
-      const was = status;
-      status = client.connectionStatus;
-
-      if (was === "reconnecting" && status === "connected") {
-        options.onReadmitted?.();
-      }
-
       options.onUpdate();
     });
   }
@@ -136,6 +124,13 @@ export class Link {
    *  hosts. Offline, where nothing is stamped, the local clock. */
   serverNow(localNow: number = performance.now()) {
     return this.client?.serverNow(localNow) ?? localNow;
+  }
+
+  /** The host's stream timeline: every host-simulated entity a guest draws
+   *  reads its server-time stamps through this one clock (null before
+   *  connect). The SDK relearns it when the host or my own link changes. */
+  get hostClock() {
+    return this.client?.hostClock ?? null;
   }
 
   /** Server time at the sim-clock instant `simT` (shared/clock.ts): online

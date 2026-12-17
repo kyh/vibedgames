@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FixedRate } from "@vibedgames/multiplayer";
+import { FixedRate, RemoteClock } from "@vibedgames/multiplayer";
 import { BRAWLERS } from "../src/config.ts";
 import type { BrawlerId } from "../src/config.ts";
 import { EVADE } from "../src/entities/evasion.ts";
 import { applyRemoteIntents } from "../src/net/host.ts";
 import { IntentLink } from "../src/net/intent-link.ts";
 import { parseIntent } from "../src/net/intents.ts";
-import { FrameClock } from "../src/net/frame-clock.ts";
-import { PuppetTrack } from "../src/net/interpolation.ts";
+import { hostRenderTime, PuppetTrack } from "../src/net/interpolation.ts";
 import { DEAD_ZONE, EVADE_TIMEOUT_MS } from "../src/net/prediction.ts";
-import { INTERP_DELAY_MS, SNAPSHOT_HZ } from "../src/net/protocol.ts";
+import { INTERP_DELAY_MS, SIM_STEP_MS, SNAPSHOT_HZ } from "../src/net/protocol.ts";
 import type { RemoteIntent } from "../src/net/session.ts";
 import {
   decodeFrame,
@@ -78,7 +77,10 @@ const makeMatch = (seed = 1) => {
     errors,
     frames,
     guest,
+    guestAcc: 0,
     host,
+    hostAcc: 0,
+    hostSteps: 0,
     inbox,
     link: new IntentLink(() => ({
       reachable: true,
@@ -98,7 +100,7 @@ const makeMatch = (seed = 1) => {
   };
 
   const hostStep = () => {
-    const dt = HOST_FRAME_MS / 1000;
+    const dt = SIM_STEP_MS / 1000;
     const stepStart = host.elapsed;
     host.elapsed += dt;
 
@@ -116,22 +118,33 @@ const makeMatch = (seed = 1) => {
       inbox.push({ from: "guest", intent });
     }
 
-    applyRemoteIntents(asGame(host), stepStart * 1000);
+    state.hostSteps += 1;
+    applyRemoteIntents(asGame(host), state.hostSteps, stepStart * 1000);
 
     for (const b of host.brawlers) {
       b.update(dt);
     }
+  };
 
-    if (state.rate.due(HOST_FRAME_MS)) {
+  const hostFrame = (frameMs: number) => {
+    state.hostAcc += frameMs;
+
+    while (state.hostAcc >= SIM_STEP_MS) {
+      state.hostAcc -= SIM_STEP_MS;
+      hostStep();
+    }
+
+    if (state.rate.due(frameMs)) {
       state.seq += 1;
-      const t = hostLink.clock.serverAt(state.now);
+      const t = hostLink.clock.serverAt(state.now - state.hostAcc);
       const frame = encodeFrame(host, state.seq, 1, t, host.elapsed * 1000);
       down.send(state.now, JSON.stringify(frame));
     }
   };
 
-  const guestStep = (controls: Controls, frameMs: number) => {
+  const guestStep = (controls: Controls) => {
     const { link } = state;
+    const frameMs = SIM_STEP_MS;
     link.prediction.beginStep(frameMs);
 
     for (const data of down.take(state.now)) {
@@ -157,6 +170,15 @@ const makeMatch = (seed = 1) => {
     state.frames.push({ now: state.now, pressing: controls.x !== 0, x: own.x });
   };
 
+  const guestFrame = (controls: Controls, frameMs: number) => {
+    state.guestAcc += frameMs;
+
+    while (state.guestAcc >= SIM_STEP_MS) {
+      state.guestAcc -= SIM_STEP_MS;
+      guestStep(controls);
+    }
+  };
+
   const run = (until: number, controls: (now: number) => Controls = () => IDLE) => {
     for (;;) {
       const next = Math.min(state.nextHost, state.nextGuest);
@@ -167,12 +189,13 @@ const makeMatch = (seed = 1) => {
 
       state.now = next;
 
+      const frameMs = 6 + frameRng() * 16;
+
       if (state.nextHost <= state.nextGuest) {
-        hostStep();
-        state.nextHost += HOST_FRAME_MS;
+        hostFrame(frameMs);
+        state.nextHost += frameMs;
       } else {
-        const frameMs = 12 + frameRng() * 10;
-        guestStep(controls(state.now), frameMs);
+        guestFrame(controls(state.now), frameMs);
         state.nextGuest += frameMs;
       }
     }
@@ -225,12 +248,34 @@ test("running straight under latency and jitter draws no correction, the body le
   for (const lead of leads) {
     assert.ok(lead > DEAD_ZONE, `lead ${lead.toFixed(3)} exceeds the dead zone`);
     assert.ok(lead >= (SPEED * (minUp - HOST_FRAME_MS)) / 1000, `lead ${lead.toFixed(3)}`);
-    assert.ok(lead <= (SPEED * (maxUp + 22)) / 1000, `lead ${lead.toFixed(3)}`);
+    assert.ok(lead <= (SPEED * (maxUp + 22 + 2 * SIM_STEP_MS)) / 1000, `lead ${lead.toFixed(3)}`);
   }
 
   assert.ok(Math.max(...leads) - Math.min(...leads) < 0.15, "the lead holds steady");
   assert.ok(Math.abs(state.own.x - state.copy.x) <= DEAD_ZONE, `${state.own.x} vs ${state.copy.x}`);
   assert.ok(state.own.x > 6, `ran ${state.own.x.toFixed(2)}`);
+});
+
+const weave = (from: number, to: number) => (now: number) => {
+  const turn = Math.floor(now / 170) % 5;
+
+  return now >= from && now < to
+    ? { evade: false, x: [1, 0, -1, 0, 1][turn] ?? 0, z: [0, 1, 0, -1, -1][turn] ?? 0 }
+    : IDLE;
+};
+
+test("weaving under latency and jitter, the host's copy replays the prediction step for step", () => {
+  for (const seed of [7, 8, 9]) {
+    const { run, state } = makeMatch(seed);
+    run(1000);
+    run(5000, weave(1000, 4000));
+    assert.ok(state.copy.x !== 0 || state.copy.z !== 0, "the host's copy moved");
+    assert.equal(Math.max(...state.errors), 0, "no row ever disagreed past the dead zone");
+    assert.equal(state.corrected, 0, "the prediction was never pulled");
+    const apart = Math.hypot(state.own.x - state.copy.x, state.own.z - state.copy.z);
+    const step = (SPEED * SIM_STEP_MS) / 1000;
+    assert.ok(apart <= 2 * step, `settled ${apart} apart: more than one turn held a step long`);
+  }
 });
 
 test("an accepted evade rolls both copies together, with no correction", () => {
@@ -302,6 +347,22 @@ const senderAt = (senders: readonly Sender[], at: number) =>
 
 const zigzag = (at: number) => (Math.floor(at / 400) % 2 === 0 ? 1 : -1);
 
+const hostClock = () => {
+  const clock = new RemoteClock();
+  let following: string | null = null;
+
+  const arrived = (t: number, at: number, from: string | null) => {
+    if (from !== following) {
+      following = from;
+      clock.relearn();
+    }
+
+    clock.observe(t, at);
+  };
+
+  return { arrived, clock };
+};
+
 const watchRunner = (
   senders: readonly Sender[],
   viewer: Peer,
@@ -321,7 +382,7 @@ const watchRunner = (
     "nyx",
   );
 
-  const clock = new FrameClock();
+  const { arrived, clock } = hostClock();
   const track = new PuppetTrack(clock);
   const route = wire((at) => senderAt(senders, at)?.link.up(at) ?? at, viewer.down);
   const sentBy = new Map<number, Sender>();
@@ -388,7 +449,7 @@ const watchRunner = (
         firstLanded.set(from, guestAt);
       }
 
-      clock.arrived(frame.t, arrivedAt, from);
+      arrived(frame.t, arrivedAt, from);
       track.receive(frame.t, state, arrivedAt);
       newest = Math.max(newest, frame.t);
     }
@@ -396,7 +457,7 @@ const watchRunner = (
     const before = puppet.x;
     const local = viewer.clock.local(guestAt);
     track.pose(puppet, local, openWorld);
-    const renderAt = clock.renderTime(local);
+    const renderAt = hostRenderTime(clock, local);
 
     if (Number.isFinite(newest)) {
       drawn.push({
@@ -598,7 +659,8 @@ test("a frame for eight brawlers in the thick of it stays well under 1.5 KB", ()
     b.evadeCooldown = rng() * EVADE.cooldown;
 
     if (human) {
-      b.ack.take(40_000 + i, 1000);
+      b.ack.schedule({ dir: -1, kind: "input", look: null, seq: 40_000 + i, tick: 0 }, 0);
+      b.ack.due(1, 1000);
       b.evadeResult = -(39_000 + i);
       b.applyKnock(-4.2, 3.7);
     }

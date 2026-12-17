@@ -20,6 +20,29 @@ export interface Diagnostics {
   player?: PlayerPosition | null;
   /** How many live entities the sim is tracking (a cheap load signal). */
   entities?: number;
+  /**
+   * For an online game: what `vg check net` compares across two pages to
+   * measure the latency and jitter players see on each other.
+   */
+  net?: NetDiagnostics | null;
+}
+
+/**
+ * One page's view of the room this frame, in world units. `vg check net`
+ * lines up each page's `self` with where the other page `drawn` it, so it
+ * judges what was put on screen, whatever path drew it.
+ */
+export interface NetDiagnostics {
+  /** This page's player id (`client.playerId`). */
+  id: string;
+  /** Where this page put its own body this frame; null while it has none (dead, a menu). */
+  self: PlayerPosition | null;
+  /**
+   * Where this page placed every other player's body this frame, by player
+   * id: the pose it rendered, not the newest one it received. Include bodies
+   * off screen; leave out the dead.
+   */
+  drawn: Record<string, PlayerPosition>;
 }
 
 export interface PlayerPosition {

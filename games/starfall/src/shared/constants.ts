@@ -1694,8 +1694,8 @@ export type ShardState = {
 };
 
 /**
- * Host-owned world: the host's working copy, and each guest's dead-reckoned
- * copy of it. On the wire every entity is a row keyed by id that changes only
+ * Host-owned world: the host's working copy, and each guest's copy of it as
+ * drawn on the host's timeline (net/world-sync.ts). On the wire every entity is a row keyed by id that changes only
  * when the entity spawns, dies, turns or changes (net/world-wire.ts); host
  * deadlines in a guest's copy are already converted to the guest's own clock.
  */

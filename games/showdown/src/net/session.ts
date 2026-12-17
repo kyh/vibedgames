@@ -49,8 +49,6 @@ export interface RemoteIntent {
 /** What one message from the host changed, parsed, with the moment it landed. */
 export interface Arrival {
   receivedAt: number;
-  /** The room's host when it landed: whose route it came by. */
-  host: string | null;
   frame: NetFrame | null;
   match: MatchState | null;
   boxes: BoxState[] | null;
@@ -200,9 +198,9 @@ export class Session {
     return this.playerId !== null && this.client.hostId !== null && !this.hostDropped;
   }
 
-  /** Server time now (whole ms), or null until measured — within a round trip of joining. */
-  serverTime() {
-    return this.client.serverClock.synced ? Math.round(this.client.serverNow()) : null;
+  /** Server time `behindMs` ago (whole ms), or null until measured — within a round trip of joining. */
+  serverTime(behindMs = 0) {
+    return this.client.serverClock.synced ? Math.round(this.client.serverNow() - behindMs) : null;
   }
 
   get stats() {
@@ -291,7 +289,6 @@ export class Session {
       cubes: parseCubes(state.cu),
       frame: parseFrame(state.f),
       fx: [],
-      host: this.client.hostId,
       match: parseMatch(state.m),
       receivedAt: performance.now(),
     };
@@ -373,7 +370,6 @@ export class Session {
       cubes: fresh("cu") ? parseCubes(next.cu) : null,
       frame,
       fx: fxFresh && seen.fs !== null ? parseFxBatch(state.fx) : [],
-      host: this.client.hostId,
       match: fresh("m") ? parseMatch(next.m) : null,
       receivedAt: performance.now(),
     });
@@ -399,7 +395,6 @@ export class Session {
       cubes: next.cubes ?? oldest.cubes,
       frame: next.frame ?? oldest.frame,
       fx: [],
-      host: next.host,
       match: next.match ?? oldest.match,
       receivedAt: next.receivedAt,
     });

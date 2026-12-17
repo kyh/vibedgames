@@ -71,6 +71,8 @@ export class Player {
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly baseScale = HERO_SCALE;
   readonly name: HeroName;
+  /** Where the body was last drawn, before pixel snapping (world px). */
+  readonly drawn = { x: 0, y: 0 };
   private lastSwing = -1;
   private lastSpecial = -1;
   private lastRunDust = 0;
@@ -129,14 +131,14 @@ export class Player {
   enterRoom(grid: Grid, x: number, y: number) {
     this.lastEcho = -Infinity;
     this.body.enterRoom(grid, x, y);
-    this.sprite.setPosition(Math.round(x), Math.round(y));
+    this.place(x, y);
   }
 
   /** A duel round reset: alive again at the spawn point. */
   respawn(grid: Grid, x: number, y: number) {
     this.lastEcho = -Infinity;
     this.body.respawn(grid, x, y);
-    this.sprite.setPosition(Math.round(x), Math.round(y));
+    this.place(x, y);
   }
 
   /** The hit juice, for a hit that landed outside this body's own step (a
@@ -262,12 +264,15 @@ export class Player {
 
   render(alpha = 1, dx = 0, dy = 0) {
     const b = this.body;
+    this.renderAt(interp(b.prevX, b.x, alpha) + dx, interp(b.prevY, b.y, alpha) + dy);
+  }
+
+  /** Draw the body's current state at (x, y): a body drawn from its own timeline. */
+  renderAt(x: number, y: number) {
+    const b = this.body;
     this.selectClip(b);
     this.sprite.setFlipX(b.facing < 0);
-    this.sprite.setPosition(
-      Math.round(interp(b.prevX, b.x, alpha) + dx),
-      Math.round(interp(b.prevY, b.y, alpha) + dy),
-    );
+    this.place(x, y);
     this.dashTrail(b.dashing);
 
     if (b.downed) {
@@ -337,7 +342,7 @@ export class Player {
     b.iframes = p.iframes;
     this.selectClip(p);
     this.sprite.setFlipX(p.facing < 0);
-    this.sprite.setPosition(Math.round(p.x), Math.round(p.y));
+    this.place(p.x, p.y);
     this.dashTrail(p.dashing);
 
     if (p.downed) {
@@ -347,5 +352,11 @@ export class Player {
     }
 
     this.sprite.setAlpha(iframeAlpha(p.iframes, p.dead));
+  }
+
+  private place(x: number, y: number) {
+    this.drawn.x = x;
+    this.drawn.y = y;
+    this.sprite.setPosition(Math.round(x), Math.round(y));
   }
 }

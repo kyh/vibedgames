@@ -31,6 +31,7 @@ import { emptyGuestWorld, isSnapshot } from "../net/snapshot.ts";
 import { humanRoster, reconcileHostHeroes, restoreHostState, takeOver } from "../net/host-state.ts";
 import type { HeroPick, OnlineSeat, TakeoverSource } from "../net/host-state.ts";
 import { HostNet } from "../net/host-net.ts";
+import { StepBlend } from "../sim/step-blend.ts";
 import type { HostLink } from "../net/host-net.ts";
 import { inputWire, parseInput } from "../net/input.ts";
 import { NetMirror, parseFrame } from "../net/mirror.ts";
@@ -49,6 +50,7 @@ import { Fx } from "../render/fx.ts";
 import { Hud } from "../render/hud.ts";
 import { Hints } from "../render/hints.ts";
 import { sensePlaytest } from "../playtest/sense.ts";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 
 const INTRO_S = 2.4;
 const MAX_VISUAL_DT = 1 / 30;
@@ -180,9 +182,11 @@ export class GameScene {
   private picks: Record<string, HeroPick> = {};
   private assign: Record<string, OnlineSeat> = {};
   private joinResendAt = -Infinity;
+  private wallAt: number | null = null;
   private matchGeneration: number | null = null;
-  private hostNet = new HostNet();
-  private readonly mirror = new NetMirror();
+  private readonly blend = new StepBlend();
+  private hostNet = new HostNet(this.blend);
+  private readonly mirror: NetMirror;
   private readonly predictor = new OwnHeroPredictor();
   private held: HeldInput = { attack: false, ax: 0, ay: 1, mx: 0, my: 0 };
   private lastSnap: JsonValue | undefined = undefined;
@@ -227,7 +231,9 @@ export class GameScene {
         party: PARTY,
         room: opts.room,
       });
+      this.mirror = new NetMirror(this.net.hostClock);
     } else {
+      this.mirror = new NetMirror();
       this.world = this.createSoloWorld(opts.seed ?? SOLO_SEED);
 
       if (opts.skipIntro === true) {
@@ -324,6 +330,7 @@ export class GameScene {
     }
 
     this.world = this.createSoloWorld(seed);
+    this.blend.forget();
     this.acc = 0;
     this.takedowns = 0;
     this.introTime = INTRO_S;
@@ -350,6 +357,14 @@ export class GameScene {
     return !!net && net.hostId !== null && net.players[net.hostId]?.connected === false;
   }
 
+  private sinceWall() {
+    return this.wallAt === null ? 0 : performance.now() - this.wallAt;
+  }
+
+  private get hostSilent() {
+    return this.online.kind === "guest" && this.predictor.hostSilent;
+  }
+
   private statusLine(me: Unit | null) {
     const status = this.net?.connectionStatus;
 
@@ -362,7 +377,11 @@ export class GameScene {
     }
 
     if (me) {
-      return this.hostDropped ? "Host reconnecting…" : "";
+      if (this.hostDropped) {
+        return "Host reconnecting…";
+      }
+
+      return this.hostSilent ? "Reconnecting…" : "";
     }
 
     return this.world.phase === "ended" ? "" : "Joining the arena…";
@@ -409,10 +428,13 @@ export class GameScene {
       this.fx.lastDeath = null;
     }
 
+    if (this.amHost) {
+      this.blend.draw(this.world, this.net ? this.hostNet.alpha : this.acc / SIM_DT);
+    }
+
     this.countTakedowns();
     this.fx.update(this.world, frameDt);
     const rdt = frameDt * this.fx.scaleNow();
-    this.worldView.smoothUnits = this.online.kind !== "guest";
     this.worldView.sync(this.world, rdt);
     this.statusEl.textContent = this.statusLine(me);
 
@@ -453,6 +475,7 @@ export class GameScene {
 
     this.environment.update(this.world.gameTime);
     this.view.render();
+    this.blend.restore();
   }
 
   private tickLocal(elapsed: number, frameDt: number) {
@@ -460,12 +483,14 @@ export class GameScene {
       this.controls.setMouseMode(true);
       this.drainActionInput();
       this.acc = 0;
+      this.blend.forget();
 
       return;
     }
 
     if (this.introTime < INTRO_S) {
       this.acc = 0;
+      this.blend.forget();
       const me = this.localUnit();
 
       if (me && !this.aimInit) {
@@ -491,6 +516,7 @@ export class GameScene {
     let n = 0;
 
     while (this.acc >= SIM_DT && n < MAX_CATCH_UP_TICKS && this.world.phase === "playing") {
+      this.blend.remember(this.world);
       step(this.world);
       this.acc -= SIM_DT;
       n += 1;
@@ -778,7 +804,8 @@ export class GameScene {
         });
       }
 
-      this.hostNet = new HostNet();
+      this.blend.forget();
+      this.hostNet = new HostNet(this.blend);
       this.hostNet.alreadySent(this.world.fx);
       this.mirror.reset();
       this.predictor.reset();
@@ -852,7 +879,6 @@ export class GameScene {
     }
 
     this.mirrorHost = net.hostId;
-    this.mirror.clock.relearn();
     this.predictor.resend();
   }
 
@@ -902,6 +928,7 @@ export class GameScene {
     const seat = this.prepareOnline();
 
     if (!net || !seat) {
+      this.wallAt = null;
       this.drainActionInput();
 
       return;
@@ -909,6 +936,9 @@ export class GameScene {
 
     this.announcePick(net);
     const host = seat.kind === "host";
+    const wallNow = performance.now();
+    const wallMs = this.wallAt === null ? elapsed * 1000 : wallNow - this.wallAt;
+    this.wallAt = wallNow;
 
     if (host) {
       this.reconcileHeroes(net);
@@ -931,7 +961,7 @@ export class GameScene {
     }
 
     if (host) {
-      this.hostNet.advance(this.world, elapsed * 1000, this.hostLink(net, seat.id));
+      this.hostNet.advance(this.world, wallMs, this.hostLink(net, seat.id));
     } else if (me && this.world.phase === "playing") {
       if (this.hostDropped) {
         this.holdNeutral(me);
@@ -940,8 +970,8 @@ export class GameScene {
       this.predictor.advance(
         me,
         this.world.units,
-        elapsed * 1000,
-        performance.now(),
+        wallMs,
+        wallNow,
         this.world.now,
         this.held,
         (p) => {
@@ -956,6 +986,7 @@ export class GameScene {
     return {
       inputHero: (ownerId) => (ownerId === id ? null : this.intentUnit(net, ownerId)),
       now: () => net.serverNow(),
+      ready: () => net.serverClock.synced || net.connectionStatus === "offline",
       publish: (snap, t) => {
         this.publishedT = t;
         net.updateSharedState({ matchGeneration: this.matchGeneration ?? 0, snap, snapT: t });
@@ -1234,7 +1265,7 @@ export class GameScene {
         const packet = parseInput(payload);
 
         if (packet && from !== seat.id) {
-          this.hostNet.receive(from, packet);
+          this.hostNet.receive(from, packet, this.sinceWall());
         }
 
         break;
@@ -1301,6 +1332,7 @@ export class GameScene {
     this.matchGeneration = (this.matchGeneration ?? 0) + 1;
     this.world.fx.length = 0;
     this.acc = 0;
+    this.blend.forget();
     this.resetMatchPresentation();
     this.hostNet.resync();
     this.hostNet.publishNow(this.world, this.hostLink(net, seat.id));
@@ -1430,6 +1462,7 @@ export class GameScene {
       complete: this.world.phase === "ended",
       fight: me ? sensePlaytest(this.world, me) : null,
       kills: me?.kills ?? 0,
+      net: this.netDiagnostics(),
       online: this.net
         ? {
             authority: this.amHost,
@@ -1446,6 +1479,39 @@ export class GameScene {
       player: me ? { alive: me.alive, hp: me.hp, x: me.x, y: me.y } : undefined,
       score: this.takedowns,
     };
+  }
+
+  private netDiagnostics() {
+    const id = this.net?.playerId;
+
+    if (id === null || id === undefined || id === "") {
+      return null;
+    }
+
+    const drawn: NetDiagnostics["drawn"] = {};
+    let self: NetDiagnostics["self"] = null;
+
+    for (const u of this.world.units.values()) {
+      if (u.kind !== "hero" || u.isBot || !u.alive) {
+        continue;
+      }
+
+      const at = this.worldView.drawnAt(u.id);
+
+      if (!at) {
+        continue;
+      }
+
+      if (u.id === this.localId) {
+        self = at;
+      } else {
+        drawn[u.ownerId] = at;
+      }
+    }
+
+    const net: NetDiagnostics = { drawn, id, self };
+
+    return net;
   }
 
   /** Wrapper-requested pause/resume (see main.ts's setPauseHandlers wiring) —

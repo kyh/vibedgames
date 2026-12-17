@@ -6,7 +6,7 @@ import type { BossPose, EnemyPose, PlayerPose } from "./snapshot.ts";
  * interval plus a quiet route's jitter, so the bracketing snapshot has almost
  * always landed. The Interpolator renders further back when the stream needs it. */
 export const INTERP_MS = 100;
-const TELEPORT = 48;
+const TELEPORT = 240;
 
 interface Point {
   x: number;

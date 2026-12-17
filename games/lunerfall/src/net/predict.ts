@@ -9,6 +9,7 @@ import {
   FROZEN,
   frozenBits,
   heldBits,
+  MAX_TICKS,
   mergePresses,
   pressBits,
   STOMP,
@@ -124,7 +125,7 @@ export class Prediction {
       return null;
     }
 
-    const msg = { room, seq: this.seq, t, ticks: this.outbox };
+    const msg = { room, seq: this.seq, t, ticks: this.outbox.slice(-MAX_TICKS) };
     this.outbox = [];
 
     return msg;

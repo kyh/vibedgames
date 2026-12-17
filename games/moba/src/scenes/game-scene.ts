@@ -3,6 +3,7 @@ import type { AimState, PadButton, StickState } from "@vibedgames/gamepad/phaser
 import { isOfflineRequested } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 import type { MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import type Phaser from "phaser";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 
@@ -16,7 +17,7 @@ import { DEPTH } from "../three/projection.ts";
 import { dealDamage, isEnemy } from "../sim/combat.ts";
 import { dist2 } from "../sim/math.ts";
 import type { Vec2 } from "../sim/math.ts";
-import { createWorld, dashHero, issueOrder, spawnHero, step } from "../sim/world.ts";
+import { createWorld, dashHero, issueOrder, settleBody, spawnHero, step } from "../sim/world.ts";
 import { buyUpgrade } from "../sim/siege.ts";
 import { BOSS_NAME, SIEGE, TEAM_SIZE, UPGRADES } from "../data/siege.ts";
 import type { UpgradeId } from "../data/siege.ts";
@@ -42,6 +43,9 @@ import {
 import type { Intent } from "../net/protocol.ts";
 import { restoreHostState, seatsOf } from "../net/host-state.ts";
 import type { OnlineSeat } from "../net/host-state.ts";
+import { GuestInput } from "../net/guest-input.ts";
+import { INPUT_KEEPALIVE_MS, INPUT_STARVED_MS, isTimed } from "../net/input.ts";
+import type { TimedIntent } from "../net/input.ts";
 import { GuestMirror, placeFollowers } from "../net/mirror.ts";
 import { HeroPredictor } from "../net/predict.ts";
 import { emptyGuestWorld, encodeWorld, sharedSnapAt, sharedSnapshot } from "../net/snapshot.ts";
@@ -53,11 +57,14 @@ const DEFAULT_SEED = 1234;
 const LANE_SKIP_MAX_S = 45;
 const LANE_SKIP_CONTACT = 900;
 const LANE_POST_OFFSET = 110;
-const SIM_CATCHUP_S = 0.2;
 const SIM_STEPS_MAX = 6;
 const HOST_STALL_MS = 4000;
 const ONLINE_FALLBACK_MS = 8000;
 const TELEPORT_PX = 120;
+const POSE_WINDOW_MS = 4000;
+const POSE_MAX_PX = 600;
+const TAKEOVER_EASE_PX = 400;
+const EASE_MS = 150;
 
 const ABILITY_KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 
@@ -211,7 +218,12 @@ export class GameScene extends Scene {
   private netFx: FxEvent[] = [];
   private fxShipped = 0;
   private encoder = new TickEncoder();
-  private readonly acks = new Map<string, { seq: number; at: number }>();
+  private readonly inputs = new Map<string, GuestInput>();
+  private hostTick = 0;
+  private adoptedAt = 0;
+  private readonly restated = new Set<string>();
+  private readonly easing = new Map<string, Vec2>();
+  private lastSentAt = 0;
   private lastStamp = 0;
   private keyframeAt = 0;
   private keyframeStamp: number | null = null;
@@ -281,7 +293,10 @@ export class GameScene extends Scene {
     this.netFx = [];
     this.fxShipped = 0;
     this.encoder = new TickEncoder();
-    this.acks.clear();
+    this.inputs.clear();
+    this.restated.clear();
+    this.easing.clear();
+    this.lastSentAt = 0;
     this.lastStamp = 0;
     this.keyframeAt = 0;
     this.keyframeStamp = null;
@@ -447,7 +462,7 @@ export class GameScene extends Scene {
     });
 
     this.net = net;
-    this.mirror = new GuestMirror(this.world);
+    this.mirror = new GuestMirror(this.world, net.hostClock);
     this.predictor = new HeroPredictor();
     net.subscribe(() => {
       this.onNetChange(net);
@@ -495,6 +510,7 @@ export class GameScene extends Scene {
 
       if (!net.isHost) {
         this.mirror?.hostChanged();
+        this.predictor?.hostChanged();
         this.restateOrder = true;
       }
     }
@@ -594,18 +610,103 @@ export class GameScene extends Scene {
       return;
     }
 
-    const u = this.world.units.get(`h-${from}`);
+    if (isTimed(intent)) {
+      this.inputOf(from).buffer.push(intent, this.firstTickFor());
 
-    if (!u) {
       return;
     }
 
-    if (intent.seq !== undefined) {
-      this.acks.set(u.id, { at: this.world.now, seq: intent.seq });
+    const u = this.world.units.get(`h-${from}`);
+
+    if (u && (u.alive || (intent.kind === "aim" && !intent.firing))) {
+      this.applyIntent(u, intent);
+    }
+  }
+
+  private inputOf(ownerId: string) {
+    let input = this.inputs.get(ownerId);
+
+    if (!input) {
+      input = new GuestInput();
+      this.inputs.set(ownerId, input);
     }
 
-    if (u.alive || (intent.kind === "aim" && !intent.firing)) {
-      this.applyIntent(u, intent);
+    return input;
+  }
+
+  private firstTickFor() {
+    const since = this.hostClock === null ? 0 : Math.max(0, performance.now() - this.hostClock);
+
+    return this.hostTick + 1 + Math.floor((this.acc * 1000 + since) / (SIM_DT * 1000));
+  }
+
+  private playGuestInputs() {
+    const players = this.net?.players ?? {};
+    const playing = this.world.phase === "playing";
+
+    for (const [ownerId, input] of this.inputs) {
+      if (!(ownerId in players)) {
+        this.inputs.delete(ownerId);
+        continue;
+      }
+
+      const hero = playing ? (this.world.units.get(`h-${ownerId}`) ?? null) : null;
+      input.step(this.hostTick, this.world, hero, (u, p) => {
+        this.playGuestInput(u, p, ownerId);
+      });
+    }
+  }
+
+  private playGuestInput(u: Unit, p: TimedIntent, ownerId: string) {
+    if (p.kind === "pose") {
+      this.takePose(u, p, ownerId);
+    } else if (u.alive || (p.kind === "aim" && !p.firing)) {
+      this.applyIntent(u, p);
+    }
+  }
+
+  private takePose(u: Unit, p: Vec2, ownerId: string) {
+    if (
+      !u.alive ||
+      this.restated.has(ownerId) ||
+      performance.now() - this.adoptedAt > POSE_WINDOW_MS ||
+      dist2(u, p) > POSE_MAX_PX * POSE_MAX_PX
+    ) {
+      return;
+    }
+
+    this.restated.add(ownerId);
+    const drawn = this.poseOf(u.id) ?? { x: u.x, y: u.y };
+    u.x = p.x;
+    u.y = p.y;
+    settleBody(this.world, u);
+    this.easeFrom(u, drawn);
+  }
+
+  private easeFrom(u: Unit, drawn: Vec2) {
+    const x = drawn.x - u.x;
+    const y = drawn.y - u.y;
+
+    if (Math.hypot(x, y) > TAKEOVER_EASE_PX) {
+      this.easing.delete(u.id);
+
+      return;
+    }
+
+    this.easing.set(u.id, { x, y });
+    this.prevPos.set(u.id, { x: u.x, y: u.y });
+  }
+
+  private easeOff(deltaMs: number) {
+    const k = Math.exp(-Math.max(0, deltaMs) / EASE_MS);
+
+    for (const [id, off] of this.easing) {
+      off.x *= k;
+      off.y *= k;
+
+      if (Math.hypot(off.x, off.y) < 0.25 || !this.world.units.has(id)) {
+        this.easing.delete(id);
+      }
     }
   }
 
@@ -667,7 +768,9 @@ export class GameScene extends Scene {
         break;
       }
 
-      case "join": {
+      case "join":
+      case "keep":
+      case "pose": {
         break;
       }
 
@@ -789,7 +892,7 @@ export class GameScene extends Scene {
   }
 
   private prepareOnlineHost(net: MultiplayerClient) {
-    if (this.adoptedHost || !this.amHost) {
+    if (this.adoptedHost || !this.amHost || !net.serverClock.synced) {
       return;
     }
 
@@ -800,31 +903,67 @@ export class GameScene extends Scene {
 
     const replica = this.mirror?.resumable ?? null;
     const held = this.predictor?.order ?? null;
+    const pose = replica ? (this.predictor?.pose ?? null) : null;
+    const drawn = replica ? this.drawnBodies() : new Map<string, Vec2>();
 
     const restored = ours
       ? seatsOf(this.world)
       : restoreHostState(this.world, replica ? encodeWorld(replica) : this.roomSnapshot(net));
 
-    const me = this.player;
-
-    if (held && me) {
-      issueOrder(this.world, me, held);
-    }
-
+    this.carryOwnHero(pose, held);
     this.assign = restored.seats;
     this.picks = { ...this.picks, ...restored.picks };
     this.adoptedHost = true;
+    this.adoptedAt = performance.now();
     this.worldIsSim = true;
     this.mirror?.reset();
     this.predictor?.reset();
     this.netFx = [];
     this.fxShipped = this.world.fx.length;
-    this.acks.clear();
+    this.inputs.clear();
+    this.restated.clear();
     this.prevPos.clear();
+    this.easing.clear();
+    this.easeAll(drawn);
     this.acc = 0;
     this.hostClock = null;
     this.lastStamp = Math.round(net.serverNow());
     this.publishKeyframe(net);
+  }
+
+  private drawnBodies() {
+    const drawn = new Map<string, Vec2>();
+
+    for (const u of this.world.units.values()) {
+      if (u.kind !== "structure" && u.alive) {
+        drawn.set(u.id, { x: u.x, y: u.y });
+      }
+    }
+
+    return drawn;
+  }
+
+  private carryOwnHero(pose: Vec2 | null, held: Order | null) {
+    const me = this.player;
+
+    if (pose && me?.alive === true) {
+      me.x = pose.x;
+      me.y = pose.y;
+    }
+
+    if (held && me) {
+      issueOrder(this.world, me, held);
+    }
+  }
+
+  private easeAll(drawn: Map<string, Vec2>) {
+    for (const [id, at] of drawn) {
+      const u = this.world.units.get(id);
+
+      if (u?.alive === true) {
+        this.easeFrom(u, at);
+      }
+    }
   }
 
   private cmd(intent: Intent) {
@@ -862,8 +1001,13 @@ export class GameScene extends Scene {
       return;
     }
 
-    const seq = this.predictor?.input(intent, performance.now());
-    this.net?.sendToHost(INTENT_EVENT, seq === undefined ? intent : { ...intent, seq });
+    this.sendGuest(intent);
+  }
+
+  private sendGuest(intent: Intent) {
+    const stamp = this.predictor?.input(intent);
+    this.lastSentAt = performance.now();
+    this.net?.sendToHost(INTENT_EVENT, stamp ? { ...intent, ...stamp } : intent);
   }
 
   get controlsPaused() {
@@ -1955,16 +2099,25 @@ export class GameScene extends Scene {
     const now = performance.now();
     const elapsed = this.hostClock === null ? deltaMs : now - this.hostClock;
     this.hostClock = now;
-    this.acc += Math.min(SIM_CATCHUP_S, elapsed / 1000);
+    this.easeOff(elapsed);
+    this.acc += Math.max(0, elapsed) / 1000;
     const stampNow = this.net?.serverNow(now) ?? now;
     let steps = 0;
 
     while (this.acc >= SIM_DT && steps < SIM_STEPS_MAX) {
-      this.rememberPositions();
-      step(this.world, SIM_DT);
       this.acc -= SIM_DT;
       steps += 1;
+      this.hostTick += 1;
+      this.playGuestInputs();
+      this.rememberPositions();
+      step(this.world, SIM_DT);
       this.shipStep(stampNow - this.acc * 1000);
+    }
+
+    if (this.acc >= SIM_DT) {
+      const skipped = Math.floor(this.acc / SIM_DT);
+      this.acc -= skipped * SIM_DT;
+      this.hostTick += skipped;
     }
   }
 
@@ -1988,22 +2141,24 @@ export class GameScene extends Scene {
     }
 
     const cur = this.world.units.get(id) ?? this.world.projectiles.get(id);
-    const prev = this.prevPos.get(id);
 
-    if (!cur || !prev) {
+    if (!cur) {
       return null;
     }
 
+    const off = this.easing.get(id);
+    const prev = this.prevPos.get(id) ?? cur;
     const dx = cur.x - prev.x;
     const dy = cur.y - prev.y;
 
-    if (dx * dx + dy * dy > TELEPORT_PX * TELEPORT_PX) {
+    const k =
+      dx * dx + dy * dy > TELEPORT_PX * TELEPORT_PX ? 1 : PhaserMath.Clamp(this.acc / SIM_DT, 0, 1);
+
+    if (!off && k === 1) {
       return null;
     }
 
-    const k = PhaserMath.Clamp(this.acc / SIM_DT, 0, 1);
-
-    return { x: prev.x + dx * k, y: prev.y + dy * k };
+    return { x: prev.x + dx * k + (off?.x ?? 0), y: prev.y + dy * k + (off?.y ?? 0) };
   };
 
   private shipStep(stamp: number) {
@@ -2029,18 +2184,18 @@ export class GameScene extends Scene {
       return;
     }
 
-    const tick = this.encoder.encode(this.world, this.lastStamp, fx, this.ackRows());
+    const tick = this.encoder.encode(this.world, this.lastStamp, fx, this.ackRows(net));
     net.sendEvent(TICK_EVENT, tick, { except: net.playerId });
   }
 
-  private ackRows() {
+  private ackRows(net: MultiplayerClient) {
     const rows: [string, number, number][] = [];
 
-    for (const [heroId, ack] of this.acks) {
-      if (this.world.units.has(heroId)) {
-        rows.push([heroId, ack.seq, Math.round(this.world.now - ack.at)]);
-      } else {
-        this.acks.delete(heroId);
+    for (const [ownerId, { buffer }] of this.inputs) {
+      const heroId = `h-${ownerId}`;
+
+      if (buffer.ack > 0 && ownerId in net.players && this.world.units.has(heroId)) {
+        rows.push([heroId, buffer.ack, Math.round(this.world.now - buffer.ackAt)]);
       }
     }
 
@@ -2096,6 +2251,10 @@ export class GameScene extends Scene {
     }
 
     if (this.amHost) {
+      if (!net.serverClock.synced) {
+        return;
+      }
+
       this.prepareOnlineHost(net);
 
       if (net.playerId !== null && net.playerId !== "" && (this.picks[net.playerId] ?? "") === "") {
@@ -2142,17 +2301,22 @@ export class GameScene extends Scene {
     const now = performance.now();
     mirror.frame(now, this.playerId);
     const host = mirror.latest;
-    predictor.frame(host?.units.get(this.playerId), host, now);
+
+    if (this.restateOrder && host && net.hostId !== null && net.hostId !== "" && this.seated) {
+      this.restate(predictor);
+    }
+
+    const silent = mirror.lastTickAt > 0 && now - mirror.lastTickAt > INPUT_STARVED_MS;
+    predictor.frame(host?.units.get(this.playerId), host, now, silent);
     predictor.draw(this.world);
     placeFollowers(this.world);
 
-    if (this.restateOrder && net.hostId !== null && net.hostId !== "" && this.seated) {
-      this.restateOrder = false;
-      const { order } = predictor;
-
-      if (order) {
-        this.cmd({ kind: "order", order });
-      }
+    if (
+      this.seated &&
+      (predictor.walking || this.sentAim.firing) &&
+      now - this.lastSentAt >= INPUT_KEEPALIVE_MS
+    ) {
+      this.sendGuest({ kind: "keep" });
     }
 
     this.watchHostStall(mirror.lastTickAt, now);
@@ -2165,6 +2329,20 @@ export class GameScene extends Scene {
 
     if (me) {
       this.view.playerTeam = me.team;
+    }
+  }
+
+  private restate(predictor: HeroPredictor) {
+    this.restateOrder = false;
+    predictor.hostChanged();
+    const { pose, order } = predictor;
+
+    if (pose) {
+      this.sendGuest({ kind: "pose", x: pose.x, y: pose.y });
+    }
+
+    if (order) {
+      this.cmd({ kind: "order", order });
     }
   }
 
@@ -2288,8 +2466,9 @@ export class GameScene extends Scene {
     this.assign = {};
     this.netFx = [];
     this.fxShipped = 0;
-    this.acks.clear();
+    this.inputs.clear();
     this.prevPos.clear();
+    this.easing.clear();
     this.acc = 0;
     this.hostClock = null;
 
@@ -2320,6 +2499,32 @@ export class GameScene extends Scene {
     return h ? Math.round(this.damageDealt) + h.kills * 500 + h.assists * 200 : 0;
   }
 
+  private netDiagnostics() {
+    const id = this.net?.playerId;
+
+    if (!this.online || id === undefined || id === null || id === "") {
+      return null;
+    }
+
+    const drawn: NetDiagnostics["drawn"] = {};
+
+    for (const u of this.world.units.values()) {
+      const h = u.hero;
+
+      if (h && !h.isBot && u.alive && u.id !== this.playerId) {
+        const { x, y } = this.poseOf(u.id) ?? u;
+        drawn[h.ownerId] = { x, y };
+      }
+    }
+
+    const me = this.player;
+    const self = me?.alive === true ? (this.poseOf(me.id) ?? me) : null;
+
+    const net: NetDiagnostics = { drawn, id, self: self ? { x: self.x, y: self.y } : null };
+
+    return net;
+  }
+
   diagnostics() {
     const me = this.player;
     const h = me?.hero;
@@ -2329,6 +2534,7 @@ export class GameScene extends Scene {
       entities: this.world.units.size,
       frame: this.game.loop.frame,
       fx: this.view.fxCounts(),
+      net: this.netDiagnostics(),
       phase: this.world.phase,
       player: me
         ? {

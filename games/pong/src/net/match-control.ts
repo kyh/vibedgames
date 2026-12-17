@@ -1,4 +1,4 @@
-import type { JsonValue, MultiplayerConnectionStatus, TickInfo } from "@vibedgames/multiplayer";
+import type { JsonValue, TickInfo } from "@vibedgames/multiplayer";
 
 import { MP_MAX_PLAYERS, OFFLINE_FALLBACK_MS, TICK_RATE } from "../shared/constants.ts";
 import type { SlotInput } from "../shared/input.ts";
@@ -36,7 +36,6 @@ export class MatchControl {
   private shownTick = 0;
   private resyncAsked = -1;
   private rebaseWanted = -1;
-  private lastStatus: MultiplayerConnectionStatus;
 
   constructor(room: string, held: SlotInput) {
     this.net = new NetSession({
@@ -53,10 +52,6 @@ export class MatchControl {
     });
     this.scopeName = this.nextSoloScope();
     this.current = new LocalDriver(soloOpening(0, held), 0);
-    this.lastStatus = this.net.connectionStatus;
-    this.net.client.subscribe(() => {
-      this.noteStatus();
-    });
   }
 
   get driver() {
@@ -118,17 +113,6 @@ export class MatchControl {
 
   destroy() {
     this.net.client.destroy();
-  }
-
-  private noteStatus() {
-    const status = this.net.connectionStatus;
-    const { current } = this;
-
-    if (current.kind === "tick" && status === "connected" && this.lastStatus === "reconnecting") {
-      current.relearn();
-    }
-
-    this.lastStatus = status;
   }
 
   private nextSoloScope() {

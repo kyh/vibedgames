@@ -62,8 +62,9 @@ export class PlayerNet {
     this.remoteFire = deps.remoteFire;
   }
 
-  netSend(delta: number, now: number) {
-    if (this.sendRate.due(delta)) {
+  /** `elapsedMs`: real wall-clock time since the last frame. */
+  netSend(elapsedMs: number, now: number) {
+    if (this.sendRate.due(elapsedMs)) {
       this.pushMyState(now);
     }
   }

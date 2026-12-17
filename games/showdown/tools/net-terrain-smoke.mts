@@ -51,7 +51,8 @@ test("a row comes back at its wire precision, cues and all", () => {
   titan.rank = 0;
   titan.evadeCooldown = 1.234;
   titan.applyKnock(-3.3, 4.4);
-  titan.ack.take(17, 500);
+  titan.ack.schedule({ dir: -1, kind: "input", look: null, seq: 17, tick: 0 }, 0);
+  titan.ack.due(1, 500);
   host.elapsed = 0.75;
   const { super: slam } = BRAWLERS.titan;
   assert.ok(slam.kind === "leap");

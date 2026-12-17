@@ -164,16 +164,6 @@ export class PeerRoster {
     return entry.interp.renderTime(perfNow);
   }
 
-  /** My own connection came back: every peer's updates now reach me by a new
-   *  route. A clock still timed by the old, quicker one would run their ships
-   *  past the newest update until its window forgot it, so each measures its
-   *  route afresh, easing onto it without a jump. */
-  relearn() {
-    for (const entry of this.entries.values()) {
-      entry.clock.relearn();
-    }
-  }
-
   /** Host targeting: a guest's newest pose led toward the present along its
    *  velocity (capped), not where the guest is drawn 100 ms in the past. */
   lead(id: string, perfNow: number) {

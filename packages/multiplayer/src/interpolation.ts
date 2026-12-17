@@ -61,9 +61,11 @@ export interface InterpolatorOptions<T> {
 interface Sample<T> {
   t: number;
   value: T;
+  bridged?: boolean;
 }
 
 const CLOCK_RESTART_MS = 1000;
+const CLOCK_JUMP_MS = 3_600_000;
 const DEFAULT_GAP_MS = 50;
 const GAP_HISTORY = 8;
 const MIN_SILENCE_MS = 300;
@@ -75,7 +77,7 @@ const MIN_SILENCE_MS = 300;
  *
  * Senders that go quiet while idle are handled: after a long gap the entity
  * holds its old value until one send interval before the new update, rather
- * than gliding across the whole gap.
+ * than gliding across the whole gap, and never extrapolates across it.
  */
 export class Interpolator<T> {
   readonly clock: SenderClock;
@@ -86,6 +88,7 @@ export class Interpolator<T> {
   private readonly ownsClock: boolean;
   private readonly samples: Sample<T>[] = [];
   private readonly gaps: number[] = [];
+  private bridging = false;
 
   constructor(options: InterpolatorOptions<T>) {
     this.ownsClock = options.clock === undefined;
@@ -120,7 +123,7 @@ export class Interpolator<T> {
         return false;
       }
 
-      if (sentAt < newest.t) {
+      if (sentAt < newest.t || sentAt - newest.t > CLOCK_JUMP_MS) {
         this.clear();
 
         if (this.ownsClock) {
@@ -132,7 +135,8 @@ export class Interpolator<T> {
     }
 
     this.clock.observe?.(sentAt, receivedAt);
-    this.samples.push({ t: sentAt, value });
+    this.samples.push({ bridged: this.bridging, t: sentAt, value });
+    this.bridging = false;
 
     while (this.samples.length > this.capacity) {
       this.samples.shift();
@@ -157,13 +161,13 @@ export class Interpolator<T> {
     }
 
     const renderAt = this.renderTime(localNow);
-    countFrame(renderAt - last.t, this.maxExtrapolateMs);
+    countFrame(renderAt, last.t, this.maxExtrapolateMs);
 
     if (renderAt >= last.t) {
       const prev = samples.at(-2);
       const ahead = Math.min(renderAt - last.t, this.maxExtrapolateMs);
 
-      if (prev === undefined || ahead <= 0) {
+      if (prev === undefined || ahead <= 0 || last.bridged === true) {
         return last.value;
       }
 
@@ -199,6 +203,7 @@ export class Interpolator<T> {
   clear() {
     this.samples.length = 0;
     this.gaps.length = 0;
+    this.bridging = false;
   }
 
   private bridgeGap(newest: Sample<T>, sentAt: number) {
@@ -221,6 +226,7 @@ export class Interpolator<T> {
 
     if (gap > Math.max(typical * 3, MIN_SILENCE_MS) && sentAt - typical > newest.t) {
       this.samples.push({ t: sentAt - typical, value: newest.value });
+      this.bridging = true;
     }
   }
 }

@@ -11,7 +11,14 @@ import {
   WIN_SCORE,
 } from "../src/shared/constants.ts";
 import { exactCos, exactExp, exactSin } from "../src/shared/exact-math.ts";
-import { INPUT_COUNTER, bump, encodeInput, paddleStep, readInput } from "../src/shared/input.ts";
+import {
+  INPUT_COUNTER,
+  bump,
+  encodeInput,
+  paddleStep,
+  readInput,
+  readStamp,
+} from "../src/shared/input.ts";
 import type { SlotInput } from "../src/shared/input.ts";
 import { SERVE_DELAY_TICKS, cloneSim, newMatch, simChecksum, stepSim } from "../src/shared/sim.ts";
 import type { HitEvent, SimEvent, SimState, Slot } from "../src/shared/sim.ts";
@@ -265,7 +272,8 @@ test("a bank reflects the overshoot and ends the slice", () => {
 
 test("inputs round-trip; anything else reads as no input", () => {
   const input: SlotInput = { c: 3, k: INPUT_COUNTER - 1, x: paddleStep(-2.2) };
-  assert.deepEqual(readInput(encodeInput(input)), input);
+  assert.deepEqual(readInput(encodeInput(input, { at: 12, back: 1 })), input);
+  assert.deepEqual(readStamp(encodeInput(input, { at: 12, back: 1 })), { at: 12, back: 1 });
   assert.equal(paddleStep(99), paddleStep(4.5));
 
   for (const wire of [
@@ -275,12 +283,16 @@ test("inputs round-trip; anything else reads as no input", () => {
     "x",
     [],
     [1, 2],
+    [1, 2, 3],
     [1, 2, 3, 4],
-    [1.5, 0, 0],
-    [0, 16, 0],
-    [0, 0, -1],
-    [999, 0, 0],
-    ["1", 0, 0],
+    [1, 2, 3, 4, 5, 6],
+    [1.5, 0, 0, 0, 0],
+    [0, 16, 0, 0, 0],
+    [0, 0, -1, 0, 0],
+    [999, 0, 0, 0, 0],
+    ["1", 0, 0, 0, 0],
+    [0, 0, 0, -1, 0],
+    [0, 0, 0, 0, 0.5],
   ]) {
     assert.equal(readInput(wire), null, JSON.stringify(wire));
   }

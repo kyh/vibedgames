@@ -1,5 +1,10 @@
 import { Reconciler } from "@vibedgames/multiplayer";
-import { INPUT_KEEPALIVE_MS, MAX_CATCH_UP_TICKS, SIM_DT } from "../data/config.ts";
+import {
+  INPUT_KEEPALIVE_MS,
+  INPUT_STARVED_MS,
+  MAX_CATCH_UP_TICKS,
+  SIM_DT,
+} from "../data/config.ts";
 import { castableDef, predictMotion } from "../sim/abilities.ts";
 import type { Vec2 } from "../sim/math.ts";
 import { expireStatuses } from "../sim/stats.ts";
@@ -16,6 +21,7 @@ const SENT_MEMORY_MS = 2000;
 const SAME_MOTION_MS = 150;
 const CAST_BUFFER_LEAD = 350;
 const CAST_BUFFER_MS = 300;
+const SILENCE_STEP_MS = 100;
 
 /** Held controls this frame (world-space move, aim, attack). */
 export interface HeldInput {
@@ -117,12 +123,20 @@ export class OwnHeroPredictor {
   private readonly cooling = new Map<AbilityKey, number>();
   private queued: QueuedMotion | null = null;
   private hostAlive = true;
+  private heard = false;
+  private silentMs = 0;
 
   /** The error still being eased out, for diagnostics. */
   get correction() {
     const { x, y } = this.reconciler.pending;
 
     return Math.hypot(x, y);
+  }
+
+  /** No frame from the host for INPUT_STARVED_MS of this page's running time
+   *  (an outage): the hero stands, as the host stands it for want of input. */
+  get hostSilent() {
+    return this.silentMs > INPUT_STARVED_MS;
   }
 
   /** Forget the body (a new match, a new host): the next advance starts from
@@ -143,9 +157,12 @@ export class OwnHeroPredictor {
     this.last = null;
   }
 
-  /** What the host says about the hero; call for every frame received. */
+  /** What the host says about the hero; call for every frame received. A
+   *  report acking an input older than the sent memory (frames an outage held
+   *  back) cannot be placed on the predicted path and corrects nothing. */
   hostUpdate(report: OwnReport) {
     const { body } = this;
+    this.heard = true;
 
     if (!body) {
       return;
@@ -169,6 +186,10 @@ export class OwnHeroPredictor {
     this.adoptHostMotion(body, report);
     const sent = report.ack === null ? undefined : this.sentAt.get(report.ack);
 
+    if (report.ack !== null && sent === undefined) {
+      return;
+    }
+
     const at =
       sent === undefined || report.ackAt === null ? undefined : sent + (report.n - report.ackAt);
 
@@ -190,6 +211,9 @@ export class OwnHeroPredictor {
       this.start(me, localNow, simNow);
     }
 
+    this.silentMs = this.heard ? 0 : this.silentMs + Math.min(elapsedMs, SILENCE_STEP_MS);
+    this.heard = false;
+    const input = this.steering(held);
     this.acc += elapsedMs;
     const drift = simNow - (this.simAt + this.acc);
 
@@ -202,7 +226,7 @@ export class OwnHeroPredictor {
     while (this.acc >= TICK_MS && ticks < MAX_CATCH_UP_TICKS) {
       this.acc -= TICK_MS;
       ticks += 1;
-      this.runTick(me, props, held, send);
+      this.runTick(me, props, input, send);
     }
 
     if (this.acc >= TICK_MS) {
@@ -225,9 +249,10 @@ export class OwnHeroPredictor {
     }
 
     writeBody(me, body);
+    const input = this.steering(held);
 
     if (me.alive && this.hostAlive && this.acc > 0) {
-      setHeroInput(me, held.mx, held.my, held.ax, held.ay, held.attack);
+      setHeroInput(me, input.mx, input.my, input.ax, input.ay, input.attack);
       this.scratch.now = this.simAt + this.acc;
       stepBody(this.scratch, me, this.acc / 1000, props);
     } else if (held.ax !== 0 || held.ay !== 0) {
@@ -255,6 +280,10 @@ export class OwnHeroPredictor {
       const slot = me.abilities[key];
       slot.readyAt = Math.max(slot.readyAt, until + shift);
     }
+  }
+
+  private steering(held: HeldInput) {
+    return this.hostSilent ? { ...held, attack: false, mx: 0, my: 0 } : held;
   }
 
   private start(me: Unit, localNow: number, simNow: number) {

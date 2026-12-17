@@ -41,7 +41,7 @@ pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed repl
 | `?seed=<int>`      | deterministic first match: arena, spawns, bot kits and every bot decision                                  |
 | `?auto=<brawler>`  | skip the menu and start as `dusty` / `ace` / `fuse` / `titan` / `rowan` / `nyx` / `moss` / `flint` / `pip` |
 | `?zoom=<factor>`   | camera distance multiplier (default `1`)                                                                   |
-| `?speed=<n>`       | simulation steps per rendered frame, 1–16 (fast-forward for tests)                                         |
+| `?speed=<n>`       | solo fast-forward: the sim runs 1–16× wall-clock time (for tests)                                          |
 | `?ss=<factor>`     | supersample factor 0–3, overriding the quality tier's pixel ratio                                          |
 | `?online`          | instant online match; `&room=CODE` picks a lobby, `&name=NAME` your name                                   |
 | `?offline=1`       | never dial the party server — PLAY ONLINE is hidden, `?online` plays solo                                  |
@@ -86,7 +86,7 @@ frame rate drops, unless the player chooses a tier under ⚙.
 ## Multiplayer
 
 Host-authoritative via `@vibedgames/multiplayer`: the first player in a room runs
-the brawl. Rooms hold eight seats (`showdown-v5-<code>`, public room when no code;
+the brawl. Rooms hold eight seats (`showdown-v6-<code>`, public room when no code;
 the version changes whenever the wire format does, so tabs on an old bundle never
 share a match with new ones) and bots fill whatever humans leave empty; a human
 arriving mid-brawl spectates and is seated for the next one, which the host starts
@@ -96,9 +96,18 @@ never opens a socket, and `?offline=1` forces solo.
 
 Netcode (`src/net/`):
 
-- **Intents go to the host only**, each with a sequence number: movement as one
-  of 32 headings, at most 30 a second, plus attack, super and evade. A guest moves
-  its own body by exactly what it sent, so both copies run the same input.
+- **Every client steps the sim on wall-clock fixed steps** of 1/60 s (an
+  accumulator, catching up at most 0.25 s after a stall), and draws the bodies
+  it simulates between their last two steps by how far into the next one the
+  frame falls. A guest's prediction and the host's copy of its body therefore
+  integrate exactly the same steps.
+- **Intents go to the host only**, each with a sequence number and the guest's
+  sim step: movement as one of 32 headings, at most 30 a second, plus attack,
+  super and evade. A guest moves its own body by exactly what it sent, so both
+  copies run the same input, and the host replays each guest's intents spaced
+  as the guest's steps were, a small adaptive buffer behind (`IntentAck`), so
+  jitter on the way does not stretch or squeeze how long an input was held.
+  Input held while the host was unreachable goes out the moment it is again.
 - **The host publishes 30 snapshots a second** (`FixedRate`): one integer row per
   brawler with trailing zeros dropped, about 0.5 KB for eight, of which only the
   leaves that changed travel (under 0.3 KB a tick in a busy brawl). The roster,
@@ -120,8 +129,8 @@ Netcode (`src/net/`):
   needs (`Interpolator` on a `RemoteClock` read off the frames' arrivals, so the
   relay's latency and jitter are learned): motion is even however frames
   arrive, a muzzle flash leaves the muzzle it belongs to, and a change of host
-  keeps the timeline — the clock relearns the new host's route and eases onto
-  it.
+  keeps the timeline — the client's `hostClock` relearns the new host's route
+  and eases onto it.
 - **Loot stays the host's.** Power cubes go to whichever body the host's sim
   walks over them first, bots and guests' copies alike, and boxes break on the
   host's damage. The room's first-come claims would only settle the rare race a
@@ -129,8 +138,10 @@ Netcode (`src/net/`):
   round trip or an undo for every bot's pickup, and a guest's word for where its
   body stands.
 - `window.__GAME_DIAGNOSTICS__.online.net` reports snapshot rate and size, the
-  guest's lag behind the host, its last correction and the render delay behind
-  server time.
+  guest's lag behind the host, its last correction and a tally of them, the
+  render delay behind server time, and on the host the input buffer.
+  `__GAME_DIAGNOSTICS__.net` is the `vg check net` contract: this page's own
+  body and every other human's body as drawn this frame.
 
 ```bash
 pnpm dev:party                                    # party server on :8787

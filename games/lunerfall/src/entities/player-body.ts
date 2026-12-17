@@ -116,6 +116,8 @@ export class PlayerBody {
   y: number;
   prevX = 0;
   prevY = 0;
+  /** Bumps on every jump that is not motion (room entry, respawn, restore): a viewer starts its trail afresh. */
+  warps = 0;
   vx = 0;
   vy = 0;
   facing: 1 | -1 = 1;
@@ -219,6 +221,7 @@ export class PlayerBody {
 
   /** Restore without simulating, emitting effects or refreshing cooldowns. */
   restore(state: PlayerBodyCheckpoint) {
+    this.warps += 1;
     this.x = state.x;
     this.y = state.y;
     this.prevX = state.prevX;
@@ -352,6 +355,7 @@ export class PlayerBody {
   }
 
   enterRoom(grid: Grid, x: number, y: number) {
+    this.warps += 1;
     this.grid = grid;
     this.x = x;
     this.y = y;

@@ -128,6 +128,16 @@ export class NetSession {
     return this.client.serverNow(localNow);
   }
 
+  /** Whether `serverNow()` reads the room's server time yet: stamp nothing before. */
+  get clockSynced() {
+    return this.client.serverClock.synced;
+  }
+
+  /** The clock every stream from the room's host draws on; it relearns itself when the host changes. */
+  get hostClock() {
+    return this.client.hostClock;
+  }
+
   get playerId() {
     return this.client.playerId;
   }

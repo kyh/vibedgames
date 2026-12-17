@@ -1,4 +1,4 @@
-import { Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
+import { Interpolator, lerp } from "@vibedgames/multiplayer";
 import type { Player } from "@vibedgames/multiplayer";
 
 import { RIVAL_DELAY_MS, RIVAL_EXTRAPOLATE_MS } from "../shared/constants.ts";
@@ -55,13 +55,8 @@ export const lerpPose = (a: PacPose, b: PacPose, alpha: number) => {
   return alpha <= 1 ? { x, z } : { x: clampToCell(b.x, x), z: clampToCell(b.z, z) };
 };
 
-const cellsApart = (a: PacPose, b: PacPose) =>
-  Math.abs(Math.round(a.x) - Math.round(b.x)) + Math.abs(Math.round(a.z) - Math.round(b.z));
-
 export class PacTrack {
-  private readonly clock = new RemoteClock();
   private readonly interp = new Interpolator<PacPose>({
-    clock: this.clock,
     delayMs: RIVAL_DELAY_MS,
     lerp: lerpPose,
     maxExtrapolateMs: RIVAL_EXTRAPOLATE_MS,
@@ -69,13 +64,12 @@ export class PacTrack {
   private spawn = Number.NaN;
 
   /**
-   * Feed the sender's latest report. Call it every frame: a repeat is ignored
-   * (its stamp, spawn and cell match the newest, so nothing here fires either).
+   * Feed the sender's latest report. Call it every frame: a repeat is ignored.
+   * Only a new spawn counter (a respawn or round restart) starts the track
+   * over; a late burst after a hitch blends like any other report.
    */
   push(sample: PacSample, receivedAt?: number) {
-    const { latest } = this.interp;
-
-    if (latest !== undefined && (sample.spawn !== this.spawn || cellsApart(latest, sample) > 1)) {
+    if (this.interp.latest !== undefined && sample.spawn !== this.spawn) {
       this.interp.clear();
     }
 
@@ -86,15 +80,5 @@ export class PacTrack {
   /** Where to draw the pac now; undefined before its first report. */
   sample(localNow?: number) {
     return this.interp.sample(localNow);
-  }
-
-  /**
-   * Our own connection came back: this rival's reports now reach us by
-   * another route. The clock measures it from the next arrival and eases onto
-   * it; timed by the old route's quicker trips, a slower one would run the pac
-   * past its newest report for seconds.
-   */
-  relearn() {
-    this.clock.relearn();
   }
 }

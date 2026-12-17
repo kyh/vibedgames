@@ -2,11 +2,12 @@ import { Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
 import type { JsonValue, TickClock } from "@vibedgames/multiplayer";
 
 import { TICK_MS } from "../shared/constants.ts";
-import { encodeInput, readInput, sameInput } from "../shared/input.ts";
+import { encodeInput, readInput, readStamp, sameInput } from "../shared/input.ts";
 import type { SlotInput } from "../shared/input.ts";
 import { newMatch, paddleOf } from "../shared/sim.ts";
 import type { Slot } from "../shared/sim.ts";
 import type { MatchRecord } from "./match-record.ts";
+import { RivalTrack } from "./rival-track.ts";
 import { Rollback } from "./rollback.ts";
 import type { SlotInputs } from "./rollback.ts";
 
@@ -28,6 +29,9 @@ const MAX_LEAD_MS = 250;
 const LATE_STEP_MS = 8;
 const ON_TIME_STEP_MS = 0.4;
 const SNAP_TICKS = 30;
+const CATCH_UP_TICKS = 3;
+const HORIZON_SLEW = 0.1;
+const MAX_FILL_TICKS = 6;
 const RIVAL_DELAY_MS = 50;
 
 const slotInputs: (record: MatchRecord, inputs: Record<string, JsonValue> | null) => SlotInputs = (
@@ -40,23 +44,28 @@ export class TickDriver {
   readonly record: MatchRecord;
   readonly mySlot: Slot;
   readonly engine: Rollback;
-  /** The rival's paddle as the room confirms it, drawn a little behind the
-   *  newest confirmed tick so a gap or a burst in the stream never shows. */
+  /** The rival's paddle where its owner steered it (see RivalTrack), drawn a
+   *  little behind the newest tick so a gap or a burst in the stream never shows. */
   readonly rival: Interpolator<number>;
   private readonly room: TickRoom;
   private readonly rivalSlot: Slot;
+  private readonly rivalId: string;
+  private readonly track: RivalTrack;
   private readonly ticks = new RemoteClock();
   private brokenTimeline = false;
   private horizon: number;
   private leadMs: number;
   private lastSent: SlotInput | null = null;
+  private lastSentAt = Number.NaN;
   private sampled = Number.NEGATIVE_INFINITY;
+  private lastServerMs = Number.NaN;
 
   constructor(room: TickRoom, record: MatchRecord, mySlot: Slot) {
     this.room = room;
     this.record = record;
     this.mySlot = mySlot;
     this.rivalSlot = mySlot === 0 ? 1 : 0;
+    this.rivalId = mySlot === 0 ? record.b : record.a;
     this.rival = new Interpolator({ clock: this.ticks, delayMs: RIVAL_DELAY_MS, lerp });
 
     const base = newMatch({
@@ -70,6 +79,7 @@ export class TickDriver {
     const clock = room.tickClock;
     const known = clock === null ? record.start - 1 : Math.min(record.start - 1, clock.n);
     this.engine = new Rollback(base, mySlot, slotInputs(record, room.tickInputs(known)));
+    this.track = new RivalTrack(base.tick, paddleOf(base, this.rivalSlot).x);
     this.horizon = base.tick;
     const { rtt } = room;
     const half = Number.isFinite(rtt) ? rtt / 2 : DEFAULT_HALF_RTT_MS;
@@ -105,7 +115,7 @@ export class TickDriver {
       return;
     }
 
-    if (!this.confirm(n, slotInputs(this.record, inputs), receivedAt)) {
+    if (!this.confirm(n, inputs, receivedAt)) {
       this.brokenTimeline = true;
     }
   }
@@ -118,12 +128,6 @@ export class TickDriver {
     }
 
     return (this.rival.renderTime(localNow) - this.record.epoch) / TICK_MS + 1;
-  }
-
-  /** Back from a drop, the ticks missed meanwhile came in one burst, which
-   *  says nothing about how the stream arrives: measure it afresh. */
-  relearn() {
-    this.ticks.relearn();
   }
 
   /**
@@ -147,24 +151,63 @@ export class TickDriver {
     }
 
     this.adaptLead();
-    const target = (this.room.serverNow() - clock.epoch + this.leadMs) / clock.ms;
-    this.horizon = target < this.horizon - SNAP_TICKS ? target : Math.max(this.horizon, target);
+    const serverMs = this.room.serverNow();
+    const target = (serverMs - clock.epoch + this.leadMs) / clock.ms;
+    this.horizon = this.slewHorizon(target, (serverMs - this.lastServerMs) / clock.ms);
+    this.lastServerMs = serverMs;
     const tick = Math.floor(this.horizon);
 
     if (tick > this.sampled) {
+      const from = this.sampled;
       this.sampled = tick;
-
-      if (!sameInput(input, this.lastSent)) {
-        const at = Math.max(tick, this.engine.confirmedTick + 1);
-        this.engine.setLocal(at, input);
-        this.room.sendInput(encodeInput(input), at);
-        this.lastSent = input;
-      }
+      this.sendThrough(from, tick, input);
     }
 
     this.engine.predictTo(tick);
 
     return this.horizon;
+  }
+
+  private sendThrough(from: number, tick: number, input: SlotInput) {
+    const prev = this.lastSent;
+    const span = tick - from;
+
+    if (prev !== null && span > 1 && span <= MAX_FILL_TICKS && prev.x !== input.x) {
+      for (let t = Math.max(from + 1, this.engine.confirmedTick + 1); t < tick; t += 1) {
+        this.send(t, { ...prev, x: Math.round(prev.x + ((input.x - prev.x) * (t - from)) / span) });
+      }
+    }
+
+    this.send(Math.max(tick, this.engine.confirmedTick + 1), input);
+  }
+
+  private send(at: number, input: SlotInput) {
+    if (sameInput(input, this.lastSent)) {
+      return;
+    }
+
+    const back = Number.isNaN(this.lastSentAt) ? 0 : Math.max(0, at - this.lastSentAt);
+    this.engine.setLocal(at, input);
+    this.room.sendInput(encodeInput(input, { at, back }), at);
+    this.lastSent = input;
+    this.lastSentAt = at;
+  }
+
+  private slewHorizon(target: number, elapsed: number) {
+    const free = this.horizon + elapsed;
+    const gap = target - free;
+
+    if (!(elapsed > 0) || gap > CATCH_UP_TICKS || target < this.horizon - SNAP_TICKS) {
+      return target < this.horizon - SNAP_TICKS ? target : Math.max(this.horizon, target);
+    }
+
+    if (gap < -CATCH_UP_TICKS) {
+      return Math.max(this.horizon, target);
+    }
+
+    const slew = elapsed * HORIZON_SLEW;
+
+    return free + Math.min(slew, Math.max(-slew, gap));
   }
 
   private catchUp() {
@@ -177,7 +220,7 @@ export class TickDriver {
     for (let n = this.engine.confirmedTick + 1; n <= clock.n; n += 1) {
       const inputs = this.room.tickInputs(n);
 
-      if (inputs === null || !this.engine.confirm(n, slotInputs(this.record, inputs))) {
+      if (inputs === null || !this.confirm(n, inputs, null)) {
         this.brokenTimeline = true;
 
         return;
@@ -185,13 +228,18 @@ export class TickDriver {
     }
   }
 
-  private confirm(n: number, inputs: SlotInputs, receivedAt?: number) {
-    if (!this.engine.confirm(n, inputs)) {
+  private confirm(n: number, inputs: Record<string, JsonValue>, receivedAt?: number | null) {
+    if (!this.engine.confirm(n, slotInputs(this.record, inputs))) {
       return false;
     }
 
     const { x } = paddleOf(this.engine.confirmed, this.rivalSlot);
-    this.rival.push(this.record.epoch + n * TICK_MS, x, receivedAt);
+
+    this.track.confirm(n, x, readStamp(inputs[this.rivalId]), (tick, at) => {
+      if (receivedAt !== null) {
+        this.rival.push(this.record.epoch + tick * TICK_MS, at, receivedAt);
+      }
+    });
 
     return true;
   }

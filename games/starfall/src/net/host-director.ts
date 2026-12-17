@@ -187,7 +187,8 @@ export class HostDirector {
     this.lastBeaconStartedAt = 0;
   }
 
-  hostTick(now: number, dt: number, delta: number) {
+  /** One fixed step of the host sim at sim time `now`. */
+  hostTick(now: number, dt: number) {
     if (!this.hooks.prepareHost()) {
       return;
     }
@@ -228,12 +229,20 @@ export class HostDirector {
     w.enemyShots = w.enemyShots.filter(
       (s) => s.diesAt > now && inWorld(s.x, s.y, 60, w.playW, w.playH),
     );
+  }
 
-    if (!this.link.offline && this.shareRate.due(delta)) {
-      this.share(now);
+  /** Once per frame, after the steps: share the world as of its newest step
+   *  (`simAt`) when the send clock, fed wall-clock `elapsedMs`, is due. */
+  hostShare(elapsedMs: number, simAt: number) {
+    if (this.link.offline || !this.hooks.prepareHost()) {
+      return;
     }
 
-    if (!this.link.offline && this.standingsRate.due(delta)) {
+    if (this.shareRate.due(elapsedMs)) {
+      this.share(simAt);
+    }
+
+    if (this.standingsRate.due(elapsedMs)) {
       this.relayStandings();
     }
   }

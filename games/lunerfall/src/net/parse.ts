@@ -1,6 +1,7 @@
 import { ENEMY_NAMES, HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
 import { isJsonObject, isJsonString } from "./json.ts";
+import { MAX_TICKS } from "./uplink.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
 import type {
   NetAck,
@@ -27,7 +28,6 @@ const rows = <T extends JsonValue>(
   read: (row: JsonValue) => row is T,
 ): v is T[] => Array.isArray(v) && v.every(read);
 
-const MAX_TICKS = 32;
 const MAX_BITS = 4095;
 
 export const readNetInputs = (v: JsonValue | undefined) => {
@@ -54,7 +54,7 @@ export const readNetInputs = (v: JsonValue | undefined) => {
   return { room: v.room, seq: v.seq, t: v.t, ticks: bits };
 };
 
-const playerRow = (v: JsonValue): v is NetPlayerRow => numbers(v, 9);
+const playerRow = (v: JsonValue): v is NetPlayerRow => numbers(v, 10);
 const enemyRow = (v: JsonValue): v is NetEnemyRow => numbers(v, 6);
 const bossRow = (v: JsonValue | undefined): v is NetBossRow => numbers(v, 6);
 const projRow = (v: JsonValue): v is NetProjRow => numbers(v, 6);

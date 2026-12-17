@@ -1,4 +1,5 @@
 import { publishDiagnostics } from "@vibedgames/playtest";
+import type { NetDiagnostics as DrawnNet } from "@vibedgames/playtest";
 
 import type { PlaytestSense } from "./playtest-sense.ts";
 
@@ -23,14 +24,22 @@ export interface DiagnosticsSession {
 /** A guest's view of its own netcode: prediction against the host, and how far behind server time remotes render. */
 export interface DiagnosticsGuest {
   interpDelayMs: number | null;
-  prediction: { lagMs: number | null; lastError: number };
+  prediction: {
+    corrections: { corrected: number; errorMax: number; errorSum: number; matched: number };
+    lagMs: number | null;
+    lastError: number;
+  };
 }
 
 export interface DiagnosticsSource {
   brawlers: readonly { alive: boolean }[];
   frameStats: { calls: number; triangles: number };
+  /** Host: the longest any guest's intents are held to replay them evenly, ms. */
+  inputBufferMs: number | null;
   mode: string;
   netGuest: DiagnosticsGuest | null;
+  /** What this page drew this frame for its own body and every other human's. */
+  netDrawn: DrawnNet | null;
   paused: boolean;
   pendingResult: object | null;
   player: DiagnosticsPlayer | null;
@@ -49,6 +58,10 @@ export interface NetDiagnostics {
   lagMs: number | null;
   /** Guest: the last position error the host reported, world units (under 0.12 is ignored). */
   correction: number | null;
+  /** Guest: host rows checked against the prediction, how many corrected it, mean and largest correction (world units). */
+  corrections: { corrected: number; matched: number; mean: number; max: number } | null;
+  /** Host: the longest any guest's intents are held to replay them evenly, ms. */
+  inputBufferMs: number | null;
   /** Guest: how far behind server time remote bodies render (the relay's fastest recent trip plus the render delay: INTERP_DELAY_MS, or more when the stream needs it), ms. */
   interpDelayMs: number | null;
 }
@@ -73,6 +86,7 @@ export interface Diagnostics extends Partial<PlaytestSense> {
   complete: boolean;
   entities: number;
   frame: number;
+  net: DrawnNet | null;
   online: OnlineDiagnostics | null;
   paused: boolean;
   phase: string;
@@ -104,10 +118,21 @@ const netDiagnostics = (game: DiagnosticsSource) => {
   }
 
   const lag = netGuest?.prediction.lagMs ?? null;
+  const tally = netGuest?.prediction.corrections ?? null;
 
   return {
     ...session.stats,
     correction: netGuest ? round2(netGuest.prediction.lastError) : null,
+    corrections: tally
+      ? {
+          corrected: tally.corrected,
+          matched: tally.matched,
+          max: round2(tally.errorMax),
+          mean:
+            tally.corrected > 0 ? Math.round((tally.errorSum / tally.corrected) * 1000) / 1000 : 0,
+        }
+      : null,
+    inputBufferMs: game.inputBufferMs,
     interpDelayMs: netGuest?.interpDelayMs ?? null,
     lagMs: lag === null ? null : Math.round(lag),
   };
@@ -140,6 +165,7 @@ export const buildDiagnostics = (game: DiagnosticsSource, sense: PlaytestSense |
     complete: game.state === "ended" && game.pendingResult === null,
     entities: game.brawlers.length,
     frame,
+    net: game.netDrawn,
     online: onlineDiagnostics(game),
     paused: game.paused,
     phase: game.state,

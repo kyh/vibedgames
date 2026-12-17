@@ -623,7 +623,12 @@ export class GameScene extends Scene implements SceneHooks {
 
     const alpha = Math.min(this.run.acc / STEP, 1);
     this.seat.player.render(alpha);
-    this.seat.remote?.render(alpha);
+
+    if (this.seat.role === "host") {
+      this.hostNet.drawGuest(this.lastFrameAt);
+    } else {
+      this.seat.remote?.render(alpha);
+    }
 
     for (const e of this.room.enemies) {
       e.render(alpha);

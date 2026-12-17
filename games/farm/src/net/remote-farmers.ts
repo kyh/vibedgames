@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 
+import { RemoteClock } from "@vibedgames/multiplayer";
 import type { Interpolator, PlayerMap } from "@vibedgames/multiplayer";
 
 import { CHAR_ORIGIN_Y, DEPTH, REMOTE_SNAP_PX } from "../config.ts";
@@ -19,6 +20,7 @@ interface Farmer {
   shadow: Phaser.GameObjects.Sprite;
   label: Phaser.GameObjects.Text;
   track: Interpolator<FarmerSample>;
+  clock: RemoteClock;
   state: JsonValue | undefined;
   revision: number | null;
   playing: boolean;
@@ -37,6 +39,8 @@ const showDropped = (f: Farmer, id: string, dropped: boolean) => {
 
 export class RemoteFarmers {
   farmers = new Map<string, Farmer>();
+  /** Where each farmer on the farm was drawn this frame, by player id. */
+  readonly drawn = new Map<string, { x: number; y: number }>();
 
   private readonly scene: Phaser.Scene;
 
@@ -58,6 +62,10 @@ export class RemoteFarmers {
       }
 
       const known = this.farmers.get(id);
+
+      if (known?.dropped === true && player.connected !== false) {
+        known.clock.relearn();
+      }
 
       if (known && known.state === player.state) {
         seen.add(id);
@@ -81,6 +89,7 @@ export class RemoteFarmers {
       if (
         last &&
         (last.away !== sample.away ||
+          last.warp !== sample.warp ||
           Math.hypot(sample.x - last.x, sample.y - last.y) > REMOTE_SNAP_PX)
       ) {
         f.track.clear();
@@ -101,11 +110,17 @@ export class RemoteFarmers {
 
   /** Draw every farmer at its track's render time, on its sender's clock. */
   update(now = performance.now()) {
-    for (const f of this.farmers.values()) {
+    this.drawn.clear();
+
+    for (const [id, f] of this.farmers) {
       const s = f.track.sample(now);
 
       if (!s) {
         continue;
+      }
+
+      if (!s.away) {
+        this.drawn.set(id, { x: s.x, y: s.y });
       }
 
       f.sprite.setVisible(!s.away);
@@ -203,7 +218,10 @@ export class RemoteFarmers {
       .setOrigin(0.5, 1)
       .setVisible(!s.away);
 
+    const clock = new RemoteClock();
+
     const f: Farmer = {
+      clock,
       dropped: false,
       label,
       playing: true,
@@ -211,7 +229,7 @@ export class RemoteFarmers {
       shadow,
       sprite,
       state: undefined,
-      track: farmerTrack(),
+      track: farmerTrack(clock),
     };
 
     this.farmers.set(id, f);

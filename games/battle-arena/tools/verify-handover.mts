@@ -96,6 +96,7 @@ const room = () => {
         return owner !== h.id && u?.alive === true && h.world.phase === "playing" ? u : null;
       },
       now: () => now,
+      ready: () => true,
       publish: (snap, t) => {
         roomSnap = structuredClone(snap);
 

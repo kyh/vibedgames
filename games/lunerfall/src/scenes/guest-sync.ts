@@ -1,6 +1,6 @@
 import type { Scene } from "phaser";
 
-import { Interpolator, RemoteClock } from "@vibedgames/multiplayer";
+import { Interpolator } from "@vibedgames/multiplayer";
 
 import { sfx } from "../audio/sfx.ts";
 import { COLORS, MAX_LAG, MAX_STEPS, STEP } from "../config.ts";
@@ -13,6 +13,7 @@ import type { Player } from "../entities/player.ts";
 import { onBossHead, onEnemyHead } from "../entities/player-body.ts";
 import type { PlayerBody } from "../entities/player-body.ts";
 import type { ExpeditionCheckpoint } from "../net/checkpoint.ts";
+import { HostClock } from "../net/host-clock.ts";
 import { INTERP_MS, lerpBoss, lerpEnemy, lerpPlayer, lerpProj } from "../net/interp.ts";
 import type { ProjPose } from "../net/interp.ts";
 import type { JsonValue } from "../net/json.ts";
@@ -97,13 +98,10 @@ export class GuestSync {
   private readonly versus: VersusFlow;
   private readonly hooks: SceneHooks;
   private readonly prediction = new Prediction();
-  private readonly clock = new RemoteClock();
-  private readonly remote = new Interpolator<PlayerPose>({
-    clock: this.clock,
-    delayMs: INTERP_MS,
-    lerp: lerpPlayer,
-  });
+  private readonly clock: HostClock;
+  private readonly remote: Interpolator<PlayerPose>;
   private remotePrev: PlayerPose | null = null;
+  private remoteWarps: number | null = null;
   private readonly inbox: Arrival[] = [];
   private seenSnap: JsonValue | undefined;
   private castRef: JsonValue | undefined;
@@ -128,6 +126,12 @@ export class GuestSync {
     this.rooms = deps.rooms;
     this.versus = deps.versus;
     this.hooks = deps.hooks;
+    this.clock = new HostClock(() => deps.seat.session);
+    this.remote = new Interpolator<PlayerPose>({
+      clock: this.clock,
+      delayMs: INTERP_MS,
+      lerp: lerpPlayer,
+    });
   }
 
   /** NetSession.onShared: every new shared state, as it lands. */
@@ -147,11 +151,10 @@ export class GuestSync {
   }
 
   /** A new authority adopted: everything predicted before is stale. Stamps
-   * are server time, so the relay clock carries on whoever the host is: it
-   * only relearns the route, which a new host or a reconnect changes. */
+   * are server time, so the host clock carries on whoever the host is; it
+   * relearns the route itself when a new host or a reconnect changes it. */
   admit() {
     this.prediction.admit();
-    this.clock.relearn();
     this.remote.clear();
     this.remotePrev = null;
     this.driftX = 0;
@@ -299,12 +302,17 @@ export class GuestSync {
     const other = players.find((p) => p.id !== myId);
 
     if (other) {
-      if (this.ensureRemote(other.hero) || this.seat.remoteId !== other.id) {
+      if (
+        this.ensureRemote(other.hero) ||
+        this.seat.remoteId !== other.id ||
+        this.remoteWarps !== other.warps
+      ) {
         this.remote.clear();
         this.remotePrev = null;
       }
 
       this.seat.remoteId = other.id;
+      this.remoteWarps = other.warps;
       this.remote.push(s.t, other, receivedAt);
     }
 
@@ -682,6 +690,10 @@ export class GuestSync {
   };
 
   private flushInput(sess: NetSession, force = false) {
+    if (!sess.clockSynced) {
+      return;
+    }
+
     const msg = this.prediction.flush(
       this.room.seq,
       Math.floor(sess.serverNow(this.tickAt)),

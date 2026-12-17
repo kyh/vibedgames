@@ -4,6 +4,7 @@ import { netStats } from "@vibedgames/multiplayer";
 import { isJsonNumber, isJsonObject } from "../src/data/json.ts";
 import { SPAWNS, CAMPS } from "../src/data/map.ts";
 import { HostNet } from "../src/net/host-net.ts";
+import { StepBlend } from "../src/sim/step-blend.ts";
 import type { HostLink } from "../src/net/host-net.ts";
 import { inputWire, parseInput } from "../src/net/input.ts";
 import { NetMirror, parseFrame } from "../src/net/mirror.ts";
@@ -82,6 +83,7 @@ const match = (opts: MatchOptions = {}) => {
       return owner !== HOST && u?.alive === true && world.phase === "playing" ? u : null;
     },
     now: () => now,
+    ready: () => true,
     publish: (snap, t) => {
       snapshots += 1;
       snapshotBytes = JSON.stringify(snap).length;
@@ -101,6 +103,7 @@ const match = (opts: MatchOptions = {}) => {
   const guestDt = 1000 / (opts.guestFps ?? 60);
   let nextHost = now;
   let nextGuest = now;
+  let hostAt = now;
   let onGuestFrame: ((me: Unit | null) => void) | null = null;
 
   const guestFrame = () => {
@@ -153,7 +156,8 @@ const match = (opts: MatchOptions = {}) => {
       }
     }
 
-    hostNet.advance(world, hostDt, link);
+    hostNet.advance(world, now - hostAt, link);
+    hostAt = now;
     world.fx.length = 0;
   };
 
@@ -352,6 +356,88 @@ test("a respawn snaps the predicted hero home; knockback and blinks converge", (
   assert.ok(Math.abs(blinked.x - m.guestHero.x) < 0.08, "and rests on it");
 });
 
+const WEAVE = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
+
+const weave = (m: Match, ms: number) => {
+  const end = m.now + ms;
+  let i = 0;
+
+  while (m.now < end) {
+    const [mx, my] = WEAVE[i % WEAVE.length] ?? [0, 0];
+    m.held.mx = mx;
+    m.held.my = my;
+    m.run(Math.min(700, end - m.now));
+    i += 1;
+  }
+};
+
+const ownSteps = (m: Match) => {
+  const steps: number[] = [];
+  let last: { x: number; y: number } | null = null;
+  m.onGuestFrame((u) => {
+    if (u && last) {
+      steps.push(Math.hypot(u.x - last.x, u.y - last.y));
+    }
+
+    last = u ? { x: u.x, y: u.y } : null;
+  });
+
+  return steps;
+};
+
+const restsOnHost = (m: Match, what: string) => {
+  m.held.mx = 0;
+  m.held.my = 0;
+  m.run(1500);
+  const me = m.me();
+  assert.ok(me);
+  const gap = Math.hypot(me.x - m.guestHero.x, me.y - m.guestHero.y);
+  assert.ok(gap < 0.08, `${what}: the predicted body rests where the host has it (${gap})`);
+};
+
+test("a host frozen for 2 s keeps its tick on the wall clock: no standing input lag", () => {
+  const m = match({ jitterMs: 40, oneWayMs: 80 });
+  settle(m);
+  weave(m, 3000);
+  m.run(2000, false);
+  weave(m, 3000);
+  let worst = 0;
+  m.onGuestFrame(() => {
+    worst = Math.max(worst, m.predictor.correction);
+  });
+  weave(m, 5600);
+  assert.ok(worst < 0.05, `weaving after the stall needs no correction (${worst.toFixed(3)})`);
+  const steps = ownSteps(m);
+  weave(m, 2800);
+  const fastest = Math.max(...steps);
+  assert.ok(fastest < 0.15, `the own body walks, never lurches (${fastest.toFixed(3)} per frame)`);
+  restsOnHost(m, "after a host stall");
+});
+
+test("a 3 s outage both ways: the hero stops on both sides and comes back without a snap", () => {
+  const m = match({ jitterMs: 40, oneWayMs: 80 });
+  settle(m);
+  weave(m, 3000);
+  const steps = ownSteps(m);
+  m.toGuest.holdUntil(m.now + 3000);
+  m.toHost.holdUntil(m.now + 3000);
+  weave(m, 12_000);
+  const lurch = Math.max(...steps);
+  assert.ok(lurch < 0.6, `the outage ends in an eased correction (${lurch.toFixed(3)} per frame)`);
+  let worst = 0;
+  m.onGuestFrame(() => {
+    worst = Math.max(worst, m.predictor.correction);
+  });
+  weave(m, 5600);
+  assert.ok(worst < 0.05, `then no standing input lag (${worst.toFixed(3)})`);
+  restsOnHost(m, "after an outage");
+});
+
 test("remote bodies move smoothly through jitter; nothing is lost", () => {
   const m = match({ jitterMs: 60, oneWayMs: 50 });
   settle(m);
@@ -386,6 +472,100 @@ test("remote bodies move smoothly through jitter; nothing is lost", () => {
   assert.equal(m.guestHero.swingCount, swings + 1, "one click, one swing");
   m.run(500);
   assert.equal(m.fxReceived, m.fxSent, "every fx the host sent arrived");
+});
+
+test("a guest shows the host's changes on the timeline its bodies are drawn on", () => {
+  const m = match({ jitterMs: 30, oneWayMs: 80 });
+  settle(m);
+  const { hostHero, world } = m;
+  setHeroInput(hostHero, 1, 0, 1, 0, false);
+  m.run(800);
+  const { hp } = hostHero;
+  hostHero.hp -= 50;
+  const sentFrom = m.frames.length;
+  const shown: { now: number; x: number }[] = [];
+  m.onGuestFrame(() => {
+    const copy = m.guestWorld.units.get(hostHero.id);
+
+    if (shown.length === 0 && copy && copy.hp < hp) {
+      shown.push({ now: m.guestWorld.now, x: copy.x });
+    }
+  });
+  const path = new Map<number, number>();
+
+  for (let i = 0; i < 100 && shown.length === 0; i += 1) {
+    m.run(5);
+    path.set(Math.round(world.now), hostHero.x);
+  }
+
+  m.onGuestFrame(null);
+  const hit = m.frames.slice(sentFrom).find((f) => f.u?.[hostHero.id]?.hp !== undefined);
+  assert.ok(hit, "the host sent the change");
+  const [first] = shown;
+  assert.ok(first, "the guest showed the change");
+  const late = first.now - hit.n;
+  assert.ok(
+    late >= -1 && late <= 34,
+    `shown at the tick it happened on (${late.toFixed(1)} ms off)`,
+  );
+  const hostX = path.get(Math.round(hit.n));
+  assert.ok(hostX !== undefined, "the host's position at that tick was recorded");
+  const off = Math.abs(first.x - hostX);
+  assert.ok(off < 0.1, `the body is drawn where the host had it then (${off.toFixed(3)} u)`);
+  setHeroInput(hostHero, 0, 0, 1, 0, false);
+});
+
+test("a host draws its fixed-step sim between steps, at the wall clock's alpha", () => {
+  const world = createWorld(7);
+
+  const hero = spawnHero(world, {
+    champId: "knight",
+    id: "h-host",
+    isBot: false,
+    name: "host",
+    ownerId: HOST,
+    slot: 0,
+    team: HOST,
+  });
+
+  Object.assign(hero, { x: OPEN_GROUND.x, y: OPEN_GROUND.y });
+  const blend = new StepBlend();
+  const net = new HostNet(blend);
+  let sent = 0;
+  let ready = false;
+
+  const link: HostLink = {
+    inputHero: () => null,
+    now: () => 1000,
+    publish: () => {
+      sent += 1;
+    },
+    ready: () => ready,
+    sendFrame: () => {
+      sent += 1;
+    },
+  };
+
+  setHeroInput(hero, 1, 0, 1, 0, false);
+  net.advance(world, 500, link);
+  assert.equal(sent, 0, "nothing is sent before the server clock is synced");
+  ready = true;
+  const drawn: number[] = [];
+
+  for (let i = 0; i < 60; i += 1) {
+    net.advance(world, 1000 / 60, link);
+    blend.draw(world, net.alpha);
+    drawn.push(hero.x);
+    blend.restore();
+  }
+
+  assert.ok(sent > 0, "frames flow once it is");
+  const steps = drawn.slice(1).map((x, i) => x - (drawn[i] ?? x));
+  const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+  const worst = Math.max(...steps.map((d) => Math.abs(d - mean)));
+  assert.ok(mean > 0.05, `the hero moves (${mean.toFixed(3)} u a frame)`);
+  assert.ok(worst < mean * 0.05, `every frame moves it the same (worst ${worst.toFixed(4)} u off)`);
+  setHeroInput(hero, 0, 0, 1, 0, false);
 });
 
 test("a jittery route draws remote bodies further back instead of running them dry", () => {

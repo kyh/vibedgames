@@ -1,5 +1,6 @@
 import { FixedRate } from "@vibedgames/multiplayer";
 import type { JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import type { NetDiagnostics } from "@vibedgames/playtest";
 import { Vector3 } from "three";
 
 import type { GameState, NetHooks, StrikeforceGame, ShotHit, WeaponFire } from "../core/types.ts";
@@ -37,6 +38,19 @@ import { isRecord, isStr, nums, vecAt, vecWire } from "./wire.ts";
 
 const HEAD_MULTIPLIER = 4;
 
+const BOT_STEP_S = 0.05;
+
+const BOT_CATCH_UP_S = 0.25;
+
+const SHOT_WAIT_MS = 1000;
+
+interface HeardShot {
+  wire: number[];
+  shooter: string;
+  at: number | null;
+  heard: number;
+}
+
 const escapeHtml = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
@@ -59,15 +73,14 @@ const relayMarks = (game: StrikeforceGame) =>
     .filter((r) => !r.cut)
     .map((r) => ({ label: r.id.slice(-1).toUpperCase(), x: r.o.pos.x, z: r.o.pos.z }));
 
-const remoteShot = (payload: JsonValue, game: StrikeforceGame, players: Players | null) => {
-  const v = nums(payload, 7);
-
-  if (!v) {
-    return;
-  }
-
+const remoteShot = (
+  v: readonly number[],
+  game: StrikeforceGame,
+  players: Players | null,
+  shooter: string | null,
+) => {
   const muzzle = vecAt(v, 0, new Vector3());
-  players?.fired(muzzle);
+  players?.fired(muzzle, shooter);
   showShot(game, muzzle, vecAt(v, 3, new Vector3()));
   game.audio.play?.(v[6] === 1 ? "pistol_shot" : "rifle_shot", {
     gain: 0.55,
@@ -75,6 +88,26 @@ const remoteShot = (payload: JsonValue, game: StrikeforceGame, players: Players 
     pos: muzzle,
   });
 };
+
+const readShot = (payload: JsonValue, from: string) => {
+  const wire = Array.isArray(payload) ? nums(payload.slice(0, 7), 7) : null;
+
+  if (!wire || !Array.isArray(payload)) {
+    return null;
+  }
+
+  const [at, bot] = payload.slice(7);
+
+  return {
+    at: Number.isFinite(at) ? Number(at) : null,
+    heard: performance.now(),
+    shooter: isStr(bot) && isBot(bot) ? bot : from,
+    wire,
+  } satisfies HeardShot;
+};
+
+const shotDue = (shot: HeardShot, drawnAt: number | null, wall: number) =>
+  shot.at === null || drawnAt === null || drawnAt >= shot.at || wall - shot.heard > SHOT_WAIT_MS;
 
 export class Match implements NetHooks {
   /** The core's mission flow stands down while the deployed mode is online. */
@@ -103,6 +136,8 @@ export class Match implements NetHooks {
   private readonly matchRate = new FixedRate(MATCH_HZ);
   private readonly bodyRate = new FixedRate(BODY_HZ);
   private readonly botRate = new FixedRate(BODY_HZ);
+  private lastWall: number | null = null;
+  private heard: HeardShot[] = [];
   private readonly a = new Vector3();
 
   /**
@@ -135,6 +170,35 @@ export class Match implements NetHooks {
     }
 
     return out;
+  }
+
+  /** `vg check net`: own body and every other human's body as drawn this frame. */
+  netDiagnostics() {
+    const { client, game, players } = this;
+    const id = client?.playerId;
+
+    if (!game || !players || id === null || id === undefined || id === "") {
+      return null;
+    }
+
+    const drawn: NetDiagnostics["drawn"] = {};
+
+    for (const p of players.all.values()) {
+      if (p.drawn && !isBot(p.id)) {
+        drawn[p.id] = { x: p.drawn.x, y: p.drawn.y, z: p.drawn.z };
+      }
+    }
+
+    const { pos } = game.player;
+    const standing = inMatch(game) && game.player.alive;
+
+    const net: NetDiagnostics = {
+      drawn,
+      id,
+      self: standing ? { x: pos.x, y: pos.y, z: pos.z } : null,
+    };
+
+    return net;
   }
 
   /** Players in this room, us included. */
@@ -204,27 +268,53 @@ export class Match implements NetHooks {
       return;
     }
 
-    const { me, view } = this;
-    const everyone = { ...client.players, ...botPlayers(this.botRaw, view?.roster) };
-    players.update(everyone, me, (id) => view?.roster.get(id) ?? null, dt);
+    const wall = performance.now();
+    const elapsed = this.lastWall === null ? 0 : wall - this.lastWall;
+    this.lastWall = wall;
+
+    if (!client.serverClock.synced && client.connectionStatus !== "offline") {
+      players.hide();
+      this.showHud(client, game);
+
+      return;
+    }
+
+    const host = this.isHost();
+
+    if (!host) {
+      this.readMatch(client);
+      this.botRaw = client.sharedState[BOTS_KEY];
+    }
+
+    players.read(
+      { ...client.players, ...botPlayers(this.botRaw, this.view?.roster) },
+      this.me,
+      client.hostClock,
+      (id) => host && isBot(id),
+    );
+
+    if (host) {
+      this.runHost(client, game, elapsed);
+    }
+
+    this.drawPlayers(players, host, dt);
 
     if (!inMatch(game)) {
       players.hide();
     }
 
-    if (this.isHost()) {
-      this.runHost(client, game, dt);
-    } else {
-      this.readMatch(client);
-      this.botRaw = client.sharedState[BOTS_KEY];
-    }
-
+    this.playHeard(game, players);
     this.followMatch(game);
 
-    if (this.bodyRate.due(dt * 1000)) {
+    if (this.bodyRate.due(elapsed)) {
       this.publishBody(client, game);
     }
 
+    this.showHud(client, game);
+  }
+
+  private showHud(client: MultiplayerClient, game: StrikeforceGame) {
+    const { me } = this;
     this.hud.update({
       callsign: (id) => (id === me ? "You" : callsignOf(id)),
       match: this.view,
@@ -232,6 +322,35 @@ export class Match implements NetHooks {
       now: client.serverNow(),
       status: client.connectionStatus,
       title: !inMatch(game),
+    });
+  }
+
+  private drawPlayers(players: Players, host: boolean, dt: number) {
+    const roster = this.view?.roster;
+    const { bots } = this;
+
+    const local = (id: string) => (host && roster && bots ? bots.pose(id, roster) : null);
+
+    players.draw((id) => roster?.has(id) === true, local, dt);
+  }
+
+  private playHeard(game: StrikeforceGame, players: Players) {
+    if (this.heard.length === 0) {
+      return;
+    }
+
+    const wall = performance.now();
+    const playing = inMatch(game);
+
+    this.heard = this.heard.filter((shot) => {
+      const due = shotDue(shot, players.renderTime(shot.shooter), wall);
+
+      if (due && playing) {
+        remoteShot(shot.wire, game, players, shot.shooter);
+        this.radar.ping(shot.wire[0] ?? 0, shot.wire[2] ?? 0, game.time.t);
+      }
+
+      return !due;
     });
   }
 
@@ -290,7 +409,7 @@ export class Match implements NetHooks {
     return ids;
   }
 
-  private runHost(client: MultiplayerClient, game: StrikeforceGame, dt: number) {
+  private runHost(client: MultiplayerClient, game: StrikeforceGame, elapsedMs: number) {
     this.rules ??= this.view ?? newMatch();
     const { rules } = this;
     const now = client.serverNow();
@@ -310,9 +429,9 @@ export class Match implements NetHooks {
     );
     this.view = rules;
     this.hostEvents(client, game, events);
-    this.runBots(client, game, rules, dt);
+    this.runBots(client, game, rules, elapsedMs);
 
-    if (this.matchRate.due(dt * 1000)) {
+    if (this.matchRate.due(elapsedMs)) {
       client.updateSharedState({
         [MATCH_KEY]: inMatch(game)
           ? { ...encodeMatch(rules, now), bar: game.explosives.aliveMask() }
@@ -321,25 +440,39 @@ export class Match implements NetHooks {
     }
   }
 
-  private runBots(client: MultiplayerClient, game: StrikeforceGame, rules: MatchState, dt: number) {
-    if (!this.bots) {
+  private runBots(
+    client: MultiplayerClient,
+    game: StrikeforceGame,
+    rules: MatchState,
+    elapsedMs: number,
+  ) {
+    const { bots } = this;
+
+    if (!bots) {
       return;
     }
 
-    this.bots.update(
-      dt,
-      rules.roster,
-      this.peopleStanding(game, rules),
-      (id) => this.players?.all.get(id)?.reported ?? undefined,
-      rules.phase === "live",
-      (shot) => {
-        this.botShot(client, game, shot);
-      },
-    );
-    const raw = this.bots.encode(client.serverNow());
+    const span = Math.min(elapsedMs / 1000, BOT_CATCH_UP_S);
+    const steps = Math.max(1, Math.ceil(span / BOT_STEP_S));
+    const people = this.peopleStanding(game, rules);
+
+    for (let i = 0; i < steps; i += 1) {
+      bots.update(
+        span / steps,
+        rules.roster,
+        people,
+        (id) => this.players?.all.get(id)?.reported ?? undefined,
+        rules.phase === "live",
+        (shot) => {
+          this.botShot(client, game, shot);
+        },
+      );
+    }
+
+    const raw = bots.encode(client.serverNow(), rules.roster);
     this.botRaw = raw;
 
-    if (this.botRate.due(dt * 1000)) {
+    if (this.botRate.due(elapsedMs)) {
       client.updateSharedState({ [BOTS_KEY]: raw });
     }
   }
@@ -368,10 +501,12 @@ export class Match implements NetHooks {
 
   private botShot(client: MultiplayerClient, game: StrikeforceGame, shot: Shot) {
     const wire = [...vecWire(shot.muzzle), ...vecWire(shot.end), 0];
-    client.sendEvent(EV.shot, wire, { except: client.playerId ?? undefined });
+    client.sendEvent(EV.shot, [...wire, Math.round(client.serverNow()), shot.shooter], {
+      except: client.playerId ?? undefined,
+    });
 
     if (inMatch(game)) {
-      remoteShot(wire, game, this.players);
+      remoteShot(wire, game, this.players, shot.shooter);
       this.radar.ping(shot.muzzle.x, shot.muzzle.z, game.time.t);
     }
 
@@ -592,12 +727,11 @@ export class Match implements NetHooks {
       return;
     }
 
+    const stamp = client.serverClock.synced ? [Math.round(client.serverNow())] : [];
     client.sendEvent(
       EV.shot,
-      [...vecWire(shot.muzzle), ...vecWire(shot.end), shot.weapon === "pistol" ? 1 : 0],
-      {
-        except: client.playerId ?? undefined,
-      },
+      [...vecWire(shot.muzzle), ...vecWire(shot.end), shot.weapon === "pistol" ? 1 : 0, ...stamp],
+      { except: client.playerId ?? undefined },
     );
   }
 
@@ -611,11 +745,10 @@ export class Match implements NetHooks {
     const playing = inMatch(game);
 
     if (event === EV.shot && from !== client.playerId) {
-      const v = nums(payload, 3);
+      const shot = readShot(payload, from);
 
-      if (playing && v) {
-        remoteShot(payload, game, this.players);
-        this.radar.ping(v[0] ?? 0, v[2] ?? 0, game.time.t);
+      if (playing && shot) {
+        this.heard.push(shot);
       }
     } else if (event === EV.hurt) {
       const v = nums(payload, 5);

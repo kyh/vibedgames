@@ -2,6 +2,7 @@ import { PartySocket } from "partysocket";
 
 import { trackClient } from "./net-stats.ts";
 import { applyPatch, cloneJson, clonePatch, diffState, readPatch } from "./patch.ts";
+import { RemoteClock, relearnAllClocks } from "./remote-clock.ts";
 import { ServerClock } from "./server-clock.ts";
 import type {
   ClaimMap,
@@ -158,6 +159,11 @@ const applyInputChanges = (held: Map<string, JsonValue>, changes: Record<string,
 const TIME_PROBE_BURST_MS = [0, 100, 250, 500];
 const TIME_PROBE_SETTLE_MS = 500;
 const FALLBACK_FRAME_MS = 100;
+const MIN_REDIAL_MS = 250;
+const MAX_REDIAL_MS = 5000;
+const REDIAL_GROWTH = 1.5;
+const QUIET_PROBE_MS = 1500;
+const DEAD_LINK_MS = 4000;
 
 const roomRules = (options: MultiplayerOptions) => {
   const rules: RoomRules = {};
@@ -274,7 +280,10 @@ export class MultiplayerClient {
   private warnedAsyncSchema = false;
   private warnedRefusedPatch = false;
   private readonly clock = new ServerClock();
+  private readonly _hostClock = new RemoteClock();
   private lastProbeAt = Number.NEGATIVE_INFINITY;
+  private lastHeardAt = 0;
+  private lastPingAt = 0;
   private probeTimers: ReturnType<typeof setTimeout>[] = [];
   private _claims: ClaimMap = {};
   private _roomInfo: RoomInfo = UNPUBLISHED;
@@ -326,14 +335,18 @@ export class MultiplayerClient {
         rttMs: Number.isNaN(this.clock.rtt) ? null : this.clock.rtt,
         status: this._connectionStatus,
       }),
+      serverNow: () => (this.clock.synced ? this.clock.now() : null),
     });
   }
 
   private dial() {
     const socket = new PartySocket({
       host: this.options.host,
+      maxReconnectionDelay: MAX_REDIAL_MS,
+      minReconnectionDelay: MIN_REDIAL_MS + Math.random() * MIN_REDIAL_MS,
       party: this.options.party,
       query: this.connectionQuery(),
+      reconnectionDelayGrowFactor: REDIAL_GROWTH,
       room: this.options.room,
     });
 
@@ -376,7 +389,22 @@ export class MultiplayerClient {
         }
       }
 
-      const probeEvery = this.clock.settled ? TIME_PROBE_INTERVAL_MS : TIME_PROBE_SETTLE_MS;
+      if (t - this.lastPingAt > QUIET_PROBE_MS) {
+        this.lastHeardAt = Math.max(this.lastHeardAt, t);
+      }
+
+      this.lastPingAt = t;
+      const quiet = this._connectionStatus === "connected" ? t - this.lastHeardAt : 0;
+
+      if (quiet > DEAD_LINK_MS) {
+        this.lastHeardAt = t;
+        this.socket?.reconnect();
+
+        return;
+      }
+
+      const settled = this.clock.settled ? TIME_PROBE_INTERVAL_MS : TIME_PROBE_SETTLE_MS;
+      const probeEvery = quiet > QUIET_PROBE_MS ? QUIET_PROBE_MS : settled;
 
       if (t - this.lastProbeAt >= probeEvery) {
         this.lastProbeAt = t;
@@ -580,6 +608,17 @@ export class MultiplayerClient {
    */
   serverNow(localNow?: number) {
     return this.clock.now(localNow);
+  }
+
+  /**
+   * The clock to render the host's stream on: share it across every entity a
+   * host snapshot carries (`new Interpolator({ clock: client.hostClock, lerp })`).
+   * It relearns itself when the host changes (the new host's route differs,
+   * while its server-time stamps carry straight on) and, like every
+   * `RemoteClock`, when this page's own connection comes back.
+   */
+  get hostClock() {
+    return this._hostClock;
   }
 
   /** Fastest recent round trip to the server (ms); NaN until measured. */
@@ -1232,8 +1271,23 @@ export class MultiplayerClient {
     }
   }
 
+  private adoptHost(id: string) {
+    if (id !== this._hostId) {
+      this._hostClock.relearn();
+    }
+
+    this._hostId = id;
+  }
+
   private applySync(data: Extract<ServerMessage, { type: "sync" }>["data"]) {
     const wasHost = this._hostId !== null && this._hostId === this._playerId;
+
+    if (this._connectionStatus === "reconnecting") {
+      relearnAllClocks();
+    } else if (data.hostId !== this._hostId) {
+      this._hostClock.relearn();
+    }
+
     this._connectionStatus = "connected";
     this.admitted = true;
     this._playerId = this.socket?.id ?? null;
@@ -1395,6 +1449,8 @@ export class MultiplayerClient {
   }
 
   private readonly handleMessage = (event: MessageEvent) => {
+    this.lastHeardAt = performance.now();
+
     try {
       const message = parseJson(String(event.data));
 
@@ -1434,7 +1490,7 @@ export class MultiplayerClient {
       }
 
       case "host": {
-        this._hostId = message.data.id;
+        this.adoptHost(message.data.id);
         this.maybeSeedInitialState(message.data.id);
 
         return true;

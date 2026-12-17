@@ -14,6 +14,9 @@ const num = (v: JsonValue | undefined) => (isJsonNumber(v) ? v : 0);
 const isSeq = (v: JsonValue | undefined): v is number =>
   isJsonNumber(v) && Number.isSafeInteger(v) && v >= 1;
 
+const isTick = (v: JsonValue | undefined): v is number =>
+  isJsonNumber(v) && Number.isSafeInteger(v) && v >= 0;
+
 /** Parse a wire intent field by field; a malformed or spoofed shape yields null. */
 export const parseIntent: (payload: JsonValue) => Intent | null = (payload) => {
   if (!isJsonObject(payload)) {
@@ -30,15 +33,15 @@ export const parseIntent: (payload: JsonValue) => Intent | null = (payload) => {
     return { kind: "join", kit, name: name.slice(0, MAX_NAME_LENGTH) };
   }
 
-  const { seq } = payload;
+  const { seq, tick } = payload;
 
-  if (!isSeq(seq) || !isJsonString(payload.kind)) {
+  if (!isSeq(seq) || !isTick(tick) || !isJsonString(payload.kind)) {
     return null;
   }
 
   switch (payload.kind) {
     case "input": {
-      return { ...parseInputState(payload), kind: "input", seq };
+      return { ...parseInputState(payload), kind: "input", seq, tick };
     }
 
     case "evade": {
@@ -48,7 +51,7 @@ export const parseIntent: (payload: JsonValue) => Intent | null = (payload) => {
         return null;
       }
 
-      return { dx: clamp1(dx), dz: clamp1(dz), kind: "evade", seq };
+      return { dx: clamp1(dx), dz: clamp1(dz), kind: "evade", seq, tick };
     }
 
     case "attack":
@@ -58,6 +61,7 @@ export const parseIntent: (payload: JsonValue) => Intent | null = (payload) => {
         dz: clamp1(num(payload.dz)),
         kind: payload.kind,
         seq,
+        tick,
         x: clampCoord(num(payload.x)),
         z: clampCoord(num(payload.z)),
       };

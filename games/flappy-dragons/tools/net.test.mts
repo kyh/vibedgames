@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { COURSE_SNAP_PX, courseStart, courseX, followCourse } from "../src/net/course.ts";
-import { RIVAL_TELEPORT_PX, RivalMotion } from "../src/net/rival-motion.ts";
+import { RivalMotion } from "../src/net/rival-motion.ts";
 import type { DragonPose } from "../src/net/rival-motion.ts";
 import { FLAP_VELOCITY, GRAVITY, MAX_TILT, PIPE_SPEED, tiltFor } from "../src/shared/constants.ts";
 
@@ -129,7 +129,7 @@ test("a crash flies on into the wreck and greys out mid-blend, without skipping 
   assert.ok(Math.abs(late.y - 122.4) < 1e-9, `late y ${late.y}`);
 });
 
-test("a respawn or a jump no flight covers appears at once instead of gliding", () => {
+test("a respawn appears where it happened once render time reaches it, never early and never gliding", () => {
   const motion = new RivalMotion();
 
   for (let i = 0; i <= 4; i += 1) {
@@ -137,11 +137,13 @@ test("a respawn or a jump no flight covers appears at once instead of gliding", 
   }
 
   motion.push(T0 + 250, 1, pose(200, 0, false), 1250);
-  assert.equal(motion.sample(1250)?.y, 200, "appears at the respawn point");
-  assert.equal(motion.sample(1290)?.y, 200, "and holds there, no glide back");
+  assert.equal(motion.sample(1250), null, "not drawn before its new life");
+  const at = motion.renderTime(1250);
+  const shown = motion.sample(1250 + (T0 + 250 - at));
+  assert.equal(shown?.y, 200, "appears at the respawn point");
+  assert.equal(motion.sample(1250 + (T0 + 290 - at))?.y, 200, "and holds there, no glide back");
 
   const flight = new RivalMotion();
-  const dive = 240 + RIVAL_TELEPORT_PX + 10;
 
   for (const [t, y] of [
     [0, 200],
@@ -150,10 +152,120 @@ test("a respawn or a jump no flight covers appears at once instead of gliding", 
     flight.push(T0 + t, 0, pose(y), t + 1000);
   }
 
-  const mid = flight.sample(1050 + 100 - 25)?.y ?? Number.NaN;
-  assert.ok(mid > 200 && mid < 240, `blended ${mid}`);
-  flight.push(T0 + 100, 0, pose(dive), 1100);
-  assert.equal(flight.sample(1100)?.y, dive);
+  flight.push(T0 + 350, 0, pose(440), 1350);
+  const mid = flight.sample(1350 + 100 - 150)?.y ?? Number.NaN;
+  assert.ok(mid > 240 && mid < 440, `blended across the hitch: ${mid}`);
+});
+
+const PERIOD = 400;
+const FLAP_AT = 137;
+const KICK = (-GRAVITY * PERIOD) / 2000;
+
+const flappy = (t: number) => {
+  const s = ((((t - FLAP_AT) % PERIOD) + PERIOD) % PERIOD) / 1000;
+
+  return { vy: KICK + GRAVITY * s, y: 300 + KICK * s + (GRAVITY * s * s) / 2 };
+};
+
+const fly = (arrive: (t: number) => number | null, until: number) => {
+  const motion = new RivalMotion();
+  const arrivals: { at: number; t: number }[] = [];
+
+  for (let t = 0; t <= until; t += 50) {
+    const at = arrive(t);
+
+    if (at !== null) {
+      arrivals.push({ at, t });
+    }
+  }
+
+  arrivals.sort((a, b) => a.at - b.at);
+  let next = 0;
+  const frames: { error: number | null; y: number | null }[] = [];
+
+  for (let now = 0; now < until; now += FRAME) {
+    while (next < arrivals.length && (arrivals[next]?.at ?? Infinity) <= now) {
+      const arrival = arrivals[next];
+
+      if (arrival) {
+        const truth = flappy(arrival.t);
+        motion.push(T0 + arrival.t, 0, pose(Math.round(truth.y), Math.round(truth.vy)), now);
+      }
+
+      next += 1;
+    }
+
+    const drawn = motion.sample(now);
+    const at = motion.renderTime(now) - T0;
+    frames.push(
+      drawn
+        ? { error: at >= 0 ? drawn.y - flappy(at).y : null, y: drawn.y }
+        : { error: null, y: null },
+    );
+  }
+
+  return frames;
+};
+
+const worstStep = (frames: { y: number | null }[]) => {
+  let worst = 0;
+
+  for (let i = 1; i < frames.length; i += 1) {
+    const a = frames[i - 1]?.y;
+    const b = frames[i]?.y;
+
+    if (a !== null && a !== undefined && b !== null && b !== undefined) {
+      worst = Math.max(worst, Math.abs(b - a));
+    }
+  }
+
+  return worst;
+};
+
+const FLIGHT_STEP_PX = 7;
+
+test("a flap between two ticks is drawn where and when it happened, on the arc", () => {
+  const frames = fly((t) => 1000 + t + 80 + noise(t) * 40, 4000);
+  const errors = frames.flatMap((f) => (f.error === null ? [] : [Math.abs(f.error)]));
+  assert.ok(errors.length > 150);
+  assert.ok(Math.max(...errors) < 1.5, `off the arc by ${Math.max(...errors)} px`);
+  assert.ok(worstStep(frames) < FLIGHT_STEP_PX, `stepped ${worstStep(frames)} px`);
+});
+
+test("a stall that hides a flap coasts on, then settles back onto the arc at a bounded pace", () => {
+  const frames = fly((t) => (t >= 2000 && t < 2250 ? 3300 + t / 1000 : 1000 + t + 60), 4500);
+  assert.ok(
+    frames.some((f) => f.error !== null && Math.abs(f.error) > 10),
+    "the stall starved",
+  );
+  assert.ok(worstStep(frames) < FLIGHT_STEP_PX + 8, `stepped ${worstStep(frames)} px`);
+  const settled = frames.slice(Math.round(3700 / FRAME));
+  assert.ok(
+    settled.every((f) => f.error !== null && Math.abs(f.error) < 1.5),
+    "back on the arc",
+  );
+});
+
+test("a dropped link's late burst is never drawn: the dragon is lost, then back on its arc", () => {
+  const frames = fly(
+    (t) => (t >= 2000 && t < 5000 ? 1000 + 5000 + 60 + t / 1000 : 1000 + t + 60),
+    8000,
+  );
+
+  const outage = frames.slice(Math.round(3400 / FRAME), Math.round(6000 / FRAME));
+  assert.ok(
+    outage.some((f) => f.y === null),
+    "not drawn while the signal is lost",
+  );
+  assert.ok(
+    frames.every((f) => f.y === null || f.error === null || Math.abs(f.error) < 40),
+    "never drawn off the arc by more than one coast",
+  );
+  assert.ok(worstStep(frames) < FLIGHT_STEP_PX, `stepped ${worstStep(frames)} px`);
+  assert.ok(
+    frames.slice(Math.round(7000 / FRAME)).every((f) => f.y !== null),
+    "and drawn again",
+  );
 });
 
 test("back from a drop by a slower route, a rival is drawn as far behind as before", () => {
