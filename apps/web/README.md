@@ -16,7 +16,7 @@ Worker for the oRPC API.
 | Route                                                | What                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `/`, `/discover`                                     | landing + game hub — renders the hardcoded `featuredGames`                                |
-| `/build`, `/install`, `/install/cli`, `/install/mcp` | how to connect the plugin or MCP, with optional local tools                               |
+| `/build`, `/install`, `/install/cli`, `/install/mcp` | how to build with an agent; CLI and MCP install                                           |
 | `/docs`                                              | developer docs index — CLI, API, packages, endpoints                                      |
 | `/about`, `/contact`, `/privacy`, `/terms`           | trust anchors — who runs this, how to reach us, what is stored                            |
 | `/home`, `/settings`                                 | signed-in dashboard: your games, account, credits                                         |

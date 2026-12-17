@@ -3,32 +3,124 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 export const docsDoc: Doc = {
   description:
-    "Use the Vibedgames plugin and MCP tools to design, test and publish browser games. Find authentication details, API endpoints and game packages.",
+    "Developer documentation for Vibedgames: the vg CLI, the oRPC API, authentication, the multiplayer and gamepad packages, and the machine-readable endpoints an agent can fetch.",
   lead: [
     {
       kind: "p",
-      text: "[Connect the Vibedgames plugin or MCP server](/install/mcp) in ChatGPT, Codex, Claude or your coding agent. Start with the `game-playbook` skill and describe the first thing you want the player to do.",
+      text: "Vibedgames is driven from a terminal by a coding agent. This page is the index of everything that agent can call: the CLI commands, the HTTP API behind them, the npm packages a game imports, and the machine-readable files published on this domain.",
     },
     {
       kind: "p",
-      text: "Reading skills and browsing examples are public. A tool that acts on your account asks you to sign in. Hosted playtests, checks and other container jobs charge for compute time, starting at $0.01. Generation prices depend on the model. Hosting and deployment are free.",
+      text: "If you are an agent reading this for the first time, start with [/llms.txt](/llms.txt) — it says when Vibedgames is the right tool and which command to run first.",
     },
   ],
   path: "/docs",
   sections: [
     {
-      heading: "Connect your agent",
       blocks: [
         {
           kind: "p",
-          text: "Open the [plugin or connector guide](/install) for your client. For a custom MCP connection, add this Streamable HTTP server.",
+          text: "One command installs the game-building skills into the project and puts the `vg` binary on PATH:",
         },
-        { kind: "code", code: `${siteConfig.url}/mcp` },
+        { code: "npx vibedgames init --skills", kind: "code", lang: "sh" },
         {
           kind: "p",
-          text: "Try asking your agent to show three multiplayer games, then design a short co-op challenge with a shared goal.",
+          text: "The full install guide, including what to do when a global npm install is not permitted, is at [/install/cli](/install/cli); agents fetching [/install](/install) get it as markdown.",
         },
       ],
+      heading: "Install",
+    },
+    {
+      blocks: [
+        {
+          kind: "p",
+          text: "Every command takes `--json` for machine-readable output and `--field <path>` to print a single value out of it, and exits with deterministic codes. `vg <command> --help` is authoritative. Commands that process files (`vg asset`, `vg playtest run`, `vg check`) take `--where auto|local|cloud`: `auto` runs on this machine when the tools it needs are installed and in a Vibedgames container otherwise, so nothing beyond `vg` ever has to be installed.",
+        },
+        {
+          code: [
+            "vg new <slug>            # scaffold a Phaser 4 + Vite + TypeScript game",
+            "vg new <slug> --engine threejs | react-r3f | none",
+            "vg init --skills         # install the skills + CLI into a project",
+            "vg update                # update the CLI and installed skills",
+            "vg config                # saved settings (generate.provider, update.auto, …)",
+            "vg login | logout | whoami",
+            "vg deploy [dir]          # ship a built game to {slug}.vibedgames.com",
+            "vg games list            # your games; `vg games delete <slug> --yes` removes one",
+            "vg games browse [query]  # the games on Vibedgames, to play or fork",
+            "vg fork <slug> [target]  # fork another project's shipped source",
+            "vg skills [name]         # list the game-studio skills, or print one",
+            "vg credits               # generation credit balance and recent usage",
+            "vg playtest <url>        # drive a real browser against a game",
+            "vg playtest run          # a model plays the game and reports",
+            "vg check <tool>          # headless checks: canvas, net, scripted-playtest",
+            "vg asset <tool>          # sprite, sheet, model and audio processing",
+            "vg blender <command>     # private cloud Blender scenes: session, execute-code, look, render, export",
+            "vg job status <job_id>   # follow a hosted asset, Blender, playtest or check job",
+            "vg distribute <target>   # package for itch, Poki, iOS, Android, …",
+            "",
+            "vg generate image | video | 3d | animate-3d | music | sound | speech | remove-background",
+            "vg generate models [query]      # search the model endpoint catalog",
+            "vg generate schema <model>      # a model's input/output schema",
+            "vg generate pricing <model>     # a model's pricing",
+            "vg generate run <model> [args]  # run a model, wait for the result",
+            "vg job status <model> <id>      # poll, fetch or cancel an async generation",
+            "vg generate upload <file>       # upload an asset, get a URL",
+            "vg generate docs <query>        # search model documentation",
+          ].join("\n"),
+          kind: "code",
+          lang: "sh",
+        },
+        {
+          kind: "p",
+          text: `Command reference: [apps/cli/README.md](${siteConfig.repository}/blob/main/apps/cli/README.md). Package: [vibedgames on npm](${siteConfig.npm}).`,
+        },
+      ],
+      heading: "The vg CLI",
+    },
+    {
+      blocks: [
+        {
+          kind: "p",
+          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `connectedApps`, `waitlist`, `games`, `generate`, `asset`, `playtest`, `credits` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
+        },
+        {
+          kind: "p",
+          text: "Authentication is [better-auth](https://better-auth.com). The CLI uses OAuth device authorization: it prints an eight-character code, the person approves it at [/device](/device), and the CLI polls until a token is issued and saved to `~/.config/vg/auth.json`. For CI and headless agents, set `VG_TOKEN` to a token obtained that way or to an API key (`vg_…`), and `VG_API_URL` to point at a non-production API. Raw HTTP calls send it as `Authorization: Bearer <token>`.",
+        },
+        {
+          code: [
+            "curl -s -X POST https://www.vibedgames.com/api/v1/games/list \\",
+            '  -H "Authorization: Bearer $VG_TOKEN"',
+          ].join("\n"),
+          kind: "code",
+          lang: "sh",
+        },
+        {
+          kind: "p",
+          text: "Auth endpoints live under `/api/auth/*` and are rate limited. Deploys and hosting are free; only `vg generate` and cloud runs (`--where cloud`) are metered, against a per-account credit balance readable with `vg credits`.",
+        },
+        {
+          kind: "p",
+          text: "Agents that speak MCP get the same platform as tools at `https://www.vibedgames.com/mcp` (Streamable HTTP, stateless), one per `vg` command that reaches the server, named for it with `_` for spaces and hyphens; [MCP tools](#mcp-tools) lists them. `vg generate run` (any model by endpoint id) and the model search behind it are CLI only. Anything that is not an OAuth client sends an API key (`vg_…`, from [Settings](/settings)) as `Authorization: Bearer`; browser cookies are ignored.",
+        },
+        {
+          code: [
+            "# OAuth: the client identifies itself and opens the consent page",
+            "claude mcp add --transport http vibedgames https://www.vibedgames.com/mcp",
+            "",
+            "# or an API key",
+            "claude mcp add --transport http vibedgames https://www.vibedgames.com/mcp \\",
+            '  --header "Authorization: Bearer $VG_API_KEY"',
+          ].join("\n"),
+          kind: "code",
+          lang: "sh",
+        },
+        {
+          kind: "p",
+          text: "Vibedgames is also an OAuth 2.1 authorization server for apps acting for a person (issuer `https://www.vibedgames.com/api/auth`, metadata at `/.well-known/oauth-authorization-server/api/auth`). A client identifies itself with a Client ID Metadata Document (its `client_id` is the HTTPS URL of its metadata) or registers itself (RFC 7591), then uses the authorization-code flow with PKCE, naming the resource it wants as `resource`: `https://www.vibedgames.com/mcp` or `https://www.vibedgames.com/api`. A token works only on the resource it was issued for, lasts an hour, and refreshes with `offline_access`. What it may do is its scopes: `games:read`, `games:write`, `generate`, `credits:read`, `playtest`, plus OpenID's `profile` for who it acts for; `credits:write` (buying and redeeming credit) is granted only to a client that asks for it by name, and discovery does not list it. A call outside them answers 403 `insufficient_scope` naming the scope to ask for (on `/mcp`, as a `WWW-Authenticate` challenge). Neither a token nor an API key reaches account settings such as API keys. People see and disconnect the apps they approved in [Settings](/settings#connected-apps).",
+        },
+      ],
+      heading: "API and authentication",
     },
     {
       heading: "MCP tools",
@@ -70,36 +162,7 @@ export const docsDoc: Doc = {
           kind: "p",
           text: "To publish, call `deploy` with a `slug` and `bundle: true`. PUT the gzipped tar to `bundleUpload.url` with `bundleUpload.headers`, then call `deploy` with the same `slug`, the returned `deploymentId` and `publish: true`. Add `source: true` on the publish call to make the built files forkable. For small games, you can send text files and generated asset URLs directly in `files` with the slug and `publish: true`.",
         },
-        {
-          kind: "p",
-          text: "For tasks that need a shell, such as scaffolding a project or packaging a local build, see [local tools](/install/cli).",
-        },
       ],
-    },
-    {
-      blocks: [
-        {
-          kind: "p",
-          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `connectedApps`, `waitlist`, `games`, `generate`, `asset`, `playtest`, `credits` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
-        },
-        {
-          kind: "p",
-          text: "Authentication uses [better-auth](https://better-auth.com). Connectors use OAuth. A client without OAuth can send an API key from [Settings](/settings) as `Authorization: Bearer <key>`. For direct HTTP requests, store the key in `VG_TOKEN` and send it as a bearer token. Keep credentials out of game code.",
-        },
-        {
-          code: [
-            "curl -s -X POST https://www.vibedgames.com/api/v1/games/list \\",
-            '  -H "Authorization: Bearer $VG_TOKEN"',
-          ].join("\n"),
-          kind: "code",
-          lang: "sh",
-        },
-        {
-          kind: "p",
-          text: "Vibedgames is also an OAuth 2.1 authorization server for apps acting for a person (issuer `https://www.vibedgames.com/api/auth`, metadata at `/.well-known/oauth-authorization-server/api/auth`). A client identifies itself with a Client ID Metadata Document (its `client_id` is the HTTPS URL of its metadata) or registers itself (RFC 7591), then uses the authorization-code flow with PKCE, naming the resource it wants as `resource`: `https://www.vibedgames.com/mcp` or `https://www.vibedgames.com/api`. A token works only on the resource it was issued for, lasts an hour, and refreshes with `offline_access`. What it may do is its scopes: `games:read`, `games:write`, `generate`, `credits:read`, `playtest`, plus OpenID's `profile` for who it acts for; `credits:write` (buying and redeeming credit) is granted only to a client that asks for it by name, and discovery does not list it. A call outside them answers 403 `insufficient_scope` naming the scope to ask for (on `/mcp`, as a `WWW-Authenticate` challenge). Neither a token nor an API key reaches account settings such as API keys. People see and disconnect the apps they approved in [Settings](/settings#connected-apps).",
-        },
-      ],
-      heading: "API and authentication",
     },
     {
       blocks: [
@@ -107,6 +170,7 @@ export const docsDoc: Doc = {
           items: [
             `[@vibedgames/multiplayer](https://www.npmjs.com/package/@vibedgames/multiplayer) — host-authoritative shared state and React hooks over WebSockets, backed by Cloudflare Durable Objects. Source: [packages/multiplayer](${siteConfig.repository}/tree/main/packages/multiplayer).`,
             `[@vibedgames/gamepad](https://www.npmjs.com/package/@vibedgames/gamepad) — on-screen joystick and buttons, plus physical controller input, so a desktop-built game works on a phone. Source: [packages/gamepad](${siteConfig.repository}/tree/main/packages/gamepad).`,
+            `[vibedgames](${siteConfig.npm}) — the \`vg\` CLI itself.`,
           ],
           kind: "ul",
         },
@@ -117,7 +181,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "Call `skills` without arguments for the catalog, or with a name for the full guide. Clients with the MCP Skills extension can use `skills/list`, `skills/get` and resources such as `skill://game-playbook/SKILL.md`. The public discovery index also provides skills and references.",
+          text: "The game-studio skills — design critique, Phaser and Three.js, pixel art and spritesheets, VFX, game feel, level design, multiplayer, playtesting, deploy — are published under the Agent Skills discovery convention:",
         },
         {
           items: [
@@ -137,7 +201,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           items: [
-            "[/llms.txt](/llms.txt) — what Vibedgames is for, when an agent should use it, and which tools to use.",
+            "[/llms.txt](/llms.txt) — what Vibedgames is for, when an agent should use it, and the entry command.",
             "[/openapi.json](/openapi.json) — the OpenAPI 3.1 description of the HTTP API.",
             "[/mcp](/mcp) — the API as MCP tools, for agents that speak MCP; authenticated by OAuth or an API key.",
             "[/.well-known/api-catalog](/.well-known/api-catalog) — the API catalog (RFC 9727) pointing at the OpenAPI document and these docs.",
