@@ -76,6 +76,7 @@ export class SceneJob extends DurableObject<Env> {
         status: "done",
       });
       await this.ctx.storage.setAlarm(Date.now() + KEEP_OUTPUTS_MS);
+      await session.settle(answer.billing).catch(() => null);
     } catch (error) {
       if (billed !== null) {
         await session.unbill(billed).catch(() => null);

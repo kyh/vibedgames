@@ -56,6 +56,8 @@ const EDITS: ReadonlySet<RecipeName> = new Set(["blender-execute-code", "blender
 
 const OUTPUT_NAME = /^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u;
 
+const SETTLE_WAIT_MS = 60_000;
+
 const checkOutputs = (
   outputs: z.infer<typeof runAnswer>["outputs"],
   head: number,
@@ -82,6 +84,8 @@ export class BlenderSession extends Container {
   override enableInternet = false;
   override sleepAfter = SCENE_IDLE_SECONDS;
   private queue: Promise<unknown> = Promise.resolve();
+  private settled: Promise<unknown> = Promise.resolve();
+  private gate: { at: number; open: () => void } | null = null;
 
   /** Runs one scene call after any before it; answers `sceneReply` as JSON text. */
   async run(call: SceneCall) {
@@ -115,19 +119,27 @@ export class BlenderSession extends Container {
     }
   }
 
+  /** Confirms a call's billing once its job is done; the next call waits for this before it bills. */
+  settle(done: SceneBilling) {
+    if (this.gate?.at === done.at) {
+      this.gate.open();
+      this.gate = null;
+    }
+  }
+
   /** Undoes a call's billing when its job failed after the call: its wake and warm time carry to the next call. */
   async unbill(done: SceneBilling) {
-    if ((await this.ctx.storage.get("lastBilledAt")) !== done.at) {
-      return;
+    if ((await this.ctx.storage.get("lastBilledAt")) === done.at) {
+      await (done.before === null
+        ? this.ctx.storage.delete("lastBilledAt")
+        : this.ctx.storage.put("lastBilledAt", done.before));
+
+      if (done.wake) {
+        await this.ctx.storage.put("unbilledWake", true);
+      }
     }
 
-    await (done.before === null
-      ? this.ctx.storage.delete("lastBilledAt")
-      : this.ctx.storage.put("lastBilledAt", done.before));
-
-    if (done.wake) {
-      await this.ctx.storage.put("unbilledWake", true);
-    }
+    this.settle(done);
   }
 
   /** Stops the container and forgets the session, for a deleted scene. */
@@ -137,6 +149,7 @@ export class BlenderSession extends Container {
   }
 
   private async runNow(call: SceneCall) {
+    await this.settled;
     const expected = z.number().optional().parse(call.params.revision);
     const head = await env.SCENES.getByName(call.userId).revision(call.sessionId, expected);
     const owner = await this.ctx.storage.get("owner");
@@ -170,6 +183,7 @@ export class BlenderSession extends Container {
       };
 
       await this.ctx.storage.put({ lastBilledAt: at, unbilledWake: false });
+      this.holdBilling(at);
 
       return answer;
     } catch (error) {
@@ -220,6 +234,16 @@ export class BlenderSession extends Container {
 
       throw error;
     }
+  }
+
+  private holdBilling(at: number) {
+    this.gate?.open();
+
+    // oxlint-disable-next-line promise/avoid-new -- settle() or unbill() opens it from another RPC, and a timer bounds it
+    this.settled = new Promise<void>((resolve) => {
+      this.gate = { at, open: resolve };
+      setTimeout(resolve, SETTLE_WAIT_MS);
+    });
   }
 
   private async loadRevision(sessionId: string, head: number) {
