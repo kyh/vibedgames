@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { StartBody } from "./job-book.ts";
 import { JobBook, KEEP_OUTPUTS_MS } from "./job-book.ts";
+import type { SceneBilling } from "./blender-session.ts";
 import { sceneReply } from "./blender-session.ts";
 import { JobFailureError } from "./job-failure.ts";
 import { readOutput } from "./job.ts";
@@ -29,6 +30,7 @@ export class SceneJob extends DurableObject<Env> {
   private async runJob(jobId: string, body: StartBody) {
     const sessionId = z.uuid().parse(body.params.session_id);
     const session = this.env.BLENDER_SESSIONS.getByName(sessionId);
+    let billed: SceneBilling | null = null;
 
     try {
       await this.book.update({ status: "running" });
@@ -51,6 +53,7 @@ export class SceneJob extends DurableObject<Env> {
       }
 
       const { answer } = reply;
+      billed = answer.billing;
 
       await runInOrder(answer.outputs, async (file) => {
         const bytes = await readOutput(file, async (name) => await session.output(jobId, name));
@@ -59,6 +62,7 @@ export class SceneJob extends DurableObject<Env> {
 
       if (!(await this.book.stillRunning())) {
         await this.book.dropOutputs();
+        await session.unbill(answer.billing).catch(() => null);
 
         return;
       }
@@ -73,6 +77,10 @@ export class SceneJob extends DurableObject<Env> {
       });
       await this.ctx.storage.setAlarm(Date.now() + KEEP_OUTPUTS_MS);
     } catch (error) {
+      if (billed !== null) {
+        await session.unbill(billed).catch(() => null);
+      }
+
       await this.book.fail(error instanceof Error ? error.message : String(error));
     } finally {
       await session.forget(jobId).catch(() => null);

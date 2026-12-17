@@ -37,6 +37,10 @@ export const SCENE_IDLE_SECONDS = 600;
  */
 export const SCENE_STEP_SECONDS = 120;
 
+/** The longest one call to a warm Blender session may run, in seconds: its recipe cap plus three steps and a margin. */
+export const sceneCallSeconds = (name: RecipeName) =>
+  RECIPES[name].capSeconds + 3 * SCENE_STEP_SECONDS + 30;
+
 /**
  * What a warm Blender session's container costs per second while it waits for the next call, in
  * micro-USD: 2x Cloudflare's memory and disk for standard-3 (8 GiB, 16 GB); idle CPU is not billed.
@@ -1061,12 +1065,12 @@ export const fileFields = (name: RecipeName) =>
     (key) => key.endsWith("_url") || key.endsWith("_urls"),
   );
 
-/** What a hosted job holds before it runs, at its time cap (plus a warm window for a scene call), clamped to $0.01–$1. */
+/** What a hosted job holds before it runs, at its time cap (a scene call: its whole call limit plus a warm window), clamped to $0.01–$1. */
 export const recipeHoldMicro = (name: RecipeName) => {
   const recipe = RECIPES[name];
 
   const cost = isSceneRecipe(name)
-    ? sceneCostMicro(recipe.capSeconds, SCENE_IDLE_SECONDS)
+    ? sceneCostMicro(sceneCallSeconds(name), SCENE_IDLE_SECONDS)
     : recipe.capSeconds * RECIPE_IMAGES[recipe.image].microUsdPerSecond;
 
   return Math.min(1_000_000, Math.max(RECIPE_FLOOR_MICRO, cost));

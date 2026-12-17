@@ -3,9 +3,8 @@ import { env } from "cloudflare:workers";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import {
   MAX_RECIPE_OUTPUT_BYTES,
-  RECIPES,
   SCENE_IDLE_SECONDS,
-  SCENE_STEP_SECONDS,
+  sceneCallSeconds,
 } from "@repo/contract/asset/recipe-schema";
 import { recipeJobOutput } from "@repo/contract/asset/recipe-job-wire";
 import { runInOrder } from "@repo/contract/run-in-order";
@@ -32,7 +31,13 @@ const runAnswer = z.object({
   seconds: z.number(),
 });
 
+const billing = z.object({ at: z.number(), before: z.number().nullable(), wake: z.boolean() });
+
+/** What a successful call changed in the session's billing, so a job that fails afterward can undo it. */
+export type SceneBilling = z.infer<typeof billing>;
+
 const sceneAnswer = z.object({
+  billing,
   idleSeconds: z.number(),
   outputs: z.array(recipeJobOutput),
   result: z.record(z.string(), z.json()),
@@ -50,8 +55,6 @@ const loaded = z.object({ revision: z.number().nullable() });
 const EDITS: ReadonlySet<RecipeName> = new Set(["blender-execute-code", "blender-import-asset"]);
 
 const OUTPUT_NAME = /^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u;
-
-const CAP_MARGIN_SECONDS = 30 + 3 * SCENE_STEP_SECONDS;
 
 const checkOutputs = (
   outputs: z.infer<typeof runAnswer>["outputs"],
@@ -112,6 +115,21 @@ export class BlenderSession extends Container {
     }
   }
 
+  /** Undoes a call's billing when its job failed after the call: its wake and warm time carry to the next call. */
+  async unbill(done: SceneBilling) {
+    if ((await this.ctx.storage.get("lastBilledAt")) !== done.at) {
+      return;
+    }
+
+    await (done.before === null
+      ? this.ctx.storage.delete("lastBilledAt")
+      : this.ctx.storage.put("lastBilledAt", done.before));
+
+    if (done.wake) {
+      await this.ctx.storage.put("unbilledWake", true);
+    }
+  }
+
   /** Stops the container and forgets the session, for a deleted scene. */
   async end() {
     await this.destroy();
@@ -141,13 +159,17 @@ export class BlenderSession extends Container {
     const idleSeconds = cold ? SCENE_IDLE_SECONDS : Math.min(SCENE_IDLE_SECONDS, gap);
 
     try {
+      const ran = await this.call(call, head);
+      const at = Date.now();
+
       const answer: z.infer<typeof sceneAnswer> = {
-        ...(await this.call(call, head)),
+        ...ran,
+        billing: { at, before: last ?? null, wake: cold },
         idleSeconds,
-        seconds: (Date.now() - started) / 1000,
+        seconds: (at - started) / 1000,
       };
 
-      await this.ctx.storage.put({ lastBilledAt: Date.now(), unbilledWake: false });
+      await this.ctx.storage.put({ lastBilledAt: at, unbilledWake: false });
 
       return answer;
     } catch (error) {
@@ -165,35 +187,32 @@ export class BlenderSession extends Container {
     const files = await this.stage(call);
 
     try {
-      return await withinCap(
-        RECIPES[call.recipe].capSeconds + CAP_MARGIN_SECONDS,
-        async (beginCommit) => {
-          const res = await this.containerFetch(`http://container/scene/jobs/${call.jobId}/run`, {
-            body: JSON.stringify({ files, params: call.params, recipe: call.recipe }),
-            headers: { "content-type": "application/json" },
-            method: "POST",
-          });
+      return await withinCap(sceneCallSeconds(call.recipe), async (beginCommit) => {
+        const res = await this.containerFetch(`http://container/scene/jobs/${call.jobId}/run`, {
+          body: JSON.stringify({ files, params: call.params, recipe: call.recipe }),
+          headers: { "content-type": "application/json" },
+          method: "POST",
+        });
 
-          if (!res.ok) {
-            throw new JobFailureError(await errorText(res));
-          }
+        if (!res.ok) {
+          throw new JobFailureError(await errorText(res));
+        }
 
-          const ran = runAnswer.parse(await res.json());
+        const ran = runAnswer.parse(await res.json());
 
-          if (JSON.stringify(ran.result).length > 200_000) {
-            throw new JobFailureError("Blender report too large. Request fewer objects.");
-          }
+        if (JSON.stringify(ran.result).length > 200_000) {
+          throw new JobFailureError("Blender report too large. Request fewer objects.");
+        }
 
-          const checkpoint = EDITS.has(call.recipe)
-            ? await this.commit(call, head, ran.outputs, beginCommit)
-            : checkOutputs(ran.outputs, head, call.sessionId);
+        const checkpoint = EDITS.has(call.recipe)
+          ? await this.commit(call, head, ran.outputs, beginCommit)
+          : checkOutputs(ran.outputs, head, call.sessionId);
 
-          return {
-            outputs: EDITS.has(call.recipe) ? [] : ran.outputs,
-            result: { ...ran.result, ...checkpoint },
-          };
-        },
-      );
+        return {
+          outputs: EDITS.has(call.recipe) ? [] : ran.outputs,
+          result: { ...ran.result, ...checkpoint },
+        };
+      });
     } catch (error) {
       if (error instanceof CapError) {
         await this.destroy();
