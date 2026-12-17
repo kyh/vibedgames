@@ -38,7 +38,7 @@ const previewPage = (portal: Portal, gameUrl: string) => {
       : `<button data-a="pause">YouTube pause</button><button data-a="resume">YouTube resume</button>` +
         `<button data-a="audio-off">Audio off</button><button data-a="audio-on">Audio on</button><pre id="log"></pre>`;
 
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${portal.name} preview</title><style>${PAGE_CSS}</style></head><body>
 <header><strong>${portal.name} preview</strong>${controls}</header>
 <iframe id="game" src="${gameUrl}" allow="autoplay; fullscreen; gamepad"></iframe>
