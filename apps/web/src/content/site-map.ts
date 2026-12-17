@@ -10,11 +10,11 @@
 export const SITEMAP_PAGES = [
   { lastModified: "2026-12-15", path: "/" },
   { lastModified: "2026-12-15", path: "/discover" },
-  { lastModified: "2026-12-15", path: "/build" },
+  { lastModified: "2026-12-17", path: "/build" },
   { lastModified: "2026-12-15", path: "/docs" },
   { lastModified: "2026-12-15", path: "/install" },
   { lastModified: "2026-12-15", path: "/install/cli" },
-  { lastModified: "2026-12-15", path: "/install/mcp" },
+  { lastModified: "2026-12-17", path: "/install/mcp" },
   { lastModified: "2026-12-15", path: "/about" },
   { lastModified: "2026-12-15", path: "/contact" },
   { lastModified: "2026-12-15", path: "/privacy" },

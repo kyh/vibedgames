@@ -64,7 +64,7 @@ export const buildDoc: Doc = {
   lead: [
     {
       kind: "p",
-      text: "[Connect the Vibedgames plugin or MCP server](/install/mcp), then paste this into your agent.",
+      text: "[Connect the Vibedgames plugin or MCP server](/install), then paste this into your agent.",
     },
     { code: INSTALL_PROMPT, kind: "code" },
   ],
