@@ -43,6 +43,9 @@ interface Job {
   final: JsonValue;
   error: string | null;
   outputs: { bytes: number; contentType: string; name: string }[];
+  recipe: string;
+  seconds?: number;
+  idleSeconds?: number;
   staleRead?: boolean;
 }
 
@@ -56,9 +59,19 @@ const routeMedia: (request: UpstreamRequest) => UpstreamReply = (request) => {
   const job = jobs.get(id);
 
   if (action === "start") {
-    const body = z.object({ userId: z.string() }).parse(JSON.parse(request.body));
+    const body = z
+      .object({ recipe: z.string(), userId: z.string() })
+      .parse(JSON.parse(request.body));
+
     started.push(z.json().parse(JSON.parse(request.body)));
-    jobs.set(id, { error: null, final: null, outputs: [], status: "queued", userId: body.userId });
+    jobs.set(id, {
+      error: null,
+      final: null,
+      outputs: [],
+      recipe: body.recipe,
+      status: "queued",
+      userId: body.userId,
+    });
 
     return answer({ status: "queued" });
   }
@@ -82,10 +95,11 @@ const routeMedia: (request: UpstreamRequest) => UpstreamReply = (request) => {
     endedAt: job.status === "done" || job.status === "failed" ? 1 : null,
     error: job.error,
     final: job.staleRead === true ? null : job.final,
+    idleSeconds: job.idleSeconds ?? null,
     outputs: job.outputs,
-    recipe: "video-to-sheet",
+    recipe: job.recipe,
     result: job.status === "done" ? { frames: 8 } : null,
-    seconds: job.status === "queued" ? null : 3,
+    seconds: job.status === "queued" ? null : (job.seconds ?? 3),
     status: job.status,
     userId: job.userId,
   });
@@ -179,6 +193,27 @@ const ledgerHas = async (kind: "generation_release") => {
   return kinds.includes(kind);
 };
 
+const sceneCall = async (seconds: number, idleSeconds: number) => {
+  const submitted = await call(
+    assetRouter.blenderGetSceneInfo,
+    { session_id: crypto.randomUUID(), wait_seconds: 0 },
+    { context: contextAs("user-1") },
+  );
+
+  assert.match(submitted.job_id ?? "", /^rcp_scene_/u);
+  const job = jobs.get(submitted.job_id ?? "");
+  assert.ok(job);
+  Object.assign(job, { idleSeconds, seconds, status: "done" });
+
+  const done = await call(
+    assetRouter.status,
+    { job_id: submitted.job_id ?? "", wait_seconds: 0 },
+    { context: contextAs("user-1") },
+  );
+
+  return done.cost_usd;
+};
+
 describe("hosted recipe jobs", () => {
   beforeEach(async () => {
     started.length = 0;
@@ -217,6 +252,11 @@ describe("hosted recipe jobs", () => {
     assert.notEqual(job.final, null);
     assert.deepEqual(done.result, { frames: 8 });
     assert.equal(await generationStatus(jobId), "settled");
+  });
+
+  test("bills a Blender session call its seconds plus the warm time it added, with no floor", async () => {
+    assert.equal(await sceneCall(2, 30), (2 * 122 + 30 * 43) / MICRO_PER_USD);
+    assert.equal(await sceneCall(8, 600), (8 * 122 + 600 * 43) / MICRO_PER_USD);
   });
 
   test("on failure, releases the hold and reports why", async () => {

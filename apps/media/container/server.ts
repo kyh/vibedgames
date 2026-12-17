@@ -4,8 +4,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 
-import { isRecipeName, MAX_RECIPE_INPUT_BYTES } from "@repo/contract/asset/recipe-schema";
-import { RecipeError, runRecipe } from "@repo/recipes";
+import { isRecipeName, MAX_RECIPE_INPUT_BYTES, RECIPES } from "@repo/contract/asset/recipe-schema";
+import { findTools, paramsSchema, RecipeError, runRecipe, WarmScene } from "@repo/recipes";
 import type { JsonValue, RecipeFiles } from "@repo/recipes";
 import { z } from "zod";
 
@@ -21,7 +21,30 @@ const runBody = z.object({
   recipe: z.string(),
 });
 
+const sceneRun = z.object({
+  files: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
+  params: z.record(z.string(), z.json()),
+  recipe: z.string(),
+});
+
+const SCENE_JOB = /^\/scene\/jobs\/(?<job>[\w-]{1,80})(?:\/(?<rest>run|commit|in\/.+|out\/.+))?$/u;
+
 let busy = false;
+let warm: WarmScene | null = null;
+
+const sceneOf = () => {
+  if (!warm) {
+    const { blender } = findTools();
+
+    if (blender === undefined) {
+      throw new RecipeError("This container has no Blender.");
+    }
+
+    warm = new WarmScene(blender, path.join(ROOT, "scene"));
+  }
+
+  return warm;
+};
 
 type Reply = Readonly<Record<string, JsonValue>>;
 
@@ -62,8 +85,8 @@ const localFiles = (files: z.infer<typeof runBody>["files"]) => {
   return local;
 };
 
-const putInput = async (req: IncomingMessage, res: ServerResponse, name: string) => {
-  const target = safePath(INPUTS, name);
+const putInput = async (req: IncomingMessage, res: ServerResponse, name: string, dir = INPUTS) => {
+  const target = safePath(dir, name);
   mkdirSync(path.dirname(target), { recursive: true });
   let size = 0;
 
@@ -122,8 +145,8 @@ const run = async (req: IncomingMessage, res: ServerResponse) => {
   }
 };
 
-const getOutput = async (res: ServerResponse, name: string) => {
-  const file = safePath(OUTPUTS, name);
+const getOutput = async (res: ServerResponse, name: string, dir = OUTPUTS) => {
+  const file = safePath(dir, name);
   const info = lstatSync(file);
 
   if (!info.isFile() || info.nlink !== 1) {
@@ -138,11 +161,75 @@ const getOutput = async (res: ServerResponse, name: string) => {
   await pipeline(createReadStream(file), res);
 };
 
+const sceneJob = async (req: IncomingMessage, res: ServerResponse, job: string, rest?: string) => {
+  const scene = sceneOf();
+  const dir = scene.jobDir(job);
+
+  if (req.method === "PUT" && rest?.startsWith("in/") === true) {
+    await putInput(req, res, decodeURIComponent(rest.slice(3)), path.join(dir, "in"));
+  } else if (req.method === "GET" && rest?.startsWith("out/") === true) {
+    await getOutput(res, decodeURIComponent(rest.slice(4)), path.join(dir, "out"));
+  } else if (req.method === "POST" && rest === "run") {
+    const body = sceneRun.parse(await readJson(req));
+
+    if (!isRecipeName(body.recipe) || !body.recipe.startsWith("blender-")) {
+      throw new RecipeError(`${body.recipe} is not a scene recipe.`);
+    }
+
+    const params = paramsSchema(body.recipe).safeParse(body.params);
+
+    if (!params.success) {
+      throw new RecipeError(
+        params.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
+      );
+    }
+
+    const cap = RECIPES[body.recipe].capSeconds;
+    const json = z.record(z.string(), z.json()).parse(params.data);
+    send(res, 200, await scene.run(job, body.recipe, json, body.files, cap));
+  } else if (req.method === "POST" && rest === "commit") {
+    const { revision } = z.object({ revision: z.number().int() }).parse(await readJson(req));
+    await scene.commit(job, revision);
+    send(res, 200, { revision });
+  } else if (req.method === "DELETE" && rest === undefined) {
+    scene.forget(job);
+    send(res, 200, { job });
+  } else {
+    send(res, 404, { error: "not found" });
+  }
+};
+
+const handleScene = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
+  const job = SCENE_JOB.exec(url.pathname)?.groups;
+
+  if (job?.job !== undefined) {
+    await sceneJob(req, res, job.job, job.rest);
+  } else if (req.method === "GET" && url.pathname === "/scene") {
+    send(res, 200, { revision: warm?.revision ?? null });
+  } else if (req.method === "PUT" && url.pathname === "/scene") {
+    const revision = z.coerce.number().int().parse(url.searchParams.get("revision"));
+    const scene = sceneOf();
+    rmSync(scene.incoming, { force: true });
+    await pipeline(req, createWriteStream(scene.incoming));
+
+    if (lstatSync(scene.incoming).size === 0) {
+      rmSync(scene.incoming);
+    }
+
+    await scene.load(revision);
+    send(res, 200, { revision });
+  } else {
+    send(res, 404, { error: "not found" });
+  }
+};
+
 const handle = async (req: IncomingMessage, res: ServerResponse) => {
   const url = new URL(req.url ?? "/", "http://container");
   const name = decodeURIComponent(url.pathname.replace(/^\/(?:in|out)\//u, ""));
 
-  if (req.method === "GET" && url.pathname === "/health") {
+  if (url.pathname === "/scene" || url.pathname.startsWith("/scene/")) {
+    await handleScene(req, res, url);
+  } else if (req.method === "GET" && url.pathname === "/health") {
     send(res, 200, { ok: true });
   } else if (req.method === "PUT" && url.pathname.startsWith("/in/")) {
     await putInput(req, res, name);

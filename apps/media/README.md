@@ -10,14 +10,15 @@ apps with no machine at all.
 
 ## Images
 
-One container per job, picked by the recipe's `image` in `RECIPES`
+One container per job (a Blender scene keeps one per scene instead), picked by the recipe's `image` in `RECIPES`
 (`@repo/contract/asset/recipe-schema`):
 
-| Image     | Durable Object | Holds                                                              | Recipes                                                                                                          |
-| --------- | -------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `tools`   | `RecipeJob`    | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `video-probe`, `video-to-sheet` |
-| `blender` | `BlenderJob`   | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`                                                     |
-| `browser` | `BrowserJob`   | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`, `check`                                                                          |
+| Image     | Durable Object   | Holds                                                              | Recipes                                                                                                          |
+| --------- | ---------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `tools`   | `RecipeJob`      | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `video-probe`, `video-to-sheet` |
+| `blender` | `BlenderJob`     | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`                                                     |
+| `blender` | `BlenderSession` | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                     |
+| `browser` | `BrowserJob`     | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`, `check`                                                                          |
 
 Dockerfiles and the in-container HTTP server are in [`container/`](./container).
 
@@ -58,11 +59,37 @@ Full design notes: [packages/recipes/AGENTS.md](../../packages/recipes/AGENTS.md
 ## Blender scenes
 
 The private `/scenes` route resolves the authenticated user to a SQLite-backed
-`BlenderScenes` Durable Object. Session management uses no container. Each edit
-or inspection gets a fresh offline Blender job. The Worker stages media and
-Poly Haven dependencies before execution. It streams the private snapshot back
-only on successful edits whose base revision still matches. Forks and restores
-share immutable blobs. Deletion frees revisions that no other scene references.
+`BlenderScenes` Durable Object, which holds each scene's revisions. Session
+management uses no container. Forks and restores share immutable blobs.
+Deletion frees revisions that no other scene references and stops the scene's
+container.
+
+Scene calls (`blender_execute_code`, `blender_look`, …) do not get a container
+each. Every call is a `SceneJob` (job ids `rcp_scene_…`, followed like any job)
+that hands the work to the scene's `BlenderSession`, one Durable Object and one
+`blender-session` container per scene id. The container keeps one Blender open
+(`packages/recipes/src/blender/warm-scene.ts`, `scene_host.py`) and sleeps
+`SCENE_IDLE_SECONDS` (10 min) after the last call. Calls on one scene run one at
+a time, in order. A call:
+
+1. checks the expected revision against the store, starts the container if it
+   sleeps, and loads the store's current revision into it when the container
+   holds another one (cold start, restore, crash);
+2. stages its media and Poly Haven inputs into the call's own folder and runs
+   the recipe on the open scene;
+3. for an edit, commits the saved snapshot to the store before answering, so
+   the store is always the truth and an evicted container loses nothing.
+
+A preview or render may change the open scene (a camera, a light), and a failed
+edit may leave half its work; either marks it, and the next call reopens the
+committed revision from local disk first. Blender is killed at the recipe's
+cap and restarted on the next call.
+
+Billing: a call pays its wall seconds at the Blender rate, plus warm seconds at
+`SCENE_IDLE_MICRO_PER_SECOND` (2x Cloudflare's memory and disk, since idle CPU
+is not billed): the gap since the previous call, or, for a call that woke the
+container, one full idle window, which pays for the tail after the last call.
+No $0.01 floor applies to scene calls.
 
 Allow up to 100 scenes per owner and 64 MiB per packed revision. History remains
 until deletion and counts toward the owner's Durable Object storage. Explicit

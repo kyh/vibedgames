@@ -12,16 +12,8 @@ import BAKE from "./bake.py";
 import FBX_TO_GLB from "./fbx_to_glb.py";
 import PRELUDE from "./prelude.py";
 import RENDER from "./render.py";
-import SCENE from "./scene.py";
 
 const BLENDER_SCRIPTS = {
-  "blender-execute-code": SCENE,
-  "blender-get-scene-info": SCENE,
-  "blender-look": SCENE,
-  "blender-import-asset": SCENE,
-  "blender-export": SCENE,
-  "blender-render": SCENE,
-
   "add-animations": ADD_ANIMATIONS,
   bake: BAKE,
   "fbx-to-glb": FBX_TO_GLB,

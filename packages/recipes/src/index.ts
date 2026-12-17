@@ -9,6 +9,7 @@ import { fileFields, RECIPES } from "@repo/contract/asset/recipe-schema";
 import type { RecipeContext, RecipeFiles, RecipeOutcome, JsonValue } from "./recipe.ts";
 import type { Tools } from "./tools.ts";
 import { runBlender } from "./blender/run.ts";
+import { runSceneOnce } from "./blender/warm-scene.ts";
 import { renderModel } from "./browser/recipe.ts";
 import { exec } from "./exec.ts";
 import { audioMaster } from "./ffmpeg/audio-master.ts";
@@ -24,6 +25,8 @@ import { findTools } from "./tools.ts";
 
 export { exec, RecipeCommandError } from "./exec.ts";
 
+export { SCENE_EDITS, WarmScene } from "./blender/warm-scene.ts";
+
 export type { JsonValue, RecipeFiles, RecipeOutcome, RecipeOutput } from "./recipe.ts";
 
 export { contentTypeOf, RecipeError } from "./recipe.ts";
@@ -35,12 +38,12 @@ export { findTools, hasTools, which } from "./tools.ts";
 type Handler = (ctx: RecipeContext<never>) => Promise<RecipeOutcome>;
 
 const HANDLERS: Record<RecipeName, Handler> = {
-  "blender-execute-code": async (ctx) => await runBlender(ctx, "blender-execute-code"),
-  "blender-get-scene-info": async (ctx) => await runBlender(ctx, "blender-get-scene-info"),
-  "blender-look": async (ctx) => await runBlender(ctx, "blender-look"),
-  "blender-import-asset": async (ctx) => await runBlender(ctx, "blender-import-asset"),
-  "blender-export": async (ctx) => await runBlender(ctx, "blender-export"),
-  "blender-render": async (ctx) => await runBlender(ctx, "blender-render"),
+  "blender-execute-code": async (ctx) => await runSceneOnce(ctx, "blender-execute-code"),
+  "blender-get-scene-info": async (ctx) => await runSceneOnce(ctx, "blender-get-scene-info"),
+  "blender-look": async (ctx) => await runSceneOnce(ctx, "blender-look"),
+  "blender-import-asset": async (ctx) => await runSceneOnce(ctx, "blender-import-asset"),
+  "blender-export": async (ctx) => await runSceneOnce(ctx, "blender-export"),
+  "blender-render": async (ctx) => await runSceneOnce(ctx, "blender-render"),
 
   "audio-master": audioMaster,
   check: runCheck,

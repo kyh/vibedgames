@@ -41,6 +41,8 @@ export const recipeJobState = z.object({
   endedAt: z.number().nullable(),
   error: z.string().nullable(),
   final: recipeJobFinal.nullable(),
+  /** For a Blender session call: the warm-container seconds it bills at the idle rate. */
+  idleSeconds: z.number().nullable().default(null),
   outputs: z.array(recipeJobOutput),
   recipe: z.string(),
   result: z.json().nullable(),

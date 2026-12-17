@@ -5,7 +5,7 @@ description: "Create, edit, inspect, animate and export game assets in persisten
 
 # Blender for game assets
 
-Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. The MCP server runs Blender 4.2 in a fresh offline container per job. Scene data survives in private snapshots. Python variables, temporary files and UI state do not.
+Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. Each scene gets its own offline Blender 4.2 in the cloud, kept open between calls and put to sleep 10 minutes after the last one; the next call after that wakes it in a few seconds. Calls on one scene run one at a time, in order. Scene data survives in private snapshots. Python variables, temporary files and UI state do not: write each script as if Blender had just opened the scene.
 
 ## CLI and MCP
 
@@ -25,7 +25,7 @@ Session jobs always run in the cloud. File-only commands can run locally when th
 
 1. Call `blender_session` with `{"action":"create","name":"Village"}`, or use `list` and `resume` with a known `session_id`. A new scene is empty. Pass its ID and current `revision` on every scene job.
 2. Start from procedural geometry with `blender_execute_code`, or call `blender_import_asset` with a `model_url` returned by generation, export or upload. For CC0 assets use `blender_search_assets`, then pass the returned `source`, `id` and `asset_type` to import. Poly Haven supplies 1K models, environment HDRIs and diffuse images. Assign imported texture images in your material nodes.
-3. Wait for each job. If queued or running, call `job_status` with its `job_id` until done or failed. Jobs consume credits from $0.01. Use the completed job's `result.revision` for the next edit. On a conflict, resume and inspect before editing again.
+3. Wait for each job. If queued or running, call `job_status` with its `job_id` until done or failed. A call bills its seconds plus the time the scene's Blender stayed warm since the previous call; the first call after a sleep pays for the next 10 warm minutes (about $0.03), so work a scene in one sitting rather than in calls spread over hours. Use the completed job's `result.revision` for the next edit. On a conflict, resume and inspect before editing again.
 4. Use `blender_get_scene_info` to check names, dimensions, triangle counts and animation clips. Narrow with `query`, `root`, `fields` or `limit`. Counts describe base geometry. Inspect the final GLB for evaluated geometry.
 5. Call `blender_look` and examine its PNG output URLs before changing the model again. Use `mode: "angles"` and a `target` name list for silhouettes, `frames` for animation poses, or `camera` for composition. Viewport mode creates one headless preview. Correct visible errors and repeat.
 6. Use `blender_export` with `format: "glb"` for the game, then `asset_inspect` and `asset_optimize`. Load the optimized file in the engine and check scale, textures and clips. Use `blender_render` for camera stills or video. Set a scene camera and lighting first.

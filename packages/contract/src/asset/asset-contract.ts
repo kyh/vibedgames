@@ -14,6 +14,7 @@ import {
   hostedToolInput,
   RECIPE_HOSTING,
   RECIPES,
+  SCENE_IDLE_SECONDS,
   statusInput,
 } from "./recipe-schema.ts";
 import type {
@@ -151,7 +152,7 @@ const sceneAsset = <T extends z.ZodObject>(recipe: {
 }) =>
   asset(
     recipe.title,
-    `${recipe.description} Runs on metered cloud compute. Poll job_status with job_id.`,
+    `${recipe.description} Runs in the session's warm cloud Blender, billed by the second, including the time it stays warm between calls (up to ${SCENE_IDLE_SECONDS / 60} minutes after the last). Poll job_status with job_id.`,
   )
     .input(recipe.input)
     .output(recipeJob);

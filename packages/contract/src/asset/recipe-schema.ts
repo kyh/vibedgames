@@ -3,7 +3,10 @@ import { z } from "zod";
 import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
 import { MAX_CLIPS } from "./asset-schema.ts";
 
-/** The container images recipes run in, and the instance each gets. */
+/**
+ * The container images recipes run in, the instance each gets, and its price per second while it
+ * works: 2x Cloudflare's for the instance's vCPU, memory and disk.
+ */
 export const RECIPE_IMAGES = {
   blender: { instance: "standard-3", microUsdPerSecond: 122 },
   browser: { instance: "standard-2", microUsdPerSecond: 72 },
@@ -22,8 +25,17 @@ export type RecipeTool =
   | "ktx"
   | "vg";
 
-/** The cheapest a hosted recipe job bills, in micro-USD. */
+/** The cheapest a hosted recipe job bills, in micro-USD; a call to a warm Blender session has no floor. */
 export const RECIPE_FLOOR_MICRO = 10_000;
+
+/** How long a Blender session's container stays warm after its last call, in seconds. */
+export const SCENE_IDLE_SECONDS = 600;
+
+/**
+ * What a warm Blender session's container costs per second while it waits for the next call, in
+ * micro-USD: 2x Cloudflare's memory and disk for standard-3 (8 GiB, 16 GB); idle CPU is not billed.
+ */
+export const SCENE_IDLE_MICRO_PER_SECOND = 43;
 
 /** The largest input file a hosted recipe reads, and the largest output it returns, in bytes. */
 export const MAX_RECIPE_INPUT_BYTES = 200 * 1024 * 1024;
@@ -728,7 +740,7 @@ const sceneJob = <T extends z.ZodObject>(title: string, description: string, inp
 export const RECIPES = {
   "blender-execute-code": sceneJob(
     "Execute Blender Python",
-    "Run a Python script in a fresh offline Blender container. bpy is available. Saves a private revision on success.",
+    "Run a Python script in the session's offline Blender, which stays open between calls. bpy is available. Saves a private revision on success.",
     z.object({
       ...scene,
       code: z
@@ -1020,16 +1032,36 @@ export const byRecipeProcedure = <M extends Record<RecipeProcedure, object>>(
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- Object.fromEntries cannot keep a per-key type, and make cannot be typed per recipe when it is called with the union
   Object.fromEntries(ASSET_RECIPES.map((name) => [recipeProcedure(name), make(name)])) as M;
 
+/** True for the recipes that run in a Blender session's warm container (`blender_*` scene tools). */
+export const isSceneRecipe = (name: RecipeName) => {
+  const recipe = RECIPES[name];
+
+  return "router" in recipe && recipe.router === "blender";
+};
+
+/** A new job's id; the prefix routes it to its Durable Object in the media Worker. */
+export const newRecipeJobId = (name: RecipeName) =>
+  `rcp_${isSceneRecipe(name) ? "scene" : RECIPES[name].image}_${crypto.randomUUID()}`;
+
+/** What a scene call bills: its seconds at the Blender rate, and the warm time it adds. */
+export const sceneCostMicro = (seconds: number, idleSeconds: number) =>
+  Math.ceil(
+    seconds * RECIPE_IMAGES.blender.microUsdPerSecond + idleSeconds * SCENE_IDLE_MICRO_PER_SECOND,
+  );
+
 /** The input fields of a recipe that carry files, by the `_url`/`_urls` naming every recipe follows. */
 export const fileFields = (name: RecipeName) =>
   Object.keys(RECIPES[name].input.shape).filter(
     (key) => key.endsWith("_url") || key.endsWith("_urls"),
   );
 
-/** What a hosted job holds before it runs, at its time cap, clamped to $0.01–$1. */
+/** What a hosted job holds before it runs, at its time cap (plus a warm window for a scene call), clamped to $0.01–$1. */
 export const recipeHoldMicro = (name: RecipeName) => {
   const recipe = RECIPES[name];
-  const cost = recipe.capSeconds * RECIPE_IMAGES[recipe.image].microUsdPerSecond;
+
+  const cost = isSceneRecipe(name)
+    ? sceneCostMicro(recipe.capSeconds, SCENE_IDLE_SECONDS)
+    : recipe.capSeconds * RECIPE_IMAGES[recipe.image].microUsdPerSecond;
 
   return Math.min(1_000_000, Math.max(RECIPE_FLOOR_MICRO, cost));
 };
