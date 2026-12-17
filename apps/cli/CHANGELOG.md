@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 — 2026-12-16
+
+- `vg blender` edits persistent cloud Blender scenes: `session` (create, list, resume, fork, restore, delete), `execute-code`, `get-scene-info`, `look`, `import-asset` (Poly Haven models, HDRIs, textures), `search-assets`, `render`, `export`, `bake`, `add-animations`
+- `vg blender render --model_url` makes a turntable; `vg blender export --model_url` converts FBX/OBJ to GLB
+- `vg job status <id>` follows any job: generations and recipes. `vg generate status` and `vg asset status` still work as hidden aliases
+- `vg blender` names the conflict when given both `--session_id` and `--model_url`
+
 ## 0.11.0 — 2026-12-15
 
 - **Breaking:** `vg factory` removed. Install `@vibedgames/factory` separately and run `vg-factory start`
