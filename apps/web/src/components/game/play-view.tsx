@@ -6,8 +6,8 @@ import {
   InputGroupInput,
 } from "@repo/ui/components/input-group";
 import { cn } from "cn";
-import { CompassIcon, RefreshCwIcon } from "lucide-react";
-import { getRouteApi } from "@tanstack/react-router";
+import { CompassIcon, GitForkIcon, RefreshCwIcon } from "lucide-react";
+import { getRouteApi, Link } from "@tanstack/react-router";
 
 import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
 import { gameUrl } from "./data.ts";
@@ -88,6 +88,17 @@ export const PlayView = () => {
             />
           )}
           <InputGroupAddon align="inline-end" className="p-0">
+            {game && (
+              <InputGroupButton
+                size="icon-xs"
+                nativeButton={false}
+                aria-label="View source and remix"
+                className="text-muted-foreground hover:text-foreground"
+                render={<Link to="/source/$slug" params={{ slug: game }} />}
+              >
+                <GitForkIcon />
+              </InputGroupButton>
+            )}
             <InputGroupButton
               onClick={refresh}
               size="icon-xs"

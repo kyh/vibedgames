@@ -4,8 +4,11 @@ import { contract } from "@repo/contract";
 import { implement, ORPCError, os as builder } from "@orpc/server";
 import { getRequiredScope } from "@repo/contract/base";
 
+import type { ArtifactsConfig } from "./source/artifacts.ts";
 import type { R2Config, UrlSigning } from "./storage/signed-urls.ts";
 import { isDelegated, resolveCaller } from "./identity/caller.ts";
+
+export type { ArtifactsConfig } from "./source/artifacts.ts";
 
 export type { R2BucketLike, R2Config, UrlSigning } from "./storage/signed-urls.ts";
 
@@ -65,6 +68,8 @@ export interface CreateORPCContextOptions {
   auth: Auth;
   productionURL?: string;
   r2?: R2Config;
+  /** The Artifacts namespace holding each game's source; unset, deploys keep no source and fork is off. */
+  artifacts?: ArtifactsConfig;
   signing?: UrlSigning;
   media?: MediaProviderConfig;
   decision?: DecisionProviderConfig;
@@ -85,6 +90,7 @@ export const createORPCContext = async (opts: CreateORPCContextOptions) => {
   const { oauthScopes, session } = await resolveCaller(opts);
 
   return {
+    artifacts: opts.artifacts,
     auth: opts.auth,
     billing: opts.billing,
     db: opts.db,

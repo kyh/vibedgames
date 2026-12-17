@@ -17,8 +17,8 @@ export const SITEMAP_PAGES = [
   { lastModified: "2026-12-17", path: "/install/mcp" },
   { lastModified: "2026-12-17", path: "/about" },
   { lastModified: "2026-12-17", path: "/contact" },
-  { lastModified: "2026-12-15", path: "/privacy" },
-  { lastModified: "2026-10-07", path: "/terms" },
+  { lastModified: "2026-12-17", path: "/privacy" },
+  { lastModified: "2026-12-17", path: "/terms" },
 ] as const;
 
 export const SITEMAP_PATHS = SITEMAP_PAGES.map((page) => page.path);

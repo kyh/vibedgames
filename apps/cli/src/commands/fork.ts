@@ -1,16 +1,15 @@
 import { parseJson } from "@repo/contract/json";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
 import { createClient } from "../lib/api.ts";
-import { extractSource } from "../lib/archive.ts";
 import { SLUG_RE } from "../lib/config-file.ts";
 import { isJsonOutput, outputArgs, writeStructured } from "../lib/output.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
+import { downloadSource } from "../lib/source-download.ts";
 import { isJsonObject } from "../lib/types.ts";
 import type { JsonValue } from "../lib/types.ts";
 
@@ -21,16 +20,16 @@ const forkArgs = {
     type: "boolean",
   },
   name: {
-    description: "Display name for the fork (defaults to the target slug).",
+    description: "Display name for the fork (defaults to the original's).",
     type: "string",
   },
   slug: {
-    description: "Slug of the project to fork (e.g. kapow).",
+    description: "Slug of the game to fork (e.g. kapow): yours, or any remixable game.",
     required: true,
     type: "positional",
   },
   target: {
-    description: "New slug + directory for the fork. Defaults to <slug>-fork.",
+    description: "Slug of your new game, and the directory it lands in. Defaults to <slug>-fork.",
     required: false,
     type: "positional",
   },
@@ -67,7 +66,7 @@ export const forkCommand = defineCommand({
   args: forkArgs,
   meta: {
     description:
-      "Download a deployed game's source into a new project under a new slug, to build on it. Same as the fork MCP tool.",
+      "Fork a game into a new game of yours: copies its shared source into the new game's own Git history and downloads it into ./<target>. Same as the fork MCP tool.",
     name: "fork",
   },
   run: async ({ args, rawArgs }) => {
@@ -97,45 +96,39 @@ export const forkCommand = defineCommand({
     const client = createClient();
 
     if (!isJsonOutput(args) && (args.field === undefined || args.field === "")) {
-      consola.start(`Forking ${source}`);
+      consola.start(`Forking ${source} into ${target}`);
     }
 
-    let src;
+    let forked;
 
     try {
-      src = await client.games.source({ slug: source });
+      forked = await client.games.fork({ name: args.name, slug: source, target });
+      mkdirSync(dir, { recursive: true });
+      await downloadSource(forked.files, dir);
     } catch (error) {
       consola.error(error instanceof Error ? error.message : String(error));
       process.exit(1);
     }
 
-    const tmp = path.join(tmpdir(), "vibedgames", `fork-${process.pid}.tgz`);
-    mkdirSync(path.join(tmpdir(), "vibedgames"), { recursive: true });
-
-    try {
-      const res = await fetch(src.url);
-
-      if (!res.ok) {
-        throw new Error(`download failed: ${res.status} ${res.statusText}`);
-      }
-
-      writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
-      await extractSource(tmp, dir);
-    } catch (error) {
-      consola.error(error instanceof Error ? error.message : String(error));
-      process.exit(1);
-    } finally {
-      rmSync(tmp, { force: true });
-    }
-
-    const name = args.name ?? target.replaceAll("-", " ");
+    const name = forked.name ?? target.replaceAll("-", " ");
     writeFileSync(
       path.resolve(dir, "vibedgames.json"),
       `${JSON.stringify({ name, slug: target }, null, 2)}\n`,
     );
     rewritePackageName(dir, target);
 
-    if (writeStructured({ dir, forkedFrom: source, slug: target }, args)) {
+    if (
+      writeStructured(
+        {
+          commit: forked.commit,
+          dir,
+          files: forked.files.length,
+          forkedFrom: source,
+          slug: target,
+        },
+        args,
+      )
+    ) {
       return;
     }
 
@@ -146,6 +139,6 @@ export const forkCommand = defineCommand({
     consola.log(`  cd ${target}`);
     consola.log("  npm install");
     consola.log("  npm run dev");
-    consola.log(`  # then: npm run build && vg deploy ./dist  → ${target}.vibedgames.com`);
+    consola.log(`  # then: npm run build && vg deploy  → ${target}.vibedgames.com`);
   },
 });

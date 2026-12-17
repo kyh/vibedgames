@@ -14,7 +14,7 @@ export const termsDoc: Doc = {
     ),
   ],
   lead: [
-    p("**Version 2.0 Last revised:** October 7, 2026"),
+    p("**Version 2.0 Last revised:** December 17, 2026"),
     p(
       `The website located at vibedgames.com, together with the game hosting at \`{slug}.vibedgames.com\`, the multiplayer servers, the API, the \`vg\` command-line tool and the Vibedgames agent skills and plugin (collectively, the “**Site**”) is owned and operated by ${operator} (“**Vibedgames**,” “**us**,” “**our**,” or “**we**”). Certain features of the Site may be subject to additional guidelines or rules posted on the Site, which are incorporated by reference into these Terms.`,
     ),
@@ -59,7 +59,7 @@ export const termsDoc: Doc = {
           "2.6 **Feedback.** If you share feedback or suggestions about the Site with us, you grant us a perpetual, irrevocable, worldwide, non-exclusive, fully-paid, royalty-free license to use that feedback freely, in any manner and for any purpose, without attribution. Please do not submit any feedback that you consider proprietary or confidential.",
         ),
         p(
-          "2.7 **Your Content.** You keep any ownership you have in the games, source code and other content you deploy, upload or generate through the Site (“**Your Content**”). You grant us a worldwide, non-exclusive, royalty-free license to store, copy, serve and display Your Content as needed to operate the Site, which includes showing your game to anyone who visits its address. If you deploy with `--source`, any signed-in user can download, fork and change your project source, and you allow them to do so; only publish source you are willing to share. You are responsible for Your Content, and you must have the rights to everything you deploy.",
+          "2.7 **Your Content.** You keep any ownership you have in the games, source code and other content you deploy, upload or generate through the Site (“**Your Content**”). You grant us a worldwide, non-exclusive, royalty-free license to store, copy, serve and display Your Content as needed to operate the Site, which includes showing your game to anyone who visits its address. Your game's source stays private until you make the game remixable. Once you do, anyone can read, download, fork and change the source of its latest deploy, and you allow them to do so; a fork made while it was remixable stays with whoever made it. Only make source remixable that you are willing to share. You are responsible for Your Content, and you must have the rights to everything you deploy.",
         ),
         p(
           "2.8 **Acceptable Use.** You may not use the Site to: (i) host malware, phishing pages or anything that collects credentials or payment details; (ii) publish illegal content, or content that infringes someone else’s rights; (iii) harass, threaten or exploit anyone, especially minors; (iv) attack, overload or probe the Site or other users’ games; or (v) get around generation credits, rate limits or other usage limits. We may remove content or suspend accounts that break these rules, and we may do so without notice.",

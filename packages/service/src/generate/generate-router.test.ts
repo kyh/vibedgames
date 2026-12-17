@@ -57,6 +57,7 @@ const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-se
 const now = new Date();
 
 const contextAs: (role: string) => ORPCContext = (role) => ({
+  artifacts: undefined,
   auth,
   billing: undefined,
   db,

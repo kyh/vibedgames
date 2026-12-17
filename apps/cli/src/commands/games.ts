@@ -7,6 +7,7 @@ import { GAME_CATEGORIES, GAME_TAGS } from "@repo/contract/games/featured-games"
 import { authErrorCode, createClient, createPublicClient } from "../lib/api.ts";
 import { getToken } from "../lib/config.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
+import { downloadSource } from "../lib/source-download.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const requireLogin = () => {
@@ -52,6 +53,42 @@ const browseGames = async (filter: GameFilter) => {
   }
 };
 
+const readSource = async (slug: string, out: string | undefined) => {
+  const client = (getToken() ?? "") === "" ? createPublicClient() : createClient();
+
+  try {
+    const source = await client.games.source({ slug });
+
+    if (out !== undefined && out !== "") {
+      await downloadSource(source.files, out);
+    }
+
+    return source;
+  } catch (error) {
+    return fail(
+      `Could not read ${slug}'s source`,
+      authErrorCode(error),
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+};
+
+const updateGame = async (input: {
+  name: string | undefined;
+  remixable: boolean | undefined;
+  slug: string;
+}) => {
+  try {
+    return await createClient().games.update(input);
+  } catch (error) {
+    return fail(
+      `Could not update ${input.slug}`,
+      authErrorCode(error),
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+};
+
 const formatBytes = (n: number) => {
   if (n < 1024 * 1024) {
     return `${(n / 1024).toFixed(1)} KB`;
@@ -77,9 +114,12 @@ const listCommand = defineCommand({
       bytes: g.deployment?.totalBytes ?? null,
       deployed_at: g.deployment?.createdAt.toISOString() ?? null,
       files: g.deployment?.fileCount ?? null,
+      forked_from: g.forkedFrom,
       id: g.id,
       name: g.name,
+      remixable: g.remixable,
       slug: g.slug,
+      source_commit: g.sourceCommit,
       status: g.deployment?.status ?? null,
     }));
 
@@ -101,7 +141,14 @@ const listCommand = defineCommand({
           ? "not deployed"
           : `${row.files} files, ${formatBytes(row.bytes)}, ${row.deployed_at ?? ""}`;
 
-      consola.log(`${row.slug}  ${live}`);
+      const tags = [
+        row.remixable ? "remixable" : "private",
+        row.forked_from === null ? "" : `fork of ${row.forked_from}`,
+      ]
+        .filter((tag) => tag !== "")
+        .join(", ");
+
+      consola.log(`${row.slug}  ${live}  (${tags})`);
     }
   },
 });
@@ -172,6 +219,97 @@ const deleteCommand = defineCommand({
   },
 });
 
+const sourceArgs = {
+  out: {
+    description: "Also download every file into this directory.",
+    type: "string",
+  },
+  slug: {
+    description: "Slug of the game: yours, or any remixable game.",
+    required: true,
+    type: "positional",
+  },
+  ...outputArgs,
+} as const;
+
+const sourceCommand = defineCommand({
+  args: sourceArgs,
+  meta: {
+    description:
+      "List a game's source as last deployed, or download it with --out. Same as the games_source MCP tool.",
+    name: "source",
+  },
+  run: async ({ args, rawArgs }) => {
+    assertKnownFlags(rawArgs, sourceArgs);
+
+    const source = await readSource(args.slug, args.out);
+
+    if (writeStructured(source, args)) {
+      return;
+    }
+
+    consola.log(
+      `${source.slug} @ ${source.commit.slice(0, 12)}: ${source.files.length} files, ${formatBytes(source.totalBytes)}${source.remixable ? ", remixable" : ", private"}`,
+    );
+
+    if (args.out !== undefined && args.out !== "") {
+      consola.success(`Downloaded to ${args.out}`);
+
+      return;
+    }
+
+    for (const file of source.files) {
+      consola.log(`  ${file.path}`);
+    }
+  },
+});
+
+const updateArgs = {
+  name: { description: "New display name.", type: "string" },
+  remixable: {
+    description: "Let anyone read the source and fork it; --no-remixable makes it private.",
+    type: "boolean",
+  },
+  slug: {
+    description: "Slug of one of your games.",
+    required: true,
+    type: "positional",
+  },
+  ...outputArgs,
+} as const;
+
+const updateCommand = defineCommand({
+  args: updateArgs,
+  meta: {
+    description:
+      "Rename one of your games, or change whether anyone may read its source and fork it. Same as the games_update MCP tool.",
+    name: "update",
+  },
+  run: async ({ args, rawArgs }) => {
+    assertKnownFlags(rawArgs, updateArgs);
+    requireLogin();
+
+    const updated = await updateGame({
+      name: args.name,
+      remixable: args.remixable,
+      slug: args.slug,
+    });
+
+    if (
+      writeStructured(
+        { name: updated.name, remixable: updated.remixable, slug: updated.slug },
+        args,
+      )
+    ) {
+      return;
+    }
+
+    consola.success(
+      `${updated.slug}: ${updated.remixable ? "remixable — anyone can read and fork its source" : "private"}`,
+    );
+  },
+});
+
 const oneOf = <T extends string>(flag: string, known: readonly T[], value: string | undefined) => {
   const match = known.find((option) => option === value);
 
@@ -237,12 +375,15 @@ const browseCommand = defineCommand({
  */
 export const gamesCommand = defineCommand({
   meta: {
-    description: "List or delete your games, or browse everyone's (`vg games <command> --help`).",
+    description:
+      "List, update or delete your games, read a game's source, or browse everyone's (`vg games <command> --help`).",
     name: "games",
   },
   subCommands: {
     browse: browseCommand,
     delete: deleteCommand,
     list: listCommand,
+    source: sourceCommand,
+    update: updateCommand,
   },
 });

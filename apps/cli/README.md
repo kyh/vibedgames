@@ -29,7 +29,9 @@ vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug
 vg games list         # your games and their live deployments
 vg games delete <slug> --yes   # delete one of your games, permanently
 vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d|camera|multiplayer]  # the games on Vibedgames (no login)
-vg fork <slug> [target]  # fork a project's shipped source under a new slug
+vg games source <slug> [--out dir]   # a game's source as last deployed (yours, or any remixable game)
+vg games update <slug> [--name] [--remixable|--no-remixable]   # rename a game or share its source
+vg fork <slug> [target]  # fork a remixable game's source into a new game of yours
 vg skills [name] [--file <path>]  # list skills or read a skill or reference online
 vg credits            # credit balance + recent usage
 vg completions <bash|zsh|fish>   # print shell completions
@@ -73,7 +75,9 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg games list`                                         | `games_list`                             | `games.list`                                                 |
 | `vg games delete`                                       | `games_delete`                           | `games.delete`                                               |
 | `vg games browse`                                       | `games_browse`                           | `games.browse`                                               |
-| `vg fork`                                               | `fork`                                   | `games.source`                                               |
+| `vg games source`                                       | `games_source`                           | `games.source`                                               |
+| `vg games update`                                       | `games_update`                           | `games.update`                                               |
+| `vg fork`                                               | `fork`                                   | `games.fork`                                                 |
 | `vg generate run`, `vg generate models\|schema\|docs`   | (none, see below)                        | `generate.<same>`                                            |
 | `vg generate <pricing\|upload>`                         | `generate_<same>`                        | `generate.<same>`                                            |
 | `vg generate <image\|video\|3d\|…>`                     | `generate_<same>` (`-` as `_`)           | `generate.image`, `generate.model3d`, …                      |
@@ -155,15 +159,17 @@ Use the Vibedgames plugin or MCP skills when connected. Otherwise, read `vg skil
 1. Picks the build output (`dist`/`build`/`out`) when the directory is a project root
 2. Walks the directory, checks the caps and that `index.html` exists, and packs it into one
    `.tgz` bundle
-3. Calls `games.deploy` with `bundle: true` (and the `--source` archive) — stages a deployment
+3. Calls `games.deploy` with `bundle: true` (and the project's source archive) — stages a deployment
    beside the live one and gets a signed `/api/upload` URL for the bundle
 4. PUTs the bundle there
 5. Calls `games.deploy` again with `publish: true` — the server unpacks the bundle and the game
    switches to the new deployment at `{slug}.vibedgames.com`; until then the old one keeps serving
 
-Passing `--source` also uploads a forkable source archive, which is what
-`vg fork <slug>` downloads. It is off by default: the archive is readable by
-any logged-in user, so shipping it is a publish and should be a deliberate act.
+Each publish also commits the project (the directory holding `vibedgames.json`,
+minus ignored and secret files) to the game's own Git history on Vibedgames,
+which `vg games source` reads and `vg fork` copies. The source is private until
+`--remixable` (or `vg games update <slug> --remixable`) lets anyone read and
+fork it, so sharing it is a deliberate act.
 
 ## Auth
 

@@ -55,6 +55,7 @@ const contextWith =
     seen.push(headers);
 
     return await Promise.resolve<ORPCContext>({
+      artifacts: undefined,
       auth,
       billing: undefined,
       db,
@@ -238,6 +239,8 @@ describe("mcp endpoint", () => {
         "deploy",
         "games_list",
         "games_delete",
+        "games_source",
+        "games_update",
         "fork",
         "games_browse",
         "generate_pricing",
@@ -286,7 +289,7 @@ describe("mcp endpoint", () => {
       "whoami",
       "credits",
       "games_list",
-      "fork",
+      "games_source",
       "games_browse",
       "skills",
       "generate_pricing",
@@ -843,6 +846,8 @@ describe("deployGuidance", () => {
     fileCount: 2,
     gameId: "game_1",
     published: false,
+    remixable: false,
+    sourceCommit: null,
     sourceUpload: null,
     totalBytes: 10,
     uploads: [],
