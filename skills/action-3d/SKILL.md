@@ -5,6 +5,8 @@ description: "Make a 3D action game hold up: enemies and bots that reach, recove
 
 # 3D action: enemies, weapons, world and bodies
 
+For custom meshes and animation checks, use the `blender` skill and inspect poses with `blender_look` before GLB export.
+
 The `threejs` skill owns the engine (controllers, physics engines, GLTF
 loading, skinning). This skill owns what makes a shooter, brawler or horde
 game feel built rather than assembled. Each area has its rules in a reference:

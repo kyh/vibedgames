@@ -31,7 +31,7 @@ vg generate run veed/fabric-1.0 \
 Then poll status and download:
 
 ```bash
-vg generate status veed/fabric-1.0 <request_id> \
+vg job status veed/fabric-1.0 <request_id> \
  --download "./outputs/talking-head/{request_id}_{index}.{ext}" \
  --json
 ```

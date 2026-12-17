@@ -13,12 +13,13 @@ import { CONNECTOR_OAUTH_SCOPES, OAUTH_SCOPES } from "@repo/contract/auth/oauth-
 import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, formCsrfMiddleware } from "better-auth/api";
-import { admin, bearer, emailOTP, jwt, oAuthProxy } from "better-auth/plugins";
+import { admin, bearer, emailOTP, genericOAuth, jwt, oAuthProxy } from "better-auth/plugins";
 import { z } from "zod";
 
 import type { Mailer } from "../email/mailer.ts";
 import { confirmEmailCode, signInCodeEmail } from "../email/templates.ts";
-import { publicChatGptAppClients } from "./chatgpt-app-clients.ts";
+import { authorizeDefaults } from "./authorize-defaults.ts";
+import { claudeSignInOf, requireClaudeIssuer } from "./claude-sign-in.ts";
 import { fetchClientMetadataResource } from "./cimd-fetch.ts";
 import { oauthResources } from "./oauth-resources.ts";
 import type { ReviewerSignIn } from "./reviewer-sign-in.ts";
@@ -46,6 +47,8 @@ export interface AuthOptions {
   oauthProxySecret?: string;
   github?: SocialProviderCredentials;
   google?: SocialProviderCredentials;
+  /** Sign in with Claude, an OpenID provider rather than one of better-auth's social ones. */
+  claude?: SocialProviderCredentials;
   /** Sends sign-in and confirmation codes; without one, sending a code is refused. */
   mailer?: Mailer;
   /** One address that signs in with a fixed code and is never emailed. */
@@ -89,6 +92,8 @@ export const createAuth = (opts: AuthOptions) => {
     socialProviders.google = google;
   }
 
+  const claude = configured(opts.claude);
+
   const auth = betterAuth({
     // WARNING: never enable crossSubDomainCookies: {slug}.vibedgames.com serves untrusted game code.
     advanced: {
@@ -116,6 +121,7 @@ export const createAuth = (opts: AuthOptions) => {
         productionURL,
         secret: opts.oauthProxySecret,
       }),
+      genericOAuth({ config: claude === undefined ? [] : [claudeSignInOf(claude)] }),
       bearer(),
       admin(),
       emailOTP({
@@ -149,8 +155,9 @@ export const createAuth = (opts: AuthOptions) => {
           scopes: allScopes,
         }),
       ),
+      authorizeDefaults({ resource: resources.mcp, scopes: connectorScopes }),
       cimd({
-        fetchClientMetadataResource: publicChatGptAppClients(fetchClientMetadataResource),
+        fetchClientMetadataResource,
         metadataProfile: "mcp-2026-07-28",
       }),
       oauthDeviceAuthorization({ expiresIn: "10m", verificationUri: "/device" }),
@@ -204,6 +211,8 @@ const SIGN_IN_CODE_PATH = "/sign-in/email-otp";
 // WARNING: better-auth checks no origin on a code's sign-in and answers success when its sender throws.
 const guardSignInCodes = (mails: boolean) =>
   createAuthMiddleware(async (ctx) => {
+    await requireClaudeIssuer(ctx);
+
     if (ctx.path === SIGN_IN_CODE_PATH) {
       await formCsrfMiddleware(ctx);
     }

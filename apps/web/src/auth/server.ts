@@ -14,6 +14,7 @@ import { createORPCContext } from "@repo/service/orpc";
 import { createDb } from "@repo/db/drizzle-client";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { resolveDynamicBaseURL } from "better-auth";
+import { waitUntil } from "cloudflare:workers";
 
 import { getCloudflareEnv } from "#/lib/cloudflare.ts";
 
@@ -51,6 +52,7 @@ const authFor = (
     auth = initAuth({
       allowedHosts,
       baseURL: baseUrl,
+      claude: { clientId: env.CLAUDE_CLIENT_ID, clientSecret: env.CLAUDE_CLIENT_SECRET },
       db,
       github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET },
       google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
@@ -61,6 +63,8 @@ const authFor = (
       secret: env.BETTER_AUTH_SECRET,
     });
     byOrigin.set(baseUrl, auth);
+    // WARNING: init fetches (Claude discovery) belong to this request; without waitUntil a cached instance awaits them forever once it ends.
+    waitUntil(auth.$context);
   }
 
   return auth;
@@ -130,8 +134,12 @@ export const getServerContext = () => {
 /** The social sign-in providers this deployment has credentials for, in button order. */
 export const socialSignInProviders = () => {
   const providers = getServerContext().auth.options.socialProviders ?? {};
+  const env = getCloudflareEnv();
+  const claude = Boolean(env.CLAUDE_CLIENT_ID) && Boolean(env.CLAUDE_CLIENT_SECRET);
 
-  return (["github", "google"] as const).filter((id) => id in providers);
+  return (["claude", "github", "google"] as const).filter((id) =>
+    id === "claude" ? claude : id in providers,
+  );
 };
 
 /**

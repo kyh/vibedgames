@@ -52,7 +52,7 @@ prompts, so any take can be regenerated exactly.
    Only then buy the rest of its family.
 2. **Download at once.** `--download ./public/audio/<family>/` on every call.
    Results expire upstream; a timed-out request is recovered with
-   `vg generate status <id> <request_id> --download …`, never re-bought.
+   `vg job status <id> <request_id> --download …`, never re-bought.
 3. **Master every take.** `vg asset audio-master` trims silence below
    `--trim_db` (-60 dB), fades the tail 10 ms against a click, normalises to
    the family's target in two passes and encodes Opus. It runs on this

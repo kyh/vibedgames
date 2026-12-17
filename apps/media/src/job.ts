@@ -1,3 +1,5 @@
+import { env } from "cloudflare:workers";
+import { fetchAsset } from "./polyhaven.ts";
 import { Container } from "@cloudflare/containers";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
@@ -123,17 +125,29 @@ const peek = async (body: ReadableStream<unknown>) => {
   return { head, stream };
 };
 
-const withinCap = async (cap: number, work: Promise<void>) => {
+const withinCap = async (cap: number, run: (beginCommit: () => number) => Promise<void>) => {
+  const deadline = Date.now() + cap * 1000;
+  const timeout = () => new JobFailureError(`The job passed its ${cap} s cap and was stopped.`);
+  let expired = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   // oxlint-disable-next-line promise/avoid-new -- the cap is a timer, which has no promise form here
   const overrun = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      reject(new JobFailureError(`The job passed its ${cap} s cap and was stopped.`));
+      expired = true;
+      reject(timeout());
     }, cap * 1000);
   });
 
-  work.catch(() => null);
+  const work = run(() => {
+    if (expired || Date.now() >= deadline) {
+      throw timeout();
+    }
+
+    clearTimeout(timer);
+
+    return deadline;
+  });
 
   try {
     await Promise.race([work, overrun]);
@@ -291,7 +305,10 @@ export class RecipeJob extends Container {
       await this.update({ status: "running" });
       const files = await this.stageAll(body.files);
 
-      await withinCap(RECIPES[recipe].capSeconds, this.execute(recipe, files, body.params));
+      const scene = recipe.startsWith("blender-") ? await this.stageScene(body, files) : undefined;
+      await withinCap(RECIPES[recipe].capSeconds, async (beginCommit) => {
+        await this.execute(recipe, files, body.params, beginCommit, scene);
+      });
     } catch (error) {
       await this.update({
         endedAt: Date.now(),
@@ -300,6 +317,43 @@ export class RecipeJob extends Container {
       });
       await this.destroy();
     }
+  }
+
+  private async stageScene(body: StartBody, files: Record<string, string | string[]>) {
+    const { params } = body;
+    const id = z.uuid().parse(params.session_id);
+    const store = env.SCENES.getByName(body.userId);
+    const snapshot = await store.read(id, z.number().optional().parse(params.revision));
+    const revision = Number(snapshot.headers.get("x-revision"));
+
+    if (snapshot.body) {
+      files.scene = await this.put("session.blend", snapshot.body);
+    }
+
+    if (body.recipe === "blender-import-asset" && params.source === "polyhaven") {
+      files.model_url = await fetchAsset(
+        z.string().parse(params.id),
+        z.string().parse(params.asset_type),
+        async (name, source) => await this.put(name, source),
+      );
+    }
+
+    return { id, store, revision };
+  }
+
+  private async put(name: string, source: ReadableStream<unknown>) {
+    const { stream: body } = await peek(source);
+
+    const response = await this.containerFetch(`http://container/in/${name}`, {
+      method: "PUT",
+      body,
+    });
+
+    if (!response.ok) {
+      throw new JobFailureError(await errorText(response));
+    }
+
+    return name;
   }
 
   private async stageAll(list: StartBody["files"]) {
@@ -332,7 +386,11 @@ export class RecipeJob extends Container {
     recipe: RecipeName,
     files: Record<string, string | string[]>,
     params: StartBody["params"],
+    beginCommit: () => number,
+    scene?: Awaited<ReturnType<RecipeJob["stageScene"]>>,
   ) {
+    const started = Date.now();
+
     const res = await this.containerFetch("http://container/run", {
       body: JSON.stringify({ files, params, recipe }),
       headers: { "content-type": "application/json" },
@@ -349,6 +407,46 @@ export class RecipeJob extends Container {
       return;
     }
 
+    if (scene) {
+      const { id, store, revision } = scene;
+      const result = z.record(z.string(), z.json()).parse(answer.result);
+
+      if (JSON.stringify(result).length > 200_000) {
+        throw new JobFailureError("Blender report too large. Request fewer objects.");
+      }
+
+      let checkpoint = { session_id: id, revision };
+
+      if (recipe === "blender-execute-code" || recipe === "blender-import-asset") {
+        const snapshot = answer.outputs.find((f) => f.name === "session.blend");
+
+        if (answer.outputs.length !== 1 || !snapshot || snapshot.bytes > MAX_RECIPE_OUTPUT_BYTES) {
+          throw new JobFailureError("Expected one private snapshot under 64 MiB.");
+        }
+
+        const data = await this.containerFetch("http://container/out/session.blend");
+
+        if (!data.ok || !data.body || !(await this.stillRunning())) {
+          throw new JobFailureError("Snapshot unavailable.");
+        }
+
+        const { stream } = await peek(data.body);
+        checkpoint = await store.commit(id, revision, stream, beginCommit());
+        answer.outputs = [];
+      } else if (
+        answer.outputs.length > 8 ||
+        answer.outputs.some(
+          (f) =>
+            !/^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u.test(f.name) ||
+            f.name === "session.blend",
+        )
+      ) {
+        throw new JobFailureError("Unexpected Blender output.");
+      }
+
+      answer.result = { ...result, ...checkpoint };
+    }
+
     await runInOrder(answer.outputs, async (file) => {
       await this.keepOutput(file);
     });
@@ -363,7 +461,7 @@ export class RecipeJob extends Container {
       endedAt: Date.now(),
       outputs: answer.outputs,
       result: answer.result,
-      seconds: answer.seconds,
+      seconds: scene ? (Date.now() - started) / 1000 : answer.seconds,
       status: "done",
     });
     await this.destroy();

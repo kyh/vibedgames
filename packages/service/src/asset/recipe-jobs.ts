@@ -1,3 +1,4 @@
+import { recipeCliName } from "@repo/contract/asset/workflow";
 import type { RecipeJobFinal, RecipeJobState } from "@repo/contract/asset/recipe-job-wire";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import type { JsonValue } from "@repo/contract/json";
@@ -34,7 +35,10 @@ type JobState = RecipeJobState;
 const jobsOf = (context: ORPCContext, name: string) => {
   if (!context.mediaJobs) {
     throw new ORPCError("PRECONDITION_FAILED", {
-      message: `Hosted recipes do not run on this deployment. \`vg asset ${name}\` runs the recipe on your machine when the tool it needs is installed.`,
+      message:
+        !isRecipeName(name) || name.startsWith("blender-")
+          ? "Hosted jobs are unavailable on this deployment."
+          : `Hosted recipes are unavailable here. Run ${recipeCliName(name)} with its local tools installed.`,
     });
   }
 
@@ -284,7 +288,7 @@ export const submitRecipe = async (
 
   if ((await runningRecipeJobs(context.db, user.id)) >= MAX_RUNNING) {
     throw new ORPCError("TOO_MANY_REQUESTS", {
-      message: `${MAX_RUNNING} recipe jobs are already running on this account; follow them with asset status first.`,
+      message: `${MAX_RUNNING} recipe jobs are already running on this account; follow them with job status first.`,
     });
   }
 

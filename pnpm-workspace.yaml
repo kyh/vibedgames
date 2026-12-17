@@ -78,3 +78,6 @@ update:
 # satisfies the range, which a pinned or freshly bumped range always hits.
 minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
+patchedDependencies:
+  "@better-auth/cimd@1.7.2": patches/@better-auth__cimd@1.7.2.patch
+  "@better-auth/oauth-provider@1.7.2": patches/@better-auth__oauth-provider@1.7.2.patch

@@ -50,6 +50,7 @@ const sections: Section[] = [
       ),
       ul(
         "**Service providers** that provide services on our behalf or help us operate the Service or our business, such as the AI model provider that reports how much each of your generation requests used, which we record as its cost, and our payment processor, which tells us when a purchase is paid.",
+        "**Sign-in providers.** If you sign in with Claude, GitHub or Google, that service tells us your email address, your name and an identifier for your account there, which we keep with your account to recognize you next time, along with the tokens it gives us for that sign-in.",
       ),
       p(
         "**Automatic data collection.** We and our service providers may automatically log information about you, your computer or mobile device, and your interaction over time with the Service, such as:",
@@ -572,7 +573,7 @@ export const privacyDoc: Doc = {
     ),
   ],
   lead: [
-    p("Effective as of October 7, 2026."),
+    p("Effective as of December 16, 2026."),
     p(
       `To view previous versions of this Privacy Policy, see its [history on GitHub](${siteConfig.repository}/commits/main/apps/web/src/content/privacy.ts).`,
     ),

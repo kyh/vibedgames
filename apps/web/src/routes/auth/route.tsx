@@ -6,6 +6,8 @@ import { socialSignInProviders } from "#/auth/server.ts";
 
 const authSearchSchema = z.looseObject({
   callbackUrl: z.string().optional(),
+  error: z.string().optional(),
+  idp_hint: z.string().optional(),
   invite: z.string().optional(),
   nextPath: z.string().optional(),
 });

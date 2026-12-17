@@ -8,6 +8,7 @@
     "./asset/asset-schema": "./src/asset/asset-schema.ts",
     "./asset/recipe-job-wire": "./src/asset/recipe-job-wire.ts",
     "./asset/recipe-schema": "./src/asset/recipe-schema.ts",
+    "./asset/workflow": "./src/asset/workflow.ts",
     "./auth/auth-limits": "./src/auth/auth-limits.ts",
     "./auth/oauth-scopes": "./src/auth/oauth-scopes.ts",
     "./base": "./src/base.ts",

@@ -1,4 +1,5 @@
 @import "@repo/ui/globals.css";
+@import "./claude-button.css";
 
 /* The site rail is `fixed`, so nothing reserves room for it. Anything that has
    to clear it sizes off this token: the rail's width on desktop, and the height

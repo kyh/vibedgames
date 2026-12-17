@@ -1,8 +1,8 @@
 # @repo/media
 
 Cloudflare Worker + Containers that run hosted recipes: the cloud side of
-`vg asset <recipe> --where cloud`, `vg playtest run --where cloud`,
-`vg check --where cloud`, and the `asset_*`, `playtest_run` and `check` MCP tools.
+`vg blender`, `vg asset <recipe> --where cloud`, `vg playtest run --where cloud`,
+`vg check --where cloud`, and the `blender_*`, `asset_*`, `playtest_run` and `check` MCP tools.
 
 The same recipe code (`@repo/recipes`) runs on the user's machine when the tools
 are installed. This Worker is the fallback for everyone else, including chat
@@ -24,7 +24,7 @@ Dockerfiles and the in-container HTTP server are in [`container/`](./container).
 ## How a job runs
 
 1. The web Worker starts a job through its `MEDIA_JOBS` service binding. This
-   Worker has no public route; it only answers `/jobs/rcp_<image>_<id>`.
+   Worker has no public route; it answers `/jobs/rcp_<image>_<id>`.
 2. The job's Durable Object fetches the inputs (media-host URLs only), streams
    them into a fresh container and calls `runRecipe` there.
 3. The container has no internet and is killed at the recipe's time cap.
@@ -54,3 +54,17 @@ it. Previews have no `MEDIA_JOBS` binding, so recipes there answer 412 with the
 local command.
 
 Full design notes: [packages/recipes/AGENTS.md](../../packages/recipes/AGENTS.md).
+
+## Blender scenes
+
+The private `/scenes` route resolves the authenticated user to a SQLite-backed
+`BlenderScenes` Durable Object. Session management uses no container. Each edit
+or inspection gets a fresh offline Blender job. The Worker stages media and
+Poly Haven dependencies before execution. It streams the private snapshot back
+only on successful edits whose base revision still matches. Forks and restores
+share immutable blobs. Deletion frees revisions that no other scene references.
+
+Allow up to 100 scenes per owner and 64 MiB per packed revision. History remains
+until deletion and counts toward the owner's Durable Object storage. Explicit
+exports, renders and previews follow normal media storage and billing.
+Deploy media before web so the SCENES binding is available to new jobs.

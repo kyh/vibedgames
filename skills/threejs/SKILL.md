@@ -5,6 +5,8 @@ description: "Build and debug 3D browser apps and games with Three.js or React T
 
 # Three.js
 
+Use the `blender` skill to author and visually verify custom models. Load the GLB from `blender_export` after inspecting and optimizing it.
+
 Build performant 3D browser apps and games with Three.js using modern ES module patterns (r187). This file covers scene setup inline; physics, controllers, gameplay architecture, and deep topics live in `references/`.
 
 **Core principles:**

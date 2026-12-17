@@ -16,7 +16,8 @@ RUN tar -xJf /tmp/blender.tar.xz -C /opt \
   && ln -s "/opt/blender-${BLENDER_VERSION}-linux-x64/blender" /usr/local/bin/blender \
   && rm /tmp/blender.tar.xz
 
-COPY dist/server.mjs /app/server.mjs
+WORKDIR /app
+COPY --chmod=0444 dist/server.mjs /app/server.mjs
 
 ENV RECIPE_ROOT=/tmp/work PORT=8080
 USER node

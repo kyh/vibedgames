@@ -28,6 +28,7 @@ const worker = defineWorker({
   compatibilityFlags: ["nodejs_compat"],
   entrypoint,
   exports: {
+    BlenderScenes: exports.durableObject({ storage: "sqlite" }),
     BlenderJob: exports.durableObject({ container: blender, storage: "sqlite" }),
     BrowserJob: exports.durableObject({ container: browser, storage: "sqlite" }),
     ContainerProxy: exports.worker(),
@@ -43,6 +44,7 @@ export default defineConfig({
   worker: {
     ...worker,
     env: {
+      SCENES: bindings.durableObject({ exportName: "BlenderScenes" as const, worker }),
       BLENDER: bindings.durableObject({ exportName: "BlenderJob" as const, worker }),
       BROWSER: bindings.durableObject({ exportName: "BrowserJob" as const, worker }),
       TOOLS: bindings.durableObject({ exportName: "RecipeJob" as const, worker }),

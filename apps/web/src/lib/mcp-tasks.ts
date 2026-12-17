@@ -18,7 +18,7 @@ import type { McpContext } from "#/lib/mcp-tools.ts";
  * 2026-07-28): a client that declares it gets a `tools/call` on a generate
  * tool back as a task the moment the job is queued, and follows it with
  * `tasks/get` / `tasks/cancel` instead of blocking on `wait_seconds` and
- * polling generate_status. Nothing is stored: the task id is the queue job
+ * polling job_status. Nothing is stored: the task id is the queue job
  * (endpoint and request id) signed for the caller, and every `tasks/get` asks
  * the queue, through `generate.status` so the ledger holds, settles and
  * refunds exactly as for any other call.
@@ -137,7 +137,7 @@ const readTaskId = async (secret: string, taskId: string, userId: string) => {
 
 type TaskStatus = "cancelled" | "completed" | "working";
 
-/** The `_meta` key every task carries its generation under, by the ids generate_status and `vg generate status` take. */
+/** The `_meta` key every task carries its generation under, by the ids job_status and `vg job status` take. */
 export const GENERATION_META = "com.vibedgames/generation";
 
 const TASK_STATUS = {
@@ -154,7 +154,7 @@ const taskState = (taskId: string, ref: TaskRef, job: JobStatus) => ({
   lastUpdatedAt: new Date().toISOString(),
   pollIntervalMs: POLL_INTERVAL_MS,
   status: TASK_STATUS[job],
-  statusMessage: `${JOB_PHASE[job]}. endpoint_id: ${ref.e}, request_id: ${ref.r} (what generate_status and \`vg generate status <endpoint_id> <request_id>\` take; taskId is only for tasks/get and tasks/cancel).`,
+  statusMessage: `${JOB_PHASE[job]}. endpoint_id: ${ref.e}, request_id: ${ref.r} (what job_status and \`vg job status <endpoint_id> <request_id>\` take; taskId is only for tasks/get and tasks/cancel).`,
   taskId,
   ttlMs: TTL_MS,
 });

@@ -41,7 +41,7 @@
 - Use short motion prompts, usually 15 to 35 words.
 - Specify subject motion, camera motion, and ambient motion.
 - Avoid describing static composition again unless the schema or model needs it.
-- Run async and download via `vg generate status`.
+- Run async and download via `vg job status`.
 
 ## Utility node
 

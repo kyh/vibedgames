@@ -17,7 +17,7 @@ run the review on every cut:
 
 Shot language, lenses and camera moves: `cinematography`. Multi-shot
 continuity and storyboards: `storytelling`. Chaining generation steps (music,
-VO, a generated establishing shot): `media-workflow`. The game's own sound:
+VO, a generated establishing shot): `asset-pipeline` → `references/media.md`. The game's own sound:
 `audio`.
 
 ## Settle the inputs in one message

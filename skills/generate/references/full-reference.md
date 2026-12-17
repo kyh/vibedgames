@@ -123,11 +123,11 @@ Notes:
 ## status: async job
 
 ```bash
-vg generate status fal-ai/veo3.1 <request_id>
-vg generate status fal-ai/veo3.1 <request_id> --result
-vg generate status fal-ai/veo3.1 <request_id> --logs
-vg generate status fal-ai/veo3.1 <request_id> --cancel
-vg generate status fal-ai/veo3.1 <request_id> --download ./out/ # implies --result
+vg job status fal-ai/veo3.1 <request_id>
+vg job status fal-ai/veo3.1 <request_id> --result
+vg job status fal-ai/veo3.1 <request_id> --logs
+vg job status fal-ai/veo3.1 <request_id> --cancel
+vg job status fal-ai/veo3.1 <request_id> --download ./out/ # implies --result
 ```
 
 | Option                  | Description                                           |
@@ -211,14 +211,14 @@ printf 'Request ID %s\n' "$REQ" >&2
 
 # Poll until status is COMPLETED
 for attempt in {1..120}; do
- STATUS=$(vg generate status "$ENDPOINT" "$REQ" --field status) || exit 1
+ STATUS=$(vg job status "$ENDPOINT" "$REQ" --field status) || exit 1
  [ "$STATUS" = "COMPLETED" ] && break
- [ "$STATUS" = "FAILED" ] && { vg generate status "$ENDPOINT" "$REQ" --json; exit 1; }
+ [ "$STATUS" = "FAILED" ] && { vg job status "$ENDPOINT" "$REQ" --json; exit 1; }
  sleep 5
 done
 [ "$STATUS" = "COMPLETED" ] || exit 1  # Resume polling the same request later.
 
-vg generate status "$ENDPOINT" "$REQ" \
+vg job status "$ENDPOINT" "$REQ" \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
@@ -250,7 +250,7 @@ vg generate pricing <endpoint_id> --json
 | `Endpoint not found`       | Wrong endpoint ID, deprecated, or typo                  | `vg generate models "<task>" --json` to discover                                   |
 | `unknown_endpoint: …`      | The endpoint ID has no published price, so it can't run | `vg generate models --endpoint_id <id> --json`, or search for another endpoint     |
 | `Input validation failed`  | An endpoint or request ID with a capital or a symbol    | Spell endpoint IDs as `vg generate models` lists them, request IDs as returned     |
-| Slow / timeout             | Long-running generation                                 | Use `--async`, then `vg generate status … --result`                                |
+| Slow / timeout             | Long-running generation                                 | Use `--async`, then `vg job status … --result`                                     |
 
 ## Environment
 

@@ -1,4 +1,4 @@
-import { createReadStream, createWriteStream, mkdirSync, rmSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, mkdirSync, rmSync, lstatSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
@@ -124,7 +124,13 @@ const run = async (req: IncomingMessage, res: ServerResponse) => {
 
 const getOutput = async (res: ServerResponse, name: string) => {
   const file = safePath(OUTPUTS, name);
-  const { size } = statSync(file);
+  const info = lstatSync(file);
+
+  if (!info.isFile() || info.nlink !== 1) {
+    throw new RecipeError("Expected a regular output file.");
+  }
+
+  const { size } = info;
   res.writeHead(200, {
     "content-length": String(size),
     "content-type": "application/octet-stream",

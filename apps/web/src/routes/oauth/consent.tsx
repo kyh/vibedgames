@@ -26,7 +26,7 @@ const fetchConsent = createServerFn({ method: "GET" })
     }
 
     if (clientId === null || clientId === "") {
-      return { client: null, userName: session.user.name };
+      return { client: null, account: session.user.email };
     }
 
     const client = await auth.api
@@ -35,7 +35,7 @@ const fetchConsent = createServerFn({ method: "GET" })
 
     return {
       client: client ? { name: client.client_name ?? null, uri: client.client_uri ?? null } : null,
-      userName: session.user.name,
+      account: session.user.email,
     };
   });
 
@@ -52,7 +52,7 @@ const redirectHost = (uri?: string) => {
 };
 
 const ConsentPage = () => {
-  const { client, userName } = Route.useLoaderData();
+  const { client, account } = Route.useLoaderData();
   const search = Route.useSearch();
 
   return (
@@ -64,7 +64,7 @@ const ConsentPage = () => {
             clientUri={client.uri}
             redirectHost={redirectHost(search.redirect_uri)}
             scopes={search.scope?.split(" ").filter(Boolean) ?? []}
-            userName={userName}
+            account={account}
           />
         ) : (
           <div className="text-center">

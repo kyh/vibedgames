@@ -1,0 +1,26 @@
+diff --git a/dist/authorize-BmTe2VYG.mjs b/dist/authorize-BmTe2VYG.mjs
+index 42c943dd45aa3d297a14edcc056a14e7ddd54680..54d9d74988375c3b9e1be01d91ca0d7be6bdc43e 100644
+--- a/dist/authorize-BmTe2VYG.mjs
++++ b/dist/authorize-BmTe2VYG.mjs
+@@ -1506,7 +1506,7 @@ async function verifyClientAssertion(ctx, opts, clientAssertion, clientAssertion
+ 		error_description: "client is disabled",
+ 		error: "invalid_client"
+ 	});
+-	if (client.tokenEndpointAuthMethod !== "private_key_jwt") throw new APIError$1("BAD_REQUEST", {
++	if (client.tokenEndpointAuthMethod !== "private_key_jwt" && !(client.tokenEndpointAuthMethod === "none" && (client.jwks || client.jwksUri))) throw new APIError$1("BAD_REQUEST", {
+ 		error_description: "client is not registered for private_key_jwt authentication",
+ 		error: "invalid_client"
+ 	});
+diff --git a/dist/utils-C2yu_zRr.mjs b/dist/utils-C2yu_zRr.mjs
+index aba47eb2bfc2f0eeb6c510edde0eec6de44e0680..a91c206ef738888892cef1d16f602f735293947e 100644
+--- a/dist/utils-C2yu_zRr.mjs
++++ b/dist/utils-C2yu_zRr.mjs
+@@ -638,7 +638,7 @@ async function validateClientCredentials(ctx, options, clientId, clientSecret, s
+ 	if (!client) throwInvalidClient("missing client", { method: authMethod });
+ 	if (client.disabled) throwInvalidClient("client is disabled", { method: authMethod });
+ 	const registeredAuthMethod = client.tokenEndpointAuthMethod ?? "client_secret_basic";
+-	if (authMethod && registeredAuthMethod !== authMethod) throwInvalidClient(`client registered for ${registeredAuthMethod} cannot use ${authMethod}`, { method: authMethod });
++	if (authMethod && registeredAuthMethod !== authMethod && !(registeredAuthMethod === "none" && authMethod === "private_key_jwt" && preVerified)) throwInvalidClient(`client registered for ${registeredAuthMethod} cannot use ${authMethod}`, { method: authMethod });
+ 	if ((client.tokenEndpointAuthMethod === "private_key_jwt" || isExtensionTokenEndpointAuthMethod(options, client.tokenEndpointAuthMethod)) && !preVerified) throw new APIError("BAD_REQUEST", {
+ 		error_description: `client registered for ${client.tokenEndpointAuthMethod} must use client_assertion`,
+ 		error: "invalid_client"

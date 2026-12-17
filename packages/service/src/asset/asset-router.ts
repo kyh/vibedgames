@@ -28,6 +28,7 @@ import type { ORPCContext } from "../orpc.ts";
 import { storeFile } from "../generate/generate-router.ts";
 import { readBytesBounded } from "../generate/provider-io.ts";
 import { os, requireSession } from "../orpc.ts";
+import { manageScene, searchAssets } from "./blender.ts";
 import { recipeStatus, submitRecipe } from "./recipe-jobs.ts";
 
 const GLB = "model/gltf-binary";
@@ -215,6 +216,31 @@ const hostedToolHandler = (tool: HostedAssetToolName) => {
 };
 
 export const assetRouter = {
+  blenderSession: authed.blenderSession.handler(
+    async ({ context, input }) => await manageScene(context, input),
+  ),
+  blenderSearchAssets: authed.blenderSearchAssets.handler(
+    async ({ input }) => await searchAssets(input),
+  ),
+  blenderExecuteCode: authed.blenderExecuteCode.handler(
+    async ({ context, input }) => await submitRecipe(context, "blender-execute-code", input),
+  ),
+  blenderGetSceneInfo: authed.blenderGetSceneInfo.handler(
+    async ({ context, input }) => await submitRecipe(context, "blender-get-scene-info", input),
+  ),
+  blenderLook: authed.blenderLook.handler(
+    async ({ context, input }) => await submitRecipe(context, "blender-look", input),
+  ),
+  blenderImportAsset: authed.blenderImportAsset.handler(
+    async ({ context, input }) => await submitRecipe(context, "blender-import-asset", input),
+  ),
+  blenderExport: authed.blenderExport.handler(
+    async ({ context, input }) => await submitRecipe(context, "blender-export", input),
+  ),
+  blenderRender: authed.blenderRender.handler(
+    async ({ context, input }) => await submitRecipe(context, "blender-render", input),
+  ),
+
   ...byRecipeProcedure<RecipeRouter>(recipeHandler),
   ...byHostedToolProcedure<HostedToolRouter>(hostedToolHandler),
   addAnimations: authed.addAnimations.handler(

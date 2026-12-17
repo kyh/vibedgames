@@ -38,13 +38,18 @@ vg generate run <model> [params]   # run a generative model (waits for result)
 vg generate models [query]        # search/list available models
 vg generate schema <model>        # fetch a model's input/output schema
 vg generate pricing <model>       # fetch pricing for a model
-vg generate status <model> <id>   # check an async request (--result, --cancel)
+vg job status <model> <id>   # check an async request (--result, --cancel)
 vg generate upload <file>         # upload an asset, get a URL
 vg generate docs <query>          # search generative-model documentation
 vg generate image|video|3d|animate-3d|music|sound|speech|remove-background  # on default models
 
+vg blender session --action create --name Village
+vg blender execute-code --session_id <id> --code 'bpy.ops.mesh.primitive_cube_add()'
+vg blender look --session_id <id> --out previews/
+vg blender export --session_id <id> --out model.glb
+vg blender render --model_url model.glb --frames 60 --out spin.mp4
 vg asset <tool>       # sprite, sheet, model and audio tools (`vg asset --help`)
-vg asset status <job_id>  # follow a hosted asset, playtest or check job
+vg job status <job_id>  # follow a hosted asset, playtest or check job
 vg check <tool>       # headless checks: canvas, net, scripted-playtest
 vg playtest <args…>   # drive a real browser; `vg playtest run` has a model play
 vg distribute <target>  # package for a portal, iOS or Android
@@ -60,28 +65,31 @@ vg distribute <target>  # package for a portal, iOS or Android
   confirmation an agent has to pass explicitly (`--yes`).
 - **No prompts without a TTY.** Anything destructive refuses with exit 2 and
   names the flag to pass instead of waiting for input.
-- **One name everywhere.** A command, its MCP tool and its API procedure share a
-  name: the tool is the command with `_` for spaces, the procedure is
-  `<router>.<command>`.
+- **One command per operation.** Replace spaces and hyphens with underscores to get the MCP tool name. The CLI and MCP share the API procedures below.
 
-| `vg` command                                                | MCP tool                       | API procedure                           |
-| ----------------------------------------------------------- | ------------------------------ | --------------------------------------- |
-| `vg deploy`                                                 | `deploy`                       | `games.deploy`                          |
-| `vg games list`                                             | `games_list`                   | `games.list`                            |
-| `vg games delete`                                           | `games_delete`                 | `games.delete`                          |
-| `vg games browse`                                           | `games_browse`                 | `games.browse`                          |
-| `vg fork`                                                   | `fork`                         | `games.source`                          |
-| `vg generate run`, `vg generate models\|schema\|docs`       | (none, see below)              | `generate.<same>`                       |
-| `vg generate <status\|pricing\|upload>`                     | `generate_<same>`              | `generate.<same>`                       |
-| `vg generate <image\|video\|3d\|…>`                         | `generate_<same>` (`-` as `_`) | `generate.image`, `generate.model3d`, … |
-| `vg asset inspect\|optimize\|status`                        | `asset_<same>`                 | `asset.<same>`                          |
-| `vg asset <recipe>` (`add-animations`, `video-to-sheet`, …) | `asset_<recipe>` (`-` as `_`)  | `asset.addAnimations`, …                |
-| `vg asset <tool> --where cloud` (`pack-spritesheet`, …)     | `asset_<tool>` (`-` as `_`)    | `asset.packSpritesheet`, …              |
-| `vg playtest run`                                           | `playtest_run`                 | `playtest.run`                          |
-| `vg check canvas\|scripted-playtest`                        | `check`                        | `playtest.check`                        |
-| `vg credits`                                                | `credits` (balance only)       | `credits.me`                            |
-| `vg skills`                                                 | `skills`                       | (`/.well-known/agent-skills`)           |
-| `vg whoami`                                                 | `whoami`                       | `auth.me`                               |
+| `vg` command                                            | MCP tool                                 | API procedure                                                |
+| ------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
+| `vg deploy`                                             | `deploy`                                 | `games.deploy`                                               |
+| `vg games list`                                         | `games_list`                             | `games.list`                                                 |
+| `vg games delete`                                       | `games_delete`                           | `games.delete`                                               |
+| `vg games browse`                                       | `games_browse`                           | `games.browse`                                               |
+| `vg fork`                                               | `fork`                                   | `games.source`                                               |
+| `vg generate run`, `vg generate models\|schema\|docs`   | (none, see below)                        | `generate.<same>`                                            |
+| `vg generate <pricing\|upload>`                         | `generate_<same>`                        | `generate.<same>`                                            |
+| `vg generate <image\|video\|3d\|…>`                     | `generate_<same>` (`-` as `_`)           | `generate.image`, `generate.model3d`, …                      |
+| `vg job status`                                         | `job_status`                             | `asset.status` or `generate.status`                          |
+| `vg blender <command>`                                  | `blender_<command>`                      | `asset.blenderSession`, `asset.blenderLook`, …               |
+| `vg blender render`                                     | `blender_render`                         | `asset.blenderRender` for scenes, `asset.render` for files   |
+| `vg blender export`                                     | `blender_export`                         | `asset.blenderExport` for scenes, `asset.fbxToGlb` for files |
+| `vg blender bake`, `vg blender add-animations`          | `blender_bake`, `blender_add_animations` | `asset.bake`, `asset.addAnimations`                          |
+| `vg asset inspect\|optimize`                            | `asset_<same>`                           | `asset.<same>`                                               |
+| `vg asset <recipe>` (`video-to-sheet`, …)               | `asset_<recipe>` (`-` as `_`)            | `asset.videoToSheet`, …                                      |
+| `vg asset <tool> --where cloud` (`pack-spritesheet`, …) | `asset_<tool>` (`-` as `_`)              | `asset.packSpritesheet`, …                                   |
+| `vg playtest run`                                       | `playtest_run`                           | `playtest.run`                                               |
+| `vg check canvas\|scripted-playtest`                    | `check`                                  | `playtest.check`                                             |
+| `vg credits`                                            | `credits` (balance only)                 | `credits.me`                                                 |
+| `vg skills`                                             | `skills`                                 | (`/.well-known/agent-skills`)                                |
+| `vg whoami`                                             | `whoami`                                 | `auth.me`                                                    |
 
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
 `distribute`, `completions`, the interactive `vg playtest` primitives and
@@ -91,6 +99,8 @@ tool that runs operations it does not list, so MCP gets one tool per default mod
 `vg asset` tool instead.
 
 ## Local first, cloud when needed
+
+Blender scene commands use private cloud sessions. For direct file conversion, rendering, baking and animation merging, `vg blender` shares the local and cloud runners.
 
 For `vg playtest run` and `vg check scripted-playtest`, `--where auto` drives
 a local browser. Model play requires `vg login` or `VG_TOKEN` even with a local
@@ -102,7 +112,7 @@ and otherwise in a Vibedgames container, billed by the second against your
 credits. Use `--where local` to prevent fallback. The Python tools run on
 Pyodide bundled into the CLI (`uv` on PATH is a faster path), and glTF inspect,
 optimize and same-rig `add-animations` are plain JS that runs anywhere, free.
-A cloud run returns a `job_id`; `vg asset status <job_id>` follows it, and the
+A cloud run returns a `job_id`; `vg job status <job_id>` follows it, and the
 CLI writes the job's output files back here. Cloud playtests pack the built
 folder (`--build`, `dist/` by default) and run it in a hosted browser.
 
@@ -134,9 +144,7 @@ one would write a second copy into a prefix your shell may not be looking at.
 If that manager isn't on PATH, the CLI prints the exact command to run instead
 of failing with a bare exit code.
 
-`vg generate` calls the `generate.*` procedures (`run`, `status`, `models`,
-`schema`, `pricing`, `docs`, `upload` and one per asset type), the same ones the MCP `generate_*`
-tools call — the server holds the provider API key, so generation works for any logged-in user with no local keys.
+The server holds the provider API keys. Use `vg generate` to submit a generation and `vg job status <endpoint_id> <request_id>` to follow it. The MCP equivalents are the typed `generate_*` tools and `job_status`. For a Blender, asset or playtest job, pass just its `job_id` to the status command.
 
 ## Using with a coding agent
 

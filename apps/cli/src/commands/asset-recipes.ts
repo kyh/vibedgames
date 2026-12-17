@@ -14,6 +14,7 @@ import { defineCommand } from "citty";
 import { consola } from "consola";
 import { z } from "zod";
 
+import { assetCommands } from "@repo/contract/asset/workflow";
 import type { RouterOutputs } from "@repo/contract";
 import type {
   AssetRecipe,
@@ -22,12 +23,7 @@ import type {
   RecipeTool,
 } from "@repo/contract/asset/recipe-schema";
 import type { RecipeFiles, Tools } from "@repo/recipes";
-import {
-  ASSET_RECIPES,
-  fileFields,
-  recipeProcedure,
-  RECIPES,
-} from "@repo/contract/asset/recipe-schema";
+import { fileFields, recipeProcedure, RECIPES } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { exec, findTools, hasTools, runRecipe } from "@repo/recipes";
 import { GltfInputError, mergeClipsGlb, SkeletonMismatchError } from "@repo/recipes/gltf";
@@ -303,7 +299,7 @@ const placeOutputs = (outputs: { name: string; path: string }[], target: string)
   only.path = target;
 };
 
-const recipeCommand = (name: AssetRecipe) => {
+export const recipeCommand = (name: AssetRecipe) => {
   const fields = RECIPES[name].input.shape;
 
   const args = {
@@ -369,14 +365,17 @@ const recipeCommand = (name: AssetRecipe) => {
   });
 };
 
-const statusCommand = defineCommand({
-  args: {
-    job_id: { description: "The job id a recipe returned.", required: true, type: "positional" },
-    out: { description: "Folder to download the outputs to, once done.", type: "string" },
-    ...outputArgs,
-  },
+const recipeStatusArgs = {
+  job_id: { description: "The job id a recipe returned.", required: true, type: "positional" },
+  out: { description: "Folder to download the outputs to, once done.", type: "string" },
+  ...outputArgs,
+} as const;
+
+export const recipeStatusCommand = defineCommand({
+  args: recipeStatusArgs,
   meta: { description: "Follow a hosted recipe job and download its outputs.", name: "status" },
-  run: async ({ args }) => {
+  run: async ({ args, rawArgs }) => {
+    assertKnownFlags(rawArgs, recipeStatusArgs);
     const job = await waitForJob(createClient(), args.job_id);
 
     const report =
@@ -394,13 +393,8 @@ const statusCommand = defineCommand({
 
 const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-model"]);
 
-/** One `vg asset <recipe>` per hosted recipe, plus `vg asset status`. */
-export const recipeCommands = {
-  ...Object.fromEntries(
-    ASSET_RECIPES.filter((name) => !CUSTOM_COMMANDS.has(name)).map((name) => [
-      name,
-      recipeCommand(name),
-    ]),
-  ),
-  status: statusCommand,
-};
+export const recipeCommands = Object.fromEntries(
+  assetCommands
+    .filter((name) => !CUSTOM_COMMANDS.has(name))
+    .map((name) => [name, recipeCommand(name)]),
+);

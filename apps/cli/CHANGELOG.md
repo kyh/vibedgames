@@ -4,6 +4,13 @@
 
 - `vg check net` simulates loss (`--loss`, default 2%: a message held 200 ms, in order) and traces what each page drew for the other player through `__GAME_DIAGNOSTICS__.net`: latency, distance off its path, uneven, frozen and missing frames (`--max-frozen`, `--max-uneven`, `--max-missing`). Jitter is now symmetric (80 ± 40 ms is 40–120 ms), and a body that never moved is not judged smooth
 
+## 0.12.0 — 2026-12-16
+
+- `vg blender` edits persistent cloud Blender scenes: `session` (create, list, resume, fork, restore, delete), `execute-code`, `get-scene-info`, `look`, `import-asset` (Poly Haven models, HDRIs, textures), `search-assets`, `render`, `export`, `bake`, `add-animations`
+- `vg blender render --model_url` makes a turntable; `vg blender export --model_url` converts FBX/OBJ to GLB
+- `vg job status <id>` follows any job: generations and recipes. `vg generate status` and `vg asset status` still work as hidden aliases
+- `vg blender` names the conflict when given both `--session_id` and `--model_url`
+
 ## 0.11.0 — 2026-12-15
 
 - **Breaking:** `vg factory` removed. Install `@vibedgames/factory` separately and run `vg-factory start`

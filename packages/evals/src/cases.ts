@@ -29,7 +29,7 @@ export interface EvalCase {
   tags: readonly ("long" | "negative" | "routing" | "tools")[];
 }
 
-const NON_GENERATING = new Set(["generate_pricing", "generate_status", "generate_upload"]);
+const NON_GENERATING = new Set(["generate_pricing", "generate_upload"]);
 
 const NON_GENERATING_VG = new Set(["docs", "models", "pricing", "schema", "status", "upload"]);
 

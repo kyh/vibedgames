@@ -10,7 +10,7 @@ interface OAuthConsentProps {
   clientUri: string | null;
   redirectHost: string | null;
   scopes: string[];
-  userName: string;
+  account: string;
 }
 
 /**
@@ -23,7 +23,7 @@ export const OAuthConsent = ({
   clientUri,
   redirectHost,
   scopes,
-  userName,
+  account,
 }: OAuthConsentProps) => {
   const name = clientName ?? "An app";
 
@@ -44,7 +44,7 @@ export const OAuthConsent = ({
       <div className="grid gap-1 text-center">
         <h1 className="text-lg font-light">Connect {name} to Vibedgames</h1>
         <p className="text-muted-foreground text-sm">
-          Signed in as <strong>{userName}</strong>
+          Signed in as <strong className="select-text">{account}</strong>
         </p>
       </div>
       <div className="grid gap-3 text-sm">

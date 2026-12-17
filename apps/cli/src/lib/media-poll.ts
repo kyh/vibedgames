@@ -55,7 +55,7 @@ export const waitForCompletion = async (
       throw new Error(
         `Job did not complete within ${POLL_TIMEOUT_MS}ms ` +
           `(endpoint=${endpoint_id} request_id=${request_id}). ` +
-          `Use \`vg generate status ${endpoint_id} ${request_id} --result\` to check later.`,
+          `Use \`vg job status ${endpoint_id} ${request_id} --result\` to check later.`,
       );
     }
 
