@@ -203,6 +203,74 @@ material.customProgramCacheKey = () => "wind-sway";
 
 Grass cards, banners, antennae — background life only. **Never sway collidable/interactable geometry**; visuals drifting off the collider reads as a hitbox bug.
 
+### Floating hulls ride the water's own waves
+
+A boat on its own `sin()` timer floats above or sinks into the water it sits on. Drive the hull from the **same long waves the water shader displaces by**: one wave table, fed to the shader as uniforms and evaluated here on the CPU. Fit a plane to the water under the hull's footprint; its height is the heave and its slopes are the pitch and roll. Small ripples stay in the surface normals only and never move the hull.
+
+```javascript
+// The same table the water shader reads. Ripples are NOT in it.
+const LONG_WAVES = [
+  { dirX: 1, dirZ: 0.3, amp: 0.35, len: 14, speed: 1.2 },
+  { dirX: -0.4, dirZ: 1, amp: 0.2, len: 9, speed: 0.9 },
+];
+const longWaveHeight = (x, z, t) => {
+  let h = 0;
+  for (const w of LONG_WAVES) {
+    const n = Math.hypot(w.dirX, w.dirZ);
+    h += w.amp * Math.sin(((2 * Math.PI) / w.len) * ((w.dirX * x + w.dirZ * z) / n) - w.speed * t);
+  }
+  return h;
+};
+
+// Fixed local grid over the waterline: 5 along, 3 across, symmetric about the centre,
+// weighted by how much hull each point stands for (narrower at bow and stern).
+const HULL_SAMPLES = [];
+for (let i = 0; i < 5; i++)
+  for (let j = 0; j < 3; j++) {
+    const u = (i / 4 - 0.5) * HULL_LENGTH; // forward
+    const v = (j / 2 - 0.5) * HULL_BEAM; // right
+    HULL_SAMPLES.push({ u, v, w: 1 - Math.abs(u) / HULL_LENGTH });
+  }
+
+const LAG = 0.1; // s: the hull answers the wave a moment late, which reads as mass
+
+const floatHull = (boat, yaw, t) => {
+  const fx = -Math.sin(yaw); // forward is -Z at yaw 0
+  const fz = -Math.cos(yaw);
+  const rx = Math.cos(yaw); // right is +X at yaw 0
+  const rz = -Math.sin(yaw);
+  let sw = 0;
+  let swh = 0;
+  let swuh = 0;
+  let swuu = 0;
+  let swvh = 0;
+  let swvv = 0;
+  for (const s of HULL_SAMPLES) {
+    const x = boat.position.x + fx * s.u + rx * s.v;
+    const z = boat.position.z + fz * s.u + rz * s.v;
+    const h = longWaveHeight(x, z, t - LAG);
+    sw += s.w;
+    swh += s.w * h;
+    swuh += s.w * s.u * h;
+    swuu += s.w * s.u * s.u;
+    swvh += s.w * s.v * h;
+    swvv += s.w * s.v * s.v;
+  }
+  // Weighted least-squares plane h = c + a·u + b·v. A grid and weights symmetric
+  // about the centre make the three terms independent, so each is one division.
+  boat.position.y = swh / sw + WATERLINE_OFFSET;
+  const pitch = Math.atan(swuh / swuu); // water higher ahead → bow up
+  const roll = Math.atan(swvh / swvv); // water higher on the right → right side up
+  boat.rotation.set(pitch, yaw, roll, "YXZ");
+};
+```
+
+- Keep the hull at its current position and lag only the wave time. Try `LAG = 0` beside it; pick by eye from the passenger camera and from the bank.
+- Clamp pitch and roll near docks and other hulls so the visual tilt never crosses a collider.
+- Start with this grid. Add samples only when a visible defect (a long hull bridging two crests) calls for them.
+- **Test it in two flips.** Set every `amp` in `LONG_WAVES` to 0 with ripples still on: the rocking must settle flat. Restore the waves and turn ripples off: the rocking must not change. If the second flip changes the motion, ripples are driving the boat.
+- To score it, sample the hull's waterline points against `longWaveHeight(x, z, t)` at the current time over a fixed route, and compare the root-mean-square vertical gap with the old timer on the same route.
+
 ### Dissolve / spawn
 
 Threshold-discard with a glowing edge. Drive `uProgress` 0→1 to despawn, 1→0 to spawn.

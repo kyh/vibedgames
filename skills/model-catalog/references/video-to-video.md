@@ -1,6 +1,6 @@
 # Video-to-Video Endpoints
 
-Curated picks across 5 use cases. **Kling O3** dominates content edit and style remix; **Wan family** specializes in animate/replace and motion control; **Topaz** is the upscale standard. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks across 6 use cases. **Kling O3** dominates content edit and style remix; **Wan family** specializes in animate/replace and motion control; **Topaz** is the upscale standard. Verify with `vg generate models --endpoint_id <id> --json` before running.
 
 ## Style remix / restyle
 
@@ -10,6 +10,14 @@ Restyle the entire video.
 - `fal-ai/kling-video/o3/standard/video-to-video/reference`: Kling · O3 Standard Reference
 - `fal-ai/bytedance/video-stylize`: ByteDance · Video Stylize
 - `bytedance/seedance-2.0/reference-to-video`: ByteDance · Seedance 2.0 Reference
+
+## Blockout to look target
+
+Render a gray-box clip in a finished look, to decide what the game should look like before building it.
+
+- `lightricks/ltx-2.5/layout-to-render`: Lightricks · LTX 2.5 Layout to Render. Takes `video_url` (a clay render, viewport playblast or gray-box capture of the game: constant 20–60 fps, up to 385 frames, long side ≤ 1920 px), `reference_image_url` (the look: light, materials, style) and `prompt`; optional `keyframes` (up to 3 stills pinned to source frames). It is built to keep the layout's camera and blocking; check that on the output before using it.
+
+The output is a look target and motion reference, not footage of the game: score the game against it with the critic loop (`game-review` → `references/critic-loop.md`), and label it `generated` in a trailer (`trailer`).
 
 ## Content edit
 

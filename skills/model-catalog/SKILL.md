@@ -56,7 +56,7 @@ Load the reference matching the user's task:
 - [image-to-image.md](references/image-to-image.md), image editing, inpainting, background removal, upscaling
 - [text-to-video.md](references/text-to-video.md), video generation from prompt (highest quality, fast/economical, multi-shot storytelling)
 - [image-to-video.md](references/image-to-video.md), video from a reference frame (including audio-driven and lip-sync variants)
-- [video-to-video.md](references/video-to-video.md), video edit, restyle, upscale, background removal
+- [video-to-video.md](references/video-to-video.md), video edit, restyle, blockout to look target, upscale, background removal
 - [3d.md](references/3d.md), 3D models from text or images, rigging and animation clips: the one 3D path
 - [text-to-audio.md](references/text-to-audio.md). TTS, music, SFX generation
 - [audio-to-text.md](references/audio-to-text.md), speech-to-text (Whisper, ElevenLabs Scribe with diarization)

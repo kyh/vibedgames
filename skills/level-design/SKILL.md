@@ -39,6 +39,20 @@ code-generated levels — generators should emit the same grammar.
   rooms read artificial.
 - **Secrets reward attention, not pixel-hunting**: signal with an anomaly —
   off-pattern tile, coin pointing into a wall.
+- **Detail where the player reads it, at the speed they move.** Spend
+  detail inside interaction distance first. On foot a small sign by an
+  entrance reads; from a car or a glider the same turn needs a bright
+  awning, a light or a landmark seen well before it. Test each destination
+  at every travel speed the game has.
+- **A place is alive when people have reasons.** Ambient characters need
+  an activity, a destination and something that makes them change course
+  (one vendor working, one customer walking to a stall, one cart in the
+  way), and they react when the player crosses them. Wandering on random
+  waypoints reads as empty.
+- **A missed exit is a level problem first.** Watch a cold player arrive
+  without a hint, including after a turn. Fix contrast, scale,
+  obstructions, a light or bright object on the exit, or a competing sign,
+  before adding an arrow.
 - **Cut, don't patch**: a room that's still broken after 2 iterations gets
   deleted (Thorson; Valve).
 
