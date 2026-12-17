@@ -34,7 +34,6 @@ export const siteConfig = {
   discussions: "https://github.com/kyh/vibedgames/discussions",
   issues: "https://github.com/kyh/vibedgames/issues",
   name: "Vibedgames",
-  plugin: "https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789",
   npm: "https://www.npmjs.com/package/vibedgames",
   operator,
   repository: "https://github.com/kyh/vibedgames",
@@ -50,7 +49,7 @@ export const siteConfig = {
    * more than the tagline: JSON-LD, llms.txt, the SSR summary on `/`.
    */
   summary:
-    "Connect the Vibedgames plugin or MCP server to your agent to design browser games, make art and audio, test gameplay and publish to {slug}.vibedgames.com.",
+    "Vibedgames is an agent-native platform for building, hosting and shipping browser games: a coding agent installs the vg CLI and the bundled game-studio skills, generates art and audio, adds real-time multiplayer, and deploys the game to its own {slug}.vibedgames.com subdomain.",
   twitter: "@kaiyuhsu",
   url: "https://www.vibedgames.com",
 };

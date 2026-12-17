@@ -4,30 +4,77 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 const MCP_URL = `${siteConfig.url}/mcp`;
 
+const CHATGPT_APP_URL =
+  "https://chatgpt.com/plugins/plugin_asdk_app_6b0a884feb348191890b727b308a0789";
+
 const CLAUDE_ADD_CONNECTOR_URL = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Vibedgames&connectorUrl=${encodeURIComponent(MCP_URL)}`;
 
 export const installCliDoc: Doc = {
   description:
-    "Use the Vibedgames plugin or MCP for hosted tools and skills. The optional CLI handles work on local files.",
+    "Install the Vibedgames skills and the `vg` CLI into a project, so a coding agent can scaffold, art-direct, add multiplayer to and deploy a browser game.",
   lead: [
     {
       kind: "p",
-      text: "[Connect your agent](/install/mcp) to generate assets, playtest a build or deploy. You can start without installing anything in your game folder.",
+      text: "Paste this into Claude Code, Codex or Cursor and the agent installs everything itself:",
     },
+    { code: INSTALL_PROMPT, kind: "code" },
   ],
   path: "/install/cli",
   sections: [
     {
-      heading: "Working in a terminal",
+      blocks: [
+        { kind: "p", text: "Or run it yourself, in the game's folder:" },
+        { code: "npx vibedgames init --skills", kind: "code", lang: "sh" },
+        {
+          items: [
+            "**Skills** land in `.agents/skills/`, which Codex and Cursor read, and are linked into `.claude/skills/` for Claude Code. `--agent <name>` targets another agent; `vg init --help` lists them.",
+            "**The `vg` CLI** is installed globally, so `vg deploy`, `vg generate` and the rest are on PATH. Where a global npm install needs sudo, init warns and carries on: use `npx vibedgames <command>`, or `npm install -g vibedgames`.",
+            "**Signing in** waits for the first deploy: the `deploy` skill runs `vg login`, which opens a device-code page in the browser.",
+          ],
+          kind: "ul",
+        },
+      ],
+      heading: "Install",
+    },
+    {
+      blocks: [
+        {
+          items: [
+            "**Build** — scaffold a Phaser, three.js or React Three Fiber game with `vg new`, and the playbooks for game feel, level design, balance and onboarding.",
+            "**Art and audio** — `vg generate` makes sprites, tilesets, 3D models, music, sound effects and voice from the same terminal.",
+            "**Multiplayer** — `@vibedgames/multiplayer` adds shared, host-authoritative state with a hook and a room name.",
+            "**Ship** — `vg deploy` puts the build live at `{slug}.vibedgames.com`, and `vg distribute` packages it for itch.io, the App Store and Google Play.",
+          ],
+          kind: "ul",
+        },
+      ],
+      heading: "What your agent gets",
+    },
+    {
+      blocks: [
+        {
+          items: [
+            "Build me a bomberman game with four-player online multiplayer",
+            "Generate pixel-art sprites for the player and three enemies",
+            "Add touch controls so it plays on a phone",
+            "Deploy this game",
+          ],
+          kind: "ul",
+        },
+      ],
+      heading: "Prompts to try",
+    },
+    {
       blocks: [
         {
           kind: "p",
-          text: "For scaffolding, local browser controls or packaging, use an existing `vg` command or run `npx vibedgames <command>`. See the [CLI reference](https://github.com/kyh/vibedgames/blob/main/apps/cli/README.md) for local setup and offline skills.",
+          text: "`vg update` updates the CLI and the installed skills. `vg skills` lists them, and `vg <command> --help` is the reference for every command; [the docs](/docs) index all of it.",
         },
       ],
+      heading: "Keep it current",
     },
   ],
-  title: "Local tools for Vibedgames",
+  title: "Install the Vibedgames CLI and skills",
 };
 
 export const installMcpDoc: Doc = {
@@ -44,11 +91,11 @@ export const installMcpDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: `**ChatGPT and Codex.** Open the [Vibedgames app](${siteConfig.plugin}), click **Connect** (or **Install plugin**) and sign in to Vibedgames. In a chat, type \`@vibedgames\` or pick it from **+**. The same listing brings the skills to Codex.`,
+          text: `**ChatGPT.** Open the [Vibedgames app](${CHATGPT_APP_URL}), click **Connect** (or **Install plugin**) and sign in to Vibedgames. In a chat, type \`@vibedgames\` or pick it from **+**. The same listing brings the skills to Codex.`,
         },
         {
           kind: "p",
-          text: `**Claude (claude.ai, Desktop and mobile).** Add Vibedgames as a custom connector. Open [Customize → Connectors → Add custom connector](${CLAUDE_ADD_CONNECTOR_URL}), name it \`Vibedgames\` with the URL below, click **Continue**, keep the detected sign-in settings and click **Add**, then **Connect** and approve Vibedgames. Turn it on in a chat under **+** → **Connectors**. On Team and Enterprise plans an Owner adds it under **Organization settings → Connectors** and each member connects; the Free plan allows one custom connector.`,
+          text: `**Claude (claude.ai, Desktop and mobile).** Until the directory listing is live, add it as a custom connector: open [Customize → Connectors → Add custom connector](${CLAUDE_ADD_CONNECTOR_URL}), name it \`Vibedgames\` with the URL below, click **Continue**, keep the detected sign-in settings and click **Add**, then **Connect** and approve Vibedgames. Turn it on in a chat under **+** → **Connectors**. On Team and Enterprise plans an Owner adds it under **Organization settings → Connectors** and each member connects; the Free plan allows one custom connector.`,
         },
         { code: MCP_URL, kind: "code" },
         {
@@ -141,31 +188,26 @@ export const installMcpDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "The MCP server runs every tool on Vibedgames' servers. Agents with a shell can also use the optional [vg CLI](/install/cli): asset tools and checks run on your machine when the tools they need are installed, and fall back to the same hosted runs when they are not.",
+          text: "The MCP server runs every tool on Vibedgames' servers. Agents with a shell can use the [vg CLI](/install/cli) instead: asset tools and checks run on your machine when the tools they need are installed, and fall back to the same hosted runs when they are not.",
         },
       ],
       heading: "Working on local files",
     },
   ],
-  title: "Connect the Vibedgames plugin or MCP server",
+  title: "Connect Vibedgames over MCP",
 };
 
 /** The HTML `/install` page. Agents that ask for anything but HTML get `lib/install.md` instead. */
 export const installIndexDoc: Doc = {
-  description: "Connect Vibedgames to your agent to build, playtest and publish browser games.",
+  description: installCliDoc.description,
   lead: [
     {
-      kind: "ul",
-      items: [
-        `[ChatGPT and Codex](${siteConfig.plugin}) — open the Vibedgames plugin and choose **Connect** or **Install plugin**.`,
-        "[Claude, Claude Code, Cursor and other MCP clients](/install/mcp) — follow the steps for your client or add the server URL below.",
-      ],
+      kind: "p",
+      text: "Run this in the game's folder, or let your agent run it. The [install guide](/install/cli) covers what it sets up and what to do when a global npm install is not permitted.",
     },
-    { code: MCP_URL, kind: "code" },
-    { kind: "p", text: "Already connected? Paste this into your agent." },
-    { code: INSTALL_PROMPT, kind: "code" },
+    { code: "npx vibedgames init --skills", kind: "code", lang: "sh" },
   ],
   path: "/install",
   sections: [],
-  title: "Connect Vibedgames",
+  title: "Install Vibedgames",
 };

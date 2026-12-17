@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gamepad2Icon, Trash2Icon } from "lucide-react";
 import { motion } from "motion/react";
@@ -67,10 +67,7 @@ const NoGamesYet = () => {
         <EmptyTitle>No games yet</EmptyTitle>
         <EmptyDescription>
           <p>
-            <Link to="/install/mcp" className="underline underline-offset-2">
-              Connect the plugin or MCP
-            </Link>
-            , then{" "}
+            Ask your coding agent to{" "}
             <button
               type="button"
               onClick={() => {
@@ -78,10 +75,11 @@ const NoGamesYet = () => {
               }}
               className="hover:text-foreground cursor-pointer rounded-sm underline underline-offset-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30"
             >
-              copy a starter prompt
+              build one
             </button>
-            .
+            ,
           </p>
+          <p>then ask it to &quot;ship it&quot;</p>
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

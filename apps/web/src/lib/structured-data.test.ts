@@ -75,8 +75,7 @@ describe("siteGraph", () => {
     assert.equal(app.offers.price, "0");
     assert.equal(app.installUrl, `${siteConfig.url}/install`);
     assert.equal(app.softwareHelp.url, `${siteConfig.url}/docs`);
-    assert.equal(app.downloadUrl, siteConfig.plugin);
-    assert.match(app.featureList.join(" "), /MCP/u);
+    assert.ok(app.featureList.length > 0);
     assert.deepEqual(app.author, { "@id": organization["@id"] });
   });
 

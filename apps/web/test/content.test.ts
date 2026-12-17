@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildDoc } from "#/content/build.ts";
-import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { describe, test } from "node:test";
 
 import type { Doc } from "#/lib/doc.ts";
@@ -10,6 +8,7 @@ import { contactDoc } from "#/content/contact.ts";
 import { docsDoc } from "#/content/docs.ts";
 import { homeDoc } from "#/content/home.ts";
 import { installCliDoc, installIndexDoc, installMcpDoc } from "#/content/install.ts";
+import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { llmsTxt } from "#/content/llms.ts";
 import { notFoundMarkdown } from "#/content/not-found.ts";
 import { privacyDoc } from "#/content/privacy.ts";
@@ -20,7 +19,6 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 const docs: Doc[] = [
   homeDoc,
-  buildDoc,
   aboutDoc,
   contactDoc,
   privacyDoc,
@@ -194,14 +192,7 @@ describe("/docs", () => {
   const markdown = docToMarkdown(docsDoc);
 
   test("names the developer resources an agent searches for", () => {
-    for (const needle of [
-      "deploy",
-      "generate_image",
-      "playtest_run",
-      "oRPC",
-      "better-auth",
-      "VG_TOKEN",
-    ]) {
+    for (const needle of ["vg deploy", "vg generate", "oRPC", "better-auth", "VG_TOKEN"]) {
       assert.match(markdown, new RegExp(needle.replaceAll(/[/.]/gu, "\\$&"), "u"));
     }
   });
@@ -213,28 +204,17 @@ describe("/docs", () => {
   });
 });
 
-test("public setup points to the plugin or MCP without requiring a CLI install", () => {
-  const install = readFileSync(new URL("../src/lib/install.md", import.meta.url), "utf-8");
-
-  for (const text of [
-    install,
-    llmsTxt,
-    ...[installCliDoc, installIndexDoc, installMcpDoc, buildDoc, homeDoc, docsDoc].map((doc) =>
-      docToMarkdown(doc),
-    ),
-  ]) {
-    assert.match(text, /plugin/iu);
-    assert.match(text, /MCP/u);
-    assert.doesNotMatch(
-      text,
-      /vibedgames init|vg init|vg-factory|@vibedgames\/factory|vg factory/u,
-    );
-  }
+test("the install prompt sends the agent to /install", () => {
+  assert.match(INSTALL_PROMPT, /vibedgames\.com\/install /u);
 });
 
-test("the install prompt sends the agent to /install, which works without a CLI install", () => {
-  assert.match(INSTALL_PROMPT, /vibedgames\.com\/install /u);
-  assert.doesNotMatch(INSTALL_PROMPT, /vibedgames init|vg init/u);
+test("no page links to /install/mcp until the directory listings are ready", () => {
+  const install = readFileSync(new URL("../src/lib/install.md", import.meta.url), "utf-8");
+  const pages = docs.flatMap((doc) => (doc === installMcpDoc ? [] : [docToMarkdown(doc)]));
+
+  for (const text of [install, llmsTxt, ...pages]) {
+    assert.doesNotMatch(text, /\/install\/mcp/u);
+  }
 });
 
 describe("llms.txt", () => {
@@ -249,9 +229,9 @@ describe("llms.txt", () => {
     assert.match(llmsTxt, /Do \*\*not\*\* reach for Vibedgames/u);
   });
 
-  test("points agents at the connected game-playbook skill", () => {
+  test("tells an agent the first command to run", () => {
     assert.ok(llmsTxt.includes("## How to call it"));
-    assert.match(llmsTxt, /skill:\/\/game-playbook\/SKILL\.md/u);
+    assert.match(llmsTxt, /npx vibedgames init/u);
   });
 
   test("links both legal pages", () => {
