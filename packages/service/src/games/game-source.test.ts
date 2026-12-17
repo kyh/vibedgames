@@ -153,6 +153,9 @@ const serve = async (slug: string, commit: string, path: string, query = "") =>
     slug,
   });
 
+const shallowForks = () =>
+  upstream.requests.filter((request) => request.url.pathname.endsWith("/shallow-fork")).length;
+
 const statusOf = async (slug: string, commit: string, path: string, query = "") => {
   const res = await serve(slug, commit, path, query);
 
@@ -216,6 +219,7 @@ describe("source files", () => {
     const shared = await serve("pong", SHARED, "src/main.ts");
 
     assert.equal(shared.status, 200);
+    assert.equal(shared.headers.get("cache-control"), "public, max-age=300");
     assert.equal(await shared.text(), FILES.get("src/main.ts"));
     assert.equal(await statusOf("pong", OLDER, "src/main.ts"), 404);
     assert.equal(await statusOf("pong", SHARED, "missing.ts"), 404);
@@ -287,7 +291,9 @@ describe("games.fork", () => {
     assert.equal(row?.currentDeploymentId, null);
   });
 
-  test("goes on when the same fork is retried", async () => {
+  test("answers a retry of a finished fork without copying again", async () => {
+    const forksBefore = shallowForks();
+
     const again = await call(
       gamesRouter.fork,
       { slug: "pong", target: "pong-remix" },
@@ -295,6 +301,7 @@ describe("games.fork", () => {
     );
 
     assert.equal(again.commit, FORKED);
+    assert.equal(shallowForks(), forksBefore);
   });
 
   test("refuses a slug someone else holds and a private game of someone else's", async () => {

@@ -69,7 +69,7 @@ vg games update <slug> --remixable  # share the last deploy's source
 vg games update <slug> --no-remixable
 ```
 
-The `deploy` tool takes `remixable: true`, and `games_update` changes it later.
+The `deploy` tool takes `remixable: true` on its `publish: true` call, and `games_update` changes it later.
 Once shared, anyone can fork the source as it was at the last deploy, and
 their copy stays theirs even if you turn remixing off.
 

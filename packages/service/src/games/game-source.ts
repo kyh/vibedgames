@@ -2,7 +2,7 @@ import { eq } from "@repo/db";
 import { game } from "@repo/db/drizzle-schema";
 import type { Db } from "@repo/db/drizzle-client";
 import { contentTypeForPath } from "@repo/contract/games/content-types";
-import { fileSchema } from "@repo/contract/games/games-schema";
+import { fileSchema, MAX_SOURCE_FILE_SIZE } from "@repo/contract/games/games-schema";
 import { ORPCError } from "@orpc/server";
 
 import type { ArtifactsConfig } from "../source/artifacts.ts";
@@ -19,8 +19,6 @@ import { commitSource } from "../source/commit-source.ts";
 import type { R2Config, UrlSigning } from "../storage/signed-urls.ts";
 import { signSourceQuery, verifySourceQuery } from "../storage/signed-urls.ts";
 import { forEachBundleFile } from "./bundle-extract.ts";
-
-const MAX_SOURCE_FILE_BYTES = 30 * 1024 * 1024;
 
 const COMMIT_RE = /^[0-9a-f]{40}$/u;
 
@@ -71,7 +69,7 @@ export const commitDeploymentSource = async ({
     if (archive) {
       await forEachBundleFile(
         archive.body,
-        { maxFileBytes: MAX_SOURCE_FILE_BYTES },
+        { maxFileBytes: MAX_SOURCE_FILE_SIZE },
         async (file) => {
           if (isSourcePath(file.path)) {
             await add(file);
@@ -243,7 +241,7 @@ export const serveSourceFile = async ({
   // WARNING: this is user code on the web host; anything but a raster image must never render here.
   return new Response(file.body, {
     headers: {
-      "cache-control": shared ? "public, max-age=31536000, immutable" : "private, no-store",
+      "cache-control": shared ? "public, max-age=300" : "private, no-store",
       "content-disposition": inline ? "inline" : "attachment",
       "content-security-policy": "sandbox; default-src 'none'",
       "content-type": inline ? type : "application/octet-stream",

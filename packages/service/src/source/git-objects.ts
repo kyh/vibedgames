@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const encoder = new TextEncoder();
 
 export type GitObjectType = "blob" | "commit" | "tree";
@@ -215,9 +217,36 @@ const uint32 = (value: number) => {
   return bytes;
 };
 
-/** A version 2 packfile of `entries` (from {@link packEntry}), with its SHA-1 trailer. */
-export const packfile = async (entries: readonly Uint8Array[]) => {
-  const body = concatBytes([encoder.encode("PACK"), uint32(2), uint32(entries.length), ...entries]);
+/**
+ * Collects pack entries from {@link packEntry} and hands back a version 2
+ * packfile as chunks to stream: header, the entries, then the SHA-1 trailer.
+ * Nothing is concatenated, so the pack is never held twice.
+ */
+export const packBuilder = () => {
+  let entries: Uint8Array[] = [];
+  let entryBytes = 0;
 
-  return concatBytes([body, await sha1(body)]);
+  return {
+    add: (entry: Uint8Array) => {
+      entries.push(entry);
+      entryBytes += entry.byteLength;
+    },
+    get entryBytes() {
+      return entryBytes;
+    },
+    finish: () => {
+      const header = concatBytes([encoder.encode("PACK"), uint32(2), uint32(entries.length)]);
+      const hash = createHash("sha1").update(header);
+
+      for (const entry of entries) {
+        hash.update(entry);
+      }
+
+      const chunks = [header, ...entries, new Uint8Array(hash.digest())];
+
+      entries = [];
+
+      return chunks;
+    },
+  };
 };

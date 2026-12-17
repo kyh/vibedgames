@@ -71,29 +71,46 @@ export const remoteRef = async (remote: GitRemote, ref: string) => {
 };
 
 /**
- * Moves `ref` from `from` (null: create it) to `to`, sending `pack` with the
- * objects the remote lacks. Fails when the ref moved meanwhile, as a push
- * that is not a fast-forward does.
+ * Moves `ref` from `from` (null: create it) to `to`, streaming `pack` (a
+ * packfile's chunks, released as they are sent) with the objects the remote
+ * lacks. Fails when the ref moved meanwhile, as a push that is not a
+ * fast-forward does.
  */
 export const pushPack = async (
   remote: GitRemote,
-  { from, pack, ref, to }: { from: string | null; pack: Uint8Array; ref: string; to: string },
+  { from, pack, ref, to }: { from: string | null; pack: Uint8Array[]; ref: string; to: string },
 ) => {
-  const body = concatBytes([
+  const parts = [
     pktLine(`${from ?? ZERO_HASH} ${to} ${ref}\0report-status agent=vibedgames\n`),
     encoder.encode("0000"),
-    pack,
-  ]);
+    ...pack.splice(0),
+  ];
 
-  const res = await fetch(`${remote.url}/git-receive-pack`, {
+  const body = new ReadableStream<Uint8Array>({
+    pull: (controller) => {
+      const next = parts.shift();
+
+      if (next === undefined) {
+        controller.close();
+      } else {
+        controller.enqueue(next);
+      }
+    },
+  });
+
+  // WARNING: Node refuses a stream body without `duplex`; Workers' RequestInit type lacks it, so it rides on a variable.
+  const init: RequestInit & { duplex: "half" } = {
     body,
+    duplex: "half",
     headers: {
       ...authHeaders(remote),
       Accept: "application/x-git-receive-pack-result",
       "Content-Type": "application/x-git-receive-pack-request",
     },
     method: "POST",
-  });
+  };
+
+  const res = await fetch(`${remote.url}/git-receive-pack`, init);
 
   if (!res.ok) {
     throw await failed("Pushing to the Git remote", res);

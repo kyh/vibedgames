@@ -5,7 +5,11 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { MAX_SOURCE_SIZE, MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
+import {
+  MAX_SOURCE_FILE_SIZE,
+  MAX_SOURCE_SIZE,
+  MAX_UPLOAD_BODY,
+} from "@repo/contract/games/games-schema";
 
 import { createClient } from "../lib/api.ts";
 import { packBuild, packSource } from "../lib/archive.ts";
@@ -148,6 +152,15 @@ const packProjectSource = async (dir: string, say: Say) => {
       return null;
     }
 
+    if (archive.largest.bytes > MAX_SOURCE_FILE_SIZE) {
+      rmSync(archive.path, { force: true });
+      consola.warn(
+        `${archive.largest.path} is ${formatBytes(archive.largest.bytes)}, over the ${formatBytes(MAX_SOURCE_FILE_SIZE)} cap for one source file — keeping the built files as the source instead. Add it to .vibedgamesignore.`,
+      );
+
+      return null;
+    }
+
     say(`Source: ${archive.files.length} files, ${formatBytes(archive.bytes)}`);
 
     return archive;
@@ -178,10 +191,17 @@ const putArchive = async (
 
 const publishDeployment: (
   client: ReturnType<typeof createClient>,
-  { deploymentId, slug }: { deploymentId: string; slug: string },
-) => Promise<{ remixable: boolean; url: string }> = async (client, { deploymentId, slug }) => {
+  {
+    deploymentId,
+    remixable,
+    slug,
+  }: { deploymentId: string; remixable: boolean | undefined; slug: string },
+) => Promise<{ remixable: boolean; url: string }> = async (
+  client,
+  { deploymentId, remixable, slug },
+) => {
   try {
-    const published = await client.games.deploy({ deploymentId, publish: true, slug });
+    const published = await client.games.deploy({ deploymentId, publish: true, remixable, slug });
 
     if (published.url === null) {
       throw new Error("The deployment did not publish.");
@@ -276,7 +296,6 @@ export const deployCommand = defineCommand({
               sha256: f.sha256,
               size: f.size,
             })),
-        remixable: args.remixable,
         slug: config.slug,
         sourceArchive: sourceArchive
           ? { bytes: sourceArchive.bytes, sha256: sourceArchive.sha256 }
@@ -322,6 +341,7 @@ export const deployCommand = defineCommand({
 
     const published = await publishDeployment(client, {
       deploymentId: created.deploymentId,
+      remixable: args.remixable,
       slug: config.slug,
     });
 

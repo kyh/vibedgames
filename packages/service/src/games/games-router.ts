@@ -369,7 +369,12 @@ const storedSourceArchive = async (
 
 const publishDeployment = async (
   context: { artifacts?: ArtifactsConfig; db: Db; r2: R2Config },
-  { deploymentId, gameId, slug }: { deploymentId: string; gameId: string; slug: string },
+  {
+    deploymentId,
+    gameId,
+    remixable,
+    slug,
+  }: { deploymentId: string; gameId: string; remixable: boolean | undefined; slug: string },
 ) => {
   const { artifacts, db, r2 } = context;
 
@@ -387,26 +392,37 @@ const publishDeployment = async (
   await assertFilesStored(db, r2, { deploymentId, gameId });
   const archiveKey = await storedSourceArchive(db, r2, { deploymentId, gameId });
 
-  let sourceCommit: string | null = null;
+  const sourceCommit = artifacts
+    ? await commitDeploymentSource({
+        archiveKey,
+        artifacts,
+        deployedFiles: await db.query.deploymentFile.findMany({ where: { deploymentId } }),
+        gameId,
+        r2,
+        slug,
+      })
+    : null;
 
-  if (artifacts) {
-    sourceCommit = await commitDeploymentSource({
-      archiveKey,
-      artifacts,
-      deployedFiles: await db.query.deploymentFile.findMany({ where: { deploymentId } }),
-      gameId,
-      r2,
-      slug,
-    });
-    await setSourceCommit(db, gameId, sourceCommit);
+  const current = await db.query.game.findFirst({ where: { id: gameId } });
+
+  const live: Partial<Pick<GameRow, "currentDeploymentId" | "remixable" | "sourceCommit">> = {
+    currentDeploymentId: deploymentId,
+  };
+
+  if (sourceCommit !== null) {
+    live.sourceCommit = sourceCommit;
   }
+
+  if (remixable !== undefined) {
+    live.remixable = remixable;
+  }
+
+  await db.update(deployment).set({ status: "ready" }).where(eq(deployment.id, deploymentId));
+  await db.update(game).set(live).where(eq(game.id, gameId));
 
   if (archiveKey !== null) {
     await r2.bucket.delete(archiveKey);
   }
-
-  await db.update(deployment).set({ status: "ready" }).where(eq(deployment.id, deploymentId));
-  await db.update(game).set({ currentDeploymentId: deploymentId }).where(eq(game.id, gameId));
 
   const stale = await db
     .delete(deployment)
@@ -424,7 +440,7 @@ const publishDeployment = async (
     await r2.bucket.delete(bundleKeyFor(gameId, id));
   });
 
-  return sourceCommit;
+  return { remixable: live.remixable ?? current?.remixable ?? false, sourceCommit };
 };
 
 const forkedFromSlugs = async (db: Db, ids: readonly string[]) => {
@@ -540,13 +556,13 @@ export const gamesRouter = {
       throw new ORPCError("NOT_FOUND", { message: `You have no game "${input.slug}".` });
     }
 
-    await deletePrefix({ prefix: `games/${g.id}/`, r2 });
-    await deletePrefix({ prefix: `sources/${g.id}/`, r2 });
-    await deletePrefix({ prefix: `bundles/${g.id}/`, r2 });
-
     if (context.artifacts) {
       await deleteRepo(context.artifacts, repoName(g.id));
     }
+
+    await deletePrefix({ prefix: `games/${g.id}/`, r2 });
+    await deletePrefix({ prefix: `sources/${g.id}/`, r2 });
+    await deletePrefix({ prefix: `bundles/${g.id}/`, r2 });
 
     await context.db.update(game).set({ forkedFromId: null }).where(eq(game.forkedFromId, g.id));
     await context.db.delete(game).where(eq(game.id, g.id));
@@ -592,6 +608,10 @@ export const gamesRouter = {
       origin,
       target: input.target,
     });
+
+    if (row.sourceCommit !== null) {
+      return await sourceListing({ artifacts, db: context.db, row, signing });
+    }
 
     const target = repoName(row.id);
 
@@ -676,6 +696,13 @@ export const gamesRouter = {
       throw new ORPCError("BAD_REQUEST", { message: `Slug "${input.slug}" is reserved.` });
     }
 
+    if (input.remixable !== undefined && !input.publish) {
+      throw new ORPCError("BAD_REQUEST", {
+        message:
+          "Pass `remixable` on the call with `publish: true`: it changes who may read the source once the deploy is live.",
+      });
+    }
+
     const files = await decodeInlineFiles(input.files);
     assertDistinctPaths(files, input.presign);
 
@@ -685,11 +712,8 @@ export const gamesRouter = {
       slug: input.slug,
     });
 
-    if (input.remixable !== undefined) {
-      await context.db.update(game).set({ remixable: input.remixable }).where(eq(game.id, gameId));
-    }
-
     const deploymentId = await stageDeployment(context.db, gameId, input.deploymentId);
+
     assertUploadBudget(await deploymentTotals(context.db, deploymentId), files, input.presign);
     await writeUploadedFiles(context.db, r2, { deploymentId, files, gameId });
 
@@ -743,15 +767,16 @@ export const gamesRouter = {
       return { ...summary, published: false, sourceCommit: null, url: null };
     }
 
-    const sourceCommit = await publishDeployment(
+    const published = await publishDeployment(
       { artifacts: context.artifacts, db: context.db, r2 },
-      { deploymentId, gameId, slug: input.slug },
+      { deploymentId, gameId, remixable: input.remixable, slug: input.slug },
     );
 
     return {
       ...summary,
       published: true,
-      sourceCommit,
+      remixable: published.remixable,
+      sourceCommit: published.sourceCommit,
       url: publicGameUrl(context.productionURL, input.slug),
     };
   }),

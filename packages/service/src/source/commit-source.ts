@@ -1,5 +1,5 @@
 import type { FileMode, GitObject, Signature, TreeFile } from "./git-objects.ts";
-import { buildTrees, commitObject, gitObject, packEntry, packfile } from "./git-objects.ts";
+import { buildTrees, commitObject, gitObject, packBuilder, packEntry } from "./git-objects.ts";
 import type { GitRemote } from "./git-push.ts";
 import { pushPack, remoteRef } from "./git-push.ts";
 
@@ -39,9 +39,8 @@ export const commitSource = async ({
   const parent = await remoteRef(remote, BRANCH);
   const existing = parent === null ? new Set<string>() : await existingObjects(parent);
   const sent = new Set<string>();
-  const entries: Uint8Array[] = [];
+  const pack = packBuilder();
   const tree: TreeFile[] = [];
-  let packBytes = 0;
 
   const send = async (object: GitObject) => {
     if (existing.has(object.hash) || sent.has(object.hash)) {
@@ -50,15 +49,14 @@ export const commitSource = async ({
 
     sent.add(object.hash);
     const entry = await packEntry(object);
-    packBytes += entry.byteLength;
 
-    if (packBytes > maxPackBytes) {
+    if (pack.entryBytes + entry.byteLength > maxPackBytes) {
       throw new Error(
         `The source changed by more than ${Math.floor(maxPackBytes / 1024 / 1024)} MB compressed in one deploy; keep large generated files out of it.`,
       );
     }
 
-    entries.push(entry);
+    pack.add(entry);
   };
 
   await files(async (file) => {
@@ -78,7 +76,7 @@ export const commitSource = async ({
   await send(commit);
   await pushPack(remote, {
     from: parent,
-    pack: await packfile(entries),
+    pack: pack.finish(),
     ref: BRANCH,
     to: commit.hash,
   });

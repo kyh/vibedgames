@@ -6,6 +6,9 @@ export const MAX_FILE_SIZE = 10 * 1024 * 1024;
 export const MAX_TOTAL_SIZE = 200 * 1024 * 1024;
 export const MAX_FILE_COUNT = 500;
 export const MAX_SOURCE_SIZE = 60 * 1024 * 1024;
+
+/** The largest one file of a game's source may be; Artifacts refuses a file over 32 MiB. */
+export const MAX_SOURCE_FILE_SIZE = 30 * 1024 * 1024;
 export const MAX_UPLOAD_BODY = 100 * 1024 * 1024;
 
 /** The largest file `/api/upload` forwards on to generate storage, in bytes. */
@@ -157,7 +160,7 @@ export const deployInput = z.object({
     .boolean()
     .optional()
     .describe(
-      "true lets anyone read this game's source and fork it; false keeps it to you. Omit to keep the game's setting (a new game starts private)",
+      "With `publish: true` only, and applied once the deploy is live: true lets anyone read this game's source and fork it, false keeps it to you. Omit to keep the game's setting (a new game starts private)",
     ),
   sourceArchive: z
     .object({
