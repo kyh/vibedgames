@@ -23,10 +23,10 @@ const InstallPrompt = () => {
         onClick={() => {
           copy(INSTALL_PROMPT);
         }}
-        aria-label="Copy game prompt"
+        aria-label="Copy install prompt"
       >
         <RollingLabel
-          words={["Copy prompt", "Paste in your agent"]}
+          words={["Install Prompt", "Paste in your agent"]}
           index={copied === null ? 0 : 1}
         />
         <motion.span

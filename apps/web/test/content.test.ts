@@ -218,7 +218,6 @@ test("public setup points to the plugin or MCP without requiring a CLI install",
 
   for (const text of [
     install,
-    INSTALL_PROMPT,
     llmsTxt,
     ...[installCliDoc, installIndexDoc, installMcpDoc, buildDoc, homeDoc, docsDoc].map((doc) =>
       docToMarkdown(doc),
@@ -231,6 +230,11 @@ test("public setup points to the plugin or MCP without requiring a CLI install",
       /vibedgames init|vg init|vg-factory|@vibedgames\/factory|vg factory/u,
     );
   }
+});
+
+test("the install prompt sends the agent to /install, which works without a CLI install", () => {
+  assert.match(INSTALL_PROMPT, /vibedgames\.com\/install /u);
+  assert.doesNotMatch(INSTALL_PROMPT, /vibedgames init|vg init/u);
 });
 
 describe("llms.txt", () => {
