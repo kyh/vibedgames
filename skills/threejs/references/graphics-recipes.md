@@ -260,7 +260,9 @@ const floatHull = (boat, yaw, t) => {
   // about the centre make the three terms independent, so each is one division.
   boat.position.y = swh / sw + WATERLINE_OFFSET;
   const pitch = Math.atan(swuh / swuu); // water higher ahead → bow up
-  const roll = Math.atan(swvh / swvv); // water higher on the right → right side up
+  // Water higher on the right → right side up. With "YXZ" the roll axis is already
+  // pitched, so the sideways slope is scaled by cos(pitch) to keep both rails on the plane.
+  const roll = Math.atan((swvh / swvv) * Math.cos(pitch));
   boat.rotation.set(pitch, yaw, roll, "YXZ");
 };
 ```

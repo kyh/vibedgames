@@ -107,7 +107,9 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
   sound and the visible change, so the moment still reads with sound off.
   Holding a key, standing in a trigger zone, a blocked action and a silent
   reset replay nothing. A blocked swing plays its own bump, never the
-  success click.
+  success click. Repeating sounds keep their own clock: a footstep fires on
+  each foot contact and a multi-beat effect on each of its cues, so one held
+  key or one press can rightly log several sounds.
 
 ## Files
 
