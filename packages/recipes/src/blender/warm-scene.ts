@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
-import { RECIPES } from "@repo/contract/asset/recipe-schema";
+import { RECIPES, SCENE_STEP_SECONDS } from "@repo/contract/asset/recipe-schema";
 import { z } from "zod";
 
 import type { JsonValue, RecipeContext, RecipeFiles } from "../recipe.ts";
@@ -16,8 +16,6 @@ export const SCENE_EDITS: ReadonlySet<string> = new Set([
 ]);
 
 const PURE: ReadonlySet<string> = new Set(["blender-get-scene-info"]);
-
-const SAVE_SECONDS = 120;
 
 const JOB = /^[\w-]{1,80}$/u;
 
@@ -40,7 +38,7 @@ export const runSceneOnce = async (ctx: RecipeContext<unknown>, recipe: RecipeNa
     );
 
     if (SCENE_EDITS.has(recipe)) {
-      await host.save(path.join(ctx.out, "session.blend"), SAVE_SECONDS);
+      await host.save(path.join(ctx.out, "session.blend"), SCENE_STEP_SECONDS);
     }
 
     return { outputs: [], result };
@@ -143,7 +141,7 @@ export class WarmScene {
       const result = await this.host.run(recipe, params, files, out, capSeconds);
 
       if (SCENE_EDITS.has(recipe)) {
-        await this.host.save(path.join(out, "session.blend"), SAVE_SECONDS);
+        await this.host.save(path.join(out, "session.blend"), SCENE_STEP_SECONDS);
         this.saved = job;
       }
 

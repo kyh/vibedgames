@@ -5,6 +5,7 @@ import {
   MAX_RECIPE_OUTPUT_BYTES,
   RECIPES,
   SCENE_IDLE_SECONDS,
+  SCENE_STEP_SECONDS,
 } from "@repo/contract/asset/recipe-schema";
 import { recipeJobOutput } from "@repo/contract/asset/recipe-job-wire";
 import { runInOrder } from "@repo/contract/run-in-order";
@@ -50,7 +51,7 @@ const EDITS: ReadonlySet<RecipeName> = new Set(["blender-execute-code", "blender
 
 const OUTPUT_NAME = /^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u;
 
-const CAP_MARGIN_SECONDS = 30;
+const CAP_MARGIN_SECONDS = 30 + 3 * SCENE_STEP_SECONDS;
 
 const checkOutputs = (
   outputs: z.infer<typeof runAnswer>["outputs"],
@@ -118,6 +119,8 @@ export class BlenderSession extends Container {
   }
 
   private async runNow(call: SceneCall) {
+    const expected = z.number().optional().parse(call.params.revision);
+    const head = await env.SCENES.getByName(call.userId).revision(call.sessionId, expected);
     const owner = await this.ctx.storage.get("owner");
 
     if (owner !== undefined && owner !== call.userId) {
@@ -125,35 +128,38 @@ export class BlenderSession extends Container {
     }
 
     await this.ctx.storage.put("owner", call.userId);
-    const cold = this.ctx.container?.running !== true;
+    const owed = (await this.ctx.storage.get("unbilledWake")) === true;
+    const cold = owed || this.ctx.container?.running !== true;
     const started = Date.now();
 
     const last = z
       .number()
       .optional()
-      .parse(await this.ctx.storage.get("lastEndedAt"));
+      .parse(await this.ctx.storage.get("lastBilledAt"));
 
     const gap = last === undefined ? 0 : (started - last) / 1000;
     const idleSeconds = cold ? SCENE_IDLE_SECONDS : Math.min(SCENE_IDLE_SECONDS, gap);
 
     try {
       const answer: z.infer<typeof sceneAnswer> = {
-        ...(await this.call(call)),
+        ...(await this.call(call, head)),
         idleSeconds,
         seconds: (Date.now() - started) / 1000,
       };
 
+      await this.ctx.storage.put({ lastBilledAt: Date.now(), unbilledWake: false });
+
       return answer;
-    } finally {
-      await this.ctx.storage.put("lastEndedAt", Date.now());
+    } catch (error) {
+      if (cold && this.ctx.container?.running === true) {
+        await this.ctx.storage.put("unbilledWake", true);
+      }
+
+      throw error;
     }
   }
 
-  private async call(call: SceneCall) {
-    const store = env.SCENES.getByName(call.userId);
-    const expected = z.number().optional().parse(call.params.revision);
-    const head = await store.revision(call.sessionId, expected);
-
+  private async call(call: SceneCall, head: number) {
     await this.startAndWaitForPorts();
     await this.loadRevision(call.sessionId, head);
     const files = await this.stage(call);
@@ -276,15 +282,11 @@ export class BlenderSession extends Container {
     const store = env.SCENES.getByName(call.userId);
     const checkpoint = await store.commit(call.sessionId, head, stream, beginCommit());
 
-    const res = await this.containerFetch(`http://container/scene/jobs/${call.jobId}/commit`, {
+    await this.containerFetch(`http://container/scene/jobs/${call.jobId}/commit`, {
       body: JSON.stringify({ revision: checkpoint.revision }),
       headers: { "content-type": "application/json" },
       method: "POST",
-    });
-
-    if (!res.ok) {
-      throw new JobFailureError(await errorText(res));
-    }
+    }).catch(() => null);
 
     return checkpoint;
   }

@@ -87,9 +87,10 @@ cap and restarted on the next call.
 
 Billing: a call pays its wall seconds at the Blender rate, plus warm seconds at
 `SCENE_IDLE_MICRO_PER_SECOND` (2x Cloudflare's memory and disk, since idle CPU
-is not billed): the gap since the previous call, or, for a call that woke the
-container, one full idle window, which pays for the tail after the last call.
-No $0.01 floor applies to scene calls.
+is not billed): the gap since the previous billed call, or, for a call that
+woke the container, one full idle window, which pays for the tail after the last
+call. Failed calls are free, so the wake and warm time they used carry over to
+the next successful call. No $0.01 floor applies to scene calls.
 
 Allow up to 100 scenes per owner and 64 MiB per packed revision. History remains
 until deletion and counts toward the owner's Durable Object storage. Explicit

@@ -32,6 +32,12 @@ export const RECIPE_FLOOR_MICRO = 10_000;
 export const SCENE_IDLE_SECONDS = 600;
 
 /**
+ * The longest a warm Blender may take to start, reopen the scene, or save a snapshot, in seconds.
+ * A scene call can do all three besides its recipe, so its overall limit adds three of these.
+ */
+export const SCENE_STEP_SECONDS = 120;
+
+/**
  * What a warm Blender session's container costs per second while it waits for the next call, in
  * micro-USD: 2x Cloudflare's memory and disk for standard-3 (8 GiB, 16 GB); idle CPU is not billed.
  */

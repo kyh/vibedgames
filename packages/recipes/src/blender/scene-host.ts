@@ -7,6 +7,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 
+import { SCENE_STEP_SECONDS } from "@repo/contract/asset/recipe-schema";
 import { z } from "zod";
 
 import type { JsonValue, RecipeFiles } from "../recipe.ts";
@@ -21,8 +22,6 @@ const reply = z.union([
 ]);
 
 type Reply = z.infer<typeof reply>;
-
-const OPEN_SECONDS = 120;
 
 const TAIL_LINES = 20;
 
@@ -70,7 +69,7 @@ export class SceneHost {
 
   /** Opens a snapshot, or an empty scene for `null`. */
   async open(file: string | null) {
-    await this.request({ op: "open", path: file }, OPEN_SECONDS);
+    await this.request({ op: "open", path: file }, SCENE_STEP_SECONDS);
   }
 
   /** Runs one scene recipe on the open scene; past `capSeconds` Blender is stopped and the job fails. */
@@ -180,7 +179,7 @@ export class SceneHost {
     });
 
     this.running = running;
-    const ready = await this.exchange(running, null, OPEN_SECONDS);
+    const ready = await this.exchange(running, null, SCENE_STEP_SECONDS);
 
     if (!ready.ok) {
       throw new Error(ready.error);

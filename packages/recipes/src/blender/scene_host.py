@@ -9,6 +9,7 @@ import traceback
 from scene import open_scene, run, save
 
 RECIPE_ERROR = "recipe error: "
+START_DIR = os.getcwd()
 
 
 def handle(request):
@@ -17,6 +18,7 @@ def handle(request):
         open_scene(request.get("path"))
         return None
     if op == "run":
+        os.chdir(START_DIR)
         return run(request["recipe"], request["params"], request["files"], request["out"])
     if op == "save":
         save(request["path"])
