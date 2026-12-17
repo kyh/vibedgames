@@ -7,7 +7,7 @@ description: "Deploy a static browser game (Vite, Phaser, Three.js, plain HTML) 
 
 For a connected `deploy` tool, build and preview the game first. When the user wants it live, call `deploy` with the chosen `slug` and `bundle: true`. PUT the bytes of `tar -czf game.tgz -C dist .` to `bundleUpload.url` with `bundleUpload.headers`. Call `deploy` again with the same `slug`, returned `deploymentId` and `publish: true`. Check `published` and verify the returned URL. For a small text-only game, pass `files` with each file's `path` and `content`, including `index.html`, in one publish call.
 
-Every publish commits the game's source to its private Git history. To commit the project rather than the built files, pass `sourceArchive` when staging and PUT a gzipped tar of the project to `sourceUpload.url` with `sourceUpload.headers`. Complete all requested uploads, including any individual files in `uploads`, before publishing. Pass `remixable: true` on the publish call only when the user wants anyone to read and fork the source (see the `fork` skill).
+Every publish commits the game's source to its Git history, which anyone can read and fork while the game is remixable (new games are). To commit the project rather than the built files, pass `sourceArchive` when staging and PUT a gzipped tar of the project to `sourceUpload.url` with `sourceUpload.headers`. Complete all requested uploads, including any individual files in `uploads`, before publishing. Pass `remixable: false` on the publish call when the user wants the source kept private (see the `fork` skill).
 
 The CLI below handles staging, upload and publication in one command.
 

@@ -161,7 +161,7 @@ export const docsDoc: Doc = {
         },
         {
           kind: "p",
-          text: "To publish, call `deploy` with a `slug` and `bundle: true`. PUT the gzipped tar to `bundleUpload.url` with `bundleUpload.headers`, then call `deploy` with the same `slug`, the returned `deploymentId` and `publish: true`. Every publish commits the game's source to its private Git history; add `remixable: true` to let anyone read and fork it. For small games, you can send text files and generated asset URLs directly in `files` with the slug and `publish: true`.",
+          text: "To publish, call `deploy` with a `slug` and `bundle: true`. PUT the gzipped tar to `bundleUpload.url` with `bundleUpload.headers`, then call `deploy` with the same `slug`, the returned `deploymentId` and `publish: true`. Every publish commits the game's source to its Git history, which anyone can read and fork unless the publish call passes `remixable: false`. For small games, you can send text files and generated asset URLs directly in `files` with the slug and `publish: true`.",
         },
       ],
     },

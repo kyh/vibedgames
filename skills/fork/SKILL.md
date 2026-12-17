@@ -6,9 +6,9 @@ description: "Remix a deployed Vibedgames game: read its source, fork it into yo
 # Remixing Vibedgames games
 
 Every deploy commits the game's **source** to its own Git history on
-Vibedgames. The source is private to its owner until the owner makes the game
-**remixable**. Then anyone can read the source and fork it into a game of
-their own: that is the remix loop.
+Vibedgames. New games are **remixable**: anyone can read the source and fork
+it into a game of their own. That is the remix loop. An owner can make a game
+private, which keeps its source to them.
 
 ## Fork a game
 
@@ -41,8 +41,8 @@ vg deploy ./dist     # ships to my-kapow.vibedgames.com
 ```
 
 `vg fork` requires login (`vg login`, or `VG_TOKEN` for headless use; see the
-`vg-setup` skill). The fork starts private and is not live until you deploy
-it. It records which game it came from, but copies only the files, never the
+`vg-setup` skill). The fork is remixable if the original was, and is not live
+until you deploy it. It records which game it came from, but copies only the files, never the
 original's older history.
 
 A game that is private, or not deployed yet, answers NOT_FOUND. That does not
@@ -59,19 +59,21 @@ The `games_source` tool returns the same list, each file with a download URL.
 It needs no login for a remixable game. Your own private games need your
 login.
 
-## Make your game remixable
+## Keep your game private, or share it again
 
-New games start private. Make one remixable only when the user asks:
+New games are remixable. Before a first deploy, tell the user their source
+will be public, and keep it private when they ask:
 
 ```sh
-vg deploy ./dist --remixable        # deploy and share in one step
-vg games update <slug> --remixable  # share the last deploy's source
-vg games update <slug> --no-remixable
+vg deploy ./dist --no-remixable        # deploy and keep the source to you
+vg games update <slug> --no-remixable  # make an existing game private
+vg games update <slug> --remixable     # share it again
 ```
 
-The `deploy` tool takes `remixable: true` on its `publish: true` call, and `games_update` changes it later.
-Once shared, anyone can fork the source as it was at the last deploy, and
-their copy stays theirs even if you turn remixing off.
+The `deploy` tool takes `remixable: false` on its `publish: true` call, and
+`games_update` changes it later. While a game is remixable, anyone can fork
+the source as it was at the last deploy, and their copy stays theirs after
+you make the game private.
 
 ### What goes into the source
 

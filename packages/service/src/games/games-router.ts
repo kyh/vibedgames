@@ -76,7 +76,7 @@ const claimGame = async (
   if (!row) {
     await db
       .insert(game)
-      .values({ id: crypto.randomUUID(), name: name ?? null, slug, userId })
+      .values({ id: crypto.randomUUID(), name: name ?? null, remixable: true, slug, userId })
       .onConflictDoNothing({ target: game.slug });
     row = await db.query.game.findFirst({ where: { slug } });
   }
@@ -517,7 +517,14 @@ const claimFork = async (
 ) => {
   await db
     .insert(game)
-    .values({ forkedFromId: origin.id, id: crypto.randomUUID(), name, slug: target, userId })
+    .values({
+      forkedFromId: origin.id,
+      id: crypto.randomUUID(),
+      name,
+      remixable: origin.remixable,
+      slug: target,
+      userId,
+    })
     .onConflictDoNothing({ target: game.slug });
   const row = await db.query.game.findFirst({ where: { slug: target } });
 
@@ -574,17 +581,15 @@ export const gamesRouter = {
   source: os.games.source.handler(async ({ context, input }) => {
     const readsOwn = context.oauthScopes?.includes("games:read") ?? true;
 
-    const row = await readableGame(
-      context.db,
-      input.slug,
-      readsOwn ? context.session?.user.id : undefined,
-    );
+    const userId = readsOwn ? context.session?.user.id : undefined;
+    const row = await readableGame(context.db, input.slug, userId);
 
     return await sourceListing({
       artifacts: requireArtifacts(context.artifacts),
       db: context.db,
       row,
       signing: requireSigning(context.signing),
+      userId,
     });
   }),
 
@@ -610,7 +615,7 @@ export const gamesRouter = {
     });
 
     if (row.sourceCommit !== null) {
-      return await sourceListing({ artifacts, db: context.db, row, signing });
+      return await sourceListing({ artifacts, db: context.db, row, signing, userId });
     }
 
     const target = repoName(row.id);
@@ -635,6 +640,7 @@ export const gamesRouter = {
       db: context.db,
       row: { ...row, sourceCommit: head },
       signing,
+      userId,
     });
   }),
 

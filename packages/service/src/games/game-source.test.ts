@@ -185,6 +185,7 @@ describe("games.source", () => {
     const listing = await source("pong", anonymous);
 
     assert.equal(listing.commit, SHARED);
+    assert.equal(listing.owned, false);
     assert.deepEqual(
       listing.files.map((file) => file.path),
       ["art/logo.png", "art/logo.svg", "index.html", "src/main.ts"],
@@ -209,6 +210,7 @@ describe("games.source", () => {
     const listing = await source("secret", owner);
     const scoped = await source("secret", contextAs("owner", { oauthScopes: ["games:read"] }));
 
+    assert.equal(listing.owned, true);
     assert.match(listing.files[0]?.url ?? "", /\?exp=\d+&sig=/u);
     assert.equal(scoped.files.length, 4);
   });
@@ -264,7 +266,7 @@ describe("source files", () => {
 });
 
 describe("games.fork", () => {
-  test("copies the shared commit, without history, into a new private game", async () => {
+  test("copies the shared commit, without history, into a new game as remixable as the original", async () => {
     const forked = await call(
       gamesRouter.fork,
       { slug: "pong", target: "pong-remix" },
@@ -279,7 +281,8 @@ describe("games.fork", () => {
 
     assert.equal(forked.commit, FORKED);
     assert.equal(forked.forkedFrom, "pong");
-    assert.equal(forked.remixable, false);
+    assert.equal(forked.owned, true);
+    assert.equal(forked.remixable, true);
     assert.deepEqual(JSON.parse(forkRequest?.body ?? "null"), {
       commit: SHARED,
       message: "Fork of pong",
@@ -289,6 +292,16 @@ describe("games.fork", () => {
     assert.equal(row?.forkedFromId, "game-pong");
     assert.equal(row?.sourceCommit, FORKED);
     assert.equal(row?.currentDeploymentId, null);
+  });
+
+  test("keeps a fork of a private game private", async () => {
+    const forked = await call(
+      gamesRouter.fork,
+      { slug: "secret", target: "secret-copy" },
+      { context: owner },
+    );
+
+    assert.equal(forked.remixable, false);
   });
 
   test("answers a retry of a finished fork without copying again", async () => {

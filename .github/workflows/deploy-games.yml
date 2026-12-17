@@ -120,7 +120,7 @@ jobs:
         run: |
           failed=""
           for d in $GAMES; do
-            node apps/cli/dist/index.js deploy "$d" --remixable || failed="$failed $d"
+            node apps/cli/dist/index.js deploy "$d" || failed="$failed $d"
           done
           if [ -n "$failed" ]; then
             echo "::error::deploy failed for:$failed"

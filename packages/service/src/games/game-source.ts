@@ -137,11 +137,13 @@ export const sourceListing = async ({
   db,
   row,
   signing,
+  userId,
 }: {
   artifacts: ArtifactsConfig;
   db: Db;
   row: GameRow;
   signing: UrlSigning;
+  userId: string | undefined;
 }) => {
   const commit = row.sourceCommit;
 
@@ -175,6 +177,7 @@ export const sourceListing = async ({
     files,
     forkedFrom: await forkedFromSlug(db, row),
     name: row.name,
+    owned: row.userId === userId,
     remixable: row.remixable,
     slug: row.slug,
     totalBytes: files.reduce((acc, file) => acc + file.size, 0),

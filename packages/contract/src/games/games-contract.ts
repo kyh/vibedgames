@@ -37,7 +37,7 @@ export const deployOutput = z.object({
 
 /** `deploy`'s description, shared by the API docs and the MCP tool. */
 export const DEPLOY_DESCRIPTION =
-  "Deploys a game. The usual way: pass `bundle: true`, PUT a gzipped tar of the built game (`tar -czf game.tgz -C dist .`, `index.html` at its root) to `bundleUpload.url` with `bundleUpload.headers`, then call again with the `deploymentId` and `publish: true`; publish unpacks it. Files can also be given one by one: `files` carries `utf-8` text, or with `encoding: url` the URL of an asset generate made, which the server fetches itself (up to 32 MB a call); `presign` takes a file's path, size and SHA-256 and returns a signed PUT URL for it in `uploads`. Upload URLs are on this server and last 15 minutes. A call without `deploymentId` stages a new deployment beside the live one; later calls pass it back to add or replace files. `publish: true` requires `index.html` and every presigned file at its declared size, makes the deployment live at `{slug}.vibedgames.com` and only then removes the previous one, so the game never goes dark mid-upload. Every publish also commits the game's source to its Git history: the deployed files, or, from a caller with the project's own source, the `sourceArchive` it PUTs to `sourceUpload.url` with `sourceUpload.headers` before publishing. Source stays private unless the publish call passes `remixable: true`, which lets anyone read it and fork the game. 403 when the slug belongs to someone else.";
+  "Deploys a game. The usual way: pass `bundle: true`, PUT a gzipped tar of the built game (`tar -czf game.tgz -C dist .`, `index.html` at its root) to `bundleUpload.url` with `bundleUpload.headers`, then call again with the `deploymentId` and `publish: true`; publish unpacks it. Files can also be given one by one: `files` carries `utf-8` text, or with `encoding: url` the URL of an asset generate made, which the server fetches itself (up to 32 MB a call); `presign` takes a file's path, size and SHA-256 and returns a signed PUT URL for it in `uploads`. Upload URLs are on this server and last 15 minutes. A call without `deploymentId` stages a new deployment beside the live one; later calls pass it back to add or replace files. `publish: true` requires `index.html` and every presigned file at its declared size, makes the deployment live at `{slug}.vibedgames.com` and only then removes the previous one, so the game never goes dark mid-upload. Every publish also commits the game's source to its Git history: the deployed files, or, from a caller with the project's own source, the `sourceArchive` it PUTs to `sourceUpload.url` with `sourceUpload.headers` before publishing. A new game is remixable, so anyone can read its source and fork it; the publish call's `remixable: false` keeps it to the owner. 403 when the slug belongs to someone else.";
 
 const deploymentSummary = z.object({
   createdAt: z.date(),
@@ -88,6 +88,7 @@ export const sourceOutput = z.object({
     .nullable()
     .describe("The slug of the game this one was forked from, if it still exists"),
   name: z.string().nullable(),
+  owned: z.boolean().describe("true when the game is the caller's own"),
   remixable: z.boolean(),
   slug: z.string(),
   totalBytes: z.number().int(),
@@ -146,7 +147,7 @@ export const gamesContract = {
     .meta(
       documented({
         description:
-          "Forks a game into a new game of yours: copies the source its owner last deployed (no older history) into `target`'s own Git history, records where it came from, and returns its files to download and build on. Works on your own games and on any game its owner made remixable. The new game is private and not live until you deploy it under `target`. Backs `vg fork`.",
+          "Forks a game into a new game of yours: copies the source its owner last deployed (no older history) into `target`'s own Git history, records where it came from, and returns its files to download and build on. Works on your own games and on any game its owner made remixable. The new game is remixable if the original was, and not live until you deploy it under `target`. Backs `vg fork`.",
         errors: [403, 404, 409],
         summary: "Fork a game",
       }),

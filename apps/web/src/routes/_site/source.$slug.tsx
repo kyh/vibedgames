@@ -8,6 +8,7 @@ import {
   ExternalLinkIcon,
   FileIcon,
   GitForkIcon,
+  GlobeIcon,
   LockIcon,
 } from "lucide-react";
 
@@ -115,14 +116,18 @@ const ForkBox = ({ slug }: { slug: string }) => {
   );
 };
 
-const MakeRemixable = ({ slug }: { slug: string }) => {
+const SharingToggle = ({ remixable, slug }: { remixable: boolean; slug: string }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
 
   const update = useMutation(
     orpc.games.update.mutationOptions({
-      onSuccess: async () => {
-        toast.success("Anyone can now read and remix this game");
+      onSuccess: async (_, input) => {
+        toast.success(
+          input.remixable === true
+            ? "Anyone can now read and remix this game"
+            : "Only you can see this source now",
+        );
         await qc.invalidateQueries({ queryKey: orpc.games.source.key({ input: { slug } }) });
       },
     }),
@@ -130,17 +135,19 @@ const MakeRemixable = ({ slug }: { slug: string }) => {
 
   return (
     <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-sm">
-      <LockIcon className="size-4" />
-      <span>Only you can see this source.</span>
+      {remixable ? <GlobeIcon className="size-4" /> : <LockIcon className="size-4" />}
+      <span>
+        {remixable ? "Anyone can read and remix this source." : "Only you can see this source."}
+      </span>
       <Button
         variant="secondary"
         size="sm"
         loading={update.isPending}
         onClick={() => {
-          update.mutate({ remixable: true, slug });
+          update.mutate({ remixable: !remixable, slug });
         }}
       >
-        Make remixable
+        {remixable ? "Make private" : "Make remixable"}
       </Button>
     </div>
   );
@@ -211,7 +218,8 @@ const SourcePage = () => {
             </span>
           )}
         </div>
-        {data && (data.remixable ? <ForkBox slug={slug} /> : <MakeRemixable slug={slug} />)}
+        {data?.remixable === true && <ForkBox slug={slug} />}
+        {data?.owned === true && <SharingToggle remixable={data.remixable} slug={slug} />}
         {data && (
           <p className="text-muted-foreground font-mono text-xs">
             {files.length} files · {formatSize(data.totalBytes)} · commit {data.commit.slice(0, 12)}

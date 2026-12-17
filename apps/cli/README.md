@@ -167,9 +167,9 @@ Use the Vibedgames plugin or MCP skills when connected. Otherwise, read `vg skil
 
 Each publish also commits the project (the directory holding `vibedgames.json`,
 minus ignored and secret files) to the game's own Git history on Vibedgames,
-which `vg games source` reads and `vg fork` copies. The source is private until
-`--remixable` (or `vg games update <slug> --remixable`) lets anyone read and
-fork it, so sharing it is a deliberate act.
+which `vg games source` reads and `vg fork` copies. A new game is remixable:
+anyone can read and fork its source. `--no-remixable` (or
+`vg games update <slug> --no-remixable`) keeps it to you.
 
 ## Auth
 

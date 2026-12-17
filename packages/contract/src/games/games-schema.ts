@@ -160,7 +160,7 @@ export const deployInput = z.object({
     .boolean()
     .optional()
     .describe(
-      "With `publish: true` only, and applied once the deploy is live: true lets anyone read this game's source and fork it, false keeps it to you. Omit to keep the game's setting (a new game starts private)",
+      "With `publish: true` only, and applied once the deploy is live: true lets anyone read this game's source and fork it, false keeps it to you. Omit to keep the game's setting (a new game starts remixable)",
     ),
   sourceArchive: z
     .object({

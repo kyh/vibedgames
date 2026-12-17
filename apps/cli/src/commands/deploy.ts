@@ -42,7 +42,7 @@ const deployArgs = {
   },
   remixable: {
     description:
-      "Let anyone read this game's source and fork it (--no-remixable makes it private again). Omit to keep the game's setting; a new game starts private.",
+      "Let anyone read this game's source and fork it; --no-remixable keeps it to you. Omit to keep the game's setting; a new game starts remixable.",
     type: "boolean",
   },
   ...outputArgs,
