@@ -57,7 +57,7 @@ const Inline = ({ nodes, tabIndex }: Focus & { nodes: InlineNode[] }) => (
   </>
 );
 
-const Text = ({ text, tabIndex }: Focus & { text: string }) => (
+export const Text = ({ text, tabIndex }: Focus & { text: string }) => (
   <Inline nodes={parseInline(text)} tabIndex={tabIndex} />
 );
 

@@ -10,6 +10,8 @@ import { createAuth } from "@repo/service/identity/auth";
 import { MAX_RPC_BODY_BYTES } from "@repo/service/generate/limits";
 import { z } from "zod";
 
+import { installMcp } from "#/content/install.ts";
+
 import { handleMcpRequest } from "./mcp.ts";
 import type { McpApps } from "./mcp-gallery.ts";
 import { GALLERY_URI } from "./mcp-gallery-schema.ts";
@@ -256,6 +258,13 @@ describe("mcp endpoint", () => {
         "generate_remove_background",
       ].toSorted(),
     );
+  });
+
+  test("/install/mcp names every tool, each once", async () => {
+    const tools = await listTools();
+    const live = tools.map((tool) => tool.name).toSorted();
+    const named = installMcp.features.cards.flatMap((card) => card.tools ?? []).toSorted();
+    assert.deepStrictEqual(named, live);
   });
 
   test("exposes no tool that picks an unlisted operation by name", async () => {
