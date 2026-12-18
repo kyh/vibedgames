@@ -7,7 +7,7 @@ import {
   fileFields,
   isRecipeName,
   MAX_RECIPE_OUTPUT_BYTES,
-  RECIPES,
+  newRecipeJobId,
 } from "@repo/contract/asset/recipe-schema";
 import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { runInOrder } from "@repo/contract/run-in-order";
@@ -28,7 +28,7 @@ import { readBytesBounded } from "../generate/provider-io.ts";
 type RecipeFields = Readonly<Record<string, JsonValue | undefined>>;
 
 const MAX_RUNNING = 2;
-const JOB_ID = /^rcp_(?:tools|blender|browser)_[\w-]{8,64}$/u;
+const JOB_ID = /^rcp_(?:tools|blender|browser|scene)_[\w-]{8,64}$/u;
 
 type JobState = RecipeJobState;
 
@@ -207,7 +207,10 @@ const keepOutputs = async (
   }
 
   const final = {
-    cost_usd: await settleRecipe(context.db, jobId, recipe, state.seconds ?? 0),
+    cost_usd: await settleRecipe(context.db, jobId, recipe, {
+      idleSeconds: state.idleSeconds ?? 0,
+      seconds: state.seconds ?? 0,
+    }),
     outputs,
   };
 
@@ -292,7 +295,7 @@ export const submitRecipe = async (
     });
   }
 
-  const jobId = `rcp_${RECIPES[name].image}_${crypto.randomUUID()}`;
+  const jobId = newRecipeJobId(name);
   await holdRecipe(context.db, { jobId, recipe: name, userId: user.id });
 
   try {

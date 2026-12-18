@@ -7,18 +7,26 @@ export { ContainerProxy } from "@cloudflare/containers";
 
 export { BlenderJob } from "./blender-job.ts";
 
+export { BlenderSession } from "./blender-session.ts";
+
+export { SceneJob } from "./scene-job.ts";
+
 export { BrowserJob } from "./browser-job.ts";
 
 export { RecipeJob } from "./job.ts";
 
-const JOB = /^\/jobs\/(?<id>rcp_(?<image>tools|blender|browser)_[\w-]{8,64})(?:\/|$)/u;
+const JOB = /^\/jobs\/(?<id>rcp_(?<kind>tools|blender|browser|scene)_[\w-]{8,64})(?:\/|$)/u;
 
-const namespaceOf = (env: Env, image: string | undefined) => {
-  if (image === "blender") {
+const namespaceOf = (env: Env, kind: string | undefined) => {
+  if (kind === "scene") {
+    return env.SCENE_JOBS;
+  }
+
+  if (kind === "blender") {
     return env.BLENDER;
   }
 
-  return image === "browser" ? env.BROWSER : env.TOOLS;
+  return kind === "browser" ? env.BROWSER : env.TOOLS;
 };
 
 /** Reached only over the web Worker's service binding: it has no route and no workers.dev URL. */
@@ -29,7 +37,13 @@ export default {
         .object({ userId: z.string().min(1), input: blenderSessionInput })
         .parse(await request.json());
 
-      return await env.SCENES.getByName(body.userId).manage(body.input);
+      const answer = await env.SCENES.getByName(body.userId).manage(body.input);
+
+      if (answer.ok && body.input.action === "delete" && body.input.session_id !== undefined) {
+        await env.BLENDER_SESSIONS.getByName(body.input.session_id).end();
+      }
+
+      return answer;
     }
 
     const match = JOB.exec(new URL(request.url).pathname)?.groups;
@@ -38,6 +52,6 @@ export default {
       return Response.json({ error: "not found" }, { status: 404 });
     }
 
-    return await namespaceOf(env, match.image).getByName(match.id).fetch(request);
+    return await namespaceOf(env, match.kind).getByName(match.id).fetch(request);
   },
 } satisfies ExportedHandler<Env>;

@@ -6,7 +6,15 @@ import os
 import bpy
 from mathutils import Vector
 
-from prelude import ARGS, IN, OUT, P, bounds, fail, import_model, reset, write_result
+from prelude import bounds, fail, import_model, reset
+
+# The job being run: its parameters, staged input paths and output folder. run() sets them.
+P = {}
+IN = {}
+OUT = ""
+
+# The recipes that change the scene and save a revision.
+EDITS = ("blender-execute-code", "blender-import-asset")
 
 
 def inspect_scene(scene):
@@ -196,13 +204,19 @@ def add_asset():
     return {"imported": [o.name for o in objects][:100]}
 
 
-def main():
-    if IN.get("scene"):
-        bpy.ops.wm.open_mainfile(filepath=IN["scene"], load_ui=False, use_scripts=False)
+def open_scene(path):
+    """Loads a snapshot into this Blender, or an empty scene when there is none."""
+    if path:
+        bpy.ops.wm.open_mainfile(filepath=path, load_ui=False, use_scripts=False)
     else:
         reset()
+
+
+def run(recipe, params, files, out):
+    """Runs one scene recipe on the scene already open, and returns its result."""
+    global P, IN, OUT
+    P, IN, OUT = params, files, out
     scene = bpy.context.scene
-    recipe = ARGS["recipe"]
     if recipe == "blender-get-scene-info":
         return inspect_scene(scene)
     if recipe == "blender-export":
@@ -212,19 +226,20 @@ def main():
         render(scene, recipe == "blender-look")
         return {}
     if recipe == "blender-import-asset":
-        result = add_asset()
-    else:
-        stdout = io.StringIO()
-        with contextlib.redirect_stdout(stdout):
-            exec(
-                compile(P["code"], "<blender_execute_code>", "exec"),
-                {"__name__": "__main__", "bpy": bpy, "inputs": IN.get("input_urls", [])},
-            )
-        result = {"stdout": stdout.getvalue()[-8192:]}
+        return add_asset()
+    if recipe != "blender-execute-code":
+        fail("Unknown scene recipe " + recipe)
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        exec(
+            compile(P["code"], "<blender_execute_code>", "exec"),
+            {"__name__": "__main__", "bpy": bpy, "inputs": IN.get("input_urls", [])},
+        )
+    return {"stdout": stdout.getvalue()[-8192:]}
+
+
+def save(path):
+    """Packs every external file into the scene and writes it as one private snapshot."""
     bpy.ops.file.pack_all()
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "session.blend"), compress=True)
-    return result
-
-
-write_result(main())
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True, copy=True)

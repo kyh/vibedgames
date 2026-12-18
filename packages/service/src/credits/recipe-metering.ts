@@ -1,10 +1,12 @@
 import type { Db } from "@repo/db/drizzle-client";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import {
+  isSceneRecipe,
   RECIPE_FLOOR_MICRO,
   RECIPE_IMAGES,
   RECIPES,
   recipeHoldMicro,
+  sceneCostMicro,
 } from "@repo/contract/asset/recipe-schema";
 import { generation } from "@repo/db/drizzle-schema";
 import { and, eq, gt, like, lt, sql } from "drizzle-orm";
@@ -32,10 +34,24 @@ export const holdRecipe = async (
   });
 };
 
-/** Settles a finished job to the seconds it ran, at least the $0.01 floor; returns the charge in USD. */
-export const settleRecipe = async (db: Db, jobId: string, recipe: RecipeName, seconds: number) => {
+/**
+ * Settles a finished job and returns the charge in USD. A recipe job pays the seconds it ran, at
+ * least the $0.01 floor. A Blender session call pays its seconds plus the warm-container seconds
+ * it added (`idleSeconds`, at the idle rate), with no floor: a cold call already pays a warm window.
+ * Units are recorded as seconds at the image's rate.
+ */
+export const settleRecipe = async (
+  db: Db,
+  jobId: string,
+  recipe: RecipeName,
+  usage: { seconds: number; idleSeconds: number },
+) => {
   const rate = rateOf(recipe);
-  const units = Math.max(seconds, RECIPE_FLOOR_MICRO / rate);
+
+  const units = isSceneRecipe(recipe)
+    ? sceneCostMicro(usage.seconds, usage.idleSeconds) / rate
+    : Math.max(usage.seconds, RECIPE_FLOOR_MICRO / rate);
+
   await settleGeneration(db, jobId, units);
 
   return Math.ceil(units * rate) / MICRO_PER_USD;
