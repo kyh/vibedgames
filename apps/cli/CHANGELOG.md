@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Breaking:** `vg fork <slug> [target]` makes a real fork: a new game of yours (remixable if the original was) holding the original's last deployed source (no older history), downloaded into `./<target>`. It works on your own games and any remixable one
+- **Breaking:** `vg deploy --source` is gone. Every deploy commits the project's source to the game's Git history. A new game is remixable (anyone can read and fork its source); `--no-remixable` keeps it to you, `--remixable` shares it again
+- `vg games source <slug> [--out dir]` lists or downloads a game's source; `vg games update <slug> [--name] [--remixable|--no-remixable]` renames a game or shares its source
+- `vg games list` shows which games are remixable and which are forks
 - `vg check net` simulates loss (`--loss`, default 2%: a message held 200 ms, in order) and traces what each page drew for the other player through `__GAME_DIAGNOSTICS__.net`: latency, distance off its path, uneven, frozen and missing frames (`--max-frozen`, `--max-uneven`, `--max-missing`). Jitter is now symmetric (80 ± 40 ms is 40–120 ms), and a body that never moved is not judged smooth
 
 ## 0.12.0 — 2026-12-16

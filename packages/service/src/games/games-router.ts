@@ -9,7 +9,6 @@ import {
   fileSchema,
   MAX_FILE_COUNT,
   MAX_FILE_SIZE,
-  MAX_SOURCE_SIZE,
   MAX_TOTAL_SIZE,
 } from "@repo/contract/games/games-schema";
 import { ORPCError } from "@orpc/server";
@@ -18,10 +17,18 @@ import { os, requireSession } from "../orpc.ts";
 import type { DecodedFile } from "./inline-files.ts";
 import { decodeInlineFiles, sha256Hex } from "./inline-files.ts";
 import type { R2Config, UrlSigning } from "../storage/signed-urls.ts";
-import { deletePrefix, signDownloadUrl, signUploadUrl } from "../storage/signed-urls.ts";
+import { deletePrefix, signUploadUrl } from "../storage/signed-urls.ts";
+import type { ArtifactsConfig } from "../source/artifacts.ts";
+import { deleteRepo, ensureRepo, repoName, shallowFork } from "../source/artifacts.ts";
 import { browseGames } from "./browse.ts";
 import { forEachBundleFile } from "./bundle-extract.ts";
-import { sourceArchive } from "./source-archive.ts";
+import {
+  canReadSource,
+  commitDeploymentSource,
+  requireArtifacts,
+  setSourceCommit,
+  sourceListing,
+} from "./game-source.ts";
 import { isSlugReserved } from "./reserved-slugs.ts";
 
 const sourceKeyFor = (gameId: string, deploymentId: string) =>
@@ -69,7 +76,7 @@ const claimGame = async (
   if (!row) {
     await db
       .insert(game)
-      .values({ id: crypto.randomUUID(), name: name ?? null, slug, userId })
+      .values({ id: crypto.randomUUID(), name: name ?? null, remixable: true, slug, userId })
       .onConflictDoNothing({ target: game.slug });
     row = await db.query.game.findFirst({ where: { slug } });
   }
@@ -235,10 +242,7 @@ const presignSourceArchive = async (
   { bytes, deploymentId, gameId }: { bytes: number; deploymentId: string; gameId: string },
 ) => {
   const sourceKey = sourceKeyFor(gameId, deploymentId);
-  await db
-    .update(deployment)
-    .set({ sourceBytes: bytes, sourceKey })
-    .where(eq(deployment.id, deploymentId));
+  await db.update(deployment).set({ sourceBytes: bytes }).where(eq(deployment.id, deploymentId));
 
   return {
     headers: { "content-type": "application/gzip" },
@@ -339,19 +343,19 @@ const extractBundle = async (
   await r2.bucket.delete(bundleKey);
 };
 
-const assertSourceStored = async (db: Db, r2: R2Config, deploymentId: string) => {
+const storedSourceArchive = async (
+  db: Db,
+  r2: R2Config,
+  { deploymentId, gameId }: { deploymentId: string; gameId: string },
+) => {
   const staged = await db.query.deployment.findFirst({ where: { id: deploymentId } });
 
-  if (
-    staged === undefined ||
-    staged.sourceKey === undefined ||
-    staged.sourceKey === null ||
-    staged.sourceKey === ""
-  ) {
-    return;
+  if (staged?.sourceBytes === undefined || staged.sourceBytes === null) {
+    return null;
   }
 
-  const object = await r2.bucket.head(staged.sourceKey);
+  const key = sourceKeyFor(gameId, deploymentId);
+  const object = await r2.bucket.head(key);
 
   if (object?.size !== staged.sourceBytes) {
     throw new ORPCError("BAD_REQUEST", {
@@ -359,60 +363,21 @@ const assertSourceStored = async (db: Db, r2: R2Config, deploymentId: string) =>
         "The source archive is not uploaded at its declared size. PUT it to `sourceUpload`; an expired URL is renewed by calling again with `sourceArchive`.",
     });
   }
-};
 
-const MAX_SOURCE_INPUT_BYTES = 64 * 1024 * 1024;
-
-const writeSourceArchive = async (
-  db: Db,
-  r2: R2Config,
-  { deploymentId, gameId }: { deploymentId: string; gameId: string },
-) => {
-  const rows = await db.query.deploymentFile.findMany({ where: { deploymentId } });
-  const total = rows.reduce((acc, row) => acc + row.size, 0);
-
-  if (total > MAX_SOURCE_INPUT_BYTES) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: `A deployment over ${MAX_SOURCE_INPUT_BYTES} bytes can't be kept as source; publish without \`source\`.`,
-    });
-  }
-
-  const entries = rows.map((row) => ({
-    path: row.path,
-    read: async () => {
-      const object = await r2.bucket.get(row.r2Key);
-
-      if (!object) {
-        throw new ORPCError("INTERNAL_SERVER_ERROR", {
-          message: `"${row.path}" is missing from storage.`,
-        });
-      }
-
-      return new Uint8Array(await object.arrayBuffer());
-    },
-  }));
-
-  const archive = await sourceArchive(entries);
-
-  if (archive.byteLength > MAX_SOURCE_SIZE) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: `The source archive would exceed ${MAX_SOURCE_SIZE} bytes; publish without \`source\`.`,
-    });
-  }
-
-  const sourceKey = sourceKeyFor(gameId, deploymentId);
-  await r2.bucket.put(sourceKey, archive, { httpMetadata: { contentType: "application/gzip" } });
-  await db
-    .update(deployment)
-    .set({ sourceBytes: archive.byteLength, sourceKey })
-    .where(eq(deployment.id, deploymentId));
+  return key;
 };
 
 const publishDeployment = async (
-  db: Db,
-  r2: R2Config,
-  { deploymentId, gameId, source }: { deploymentId: string; gameId: string; source: boolean },
+  context: { artifacts?: ArtifactsConfig; db: Db; r2: R2Config },
+  {
+    deploymentId,
+    gameId,
+    remixable,
+    slug,
+  }: { deploymentId: string; gameId: string; remixable: boolean | undefined; slug: string },
 ) => {
+  const { artifacts, db, r2 } = context;
+
   const index = await db.query.deploymentFile.findFirst({
     where: { deploymentId, path: "index.html" },
   });
@@ -425,11 +390,39 @@ const publishDeployment = async (
   }
 
   await assertFilesStored(db, r2, { deploymentId, gameId });
-  await (source
-    ? writeSourceArchive(db, r2, { deploymentId, gameId })
-    : assertSourceStored(db, r2, deploymentId));
+  const archiveKey = await storedSourceArchive(db, r2, { deploymentId, gameId });
+
+  const sourceCommit = artifacts
+    ? await commitDeploymentSource({
+        archiveKey,
+        artifacts,
+        deployedFiles: await db.query.deploymentFile.findMany({ where: { deploymentId } }),
+        gameId,
+        r2,
+        slug,
+      })
+    : null;
+
+  const current = await db.query.game.findFirst({ where: { id: gameId } });
+
+  const live: Partial<Pick<GameRow, "currentDeploymentId" | "remixable" | "sourceCommit">> = {
+    currentDeploymentId: deploymentId,
+  };
+
+  if (sourceCommit !== null) {
+    live.sourceCommit = sourceCommit;
+  }
+
+  if (remixable !== undefined) {
+    live.remixable = remixable;
+  }
+
   await db.update(deployment).set({ status: "ready" }).where(eq(deployment.id, deploymentId));
-  await db.update(game).set({ currentDeploymentId: deploymentId }).where(eq(game.id, gameId));
+  await db.update(game).set(live).where(eq(game.id, gameId));
+
+  if (archiveKey !== null) {
+    await r2.bucket.delete(archiveKey);
+  }
 
   const stale = await db
     .delete(deployment)
@@ -446,6 +439,106 @@ const publishDeployment = async (
     await deletePrefix({ prefix: `sources/${gameId}/${id}/`, r2 });
     await r2.bucket.delete(bundleKeyFor(gameId, id));
   });
+
+  return { remixable: live.remixable ?? current?.remixable ?? false, sourceCommit };
+};
+
+const forkedFromSlugs = async (db: Db, ids: readonly string[]) => {
+  const origins =
+    ids.length > 0
+      ? await db
+          .select({ id: game.id, slug: game.slug })
+          .from(game)
+          .where(inArray(game.id, [...ids]))
+      : [];
+
+  return new Map(origins.map((origin) => [origin.id, origin.slug]));
+};
+
+type GameRow = typeof game.$inferSelect;
+
+const summarize = async (db: Db, games: GameRow[]) => {
+  const currentIds = games.flatMap((g) =>
+    g.currentDeploymentId === null ? [] : [g.currentDeploymentId],
+  );
+
+  const deployments =
+    currentIds.length > 0
+      ? await db
+          .select({
+            createdAt: deployment.createdAt,
+            fileCount: deployment.fileCount,
+            id: deployment.id,
+            status: deployment.status,
+            totalBytes: deployment.totalBytes,
+          })
+          .from(deployment)
+          .where(inArray(deployment.id, currentIds))
+      : [];
+
+  const byId = new Map(deployments.map((d) => [d.id, d]));
+
+  const origins = await forkedFromSlugs(
+    db,
+    games.flatMap((g) => (g.forkedFromId === null ? [] : [g.forkedFromId])),
+  );
+
+  return games.map((g) => ({
+    createdAt: g.createdAt,
+    currentDeploymentId: g.currentDeploymentId,
+    deployment: g.currentDeploymentId === null ? null : (byId.get(g.currentDeploymentId) ?? null),
+    forkedFrom: g.forkedFromId === null ? null : (origins.get(g.forkedFromId) ?? null),
+    id: g.id,
+    name: g.name,
+    remixable: g.remixable,
+    slug: g.slug,
+    sourceCommit: g.sourceCommit,
+    updatedAt: g.updatedAt,
+    userId: g.userId,
+  }));
+};
+
+const readableGame = async (db: Db, slug: string, userId: string | undefined) => {
+  const row = await db.query.game.findFirst({ where: { slug } });
+
+  if (!row || !canReadSource(row, userId)) {
+    throw new ORPCError("NOT_FOUND", {
+      message: `No source to read for "${slug}": it isn't yours and its owner hasn't made it remixable.`,
+    });
+  }
+
+  return row;
+};
+
+const claimFork = async (
+  db: Db,
+  userId: string,
+  { name, origin, target }: { name: string | null; origin: GameRow; target: string },
+) => {
+  await db
+    .insert(game)
+    .values({
+      forkedFromId: origin.id,
+      id: crypto.randomUUID(),
+      name,
+      remixable: origin.remixable,
+      slug: target,
+      userId,
+    })
+    .onConflictDoNothing({ target: game.slug });
+  const row = await db.query.game.findFirst({ where: { slug: target } });
+
+  if (
+    row?.userId !== userId ||
+    row.forkedFromId !== origin.id ||
+    row.currentDeploymentId !== null
+  ) {
+    throw new ORPCError("CONFLICT", {
+      message: `Slug "${target}" is already taken; pick another.`,
+    });
+  }
+
+  return row;
 };
 
 const authed = os.games.use(requireSession);
@@ -470,59 +563,118 @@ export const gamesRouter = {
       throw new ORPCError("NOT_FOUND", { message: `You have no game "${input.slug}".` });
     }
 
+    if (context.artifacts) {
+      await deleteRepo(context.artifacts, repoName(g.id));
+    }
+
     await deletePrefix({ prefix: `games/${g.id}/`, r2 });
     await deletePrefix({ prefix: `sources/${g.id}/`, r2 });
     await deletePrefix({ prefix: `bundles/${g.id}/`, r2 });
+
+    await context.db.update(game).set({ forkedFromId: null }).where(eq(game.forkedFromId, g.id));
     await context.db.delete(game).where(eq(game.id, g.id));
 
     return { success: true as const };
   }),
 
-  /**
-   * Resolve a slug's current source archive to a short-lived download URL.
-   * Source is forkable by default: any authenticated user may fork any
-   * project that shipped source (login required, not ownership). Throws
-   * NOT_FOUND if the slug has no deployment or that deployment shipped none.
-   */
-  source: authed.source.handler(async ({ context, input }) => {
+  /** A game's files at its source commit: its owner's always, anyone's once remixable. */
+  source: os.games.source.handler(async ({ context, input }) => {
+    const readsOwn = context.oauthScopes?.includes("games:read") ?? true;
+
+    const userId = readsOwn ? context.session?.user.id : undefined;
+    const row = await readableGame(context.db, input.slug, userId);
+
+    return await sourceListing({
+      artifacts: requireArtifacts(context.artifacts),
+      db: context.db,
+      row,
+      signing: requireSigning(context.signing),
+      userId,
+    });
+  }),
+
+  /** Copies a readable game's shared source into a new game of the caller's. */
+  fork: authed.fork.handler(async ({ context, input }) => {
+    const artifacts = requireArtifacts(context.artifacts);
     const signing = requireSigning(context.signing);
+    const userId = context.session.user.id;
+    const origin = await readableGame(context.db, input.slug, userId);
 
-    const g = await context.db.query.game.findFirst({
-      where: { slug: input.slug },
-    });
-
-    if (
-      g === undefined ||
-      g.currentDeploymentId === undefined ||
-      g.currentDeploymentId === null ||
-      g.currentDeploymentId === ""
-    ) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `No live deployment for "${input.slug}".`,
-      });
+    if (origin.sourceCommit === null) {
+      throw new ORPCError("NOT_FOUND", { message: `"${input.slug}" has no source yet.` });
     }
 
-    const dep = await context.db.query.deployment.findFirst({
-      where: { id: g.currentDeploymentId },
-    });
-
-    if (
-      dep === undefined ||
-      dep.sourceKey === undefined ||
-      dep.sourceKey === null ||
-      dep.sourceKey === ""
-    ) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `"${input.slug}" was deployed without source, so it can't be forked.`,
-      });
+    if (isSlugReserved(input.target)) {
+      throw new ORPCError("BAD_REQUEST", { message: `Slug "${input.target}" is reserved.` });
     }
 
-    return {
-      bytes: dep.sourceBytes ?? null,
-      name: g.name,
-      slug: g.slug,
-      url: await signDownloadUrl({ key: dep.sourceKey, signing }),
-    };
+    const row = await claimFork(context.db, userId, {
+      name: input.name ?? origin.name,
+      origin,
+      target: input.target,
+    });
+
+    if (row.sourceCommit !== null) {
+      return await sourceListing({ artifacts, db: context.db, row, signing, userId });
+    }
+
+    const target = repoName(row.id);
+
+    await ensureRepo(
+      artifacts,
+      target,
+      `Source of ${input.target}.vibedgames.com, forked from ${origin.slug}`,
+    );
+
+    const head = await shallowFork(artifacts, {
+      commit: origin.sourceCommit,
+      message: `Fork of ${origin.slug}`,
+      source: repoName(origin.id),
+      target,
+    });
+
+    await setSourceCommit(context.db, row.id, head);
+
+    return await sourceListing({
+      artifacts,
+      db: context.db,
+      row: { ...row, sourceCommit: head },
+      signing,
+      userId,
+    });
+  }),
+
+  /** Renames one of the caller's games or changes who may read its source. */
+  update: authed.update.handler(async ({ context, input }) => {
+    const row = await context.db.query.game.findFirst({
+      where: { slug: input.slug, userId: context.session.user.id },
+    });
+
+    if (!row) {
+      throw new ORPCError("NOT_FOUND", { message: `You have no game "${input.slug}".` });
+    }
+
+    const changes: Partial<Pick<GameRow, "name" | "remixable">> = {};
+
+    if (input.name !== undefined) {
+      changes.name = input.name;
+    }
+
+    if (input.remixable !== undefined) {
+      changes.remixable = input.remixable;
+    }
+
+    if (Object.keys(changes).length > 0) {
+      await context.db.update(game).set(changes).where(eq(game.id, row.id));
+    }
+
+    const [summary] = await summarize(context.db, [{ ...row, ...changes }]);
+
+    if (!summary) {
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "The game vanished." });
+    }
+
+    return summary;
   }),
 
   /**
@@ -534,34 +686,7 @@ export const gamesRouter = {
       where: { userId: context.session.user.id },
     });
 
-    const currentIds = games
-      .map((g) => g.currentDeploymentId)
-      .filter((id): id is string => id !== null);
-
-    const deployments =
-      currentIds.length > 0
-        ? await context.db
-            .select({
-              createdAt: deployment.createdAt,
-              fileCount: deployment.fileCount,
-              id: deployment.id,
-              status: deployment.status,
-              totalBytes: deployment.totalBytes,
-            })
-            .from(deployment)
-            .where(inArray(deployment.id, currentIds))
-        : [];
-
-    const byId = new Map(deployments.map((d) => [d.id, d]));
-
-    return {
-      games: games.map((g) =>
-        Object.assign(g, {
-          deployment:
-            g.currentDeploymentId === null ? null : (byId.get(g.currentDeploymentId) ?? null),
-        }),
-      ),
-    };
+    return { games: await summarize(context.db, games) };
   }),
 
   /**
@@ -577,22 +702,24 @@ export const gamesRouter = {
       throw new ORPCError("BAD_REQUEST", { message: `Slug "${input.slug}" is reserved.` });
     }
 
-    if (input.source && input.sourceArchive) {
+    if (input.remixable !== undefined && !input.publish) {
       throw new ORPCError("BAD_REQUEST", {
-        message: "Give `source: true` or a `sourceArchive`, not both.",
+        message:
+          "Pass `remixable` on the call with `publish: true`: it changes who may read the source once the deploy is live.",
       });
     }
 
     const files = await decodeInlineFiles(input.files);
     assertDistinctPaths(files, input.presign);
 
-    const { id: gameId } = await claimGame(context.db, context.session.user.id, {
+    const { id: gameId, remixable } = await claimGame(context.db, context.session.user.id, {
       create: input.deploymentId === undefined,
       name: input.name,
       slug: input.slug,
     });
 
     const deploymentId = await stageDeployment(context.db, gameId, input.deploymentId);
+
     assertUploadBudget(await deploymentTotals(context.db, deploymentId), files, input.presign);
     await writeUploadedFiles(context.db, r2, { deploymentId, files, gameId });
 
@@ -636,17 +763,27 @@ export const gamesRouter = {
       deploymentId,
       fileCount: totals.files,
       gameId,
+      remixable: input.remixable ?? remixable,
       sourceUpload,
       totalBytes: totals.bytes,
       uploads,
     };
 
     if (!input.publish) {
-      return { ...summary, published: false, url: null };
+      return { ...summary, published: false, sourceCommit: null, url: null };
     }
 
-    await publishDeployment(context.db, r2, { deploymentId, gameId, source: input.source });
+    const published = await publishDeployment(
+      { artifacts: context.artifacts, db: context.db, r2 },
+      { deploymentId, gameId, remixable: input.remixable, slug: input.slug },
+    );
 
-    return { ...summary, published: true, url: publicGameUrl(context.productionURL, input.slug) };
+    return {
+      ...summary,
+      published: true,
+      remixable: published.remixable,
+      sourceCommit: published.sourceCommit,
+      url: publicGameUrl(context.productionURL, input.slug),
+    };
   }),
 };

@@ -5,7 +5,10 @@ import { GAME_CATEGORIES, GAME_TAGS } from "./featured-games.ts";
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;
 export const MAX_TOTAL_SIZE = 200 * 1024 * 1024;
 export const MAX_FILE_COUNT = 500;
-export const MAX_SOURCE_SIZE = 100 * 1024 * 1024;
+export const MAX_SOURCE_SIZE = 60 * 1024 * 1024;
+
+/** The largest one file of a game's source may be; Artifacts refuses a file over 32 MiB. */
+export const MAX_SOURCE_FILE_SIZE = 30 * 1024 * 1024;
 export const MAX_UPLOAD_BODY = 100 * 1024 * 1024;
 
 /** The largest file `/api/upload` forwards on to generate storage, in bytes. */
@@ -52,8 +55,31 @@ export const deleteInput = z.object({
 
 export const sourceInput = z.object({
   slug: slugSchema.describe(
-    "The slug of the game to fork, as in its address `{slug}.vibedgames.com`, e.g. `space-pong`; any game deployed with source can be forked",
+    "The slug of the game, as in its address `{slug}.vibedgames.com`, e.g. `space-pong`: one of yours, or any game its owner made remixable",
   ),
+});
+
+export const forkInput = z.object({
+  name: z
+    .string()
+    .max(120)
+    .optional()
+    .describe("The remix's display name, up to 120 characters; omit to use the original's"),
+  slug: sourceInput.shape.slug,
+  target: slugSchema.describe(
+    "The new game's slug, which becomes yours and its address `{target}.vibedgames.com` once deployed: a free slug, e.g. `space-pong-remix`",
+  ),
+});
+
+export const updateInput = z.object({
+  name: z.string().max(120).optional().describe("The game's new display name; omit to keep it"),
+  remixable: z
+    .boolean()
+    .optional()
+    .describe(
+      "true lets anyone read the game's source as last deployed and fork it into a game of their own; false keeps it to you. Omit to keep it",
+    ),
+  slug: deleteInput.shape.slug,
 });
 
 const inlineFileSchema = z.object({
@@ -130,11 +156,11 @@ export const deployInput = z.object({
   slug: slugSchema.describe(
     "The game's slug, which makes its address `{slug}.vibedgames.com`: 3 to 40 lowercase letters, digits and hyphens, no hyphen at either end, e.g. `space-pong`. A new slug becomes your game, one another account owns is refused; pass the same one on every call of a deployment",
   ),
-  source: z
+  remixable: z
     .boolean()
-    .default(false)
+    .optional()
     .describe(
-      "With `publish: true`, also keep the deployment's files (up to 64 MB) as the game's forkable source, which fork downloads. Default false; not with `sourceArchive`",
+      "With `publish: true` only, and applied once the deploy is live: true lets anyone read this game's source and fork it, false keeps it to you. Omit to keep the game's setting (a new game starts remixable)",
     ),
   sourceArchive: z
     .object({
@@ -144,7 +170,7 @@ export const deployInput = z.object({
         .positive()
         .max(MAX_SOURCE_SIZE)
         .describe(
-          `The archive's exact size in bytes, at most ${MAX_SOURCE_SIZE} (100 MB); publish checks the upload has this size`,
+          `The archive's exact size in bytes, at most ${MAX_SOURCE_SIZE} (60 MB); publish checks the upload has this size`,
         ),
       sha256: z
         .string()
@@ -153,7 +179,7 @@ export const deployInput = z.object({
     })
     .optional()
     .describe(
-      "Your own forkable source archive (a .tar.gz of the project, what `vg deploy --source` packs), which you PUT to `sourceUpload.url` with `sourceUpload.headers` before publishing; omit for none. Not with `source: true`",
+      "The project's source as a .tar.gz (what `vg deploy` packs), which you PUT to `sourceUpload.url` with `sourceUpload.headers` before publishing. Publish commits it to the game's Git history; omit it and the deployed files are committed instead",
     ),
 });
 

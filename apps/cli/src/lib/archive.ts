@@ -307,9 +307,20 @@ export const packSource = async (root: string, tmpDir: string) => {
 
   const buf = readFileSync(tarball);
 
+  let largest = { bytes: 0, path: "" };
+
+  for (const [rel, from] of plan.diskPathByArchivePath) {
+    const { size } = statSync(from);
+
+    if (size > largest.bytes) {
+      largest = { bytes: size, path: rel };
+    }
+  }
+
   return {
     bytes: statSync(tarball).size,
     files,
+    largest,
     path: tarball,
     sha256: createHash("sha256").update(buf).digest("hex"),
   };

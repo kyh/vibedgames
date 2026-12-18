@@ -45,6 +45,7 @@ import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './rou
 import { Route as SiteInstallIndexRouteImport } from './routes/_site/install.index'
 import { Route as SiteInstallCliRouteImport } from './routes/_site/install.cli'
 import { Route as SiteInstallMcpRouteImport } from './routes/_site/install.mcp'
+import { Route as SiteSourceSlugRouteImport } from './routes/_site/source.$slug'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as ApiOrpcSplatRouteImport } from './routes/api/orpc.$'
 import { Route as ApiPlaytestDecideRouteImport } from './routes/api/playtest/decide'
@@ -53,6 +54,7 @@ import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as DotwellKnownAgentSkillsSlugSKILLDotmdRouteImport } from './routes/[.]well-known.agent-skills.$slug.SKILL[.]md'
 import { Route as DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport } from './routes/[.]well-known.agent-skills.$slug.skill[.]tar[.]gz'
+import { Route as ApiGamesSlugSourceCommitSplatRouteImport } from './routes/api/games.$slug.source.$commit.$'
 
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
@@ -237,6 +239,11 @@ const SiteInstallMcpRoute = SiteInstallMcpRouteImport.update({
   path: '/install/mcp',
   getParentRoute: () => SiteRoute,
 } as any)
+const SiteSourceSlugRoute = SiteSourceSlugRouteImport.update({
+  id: '/source/$slug',
+  path: '/source/$slug',
+  getParentRoute: () => SiteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -279,6 +286,12 @@ const DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute =
     path: '/.well-known/agent-skills/$slug/skill.tar.gz',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGamesSlugSourceCommitSplatRoute =
+  ApiGamesSlugSourceCommitSplatRouteImport.update({
+    id: '/api/games/$slug/source/$commit/$',
+    path: '/api/games/$slug/source/$commit/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -314,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
+  '/source/$slug': typeof SiteSourceSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
@@ -323,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/install/': typeof SiteInstallIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
+  '/api/games/$slug/source/$commit/$': typeof ApiGamesSlugSourceCommitSplatRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -358,6 +373,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
+  '/source/$slug': typeof SiteSourceSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
@@ -367,6 +383,7 @@ export interface FileRoutesByTo {
   '/install': typeof SiteInstallIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
+  '/api/games/$slug/source/$commit/$': typeof ApiGamesSlugSourceCommitSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -405,6 +422,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/_site/install/cli': typeof SiteInstallCliRoute
   '/_site/install/mcp': typeof SiteInstallMcpRoute
+  '/_site/source/$slug': typeof SiteSourceSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
@@ -414,6 +432,7 @@ export interface FileRoutesById {
   '/_site/install/': typeof SiteInstallIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
+  '/api/games/$slug/source/$commit/$': typeof ApiGamesSlugSourceCommitSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -451,6 +470,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/mcp'
     | '/install/cli'
     | '/install/mcp'
+    | '/source/$slug'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
@@ -460,6 +480,7 @@ export interface FileRouteTypes {
     | '/install/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
+    | '/api/games/$slug/source/$commit/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -495,6 +516,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/mcp'
     | '/install/cli'
     | '/install/mcp'
+    | '/source/$slug'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
@@ -504,6 +526,7 @@ export interface FileRouteTypes {
     | '/install'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
+    | '/api/games/$slug/source/$commit/$'
   id:
     | '__root__'
     | '/auth'
@@ -541,6 +564,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/mcp'
     | '/_site/install/cli'
     | '/_site/install/mcp'
+    | '/_site/source/$slug'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
@@ -550,6 +574,7 @@ export interface FileRouteTypes {
     | '/_site/install/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
+    | '/api/games/$slug/source/$commit/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -580,6 +605,7 @@ export interface RootRouteChildren {
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   DotwellKnownAgentSkillsSlugSKILLDotmdRoute: typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute: typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
+  ApiGamesSlugSourceCommitSplatRoute: typeof ApiGamesSlugSourceCommitSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -836,6 +862,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteInstallMcpRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/source/$slug': {
+      id: '/_site/source/$slug'
+      path: '/source/$slug'
+      fullPath: '/source/$slug'
+      preLoaderRoute: typeof SiteSourceSlugRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -892,6 +925,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/games/$slug/source/$commit/$': {
+      id: '/api/games/$slug/source/$commit/$'
+      path: '/api/games/$slug/source/$commit/$'
+      fullPath: '/api/games/$slug/source/$commit/$'
+      preLoaderRoute: typeof ApiGamesSlugSourceCommitSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -935,6 +975,7 @@ interface SiteRouteChildren {
   SiteIndexRoute: typeof SiteIndexRoute
   SiteInstallCliRoute: typeof SiteInstallCliRoute
   SiteInstallMcpRoute: typeof SiteInstallMcpRoute
+  SiteSourceSlugRoute: typeof SiteSourceSlugRoute
   SiteInstallIndexRoute: typeof SiteInstallIndexRoute
 }
 
@@ -949,6 +990,7 @@ const SiteRouteChildren: SiteRouteChildren = {
   SiteIndexRoute: SiteIndexRoute,
   SiteInstallCliRoute: SiteInstallCliRoute,
   SiteInstallMcpRoute: SiteInstallMcpRoute,
+  SiteSourceSlugRoute: SiteSourceSlugRoute,
   SiteInstallIndexRoute: SiteInstallIndexRoute,
 }
 
@@ -1002,6 +1044,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownAgentSkillsSlugSKILLDotmdRoute,
   DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute:
     DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute,
+  ApiGamesSlugSourceCommitSplatRoute: ApiGamesSlugSourceCommitSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

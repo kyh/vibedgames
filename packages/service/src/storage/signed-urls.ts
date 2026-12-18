@@ -201,6 +201,38 @@ export const verifyDownloadUrl: (
   return error === null ? { key } : { error };
 };
 
+const sourceMessage = (gameId: string, commit: string, exp: number) =>
+  `SOURCE\n${gameId}\n${commit}\n${exp}`;
+
+/** The `exp` and `sig` query that lets a private game's source files at `commit` be read for a while. */
+export const signSourceQuery = async ({
+  commit,
+  expiresInSeconds = 3600,
+  gameId,
+  signing,
+}: {
+  commit: string;
+  expiresInSeconds?: number;
+  gameId: string;
+  signing: UrlSigning;
+}) => {
+  const exp = expiry(expiresInSeconds);
+  const sig = await hmacSha256Hex(signing.secret, sourceMessage(gameId, commit, exp));
+
+  return new URLSearchParams({ exp: String(exp), sig });
+};
+
+/** Whether `params` carry a live signature for the game's source at `commit`. */
+export const verifySourceQuery = async (
+  params: URLSearchParams,
+  { commit, gameId, secret }: { commit: string; gameId: string; secret: string },
+) => {
+  const exp = Number(params.get("exp"));
+  const sig = params.get("sig") ?? "";
+
+  return (await verify(secret, sourceMessage(gameId, commit, exp), exp, sig)) === null;
+};
+
 /**
  * Delete every object under a given R2 prefix. Used to clear the previous
  * deployment when single-deploy mode overwrites an old release.

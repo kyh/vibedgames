@@ -422,10 +422,20 @@ export const tools = {
     name: "games_delete",
     title: "Delete a game",
   }),
-  fork: asTool(appRouter.games.source, {
+  games_update: asTool(appRouter.games.update, {
+    annotations: { ...mutates, idempotentHint: true, openWorldHint: false },
+    name: "games_update",
+    title: "Update a game",
+  }),
+  games_source: asTool(appRouter.games.source, {
     annotations: readOnly,
+    name: "games_source",
+    title: "Read a game's source",
+  }).meta(requiresScope("games:read")),
+  fork: asTool(appRouter.games.fork, {
+    annotations: { ...mutates, openWorldHint: false },
     name: "fork",
-    title: "Fork a game's source",
+    title: "Fork a game",
   }),
   asset_inspect: asTool(appRouter.asset.inspect, {
     annotations: { ...readOnly, openWorldHint: true },
