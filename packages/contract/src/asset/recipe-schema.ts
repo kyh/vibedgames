@@ -29,7 +29,7 @@ export type RecipeTool =
 export const RECIPE_FLOOR_MICRO = 10_000;
 
 /** How long a Blender session's container stays warm after its last call, in seconds. */
-export const SCENE_IDLE_SECONDS = 600;
+export const SCENE_IDLE_SECONDS = 180;
 
 /**
  * The longest a warm Blender may take to start, reopen the scene, or save a snapshot, in seconds.

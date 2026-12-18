@@ -256,7 +256,7 @@ describe("hosted recipe jobs", () => {
 
   test("bills a Blender session call its seconds plus the warm time it added, with no floor", async () => {
     assert.equal(await sceneCall(2, 30), (2 * 122 + 30 * 43) / MICRO_PER_USD);
-    assert.equal(await sceneCall(8, 600), (8 * 122 + 600 * 43) / MICRO_PER_USD);
+    assert.equal(await sceneCall(8, 180), (8 * 122 + 180 * 43) / MICRO_PER_USD);
   });
 
   test("on failure, releases the hold and reports why", async () => {

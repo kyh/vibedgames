@@ -69,7 +69,7 @@ each. Every call is a `SceneJob` (job ids `rcp_scene_…`, followed like any job
 that hands the work to the scene's `BlenderSession`, one Durable Object and one
 `blender-session` container per scene id. The container keeps one Blender open
 (`packages/recipes/src/blender/warm-scene.ts`, `scene_host.py`) and sleeps
-`SCENE_IDLE_SECONDS` (10 min) after the last call. Calls on one scene run one at
+`SCENE_IDLE_SECONDS` (3 min) after the last call. Calls on one scene run one at
 a time, in order. A call:
 
 1. checks the expected revision against the store, starts the container if it
