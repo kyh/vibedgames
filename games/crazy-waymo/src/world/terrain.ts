@@ -88,7 +88,6 @@ export class Terrain {
     readonly cull2: number;
   }[];
 
-  private readonly hills: readonly Hill[];
   private readonly land: LandFactor;
   private readonly heightPatch?: (x: number, z: number, height: number) => number;
 
@@ -97,7 +96,6 @@ export class Terrain {
     land: LandFactor,
     heightPatch?: (x: number, z: number, height: number) => number,
   ) {
-    this.hills = hills;
     this.land = land;
     this.heightPatch = heightPatch;
     this.minX = -WORLD_HALF_X - MARGIN;

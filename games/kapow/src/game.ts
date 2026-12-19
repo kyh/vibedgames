@@ -386,7 +386,6 @@ export class Game {
   private readonly bodyRate = new FixedRate(BODY_SEND_HZ);
   private announcedAt = 0;
   private readonly botRate = new FixedRate(BOT_SEND_HZ);
-  private readonly dirty = new Set<string>();
   private lastFrame = 0;
   private readonly camPos = new THREE.Vector3(GRID / 2, 30, GRID / 2 + 18);
   private readonly camLook = new THREE.Vector3(GRID / 2, 0, GRID / 2);

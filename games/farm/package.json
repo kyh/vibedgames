@@ -17,13 +17,13 @@
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",
     "@vibedgames/playtest": "workspace:^",
-    "phaser": "^4.2.1"
+    "phaser": "^4.3.0"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
-    "playwright-core": "^1.65.2",
+    "playwright-core": "^1.66.1",
     "typescript": "catalog:",
     "vite": "catalog:"
   }
