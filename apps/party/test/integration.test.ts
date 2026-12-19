@@ -6,7 +6,7 @@ import { setImmediate as nextTask, setTimeout as delay } from "node:timers/promi
 import { isDeepStrictEqual } from "node:util";
 
 import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
-import { Miniflare } from "miniflare";
+import { Miniflare, MiniflareWorkerConfigBaseSchema } from "miniflare";
 import { z } from "zod";
 
 import type { MultiplayerClientOptions } from "@vibedgames/multiplayer";
@@ -25,27 +25,43 @@ const OUTPUT = path.join(
   "..",
   ".cloudflare",
   "output",
-  "v0",
+  "v1",
   "workers",
   "default",
 );
 
-const BuiltWorkerSchema = z.object({
-  compatibilityDate: z.string(),
-  compatibilityFlags: z.array(z.string()),
-  manifest: z.object({ mainModule: z.string() }),
+const BuiltWorkerSchema = z.looseObject({
+  manifest: z.object({
+    mainModule: z.string(),
+    modules: z.record(z.string(), z.object({ type: z.string() })),
+  }),
 });
 
 const built = BuiltWorkerSchema.parse(
   JSON.parse(await readFile(path.join(OUTPUT, "worker.config.json"), "utf-8")),
 );
 
+const modules = Object.fromEntries(
+  await Promise.all(
+    Object.entries(built.manifest.modules).map(
+      async ([name, { type }]) =>
+        [
+          name,
+          { contents: await readFile(path.join(OUTPUT, "bundle", name), "utf-8"), type },
+        ] as const,
+    ),
+  ),
+);
+
 const workerOptions = {
-  compatibilityDate: built.compatibilityDate,
-  compatibilityFlags: built.compatibilityFlags,
-  durableObjects: { VgLobby: "VgLobby", VgServer: "VgServer" },
-  modules: true,
-  scriptPath: path.join(OUTPUT, "bundle", built.manifest.mainModule),
+  workers: [
+    {
+      config: MiniflareWorkerConfigBaseSchema.parse({
+        ...built,
+        manifest: { mainModule: built.manifest.mainModule, modules },
+      }),
+    },
+  ],
 };
 
 let miniflare: Miniflare;

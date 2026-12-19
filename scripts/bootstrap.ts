@@ -10,8 +10,8 @@ import { repeatWhile } from "@repo/contract/run-in-order";
 const ROOT_DIR = path.resolve(import.meta.dirname, "..");
 const ENV_PATH = path.join(ROOT_DIR, ".env");
 const ENV_EXAMPLE_PATH = path.join(ROOT_DIR, ".env.example");
-const D1_DIR = path.join(ROOT_DIR, "apps/web/.wrangler/state/v3/d1/miniflare-D1DatabaseObject");
-const DEV_LOG = path.join(ROOT_DIR, "apps/web/.wrangler/bootstrap-dev.log");
+const D1_DIR = path.join(ROOT_DIR, "apps/web/.cloudflare/state/v3/d1/miniflare-D1DatabaseObject");
+const DEV_LOG = path.join(ROOT_DIR, "apps/web/.cloudflare/bootstrap-dev.log");
 const DEV_URL = "http://localhost:5173";
 const DEV_BOOT_BUDGET_MS = 180_000;
 
