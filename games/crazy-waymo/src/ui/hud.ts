@@ -145,7 +145,6 @@ export interface ReceiptLine {
 
 export class Hud {
   private readonly timer = el("timer");
-  private readonly timerVal = el("timer").querySelector<HTMLElement>(".value");
   private readonly timeBonus = el("time-bonus");
   private readonly district = el("district");
   private readonly area = el("area");

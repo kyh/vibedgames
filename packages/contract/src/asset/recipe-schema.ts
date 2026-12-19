@@ -289,7 +289,7 @@ export const addAnimationsInput = z
   .refine(
     (input) => input.names === undefined || input.names.length === input.animation_urls.length,
     {
-      message: "names needs one entry per animation_urls entry, or none",
+      error: "names needs one entry per animation_urls entry, or none",
       path: ["names"],
     },
   );
@@ -705,11 +705,11 @@ export const blenderSessionInput = z
   .refine(
     (input) =>
       input.action === "create" || input.action === "list" || input.session_id !== undefined,
-    { path: ["session_id"], message: "Choose a session_id from blender_session list." },
+    { path: ["session_id"], error: "Choose a session_id from blender_session list." },
   )
   .refine((input) => input.action !== "restore" || input.revision !== undefined, {
     path: ["revision"],
-    message: "Choose the revision to restore.",
+    error: "Choose the revision to restore.",
   });
 
 export const blenderSearchInput = z.object({
@@ -826,7 +826,7 @@ export const RECIPES = {
           input.source === "media"
             ? input.model_url !== undefined && input.id === undefined
             : input.id !== undefined && input.model_url === undefined,
-        { message: "Provide model_url for media or id for Poly Haven." },
+        { error: "Provide model_url for media or id for Poly Haven." },
       ),
   ),
   "blender-export": sceneJob(

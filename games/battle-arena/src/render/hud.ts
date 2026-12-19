@@ -690,7 +690,6 @@ export class Hud {
   private lastAttackSeen = 0;
   private fireUntil = 0;
   private hitFlashUntil = 0;
-  private hitFlashCrit = false;
   private reticleVisible = false;
   private lastHitSeen = 0;
   private hitDirUntil = 0;
@@ -1165,7 +1164,6 @@ export class Hud {
     this.hitDirUntil = 0;
     this.hitFlashUntil = 0;
     this.fireUntil = 0;
-    this.hitFlashCrit = false;
     this.reticleVisible = false;
     this.reticleEl.classList.remove("show", "fire", "hit", "hitcrit");
     this.lastHitDirDeg = 1e9;
@@ -2005,7 +2003,6 @@ export class Hud {
 
       hits.length = 0;
       this.hitFlashUntil = w.now + 150;
-      this.hitFlashCrit = crit;
       this.reticleEl.classList.toggle("hit", !crit);
       this.reticleEl.classList.toggle("hitcrit", crit);
     } else if (this.hitFlashUntil > 0 && w.now >= this.hitFlashUntil) {

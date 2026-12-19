@@ -101,7 +101,6 @@ export class ViewerScene extends Scene {
   private clips: ClipInfo[] = [];
   private sprite?: Phaser.GameObjects.Sprite;
   private fxLayer?: Phaser.GameObjects.Graphics;
-  private shadow?: Phaser.GameObjects.Ellipse;
   private ui?: HTMLDivElement;
 
   constructor() {
@@ -112,7 +111,7 @@ export class ViewerScene extends Scene {
     this.add.rectangle(0, 0, BASE_W, BASE_H, 0x47_50_66).setOrigin(0);
     this.add.rectangle(0, BASE_H * 0.5, BASE_W, BASE_H * 0.5, 0x2b_32_42).setOrigin(0);
     this.add.rectangle(0, GROUND_Y, BASE_W, 2, COLORS.teal, 0.35).setOrigin(0, 0.5).setDepth(1);
-    this.shadow = this.add.ellipse(STAGE_X, GROUND_Y + 2, 76, 16, COLORS.ink, 0.4).setDepth(2);
+    this.add.ellipse(STAGE_X, GROUND_Y + 2, 76, 16, COLORS.ink, 0.4).setDepth(2);
     this.fxLayer = this.add.graphics().setDepth(4);
 
     const kb = this.input.keyboard;

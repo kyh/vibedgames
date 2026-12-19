@@ -328,6 +328,8 @@ const seedFailureContained: <P extends BetterAuthPlugin>(plugin: P) => P = <
           "OAuth provider init failed; OAuth is unavailable until it succeeds",
           error,
         );
+
+        return {};
       }
     },
   };
