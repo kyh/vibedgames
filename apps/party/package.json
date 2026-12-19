@@ -20,7 +20,7 @@
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
     "cf": "catalog:",
-    "miniflare": "4.20260730.0",
+    "miniflare": "5.20261216.0",
     "partyserver": "^0.5.10",
     "typescript": "catalog:",
     "wrangler": "catalog:",
