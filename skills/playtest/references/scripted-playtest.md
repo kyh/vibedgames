@@ -17,6 +17,7 @@ window.__GAME_DIAGNOSTICS__ = {
   player: { x: 0, y: 0, speed: 0 }, // x/z for 3D games
   entities: 0, // live entity count
   renderer: null, // Three.js only: { calls, triangles } from renderer.info.render
+  pending: 0, // streamed worlds: chunks/jobs not yet live near the player; 0 = what they see and stand on is ready
 };
 
 // Mutations — keep them real as the game evolves; silent no-op hooks
@@ -31,7 +32,9 @@ window.__GAME_TEST_HOOKS__ = {
 };
 ```
 
-**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. The bot awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run.
+**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. The bot awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run. In a streamed world "applied" includes loaded: ack once `pending` is 0, or wait on it before you capture.
+
+**A jump is not a journey.** `setState('boss')` proves the boss works, not that the player can get there. For every named state, keep one journey test that enters it the way a player does, with real input from the state before it, and log position, mode and `pending` every frame. It fails on a frame-to-frame position jump the speed can't explain, a mode change with no input or event behind it, or arriving while `pending` > 0. These are the bugs a set-up scene hides: a floor whose collision isn't live yet, a ship that snaps between two poses in a transition.
 
 **Visual hooks must apply their changes while paused, without needing a gameplay tick.** `setPausedForScreenshot`, `setReducedMotion` and `hideDebugUi` are called on a frozen scene; a hook that only takes effect on the next update never takes effect. The capture order is in `canvas-determinism.md` § Screenshots.
 
