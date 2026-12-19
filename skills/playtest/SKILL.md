@@ -130,7 +130,7 @@ Run the playtester beside the sweep, not instead of it. The sweep is determinist
 
 ## Canvas & WebGL
 
-Two things will mislead you if you don't know them. **Read the renderer string before you believe a frame rate**: the bot report's `gpu` field says whether the run landed on the real GPU or on SwiftShader, which is functional-only evidence (`references/canvas-determinism.md` § Headless Footguns). And **headless can't capture WebGPU canvases on Linux/Windows** (the screenshot comes out black even though rendering worked) — a `--headed` problem with real consequences for what you report.
+Two things will mislead you if you don't know them. **Read the renderer string before you believe a frame rate**: the bot report's `gpu` field says whether the run landed on the real GPU or on SwiftShader, whose pictures count and whose timings don't (`references/canvas-determinism.md` § Headless Footguns). And **headless can't capture WebGPU canvases on Linux/Windows** (the screenshot comes out black even though rendering worked) — a `--headed` problem with real consequences for what you report.
 
 Determinism setup, readiness signals, flake classification, and the full footgun list: `references/canvas-determinism.md`.
 

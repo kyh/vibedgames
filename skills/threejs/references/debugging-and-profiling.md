@@ -167,7 +167,7 @@ vg playtest screenshot /tmp/first.png
 
 Capture the first stable frame, then capture again after moving the camera and interacting: several rows below only fail at a grazing angle or after a transition. With no browser available, check the causes from source and label each finding **inferred, not observed** — reading code and guessing is how you "fix" a defect that was never there.
 
-**Use a real GPU.** SwiftShader — Playwright's bundled headless shell, any headless run without a GPU — renders every lit `MeshStandardMaterial` black and only unlit/additive shows, so a software-rendered frame proves nothing about a lit scene. Launch `channel: "chrome"`, or headed with `--enable-gpu --use-angle=metal --ignore-gpu-blocklist`; `vg check canvas` prints the renderer in its `gpu` block and flags `SOFTWARE`. Under Vite HMR a hot-reloaded module spawns a second scene instance in the page and debug hooks point at the stale one — reload before probing.
+**Know which GPU drew the frame.** SwiftShader — Playwright's bundled headless shell, any headless run without a GPU — draws lit materials correctly, so its stills are valid evidence of the picture; its frame times are not (often 3–20 fps). Lit materials black while unlit/additive draw is a NaN environment map (row 8 above), not SwiftShader. For timing, launch `channel: "chrome"`, or headed with `--enable-gpu --use-angle=metal --ignore-gpu-blocklist`; `vg check canvas` prints the renderer in its `gpu` block and flags `SOFTWARE`. Under Vite HMR a hot-reloaded module spawns a second scene instance in the page and debug hooks point at the stale one — reload before probing.
 
 A row fails only when the evidence shows the failure condition.
 

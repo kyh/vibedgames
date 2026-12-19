@@ -6,7 +6,7 @@ Every argument passes through to [agent-browser](https://github.com/vercel-labs/
 
 - A **daemon** holds the browser open between invocations. Commands are separate processes; the page is not. It shuts down after an idle timeout, or on `vg playtest close`.
 - **Refs (`@e1`, `@e2`) are per-snapshot.** Take a snapshot, act on its refs, and re-snapshot after anything that changes the page. A stale ref is the single most common mistake.
-- **Headless by default**, on the real GPU (check the renderer string — SwiftShader means functional-only evidence). `--headed` for WebGPU capture on Linux/Windows.
+- **Headless by default**, on the real GPU (check the renderer string — SwiftShader means pictures count, timings don't). `--headed` for WebGPU capture on Linux/Windows.
 - **`--json` on read commands** when the output will be parsed rather than read.
 
 ## Open and Navigate
