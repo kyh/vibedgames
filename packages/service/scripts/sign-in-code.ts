@@ -1,5 +1,5 @@
 import { createDb } from "@repo/db/drizzle-client";
-import { D1_DATABASE_ID, LOCAL_D1_PERSIST } from "@repo/db/local-d1";
+import { D1_DATABASE_ID, LOCAL_STATE } from "@repo/db/local-d1";
 import { Miniflare } from "miniflare";
 
 import type { Email } from "../src/email/mailer.ts";
@@ -8,10 +8,25 @@ import { createAuth } from "../src/identity/auth.ts";
 const email = (process.argv[2] ?? "user@vibedgames.com").toLowerCase();
 
 const miniflare = new Miniflare({
-  d1Databases: { DB: D1_DATABASE_ID },
-  d1Persist: LOCAL_D1_PERSIST,
-  modules: true,
-  script: "export default { fetch: () => new Response(null, { status: 404 }) };",
+  resourcePersistencePath: LOCAL_STATE,
+  workers: [
+    {
+      config: {
+        compatibilityDate: "2026-07-30",
+        env: { DB: { id: D1_DATABASE_ID, type: "d1" } },
+        manifest: {
+          mainModule: "index.js",
+          modules: {
+            "index.js": {
+              contents: "export default { fetch: () => new Response(null, { status: 404 }) };",
+              type: "esm",
+            },
+          },
+        },
+        name: "sign-in-code",
+      },
+    },
+  ],
 });
 
 try {

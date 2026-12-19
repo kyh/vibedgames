@@ -29,9 +29,24 @@ const schemaStatements = () =>
  */
 export const startD1 = async () => {
   const miniflare = new Miniflare({
-    d1Databases: ["DB"],
-    modules: true,
-    script: "export default { fetch: () => new Response(null, { status: 404 }) };",
+    workers: [
+      {
+        config: {
+          compatibilityDate: "2026-07-30",
+          env: { DB: { type: "d1" } },
+          manifest: {
+            mainModule: "index.js",
+            modules: {
+              "index.js": {
+                contents: "export default { fetch: () => new Response(null, { status: 404 }) };",
+                type: "esm",
+              },
+            },
+          },
+          name: "d1",
+        },
+      },
+    ],
   });
 
   const { DB: d1 } = await miniflare.getBindings<{ DB: D1Database }>();

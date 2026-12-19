@@ -9,17 +9,7 @@ import { mcpApps } from "./mcp-apps/vite-plugin.ts";
 import { meshoptWasm } from "./vite/meshopt-wasm.ts";
 
 export default defineConfig({
-  plugins: [
-    meshoptWasm(),
-    cloudflare({
-      experimental: { newConfig: { cfBuildOutput: true } },
-      viteEnvironment: { name: "ssr" },
-    }),
-    tanstackStart(),
-    viteReact(),
-    tailwindcss(),
-    mcpApps(),
-  ],
+  plugins: [meshoptWasm(), cloudflare(), tanstackStart(), viteReact(), tailwindcss(), mcpApps()],
   resolve: {
     alias: [
       {
