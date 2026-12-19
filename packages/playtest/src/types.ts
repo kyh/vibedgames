@@ -21,6 +21,12 @@ export interface Diagnostics {
   /** How many live entities the sim is tracking (a cheap load signal). */
   entities?: number;
   /**
+   * For a streamed world: chunks or jobs not yet live near the player. 0 means
+   * what the player sees and stands on (picture and collision) is ready, so a
+   * capture or a `setState` ack waits for it.
+   */
+  pending?: number;
+  /**
    * For an online game: what `vg check net` compares across two pages to
    * measure the latency and jitter players see on each other.
    */

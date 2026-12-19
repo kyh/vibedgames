@@ -37,6 +37,11 @@ on one small test scene against the references before building content.
   of the test scene in the intended look (`model-catalog` →
   `references/video-to-video.md`, "Blockout to look target") and measure
   that. Keep it labelled as generated: it shows a target, never the game.
+  Before there is a test scene, generate one concept frame per key moment
+  of play (the menu, the core action, top speed, the arrival) and settle
+  them with the person first: "too realistic", "too simple" costs one
+  image here and a rebuild later. Include a frame in motion (speed lines,
+  dust, blur), since a still-only target never covers how speed looks.
 - **One look page per game, `.vgfactory/visual.md` in factory runs or `art/LOOK.md` by default, with one table of values per
   level** (exposure, fog colour and density, grade, key light). The bar that
   judges it lives in the brief or `art/BAR.md` (`game-review` → `references/visual-bar.md`).

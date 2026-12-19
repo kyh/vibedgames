@@ -93,8 +93,11 @@ browser-game failure mode.)
   stakes for free. _Smell: nothing on screen is "theirs"._
 - **Systemic design** — do objects follow consistent rules that combine
   (anything wooden burns, any blast pushes any body), or is every interaction
-  a one-off script? _Smell: a new object needs special cases to work with the
-  old ones._
+  a one-off script? And does the showpiece run on the same model as the
+  rules: the waves drawn are the waves that rock the boat, the ripple a dash
+  leaves is current that pushes, the river that glows carries the shock?
+  _Smell: a new object needs special cases to work with the old ones, or the
+  effect players admire changes nothing they do._
 - **Agency and expression** — do the player's choices visibly change what
   happens (agency), and is there room to play in a personal style (routes,
   builds, move chains)? _Smell: two players with different plans get the same

@@ -39,6 +39,14 @@ how they fit together and how to make the result _fun_.
    Prove one complete interaction before expanding to more modes. An
    explicit rough prototype can defer review until the production pass.
 
+   **Wire the test seam with the first interaction, not at the end.**
+   Publish `__GAME_DIAGNOSTICS__` and `__GAME_TEST_HOOKS__`, and give every
+   place that takes more than a few seconds to reach a named `setState`
+   (the boss, the landing, the last wave), so you can reproduce a report,
+   inspect state beside a screenshot, change code and rerun the same check
+   without the person replaying it for you. Contract: `playtest` →
+   `references/scripted-playtest.md`.
+
 2. **Choose the art workflow per layer.** Respect the requested style and
    supplied assets. Use the visual bar for build order.
 
