@@ -37,7 +37,6 @@ export class Controls {
   private itemQueue: number[] = [];
   private buyPressed = false;
   private guidePressed = false;
-  private scorePressed = false;
   private jumpPressed = false;
   private dashPressed = false;
   private yaw = 0;
@@ -232,7 +231,6 @@ export class Controls {
     } else if (code === "ShiftLeft" || code === "ShiftRight") {
       this.dashPressed = true;
     } else if (code === "Tab") {
-      this.scorePressed = true;
       e.preventDefault();
     }
   };
@@ -401,7 +399,6 @@ export class Controls {
     this.itemQueue = [];
     this.buyPressed = false;
     this.guidePressed = false;
-    this.scorePressed = false;
     this.jumpPressed = false;
     this.dashPressed = false;
     this.lmb = false;

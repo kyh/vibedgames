@@ -622,7 +622,6 @@ export class GameScene {
   private lastTurnTickAt = -Infinity;
   private prevScared = false;
   private winConfettiIn = 0;
-  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
   private camInit = false;
   private readonly camCur = new THREE.Vector3();
@@ -2028,19 +2027,6 @@ export class GameScene {
 
   private softFlash() {
     retrigger(this.flashEl, "on");
-  }
-
-  private showNotice(text: string) {
-    this.statsEl.textContent = text;
-
-    if (this.noticeTimer !== null) {
-      clearTimeout(this.noticeTimer);
-    }
-
-    this.noticeTimer = setTimeout(() => {
-      this.noticeTimer = null;
-      this.updateHud();
-    }, 900);
   }
 
   private updatePresentation(dt: number) {

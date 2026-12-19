@@ -22,7 +22,7 @@ export const forwardInput = z
     target: z.enum(["queue", "platform", "storage", "docs"]),
   })
   .refine((input) => input.target !== "queue" || CANONICAL_QUEUE_PATH.test(input.path), {
-    message:
+    error:
       "a queue path may hold only lowercase letters, digits and `-._~/`: spell the endpoint id as `vg generate models` lists it and the request id as the submit returned it",
     path: ["path"],
   });

@@ -137,7 +137,7 @@ export const writeJsonFile = <Payload>(
   payload: Payload & JsonCompatible<Payload>,
 ) => {
   mkdirSync(path.dirname(path.resolve(target)), { recursive: true });
-  writeFileSync(target, `${toPythonJson(payload)}\n`);
+  writeFileSync(target, `${toPythonJson<Payload>(payload)}\n`);
 };
 
 /** Write text to a path, creating parent directories first. */
