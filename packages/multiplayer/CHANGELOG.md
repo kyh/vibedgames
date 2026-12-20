@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 — 2026-12-20
 
 - `client.hostClock`: one `RemoteClock` for everything a host snapshot carries,
   relearned automatically when the host changes.

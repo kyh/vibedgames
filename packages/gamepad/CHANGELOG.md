@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 — 2026-12-20
 
 - Added: aim buttons. `aim: true | { radius, deadZone }` on a fixed button turns
   it into a drag-to-aim stick measured from where the finger landed. Read it with
