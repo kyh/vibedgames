@@ -101,6 +101,8 @@ The push to main deploys whatever it touches (Workers through Cloudflare Workers
 
 A red run publishes nothing past its failure, but a native package's run may already have published some platform packages before it. If the cause is in CI or on npm (a missing trusted publisher), fix it and `gh run rerun <id>`; already-published packages are skipped, and the rerun builds from the same commit. If the cause is in the release commit, check `npm view <each package of that release>@<version> version` first: only if every one fails with `npm error code E404` and the failed run's log (`gh run view <id> --log`) shows no `npm publish` that succeeded may you delete the tag (`git push origin :refs/tags/<tag> && git tag -d <tag>`), fix on main, and tag the same version again. If any answers, that version is spent, since a retag would skip it and ship a mix of two commits' builds: fix on main and cut the next patch. Any other failure (a timeout, a 5xx) settles nothing: try again later.
 
+`npm error code ENEEDAUTH` at Publish means the package's trusted publisher is missing or expired (a trust config no publish has used expires). Only the owner can re-create it, with 2FA: hand them `npx -y npm@latest trust github <name> --repo kyh/vibedgames --file publish.yml --allow-publish -y`, then `gh run rerun <id>`.
+
 ### npm rules
 
 - Only CI publishes. Never `npm publish` from a machine: the packages trust `publish.yml` alone, and a local publish carries no provenance.
