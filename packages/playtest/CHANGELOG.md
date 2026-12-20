@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-20
 
 - `Diagnostics.net` (`NetDiagnostics`): this page's player id, its own body and
   where it drew every other player this frame, which `vg check net` lines up
