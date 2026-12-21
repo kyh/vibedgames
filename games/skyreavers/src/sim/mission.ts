@@ -53,8 +53,10 @@ export interface Run {
   crew: number;
 }
 
-const PURSE_RATE = 320;
-const PURSE_MAX = 1600;
+const PURSE_RATE = 150;
+const PURSE_MAX = 1200;
+const STUN_RATE = 0.8;
+const STUN_MAX = 4;
 
 export const POINTS = { core: 2200, engine: 770, fighter: 300, mine: 40, turret: 540 } as const;
 
@@ -129,6 +131,7 @@ export class Director {
   private flakReinforced = false;
   private planAt = 0;
   private readonly purses = new Map<string, { at: number; left: number }>();
+  private readonly stuns = new Map<string, { at: number; left: number }>();
   private readonly hooks: DirectorHooks;
 
   constructor(run: Run, hooks: DirectorHooks) {
@@ -405,16 +408,31 @@ export class Director {
     return dealt;
   }
 
+  private spendStun(by: string, clock: number) {
+    const purse = this.stuns.get(by) ?? { at: clock, left: STUN_MAX };
+    purse.left = Math.min(STUN_MAX, purse.left + Math.max(0, clock - purse.at) * STUN_RATE);
+    purse.at = clock;
+    this.stuns.set(by, purse);
+
+    if (purse.left < 1) {
+      return false;
+    }
+
+    purse.left -= 1;
+
+    return true;
+  }
+
   private landHit(e: Foe, damage: number, by: string, clock: number) {
     if (damageFoe(e, damage, by, clock)) {
       this.award(e, clock);
     }
   }
 
-  stun(id: string, seconds: number) {
+  stun(id: string, seconds: number, by: string, clock: number) {
     const e = this.foes.find((f) => f.id === id);
 
-    if (!e || e.hp <= 0) {
+    if (!e || e.hp <= 0 || !this.spendStun(by, clock)) {
       return;
     }
 

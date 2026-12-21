@@ -341,6 +341,8 @@ const pilotHud = (p: Pilot | null, timed: number, special: number) => {
   };
 };
 
+const REACH = 900;
+
 const inbound = (b: Shot, p: Pilot) => {
   const rel = p.p.clone().sub(b.p);
   const closing = b.v.clone().sub(p.v);
@@ -556,19 +558,7 @@ export class Game {
     const p = rec(payload);
 
     if (c.isHost && this.director) {
-      const d = this.director;
-      const clock = this.now();
-
-      if (event === "hit") {
-        d.hit(str(p.id), num(p.d), from, kindOf(str(p.k)), clock);
-        this.acks[from] = Math.max(this.acks[from] ?? 0, num(p.q));
-      } else if (event === "stun") {
-        d.stun(str(p.id), num(p.s));
-      } else if (event === "tow") {
-        d.tow(str(p.id), from, num(p.s));
-      } else if (event === "again" && (d.run.phase === "won" || d.run.phase === "lost")) {
-        this.again();
-      }
+      this.hostEvent(this.director, event, p, from);
     }
 
     if (event === "fx") {
@@ -578,7 +568,7 @@ export class Game {
       if (r) {
         r.queue.push({ ids: arr(p.ids).map((v) => str(v)), k: num(p.k), t: num(p.t) });
       }
-    } else if (event === "efire" && !c.isHost) {
+    } else if (event === "efire" && !c.isHost && from === c.hostId) {
       const shots = arr(p.s).map((v) => {
         const a = arr(v);
 
@@ -594,13 +584,40 @@ export class Game {
       });
 
       this.efire.push({ shots, t: num(p.t) });
-    } else if (event === "kill") {
+    } else if (event === "kill" && from === c.hostId) {
       this.onKill(p);
-    } else if (event === "info" && !c.isHost) {
+    } else if (event === "info" && !c.isHost && from === c.hostId) {
       this.info(str(p.text), num(p.time, 1.3));
     } else if (event === "flare") {
       this.onFlare(str(p.id));
     }
+  }
+
+  private hostEvent(d: Director, event: string, p: JsonRecord, from: string) {
+    const clock = this.now();
+
+    const inReach = this.inReach(from, str(p.id));
+
+    if (event === "hit") {
+      if (inReach) {
+        d.hit(str(p.id), num(p.d), from, kindOf(str(p.k)), clock);
+      }
+
+      this.acks[from] = Math.max(this.acks[from] ?? 0, num(p.q));
+    } else if (event === "stun" && inReach) {
+      d.stun(str(p.id), num(p.s), from, clock);
+    } else if (event === "tow" && inReach) {
+      d.tow(str(p.id), from, num(p.s));
+    } else if (event === "again" && (d.run.phase === "won" || d.run.phase === "lost")) {
+      this.again();
+    }
+  }
+
+  private inReach(from: string, id: string) {
+    const r = this.remotes.get(from);
+    const e = this.director?.foes.find((f) => f.id === id);
+
+    return r !== undefined && e !== undefined && r.p.distanceTo(e.p) < REACH;
   }
 
   private noteSeek(p: JsonRecord) {
@@ -932,7 +949,7 @@ export class Game {
       },
       stun: (foe, seconds) => {
         if (this.director) {
-          this.director.stun(foe.id, seconds);
+          this.director.stun(foe.id, seconds, this.id(), this.now());
         } else {
           this.client?.sendToHost("stun", { id: foe.id, s: seconds });
         }
@@ -1861,8 +1878,8 @@ export class Game {
     const over = run.phase === "finale" || run.phase === "won" || run.phase === "lost";
 
     if (this.parked) {
-      p.safe = Math.max(p.safe, 0.6);
-      p.impact = Math.max(p.impact, 0.7);
+      p.safe = Math.max(p.safe, 0.05);
+      p.impact = Math.max(p.impact, 0.05);
     }
 
     if (run.phase !== "finale" && run.phase !== "won") {
