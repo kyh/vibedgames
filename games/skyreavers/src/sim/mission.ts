@@ -53,10 +53,20 @@ export interface Run {
   crew: number;
 }
 
-const PURSE_RATE = 150;
-const PURSE_MAX = 1200;
+const WEAPON_PURSES = {
+  burn: { max: 300, rate: 40 },
+  fire: { max: 300, rate: 40 },
+  gun: { max: 700, rate: 85 },
+  hook: { max: 400, rate: 40 },
+  mine: { max: 0, rate: 0 },
+  ram: { max: 2000, rate: 120 },
+  rocket: { max: 300, rate: 40 },
+  zap: { max: 500, rate: 60 },
+} satisfies Record<HitKind, { max: number; rate: number }>;
+
 const STUN_RATE = 0.8;
 const STUN_MAX = 4;
+const TOW_GAP = 3.5;
 
 export const POINTS = { core: 2200, engine: 770, fighter: 300, mine: 40, turret: 540 } as const;
 
@@ -132,6 +142,7 @@ export class Director {
   private planAt = 0;
   private readonly purses = new Map<string, { at: number; left: number }>();
   private readonly stuns = new Map<string, { at: number; left: number }>();
+  private readonly tows = new Map<string, number>();
   private readonly hooks: DirectorHooks;
 
   constructor(run: Run, hooks: DirectorHooks) {
@@ -390,20 +401,28 @@ export class Director {
       return;
     }
 
-    const dealt = this.spend(by, kind === "mine" ? 0 : Math.min(999, Math.max(0, damage)), clock);
+    const dealt = this.spend(
+      by,
+      kind,
+      kind === "mine" ? 0 : Math.min(999, Math.max(0, damage)),
+      clock,
+    );
 
     if (kind === "mine" || dealt > 0) {
       this.landHit(e, kind === "mine" ? 999 : dealt, by, clock);
     }
   }
 
-  private spend(by: string, damage: number, clock: number) {
-    const purse = this.purses.get(by) ?? { at: clock, left: PURSE_MAX };
-    purse.left = Math.min(PURSE_MAX, purse.left + Math.max(0, clock - purse.at) * PURSE_RATE);
+  private spend(by: string, kind: HitKind, damage: number, clock: number) {
+    const group = kind === "burn" ? "fire" : kind;
+    const { max, rate } = WEAPON_PURSES[group];
+    const key = `${by}:${group}`;
+    const purse = this.purses.get(key) ?? { at: clock, left: max };
+    purse.left = Math.min(max, purse.left + Math.max(0, clock - purse.at) * rate);
     purse.at = clock;
     const dealt = Math.min(damage, purse.left);
     purse.left -= dealt;
-    this.purses.set(by, purse);
+    this.purses.set(key, purse);
 
     return dealt;
   }
@@ -444,15 +463,25 @@ export class Director {
     e.cool = Math.max(e.cool, 1.36);
   }
 
-  tow(id: string, by: string, seconds: number) {
+  tow(id: string, by: string, seconds: number, clock: number) {
     const e = this.foes.find((f) => f.id === id);
 
     if (!e || e.hp <= 0 || e.kind !== "fighter") {
       return;
     }
 
+    if (seconds > 0) {
+      if (clock - (this.tows.get(by) ?? -TOW_GAP) < TOW_GAP) {
+        return;
+      }
+
+      this.tows.set(by, clock);
+    } else if (e.tow !== by) {
+      return;
+    }
+
     e.tow = seconds > 0 ? by : null;
-    e.towLeft = clamp(seconds, 0, 1.5);
+    e.towLeft = clamp(seconds, 0, 1.2);
     e.prey = by;
 
     if (!seconds) {

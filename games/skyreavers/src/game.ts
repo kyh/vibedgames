@@ -341,7 +341,43 @@ const pilotHud = (p: Pilot | null, timed: number, special: number) => {
   };
 };
 
-const REACH = 900;
+const REACH: Record<HitKind, number> = {
+  burn: 220,
+  fire: 220,
+  gun: 460,
+  hook: 330,
+  mine: 90,
+  ram: 90,
+  rocket: 620,
+  zap: 420,
+};
+
+const AIMED = new Set<HitKind>(["gun", "fire", "hook"]);
+const AIM_COS = 0.34;
+
+const eventKind = (event: string) => (event === "tow" ? "hook" : "zap") satisfies HitKind;
+
+const SEAT_KEY = "skyreavers:seat";
+
+const restoreSeat = (run: Run, p: Pilot) => {
+  let raw = "";
+
+  try {
+    raw = sessionStorage.getItem(SEAT_KEY) ?? "";
+    sessionStorage.removeItem(SEAT_KEY);
+  } catch {
+    return;
+  }
+
+  const [id, stage, lives, out, at] = raw.split(":").map(Number);
+
+  if (id !== run.id || stage !== run.stage || !(Date.now() - (at ?? 0) < 120_000)) {
+    return;
+  }
+
+  p.lives = Math.min(p.lives, Math.max(0, lives ?? 0));
+  p.out = out === 1 || p.lives <= 0;
+};
 
 const inbound = (b: Shot, p: Pilot) => {
   const rel = p.p.clone().sub(b.p);
@@ -596,28 +632,56 @@ export class Game {
   private hostEvent(d: Director, event: string, p: JsonRecord, from: string) {
     const clock = this.now();
 
-    const inReach = this.inReach(from, str(p.id));
+    const kind = event === "hit" ? kindOf(str(p.k)) : eventKind(event);
+    const inReach = this.inReach(from, str(p.id), kind);
 
     if (event === "hit") {
       if (inReach) {
-        d.hit(str(p.id), num(p.d), from, kindOf(str(p.k)), clock);
+        d.hit(str(p.id), num(p.d), from, kind, clock);
       }
 
       this.acks[from] = Math.max(this.acks[from] ?? 0, num(p.q));
     } else if (event === "stun" && inReach) {
       d.stun(str(p.id), num(p.s), from, clock);
     } else if (event === "tow" && inReach) {
-      d.tow(str(p.id), from, num(p.s));
+      d.tow(str(p.id), from, num(p.s), clock);
     } else if (event === "again" && (d.run.phase === "won" || d.run.phase === "lost")) {
       this.again();
     }
   }
 
-  private inReach(from: string, id: string) {
+  private inReach(from: string, id: string, kind: HitKind) {
     const r = this.remotes.get(from);
     const e = this.director?.foes.find((f) => f.id === id);
 
-    return r !== undefined && e !== undefined && r.p.distanceTo(e.p) < REACH;
+    if (r?.drawn?.alive !== true || e === undefined) {
+      return false;
+    }
+
+    const to = e.p.clone().sub(r.p);
+
+    if (to.length() >= REACH[kind]) {
+      return false;
+    }
+
+    return !AIMED.has(kind) || to.normalize().dot(r.v.clone().normalize()) > AIM_COS;
+  }
+
+  /** Remembers this pilot's planes for the current sector so a reload cannot refill them. */
+  saveSeat() {
+    const p = this.pilot;
+
+    if (!p || this.runId < 0) {
+      return;
+    }
+
+    const seat = [this.runId, this.lastStage, p.lives, p.out ? 1 : 0, Date.now()];
+
+    try {
+      sessionStorage.setItem(SEAT_KEY, seat.join(":"));
+    } catch {
+      // WARNING: storage can be refused; a reload then starts with full planes.
+    }
   }
 
   private noteSeek(p: JsonRecord) {
@@ -958,7 +1022,7 @@ export class Game {
       },
       tow: (foe, seconds) => {
         if (this.director) {
-          this.director.tow(foe.id, this.id(), seconds);
+          this.director.tow(foe.id, this.id(), seconds, this.now());
         } else {
           this.client?.sendToHost("tow", { id: foe.id, s: seconds });
         }
@@ -1029,6 +1093,7 @@ export class Game {
 
     pilot.sensitivity = this.options.sensitivity;
     pilot.life = (this.pilot?.life ?? 0) + 1;
+    restoreSeat(run, pilot);
     const spawn = this.spawnPoint(run);
     place(pilot, spawn.at, spawn.look, run.phase === "launch" ? 1 : 3.36);
     this.pilot = pilot;
@@ -1878,8 +1943,8 @@ export class Game {
     const over = run.phase === "finale" || run.phase === "won" || run.phase === "lost";
 
     if (this.parked) {
-      p.safe = Math.max(p.safe, 0.05);
-      p.impact = Math.max(p.impact, 0.05);
+      p.safe = Math.max(p.safe, dt + 0.05);
+      p.impact = Math.max(p.impact, dt + 0.05);
     }
 
     if (run.phase !== "finale" && run.phase !== "won") {

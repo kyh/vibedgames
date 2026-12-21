@@ -272,6 +272,10 @@ setPauseHandlers({
   },
 });
 
+window.addEventListener("pagehide", () => {
+  game.saveSeat();
+});
+
 document.addEventListener("visibilitychange", () => {
   setAudioPaused(document.hidden || paused);
 
