@@ -73,14 +73,42 @@ kbd {
   inset: 0;
 }
 
-.title-left {
+.brand {
   position: absolute;
-  left: calc(4vw + var(--safe-l));
-  top: calc(5vh + var(--safe-t));
-  width: min(560px, 46vw);
+  top: calc(3vh + var(--safe-t));
+  right: calc(3vw + var(--safe-r));
+  width: min(520px, 42vw);
+}
+
+.hangar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(420px, 40vw);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  padding: calc(22px + var(--safe-t)) 22px calc(22px + var(--safe-b)) calc(22px + var(--safe-l));
+  overflow-y: auto;
+  background: linear-gradient(90deg, rgba(26, 22, 46, 0.94) 70%, rgba(26, 22, 46, 0.78));
+  border-right: 4px solid var(--gold);
+  box-shadow: 8px 0 0 rgba(26, 22, 46, 0.35);
+}
+
+.hangar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid rgba(255, 243, 209, 0.18);
+}
+
+.hangar-title {
+  font-size: 22px;
+  letter-spacing: 0.18em;
+  color: var(--gold);
 }
 
 .logo-svg {
@@ -107,9 +135,9 @@ kbd {
   display: flex;
   align-items: center;
   gap: 16px;
-  width: fit-content;
-  margin-left: 8%;
-  padding: 16px 22px 16px 30px;
+  justify-content: center;
+  margin-top: auto;
+  padding: 16px 22px;
   border: 0;
   background: var(--gold);
   color: var(--navy);
@@ -141,14 +169,11 @@ kbd {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: fit-content;
-  margin-left: 3%;
-  padding: 10px 20px;
+  padding: 10px 16px;
   border: 0;
-  background: var(--navy-a);
+  background: rgba(255, 255, 255, 0.07);
   color: var(--cream);
   font-size: clamp(13px, 1.3vw, 17px);
-  clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
   cursor: pointer;
 }
 
@@ -171,45 +196,30 @@ kbd {
 .callsign {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-left: 4%;
+  gap: 0;
   font-size: 12px;
   color: var(--gold);
 }
 
 .callsign span {
-  padding: 8px 10px;
-  background: var(--navy-a);
+  padding: 7px 8px;
+  background: var(--gold);
+  color: var(--navy);
 }
 
 .callsign input {
-  width: 160px;
-  padding: 6px 10px;
-  border: 2px solid rgba(255, 243, 209, 0.35);
-  background: var(--navy-a);
+  width: 140px;
+  padding: 5px 10px;
+  border: 2px solid var(--gold);
+  background: transparent;
   color: var(--cream);
   font-size: 14px;
   text-transform: uppercase;
 }
 
 .crew-note {
-  align-self: flex-start;
-  margin-left: 4%;
-  padding: 6px 12px;
   font-size: 12px;
-  color: var(--cream);
-  background: var(--navy-a);
-  clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
-}
-
-.title-right {
-  position: absolute;
-  right: calc(3vw + var(--safe-r));
-  bottom: calc(96px + var(--safe-b));
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
+  color: rgba(255, 243, 209, 0.75);
 }
 
 .plane-pick {
@@ -219,25 +229,25 @@ kbd {
 }
 
 .arrow {
-  width: 54px;
+  flex: none;
+  width: 40px;
   border: 0;
   background: var(--gold);
   color: var(--navy);
   font-size: 34px;
   cursor: pointer;
-  clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%);
 }
 
 .plane-card {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: auto 1fr;
-  column-gap: 14px;
+  column-gap: 12px;
   align-items: baseline;
-  min-width: 330px;
-  padding: 12px 24px 14px;
-  background: var(--navy-a);
+  padding: 10px 14px 12px;
+  background: rgba(255, 255, 255, 0.07);
   border-bottom: 4px solid var(--red);
-  clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
 }
 
 .plane-count {
@@ -284,18 +294,16 @@ kbd {
 
 .special-pick {
   display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 10px 14px 10px 26px;
-  background: var(--navy-a);
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.07);
   border-left: 4px solid var(--gold);
-  clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
 }
 
 .special-info {
   display: flex;
   flex-direction: column;
-  min-width: 180px;
 }
 
 .special-info strong {
@@ -332,10 +340,57 @@ kbd {
   color: var(--navy);
 }
 
-.title-tools {
+.dock {
   position: absolute;
-  top: calc(18px + var(--safe-t));
   right: calc(18px + var(--safe-r));
+  bottom: calc(18px + var(--safe-b));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.briefing {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.briefing li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  column-gap: 10px;
+  align-items: center;
+}
+
+.briefing li::before {
+  content: counter(step);
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--red);
+  color: var(--cream);
+  font-size: 15px;
+}
+
+.briefing strong {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.briefing small {
+  font-size: 11px;
+  color: rgba(255, 243, 209, 0.7);
+}
+
+.title-tools {
   display: flex;
   gap: 10px;
 }
@@ -377,17 +432,12 @@ kbd {
 }
 
 .keys-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto auto;
   gap: 6px 18px;
-  padding: 16px 40px calc(16px + var(--safe-b));
-  background: var(--navy);
-  border-top: 4px solid #2a2445;
+  padding: 12px 16px;
+  background: var(--navy-a);
+  border-top: 4px solid var(--gold);
   font-size: 13px;
 }
 
@@ -435,25 +485,43 @@ kbd {
 }
 
 @media (max-width: 860px), (max-height: 520px) {
-  .title-left {
-    width: min(420px, 60vw);
+  .hangar {
+    width: min(340px, 46vw);
     gap: 8px;
+    padding-top: calc(12px + var(--safe-t));
+    padding-bottom: calc(12px + var(--safe-b));
   }
 
-  .keys-bar {
+  .hangar-title {
+    font-size: 16px;
+  }
+
+  .brand {
+    width: min(360px, 44vw);
+  }
+
+  .keys-bar,
+  .crew-note,
+  .briefing,
+  .plane-stats,
+  .plane-role,
+  .special-info small,
+  .mission-tag {
     display: none;
   }
 
-  .title-right {
-    bottom: calc(14px + var(--safe-b));
+  .plane-name {
+    font-size: 18px;
   }
 
-  .plane-card {
-    min-width: 260px;
+  .slot {
+    width: 36px;
+    height: 36px;
+    padding: 7px;
   }
 
-  .special-info {
-    min-width: 130px;
+  .takeoff {
+    padding: 10px 16px;
   }
 }
 

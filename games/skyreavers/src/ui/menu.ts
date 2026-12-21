@@ -1,7 +1,7 @@
 import { createSoundToggle } from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
 
-import { HANGAR, LEVELS, SPECIALS } from "../sim/planes.ts";
+import { CONTRACTS, HANGAR, LEVELS, SPECIALS } from "../sim/planes.ts";
 import { SKY_MODES } from "../render/sky.ts";
 
 const ICONS = [
@@ -116,8 +116,8 @@ export class Menu {
     this.title = el("div", "title-card");
     const logo = el("div", "logo");
     logo.innerHTML = LOGO;
-    const left = el("div", "title-left");
-    left.append(logo);
+    const brand = el("div", "brand");
+    brand.append(logo);
     const play = el("button", "takeoff");
     play.type = "button";
     play.append(
@@ -157,8 +157,9 @@ export class Menu {
       opts.onName(name.value);
     });
     nameRow.append(name);
-    left.append(play, mission, nameRow, this.crewNote);
-    const right = el("div", "title-right");
+    const side = el("div", "hangar");
+    const head = el("div", "hangar-head");
+    head.append(el("span", "hangar-title", "HANGAR"), nameRow);
     const picker = el("div", "plane-pick");
     const prev = el("button", "arrow", "‹");
     prev.type = "button";
@@ -204,7 +205,15 @@ export class Menu {
     }
 
     specials.append(info, slots);
-    right.append(picker, specials);
+    const brief = el("ol", "briefing");
+
+    for (const [step, goal] of CONTRACTS[0]?.steps ?? []) {
+      const item = el("li");
+      item.append(el("strong", "", step), el("small", "", goal));
+      brief.append(item);
+    }
+
+    side.append(head, picker, specials, mission, this.crewNote, brief, play);
     const tools = el("div", "title-tools");
     const sky = el("button", "tool");
     sky.type = "button";
@@ -233,7 +242,9 @@ export class Menu {
       bar.append(item);
     }
 
-    this.title.append(left, right, tools, bar);
+    const dock = el("div", "dock");
+    dock.append(tools, bar);
+    this.title.append(brand, side, dock);
     this.results = el("div", "results-card");
     const again = el("button", "takeoff small");
     again.type = "button";
