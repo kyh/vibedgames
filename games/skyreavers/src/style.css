@@ -177,6 +177,11 @@ kbd {
   color: var(--gold);
 }
 
+.callsign span {
+  padding: 8px 10px;
+  background: var(--navy-a);
+}
+
 .callsign input {
   width: 160px;
   padding: 6px 10px;
@@ -188,11 +193,13 @@ kbd {
 }
 
 .crew-note {
+  align-self: flex-start;
   margin-left: 4%;
+  padding: 6px 12px;
   font-size: 12px;
   color: var(--cream);
-  text-shadow: 0 2px 0 var(--navy);
-  opacity: 0.85;
+  background: var(--navy-a);
+  clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
 }
 
 .title-right {

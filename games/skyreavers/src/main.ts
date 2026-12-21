@@ -19,7 +19,7 @@ import { Game } from "./game.ts";
 import type { Diagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
 import { CREW_MAX, joinRoom } from "./net/session.ts";
-import { pauseOverlay } from "./pause-overlay.ts";
+import { pauseOverlay, setPauseOnline } from "./pause-overlay.ts";
 import { Stage } from "./render/scene.ts";
 import { HANGAR, LEVELS, SPECIALS } from "./sim/planes.ts";
 import { Hud } from "./ui/hud.ts";
@@ -253,6 +253,7 @@ window.addEventListener("keydown", (event) => {
 
 setPauseHandlers({
   onPause: () => {
+    setPauseOnline(game.mode !== "title" && game.client?.connectionStatus !== "offline");
     pauseOverlay.show();
     paused = true;
     input.enabled = false;

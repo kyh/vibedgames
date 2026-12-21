@@ -123,7 +123,7 @@ export class Menu {
     play.type = "button";
     play.append(
       el("span", "takeoff-chev", "»"),
-      el("span", "takeoff-label", "TAKE OFF"),
+      el("span", "takeoff-label", "LAUNCH"),
       el("kbd", "", "ENTER ↵"),
     );
     play.addEventListener("click", () => {
@@ -282,9 +282,9 @@ export class Menu {
       return;
     }
 
-    this.planeCount.textContent = `0${i + 1} / 0${HANGAR.length}`;
+    this.planeCount.textContent = `BAY ${i + 1}/${HANGAR.length}`;
     this.planeName.textContent = kit.name.toUpperCase();
-    this.planeRole.textContent = `${kit.role}  //  ${kit.gun.toUpperCase()}`;
+    this.planeRole.textContent = `${kit.role}  ·  ${kit.gun.toUpperCase()}`;
     this.planeStats.replaceChildren();
 
     for (const [label, value] of [

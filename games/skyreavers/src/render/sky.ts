@@ -14,33 +14,12 @@ const fragment = `
     p3 += dot(p3, p3.yzx + 33.33);
     return fract((p3.x + p3.y) * p3.z);
   }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3. - 2. * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-  }
-  float fbm(vec2 p) {
-    float s = 0., a = .55;
-    for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.07 + vec2(17.1, 3.7); a *= .5; }
-    return s;
-  }
   float stars(vec2 screen, float f) {
     vec2 p = screen * f, cell = floor(p);
     float chance = hash(cell);
     vec2 shift = .27 + .46 * vec2(hash(cell + 57.), hash(cell - 32.));
     float radius = distance(fract(p), shift);
     return smoothstep(.895, .999, chance) * (1. - smoothstep(.01, .096, radius)) * (.74 + .26 * cos(clock * 1.7 + chance * 979.));
-  }
-  vec2 cloudAt(float az, float alt) {
-    float u = az * 2.4 - clock * .0024;
-    float band = smoothstep(-.06, .05, alt) * (1. - smoothstep(.18, .46, alt));
-    vec2 q = vec2(u * 1.3, alt * 7.5);
-    float base = fbm(q * vec2(1., 1.6) + vec2(0., -1.2));
-    float puffs = fbm(q * 2.3 + vec2(base * 1.7, 0.));
-    float d = (base * .75 + puffs * .45) - .62 + band * .42 - smoothstep(.12, .4, alt) * .25;
-    float mass = smoothstep(0., .14, d) * smoothstep(-.06, .02, alt);
-    float lit = clamp(.35 + (fbm(q * 2.3 + vec2(base * 1.7 + .08, .12)) - puffs) * 5.5 + alt * 2.2, 0., 1.);
-    return vec2(mass, lit);
   }
   void main() {
     vec3 n = normalize(ray);
@@ -54,7 +33,6 @@ const fragment = `
     col = mix(col, vec3(.193, .706, .861), smoothstep(.158, .451, elev));
     col = mix(col, vec3(.055, .278, .598), smoothstep(.297, .815, elev));
     col = mix(col, vec3(.04, .09, .256), smoothstep(.63, 1.31, elev));
-    vec2 cloud = cloudAt(az, alt);
     vec3 sunset = mix(vec3(1., .406, .237), vec3(1., .706, .356), smoothstep(-.054, .072, alt));
     sunset = mix(sunset, vec3(.871, .284, .395), smoothstep(.058, .24, alt));
     sunset = mix(sunset, vec3(.356, .158, .494), smoothstep(.176, .55, alt));
@@ -68,22 +46,13 @@ const fragment = `
     col = mix(col, vec3(.131, .164, .301) + vec3(.145, .188, .211) * (1. - smoothstep(0., .53, alt)), wx.z * .76);
     if (wx.y > .005 && alt > -.1) {
       float st = stars(vec2(az, alt), 37.) + .52 * stars(vec2(az, alt) + .73, 69.);
-      col += vec3(.81, .978, 1.) * st * wx.y * (1. - wx.z) * smoothstep(-.02, .12, alt) * (1. - cloud.x);
+      col += vec3(.81, .978, 1.) * st * wx.y * (1. - wx.z) * smoothstep(-.02, .12, alt);
     }
-    float value = cloud.y;
-    vec3 day = mix(vec3(.98, .69, .58), vec3(1., .96, .86), smoothstep(.35, .8, value));
-    day = mix(vec3(.62, .55, .74), day, smoothstep(.12, .42, value));
-    vec3 peach = mix(vec3(.235, .108, .338), vec3(.863, .235, .282), smoothstep(.211, .844, value));
-    peach = mix(peach, vec3(1., .716, .323), smoothstep(.751, .998, value));
-    vec3 bank = mix(day, peach, wx.x);
-    vec3 moon = mix(vec3(.036, .061, .194), vec3(.194, .274, .538), smoothstep(.27, .911, value));
-    moon = mix(moon, vec3(.356, .697, .82), smoothstep(.855, 1., value) * (.27 + .66 * exp(-1.8 * d)));
-    bank = mix(bank, moon, wx.y);
-    bank = mix(bank, mix(vec3(.114, .129, .235), vec3(.532, .583, .728), pow(value, 2.84)), wx.z * .938);
     float r = .055 + .018 * sortie;
     float halo = exp(-max(d - r, 0.) * 9.);
     vec3 glowC = mix(vec3(1., .665, .245), vec3(1., .415, .138), wx.x);
-    vec3 sunlight = glowC * (.372 * halo + .116 * exp(-d * 3.) + .22 * spread * exp(-d * 2.67));
+    float rays = smoothstep(.35, .95, .6 * sin(a * 13. + clock * .04) + .4 * sin(a * 29. - clock * .03));
+    vec3 sunlight = glowC * (.55 * halo + .3 * exp(-d * 7.) + .14 * exp(-d * 2.4) + .3 * rays * exp(-d * 2.1) + .12 * spread * exp(-d * 2.67));
     float sunlit = (1. - wx.y) * (1. - wx.z);
     float disc = 1. - smoothstep(r - .001, r + .001, d);
     col = mix(col, vec3(1., .992, .811), disc * sunlit);
@@ -95,8 +64,7 @@ const fragment = `
       col += vec3(.07, .418, .631) * (.56 * halo + .066 * spread) * (1. - wx.z * .74) * wx.y;
       col = mix(col, moonC, disc * wx.y * (1. - .94 * wx.z));
     }
-    col = mix(col, bank, cloud.x * (1. - .85 * disc));
-    col += sunlight * sunlit * (1. - .55 * cloud.x);
+    col += sunlight * sunlit;
     vec3 edge = mix(vec3(.963, .616, .411), vec3(.999, .399, .267), wx.x);
     edge = mix(edge, vec3(.183, .394, .556), wx.y);
     edge = mix(edge, vec3(.313, .363, .499), wx.z);

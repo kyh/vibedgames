@@ -3,6 +3,12 @@ import { createPauseOverlay } from "@repo/embed";
 import { isMuted, setMuted } from "./audio/sfx.ts";
 import { CONTROLS } from "./controls.ts";
 
+let online = false;
+
+export const setPauseOnline = (on: boolean) => {
+  online = on;
+};
+
 export const pauseOverlay = createPauseOverlay({
   controls: CONTROLS,
   help: [
@@ -19,9 +25,11 @@ export const pauseOverlay = createPauseOverlay({
       title: "Specials",
     },
     {
-      body: "Roll to dodge fire and rammers. Pursue steers you onto the marked target (timed on Raider and Ace). Run out of planes and you sit out until the next sector.",
+      body: "Roll to dodge fire and rammers. Pursue steers you onto the marked target for a few seconds, then rests. Run out of planes and you sit out until the next sector.",
       title: "Staying alive",
     },
   ],
   mute: { get: isMuted, set: setMuted },
+  note: () =>
+    online ? "The raid flies on without you. Your plane is shielded and holds its course." : null,
 });

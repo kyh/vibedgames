@@ -341,6 +341,20 @@ const pilotHud = (p: Pilot | null, timed: number, special: number) => {
   };
 };
 
+const inbound = (b: Shot, p: Pilot) => {
+  const rel = p.p.clone().sub(b.p);
+  const closing = b.v.clone().sub(p.v);
+  const speed = closing.lengthSq();
+
+  if (speed < 1) {
+    return false;
+  }
+
+  const t = rel.dot(closing) / speed;
+
+  return t > 0 && t < 1.1 && rel.addScaledVector(closing, -t).length() < 15;
+};
+
 /** One page of the raid: its own plane, every other pilot drawn, and the foes run here or mirrored from the host. */
 export class Game {
   private readonly stage: Stage;
@@ -384,6 +398,7 @@ export class Game {
   private readonly flares = new Map<string, number>();
   private frozenAt = 0;
   private frozenMs = 0;
+  private parked = false;
 
   constructor(stage: Stage, input: Input, options: GameOptions) {
     this.stage = stage;
@@ -551,7 +566,7 @@ export class Game {
         d.stun(str(p.id), num(p.s));
       } else if (event === "tow") {
         d.tow(str(p.id), from, num(p.s));
-      } else if (event === "again") {
+      } else if (event === "again" && (d.run.phase === "won" || d.run.phase === "lost")) {
         this.again();
       }
     }
@@ -626,7 +641,7 @@ export class Game {
       const word =
         { core: "KA-BOOM!", engine: "BOOM!", fighter: "KRAKK!", turret: "WHAM!" }[kind] ?? "BOOM!";
 
-      this.caption(word, "#fff3d1", -1);
+      this.caption(word, "#ffd84a", -1);
       const { pilot } = this;
 
       if (pilot && !pilot.recover && !pilot.out) {
@@ -855,7 +870,7 @@ export class Game {
   private hostTakeOver(state: JsonRecord) {
     const run = unpackRun(state.run);
 
-    if (!run || run.phase === "won" || run.phase === "lost") {
+    if (!run) {
       this.startRun();
 
       return;
@@ -1845,6 +1860,11 @@ export class Game {
     const input = this.controls(run, p, frame);
     const over = run.phase === "finale" || run.phase === "won" || run.phase === "lost";
 
+    if (this.parked) {
+      p.safe = Math.max(p.safe, 0.6);
+      p.impact = Math.max(p.impact, 0.7);
+    }
+
     if (run.phase !== "finale" && run.phase !== "won") {
       stepPilot(p, input, w, dt);
     }
@@ -2079,9 +2099,11 @@ export class Game {
     return keys;
   }
 
-  /** Freeze a solo offline run behind the pause menu. Online, the raid never pauses. */
+  /** Freeze a solo offline run behind the pause menu. Online the raid flies on, and the plane is shielded. */
   setFrozen(on: boolean) {
     if (this.client?.connectionStatus !== "offline") {
+      this.parked = on;
+
       return;
     }
 
@@ -2217,9 +2239,7 @@ export class Game {
     const warnings: string[] = [];
     const rammer = this.viewList.find((e) => e.ram && e.hp > 0 && e.dist < 260);
 
-    const incoming = this.shots.some(
-      (b) => b.bad && b.p.distanceTo(p.p) < 90 && b.v.dot(p.p.clone().sub(b.p)) > 0,
-    );
+    const incoming = this.shots.some((b) => b.bad && inbound(b, p));
 
     const six = this.viewList.some(
       (e) => e.kind === "fighter" && e.hp > 0 && e.dist < 160 && e.dot < -0.6,

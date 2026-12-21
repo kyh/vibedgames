@@ -53,6 +53,9 @@ export interface Run {
   crew: number;
 }
 
+const PURSE_RATE = 320;
+const PURSE_MAX = 1600;
+
 export const POINTS = { core: 2200, engine: 770, fighter: 300, mine: 40, turret: 540 } as const;
 
 export const patrolTotal = (level: number) =>
@@ -125,6 +128,7 @@ export class Director {
   private nextWave = 0;
   private flakReinforced = false;
   private planAt = 0;
+  private readonly purses = new Map<string, { at: number; left: number }>();
   private readonly hooks: DirectorHooks;
 
   constructor(run: Run, hooks: DirectorHooks) {
@@ -383,7 +387,26 @@ export class Director {
       return;
     }
 
-    if (damageFoe(e, Math.min(999, Math.max(0, damage)), by, clock)) {
+    const dealt = this.spend(by, kind === "mine" ? 0 : Math.min(999, Math.max(0, damage)), clock);
+
+    if (kind === "mine" || dealt > 0) {
+      this.landHit(e, kind === "mine" ? 999 : dealt, by, clock);
+    }
+  }
+
+  private spend(by: string, damage: number, clock: number) {
+    const purse = this.purses.get(by) ?? { at: clock, left: PURSE_MAX };
+    purse.left = Math.min(PURSE_MAX, purse.left + Math.max(0, clock - purse.at) * PURSE_RATE);
+    purse.at = clock;
+    const dealt = Math.min(damage, purse.left);
+    purse.left -= dealt;
+    this.purses.set(by, purse);
+
+    return dealt;
+  }
+
+  private landHit(e: Foe, damage: number, by: string, clock: number) {
+    if (damageFoe(e, damage, by, clock)) {
       this.award(e, clock);
     }
   }

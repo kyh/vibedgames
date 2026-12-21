@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { PI, TAU, mix, seeded, smooth } from "../core/math.ts";
 import { Art, addGroup } from "./art.ts";
 import { glow, ink, uniforms } from "./materials.ts";
-import { C, checks, grin, spike } from "./parts.ts";
+import { C, checks, grin } from "./parts.ts";
 import { GUN_BASES } from "../sim/arena.ts";
 
 interface Spinner {
@@ -98,15 +98,23 @@ const fortressUnderside = (b: Art, armed: boolean) => {
   for (let i = 0; i < 12; i += 1) {
     const a = (TAU * i) / 12;
     const pt = (r: number, y: number) => [r * Math.sin(a), y, r * Math.cos(a)] as const;
-    b.box(pt(1.1, -0.2), [0.42, 0.13, 0.087], i % 2 ? 0xff_81_23 : 0xff_e7_8d, 4, [0, a, 0]);
+    b.box(pt(1.1, -0.2), [0.42, 0.13, 0.087], i % 2 ? C.steel : C.graphite, 0, [0, a, 0]);
+    b.orb(
+      pt(1.16, -0.2),
+      [0.07, 0.07, 0.04],
+      i % 3 ? C.brass : 0xff_d2_6a,
+      i % 3 ? 0 : 4,
+      [0, a, 0],
+      6,
+    );
     b.box(pt(1.15, -0.41), [0.38, 0.18, 0.047], i % 2 ? C.steel : 0xa5_39_22, 0, [0, a, 0]);
     b.box(pt(1.05, -0.71), [0.2, 0.64, 0.15], i % 3 ? C.graphite : C.steel, 0, [-0.27, a, 0]);
     b.rod(pt(0.56, -1.37), pt(1.04, -0.76), 0.045, C.ink, 0, 5);
 
-    if (i % 2 === 0) {
-      b.rod(pt(0.74, -0.86), pt(0.74, -1.23), 0.154, C.iron, 0, 7, 0.103);
-      b.rod(pt(0.74, -1.18), pt(0.74, -1.24), 0.132, C.brass, 0, 7);
-      b.rod(pt(0.74, -1.24), pt(0.74, -1.54), 0.085, 0xff_76_15, 4, 7, 0.007);
+    if (i % 4 === 0) {
+      b.rod(pt(0.7, -0.86), pt(0.7, -1.3), 0.025, C.ink, 0, 4);
+      b.orb(pt(0.7, -1.42), [0.2, 0.17, 0.2], C.iron, 0, undefined, 8);
+      b.rod(pt(0.7, -1.42), pt(0.7, -1.47), 0.21, C.brass, 0, 8);
     }
   }
 
@@ -191,29 +199,35 @@ export const stronghold = (
     const py = 0.21 + (j % 3) * 0.053;
     b.box([px, py, pz], [0.4, 0.25, 0.41], j % 2 ? C.iron : c);
     b.box([px, py + 0.118, pz], [0.44, 0.067, 0.44], C.ink);
-    b.box([px, py + 0.006, pz], [0.42, 0.065, 0.42], C.lemon, 4);
-
-    if (j % 2 === 0) {
-      spike(b, [1.29 * px, -0.065, 1.29 * pz], [1.64 * px, 0.26, 1.64 * pz], 0.062);
-    }
+    b.box([px, py + 0.006, pz], [0.42, 0.065, 0.42], j % 2 ? C.brass : C.graphite);
   }
 
   if (armed) {
-    for (const s of [-1, 1]) {
-      b.rod([s * 0.71, 0.22, -0.36], [s * 0.71, 1.34, -0.36], 0.024, C.iron);
-      b.face(
-        [
-          [s * 0.71, 1.32, -0.36],
-          [s * 1.34, 1.25, -0.38],
-          [s * 1.2, 1.12, -0.31],
-          [s * 1.33, 1, -0.37],
-          [s * 0.71, 1.02, -0.36],
-        ],
-        C.blood,
-        1,
+    const legs = [
+      [-0.16, -0.16],
+      [0.16, -0.16],
+      [0.16, 0.16],
+      [-0.16, 0.16],
+    ] as const;
+
+    for (const [i, [lx, lz]] of legs.entries()) {
+      const [nx, nz] = legs[(i + 1) % 4] ?? legs[0];
+      b.rod(
+        [0.55 + lx * 2, 0.22, -0.3 + lz * 2],
+        [0.55 + lx * 0.5, 1.3, -0.3 + lz * 0.5],
+        0.03,
+        C.iron,
       );
-      checks(b, s * 0.85, 1.16, -0.33, 0.22, 0.24, 3, 3);
+      b.rod([0.55 + lx * 1.5, 0.5, -0.3 + lz * 1.5], [0.55 + nx, 0.85, -0.3 + nz], 0.018, C.iron);
     }
+
+    b.box([0.55, 1.34, -0.3], [0.3, 0.06, 0.3], C.graphite);
+    b.rod([0.55, 1.37, -0.3], [0.55, 1.52, -0.42], 0.13, C.steel, 0, 9);
+    b.rod([0.55, 1.52, -0.42], [0.55, 1.54, -0.44], 0.11, 0xff_f0_b0, 4, 9);
+    b.rod([-0.62, 0.22, -0.2], [-0.62, 0.95, -0.2], 0.07, C.iron, 0, 6);
+    b.rod([-0.62, 0.95, -0.2], [-1.05, 1.1, 0.2], 0.05, C.blood, 0, 6);
+    b.rod([-1.05, 1.1, 0.2], [-1.05, 0.7, 0.2], 0.012, C.ink, 0, 4);
+    b.box([-1.05, 0.66, 0.2], [0.14, 0.1, 0.14], C.brass);
   } else {
     for (let j = -1; j <= 1; j += 1) {
       const sx = j * 0.225 - 0.276;
@@ -670,37 +684,6 @@ const cloudBanks = (parent: THREE.Object3D) => {
   });
 };
 
-const cloudSea = (parent: THREE.Object3D, rand: () => number) => {
-  const b = new Art();
-  const range = (lo: number, hi: number) => mix(lo, hi, rand());
-
-  const puff = (x: number, y: number, z: number, s: number) => {
-    b.orb([x, y, z], [s, s * 0.43, s * 0.73], C.snow, 2, undefined, 12);
-
-    for (let j = 0; j < 8; j += 1) {
-      const a = j * 2.4;
-      const r = s * range(0.32, 0.66);
-      b.orb(
-        [x + s * Math.sin(a) * 0.83, y + range(-0.07, 0.27) * s, z + s * Math.cos(a) * 0.59],
-        [r * 1.25, r * range(0.64, 1.08), r],
-        C.snow,
-        2,
-        undefined,
-        10,
-      );
-    }
-
-    b.orb([x, y + 0.32 * s, z], [0.7 * s, 0.63 * s, 0.58 * s], C.snow, 2, undefined, 12);
-  };
-
-  for (let i = 0; i < 18; i += 1) {
-    const a = (i * TAU) / 18;
-    puff(Math.cos(a) * 1720, range(-230, 15), Math.sin(a) * 1520, range(250, 411));
-  }
-
-  b.make(parent, ink.cloud);
-};
-
 export interface World {
   group: THREE.Group;
   update: (t: number) => void;
@@ -748,7 +731,6 @@ export const buildWorld = (parent: THREE.Object3D) => {
     }
   }
 
-  cloudSea(group, rand);
   const wisps = new Art();
 
   for (let j = 0; j < 178; j += 1) {

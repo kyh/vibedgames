@@ -97,6 +97,16 @@ const GOLD = "#ffc632";
 const CREAM = "#fff3d1";
 const RED = "#ff4a2a";
 const CYAN = "#7ef6ff";
+const TEAL = "#46e6c6";
+
+const healthColor = (health: number) => {
+  if (health > 0.6) {
+    return TEAL;
+  }
+
+  return health > 0.3 ? GOLD : RED;
+};
+
 const FONT = "'Russo One', system-ui, sans-serif";
 
 const BLIP_COLOR = {
@@ -428,17 +438,9 @@ export class Hud {
     g.closePath();
     g.fill();
     planeIcon(g, 46, 43, 1.15, NAVY_SOLID);
-    segments(
-      g,
-      82,
-      37,
-      148,
-      12,
-      12,
-      s.hp / Math.max(1, s.max),
-      s.hp / s.max > 0.35 ? RED : "#ff2a1a",
-    );
-    text(g, String(Math.ceil(s.hp)), 254, 43, 19, CREAM, "right");
+    const health = s.hp / Math.max(1, s.max);
+    segments(g, 82, 37, 128, 12, 12, health, healthColor(health));
+    text(g, String(Math.ceil(s.hp)), 258, 43, 19, CREAM, "right");
     plate(g, 26, 70, 140, 26);
     text(g, "RESERVE", 38, 83, 11, CREAM);
 
@@ -581,6 +583,18 @@ export class Hud {
     g.moveTo(cx, cy - r);
     g.lineTo(cx, cy + r);
     g.stroke();
+    g.strokeStyle = "rgba(26,22,46,0.85)";
+    g.lineWidth = 2;
+
+    for (let i = 0; i < 24; i += 1) {
+      const a = (i * Math.PI) / 12;
+      const inner = i % 6 === 0 ? r - 9 : r - 5;
+      g.beginPath();
+      g.moveTo(cx + Math.sin(a) * inner, cy - Math.cos(a) * inner);
+      g.lineTo(cx + Math.sin(a) * (r + 1), cy - Math.cos(a) * (r + 1));
+      g.stroke();
+    }
+
     const sweep = (performance.now() / 1000) * 2;
     g.fillStyle = "rgba(126,246,255,0.12)";
     g.beginPath();
@@ -592,7 +606,7 @@ export class Hud {
 
     for (const b of s.blips) {
       const d = Math.hypot(b.x, b.z);
-      const k = Math.min(1, d / range) * (r - 8);
+      const k = Math.sqrt(Math.min(1, d / range)) * (r - 12);
       const a = Math.atan2(b.x, -b.z);
       const x = cx + Math.sin(a) * k;
       const y = cy - Math.cos(a) * k;
@@ -617,10 +631,17 @@ export class Hud {
           g.arc(x, y, size, 0, Math.PI * 2);
         }
 
+        g.strokeStyle = "rgba(16,30,46,0.95)";
+        g.lineWidth = 1.5;
+        g.stroke();
         g.fill();
       }
     }
 
+    g.fillStyle = "rgba(16,30,46,0.95)";
+    g.beginPath();
+    g.arc(cx, cy, 9, 0, Math.PI * 2);
+    g.fill();
     planeIcon(g, cx, cy, 0.75, GOLD);
     g.fillStyle = GOLD;
     g.beginPath();
@@ -683,10 +704,10 @@ export class Hud {
       g.save();
       g.translate(x, y2);
       g.rotate(c.side * -0.08);
-      g.globalAlpha = 1 - u * u;
+      g.globalAlpha = Math.min(1, (1 - u) * 3);
       const pop = 1 + 0.4 * Math.max(0, 1 - u * 6);
       g.scale(pop, pop);
-      text(g, c.text, 0, 0, c.side < 0 ? 40 : 28, c.color, "center", 8);
+      text(g, c.text, 0, 0, c.side < 0 ? 44 : 28, c.color, "center", c.side < 0 ? 10 : 8);
       g.restore();
     }
 

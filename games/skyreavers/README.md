@@ -47,13 +47,13 @@ pnpm --filter @repo/skyreavers build
 - **Specials**: rocket swarm (six guided rockets), tesla cannon (chain stun),
   flamethrower (burning cone), magnetic harpoon (reel a plane in). Each has
   its own cooldown.
-- **Pursue** steers you onto the marked target. Rookie keeps it on; Raider
-  and Ace time it out.
+- **Pursue** steers you onto the marked target for a few seconds (8 on Rookie,
+  4 on Raider, 2.5 on Ace), then rests.
 - **The raid**: patrol, then the flak batteries on the airship, then its four
   engine pods, then the exposed boiler. Bombers, rammers, aces and mines join
   as it goes on.
-- **Crew**: lives and score are shared. A downed pilot respawns while the crew
-  has planes left; the raid is lost when the last one goes down.
+- **Crew**: the score is shared, the planes are not. A downed pilot respawns
+  while they have planes left; the raid is lost when every pilot is out.
 
 Tuning lives in `src/sim/planes.ts`.
 

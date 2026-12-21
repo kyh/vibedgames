@@ -3,7 +3,7 @@ import type * as THREE from "three";
 import { TAU } from "../../core/math.ts";
 import { Art, addGroup } from "../art.ts";
 import { glow, ink } from "../materials.ts";
-import { C, checks, grin, propeller, rivet, spike, tail } from "../parts.ts";
+import { C, checks, grin, propeller, spike, tail } from "../parts.ts";
 import { HANGAR } from "../../sim/planes.ts";
 
 export interface PlaneModel {
@@ -24,90 +24,56 @@ const pilot = (parent: THREE.Object3D, id: number, paint: number) => {
   const root = addGroup(parent);
   const b = new Art();
   const head = new Art();
-  const green = [0x65_b8_2c, 0x7d_a7_36, 0x89_c4_3e][id % 3] ?? 0x65_b8_2c;
-  const lime = 0x96_d4_48;
-  const shade = 0x31_6b_28;
-  b.orb([0, 1.93, 0.23], [0.97, 0.73, 0.63], 0x48_2a_27, 0, undefined, 8);
-  b.box([0, 2.04, -0.34], [1.16, 0.64, 0.28], C.iron);
+  const fur = [0xc9_8d_4e, 0xa8_68_3a, 0xd9_b2_7a][id % 3] ?? 0xc9_8d_4e;
+  const furShade = [0x8a_55_2c, 0x6e_3f_22, 0x9c_74_45][id % 3] ?? 0x8a_55_2c;
+  const leather = 0x5e_34_1f;
+  const jacket = 0x6b_3a_22;
+  const glove = 0x3a_22_18;
+  b.orb([0, 1.93, 0.23], [0.97, 0.73, 0.63], jacket, 0, undefined, 8);
+  b.box([0, 2.04, -0.34], [1.16, 0.64, 0.28], 0x4a_2a_1c);
+  b.ring([0, 2.42, 0.08], 0.62, 0.2, C.ivory, 0, [Math.PI / 2, 0, 0], 14);
 
   for (const s of [-1, 1]) {
-    b.orb([s * 0.88, 2.14, 0.17], [0.46, 0.48, 0.46], green);
-    b.orb([s * 0.9, 2.39, 0.17], [0.58, 0.45, 0.59], C.iron, 0, undefined, 8);
-    b.orb([s * 0.92, 2.45, 0.15], [0.56, 0.46, 0.55], paint, 0, undefined, 8);
-
-    for (let j = -1; j <= 1; j += 1) {
-      const x = s * (0.94 + j * 0.26);
-      spike(
-        b,
-        [x, 2.67, 0.17],
-        [x + s * (0.14 + 0.09 * j), 3.06 + 0.17 * Number(j === 0), 0.11],
-        0.117,
-        j === 1 ? C.panel : C.bone,
-      );
-      rivet(b, x, 2.47, -0.34 + Math.abs(j) * 0.057, 0.066);
-    }
-
-    b.rod([s * 1.09, 2.14, -0.07], [s * 0.77, 1.87, -0.75], 0.31, green, 0, 8, 0.25);
-    b.rod([s * 0.9, 1.92, -0.57], [s * 0.77, 1.88, -0.83], 0.28, C.iron);
-    b.orb([s * 0.63, 1.94, -0.9], [0.29, 0.24, 0.23], lime, 0, undefined, 8);
+    b.orb([s * 0.86, 2.16, 0.17], [0.5, 0.46, 0.5], jacket, 0, undefined, 8);
+    b.rod([s * 1.09, 2.14, -0.07], [s * 0.77, 1.87, -0.75], 0.3, jacket, 0, 8, 0.25);
+    b.rod([s * 0.9, 1.92, -0.57], [s * 0.77, 1.88, -0.83], 0.27, glove);
+    b.orb([s * 0.63, 1.94, -0.9], [0.27, 0.23, 0.23], glove, 0, undefined, 8);
     b.box([s * 0.62, 1.84, 0.79], [0.16, 0.94, 0.15], 0x7a_42_26, 0, [0, 0, s * 0.12]);
   }
 
+  b.rod([0.12, 2.36, 0.5], [0.5, 2.25, 1.35], 0.2, paint, 0, 6, 0.12);
+  b.rod([0.5, 2.25, 1.35], [0.85, 2.05, 2.05], 0.12, paint, 0, 6, 0.05);
   b.ring([0, 1.92, -0.85], 0.63, 0.074, C.ink, 1, [-0.45, 0, 0], 16);
   b.make(root);
-  head.orb([0, 0.11, 0], [0.66, 0.73, 0.62], green, 0, undefined, 11);
-  head.box([0, -0.17, -0.33], [1.09, 0.5, 0.62], shade);
-  head.hull(
-    [
-      [-0.86, 0.4, -0.07, -0.42],
-      [-0.68, 0.6, -0.03, -0.48],
-      [-0.29, 0.64, -0.04, -0.41],
-    ],
-    green,
-  );
-  head.box([0, -0.03, -0.76], [0.92, 0.15, 0.14], C.ink, 1);
+  head.orb([0, 0.08, 0], [0.7, 0.68, 0.66], fur, 0, undefined, 11);
+  head.orb([0, -0.14, -0.5], [0.56, 0.36, 0.4], furShade, 0, undefined, 10);
+  head.orb([0, -0.06, -0.86], [0.2, 0.13, 0.12], C.ink, 1, undefined, 8);
+  head.box([0, -0.32, -0.74], [0.5, 0.08, 0.1], C.ink, 1);
 
   for (const s of [-1, 1]) {
-    const tip = [s * 1.02, 0.4, 0.17] as const;
-    head.face([[s * 0.52, 0.28, -0.23], tip, [s * 0.6, -0.07, -0.09]], green, 1);
-    head.face([[s * 0.52, 0.29, 0.17], tip, [s * 0.61, -0.06, 0.06]], shade, 1);
-    head.rod([s * 0.53, 0.24, -0.12], tip, 0.067, green, 0, 6, 0.006);
-    head.orb([s * 0.32, 0.28, -0.49], [0.26, 0.16, 0.14], 0x28_41_2a, 0, [0, 0, s * 0.26], 8);
-    head.orb([s * 0.3, 0.26, -0.59], [0.14, 0.08, 0.057], 0xff_c8_2c, 1, [0, 0, s * 0.24], 8);
-    head.orb([s * 0.27, 0.25, -0.64], [0.046, 0.057, 0.026], C.ink, 1, undefined, 7);
-    head.box([s * 0.32, 0.4, -0.56], [0.52, 0.13, 0.19], shade, 0, [0.044, s * 0.23, s * 0.29]);
-    head.rod([s * 0.43, -0.19, -0.74], [s * 0.53, 0.02, -0.89], 0.137, C.bone, 0, 7, 0.092);
-    head.rod([s * 0.53, 0.02, -0.89], [s * 0.51, 0.21, -0.87], 0.092, C.bone, 0, 7, 0.007);
-    head.box([s * 0.63, 0.29, 0.08], [0.094, 0.26, 0.62], C.iron, 0, [-0.16, 0, 0]);
-    head.rod([s * 0.56, 0.34, 0.11], [s * 0.7, 0.34, 0.11], 0.194, C.steel);
-    head.rod([s * 0.7, 0.34, 0.11], [s * 0.73, 0.34, 0.11], 0.119, C.brass);
+    head.orb([s * 0.7, -0.08, 0.05], [0.2, 0.5, 0.34], leather, 0, [0, 0, s * 0.35], 8);
+    head.orb([s * 0.3, 0.22, -0.56], [0.13, 0.1, 0.06], C.snow, 1, undefined, 8);
+    head.orb([s * 0.29, 0.21, -0.61], [0.06, 0.07, 0.03], C.ink, 1, undefined, 7);
+    head.box([s * 0.33, 0.34, -0.55], [0.34, 0.08, 0.12], furShade, 0, [0, 0, s * 0.18]);
   }
 
-  head.orb([0, 0.14, -0.64], [0.25, 0.15, 0.19], lime, 0, undefined, 8);
-  head.orb([0, 0.61, 0.02], [0.73, 0.45, 0.67], C.iron, 0, undefined, 10);
-  head.rod([0, 0.45, 0], [0, 0.59, 0], 0.73, C.ink, 1, 12, 0.716);
-  head.box([0, 0.98, 0], [0.23, 0.17, 0.71], paint, 0, [0.08, 0, 0]);
-  head.box([0, 0.7, 0.64], [0.23, 0.35, 0.088], paint);
+  head.orb([0, 0.55, 0.04], [0.76, 0.48, 0.7], leather, 0, undefined, 10);
+  head.rod([0, 0.45, 0], [0, 0.57, 0], 0.75, C.ink, 1, 12, 0.73);
+  head.box([0, 0.62, 0.62], [0.5, 0.3, 0.1], leather);
 
   for (const s of [-1, 1]) {
-    head.rod([s * 0.27, 0.72, -0.47], [s * 0.27, 0.72, -0.72], 0.245, C.ink, 0, 10);
-    head.rod([s * 0.27, 0.72, -0.72], [s * 0.27, 0.72, -0.78], 0.184, C.brass, 0, 10);
-    head.rod([s * 0.27, 0.72, -0.78], [s * 0.27, 0.72, -0.8], 0.14, 0x52_dc_dd, 1, 10);
-    head.orb([s * 0.27 - 0.05, 0.78, -0.81], [0.046, 0.031, 0.018], C.snow, 1, undefined, 6);
+    head.rod([s * 0.27, 0.7, -0.5], [s * 0.27, 0.7, -0.72], 0.24, C.ink, 0, 10);
+    head.rod([s * 0.27, 0.7, -0.72], [s * 0.27, 0.7, -0.78], 0.18, C.brass, 0, 10);
+    head.rod([s * 0.27, 0.7, -0.78], [s * 0.27, 0.7, -0.8], 0.14, 0x52_dc_dd, 1, 10);
+    head.orb([s * 0.27 - 0.05, 0.76, -0.81], [0.046, 0.031, 0.018], C.snow, 1, undefined, 6);
   }
 
   if (id === 2) {
-    for (const s of [-1, 1]) {
-      spike(head, [s * 0.41, 0.79, 0.03], [s * 1.17, 1.47, 0.17], 0.2);
-    }
-
-    checks(head, 0, 0.64, 0.72, 0.65, 0.24, 6, 2);
+    checks(head, 0, 0.62, 0.76, 0.65, 0.2, 6, 2);
   } else if (id === 1) {
-    for (let j = -2; j <= 2; j += 1) {
-      spike(head, [0, 0.93, j * 0.21], [0, 1.47, j * 0.26], 0.14, paint);
-    }
+    head.box([0, 0.98, 0.05], [0.12, 0.12, 0.62], paint, 0, [0.08, 0, 0]);
   } else {
-    spike(head, [0, 1.01, 0], [0, 1.44, 0.057], 0.155, C.panel);
+    head.orb([0, 1.03, 0.04], [0.13, 0.1, 0.13], paint, 0, undefined, 8);
   }
 
   const skull = head.make(root);

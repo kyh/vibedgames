@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { PI, TAU, V, clamp, mix, mod, seeded, smooth } from "../core/math.ts";
 import type { FxSink, Shot } from "../sim/types.ts";
-import { glowMap } from "./materials.ts";
+import { glowMap, puffMap } from "./materials.ts";
 import { C } from "./parts.ts";
 
 type Kind = "spark" | "fire" | "smoke" | "scrap" | "ring" | "pulse" | "flash";
@@ -30,7 +30,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 
 const shotLook = (b: Shot) => {
   if (b.bad) {
-    return { color: 0xef_28_11, length: 10, tip: 0xff_45_13, width: b.flak ? 1.33 : 0.798 };
+    return { color: 0xef_28_11, length: 5.2, tip: 0xff_45_13, width: b.flak ? 0.9 : 0.56 };
   }
 
   if (b.rocket) {
@@ -181,7 +181,13 @@ export class Fx implements FxSink {
     this.embers = pyro(parent, 360);
     this.shards = batch(parent, new THREE.OctahedronGeometry(1), 320);
     this.chunks = batch(parent, new THREE.DodecahedronGeometry(1, 0), 360);
-    this.vapor = batch(parent, new THREE.IcosahedronGeometry(1), 460, 0.615);
+    this.vapor = batch(parent, new THREE.PlaneGeometry(2.4, 2.4), 460, 0.9);
+
+    if (this.vapor.material instanceof THREE.MeshBasicMaterial) {
+      this.vapor.material.map = puffMap();
+      this.vapor.material.alphaTest = 0.02;
+    }
+
     this.rays = batch(parent, new THREE.CylinderGeometry(0.092, 0.903, 1, 5), 900, 0.82);
     this.comets = batch(parent, new THREE.SphereGeometry(1, 8, 6), 320);
     this.bursts = batch(parent, new THREE.TorusGeometry(1, 0.021, 4, 48), 48, 0.448);
@@ -539,8 +545,10 @@ export class Fx implements FxSink {
         o.quaternion.setFromUnitVectors(Y, e.v.clone().normalize());
         this.stamp(this.shards, e.c);
       } else if (e.kind === "smoke") {
+        o.quaternion.copy(this.camera.quaternion);
+        o.rotateZ(r * 7 + e.life * 13);
         o.scale.setScalar(r * (0.45 + u * 2.67) * (1 - u * u));
-        this.stamp(this.vapor, u > 0.32 ? 0x45_39_44 : e.c);
+        this.stamp(this.vapor, u > 0.32 ? 0x5c_4e_5c : e.c);
       } else if (e.kind === "scrap") {
         o.scale.set(r * (1 - u), r * 2 * (1 - u), r * (1 - u));
         this.stamp(this.chunks, e.c);
@@ -560,11 +568,17 @@ export class Fx implements FxSink {
       this.shaft(t.a, t.b, width * 0.588, t.color);
     }
 
+    this.drawShots(shots);
+  }
+
+  private drawShots(shots: readonly Shot[]) {
+    const { o } = this;
+
     for (const b of shots) {
       const vec = b.v.clone().normalize();
       const dist = b.p.distanceTo(this.camera.position);
       const look = shotLook(b);
-      const r = look.width * clamp(dist / 95, 0.68, 3.17);
+      const r = look.width * clamp(dist / 95, b.bad ? 0.5 : 0.68, b.bad ? 2.3 : 3.17);
       const end = b.p.clone().addScaledVector(vec, -look.length);
       this.beam(b.p, end, r * 1.517, look.color);
 

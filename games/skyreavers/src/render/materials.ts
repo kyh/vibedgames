@@ -207,6 +207,49 @@ const glowCanvas = () => {
 
 let glowTexture: THREE.CanvasTexture | null = null;
 
+let puffTexture: THREE.Texture | null = null;
+
+const puffCanvas = () => {
+  const size = 128;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const g = c.getContext("2d");
+
+  if (g) {
+    g.filter = "blur(3px)";
+
+    for (const [x, y, r, v] of [
+      [64, 74, 40, 150],
+      [44, 70, 26, 170],
+      [86, 72, 24, 165],
+      [56, 50, 28, 215],
+      [78, 54, 22, 235],
+      [64, 40, 18, 250],
+    ] as const) {
+      const grad = g.createRadialGradient(x - r * 0.25, y - r * 0.4, r * 0.1, x, y, r);
+      grad.addColorStop(0, `rgb(${v},${v},${v})`);
+      grad.addColorStop(1, `rgb(${v - 70},${v - 70},${v - 70})`);
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  return tex;
+};
+
+/** A soft painted smoke puff, light on top: multiply by an instance colour. */
+export const puffMap = () => {
+  puffTexture ??= puffCanvas();
+
+  return puffTexture;
+};
+
 export const glowMap = () => {
   glowTexture ??= glowCanvas();
 

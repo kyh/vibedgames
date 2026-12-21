@@ -28,6 +28,11 @@ export interface PauseOverlayOptions {
   help?: readonly HelpSection[];
   /** Sound toggle rendered by the pause shell; omit for a game with no audio. */
   mute?: MuteAccessor;
+  /**
+   * A line under PAUSED, read on every show(): what still happens while the
+   * card is up (an online match that keeps running). Null shows none.
+   */
+  note?: () => string | null;
 }
 
 export interface PauseOverlay {
@@ -132,7 +137,18 @@ export const createPauseOverlay: (options?: PauseOverlayOptions) => PauseOverlay
       hint.textContent = coarse ? "tap to resume" : "click or press any key to resume";
       hint.style.cssText = "font-size:12px;font-weight:600;opacity:0.72";
 
-      root.append(title, hint);
+      root.append(title);
+
+      const note = options.note?.() ?? null;
+
+      if (note !== null) {
+        const line = document.createElement("div");
+        line.textContent = note;
+        line.style.cssText = "font-size:13px;font-weight:700;color:#ffd36b;max-width:34em";
+        root.append(line);
+      }
+
+      root.append(hint);
 
       const controls = controlHints(options.controls ?? [], { coarse });
 

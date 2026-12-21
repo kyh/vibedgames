@@ -11,6 +11,7 @@ import { banditModel, batteryModel, flagshipModel, mineModel } from "./models/fo
 import type { Flagship } from "./models/foes.ts";
 import { buildPlane, posePlane } from "./models/plane.ts";
 import type { PlaneModel } from "./models/plane.ts";
+import { buildBackdrop } from "./backdrop.ts";
 import { createSky } from "./sky.ts";
 import { buildWorld } from "./world.ts";
 import type { World } from "./world.ts";
@@ -87,6 +88,7 @@ export class Stage {
     renderer.setClearColor(0x2c_2a_4a);
     this.sky = createSky();
     this.scene.add(this.sky.mesh);
+    buildBackdrop(this.sky.mesh);
     this.scene.add(this.arena);
     this.scene.add(this.title);
     this.world = buildWorld(this.arena);
