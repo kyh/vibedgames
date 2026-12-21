@@ -63,7 +63,7 @@ const oceanMaterial = (hangar: boolean) =>
         vec3 night = mix(vec3(.013, .038, .142), vec3(.012, .247, .421), .697 * h + .357 * light);
         night += vec3(.184, .627, .823) * (.416 * glint * light + smoothstep(.711, .758, light) * (.186 + .764 * glint));
         night = mix(night, vec3(.189, .398, .548), hz * .78);
-        night = mix(night, vec3(.212, .267, .37) * (.42 + .59 * light + hz * .32), wx.z * .76);
+        night = mix(night, vec3(.2, .27, .28) * (.42 + .59 * light + hz * .32), wx.z * .76);
         c = mix(c, night, wx.y);
         c += wx.w * vec3(.27, .48, .737) * light * light;
         gl_FragColor = vec4(c, 1.);
@@ -687,7 +687,7 @@ const cloudBanks = (parent: THREE.Object3D) => {
         shade = mix(shade, vec3(.043, .078, .19), wx.y);
         mid = mix(mid, vec3(.204, .293, .491), wx.y);
         lit = mix(lit, vec3(.437, .714, .908), wx.y);
-        lit = mix(lit, vec3(.49, .539, .703), wx.z);
+        lit = mix(lit, vec3(.5, .56, .56), wx.z);
         vec3 c = mix(shade, mid, smoothstep(.11, .614, value));
         c = mix(c, lit, smoothstep(.43, .927, value));
         c += .234 * wx.w * vec3(.69, .81, 1.);

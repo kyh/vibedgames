@@ -1435,7 +1435,7 @@ const homeShot = (b: Shot, w: PilotWorld, dt: number) => {
 const shotSmoke = (b: Shot, old: THREE.Vector3, w: PilotWorld, dt: number) => {
   if (b.rocket && Math.floor(27 * b.age) !== Math.floor(27 * (b.age - dt))) {
     if (b.age > 0.24) {
-      w.hooks.fx.smoke(old, 0.678);
+      w.hooks.fx.vapour(old, 0.6);
     }
 
     if (b.tail) {
@@ -1443,10 +1443,6 @@ const shotSmoke = (b: Shot, old: THREE.Vector3, w: PilotWorld, dt: number) => {
     }
 
     b.tail = old;
-  }
-
-  if (b.bad && b.flak && Math.floor(16 * b.age) !== Math.floor(16 * (b.age - dt))) {
-    w.hooks.fx.smoke(old, 0.732, true);
   }
 };
 

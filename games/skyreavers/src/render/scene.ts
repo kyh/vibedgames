@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
 import { UP, V, basis, bearing, clamp, damp, forward, mix, smooth } from "../core/math.ts";
-import { GUN_BASES } from "../sim/arena.ts";
+import { GUN_BASES, hullSpace } from "../sim/arena.ts";
+import type { Hull } from "../sim/arena.ts";
 import { FINALE_TIME, shipPosition } from "../sim/ship.ts";
 import type { ShipPlan } from "../sim/ship.ts";
 import type { FoeView } from "../sim/types.ts";
@@ -12,6 +13,7 @@ import type { Flagship } from "./models/foes.ts";
 import { buildPlane, posePlane } from "./models/plane.ts";
 import type { PlaneModel } from "./models/plane.ts";
 import { buildBackdrop } from "./backdrop.ts";
+import { createRain } from "./rain.ts";
 import { createSky } from "./sky.ts";
 import { buildWorld } from "./world.ts";
 import type { World } from "./world.ts";
@@ -60,6 +62,8 @@ export const drawPlane = (m: PlaneModel, pose: PlanePose, t: number) => {
   return { f, r, up };
 };
 
+const HULL_CLEAR = 1.22;
+
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -69,6 +73,7 @@ export class Stage {
   readonly sky: ReturnType<typeof createSky>;
   readonly world: World;
   readonly ship: Flagship;
+  private readonly rain = createRain();
   private readonly title = new THREE.Group();
   private readonly titlePlanes: PlaneModel[] = [];
   private readonly titleShip: Flagship;
@@ -79,6 +84,7 @@ export class Stage {
   private lead = 0;
   private fov = 58;
   quake = 0;
+  hull: Hull | null = null;
   width = 1;
   height = 1;
   portrait = false;
@@ -91,6 +97,7 @@ export class Stage {
     buildBackdrop(this.sky.mesh);
     this.scene.add(this.arena);
     this.scene.add(this.title);
+    this.scene.add(this.rain.lines);
     this.world = buildWorld(this.arena);
     this.ship = flagshipModel(this.arena, true);
     this.ship.root.visible = false;
@@ -333,6 +340,7 @@ export class Stage {
       .addScaledVector(f, -dist - 5 * extra)
       .addScaledVector(up, (this.portrait ? 8.37 : 5.833) + 4 * extra)
       .addScaledVector(r, -this.lead * 0.825);
+    this.clearHull(cam.position);
     cam.up
       .copy(up)
       .applyAxisAngle(
@@ -363,6 +371,27 @@ export class Stage {
     }
 
     this.commit();
+  }
+
+  private clearHull(eye: THREE.Vector3) {
+    const { hull } = this;
+
+    if (hull?.visible !== true) {
+      return;
+    }
+
+    const h = hullSpace(hull, eye);
+    const reach = h.length();
+
+    if (reach > HULL_CLEAR || reach < 0.01) {
+      return;
+    }
+
+    h.multiplyScalar(HULL_CLEAR / reach);
+    eye
+      .set(h.x * 88, h.y * 32 - 1, h.z * 30.4)
+      .applyAxisAngle(UP, hull.yaw)
+      .add(hull.pos);
   }
 
   /** Falling away from a shot-down plane. */
@@ -476,6 +505,8 @@ export class Stage {
     this.sky.mesh.position.copy(this.camera.position);
     this.world.update(t);
     this.fx.eye.copy(this.camera.position);
+    this.rain.eye.value.copy(this.camera.position);
+    this.rain.lines.visible = uniforms.climate.value.z > 0.01;
     this.renderer.render(this.scene, this.camera);
   }
 

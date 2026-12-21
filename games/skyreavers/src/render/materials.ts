@@ -17,7 +17,7 @@ const haze = `
     vec3 day = mix(vec3(.39, .37, .6), vec3(1., .64, .45), smoothstep(600., 1950., z));
     vec3 dusk = mix(vec3(.45, .25, .5), vec3(1., .42, .3), smoothstep(500., 1800., z));
     vec3 night = mix(vec3(.11, .19, .39), vec3(.2, .42, .57), smoothstep(280., 1650., z));
-    vec3 storm = vec3(.26, .31, .46) + wx.w * vec3(.21, .28, .45);
+    vec3 storm = vec3(.3, .35, .36) + wx.w * vec3(.21, .28, .45);
     vec3 far = mix(day, dusk, wx.x);
     far = mix(far, night, wx.y);
     far = mix(far, storm, wx.z);
@@ -217,16 +217,25 @@ const puffCanvas = () => {
   const g = c.getContext("2d");
 
   if (g) {
-    g.filter = "blur(3px)";
+    const lobes = [
+      [64, 74, 36, 150],
+      [42, 72, 22, 170],
+      [86, 72, 21, 165],
+      [55, 52, 25, 215],
+      [78, 55, 20, 235],
+      [64, 40, 16, 250],
+    ] as const;
 
-    for (const [x, y, r, v] of [
-      [64, 74, 40, 150],
-      [44, 70, 26, 170],
-      [86, 72, 24, 165],
-      [56, 50, 28, 215],
-      [78, 54, 22, 235],
-      [64, 40, 18, 250],
-    ] as const) {
+    g.filter = "blur(1px)";
+    g.fillStyle = "rgb(34,30,44)";
+
+    for (const [x, y, r] of lobes) {
+      g.beginPath();
+      g.arc(x, y, r + 4, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    for (const [x, y, r, v] of lobes) {
       const grad = g.createRadialGradient(x - r * 0.25, y - r * 0.4, r * 0.1, x, y, r);
       grad.addColorStop(0, `rgb(${v},${v},${v})`);
       grad.addColorStop(1, `rgb(${v - 70},${v - 70},${v - 70})`);

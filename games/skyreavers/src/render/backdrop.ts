@@ -203,8 +203,8 @@ const fragment = `
     vec2 s = texture2D(map, vUv).rg;
     if (s.g < .02) discard;
     float value = s.r;
-    vec3 dayFar = vec3(1., .64, .45), duskFar = vec3(1., .42, .3), nightFar = vec3(.2, .42, .57), stormFar = vec3(.26, .31, .46);
-    vec3 dayNear = vec3(.39, .37, .6), duskNear = vec3(.45, .25, .5), nightNear = vec3(.07, .12, .27), stormNear = vec3(.13, .15, .24);
+    vec3 dayFar = vec3(1., .64, .45), duskFar = vec3(1., .42, .3), nightFar = vec3(.2, .42, .57), stormFar = vec3(.34, .39, .39);
+    vec3 dayNear = vec3(.39, .37, .6), duskNear = vec3(.45, .25, .5), nightNear = vec3(.07, .12, .27), stormNear = vec3(.15, .18, .19);
     vec3 far = mix(mix(mix(dayFar, duskFar, wx.x), nightFar, wx.y), stormFar, wx.z);
     vec3 near = mix(mix(mix(dayNear, duskNear, wx.x), nightNear, wx.y), stormNear, wx.z);
     vec3 c;
@@ -218,9 +218,9 @@ const fragment = `
       shade = mix(shade, vec3(.06, .1, .24), wx.y);
       mid = mix(mid, vec3(.2, .3, .5), wx.y);
       lit = mix(lit, vec3(.5, .74, .9), wx.y);
-      shade = mix(shade, vec3(.13, .15, .26), wx.z);
-      mid = mix(mid, vec3(.3, .34, .46), wx.z);
-      lit = mix(lit, vec3(.58, .62, .74), wx.z);
+      shade = mix(shade, vec3(.16, .19, .2), wx.z);
+      mid = mix(mid, vec3(.33, .38, .38), wx.z);
+      lit = mix(lit, vec3(.6, .65, .63), wx.z);
       c = mix(shade, mid, smoothstep(.2, .55, value));
       c = mix(c, lit, smoothstep(.6, .92, value));
       c = mix(c, far, vFar * .55);

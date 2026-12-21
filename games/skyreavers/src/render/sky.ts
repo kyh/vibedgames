@@ -43,7 +43,7 @@ const fragment = `
     float neb = .5 + .5 * sin(3. * az + alt * 4. + sin(az * 9.7 + alt * 5.));
     midnight += vec3(.101, .027, .148) * neb * smoothstep(.24, .69, alt);
     col = mix(col, midnight, wx.y);
-    col = mix(col, vec3(.131, .164, .301) + vec3(.145, .188, .211) * (1. - smoothstep(0., .53, alt)), wx.z * .76);
+    col = mix(col, vec3(.2, .25, .27) + vec3(.2, .23, .2) * (1. - smoothstep(0., .5, alt)), wx.z * .86);
     if (wx.y > .005 && alt > -.1) {
       float st = stars(vec2(az, alt), 37.) + .52 * stars(vec2(az, alt) + .73, 69.);
       col += vec3(.81, .978, 1.) * st * wx.y * (1. - wx.z) * smoothstep(-.02, .12, alt);
@@ -67,12 +67,12 @@ const fragment = `
     col += sunlight * sunlit;
     vec3 edge = mix(vec3(.963, .616, .411), vec3(.999, .399, .267), wx.x);
     edge = mix(edge, vec3(.183, .394, .556), wx.y);
-    edge = mix(edge, vec3(.313, .363, .499), wx.z);
+    edge = mix(edge, vec3(.42, .47, .46), wx.z);
     col = mix(col, edge, 1. - smoothstep(-.102, -.031, alt));
     float boltAz = atan(flashDir.x, -flashDir.z);
     float boltTop = asin(flashDir.y);
     float jag = .018 * sin(alt * 47. + boltAz * 13.) + .009 * sin(alt * 131. + boltAz * 7.) + .004 * sin(alt * 307.);
-    float bolt = (1. - smoothstep(.0015, .005, abs(az - boltAz - jag))) * step(-.03, alt) * step(alt, boltTop);
+    float bolt = (1. - smoothstep(.004, .011, abs(az - boltAz - jag))) * step(-.03, alt) * step(alt, boltTop);
     col = mix(col, vec3(.92, .97, 1.), bolt * smoothstep(.2, .6, wx.w));
     float arc = max(0., dot(n, flashDir));
     col += wx.w * vec3(.417, .626, .89) * (.148 + .884 * pow(arc, 21.));
@@ -141,7 +141,7 @@ export const weatherFor = (
       night = 0.32 * smooth(6, 19, stageAge);
     } else if (stage === 2) {
       dusk = 1 - fade;
-      night = 0.32 + 0.68 * fade;
+      night = 0.32 + 0.23 * fade;
       storm = smooth(0.45, 4.2, stageAge);
     } else {
       night = 1;
@@ -150,15 +150,15 @@ export const weatherFor = (
   } else if (mode === 1) {
     dusk = 1;
   } else if (mode === 2) {
-    night = 1;
+    night = 0.55;
     storm = 1;
   } else if (mode === 3) {
     night = 1;
   }
 
-  const index = Math.floor(t / 5.734);
-  const phase = mod(t, 5.734);
-  const flash = reduced ? 0 : storm * smooth(0.41, 0.54, phase) * (1 - smooth(0.57, 1.03, phase));
+  const index = Math.floor(t / 3.2);
+  const phase = mod(t, 3.2);
+  const flash = reduced ? 0 : storm * smooth(0.3, 0.42, phase) * (1 - smooth(0.5, 1.1, phase));
 
   return { dusk, flash, index, night, storm } satisfies Weather;
 };
