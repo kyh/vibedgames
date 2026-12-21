@@ -3,7 +3,7 @@ import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/conf
 import * as entrypoint from "./src/server.ts" with { type: "cf-worker" };
 
 const worker = defineWorker({
-  compatibilityDate: "2026-07-30",
+  compatibilityDate: "2026-12-16",
   compatibilityFlags: ["nodejs_compat"],
   entrypoint,
   exports: {

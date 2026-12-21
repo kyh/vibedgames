@@ -12,7 +12,7 @@ const miniflare = new Miniflare({
   workers: [
     {
       config: {
-        compatibilityDate: "2026-07-30",
+        compatibilityDate: "2026-12-16",
         env: { DB: { id: D1_DATABASE_ID, type: "d1" } },
         manifest: {
           mainModule: "index.js",

@@ -94,7 +94,7 @@ export default defineConfig(({ isPreview, mode }) => {
 
   return {
     worker: {
-      compatibilityDate: "2026-07-30",
+      compatibilityDate: "2026-12-16",
       compatibilityFlags: ["nodejs_compat"],
       entrypoint: "@tanstack/react-start/server-entry",
       env,
