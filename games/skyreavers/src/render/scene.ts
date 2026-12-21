@@ -1,0 +1,490 @@
+import * as THREE from "three";
+
+import { UP, V, basis, bearing, clamp, damp, forward, mix, smooth } from "../core/math.ts";
+import { GUN_BASES } from "../sim/arena.ts";
+import { FINALE_TIME, shipPosition } from "../sim/ship.ts";
+import type { ShipPlan } from "../sim/ship.ts";
+import type { FoeView } from "../sim/types.ts";
+import { Fx } from "./fx.ts";
+import { uniforms } from "./materials.ts";
+import { banditModel, batteryModel, flagshipModel, mineModel } from "./models/foes.ts";
+import type { Flagship } from "./models/foes.ts";
+import { buildPlane, posePlane } from "./models/plane.ts";
+import type { PlaneModel } from "./models/plane.ts";
+import { createSky } from "./sky.ts";
+import { buildWorld } from "./world.ts";
+import type { World } from "./world.ts";
+
+/** A plane's pose as any page draws it: the local pilot, a remote one, or the title hero. */
+export interface PlanePose {
+  p: THREE.Vector3;
+  yaw: number;
+  pitch: number;
+  bank: number;
+  spin: number;
+  boost: boolean;
+  shotAge: number;
+  shots: number;
+  special: number;
+  steer: number;
+}
+
+export interface ScreenPoint {
+  x: number;
+  y: number;
+  on: boolean;
+  depth: number;
+}
+
+const quatFor = (yaw: number, pitch: number) => {
+  const f = forward(yaw, pitch);
+  const r = V(Math.cos(yaw), 0, Math.sin(yaw));
+  const up = r.clone().cross(f);
+
+  return { f, q: basis(r, up, f), r, up };
+};
+
+/** The renderer, the world and every model in it; it owns nothing about the rules. */
+export const drawPlane = (m: PlaneModel, pose: PlanePose, t: number) => {
+  const { f, q, r, up } = quatFor(pose.yaw, pose.pitch);
+  m.root.visible = true;
+  m.root.position.copy(pose.p).addScaledVector(up, Math.sin(t * 4.6) * 0.087);
+  m.root.quaternion.copy(q);
+  m.root.rotateZ(pose.bank + pose.spin);
+  m.root.rotateX(0.035 + 0.018 * Math.cos(t * 4.641));
+  m.head.rotation.y = -0.493 * pose.steer;
+  m.head.rotation.z = -0.16 * pose.bank;
+  posePlane(m, t, pose.boost, pose.shotAge, pose.shots, pose.special);
+
+  return { f, r, up };
+};
+
+export class Stage {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(58, 1, 14, 9000);
+  readonly arena = new THREE.Group();
+  readonly fx: Fx;
+  readonly sky: ReturnType<typeof createSky>;
+  readonly world: World;
+  readonly ship: Flagship;
+  private readonly title = new THREE.Group();
+  private readonly titlePlanes: PlaneModel[] = [];
+  private readonly titleShip: Flagship;
+  private readonly batteries: THREE.Object3D[] = [];
+  private readonly heroes = new Map<string, PlaneModel>();
+  private readonly foes = new Map<string, THREE.Object3D>();
+  private readonly templates = new Map<string, THREE.Object3D>();
+  private lead = 0;
+  private fov = 58;
+  quake = 0;
+  width = 1;
+  height = 1;
+  portrait = false;
+
+  constructor(renderer: THREE.WebGLRenderer) {
+    this.renderer = renderer;
+    renderer.setClearColor(0x2c_2a_4a);
+    this.sky = createSky();
+    this.scene.add(this.sky.mesh);
+    this.scene.add(this.arena);
+    this.scene.add(this.title);
+    this.world = buildWorld(this.arena);
+    this.ship = flagshipModel(this.arena, true);
+    this.ship.root.visible = false;
+
+    for (const [x, y, z] of GUN_BASES) {
+      const b = batteryModel();
+      b.position.set(x, y, z);
+      b.visible = false;
+      this.arena.add(b);
+      this.batteries.push(b);
+    }
+
+    for (let i = 0; i < 3; i += 1) {
+      const m = buildPlane(i, this.title);
+      m.root.visible = false;
+      this.titlePlanes.push(m);
+    }
+
+    this.titleShip = flagshipModel(this.title, false);
+    this.titleShip.root.scale.setScalar(0.92);
+    this.fx = new Fx(this.arena, this.camera);
+    this.camera.up.set(0, 1, 0);
+  }
+
+  resize(w: number, h: number, ratio: number) {
+    this.width = w;
+    this.height = h;
+    this.portrait = h > w * 1.05;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = `${w}px`;
+    this.renderer.domElement.style.height = `${h}px`;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    uniforms.screen.value.set(w * ratio, h * ratio);
+    uniforms.inkScale.value = ratio * (Math.min(w, h) < 560 ? 0.85 : 1);
+  }
+
+  /** Where a world point lands on screen in CSS pixels. */
+  project(p: THREE.Vector3) {
+    const v = p.clone().project(this.camera);
+    const local = p.clone().applyMatrix4(this.camera.matrixWorldInverse);
+
+    const point: ScreenPoint = {
+      depth: -local.z,
+      on: local.z < 0,
+      x: ((v.x + 1) / 2) * this.width,
+      y: ((1 - v.y) / 2) * this.height,
+    };
+
+    return point;
+  }
+
+  hero(id: string, plane: number) {
+    const have = this.heroes.get(id);
+
+    if (have && have.id === plane) {
+      return have;
+    }
+
+    if (have) {
+      this.arena.remove(have.root);
+    }
+
+    const m = buildPlane(plane, this.arena);
+    m.root.scale.setScalar(1);
+    this.heroes.set(id, m);
+
+    return m;
+  }
+
+  dropHeroesExcept(ids: Set<string>) {
+    for (const [id, m] of this.heroes) {
+      if (!ids.has(id)) {
+        this.arena.remove(m.root);
+        this.heroes.delete(id);
+      }
+    }
+  }
+
+  hideHeroes() {
+    for (const m of this.heroes.values()) {
+      m.root.visible = false;
+    }
+  }
+
+  private template(key: string, make: () => THREE.Object3D) {
+    let t = this.templates.get(key);
+
+    if (!t) {
+      t = make();
+      this.templates.set(key, t);
+    }
+
+    return t.clone();
+  }
+
+  /** Show every live foe at its drawn pose; dead ones vanish (their blast is the caller's). */
+  syncFoes(views: readonly FoeView[], t: number, eye: THREE.Vector3) {
+    const seen = new Set<string>();
+    const live = new Set<number>();
+
+    for (const e of views) {
+      if (e.kind === "turret") {
+        const i = GUN_BASES.findIndex(
+          ([x, , z]) => Math.abs(x - e.p.x) < 1 && Math.abs(z - e.p.z) < 1,
+        );
+
+        const b = this.batteries[i];
+
+        if (b) {
+          live.add(i);
+          b.visible = true;
+          const head = b.getObjectByName("head");
+
+          if (e.hp > 0) {
+            b.rotation.set(0, Math.atan2(eye.x - e.p.x, eye.z - e.p.z), 0);
+
+            if (head) {
+              head.rotation.set(0, 0, 0);
+              head.visible = true;
+            }
+          } else if (head) {
+            head.rotation.set(-0.5, 0, 0.3);
+          }
+        }
+
+        continue;
+      }
+
+      if (e.kind === "engine" || e.kind === "core") {
+        continue;
+      }
+
+      if (e.hp <= 0) {
+        continue;
+      }
+
+      seen.add(e.id);
+      let m = this.foes.get(e.id);
+
+      if (!m) {
+        m =
+          e.kind === "mine"
+            ? this.template("mine", mineModel)
+            : this.template(`b${e.role}`, () => banditModel(e.role));
+        this.arena.add(m);
+        this.foes.set(e.id, m);
+      }
+
+      m.visible = true;
+      m.position.copy(e.p);
+
+      if (e.kind === "mine") {
+        m.rotation.set(0, t * 0.543 + e.p.x, t * 0.323);
+      } else {
+        m.rotation.set(e.pitch, -e.yaw, e.bank + 0.164 * e.hurt * Math.sin(t * 104), "YXZ");
+        m.scale.setScalar([1.21, 1.27, 1.23, 1.24][e.role] ?? 1.2);
+        const turret = m.getObjectByName("turret");
+
+        if (turret) {
+          turret.rotation.y = e.yaw - bearing(eye.clone().sub(e.p));
+        }
+      }
+    }
+
+    for (const [id, m] of this.foes) {
+      if (!seen.has(id)) {
+        this.arena.remove(m);
+        this.foes.delete(id);
+      }
+    }
+
+    for (const [i, b] of this.batteries.entries()) {
+      if (!live.has(i)) {
+        b.visible = false;
+      }
+    }
+  }
+
+  /** The airship: drifting on its plan, engines out as they die, falling during the finale. */
+  drawShip(
+    plan: ShipPlan | null,
+    visible: boolean,
+    clock: number,
+    engines: readonly boolean[],
+    core: boolean,
+    finaleAge: number,
+  ) {
+    const s = this.ship;
+    s.root.visible = !!plan && visible;
+
+    if (!plan || !visible) {
+      return;
+    }
+
+    if (finaleAge > 0) {
+      const fall = finaleAge * finaleAge;
+      s.root.position.copy(shipPosition(plan, clock - finaleAge));
+      s.root.position.y -= 3.41 * finaleAge + 6.68 * fall;
+      s.root.rotation.set(
+        0.18 * Math.sin(finaleAge * 0.9),
+        plan.yaw,
+        0.108 * finaleAge + 0.034 * fall,
+      );
+    } else {
+      s.root.position.copy(shipPosition(plan, clock));
+      s.root.rotation.set(0, plan.yaw, 0);
+    }
+
+    for (const [i, pod] of s.pods.entries()) {
+      pod.visible = engines[i] ?? true;
+    }
+
+    s.core.visible = core;
+    s.core.rotation.y = clock * 1.39;
+
+    for (const r of s.props) {
+      r.rotation.z = clock * 14.63;
+    }
+
+    s.root.updateMatrixWorld(true);
+  }
+
+  /** The chase camera, from the reference's feel: low, a little to the outside of the turn. */
+  follow(pose: PlanePose, dt: number, extra: number, kick: number, shotKick: number, snap = false) {
+    const { f, r, up } = quatFor(pose.yaw, pose.pitch);
+    const cam = this.camera;
+    const t = snap ? 1 : damp(6.27, dt);
+    this.lead = mix(this.lead, pose.steer, t);
+    this.fov = mix(
+      this.fov,
+      (this.portrait ? 68 : 58) + (pose.boost ? 7 : 0) + (pose.spin ? 3.25 : 0),
+      t,
+    );
+    cam.near = this.portrait ? 21.09 : 14.28;
+    const dist = this.portrait ? 28.65 : 18.92;
+    cam.position
+      .copy(pose.p)
+      .addScaledVector(f, -dist - 5 * extra)
+      .addScaledVector(up, (this.portrait ? 8.37 : 5.833) + 4 * extra)
+      .addScaledVector(r, -this.lead * 0.825);
+    cam.up
+      .copy(up)
+      .applyAxisAngle(
+        f,
+        pose.bank * -0.096 + 0.015 * Math.sin(performance.now() * 0.069) * this.quake,
+      );
+    cam.lookAt(
+      pose.p
+        .clone()
+        .addScaledVector(f, 143)
+        .addScaledVector(r, this.lead * 1.87),
+    );
+    cam.fov = this.fov;
+
+    if (shotKick > 0) {
+      cam.position.addScaledVector(f, -shotKick);
+    }
+
+    if (kick) {
+      cam.position.addScaledVector(f, -kick * 1.18);
+    }
+
+    if (this.quake) {
+      const now = performance.now() / 1000;
+      cam.position
+        .addScaledVector(r, this.quake * 1.138 * Math.sin(now * 128))
+        .addScaledVector(up, this.quake * Math.cos(now * 131));
+    }
+
+    this.commit();
+  }
+
+  /** Falling away from a shot-down plane. */
+  wreck(p: THREE.Vector3, yaw: number, pitch: number, age: number) {
+    const { f, r, up } = quatFor(yaw, pitch);
+    const cam = this.camera;
+    cam.near = 1.86;
+    const target = p.clone().addScaledVector(f, 16 * age);
+    target.y -= Math.min(53, 17 * age * age);
+    cam.position
+      .copy(p)
+      .addScaledVector(f, -24 - age * 12)
+      .addScaledVector(up, 7 + age * 4)
+      .addScaledVector(r, age * 14);
+    cam.up.copy(UP);
+    cam.lookAt(target);
+    cam.fov = this.portrait ? 79 : 64;
+    this.commit();
+  }
+
+  /** The Gorefang going down, seen wide. */
+  finale(plan: ShipPlan, clock: number, age: number) {
+    const k = age / FINALE_TIME;
+    const c = shipPosition(plan, clock - age);
+    const angle = plan.yaw + mix(-0.61, 0.69, smooth(0, FINALE_TIME, age));
+    const distance = (this.portrait ? 291 : 181) + mix(-16, 109, smooth(0.29, FINALE_TIME, age));
+    const height = mix(-36, 66, smooth(0, FINALE_TIME, age));
+    const target = c.clone().add(V(0, -11 - 4.45 * age * age, 0));
+    const cam = this.camera;
+    cam.near = 2.1;
+    cam.position.copy(target).addScaledVector(V(Math.sin(angle), 0, Math.cos(angle)), distance);
+    cam.position.y += height + Math.sin(8 * age) * this.quake * 2;
+    cam.up.copy(UP);
+    cam.lookAt(target);
+    cam.rotateZ(0.036 * Math.sin(age * 1.43));
+    cam.fov = (this.portrait ? 68 : 52) + 8 * k;
+    this.commit();
+  }
+
+  /** A slow orbit over the arena: spectating with nobody left, or behind results. */
+  orbit(clock: number) {
+    const cam = this.camera;
+    const a = clock * 0.05;
+    cam.near = 4;
+    cam.position.set(Math.sin(a) * 520, 190, Math.cos(a) * 520);
+    cam.up.copy(UP);
+    cam.lookAt(0, 30, 0);
+    cam.fov = this.portrait ? 70 : 56;
+    this.commit();
+  }
+
+  /** The hangar card: the chosen plane up close over the sea, the airship behind. */
+  titleShot(plane: number, t: number) {
+    const cam = this.camera;
+    this.title.visible = true;
+    this.hideHeroes();
+    this.ship.root.visible = false;
+    cam.near = 0.6;
+    cam.fov = this.portrait ? 64 : 42;
+    cam.position.set(0, 72, 640);
+    cam.up.copy(UP);
+    cam.lookAt(-30, 92, 0);
+    cam.updateMatrixWorld();
+    const right = V(1, 0, 0).applyQuaternion(cam.quaternion);
+    const fwd = V(0, 0, -1).applyQuaternion(cam.quaternion);
+    const camUp = V(0, 1, 0).applyQuaternion(cam.quaternion);
+
+    for (const [i, m] of this.titlePlanes.entries()) {
+      m.root.visible = i === plane;
+
+      if (i !== plane) {
+        continue;
+      }
+
+      const spot = cam.position
+        .clone()
+        .addScaledVector(fwd, this.portrait ? 26 : 19)
+        .addScaledVector(right, this.portrait ? 0 : 5.2)
+        .addScaledVector(camUp, (this.portrait ? -4.2 : -1.6) + Math.sin(t * 1.3) * 0.25);
+
+      const yaw = bearing(fwd) + 2.55;
+      const { q } = quatFor(yaw, -0.06);
+      m.root.position.copy(spot);
+      m.root.quaternion.copy(q);
+      m.root.rotateZ(-0.32 + Math.sin(t * 0.9) * 0.05);
+      posePlane(m, t, false, 10, 0, 0);
+    }
+
+    const ship = this.titleShip.root;
+    ship.position.set(-80 + Math.sin(t * 0.07) * 20, 150, 330);
+    ship.rotation.set(0, 0.35, 0.03 * Math.sin(t * 0.4));
+
+    for (const r of this.titleShip.props) {
+      r.rotation.z = t * 14.63;
+    }
+
+    this.commit();
+  }
+
+  hideTitle() {
+    this.title.visible = false;
+  }
+
+  private commit() {
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+  }
+
+  render(t: number) {
+    uniforms.clock.value = t;
+    this.sky.mesh.position.copy(this.camera.position);
+    this.world.update(t);
+    this.fx.eye.copy(this.camera.position);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Scene budgets for diagnostics. */
+  stats() {
+    const info = this.renderer.info.render;
+
+    return { calls: info.calls, triangles: info.triangles };
+  }
+
+  quakeDecay(dt: number) {
+    this.quake = clamp(this.quake - dt, 0, 1);
+  }
+}
