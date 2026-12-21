@@ -253,7 +253,7 @@ export class Input {
         },
         {
           id: "special",
-          label: "SPECIAL",
+          label: "GADGET",
           position: (v) => ({ x: right(v, 88), y: bottom(v, 196) }),
           radius: 38,
         },
@@ -265,7 +265,7 @@ export class Input {
         },
         {
           id: "pursue",
-          label: "PURSUE",
+          label: "CHASE",
           position: (v) => ({ x: right(v, 190), y: bottom(v, 160) }),
           radius: 34,
         },

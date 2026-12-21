@@ -152,23 +152,29 @@ export const banditModel = (role: number) => {
 
 export const mineModel = () => {
   const b = new Art();
-  b.orb([0, 0, 0], [3.37, 3.37, 3.37], C.iron, 0, undefined, 9);
+  b.orb([0, 1.6, 0], [3.5, 4.2, 3.5], C.coral, 0, undefined, 12);
 
-  for (const s of [-1, 1]) {
-    b.ring([0, s * 1.12, 0], 3.05, 0.31, C.coral, 1, [PI / 2, 0, 0], 12);
-    b.rod([0, 0, s * 3.12], [0, 0, s * 3.4], 1.54, C.ink);
-    b.rod([0, 0, s * 3.41], [0, 0, s * 3.52], 1.12, 0xff_26_13, 4);
-    spike(b, [0, s * 3, 0], [0, s * 6, 0], 0.87);
-
-    for (let j = 0; j < 5; j += 1) {
-      const a = (j * TAU) / 5 + 0.614 * s;
-      const p = (r: number) => [r * Math.cos(a), r * 0.45 * s, r * Math.sin(a)] as const;
-      spike(b, p(2.72), p(5.47), 0.81);
-    }
+  for (const [y, r] of [
+    [-0.5, 3.18],
+    [1.6, 3.62],
+    [3.7, 3.18],
+  ] as const) {
+    b.ring([0, y, 0], r, 0.34, C.ivory, 1, [PI / 2, 0, 0], 14);
   }
 
+  b.orb([0, 5.9, 0], [0.9, 0.5, 0.9], C.brass, 1);
+  b.rod([0, -2.4, 0], [0, -4.4, 0], 0.22, C.ink);
+
+  for (let j = 0; j < 4; j += 1) {
+    const a = (j * TAU) / 4;
+    b.rod([0, -2.5, 0], [2.2 * Math.cos(a), -0.6, 2.2 * Math.sin(a)], 0.12, C.ink);
+  }
+
+  b.rod([0, -4.3, 0], [0, -6.6, 0], 1.45, C.iron, 0, 10);
+  b.rod([0, -4.6, 0], [0, -4.9, 0], 1.6, C.lemon, 1, 10);
+  b.orb([0, -5.4, 1.45], [0.45, 0.45, 0.45], 0xff_26_13, 4);
   const root = new THREE.Group();
-  b.make(root);
+  b.make(root, ink.line);
 
   return root;
 };

@@ -1,7 +1,7 @@
 # Skyreavers
 
 A co-op dieselpunk air raid in Three.js: up to four pilots fly against one
-sky pirate armada, scatter its patrol, spike its flak guns, cripple the
+sky pirate armada, thin its escort, spike its flak guns, cripple the
 airship Dreadnought's four engine pods and gut its boiler. Cel-shaded planes with
 ink outlines, painted sky and big comic bursts; every mesh, texture and sound
 is made in code. Online through `@vibedgames/multiplayer`; alone or offline it
@@ -31,28 +31,32 @@ pnpm --filter @repo/skyreavers build
 
 | Input                                      | Action                     |
 | ------------------------------------------ | -------------------------- |
-| Mouse / WASD (pad left stick, touch stick) | fly                        |
-| LMB / Space (pad RT or A, touch FIRE)      | guns (heat up, jam if hot) |
-| RMB / X (pad X, touch SPECIAL)             | special weapon             |
-| Wheel / C / 1–4 (pad Y)                    | switch special             |
-| F (pad B)                                  | pursue the marked target   |
+| Mouse / WASD (pad left stick, touch stick) | steer                      |
+| LMB / Space (pad RT or A, touch FIRE)      | fire (heat up, jam if hot) |
+| RMB / X (pad X, touch GADGET)              | gadget                     |
+| Wheel / C / 1–4 (pad Y)                    | next gadget                |
+| F (pad B)                                  | chase the marked target    |
 | Q / E or MMB (pad LB / RB)                 | barrel roll, dodges fire   |
-| Shift (pad LT)                             | boost while the bar lasts  |
+| Shift (pad LT)                             | afterburner while it lasts |
 | 🔊 button (title screen, pause)            | mute                       |
 
 ## Rules
 
-- **Planes**: Rust Hound (all-rounder), Hornet Mk II (fast, light, cool
-  gatling), Boarhide (slow, armoured, heavy guns). Guns build heat; past the
-  top they jam until cool.
-- **Specials**: rocket swarm (six guided rockets), tesla cannon (chain stun),
-  flamethrower (burning cone), magnetic harpoon (reel a plane in). Each has
-  its own cooldown.
-- **Pursue** steers you onto the marked target for a few seconds (8 on Rookie,
-  4 on Raider, 2.5 on Ace), then rests.
-- **The raid**: patrol, then the flak batteries on the airship, then its four
+- **Planes**: Rust Hound (all-rounder), Swiftlet (fast, light, cool
+  gatling), Boarhide (slow, armoured, heavy guns). Barrels build heat; past
+  the top they jam until cool.
+- **Gadgets**: seekers (six homing darts), arc coil (shock that jumps foe to
+  foe), scorcher (short flame cone), grapple line (pull a fighter in). Each
+  has its own cooldown.
+- **Chase** steers you onto the marked target for a few seconds (8 on Cadet,
+  4 on Veteran, 2.5 on Daredevil), then rests.
+- **The raid**: the escort, then the flak batteries on the airship, then its four
   engine pods, then the exposed boiler. Bombers, rammers, aces and mines join
   as it goes on.
+- **Fair play**: the host only counts a guest's hit when that pilot is alive,
+  within its weapon's range of the foe (and facing it, for guns, flame and
+  grapple), and within what that weapon can deal per second. Grapples are
+  limited to one per 3.5 s per pilot.
 - **Crew**: the score is shared, the planes are not. A downed pilot respawns
   while they have planes left; the raid is lost when every pilot is out.
 

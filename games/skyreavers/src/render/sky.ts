@@ -107,7 +107,7 @@ export const createSky = () => {
   return { mesh, sortie };
 };
 
-export const SKY_MODES = ["AUTO SKY", "SUNSET", "STORM", "NIGHT", "DAY"] as const;
+export const SKY_MODES = ["AUTO", "SUNSET", "STORM", "NIGHT", "DAY"] as const;
 
 export interface Weather {
   dusk: number;

@@ -16,11 +16,11 @@ export const HANGAR: readonly Kit[] = [
   {
     armor: 120,
     damage: 9,
-    gun: "Twin chatterguns",
+    gun: "Chattergun pair",
     heat: 4.35,
     name: "Rust Hound",
     paint: 0xf2_2c_13,
-    role: "FIGHTER",
+    role: "ALL-ROUNDER",
     shot: 0.086,
     speed: 66,
     trim: 0xff_bf_17,
@@ -31,9 +31,9 @@ export const HANGAR: readonly Kit[] = [
     damage: 6,
     gun: "Buzzsaw gatling",
     heat: 2.77,
-    name: "Hornet Mk II",
+    name: "Swiftlet",
     paint: 0xff_b9_08,
-    role: "INTERCEPTOR",
+    role: "SPEEDSTER",
     shot: 0.052,
     speed: 79,
     trim: 0xf1_39_15,
@@ -42,11 +42,11 @@ export const HANGAR: readonly Kit[] = [
   {
     armor: 160,
     damage: 19,
-    gun: "Twin thumpers",
+    gun: "Thumper pair",
     heat: 13,
     name: "Boarhide",
     paint: 0x00_b9_b2,
-    role: "HEAVY",
+    role: "HEAVYWEIGHT",
     shot: 0.294,
     speed: 57,
     trim: 0xff_81_1a,
@@ -68,37 +68,37 @@ export const SPECIALS: readonly Special[] = [
   {
     color: "#ffc032",
     cos: 0.768,
-    name: "SWARM",
+    name: "SEEKERS",
     range: 570,
-    tip: "6 GUIDED ROCKETS",
-    title: "Rocket swarm",
+    tip: "SIX HOMING DARTS",
+    title: "Seeker rack",
     wait: 4.8,
   },
   {
     color: "#68e6ff",
     cos: 0.89,
-    name: "TESLA",
+    name: "ARC",
     range: 342,
-    tip: "CHAIN STUN  /  340 M",
-    title: "Tesla cannon",
+    tip: "SHOCK JUMPS FOE TO FOE",
+    title: "Arc coil",
     wait: 5.4,
   },
   {
     color: "#ff7640",
     cos: 0.925,
-    name: "FIRE",
+    name: "SCORCH",
     range: 129,
-    tip: "BURN CONE  /  130 M",
-    title: "Flamethrower",
+    tip: "SHORT FLAME CONE",
+    title: "Scorcher",
     wait: 3.85,
   },
   {
     color: "#91ffa7",
     cos: 0.906,
-    name: "HOOK",
+    name: "GRAPPLE",
     range: 360,
-    tip: "REEL IN  /  360 M",
-    title: "Magnetic harpoon",
+    tip: "PULLS A FIGHTER IN CLOSE",
+    title: "Grapple line",
     wait: 4.15,
   },
 ];
@@ -124,12 +124,12 @@ export const LEVELS: readonly Level[] = [
     damage: 0.68,
     lives: 3,
     lock: 8,
-    name: "ROOKIE",
+    name: "CADET",
     points: 0.75,
     reload: 1.27,
     repair: 1,
     rest: 1.5,
-    tip: "8s pursuit  /  Light fire  /  ×0.75",
+    tip: "LONG CHASE · SOFT FIRE · SCORE ×0.75",
   },
   {
     armor: 1.05,
@@ -137,12 +137,12 @@ export const LEVELS: readonly Level[] = [
     damage: 1,
     lives: 3,
     lock: 4,
-    name: "RAIDER",
+    name: "VETERAN",
     points: 1,
     reload: 0.97,
     repair: 0.48,
     rest: 3,
-    tip: "4s pursuit  /  3 planes  /  ×1.0",
+    tip: "4S CHASE · 3 PLANES · SCORE ×1",
   },
   {
     armor: 1.16,
@@ -150,24 +150,24 @@ export const LEVELS: readonly Level[] = [
     damage: 1.18,
     lives: 2,
     lock: 2.5,
-    name: "ACE",
+    name: "DAREDEVIL",
     points: 1.5,
     reload: 0.79,
     repair: 0.26,
     rest: 4,
-    tip: "2.5s pursuit  /  2 planes  /  ×1.5",
+    tip: "2.5S CHASE · 2 PLANES · SCORE ×1.5",
   },
 ];
 
 const pickOr = <T>(list: readonly T[], i: number, fallback: T) => list[i] ?? fallback;
 
-const RAIDER: Level = {
+const VETERAN: Level = {
   armor: 1.05,
   cone: 0.974,
   damage: 1,
   lives: 3,
   lock: 4,
-  name: "RAIDER",
+  name: "VETERAN",
   points: 1,
   reload: 0.97,
   repair: 0.48,
@@ -175,22 +175,22 @@ const RAIDER: Level = {
   tip: "",
 };
 
-const JACKAL: Kit = {
+const HOUND: Kit = {
   armor: 120,
   damage: 9,
-  gun: "Twin chatterguns",
+  gun: "Chattergun pair",
   heat: 4.35,
   name: "Rust Hound",
   paint: 0xf2_2c_13,
-  role: "FIGHTER",
+  role: "ALL-ROUNDER",
   shot: 0.086,
   speed: 66,
   trim: 0xff_bf_17,
   turn: 1.59,
 };
 
-export const levelAt = (i: number) => pickOr(LEVELS, i, LEVELS[1] ?? RAIDER);
-export const kitAt = (i: number) => pickOr(HANGAR, i, HANGAR[0] ?? JACKAL);
+export const levelAt = (i: number) => pickOr(LEVELS, i, LEVELS[1] ?? VETERAN);
+export const kitAt = (i: number) => pickOr(HANGAR, i, HANGAR[0] ?? HOUND);
 
 export interface PilotRole {
   tag: string;
@@ -279,7 +279,7 @@ export const CONTRACTS: readonly Contract[] = [
     kind: "RAID",
     name: "IRON GALE",
     steps: [
-      ["SCATTER THE PATROL", "Clear all three patrol waves"],
+      ["THIN THE ESCORT", "Down all three escort flights"],
       ["SPIKE THE FLAK GUNS", "Knock out three gun batteries"],
       ["KILL THE ENGINES", "Blow all four Dreadnought engine pods"],
       ["GUT THE BOILER", "Destroy the exposed reactor"],

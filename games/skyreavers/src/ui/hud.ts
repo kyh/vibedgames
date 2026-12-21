@@ -515,7 +515,7 @@ export class Hud {
     text(g, "BOOST", 36, y + 49, 12, CREAM);
     segments(g, 96, y + 42, 128, 14, 10, s.boost / 100, s.empty ? RED : CYAN);
     plate(g, 22, y + 70, 262, 30);
-    text(g, s.jam ? "COOL" : "GUNS", 36, y + 85, 12, s.jam ? RED : CREAM);
+    text(g, s.jam ? "COOL" : "BARRELS", 36, y + 85, 12, s.jam ? RED : CREAM);
     segments(g, 96, y + 78, 166, 14, 12, s.heat / 100, s.heat > 70 ? RED : GOLD);
     this.specialSlot(s, y);
   }
@@ -524,35 +524,34 @@ export class Hud {
     const { g } = this;
     const def = SPECIALS[s.special] ?? SPECIALS[0];
     const cd = s.cooldowns[s.special] ?? 0;
+    const tint = def?.color ?? CREAM;
     plate(g, 22, y + 106, 262, 34);
-    plate(g, 28, y + 111, 34, 24, GOLD, 0.15);
-    text(g, this.touch ? "SP" : "RMB", 45, y + 123, 10, NAVY_SOLID, "center");
-    text(g, def?.name ?? "", 70, y + 123, 15, def?.color ?? CREAM);
+    g.fillStyle = tint;
+    g.fillRect(22, y + 106, 5, 34);
+    text(g, def?.name ?? "", 38, y + 123, 15, tint);
+    g.fillStyle = "rgba(255,255,255,0.14)";
+    g.fillRect(136, y + 119, 82, 8);
+    g.fillStyle = cd > 0 ? "rgba(255,243,209,0.6)" : tint;
+    g.fillRect(136, y + 119, 82 * (1 - cd), 8);
 
-    if (cd > 0) {
-      plate(g, 146, y + 112, 64, 22, "rgba(255,255,255,0.12)", 0.15);
-      g.fillStyle = def?.color ?? GOLD;
-      g.fillRect(150, y + 131, 56 * (1 - cd), 2);
-      text(g, "LOAD", 178, y + 123, 11, CREAM, "center");
-    } else {
-      plate(g, 146, y + 112, 64, 22, GOLD, 0.15);
-      text(g, "READY", 178, y + 123, 11, NAVY_SOLID, "center");
+    if (cd <= 0) {
+      text(g, "ARMED", 177, y + 113, 9, tint, "center");
     }
 
-    for (let i = 0; i < 4; i += 1) {
-      const x = 222 + i * 14;
-      text(
-        g,
-        String(i + 1),
-        x,
-        y + 120,
-        11,
-        i === s.special ? GOLD : "rgba(255,243,209,0.55)",
-        "center",
-      );
+    for (let i = 0; i < SPECIALS.length; i += 1) {
+      const x = 236 + i * 12;
+      const on = i === s.special;
+      g.beginPath();
+      g.arc(x, y + 123, on ? 5 : 3.5, 0, Math.PI * 2);
       g.fillStyle =
         (s.cooldowns[i] ?? 0) > 0 ? "rgba(255,255,255,0.25)" : (SPECIALS[i]?.color ?? CREAM);
-      g.fillRect(x - 5, y + 130, 10, 3);
+      g.fill();
+
+      if (on) {
+        g.strokeStyle = CREAM;
+        g.lineWidth = 1.5;
+        g.stroke();
+      }
     }
   }
 
@@ -658,7 +657,7 @@ export class Hud {
         cx - 19,
         cy - r - 32,
         12,
-        s.pursuit === "PURSUE" ? CREAM : GOLD,
+        s.pursuit === "CHASE" ? CREAM : GOLD,
         "center",
       );
     }

@@ -5,10 +5,10 @@ import { CONTRACTS, HANGAR, LEVELS, SPECIALS } from "../sim/planes.ts";
 import { SKY_MODES } from "../render/sky.ts";
 
 const ICONS = [
-  "M5 19l3-7 9-9 4-1-1 4-9 9-7 3zM9 10H4l-2 4 4-1M14 15v5l4-2v-4M4 20l-2 2",
-  "M13 2L4 14h7l-2 8 11-13h-7z",
-  "M12 2c1 5-4 6-4 11a4 4 0 0 0 8 0c0-2-1-3-1-3 2 1 4 3 4 6a7 7 0 0 1-14 0C5 9 11 7 12 2z",
-  "M3 21L18 6M10 6l11-4-4 11-2-6zM4 12c3 7 7 9 10 6",
+  "M2 15l6-1.5-1.5 6zM8 9l6-1.5-1.5 6zM14 3l6-1.5-1.5 6z",
+  "M4 3h16M4 21h16M7 3l10 3.6L7 10.2l10 3.6L7 17.4l10 3.6",
+  "M6 21c-2-4 2-6 0-10 3 2 4 5 3 8M12 21c-2-5 3-8 0-14 4 3 6 8 4 14M18 21c-1-3 2-5 0-9 3 2 3 6 2 9",
+  "M12 2v10M12 12c-5 0-7 3-7 7l3-2M12 12c5 0 7 3 7 7l-3-2M12 12v8M9 2h6",
 ] as const;
 
 const svg = (path: string, filled: boolean) => {
@@ -60,7 +60,7 @@ const LOGO = `
   </g>
   <circle cx="86" cy="110" r="14" fill="#e8401f" stroke="#1a162e" stroke-width="5"/>
   <text x="372" y="136" text-anchor="middle" class="logo-word" stroke="#1a162e" stroke-width="12" paint-order="stroke" fill="url(#lg-gold)">SKYREAVERS</text>
-  <path d="M250 166 L520 166 L510 196 L240 196 Z" fill="#e8401f" stroke="#1a162e" stroke-width="5"/>
+  <path d="M250 166 L520 166 L510 196 L240 196 Z" fill="#c4300f" stroke="#1a162e" stroke-width="5"/>
   <text x="380" y="188" text-anchor="middle" class="logo-tag" fill="#fff3d1">FOUR-PILOT AIR RAID</text>
 </svg>`;
 
@@ -91,11 +91,11 @@ export class Menu {
   private readonly flight: HTMLElement;
   private readonly planeName: HTMLElement;
   private readonly planeRole: HTMLElement;
-  private readonly planeCount: HTMLElement;
   private readonly planeStats: HTMLElement;
   private readonly specialName: HTMLElement;
   private readonly specialTip: HTMLElement;
   private readonly specialButtons: HTMLButtonElement[] = [];
+  private readonly planeTiles: HTMLButtonElement[] = [];
   private readonly levelLabel: HTMLElement;
   private readonly skyLabel: HTMLElement;
   private readonly againLabel: HTMLElement;
@@ -120,27 +120,20 @@ export class Menu {
     brand.append(logo);
     const play = el("button", "takeoff");
     play.type = "button";
-    play.append(
-      el("span", "takeoff-chev", "»"),
-      el("span", "takeoff-label", "LAUNCH"),
-      el("kbd", "", "ENTER ↵"),
-    );
+    play.append(el("span", "takeoff-label", "SCRAMBLE!"), el("kbd", "", "ENTER"));
     play.addEventListener("click", () => {
       opts.onPlay();
     });
     const mission = el("button", "mission-pick");
     mission.type = "button";
-    mission.append(
-      el("span", "mission-tag", "CO-OP RAID"),
-      el("span", "mission-name", "IRON GALE  /  "),
-    );
+    mission.append(el("span", "mission-tag", "DIFFICULTY"));
     this.levelLabel = el("span", "mission-level");
     mission.append(this.levelLabel, el("span", "mission-chev", "›"));
     mission.addEventListener("click", () => {
       this.setLevel((this.level + 1) % LEVELS.length);
       opts.click();
     });
-    this.crewNote = el("div", "crew-note", "Up to 4 pilots per raid  ·  joins the next open sky");
+    this.crewNote = el("div", "crew-note");
     const nameRow = el("label", "callsign");
     nameRow.append(el("span", "", "CALLSIGN"));
     const name = el("input");
@@ -161,27 +154,25 @@ export class Menu {
     const head = el("div", "hangar-head");
     head.append(el("span", "hangar-title", "HANGAR"), nameRow);
     const picker = el("div", "plane-pick");
-    const prev = el("button", "arrow", "‹");
-    prev.type = "button";
-    prev.setAttribute("aria-label", "Previous plane");
-    const next = el("button", "arrow", "›");
-    next.type = "button";
-    next.setAttribute("aria-label", "Next plane");
+    const tiles = el("div", "plane-tiles");
+
+    for (const [i, kit] of HANGAR.entries()) {
+      const tile = el("button", "plane-tile", kit.name.toUpperCase());
+      tile.type = "button";
+      tile.addEventListener("click", () => {
+        this.setPlane(i);
+        opts.click();
+      });
+      this.planeTiles.push(tile);
+      tiles.append(tile);
+    }
+
     const card = el("div", "plane-card");
-    this.planeCount = el("small", "plane-count");
     this.planeName = el("strong", "plane-name");
     this.planeRole = el("span", "plane-role");
     this.planeStats = el("div", "plane-stats");
-    card.append(this.planeCount, this.planeName, this.planeRole, this.planeStats);
-    prev.addEventListener("click", () => {
-      this.setPlane((this.plane + HANGAR.length - 1) % HANGAR.length);
-      opts.click();
-    });
-    next.addEventListener("click", () => {
-      this.setPlane((this.plane + 1) % HANGAR.length);
-      opts.click();
-    });
-    picker.append(prev, card, next);
+    card.append(this.planeName, this.planeRole, this.planeStats);
+    picker.append(tiles, card);
     const specials = el("div", "special-pick");
     const info = el("div", "special-info");
     this.specialName = el("strong");
@@ -195,7 +186,7 @@ export class Menu {
       b.title = `${i + 1}  ${def.title}`;
       b.setAttribute("aria-label", def.title);
       b.style.setProperty("--slot", def.color);
-      b.append(svg(ICONS[i] ?? ICONS[0], i === 1 || i === 2));
+      b.append(svg(ICONS[i] ?? ICONS[0], i === 0));
       b.addEventListener("click", () => {
         this.setSpecial(i);
         opts.click();
@@ -206,14 +197,16 @@ export class Menu {
 
     specials.append(info, slots);
     const brief = el("ol", "briefing");
+    const [contract] = CONTRACTS;
+    const op = el("div", "briefing-head", `OPERATION ${contract?.name ?? ""}`);
 
-    for (const [step, goal] of CONTRACTS[0]?.steps ?? []) {
+    for (const [step, goal] of contract?.steps ?? []) {
       const item = el("li");
       item.append(el("strong", "", step), el("small", "", goal));
       brief.append(item);
     }
 
-    side.append(head, picker, specials, mission, this.crewNote, brief, play);
+    side.append(head, picker, specials, mission, this.crewNote, op, brief, play);
     const tools = el("div", "title-tools");
     const sky = el("button", "tool");
     sky.type = "button";
@@ -228,14 +221,14 @@ export class Menu {
     const bar = el("div", "keys-bar");
 
     for (const [k, v] of [
-      ["Mouse / WASD", "Fly"],
-      ["LMB / Space", "Guns"],
-      ["RMB / X", "Special"],
-      ["Wheel / C", "Switch"],
-      ["F", "Pursue"],
-      ["MMB / Q E", "Roll"],
-      ["Shift", "Boost"],
-      ["Esc", "Pause"],
+      ["Mouse / WASD", "Steer"],
+      ["Shift", "Afterburner"],
+      ["LMB / Space", "Fire"],
+      ["F", "Chase target"],
+      ["RMB / X", "Gadget"],
+      ["Q E / MMB", "Barrel roll"],
+      ["C / Wheel", "Next gadget"],
+      ["Esc", "Menu"],
     ] as const) {
       const item = el("span", "key");
       item.append(el("kbd", "", k), el("span", "", v));
@@ -249,7 +242,7 @@ export class Menu {
     const again = el("button", "takeoff small");
     again.type = "button";
     this.againLabel = el("span", "takeoff-label", "FLY AGAIN");
-    again.append(el("span", "takeoff-chev", "»"), this.againLabel, el("kbd", "", "ENTER"));
+    again.append(this.againLabel, el("kbd", "", "ENTER"));
     again.addEventListener("click", () => {
       opts.onAgain();
     });
@@ -292,7 +285,10 @@ export class Menu {
       return;
     }
 
-    this.planeCount.textContent = `BAY ${i + 1}/${HANGAR.length}`;
+    for (const [j, tile] of this.planeTiles.entries()) {
+      tile.setAttribute("aria-pressed", String(i === j));
+    }
+
     this.planeName.textContent = kit.name.toUpperCase();
     this.planeRole.textContent = `${kit.role}  ·  ${kit.gun.toUpperCase()}`;
     this.planeStats.replaceChildren();
@@ -335,7 +331,7 @@ export class Menu {
     this.level = i;
     const lv = LEVELS[i] ?? LEVELS[1];
     this.levelLabel.textContent = lv?.name ?? "";
-    this.crewNote.textContent = `${lv?.tip ?? ""}  ·  up to 4 pilots`;
+    this.crewNote.textContent = `${lv?.tip ?? ""} · UP TO 4 PILOTS`;
 
     if (notify) {
       this.opts.onLevel(i);
@@ -344,7 +340,7 @@ export class Menu {
 
   setSky(i: number, notify = true) {
     this.sky = i;
-    this.skyLabel.textContent = SKY_MODES[i] ?? "AUTO SKY";
+    this.skyLabel.textContent = `WEATHER · ${SKY_MODES[i] ?? "AUTO"}`;
 
     if (notify) {
       this.opts.onSky(i);

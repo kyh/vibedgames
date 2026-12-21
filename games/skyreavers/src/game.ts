@@ -277,9 +277,7 @@ const pursuitLabel = (p: Pilot, timed: number) => {
     return `${(Math.ceil(p.rest * 10) / 10).toFixed(1)}s`;
   }
 
-  return p.focus && p.lock !== null && timed > 0
-    ? `RELEASE  ${p.assistLeft.toFixed(1)}s`
-    : "PURSUE";
+  return p.focus && p.lock !== null && timed > 0 ? `RELEASE  ${p.assistLeft.toFixed(1)}s` : "CHASE";
 };
 
 const trackRemote = (r: Remote, f: PilotPose, dt: number) => {
@@ -312,7 +310,7 @@ const pilotHud = (p: Pilot | null, timed: number, special: number) => {
       lives: 0,
       max: 100,
       out: false,
-      pursuit: "PURSUE",
+      pursuit: "CHASE",
       red: 0,
       side: 0,
       special,
@@ -1966,7 +1964,7 @@ export class Game {
     if (this.tipShown === 0 && run.phase === "fly" && this.now() - run.phaseAt > 1.2) {
       this.tipShown = 1;
       this.info(
-        this.input.flying && isTouch() ? "PURSUE TRACKS THE TARGET" : "HOLD F TO PURSUE THE TARGET",
+        this.input.flying && isTouch() ? "CHASE TRACKS THE TARGET" : "HOLD F TO CHASE THE TARGET",
         2.2,
       );
     }
@@ -2216,20 +2214,22 @@ export class Game {
         this.viewList.filter((v) => v.objective && v.hp > 0 && v.kind === "fighter").length +
         run.pending;
 
-      return `${Math.max(0, total - left)} / ${total}`;
+      return `${Math.min(total, left)} LEFT`;
     }
 
     if (run.stage === 1) {
-      return `${3 - alive("turret")} / 3`;
+      return `${alive("turret")} LEFT`;
     }
 
     if (run.stage === 2) {
-      return `${4 - alive("engine")} / 4`;
+      return `${alive("engine")} LEFT`;
     }
 
     const core = this.viewList.find((v) => v.kind === "core");
 
-    return core ? `${Math.round((100 * Math.max(0, core.hp)) / Math.max(1, core.max))}%` : "0%";
+    return core
+      ? `HULL ${Math.round((100 * Math.max(0, core.hp)) / Math.max(1, core.max))}%`
+      : "HULL 0%";
   }
 
   private bracketsFor(p: Pilot) {

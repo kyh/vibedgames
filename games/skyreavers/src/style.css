@@ -142,16 +142,18 @@ kbd {
   background: var(--gold);
   color: var(--navy);
   font-size: clamp(22px, 2.8vw, 36px);
-  clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
-  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.18);
+  border-radius: 10px;
+  outline: 3px solid var(--navy);
+  box-shadow:
+    inset 0 -6px 0 rgba(0, 0, 0, 0.18),
+    0 6px 0 var(--red);
   cursor: pointer;
   transition: transform 0.12s ease;
 }
 
 .takeoff:hover,
 .takeoff:focus-visible {
-  transform: translateX(4px) scale(1.03);
-  outline: none;
+  transform: translateY(-2px) scale(1.02);
 }
 
 .takeoff kbd {
@@ -224,18 +226,32 @@ kbd {
 
 .plane-pick {
   display: flex;
-  align-items: stretch;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.arrow {
-  flex: none;
-  width: 40px;
-  border: 0;
+.plane-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.plane-tile {
+  min-height: 40px;
+  padding: 6px 4px;
+  border: 2px solid rgba(255, 243, 209, 0.25);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cream);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.plane-tile[aria-pressed="true"] {
+  border-color: var(--gold);
   background: var(--gold);
   color: var(--navy);
-  font-size: 34px;
-  cursor: pointer;
 }
 
 .plane-card {
@@ -248,11 +264,6 @@ kbd {
   padding: 10px 14px 12px;
   background: rgba(255, 255, 255, 0.07);
   border-bottom: 4px solid var(--red);
-}
-
-.plane-count {
-  color: var(--gold);
-  font-size: 13px;
 }
 
 .plane-name {
@@ -348,6 +359,12 @@ kbd {
   flex-direction: column;
   align-items: flex-end;
   gap: 10px;
+}
+
+.briefing-head {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--gold);
 }
 
 .briefing {
