@@ -1948,6 +1948,10 @@ export class Game {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const w = weatherFor(this.options.sky, live, stageN, stageAge, t, t, reduced);
     uniforms.climate.value.set(w.dusk, w.night, w.storm, w.flash);
+    const bolt = w.index * 2.4;
+    uniforms.flashDir.value
+      .set(Math.sin(bolt), 0.12 + 0.06 * Math.sin(w.index * 1.7), -Math.cos(bolt))
+      .normalize();
     this.stage.sky.sortie.value = live ? 1 : 0;
   }
 

@@ -54,11 +54,11 @@ const oceanMaterial = (hangar: boolean) =>
         c += vec3(.891, .533, .197) * glint * smoothstep(.594, .747, light);
         c = mix(c, vec3(1., .969, .681), glint * smoothstep(.705, .73, light));
         c = mix(c, vec3(.971, .616, .415), smoothstep(mix(1180., 492., hangar), mix(2330., 1720., hangar), d));
-        vec3 copper = mix(vec3(.147, .091, .229), vec3(.491, .209, .297), light + .12 * h);
-        copper = mix(copper, vec3(.992, .367, .152), hz * .66);
+        vec3 copper = mix(vec3(.075, .12, .23), vec3(.25, .3, .42), light + .12 * h);
+        copper = mix(copper, vec3(.78, .47, .45), hz * .6);
         copper += vec3(.74, .33, .113) * glint * (.31 + .72 * light);
         copper += vec3(.946, .639, .385) * glint * smoothstep(.645, .707, light);
-        copper += vec3(.531, .274, .212) * smoothstep(.783, .808, light);
+        copper += vec3(.42, .36, .4) * smoothstep(.783, .808, light);
         c = mix(c, copper, wx.x);
         vec3 night = mix(vec3(.013, .038, .142), vec3(.012, .247, .421), .697 * h + .357 * light);
         night += vec3(.184, .627, .823) * (.416 * glint * light + smoothstep(.711, .758, light) * (.186 + .764 * glint));
@@ -313,6 +313,46 @@ const TERRACES = [
   [0, 0.61, 0xf7_9e_45],
 ] as const;
 
+const spireDressing = (b: Art, rand: () => number) => {
+  for (const [ring, yy, rr] of [
+    [0, -0.55, 0.62],
+    [1, -1.12, 0.86],
+  ] as const) {
+    for (let i = 0; i < 9; i += 1) {
+      const a = ((i + ring * 0.5) * TAU) / 9;
+      const lit = (i + ring) % 3 === 0;
+      b.box(
+        [Math.sin(a) * rr, yy, Math.cos(a) * rr],
+        [0.09, 0.12, 0.03],
+        lit ? C.lemon : C.ink,
+        lit ? 4 : 1,
+        [0, a, 0],
+      );
+    }
+  }
+
+  const hang = rand() * TAU;
+
+  for (const k of [0, 1]) {
+    const a = hang + k * 0.5;
+    const bx = Math.sin(a) * 0.64;
+    const bz = Math.cos(a) * 0.64;
+    b.box([bx, -0.3, bz], [0.2, 0.5, 0.02], k ? C.blood : 0x1f_2e_4a, 0, [0, a, 0]);
+    checks(b, bx, -0.52, bz + 0.01, 0.2, 0.06, 4, 1);
+  }
+
+  b.rod([0.3, 0, 0.25], [0.3, 0.75, 0.25], 0.022, C.iron, 0, 5);
+  b.face(
+    [
+      [0.3, 0.74, 0.25],
+      [0.58, 0.69, 0.25],
+      [0.3, 0.62, 0.25],
+    ],
+    rand() < 0.5 ? C.lemon : 0x2d_c4_c0,
+    1,
+  );
+};
+
 export const spire = (
   parent: THREE.Object3D,
   rand: () => number,
@@ -372,6 +412,8 @@ export const spire = (
     b.box([px, h - 0.017, pz], [0.166, 0.036, 0.151], C.steel);
     b.box([px, h - 0.07, pz + 0.073], [0.102, 0.026, 0.021], i % 3 ? C.lemon : C.blood, 4);
   }
+
+  spireDressing(b, rand);
 
   for (const j of [-1, 0, 1]) {
     const h = j === 0 ? 0.427 : 0.289;
@@ -714,6 +756,20 @@ export const buildWorld = (parent: THREE.Object3D) => {
       waterWheel(group, spin, x, y + s * 0.55, z, s * 0.62, PI / 2 - a);
     } else {
       spire(group, rand, x, y, z, s);
+    }
+  }
+
+  for (let i = 0; i < 14; i += 1) {
+    const a = ((i + range(-0.3, 0.3)) * TAU) / 14;
+    const r = range(1350, 2000);
+    const s = range(48, 105);
+    const x = r * Math.cos(a);
+    const z = r * Math.sin(a);
+
+    if (i % 4 === 2) {
+      stronghold(group, spin, x, range(-120, 40), z, s * 0.8, false);
+    } else {
+      spire(group, rand, x, range(-200, 60), z, s);
     }
   }
 

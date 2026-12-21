@@ -279,6 +279,7 @@ export class Fx implements FxSink {
   blast(p: THREE.Vector3, size = 1, minor = false) {
     const s = size * mix(0.475, 1, smooth(12, 104, p.distanceTo(this.eye)));
     const n = minor ? 5 : 19;
+    const linger = size > 3 ? 1.9 : 1;
 
     for (let i = 0; i < n; i += 1) {
       const v = V(this.dice(-1, 1), this.dice(-1, 1), this.dice(-1, 1))
@@ -302,7 +303,7 @@ export class Fx implements FxSink {
       this.particle(
         u,
         v.clone().multiplyScalar(0.221),
-        this.dice(0.29, 0.705),
+        this.dice(0.29, 0.705) * linger,
         this.dice(1.39, 3.669) * s,
         i % 3 ? 0xff_57_14 : 0xff_ad_17,
         "fire",

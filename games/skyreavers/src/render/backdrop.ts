@@ -20,10 +20,14 @@ const cumulus = (rand: () => number) => {
   for (let i = 0; i < count; i += 1) {
     const u = i / (count - 1);
     const bell = Math.sin(Math.PI * mix(0.12, 0.88, u));
-    const r = CELL_H * mix(0.11, 0.3, bell) * mix(0.8, 1.15, rand());
+    const r = CELL_H * mix(0.11, 0.27, bell) * mix(0.8, 1.12, rand());
     const x = CELL_W * mix(0.13, 0.87, u) + mix(-14, 14, rand());
-    const y = base - r * mix(0.45, 0.75, rand()) - bell * CELL_H * 0.2 * rand();
+    const y = base - r * mix(0.45, 0.75, rand()) - bell * CELL_H * 0.12 * rand();
     lobes.push({ r, x, y });
+
+    if (bell > 0.75 && rand() < 0.7) {
+      lobes.push({ r: r * 0.72, x: x + mix(-12, 12, rand()), y: y - r * 0.95 });
+    }
 
     for (let j = 0; j < 3; j += 1) {
       const a = mix(-2.4, -0.7, rand());
@@ -359,16 +363,30 @@ export const buildBackdrop = (parent: THREE.Object3D) => {
 
   const cloudCards: Card[] = [];
 
-  for (let i = 0; i < 26; i += 1) {
-    const az = ((i + mix(-0.3, 0.3, rand())) * TAU) / 26;
-    const width = mix(900, 1900, rand());
+  for (let i = 0; i < 34; i += 1) {
+    const az = ((i + mix(-0.3, 0.3, rand())) * TAU) / 34;
+    const width = mix(1300, 2700, rand());
     const k = Math.floor(rand() * 4);
     cloudCards.push({
-      alt: mix(-0.03, 0.09, rand() ** 1.6),
+      alt: mix(-0.04, 0.08, rand() ** 1.6),
       az,
       cell: [(k % 2) * 0.5, Math.floor(k / 2) * 0.5, 0.5, 0.5],
-      dist: mix(3000, 3250, rand()),
-      far: mix(0.15, 0.6, rand()),
+      dist: mix(3000, 3300, rand()),
+      far: mix(0.2, 0.65, rand()),
+      height: width * 0.52,
+      width,
+    });
+  }
+
+  for (let i = 0; i < 12; i += 1) {
+    const width = mix(500, 1000, rand());
+    const k = Math.floor(rand() * 4);
+    cloudCards.push({
+      alt: mix(0.14, 0.32, rand()),
+      az: rand() * TAU,
+      cell: [(k % 2) * 0.5, Math.floor(k / 2) * 0.5, 0.5, 0.5],
+      dist: 3400,
+      far: 0.1,
       height: width * 0.5,
       width,
     });
