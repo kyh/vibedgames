@@ -737,7 +737,7 @@ const flakVolley = (e: Foe, target: THREE.Vector3, right: THREE.Vector3, clock: 
 
     const v = dest.sub(e.p).normalize().multiplyScalar(136);
     shots.push({
-      cause: boss ? "Gorefang core   /   Flak" : "Flak barrage",
+      cause: boss ? "Dreadnought core   /   Flak" : "Flak barrage",
       damage: 16,
       flak: true,
       p: e.p.clone(),

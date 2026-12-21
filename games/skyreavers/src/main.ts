@@ -382,7 +382,7 @@ if (import.meta.env.DEV || playtest) {
 
   publishPlaytest<typeof diag>({
     goal: [
-      "A co-op air raid flown from behind the plane. Break three patrol waves of enemy fighters, knock out three flak batteries on floating fortresses, then destroy the four engines and the core of the Gorefang airship.",
+      "A co-op air raid flown from behind the plane. Break three patrol waves of enemy fighters, knock out three flak batteries on floating fortresses, then destroy the four engines and the core of the Dreadnought airship.",
       "Enemy fire and collisions cost hp; at 0 hp you lose a plane, and with none left you sit out until the next sector. game.target is the current objective; game.auto lists the keys a simple pilot would hold now.",
       "Use 'play' most of the time: it steers at the target, fires when aligned and pursues when far.",
     ].join(" "),

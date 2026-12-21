@@ -2,7 +2,7 @@
 
 A co-op dieselpunk air raid in Three.js: up to four pilots fly against one
 sky pirate armada, scatter its patrol, spike its flak guns, cripple the
-airship Gorefang's four engine pods and gut its boiler. Cel-shaded planes with
+airship Dreadnought's four engine pods and gut its boiler. Cel-shaded planes with
 ink outlines, painted sky and big comic bursts; every mesh, texture and sound
 is made in code. Online through `@vibedgames/multiplayer`; alone or offline it
 plays the same with a crew of one. Deployed at `skyreavers.vibedgames.com`.

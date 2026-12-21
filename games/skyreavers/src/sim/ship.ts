@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { UP, V, forward } from "../core/math.ts";
 
-/** The Gorefang's flight plan: everything else follows from it and the shared clock. */
+/** The Dreadnought's flight plan: everything else follows from it and the shared clock. */
 export interface ShipPlan {
   ox: number;
   oy: number;

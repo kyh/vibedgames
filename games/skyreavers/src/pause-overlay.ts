@@ -13,7 +13,7 @@ export const pauseOverlay = createPauseOverlay({
   controls: CONTROLS,
   help: [
     {
-      body: "Up to four pilots fly one raid. Break the patrol, silence three flak batteries, then tear the four engines off the Gorefang airship and blow its core.",
+      body: "Up to four pilots fly one raid. Break the patrol, silence three flak batteries, then tear the four engines off the Dreadnought airship and blow its core.",
       title: "The raid",
     },
     {

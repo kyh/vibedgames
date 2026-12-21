@@ -1148,7 +1148,7 @@ const hitScenery = (p: Pilot, w: PilotWorld) => {
     point,
     true,
     w.hull?.visible === true && hullSpace(w.hull, p.p).length() < 1.4
-      ? "Gorefang hull collision"
+      ? "Dreadnought hull collision"
       : "Impact with a fortress",
   );
 

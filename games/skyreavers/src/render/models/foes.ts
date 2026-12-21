@@ -210,6 +210,8 @@ export const batteryModel = () => {
   return root;
 };
 
+const HULL_TOP = 0x2d_3b_55;
+
 export interface Flagship {
   root: THREE.Group;
   props: THREE.Group[];
@@ -217,13 +219,29 @@ export interface Flagship {
   core: THREE.Group;
 }
 
+const flagshipSide = (b: Art, s: number) => {
+  b.ring([6, 2, s * 30.2], 13, 2.2, C.lemon, 0, [0, 0, 0], 24);
+  b.orb([6, 2, s * 30.1], [11.5, 11.5, 0.8], 0x2e_6f_8e, 0, undefined, 18);
+  b.box([6, 2, s * 31], [20, 3.2, 0.6], C.ivory, 0, [0, 0, 0.5]);
+  b.box([6, 2, s * 31], [20, 3.2, 0.6], C.ivory, 0, [0, 0, -1.1]);
+  b.orb([6, 2, s * 31.3], [2.6, 2.6, 0.6], C.coral, 0, undefined, 10);
+
+  for (let j = -5; j <= 5; j += 1) {
+    const x = -40 + j * 3.4;
+    const z = s * (Math.sqrt(1 - (x / 88) ** 2) * 30 + 0.3);
+    b.box([x, -12, z], [2.2, 2.2, 0.4], j % 2 ? C.lemon : C.ink, j % 2 ? 4 : 1);
+  }
+
+  b.box([-30, 10, s * 27.5], [90, 3.4, 1], C.coral, 0, [0, s * 0.2, 0]);
+};
+
 export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
   const root = addGroup(parent);
   const b = new Art();
   const props: THREE.Group[] = [];
   const pods: THREE.Group[] = [];
   const mountY = inArena ? -43 : -20;
-  b.orb([0, 0, 0], [88, 31, 30], C.blood, 0, undefined, 22);
+  b.orb([0, 0, 0], [88, 31, 30], HULL_TOP, 0, undefined, 22);
   b.orb([0.47, -2.51, 0], [87.7, 30.5, 29.8], C.iron, 0, undefined, 22);
 
   for (let i = -3; i <= 3; i += 1) {
@@ -232,41 +250,22 @@ export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
     b.ring([x, -0.69, 0], r, 1.86, i % 2 ? C.ink : C.brass, 0, [0, PI / 2, 0], 22);
     b.ring([x + 3.54, -0.69, 0], r - 0.36, 0.72, C.iron, 0, [0, PI / 2, 0], 22);
 
-    if (i !== 0) {
-      spike(b, [x, r - 3, 0], [x - 4.85, r + 9.96, 0], 3.42, C.bone);
+    if (i !== 0 && i % 2 === 0) {
+      b.rod([x, r - 2, 0], [x, r + 9, 0], 0.5, C.ink, 0, 4);
+      b.orb([x, r + 9.5, 0], [1.4, 1.4, 1.4], C.lemon, 4, undefined, 6);
     }
   }
 
   b.box([0, -29, 0], [99.2, 11.45, 21.2], C.iron);
-  b.box([0, -26, 0], [104.3, 8.38, 24.3], C.blood);
+  b.box([0, -26, 0], [104.3, 8.38, 24.3], HULL_TOP);
+  b.box([0, 29.5, 0], [70, 2.2, 7], C.iron);
 
   for (const s of [-1, 1]) {
     for (let j = -6; j <= 6; j += 1) {
       b.box([j * 7.25, -26, s * 12.23], [5.14, 2.83, 0.85], j % 3 ? C.lemon : C.coral, 4);
     }
 
-    b.box([0, -0.07, s * 29.74], [34, 21, 1.78], C.ink);
-    checks(b, 0, -7.83, s * 30.74, 32.3, 5.35, 12, 2);
-    grin(b, [0, 3.97, s * 31.4], 19.8, s);
-
-    for (let j = 0; j < 10; j += 1) {
-      const x = -69.2 + j * 5.66;
-      const y = -3.47 + 5.2 * Math.sin(j * 0.54);
-      const z = s * (Math.sqrt(1 - (x / 88) ** 2) * 30 + 0.5);
-      b.face(
-        [
-          [x, y, z],
-          [x + 4.96, y + 0.72, z + 1.38 * s],
-          [x + 3.38, y - 7.1, z + s * 0.42],
-        ],
-        C.bone,
-        1,
-      );
-    }
-
-    b.box([-64.2, 6.9, s * 20.9], [17.4, 4.93, 1.01], C.ink, 1, [0, -s * 0.37, 0.28]);
-    b.orb([-66.6, 6.14, s * 21.05], [3.31, 2.04, 1.86], C.lemon, 4);
-    spike(b, [-68, -15, s * 14], [-96, 2.23, s * 19.1], 5.53);
+    flagshipSide(b, s);
 
     for (const k of [-1, 1]) {
       b.rod([k * 32, -2, s * 16], [k * 39, mountY, s * 39], 3.12, C.ink);
@@ -302,12 +301,17 @@ export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
         [100, s * 39, 0],
         [84, 0, 0],
       ],
-      C.blood,
+      HULL_TOP,
       1,
     );
     b.box([86, s * 33, 0], [18, 4.61, 1.3], C.ink, 1);
     b.rod([80, 0, 0], [94, 0, 0], 3.6, C.steel);
   }
+
+  b.orb([-80, -1, 0], [12, 20, 20], C.iron, 0, undefined, 14);
+  b.rod([-86, -5, 0], [-110, -7, 0], 5.2, C.steel, 0, 10, 0.6);
+  b.ring([-84, -1, 0], 17, 1.6, C.brass, 0, [0, PI / 2, 0], 20);
+  b.orb([-90, 7, 0], [2.6, 3.4, 3.4], C.lemon, 4, undefined, 10);
 
   for (let i = 0; i < 4; i += 1) {
     const a = (PI * i) / 2 + 0.224;

@@ -274,14 +274,14 @@ export interface Contract {
 
 export const CONTRACTS: readonly Contract[] = [
   {
-    brief: "Break the patrol, silence the flak and tear the Gorefang apart.",
+    brief: "Break the patrol, silence the flak and tear the Dreadnought apart.",
     color: "#ffb328",
     kind: "RAID",
     name: "IRON GALE",
     steps: [
       ["SCATTER THE PATROL", "Clear all three patrol waves"],
       ["SPIKE THE FLAK GUNS", "Knock out three gun batteries"],
-      ["CRIPPLE GOREFANG", "Blow all four engine pods"],
+      ["KILL THE ENGINES", "Blow all four Dreadnought engine pods"],
       ["GUT THE BOILER", "Destroy the exposed reactor"],
     ],
   },

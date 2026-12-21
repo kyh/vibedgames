@@ -383,7 +383,7 @@ export class Stage {
     this.commit();
   }
 
-  /** The Gorefang going down, seen wide. */
+  /** The Dreadnought going down, seen wide. */
   finale(plan: ShipPlan, clock: number, age: number) {
     const k = age / FINALE_TIME;
     const c = shipPosition(plan, clock - age);
