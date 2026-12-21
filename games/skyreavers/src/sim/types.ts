@@ -58,7 +58,6 @@ export interface Shot {
 export interface FxSink {
   blast: (p: THREE.Vector3, size: number, minor?: boolean) => void;
   smoke: (p: THREE.Vector3, r: number, hot?: boolean) => void;
-  vapour: (p: THREE.Vector3, r: number) => void;
   ring: (p: THREE.Vector3, r: number, color: number) => void;
   spark: (p: THREE.Vector3, v: THREE.Vector3, color: number) => void;
   trail: (a: THREE.Vector3, b: THREE.Vector3, width: number, color: number, life?: number) => void;

@@ -141,7 +141,6 @@ test("a plane flown hard into a corner stays inside the arena", () => {
         smoke: () => {},
         spark: () => {},
         trail: () => {},
-        vapour: () => {},
       },
       hit: () => {},
       info: () => {},

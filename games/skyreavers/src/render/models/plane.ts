@@ -3,7 +3,7 @@ import type * as THREE from "three";
 import { TAU } from "../../core/math.ts";
 import { Art, addGroup } from "../art.ts";
 import { glow, ink } from "../materials.ts";
-import { C, checks, grin, propeller, spike, tail } from "../parts.ts";
+import { C, checks, insignia, propeller, spike, tail } from "../parts.ts";
 import { HANGAR } from "../../sim/planes.ts";
 
 export interface PlaneModel {
@@ -479,12 +479,12 @@ export const buildPlane = (id: number, parent: THREE.Object3D) => {
   }
 
   if (twin) {
-    grin(b, [0, 0.067, -3.82], 1.67, -1);
+    insignia(b, [0, 0.067, -3.82], 1.67, -1);
   } else {
     rotors.push(propeller(body, 0, 0, -3.93, sweep ? 2 : 2.01, false, sweep ? 4 : 3));
   }
 
-  grin(b, [0, 1.14, 1.34], 0.63);
+  insignia(b, [0, 1.14, 1.34], 0.63);
   b.make(body, ink.airframe);
   const cradle = addGroup(body, 0, -0.55, 0.26);
   cradle.scale.setScalar(0.875);

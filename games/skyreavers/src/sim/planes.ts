@@ -66,7 +66,7 @@ export interface Special {
 
 export const SPECIALS: readonly Special[] = [
   {
-    color: "#ffc032",
+    color: "#ff6b8a",
     cos: 0.768,
     name: "SEEKERS",
     range: 570,
@@ -75,7 +75,7 @@ export const SPECIALS: readonly Special[] = [
     wait: 4.8,
   },
   {
-    color: "#68e6ff",
+    color: "#a594ff",
     cos: 0.89,
     name: "ARC",
     range: 342,
@@ -84,7 +84,7 @@ export const SPECIALS: readonly Special[] = [
     wait: 5.4,
   },
   {
-    color: "#ff7640",
+    color: "#ffb020",
     cos: 0.925,
     name: "SCORCH",
     range: 129,
@@ -93,7 +93,7 @@ export const SPECIALS: readonly Special[] = [
     wait: 3.85,
   },
   {
-    color: "#91ffa7",
+    color: "#3fe0b4",
     cos: 0.906,
     name: "GRAPPLE",
     range: 360,
@@ -277,7 +277,7 @@ export const CONTRACTS: readonly Contract[] = [
     brief: "Break the patrol, silence the flak and tear the Dreadnought apart.",
     color: "#ffb328",
     kind: "RAID",
-    name: "IRON GALE",
+    name: "SKYLARK",
     steps: [
       ["THIN THE ESCORT", "Down all three escort flights"],
       ["SPIKE THE FLAK GUNS", "Knock out three gun batteries"],
@@ -296,7 +296,7 @@ export const PATROLS: readonly (readonly (readonly number[])[])[] = [
   [
     [HUNTER, BOMBER, RAMMER, HUNTER, HUNTER],
     [ACE, HUNTER, BOMBER, HUNTER],
-    [HUNTER, ACE, RAMMER],
+    [HUNTER, ACE, RAMMER, HUNTER],
   ],
   [
     [HUNTER, BOMBER, RAMMER, HUNTER, ACE, HUNTER],

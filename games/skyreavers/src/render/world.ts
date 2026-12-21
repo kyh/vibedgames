@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { PI, TAU, mix, seeded, smooth } from "../core/math.ts";
 import { Art, addGroup } from "./art.ts";
 import { glow, ink, uniforms } from "./materials.ts";
-import { C, checks, grin } from "./parts.ts";
+import { C, checks, insignia } from "./parts.ts";
 import { GUN_BASES } from "../sim/arena.ts";
 
 interface Spinner {
@@ -127,7 +127,7 @@ const fortressUnderside = (b: Art, armed: boolean) => {
       const x = side * 0.52;
       b.box([x, -0.91, 0.77], [0.33, 0.68, 0.033], C.blood, 1, [0.12, 0, 0]);
       checks(b, x, -1.14, 0.76, 0.33, 0.11, 6, 2);
-      grin(b, [x, -0.87, 0.83], 0.27);
+      insignia(b, [x, -0.87, 0.83], 0.27);
     }
   }
 };
@@ -465,7 +465,7 @@ export const waterWheel = (
   b.ring([0, 0, 0], 0.69, 0.032, C.brass, 0, undefined, 24);
   b.rod([0, 0, -0.26], [0, 0, 0.17], 0.33, C.blood, 0, 12);
   b.rod([0, 0, 0.167], [0, 0, 0.192], 0.28, C.ink, 1, 12);
-  grin(b, [0, 0, 0.233], 0.48);
+  insignia(b, [0, 0, 0.233], 0.48);
 
   for (let i = 0; i < 18; i += 1) {
     const a = (TAU * i) / 18;
@@ -681,9 +681,9 @@ const cloudBanks = (parent: THREE.Object3D) => {
         }
         if (massSum < .015) discard;
         float value = clamp(energy / massSum, 0., 1.);
-        vec3 shade = mix(vec3(.472, .426, .632), vec3(.375, .191, .421), wx.x);
-        vec3 lit = mix(vec3(1., .977, .853), vec3(1., .657, .305), wx.x);
-        vec3 mid = mix(vec3(.983, .69, .559), vec3(.929, .312, .243), wx.x);
+        vec3 shade = mix(vec3(.472, .426, .632), vec3(.34, .24, .42), wx.x);
+        vec3 lit = mix(vec3(1., .977, .853), vec3(1., .8, .55), wx.x);
+        vec3 mid = mix(vec3(.983, .69, .559), vec3(.88, .52, .47), wx.x);
         shade = mix(shade, vec3(.043, .078, .19), wx.y);
         mid = mix(mid, vec3(.204, .293, .491), wx.y);
         lit = mix(lit, vec3(.437, .714, .908), wx.y);

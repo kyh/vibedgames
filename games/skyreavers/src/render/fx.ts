@@ -30,7 +30,6 @@ const Y = new THREE.Vector3(0, 1, 0);
 
 const DARK_SMOKE = 0x3e_35_45;
 const HOT_SMOKE = 0xff_85_2d;
-const PALE_SMOKE = 0xe8_e0_d4;
 
 const lateSmoke = (c: number) => (c === DARK_SMOKE ? 0x5c_4e_5c : 0xa8_9e_a0);
 
@@ -233,18 +232,6 @@ export class Fx implements FxSink {
       this.dice(0.45, 0.937),
       r,
       hot ? HOT_SMOKE : DARK_SMOKE,
-      "smoke",
-    );
-  }
-
-  /** A pale vapour puff for rocket contrails: reads as a trail, not as debris. */
-  vapour(p: THREE.Vector3, r: number) {
-    this.particle(
-      p,
-      V(this.dice(-1, 1), this.dice(0, 2), this.dice(-1, 1)),
-      0.42,
-      r,
-      PALE_SMOKE,
       "smoke",
     );
   }
@@ -565,7 +552,7 @@ export class Fx implements FxSink {
         o.quaternion.copy(this.camera.quaternion);
         o.rotateZ(r * 7 + e.life * 13);
         o.scale.setScalar(r * (0.45 + u * 2.67) * (1 - u * u));
-        this.stamp(this.vapor, u > 0.32 && e.c !== PALE_SMOKE ? lateSmoke(e.c) : e.c);
+        this.stamp(this.vapor, u > 0.32 ? lateSmoke(e.c) : e.c);
       } else if (e.kind === "scrap") {
         o.scale.set(r * (1 - u), r * 2 * (1 - u), r * (1 - u));
         this.stamp(this.chunks, e.c);

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import { UP, V, basis, bearing, clamp, damp, forward, mix, smooth } from "../core/math.ts";
-import { GUN_BASES, hullSpace } from "../sim/arena.ts";
+import { COLUMNS, GUN_BASES, hullSpace } from "../sim/arena.ts";
 import type { Hull } from "../sim/arena.ts";
 import { FINALE_TIME, shipPosition } from "../sim/ship.ts";
 import type { ShipPlan } from "../sim/ship.ts";
@@ -63,6 +63,24 @@ export const drawPlane = (m: PlaneModel, pose: PlanePose, t: number) => {
 };
 
 const HULL_CLEAR = 1.22;
+
+const clearColumns = (eye: THREE.Vector3) => {
+  for (const c of COLUMNS) {
+    const dx = eye.x - c.x;
+    const dz = eye.z - c.z;
+    const d = Math.hypot(dx, dz);
+    const room = c.r + 8;
+
+    if (eye.y > c.bottom - 6 && eye.y < c.top + 6 && d < room) {
+      if (d < 0.01) {
+        eye.y = c.top + 8;
+      } else {
+        eye.x = c.x + (dx / d) * room;
+        eye.z = c.z + (dz / d) * room;
+      }
+    }
+  }
+};
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
@@ -341,6 +359,7 @@ export class Stage {
       .addScaledVector(up, (this.portrait ? 8.37 : 5.833) + 4 * extra)
       .addScaledVector(r, -this.lead * 0.825);
     this.clearHull(cam.position);
+    clearColumns(cam.position);
     cam.up
       .copy(up)
       .applyAxisAngle(
@@ -399,13 +418,16 @@ export class Stage {
     const { f, r, up } = quatFor(yaw, pitch);
     const cam = this.camera;
     cam.near = 1.86;
-    const target = p.clone().addScaledVector(f, 16 * age);
+    const target = p.clone().addScaledVector(f, 6 * age);
     target.y -= Math.min(53, 17 * age * age);
     cam.position
       .copy(p)
-      .addScaledVector(f, -24 - age * 12)
-      .addScaledVector(up, 7 + age * 4)
-      .addScaledVector(r, age * 14);
+      .addScaledVector(f, -34 - age * 10)
+      .addScaledVector(up, 6 + age * 4)
+      .addScaledVector(r, 10 + age * 10);
+    cam.position.y += 14;
+    this.clearHull(cam.position);
+    clearColumns(cam.position);
     cam.up.copy(UP);
     cam.lookAt(target);
     cam.fov = this.portrait ? 79 : 64;

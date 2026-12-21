@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { PI, TAU } from "../../core/math.ts";
 import { Art, addGroup } from "../art.ts";
 import { glow, ink } from "../materials.ts";
-import { C, checks, grin, propeller, spike, tail } from "../parts.ts";
+import { C, checks, insignia, propeller, spike, tail } from "../parts.ts";
 
 const BANDIT_PAINT = [0x14_77_94, 0x4b_46_5a, 0xd8_29_1e, 0x67_29_75];
 const BANDIT_ACCENT = [0x61_ff_df, 0xff_b3_11, 0xff_68_2b, 0xff_6c_b5];
@@ -133,7 +133,7 @@ export const banditModel = (role: number) => {
       spike(b, [s * 0.8, -0.41, -2.1], [s * 1.38, 0.28, -5.71], 0.52);
     }
   } else {
-    grin(b, [0, 0, -4.29], 1.43, -1);
+    insignia(b, [0, 0, -4.29], 1.43, -1);
   }
 
   for (const s of [-1, 1]) {
@@ -199,15 +199,15 @@ export const batteryModel = () => {
     h.rod([s * 7.65, 6.27, 24.8], [s * 7.65, 6.31, 25.04], 2.02, C.ink, 1);
 
     for (let j = -2; j <= 2; j += 1) {
-      spike(h, [j * 4.36, 6.72, s * 5], [j * 4.97, 12.56, s * 6], 1.45);
+      h.rod([j * 4.36, 7.1, s * 4.2], [j * 4.36, 9.6, s * 4.2], 0.95, C.brass, 1, 8);
     }
 
-    checks(h, 7.62 * s, -3.99, 7.13, 5.96, 3.88, 4, 2);
+    h.box([0, -3.99, s * 7.2], [19, 2.2, 0.6], C.lemon, 1);
   }
 
   h.rod([0, 0, 6.35], [0, 0, 8.76], 6.12, C.ink, 0, 12);
   h.ring([0, 0, 8.83], 4.8, 0.66, C.coral, 4);
-  grin(h, [0, 0.32, 9], 8.6);
+  insignia(h, [0, 0.32, 9], 8.6);
   h.make(head, ink.line);
   glow(head, 0xff_3c_14, 16, 0.55).position.set(0, 1, 9.5);
   b.make(root, ink.line);

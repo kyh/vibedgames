@@ -701,7 +701,7 @@ const fighterVolley = (e: Foe, target: THREE.Vector3) => {
   const d = target.clone().sub(e.p).normalize();
   const side = V(-d.z, 0, d.x).normalize();
   const shots: FoeShot[] = [];
-  const cause = `${roleAt(e.role).tag}   /   Gunfire`;
+  const cause = `Shot down by a ${roleAt(e.role).tag.toLowerCase()}`;
 
   for (let j = 0; j < n; j += 1) {
     const offset = j - (n - 1) / 2;
@@ -737,7 +737,7 @@ const flakVolley = (e: Foe, target: THREE.Vector3, right: THREE.Vector3, clock: 
 
     const v = dest.sub(e.p).normalize().multiplyScalar(136);
     shots.push({
-      cause: boss ? "Dreadnought core   /   Flak" : "Flak barrage",
+      cause: boss ? "Caught by the Dreadnought's guns" : "Caught in a flak burst",
       damage: 16,
       flak: true,
       p: e.p.clone(),

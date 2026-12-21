@@ -70,34 +70,30 @@ export const rivet = (b: Art, x: number, y: number, z: number, r = 0.05) => {
   b.rod([x, y, z - r * 0.5], [x, y, z + r * 0.5], r, C.panel, 0, 6);
 };
 
-export const grin = (b: Art, at: readonly [number, number, number], w: number, face = 1) => {
+export const insignia = (b: Art, at: readonly [number, number, number], w: number, face = 1) => {
   const pt = (x: number, y: number, z: number) =>
     new THREE.Vector3(at[0] + w * x, at[1] + w * y, at[2] + z * face * w);
 
-  const plate = (x: number, y: number, z: number, sw: number, sh: number, c: number, rot = 0) => {
-    b.box(pt(x, y, z), [w * sw, w * sh, w * 0.05], c, 1, [0, 0, rot]);
+  const star = (r: number, z: number, c: number) => {
+    const tip = (k: number, rr: number) => {
+      const a = Math.PI / 2 + (k * Math.PI) / 5;
+
+      return pt(rr * Math.cos(a), rr * Math.sin(a), z);
+    };
+
+    for (let k = 0; k < 10; k += 2) {
+      b.face([tip(k, r), tip(k + 1, r * 0.42), tip(k - 1, r * 0.42)], c, 1);
+      b.face([pt(0, 0, z), tip(k - 1, r * 0.42), tip(k + 1, r * 0.42)], c, 1);
+    }
   };
 
   for (const s of [-1, 1]) {
-    plate(s * 0.27, 0.08, 0, 0.32, 0.33, C.bone, s * 0.06);
-    plate(s * 0.19, -0.09, 0.002, 0.35, 0.26, C.bone);
-    plate(s * 0.2, 0.07, 0.04, 0.23, 0.1, C.ink, s * 0.32);
-    plate(s * 0.045, 0.17, 0.02, 0.17, 0.2, C.bone);
-    b.face(
-      [pt(0.26 * s, -0.23, 0.05), pt(0.48 * s, -0.08, 0.05), pt(0.45 * s, 0.12, 0.05)],
-      C.bone,
-      1,
-    );
-    b.face(
-      [pt(0.08 * s, -0.06, 0.033), pt(0.002 * s, 0.007, 0.033), pt(0.002 * s, -0.08, 0.033)],
-      C.ink,
-      1,
-    );
-
-    for (const i of [0.05, 0.15, 0.255]) {
-      plate(s * i, -0.25, 0.002, 0.07, 0.14, C.bone);
-    }
+    b.box(pt(s * 0.36, 0.02, 0), [w * 0.32, w * 0.07, w * 0.05], C.ivory, 1, [0, 0, s * 0.18]);
+    b.box(pt(s * 0.33, -0.08, 0), [w * 0.24, w * 0.06, w * 0.05], C.ivory, 1, [0, 0, s * 0.3]);
   }
+
+  star(0.3, 0.03, C.ink);
+  star(0.24, 0.05, C.lemon);
 };
 
 export const propeller = (

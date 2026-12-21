@@ -110,9 +110,13 @@ const paintRidge = (
   const peaks: { x: number; y: number }[] = [];
   let x = 0;
 
+  let swell = rand();
+
   while (x <= w) {
-    peaks.push({ x, y: CELL_H * (1 - mix(0.18, tall, rand() ** 1.4)) });
-    x += mix(60, 150, rand());
+    swell = Math.min(1, Math.max(0, swell + mix(-0.35, 0.35, rand())));
+    const peak = mix(0.14, tall, swell) * mix(0.72, 1, rand());
+    peaks.push({ x, y: CELL_H * (1 - peak) });
+    x += mix(14, 42, rand());
   }
 
   mask.save();
@@ -203,7 +207,7 @@ const fragment = `
     vec2 s = texture2D(map, vUv).rg;
     if (s.g < .02) discard;
     float value = s.r;
-    vec3 dayFar = vec3(1., .64, .45), duskFar = vec3(1., .42, .3), nightFar = vec3(.2, .42, .57), stormFar = vec3(.34, .39, .39);
+    vec3 dayFar = vec3(1., .64, .45), duskFar = vec3(1., .56, .44), nightFar = vec3(.2, .42, .57), stormFar = vec3(.34, .39, .39);
     vec3 dayNear = vec3(.39, .37, .6), duskNear = vec3(.45, .25, .5), nightNear = vec3(.07, .12, .27), stormNear = vec3(.15, .18, .19);
     vec3 far = mix(mix(mix(dayFar, duskFar, wx.x), nightFar, wx.y), stormFar, wx.z);
     vec3 near = mix(mix(mix(dayNear, duskNear, wx.x), nightNear, wx.y), stormNear, wx.z);
@@ -212,9 +216,9 @@ const fragment = `
       vec3 body = mix(near, far, vFar);
       c = mix(body * .82, mix(body, far, .45), smoothstep(.3, .7, value));
     } else {
-      vec3 shade = mix(vec3(.6, .55, .76), vec3(.47, .23, .45), wx.x);
-      vec3 mid = mix(vec3(1., .78, .66), vec3(.95, .38, .3), wx.x);
-      vec3 lit = mix(vec3(1., .98, .9), vec3(1., .74, .4), wx.x);
+      vec3 shade = mix(vec3(.6, .55, .76), vec3(.4, .29, .47), wx.x);
+      vec3 mid = mix(vec3(1., .78, .66), vec3(.9, .55, .5), wx.x);
+      vec3 lit = mix(vec3(1., .98, .9), vec3(1., .83, .6), wx.x);
       shade = mix(shade, vec3(.06, .1, .24), wx.y);
       mid = mix(mid, vec3(.2, .3, .5), wx.y);
       lit = mix(lit, vec3(.5, .74, .9), wx.y);
