@@ -42,7 +42,9 @@ const store = (key: string, value: string) => {
 };
 
 const pick = (key: string, max: number, fallback: number) => {
-  const n = Number(stored(key) ?? Number.NaN);
+  const n = Number(
+    new URLSearchParams(window.location.search).get(key) ?? stored(key) ?? Number.NaN,
+  );
 
   return Number.isInteger(n) && n >= 0 && n < max ? n : fallback;
 };

@@ -18,13 +18,14 @@ pnpm --filter @repo/skyreavers build
 
 ## Routes
 
-| URL       | What                                                   |
-| --------- | ------------------------------------------------------ |
-| `/`       | title (plane, special, difficulty, sky), then the raid |
-| `?play`   | skip the title                                         |
-| `?auto`   | the autopilot flies your plane (captures, demos)       |
-| `?room=x` | join room `x` instead of `skyreavers-<difficulty>`     |
-| `?test=1` | offline, with `__GAME_TEST_HOOKS__` for `vg playtest`  |
+| URL       | What                                                                                  |
+| --------- | ------------------------------------------------------------------------------------- |
+| `/`       | title (plane, special, difficulty, sky), then the raid                                |
+| `?play`   | skip the title                                                                        |
+| `?auto`   | the autopilot flies your plane (captures, demos)                                      |
+| `?room=x` | join room `x` instead of `skyreavers-<difficulty>`                                    |
+| `?sky=n`  | 0 auto, 1 sunset, 2 storm, 3 night, 4 day (also `?plane=n`, `?special=n`, `?level=n`) |
+| `?test=1` | offline, with `__GAME_TEST_HOOKS__` for `vg playtest`                                 |
 
 ## Controls
 
