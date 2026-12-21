@@ -442,15 +442,15 @@ export class Hud {
     segments(g, 82, 37, 128, 12, 12, health, healthColor(health));
     text(g, String(Math.ceil(s.hp)), 258, 43, 19, CREAM, "right");
     plate(g, 26, 70, 140, 26);
-    text(g, "RESERVE", 38, 83, 11, CREAM);
+    text(g, "SPARES", 38, 83, 11, CREAM);
 
     for (let i = 0; i < Math.min(5, s.lives); i += 1) {
       planeIcon(g, 110 + i * 18, 83, 0.62, GOLD);
     }
 
-    plate(g, 172, 70, 90, 26);
-    text(g, "FOES", 186, 83, 11, "#ff7d5a");
-    text(g, String(s.foes).padStart(2, "0"), 244, 83, 14, CREAM, "right");
+    plate(g, 172, 70, 102, 26);
+    text(g, "BANDITS", 182, 83, 11, "#ff7d5a");
+    text(g, String(s.foes).padStart(2, "0"), 262, 83, 14, CREAM, "right");
 
     if (s.crew > 1) {
       plate(g, 26, 100, 236, 22, "rgba(26,22,46,0.7)");
@@ -505,7 +505,7 @@ export class Hud {
     text(g, String(s.speed), 22, y, 44, CREAM, "left", 7);
     g.font = `44px ${FONT}`;
     const w = g.measureText(String(s.speed)).width;
-    text(g, "KM/H", 30 + w, y + 10, 13, CREAM, "left", 4);
+    text(g, "KNOTS", 30 + w, y + 10, 13, CREAM, "left", 4);
 
     if (s.boosting) {
       text(g, "»»»", 30 + w, y - 12, 18, GOLD, "left", 4);

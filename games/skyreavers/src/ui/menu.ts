@@ -43,26 +43,25 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
 };
 
 const LOGO = `
-<svg viewBox="0 0 560 300" class="logo-svg" aria-label="Skyreavers">
+<svg viewBox="0 0 600 220" class="logo-svg" aria-label="Skyreavers">
   <defs>
     <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff9e1b"/>
     </linearGradient>
-    <linearGradient id="lg-cream" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fffbe9"/><stop offset="1" stop-color="#ffd9a8"/>
-    </linearGradient>
   </defs>
-  <g transform="skewX(-10) translate(40 0)">
-    <path d="M18 92 L150 40 L410 40 L540 92 L500 120 L60 120 Z" fill="#1a162e"/>
-    <path d="M38 96 L152 52 L400 52 L518 96 L488 112 L72 112 Z" fill="#e8401f"/>
-    <path d="M70 104 L160 64 L392 64 L486 104" fill="none" stroke="#ffc632" stroke-width="7"/>
-    <path d="M120 232 L250 272 L300 272 L430 232 L400 214 L150 214 Z" fill="#1a162e"/>
-    <g fill="#fff3d1">
-      ${Array.from({ length: 10 }, (_, i) => `<rect x="${185 + i * 18}" y="${i % 2 ? 236 : 246}" width="9" height="9"/>`).join("")}
-    </g>
+  <path d="M150 62 L590 62 L572 158 L132 158 Z" fill="#1a162e"/>
+  <path d="M160 70 L578 70 L574 86 L157 86 Z" fill="#2e6f8e"/>
+  <circle cx="86" cy="110" r="82" fill="#1a162e"/>
+  <circle cx="86" cy="110" r="72" fill="#2e6f8e" stroke="#ffc632" stroke-width="6"/>
+  ${Array.from({ length: 12 }, (_, i) => `<circle cx="${(86 + Math.sin((i * Math.PI) / 6) * 66).toFixed(1)}" cy="${(110 - Math.cos((i * Math.PI) / 6) * 66).toFixed(1)}" r="4" fill="#ffc632"/>`).join("")}
+  <g fill="#fff3d1" stroke="#1a162e" stroke-width="5" transform="rotate(-20 86 110)">
+    <path d="M80 50 Q90 80 92 110 Q90 140 80 170 L74 170 Q80 140 80 110 Q80 80 74 50 Z"/>
+    <path d="M26 104 Q56 114 86 116 Q116 114 146 104 L146 98 Q116 108 86 106 Q56 108 26 98 Z"/>
   </g>
-  <text x="290" y="128" text-anchor="middle" class="logo-sky" stroke="#1a162e" stroke-width="16" paint-order="stroke" fill="url(#lg-cream)">SKY</text>
-  <text x="280" y="226" text-anchor="middle" class="logo-reavers" stroke="#1a162e" stroke-width="15" paint-order="stroke" fill="url(#lg-gold)">REAVERS</text>
+  <circle cx="86" cy="110" r="14" fill="#e8401f" stroke="#1a162e" stroke-width="5"/>
+  <text x="372" y="136" text-anchor="middle" class="logo-word" stroke="#1a162e" stroke-width="12" paint-order="stroke" fill="url(#lg-gold)">SKYREAVERS</text>
+  <path d="M250 166 L520 166 L510 196 L240 196 Z" fill="#e8401f" stroke="#1a162e" stroke-width="5"/>
+  <text x="380" y="188" text-anchor="middle" class="logo-tag" fill="#fff3d1">FOUR-PILOT AIR RAID</text>
 </svg>`;
 
 export interface MenuOptions {
@@ -288,7 +287,7 @@ export class Menu {
     this.planeStats.replaceChildren();
 
     for (const [label, value] of [
-      ["ARMOR", kit.armor / 152],
+      ["ARMOR", kit.armor / 160],
       ["SPEED", kit.speed / 79],
       ["TURN", kit.turn / 1.87],
       ["PUNCH", (kit.damage / kit.shot / (19 / 0.294)) * 0.9],

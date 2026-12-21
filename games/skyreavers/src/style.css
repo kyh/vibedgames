@@ -89,18 +89,18 @@ kbd {
   filter: drop-shadow(0 10px 0 rgba(26, 22, 46, 0.35));
 }
 
-.logo-sky {
+.logo-word {
   font:
-    132px "Russo One",
-    sans-serif;
-  letter-spacing: 0.02em;
-}
-
-.logo-reavers {
-  font:
-    100px "Russo One",
+    62px "Russo One",
     sans-serif;
   letter-spacing: 0.01em;
+}
+
+.logo-tag {
+  font:
+    17px "Russo One",
+    sans-serif;
+  letter-spacing: 0.12em;
 }
 
 .takeoff {

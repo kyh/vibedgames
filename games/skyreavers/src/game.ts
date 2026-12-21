@@ -252,7 +252,7 @@ const FOE_LABEL = {
   core: "CORE",
   engine: "ENGINE",
   fighter: "",
-  mine: "MINE",
+  mine: "SKYMINE",
   turret: "FLAK",
 } satisfies Record<FoeKind, string>;
 
@@ -336,7 +336,7 @@ const pilotHud = (p: Pilot | null, timed: number, special: number) => {
     red: p.red,
     side: p.side,
     special: p.special,
-    speed: Math.round(p.speed * 3.6),
+    speed: Math.round(p.speed * 1.94),
     wrecked: p.recover > 0,
   };
 };
@@ -2268,12 +2268,12 @@ export class Game {
 
     if (rammer) {
       warnings.push(
-        `RAMMER ${rammer.p.clone().sub(p.p).dot(p.r) > 0 ? "RIGHT" : "LEFT"}  /  ROLL!`,
+        `BRUISER CLOSING ${rammer.p.clone().sub(p.p).dot(p.r) > 0 ? "RIGHT" : "LEFT"}  ·  ROLL`,
       );
     } else if (incoming) {
-      warnings.push("INCOMING FIRE  /  DODGE");
+      warnings.push("TRACERS INBOUND  ·  BREAK");
     } else if (six) {
-      warnings.push("ON YOUR SIX");
+      warnings.push("BANDIT ON YOUR TAIL");
     }
 
     if (p.offCourse) {
@@ -2360,7 +2360,7 @@ export class Game {
       results,
       score: run.score,
       stage: run.stage,
-      wave: run.stage === 0 ? `WAVE ${Math.max(1, run.wave)} / 3` : "",
+      wave: run.stage === 0 ? `FLIGHT ${Math.max(1, run.wave)} OF 3` : "",
     };
   }
 

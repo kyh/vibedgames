@@ -332,7 +332,7 @@ export class Director {
     this.run.wave += 1;
     this.run.pending = Math.max(0, this.run.pending - roles.length);
     this.nextWave = age + 10;
-    this.hooks.info(`WAVE ${this.run.wave}   /   ${roles.length} INBOUND`, 1.6);
+    this.hooks.info(`FLIGHT ${this.run.wave}  ·  ${roles.length} BANDITS`, 1.6);
     this.hooks.alarm();
   }
 

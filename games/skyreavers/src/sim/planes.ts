@@ -14,7 +14,7 @@ export interface Kit {
 
 export const HANGAR: readonly Kit[] = [
   {
-    armor: 110,
+    armor: 120,
     damage: 9,
     gun: "Twin chatterguns",
     heat: 4.35,
@@ -27,7 +27,7 @@ export const HANGAR: readonly Kit[] = [
     turn: 1.59,
   },
   {
-    armor: 84,
+    armor: 90,
     damage: 6,
     gun: "Buzzsaw gatling",
     heat: 2.77,
@@ -40,7 +40,7 @@ export const HANGAR: readonly Kit[] = [
     turn: 1.87,
   },
   {
-    armor: 152,
+    armor: 160,
     damage: 19,
     gun: "Twin thumpers",
     heat: 13,
@@ -176,7 +176,7 @@ const RAIDER: Level = {
 };
 
 const JACKAL: Kit = {
-  armor: 110,
+  armor: 120,
   damage: 9,
   gun: "Twin chatterguns",
   heat: 4.35,
@@ -215,7 +215,7 @@ export const ROLES: readonly PilotRole[] = [
     r: 7.2,
     scale: 1.21,
     speed: 64,
-    tag: "HUNTER",
+    tag: "STRIKER",
     trail: 0x82_fa_fa,
     turn: 1.31,
   },
@@ -225,7 +225,7 @@ export const ROLES: readonly PilotRole[] = [
     r: 10.6,
     scale: 1.27,
     speed: 45,
-    tag: "BOMBER",
+    tag: "LOBBER",
     trail: 0xff_b8_2e,
     turn: 0.86,
   },
@@ -235,7 +235,7 @@ export const ROLES: readonly PilotRole[] = [
     r: 6.6,
     scale: 1.23,
     speed: 67,
-    tag: "RAMMER",
+    tag: "BRUISER",
     trail: 0xff_51_39,
     turn: 1.32,
   },
@@ -257,7 +257,7 @@ const HUNTER_ROLE: PilotRole = {
   r: 7.2,
   scale: 1.21,
   speed: 64,
-  tag: "HUNTER",
+  tag: "STRIKER",
   trail: 0x82_fa_fa,
   turn: 1.31,
 };
