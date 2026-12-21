@@ -79,6 +79,8 @@ interface Remote {
   flame: number;
   tether: { id: string; age: number } | null;
   queue: { t: number; k: number; ids: string[] }[];
+  gadgets: number[];
+  aliveAt: number;
 }
 
 interface Queued {
@@ -342,16 +344,27 @@ const pilotHud = (p: Pilot | null, timed: number, special: number) => {
 const REACH: Record<HitKind, number> = {
   burn: 220,
   fire: 220,
-  gun: 460,
+  gun: 580,
   hook: 330,
   mine: 90,
   ram: 90,
   rocket: 620,
-  zap: 420,
+  zap: 900,
 };
 
 const AIMED = new Set<HitKind>(["gun", "fire", "hook"]);
-const AIM_COS = 0.34;
+
+const GADGET_OF = { burn: 2, fire: 2, hook: 3, rocket: 0, zap: 1 } as const;
+
+const ownsWeapon = (r: Remote, kind: HitKind) => {
+  if (kind === "gun" || kind === "ram" || kind === "mine") {
+    return true;
+  }
+
+  return performance.now() - (r.gadgets[GADGET_OF[kind]] ?? -1e9) < 4000;
+};
+
+const AIM_COS = 0.6;
 
 const eventKind = (event: string) => (event === "tow" ? "hook" : "zap") satisfies HitKind;
 
@@ -361,20 +374,22 @@ const restoreSeat = (run: Run, p: Pilot) => {
   let raw = "";
 
   try {
-    raw = sessionStorage.getItem(SEAT_KEY) ?? "";
-    sessionStorage.removeItem(SEAT_KEY);
+    raw = localStorage.getItem(SEAT_KEY) ?? "";
+    localStorage.removeItem(SEAT_KEY);
   } catch {
     return;
   }
 
-  const [id, stage, lives, out, at] = raw.split(":").map(Number);
+  const [id, start, stage, lives, out, hp, at] = raw.split(":").map(Number);
+  const same = id === run.id && start === Math.round(run.startAt) && stage === run.stage;
 
-  if (id !== run.id || stage !== run.stage || !(Date.now() - (at ?? 0) < 120_000)) {
+  if (!same || !(Date.now() - (at ?? 0) < 600_000)) {
     return;
   }
 
   p.lives = Math.min(p.lives, Math.max(0, lives ?? 0));
   p.out = out === 1 || p.lives <= 0;
+  p.hp = p.out ? 0 : Math.min(p.hp, Math.max(1, hp ?? p.hp));
 };
 
 const inbound = (b: Shot, p: Pilot) => {
@@ -558,7 +573,9 @@ export class Game {
       if (!r) {
         r = {
           drawn: null,
+          aliveAt: 0,
           flame: 0,
+          gadgets: [],
           id,
           interp: new Interpolator<PilotPose>({ delayMs: 100, lerp: lerpPilot }),
           life: f.life,
@@ -570,6 +587,12 @@ export class Game {
           v: V(),
         };
         this.remotes.set(id, r);
+      }
+
+      r.gadgets[f.special] = performance.now();
+
+      if (f.alive) {
+        r.aliveAt = performance.now();
       }
 
       if (f.life !== r.life) {
@@ -652,13 +675,13 @@ export class Game {
     const r = this.remotes.get(from);
     const e = this.director?.foes.find((f) => f.id === id);
 
-    if (r?.drawn?.alive !== true || e === undefined) {
+    if (r === undefined || performance.now() - r.aliveAt > 1500 || e === undefined) {
       return false;
     }
 
     const to = e.p.clone().sub(r.p);
 
-    if (to.length() >= REACH[kind]) {
+    if (to.length() >= REACH[kind] || !ownsWeapon(r, kind)) {
       return false;
     }
 
@@ -673,10 +696,18 @@ export class Game {
       return;
     }
 
-    const seat = [this.runId, this.lastStage, p.lives, p.out ? 1 : 0, Date.now()];
+    const seat = [
+      this.runId,
+      Math.round(this.run?.startAt ?? 0),
+      this.lastStage,
+      p.lives,
+      p.out ? 1 : 0,
+      Math.ceil(p.hp),
+      Date.now(),
+    ];
 
     try {
-      sessionStorage.setItem(SEAT_KEY, seat.join(":"));
+      localStorage.setItem(SEAT_KEY, seat.join(":"));
     } catch {
       // WARNING: storage can be refused; a reload then starts with full planes.
     }
@@ -1091,9 +1122,9 @@ export class Game {
 
     pilot.sensitivity = this.options.sensitivity;
     pilot.life = (this.pilot?.life ?? 0) + 1;
-    restoreSeat(run, pilot);
     const spawn = this.spawnPoint(run);
     place(pilot, spawn.at, spawn.look, run.phase === "launch" ? 1 : 3.36);
+    restoreSeat(run, pilot);
     this.pilot = pilot;
     this.runId = run.id;
     this.shots.length = 0;
@@ -1905,12 +1936,12 @@ export class Game {
 
   private controls(run: Run, p: Pilot, frame: Frame) {
     const live = run.phase === "fly" || run.phase === "clear" || run.phase === "launch";
-    const steer = this.autopilot ? autoFrame(p, frame) : frame;
+    const steer = this.autopilot && !this.parked ? autoFrame(p, frame) : frame;
 
     const input =
       live && !this.finished ? steer : { ...frame, boost: false, fire: false, special: false };
 
-    if (run.phase !== "launch") {
+    if (run.phase !== "launch" && !this.parked) {
       return input;
     }
 
@@ -1921,8 +1952,11 @@ export class Game {
       play("count", 0.8);
     }
 
+    const held = this.parked ? { boost: false, pursue: false, roll: 0, swap: 0 } : {};
+
     return {
       ...input,
+      ...held,
       fire: false,
       keyX: 0,
       keyY: 0,

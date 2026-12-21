@@ -281,6 +281,7 @@ document.addEventListener("visibilitychange", () => {
 
   if (document.hidden) {
     setDrone(false, 0, false);
+    game.saveSeat();
   }
 });
 

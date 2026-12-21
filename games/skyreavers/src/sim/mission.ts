@@ -60,7 +60,7 @@ const WEAPON_PURSES = {
   hook: { max: 400, rate: 40 },
   mine: { max: 0, rate: 0 },
   ram: { max: 2000, rate: 120 },
-  rocket: { max: 300, rate: 40 },
+  rocket: { max: 160, rate: 32 },
   zap: { max: 500, rate: 60 },
 } satisfies Record<HitKind, { max: number; rate: number }>;
 
