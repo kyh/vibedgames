@@ -311,8 +311,13 @@ setInterval(() => {
   const gap = Math.min(1.5, (now - beatAt) / 1000);
   beatAt = now;
 
-  if (document.hidden && game.mode !== "title") {
-    game.frame(gap, { ...blankFrame(), fire: false, special: false }, true);
+  if (
+    document.hidden &&
+    game.client?.isHost === true &&
+    game.mode !== "title" &&
+    !(paused && game.frozen)
+  ) {
+    game.frame(gap, { ...blankFrame(), fire: false, special: false });
   }
 }, 250);
 
