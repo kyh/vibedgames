@@ -1,11 +1,14 @@
 import { z } from "zod";
 
 const failureSchema = z.object({
-  error: z.object({
-    code: z.string().optional(),
-    error_description: z.string().optional(),
-    message: z.string().optional(),
-  }),
+  error: z
+    .object({
+      code: z.string().optional(),
+      error_description: z.string().optional(),
+      message: z.string().optional(),
+    })
+    .catch({}),
+  status: z.number(),
 });
 
 const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
