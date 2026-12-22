@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 import type { Browser } from "playwright-core";
 
 import { signIn } from "../app-session.ts";
-import { appUrl, proveChromium } from "../env.ts";
+import { appUrl, e2eChromium } from "../env.ts";
 import { FLOWS } from "./flows.ts";
 import type { Flow, FlowName } from "./flows.ts";
 
@@ -14,9 +14,9 @@ const EVIDENCE_DIR = path.resolve(import.meta.dirname, "../../.evidence");
 
 const BASE_URL = appUrl();
 
-const USAGE = `pnpm prove --list          the feature map: every flow, its route and its files
-pnpm prove <flow> [flow...]  drive those flows in Chromium
-pnpm prove --all            drive every flow
+const USAGE = `pnpm e2e --list          the feature map: every flow, its route and its files
+pnpm e2e <flow> [flow...]  drive those flows in Chromium
+pnpm e2e --all            drive every flow
 
 Evidence lands in .evidence/<flow>/: before.png, after.png, a11y.txt, result.json.
 Needs the dev server (pnpm dev:web) on a bootstrapped local D1 (pnpm bootstrap --yes).`;
@@ -39,14 +39,14 @@ const VIEWPORT = { height: 900, width: 1280 };
 
 const launch = async () => {
   try {
-    return await chromium.launch({ executablePath: proveChromium() });
+    return await chromium.launch({ executablePath: e2eChromium() });
   } catch (error) {
     const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
 
     throw new Error(
       `could not launch Chromium (${reason}). ` +
         "Run `pnpm exec playwright-core install chromium-headless-shell`, " +
-        "or point PROVE_CHROMIUM at a Chromium binary.",
+        "or point E2E_CHROMIUM at a Chromium binary.",
       { cause: error },
     );
   }
@@ -74,7 +74,7 @@ interface Result {
 
 const rateLimitAddressOfFlow = (index: number) => `198.51.100.${(index % 254) + 1}`;
 
-const proveOne = async (
+const runOne = async (
   browser: Browser,
   name: FlowName,
   flow: Flow,
@@ -140,7 +140,7 @@ const proveOne = async (
   return result;
 };
 
-const proveAll = async (
+const runAll = async (
   browser: Browser,
   names: readonly FlowName[],
   cookie: string,
@@ -152,7 +152,7 @@ const proveAll = async (
     return done;
   }
 
-  const result = await proveOne(
+  const result = await runOne(
     browser,
     name,
     FLOWS[name],
@@ -172,7 +172,7 @@ const proveAll = async (
     process.stdout.write(`  console errors: ${result.consoleErrors.length} (see result.json)\n`);
   }
 
-  return await proveAll(browser, rest, cookie, [...done, result]);
+  return await runAll(browser, rest, cookie, [...done, result]);
 };
 
 const main = async () => {
@@ -202,7 +202,7 @@ const main = async () => {
 
   try {
     const cookie = await signIn(BASE_URL);
-    const results = await proveAll(browser, names.filter(isFlowName), cookie);
+    const results = await runAll(browser, names.filter(isFlowName), cookie);
 
     return results.every((result) => result.passed) ? 0 : 1;
   } finally {

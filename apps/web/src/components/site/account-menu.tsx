@@ -73,7 +73,6 @@ const UserItems = ({ user }: { user: ShellUser }) => {
 
   const signOut = useMutation({
     mutationFn: async () => await authClient.signOut(),
-    networkMode: "always",
     onError: (error) => {
       toast.error(authFailureOf(error).message);
     },

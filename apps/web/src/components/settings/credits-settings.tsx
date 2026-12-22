@@ -118,7 +118,6 @@ const VerifyEmailToRedeem = ({ email }: { email: string }) => {
   const send = useMutation({
     mutationFn: async () =>
       await authClient.emailOtp.sendVerificationOtp({ email, type: "email-verification" }),
-    networkMode: "always",
     onError: (error) => {
       toast.error(codeErrorMessage(error));
     },
@@ -126,7 +125,6 @@ const VerifyEmailToRedeem = ({ email }: { email: string }) => {
 
   const confirm = useMutation({
     mutationFn: async (otp: string) => await authClient.emailOtp.verifyEmail({ email, otp }),
-    networkMode: "always",
     onError: (error) => {
       toast.error(codeErrorMessage(error));
     },

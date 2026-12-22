@@ -7,7 +7,7 @@
       "Bash(pnpm db:push:*)",
       "Bash(pnpm db:seed-local:*)",
       "Bash(pnpm dogfood:*)",
-      "Bash(pnpm prove:*)",
+      "Bash(pnpm e2e:*)",
       "Bash(pnpm smoke:*)",
       "Bash(pnpm typecheck *)",
       "Bash(pnpm lint *)",

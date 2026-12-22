@@ -114,7 +114,7 @@ currently does.
 
 ## Verify a change end-to-end
 
-Everything here is local and disposable — Miniflare D1/R2, seeded logins, headless browsers, no production access. Run it, fix failures your change caused, rerun what it touched, and do not stop to ask between steps. A change is done when this gate is green **and** the surface it touched has been driven once (a game via `vg playtest`, the web app via `pnpm prove`); a first implementation that has not been run is not done.
+Everything here is local and disposable — Miniflare D1/R2, seeded logins, headless browsers, no production access. Run it, fix failures your change caused, rerun what it touched, and do not stop to ask between steps. A change is done when this gate is green **and** the surface it touched has been driven once (a game via `vg playtest`, the web app via `pnpm e2e`); a first implementation that has not been run is not done.
 
 Static gate — before a push:
 
@@ -133,7 +133,7 @@ pnpm verify   # typecheck · lint · format · knip · test
 
 **knip is a gate.** `pnpm knip` (in `verify` and CI) fails on an unused file, dependency, export or exported type, an unlisted dependency, or a binary no workspace provides, across the platform workspaces (`apps/*`, `packages/*`, root `scripts/`). `knip.json` names what knip cannot find on its own: the `cloudflare.config.ts` entries, the CLI's project templates, the MCP app's entry, the evals' `vg` shim (spawned by path), and `wrangler` in party, games and media, the build backend `cf build` needs there (web builds through `@cloudflare/vite-plugin`), `vite` for `scripts/trailer-capture.ts` (it runs a game's own) and `vg` for the factory (the operator's global install). `games/*` is outside it on purpose: example games are product content with their own one-off tools. `skills/**` holds no code to check.
 
-`pnpm test` runs each workspace's own suite: the `vg` CLI's units, the sims and smoke checks in all fifteen example games, `apps/web`'s content-negotiation / structured-data / page-content / OpenAPI / oRPC-handler units, the games and party workers under workerd, and the packages' units. Ten suites run against a real local D1: `startD1` (`packages/service/src/d1.test-utils.ts`) starts Miniflare's D1 and applies the schema `drizzle-kit export` prints from the same TypeScript the push reads, so `packages/service`'s auth, auth-cookies, auth-tables, root-router, generate-router, recipe-jobs and stripe suites and `apps/web`'s mcp, mcp-tasks and orpc-handler suites run procedures and better-auth against real tables. Nothing in `verify` renders a web route or drives a browser, and upstreams (fal, TypeSafe, Stripe) are local stand-ins — so a green `verify` is a floor, not proof. Drive the change: `vg playtest` for games (see the `playtest` skill), `pnpm prove` for the web app.
+`pnpm test` runs each workspace's own suite: the `vg` CLI's units, the sims and smoke checks in all fifteen example games, `apps/web`'s content-negotiation / structured-data / page-content / OpenAPI / oRPC-handler units, the games and party workers under workerd, and the packages' units. Ten suites run against a real local D1: `startD1` (`packages/service/src/d1.test-utils.ts`) starts Miniflare's D1 and applies the schema `drizzle-kit export` prints from the same TypeScript the push reads, so `packages/service`'s auth, auth-cookies, auth-tables, root-router, generate-router, recipe-jobs and stripe suites and `apps/web`'s mcp, mcp-tasks and orpc-handler suites run procedures and better-auth against real tables. Nothing in `verify` renders a web route or drives a browser, and upstreams (fal, TypeSafe, Stripe) are local stand-ins — so a green `verify` is a floor, not proof. Drive the change: `vg playtest` for games (see the `playtest` skill), `pnpm e2e` for the web app.
 
 Runtime smoke — with `pnpm dev:web` running on a bootstrapped D1:
 
@@ -146,13 +146,13 @@ CI's `smoke` job runs the same against `pnpm -F @repo/web dev` on a fresh `pnpm 
 Evidence — with `pnpm dev:web` running on a bootstrapped D1, drive the real web UI and keep what it showed:
 
 ```sh
-pnpm prove --list     # the feature map: each flow, its route and the files behind it
-pnpm prove login      # or several names, or --all
+pnpm e2e --list     # the feature map: each flow, its route and the files behind it
+pnpm e2e login      # or several names, or --all
 ```
 
-Each flow starts signed in as `user@vibedgames.com` (or signs in itself) and writes `.evidence/<flow>/` (`before.png`, `after.png`, `a11y.txt`, `result.json` with the words it saw and any console errors). Touched a feature? Run its flow and quote the result in the PR; no flow covers it? Add one to `scripts/prove/flows.ts`. Where playwright-core's own Chromium is missing, set `PROVE_CHROMIUM` to a Chromium binary. Each flow's browser sends its own `cf-connecting-ip`, which the local dev Worker rate-limits auth on, so one `--all` stays under the limit; a run straight after another, or after `pnpm smoke`, can still get a 429 on the first sign-in: wait out the minute. What each check proves is in the `practices-development` skill.
+Each flow starts signed in as `user@vibedgames.com` (or signs in itself) and writes `.evidence/<flow>/` (`before.png`, `after.png`, `a11y.txt`, `result.json` with the words it saw and any console errors). Touched a feature? Run its flow and quote the result in the PR; no flow covers it? Add one to `scripts/e2e/flows.ts`. Where playwright-core's own Chromium is missing, set `E2E_CHROMIUM` to a Chromium binary. Each flow's browser sends its own `cf-connecting-ip`, which the local dev Worker rate-limits auth on, so one `--all` stays under the limit; a run straight after another, or after `pnpm smoke`, can still get a 429 on the first sign-in: wait out the minute. What each check proves is in the `practices-development` skill.
 
-To poke around by hand, use `vg playtest`, the one browser agent here for the web app and the example games alike (a passthrough to agent-browser; it installs itself and its browser on first use, so there is nothing to set up beyond `pnpm dogfood`). Exploring finds a problem; a flow proves the fix.
+To poke around by hand, use `vg playtest`, the one browser agent here for the web app and the example games alike (a passthrough to agent-browser; it installs itself and its browser on first use, so there is nothing to set up beyond `pnpm dogfood`). Exploring finds a problem; a flow tests the fix.
 
 Agents working in parallel each pass their own `--session <name>` to `vg playtest`, or they share one browser. Locate by `snapshot -i` refs or `find role … --name`, never `find text`, which can match a hidden duplicate label. A background tab gets no animation frames, so menus won't open: `vg playtest tab keep live` fixes it.
 
@@ -162,14 +162,14 @@ By hand, six walks cover all ten oRPC mutations in the app: `/settings` (create 
 
 ## Platform matrix
 
-| Surface       | Dev command                         | Where                      | Agent-verifiable at runtime?                                     |
-| ------------- | ----------------------------------- | -------------------------- | ---------------------------------------------------------------- |
-| Web app       | `pnpm dev:web`                      | `:5173`                    | **Yes** — `pnpm prove`, `pnpm smoke`, or curl for the API routes |
-| `vg` CLI      | `pnpm dogfood`                      | `vg` on PATH               | **Yes** — `VG_API_URL` + `VG_TOKEN`, `--json` output             |
-| Party (DO)    | `pnpm dev:party`                    | `:8787` (`cf dev` default) | Partly — WebSocket protocol, no UI                               |
-| Games worker  | `pnpm dev:games`                    | `:3002`                    | Partly — curl; serves R2 bundles, no local fixtures              |
-| Example games | `pnpm dev:<game>`                   | per-game vite port         | **Yes** — `vg playtest`; see the `playtest` skill                |
-| Factory       | `pnpm -F @vibedgames/factory start` | terminal                   | Partly — headless key tests (`createTestApp`), no pty            |
+| Surface       | Dev command                         | Where                      | Agent-verifiable at runtime?                                   |
+| ------------- | ----------------------------------- | -------------------------- | -------------------------------------------------------------- |
+| Web app       | `pnpm dev:web`                      | `:5173`                    | **Yes** — `pnpm e2e`, `pnpm smoke`, or curl for the API routes |
+| `vg` CLI      | `pnpm dogfood`                      | `vg` on PATH               | **Yes** — `VG_API_URL` + `VG_TOKEN`, `--json` output           |
+| Party (DO)    | `pnpm dev:party`                    | `:8787` (`cf dev` default) | Partly — WebSocket protocol, no UI                             |
+| Games worker  | `pnpm dev:games`                    | `:3002`                    | Partly — curl; serves R2 bundles, no local fixtures            |
+| Example games | `pnpm dev:<game>`                   | per-game vite port         | **Yes** — `vg playtest`; see the `playtest` skill              |
+| Factory       | `pnpm -F @vibedgames/factory start` | terminal                   | Partly — headless key tests (`createTestApp`), no pty          |
 
 `dev:party` pins its inspector to `:9230`, so it runs beside `dev:games` or `dev:web`, which both take the default `:9229` first.
 
@@ -363,7 +363,7 @@ pnpm plugin:openai    # Zip apps/openai-plugin with skills/ for the ChatGPT/Code
 pnpm trailer:capture  # Capture trailer shots from one example game (scripts/trailer-capture.ts)
 pnpm verify           # typecheck + lint + format + knip + test (run before every push)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)
-pnpm prove            # Drive web flows in Chromium against dev:web, evidence in .evidence/ (--list, <flow>, --all)
+pnpm e2e            # Drive web flows in Chromium against dev:web, evidence in .evidence/ (--list, <flow>, --all)
 pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)
 ```
 

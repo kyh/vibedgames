@@ -12,7 +12,7 @@ interface FlowContext {
   readonly stamp: string;
 }
 
-/** One feature an agent can reach directly, and the words on screen that prove it worked. */
+/** One feature an agent can reach directly, and the words on screen that show it worked. */
 export interface Flow {
   readonly summary: string;
   readonly route: string;
@@ -75,7 +75,7 @@ const authorizationFor = async (baseUrl: string, clientName: string) => {
     code_challenge_method: "S256",
     redirect_uri: REDIRECT_URI,
     response_type: "code",
-    state: "prove",
+    state: "e2e",
   });
 
   return `${baseUrl}/api/auth/oauth2/authorize?${query.toString()}`;
@@ -85,13 +85,13 @@ const wrongCodeFor = (code: string) => (code === "000000" ? "111111" : "000000")
 
 const SETTINGS = "apps/web/src/components/settings";
 
-/** Every flow `pnpm prove` can drive, by name. `pnpm prove --list` prints this map. */
+/** Every flow `pnpm e2e` can drive, by name. `pnpm e2e --list` prints this map. */
 export const FLOWS = {
   "api-key": {
     files: [`${SETTINGS}/api-key-settings.tsx`],
     route: "/settings",
     run: async ({ page, stamp }) => {
-      const name = `proved-${stamp}`;
+      const name = `e2e-${stamp}`;
       await page.getByRole("textbox", { name: "Key name" }).fill(name);
       await page.getByRole("button", { name: "Create key" }).click();
       const row = page.getByRole("listitem").filter({ hasText: name });
@@ -113,7 +113,7 @@ export const FLOWS = {
     ],
     route: "/settings",
     run: async ({ baseUrl, page, stamp }) => {
-      const name = `Prove ${stamp}`;
+      const name = `E2E ${stamp}`;
 
       await page.route(`${REDIRECT_URI}**`, async (route) => {
         await route.fulfill({ body: "<p>The app has its code.</p>", contentType: "text/html" });
@@ -191,7 +191,7 @@ export const FLOWS = {
     files: [`${SETTINGS}/profile-settings.tsx`],
     route: "/settings",
     run: async ({ page, stamp }) => {
-      await page.getByRole("textbox", { exact: true, name: "Name" }).fill(`Proved ${stamp}`);
+      await page.getByRole("textbox", { exact: true, name: "Name" }).fill(`E2E ${stamp}`);
       await page.getByRole("button", { name: "Save" }).click();
 
       return [await see(page, "Name updated")];
