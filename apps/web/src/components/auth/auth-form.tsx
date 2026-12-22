@@ -207,7 +207,7 @@ const CodeStep = ({
   );
 };
 
-const PROVIDER_LABELS = { github: "GitHub", google: "Google" } as const;
+const PROVIDER_LABELS = { google: "Google" } as const;
 
 type Provider = "claude" | keyof typeof PROVIDER_LABELS;
 
