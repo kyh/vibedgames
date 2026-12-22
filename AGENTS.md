@@ -6,6 +6,22 @@ This is the one instruction file for every coding agent, meant to be **run**, no
 
 **The primary user of the `vg` CLI is a coding agent, not a human.** A human prompts their agent ("build me a bomberman game"), and the agent uses `vg` + the bundled skills to scaffold, generate assets, add multiplayer, and deploy. Optimise CLI UX accordingly: machine-readable output (`--json`), self-describing errors, deterministic exit codes, skills that document the exact commands the agent should run. Friction that a human would tolerate ("now open this URL...") blocks an agent.
 
+## How we work
+
+The same text in every kyh repo: change it in `kyh/init` first, then copy it out. A stricter rule
+elsewhere in this repo wins.
+
+- **Test what you changed, once, as you go.** Run the full `pnpm verify` once, before you push, not
+  before each commit. Re-run a passing check only when a later change could affect it. Don't
+  benchmark or compare old and new unless asked.
+- **Go deeper where a mistake is costly**: a schema change or migration, auth, payments, a release,
+  or a bug that is hard to reproduce. Check those as much as they need.
+- **Do what was asked.** List other problems you notice at the end, and leave them alone.
+- **When a request is unclear, pick a sensible default, say which, and keep going.** Ask first only
+  when a wrong guess would be hard to undo.
+- **Visual work gets a fresh reviewer.** Before you call it done, have a subagent that hasn't seen
+  the work critique screenshots of it. Fix what it finds, in two rounds at most.
+
 ## Quickstart (headless)
 
 ```sh
@@ -100,7 +116,7 @@ currently does.
 
 Everything here is local and disposable — Miniflare D1/R2, seeded logins, headless browsers, no production access. Run it, fix failures your change caused, rerun what it touched, and do not stop to ask between steps. A change is done when this gate is green **and** the surface it touched has been driven once (a game via `vg playtest`, the web app via `pnpm prove`); a first implementation that has not been run is not done.
 
-Static gate — before a commit:
+Static gate — before a push:
 
 ```sh
 pnpm verify   # typecheck · lint · format · knip · test
@@ -345,7 +361,7 @@ pnpm dogfood:reset    # Unlink local vg CLI
 pnpm skills:sync      # Symlink skills/* into .claude/skills/ and check cross-skill references
 pnpm plugin:openai    # Zip apps/openai-plugin with skills/ for the ChatGPT/Codex directory ([out.zip])
 pnpm trailer:capture  # Capture trailer shots from one example game (scripts/trailer-capture.ts)
-pnpm verify           # typecheck + lint + format + knip + test (run before every commit)
+pnpm verify           # typecheck + lint + format + knip + test (run before every push)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)
 pnpm prove            # Drive web flows in Chromium against dev:web, evidence in .evidence/ (--list, <flow>, --all)
 pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)
