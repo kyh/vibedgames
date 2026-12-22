@@ -216,10 +216,26 @@ window.addEventListener("pointerdown", () => {
   unlockAudio();
 });
 
+const titleKey = (event: KeyboardEvent) => {
+  if (event.code === "Enter" || event.code === "NumpadEnter") {
+    event.preventDefault();
+    begin();
+  } else if (event.code === "ArrowLeft" || event.code === "KeyA") {
+    menu.setPlane((menu.plane + HANGAR.length - 1) % HANGAR.length);
+    play("rack", 0.7);
+  } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+    menu.setPlane((menu.plane + 1) % HANGAR.length);
+    play("rack", 0.7);
+  } else if (/^Digit[1-4]$/u.test(event.code) || event.code === "KeyC") {
+    menu.setSpecial(event.code === "KeyC" ? (menu.special + 1) % 4 : Number(event.code.at(-1)) - 1);
+    play("rack", 0.7);
+  }
+};
+
 window.addEventListener("keydown", (event) => {
   unlockAudio();
 
-  if (event.repeat || paused || event.target instanceof HTMLInputElement) {
+  if (event.repeat || paused || menu.mediaOpen || event.target instanceof HTMLInputElement) {
     return;
   }
 
@@ -230,21 +246,7 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (game.mode === "title") {
-    if (event.code === "Enter" || event.code === "NumpadEnter") {
-      event.preventDefault();
-      begin();
-    } else if (event.code === "ArrowLeft" || event.code === "KeyA") {
-      menu.setPlane((menu.plane + HANGAR.length - 1) % HANGAR.length);
-      play("rack", 0.7);
-    } else if (event.code === "ArrowRight" || event.code === "KeyD") {
-      menu.setPlane((menu.plane + 1) % HANGAR.length);
-      play("rack", 0.7);
-    } else if (/^Digit[1-4]$/u.test(event.code) || event.code === "KeyC") {
-      menu.setSpecial(
-        event.code === "KeyC" ? (menu.special + 1) % 4 : Number(event.code.at(-1)) - 1,
-      );
-      play("rack", 0.7);
-    }
+    titleKey(event);
   } else if (game.hudState().results && (event.code === "Enter" || event.code === "NumpadEnter")) {
     game.again();
   } else if (game.hudState().results && event.code === "KeyG") {
@@ -320,7 +322,7 @@ renderer.setAnimationLoop((time) => {
   const dt = timer.getDelta();
   const frame = input.read(dt);
 
-  if (game.mode === "title" && input.padConfirm()) {
+  if (game.mode === "title" && !menu.mediaOpen && input.padConfirm()) {
     begin();
   }
 

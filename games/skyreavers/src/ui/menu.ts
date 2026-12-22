@@ -64,6 +64,60 @@ const LOGO = `
   <text x="380" y="188" text-anchor="middle" class="logo-tag" fill="#fff3d1">FOUR-PILOT AIR RAID</text>
 </svg>`;
 
+const SHOTS = [
+  ["01-escort.jpg", "Dogfight with the escort over the sunset sea"],
+  ["02-flak.jpg", "Diving on a flak battery atop a floating fortress"],
+  ["03-seekers.jpg", "Seeker darts locking onto a fighter swarm"],
+  ["04-engines.jpg", "Strafing the Dreadnought's engines in the storm"],
+  ["05-night.jpg", "Night run on the Dreadnought with flares in the air"],
+  ["06-hangar.jpg", "The hangar: pick a plane, a gadget and a difficulty"],
+] as const;
+
+const mediaDialog = (click: () => void) => {
+  const dialog = el("dialog", "media-panel");
+  dialog.setAttribute("aria-label", "Skyreavers trailer and screenshots");
+  const head = el("header", "media-head");
+  const close = el("button", "ghost", "CLOSE");
+  close.type = "button";
+  close.addEventListener("click", () => {
+    click();
+    dialog.close();
+  });
+  head.append(el("span", "media-title", "SKYREAVERS"), close);
+  const body = el("div", "media-body");
+  const video = el("video");
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = "none";
+  video.poster = "./media/01-escort.jpg";
+  video.src = "./media/trailer.mp4";
+  video.setAttribute("aria-label", "Skyreavers gameplay trailer");
+  const grid = el("div", "media-grid");
+
+  for (const [file, alt] of SHOTS) {
+    const img = el("img");
+    img.loading = "lazy";
+    img.src = `./media/${file}`;
+    img.alt = alt;
+    img.width = 1600;
+    img.height = 900;
+    grid.append(img);
+  }
+
+  body.append(el("h3", "", "GAMEPLAY TRAILER"), video, el("h3", "", "SCREENSHOTS"), grid);
+  dialog.append(head, body);
+  dialog.addEventListener("close", () => {
+    video.pause();
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) {
+      dialog.close();
+    }
+  });
+
+  return dialog;
+};
+
 export interface MenuOptions {
   plane: number;
   special: number;
@@ -101,6 +155,7 @@ export class Menu {
   private readonly againLabel: HTMLElement;
   private readonly crewNote: HTMLElement;
   private readonly opts: MenuOptions;
+  private readonly media: HTMLDialogElement;
   plane: number;
   special: number;
   level: number;
@@ -216,7 +271,14 @@ export class Menu {
       this.cycleSky();
       opts.click();
     });
-    tools.append(sky);
+    this.media = mediaDialog(opts.click);
+    const media = el("button", "tool", "MEDIA");
+    media.type = "button";
+    media.addEventListener("click", () => {
+      opts.click();
+      this.media.showModal();
+    });
+    tools.append(sky, media);
     createSoundToggle(tools, { className: "tool sound", mute: opts.mute });
     const bar = el("div", "keys-bar");
 
@@ -262,7 +324,7 @@ export class Menu {
       opts.onPause();
     });
     this.flight.append(pause);
-    root.append(this.title, this.results, this.flight);
+    root.append(this.title, this.results, this.flight, this.media);
     this.setPlane(this.plane, false);
     this.setSpecial(this.special, false);
     this.setLevel(this.level, false);
@@ -270,7 +332,16 @@ export class Menu {
     this.show("title");
   }
 
+  /** True while the trailer and screenshots dialog owns the keyboard. */
+  get mediaOpen() {
+    return this.media.open;
+  }
+
   show(which: "title" | "flight" | "results") {
+    if (which !== "title" && this.media.open) {
+      this.media.close();
+    }
+
     this.title.hidden = which !== "title";
     this.results.hidden = which !== "results";
     this.flight.hidden = which === "title";
