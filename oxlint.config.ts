@@ -57,7 +57,7 @@ const noNode = {
 
 export default defineConfig({
   extends: [core, react, antiSlop, landmines],
-  jsPlugins: landmines.jsPlugins,
+  jsPlugins: [...landmines.jsPlugins, "./scripts/lint/vibedgames-plugin.ts"],
   options: { denyWarnings: true, reportUnusedDisableDirectives: "error", typeAware: true },
   ignorePatterns: [
     ...(core.ignorePatterns ?? []),
@@ -71,6 +71,10 @@ export default defineConfig({
     "games/strikeforce/src/core/strikeforce-core.js",
   ],
   overrides: [
+    {
+      files: ["**/env.ts", "games/*/tools/**"],
+      rules: { "node/no-process-env": "off" },
+    },
     ...tanstack.overrides.map((override) => ({
       ...override,
       files: override.files.map((glob) => `apps/web/${glob}`),
@@ -110,6 +114,8 @@ export default defineConfig({
       "error",
       { allow: { "apps/party/test/integration.test.ts": 1 } },
     ],
+    "node/no-process-env": "error",
+    "vibedgames/no-auth-fetch-options": "error",
     "no-use-before-define": ["error", { functions: false, variables: false }],
     "typescript/switch-exhaustiveness-check": [
       "error",

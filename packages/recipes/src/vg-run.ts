@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { RecipeContext } from "./recipe.ts";
 import { MAX_CAPTURE } from "./exec.ts";
 import { collectOutputs, ensureDir, insideDir, need, RecipeError } from "./recipe.ts";
+import { inheritedEnv } from "./env.ts";
 
 type Context = RecipeContext<unknown>;
 
@@ -87,7 +88,7 @@ export const runVg = async (ctx: Context, run: VgRun) => {
   try {
     const child = spawn(process.execPath, [vg, ...run.argv], {
       cwd: run.cwd,
-      env: { ...process.env, CI: "1", NO_COLOR: "1", ...run.env },
+      env: { ...inheritedEnv(), CI: "1", NO_COLOR: "1", ...run.env },
       signal: ctx.signal,
       stdio: ["ignore", out, err],
     });

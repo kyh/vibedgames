@@ -10,6 +10,9 @@ node_modules
 # testing
 coverage
 
+# pnpm prove output
+.evidence/
+
 # python (uv-run skill scripts)
 __pycache__/
 *.pyc

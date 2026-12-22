@@ -37,8 +37,6 @@ catalog:
   wrangler: ^4.176.0
   zod: ^4.6.7
 
-catalogPrune: true
-
 linkWorkspacePackages: true
 
 # package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.

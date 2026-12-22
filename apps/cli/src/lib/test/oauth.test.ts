@@ -5,7 +5,8 @@ import { CLI_OAUTH_CLIENT_ID } from "@repo/contract/cli";
 
 import { getConfig, saveConfig } from "../config.ts";
 import { getAccessToken, needsRefresh, revokeLogin } from "../oauth.ts";
-import { makeCleanups, makeTestServer, makeTmpDir, stubEnv } from "../../../test/_helpers.ts";
+import { stubEnv } from "../../../test/env.ts";
+import { makeCleanups, makeTestServer, makeTmpDir } from "../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

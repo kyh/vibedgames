@@ -1,3 +1,5 @@
+import { authFailureOf } from "./auth-failure.ts";
+
 export const SIGN_IN_CODE_LENGTH = 6;
 
 const CODE_ERRORS = new Map([
@@ -7,5 +9,8 @@ const CODE_ERRORS = new Map([
 ]);
 
 /** What a person reads when sending or checking an emailed code fails. */
-export const codeErrorMessage = (error: { code?: string; message?: string }) =>
-  CODE_ERRORS.get(error.code ?? "") ?? error.message ?? "Something went wrong. Try again.";
+export const codeErrorMessage = (thrown: Error) => {
+  const { code, message } = authFailureOf(thrown);
+
+  return CODE_ERRORS.get(code ?? "") ?? message;
+};

@@ -4,38 +4,37 @@ import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { toast } from "@repo/ui/lib/toast";
+import { useMutation } from "@tanstack/react-query";
 
 import type { ShellUser } from "#/components/site/account-menu.tsx";
+import { authFailureOf } from "#/auth/auth-failure.ts";
 import { authClient } from "#/auth/client.ts";
 
 /** Name is editable via better-auth; email is identity, shown read-only. */
 export const ProfileSettings = ({ user }: { user: ShellUser }) => {
   const router = useRouter();
   const [name, setName] = useState(user.name);
-  const [saving, setSaving] = useState(false);
 
   const trimmed = name.trim();
   const dirty = trimmed !== "" && trimmed !== user.name;
 
-  const save = async (e: React.SubmitEvent<HTMLFormElement>) => {
+  const save = useMutation({
+    mutationFn: async () => await authClient.updateUser({ name: trimmed }),
+    onError: (error) => {
+      toast.error(authFailureOf(error).message);
+    },
+    onSuccess: async () => {
+      toast.success("Name updated");
+      await router.invalidate();
+    },
+  });
+
+  const submit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (!dirty) {
-      return;
+    if (dirty) {
+      save.mutate();
     }
-
-    setSaving(true);
-    const { error } = await authClient.updateUser({ name: trimmed });
-    setSaving(false);
-
-    if (error) {
-      toast.error(error.message ?? "Couldn't update name");
-
-      return;
-    }
-
-    toast.success("Name updated");
-    await router.invalidate();
   };
 
   return (
@@ -49,9 +48,7 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
       </header>
 
       <form
-        onSubmit={(e) => {
-          void save(e);
-        }}
+        onSubmit={submit}
         className="bg-input/40 space-y-4 rounded-md p-4 backdrop-blur-sm md:col-span-2"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -85,7 +82,7 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
           </Field>
         </div>
         <div className="flex justify-end">
-          <Button type="submit" size="sm" loading={saving} disabled={!dirty}>
+          <Button type="submit" size="sm" loading={save.isPending} disabled={!dirty}>
             Save
           </Button>
         </div>

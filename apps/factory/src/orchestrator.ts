@@ -2,7 +2,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Role, RoleName } from "./agents.ts";
-import { claudeBin, codexBin, findRepoRoot } from "./config.ts";
+import { findRepoRoot } from "./config.ts";
 import { runClaude } from "./claude.ts";
 import { runCodex } from "./codex.ts";
 import { runGate } from "./gate.ts";
@@ -32,6 +32,7 @@ import { repeatWhile } from "./repeat-while.ts";
 import type { StudioSession } from "./studio.ts";
 import { assignmentForTurn, verifyHandoff } from "./studio.ts";
 import { appendSpan } from "./trace.ts";
+import { claudeBin, codexBin, inSandbox } from "./env.ts";
 
 /** Handles the caller (TUI keys, signal handlers) uses to steer a running loop. */
 export interface RunControls {
@@ -260,7 +261,7 @@ const announceRun = (
     `Running with --dangerously-skip-permissions: agents run shell/file tools and \`vg generate\` (which costs money) WITHOUT asking. ${deployNote}`,
   );
 
-  if (process.getuid?.() === 0 && process.env.IS_SANDBOX !== "1") {
+  if (process.getuid?.() === 0 && !inSandbox()) {
     reporter.info("Detected root: setting IS_SANDBOX=1 for agents so skip-permissions is allowed.");
   }
 };

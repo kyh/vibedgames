@@ -183,12 +183,6 @@ export const resolveWorkspace = (slug: string, override?: string) => {
   return workspace;
 };
 
-/** Path to the `claude` CLI. Override with CLAUDE_BIN for non-PATH installs. */
-export const claudeBin = () => process.env.CLAUDE_BIN ?? "claude";
-
-/** Path to the `codex` CLI. Override with CODEX_BIN for non-PATH installs. */
-export const codexBin = () => process.env.CODEX_BIN ?? "codex";
-
 /** Which coding-agent CLI runs the subagents by default. */
 export const DEFAULT_RUNNER = "claude";
 

@@ -4,6 +4,7 @@ import { Miniflare } from "miniflare";
 
 import type { Email } from "../src/email/mailer.ts";
 import { createAuth } from "../src/identity/auth.ts";
+import { betterAuthSecret } from "./env.ts";
 
 const email = (process.argv[2] ?? "user@vibedgames.com").toLowerCase();
 
@@ -40,7 +41,7 @@ try {
       sent.push(message);
       await Promise.resolve();
     },
-    secret: process.env.BETTER_AUTH_SECRET ?? "",
+    secret: betterAuthSecret(),
   });
 
   await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });

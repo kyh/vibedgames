@@ -19,7 +19,10 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import { useIsMobile } from "@repo/ui/hooks/use-mobile";
+import { toast } from "@repo/ui/lib/toast";
+import { useMutation } from "@tanstack/react-query";
 
+import { authFailureOf } from "#/auth/auth-failure.ts";
 import { authClient } from "#/auth/client.ts";
 import { GitHubIcon, TwitterIcon } from "#/components/ui/brand-icons.tsx";
 import { siteConfig } from "#/lib/site-config.ts";
@@ -68,10 +71,15 @@ const SocialItems = () => (
 const UserItems = ({ user }: { user: ShellUser }) => {
   const navigate = useNavigate();
 
-  const signOut = async () => {
-    await authClient.signOut();
-    await navigate({ replace: true, to: "/" });
-  };
+  const signOut = useMutation({
+    mutationFn: async () => await authClient.signOut(),
+    onError: (error) => {
+      toast.error(authFailureOf(error).message);
+    },
+    onSuccess: async () => {
+      await navigate({ replace: true, to: "/" });
+    },
+  });
 
   return (
     <>
@@ -98,7 +106,7 @@ const UserItems = ({ user }: { user: ShellUser }) => {
       <DropdownMenuSeparator />
       <DropdownMenuItem
         onClick={() => {
-          void signOut();
+          signOut.mutate();
         }}
       >
         <LogOutIcon />

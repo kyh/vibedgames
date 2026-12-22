@@ -4,7 +4,9 @@ import path from "node:path";
 import { afterEach, test } from "node:test";
 
 import { removeSetting, resolveSetting, saveSetting, settingsPath, validate } from "../settings.ts";
-import { makeCleanups, makeTmpDir, stubEnv } from "../../../test/_helpers.ts";
+import { stubEnv } from "../../../test/env.ts";
+import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
+import { xdgConfigHome } from "../../env.ts";
 
 const { cleanups, drain } = makeCleanups();
 
@@ -33,7 +35,7 @@ test("a setting resolves from its env var, else the saved value, else the defaul
     source: "config",
     value: "codex",
   });
-  assert.equal(path.dirname(settingsPath()), path.join(process.env.XDG_CONFIG_HOME ?? "", "vg"));
+  assert.equal(path.dirname(settingsPath()), path.join(xdgConfigHome() ?? "", "vg"));
 
   stubEnv(cleanups, { VG_GENERATE_PROVIDER: "Vibedgames" });
   assert.deepEqual(resolveSetting("generate.provider"), {

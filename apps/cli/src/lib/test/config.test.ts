@@ -8,6 +8,7 @@ import { parseJson } from "@repo/contract/json";
 
 import { isJsonObject } from "../types.ts";
 import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
+import { inheritedEnv } from "../../env.ts";
 
 const { cleanups, drain } = makeCleanups();
 
@@ -17,7 +18,7 @@ const CLI = fileURLToPath(new URL("../../index.ts", import.meta.url));
 
 const vg = (configHome: string, ...args: string[]) => {
   const env: NodeJS.ProcessEnv = {
-    ...process.env,
+    ...inheritedEnv(),
     VG_NO_AUTO_UPDATE: "1",
     XDG_CONFIG_HOME: configHome,
   };
