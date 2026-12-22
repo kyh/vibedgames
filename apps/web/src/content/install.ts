@@ -289,9 +289,17 @@ export const installMcp: Landing = {
         tools: ["playtest_run", "check"],
       },
       {
-        text: "Put a build live at `{slug}.vibedgames.com`, manage what is there, and browse the site's games as a gallery to play from.",
-        title: "Deploy and browse",
-        tools: ["deploy", "games_list", "games_delete", "fork", "games_browse"],
+        text: "Put a build live at `{slug}.vibedgames.com`, rename it or choose who can remix it, browse the site's games as a gallery, and read a game's source or fork it into your own.",
+        title: "Deploy, browse and remix",
+        tools: [
+          "deploy",
+          "games_list",
+          "games_update",
+          "games_delete",
+          "games_browse",
+          "games_source",
+          "fork",
+        ],
       },
       {
         text: "Upload a file or a built game, follow a job until it finishes, and check who you are and what you have left.",
