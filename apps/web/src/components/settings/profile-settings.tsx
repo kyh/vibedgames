@@ -20,6 +20,7 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
 
   const save = useMutation({
     mutationFn: async () => await authClient.updateUser({ name: trimmed }),
+    networkMode: "always",
     onError: (error) => {
       toast.error(authFailureOf(error).message);
     },

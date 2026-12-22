@@ -12,6 +12,7 @@ import { authFailureOf } from "#/auth/auth-failure.ts";
 export const useAnswer = <A extends string, R>(send: (answer: A) => Promise<R>) => {
   const { isPending, isSuccess, mutate, variables } = useMutation({
     mutationFn: send,
+    networkMode: "always",
     onError: (error) => {
       toast.error(authFailureOf(error).message);
     },
