@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { describeResponse, mintSignInCode, SEEDED_EMAIL } from "../app-session.ts";
 
-/** What a flow gets: a page on its route, signed in unless the flow does that, and the run's stamp. */
 interface FlowContext {
   readonly page: Page;
   readonly baseUrl: string;
