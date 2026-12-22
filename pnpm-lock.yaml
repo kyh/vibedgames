@@ -1183,6 +1183,43 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  games/skyreavers:
+    dependencies:
+      '@fontsource/russo-one':
+        specifier: ^5.2.6
+        version: 5.3.1
+      '@repo/embed':
+        specifier: workspace:*
+        version: link:../../packages/embed
+      '@vibedgames/gamepad':
+        specifier: workspace:^
+        version: link:../../packages/gamepad
+      '@vibedgames/multiplayer':
+        specifier: workspace:^
+        version: link:../../packages/multiplayer
+      '@vibedgames/playtest':
+        specifier: workspace:^
+        version: link:../../packages/playtest
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.0(typescript@7.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
   games/starfall:
     dependencies:
       '@repo/embed':
@@ -2232,6 +2269,9 @@ packages:
 
   '@fontsource/bangers@5.3.1':
     resolution: {integrity: sha512-L1n8Io4bVm2JwEMvjq3wjlkR40faOhC1/LH7A/3aIKVG8+6j/ynoCKjIoWN8riIP2cHdi4oMZ0Z8nvMD/AWIkg==}
+
+  '@fontsource/russo-one@5.3.1':
+    resolution: {integrity: sha512-+KMKhGlKfnsNmiFoF8gldTDI4PznXH96uWWFwBQ3NeCQNefTkGzKd9OB9Q+Cy23fNaTx5qCJh0UkVv1cV32BIw==}
 
   '@fontsource/silkscreen@5.3.1':
     resolution: {integrity: sha512-NsQhXTDd00V2kmK4QdQs5SQBg6zM2aUM67yp5V2fBAiE95yYO5yR7WMJj7rC/N5tyCesZdzJBzWvcQcgvxFGXw==}
@@ -7406,6 +7446,8 @@ snapshots:
   '@floating-ui/utils@0.2.13': {}
 
   '@fontsource/bangers@5.3.1': {}
+
+  '@fontsource/russo-one@5.3.1': {}
 
   '@fontsource/silkscreen@5.3.1': {}
 

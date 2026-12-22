@@ -19,6 +19,7 @@ and playable, and each has its own README with routes, options and controls.
 | [Starfall](./starfall)             | Phaser 4          | 32p arena      | `pnpm dev:starfall`       | `starfall.vibedgames.com`       |
 | [Strikeforce](./strikeforce)       | Three.js          | DM + PvE       | `pnpm dev:strikeforce`    | `strikeforce.vibedgames.com`    |
 | [Showdown](./showdown)             | Three.js          | 8p royale      | `pnpm dev:showdown`       | `showdown.vibedgames.com`       |
+| [Skyreavers](./skyreavers)         | Three.js          | 4p co-op raid  | `pnpm dev:skyreavers`     | `skyreavers.vibedgames.com`     |
 | [Tetris](./tetris)                 | Three.js          | —              | `pnpm dev:tetris`         | `tetris.vibedgames.com`         |
 
 Each `pnpm dev:<game>` serves on its own fixed port (see the game's README).
