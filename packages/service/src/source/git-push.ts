@@ -71,17 +71,24 @@ export const remoteRef = async (remote: GitRemote, ref: string) => {
 };
 
 /**
- * Moves `ref` from `from` (null: create it) to `to`, streaming `pack` (a
- * packfile's chunks, released as they are sent) with the objects the remote
- * lacks. Fails when the ref moved meanwhile, as a push that is not a
- * fast-forward does.
+ * Moves `ref` from `from` (null: create it) to `to` (null: delete it),
+ * streaming `pack` (a packfile's chunks, released as they are sent) with the
+ * objects the remote lacks; a delete sends no pack. Fails when the ref moved
+ * meanwhile, as a push that is not a fast-forward does.
  */
 export const pushPack = async (
   remote: GitRemote,
-  { from, pack, ref, to }: { from: string | null; pack: Uint8Array[]; ref: string; to: string },
+  {
+    from,
+    pack,
+    ref,
+    to,
+  }: { from: string | null; pack: Uint8Array[]; ref: string; to: string | null },
 ) => {
+  const capabilities = to === null ? "report-status delete-refs" : "report-status";
+
   const parts = [
-    pktLine(`${from ?? ZERO_HASH} ${to} ${ref}\0report-status agent=vibedgames\n`),
+    pktLine(`${from ?? ZERO_HASH} ${to ?? ZERO_HASH} ${ref}\0${capabilities} agent=vibedgames\n`),
     encoder.encode("0000"),
     ...pack.splice(0),
   ];

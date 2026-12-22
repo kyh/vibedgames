@@ -73,6 +73,7 @@ export const sourceOutput = z.object({
   files: z
     .array(
       z.object({
+        executable: z.boolean().describe("Whether the file is marked executable, as a script is"),
         path: z.string(),
         size: z.number().int(),
         url: z

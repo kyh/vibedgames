@@ -173,20 +173,36 @@ describe("commitSource", () => {
     );
   });
 
-  test("refuses a pack over its size cap", async () => {
-    await assert.rejects(
-      commitSource({
-        author,
-        existingObjects,
-        files: async (add) => {
-          await add({ bytes: crypto.getRandomValues(new Uint8Array(4000)), path: "noise.bin" });
-        },
-        maxPackBytes: 1000,
-        message: "too big",
-        remote: { token: "secret", url },
-      }),
-      /more than 0 MB/u,
-    );
+  test("sends a source bigger than one push in parts, adding one commit to main", async () => {
+    const head = git(bare, "rev-parse", "main");
+
+    const noise = Array.from({ length: 3 }, (_, i) => ({
+      bytes: crypto.getRandomValues(new Uint8Array(4000)),
+      path: `noise-${i}.bin`,
+    }));
+
+    const big = await commitSource({
+      author,
+      existingObjects,
+      files: async (add) => {
+        for (const one of noise) {
+          // oxlint-disable-next-line no-await-in-loop -- one file at a time, as the deploy reads them
+          await add(one);
+        }
+      },
+      maxPackBytes: 5000,
+      message: "Deploy big",
+      remote: { token: "secret", url },
+    });
+
+    git(bare, "fsck", "--strict");
+    assert.equal(git(bare, "rev-parse", "main"), big.commit);
+    assert.equal(git(bare, "rev-list", "--count", `${head}..main`), "1");
+    assert.equal(git(bare, "branch", "--list", "vibedgames-staging"), "");
+
+    const dir = checkout(big.commit);
+    assert.equal(git(dir, "ls-files"), "noise-0.bin\nnoise-1.bin\nnoise-2.bin");
+    assert.deepEqual(new Uint8Array(readFileSync(path.join(dir, "noise-2.bin"))), noise[2]?.bytes);
   });
 
   test("refuses a push whose token the remote rejects", async () => {

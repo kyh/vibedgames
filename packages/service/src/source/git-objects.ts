@@ -245,6 +245,7 @@ export const packBuilder = () => {
       const chunks = [header, ...entries, new Uint8Array(hash.digest())];
 
       entries = [];
+      entryBytes = 0;
 
       return chunks;
     },

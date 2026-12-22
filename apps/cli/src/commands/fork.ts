@@ -1,5 +1,6 @@
 import { parseJson } from "@repo/contract/json";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { suffixedSlug } from "@repo/contract/games/games-schema";
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { defineCommand } from "citty";
@@ -73,7 +74,7 @@ export const forkCommand = defineCommand({
     assertKnownFlags(rawArgs, forkArgs);
 
     const source = args.slug.trim().toLowerCase();
-    const target = (args.target ?? `${source}-fork`).trim().toLowerCase();
+    const target = (args.target ?? suffixedSlug(source, "fork")).trim().toLowerCase();
 
     if (!SLUG_RE.test(target)) {
       consola.error(`Invalid target slug "${target}". Use lowercase letters, digits, and hyphens.`);
@@ -82,15 +83,11 @@ export const forkCommand = defineCommand({
 
     const dir = path.resolve(process.cwd(), target);
 
-    if (existsSync(dir)) {
-      if (!args.force) {
-        consola.error(
-          `Directory ${dir} already exists. Pass --force to overwrite, or pick another target.`,
-        );
-        process.exit(1);
-      }
-
-      rmSync(dir, { force: true, recursive: true });
+    if (existsSync(dir) && !args.force) {
+      consola.error(
+        `Directory ${dir} already exists. Pass --force to overwrite, or pick another target.`,
+      );
+      process.exit(1);
     }
 
     const client = createClient();
@@ -99,23 +96,27 @@ export const forkCommand = defineCommand({
       consola.start(`Forking ${source} into ${target}`);
     }
 
+    const staging = mkdtempSync(path.join(path.dirname(dir), `.${target}-`));
+
     let forked;
 
     try {
       forked = await client.games.fork({ name: args.name, slug: source, target });
-      mkdirSync(dir, { recursive: true });
-      await downloadSource(forked.files, dir);
+      await downloadSource(forked.files, staging);
     } catch (error) {
+      rmSync(staging, { force: true, recursive: true });
       consola.error(error instanceof Error ? error.message : String(error));
       process.exit(1);
     }
 
     const name = forked.name ?? target.replaceAll("-", " ");
     writeFileSync(
-      path.resolve(dir, "vibedgames.json"),
+      path.resolve(staging, "vibedgames.json"),
       `${JSON.stringify({ name, slug: target }, null, 2)}\n`,
     );
-    rewritePackageName(dir, target);
+    rewritePackageName(staging, target);
+    rmSync(dir, { force: true, recursive: true });
+    renameSync(staging, dir);
 
     if (
       writeStructured(

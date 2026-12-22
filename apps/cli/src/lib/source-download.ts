@@ -1,10 +1,11 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const PARALLEL = 8;
 
 /** A file of a game's source, as `games.source` and `games.fork` list it. */
 export interface SourceFileLink {
+  executable: boolean;
   path: string;
   url: string;
 }
@@ -41,6 +42,11 @@ export const downloadSource = async (files: readonly SourceFileLink[], dir: stri
 
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, Buffer.from(await res.arrayBuffer()));
+
+    if (file.executable) {
+      chmodSync(target, 0o755);
+    }
+
     await worker();
   };
 

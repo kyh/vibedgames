@@ -431,7 +431,7 @@ export const tools = {
     annotations: readOnly,
     name: "games_source",
     title: "Read a game's source",
-  }).meta(requiresScope("games:read")),
+  }),
   fork: asTool(appRouter.games.fork, {
     annotations: { ...mutates, openWorldHint: false },
     name: "fork",

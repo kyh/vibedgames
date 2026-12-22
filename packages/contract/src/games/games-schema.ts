@@ -14,10 +14,17 @@ export const MAX_UPLOAD_BODY = 100 * 1024 * 1024;
 /** The largest file `/api/upload` forwards on to generate storage, in bytes. */
 export const MAX_FORWARD_UPLOAD_BYTES = 50 * 1024 * 1024;
 
+/** The longest a game's slug may be. */
+const MAX_SLUG_LENGTH = 40;
+
+/** `slug` with `-{suffix}` on the end, cut so the whole still fits a slug, e.g. a fork's default target. */
+export const suffixedSlug = (slug: string, suffix: string) =>
+  `${slug.slice(0, MAX_SLUG_LENGTH - suffix.length - 1).replace(/-+$/u, "")}-${suffix}`;
+
 const slugSchema = z
   .string()
   .min(3)
-  .max(40)
+  .max(MAX_SLUG_LENGTH)
   .regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/u, {
     error: "slug must be lowercase alphanumeric with hyphens",
   });

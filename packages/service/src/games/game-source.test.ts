@@ -186,6 +186,7 @@ describe("games.source", () => {
 
     assert.equal(listing.commit, SHARED);
     assert.equal(listing.owned, false);
+    assert.equal(listing.files[3]?.executable, false);
     assert.deepEqual(
       listing.files.map((file) => file.path),
       ["art/logo.png", "art/logo.svg", "index.html", "src/main.ts"],

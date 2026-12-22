@@ -72,7 +72,11 @@ export const commitDeploymentSource = async ({
         { maxFileBytes: MAX_SOURCE_FILE_SIZE },
         async (file) => {
           if (isSourcePath(file.path)) {
-            await add(file);
+            await add({
+              bytes: file.bytes,
+              mode: file.executable ? "100755" : "100644",
+              path: file.path,
+            });
           }
         },
       );
@@ -166,6 +170,7 @@ export const sourceListing = async ({
   const files = entries
     .filter((entry) => entry.type === "blob" || entry.type === "exec")
     .map((entry) => ({
+      executable: entry.type === "exec",
       path: entry.path,
       size: entry.size,
       url: `${base}${entry.path.split("/").map(encodeURIComponent).join("/")}${query}`,
