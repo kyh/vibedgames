@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from "node:crypto";
+
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
 import type { Page } from "playwright-core";
 import { z } from "zod";
@@ -46,6 +48,39 @@ const askDeviceCode = async (baseUrl: string) => {
   return deviceCodeSchema.parse(await response.json()).user_code;
 };
 
+const REDIRECT_URI = "http://127.0.0.1:9/callback";
+
+const registeredSchema = z.object({ client_id: z.string() });
+
+const authorizationFor = async (baseUrl: string, clientName: string) => {
+  const response = await fetch(`${baseUrl}/api/auth/oauth2/register`, {
+    body: JSON.stringify({
+      client_name: clientName,
+      redirect_uris: [REDIRECT_URI],
+      token_endpoint_auth_method: "none",
+    }),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    throw new Error(`no OAuth client: ${await describeResponse(response)}`);
+  }
+
+  const query = new URLSearchParams({
+    client_id: registeredSchema.parse(await response.json()).client_id,
+    code_challenge: createHash("sha256")
+      .update(randomBytes(32).toString("base64url"))
+      .digest("base64url"),
+    code_challenge_method: "S256",
+    redirect_uri: REDIRECT_URI,
+    response_type: "code",
+    state: "prove",
+  });
+
+  return `${baseUrl}/api/auth/oauth2/authorize?${query.toString()}`;
+};
+
 const wrongCodeFor = (code: string) => (code === "000000" ? "111111" : "000000");
 
 const SETTINGS = "apps/web/src/components/settings";
@@ -68,6 +103,39 @@ export const FLOWS = {
     },
     signsInItself: false,
     summary: "Create an API key, see it listed, then revoke it",
+  },
+  "connect-app": {
+    files: [
+      "apps/web/src/routes/oauth/consent.tsx",
+      "apps/web/src/components/oauth/oauth-consent.tsx",
+      "apps/web/src/lib/use-answer.ts",
+      `${SETTINGS}/connected-apps-settings.tsx`,
+    ],
+    route: "/settings",
+    run: async ({ baseUrl, page, stamp }) => {
+      const name = `Prove ${stamp}`;
+
+      await page.route(`${REDIRECT_URI}**`, async (route) => {
+        await route.fulfill({ body: "<p>The app has its code.</p>", contentType: "text/html" });
+      });
+      await page.goto(await authorizationFor(baseUrl, name), { waitUntil: "networkidle" });
+      const asked = await see(page, `Connect ${name} to Vibedgames`);
+      await page.getByRole("button", { name: "Allow" }).click();
+      const answered = await see(page, "The app has its code.");
+
+      if (!new URL(page.url()).searchParams.has("code")) {
+        throw new Error(`the app got no code: ${page.url()}`);
+      }
+
+      await page.goto(`${baseUrl}/settings`, { waitUntil: "networkidle" });
+      const row = page.getByRole("listitem").filter({ hasText: name });
+      await row.getByRole("button", { name: "Disconnect" }).click({ timeout: SEEN_WITHIN_MS });
+      await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
+
+      return [asked, answered, `${name} gone after Disconnect`];
+    },
+    signsInItself: false,
+    summary: "Allow an app on the consent screen, then disconnect it in settings",
   },
   "device-approve": {
     files: [
