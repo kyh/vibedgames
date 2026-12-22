@@ -15,7 +15,6 @@ export const createQueryClient = () =>
       },
       hydrate: hydration.hydrate,
       mutations: {
-        networkMode: "always",
         onError: (error) => {
           toast.error(error.message);
         },

@@ -47,6 +47,7 @@ const useSendSignInCode = () =>
   useMutation({
     mutationFn: async (email: string) =>
       await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }),
+    networkMode: "always",
     onError: (error) => {
       toast.error(codeErrorMessage(error));
     },
@@ -142,6 +143,7 @@ const CodeStep = ({
 
       return await authClient.signIn.emailOtp({ email, name: emailPrefix ?? "User", otp });
     },
+    networkMode: "always",
     onError: (error) => {
       toast.error(codeErrorMessage(error));
     },
@@ -221,6 +223,7 @@ const useSocialSignIn = (callbackUrl?: string) => {
         errorCallbackURL: `${window.location.pathname}${window.location.search}`,
         provider,
       }),
+    networkMode: "always",
     onError: (error) => {
       toast.error(authFailureOf(error).message);
     },
