@@ -38,18 +38,17 @@ const server = createServer((req, res) => {
     return;
   }
 
-  const cgi = spawn("git", ["http-backend"], {
-    env: {
-      ...process.env,
-      CONTENT_TYPE: req.headers["content-type"] ?? "",
-      GIT_HTTP_EXPORT_ALL: "1",
-      GIT_PROJECT_ROOT: root,
-      PATH_INFO: requestUrl.pathname,
-      QUERY_STRING: requestUrl.search.slice(1),
-      REMOTE_USER: "vibedgames",
-      REQUEST_METHOD: req.method ?? "GET",
-    },
-  });
+  const cgi = spawn("env", [
+    `CONTENT_TYPE=${req.headers["content-type"] ?? ""}`,
+    "GIT_HTTP_EXPORT_ALL=1",
+    `GIT_PROJECT_ROOT=${root}`,
+    `PATH_INFO=${requestUrl.pathname}`,
+    `QUERY_STRING=${requestUrl.search.slice(1)}`,
+    "REMOTE_USER=vibedgames",
+    `REQUEST_METHOD=${req.method ?? "GET"}`,
+    "git",
+    "http-backend",
+  ]);
 
   req.pipe(cgi.stdin);
 
