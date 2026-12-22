@@ -2005,12 +2005,14 @@ export class Game {
     }
   }
 
-  frame(rawDt: number, frame: Frame) {
-    const dt = Math.min(0.05, rawDt);
+  frame(rawDt: number, frame: Frame, catchUp = false) {
+    const total = Math.min(catchUp ? 1.5 : 0.05, rawDt);
+    const steps = Math.max(1, Math.ceil(total / 0.05 - 1e-6));
+    const dt = total / steps;
     const wall = performance.now();
     const elapsedMs = wall - this.lastWall;
     this.lastWall = wall;
-    this.stage.quakeDecay(dt);
+    this.stage.quakeDecay(total);
     const c = this.client;
 
     if (this.mode === "title" || !c || !this.synced()) {
@@ -2022,11 +2024,14 @@ export class Game {
     }
 
     this.follow(c);
-    this.updateViews(dt);
     const { pilot: p, run } = this;
 
-    if (run && p) {
-      this.fly(run, p, frame, dt);
+    for (let i = 0; i < steps; i += 1) {
+      this.updateViews(dt);
+
+      if (run && p) {
+        this.fly(run, p, frame, dt);
+      }
     }
 
     if (this.director && this.hostRate.due(elapsedMs)) {
@@ -2035,7 +2040,7 @@ export class Game {
 
     this.sendMe(elapsedMs);
     this.captions = this.captions.filter((cap) => {
-      cap.age += dt;
+      cap.age += total;
 
       return cap.age < 1.1;
     });

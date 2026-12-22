@@ -312,7 +312,7 @@ setInterval(() => {
   beatAt = now;
 
   if (document.hidden && game.mode !== "title") {
-    game.frame(gap, { ...blankFrame(), fire: false, special: false });
+    game.frame(gap, { ...blankFrame(), fire: false, special: false }, true);
   }
 }, 250);
 
