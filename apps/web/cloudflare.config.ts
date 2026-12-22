@@ -14,8 +14,6 @@ const stripeSecrets = {
 const socialSecrets = {
   CLAUDE_CLIENT_ID: bindings.secret(),
   CLAUDE_CLIENT_SECRET: bindings.secret(),
-  GITHUB_CLIENT_ID: bindings.secret(),
-  GITHUB_CLIENT_SECRET: bindings.secret(),
   GOOGLE_CLIENT_ID: bindings.secret(),
   GOOGLE_CLIENT_SECRET: bindings.secret(),
   OAUTH_PROXY_SECRET: bindings.secret(),

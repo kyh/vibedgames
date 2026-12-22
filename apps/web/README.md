@@ -103,7 +103,7 @@ cover) is the painted brand illustration, kept by hand; nothing regenerates it.
 ## Environment
 
 Worker secrets (`BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, and the
-optional `STRIPE_*`, `GITHUB_*`, `GOOGLE_*`, `RESEND_API_KEY`, …) go in the repo-root `.env`, alongside the CLI
+optional `STRIPE_*`, `GOOGLE_*`, `RESEND_API_KEY`, …) go in the repo-root `.env`, alongside the CLI
 credentials. They reach the Worker because
 `cloudflare.config.ts` declares them with `bindings.secret()`, which makes the
 dev server fold `process.env` into the binding and filter it to those names — so

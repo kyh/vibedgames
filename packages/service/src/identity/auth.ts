@@ -45,7 +45,6 @@ export interface AuthOptions {
   productionURL?: string;
   /** Encrypts the profile oAuthProxy hands back; the same on production and every Preview. */
   oauthProxySecret?: string;
-  github?: SocialProviderCredentials;
   google?: SocialProviderCredentials;
   /** Sign in with Claude, an OpenID provider rather than one of better-auth's social ones. */
   claude?: SocialProviderCredentials;
@@ -61,7 +60,6 @@ interface SocialProviderConfig {
 }
 
 interface SocialProviders {
-  github?: SocialProviderConfig;
   google?: SocialProviderConfig;
 }
 
@@ -80,12 +78,6 @@ export const createAuth = (opts: AuthOptions) => {
   const allScopes = [...DEFAULT_OAUTH_SCOPES, ...Object.keys(OAUTH_SCOPES)];
   const connectorScopes = [...DEFAULT_OAUTH_SCOPES, ...CONNECTOR_OAUTH_SCOPES];
   const socialProviders: SocialProviders = {};
-  const github = configured(opts.github);
-
-  if (github) {
-    socialProviders.github = github;
-  }
-
   const google = configured(opts.google);
 
   if (google) {
