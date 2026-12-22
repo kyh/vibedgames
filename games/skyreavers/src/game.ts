@@ -381,7 +381,7 @@ const restoreSeat = (run: Run, p: Pilot) => {
   }
 
   const [id, start, stage, lives, out, hp, at] = raw.split(":").map(Number);
-  const same = id === run.id && start === Math.round(run.startAt) && stage === run.stage;
+  const same = id === run.id && Math.abs((start ?? -9) - run.startAt) <= 1 && stage === run.stage;
 
   if (!same || !(Date.now() - (at ?? 0) < 600_000)) {
     return;
@@ -645,7 +645,7 @@ export class Game {
       this.onKill(p);
     } else if (event === "info" && !c.isHost && from === c.hostId) {
       this.info(str(p.text), num(p.time, 1.3));
-    } else if (event === "flare") {
+    } else if (event === "flare" && from === c.hostId) {
       this.onFlare(str(p.id));
     }
   }
@@ -998,6 +998,7 @@ export class Game {
       d.adoptView(view, clock);
     }
 
+    d.resume(clock);
     this.director = d;
     this.run = run;
     this.simAt = clock;

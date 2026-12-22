@@ -166,6 +166,13 @@ export class Director {
     return this.foes.filter((e) => e.kind === "fighter" && e.hp > 0).length;
   }
 
+  /** Pick up the pacing a new host cannot read from the run. */
+  resume(clock: number) {
+    this.nextWave = clock - this.run.stageAt + 10;
+    const turrets = this.foes.filter((t) => t.kind === "turret" && t.hp > 0).length;
+    this.flakReinforced = this.run.stage === 1 && turrets <= 2;
+  }
+
   /** Carry on a foe the previous host left behind, from where this page drew it. */
   adoptView(view: FoeView, clock: number) {
     const armor = this.level.armor * this.toughness;
