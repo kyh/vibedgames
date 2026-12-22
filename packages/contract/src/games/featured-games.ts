@@ -82,6 +82,18 @@ export const featuredGames: FeaturedGame[] = [
   },
   {
     category: "shooter",
+    clip: "/clips/skyreavers.mp4",
+    colorScheme: "dark",
+    description:
+      "A co-op air raid for up to four pilots: break the escort, spike the flak guns and gut a sky dreadnought.",
+    name: "Skyreavers",
+    preview: "/covers/skyreavers.webp",
+    previewPortrait: "/covers/skyreavers-portrait.webp",
+    slug: "skyreavers",
+    tags: ["3d", "multiplayer"],
+  },
+  {
+    category: "shooter",
     clip: "/clips/strikeforce.mp4",
     colorScheme: "dark",
     description:

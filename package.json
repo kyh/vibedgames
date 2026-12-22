@@ -35,6 +35,7 @@
     "dev:pong": "turbo watch dev -F @repo/pong...",
     "dev:bonk-derby": "turbo watch dev -F @repo/bonk-derby...",
     "dev:kapow": "turbo watch dev -F @repo/kapow...",
+    "dev:skyreavers": "turbo watch dev -F @repo/skyreavers...",
     "dev:farm": "turbo watch dev -F @repo/farm...",
     "dev:moba": "turbo watch dev -F @repo/moba...",
     "dev:crazy-waymo": "turbo watch dev -F @repo/crazy-waymo...",
