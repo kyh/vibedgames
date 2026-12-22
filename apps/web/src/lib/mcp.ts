@@ -145,7 +145,6 @@ const isTaskCall = (messages: readonly RpcRequest[]) => {
 const missingScope = (required: readonly string[], granted: readonly string[]) =>
   required.find((scope) => !granted.includes(scope)) ?? null;
 
-/** Tools anyone may call that show a signed-in caller more: `games_source` adds the caller's private games. */
 const OPTIONAL_SCOPES = new Map([["games_source", "games:read"]]);
 
 const securitySchemes = (name: string) => {
