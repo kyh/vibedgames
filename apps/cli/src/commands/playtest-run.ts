@@ -5,7 +5,7 @@ import type { JsonValue } from "../lib/types.ts";
 import type { Controls } from "../lib/playtest/controls.ts";
 import type { RunOptions, Session } from "../lib/playtest/run.ts";
 import { authErrorCode, createClient } from "../lib/api.ts";
-import { getBaseUrl, getToken } from "../lib/config.ts";
+import { getBaseUrl, getToken, notLoggedIn } from "../lib/config.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { GameBrowser } from "../lib/playtest/browser.ts";
 import {
@@ -305,7 +305,7 @@ export const playtestRunCommand = defineCommand({
     }
 
     if ((getToken() ?? "") === "" && hostedDecideUrl() === undefined) {
-      consola.warn("Not logged in. Run `vg login` to authenticate.");
+      consola.warn(notLoggedIn());
       process.exit(1);
     }
 

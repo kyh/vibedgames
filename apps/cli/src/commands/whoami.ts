@@ -2,7 +2,7 @@ import { defineCommand } from "citty";
 import { consola } from "consola";
 
 import { authErrorCode, createClient } from "../lib/api.ts";
-import { getToken } from "../lib/config.ts";
+import { getToken, notLoggedIn } from "../lib/config.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
@@ -20,7 +20,7 @@ export const whoamiCommand = defineCommand({
     const token = getToken();
 
     if (token === null || token === "") {
-      consola.warn("Not logged in. Run `vg login` to authenticate.");
+      consola.warn(notLoggedIn());
       process.exit(1);
     }
 

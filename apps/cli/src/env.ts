@@ -23,7 +23,7 @@ export const inCi = () => text(process.env.CI) !== undefined;
 /** The API to call instead of the saved login's. */
 export const apiUrl = () => text(process.env.VG_API_URL);
 
-// WARNING: a blank VG_TOKEN stays blank, which signs the command out; as unset it would send the saved login to whatever VG_API_URL names.
+// WARNING: a blank VG_TOKEN stays blank, which signs the command out; as unset it would act as the saved login instead.
 /** A credential that stands in for the saved login. */
 export const apiToken = () => process.env.VG_TOKEN?.trim();
 
