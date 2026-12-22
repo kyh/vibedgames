@@ -35,6 +35,12 @@ describe("authFailureOf", () => {
     assert.equal(authFailureOf(new BetterFetchError(500, "", {})).message, FALLBACK);
     assert.equal(authFailureOf(new BetterFetchError(500, "", { message: "" })).message, FALLBACK);
   });
+
+  it("falls back when a crashed server answers with no JSON", () => {
+    for (const body of [undefined, null, "", "<html>Bad Gateway</html>"]) {
+      assert.equal(authFailureOf(new BetterFetchError(502, "", body)).message, FALLBACK);
+    }
+  });
 });
 
 describe("codeErrorMessage", () => {

@@ -21,7 +21,13 @@ How this repo does it, and where each choice is documented. This file is a point
 
 ## What counts as proof
 
-There are three kinds of test: unit (`pnpm test`, part of `pnpm verify`), smoke (`pnpm smoke`) and end-to-end (`pnpm e2e`). Each answers a different question; a PR passes the ones its change reaches. What each one runs is in its script, not here.
+There are three kinds of test, the same in every kyh repo:
+
+- **Unit** (`pnpm test`, part of `pnpm verify`): plain `node --test` on the code itself, with no app running. CI runs it.
+- **Smoke** (`pnpm smoke`): a plain Node script that calls the running app over HTTP, with no browser. CI runs it.
+- **End-to-end** (`pnpm e2e`): Playwright drives the running app in a browser and saves screenshots. It is run by hand, never in CI.
+
+Each answers a different question; a PR passes the ones its change reaches.
 
 | Practice                                                                                                                                                                                                                                | Where                                                     | Upstream                                                                                      |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
