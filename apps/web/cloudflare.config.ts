@@ -14,8 +14,6 @@ const stripeSecrets = {
 const socialSecrets = {
   CLAUDE_CLIENT_ID: bindings.secret(),
   CLAUDE_CLIENT_SECRET: bindings.secret(),
-  GITHUB_CLIENT_ID: bindings.secret(),
-  GITHUB_CLIENT_SECRET: bindings.secret(),
   GOOGLE_CLIENT_ID: bindings.secret(),
   GOOGLE_CLIENT_SECRET: bindings.secret(),
   OAUTH_PROXY_SECRET: bindings.secret(),
@@ -105,7 +103,7 @@ export default defineConfig(({ isPreview, mode }) => {
 
   return {
     worker: {
-      compatibilityDate: "2026-07-30",
+      compatibilityDate: "2026-12-16",
       compatibilityFlags: ["nodejs_compat"],
       entrypoint: "@tanstack/react-start/server-entry",
       env,

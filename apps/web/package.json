@@ -16,16 +16,16 @@
     "deploy:preview": "pnpm -F @repo/db push:preview && cf previews deploy",
     "og:video": "node scripts/og-video.ts",
     "preview": "vite preview",
-    "r2:lifecycle": "cf r2 buckets lifecycle update vibedgames-games --rules @./infra/r2/vibedgames-games.lifecycle.json --force",
+    "r2:lifecycle": "cf r2 buckets lifecycle replace vibedgames-games --rules \"$(cat ./infra/r2/vibedgames-games.lifecycle.json)\" --force",
     "test": "node --test \"src/**/*.test.ts\" \"test/*.test.ts\"",
     "typecheck": "cf workers types && tsc --noEmit",
     "with-env": "dotenv -e ../../.env --"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.2",
-    "@hookform/resolvers": "^7.0.12",
-    "@modelcontextprotocol/ext-apps": "2.0.4",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@hookform/resolvers": "^7.0.22",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@orpc/client": "catalog:",
     "@orpc/json-schema": "catalog:",
     "@orpc/mcp": "catalog:",
@@ -44,8 +44,8 @@
     "@tanstack/react-start": "catalog:",
     "better-auth": "1.7.2",
     "cn": "catalog:",
-    "lucide-react": "^1.88.0",
-    "motion": "^15.0.1",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-hook-form": "^7.92.0",
@@ -53,6 +53,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@better-fetch/fetch": "^1.3.1",
     "@cloudflare/vite-plugin": "catalog:",
     "@kyh/tsconfig": "catalog:",
     "@tailwindcss/vite": "catalog:",
@@ -61,7 +62,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "cf": "catalog:",
-    "playwright-core": "^1.65.2",
+    "playwright-core": "^1.66.1",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-singlefile": "^2.3.4"

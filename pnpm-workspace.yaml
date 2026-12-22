@@ -5,8 +5,8 @@ packages:
 
 catalog:
   # 1.65+ drops experimental.newConfig (cfBuildOutput), which the cf beta builds read; moves with cf 1.0 and vite-plugin 2
-  "@cloudflare/vite-plugin": 1.64.0
-  "@cloudflare/workers-types": ^5.20261207.1
+  "@cloudflare/vite-plugin": ^2.2.0
+  "@cloudflare/workers-types": ^5.20261217.1
   "@kyh/tsconfig": ^1.4.0
   "@orpc/client": 2.0.0-beta.55
   "@orpc/contract": 2.0.0-beta.55
@@ -17,27 +17,25 @@ catalog:
   "@orpc/tanstack-query": 2.0.0-beta.55
   "@orpc/zod": 2.0.0-beta.55
   "@tailwindcss/vite": ^4.3.5
-  "@tanstack/react-query": ^5.108.6
+  "@tanstack/react-query": ^5.108.8
   "@tanstack/react-router": ^1.171.0
   "@tanstack/react-router-ssr-query": ^1.167.3
   "@tanstack/react-start": ^1.170.1
-  "@types/node": ^26.6.11
-  "@types/react": ^19.3.3
+  "@types/node": ^26.6.12
+  "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
   "@vitejs/plugin-react": ^6.3.1
   # exact: a beta, whose config API moves between releases
-  cf: 1.0.0-beta.32
+  cf: ~1.1.0
   cn: ^0.5.2
   react: ^19.3.1
   react-dom: ^19.3.1
   tailwindcss: ^4.3.5
-  typescript: ^7.0.2
-  vite: ^8.4.1
+  typescript: ^7.1.2
+  vite: ^8.4.4
   # 4.163+ writes no Build Output root config.json for cf 1.0.0-beta.12, so apps/party's build fails
-  wrangler: ~4.162.0
+  wrangler: ^4.176.0
   zod: ^4.6.7
-
-catalogPrune: true
 
 linkWorkspacePackages: true
 
@@ -61,12 +59,8 @@ overrides:
   # second, issuer-less 1.7.5 instance beside better-auth's own.
   "@better-auth/core": 1.7.2
 
-# apps/games/test/worker.test.ts drives Miniflare through the top-level single-worker
-# options that 5.x replaces with a per-worker `config` object. 5.x went stable on
-# 2026-12-08, beside cf 1.0 and vite-plugin 2: move the three together.
 update:
   ignoreDeps:
-    - miniflare
     # better-auth 1.7.3+ drops `account.issuer`, which prod D1 holds as NOT NULL
     # inside the unique `(issuer, account_id)` index: every account insert would
     # fail. Pinned exact at 1.7.2 until the column is migrated off.

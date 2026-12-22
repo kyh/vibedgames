@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import type { BrowserType } from "playwright-core";
 import { z } from "zod";
 
+import { renderModules } from "../env.ts";
+
 const hasChromium = (module: unknown): module is { chromium: BrowserType } =>
   typeof module === "object" && module !== null && "chromium" in module;
 
@@ -31,10 +33,10 @@ const chromiumFrom = async (dir: string) => {
  * bundle without it, so a check uses a copy installed beside it.
  */
 export const loadProjectChromium = async () => {
-  const fallback = process.env.VG_RENDER_MODULES;
+  const fallback = renderModules();
 
   return (
     (await chromiumFrom(process.cwd())) ??
-    (fallback === undefined || fallback === "" ? null : await chromiumFrom(fallback))
+    (fallback === undefined ? null : await chromiumFrom(fallback))
   );
 };

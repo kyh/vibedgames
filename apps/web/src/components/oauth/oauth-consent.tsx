@@ -1,5 +1,4 @@
 import { Button } from "@repo/ui/components/button";
-import { toast } from "@repo/ui/lib/toast";
 
 import { authClient } from "#/auth/client.ts";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";
@@ -27,15 +26,10 @@ export const OAuthConsent = ({
 }: OAuthConsentProps) => {
   const name = clientName ?? "An app";
 
-  const { answer, answered, sending } = useAnswer(async (choice: "allow" | "deny") => {
-    const { error } = await authClient.oauth2.consent({ accept: choice === "allow" });
-
-    if (error) {
-      toast.error(error.message);
-    }
-
-    return !error;
-  });
+  const { answer, answered, sending } = useAnswer(
+    async (choice: "allow" | "deny") =>
+      await authClient.oauth2.consent({ accept: choice === "allow" }),
+  );
 
   const locked = sending !== null || answered !== null;
 
@@ -71,7 +65,7 @@ export const OAuthConsent = ({
           loading={sending === "deny"}
           disabled={locked}
           onClick={() => {
-            void answer("deny");
+            answer("deny");
           }}
         >
           Deny
@@ -81,7 +75,7 @@ export const OAuthConsent = ({
           loading={sending === "allow" || answered === "allow"}
           disabled={locked}
           onClick={() => {
-            void answer("allow");
+            answer("allow");
           }}
         >
           Allow

@@ -179,4 +179,5 @@ The access token and its refresh token are stored at `~/.config/vg/auth.json`
 and refreshed as needed; `vg logout` revokes them, as does Disconnect under
 Settings → Connected apps.
 `VG_TOKEN` overrides it (for CI and headless agents) and `VG_API_URL` points the
-CLI at a non-production API.
+CLI at a non-production API. A saved login is only ever sent to the server it
+was made on, so another server needs `VG_TOKEN` or its own `vg login`.

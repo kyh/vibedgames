@@ -16,6 +16,13 @@ const blender = defineContainer({
   name: "vibedgames-media-blender",
 });
 
+const blenderSession = defineContainer({
+  image: { dockerfile: "./container/blender.Dockerfile", buildContext: "./container" },
+  instanceType: "standard-3",
+  maxInstances: 20,
+  name: "vibedgames-media-blender-session",
+});
+
 const browser = defineContainer({
   image: { dockerfile: "./container/browser.Dockerfile", buildContext: "./container" },
   instanceType: "standard-2",
@@ -30,6 +37,8 @@ const worker = defineWorker({
   exports: {
     BlenderScenes: exports.durableObject({ storage: "sqlite" }),
     BlenderJob: exports.durableObject({ container: blender, storage: "sqlite" }),
+    BlenderSession: exports.durableObject({ container: blenderSession, storage: "sqlite" }),
+    SceneJob: exports.durableObject({ storage: "sqlite" }),
     BrowserJob: exports.durableObject({ container: browser, storage: "sqlite" }),
     ContainerProxy: exports.worker(),
     RecipeJob: exports.durableObject({ container: tools, storage: "sqlite" }),
@@ -40,12 +49,14 @@ const worker = defineWorker({
 });
 
 export default defineConfig({
-  containers: [tools, blender, browser],
+  containers: [tools, blender, blenderSession, browser],
   worker: {
     ...worker,
     env: {
       SCENES: bindings.durableObject({ exportName: "BlenderScenes" as const, worker }),
       BLENDER: bindings.durableObject({ exportName: "BlenderJob" as const, worker }),
+      BLENDER_SESSIONS: bindings.durableObject({ exportName: "BlenderSession" as const, worker }),
+      SCENE_JOBS: bindings.durableObject({ exportName: "SceneJob" as const, worker }),
       BROWSER: bindings.durableObject({ exportName: "BrowserJob" as const, worker }),
       TOOLS: bindings.durableObject({ exportName: "RecipeJob" as const, worker }),
     },

@@ -8,7 +8,8 @@ import {
   withScopedSession,
 } from "../src/commands/playtest.ts";
 import { SLUG_RE } from "../src/lib/config-file.ts";
-import { makeCleanups, stubEnv } from "./_helpers.ts";
+import { stubEnv } from "./env.ts";
+import { makeCleanups } from "./_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
 

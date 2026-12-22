@@ -114,27 +114,25 @@ const RedeemCode = ({
 const VerifyEmailToRedeem = ({ email }: { email: string }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
 
-  const send = async () => {
-    setState("sending");
-
-    const { error } = await authClient.emailOtp.sendVerificationOtp({
-      email,
-      type: "email-verification",
-    });
-
-    if (error) {
+  const send = useMutation({
+    mutationFn: async () =>
+      await authClient.emailOtp.sendVerificationOtp({ email, type: "email-verification" }),
+    networkMode: "always",
+    onError: (error) => {
       toast.error(codeErrorMessage(error));
-      setState("idle");
+    },
+  });
 
-      return;
-    }
+  const confirm = useMutation({
+    mutationFn: async (otp: string) => await authClient.emailOtp.verifyEmail({ email, otp }),
+    networkMode: "always",
+    onError: (error) => {
+      toast.error(codeErrorMessage(error));
+    },
+  });
 
-    setState("sent");
-  };
-
-  if (state === "sent") {
+  if (send.isSuccess) {
     return (
       <div className="space-y-2">
         <p className="text-muted-foreground text-xs">
@@ -150,13 +148,7 @@ const VerifyEmailToRedeem = ({ email }: { email: string }) => {
             length={SIGN_IN_CODE_LENGTH}
             group
             verify={async (otp) => {
-              const { error } = await authClient.emailOtp.verifyEmail({ email, otp });
-
-              if (error) {
-                toast.error(codeErrorMessage(error));
-
-                return false;
-              }
+              await confirm.mutateAsync(otp);
 
               return true;
             }}
@@ -177,9 +169,9 @@ const VerifyEmailToRedeem = ({ email }: { email: string }) => {
         variant="link"
         size="sm"
         className="h-auto px-0 text-xs"
-        loading={state === "sending"}
+        loading={send.isPending}
         onClick={() => {
-          void send();
+          send.mutate();
         }}
       >
         Send a confirmation code

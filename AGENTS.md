@@ -6,6 +6,22 @@ This is the one instruction file for every coding agent, meant to be **run**, no
 
 **The primary user of the `vg` CLI is a coding agent, not a human.** A human prompts their agent ("build me a bomberman game"), and the agent uses `vg` + the bundled skills to scaffold, generate assets, add multiplayer, and deploy. Optimise CLI UX accordingly: machine-readable output (`--json`), self-describing errors, deterministic exit codes, skills that document the exact commands the agent should run. Friction that a human would tolerate ("now open this URL...") blocks an agent.
 
+## How we work
+
+The same text in every kyh repo: change it in `kyh/init` first, then copy it out. A stricter rule
+elsewhere in this repo wins.
+
+- **Test what you changed, once, as you go.** Run the full `pnpm verify` once, before you push, not
+  before each commit. Re-run a passing check only when a later change could affect it. Don't
+  benchmark or compare old and new unless asked.
+- **Go deeper where a mistake is costly**: a schema change or migration, auth, payments, a release,
+  or a bug that is hard to reproduce. Check those as much as they need.
+- **Do what was asked.** List other problems you notice at the end, and leave them alone.
+- **When a request is unclear, pick a sensible default, say which, and keep going.** Ask first only
+  when a wrong guess would be hard to undo.
+- **Visual work gets a fresh reviewer.** Before you call it done, have a subagent that hasn't seen
+  the work critique screenshots of it. Fix what it finds, in two rounds at most.
+
 ## Quickstart (headless)
 
 ```sh
@@ -13,7 +29,7 @@ pnpm install && pnpm bootstrap --yes   # .env, local D1 schema, seeded logins
 pnpm dev:web                           # http://localhost:5173
 ```
 
-`pnpm bootstrap` (`scripts/bootstrap.ts`) copies `.env.example` to `.env` if there is none, boots the dev Worker once if the local Miniflare D1 does not exist yet (`packages/db/drizzle.config.local.ts` resolves the SQLite file out of `apps/web/.wrangler/state/v3/d1/miniflare-D1DatabaseObject/`, which only the dev Worker creates) and stops it again, then runs `pnpm db:push` and `pnpm db:seed-local`. Everything it touches is local: it never reads `.env.production*` and never reaches the remote D1. It is idempotent — re-run it any time, and after every schema change. Without `--yes` it asks once before starting, unless stdin or stdout is not a TTY.
+`pnpm bootstrap` (`scripts/bootstrap.ts`) copies `.env.example` to `.env` if there is none, boots the dev Worker once if the local Miniflare D1 does not exist yet (`packages/db/drizzle.config.local.ts` resolves the SQLite file out of `apps/web/.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/`, which only the dev Worker creates) and stops it again, then runs `pnpm db:push` and `pnpm db:seed-local`. Everything it touches is local: it never reads `.env.production*` and never reaches the remote D1. It is idempotent — re-run it any time, and after every schema change. Without `--yes` it asks once before starting, unless stdin or stdout is not a TTY.
 
 Liveness: `curl -s -o /dev/null -w '%{http_code}' localhost:5173/auth/login` → `200`. (`/` answers `307` — it redirects to a featured game — so don't use it as a health check.)
 
@@ -21,10 +37,10 @@ Liveness: `curl -s -o /dev/null -w '%{http_code}' localhost:5173/auth/login` →
 
 One file, two consumers. Everything lives in the repo-root `.env`; template is `.env.example`.
 
-| Consumer                                         | Reaches it via                                                  | Holds                                                                                                                                                                                                 |
-| ------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the cf CLI, `pnpm sign-in-code`                  | `process.env`, loaded by each package's `with-env` (dotenv-cli) | `CLOUDFLARE_ACCOUNT_ID` / `_API_TOKEN`, `BETTER_AUTH_SECRET`                                                                                                                                          |
-| the dev Worker, via the Cloudflare `env` binding | `bindings.secret()` in `apps/web/cloudflare.config.ts`          | `BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, `STRIPE_*`, `CLAUDE_*`, `GITHUB_*`, `GOOGLE_*`, `OAUTH_PROXY_SECRET`, `OPENAI_APPS_CHALLENGE`, `REVIEWER_*`, `RESEND_API_KEY`, `ARTIFACTS_*` |
+| Consumer                                         | Reaches it via                                                  | Holds                                                                                                                                                                                     |
+| ------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the cf CLI, `pnpm sign-in-code`                  | `process.env`, loaded by each package's `with-env` (dotenv-cli) | `CLOUDFLARE_ACCOUNT_ID` / `_API_TOKEN`, `BETTER_AUTH_SECRET`                                                                                                                              |
+| the dev Worker, via the Cloudflare `env` binding | `bindings.secret()` in `apps/web/cloudflare.config.ts`          | `BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, `STRIPE_*`, `CLAUDE_*`, `GOOGLE_*`, `OAUTH_PROXY_SECRET`, `OPENAI_APPS_CHALLENGE`, `REVIEWER_*`, `RESEND_API_KEY`, `ARTIFACTS_*` |
 
 **The declared secrets are the whole mechanism.** Declaring a name with `bindings.secret()` makes the dev server fold `process.env` into the Worker binding and filter it down to exactly the declared names — so a secret that is in `.env` but not declared silently never reaches the Worker. Adding one means editing two places: `.env.example` and `cloudflare.config.ts` (the `Env` type is generated from it).
 
@@ -98,15 +114,15 @@ currently does.
 
 ## Verify a change end-to-end
 
-Everything here is local and disposable — Miniflare D1/R2, seeded logins, headless browsers, no production access. Run it, fix failures your change caused, rerun what it touched, and do not stop to ask between steps. A change is done when this gate is green **and** the surface it touched has been driven once (a game via `vg playtest`, the web app via the recipe below); a first implementation that has not been run is not done.
+Everything here is local and disposable — Miniflare D1/R2, seeded logins, headless browsers, no production access. Run it, fix failures your change caused, rerun what it touched, and do not stop to ask between steps. A change is done when this gate is green **and** the surface it touched has been driven once (a game via `vg playtest`, the web app via `pnpm e2e`); a first implementation that has not been run is not done.
 
-Static gate — before a commit:
+Static gate — before a push:
 
 ```sh
 pnpm verify   # typecheck · lint · format · knip · test
 ```
 
-**Lint is a clean gate.** `oxlint.config.ts` extends the ultracite presets (`ultracite/oxlint/core`, `react`, `anti-slop`, `landmines`); every rule is an error, `lint` fails on the first one, and it is type-aware (run by the `oxlint-tsgolint` devDependency), so a file no tsconfig covers lints as `any` and fails. Strictness lives in the config's `options` (`denyWarnings`, `reportUnusedDisableDirectives`, `typeAware`), so `pnpm lint`, `lint:fix`, the editor and the agent hooks run the same lint, and an unused disable comment fails. Fix the code, don't add config overrides or `oxlint-disable` comments; when a rule is genuinely wrong for a line, a `// oxlint-disable-next-line rule -- why` needs a stated reason. Landmines bans prose comments (TSDoc on exported API, functional directives and a single-line `// WARNING:` for a recurring footgun stay; rationale goes in the PR or here), annotated return types (pin a contract on the variable, `const f: (a: A) => T = (a) => …`, or with `satisfies`), test doubles (talk to a real local server through a base-URL override, as `packages/service/src/upstream.test-utils.ts` does; for a host that can't be overridden, MSW intercepts it, as `cimd-fetch.test.ts` and `inline-files.test.ts` do; their test scripts set `NODE_USE_ENV_PROXY=0`, since Node's env proxy tunnels `fetch` past MSW's socket interception), fixed sleeps (wait on a fence or event), and tests away from their module (a test with one owning module sits beside it or in its `test/` directory). The deliberate exceptions, each for a reason:
+**Lint is a clean gate.** `oxlint.config.ts` extends the ultracite presets (`ultracite/oxlint/core`, `react`, `anti-slop`, `landmines`); every rule is an error, `lint` fails on the first one, and it is type-aware (run by the `oxlint-tsgolint` devDependency), so a file no tsconfig covers lints as `any` and fails. Strictness lives in the config's `options` (`denyWarnings`, `reportUnusedDisableDirectives`, `typeAware`), so `pnpm lint`, `lint:fix`, the editor and the agent hooks run the same lint, and an unused disable comment fails. Fix the code, don't add config overrides or `oxlint-disable` comments; when a rule is genuinely wrong for a line, a `// oxlint-disable-next-line rule -- why` needs a stated reason. Landmines bans prose comments (TSDoc on exported API, functional directives and a single-line `// WARNING:` for a recurring footgun stay; rationale goes in the PR or here), annotated return types (pin a contract on the variable, `const f: (a: A) => T = (a) => …`, or with `satisfies`), test doubles (talk to a real local server through a base-URL override, as `packages/service/src/upstream.test-utils.ts` does; for a host that can't be overridden, MSW intercepts it, as `cimd-fetch.test.ts` and `inline-files.test.ts` do; their test scripts set `NODE_USE_ENV_PROXY=0`, since Node's env proxy tunnels `fetch` past MSW's socket interception), fixed sleeps (wait on a fence or event), and tests away from their module (a test with one owning module sits beside it or in its `test/` directory). The repo's own rules live in `scripts/lint/vibedgames-plugin.ts`: a review comment that recurs becomes a rule there, not a sentence here. `process.env` is read only in an `env.ts` (`node/no-process-env`), one per runtime, each turning a blank value into unset; `games/*/tools` read theirs in place, and a Worker reads bindings, never `process.env`. The deliberate exceptions, each for a reason:
 
 - `typescript/consistent-type-assertions` is `never`: no `as` outside the few documented boundary casts that disable it by name (the multiplayer React hooks, crazy-waymo's world cache), and `switch-exhaustiveness-check` treats a `default` as covering the rest of a union.
 - `no-use-before-define` ignores functions and variables: scripts read entry point first, helpers below, and a reference inside a function body runs after the module has evaluated, so only same-scope use (a real TDZ error) fails.
@@ -117,7 +133,7 @@ pnpm verify   # typecheck · lint · format · knip · test
 
 **knip is a gate.** `pnpm knip` (in `verify` and CI) fails on an unused file, dependency, export or exported type, an unlisted dependency, or a binary no workspace provides, across the platform workspaces (`apps/*`, `packages/*`, root `scripts/`). `knip.json` names what knip cannot find on its own: the `cloudflare.config.ts` entries, the CLI's project templates, the MCP app's entry, the evals' `vg` shim (spawned by path), and `wrangler` in party, games and media, the build backend `cf build` needs there (web builds through `@cloudflare/vite-plugin`), `vite` for `scripts/trailer-capture.ts` (it runs a game's own) and `vg` for the factory (the operator's global install). `games/*` is outside it on purpose: example games are product content with their own one-off tools. `skills/**` holds no code to check.
 
-`pnpm test` runs each workspace's own suite: the `vg` CLI's units, the sims and smoke checks in all fourteen example games, `apps/web`'s content-negotiation / structured-data / page-content / OpenAPI / oRPC-handler units, the games and party workers under workerd, and the packages' units. Ten suites run against a real local D1: `startD1` (`packages/service/src/d1.test-utils.ts`) starts Miniflare's D1 and applies the schema `drizzle-kit export` prints from the same TypeScript the push reads, so `packages/service`'s auth, auth-cookies, auth-tables, root-router, generate-router, recipe-jobs and stripe suites and `apps/web`'s mcp, mcp-tasks and orpc-handler suites run procedures and better-auth against real tables. Nothing in `verify` renders a web route or drives a browser, and upstreams (fal, TypeSafe, Stripe) are local stand-ins — so a green `verify` is a floor, not proof. Drive the change: `vg playtest` for games (see the `playtest` skill), the recipe below for the web app.
+`pnpm test` runs each workspace's own suite: the `vg` CLI's units, the sims and smoke checks in all fifteen example games, `apps/web`'s content-negotiation / structured-data / page-content / OpenAPI / oRPC-handler units, the games and party workers under workerd, and the packages' units. Ten suites run against a real local D1: `startD1` (`packages/service/src/d1.test-utils.ts`) starts Miniflare's D1 and applies the schema `drizzle-kit export` prints from the same TypeScript the push reads, so `packages/service`'s auth, auth-cookies, auth-tables, root-router, generate-router, recipe-jobs and stripe suites and `apps/web`'s mcp, mcp-tasks and orpc-handler suites run procedures and better-auth against real tables. Nothing in `verify` renders a web route or drives a browser, and upstreams (fal, TypeSafe, Stripe) are local stand-ins — so a green `verify` is a floor, not proof. Drive the change: `vg playtest` for games (see the `playtest` skill), `pnpm e2e` for the web app.
 
 Runtime smoke — with `pnpm dev:web` running on a bootstrapped D1:
 
@@ -127,36 +143,33 @@ pnpm smoke    # anti-framing headers, sign-in by a code (and a foreign origin's 
 
 CI's `smoke` job runs the same against `pnpm -F @repo/web dev` on a fresh `pnpm bootstrap --yes`. `SMOKE_URL` points it elsewhere, but its code is minted in the local D1, so the signed-in steps run locally only.
 
-Runtime — the web app and the example games are both browser-reachable. `vg playtest` is the one browser driver (a passthrough to agent-browser; it installs itself and its browser on first use, so there is nothing to set up beyond `pnpm dogfood`). With `pnpm dev:web` running:
+Evidence — with `pnpm dev:web` running on a bootstrapped D1, drive the real web UI and keep what it showed:
 
 ```sh
-vg playtest open http://localhost:5173/auth/login
-vg playtest fill '[data-test="email-input"]' user@vibedgames.com
-vg playtest press Enter                       # sends a code; the form asks for it
-vg playtest fill '[data-test="code-input"]' "$(pnpm --silent sign-in-code)"   # a full code submits; lands on /home
-vg playtest open http://localhost:5173/settings
-vg playtest snapshot                          # accessibility tree with @eN refs
-vg playtest fill @e10 my-key                  # refs come from the snapshot above
-vg playtest click @e12                        # "Create key" — the list should refresh
-vg playtest screenshot /tmp/after.png
+pnpm e2e --list     # the feature map: each flow, its route and the files behind it
+pnpm e2e login      # or several names, or --all
 ```
+
+Each flow starts signed in as `user@vibedgames.com` (or signs in itself) and writes `.evidence/<flow>/` (`before.png`, `after.png`, `a11y.txt`, `result.json` with the words it saw and any console errors). Touched a feature? Run its flow and quote the result in the PR; no flow covers it? Add one to `scripts/e2e/flows.ts`. Where playwright-core's own Chromium is missing, set `E2E_CHROMIUM` to a Chromium binary. Each flow's browser sends its own `cf-connecting-ip`, which the local dev Worker rate-limits auth on, so one `--all` stays under the limit; a run straight after another, or after `pnpm smoke`, can still get a 429 on the first sign-in: wait out the minute. What each check proves is in the `practices-development` skill.
+
+To poke around by hand, use `vg playtest`, the one browser agent here for the web app and the example games alike (a passthrough to agent-browser; it installs itself and its browser on first use, so there is nothing to set up beyond `pnpm dogfood`). Exploring finds a problem; a flow tests the fix.
 
 Agents working in parallel each pass their own `--session <name>` to `vg playtest`, or they share one browser. Locate by `snapshot -i` refs or `find role … --name`, never `find text`, which can match a hidden duplicate label. A background tab gets no animation frames, so menus won't open: `vg playtest tab keep live` fixes it.
 
 The auth form uses react-hook-form, so prefer the `data-test` attributes over positional refs for the email and code fields; everything else is reliable off `snapshot`.
 
-Six flows cover all ten `useMutation` sites in the app: `/settings` (create + revoke an API key), `/admin` → Credit codes (create + revoke a code), `/admin` → Users (create a user, grant credits, then re-check `/settings`), `/home` (delete a game), `/settings` again (click "Have a code? Redeem it" and type `DEV123` into the dialog — that is the `credits.redeem` mutation; a second redeem by the same account answers 409; the buy buttons, which fire `credits.checkout`, render only when both `STRIPE_*` keys are set — without them `credits.me` reports `purchasesEnabled: false` and the section offers a code button instead), `/settings` → Connected apps (Disconnect an app, after `vg login` against the dev server has connected the CLI). `/device` is not a `useMutation` site: `vg login` against the dev server prints a code, and its page approves or denies it through the auth client.
+By hand, six walks cover all ten oRPC mutations in the app: `/settings` (create + revoke an API key), `/admin` → Credit codes (create + revoke a code), `/admin` → Users (create a user, grant credits, then re-check `/settings`), `/home` (delete a game), `/settings` again (click "Have a code? Redeem it" and type `DEV123` into the dialog — that is the `credits.redeem` mutation; a second redeem by the same account answers 409; the buy buttons, which fire `credits.checkout`, render only when both `STRIPE_*` keys are set — without them `credits.me` reports `purchasesEnabled: false` and the section offers a code button instead), `/settings` → Connected apps (Disconnect an app, after `vg login` against the dev server has connected the CLI). The auth client's own mutations (sign-in, sign-out, the profile name, `/device`) have `pnpm e2e` flows; `/oauth/consent` and the credit section's email confirmation have none.
 
 ## Platform matrix
 
-| Surface       | Dev command                         | Where                      | Agent-verifiable at runtime?                          |
-| ------------- | ----------------------------------- | -------------------------- | ----------------------------------------------------- |
-| Web app       | `pnpm dev:web`                      | `:5173`                    | **Yes** — `vg playtest`, or curl for the API routes   |
-| `vg` CLI      | `pnpm dogfood`                      | `vg` on PATH               | **Yes** — `VG_API_URL` + `VG_TOKEN`, `--json` output  |
-| Party (DO)    | `pnpm dev:party`                    | `:8787` (`cf dev` default) | Partly — WebSocket protocol, no UI                    |
-| Games worker  | `pnpm dev:games`                    | `:3002`                    | Partly — curl; serves R2 bundles, no local fixtures   |
-| Example games | `pnpm dev:<game>`                   | per-game vite port         | **Yes** — `vg playtest`; see the `playtest` skill     |
-| Factory       | `pnpm -F @vibedgames/factory start` | terminal                   | Partly — headless key tests (`createTestApp`), no pty |
+| Surface       | Dev command                         | Where                      | Agent-verifiable at runtime?                                   |
+| ------------- | ----------------------------------- | -------------------------- | -------------------------------------------------------------- |
+| Web app       | `pnpm dev:web`                      | `:5173`                    | **Yes** — `pnpm e2e`, `pnpm smoke`, or curl for the API routes |
+| `vg` CLI      | `pnpm dogfood`                      | `vg` on PATH               | **Yes** — `VG_API_URL` + `VG_TOKEN`, `--json` output           |
+| Party (DO)    | `pnpm dev:party`                    | `:8787` (`cf dev` default) | Partly — WebSocket protocol, no UI                             |
+| Games worker  | `pnpm dev:games`                    | `:3002`                    | Partly — curl; serves R2 bundles, no local fixtures            |
+| Example games | `pnpm dev:<game>`                   | per-game vite port         | **Yes** — `vg playtest`; see the `playtest` skill              |
+| Factory       | `pnpm -F @vibedgames/factory start` | terminal                   | Partly — headless key tests (`createTestApp`), no pty          |
 
 `dev:party` pins its inspector to `:9230`, so it runs beside `dev:games` or `dev:web`, which both take the default `:9229` first.
 
@@ -212,7 +225,7 @@ apps/
   openai-plugin/ # ChatGPT/Codex plugin manifest (plugin.json, mcp.json, assets/); its `zip` script packs it with skills/
 games/         # Bundled example games, one @repo/<name> package each (not platform code):
                # battle-arena, bonk-derby, crazy-waymo, farm, flappy-dragons, kapow, lunerfall,
-               # moba, pacman, pong, showdown, starfall, strikeforce, tetris
+               # moba, pacman, pong, showdown, skyreavers, starfall, strikeforce, tetris
 packages/
   contract/    # oRPC contract: zod inputs, outputs, OpenAPI meta (@repo/contract)
   service/     # oRPC implementation of the contract, better-auth, credits ledger (@repo/service)
@@ -283,8 +296,9 @@ Schema workflow: edit `packages/db/src/drizzle-schema*.ts` → `pnpm db:push` (l
 - **Never `cf deploy` locally.** A push to `main` deploys, through Cloudflare Workers Builds (below).
 - **`vg deploy` against the dev Worker stays local.** Upload and download URLs are signed `/api/upload` / `/api/download` URLs on the request's own host, streamed through the `GAMES_BUCKET` binding (`packages/service/src/storage/signed-urls.ts`), so bytes land in the Miniflare bucket whether you address it as `localhost` or `127.0.0.1`.
 - **Never write to remote D1.** Three commands reach production, each prints its plan and waits for a typed `yes`, and agents are denied all of them (`*push-remote*`, every `cf d1` command, and `--remote` on `wrangler`, `admin:create`, `invite:create` and `d1-execute`, in `.claude/settings.json`; `cf` reaches the remote resource unless given `--local`, and local D1 never goes through it): `pnpm db:push-remote` (the schema; the only one that reads `.env.production.local`), and `pnpm admin:create -- … --remote` and `pnpm invite:create -- … --remote`, which hand `packages/db/d1-execute.ts` a batch of statements whose values are bound parameters (`cf d1 query --batch`), never text inside the SQL; it refuses `--remote` when stdin is not a terminal, and a SQL file (`--file`, the seed) only ever runs locally. `/admin` creates users and credit codes without either script. `pnpm -F @repo/db push:preview` reaches the preview database, from Workers Builds. `pnpm db:push`, `db:studio`, `db:seed-local` and `db:local` are local-only.
+- **The auth client throws on failure** (set once, in `apps/web/src/auth/client.ts`), so wrap a call in `useMutation` and show `authFailureOf(error).message` (`#/auth/auth-failure.ts`); per-call `fetchOptions` fail lint.
 - **Every mutation invalidates exactly the query keys it touches**, in its own `onSuccess`. There is no blanket invalidation in the query client; if a write should refresh a list, say so at the call site.
-- **Follow the upstream guide, and record it.** A convention here follows a tool's own documented practice. The `practices-*` skills (`.agents/skills/`, one per area: tooling, cloudflare, drizzle, better-auth, orpc, tanstack-start, ui, testing) say how this repo does each thing and link the public page it follows; they load when you work in that area. Read the linked page before building, since the link is the source of truth. Adding or changing a convention means adding or changing its row in the same commit. No row without a link.
+- **Follow the upstream guide, and record it.** A convention here follows a tool's own documented practice. The `practices-*` skills (`.agents/skills/`, one per area: development, tooling, cloudflare, drizzle, better-auth, orpc, tanstack-start, ui, testing) say how this repo does each thing and link the public page it follows; they load when you work in that area. Read the linked page before building, since the link is the source of truth. Adding or changing a convention means adding or changing its row in the same commit. No row without a link.
 - **No `any`, no non-null `!`, no `as` casts. Kebab-case filenames.** Make illegal states unrepresentable.
 - **Package walls are lint-enforced** (`no-restricted-imports` overrides in `oxlint.config.ts`). `@repo/contract` imports neither `@repo/db` nor `@repo/service`, nor a Node built-in outside its tests: it ships to browsers and the CLI bundle. `apps/cli`, `apps/party` and `packages/ui` import neither. `apps/web` imports `@repo/db` only in `src/auth/server.ts`, where the D1 binding arrives per request and becomes the client it hands `@repo/service`. `apps/games` may: it is a Worker with its own D1 binding that reads one row per request and runs no procedure.
 - **Node runs the TypeScript.** Scripts and tests run on plain `node` (`node file.ts`, `node --test`, spawned children included): no tsx, no loader, no build step. Type stripping resolves nothing for you, so an import names the file: relative and `#/` imports carry `.ts`/`.tsx` in every workspace (`import/extensions` and `tsc` enforce it) and syntax must be erasable. Node-run workspaces extend `@kyh/tsconfig/node.json`; web and factory extend `base.json` and set `erasableSyntaxOnly` and `verbatimModuleSyntax` themselves. The published packages (`multiplayer`, `gamepad`, `playtest`) build with that config too, so `rewriteRelativeImportExtensions` emits `.js`. The games follow the same rule: their Vite sources import with `.ts` extensions (`allowImportingTsExtensions`, `erasableSyntaxOnly`, `verbatimModuleSyntax`), so their `tools/` and tests run on plain `node` too. Node has no `import.meta.env`, so a module a tool reaches reads it lazily or, as crazy-waymo does, through a `#vite-env` subpath import whose `node` condition stands in for Vite.
@@ -312,7 +326,7 @@ Every Worker also watches `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml
 - **Build variables, web's Previews only** (Builds → **Previews Base**): `CLOUDFLARE_ACCOUNT_ID` (a variable) and `CLOUDFLARE_D1_TOKEN` (an encrypted secret, D1 Edit), for `pnpm -F @repo/db push:preview`, which pushes the branch's schema to `vibedgames-preview` with `--force` before the Preview deploys. Production needs none: its schema is `pnpm db:push-remote`'s, by hand.
 - **Runtime secrets** stay on each Worker, not in Builds: production's in **Settings** → **Variables & Secrets** (or `cf workers secrets update`), every name web's `cloudflare.config.ts` declares with `bindings.secret()`; a Preview's in **Settings** → **Variables and secrets** with the Previews Base toggle (cf has no command for Previews Base secrets), the same names, with `OAUTH_PROXY_SECRET` equal to production's.
 - **Media builds its three container images with Docker** inside `cf deploy` (the build command bundles the container's server and copies the built CLI, `apps/cli/dist`, that the tools image runs for the `tool` recipe and the browser image for `playtest-run` and `check`; `vibedgames` is a dev dependency of `@repo/media` only so turbo builds it first), watching `apps/media/*`, `apps/cli/*`, `packages/asset-tools/*`, `packages/contract/*` and `packages/recipes/*`, and web's production binds it as `MEDIA_JOBS`, so connect and deploy `vibedgames-media` before web's first deploy that carries the binding. Its build command keeps the trailing `...` without `^`: `@repo/media`'s own `build` writes the container server the images copy.
-- **Web's production deploy also applies the R2 lifecycle** (`apps/web/infra/r2/vibedgames-games.lifecycle.json`) after `cf deploy`, with `cf r2 buckets lifecycle update`: it replaces the bucket's rules whole, so applying it every deploy is applying it when it changes.
+- **Web's production deploy also applies the R2 lifecycle** (`apps/web/infra/r2/vibedgames-games.lifecycle.json`) after `cf deploy`, with `cf r2 buckets lifecycle replace`: it replaces the bucket's rules whole, so applying it every deploy is applying it when it changes.
 - **A Preview goes with its branch** once GitHub deletes the merged head branch (the repo's "Automatically delete head branches"), and it builds on every push, red or green: it never reaches the production database or bucket.
 
 The example games are not Workers: `.github/workflows/deploy-games.yml` runs `vg deploy` for each one a push to `main` changed, with the `VG_TOKEN` repo secret, after every Workers Build of the same commit when the party Worker changed too (a check run's name is Cloudflare's, so it waits on all of them). To retry a failed deploy or redeploy games no push touched, run it by hand: `gh workflow run deploy-games.yml -f games="farm moba"` (empty `games` deploys every one).
@@ -348,8 +362,9 @@ pnpm dogfood:reset    # Unlink local vg CLI
 pnpm skills:sync      # Symlink skills/* into .claude/skills/ and check cross-skill references
 pnpm plugin:openai    # Zip apps/openai-plugin with skills/ for the ChatGPT/Codex directory ([out.zip])
 pnpm trailer:capture  # Capture trailer shots from one example game (scripts/trailer-capture.ts)
-pnpm verify           # typecheck + lint + format + knip + test (run before every commit)
+pnpm verify           # typecheck + lint + format + knip + test (run before every push)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)
+pnpm e2e            # Drive web flows in Chromium against dev:web, evidence in .evidence/ (--list, <flow>, --all)
 pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)
 ```
 

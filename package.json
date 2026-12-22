@@ -16,6 +16,7 @@
     "invite:create": "pnpm -F @repo/service invite:create",
     "sign-in-code": "pnpm --silent -F @repo/service sign-in-code",
     "smoke": "node scripts/smoke.ts",
+    "e2e": "node scripts/e2e/run.ts",
     "eval": "pnpm --silent -F @repo/evals start",
     "eval:visual": "node scripts/visual-benchmark.ts",
     "bootstrap": "node scripts/bootstrap.ts",
@@ -34,6 +35,7 @@
     "dev:pong": "turbo watch dev -F @repo/pong...",
     "dev:bonk-derby": "turbo watch dev -F @repo/bonk-derby...",
     "dev:kapow": "turbo watch dev -F @repo/kapow...",
+    "dev:skyreavers": "turbo watch dev -F @repo/skyreavers...",
     "dev:farm": "turbo watch dev -F @repo/farm...",
     "dev:moba": "turbo watch dev -F @repo/moba...",
     "dev:crazy-waymo": "turbo watch dev -F @repo/crazy-waymo...",
@@ -57,15 +59,16 @@
     "@interfere/landmines": "^0.1.1",
     "@kyh/tsconfig": "catalog:",
     "@orpc/client": "catalog:",
+    "@oxlint/plugins": "^1.98.0",
     "@repo/contract": "workspace:*",
     "@types/node": "catalog:",
     "dotenv-cli": "^11.1.0",
-    "knip": "^6.53.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.96.0",
-    "oxlint-tsgolint": "^7.0.2009",
-    "playwright-core": "^1.65.2",
-    "turbo": "^2.11.14",
+    "knip": "^6.56.2",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "playwright-core": "^1.66.1",
+    "turbo": "^2.11.17",
     "typescript": "catalog:",
     "ultracite": "^8.3.2",
     "zod": "catalog:"
@@ -80,5 +83,5 @@
   "engines": {
     "node": "26.x"
   },
-  "packageManager": "pnpm@12.28.0"
+  "packageManager": "pnpm@12.30.1"
 }

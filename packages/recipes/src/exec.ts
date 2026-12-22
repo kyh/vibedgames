@@ -1,5 +1,7 @@
 import { spawn } from "cross-spawn";
 
+import { inheritedEnv } from "./env.ts";
+
 /** Roughly how much of a command's stdout or stderr `exec` keeps, in characters: capture stops once it is reached, so the last chunk can overshoot it. */
 export const MAX_CAPTURE = 8 * 1024 * 1024;
 
@@ -46,7 +48,7 @@ export const exec = async (program: string, args: readonly string[], options: Ex
   await new Promise<ExecResult>((resolve, reject) => {
     const child = spawn(program, args, {
       cwd: options.cwd,
-      env: { ...process.env, ...options.env },
+      env: { ...inheritedEnv(), ...options.env },
       signal: options.signal,
       stdio: ["ignore", "pipe", "pipe"],
     });

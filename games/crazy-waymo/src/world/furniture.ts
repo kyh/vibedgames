@@ -2225,7 +2225,6 @@ export const buildFurniture: (ctx: FurnitureCtx) => Promise<FurnitureResult> = a
     const trolleyLateral = 1.05;
     const spanY = 6.6;
     const runY = 5.9;
-    let stations = 0;
     let sinceTransformer = 0;
 
     for await (const edge of paced(topCorridors("trolleybus", TROLLEY_CORRIDOR_COUNT), breathe)) {
@@ -2261,7 +2260,6 @@ export const buildFurniture: (ctx: FurnitureCtx) => Promise<FurnitureResult> = a
           claim(lx, lz);
           claim(rx, rz);
           bump("trolleyMast", 2);
-          stations += 1;
           placeWire(lx, ly + spanY, lz, rx, ry + spanY, rz);
 
           if (prev) {

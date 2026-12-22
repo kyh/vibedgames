@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 — 2026-12-20
 
 - **Breaking:** `vg fork <slug> [target]` makes a real fork: a new game of yours (remixable if the original was) holding the original's last deployed source (no older history), downloaded into `./<target>`. It works on your own games and any remixable one
 - **Breaking:** `vg deploy --source` is gone. Every deploy commits the project's source to the game's Git history. A new game is remixable (anyone can read and fork its source); `--no-remixable` keeps it to you, `--remixable` shares it again

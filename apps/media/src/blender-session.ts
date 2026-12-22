@@ -1,0 +1,336 @@
+import { Container } from "@cloudflare/containers";
+import { env } from "cloudflare:workers";
+import type { RecipeName } from "@repo/contract/asset/recipe-schema";
+import {
+  MAX_RECIPE_OUTPUT_BYTES,
+  SCENE_IDLE_SECONDS,
+  sceneCallSeconds,
+} from "@repo/contract/asset/recipe-schema";
+import { recipeJobOutput } from "@repo/contract/asset/recipe-job-wire";
+import { runInOrder } from "@repo/contract/run-in-order";
+import { z } from "zod";
+
+import type { StartBody } from "./job-book.ts";
+import { JobFailureError } from "./job-failure.ts";
+import { fetchAsset } from "./polyhaven.ts";
+import { byField, CapError, errorText, peek, stageFile, withinCap } from "./stage.ts";
+
+/** One call to a session: a scene recipe the session's SceneJob hands over. */
+interface SceneCall {
+  jobId: string;
+  recipe: RecipeName;
+  sessionId: string;
+  userId: string;
+  files: StartBody["files"];
+  params: StartBody["params"];
+}
+
+const runAnswer = z.object({
+  outputs: z.array(recipeJobOutput),
+  result: z.record(z.string(), z.json()),
+  seconds: z.number(),
+});
+
+const billing = z.object({ at: z.number(), before: z.number().nullable(), wake: z.boolean() });
+
+/** What a successful call changed in the session's billing, so a job that fails afterward can undo it. */
+export type SceneBilling = z.infer<typeof billing>;
+
+const sceneAnswer = z.object({
+  billing,
+  idleSeconds: z.number(),
+  outputs: z.array(recipeJobOutput),
+  result: z.record(z.string(), z.json()),
+  seconds: z.number(),
+});
+
+/** What `run` answers, as JSON text: the call's answer, or why it failed. */
+export const sceneReply = z.discriminatedUnion("ok", [
+  z.object({ answer: sceneAnswer, ok: z.literal(true) }),
+  z.object({ error: z.string(), ok: z.literal(false) }),
+]);
+
+const loaded = z.object({ revision: z.number().nullable() });
+
+const EDITS: ReadonlySet<RecipeName> = new Set(["blender-execute-code", "blender-import-asset"]);
+
+const OUTPUT_NAME = /^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u;
+
+const SETTLE_WAIT_MS = 60_000;
+
+const checkOutputs = (
+  outputs: z.infer<typeof runAnswer>["outputs"],
+  head: number,
+  sessionId: string,
+) => {
+  if (
+    outputs.length > 8 ||
+    outputs.some((f) => !OUTPUT_NAME.test(f.name) || f.name === "session.blend")
+  ) {
+    throw new JobFailureError("Unexpected Blender output.");
+  }
+
+  return { revision: head, session_id: sessionId };
+};
+
+/**
+ * One Blender session's warm container: Blender keeps the scene open between calls, so a call
+ * runs at once instead of booting a container and loading the snapshot. Calls run one at a time.
+ * The snapshot store stays the truth: an edit commits a revision before it is answered, and a
+ * container that slept, crashed or holds another revision reloads the current one first.
+ */
+export class BlenderSession extends Container {
+  override defaultPort = 8080;
+  override enableInternet = false;
+  override sleepAfter = SCENE_IDLE_SECONDS;
+  private queue: Promise<unknown> = Promise.resolve();
+  private settled: Promise<unknown> = Promise.resolve();
+  private gate: { at: number; open: () => void } | null = null;
+
+  /** Runs one scene call after any before it; answers `sceneReply` as JSON text. */
+  async run(call: SceneCall) {
+    const next = this.queue.then(async () => {
+      try {
+        return JSON.stringify({ answer: await this.runNow(call), ok: true });
+      } catch (error) {
+        return JSON.stringify({
+          error: error instanceof Error ? error.message : String(error),
+          ok: false,
+        });
+      }
+    });
+
+    this.queue = next;
+
+    return await next;
+  }
+
+  /** One output a call wrote, until `forget`. */
+  async output(jobId: string, name: string) {
+    return await this.containerFetch(
+      `http://container/scene/jobs/${jobId}/out/${encodeURIComponent(name)}`,
+    );
+  }
+
+  /** Drops a call's files from the container. */
+  async forget(jobId: string) {
+    if (this.ctx.container?.running === true) {
+      await this.containerFetch(`http://container/scene/jobs/${jobId}`, { method: "DELETE" });
+    }
+  }
+
+  /** Confirms a call's billing once its job is done; the next call waits for this before it bills. */
+  settle(done: SceneBilling) {
+    if (this.gate?.at === done.at) {
+      this.gate.open();
+      this.gate = null;
+    }
+  }
+
+  /** Undoes a call's billing when its job failed after the call: its wake and warm time carry to the next call. */
+  async unbill(done: SceneBilling) {
+    if ((await this.ctx.storage.get("lastBilledAt")) === done.at) {
+      await (done.before === null
+        ? this.ctx.storage.delete("lastBilledAt")
+        : this.ctx.storage.put("lastBilledAt", done.before));
+
+      if (done.wake) {
+        await this.ctx.storage.put("unbilledWake", true);
+      }
+    }
+
+    this.settle(done);
+  }
+
+  /** Stops the container and forgets the session, for a deleted scene. */
+  async end() {
+    await this.destroy();
+    await this.ctx.storage.deleteAll();
+  }
+
+  private async runNow(call: SceneCall) {
+    await this.settled;
+    const expected = z.number().optional().parse(call.params.revision);
+    const head = await env.SCENES.getByName(call.userId).revision(call.sessionId, expected);
+    const owner = await this.ctx.storage.get("owner");
+
+    if (owner !== undefined && owner !== call.userId) {
+      throw new JobFailureError("Unknown Blender session.");
+    }
+
+    await this.ctx.storage.put("owner", call.userId);
+    const owed = (await this.ctx.storage.get("unbilledWake")) === true;
+    const cold = owed || this.ctx.container?.running !== true;
+    const started = Date.now();
+
+    const last = z
+      .number()
+      .optional()
+      .parse(await this.ctx.storage.get("lastBilledAt"));
+
+    const gap = last === undefined ? 0 : (started - last) / 1000;
+    const idleSeconds = cold ? SCENE_IDLE_SECONDS : Math.min(SCENE_IDLE_SECONDS, gap);
+
+    try {
+      const ran = await this.call(call, head);
+      const at = Date.now();
+
+      const answer: z.infer<typeof sceneAnswer> = {
+        ...ran,
+        billing: { at, before: last ?? null, wake: cold },
+        idleSeconds,
+        seconds: (at - started) / 1000,
+      };
+
+      await this.ctx.storage.put({ lastBilledAt: at, unbilledWake: false });
+      this.holdBilling(at);
+
+      return answer;
+    } catch (error) {
+      if (cold && this.ctx.container?.running === true) {
+        await this.ctx.storage.put("unbilledWake", true);
+      }
+
+      throw error;
+    }
+  }
+
+  private async call(call: SceneCall, head: number) {
+    await this.startAndWaitForPorts();
+    await this.loadRevision(call.sessionId, head);
+    const files = await this.stage(call);
+
+    try {
+      return await withinCap(sceneCallSeconds(call.recipe), async (beginCommit) => {
+        const res = await this.containerFetch(`http://container/scene/jobs/${call.jobId}/run`, {
+          body: JSON.stringify({ files, params: call.params, recipe: call.recipe }),
+          headers: { "content-type": "application/json" },
+          method: "POST",
+        });
+
+        if (!res.ok) {
+          throw new JobFailureError(await errorText(res));
+        }
+
+        const ran = runAnswer.parse(await res.json());
+
+        if (JSON.stringify(ran.result).length > 200_000) {
+          throw new JobFailureError("Blender report too large. Request fewer objects.");
+        }
+
+        const checkpoint = EDITS.has(call.recipe)
+          ? await this.commit(call, head, ran.outputs, beginCommit)
+          : checkOutputs(ran.outputs, head, call.sessionId);
+
+        return {
+          outputs: EDITS.has(call.recipe) ? [] : ran.outputs,
+          result: { ...ran.result, ...checkpoint },
+        };
+      });
+    } catch (error) {
+      if (error instanceof CapError) {
+        await this.destroy();
+      }
+
+      throw error;
+    }
+  }
+
+  private holdBilling(at: number) {
+    this.gate?.open();
+
+    // oxlint-disable-next-line promise/avoid-new -- settle() or unbill() opens it from another RPC, and a timer bounds it
+    this.settled = new Promise<void>((resolve) => {
+      this.gate = { at, open: resolve };
+      setTimeout(resolve, SETTLE_WAIT_MS);
+    });
+  }
+
+  private async loadRevision(sessionId: string, head: number) {
+    const answer = await this.containerFetch("http://container/scene");
+    const now = loaded.parse(await answer.json());
+
+    if (now.revision === head) {
+      return;
+    }
+
+    const store = env.SCENES.getByName(z.string().parse(await this.ctx.storage.get("owner")));
+    const snapshot = await store.read(sessionId, head);
+
+    const res = await this.containerFetch(`http://container/scene?revision=${head}`, {
+      body: snapshot.body ?? new Uint8Array(),
+      method: "PUT",
+    });
+
+    if (!res.ok) {
+      throw new JobFailureError(await errorText(res));
+    }
+  }
+
+  private async stage(call: SceneCall) {
+    const put = async (name: string, body: ReadableStream<Uint8Array>) =>
+      await this.containerFetch(
+        `http://container/scene/jobs/${call.jobId}/in/${encodeURIComponent(name)}`,
+        { body, method: "PUT" },
+      );
+
+    const staged = await runInOrder(call.files, async (file, index) => ({
+      field: file.field,
+      name: await stageFile(file, index, put),
+    }));
+
+    const { params } = call;
+
+    if (call.recipe === "blender-import-asset" && params.source === "polyhaven") {
+      const name = await fetchAsset(
+        z.string().parse(params.id),
+        z.string().parse(params.asset_type),
+        async (part, source) => {
+          const { stream } = await peek(source);
+          const res = await put(part, stream);
+
+          if (!res.ok) {
+            throw new JobFailureError(await errorText(res));
+          }
+
+          return part;
+        },
+      );
+
+      staged.push({ field: "model_url", name });
+    }
+
+    return byField(staged);
+  }
+
+  private async commit(
+    call: SceneCall,
+    head: number,
+    outputs: z.infer<typeof runAnswer>["outputs"],
+    beginCommit: () => number,
+  ) {
+    const snapshot = outputs.find((f) => f.name === "session.blend");
+
+    if (outputs.length !== 1 || !snapshot || snapshot.bytes > MAX_RECIPE_OUTPUT_BYTES) {
+      throw new JobFailureError("Expected one private snapshot under 64 MiB.");
+    }
+
+    const data = await this.output(call.jobId, "session.blend");
+
+    if (!data.ok || !data.body) {
+      throw new JobFailureError("Snapshot unavailable.");
+    }
+
+    const { stream } = await peek(data.body);
+    const store = env.SCENES.getByName(call.userId);
+    const checkpoint = await store.commit(call.sessionId, head, stream, beginCommit());
+
+    await this.containerFetch(`http://container/scene/jobs/${call.jobId}/commit`, {
+      body: JSON.stringify({ revision: checkpoint.revision }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    }).catch(() => null);
+
+    return checkpoint;
+  }
+}

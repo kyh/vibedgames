@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { claudeBin, codexBin } from "./config.ts";
+import { claudeBin, codexBin } from "./env.ts";
 import type { Reporter } from "./reporter.ts";
 import type { Runner } from "./runner.ts";
 

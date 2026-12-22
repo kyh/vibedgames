@@ -5,7 +5,7 @@ import type { JsonValue } from "../lib/types.ts";
 import type { Controls } from "../lib/playtest/controls.ts";
 import type { RunOptions, Session } from "../lib/playtest/run.ts";
 import { authErrorCode, createClient } from "../lib/api.ts";
-import { getBaseUrl, getToken } from "../lib/config.ts";
+import { getBaseUrl, getToken, notLoggedIn } from "../lib/config.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { GameBrowser } from "../lib/playtest/browser.ts";
 import {
@@ -20,6 +20,7 @@ import { buildReport, runInPage, verdict } from "../lib/playtest/run.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 import { parseWhere, takeFlag, whereArg } from "../lib/where.ts";
 import { ensureAgentBrowser, projectSessionId, resolveGameUrl } from "./playtest.ts";
+import { agentBrowserSession, hostedDecideUrl } from "../env.ts";
 
 const HARNESS_FAILURE = 2;
 
@@ -212,9 +213,9 @@ const assertReachable = (gameUrl: string) => {
 };
 
 const mintSession: () => Promise<Session> = async () => {
-  const hosted = process.env.VG_PLAYTEST_DECIDE_URL;
+  const hosted = hostedDecideUrl();
 
-  if (hosted !== undefined && hosted !== "") {
+  if (hosted !== undefined) {
     return { decideUrl: hosted, token: "hosted" };
   }
 
@@ -303,13 +304,13 @@ export const playtestRunCommand = defineCommand({
       process.exit(HARNESS_FAILURE);
     }
 
-    if ((getToken() ?? "") === "" && (process.env.VG_PLAYTEST_DECIDE_URL ?? "") === "") {
-      consola.warn("Not logged in. Run `vg login` to authenticate.");
+    if ((getToken() ?? "") === "" && hostedDecideUrl() === undefined) {
+      consola.warn(notLoggedIn());
       process.exit(1);
     }
 
     const { bin } = ensureAgentBrowser();
-    const browser = new GameBrowser(bin, process.env.AGENT_BROWSER_SESSION ?? projectSessionId());
+    const browser = new GameBrowser(bin, agentBrowserSession() ?? projectSessionId());
 
     for (const signal of ["SIGINT", "SIGTERM"] as const) {
       process.on(signal, () => {

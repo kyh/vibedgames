@@ -1714,28 +1714,6 @@ vec3 ocGerstner(vec2 p, float t) {
     this.input.setTyping(false);
   }
 
-  private exhaustFlash(hue: number) {
-    const { car } = this;
-
-    if (!car) {
-      return;
-    }
-
-    const fx = Math.sin(car.heading);
-    const fz = Math.cos(car.heading);
-
-    for (const s of [-1, 1] as const) {
-      this.fx.boostFlash(
-        car.position.x - fx * 1.9 - fz * 0.55 * s,
-        car.position.y + 0.5,
-        car.position.z - fz * 1.9 + fx * 0.55 * s,
-        -fx,
-        -fz,
-        hue,
-      );
-    }
-  }
-
   handleStartPress() {
     if (this.mode.kind !== "title") {
       return;

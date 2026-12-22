@@ -5,14 +5,14 @@ import type { GameFilter } from "@repo/contract/games/featured-games";
 import { GAME_CATEGORIES, GAME_TAGS } from "@repo/contract/games/featured-games";
 
 import { authErrorCode, createClient, createPublicClient } from "../lib/api.ts";
-import { getToken } from "../lib/config.ts";
+import { getToken, notLoggedIn } from "../lib/config.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { downloadSource } from "../lib/source-download.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const requireLogin = () => {
   if ((getToken() ?? "") === "") {
-    consola.warn("Not logged in. Run `vg login` to authenticate.");
+    consola.warn(notLoggedIn());
     process.exit(1);
   }
 };

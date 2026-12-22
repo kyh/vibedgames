@@ -19,7 +19,7 @@ const slugSchema = z
   .min(3)
   .max(40)
   .regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/u, {
-    message: "slug must be lowercase alphanumeric with hyphens",
+    error: "slug must be lowercase alphanumeric with hyphens",
   });
 
 export const fileSchema = z.object({

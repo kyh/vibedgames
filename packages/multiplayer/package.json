@@ -1,6 +1,6 @@
 {
   "name": "@vibedgames/multiplayer",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": false,
   "description": "Multiplayer for browser games — framework-agnostic core + React hooks",
   "keywords": [
@@ -53,7 +53,7 @@
     "@types/ws": "^8.18.2",
     "react": "catalog:",
     "typescript": "catalog:",
-    "ws": "^8.23.1"
+    "ws": "^8.23.3"
   },
   "peerDependencies": {
     "react": ">=18"

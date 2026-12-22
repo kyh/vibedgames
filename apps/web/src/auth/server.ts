@@ -55,7 +55,6 @@ const authFor = (
       baseURL: baseUrl,
       claude: { clientId: env.CLAUDE_CLIENT_ID, clientSecret: env.CLAUDE_CLIENT_SECRET },
       db,
-      github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET },
       google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
       mailer,
       oauthProxySecret: env.OAUTH_PROXY_SECRET === "" ? undefined : env.OAUTH_PROXY_SECRET,
@@ -151,7 +150,7 @@ export const socialSignInProviders = () => {
   const env = getCloudflareEnv();
   const claude = Boolean(env.CLAUDE_CLIENT_ID) && Boolean(env.CLAUDE_CLIENT_SECRET);
 
-  return (["claude", "github", "google"] as const).filter((id) =>
+  return (["claude", "google"] as const).filter((id) =>
     id === "claude" ? claude : id in providers,
   );
 };

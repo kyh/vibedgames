@@ -2,7 +2,7 @@ import { bindings, defineConfig, triggers } from "cf/config";
 
 export default defineConfig({
   worker: {
-    compatibilityDate: "2026-07-30",
+    compatibilityDate: "2026-12-16",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "./src/index.ts",
     env: {

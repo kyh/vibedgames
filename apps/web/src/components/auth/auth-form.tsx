@@ -6,11 +6,13 @@ import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from "@repo/u
 import { Input } from "@repo/ui/components/input";
 import { OTPInput } from "@repo/ui/components/otp-input";
 import { toast } from "@repo/ui/lib/toast";
+import { useMutation } from "@tanstack/react-query";
 import { cn } from "cn";
 import { useShake } from "@repo/ui/hooks/use-shake";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { authFailureOf } from "#/auth/auth-failure.ts";
 import { authClient } from "#/auth/client.ts";
 import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
 
@@ -41,18 +43,18 @@ const HydratedForm = ({ children, ...props }: Omit<React.ComponentProps<"form">,
   );
 };
 
-const sendSignInCode = async (email: string) => {
-  const { error } = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
-
-  if (error) {
-    toast.error(codeErrorMessage(error));
-  }
-
-  return error === null;
-};
+const useSendSignInCode = () =>
+  useMutation({
+    mutationFn: async (email: string) =>
+      await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }),
+    networkMode: "always",
+    onError: (error) => {
+      toast.error(codeErrorMessage(error));
+    },
+  });
 
 const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
-  const [sendError, setSendError] = useState(false);
+  const send = useSendSignInCode();
   const [shakeScope, shake] = useShake();
 
   const form = useForm({
@@ -60,15 +62,15 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
     resolver: zodResolver(z.object({ email: z.email("Invalid email address") })),
   });
 
-  const handleSendCode = form.handleSubmit(async ({ email }) => {
-    if (await sendSignInCode(email)) {
-      onSent(email);
-
-      return;
-    }
-
-    setSendError(true);
-    shake();
+  const handleSendCode = form.handleSubmit(({ email }) => {
+    send.mutate(email, {
+      onError: () => {
+        shake();
+      },
+      onSuccess: () => {
+        onSent(email);
+      },
+    });
   });
 
   return (
@@ -84,7 +86,7 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
           control={form.control}
           name="email"
           render={({ field, fieldState }) => (
-            <Field data-invalid={!!fieldState.error || sendError} className="gap-1">
+            <Field data-invalid={!!fieldState.error || send.isError} className="gap-1">
               <FieldLabel className="sr-only" htmlFor="email">
                 Email
               </FieldLabel>
@@ -92,7 +94,7 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
                 <Input
                   id="email"
                   data-test="email-input"
-                  aria-invalid={!!fieldState.error || sendError}
+                  aria-invalid={!!fieldState.error || send.isError}
                   required
                   type="email"
                   placeholder="name@example.com"
@@ -102,7 +104,10 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
                   variant="frosted"
                   {...field}
                   onChange={(e) => {
-                    setSendError(false);
+                    if (send.isError) {
+                      send.reset();
+                    }
+
                     field.onChange(e);
                   }}
                 />
@@ -112,7 +117,7 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
           )}
         />
       </FieldGroup>
-      <Button type="submit" loading={form.formState.isSubmitting}>
+      <Button type="submit" loading={send.isPending}>
         Continue with email
       </Button>
     </HydratedForm>
@@ -130,17 +135,19 @@ const CodeStep = ({
 }) => {
   const router = useRouter();
   const search = useSearch({ from: "/auth" });
-  const [resending, setResending] = useState(false);
+  const resend = useSendSignInCode();
 
-  const resend = async () => {
-    setResending(true);
+  const signIn = useMutation({
+    mutationFn: async (otp: string) => {
+      const [emailPrefix] = email.split("@");
 
-    if (await sendSignInCode(email)) {
-      toast.success(`Sent a new code to ${email}`);
-    }
-
-    setResending(false);
-  };
+      return await authClient.signIn.emailOtp({ email, name: emailPrefix ?? "User", otp });
+    },
+    networkMode: "always",
+    onError: (error) => {
+      toast.error(codeErrorMessage(error));
+    },
+  });
 
   return (
     <div className="grid gap-4">
@@ -159,19 +166,7 @@ const CodeStep = ({
           group
           autoFocus
           verify={async (otp) => {
-            const [emailPrefix] = email.split("@");
-
-            const { error } = await authClient.signIn.emailOtp({
-              email,
-              name: emailPrefix ?? "User",
-              otp,
-            });
-
-            if (error) {
-              toast.error(codeErrorMessage(error));
-
-              return false;
-            }
+            await signIn.mutateAsync(otp);
 
             return true;
           }}
@@ -196,9 +191,13 @@ const CodeStep = ({
           size="sm"
           type="button"
           className="px-0"
-          loading={resending}
+          loading={resend.isPending}
           onClick={() => {
-            void resend();
+            resend.mutate(email, {
+              onSuccess: () => {
+                toast.success(`Sent a new code to ${email}`);
+              },
+            });
           }}
         >
           Resend code
@@ -208,7 +207,7 @@ const CodeStep = ({
   );
 };
 
-const PROVIDER_LABELS = { github: "GitHub", google: "Google" } as const;
+const PROVIDER_LABELS = { google: "Google" } as const;
 
 type Provider = "claude" | keyof typeof PROVIDER_LABELS;
 
@@ -216,24 +215,21 @@ const authRoute = getRouteApi("/auth");
 
 const useSocialSignIn = (callbackUrl?: string) => {
   const search = authRoute.useSearch();
-  const [pending, setPending] = useState<Provider | null>(null);
 
-  const start = (provider: Provider) => {
-    setPending(provider);
-    void authClient.signIn.social({
-      callbackURL: safeNextPath(callbackUrl ?? search.nextPath),
-      errorCallbackURL: `${window.location.pathname}${window.location.search}`,
-      fetchOptions: {
-        onError: (ctx) => {
-          toast.error(ctx.error.message);
-          setPending(null);
-        },
-      },
-      provider,
-    });
-  };
+  const { isPending, isSuccess, mutate, variables } = useMutation({
+    mutationFn: async (provider: Provider) =>
+      await authClient.signIn.social({
+        callbackURL: safeNextPath(callbackUrl ?? search.nextPath),
+        errorCallbackURL: `${window.location.pathname}${window.location.search}`,
+        provider,
+      }),
+    networkMode: "always",
+    onError: (error) => {
+      toast.error(authFailureOf(error).message);
+    },
+  });
 
-  return { pending, start };
+  return { pending: isPending || isSuccess ? variables : null, start: mutate };
 };
 
 const SignInFailure = ({ message }: { message: string | null }) =>

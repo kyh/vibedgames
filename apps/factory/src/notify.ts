@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { bestEffort } from "./best-effort.ts";
+import { inheritedEnv, notifyCommand } from "./env.ts";
 
 const esc = (s: string) => s.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
 
@@ -15,13 +16,13 @@ const esc = (s: string) => s.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
  * fire-and-forget: a broken notifier must never stall or crash the loop.
  */
 export const notifyOperator = (title: string, message: string) => {
-  const custom = process.env.FACTORY_NOTIFY;
+  const custom = notifyCommand();
 
   bestEffort(() => {
-    if (custom !== undefined && custom !== "") {
+    if (custom !== undefined) {
       spawn("sh", ["-c", custom], {
         detached: true,
-        env: { ...process.env, FACTORY_NOTIFY_MESSAGE: message, FACTORY_NOTIFY_TITLE: title },
+        env: { ...inheritedEnv(), FACTORY_NOTIFY_MESSAGE: message, FACTORY_NOTIFY_TITLE: title },
         stdio: "ignore",
       }).unref();
 

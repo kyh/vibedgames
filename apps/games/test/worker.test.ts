@@ -1,19 +1,29 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { gunzipSync } from "node:zlib";
 import { repeatWhile } from "@repo/contract/run-in-order";
-import { Miniflare } from "miniflare";
+import { Miniflare, MiniflareWorkerConfigBaseSchema } from "miniflare";
+import { z } from "zod";
 
 import { assetCacheKey } from "../src/cache-key.ts";
 
-const HERE = import.meta.dirname;
-const ROOT = path.join(HERE, "..");
+const OUTPUT = path.join(
+  import.meta.dirname,
+  "..",
+  ".cloudflare",
+  "output",
+  "v1",
+  "workers",
+  "default",
+);
+
 const ORIGIN = "https://verify.vibedgames.com";
 
 const HOST_SHIM = `
-import worker from "../.cloudflare/output/v0/workers/default/bundle/index.js";
+import worker from "./index.js";
 
 export default {
   fetch(request, env, ctx) {
@@ -43,17 +53,42 @@ const ACCEPT_GZIP = { "accept-encoding": "gzip, br" };
 const glb = fakeGlb(512 * 1024);
 const redeployed = Buffer.concat([glb, Buffer.from("REDEPLOYED")]);
 
+const BuiltWorkerSchema = z.looseObject({
+  manifest: z.object({
+    mainModule: z.literal("index.js"),
+    modules: z.record(z.string(), z.object({ type: z.string() })),
+  }),
+});
+
+const built = BuiltWorkerSchema.parse(
+  JSON.parse(await readFile(path.join(OUTPUT, "worker.config.json"), "utf-8")),
+);
+
+const modules = Object.fromEntries(
+  await Promise.all(
+    Object.entries(built.manifest.modules).map(
+      async ([name, { type }]) =>
+        [
+          name,
+          { contents: await readFile(path.join(OUTPUT, "bundle", name), "utf-8"), type },
+        ] as const,
+    ),
+  ),
+);
+
 const mf = new Miniflare({
-  cache: true,
-  compatibilityDate: "2026-07-30",
-  compatibilityFlags: ["nodejs_compat"],
-  d1Databases: { DB: "vibedgames" },
-  modules: true,
-  modulesRoot: ROOT,
-  modulesRules: [{ include: ["**/*.js", "**/*.mjs"], type: "ESModule" }],
-  r2Buckets: { GAMES_BUCKET: "vibedgames-games" },
-  script: HOST_SHIM,
-  scriptPath: path.join(HERE, "host-shim.mjs"),
+  workers: [
+    {
+      config: MiniflareWorkerConfigBaseSchema.parse({
+        ...built,
+        manifest: {
+          mainModule: "host-shim.mjs",
+          modules: { ...modules, "host-shim.mjs": { contents: HOST_SHIM, type: "esm" } },
+        },
+      }),
+      dev: { cacheAPI: true },
+    },
+  ],
 });
 
 const get = async (pathname: string, headers: Record<string, string> = ACCEPT_GZIP) =>

@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
 import type { JsonValue } from "./types.ts";
+import { apiToken, apiUrl, xdgConfigHome } from "../env.ts";
 
 /**
  * A saved login. `vg login` saves an OAuth access token with its refresh
@@ -19,8 +20,7 @@ export interface Config {
 }
 
 export const getConfigDir = () => {
-  const xdg = process.env.XDG_CONFIG_HOME;
-  const base = xdg ?? path.join(homedir(), ".config");
+  const base = xdgConfigHome() ?? path.join(homedir(), ".config");
 
   return path.join(base, "vg");
 };
@@ -80,7 +80,24 @@ export const clearConfig = () => {
   }
 };
 
-export const getBaseUrl = () =>
-  process.env.VG_API_URL ?? getConfig()?.baseUrl ?? "https://www.vibedgames.com";
+export const getBaseUrl = () => apiUrl() ?? getConfig()?.baseUrl ?? "https://www.vibedgames.com";
 
-export const getToken = () => process.env.VG_TOKEN ?? getConfig()?.token ?? null;
+const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : null);
+
+/** The saved login, when it was made on `baseUrl`, the server about to be called. */
+export const getLogin = (baseUrl = getBaseUrl()) => {
+  const config = getConfig();
+
+  return config !== null && originOf(config.baseUrl) === originOf(baseUrl) ? config : null;
+};
+
+export const getToken = () => apiToken() ?? getLogin()?.token ?? null;
+
+/** What to tell someone a command can't act for, naming the server when their login is for another. */
+export const notLoggedIn = () => {
+  const saved = getConfig();
+
+  return saved === null || getLogin() !== null
+    ? "Not logged in. Run `vg login` to authenticate."
+    : `Not logged in to ${getBaseUrl()}: your saved login is for ${saved.baseUrl}. Unset VG_API_URL to use it, set VG_TOKEN, or run \`vg login\` to replace it.`;
+};

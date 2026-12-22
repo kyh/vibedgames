@@ -131,13 +131,30 @@ Seeded login: `user@vibedgames.com`, with a code from `pnpm sign-in-code`.
 ```sh
 pnpm dev:web | dev:party | dev:<game>  # one service or one example game
 pnpm build                             # build everything
-pnpm verify                            # typecheck + lint + format + knip + test (before every commit)
+pnpm verify                            # typecheck + lint + format + knip + test (before every push)
 pnpm db:push                           # push schema to local D1
 pnpm eval:visual                       # see packages/evals/visual/README.md for inputs
 pnpm dogfood                           # link the local vg CLI + sync skills
 ```
 
 Platform Workers deploy from Cloudflare Workers Builds on push to `main`.
+
+## Releasing
+
+npm packages (`vibedgames`, `@vibedgames/multiplayer`, `gamepad`, `playtest`, `factory`) publish from CI only, over npm trusted publishing: no token, provenance attached. Never `npm publish` from a machine. The `release` skill (`.claude/skills/release/SKILL.md`) runs these steps:
+
+1. Bump `version` and the package's `CHANGELOG.md` in a PR, and merge it to `main`.
+2. Tag that commit `<npm name>@<version>` and push the tag. Push **one tag per `git push`**: GitHub starts no run when more than three tags arrive at once.
+3. `.github/workflows/publish.yml` checks the tag matches `package.json` on `main`, builds and publishes. A version already on npm is skipped, so a failed run can be re-run.
+4. Check `npm view <name> dist-tags` shows the new version.
+
+`@vibedgames/factory` builds natively on a macOS runner and publishes its five `@vibedgames/factory-<platform>` packages first; see [apps/factory/README.md](apps/factory/README.md#publishing).
+
+Each package trusts `kyh/vibedgames`'s `publish.yml`. A trust config no publish has used expires, and a run then fails with `ENEEDAUTH`. Re-create it (the package owner, with 2FA) and re-run the failed run:
+
+```sh
+npx -y npm@latest trust github <name> --repo kyh/vibedgames --file publish.yml --allow-publish -y
+```
 
 ## Acknowledgements
 

@@ -91,7 +91,6 @@ const rerollStar = (star: Star) => {
  * 5s) plus chunky shooting stars falling from the top edge.
  */
 export class Starfield {
-  private readonly scene: Phaser.Scene;
   private readonly stars: Star[] = [];
   private shooters: ShootingStar[] = [];
   private readonly gfx: Phaser.GameObjects.Graphics;
@@ -100,7 +99,6 @@ export class Starfield {
   private nextShootMs = randBetween(SHOOT_SPAWN_MS_MIN, SHOOT_SPAWN_MS_MAX);
 
   constructor(scene: Phaser.Scene) {
-    this.scene = scene;
     const playfieldCount = Math.floor(WORLD_W * WORLD_H * STAR_DENSITY);
     const ringCount = Math.floor((FIELD_W * FIELD_H - WORLD_W * WORLD_H) * BLEED_DENSITY);
 

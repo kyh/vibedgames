@@ -1,3 +1,5 @@
+import { inheritedEnv } from "../env.ts";
+
 /**
  * Work out which package manager installed this CLI, so a self-update uses it.
  *
@@ -39,7 +41,10 @@ const fromUserAgent = (userAgent: string | undefined) => {
  * `installPath` is where the CLI is installed — normally the directory this
  * module resolves from. Bun's own runtime is a signal in its own right.
  */
-export const detectPackageManager = (installPath: string, env: NodeJS.ProcessEnv = process.env) => {
+export const detectPackageManager = (
+  installPath: string,
+  env: NodeJS.ProcessEnv = inheritedEnv(),
+) => {
   for (const [manager, signature] of SIGNATURES) {
     if (signature.test(installPath)) {
       return manager;

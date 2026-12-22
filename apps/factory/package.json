@@ -1,6 +1,6 @@
 {
   "name": "@vibedgames/factory",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,7 +16,7 @@
     "build:npm": "pnpm build && node scripts/build.ts"
   },
   "dependencies": {
-    "tui": "^0.4.0",
+    "tui": "^0.5.3",
     "zod": "catalog:"
   },
   "devDependencies": {

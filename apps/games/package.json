@@ -19,8 +19,9 @@
     "@repo/contract": "workspace:^",
     "@types/node": "catalog:",
     "cf": "catalog:",
-    "miniflare": "4.20260730.0",
+    "miniflare": "5.20261216.0",
     "typescript": "catalog:",
-    "wrangler": "catalog:"
+    "wrangler": "catalog:",
+    "zod": "catalog:"
   }
 }

@@ -28,10 +28,22 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
   });
 
   const worker = new Miniflare({
-    modules: true,
-    script: bundle.outputFiles[0]?.text ?? "",
-    durableObjects: { SCENES: { className: "BlenderScenes", useSQLite: true } },
-    compatibilityDate: "2026-04-12",
+    workers: [
+      {
+        config: {
+          compatibilityDate: "2026-04-12",
+          env: {
+            SCENES: { exportName: "BlenderScenes", type: "durable-object", worker: "scenes" },
+          },
+          exports: { BlenderScenes: { storage: "sqlite", type: "durable-object" } },
+          manifest: {
+            mainModule: "index.js",
+            modules: { "index.js": { contents: bundle.outputFiles[0]?.text ?? "", type: "esm" } },
+          },
+          name: "scenes",
+        },
+      },
+    ],
   });
 
   const send = async (action: string, scene = "", owner = "alice") =>

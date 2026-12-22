@@ -18,7 +18,7 @@ test("browseGames lists every featured game, in the site's order", () => {
 
 test("browseGames keeps games matching every query word, in any field and any case", () => {
   assert.deepStrictEqual(slugs({ query: "Webcam" }), ["flappy-dragons", "pong"]);
-  assert.deepStrictEqual(slugs({ query: "3d shooter" }), ["strikeforce"]);
+  assert.deepStrictEqual(slugs({ query: "3d shooter" }), ["skyreavers", "strikeforce"]);
   assert.deepStrictEqual(slugs({ query: "  " }), slugs({}));
   assert.deepStrictEqual(slugs({ query: "no such game" }), []);
 });
@@ -31,7 +31,7 @@ test("browseGames filters by tag, alone or with a query", () => {
 test("browseGames filters by category, alone or with a query", () => {
   assert.deepStrictEqual(slugs({ category: "driving" }), ["bonk-derby", "crazy-waymo"]);
   assert.deepStrictEqual(slugs({ category: "driving", query: "san francisco" }), ["crazy-waymo"]);
-  assert.deepStrictEqual(slugs({ category: "shooter", tag: "3d" }), ["strikeforce"]);
+  assert.deepStrictEqual(slugs({ category: "shooter", tag: "3d" }), ["skyreavers", "strikeforce"]);
 });
 
 test("browseGames returns what its output schema promises, on absolute URLs", () => {

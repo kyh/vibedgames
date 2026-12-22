@@ -15,6 +15,12 @@ not the mean.
 - **A/B by interleaving.** Call a change faster only from paired runs of both
   builds alternated in one session on a quiet machine. On a GPU shared with
   other work, compare measured cost (ms per pass), not frame rate.
+- **Count the work beside the time.** Draw calls, triangles, bytes moved
+  to the GPU or between workers, and jobs started then thrown away are the
+  same on any machine, so they compare two builds even where frame time
+  can't (a software GPU, a loaded laptop). Report both from the same
+  scripted run, before and after; a time from a software renderer is never
+  quoted as a frame rate.
 - **Every slow frame has an owner.** Split frame time by system (input,
   simulation, AI, physics, render, post) and by render pass, so a frame over
   budget names its cause. Keep the unattributed share small.
@@ -93,7 +99,26 @@ Name the cost before cutting it:
   pixels). Occlusion only by hand (rooms, portals, zones): the browser has no
   hierarchical-Z occlusion.
 - **Streaming.** Load what the player is about to see, decode off the main
-  thread, upload in small pieces across frames.
+  thread, upload in small pieces across frames. The handoff is where it
+  breaks, so:
+  - **Old detail stays until all of its replacement is ready.** A coarse
+    tile leaves only when every child is live; a far proxy stays until the
+    near set covers it. Cross over per pixel (screen-door dither, two
+    complementary masks), never by fading the whole object, which shows a
+    hole while the new one loads.
+  - **What the player stands on arrives as one.** Picture, collision and
+    hazards for a patch come from the same generation and go live together;
+    a floor drawn before its collider is a fall-through.
+  - **Detail by screen size, not distance.** A body filling the view needs
+    its silhouette now; one under a pixel needs almost nothing.
+  - **Stable decisions.** Refine only when the budget covers every child,
+    and with hysteresis on the threshold. Count jobs requested then
+    discarded: a selector that churns does work nobody sees.
+  - **Ground before decoration.** Scenery is a separate, later job, so the
+    floor never waits on props.
+  - **The player can't outrun it.** Cap travel speed near detail by what
+    streaming keeps up with (`pending` in the diagnostics stays near 0),
+    and test the fastest, shallowest approach.
 - **Shader permutations.** Every distinct mix of material features, light
   count and fog is its own program. A fixed light count and shared materials
   keep the set small and precompiled.

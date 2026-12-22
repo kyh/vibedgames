@@ -5,8 +5,16 @@ import sys
 import bpy
 from mathutils import Vector
 
-with open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8") as args_file:
-    ARGS = json.load(args_file)
+
+def _load_args():
+    # A one-shot script runs with `-- args.json`; the scene host does not, and passes its own.
+    if "--" not in sys.argv:
+        return {"params": {}, "files": {}, "out": "", "work": "", "result": ""}
+    with open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8") as args_file:
+        return json.load(args_file)
+
+
+ARGS = _load_args()
 P = ARGS["params"]
 IN = ARGS["files"]
 OUT = ARGS["out"]

@@ -67,7 +67,7 @@ const renderBoard = (dir: string) => {
   const title = label(board.title);
 
   const html = `<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: 'self'; media-src file: 'self'">
 <title>${title}</title><style>
 body{background:#101418;color:#f0f3ef;font:18px/1.5 system-ui;max-width:1160px;margin:auto;padding:5vw}

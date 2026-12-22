@@ -84,7 +84,8 @@ export class BlenderScenes extends DurableObject<Env> {
     return Response.json({ session_id: id, revision: head });
   }
 
-  read(id: string, expected?: number) {
+  /** The session's current revision; a caller that expected another is told to resume first. */
+  revision(id: string, expected?: number) {
     const revision = this.head(id);
 
     if (revision === undefined) {
@@ -94,6 +95,12 @@ export class BlenderScenes extends DurableObject<Env> {
     if (expected !== undefined && expected !== revision) {
       throw new JobFailureError("Stale Blender revision. Resume and inspect before retrying.");
     }
+
+    return revision;
+  }
+
+  read(id: string, expected?: number) {
+    const revision = this.revision(id, expected);
 
     const blob = this.checkpoint(id, revision);
 
