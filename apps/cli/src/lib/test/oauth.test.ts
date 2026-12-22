@@ -3,7 +3,7 @@ import { afterEach, test } from "node:test";
 
 import { CLI_OAUTH_CLIENT_ID } from "@repo/contract/cli";
 
-import { getConfig, saveConfig } from "../config.ts";
+import { getConfig, getToken, saveConfig } from "../config.ts";
 import { getAccessToken, needsRefresh, revokeLogin } from "../oauth.ts";
 import { stubEnv } from "../../../test/env.ts";
 import { makeCleanups, makeTestServer, makeTmpDir } from "../../../test/_helpers.ts";
@@ -98,6 +98,12 @@ test("VG_TOKEN wins over a saved login", async () => {
   stubEnv(cleanups, { VG_TOKEN: "vg_key", XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-") });
   saveConfig({ baseUrl: "https://vibedgames.com", token: "saved" });
   assert.equal(await getAccessToken(), "vg_key");
+});
+
+test("a blank VG_TOKEN signs the command out rather than using the saved login", () => {
+  stubEnv(cleanups, { VG_TOKEN: "", XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-") });
+  saveConfig({ baseUrl: "https://vibedgames.com", token: "saved" });
+  assert.equal(getToken(), "");
 });
 
 test("revokeLogin ends the refresh token, and says when the server didn't", async () => {

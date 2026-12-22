@@ -162,7 +162,7 @@ let refreshing: Promise<Config> | null = null;
 export const getAccessToken = async () => {
   const given = apiToken();
 
-  if (given !== undefined) {
+  if (given !== undefined && given !== "") {
     return given;
   }
 

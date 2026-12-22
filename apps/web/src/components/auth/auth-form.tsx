@@ -103,7 +103,10 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
                   variant="frosted"
                   {...field}
                   onChange={(e) => {
-                    send.reset();
+                    if (send.isError) {
+                      send.reset();
+                    }
+
                     field.onChange(e);
                   }}
                 />
