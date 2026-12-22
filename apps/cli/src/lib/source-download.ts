@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const PARALLEL = 8;
@@ -41,12 +41,9 @@ export const downloadSource = async (files: readonly SourceFileLink[], dir: stri
     }
 
     mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(target, Buffer.from(await res.arrayBuffer()));
-
-    if (file.executable) {
-      chmodSync(target, 0o755);
-    }
-
+    writeFileSync(target, Buffer.from(await res.arrayBuffer()), {
+      mode: file.executable ? 0o777 : 0o666,
+    });
     await worker();
   };
 

@@ -115,7 +115,19 @@ export const forkCommand = defineCommand({
       `${JSON.stringify({ name, slug: target }, null, 2)}\n`,
     );
     rewritePackageName(staging, target);
-    rmSync(dir, { force: true, recursive: true });
+
+    if (existsSync(dir)) {
+      if (!args.force) {
+        rmSync(staging, { force: true, recursive: true });
+        consola.error(
+          `Directory ${dir} appeared while forking. The fork ${target} exists; run this again with another directory or --force to download it.`,
+        );
+        process.exit(1);
+      }
+
+      rmSync(dir, { force: true, recursive: true });
+    }
+
     renameSync(staging, dir);
 
     if (
