@@ -3,7 +3,7 @@ import { afterEach, test } from "node:test";
 
 import { CLI_OAUTH_CLIENT_ID } from "@repo/contract/cli";
 
-import { getConfig, getToken, saveConfig } from "../config.ts";
+import { getConfig, getToken, notLoggedIn, saveConfig } from "../config.ts";
 import { getAccessToken, needsRefresh, revokeLogin } from "../oauth.ts";
 import { stubEnv } from "../../../test/env.ts";
 import { makeCleanups, makeTestServer, makeTmpDir } from "../../../test/_helpers.ts";
@@ -74,6 +74,7 @@ test("getAccessToken refreshes an expiring login once and saves the rotated pair
 
 test("a refused refresh tells the person to log in again", async () => {
   stubEnv(cleanups, {
+    VG_API_URL: undefined,
     VG_TOKEN: undefined,
     XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-"),
   });
@@ -104,6 +105,45 @@ test("a blank VG_TOKEN signs the command out rather than using the saved login",
   stubEnv(cleanups, { VG_TOKEN: "", XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-") });
   saveConfig({ baseUrl: "https://vibedgames.com", token: "saved" });
   assert.equal(getToken(), "");
+});
+
+test("a saved login is never sent to another server VG_API_URL names", async () => {
+  stubEnv(cleanups, {
+    VG_API_URL: "https://preview.example",
+    VG_TOKEN: undefined,
+    XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-"),
+  });
+
+  saveConfig({ baseUrl: "https://www.vibedgames.com", token: "saved" });
+  assert.equal(getToken(), null);
+  assert.equal(await getAccessToken(), null);
+  assert.match(
+    notLoggedIn(),
+    /preview\.example.*saved login is for https:\/\/www\.vibedgames\.com/u,
+  );
+});
+
+test("a login replaced by another server's is not sent to the first", async () => {
+  stubEnv(cleanups, {
+    VG_API_URL: undefined,
+    VG_TOKEN: undefined,
+    XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-"),
+  });
+
+  saveConfig({ baseUrl: "https://preview.example", token: "for-preview" });
+  assert.equal(await getAccessToken("https://www.vibedgames.com"), null);
+  assert.equal(await getAccessToken("https://preview.example"), "for-preview");
+});
+
+test("a saved login is sent when VG_API_URL names its own server", async () => {
+  stubEnv(cleanups, {
+    VG_API_URL: "https://www.vibedgames.com/",
+    VG_TOKEN: undefined,
+    XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-"),
+  });
+
+  saveConfig({ baseUrl: "https://www.vibedgames.com", token: "saved" });
+  assert.equal(await getAccessToken(), "saved");
 });
 
 test("revokeLogin ends the refresh token, and says when the server didn't", async () => {

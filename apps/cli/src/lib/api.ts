@@ -3,7 +3,7 @@ import { CLI_VERSION_HEADER } from "@repo/contract/cli";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 
-import { getBaseUrl, getToken } from "./config.ts";
+import { getBaseUrl, getToken, notLoggedIn } from "./config.ts";
 import { getAccessToken } from "./oauth.ts";
 import { PACKAGE_VERSION } from "./package-root.ts";
 
@@ -11,7 +11,7 @@ const makeClient: (baseUrl: string) => ContractClient = (baseUrl) =>
   createORPCClient(
     new RPCLink({
       headers: async () => {
-        const token = await getAccessToken();
+        const token = await getAccessToken(baseUrl);
 
         return token !== null && token !== ""
           ? { Authorization: `Bearer ${token}`, [CLI_VERSION_HEADER]: PACKAGE_VERSION }
@@ -25,7 +25,7 @@ const makeClient: (baseUrl: string) => ContractClient = (baseUrl) =>
 /** Authenticated client — requires a saved login or `VG_TOKEN`. */
 export const createClient: () => ContractClient = () => {
   if ((getToken() ?? "") === "") {
-    throw new Error("Not logged in. Run `vg login` to authenticate.");
+    throw new Error(notLoggedIn());
   }
 
   return makeClient(getBaseUrl());
