@@ -14,6 +14,8 @@ const EVIDENCE_DIR = path.resolve(import.meta.dirname, "../../.evidence");
 
 const BASE_URL = appUrl();
 
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
+
 const USAGE = `pnpm e2e --list          the feature map: every flow, its route and its files
 pnpm e2e <flow> [flow...]  drive those flows in Chromium
 pnpm e2e --all            drive every flow
@@ -196,6 +198,14 @@ const main = async () => {
     process.stderr.write(`${problem}${USAGE}\n`);
 
     return values.help === true ? 0 : 2;
+  }
+
+  if (!LOCAL_HOSTS.has(new URL(BASE_URL).hostname)) {
+    process.stderr.write(
+      `${BASE_URL} is not this machine: flows write to the app they drive, so e2e drives only a local one\n`,
+    );
+
+    return 2;
   }
 
   const browser = await launch();
