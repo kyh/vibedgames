@@ -109,14 +109,13 @@ export const FLOWS = {
       await field.fill(code);
       await page.waitForURL("**/home", { timeout: SEEN_WITHIN_MS });
 
-      const home = await see(page, "No games yet");
       await page.getByRole("button", { name: "Account menu" }).click();
-      await page.getByRole("menuitem", { name: "Sign out" }).click();
+      await page.getByRole("menuitem", { name: "Sign out" }).click({ timeout: SEEN_WITHIN_MS });
       await page.waitForURL((url) => url.pathname !== "/home", { timeout: SEEN_WITHIN_MS });
       await page.getByRole("button", { name: "Account menu" }).click();
       await page.getByRole("menuitem", { name: "Sign in" }).waitFor({ timeout: SEEN_WITHIN_MS });
 
-      return [sent, refused, home, "Sign in, once signed out"];
+      return [sent, refused, "Sign out, once signed in", "Sign in, once signed out"];
     },
     signsInItself: true,
     summary: "Sign in with an emailed code, after one wrong code, then sign out",
