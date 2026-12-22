@@ -74,6 +74,7 @@ test("getAccessToken refreshes an expiring login once and saves the rotated pair
 
 test("a refused refresh tells the person to log in again", async () => {
   stubEnv(cleanups, {
+    VG_API_URL: undefined,
     VG_TOKEN: undefined,
     XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-"),
   });
@@ -120,6 +121,18 @@ test("a saved login is never sent to another server VG_API_URL names", async () 
     notLoggedIn(),
     /preview\.example.*saved login is for https:\/\/www\.vibedgames\.com/u,
   );
+});
+
+test("a login replaced by another server's is not sent to the first", async () => {
+  stubEnv(cleanups, {
+    VG_API_URL: undefined,
+    VG_TOKEN: undefined,
+    XDG_CONFIG_HOME: makeTmpDir(cleanups, "vg-oauth-"),
+  });
+
+  saveConfig({ baseUrl: "https://preview.example", token: "for-preview" });
+  assert.equal(await getAccessToken("https://www.vibedgames.com"), null);
+  assert.equal(await getAccessToken("https://preview.example"), "for-preview");
 });
 
 test("a saved login is sent when VG_API_URL names its own server", async () => {

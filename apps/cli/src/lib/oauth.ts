@@ -1,7 +1,7 @@
 import { parseJson } from "@repo/contract/json";
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
 
-import { getLogin, saveConfig } from "./config.ts";
+import { getBaseUrl, getLogin, saveConfig } from "./config.ts";
 import type { Config } from "./config.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
 import type { JsonObject } from "./types.ts";
@@ -150,7 +150,7 @@ const refresh = async (config: Config & { refreshToken: string }) => {
   return next;
 };
 
-let refreshing: Promise<Config> | null = null;
+const refreshes = new Map<string, Promise<Config>>();
 
 /**
  * The token to send: `VG_TOKEN` when set, else the saved login's if it is for
@@ -159,14 +159,14 @@ let refreshing: Promise<Config> | null = null;
  * response for a short window. A refresh the server refuses means the login
  * is gone (disconnected in Settings, or idle too long), and says so.
  */
-export const getAccessToken = async () => {
+export const getAccessToken = async (baseUrl = getBaseUrl()) => {
   const given = apiToken();
 
   if (given !== undefined && given !== "") {
     return given;
   }
 
-  const config = getLogin();
+  const config = getLogin(baseUrl);
 
   if (!config) {
     return null;
@@ -176,7 +176,10 @@ export const getAccessToken = async () => {
     return config.token;
   }
 
-  refreshing ??= refresh({ ...config, refreshToken: config.refreshToken });
+  const refreshing =
+    refreshes.get(config.baseUrl) ?? refresh({ ...config, refreshToken: config.refreshToken });
+
+  refreshes.set(config.baseUrl, refreshing);
 
   try {
     const next = await refreshing;
@@ -191,7 +194,7 @@ export const getAccessToken = async () => {
 
     throw error;
   } finally {
-    refreshing = null;
+    refreshes.delete(config.baseUrl);
   }
 };
 

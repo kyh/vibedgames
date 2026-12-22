@@ -11,7 +11,7 @@ const makeClient: (baseUrl: string) => ContractClient = (baseUrl) =>
   createORPCClient(
     new RPCLink({
       headers: async () => {
-        const token = await getAccessToken();
+        const token = await getAccessToken(baseUrl);
 
         return token !== null && token !== ""
           ? { Authorization: `Bearer ${token}`, [CLI_VERSION_HEADER]: PACKAGE_VERSION }

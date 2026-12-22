@@ -84,11 +84,11 @@ export const getBaseUrl = () => apiUrl() ?? getConfig()?.baseUrl ?? "https://www
 
 const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : null);
 
-/** The saved login, when it belongs to the server commands call: `VG_API_URL` can name another. */
-export const getLogin = () => {
+/** The saved login, when it was made on `baseUrl`, the server about to be called. */
+export const getLogin = (baseUrl = getBaseUrl()) => {
   const config = getConfig();
 
-  return config !== null && originOf(config.baseUrl) === originOf(getBaseUrl()) ? config : null;
+  return config !== null && originOf(config.baseUrl) === originOf(baseUrl) ? config : null;
 };
 
 export const getToken = () => apiToken() ?? getLogin()?.token ?? null;
