@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { run } from "../run.ts";
 import type { Platform } from "./native-shell.ts";
+import { inheritedEnv } from "../../env.ts";
 
 /** What this machine still lacks to build a platform's shell, each with its fix. */
 export type Toolchain = { ready: true } | { ready: false; missing: string[] };
@@ -68,7 +69,7 @@ const androidMissing: (env: NodeJS.ProcessEnv) => Promise<string[]> = async (env
 export const checkToolchain: (
   platform: Platform,
   env?: NodeJS.ProcessEnv,
-) => Promise<Toolchain> = async (platform, env = process.env) => {
+) => Promise<Toolchain> = async (platform, env = inheritedEnv()) => {
   const missing = platform === "ios" ? await iosMissing() : await androidMissing(env);
 
   return missing.length === 0 ? { ready: true } : { missing, ready: false };

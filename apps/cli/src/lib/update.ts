@@ -7,6 +7,7 @@ import { resolveSetting } from "./settings.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
 import type { JsonValue } from "./types.ts";
 import path from "node:path";
+import { inCi, registryUrl } from "../env.ts";
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const VERSION_RE = /^\d+\.\d+\.\d+$/u;
@@ -78,7 +79,7 @@ export const isNewerVersion = (latest: string, current: string) => {
 };
 
 export const fetchLatestVersion = async (packageName: string) => {
-  const registry = process.env.VG_REGISTRY_URL ?? "https://registry.npmjs.org";
+  const registry = registryUrl();
 
   try {
     const res = await fetch(`${registry}/${packageName}/latest`, {
@@ -112,10 +113,7 @@ export const fetchLatestVersion = async (packageName: string) => {
  * version. The foreground command pays no latency and prints nothing.
  */
 export const maybeScheduleAutoUpdate = () => {
-  if (
-    (process.env.CI !== undefined && process.env.CI !== "") ||
-    resolveSetting("update.auto").value === "false"
-  ) {
+  if (inCi() || resolveSetting("update.auto").value === "false") {
     return false;
   }
 

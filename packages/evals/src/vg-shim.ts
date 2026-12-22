@@ -5,6 +5,7 @@ import path from "node:path";
 import type { JsonObject } from "./json.ts";
 import { EVAL_GAME_URL } from "./mock-mcp.ts";
 import { PLACEHOLDERS, placeholderFor } from "./placeholders.ts";
+import { inheritedEnv, shimVariable } from "./env.ts";
 
 const SERVER_COMMANDS = new Set([
   "credits",
@@ -21,9 +22,9 @@ const SERVER_COMMANDS = new Set([
 const GENERATE_LOOKUPS = new Set(["docs", "models", "pricing", "schema", "status", "upload"]);
 
 const env = (name: string) => {
-  const value = process.env[name];
+  const value = shimVariable(name);
 
-  if (value === undefined || value === "") {
+  if (value === undefined) {
     console.error(`vg eval shim: ${name} is not set`);
     process.exit(1);
   }
@@ -96,7 +97,7 @@ if (SERVER_COMMANDS.has(command) || (command === "playtest" && subcommand === "r
   answerServerCommand();
 } else {
   const result = spawnSync(process.execPath, [env("VG_EVAL_CLI"), ...argv], {
-    env: { ...process.env, CI: "1" },
+    env: { ...inheritedEnv(), CI: "1", XDG_CONFIG_HOME: env("VG_EVAL_CONFIG") },
     stdio: "inherit",
   });
 

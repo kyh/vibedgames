@@ -5,6 +5,7 @@ import path from "node:path";
 import { getConfigDir } from "./config.ts";
 import { isJsonObject, isJsonString } from "./types.ts";
 import type { JsonObject, JsonValue } from "./types.ts";
+import { inheritedEnv } from "../env.ts";
 
 /**
  * Persistent CLI preferences, written by `vg config set` to `config.json` in
@@ -111,7 +112,7 @@ export const validate = (key: SettingKey, value: string) => {
 /** The effective value of `key`: its env var, else the saved value, else the default. */
 export const resolveSetting: (key: SettingKey, env?: NodeJS.ProcessEnv) => ResolvedSetting = (
   key,
-  env = process.env,
+  env = inheritedEnv(),
 ) => {
   const spec = SETTINGS[key];
   const raw = env[spec.env.name];

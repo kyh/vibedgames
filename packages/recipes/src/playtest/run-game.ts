@@ -8,6 +8,7 @@ import type { RecipeContext, RecipeOutcome } from "../recipe.ts";
 import { ensureDir, insideDir, one, RecipeError, snapshotFiles } from "../recipe.ts";
 import { failureText, returnWritten, runVg, unpackArchive } from "../vg-run.ts";
 import { serveDir } from "./serve-dir.ts";
+import { decideUrlOverride } from "../env.ts";
 
 type GameParams = Pick<RecipeInput<"playtest-run">, "args" | "site">;
 
@@ -52,7 +53,7 @@ const runGame = async (
 
   const env = {
     VG_AGENT_BROWSER_BIN: ctx.tools.agentBrowser,
-    VG_PLAYTEST_DECIDE_URL: process.env.VG_PLAYTEST_DECIDE_URL ?? CLOUD_DECIDE_URL,
+    VG_PLAYTEST_DECIDE_URL: decideUrlOverride() ?? CLOUD_DECIDE_URL,
     VG_RENDER_MODULES: ctx.tools.renderModules,
   };
 

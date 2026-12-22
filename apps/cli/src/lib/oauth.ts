@@ -5,6 +5,7 @@ import { getConfig, saveConfig } from "./config.ts";
 import type { Config } from "./config.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
 import type { JsonObject } from "./types.ts";
+import { apiToken } from "../env.ts";
 
 const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
 
@@ -159,8 +160,10 @@ let refreshing: Promise<Config> | null = null;
  * is gone (disconnected in Settings, or idle too long), and says so.
  */
 export const getAccessToken = async () => {
-  if (process.env.VG_TOKEN !== undefined && process.env.VG_TOKEN !== "") {
-    return process.env.VG_TOKEN;
+  const given = apiToken();
+
+  if (given !== undefined && given !== "") {
+    return given;
   }
 
   const config = getConfig();

@@ -4,6 +4,7 @@ import { path } from "./node-path.ts";
 
 import { asJsonObject, isJsonString, parseJson } from "./json.ts";
 import { bestEffort } from "./best-effort.ts";
+import { inheritedEnv } from "./env.ts";
 
 const STEP_TIMEOUT_MS = 5 * 60_000;
 const OUTPUT_TAIL = 4000;
@@ -47,7 +48,7 @@ const runScript: (
 
   const child = spawn("npm", ["run", script, "--silent"], {
     cwd: workspace,
-    env: { ...process.env, CI: "1" },
+    env: { ...inheritedEnv(), CI: "1" },
     stdio: ["ignore", "pipe", "pipe"],
   });
 

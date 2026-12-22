@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
-import { toast } from "@repo/ui/lib/toast";
 
 import { authClient } from "#/auth/client.ts";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";
@@ -69,18 +68,11 @@ const EnterCode = ({ notice }: { notice?: string }) => {
 export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
   const userCode = request.state === "pending" ? request.userCode : "";
 
-  const { answer, answered, sending } = useAnswer(async (choice: "approve" | "deny") => {
-    const result =
-      choice === "approve"
-        ? await authClient.device.approve({ userCode })
-        : await authClient.device.deny({ userCode });
-
-    if (result.error) {
-      toast.error(result.error.error_description ?? "Something went wrong. Please try again.");
-    }
-
-    return !result.error;
-  });
+  const { answer, answered, sending } = useAnswer(async (choice: "approve" | "deny") =>
+    choice === "approve"
+      ? await authClient.device.approve({ userCode })
+      : await authClient.device.deny({ userCode }),
+  );
 
   if (request.state !== "pending") {
     return <EnterCode notice={request.state === "enter" ? undefined : NOTICES[request.state]} />;
@@ -128,7 +120,7 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
           loading={sending === "deny"}
           disabled={sending !== null}
           onClick={() => {
-            void answer("deny");
+            answer("deny");
           }}
         >
           Deny
@@ -138,7 +130,7 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
           loading={sending === "approve"}
           disabled={sending !== null}
           onClick={() => {
-            void answer("approve");
+            answer("approve");
           }}
         >
           Approve

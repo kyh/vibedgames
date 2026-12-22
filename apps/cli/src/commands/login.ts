@@ -1,12 +1,10 @@
 import { spawn } from "node:child_process";
-import { setTimeout as sleep } from "node:timers/promises";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
 import { getBaseUrl, saveConfig } from "../lib/config.ts";
-import { OAuthError, pollDeviceToken, requestDeviceCode } from "../lib/oauth.ts";
-
-const SLOW_DOWN_STEP_MS = 5000;
+import { awaitDeviceLogin } from "../lib/device-login.ts";
+import { OAuthError, requestDeviceCode } from "../lib/oauth.ts";
 
 const openBrowser = (url: string, baseUrl: string) => {
   let target: URL;
@@ -57,43 +55,25 @@ export const loginCommand = defineCommand({
 
     consola.start("Waiting for approval...");
 
-    const deadline = Date.now() + device.expiresIn * 1000;
+    try {
+      const login = await awaitDeviceLogin(baseUrl, device);
 
-    const poll: (intervalMs: number) => Promise<boolean> = async (intervalMs) => {
-      if (Date.now() >= deadline) {
-        return false;
-      }
-
-      await sleep(intervalMs);
-
-      try {
-        saveConfig(await pollDeviceToken(baseUrl, device.deviceCode));
+      if (login !== null) {
+        saveConfig(login);
         consola.success("Logged in successfully");
 
-        return true;
-      } catch (error) {
-        if (!(error instanceof OAuthError)) {
-          throw error;
-        }
-
-        if (error.code === "slow_down") {
-          return await poll(intervalMs + SLOW_DOWN_STEP_MS);
-        }
-
-        if (error.code === "access_denied") {
-          fail("Login was denied in the browser.");
-        } else if (error.code === "expired_token") {
-          fail("Code expired. Run `vg login` to try again.");
-        } else if (error.code !== "authorization_pending") {
-          throw error;
-        }
-
-        return await poll(intervalMs);
+        return;
       }
-    };
+    } catch (error) {
+      if (error instanceof OAuthError && error.code === "access_denied") {
+        fail("Login was denied in the browser.");
+      }
 
-    if (await poll(device.interval * 1000)) {
-      return;
+      if (error instanceof OAuthError && error.code === "expired_token") {
+        fail("Code expired. Run `vg login` to try again.");
+      }
+
+      throw error;
     }
 
     fail("Timed out waiting for approval. Run `vg login` to try again.");

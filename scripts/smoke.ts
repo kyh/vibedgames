@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { styleText } from "node:util";
 import { createORPCClient } from "@orpc/client";
@@ -7,11 +6,11 @@ import type { ContractClient } from "@repo/contract";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
+import { describeResponse, postSignInCode, SEEDED_EMAIL, signIn } from "./app-session.ts";
+import { appUrl } from "./env.ts";
 import { mcpConformance } from "./mcp-conformance.ts";
 
-const BASE_URL = (process.env.SMOKE_URL ?? "http://localhost:5173").replace(/\/$/u, "");
-
-const EMAIL = "user@vibedgames.com";
+const BASE_URL = appUrl();
 
 const SEEDED_TOKEN = "dev-local-session-token-0000000000";
 
@@ -49,13 +48,6 @@ const browser = clientWith(() => (cookie ? { ...BROWSER_HEADERS, cookie } : BROW
 
 const cli = clientWith(() => ({ authorization: `Bearer ${SEEDED_TOKEN}` }));
 
-const describeResponse = async (response: Response) => {
-  const body = await response.text().catch(() => "<unreadable body>");
-  const trimmed = body.replaceAll(/\s+/gu, " ").trim();
-
-  return `HTTP ${response.status} — ${trimmed.slice(0, 400) || "<empty body>"}`;
-};
-
 const probeLogin = async () => {
   try {
     const response = await fetch(url("/auth/login"), { redirect: "manual", signal: deadline() });
@@ -86,36 +78,6 @@ const pollLogin: (startedAt: number, attempts: number, lastSeen: string) => Prom
 
   await sleep(500);
   await pollLogin(startedAt, attempts + 1, seen);
-};
-
-const mintSignInCode = () =>
-  execFileSync("pnpm", ["--silent", "sign-in-code", EMAIL], { encoding: "utf-8" }).trim();
-
-const signInWithCode = async (origin: string) =>
-  await fetch(url("/api/auth/sign-in/email-otp"), {
-    body: JSON.stringify({ email: EMAIL, otp: mintSignInCode() }),
-    headers: { "content-type": "application/json", origin },
-    method: "POST",
-    signal: deadline(),
-  });
-
-const signIn = async () => {
-  const response = await signInWithCode(BASE_URL);
-
-  if (!response.ok) {
-    fail(
-      `sign-in as ${EMAIL} failed: ${await describeResponse(response)}. ` +
-        "Is the local D1 seeded? (pnpm bootstrap --yes)",
-    );
-  }
-
-  const cookies = response.headers.getSetCookie();
-
-  if (cookies.length === 0) {
-    fail("sign-in succeeded but set no session cookie");
-  }
-
-  cookie = cookies.map((value) => value.split(";")[0]).join("; ");
 };
 
 const toolsList = z.object({
@@ -202,20 +164,22 @@ const main = async () => {
   });
 
   await step("a code's sign-in from another site is refused", async () => {
-    const response = await signInWithCode(FOREIGN_ORIGIN);
+    const response = await postSignInCode(BASE_URL, FOREIGN_ORIGIN);
 
     if (response.status !== 403) {
       fail(`a sign-in from ${FOREIGN_ORIGIN} answered ${await describeResponse(response)}`);
     }
   });
 
-  await step(`signed in as ${EMAIL} by an emailed code`, signIn);
+  await step(`signed in as ${SEEDED_EMAIL} by an emailed code`, async () => {
+    cookie = await signIn(BASE_URL);
+  });
 
   await step("auth.me answers the signed-in user", async () => {
     const me = await browser.auth.me();
 
-    if (me.email !== EMAIL) {
-      fail(`auth.me answered ${me.email ?? "no email"}, not ${EMAIL}`);
+    if (me.email !== SEEDED_EMAIL) {
+      fail(`auth.me answered ${me.email ?? "no email"}, not ${SEEDED_EMAIL}`);
     }
   });
 

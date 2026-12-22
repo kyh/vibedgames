@@ -24,6 +24,7 @@ import { z } from "zod";
 import { getBaseUrl } from "./config.ts";
 import { isJsonObject, isJsonString } from "./types.ts";
 import type { JsonValue } from "./types.ts";
+import { inheritedEnv } from "../env.ts";
 
 const INDEX_PATH = "/.well-known/agent-skills/index.json";
 const MAX_SKILL_BYTES = 16 * 1024 * 1024;
@@ -245,7 +246,7 @@ const unpackArchive = async (bytes: Uint8Array, dir: string, name: string) => {
  * (`/.well-known/agent-skills/index.json`), checking each artifact's digest.
  * `VG_SKILLS_SOURCE` may name a local directory of skills, or another index URL.
  */
-export const fetchSkillsSource = async (env: NodeJS.ProcessEnv = process.env) => {
+export const fetchSkillsSource = async (env: NodeJS.ProcessEnv = inheritedEnv()) => {
   const override = env.VG_SKILLS_SOURCE?.trim();
 
   if (override !== undefined && override !== "" && !/^https?:\/\//iu.test(override)) {
@@ -553,7 +554,7 @@ export const settleSync: <T>(task: Promise<T>) => Promise<SyncOutcome<T>> = asyn
 /** The install target for `scope` in this process's directory and home. */
 export const targetFor = (scope: Scope) => ({
   cwd: process.cwd(),
-  env: process.env,
+  env: inheritedEnv(),
   home: homedir(),
   scope,
 });
