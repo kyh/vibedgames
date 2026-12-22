@@ -40,7 +40,8 @@ const writeExecutable = (file: string, body: string) => {
  * plugins and config stay out of the run, as for a new user. An empty
  * `ZDOTDIR` keeps a login shell (`zsh -lc`, as Codex runs commands) from
  * re-reading your rc files and putting the real `vg` back ahead of the shim,
- * and `apiUrl` (the mock) catches any `vg` that still slips past it.
+ * and `apiUrl` (the mock) catches any `vg` that still slips past it. The shim's
+ * `vg` reads an empty config directory, so your saved login stays out too.
  */
 export const createWorkspace = (label: string, apiUrl: string) => {
   const root = mkdtempSync(path.join(tmpdir(), `vg-eval-${label}-`));
@@ -50,6 +51,7 @@ export const createWorkspace = (label: string, apiUrl: string) => {
 
   const codexHome = path.join(root, "codex-home");
   const zdotdir = path.join(root, "zdotdir");
+  const vgConfig = path.join(root, "vg-config");
 
   const codexAuth = path.join(codexHomeOverride() ?? path.join(homedir(), ".codex"), "auth.json");
 
@@ -57,6 +59,7 @@ export const createWorkspace = (label: string, apiUrl: string) => {
   mkdirSync(bin);
   mkdirSync(codexHome);
   mkdirSync(zdotdir);
+  mkdirSync(vgConfig);
 
   if (existsSync(codexAuth)) {
     symlinkSync(codexAuth, path.join(codexHome, "auth.json"));
@@ -93,6 +96,7 @@ export const createWorkspace = (label: string, apiUrl: string) => {
     CODEX_HOME: codexHome,
     PATH: `${bin}:${searchPath()}`,
     VG_EVAL_CLI: CLI_ENTRY,
+    VG_EVAL_CONFIG: vgConfig,
     VG_EVAL_LOG: log,
     VG_SKILLS_SOURCE: path.join(REPO_ROOT, "skills"),
     VG_API_URL: apiUrl,

@@ -97,7 +97,7 @@ if (SERVER_COMMANDS.has(command) || (command === "playtest" && subcommand === "r
   answerServerCommand();
 } else {
   const result = spawnSync(process.execPath, [env("VG_EVAL_CLI"), ...argv], {
-    env: { ...inheritedEnv(), CI: "1" },
+    env: { ...inheritedEnv(), CI: "1", XDG_CONFIG_HOME: env("VG_EVAL_CONFIG") },
     stdio: "inherit",
   });
 
