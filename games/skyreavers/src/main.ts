@@ -284,6 +284,10 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     setDrone(false, 0, false);
     game.saveSeat();
+
+    if (game.mode !== "title" && game.client?.connectionStatus === "offline") {
+      pauseGame();
+    }
   }
 });
 
