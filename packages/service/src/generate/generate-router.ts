@@ -12,9 +12,12 @@ import { z } from "zod";
 import type { EndpointPricing, PlatformAnswer } from "../credits/endpoint-pricing.ts";
 import type { MediaProviderConfig, ORPCContext } from "../orpc.ts";
 import {
+  attachReservation,
   formatUsd,
   getBalanceMicro,
+  hasPositiveBalance,
   holdGeneration,
+  newReservationId,
   releaseGeneration,
   settleGeneration,
 } from "../credits/credit-ledger.ts";
@@ -217,18 +220,19 @@ const platformFetchJson =
     } satisfies PlatformAnswer;
   };
 
-export const requirePositiveBalance = async (db: Db, userId: string) => {
-  const balanceMicro = await getBalanceMicro(db, userId);
-
-  if (balanceMicro > 0) {
-    return;
-  }
-
-  throw new ORPCError("FORBIDDEN", {
+const insufficientCredits = (balanceMicro: number) =>
+  new ORPCError("FORBIDDEN", {
     message:
       `insufficient_credits: your balance is ${formatUsd(balanceMicro)}. ` +
       "Generation is paused until the account has credit.",
   });
+
+export const requirePositiveBalance = async (db: Db, userId: string) => {
+  const balanceMicro = await getBalanceMicro(db, userId);
+
+  if (balanceMicro <= 0) {
+    throw insufficientCredits(balanceMicro);
+  }
 };
 
 const requirePublishedPrice = (pricing: EndpointPricing, endpointId: string) => {
@@ -267,6 +271,46 @@ const parseForward = (raw: ForwardCall) => {
   return parsed.data;
 };
 
+const SUBMIT_TIMEOUT_MS = 2 * 60 * 1000;
+
+interface SubmitReservation {
+  endpointId: string;
+  gated: boolean;
+  pricing: EndpointPricing;
+  userId: string;
+}
+
+const reserveSubmit = async (db: Db, { endpointId, gated, pricing, userId }: SubmitReservation) => {
+  const requestId = newReservationId();
+
+  const held = await holdGeneration(
+    db,
+    {
+      endpointId,
+      holdMicro: pricing.holdMicro,
+      requestId,
+      unit: pricing.unit,
+      unitPriceMicro: pricing.unitPriceMicro,
+      userId,
+    },
+    gated ? hasPositiveBalance(userId) : undefined,
+  );
+
+  if (!held) {
+    throw insufficientCredits(await getBalanceMicro(db, userId));
+  }
+
+  return requestId;
+};
+
+const releaseReservation = async (db: Db, reservationId: string) => {
+  try {
+    await releaseGeneration(db, reservationId);
+  } catch (error) {
+    console.error(`credit release failed for ${reservationId}`, error);
+  }
+};
+
 /** One hop to the media provider with the server's key, metered by the credit ledger. */
 export const forward = async (context: ORPCContext, raw: ForwardCall) => {
   const user = context.session?.user;
@@ -284,7 +328,7 @@ export const forward = async (context: ORPCContext, raw: ForwardCall) => {
       ? classifyQueueCall(input.method, input.path)
       : { kind: "other" as const };
 
-  let pricing: EndpointPricing | null = null;
+  let submission: SubmitReservation | null = null;
 
   if (queueCall.kind === "submit") {
     const gated = user.role !== "admin";
@@ -293,11 +337,14 @@ export const forward = async (context: ORPCContext, raw: ForwardCall) => {
       await requirePositiveBalance(context.db, userId);
     }
 
-    pricing = await getEndpointPricing(queueCall.endpointId, platformFetchJson(apiKey, config));
+    const { endpointId } = queueCall;
+    const pricing = await getEndpointPricing(endpointId, platformFetchJson(apiKey, config));
 
     if (gated) {
-      requirePublishedPrice(pricing, queueCall.endpointId);
+      requirePublishedPrice(pricing, endpointId);
     }
+
+    submission = { endpointId, gated, pricing, userId };
   }
 
   const serialized = input.body === undefined ? undefined : serializeBody(input.body);
@@ -307,59 +354,66 @@ export const forward = async (context: ORPCContext, raw: ForwardCall) => {
 
   const fetchLabel = `media ${input.target} ${input.method} ${input.path}`;
 
-  const res = await fetchProviderResponse({
-    credentialed: true,
-    init: { body: serialized, headers, method: input.method },
-    label: fetchLabel,
-    tolerateHttpError: queueCall.kind === "result",
-    url,
-  });
+  const callProvider = async (signal?: AbortSignal) => {
+    const res = await fetchProviderResponse({
+      credentialed: true,
+      init: { body: serialized, headers, method: input.method, signal },
+      label: fetchLabel,
+      tolerateHttpError: queueCall.kind === "result",
+      url,
+    });
 
-  if (!res.ok) {
     const units = parseBillableUnits(res.headers.get("x-fal-billable-units"));
 
-    if (queueCall.kind === "result" && units !== null) {
-      try {
-        await settleGeneration(context.db, queueCall.requestId, units);
-      } catch (error) {
-        console.error(`credit settle failed for ${queueCall.requestId}`, error);
+    if (!res.ok) {
+      if (queueCall.kind === "result" && units !== null) {
+        try {
+          await settleGeneration(context.db, queueCall.requestId, units);
+        } catch (error) {
+          console.error(`credit settle failed for ${queueCall.requestId}`, error);
+        }
       }
+
+      await throwProviderError(res, fetchLabel);
     }
 
-    await throwProviderError(res, fetchLabel);
-  }
+    return { body: await readBody(res, input.target), units };
+  };
 
-  const body = await readBody(res, input.target);
+  const reservationId = submission === null ? null : await reserveSubmit(context.db, submission);
+
+  let answer: Awaited<ReturnType<typeof callProvider>>;
+
+  try {
+    answer = await callProvider(
+      reservationId === null ? undefined : AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
+    );
+  } catch (error) {
+    if (reservationId !== null) {
+      await releaseReservation(context.db, reservationId);
+    }
+
+    throw error;
+  }
 
   // WARNING: a ledger failure must never destroy a response the user already paid for.
   try {
-    if (queueCall.kind === "submit" && pricing !== null) {
-      const requestId = readRequestId(body);
+    if (reservationId !== null) {
+      const requestId = readRequestId(answer.body);
 
-      if (requestId !== null) {
-        await holdGeneration(context.db, {
-          endpointId: queueCall.endpointId,
-          holdMicro: pricing.holdMicro,
-          requestId,
-          unit: pricing.unit,
-          unitPriceMicro: pricing.unitPriceMicro,
-          userId,
-        });
-      }
+      await (requestId === null
+        ? releaseGeneration(context.db, reservationId)
+        : attachReservation(context.db, reservationId, requestId));
     } else if (queueCall.kind === "result") {
-      await settleGeneration(
-        context.db,
-        queueCall.requestId,
-        parseBillableUnits(res.headers.get("x-fal-billable-units")),
-      );
-    } else if (queueCall.kind === "status" && jobUnbilled(readJobStatus(body))) {
+      await settleGeneration(context.db, queueCall.requestId, answer.units);
+    } else if (queueCall.kind === "status" && jobUnbilled(readJobStatus(answer.body))) {
       await releaseGeneration(context.db, queueCall.requestId);
     }
   } catch (error) {
     console.error(`credit accounting failed for ${fetchLabel}`, error);
   }
 
-  return body;
+  return answer.body;
 };
 
 const hop = forward;

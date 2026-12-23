@@ -17,6 +17,12 @@ const { close, db } = await startD1();
 after(close);
 
 const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" });
+const { internalAdapter } = await auth.$context;
+
+const account = await internalAdapter.createUser(
+  { email: "dev@vibedgames.local", emailVerified: true, name: "Dev" },
+  { method: "email-otp" },
+);
 
 const [IMAGE_MODEL] = MEDIA_MODELS.image;
 
@@ -130,7 +136,7 @@ const rpc = async (
   params: { [key: string]: JsonValue },
   {
     capabilities = withTasks,
-    userId = "user_1",
+    userId = account.id,
   }: { capabilities?: JsonValue; userId?: string | null } = {},
 ) => {
   const meta = {
@@ -323,7 +329,7 @@ describe("mcp tasks", () => {
       (
         [
           [taskId, "user_2"],
-          [`${prefix}.${payload}.AAAA`, "user_1"],
+          [`${prefix}.${payload}.AAAA`, account.id],
         ] as const
       ).map(async ([id, userId]) => await rpc("tasks/get", { taskId: id }, { userId })),
     );
