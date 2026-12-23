@@ -1280,6 +1280,7 @@ export class MultiplayerClient {
   }
 
   private applySync(data: Extract<ServerMessage, { type: "sync" }>["data"]) {
+    const wasHere = this._playerId !== null;
     const wasHost = this._hostId !== null && this._hostId === this._playerId;
 
     if (this._connectionStatus === "reconnecting") {
@@ -1315,16 +1316,15 @@ export class MultiplayerClient {
 
     this.shadow = toRecord(cloneJson(data.state));
 
-    if (wasHost && data.hostId === this._playerId) {
-      this.reassertWorld(data.state);
-    } else {
-      const merged =
-        Object.keys(this._sharedState).length === 0
-          ? data.state
-          : { ...this._sharedState, ...data.state };
+    const roomEmptied = wasHere && Object.keys(data.state).length === 0;
 
-      if (this.passesSchema("sharedState", "incoming", merged)) {
-        this._sharedState = merged;
+    if (data.hostId === this._playerId && (wasHost || roomEmptied)) {
+      this.sendOps(diffState(this.shadow, this._sharedState));
+    } else {
+      const synced = wasHere ? data.state : { ...this._sharedState, ...data.state };
+
+      if (this.passesSchema("sharedState", "incoming", synced)) {
+        this._sharedState = synced;
       }
     }
 
@@ -1356,12 +1356,6 @@ export class MultiplayerClient {
         this._onClaim?.(key, owner);
       }
     }
-  }
-
-  private reassertWorld(server: JsonRecord) {
-    const ops = diffState(server, this._sharedState, Object.keys(this._sharedState));
-    this._sharedState = { ...server, ...this._sharedState };
-    this.sendOps(ops);
   }
 
   private applyClaim(key: string, owner: string | null, until?: number) {

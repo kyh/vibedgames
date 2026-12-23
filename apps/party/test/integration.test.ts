@@ -1190,6 +1190,79 @@ test("a client back from a drop sends the latest of each stream once, not every 
   }
 });
 
+test("a key deleted while a client was away is gone for everyone once it is back", async () => {
+  await runInOrder(["guest", "host"], async (away) => {
+    const room = uniqueRoom(`deleted-${away}`);
+    const host = connect(room);
+    await waitFor(() => admitted(host), "host admitted");
+    const guest = connect(room);
+
+    try {
+      host.updateSharedState({ boss: "alive", score: 1 });
+      await waitFor(() => guest.sharedState.boss === "alive", "guest sees the boss");
+
+      const gone = away === "guest" ? guest : host;
+      gone.dropConnection();
+      await waitFor(() => gone.connectionStatus === "reconnecting", "transport down");
+      host.updateSharedState(() => ({ score: 2 }));
+      gone.redial();
+      await waitFor(() => admitted(gone), `${away} back`);
+      await waitFor(() => guest.sharedState.score === 2, "guest sees the write");
+
+      assert.deepEqual(host.sharedState, { score: 2 }, `${away} away: the host's world`);
+      assert.deepEqual(guest.sharedState, { score: 2 }, `${away} away: the guest's world`);
+
+      const late = connect(room);
+
+      try {
+        await waitFor(() => admitted(late), "late joiner admitted");
+        assert.deepEqual(late.sharedState, { score: 2 }, `${away} away: the room's world`);
+      } finally {
+        late.destroy();
+      }
+    } finally {
+      host.destroy();
+      guest.destroy();
+    }
+  });
+});
+
+test("a guest back to a room everyone left becomes host and brings the world with it", async () => {
+  const room = uniqueRoom("emptied");
+  const host = connect(room);
+  await waitFor(() => admitted(host), "host admitted");
+  const guest = connect(room);
+
+  try {
+    host.updateSharedState({ level: 4 });
+    await waitFor(() => guest.sharedState.level === 4, "guest sees the world");
+    guest.dropConnection(1000);
+    await waitFor(() => !((guest.playerId ?? "") in host.players), "the guest's seat is free");
+    host.destroy();
+    await eventually(async () => {
+      const { playerCount } = await roomInfo(room);
+
+      return playerCount === 0;
+    }, "the room is empty");
+
+    guest.redial();
+    await waitFor(() => admitted(guest) && guest.isHost, "guest hosts");
+    assert.equal(guest.sharedState.level, 4);
+
+    const late = connect(room);
+
+    try {
+      await waitFor(() => admitted(late), "late joiner admitted");
+      assert.equal(late.sharedState.level, 4);
+    } finally {
+      late.destroy();
+    }
+  } finally {
+    host.destroy();
+    guest.destroy();
+  }
+});
+
 test("a quiet tick room's history still ends MAX_TICK_HISTORY ticks back", async () => {
   const room = uniqueRoom("tick-quiet");
   const client = connect(room, { tickRate: MAX_TICK_RATE });
