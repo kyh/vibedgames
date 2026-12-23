@@ -801,6 +801,43 @@ test("a dropped player is held in grace, reclaimed by token, and a 1000-close le
   }
 });
 
+test("a player who redials before the old socket's close arrives stays in the room", async () => {
+  await runInOrder([1000, 4000], async (code) => {
+    const room = uniqueRoom(`redial-${code}`);
+    const seat = { _pk: `redial-${process.pid}`, _reconnectToken: `tok-redial-${process.pid}` };
+    const stalled = new RawClient(room, seat);
+    let redialed: RawClient | null = null;
+    let newcomer: MultiplayerClient | null = null;
+
+    try {
+      await waitFor(() => stalled.synced(), "first socket synced");
+      stalled.send({ data: [[["level"], 9]], type: "state_patch" });
+      stalled.send({ data: { c: 1 }, type: "time" });
+      await waitFor(() => stalled.received("time").length === 1, "the world reached the room");
+
+      const live = new RawClient(room, seat);
+      redialed = live;
+      await waitFor(() => live.synced(), "second socket synced");
+      stalled.close(code);
+      await waitFor(() => stalled.closed, "the room answered the old socket's close");
+
+      const guest = connect(room);
+      newcomer = guest;
+      await waitFor(() => admitted(guest), "newcomer admitted");
+      assert.equal(guest.sharedState.level, 9, `${code}: the world outlives the old socket`);
+      assert.equal(guest.hostId, seat._pk, `${code}: the player is still host`);
+      assert.equal(guest.players[seat._pk]?.connected, true, `${code}: and still connected`);
+      await waitFor(
+        () => live.received("player_joined").some((player) => player.id === guest.playerId),
+        `${code}: the live socket hears the room`,
+      );
+    } finally {
+      redialed?.close(1000);
+      newcomer?.destroy();
+    }
+  });
+});
+
 test("a page that unloads (1001) leaves at once: nothing can reclaim its seat", async () => {
   const room = uniqueRoom("going-away");
   const observer = connect(room);
