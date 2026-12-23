@@ -21,22 +21,24 @@ export interface Column {
   r: number;
 }
 
-const DERRICK = { r: 12, top: 28, x: 26.4, z: -14.4 } as const;
+const DERRICK = { x: 26.4, z: -14.4 } as const;
+
+const DERRICK_BANDS = [
+  [-15, 12, 16],
+  [12, 38, 10],
+  [38, 45, 8],
+] as const;
 
 export const COLUMNS: readonly Column[] = GUN_BASES.flatMap(([x, y, z], j) => {
   const a = (TAU * j) / 3;
+  const dx = x + DERRICK.x * Math.cos(a) + DERRICK.z * Math.sin(a);
+  const dz = z - DERRICK.x * Math.sin(a) + DERRICK.z * Math.cos(a);
 
   return [
     { bottom: y - 55, r: 51, top: y - 15, x, z },
     { bottom: y - 88, r: 43, top: y - 55, x, z },
     { bottom: y - 119, r: 28, top: y - 88, x, z },
-    {
-      bottom: y - 15,
-      r: DERRICK.r,
-      top: y + DERRICK.top,
-      x: x + DERRICK.x * Math.cos(a) + DERRICK.z * Math.sin(a),
-      z: z - DERRICK.x * Math.sin(a) + DERRICK.z * Math.cos(a),
-    },
+    ...DERRICK_BANDS.map(([lo, hi, r]) => ({ bottom: y + lo, r, top: y + hi, x: dx, z: dz })),
   ];
 });
 

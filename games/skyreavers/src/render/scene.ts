@@ -103,6 +103,7 @@ export class Stage {
   private lead = 0;
   private fov = 58;
   private readonly sight = new THREE.Raycaster();
+  private fadeNext = 0;
   quake = 0;
   hull: Hull | null = null;
   width = 1;
@@ -358,11 +359,11 @@ export class Stage {
     cam.position
       .copy(pose.p)
       .addScaledVector(f, -dist - 5 * extra)
-      .addScaledVector(up, (this.portrait ? 8.37 : 5.833) + 4 * extra)
+      .addScaledVector(up, (this.portrait ? 10.4 : 8.1) + 4 * extra)
       .addScaledVector(r, -this.lead * 0.825);
     this.clearHull(cam.position);
     clearColumns(cam.position);
-    this.keepSight(pose.p, r, up);
+    this.fadeNext = cam.position.distanceTo(pose.p) - 6;
     cam.up
       .copy(up)
       .applyAxisAngle(
@@ -492,6 +493,7 @@ export class Stage {
     this.clearHull(cam.position);
     clearColumns(cam.position);
     this.keepSight(p, r, up);
+    this.fadeNext = cam.position.distanceTo(p) - 6;
     cam.up.copy(UP);
     cam.lookAt(target);
     cam.fov = this.portrait ? 79 : 64;
@@ -582,6 +584,8 @@ export class Stage {
   }
 
   private commit() {
+    uniforms.fade.value = this.fadeNext;
+    this.fadeNext = 0;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
   }

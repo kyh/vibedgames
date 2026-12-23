@@ -3,6 +3,7 @@ import * as THREE from "three";
 export const uniforms = {
   climate: { value: new THREE.Vector4() },
   clock: { value: 0 },
+  fade: { value: 0 },
   flashDir: { value: new THREE.Vector3(-0.5, 0.16, -1).normalize() },
   inkScale: { value: 1 },
   screen: { value: new THREE.Vector2(1, 1) },
@@ -52,6 +53,7 @@ const celVertex = `
 
 const celFragment = `
   uniform float inkScale;
+  uniform float fade;
   varying vec3 vPaint;
   varying vec3 vNormal;
   varying float vKind;
@@ -59,6 +61,11 @@ const celFragment = `
   varying vec3 vEye;
   ${haze}
   void main() {
+    if (vDist < fade) {
+      vec2 q = mod(floor(gl_FragCoord.xy), 4.);
+      float order = fract(q.x * .25 + q.y * .5625 + q.x * q.y * .0625);
+      if (order < (fade - vDist) / 5.) discard;
+    }
     vec3 n = normalize(vNormal + vec3(1e-6));
     vec3 sun = normalize(mix(vec3(-.56, .8, .52), vec3(-.64, .72, -.4), smoothstep(40., 140., vDist)));
     float v = dot(n, sun);
@@ -127,7 +134,7 @@ const celFragment = `
 export const celMaterial = new THREE.ShaderMaterial({
   fragmentShader: celFragment,
   side: THREE.DoubleSide,
-  uniforms: { inkScale: uniforms.inkScale, wx: uniforms.climate },
+  uniforms: { fade: uniforms.fade, inkScale: uniforms.inkScale, wx: uniforms.climate },
   vertexShader: celVertex,
 });
 
@@ -154,8 +161,16 @@ const inkVertex = `
 const inkFragment = `
   varying float vDist;
   uniform vec3 inkColor;
+  uniform float fade;
   ${haze}
-  void main() { gl_FragColor = vec4(haze(inkColor, vDist), 1.); }
+  void main() {
+    if (vDist < fade) {
+      vec2 q = mod(floor(gl_FragCoord.xy), 4.);
+      float order = fract(q.x * .25 + q.y * .5625 + q.x * q.y * .0625);
+      if (order < (fade - vDist) / 5.) discard;
+    }
+    gl_FragColor = vec4(haze(inkColor, vDist), 1.);
+  }
 `;
 
 const makeInk = (color: number, weight: number) =>
@@ -163,6 +178,7 @@ const makeInk = (color: number, weight: number) =>
     fragmentShader: inkFragment,
     side: THREE.BackSide,
     uniforms: {
+      fade: uniforms.fade,
       inkColor: { value: new THREE.Color(color) },
       inkScale: uniforms.inkScale,
       screen: uniforms.screen,

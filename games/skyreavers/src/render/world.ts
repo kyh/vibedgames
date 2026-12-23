@@ -56,7 +56,8 @@ const oceanMaterial = (hangar: boolean) =>
         c = mix(c, vec3(1., .594, .226), glint * (.21 + .52 * hz + .19 * h));
         c += vec3(.891, .533, .197) * glint * smoothstep(.594, .747, light);
         c = mix(c, vec3(1., .969, .681), glint * smoothstep(.705, .73, light));
-        vec3 copper = mix(vec3(.17, .11, .21), vec3(.44, .29, .36), light + .12 * h);
+        vec3 copper = mix(vec3(.24, .12, .24), vec3(.62, .34, .38), light + .12 * h);
+        copper = mix(copper, vec3(.92, .5, .36), .2 * (1. - hz));
         copper = mix(copper, vec3(.5, .32, .4), hz * .7);
         copper = mix(copper, vec3(1., .66, .42), streak * .34);
         copper += vec3(.74, .33, .113) * glint * (.31 + .72 * light);
