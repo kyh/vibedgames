@@ -367,7 +367,7 @@ export class Stage {
       .addScaledVector(f, -dist - 5 * extra)
       .addScaledVector(up, (this.portrait ? 10.4 : 8.1) + 4 * extra)
       .addScaledVector(r, -this.lead * 0.825);
-    this.clearHull(cam.position);
+    this.clearHull(cam.position, pose.p);
     clearColumns(cam.position);
     this.fadeNext = cam.position.distanceTo(pose.p) - 6;
     this.sightNext = pose.p;
@@ -378,14 +378,22 @@ export class Stage {
         pose.bank * -0.096 + 0.015 * Math.sin(performance.now() * 0.069) * this.quake,
       );
     this.overhead = mix(this.overhead, this.hullOverhead(cam.position), t);
-    cam.lookAt(
-      pose.p
-        .clone()
-        .addScaledVector(f, 143)
-        .addScaledVector(r, this.lead * 1.87)
-        .addScaledVector(UP, -34 * this.overhead),
-    );
     cam.fov = this.fov;
+    cam.updateProjectionMatrix();
+
+    const aim = pose.p
+      .clone()
+      .addScaledVector(f, 143)
+      .addScaledVector(r, this.lead * 1.87);
+
+    for (const k of [1, 0.5, 0]) {
+      cam.lookAt(aim.clone().addScaledVector(UP, -34 * this.overhead * k));
+      cam.updateMatrixWorld();
+
+      if (pose.p.clone().project(cam).y < 0.55) {
+        break;
+      }
+    }
 
     if (shotKick > 0) {
       cam.position.addScaledVector(f, -shotKick);
@@ -424,7 +432,7 @@ export class Stage {
     return (1 - smooth(1.1, 1.8, Math.hypot(h.x, h.z))) * (1 - smooth(2.2, 4, -h.y));
   }
 
-  private clearHull(eye: THREE.Vector3) {
+  private clearHull(eye: THREE.Vector3, focus: THREE.Vector3) {
     const { hull } = this;
 
     if (hull?.visible !== true) {
@@ -443,8 +451,19 @@ export class Stage {
 
     const local = eye.clone().sub(hull.pos).applyAxisAngle(UP, -hull.yaw);
 
-    if (local.x > 50 && local.x < 104 && Math.abs(local.y) < 42 && Math.abs(local.z) < FIN_CLEAR) {
-      local.z = local.z < 0 ? -FIN_CLEAR : FIN_CLEAR;
+    const near = focus.clone().sub(hull.pos).applyAxisAngle(UP, -hull.yaw);
+    const view = near.clone().sub(local);
+    const along = Math.abs(view.z) < 0.5 * view.length();
+
+    if (
+      along &&
+      local.x > 50 &&
+      local.x < 104 &&
+      Math.abs(local.y) < 42 &&
+      Math.abs(local.z) < FIN_CLEAR
+    ) {
+      const side = Math.abs(near.z) > 1 ? near.z : local.z;
+      local.z = side < 0 ? -FIN_CLEAR : FIN_CLEAR;
       eye.copy(local.applyAxisAngle(UP, hull.yaw).add(hull.pos));
     }
 
@@ -476,7 +495,7 @@ export class Stage {
       .addScaledVector(up, (6 + age * 4) * (1 - 2 * under))
       .addScaledVector(r, 10 + age * 10);
     cam.position.y += mix(14, -12, under);
-    this.clearHull(cam.position);
+    this.clearHull(cam.position, p);
     clearColumns(cam.position);
     this.fadeNext = cam.position.distanceTo(p) - 6;
     this.sightNext = p;
