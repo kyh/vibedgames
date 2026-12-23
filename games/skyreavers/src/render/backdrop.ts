@@ -6,6 +6,7 @@ import { uniforms } from "./materials.ts";
 const CELL_W = 512;
 const CELL_H = 256;
 const PAD_U = 4 / (CELL_W * 2);
+const RIDGE_WIDE = 4;
 const PAD_V = 4 / (CELL_H * 2);
 
 interface Lobe {
@@ -143,14 +144,15 @@ const paintRidge = (
   rand: () => number,
   tall: number,
 ) => {
-  const w = CELL_W * 2;
+  const w = CELL_W * 2 * RIDGE_WIDE;
   const mounds: Mound[] = [];
 
-  for (let x = 0; x < w; x += mix(26, 70, rand())) {
-    const peak = rand() < 0.22;
+  for (let x = 0; x < w; x += mix(18, 90, rand())) {
+    const kind = rand();
+    const swell = 0.55 + 0.45 * Math.sin((x / w) * TAU * 5 + rand());
     mounds.push({
-      h: CELL_H * (peak ? mix(0.7, 1, rand()) * tall : mix(0.22, 0.62, rand()) * tall),
-      w: peak ? mix(46, 80, rand()) : mix(52, 120, rand()),
+      h: CELL_H * tall * swell * (kind < 0.2 ? mix(0.75, 1, rand()) : mix(0.2, 0.65, rand())),
+      w: kind < 0.2 ? mix(22, 48, rand()) : mix(30, 140, rand()),
       x,
     });
   }
@@ -184,9 +186,9 @@ const paintRidge = (
   light.restore();
 };
 
-const sheet = () => {
+const sheet = (wide: number) => {
   const c = document.createElement("canvas");
-  c.width = CELL_W * 2;
+  c.width = CELL_W * 2 * wide;
   c.height = CELL_H * 2;
 
   return c;
@@ -194,9 +196,10 @@ const sheet = () => {
 
 const atlas = (
   paint: (mask: CanvasRenderingContext2D, light: CanvasRenderingContext2D) => void,
+  wide = 1,
 ) => {
-  const maskCanvas = sheet();
-  const lightCanvas = sheet();
+  const maskCanvas = sheet(wide);
+  const lightCanvas = sheet(wide);
   const mask = maskCanvas.getContext("2d");
   const light = lightCanvas.getContext("2d");
 
@@ -250,9 +253,9 @@ const fragment = `
       shade = mix(shade, vec3(.06, .1, .24), wx.y);
       mid = mix(mid, vec3(.2, .3, .5), wx.y);
       lit = mix(lit, vec3(.5, .74, .9), wx.y);
-      shade = mix(shade, vec3(.16, .19, .2), wx.z);
+      shade = mix(shade, vec3(.11, .13, .15), wx.z);
       mid = mix(mid, vec3(.33, .38, .38), wx.z);
-      lit = mix(lit, vec3(.6, .65, .63), wx.z);
+      lit = mix(lit, vec3(.74, .78, .76), wx.z);
       c = mix(shade, mid, smoothstep(.2, .55, value));
       c = mix(c, lit, smoothstep(.6, .92, value));
       c = mix(c, far, vFar * .55);
@@ -365,9 +368,9 @@ export const buildBackdrop = (parent: THREE.Object3D) => {
   });
 
   const ridges = atlas((mask, light) => {
-    paintRidge(mask, light, 0, rand, 0.78);
-    paintRidge(mask, light, CELL_H, rand, 0.55);
-  });
+    paintRidge(mask, light, 0, rand, 0.9);
+    paintRidge(mask, light, CELL_H, rand, 0.6);
+  }, RIDGE_WIDE);
 
   const mountainCards: Card[] = [];
 
@@ -380,11 +383,11 @@ export const buildBackdrop = (parent: THREE.Object3D) => {
 
     for (let i = 0; i < segments; i += 1) {
       const az = ((i + offset) * TAU) / segments;
-      const width = (TAU * dist) / segments + 40;
+      const width = 2 * dist * Math.tan(Math.PI / segments) + 2;
       mountainCards.push({
         alt: -0.07,
         az,
-        cell: [0, (1 - row) * 0.5 + PAD_V, 1, 0.5 - 2 * PAD_V],
+        cell: [i / segments, (1 - row) * 0.5 + PAD_V, 1 / segments, 0.5 - 2 * PAD_V],
         dist,
         far,
         height,

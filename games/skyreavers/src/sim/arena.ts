@@ -121,6 +121,28 @@ export const hullSpace = (hull: Hull, point: THREE.Vector3) => {
   return d.set(d.x / 88, (d.y + 1) / 32, d.z / 30.4);
 };
 
+const KEEL = { bottom: -34.7, top: -21.8, x: 52.2, z: 12.2 } as const;
+
+const keelContact = (local: THREE.Vector3, r: number) => {
+  const sx = KEEL.x + r - Math.abs(local.x);
+  const sz = KEEL.z + r - Math.abs(local.z);
+  const sy = local.y - (KEEL.bottom - r);
+
+  if (sx <= 0 || sz <= 0 || sy <= 0 || local.y > KEEL.top) {
+    return null;
+  }
+
+  const depth = Math.min(sx, sz, sy);
+
+  if (depth === sy) {
+    return { depth, n: new THREE.Vector3(0, -1, 0) };
+  }
+
+  return depth === sz
+    ? { depth, n: new THREE.Vector3(0, 0, Math.sign(local.z) || 1) }
+    : { depth, n: new THREE.Vector3(Math.sign(local.x) || 1, 0, 0) };
+};
+
 export const surfaceContact = (p: THREE.Vector3, r: number, hull: Hull | null) => {
   let depth = 0;
   let normal: THREE.Vector3 | null = null;
@@ -179,6 +201,13 @@ export const surfaceContact = (p: THREE.Vector3, r: number, hull: Hull | null) =
 
       depth = Math.max(1, (1 - len) * ry);
       normal.applyAxisAngle(UP, hull.yaw);
+    }
+
+    const keel = keelContact(local.setY(local.y - 1), r);
+
+    if (keel && keel.depth > depth) {
+      ({ depth } = keel);
+      normal = keel.n.applyAxisAngle(UP, hull.yaw);
     }
   }
 

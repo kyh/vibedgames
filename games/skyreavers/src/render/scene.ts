@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import { UP, V, basis, bearing, clamp, damp, forward, mix, smooth } from "../core/math.ts";
-import { COLUMNS, GUN_BASES, hullSpace } from "../sim/arena.ts";
+import { COLUMNS, GUN_BASES, hullSpace, surfaceContact } from "../sim/arena.ts";
 import type { Hull } from "../sim/arena.ts";
 import { FINALE_TIME, shipPosition } from "../sim/ship.ts";
 import type { ShipPlan } from "../sim/ship.ts";
@@ -63,6 +63,7 @@ export const drawPlane = (m: PlaneModel, pose: PlanePose, t: number) => {
 };
 
 const HULL_CLEAR = 1.22;
+const ROOM = 12;
 
 const clearColumns = (eye: THREE.Vector3) => {
   for (const c of COLUMNS) {
@@ -361,7 +362,7 @@ export class Stage {
       .addScaledVector(r, -this.lead * 0.825);
     this.clearHull(cam.position);
     clearColumns(cam.position);
-    this.keepSight(pose.p);
+    this.keepSight(pose.p, r, up);
     cam.up
       .copy(up)
       .applyAxisAngle(
@@ -394,7 +395,7 @@ export class Stage {
     this.commit();
   }
 
-  private keepSight(target: THREE.Vector3) {
+  private keepSight(target: THREE.Vector3, side: THREE.Vector3, lift: THREE.Vector3) {
     const cam = this.camera;
     const back = cam.position.clone().sub(target);
     const dist = back.length();
@@ -411,17 +412,41 @@ export class Stage {
     this.sight.set(target, back.divideScalar(dist));
     this.sight.far = dist + cam.near;
 
+    const hit = this.firstSolid(solids);
+    let reach = hit === null ? dist : Math.max(3, hit - 2);
+
+    const ahead = back.clone().negate();
+
+    const probes = [side, lift, side.clone().negate(), lift.clone().negate()].flatMap((d) => [
+      d,
+      d.clone().multiplyScalar(0.8).addScaledVector(ahead, 0.6).normalize(),
+    ]);
+
+    for (const probe of probes) {
+      const eye = target.clone().addScaledVector(back, reach);
+      this.sight.set(eye, probe);
+      this.sight.far = ROOM;
+      const near = this.firstSolid(solids);
+
+      if (near !== null) {
+        reach = Math.max(11, reach - (ROOM - near));
+      }
+    }
+
+    if (reach >= dist) {
+      return;
+    }
+
+    cam.position.copy(target).addScaledVector(back, reach);
+    cam.near = Math.min(cam.near, Math.max(0.5, reach * 0.45));
+  }
+
+  private firstSolid(solids: THREE.Object3D[]) {
     const hit = this.sight
       .intersectObjects(solids, true)
       .find((h) => h.object instanceof THREE.Mesh);
 
-    if (!hit) {
-      return;
-    }
-
-    const room = Math.max(3, hit.distance - 2);
-    cam.position.copy(target).addScaledVector(back, Math.min(dist, room));
-    cam.near = Math.min(cam.near, Math.max(0.5, room * 0.45));
+    return hit ? hit.distance : null;
   }
 
   private clearHull(eye: THREE.Vector3) {
@@ -429,6 +454,12 @@ export class Stage {
 
     if (hull?.visible !== true) {
       return;
+    }
+
+    const keel = surfaceContact(eye, 7, hull);
+
+    if (keel) {
+      eye.addScaledVector(keel.n, keel.depth);
     }
 
     const h = hullSpace(hull, eye);
@@ -451,7 +482,7 @@ export class Stage {
     const cam = this.camera;
     cam.near = 1.86;
     const target = p.clone().addScaledVector(f, 6 * age);
-    target.y -= Math.min(53, 17 * age * age);
+    target.y -= Math.min(16, 6 * age * age);
     cam.position
       .copy(p)
       .addScaledVector(f, -34 - age * 10)
@@ -460,6 +491,7 @@ export class Stage {
     cam.position.y += 14;
     this.clearHull(cam.position);
     clearColumns(cam.position);
+    this.keepSight(p, r, up);
     cam.up.copy(UP);
     cam.lookAt(target);
     cam.fov = this.portrait ? 79 : 64;

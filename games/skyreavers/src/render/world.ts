@@ -56,12 +56,12 @@ const oceanMaterial = (hangar: boolean) =>
         c = mix(c, vec3(1., .594, .226), glint * (.21 + .52 * hz + .19 * h));
         c += vec3(.891, .533, .197) * glint * smoothstep(.594, .747, light);
         c = mix(c, vec3(1., .969, .681), glint * smoothstep(.705, .73, light));
-        vec3 copper = mix(vec3(.075, .12, .23), vec3(.25, .3, .42), light + .12 * h);
-        copper = mix(copper, vec3(.36, .25, .4), hz * .7);
+        vec3 copper = mix(vec3(.17, .11, .21), vec3(.44, .29, .36), light + .12 * h);
+        copper = mix(copper, vec3(.5, .32, .4), hz * .7);
         copper = mix(copper, vec3(1., .66, .42), streak * .34);
         copper += vec3(.74, .33, .113) * glint * (.31 + .72 * light);
         copper += vec3(.946, .639, .385) * glint * smoothstep(.645, .707, light);
-        copper += vec3(.42, .36, .4) * smoothstep(.783, .808, light);
+        copper += vec3(.3, .18, .1) * smoothstep(.79, .84, light);
         c = mix(c, copper, wx.x);
         vec3 slate = mix(vec3(.1, .17, .2), vec3(.24, .32, .34), .7 * h + .4 * light) + vec3(.3, .34, .34) * hz * .6;
         c = mix(c, slate, wx.z * .85);
@@ -974,7 +974,7 @@ const cloudBanks = (parent: THREE.Object3D) => {
         float off = length((gl_FragCoord.xy / res - .5) * vec2(res.x / res.y, 1.));
         float close = smoothstep(35., 196., dist * entry);
         float alpha = mix(.274, .884, close) * mix(.44, 1., smoothstep(.063, .294, off));
-        gl_FragColor = vec4(c, alpha * massSum);
+        gl_FragColor = vec4(c, alpha * smoothstep(.18, .42, massSum));
       }`,
     side: THREE.BackSide,
     transparent: true,
@@ -1035,10 +1035,10 @@ export const buildWorld = (parent: THREE.Object3D) => {
     const s = range(54, 123);
 
     if (i % 3 === 1) {
-      stronghold(group, spin, x, y, z, s, false);
+      solids.push(stronghold(group, spin, x, y, z, s, false));
       waterWheel(group, spin, x, y + s * 0.55, z, s * 0.62, PI / 2 - a);
     } else {
-      spire(group, rand, x, y, z, s);
+      solids.push(spire(group, rand, x, y, z, s));
     }
   }
 
@@ -1063,7 +1063,7 @@ export const buildWorld = (parent: THREE.Object3D) => {
     const s = range(27, 53);
     const x = r * Math.cos(a);
     const z = r * Math.sin(a);
-    stronghold(group, spin, x, h, z, s, false);
+    solids.push(stronghold(group, spin, x, h, z, s, false));
 
     if (i % 2) {
       waterWheel(group, spin, x, h + 0.43 * s, z, s * 0.74, PI * 0.5 - a);
