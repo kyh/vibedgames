@@ -125,16 +125,72 @@ const paintCloud = (
   light.restore();
 };
 
-interface Mound {
-  x: number;
-  w: number;
+type Pt = readonly [number, number];
+
+const jag = (from: Pt, to: Pt, rough: number, rand: () => number, depth = 5) => {
+  let line: Pt[] = [from, to];
+
+  for (let d = 0; d < depth; d += 1) {
+    const next: Pt[] = [];
+
+    for (let i = 0; i < line.length - 1; i += 1) {
+      const p = line[i] ?? from;
+      const q = line[i + 1] ?? to;
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      next.push(p, [
+        (p[0] + q[0]) / 2 + mix(-0.3, 0.3, rand()) * len * rough,
+        (p[1] + q[1]) / 2 + mix(-0.5, 0.5, rand()) * len * rough,
+      ]);
+    }
+
+    next.push(to);
+    line = next;
+  }
+
+  return line.slice(0, -1);
+};
+
+interface Peak {
+  outline: Pt[];
+  lit: Pt[];
+  gullies: Pt[][];
   h: number;
 }
 
-const moundPath = (ctx: CanvasRenderingContext2D, m: Mound, dx: number, grow = 1) => {
+const peak = (x: number, h: number, rand: () => number) => {
+  const left: Pt = [x - h * mix(1.3, 2.4, rand()), CELL_H];
+  const right: Pt = [x + h * mix(1.1, 2, rand()), CELL_H];
+  const apex: Pt = [x, CELL_H - h];
+  const up = jag(left, apex, 0.16, rand);
+  const down = jag(apex, right, 0.16, rand);
+  const foot: Pt = [x + (right[0] - x) * mix(0.05, 0.35, rand()), CELL_H];
+  const spur = jag(apex, foot, 0.12, rand, 4);
+  const gullies: Pt[][] = [];
+
+  for (let i = 0; i < 3; i += 1) {
+    const at = up[Math.floor(mix(0.35, 0.85, rand()) * up.length)] ?? apex;
+    const end: Pt = [at[0] + mix(-0.1, 0.25, rand()) * h, CELL_H];
+    gullies.push(jag(at, end, 0.1, rand, 3));
+  }
+
+  return {
+    gullies,
+    h,
+    lit: [...up, ...spur, foot],
+    outline: [...up, ...down, right],
+  } satisfies Peak;
+};
+
+const trace = (ctx: CanvasRenderingContext2D, pts: readonly Pt[], dx: number) => {
   ctx.beginPath();
-  ctx.ellipse(m.x + dx, CELL_H, m.w * grow, m.h * grow, 0, Math.PI, TAU);
-  ctx.closePath();
+
+  for (const [i, [px, py]] of pts.entries()) {
+    if (i === 0) {
+      ctx.moveTo(px + dx, py);
+    } else {
+      ctx.lineTo(px + dx, py);
+    }
+  }
 };
 
 const paintRidge = (
@@ -145,40 +201,40 @@ const paintRidge = (
   tall: number,
 ) => {
   const w = CELL_W * 2 * RIDGE_WIDE;
-  const mounds: Mound[] = [];
+  const peaks: Peak[] = [];
 
-  for (let x = 0; x < w; x += mix(18, 90, rand())) {
+  for (let x = 0; x < w; x += mix(40, 130, rand())) {
     const kind = rand();
-    const swell = 0.55 + 0.45 * Math.sin((x / w) * TAU * 5 + rand());
-    mounds.push({
-      h: CELL_H * tall * swell * (kind < 0.2 ? mix(0.75, 1, rand()) : mix(0.2, 0.65, rand())),
-      w: kind < 0.2 ? mix(22, 48, rand()) : mix(30, 140, rand()),
-      x,
-    });
+    const swell = 0.5 + 0.5 * Math.sin((x / w) * TAU * 4 + rand());
+    const h = CELL_H * tall * swell * (kind < 0.25 ? mix(0.7, 1, rand()) : mix(0.22, 0.6, rand()));
+    peaks.push(peak(x, Math.max(h, 8), rand));
   }
 
-  mounds.sort((m, n) => n.h - m.h);
+  peaks.sort((m, n) => n.h - m.h);
   mask.save();
   light.save();
   mask.translate(0, oy);
   light.translate(0, oy);
   mask.fillStyle = "#fff";
+  light.lineCap = "round";
 
-  for (const m of mounds) {
+  for (const m of peaks) {
     for (const dx of [-w, 0, w]) {
-      moundPath(mask, m, dx);
+      trace(mask, m.outline, dx);
       mask.fill();
-      moundPath(light, m, dx);
-      light.fillStyle = "rgb(96,0,0)";
+      trace(light, m.outline, dx);
+      light.fillStyle = "rgb(92,0,0)";
       light.fill();
-      light.save();
-      moundPath(light, m, dx);
-      light.clip();
+      trace(light, m.lit, dx);
       light.fillStyle = "rgb(214,0,0)";
-      light.beginPath();
-      light.ellipse(m.x + dx - m.w * 0.42, CELL_H - m.h * 0.12, m.w * 0.86, m.h * 1.02, 0, 0, TAU);
       light.fill();
-      light.restore();
+      light.strokeStyle = "rgb(140,0,0)";
+      light.lineWidth = Math.max(1.5, m.h * 0.025);
+
+      for (const g of m.gullies) {
+        trace(light, g, dx);
+        light.stroke();
+      }
     }
   }
 

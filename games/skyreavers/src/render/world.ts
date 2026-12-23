@@ -564,6 +564,60 @@ const coneRadius = (y: number) =>
 
 const ROCK = [0x5c_3b_57, 0x7e_55_73, 0x9a_63_72, 0xbc_7f_77] as const;
 
+const ROCK_TOP = -1.7;
+const STRATA = [0x6a_42_5e, 0x8c_5a_70, 0x5a_38_54, 0xa4_6a_72, 0x74_4a_66, 0xb7_7a_74] as const;
+
+const spireUnderside = (b: Art, rand: () => number, edges: THREE.Vector3[]) => {
+  const rows = 8;
+  const twist = mix(-0.12, 0.12, rand());
+  let prev: THREE.Vector3[] | null = null;
+
+  for (let k = 0; k < rows; k += 1) {
+    const top = k === rows - 1;
+    const t = k / (rows - 1);
+    const y = mix(-3.34, ROCK_TOP, t ** 0.8);
+    const r = coneRadius(y);
+
+    const row = edges.map((v) => {
+      if (top) {
+        return new THREE.Vector3(v.x * r, y, v.z * r);
+      }
+
+      const crag = r * mix(0.78, 1.18, rand());
+      const a = Math.atan2(v.x, v.z) + twist * (1 - t) + mix(-0.09, 0.09, rand());
+
+      return new THREE.Vector3(
+        Math.sin(a) * crag,
+        y + mix(-0.07, 0.07, rand()) * (1 - t),
+        Math.cos(a) * crag,
+      );
+    });
+
+    if (prev) {
+      const band = STRATA[(k + (rand() < 0.3 ? 1 : 0)) % STRATA.length] ?? C.iron;
+
+      for (let j = 0; j < row.length; j += 1) {
+        const j2 = (j + 1) % row.length;
+        const p0 = prev[j];
+        const p1 = prev[j2];
+        const r0 = row[j];
+        const r1 = row[j2];
+
+        if (p0 && p1 && r0 && r1) {
+          const tone = j % 3 === 0 ? (STRATA[(k + 2) % STRATA.length] ?? band) : band;
+          b.face([p0, p1, r1, r0], tone, 0, new THREE.Vector3(0, y - 0.1, 0));
+        }
+      }
+    } else {
+      b.face(row, STRATA[0], 0, new THREE.Vector3(0, y + 1, 0));
+    }
+
+    prev = row;
+  }
+
+  return prev;
+};
+
 const spireRock = (b: Art, rand: () => number) => {
   for (const [y, n] of [
     [-1.98, 11],
@@ -590,20 +644,19 @@ const spireRock = (b: Art, rand: () => number) => {
     const r = coneRadius(y);
     const a = rand() * TAU;
     const size = mix(0.07, 0.16, rand()) * (0.6 + r);
-    b.orb(
-      [Math.sin(a) * r, y, Math.cos(a) * r],
-      [size * mix(0.9, 1.4, rand()), size * mix(0.7, 1.1, rand()), size],
-      ROCK[Math.floor(rand() * ROCK.length)] ?? C.iron,
+    b.box(
+      [Math.sin(a) * r * 0.92, y, Math.cos(a) * r * 0.92],
+      [size * mix(1, 1.6, rand()), size * mix(0.9, 1.5, rand()), size * mix(0.8, 1.2, rand())],
+      STRATA[Math.floor(rand() * STRATA.length)] ?? C.iron,
       0,
-      [rand() * PI, a, rand() * PI],
-      4,
+      [mix(-0.5, 0.5, rand()), a + PI / 4, mix(0.3, 0.9, rand())],
     );
   }
 
   for (let i = 0; i < 9; i += 1) {
     const a = rand() * TAU;
     const y = mix(-1.95, -1.72, rand());
-    const r = coneRadius(y) + 0.02;
+    const r = coneRadius(y) * 0.92;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
     const len = mix(0.25, 0.7, rand());
@@ -626,28 +679,6 @@ const spireRock = (b: Art, rand: () => number) => {
   }
 
   b.orb([0, -3.36, 0], [0.12, 0.1, 0.12], 0x9b_ff_ea, 4, undefined, 6);
-
-  for (const y of [-1.86, -2.2, -2.62, -3.02]) {
-    b.ring([0, y, 0], coneRadius(y) * 1.02, 0.012, 0x3a_24_40, 1, [PI / 2, 0, 0], 20);
-  }
-
-  for (let i = 0; i < 16; i += 1) {
-    const a = rand() * TAU;
-    const top = mix(-2.7, -1.75, rand());
-    const low = top - mix(0.25, 0.6, rand());
-    const bend = a + mix(-0.15, 0.15, rand());
-    const r0 = coneRadius(top) * 1.015;
-    const r1 = coneRadius(low) * 1.015;
-    b.rod(
-      [Math.sin(a) * r0, top, Math.cos(a) * r0],
-      [Math.sin(bend) * r1, low, Math.cos(bend) * r1],
-      0.01,
-      0x3a_24_40,
-      1,
-      4,
-      0.004,
-    );
-  }
 };
 
 const spireCrown = (b: Art, pick: number) => {
@@ -692,10 +723,14 @@ export const spire = (
     );
   });
 
-  let prev: THREE.Vector3[] | null = null;
-  let prevColor = 0;
+  let prev: THREE.Vector3[] | null = spireUnderside(b, rand, edges);
+  let prevColor = 0xd7_7e_6c;
 
   for (const [h, r, c] of TERRACES) {
+    if (h < ROCK_TOP + 0.01) {
+      continue;
+    }
+
     const row = edges.map((v) => new THREE.Vector3(v.x * r, h, v.z * r));
 
     if (prev) {

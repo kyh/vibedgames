@@ -105,6 +105,7 @@ export class Stage {
   private readonly sight = new THREE.Raycaster();
   private fadeNext = 0;
   private sightNext: THREE.Vector3 | null = null;
+  private overhead = 0;
   quake = 0;
   hull: Hull | null = null;
   width = 1;
@@ -377,11 +378,13 @@ export class Stage {
         f,
         pose.bank * -0.096 + 0.015 * Math.sin(performance.now() * 0.069) * this.quake,
       );
+    this.overhead = mix(this.overhead, this.hullOverhead(cam.position), t);
     cam.lookAt(
       pose.p
         .clone()
         .addScaledVector(f, 143)
-        .addScaledVector(r, this.lead * 1.87),
+        .addScaledVector(r, this.lead * 1.87)
+        .addScaledVector(UP, -34 * this.overhead),
     );
     cam.fov = this.fov;
 
@@ -459,6 +462,22 @@ export class Stage {
       .find((h) => h.object instanceof THREE.Mesh);
 
     return hit ? hit.distance : null;
+  }
+
+  private hullOverhead(eye: THREE.Vector3) {
+    const { hull } = this;
+
+    if (hull?.visible !== true) {
+      return 0;
+    }
+
+    const h = hullSpace(hull, eye);
+
+    if (h.y > 0) {
+      return 0;
+    }
+
+    return (1 - smooth(1.1, 1.8, Math.hypot(h.x, h.z))) * (1 - smooth(2.2, 4, -h.y));
   }
 
   private clearHull(eye: THREE.Vector3) {
