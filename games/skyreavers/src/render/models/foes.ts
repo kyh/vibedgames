@@ -207,9 +207,13 @@ export const batteryModel = () => {
 
   h.rod([0, 0, 6.35], [0, 0, 8.76], 6.12, C.ink, 0, 12);
   h.ring([0, 0, 8.83], 4.8, 0.66, C.coral, 4);
+  h.box([0, -1.6, 0], [21.9, 1.5, 14.4], C.lemon, 4);
+  h.rod([-6.5, 7.1, -4.5], [-6.5, 14.2, -4.5], 0.7, C.iron);
+  h.orb([-6.5, 15, -4.5], [1.6, 1.6, 1.6], C.lemon, 4);
   insignia(h, [0, 0.32, 9], 8.6);
   h.make(head, ink.line);
   glow(head, 0xff_3c_14, 16, 0.55).position.set(0, 1, 9.5);
+  glow(head, 0xff_d1_5a, 12, 0.7).position.set(-6.5, 15, -4.5);
   b.make(root, ink.line);
   head.name = "head";
 

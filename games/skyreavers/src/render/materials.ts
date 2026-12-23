@@ -137,7 +137,7 @@ const celFragment = `
       float hero = 1. - smoothstep(30., 126., vDist);
       float q = max(0., dot(n, normalize(vec3(-.56, .51, -.67))));
       float glint = (.48 + .52 * q) * pow(1. - facing, 2.);
-      color = mix(color, color * vec3(1.09, .75, .73) + vec3(.031, .008, .041) + vec3(.35, .17, .078) * (q * .38 + glint), wx.x);
+      color = mix(color, color * mix(vec3(.74, .58, .82), vec3(1.2, .88, .74), smoothstep(-.25, .45, v)) + vec3(.031, .008, .041) + vec3(.35, .17, .078) * (q * .38 + glint), wx.x);
       vec3 dark = color * mix(vec3(.29, .4, .64), vec3(.76, .8, .97), hero);
       dark += vec3(.089, .34, .56) * (q * .39 + glint * .93) + vec3(.013, .018, .062);
       float lamp = step(.85, base.r) * step(.52, base.g) * (1. - step(.405, base.b));
@@ -176,7 +176,7 @@ const inkVertex = `
     vec3 dir3 = normalMatrix * rim;
     vec2 dir = dir3.xy - dir3.z * view.xy / min(-.1, view.z);
     vec2 n = dir / max(length(dir), .001);
-    float width = weight * inkScale * clamp(1.11 - .16 * log2(1. + vDist * .026), .32, 1.);
+    float width = weight * inkScale * clamp(1.11 - .13 * log2(1. + vDist * .026), .5, 1.);
     clip.xy += 2. * n * width * clip.w / screen;
     clip.z += .000016 * clip.w;
     gl_Position = clip;
@@ -212,7 +212,7 @@ const makeInk = (color: number, weight: number) =>
   });
 
 export const ink = {
-  airframe: makeInk(0x1a_14_29, 2.7),
+  airframe: makeInk(0x1a_14_29, 2.45),
   cloud: makeInk(0xd2_76_58, 1.2),
   fine: makeInk(0x30_20_31, 1.35),
   line: makeInk(0x19_17_2b, 2.15),

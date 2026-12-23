@@ -29,52 +29,70 @@ const oceanMaterial = (hangar: boolean) =>
         d = d * d * (3. - 2. * d);
         return mix(mix(hash(a), hash(a + vec2(1, 0)), d.x), mix(hash(a + vec2(0, 1)), hash(a + vec2(1, 1)), d.x), d.y);
       }
-      float shadowAt(vec2 p, vec2 c, float r) { return smoothstep(.31, 1., 1. - length((p - c) * vec2(1., 1.22)) / r); }
+      vec2 cells(vec2 p, float t) {
+        vec2 i = floor(p), f = fract(p);
+        float a = 9., b = 9.;
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y));
+            float k = hash(i + g);
+            vec2 o = .5 + .38 * sin(t * (.6 + .5 * k) + 6.2831 * vec2(k, hash(i + g + 17.)));
+            float e = length(g + o - f);
+            if (e < a) { b = a; a = e; } else if (e < b) { b = e; }
+          }
+        }
+        return vec2(a, b);
+      }
       void main() {
         vec2 v = wp.xz * mix(1., 5., hangar);
         vec3 dir = normalize(wp - cameraPosition);
         float t = seconds;
         float d = length(wp - cameraPosition) * mix(1., 5., hangar);
-        vec2 a = v * vec2(.024, .171);
-        a.y += 1.83 * sin(.017 * v.x + .025 * v.y + t * .71);
-        float n = swell(a + vec2(t * .41, -t * .79));
-        float f = swell(a * 1.82 + vec2(t * .85, t * 1.21));
-        float h = swell(v * .005 + vec2(.04 * t, .09 * t));
-        float light = .71 * n + .29 * f;
-        vec3 c = mix(vec3(.026, .161, .306), vec3(.025, .536, .604), .15 + .72 * h + .18 * light);
-        c += vec3(.134, .255, .223) * (smoothstep(.51, .546, h + .128 * light) * .45 + .61 * smoothstep(.7, .74, light));
-        c += vec3(.27, .453, .37) * smoothstep(.792, .822, light);
-        c *= 1. - .5 * (shadowAt(v, vec2(-311., 32.), 150.) + shadowAt(v, vec2(304., -99.), 150.) + shadowAt(v, vec2(4., -438.), 150.));
+        float h = swell(v * .0042 + vec2(.03 * t, .06 * t));
+        float h2 = swell(v * .013 + vec2(-.05 * t, .02 * t));
+        float body = .62 * h + .38 * h2;
+        vec2 warp = vec2(swell(v * .021 + t * .12), swell(v * .021 - t * .1 + 7.)) - .5;
+        vec2 e = cells(v * vec2(.05, .082) + vec2(.12 * t, -.2 * t) + .7 * warp, t);
+        float edge = e.y - e.x;
+        float aa = fwidth(edge) * 1.2 + .004;
+        float near = (1. - smoothstep(320., 1400., d)) * (1. - smoothstep(.05, .14, aa));
+        float lace = .085 + .05 * h2;
+        float foam = (1. - smoothstep(lace - aa, lace + aa, edge)) * near * smoothstep(.12, .45, h2 + .25 * h);
+        float crest = (1. - smoothstep(.2 - aa, .2 + aa, edge)) * near;
+        float hz = smoothstep(380., 2400., d);
         vec2 sun = normalize(vec2(mix(-.49, .022, hangar), -1.));
         float lane = dot(normalize(dir.xz), sun);
-        float glint = smoothstep(.957, 1., lane + .047 * (light - .572));
-        float hz = smoothstep(360., 2360., d);
-        float band = swell(vec2(atan(dir.z, dir.x) * 22., d * .055 - t * .4));
-        float streak = smoothstep(.55, .85, band) * smoothstep(600., 1700., d) * (1. - smoothstep(3000., 3600., d)) * (1. - .6 * wx.z);
+        float glint = smoothstep(.955, 1., lane + .05 * (body - .5));
+        float far = smoothstep(.8, .88, swell(v * vec2(.045, .07) + vec2(t * .3, -t * .2))) * smoothstep(500., 1400., d);
+        float sparkle = glint * clamp(foam + .5 * crest + far + .35 * smoothstep(.68, .74, h2) * (1. - near), 0., 1.);
+        vec3 c = mix(vec3(.03, .27, .46), vec3(.07, .5, .64), smoothstep(.2, .85, body));
+        c = mix(c, vec3(.16, .62, .72), crest * .5);
+        c = mix(c, vec3(.86, .97, .98), foam * .8);
         c = mix(c, vec3(.33, .43, .62), hz * .74);
-        c = mix(c, vec3(.95, .97, 1.), streak * .3);
-        c = mix(c, vec3(1., .594, .226), glint * (.21 + .52 * hz + .19 * h));
-        c += vec3(.891, .533, .197) * glint * smoothstep(.594, .747, light);
-        c = mix(c, vec3(1., .969, .681), glint * smoothstep(.705, .73, light));
-        vec3 copper = mix(vec3(.24, .12, .24), vec3(.62, .34, .38), light + .12 * h);
-        copper = mix(copper, vec3(.92, .5, .36), .2 * (1. - hz));
-        copper = mix(copper, vec3(.5, .32, .4), hz * .7);
-        copper = mix(copper, vec3(1., .66, .42), streak * .34);
-        copper += vec3(.74, .33, .113) * glint * (.31 + .72 * light);
-        copper += vec3(.946, .639, .385) * glint * smoothstep(.645, .707, light);
-        copper += vec3(.3, .18, .1) * smoothstep(.79, .84, light);
+        c = mix(c, vec3(1., .86, .55), sparkle * (.55 + .4 * hz));
+        vec3 copper = mix(vec3(.13, .07, .19), vec3(.5, .27, .37), smoothstep(.15, .9, body));
+        copper = mix(copper, vec3(.68, .38, .42), crest * .5);
+        copper = mix(copper, vec3(1., .74, .56), foam * .75);
+        copper = mix(copper, vec3(.78, .46, .46), smoothstep(150., 1900., d) * .55);
+        copper = mix(copper, vec3(.5, .32, .4), hz * .5);
+        copper = mix(copper, vec3(1., .8, .48), sparkle * (.4 + .3 * hz));
         c = mix(c, copper, wx.x);
-        vec3 slate = mix(vec3(.1, .17, .2), vec3(.24, .32, .34), .7 * h + .4 * light) + vec3(.3, .34, .34) * hz * .6;
+        vec3 slate = mix(vec3(.07, .13, .16), vec3(.17, .25, .27), smoothstep(.2, .85, body));
+        slate = mix(slate, vec3(.26, .34, .35), crest * .4);
+        slate = mix(slate, vec3(.62, .68, .68), foam * .7);
+        slate += vec3(.3, .34, .34) * hz * .6;
         c = mix(c, slate, wx.z * .85);
-        vec3 edge = mix(mix(vec3(.47, .56, .72), vec3(.52, .37, .52), wx.x), vec3(.3, .36, .37), wx.z);
-        edge = mix(edge, vec3(.971, .616, .415), hangar);
-        c = mix(c, edge, smoothstep(mix(2500., 492., hangar), mix(3650., 1720., hangar), d));
-        vec3 night = mix(vec3(.013, .038, .142), vec3(.012, .247, .421), .697 * h + .357 * light);
-        night += vec3(.184, .627, .823) * (.416 * glint * light + smoothstep(.711, .758, light) * (.186 + .764 * glint));
+        vec3 edgeTint = mix(mix(vec3(.47, .56, .72), vec3(.52, .37, .52), wx.x), vec3(.3, .36, .37), wx.z);
+        edgeTint = mix(edgeTint, vec3(.971, .616, .415), hangar);
+        c = mix(c, edgeTint, smoothstep(mix(2500., 492., hangar), mix(3650., 1720., hangar), d));
+        vec3 night = mix(vec3(.013, .045, .15), vec3(.015, .2, .36), smoothstep(.2, .85, body));
+        night = mix(night, vec3(.05, .3, .45), crest * .4);
+        night = mix(night, vec3(.3, .66, .82), foam * .6);
+        night += vec3(.184, .627, .823) * sparkle * .7;
         night = mix(night, vec3(.189, .398, .548), hz * .78);
-        night = mix(night, vec3(.2, .27, .28) * (.42 + .59 * light + hz * .32), wx.z * .76);
+        night = mix(night, vec3(.2, .27, .28) * (.42 + .59 * body + hz * .32), wx.z * .76);
         c = mix(c, night, wx.y);
-        c += wx.w * vec3(.27, .48, .737) * light * light;
+        c += wx.w * vec3(.27, .48, .737) * body * body;
         gl_FragColor = vec4(c, 1.);
       }`,
     uniforms: { hangar: { value: hangar ? 1 : 0 }, seconds: uniforms.clock, wx: uniforms.climate },
@@ -382,7 +400,7 @@ export const stronghold = (
     });
   }
 
-  b.make(node, ink.fine);
+  b.make(node, ink.line);
   node.scale.setScalar(scale);
 
   return node;
@@ -630,6 +648,27 @@ const spireRock = (b: Art, rand: () => number) => {
   }
 };
 
+const spireCrown = (b: Art, pick: number) => {
+  if (pick < 0.3) {
+    b.rod([0.05, 0, 0.04], [0.05, 0.78, 0.04], 0.21, 0x94_48_62, 0, 10, 0.15);
+    b.rod([0.05, 0.78, 0.04], [0.05, 0.84, 0.04], 0.19, C.iron, 0, 10);
+    b.rod([0.05, 0.84, 0.04], [0.05, 1.18, 0.04], 0.18, C.blood, 0, 10, 0.01);
+    b.orb([0.05, 0.62, 0.04], [0.07, 0.07, 0.07], C.lemon, 4);
+  } else if (pick < 0.55) {
+    b.orb([0, 0.03, 0], [0.42, 0.36, 0.42], 0xe7_80_58, 0, undefined, 14);
+    b.rod([0, 0.36, 0], [0, 0.62, 0], 0.025, C.iron, 0, 6);
+    b.orb([0, 0.64, 0], [0.045, 0.045, 0.045], C.lemon, 4);
+  } else if (pick < 0.8) {
+    for (const [dx, h] of [
+      [-0.22, 0.52],
+      [0.2, 0.34],
+    ] as const) {
+      b.rod([dx, 0, 0.12], [dx, h, 0.12], 0.1, C.rust, 0, 8, 0.085);
+      b.rod([dx, h, 0.12], [dx, h + 0.04, 0.12], 0.12, C.ink, 0, 8);
+    }
+  }
+};
+
 export const spire = (
   parent: THREE.Object3D,
   rand: () => number,
@@ -711,8 +750,14 @@ export const spire = (
     }
   }
 
-  const obj = b.make(parent, ink.fine);
-  obj.scale.setScalar(s);
+  const vary = seeded(Math.round(Math.abs(x * 7 + z * 13)) + 1);
+  spireCrown(b, vary());
+
+  const obj = b.make(parent, ink.line);
+  const tall = mix(0.78, 1.42, vary());
+  const wide = mix(0.86, 1.14, vary());
+  obj.scale.set(s * wide, s * tall, s * wide);
+  obj.rotation.y = vary() * TAU;
   obj.position.set(x, y, z);
 
   return obj;
