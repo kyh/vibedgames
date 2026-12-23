@@ -423,7 +423,7 @@ const trackPose = (
   const home = nearestHome(at, homes);
 
   if (!t) {
-    r.track = { at: now, p: home.clone(), snapAt: now };
+    r.track = { at: now, p: (homes[0] ?? home).clone(), snapAt: now };
 
     return;
   }
