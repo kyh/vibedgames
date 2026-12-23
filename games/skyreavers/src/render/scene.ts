@@ -400,6 +400,9 @@ export class Stage {
         .addScaledVector(up, this.quake * Math.cos(now * 131));
     }
 
+    cam.updateMatrixWorld();
+    const depth = pose.p.clone().sub(cam.position).dot(cam.getWorldDirection(V()));
+    cam.near = Math.min(cam.near, Math.max(1, depth - 6));
     this.commit();
   }
 
