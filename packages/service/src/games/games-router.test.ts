@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
 import { user } from "@repo/db/drizzle-schema-auth";
-import { call } from "@orpc/server";
+import { call, ORPCError } from "@orpc/server";
+import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
 
 import { startD1 } from "../d1.test-utils.ts";
 import { createAuth } from "../identity/auth.ts";
 import type { ORPCContext } from "../orpc.ts";
-import type { R2BucketLike } from "../storage/signed-urls.ts";
 import { gamesRouter } from "./games-router.ts";
 
 const d1 = await startD1();
@@ -20,7 +20,7 @@ await db.insert(user).values({ email: "user@vibedgames.com", id: "user-1", name:
 const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" });
 const now = new Date();
 
-const contextOver: (storage: R2BucketLike) => ORPCContext = (storage) => ({
+const context: ORPCContext = {
   auth,
   billing: undefined,
   db,
@@ -30,7 +30,7 @@ const contextOver: (storage: R2BucketLike) => ORPCContext = (storage) => ({
   mediaJobs: undefined,
   oauthScopes: null,
   productionURL: undefined,
-  r2: { bucket: storage },
+  r2: { bucket },
   sendsEmail: false,
   session: {
     session: {
@@ -55,13 +55,23 @@ const contextOver: (storage: R2BucketLike) => ORPCContext = (storage) => ({
     },
   },
   signing: { baseUrl: "http://localhost:3000", secret: "test-secret" },
-});
+};
 
-const deploy = async (content: string, storage: R2BucketLike = bucket) =>
+const stage = async (content: string) => {
+  const { deploymentId } = await call(
+    gamesRouter.deploy,
+    { files: [{ content, path: "index.html" }], slug: "race" },
+    { context },
+  );
+
+  return deploymentId;
+};
+
+const publish = async (deploymentId: string, source: boolean) =>
   await call(
     gamesRouter.deploy,
-    { files: [{ content, path: "index.html" }], publish: true, slug: "race" },
-    { context: contextOver(storage) },
+    { deploymentId, publish: true, slug: "race", source },
+    { context },
   );
 
 const liveIndex = async () => {
@@ -72,24 +82,28 @@ const liveIndex = async () => {
 };
 
 describe("games.deploy", () => {
-  test("refuses a deploy that another one replaced while it was publishing", async () => {
-    await deploy("first");
+  test("refuses a deploy that another one removed while it was publishing", async () => {
+    let refused = false;
 
-    const overtaken: R2BucketLike = {
-      delete: async (key) => {
-        await bucket.delete(key);
-      },
-      get: async (key) => await bucket.get(key),
-      head: async (key) => await bucket.head(key),
-      list: async (options) => {
-        await deploy("second");
+    await repeatWhile(async (round) => {
+      const builds = [`slower ${round}`, `quicker ${round}`];
+      const [slower = "", quicker = ""] = await runInOrder(builds, stage);
 
-        return await bucket.list(options);
-      },
-      put: async (key, value, options) => await bucket.put(key, value, options),
-    };
+      const outcomes = await Promise.allSettled([publish(slower, true), publish(quicker, false)]);
 
-    await assert.rejects(deploy("third", overtaken), { code: "CONFLICT" });
-    assert.equal(await liveIndex(), "second");
+      const published = builds.filter((_, index) => outcomes[index]?.status === "fulfilled");
+      const live = await liveIndex();
+      assert.ok(live !== null && published.includes(live), `the game serves ${live}`);
+      refused = outcomes.some(
+        (outcome) =>
+          outcome.status === "rejected" &&
+          outcome.reason instanceof ORPCError &&
+          outcome.reason.code === "CONFLICT",
+      );
+
+      return !refused && round < 20;
+    });
+
+    assert.ok(refused, "a deploy removed as it published was told so");
   });
 });
