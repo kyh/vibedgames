@@ -49,17 +49,22 @@ const oceanMaterial = (hangar: boolean) =>
         float lane = dot(normalize(dir.xz), sun);
         float glint = smoothstep(.957, 1., lane + .047 * (light - .572));
         float hz = smoothstep(360., 2360., d);
-        c = mix(c, vec3(.69, .427, .47), hz * .77);
+        float band = swell(vec2(atan(dir.z, dir.x) * 22., d * .055 - t * .4));
+        float streak = smoothstep(.55, .85, band) * smoothstep(600., 1700., d) * (1. - smoothstep(3000., 3600., d)) * (1. - .6 * wx.z);
+        c = mix(c, vec3(.33, .43, .62), hz * .74);
+        c = mix(c, vec3(1., .83, .64), streak * .3);
         c = mix(c, vec3(1., .594, .226), glint * (.21 + .52 * hz + .19 * h));
         c += vec3(.891, .533, .197) * glint * smoothstep(.594, .747, light);
         c = mix(c, vec3(1., .969, .681), glint * smoothstep(.705, .73, light));
-        c = mix(c, vec3(.971, .616, .415), smoothstep(mix(1180., 492., hangar), mix(2330., 1720., hangar), d));
         vec3 copper = mix(vec3(.075, .12, .23), vec3(.25, .3, .42), light + .12 * h);
-        copper = mix(copper, vec3(.78, .47, .45), hz * .6);
+        copper = mix(copper, vec3(.36, .25, .4), hz * .7);
+        copper = mix(copper, vec3(1., .66, .42), streak * .34);
         copper += vec3(.74, .33, .113) * glint * (.31 + .72 * light);
         copper += vec3(.946, .639, .385) * glint * smoothstep(.645, .707, light);
         copper += vec3(.42, .36, .4) * smoothstep(.783, .808, light);
         c = mix(c, copper, wx.x);
+        vec3 edge = mix(mix(vec3(.971, .616, .415), vec3(1., .56, .44), wx.x), vec3(.34, .39, .39), wx.z);
+        c = mix(c, edge, smoothstep(mix(2500., 492., hangar), mix(3650., 1720., hangar), d));
         vec3 night = mix(vec3(.013, .038, .142), vec3(.012, .247, .421), .697 * h + .357 * light);
         night += vec3(.184, .627, .823) * (.416 * glint * light + smoothstep(.711, .758, light) * (.186 + .764 * glint));
         night = mix(night, vec3(.189, .398, .548), hz * .78);
@@ -530,6 +535,75 @@ const spireFacade = (b: Art, rand: () => number) => {
   b.rod([hx, 0.14, hz], [hx, 0.26, hz], 0.09, C.blood, 0, 4, 0.01);
 };
 
+const coneRadius = (y: number) =>
+  y < -2.38 ? mix(0.17, 0.56, (y + 3.34) / 0.96) : mix(0.56, 0.81, (y + 2.38) / 0.68);
+
+const ROCK = [0x5c_3b_57, 0x7e_55_73, 0x9a_63_72, 0xbc_7f_77] as const;
+
+const spireRock = (b: Art, rand: () => number) => {
+  for (const [y, n] of [
+    [-1.98, 11],
+    [-2.42, 9],
+    [-2.86, 6],
+  ] as const) {
+    const r = coneRadius(y);
+
+    for (let i = 0; i < n; i += 1) {
+      const a = ((i + rand() * 0.6) * TAU) / n;
+      const w = mix(0.16, 0.3, rand()) * (r + 0.2);
+      b.box(
+        [Math.sin(a) * r * 0.97, y, Math.cos(a) * r * 0.97],
+        [w, mix(0.05, 0.09, rand()), mix(0.1, 0.16, rand())],
+        ROCK[i % 2 ? 0 : 3],
+        0,
+        [rand() * 0.3, a, rand() * 0.3],
+      );
+    }
+  }
+
+  for (let i = 0; i < 26; i += 1) {
+    const y = mix(-3.15, -1.78, rand() ** 0.8);
+    const r = coneRadius(y);
+    const a = rand() * TAU;
+    const size = mix(0.07, 0.16, rand()) * (0.6 + r);
+    b.orb(
+      [Math.sin(a) * r, y, Math.cos(a) * r],
+      [size * mix(0.9, 1.4, rand()), size * mix(0.7, 1.1, rand()), size],
+      ROCK[Math.floor(rand() * ROCK.length)] ?? C.iron,
+      0,
+      [rand() * PI, a, rand() * PI],
+      4,
+    );
+  }
+
+  for (let i = 0; i < 9; i += 1) {
+    const a = rand() * TAU;
+    const y = mix(-1.95, -1.72, rand());
+    const r = coneRadius(y) + 0.02;
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    const len = mix(0.25, 0.7, rand());
+    b.rod([x, y, z], [x * 0.96, y - len, z * 0.96], 0.012, 0x2f_6b_4a, 0, 4, 0.004);
+    b.orb([x * 0.96, y - len, z * 0.96], [0.03, 0.03, 0.03], 0x4f_a0_5e, 0, undefined, 5);
+  }
+
+  for (let i = 0; i < 6; i += 1) {
+    const a = ((i + rand() * 0.5) * TAU) / 6;
+    const r = mix(0.05, 0.16, rand());
+    const top = mix(-3.3, -3.05, rand());
+
+    const tip = [
+      Math.sin(a) * r * 1.6,
+      top - mix(0.25, 0.45, rand()),
+      Math.cos(a) * r * 1.6,
+    ] as const;
+
+    b.rod([Math.sin(a) * r, top, Math.cos(a) * r], tip, 0.035, 0x6f_f0_dc, 4, 5, 0.006);
+  }
+
+  b.orb([0, -3.36, 0], [0.12, 0.1, 0.12], 0x9b_ff_ea, 4, undefined, 6);
+};
+
 export const spire = (
   parent: THREE.Object3D,
   rand: () => number,
@@ -592,6 +666,7 @@ export const spire = (
 
   spireDressing(b, rand);
   spireFacade(b, rand);
+  spireRock(b, rand);
 
   for (const j of [-1, 0, 1]) {
     const h = j === 0 ? 0.427 : 0.289;

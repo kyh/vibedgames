@@ -61,7 +61,7 @@ const WEAPON_PURSES = {
   mine: { max: 0, rate: 0 },
   ram: { max: 2000, rate: 120 },
   rocket: { max: 160, rate: 32 },
-  zap: { max: 500, rate: 60 },
+  zap: { max: 240, rate: 45 },
 } satisfies Record<HitKind, { max: number; rate: number }>;
 
 const STUN_RATE = 0.8;

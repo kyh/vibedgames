@@ -5,6 +5,8 @@ import { uniforms } from "./materials.ts";
 
 const CELL_W = 512;
 const CELL_H = 256;
+const PAD_U = 4 / (CELL_W * 2);
+const PAD_V = 4 / (CELL_H * 2);
 
 interface Lobe {
   x: number;
@@ -122,6 +124,18 @@ const paintCloud = (
   light.restore();
 };
 
+interface Mound {
+  x: number;
+  w: number;
+  h: number;
+}
+
+const moundPath = (ctx: CanvasRenderingContext2D, m: Mound, dx: number, grow = 1) => {
+  ctx.beginPath();
+  ctx.ellipse(m.x + dx, CELL_H, m.w * grow, m.h * grow, 0, Math.PI, TAU);
+  ctx.closePath();
+};
+
 const paintRidge = (
   mask: CanvasRenderingContext2D,
   light: CanvasRenderingContext2D,
@@ -130,49 +144,40 @@ const paintRidge = (
   tall: number,
 ) => {
   const w = CELL_W * 2;
-  const peaks: { x: number; y: number }[] = [];
-  let x = 0;
+  const mounds: Mound[] = [];
 
-  let swell = rand();
-
-  while (x <= w) {
-    swell = Math.min(1, Math.max(0, swell + mix(-0.35, 0.35, rand())));
-    const peak = mix(0.14, tall, swell) * mix(0.72, 1, rand());
-    peaks.push({ x, y: CELL_H * (1 - peak) });
-    x += mix(14, 42, rand());
+  for (let x = 0; x < w; x += mix(26, 70, rand())) {
+    const peak = rand() < 0.22;
+    mounds.push({
+      h: CELL_H * (peak ? mix(0.7, 1, rand()) * tall : mix(0.22, 0.62, rand()) * tall),
+      w: peak ? mix(46, 80, rand()) : mix(52, 120, rand()),
+      x,
+    });
   }
 
+  mounds.sort((m, n) => n.h - m.h);
   mask.save();
   light.save();
   mask.translate(0, oy);
   light.translate(0, oy);
   mask.fillStyle = "#fff";
-  mask.beginPath();
-  mask.moveTo(0, CELL_H);
 
-  for (const p of peaks) {
-    mask.lineTo(p.x, p.y);
-  }
-
-  mask.lineTo(w, CELL_H);
-  mask.fill();
-
-  for (let i = 1; i < peaks.length; i += 1) {
-    const a = peaks[i - 1];
-    const b = peaks[i];
-
-    if (!a || !b) {
-      continue;
+  for (const m of mounds) {
+    for (const dx of [-w, 0, w]) {
+      moundPath(mask, m, dx);
+      mask.fill();
+      moundPath(light, m, dx);
+      light.fillStyle = "rgb(96,0,0)";
+      light.fill();
+      light.save();
+      moundPath(light, m, dx);
+      light.clip();
+      light.fillStyle = "rgb(214,0,0)";
+      light.beginPath();
+      light.ellipse(m.x + dx - m.w * 0.42, CELL_H - m.h * 0.12, m.w * 0.86, m.h * 1.02, 0, 0, TAU);
+      light.fill();
+      light.restore();
     }
-
-    const lit = b.y < a.y ? 210 : 105;
-    light.fillStyle = `rgb(${lit},0,0)`;
-    light.beginPath();
-    light.moveTo(a.x, a.y);
-    light.lineTo(b.x, b.y);
-    light.lineTo(b.x, CELL_H);
-    light.lineTo(a.x, CELL_H);
-    light.fill();
   }
 
   mask.restore();
@@ -379,7 +384,7 @@ export const buildBackdrop = (parent: THREE.Object3D) => {
       mountainCards.push({
         alt: -0.07,
         az,
-        cell: [0, (1 - row) * 0.5, 1, 0.5],
+        cell: [0, (1 - row) * 0.5 + PAD_V, 1, 0.5 - 2 * PAD_V],
         dist,
         far,
         height,
@@ -397,7 +402,12 @@ export const buildBackdrop = (parent: THREE.Object3D) => {
     cloudCards.push({
       alt: mix(-0.04, 0.08, rand() ** 1.6),
       az,
-      cell: [(k % 2) * 0.5, Math.floor(k / 2) * 0.5, 0.5, 0.5],
+      cell: [
+        (k % 2) * 0.5 + PAD_U,
+        Math.floor(k / 2) * 0.5 + PAD_V,
+        0.5 - 2 * PAD_U,
+        0.5 - 2 * PAD_V,
+      ],
       dist: mix(3000, 3300, rand()),
       far: mix(0.2, 0.65, rand()),
       height: width * 0.52,
@@ -411,7 +421,12 @@ export const buildBackdrop = (parent: THREE.Object3D) => {
     cloudCards.push({
       alt: mix(0.14, 0.32, rand()),
       az: rand() * TAU,
-      cell: [(k % 2) * 0.5, Math.floor(k / 2) * 0.5, 0.5, 0.5],
+      cell: [
+        (k % 2) * 0.5 + PAD_U,
+        Math.floor(k / 2) * 0.5 + PAD_V,
+        0.5 - 2 * PAD_U,
+        0.5 - 2 * PAD_V,
+      ],
       dist: 3400,
       far: 0.1,
       height: width * 0.5,

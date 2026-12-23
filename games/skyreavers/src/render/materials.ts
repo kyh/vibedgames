@@ -13,7 +13,7 @@ export const KIND = { flat: 1, glass: 3, glow: 4, metal: 0, puff: 2 } as const;
 const haze = `
   uniform vec4 wx;
   vec3 haze(vec3 c, float z) {
-    float density = 1. - exp(-max(z - 70., 0.) * .00108);
+    float density = 1. - exp(-max(z - 70., 0.) * .00084);
     vec3 day = mix(vec3(.39, .37, .6), vec3(1., .64, .45), smoothstep(600., 1950., z));
     vec3 dusk = mix(vec3(.45, .25, .5), vec3(1., .42, .3), smoothstep(500., 1800., z));
     vec3 night = mix(vec3(.11, .19, .39), vec3(.2, .42, .57), smoothstep(280., 1650., z));
@@ -37,7 +37,6 @@ const celVertex = `
   varying float vKind;
   varying float vDist;
   varying vec3 vEye;
-  varying vec3 vLocal;
   #include <common>
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.);
@@ -46,7 +45,6 @@ const celVertex = `
     vKind = kind;
     vNormal = normalize(mat3(modelMatrix) * normal);
     vEye = cameraPosition - world.xyz;
-    vLocal = position;
     vDist = length(view.xyz);
     gl_Position = projectionMatrix * view;
   }
@@ -59,7 +57,6 @@ const celFragment = `
   varying float vKind;
   varying float vDist;
   varying vec3 vEye;
-  varying vec3 vLocal;
   ${haze}
   void main() {
     vec3 n = normalize(vNormal + vec3(1e-6));
@@ -78,10 +75,8 @@ const celFragment = `
       float gloss = dot(n, normalize(eye + vec3(-.4, .78, -.48)));
       float spec = (smoothstep(.946, .958, gloss) + .7 * smoothstep(.985, .993, gloss)) * (1. - smoothstep(55., 270., vDist));
       float steel = 1. - smoothstep(.09, .24, max(base.r, base.g) - base.b);
-      float wear = fract(sin(dot(floor(vLocal * 29.), vec3(12.78, 3.4, 1.2))) * 4279.);
       float close = 1. - smoothstep(14., 75., vDist);
       float top = step(.78, n.y);
-      color += vec3(.07, .046, .023) * smoothstep(.89, .96, wear) * close;
       color += vec3(.18, .22, .31) * steel * (.5 * top + .25) * close;
       color = mix(color, vec3(.093, .089, .19), .13 * smoothstep(.07, .85, -n.y));
       color += vec3(.53, .83, .98) * smoothstep(.85, .97, rim) * (.075 + .11 * steel);

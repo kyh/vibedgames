@@ -1,4 +1,4 @@
-import { FixedRate, Interpolator, lerp, lerpAngle } from "@vibedgames/multiplayer";
+import { FixedRate, Interpolator, lerp, lerpAngle, parseJson } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 import type * as THREE from "three";
 
@@ -34,6 +34,7 @@ import { drawPlane } from "./render/scene.ts";
 import type { PlanePose, Stage } from "./render/scene.ts";
 import { weatherFor } from "./render/sky.ts";
 import { uniforms } from "./render/materials.ts";
+import { closestCover } from "./sim/arena.ts";
 import { Director, LAUNCH_TIME, STEPS, hullOf, newRun, patrolTotal } from "./sim/mission.ts";
 import type { Reward, Run } from "./sim/mission.ts";
 import type { Foe, FoeShot, Prey } from "./sim/foes.ts";
@@ -79,7 +80,7 @@ interface Remote {
   flame: number;
   tether: { id: string; age: number } | null;
   queue: { t: number; k: number; ids: string[] }[];
-  gadgets: number[];
+  gadget: { kind: number; run: number } | null;
   aliveAt: number;
 }
 
@@ -235,6 +236,11 @@ const autoFrame = (p: Pilot, frame: Frame) => {
   const yawErr = Math.atan2(Math.sin(bearing(d) - p.yaw), Math.cos(bearing(d) - p.yaw));
   out.stickX = clamp(yawErr * 1.6, -1, 1);
   out.stickY = clamp((Math.atan2(d.y, Math.hypot(d.x, d.z)) - p.pitch) * 2, -1, 1);
+
+  if (closestCover(p.p, p.p.clone().addScaledVector(p.f, 150), 12)) {
+    out.stickY = 1;
+  }
+
   out.fire = !!p.aiming && p.aiming.dist < 420;
   out.special = !!p.aiming && p.aiming.dist < 300 && Math.random() < 0.02;
   out.pursue = d.length() > 250 && !p.rest;
@@ -356,12 +362,12 @@ const AIMED = new Set<HitKind>(["gun", "fire", "hook"]);
 
 const GADGET_OF = { burn: 2, fire: 2, hook: 3, rocket: 0, zap: 1 } as const;
 
-const ownsWeapon = (r: Remote, kind: HitKind) => {
+const ownsWeapon = (r: Remote, kind: HitKind, run: number) => {
   if (kind === "gun" || kind === "ram" || kind === "mine") {
     return true;
   }
 
-  return performance.now() - (r.gadgets[GADGET_OF[kind]] ?? -1e9) < 4000;
+  return r.gadget?.run === run && r.gadget.kind === GADGET_OF[kind];
 };
 
 const AIM_COS = 0.6;
@@ -371,6 +377,37 @@ const eventKind = (event: string) => (event === "tow" ? "hook" : "zap") satisfie
 const SEAT_KEY = "skyreavers:seat";
 
 const HIDDEN_GRACE_MS = 60_000;
+
+const RAID_KEY = "skyreavers:raid";
+
+const readStored = (key: string) => {
+  try {
+    const raw = localStorage.getItem(key);
+    localStorage.removeItem(key);
+
+    return raw;
+  } catch {
+    return null;
+  }
+};
+
+const takeSavedRaid = (level: number) => {
+  const raw = readStored(RAID_KEY);
+
+  if (raw === null) {
+    return null;
+  }
+
+  try {
+    const saved = rec(parseJson(raw));
+
+    return num(saved.level) === level && Date.now() - num(saved.at) < 30_000
+      ? rec(saved.state)
+      : null;
+  } catch {
+    return null;
+  }
+};
 
 const restoreSeat = (run: Run, p: Pilot) => {
   let raw = "";
@@ -577,7 +614,7 @@ export class Game {
           drawn: null,
           aliveAt: 0,
           flame: 0,
-          gadgets: [],
+          gadget: null,
           id,
           interp: new Interpolator<PilotPose>({ delayMs: 100, lerp: lerpPilot }),
           life: f.life,
@@ -591,7 +628,11 @@ export class Game {
         this.remotes.set(id, r);
       }
 
-      r.gadgets[f.special] = performance.now();
+      const run = this.run?.id ?? -2;
+
+      if (f.run === run && r.gadget?.run !== run) {
+        r.gadget = { kind: f.special, run };
+      }
 
       if (f.alive) {
         r.aliveAt = performance.now();
@@ -683,7 +724,7 @@ export class Game {
 
     const to = e.p.clone().sub(r.p);
 
-    if (to.length() >= REACH[kind] || !ownsWeapon(r, kind)) {
+    if (to.length() >= REACH[kind] || !ownsWeapon(r, kind, this.run?.id ?? -2)) {
       return false;
     }
 
@@ -708,8 +749,23 @@ export class Game {
       Date.now(),
     ];
 
+    const d = this.director;
+
+    const raid =
+      d && this.alone && d.run.phase !== "won" && d.run.phase !== "lost"
+        ? JSON.stringify({
+            at: Date.now(),
+            level: this.options.level,
+            state: this.client?.sharedState,
+          })
+        : "";
+
     try {
       localStorage.setItem(SEAT_KEY, seat.join(":"));
+
+      if (raid !== "") {
+        localStorage.setItem(RAID_KEY, raid);
+      }
     } catch {
       // WARNING: storage can be refused; a reload then starts with full planes.
     }
@@ -833,6 +889,11 @@ export class Game {
 
     this.director = null;
     this.startRun();
+  }
+
+  /** True when no other pilot is connected, so a hidden host has nobody to hand the raid to. */
+  get alone() {
+    return this.crew() === 1;
   }
 
   private crew() {
@@ -980,7 +1041,8 @@ export class Game {
   }
 
   private hostTakeOver(state: JsonRecord) {
-    const run = unpackRun(state.run);
+    const saved = state.run === undefined ? takeSavedRaid(this.options.level) : null;
+    const run = unpackRun((saved ?? state).run);
 
     if (!run) {
       this.startRun();
@@ -992,7 +1054,19 @@ export class Game {
     const d = new Director(run, this.directorHooks());
     const clock = this.now();
 
-    for (const view of this.viewList) {
+    const left = saved
+      ? Object.entries(rec(saved.foes)).map(([id, v]) => {
+          this.mirrorFoe(id, unpackFoe(v), 0);
+
+          return this.views.get(id);
+        })
+      : this.viewList;
+
+    for (const view of left) {
+      if (!view) {
+        continue;
+      }
+
       if (view.hp <= 0) {
         continue;
       }
