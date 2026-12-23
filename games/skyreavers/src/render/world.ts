@@ -147,10 +147,6 @@ const fortressUnderside = (b: Art, armed: boolean) => {
     }
   }
 
-  b.rod([0, -1.01, 0], [0, -1.57, 0], 0.43, C.iron, 0, 9, 0.38);
-  b.rod([0, -1.56, 0], [0, -1.66, 0], 0.48, C.brass, 0, 9);
-  b.rod([0, -1.66, 0], [0, -1.71, 0], 0.41, 0xff_65_14, 4, 9);
-
   if (armed) {
     for (const side of [-1, 1]) {
       const x = side * 0.52;
@@ -165,8 +161,6 @@ const strongholdHull = (b: Art, x: number, z: number) => {
   let prev: THREE.Vector3[] | null = null;
 
   for (const [yy, r, k] of [
-    [-2.22, 0.061, C.iron],
-    [-1.26, 0.41, 0x93_48_58],
     [-0.98, 0.85, 0xc1_55_43],
     [-0.84, 0.95, 0xfb_88_53],
     [-0.72, 0.81, 0xc0_5c_48],
@@ -197,6 +191,12 @@ const strongholdHull = (b: Art, x: number, z: number) => {
           b.face([p0, p1, r1, r0], k, 0, new THREE.Vector3(0, yy - 0.05, 0));
         }
       }
+    }
+
+    if (!prev) {
+      craggy(b, seeded(Math.round(Math.abs(x * 3 + z * 5)) + 7), row, -2.05, (y) =>
+        y < -1.26 ? mix(0.2, 0.41, (y + 2.05) / 0.79) : mix(0.41, 0.85, (y + 1.26) / 0.28),
+      );
     }
 
     prev = row;
@@ -567,31 +567,38 @@ const ROCK = [0x5c_3b_57, 0x7e_55_73, 0x9a_63_72, 0xbc_7f_77] as const;
 const ROCK_TOP = -1.7;
 const STRATA = [0x6a_42_5e, 0x8c_5a_70, 0x5a_38_54, 0xa4_6a_72, 0x74_4a_66, 0xb7_7a_74] as const;
 
-const spireUnderside = (b: Art, rand: () => number, edges: THREE.Vector3[]) => {
+const craggy = (
+  b: Art,
+  rand: () => number,
+  top: THREE.Vector3[],
+  bottom: number,
+  radius: (y: number) => number,
+) => {
   const rows = 8;
+  const topY = top[0]?.y ?? 0;
   const twist = mix(-0.12, 0.12, rand());
+  const span = topY - bottom;
   let prev: THREE.Vector3[] | null = null;
 
   for (let k = 0; k < rows; k += 1) {
-    const top = k === rows - 1;
     const t = k / (rows - 1);
-    const y = mix(-3.34, ROCK_TOP, t ** 0.8);
-    const r = coneRadius(y);
+    const y = mix(bottom, topY, t ** 0.8);
+    const r = radius(y);
+    const ledge = k % 2 === 1 && k < rows - 1 ? 1.08 : 1;
 
-    const row = edges.map((v) => {
-      if (top) {
-        return new THREE.Vector3(v.x * r, y, v.z * r);
-      }
+    const row =
+      k === rows - 1
+        ? top
+        : top.map((v) => {
+            const crag = r * ledge * mix(0.72, 1.24, rand());
+            const a = Math.atan2(v.x, v.z) + twist * (1 - t) + mix(-0.1, 0.1, rand());
 
-      const crag = r * mix(0.78, 1.18, rand());
-      const a = Math.atan2(v.x, v.z) + twist * (1 - t) + mix(-0.09, 0.09, rand());
-
-      return new THREE.Vector3(
-        Math.sin(a) * crag,
-        y + mix(-0.07, 0.07, rand()) * (1 - t),
-        Math.cos(a) * crag,
-      );
-    });
+            return new THREE.Vector3(
+              Math.sin(a) * crag,
+              y + mix(-0.045, 0.045, rand()) * span * (1 - t),
+              Math.cos(a) * crag,
+            );
+          });
 
     if (prev) {
       const band = STRATA[(k + (rand() < 0.3 ? 1 : 0)) % STRATA.length] ?? C.iron;
@@ -605,7 +612,7 @@ const spireUnderside = (b: Art, rand: () => number, edges: THREE.Vector3[]) => {
 
         if (p0 && p1 && r0 && r1) {
           const tone = j % 3 === 0 ? (STRATA[(k + 2) % STRATA.length] ?? band) : band;
-          b.face([p0, p1, r1, r0], tone, 0, new THREE.Vector3(0, y - 0.1, 0));
+          b.face([p0, p1, r1, r0], tone, 0, new THREE.Vector3(0, y - span * 0.06, 0));
         }
       }
     } else {
@@ -615,7 +622,26 @@ const spireUnderside = (b: Art, rand: () => number, edges: THREE.Vector3[]) => {
     prev = row;
   }
 
-  return prev;
+  for (let i = 0; i < 9; i += 1) {
+    const y = mix(bottom + span * 0.05, bottom + span * 0.55, rand());
+    const a = rand() * TAU;
+    const r = radius(y) * 0.85;
+    const size = mix(0.05, 0.11, rand()) * span;
+    b.box(
+      [Math.sin(a) * r, y - size * 0.4, Math.cos(a) * r],
+      [size * 0.7, size * mix(1.4, 2.4, rand()), size * 0.6],
+      STRATA[i % STRATA.length] ?? C.iron,
+      0,
+      [mix(-0.35, 0.35, rand()), a, mix(-0.35, 0.35, rand())],
+    );
+  }
+};
+
+const spireUnderside = (b: Art, rand: () => number, edges: THREE.Vector3[]) => {
+  const top = edges.map((v) => new THREE.Vector3(v.x * 0.81, ROCK_TOP, v.z * 0.81));
+  craggy(b, rand, top, -3.34, coneRadius);
+
+  return top;
 };
 
 const spireRock = (b: Art, rand: () => number) => {
@@ -723,7 +749,7 @@ export const spire = (
     );
   });
 
-  let prev: THREE.Vector3[] | null = spireUnderside(b, rand, edges);
+  let prev = spireUnderside(b, rand, edges);
   let prevColor = 0xd7_7e_6c;
 
   for (const [h, r, c] of TERRACES) {
@@ -733,17 +759,15 @@ export const spire = (
 
     const row = edges.map((v) => new THREE.Vector3(v.x * r, h, v.z * r));
 
-    if (prev) {
-      for (let j = 0; j < count; j += 1) {
-        const j2 = (j + 1) % count;
-        const p0 = prev[j];
-        const p1 = prev[j2];
-        const r0 = row[j];
-        const r1 = row[j2];
+    for (let j = 0; j < count; j += 1) {
+      const j2 = (j + 1) % count;
+      const p0 = prev[j];
+      const p1 = prev[j2];
+      const r0 = row[j];
+      const r1 = row[j2];
 
-        if (p0 && p1 && r0 && r1) {
-          b.face([p0, p1, r1, r0], prevColor, 0, new THREE.Vector3(0, h - 0.035, 0));
-        }
+      if (p0 && p1 && r0 && r1) {
+        b.face([p0, p1, r1, r0], prevColor, 0, new THREE.Vector3(0, h - 0.035, 0));
       }
     }
 
@@ -751,9 +775,7 @@ export const spire = (
     prevColor = c;
   }
 
-  if (prev) {
-    b.face(prev, 0xe1_81_3d, 1);
-  }
+  b.face(prev, 0xe1_81_3d, 1);
 
   for (let i = 0; i < 13; i += 1) {
     const phase = (TAU * i) / 13;

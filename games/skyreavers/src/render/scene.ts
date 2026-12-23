@@ -62,8 +62,8 @@ export const drawPlane = (m: PlaneModel, pose: PlanePose, t: number) => {
   return { f, r, up };
 };
 
+const FIN_CLEAR = 14;
 const HULL_CLEAR = 1.22;
-const ROOM = 12;
 
 const clearColumns = (eye: THREE.Vector3) => {
   for (const c of COLUMNS) {
@@ -102,7 +102,6 @@ export class Stage {
   private readonly templates = new Map<string, THREE.Object3D>();
   private lead = 0;
   private fov = 58;
-  private readonly sight = new THREE.Raycaster();
   private fadeNext = 0;
   private sightNext: THREE.Vector3 | null = null;
   private overhead = 0;
@@ -409,61 +408,6 @@ export class Stage {
     this.commit();
   }
 
-  private keepSight(target: THREE.Vector3, side: THREE.Vector3, lift: THREE.Vector3) {
-    const cam = this.camera;
-    const back = cam.position.clone().sub(target);
-    const dist = back.length();
-
-    if (dist < 0.01) {
-      return;
-    }
-
-    const solids = this.ship.root.visible
-      ? [this.ship.root, ...this.world.solids]
-      : this.world.solids;
-
-    this.sight.camera = cam;
-    this.sight.set(target, back.divideScalar(dist));
-    this.sight.far = dist + cam.near;
-
-    const hit = this.firstSolid(solids);
-    const cap = hit === null ? dist : Math.min(dist, Math.max(16, hit - 2));
-    let reach = cap;
-
-    const ahead = back.clone().negate();
-
-    const probes = [side, lift, side.clone().negate(), lift.clone().negate()].flatMap((d) => [
-      d,
-      d.clone().multiplyScalar(0.8).addScaledVector(ahead, 0.6).normalize(),
-    ]);
-
-    for (const probe of probes) {
-      const eye = target.clone().addScaledVector(back, reach);
-      this.sight.set(eye, probe);
-      this.sight.far = ROOM;
-      const near = this.firstSolid(solids);
-
-      if (near !== null) {
-        reach = Math.min(cap, Math.max(11, reach - (ROOM - near)));
-      }
-    }
-
-    if (reach >= dist) {
-      return;
-    }
-
-    cam.position.copy(target).addScaledVector(back, reach);
-    cam.near = Math.min(cam.near, Math.max(0.5, reach * 0.45));
-  }
-
-  private firstSolid(solids: THREE.Object3D[]) {
-    const hit = this.sight
-      .intersectObjects(solids, true)
-      .find((h) => h.object instanceof THREE.Mesh);
-
-    return hit ? hit.distance : null;
-  }
-
   private hullOverhead(eye: THREE.Vector3) {
     const { hull } = this;
 
@@ -497,6 +441,13 @@ export class Stage {
       eye.addScaledVector(touch.n, touch.depth);
     }
 
+    const local = eye.clone().sub(hull.pos).applyAxisAngle(UP, -hull.yaw);
+
+    if (local.x > 50 && local.x < 104 && Math.abs(local.y) < 42 && Math.abs(local.z) < FIN_CLEAR) {
+      local.z = local.z < 0 ? -FIN_CLEAR : FIN_CLEAR;
+      eye.copy(local.applyAxisAngle(UP, hull.yaw).add(hull.pos));
+    }
+
     const h = hullSpace(hull, eye);
     const reach = h.length();
 
@@ -518,15 +469,15 @@ export class Stage {
     cam.near = 1.86;
     const target = p.clone().addScaledVector(f, 6 * age);
     target.y -= Math.min(16, 6 * age * age);
+    const under = this.hullOverhead(p);
     cam.position
       .copy(p)
       .addScaledVector(f, -34 - age * 10)
-      .addScaledVector(up, 6 + age * 4)
+      .addScaledVector(up, (6 + age * 4) * (1 - 2 * under))
       .addScaledVector(r, 10 + age * 10);
-    cam.position.y += 14;
+    cam.position.y += mix(14, -12, under);
     this.clearHull(cam.position);
     clearColumns(cam.position);
-    this.keepSight(p, r, up);
     this.fadeNext = cam.position.distanceTo(p) - 6;
     this.sightNext = p;
     cam.up.copy(UP);
