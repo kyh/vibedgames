@@ -34,8 +34,8 @@ const haze = `
 const sightChunk = `
   uniform float fade;
   uniform vec4 sight;
-  void clearSight(vec3 rel, float dist) {
-    float cut = (fade - dist) / 5.;
+  void clearSight(vec3 rel) {
+    float cut = (fade - length(rel)) / 5.;
     if (sight.w > .5) {
       float len = length(sight.xyz);
       float t = dot(rel, sight.xyz) / len;
@@ -83,7 +83,7 @@ const celFragment = `
   ${haze}
   ${sightChunk}
   void main() {
-    clearSight(-vEye, vDist);
+    clearSight(-vEye);
     vec3 n = normalize(vNormal + vec3(1e-6));
     vec3 sun = normalize(mix(vec3(-.56, .8, .52), vec3(-.64, .72, -.4), smoothstep(40., 140., vDist)));
     float v = dot(n, sun);
@@ -190,7 +190,7 @@ const inkFragment = `
   ${haze}
   ${sightChunk}
   void main() {
-    clearSight(vRel, vDist);
+    clearSight(vRel);
     gl_FragColor = vec4(haze(inkColor, vDist), 1.);
   }
 `;

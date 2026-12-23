@@ -80,7 +80,8 @@ interface Remote {
   flame: number;
   tether: { id: string; age: number } | null;
   queue: { t: number; k: number; ids: string[] }[];
-  gadget: { kind: number; run: number } | null;
+  gadget: { at: number; kind: number; run: number } | null;
+  downSince: number;
   aliveAt: number;
   track: { p: THREE.Vector3; at: number; snapAt: number } | null;
 }
@@ -377,6 +378,10 @@ const TOP_SPEED = 170;
 
 const RESPAWN_GAP_MS = 2500;
 
+const DOWN_BEFORE_RESPAWN_MS = RECOVER_TIME * 800;
+
+const SWAP_GAP_MS = 1500;
+
 const trackPose = (r: Remote, f: PilotFrame, respawned: boolean) => {
   const now = performance.now();
   const at = V(f.x, f.y, f.z);
@@ -388,10 +393,30 @@ const trackPose = (r: Remote, f: PilotFrame, respawned: boolean) => {
     return;
   }
 
-  const step = TOP_SPEED * Math.max(0.05, (now - t.at) / 1000);
+  const step = (TOP_SPEED * (now - t.at)) / 1000;
   const gap = at.sub(t.p);
   t.p.addScaledVector(gap, Math.min(1, step / Math.max(gap.length(), 1e-6)));
   t.at = now;
+};
+
+const observe = (r: Remote, f: PilotFrame, run: number) => {
+  const now = performance.now();
+
+  if (f.run === run && r.gadget?.run !== run) {
+    r.gadget = { at: now, kind: f.special, run };
+  } else if (r.gadget && f.special !== r.gadget.kind && now - r.gadget.at > SWAP_GAP_MS) {
+    r.gadget = { at: now, kind: f.special, run };
+  }
+
+  const wasDown = r.downSince > 0 && now - r.downSince > DOWN_BEFORE_RESPAWN_MS;
+  trackPose(r, f, f.life !== r.life && wasDown);
+
+  if (f.alive) {
+    r.aliveAt = now;
+    r.downSince = 0;
+  } else if (r.downSince === 0) {
+    r.downSince = now;
+  }
 };
 
 const eventKind = (event: string) => (event === "tow" ? "hook" : "zap") satisfies HitKind;
@@ -424,10 +449,34 @@ const takeSavedRaid = (level: number) => {
     const saved = rec(parseJson(raw));
 
     return num(saved.level) === level && Date.now() - num(saved.at) < 30_000
-      ? rec(saved.state)
+      ? { clock: num(saved.clock), start: num(saved.start), state: rec(saved.state) }
       : null;
   } catch {
     return null;
+  }
+};
+
+const shiftRun = (run: Run, by: number) => {
+  run.stageAt += by;
+  run.phaseAt += by;
+  run.chainUntil += by;
+  run.startAt += by;
+
+  if (run.ship) {
+    run.ship.arrival += by;
+  }
+};
+
+const reseat = (from: number, to: number) => {
+  try {
+    const seat = (localStorage.getItem(SEAT_KEY) ?? "").split(":");
+
+    if (seat[1] === String(from)) {
+      seat[1] = String(to);
+      localStorage.setItem(SEAT_KEY, seat.join(":"));
+    }
+  } catch {
+    // WARNING: storage can be refused; a reload then starts with full planes.
   }
 };
 
@@ -636,6 +685,7 @@ export class Game {
           drawn: null,
           aliveAt: 0,
           flame: 0,
+          downSince: 0,
           gadget: null,
           id,
           interp: new Interpolator<PilotPose>({ delayMs: 100, lerp: lerpPilot }),
@@ -653,15 +703,7 @@ export class Game {
 
       const run = this.run?.id ?? -2;
 
-      if (f.run === run && r.gadget?.run !== run) {
-        r.gadget = { kind: f.special, run };
-      }
-
-      if (f.alive) {
-        r.aliveAt = performance.now();
-      }
-
-      trackPose(r, f, f.life !== r.life);
+      observe(r, f, run);
 
       if (f.life !== r.life) {
         r.life = f.life;
@@ -780,7 +822,9 @@ export class Game {
       d && this.alone && d.run.phase !== "won" && d.run.phase !== "lost"
         ? JSON.stringify({
             at: Date.now(),
+            clock: this.now(),
             level: this.options.level,
+            start: Math.round(d.run.startAt),
             state: this.client?.sharedState,
           })
         : "";
@@ -1067,7 +1111,7 @@ export class Game {
 
   private hostTakeOver(state: JsonRecord) {
     const saved = state.run === undefined ? takeSavedRaid(this.options.level) : null;
-    const run = unpackRun((saved ?? state).run);
+    const run = unpackRun((saved?.state ?? state).run);
 
     if (!run) {
       this.startRun();
@@ -1079,8 +1123,13 @@ export class Game {
     const d = new Director(run, this.directorHooks());
     const clock = this.now();
 
+    if (saved) {
+      shiftRun(run, clock - saved.clock);
+      reseat(saved.start, Math.round(run.startAt));
+    }
+
     const left = saved
-      ? Object.entries(rec(saved.foes)).map(([id, v]) => {
+      ? Object.entries(rec(saved.state.foes)).map(([id, v]) => {
           this.mirrorFoe(id, unpackFoe(v), 0);
 
           return this.views.get(id);

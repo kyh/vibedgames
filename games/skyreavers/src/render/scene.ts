@@ -421,7 +421,8 @@ export class Stage {
     this.sight.far = dist + cam.near;
 
     const hit = this.firstSolid(solids);
-    let reach = hit === null ? dist : Math.max(3, hit - 2);
+    const cap = hit === null ? dist : Math.max(3, hit - 2);
+    let reach = cap;
 
     const ahead = back.clone().negate();
 
@@ -437,7 +438,7 @@ export class Stage {
       const near = this.firstSolid(solids);
 
       if (near !== null) {
-        reach = Math.max(11, reach - (ROOM - near));
+        reach = Math.min(cap, Math.max(11, reach - (ROOM - near)));
       }
     }
 
