@@ -678,7 +678,7 @@ export class Hud {
 
     let y = 128;
 
-    for (const w of s.warnings.slice(0, 2)) {
+    for (const w of s.wrecked ? [] : s.warnings.slice(0, 2)) {
       const blink = Math.sin(performance.now() / 90) > -0.4;
       g.font = `15px ${FONT}`;
       const tw = g.measureText(w).width + 40;
@@ -696,7 +696,7 @@ export class Hud {
       g.restore();
     }
 
-    for (const c of s.captions) {
+    for (const c of s.wrecked || s.phase === "clear" ? [] : s.captions) {
       const u = c.age / 1.1;
       const x = W / 2 + c.side * 140;
       const y2 = H * 0.42 - u * 40;

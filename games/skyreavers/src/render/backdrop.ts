@@ -12,34 +12,48 @@ interface Lobe {
   r: number;
 }
 
+const sprout = (rand: () => number, lobes: Lobe[], parent: Lobe, depth: number) => {
+  const count = depth === 0 ? 4 : 3;
+
+  for (let i = 0; i < count; i += 1) {
+    const a = mix(-2.75, -0.4, (i + rand()) / count);
+    const r = parent.r * mix(0.34, 0.58, rand()) * (depth === 0 ? 1 : 0.85);
+    const reach = parent.r * mix(0.62, 0.86, rand());
+    const child = { r, x: parent.x + Math.cos(a) * reach, y: parent.y + Math.sin(a) * reach };
+    lobes.push(child);
+
+    if (depth < 1 && r > 10 && rand() < 0.8) {
+      sprout(rand, lobes, child, depth + 1);
+    }
+  }
+};
+
 const cumulus = (rand: () => number) => {
   const base = CELL_H * 0.86;
   const lobes: Lobe[] = [];
-  const count = 5 + Math.floor(rand() * 3);
+  const count = 4 + Math.floor(rand() * 3);
+  const crown = mix(0.3, 0.7, rand());
 
   for (let i = 0; i < count; i += 1) {
     const u = i / (count - 1);
-    const bell = Math.sin(Math.PI * mix(0.12, 0.88, u));
-    const r = CELL_H * mix(0.11, 0.27, bell) * mix(0.8, 1.12, rand());
-    const x = CELL_W * mix(0.13, 0.87, u) + mix(-14, 14, rand());
-    const y = base - r * mix(0.45, 0.75, rand()) - bell * CELL_H * 0.12 * rand();
-    lobes.push({ r, x, y });
-
-    if (bell > 0.75 && rand() < 0.7) {
-      lobes.push({ r: r * 0.72, x: x + mix(-12, 12, rand()), y: y - r * 0.95 });
-    }
-
-    for (let j = 0; j < 3; j += 1) {
-      const a = mix(-2.4, -0.7, rand());
-      const rr = r * mix(0.35, 0.62, rand());
-      lobes.push({ r: rr, x: x + Math.cos(a) * r * 0.72, y: y + Math.sin(a) * r * 0.72 });
-    }
+    const bell = Math.exp(-(((u - crown) / 0.32) ** 2));
+    const r = CELL_H * mix(0.08, 0.25, bell) * mix(0.75, 1.15, rand());
+    const x = CELL_W * mix(0.12, 0.88, u) + mix(-18, 18, rand());
+    const y = base - r * mix(0.35, 0.6, rand()) - bell * CELL_H * 0.14 * rand();
+    const lobe = { r, x, y };
+    lobes.push(lobe);
+    sprout(rand, lobes, lobe, bell > 0.5 ? 0 : 1);
   }
 
-  lobes.sort((a, b) => b.y - a.y);
+  for (let i = 0; i < 10; i += 1) {
+    const r = CELL_H * mix(0.03, 0.07, rand());
+    lobes.push({ r, x: CELL_W * mix(0.06, 0.94, rand()), y: base - r * mix(0.1, 0.5, rand()) });
+  }
 
   return { base, lobes };
 };
+
+const SUN = { x: -0.45, y: 1 };
 
 const paintCloud = (
   mask: CanvasRenderingContext2D,
@@ -49,52 +63,61 @@ const paintCloud = (
   rand: () => number,
 ) => {
   const { base, lobes } = cumulus(rand);
+  const silhouette = document.createElement("canvas");
+  silhouette.width = CELL_W;
+  silhouette.height = CELL_H;
+  const sc = silhouette.getContext("2d");
+  const depth = document.createElement("canvas");
+  depth.width = CELL_W;
+  depth.height = CELL_H;
+  const dc = depth.getContext("2d");
+
+  if (!sc || !dc) {
+    return;
+  }
+
+  sc.beginPath();
+  sc.rect(0, 0, CELL_W, base);
+  sc.clip();
+  sc.fillStyle = "#000";
+
+  for (const l of lobes) {
+    sc.beginPath();
+    sc.arc(l.x, l.y, l.r, 0, TAU);
+    sc.fill();
+  }
+
+  dc.fillStyle = "rgb(255,0,0)";
+  dc.fillRect(0, 0, CELL_W, CELL_H);
+  dc.globalAlpha = 0.11;
+
+  for (let k = 1; k <= 12; k += 1) {
+    const step = 2.2 * k ** 1.25;
+    dc.drawImage(silhouette, -SUN.x * step, SUN.y * step);
+  }
+
+  dc.globalAlpha = 1;
+  dc.globalCompositeOperation = "destination-in";
+  dc.drawImage(silhouette, 0, 0);
+  dc.globalCompositeOperation = "source-over";
+  const belly = dc.createLinearGradient(0, base - CELL_H * 0.3, 0, base);
+  belly.addColorStop(0, "rgba(40,0,0,0)");
+  belly.addColorStop(1, "rgba(40,0,0,0.75)");
+  dc.globalCompositeOperation = "source-atop";
+  dc.fillStyle = belly;
+  dc.fillRect(0, 0, CELL_W, base);
+  dc.globalCompositeOperation = "source-over";
+
   mask.save();
   light.save();
   mask.translate(ox, oy);
   light.translate(ox, oy);
-  mask.beginPath();
-  mask.rect(0, 0, CELL_W, base);
-  mask.clip();
-  light.beginPath();
-  light.rect(0, 0, CELL_W, base);
-  light.clip();
-  mask.filter = "blur(3px)";
-  light.filter = "blur(7px)";
-  mask.fillStyle = "#fff";
-
-  for (const l of lobes) {
-    mask.beginPath();
-    mask.arc(l.x, l.y, l.r, 0, TAU);
-    mask.fill();
-  }
-
-  for (const l of lobes) {
-    const g = light.createRadialGradient(
-      l.x - l.r * 0.28,
-      l.y - l.r * 0.5,
-      l.r * 0.08,
-      l.x,
-      l.y,
-      l.r * 1.02,
-    );
-
-    const top = Math.round(mix(225, 255, (base - l.y) / CELL_H));
-    g.addColorStop(0, `rgb(${top},0,0)`);
-    g.addColorStop(0.6, "rgb(185,0,0)");
-    g.addColorStop(1, "rgb(130,0,0)");
-    light.fillStyle = g;
-    light.beginPath();
-    light.arc(l.x, l.y, l.r, 0, TAU);
-    light.fill();
-  }
-
-  light.filter = "none";
-  const belly = light.createLinearGradient(0, base - CELL_H * 0.42, 0, base);
-  belly.addColorStop(0, "rgba(50,0,0,0)");
-  belly.addColorStop(1, "rgba(50,0,0,0.85)");
-  light.fillStyle = belly;
-  light.fillRect(0, 0, CELL_W, base);
+  light.fillStyle = "rgb(90,0,0)";
+  light.fillRect(0, 0, CELL_W, CELL_H);
+  light.filter = "blur(2.5px)";
+  light.drawImage(depth, 0, 0);
+  mask.filter = "blur(1.5px)";
+  mask.drawImage(silhouette, 0, 0);
   mask.restore();
   light.restore();
 };

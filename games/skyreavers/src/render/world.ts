@@ -174,6 +174,91 @@ const strongholdHull = (b: Art, x: number, z: number) => {
   }
 };
 
+const deckBlock = (b: Art, raw: number, px: number, py: number, pz: number, j: number) => {
+  const out = 0.206;
+  const side = Math.abs(Math.sin(raw)) > Math.abs(Math.cos(raw));
+  const ox = side ? Math.sign(Math.sin(raw)) : 0;
+  const oz = side ? 0 : Math.sign(Math.cos(raw));
+  const a = Math.atan2(ox, oz);
+  const sx = oz;
+  const sz = -ox;
+
+  for (const k of [-1, 1]) {
+    const lit = (j + k + 2) % 3 === 0;
+    b.box(
+      [px + ox * out + sx * k * 0.1, py - 0.035, pz + oz * out + sz * k * 0.1],
+      [0.08, 0.07, 0.02],
+      lit ? C.lemon : 0x2a_1d_33,
+      lit ? 4 : 1,
+      [0, a, 0],
+    );
+  }
+
+  const top = py + 0.155;
+
+  if (j % 3 === 0) {
+    b.rod(
+      [px - sx * 0.08, top, pz - sz * 0.08],
+      [px - sx * 0.08, top + 0.1, pz - sz * 0.08],
+      0.035,
+      C.steel,
+      0,
+      8,
+    );
+    b.rod(
+      [px - sx * 0.08, top + 0.1, pz - sz * 0.08],
+      [px - sx * 0.08, top + 0.12, pz - sz * 0.08],
+      0.045,
+      C.ink,
+      0,
+      8,
+    );
+  } else if (j % 3 === 1) {
+    b.box([px, top + 0.012, pz], [0.16, 0.025, 0.12], C.steel, 0, [0, a, 0]);
+    b.box([px, top + 0.03, pz], [0.12, 0.012, 0.02], C.brass, 0, [0, a, 0]);
+  } else {
+    for (const k of [-1, 1]) {
+      b.box(
+        [px + sx * k * 0.09, top + 0.03, pz + sz * k * 0.09],
+        [0.09, 0.06, 0.09],
+        k > 0 ? 0x8a_5a_3a : 0x6e_44_2c,
+        0,
+        [0, a + 0.3 * k, 0],
+      );
+    }
+  }
+
+  for (const k of [-1, 0, 1]) {
+    b.rod(
+      [px + ox * 0.2 + sx * k * 0.19, top, pz + oz * 0.2 + sz * k * 0.19],
+      [px + ox * 0.2 + sx * k * 0.19, top + 0.07, pz + oz * 0.2 + sz * k * 0.19],
+      0.008,
+      C.iron,
+      0,
+      4,
+    );
+  }
+
+  b.rod(
+    [px + ox * 0.2 - sx * 0.19, top + 0.07, pz + oz * 0.2 - sz * 0.19],
+    [px + ox * 0.2 + sx * 0.19, top + 0.07, pz + oz * 0.2 + sz * 0.19],
+    0.008,
+    C.brass,
+    0,
+    4,
+  );
+};
+
+const deckFloor = (b: Art) => {
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * TAU) / 8 + 0.2;
+    b.box([Math.sin(a) * 0.5, 0.183, Math.cos(a) * 0.5], [0.012, 0.006, 0.95], C.ink, 1, [0, a, 0]);
+  }
+
+  b.ring([0, 0.184, 0], 0.62, 0.008, C.brass, 0, [PI / 2, 0, 0], 32);
+  b.ring([0, 0.184, 0], 0.3, 0.008, C.brass, 0, [PI / 2, 0, 0], 24);
+};
+
 export const stronghold = (
   parent: THREE.Object3D,
   spin: Spinner[],
@@ -200,7 +285,10 @@ export const stronghold = (
     b.box([px, py, pz], [0.4, 0.25, 0.41], j % 2 ? C.iron : c);
     b.box([px, py + 0.118, pz], [0.44, 0.067, 0.44], C.ink);
     b.box([px, py + 0.006, pz], [0.42, 0.065, 0.42], j % 2 ? C.brass : C.graphite);
+    deckBlock(b, a, px, py, pz, j);
   }
+
+  deckFloor(b);
 
   if (armed) {
     const legs = [
@@ -353,6 +441,95 @@ const spireDressing = (b: Art, rand: () => number) => {
   );
 };
 
+const spireFacade = (b: Art, rand: () => number) => {
+  for (const [lo, hi, r, n] of [
+    [-1.27, -0.76, 0.8, 12],
+    [-0.73, -0.33, 0.55, 9],
+  ] as const) {
+    for (let i = 0; i < n; i += 1) {
+      const a = ((i + 0.5) * TAU) / n;
+      b.box(
+        [Math.sin(a) * r, (lo + hi) / 2, Math.cos(a) * r],
+        [0.045, hi - lo, 0.05],
+        0x5a_2c_3a,
+        0,
+        [0, a, 0],
+      );
+    }
+  }
+
+  for (const [y, r, n, lit] of [
+    [-0.96, 0.79, 12, 4],
+    [-0.42, 0.56, 9, 3],
+  ] as const) {
+    for (let i = 0; i < n; i += 1) {
+      const a = (i * TAU) / n;
+      const on = i % lit === 1;
+      b.box(
+        [Math.sin(a) * r, y, Math.cos(a) * r],
+        [0.085, 0.13, 0.03],
+        on ? C.lemon : 0x2a_1d_33,
+        on ? 4 : 1,
+        [0, a, 0],
+      );
+      b.box(
+        [Math.sin(a) * (r + 0.012), y + 0.085, Math.cos(a) * (r + 0.012)],
+        [0.11, 0.03, 0.04],
+        0xff_d0_8a,
+        0,
+        [0, a, 0],
+      );
+    }
+  }
+
+  b.ring([0, -0.745, 0], 0.835, 0.022, C.brass, 0, [PI / 2, 0, 0], 28);
+  b.ring([0, -0.315, 0], 0.575, 0.018, C.brass, 0, [PI / 2, 0, 0], 24);
+
+  for (let i = 0; i < 7; i += 1) {
+    const a = rand() * TAU;
+    const r = mix(0.2, 0.62, rand());
+    const top = mix(-1.75, -1.45, rand());
+    const len = mix(0.35, 0.9, rand());
+    b.rod(
+      [Math.sin(a) * r, top, Math.cos(a) * r],
+      [Math.sin(a) * r * 0.8, top - len, Math.cos(a) * r * 0.8],
+      mix(0.07, 0.13, rand()),
+      i % 2 ? 0x7e_55_73 : 0x94_48_62,
+      0,
+      6,
+      0.01,
+    );
+  }
+
+  for (let i = 0; i < 4; i += 1) {
+    const a = ((i + rand() * 0.5) * TAU) / 4;
+    const r = 0.96;
+    const drop = mix(0.25, 0.5, rand());
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    b.rod([x, -1.43, z], [x, -1.43 - drop, z], 0.006, C.iron, 0, 4);
+    b.box([x, -1.47 - drop, z], [0.05, 0.07, 0.05], C.iron, 0, [0, a, 0]);
+    b.orb([x, -1.47 - drop, z], [0.03, 0.04, 0.03], C.lemon, 4);
+  }
+
+  const hut = rand() * TAU;
+  const hx = Math.sin(hut) * 0.3;
+  const hz = Math.cos(hut) * 0.3;
+  b.box([hx, 0.07, hz], [0.2, 0.14, 0.16], 0xff_d9_a8, 0, [0, hut, 0]);
+  b.box([hx, 0.06, hz], [0.06, 0.07, 0.17], C.ink, 1, [0, hut, 0]);
+  b.prism(
+    [
+      [hx - 0.13, 0.14, hz - 0.11],
+      [hx + 0.13, 0.14, hz - 0.11],
+      [hx + 0.13, 0.14, hz + 0.11],
+      [hx - 0.13, 0.14, hz + 0.11],
+    ],
+    0.03,
+    C.blood,
+  );
+  b.rod([hx, 0.14, hz], [hx, 0.26, hz], 0.09, C.blood, 0, 4, 0.01);
+};
+
 export const spire = (
   parent: THREE.Object3D,
   rand: () => number,
@@ -414,6 +591,7 @@ export const spire = (
   }
 
   spireDressing(b, rand);
+  spireFacade(b, rand);
 
   for (const j of [-1, 0, 1]) {
     const h = j === 0 ? 0.427 : 0.289;
