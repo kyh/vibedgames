@@ -52,7 +52,7 @@ const oceanMaterial = (hangar: boolean) =>
         float band = swell(vec2(atan(dir.z, dir.x) * 22., d * .055 - t * .4));
         float streak = smoothstep(.55, .85, band) * smoothstep(600., 1700., d) * (1. - smoothstep(3000., 3600., d)) * (1. - .6 * wx.z);
         c = mix(c, vec3(.33, .43, .62), hz * .74);
-        c = mix(c, vec3(1., .83, .64), streak * .3);
+        c = mix(c, vec3(.95, .97, 1.), streak * .3);
         c = mix(c, vec3(1., .594, .226), glint * (.21 + .52 * hz + .19 * h));
         c += vec3(.891, .533, .197) * glint * smoothstep(.594, .747, light);
         c = mix(c, vec3(1., .969, .681), glint * smoothstep(.705, .73, light));
@@ -63,7 +63,10 @@ const oceanMaterial = (hangar: boolean) =>
         copper += vec3(.946, .639, .385) * glint * smoothstep(.645, .707, light);
         copper += vec3(.42, .36, .4) * smoothstep(.783, .808, light);
         c = mix(c, copper, wx.x);
-        vec3 edge = mix(mix(vec3(.971, .616, .415), vec3(1., .56, .44), wx.x), vec3(.34, .39, .39), wx.z);
+        vec3 slate = mix(vec3(.1, .17, .2), vec3(.24, .32, .34), .7 * h + .4 * light) + vec3(.3, .34, .34) * hz * .6;
+        c = mix(c, slate, wx.z * .85);
+        vec3 edge = mix(mix(vec3(.47, .56, .72), vec3(.52, .37, .52), wx.x), vec3(.3, .36, .37), wx.z);
+        edge = mix(edge, vec3(.971, .616, .415), hangar);
         c = mix(c, edge, smoothstep(mix(2500., 492., hangar), mix(3650., 1720., hangar), d));
         vec3 night = mix(vec3(.013, .038, .142), vec3(.012, .247, .421), .697 * h + .357 * light);
         night += vec3(.184, .627, .823) * (.416 * glint * light + smoothstep(.711, .758, light) * (.186 + .764 * glint));
@@ -602,6 +605,28 @@ const spireRock = (b: Art, rand: () => number) => {
   }
 
   b.orb([0, -3.36, 0], [0.12, 0.1, 0.12], 0x9b_ff_ea, 4, undefined, 6);
+
+  for (const y of [-1.86, -2.2, -2.62, -3.02]) {
+    b.ring([0, y, 0], coneRadius(y) * 1.02, 0.012, 0x3a_24_40, 1, [PI / 2, 0, 0], 20);
+  }
+
+  for (let i = 0; i < 16; i += 1) {
+    const a = rand() * TAU;
+    const top = mix(-2.7, -1.75, rand());
+    const low = top - mix(0.25, 0.6, rand());
+    const bend = a + mix(-0.15, 0.15, rand());
+    const r0 = coneRadius(top) * 1.015;
+    const r1 = coneRadius(low) * 1.015;
+    b.rod(
+      [Math.sin(a) * r0, top, Math.cos(a) * r0],
+      [Math.sin(bend) * r1, low, Math.cos(bend) * r1],
+      0.01,
+      0x3a_24_40,
+      1,
+      4,
+      0.004,
+    );
+  }
 };
 
 export const spire = (
@@ -934,12 +959,14 @@ const cloudBanks = (parent: THREE.Object3D) => {
         }
         if (massSum < .015) discard;
         float value = clamp(energy / massSum, 0., 1.);
-        vec3 shade = mix(vec3(.472, .426, .632), vec3(.34, .24, .42), wx.x);
-        vec3 lit = mix(vec3(1., .977, .853), vec3(1., .8, .55), wx.x);
-        vec3 mid = mix(vec3(.983, .69, .559), vec3(.88, .52, .47), wx.x);
+        vec3 shade = mix(vec3(.5, .52, .7), vec3(.34, .24, .42), wx.x);
+        vec3 lit = mix(vec3(1., 1., .97), vec3(1., .8, .55), wx.x);
+        vec3 mid = mix(vec3(.88, .88, .94), vec3(.88, .52, .47), wx.x);
         shade = mix(shade, vec3(.043, .078, .19), wx.y);
         mid = mix(mid, vec3(.204, .293, .491), wx.y);
         lit = mix(lit, vec3(.437, .714, .908), wx.y);
+        shade = mix(shade, vec3(.18, .21, .23), wx.z);
+        mid = mix(mid, vec3(.32, .36, .37), wx.z);
         lit = mix(lit, vec3(.5, .56, .56), wx.z);
         vec3 c = mix(shade, mid, smoothstep(.11, .614, value));
         c = mix(c, lit, smoothstep(.43, .927, value));
@@ -981,6 +1008,7 @@ const cloudBanks = (parent: THREE.Object3D) => {
 
 export interface World {
   group: THREE.Group;
+  solids: THREE.Object3D[];
   update: (t: number) => void;
 }
 
@@ -990,10 +1018,12 @@ export const buildWorld = (parent: THREE.Object3D) => {
   const rand = seeded(613);
   const range = (lo: number, hi: number) => mix(lo, hi, rand());
   ocean(group, -307, false);
+  const solids: THREE.Object3D[] = [];
 
   for (const [j, [x, y, z]] of GUN_BASES.entries()) {
     const fort = stronghold(group, spin, x, y - 35, z, 48, true);
     fort.rotation.y = (TAU * j) / 3;
+    solids.push(fort);
   }
 
   for (let i = 0; i < 10; i += 1) {
@@ -1066,6 +1096,7 @@ export const buildWorld = (parent: THREE.Object3D) => {
 
   return {
     group,
+    solids,
     update: (t: number) => {
       for (const s of spin) {
         s.fn(s.obj, t);

@@ -82,6 +82,7 @@ interface Remote {
   queue: { t: number; k: number; ids: string[] }[];
   gadget: { kind: number; run: number } | null;
   aliveAt: number;
+  track: { p: THREE.Vector3; at: number; snapAt: number } | null;
 }
 
 interface Queued {
@@ -372,6 +373,27 @@ const ownsWeapon = (r: Remote, kind: HitKind, run: number) => {
 
 const AIM_COS = 0.6;
 
+const TOP_SPEED = 170;
+
+const RESPAWN_GAP_MS = 2500;
+
+const trackPose = (r: Remote, f: PilotFrame, respawned: boolean) => {
+  const now = performance.now();
+  const at = V(f.x, f.y, f.z);
+  const t = r.track;
+
+  if (!t || (respawned && now - t.snapAt > RESPAWN_GAP_MS)) {
+    r.track = { at: now, p: at, snapAt: now };
+
+    return;
+  }
+
+  const step = TOP_SPEED * Math.max(0.05, (now - t.at) / 1000);
+  const gap = at.sub(t.p);
+  t.p.addScaledVector(gap, Math.min(1, step / Math.max(gap.length(), 1e-6)));
+  t.at = now;
+};
+
 const eventKind = (event: string) => (event === "tow" ? "hook" : "zap") satisfies HitKind;
 
 const SEAT_KEY = "skyreavers:seat";
@@ -623,6 +645,7 @@ export class Game {
           queue: [],
           shots: f.shots,
           tether: null,
+          track: null,
           v: V(),
         };
         this.remotes.set(id, r);
@@ -637,6 +660,8 @@ export class Game {
       if (f.alive) {
         r.aliveAt = performance.now();
       }
+
+      trackPose(r, f, f.life !== r.life);
 
       if (f.life !== r.life) {
         r.life = f.life;
@@ -722,7 +747,7 @@ export class Game {
       return false;
     }
 
-    const to = e.p.clone().sub(r.p);
+    const to = e.p.clone().sub(r.track?.p ?? r.p);
 
     if (to.length() >= REACH[kind] || !ownsWeapon(r, kind, this.run?.id ?? -2)) {
       return false;

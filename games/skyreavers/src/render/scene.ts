@@ -101,6 +101,7 @@ export class Stage {
   private readonly templates = new Map<string, THREE.Object3D>();
   private lead = 0;
   private fov = 58;
+  private readonly sight = new THREE.Raycaster();
   quake = 0;
   hull: Hull | null = null;
   width = 1;
@@ -360,6 +361,7 @@ export class Stage {
       .addScaledVector(r, -this.lead * 0.825);
     this.clearHull(cam.position);
     clearColumns(cam.position);
+    this.keepSight(pose.p);
     cam.up
       .copy(up)
       .applyAxisAngle(
@@ -390,6 +392,36 @@ export class Stage {
     }
 
     this.commit();
+  }
+
+  private keepSight(target: THREE.Vector3) {
+    const cam = this.camera;
+    const back = cam.position.clone().sub(target);
+    const dist = back.length();
+
+    if (dist < 0.01) {
+      return;
+    }
+
+    const solids = this.ship.root.visible
+      ? [this.ship.root, ...this.world.solids]
+      : this.world.solids;
+
+    this.sight.camera = cam;
+    this.sight.set(target, back.divideScalar(dist));
+    this.sight.far = dist + cam.near;
+
+    const hit = this.sight
+      .intersectObjects(solids, true)
+      .find((h) => h.object instanceof THREE.Mesh);
+
+    if (!hit) {
+      return;
+    }
+
+    const room = Math.max(3, hit.distance - 2);
+    cam.position.copy(target).addScaledVector(back, Math.min(dist, room));
+    cam.near = Math.min(cam.near, Math.max(0.5, room * 0.45));
   }
 
   private clearHull(eye: THREE.Vector3) {

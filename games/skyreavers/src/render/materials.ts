@@ -14,7 +14,7 @@ const haze = `
   uniform vec4 wx;
   vec3 haze(vec3 c, float z) {
     float density = 1. - exp(-max(z - 70., 0.) * .00084);
-    vec3 day = mix(vec3(.39, .37, .6), vec3(1., .64, .45), smoothstep(600., 1950., z));
+    vec3 day = mix(vec3(.42, .47, .66), vec3(.8, .85, .9), smoothstep(600., 1950., z));
     vec3 dusk = mix(vec3(.45, .25, .5), vec3(1., .42, .3), smoothstep(500., 1800., z));
     vec3 night = mix(vec3(.11, .19, .39), vec3(.2, .42, .57), smoothstep(280., 1650., z));
     vec3 storm = vec3(.3, .35, .36) + wx.w * vec3(.21, .28, .45);
@@ -86,10 +86,19 @@ const celFragment = `
     } else if (vKind < 1.5) {
       color = base;
     } else if (vKind < 2.5) {
-      color = v < -.32 ? vec3(.43, .35, .52) - .045 * tone
+      vec3 warm = v < -.32 ? vec3(.43, .35, .52) - .045 * tone
         : v < -.09 ? vec3(.79, .47, .5)
         : v < .25 ? vec3(1., .65, .43)
         : v < .57 ? vec3(1., .87, .64) : vec3(1., .98, .87);
+      vec3 cool = v < -.32 ? vec3(.5, .52, .7) - .045 * tone
+        : v < -.09 ? vec3(.72, .74, .88)
+        : v < .25 ? vec3(.9, .9, .96)
+        : v < .57 ? vec3(.99, .98, .98) : vec3(1.);
+      vec3 grey = v < -.32 ? vec3(.2, .23, .26) - .03 * tone
+        : v < -.09 ? vec3(.3, .34, .36)
+        : v < .25 ? vec3(.4, .44, .45)
+        : v < .57 ? vec3(.5, .54, .55) : vec3(.6, .64, .64);
+      color = mix(mix(cool, warm, wx.x), grey, wx.z);
       color = mix(color, vec3(1., .93, .7), smoothstep(.77, .99, 1. - facing) * .43);
     } else if (vKind < 3.5) {
       float shine = dot(n, normalize(vec3(-.27, .82, -.5)));
