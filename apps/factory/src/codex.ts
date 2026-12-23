@@ -5,6 +5,7 @@ import type { JsonValue } from "./json.ts";
 import type { Activity } from "./reporter.ts";
 import type { RunOptions, RunResult } from "./runner.ts";
 import { bestEffort } from "./best-effort.ts";
+import { inheritedEnv } from "./env.ts";
 import { onLines } from "./lines.ts";
 
 const STDERR_TAIL_MAX = 16_000;
@@ -231,7 +232,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   try {
     child = spawn(opts.bin, args, {
       cwd: opts.cwd,
-      env: { ...process.env },
+      env: inheritedEnv(),
       signal: opts.signal,
       stdio: ["ignore", "pipe", "pipe"],
     });

@@ -143,23 +143,19 @@ pnpm smoke    # anti-framing headers, sign-in by a code (and a foreign origin's 
 
 CI's `smoke` job runs the same against `pnpm -F @repo/web dev` on a fresh `pnpm bootstrap --yes`. `SMOKE_URL` points it elsewhere, but its code is minted in the local D1, so the signed-in steps run locally only.
 
-Runtime — the web app and the example games are both browser-reachable. `vg playtest` is the one browser driver (a passthrough to agent-browser; it installs itself and its browser on first use, so there is nothing to set up beyond `pnpm dogfood`). With `pnpm dev:web` running:
+Evidence — `pnpm prove <flow>` drives one feature in Chromium against the same server and keeps `before.png`, `after.png`, `a11y.txt` and `result.json` in `.evidence/<flow>/` for the PR to cite; `--list` is the map. It undoes what it makes, refuses a target off this machine and is no gate. A visible change with no flow adds one to `scripts/prove/flows.ts`.
+
+Runtime — the web app and the example games are both browser-reachable. `vg playtest` is the one browser driver (agent-browser, which it installs on first use). With `pnpm dev:web` running:
 
 ```sh
 vg playtest open http://localhost:5173/auth/login
 vg playtest fill '[data-test="email-input"]' user@vibedgames.com
 vg playtest press Enter                       # sends a code; the form asks for it
 vg playtest fill '[data-test="code-input"]' "$(pnpm --silent sign-in-code)"   # a full code submits; lands on /home
-vg playtest open http://localhost:5173/settings
-vg playtest snapshot                          # accessibility tree with @eN refs
-vg playtest fill @e10 my-key                  # refs come from the snapshot above
-vg playtest click @e12                        # "Create key" — the list should refresh
-vg playtest screenshot /tmp/after.png
+vg playtest snapshot                          # accessibility tree with @eN refs to fill and click
 ```
 
 Agents working in parallel each pass their own `--session <name>` to `vg playtest`, or they share one browser. Locate by `snapshot -i` refs or `find role … --name`, never `find text`, which can match a hidden duplicate label. A background tab gets no animation frames, so menus won't open: `vg playtest tab keep live` fixes it.
-
-The auth form uses react-hook-form, so prefer the `data-test` attributes over positional refs for the email and code fields; everything else is reliable off `snapshot`.
 
 Six flows cover all ten `useMutation` sites in the app: `/settings` (create + revoke an API key), `/admin` → Credit codes (create + revoke a code), `/admin` → Users (create a user, grant credits, then re-check `/settings`), `/home` (delete a game), `/settings` again (click "Have a code? Redeem it" and type `DEV123` into the dialog — that is the `credits.redeem` mutation; a second redeem by the same account answers 409; the buy buttons, which fire `credits.checkout`, render only when both `STRIPE_*` keys are set — without them `credits.me` reports `purchasesEnabled: false` and the section offers a code button instead), `/settings` → Connected apps (Disconnect an app, after `vg login` against the dev server has connected the CLI). `/device` is not a `useMutation` site: `vg login` against the dev server prints a code, and its page approves or denies it through the auth client.
 
@@ -167,7 +163,7 @@ Six flows cover all ten `useMutation` sites in the app: `/settings` (create + re
 
 | Surface       | Dev command                         | Where                      | Agent-verifiable at runtime?                          |
 | ------------- | ----------------------------------- | -------------------------- | ----------------------------------------------------- |
-| Web app       | `pnpm dev:web`                      | `:5173`                    | **Yes** — `vg playtest`, or curl for the API routes   |
+| Web app       | `pnpm dev:web`                      | `:5173`                    | **Yes** — `pnpm prove`, `vg playtest`, or curl (API)  |
 | `vg` CLI      | `pnpm dogfood`                      | `vg` on PATH               | **Yes** — `VG_API_URL` + `VG_TOKEN`, `--json` output  |
 | Party (DO)    | `pnpm dev:party`                    | `:8787` (`cf dev` default) | Partly — WebSocket protocol, no UI                    |
 | Games worker  | `pnpm dev:games`                    | `:3002`                    | Partly — curl; serves R2 bundles, no local fixtures   |
@@ -299,7 +295,7 @@ Schema workflow: edit `packages/db/src/drizzle-schema*.ts` → `pnpm db:push` (l
 - **`vg deploy` against the dev Worker stays local.** Upload and download URLs are signed `/api/upload` / `/api/download` URLs on the request's own host, streamed through the `GAMES_BUCKET` binding (`packages/service/src/storage/signed-urls.ts`), so bytes land in the Miniflare bucket whether you address it as `localhost` or `127.0.0.1`.
 - **Never write to remote D1.** Three commands reach production, each prints its plan and waits for a typed `yes`, and agents are denied all of them (`*push-remote*`, every `cf d1` command, and `--remote` on `wrangler`, `admin:create`, `invite:create` and `d1-execute`, in `.claude/settings.json`; `cf` reaches the remote resource unless given `--local`, and local D1 never goes through it): `pnpm db:push-remote` (the schema; the only one that reads `.env.production.local`), and `pnpm admin:create -- … --remote` and `pnpm invite:create -- … --remote`, which hand `packages/db/d1-execute.ts` a batch of statements whose values are bound parameters (`cf d1 query --batch`), never text inside the SQL; it refuses `--remote` when stdin is not a terminal, and a SQL file (`--file`, the seed) only ever runs locally. `/admin` creates users and credit codes without either script. `pnpm -F @repo/db push:preview` reaches the preview database, from Workers Builds. `pnpm db:push`, `db:studio`, `db:seed-local` and `db:local` are local-only.
 - **Every mutation invalidates exactly the query keys it touches**, in its own `onSuccess`. There is no blanket invalidation in the query client; if a write should refresh a list, say so at the call site.
-- **Follow the upstream guide, and record it.** A convention here follows a tool's own documented practice. The `practices-*` skills (`.agents/skills/`, one per area: tooling, cloudflare, drizzle, better-auth, orpc, tanstack-start, ui, testing) say how this repo does each thing and link the public page it follows; they load when you work in that area. Read the linked page before building, since the link is the source of truth. Adding or changing a convention means adding or changing its row in the same commit. No row without a link.
+- **Follow the upstream guide, and record it.** A convention here follows a tool's own documented practice. The `practices-*` skills (`.agents/skills/`, one per area: development, tooling, cloudflare, drizzle, better-auth, orpc, tanstack-start, ui, testing) say how this repo does each thing and link the public page it follows; they load when you work in that area. Read the linked page before building, since the link is the source of truth. Adding or changing a convention means adding or changing its row in the same commit. No row without a link.
 - **No `any`, no non-null `!`, no `as` casts. Kebab-case filenames.** Make illegal states unrepresentable.
 - **Package walls are lint-enforced** (`no-restricted-imports` overrides in `oxlint.config.ts`). `@repo/contract` imports neither `@repo/db` nor `@repo/service`, nor a Node built-in outside its tests: it ships to browsers and the CLI bundle. `apps/cli`, `apps/party` and `packages/ui` import neither. `apps/web` imports `@repo/db` only in `src/auth/server.ts`, where the D1 binding arrives per request and becomes the client it hands `@repo/service`. `apps/games` may: it is a Worker with its own D1 binding that reads one row per request and runs no procedure.
 - **Node runs the TypeScript.** Scripts and tests run on plain `node` (`node file.ts`, `node --test`, spawned children included): no tsx, no loader, no build step. Type stripping resolves nothing for you, so an import names the file: relative and `#/` imports carry `.ts`/`.tsx` in every workspace (`import/extensions` and `tsc` enforce it) and syntax must be erasable. Node-run workspaces extend `@kyh/tsconfig/node.json`; web and factory extend `base.json` and set `erasableSyntaxOnly` and `verbatimModuleSyntax` themselves. The published packages (`multiplayer`, `gamepad`, `playtest`) build with that config too, so `rewriteRelativeImportExtensions` emits `.js`. The games follow the same rule: their Vite sources import with `.ts` extensions (`allowImportingTsExtensions`, `erasableSyntaxOnly`, `verbatimModuleSyntax`), so their `tools/` and tests run on plain `node` too. Node has no `import.meta.env`, so a module a tool reaches reads it lazily or, as crazy-waymo does, through a `#vite-env` subpath import whose `node` condition stands in for Vite.
@@ -365,6 +361,7 @@ pnpm plugin:openai    # Zip apps/openai-plugin with skills/ for the ChatGPT/Code
 pnpm trailer:capture  # Capture trailer shots from one example game (scripts/trailer-capture.ts)
 pnpm verify           # typecheck + lint + format + knip + test (run before every push)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)
+pnpm prove            # Drive a feature in Chromium and keep the evidence in .evidence/ (`--list`, `--all`)
 pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)
 ```
 

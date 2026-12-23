@@ -4,6 +4,8 @@ import { flagValue, poll, reachable, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 
+import { smokeBrowser } from "./env.ts";
+
 const gameDir = path.resolve(import.meta.dirname, "..");
 
 const partyArg = flagValue("--party", process.argv) ?? "8787";
@@ -56,8 +58,10 @@ const startDev = async () => {
   return { base, stop: () => vite.kill() };
 };
 
-const launch = async () =>
-  await chromium.launch({
+const launch = async () => {
+  const executablePath = smokeBrowser();
+
+  return await chromium.launch({
     args: [
       "--disable-background-timer-throttling",
       "--disable-backgrounding-occluded-windows",
@@ -66,11 +70,10 @@ const launch = async () =>
       "--use-angle=swiftshader",
       "--enable-unsafe-swiftshader",
     ],
-    ...(process.env.SMOKE_BROWSER === undefined || process.env.SMOKE_BROWSER === ""
-      ? { channel: "chrome" }
-      : { executablePath: process.env.SMOKE_BROWSER }),
+    ...(executablePath === undefined ? { channel: "chrome" } : { executablePath }),
     headless: true,
   });
+};
 
 const phase = async (page: Page, want: string, label: string, timeoutMs = 90_000) =>
   await waitForArg(

@@ -69,3 +69,6 @@ games/*/captures/
 
 # pnpm plugin:openai output
 /vibedgames-*.zip
+
+# pnpm prove output
+.evidence/

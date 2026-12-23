@@ -3,6 +3,7 @@ import { afterEach, test } from "node:test";
 
 import { fetchLatestVersion, isNewerVersion } from "../update.ts";
 import { makeCleanups, makeTestServer } from "../../../test/_helpers.ts";
+import { stubEnv } from "../../../test/env.ts";
 
 const { cleanups, drain } = makeCleanups();
 
@@ -22,15 +23,7 @@ const useRegistry = async () => {
     res.end(version !== undefined && version !== "" ? JSON.stringify({ version }) : "{}");
   });
 
-  const previous = process.env.VG_REGISTRY_URL;
-  process.env.VG_REGISTRY_URL = `http://127.0.0.1:${port}`;
-  cleanups.push(() => {
-    if (previous === undefined) {
-      delete process.env.VG_REGISTRY_URL;
-    } else {
-      process.env.VG_REGISTRY_URL = previous;
-    }
-  });
+  stubEnv(cleanups, { VG_REGISTRY_URL: `http://127.0.0.1:${port}` });
 };
 
 test("fetchLatestVersion asks the registry for the named package, scoped or not", async () => {

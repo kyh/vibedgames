@@ -4,9 +4,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { inSequence } from "@repo/smoke";
 
-const URL = process.env.VG_URL ?? "http://localhost:5194/?viewer=1";
+import { sharedSession, viewerUrl } from "./env.ts";
+
+const URL = viewerUrl();
 const OUT = process.argv[2] ?? "fx-shots";
-const SHARED_SESSION = process.env.VG_SESSION;
+const SHARED_SESSION = sharedSession();
 const SESSION = SHARED_SESSION ?? `battle-arena-fx-${process.pid}`;
 
 const ERUPTION =
@@ -232,7 +234,7 @@ const main = async () => {
     await openBrowser(0);
     results = await inSequence(SHOTS, shoot);
   } finally {
-    if (SHARED_SESSION === undefined || SHARED_SESSION === "") {
+    if (SHARED_SESSION === undefined) {
       try {
         ab("close");
       } catch (closeError) {

@@ -11,6 +11,8 @@ import {
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
+import { codexHomeOverride, inheritedEnv, pathStartingWith } from "./env.ts";
+
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
 const CLI_ENTRY = path.join(REPO_ROOT, "apps", "cli", "dist", "index.js");
@@ -50,10 +52,7 @@ export const createWorkspace = (label: string, apiUrl: string) => {
   const codexHome = path.join(root, "codex-home");
   const zdotdir = path.join(root, "zdotdir");
 
-  const codexAuth = path.join(
-    process.env.CODEX_HOME ?? path.join(homedir(), ".codex"),
-    "auth.json",
-  );
+  const codexAuth = path.join(codexHomeOverride() ?? path.join(homedir(), ".codex"), "auth.json");
 
   mkdirSync(path.dirname(log), { recursive: true });
   mkdirSync(bin);
@@ -91,9 +90,9 @@ export const createWorkspace = (label: string, apiUrl: string) => {
   );
 
   const env = {
-    ...process.env,
+    ...inheritedEnv(),
     CODEX_HOME: codexHome,
-    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    PATH: pathStartingWith(bin),
     VG_EVAL_CLI: CLI_ENTRY,
     VG_EVAL_LOG: log,
     VG_SKILLS_SOURCE: path.join(REPO_ROOT, "skills"),

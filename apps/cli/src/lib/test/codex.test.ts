@@ -14,7 +14,8 @@ import {
   parseProvider,
 } from "../codex.ts";
 import { saveSetting } from "../settings.ts";
-import { makeCleanups, makeTmpDir, stubEnv } from "../../../test/_helpers.ts";
+import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
+import { stubEnv } from "../../../test/env.ts";
 
 const { cleanups, drain } = makeCleanups();
 

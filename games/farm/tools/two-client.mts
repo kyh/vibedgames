@@ -8,6 +8,7 @@ import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 
 import { MAP_W, MAP_H } from "../src/config.ts";
+import { chromePath } from "./env.ts";
 
 const gameDir = path.resolve(import.meta.dirname, "..");
 
@@ -249,15 +250,15 @@ const main = async () => {
   const url = `${dev.base}/?room=${room}`;
   const errors: Record<"guest" | "host" | "late", string[]> = { guest: [], host: [], late: [] };
 
+  const executablePath = chromePath();
+
   const browser = await chromium.launch({
     args: [
       "--disable-background-timer-throttling",
       "--disable-backgrounding-occluded-windows",
       "--disable-renderer-backgrounding",
     ],
-    ...(process.env.CHROME_PATH !== undefined && process.env.CHROME_PATH !== ""
-      ? { executablePath: process.env.CHROME_PATH }
-      : { channel: "chrome" }),
+    ...(executablePath === undefined ? { channel: "chrome" } : { executablePath }),
     headless: true,
   });
 

@@ -5,12 +5,13 @@ import type { Vector3 } from "three";
 import { z } from "zod";
 
 import type { JsonValue } from "../src/shared/json.ts";
+import { reviewSession } from "./env.ts";
 import { jsonSchema, probeSchema } from "./page-shapes.mts";
 import type { CheckEntry } from "./page-shapes.mts";
 
 const url = process.argv[2] ?? "http://localhost:5193/?time=noon&offline=1";
 const output = path.resolve(process.argv[3] ?? "/private/tmp/waymo-studio-review");
-const session = process.env.WAYMO_REVIEW_SESSION ?? `crazy-waymo-studio-${process.pid}`;
+const session = reviewSession() ?? `crazy-waymo-studio-${process.pid}`;
 
 mkdirSync(output, { recursive: true });
 

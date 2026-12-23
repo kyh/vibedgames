@@ -21,6 +21,8 @@ import path from "node:path";
 import { entries as tarEntries, extract as tarExtract } from "tar";
 import { z } from "zod";
 
+import { commandEnv } from "../env.ts";
+import type { CommandEnv } from "../env.ts";
 import { getBaseUrl } from "./config.ts";
 import { isJsonObject, isJsonString } from "./types.ts";
 import type { JsonValue } from "./types.ts";
@@ -48,10 +50,10 @@ const SHARED_DIR_AGENTS = new Set([
 
 interface AgentDirs {
   project: string;
-  global: (home: string, env: NodeJS.ProcessEnv) => string;
+  global: (home: string, env: CommandEnv) => string;
 }
 
-const configHome = (home: string, env: NodeJS.ProcessEnv) =>
+const configHome = (home: string, env: CommandEnv) =>
   env.XDG_CONFIG_HOME ?? path.join(home, ".config");
 
 const LINKED_AGENTS = new Map<string, AgentDirs>([
@@ -245,7 +247,7 @@ const unpackArchive = async (bytes: Uint8Array, dir: string, name: string) => {
  * (`/.well-known/agent-skills/index.json`), checking each artifact's digest.
  * `VG_SKILLS_SOURCE` may name a local directory of skills, or another index URL.
  */
-export const fetchSkillsSource = async (env: NodeJS.ProcessEnv = process.env) => {
+export const fetchSkillsSource = async (env: CommandEnv = commandEnv()) => {
   const override = env.VG_SKILLS_SOURCE?.trim();
 
   if (override !== undefined && override !== "" && !/^https?:\/\//iu.test(override)) {
@@ -310,7 +312,7 @@ export interface InstallTarget {
   /** The project directory (project scope). */
   cwd: string;
   home: string;
-  env: NodeJS.ProcessEnv;
+  env: CommandEnv;
 }
 
 const baseDir = (target: InstallTarget) => (target.scope === "global" ? target.home : target.cwd);
@@ -553,7 +555,7 @@ export const settleSync: <T>(task: Promise<T>) => Promise<SyncOutcome<T>> = asyn
 /** The install target for `scope` in this process's directory and home. */
 export const targetFor = (scope: Scope) => ({
   cwd: process.cwd(),
-  env: process.env,
+  env: commandEnv(),
   home: homedir(),
   scope,
 });

@@ -2,6 +2,8 @@ import { parseJson } from "@repo/contract/json";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { settingVariable } from "../env.ts";
+import type { SettingVariable } from "../env.ts";
 import { getConfigDir } from "./config.ts";
 import { isJsonObject, isJsonString } from "./types.ts";
 import type { JsonObject, JsonValue } from "./types.ts";
@@ -20,7 +22,7 @@ interface SettingSpec {
   /** The values `vg config set` accepts; omitted for a free-form string. */
   values?: readonly string[];
   env: {
-    name: string;
+    name: SettingVariable;
     /** The setting value a set (non-empty) variable stands for. */
     read: (raw: string) => string;
   };
@@ -109,14 +111,11 @@ export const validate = (key: SettingKey, value: string) => {
 };
 
 /** The effective value of `key`: its env var, else the saved value, else the default. */
-export const resolveSetting: (key: SettingKey, env?: NodeJS.ProcessEnv) => ResolvedSetting = (
-  key,
-  env = process.env,
-) => {
+export const resolveSetting: (key: SettingKey) => ResolvedSetting = (key) => {
   const spec = SETTINGS[key];
-  const raw = env[spec.env.name];
+  const raw = settingVariable(spec.env.name);
 
-  if (raw !== undefined && raw !== "") {
+  if (raw !== undefined) {
     return { key, source: "env", value: spec.env.read(raw) };
   }
 

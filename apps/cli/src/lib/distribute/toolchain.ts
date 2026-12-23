@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
+import { commandEnv } from "../../env.ts";
+import type { CommandEnv } from "../../env.ts";
 import { run } from "../run.ts";
 import type { Platform } from "./native-shell.ts";
 
@@ -10,7 +12,7 @@ export type Toolchain = { ready: true } | { ready: false; missing: string[] };
 
 const STUDIO_JDK = "/Applications/Android Studio.app/Contents/jbr/Contents/Home";
 
-const androidSdkDir = (env: NodeJS.ProcessEnv) => {
+const androidSdkDir = (env: CommandEnv) => {
   const candidates = [
     env.ANDROID_HOME,
     env.ANDROID_SDK_ROOT,
@@ -35,7 +37,7 @@ const iosMissing = async () => {
       ];
 };
 
-const androidMissing: (env: NodeJS.ProcessEnv) => Promise<string[]> = async (env) => {
+const androidMissing: (env: CommandEnv) => Promise<string[]> = async (env) => {
   const missing: string[] = [];
   const compiler = env.JAVA_HOME === undefined ? "javac" : path.join(env.JAVA_HOME, "bin", "javac");
   const java = await run(compiler, ["-version"]);
@@ -65,10 +67,10 @@ const androidMissing: (env: NodeJS.ProcessEnv) => Promise<string[]> = async (env
   return missing;
 };
 
-export const checkToolchain: (
-  platform: Platform,
-  env?: NodeJS.ProcessEnv,
-) => Promise<Toolchain> = async (platform, env = process.env) => {
+export const checkToolchain: (platform: Platform, env?: CommandEnv) => Promise<Toolchain> = async (
+  platform,
+  env = commandEnv(),
+) => {
   const missing = platform === "ios" ? await iosMissing() : await androidMissing(env);
 
   return missing.length === 0 ? { ready: true } : { missing, ready: false };

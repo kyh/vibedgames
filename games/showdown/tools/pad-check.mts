@@ -4,6 +4,8 @@ import { createReport, flagValue, poll, startVite } from "@repo/smoke";
 import type { ChildProcess } from "node:child_process";
 import { chromium } from "playwright-core";
 
+import { smokeBrowser } from "./env.ts";
+
 declare global {
   interface Window {
     __pad?: {
@@ -65,7 +67,7 @@ const browser = await chromium.launch({
     "--enable-unsafe-swiftshader",
     "--ignore-gpu-blocklist",
   ],
-  executablePath: process.env.SMOKE_BROWSER,
+  executablePath: smokeBrowser(),
   headless: true,
 });
 

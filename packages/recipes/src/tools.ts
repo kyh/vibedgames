@@ -3,6 +3,8 @@ import path from "node:path";
 
 import type { RecipeTool } from "@repo/contract/asset/recipe-schema";
 
+import { blenderPath, searchPath, vgAgentBrowserBin, vgCli, vgRenderModules } from "./env.ts";
+
 /** Where each program a recipe calls lives; absent when it is not installed. */
 export interface Tools {
   /** The agent-browser binary `vg playtest` drives the game with. */
@@ -41,7 +43,7 @@ const isProgram = (file: string) => {
 
 /** Finds a program on PATH, as a shell would. */
 export const which = (name: string) =>
-  (process.env.PATH ?? "")
+  searchPath()
     .split(path.delimiter)
     .filter(Boolean)
     .flatMap((dir) => EXTENSIONS.map((ext) => path.join(dir, name + ext)))
@@ -53,24 +55,24 @@ const BLENDER_APPS = [
 ];
 
 const findBlender = () => {
-  const configured = process.env.BLENDER_PATH;
+  const configured = blenderPath();
 
-  return configured !== undefined && configured !== "" && isFile(configured)
+  return configured !== undefined && isFile(configured)
     ? configured
     : (which("blender") ?? BLENDER_APPS.find(isFile));
 };
 
 /** The programs installed on this machine that recipes can use. */
 export const findTools: () => Tools = () => ({
-  agentBrowser: process.env.VG_AGENT_BROWSER_BIN ?? which("agent-browser"),
+  agentBrowser: vgAgentBrowserBin() ?? which("agent-browser"),
   blender: findBlender(),
   ffmpeg: which("ffmpeg"),
   ffprobe: which("ffprobe"),
   gltfTransform: which("gltf-transform"),
   ktx: which("toktx"),
-  renderModules: process.env.VG_RENDER_MODULES,
+  renderModules: vgRenderModules(),
   tar: which("tar"),
-  vg: process.env.VG_CLI,
+  vg: vgCli(),
 });
 
 /** Whether every tool a recipe needs is on this machine. */

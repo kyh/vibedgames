@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 
 import { formatField, isJsonOutput, selectField, writeStructured } from "../output.ts";
+import { makeCleanups } from "../../../test/_helpers.ts";
+import { stubEnv } from "../../../test/env.ts";
+
+const { cleanups, drain } = makeCleanups();
+
+afterEach(drain);
 
 const RESULT = {
   downloaded_files: ["out/a.png", "out/b.png"],
@@ -110,24 +116,14 @@ test("--field wins over --json, since it is the more specific request", () => {
 });
 
 test("VG_JSON_OUTPUT=1 turns on JSON without the flag", () => {
-  const previous = process.env.VG_JSON_OUTPUT;
-  process.env.VG_JSON_OUTPUT = "1";
+  stubEnv(cleanups, { VG_JSON_OUTPUT: "1" });
+  assert.equal(isJsonOutput({}), true);
 
-  try {
-    assert.equal(isJsonOutput({}), true);
+  const out = captureStdout(() => {
+    writeStructured({ a: 1 }, {});
+  });
 
-    const out = captureStdout(() => {
-      writeStructured({ a: 1 }, {});
-    });
-
-    assert.equal(out, '{\n  "a": 1\n}\n');
-  } finally {
-    if (previous === undefined) {
-      delete process.env.VG_JSON_OUTPUT;
-    } else {
-      process.env.VG_JSON_OUTPUT = previous;
-    }
-  }
+  assert.equal(out, '{\n  "a": 1\n}\n');
 });
 
 test("a field that does not resolve exits non-zero rather than printing nothing", () => {

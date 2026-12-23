@@ -5,6 +5,8 @@ import { flagValue, poll, reachable, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 
+import { skipsRender, smokeBrowser } from "./env.ts";
+
 const gameDir = path.resolve(import.meta.dirname, "..");
 
 const PARTY = "http://localhost:8787";
@@ -194,7 +196,7 @@ interface Room {
 const openClient = async (browser: Browser, url: string, errors: string[]) => {
   const page = await browser.newPage({ viewport: { height: 600, width: 900 } });
 
-  if (process.env.SMOKE_NO_RENDER !== undefined && process.env.SMOKE_NO_RENDER !== "") {
+  if (skipsRender()) {
     await page.addInitScript(hideScene);
   }
 
@@ -340,15 +342,15 @@ const main = async () => {
   const url = `${dev.base}/?room=${room}`;
   const errors: Errors = { guest: [], host: [], idle: [], late: [], solo: [] };
 
+  const executablePath = smokeBrowser();
+
   const browser = await chromium.launch({
     args: [
       "--disable-background-timer-throttling",
       "--disable-backgrounding-occluded-windows",
       "--disable-renderer-backgrounding",
     ],
-    ...(process.env.SMOKE_BROWSER === undefined || process.env.SMOKE_BROWSER === ""
-      ? { channel: "chrome" }
-      : { executablePath: process.env.SMOKE_BROWSER }),
+    ...(executablePath === undefined ? { channel: "chrome" } : { executablePath }),
     headless: true,
   });
 

@@ -9,6 +9,7 @@ import { chromium } from "playwright-core";
 import type { Page } from "playwright-core";
 import { z } from "zod";
 
+import { smokeBrowser } from "./env.ts";
 import type { MatchOptions } from "./seed-pilot.mts";
 
 const gameDir = path.resolve(import.meta.dirname, "..");
@@ -56,7 +57,7 @@ const browser = await chromium.launch({
     "--enable-unsafe-swiftshader",
     "--ignore-gpu-blocklist",
   ],
-  executablePath: process.env.SMOKE_BROWSER,
+  executablePath: smokeBrowser(),
   headless: true,
 });
 

@@ -4,23 +4,28 @@ import path from "node:path";
 import { afterEach, test } from "node:test";
 
 import { removeSetting, resolveSetting, saveSetting, settingsPath, validate } from "../settings.ts";
-import { makeCleanups, makeTmpDir, stubEnv } from "../../../test/_helpers.ts";
+import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
+import { stubEnv } from "../../../test/env.ts";
 
 const { cleanups, drain } = makeCleanups();
 
 afterEach(drain);
 
 const isolate = () => {
+  const configHome = makeTmpDir(cleanups);
+
   stubEnv(cleanups, {
     VG_CODEX_BIN: undefined,
     VG_GENERATE_PROVIDER: undefined,
     VG_NO_AUTO_UPDATE: undefined,
-    XDG_CONFIG_HOME: makeTmpDir(cleanups),
+    XDG_CONFIG_HOME: configHome,
   });
+
+  return configHome;
 };
 
 test("a setting resolves from its env var, else the saved value, else the default", () => {
-  isolate();
+  const configHome = isolate();
   assert.deepEqual(resolveSetting("generate.provider"), {
     key: "generate.provider",
     source: "default",
@@ -33,7 +38,7 @@ test("a setting resolves from its env var, else the saved value, else the defaul
     source: "config",
     value: "codex",
   });
-  assert.equal(path.dirname(settingsPath()), path.join(process.env.XDG_CONFIG_HOME ?? "", "vg"));
+  assert.equal(path.dirname(settingsPath()), path.join(configHome, "vg"));
 
   stubEnv(cleanups, { VG_GENERATE_PROVIDER: "Vibedgames" });
   assert.deepEqual(resolveSetting("generate.provider"), {

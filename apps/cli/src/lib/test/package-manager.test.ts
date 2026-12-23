@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { CommandEnv } from "../../env.ts";
 import {
   detectPackageManager,
   globalInstallArgs,
   globalInstallCommand,
 } from "../package-manager.ts";
 
-const clean: NodeJS.ProcessEnv = {};
+const clean: CommandEnv = {};
 
 test("a global install path names the manager that wrote it", () => {
   const cases: [string, string][] = [

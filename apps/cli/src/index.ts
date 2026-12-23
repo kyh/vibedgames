@@ -1,9 +1,10 @@
 #!/usr/bin/env node
+import { disableColor, forcesColor } from "./env.ts";
 import { PACKAGE_VERSION } from "./lib/package-root.ts";
 
 // WARNING: citty fixes its colour choice at import (even into a pipe); keep this before the dynamic import.
-if (!process.stdout.isTTY && process.env.FORCE_COLOR === undefined) {
-  process.env.NO_COLOR = "1";
+if (!process.stdout.isTTY && !forcesColor()) {
+  disableColor();
 }
 
 const { defineCommand, runMain } = await import("citty");

@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { spawn } from "cross-spawn";
 
+import { codexHomeOverride } from "../env.ts";
 import { readExplicitLocalFile } from "./media-args.ts";
 import { disambiguateTargets } from "./media-download.ts";
 import { resolveSetting } from "./settings.ts";
@@ -288,7 +289,7 @@ export const renderLocalTarget = (
   return path.resolve(template, `codex-image-${index}.${ext}`);
 };
 
-const codexHome = () => process.env.CODEX_HOME ?? path.join(homedir(), ".codex");
+const codexHome = () => codexHomeOverride() ?? path.join(homedir(), ".codex");
 
 const listImages = (dir: string, depth = 1) => {
   let entries: Dirent[];

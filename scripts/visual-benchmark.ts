@@ -8,6 +8,8 @@ import { chromium } from "playwright-core";
 import type { Browser, Page, Route } from "playwright-core";
 import { z } from "zod";
 
+import { chromiumPath } from "./env.ts";
+
 const usage =
   "pnpm eval:visual <arcade|puzzle|depth|rail> <baseline-dir> <candidate-dir> <new-output-dir> [--stepped]";
 
@@ -234,7 +236,7 @@ const main = async () => {
     { label: "B", root: flip ? baseline : candidate },
   ];
 
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const browser = await chromium.launch({ executablePath: chromiumPath() });
 
   try {
     await writeFile(

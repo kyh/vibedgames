@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "
 import { homedir } from "node:os";
 import path from "node:path";
 
+import { vgApiUrl, vgToken, xdgConfigHome } from "../env.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
 import type { JsonValue } from "./types.ts";
 
@@ -19,8 +20,7 @@ export interface Config {
 }
 
 export const getConfigDir = () => {
-  const xdg = process.env.XDG_CONFIG_HOME;
-  const base = xdg ?? path.join(homedir(), ".config");
+  const base = xdgConfigHome() ?? path.join(homedir(), ".config");
 
   return path.join(base, "vg");
 };
@@ -80,7 +80,6 @@ export const clearConfig = () => {
   }
 };
 
-export const getBaseUrl = () =>
-  process.env.VG_API_URL ?? getConfig()?.baseUrl ?? "https://www.vibedgames.com";
+export const getBaseUrl = () => vgApiUrl() ?? getConfig()?.baseUrl ?? "https://www.vibedgames.com";
 
-export const getToken = () => process.env.VG_TOKEN ?? getConfig()?.token ?? null;
+export const getToken = () => vgToken() ?? getConfig()?.token ?? null;

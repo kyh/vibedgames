@@ -26,6 +26,7 @@ import { findPortal } from "../portals.ts";
 import type { PortalLimits, PortalSdk } from "../portals.ts";
 import { startPreview } from "../preview.ts";
 import { withSdkScript } from "../sdk-script.ts";
+import { inheritedEnv } from "../../../env.ts";
 import { makeCleanups, makeTmpDir } from "../../../../test/_helpers.ts";
 
 const { cleanups, drain } = makeCleanups();
@@ -38,7 +39,7 @@ const vg = (cwd: string, ...args: string[]) => {
   const res = spawnSync(process.execPath, [CLI, "distribute", ...args], {
     cwd,
     encoding: "utf-8",
-    env: { ...process.env, VG_NO_AUTO_UPDATE: "1" },
+    env: { ...inheritedEnv(), VG_NO_AUTO_UPDATE: "1" },
   });
 
   return { code: res.status, stderr: res.stderr, stdout: res.stdout };
@@ -396,7 +397,7 @@ test("--preview packs, then serves the zip until stopped", async (t) => {
   const child = spawn(
     process.execPath,
     [CLI, "distribute", "web", "--preview", "--port", String(port), "--json"],
-    { cwd: root, env: { ...process.env, VG_NO_AUTO_UPDATE: "1" } },
+    { cwd: root, env: { ...inheritedEnv(), VG_NO_AUTO_UPDATE: "1" } },
   );
 
   t.after(() => child.kill());

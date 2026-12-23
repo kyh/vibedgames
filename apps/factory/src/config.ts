@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { path } from "./node-path.ts";
 
+import { claudeBinOverride, codexBinOverride } from "./env.ts";
 import { migrateLegacyLayout } from "./state.ts";
 
 const isVibedgamesRepo = (dir: string) =>
@@ -184,10 +185,10 @@ export const resolveWorkspace = (slug: string, override?: string) => {
 };
 
 /** Path to the `claude` CLI. Override with CLAUDE_BIN for non-PATH installs. */
-export const claudeBin = () => process.env.CLAUDE_BIN ?? "claude";
+export const claudeBin = () => claudeBinOverride() ?? "claude";
 
 /** Path to the `codex` CLI. Override with CODEX_BIN for non-PATH installs. */
-export const codexBin = () => process.env.CODEX_BIN ?? "codex";
+export const codexBin = () => codexBinOverride() ?? "codex";
 
 /** Which coding-agent CLI runs the subagents by default. */
 export const DEFAULT_RUNNER = "claude";

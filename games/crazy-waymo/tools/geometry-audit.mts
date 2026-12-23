@@ -22,6 +22,7 @@ import { makeTerrain } from "../src/world/sf-map.ts";
 import type { Terrain } from "../src/world/terrain.ts";
 import { deserializeWorldBin, unpackMeta, WORLD_REV } from "../src/world/world-bin.ts";
 
+import { wantsAuditReport } from "./env.ts";
 import { treeRootSeatSamples } from "./test-tree-clearance.mts";
 
 export { WORLD_REV as BAKED_WORLD_REV } from "../src/world/world-bin.ts";
@@ -1567,6 +1568,6 @@ const main = async () => {
   console.log(`\ndone in ${Date.now() - t0}ms`);
 };
 
-if (process.env.AUDIT_REPORT === "1") {
+if (wantsAuditReport()) {
   await main();
 }

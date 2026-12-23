@@ -5,6 +5,7 @@ import type { Role, RoleName } from "./agents.ts";
 import { claudeBin, codexBin, findRepoRoot } from "./config.ts";
 import { runClaude } from "./claude.ts";
 import { runCodex } from "./codex.ts";
+import { isSandbox } from "./env.ts";
 import { runGate } from "./gate.ts";
 import { commitPhase, diffSummary, headCommit, insideForeignRepo } from "./git.ts";
 import { notifyOperator } from "./notify.ts";
@@ -260,7 +261,7 @@ const announceRun = (
     `Running with --dangerously-skip-permissions: agents run shell/file tools and \`vg generate\` (which costs money) WITHOUT asking. ${deployNote}`,
   );
 
-  if (process.getuid?.() === 0 && process.env.IS_SANDBOX !== "1") {
+  if (process.getuid?.() === 0 && !isSandbox()) {
     reporter.info("Detected root: setting IS_SANDBOX=1 for agents so skip-permissions is allowed.");
   }
 };

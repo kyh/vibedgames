@@ -7,6 +7,8 @@ import { flagValue, poll, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
+import { smokeBrowser } from "./env.ts";
+
 const gameDir = path.resolve(import.meta.dirname, "..");
 const PORT = 5396;
 const room = `tc${process.pid.toString(36)}${Date.now().toString(36).slice(-4)}`;
@@ -221,7 +223,7 @@ const run = async (base: string) => {
       "--disable-renderer-backgrounding",
       "--mute-audio",
     ],
-    executablePath: process.env.SMOKE_BROWSER,
+    executablePath: smokeBrowser(),
     headless: true,
   });
 

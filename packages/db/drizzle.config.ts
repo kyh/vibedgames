@@ -1,5 +1,7 @@
 import type { Config } from "drizzle-kit";
 
+import { remoteD1Credentials } from "./env.ts";
+
 /**
  * Drizzle Kit configuration for Cloudflare D1.
  *
@@ -12,11 +14,7 @@ import type { Config } from "drizzle-kit";
  *   CLOUDFLARE_D1_TOKEN
  */
 export default {
-  dbCredentials: {
-    accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
-    databaseId: process.env.CLOUDFLARE_DATABASE_ID ?? "",
-    token: process.env.CLOUDFLARE_D1_TOKEN ?? "",
-  },
+  dbCredentials: remoteD1Credentials(),
   dialect: "sqlite",
   driver: "d1-http",
   schema: ["./src/drizzle-schema-auth.ts", "./src/drizzle-schema.ts"],

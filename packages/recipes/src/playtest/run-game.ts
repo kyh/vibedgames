@@ -4,6 +4,7 @@ import path from "node:path";
 import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 import { CLOUD_DECIDE_URL } from "@repo/contract/asset/recipe-schema";
 
+import { playtestDecideUrl } from "../env.ts";
 import type { RecipeContext, RecipeOutcome } from "../recipe.ts";
 import { ensureDir, insideDir, one, RecipeError, snapshotFiles } from "../recipe.ts";
 import { failureText, returnWritten, runVg, unpackArchive } from "../vg-run.ts";
@@ -52,7 +53,7 @@ const runGame = async (
 
   const env = {
     VG_AGENT_BROWSER_BIN: ctx.tools.agentBrowser,
-    VG_PLAYTEST_DECIDE_URL: process.env.VG_PLAYTEST_DECIDE_URL ?? CLOUD_DECIDE_URL,
+    VG_PLAYTEST_DECIDE_URL: playtestDecideUrl() ?? CLOUD_DECIDE_URL,
     VG_RENDER_MODULES: ctx.tools.renderModules,
   };
 

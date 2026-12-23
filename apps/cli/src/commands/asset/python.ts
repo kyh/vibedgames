@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { which } from "@repo/recipes/tools";
 
+import { inheritedEnv, shellHome, vgPython } from "../../env.ts";
 import { ASSETS_DIR, PACKAGE_ROOT } from "../../lib/package-root.ts";
 
 const RESERVED = new Set(["dev", "lib", "proc", "sys"]);
@@ -158,7 +159,7 @@ const runBundled = async (script: string, argv: readonly string[]) => {
 
   const pyodide = await loadPyodide({
     env: {
-      HOME: toVirtual(process.env.HOME ?? process.env.USERPROFILE ?? process.cwd()),
+      HOME: toVirtual(shellHome() ?? process.cwd()),
       PYTHONDONTWRITEBYTECODE: "1",
     },
     indexURL: `${pyodideDir()}${path.sep}`,
@@ -202,7 +203,7 @@ const runBundled = async (script: string, argv: readonly string[]) => {
 
 const runNative = (uv: string, script: string, argv: readonly string[]) => {
   const result = spawnSync(uv, ["run", "--python", "3.12", "--no-project", script, ...argv], {
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+    env: { ...inheritedEnv(), PYTHONDONTWRITEBYTECODE: "1" },
     stdio: "inherit",
   });
 
@@ -210,7 +211,7 @@ const runNative = (uv: string, script: string, argv: readonly string[]) => {
 };
 
 const choosePython = () => {
-  const forced = process.env.VG_PYTHON;
+  const forced = vgPython();
 
   if (forced === "bundled") {
     return null;

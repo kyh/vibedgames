@@ -71,6 +71,10 @@ export default defineConfig({
     "games/strikeforce/src/core/strikeforce-core.js",
   ],
   overrides: [
+    {
+      files: ["**/env.ts"],
+      rules: { "node/no-process-env": "off" },
+    },
     ...tanstack.overrides.map((override) => ({
       ...override,
       files: override.files.map((glob) => `apps/web/${glob}`),
@@ -110,6 +114,7 @@ export default defineConfig({
       "error",
       { allow: { "apps/party/test/integration.test.ts": 1 } },
     ],
+    "node/no-process-env": "error",
     "no-use-before-define": ["error", { functions: false, variables: false }],
     "typescript/switch-exhaustiveness-check": [
       "error",

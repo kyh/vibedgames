@@ -5,6 +5,8 @@ import { flagValue, poll, reachable, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 
+import { chromePath } from "./env.ts";
+
 const gameDir = path.resolve(import.meta.dirname, "..");
 
 const PARTY = "http://localhost:8787";
@@ -234,6 +236,8 @@ const main = async () => {
   const url = `${dev.base}/?room=${room}`;
   const errors: Record<"guest" | "host" | "late", string[]> = { guest: [], host: [], late: [] };
 
+  const executablePath = chromePath();
+
   const browser = await chromium.launch({
     args: [
       "--disable-background-timer-throttling",
@@ -241,9 +245,7 @@ const main = async () => {
       "--disable-renderer-backgrounding",
     ],
     headless: true,
-    ...(process.env.CHROME_PATH !== undefined && process.env.CHROME_PATH !== ""
-      ? { executablePath: process.env.CHROME_PATH }
-      : { channel: "chrome" }),
+    ...(executablePath === undefined ? { channel: "chrome" } : { executablePath }),
   });
 
   const results: string[] = [];

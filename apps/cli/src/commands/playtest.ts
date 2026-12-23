@@ -7,6 +7,7 @@ import { consola } from "consola";
 import { spawnSync } from "cross-spawn";
 import { gameOrigin } from "@repo/contract/games/game-origin";
 
+import { agentBrowserSession, vgAgentBrowserBin } from "../env.ts";
 import { getBaseUrl, getConfigDir } from "../lib/config.ts";
 import { isNewerVersion } from "../lib/update.ts";
 import { SLUG_RE, findProjectRoot, readProjectConfig } from "../lib/config-file.ts";
@@ -43,9 +44,9 @@ export interface Binary {
 }
 
 const resolveBinary = () => {
-  const override = process.env.VG_AGENT_BROWSER_BIN;
+  const override = vgAgentBrowserBin();
 
-  if (override !== undefined && override !== "") {
+  if (override !== undefined) {
     return existsSync(override) ? { bin: override, version: UNKNOWN_VERSION } : null;
   }
 
@@ -291,7 +292,7 @@ export const withScopedSession = (args: string[], sessionId: () => string) => {
     return args;
   }
 
-  if (process.env.AGENT_BROWSER_SESSION !== undefined && process.env.AGENT_BROWSER_SESSION !== "") {
+  if (agentBrowserSession() !== undefined) {
     return args;
   }
 

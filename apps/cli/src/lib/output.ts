@@ -1,3 +1,5 @@
+import { wantsJsonOutput } from "../env.ts";
+
 /**
  * Shared stdout helpers for machine-readable output.
  *
@@ -47,8 +49,7 @@ type OutputPayload<T> = OutputValue | { [K in keyof T]: OutputValue };
 const isOutputObject = (value: OutputValue): value is OutputObject =>
   Object(value) === value && !Array.isArray(value);
 
-export const isJsonOutput = (args: OutputArgs) =>
-  Boolean(args.json) || process.env.VG_JSON_OUTPUT === "1";
+export const isJsonOutput = (args: OutputArgs) => Boolean(args.json) || wantsJsonOutput();
 
 export const writeJson = (value: OutputValue) => {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);

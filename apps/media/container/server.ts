@@ -9,10 +9,12 @@ import { findTools, paramsSchema, RecipeError, runRecipe, WarmScene } from "@rep
 import type { JsonValue, RecipeFiles } from "@repo/recipes";
 import { z } from "zod";
 
-const ROOT = process.env.RECIPE_ROOT ?? "/work";
+import { port, recipeRoot } from "./env.ts";
+
+const ROOT = recipeRoot();
 const INPUTS = path.join(ROOT, "in");
 const OUTPUTS = path.join(ROOT, "out");
-const PORT = Number(process.env.PORT ?? 8080);
+const PORT = port();
 const SAFE = /^(?!\.{1,2}$)[\w.-]+$/u;
 
 const runBody = z.object({

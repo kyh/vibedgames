@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, test } from "node:test";
 
+import { inheritedEnv } from "../src/env.ts";
 import { makeCleanups, makeTmpDir } from "./_helpers.ts";
 import type { JsonValue } from "../src/lib/types.ts";
 
@@ -15,7 +16,7 @@ const HARNESS_FAILURE = 2;
 const run = (args: string[]) => {
   const res = spawnSync(process.execPath, [CLI, "check", "scripted-playtest", ...args], {
     encoding: "utf-8",
-    env: { ...process.env, CI: "1", PATH: "" },
+    env: { ...inheritedEnv(), CI: "1", PATH: "" },
     timeout: 30_000,
   });
 

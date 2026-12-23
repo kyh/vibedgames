@@ -295,6 +295,9 @@ importers:
       '@repo/contract':
         specifier: workspace:*
         version: link:packages/contract
+      '@repo/smoke':
+        specifier: workspace:*
+        version: link:packages/smoke
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

@@ -6,6 +6,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import { createReport, flagValue, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 
+import { smokeBrowser } from "./env.ts";
+
 const gameDir = path.resolve(import.meta.dirname, "..");
 const PORT = 5395;
 
@@ -29,7 +31,7 @@ const browser = await chromium.launch({
     "--enable-unsafe-swiftshader",
     "--ignore-gpu-blocklist",
   ],
-  executablePath: process.env.SMOKE_BROWSER,
+  executablePath: smokeBrowser(),
   headless: true,
 });
 

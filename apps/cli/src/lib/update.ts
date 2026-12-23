@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { getConfigDir } from "./config.ts";
+import { runsInCi, vgRegistryUrl } from "../env.ts";
 import { resolveSetting } from "./settings.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
 import type { JsonValue } from "./types.ts";
@@ -78,7 +79,7 @@ export const isNewerVersion = (latest: string, current: string) => {
 };
 
 export const fetchLatestVersion = async (packageName: string) => {
-  const registry = process.env.VG_REGISTRY_URL ?? "https://registry.npmjs.org";
+  const registry = vgRegistryUrl() ?? "https://registry.npmjs.org";
 
   try {
     const res = await fetch(`${registry}/${packageName}/latest`, {
@@ -112,10 +113,7 @@ export const fetchLatestVersion = async (packageName: string) => {
  * version. The foreground command pays no latency and prints nothing.
  */
 export const maybeScheduleAutoUpdate = () => {
-  if (
-    (process.env.CI !== undefined && process.env.CI !== "") ||
-    resolveSetting("update.auto").value === "false"
-  ) {
+  if (runsInCi() || resolveSetting("update.auto").value === "false") {
     return false;
   }
 

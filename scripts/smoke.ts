@@ -1,15 +1,13 @@
-import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { styleText } from "node:util";
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
-import type { ContractClient } from "@repo/contract";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
+import { apiClient, cookiesOf, signInWithCode } from "./app-session.ts";
+import { webAppUrl } from "./env.ts";
 import { mcpConformance } from "./mcp-conformance.ts";
 
-const BASE_URL = (process.env.SMOKE_URL ?? "http://localhost:5173").replace(/\/$/u, "");
+const BASE_URL = webAppUrl();
 
 const EMAIL = "user@vibedgames.com";
 
@@ -35,19 +33,11 @@ const BROWSER_HEADERS = { origin: BASE_URL };
 
 let cookie = "";
 
-const clientWith = (headers: () => Record<string, string>) =>
-  createORPCClient<ContractClient>(
-    new RPCLink({
-      fetch: async (request, init) => await fetch(request, { ...init, signal: deadline() }),
-      headers,
-      origin: BASE_URL,
-      url: "/api/orpc",
-    }),
-  );
+const browser = apiClient(BASE_URL, () =>
+  cookie ? { ...BROWSER_HEADERS, cookie } : BROWSER_HEADERS,
+);
 
-const browser = clientWith(() => (cookie ? { ...BROWSER_HEADERS, cookie } : BROWSER_HEADERS));
-
-const cli = clientWith(() => ({ authorization: `Bearer ${SEEDED_TOKEN}` }));
+const cli = apiClient(BASE_URL, () => ({ authorization: `Bearer ${SEEDED_TOKEN}` }));
 
 const describeResponse = async (response: Response) => {
   const body = await response.text().catch(() => "<unreadable body>");
@@ -88,19 +78,8 @@ const pollLogin: (startedAt: number, attempts: number, lastSeen: string) => Prom
   await pollLogin(startedAt, attempts + 1, seen);
 };
 
-const mintSignInCode = () =>
-  execFileSync("pnpm", ["--silent", "sign-in-code", EMAIL], { encoding: "utf-8" }).trim();
-
-const signInWithCode = async (origin: string) =>
-  await fetch(url("/api/auth/sign-in/email-otp"), {
-    body: JSON.stringify({ email: EMAIL, otp: mintSignInCode() }),
-    headers: { "content-type": "application/json", origin },
-    method: "POST",
-    signal: deadline(),
-  });
-
 const signIn = async () => {
-  const response = await signInWithCode(BASE_URL);
+  const response = await signInWithCode(BASE_URL, EMAIL, BROWSER_HEADERS);
 
   if (!response.ok) {
     fail(
@@ -109,13 +88,11 @@ const signIn = async () => {
     );
   }
 
-  const cookies = response.headers.getSetCookie();
+  cookie = cookiesOf(response);
 
-  if (cookies.length === 0) {
+  if (cookie === "") {
     fail("sign-in succeeded but set no session cookie");
   }
-
-  cookie = cookies.map((value) => value.split(";")[0]).join("; ");
 };
 
 const toolsList = z.object({
@@ -202,7 +179,7 @@ const main = async () => {
   });
 
   await step("a code's sign-in from another site is refused", async () => {
-    const response = await signInWithCode(FOREIGN_ORIGIN);
+    const response = await signInWithCode(BASE_URL, EMAIL, { origin: FOREIGN_ORIGIN });
 
     if (response.status !== 403) {
       fail(`a sign-in from ${FOREIGN_ORIGIN} answered ${await describeResponse(response)}`);

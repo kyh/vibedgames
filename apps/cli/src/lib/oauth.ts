@@ -1,6 +1,7 @@
 import { parseJson } from "@repo/contract/json";
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
 
+import { vgToken } from "../env.ts";
 import { getConfig, saveConfig } from "./config.ts";
 import type { Config } from "./config.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./types.ts";
@@ -159,8 +160,10 @@ let refreshing: Promise<Config> | null = null;
  * is gone (disconnected in Settings, or idle too long), and says so.
  */
 export const getAccessToken = async () => {
-  if (process.env.VG_TOKEN !== undefined && process.env.VG_TOKEN !== "") {
-    return process.env.VG_TOKEN;
+  const token = vgToken();
+
+  if (token !== undefined && token !== "") {
+    return token;
   }
 
   const config = getConfig();

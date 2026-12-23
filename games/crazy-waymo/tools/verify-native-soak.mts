@@ -12,6 +12,7 @@ import { poll } from "@repo/smoke";
 import { z } from "zod";
 import type { JsonValue } from "../src/shared/json.ts";
 import { inOrder } from "../src/shared/paced.ts";
+import { appiumEnv, appiumMain } from "./env.ts";
 import { execFileText } from "./exec-file.mts";
 import { jsonSchema, probeSchema } from "./page-shapes.mts";
 import type { CheckEntry } from "./page-shapes.mts";
@@ -770,22 +771,15 @@ const launchAppium = (appiumPort: number) => {
     "--log-timestamp",
   ];
 
-  const appiumEnv = { ...process.env };
-  const appiumHome = process.env.WAYMO_APPIUM_HOME;
-
-  if (appiumHome !== undefined && appiumHome !== "") {
-    appiumEnv.APPIUM_HOME = appiumHome;
-  }
-
-  const appiumMain = process.env.WAYMO_APPIUM_MAIN;
-  const viaNode = appiumMain !== undefined && appiumMain !== "";
+  const entryScript = appiumMain();
+  const viaNode = entryScript !== undefined;
 
   if (viaNode) {
-    appiumArgs.unshift(appiumMain);
+    appiumArgs.unshift(entryScript);
   }
 
   const child = spawn(viaNode ? process.execPath : "appium", appiumArgs, {
-    env: appiumEnv,
+    env: appiumEnv(),
     stdio: ["ignore", "pipe", "pipe"],
   });
 

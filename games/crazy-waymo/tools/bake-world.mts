@@ -19,6 +19,8 @@ import { chromium } from "playwright-core";
 import type { Download } from "playwright-core";
 import { z } from "zod";
 
+import { bakeBrowser } from "./env.ts";
+
 const root = path.resolve(import.meta.dirname, "..");
 const worldDir = path.join(root, "public/world");
 
@@ -157,10 +159,12 @@ console.log(`[bake] dev server on :${port}`);
 const dl = mkdtempSync(path.join(tmpdir(), "waymo-bake-"));
 let failed = false;
 
+const executablePath = bakeBrowser();
+
 const browser = await chromium.launch(
-  process.env.BAKE_BROWSER !== undefined && process.env.BAKE_BROWSER !== ""
-    ? { executablePath: process.env.BAKE_BROWSER, headless: false }
-    : { channel: "chrome", headless: false },
+  executablePath === undefined
+    ? { channel: "chrome", headless: false }
+    : { executablePath, headless: false },
 );
 
 let heartbeat: ReturnType<typeof setInterval> | undefined;

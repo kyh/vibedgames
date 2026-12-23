@@ -7,6 +7,7 @@ import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 
 import type { GameScene } from "../src/scenes/game-scene.ts";
+import { chromePath, partyPort } from "./env.ts";
 
 declare global {
   interface Window {
@@ -32,7 +33,7 @@ interface Client {
 }
 
 const gameDir = path.resolve(import.meta.dirname, "..");
-const PARTY_PORT = process.env.PARTY_PORT ?? "8787";
+const PARTY_PORT = partyPort();
 const PARTY = `http://localhost:${PARTY_PORT}`;
 const PORT = 5300 + (process.pid % 600);
 
@@ -391,7 +392,7 @@ const main = async (vite: ViteHandle) => {
       "--disable-backgrounding-occluded-windows",
       "--disable-renderer-backgrounding",
     ],
-    executablePath: process.env.CHROME_PATH,
+    executablePath: chromePath(),
     headless: true,
   });
 

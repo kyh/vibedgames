@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { poll } from "@repo/smoke";
 import { z } from "zod";
 import type { JsonValue } from "../src/shared/json.ts";
+import { browserSession } from "./env.ts";
 import { jsonSchema } from "./page-shapes.mts";
 
 /** The parameters of one Chrome DevTools Protocol command. */
@@ -93,7 +94,7 @@ export const createMobileSession = async ({
   sessionPrefix: string;
   output: string;
 }) => {
-  const session = process.env.WAYMO_BROWSER_SESSION ?? `${sessionPrefix}-${process.pid}`;
+  const session = browserSession() ?? `${sessionPrefix}-${process.pid}`;
   mkdirSync(output, { recursive: true });
 
   const browser = (...args: string[]) =>

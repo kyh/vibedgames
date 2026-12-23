@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { inheritedEnv, shimVariable } from "./env.ts";
 import type { JsonObject } from "./json.ts";
 import { EVAL_GAME_URL } from "./mock-mcp.ts";
 import { PLACEHOLDERS, placeholderFor } from "./placeholders.ts";
@@ -20,10 +21,10 @@ const SERVER_COMMANDS = new Set([
 
 const GENERATE_LOOKUPS = new Set(["docs", "models", "pricing", "schema", "status", "upload"]);
 
-const env = (name: string) => {
-  const value = process.env[name];
+const required = (name: Parameters<typeof shimVariable>[0]) => {
+  const value = shimVariable(name);
 
-  if (value === undefined || value === "") {
+  if (value === undefined) {
     console.error(`vg eval shim: ${name} is not set`);
     process.exit(1);
   }
@@ -35,7 +36,7 @@ const argv = process.argv.slice(2);
 const [command = "", subcommand = ""] = argv;
 const json = argv.includes("--json");
 
-appendFileSync(env("VG_EVAL_LOG"), `${JSON.stringify(argv)}\n`);
+appendFileSync(required("VG_EVAL_LOG"), `${JSON.stringify(argv)}\n`);
 
 const print = (payload: JsonObject, text: string) => {
   console.log(json ? JSON.stringify(payload, null, 2) : text);
@@ -95,8 +96,8 @@ const answerServerCommand = () => {
 if (SERVER_COMMANDS.has(command) || (command === "playtest" && subcommand === "run")) {
   answerServerCommand();
 } else {
-  const result = spawnSync(process.execPath, [env("VG_EVAL_CLI"), ...argv], {
-    env: { ...process.env, CI: "1" },
+  const result = spawnSync(process.execPath, [required("VG_EVAL_CLI"), ...argv], {
+    env: { ...inheritedEnv(), CI: "1" },
     stdio: "inherit",
   });
 

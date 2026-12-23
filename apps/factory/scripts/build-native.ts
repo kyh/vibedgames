@@ -14,6 +14,7 @@ import path from "node:path";
 
 import { z } from "zod";
 
+import { inheritedEnv } from "../src/env.ts";
 import { PLATFORMS } from "./platforms.ts";
 
 const SCRIPTC_VERSION = "0.5.0";
@@ -142,9 +143,9 @@ try {
     const target = TARGETS[platform];
 
     const env = host
-      ? process.env
+      ? inheritedEnv()
       : {
-          ...process.env,
+          ...inheritedEnv(),
           SCRIPTC_RUNTIME_PACK: path.join(
             toolchain,
             "node_modules",
