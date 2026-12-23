@@ -7,7 +7,7 @@ import { FINALE_TIME, shipPosition } from "../sim/ship.ts";
 import type { ShipPlan } from "../sim/ship.ts";
 import type { FoeView } from "../sim/types.ts";
 import { Fx } from "./fx.ts";
-import { uniforms } from "./materials.ts";
+import { steady, uniforms } from "./materials.ts";
 import { banditModel, batteryModel, flagshipModel, mineModel } from "./models/foes.ts";
 import type { Flagship } from "./models/foes.ts";
 import { buildPlane, posePlane } from "./models/plane.ts";
@@ -104,6 +104,7 @@ export class Stage {
   private fov = 58;
   private readonly sight = new THREE.Raycaster();
   private fadeNext = 0;
+  private sightNext: THREE.Vector3 | null = null;
   quake = 0;
   hull: Hull | null = null;
   width = 1;
@@ -185,6 +186,11 @@ export class Stage {
 
     const m = buildPlane(plane, this.arena);
     m.root.scale.setScalar(1);
+    m.root.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) {
+        o.material = steady(o.material);
+      }
+    });
     this.heroes.set(id, m);
 
     return m;
@@ -364,6 +370,7 @@ export class Stage {
     this.clearHull(cam.position);
     clearColumns(cam.position);
     this.fadeNext = cam.position.distanceTo(pose.p) - 6;
+    this.sightNext = pose.p;
     cam.up
       .copy(up)
       .applyAxisAngle(
@@ -494,6 +501,7 @@ export class Stage {
     clearColumns(cam.position);
     this.keepSight(p, r, up);
     this.fadeNext = cam.position.distanceTo(p) - 6;
+    this.sightNext = p;
     cam.up.copy(UP);
     cam.lookAt(target);
     cam.fov = this.portrait ? 79 : 64;
@@ -586,6 +594,21 @@ export class Stage {
   private commit() {
     uniforms.fade.value = this.fadeNext;
     this.fadeNext = 0;
+    const seen = this.sightNext;
+    const sight = uniforms.sight.value;
+
+    if (seen) {
+      sight.set(
+        seen.x - this.camera.position.x,
+        seen.y - this.camera.position.y,
+        seen.z - this.camera.position.z,
+        1,
+      );
+    } else {
+      sight.w = 0;
+    }
+
+    this.sightNext = null;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
   }

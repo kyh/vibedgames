@@ -690,7 +690,7 @@ export class Hud {
     if (s.callout) {
       const pop = Math.min(1, s.calloutAge * 8);
       g.save();
-      g.translate(W / 2, H * 0.64);
+      g.translate(W / 2, H * 0.3);
       g.scale(0.8 + 0.2 * pop, 0.8 + 0.2 * pop);
       text(g, s.callout, 0, 0, 22, CREAM, "center", 7);
       g.restore();

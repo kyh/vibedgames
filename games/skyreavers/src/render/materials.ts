@@ -4,6 +4,7 @@ export const uniforms = {
   climate: { value: new THREE.Vector4() },
   clock: { value: 0 },
   fade: { value: 0 },
+  sight: { value: new THREE.Vector4() },
   flashDir: { value: new THREE.Vector3(-0.5, 0.16, -1).normalize() },
   inkScale: { value: 1 },
   screen: { value: new THREE.Vector2(1, 1) },
@@ -30,6 +31,27 @@ const haze = `
   }
 `;
 
+const sightChunk = `
+  uniform float fade;
+  uniform vec4 sight;
+  void clearSight(vec3 rel, float dist) {
+    float cut = (fade - dist) / 5.;
+    if (sight.w > .5) {
+      float len = length(sight.xyz);
+      float t = dot(rel, sight.xyz) / len;
+      float reach = len - 1.5;
+      if (t > 0. && t < reach) {
+        float off = length(rel - sight.xyz * (t / len));
+        float wide = .8 + 6.4 * t / len;
+        cut = max(cut, min((wide - off) / 1.6, (reach - t) / 2.5));
+      }
+    }
+    if (cut <= 0.) return;
+    vec2 q = mod(floor(gl_FragCoord.xy), 4.);
+    if (fract(q.x * .25 + q.y * .5625 + q.x * q.y * .0625) < cut) discard;
+  }
+`;
+
 const celVertex = `
   attribute vec3 paint;
   attribute float kind;
@@ -53,19 +75,15 @@ const celVertex = `
 
 const celFragment = `
   uniform float inkScale;
-  uniform float fade;
   varying vec3 vPaint;
   varying vec3 vNormal;
   varying float vKind;
   varying float vDist;
   varying vec3 vEye;
   ${haze}
+  ${sightChunk}
   void main() {
-    if (vDist < fade) {
-      vec2 q = mod(floor(gl_FragCoord.xy), 4.);
-      float order = fract(q.x * .25 + q.y * .5625 + q.x * q.y * .0625);
-      if (order < (fade - vDist) / 5.) discard;
-    }
+    clearSight(-vEye, vDist);
     vec3 n = normalize(vNormal + vec3(1e-6));
     vec3 sun = normalize(mix(vec3(-.56, .8, .52), vec3(-.64, .72, -.4), smoothstep(40., 140., vDist)));
     float v = dot(n, sun);
@@ -134,19 +152,26 @@ const celFragment = `
 export const celMaterial = new THREE.ShaderMaterial({
   fragmentShader: celFragment,
   side: THREE.DoubleSide,
-  uniforms: { fade: uniforms.fade, inkScale: uniforms.inkScale, wx: uniforms.climate },
+  uniforms: {
+    fade: uniforms.fade,
+    inkScale: uniforms.inkScale,
+    sight: uniforms.sight,
+    wx: uniforms.climate,
+  },
   vertexShader: celVertex,
 });
 
 const inkVertex = `
   attribute vec3 rim;
   varying float vDist;
+  varying vec3 vRel;
   uniform vec2 screen;
   uniform float inkScale;
   uniform float weight;
   void main() {
     vec4 view = modelViewMatrix * vec4(position, 1.);
     vDist = length(view.xyz);
+    vRel = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition;
     vec4 clip = projectionMatrix * view;
     vec3 dir3 = normalMatrix * rim;
     vec2 dir = dir3.xy - dir3.z * view.xy / min(-.1, view.z);
@@ -160,15 +185,12 @@ const inkVertex = `
 
 const inkFragment = `
   varying float vDist;
+  varying vec3 vRel;
   uniform vec3 inkColor;
-  uniform float fade;
   ${haze}
+  ${sightChunk}
   void main() {
-    if (vDist < fade) {
-      vec2 q = mod(floor(gl_FragCoord.xy), 4.);
-      float order = fract(q.x * .25 + q.y * .5625 + q.x * q.y * .0625);
-      if (order < (fade - vDist) / 5.) discard;
-    }
+    clearSight(vRel, vDist);
     gl_FragColor = vec4(haze(inkColor, vDist), 1.);
   }
 `;
@@ -179,6 +201,7 @@ const makeInk = (color: number, weight: number) =>
     side: THREE.BackSide,
     uniforms: {
       fade: uniforms.fade,
+      sight: uniforms.sight,
       inkColor: { value: new THREE.Color(color) },
       inkScale: uniforms.inkScale,
       screen: uniforms.screen,
@@ -300,4 +323,28 @@ export const glow = (parent: THREE.Object3D, color: number, size: number, opacit
   parent.add(sprite);
 
   return sprite;
+};
+
+const steadyCopies = new Map<THREE.ShaderMaterial, THREE.ShaderMaterial>();
+
+/** The same look without the sight fade, for planes that must never dissolve. */
+export const steady = (material: THREE.ShaderMaterial) => {
+  if (!("sight" in material.uniforms)) {
+    return material;
+  }
+
+  let copy = steadyCopies.get(material);
+
+  if (!copy) {
+    const made = material.clone();
+    made.uniforms = {
+      ...material.uniforms,
+      fade: { value: 0 },
+      sight: { value: new THREE.Vector4() },
+    };
+    steadyCopies.set(material, made);
+    copy = made;
+  }
+
+  return copy;
 };

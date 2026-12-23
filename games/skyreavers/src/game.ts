@@ -2171,10 +2171,21 @@ export class Game {
   private drawPilot(run: Run | null, p: Pilot, t: number) {
     const { stage } = this;
     const model = stage.hero(this.id() || "me", p.plane);
-    const gone = p.recover > 0 || p.out || run?.phase === "finale" || run?.phase === "won";
+    const gone = p.out || run?.phase === "finale" || run?.phase === "won";
 
     if (gone) {
       model.root.visible = false;
+    } else if (p.recover > 0) {
+      const age = RECOVER_TIME - p.recover;
+      const pose = poseOf(p);
+      pose.boost = false;
+      pose.shotAge = 9;
+      pose.spin = age * 5.2;
+      pose.pitch = Math.max(-1.2, p.pitch - age * 0.9);
+      pose.steer = 0;
+      drawPlane(model, pose, t);
+      stage.fx.burning(model.root, -1, 1.6, t);
+      stage.fx.burning(model.root, 1, 1.6, t);
     } else {
       drawPlane(model, poseOf(p), t);
       const armor = p.hp / p.kit.armor;

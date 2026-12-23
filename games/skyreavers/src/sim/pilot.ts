@@ -1435,8 +1435,8 @@ const homeShot = (b: Shot, w: PilotWorld, dt: number) => {
 const shotSmoke = (b: Shot, old: THREE.Vector3, w: PilotWorld, dt: number) => {
   if (b.rocket && Math.floor(27 * b.age) !== Math.floor(27 * (b.age - dt))) {
     if (b.tail) {
-      w.hooks.fx.trail(b.tail, old, 0.62, 0xe8_e0_d4, 0.5);
-      w.hooks.fx.trail(b.tail, old, 0.34, 0xff_d1_5a, 0.22);
+      w.hooks.fx.trail(b.tail, old, 0.88, 0xe8_e0_d4, 0.68);
+      w.hooks.fx.trail(b.tail, old, 0.46, 0xff_d1_5a, 0.24);
     }
 
     b.tail = old;
