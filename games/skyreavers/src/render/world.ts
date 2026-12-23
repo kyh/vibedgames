@@ -390,10 +390,19 @@ export const stronghold = (
 
   if (armed) {
     const coil = new Art();
-    coil.rod([0, -1.72, 0], [0, -2.5, 0], 0.32, 0xf8_48_0d, 4, 8, 0.01);
-    coil.rod([0, -1.72, 0], [0, -2.22, 0], 0.34, 0xff_b3_18, 4, 8, 0.02);
+
+    for (const [dx, dz, len, w] of [
+      [0, 0, 0.42, 0.13],
+      [0.12, 0.05, 0.28, 0.08],
+      [-0.1, 0.08, 0.24, 0.07],
+      [0.02, -0.12, 0.3, 0.08],
+      [-0.08, -0.07, 0.2, 0.06],
+    ] as const) {
+      coil.rod([dx, -1.98, dz], [dx * 2.2, -1.98 - len, dz * 2.2], w, 0xff_9a_2a, 4, 5, 0.01);
+    }
+
     const fire = coil.make(node, null);
-    glow(node, 0xff_62_18, 1.74, 0.88).position.y = -1.8;
+    glow(node, 0xff_62_18, 1.3, 0.7).position.y = -2.15;
     spin.push({
       fn: (o, t) => {
         o.scale.y = 1 + 0.04 * Math.sin(t * 23.4);
@@ -559,12 +568,17 @@ const spireFacade = (b: Art, rand: () => number) => {
   b.rod([hx, 0.14, hz], [hx, 0.26, hz], 0.09, C.blood, 0, 4, 0.01);
 };
 
-const coneRadius = (y: number) =>
-  y < -2.38 ? mix(0.17, 0.56, (y + 3.34) / 0.96) : mix(0.56, 0.81, (y + 2.38) / 0.68);
+const coneRadius = (y: number) => {
+  if (y < -2.38) {
+    return mix(0.17, 0.56, (y + 3.34) / 0.96);
+  }
+
+  return y < -1.7 ? mix(0.56, 0.81, (y + 2.38) / 0.68) : mix(0.81, 0.95, (y + 1.7) / 0.27);
+};
 
 const ROCK = [0x5c_3b_57, 0x7e_55_73, 0x9a_63_72, 0xbc_7f_77] as const;
 
-const ROCK_TOP = -1.7;
+const ROCK_TOP = -1.43;
 const STRATA = [0x6a_42_5e, 0x8c_5a_70, 0x5a_38_54, 0xa4_6a_72, 0x74_4a_66, 0xb7_7a_74] as const;
 
 const craggy = (
@@ -638,7 +652,7 @@ const craggy = (
 };
 
 const spireUnderside = (b: Art, rand: () => number, edges: THREE.Vector3[]) => {
-  const top = edges.map((v) => new THREE.Vector3(v.x * 0.81, ROCK_TOP, v.z * 0.81));
+  const top = edges.map((v) => new THREE.Vector3(v.x * 0.95, ROCK_TOP, v.z * 0.95));
   craggy(b, rand, top, -3.34, coneRadius);
 
   return top;
@@ -750,7 +764,7 @@ export const spire = (
   });
 
   let prev = spireUnderside(b, rand, edges);
-  let prevColor = 0xd7_7e_6c;
+  let prevColor = 0xff_ad_76;
 
   for (const [h, r, c] of TERRACES) {
     if (h < ROCK_TOP + 0.01) {
