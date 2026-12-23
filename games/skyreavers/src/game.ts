@@ -82,6 +82,7 @@ interface Remote {
   queue: { t: number; k: number; ids: string[] }[];
   gadget: { at: number; kind: number; last: number; run: number } | null;
   downSince: number;
+  stageSnap: number;
   aliveAt: number;
   track: { p: THREE.Vector3; at: number; snapAt: number } | null;
 }
@@ -394,10 +395,32 @@ const SALVO_GRACE_MS = 4000;
 
 const RESPAWN_SLACK = 180;
 
-const trackPose = (r: Remote, f: PilotFrame, respawned: boolean, home: THREE.Vector3) => {
+const nearestHome = (at: THREE.Vector3, homes: readonly THREE.Vector3[]) => {
+  let best = at;
+  let gap = Infinity;
+
+  for (const h of homes) {
+    const d = h.distanceTo(at);
+
+    if (d < gap) {
+      gap = d;
+      best = h;
+    }
+  }
+
+  return best;
+};
+
+const trackPose = (
+  r: Remote,
+  f: PilotFrame,
+  respawned: boolean,
+  homes: readonly THREE.Vector3[],
+) => {
   const now = performance.now();
   const at = V(f.x, f.y, f.z);
   const t = r.track;
+  const home = nearestHome(at, homes);
 
   if (!t) {
     r.track = { at: now, p: home.clone(), snapAt: now };
@@ -417,7 +440,13 @@ const trackPose = (r: Remote, f: PilotFrame, respawned: boolean, home: THREE.Vec
   t.at = now;
 };
 
-const observe = (r: Remote, f: PilotFrame, run: number, home: THREE.Vector3, fresh: boolean) => {
+const observe = (
+  r: Remote,
+  f: PilotFrame,
+  run: number,
+  homes: readonly THREE.Vector3[],
+  stageAt: number | null,
+) => {
   const now = performance.now();
 
   if (f.run === run && r.gadget?.run !== run) {
@@ -427,7 +456,14 @@ const observe = (r: Remote, f: PilotFrame, run: number, home: THREE.Vector3, fre
   }
 
   const wasDown = r.downSince > 0 && now - r.downSince > DOWN_BEFORE_RESPAWN_MS;
-  trackPose(r, f, f.life !== r.life && (wasDown || fresh), home);
+  const sector = stageAt !== null && r.stageSnap !== stageAt;
+  const respawned = f.life !== r.life && (wasDown || sector);
+
+  if (respawned && sector) {
+    r.stageSnap = stageAt;
+  }
+
+  trackPose(r, f, respawned, homes);
 
   if (f.alive) {
     r.aliveAt = now;
@@ -685,8 +721,9 @@ export class Game {
       }
     }
 
-    const home = this.home();
-    const fresh = this.run !== null && this.now() - this.run.stageAt < 4;
+    const homes = this.homes();
+    const { run: live } = this;
+    const stageAt = live !== null && this.now() - live.stageAt < 4 ? live.stageAt : null;
 
     for (const [id, player] of Object.entries(c.players)) {
       if (id === this.id() || !player.state) {
@@ -708,6 +745,7 @@ export class Game {
           flame: 0,
           downSince: 0,
           gadget: null,
+          stageSnap: -1,
           id,
           interp: new Interpolator<PilotPose>({ delayMs: 100, lerp: lerpPilot }),
           life: f.life,
@@ -724,7 +762,7 @@ export class Game {
 
       const run = this.run?.id ?? -2;
 
-      observe(r, f, run, home, fresh);
+      observe(r, f, run, homes, stageAt);
 
       if (f.life !== r.life) {
         r.life = f.life;
@@ -1267,14 +1305,16 @@ export class Game {
     }
   }
 
-  private home() {
+  private homes() {
     const { run } = this;
 
     if (run?.stage === 0 && run.phase === "launch") {
-      return V(0, 48, 422);
+      return [V(0, 48, 422)];
     }
 
-    return respawnPoint(this.viewList.find((v) => v.objective && v.hp > 0)?.p ?? null).at;
+    const marks = this.viewList.filter((v) => v.objective && v.hp > 0);
+
+    return marks.length > 0 ? marks.map((v) => respawnPoint(v.p).at) : [respawnPoint(null).at];
   }
 
   private spawnPoint(run: Run) {
