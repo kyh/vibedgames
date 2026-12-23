@@ -80,7 +80,7 @@ interface Remote {
   flame: number;
   tether: { id: string; age: number } | null;
   queue: { t: number; k: number; ids: string[] }[];
-  gadget: { at: number; kind: number; run: number } | null;
+  gadget: { at: number; kind: number; last: number; run: number } | null;
   downSince: number;
   aliveAt: number;
   track: { p: THREE.Vector3; at: number; snapAt: number } | null;
@@ -369,7 +369,15 @@ const ownsWeapon = (r: Remote, kind: HitKind, run: number) => {
     return true;
   }
 
-  return r.gadget?.run === run && r.gadget.kind === GADGET_OF[kind];
+  const g = r.gadget;
+
+  if (g?.run !== run) {
+    return false;
+  }
+
+  const want = GADGET_OF[kind];
+
+  return g.kind === want || (g.last === want && performance.now() - g.at < SALVO_GRACE_MS);
 };
 
 const AIM_COS = 0.6;
@@ -382,13 +390,23 @@ const DOWN_BEFORE_RESPAWN_MS = RECOVER_TIME * 800;
 
 const SWAP_GAP_MS = 1500;
 
-const trackPose = (r: Remote, f: PilotFrame, respawned: boolean) => {
+const SALVO_GRACE_MS = 4000;
+
+const RESPAWN_SLACK = 180;
+
+const trackPose = (r: Remote, f: PilotFrame, respawned: boolean, home: THREE.Vector3) => {
   const now = performance.now();
   const at = V(f.x, f.y, f.z);
   const t = r.track;
 
-  if (!t || (respawned && now - t.snapAt > RESPAWN_GAP_MS)) {
-    r.track = { at: now, p: at, snapAt: now };
+  if (!t) {
+    r.track = { at: now, p: home.clone(), snapAt: now };
+
+    return;
+  }
+
+  if (respawned && now - t.snapAt > RESPAWN_GAP_MS) {
+    r.track = { at: now, p: at.distanceTo(home) < RESPAWN_SLACK ? at : home.clone(), snapAt: now };
 
     return;
   }
@@ -399,17 +417,17 @@ const trackPose = (r: Remote, f: PilotFrame, respawned: boolean) => {
   t.at = now;
 };
 
-const observe = (r: Remote, f: PilotFrame, run: number) => {
+const observe = (r: Remote, f: PilotFrame, run: number, home: THREE.Vector3, fresh: boolean) => {
   const now = performance.now();
 
   if (f.run === run && r.gadget?.run !== run) {
-    r.gadget = { at: now, kind: f.special, run };
+    r.gadget = { at: now, kind: f.special, last: f.special, run };
   } else if (r.gadget && f.special !== r.gadget.kind && now - r.gadget.at > SWAP_GAP_MS) {
-    r.gadget = { at: now, kind: f.special, run };
+    r.gadget = { at: now, kind: f.special, last: r.gadget.kind, run };
   }
 
   const wasDown = r.downSince > 0 && now - r.downSince > DOWN_BEFORE_RESPAWN_MS;
-  trackPose(r, f, f.life !== r.life && wasDown);
+  trackPose(r, f, f.life !== r.life && (wasDown || fresh), home);
 
   if (f.alive) {
     r.aliveAt = now;
@@ -667,6 +685,9 @@ export class Game {
       }
     }
 
+    const home = this.home();
+    const fresh = this.run !== null && this.now() - this.run.stageAt < 4;
+
     for (const [id, player] of Object.entries(c.players)) {
       if (id === this.id() || !player.state) {
         continue;
@@ -703,7 +724,7 @@ export class Game {
 
       const run = this.run?.id ?? -2;
 
-      observe(r, f, run);
+      observe(r, f, run, home, fresh);
 
       if (f.life !== r.life) {
         r.life = f.life;
@@ -1244,6 +1265,16 @@ export class Game {
       });
       foe.hp = Math.max(0, foe.hp - damage);
     }
+  }
+
+  private home() {
+    const { run } = this;
+
+    if (run?.stage === 0 && run.phase === "launch") {
+      return V(0, 48, 422);
+    }
+
+    return respawnPoint(this.viewList.find((v) => v.objective && v.hp > 0)?.p ?? null).at;
   }
 
   private spawnPoint(run: Run) {
