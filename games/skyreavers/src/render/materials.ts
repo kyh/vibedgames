@@ -14,8 +14,8 @@ export const KIND = { flat: 1, glass: 3, glow: 4, metal: 0, puff: 2 } as const;
 
 const haze = `
   uniform vec4 wx;
-  vec3 haze(vec3 c, float z) {
-    float density = 1. - exp(-max(z - 70., 0.) * .00084);
+  vec3 hazeTo(vec3 c, float z, float cap) {
+    float density = min(cap, 1. - exp(-max(z - 70., 0.) * .00084));
     vec3 day = mix(vec3(.42, .47, .66), vec3(.8, .85, .9), smoothstep(600., 1950., z));
     vec3 dusk = mix(vec3(.45, .25, .5), vec3(1., .42, .3), smoothstep(500., 1800., z));
     vec3 night = mix(vec3(.11, .19, .39), vec3(.2, .42, .57), smoothstep(280., 1650., z));
@@ -25,6 +25,7 @@ const haze = `
     far = mix(far, storm, wx.z);
     return mix(c, far, density);
   }
+  vec3 haze(vec3 c, float z) { return hazeTo(c, z, 1.); }
   float dots(float size) {
     vec2 cell = fract(mat2(.866, .5, -.5, .866) * gl_FragCoord.xy / size) - .5;
     return 1. - smoothstep(.15, .3, length(cell));
@@ -145,7 +146,7 @@ const celFragment = `
       color = mix(color, dark, wx.y);
       color += wx.w * vec3(.27, .4, .53) * (.24 + .76 * max(n.y, 0.));
     }
-    gl_FragColor = vec4(haze(color, z), 1.);
+    gl_FragColor = vec4(hazeTo(color, z, vKind < 1.5 ? .64 : 1.), 1.);
   }
 `;
 
@@ -191,7 +192,7 @@ const inkFragment = `
   ${sightChunk}
   void main() {
     clearSight(vRel);
-    gl_FragColor = vec4(haze(inkColor, vDist), 1.);
+    gl_FragColor = vec4(hazeTo(inkColor, vDist, .7), 1.);
   }
 `;
 

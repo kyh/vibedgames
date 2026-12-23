@@ -70,11 +70,13 @@ const oceanMaterial = (hangar: boolean) =>
         c = mix(c, vec3(.86, .97, .98), foam * .8);
         c = mix(c, vec3(.33, .43, .62), hz * .74);
         c = mix(c, vec3(1., .86, .55), sparkle * (.55 + .4 * hz));
-        vec3 copper = mix(vec3(.13, .07, .19), vec3(.5, .27, .37), smoothstep(.15, .9, body));
-        copper = mix(copper, vec3(.68, .38, .42), crest * .5);
+        vec3 copper = mix(vec3(.09, .06, .19), vec3(.34, .2, .36), smoothstep(.15, .9, body));
+        copper = mix(copper, vec3(.52, .3, .42), crest * .5);
         copper = mix(copper, vec3(1., .74, .56), foam * .75);
-        copper = mix(copper, vec3(.78, .46, .46), smoothstep(150., 1900., d) * .55);
-        copper = mix(copper, vec3(.5, .32, .4), hz * .5);
+        copper = mix(copper, vec3(.56, .34, .46), smoothstep(150., 1900., d) * .45);
+        copper = mix(copper, vec3(.46, .3, .42), hz * .4);
+        float path = smoothstep(.93, 1., lane + .04 * (body - .5)) * (.35 + .65 * hz);
+        copper = mix(copper, vec3(1., .66, .4), path * (.45 + .35 * crest + .2 * h2));
         copper = mix(copper, vec3(1., .8, .48), sparkle * (.4 + .3 * hz));
         c = mix(c, copper, wx.x);
         vec3 slate = mix(vec3(.07, .13, .16), vec3(.17, .25, .27), smoothstep(.2, .85, body));
@@ -1019,8 +1021,8 @@ const cloudBanks = (parent: THREE.Object3D) => {
         c += .234 * wx.w * vec3(.69, .81, 1.);
         float off = length((gl_FragCoord.xy / res - .5) * vec2(res.x / res.y, 1.));
         float close = smoothstep(35., 196., dist * entry);
-        float alpha = mix(.274, .884, close) * mix(.44, 1., smoothstep(.063, .294, off));
-        gl_FragColor = vec4(c, alpha * smoothstep(.18, .42, massSum));
+        float alpha = mix(.274, 1., close) * mix(mix(.44, 1., smoothstep(.063, .294, off)), 1., close);
+        gl_FragColor = vec4(c, alpha * smoothstep(.1, .3, massSum));
       }`,
     side: THREE.BackSide,
     transparent: true,

@@ -70,7 +70,7 @@ const clearColumns = (eye: THREE.Vector3) => {
     const dx = eye.x - c.x;
     const dz = eye.z - c.z;
     const d = Math.hypot(dx, dz);
-    const room = c.r + 8;
+    const room = c.r + 12;
 
     if (eye.y > c.bottom - 6 && eye.y < c.top + 6 && d < room) {
       if (d < 0.01) {
@@ -421,7 +421,7 @@ export class Stage {
     this.sight.far = dist + cam.near;
 
     const hit = this.firstSolid(solids);
-    const cap = hit === null ? dist : Math.max(3, hit - 2);
+    const cap = hit === null ? dist : Math.min(dist, Math.max(16, hit - 2));
     let reach = cap;
 
     const ahead = back.clone().negate();
@@ -465,10 +465,14 @@ export class Stage {
       return;
     }
 
-    const keel = surfaceContact(eye, 7, hull);
+    for (let i = 0; i < 3; i += 1) {
+      const touch = surfaceContact(eye, 16, hull);
 
-    if (keel) {
-      eye.addScaledVector(keel.n, keel.depth);
+      if (!touch) {
+        break;
+      }
+
+      eye.addScaledVector(touch.n, touch.depth);
     }
 
     const h = hullSpace(hull, eye);

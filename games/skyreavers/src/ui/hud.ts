@@ -328,7 +328,10 @@ export class Hud {
       g.fillRect(t.x - 18, t.y - 2, 36 * Math.max(0, t.hp), 4);
     }
 
-    for (const b of s.brackets) {
+    const placed: { x: number; y: number; w: number }[] = [];
+    const order = s.brackets.toSorted((a, b) => (b.aim ? 1 : 0) - (a.aim ? 1 : 0));
+
+    for (const b of order) {
       const r = b.size / 2;
       const c = bracketColor(b);
       const arm = Math.max(7, r * 0.32);
@@ -354,10 +357,21 @@ export class Hud {
         const label = `${b.label}  ${b.dist} m`;
         g.font = `12px ${FONT}`;
         const w = g.measureText(label).width + 22;
-        plate(g, b.x - r, b.y - r - 26, w, 18);
-        g.fillStyle = b.color;
-        g.fillRect(b.x - r + 6, b.y - r - 21, 3, 8);
-        text(g, label, b.x - r + 13, b.y - r - 17, 12, CREAM);
+        const lx = b.x - r;
+        const ly = b.y - r - 26;
+
+        const clash = placed.some(
+          (o) => lx < o.x + o.w + 6 && o.x < lx + w + 6 && Math.abs(ly - o.y) < 24,
+        );
+
+        if (!clash) {
+          placed.push({ w, x: lx, y: ly });
+          plate(g, lx, ly, w, 18);
+          g.fillStyle = b.color;
+          g.fillRect(lx + 6, ly + 5, 3, 8);
+          text(g, label, lx + 13, ly + 9, 12, CREAM);
+        }
+
         g.fillStyle = "rgba(10,8,24,0.75)";
         g.fillRect(b.x - r, b.y + r + 5, b.size, 4);
         g.fillStyle = b.hp > 0.35 ? GOLD : RED;
@@ -678,7 +692,7 @@ export class Hud {
 
     let y = 128;
 
-    for (const w of s.wrecked ? [] : s.warnings.slice(0, 2)) {
+    for (const w of s.wrecked ? [] : s.warnings.slice(0, s.callout ? 1 : 2)) {
       const blink = Math.sin(performance.now() / 90) > -0.4;
       g.font = `15px ${FONT}`;
       const tw = g.measureText(w).width + 40;
@@ -690,7 +704,7 @@ export class Hud {
     if (s.callout) {
       const pop = Math.min(1, s.calloutAge * 8);
       g.save();
-      g.translate(W / 2, H * 0.3);
+      g.translate(W / 2, y + 20);
       g.scale(0.8 + 0.2 * pop, 0.8 + 0.2 * pop);
       text(g, s.callout, 0, 0, 22, CREAM, "center", 7);
       g.restore();
