@@ -293,6 +293,7 @@ export class MultiplayerClient {
   private _connectionStatus: MultiplayerConnectionStatus = "connecting";
   private _playerId: string | null = null;
   private _hostId: string | null = null;
+  private hostTerm: string | null | undefined;
   private _sharedState: JsonRecord;
   private _players: PlayerMap = {};
   private _room: string;
@@ -1271,12 +1272,16 @@ export class MultiplayerClient {
     }
   }
 
-  private adoptHost(id: string) {
+  private adoptHost(id: string, term: string | null | undefined) {
     if (id !== this._hostId) {
       this._hostClock.relearn();
     }
 
     this._hostId = id;
+
+    if (!this.dropped) {
+      this.hostTerm = term;
+    }
   }
 
   private applySync(data: Extract<ServerMessage, { type: "sync" }>["data"]) {
@@ -1316,12 +1321,24 @@ export class MultiplayerClient {
 
     this.shadow = toRecord(cloneJson(data.state));
 
-    const roomEmptied = wasHere && Object.keys(data.state).length === 0;
+    const { hostTerm } = data;
 
-    if (data.hostId === this._playerId && (wasHost || roomEmptied)) {
+    const ownsWorld =
+      hostTerm === undefined
+        ? wasHost
+        : wasHere && (hostTerm === null || hostTerm === this.hostTerm);
+
+    this.hostTerm = hostTerm;
+
+    if (data.hostId === this._playerId && ownsWorld) {
+      if (hostTerm === undefined) {
+        this._sharedState = { ...data.state, ...this._sharedState };
+      }
+
       this.sendOps(diffState(this.shadow, this._sharedState));
     } else {
-      const synced = wasHere ? data.state : { ...this._sharedState, ...data.state };
+      const synced =
+        wasHere && hostTerm !== undefined ? data.state : { ...this._sharedState, ...data.state };
 
       if (this.passesSchema("sharedState", "incoming", synced)) {
         this._sharedState = synced;
@@ -1484,7 +1501,7 @@ export class MultiplayerClient {
       }
 
       case "host": {
-        this.adoptHost(message.data.id);
+        this.adoptHost(message.data.id, message.data.term);
         this.maybeSeedInitialState(message.data.id);
 
         return true;

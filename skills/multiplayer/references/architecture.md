@@ -192,10 +192,11 @@ and so does a tab that closes or reloads (the browser closes its socket with
 
 **Your own drop:** keep the game loop running. While the socket is down the
 SDK sends no state patches or inputs; on reconnect it sends this player's
-latest state and held input, a host re-sends whatever of its world the
-server holds differently (keys it deleted included), and a guest takes the
-room's world whole. Events and claims made while away do queue and go
-out on reconnect, so never stream per-frame state as events.
+latest state and held input. A host nobody replaced meanwhile also re-sends
+whatever of its world the server holds differently (keys it deleted included);
+anyone else takes the room's world whole, so a host gone long enough to lose
+the role loses what it wrote while away. Events and claims made while away do
+queue and go out on reconnect, so never stream per-frame state as events.
 
 ### Offline fallback
 

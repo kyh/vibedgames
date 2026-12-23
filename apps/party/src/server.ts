@@ -280,6 +280,7 @@ const applyInputChanges = (held: Map<string, JsonValue>, changes: Record<string,
 };
 
 const HOST_ID_KEY = "hostId";
+const HOST_TERM_KEY = "hostTerm";
 const CAP_KEY = "cap";
 const RULES_KEY = "rules";
 const INFO_KEY = "info";
@@ -487,6 +488,8 @@ export class VgServer extends Server {
   private shared: StateMap = {};
   private readonly snapshots = new Map<string, StateMap>();
   private hostId: string | null = null;
+  private hostTerm: string | null = null;
+  private firstBackInherits = false;
   private cap: number | null = null;
   private rules: RoomRules | null = null;
   private info: RoomInfo = UNPUBLISHED;
@@ -514,6 +517,7 @@ export class VgServer extends Server {
       this.shared = room.shared;
       this.claims = new Map(room.claims);
       this.roomPersisted = true;
+      this.hostTerm = (await this.ctx.storage.get<string | null>(HOST_TERM_KEY)) ?? null;
     }
 
     this.grace = new Map<string, GraceEntry>();
@@ -522,6 +526,8 @@ export class VgServer extends Server {
     for (const entry of held.values()) {
       this.grace.set(entry.token, entry);
     }
+
+    this.firstBackInherits = !room || this.grace.size === 0;
   }
 
   private sockets() {
@@ -542,11 +548,21 @@ export class VgServer extends Server {
   private async setHostId(id: string | null) {
     const previous = this.hostId;
     this.hostId = id;
-    await this.ctx.storage.put(HOST_ID_KEY, id);
+
+    if (previous !== null && id !== previous && !this.firstBackInherits) {
+      this.hostTerm = crypto.randomUUID();
+    }
+
+    await this.ctx.storage.put({ [HOST_ID_KEY]: id, [HOST_TERM_KEY]: this.hostTerm });
 
     if (id !== null && id !== previous) {
       this.revealAllTo(id);
     }
+  }
+
+  private announceHost(id: string) {
+    const message: ServerMessage = { data: { id, term: this.hostTerm }, type: "host" };
+    this.broadcast(JSON.stringify(message));
   }
 
   private async setCap(cap: number | null) {
@@ -706,7 +722,7 @@ export class VgServer extends Server {
       return;
     }
 
-    if (!hostPresence) {
+    if (!hostPresence && !this.firstBackInherits) {
       const ghost = this.graceById(host);
 
       if (ghost && now - ghost.disconnectedAt <= HOST_LIVENESS_TIMEOUT_MS) {
@@ -743,8 +759,7 @@ export class VgServer extends Server {
     }
 
     await this.setHostId(next.id);
-    const hostMessage: ServerMessage = { data: { id: next.id }, type: "host" };
-    this.broadcast(JSON.stringify(hostMessage), []);
+    this.announceHost(next.id);
   }
 
   private turnAway(connection: Connection<Presence>, cap: number | null) {
@@ -827,8 +842,7 @@ export class VgServer extends Server {
 
       if (this.hostId === reclaimed.id) {
         await this.setHostId(connection.id);
-        const hostMessage: ServerMessage = { data: { id: connection.id }, type: "host" };
-        this.broadcast(JSON.stringify(hostMessage), []);
+        this.announceHost(connection.id);
       }
     }
 
@@ -839,11 +853,13 @@ export class VgServer extends Server {
     }
 
     await this.checkHostLiveness();
+    this.firstBackInherits = false;
 
     const syncMessage: ServerMessage = {
       data: {
         claims: this.claimMap(now),
         hostId: this.hostId ?? connection.id,
+        hostTerm: this.hostTerm,
         info: this.info,
         players: this.players(),
         state: this.shared,
@@ -1732,12 +1748,7 @@ export class VgServer extends Server {
       await this.setHostId(firstRemaining);
 
       if (firstRemaining !== null && firstRemaining !== "") {
-        const hostMessage: ServerMessage = {
-          data: { id: firstRemaining },
-          type: "host",
-        };
-
-        this.broadcast(JSON.stringify(hostMessage), []);
+        this.announceHost(firstRemaining);
       }
     }
 
@@ -1767,7 +1778,8 @@ export class VgServer extends Server {
         this.persistTimer = null;
       }
 
-      await this.ctx.storage.delete(ROOM_KEY);
+      this.hostTerm = null;
+      await this.ctx.storage.delete([ROOM_KEY, HOST_TERM_KEY]);
       this.roomPersisted = false;
     } else {
       this.listSoon();

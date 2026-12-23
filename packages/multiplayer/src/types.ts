@@ -353,6 +353,12 @@ export type ServerMessage =
         players: PlayerMap;
         state: JsonRecord;
         hostId: string;
+        /**
+         * Names the current host's unbroken time as host: a new one each time the
+         * role moves, null while nobody but the room's first host has held it.
+         * Absent from servers that predate it.
+         */
+        hostTerm?: string | null;
         claims: ClaimMap;
         tick: TickSync | null;
         /** Server time (ms) when the sync was sent. */
@@ -362,7 +368,7 @@ export type ServerMessage =
     }
   | { type: "player_joined"; data: Player }
   | { type: "player_left"; data: { id: string } }
-  | { type: "host"; data: { id: string } }
+  | { type: "host"; data: { id: string; term?: string | null } }
   | { type: "state_patch"; data: PatchOp[] }
   | { type: "player_state"; data: { id: string; state: JsonRecord } }
   | { type: "player_connection"; data: { id: string; connected: boolean } }
