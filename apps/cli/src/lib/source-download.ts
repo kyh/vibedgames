@@ -44,7 +44,7 @@ export const prepareSourceTarget = (dir: string, filePath: string) => {
 
   mkdirSync(path.dirname(target), { recursive: true });
 
-  return existsSync(target) && lstatSync(target).isSymbolicLink() ? null : target;
+  return lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink() === true ? null : target;
 };
 
 /** Downloads every file into `dir`, keeping its path, a few at a time. */

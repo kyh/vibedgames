@@ -26,11 +26,13 @@ test("prepareSourceTarget refuses to write through a symlink already in the fold
   writeFileSync(path.join(outside, "secret"), "keep");
   symlinkSync(outside, path.join(dir, "linked"));
   symlinkSync(path.join(outside, "secret"), path.join(dir, "secret"));
+  symlinkSync(path.join(outside, "not-yet"), path.join(dir, "dangling"));
 
   try {
     assert.equal(prepareSourceTarget(dir, "linked/secret"), null);
     assert.equal(prepareSourceTarget(dir, "linked/deeper/file"), null);
     assert.equal(prepareSourceTarget(dir, "secret"), null);
+    assert.equal(prepareSourceTarget(dir, "dangling"), null);
     assert.equal(prepareSourceTarget(dir, "src/main.ts"), path.join(dir, "src/main.ts"));
   } finally {
     rmSync(root, { force: true, recursive: true });
