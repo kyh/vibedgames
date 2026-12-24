@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 — 2026-12-24
+
+- fix: a player who reconnects after someone else became host takes the room's world instead of
+  overwriting it with their stale copy. The server names each host's term; a host nobody replaced
+  still re-sends its world, keys it deleted included
+- fix: the first player back into an emptied or restarted room brings their world with them
+- `sync` and `host` messages may carry the host's term (`hostTerm`, `term`). Servers without it work as before
+
 ## 0.3.2 — 2026-12-20
 
 - `client.hostClock`: one `RemoteClock` for everything a host snapshot carries,

@@ -13,8 +13,9 @@ export interface DeviceGrant {
 }
 
 /**
- * Polls until the person answers, slowing down when asked, and never once the code has expired:
- * null when it runs out first. A denial or any other refusal is thrown as its `OAuthError`.
+ * Polls until the person answers, slowing down when asked or when a request fails, and never once
+ * the code has expired: null when it runs out first. A denial or any other refusal is thrown as its
+ * `OAuthError`.
  */
 export const awaitDeviceLogin = async (baseUrl: string, device: DeviceGrant) => {
   const deadline = Date.now() + device.expiresIn * 1000;
@@ -29,11 +30,13 @@ export const awaitDeviceLogin = async (baseUrl: string, device: DeviceGrant) => 
     try {
       return await pollDeviceToken(baseUrl, device.deviceCode);
     } catch (error) {
-      if (error instanceof OAuthError && error.code === "slow_down") {
+      const code = error instanceof OAuthError ? error.code : "server_error";
+
+      if (code === "slow_down" || code === "server_error") {
         return await poll(intervalMs + SLOW_DOWN_STEP_MS);
       }
 
-      if (error instanceof OAuthError && error.code === "authorization_pending") {
+      if (code === "authorization_pending") {
         return await poll(intervalMs);
       }
 
