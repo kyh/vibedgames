@@ -529,16 +529,19 @@ export class Stage {
       this.victoryFrom.copy(plane);
     }
 
-    cam.position.copy(this.victoryEye).addScaledVector(plane.clone().sub(this.victoryFrom), 0.6);
+    cam.position.copy(this.victoryEye).addScaledVector(plane.clone().sub(this.victoryFrom), 0.85);
+    const gap = cam.position.clone().sub(plane);
+    cam.position.copy(plane).addScaledVector(gap.normalize(), clamp(gap.length(), 34, 64));
+
     keepOutside(cam.position, hull, 2.4);
     cam.near = 1.86;
     cam.up.copy(UP);
     cam.fov = this.fov;
     cam.updateProjectionMatrix();
-    cam.lookAt(plane.clone().lerp(hull.pos, 0.18));
-    cam.updateMatrixWorld();
+    this.keepFramed(plane.clone().lerp(hull.pos, 0.18), plane, 1);
     this.fadeNext = 0;
     this.sightNext = plane;
+    this.commit();
 
     return true;
   }
