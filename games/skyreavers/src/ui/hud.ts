@@ -294,7 +294,7 @@ export class Hud {
       return;
     }
 
-    if (!s.results && !s.wrecked && !s.out) {
+    if (!s.results && !s.wrecked && !s.out && s.phase !== "clear") {
       this.world(s);
     }
 

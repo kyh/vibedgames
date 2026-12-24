@@ -83,6 +83,37 @@ const clearColumns = (eye: THREE.Vector3) => {
   }
 };
 
+const keepOutside = (eye: THREE.Vector3, hull: Hull, room: number) => {
+  const out = eye.clone().sub(hull.pos).setY(0);
+
+  if (out.lengthSq() < 1) {
+    out.set(1, 0, 0);
+  }
+
+  out.normalize();
+
+  for (let i = 0; i < 40 && hullSpace(hull, eye).length() < room; i += 1) {
+    eye.addScaledVector(out, 8);
+  }
+};
+
+const victoryStation = (plane: THREE.Vector3, f: THREE.Vector3, hull: Hull) => {
+  const out = plane.clone().sub(hull.pos).setY(0);
+  const reach = out.length();
+  const away = reach > 1 ? out.divideScalar(reach) : new THREE.Vector3(-f.z, 0, f.x);
+  const ahead = f.clone().setY(0).normalize();
+
+  const eye = hull.pos
+    .clone()
+    .addScaledVector(away, Math.max(reach + 58, 120))
+    .addScaledVector(ahead, 45)
+    .setY(Math.max(plane.y, hull.pos.y - 20) + 16);
+
+  keepOutside(eye, hull, 2.4);
+
+  return eye;
+};
+
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -108,6 +139,9 @@ export class Stage {
   private reframe = 0;
   private readonly finFade = { value: 0 };
   quake = 0;
+  celebrate = false;
+  private victoryEye: THREE.Vector3 | null = null;
+  private readonly victoryFrom = new THREE.Vector3();
   hull: Hull | null = null;
   width = 1;
   height = 1;
@@ -360,6 +394,11 @@ export class Stage {
   follow(pose: PlanePose, dt: number, extra: number, kick: number, shotKick: number, snap = false) {
     const { f, r, up } = quatFor(pose.yaw, pose.pitch);
     const cam = this.camera;
+
+    if (this.victoryShot(pose.p, f)) {
+      return;
+    }
+
     const t = snap ? 1 : damp(6.27, dt);
     this.lead = mix(this.lead, pose.steer, t);
     this.fov = mix(
@@ -376,7 +415,7 @@ export class Stage {
       .addScaledVector(r, -this.lead * 0.825);
     this.clearHull(cam.position, pose.p);
     clearColumns(cam.position);
-    this.fadeNext = cam.position.distanceTo(pose.p) - 6 + 28 * this.overhead;
+    this.fadeNext = cam.position.distanceTo(pose.p) - 6 + 28 * this.underRigging(cam.position);
     this.sightNext = pose.p;
     cam.up
       .copy(up)
@@ -456,6 +495,52 @@ export class Stage {
     }
 
     return (1 - smooth(1.1, 1.8, Math.hypot(h.x, h.z))) * (1 - smooth(2.2, 4, -h.y));
+  }
+
+  private underRigging(eye: THREE.Vector3) {
+    const { hull } = this;
+
+    if (hull?.visible !== true) {
+      return 0;
+    }
+
+    const h = hullSpace(hull, eye);
+
+    return (
+      (1 - smooth(1.55, 2.2, Math.hypot(h.x * 0.85, h.z * 0.78))) *
+      smooth(-0.3, 0.2, -h.y) *
+      (1 - smooth(2.6, 4.2, -h.y))
+    );
+  }
+
+  private victoryShot(plane: THREE.Vector3, f: THREE.Vector3) {
+    const { hull } = this;
+
+    if (!this.celebrate || hull?.visible !== true) {
+      this.victoryEye = null;
+
+      return false;
+    }
+
+    const cam = this.camera;
+
+    if (!this.victoryEye) {
+      this.victoryEye = victoryStation(plane, f, hull);
+      this.victoryFrom.copy(plane);
+    }
+
+    cam.position.copy(this.victoryEye).addScaledVector(plane.clone().sub(this.victoryFrom), 0.6);
+    keepOutside(cam.position, hull, 2.4);
+    cam.near = 1.86;
+    cam.up.copy(UP);
+    cam.fov = this.fov;
+    cam.updateProjectionMatrix();
+    cam.lookAt(plane.clone().lerp(hull.pos, 0.18));
+    cam.updateMatrixWorld();
+    this.fadeNext = 0;
+    this.sightNext = plane;
+
+    return true;
   }
 
   private keepFramed(look: THREE.Vector3, plane: THREE.Vector3, t: number) {

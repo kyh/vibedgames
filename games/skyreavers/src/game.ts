@@ -2347,6 +2347,7 @@ export class Game {
         p.shotAge < 0.09 ? Math.exp(-28 * p.shotAge) * (p.plane === 2 ? 0.214 : 0.091) : 0;
 
       stage.hull = this.hull();
+      stage.celebrate = run?.phase === "clear";
       stage.follow(poseOf(p), dt, extra, p.kick, recoil);
 
       return;
@@ -2356,6 +2357,7 @@ export class Game {
 
     if (watch) {
       stage.hull = this.hull();
+      stage.celebrate = this.run?.phase === "clear";
       stage.follow(watch, dt, 0.6, 0, 0);
     } else {
       stage.orbit(clock);
