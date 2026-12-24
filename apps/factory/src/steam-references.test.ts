@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -113,10 +121,13 @@ test("a game that left the wishlist out stays without it", async (t) => {
   assert.equal(existsSync(bb.steam), false);
 });
 
-test("a stop during the pull asks Steam for nothing more and saves no wishlist", async (t) => {
-  const { bb, game } = setup(t);
+test("a stop during the pull asks Steam for nothing more and keeps the last whole one", async (t) => {
+  const { bb, game } = setup(t, { steamId: STEAM_ID });
   const stop = new AbortController();
   const images: string[] = [];
+
+  mkdirSync(bb.steam);
+  writeFileSync(bb.wishlist, "whole");
 
   const hosts = await startSteam(t, (url) => {
     if (url.pathname.startsWith("/images/")) {
@@ -129,5 +140,7 @@ test("a stop during the pull asks Steam for nothing more and saves no wishlist",
 
   assert.equal(await refreshSteamReferences(game, kestrel, { hosts, signal: stop.signal }), null);
   assert.equal(images.length, 1);
-  assert.equal(existsSync(bb.wishlist), false);
+  assert.equal(readFileSync(bb.wishlist, "utf-8"), "whole");
+  assert.deepEqual(readdirSync(bb.steam), ["wishlist.md"]);
+  assert.equal(existsSync(`${bb.steam}.partial`), false);
 });

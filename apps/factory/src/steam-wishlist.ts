@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { path } from "./node-path.ts";
 
 import { z } from "zod";
@@ -268,7 +268,7 @@ ${sections.join("\n\n")}
  * Writes the account's most wanted games to `dir`: `wishlist.md` with tags, pitches and media,
  * and image files for the first of them. Returns how many games it lists. Zero means that the
  * wishlist is empty or private, which Steam reports the same way. Aborting `signal` drops the
- * downloads in flight and throws, with no `wishlist.md` for a partial pull.
+ * downloads in flight and throws. `dir` changes only once a pull is complete.
  */
 export const pullWishlist = async (
   account: SteamAccount,
@@ -278,19 +278,27 @@ export const pullWishlist = async (
   const appIds = await wishlistAppIds(account.steamId, hosts, signal);
   const games = appIds.length > 0 ? await storeGames(appIds.slice(0, ASKED), hosts, signal) : [];
 
-  rmSync(dir, { force: true, recursive: true });
-
   if (games.length === 0) {
+    rmSync(dir, { force: true, recursive: true });
+
     return 0;
   }
 
-  mkdirSync(dir, { recursive: true });
+  const staged = `${dir}.partial`;
 
-  const saved = await downloadImages(games, dir, signal);
+  rmSync(staged, { force: true, recursive: true });
+  mkdirSync(staged, { recursive: true });
 
-  signal?.throwIfAborted();
+  try {
+    const saved = await downloadImages(games, staged, signal);
 
-  writeFileSync(path.join(dir, "wishlist.md"), wishlistPage(games, saved, account.name));
+    signal?.throwIfAborted();
+    writeFileSync(path.join(staged, "wishlist.md"), wishlistPage(games, saved, account.name));
+    rmSync(dir, { force: true, recursive: true });
+    renameSync(staged, dir);
+  } finally {
+    rmSync(staged, { force: true, recursive: true });
+  }
 
   return games.length;
 };
