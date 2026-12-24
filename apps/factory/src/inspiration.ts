@@ -27,12 +27,13 @@ export const prepareInspiration = async (
       state.inspiration = await pickWishlistGame(state.wishlist, options);
       saveState(bb, state);
       appendJournal(bb, `inspiration: ${state.inspiration.name}, picked from the Steam wishlist.`);
+      reporter.info(`Picked ${state.inspiration.name}. Getting its screenshots and trailers…`);
     }
 
     const { appid, name } = state.inspiration;
     const dir = await pullGame(appid, options);
 
-    reporter.info(`Inspired by ${name}. Its screenshots and clips are in ${dir}`);
+    reporter.info(`Inspired by ${name}. Its screenshots and trailers are in ${dir}`);
 
     return null;
   } catch (error) {

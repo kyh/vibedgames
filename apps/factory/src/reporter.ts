@@ -56,6 +56,7 @@ export interface RunSummary {
   iterations: number;
   deployUrl: string | null;
   totalCostUsd: number;
+  totalTokens: number;
 }
 
 /**
@@ -79,6 +80,22 @@ export interface Reporter {
   /** The loop finished (stopped, budget spent, or failed to start). */
   runEnded: (summary: RunSummary) => void;
 }
+
+/** What a game has used so far: dollars from Claude Code, tokens from Codex. */
+export const spendNote = ({
+  totalCostUsd,
+  totalTokens,
+}: Pick<AgentState, "totalCostUsd" | "totalTokens">) => {
+  const dollars = `~$${totalCostUsd.toFixed(2)}`;
+
+  if (totalTokens === 0) {
+    return dollars;
+  }
+
+  const tokens = `${(totalTokens / 1_000_000).toFixed(2)}M tokens`;
+
+  return totalCostUsd === 0 ? tokens : `${dollars} + ${tokens}`;
+};
 
 const costNote = (c?: number) => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
 
@@ -142,7 +159,7 @@ const summaryBanner = (summary: RunSummary) => {
       summary.deployUrl !== null && summary.deployUrl !== ""
         ? `Live: ${summary.deployUrl}`
         : "Not yet shipped.",
-      `Approx spend: $${summary.totalCostUsd.toFixed(2)}`,
+      `Approx spend: ${spendNote(summary)}`,
       `Resume anytime: ${commandFor("start", summary.slug, summary.workspace)}`,
     ].join("\n"),
   );

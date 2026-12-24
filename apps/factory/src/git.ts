@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { path } from "./node-path.ts";
 import { bestEffort } from "./best-effort.ts";
 
@@ -37,6 +37,22 @@ export const insideForeignRepo = (workspace: string) => {
   return probe.ok && probe.out.trim() === "true";
 };
 
+const ignoreFiles = (workspace: string, entries: string[]) => {
+  const gitignore = path.resolve(workspace, ".gitignore");
+
+  bestEffort(() => {
+    const body = existsSync(gitignore) ? readFileSync(gitignore, "utf-8") : "";
+    const present = new Set(body.split(/\r?\n/u).map((line) => line.trim().replace(/\/$/u, "")));
+    const missing = entries.filter((entry) => !present.has(entry));
+
+    if (missing.length > 0) {
+      const lines = missing.map((entry) => `${entry}/\n`).join("");
+
+      appendFileSync(gitignore, body === "" || body.endsWith("\n") ? lines : `\n${lines}`);
+    }
+  });
+};
+
 const ensureRepo = (workspace: string) => {
   if (!existsSync(path.resolve(workspace, ".git"))) {
     // WARNING: never git init inside an enclosing repo: a nested repo shadows it.
@@ -49,19 +65,7 @@ const ensureRepo = (workspace: string) => {
     }
   }
 
-  const gitignore = path.resolve(workspace, ".gitignore");
-
-  bestEffort(() => {
-    const body = existsSync(gitignore) ? readFileSync(gitignore, "utf-8") : "";
-
-    if (!/^\.vgfactory\/?$/mu.test(body)) {
-      if (body) {
-        appendFileSync(gitignore, `${body.endsWith("\n") ? "" : "\n"}.vgfactory/\n`);
-      } else {
-        writeFileSync(gitignore, ".vgfactory/\n");
-      }
-    }
-  });
+  ignoreFiles(workspace, [".vgfactory"]);
 
   return true;
 };
@@ -71,6 +75,10 @@ const ensureRepo = (workspace: string) => {
  * commit was created (false: no changes, no git, or any failure).
  */
 export const commitPhase = (workspace: string, message: string) => {
+  if (existsSync(path.resolve(workspace, ".agents/vibedgames-skills.json"))) {
+    ignoreFiles(workspace, [".agents", ".claude/skills"]);
+  }
+
   if (!ensureRepo(workspace)) {
     return false;
   }

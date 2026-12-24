@@ -17,10 +17,10 @@ import {
   resolveWorkspace,
 } from "./config.ts";
 import { provisionalSlug } from "./game-name.ts";
-import { CODEX_MODEL, LATEST_OPUS, MODEL_NAMES, parseModel } from "./model.ts";
+import { CODEX_MODEL, DEFAULT_MODEL, MODEL_NAMES, parseModel } from "./model.ts";
 import type { Model } from "./model.ts";
 import { runAgent } from "./orchestrator.ts";
-import { createConsoleReporter } from "./reporter.ts";
+import { createConsoleReporter, spendNote } from "./reporter.ts";
 import { WISHLIST_EXAMPLE, wishlistLinkProblem } from "./steam-wishlist.ts";
 import {
   approvalPending,
@@ -245,7 +245,7 @@ const startCommand = defineCommand({
     },
     model: {
       default: "",
-      description: `Model for every agent: ${MODEL_NAMES}. Anthropic models run on Claude Code, OpenAI models on Codex. Default: the latest Opus.`,
+      description: `Model for every agent: ${MODEL_NAMES}. Anthropic models run on Claude Code, OpenAI models on Codex. Default: openai/${DEFAULT_MODEL.name}.`,
       type: "string",
     },
     "no-tui": {
@@ -280,7 +280,7 @@ const startCommand = defineCommand({
   run: async (args) => {
     const { context, contextDir } = resolveContext(args.option("context"));
 
-    const model = modelFrom("--model", args.option("model"), LATEST_OPUS);
+    const model = modelFrom("--model", args.option("model"), DEFAULT_MODEL);
     const codexModel = modelFrom("--codex-model", args.option("codex-model"), CODEX_MODEL);
 
     if (codexModel.runner !== "codex") {
@@ -419,7 +419,7 @@ const statusCommand = defineCommand({
           ? `Live:       ${state.deployUrl}`
           : `Live:       —`,
         `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : approveHint}`,
-        `Spend:      ~$${state.totalCostUsd.toFixed(2)}`,
+        `Spend:      ${spendNote(state)}`,
         `Updated:    ${state.updatedAt}`,
         `Game dir:   ${bb.root}`,
       ].join("\n"),

@@ -5,8 +5,10 @@ import { path } from "./node-path.ts";
 
 import { bestEffort } from "./best-effort.ts";
 import { xdgCacheHome } from "./env.ts";
+import { repeatWhile } from "./repeat-while.ts";
 import { storeGames, tagNames } from "./steam-store.ts";
 import type { StoreGame, StoreMedia } from "./steam-store.ts";
+import { saveTrailer } from "./steam-trailer.ts";
 import { refusal, steamRequest } from "./steam-web.ts";
 import type { SteamOptions } from "./steam-web.ts";
 
@@ -25,8 +27,6 @@ export const libraryDir = (appid: number, library = sharedLibrary()) =>
 
 const complete = (dir: string) => existsSync(path.join(dir, "game.md"));
 
-const typeOf = (file: string) => (file.endsWith(".webm") ? "video/webm" : "image/jpeg");
-
 const download = async ({ file, url }: StoreMedia, dir: string, options: SteamOptions) => {
   const response = await steamRequest(url, options);
 
@@ -41,7 +41,7 @@ const download = async ({ file, url }: StoreMedia, dir: string, options: SteamOp
   const bytes = new Uint8Array(await response.arrayBuffer());
 
   if (
-    !(response.headers.get("content-type") ?? "").startsWith(typeOf(file)) ||
+    !(response.headers.get("content-type") ?? "").startsWith("image/jpeg") ||
     bytes.length === 0 ||
     bytes.length > MAX_FILE_BYTES
   ) {
@@ -82,7 +82,32 @@ const downloadAll = async (media: StoreMedia[], dir: string, options: SteamOptio
   return media.filter((entry) => saved.has(entry.file));
 };
 
-const page = (game: StoreGame, media: StoreMedia[], tags: string[]) => `# ${game.name}
+const downloadTrailers = async (trailers: StoreMedia[], dir: string, options: SteamOptions) => {
+  const lines: string[] = [];
+
+  await repeatWhile(async (round) => {
+    const trailer = trailers[round];
+
+    if (trailer === undefined) {
+      return false;
+    }
+
+    const { about, file, url } = trailer;
+    const saved = await saveTrailer(url, path.join(dir, file), options);
+
+    if (saved !== null) {
+      lines.push(
+        `- ${file}: the full trailer "${about}", ${saved.seconds} seconds. For stills across it: --frames ${saved.frames.join(",")}`,
+      );
+    }
+
+    return true;
+  });
+
+  return lines;
+};
+
+const page = (game: StoreGame, files: string[], tags: string[]) => `# ${game.name}
 
 https://store.steampowered.com/app/${game.appid}
 
@@ -91,12 +116,12 @@ Tags: ${tags.join(", ") || "none"}
 
 Files beside this one:
 
-${media.map(({ about, file }) => `- ${file}: ${about}`).join("\n")}
+${files.join("\n")}
 `;
 
 /**
  * Makes sure a game's store media is in the shared library, and returns its folder: `game.md`
- * with the pitch and tags, key art, screenshots and short clips. A pull that fails or is
+ * with the pitch and tags, key art, screenshots and full trailers. A pull that fails or is
  * aborted leaves nothing behind.
  */
 export const pullGame = async (
@@ -122,8 +147,10 @@ export const pullGame = async (
 
   try {
     const media = await downloadAll(game.media, staged, options);
+    const images = media.map(({ about, file }) => `- ${file}: ${about}`);
+    const trailers = await downloadTrailers(game.trailers, staged, options);
 
-    writeFileSync(path.join(staged, "game.md"), page(game, media, tags));
+    writeFileSync(path.join(staged, "game.md"), page(game, [...images, ...trailers], tags));
 
     bestEffort(() => {
       renameSync(staged, dir);

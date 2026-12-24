@@ -35,6 +35,8 @@ export interface RunOptions {
   signal?: AbortSignal;
   /** Receives a compact view of what the session does, as it happens. */
   onActivity: (activity: Activity) => void;
+  /** Receives each tool call's whole input, which an activity shortens. */
+  onToolInput?: (input: string) => void;
   /**
    * Kill the session and fail if it produces NO output for this long — a
    * watchdog for a wedged process or stuck tool. Reset on every event, so it
@@ -55,6 +57,8 @@ export interface RunResult {
   sessionId?: string;
   /** Reported by claude; codex doesn't expose spend, so it stays undefined. */
   costUsd?: number;
+  /** Input and output tokens. Reported by codex, which has no dollar cost. */
+  tokens?: number;
   numTurns?: number;
   error?: string;
 }

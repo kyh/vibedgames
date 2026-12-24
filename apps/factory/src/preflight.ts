@@ -38,7 +38,7 @@ export const preflight = (runner: Runner, reporter: Reporter) => {
 
   if (runner === "codex" && !onPath(codexBin())) {
     reporter.error(
-      `\`${codexBin()}\` not found — the codex runner drives headless Codex sessions. Install the Codex CLI and log in, or point CODEX_BIN at the binary.`,
+      `\`${codexBin()}\` not found — the factory drives headless Codex sessions. Install it (npm install -g @openai/codex) and run codex login, or point CODEX_BIN at the binary. To run on Claude Code instead, pass --model anthropic/claude-opus-5.6.`,
     );
 
     return false;

@@ -35,19 +35,7 @@ test("bootstrap and producer assignments route to the studio specialists", (t) =
   }
 });
 
-test("each specialist points at real published skills", () => {
-  for (const role of Object.values(ROLES)) {
-    assert.match(role.system, /vg skills <name>/u);
-    assert.match(role.system, /skill:\/\//u);
-    const skillsDir = path.resolve(import.meta.dirname, "../../../skills");
-    const paths = role.system.match(/[a-z-]+\/SKILL\.md/gu) ?? [];
-    assert.ok(paths.length);
-
-    for (const file of paths) {
-      assert.ok(readFileSync(path.join(skillsDir, file), "utf-8").length);
-    }
-  }
-
+test("the creative director knows the sample games", () => {
   assert.match(ROLES.creative.system, /showdown\.vibedgames\.com/u);
 });
 

@@ -90,6 +90,8 @@ export interface AgentState {
   shipped: boolean;
   deployUrl: string | null;
   totalCostUsd: number;
+  /** Tokens of the turns that ran on Codex, which reports no dollars. */
+  totalTokens: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -210,6 +212,7 @@ const agentStateSchema: z.ZodType<AgentState> = z.object({
   shipped: z.boolean(),
   slug: z.string(),
   totalCostUsd: z.number(),
+  totalTokens: z.number().default(0),
   updatedAt: z.string(),
   wishlist: z.string().nullable().default(null),
 });

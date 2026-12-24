@@ -101,7 +101,7 @@ const brief = (bb: Blackboard) =>
 const inspiration = (state: AgentState) =>
   state.inspiration === null
     ? ""
-    : `INSPIRATION: "${state.inspiration.name}", picked from the operator's Steam wishlist. Its pitch, tags, screenshots and video clips are in ${libraryDir(state.inspiration.appid)}. Start at game.md there. Follow the Inspiration section of the charter.\n\n`;
+    : `INSPIRATION: "${state.inspiration.name}", picked from the operator's Steam wishlist. Its pitch, tags, screenshots and full trailers are in ${libraryDir(state.inspiration.appid)}. Start at game.md there. Follow the Inspiration section of the charter.\n\n`;
 
 const seedOf = (state: AgentState) => {
   if (state.idea !== "") {

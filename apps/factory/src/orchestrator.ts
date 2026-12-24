@@ -11,6 +11,7 @@ import { inspirationDir, prepareInspiration } from "./inspiration.ts";
 import { nameGame, nameProblem } from "./game-name.ts";
 import { notifyOperator } from "./notify.ts";
 import { preflight, vgAuthenticated } from "./preflight.ts";
+import { prepareSkills, skillsBrief, unreadSkills } from "./skills.ts";
 import type { Reporter } from "./reporter.ts";
 import type { RunResult, Runner } from "./runner.ts";
 import { buildTask, roleForPhase, ROLES } from "./roles.ts";
@@ -124,6 +125,11 @@ const advance = (state: AgentState) => {
   state.phase = transitions[state.phase];
 };
 
+const addSpend = (state: AgentState, { costUsd = 0, tokens = 0 }: RunResult) => {
+  state.totalCostUsd += costUsd;
+  state.totalTokens += tokens;
+};
+
 const recordShip = (state: AgentState) => {
   if (state.shipped) {
     state.iteration += 1;
@@ -208,6 +214,7 @@ const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => 
   shipped: false,
   slug: opts.slug,
   totalCostUsd: 0,
+  totalTokens: 0,
   updatedAt: now,
   wishlist: opts.wishlist,
 });
@@ -311,6 +318,43 @@ const hasSeed = (bb: Blackboard, state: AgentState) =>
   state.existingProject ||
   existsSync(bb.context) ||
   state.inspiration !== null;
+
+const noteUnreadSkills = (
+  bb: Blackboard,
+  turn: { finished: boolean; resuming: string | undefined; role: RoleName; toolInputs: string[] },
+  reporter: Reporter,
+) => {
+  const { finished, resuming, role, toolInputs } = turn;
+  const unread = finished && resuming === undefined ? unreadSkills(role, toolInputs) : [];
+
+  if (unread.length > 0) {
+    const note = `${role} did not open its skills: ${unread.join(", ")}`;
+
+    reporter.warn(note);
+    appendJournal(bb, note);
+  }
+
+  return unread;
+};
+
+const findSkills = async (
+  workspace: string,
+  repoRoot: string | null,
+  signal: AbortSignal,
+  reporter: Reporter,
+) => {
+  reporter.info("Getting the latest Vibedgames skills…");
+
+  const { dir, problem } = await prepareSkills({ repoRoot, signal, workspace });
+
+  if (problem !== null && !signal.aborted) {
+    reporter.warn(
+      `Could not update the Vibedgames skills: ${truncate(problem, 300)} ${dir === null ? "Agents will read them online instead." : "Using the ones already installed."}`,
+    );
+  }
+
+  return dir;
+};
 
 const qualityGate = async (
   bb: Blackboard,
@@ -428,6 +472,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   let checkpointSkip = false;
   let stopAtReleaseFlag = false;
   let retry: StudioSession | undefined;
+  let skillsDir: string | null = null;
   let approvalNudgedHead: string | null | undefined;
   const abort = new AbortController();
   const mediaPull = new AbortController();
@@ -522,6 +567,10 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
         refuseToStart(problem);
       } else if (!signal.aborted && !hasSeed(bb, state)) {
         refuseToStart("Nothing to build from. Describe the game, or paste a Steam wishlist link.");
+      }
+
+      if (!stopping && !signal.aborted) {
+        skillsDir = await findSkills(bb.root, repoRoot, signal, reporter);
       }
     } finally {
       clearInterval(stopWatch);
@@ -735,6 +784,8 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
         ? `Your previous session on this assignment was interrupted before it reported success. First check what you already completed (git status/diff, the files and journal entries you touched), then finish ONLY the remaining work — do not redo what's done.\n\nThe assignment again, for reference:\n\n${task}`
         : task;
 
+    const toolInputs: string[] = [];
+
     const res = await exec({
       addDirs: [repoRoot, state.contextDir, inspirationDir(state)].filter((d): d is string =>
         Boolean(d),
@@ -748,18 +799,26 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       onActivity: (activity) => {
         reporter.activity(activity);
       },
+      onToolInput: (input) => {
+        toolInputs.push(input);
+      },
       prompt,
       resumeSessionId: resuming,
       signal: abort.signal,
       skipPermissions: opts.skipPermissions,
-      systemPrompt: role.system,
+      systemPrompt: `${role.system}\n\n${skillsBrief(role.name, skillsDir)}`,
     });
 
     state.cycle += 1;
+    addSpend(state, res);
 
-    if (res.costUsd !== undefined) {
-      state.totalCostUsd += res.costUsd;
-    }
+    const finished = res.ok && skillsDir !== null;
+
+    const unread = noteUnreadSkills(
+      bb,
+      { finished, resuming, role: role.name, toolInputs },
+      reporter,
+    );
 
     saveState(bb, state);
     reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
@@ -781,6 +840,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       role: role.name,
       ts: new Date().toISOString(),
       turn: state.cycle,
+      unreadSkills: unread,
     });
 
     return {
@@ -969,6 +1029,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     iterations: state.iteration,
     slug: state.slug,
     totalCostUsd: state.totalCostUsd,
+    totalTokens: state.totalTokens,
     workspace: bb.root,
   });
 

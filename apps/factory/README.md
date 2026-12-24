@@ -1,6 +1,6 @@
 # Vibedgames Factory
 
-Install the studio separately from the base CLI. You need Node 24 or later, Git and a signed-in Claude Code or Codex CLI.
+Install the studio separately from the base CLI. You need Node 24 or later, Git and a signed-in Codex CLI, or Claude Code for Anthropic models.
 
 ```sh
 npm install -g vibedgames  # skip if vg is already on PATH
@@ -8,9 +8,9 @@ vg login
 npx @vibedgames/factory start neon-drift --idea "A downhill night race through a flooded city" --max-cycles 1
 ```
 
-The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Use `--model openai/gpt-6.3-astra` to run on Codex. Resume with `npx @vibedgames/factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
+The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Agents run on `openai/gpt-6.3-astra` through Codex. Use `--model anthropic/claude-opus-5.6` to run on Claude Code. Resume with `npx @vibedgames/factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
 
-The factory ships the [sample catalog](../../games) and role prompts. Each specialist reads its [assigned skills](../../skills) through the Vibedgames plugin, MCP or existing agent skills. A headless runner without those connections can use `vg skills <name>` and `vg skills <name> --file <path>` on demand. For offline access, run `vg init --skills` once in the game directory or `vg init --global` for all projects. The factory never installs skills.
+The factory ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself. Codex and Claude Code both find them there, and git ignores them. Each specialist reads its [assigned skills](./src/skills.ts) before it works, and the factory says so when one was not opened. If the install fails, agents use the copies already there, or read them with `vg skills <name>`.
 
 The creative director uses browser captures or local references. The factory checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Existing workspaces resume their saved phase. The producer can commission new creative or visual work later.
 
@@ -70,8 +70,8 @@ and it lands on the **setup screen**:
   wishlist. See [Starting from a Steam wishlist](#starting-from-a-steam-wishlist).
 
 The creative director names the game once it has chosen a concept. Until then
-the game is `untitled-…`, or its folder's name. Agents run on the latest Opus.
-To use another model, open the dashboard with it: `vgf --model openai/gpt-6.3-astra`.
+the game is `untitled-…`, or its folder's name. Agents run on GPT-6.3 Astra.
+To use another model, open the dashboard with it: `vgf --model anthropic/claude-opus-5.6`.
 
 `TAB`/`↑↓` move between fields, `ENTER` starts, `ESC` quits. From the command
 line, `pnpm start <slug>` resumes a game and `pnpm start --dir <folder>`
@@ -192,11 +192,15 @@ agents follow its style, and are free to change the mechanics and the look. The 
 with your game, so a resume works from the same one. DLC, soundtracks, adult games and games
 with no screenshots are never picked.
 
-The picked game's pitch, tags, key art, screenshots (up to 10) and trailer clips (up to 3) go to
+The picked game's pitch, tags, key art, screenshots (up to 10) and full trailers with sound (up to 3) go to
 `~/.cache/vg/factory/steam/<appid>/` (or under `$XDG_CACHE_HOME`). Every agent gets that folder,
 and every factory on the computer shares it, so a game is downloaded once. Delete a folder to
 download it again. The agents are told to describe the style in words, and never to ship the
 files or pass them to `vg generate`.
+
+Trailers are saved at up to 720p, about 20 to 40 MB each. Agents watch them whole if they have a
+tool that opens video. Codex and Claude Code don't have one yet, so their agents take stills
+across each trailer.
 
 The wishlist has to be public: set **Game details** to Public in your
 [privacy settings](https://steamcommunity.com/my/edit/settings). If the wishlist can't be used,
@@ -295,14 +299,14 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
 ## Prerequisites
 
 1. **Node ≥ 24** — the scripts run the TypeScript sources directly. (An installed factory runs its native build, so it needs no particular Node.)
-2. **A coding-agent CLI** logged in on your machine. Anthropic models, the
-   default, run on **Claude Code** (`claude` on `PATH`, or `CLAUDE_BIN`; shells out to
-   `claude -p` per phase). OpenAI models run on the **Codex CLI**
-   (`codex exec --json`; `CODEX_BIN` to override). Same contract
+2. **A coding-agent CLI** logged in on your machine. OpenAI models, the
+   default, run on the **Codex CLI** (`codex` on `PATH`, or `CODEX_BIN`; shells out to
+   `codex exec --json` per phase). Anthropic models run on **Claude Code**
+   (`claude -p`; `CLAUDE_BIN` to override). Same contract
    either way: one fresh clean-context session per phase, streamed into the
    dashboard. Checked at start; a missing binary fails fast. Codex reports
-   token usage but not dollars, so the spend counter only tracks claude runs.
-3. Run `pnpm dogfood` at the repo root to link the development CLI. In this checkout, agents can reuse the linked skills.
+   token usage but not dollars, so spend shows as tokens on Codex and dollars on Claude Code.
+3. Run `pnpm dogfood` at the repo root to link the development CLI. In this checkout, agents read `skills/` directly and nothing is installed.
 4. Use `vg login` for generation and deployment.
 
 ### Building the factory package
@@ -374,25 +378,25 @@ script name (the slug and any flags) is passed straight through. `pnpm typecheck
 
 ### `start` options
 
-| Flag                | Default               | Meaning                                                                                                                                                                                                  |
-| ------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--idea`            | —                     | Seed idea. Optional with `--wishlist`, `--context`, or when `--dir` has a project.                                                                                                                       |
-| `--wishlist`        | —                     | Steam wishlist link, in place of `--idea`. One random game from it is the inspiration.                                                                                                                   |
-| `--context`         | —                     | Extra brief: literal text, a file (read inline), or a directory (referenced).                                                                                                                            |
-| `--model`           | the latest Opus       | Model for every agent, by its [AI Gateway name](https://vercel.com/ai-gateway/models): `anthropic/claude-opus-5.6`, `openai/gpt-6.3-astra`. Anthropic models run on Claude Code, OpenAI models on Codex. |
-| `--codex-roles`     | —                     | Comma-separated roles routed to codex even when `--model` is an Anthropic one (e.g. `engineer`) — bulk build work on a cheaper runner, judgment roles stay on claude.                                    |
-| `--codex-model`     | `openai/gpt-5.6-sol`  | Model for `--codex-roles` turns.                                                                                                                                                                         |
-| `--max-cycles`      | `0` (forever)         | Stop after N subagent runs (lifetime count, persisted).                                                                                                                                                  |
-| `--checkpoint-wait` | `120`                 | Seconds an agent checkpoint waits for feedback before auto-continuing (0 = skip).                                                                                                                        |
-| `--max-turns`       | `40`                  | Per-subagent agentic turn ceiling.                                                                                                                                                                       |
-| `--idle-timeout`    | `45`                  | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                                                                 |
-| `--session-timeout` | `120`                 | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                                                                      |
-| `--interval`        | `0`                   | ms to pause between subagent runs.                                                                                                                                                                       |
-| `--auto-deploy`     | off                   | Deploy automatically. Default OFF — deploys wait for `pnpm approve-game <slug>`.                                                                                                                         |
-| `--skip-ship`       | off                   | Never prepare a release at all (use while testing).                                                                                                                                                      |
-| `--dir`             | `~/vibedgames/<slug>` | Project directory. In this checkout the default is `apps/factory/.workspaces/<slug>`.                                                                                                                    |
-| `--guarded`         | off                   | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                                                                     |
-| `--no-tui`          | off                   | Plain streamed logs instead of the interactive dashboard (automatic when not a TTY).                                                                                                                     |
+| Flag                | Default                | Meaning                                                                                                                                                                                                  |
+| ------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--idea`            | —                      | Seed idea. Optional with `--wishlist`, `--context`, or when `--dir` has a project.                                                                                                                       |
+| `--wishlist`        | —                      | Steam wishlist link, in place of `--idea`. One random game from it is the inspiration.                                                                                                                   |
+| `--context`         | —                      | Extra brief: literal text, a file (read inline), or a directory (referenced).                                                                                                                            |
+| `--model`           | `openai/gpt-6.3-astra` | Model for every agent, by its [AI Gateway name](https://vercel.com/ai-gateway/models): `openai/gpt-6.3-astra`, `anthropic/claude-opus-5.6`. OpenAI models run on Codex, Anthropic models on Claude Code. |
+| `--codex-roles`     | —                      | Comma-separated roles routed to codex even when `--model` is an Anthropic one (e.g. `engineer`) — bulk build work on a cheaper runner, judgment roles stay on claude.                                    |
+| `--codex-model`     | `openai/gpt-5.6-sol`   | Model for `--codex-roles` turns.                                                                                                                                                                         |
+| `--max-cycles`      | `0` (forever)          | Stop after N subagent runs (lifetime count, persisted).                                                                                                                                                  |
+| `--checkpoint-wait` | `120`                  | Seconds an agent checkpoint waits for feedback before auto-continuing (0 = skip).                                                                                                                        |
+| `--max-turns`       | `40`                   | Per-subagent agentic turn ceiling.                                                                                                                                                                       |
+| `--idle-timeout`    | `45`                   | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                                                                 |
+| `--session-timeout` | `120`                  | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                                                                      |
+| `--interval`        | `0`                    | ms to pause between subagent runs.                                                                                                                                                                       |
+| `--auto-deploy`     | off                    | Deploy automatically. Default OFF — deploys wait for `pnpm approve-game <slug>`.                                                                                                                         |
+| `--skip-ship`       | off                    | Never prepare a release at all (use while testing).                                                                                                                                                      |
+| `--dir`             | `~/vibedgames/<slug>`  | Project directory. In this checkout the default is `apps/factory/.workspaces/<slug>`.                                                                                                                    |
+| `--guarded`         | off                    | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                                                                     |
+| `--no-tui`          | off                    | Plain streamed logs instead of the interactive dashboard (automatic when not a TTY).                                                                                                                     |
 
 Re-running `pnpm start <slug>` **resumes** from the saved phase.
 

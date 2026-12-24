@@ -33,20 +33,21 @@ test("a picked game's media is downloaded once for every factory", async (t) => 
 
   assert.deepEqual(readdirSync(dir).toSorted(), [
     "art.jpg",
-    "clip-1.webm",
-    "clip-2.webm",
     "game.md",
     "screenshot-1.jpg",
     "screenshot-2.jpg",
+    "trailer-1.mp4",
+    "trailer-2.mp4",
   ]);
   assert.match(page, /Pitch: Play Ten\nTags: Cozy, Roguelike/u);
-  assert.match(page, /clip-1\.webm: video, moments from the trailer "Gameplay"/u);
+  assert.match(page, /trailer-1\.mp4: the full trailer "Gameplay", 6 seconds\. .*--frames 7,22,/u);
 
   const downloads = () => requests.filter((url) => /^\/(?:images|videos)\//u.test(url)).length;
 
-  assert.equal(downloads(), 5);
+  const once = downloads();
+
   assert.equal(await prepareInspiration(game(t), { hosts, library }), null);
-  assert.equal(downloads(), 5);
+  assert.equal(downloads(), once);
 });
 
 test("a resume keeps its game and needs no Steam", async (t) => {

@@ -1,6 +1,7 @@
 import { matchesShortcut, paint, text, widthOf, wrap } from "tui";
 import type { Frame, Key, Rect } from "tui";
 
+import { spendNote } from "../reporter.ts";
 import type { BacklogItem } from "./backlog.ts";
 import type { AppController } from "./controller.ts";
 import {
@@ -166,7 +167,7 @@ const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
       ["●", style(status.dot)],
       [` ${status.label}`, style(color.dim, { bold: true })],
       ["  │  ", style(color.ghost)],
-      [`~$${(state?.totalCostUsd ?? 0).toFixed(2)}`, style(color.text, { bold: true })],
+      [state === null ? "" : spendNote(state), style(color.text, { bold: true })],
     ],
     end,
   );

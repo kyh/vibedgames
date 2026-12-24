@@ -4,12 +4,12 @@ import { steamHosts, steamJson } from "./steam-web.ts";
 import type { SteamHosts, SteamOptions } from "./steam-web.ts";
 
 const SCREENSHOTS = 10;
-const CLIPS = 3;
+const TRAILERS = 3;
 const GAMEPLAY_TRAILER = 1;
 const SEXUAL_CONTENT = new Set([3, 4]);
 
 const trailerSchema = z.object({
-  microtrailer: z.array(z.object({ filename: z.string(), type: z.string() })).default([]),
+  adaptive_trailers: z.array(z.object({ cdn_path: z.string(), encoding: z.string() })).default([]),
   trailer_category: z.number().default(0),
   trailer_name: z.string().default(""),
 });
@@ -62,6 +62,8 @@ export interface StoreGame {
   pitch: string;
   tagIds: number[];
   media: StoreMedia[];
+  /** Full trailers, gameplay first. Each `url` is an HLS playlist, and `about` its name. */
+  trailers: StoreMedia[];
 }
 
 const oneLine = (value: string) => value.replaceAll(/\s+/gu, " ").trim();
@@ -88,25 +90,21 @@ const screenshots = (item: StoreItem, hosts: SteamHosts) =>
     url: `${hosts.images}/${shot.filename.replace(/\.jpg(?=\?|$)/u, ".1920x1080.jpg")}`,
   }));
 
-const clips = (item: StoreItem, hosts: SteamHosts) => {
-  const trailers = item.trailers?.highlights ?? [];
-  const gameplay = trailers.filter((trailer) => trailer.trailer_category === GAMEPLAY_TRAILER);
-  const rest = trailers.filter((trailer) => trailer.trailer_category !== GAMEPLAY_TRAILER);
+const trailersOf = (item: StoreItem, hosts: SteamHosts) => {
+  const all = item.trailers?.highlights ?? [];
+  const gameplay = all.filter((trailer) => trailer.trailer_category === GAMEPLAY_TRAILER);
+  const rest = all.filter((trailer) => trailer.trailer_category !== GAMEPLAY_TRAILER);
 
   return [...gameplay, ...rest]
     .flatMap((trailer) => {
-      const webm = trailer.microtrailer.find((entry) => entry.type === "video/webm");
+      const hls = trailer.adaptive_trailers.find((entry) => entry.encoding === "hls_h264");
 
-      return webm === undefined
+      return hls === undefined
         ? []
-        : [{ name: oneLine(trailer.trailer_name), url: `${hosts.videos}/${webm.filename}` }];
+        : [{ name: oneLine(trailer.trailer_name), url: `${hosts.videos}/${hls.cdn_path}` }];
     })
-    .slice(0, CLIPS)
-    .map(({ name, url }, index) => ({
-      about: `video, moments from the trailer "${name}"`,
-      file: `clip-${index + 1}.webm`,
-      url,
-    }));
+    .slice(0, TRAILERS)
+    .map(({ name, url }, index) => ({ about: name, file: `trailer-${index + 1}.mp4`, url }));
 };
 
 const usable = (item: StoreItem) =>
@@ -150,10 +148,11 @@ export const storeGames = async (appIds: number[], options: SteamOptions) => {
       ? [
           {
             appid,
-            media: [...keyArt(item, hosts), ...screenshots(item, hosts), ...clips(item, hosts)],
+            media: [...keyArt(item, hosts), ...screenshots(item, hosts)],
             name: oneLine(item.name),
             pitch: oneLine(item.basic_info?.short_description ?? ""),
             tagIds: item.tags.map((tag) => tag.tagid),
+            trailers: trailersOf(item, hosts),
           } satisfies StoreGame,
         ]
       : [];

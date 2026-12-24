@@ -7,11 +7,13 @@ import type { TestContext } from "node:test";
 
 import type { JsonObject, JsonValue } from "./json.ts";
 import type { SteamHosts } from "./steam-web.ts";
+import { trailerReply } from "./trailer.test-utils.ts";
 
 export interface SteamReply {
   status?: number;
   json?: JsonValue;
   text?: string;
+  bytes?: Uint8Array;
   type?: string;
 }
 
@@ -32,7 +34,9 @@ export const startServer = async (t: TestContext, reply: (url: URL) => SteamRepl
     const answer = reply(new URL(req.url ?? "/", "http://steam.invalid"));
 
     res.writeHead(answer.status ?? 200, { "content-type": answer.type ?? "application/json" });
-    res.end(answer.json === undefined ? answer.text : JSON.stringify(answer.json));
+    res.end(
+      answer.bytes ?? (answer.json === undefined ? answer.text : JSON.stringify(answer.json)),
+    );
   });
 
   server.listen(0, "127.0.0.1");
@@ -65,15 +69,15 @@ export const storeItem = (appid: number, name: string, extra: JsonObject = {}) =
   trailers: {
     highlights: [
       {
-        microtrailer: [
-          { filename: "7/micro.webm", type: "video/webm" },
-          { filename: "7/micro.mp4", type: "video/mp4" },
+        adaptive_trailers: [
+          { cdn_path: "7/dash.mpd", encoding: "dash_h264" },
+          { cdn_path: "7/master.m3u8", encoding: "hls_h264" },
         ],
         trailer_category: 0,
         trailer_name: "Launch",
       },
       {
-        microtrailer: [{ filename: "8/micro.webm", type: "video/webm" }],
+        adaptive_trailers: [{ cdn_path: "8/master.m3u8", encoding: "hls_h264" }],
         trailer_category: 1,
         trailer_name: "Gameplay",
       },
@@ -122,10 +126,10 @@ export const startSteam = async (
 
     return (
       intercept(url) ??
-      answers.get(url.pathname) ?? {
-        text: url.pathname,
-        type: url.pathname.endsWith(".webm") ? "video/webm" : "image/jpeg",
-      }
+      answers.get(url.pathname) ??
+      (url.pathname.startsWith("/videos/")
+        ? trailerReply(url)
+        : { text: url.pathname, type: "image/jpeg" })
     );
   });
 
