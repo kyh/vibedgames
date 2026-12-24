@@ -17,6 +17,7 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     env:
+      TURBO_CACHE_MAX_SIZE: 500MB
       TURBO_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v6.1.0
@@ -26,6 +27,15 @@ jobs:
       - uses: pnpm/setup@v2.1.0
         with:
           cache: true
+
+      # Replays a build or type-check whose inputs didn't change. The lockfile is in the key because
+      # Turborepo doesn't hash the Node version it pins.
+      - name: Turbo cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Typecheck
         run: pnpm typecheck
