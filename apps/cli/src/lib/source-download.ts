@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const PARALLEL = 8;
@@ -17,8 +17,39 @@ export const sourceTarget = (dir: string, filePath: string) => {
   return target.startsWith(`${path.resolve(dir)}${path.sep}`) ? target : null;
 };
 
+const isInside = (root: string, candidate: string) =>
+  candidate === root || candidate.startsWith(`${root}${path.sep}`);
+
+/**
+ * Makes `file`'s folders under `dir` and returns where to write it; null when
+ * a symlink already in `dir` would carry the write outside it.
+ */
+export const prepareSourceTarget = (dir: string, filePath: string) => {
+  const target = sourceTarget(dir, filePath);
+
+  if (target === null) {
+    return null;
+  }
+
+  const root = realpathSync(dir);
+  let existing = path.dirname(target);
+
+  while (!existsSync(existing)) {
+    existing = path.dirname(existing);
+  }
+
+  if (!isInside(root, realpathSync(existing))) {
+    return null;
+  }
+
+  mkdirSync(path.dirname(target), { recursive: true });
+
+  return existsSync(target) && lstatSync(target).isSymbolicLink() ? null : target;
+};
+
 /** Downloads every file into `dir`, keeping its path, a few at a time. */
 export const downloadSource = async (files: readonly SourceFileLink[], dir: string) => {
+  mkdirSync(dir, { recursive: true });
   const queue = [...files];
 
   const worker = async () => {
@@ -28,7 +59,7 @@ export const downloadSource = async (files: readonly SourceFileLink[], dir: stri
       return;
     }
 
-    const target = sourceTarget(dir, file.path);
+    const target = prepareSourceTarget(dir, file.path);
 
     if (target === null) {
       throw new Error(`Refusing to write "${file.path}" outside ${dir}.`);
@@ -40,7 +71,6 @@ export const downloadSource = async (files: readonly SourceFileLink[], dir: stri
       throw new Error(`Downloading ${file.path} failed: ${res.status} ${res.statusText}`);
     }
 
-    mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, Buffer.from(await res.arrayBuffer()), {
       mode: file.executable ? 0o777 : 0o666,
     });
