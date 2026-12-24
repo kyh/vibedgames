@@ -36,8 +36,9 @@ export const COLUMNS: readonly Column[] = GUN_BASES.flatMap(([x, y, z], j) => {
 
   return [
     { bottom: y - 55, r: 51, top: y - 15, x, z },
-    { bottom: y - 88, r: 43, top: y - 55, x, z },
-    { bottom: y - 119, r: 28, top: y - 88, x, z },
+    { bottom: y - 102, r: 47, top: y - 55, x, z },
+    { bottom: y - 126, r: 37, top: y - 102, x, z },
+    { bottom: y - 148, r: 22, top: y - 126, x, z },
     ...DERRICK_BANDS.map(([lo, hi, r]) => ({ bottom: y + lo, r, top: y + hi, x: dx, z: dz })),
   ];
 });

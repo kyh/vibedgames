@@ -161,6 +161,7 @@ export const propeller = (
       depthWrite: false,
       fragmentShader: `
         varying vec2 at;
+        varying float depth;
         uniform float blades;
         void main() {
           float radius = length(at);
@@ -172,14 +173,20 @@ export const propeller = (
           float alpha = .062 + v * .34 + .25 * edge;
           if (radius > .967 && t < .314) { tone = vec3(1., .953, .793); alpha = .9 * (1. - smoothstep(.104, .32, t)); }
           if (radius > .837 && radius < .847 && t < .163) { tone = vec3(1., .812, .41); alpha = .717; }
-          gl_FragColor = vec4(tone, alpha);
+          gl_FragColor = vec4(tone, alpha * smoothstep(14., 34., depth));
         }`,
       side: THREE.DoubleSide,
       transparent: true,
       uniforms: { blades: { value: count } },
       vertexShader: `
         varying vec2 at;
-        void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        varying float depth;
+        void main() {
+          at = position.xy;
+          vec4 view = modelViewMatrix * vec4(position, 1.);
+          depth = -view.z;
+          gl_Position = projectionMatrix * view;
+        }`,
     }),
   );
 

@@ -117,9 +117,6 @@ const fortressUnderside = (b: Art, armed: boolean) => {
     [-0.23, 1.07, C.ink],
     [-0.34, 1.16, C.brass],
     [-0.45, 1.17, C.iron],
-    [-0.84, 1.04, C.steel],
-    [-1.05, 0.92, C.graphite],
-    [-1.16, 0.71, C.iron],
   ] as const) {
     b.rod([0, y, 0], [0, y + 0.082, 0], r, c, 0, 12, r * 0.99);
   }
@@ -137,39 +134,31 @@ const fortressUnderside = (b: Art, armed: boolean) => {
       6,
     );
     b.box(pt(1.15, -0.41), [0.38, 0.18, 0.047], i % 2 ? C.steel : 0xa5_39_22, 0, [0, a, 0]);
-    b.box(pt(1.05, -0.71), [0.2, 0.64, 0.15], i % 3 ? C.graphite : C.steel, 0, [-0.27, a, 0]);
-    b.rod(pt(0.56, -1.37), pt(1.04, -0.76), 0.045, C.ink, 0, 5);
-
-    if (i % 4 === 0) {
-      b.rod(pt(0.7, -0.86), pt(0.7, -1.3), 0.025, C.ink, 0, 4);
-      b.orb(pt(0.7, -1.42), [0.2, 0.17, 0.2], C.iron, 0, undefined, 8);
-      b.rod(pt(0.7, -1.42), pt(0.7, -1.47), 0.21, C.brass, 0, 8);
-    }
   }
 
   if (armed) {
     for (const side of [-1, 1]) {
       const x = side * 0.52;
-      b.box([x, -0.91, 0.77], [0.33, 0.68, 0.033], C.blood, 1, [0.12, 0, 0]);
-      checks(b, x, -1.14, 0.76, 0.33, 0.11, 6, 2);
-      insignia(b, [x, -0.87, 0.83], 0.27);
+      b.box([x, -0.7, 1.13], [0.33, 0.5, 0.033], C.blood, 1, [0.12, 0, 0]);
+      checks(b, x, -0.88, 1.12, 0.33, 0.11, 6, 2);
+      insignia(b, [x, -0.66, 1.19], 0.27);
     }
   }
 };
 
 const fortRock = (y: number) => {
-  if (y >= -1.3) {
-    return mix(0.62, 0.85, (y + 1.3) / 0.32);
+  if (y >= -1.4) {
+    return mix(0.9, 1.08, (y + 1.4) / 0.42);
   }
 
-  return y >= -1.75 ? mix(0.45, 0.62, (y + 1.75) / 0.45) : mix(0.18, 0.45, (y + 2.15) / 0.4);
+  return y >= -1.9 ? mix(0.64, 0.9, (y + 1.9) / 0.5) : mix(0.26, 0.64, (y + 2.35) / 0.45);
 };
 
 const strongholdHull = (b: Art, x: number, z: number) => {
   let prev: THREE.Vector3[] | null = null;
 
   for (const [yy, r, k] of [
-    [-0.98, 0.85, 0xc1_55_43],
+    [-0.98, 1.04, 0xc1_55_43],
     [-0.84, 0.95, 0xfb_88_53],
     [-0.72, 0.81, 0xc0_5c_48],
     [-0.41, 1.115, 0xfa_92_5d],
@@ -202,7 +191,7 @@ const strongholdHull = (b: Art, x: number, z: number) => {
     }
 
     if (!prev) {
-      craggy(b, seeded(Math.round(Math.abs(x * 3 + z * 5)) + 7), row, -2.15, fortRock);
+      craggy(b, seeded(Math.round(Math.abs(x * 3 + z * 5)) + 7), row, -2.35, fortRock);
     }
 
     prev = row;
@@ -404,11 +393,11 @@ export const stronghold = (
       [0.02, -0.12, 0.3, 0.08],
       [-0.08, -0.07, 0.2, 0.06],
     ] as const) {
-      coil.rod([dx, -2.08, dz], [dx * 2.2, -2.08 - len, dz * 2.2], w, 0xff_9a_2a, 4, 5, 0.01);
+      coil.rod([dx, -2.28, dz], [dx * 2.2, -2.28 - len, dz * 2.2], w, 0xff_9a_2a, 4, 5, 0.01);
     }
 
     const fire = coil.make(node, null);
-    glow(node, 0xff_62_18, 1.3, 0.7).position.y = -2.25;
+    glow(node, 0xff_62_18, 1.3, 0.7).position.y = -2.45;
     spin.push({
       fn: (o, t) => {
         o.scale.y = 1 + 0.04 * Math.sin(t * 23.4);

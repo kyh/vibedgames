@@ -105,6 +105,7 @@ export class Stage {
   private fadeNext = 0;
   private sightNext: THREE.Vector3 | null = null;
   private overhead = 0;
+  private reframe = 0;
   private readonly finFade = { value: 0 };
   quake = 0;
   hull: Hull | null = null;
@@ -375,7 +376,7 @@ export class Stage {
       .addScaledVector(r, -this.lead * 0.825);
     this.clearHull(cam.position, pose.p);
     clearColumns(cam.position);
-    this.fadeNext = cam.position.distanceTo(pose.p) - 6;
+    this.fadeNext = cam.position.distanceTo(pose.p) - 6 + 28 * this.overhead;
     this.sightNext = pose.p;
     cam.up
       .copy(up)
@@ -392,14 +393,19 @@ export class Stage {
       .addScaledVector(f, 143)
       .addScaledVector(r, this.lead * 1.87);
 
+    let look = aim;
+
     for (const k of [1, 0.5, 0]) {
-      cam.lookAt(aim.clone().addScaledVector(UP, -34 * this.overhead * k));
+      look = aim.clone().addScaledVector(UP, -34 * this.overhead * k);
+      cam.lookAt(look);
       cam.updateMatrixWorld();
 
       if (pose.p.clone().project(cam).y < -0.05) {
         break;
       }
     }
+
+    this.keepFramed(look, pose.p, t);
 
     if (shotKick > 0) {
       cam.position.addScaledVector(f, -shotKick);
@@ -450,6 +456,25 @@ export class Stage {
     }
 
     return (1 - smooth(1.1, 1.8, Math.hypot(h.x, h.z))) * (1 - smooth(2.2, 4, -h.y));
+  }
+
+  private keepFramed(look: THREE.Vector3, plane: THREE.Vector3, t: number) {
+    const cam = this.camera;
+
+    const framed = (s: number) => {
+      cam.lookAt(look.clone().lerp(plane, s));
+      cam.updateMatrixWorld();
+
+      const v = plane.clone().project(cam);
+
+      return Math.abs(v.x) < 0.4 && v.y < 0.25 && v.y > -0.8;
+    };
+
+    const need = [0, 0.35, 0.7, 1].find(framed) ?? 1;
+    this.reframe = need > this.reframe ? need : mix(this.reframe, need, t);
+
+    cam.lookAt(look.clone().lerp(plane, this.reframe));
+    cam.updateMatrixWorld();
   }
 
   private clearHull(eye: THREE.Vector3, focus: THREE.Vector3) {

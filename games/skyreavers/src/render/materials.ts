@@ -36,7 +36,7 @@ const sightChunk = `
   uniform float fade;
   uniform vec4 sight;
   void clearSight(vec3 rel) {
-    float cut = (fade - length(rel)) / 5.;
+    float cut = (fade - length(rel)) / 1.6;
     if (sight.w > .5) {
       float len = length(sight.xyz);
       float t = dot(rel, sight.xyz) / len;
@@ -44,12 +44,11 @@ const sightChunk = `
       if (t > 0. && t < reach) {
         float off = length(rel - sight.xyz * (t / len));
         float wide = .8 + 6.4 * t / len;
-        cut = max(cut, min((wide - off) / 1.6, (reach - t) / 2.5));
+        cut = max(cut, min((wide - off) / .6, (reach - t) / 1.2));
       }
     }
     if (cut <= 0.) return;
-    vec2 q = mod(floor(gl_FragCoord.xy), 4.);
-    if (fract(q.x * .25 + q.y * .5625 + q.x * q.y * .0625) < cut) discard;
+    if (cut > .5) discard;
   }
 `;
 
@@ -89,7 +88,7 @@ const celFragment = `
     vec3 sun = normalize(mix(vec3(-.56, .8, .52), vec3(-.64, .72, -.4), smoothstep(40., 140., vDist)));
     float v = dot(n, sun);
     vec3 base = vPaint;
-    float tone = dots(4.4 * inkScale) * (1. - smoothstep(35., 430., vDist));
+    float tone = dots(4.4 * inkScale) * smoothstep(28., 70., vDist) * (1. - smoothstep(70., 430., vDist));
     vec3 shade = base * vec3(.46, .35, .5) + vec3(.045, .05, .13);
     vec3 warm = base * vec3(1.1, .97, .84) + vec3(.09, .055, .012);
     vec3 color = v < -.2 ? shade * (1. - .25 * tone) : v < .38 ? mix(shade, base, .6) : warm;
