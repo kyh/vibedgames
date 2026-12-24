@@ -306,15 +306,15 @@ export class Hud {
     g.scale(scale, scale);
 
     if (!s.results) {
-      this.topLeft(s);
-      this.mission(s, W);
       this.score(s, W);
+      this.center(s, W, H);
     }
 
-    if (!s.results) {
+    if (!s.results && !cinematic) {
+      this.topLeft(s);
+      this.mission(s, W);
       this.bottomLeft(s, H);
       this.radar(s, W, H);
-      this.center(s, W, H);
     }
 
     if (s.results) {
@@ -379,7 +379,8 @@ export class Hud {
           placed.some((o) => lx < o.x + o.w + 6 && o.x < lx + w + 6 && Math.abs(y - o.y) < 24);
 
         const spots = [b.y - r - 26, b.y + r + 14, this.h * 0.66 - 30];
-        const ly = spots.find((y) => !hits(y)) ?? spots[0] ?? 0;
+        const onScreen = spots.filter((y) => y > 8 && y < this.h - 30);
+        const ly = onScreen.find((y) => !hits(y)) ?? onScreen[0] ?? this.h * 0.66 - 30;
         const clash = hits(ly);
 
         if (!clash) {
@@ -526,9 +527,10 @@ export class Hud {
     if (s.chain > 1) {
       plate(g, W - 150, 70, 128, 24, GOLD);
       text(g, `CHAIN ×${s.chain}`, W - 88, 82, 13, NAVY_SOLID, "center");
-      const bar = 104 * s.chainLeft;
-      g.fillStyle = "rgba(30, 22, 48, 0.5)";
-      g.fillRect(W - 88 - bar / 2, 89, bar, 2);
+      g.fillStyle = "rgba(14, 10, 30, 0.72)";
+      g.fillRect(W - 150, 98, 128, 5);
+      g.fillStyle = s.chainLeft > 0.3 ? GOLD : RED;
+      g.fillRect(W - 150, 98, 128 * Math.max(0, s.chainLeft), 5);
     }
   }
 
@@ -785,7 +787,7 @@ export class Hud {
 
     const { g } = this;
     const a = Math.min(1, s.resultsAge * 3);
-    g.fillStyle = `rgba(14,10,30,${0.55 * a})`;
+    g.fillStyle = `rgba(14,10,30,${0.8 * a})`;
     g.fillRect(0, 0, W, H);
     const y = H * 0.24;
     text(g, r.won ? "RAID COMPLETE" : "SHOT DOWN", W / 2, y, 64, r.won ? GOLD : RED, "center", 11);

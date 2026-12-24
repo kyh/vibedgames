@@ -1980,8 +1980,10 @@ export class Game {
         this.stage.fx.smoke(puff, Math.random() < 0.6 ? 8.5 : 10.5, Math.random() < 0.3);
       }
 
-      if (Math.random() < dt * 9) {
-        this.stage.fx.flame(at, V(0, 10, 0));
+      if (Math.random() < dt * 26) {
+        const a = Math.random() * Math.PI * 2;
+        const lick = at.clone().add(V(Math.cos(a) * 12, 4 + Math.random() * 7, Math.sin(a) * 12));
+        this.stage.fx.flame(lick, V(0, 14, 0), 2.6);
       }
     }
   }

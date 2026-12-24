@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { UP, V, basis, bearing, clamp, damp, forward, mix, smooth } from "../core/math.ts";
 import { COLUMNS, GUN_BASES, hullSpace, surfaceContact } from "../sim/arena.ts";
 import type { Hull } from "../sim/arena.ts";
-import { FINALE_TIME, shipPosition } from "../sim/ship.ts";
+import { ENGINE_MOUNTS, FINALE_TIME, shipPosition } from "../sim/ship.ts";
 import type { ShipPlan } from "../sim/ship.ts";
 import type { FoeView } from "../sim/types.ts";
 import { Fx } from "./fx.ts";
@@ -83,35 +83,69 @@ const clearColumns = (eye: THREE.Vector3) => {
   }
 };
 
-const keepOutside = (eye: THREE.Vector3, hull: Hull, room: number) => {
-  const out = eye.clone().sub(hull.pos).setY(0);
+const RIG_PARTS = ENGINE_MOUNTS.flatMap(([x, y, z]) => [
+  { p: V(x, y, z), r: 15 },
+  { p: V(x * 0.9, y * 0.55, z * 0.7), r: 7 },
+  { p: V(x * 0.85, y * 0.2, z * 0.5), r: 7 },
+]);
 
-  if (out.lengthSq() < 1) {
-    out.set(1, 0, 0);
+const SHOTS = [
+  [21, 10, 3.5],
+  [21, -10, 3.5],
+  [20, 0, 11],
+  [19, 0, -10],
+  [-17, 12, 6],
+  [-17, -12, 6],
+  [6, 23, 3],
+  [6, -23, 3],
+] as const;
+
+const segmentGap = (a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3) => {
+  const ab = b.clone().sub(a);
+  const t = clamp(p.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-6), 0, 1);
+
+  return a.clone().addScaledVector(ab, t).distanceTo(p);
+};
+
+const shotRoom = (eye: THREE.Vector3, plane: THREE.Vector3, hull: Hull) => {
+  let room = (hullSpace(hull, eye).length() - 1.15) * 30;
+
+  for (const part of RIG_PARTS) {
+    const at = part.p.clone().applyAxisAngle(UP, hull.yaw).add(hull.pos);
+    room = Math.min(room, segmentGap(eye, plane, at) - part.r, eye.distanceTo(at) - part.r - 14);
   }
 
-  out.normalize();
-
-  for (let i = 0; i < 40 && hullSpace(hull, eye).length() < room; i += 1) {
-    eye.addScaledVector(out, 8);
-  }
+  return room;
 };
 
 const victoryStation = (plane: THREE.Vector3, f: THREE.Vector3, hull: Hull) => {
-  const out = plane.clone().sub(hull.pos).setY(0);
-  const reach = out.length();
-  const away = reach > 1 ? out.divideScalar(reach) : new THREE.Vector3(-f.z, 0, f.x);
   const ahead = f.clone().setY(0).normalize();
+  const side = new THREE.Vector3(-ahead.z, 0, ahead.x);
+  let best = plane.clone().addScaledVector(ahead, 21);
+  let bestRoom = -Infinity;
 
-  const eye = hull.pos
-    .clone()
-    .addScaledVector(away, Math.max(reach + 58, 120))
-    .addScaledVector(ahead, 45)
-    .setY(Math.max(plane.y, hull.pos.y - 20) + 16);
+  for (const [a, sd, u] of SHOTS) {
+    const eye = plane
+      .clone()
+      .addScaledVector(ahead, a)
+      .addScaledVector(side, sd)
+      .add(V(0, u, 0));
 
-  keepOutside(eye, hull, 2.4);
+    const drift = f.clone().multiplyScalar(60);
 
-  return eye;
+    const room =
+      Math.min(
+        shotRoom(eye, plane, hull),
+        shotRoom(eye.clone().add(drift), plane.clone().add(drift), hull),
+      ) - (a < 0 ? 4 : 0);
+
+    if (room > bestRoom) {
+      bestRoom = room;
+      best = eye;
+    }
+  }
+
+  return best;
 };
 
 export class Stage {
@@ -534,16 +568,12 @@ export class Stage {
       this.victoryFrom.copy(plane);
     }
 
-    cam.position.copy(this.victoryEye).addScaledVector(plane.clone().sub(this.victoryFrom), 0.85);
-    const gap = cam.position.clone().sub(plane);
-    cam.position.copy(plane).addScaledVector(gap.normalize(), clamp(gap.length(), 34, 64));
-
-    keepOutside(cam.position, hull, 2.4);
+    cam.position.copy(this.victoryEye).add(plane).sub(this.victoryFrom);
     cam.near = 1.86;
     cam.up.copy(UP);
     cam.fov = this.fov;
     cam.updateProjectionMatrix();
-    this.keepFramed(plane.clone().lerp(hull.pos, 0.18), plane, 1);
+    this.keepFramed(plane.clone().lerp(hull.pos, 0.08), plane, 1);
     this.fadeNext = 0;
     this.sightNext = plane;
     this.commit();

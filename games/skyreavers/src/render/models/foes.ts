@@ -231,8 +231,8 @@ export interface Flagship {
   core: THREE.Group;
 }
 
-const CHAR = 0x2b_22_2b;
-const SOOT = 0x4a_36_38;
+const CHAR = 0x52_2c_16;
+const SOOT = 0x40_22_0c;
 
 const wreckedPod = (
   root: THREE.Group,
@@ -264,6 +264,18 @@ const wreckedPod = (
   for (let k = 0; k < 4; k += 1) {
     const a = seed * 3 + k * 1.9;
     w.orb([Math.cos(a) * 5, Math.sin(a) * 5, 5.7], [1.1, 1.1, 0.6], 0xff_7a_22, 4, undefined, 6);
+  }
+
+  for (let k = 0; k < 7; k += 1) {
+    const a = seed * 5 + k * 0.9;
+    const along = -7 + ((k * 3.7 + seed * 11) % 11);
+    w.box(
+      [Math.cos(a) * 10.7, Math.sin(a) * 10.7, along],
+      [0.9, 0.9, 3.5 + (k % 3) * 1.6],
+      0xff_6a_1a,
+      4,
+      [0, 0, a],
+    );
   }
 
   w.box([0, 9, 4.2 * s], [2.2, 3.2, 1.2], C.rust, 0, [0.6, 0.2, 0.4]);
