@@ -807,17 +807,19 @@ export class Hud {
       ["BEST", String(r.best)],
     ];
 
-    const cw = 168;
+    const cw = Math.min(168, (W - 24) / rows.length);
+    const k = cw / 168;
+    const th = 104 * k;
     const x0 = W / 2 - (cw * rows.length) / 2;
     const top = y + 70;
 
-    for (const [i, [k, v]] of rows.entries()) {
+    for (const [i, [label, v]] of rows.entries()) {
       const x = x0 + i * cw;
-      plate(g, x + 5, top, cw - 10, 104, "rgba(48, 40, 92, 0.96)");
-      g.fillStyle = k === "SCORE" ? GOLD : "rgba(255, 198, 50, 0.55)";
-      g.fillRect(x + 5 + 104 * 0.22, top, cw - 10 - 104 * 0.22, 4);
-      text(g, k, x + cw / 2, top + 28, 14, GOLD, "center");
-      text(g, v, x + cw / 2, top + 66, 34, CREAM, "center", 6);
+      plate(g, x + 5 * k, top, cw - 10 * k, th, "rgba(48, 40, 92, 0.96)");
+      g.fillStyle = label === "SCORE" ? GOLD : "rgba(255, 198, 50, 0.55)";
+      g.fillRect(x + 5 * k + th * 0.22, top, cw - 10 * k - th * 0.22, 4 * k);
+      text(g, label, x + cw / 2, top + 28 * k, 14 * k, GOLD, "center");
+      text(g, v, x + cw / 2, top + 66 * k, 34 * k, CREAM, "center", 6 * k);
     }
   }
 }

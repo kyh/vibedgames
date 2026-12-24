@@ -90,13 +90,17 @@ const victoryOffset = (plane: THREE.Vector3, f: THREE.Vector3, hull: Hull) => {
     out.set(-f.z, 0, f.x);
   }
 
+  const reach = out.length();
   out.normalize();
   const ahead = f.clone().setY(0).normalize();
+  const lone = reach > 340;
 
-  return out
-    .multiplyScalar(205)
+  const offset = out
+    .multiplyScalar(lone ? 205 : Math.max(205, reach + 80))
     .addScaledVector(ahead, 40)
     .add(V(0, -24, 0));
+
+  return { lone, offset };
 };
 
 const homes = new WeakMap<THREE.Object3D, THREE.Vector3>();
@@ -149,7 +153,7 @@ export class Stage {
   private readonly finFade = { value: 0 };
   quake = 0;
   celebrate = false;
-  private victoryEye: THREE.Vector3 | null = null;
+  private victoryEye: ReturnType<typeof victoryOffset> | null = null;
   private readonly torn: THREE.Vector3[] = [];
   private shedAge = 0;
   hull: Hull | null = null;
@@ -552,14 +556,24 @@ export class Stage {
     const cam = this.camera;
 
     this.victoryEye ??= victoryOffset(plane, f, hull);
-    cam.position.copy(hull.pos).add(this.victoryEye);
+    cam.position.copy(hull.pos).add(this.victoryEye.offset);
     cam.near = 1.86;
     cam.up.copy(UP);
     cam.fov = this.fov;
     cam.updateProjectionMatrix();
-    this.keepFramed(hull.pos.clone().lerp(plane, 0.3), plane, 1);
+    const toHull = hull.pos.clone().sub(cam.position);
+    const toPlane = plane.clone().sub(cam.position);
+    const withPlane = !this.victoryEye.lone && toPlane.dot(toHull) > 0 && toPlane.length() < 460;
+
+    if (withPlane) {
+      this.keepFramed(hull.pos.clone().lerp(plane, 0.3), plane, 1);
+    } else {
+      cam.lookAt(hull.pos);
+      cam.updateMatrixWorld();
+    }
+
     this.fadeNext = 0;
-    this.sightNext = plane;
+    this.sightNext = withPlane ? plane : null;
     this.commit();
 
     return true;
@@ -574,7 +588,7 @@ export class Stage {
 
       const v = plane.clone().project(cam);
 
-      return Math.abs(v.x) < 0.4 && v.y < 0.25 && v.y > -0.8;
+      return v.z < 1 && Math.abs(v.x) < 0.4 && v.y < 0.25 && v.y > -0.8;
     };
 
     const need = [0, 0.35, 0.7, 1].find(framed) ?? 1;
