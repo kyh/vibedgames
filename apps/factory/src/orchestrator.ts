@@ -93,6 +93,8 @@ export interface AgentOptions {
   named: boolean;
   /** A Steam wishlist link, given in place of an idea. One game from it inspires this one. */
   wishlist: string | null;
+  /** The operator switched away from the wishlist saved with the game, even with no idea given. */
+  dropWishlist?: boolean;
   /** Called when there is nothing to build from, with what went wrong. */
   onNothingToBuild?: (problem: string) => void;
   /** Called when the game got its name, which can move its folder. */
@@ -227,7 +229,7 @@ const reconcileSeed = (opts: AgentOptions, state: AgentState, reporter: Reporter
     state.idea = opts.idea;
   }
 
-  if (opts.idea !== "" && state.phase === "concept") {
+  if ((opts.idea !== "" || opts.dropWishlist === true) && state.phase === "concept") {
     state.wishlist = null;
     state.inspiration = null;
   }

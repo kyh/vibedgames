@@ -56,6 +56,7 @@ interface RunConfig {
   named: boolean;
   idea: string;
   wishlist: string | null;
+  dropWishlist: boolean;
   workspace: string;
 }
 
@@ -147,6 +148,7 @@ export const runTui = (launch: TuiLaunch) => {
       codexRoles: launch.codexRoles,
       context: launch.context,
       contextDir: launch.contextDir,
+      dropWishlist: config.dropWishlist,
       idea: config.idea,
       idleTimeoutMs: launch.idleTimeoutMs,
       interval: launch.interval,
@@ -307,7 +309,14 @@ export const runTui = (launch: TuiLaunch) => {
       }
 
       unstarted = { dir, slug };
-      startRun({ idea, named: launch.slug !== undefined, slug, wishlist, workspace });
+      startRun({
+        dropWishlist: retried !== undefined && wishlist === null,
+        idea,
+        named: launch.slug !== undefined,
+        slug,
+        wishlist,
+        workspace,
+      });
     },
     togglePause: () => {
       if (!loopActive) {

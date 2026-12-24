@@ -9,6 +9,7 @@ import type { AgentState, Blackboard } from "./state.ts";
 
 const MAX_SLUG = 40;
 const TIMEOUT_MS = 10_000;
+const PROVISIONAL = /^untitled-[0-9a-f]{6}$/u;
 
 /** What a game goes by until the creative director names it. */
 export const provisionalSlug = (dir: string | undefined) => {
@@ -32,22 +33,23 @@ const deployedSlug = (bb: Blackboard) => {
   }
 };
 
-const inDefaultHome = (bb: Blackboard, state: AgentState) =>
-  bb.root === defaultWorkspace(state.slug);
+const inUnnamedFolder = (bb: Blackboard, state: AgentState) =>
+  PROVISIONAL.test(state.slug) && bb.root === defaultWorkspace(state.slug);
 
-const isLive = async (url: string) => {
+const addressStatus = async (url: string) => {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
 
-    return response.status !== 404;
+    return response.status;
   } catch {
-    return false;
+    return null;
   }
 };
 
 /**
  * Why the creative director's name can't be this game's, or null. A name that is taken would
- * replace another game when it ships, so a live address or an existing workspace refuses it.
+ * replace another game when it ships, so a live address or an existing workspace refuses it, and
+ * so does an address that can't be checked.
  */
 export const nameProblem = async (
   bb: Blackboard,
@@ -64,20 +66,26 @@ export const nameProblem = async (
     return null;
   }
 
-  if (inDefaultHome(bb, state) && slug !== state.slug && existsSync(defaultWorkspace(slug))) {
+  if (defaultWorkspace(slug) !== bb.root && existsSync(defaultWorkspace(slug))) {
     return `Another game on this computer is named "${slug}". Write a different name to .vgfactory/slug.`;
   }
 
-  return (await isLive(addressOf(slug)))
-    ? `${slug}.vibedgames.com is taken. Write a different name to .vgfactory/slug.`
-    : null;
+  const status = await addressStatus(addressOf(slug));
+
+  if (status === 404) {
+    return null;
+  }
+
+  return status === null || status >= 500
+    ? `Could not check that ${slug}.vibedgames.com is free. Keep the name in .vgfactory/slug if it is still right.`
+    : `${slug}.vibedgames.com is taken. Write a different name to .vgfactory/slug.`;
 };
 
-/** Gives the game its proposed name. A game in the default place moves to a folder of that name. */
+/** Gives the game its proposed name. An `untitled-…` folder is renamed to match; one the operator chose stays. */
 export const nameGame = (bb: Blackboard, state: AgentState) => {
   const slug = proposedSlug(bb) ?? state.slug;
 
-  if (inDefaultHome(bb, state) && slug !== state.slug) {
+  if (inUnnamedFolder(bb, state)) {
     const root = defaultWorkspace(slug);
 
     renameSync(bb.root, root);

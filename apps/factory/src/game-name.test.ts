@@ -26,7 +26,7 @@ const site = async (t: TestContext, live: string[] = []) => {
   return (slug: string) => `${origin}/${slug}`;
 };
 
-test("a game in the default place moves to a folder of its new name", async (t) => {
+test("an untitled folder is renamed to the game's name", async (t) => {
   const slug = provisionalSlug(undefined);
   const name = `${slug}-named`;
   const { bb, state } = start(defaultWorkspace(slug), newGame({ slug }));
@@ -70,16 +70,41 @@ test("refuses a name that is missing, malformed or taken", async (t) => {
   assert.equal(await nameProblem(bb, state, addressOf), null);
 });
 
-test("refuses the name of another game on this computer", async (t) => {
-  const slug = provisionalSlug(undefined);
-  const other = `${slug}-other`;
+test("a chosen folder keeps its place, even next to the untitled ones", (t) => {
+  const slug = `${provisionalSlug(undefined)}-chosen`;
   const { bb, state } = start(defaultWorkspace(slug), newGame({ slug }));
 
   t.after(() => {
     rmSync(defaultWorkspace(slug), { force: true, recursive: true });
+  });
+  writeFileSync(bb.slug, "tide-lantern");
+  nameGame(bb, state);
+
+  assert.equal(bb.root, defaultWorkspace(slug));
+  assert.equal(existsSync(bb.root), true);
+});
+
+test("refuses a name it can't check", async (t) => {
+  const { bb, state } = start(tempDir(t));
+  const down = await startServer(t, () => ({ status: 503, text: "" }));
+
+  writeFileSync(bb.slug, "tide-lantern");
+
+  assert.match((await nameProblem(bb, state, () => down)) ?? "", /Could not check/u);
+  assert.match(
+    (await nameProblem(bb, state, () => "http://127.0.0.1:1/")) ?? "",
+    /Could not check/u,
+  );
+});
+
+test("refuses the name of another game on this computer", async (t) => {
+  const other = `${provisionalSlug(undefined)}-other`;
+  const { bb, state } = start(tempDir(t));
+
+  t.after(() => {
     rmSync(defaultWorkspace(other), { force: true, recursive: true });
   });
-  mkdirSync(defaultWorkspace(other));
+  mkdirSync(defaultWorkspace(other), { recursive: true });
   writeFileSync(bb.slug, other);
 
   assert.match((await nameProblem(bb, state, await site(t))) ?? "", /on this computer/u);
