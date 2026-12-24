@@ -143,7 +143,8 @@ export const deploymentFile = sqliteTable(
  * deterministic id (`signup:{userId}`, `code:{codeId}:{userId}`,
  * `purchase:{checkoutSessionId}`, `hold:{requestId}`, `settle:{requestId}`,
  * `release:{requestId}`) inserted with ON CONFLICT DO NOTHING; admin grants
- * key on a client-minted idempotency key.
+ * key on a client-minted idempotency key. Amounts never change once written; a
+ * submit's hold takes its request id when the provider answers.
  */
 export const creditEntry = sqliteTable(
   "credit_entry",
@@ -180,9 +181,10 @@ export const creditEntry = sqliteTable(
 
 /**
  * One row per generation submitted through the generate procedures, keyed by the
- * provider's request id. Tracks the credit lifecycle:
+ * provider's request id (`reservation:{uuid}` until the provider answers the
+ * submit). Tracks the credit lifecycle:
  *
- *   held    — an estimated hold was debited at submit
+ *   held    — an estimated hold was debited, before the provider was asked
  *   settled — the result fetch reported actual billable units and the hold
  *             was corrected to `settledMicro`
  *   released — the job failed/was cancelled and the hold was refunded

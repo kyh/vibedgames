@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { Miniflare } from "miniflare";
 import { createDb } from "@repo/db/drizzle-client";
 
+import type { R2BucketLike } from "./storage/signed-urls.ts";
+
 const dbPackage = path.dirname(
   path.dirname(fileURLToPath(import.meta.resolve("@repo/db/drizzle-schema"))),
 );
@@ -25,7 +27,8 @@ const schemaStatements = () =>
 
 /**
  * Starts a local D1 (Miniflare's, the one `wrangler dev` runs) holding the
- * whole schema, empty, and the drizzle client over it.
+ * whole schema, empty, and the drizzle client over it, with an empty R2 bucket
+ * beside it.
  */
 export const startD1 = async () => {
   const miniflare = new Miniflare({
@@ -33,7 +36,7 @@ export const startD1 = async () => {
       {
         config: {
           compatibilityDate: "2026-12-16",
-          env: { DB: { type: "d1" } },
+          env: { DB: { type: "d1" }, GAMES_BUCKET: { type: "r2" } },
           manifest: {
             mainModule: "index.js",
             modules: {
@@ -49,11 +52,15 @@ export const startD1 = async () => {
     ],
   });
 
-  const { DB: d1 } = await miniflare.getBindings<{ DB: D1Database }>();
+  const { DB: d1, GAMES_BUCKET: bucket } = await miniflare.getBindings<{
+    DB: D1Database;
+    GAMES_BUCKET: R2BucketLike;
+  }>();
 
   await d1.batch(schemaStatements().map((statement) => d1.prepare(statement)));
 
   return {
+    bucket,
     close: async () => {
       await miniflare.dispose();
     },

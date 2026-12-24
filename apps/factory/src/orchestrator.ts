@@ -22,6 +22,7 @@ import {
   consumeApproval,
   hasExistingProject,
   initWorkspace,
+  passedReleasePoint,
   releaseLock,
   saveState,
   stopRequested,
@@ -577,10 +578,11 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     if (
       state.phase !== "ship" &&
-      state.shipped &&
+      passedReleasePoint(state) &&
       !opts.autoDeploy &&
       !opts.noShip &&
-      approvalPending(bb, state.lastApproval)
+      approvalPending(bb, state.lastApproval) &&
+      vgAuthenticated()
     ) {
       reporter.info("Approval received — shipping the current build before continuing.");
       state.phase = "ship";

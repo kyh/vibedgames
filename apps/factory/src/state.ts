@@ -332,6 +332,18 @@ export const approvalPending = (bb: Blackboard, lastApproval: string | null) => 
   return token !== null && token !== lastApproval;
 };
 
+/**
+ * Whether a build has reached a release point, so an approval publishes the
+ * current one before the next turn changes it. Until the first release point
+ * the bootstrap phases still have to run, so an early approval waits for ship.
+ */
+export const passedReleasePoint = ({
+  built,
+  phase,
+  shipped,
+}: Pick<AgentState, "built" | "phase" | "shipped">) =>
+  built && (shipped || phase === "plan" || phase === "work");
+
 /** Grant a one-shot deploy approval (written by `pnpm approve-game <slug>`). */
 export const requestApproval = (bb: Blackboard) => {
   mkdirSync(bb.dir, { recursive: true });

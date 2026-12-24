@@ -15,10 +15,10 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
 import type { MediaJobs, ORPCContext } from "../orpc.ts";
+import { hasPositiveBalance } from "../credits/credit-ledger.ts";
 import {
   holdRecipe,
   releaseRecipe,
-  runningRecipeJobs,
   settleRecipe,
   staleRecipeJobs,
 } from "../credits/recipe-metering.ts";
@@ -268,6 +268,18 @@ const follow = async (context: ORPCContext, jobId: string, waitSeconds: number) 
   return report(jobId, state);
 };
 
+const closeStale = async (context: ORPCContext, jobId: string) => {
+  try {
+    await follow(context, jobId, 0);
+  } catch (error) {
+    const neverStarted = error instanceof ORPCError && error.code === "NOT_FOUND";
+
+    if (neverStarted) {
+      await releaseRecipe(context.db, jobId);
+    }
+  }
+};
+
 /** Holds credit for a hosted recipe job, starts it in its container, and waits up to wait_seconds. */
 export const submitRecipe = async (
   context: ORPCContext,
@@ -280,23 +292,33 @@ export const submitRecipe = async (
   const files = filesOf(name, input);
   const params = paramsOf(name, input);
 
-  await runInOrder(
-    await staleRecipeJobs(context.db, user.id),
-    async (stale) => await follow(context, stale, 0).catch(() => null),
-  );
+  await runInOrder(await staleRecipeJobs(context.db, user.id), async (stale) => {
+    await closeStale(context, stale);
+  });
 
-  if (user.role !== "admin") {
+  const gated = user.role !== "admin";
+
+  if (gated) {
     await requirePositiveBalance(context.db, user.id);
   }
 
-  if ((await runningRecipeJobs(context.db, user.id)) >= MAX_RUNNING) {
+  const jobId = newRecipeJobId(name);
+
+  const held = await holdRecipe(
+    context.db,
+    { jobId, recipe: name, userId: user.id },
+    { allowed: gated ? hasPositiveBalance(user.id) : undefined, maxRunning: MAX_RUNNING },
+  );
+
+  if (!held) {
+    if (gated) {
+      await requirePositiveBalance(context.db, user.id);
+    }
+
     throw new ORPCError("TOO_MANY_REQUESTS", {
       message: `${MAX_RUNNING} recipe jobs are already running on this account; follow them with job status first.`,
     });
   }
-
-  const jobId = newRecipeJobId(name);
-  await holdRecipe(context.db, { jobId, recipe: name, userId: user.id });
 
   try {
     await call(jobs, jobId, "/start", {

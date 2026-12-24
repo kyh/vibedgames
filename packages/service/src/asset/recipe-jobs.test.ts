@@ -175,6 +175,9 @@ const submit = async (userId = "user-1", withMedia = true) => {
   return { ...job, job_id: job.job_id };
 };
 
+const holdJob = async (jobId: string) =>
+  await holdRecipe(db, { jobId, recipe: "video-to-sheet", userId: "user-1" }, { maxRunning: 2 });
+
 const ledgerKinds = async () => {
   const entries = await db.select().from(creditEntry);
 
@@ -352,9 +355,49 @@ describe("hosted recipe jobs", () => {
     assert.deepEqual(await ledgerKinds(), []);
 
     await seedUser(MICRO_PER_USD);
-    await holdRecipe(db, { jobId: "rcp_tools_a", recipe: "video-to-sheet", userId: "user-1" });
-    await holdRecipe(db, { jobId: "rcp_tools_b", recipe: "video-to-sheet", userId: "user-1" });
+    assert.ok(await holdJob("rcp_tools_a"));
+    assert.ok(await holdJob("rcp_tools_b"));
     await assert.rejects(submit(), /already running/u);
+  });
+
+  test("runs two jobs when ten are submitted at once", async () => {
+    const outcomes = await Promise.allSettled(
+      Array.from({ length: 10 }, async () => await submit()),
+    );
+
+    const refused = outcomes.filter((outcome) => outcome.status === "rejected");
+    assert.equal(started.length, 2);
+    assert.equal(refused.length, 8);
+
+    for (const { reason } of refused) {
+      assert.match(String(reason), /already running/u);
+    }
+  });
+
+  test("starts one job when a nearly broke account submits ten at once", async () => {
+    await seedUser(1);
+
+    const outcomes = await Promise.allSettled(
+      Array.from({ length: 10 }, async () => await submit()),
+    );
+
+    const refused = outcomes.filter((outcome) => outcome.status === "rejected");
+    assert.equal(started.length, 1);
+    assert.equal(refused.length, 9);
+
+    for (const { reason } of refused) {
+      assert.match(String(reason), /insufficient_credits/u);
+    }
+  });
+
+  test("gives back the hold of a job that never started, so the account can submit again", async () => {
+    await seedUser(1);
+    assert.ok(await holdJob("rcp_tools_neverstarted"));
+    await assert.rejects(submit(), /insufficient_credits/u);
+
+    await db.update(generation).set({ createdAt: new Date(Date.now() - 11 * 60 * 1000) });
+    await submit();
+    assert.equal(await generationStatus("rcp_tools_neverstarted"), "released");
   });
 
   test("answers 412 with the local way where no recipe service is bound", async () => {

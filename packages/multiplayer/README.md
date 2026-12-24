@@ -391,7 +391,10 @@ after 1.5 s and redialed after 4 s with nothing heard from the server.
 
 While the connection is down (`"reconnecting"`), state updates and inputs apply
 locally but are not queued: on reconnect the client sends its latest player state and held
-input, and a host re-sends whatever of its world the server holds differently.
+input. A host nobody replaced meanwhile also re-sends whatever of its world the
+server holds differently, keys it deleted included; anyone else takes the room's
+world whole. If the room emptied, or a restart lost its world, the first player
+back becomes host and brings theirs.
 Peers never get a burst of stale frames. Events and claims do queue, and go out
 on reconnect.
 
