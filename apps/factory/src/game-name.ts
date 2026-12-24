@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync } from "node:fs";
-import { setTimeout as sleep } from "node:timers/promises";
 import { path } from "./node-path.ts";
 
 import { defaultWorkspace, normalizeSlug, slugify } from "./config.ts";
@@ -48,17 +47,18 @@ const addressStatus = async (url: string) => {
   }
 };
 
-const settledStatus = async (url: string, waits: number[]) => {
+/** Waits before another try. False when the run is stopping, so there is none. */
+type Pause = (ms: number) => Promise<boolean>;
+
+const settledStatus = async (url: string, pause: Pause, waits = RETRY_WAITS_MS) => {
   const status = await addressStatus(url);
   const [wait, ...later] = waits;
 
-  if ((status !== null && status < 500) || wait === undefined) {
+  if ((status !== null && status < 500) || wait === undefined || !(await pause(wait))) {
     return status;
   }
 
-  await sleep(wait);
-
-  return await settledStatus(url, later);
+  return await settledStatus(url, pause, later);
 };
 
 /**
@@ -69,8 +69,8 @@ const settledStatus = async (url: string, waits: number[]) => {
 export const nameProblem = async (
   bb: Blackboard,
   state: AgentState,
+  pause: Pause,
   addressOf = (slug: string) => `https://${slug}.vibedgames.com/`,
-  retryWaits = RETRY_WAITS_MS,
 ) => {
   const slug = proposedSlug(bb);
 
@@ -86,7 +86,7 @@ export const nameProblem = async (
     return `Another game on this computer is named "${slug}". Write a different name to .vgfactory/slug.`;
   }
 
-  const status = await settledStatus(addressOf(slug), retryWaits);
+  const status = await settledStatus(addressOf(slug), pause);
 
   if (status === 404) {
     return null;

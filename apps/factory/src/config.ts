@@ -43,11 +43,14 @@ export const defaultWorkspace = (slug: string) => {
     : path.resolve(homedir(), "vibedgames", slug);
 };
 
+const shellQuote = (text: string) =>
+  process.platform === "win32" ? `"${text}"` : `'${text.replaceAll("'", String.raw`'\''`)}'`;
+
 /** The command that runs `verb` on a game, with the folder when its name alone doesn't find it. */
 export const commandFor = (verb: string, slug: string, workspace: string) =>
   workspace === defaultWorkspace(slug)
     ? `vgf ${verb} ${slug}`
-    : `vgf ${verb} ${slug} --dir "${workspace}"`;
+    : `vgf ${verb} ${slug} --dir ${shellQuote(workspace)}`;
 
 /** Human label for where a new game would land ("~/vibedgames/<slug>"). */
 export const defaultWorkspaceLabel = () => {

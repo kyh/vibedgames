@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
@@ -16,6 +17,9 @@ const start = (root: string, state: AgentState = newGame()) => {
 
   return { bb, state: initWorkspace(bb, state) };
 };
+
+const retry = async () => await Promise.resolve(true);
+const stop = async () => await Promise.resolve(false);
 
 const site = async (t: TestContext, live: string[] = []) => {
   const origin = await startServer(t, (url) => ({
@@ -37,7 +41,7 @@ test("an untitled folder is renamed to the game's name", async (t) => {
   });
   writeFileSync(bb.slug, `${name}\n`);
 
-  assert.equal(await nameProblem(bb, state, await site(t)), null);
+  assert.equal(await nameProblem(bb, state, retry, await site(t)), null);
   nameGame(bb, state);
 
   assert.equal(bb.root, defaultWorkspace(name));
@@ -49,7 +53,17 @@ test("a command names the folder only when the game's name doesn't lead there", 
   const root = tempDir(t);
 
   assert.equal(commandFor("approve", "tide", defaultWorkspace("tide")), "vgf approve tide");
-  assert.equal(commandFor("approve", "tide", root), `vgf approve tide --dir "${root}"`);
+  assert.equal(
+    execFileSync(
+      "sh",
+      ["-c", `printf %s ${commandFor("", "", "/a/it's $HOME").split("--dir ")[1]}`],
+      {
+        encoding: "utf-8",
+      },
+    ),
+    "/a/it's $HOME",
+  );
+  assert.equal(commandFor("approve", "tide", root), `vgf approve tide --dir '${root}'`);
 });
 
 test("a game in a chosen folder is named in place", (t) => {
@@ -67,14 +81,20 @@ test("refuses a name that is missing, malformed or taken", async (t) => {
   const { bb, state } = start(tempDir(t));
   const addressOf = await site(t, ["bonk-derby"]);
 
-  assert.match((await nameProblem(bb, state, addressOf)) ?? "", /Expected \.vgfactory\/slug/u);
+  assert.match(
+    (await nameProblem(bb, state, retry, addressOf)) ?? "",
+    /Expected \.vgfactory\/slug/u,
+  );
   writeFileSync(bb.slug, "Not a slug!");
-  assert.match((await nameProblem(bb, state, addressOf)) ?? "", /Expected \.vgfactory\/slug/u);
+  assert.match(
+    (await nameProblem(bb, state, retry, addressOf)) ?? "",
+    /Expected \.vgfactory\/slug/u,
+  );
   writeFileSync(bb.slug, "bonk-derby");
-  assert.match((await nameProblem(bb, state, addressOf)) ?? "", /is taken/u);
+  assert.match((await nameProblem(bb, state, retry, addressOf)) ?? "", /is taken/u);
 
   writeFileSync(path.join(bb.root, "vibedgames.json"), JSON.stringify({ slug: "bonk-derby" }));
-  assert.equal(await nameProblem(bb, state, addressOf), null);
+  assert.equal(await nameProblem(bb, state, retry, addressOf), null);
 });
 
 test("a chosen folder keeps its place, even next to the untitled ones", (t) => {
@@ -93,15 +113,16 @@ test("a chosen folder keeps its place, even next to the untitled ones", (t) => {
 
 test("asks again when the check fails, and refuses a name it can't check", async (t) => {
   const { bb, state } = start(tempDir(t));
-  const statuses = [503, 404];
+  const statuses = [503, 404, 503, 404];
   const flaky = await startServer(t, () => ({ status: statuses.shift() ?? 503, text: "" }));
 
   writeFileSync(bb.slug, "tide-lantern");
 
-  assert.equal(await nameProblem(bb, state, () => flaky, [1]), null);
-  assert.match((await nameProblem(bb, state, () => flaky, [1])) ?? "", /Could not check/u);
+  assert.equal(await nameProblem(bb, state, retry, () => flaky), null);
+  assert.match((await nameProblem(bb, state, stop, () => flaky)) ?? "", /Could not check/u);
+  assert.equal(statuses.length, 1);
   assert.match(
-    (await nameProblem(bb, state, () => "http://127.0.0.1:1/", [1])) ?? "",
+    (await nameProblem(bb, state, retry, () => "http://127.0.0.1:1/")) ?? "",
     /Could not check/u,
   );
 });
@@ -116,5 +137,5 @@ test("refuses the name of another game on this computer", async (t) => {
   mkdirSync(defaultWorkspace(other), { recursive: true });
   writeFileSync(bb.slug, other);
 
-  assert.match((await nameProblem(bb, state, await site(t))) ?? "", /on this computer/u);
+  assert.match((await nameProblem(bb, state, retry, await site(t))) ?? "", /on this computer/u);
 });

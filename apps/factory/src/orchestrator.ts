@@ -319,6 +319,7 @@ const qualityGate = async (
   phase: Phase,
   startedAt: number,
   reporter: Reporter,
+  pause: (ms: number) => Promise<boolean>,
 ) => {
   const failure = verifyHandoff(bb, role, startedAt);
 
@@ -327,7 +328,7 @@ const qualityGate = async (
   }
 
   if (phase === "concept" && !state.named) {
-    const problem = await nameProblem(bb, state);
+    const problem = await nameProblem(bb, state, pause);
 
     if (problem !== null) {
       return problem;
@@ -545,6 +546,12 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     });
   };
 
+  const pause = async (ms: number) => {
+    await sleepUnlessStopping(ms);
+
+    return !stopping && !stopRequested(bb);
+  };
+
   const maybeCheckpoint = async () => {
     const note = takeCheckpoint(bb);
 
@@ -758,7 +765,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
     const failure = res.ok
-      ? await qualityGate(bb, state, role.name, phase, assignment.startedAt, reporter)
+      ? await qualityGate(bb, state, role.name, phase, assignment.startedAt, reporter, pause)
       : (res.error ?? "") || "Runner exited without confirming completion";
 
     appendSpan(bb, {
