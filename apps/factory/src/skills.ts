@@ -50,9 +50,10 @@ const install = async ({ command, env }: VgCommand, cwd: string) => {
   try {
     const child = spawn(bin, [...args, "init", "--skills", "--agent", "codex"], {
       cwd,
-      detached: process.platform !== "win32",
+      detached: true,
       env,
       stdio: ["ignore", "ignore", "pipe"],
+      windowsHide: true,
     });
 
     const timer = setTimeout(() => {
