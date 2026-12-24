@@ -110,6 +110,11 @@ follow-through and recovery, which don't delay input.
   Best for idles, faces, small objects.
 - **Idle personality**: blinks every few seconds, hair sway — secondary
   elements, not whole-body motion.
+- **Eyes that notice**: turn the head or eyes toward the nearest item, enemy
+  or exit within 3–6 body lengths, one target at a time, with a limited neck
+  angle. It tells the player what matters.
+- **Lean into speed**: rotate the body 3–10° toward its acceleration and ease
+  back upright, never snap. At pixel scale draw the lean instead (below).
 - **Transitions last**: idle↔walk snaps fine at 8–12fps; spend frames only
   on land-squash and attack-recovery-pop. Add dedicated transitions only
   where the snap visibly jars.

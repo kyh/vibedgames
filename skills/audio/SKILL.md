@@ -73,7 +73,17 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
   **Doppler** is not in Web Audio: set `playbackRate` from closing speed,
   clamped to ±10–15%, on fast movers only.
 - **Adaptive music**: stems or layers fade with intensity and change on bar
-  lines scheduled on the audio clock; stingers mark big events.
+  lines scheduled on the audio clock; stingers mark big events. Cut music and
+  ambience for 0.3–2 s before a boss, a reveal or a heavy hit, so it lands
+  bigger.
+- **Streaks climb the scale**: each quick pickup or combo step raises the pitch
+  one step of the music's key, capped at about an octave and a half, reset
+  after 0.5–1 s without one. Level-ups and other signature sounds never vary.
+- **Rewards sit in key, and in time**: tune pickup and hit sounds to the music.
+  In rhythm-led games snap the sound to the next sixteenth note, at most 80 ms
+  later. Delay only the sound, never the action.
+- **Danger is heard first**: every enemy and hazard has its own sound at least
+  0.5 s before it can hurt.
 - **Things the player needs are audible at play distance** (an enemy's steps
   in the dark, an objective cue) and also **shown on screen** for players who
   cannot hear them (`ship-ready` → accessibility).

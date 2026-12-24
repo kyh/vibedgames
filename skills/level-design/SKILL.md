@@ -80,6 +80,34 @@ code-generated levels — generators should emit the same grammar.
    route per level, then a "B-side" hard remix reusing the same tilemap with
    extra hazards — big replay value, near-zero new assets.
 
+## Movement metrics & rhythm (platformers, anything with a jump)
+
+- **Freeze the character first.** Changing the jump later breaks every level.
+- **Gaps are a share of the measured maximum jump** (`game-feel` →
+  `references/movement-recipes.md`): easy 60%, normal 75%, hard 90%. Never use
+  a length that looks possible and isn't.
+- **A beat you can feel**: at full speed, presses land 0.4–0.8 s apart in
+  phrases of 4–8. Break the beat on purpose, for the twist.
+- **Checkpoints sit just before each challenge**, after any story or slow
+  walk, 20–60 s of play apart. If health or ammo carries over, nobody can
+  save in a hopeless state.
+- **A room to play**: a place with no enemies where every move has a use,
+  first thing after the start or in the hub, and never locked.
+- **One look per rule**: climbable, breakable and deadly things each have a
+  fixed look that decoration never borrows. Zero exceptions.
+
+## Exploration (metroidvania, souls-like, open areas)
+
+- **Lock, key, return**: show each obstacle before the tool that opens it, and
+  put it on the way back. Mark seen locks on the map, or players forget them.
+- **Shortcuts fold the map**: each area loops back to its start and opens from
+  the far side, about one per 10–15 minutes of new ground. Let the player see
+  the start before the door opens.
+- **One landmark per area**, visible from ~70% of it, with the area's own
+  colour and sound. If every landmark is grand, none is.
+- **Every odd-looking place pays**: behind the waterfall, above the screen,
+  past the exit. An empty dead end teaches players to stop looking.
+
 ## Waves & arenas (endless / horde / score-attack)
 
 - **Wave grammar: build → peak → breather.** 3–5 escalating waves, a spike
@@ -99,6 +127,8 @@ code-generated levels — generators should emit the same grammar.
   (circle-kite). Each feature adds one: pillar → line-of-sight play, choke →
   funneling, hazard zone → area denial, open ground → breathing room. Give an
   arena 3–4 such features.
+- **Who attacks at once, off-screen fire and enemy roles**: `game-balance` →
+  `references/fair-fights.md`.
 - **Risk/reward in waves**: bonus points/drops for risky play early — fights
   early-game boredom in score chasers (ABA Games).
 

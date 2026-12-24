@@ -50,7 +50,8 @@ skill to stay in the flow channel.
   a signifier (what tells you): appearance telegraphs function; piggyback on
   real-world knowledge (red = damage, coins = money, arrows = direction).
 - **Hints are adaptive, not up-front**: "Try planting further left!" only
-  after the relevant failure. No modal popups that pause play.
+  after the relevant failure (3 in a row) or 60–90 s stuck, a nudge first and
+  a clearer one later. No modal popups that pause play, and an off switch.
 - **Bias the first decision**: make the correct opening move the cheap,
   shiny, obvious one (Fan made sunflowers cheap and sparkly).
 - **Never label anything "Tutorial".**
@@ -87,6 +88,10 @@ puzzle attempt all follow the same rules.
   scale after investment.
 - **Keep something across failure**: best-score deltas, unlock progress —
   a failed run becomes a deposit ("one more run").
+- **Loss you can win back**: drop part of what was lost where it happened, and
+  let the player recover 50–100% of it on the next try.
+- **Pause on the cause**: 0.3–0.6 s on what hit you and from where, skippable
+  and inside the 2 s retry budget.
 - **Celebrate near-misses**: "Best: 412 — you got 398" reframes failure as
   approach.
 
@@ -102,11 +107,17 @@ multiple input schemes, pause anywhere.
 
 ## Session shape
 
+- **A returning player continues in one press**: Continue comes first, the
+  last save loads behind the title, and one line reminds them of the goal.
 - **First win-or-lose cycle ≤ 60–90s** — complete, with a score in
   the first minute.
 - **Result screen = 1 glance, 1 button**: score, best, delta, play-again.
 - **End every session with an open loop**: next unlock, almost-beaten score,
   teased content — adjacent to the retry button.
+- **Finish on a strong, winnable moment and a clean stop**, never a timer.
+  Players remember the peak and the ending.
+- **Show improvement against the player's own best first** (times, a ghost,
+  an early enemy that returns in groups), then friends or nearby scores.
 
 ## Audit checklist (every "no" is a defect)
 

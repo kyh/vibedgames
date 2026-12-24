@@ -1,6 +1,6 @@
 ---
 name: game-balance
-description: "Design and tune game systems and economies: core loops, sources and sinks, cost and power curves, loot tables, progression, dominant-strategy and soft-lock audits."
+description: "Design and tune game systems and economies: core loops, sources and sinks, cost and power curves, loot tables, progression, fair fights (attack tokens, adaptive pressure, rubber banding), dominant-strategy and soft-lock audits."
 ---
 
 # Systems, loops & balance
@@ -90,13 +90,19 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
   persistence, then frustration, then quitting (Hopson). Replace, don't
   reduce.
 
+- **Three sizes of celebration**: small under 0.3 s, medium ~1 s, large 3–5 s
+  with its own music, pose and pause. A dependable core reward plus a small
+  random extra 5–15% of the time beats a random core reward.
+- **Pick 1 of 3** good options that suit different plans. One chosen 80% of
+  the time is not a choice.
+
 ## Feedback loops & prestige
 
 - **Mark every loop + or −.** Positive (kills → power → kills) snowballs and
   ends runs — give it a brake (caps, exponential costs, difficulty scaling)
   or make the snowball the point. Negative (rubber-banding, the difficulty kind) stabilizes —
   dampen the leader, never erase them; catch-up that cancels skill reads
-  unfair. Don't use catch-up mechanics to mask a broken cost curve.
+  unfair (limits: [references/fair-fights.md](references/fair-fights.md)). Don't use catch-up mechanics to mask a broken cost curve.
 - **Public-arena levelling**: keep the veteran↔newcomer power gap narrow — a
   bounded cap of 3–5 big visible steps, modest per-level deltas, scale regen
   not max HP, lose XP on death so leaders regress, and scale elite HP with
@@ -119,9 +125,19 @@ Each one is optional; pick only those the game's loop can feed.
   others' runs, names on a board, a live player count).
 - **Daily rhythm**: a daily seed or challenge, or world state keyed to time
   of day. A missed day costs nothing; never punish absence.
+- **Visible growth**: the base, the character or the map changes a little
+  every session, and the start stays there to look back on. Neglect never
+  destroys it.
 - **Replayability**: run two shows something run one did not (seeds,
   modifiers, routes, an unlock). Simulate it: if 20 seeded runs look alike,
   the variation is cosmetic.
+
+## Combat fairness
+
+Before building or tuning a game with enemies, rivals or hit chances, read
+[references/fair-fights.md](references/fair-fights.md): enemy roles, attack
+tokens, off-screen and first-shot rules, quiet health and luck help, adaptive
+pressure, racing rubber band, and showing intent in tactics.
 
 ## Balance audit (scriptable — simulate the economy headlessly)
 

@@ -23,7 +23,8 @@ how they fit together and how to make the result _fun_.
    and conventions. In a new local project use `vg new <slug> --engine phaser`
    for 2D or `--engine threejs` for 3D. With only hosted tools, build a
    self-contained web game with a root `index.html` and relative asset paths.
-   Test the loop early with temporary shapes if needed. Replace the starter
+   Test the loop early with temporary shapes if needed: moving should be fun
+   in one empty room before any level or art exists. Replace the starter
    rectangle or cube and demo controls as you finish the first interaction.
    For standalone HTML, put `<meta charset="utf-8">` first in the head,
    declare a device-width viewport and size the game root explicitly.
@@ -266,7 +267,7 @@ This playbook is the index; when a step needs real depth, load the module:
 
 - `ask-me` — the idea is fuzzy; interview the user into a build-ready spec.
 - `game-feel` — tuning numbers for input forgiveness, movement, hitstop,
-  trauma shake, audio feel. The craft checklist above is the summary; that's
+  trauma shake, audio feel, and the steps for improving an existing game. The craft checklist above is the summary; that's
   the reference.
 - `animation` — sprite animation craft: frame budgets, attack timing, cancel
   windows, smears, silhouette readability.
@@ -277,7 +278,7 @@ This playbook is the index; when a step needs real depth, load the module:
 - `onboarding` — the first 30 seconds, teaching without tutorials, difficulty
   curves, failure/retry loops, assist modes.
 - `game-balance` — loops, economies, cost curves, loot tables, prestige math,
-  dominant-strategy audits.
+  dominant-strategy audits, fair fights.
 - `design-lenses` — structured critique when the game exists but isn't fun;
   severity-ranked findings mapped to the modules above.
 - `finish-it` — the project is sprawling or stalled; cut to a shippable core

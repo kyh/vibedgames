@@ -1,6 +1,6 @@
 ---
 name: game-feel
-description: "Tune how a game feels — input forgiveness (coyote time, input buffering), movement curves, hitstop, screen shake, squash and stretch, camera, stick curves and aim assist, audio feel — with concrete numbers."
+description: "Tune how a game feels — input forgiveness (coyote time, input buffering), movement curves, hitstop, screen shake, squash and stretch, camera, stick curves and aim assist, audio feel — with concrete numbers. Use for a jump, dash or hit, or to find what an existing game that feels off is missing."
 ---
 
 # Game feel: the numbers
@@ -27,6 +27,10 @@ isn't fixed-step.
   30 Hz. Use the tangential offset only (x-offset across the face → linear
   angle curve), or back-project to the band-entry point first.
 
+Building a jump, dash, wall move, grid mover, falling-block, fighting or melee
+control? Read [references/movement-recipes.md](references/movement-recipes.md)
+first: jump physics derived from height and time, and each genre's input rules.
+
 ## Input forgiveness (the invisible half of "tight controls")
 
 Fudge everything slightly in the player's favor — players read forgiveness as
@@ -34,10 +38,16 @@ their own skill (Celeste).
 
 - **Input buffering 4–10 frames** (**jump buffering** when it's the jump): a
   jump/attack pressed slightly early fires on the first legal frame. Celeste ~4, Smash 10. Start at 5 for precise games,
-  8–10 for forgiving ones. Track a `bufferedAt` timestamp per action; consume
-  in `update()`.
+  8–10 for forgiving ones, up to 250 ms for slow weapons. Keep one slot with
+  a `bufferedAt` timestamp: the newest press replaces the old, and it fires once,
+  on the first legal frame inside its window: landing for a jump, the current
+  move's cancel window for an attack or dash. Clear it on death, pause and cutscenes, or the
+  character acts by itself afterwards. A jump whose button is already up when
+  it fires gets the short-hop cut at once.
 - **Coyote time 5–8 frames**: jump still works after walking off a ledge
-  (Celeste ~5–6). Track `lastGroundedAt`.
+  (Celeste ~5–6). Track `lastGroundedAt`; only the floor refills it, never a
+  wall or ceiling. Cancel it the instant a jump starts, or players get a free
+  double jump.
 - **Corner correction**: a jump that clips a ceiling corner by a few px gets
   nudged sideways; a dash that clips a ledge pops up onto it. Celeste's
   wall-jump reaches ~2px off the wall at 320×180 — scale to your resolution.
@@ -47,7 +57,15 @@ their own skill (Celeste).
 - **Never demand frame-perfection.** Any 1-frame window gets widened.
 - **Player hurtbox smaller than the sprite** (Silksong, bullet hells): damage
   collision ~70–85% of the visual body. Near-misses that look like grazes
-  should be grazes. Attack/interaction hitboxes go the other way — generous.
+  should be grazes. Attack/interaction hitboxes go the other way — generous;
+  pickups 130–200% of the sprite. Weak points and enemy attacks match what is
+  drawn, or hits look false.
+- **Invincibility after a hit** (mercy frames): 0.5–1.5 s, shown by a blink or
+  tint, with movement still free. Decide whether players may use it to run
+  through hazards; if not, keep it short.
+- **Every press gets an answer**: an action that isn't possible (empty gun,
+  cooldown, no mana) plays a quiet refusal within 100 ms, a click or a shake
+  of its icon, limited so mashing isn't noise.
 - **Touch: enlarge hitboxes, not visuals** — tappable region > sprite.
 - Respond to core verbs within ~100ms total (Swink's correction cycle);
   never add startup delay to movement inputs.
@@ -114,7 +132,8 @@ Working method:
 
 - **Hitstop**: freeze attacker AND victim 2–5 frames on light hits, 6–12 on
   kills, hard cap ~20–30 (Smash ≈ `damage × 0.65 + 6` frames). Scale with
-  importance. Pause tweens/anims for the parties, not the whole world, when
+  importance; weapons that hit many times a second get 1–2 or none.
+  Pause tweens/anims for the parties, not the whole world, when
   multiple fights overlap. In non-Phaser loops (rAF/`useFrame`), implement as
   a freeze timer that skips integration for the frozen entities while
   rendering continues.
@@ -125,7 +144,8 @@ Working method:
   (`dmg = round(dur × k)`) so slow kits hit harder and the DPS band stays
   level.
 - **Knockback both ways**: victim recoils from hits; shooter kicks back 1–2px
-  on fire. Suspend AI steering ~150ms so the shove reads.
+  on fire. Suspend AI steering ~150ms so the shove reads. Recoil never pushes
+  the player off a ledge unless that is the point.
 - **Impact frame**: the contact frame drawn louder than the rest (white or
   inverted silhouette, smear, burst sprite) and held through the hitstop.
 - **Hit flash**: solid white tint 1–3 frames.
@@ -139,10 +159,14 @@ Working method:
   highest-leverage trick). Stamp into a texture or cheap static images, not
   live bodies.
 - **Bigger projectiles, lower accuracy, higher fire rate** — perfect accuracy
-  reads sterile.
+  reads sterile. Enemy shots use a colour the player's never do.
+- **Slow motion on the decisive moment** (final kill, perfect dodge, last
+  goal): time scale 0.2–0.4 for 0.3–0.8 s, eased back, with the sound pitched
+  down. Rare, or it wears out. Not in shared multiplayer time.
 - **Feedback layering**: every important event answers on the same frame in
   ≥3 channels — sound, a visual (flash, particles, impact frame) and motion
-  (shake, knockback, squash) — plus haptics where available.
+  (shake, knockback, squash) — plus haptics where available. Rank the events
+  first: minor ones get one channel. If everything is loud, nothing is.
 - **Haptics / rumble**: `gamepad.vibrationActuator?.playEffect("dual-rumble",
   { duration: 60–120, strongMagnitude, weakMagnitude })` (Chromium, not
   Baseline: feature-detect) and `navigator.vibrate(10–30)` on Android (none on
@@ -168,6 +192,9 @@ Working method:
 - **Overshoot and settle**: `Back.easeOut`/`Elastic.easeOut` on everything
   that appears or changes; stagger group entrances 20–50ms apart.
 - **Nothing pops**: scale-in on spawn, shrink-and-fade on death.
+- **Pickups fly to the player**: inside 1.5–3 body widths they accelerate in
+  and arrive within 0.3 s with a small burst and a note (rising on a streak:
+  `audio`). Leave out items the player might want to avoid.
 
 ## Camera
 
@@ -190,6 +217,14 @@ player's intent, not their jitter.
   the facing side, so the lead survives the dead zone. Ease the lead across
   ~0.5 s when facing flips, or a turnaround whips the view. Phaser: manual
   lead offset (`setFollowOffset`).
+- **Frame the threat**: when an enemy matters, aim the camera at the weighted
+  middle of player and enemies (player ≥ 60%) and zoom out to fit, with a
+  limit so the player never gets tiny.
+- **Camera zones**: areas in the level set bounds, zoom and offset, blended
+  over 0.4–0.8 s and never during a hard jump.
+- **Reveal shots**: on entering a space, ease to the point of interest, hold,
+  return: 1.5–3 s, skippable, once and never on a retry. An entrance that
+  frames the view by itself is better.
 - **Check it on a recording**: tap left-right in place and hop in place for
   five seconds. A tuned camera doesn't move; a locked camera shakes with
   every input. Show it as a side-by-side A/B of locked against tuned.
@@ -232,7 +267,8 @@ player's intent, not their jitter.
   accelerated by default.
 - **Aim assist / magnetism** (stick and touch only, never mouse): slowdown
   cuts sensitivity 30–50% over a target; magnetism pulls within a ~3–5° cone
-  only while the stick is already moving. Off in PvP unless everyone has it.
+  only while the stick is already moving; a near miss may bend 1–3° onto the
+  target. A setting turns it off. Off in PvP unless everyone has it.
 
 ## 3D cameras, held items and hits
 
@@ -273,15 +309,36 @@ bodies):
 - **Judge motion on video**, recorded frame by frame and watched at quarter
   speed, then at full speed. Stills cannot show jitter.
 
+## Improving the feel of an existing game
+
+1. Read the input, movement, camera and damage code. Write the feeling the
+   game wants in one sentence; skip any pattern that fights it (shake and
+   flash ruin a quiet or frightening game).
+2. Go through every bold rule here, and in `references/movement-recipes.md`
+   for the genre. Mark each **present**, **partial**, **missing** or **not
+   suitable**, with file and line.
+3. Count how often each action happens per minute. Pick the five changes that
+   help the most frequent actions, in this order: response, forgiveness,
+   movement, then effects. Effects never hide a slow response.
+4. Build one at a time, each behind its own on/off switch, with every number
+   in one tuning file and its unit in the name (`coyoteTimeMs`).
+5. Test each window just inside, just outside, after death, after a pause and
+   with the button already released, at 30, 60 and 144 fps.
+6. Tell the person what to try with their hands, and which number to change if
+   it feels wrong. Flip each switch in play and keep what they miss.
+
 ## Tuning session
 
 Numbers above are starting points, not answers. Wire the 5–6 feel constants
 (accel frames, buffer, coyote, hitstop, shake trauma) to a debug panel or
-query params, play 2 minutes, adjust, repeat. If you can't decide between two
-values, the larger forgiveness / smaller effect is usually right. When a
-target feel exists (e.g. "like Celeste", "like Downwell"), run the reference
-game side-by-side and A/B the same maneuver — match cadence and stop
-distances by eye and SFX timing by ear; memory of feel is unreliable.
+query params, play 2 minutes, adjust one, repeat. Double or halve a value
+first; tiny changes teach nothing. Add 25% speed, single step, and an overlay
+of hitboxes, input times and the grounded state, all behind the dev flag. If
+you can't decide between two values, the larger forgiveness / smaller effect
+is usually right. When a target feel exists (e.g. "like Celeste", "like
+Downwell"), run the reference game side-by-side and A/B the same maneuver —
+match cadence and stop distances by eye and SFX timing by ear; memory of feel
+is unreliable.
 
 Related skills: `game-playbook` (build order + basic craft pass), `phaser`
 (engine APIs), `onboarding` (difficulty feel), `design-lenses` (is it fun at
