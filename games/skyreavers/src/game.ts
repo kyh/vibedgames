@@ -1975,8 +1975,9 @@ export class Game {
 
       const at = mountPoint(ship, this.now(), m);
 
-      if (Math.random() < dt * 16) {
-        this.stage.fx.smoke(at, Math.random() < 0.45 ? 6.2 : 7.4, Math.random() < 0.45);
+      if (Math.random() < dt * 22) {
+        const puff = at.clone().add(V(0, Math.random() * 6, 0));
+        this.stage.fx.smoke(puff, Math.random() < 0.6 ? 8.5 : 10.5, Math.random() < 0.3);
       }
 
       if (Math.random() < dt * 9) {
@@ -1987,6 +1988,10 @@ export class Game {
 
   private trails(dt: number) {
     this.foeTrails(dt);
+
+    if (this.run?.phase === "finale" && this.stage.finaleBurn(dt)) {
+      play("boom", 0.55);
+    }
 
     if (this.pilot) {
       this.wingTrails(this.pilot, dt);

@@ -255,15 +255,21 @@ const wreckedPod = (
       [3.6, 0.7, len],
       k % 3 ? CHAR : C.rust,
       0,
-      [0.35 * Math.sin(k * 1.7 + seed), 0, a],
+      [0.75 * Math.sin(k * 1.7 + seed) + 0.35, 0, a],
     );
   }
 
-  w.rod([0, 0, 5.4], [0, 0, 6.1], 8.2, 0xff_6a_1a, 4, 12);
-  w.orb([0, 0, 6.2], [5.6, 5.6, 2.6], 0xff_b0_3a, 4, undefined, 12);
+  w.rod([0, 0, 4.6], [0, 0, 5.6], 9.4, 0x12_0c_14, 0, 12);
+
+  for (let k = 0; k < 4; k += 1) {
+    const a = seed * 3 + k * 1.9;
+    w.orb([Math.cos(a) * 5, Math.sin(a) * 5, 5.7], [1.1, 1.1, 0.6], 0xff_7a_22, 4, undefined, 6);
+  }
+
   w.box([0, 9, 4.2 * s], [2.2, 3.2, 1.2], C.rust, 0, [0.6, 0.2, 0.4]);
+  w.box([4, -7, -2], [6, 1, 9], CHAR, 0, [0.4, 0.9, 0.2]);
   w.make(shell, ink.line);
-  glow(shell, 0xff_5a_1a, 18, 0.7).position.z = 7 * s;
+  glow(shell, 0xff_3a_12, 9, 0.4).position.z = 6 * s;
   shell.visible = false;
 
   return shell;
@@ -396,13 +402,13 @@ export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
 
       const housing = addGroup(root, k * 39, mountY, s * 39);
       const engine = new Art();
-      engine.rod([0, 0, -9.6], [0, 0, 9.6], 11.2, C.steel, 0, 12);
+      engine.rod([0, 0, -9.6], [0, 0, 9.6], 11.2, C.steel, 0, 20);
 
       for (const side of [-1, 1]) {
-        engine.rod([0, 0, 7 * side], [0, 0, 10 * side], 11.6, C.brass, 0, 12);
-        engine.rod([0, 0, 10.13 * side], [0, 0, 10.43 * side], 9.64, C.ink, 1, 12);
-        engine.ring([0, 0, 10.46 * side], 7.08, 1.39, C.coral, 4, undefined, 16);
-        engine.rod([0, 0, 10.5 * side], [0, 0, 10.73 * side], 4.5, C.lemon, 4, 12);
+        engine.rod([0, 0, 7 * side], [0, 0, 10 * side], 11.6, C.brass, 0, 20);
+        engine.rod([0, 0, 10.13 * side], [0, 0, 10.43 * side], 9.64, C.ink, 1, 20);
+        engine.ring([0, 0, 10.46 * side], 7.08, 1.39, C.coral, 4, undefined, 24);
+        engine.rod([0, 0, 10.5 * side], [0, 0, 10.73 * side], 4.5, C.lemon, 4, 20);
       }
 
       engine.make(housing, ink.line);

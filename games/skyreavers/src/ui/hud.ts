@@ -221,6 +221,8 @@ const planeIcon = (g: CanvasRenderingContext2D, x: number, y: number, s: number,
   g.restore();
 };
 
+const QUIET = new Set(["clear", "finale", "won"]);
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** The flight HUD, painted on one canvas over the game. */
@@ -294,15 +296,20 @@ export class Hud {
       return;
     }
 
-    if (!s.results && !s.wrecked && !s.out && s.phase !== "clear") {
-      this.world(s);
+    const cinematic = s.phase === "clear" || s.phase === "finale" || s.phase === "won";
+
+    if (!s.results && !s.wrecked && !s.out && !cinematic) {
+      this.world(s, scale);
     }
 
     g.save();
     g.scale(scale, scale);
-    this.topLeft(s);
-    this.mission(s, W);
-    this.score(s, W);
+
+    if (!s.results) {
+      this.topLeft(s);
+      this.mission(s, W);
+      this.score(s, W);
+    }
 
     if (!s.results) {
       this.bottomLeft(s, H);
@@ -317,7 +324,7 @@ export class Hud {
     g.restore();
   }
 
-  private world(s: HudState) {
+  private world(s: HudState, scale: number) {
     const { g } = this;
 
     for (const t of s.tags) {
@@ -328,7 +335,16 @@ export class Hud {
       g.fillRect(t.x - 18, t.y - 2, 36 * Math.max(0, t.hp), 4);
     }
 
-    const placed: { x: number; y: number; w: number }[] = [];
+    const placed: { x: number; y: number; w: number }[] = [
+      { w: this.w * 0.4, x: this.w * 0.3, y: this.h * 0.66 },
+      { w: this.w * 0.4, x: this.w * 0.3, y: this.h * 0.74 },
+      { w: this.w * 0.4, x: this.w * 0.3, y: this.h * 0.82 },
+    ];
+
+    if (s.warnings.length > 0) {
+      placed.push({ w: 320 * scale, x: this.w / 2 - 160 * scale, y: 118 * scale });
+    }
+
     const order = s.brackets.toSorted((a, b) => (b.aim ? 1 : 0) - (a.aim ? 1 : 0));
 
     for (const b of order) {
@@ -358,11 +374,13 @@ export class Hud {
         g.font = `12px ${FONT}`;
         const w = g.measureText(label).width + 22;
         const lx = b.x - r;
-        const ly = b.y - r - 26;
 
-        const clash = placed.some(
-          (o) => lx < o.x + o.w + 6 && o.x < lx + w + 6 && Math.abs(ly - o.y) < 24,
-        );
+        const hits = (y: number) =>
+          placed.some((o) => lx < o.x + o.w + 6 && o.x < lx + w + 6 && Math.abs(y - o.y) < 24);
+
+        const spots = [b.y - r - 26, b.y + r + 14, this.h * 0.66 - 30];
+        const ly = spots.find((y) => !hits(y)) ?? spots[0] ?? 0;
+        const clash = hits(ly);
 
         if (!clash) {
           placed.push({ w, x: lx, y: ly });
@@ -508,8 +526,9 @@ export class Hud {
     if (s.chain > 1) {
       plate(g, W - 150, 70, 128, 24, GOLD);
       text(g, `CHAIN ×${s.chain}`, W - 88, 82, 13, NAVY_SOLID, "center");
-      g.fillStyle = NAVY_SOLID;
-      g.fillRect(W - 140, 90, 104 * s.chainLeft, 2);
+      const bar = 104 * s.chainLeft;
+      g.fillStyle = "rgba(30, 22, 48, 0.5)";
+      g.fillRect(W - 88 - bar / 2, 89, bar, 2);
     }
   }
 
@@ -688,7 +707,9 @@ export class Hud {
 
     if (s.phase === "clear") {
       text(g, "SECTOR CLEAR", W / 2, H * 0.34, 46, GOLD, "center", 9);
+    }
 
+    if (QUIET.has(s.phase)) {
       return;
     }
 

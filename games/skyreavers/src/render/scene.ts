@@ -662,6 +662,35 @@ export class Stage {
     this.commit();
   }
 
+  /** The airship breaking up while it falls: chained blasts and smoke along the hull. */
+  finaleBurn(dt: number) {
+    const { root } = this.ship;
+
+    if (!root.visible) {
+      return false;
+    }
+
+    const onHull = () => {
+      const x = mix(-84, 84, Math.random());
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.max(0, 1 - (x / 88) ** 2));
+
+      return root.localToWorld(V(x, Math.sin(a) * 31 * r, Math.cos(a) * 30 * r));
+    };
+
+    if (Math.random() < dt * 20) {
+      this.fx.smoke(onHull(), mix(9, 14, Math.random()), Math.random() < 0.35);
+    }
+
+    if (Math.random() < dt * 7) {
+      this.fx.blast(onHull(), mix(1.6, 3.2, Math.random()));
+
+      return true;
+    }
+
+    return false;
+  }
+
   /** A slow orbit over the arena: spectating with nobody left, or behind results. */
   orbit(clock: number) {
     const cam = this.camera;
