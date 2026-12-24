@@ -579,7 +579,45 @@ const coneRadius = (y: number) => {
 const ROCK = [0x5c_3b_57, 0x7e_55_73, 0x9a_63_72, 0xbc_7f_77] as const;
 
 const ROCK_TOP = -1.43;
-const STRATA = [0x6a_42_5e, 0x8c_5a_70, 0x5a_38_54, 0xa4_6a_72, 0x74_4a_66, 0xb7_7a_74] as const;
+const STRATA = [0x5a_34_50, 0x9c_64_74, 0x48_2c_46, 0xb8_7c_7a, 0x6e_44_62, 0xcc_90_80] as const;
+
+const rockChunks = (
+  b: Art,
+  rand: () => number,
+  topY: number,
+  bottom: number,
+  radius: (y: number) => number,
+) => {
+  const span = topY - bottom;
+
+  for (let i = 0; i < 12; i += 1) {
+    const a = ((i + mix(-0.3, 0.3, rand())) * TAU) / 12;
+    const y = topY - span * mix(0.06, 0.3, rand());
+    const r = radius(y) * 0.96;
+    const size = span * mix(0.07, 0.13, rand());
+    b.box(
+      [Math.sin(a) * r, y, Math.cos(a) * r],
+      [size * mix(1.2, 1.8, rand()), size * mix(0.8, 1.4, rand()), size],
+      STRATA[(i * 5) % STRATA.length] ?? C.iron,
+      0,
+      [mix(-0.6, 0.6, rand()), a + mix(-0.5, 0.5, rand()), mix(-0.6, 0.6, rand())],
+    );
+  }
+
+  for (let i = 0; i < 9; i += 1) {
+    const y = mix(bottom + span * 0.05, bottom + span * 0.55, rand());
+    const a = rand() * TAU;
+    const r = radius(y) * 0.85;
+    const size = mix(0.05, 0.11, rand()) * span;
+    b.box(
+      [Math.sin(a) * r, y - size * 0.4, Math.cos(a) * r],
+      [size * 0.7, size * mix(1.4, 2.4, rand()), size * 0.6],
+      STRATA[i % STRATA.length] ?? C.iron,
+      0,
+      [mix(-0.35, 0.35, rand()), a, mix(-0.35, 0.35, rand())],
+    );
+  }
+};
 
 const craggy = (
   b: Art,
@@ -604,7 +642,7 @@ const craggy = (
       k === rows - 1
         ? top
         : top.map((v) => {
-            const crag = r * ledge * mix(0.72, 1.24, rand());
+            const crag = r * ledge * mix(0.62, 1.32, rand());
             const a = Math.atan2(v.x, v.z) + twist * (1 - t) + mix(-0.1, 0.1, rand());
 
             return new THREE.Vector3(
@@ -636,19 +674,7 @@ const craggy = (
     prev = row;
   }
 
-  for (let i = 0; i < 9; i += 1) {
-    const y = mix(bottom + span * 0.05, bottom + span * 0.55, rand());
-    const a = rand() * TAU;
-    const r = radius(y) * 0.85;
-    const size = mix(0.05, 0.11, rand()) * span;
-    b.box(
-      [Math.sin(a) * r, y - size * 0.4, Math.cos(a) * r],
-      [size * 0.7, size * mix(1.4, 2.4, rand()), size * 0.6],
-      STRATA[i % STRATA.length] ?? C.iron,
-      0,
-      [mix(-0.35, 0.35, rand()), a, mix(-0.35, 0.35, rand())],
-    );
-  }
+  rockChunks(b, rand, topY, bottom, radius);
 };
 
 const spireUnderside = (b: Art, rand: () => number, edges: THREE.Vector3[]) => {

@@ -271,11 +271,40 @@ const tailFin = (b: Art, s: number) => {
       center,
     );
 
-    for (const t of [0.28, 0.52, 0.76]) {
-      b.rod(at(53 + 31 * t, 1, 0.12), at(82 + 18 * t, 25, 0.12), 0.32, C.ink, 0, 4);
+    b.face(
+      [
+        at(84 - 7, 0, 0.05),
+        at(84 - 7 + (16 * 26) / 39, 26, 0.05),
+        at(hi2, 26, 0.05),
+        at(84, 0, 0.05),
+      ],
+      C.iron,
+      1,
+      center,
+    );
+
+    for (const t of [0.28, 0.52]) {
+      b.rod(at(53 + 31 * t, 1, 0.12), at(53 + 31 * t + (29 * 25) / 39, 25, 0.12), 0.3, C.ink, 0, 4);
     }
 
-    insignia(b, at(80, 14, 0.14), 6.2, side);
+    for (const y of [7, 19, 34]) {
+      const [lo, hi] = finEdge(y);
+      b.rod(at(lo + 1, y, 0.12), at(hi - 1, y, 0.12), 0.22, C.ink, 0, 4);
+
+      for (let x = lo + 2.5; x < hi - 1.5; x += 3.6) {
+        b.orb(at(x, y + 1.1, 0.12), [0.34, 0.34, 0.2], C.brass, 0, undefined, 5);
+      }
+    }
+  }
+
+  b.rod([77, 0, 0], [93, s * 39, 0], 1.02, C.ink, 0, 6);
+
+  for (const [r, w, c] of [
+    [6, 1.7, C.ivory],
+    [4.4, 1.85, C.coral],
+    [2.3, 2, C.ink],
+  ] as const) {
+    b.orb([69, s * 13, 0], [r, r, w], c, 0, undefined, 16);
   }
 
   b.rod([53, 0, 0], [82, s * 39, 0], 0.95, C.brass, 0, 6);

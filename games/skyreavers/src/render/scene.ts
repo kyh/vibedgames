@@ -396,7 +396,7 @@ export class Stage {
       cam.lookAt(aim.clone().addScaledVector(UP, -34 * this.overhead * k));
       cam.updateMatrixWorld();
 
-      if (pose.p.clone().project(cam).y < 0.55) {
+      if (pose.p.clone().project(cam).y < -0.05) {
         break;
       }
     }

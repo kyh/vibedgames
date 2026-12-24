@@ -688,6 +688,8 @@ export class Hud {
 
     if (s.phase === "clear") {
       text(g, "SECTOR CLEAR", W / 2, H * 0.34, 46, GOLD, "center", 9);
+
+      return;
     }
 
     let y = 128;
