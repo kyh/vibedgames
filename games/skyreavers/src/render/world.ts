@@ -157,6 +157,14 @@ const fortressUnderside = (b: Art, armed: boolean) => {
   }
 };
 
+const fortRock = (y: number) => {
+  if (y >= -1.3) {
+    return mix(0.62, 0.85, (y + 1.3) / 0.32);
+  }
+
+  return y >= -1.75 ? mix(0.45, 0.62, (y + 1.75) / 0.45) : mix(0.18, 0.45, (y + 2.15) / 0.4);
+};
+
 const strongholdHull = (b: Art, x: number, z: number) => {
   let prev: THREE.Vector3[] | null = null;
 
@@ -194,9 +202,7 @@ const strongholdHull = (b: Art, x: number, z: number) => {
     }
 
     if (!prev) {
-      craggy(b, seeded(Math.round(Math.abs(x * 3 + z * 5)) + 7), row, -2.05, (y) =>
-        y < -1.26 ? mix(0.2, 0.41, (y + 2.05) / 0.79) : mix(0.41, 0.85, (y + 1.26) / 0.28),
-      );
+      craggy(b, seeded(Math.round(Math.abs(x * 3 + z * 5)) + 7), row, -2.15, fortRock);
     }
 
     prev = row;
@@ -398,11 +404,11 @@ export const stronghold = (
       [0.02, -0.12, 0.3, 0.08],
       [-0.08, -0.07, 0.2, 0.06],
     ] as const) {
-      coil.rod([dx, -1.98, dz], [dx * 2.2, -1.98 - len, dz * 2.2], w, 0xff_9a_2a, 4, 5, 0.01);
+      coil.rod([dx, -2.08, dz], [dx * 2.2, -2.08 - len, dz * 2.2], w, 0xff_9a_2a, 4, 5, 0.01);
     }
 
     const fire = coil.make(node, null);
-    glow(node, 0xff_62_18, 1.3, 0.7).position.y = -2.15;
+    glow(node, 0xff_62_18, 1.3, 0.7).position.y = -2.25;
     spin.push({
       fn: (o, t) => {
         o.scale.y = 1 + 0.04 * Math.sin(t * 23.4);
