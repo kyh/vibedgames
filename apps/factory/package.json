@@ -9,7 +9,6 @@
     "start": "node src/index.ts start",
     "stop": "node src/index.ts stop",
     "status": "node src/index.ts status",
-    "steam": "node src/index.ts steam",
     "approve-game": "node src/index.ts approve",
     "clean": "rm -rf .turbo .cache node_modules .workspaces dist",
     "typecheck": "tsrs --noEmit",

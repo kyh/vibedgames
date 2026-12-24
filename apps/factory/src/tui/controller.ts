@@ -1,21 +1,15 @@
+/** What a new game starts from: the operator's words, or a random game from a Steam wishlist. */
+export type Seed = { from: "description"; text: string } | { from: "wishlist"; link: string };
+
 /** A new game's settings, as the setup screen collects them. */
 export interface SetupForm {
-  slug: string;
-  idea: string;
   dir: string;
-  runner: "claude" | "codex";
-  model: string;
-  /** Whether the game takes the connected Steam wishlist. Undefined until the operator chooses. */
-  useSteam?: boolean;
+  seed: Seed;
 }
 
 /** Semantic actions the keyboard dispatches; the controller owns behavior. */
 export interface AppController {
-  /** Open Steam's sign-in page and connect the profile it proves. */
-  connectSteam: () => void;
   submitSetup: (form: SetupForm) => void;
-  /** The slug the form would resolve to (explicit → folder name → idea words). */
-  previewSlug: (form: SetupForm) => string | null;
   approve: () => void;
   stop: () => void;
   resume: () => void;

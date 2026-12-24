@@ -7,6 +7,8 @@ import { runClaude } from "./claude.ts";
 import { runCodex } from "./codex.ts";
 import { runGate } from "./gate.ts";
 import { commitPhase, diffSummary, headCommit, insideForeignRepo } from "./git.ts";
+import { inspirationDir, prepareInspiration } from "./inspiration.ts";
+import { nameGame, nameProblem } from "./game-name.ts";
 import { notifyOperator } from "./notify.ts";
 import { preflight, vgAuthenticated } from "./preflight.ts";
 import type { Reporter } from "./reporter.ts";
@@ -30,8 +32,6 @@ import {
 } from "./state.ts";
 import type { AgentState, Blackboard, Phase } from "./state.ts";
 import { repeatWhile } from "./repeat-while.ts";
-import type { SteamAccount } from "./steam-account.ts";
-import { refreshSteamReferences } from "./steam-references.ts";
 import type { StudioSession } from "./studio.ts";
 import { assignmentForTurn, verifyHandoff } from "./studio.ts";
 import { appendSpan } from "./trace.ts";
@@ -89,12 +89,14 @@ export interface AgentOptions {
   context?: string;
   /** Optional reference directory the subagents are granted read access to. */
   contextDir?: string;
-  /** The connected Steam profile whose wishlist a new game takes as references. */
-  steam?: SteamAccount;
-  /** Whether this game uses it. Saved with the game; undefined keeps what was saved. */
-  useSteam?: boolean;
-  /** Called when the game has no idea, context, project or wishlist, with what went wrong. */
-  onNothingToBuild?: (problem: string | null) => void;
+  /** Whether the operator chose `slug`. If not, the creative director names a new game. */
+  named: boolean;
+  /** A Steam wishlist link, given in place of an idea. One game from it inspires this one. */
+  wishlist: string | null;
+  /** Called when there is nothing to build from, with what went wrong. */
+  onNothingToBuild?: (problem: string) => void;
+  /** Called when the game got its name, which can move its folder. */
+  onNamed?: (slug: string, workspace: string) => void;
   /** Receives stop handles once the loop owns the workspace lock. */
   registerControls?: (controls: RunControls) => void;
   /** Runs right before a force-quit exits, e.g. to restore the terminal. */
@@ -192,20 +194,44 @@ const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => 
   deployUrl: null,
   existingProject,
   idea: opts.idea,
+  inspiration: null,
   iteration: 0,
   lastApproval: null,
   lastPlaytestHead: null,
   model: opts.model,
+  named: opts.named,
   phase: "concept",
   phaseFailures: 0,
   runner: opts.runner,
   shipped: false,
   slug: opts.slug,
-  steamId: null,
   totalCostUsd: 0,
   updatedAt: now,
-  useSteam: opts.useSteam ?? true,
+  wishlist: opts.wishlist,
 });
+
+const reconcileSeed = (opts: AgentOptions, state: AgentState, reporter: Reporter) => {
+  if (opts.wishlist !== null && state.phase !== "concept") {
+    reporter.warn("This game already has its concept, so the wishlist is not used.");
+
+    return;
+  }
+
+  if (opts.wishlist !== null && opts.wishlist !== state.wishlist) {
+    state.idea = "";
+    state.wishlist = opts.wishlist;
+    state.inspiration = null;
+  }
+
+  if (opts.idea !== "") {
+    state.idea = opts.idea;
+  }
+
+  if (opts.idea !== "" && state.phase === "concept") {
+    state.wishlist = null;
+    state.inspiration = null;
+  }
+};
 
 const reconcileState = (
   bb: Blackboard,
@@ -213,16 +239,15 @@ const reconcileState = (
   state: AgentState,
   reporter: Reporter,
 ) => {
-  if (state.slug !== opts.slug) {
+  if (opts.named && state.slug !== opts.slug) {
     reporter.warn(
       `Workspace already belongs to "${state.slug}"; ignoring the "${opts.slug}" slug for this run.`,
     );
   }
 
-  state.idea = opts.idea || state.idea;
+  reconcileSeed(opts, state, reporter);
   state.model = opts.model;
   state.runner = opts.runner;
-  state.useSteam = opts.useSteam ?? state.useSteam;
   state.existingProject &&= hasExistingProject(opts.workspace);
   state.built ||= state.shipped;
 
@@ -250,6 +275,7 @@ const announceRun = (
     idea: state.idea,
     maxCycles: opts.maxCycles,
     model: state.model,
+    named: state.named,
     noShip: opts.noShip,
     repoRoot,
     runner: opts.runner,
@@ -279,10 +305,14 @@ const announceRun = (
 };
 
 const hasSeed = (bb: Blackboard, state: AgentState) =>
-  state.idea !== "" || state.existingProject || existsSync(bb.context) || existsSync(bb.wishlist);
+  state.idea !== "" ||
+  state.existingProject ||
+  existsSync(bb.context) ||
+  state.inspiration !== null;
 
 const qualityGate = async (
   bb: Blackboard,
+  state: AgentState,
   role: RoleName,
   phase: Phase,
   startedAt: number,
@@ -292,6 +322,14 @@ const qualityGate = async (
 
   if (failure !== null) {
     return failure;
+  }
+
+  if (phase === "concept" && !state.named) {
+    const problem = await nameProblem(bb, state);
+
+    if (problem !== null) {
+      return problem;
+    }
   }
 
   if (role === "creative") {
@@ -348,7 +386,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   if (owner !== null) {
     const who = owner > 0 ? `pid ${owner}` : "another process";
     reporter.error(
-      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`vg-factory stop ${opts.slug}\`, or wait for it to finish.`,
+      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`vgf stop ${opts.slug}\`, or wait for it to finish.`,
     );
 
     return false;
@@ -389,7 +427,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   let retry: StudioSession | undefined;
   let approvalNudgedHead: string | null | undefined;
   const abort = new AbortController();
-  const steamPull = new AbortController();
+  const mediaPull = new AbortController();
 
   const gracefulStop = () => {
     if (stopping) {
@@ -398,7 +436,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     stopping = true;
     paused = false;
-    steamPull.abort();
+    mediaPull.abort();
     reporter.warn("Stop requested — finishing the current step.");
   };
 
@@ -454,30 +492,40 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   announceRun(bb, opts, state, repoRoot, reporter);
   reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
-  if (state.phase === "concept") {
-    const { signal } = steamPull;
+  const refuseToStart = (problem: string) => {
+    reporter.error(problem);
+    opts.onNothingToBuild?.(problem);
+    blocked = true;
+    stopping = true;
+  };
+
+  const prepare = async () => {
+    const { signal } = mediaPull;
 
     const stopWatch = setInterval(() => {
       if (stopRequested(bb)) {
-        steamPull.abort();
+        mediaPull.abort();
       }
     }, 250);
 
-    let problem: string | null = null;
-
     try {
-      problem = await refreshSteamReferences({ bb, reporter, state }, opts.steam, { signal });
+      const problem = await prepareInspiration({ bb, reporter, state }, { signal });
+
+      reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
+
+      if (problem !== null && state.phase !== "concept") {
+        reporter.warn(problem);
+      } else if (problem !== null) {
+        refuseToStart(problem);
+      } else if (!signal.aborted && !hasSeed(bb, state)) {
+        refuseToStart("Nothing to build from. Describe the game, or paste a Steam wishlist link.");
+      }
     } finally {
       clearInterval(stopWatch);
     }
+  };
 
-    if (!signal.aborted && !hasSeed(bb, state)) {
-      reporter.error("Nothing to build from: describe the game with --idea and start it again.");
-      opts.onNothingToBuild?.(problem);
-      blocked = true;
-      stopping = true;
-    }
-  }
+  await prepare();
 
   const sleepUnlessStopping = async (ms: number) => {
     const step = 250;
@@ -569,16 +617,16 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     if (!opts.autoDeploy && !approvalPending(bb, state.lastApproval)) {
       reporter.warn(
-        `Build ready but NOT deployed — approval required. Run \`vg-factory approve ${state.slug}\` (or press A in the dashboard) to publish it.`,
+        `Build ready but NOT deployed — approval required. Run \`vgf approve ${state.slug}\` (or press A in the dashboard) to publish it.`,
       );
       appendJournal(bb, "ship: build ready, awaiting human approval (not deployed).");
-      const buildHead = headCommit(opts.workspace);
+      const buildHead = headCommit(bb.root);
 
       if (buildHead !== approvalNudgedHead) {
         approvalNudgedHead = buildHead;
         notifyOperator(
           "factory: approval needed",
-          `${state.slug}: build ready to deploy — run \`vg-factory approve ${state.slug}\``,
+          `${state.slug}: build ready to deploy — run \`vgf approve ${state.slug}\``,
         );
       }
 
@@ -679,9 +727,11 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
         : task;
 
     const res = await exec({
-      addDirs: [repoRoot, state.contextDir].filter((d): d is string => Boolean(d)),
+      addDirs: [repoRoot, state.contextDir, inspirationDir(state)].filter((d): d is string =>
+        Boolean(d),
+      ),
       bin: useCodex ? codexBin() : claudeBin(),
-      cwd: opts.workspace,
+      cwd: bb.root,
       idleTimeoutMs: opts.idleTimeoutMs,
       maxSessionMs: opts.maxSessionMs,
       maxTurns: opts.maxTurns,
@@ -706,7 +756,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
     const failure = res.ok
-      ? await qualityGate(bb, role.name, phase, assignment.startedAt, reporter)
+      ? await qualityGate(bb, state, role.name, phase, assignment.startedAt, reporter)
       : (res.error ?? "") || "Runner exited without confirming completion";
 
     appendSpan(bb, {
@@ -762,7 +812,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     state.phaseFailures += 1;
     saveState(bb, state);
     appendJournal(bb, `${role.name} (${phase}) FAILED: ${truncate(failure, 600)}`);
-    const leftover = diffSummary(opts.workspace);
+    const leftover = diffSummary(bb.root);
 
     if (leftover) {
       appendJournal(
@@ -842,10 +892,17 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     saveState(bb, state);
     reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
-    commitPhase(opts.workspace, `factory: ${role.name} ${phase} (cycle ${state.cycle})`);
+    if (phase === "concept" && !state.named) {
+      nameGame(bb, state);
+      reporter.info(`The game is named ${state.slug}. It is in ${bb.root}`);
+      reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
+      opts.onNamed?.(state.slug, bb.root);
+    }
+
+    commitPhase(bb.root, `factory: ${role.name} ${phase} (cycle ${state.cycle})`);
 
     if (phase === "playtest") {
-      state.lastPlaytestHead = headCommit(opts.workspace);
+      state.lastPlaytestHead = headCommit(bb.root);
       saveState(bb, state);
     }
 

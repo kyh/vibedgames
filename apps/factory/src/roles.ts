@@ -5,6 +5,7 @@ import { headCommit } from "./git.ts";
 import { asJsonObject, asString, parseJson } from "./json.ts";
 import { readDirective } from "./state.ts";
 import type { AgentState, Blackboard, Phase } from "./state.ts";
+import { libraryDir } from "./steam-library.ts";
 
 export { ROLES } from "./agents.ts";
 
@@ -97,18 +98,30 @@ const brief = (bb: Blackboard) =>
     ? "First read ./.vgfactory/context.md for the operator's brief / reference, and honor it. "
     : "";
 
-const wishlist = (bb: Blackboard) =>
-  existsSync(bb.wishlist)
-    ? " The operator connected their Steam wishlist: use ./.vgfactory/steam/wishlist.md per your role instructions."
-    : "";
+const inspiration = (state: AgentState) =>
+  state.inspiration === null
+    ? ""
+    : `INSPIRATION: "${state.inspiration.name}", picked from the operator's Steam wishlist. Its pitch, tags, screenshots and video clips are in ${libraryDir(state.inspiration.appid)}. Start at game.md there. Follow the Inspiration section of the charter.\n\n`;
 
-const seedOf = (state: AgentState) =>
-  state.idea === "" ? "none given, so find the idea in the material provided" : state.idea;
+const seedOf = (state: AgentState) => {
+  if (state.idea !== "") {
+    return state.idea;
+  }
+
+  return state.inspiration === null
+    ? "none given, so find the idea in the material provided"
+    : `a new game inspired by "${state.inspiration.name}"`;
+};
 
 const designSeed = (state: AgentState) =>
   state.idea === ""
     ? "the direction chosen in ./.vgfactory/concept.md"
     : `this seed idea: "${state.idea}"`;
+
+const naming = (state: AgentState) =>
+  state.named
+    ? ` Its slug is "${state.slug}".`
+    : " The game has no name yet. Name it, and write that name to ./.vgfactory/slug per your role instructions.";
 
 const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
   phase,
@@ -121,11 +134,11 @@ const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
 
   switch (phase) {
     case "concept": {
-      return `${ctx}Develop the creative direction and reference board for "${slug}". Seed: ${seedOf(state)}. Inspect and preserve any existing project.${wishlist(bb)}`;
+      return `${ctx}Develop the creative direction and reference board for this game. Seed: ${seedOf(state)}. Inspect and preserve any existing project.${naming(state)}`;
     }
 
     case "visual": {
-      return `${ctx}Direct the visual production of "${slug}" from the gameplay spec and creative board. Write .vgfactory/visual.md.${wishlist(bb)}`;
+      return `${ctx}Direct the visual production of "${slug}" from the gameplay spec and creative board. Write .vgfactory/visual.md.`;
     }
 
     case "spec": {
@@ -217,5 +230,5 @@ export const buildTask = (phase: Phase, state: AgentState, bb: Blackboard) => {
       ? `OPERATOR DIRECTIVE — the human steering this game said: "${directive}". Honor it above other priorities until it changes.\n\n`
       : "";
 
-  return `${steer}${phaseTask(phase, state, bb)}`;
+  return `${steer}${phase === "ship" ? "" : inspiration(state)}${phaseTask(phase, state, bb)}`;
 };

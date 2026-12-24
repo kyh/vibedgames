@@ -4,21 +4,13 @@ import { describe, it } from "node:test";
 
 import { createTestApp } from "tui";
 
-import { defaultWorkspaceLabel, deriveSlug } from "../config.ts";
-import { PRIVATE_WISHLIST } from "../steam-wishlist.ts";
+import { defaultWorkspaceLabel } from "../config.ts";
 import { createApp } from "./app.ts";
 import type { AppController, SetupForm } from "./controller.ts";
 import { TuiStore } from "./store.ts";
 import type { Snapshot } from "./store.ts";
 
-const prefill: SetupForm = {
-  dir: "",
-  idea: "",
-  model: "claude-fable-5",
-  runner: "claude",
-  slug: "",
-  useSteam: true,
-};
+const prefill: SetupForm = { dir: "", seed: { from: "description", text: "" } };
 
 const open = (store = new TuiStore(), columns = 120, rows = 40) => {
   const calls: unknown[][] = [];
@@ -31,16 +23,9 @@ const open = (store = new TuiStore(), columns = 120, rows = 40) => {
 
   const controller: AppController = {
     approve: record("approve"),
-    connectSteam: record("connectSteam"),
     continueNow: record("continueNow"),
     defaultDirLabel: defaultWorkspaceLabel,
     expandPath: (raw) => path.resolve(raw),
-    previewSlug: (form) =>
-      deriveSlug({
-        dir: form.dir || undefined,
-        idea: form.idea || undefined,
-        slug: form.slug || undefined,
-      }),
     quit: record("quit"),
     redirect: record("redirect"),
     resume: record("resume"),
@@ -70,115 +55,57 @@ const dashboard = (patch: Partial<Snapshot> = {}) => {
 };
 
 describe("setup screen", () => {
-  it("submits what was typed, from ENTER in a one-line field", () => {
+  it("submits the folder and the description", () => {
     const { app, calls } = open();
 
     app.type("~/games/moon");
+    app.press("tab");
     app.press("tab");
     app.type("a fishing rpg");
     app.press("enter");
     app.type("on the moon");
     app.press("tab");
-    app.type("moon-fish");
     app.press("enter");
 
     assert.deepEqual(calls, [
       [
         "submitSetup",
-        {
-          dir: "~/games/moon",
-          idea: "a fishing rpg\non the moon",
-          model: "claude-fable-5",
-          runner: "claude",
-          slug: "moon-fish",
-          useSteam: true,
-        },
+        { dir: "~/games/moon", seed: { from: "description", text: "a fishing rpg\non the moon" } },
       ],
     ]);
   });
 
-  it("cycles the model with the arrows on the MODEL field and submits it with ENTER", () => {
+  it("switches to a wishlist link, and keeps the description for the way back", () => {
     const { app, calls } = open();
+    const link = "https://store.steampowered.com/wishlist/id/kestrel";
 
+    app.press("tab");
+    app.press("tab");
+    app.type("a fishing rpg");
     app.press("shift+tab");
-    app.press("shift+tab");
-    assert.ok(app.find("fable"));
-    app.press("down");
-    assert.ok(app.find("claude-opus-4-8"));
+    assert.ok(app.find("[←→] SWITCH"));
+    app.press("right");
+    assert.ok(app.find("● Steam wishlist"));
+    assert.ok(app.find("WISHLIST LINK"));
+    assert.equal(app.find("INSTRUCTIONS"), null);
+    app.press("tab");
+    app.type(link);
     app.press("enter");
+    assert.deepEqual(calls, [["submitSetup", { dir: "", seed: { from: "wishlist", link } }]]);
 
-    assert.deepEqual(calls, [
-      [
-        "submitSetup",
-        {
-          dir: "",
-          idea: "",
-          model: "claude-opus-4-8",
-          runner: "claude",
-          slug: "",
-          useSteam: true,
-        },
-      ],
-    ]);
+    app.press("shift+tab");
+    app.press("left");
+    assert.ok(app.find("a fishing rpg"));
   });
 
-  it("signs in from the STEAM WISHLIST field, then turns the wishlist off for one game", () => {
-    const { app, calls, store } = open();
-
-    app.press("shift+tab");
-    assert.ok(app.find("not connected"));
-    assert.ok(app.find("[ENTER] SIGN IN WITH STEAM"));
-    app.press("enter");
-    assert.deepEqual(calls, [["connectSteam"]]);
-
-    store.set({ steam: { status: "signing-in", url: "http://127.0.0.1:4000" } });
-    app.advance(100);
-    assert.ok(app.find("or open http://127.0.0.1:4000"));
-
-    store.set({
-      steam: { account: { name: "Kestrel", steamId: "76561190000000001" }, status: "connected" },
-    });
-    app.advance(100);
-    assert.ok(app.find("✓ Kestrel's wishlist"));
-    assert.ok(app.find("empty: your wishlist decides"));
-    app.press("down");
-    assert.ok(app.find("not used for this game"));
-    app.press("enter");
-
-    assert.deepEqual(calls.at(-1), [
-      "submitSetup",
-      {
-        dir: "",
-        idea: "",
-        model: "claude-fable-5",
-        runner: "claude",
-        slug: "",
-        useSteam: false,
-      },
-    ]);
-  });
-
-  it("says why a Steam sign-in failed", () => {
+  it("fits the form and a long error on a 24-row terminal", () => {
     const store = new TuiStore();
 
-    store.set({ steam: { error: "Steam sign-in was cancelled.", status: "off" } });
+    store.set({ setupError: `${"The wishlist is private. ".repeat(8)}The end.` });
 
-    const { app } = open(store);
+    const { app } = open(store, 80, 24);
 
-    assert.ok(app.find("Steam sign-in was cancelled."));
-  });
-
-  it("shows every field on a 24-row terminal", () => {
-    const { app } = open(new TuiStore(), 80, 24);
-
-    for (const label of [
-      "FOLDER",
-      "INSTRUCTIONS",
-      "SLUG",
-      "MODEL",
-      "STEAM WISHLIST",
-      "use your Steam wishlist",
-    ]) {
+    for (const label of ["VG FACTORY", "FOLDER", "START FROM", "INSTRUCTIONS", "The end."]) {
       assert.ok(app.find(label), label);
     }
   });
@@ -187,19 +114,12 @@ describe("setup screen", () => {
     const { app } = open();
 
     app.press("down");
+    app.press("down");
     assert.ok(app.find("[ENTER] NEW LINE"));
     app.press("down");
     assert.ok(app.find("[ENTER] NEW LINE"));
     app.press("tab");
     assert.ok(app.find("[ENTER] START"));
-  });
-
-  it("shows the slug the form resolves to", () => {
-    const { app } = open();
-
-    app.press("tab");
-    app.type("neon samurai slasher");
-    assert.ok(app.find("auto: neon-samurai-slasher.vibedgames.com"));
   });
 
   it("shows the store's setup error", () => {
@@ -210,23 +130,6 @@ describe("setup screen", () => {
     const { app } = open(store);
 
     assert.ok(app.find("✘ That folder is empty"));
-  });
-
-  it("fits a failed wishlist's error on a 24-row terminal", () => {
-    const store = new TuiStore();
-
-    store.set({ setupError: `Describe the game in INSTRUCTIONS. ${PRIVATE_WISHLIST}` });
-
-    const { app } = open(store, 80, 24);
-
-    for (const label of [
-      "INSTRUCTIONS",
-      "STEAM WISHLIST",
-      "✘ Describe the game",
-      "edit/settings.",
-    ]) {
-      assert.ok(app.find(label), label);
-    }
   });
 
   it("quits on ESC and on Ctrl+C", () => {

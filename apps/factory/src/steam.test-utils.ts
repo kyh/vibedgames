@@ -1,44 +1,38 @@
 import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { TestContext } from "node:test";
 
-import type { JsonValue } from "./json.ts";
+import type { JsonObject, JsonValue } from "./json.ts";
 import type { SteamHosts } from "./steam-web.ts";
 
 export interface SteamReply {
   status?: number;
   json?: JsonValue;
   text?: string;
-  jpeg?: string;
+  type?: string;
 }
 
-const contentType = (reply: SteamReply) => {
-  if (reply.jpeg !== undefined) {
-    return "image/jpeg";
-  }
+/** A temporary folder, removed after the test. */
+export const tempDir = (t: TestContext) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "factory-"));
 
-  return reply.json === undefined ? "text/plain" : "application/json";
+  t.after(() => {
+    rmSync(dir, { force: true, recursive: true });
+  });
+
+  return dir;
 };
 
-/** A local Steam that answers with `reply`, and the hosts that lead to it. */
-export const startSteam = async (t: TestContext, reply: (url: URL, body: string) => SteamReply) => {
+/** A local web server that answers with `reply`, and its address. */
+export const startServer = async (t: TestContext, reply: (url: URL) => SteamReply) => {
   const server = createServer((req, res) => {
-    const chunks: Buffer[] = [];
+    const answer = reply(new URL(req.url ?? "/", "http://steam.invalid"));
 
-    req.on("data", (chunk: Buffer) => {
-      chunks.push(chunk);
-    });
-    req.on("end", () => {
-      const answer = reply(
-        new URL(req.url ?? "/", "http://steam.invalid"),
-        Buffer.concat(chunks).toString("utf-8"),
-      );
-
-      res.writeHead(answer.status ?? 200, { "content-type": contentType(answer) });
-      res.end(
-        answer.json === undefined ? (answer.jpeg ?? answer.text) : JSON.stringify(answer.json),
-      );
-    });
+    res.writeHead(answer.status ?? 200, { "content-type": answer.type ?? "application/json" });
+    res.end(answer.json === undefined ? answer.text : JSON.stringify(answer.json));
   });
 
   server.listen(0, "127.0.0.1");
@@ -49,16 +43,98 @@ export const startSteam = async (t: TestContext, reply: (url: URL, body: string)
   });
 
   const address = server.address();
-  const origin = `http://127.0.0.1:${address instanceof Object ? address.port : 0}`;
 
-  return {
+  return `http://127.0.0.1:${address instanceof Object ? address.port : 0}`;
+};
+
+/** A game's store entry. */
+export const storeItem = (appid: number, name: string, extra: JsonObject = {}) => ({
+  appid,
+  assets: {
+    asset_url_format: `steam/apps/${appid}/\${FILENAME}?t=1`,
+    library_capsule: "abc/library_capsule.jpg",
+  },
+  basic_info: { short_description: `Play\n${name}` },
+  name,
+  screenshots: {
+    all_ages_screenshots: [1, 2].map((n) => ({ filename: `steam/apps/${appid}/ss_${n}.jpg?t=1` })),
+    mature_content_screenshots: [{ filename: `steam/apps/${appid}/ss_mature.jpg?t=1` }],
+  },
+  success: 1,
+  tags: [{ tagid: 2 }, { tagid: 1 }],
+  trailers: {
+    highlights: [
+      {
+        microtrailer: [
+          { filename: "7/micro.webm", type: "video/webm" },
+          { filename: "7/micro.mp4", type: "video/mp4" },
+        ],
+        trailer_category: 0,
+        trailer_name: "Launch",
+      },
+      {
+        microtrailer: [{ filename: "8/micro.webm", type: "video/webm" }],
+        trailer_category: 1,
+        trailer_name: "Gameplay",
+      },
+    ],
+  },
+  type: 0,
+  visible: true,
+  ...extra,
+});
+
+/** A local Steam with one public wishlist. `intercept` answers a request in its place. */
+export const startSteam = async (
+  t: TestContext,
+  store: ReturnType<typeof storeItem>[],
+  intercept: (url: URL) => SteamReply | null = () => null,
+) => {
+  const requests: string[] = [];
+
+  const answers = new Map<string, SteamReply>([
+    ["/api/IStoreBrowseService/GetItems/v1/", { json: { response: { store_items: store } } }],
+    [
+      "/api/IStoreService/GetTagList/v1/",
+      {
+        json: {
+          response: {
+            tags: [
+              { name: "Roguelike", tagid: 1 },
+              { name: "Cozy", tagid: 2 },
+            ],
+          },
+        },
+      },
+    ],
+    [
+      "/api/IWishlistService/GetWishlist/v1/",
+      { json: { response: { items: store.map(({ appid }) => ({ appid })) } } },
+    ],
+    [
+      "/id/kestrel/",
+      { text: "<profile><steamID64>76561190000000001</steamID64></profile>", type: "text/xml" },
+    ],
+  ]);
+
+  const origin = await startServer(t, (url) => {
+    requests.push(url.pathname);
+
+    return (
+      intercept(url) ??
+      answers.get(url.pathname) ?? {
+        text: url.pathname,
+        type: url.pathname.endsWith(".webm") ? "video/webm" : "image/jpeg",
+      }
+    );
+  });
+
+  const hosts: SteamHosts = {
     api: `${origin}/api`,
     community: origin,
     images: `${origin}/images`,
     videos: `${origin}/videos`,
-  } satisfies SteamHosts;
+  };
+
+  return { hosts, requests };
 };
-
-export const STEAM_ID = "76561190000000001";
-
-export const profileXml = `<?xml version="1.0"?><profile><steamID64>${STEAM_ID}</steamID64><steamID><![CDATA[Kestrel]]></steamID></profile>`;

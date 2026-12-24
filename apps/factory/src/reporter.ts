@@ -29,6 +29,8 @@ export interface TurnResult {
 /** Static facts about this run, shown once (console) or persistently (TUI). */
 export interface RunSetup {
   slug: string;
+  /** False while `slug` is provisional. */
+  named: boolean;
   idea: string;
   model: string;
   /** Which coding-agent CLI runs the subagents ("claude" | "codex"). */
@@ -78,16 +80,19 @@ export interface Reporter {
 
 const costNote = (c?: number) => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
 
+const addressOf = (setup: RunSetup) =>
+  setup.named ? `${setup.slug}.vibedgames.com` : "the name the creative director picks";
+
 const deployNote = (setup: RunSetup) => {
   if (setup.noShip) {
     return `Deploy:    disabled (--skip-ship)`;
   }
 
   if (setup.autoDeploy) {
-    return `Deploy:    AUTOMATIC → ${setup.slug}.vibedgames.com`;
+    return `Deploy:    AUTOMATIC → ${addressOf(setup)}`;
   }
 
-  return `Deploy:    on approval only — \`vg-factory approve ${setup.slug}\` → ${setup.slug}.vibedgames.com`;
+  return `Deploy:    on approval only — \`vgf approve ${setup.slug}\` → ${addressOf(setup)}`;
 };
 
 const banner = (setup: RunSetup) => {
@@ -95,7 +100,7 @@ const banner = (setup: RunSetup) => {
     [
       `🎮 Vibedgames factory — autonomous game agent`,
       ``,
-      `Game:      ${setup.slug}`,
+      `Game:      ${setup.slug}${setup.named ? "" : " (the creative director names it)"}`,
       `Idea:      ${setup.idea || "(from the project, context or Steam wishlist)"}`,
       `Model:     ${setup.model} (via ${setup.runner})`,
       `Game dir:  ${setup.workspace}`,
@@ -108,7 +113,7 @@ const banner = (setup: RunSetup) => {
       deployNote(setup),
       setup.maxCycles > 0
         ? `Stops at:  ${setup.maxCycles} cycles`
-        : `Runs:      until you stop it (Ctrl-C or \`vg-factory stop ${setup.slug}\`)`,
+        : `Runs:      until you stop it (Ctrl-C or \`vgf stop ${setup.slug}\`)`,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -136,7 +141,7 @@ const summaryBanner = (summary: RunSummary) => {
         ? `Live: ${summary.deployUrl}`
         : "Not yet shipped.",
       `Approx spend: $${summary.totalCostUsd.toFixed(2)}`,
-      `Resume anytime: vg-factory start ${summary.slug}`,
+      `Resume anytime: vgf start ${summary.slug}`,
     ].join("\n"),
   );
 };

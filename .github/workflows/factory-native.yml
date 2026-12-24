@@ -43,7 +43,7 @@ jobs:
       - name: Smoke the Linux build
         working-directory: apps/factory
         run: |
-          bin=dist/native/factory-linux-x64/bin/vg-factory
+          bin=dist/native/factory-linux-x64/bin/vgf
           file dist/native/*/bin/*
           "$bin" --help
           if "$bin" status no-such-game; then exit 1; fi

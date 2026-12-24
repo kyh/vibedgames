@@ -52,6 +52,22 @@ const runStatus = (running: boolean, stopping: boolean, paused: boolean) => {
   return paused ? { dot: color.warn, label: "PAUSED" } : { dot: color.ok, label: "RUNNING" };
 };
 
+const ideaLine = ({ setup, state }: Snapshot) => {
+  if (state !== null && state.inspiration !== null) {
+    return `inspired by ${state.inspiration.name}`;
+  }
+
+  if (setup !== null && setup.idea !== "") {
+    return setup.idea;
+  }
+
+  if (state !== null && state.wishlist !== null) {
+    return "(from a Steam wishlist)";
+  }
+
+  return setup?.existingProject === false ? "(from your references)" : "(existing project)";
+};
+
 const deployStatus = (setup: Snapshot["setup"], approvalPending: boolean) => {
   if (setup?.noShip === true) {
     return { fg: color.faint, text: "DEPLOY OFF (--skip-ship)" };
@@ -131,10 +147,7 @@ const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
   const { setup, state, running, stopping, paused } = snapshot;
   const status = runStatus(running, stopping, paused);
 
-  const unseeded =
-    setup?.existingProject === false ? "(from your references)" : "(existing project)";
-
-  const idea = setup === null || setup.idea === "" ? unseeded : setup.idea;
+  const idea = ideaLine(snapshot);
 
   const left = 16 + (setup?.slug.length ?? 0);
 

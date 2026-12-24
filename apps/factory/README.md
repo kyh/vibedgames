@@ -8,13 +8,13 @@ vg login
 npx @vibedgames/factory start neon-drift --idea "A downhill night race through a flooded city" --max-cycles 1
 ```
 
-The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Use `--runner codex` for Codex. Resume with `npx @vibedgames/factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
+The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Use `--model openai/gpt-6.3-astra` to run on Codex. Resume with `npx @vibedgames/factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
 
 The factory ships the [sample catalog](../../games) and role prompts. Each specialist reads its [assigned skills](../../skills) through the Vibedgames plugin, MCP or existing agent skills. A headless runner without those connections can use `vg skills <name>` and `vg skills <name> --file <path>` on demand. For offline access, run `vg init --skills` once in the game directory or `vg init --global` for all projects. The factory never installs skills.
 
 The creative director uses browser captures or local references. The factory checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Existing workspaces resume their saved phase. The producer can commission new creative or visual work later.
 
-For a persistent `vg-factory` command, install or update with `npm install -g @vibedgames/factory@latest`. Run `vg-factory approve <slug>` to approve one deployment.
+For a persistent `vgf` command, install or update with `npm install -g @vibedgames/factory@latest`. Run `vgf approve <slug>` to approve one deployment.
 
 Each agent operates in the shape of Vercel's [Eve](https://vercel.com/blog/introducing-eve):
 
@@ -62,18 +62,16 @@ and it lands on the **setup screen**:
   already contains a project and the agent **builds upon what's there** (the
   hint under the field confirms detection). Empty or omitted → a game from
   scratch.
-- **INSTRUCTIONS** — what should it build? Required when starting from
-  scratch; optional extra direction when the folder already has a project.
-- **SLUG** — optional. The slug is just the game's deploy identity
-  (`{slug}.vibedgames.com` + the default workspace name); leave it blank and
-  it's derived from the folder name, else the instructions — the hint shows
-  the resolved subdomain live.
-- **STEAM WISHLIST** — optional. `ENTER` signs in with Steam in your browser.
-  Once connected, `↑`/`↓` turns the wishlist on or off for this game. With it
-  on, INSTRUCTIONS can stay empty if you name the game in SLUG.
-- **MODEL** — optional. A stepper (`⇅`): `↑`/`↓` cycles fable / opus /
-  sonnet (claude) and gpt-5.6-sol / gpt-5.5 (codex). Defaults to the launch
-  flags; `--model` covers anything not in the menu.
+- **START FROM** — `←`/`→` switches between describing the game and a Steam
+  wishlist.
+- **INSTRUCTIONS** — what should it build? Optional when the folder already has
+  a project.
+- **WISHLIST LINK** — shown in place of INSTRUCTIONS when you start from a Steam
+  wishlist. See [Starting from a Steam wishlist](#starting-from-a-steam-wishlist).
+
+The creative director names the game once it has chosen a concept. Until then
+the game is `untitled-…`, or its folder's name. Agents run on the latest Opus.
+To use another model, open the dashboard with it: `vgf --model openai/gpt-6.3-astra`.
 
 `TAB`/`↑↓` move between fields, `ENTER` starts, `ESC` quits. From the command
 line, `pnpm start <slug>` resumes a game and `pnpm start --dir <folder>`
@@ -136,8 +134,9 @@ command (it runs with `FACTORY_NOTIFY_TITLE` / `FACTORY_NOTIFY_MESSAGE` in the
 environment — point it at ntfy, a Slack webhook, etc.).
 
 When stdout isn't a TTY (CI, piped logs) — or with `--no-tui` — the factory
-streams the same events as plain log lines instead (there the game must be
-identifiable up front: a slug, `--dir`, or `--idea`).
+streams the same events as plain log lines instead (there it needs
+a slug to resume, or something to build from up front: `--idea`, `--wishlist`,
+`--context` or `--dir`).
 
 ### Deploys need your approval
 
@@ -180,34 +179,28 @@ Pass `--context` to steer the build with more than a one-liner. It accepts:
 The brief is written to `<dir>/.vgfactory/context.md` and every subagent reads it
 first. With `--context`, `--idea` is optional.
 
-### Using your Steam wishlist as references
+### Starting from a Steam wishlist
 
-Connect a Steam profile once, and every new game starts from what you want to play:
+Pass a wishlist link in place of an idea, on the setup screen or on the command line:
 
 ```bash
-pnpm steam                                        # sign in with Steam in the browser
-pnpm steam https://steamcommunity.com/id/<name>   # or name a public profile, with no browser
-pnpm steam --disconnect
+pnpm start --wishlist https://store.steampowered.com/wishlist/id/<name>
 ```
 
-An installed factory runs the same command as `vg-factory steam`. The factory
-stores your SteamID and profile name in `~/.config/vg/steam.json`. Your Steam password goes to
-Steam alone, and nothing is sent to Vibedgames.
+The factory reads the wishlist and picks **one game at random**. That game inspires yours: the
+agents follow its style, and are free to change the mechanics and the look. The pick is saved
+with your game, so a resume works from the same one. DLC, soundtracks, adult games and games
+with no screenshots are never picked.
 
-Before the `concept` phase, the factory reads your 40 most wanted games into
-`<dir>/.vgfactory/steam/`. `wishlist.md` holds their tags, pitches and media links. The first 12
-games also get their key art and three screenshots as files. Adult games, DLC and soundtracks
-are left out. The creative director uses the list to pick directions, and the visual director uses
-it to set the look. Games past the concept phase are not changed. `--no-steam` leaves the
-wishlist out of one game, also when that game resumes. `--steam` brings it back.
+The picked game's pitch, tags, key art, screenshots (up to 10) and trailer clips (up to 3) go to
+`~/.cache/vg/factory/steam/<appid>/` (or under `$XDG_CACHE_HOME`). Every agent gets that folder,
+and every factory on the computer shares it, so a game is downloaded once. Delete a folder to
+download it again. The agents are told to describe the style in words, and never to ship the
+files or pass them to `vg generate`.
 
-The media belongs to its studios. The agents are told to borrow in words (a palette, a camera, a
-pace) and never to pass the images to `vg generate` or ship them.
-
-Steam shows a wishlist only when **Game details** is Public in your
-[privacy settings](https://steamcommunity.com/my/edit/settings). Signing in does not change that,
-so the command says when it finds no games. A game with instructions still starts if Steam can't
-be reached. Without them, the dashboard returns to the setup screen and says what went wrong.
+The wishlist has to be public: set **Game details** to Public in your
+[privacy settings](https://steamcommunity.com/my/edit/settings). If the wishlist can't be used,
+the setup screen comes back and says why.
 
 ## How it works
 
@@ -277,7 +270,7 @@ survives restarts and individual context windows):
 - `spec.md` — the game design (designer)
 - `backlog.json` — prioritized work, `[{id,title,detail,role,priority,status}]` (director)
 - `context.md` — optional operator brief / reference (from `--context`), read first by every subagent
-- `steam/` — your Steam wishlist as references, when connected (`wishlist.md` and images)
+- `slug` — the name the creative director gave the game
 - `next.json` — the current assignment `{role, type, task}` (director → work phase)
 - `playtest.md` — QA findings
 - `journal.md` — append-only history every subagent writes to
@@ -302,10 +295,10 @@ cat .vgfactory/trace.jsonl | jq -s 'group_by(.role) | map({role: .[0].role, cost
 ## Prerequisites
 
 1. **Node ≥ 24** — the scripts run the TypeScript sources directly. (An installed factory runs its native build, so it needs no particular Node.)
-2. **A coding-agent CLI** logged in on your machine. The default runner is
-   **Claude Code** (`claude` on `PATH`, or `CLAUDE_BIN`; shells out to
-   `claude -p` per phase). Pass `--runner codex` to drive the **Codex CLI**
-   instead (`codex exec --json`; `CODEX_BIN` to override). Same contract
+2. **A coding-agent CLI** logged in on your machine. Anthropic models, the
+   default, run on **Claude Code** (`claude` on `PATH`, or `CLAUDE_BIN`; shells out to
+   `claude -p` per phase). OpenAI models run on the **Codex CLI**
+   (`codex exec --json`; `CODEX_BIN` to override). Same contract
    either way: one fresh clean-context session per phase, streamed into the
    dashboard. Checked at start; a missing binary fails fast. Codex reports
    token usage but not dollars, so the spend counter only tracks claude runs.
@@ -323,7 +316,7 @@ dependencies, so npm installs only the one for the machine it runs on.
 - `pnpm build:native [platform…]` compiles `src/index.ts` with
   [scriptc](https://scriptc.dev) into `dist/native/factory-<platform>/`, a
   ready-to-publish `@vibedgames/factory-<platform>` package holding
-  `bin/vg-factory` with agent prompts and the sample catalog. The platforms are
+  `bin/vgf` with agent prompts and the sample catalog. The platforms are
   `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` (static musl, so any
   distro) and `win32-x64` (`scripts/platforms.ts`). scriptc links every target
   from one machine with [zig](https://ziglang.org) 0.16, so it needs zig on PATH;
@@ -331,8 +324,8 @@ dependencies, so npm installs only the one for the machine it runs on.
   compiler and its runtime packs install once into `.cache/`, outside the
   workspace's dependencies.
 - `pnpm build:npm` stages `@vibedgames/factory` in `dist/npm/factory/`: its
-  bin, `bin/vg-factory.js`, runs this platform's native build, and falls back
-  to the JavaScript build beside it (`bin/vg-factory-node.js`, Node ≥ 24) where
+  bin, `bin/vgf.js`, runs this platform's native build, and falls back
+  to the JavaScript build beside it (`bin/vgf-node.js`, Node ≥ 24) where
   none is installed.
 
 A native build needs no Node, so the factory runs on whatever Node `vg` runs
@@ -374,34 +367,32 @@ From the repo root, target the package with `-F`:
 pnpm -F @vibedgames/factory start <slug> --idea "<one-line idea>"
 ```
 
-The `start`, `stop`, `status`, `steam`, and `approve-game` scripts each run
+The `start`, `stop`, `status`, and `approve-game` scripts each run
 `node src/index.ts <cmd>` (`approve-game` runs `approve`: pnpm 12's builtin
 `pnpm approve` would shadow a script named `approve`); everything after the
 script name (the slug and any flags) is passed straight through. `pnpm typecheck` runs `tsrs --noEmit`.
 
 ### `start` options
 
-| Flag                | Default                          | Meaning                                                                                                                                                    |
-| ------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--idea`            | — (one of idea/context/existing) | Seed idea. Optional with `--context` or when `--dir` has a project.                                                                                        |
-| `--context`         | —                                | Extra brief: literal text, a file (read inline), or a directory (referenced).                                                                              |
-| `--runner`          | `claude`                         | Which coding-agent CLI runs the subagents: `claude` or `codex`.                                                                                            |
-| `--model`           | per runner                       | `claude-fable-5` (claude) / `gpt-5.6-sol` (codex); pass a cheaper tier to save.                                                                            |
-| `--codex-roles`     | —                                | Comma-separated roles routed to codex even under the claude runner (e.g. `engineer`) — bulk build work on a cheaper runner, judgment roles stay on claude. |
-| `--codex-model`     | `gpt-5.6-sol`                    | Model for `--codex-roles` turns.                                                                                                                           |
-| `--max-cycles`      | `0` (forever)                    | Stop after N subagent runs (lifetime count, persisted).                                                                                                    |
-| `--checkpoint-wait` | `120`                            | Seconds an agent checkpoint waits for feedback before auto-continuing (0 = skip).                                                                          |
-| `--max-turns`       | `40`                             | Per-subagent agentic turn ceiling.                                                                                                                         |
-| `--idle-timeout`    | `45`                             | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                   |
-| `--session-timeout` | `120`                            | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                        |
-| `--interval`        | `0`                              | ms to pause between subagent runs.                                                                                                                         |
-| `--auto-deploy`     | off                              | Deploy automatically. Default OFF — deploys wait for `pnpm approve-game <slug>`.                                                                           |
-| `--skip-ship`       | off                              | Never prepare a release at all (use while testing).                                                                                                        |
-| `--dir`             | `~/vibedgames/<slug>`            | Project directory. In this checkout the default is `apps/factory/.workspaces/<slug>`.                                                                      |
-| `--guarded`         | off                              | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                       |
-| `--no-steam`        | off                              | Leave the connected Steam wishlist out of this game, also when it resumes.                                                                                 |
-| `--steam`           | on                               | Use the wishlist again in a game started with `--no-steam`.                                                                                                |
-| `--no-tui`          | off                              | Plain streamed logs instead of the interactive dashboard (automatic when not a TTY).                                                                       |
+| Flag                | Default               | Meaning                                                                                                                                                                                                  |
+| ------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--idea`            | —                     | Seed idea. Optional with `--wishlist`, `--context`, or when `--dir` has a project.                                                                                                                       |
+| `--wishlist`        | —                     | Steam wishlist link, in place of `--idea`. One random game from it is the inspiration.                                                                                                                   |
+| `--context`         | —                     | Extra brief: literal text, a file (read inline), or a directory (referenced).                                                                                                                            |
+| `--model`           | the latest Opus       | Model for every agent, by its [AI Gateway name](https://vercel.com/ai-gateway/models): `anthropic/claude-opus-5.6`, `openai/gpt-6.3-astra`. Anthropic models run on Claude Code, OpenAI models on Codex. |
+| `--codex-roles`     | —                     | Comma-separated roles routed to codex even when `--model` is an Anthropic one (e.g. `engineer`) — bulk build work on a cheaper runner, judgment roles stay on claude.                                    |
+| `--codex-model`     | `openai/gpt-5.6-sol`  | Model for `--codex-roles` turns.                                                                                                                                                                         |
+| `--max-cycles`      | `0` (forever)         | Stop after N subagent runs (lifetime count, persisted).                                                                                                                                                  |
+| `--checkpoint-wait` | `120`                 | Seconds an agent checkpoint waits for feedback before auto-continuing (0 = skip).                                                                                                                        |
+| `--max-turns`       | `40`                  | Per-subagent agentic turn ceiling.                                                                                                                                                                       |
+| `--idle-timeout`    | `45`                  | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                                                                 |
+| `--session-timeout` | `120`                 | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                                                                      |
+| `--interval`        | `0`                   | ms to pause between subagent runs.                                                                                                                                                                       |
+| `--auto-deploy`     | off                   | Deploy automatically. Default OFF — deploys wait for `pnpm approve-game <slug>`.                                                                                                                         |
+| `--skip-ship`       | off                   | Never prepare a release at all (use while testing).                                                                                                                                                      |
+| `--dir`             | `~/vibedgames/<slug>` | Project directory. In this checkout the default is `apps/factory/.workspaces/<slug>`.                                                                                                                    |
+| `--guarded`         | off                   | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                                                                     |
+| `--no-tui`          | off                   | Plain streamed logs instead of the interactive dashboard (automatic when not a TTY).                                                                                                                     |
 
 Re-running `pnpm start <slug>` **resumes** from the saved phase.
 
@@ -411,7 +402,6 @@ Re-running `pnpm start <slug>` **resumes** from the saved phase.
 pnpm approve-game <slug>   # grant one deployment of the current build
 pnpm status  <slug>   # show phase / shipped / live URL / pending approval (--json for machine output)
 pnpm stop    <slug>   # graceful stop after the current step
-pnpm steam [profile]  # connect a Steam wishlist, or check the connection (--disconnect forgets it)
 ```
 
 ## ⚠️ Safety & cost

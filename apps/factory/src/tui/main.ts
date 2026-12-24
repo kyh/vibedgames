@@ -4,14 +4,9 @@ import { path } from "../node-path.ts";
 
 import { runApp } from "tui";
 
-import {
-  availableSlug,
-  defaultWorkspaceLabel,
-  deriveSlug,
-  normalizeSlug,
-  resolveWorkspace,
-} from "../config.ts";
+import { defaultWorkspaceLabel, resolveWorkspace } from "../config.ts";
 import type { RoleName } from "../agents.ts";
+import { provisionalSlug } from "../game-name.ts";
 import { bestEffort } from "../best-effort.ts";
 import { runAgent } from "../orchestrator.ts";
 import type { AgentOptions, RunControls } from "../orchestrator.ts";
@@ -24,21 +19,20 @@ import {
   requestApproval,
   setDirective,
 } from "../state.ts";
-import { savedSteamAccount, saveSteamAccount } from "../steam-account.ts";
-import type { SteamAccount } from "../steam-account.ts";
-import { openBrowser, signInWithSteam } from "../steam-sign-in.ts";
+import { wishlistLinkProblem } from "../steam-wishlist.ts";
 import { createApp } from "./app.ts";
 import type { AppController, SetupForm } from "./controller.ts";
 import { readBacklog } from "./backlog.ts";
 import { TuiSink } from "./sink.ts";
 import { TuiStore } from "./store.ts";
-import type { SteamLink } from "./store.ts";
 
 /** Everything the CLI hands the interactive app. slug/idea/dir are optional —
  * missing pieces are collected on the setup screen. */
 export interface TuiLaunch {
   slug?: string;
   idea: string;
+  /** A Steam wishlist link to start from in place of an idea. */
+  wishlist: string | null;
   dir?: string;
   runner: Runner;
   model: string;
@@ -53,20 +47,16 @@ export interface TuiLaunch {
   noShip: boolean;
   autoDeploy: boolean;
   skipPermissions: boolean;
-  /** What the operator chose for the connected Steam wishlist, if they did. */
-  useSteam?: boolean;
   context?: string;
   contextDir?: string;
 }
 
 interface RunConfig {
   slug: string;
+  named: boolean;
   idea: string;
+  wishlist: string | null;
   workspace: string;
-  runner: Runner;
-  model: string;
-  steam?: SteamAccount;
-  useSteam?: boolean;
 }
 
 const expandPath = (raw: string) => {
@@ -83,17 +73,6 @@ const expandPath = (raw: string) => {
   return path.resolve(process.cwd(), p);
 };
 
-const steamFor = (form: SetupForm, link: SteamLink) =>
-  form.useSteam !== false && link.status === "connected" ? link.account : undefined;
-
-const unnamedError = (steam: SteamAccount | undefined) =>
-  steam === undefined
-    ? "What kind of game? Describe it in INSTRUCTIONS — or point FOLDER at an existing project."
-    : "Name the game in SLUG to let your Steam wishlist inspire it — or describe it in INSTRUCTIONS.";
-
-const undescribedError = (problem: string | null) =>
-  ["Describe the game in INSTRUCTIONS.", problem].filter((part) => part !== null).join(" ");
-
 /**
  * The interactive factory app. Runs the tui dashboard, collects a game
  * config on the setup screen when the CLI didn't provide one, and starts /
@@ -102,17 +81,12 @@ const undescribedError = (problem: string | null) =>
  */
 export const runTui = (launch: TuiLaunch) => {
   const store = new TuiStore();
-  const connected = savedSteamAccount();
-
-  if (connected !== null) {
-    store.set({ steam: { account: connected, status: "connected" } });
-  }
-
   const sink = new TuiSink(store);
 
   let app: ReturnType<typeof runApp> | null = null;
   let controls: RunControls | null = null;
   let cfg: RunConfig | null = null;
+  let unstarted: { dir: string; slug: string } | null = null;
   let loopActive = false;
   let closed = false;
   let poller: ReturnType<typeof setInterval> | null = null;
@@ -163,8 +137,7 @@ export const runTui = (launch: TuiLaunch) => {
     });
     pollBacklog();
 
-    let nothingToBuild = false;
-    let wishlistProblem: string | null = null;
+    let setupError: string | null = null;
 
     const opts: AgentOptions = {
       autoDeploy: launch.autoDeploy,
@@ -180,20 +153,25 @@ export const runTui = (launch: TuiLaunch) => {
       maxCycles: launch.maxCycles,
       maxSessionMs: launch.maxSessionMs,
       maxTurns: launch.maxTurns,
-      model: config.model,
+      model: launch.model,
+      named: config.named,
       noShip: launch.noShip,
+      onNamed: (slug, workspace) => {
+        cfg = { ...config, named: true, slug, workspace };
+        const { setup } = store.getSnapshot();
+
+        store.set({ setup: setup === null ? null : { ...setup, named: true, slug, workspace } });
+      },
       onNothingToBuild: (problem) => {
-        nothingToBuild = true;
-        wishlistProblem = problem;
+        setupError = problem;
       },
       registerControls: (c) => {
         controls = c;
       },
-      runner: config.runner,
+      runner: launch.runner,
       skipPermissions: launch.skipPermissions,
       slug: config.slug,
-      steam: config.steam,
-      useSteam: config.useSteam,
+      wishlist: config.wishlist,
       workspace: config.workspace,
     };
 
@@ -206,30 +184,12 @@ export const runTui = (launch: TuiLaunch) => {
         store.set({ running: false, stopping: false, turn: null });
       }
 
-      if (nothingToBuild) {
-        store.set({ screen: "setup", setupError: undescribedError(wishlistProblem) });
+      if (setupError !== null) {
+        store.set({ screen: "setup", setupError });
       }
     };
 
     void run();
-  };
-
-  const connectSteam = async () => {
-    store.set({ steam: { status: "signing-in", url: null } });
-
-    try {
-      const account = await signInWithSteam((url) => {
-        store.set({ steam: { status: "signing-in", url } });
-        openBrowser(url);
-      });
-
-      saveSteamAccount(account);
-      store.set({ steam: { account, status: "connected" } });
-    } catch (error) {
-      store.set({
-        steam: { error: error instanceof Error ? error.message : String(error), status: "off" },
-      });
-    }
   };
 
   const controller: AppController = {
@@ -248,22 +208,11 @@ export const runTui = (launch: TuiLaunch) => {
         approvalPending: approvalPending(bb, store.getSnapshot().state?.lastApproval ?? null),
       });
     },
-    connectSteam: () => {
-      if (store.getSnapshot().steam.status === "off") {
-        void connectSteam();
-      }
-    },
     continueNow: () => {
       controls?.continueNow();
     },
     defaultDirLabel: () => defaultWorkspaceLabel(),
     expandPath,
-    previewSlug: (form: SetupForm) =>
-      deriveSlug({
-        dir: form.dir.trim() ? expandPath(form.dir) : undefined,
-        idea: form.idea.trim() || undefined,
-        slug: form.slug.trim() || undefined,
-      }),
     quit: () => {
       if (!loopActive) {
         teardown();
@@ -331,56 +280,34 @@ export const runTui = (launch: TuiLaunch) => {
         return;
       }
 
-      const explicit = form.slug.trim();
+      const { seed } = form;
+      const idea = seed.from === "description" ? seed.text.trim() : "";
+      const wishlist = seed.from === "wishlist" ? seed.link.trim() : null;
+      const linkProblem = wishlist === null ? null : wishlistLinkProblem(wishlist);
 
-      if (explicit && (normalizeSlug(explicit) ?? "") === "") {
-        store.set({
-          setupError: 'Slug must be lowercase letters, digits, and hyphens (e.g. "neon-slasher").',
-        });
-
-        return;
-      }
-
-      const dir = form.dir.trim() ? expandPath(form.dir) : undefined;
-      const idea = form.idea.trim();
-      const steam = steamFor(form, store.getSnapshot().steam);
-      let slug = deriveSlug({ dir, idea: idea || undefined, slug: explicit || undefined });
-
-      if (slug === null || slug === "") {
-        store.set({
-          setupError: unnamedError(steam),
-        });
+      if (linkProblem !== null) {
+        store.set({ setupError: linkProblem });
 
         return;
       }
 
-      if (!explicit && (dir === undefined || dir === "")) {
-        slug = availableSlug(slug);
-      }
-
+      const dir = form.dir.trim() ? expandPath(form.dir) : "";
+      const retried = unstarted?.dir === dir ? unstarted.slug : undefined;
+      const slug = launch.slug ?? retried ?? provisionalSlug(dir);
       const workspace = resolveWorkspace(slug, dir);
-      const fresh = !existsSync(blackboard(workspace).state);
+      const seeded = idea !== "" || wishlist !== null || (launch.context ?? "") !== "";
 
-      const seeded = idea !== "" || (launch.context ?? "") !== "" || steam !== undefined;
-
-      if (fresh && !seeded && !hasExistingProject(workspace)) {
+      if (!seeded && !existsSync(blackboard(workspace).state) && !hasExistingProject(workspace)) {
         store.set({
           setupError:
-            "That folder is empty — describe the game to build in INSTRUCTIONS, or point FOLDER at an existing project.",
+            "Describe the game, switch to a Steam wishlist, or point FOLDER at an existing project.",
         });
 
         return;
       }
 
-      startRun({
-        idea,
-        model: form.model,
-        runner: form.runner,
-        slug,
-        steam,
-        useSteam: form.useSteam,
-        workspace,
-      });
+      unstarted = { dir, slug };
+      startRun({ idea, named: launch.slug !== undefined, slug, wishlist, workspace });
     },
     togglePause: () => {
       if (!loopActive) {
@@ -412,11 +339,10 @@ export const runTui = (launch: TuiLaunch) => {
 
   const prefill: SetupForm = {
     dir: launch.dir ?? "",
-    idea: launch.idea,
-    model: launch.model,
-    runner: launch.runner,
-    slug: launch.slug ?? "",
-    useSteam: launch.useSteam,
+    seed:
+      launch.wishlist === null
+        ? { from: "description", text: launch.idea }
+        : { from: "wishlist", link: launch.wishlist },
   };
 
   const running = runApp(createApp({ controller, prefill, store }));

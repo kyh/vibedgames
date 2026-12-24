@@ -34,7 +34,8 @@ export const findRepoRoot = (start: string = process.cwd()) => {
   return isVibedgamesRepo(fromSource) ? fromSource : null;
 };
 
-const defaultWorkspace = (slug: string) => {
+/** Where a game named `slug` lives when the operator chose no folder. */
+export const defaultWorkspace = (slug: string) => {
   const repoRoot = findRepoRoot();
 
   return repoRoot !== null && repoRoot !== ""
@@ -64,7 +65,8 @@ export const normalizeSlug = (raw: string) => {
   return SLUG_RE.test(slug) ? slug : null;
 };
 
-const slugify = (raw: string) => {
+/** The slug closest to `raw`, or null when nothing in it can be one. */
+export const slugify = (raw: string) => {
   let s = raw
     .trim()
     .toLowerCase()
@@ -83,84 +85,6 @@ const slugify = (raw: string) => {
   }
 
   return normalizeSlug(s);
-};
-
-const SLUG_STOPWORDS = new Set([
-  "a",
-  "an",
-  "the",
-  "with",
-  "of",
-  "and",
-  "or",
-  "for",
-  "to",
-  "in",
-  "on",
-  "that",
-  "where",
-  "every",
-  "your",
-  "you",
-  "my",
-  "is",
-  "it",
-  "its",
-  "as",
-  "by",
-  "like",
-]);
-
-export const deriveSlug = (input: { slug?: string; dir?: string; idea?: string }) => {
-  const explicit = input.slug?.trim();
-
-  if (explicit !== undefined && explicit !== "") {
-    return normalizeSlug(explicit);
-  }
-
-  if (input.dir !== undefined && input.dir.trim() !== "") {
-    const fromDir = slugify(path.basename(path.resolve(input.dir)));
-
-    if (fromDir !== null && fromDir !== "") {
-      return fromDir;
-    }
-  }
-
-  const idea = input.idea?.trim();
-
-  if (idea !== undefined && idea !== "") {
-    const words = idea.toLowerCase().split(/\s+/u);
-    const meaningful = words.filter((w) => !SLUG_STOPWORDS.has(w.replaceAll(/[^a-z0-9]/gu, "")));
-
-    return slugify((meaningful.length > 0 ? meaningful : words).slice(0, 3).join(" "));
-  }
-
-  return null;
-};
-
-const taken = (s: string) =>
-  [".vgfactory", ".agent", ".studio"].some((dir) =>
-    existsSync(path.resolve(defaultWorkspace(s), dir, "state.json")),
-  );
-
-/**
- * For idea-derived names only: two different games seeded with similar ideas
- * must not silently share (and resume) one workspace — suffix until free. An
- * explicit slug or folder expresses resume/adopt intent, so this never applies
- * there.
- */
-export const availableSlug = (base: string) => {
-  if (!taken(base)) {
-    return base;
-  }
-
-  for (let i = 2; i < 100; i += 1) {
-    if (!taken(`${base}-${i}`)) {
-      return `${base}-${i}`;
-    }
-  }
-
-  return base;
 };
 
 /**
@@ -182,17 +106,6 @@ export const resolveWorkspace = (slug: string, override?: string) => {
 
   return workspace;
 };
-
-/** Which coding-agent CLI runs the subagents by default. */
-export const DEFAULT_RUNNER = "claude";
-
-/**
- * Default model per runner — the latest, most capable tier of each family for
- * the highest-craft games. Override with --model for a cheaper forever-loop
- * (e.g. --model sonnet).
- */
-export const defaultModelFor = (runner: "claude" | "codex") =>
-  runner === "codex" ? "gpt-5.6-sol" : "claude-fable-5";
 
 /** Default per-role agentic turn ceiling. Keeps any single step bounded. */
 export const DEFAULT_MAX_TURNS = 40;

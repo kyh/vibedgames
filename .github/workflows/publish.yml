@@ -93,7 +93,7 @@ jobs:
         if: steps.tag.outputs.name == '@vibedgames/factory'
         working-directory: apps/factory
         run: |
-          bin=dist/native/factory-darwin-arm64/bin/vg-factory
+          bin=dist/native/factory-darwin-arm64/bin/vgf
           "$bin" --help
           if "$bin" status no-such-game; then exit 1; fi
 

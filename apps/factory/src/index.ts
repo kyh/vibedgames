@@ -8,28 +8,19 @@ import { log } from "./log.ts";
 import type { RoleName } from "./agents.ts";
 
 import {
-  availableSlug,
   DEFAULT_IDLE_MINUTES,
   DEFAULT_MAX_TURNS,
-  DEFAULT_RUNNER,
   DEFAULT_SESSION_MINUTES,
-  defaultModelFor,
   defaultWorkspaceLabel,
-  deriveSlug,
   normalizeSlug,
   resolveWorkspace,
 } from "./config.ts";
-import { isRunner, RUNNERS } from "./runner.ts";
+import { provisionalSlug } from "./game-name.ts";
+import { CODEX_MODEL, LATEST_OPUS, MODEL_NAMES, parseModel } from "./model.ts";
+import type { Model } from "./model.ts";
 import { runAgent } from "./orchestrator.ts";
 import { createConsoleReporter } from "./reporter.ts";
-import {
-  findSteamAccount,
-  forgetSteamAccount,
-  savedSteamAccount,
-  saveSteamAccount,
-} from "./steam-account.ts";
-import { openBrowser, signInWithSteam } from "./steam-sign-in.ts";
-import { countWishlist, PRIVATE_WISHLIST } from "./steam-wishlist.ts";
+import { WISHLIST_EXAMPLE, wishlistLinkProblem } from "./steam-wishlist.ts";
 import {
   approvalPending,
   blackboard,
@@ -163,22 +154,40 @@ const toInt = (v: string | undefined, fallback: number, min = 0) => {
   return Number.isSafeInteger(n) && n >= min ? n : fallback;
 };
 
-const steamChoice = (args: { flag: (name: "no-steam" | "steam") => boolean }) => {
-  if (args.flag("no-steam")) {
-    return false;
+const modelFrom = (flag: string, raw: string, fallback: Model) => {
+  const model = raw.trim() === "" ? fallback : parseModel(raw);
+
+  if (model === null) {
+    log.error(`${flag} "${raw}" is not a model the factory can run. Use ${MODEL_NAMES}.`);
+    process.exit(1);
   }
 
-  return args.flag("steam") ? true : undefined;
+  return model;
 };
 
-const steamFor = (useSteam: boolean | undefined) =>
-  useSteam === false ? undefined : (savedSteamAccount() ?? undefined);
+const wishlistFrom = (raw: string, idea: string) => {
+  const link = raw.trim();
+
+  if (link === "") {
+    return null;
+  }
+
+  const problem =
+    idea.trim() === "" ? wishlistLinkProblem(link) : "Pass --idea or --wishlist, not both.";
+
+  if (problem !== null) {
+    log.error(problem);
+    process.exit(1);
+  }
+
+  return link;
+};
 
 const startCommand = defineCommand({
   args: {
     "auto-deploy": {
       description:
-        "Deploy automatically without per-release approval. Default is OFF: nothing goes live until you approve (vg-factory approve <slug> or the A key).",
+        "Deploy automatically without per-release approval. Default is OFF: nothing goes live until you approve (vgf approve <slug> or the A key).",
       type: "boolean",
     },
     "checkpoint-wait": {
@@ -188,13 +197,13 @@ const startCommand = defineCommand({
     },
     "codex-model": {
       default: "",
-      description: `Model for codex-routed roles (default ${defaultModelFor("codex")}).`,
+      description: `Model for codex-routed roles, by its openai/ AI Gateway name (default openai/${CODEX_MODEL.name}).`,
       type: "string",
     },
     "codex-roles": {
       default: "",
       description:
-        'Comma-separated roles to run on the codex CLI even when the main runner is claude (e.g. "engineer"). Routes bulk build work to a cheaper runner; judgment roles stay on claude.',
+        'Comma-separated roles to run on the codex CLI even when --model is an Anthropic one (e.g. "engineer"). Routes bulk build work to a cheaper runner; judgment roles stay on claude.',
       type: "string",
     },
     context: {
@@ -235,23 +244,13 @@ const startCommand = defineCommand({
     },
     model: {
       default: "",
-      description: `Model for the runner (default ${defaultModelFor("claude")} for claude, ${defaultModelFor("codex")} for codex; pass a cheaper tier for a budget run).`,
+      description: `Model for every agent: ${MODEL_NAMES}. Anthropic models run on Claude Code, OpenAI models on Codex. Default: the latest Opus.`,
       type: "string",
-    },
-    "no-steam": {
-      description:
-        "Leave the connected Steam wishlist out of this game, now and when it resumes (vg-factory steam connects one).",
-      type: "boolean",
     },
     "no-tui": {
       description:
         "Disable the interactive dashboard and stream plain logs instead (automatic when stdout isn't a TTY).",
       type: "boolean",
-    },
-    runner: {
-      default: DEFAULT_RUNNER,
-      description: `Which coding-agent CLI runs the subagents: ${RUNNERS.join(" | ")} (default ${DEFAULT_RUNNER}).`,
-      type: "string",
     },
     "session-timeout": {
       description: `Absolute cap on a single specialist session in minutes (default ${DEFAULT_SESSION_MINUTES}; 0 disables).`,
@@ -263,13 +262,13 @@ const startCommand = defineCommand({
     },
     slug: {
       description:
-        "Lowercase, hyphenated game slug — the deploy subdomain. Optional: derived from --dir's folder name or the --idea when omitted; with neither, the dashboard opens on the setup screen.",
+        "Slug of a game to resume, or the name for a new one. Without it, the creative director names the game. In a terminal, no slug and no --dir opens the setup screen.",
       required: false,
       type: "positional",
     },
-    steam: {
-      description: "Use the connected Steam wishlist again in a game started with --no-steam.",
-      type: "boolean",
+    wishlist: {
+      description: `Start from a Steam wishlist link (${WISHLIST_EXAMPLE}) in place of --idea. One random game from it is the inspiration.`,
+      type: "string",
     },
   },
   meta: {
@@ -280,10 +279,11 @@ const startCommand = defineCommand({
   run: async (args) => {
     const { context, contextDir } = resolveContext(args.option("context"));
 
-    const runner = args.option("runner");
+    const model = modelFrom("--model", args.option("model"), LATEST_OPUS);
+    const codexModel = modelFrom("--codex-model", args.option("codex-model"), CODEX_MODEL);
 
-    if (!isRunner(runner)) {
-      log.error(`Unknown --runner "${runner}". Use ${RUNNERS.join(" or ")}.`);
+    if (codexModel.runner !== "codex") {
+      log.error("--codex-model takes an openai/ model.");
       process.exit(1);
     }
 
@@ -292,7 +292,7 @@ const startCommand = defineCommand({
     const knobs = {
       autoDeploy: args.flag("auto-deploy"),
       checkpointWaitMs: toInt(args.option("checkpoint-wait"), 120) * 1000,
-      codexModel: args.option("codex-model").trim() || defaultModelFor("codex"),
+      codexModel: codexModel.name,
       codexRoles,
       context,
       contextDir,
@@ -302,11 +302,11 @@ const startCommand = defineCommand({
       maxCycles: toInt(args.option("max-cycles"), 0),
       maxSessionMs: toInt(args.option("session-timeout"), DEFAULT_SESSION_MINUTES) * 60_000,
       maxTurns: toInt(args.option("max-turns"), DEFAULT_MAX_TURNS, 1),
-      model: args.option("model").trim() || defaultModelFor(runner),
+      model: model.name,
       noShip: args.flag("skip-ship"),
-      runner,
+      runner: model.runner,
       skipPermissions: !args.flag("guarded"),
-      useSteam: steamChoice(args),
+      wishlist: wishlistFrom(args.option("wishlist"), args.option("idea")),
     };
 
     const interactive = !args.flag("no-tui") && process.stdout.isTTY && process.stdin.isTTY;
@@ -323,42 +323,27 @@ const startCommand = defineCommand({
       return;
     }
 
-    const steam = steamFor(knobs.useSteam);
-
-    let slug = deriveSlug({
-      dir: args.option("dir"),
-      idea: knobs.idea || undefined,
-      slug: explicit,
-    });
-
-    if (slug === null || slug === "") {
-      log.error(
-        'Nothing identifies the game: pass a slug, --dir <folder>, or --idea "your one-line idea".',
-      );
-      process.exit(1);
-    }
-
-    if (!isGiven(explicit) && !isGiven(args.option("dir"))) {
-      slug = availableSlug(slug);
-    }
-
+    const slug = explicit ?? provisionalSlug(args.option("dir"));
     const workspace = resolveWorkspace(slug, args.option("dir"));
     const bb = blackboard(workspace);
     const fresh = !existsSync(bb.state);
 
-    const seeded = isGiven(knobs.idea) || isGiven(context) || steam !== undefined;
+    const seeded = isGiven(knobs.idea) || isGiven(context) || knobs.wishlist !== null;
 
     if (fresh && !seeded && !hasExistingProject(workspace)) {
       const contextAttempted = Boolean(args.option("context").trim());
       log.error(
         contextAttempted
           ? "The --context you provided is empty (blank text or an empty file). Provide non-empty context, pass --idea, or point --dir at an existing project."
-          : 'Nothing to build from. Pass --idea "your one-line idea", add --context, or point --dir at an existing project.',
+          : 'Nothing to build from. Pass --idea "your one-line idea", pass --wishlist <link>, add --context, or point --dir at an existing project.',
       );
       process.exit(1);
     }
 
-    const started = await runAgent({ ...knobs, slug, steam, workspace }, createConsoleReporter());
+    const started = await runAgent(
+      { ...knobs, named: isGiven(explicit), slug, workspace },
+      createConsoleReporter(),
+    );
 
     if (!started) {
       process.exit(1);
@@ -421,7 +406,8 @@ const statusCommand = defineCommand({
     log.box(
       [
         `Game:       ${state.slug}`,
-        `Idea:       ${state.idea}`,
+        `Idea:       ${state.idea || "—"}`,
+        `Inspired by: ${state.inspiration?.name ?? "—"}`,
         `Phase:      ${state.phase}`,
         `Cycles:     ${state.cycle}`,
         `Iterations: ${state.iteration}`,
@@ -429,7 +415,7 @@ const statusCommand = defineCommand({
         state.deployUrl !== null && state.deployUrl !== ""
           ? `Live:       ${state.deployUrl}`
           : `Live:       —`,
-        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : "none (run `vg-factory approve <slug>` to publish)"}`,
+        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : "none (run `vgf approve <slug>` to publish)"}`,
         `Spend:      ~$${state.totalCostUsd.toFixed(2)}`,
         `Updated:    ${state.updatedAt}`,
         `Game dir:   ${bb.root}`,
@@ -464,74 +450,17 @@ const approveCommand = defineCommand({
   },
 });
 
-const steamCommand = defineCommand({
-  args: {
-    disconnect: { description: "Forget the connected profile.", type: "boolean" },
-    profile: {
-      description:
-        "Profile URL, SteamID or custom URL name, to connect without a browser. Optional: with none, Steam's sign-in page opens.",
-      required: false,
-      type: "positional",
-    },
-  },
-  meta: {
-    description:
-      "Connect a Steam profile, so new games take its wishlist as references for ideas and looks. Run it again to check the connection.",
-    name: "steam",
-  },
-  run: async (args) => {
-    if (args.flag("disconnect")) {
-      log.success(forgetSteamAccount() ? "Steam disconnected." : "No Steam profile was connected.");
-
-      return;
-    }
-
-    const profile = args.positional("profile");
-    const saved = isGiven(profile) ? null : savedSteamAccount();
-
-    try {
-      let account = saved;
-
-      if (isGiven(profile)) {
-        account = await findSteamAccount(profile);
-      }
-
-      account ??= await signInWithSteam((url) => {
-        log.info(`Sign in with Steam in your browser: ${url}`);
-        openBrowser(url);
-      });
-
-      saveSteamAccount(account);
-      log.success(`Connected to Steam as ${account.name}.`);
-
-      const games = await countWishlist(account);
-
-      if (games === 0) {
-        log.warn(PRIVATE_WISHLIST);
-      } else {
-        log.info(
-          `${games} wishlist games. New games use the most wanted ones as references; --no-steam skips them.`,
-        );
-      }
-    } catch (error) {
-      log.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  },
-});
-
 await runMain({
   fallback: "start",
   meta: {
     description:
       "@vibedgames/factory — run a game studio with npx @vibedgames/factory start. Deploys require approval by default.",
-    name: "vg-factory",
+    name: "vgf",
   },
   subCommands: {
     approve: approveCommand,
     start: startCommand,
     status: statusCommand,
-    steam: steamCommand,
     stop: stopCommand,
   },
 });

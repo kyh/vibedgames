@@ -8,30 +8,45 @@ export interface SteamHosts {
   videos: string;
 }
 
-export const STEAM: SteamHosts = {
+const STEAM: SteamHosts = {
   api: "https://api.steampowered.com",
   community: "https://steamcommunity.com",
   images: "https://shared.akamai.steamstatic.com/store_item_assets",
   videos: "https://video.akamai.steamstatic.com/store_trailers",
 };
 
-const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = 30_000;
 
-/** Asks Steam for `url`, and throws on a refusal, a timeout, an abort or no connection. */
-export const steamFetch = async (url: string, init: RequestInit = {}) => {
+/** What every Steam call takes: where Steam is, and a signal that cancels it. */
+export interface SteamOptions {
+  hosts?: SteamHosts;
+  signal?: AbortSignal;
+}
+
+export const steamHosts = (options: SteamOptions) => options.hosts ?? STEAM;
+
+/** Steam's answer for `url`, whatever its status. Throws on a timeout, an abort or no connection. */
+export const steamRequest = async (url: string, { signal }: SteamOptions) => {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
-  const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
-  const response = await fetch(url, { ...init, signal });
+
+  return await fetch(url, {
+    signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
+  });
+};
+
+export const refusal = (status: number) =>
+  new Error(`Steam answered ${status}. Try again in a few minutes.`);
+
+/** The text at `url`. Throws on a refusal too. */
+export const steamText = async (url: string, options: SteamOptions) => {
+  const response = await steamRequest(url, options);
 
   if (!response.ok) {
-    throw new Error(`Steam answered ${response.status}. Try again in a few minutes.`);
+    throw refusal(response.status);
   }
 
-  return response;
+  return await response.text();
 };
 
-export const steamJson = async <T>(url: string, schema: z.ZodType<T>, signal?: AbortSignal) => {
-  const response = await steamFetch(url, { signal });
-
-  return schema.parse(JSON.parse(await response.text()));
-};
+export const steamJson = async <T>(url: string, schema: z.ZodType<T>, options: SteamOptions) =>
+  schema.parse(JSON.parse(await steamText(url, options)));

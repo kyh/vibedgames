@@ -1,6 +1,5 @@
 import type { RunSetup, TurnInfo } from "../reporter.ts";
 import type { AgentState } from "../state.ts";
-import type { SteamAccount } from "../steam-account.ts";
 import type { BacklogItem } from "./backlog.ts";
 
 /** How a feed line is toned when rendered. */
@@ -15,12 +14,6 @@ export interface FeedLine {
 type CurrentTurn = TurnInfo & { startedAt: number; events: number };
 
 type Screen = "setup" | "dashboard";
-
-/** The setup screen's Steam connection. `url` leads to Steam's sign-in page. */
-export type SteamLink =
-  | { status: "off"; error: string | null }
-  | { status: "signing-in"; url: string | null }
-  | { status: "connected"; account: SteamAccount };
 
 /** Immutable view of everything the TUI renders. Replaced on every mutation. */
 export interface Snapshot {
@@ -37,7 +30,6 @@ export interface Snapshot {
   backlog: readonly BacklogItem[];
   /** Validation error shown on the setup screen. */
   setupError: string | null;
-  steam: SteamLink;
   /** True while the loop is held between steps. */
   paused: boolean;
   /** The standing operator directive, when set. */
@@ -66,7 +58,6 @@ export class TuiStore {
     setup: null,
     setupError: null,
     state: null,
-    steam: { error: null, status: "off" },
     stopping: false,
     turn: null,
   };

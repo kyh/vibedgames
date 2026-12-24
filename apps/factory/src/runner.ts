@@ -8,10 +8,6 @@ import type { Activity } from "./reporter.ts";
  */
 export type Runner = "claude" | "codex";
 
-export const RUNNERS: readonly Runner[] = ["claude", "codex"];
-
-export const isRunner = (v: string): v is Runner => RUNNERS.some((runner) => runner === v);
-
 export interface RunOptions {
   /** The task prompt (the "user" turn). */
   prompt: string;
