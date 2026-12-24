@@ -37,6 +37,12 @@ at glance-speed mid-dodge; a card is not.
   throughout, objective marked.
 - **Legible at distance**: world-space labels billboard and keep a minimum
   screen size; text over a varying background gets an outline or plate.
+- **Anything checked more than once every 10 s shows on the character** too:
+  ammo, charge, danger, cooldown as glow, posture, colour or sound. Keep the
+  plain readout as an option.
+- **Object classes have their own shape family**: friend, foe, pickup and
+  hazard are told apart as solid black shapes at thumbnail size, in half a
+  second.
 - Keep all UI out of the play path — away from the player, threats, pickups,
   and the next decision.
 - **The HUD layer never eats the canvas's input.** A full-screen HUD or
@@ -58,7 +64,11 @@ at glance-speed mid-dodge; a card is not.
 - **Test the longest likely value**: max score, `MM:SS` timer, multi-digit
   combo. No clipping, no wrap, no neighbor displacement.
 - Animate value changes briefly (count-up, meter fill, pulse) — a silently
-  incrementing corner number reads as broken (see `game-feel`).
+  incrementing corner number reads as broken (see `game-feel`). Totals roll
+  up over 0.4–1 s, skippable; the real value updates at once.
+- **The bar that drains twice**: a hit drops the health bar at once and leaves
+  a paler section, which drains after 0.3–0.5 s, over 0.3 s. Each new hit
+  restarts the wait, so a combo shows as one chunk.
 
 ## Color roles
 
@@ -87,6 +97,16 @@ channels (color + shape/motion/sound) — never color alone.
   and the device's conventions hold (Escape/Start pauses; confirm sits where
   the device puts it). When playtesters predict a rule wrongly, their mental
   model is the bug: fix the presentation or the rule.
+- **Menus remember the last position**, take input during transitions, and
+  keep transitions under 150 ms.
+- **Skip, speed up, shorten**: hold ~0.5 s to skip any scene, text speeds up,
+  and repeated animations and celebrations get shorter after the first few.
+- **Safe to leave**: pause anywhere, save automatically at least every 1–2
+  minutes and on `visibilitychange`, and write the new save before removing
+  the old one (storage traps: `deploy`).
+- **Undo in puzzles and tactics**: step back and restart each have a button;
+  unlimited in puzzles, limited in tactics, and blocked once hidden
+  information is revealed.
 - Overlays pause underneath, act in one input, and never look like a landing
   page. Animate the overlay's content in, not a `<dialog>` that carries a
   `backdrop-filter` blur: over a WebGL canvas Chromium flickers its text
