@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { path } from "./node-path.ts";
 
 import { defaultWorkspace, normalizeSlug, slugify } from "./config.ts";
@@ -9,6 +10,7 @@ import type { AgentState, Blackboard } from "./state.ts";
 
 const MAX_SLUG = 40;
 const TIMEOUT_MS = 10_000;
+const RETRY_WAITS_MS = [2000, 5000, 10_000, 20_000];
 const PROVISIONAL = /^untitled-[0-9a-f]{6}$/u;
 
 /** What a game goes by until the creative director names it. */
@@ -46,15 +48,29 @@ const addressStatus = async (url: string) => {
   }
 };
 
+const settledStatus = async (url: string, waits: number[]) => {
+  const status = await addressStatus(url);
+  const [wait, ...later] = waits;
+
+  if ((status !== null && status < 500) || wait === undefined) {
+    return status;
+  }
+
+  await sleep(wait);
+
+  return await settledStatus(url, later);
+};
+
 /**
  * Why the creative director's name can't be this game's, or null. A name that is taken would
  * replace another game when it ships, so a live address or an existing workspace refuses it, and
- * so does an address that can't be checked.
+ * so does an address that still can't be checked after a few tries.
  */
 export const nameProblem = async (
   bb: Blackboard,
   state: AgentState,
   addressOf = (slug: string) => `https://${slug}.vibedgames.com/`,
+  retryWaits = RETRY_WAITS_MS,
 ) => {
   const slug = proposedSlug(bb);
 
@@ -70,7 +86,7 @@ export const nameProblem = async (
     return `Another game on this computer is named "${slug}". Write a different name to .vgfactory/slug.`;
   }
 
-  const status = await addressStatus(addressOf(slug));
+  const status = await settledStatus(addressOf(slug), retryWaits);
 
   if (status === 404) {
     return null;

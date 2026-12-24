@@ -43,6 +43,12 @@ export const defaultWorkspace = (slug: string) => {
     : path.resolve(homedir(), "vibedgames", slug);
 };
 
+/** The command that runs `verb` on a game, with the folder when its name alone doesn't find it. */
+export const commandFor = (verb: string, slug: string, workspace: string) =>
+  workspace === defaultWorkspace(slug)
+    ? `vgf ${verb} ${slug}`
+    : `vgf ${verb} ${slug} --dir "${workspace}"`;
+
 /** Human label for where a new game would land ("~/vibedgames/<slug>"). */
 export const defaultWorkspaceLabel = () => {
   const repoRoot = findRepoRoot();

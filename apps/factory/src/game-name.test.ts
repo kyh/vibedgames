@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { defaultWorkspace } from "./config.ts";
+import { commandFor, defaultWorkspace } from "./config.ts";
 import { nameGame, nameProblem, provisionalSlug } from "./game-name.ts";
 import { blackboard, initWorkspace, loadState } from "./state.ts";
 import type { AgentState } from "./state.ts";
@@ -43,6 +43,13 @@ test("an untitled folder is renamed to the game's name", async (t) => {
   assert.equal(bb.root, defaultWorkspace(name));
   assert.equal(existsSync(defaultWorkspace(slug)), false);
   assert.deepEqual([loadState(bb).slug, loadState(bb).named], [name, true]);
+});
+
+test("a command names the folder only when the game's name doesn't lead there", (t) => {
+  const root = tempDir(t);
+
+  assert.equal(commandFor("approve", "tide", defaultWorkspace("tide")), "vgf approve tide");
+  assert.equal(commandFor("approve", "tide", root), `vgf approve tide --dir "${root}"`);
 });
 
 test("a game in a chosen folder is named in place", (t) => {
@@ -84,15 +91,17 @@ test("a chosen folder keeps its place, even next to the untitled ones", (t) => {
   assert.equal(existsSync(bb.root), true);
 });
 
-test("refuses a name it can't check", async (t) => {
+test("asks again when the check fails, and refuses a name it can't check", async (t) => {
   const { bb, state } = start(tempDir(t));
-  const down = await startServer(t, () => ({ status: 503, text: "" }));
+  const statuses = [503, 404];
+  const flaky = await startServer(t, () => ({ status: statuses.shift() ?? 503, text: "" }));
 
   writeFileSync(bb.slug, "tide-lantern");
 
-  assert.match((await nameProblem(bb, state, () => down)) ?? "", /Could not check/u);
+  assert.equal(await nameProblem(bb, state, () => flaky, [1]), null);
+  assert.match((await nameProblem(bb, state, () => flaky, [1])) ?? "", /Could not check/u);
   assert.match(
-    (await nameProblem(bb, state, () => "http://127.0.0.1:1/")) ?? "",
+    (await nameProblem(bb, state, () => "http://127.0.0.1:1/", [1])) ?? "",
     /Could not check/u,
   );
 });

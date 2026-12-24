@@ -2,7 +2,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Role, RoleName } from "./agents.ts";
-import { findRepoRoot } from "./config.ts";
+import { commandFor, findRepoRoot } from "./config.ts";
 import { runClaude } from "./claude.ts";
 import { runCodex } from "./codex.ts";
 import { runGate } from "./gate.ts";
@@ -388,7 +388,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   if (owner !== null) {
     const who = owner > 0 ? `pid ${owner}` : "another process";
     reporter.error(
-      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`vgf stop ${opts.slug}\`, or wait for it to finish.`,
+      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`${commandFor("stop", opts.slug, bb.root)}\`, or wait for it to finish.`,
     );
 
     return false;
@@ -619,7 +619,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     if (!opts.autoDeploy && !approvalPending(bb, state.lastApproval)) {
       reporter.warn(
-        `Build ready but NOT deployed — approval required. Run \`vgf approve ${state.slug}\` (or press A in the dashboard) to publish it.`,
+        `Build ready but NOT deployed — approval required. Run \`${commandFor("approve", state.slug, bb.root)}\` (or press A in the dashboard) to publish it.`,
       );
       appendJournal(bb, "ship: build ready, awaiting human approval (not deployed).");
       const buildHead = headCommit(bb.root);
@@ -628,7 +628,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
         approvalNudgedHead = buildHead;
         notifyOperator(
           "factory: approval needed",
-          `${state.slug}: build ready to deploy — run \`vgf approve ${state.slug}\``,
+          `${state.slug}: build ready to deploy — run \`${commandFor("approve", state.slug, bb.root)}\``,
         );
       }
 
@@ -962,6 +962,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     iterations: state.iteration,
     slug: state.slug,
     totalCostUsd: state.totalCostUsd,
+    workspace: bb.root,
   });
 
   return !blocked;

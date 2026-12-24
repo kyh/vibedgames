@@ -1,3 +1,4 @@
+import { commandFor } from "./config.ts";
 import { log } from "./log.ts";
 
 import type { AgentState } from "./state.ts";
@@ -50,6 +51,7 @@ export interface RunSetup {
 /** Final tallies for a run that just stopped. */
 export interface RunSummary {
   slug: string;
+  workspace: string;
   cycles: number;
   iterations: number;
   deployUrl: string | null;
@@ -92,7 +94,7 @@ const deployNote = (setup: RunSetup) => {
     return `Deploy:    AUTOMATIC → ${addressOf(setup)}`;
   }
 
-  return `Deploy:    on approval only — \`vgf approve ${setup.slug}\` → ${addressOf(setup)}`;
+  return `Deploy:    on approval only — \`${commandFor("approve", setup.slug, setup.workspace)}\` → ${addressOf(setup)}`;
 };
 
 const banner = (setup: RunSetup) => {
@@ -113,7 +115,7 @@ const banner = (setup: RunSetup) => {
       deployNote(setup),
       setup.maxCycles > 0
         ? `Stops at:  ${setup.maxCycles} cycles`
-        : `Runs:      until you stop it (Ctrl-C or \`vgf stop ${setup.slug}\`)`,
+        : `Runs:      until you stop it (Ctrl-C or \`${commandFor("stop", setup.slug, setup.workspace)}\`)`,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -141,7 +143,7 @@ const summaryBanner = (summary: RunSummary) => {
         ? `Live: ${summary.deployUrl}`
         : "Not yet shipped.",
       `Approx spend: $${summary.totalCostUsd.toFixed(2)}`,
-      `Resume anytime: vgf start ${summary.slug}`,
+      `Resume anytime: ${commandFor("start", summary.slug, summary.workspace)}`,
     ].join("\n"),
   );
 };

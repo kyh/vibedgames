@@ -8,6 +8,7 @@ import { log } from "./log.ts";
 import type { RoleName } from "./agents.ts";
 
 import {
+  commandFor,
   DEFAULT_IDLE_MINUTES,
   DEFAULT_MAX_TURNS,
   DEFAULT_SESSION_MINUTES,
@@ -403,6 +404,8 @@ const statusCommand = defineCommand({
       return;
     }
 
+    const approveHint = `none (run \`${commandFor("approve", state.slug, bb.root)}\` to publish)`;
+
     log.box(
       [
         `Game:       ${state.slug}`,
@@ -415,7 +418,7 @@ const statusCommand = defineCommand({
         state.deployUrl !== null && state.deployUrl !== ""
           ? `Live:       ${state.deployUrl}`
           : `Live:       —`,
-        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : "none (run `vgf approve <slug>` to publish)"}`,
+        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : approveHint}`,
         `Spend:      ~$${state.totalCostUsd.toFixed(2)}`,
         `Updated:    ${state.updatedAt}`,
         `Game dir:   ${bb.root}`,
