@@ -1,4 +1,5 @@
 import { SPECIALS } from "../sim/planes.ts";
+import { clamp } from "../core/math.ts";
 
 export interface Blip {
   x: number;
@@ -306,7 +307,7 @@ export class Hud {
     g.scale(scale, scale);
 
     if (!s.results) {
-      this.score(s, W);
+      this.score(s, W, cinematic);
       this.center(s, W, H);
     }
 
@@ -373,7 +374,7 @@ export class Hud {
         const label = `${b.label}  ${b.dist} m`;
         g.font = `12px ${FONT}`;
         const w = g.measureText(label).width + 22;
-        const lx = b.x - r;
+        const lx = clamp(b.x - r, 8, this.w - w - 8);
 
         const hits = (y: number) =>
           placed.some((o) => lx < o.x + o.w + 6 && o.x < lx + w + 6 && Math.abs(y - o.y) < 24);
@@ -518,13 +519,13 @@ export class Hud {
     }
   }
 
-  private score(s: HudState, W: number) {
+  private score(s: HudState, W: number, cinematic: boolean) {
     const { g } = this;
     plate(g, W - 206, 20, 184, 46);
     text(g, "SCORE", W - 188, 43, 11, GOLD);
     text(g, String(s.score).padStart(6, "0"), W - 36, 43, 24, CREAM, "right");
 
-    if (s.chain > 1) {
+    if (s.chain > 1 && !cinematic) {
       plate(g, W - 150, 70, 128, 24, GOLD);
       text(g, `CHAIN ×${s.chain}`, W - 88, 82, 13, NAVY_SOLID, "center");
       g.fillStyle = "rgba(14, 10, 30, 0.72)";

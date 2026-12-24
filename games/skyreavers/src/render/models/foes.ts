@@ -281,7 +281,7 @@ const wreckedPod = (
   w.box([0, 9, 4.2 * s], [2.2, 3.2, 1.2], C.rust, 0, [0.6, 0.2, 0.4]);
   w.box([4, -7, -2], [6, 1, 9], CHAR, 0, [0.4, 0.9, 0.2]);
   w.make(shell, ink.line);
-  glow(shell, 0xff_3a_12, 9, 0.4).position.z = 6 * s;
+  glow(shell, 0xff_4a_14, 12, 0.6).position.z = 6 * s;
   shell.visible = false;
 
   return shell;

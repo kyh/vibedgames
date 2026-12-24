@@ -63,8 +63,10 @@ const oceanMaterial = (hangar: boolean) =>
         vec2 sun = normalize(vec2(mix(-.49, .022, hangar), -1.));
         float lane = dot(normalize(dir.xz), sun);
         float glint = smoothstep(.955, 1., lane + .05 * (body - .5));
-        float far = smoothstep(.8, .88, swell(v * vec2(.045, .07) + vec2(t * .3, -t * .2))) * smoothstep(500., 1400., d);
-        float sparkle = glint * clamp(foam + .5 * crest + far + .35 * smoothstep(.68, .74, h2) * (1. - near), 0., 1.);
+        float px = 1. / (length(fwidth(v)) + 1e-4);
+        float far = smoothstep(.8, .88, swell(v * vec2(.045, .07) + vec2(t * .3, -t * .2))) * smoothstep(500., 1400., d) * smoothstep(2.5, 5., 14. * px);
+        float swellGlint = .35 * smoothstep(.68, .74, h2) * (1. - near) * smoothstep(2.5, 5., 77. * px);
+        float sparkle = glint * clamp(foam + .5 * crest + far + swellGlint, 0., 1.);
         vec3 c = mix(vec3(.03, .27, .46), vec3(.07, .5, .64), smoothstep(.2, .85, body));
         c = mix(c, vec3(.16, .62, .72), crest * .5);
         c = mix(c, vec3(.86, .97, .98), foam * .8);
