@@ -7,7 +7,13 @@ import { user } from "@repo/db/drizzle-schema-auth";
 import { call } from "@orpc/server";
 
 import { createAuth } from "../identity/auth.ts";
-import { MICRO_PER_USD } from "../credits/credit-ledger.ts";
+import { eq } from "@repo/db";
+import {
+  getBalanceMicro,
+  holdGeneration,
+  MICRO_PER_USD,
+  newReservationId,
+} from "../credits/credit-ledger.ts";
 import type { ORPCContext } from "../orpc.ts";
 import { startD1 } from "../d1.test-utils.ts";
 import { startUpstream } from "../upstream.test-utils.ts";
@@ -378,6 +384,138 @@ describe("forward submit", () => {
       unit: "image",
       unitPriceMicro: 25_000,
     });
+  });
+});
+
+const setBalance = async (micro: number) => {
+  await db.update(creditEntry).set({ deltaMicro: micro }).where(eq(creditEntry.id, "grant:user-1"));
+};
+
+const jobPerSubmit = () => {
+  let jobs = 0;
+
+  return () => {
+    jobs += 1;
+
+    return { json: { request_id: `request-${jobs}`, status: "IN_QUEUE" } };
+  };
+};
+
+const statuses = async () => {
+  const rows = await db.select().from(generation);
+
+  return rows.map((row) => row.status);
+};
+
+describe("forward reservation", () => {
+  test("starts one job when a nearly broke member submits ten at once", async () => {
+    await stubFal();
+    await setBalance(10_000);
+    routes = { ...routes, other: jobPerSubmit() };
+
+    const outcomes = await Promise.allSettled(
+      Array.from({ length: 10 }, async () => await submit("/fal-ai/flux/dev", "user")),
+    );
+
+    const refused = outcomes.filter((outcome) => outcome.status === "rejected");
+    assert.equal(refused.length, 9);
+
+    for (const { reason } of refused) {
+      assert.match(String(reason), /insufficient_credits/u);
+    }
+
+    assert.equal(fetchedUrls().filter((url) => url.hostname === "queue.upstream").length, 1);
+    assert.equal(await getBalanceMicro(db, "user-1"), 10_000 - 25_000);
+  });
+
+  test("starts every job an admin submits at once, at any balance", async () => {
+    await stubFal();
+    await setBalance(-10_000);
+    routes = { ...routes, other: jobPerSubmit() };
+
+    await Promise.all(
+      Array.from({ length: 5 }, async () => await submit("/fal-ai/flux/dev", "admin")),
+    );
+    assert.equal(await getBalanceMicro(db, "user-1"), -10_000 - 5 * 25_000);
+  });
+
+  test("debits before the provider is asked, then files the hold under the job it names", async () => {
+    await stubFal();
+    const seen: Promise<[string[], number]>[] = [];
+
+    routes = {
+      ...routes,
+      other: () => {
+        seen.push(Promise.all([statuses(), getBalanceMicro(db, "user-1")]));
+
+        return { json: { request_id: "request-1" } };
+      },
+    };
+
+    await submit("/fal-ai/flux/dev", "user");
+    assert.deepEqual(await Promise.all(seen), [[["held"], 20 * MICRO_PER_USD - 25_000]]);
+
+    const entries = await db
+      .select()
+      .from(creditEntry)
+      .where(eq(creditEntry.kind, "generation_hold"));
+
+    assert.deepEqual(
+      entries.map(({ deltaMicro, id, requestId }) => ({ deltaMicro, id, requestId })),
+      [{ deltaMicro: -25_000, id: "hold:request-1", requestId: "request-1" }],
+    );
+
+    routes = {
+      ...routes,
+      other: onQueue({ "/fal-ai/flux/requests/request-1/status": { status: "FAILED" } }),
+    };
+    await forward(contextAs("user"), {
+      method: "GET",
+      path: "/fal-ai/flux/requests/request-1/status",
+      target: "queue",
+    });
+    assert.equal(await getBalanceMicro(db, "user-1"), 20 * MICRO_PER_USD);
+  });
+
+  test("gives the hold back when the provider starts no job", async () => {
+    const failures = {
+      "a refusal": json(422, { detail: "bad prompt" }),
+      "an answer that is not JSON": () => ({ text: "<html>" }),
+      "no answer": unreachable,
+      "no request id": json(200, { status: "IN_QUEUE" }),
+    };
+
+    await runInOrder(Object.entries(failures), async ([answer, other]) => {
+      await stubFal();
+      routes = { ...routes, other };
+      await submit("/fal-ai/flux/dev", "user").catch(() => null);
+      assert.ok(ranOnQueue(), answer);
+      assert.deepEqual(await statuses(), ["released"], answer);
+      assert.equal(await getBalanceMicro(db, "user-1"), 20 * MICRO_PER_USD, answer);
+    });
+  });
+
+  test("gives back a reservation whose submit died, so the account can submit again", async () => {
+    await stubFal();
+    await setBalance(10_000);
+
+    const stranded = {
+      endpointId: "fal-ai/flux/dev",
+      holdMicro: 25_000,
+      requestId: newReservationId(),
+      unit: "image",
+      unitPriceMicro: 25_000,
+      userId: "user-1",
+    };
+
+    assert.ok(await holdGeneration(db, stranded));
+    await assert.rejects(submit("/fal-ai/flux/dev", "user"), /insufficient_credits/u);
+
+    await db.update(generation).set({ createdAt: new Date(Date.now() - 11 * 60 * 1000) });
+    assert.equal(await getBalanceMicro(db, "user-1"), 10_000);
+    await submit("/fal-ai/flux/dev", "user");
+    const settled = await statuses();
+    assert.deepEqual(settled.toSorted(), ["held", "released"]);
   });
 });
 

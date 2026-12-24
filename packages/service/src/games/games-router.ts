@@ -418,7 +418,24 @@ const publishDeployment = async (
   }
 
   await db.update(deployment).set({ status: "ready" }).where(eq(deployment.id, deploymentId));
-  await db.update(game).set(live).where(eq(game.id, gameId));
+
+  const pointed = await db
+    .update(game)
+    .set(live)
+    .where(
+      and(
+        eq(game.id, gameId),
+        sql`EXISTS (SELECT 1 FROM ${deployment} WHERE ${deployment.id} = ${deploymentId})`,
+      ),
+    )
+    .returning({ id: game.id });
+
+  if (pointed.length === 0) {
+    throw new ORPCError("CONFLICT", {
+      message:
+        "This deployment was removed while it was publishing: another deploy of the game went live first, or the game was deleted. Deploy again to put this one up.",
+    });
+  }
 
   if (archiveKey !== null) {
     await r2.bucket.delete(archiveKey);

@@ -280,6 +280,7 @@ const applyInputChanges = (held: Map<string, JsonValue>, changes: Record<string,
 };
 
 const HOST_ID_KEY = "hostId";
+const HOST_TERM_KEY = "hostTerm";
 const CAP_KEY = "cap";
 const RULES_KEY = "rules";
 const INFO_KEY = "info";
@@ -487,9 +488,13 @@ export class VgServer extends Server {
   private shared: StateMap = {};
   private readonly snapshots = new Map<string, StateMap>();
   private hostId: string | null = null;
+  private hostTerm: string | null = null;
+  private firstBackInherits = false;
   private cap: number | null = null;
   private rules: RoomRules | null = null;
   private info: RoomInfo = UNPUBLISHED;
+  // WARNING: never use getConnections() here: partyserver drops a player when any socket of theirs closes, a replaced one included.
+  private readonly seated = new Map<string, Connection<Presence>>();
   private grace = new Map<string, GraceEntry>();
   private claims = new Map<string, Claim>();
   private readonly positions = new Map<string, { x: number; y: number }>();
@@ -512,6 +517,7 @@ export class VgServer extends Server {
       this.shared = room.shared;
       this.claims = new Map(room.claims);
       this.roomPersisted = true;
+      this.hostTerm = (await this.ctx.storage.get<string | null>(HOST_TERM_KEY)) ?? null;
     }
 
     this.grace = new Map<string, GraceEntry>();
@@ -520,16 +526,43 @@ export class VgServer extends Server {
     for (const entry of held.values()) {
       this.grace.set(entry.token, entry);
     }
+
+    this.firstBackInherits = !room || this.grace.size === 0;
+  }
+
+  private sockets() {
+    return [...this.seated.values()].filter(
+      (connection) => connection.readyState === WebSocket.OPEN,
+    );
+  }
+
+  /** Sends to the newest socket of each player in the room, except the ids in `without`. */
+  broadcast(message: string, without: string[] = []) {
+    for (const connection of this.sockets()) {
+      if (!without.includes(connection.id)) {
+        VgServer.sendTo(connection, message);
+      }
+    }
   }
 
   private async setHostId(id: string | null) {
     const previous = this.hostId;
     this.hostId = id;
-    await this.ctx.storage.put(HOST_ID_KEY, id);
+
+    if (previous !== null && id !== previous && !this.firstBackInherits) {
+      this.hostTerm = crypto.randomUUID();
+    }
+
+    await this.ctx.storage.put({ [HOST_ID_KEY]: id, [HOST_TERM_KEY]: this.hostTerm });
 
     if (id !== null && id !== previous) {
       this.revealAllTo(id);
     }
+  }
+
+  private announceHost(id: string) {
+    const message: ServerMessage = { data: { id, term: this.hostTerm }, type: "host" };
+    this.broadcast(JSON.stringify(message));
   }
 
   private async setCap(cap: number | null) {
@@ -562,9 +595,7 @@ export class VgServer extends Server {
   }
 
   private connectionOf(id: string) {
-    return [...this.getConnections<Presence>()].find(
-      (connection) => connection.id === id && connection.state !== null,
-    );
+    return this.sockets().find((connection) => connection.id === id && connection.state !== null);
   }
 
   private graceById(id: string) {
@@ -579,7 +610,7 @@ export class VgServer extends Server {
   private players() {
     const players: PlayerMap = {};
 
-    for (const connection of this.getConnections<Presence>()) {
+    for (const connection of this.sockets()) {
       const presence = connection.state;
 
       if (presence) {
@@ -607,7 +638,7 @@ export class VgServer extends Server {
   private playerCount(excludeId?: string) {
     const seated = new Set<string>();
 
-    for (const connection of this.getConnections<Presence>()) {
+    for (const connection of this.sockets()) {
       if (connection.state) {
         seated.add(connection.id);
       }
@@ -625,7 +656,7 @@ export class VgServer extends Server {
   }
 
   private sendToEach(pick: (connection: Connection<Presence>) => string | null) {
-    for (const connection of this.getConnections<Presence>()) {
+    for (const connection of this.sockets()) {
       if (!connection.state) {
         continue;
       }
@@ -691,7 +722,7 @@ export class VgServer extends Server {
       return;
     }
 
-    if (!hostPresence) {
+    if (!hostPresence && !this.firstBackInherits) {
       const ghost = this.graceById(host);
 
       if (ghost && now - ghost.disconnectedAt <= HOST_LIVENESS_TIMEOUT_MS) {
@@ -701,7 +732,7 @@ export class VgServer extends Server {
 
     let next: Connection<Presence> | null = null;
 
-    for (const connection of this.getConnections<Presence>()) {
+    for (const connection of this.sockets()) {
       const presence = connection.state;
 
       if (!presence || connection.id === host) {
@@ -728,8 +759,7 @@ export class VgServer extends Server {
     }
 
     await this.setHostId(next.id);
-    const hostMessage: ServerMessage = { data: { id: next.id }, type: "host" };
-    this.broadcast(JSON.stringify(hostMessage), []);
+    this.announceHost(next.id);
   }
 
   private turnAway(connection: Connection<Presence>, cap: number | null) {
@@ -797,6 +827,7 @@ export class VgServer extends Server {
     };
 
     connection.setState(presence);
+    this.seated.set(connection.id, connection);
     this.snapshots.set(
       connection.id,
       reclaimed ? reclaimed.state : (this.snapshots.get(connection.id) ?? {}),
@@ -811,8 +842,7 @@ export class VgServer extends Server {
 
       if (this.hostId === reclaimed.id) {
         await this.setHostId(connection.id);
-        const hostMessage: ServerMessage = { data: { id: connection.id }, type: "host" };
-        this.broadcast(JSON.stringify(hostMessage), []);
+        this.announceHost(connection.id);
       }
     }
 
@@ -823,11 +853,13 @@ export class VgServer extends Server {
     }
 
     await this.checkHostLiveness();
+    this.firstBackInherits = false;
 
     const syncMessage: ServerMessage = {
       data: {
         claims: this.claimMap(now),
         hostId: this.hostId ?? connection.id,
+        hostTerm: this.hostTerm,
         info: this.info,
         players: this.players(),
         state: this.shared,
@@ -1104,7 +1136,7 @@ export class VgServer extends Server {
 
     const own = this.viewOf(id);
 
-    for (const connection of this.getConnections<Presence>()) {
+    for (const connection of this.sockets()) {
       if (connection.state && connection.id !== id) {
         own.set(connection.id, true);
         this.viewOf(connection.id).set(id, true);
@@ -1170,7 +1202,7 @@ export class VgServer extends Server {
     this.updatePosition(sender.id, next);
     const senderView = this.viewOf(sender.id);
 
-    for (const connection of this.getConnections<Presence>()) {
+    for (const connection of this.sockets()) {
       if (!connection.state || connection.id === sender.id) {
         continue;
       }
@@ -1517,17 +1549,15 @@ export class VgServer extends Server {
     await this.departPlayer(connection);
   }
 
+  private unseat(connection: Connection<Presence>) {
+    return this.seated.get(connection.id) === connection && this.seated.delete(connection.id);
+  }
+
   private async departPlayer(connection: Connection<Presence>) {
     const presence = connection.state;
 
-    if (!presence) {
+    if (!presence || !this.unseat(connection)) {
       return;
-    }
-
-    for (const other of this.getConnections<Presence>()) {
-      if (other.id === connection.id && other !== connection && other.state) {
-        return;
-      }
     }
 
     const now = Date.now();
@@ -1574,7 +1604,7 @@ export class VgServer extends Server {
     const pingMessage = JSON.stringify({ type: "ping" } satisfies ServerMessage);
     const stale: Connection<Presence>[] = [];
 
-    for (const connection of this.getConnections<Presence>()) {
+    for (const connection of this.sockets()) {
       const presence = connection.state;
 
       if (!presence) {
@@ -1610,7 +1640,7 @@ export class VgServer extends Server {
   }
 
   private async scheduleSweep() {
-    const hasConnections = this.getConnections()[Symbol.iterator]().next().done !== true;
+    const hasConnections = this.sockets().length > 0;
 
     let target: number | null = hasConnections ? Date.now() + PING_INTERVAL_MS : null;
 
@@ -1673,7 +1703,7 @@ export class VgServer extends Server {
   private async removePlayer(connection: Connection<Presence>) {
     const presence = connection.state;
 
-    if (!presence) {
+    if (!presence || !this.unseat(connection)) {
       return;
     }
 
@@ -1702,7 +1732,7 @@ export class VgServer extends Server {
     let firstRemaining: string | null = null;
     let remainingCount = 0;
 
-    for (const other of this.getConnections<Presence>()) {
+    for (const other of this.sockets()) {
       if (other.id === id || !other.state) {
         continue;
       }
@@ -1718,12 +1748,7 @@ export class VgServer extends Server {
       await this.setHostId(firstRemaining);
 
       if (firstRemaining !== null && firstRemaining !== "") {
-        const hostMessage: ServerMessage = {
-          data: { id: firstRemaining },
-          type: "host",
-        };
-
-        this.broadcast(JSON.stringify(hostMessage), []);
+        this.announceHost(firstRemaining);
       }
     }
 
@@ -1753,7 +1778,8 @@ export class VgServer extends Server {
         this.persistTimer = null;
       }
 
-      await this.ctx.storage.delete(ROOM_KEY);
+      this.hostTerm = null;
+      await this.ctx.storage.delete([ROOM_KEY, HOST_TERM_KEY]);
       this.roomPersisted = false;
     } else {
       this.listSoon();

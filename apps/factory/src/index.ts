@@ -408,7 +408,7 @@ const approveCommand = defineCommand({
   },
   meta: {
     description:
-      "Approve the current build for ONE deployment. A running agent publishes it at its next ship step (or immediately if it's waiting); the next release needs fresh approval.",
+      "Approve the current build for ONE deployment. A running agent publishes it once the in-flight step finishes (before a first build is ready, at the first release point); the next release needs fresh approval.",
     name: "approve",
   },
   run: (args) => {

@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { after, describe, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { user } from "@repo/db/drizzle-schema-auth";
+import { call, ORPCError } from "@orpc/server";
+import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
+
+import { startD1 } from "../d1.test-utils.ts";
+import { createAuth } from "../identity/auth.ts";
+import type { ORPCContext, R2BucketLike } from "../orpc.ts";
+import { gamesRouter } from "./games-router.ts";
+
+const d1 = await startD1();
+
+after(d1.close);
+
+const { bucket, db } = d1;
+
+await db.insert(user).values({ email: "user@vibedgames.com", id: "user-1", name: "User" });
+
+const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" });
+const now = new Date();
+
+const context: ORPCContext = {
+  artifacts: undefined,
+  auth,
+  billing: undefined,
+  db,
+  decision: undefined,
+  headers: new Headers(),
+  media: undefined,
+  mediaJobs: undefined,
+  oauthScopes: null,
+  productionURL: undefined,
+  r2: { bucket },
+  sendsEmail: false,
+  session: {
+    session: {
+      createdAt: now,
+      expiresAt: now,
+      id: "session-1",
+      ipAddress: null,
+      token: "session-token",
+      updatedAt: now,
+      userAgent: null,
+      userId: "user-1",
+    },
+    user: {
+      banned: false,
+      createdAt: now,
+      email: "user@vibedgames.com",
+      emailVerified: true,
+      id: "user-1",
+      name: "User",
+      role: "user",
+      updatedAt: now,
+    },
+  },
+  signing: { baseUrl: "http://localhost:3000", secret: "test-secret" },
+};
+
+const SOURCE = new TextEncoder().encode("src");
+
+const sha256 = async (bytes: Uint8Array<ArrayBuffer>) =>
+  Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
+
+const stage = async (content: string, withSource: boolean) => {
+  const { deploymentId, gameId } = await call(
+    gamesRouter.deploy,
+    {
+      files: [{ content, path: "index.html" }],
+      slug: "race",
+      sourceArchive: withSource
+        ? { bytes: SOURCE.byteLength, sha256: await sha256(SOURCE) }
+        : undefined,
+    },
+    { context },
+  );
+
+  if (withSource) {
+    await bucket.put(`sources/${gameId}/${deploymentId}/source.tgz`, SOURCE);
+  }
+
+  return deploymentId;
+};
+
+const slowSourceBucket: R2BucketLike = {
+  delete: async (key) => {
+    await bucket.delete(key);
+  },
+  get: async (key) => await bucket.get(key),
+  head: async (key) => {
+    const found = await bucket.head(key);
+
+    if (key.startsWith("sources/")) {
+      await sleep(50);
+    }
+
+    return found;
+  },
+  list: async (options) => await bucket.list(options),
+  put: async (key, value, options) => await bucket.put(key, value, options),
+};
+
+const publish = async (deploymentId: string, slow: boolean) =>
+  await call(
+    gamesRouter.deploy,
+    { deploymentId, publish: true, slug: "race" },
+    { context: slow ? { ...context, r2: { bucket: slowSourceBucket } } : context },
+  );
+
+const deployTo = async (slug: string, remixable?: boolean) => {
+  const { deploymentId } = await call(
+    gamesRouter.deploy,
+    { files: [{ content: "<p>", path: "index.html" }], slug },
+    { context },
+  );
+
+  return await call(
+    gamesRouter.deploy,
+    { deploymentId, publish: true, remixable, slug },
+    { context },
+  );
+};
+
+const liveIndex = async () => {
+  const live = await db.query.game.findFirst({ where: { slug: "race" } });
+  const file = await bucket.get(`games/${live?.id}/${live?.currentDeploymentId}/index.html`);
+
+  return file === null ? null : new TextDecoder().decode(await file.arrayBuffer());
+};
+
+describe("games.deploy", () => {
+  test("refuses a deploy that another one removed while it was publishing", async () => {
+    let refused = false;
+
+    await repeatWhile(async (round) => {
+      const builds = [`slower ${round}`, `quicker ${round}`];
+
+      const [slower = "", quicker = ""] = await runInOrder(
+        builds,
+        async (build, index) => await stage(build, index === 0),
+      );
+
+      const outcomes = await Promise.allSettled([publish(slower, true), publish(quicker, false)]);
+
+      const published = builds.filter((_, index) => outcomes[index]?.status === "fulfilled");
+      const live = await liveIndex();
+      assert.ok(live !== null && published.includes(live), `the game serves ${live}`);
+      refused = outcomes.some(
+        (outcome) =>
+          outcome.status === "rejected" &&
+          outcome.reason instanceof ORPCError &&
+          outcome.reason.code === "CONFLICT",
+      );
+
+      return !refused && round < 20;
+    });
+
+    assert.ok(refused, "a deploy removed as it published was told so");
+  });
+
+  test("starts a new game remixable, and keeps it private when publish says so", async () => {
+    const fresh = await deployTo("shared-game");
+    const kept = await deployTo("kept-game", false);
+    const again = await deployTo("kept-game");
+
+    assert.equal(fresh.remixable, true);
+    assert.equal(kept.remixable, false);
+    assert.equal(again.remixable, false);
+  });
+});
