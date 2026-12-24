@@ -47,7 +47,6 @@ const addressStatus = async (url: string) => {
   }
 };
 
-/** Waits before another try. False when the run is stopping, so there is none. */
 type Pause = (ms: number) => Promise<boolean>;
 
 const settledStatus = async (url: string, pause: Pause, waits = RETRY_WAITS_MS) => {
@@ -64,7 +63,8 @@ const settledStatus = async (url: string, pause: Pause, waits = RETRY_WAITS_MS) 
 /**
  * Why the creative director's name can't be this game's, or null. A name that is taken would
  * replace another game when it ships, so a live address or an existing workspace refuses it, and
- * so does an address that still can't be checked after a few tries.
+ * so does an address that still can't be checked after a few tries. `pause` waits between them,
+ * and answers false when there is to be no other try.
  */
 export const nameProblem = async (
   bb: Blackboard,

@@ -39,7 +39,6 @@ const PHASES = [
  */
 export type Phase = (typeof PHASES)[number];
 
-/** The Steam game that a game takes its inspiration from. */
 interface Inspiration {
   appid: number;
   name: string;

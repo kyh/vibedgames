@@ -49,21 +49,21 @@ test("an untitled folder is renamed to the game's name", async (t) => {
   assert.deepEqual([loadState(bb).slug, loadState(bb).named], [name, true]);
 });
 
+const onWindows = process.platform === "win32";
+
 test("a command names the folder only when the game's name doesn't lead there", (t) => {
   const root = tempDir(t);
+  const quoted = onWindows ? `"${root}"` : `'${root}'`;
 
   assert.equal(commandFor("approve", "tide", defaultWorkspace("tide")), "vgf approve tide");
-  assert.equal(
-    execFileSync(
-      "sh",
-      ["-c", `printf %s ${commandFor("", "", "/a/it's $HOME").split("--dir ")[1]}`],
-      {
-        encoding: "utf-8",
-      },
-    ),
-    "/a/it's $HOME",
-  );
-  assert.equal(commandFor("approve", "tide", root), `vgf approve tide --dir '${root}'`);
+  assert.equal(commandFor("approve", "tide", root), `vgf approve tide --dir ${quoted}`);
+});
+
+test("a shell reads the folder in a command literally", { skip: onWindows }, () => {
+  const folder = "/a/it's $HOME";
+  const [, argument] = commandFor("approve", "tide", folder).split("--dir ");
+
+  assert.equal(execFileSync("sh", ["-c", `printf %s ${argument}`], { encoding: "utf-8" }), folder);
 });
 
 test("a game in a chosen folder is named in place", (t) => {
