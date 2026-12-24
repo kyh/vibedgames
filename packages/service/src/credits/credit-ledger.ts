@@ -1,5 +1,7 @@
+import { runInOrder } from "@repo/contract/run-in-order";
 import type { Db } from "@repo/db/drizzle-client";
-import { and, desc, eq, gt, isNull, lt, ne, or, sql } from "@repo/db";
+import type { SQL } from "@repo/db";
+import { and, desc, eq, gt, isNull, like, lt, ne, or, sql } from "@repo/db";
 import { creditEntry, generation, inviteCode } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 
@@ -45,8 +47,38 @@ const ensureLegacySignupGrant = async (db: Db, userId: string) => {
     .onConflictDoNothing();
 };
 
+const RESERVATION_PREFIX = "reservation:";
+const RESERVATION_TTL_MS = 10 * 60 * 1000;
+
+/** The id a submit's hold goes by until the provider names the job. */
+export const newReservationId = () => `${RESERVATION_PREFIX}${crypto.randomUUID()}`;
+
+const releaseAbandonedReservations = async (db: Db, userId: string) => {
+  const rows = await db
+    .select({ requestId: generation.requestId })
+    .from(generation)
+    .where(
+      and(
+        eq(generation.userId, userId),
+        eq(generation.status, "held"),
+        like(generation.requestId, `${RESERVATION_PREFIX}%`),
+        lt(generation.createdAt, new Date(Date.now() - RESERVATION_TTL_MS)),
+      ),
+    );
+
+  await runInOrder(rows, async ({ requestId }) => {
+    await releaseGeneration(db, requestId);
+  });
+};
+
+/**
+ * What an account has to spend. Reading it first refunds the holds of submits
+ * that died before the provider's answer was recorded: a live submit gives up
+ * on the provider well inside `RESERVATION_TTL_MS`, so none in flight is refunded.
+ */
 export const getBalanceMicro = async (db: Db, userId: string) => {
   await ensureLegacySignupGrant(db, userId);
+  await releaseAbandonedReservations(db, userId);
 
   const rows = await db
     .select({ balance: sql<number>`coalesce(sum(${creditEntry.deltaMicro}), 0)` })
@@ -55,6 +87,10 @@ export const getBalanceMicro = async (db: Db, userId: string) => {
 
   return rows[0]?.balance ?? 0;
 };
+
+/** The balance gate as a condition of the hold itself, so parallel submits can't all pass it. */
+export const hasPositiveBalance = (userId: string) =>
+  sql`(SELECT coalesce(sum(${creditEntry.deltaMicro}), 0) FROM ${creditEntry} WHERE ${creditEntry.userId} = ${userId}) > 0`;
 
 export interface HoldInput {
   userId: string;
@@ -65,38 +101,86 @@ export interface HoldInput {
   holdMicro: number;
 }
 
+const holdEntrySelect = (db: Db, requestId: string) =>
+  db
+    .insert(creditEntry)
+    .select(
+      db
+        .select({
+          createdAt: sql<number>`(cast(unixepoch('subsecond') * 1000 as integer))`.as("created_at"),
+          createdBy: sql<string | null>`NULL`.as("created_by"),
+          deltaMicro: sql<number>`-${generation.holdMicro}`.as("delta_micro"),
+          endpointId: generation.endpointId,
+          id: sql<string>`'hold:' || ${generation.requestId}`.as("id"),
+          kind: sql<"generation_hold">`'generation_hold'`.as("kind"),
+          note: sql<string | null>`NULL`.as("note"),
+          requestId: generation.requestId,
+          userId: generation.userId,
+        })
+        .from(generation)
+        .where(eq(generation.requestId, requestId)),
+    )
+    .onConflictDoNothing();
+
 /**
- * Record a submitted generation and debit its estimated cost. The two writes
- * are one atomic D1 batch — a partial failure can never leave a generation
- * without its debit. Both statements are idempotent on deterministic ids, so
- * replaying the whole batch (retried submits, healing) is safe.
+ * Record a generation and debit its estimated cost, if `allowed` still holds.
+ * Returns whether this call took the hold.
+ *
+ * One D1 batch, so one transaction: the generation is an INSERT…SELECT guarded
+ * by `allowed`, and its debit is written from that row, so parallel submits are
+ * judged one after another, each against the holds before it. Take the hold
+ * before the work it pays for starts. Both statements are idempotent on
+ * deterministic ids, so replaying the batch is safe.
  */
-export const holdGeneration = async (db: Db, input: HoldInput) => {
-  await db.batch([
+export const holdGeneration = async (db: Db, input: HoldInput, allowed?: SQL) => {
+  const [held] = await db.batch([
     db
       .insert(generation)
-      .values({
-        endpointId: input.endpointId,
-        holdMicro: input.holdMicro,
-        requestId: input.requestId,
-        status: "held",
-        unit: input.unit,
-        unitPriceMicro: input.unitPriceMicro,
-        userId: input.userId,
-      })
-      .onConflictDoNothing(),
-    db
-      .insert(creditEntry)
-      .values({
-        deltaMicro: -input.holdMicro,
-        endpointId: input.endpointId,
-        id: `hold:${input.requestId}`,
-        kind: "generation_hold",
-        requestId: input.requestId,
-        userId: input.userId,
-      })
-      .onConflictDoNothing(),
+      .select(
+        db
+          .select({
+            billedUnits: sql<number | null>`NULL`.as("billed_units"),
+            createdAt: sql<number>`(cast(unixepoch('subsecond') * 1000 as integer))`.as(
+              "created_at",
+            ),
+            endpointId: sql<string>`${input.endpointId}`.as("endpoint_id"),
+            holdMicro: sql<number>`${input.holdMicro}`.as("hold_micro"),
+            requestId: sql<string>`${input.requestId}`.as("request_id"),
+            settledAt: sql<number | null>`NULL`.as("settled_at"),
+            settledMicro: sql<number | null>`NULL`.as("settled_micro"),
+            status: sql<"held">`'held'`.as("status"),
+            unit: sql<string | null>`${input.unit}`.as("unit"),
+            unitPriceMicro: sql<number | null>`${input.unitPriceMicro}`.as("unit_price_micro"),
+            userId: user.id,
+          })
+          .from(user)
+          .where(and(eq(user.id, input.userId), allowed)),
+      )
+      .onConflictDoNothing()
+      .returning({ requestId: generation.requestId }),
+    holdEntrySelect(db, input.requestId),
   ]);
+
+  return held.length > 0;
+};
+
+/** File a reservation's hold under the job the provider started for it. */
+export const attachReservation = async (db: Db, reservationId: string, requestId: string) => {
+  const [attached] = await db.batch([
+    db
+      .update(generation)
+      .set({ requestId })
+      .where(and(eq(generation.requestId, reservationId), eq(generation.status, "held")))
+      .returning({ requestId: generation.requestId }),
+    db
+      .update(creditEntry)
+      .set({ id: `hold:${requestId}`, requestId })
+      .where(and(eq(creditEntry.id, `hold:${reservationId}`), sql`changes() = 1`)),
+  ]);
+
+  if (attached.length === 0) {
+    throw new Error(`${reservationId} was released before it became ${requestId}`);
+  }
 };
 
 const settleEntrySelect = (db: Db, requestId: string) =>

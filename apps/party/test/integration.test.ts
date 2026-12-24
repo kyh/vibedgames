@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import type { MultiplayerClientOptions } from "@vibedgames/multiplayer";
 import {
+  HOST_LIVENESS_TIMEOUT_MS,
   listRooms,
   MAX_ROOM_META_CHARS,
   MAX_TICK_HISTORY,
@@ -801,6 +802,43 @@ test("a dropped player is held in grace, reclaimed by token, and a 1000-close le
   }
 });
 
+test("a player who redials before the old socket's close arrives stays in the room", async () => {
+  await runInOrder([1000, 4000], async (code) => {
+    const room = uniqueRoom(`redial-${code}`);
+    const seat = { _pk: `redial-${process.pid}`, _reconnectToken: `tok-redial-${process.pid}` };
+    const stalled = new RawClient(room, seat);
+    let redialed: RawClient | null = null;
+    let newcomer: MultiplayerClient | null = null;
+
+    try {
+      await waitFor(() => stalled.synced(), "first socket synced");
+      stalled.send({ data: [[["level"], 9]], type: "state_patch" });
+      stalled.send({ data: { c: 1 }, type: "time" });
+      await waitFor(() => stalled.received("time").length === 1, "the world reached the room");
+
+      const live = new RawClient(room, seat);
+      redialed = live;
+      await waitFor(() => live.synced(), "second socket synced");
+      stalled.close(code);
+      await waitFor(() => stalled.closed, "the room answered the old socket's close");
+
+      const guest = connect(room);
+      newcomer = guest;
+      await waitFor(() => admitted(guest), "newcomer admitted");
+      assert.equal(guest.sharedState.level, 9, `${code}: the world outlives the old socket`);
+      assert.equal(guest.hostId, seat._pk, `${code}: the player is still host`);
+      assert.equal(guest.players[seat._pk]?.connected, true, `${code}: and still connected`);
+      await waitFor(
+        () => live.received("player_joined").some((player) => player.id === guest.playerId),
+        `${code}: the live socket hears the room`,
+      );
+    } finally {
+      redialed?.close(1000);
+      newcomer?.destroy();
+    }
+  });
+});
+
 test("a page that unloads (1001) leaves at once: nothing can reclaim its seat", async () => {
   const room = uniqueRoom("going-away");
   const observer = connect(room);
@@ -1153,6 +1191,198 @@ test("a client back from a drop sends the latest of each stream once, not every 
   }
 });
 
+test("a key deleted while a client was away is gone for everyone once it is back", async () => {
+  await runInOrder(["guest", "host"], async (away) => {
+    const room = uniqueRoom(`deleted-${away}`);
+    const host = connect(room);
+    await waitFor(() => admitted(host), "host admitted");
+    const guest = connect(room);
+
+    try {
+      host.updateSharedState({ boss: "alive", score: 1 });
+      await waitFor(() => guest.sharedState.boss === "alive", "guest sees the boss");
+
+      const gone = away === "guest" ? guest : host;
+      gone.dropConnection();
+      await waitFor(() => gone.connectionStatus === "reconnecting", "transport down");
+      host.updateSharedState(() => ({ score: 2 }));
+      gone.redial();
+      await waitFor(() => admitted(gone), `${away} back`);
+      await waitFor(() => guest.sharedState.score === 2, "guest sees the write");
+
+      assert.deepEqual(host.sharedState, { score: 2 }, `${away} away: the host's world`);
+      assert.deepEqual(guest.sharedState, { score: 2 }, `${away} away: the guest's world`);
+
+      const late = connect(room);
+
+      try {
+        await waitFor(() => admitted(late), "late joiner admitted");
+        assert.deepEqual(late.sharedState, { score: 2 }, `${away} away: the room's world`);
+      } finally {
+        late.destroy();
+      }
+    } finally {
+      host.destroy();
+      guest.destroy();
+    }
+  });
+});
+
+test("a guest back to a room everyone left becomes host and brings the world with it", async () => {
+  const room = uniqueRoom("emptied");
+  const host = connect(room);
+  await waitFor(() => admitted(host), "host admitted");
+  const guest = connect(room);
+
+  try {
+    host.updateSharedState({ level: 4 });
+    await waitFor(() => guest.sharedState.level === 4, "guest sees the world");
+    guest.dropConnection(1000);
+    await waitFor(() => !((guest.playerId ?? "") in host.players), "the guest's seat is free");
+    host.destroy();
+    await eventually(async () => {
+      const { playerCount } = await roomInfo(room);
+
+      return playerCount === 0;
+    }, "the room is empty");
+
+    guest.redial();
+    await waitFor(() => admitted(guest) && guest.isHost, "guest hosts");
+    assert.equal(guest.sharedState.level, 4);
+
+    const late = connect(room);
+
+    try {
+      await waitFor(() => admitted(late), "late joiner admitted");
+      assert.equal(late.sharedState.level, 4);
+    } finally {
+      late.destroy();
+    }
+  } finally {
+    host.destroy();
+    guest.destroy();
+  }
+});
+
+test("a guest back as host of a world its host emptied leaves it empty", async () => {
+  const room = uniqueRoom("cleared");
+  const host = connect(room);
+  await waitFor(() => admitted(host), "host admitted");
+  const guest = connect(room);
+
+  try {
+    host.updateSharedState({ boss: "alive" });
+    await waitFor(() => guest.sharedState.boss === "alive", "guest sees the boss");
+    guest.dropConnection();
+    await waitFor(
+      () => host.players[guest.playerId ?? ""]?.connected === false,
+      "the guest's seat is held",
+    );
+    host.updateSharedState(() => ({}));
+    host.destroy();
+    await eventually(async () => {
+      const { playerCount } = await roomInfo(room);
+
+      return playerCount === 1;
+    }, "only the held seat is left");
+
+    guest.redial();
+    await waitFor(() => admitted(guest) && guest.isHost, "guest hosts");
+    assert.deepEqual(guest.sharedState, {});
+
+    const late = connect(room);
+
+    try {
+      await waitFor(() => admitted(late), "late joiner admitted");
+      assert.deepEqual(late.sharedState, {});
+    } finally {
+      late.destroy();
+    }
+  } finally {
+    host.destroy();
+    guest.destroy();
+  }
+});
+
+test("a host back after another took over and left keeps what that one wrote", async () => {
+  const room = uniqueRoom("interrupted");
+  const first = connect(room);
+  await waitFor(() => admitted(first), "first host admitted");
+  const second = connect(room);
+
+  try {
+    first.updateSharedState({ boss: "alive", score: 1 });
+    await waitFor(() => second.sharedState.score === 1, "the second sees the world");
+    first.dropConnection();
+    await waitFor(() => first.connectionStatus === "reconnecting", "transport down");
+    first.updateSharedState({ score: 5 });
+    await waitFor(() => second.isHost, "the second takes over", 20_000);
+    second.updateSharedState(() => ({ loot: "sword", score: 2 }));
+    second.destroy();
+    await eventually(async () => {
+      const { playerCount } = await roomInfo(room);
+
+      return playerCount === 1;
+    }, "only the held seat is left");
+
+    first.redial();
+    await waitFor(() => admitted(first) && first.isHost, "the first hosts again");
+    assert.deepEqual(first.sharedState, { loot: "sword", score: 2 });
+
+    first.dropConnection();
+    await waitFor(() => first.connectionStatus === "reconnecting", "transport down again");
+    first.updateSharedState({ score: 3 });
+    first.redial();
+    await waitFor(() => admitted(first), "the first is back");
+
+    const late = connect(room);
+
+    try {
+      await waitFor(() => admitted(late), "late joiner admitted");
+      assert.deepEqual(late.sharedState, { loot: "sword", score: 3 });
+    } finally {
+      late.destroy();
+    }
+  } finally {
+    first.destroy();
+    second.destroy();
+  }
+});
+
+test("a guest that takes over from a silent host as it returns keeps the host's world", async () => {
+  const room = uniqueRoom("silent-host");
+  const host = new RawClient(room, { _pk: `silent-${process.pid}` });
+  await waitFor(() => host.synced(), "host synced");
+  const guest = connect(room);
+
+  try {
+    host.send({ data: [[["boss"], "alive"]], type: "state_patch" });
+    await waitFor(() => guest.sharedState.boss === "alive", "guest sees the boss");
+    guest.dropConnection();
+    host.send({ data: [[["boss"]], [["score"], 2]], type: "state_patch" });
+    host.send({ data: { c: 1 }, type: "time" });
+    await waitFor(() => host.received("time").length === 1, "the world reached the room");
+    const silentUntil = Date.now() + HOST_LIVENESS_TIMEOUT_MS;
+    await waitFor(() => Date.now() > silentUntil, "the host went silent");
+
+    guest.redial();
+    await waitFor(() => admitted(guest) && guest.isHost, "guest hosts");
+    assert.deepEqual(guest.sharedState, { score: 2 });
+
+    const late = connect(room);
+
+    try {
+      await waitFor(() => admitted(late), "late joiner admitted");
+      assert.deepEqual(late.sharedState, { score: 2 });
+    } finally {
+      late.destroy();
+    }
+  } finally {
+    host.close(1000);
+    guest.destroy();
+  }
+});
+
 test("a quiet tick room's history still ends MAX_TICK_HISTORY ticks back", async () => {
   const room = uniqueRoom("tick-quiet");
   const client = connect(room, { tickRate: MAX_TICK_RATE });
@@ -1225,6 +1455,37 @@ test("a room's world and claims survive a server restart, and its host re-sends 
     }
   } finally {
     unsubscribe();
+    host.destroy();
+    guest.destroy();
+  }
+});
+
+test("a world too big to persist comes back from a restart with whoever returns first", async () => {
+  const room = uniqueRoom("restart-lost");
+  const host = connect(room);
+  await waitFor(() => admitted(host), "host admitted first");
+  const guest = connect(room);
+
+  try {
+    host.updateSharedState({ level: 3, terrain: "x".repeat(130_000) });
+    await waitFor(() => guest.sharedState.level === 3, "guest sees the world");
+    host.dropConnection();
+    await waitFor(
+      () => guest.players[host.playerId ?? ""]?.connected === false,
+      "the host's seat is held",
+    );
+    await miniflare.setOptions({ ...workerOptions, port: Number(worker.port) });
+    await waitFor(() => admitted(guest) && guest.isHost, "the guest is back and hosts");
+
+    const late = connect(room);
+
+    try {
+      await waitFor(() => admitted(late), "late joiner admitted");
+      await waitFor(() => late.sharedState.level === 3, "the guest re-sent the world");
+    } finally {
+      late.destroy();
+    }
+  } finally {
     host.destroy();
     guest.destroy();
   }
