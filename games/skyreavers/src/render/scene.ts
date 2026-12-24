@@ -502,6 +502,17 @@ export class Stage {
     );
   }
 
+  /** Where a wrecked engine is drawn now, or null while the ship or that wreck is hidden. */
+  wreckPoint(i: number) {
+    const wreck = this.ship.wrecks[i];
+
+    if (!this.ship.root.visible || wreck?.visible !== true) {
+      return null;
+    }
+
+    return wreck.getWorldPosition(new THREE.Vector3());
+  }
+
   private victoryShot(plane: THREE.Vector3, f: THREE.Vector3) {
     const { hull } = this;
 

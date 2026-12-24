@@ -1958,13 +1958,11 @@ export class Game {
   }
 
   private engineSmoke(dt: number) {
-    const ship = this.run?.ship;
-
-    if (!ship || (this.run?.stage ?? 0) < 2) {
+    if (!this.run?.ship || this.run.stage < 2) {
       return;
     }
 
-    for (const [i, m] of ENGINE_MOUNTS.entries()) {
+    for (const i of ENGINE_MOUNTS.keys()) {
       const alive = this.viewList.some(
         (v) => v.kind === "engine" && v.hp > 0 && this.engineSlot(v) === i,
       );
@@ -1973,7 +1971,11 @@ export class Game {
         continue;
       }
 
-      const at = mountPoint(ship, this.now(), m);
+      const at = this.stage.wreckPoint(i);
+
+      if (!at) {
+        continue;
+      }
 
       if (Math.random() < dt * 22) {
         const puff = at.clone().add(V(0, Math.random() * 6, 0));
