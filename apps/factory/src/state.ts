@@ -100,6 +100,10 @@ export interface Blackboard {
   checkpoint: string;
   /** Per-turn observability: one span (JSON line) per subagent turn. */
   trace: string;
+  /** The operator's Steam wishlist and its images, present when they connected Steam. */
+  steam: string;
+  /** The index of `steam`, written after its images. */
+  wishlist: string;
   stop: string;
   approve: string;
   lock: string;
@@ -122,8 +126,10 @@ export const blackboard = (workspace: string) => {
     root: workspace,
     spec: path.resolve(dir, "spec.md"),
     state: path.resolve(dir, "state.json"),
+    steam: path.resolve(dir, "steam"),
     stop: path.resolve(dir, "STOP"),
     trace: path.resolve(dir, "trace.jsonl"),
+    wishlist: path.resolve(dir, "steam", "wishlist.md"),
   };
 };
 

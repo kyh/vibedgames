@@ -223,7 +223,7 @@ const sections: Section[] = [
         "Games on `{slug}.vibedgames.com` are made by the people who deploy them. A game may run its own code, store data in your browser, load content from other services or collect information of its own. Apart from the example games we publish, those practices are their developers’, not ours, and this Privacy Policy does not cover them.",
       ),
       p(
-        "The `vg` CLI and the tools it runs also contact third-party services directly from your computer: it checks the npm registry for a new version once a day and installs updates from it (`vg config set update.auto false` turns this off); `vg skills` reads skills from vibedgames.com, and `vg init --skills` and `vg update` download optional local copies from there. `vg new --template` downloads third-party templates from GitHub; the first `vg playtest` installs its browser-automation tool from npm and downloads a browser; `vg generate` and `vg asset` download results from the AI model provider’s storage, and `vg asset` downloads any file you give it as a web address. Those services handle these requests under their own privacy policies.",
+        "The `vg` CLI and the tools it runs also contact third-party services directly from your computer: it checks the npm registry for a new version once a day and installs updates from it (`vg config set update.auto false` turns this off); `vg skills` reads skills from vibedgames.com, and `vg init --skills` and `vg update` download optional local copies from there. `vg new --template` downloads third-party templates from GitHub; the first `vg playtest` installs its browser-automation tool from npm and downloads a browser; `vg generate` and `vg asset` download results from the AI model provider’s storage, and `vg asset` downloads any file you give it as a web address. If you connect Steam to the Vibedgames Factory, it reads your public profile name, SteamID and wishlist from Steam and downloads images of those games. It keeps them on your computer and does not send them to us; the AI coding tool you run it with reads them there. Those services handle these requests under their own privacy policies.",
       ),
     ],
     heading: H.other,
@@ -573,7 +573,7 @@ export const privacyDoc: Doc = {
     ),
   ],
   lead: [
-    p("Effective as of December 16, 2026."),
+    p("Effective as of December 24, 2026."),
     p(
       `To view previous versions of this Privacy Policy, see its [history on GitHub](${siteConfig.repository}/commits/main/apps/web/src/content/privacy.ts).`,
     ),

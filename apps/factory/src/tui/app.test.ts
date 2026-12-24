@@ -16,6 +16,7 @@ const prefill: SetupForm = {
   model: "claude-fable-5",
   runner: "claude",
   slug: "",
+  steam: true,
 };
 
 const open = (store = new TuiStore(), columns = 120, rows = 40) => {
@@ -29,6 +30,7 @@ const open = (store = new TuiStore(), columns = 120, rows = 40) => {
 
   const controller: AppController = {
     approve: record("approve"),
+    connectSteam: record("connectSteam"),
     continueNow: record("continueNow"),
     defaultDirLabel: defaultWorkspaceLabel,
     expandPath: (raw) => path.resolve(raw),
@@ -88,6 +90,7 @@ describe("setup screen", () => {
           model: "claude-fable-5",
           runner: "claude",
           slug: "moon-fish",
+          steam: true,
         },
       ],
     ]);
@@ -97,14 +100,86 @@ describe("setup screen", () => {
     const { app, calls } = open();
 
     app.press("shift+tab");
+    app.press("shift+tab");
     assert.ok(app.find("fable"));
     app.press("down");
     assert.ok(app.find("claude-opus-4-8"));
     app.press("enter");
 
     assert.deepEqual(calls, [
-      ["submitSetup", { dir: "", idea: "", model: "claude-opus-4-8", runner: "claude", slug: "" }],
+      [
+        "submitSetup",
+        {
+          dir: "",
+          idea: "",
+          model: "claude-opus-4-8",
+          runner: "claude",
+          slug: "",
+          steam: true,
+        },
+      ],
     ]);
+  });
+
+  it("signs in from the STEAM WISHLIST field, then turns the wishlist off for one game", () => {
+    const { app, calls, store } = open();
+
+    app.press("shift+tab");
+    assert.ok(app.find("not connected"));
+    assert.ok(app.find("[ENTER] SIGN IN WITH STEAM"));
+    app.press("enter");
+    assert.deepEqual(calls, [["connectSteam"]]);
+
+    store.set({ steam: { status: "signing-in", url: "http://127.0.0.1:4000" } });
+    app.advance(100);
+    assert.ok(app.find("or open http://127.0.0.1:4000"));
+
+    store.set({
+      steam: { account: { name: "Kestrel", steamId: "76561190000000001" }, status: "connected" },
+    });
+    app.advance(100);
+    assert.ok(app.find("✓ Kestrel's wishlist"));
+    assert.ok(app.find("empty: your wishlist decides"));
+    app.press("down");
+    assert.ok(app.find("not used for this game"));
+    app.press("enter");
+
+    assert.deepEqual(calls.at(-1), [
+      "submitSetup",
+      {
+        dir: "",
+        idea: "",
+        model: "claude-fable-5",
+        runner: "claude",
+        slug: "",
+        steam: false,
+      },
+    ]);
+  });
+
+  it("says why a Steam sign-in failed", () => {
+    const store = new TuiStore();
+
+    store.set({ steam: { error: "Steam sign-in was cancelled.", status: "off" } });
+
+    const { app } = open(store);
+
+    assert.ok(app.find("Steam sign-in was cancelled."));
+  });
+
+  it("shows every field on a 24-row terminal", () => {
+    const { app } = open(new TuiStore(), 80, 24);
+
+    for (const label of [
+      "FOLDER",
+      "INSTRUCTIONS",
+      "SLUG",
+      "MODEL",
+      "STEAM WISHLIST",
+      "use your Steam wishlist",
+    ]) {
+      assert.ok(app.find(label), label);
+    }
   });
 
   it("moves between one-line fields with the arrows, but not out of INSTRUCTIONS", () => {

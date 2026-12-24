@@ -5,10 +5,14 @@ export interface SetupForm {
   dir: string;
   runner: "claude" | "codex";
   model: string;
+  /** Whether the game takes the connected Steam wishlist as references. */
+  steam: boolean;
 }
 
 /** Semantic actions the keyboard dispatches; the controller owns behavior. */
 export interface AppController {
+  /** Open Steam's sign-in page and connect the profile it proves. */
+  connectSteam: () => void;
   submitSetup: (form: SetupForm) => void;
   /** The slug the form would resolve to (explicit → folder name → idea words). */
   previewSlug: (form: SetupForm) => string | null;

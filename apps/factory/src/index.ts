@@ -23,6 +23,14 @@ import { isRunner, RUNNERS } from "./runner.ts";
 import { runAgent } from "./orchestrator.ts";
 import { createConsoleReporter } from "./reporter.ts";
 import {
+  findSteamAccount,
+  forgetSteamAccount,
+  savedSteamAccount,
+  saveSteamAccount,
+} from "./steam-account.ts";
+import { openBrowser, signInWithSteam } from "./steam-sign-in.ts";
+import { countWishlist, PRIVATE_WISHLIST } from "./steam-wishlist.ts";
+import {
   approvalPending,
   blackboard,
   hasExistingProject,
@@ -155,6 +163,8 @@ const toInt = (v: string | undefined, fallback: number, min = 0) => {
   return Number.isSafeInteger(n) && n >= min ? n : fallback;
 };
 
+const steamFor = (skipped: boolean) => (skipped ? undefined : (savedSteamAccount() ?? undefined));
+
 const startCommand = defineCommand({
   args: {
     "auto-deploy": {
@@ -218,6 +228,11 @@ const startCommand = defineCommand({
       default: "",
       description: `Model for the runner (default ${defaultModelFor("claude")} for claude, ${defaultModelFor("codex")} for codex; pass a cheaper tier for a budget run).`,
       type: "string",
+    },
+    "no-steam": {
+      description:
+        "Start this game without the connected Steam wishlist (vg-factory steam connects one).",
+      type: "boolean",
     },
     "no-tui": {
       description:
@@ -285,10 +300,17 @@ const startCommand = defineCommand({
     const explicit = isGiven(given) ? requireSlug(given) : undefined;
 
     if (interactive) {
-      runTui({ ...knobs, dir: args.option("dir"), slug: explicit });
+      runTui({
+        ...knobs,
+        dir: args.option("dir"),
+        slug: explicit,
+        steam: !args.flag("no-steam"),
+      });
 
       return;
     }
+
+    const steam = steamFor(args.flag("no-steam"));
 
     let slug = deriveSlug({
       dir: args.option("dir"),
@@ -311,7 +333,9 @@ const startCommand = defineCommand({
     const bb = blackboard(workspace);
     const fresh = !existsSync(bb.state);
 
-    if (fresh && !knobs.idea && !isGiven(context) && !hasExistingProject(workspace)) {
+    const seeded = isGiven(knobs.idea) || isGiven(context) || steam !== undefined;
+
+    if (fresh && !seeded && !hasExistingProject(workspace)) {
       const contextAttempted = Boolean(args.option("context").trim());
       log.error(
         contextAttempted
@@ -321,7 +345,7 @@ const startCommand = defineCommand({
       process.exit(1);
     }
 
-    const started = await runAgent({ ...knobs, slug, workspace }, createConsoleReporter());
+    const started = await runAgent({ ...knobs, slug, steam, workspace }, createConsoleReporter());
 
     if (!started) {
       process.exit(1);
@@ -427,6 +451,62 @@ const approveCommand = defineCommand({
   },
 });
 
+const steamCommand = defineCommand({
+  args: {
+    disconnect: { description: "Forget the connected profile.", type: "boolean" },
+    profile: {
+      description:
+        "Profile URL, SteamID or custom URL name, to connect without a browser. Optional: with none, Steam's sign-in page opens.",
+      required: false,
+      type: "positional",
+    },
+  },
+  meta: {
+    description:
+      "Connect a Steam profile, so new games take its wishlist as references for ideas and looks. Run it again to check the connection.",
+    name: "steam",
+  },
+  run: async (args) => {
+    if (args.flag("disconnect")) {
+      log.success(forgetSteamAccount() ? "Steam disconnected." : "No Steam profile was connected.");
+
+      return;
+    }
+
+    const profile = args.positional("profile");
+    const saved = isGiven(profile) ? null : savedSteamAccount();
+
+    try {
+      let account = saved;
+
+      if (isGiven(profile)) {
+        account = await findSteamAccount(profile);
+      }
+
+      account ??= await signInWithSteam((url) => {
+        log.info(`Sign in with Steam in your browser: ${url}`);
+        openBrowser(url);
+      });
+
+      saveSteamAccount(account);
+      log.success(`Connected to Steam as ${account.name}.`);
+
+      const games = await countWishlist(account);
+
+      if (games === 0) {
+        log.warn(PRIVATE_WISHLIST);
+      } else {
+        log.info(
+          `${games} wishlist games. New games use the most wanted ones as references; --no-steam skips them.`,
+        );
+      }
+    } catch (error) {
+      log.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
+  },
+});
+
 await runMain({
   fallback: "start",
   meta: {
@@ -438,6 +518,7 @@ await runMain({
     approve: approveCommand,
     start: startCommand,
     status: statusCommand,
+    steam: steamCommand,
     stop: stopCommand,
   },
 });

@@ -68,6 +68,9 @@ and it lands on the **setup screen**:
   (`{slug}.vibedgames.com` + the default workspace name); leave it blank and
   it's derived from the folder name, else the instructions — the hint shows
   the resolved subdomain live.
+- **STEAM WISHLIST** — optional. `ENTER` signs in with Steam in your browser.
+  Once connected, `↑`/`↓` turns the wishlist on or off for this game. With it
+  on, INSTRUCTIONS can stay empty if you name the game in SLUG.
 - **MODEL** — optional. A stepper (`⇅`): `↑`/`↓` cycles fable / opus /
   sonnet (claude) and gpt-5.6-sol / gpt-5.5 (codex). Defaults to the launch
   flags; `--model` covers anything not in the menu.
@@ -177,6 +180,34 @@ Pass `--context` to steer the build with more than a one-liner. It accepts:
 The brief is written to `<dir>/.vgfactory/context.md` and every subagent reads it
 first. With `--context`, `--idea` is optional.
 
+### Using your Steam wishlist as references
+
+Connect a Steam profile once, and every new game starts from what you want to play:
+
+```bash
+pnpm steam                                        # sign in with Steam in the browser
+pnpm steam https://steamcommunity.com/id/<name>   # or name a public profile, with no browser
+pnpm steam --disconnect
+```
+
+An installed factory runs the same command as `vg-factory steam`. The factory
+stores your SteamID and profile name in `~/.config/vg/steam.json`. Your Steam password goes to
+Steam alone, and nothing is sent to Vibedgames.
+
+Before the `concept` phase, the factory reads your 40 most wanted games into
+`<dir>/.vgfactory/steam/`. `wishlist.md` holds their tags, pitches and media links. The first 12
+games also get their key art and three screenshots as files. Adult games, DLC and soundtracks
+are left out. The creative director uses the list to pick directions, and the visual director uses
+it to set the look. Games past the concept phase are not changed. `--no-steam` leaves the
+wishlist out of one game.
+
+The media belongs to its studios. The agents are told to borrow in words (a palette, a camera, a
+pace) and never to pass the images to `vg generate` or ship them.
+
+Steam shows a wishlist only when **Game details** is Public in your
+[privacy settings](https://steamcommunity.com/my/edit/settings). Signing in does not change that,
+so the command says when it finds no games. A game still starts if Steam can't be reached.
+
 ## How it works
 
 A single Node process runs the agent's **durable phase machine**. Each phase
@@ -245,6 +276,7 @@ survives restarts and individual context windows):
 - `spec.md` — the game design (designer)
 - `backlog.json` — prioritized work, `[{id,title,detail,role,priority,status}]` (director)
 - `context.md` — optional operator brief / reference (from `--context`), read first by every subagent
+- `steam/` — your Steam wishlist as references, when connected (`wishlist.md` and images)
 - `next.json` — the current assignment `{role, type, task}` (director → work phase)
 - `playtest.md` — QA findings
 - `journal.md` — append-only history every subagent writes to
@@ -341,7 +373,7 @@ From the repo root, target the package with `-F`:
 pnpm -F @vibedgames/factory start <slug> --idea "<one-line idea>"
 ```
 
-The `start`, `stop`, `status`, and `approve-game` scripts each run
+The `start`, `stop`, `status`, `steam`, and `approve-game` scripts each run
 `node src/index.ts <cmd>` (`approve-game` runs `approve`: pnpm 12's builtin
 `pnpm approve` would shadow a script named `approve`); everything after the
 script name (the slug and any flags) is passed straight through. `pnpm typecheck` runs `tsrs --noEmit`.
@@ -366,6 +398,7 @@ script name (the slug and any flags) is passed straight through. `pnpm typecheck
 | `--skip-ship`       | off                              | Never prepare a release at all (use while testing).                                                                                                        |
 | `--dir`             | `~/vibedgames/<slug>`            | Project directory. In this checkout the default is `apps/factory/.workspaces/<slug>`.                                                                      |
 | `--guarded`         | off                              | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                       |
+| `--no-steam`        | off                              | Start this game without the connected Steam wishlist.                                                                                                      |
 | `--no-tui`          | off                              | Plain streamed logs instead of the interactive dashboard (automatic when not a TTY).                                                                       |
 
 Re-running `pnpm start <slug>` **resumes** from the saved phase.
@@ -376,6 +409,7 @@ Re-running `pnpm start <slug>` **resumes** from the saved phase.
 pnpm approve-game <slug>   # grant one deployment of the current build
 pnpm status  <slug>   # show phase / shipped / live URL / pending approval (--json for machine output)
 pnpm stop    <slug>   # graceful stop after the current step
+pnpm steam [profile]  # connect a Steam wishlist, or check the connection (--disconnect forgets it)
 ```
 
 ## ⚠️ Safety & cost

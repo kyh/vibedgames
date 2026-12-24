@@ -27,7 +27,7 @@ export const createApp = ({
     const snapshot = store.getSnapshot();
 
     if (snapshot.screen === "setup") {
-      setup.view(frame, snapshot.setupError);
+      setup.view(frame, snapshot);
     } else {
       dashboard.view(frame, snapshot, now());
     }
@@ -37,7 +37,7 @@ export const createApp = ({
     const snapshot = store.getSnapshot();
 
     if (snapshot.screen === "setup") {
-      setup.keys(key);
+      setup.keys(key, snapshot.steam);
     } else {
       dashboard.keys(key, snapshot);
     }

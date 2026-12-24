@@ -96,7 +96,7 @@ const banner = (setup: RunSetup) => {
       `🎮 Vibedgames factory — autonomous game agent`,
       ``,
       `Game:      ${setup.slug}`,
-      `Idea:      ${setup.idea || "(from existing project / context)"}`,
+      `Idea:      ${setup.idea || "(from the project, context or Steam wishlist)"}`,
       `Model:     ${setup.model} (via ${setup.runner})`,
       `Game dir:  ${setup.workspace}`,
       setup.existingProject ? `Source:    building on existing files in the game dir` : null,

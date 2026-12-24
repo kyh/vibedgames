@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Role, RoleName } from "./agents.ts";
@@ -30,6 +30,8 @@ import {
 } from "./state.ts";
 import type { AgentState, Blackboard, Phase } from "./state.ts";
 import { repeatWhile } from "./repeat-while.ts";
+import type { SteamAccount } from "./steam-account.ts";
+import { PRIVATE_WISHLIST, pullWishlist } from "./steam-wishlist.ts";
 import type { StudioSession } from "./studio.ts";
 import { assignmentForTurn, verifyHandoff } from "./studio.ts";
 import { appendSpan } from "./trace.ts";
@@ -87,6 +89,8 @@ export interface AgentOptions {
   context?: string;
   /** Optional reference directory the subagents are granted read access to. */
   contextDir?: string;
+  /** The connected Steam profile whose wishlist a new game takes as references. */
+  steam?: SteamAccount;
   /** Receives stop handles once the loop owns the workspace lock. */
   registerControls?: (controls: RunControls) => void;
   /** Runs right before a force-quit exits, e.g. to restore the terminal. */
@@ -267,6 +271,30 @@ const announceRun = (
   }
 };
 
+const pullSteamReferences = async (bb: Blackboard, account: SteamAccount, reporter: Reporter) => {
+  reporter.info(`Reading ${account.name}'s Steam wishlist…`);
+
+  try {
+    const games = await pullWishlist(account, bb.steam);
+
+    if (games === 0) {
+      reporter.warn(PRIVATE_WISHLIST);
+
+      return;
+    }
+
+    reporter.info(`Steam: ${games} wishlist games are references for the concept and look.`);
+    appendJournal(bb, `steam: ${games} wishlist games saved in .vgfactory/steam as references.`);
+  } catch (error) {
+    reporter.warn(
+      `Could not read the Steam wishlist: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+};
+
+const hasSeed = (bb: Blackboard, state: AgentState) =>
+  state.idea !== "" || state.existingProject || existsSync(bb.context) || existsSync(bb.wishlist);
+
 const qualityGate = async (
   bb: Blackboard,
   role: RoleName,
@@ -437,6 +465,20 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
   announceRun(bb, opts, state, repoRoot, reporter);
   reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
+
+  if (state.phase === "concept") {
+    if (opts.steam === undefined) {
+      rmSync(bb.steam, { force: true, recursive: true });
+    } else {
+      await pullSteamReferences(bb, opts.steam, reporter);
+    }
+
+    if (!hasSeed(bb, state)) {
+      reporter.error("Nothing to build from: describe the game with --idea and start it again.");
+      blocked = true;
+      stopping = true;
+    }
+  }
 
   const sleepUnlessStopping = async (ms: number) => {
     const step = 250;

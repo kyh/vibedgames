@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 
 import { matchesShortcut, paint, text, widthOf, wrap } from "tui";
-import type { Frame, Key } from "tui";
+import type { Color, Frame, Key } from "tui";
 
 import { hasExistingProject } from "../state.ts";
 import type { AppController, SetupForm } from "./controller.ts";
@@ -9,6 +9,7 @@ import { drawKeyBar, drawPanel, drawParts, KEY_BAR_ROWS, style, truncate } from 
 import type { Part } from "./draw.ts";
 import { createPong, PADDLE_H, pongPlayable } from "./pong.ts";
 import type { Solid } from "./pong.ts";
+import type { Snapshot, SteamLink } from "./store.ts";
 import { createTextField } from "./text-field.ts";
 import { color } from "./theme.ts";
 import { FACTORY_WORDMARK, VG_WORDMARK } from "./wordmark.ts";
@@ -70,9 +71,10 @@ const FOLDER_FIELD = 0;
 const IDEA_FIELD = 1;
 const SLUG_FIELD = 2;
 const MODEL_FIELD = 3;
-const FIELD_COUNT = 4;
+const STEAM_FIELD = 4;
+const FIELD_COUNT = 5;
 const IDEA_ROWS = 3;
-const MODEL_FOCUSED_BG = "#232333";
+const PICKER_FOCUSED_BG = "#232333";
 const SUBTITLE = "VIBEDGAMES // autonomous game studio";
 
 const randomIdeaExample = () =>
@@ -97,16 +99,28 @@ const dirHintFor = (
     : "empty folder — the agent starts from scratch";
 };
 
-const slugHintFor = (slug: string, preview: string | null) => {
+const ideaHintFor = (adopting: boolean, wishlistOn: boolean) => {
+  if (adopting) {
+    return "extra direction for the existing project";
+  }
+
+  return wishlistOn
+    ? "what should it build? empty: your wishlist decides"
+    : "what should it build? needed when starting from scratch";
+};
+
+const slugHintFor = (slug: string, preview: string | null, wishlistOn: boolean) => {
   if (slug.trim()) {
     return preview !== null && preview !== ""
       ? `deploys to ${preview}.vibedgames.com`
       : "invalid — lowercase letters, digits, hyphens";
   }
 
-  return preview !== null && preview !== ""
-    ? `auto: ${preview}.vibedgames.com`
+  const unnamedHint = wishlistOn
+    ? "name the game here if INSTRUCTIONS is empty"
     : "derived from the folder or instructions";
+
+  return preview !== null && preview !== "" ? `auto: ${preview}.vibedgames.com` : unnamedHint;
 };
 
 const ideaKeys = [
@@ -120,6 +134,89 @@ const fieldKeys = [
   { keys: "ENTER", label: "START" },
   { keys: "ESC", label: "QUIT" },
 ];
+
+const steamKeys = [
+  { keys: "ENTER", label: "SIGN IN WITH STEAM" },
+  { keys: "TAB", label: "SKIP" },
+  { keys: "ESC", label: "QUIT" },
+];
+
+const waitingKeys = [
+  { keys: "TAB", label: "SKIP" },
+  { keys: "ESC", label: "QUIT" },
+];
+
+const connectedKeys = [
+  { keys: "↑↓", label: "ON/OFF" },
+  { keys: "ENTER", label: "START" },
+  { keys: "TAB", label: "NEXT FIELD" },
+  { keys: "ESC", label: "QUIT" },
+];
+
+const keysFor = (focus: number, steam: SteamLink) => {
+  if (focus === IDEA_FIELD) {
+    return ideaKeys;
+  }
+
+  if (focus !== STEAM_FIELD) {
+    return fieldKeys;
+  }
+
+  if (steam.status === "connected") {
+    return connectedKeys;
+  }
+
+  return steam.status === "off" ? steamKeys : waitingKeys;
+};
+
+interface Picker {
+  label: string;
+  value: string;
+  hint: string;
+  hintTone: Color;
+  arrows: boolean;
+}
+
+const steamPicker = (steam: SteamLink, used: boolean) => {
+  const label = "STEAM WISHLIST";
+
+  switch (steam.status) {
+    case "signing-in": {
+      return {
+        hint:
+          steam.url === null
+            ? "opening your browser"
+            : `finish in your browser, or open ${steam.url}`,
+        hintTone: color.accent,
+        label,
+        arrows: false,
+        value: "signing in…",
+      } satisfies Picker;
+    }
+
+    case "connected": {
+      return {
+        hint: used
+          ? `✓ ${steam.account.name}'s wishlist inspires the idea and look`
+          : `${steam.account.name}'s wishlist is not used for this game`,
+        hintTone: used ? color.ok : color.faint,
+        label,
+        arrows: true,
+        value: used ? "on" : "off",
+      } satisfies Picker;
+    }
+
+    default: {
+      return {
+        hint: steam.error ?? "use your Steam wishlist to inspire the idea and look",
+        hintTone: steam.error === null ? color.faint : color.warn,
+        label,
+        arrows: false,
+        value: "not connected",
+      } satisfies Picker;
+    }
+  }
+};
 
 const centered = (outer: number, inner: number) => Math.round((outer - inner) / 2);
 
@@ -171,40 +268,44 @@ const drawTitle = (frame: Frame, title: Solid, lines: Part[]) => {
   );
 };
 
-const drawModelRow = (
+const drawPickerRow = (
   frame: Frame,
   x: number,
   y: number,
   fieldWidth: number,
-  picked: ModelChoice,
+  picker: Picker,
   focused: boolean,
 ) => {
-  const bg = focused ? MODEL_FOCUSED_BG : color.ghost;
+  const bg = focused ? PICKER_FOCUSED_BG : color.ghost;
   const rect = { columns: fieldWidth - 2, rows: 1, x: x + 2, y: y + 1 };
 
-  drawLabel(frame, x, y, fieldWidth, "MODEL", focused);
+  drawLabel(frame, x, y, fieldWidth, picker.label, focused);
   paint(frame, rect, { bg });
   text(
     frame,
     rect.x + 1,
     rect.y,
-    picked.name,
+    picker.value,
     style(focused ? color.text : color.dim, {}, bg),
     rect,
   );
-  text(
-    frame,
-    rect.x + rect.columns - 2,
-    rect.y,
-    "⇅",
-    style(focused ? color.accent : color.faint, {}, bg),
-  );
-  text(frame, x + 2, y + 2, picked.description, style(color.faint));
+
+  if (picker.arrows) {
+    text(
+      frame,
+      rect.x + rect.columns - 2,
+      rect.y,
+      "⇅",
+      style(focused ? color.accent : color.faint, {}, bg),
+    );
+  }
+
+  text(frame, x + 2, y + 2, truncate(picker.hint, fieldWidth - 2), style(picker.hintTone));
 };
 
 /**
- * The setup screen: the form that collects a new game's folder, instructions, slug and model,
- * over a game of pong. It keeps its own values while it's shown.
+ * The setup screen: the form that collects a new game's folder, instructions, slug, model
+ * and Steam wishlist, over a game of pong. It keeps its own values while it's shown.
  */
 export const createSetupScreen = (controller: AppController, prefill: SetupForm) => {
   const folder = createTextField(prefill.dir);
@@ -225,6 +326,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
 
   let focus = FOLDER_FIELD;
   let modelIdx = 0;
+  let useSteam = prefill.steam;
 
   const choice = () => modelChoices[modelIdx] ?? modelChoices[0];
 
@@ -239,11 +341,43 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       model: picked.model,
       runner: picked.runner,
       slug: slug.value(),
+      steam: useSteam,
     });
   };
 
-  const keys = (key: Key) => {
+  const pickerKeys = (key: Key, steam: SteamLink) => {
+    const steps = key.name === "up" || key.name === "down";
+
+    if (focus === MODEL_FIELD && steps) {
+      const step = key.name === "down" ? 1 : modelChoices.length - 1;
+
+      modelIdx = (modelIdx + step) % modelChoices.length;
+
+      return true;
+    }
+
+    if (focus === STEAM_FIELD && steps && steam.status === "connected") {
+      useSteam = !useSteam;
+
+      return true;
+    }
+
+    if (focus === STEAM_FIELD && key.name === "enter" && steam.status !== "connected") {
+      useSteam = true;
+      controller.connectSteam();
+
+      return true;
+    }
+
+    return false;
+  };
+
+  const keys = (key: Key, steam: SteamLink) => {
     const field = fields[focus];
+
+    if (pickerKeys(key, steam)) {
+      return;
+    }
 
     field?.keys(key, focus === IDEA_FIELD ? undefined : submit);
 
@@ -253,24 +387,24 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       focus = (focus + FIELD_COUNT - 1) % FIELD_COUNT;
     } else if (matchesShortcut(key, "tab")) {
       focus = (focus + 1) % FIELD_COUNT;
-    } else if (key.name === "down" && focus === MODEL_FIELD) {
-      modelIdx = (modelIdx + 1) % modelChoices.length;
-    } else if (key.name === "up" && focus === MODEL_FIELD) {
-      modelIdx = (modelIdx + modelChoices.length - 1) % modelChoices.length;
     } else if (key.name === "down" && focus !== IDEA_FIELD) {
       focus = (focus + 1) % FIELD_COUNT;
     } else if (key.name === "up" && focus !== IDEA_FIELD) {
       focus = (focus + FIELD_COUNT - 1) % FIELD_COUNT;
-    } else if (key.name === "enter" && focus === MODEL_FIELD) {
+    } else if (key.name === "enter" && focus >= MODEL_FIELD) {
       submit();
     }
   };
 
-  const view = (frame: Frame, error: string | null) => {
+  const view = (
+    frame: Frame,
+    { setupError: error, steam }: Pick<Snapshot, "setupError" | "steam">,
+  ) => {
     const { columns: width, rows: height } = frame.rect;
     const formWidth = Math.min(64, Math.max(40, width - 8));
     const fieldWidth = formWidth - 6;
-    const showWordmark = height >= 33 && width >= 66;
+    const showWordmark = height >= 37 && width >= 66;
+    const gap = height >= 30 ? 1 : 0;
 
     const titleLines: Part[] = showWordmark
       ? [
@@ -282,8 +416,9 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
     const titleWidth = Math.max(widthOf(SUBTITLE), ...titleLines.map(([line]) => widthOf(line)));
     const titleHeight = titleLines.length + 1;
     const errorLines = error !== null && error !== "" ? wrap(`✘ ${error}`, formWidth - 6) : [];
-    const cardHeight = 2 + 4 + (IDEA_ROWS + 3) + 4 + 4 + errorLines.length + 1;
-    const columnHeight = titleHeight + 1 + cardHeight;
+    const fieldRows = 3 * FIELD_COUNT + (IDEA_ROWS - 1);
+    const cardHeight = 2 + gap + fieldRows + gap * FIELD_COUNT + errorLines.length;
+    const columnHeight = titleHeight + gap + cardHeight;
     const columnTop = Math.max(0, Math.floor((height - KEY_BAR_ROWS - columnHeight) / 2));
 
     const title: Solid = {
@@ -296,7 +431,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
     const card: Solid = {
       height: cardHeight,
       left: centered(width, formWidth),
-      top: columnTop + titleHeight + 1,
+      top: columnTop + titleHeight + gap,
       width: formWidth,
     };
 
@@ -310,7 +445,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       { columns: card.width, rows: card.height, x: card.left, y: card.top },
       {
         borderColor: color.borderActive,
-        padding: { left: 2, right: 2, top: 1 },
+        padding: { left: 2, right: 2, top: gap },
         title: " NEW GAME ",
       },
     );
@@ -325,9 +460,11 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       model: prefill.model,
       runner: prefill.runner,
       slug: slug.value(),
+      steam: useSteam,
     });
 
     const slugValue = slug.value();
+    const wishlistOn = useSteam && steam.status === "connected";
 
     const rows = [
       {
@@ -341,9 +478,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       },
       {
         field: idea,
-        hint: adopting
-          ? "extra direction for the existing project"
-          : "what should it build? needed when starting from scratch",
+        hint: ideaHintFor(adopting, wishlistOn),
         hintTone: color.faint,
         index: IDEA_FIELD,
         label: "INSTRUCTIONS",
@@ -352,7 +487,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       },
       {
         field: slug,
-        hint: slugHintFor(slugValue, preview),
+        hint: slugHintFor(slugValue, preview, wishlistOn),
         hintTone:
           slugValue.trim() && (preview === null || preview === "") ? color.warn : color.faint,
         index: SLUG_FIELD,
@@ -383,18 +518,34 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
         truncate(row.hint, fieldWidth - 2) || " ",
         style(row.hintTone),
       );
-      y += row.rows + 3;
+      y += row.rows + 2 + gap;
     }
 
-    drawModelRow(frame, inner.x, y, fieldWidth, choice(), focus === MODEL_FIELD);
-    y += 4;
+    const pickers = [
+      {
+        index: MODEL_FIELD,
+        picker: {
+          hint: choice().description,
+          hintTone: color.faint,
+          label: "MODEL",
+          arrows: true,
+          value: choice().name,
+        } satisfies Picker,
+      },
+      { index: STEAM_FIELD, picker: steamPicker(steam, useSteam) },
+    ];
+
+    for (const { index, picker } of pickers) {
+      drawPickerRow(frame, inner.x, y, fieldWidth, picker, focus === index);
+      y += 3 + gap;
+    }
 
     for (const line of errorLines) {
       text(frame, inner.x, y, line, style(color.err));
       y += 1;
     }
 
-    drawKeyBar(frame, height - KEY_BAR_ROWS, width, focus === IDEA_FIELD ? ideaKeys : fieldKeys);
+    drawKeyBar(frame, height - KEY_BAR_ROWS, width, keysFor(focus, steam));
   };
 
   return { keys, view };

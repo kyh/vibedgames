@@ -131,10 +131,10 @@ const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
   const { setup, state, running, stopping, paused } = snapshot;
   const status = runStatus(running, stopping, paused);
 
-  const idea =
-    setup === null || setup.idea === undefined || setup.idea === ""
-      ? "(existing project)"
-      : setup.idea;
+  const unseeded =
+    setup?.existingProject === false ? "(from your references)" : "(existing project)";
+
+  const idea = setup === null || setup.idea === "" ? unseeded : setup.idea;
 
   const left = 16 + (setup?.slug.length ?? 0);
 

@@ -24,11 +24,15 @@ import {
   requestApproval,
   setDirective,
 } from "../state.ts";
+import { savedSteamAccount, saveSteamAccount } from "../steam-account.ts";
+import type { SteamAccount } from "../steam-account.ts";
+import { openBrowser, signInWithSteam } from "../steam-sign-in.ts";
 import { createApp } from "./app.ts";
 import type { AppController, SetupForm } from "./controller.ts";
 import { readBacklog } from "./backlog.ts";
 import { TuiSink } from "./sink.ts";
 import { TuiStore } from "./store.ts";
+import type { SteamLink } from "./store.ts";
 
 /** Everything the CLI hands the interactive app. slug/idea/dir are optional —
  * missing pieces are collected on the setup screen. */
@@ -49,6 +53,8 @@ export interface TuiLaunch {
   noShip: boolean;
   autoDeploy: boolean;
   skipPermissions: boolean;
+  /** Whether the setup screen starts with a connected Steam wishlist in use. */
+  steam: boolean;
   context?: string;
   contextDir?: string;
 }
@@ -59,6 +65,7 @@ interface RunConfig {
   workspace: string;
   runner: Runner;
   model: string;
+  steam?: SteamAccount;
 }
 
 const expandPath = (raw: string) => {
@@ -75,6 +82,14 @@ const expandPath = (raw: string) => {
   return path.resolve(process.cwd(), p);
 };
 
+const steamFor = (form: SetupForm, link: SteamLink) =>
+  form.steam && link.status === "connected" ? link.account : undefined;
+
+const unnamedError = (steam: SteamAccount | undefined) =>
+  steam === undefined
+    ? "What kind of game? Describe it in INSTRUCTIONS — or point FOLDER at an existing project."
+    : "Name the game in SLUG to let your Steam wishlist inspire it — or describe it in INSTRUCTIONS.";
+
 /**
  * The interactive factory app. Runs the tui dashboard, collects a game
  * config on the setup screen when the CLI didn't provide one, and starts /
@@ -83,6 +98,12 @@ const expandPath = (raw: string) => {
  */
 export const runTui = (launch: TuiLaunch) => {
   const store = new TuiStore();
+  const connected = savedSteamAccount();
+
+  if (connected !== null) {
+    store.set({ steam: { account: connected, status: "connected" } });
+  }
+
   const sink = new TuiSink(store);
 
   let app: ReturnType<typeof runApp> | null = null;
@@ -160,6 +181,7 @@ export const runTui = (launch: TuiLaunch) => {
       runner: config.runner,
       skipPermissions: launch.skipPermissions,
       slug: config.slug,
+      steam: config.steam,
       workspace: config.workspace,
     };
 
@@ -174,6 +196,24 @@ export const runTui = (launch: TuiLaunch) => {
     };
 
     void run();
+  };
+
+  const connectSteam = async () => {
+    store.set({ steam: { status: "signing-in", url: null } });
+
+    try {
+      const account = await signInWithSteam((url) => {
+        store.set({ steam: { status: "signing-in", url } });
+        openBrowser(url);
+      });
+
+      saveSteamAccount(account);
+      store.set({ steam: { account, status: "connected" } });
+    } catch (error) {
+      store.set({
+        steam: { error: error instanceof Error ? error.message : String(error), status: "off" },
+      });
+    }
   };
 
   const controller: AppController = {
@@ -191,6 +231,11 @@ export const runTui = (launch: TuiLaunch) => {
       store.set({
         approvalPending: approvalPending(bb, store.getSnapshot().state?.lastApproval ?? null),
       });
+    },
+    connectSteam: () => {
+      if (store.getSnapshot().steam.status === "off") {
+        void connectSteam();
+      }
     },
     continueNow: () => {
       controls?.continueNow();
@@ -282,12 +327,12 @@ export const runTui = (launch: TuiLaunch) => {
 
       const dir = form.dir.trim() ? expandPath(form.dir) : undefined;
       const idea = form.idea.trim();
+      const steam = steamFor(form, store.getSnapshot().steam);
       let slug = deriveSlug({ dir, idea: idea || undefined, slug: explicit || undefined });
 
       if (slug === null || slug === "") {
         store.set({
-          setupError:
-            "What kind of game? Describe it in INSTRUCTIONS — or point FOLDER at an existing project.",
+          setupError: unnamedError(steam),
         });
 
         return;
@@ -300,12 +345,9 @@ export const runTui = (launch: TuiLaunch) => {
       const workspace = resolveWorkspace(slug, dir);
       const fresh = !existsSync(blackboard(workspace).state);
 
-      if (
-        fresh &&
-        !idea &&
-        (launch.context === undefined || launch.context === "") &&
-        !hasExistingProject(workspace)
-      ) {
+      const seeded = idea !== "" || (launch.context ?? "") !== "" || steam !== undefined;
+
+      if (fresh && !seeded && !hasExistingProject(workspace)) {
         store.set({
           setupError:
             "That folder is empty — describe the game to build in INSTRUCTIONS, or point FOLDER at an existing project.",
@@ -314,7 +356,7 @@ export const runTui = (launch: TuiLaunch) => {
         return;
       }
 
-      startRun({ idea, model: form.model, runner: form.runner, slug, workspace });
+      startRun({ idea, model: form.model, runner: form.runner, slug, steam, workspace });
     },
     togglePause: () => {
       if (!loopActive) {
@@ -350,6 +392,7 @@ export const runTui = (launch: TuiLaunch) => {
     model: launch.model,
     runner: launch.runner,
     slug: launch.slug ?? "",
+    steam: launch.steam,
   };
 
   const running = runApp(createApp({ controller, prefill, store }));
