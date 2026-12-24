@@ -11,7 +11,7 @@
     "status": "node src/index.ts status",
     "approve-game": "node src/index.ts approve",
     "clean": "rm -rf .turbo .cache node_modules .workspaces dist",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
     "build:npm": "pnpm build && node scripts/build.ts"
   },

@@ -9,7 +9,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test": "node --test \"tools/*.test.mts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@fontsource/russo-one": "^5.2.6",

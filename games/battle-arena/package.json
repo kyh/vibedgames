@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test": "node tools/verify-timing.mts && node --test tools/verify-logic.mts tools/verify-netcode.mts tools/verify-handover.mts",
     "test:online": "node tools/two-client.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@repo/embed": "workspace:*",

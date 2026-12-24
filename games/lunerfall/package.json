@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "node tools/sim.mts && node tools/netcode.mts",
     "test:online": "node tools/two-client.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@repo/embed": "workspace:*",

@@ -23,7 +23,7 @@
     "lint:streets": "node tools/street-lint.ts",
     "test": "node tools/test-world.mts",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@dimforge/rapier3d": "0.21.0",

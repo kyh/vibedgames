@@ -11,7 +11,7 @@
     "test": "node --test \"tools/*-smoke.mts\"",
     "test:online": "node tools/two-client.mts",
     "test:seed": "node tools/seed-check.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@repo/embed": "workspace:*",

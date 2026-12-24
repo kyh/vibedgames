@@ -6,7 +6,7 @@
 
 ```bash
 pnpm dev:pong   # http://localhost:5188
-pnpm --filter @repo/pong typecheck   # tsc --noEmit
+pnpm --filter @repo/pong typecheck   # tsrs --noEmit
 pnpm --filter @repo/pong build       # vite build
 pnpm --filter @repo/pong test        # contact shots, the lockstep sim and rollback netcode (node --test)
 pnpm --filter @repo/pong test:online # two browsers against a party server on :8787

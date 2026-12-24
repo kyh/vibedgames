@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "mkdir -p .cache && node --localstorage-file=.cache/test.localstorage --test --test-concurrency=1 \"src/**/*.test.mts\" \"tools/*.test.mts\"",
     "test:online": "node tools/two-client.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@repo/embed": "workspace:*",

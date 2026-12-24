@@ -15,7 +15,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test": "node --test \"tools/*.test.mts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@dimforge/rapier3d": "0.21.0",

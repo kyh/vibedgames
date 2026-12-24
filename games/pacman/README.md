@@ -6,7 +6,7 @@ Three.js maze chase restyled as a Baymax-like plush clinic, driven by webcam fac
 
 ```bash
 pnpm dev:pacman   # http://localhost:5186
-pnpm --filter @repo/pacman typecheck   # tsc --noEmit
+pnpm --filter @repo/pacman typecheck   # tsrs --noEmit
 pnpm --filter @repo/pacman build       # vite build
 pnpm --filter @repo/pacman preview     # vite preview
 ```

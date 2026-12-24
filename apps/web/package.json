@@ -18,7 +18,7 @@
     "preview": "vite preview",
     "r2:lifecycle": "cf r2 buckets lifecycle replace vibedgames-games --rules \"$(cat ./infra/r2/vibedgames-games.lifecycle.json)\" --force",
     "test": "node --test \"src/**/*.test.ts\" \"test/*.test.ts\"",
-    "typecheck": "cf workers types && tsc --noEmit",
+    "typecheck": "cf workers types && tsrs --noEmit",
     "with-env": "dotenv -e ../../.env --"
   },
   "dependencies": {
