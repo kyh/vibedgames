@@ -3,6 +3,7 @@
   "compilerOptions": {
     "lib": ["ES2024", "dom", "dom.iterable"],
     "jsx": "preserve",
+    "types": ["node"],
     "allowImportingTsExtensions": true
   },
   "include": ["src"],

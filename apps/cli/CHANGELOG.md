@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.1 — 2026-12-24
+
+- fix: `vg login` keeps waiting for approval, more slowly, when a request fails or the server errors, instead of ending
+- fix: `vg login` never polls a code that has already expired
+- fix: a saved login goes only to the server it was made on. With `VG_API_URL` pointing elsewhere, set `VG_TOKEN` or run `vg login` there
+- a blank environment variable counts as unset, except `VG_TOKEN`: blank signs the command out
+
 ## 0.13.0 — 2026-12-20
 
 - `vg check net` simulates loss (`--loss`, default 2%: a message held 200 ms, in order) and traces what each page drew for the other player through `__GAME_DIAGNOSTICS__.net`: latency, distance off its path, uneven, frozen and missing frames (`--max-frozen`, `--max-uneven`, `--max-missing`). Jitter is now symmetric (80 ± 40 ms is 40–120 ms), and a body that never moved is not judged smooth

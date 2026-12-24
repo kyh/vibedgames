@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { ServerResponse } from "node:http";
 import { afterEach, describe, it } from "node:test";
 
 import { makeCleanups, makeTestServer } from "../../../test/_helpers.ts";
@@ -62,6 +63,42 @@ describe("awaitDeviceLogin", () => {
 
     assert.equal(login, null);
     assert.equal(polledAt.length, 1);
+  });
+
+  it("treats a dropped connection and a server error as a slow-down, not the end", async () => {
+    const failures: ((res: ServerResponse) => void)[] = [
+      (res) => {
+        res.destroy();
+      },
+      (res) => {
+        res.writeHead(502, { "content-type": "text/html" });
+        res.end("<html>Bad gateway</html>");
+      },
+    ];
+
+    const logins = await Promise.all(
+      failures.map(async (fail) => {
+        let polls = 0;
+
+        const port = await makeTestServer(cleanups, (_req, res) => {
+          polls += 1;
+          fail(res);
+        });
+
+        const login = await awaitDeviceLogin(`http://127.0.0.1:${port}`, {
+          deviceCode: "device-1",
+          expiresIn: 4,
+          interval: 0.02,
+        });
+
+        return { login, polls };
+      }),
+    );
+
+    assert.deepEqual(logins, [
+      { login: null, polls: 1 },
+      { login: null, polls: 1 },
+    ]);
   });
 
   it("throws a denial", async () => {

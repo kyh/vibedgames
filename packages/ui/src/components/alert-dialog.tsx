@@ -4,6 +4,7 @@ import * as React from "react";
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 
 import { cn } from "cn";
+import { alertDialogStore } from "#/lib/alert-dialog.ts";
 import { hasContent } from "#/lib/has-content.ts";
 import { Button } from "#/components/button.tsx";
 
@@ -141,100 +142,23 @@ export {
   AlertDialogTrigger,
 };
 
-/**
- * Imperative global alert dialog. Call `alertDialog.open(title, options)` from
- * anywhere; render <GlobalAlertDialog /> once at the root.
- */
-export interface AlertState {
-  open: boolean;
-  title: React.ReactNode;
-  description?: React.ReactNode;
-  action?: {
-    hidden?: boolean;
-    label?: React.ReactNode;
-    onClick?: () => void | Promise<void>;
-  };
-  cancel?: {
-    hidden?: boolean;
-    label?: React.ReactNode;
-    onClick?: () => void | Promise<void>;
-  };
-}
-
-type Listener = () => void;
-
-const initialAlertState: AlertState = { open: false, title: "" };
-const initialListeners: Listener[] = [];
-
-const alertDialogStore = {
-  emitChange: () => {
-    for (const listener of alertDialogStore.listeners) {
-      listener();
-    }
-  },
-  getSnapshot: () => alertDialogStore.state,
-  listeners: initialListeners,
-  state: initialAlertState,
-  subscribe: (listener: Listener) => {
-    alertDialogStore.listeners.push(listener);
-
-    return () => {
-      alertDialogStore.listeners = alertDialogStore.listeners.filter((l) => l !== listener);
-    };
-  },
-};
-
-export const alertDialog = {
-  close: () => {
-    alertDialogStore.state = { ...alertDialogStore.state, open: false };
-    alertDialogStore.emitChange();
-  },
-  open: (title: React.ReactNode, options: Omit<AlertState, "open" | "title">) => {
-    alertDialogStore.state = { open: true, title, ...options };
-    alertDialogStore.emitChange();
-  },
-};
-
-const runAndClose = async (
-  onClick: (() => void | Promise<void>) | undefined,
-  setPending: (v: boolean) => void,
-) => {
-  setPending(true);
-
-  try {
-    await onClick?.();
-  } finally {
-    setPending(false);
-    alertDialog.close();
+const cancelWhenDismissed = (open: boolean) => {
+  if (!open) {
+    void alertDialogStore.choose("cancel");
   }
 };
 
 export const GlobalAlertDialog = () => {
-  const [pendingAction, setPendingAction] = React.useState(false);
-  const [pendingCancel, setPendingCancel] = React.useState(false);
-
   const alertState = React.useSyncExternalStore(
     alertDialogStore.subscribe,
     alertDialogStore.getSnapshot,
     alertDialogStore.getSnapshot,
   );
 
-  const onOpenChange = (open: boolean) => {
-    if (pendingAction || pendingCancel) {
-      return;
-    }
-
-    if (!open) {
-      void runAndClose(alertState.cancel?.onClick, setPendingCancel);
-    }
-  };
-
-  const onConfirm = () => {
-    void runAndClose(alertState.action?.onClick, setPendingAction);
-  };
+  const { pending } = alertState;
 
   return (
-    <AlertDialog open={alertState.open} onOpenChange={onOpenChange}>
+    <AlertDialog open={alertState.open} onOpenChange={cancelWhenDismissed}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{alertState.title}</AlertDialogTitle>
@@ -244,7 +168,13 @@ export const GlobalAlertDialog = () => {
         )}
         <AlertDialogFooter>
           {alertState.action?.hidden !== true && (
-            <Button onClick={onConfirm} loading={pendingAction}>
+            <Button
+              onClick={() => {
+                void alertDialogStore.choose("action");
+              }}
+              loading={pending === "action"}
+              disabled={pending === "cancel"}
+            >
               {alertState.action?.label ?? "Confirm"}
             </Button>
           )}
@@ -252,9 +182,10 @@ export const GlobalAlertDialog = () => {
             <Button
               variant="secondary"
               onClick={() => {
-                onOpenChange(false);
+                void alertDialogStore.choose("cancel");
               }}
-              loading={pendingCancel}
+              loading={pending === "cancel"}
+              disabled={pending === "action"}
             >
               {alertState.cancel?.label ?? "Close"}
             </Button>
