@@ -222,7 +222,7 @@ const planeIcon = (g: CanvasRenderingContext2D, x: number, y: number, s: number,
   g.restore();
 };
 
-const QUIET = new Set(["clear", "finale", "won"]);
+export const CINEMATIC = new Set(["clear", "finale", "won"]);
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -297,7 +297,7 @@ export class Hud {
       return;
     }
 
-    const cinematic = s.phase === "clear" || s.phase === "finale" || s.phase === "won";
+    const cinematic = CINEMATIC.has(s.phase);
 
     if (!s.results && !s.wrecked && !s.out && !cinematic) {
       this.world(s, scale);
@@ -712,7 +712,7 @@ export class Hud {
       text(g, "SECTOR CLEAR", W / 2, H * 0.34, 46, GOLD, "center", 9);
     }
 
-    if (QUIET.has(s.phase)) {
+    if (CINEMATIC.has(s.phase)) {
       return;
     }
 
@@ -800,14 +800,17 @@ export class Hud {
       ["BEST", String(r.best)],
     ];
 
-    const cw = 136;
+    const cw = 168;
     const x0 = W / 2 - (cw * rows.length) / 2;
+    const top = y + 70;
 
     for (const [i, [k, v]] of rows.entries()) {
       const x = x0 + i * cw;
-      plate(g, x + 4, y + 52, cw - 8, 72);
-      text(g, k, x + cw / 2, y + 72, 12, GOLD, "center");
-      text(g, v, x + cw / 2, y + 100, 24, CREAM, "center");
+      plate(g, x + 5, top, cw - 10, 104, "rgba(48, 40, 92, 0.96)");
+      g.fillStyle = k === "SCORE" ? GOLD : "rgba(255, 198, 50, 0.55)";
+      g.fillRect(x + 5 + 104 * 0.22, top, cw - 10 - 104 * 0.22, 4);
+      text(g, k, x + cw / 2, top + 28, 14, GOLD, "center");
+      text(g, v, x + cw / 2, top + 66, 34, CREAM, "center", 6);
     }
   }
 }

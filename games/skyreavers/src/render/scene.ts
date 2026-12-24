@@ -99,6 +99,30 @@ const victoryOffset = (plane: THREE.Vector3, f: THREE.Vector3, hull: Hull) => {
     .add(V(0, -24, 0));
 };
 
+const homes = new WeakMap<THREE.Object3D, THREE.Vector3>();
+
+const homeOf = (part: THREE.Object3D) => {
+  let home = homes.get(part);
+
+  if (!home) {
+    home = part.position.clone();
+    homes.set(part, home);
+  }
+
+  return home;
+};
+
+const shed = (part: THREE.Object3D, age: number, start: number, push: THREE.Vector3) => {
+  const home = homeOf(part);
+  const t = Math.max(0, age - start);
+  part.position.copy(home).addScaledVector(push, t);
+  part.position.y -= 9 * t + 26 * t * t;
+  part.rotation.set(push.z * 0.05 * t, 0, push.x * -0.04 * t);
+};
+
+const SHED_FROM = [0.55, 0.95, 1.35, 1.75] as const;
+const FIN_SHED = 1.15;
+
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -126,6 +150,8 @@ export class Stage {
   quake = 0;
   celebrate = false;
   private victoryEye: THREE.Vector3 | null = null;
+  private readonly torn: THREE.Vector3[] = [];
+  private shedAge = 0;
   hull: Hull | null = null;
   width = 1;
   height = 1;
@@ -369,6 +395,7 @@ export class Stage {
       }
     }
 
+    this.breakUp(finaleAge);
     s.core.visible = core;
     s.core.rotation.y = clock * 1.39;
 
@@ -657,6 +684,12 @@ export class Stage {
       return false;
     }
 
+    const torn = this.torn.splice(0);
+
+    for (const at of torn) {
+      this.fx.blast(at, 4.2);
+    }
+
     const onHull = () => {
       const x = mix(-84, 84, Math.random());
       const a = Math.random() * Math.PI * 2;
@@ -675,7 +708,28 @@ export class Stage {
       return true;
     }
 
-    return false;
+    return torn.length > 0;
+  }
+
+  private breakUp(age: number) {
+    const s = this.ship;
+    const was = this.shedAge;
+    this.shedAge = age;
+
+    const tear = (part: THREE.Object3D, start: number, push: THREE.Vector3) => {
+      shed(part, age, start, push);
+
+      if (was < start && age >= start && part.visible) {
+        this.torn.push(part.getWorldPosition(new THREE.Vector3()));
+      }
+    };
+
+    for (const [i, wreck] of s.wrecks.entries()) {
+      const home = homeOf(wreck);
+      tear(wreck, SHED_FROM[i] ?? 1, V(home.x * 0.3, 0, home.z * 0.45));
+    }
+
+    tear(s.fins, FIN_SHED, V(26, 6, 0));
   }
 
   /** A slow orbit over the arena: spectating with nobody left, or behind results. */
