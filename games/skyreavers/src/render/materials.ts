@@ -326,6 +326,18 @@ export const glow = (parent: THREE.Object3D, color: number, size: number, opacit
   return sprite;
 };
 
+/** A copy with its own fade radius, so one part can dissolve on its own when the camera is close. */
+export const ownFade = (material: THREE.ShaderMaterial, fade: { value: number }) => {
+  if (!("fade" in material.uniforms)) {
+    return material;
+  }
+
+  const made = material.clone();
+  made.uniforms = { ...material.uniforms, fade };
+
+  return made;
+};
+
 const steadyCopies = new Map<THREE.ShaderMaterial, THREE.ShaderMaterial>();
 
 /** The same look without the sight fade, for planes that must never dissolve. */

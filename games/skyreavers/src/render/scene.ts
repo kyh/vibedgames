@@ -7,7 +7,7 @@ import { FINALE_TIME, shipPosition } from "../sim/ship.ts";
 import type { ShipPlan } from "../sim/ship.ts";
 import type { FoeView } from "../sim/types.ts";
 import { Fx } from "./fx.ts";
-import { steady, uniforms } from "./materials.ts";
+import { ownFade, steady, uniforms } from "./materials.ts";
 import { banditModel, batteryModel, flagshipModel, mineModel } from "./models/foes.ts";
 import type { Flagship } from "./models/foes.ts";
 import { buildPlane, posePlane } from "./models/plane.ts";
@@ -105,6 +105,7 @@ export class Stage {
   private fadeNext = 0;
   private sightNext: THREE.Vector3 | null = null;
   private overhead = 0;
+  private readonly finFade = { value: 0 };
   quake = 0;
   hull: Hull | null = null;
   width = 1;
@@ -122,6 +123,11 @@ export class Stage {
     this.scene.add(this.rain.lines);
     this.world = buildWorld(this.arena);
     this.ship = flagshipModel(this.arena, true);
+    this.ship.fins.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) {
+        o.material = ownFade(o.material, this.finFade);
+      }
+    });
     this.ship.root.visible = false;
 
     for (const [x, y, z] of GUN_BASES) {
@@ -416,6 +422,20 @@ export class Stage {
     this.commit();
   }
 
+  private finNear() {
+    const { fins } = this.ship;
+
+    if (!this.ship.root.visible) {
+      return 0;
+    }
+
+    const at = fins.worldToLocal(this.camera.position.clone());
+    const span = 1 - smooth(46, 56, Math.abs(at.y));
+    const reach = smooth(36, 46, at.x) * (1 - smooth(106, 116, at.x));
+
+    return span * reach * (1 - smooth(16, 36, Math.abs(at.z)));
+  }
+
   private hullOverhead(eye: THREE.Vector3) {
     const { hull } = this;
 
@@ -590,6 +610,7 @@ export class Stage {
 
   private commit() {
     uniforms.fade.value = this.fadeNext;
+    this.finFade.value = Math.max(this.fadeNext, this.finNear() * 70);
     this.fadeNext = 0;
     const seen = this.sightNext;
     const sight = uniforms.sight.value;

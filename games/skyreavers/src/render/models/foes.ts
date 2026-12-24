@@ -224,6 +224,7 @@ const HULL_TOP = 0x2d_3b_55;
 
 export interface Flagship {
   root: THREE.Group;
+  fins: THREE.Group;
   props: THREE.Group[];
   pods: THREE.Group[];
   core: THREE.Group;
@@ -245,9 +246,47 @@ const flagshipSide = (b: Art, s: number) => {
   b.box([-30, 10, s * 27.5], [90, 3.4, 1], C.coral, 0, [0, s * 0.2, 0]);
 };
 
+const finEdge = (y: number) => [53 + (29 * y) / 39, 84 + (16 * y) / 39] as const;
+
+const tailFin = (b: Art, s: number) => {
+  const center = new THREE.Vector3(76, s * 20, 0);
+
+  for (const side of [-1, 1]) {
+    const z = side * 0.7;
+    const at = (x: number, y: number, dz = 0) => [x, s * y, z + side * dz] as const;
+    b.face([at(53, 0), at(82, 39), at(100, 39), at(84, 0)], HULL_TOP, 1, center);
+    const [lo0, hi0] = finEdge(30);
+    const [lo1, hi1] = finEdge(39);
+    b.face(
+      [at(lo0, 30, 0.08), at(lo1, 39, 0.08), at(hi1, 39, 0.08), at(hi0, 30, 0.08)],
+      C.coral,
+      1,
+      center,
+    );
+    const [lo2, hi2] = finEdge(26);
+    b.face(
+      [at(lo2, 26, 0.08), at(lo0, 28, 0.08), at(hi0, 28, 0.08), at(hi2, 26, 0.08)],
+      C.lemon,
+      4,
+      center,
+    );
+
+    for (const t of [0.28, 0.52, 0.76]) {
+      b.rod(at(53 + 31 * t, 1, 0.12), at(82 + 18 * t, 25, 0.12), 0.32, C.ink, 0, 4);
+    }
+
+    insignia(b, at(80, 14, 0.14), 6.2, side);
+  }
+
+  b.rod([53, 0, 0], [82, s * 39, 0], 0.95, C.brass, 0, 6);
+  b.rod([84, 0, 0], [100, s * 39, 0], 0.75, C.iron, 0, 6);
+  b.box([91, s * 39, 0], [19, 1.5, 1.9], C.ink);
+};
+
 export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
   const root = addGroup(parent);
   const b = new Art();
+  const finArt = new Art();
   const props: THREE.Group[] = [];
   const pods: THREE.Group[] = [];
   const mountY = inArena ? -43 : -20;
@@ -304,17 +343,7 @@ export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
       props.push(rotor);
     }
 
-    b.face(
-      [
-        [53, 0, 0],
-        [82, s * 39, 0],
-        [100, s * 39, 0],
-        [84, 0, 0],
-      ],
-      HULL_TOP,
-      1,
-    );
-    b.box([86, s * 33, 0], [18, 4.61, 1.3], C.ink, 1);
+    tailFin(finArt, s);
     b.rod([80, 0, 0], [94, 0, 0], 3.6, C.steel);
   }
 
@@ -345,5 +374,7 @@ export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
   c.make(core, ink.line);
   glow(core, 0xff_86_2a, 52, 0.92);
 
-  return { core, pods, props, root } satisfies Flagship;
+  const fins = finArt.make(root, ink.line);
+
+  return { core, fins, pods, props, root } satisfies Flagship;
 };
