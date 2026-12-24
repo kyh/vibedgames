@@ -1,6 +1,8 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { path } from "./node-path.ts";
+import { CATALOG } from "./agents.ts";
 import type { Role, RoleName } from "./agents.ts";
 import { commandFor, findRepoRoot } from "./config.ts";
 import { runClaude } from "./claude.ts";
@@ -337,17 +339,12 @@ const noteUnreadSkills = (
   return unread;
 };
 
-const findSkills = async (
-  workspace: string,
-  repoRoot: string | null,
-  signal: AbortSignal,
-  reporter: Reporter,
-) => {
+const findSkills = async (workspace: string, repoRoot: string | null, reporter: Reporter) => {
   reporter.info("Getting the latest Vibedgames skills…");
 
-  const { dir, problem } = await prepareSkills({ repoRoot, signal, workspace });
+  const { dir, problem } = await prepareSkills({ repoRoot, workspace });
 
-  if (problem !== null && !signal.aborted) {
+  if (problem !== null) {
     reporter.warn(
       `Could not update the Vibedgames skills: ${truncate(problem, 300)} ${dir === null ? "Agents will read them online instead." : "Using the ones already installed."}`,
     );
@@ -570,7 +567,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       }
 
       if (!stopping && !signal.aborted) {
-        skillsDir = await findSkills(bb.root, repoRoot, signal, reporter);
+        skillsDir = await findSkills(bb.root, repoRoot, reporter);
       }
     } finally {
       clearInterval(stopWatch);
@@ -787,8 +784,8 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     const toolInputs: string[] = [];
 
     const res = await exec({
-      addDirs: [repoRoot, state.contextDir, inspirationDir(state)].filter((d): d is string =>
-        Boolean(d),
+      addDirs: [repoRoot, path.dirname(CATALOG), state.contextDir, inspirationDir(state)].filter(
+        (d): d is string => Boolean(d),
       ),
       bin: useCodex ? codexBin() : claudeBin(),
       cwd: bb.root,

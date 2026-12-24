@@ -40,7 +40,7 @@ test("a picked game's media is downloaded once for every factory", async (t) => 
     "trailer-2.mp4",
   ]);
   assert.match(page, /Pitch: Play Ten\nTags: Cozy, Roguelike/u);
-  assert.match(page, /trailer-1\.mp4: the full trailer "Gameplay", 6 seconds\. .*--frames 7,22,/u);
+  assert.match(page, /trailer-1\.mp4: the full trailer "Gameplay", with sound, 6 seconds/u);
 
   const downloads = () => requests.filter((url) => /^\/(?:images|videos)\//u.test(url)).length;
 

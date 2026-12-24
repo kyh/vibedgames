@@ -93,12 +93,10 @@ const downloadTrailers = async (trailers: StoreMedia[], dir: string, options: St
     }
 
     const { about, file, url } = trailer;
-    const saved = await saveTrailer(url, path.join(dir, file), options);
+    const seconds = await saveTrailer(url, path.join(dir, file), options);
 
-    if (saved !== null) {
-      lines.push(
-        `- ${file}: the full trailer "${about}", ${saved.seconds} seconds. For stills across it: --frames ${saved.frames.join(",")}`,
-      );
+    if (seconds !== null) {
+      lines.push(`- ${file}: the full trailer "${about}", with sound, ${seconds} seconds`);
     }
 
     return true;

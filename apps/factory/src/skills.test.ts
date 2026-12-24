@@ -1,29 +1,19 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import type { TestContext } from "node:test";
 
 import { ROLES } from "./agents.ts";
 import { prepareSkills, ROLE_SKILLS, skillsBrief, unreadSkills } from "./skills.ts";
 import { tempDir } from "./steam.test-utils.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
-const every = [...new Set(Object.values(ROLE_SKILLS).flat())];
+const cli = path.join(repoRoot, "apps/cli/src/index.ts");
 
-const fakeVg = (t: TestContext, lines: string[]) => {
-  const vg = path.join(tempDir(t), "vg");
-
-  writeFileSync(vg, `#!/bin/sh\necho "$@" > args\n${lines.join("\n")}\n`);
-  chmodSync(vg, 0o755);
-
-  return vg;
-};
-
-const installs = every.flatMap((name) => [
-  `mkdir -p .agents/skills/${name}`,
-  `echo skill > .agents/skills/${name}/SKILL.md`,
-]);
+const localVg = (home: string, source: string) => ({
+  command: [process.execPath, cli],
+  env: { HOME: home, PATH: home, USERPROFILE: home, VG_SKILLS_SOURCE: source },
+});
 
 test("every role reads skills that exist", () => {
   for (const { name } of Object.values(ROLES)) {
@@ -37,51 +27,42 @@ test("every role reads skills that exist", () => {
   }
 });
 
-test("the skills are installed in the game's folder for Codex and Claude Code", async (t) => {
+test("vg installs the skills beside the project's own, and a failed update keeps them", async (t) => {
   const workspace = tempDir(t);
-  const vg = fakeVg(t, installs);
+  const home = tempDir(t);
+  const own = path.join(workspace, ".agents/skills/playtest/SKILL.md");
+
+  mkdirSync(path.dirname(own), { recursive: true });
+  mkdirSync(path.join(workspace, ".vgfactory"));
+  writeFileSync(own, "the project's own");
+
+  const vg = localVg(home, path.join(repoRoot, "skills"));
+  const offline = localVg(home, path.join(home, "missing"));
+  const failed = await prepareSkills({ repoRoot: null, vg: offline, workspace });
+
+  assert.equal(failed.dir, null);
+  assert.match(failed.problem ?? "", /is not a directory of skills/u);
 
   assert.deepEqual(await prepareSkills({ repoRoot: null, vg, workspace }), {
-    dir: ".agents/skills",
+    dir: ".vgfactory/.agents/skills",
     problem: null,
   });
-  assert.equal(
-    readFileSync(path.join(workspace, "args"), "utf-8"),
-    "init --skills --agent codex,claude-code\n",
-  );
-});
+  assert.equal(readFileSync(own, "utf-8"), "the project's own");
 
-test("a failed update keeps the skills already there, and says why", async (t) => {
-  const workspace = tempDir(t);
-  const vg = fakeVg(t, ["echo offline >&2", "exit 1"]);
+  const later = await prepareSkills({ repoRoot: null, vg: offline, workspace });
 
-  assert.deepEqual(await prepareSkills({ repoRoot: null, vg, workspace }), {
-    dir: null,
-    problem: "offline",
-  });
-
-  for (const name of every) {
-    const dir = path.join(workspace, ".agents/skills", name);
-
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, "SKILL.md"), "skill");
-  }
-
-  assert.deepEqual(await prepareSkills({ repoRoot: null, vg, workspace }), {
-    dir: ".agents/skills",
-    problem: "offline",
-  });
-  assert.match(skillsBrief("qa", null), /vg skills <name>/u);
+  assert.equal(later.dir, ".vgfactory/.agents/skills");
+  assert.match(later.problem ?? "", /is not a directory of skills/u);
 });
 
 test("this repository's own skills are read in place", async (t) => {
   const workspace = tempDir(t);
-  const vg = fakeVg(t, installs);
 
-  const { dir } = await prepareSkills({ repoRoot, vg, workspace });
-
-  assert.equal(dir, path.join(repoRoot, "skills"));
-  assert.equal(existsSync(path.join(workspace, "args")), false);
+  assert.deepEqual(await prepareSkills({ repoRoot, workspace }), {
+    dir: path.join(repoRoot, "skills"),
+    problem: null,
+  });
+  assert.deepEqual(readdirSync(workspace), []);
 });
 
 test("a skill counts as read when a tool call opened its file", () => {

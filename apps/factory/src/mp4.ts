@@ -152,13 +152,3 @@ export const mp4Next = ({ audio, video }: Mp4Tracks) =>
     ...fragments(video, VIDEO_TRACK),
     ...(audio === null ? [] : fragments(audio, AUDIO_TRACK)),
   ]);
-
-/** How many frames a video media segment has. */
-export const frameCount = (segment: Uint8Array) =>
-  boxesIn(segment)
-    .filter(({ type }) => type === "moof")
-    .flatMap(childrenOf)
-    .filter(({ type }) => type === "traf")
-    .flatMap(childrenOf)
-    .filter(({ type }) => type === "trun")
-    .reduce((sum, { bytes }) => sum + view(bytes).getUint32(HEADER + 4), 0);

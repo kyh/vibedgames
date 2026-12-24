@@ -1,6 +1,6 @@
 import { appendFileSync, rmSync, writeFileSync } from "node:fs";
 
-import { frameCount, mp4Next, mp4Start, UnreadableVideoError } from "./mp4.ts";
+import { mp4Next, mp4Start, UnreadableVideoError } from "./mp4.ts";
 import { repeatWhile } from "./repeat-while.ts";
 import { refusal, steamRequest } from "./steam-web.ts";
 import type { SteamOptions } from "./steam-web.ts";
@@ -9,17 +9,11 @@ const MAX_HEIGHT = 720;
 const MAX_SECONDS = 600;
 const PIECES_AT_ONCE = 4;
 const TRIES = 3;
-const STILLS = 12;
 
 interface Playlist {
   start: string;
   pieces: string[];
   seconds: number;
-}
-
-interface SavedTrailer {
-  seconds: number;
-  frames: number[];
 }
 
 const fetchPiece = async (url: string, options: SteamOptions, tries = TRIES) => {
@@ -91,9 +85,6 @@ const playlist = async (url: string, options: SteamOptions) => {
   } satisfies Playlist;
 };
 
-const evenFrames = (total: number) =>
-  Array.from({ length: STILLS }, (_, index) => Math.floor(((index + 0.5) / STILLS) * total));
-
 const save = async (url: string, file: string, options: SteamOptions) => {
   const streams = streamsIn(await fetchLines(url, options), url);
 
@@ -119,8 +110,6 @@ const save = async (url: string, file: string, options: SteamOptions) => {
 
   writeFileSync(file, mp4Start(await pieces(video.start, audio?.start), video.seconds));
 
-  let total = 0;
-
   await repeatWhile(async (round) => {
     const at = round * PIECES_AT_ONCE;
 
@@ -132,21 +121,17 @@ const save = async (url: string, file: string, options: SteamOptions) => {
 
     for (const next of batch) {
       appendFileSync(file, mp4Next(next));
-      total += frameCount(next.video);
     }
 
     return at + PIECES_AT_ONCE < video.pieces.length;
   });
 
-  return {
-    frames: evenFrames(total),
-    seconds: Math.round(video.seconds),
-  } satisfies SavedTrailer;
+  return Math.round(video.seconds);
 };
 
 /**
  * Saves the trailer that an HLS playlist describes to `file`, as one MP4 with sound at up to
- * 720p. Null when it is not a trailer the factory can save, such as one over ten minutes.
+ * 720p, and returns its length in seconds. Null when it is not a trailer the factory can save, such as one over ten minutes.
  */
 export const saveTrailer = async (url: string, file: string, options: SteamOptions) => {
   try {

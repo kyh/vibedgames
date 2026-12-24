@@ -3,10 +3,12 @@ import { existsSync } from "node:fs";
 import { path } from "./node-path.ts";
 
 import type { RoleName } from "./agents.ts";
+import { bestEffort } from "./best-effort.ts";
 import { inheritedEnv } from "./env.ts";
 
 const INSTALL_TIMEOUT_MS = 180_000;
-const GAME_SKILLS = ".agents/skills";
+const INSTALL_FOLDER = ".vgfactory";
+const INSTALLED = `${INSTALL_FOLDER}/.agents/skills`;
 
 /** The Vibedgames skills each role reads before it works. */
 export const ROLE_SKILLS = {
@@ -25,28 +27,49 @@ const complete = (dir: string) =>
     names.every((name) => existsSync(path.join(dir, name, "SKILL.md"))),
   );
 
-const install = async (vg: string, workspace: string, signal: AbortSignal | undefined) => {
+/** How to run `vg`, and its environment. */
+interface VgCommand {
+  command: string[];
+  env: ReturnType<typeof inheritedEnv>;
+}
+
+const stopAll = (pid: number | undefined) => {
+  bestEffort(() => {
+    if (pid !== undefined) {
+      process.kill(-pid, "SIGKILL");
+    }
+  });
+};
+
+const install = async ({ command, env }: VgCommand, cwd: string) => {
   const { promise, resolve } = Promise.withResolvers<string | null>();
+  const [bin = "vg", ...args] = command;
   let output = "";
 
   try {
-    const child = spawn(vg, ["init", "--skills", "--agent", "codex,claude-code"], {
-      cwd: workspace,
-      env: inheritedEnv(),
-      signal,
+    const child = spawn(bin, [...args, "init", "--skills", "--agent", "codex"], {
+      cwd,
+      detached: true,
+      env,
       stdio: ["ignore", "ignore", "pipe"],
-      timeout: INSTALL_TIMEOUT_MS,
     });
+
+    const timer = setTimeout(() => {
+      output += "vg init took too long";
+      stopAll(child.pid);
+    }, INSTALL_TIMEOUT_MS);
 
     child.stderr?.on("data", (chunk: Buffer) => {
       output += chunk.toString("utf-8");
     });
 
     child.on("error", (error) => {
+      clearTimeout(timer);
       resolve(error.message);
     });
 
     child.on("close", (code) => {
+      clearTimeout(timer);
       resolve(code === 0 ? null : output.trim() || "vg init did not finish");
     });
   } catch (error) {
@@ -57,20 +80,20 @@ const install = async (vg: string, workspace: string, signal: AbortSignal | unde
 };
 
 /**
- * Installs the Vibedgames skills in the game's folder, or updates them, by running `vg init
- * --skills`, which updates `vg` too. Codex and Claude Code both find them there. In this
- * repository agents read `skills/` itself, so nothing is installed. Returns the folder to read
- * from, which is relative because a game's folder can move when it gets its name.
+ * Installs the Vibedgames skills for a game, or updates them, by running `vg init --skills`,
+ * which updates `vg` too. They go in the factory's own folder there, so skills that belong to
+ * the project are never touched. In this repository agents read `skills/` itself, and nothing is
+ * installed. Once begun, an install runs to its end, so a stop cannot leave `vg` half updated.
+ * Returns the folder to read from, which is relative because a game's folder can move when it
+ * gets its name.
  */
 export const prepareSkills = async ({
   repoRoot,
-  signal,
-  vg = "vg",
+  vg = { command: ["vg"], env: inheritedEnv() },
   workspace,
 }: {
   repoRoot: string | null;
-  signal?: AbortSignal;
-  vg?: string;
+  vg?: VgCommand;
   workspace: string;
 }) => {
   const own = repoRoot === null ? "" : path.join(repoRoot, "skills");
@@ -79,10 +102,10 @@ export const prepareSkills = async ({
     return { dir: own, problem: null };
   }
 
-  const problem = await install(vg, workspace, signal);
+  const problem = await install(vg, path.join(workspace, INSTALL_FOLDER));
 
-  if (complete(path.join(workspace, GAME_SKILLS))) {
-    return { dir: GAME_SKILLS, problem };
+  if (complete(path.join(workspace, INSTALLED))) {
+    return { dir: INSTALLED, problem };
   }
 
   return { dir: null, problem: problem ?? "vg installed no complete set of skills" };
@@ -102,7 +125,7 @@ ${record}`;
 
   return `The Vibedgames skills are installed in ${dir}, one folder each. Before working, read these in full:
 ${names.map((name) => `- ${path.join(dir, name, "SKILL.md")}`).join("\n")}
-The files a skill links to are beside its SKILL.md. Do not edit the skills: vg replaces them when it updates.
+The files a skill links to are beside its SKILL.md. That folder has more skills than these, for engines, art, audio, levels, multiplayer and more, so look through it for others that fit the task. The project's own skills still apply. Do not edit the skills: vg replaces them when it updates.
 ${record}`;
 };
 

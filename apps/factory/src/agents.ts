@@ -40,10 +40,10 @@ const agentsDir = existsSync(besideSource)
 const packageRoot = path.dirname(agentsDir);
 const samples = path.join(packageRoot, "samples.md");
 
-const catalog = readFileSync(
-  existsSync(samples) ? samples : path.resolve(packageRoot, "../../games/README.md"),
-  "utf-8",
-);
+/** The sample games' catalog, which the creative director reads. */
+export const CATALOG = existsSync(samples)
+  ? samples
+  : path.resolve(packageRoot, "../../games/README.md");
 
 const readAgentFile = (relativePath: string) =>
   readFileSync(path.join(agentsDir, relativePath), "utf-8");
@@ -86,7 +86,7 @@ const loadRoles = () => {
       emoji: meta.emoji ?? "🤖",
       name,
       system: `${charter}\n\n${body}
-${name === "creative" ? catalog : ""}`,
+${name === "creative" ? `The sample catalog is at ${CATALOG}.` : ""}`,
     };
   };
 

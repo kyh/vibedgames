@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { ROLES } from "./agents.ts";
+import { CATALOG, ROLES } from "./agents.ts";
 import { roleForPhase } from "./roles.ts";
 import { blackboard } from "./state.ts";
 import { assignmentForTurn, verifyHandoff } from "./studio.ts";
@@ -36,7 +36,8 @@ test("bootstrap and producer assignments route to the studio specialists", (t) =
 });
 
 test("the creative director knows the sample games", () => {
-  assert.match(ROLES.creative.system, /showdown\.vibedgames\.com/u);
+  assert.ok(ROLES.creative.system.includes(CATALOG));
+  assert.match(readFileSync(CATALOG, "utf-8"), /showdown\.vibedgames\.com/u);
 });
 
 test("board escapes text, previews local images and clips and rejects broken or external media", (t) => {

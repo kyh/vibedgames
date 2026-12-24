@@ -10,7 +10,7 @@ npx @vibedgames/factory start neon-drift --idea "A downhill night race through a
 
 The first successful turn creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgfactory/preview.html` to inspect the pitch, attributed screenshots and any clips. Agents run on `openai/gpt-6.3-astra` through Codex. Use `--model anthropic/claude-opus-5.6` to run on Claude Code. Resume with `npx @vibedgames/factory start neon-drift` to continue through production and ongoing iteration. The cycle limit counts total specialist attempts, including retries. Publishing requires approval by default.
 
-The factory ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself. Codex and Claude Code both find them there, and git ignores them. Each specialist reads its [assigned skills](./src/skills.ts) before it works, and the factory says so when one was not opened. If the install fails, agents use the copies already there, or read them with `vg skills <name>`.
+The factory ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's `.vgfactory/` folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself. Git ignores that folder, and the project's own skills are left alone. Each specialist reads its [assigned skills](./src/skills.ts) before it works, and the factory says so when one was not opened. If the install fails, agents use the copies already there, or read them with `vg skills <name>`.
 
 The creative director uses browser captures or local references. The factory checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Existing workspaces resume their saved phase. The producer can commission new creative or visual work later.
 
@@ -198,9 +198,8 @@ and every factory on the computer shares it, so a game is downloaded once. Delet
 download it again. The agents are told to describe the style in words, and never to ship the
 files or pass them to `vg generate`.
 
-Trailers are saved at up to 720p, about 20 to 40 MB each. Agents watch them whole if they have a
-tool that opens video. Codex and Claude Code don't have one yet, so their agents take stills
-across each trailer.
+Trailers are saved at up to 720p, about 20 to 40 MB each. Prompts only point agents at the
+files, and each agent opens them its own way.
 
 The wishlist has to be public: set **Game details** to Public in your
 [privacy settings](https://steamcommunity.com/my/edit/settings). If the wishlist can't be used,
@@ -388,7 +387,7 @@ script name (the slug and any flags) is passed straight through. `pnpm typecheck
 | `--codex-model`     | `openai/gpt-5.6-sol`   | Model for `--codex-roles` turns.                                                                                                                                                                         |
 | `--max-cycles`      | `0` (forever)          | Stop after N subagent runs (lifetime count, persisted).                                                                                                                                                  |
 | `--checkpoint-wait` | `120`                  | Seconds an agent checkpoint waits for feedback before auto-continuing (0 = skip).                                                                                                                        |
-| `--max-turns`       | `40`                   | Per-subagent agentic turn ceiling.                                                                                                                                                                       |
+| `--max-turns`       | `40`                   | Per-subagent agentic turn ceiling, on Claude Code only: Codex has none, so it is refused there. `--session-timeout` bounds both.                                                                         |
 | `--idle-timeout`    | `45`                   | Kill a subagent that emits no output for this many minutes (0 disables).                                                                                                                                 |
 | `--session-timeout` | `120`                  | Absolute cap on a single subagent session, in minutes (0 disables).                                                                                                                                      |
 | `--interval`        | `0`                    | ms to pause between subagent runs.                                                                                                                                                                       |

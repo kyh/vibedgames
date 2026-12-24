@@ -7,8 +7,8 @@
 - **Breaking:** the command is `vgf`, not `vg-factory`
 - **Breaking:** `--model` takes AI Gateway names, such as `openai/gpt-6.3-astra`. The provider picks the CLI, so `--runner` is gone
 - **Breaking:** agents run on `openai/gpt-6.3-astra` through Codex by default. The setup screen has no MODEL field, and `vgf --model <name>` opens it for another model
-- the Vibedgames skills are installed or updated in the game's folder at each start, by `vg init --skills`. Each role reads its own before it works, and the factory says so when one was not opened
-- spend on Codex shows as tokens
+- the Vibedgames skills are installed or updated in the game's `.vgfactory/` folder at each start, by `vg init --skills`. Each role reads its own before it works, and the factory says so when one was not opened
+- spend on Codex shows as tokens, and `--max-turns` is refused there, since Codex has no such limit
 
 ## 0.2.1 — 2026-12-24
 

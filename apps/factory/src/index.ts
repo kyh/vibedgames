@@ -240,7 +240,7 @@ const startCommand = defineCommand({
       type: "string",
     },
     "max-turns": {
-      description: `Per-specialist agentic turn ceiling (default ${DEFAULT_MAX_TURNS}).`,
+      description: `Per-specialist agentic turn ceiling, on Claude Code only (default ${DEFAULT_MAX_TURNS}).`,
       type: "string",
     },
     model: {
@@ -285,6 +285,13 @@ const startCommand = defineCommand({
 
     if (codexModel.runner !== "codex") {
       log.error("--codex-model takes an openai/ model.");
+      process.exit(1);
+    }
+
+    if (model.runner === "codex" && isGiven(args.option("max-turns"))) {
+      log.error(
+        "Codex has no turn limit, so --max-turns needs an anthropic/ --model. Use --session-timeout to bound a session.",
+      );
       process.exit(1);
     }
 
