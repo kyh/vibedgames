@@ -268,7 +268,7 @@ export class Fx implements FxSink {
     }
   }
 
-  flame(p: THREE.Vector3, v: THREE.Vector3) {
+  flame(p: THREE.Vector3, v: THREE.Vector3, scale = 1) {
     if (this.rand() < 0.55) {
       this.particle(
         p.clone().addScaledVector(v, 0.02),
@@ -277,7 +277,7 @@ export class Fx implements FxSink {
           .multiplyScalar(this.dice(0.75, 1.05))
           .add(V(this.dice(-9, 9), this.dice(-4, 12), this.dice(-9, 9))),
         this.dice(0.32, 0.55),
-        this.dice(1.7, 3.1),
+        this.dice(1.7, 3.1) * scale,
         0xff_6a_14,
         "fire",
       );
@@ -554,7 +554,9 @@ export class Fx implements FxSink {
       } else if (e.kind === "smoke") {
         o.quaternion.copy(this.camera.quaternion);
         o.rotateZ(r * 7 + e.life * 13);
-        o.scale.setScalar(r * (0.45 + u * 2.67) * (1 - u * u));
+        const puff = r * (0.45 + u * 2.67) * (1 - u * u);
+        const clear = smooth(puff * 0.8, puff * 2.6 + 6, e.p.distanceTo(this.eye));
+        o.scale.setScalar(puff * clear);
         this.stamp(this.vapor, u > 0.32 ? lateSmoke(e.c) : e.c);
       } else if (e.kind === "scrap") {
         o.scale.set(r * (1 - u), r * 2 * (1 - u), r * (1 - u));

@@ -497,7 +497,8 @@ kbd {
   clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
 }
 
-#ui[data-screen="results"] .pause-button {
+#ui[data-screen="results"] .pause-button,
+#ui[data-cinematic] .pause-button {
   display: none;
 }
 
