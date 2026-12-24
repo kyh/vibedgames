@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { ROLES } from "./agents.ts";
+import { CATALOG, ROLES } from "./agents.ts";
 import { roleForPhase } from "./roles.ts";
 import { blackboard } from "./state.ts";
 import { assignmentForTurn, verifyHandoff } from "./studio.ts";
@@ -35,20 +35,9 @@ test("bootstrap and producer assignments route to the studio specialists", (t) =
   }
 });
 
-test("each specialist points at real published skills", () => {
-  for (const role of Object.values(ROLES)) {
-    assert.match(role.system, /vg skills <name>/u);
-    assert.match(role.system, /skill:\/\//u);
-    const skillsDir = path.resolve(import.meta.dirname, "../../../skills");
-    const paths = role.system.match(/[a-z-]+\/SKILL\.md/gu) ?? [];
-    assert.ok(paths.length);
-
-    for (const file of paths) {
-      assert.ok(readFileSync(path.join(skillsDir, file), "utf-8").length);
-    }
-  }
-
-  assert.match(ROLES.creative.system, /showdown\.vibedgames\.com/u);
+test("the creative director knows the sample games", () => {
+  assert.ok(ROLES.creative.system.includes(CATALOG));
+  assert.match(readFileSync(CATALOG, "utf-8"), /showdown\.vibedgames\.com/u);
 });
 
 test("board escapes text, previews local images and clips and rejects broken or external media", (t) => {

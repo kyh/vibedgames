@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 
-import { asJsonArray, asJsonObject, asString, parseJson } from "./json.ts";
+import { asJsonArray, asJsonObject, asNumber, asString, parseJson } from "./json.ts";
 import type { JsonValue } from "./json.ts";
 import type { Activity } from "./reporter.ts";
 import type { RunOptions, RunResult } from "./runner.ts";
@@ -48,9 +48,17 @@ const parseCodexEvent: (text: string) => CodexEvent | null = (text) => {
       return { thread_id: asString(evt.thread_id), type: "thread.started" };
     }
 
-    case "turn.started":
-    case "turn.completed": {
+    case "turn.started": {
       return { type };
+    }
+
+    case "turn.completed": {
+      const usage = asJsonObject(evt.usage);
+
+      return {
+        tokens: (asNumber(usage?.input_tokens) ?? 0) + (asNumber(usage?.output_tokens) ?? 0),
+        type,
+      };
     }
 
     case "turn.failed": {
@@ -78,6 +86,12 @@ const oneLine = (s: string, max = 80) => {
   const flat = s.replaceAll(/\s+/gu, " ").trim();
 
   return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+};
+
+const shareCommand = ({ onToolInput }: RunOptions, item: CodexItem | null) => {
+  if (item?.command !== undefined) {
+    onToolInput?.(item.command);
+  }
 };
 
 const startedActivity: (item: CodexItem) => Activity | null = (item) => {
@@ -155,7 +169,8 @@ const itemActivity: (item: CodexItem | null, started: boolean) => Activity | nul
  * as runClaude: one fresh session per phase, Activity events streamed as they
  * happen, watchdogs so a wedged session can never hang the loop. Codex has no
  * separate system-prompt channel, so the role prompt is prepended to the task;
- * it reports token usage but not dollar cost, so costUsd stays undefined.
+ * it reports token usage but not dollar cost, so costUsd stays undefined
+ * and `tokens` is set.
  */
 export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) => {
   const args = ["exec", "--json", "--skip-git-repo-check", "--model", opts.model];
@@ -178,6 +193,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   let sessionId: string | undefined;
   let lastMessage = "";
   let turnCompleted = false;
+  let tokens = 0;
   let failure: string | undefined;
   let stderr = "";
   let settled = false;
@@ -294,6 +310,8 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
       case "item.completed": {
         const activity = itemActivity(evt.item, evt.type === "item.started");
 
+        shareCommand(opts, evt.item);
+
         if (activity) {
           opts.onActivity(activity);
 
@@ -307,6 +325,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
 
       case "turn.completed": {
         turnCompleted = true;
+        tokens += evt.tokens;
 
         return;
       }
@@ -356,7 +375,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
       return;
     }
 
-    settle({ ok: true, result: lastMessage, sessionId });
+    settle({ ok: true, result: lastMessage, sessionId, tokens });
   });
 
   return await promise;
@@ -376,7 +395,7 @@ interface CodexItem {
 type CodexEvent =
   | { type: "thread.started"; thread_id?: string }
   | { type: "turn.started" }
-  | { type: "turn.completed" }
+  | { type: "turn.completed"; tokens: number }
   | { type: "turn.failed"; error?: { message?: string } }
   | { type: "error"; message?: string }
   | { type: "item.started" | "item.completed"; item: CodexItem | null };

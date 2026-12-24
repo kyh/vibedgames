@@ -79,7 +79,7 @@ const installToolchain = (packs: readonly string[]) => {
 };
 
 const stage = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "vg-factory-native-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "vgf-native-"));
 
   cpSync(path.join(packageRoot, "src"), path.join(dir, "src"), {
     filter: (source) => !source.endsWith(".test.ts"),
@@ -134,11 +134,7 @@ try {
   for (const platform of typed) {
     const dir = writePackage(platform);
 
-    const binary = path.join(
-      dir,
-      "bin",
-      platform.startsWith("win32") ? "vg-factory.exe" : "vg-factory",
-    );
+    const binary = path.join(dir, "bin", platform.startsWith("win32") ? "vgf.exe" : "vgf");
 
     const target = TARGETS[platform];
 

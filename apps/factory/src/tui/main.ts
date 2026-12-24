@@ -4,14 +4,9 @@ import { path } from "../node-path.ts";
 
 import { runApp } from "tui";
 
-import {
-  availableSlug,
-  defaultWorkspaceLabel,
-  deriveSlug,
-  normalizeSlug,
-  resolveWorkspace,
-} from "../config.ts";
+import { defaultWorkspaceLabel, resolveWorkspace } from "../config.ts";
 import type { RoleName } from "../agents.ts";
+import { provisionalSlug } from "../game-name.ts";
 import { bestEffort } from "../best-effort.ts";
 import { runAgent } from "../orchestrator.ts";
 import type { AgentOptions, RunControls } from "../orchestrator.ts";
@@ -24,6 +19,7 @@ import {
   requestApproval,
   setDirective,
 } from "../state.ts";
+import { wishlistLinkProblem } from "../steam-wishlist.ts";
 import { createApp } from "./app.ts";
 import type { AppController, SetupForm } from "./controller.ts";
 import { readBacklog } from "./backlog.ts";
@@ -35,6 +31,8 @@ import { TuiStore } from "./store.ts";
 export interface TuiLaunch {
   slug?: string;
   idea: string;
+  /** A Steam wishlist link to start from in place of an idea. */
+  wishlist: string | null;
   dir?: string;
   runner: Runner;
   model: string;
@@ -55,10 +53,11 @@ export interface TuiLaunch {
 
 interface RunConfig {
   slug: string;
+  named: boolean;
   idea: string;
+  wishlist: string | null;
+  dropWishlist: boolean;
   workspace: string;
-  runner: Runner;
-  model: string;
 }
 
 const expandPath = (raw: string) => {
@@ -88,6 +87,7 @@ export const runTui = (launch: TuiLaunch) => {
   let app: ReturnType<typeof runApp> | null = null;
   let controls: RunControls | null = null;
   let cfg: RunConfig | null = null;
+  let unstarted: { dir: string; slug: string } | null = null;
   let loopActive = false;
   let closed = false;
   let poller: ReturnType<typeof setInterval> | null = null;
@@ -138,6 +138,8 @@ export const runTui = (launch: TuiLaunch) => {
     });
     pollBacklog();
 
+    let setupError: string | null = null;
+
     const opts: AgentOptions = {
       autoDeploy: launch.autoDeploy,
       beforeForceExit: teardown,
@@ -146,20 +148,32 @@ export const runTui = (launch: TuiLaunch) => {
       codexRoles: launch.codexRoles,
       context: launch.context,
       contextDir: launch.contextDir,
+      dropWishlist: config.dropWishlist,
       idea: config.idea,
       idleTimeoutMs: launch.idleTimeoutMs,
       interval: launch.interval,
       maxCycles: launch.maxCycles,
       maxSessionMs: launch.maxSessionMs,
       maxTurns: launch.maxTurns,
-      model: config.model,
+      model: launch.model,
+      named: config.named,
       noShip: launch.noShip,
+      onNamed: (slug, workspace) => {
+        cfg = { ...config, named: true, slug, workspace };
+        const { setup } = store.getSnapshot();
+
+        store.set({ setup: setup === null ? null : { ...setup, named: true, slug, workspace } });
+      },
+      onNothingToBuild: (problem) => {
+        setupError = problem;
+      },
       registerControls: (c) => {
         controls = c;
       },
-      runner: config.runner,
+      runner: launch.runner,
       skipPermissions: launch.skipPermissions,
       slug: config.slug,
+      wishlist: config.wishlist,
       workspace: config.workspace,
     };
 
@@ -170,6 +184,10 @@ export const runTui = (launch: TuiLaunch) => {
 
       if (!ok) {
         store.set({ running: false, stopping: false, turn: null });
+      }
+
+      if (setupError !== null) {
+        store.set({ screen: "setup", setupError });
       }
     };
 
@@ -197,12 +215,6 @@ export const runTui = (launch: TuiLaunch) => {
     },
     defaultDirLabel: () => defaultWorkspaceLabel(),
     expandPath,
-    previewSlug: (form: SetupForm) =>
-      deriveSlug({
-        dir: form.dir.trim() ? expandPath(form.dir) : undefined,
-        idea: form.idea.trim() || undefined,
-        slug: form.slug.trim() || undefined,
-      }),
     quit: () => {
       if (!loopActive) {
         teardown();
@@ -270,51 +282,41 @@ export const runTui = (launch: TuiLaunch) => {
         return;
       }
 
-      const explicit = form.slug.trim();
+      const { seed } = form;
+      const idea = seed.from === "description" ? seed.text.trim() : "";
+      const wishlist = seed.from === "wishlist" ? seed.link.trim() : null;
+      const linkProblem = wishlist === null ? null : wishlistLinkProblem(wishlist);
 
-      if (explicit && (normalizeSlug(explicit) ?? "") === "") {
-        store.set({
-          setupError: 'Slug must be lowercase letters, digits, and hyphens (e.g. "neon-slasher").',
-        });
-
-        return;
-      }
-
-      const dir = form.dir.trim() ? expandPath(form.dir) : undefined;
-      const idea = form.idea.trim();
-      let slug = deriveSlug({ dir, idea: idea || undefined, slug: explicit || undefined });
-
-      if (slug === null || slug === "") {
-        store.set({
-          setupError:
-            "What kind of game? Describe it in INSTRUCTIONS — or point FOLDER at an existing project.",
-        });
+      if (linkProblem !== null) {
+        store.set({ setupError: linkProblem });
 
         return;
       }
 
-      if (!explicit && (dir === undefined || dir === "")) {
-        slug = availableSlug(slug);
-      }
-
+      const dir = form.dir.trim() ? expandPath(form.dir) : "";
+      const retried = unstarted?.dir === dir ? unstarted.slug : undefined;
+      const slug = launch.slug ?? retried ?? provisionalSlug(dir);
       const workspace = resolveWorkspace(slug, dir);
-      const fresh = !existsSync(blackboard(workspace).state);
+      const seeded = idea !== "" || wishlist !== null || (launch.context ?? "") !== "";
 
-      if (
-        fresh &&
-        !idea &&
-        (launch.context === undefined || launch.context === "") &&
-        !hasExistingProject(workspace)
-      ) {
+      if (!seeded && !existsSync(blackboard(workspace).state) && !hasExistingProject(workspace)) {
         store.set({
           setupError:
-            "That folder is empty — describe the game to build in INSTRUCTIONS, or point FOLDER at an existing project.",
+            "Describe the game, switch to a Steam wishlist, or point FOLDER at an existing project.",
         });
 
         return;
       }
 
-      startRun({ idea, model: form.model, runner: form.runner, slug, workspace });
+      unstarted = { dir, slug };
+      startRun({
+        dropWishlist: retried !== undefined && wishlist === null,
+        idea,
+        named: launch.slug !== undefined,
+        slug,
+        wishlist,
+        workspace,
+      });
     },
     togglePause: () => {
       if (!loopActive) {
@@ -346,10 +348,10 @@ export const runTui = (launch: TuiLaunch) => {
 
   const prefill: SetupForm = {
     dir: launch.dir ?? "",
-    idea: launch.idea,
-    model: launch.model,
-    runner: launch.runner,
-    slug: launch.slug ?? "",
+    seed:
+      launch.wishlist === null
+        ? { from: "description", text: launch.idea }
+        : { from: "wishlist", link: launch.wishlist },
   };
 
   const running = runApp(createApp({ controller, prefill, store }));

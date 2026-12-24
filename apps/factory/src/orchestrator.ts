@@ -1,14 +1,19 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { path } from "./node-path.ts";
+import { CATALOG } from "./agents.ts";
 import type { Role, RoleName } from "./agents.ts";
-import { findRepoRoot } from "./config.ts";
+import { commandFor, findRepoRoot } from "./config.ts";
 import { runClaude } from "./claude.ts";
 import { runCodex } from "./codex.ts";
 import { runGate } from "./gate.ts";
 import { commitPhase, diffSummary, headCommit, insideForeignRepo } from "./git.ts";
+import { inspirationDir, prepareInspiration } from "./inspiration.ts";
+import { nameGame, nameProblem } from "./game-name.ts";
 import { notifyOperator } from "./notify.ts";
 import { preflight, vgAuthenticated } from "./preflight.ts";
+import { prepareSkills, skillsBrief, unreadSkills } from "./skills.ts";
 import type { Reporter } from "./reporter.ts";
 import type { RunResult, Runner } from "./runner.ts";
 import { buildTask, roleForPhase, ROLES } from "./roles.ts";
@@ -87,6 +92,16 @@ export interface AgentOptions {
   context?: string;
   /** Optional reference directory the subagents are granted read access to. */
   contextDir?: string;
+  /** Whether the operator chose `slug`. If not, the creative director names a new game. */
+  named: boolean;
+  /** A Steam wishlist link, given in place of an idea. One game from it inspires this one. */
+  wishlist: string | null;
+  /** The operator switched away from the wishlist saved with the game, even with no idea given. */
+  dropWishlist?: boolean;
+  /** Called when there is nothing to build from, with what went wrong. */
+  onNothingToBuild?: (problem: string) => void;
+  /** Called when the game got its name, which can move its folder. */
+  onNamed?: (slug: string, workspace: string) => void;
   /** Receives stop handles once the loop owns the workspace lock. */
   registerControls?: (controls: RunControls) => void;
   /** Runs right before a force-quit exits, e.g. to restore the terminal. */
@@ -110,6 +125,11 @@ const advance = (state: AgentState) => {
   } satisfies Record<Phase, Phase>;
 
   state.phase = transitions[state.phase];
+};
+
+const addSpend = (state: AgentState, { costUsd = 0, tokens = 0 }: RunResult) => {
+  state.totalCostUsd += costUsd;
+  state.totalTokens += tokens;
 };
 
 const recordShip = (state: AgentState) => {
@@ -184,18 +204,45 @@ const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => 
   deployUrl: null,
   existingProject,
   idea: opts.idea,
+  inspiration: null,
   iteration: 0,
   lastApproval: null,
   lastPlaytestHead: null,
   model: opts.model,
+  named: opts.named,
   phase: "concept",
   phaseFailures: 0,
   runner: opts.runner,
   shipped: false,
   slug: opts.slug,
   totalCostUsd: 0,
+  totalTokens: 0,
   updatedAt: now,
+  wishlist: opts.wishlist,
 });
+
+const reconcileSeed = (opts: AgentOptions, state: AgentState, reporter: Reporter) => {
+  if (opts.wishlist !== null && state.phase !== "concept") {
+    reporter.warn("This game already has its concept, so the wishlist is not used.");
+
+    return;
+  }
+
+  if (opts.wishlist !== null && opts.wishlist !== state.wishlist) {
+    state.idea = "";
+    state.wishlist = opts.wishlist;
+    state.inspiration = null;
+  }
+
+  if (opts.idea !== "") {
+    state.idea = opts.idea;
+  }
+
+  if ((opts.idea !== "" || opts.dropWishlist === true) && state.phase === "concept") {
+    state.wishlist = null;
+    state.inspiration = null;
+  }
+};
 
 const reconcileState = (
   bb: Blackboard,
@@ -203,13 +250,13 @@ const reconcileState = (
   state: AgentState,
   reporter: Reporter,
 ) => {
-  if (state.slug !== opts.slug) {
+  if (opts.named && state.slug !== opts.slug) {
     reporter.warn(
       `Workspace already belongs to "${state.slug}"; ignoring the "${opts.slug}" slug for this run.`,
     );
   }
 
-  state.idea = opts.idea || state.idea;
+  reconcileSeed(opts, state, reporter);
   state.model = opts.model;
   state.runner = opts.runner;
   state.existingProject &&= hasExistingProject(opts.workspace);
@@ -239,6 +286,7 @@ const announceRun = (
     idea: state.idea,
     maxCycles: opts.maxCycles,
     model: state.model,
+    named: state.named,
     noShip: opts.noShip,
     repoRoot,
     runner: opts.runner,
@@ -267,17 +315,65 @@ const announceRun = (
   }
 };
 
+const hasSeed = (bb: Blackboard, state: AgentState) =>
+  state.idea !== "" ||
+  state.existingProject ||
+  existsSync(bb.context) ||
+  state.inspiration !== null;
+
+const noteUnreadSkills = (
+  bb: Blackboard,
+  turn: { finished: boolean; resuming: string | undefined; role: RoleName; toolInputs: string[] },
+  reporter: Reporter,
+) => {
+  const { finished, resuming, role, toolInputs } = turn;
+  const unread = finished && resuming === undefined ? unreadSkills(role, toolInputs) : [];
+
+  if (unread.length > 0) {
+    const note = `${role} did not open its skills: ${unread.join(", ")}`;
+
+    reporter.warn(note);
+    appendJournal(bb, note);
+  }
+
+  return unread;
+};
+
+const findSkills = async (workspace: string, repoRoot: string | null, reporter: Reporter) => {
+  reporter.info("Getting the latest Vibedgames skills…");
+
+  const { dir, problem } = await prepareSkills({ repoRoot, workspace });
+
+  if (problem !== null) {
+    reporter.warn(
+      `Could not update the Vibedgames skills: ${truncate(problem, 300)} ${dir === null ? "Agents will read them online instead." : "Using the ones already installed."}`,
+    );
+  }
+
+  return dir;
+};
+
 const qualityGate = async (
   bb: Blackboard,
+  state: AgentState,
   role: RoleName,
   phase: Phase,
   startedAt: number,
   reporter: Reporter,
+  pause: (ms: number) => Promise<boolean>,
 ) => {
   const failure = verifyHandoff(bb, role, startedAt);
 
   if (failure !== null) {
     return failure;
+  }
+
+  if (phase === "concept" && !state.named) {
+    const problem = await nameProblem(bb, state, pause);
+
+    if (problem !== null) {
+      return problem;
+    }
   }
 
   if (role === "creative") {
@@ -334,7 +430,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   if (owner !== null) {
     const who = owner > 0 ? `pid ${owner}` : "another process";
     reporter.error(
-      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`vg-factory stop ${opts.slug}\`, or wait for it to finish.`,
+      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`${commandFor("stop", opts.slug, bb.root)}\`, or wait for it to finish.`,
     );
 
     return false;
@@ -373,8 +469,10 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   let checkpointSkip = false;
   let stopAtReleaseFlag = false;
   let retry: StudioSession | undefined;
+  let skillsDir: string | null = null;
   let approvalNudgedHead: string | null | undefined;
   const abort = new AbortController();
+  const mediaPull = new AbortController();
 
   const gracefulStop = () => {
     if (stopping) {
@@ -383,6 +481,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     stopping = true;
     paused = false;
+    mediaPull.abort();
     reporter.warn("Stop requested — finishing the current step.");
   };
 
@@ -438,6 +537,45 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   announceRun(bb, opts, state, repoRoot, reporter);
   reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
+  const refuseToStart = (problem: string) => {
+    reporter.error(problem);
+    opts.onNothingToBuild?.(problem);
+    blocked = true;
+    stopping = true;
+  };
+
+  const prepare = async () => {
+    const { signal } = mediaPull;
+
+    const stopWatch = setInterval(() => {
+      if (stopRequested(bb)) {
+        mediaPull.abort();
+      }
+    }, 250);
+
+    try {
+      const problem = await prepareInspiration({ bb, reporter, state }, { signal });
+
+      reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
+
+      if (problem !== null && state.phase !== "concept") {
+        reporter.warn(problem);
+      } else if (problem !== null) {
+        refuseToStart(problem);
+      } else if (!signal.aborted && !hasSeed(bb, state)) {
+        refuseToStart("Nothing to build from. Describe the game, or paste a Steam wishlist link.");
+      }
+
+      if (!stopping && !signal.aborted) {
+        skillsDir = await findSkills(bb.root, repoRoot, reporter);
+      }
+    } finally {
+      clearInterval(stopWatch);
+    }
+  };
+
+  await prepare();
+
   const sleepUnlessStopping = async (ms: number) => {
     const step = 250;
 
@@ -452,6 +590,12 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
       return true;
     });
+  };
+
+  const pause = async (ms: number) => {
+    await sleepUnlessStopping(ms);
+
+    return !stopping && !stopRequested(bb);
   };
 
   const maybeCheckpoint = async () => {
@@ -528,16 +672,16 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     if (!opts.autoDeploy && !approvalPending(bb, state.lastApproval)) {
       reporter.warn(
-        `Build ready but NOT deployed — approval required. Run \`vg-factory approve ${state.slug}\` (or press A in the dashboard) to publish it.`,
+        `Build ready but NOT deployed — approval required. Run \`${commandFor("approve", state.slug, bb.root)}\` (or press A in the dashboard) to publish it.`,
       );
       appendJournal(bb, "ship: build ready, awaiting human approval (not deployed).");
-      const buildHead = headCommit(opts.workspace);
+      const buildHead = headCommit(bb.root);
 
       if (buildHead !== approvalNudgedHead) {
         approvalNudgedHead = buildHead;
         notifyOperator(
           "factory: approval needed",
-          `${state.slug}: build ready to deploy — run \`vg-factory approve ${state.slug}\``,
+          `${state.slug}: build ready to deploy — run \`${commandFor("approve", state.slug, bb.root)}\``,
         );
       }
 
@@ -637,10 +781,14 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
         ? `Your previous session on this assignment was interrupted before it reported success. First check what you already completed (git status/diff, the files and journal entries you touched), then finish ONLY the remaining work — do not redo what's done.\n\nThe assignment again, for reference:\n\n${task}`
         : task;
 
+    const toolInputs: string[] = [];
+
     const res = await exec({
-      addDirs: [repoRoot, state.contextDir].filter((d): d is string => Boolean(d)),
+      addDirs: [repoRoot, path.dirname(CATALOG), state.contextDir, inspirationDir(state)].filter(
+        (d): d is string => Boolean(d),
+      ),
       bin: useCodex ? codexBin() : claudeBin(),
-      cwd: opts.workspace,
+      cwd: bb.root,
       idleTimeoutMs: opts.idleTimeoutMs,
       maxSessionMs: opts.maxSessionMs,
       maxTurns: opts.maxTurns,
@@ -648,24 +796,32 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       onActivity: (activity) => {
         reporter.activity(activity);
       },
+      onToolInput: (input) => {
+        toolInputs.push(input);
+      },
       prompt,
       resumeSessionId: resuming,
       signal: abort.signal,
       skipPermissions: opts.skipPermissions,
-      systemPrompt: role.system,
+      systemPrompt: `${role.system}\n\n${skillsBrief(role.name, skillsDir)}`,
     });
 
     state.cycle += 1;
+    addSpend(state, res);
 
-    if (res.costUsd !== undefined) {
-      state.totalCostUsd += res.costUsd;
-    }
+    const finished = res.ok && skillsDir !== null;
+
+    const unread = noteUnreadSkills(
+      bb,
+      { finished, resuming, role: role.name, toolInputs },
+      reporter,
+    );
 
     saveState(bb, state);
     reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
     const failure = res.ok
-      ? await qualityGate(bb, role.name, phase, assignment.startedAt, reporter)
+      ? await qualityGate(bb, state, role.name, phase, assignment.startedAt, reporter, pause)
       : (res.error ?? "") || "Runner exited without confirming completion";
 
     appendSpan(bb, {
@@ -681,6 +837,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
       role: role.name,
       ts: new Date().toISOString(),
       turn: state.cycle,
+      unreadSkills: unread,
     });
 
     return {
@@ -721,7 +878,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     state.phaseFailures += 1;
     saveState(bb, state);
     appendJournal(bb, `${role.name} (${phase}) FAILED: ${truncate(failure, 600)}`);
-    const leftover = diffSummary(opts.workspace);
+    const leftover = diffSummary(bb.root);
 
     if (leftover) {
       appendJournal(
@@ -801,10 +958,17 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     saveState(bb, state);
     reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
-    commitPhase(opts.workspace, `factory: ${role.name} ${phase} (cycle ${state.cycle})`);
+    if (phase === "concept" && !state.named) {
+      nameGame(bb, state);
+      reporter.info(`The game is named ${state.slug}. It is in ${bb.root}`);
+      reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
+      opts.onNamed?.(state.slug, bb.root);
+    }
+
+    commitPhase(bb.root, `factory: ${role.name} ${phase} (cycle ${state.cycle})`);
 
     if (phase === "playtest") {
-      state.lastPlaytestHead = headCommit(opts.workspace);
+      state.lastPlaytestHead = headCommit(bb.root);
       saveState(bb, state);
     }
 
@@ -862,6 +1026,8 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     iterations: state.iteration,
     slug: state.slug,
     totalCostUsd: state.totalCostUsd,
+    totalTokens: state.totalTokens,
+    workspace: bb.root,
   });
 
   return !blocked;

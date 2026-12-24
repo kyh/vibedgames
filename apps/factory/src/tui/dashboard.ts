@@ -1,6 +1,7 @@
 import { matchesShortcut, paint, text, widthOf, wrap } from "tui";
 import type { Frame, Key, Rect } from "tui";
 
+import { spendNote } from "../reporter.ts";
 import type { BacklogItem } from "./backlog.ts";
 import type { AppController } from "./controller.ts";
 import {
@@ -50,6 +51,22 @@ const runStatus = (running: boolean, stopping: boolean, paused: boolean) => {
   }
 
   return paused ? { dot: color.warn, label: "PAUSED" } : { dot: color.ok, label: "RUNNING" };
+};
+
+const ideaLine = ({ setup, state }: Snapshot) => {
+  if (state !== null && state.inspiration !== null) {
+    return `inspired by ${state.inspiration.name}`;
+  }
+
+  if (setup !== null && setup.idea !== "") {
+    return setup.idea;
+  }
+
+  if (state !== null && state.wishlist !== null) {
+    return "(from a Steam wishlist)";
+  }
+
+  return setup?.existingProject === false ? "(from your references)" : "(existing project)";
 };
 
 const deployStatus = (setup: Snapshot["setup"], approvalPending: boolean) => {
@@ -131,10 +148,7 @@ const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
   const { setup, state, running, stopping, paused } = snapshot;
   const status = runStatus(running, stopping, paused);
 
-  const idea =
-    setup === null || setup.idea === undefined || setup.idea === ""
-      ? "(existing project)"
-      : setup.idea;
+  const idea = ideaLine(snapshot);
 
   const left = 16 + (setup?.slug.length ?? 0);
 
@@ -153,7 +167,7 @@ const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
       ["●", style(status.dot)],
       [` ${status.label}`, style(color.dim, { bold: true })],
       ["  │  ", style(color.ghost)],
-      [`~$${(state?.totalCostUsd ?? 0).toFixed(2)}`, style(color.text, { bold: true })],
+      [state === null ? "" : spendNote(state), style(color.text, { bold: true })],
     ],
     end,
   );

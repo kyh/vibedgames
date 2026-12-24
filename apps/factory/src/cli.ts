@@ -196,8 +196,8 @@ const mainUsage = (meta: Meta, subCommands: Record<string, Command>) =>
   ].join("\n");
 
 /**
- * Runs the subcommand the first argument that isn't a flag names, or `fallback` with every
- * argument when there is none, and prints usage for --help or a mistake in the arguments.
+ * Runs the subcommand the first argument names, or `fallback` with every argument when the first
+ * is a flag or there is none, and prints usage for --help or a mistake in the arguments.
  */
 export const runMain = async (main: {
   meta: Meta;
@@ -205,13 +205,14 @@ export const runMain = async (main: {
   subCommands: Record<string, Command>;
 }) => {
   const argv = process.argv.slice(2);
-  const at = argv.findIndex((token) => !token.startsWith("-"));
-  const name = at === -1 ? main.fallback : (argv[at] ?? "");
+  const [first] = argv;
+  const named = first !== undefined && !first.startsWith("-");
+  const name = named ? first : main.fallback;
   const sub = main.subCommands[name];
-  const rest = at === -1 ? argv : argv.slice(at + 1);
+  const rest = named ? argv.slice(1) : argv;
   const prefix = `${main.meta.name} `;
 
-  if (at === -1 && wantsHelp(argv)) {
+  if (!named && wantsHelp(argv)) {
     process.stdout.write(`${mainUsage(main.meta, main.subCommands)}\n`);
 
     return;

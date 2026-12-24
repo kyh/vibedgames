@@ -1,3 +1,4 @@
+import { commandFor } from "./config.ts";
 import { log } from "./log.ts";
 
 import type { AgentState } from "./state.ts";
@@ -29,6 +30,8 @@ export interface TurnResult {
 /** Static facts about this run, shown once (console) or persistently (TUI). */
 export interface RunSetup {
   slug: string;
+  /** False while `slug` is provisional. */
+  named: boolean;
   idea: string;
   model: string;
   /** Which coding-agent CLI runs the subagents ("claude" | "codex"). */
@@ -48,10 +51,12 @@ export interface RunSetup {
 /** Final tallies for a run that just stopped. */
 export interface RunSummary {
   slug: string;
+  workspace: string;
   cycles: number;
   iterations: number;
   deployUrl: string | null;
   totalCostUsd: number;
+  totalTokens: number;
 }
 
 /**
@@ -76,7 +81,26 @@ export interface Reporter {
   runEnded: (summary: RunSummary) => void;
 }
 
+/** What a game has used so far: dollars from Claude Code, tokens from Codex. */
+export const spendNote = ({
+  totalCostUsd,
+  totalTokens,
+}: Pick<AgentState, "totalCostUsd" | "totalTokens">) => {
+  const dollars = `~$${totalCostUsd.toFixed(2)}`;
+
+  if (totalTokens === 0) {
+    return dollars;
+  }
+
+  const tokens = `${(totalTokens / 1_000_000).toFixed(2)}M tokens`;
+
+  return totalCostUsd === 0 ? tokens : `${dollars} + ${tokens}`;
+};
+
 const costNote = (c?: number) => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
+
+const addressOf = (setup: RunSetup) =>
+  setup.named ? `${setup.slug}.vibedgames.com` : "the name the creative director picks";
 
 const deployNote = (setup: RunSetup) => {
   if (setup.noShip) {
@@ -84,10 +108,10 @@ const deployNote = (setup: RunSetup) => {
   }
 
   if (setup.autoDeploy) {
-    return `Deploy:    AUTOMATIC → ${setup.slug}.vibedgames.com`;
+    return `Deploy:    AUTOMATIC → ${addressOf(setup)}`;
   }
 
-  return `Deploy:    on approval only — \`vg-factory approve ${setup.slug}\` → ${setup.slug}.vibedgames.com`;
+  return `Deploy:    on approval only — \`${commandFor("approve", setup.slug, setup.workspace)}\` → ${addressOf(setup)}`;
 };
 
 const banner = (setup: RunSetup) => {
@@ -95,8 +119,8 @@ const banner = (setup: RunSetup) => {
     [
       `🎮 Vibedgames factory — autonomous game agent`,
       ``,
-      `Game:      ${setup.slug}`,
-      `Idea:      ${setup.idea || "(from existing project / context)"}`,
+      `Game:      ${setup.slug}${setup.named ? "" : " (the creative director names it)"}`,
+      `Idea:      ${setup.idea || "(from the project, context or Steam wishlist)"}`,
       `Model:     ${setup.model} (via ${setup.runner})`,
       `Game dir:  ${setup.workspace}`,
       setup.existingProject ? `Source:    building on existing files in the game dir` : null,
@@ -108,7 +132,7 @@ const banner = (setup: RunSetup) => {
       deployNote(setup),
       setup.maxCycles > 0
         ? `Stops at:  ${setup.maxCycles} cycles`
-        : `Runs:      until you stop it (Ctrl-C or \`vg-factory stop ${setup.slug}\`)`,
+        : `Runs:      until you stop it (Ctrl-C or \`${commandFor("stop", setup.slug, setup.workspace)}\`)`,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -135,8 +159,8 @@ const summaryBanner = (summary: RunSummary) => {
       summary.deployUrl !== null && summary.deployUrl !== ""
         ? `Live: ${summary.deployUrl}`
         : "Not yet shipped.",
-      `Approx spend: $${summary.totalCostUsd.toFixed(2)}`,
-      `Resume anytime: vg-factory start ${summary.slug}`,
+      `Approx spend: ${spendNote(summary)}`,
+      `Resume anytime: ${commandFor("start", summary.slug, summary.workspace)}`,
     ].join("\n"),
   );
 };

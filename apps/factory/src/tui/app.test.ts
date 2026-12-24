@@ -4,19 +4,13 @@ import { describe, it } from "node:test";
 
 import { createTestApp } from "tui";
 
-import { defaultWorkspaceLabel, deriveSlug } from "../config.ts";
+import { defaultWorkspaceLabel } from "../config.ts";
 import { createApp } from "./app.ts";
 import type { AppController, SetupForm } from "./controller.ts";
 import { TuiStore } from "./store.ts";
 import type { Snapshot } from "./store.ts";
 
-const prefill: SetupForm = {
-  dir: "",
-  idea: "",
-  model: "claude-fable-5",
-  runner: "claude",
-  slug: "",
-};
+const prefill: SetupForm = { dir: "", seed: { from: "description", text: "" } };
 
 const open = (store = new TuiStore(), columns = 120, rows = 40) => {
   const calls: unknown[][] = [];
@@ -32,12 +26,6 @@ const open = (store = new TuiStore(), columns = 120, rows = 40) => {
     continueNow: record("continueNow"),
     defaultDirLabel: defaultWorkspaceLabel,
     expandPath: (raw) => path.resolve(raw),
-    previewSlug: (form) =>
-      deriveSlug({
-        dir: form.dir || undefined,
-        idea: form.idea || undefined,
-        slug: form.slug || undefined,
-      }),
     quit: record("quit"),
     redirect: record("redirect"),
     resume: record("resume"),
@@ -67,63 +55,71 @@ const dashboard = (patch: Partial<Snapshot> = {}) => {
 };
 
 describe("setup screen", () => {
-  it("submits what was typed, from ENTER in a one-line field", () => {
+  it("submits the folder and the description", () => {
     const { app, calls } = open();
 
     app.type("~/games/moon");
+    app.press("tab");
     app.press("tab");
     app.type("a fishing rpg");
     app.press("enter");
     app.type("on the moon");
     app.press("tab");
-    app.type("moon-fish");
     app.press("enter");
 
     assert.deepEqual(calls, [
       [
         "submitSetup",
-        {
-          dir: "~/games/moon",
-          idea: "a fishing rpg\non the moon",
-          model: "claude-fable-5",
-          runner: "claude",
-          slug: "moon-fish",
-        },
+        { dir: "~/games/moon", seed: { from: "description", text: "a fishing rpg\non the moon" } },
       ],
     ]);
   });
 
-  it("cycles the model with the arrows on the MODEL field and submits it with ENTER", () => {
+  it("switches to a wishlist link, and keeps the description for the way back", () => {
     const { app, calls } = open();
+    const link = "https://store.steampowered.com/wishlist/id/kestrel";
+
+    app.press("tab");
+    app.press("tab");
+    app.type("a fishing rpg");
+    app.press("shift+tab");
+    assert.ok(app.find("[←→] SWITCH"));
+    app.press("right");
+    assert.ok(app.find("● Steam wishlist"));
+    assert.ok(app.find("WISHLIST LINK"));
+    assert.equal(app.find("INSTRUCTIONS"), null);
+    app.press("tab");
+    app.type(link);
+    app.press("enter");
+    assert.deepEqual(calls, [["submitSetup", { dir: "", seed: { from: "wishlist", link } }]]);
 
     app.press("shift+tab");
-    assert.ok(app.find("fable"));
-    app.press("down");
-    assert.ok(app.find("claude-opus-4-8"));
-    app.press("enter");
+    app.press("left");
+    assert.ok(app.find("a fishing rpg"));
+  });
 
-    assert.deepEqual(calls, [
-      ["submitSetup", { dir: "", idea: "", model: "claude-opus-4-8", runner: "claude", slug: "" }],
-    ]);
+  it("fits the form and a long error on a 24-row terminal", () => {
+    const store = new TuiStore();
+
+    store.set({ setupError: `${"The wishlist is private. ".repeat(8)}The end.` });
+
+    const { app } = open(store, 80, 24);
+
+    for (const label of ["VG FACTORY", "FOLDER", "START FROM", "INSTRUCTIONS", "The end."]) {
+      assert.ok(app.find(label), label);
+    }
   });
 
   it("moves between one-line fields with the arrows, but not out of INSTRUCTIONS", () => {
     const { app } = open();
 
     app.press("down");
+    app.press("down");
     assert.ok(app.find("[ENTER] NEW LINE"));
     app.press("down");
     assert.ok(app.find("[ENTER] NEW LINE"));
     app.press("tab");
     assert.ok(app.find("[ENTER] START"));
-  });
-
-  it("shows the slug the form resolves to", () => {
-    const { app } = open();
-
-    app.press("tab");
-    app.type("neon samurai slasher");
-    assert.ok(app.find("auto: neon-samurai-slasher.vibedgames.com"));
   });
 
   it("shows the store's setup error", () => {

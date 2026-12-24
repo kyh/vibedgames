@@ -22,6 +22,8 @@ export interface Span {
   durationMs: number;
   costUsd?: number;
   numTurns?: number;
+  /** Assigned skills the turn never opened. */
+  unreadSkills?: string[];
   /** One-line outcome (result summary on success, error on failure). */
   detail?: string;
 }

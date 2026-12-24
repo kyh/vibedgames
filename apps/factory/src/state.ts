@@ -39,9 +39,20 @@ const PHASES = [
  */
 export type Phase = (typeof PHASES)[number];
 
+interface Inspiration {
+  appid: number;
+  name: string;
+}
+
 export interface AgentState {
   slug: string;
+  /** False until the creative director has replaced a provisional slug. */
+  named: boolean;
   idea: string;
+  /** The Steam wishlist link that stands in for an idea. */
+  wishlist: string | null;
+  /** The game picked from `wishlist`, kept so a resume works from the same one. */
+  inspiration: Inspiration | null;
   model: string;
   /** Which coding-agent CLI runs the subagents ("claude" | "codex"). */
   runner: string;
@@ -79,6 +90,8 @@ export interface AgentState {
   shipped: boolean;
   deployUrl: string | null;
   totalCostUsd: number;
+  /** Tokens of the turns that ran on Codex, which reports no dollars. */
+  totalTokens: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -100,6 +113,8 @@ export interface Blackboard {
   checkpoint: string;
   /** Per-turn observability: one span (JSON line) per subagent turn. */
   trace: string;
+  /** The creative director's name for the game, until the factory takes it over. */
+  slug: string;
   stop: string;
   approve: string;
   lock: string;
@@ -120,6 +135,7 @@ export const blackboard = (workspace: string) => {
     next: path.resolve(dir, "next.json"),
     playtest: path.resolve(dir, "playtest.md"),
     root: workspace,
+    slug: path.resolve(dir, "slug"),
     spec: path.resolve(dir, "spec.md"),
     state: path.resolve(dir, "state.json"),
     stop: path.resolve(dir, "STOP"),
@@ -184,17 +200,21 @@ const agentStateSchema: z.ZodType<AgentState> = z.object({
   deployUrl: z.string().nullable(),
   existingProject: z.boolean().default(false),
   idea: z.string(),
+  inspiration: z.object({ appid: z.number(), name: z.string() }).nullable().default(null),
   iteration: z.number(),
   lastApproval: z.string().nullable().default(null),
   lastPlaytestHead: z.string().nullable().default(null),
   model: z.string(),
+  named: z.boolean().default(true),
   phase: z.enum(PHASES),
   phaseFailures: z.number().default(0),
   runner: z.string(),
   shipped: z.boolean(),
   slug: z.string(),
   totalCostUsd: z.number(),
+  totalTokens: z.number().default(0),
   updatedAt: z.string(),
+  wishlist: z.string().nullable().default(null),
 });
 
 export const loadState = (bb: Blackboard) =>
