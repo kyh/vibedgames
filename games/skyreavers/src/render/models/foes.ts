@@ -227,8 +227,65 @@ export interface Flagship {
   fins: THREE.Group;
   props: THREE.Group[];
   pods: THREE.Group[];
+  wrecks: THREE.Group[];
   core: THREE.Group;
 }
+
+const CHAR = 0x52_2c_16;
+const SOOT = 0x40_22_0c;
+
+const wreckedPod = (
+  root: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  s: number,
+  seed: number,
+) => {
+  const shell = addGroup(root, x, y, z);
+  const w = new Art();
+  w.rod([0, 0, -9.2], [0, 0, 5.5], 10.6, CHAR, 0, 12);
+  w.rod([0, 0, -10.2], [0, 0, -7], 11.3, SOOT, 0, 12);
+
+  for (let k = 0; k < 9; k += 1) {
+    const a = (k / 9) * Math.PI * 2 + seed;
+    const len = 2.4 + 3.2 * Math.abs(Math.sin(seed * 7 + k * 2.3));
+    w.box(
+      [Math.cos(a) * 9.4, Math.sin(a) * 9.4, 5.5 + len * 0.45],
+      [3.6, 0.7, len],
+      k % 3 ? CHAR : C.rust,
+      0,
+      [0.75 * Math.sin(k * 1.7 + seed) + 0.35, 0, a],
+    );
+  }
+
+  w.rod([0, 0, 4.6], [0, 0, 5.6], 9.4, 0x12_0c_14, 0, 12);
+
+  for (let k = 0; k < 4; k += 1) {
+    const a = seed * 3 + k * 1.9;
+    w.orb([Math.cos(a) * 5, Math.sin(a) * 5, 5.7], [1.1, 1.1, 0.6], 0xff_7a_22, 4, undefined, 6);
+  }
+
+  for (let k = 0; k < 7; k += 1) {
+    const a = seed * 5 + k * 0.9;
+    const along = -7 + ((k * 3.7 + seed * 11) % 11);
+    w.box(
+      [Math.cos(a) * 10.7, Math.sin(a) * 10.7, along],
+      [0.9, 0.9, 3.5 + (k % 3) * 1.6],
+      0xff_6a_1a,
+      4,
+      [0, 0, a],
+    );
+  }
+
+  w.box([0, 9, 4.2 * s], [2.2, 3.2, 1.2], C.rust, 0, [0.6, 0.2, 0.4]);
+  w.box([4, -7, -2], [6, 1, 9], CHAR, 0, [0.4, 0.9, 0.2]);
+  w.make(shell, ink.line);
+  glow(shell, 0xff_4a_14, 12, 0.6).position.z = 6 * s;
+  shell.visible = false;
+
+  return shell;
+};
 
 const flagshipSide = (b: Art, s: number) => {
   b.ring([6, 2, s * 30.2], 13, 2.2, C.lemon, 0, [0, 0, 0], 24);
@@ -318,6 +375,7 @@ export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
   const finArt = new Art();
   const props: THREE.Group[] = [];
   const pods: THREE.Group[] = [];
+  const wrecks: THREE.Group[] = [];
   const mountY = inArena ? -43 : -20;
   b.orb([0, 0, 0], [88, 31, 30], HULL_TOP, 0, undefined, 22);
   b.orb([0.47, -2.51, 0], [87.7, 30.5, 29.8], C.iron, 0, undefined, 22);
@@ -356,19 +414,20 @@ export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
 
       const housing = addGroup(root, k * 39, mountY, s * 39);
       const engine = new Art();
-      engine.rod([0, 0, -9.6], [0, 0, 9.6], 11.2, C.steel, 0, 12);
+      engine.rod([0, 0, -9.6], [0, 0, 9.6], 11.2, C.steel, 0, 20);
 
       for (const side of [-1, 1]) {
-        engine.rod([0, 0, 7 * side], [0, 0, 10 * side], 11.6, C.brass, 0, 12);
-        engine.rod([0, 0, 10.13 * side], [0, 0, 10.43 * side], 9.64, C.ink, 1, 12);
-        engine.ring([0, 0, 10.46 * side], 7.08, 1.39, C.coral, 4, undefined, 16);
-        engine.rod([0, 0, 10.5 * side], [0, 0, 10.73 * side], 4.5, C.lemon, 4, 12);
+        engine.rod([0, 0, 7 * side], [0, 0, 10 * side], 11.6, C.brass, 0, 20);
+        engine.rod([0, 0, 10.13 * side], [0, 0, 10.43 * side], 9.64, C.ink, 1, 20);
+        engine.ring([0, 0, 10.46 * side], 7.08, 1.39, C.coral, 4, undefined, 24);
+        engine.rod([0, 0, 10.5 * side], [0, 0, 10.73 * side], 4.5, C.lemon, 4, 20);
       }
 
       engine.make(housing, ink.line);
       const rotor = propeller(housing, 0, 0, 11 * s, 13.45, s === 1, 4);
       glow(housing, 0xff_71_32, 21).position.z = 11.97 * s;
       pods.push(housing);
+      wrecks.push(wreckedPod(root, k * 39, mountY, s * 39, s, k * 1.3 + s * 0.7));
       props.push(rotor);
     }
 
@@ -405,5 +464,5 @@ export const flagshipModel = (parent: THREE.Object3D, inArena: boolean) => {
 
   const fins = finArt.make(root, ink.line);
 
-  return { core, fins, pods, props, root } satisfies Flagship;
+  return { core, fins, pods, props, root, wrecks } satisfies Flagship;
 };

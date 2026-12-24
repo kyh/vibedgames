@@ -1958,25 +1958,44 @@ export class Game {
   }
 
   private engineSmoke(dt: number) {
-    const ship = this.run?.ship;
-
-    if (!ship || (this.run?.stage ?? 0) < 2) {
+    if (!this.run?.ship || this.run.stage < 2) {
       return;
     }
 
-    for (const [i, m] of ENGINE_MOUNTS.entries()) {
+    for (const i of ENGINE_MOUNTS.keys()) {
       const alive = this.viewList.some(
         (v) => v.kind === "engine" && v.hp > 0 && this.engineSlot(v) === i,
       );
 
-      if (!alive && Math.random() < dt * 11) {
-        this.stage.fx.smoke(mountPoint(ship, this.now(), m), 5.4, true);
+      if (alive) {
+        continue;
+      }
+
+      const at = this.stage.wreckPoint(i);
+
+      if (!at) {
+        continue;
+      }
+
+      if (Math.random() < dt * 22) {
+        const puff = at.clone().add(V(0, Math.random() * 6, 0));
+        this.stage.fx.smoke(puff, Math.random() < 0.6 ? 8.5 : 10.5, Math.random() < 0.3);
+      }
+
+      if (Math.random() < dt * 26) {
+        const a = Math.random() * Math.PI * 2;
+        const lick = at.clone().add(V(Math.cos(a) * 12, 4 + Math.random() * 7, Math.sin(a) * 12));
+        this.stage.fx.flame(lick, V(0, 14, 0), 2.6);
       }
     }
   }
 
   private trails(dt: number) {
     this.foeTrails(dt);
+
+    if (this.run?.phase === "finale" && this.stage.finaleBurn(dt)) {
+      play("boom", 0.55);
+    }
 
     if (this.pilot) {
       this.wingTrails(this.pilot, dt);

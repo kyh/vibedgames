@@ -83,36 +83,49 @@ const clearColumns = (eye: THREE.Vector3) => {
   }
 };
 
-const keepOutside = (eye: THREE.Vector3, hull: Hull, room: number) => {
-  const out = eye.clone().sub(hull.pos).setY(0);
+const victoryOffset = (plane: THREE.Vector3, f: THREE.Vector3, hull: Hull) => {
+  const out = plane.clone().sub(hull.pos).setY(0);
 
   if (out.lengthSq() < 1) {
-    out.set(1, 0, 0);
+    out.set(-f.z, 0, f.x);
   }
 
-  out.normalize();
-
-  for (let i = 0; i < 40 && hullSpace(hull, eye).length() < room; i += 1) {
-    eye.addScaledVector(out, 8);
-  }
-};
-
-const victoryStation = (plane: THREE.Vector3, f: THREE.Vector3, hull: Hull) => {
-  const out = plane.clone().sub(hull.pos).setY(0);
   const reach = out.length();
-  const away = reach > 1 ? out.divideScalar(reach) : new THREE.Vector3(-f.z, 0, f.x);
+  out.normalize();
   const ahead = f.clone().setY(0).normalize();
+  const lone = reach > 340;
 
-  const eye = hull.pos
-    .clone()
-    .addScaledVector(away, Math.max(reach + 58, 120))
-    .addScaledVector(ahead, 45)
-    .setY(Math.max(plane.y, hull.pos.y - 20) + 16);
+  const offset = out
+    .multiplyScalar(lone ? 205 : Math.max(205, reach + 80))
+    .addScaledVector(ahead, 40)
+    .add(V(0, -24, 0));
 
-  keepOutside(eye, hull, 2.4);
-
-  return eye;
+  return { lone, offset };
 };
+
+const homes = new WeakMap<THREE.Object3D, THREE.Vector3>();
+
+const homeOf = (part: THREE.Object3D) => {
+  let home = homes.get(part);
+
+  if (!home) {
+    home = part.position.clone();
+    homes.set(part, home);
+  }
+
+  return home;
+};
+
+const shed = (part: THREE.Object3D, age: number, start: number, push: THREE.Vector3) => {
+  const home = homeOf(part);
+  const t = Math.max(0, age - start);
+  part.position.copy(home).addScaledVector(push, t);
+  part.position.y -= 9 * t + 26 * t * t;
+  part.rotation.set(push.z * 0.05 * t, 0, push.x * -0.04 * t);
+};
+
+const SHED_FROM = [0.55, 0.95, 1.35, 1.75] as const;
+const FIN_SHED = 1.15;
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
@@ -140,8 +153,9 @@ export class Stage {
   private readonly finFade = { value: 0 };
   quake = 0;
   celebrate = false;
-  private victoryEye: THREE.Vector3 | null = null;
-  private readonly victoryFrom = new THREE.Vector3();
+  private victoryEye: ReturnType<typeof victoryOffset> | null = null;
+  private readonly torn: THREE.Vector3[] = [];
+  private shedAge = 0;
   hull: Hull | null = null;
   width = 1;
   height = 1;
@@ -378,8 +392,14 @@ export class Stage {
 
     for (const [i, pod] of s.pods.entries()) {
       pod.visible = engines[i] ?? true;
+      const wreck = s.wrecks[i];
+
+      if (wreck) {
+        wreck.visible = !pod.visible;
+      }
     }
 
+    this.breakUp(finaleAge);
     s.core.visible = core;
     s.core.rotation.y = clock * 1.39;
 
@@ -513,6 +533,17 @@ export class Stage {
     );
   }
 
+  /** Where a wrecked engine is drawn now, or null while the ship or that wreck is hidden. */
+  wreckPoint(i: number) {
+    const wreck = this.ship.wrecks[i];
+
+    if (!this.ship.root.visible || wreck?.visible !== true) {
+      return null;
+    }
+
+    return wreck.getWorldPosition(new THREE.Vector3());
+  }
+
   private victoryShot(plane: THREE.Vector3, f: THREE.Vector3) {
     const { hull } = this;
 
@@ -524,23 +555,25 @@ export class Stage {
 
     const cam = this.camera;
 
-    if (!this.victoryEye) {
-      this.victoryEye = victoryStation(plane, f, hull);
-      this.victoryFrom.copy(plane);
-    }
-
-    cam.position.copy(this.victoryEye).addScaledVector(plane.clone().sub(this.victoryFrom), 0.85);
-    const gap = cam.position.clone().sub(plane);
-    cam.position.copy(plane).addScaledVector(gap.normalize(), clamp(gap.length(), 34, 64));
-
-    keepOutside(cam.position, hull, 2.4);
+    this.victoryEye ??= victoryOffset(plane, f, hull);
+    cam.position.copy(hull.pos).add(this.victoryEye.offset);
     cam.near = 1.86;
     cam.up.copy(UP);
     cam.fov = this.fov;
     cam.updateProjectionMatrix();
-    this.keepFramed(plane.clone().lerp(hull.pos, 0.18), plane, 1);
+    const toHull = hull.pos.clone().sub(cam.position);
+    const toPlane = plane.clone().sub(cam.position);
+    const withPlane = !this.victoryEye.lone && toPlane.dot(toHull) > 0 && toPlane.length() < 460;
+
+    if (withPlane) {
+      this.keepFramed(hull.pos.clone().lerp(plane, 0.3), plane, 1);
+    } else {
+      cam.lookAt(hull.pos);
+      cam.updateMatrixWorld();
+    }
+
     this.fadeNext = 0;
-    this.sightNext = plane;
+    this.sightNext = withPlane ? plane : null;
     this.commit();
 
     return true;
@@ -555,7 +588,7 @@ export class Stage {
 
       const v = plane.clone().project(cam);
 
-      return Math.abs(v.x) < 0.4 && v.y < 0.25 && v.y > -0.8;
+      return v.z < 1 && Math.abs(v.x) < 0.4 && v.y < 0.25 && v.y > -0.8;
     };
 
     const need = [0, 0.35, 0.7, 1].find(framed) ?? 1;
@@ -655,6 +688,62 @@ export class Stage {
     cam.rotateZ(0.036 * Math.sin(age * 1.43));
     cam.fov = (this.portrait ? 68 : 52) + 8 * k;
     this.commit();
+  }
+
+  /** The airship breaking up while it falls: chained blasts and smoke along the hull. */
+  finaleBurn(dt: number) {
+    const { root } = this.ship;
+
+    if (!root.visible) {
+      return false;
+    }
+
+    const torn = this.torn.splice(0);
+
+    for (const at of torn) {
+      this.fx.blast(at, 4.2);
+    }
+
+    const onHull = () => {
+      const x = mix(-84, 84, Math.random());
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.max(0, 1 - (x / 88) ** 2));
+
+      return root.localToWorld(V(x, Math.sin(a) * 31 * r, Math.cos(a) * 30 * r));
+    };
+
+    if (Math.random() < dt * 20) {
+      this.fx.smoke(onHull(), mix(9, 14, Math.random()), Math.random() < 0.35);
+    }
+
+    if (Math.random() < dt * 7) {
+      this.fx.blast(onHull(), mix(1.6, 3.2, Math.random()));
+
+      return true;
+    }
+
+    return torn.length > 0;
+  }
+
+  private breakUp(age: number) {
+    const s = this.ship;
+    const was = this.shedAge;
+    this.shedAge = age;
+
+    const tear = (part: THREE.Object3D, start: number, push: THREE.Vector3) => {
+      shed(part, age, start, push);
+
+      if (was < start && age >= start && part.visible) {
+        this.torn.push(part.getWorldPosition(new THREE.Vector3()));
+      }
+    };
+
+    for (const [i, wreck] of s.wrecks.entries()) {
+      const home = homeOf(wreck);
+      tear(wreck, SHED_FROM[i] ?? 1, V(home.x * 0.3, 0, home.z * 0.45));
+    }
+
+    tear(s.fins, FIN_SHED, V(26, 6, 0));
   }
 
   /** A slow orbit over the arena: spectating with nobody left, or behind results. */
