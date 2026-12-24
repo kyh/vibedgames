@@ -1,13 +1,13 @@
 import * as THREE from "three";
 
 import { UP, V, basis, bearing, clamp, damp, forward, mix, smooth } from "../core/math.ts";
-import { COLUMNS, GUN_BASES, hullSpace } from "../sim/arena.ts";
+import { COLUMNS, GUN_BASES, hullSpace, surfaceContact } from "../sim/arena.ts";
 import type { Hull } from "../sim/arena.ts";
 import { FINALE_TIME, shipPosition } from "../sim/ship.ts";
 import type { ShipPlan } from "../sim/ship.ts";
 import type { FoeView } from "../sim/types.ts";
 import { Fx } from "./fx.ts";
-import { uniforms } from "./materials.ts";
+import { ownFade, steady, uniforms } from "./materials.ts";
 import { banditModel, batteryModel, flagshipModel, mineModel } from "./models/foes.ts";
 import type { Flagship } from "./models/foes.ts";
 import { buildPlane, posePlane } from "./models/plane.ts";
@@ -62,6 +62,7 @@ export const drawPlane = (m: PlaneModel, pose: PlanePose, t: number) => {
   return { f, r, up };
 };
 
+const FIN_CLEAR = 14;
 const HULL_CLEAR = 1.22;
 
 const clearColumns = (eye: THREE.Vector3) => {
@@ -69,7 +70,7 @@ const clearColumns = (eye: THREE.Vector3) => {
     const dx = eye.x - c.x;
     const dz = eye.z - c.z;
     const d = Math.hypot(dx, dz);
-    const room = c.r + 8;
+    const room = c.r + 12;
 
     if (eye.y > c.bottom - 6 && eye.y < c.top + 6 && d < room) {
       if (d < 0.01) {
@@ -81,6 +82,50 @@ const clearColumns = (eye: THREE.Vector3) => {
     }
   }
 };
+
+const victoryOffset = (plane: THREE.Vector3, f: THREE.Vector3, hull: Hull) => {
+  const out = plane.clone().sub(hull.pos).setY(0);
+
+  if (out.lengthSq() < 1) {
+    out.set(-f.z, 0, f.x);
+  }
+
+  const reach = out.length();
+  out.normalize();
+  const ahead = f.clone().setY(0).normalize();
+  const lone = reach > 340;
+
+  const offset = out
+    .multiplyScalar(lone ? 205 : Math.max(205, reach + 80))
+    .addScaledVector(ahead, 40)
+    .add(V(0, -24, 0));
+
+  return { lone, offset };
+};
+
+const homes = new WeakMap<THREE.Object3D, THREE.Vector3>();
+
+const homeOf = (part: THREE.Object3D) => {
+  let home = homes.get(part);
+
+  if (!home) {
+    home = part.position.clone();
+    homes.set(part, home);
+  }
+
+  return home;
+};
+
+const shed = (part: THREE.Object3D, age: number, start: number, push: THREE.Vector3) => {
+  const home = homeOf(part);
+  const t = Math.max(0, age - start);
+  part.position.copy(home).addScaledVector(push, t);
+  part.position.y -= 9 * t + 26 * t * t;
+  part.rotation.set(push.z * 0.05 * t, 0, push.x * -0.04 * t);
+};
+
+const SHED_FROM = [0.55, 0.95, 1.35, 1.75] as const;
+const FIN_SHED = 1.15;
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
@@ -101,7 +146,16 @@ export class Stage {
   private readonly templates = new Map<string, THREE.Object3D>();
   private lead = 0;
   private fov = 58;
+  private fadeNext = 0;
+  private sightNext: THREE.Vector3 | null = null;
+  private overhead = 0;
+  private reframe = 0;
+  private readonly finFade = { value: 0 };
   quake = 0;
+  celebrate = false;
+  private victoryEye: ReturnType<typeof victoryOffset> | null = null;
+  private readonly torn: THREE.Vector3[] = [];
+  private shedAge = 0;
   hull: Hull | null = null;
   width = 1;
   height = 1;
@@ -118,6 +172,11 @@ export class Stage {
     this.scene.add(this.rain.lines);
     this.world = buildWorld(this.arena);
     this.ship = flagshipModel(this.arena, true);
+    this.ship.fins.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) {
+        o.material = ownFade(o.material, this.finFade);
+      }
+    });
     this.ship.root.visible = false;
 
     for (const [x, y, z] of GUN_BASES) {
@@ -182,6 +241,11 @@ export class Stage {
 
     const m = buildPlane(plane, this.arena);
     m.root.scale.setScalar(1);
+    m.root.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) {
+        o.material = steady(o.material);
+      }
+    });
     this.heroes.set(id, m);
 
     return m;
@@ -328,8 +392,14 @@ export class Stage {
 
     for (const [i, pod] of s.pods.entries()) {
       pod.visible = engines[i] ?? true;
+      const wreck = s.wrecks[i];
+
+      if (wreck) {
+        wreck.visible = !pod.visible;
+      }
     }
 
+    this.breakUp(finaleAge);
     s.core.visible = core;
     s.core.rotation.y = clock * 1.39;
 
@@ -344,6 +414,11 @@ export class Stage {
   follow(pose: PlanePose, dt: number, extra: number, kick: number, shotKick: number, snap = false) {
     const { f, r, up } = quatFor(pose.yaw, pose.pitch);
     const cam = this.camera;
+
+    if (this.victoryShot(pose.p, f)) {
+      return;
+    }
+
     const t = snap ? 1 : damp(6.27, dt);
     this.lead = mix(this.lead, pose.steer, t);
     this.fov = mix(
@@ -356,23 +431,40 @@ export class Stage {
     cam.position
       .copy(pose.p)
       .addScaledVector(f, -dist - 5 * extra)
-      .addScaledVector(up, (this.portrait ? 8.37 : 5.833) + 4 * extra)
+      .addScaledVector(up, (this.portrait ? 10.4 : 8.1) + 4 * extra)
       .addScaledVector(r, -this.lead * 0.825);
-    this.clearHull(cam.position);
+    this.clearHull(cam.position, pose.p);
     clearColumns(cam.position);
+    this.fadeNext = cam.position.distanceTo(pose.p) - 6 + 28 * this.underRigging(cam.position);
+    this.sightNext = pose.p;
     cam.up
       .copy(up)
       .applyAxisAngle(
         f,
         pose.bank * -0.096 + 0.015 * Math.sin(performance.now() * 0.069) * this.quake,
       );
-    cam.lookAt(
-      pose.p
-        .clone()
-        .addScaledVector(f, 143)
-        .addScaledVector(r, this.lead * 1.87),
-    );
+    this.overhead = mix(this.overhead, this.hullOverhead(cam.position), t);
     cam.fov = this.fov;
+    cam.updateProjectionMatrix();
+
+    const aim = pose.p
+      .clone()
+      .addScaledVector(f, 143)
+      .addScaledVector(r, this.lead * 1.87);
+
+    let look = aim;
+
+    for (const k of [1, 0.5, 0]) {
+      look = aim.clone().addScaledVector(UP, -34 * this.overhead * k);
+      cam.lookAt(look);
+      cam.updateMatrixWorld();
+
+      if (pose.p.clone().project(cam).y < -0.05) {
+        break;
+      }
+    }
+
+    this.keepFramed(look, pose.p, t);
 
     if (shotKick > 0) {
       cam.position.addScaledVector(f, -shotKick);
@@ -389,14 +481,156 @@ export class Stage {
         .addScaledVector(up, this.quake * Math.cos(now * 131));
     }
 
+    cam.updateMatrixWorld();
+    const depth = pose.p.clone().sub(cam.position).dot(cam.getWorldDirection(V()));
+    cam.near = Math.min(cam.near, Math.max(1, depth - 6));
     this.commit();
   }
 
-  private clearHull(eye: THREE.Vector3) {
+  private finNear() {
+    const { fins } = this.ship;
+
+    if (!this.ship.root.visible) {
+      return 0;
+    }
+
+    const at = fins.worldToLocal(this.camera.position.clone());
+    const span = 1 - smooth(46, 56, Math.abs(at.y));
+    const reach = smooth(36, 46, at.x) * (1 - smooth(106, 116, at.x));
+
+    return span * reach * (1 - smooth(16, 36, Math.abs(at.z)));
+  }
+
+  private hullOverhead(eye: THREE.Vector3) {
+    const { hull } = this;
+
+    if (hull?.visible !== true) {
+      return 0;
+    }
+
+    const h = hullSpace(hull, eye);
+
+    if (h.y > 0) {
+      return 0;
+    }
+
+    return (1 - smooth(1.1, 1.8, Math.hypot(h.x, h.z))) * (1 - smooth(2.2, 4, -h.y));
+  }
+
+  private underRigging(eye: THREE.Vector3) {
+    const { hull } = this;
+
+    if (hull?.visible !== true) {
+      return 0;
+    }
+
+    const h = hullSpace(hull, eye);
+
+    return (
+      (1 - smooth(1.55, 2.2, Math.hypot(h.x * 0.85, h.z * 0.78))) *
+      smooth(-0.3, 0.2, -h.y) *
+      (1 - smooth(2.6, 4.2, -h.y))
+    );
+  }
+
+  /** Where a wrecked engine is drawn now, or null while the ship or that wreck is hidden. */
+  wreckPoint(i: number) {
+    const wreck = this.ship.wrecks[i];
+
+    if (!this.ship.root.visible || wreck?.visible !== true) {
+      return null;
+    }
+
+    return wreck.getWorldPosition(new THREE.Vector3());
+  }
+
+  private victoryShot(plane: THREE.Vector3, f: THREE.Vector3) {
+    const { hull } = this;
+
+    if (!this.celebrate || hull?.visible !== true) {
+      this.victoryEye = null;
+
+      return false;
+    }
+
+    const cam = this.camera;
+
+    this.victoryEye ??= victoryOffset(plane, f, hull);
+    cam.position.copy(hull.pos).add(this.victoryEye.offset);
+    cam.near = 1.86;
+    cam.up.copy(UP);
+    cam.fov = this.fov;
+    cam.updateProjectionMatrix();
+    const toHull = hull.pos.clone().sub(cam.position);
+    const toPlane = plane.clone().sub(cam.position);
+    const withPlane = !this.victoryEye.lone && toPlane.dot(toHull) > 0 && toPlane.length() < 460;
+
+    if (withPlane) {
+      this.keepFramed(hull.pos.clone().lerp(plane, 0.3), plane, 1);
+    } else {
+      cam.lookAt(hull.pos);
+      cam.updateMatrixWorld();
+    }
+
+    this.fadeNext = 0;
+    this.sightNext = withPlane ? plane : null;
+    this.commit();
+
+    return true;
+  }
+
+  private keepFramed(look: THREE.Vector3, plane: THREE.Vector3, t: number) {
+    const cam = this.camera;
+
+    const framed = (s: number) => {
+      cam.lookAt(look.clone().lerp(plane, s));
+      cam.updateMatrixWorld();
+
+      const v = plane.clone().project(cam);
+
+      return v.z < 1 && Math.abs(v.x) < 0.4 && v.y < 0.25 && v.y > -0.8;
+    };
+
+    const need = [0, 0.35, 0.7, 1].find(framed) ?? 1;
+    this.reframe = need > this.reframe ? need : mix(this.reframe, need, t);
+
+    cam.lookAt(look.clone().lerp(plane, this.reframe));
+    cam.updateMatrixWorld();
+  }
+
+  private clearHull(eye: THREE.Vector3, focus: THREE.Vector3) {
     const { hull } = this;
 
     if (hull?.visible !== true) {
       return;
+    }
+
+    for (let i = 0; i < 3; i += 1) {
+      const touch = surfaceContact(eye, 16, hull);
+
+      if (!touch) {
+        break;
+      }
+
+      eye.addScaledVector(touch.n, touch.depth);
+    }
+
+    const local = eye.clone().sub(hull.pos).applyAxisAngle(UP, -hull.yaw);
+
+    const near = focus.clone().sub(hull.pos).applyAxisAngle(UP, -hull.yaw);
+    const view = near.clone().sub(local);
+    const along = Math.abs(view.z) < 0.5 * view.length();
+
+    if (
+      along &&
+      local.x > 50 &&
+      local.x < 104 &&
+      Math.abs(local.y) < 42 &&
+      Math.abs(local.z) < FIN_CLEAR
+    ) {
+      const side = Math.abs(near.z) > 1 ? near.z : local.z;
+      local.z = side < 0 ? -FIN_CLEAR : FIN_CLEAR;
+      eye.copy(local.applyAxisAngle(UP, hull.yaw).add(hull.pos));
     }
 
     const h = hullSpace(hull, eye);
@@ -419,15 +653,18 @@ export class Stage {
     const cam = this.camera;
     cam.near = 1.86;
     const target = p.clone().addScaledVector(f, 6 * age);
-    target.y -= Math.min(53, 17 * age * age);
+    target.y -= Math.min(16, 6 * age * age);
+    const under = this.hullOverhead(p);
     cam.position
       .copy(p)
       .addScaledVector(f, -34 - age * 10)
-      .addScaledVector(up, 6 + age * 4)
+      .addScaledVector(up, (6 + age * 4) * (1 - 2 * under))
       .addScaledVector(r, 10 + age * 10);
-    cam.position.y += 14;
-    this.clearHull(cam.position);
+    cam.position.y += mix(14, -12, under);
+    this.clearHull(cam.position, p);
     clearColumns(cam.position);
+    this.fadeNext = cam.position.distanceTo(p) - 6;
+    this.sightNext = p;
     cam.up.copy(UP);
     cam.lookAt(target);
     cam.fov = this.portrait ? 79 : 64;
@@ -451,6 +688,62 @@ export class Stage {
     cam.rotateZ(0.036 * Math.sin(age * 1.43));
     cam.fov = (this.portrait ? 68 : 52) + 8 * k;
     this.commit();
+  }
+
+  /** The airship breaking up while it falls: chained blasts and smoke along the hull. */
+  finaleBurn(dt: number) {
+    const { root } = this.ship;
+
+    if (!root.visible) {
+      return false;
+    }
+
+    const torn = this.torn.splice(0);
+
+    for (const at of torn) {
+      this.fx.blast(at, 4.2);
+    }
+
+    const onHull = () => {
+      const x = mix(-84, 84, Math.random());
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.max(0, 1 - (x / 88) ** 2));
+
+      return root.localToWorld(V(x, Math.sin(a) * 31 * r, Math.cos(a) * 30 * r));
+    };
+
+    if (Math.random() < dt * 20) {
+      this.fx.smoke(onHull(), mix(9, 14, Math.random()), Math.random() < 0.35);
+    }
+
+    if (Math.random() < dt * 7) {
+      this.fx.blast(onHull(), mix(1.6, 3.2, Math.random()));
+
+      return true;
+    }
+
+    return torn.length > 0;
+  }
+
+  private breakUp(age: number) {
+    const s = this.ship;
+    const was = this.shedAge;
+    this.shedAge = age;
+
+    const tear = (part: THREE.Object3D, start: number, push: THREE.Vector3) => {
+      shed(part, age, start, push);
+
+      if (was < start && age >= start && part.visible) {
+        this.torn.push(part.getWorldPosition(new THREE.Vector3()));
+      }
+    };
+
+    for (const [i, wreck] of s.wrecks.entries()) {
+      const home = homeOf(wreck);
+      tear(wreck, SHED_FROM[i] ?? 1, V(home.x * 0.3, 0, home.z * 0.45));
+    }
+
+    tear(s.fins, FIN_SHED, V(26, 6, 0));
   }
 
   /** A slow orbit over the arena: spectating with nobody left, or behind results. */
@@ -518,6 +811,24 @@ export class Stage {
   }
 
   private commit() {
+    uniforms.fade.value = this.fadeNext;
+    this.finFade.value = Math.max(this.fadeNext, this.finNear() * 70);
+    this.fadeNext = 0;
+    const seen = this.sightNext;
+    const sight = uniforms.sight.value;
+
+    if (seen) {
+      sight.set(
+        seen.x - this.camera.position.x,
+        seen.y - this.camera.position.y,
+        seen.z - this.camera.position.z,
+        1,
+      );
+    } else {
+      sight.w = 0;
+    }
+
+    this.sightNext = null;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
   }

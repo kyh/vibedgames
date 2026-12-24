@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gamepad2Icon, Trash2Icon } from "lucide-react";
 import { motion } from "motion/react";
 
-import { alertDialog } from "@repo/ui/components/alert-dialog";
+import { alertDialog } from "@repo/ui/lib/alert-dialog";
 import { Button } from "@repo/ui/components/button";
 import {
   Empty,

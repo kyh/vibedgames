@@ -20,7 +20,7 @@ downloaded is the soldier and its carbine (`public/models/soldier.glb`, 1.8 MB).
 ```bash
 pnpm dev:strikeforce                        # http://localhost:5196
 pnpm dev:party                              # the party server, for matches on localhost
-pnpm --filter @repo/strikeforce typecheck   # tsc --noEmit
+pnpm --filter @repo/strikeforce typecheck   # tsrs --noEmit
 pnpm --filter @repo/strikeforce test        # unit tests: the deathmatch rules, wire narrowing, crew tuning, gait
 pnpm --filter @repo/strikeforce test:online # two-client deathmatch smoke (needs dev:party)
 pnpm --filter @repo/strikeforce build       # vite build

@@ -16,7 +16,7 @@ Matches still have eight combatants.
 
 ```bash
 pnpm dev:showdown   # http://localhost:5195
-pnpm --filter @repo/showdown typecheck   # tsc --noEmit
+pnpm --filter @repo/showdown typecheck   # tsrs --noEmit
 pnpm --filter @repo/showdown build       # vite build
 pnpm --filter @repo/showdown preview     # vite preview
 pnpm --filter @repo/showdown test        # headless smoke checks (tools/*-smoke.mts), incl. a host + predicting guest over a jittery link

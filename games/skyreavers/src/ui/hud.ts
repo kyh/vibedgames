@@ -1,4 +1,5 @@
 import { SPECIALS } from "../sim/planes.ts";
+import { clamp } from "../core/math.ts";
 
 export interface Blip {
   x: number;
@@ -221,6 +222,13 @@ const planeIcon = (g: CanvasRenderingContext2D, x: number, y: number, s: number,
   g.restore();
 };
 
+export const CINEMATIC = new Set(["clear", "finale", "won"]);
+
+const BANNERS = new Map([
+  ["clear", "SECTOR CLEAR"],
+  ["finale", "FLAGSHIP DOWN"],
+]);
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** The flight HUD, painted on one canvas over the game. */
@@ -294,20 +302,25 @@ export class Hud {
       return;
     }
 
-    if (!s.results && !s.wrecked && !s.out) {
-      this.world(s);
+    const cinematic = CINEMATIC.has(s.phase);
+
+    if (!s.results && !s.wrecked && !s.out && !cinematic) {
+      this.world(s, scale);
     }
 
     g.save();
     g.scale(scale, scale);
-    this.topLeft(s);
-    this.mission(s, W);
-    this.score(s, W);
 
     if (!s.results) {
+      this.score(s, W, cinematic);
+      this.center(s, W, H);
+    }
+
+    if (!s.results && !cinematic) {
+      this.topLeft(s);
+      this.mission(s, W);
       this.bottomLeft(s, H);
       this.radar(s, W, H);
-      this.center(s, W, H);
     }
 
     if (s.results) {
@@ -317,7 +330,7 @@ export class Hud {
     g.restore();
   }
 
-  private world(s: HudState) {
+  private world(s: HudState, scale: number) {
     const { g } = this;
 
     for (const t of s.tags) {
@@ -328,7 +341,19 @@ export class Hud {
       g.fillRect(t.x - 18, t.y - 2, 36 * Math.max(0, t.hp), 4);
     }
 
-    for (const b of s.brackets) {
+    const placed: { x: number; y: number; w: number }[] = [
+      { w: this.w * 0.4, x: this.w * 0.3, y: this.h * 0.66 },
+      { w: this.w * 0.4, x: this.w * 0.3, y: this.h * 0.74 },
+      { w: this.w * 0.4, x: this.w * 0.3, y: this.h * 0.82 },
+    ];
+
+    if (s.warnings.length > 0) {
+      placed.push({ w: 320 * scale, x: this.w / 2 - 160 * scale, y: 118 * scale });
+    }
+
+    const order = s.brackets.toSorted((a, b) => (b.aim ? 1 : 0) - (a.aim ? 1 : 0));
+
+    for (const b of order) {
       const r = b.size / 2;
       const c = bracketColor(b);
       const arm = Math.max(7, r * 0.32);
@@ -354,10 +379,24 @@ export class Hud {
         const label = `${b.label}  ${b.dist} m`;
         g.font = `12px ${FONT}`;
         const w = g.measureText(label).width + 22;
-        plate(g, b.x - r, b.y - r - 26, w, 18);
-        g.fillStyle = b.color;
-        g.fillRect(b.x - r + 6, b.y - r - 21, 3, 8);
-        text(g, label, b.x - r + 13, b.y - r - 17, 12, CREAM);
+        const lx = clamp(b.x - r, 8, this.w - w - 8);
+
+        const hits = (y: number) =>
+          placed.some((o) => lx < o.x + o.w + 6 && o.x < lx + w + 6 && Math.abs(y - o.y) < 24);
+
+        const spots = [b.y - r - 26, b.y + r + 14, this.h * 0.66 - 30];
+        const onScreen = spots.filter((y) => y > 8 && y < this.h - 30);
+        const ly = onScreen.find((y) => !hits(y)) ?? onScreen[0] ?? this.h * 0.66 - 30;
+        const clash = hits(ly);
+
+        if (!clash) {
+          placed.push({ w, x: lx, y: ly });
+          plate(g, lx, ly, w, 18);
+          g.fillStyle = b.color;
+          g.fillRect(lx + 6, ly + 5, 3, 8);
+          text(g, label, lx + 13, ly + 9, 12, CREAM);
+        }
+
         g.fillStyle = "rgba(10,8,24,0.75)";
         g.fillRect(b.x - r, b.y + r + 5, b.size, 4);
         g.fillStyle = b.hp > 0.35 ? GOLD : RED;
@@ -485,17 +524,19 @@ export class Hud {
     }
   }
 
-  private score(s: HudState, W: number) {
+  private score(s: HudState, W: number, cinematic: boolean) {
     const { g } = this;
     plate(g, W - 206, 20, 184, 46);
     text(g, "SCORE", W - 188, 43, 11, GOLD);
     text(g, String(s.score).padStart(6, "0"), W - 36, 43, 24, CREAM, "right");
 
-    if (s.chain > 1) {
+    if (s.chain > 1 && !cinematic) {
       plate(g, W - 150, 70, 128, 24, GOLD);
       text(g, `CHAIN ×${s.chain}`, W - 88, 82, 13, NAVY_SOLID, "center");
-      g.fillStyle = NAVY_SOLID;
-      g.fillRect(W - 140, 90, 104 * s.chainLeft, 2);
+      g.fillStyle = "rgba(14, 10, 30, 0.72)";
+      g.fillRect(W - 150, 98, 128, 5);
+      g.fillStyle = s.chainLeft > 0.3 ? GOLD : RED;
+      g.fillRect(W - 150, 98, 128 * Math.max(0, s.chainLeft), 5);
     }
   }
 
@@ -672,13 +713,19 @@ export class Hud {
       text(g, s.goal.toUpperCase(), W / 2, H * 0.4 + 64, 18, CREAM, "center", 6);
     }
 
-    if (s.phase === "clear") {
-      text(g, "SECTOR CLEAR", W / 2, H * 0.34, 46, GOLD, "center", 9);
+    const banner = BANNERS.get(s.phase);
+
+    if (banner !== undefined) {
+      text(g, banner, W / 2, H * 0.34, 46, GOLD, "center", 9);
+    }
+
+    if (CINEMATIC.has(s.phase)) {
+      return;
     }
 
     let y = 128;
 
-    for (const w of s.warnings.slice(0, 2)) {
+    for (const w of s.wrecked ? [] : s.warnings.slice(0, s.callout ? 1 : 2)) {
       const blink = Math.sin(performance.now() / 90) > -0.4;
       g.font = `15px ${FONT}`;
       const tw = g.measureText(w).width + 40;
@@ -690,13 +737,13 @@ export class Hud {
     if (s.callout) {
       const pop = Math.min(1, s.calloutAge * 8);
       g.save();
-      g.translate(W / 2, H * 0.64);
+      g.translate(W / 2, y + 20);
       g.scale(0.8 + 0.2 * pop, 0.8 + 0.2 * pop);
       text(g, s.callout, 0, 0, 22, CREAM, "center", 7);
       g.restore();
     }
 
-    for (const c of s.captions) {
+    for (const c of s.wrecked || s.phase === "clear" ? [] : s.captions) {
       const u = c.age / 1.1;
       const x = W / 2 + c.side * 140;
       const y2 = H * 0.42 - u * 40;
@@ -748,7 +795,7 @@ export class Hud {
 
     const { g } = this;
     const a = Math.min(1, s.resultsAge * 3);
-    g.fillStyle = `rgba(14,10,30,${0.55 * a})`;
+    g.fillStyle = `rgba(14,10,30,${0.8 * a})`;
     g.fillRect(0, 0, W, H);
     const y = H * 0.24;
     text(g, r.won ? "RAID COMPLETE" : "SHOT DOWN", W / 2, y, 64, r.won ? GOLD : RED, "center", 11);
@@ -760,14 +807,19 @@ export class Hud {
       ["BEST", String(r.best)],
     ];
 
-    const cw = 136;
+    const cw = Math.min(168, (W - 24) / rows.length);
+    const k = cw / 168;
+    const th = 104 * k;
     const x0 = W / 2 - (cw * rows.length) / 2;
+    const top = y + 70;
 
-    for (const [i, [k, v]] of rows.entries()) {
+    for (const [i, [label, v]] of rows.entries()) {
       const x = x0 + i * cw;
-      plate(g, x + 4, y + 52, cw - 8, 72);
-      text(g, k, x + cw / 2, y + 72, 12, GOLD, "center");
-      text(g, v, x + cw / 2, y + 100, 24, CREAM, "center");
+      plate(g, x + 5 * k, top, cw - 10 * k, th, "rgba(48, 40, 92, 0.96)");
+      g.fillStyle = label === "SCORE" ? GOLD : "rgba(255, 198, 50, 0.55)";
+      g.fillRect(x + 5 * k + th * 0.22, top, cw - 10 * k - th * 0.22, 4 * k);
+      text(g, label, x + cw / 2, top + 28 * k, 14 * k, GOLD, "center");
+      text(g, v, x + cw / 2, top + 66 * k, 34 * k, CREAM, "center", 6 * k);
     }
   }
 }

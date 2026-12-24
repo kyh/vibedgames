@@ -9,7 +9,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test": "node --test \"tools/*.test.mts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@fontsource/russo-one": "^5.2.6",
@@ -23,6 +23,7 @@
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
     "@types/three": "^0.187.0",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

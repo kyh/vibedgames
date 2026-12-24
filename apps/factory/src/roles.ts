@@ -5,6 +5,7 @@ import { headCommit } from "./git.ts";
 import { asJsonObject, asString, parseJson } from "./json.ts";
 import { readDirective } from "./state.ts";
 import type { AgentState, Blackboard, Phase } from "./state.ts";
+import { libraryDir } from "./steam-library.ts";
 
 export { ROLES } from "./agents.ts";
 
@@ -97,6 +98,31 @@ const brief = (bb: Blackboard) =>
     ? "First read ./.vgfactory/context.md for the operator's brief / reference, and honor it. "
     : "";
 
+const inspiration = (state: AgentState) =>
+  state.inspiration === null
+    ? ""
+    : `INSPIRATION: "${state.inspiration.name}", picked from the operator's Steam wishlist. Its pitch, tags, screenshots and full trailers are in ${libraryDir(state.inspiration.appid)}. Start at game.md there. Follow the Inspiration section of the charter.\n\n`;
+
+const seedOf = (state: AgentState) => {
+  if (state.idea !== "") {
+    return state.idea;
+  }
+
+  return state.inspiration === null
+    ? "none given, so find the idea in the material provided"
+    : `a new game inspired by "${state.inspiration.name}"`;
+};
+
+const designSeed = (state: AgentState) =>
+  state.idea === ""
+    ? "the direction chosen in ./.vgfactory/concept.md"
+    : `this seed idea: "${state.idea}"`;
+
+const naming = (state: AgentState) =>
+  state.named
+    ? ` Its slug is "${state.slug}".`
+    : " The game has no name yet. Name it, and write that name to ./.vgfactory/slug per your role instructions.";
+
 const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
   phase,
   state,
@@ -108,7 +134,7 @@ const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
 
   switch (phase) {
     case "concept": {
-      return `${ctx}Develop the creative direction and reference board for "${slug}". Seed: ${state.idea}. Inspect and preserve any existing project.`;
+      return `${ctx}Develop the creative direction and reference board for this game. Seed: ${seedOf(state)}. Inspect and preserve any existing project.${naming(state)}`;
     }
 
     case "visual": {
@@ -120,7 +146,7 @@ const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
         return `${ctx}The game directory ALREADY contains a project — build UPON it, don't start over. Read the existing source (package.json, src/, index.html, any README) to understand what it is and which engine/stack it uses. Then write ./.vgfactory/spec.md describing the current game honestly and a concrete plan to finish/evolve it, and record the detected engine as a line exactly like \`engine: phaser\`, \`engine: threejs\`, or \`engine: other\`. Slug is "${slug}". Append a one-line summary to journal.md.`;
       }
 
-      return `${ctx}Design the game from this seed idea: "${state.idea}".\nThe game slug is "${slug}". Produce ./.vgfactory/spec.md per your role instructions, then append a one-line summary to journal.md.`;
+      return `${ctx}Design the game from ${designSeed(state)}.\nThe game slug is "${slug}". Produce ./.vgfactory/spec.md per your role instructions, then append a one-line summary to journal.md.`;
     }
 
     case "scaffold": {
@@ -204,5 +230,5 @@ export const buildTask = (phase: Phase, state: AgentState, bb: Blackboard) => {
       ? `OPERATOR DIRECTIVE — the human steering this game said: "${directive}". Honor it above other priorities until it changes.\n\n`
       : "";
 
-  return `${steer}${phaseTask(phase, state, bb)}`;
+  return `${steer}${phase === "ship" ? "" : inspiration(state)}${phaseTask(phase, state, bb)}`;
 };

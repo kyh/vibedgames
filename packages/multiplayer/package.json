@@ -1,6 +1,6 @@
 {
   "name": "@vibedgames/multiplayer",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": false,
   "description": "Multiplayer for browser games — framework-agnostic core + React hooks",
   "keywords": [
@@ -41,7 +41,7 @@
     "build": "tsc",
     "clean": "rm -rf .cache .turbo dist node_modules",
     "test": "node --test \"test/*.test.ts\"",
-    "typecheck": "tsc --noEmit && tsc -p test --noEmit"
+    "typecheck": "tsrs --noEmit && tsrs -p test --noEmit"
   },
   "dependencies": {
     "partysocket": "^1.3.0"

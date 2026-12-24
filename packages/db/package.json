@@ -12,7 +12,7 @@
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "test": "node --test \"src/*.test.ts\"",
     "studio": "drizzle-kit studio --config drizzle.config.local.ts",
     "push": "drizzle-kit push --config drizzle.config.local.ts --force",

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 
 const nativeBinary = () => {
-  const name = process.platform === "win32" ? "vg-factory.exe" : "vg-factory";
+  const name = process.platform === "win32" ? "vgf.exe" : "vgf";
 
   try {
     return createRequire(import.meta.url).resolve(
@@ -14,7 +14,7 @@ const nativeBinary = () => {
   }
 };
 
-const FALLBACK = "./vg-factory-node.js";
+const FALLBACK = "./vgf-node.js";
 const binary = nativeBinary();
 
 if (binary === null) {
@@ -23,7 +23,7 @@ if (binary === null) {
   const result = spawnSync(binary, process.argv.slice(2), { stdio: "inherit" });
 
   if (result.error !== undefined) {
-    process.stderr.write(`vg-factory: couldn't start ${binary}: ${result.error.message}\n`);
+    process.stderr.write(`vgf: couldn't start ${binary}: ${result.error.message}\n`);
     process.exit(1);
   }
 

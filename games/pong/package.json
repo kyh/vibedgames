@@ -8,7 +8,7 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "test": "node --test \"tools/test-*.mts\"",
     "test:online": "node tools/two-client.mts"
   },
@@ -26,6 +26,7 @@
     "@types/node": "catalog:",
     "@types/three": "^0.187.0",
     "playwright-core": "^1.66.1",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

@@ -40,15 +40,9 @@ await rm(outDir, { force: true, recursive: true });
 
 await mkdir(path.join(outDir, "bin"), { recursive: true });
 
-await copyFile(
-  path.join(packageRoot, "dist", "launcher.js"),
-  path.join(outDir, "bin", "vg-factory.js"),
-);
+await copyFile(path.join(packageRoot, "dist", "launcher.js"), path.join(outDir, "bin", "vgf.js"));
 
-await copyFile(
-  path.join(packageRoot, "dist", "index.js"),
-  path.join(outDir, "bin", "vg-factory-node.js"),
-);
+await copyFile(path.join(packageRoot, "dist", "index.js"), path.join(outDir, "bin", "vgf-node.js"));
 
 const optionalDependencies = Object.fromEntries(
   Object.keys(PLATFORMS).map((platform) => [`@vibedgames/factory-${platform}`, manifest.version]),
@@ -62,7 +56,7 @@ await writeFile(
   path.join(outDir, "package.json"),
   `${JSON.stringify(
     {
-      bin: { "vg-factory": "bin/vg-factory.js" },
+      bin: { vgf: "bin/vgf.js" },
       dependencies,
       description: "Vibedgames factory — an autonomous agent that builds and runs browser games",
       engines: { node: ">=20.11" },

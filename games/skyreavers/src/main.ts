@@ -22,7 +22,7 @@ import { CREW_MAX, joinRoom } from "./net/session.ts";
 import { pauseOverlay, setPauseOnline } from "./pause-overlay.ts";
 import { Stage } from "./render/scene.ts";
 import { HANGAR, LEVELS, SPECIALS } from "./sim/planes.ts";
-import { Hud } from "./ui/hud.ts";
+import { CINEMATIC, Hud } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
 
 const stored = (key: string) => {
@@ -318,6 +318,7 @@ setInterval(() => {
   if (
     document.hidden &&
     game.client?.isHost === true &&
+    game.alone &&
     game.mode !== "title" &&
     !(paused && game.frozen)
   ) {
@@ -346,6 +347,7 @@ renderer.setAnimationLoop((time) => {
   } else {
     const state = game.hudState();
     hud.draw(state);
+    ui.toggleAttribute("data-cinematic", CINEMATIC.has(state.phase));
 
     if (state.results) {
       menu.setAgainLabel(state.host);

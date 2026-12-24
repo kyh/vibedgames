@@ -51,6 +51,7 @@ attribute vec3 life;
 varying vec2 vUv;
 varying float vAge;
 varying float vSeed;
+varying float vNear;
 void main() {
   vAge = life.y;
   vSeed = life.z;
@@ -58,6 +59,7 @@ void main() {
   vec4 v = viewMatrix * vec4(origin, 1.0);
   float scale = (0.56 + 0.54 * sin(3.1416 * vAge)) * (1.0 - 0.44 * vAge);
   v.xy += position.xy * min(-0.19 * v.z, life.x * 1.39) * scale;
+  vNear = smoothstep(9.0, 24.0, -v.z);
   gl_Position = projectionMatrix * v;
 }`;
 
@@ -65,6 +67,7 @@ const pyroFragment = `
 varying vec2 vUv;
 varying float vAge;
 varying float vSeed;
+varying float vNear;
 float hash(vec2 p) {
   vec3 n = fract(p.xyx * vec3(0.1031, 0.103, 0.0973));
   n += dot(n, n.yzx + 33.33);
@@ -91,7 +94,7 @@ void main() {
   c = mix(c, vec3(1.0, 0.82, 0.15), smoothstep(0.5, 0.54, heat));
   c = mix(c, vec3(1.0, 1.0, 0.79), smoothstep(0.6, 0.68, heat));
   c += vec3(0.41, 0.13, 0.03) * (1.0 - smoothstep(0.02, 0.13, abs(heat - 0.23)));
-  gl_FragColor = vec4(c, a * mix(0.53, 0.95, smoothstep(0.09, 0.41, heat)));
+  gl_FragColor = vec4(c, vNear * a * mix(0.53, 0.95, smoothstep(0.09, 0.41, heat)));
 }`;
 
 const pyro = (parent: THREE.Object3D, capacity: number) => {
@@ -265,7 +268,7 @@ export class Fx implements FxSink {
     }
   }
 
-  flame(p: THREE.Vector3, v: THREE.Vector3) {
+  flame(p: THREE.Vector3, v: THREE.Vector3, scale = 1) {
     if (this.rand() < 0.55) {
       this.particle(
         p.clone().addScaledVector(v, 0.02),
@@ -274,7 +277,7 @@ export class Fx implements FxSink {
           .multiplyScalar(this.dice(0.75, 1.05))
           .add(V(this.dice(-9, 9), this.dice(-4, 12), this.dice(-9, 9))),
         this.dice(0.32, 0.55),
-        this.dice(1.7, 3.1),
+        this.dice(1.7, 3.1) * scale,
         0xff_6a_14,
         "fire",
       );
@@ -551,7 +554,9 @@ export class Fx implements FxSink {
       } else if (e.kind === "smoke") {
         o.quaternion.copy(this.camera.quaternion);
         o.rotateZ(r * 7 + e.life * 13);
-        o.scale.setScalar(r * (0.45 + u * 2.67) * (1 - u * u));
+        const puff = r * (0.45 + u * 2.67) * (1 - u * u);
+        const clear = smooth(puff * 0.8, puff * 2.6 + 6, e.p.distanceTo(this.eye));
+        o.scale.setScalar(puff * clear);
         this.stamp(this.vapor, u > 0.32 ? lateSmoke(e.c) : e.c);
       } else if (e.kind === "scrap") {
         o.scale.set(r * (1 - u), r * 2 * (1 - u), r * (1 - u));

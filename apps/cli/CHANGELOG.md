@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.1 — 2026-12-24
+
+- fix: `vg login` keeps waiting for approval, more slowly, when a request fails or the server errors, instead of ending
+- fix: `vg login` never polls a code that has already expired
+- fix: a saved login goes only to the server it was made on. With `VG_API_URL` pointing elsewhere, set `VG_TOKEN` or run `vg login` there
+- a blank environment variable counts as unset, except `VG_TOKEN`: blank signs the command out
+
 ## 0.13.0 — 2026-12-20
 
 - **Breaking:** `vg fork <slug> [target]` makes a real fork: a new game of yours (remixable if the original was) holding the original's last deployed source (no older history), downloaded into `./<target>`. It works on your own games and any remixable one

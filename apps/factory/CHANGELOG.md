@@ -1,0 +1,17 @@
+# Changelog
+
+## Unreleased
+
+- feat: start a game from a Steam wishlist link, on the setup screen or with `--wishlist`. One random game from it is the inspiration, and its screenshots and full trailers, with sound, are shared by every factory on the computer
+- the creative director names a new game. The setup screen has no SLUG field, and a name that is already live or in use is refused
+- **Breaking:** the command is `vgf`, not `vg-factory`
+- **Breaking:** `--model` takes AI Gateway names, such as `openai/gpt-6.3-astra`. The provider picks the CLI, so `--runner` is gone
+- **Breaking:** agents run on `openai/gpt-6.3-astra` through Codex by default. The setup screen has no MODEL field, and `vgf --model <name>` opens it for another model
+- the Vibedgames skills are installed or updated in the game's `.vgfactory/` folder at each start, by `vg init --skills`. Each role reads its own before it works, and the factory says so when one was not opened
+- spend on Codex shows as tokens, and `--max-turns` is refused there, since Codex has no such limit
+
+## 0.2.1 — 2026-12-24
+
+- fix: approving a build that is ready for its first release publishes that build. The next turn could change it first
+- fix: an approval waits for a Vibedgames login instead of being used up without one
+- a blank `CLAUDE_BIN`, `CODEX_BIN` or `FACTORY_NOTIFY` counts as unset

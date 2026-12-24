@@ -16,5 +16,8 @@ export const codexBin = () => text(process.env.CODEX_BIN) ?? "codex";
 /** The command that notifies the operator, in place of the system's notification. */
 export const notifyCommand = () => text(process.env.FACTORY_NOTIFY);
 
+/** The base directory for caches, where it is not `~/.cache`. */
+export const xdgCacheHome = () => text(process.env.XDG_CACHE_HOME);
+
 /** Whether the operator already declared this machine a sandbox. */
 export const inSandbox = () => process.env.IS_SANDBOX === "1";

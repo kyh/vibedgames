@@ -1,6 +1,6 @@
 {
   "name": "vibedgames",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "private": false,
   "license": "MIT",
   "repository": {
@@ -22,7 +22,7 @@
     "dev": "node scripts/build.ts --watch",
     "clean": "rm -rf .turbo dist node_modules",
     "test": "NODE_USE_ENV_PROXY=0 node --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p templates/none && tsc --noEmit -p templates/phaser && tsc --noEmit -p templates/react-r3f && tsc --noEmit -p templates/threejs",
+    "typecheck": "tsrs --noEmit && tsrs --noEmit -p templates/none && tsrs --noEmit -p templates/phaser && tsrs --noEmit -p templates/react-r3f && tsrs --noEmit -p templates/threejs",
     "vendor:rebuild-object": "node scripts/vendor-rebuild-object.ts"
   },
   "devDependencies": {

@@ -6,6 +6,7 @@ import type {
   TurnInfo,
   TurnResult,
 } from "../reporter.ts";
+import { spendNote } from "../reporter.ts";
 import type { AgentState } from "../state.ts";
 import type { TuiStore } from "./store.ts";
 
@@ -112,7 +113,7 @@ export class TuiSink implements Reporter {
     this.#store.set({ running: false, stopping: false, turn: null });
     this.#store.push(
       "marker",
-      `■ agent stopped — ${summary.cycles} cycles · ${summary.iterations} iterations · ~$${summary.totalCostUsd.toFixed(2)}`,
+      `■ agent stopped — ${summary.cycles} cycles · ${summary.iterations} iterations · ${spendNote(summary)}`,
     );
 
     if (summary.deployUrl !== null && summary.deployUrl !== "") {

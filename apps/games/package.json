@@ -7,7 +7,7 @@
     "dev": "cf dev --port 3002",
     "build": "cf build",
     "deploy": "cf deploy",
-    "typecheck": "cf workers types && tsc --noEmit && tsc -p test --noEmit",
+    "typecheck": "cf workers types && tsrs --noEmit && tsrs -p test --noEmit",
     "test": "pnpm build && node --test test/worker.test.ts",
     "clean": "rm -rf .cloudflare .turbo .wrangler dist node_modules"
   },

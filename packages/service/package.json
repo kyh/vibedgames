@@ -21,7 +21,7 @@
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",
     "test": "NODE_USE_ENV_PROXY=0 node --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "invite:create": "node scripts/create-invite.ts",
     "sign-in-code": "dotenv -e ../../.env -- node scripts/sign-in-code.ts"
   },

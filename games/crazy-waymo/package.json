@@ -23,7 +23,7 @@
     "lint:streets": "node tools/street-lint.ts",
     "test": "node tools/test-world.mts",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@dimforge/rapier3d": "0.21.0",
@@ -44,6 +44,7 @@
     "@types/node": "catalog:",
     "@types/three": "^0.187.0",
     "playwright-core": "^1.66.1",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-wasm": "^3.6.0",

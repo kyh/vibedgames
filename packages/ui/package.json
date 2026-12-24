@@ -14,7 +14,8 @@
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo node_modules",
-    "typecheck": "tsc --noEmit"
+    "test": "node --test \"src/**/*.test.ts\"",
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:"

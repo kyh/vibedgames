@@ -17,7 +17,7 @@ export const SITEMAP_PAGES = [
   { lastModified: "2026-12-17", path: "/install/mcp" },
   { lastModified: "2026-12-17", path: "/about" },
   { lastModified: "2026-12-17", path: "/contact" },
-  { lastModified: "2026-12-17", path: "/privacy" },
+  { lastModified: "2026-12-24", path: "/privacy" },
   { lastModified: "2026-12-17", path: "/terms" },
 ] as const;
 

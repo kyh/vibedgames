@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 
 import { asJsonArray, asJsonObject, asString, asNumber, isJsonString, parseJson } from "./json.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
-import type { Activity } from "./reporter.ts";
+
 import type { RunOptions, RunResult } from "./runner.ts";
 import { bestEffort } from "./best-effort.ts";
 import { onLines } from "./lines.ts";
@@ -142,7 +142,7 @@ const summarizeTool = (input?: JsonObject) => {
   return oneLine.length > 80 ? `${oneLine.slice(0, 80)}…` : oneLine;
 };
 
-const emitActivity = (onActivity: (activity: Activity) => void, evt: StreamEvent) => {
+const emitActivity = ({ onActivity, onToolInput }: RunOptions, evt: StreamEvent) => {
   if (evt.type === "system" && evt.subtype === "init") {
     onActivity({ kind: "init", model: evt.model, tools: evt.tools?.length ?? 0 });
 
@@ -161,6 +161,7 @@ const emitActivity = (onActivity: (activity: Activity) => void, evt: StreamEvent
           kind: "tool",
           name: block.name ?? "tool",
         });
+        onToolInput?.(JSON.stringify(block.input ?? {}));
       }
     }
   }
@@ -356,7 +357,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
       return;
     }
 
-    emitActivity(opts.onActivity, evt);
+    emitActivity(opts, evt);
 
     if (
       evt.type === "system" &&

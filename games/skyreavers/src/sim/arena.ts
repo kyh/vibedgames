@@ -21,11 +21,27 @@ export interface Column {
   r: number;
 }
 
-export const COLUMNS: readonly Column[] = GUN_BASES.flatMap(([x, y, z]) => [
-  { bottom: y - 55, r: 51, top: y - 15, x, z },
-  { bottom: y - 88, r: 43, top: y - 55, x, z },
-  { bottom: y - 119, r: 28, top: y - 88, x, z },
-]);
+const DERRICK = { x: 26.4, z: -14.4 } as const;
+
+const DERRICK_BANDS = [
+  [-15, 12, 16],
+  [12, 38, 10],
+  [38, 45, 8],
+] as const;
+
+export const COLUMNS: readonly Column[] = GUN_BASES.flatMap(([x, y, z], j) => {
+  const a = (TAU * j) / 3;
+  const dx = x + DERRICK.x * Math.cos(a) + DERRICK.z * Math.sin(a);
+  const dz = z - DERRICK.x * Math.sin(a) + DERRICK.z * Math.cos(a);
+
+  return [
+    { bottom: y - 55, r: 54, top: y - 15, x, z },
+    { bottom: y - 102, r: 60, top: y - 55, x, z },
+    { bottom: y - 126, r: 46, top: y - 102, x, z },
+    { bottom: y - 148, r: 30, top: y - 126, x, z },
+    ...DERRICK_BANDS.map(([lo, hi, r]) => ({ bottom: y + lo, r, top: y + hi, x: dx, z: dz })),
+  ];
+});
 
 export const CLIFFS = GUN_BASES.map(([x, y, z]) => ({ x, y: y - 13, z }));
 
@@ -108,6 +124,28 @@ export const hullSpace = (hull: Hull, point: THREE.Vector3) => {
   return d.set(d.x / 88, (d.y + 1) / 32, d.z / 30.4);
 };
 
+const KEEL = { bottom: -34.7, top: -21.8, x: 52.2, z: 12.2 } as const;
+
+const keelContact = (local: THREE.Vector3, r: number) => {
+  const sx = KEEL.x + r - Math.abs(local.x);
+  const sz = KEEL.z + r - Math.abs(local.z);
+  const sy = local.y - (KEEL.bottom - r);
+
+  if (sx <= 0 || sz <= 0 || sy <= 0 || local.y > KEEL.top) {
+    return null;
+  }
+
+  const depth = Math.min(sx, sz, sy);
+
+  if (depth === sy) {
+    return { depth, n: new THREE.Vector3(0, -1, 0) };
+  }
+
+  return depth === sz
+    ? { depth, n: new THREE.Vector3(0, 0, Math.sign(local.z) || 1) }
+    : { depth, n: new THREE.Vector3(Math.sign(local.x) || 1, 0, 0) };
+};
+
 export const surfaceContact = (p: THREE.Vector3, r: number, hull: Hull | null) => {
   let depth = 0;
   let normal: THREE.Vector3 | null = null;
@@ -166,6 +204,13 @@ export const surfaceContact = (p: THREE.Vector3, r: number, hull: Hull | null) =
 
       depth = Math.max(1, (1 - len) * ry);
       normal.applyAxisAngle(UP, hull.yaw);
+    }
+
+    const keel = keelContact(local.setY(local.y - 1), r);
+
+    if (keel && keel.depth > depth) {
+      ({ depth } = keel);
+      normal = keel.n.applyAxisAngle(UP, hull.yaw);
     }
   }
 

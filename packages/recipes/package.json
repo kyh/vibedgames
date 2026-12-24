@@ -12,7 +12,7 @@
   "scripts": {
     "clean": "rm -rf .cache .turbo node_modules",
     "test": "node --import ./src/python-text-hooks.ts --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "lint:py": "ruff check src/blender && ruff format --check src/blender"
   },
   "dependencies": {
