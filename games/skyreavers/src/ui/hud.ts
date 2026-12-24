@@ -224,6 +224,11 @@ const planeIcon = (g: CanvasRenderingContext2D, x: number, y: number, s: number,
 
 export const CINEMATIC = new Set(["clear", "finale", "won"]);
 
+const BANNERS = new Map([
+  ["clear", "SECTOR CLEAR"],
+  ["finale", "FLAGSHIP DOWN"],
+]);
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** The flight HUD, painted on one canvas over the game. */
@@ -708,8 +713,10 @@ export class Hud {
       text(g, s.goal.toUpperCase(), W / 2, H * 0.4 + 64, 18, CREAM, "center", 6);
     }
 
-    if (s.phase === "clear") {
-      text(g, "SECTOR CLEAR", W / 2, H * 0.34, 46, GOLD, "center", 9);
+    const banner = BANNERS.get(s.phase);
+
+    if (banner !== undefined) {
+      text(g, banner, W / 2, H * 0.34, 46, GOLD, "center", 9);
     }
 
     if (CINEMATIC.has(s.phase)) {
