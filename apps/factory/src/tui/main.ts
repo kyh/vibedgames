@@ -53,8 +53,8 @@ export interface TuiLaunch {
   noShip: boolean;
   autoDeploy: boolean;
   skipPermissions: boolean;
-  /** Whether the setup screen starts with a connected Steam wishlist in use. */
-  steam: boolean;
+  /** What the operator chose for the connected Steam wishlist, if they did. */
+  useSteam?: boolean;
   context?: string;
   contextDir?: string;
 }
@@ -66,6 +66,7 @@ interface RunConfig {
   runner: Runner;
   model: string;
   steam?: SteamAccount;
+  useSteam?: boolean;
 }
 
 const expandPath = (raw: string) => {
@@ -83,12 +84,15 @@ const expandPath = (raw: string) => {
 };
 
 const steamFor = (form: SetupForm, link: SteamLink) =>
-  form.steam && link.status === "connected" ? link.account : undefined;
+  form.useSteam !== false && link.status === "connected" ? link.account : undefined;
 
 const unnamedError = (steam: SteamAccount | undefined) =>
   steam === undefined
     ? "What kind of game? Describe it in INSTRUCTIONS — or point FOLDER at an existing project."
     : "Name the game in SLUG to let your Steam wishlist inspire it — or describe it in INSTRUCTIONS.";
+
+const undescribedError = (problem: string | null) =>
+  ["Describe the game in INSTRUCTIONS.", problem].filter((part) => part !== null).join(" ");
 
 /**
  * The interactive factory app. Runs the tui dashboard, collects a game
@@ -159,6 +163,9 @@ export const runTui = (launch: TuiLaunch) => {
     });
     pollBacklog();
 
+    let nothingToBuild = false;
+    let wishlistProblem: string | null = null;
+
     const opts: AgentOptions = {
       autoDeploy: launch.autoDeploy,
       beforeForceExit: teardown,
@@ -175,6 +182,10 @@ export const runTui = (launch: TuiLaunch) => {
       maxTurns: launch.maxTurns,
       model: config.model,
       noShip: launch.noShip,
+      onNothingToBuild: (problem) => {
+        nothingToBuild = true;
+        wishlistProblem = problem;
+      },
       registerControls: (c) => {
         controls = c;
       },
@@ -182,6 +193,7 @@ export const runTui = (launch: TuiLaunch) => {
       skipPermissions: launch.skipPermissions,
       slug: config.slug,
       steam: config.steam,
+      useSteam: config.useSteam,
       workspace: config.workspace,
     };
 
@@ -192,6 +204,10 @@ export const runTui = (launch: TuiLaunch) => {
 
       if (!ok) {
         store.set({ running: false, stopping: false, turn: null });
+      }
+
+      if (nothingToBuild) {
+        store.set({ screen: "setup", setupError: undescribedError(wishlistProblem) });
       }
     };
 
@@ -356,7 +372,15 @@ export const runTui = (launch: TuiLaunch) => {
         return;
       }
 
-      startRun({ idea, model: form.model, runner: form.runner, slug, steam, workspace });
+      startRun({
+        idea,
+        model: form.model,
+        runner: form.runner,
+        slug,
+        steam,
+        useSteam: form.useSteam,
+        workspace,
+      });
     },
     togglePause: () => {
       if (!loopActive) {
@@ -392,7 +416,7 @@ export const runTui = (launch: TuiLaunch) => {
     model: launch.model,
     runner: launch.runner,
     slug: launch.slug ?? "",
-    steam: launch.steam,
+    useSteam: launch.useSteam,
   };
 
   const running = runApp(createApp({ controller, prefill, store }));

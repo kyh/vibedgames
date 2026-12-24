@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { createTestApp } from "tui";
 
 import { defaultWorkspaceLabel, deriveSlug } from "../config.ts";
+import { PRIVATE_WISHLIST } from "../steam-wishlist.ts";
 import { createApp } from "./app.ts";
 import type { AppController, SetupForm } from "./controller.ts";
 import { TuiStore } from "./store.ts";
@@ -16,7 +17,7 @@ const prefill: SetupForm = {
   model: "claude-fable-5",
   runner: "claude",
   slug: "",
-  steam: true,
+  useSteam: true,
 };
 
 const open = (store = new TuiStore(), columns = 120, rows = 40) => {
@@ -90,7 +91,7 @@ describe("setup screen", () => {
           model: "claude-fable-5",
           runner: "claude",
           slug: "moon-fish",
-          steam: true,
+          useSteam: true,
         },
       ],
     ]);
@@ -115,7 +116,7 @@ describe("setup screen", () => {
           model: "claude-opus-4-8",
           runner: "claude",
           slug: "",
-          steam: true,
+          useSteam: true,
         },
       ],
     ]);
@@ -152,7 +153,7 @@ describe("setup screen", () => {
         model: "claude-fable-5",
         runner: "claude",
         slug: "",
-        steam: false,
+        useSteam: false,
       },
     ]);
   });
@@ -209,6 +210,23 @@ describe("setup screen", () => {
     const { app } = open(store);
 
     assert.ok(app.find("✘ That folder is empty"));
+  });
+
+  it("fits a failed wishlist's error on a 24-row terminal", () => {
+    const store = new TuiStore();
+
+    store.set({ setupError: `Describe the game in INSTRUCTIONS. ${PRIVATE_WISHLIST}` });
+
+    const { app } = open(store, 80, 24);
+
+    for (const label of [
+      "INSTRUCTIONS",
+      "STEAM WISHLIST",
+      "✘ Describe the game",
+      "edit/settings.",
+    ]) {
+      assert.ok(app.find(label), label);
+    }
   });
 
   it("quits on ESC and on Ctrl+C", () => {

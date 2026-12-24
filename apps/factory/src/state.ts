@@ -77,6 +77,10 @@ export interface AgentState {
    */
   lastApproval: string | null;
   shipped: boolean;
+  /** False once the operator left the Steam wishlist out of this game, so a resume leaves it out. */
+  useSteam: boolean;
+  /** Whose wishlist `.vgfactory/steam` holds, so one profile's never stands in for another's. */
+  steamId: string | null;
   deployUrl: string | null;
   totalCostUsd: number;
   createdAt: string;
@@ -199,8 +203,10 @@ const agentStateSchema: z.ZodType<AgentState> = z.object({
   runner: z.string(),
   shipped: z.boolean(),
   slug: z.string(),
+  steamId: z.string().nullable().default(null),
   totalCostUsd: z.number(),
   updatedAt: z.string(),
+  useSteam: z.boolean().default(true),
 });
 
 export const loadState = (bb: Blackboard) =>

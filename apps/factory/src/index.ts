@@ -163,7 +163,16 @@ const toInt = (v: string | undefined, fallback: number, min = 0) => {
   return Number.isSafeInteger(n) && n >= min ? n : fallback;
 };
 
-const steamFor = (skipped: boolean) => (skipped ? undefined : (savedSteamAccount() ?? undefined));
+const steamChoice = (args: { flag: (name: "no-steam" | "steam") => boolean }) => {
+  if (args.flag("no-steam")) {
+    return false;
+  }
+
+  return args.flag("steam") ? true : undefined;
+};
+
+const steamFor = (useSteam: boolean | undefined) =>
+  useSteam === false ? undefined : (savedSteamAccount() ?? undefined);
 
 const startCommand = defineCommand({
   args: {
@@ -231,7 +240,7 @@ const startCommand = defineCommand({
     },
     "no-steam": {
       description:
-        "Start this game without the connected Steam wishlist (vg-factory steam connects one).",
+        "Leave the connected Steam wishlist out of this game, now and when it resumes (vg-factory steam connects one).",
       type: "boolean",
     },
     "no-tui": {
@@ -257,6 +266,10 @@ const startCommand = defineCommand({
         "Lowercase, hyphenated game slug — the deploy subdomain. Optional: derived from --dir's folder name or the --idea when omitted; with neither, the dashboard opens on the setup screen.",
       required: false,
       type: "positional",
+    },
+    steam: {
+      description: "Use the connected Steam wishlist again in a game started with --no-steam.",
+      type: "boolean",
     },
   },
   meta: {
@@ -293,6 +306,7 @@ const startCommand = defineCommand({
       noShip: args.flag("skip-ship"),
       runner,
       skipPermissions: !args.flag("guarded"),
+      useSteam: steamChoice(args),
     };
 
     const interactive = !args.flag("no-tui") && process.stdout.isTTY && process.stdin.isTTY;
@@ -304,13 +318,12 @@ const startCommand = defineCommand({
         ...knobs,
         dir: args.option("dir"),
         slug: explicit,
-        steam: !args.flag("no-steam"),
       });
 
       return;
     }
 
-    const steam = steamFor(args.flag("no-steam"));
+    const steam = steamFor(knobs.useSteam);
 
     let slug = deriveSlug({
       dir: args.option("dir"),

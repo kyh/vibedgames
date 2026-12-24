@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Role, RoleName } from "./agents.ts";
@@ -31,7 +31,7 @@ import {
 import type { AgentState, Blackboard, Phase } from "./state.ts";
 import { repeatWhile } from "./repeat-while.ts";
 import type { SteamAccount } from "./steam-account.ts";
-import { PRIVATE_WISHLIST, pullWishlist } from "./steam-wishlist.ts";
+import { refreshSteamReferences } from "./steam-references.ts";
 import type { StudioSession } from "./studio.ts";
 import { assignmentForTurn, verifyHandoff } from "./studio.ts";
 import { appendSpan } from "./trace.ts";
@@ -91,6 +91,10 @@ export interface AgentOptions {
   contextDir?: string;
   /** The connected Steam profile whose wishlist a new game takes as references. */
   steam?: SteamAccount;
+  /** Whether this game uses it. Saved with the game; undefined keeps what was saved. */
+  useSteam?: boolean;
+  /** Called when the game has no idea, context, project or wishlist, with what went wrong. */
+  onNothingToBuild?: (problem: string | null) => void;
   /** Receives stop handles once the loop owns the workspace lock. */
   registerControls?: (controls: RunControls) => void;
   /** Runs right before a force-quit exits, e.g. to restore the terminal. */
@@ -197,8 +201,10 @@ const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => 
   runner: opts.runner,
   shipped: false,
   slug: opts.slug,
+  steamId: null,
   totalCostUsd: 0,
   updatedAt: now,
+  useSteam: opts.useSteam ?? true,
 });
 
 const reconcileState = (
@@ -216,6 +222,7 @@ const reconcileState = (
   state.idea = opts.idea || state.idea;
   state.model = opts.model;
   state.runner = opts.runner;
+  state.useSteam = opts.useSteam ?? state.useSteam;
   state.existingProject &&= hasExistingProject(opts.workspace);
   state.built ||= state.shipped;
 
@@ -268,27 +275,6 @@ const announceRun = (
 
   if (process.getuid?.() === 0 && !inSandbox()) {
     reporter.info("Detected root: setting IS_SANDBOX=1 for agents so skip-permissions is allowed.");
-  }
-};
-
-const pullSteamReferences = async (bb: Blackboard, account: SteamAccount, reporter: Reporter) => {
-  reporter.info(`Reading ${account.name}'s Steam wishlist…`);
-
-  try {
-    const games = await pullWishlist(account, bb.steam);
-
-    if (games === 0) {
-      reporter.warn(PRIVATE_WISHLIST);
-
-      return;
-    }
-
-    reporter.info(`Steam: ${games} wishlist games are references for the concept and look.`);
-    appendJournal(bb, `steam: ${games} wishlist games saved in .vgfactory/steam as references.`);
-  } catch (error) {
-    reporter.warn(
-      `Could not read the Steam wishlist: ${error instanceof Error ? error.message : String(error)}`,
-    );
   }
 };
 
@@ -403,6 +389,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   let retry: StudioSession | undefined;
   let approvalNudgedHead: string | null | undefined;
   const abort = new AbortController();
+  const steamPull = new AbortController();
 
   const gracefulStop = () => {
     if (stopping) {
@@ -411,6 +398,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
     stopping = true;
     paused = false;
+    steamPull.abort();
     reporter.warn("Stop requested — finishing the current step.");
   };
 
@@ -467,14 +455,25 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
   if (state.phase === "concept") {
-    if (opts.steam === undefined) {
-      rmSync(bb.steam, { force: true, recursive: true });
-    } else {
-      await pullSteamReferences(bb, opts.steam, reporter);
+    const { signal } = steamPull;
+
+    const stopWatch = setInterval(() => {
+      if (stopRequested(bb)) {
+        steamPull.abort();
+      }
+    }, 250);
+
+    let problem: string | null = null;
+
+    try {
+      problem = await refreshSteamReferences({ bb, reporter, state }, opts.steam, { signal });
+    } finally {
+      clearInterval(stopWatch);
     }
 
-    if (!hasSeed(bb, state)) {
+    if (!signal.aborted && !hasSeed(bb, state)) {
       reporter.error("Nothing to build from: describe the game with --idea and start it again.");
+      opts.onNothingToBuild?.(problem);
       blocked = true;
       stopping = true;
     }

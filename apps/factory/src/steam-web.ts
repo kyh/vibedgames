@@ -17,9 +17,11 @@ export const STEAM: SteamHosts = {
 
 const TIMEOUT_MS = 20_000;
 
-/** Asks Steam for `url`, and throws on a refusal, a timeout or no connection. */
+/** Asks Steam for `url`, and throws on a refusal, a timeout, an abort or no connection. */
 export const steamFetch = async (url: string, init: RequestInit = {}) => {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
+  const response = await fetch(url, { ...init, signal });
 
   if (!response.ok) {
     throw new Error(`Steam answered ${response.status}. Try again in a few minutes.`);
@@ -28,8 +30,8 @@ export const steamFetch = async (url: string, init: RequestInit = {}) => {
   return response;
 };
 
-export const steamJson = async <T>(url: string, schema: z.ZodType<T>) => {
-  const response = await steamFetch(url);
+export const steamJson = async <T>(url: string, schema: z.ZodType<T>, signal?: AbortSignal) => {
+  const response = await steamFetch(url, { signal });
 
   return schema.parse(JSON.parse(await response.text()));
 };

@@ -199,14 +199,15 @@ Before the `concept` phase, the factory reads your 40 most wanted games into
 games also get their key art and three screenshots as files. Adult games, DLC and soundtracks
 are left out. The creative director uses the list to pick directions, and the visual director uses
 it to set the look. Games past the concept phase are not changed. `--no-steam` leaves the
-wishlist out of one game.
+wishlist out of one game, also when that game resumes. `--steam` brings it back.
 
 The media belongs to its studios. The agents are told to borrow in words (a palette, a camera, a
 pace) and never to pass the images to `vg generate` or ship them.
 
 Steam shows a wishlist only when **Game details** is Public in your
 [privacy settings](https://steamcommunity.com/my/edit/settings). Signing in does not change that,
-so the command says when it finds no games. A game still starts if Steam can't be reached.
+so the command says when it finds no games. A game with instructions still starts if Steam can't
+be reached. Without them, the dashboard returns to the setup screen and says what went wrong.
 
 ## How it works
 
@@ -398,7 +399,8 @@ script name (the slug and any flags) is passed straight through. `pnpm typecheck
 | `--skip-ship`       | off                              | Never prepare a release at all (use while testing).                                                                                                        |
 | `--dir`             | `~/vibedgames/<slug>`            | Project directory. In this checkout the default is `apps/factory/.workspaces/<slug>`.                                                                      |
 | `--guarded`         | off                              | Do **not** auto-approve tools — for debugging only; breaks autonomy.                                                                                       |
-| `--no-steam`        | off                              | Start this game without the connected Steam wishlist.                                                                                                      |
+| `--no-steam`        | off                              | Leave the connected Steam wishlist out of this game, also when it resumes.                                                                                 |
+| `--steam`           | on                               | Use the wishlist again in a game started with `--no-steam`.                                                                                                |
 | `--no-tui`          | off                              | Plain streamed logs instead of the interactive dashboard (automatic when not a TTY).                                                                       |
 
 Re-running `pnpm start <slug>` **resumes** from the saved phase.

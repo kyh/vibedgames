@@ -86,10 +86,11 @@ interface WishlistGame {
 
 const rank = (priority: number) => (priority > 0 ? priority : Number.MAX_SAFE_INTEGER);
 
-const wishlistAppIds = async (steamId: string, hosts: SteamHosts) => {
+const wishlistAppIds = async (steamId: string, hosts: SteamHosts, signal?: AbortSignal) => {
   const { response } = await steamJson(
     `${hosts.api}/IWishlistService/GetWishlist/v1/?steamid=${steamId}`,
     wishlistSchema,
+    signal,
   );
 
   const items: WishlistItem[] = [...response.items];
@@ -136,7 +137,7 @@ const usable = (item: StoreItem) =>
   item.type === 0 &&
   !item.content_descriptorids.some((id) => SEXUAL_CONTENT.has(id));
 
-const storeGames = async (appIds: number[], hosts: SteamHosts) => {
+const storeGames = async (appIds: number[], hosts: SteamHosts, signal?: AbortSignal) => {
   const request = JSON.stringify({
     context: { country_code: "US", language: "english" },
     data_request: {
@@ -153,8 +154,9 @@ const storeGames = async (appIds: number[], hosts: SteamHosts) => {
     steamJson(
       `${hosts.api}/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(request)}`,
       storeSchema,
+      signal,
     ),
-    steamJson(`${hosts.api}/IStoreService/GetTagList/v1/?language=english`, tagsSchema),
+    steamJson(`${hosts.api}/IStoreService/GetTagList/v1/?language=english`, tagsSchema, signal),
   ]);
 
   const names = new Map(tags.response.tags.map((tag) => [tag.tagid, tag.name]));
@@ -169,9 +171,9 @@ const storeGames = async (appIds: number[], hosts: SteamHosts) => {
     .slice(0, LISTED);
 };
 
-const download = async (url: string, file: string) => {
+const download = async (url: string, file: string, signal?: AbortSignal) => {
   try {
-    const response = await steamFetch(url);
+    const response = await steamFetch(url, { signal });
     const bytes = new Uint8Array(await response.arrayBuffer());
 
     if (
@@ -190,7 +192,7 @@ const download = async (url: string, file: string) => {
   }
 };
 
-const downloadImages = async (games: WishlistGame[], dir: string) => {
+const downloadImages = async (games: WishlistGame[], dir: string, signal?: AbortSignal) => {
   const queue = games
     .slice(0, WITH_FILES)
     .flatMap((game) =>
@@ -206,7 +208,7 @@ const downloadImages = async (games: WishlistGame[], dir: string) => {
       return;
     }
 
-    if (await download(next.url, path.join(dir, next.file))) {
+    if (await download(next.url, path.join(dir, next.file), signal)) {
       saved.set(next.url, next.file);
     }
 
@@ -265,11 +267,16 @@ ${sections.join("\n\n")}
 /**
  * Writes the account's most wanted games to `dir`: `wishlist.md` with tags, pitches and media,
  * and image files for the first of them. Returns how many games it lists. Zero means that the
- * wishlist is empty or private, which Steam reports the same way.
+ * wishlist is empty or private, which Steam reports the same way. Aborting `signal` drops the
+ * downloads in flight and throws, with no `wishlist.md` for a partial pull.
  */
-export const pullWishlist = async (account: SteamAccount, dir: string, hosts = STEAM) => {
-  const appIds = await wishlistAppIds(account.steamId, hosts);
-  const games = appIds.length > 0 ? await storeGames(appIds.slice(0, ASKED), hosts) : [];
+export const pullWishlist = async (
+  account: SteamAccount,
+  dir: string,
+  { hosts = STEAM, signal }: { hosts?: SteamHosts; signal?: AbortSignal } = {},
+) => {
+  const appIds = await wishlistAppIds(account.steamId, hosts, signal);
+  const games = appIds.length > 0 ? await storeGames(appIds.slice(0, ASKED), hosts, signal) : [];
 
   rmSync(dir, { force: true, recursive: true });
 
@@ -279,7 +286,9 @@ export const pullWishlist = async (account: SteamAccount, dir: string, hosts = S
 
   mkdirSync(dir, { recursive: true });
 
-  const saved = await downloadImages(games, dir);
+  const saved = await downloadImages(games, dir, signal);
+
+  signal?.throwIfAborted();
 
   writeFileSync(path.join(dir, "wishlist.md"), wishlistPage(games, saved, account.name));
 

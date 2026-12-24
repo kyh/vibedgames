@@ -5,8 +5,8 @@ export interface SetupForm {
   dir: string;
   runner: "claude" | "codex";
   model: string;
-  /** Whether the game takes the connected Steam wishlist as references. */
-  steam: boolean;
+  /** Whether the game takes the connected Steam wishlist. Undefined until the operator chooses. */
+  useSteam?: boolean;
 }
 
 /** Semantic actions the keyboard dispatches; the controller owns behavior. */

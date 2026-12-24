@@ -255,6 +255,10 @@ const drawPong = (frame: Frame, pong: ReturnType<typeof createPong>, solids: Sol
 };
 
 const drawTitle = (frame: Frame, title: Solid, lines: Part[]) => {
+  if (title.height === 0) {
+    return;
+  }
+
   for (const [i, [line, lineStyle]] of lines.entries()) {
     text(frame, title.left, title.top + i, line, lineStyle);
   }
@@ -267,6 +271,12 @@ const drawTitle = (frame: Frame, title: Solid, lines: Part[]) => {
     style(color.faint),
   );
 };
+
+const errorLinesOf = (error: string | null, width: number) =>
+  error !== null && error !== "" ? wrap(`✘ ${error}`, width) : [];
+
+const cardRows = (ideaRows: number, gap: number) =>
+  2 + gap + 3 * FIELD_COUNT + (ideaRows - 1) + gap * FIELD_COUNT;
 
 const drawPickerRow = (
   frame: Frame,
@@ -326,7 +336,9 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
 
   let focus = FOLDER_FIELD;
   let modelIdx = 0;
-  let useSteam = prefill.steam;
+  let { useSteam } = prefill;
+
+  const steamOn = () => useSteam ?? true;
 
   const choice = () => modelChoices[modelIdx] ?? modelChoices[0];
 
@@ -341,7 +353,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       model: picked.model,
       runner: picked.runner,
       slug: slug.value(),
-      steam: useSteam,
+      useSteam,
     });
   };
 
@@ -357,7 +369,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
     }
 
     if (focus === STEAM_FIELD && steps && steam.status === "connected") {
-      useSteam = !useSteam;
+      useSteam = !steamOn();
 
       return true;
     }
@@ -414,10 +426,12 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       : [["VG FACTORY", style(color.accent, { bold: true })]];
 
     const titleWidth = Math.max(widthOf(SUBTITLE), ...titleLines.map(([line]) => widthOf(line)));
-    const titleHeight = titleLines.length + 1;
-    const errorLines = error !== null && error !== "" ? wrap(`✘ ${error}`, formWidth - 6) : [];
-    const fieldRows = 3 * FIELD_COUNT + (IDEA_ROWS - 1);
-    const cardHeight = 2 + gap + fieldRows + gap * FIELD_COUNT + errorLines.length;
+    const errorLines = errorLinesOf(error, fieldWidth);
+    const fullHeight = titleLines.length + 1 + gap + cardRows(IDEA_ROWS, gap) + errorLines.length;
+    const crowded = errorLines.length > 0 && fullHeight > height - KEY_BAR_ROWS;
+    const titleHeight = crowded ? 0 : titleLines.length + 1;
+    const ideaRows = crowded ? 1 : IDEA_ROWS;
+    const cardHeight = cardRows(ideaRows, gap) + errorLines.length;
     const columnHeight = titleHeight + gap + cardHeight;
     const columnTop = Math.max(0, Math.floor((height - KEY_BAR_ROWS - columnHeight) / 2));
 
@@ -460,11 +474,11 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
       model: prefill.model,
       runner: prefill.runner,
       slug: slug.value(),
-      steam: useSteam,
+      useSteam,
     });
 
     const slugValue = slug.value();
-    const wishlistOn = useSteam && steam.status === "connected";
+    const wishlistOn = steamOn() && steam.status === "connected";
 
     const rows = [
       {
@@ -483,7 +497,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
         index: IDEA_FIELD,
         label: "INSTRUCTIONS",
         placeholder: ideaExample,
-        rows: IDEA_ROWS,
+        rows: ideaRows,
       },
       {
         field: slug,
@@ -532,7 +546,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
           value: choice().name,
         } satisfies Picker,
       },
-      { index: STEAM_FIELD, picker: steamPicker(steam, useSteam) },
+      { index: STEAM_FIELD, picker: steamPicker(steam, steamOn()) },
     ];
 
     for (const { index, picker } of pickers) {

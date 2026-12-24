@@ -110,7 +110,7 @@ test("lists the most wanted games first with their media, and leaves out what is
 
   mkdirSync(dir);
   writeFileSync(path.join(dir, "stale.jpg"), "old");
-  assert.equal(await pullWishlist(account, dir, hosts), 4);
+  assert.equal(await pullWishlist(account, dir, { hosts }), 4);
 
   const list = readFileSync(path.join(dir, "wishlist.md"), "utf-8");
 
@@ -136,7 +136,7 @@ test("an empty or private wishlist leaves nothing behind", async (t) => {
   const { dir, hosts } = await setup(t, [], []);
 
   assert.equal(await countWishlist(account, hosts), 0);
-  assert.equal(await pullWishlist(account, dir, hosts), 0);
+  assert.equal(await pullWishlist(account, dir, { hosts }), 0);
   assert.equal(existsSync(dir), false);
 });
 
@@ -146,6 +146,6 @@ test("Steam being down keeps the references from the last pull", async (t) => {
 
   mkdirSync(dir);
   writeFileSync(path.join(dir, "wishlist.md"), "kept");
-  await assert.rejects(pullWishlist(account, dir, hosts), /Steam answered 503/u);
+  await assert.rejects(pullWishlist(account, dir, { hosts }), /Steam answered 503/u);
   assert.equal(readFileSync(path.join(dir, "wishlist.md"), "utf-8"), "kept");
 });
