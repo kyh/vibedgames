@@ -54,6 +54,7 @@ export interface Run {
 }
 
 const WEAPON_PURSES = {
+  bump: { max: 200, rate: 25 },
   burn: { max: 300, rate: 40 },
   fire: { max: 300, rate: 40 },
   gun: { max: 700, rate: 85 },
@@ -61,8 +62,10 @@ const WEAPON_PURSES = {
   mine: { max: 0, rate: 0 },
   ram: { max: 2000, rate: 120 },
   rocket: { max: 160, rate: 32 },
-  zap: { max: 500, rate: 60 },
-} satisfies Record<HitKind, { max: number; rate: number }>;
+  zap: { max: 240, rate: 45 },
+} satisfies Record<HitKind | "bump", { max: number; rate: number }>;
+
+const PILOT_PURSE = { max: 700, rate: 75 };
 
 const STUN_RATE = 0.8;
 const STUN_MAX = 4;
@@ -410,7 +413,7 @@ export class Director {
 
     const dealt = this.spend(
       by,
-      kind,
+      kind === "ram" && e.kind !== "fighter" ? "bump" : kind,
       kind === "mine" ? 0 : Math.min(999, Math.max(0, damage)),
       clock,
     );
@@ -420,18 +423,25 @@ export class Director {
     }
   }
 
-  private spend(by: string, kind: HitKind, damage: number, clock: number) {
+  private spend(by: string, kind: HitKind | "bump", damage: number, clock: number) {
     const group = kind === "burn" ? "fire" : kind;
     const { max, rate } = WEAPON_PURSES[group];
-    const key = `${by}:${group}`;
+    const purse = this.refill(`${by}:${group}`, max, rate, clock);
+    const total = this.refill(`${by}:all`, PILOT_PURSE.max, PILOT_PURSE.rate, clock);
+    const dealt = Math.min(damage, purse.left, total.left);
+    purse.left -= dealt;
+    total.left -= dealt;
+
+    return dealt;
+  }
+
+  private refill(key: string, max: number, rate: number, clock: number) {
     const purse = this.purses.get(key) ?? { at: clock, left: max };
     purse.left = Math.min(max, purse.left + Math.max(0, clock - purse.at) * rate);
     purse.at = clock;
-    const dealt = Math.min(damage, purse.left);
-    purse.left -= dealt;
     this.purses.set(key, purse);
 
-    return dealt;
+    return purse;
   }
 
   private spendStun(by: string, clock: number) {

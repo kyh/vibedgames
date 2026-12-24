@@ -318,6 +318,7 @@ setInterval(() => {
   if (
     document.hidden &&
     game.client?.isHost === true &&
+    game.alone &&
     game.mode !== "title" &&
     !(paused && game.frozen)
   ) {
