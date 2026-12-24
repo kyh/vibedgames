@@ -5,7 +5,7 @@ Drizzle ORM schema + client for Cloudflare D1 (SQLite). **Source of truth for th
 ## Schema
 
 - `src/drizzle-schema.ts` — platform tables: `inviteCode`, `waitlist`, `game`, `deployment`, `deploymentFile`, `creditEntry` (append-only micro-USD ledger), `generation` (per-request generation lifecycle)
-- `src/drizzle-schema-auth.ts` — better-auth tables (user/session/account, plus verification, apikey, rate_limit, and the OAuth provider's jwks, `oauth_*` and device_code tables) — **maintained by hand**: `@better-auth/cli` is stuck at 1.4.21 and would drop `account.issuer`, the hand-added indexes and `rate_limit`, so `generate:auth-schema` refuses to run
+- `src/drizzle-schema-auth.ts` — better-auth tables (user/session/account, plus verification, apikey, rate_limit, and the OAuth provider's jwks, `oauth_*` and device_code tables) — **maintained by hand**: `@better-auth/cli` is stuck at 1.4.21 and would drop the hand-added indexes and `rate_limit`, so `generate:auth-schema` refuses to run
 - `src/drizzle-client.ts` — `Db` client factory bound to a D1 instance
 
 ## Workflow
