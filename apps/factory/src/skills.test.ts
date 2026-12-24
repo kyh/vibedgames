@@ -17,7 +17,10 @@ const localVg = (home: string, source: string) => ({
 
 test("every role reads skills that exist", () => {
   for (const { name } of Object.values(ROLES)) {
-    const files = skillsBrief(name, path.join(repoRoot, "skills")).match(/\/\S+SKILL\.md/gu) ?? [];
+    const files = skillsBrief(name, path.join(repoRoot, "skills"))
+      .split("\n")
+      .filter((line) => line.startsWith("- "))
+      .map((line) => line.slice(2));
 
     assert.equal(files.length, ROLE_SKILLS[name].length);
 

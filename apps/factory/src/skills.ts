@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { path } from "./node-path.ts";
 
@@ -27,7 +27,6 @@ const complete = (dir: string) =>
     names.every((name) => existsSync(path.join(dir, name, "SKILL.md"))),
   );
 
-/** How to run `vg`, and its environment. */
 interface VgCommand {
   command: string[];
   env: ReturnType<typeof inheritedEnv>;
@@ -35,7 +34,9 @@ interface VgCommand {
 
 const stopAll = (pid: number | undefined) => {
   bestEffort(() => {
-    if (pid !== undefined) {
+    if (pid !== undefined && process.platform === "win32") {
+      spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
+    } else if (pid !== undefined) {
       process.kill(-pid, "SIGKILL");
     }
   });
@@ -49,7 +50,7 @@ const install = async ({ command, env }: VgCommand, cwd: string) => {
   try {
     const child = spawn(bin, [...args, "init", "--skills", "--agent", "codex"], {
       cwd,
-      detached: true,
+      detached: process.platform !== "win32",
       env,
       stdio: ["ignore", "ignore", "pipe"],
     });
