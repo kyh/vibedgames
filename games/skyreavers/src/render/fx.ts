@@ -554,7 +554,9 @@ export class Fx implements FxSink {
       } else if (e.kind === "smoke") {
         o.quaternion.copy(this.camera.quaternion);
         o.rotateZ(r * 7 + e.life * 13);
-        o.scale.setScalar(r * (0.45 + u * 2.67) * (1 - u * u));
+        const puff = r * (0.45 + u * 2.67) * (1 - u * u);
+        const clear = smooth(puff * 0.8, puff * 2.6 + 6, e.p.distanceTo(this.eye));
+        o.scale.setScalar(puff * clear);
         this.stamp(this.vapor, u > 0.32 ? lateSmoke(e.c) : e.c);
       } else if (e.kind === "scrap") {
         o.scale.set(r * (1 - u), r * 2 * (1 - u), r * (1 - u));
