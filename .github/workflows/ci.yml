@@ -25,17 +25,18 @@ jobs:
           persist-credentials: false
 
       - uses: pnpm/setup@v2.1.0
+        id: pnpm
         with:
           cache: true
 
-      # Replays a build or type-check whose inputs didn't change. The lockfile is in the key because
-      # Turborepo doesn't hash the Node version it pins.
+      # Replays a build or type-check whose inputs didn't change. Turborepo doesn't hash the Node
+      # version, so the key names it.
       - name: Turbo cache
         uses: actions/cache@v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: turbo-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-
+          key: turbo-${{ github.job }}-node${{ steps.pnpm.outputs.runtime-version }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-node${{ steps.pnpm.outputs.runtime-version }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Typecheck
         run: pnpm typecheck
