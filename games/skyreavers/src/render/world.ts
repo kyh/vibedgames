@@ -55,8 +55,8 @@ const oceanMaterial = (hangar: boolean) =>
         vec2 e = cells(v * vec2(.05, .082) + vec2(.12 * t, -.2 * t) + .7 * warp, t);
         float edge = e.y - e.x;
         float aa = fwidth(edge) * 1.2 + .004;
-        float near = (1. - smoothstep(320., 1400., d)) * (1. - smoothstep(.05, .14, aa));
         float lace = .085 + .05 * h2;
+        float near = (1. - smoothstep(320., 1400., d)) * smoothstep(1.3, 2.6, 1.7 / (length(fwidth(v)) + 1e-4));
         float foam = (1. - smoothstep(lace - aa, lace + aa, edge)) * near * smoothstep(.12, .45, h2 + .25 * h);
         float crest = (1. - smoothstep(.2 - aa, .2 + aa, edge)) * near;
         float hz = smoothstep(380., 2400., d);

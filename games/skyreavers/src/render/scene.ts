@@ -378,6 +378,11 @@ export class Stage {
 
     for (const [i, pod] of s.pods.entries()) {
       pod.visible = engines[i] ?? true;
+      const wreck = s.wrecks[i];
+
+      if (wreck) {
+        wreck.visible = !pod.visible;
+      }
     }
 
     s.core.visible = core;

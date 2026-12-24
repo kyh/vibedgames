@@ -1969,8 +1969,18 @@ export class Game {
         (v) => v.kind === "engine" && v.hp > 0 && this.engineSlot(v) === i,
       );
 
-      if (!alive && Math.random() < dt * 11) {
-        this.stage.fx.smoke(mountPoint(ship, this.now(), m), 5.4, true);
+      if (alive) {
+        continue;
+      }
+
+      const at = mountPoint(ship, this.now(), m);
+
+      if (Math.random() < dt * 16) {
+        this.stage.fx.smoke(at, Math.random() < 0.45 ? 6.2 : 7.4, Math.random() < 0.45);
+      }
+
+      if (Math.random() < dt * 9) {
+        this.stage.fx.flame(at, V(0, 10, 0));
       }
     }
   }
