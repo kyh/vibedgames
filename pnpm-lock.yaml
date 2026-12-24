@@ -258,6 +258,9 @@ catalogs:
     tailwindcss:
       specifier: ^4.3.5
       version: 4.3.5
+    tsrs:
+      specifier: ^7.1.0
+      version: 7.1.0
     typescript:
       specifier: ^7.1.2
       version: 7.1.2
@@ -320,7 +323,7 @@ importers:
         specifier: ^1.66.1
         version: 1.66.1
       tsrs:
-        specifier: ^7.1.0
+        specifier: 'catalog:'
         version: 7.1.0
       turbo:
         specifier: ^2.11.17
@@ -743,6 +746,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -789,6 +795,9 @@ importers:
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -850,6 +859,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -893,6 +905,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -933,6 +948,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -973,6 +991,9 @@ importers:
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1010,6 +1031,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1053,6 +1077,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1096,6 +1123,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1139,6 +1169,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1179,6 +1212,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1219,6 +1255,9 @@ importers:
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1256,6 +1295,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1311,6 +1353,9 @@ importers:
       sharp:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.12)
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1348,6 +1393,9 @@ importers:
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

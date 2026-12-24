@@ -27,6 +27,7 @@
     "@types/node": "catalog:",
     "@types/three": "^0.187.0",
     "playwright-core": "^1.66.1",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }
