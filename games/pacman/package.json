@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "node --test \"tools/*.test.mts\"",
     "test:online": "node tools/two-client.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.4.0",
@@ -26,6 +26,7 @@
     "@types/node": "catalog:",
     "@types/three": "^0.187.0",
     "playwright-core": "^1.66.1",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

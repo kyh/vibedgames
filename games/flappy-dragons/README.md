@@ -6,7 +6,7 @@ Flappy-bird-style Phaser 4 game with webcam pose control (physically jump or fla
 
 ```bash
 pnpm dev:flappy-dragons   # http://localhost:5184
-pnpm --filter @repo/flappy-dragons typecheck   # tsc --noEmit
+pnpm --filter @repo/flappy-dragons typecheck   # tsrs --noEmit
 pnpm --filter @repo/flappy-dragons test        # netcode rules, headless
 pnpm --filter @repo/flappy-dragons test:online # two real clients (party server on :8787, Chrome)
 pnpm --filter @repo/flappy-dragons build       # vite build

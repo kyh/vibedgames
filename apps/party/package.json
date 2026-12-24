@@ -9,7 +9,7 @@
     "deploy": "cf deploy",
     "dev": "pnpm with-env cf dev --inspector-port 9230",
     "test": "cf build && node --test test/integration.test.ts",
-    "typecheck": "cf workers types && tsc --noEmit && tsc -p test --noEmit",
+    "typecheck": "cf workers types && tsrs --noEmit && tsrs -p test --noEmit",
     "with-env": "dotenv -e ../../.env --"
   },
   "dependencies": {

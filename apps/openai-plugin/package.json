@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "clean": "rm -rf .turbo node_modules",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "zip": "node scripts/zip.ts"
   },
   "dependencies": {

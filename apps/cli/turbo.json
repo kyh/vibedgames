@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/multiplayer/src/**",
+        "$TURBO_ROOT$/packages/playtest/src/**"
+      ]
+    }
+  }
+}

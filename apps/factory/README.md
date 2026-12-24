@@ -344,7 +344,7 @@ pnpm -F @vibedgames/factory start <slug> --idea "<one-line idea>"
 The `start`, `stop`, `status`, and `approve-game` scripts each run
 `node src/index.ts <cmd>` (`approve-game` runs `approve`: pnpm 12's builtin
 `pnpm approve` would shadow a script named `approve`); everything after the
-script name (the slug and any flags) is passed straight through. `pnpm typecheck` runs `tsc --noEmit`.
+script name (the slug and any flags) is passed straight through. `pnpm typecheck` runs `tsrs --noEmit`.
 
 ### `start` options
 

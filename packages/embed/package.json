@@ -11,7 +11,7 @@
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",
     "test": "node --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",

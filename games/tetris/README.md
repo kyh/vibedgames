@@ -6,7 +6,7 @@
 
 ```bash
 pnpm dev:tetris   # http://localhost:5187
-pnpm --filter @repo/tetris typecheck   # tsc --noEmit
+pnpm --filter @repo/tetris typecheck   # tsrs --noEmit
 pnpm --filter @repo/tetris build       # vite build
 pnpm --filter @repo/tetris preview     # vite preview
 pnpm --filter @repo/tetris test        # headless game-core smoke checks (scripts/smoke.ts, no three.js)

@@ -9,7 +9,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test": "node --test \"tools/*.test.mts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@fontsource/bangers": "^5.3.1",
@@ -24,6 +24,7 @@
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
     "@types/three": "^0.187.0",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

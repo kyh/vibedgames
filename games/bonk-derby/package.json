@@ -15,7 +15,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test": "node --test \"tools/*.test.mts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@dimforge/rapier3d": "0.21.0",
@@ -32,6 +32,7 @@
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
     "@types/three": "^0.187.0",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-wasm": "^3.6.0"

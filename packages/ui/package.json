@@ -14,7 +14,7 @@
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo node_modules",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

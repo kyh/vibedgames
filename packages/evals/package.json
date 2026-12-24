@@ -7,7 +7,7 @@
     "clean": "rm -rf .turbo node_modules results",
     "start": "node src/run.ts",
     "test": "node --test \"test/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@repo/asset-tools": "workspace:^",

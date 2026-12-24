@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "node tools/sim-smoke.mts && node tools/siege-smoke.mts 3 && node tools/abilities-smoke.mts && node --test tools/online.test.mts tools/presentation.test.mts",
     "test:online": "node tools/two-client.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@repo/embed": "workspace:*",
@@ -26,6 +26,7 @@
     "@types/node": "catalog:",
     "@types/three": "^0.187.0",
     "playwright-core": "^1.66.1",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }
