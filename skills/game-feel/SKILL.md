@@ -39,8 +39,9 @@ their own skill (Celeste).
 - **Input buffering 4–10 frames** (**jump buffering** when it's the jump): a
   jump/attack pressed slightly early fires on the first legal frame. Celeste ~4, Smash 10. Start at 5 for precise games,
   8–10 for forgiving ones, up to 250 ms for slow weapons. Keep one slot with
-  a `bufferedAt` timestamp: the newest press replaces the old, and it fires at
-  the move's cancel window. Clear it on death, pause and cutscenes, or the
+  a `bufferedAt` timestamp: the newest press replaces the old, and it fires once,
+  on the first legal frame inside its window: landing for a jump, the current
+  move's cancel window for an attack or dash. Clear it on death, pause and cutscenes, or the
   character acts by itself afterwards. A jump whose button is already up when
   it fires gets the short-hop cut at once.
 - **Coyote time 5–8 frames**: jump still works after walking off a ledge

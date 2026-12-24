@@ -101,9 +101,11 @@ channels (color + shape/motion/sound) — never color alone.
   keep transitions under 150 ms.
 - **Skip, speed up, shorten**: hold ~0.5 s to skip any scene, text speeds up,
   and repeated animations and celebrations get shorter after the first few.
-- **Safe to leave**: pause anywhere, save automatically at least every 1–2
-  minutes and on `visibilitychange`, and write the new save before removing
-  the old one (storage traps: `deploy`).
+- **Safe to leave** (solo play): pause anywhere, save automatically at least
+  every 1–2 minutes and on `visibilitychange`, and write the new save before
+  removing the old one (storage traps: `deploy`). In a shared match the menu is
+  local: the match keeps running, and a returning player rejoins from the
+  room's state, never from their own save (`multiplayer`).
 - **Undo in puzzles and tactics**: step back and restart each have a button;
   unlimited in puzzles, limited in tactics, and blocked once hidden
   information is revealed.

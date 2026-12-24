@@ -29,8 +29,12 @@ players, and anything bought with real money, whose odds are always shown.
   health, or no single hit kills a player above a set level. Players survive
   "by a hair" more often.
 - **Shown odds feel true**: people read 90% as "always". Raise the chance after
-  each miss, draw from a shuffled bag, or average two rolls against the shown
-  number. The streak cap is the pity timer in `SKILL.md`.
+  each miss, draw from a shuffled bag, or average two rolls against the
+  number. Each changes the real chance (averaging two rolls at 90% hits 98% of
+  the time, and at 10% only 2%), so pick what the number means: a loose
+  promise in a casual game, or, where players plan around it (tactics), the
+  true chance of this attack, bonus included. The streak cap is the pity timer
+  in `SKILL.md`.
 - **Risk pays**: health, ammo or meter comes from close finishes, parries and
   perfect dodges, enough to cover the damage taken getting there. Keep a slow
   safe source too, so weaker players aren't stuck.
