@@ -14,7 +14,8 @@ technique a reference or brief names (GI, CSM, GTAO, SSR, TAA, clear coat,
 volumetric fog…) as the three.js r187 class to use, its target, and the
 substitute for what the browser can't run (ray tracing, virtual shadow maps,
 virtual texturing): [references/rendering-techniques.md](references/rendering-techniques.md).
-The bar
+To turn an existing flat scene
+realistic, pass by pass with code: `make-realistic`. The bar
 and the critic loop that judge it: `game-review` →
 `references/visual-bar.md`, `references/critic-loop.md`,
 `references/quality-bar.md`.
