@@ -585,7 +585,21 @@ export class PlayerBody {
     if (exit) {
       this.x = exit.x;
       this.y = exit.y;
+    } else {
+      this.surface();
     }
+  }
+
+  private surface() {
+    let y = Math.min(Math.floor((this.y - EPS) / TILE), this.grid.rows) * TILE;
+
+    while (y > 0 && this.blocked(this.x, y)) {
+      y -= TILE;
+    }
+
+    this.x = clamp(this.x, TILE, (this.grid.cols - 1) * TILE);
+    this.y = y;
+    this.vy = 0;
   }
 
   attackBox() {

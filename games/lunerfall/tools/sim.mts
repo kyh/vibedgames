@@ -1387,6 +1387,15 @@ const script = (f: number) => ({
     check("…and the body walks on from there without embedding", !embedded(arena, b));
   }
 
+  {
+    const { grid, spawn: at } = genWorld(3);
+    const b = new PlayerBody(grid, at.x, at.y, HEROES.axion.kit);
+    b.shift(0, 90);
+    check("a shift deep into the earth comes back up to the surface", !embedded(grid, b));
+    run(b, 30, {});
+    check("…and stands there", b.grounded && Math.abs(b.y - at.y) < 1, `y=${b.y.toFixed(0)}`);
+  }
+
   const owTop = 12 * TILE;
   {
     const b = spawn(5 * TILE);
