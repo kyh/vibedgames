@@ -27,6 +27,9 @@ export interface EnemyKind {
   blastDmg?: number;
 }
 
+/** Seconds a slain bomber stays lit before it goes off. */
+export const LIT_FUSE = 0.5;
+
 export const ENEMIES = {
   archer: {
     attackDmg: 1,
@@ -45,10 +48,10 @@ export const ENEMIES = {
   },
   bomber: {
     behavior: "bomber",
-    blastDmg: 2,
-    blastR: 34,
+    blastDmg: 1,
+    blastR: 38,
     contactDmg: 0,
-    fuse: 0.55,
+    fuse: 0.62,
     h: 24,
     hp: 1,
     hw: 8,

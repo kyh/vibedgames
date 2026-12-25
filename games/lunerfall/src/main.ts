@@ -1,6 +1,6 @@
 import type { Types } from "phaser";
 import { Game, Scale, WEBGL } from "phaser";
-import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { pauseGame, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 
 import { sfx } from "./audio/sfx.ts";
 import { BASE_H, BASE_W } from "./config.ts";
@@ -69,6 +69,22 @@ const activeGame = () => {
 
 let froze = false;
 const pauseOverlay = createLunerfallPauseOverlay();
+
+const pauseIfAlone = () => {
+  const scene = activeGame();
+
+  if (scene && !scene.isOnline() && !params.has("trailer")) {
+    pauseGame();
+  }
+};
+
+window.addEventListener("blur", pauseIfAlone);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pauseIfAlone();
+  }
+});
 
 setPauseHandlers({
   escapePauses: () => {

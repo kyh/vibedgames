@@ -986,7 +986,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.chrome.comboText.setAlpha(0);
 
     if (!this.trailer.active) {
-      this.tweens.add({ alpha: 0.62, duration: 700, targets: this.chrome.fadeRect });
+      this.tweens.add({ alpha: 0.7, duration: 260, targets: this.chrome.fadeRect });
     }
   }
 

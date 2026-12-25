@@ -8,6 +8,7 @@ const KEY = "lunerfall:taught";
 const ROW = BASE_H - 21;
 const GAP = 13;
 const PAD = 4;
+const THUMB = 160;
 const LINGER = 0.7;
 const MOVED = 0.35;
 
@@ -55,8 +56,11 @@ const remember = () => {
 /** The first night's row of moves: each goes once it has been made, and never comes back. */
 export class Coach {
   private cards: Card[] = [];
+  private readonly touch: boolean;
 
   constructor(scene: Scene, touch: boolean) {
+    this.touch = touch;
+
     if (known()) {
       return;
     }
@@ -127,7 +131,8 @@ export class Coach {
 
   private lay(shown: boolean) {
     const total = this.cards.reduce((sum, card) => sum + card.width + GAP, -GAP);
-    let x = Math.round((BASE_W - total) / 2);
+    const middle = Math.round((BASE_W - total) / 2);
+    let x = this.touch ? Math.max(8, Math.min(middle, BASE_W - THUMB - total)) : middle;
 
     for (const { cap, does, done, key, width } of this.cards) {
       const alpha = done === null ? 1 : 1 - done / LINGER;

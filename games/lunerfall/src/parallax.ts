@@ -392,6 +392,16 @@ export const buildParallax: (scene: Phaser.Scene, vista: Vista, pal: BiomePalett
       .setName(FG_TREE_NAME);
   }
 
+  keep(
+    scene.add
+      .image(-20, groundAt(FG_LAYER.sf) + 2, "__WHITE")
+      .setOrigin(0)
+      .setDisplaySize(reach(FG_LAYER.sf) + 40, BASE_H)
+      .setScrollFactor(FG_LAYER.sf)
+      .setDepth(FG_LAYER.depth + 0.1),
+    mulColor(0x12_15_1f, pal.tree),
+  );
+
   let shown = -1;
 
   return {

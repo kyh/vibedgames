@@ -15,7 +15,10 @@ const SNAP_Y = 9;
 const DRIFT_Y = 3.2;
 const RISE = 74;
 const FALL = 34;
-const FALL_LEAD = 0.13;
+const FALL_LEAD = 0.2;
+const FALLING = 260;
+const DROP_EASE = 5;
+const DROP_SETTLE = 4;
 const BIAS = 26;
 const TRAUMA_DECAY = 1.9;
 const SHAKE_PX = 7;
@@ -59,6 +62,7 @@ export class CameraRig {
   private x = 0;
   private y = 0;
   private floorY = 0;
+  private drop = 0;
   private biasX = 0;
   private biasY = 0;
   private trauma = 0;
@@ -101,6 +105,7 @@ export class CameraRig {
     this.anchorX = at.x;
     this.look = 0;
     this.floorY = at.y;
+    this.drop = 0;
     this.x = at.x;
     this.y = at.y;
     this.biasX = 0;
@@ -133,10 +138,10 @@ export class CameraRig {
       this.floorY = at.y;
     }
 
-    const falling = Math.max(0, body.vy) * FALL_LEAD;
-    const wantY = clamp(this.floorY, at.y - FALL + falling, at.y + RISE);
-    this.y +=
-      (wantY + (body.vy > 120 ? falling : 0) - this.y) * ease(landed ? SNAP_Y : DRIFT_Y * 2.6, dt);
+    const drop = !landed && body.vy > FALLING ? body.vy * FALL_LEAD : 0;
+    this.drop += (drop - this.drop) * ease(landed ? DROP_SETTLE : DROP_EASE, dt);
+    const wantY = clamp(this.floorY, at.y - FALL, at.y + RISE) + this.drop;
+    this.y += (wantY - this.y) * ease(landed ? SNAP_Y : DRIFT_Y * 2.6, dt);
 
     const wantBiasX = interest ? clamp((interest.x - at.x) * 0.22, -BIAS, BIAS) : 0;
     const wantBiasY = interest ? clamp((interest.y - at.y) * 0.18, -BIAS * 0.7, BIAS * 0.5) : 0;

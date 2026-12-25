@@ -208,7 +208,15 @@ class SceneFx {
     }
   };
 
-  label(x: number, y: number, text: string, color: string) {
+  label(x: number, at: number, text: string, color: string) {
+    let y = at;
+
+    while (
+      this.labels.some((s) => s.age < 350 && Math.abs(s.x - x) < 26 && Math.abs(s.y - y) < 9)
+    ) {
+      y -= 9;
+    }
+
     const slot = this.labels.find((s) => s.age >= 600) ?? this.labels[this.nextLabel];
 
     if (!slot) {
@@ -414,6 +422,8 @@ export const landPuff = (scene: Phaser.Scene, x: number, y: number) => {
   }
 };
 
+const BEHIND_HERO = 9.5;
+
 /** A small hot core, angular fragments, then slower normal-blend dust. */
 export const explosion = (
   scene: Phaser.Scene,
@@ -422,11 +432,11 @@ export const explosion = (
   r: number,
   color: number = COLORS.magenta,
 ) => {
-  glow(scene, x, y, color, r / 26, 240, 62);
+  glow(scene, x, y, color, r / 26, 240, BEHIND_HERO);
   fx(scene).particles.spawn(x, y, 130, {
     add: true,
     color: mixLight(color),
-    depth: 63,
+    depth: BEHIND_HERO,
     end: 0.35,
     key: "fx-star",
     rotation: Math.random() * Math.PI,

@@ -27,7 +27,7 @@ const BANNER_COLORS = {
 } satisfies Record<BannerKind, string>;
 
 const ROW = 50;
-const CRITICAL_ROW = 92;
+const CRITICAL_ROW = 64;
 
 interface BannerEntry {
   kind: BannerKind;

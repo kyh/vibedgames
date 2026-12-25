@@ -14,7 +14,7 @@ import { buildParallax, FG_TREE_NAME } from "../parallax.ts";
 import type { Parallax } from "../parallax.ts";
 import { ensureDropArt } from "../render/drops.ts";
 import { mix, NightSky } from "../render/night-sky.ts";
-import { halo, placePads, placeProps } from "../render/props.ts";
+import { dimProps, halo, placePads, placeProps } from "../render/props.ts";
 import { drawTerrain } from "../render/terrain.ts";
 import { WeatherField } from "../render/weather.ts";
 import type { RoomState } from "../state/room-state.ts";
@@ -62,8 +62,6 @@ const cellarsOf = (grid: Grid, floor: number) => {
   );
 };
 
-const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
-
 export interface WorldBuilderDeps {
   scene: Scene;
   run: RunState;
@@ -90,6 +88,7 @@ export class WorldBuilder {
   private painted = 0;
   private fog!: Phaser.GameObjects.Rectangle;
   private weather!: WeatherField;
+  private stone = 0xff_ff_ff;
   sky!: NightSky;
 
   constructor(deps: WorldBuilderDeps) {
@@ -218,6 +217,7 @@ export class WorldBuilder {
     this.sky.setPalette(pal);
     this.fog.setFillStyle(pal.fog, pal.fogA);
     this.weather.set(pal.weather);
+    this.stone = pal.tile;
     this.parallax = buildParallax(
       this.scene,
       { groundY: (duel ? world.grid.rows - 2 : GROUND) * TILE, height, width },
@@ -310,6 +310,7 @@ export class WorldBuilder {
 
   update(dt: number, dark: number) {
     this.parallax?.setDark(dark);
+    dimProps(this.dressing, this.stone, dark);
     const cam = this.scene.cameras.main;
     this.weather.update(dt, cam.scrollX, cam.scrollY);
   }
@@ -371,11 +372,11 @@ export class WorldBuilder {
 
     const cost = this.scene.add
       .text(0, -29, `${price}`, {
-        color: hex(col),
+        backgroundColor: "#0a0c11",
+        color: "#ffe9b0",
         fontFamily: PIXEL_FONT,
         fontSize: "8px",
-        stroke: "#0a0c11",
-        strokeThickness: 2,
+        padding: { x: 2 },
       })
       .setOrigin(0.5, 1);
 

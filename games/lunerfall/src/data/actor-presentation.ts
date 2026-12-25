@@ -1,6 +1,7 @@
 import { PUNCH_AT, PUNCH_DUR, PUNCH_END } from "../entities/boss-body.ts";
 import type { BossState } from "../entities/boss-body.ts";
 import type { EnemyState } from "../entities/enemy-body.ts";
+import { LIT_FUSE } from "./enemies.ts";
 import type { EnemyKind } from "./enemies.ts";
 
 /** Authoritative state age, in seconds. Cosmetic only; never advances a body. */
@@ -27,7 +28,9 @@ const frames = (clip: string, first: number, last: number, elapsed: number, dura
 
 const enemyDeathPose = (kind: EnemyKind, t: number) => {
   if (kind.name === "bomber") {
-    return frames("explode", 6, 13, t, 0.65);
+    return t < LIT_FUSE
+      ? frames("electrocute", 0, 7, t, LIT_FUSE)
+      : frames("explode", 7, 13, t - LIT_FUSE, 0.4);
   }
 
   if (kind.name === "warrior") {

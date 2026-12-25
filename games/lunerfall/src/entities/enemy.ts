@@ -5,6 +5,7 @@ import { ENEMY_ORIGIN_Y, ENEMY_SCALE, interp } from "../config.ts";
 import { showActorPose } from "../data/actor-animation.ts";
 import { enemyPose } from "../data/actor-presentation.ts";
 import type { EnemyAction } from "../data/actor-presentation.ts";
+import { LIT_FUSE } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import type { EnemyPose } from "../net/snapshot.ts";
 import { tell } from "../sys/fx.ts";
@@ -17,6 +18,8 @@ const TELL = 0xff_4d_6d;
 const EDGE = 0xe0_46_7c;
 const HIDE = 0xf0_a4_bc;
 const PLAIN = 0xff_ff_ff;
+const POWDER = 0xff_b8_5a;
+const SPARK = 0xff_9a_2e;
 
 export class Enemy {
   readonly body: EnemyBody;
@@ -30,13 +33,26 @@ export class Enemy {
   constructor(scene: Phaser.Scene, grid: Grid, kind: EnemyKind, x: number, y: number) {
     this.body = new EnemyBody(kind, grid, x, y);
     this.sprite = scene.add.sprite(x, y, kind.name);
-    this.sprite.setOrigin(0.5, ENEMY_ORIGIN_Y).setScale(ENEMY_SCALE).setDepth(8).setTint(HIDE);
+    this.sprite.setOrigin(0.5, ENEMY_ORIGIN_Y).setScale(ENEMY_SCALE).setDepth(8);
+    this.sprite.setTint(this.skin);
     this.sprite.play(`${kind.name}:spawn`);
     this.rim = new Rim(this.sprite);
   }
 
   private get skin() {
-    return this.baseTint === PLAIN ? HIDE : this.baseTint;
+    if (this.baseTint !== PLAIN) {
+      return this.baseTint;
+    }
+
+    return this.explosive ? POWDER : HIDE;
+  }
+
+  private get explosive() {
+    return this.body.kind.behavior === "bomber";
+  }
+
+  private get edge() {
+    return this.explosive ? SPARK : EDGE;
   }
 
   private clip(state: EnemyState, moving: boolean) {
@@ -159,14 +175,16 @@ export class Enemy {
     this.was = state;
   }
 
-  private light(state: EnemyState) {
-    if (state === "dead" || state === "spawn") {
+  private light(state: EnemyState, elapsed: number) {
+    if (this.explosive && state === "dead" && elapsed < LIT_FUSE) {
+      this.rim.update(Math.floor(elapsed * 18) % 2 === 0 ? PLAIN : SPARK, 1);
+    } else if (state === "dead" || state === "spawn") {
       this.rim.update(EDGE, 0);
     } else if (state === "windup" || state === "attack" || state === "charge") {
       this.rim.update(TELL, 1);
     } else {
       const elite = this.baseTint !== 0xff_ff_ff;
-      this.rim.update(elite ? this.baseTint : EDGE, elite ? 0.95 : 0.8);
+      this.rim.update(elite ? this.baseTint : this.edge, elite ? 0.95 : 0.8);
     }
   }
 
@@ -184,7 +202,7 @@ export class Enemy {
       Math.round(interp(b.prevX, b.x, alpha)),
       Math.round(interp(b.prevY, b.y, alpha)),
     );
-    this.light(b.state);
+    this.light(b.state, b.stateT);
     const flash = b.hitFlash > 0;
 
     if (flash && !this.flashing) {
@@ -219,7 +237,7 @@ export class Enemy {
 
     this.sprite.setFlipX(p.flip);
     this.sprite.setPosition(Math.round(p.x), Math.round(p.y));
-    this.light(p.state);
+    this.light(p.state, p.elapsed);
 
     if (p.flash && !this.flashing) {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);

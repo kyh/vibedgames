@@ -4,6 +4,7 @@ import { sfx } from "../audio/sfx.ts";
 import { COLORS } from "../config.ts";
 import { biomePalette } from "../data/biomes.ts";
 import { bossKind } from "../data/bosses.ts";
+import { LIT_FUSE } from "../data/enemies.ts";
 import type { Boss } from "../entities/boss.ts";
 import type { Blast } from "../entities/boss-body.ts";
 import type { Enemy } from "../entities/enemy.ts";
@@ -40,6 +41,9 @@ import type { Siege } from "./siege.ts";
 
 const COMBO_WINDOW = 3;
 const DEATH_LINGER = 0.55;
+const BOMB_LINGER = LIT_FUSE + 0.35;
+const WARD_MOST = 0.5;
+const LEECH_MOST = 0.25;
 const ARROW_GRAV = 150;
 const CLAIM_REACH = 28;
 const SIGHT_X = 226;
@@ -53,10 +57,10 @@ const SLOW_BEAT = 0.5;
 const COMBO_CAP = 20;
 
 const turns = (night: number, players: number) => ({
-  archer: 1 + Math.floor(night / 4) + players - 1,
+  archer: 1 + Math.floor(night / 3) + players - 1,
   bomber: 99,
-  charger: 1 + Math.floor(night / 5) + players - 1,
-  melee: 2 + Math.floor(night / 4) + players - 1,
+  charger: 1 + Math.floor(night / 4) + players - 1,
+  melee: 2 + Math.floor(night / 3) + players - 1,
 });
 
 const comboColor = (combo: number) => {
@@ -699,7 +703,11 @@ export class Combat {
         this.run.freeze = Math.max(this.run.freeze, 0.06);
 
         for (const pl of livePlayers(this.seat)) {
-          if (!pl.body.dead && Math.hypot(pl.x - b.x, pl.y - eb.kind.h / 2 - b.y) < b.r + 8) {
+          if (
+            !pl.body.dead &&
+            b.dmg > 0 &&
+            Math.hypot(pl.x - b.x, pl.y - eb.kind.h / 2 - b.y) < b.r
+          ) {
             this.hurtPlayer(b.dmg, Math.sign(pl.x - b.x) || 1, pl);
           }
         }
@@ -713,8 +721,14 @@ export class Combat {
   private blastCrowd(b: Blast, from: Enemy) {
     for (const e of this.room.enemies) {
       if (e !== from && !e.body.dead && Math.hypot(e.body.x - b.x, e.body.y - 12 - b.y) < b.r + 6) {
-        this.strike(e, 2, 180, Math.sign(e.body.x - b.x) || 1, this.siege.tint, true);
+        this.strike(e, 3, 180, Math.sign(e.body.x - b.x) || 1, this.siege.tint, true);
       }
+    }
+
+    const boss = this.room.boss?.body;
+
+    if (boss && Math.hypot(boss.x - b.x, boss.y - 20 - b.y) < b.r + 14) {
+      this.hitBoss(3, Math.sign(boss.x - b.x) || 1, this.siege.tint);
     }
   }
 
@@ -726,10 +740,13 @@ export class Combat {
     this.registerKill(body.x, body.y - body.kind.h, 5 + this.director.biome * 2);
     soulBurst(this.scene, body.x, y, elite ? e.baseTint : this.siege.tint, dir);
     sfx.kill("local");
-    const streak = Math.min(3, Math.floor(this.run.combo / 5));
+    const streak = Math.min(2, Math.floor(this.run.combo / 10));
     this.siege.reward(body.x, y, (elite ? 5 : 2) + streak);
 
-    if (this.run.mods.lifesteal > 0 && rand() < this.run.mods.lifesteal * 0.5) {
+    if (
+      this.run.mods.lifesteal > 0 &&
+      rand() < Math.min(LEECH_MOST, this.run.mods.lifesteal * 0.5)
+    ) {
       this.siege.heal(1);
     }
 
@@ -789,7 +806,7 @@ export class Combat {
       return;
     }
 
-    if (this.run.mods.armor > 0 && rand() < this.run.mods.armor) {
+    if (this.run.mods.armor > 0 && rand() < Math.min(WARD_MOST, this.run.mods.armor)) {
       popText(this.scene, pl.x, pl.y - 24, "WARD", "#9b8cff");
 
       return;
@@ -955,10 +972,12 @@ export class Combat {
       const t = (this.room.deadTimers.get(e) ?? 0) + dt;
       this.room.deadTimers.set(e, t);
 
-      if (t > DEATH_LINGER) {
-        e.sprite.setAlpha(Math.max(0, 1 - (t - DEATH_LINGER) * 4));
+      const linger = e.body.kind.behavior === "bomber" ? BOMB_LINGER : DEATH_LINGER;
 
-        if (t > DEATH_LINGER + 0.25) {
+      if (t > linger) {
+        e.sprite.setAlpha(Math.max(0, 1 - (t - linger) * 4));
+
+        if (t > linger + 0.25) {
           e.destroy();
           this.room.enemies.splice(i, 1);
         }

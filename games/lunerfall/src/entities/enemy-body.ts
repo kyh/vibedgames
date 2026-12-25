@@ -1,4 +1,5 @@
 import { TILE } from "../config.ts";
+import { LIT_FUSE } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import type { Grid } from "../sys/grid.ts";
 import { Navigator } from "../sys/nav.ts";
@@ -54,6 +55,10 @@ export const reachesAcross = (grid: Grid, from: NavPoint, x: number) =>
     Math.max(from.x, x) + 1,
     from.y - CHEST + 1,
   );
+
+const TOSS_X = 190;
+const TOSS_Y = 210;
+const BURNT = LIT_FUSE + 0.2;
 
 const airtime = (drop: number) => Math.sqrt((2 * Math.max(0, drop)) / GRAVITY);
 
@@ -239,6 +244,7 @@ export class EnemyBody {
     this.exploded = true;
     this.hp = 0;
     this.die();
+    this.stateT = this.kind.behavior === "bomber" ? BURNT : 0;
   }
 
   /** Shoulder apart from a neighbour, never into a wall. */
@@ -254,20 +260,34 @@ export class EnemyBody {
     }
   }
 
-  private die() {
-    if (this.kind.behavior === "bomber" && !this.exploded) {
-      this.explode();
-    }
-
-    this.dead = true;
-    this.setState("dead");
-    this.vx *= 0.3;
+  /** Cut down with its fuse still burning: a thrown bomb, and no longer the dark's. */
+  get lit() {
+    return this.dead && this.kind.behavior === "bomber" && !this.exploded;
   }
 
-  private explode() {
+  private die() {
+    this.dead = true;
+    this.setState("dead");
+
+    if (this.lit) {
+      this.vx = Math.sign(this.vx || -this.facing) * TOSS_X;
+      this.vy = -TOSS_Y;
+      this.grounded = false;
+    } else {
+      this.vx *= 0.3;
+    }
+  }
+
+  private blowUp() {
+    this.explode(this.kind.blastDmg ?? 1);
+    this.die();
+    this.stateT = LIT_FUSE;
+  }
+
+  private explode(dmg: number) {
     this.exploded = true;
     this.pendingBlast = {
-      dmg: this.kind.blastDmg ?? 2,
+      dmg,
       r: this.kind.blastR ?? 32,
       x: this.x,
       y: this.y - this.kind.h / 2,
@@ -294,8 +314,12 @@ export class EnemyBody {
     this.dropT = Math.max(0, this.dropT - dt);
 
     if (this.dead) {
-      this.vx = approach(this.vx, 0, 300 * dt);
+      this.vx = approach(this.vx, 0, (this.lit && !this.grounded ? 40 : 300) * dt);
       this.applyPhysics(dt);
+
+      if (this.lit && this.stateT >= LIT_FUSE) {
+        this.explode(0);
+      }
 
       return;
     }
@@ -675,8 +699,7 @@ export class EnemyBody {
       this.vx = approach(this.vx, Math.sign(dx) * k.speed * 0.4, 500 * dt);
 
       if (this.stateT >= (k.fuse ?? 0.55)) {
-        this.explode();
-        this.die();
+        this.blowUp();
       }
 
       return;

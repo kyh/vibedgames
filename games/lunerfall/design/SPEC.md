@@ -27,8 +27,9 @@ surges; enemies climb after you; pieces of the moon fall with a relic, a heart o
 shards inside and burn out if nobody comes. **Dawn** burns off what is left.
 **Calm:** sixteen seconds at the shrine: one drink from the spring, up to three
 relics at prices that rise each night, taken by holding down in front of one (so
-nobody buys by running past). The first calm is ten seconds with nothing for sale. **Every fifth night** a boss holds the
-moon up until it dies, and the map turns to the next biome in place.
+nobody buys by running past). The first calm is ten seconds with nothing for
+sale. **Every fifth night** a boss holds the moon up until it dies, and the map
+turns to the next biome in place.
 
 ## The map
 
@@ -50,8 +51,8 @@ reached and left.
 
 ## Enemies
 
-Warrior, Spearman (charge), Archer, Bomber (its blast hurts the crowd too), one
-debut a night. Elites from night 4. One boss per biome.
+Warrior, Spearman (charge), Archer, Bomber, one debut a night. A bomber left to
+its fuse hurts you; one you cut down flies off lit and only hurts the crowd. Elites from night 4. One boss per biome.
 
 ## Lose / session
 

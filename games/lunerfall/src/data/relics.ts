@@ -114,9 +114,9 @@ export const RELICS: Relic[] = [
   },
   {
     apply: (m) => {
-      m.goldMult += 0.5;
+      m.goldMult += 0.25;
     },
-    desc: "+50% shards",
+    desc: "+25% shards",
     id: "greed",
     name: "Greed Idol",
     price: 16,
@@ -137,9 +137,9 @@ export const RELICS: Relic[] = [
   {
     apply: (m) => {
       m.magnet += 90;
-      m.goldMult += 0.25;
+      m.goldMult += 0.1;
     },
-    desc: "loot flies to you, +25% shards",
+    desc: "loot flies to you, +10% shards",
     id: "lodestone",
     name: "Lodestone",
     price: 18,
@@ -226,9 +226,9 @@ export const RELICS: Relic[] = [
   },
   {
     apply: (m) => {
-      m.goldMult += 1;
+      m.goldMult += 0.5;
     },
-    desc: "+100% shards",
+    desc: "+50% shards",
     id: "fortune",
     name: "Fortune Coin",
     price: 34,

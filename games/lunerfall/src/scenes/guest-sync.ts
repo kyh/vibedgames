@@ -5,7 +5,8 @@ import { Interpolator } from "@vibedgames/multiplayer";
 import { sfx } from "../audio/sfx.ts";
 import { COLORS, MAX_LAG, MAX_STEPS, STEP } from "../config.ts";
 import { bossKind } from "../data/bosses.ts";
-import { ENEMIES } from "../data/enemies.ts";
+import { ENEMIES, LIT_FUSE } from "../data/enemies.ts";
+import type { EnemyKind } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
@@ -42,7 +43,7 @@ import type { DropKind } from "../render/drops.ts";
 import type { ProjPuppet, RoomState, SnapPlayer } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { hitBurst, hitSpark, soulBurst } from "../sys/fx.ts";
+import { explosion, hitBurst, hitSpark, soulBurst } from "../sys/fx.ts";
 import { NEUTRAL_INPUT } from "../sys/input.ts";
 import { vsPhaseFrozen } from "../sys/versus.ts";
 import { biomeOf, isBossNight } from "../sys/director.ts";
@@ -60,6 +61,14 @@ const DRIFT_MS = 70;
 const DRIFT_SNAP = 160;
 const INBOX = 32;
 const STOMP_HUSH = 700;
+
+/** A bomber's fuse ran out between two poses; one that dawn put out is already past it. */
+const wentOff = (kind: EnemyKind, was: EnemyPose, is: EnemyPose) =>
+  kind.behavior === "bomber" &&
+  is.state === "dead" &&
+  is.elapsed >= LIT_FUSE &&
+  is.elapsed < LIT_FUSE + 0.18 &&
+  (was.state !== "dead" || was.elapsed < LIT_FUSE);
 
 const isDrop = (kind: ProjKind): kind is DropKind =>
   kind !== "arrow" && kind !== "shot" && kind !== "hazard";
@@ -474,7 +483,7 @@ export class GuestSync {
       sfx.rift();
     } else if (kind === "meteor") {
       sfx.meteor();
-      this.banners.show("MOONFALL", 1100, "status");
+      this.banners.show("A PIECE OF THE MOON FALLS", 1100, "status");
     }
   }
 
@@ -857,6 +866,13 @@ export class GuestSync {
           false,
         );
         sfx.hit();
+      }
+
+      if (prev && wentOff(p.view.body.kind, prev, pose)) {
+        const { blastR = 38, h } = p.view.body.kind;
+        explosion(this.scene, pose.x, pose.y - h / 2, blastR, this.siege.tint);
+        sfx.boom();
+        this.hooks.shakeAt(pose.x, pose.y, 0.45);
       }
 
       p.prev = pose;

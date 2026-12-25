@@ -149,9 +149,12 @@
 .lf-hub-blurb {
   max-width: 440px;
   margin: 0 auto;
-  font-size: 12px;
+  font-family: "Luner Pixel", monospace;
+  font-size: 8px;
+  line-height: 1.7;
+  text-transform: uppercase;
   color: #d8e2ed;
-  min-height: 36px;
+  min-height: 30px;
   text-wrap: balance;
 }
 .lf-hub-heroes {
@@ -672,8 +675,7 @@ body.lf-in-hub #rotate {
     font-size: 24px;
   }
   .lf-hub-blurb {
-    font-size: 11px;
-    min-height: 32px;
+    min-height: 28px;
   }
   .lf-hub-heroes {
     margin-top: 12px;
@@ -729,8 +731,7 @@ body.lf-in-hub #rotate {
     font-size: 22px;
   }
   .lf-hub-blurb {
-    min-height: 30px;
-    font-size: 10px;
+    min-height: 28px;
   }
   .lf-hub-heroes {
     margin-top: 8px;

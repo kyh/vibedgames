@@ -389,7 +389,29 @@ console.log("lunerfall physics sim\n");
     }
   }
 
-  check("bomber explodes near target", blast && bomber.dead);
+  check("bomber explodes near target", blast && bomber.dead && (bomber.pendingBlast?.dmg ?? 0) > 0);
+
+  const cut = new EnemyBody(ENEMIES.bomber, g, 240, FLOOR_Y);
+
+  for (let f = 0; f < 60; f += 1) {
+    cut.step(STEP, 800, FLOOR_Y);
+  }
+
+  cut.takeHit(9, 120, 1);
+  const from = cut.x;
+  const atOnce = cut.pendingBlast !== null;
+  let wait = 0;
+
+  while (cut.pendingBlast === null && wait < 120) {
+    cut.step(STEP, 800, FLOOR_Y);
+    wait += 1;
+  }
+
+  check(
+    "a slain bomber is thrown, burns, and spares the players",
+    !atOnce && wait > 20 && cut.x - from > 40 && cut.pendingBlast?.dmg === 0,
+    `${wait} frames, ${(cut.x - from).toFixed(0)}px`,
+  );
 }
 
 check(

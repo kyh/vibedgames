@@ -25,7 +25,7 @@ import type { Moonfall, Pickup, PickupKind, Rift, RoomState } from "../state/roo
 import type { RunState } from "../state/run-state.ts";
 import { livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { enemyVigor, NIGHTS_PER_BIOME, spotBeside } from "../sys/director.ts";
+import { enemyHaste, enemyVigor, NIGHTS_PER_BIOME, spotBeside } from "../sys/director.ts";
 import type { Director, FallKind, Spawn } from "../sys/director.ts";
 import {
   debris,
@@ -71,6 +71,7 @@ export const KNEEL = 0.32;
 const BOSS_FALL = 1.15;
 const ELBOW = 15;
 const PRICE_RISE = 0.22;
+const PRICE_CLIMB = 0.12;
 const SUNLIGHT = 0xff_e2_a8;
 
 export interface SiegeDeps {
@@ -124,7 +125,7 @@ export class Siege {
       this.openShrine();
     }
 
-    this.banners.show("HOLD UNTIL THE MOON FALLS", 2600, "status");
+    this.banners.show("HOLD OUT UNTIL THE MOON SETS", 2600, "status");
   }
 
   step(dt: number) {
@@ -234,7 +235,7 @@ export class Siege {
     }
 
     this.hooks.shake(0.8);
-    this.banners.show(`THE MOON WILL NOT FALL\n${kind.epithet}`, 1250, "arrival");
+    this.banners.show(`THE MOON WILL NOT SET\n${kind.epithet}`, 1250, "arrival");
   }
 
   private dawn() {
@@ -296,7 +297,8 @@ export class Siege {
 
   openShrine() {
     this.builder.closeShrine();
-    const rise = 1 + PRICE_RISE * (this.director.night - 1);
+    const past = this.director.night - 1;
+    const rise = 1 + PRICE_RISE * past + PRICE_CLIMB * past * past;
     const offers = pickRelics(this.builder.altars.length, this.run.ownedRelics);
 
     for (const [i, relic] of offers.entries()) {
@@ -407,12 +409,15 @@ export class Siege {
   /** One enemy steps out into the fight. */
   release(spawn: Spawn) {
     const e = new Enemy(this.scene, this.room.grid, ENEMIES[spawn.name], spawn.x, spawn.y);
-    e.body.hp += enemyVigor(this.director.night);
+    const { night } = this.director;
+    e.body.hp += spawn.name === "bomber" ? 0 : enemyVigor(night);
     const affix = affixOf(spawn.affix);
 
     if (affix) {
       applyAffix(e, affix);
     }
+
+    e.body.speedMult *= enemyHaste(night);
 
     this.room.enemies.push(e);
 
@@ -571,7 +576,7 @@ export class Siege {
     const spot = spots[Math.floor(rand() * spots.length)] ?? { x: at.x, y: at.y };
     this.addMoonfall({ fall, landed: false, left: FALL_TIME, ...spot });
     sfx.meteor();
-    this.banners.show("MOONFALL", 1100, "status");
+    this.banners.show("A PIECE OF THE MOON FALLS", 1100, "status");
   }
 
   addMoonfall(m: Omit<Moonfall, "id" | "markId" | "spr" | "mark">) {

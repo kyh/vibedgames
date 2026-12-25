@@ -143,7 +143,7 @@ export class BossBody {
     this.prevX = x;
     this.prevY = y;
     this.kind = bossKind(biome);
-    this.maxHp = Math.round((44 + biome * 10) * this.kind.hpMul);
+    this.maxHp = Math.round((34 + biome * 20 * (1 + (biome - 1) * 0.35)) * this.kind.hpMul);
     this.hp = this.maxHp;
   }
 
