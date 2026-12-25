@@ -318,18 +318,18 @@ export class Siege {
       return;
     }
 
-    const touching = (at: Spot) => {
+    const touching = (at: Spot, held = 0) => {
       const box = { bottom: at.y, left: at.x - 9, right: at.x + 9, top: at.y - 22 };
 
       return livePlayers(this.seat).find(
-        (pl) => !pl.body.downed && rectsOverlap(box, pl.body.hurtBox()),
+        (pl) => !pl.body.downed && pl.body.kneel >= held && rectsOverlap(box, pl.body.hurtBox()),
       );
     };
 
     for (const m of this.room.merchantItems) {
-      const taker = !m.bought && this.run.gold >= m.price ? touching(m) : undefined;
+      const taker = !m.bought && this.run.gold >= m.price ? touching(m, KNEEL) : undefined;
 
-      if (taker && taker.body.kneel >= KNEEL) {
+      if (taker) {
         m.bought = true;
         this.run.gold -= m.price;
         m.g.setVisible(false);

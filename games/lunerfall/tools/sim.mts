@@ -391,6 +391,14 @@ console.log("lunerfall physics sim\n");
 
   check("bomber explodes near target", blast && bomber.dead && (bomber.pendingBlast?.dmg ?? 0) > 0);
 
+  const held = new EnemyBody(ENEMIES.bomber, g, 240, FLOOR_Y);
+
+  for (let f = 0; f < 120; f += 1) {
+    held.step(STEP, 250, FLOOR_Y, false);
+  }
+
+  check("a bomber waits its turn to light the fuse", held.state === "chase");
+
   const cut = new EnemyBody(ENEMIES.bomber, g, 240, FLOOR_Y);
 
   for (let f = 0; f < 60; f += 1) {
@@ -519,6 +527,9 @@ check(
   run(b, 30, { down: true });
   const held = b.kneel;
   run(b, 1, {});
+  const runner = spawn();
+  run(runner, 40, { down: true, right: true });
+  check("holding down on the run does not", runner.kneel === 0);
   check("holding down on the ground kneels", held > 0.4 && b.kneel === 0, `${held.toFixed(2)}s`);
 }
 

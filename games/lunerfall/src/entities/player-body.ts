@@ -61,6 +61,7 @@ const DIVE_MIN = 24;
 const DIVE_FULL = 130;
 const DIVE_REACH = 13;
 const SPIKE_POP = 430;
+const KNEEL_STILL = 20;
 
 export const HIT_BACK = 8;
 export const HIT_UP = 34;
@@ -1003,7 +1004,8 @@ export class PlayerBody {
   }
 
   private stepTimers(dt: number) {
-    this.kneel = this.hDown && this.grounded && !this.downed ? this.kneel + dt : 0;
+    const still = this.grounded && !this.downed && Math.abs(this.vx) < KNEEL_STILL;
+    this.kneel = this.hDown && still ? this.kneel + dt : 0;
 
     if (this.grounded) {
       this.coyote = COYOTE;

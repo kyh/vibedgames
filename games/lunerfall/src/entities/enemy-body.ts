@@ -707,7 +707,9 @@ export class EnemyBody {
 
     this.faceToward(dx);
 
-    if (dist <= (k.blastR ?? 34) * 1.1 && Math.abs(ty - this.y) < SAME_LEVEL + 10) {
+    const near = dist <= (k.blastR ?? 34) * 1.1 && Math.abs(ty - this.y) < SAME_LEVEL + 10;
+
+    if (near && this.attackCd <= 0) {
       this.setState("windup");
     } else {
       this.pursue(dt, tx, ty);

@@ -102,6 +102,7 @@ export class GameScene extends Scene implements SceneHooks {
   private gamepad!: PhaserGamepad;
   private hud!: SurvivalHud;
   private dark = 0;
+  private preview = false;
   private touch = false;
 
   private demo = false;
@@ -181,10 +182,11 @@ export class GameScene extends Scene implements SceneHooks {
     this.wireSceneEvents();
   }
 
-  /** A new map and its first calm. `?night=` starts later, for looking at one. */
+  /** A new map and its first calm. `?night=` starts later, for looking at one, and banks nothing. */
   openRun() {
     const night = Number(new URLSearchParams(location.search).get("night") ?? 1);
     this.director.begin(Number.isFinite(night) ? night : 1);
+    this.preview = this.director.night > 1;
     this.builder.build(Math.floor(rand() * FALLBACK_SEED));
     this.siege.begin(this.director.night);
     this.updateHud();
@@ -1011,7 +1013,7 @@ export class GameScene extends Scene implements SceneHooks {
 
     const { biome, night } = this.director;
 
-    if (this.trailer.active) {
+    if (this.trailer.active || this.preview) {
       this.banners.show(`YOU FELL ON NIGHT ${night}`, 2600, "critical");
 
       return;
@@ -1087,10 +1089,14 @@ export class GameScene extends Scene implements SceneHooks {
   private nearestOffer() {
     const { player } = this.seat;
 
-    const near = this.room.merchantItems.find(
-      (m) =>
-        !m.bought && Math.abs(m.x - player.x) < OFFER_NEAR && Math.abs(m.y - player.y) < OFFER_HIGH,
-    );
+    const [near] = this.room.merchantItems
+      .filter(
+        (m) =>
+          !m.bought &&
+          Math.abs(m.x - player.x) < OFFER_NEAR &&
+          Math.abs(m.y - player.y) < OFFER_HIGH,
+      )
+      .toSorted((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
 
     return near
       ? {
