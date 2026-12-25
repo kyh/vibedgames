@@ -31,10 +31,10 @@ For the multiplayer skill's lag check, `?hero=` boots straight into a run and `?
 
 ## Options
 
-| Param           | Effect                                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| `?demo=1`       | scripted demo input drives the run (skips the hub)                                                |
-| `?hero=<name>`  | boot straight into a run as `axion` / `reaper` / `riven` / `mooni` / `salamander`                 |
-| `?night=N`      | start at the calm before night `N` (every fifth is a boss; five nights to a biome); banks nothing |
-| `?party=<code>` | join/host an online party under that code                                                         |
-| `?mode=vs`      | with `?party`, versus duel instead of co-op                                                       |
+| Param           | Effect                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `?demo=1`       | scripted demo input drives the run (skips the hub)                                                           |
+| `?hero=<name>`  | boot straight into a run as `axion` / `reaper` / `riven` / `mooni` / `salamander`                            |
+| `?night=N`      | start at the calm before night `N` (every fifth is a boss; five nights to a biome); solo only, banks nothing |
+| `?party=<code>` | join/host an online party under that code                                                                    |
+| `?mode=vs`      | with `?party`, versus duel instead of co-op                                                                  |

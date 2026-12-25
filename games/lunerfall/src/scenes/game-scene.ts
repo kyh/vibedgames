@@ -170,7 +170,8 @@ export class GameScene extends Scene implements SceneHooks {
     });
 
     if (solo) {
-      this.openRun();
+      const night = Number(params.get("night") ?? 1);
+      this.openRun(Number.isFinite(night) ? night : 1);
     } else {
       this.online.beginConnecting(party);
     }
@@ -182,10 +183,9 @@ export class GameScene extends Scene implements SceneHooks {
     this.wireSceneEvents();
   }
 
-  /** A new map and its first calm. `?night=` starts later, for looking at one, and banks nothing. */
-  openRun() {
-    const night = Number(new URLSearchParams(location.search).get("night") ?? 1);
-    this.director.begin(Number.isFinite(night) ? night : 1);
+  /** A new map and its first calm. Solo, `?night=` opens a later one to look at; that run banks nothing. */
+  openRun(night = 1) {
+    this.director.begin(night);
     this.preview = this.director.night > 1;
     this.builder.build(Math.floor(rand() * FALLBACK_SEED));
     this.siege.begin(this.director.night);
