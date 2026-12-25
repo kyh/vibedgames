@@ -62,7 +62,6 @@ const DRIFT_SNAP = 160;
 const INBOX = 32;
 const STOMP_HUSH = 700;
 
-/** A bomber's fuse ran out between two poses; one that dawn put out is already past it. */
 const wentOff = (kind: EnemyKind, was: EnemyPose, is: EnemyPose) =>
   kind.behavior === "bomber" &&
   is.state === "dead" &&
