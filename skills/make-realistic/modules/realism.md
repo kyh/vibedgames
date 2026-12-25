@@ -296,8 +296,10 @@ const FRAGMENT_COLOR = /* glsl */ `
   #endif
   realAlbedo *= 0.82 + 0.36 * realNear.b;
   realAlbedo *= 1.0 - uRealShape.z * realNear.g * (0.35 + 0.65 * realFar.a);
+  #ifdef REAL_WEAR
   float realWorn = smoothstep(1.0 - uRealWear.x, 1.12 - uRealWear.x, realNear.a * 0.7 + realFar.b * 0.3 + realNear.g * 0.1);
   realAlbedo = mix(realAlbedo, uRealWearColor * (0.6 + 0.8 * realNear.b), realWorn);
+  #endif
   diffuseColor.rgb = realAlbedo;
   #ifdef REAL_BUMP
     float realNormalLength;
@@ -313,7 +315,9 @@ const FRAGMENT_ROUGHNESS = /* glsl */ `
   #ifdef REAL_ROUGH
   roughnessFactor = mix(uRealRough.x, uRealRough.y, clamp(realNear.b * 0.5 + realFar.a * 0.7 - 0.1, 0.0, 1.0));
   #endif
+  #ifdef REAL_WEAR
   roughnessFactor = mix(roughnessFactor, uRealWear.y, realWorn);
+  #endif
   #ifdef REAL_BUMP
   // Mips shorten averaged normals. Turn the lost bumps into roughness so distance never sparkles.
   roughnessFactor = min(1.0, sqrt(roughnessFactor * roughnessFactor + max(0.0, 1.0 - realNormalLength) * uRealShape.y));
@@ -323,7 +327,7 @@ const FRAGMENT_ROUGHNESS = /* glsl */ `
 
 const FRAGMENT_METALNESS = /* glsl */ `
 #include <metalnessmap_fragment>
-#ifdef REAL_SURFACE
+#ifdef REAL_WEAR
   metalnessFactor *= 1.0 - realWorn;
 #endif
 `;
@@ -421,6 +425,7 @@ export const makeReal = <M extends MeshStandardMaterial>(
     surface?.palette && "REAL_PALETTE",
     surface?.normal && "REAL_BUMP",
     surface?.rough && "REAL_ROUGH",
+    surface?.wear && "REAL_WEAR",
     backlight && "REAL_BACKLIGHT",
     caustics && "REAL_CAUSTICS",
     rim && "REAL_RIM",
