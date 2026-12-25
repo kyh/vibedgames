@@ -4,7 +4,7 @@ import { attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { ButtonOptions, PhaserGamepad, Viewport } from "@vibedgames/gamepad/phaser";
 
 import { sfx } from "../audio/sfx.ts";
-import { BASE_H, BASE_W, MAX_LAG, MAX_STEPS, STEP } from "../config.ts";
+import { BASE_H, BASE_W, MAX_LAG, MAX_STEPS, PIXEL_FONT, STEP } from "../config.ts";
 import { HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
 import { biomePalette } from "../data/biomes.ts";
@@ -14,38 +14,41 @@ import type { HeroDef } from "../data/heroes.ts";
 import { bankRun, loadMeta, recordBestScore } from "../data/meta.ts";
 import { RELICS } from "../data/relics.ts";
 import type { RunMods } from "../data/relics.ts";
-import { parseRoomType } from "../data/rooms.ts";
-import type { RoomType } from "../data/rooms.ts";
+import type { Enemy } from "../entities/enemy.ts";
 import { Player } from "../entities/player.ts";
 import { isJsonString, isJsonValue } from "../net/json.ts";
-import { ExpeditionHud } from "../expedition-hud.ts";
-import type { ExpeditionOffer } from "../expedition-hud.ts";
+import { FALL_COLOR, fallOf } from "../render/drops.ts";
 import { newRoomState } from "../state/room-state.ts";
-import type { MerchantItem, RoomState } from "../state/room-state.ts";
+import type { RoomState } from "../state/room-state.ts";
 import { newRunState } from "../state/run-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { inputDriven, livePlayers, newSeatState } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { dust, wallSmoke } from "../sys/fx.ts";
+import { SurvivalHud } from "../survival-hud.ts";
+import { dust, hitSpark, impactRing, wallSmoke } from "../sys/fx.ts";
 import { attachDiag, tickDiag } from "../sys/diag.ts";
+import { Director } from "../sys/director.ts";
 import { Grid } from "../sys/grid.ts";
-import { reseed, unseed } from "../sys/rng.ts";
-import { RunManager } from "../sys/run.ts";
+import { rand, reseed, unseed } from "../sys/rng.ts";
 import { Input, NEUTRAL_INPUT } from "../sys/input.ts";
-import { gameInset, isCoarse, REDUCED_MOTION, touchHudBand } from "../sys/screen.ts";
+import { gameInset, isCoarse, touchHudBand } from "../sys/screen.ts";
 import { BannerHud } from "./banner-hud.ts";
+import { CameraRig } from "./camera-rig.ts";
 import { CheckpointSync } from "./checkpoint-sync.ts";
 import { Combat } from "./combat.ts";
+import { EdgeMarkers } from "./edge-markers.ts";
+import type { Mark } from "./edge-markers.ts";
 import { GuestSync } from "./guest-sync.ts";
 import { HostNet } from "./host-net.ts";
 import { LastStand } from "./last-stand.ts";
 import { OnlineFlow } from "./online-flow.ts";
-import { RoomBuilder } from "./room-builder.ts";
-import { RoomProgress } from "./room-progress.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
+import { ScreenFx } from "./screen-fx.ts";
+import { Siege } from "./siege.ts";
 import { TrailerStaging } from "./trailer-staging.ts";
 import type { TrailerInputs, TrailerStageOpts } from "./trailer-staging.ts";
 import { VersusFlow } from "./versus-flow.ts";
+import { WorldBuilder } from "./world-builder.ts";
 
 type FixedButton = ButtonOptions & {
   position: NonNullable<ButtonOptions["position"]>;
@@ -65,26 +68,38 @@ const clusterBounds = (buttons: FixedButton[], v: Viewport) => {
   return { left: left - 10, top: top - 10 };
 };
 
+const SLOW = 0.32;
+const DUSK = 0.9;
+const HEARD = 340;
+const OFFER_NEAR = 34;
+const OFFER_HIGH = 46;
+const CROWD = 210;
+const FALLBACK_SEED = 0xff_ff_ff;
+
 export class GameScene extends Scene implements SceneHooks {
-  private readonly expedition = new RunManager();
+  private readonly director = new Director();
   private run!: RunState;
   private room!: RoomState;
   private seat!: SeatState;
   private chrome!: SceneChrome;
   private banners!: BannerHud;
-  private rooms!: RoomBuilder;
+  private builder!: WorldBuilder;
+  private rig!: CameraRig;
+  private screen!: ScreenFx;
+  private edges!: EdgeMarkers;
   private trailer!: TrailerStaging;
   private lastStand!: LastStand;
   private versus!: VersusFlow;
   private combat!: Combat;
-  private progress!: RoomProgress;
+  private siege!: Siege;
   private hostNet!: HostNet;
   private guest!: GuestSync;
   private checkpoint!: CheckpointSync;
   private online!: OnlineFlow;
   private controls!: Input;
   private gamepad!: PhaserGamepad;
-  private expeditionHud?: ExpeditionHud;
+  private hud!: SurvivalHud;
+  private dark = 0;
   private touch = false;
 
   private demo = false;
@@ -139,16 +154,20 @@ export class GameScene extends Scene implements SceneHooks {
     this.attachTouchControls(hudBand, mode);
 
     this.controls = new Input(this, this.gamepad);
-    const def = party.length > 0 && !this.demo ? null : this.soloRoomDef(params);
-    const spawn = def ? def.playerSpawn : { x: BASE_W / 2, y: BASE_H / 2 };
-    const player = this.spawnPlayer(HEROES[heroName], def?.grid ?? new Grid(), spawn.x, spawn.y);
+    const solo = party.length === 0 || this.demo;
+    const player = this.spawnPlayer(HEROES[heroName], new Grid(), BASE_W / 2, BASE_H / 2);
     this.seat = newSeatState(heroName, mode, player);
     this.wireCollaborators(restartRequested);
-    attachDiag({ expedition: this.expedition, room: this.room, run: this.run, seat: this.seat });
+    attachDiag({
+      builder: this.builder,
+      director: this.director,
+      room: this.room,
+      run: this.run,
+      seat: this.seat,
+    });
 
-    if (def) {
-      this.rooms.build(def);
-      this.updateHud();
+    if (solo) {
+      this.openRun();
     } else {
       this.online.beginConnecting(party);
     }
@@ -158,6 +177,15 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     this.wireSceneEvents();
+  }
+
+  /** A new map and its first calm. `?night=` starts later, for looking at one. */
+  openRun() {
+    const night = Number(new URLSearchParams(location.search).get("night") ?? 1);
+    this.director.begin(Number.isFinite(night) ? night : 1);
+    this.builder.build(Math.floor(rand() * FALLBACK_SEED));
+    this.siege.begin(this.director.night);
+    this.updateHud();
   }
 
   private registryString(key: string) {
@@ -195,34 +223,39 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   private wireCollaborators(restartRequested: boolean) {
-    const { run, expedition, room, seat, chrome } = this;
+    const { run, director, room, seat, chrome } = this;
     this.banners = new BannerHud({ hooks: this, run, scene: this });
     this.lastStand = new LastStand({ banners: this.banners, hooks: this, run, scene: this, seat });
-    this.progress = new RoomProgress({
+    this.rig = new CameraRig(this.cameras.main);
+    this.screen = new ScreenFx(this);
+    this.edges = new EdgeMarkers(this);
+    this.builder = new WorldBuilder({
       banners: this.banners,
-      expedition,
-      hooks: this,
+      camera: this.rig,
+      director,
       room,
       run,
       scene: this,
       seat,
     });
-    this.rooms = new RoomBuilder({
+    this.siege = new Siege({
       banners: this.banners,
-      expedition,
-      progress: this.progress,
+      builder: this.builder,
+      director,
+      hooks: this,
       room,
       run,
       scene: this,
+      screen: this.screen,
       seat,
     });
     this.combat = new Combat({
       banners: this.banners,
       chrome,
-      expedition,
+      director,
       hooks: this,
       lastStand: this.lastStand,
-      progress: this.progress,
+      siege: this.siege,
       room,
       run,
       scene: this,
@@ -243,20 +276,22 @@ export class GameScene extends Scene implements SceneHooks {
       banners: this.banners,
       chrome,
       combat: this.combat,
-      expedition,
+      director,
       hooks: this,
       room,
-      rooms: this.rooms,
+      builder: this.builder,
       run,
       scene: this,
       seat,
+      siege: this.siege,
       versus: this.versus,
     });
     this.hostNet = new HostNet({
       banners: this.banners,
+      builder: this.builder,
       checkpoint: this.checkpoint,
       combat: this.combat,
-      expedition,
+      director,
       hooks: this,
       lastStand: this.lastStand,
       room,
@@ -268,12 +303,12 @@ export class GameScene extends Scene implements SceneHooks {
       banners: this.banners,
       checkpoint: this.checkpoint,
       combat: this.combat,
-      expedition,
+      director,
       hooks: this,
       lastStand: this.lastStand,
-      progress: this.progress,
+      siege: this.siege,
       room,
-      rooms: this.rooms,
+      builder: this.builder,
       run,
       scene: this,
       seat,
@@ -284,33 +319,35 @@ export class GameScene extends Scene implements SceneHooks {
       checkpoint: this.checkpoint,
       chrome,
       controls: this.controls,
-      expedition,
+      director,
       guest: this.guest,
       hooks: this,
       hostNet: this.hostNet,
       restartRequested,
       room,
-      rooms: this.rooms,
+      builder: this.builder,
       run,
       scene: this,
       seat,
       versus: this.versus,
     });
     this.trailer = new TrailerStaging({
+      hud: this.hud,
+      siege: this.siege,
       banners: this.banners,
       chrome,
       combat: this.combat,
-      expedition,
+      director,
       hooks: this,
       lastStand: this.lastStand,
       room,
-      rooms: this.rooms,
+      builder: this.builder,
       run,
       scene: this,
       seat,
     });
     this.banners.mount();
-    this.rooms.mount();
+    this.builder.mount();
   }
 
   private wireSceneEvents() {
@@ -358,16 +395,22 @@ export class GameScene extends Scene implements SceneHooks {
       .text(BASE_W - 8 - ins.right, 7 + ins.top + hudBand, "", {
         color: "#8b95a1",
         fontFamily: "monospace",
-        fontSize: "9px",
+        fontSize: "12px",
       })
       .setOrigin(1, 0)
       .setScrollFactor(0)
       .setDepth(80);
 
-    this.expeditionHud = new ExpeditionHud(this, heartsText, infoText);
+    this.hud = new SurvivalHud(this);
 
     const comboText = this.add
-      .text(BASE_W / 2, 30, "", { color: "#ffd15c", fontFamily: "monospace", fontSize: "14px" })
+      .text(BASE_W / 2, 56 + ins.top, "", {
+        color: "#ffd15c",
+        fontFamily: PIXEL_FONT,
+        fontSize: "16px",
+        stroke: "#05070b",
+        strokeThickness: 3,
+      })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(81)
@@ -441,66 +484,71 @@ export class GameScene extends Scene implements SceneHooks {
     });
   }
 
-  private soloRoomDef(params: URLSearchParams) {
-    const roomParam = parseRoomType(params.get("room") ?? "");
-    const def = roomParam ? this.expedition.debugEnter(roomParam) : this.expedition.begin();
-    const biomeParam = Math.floor(Number(params.get("biome")));
-
-    if (roomParam && Number.isFinite(biomeParam) && biomeParam >= 1) {
-      this.expedition.biome = biomeParam;
-    }
-
-    return def;
+  shake(power: number, dirX = 0, dirY = 0) {
+    this.rig.shake(power, dirX, dirY);
   }
 
-  shake(duration: number, intensity: number) {
-    if (!REDUCED_MOTION.matches) {
-      this.cameras.main.shake(duration, intensity);
-    }
+  shakeAt(x: number, y: number, power: number) {
+    const { player } = this.seat;
+    this.rig.shake(power * Math.max(0, 1 - Math.hypot(player.x - x, player.y - y) / HEARD));
+  }
+
+  slain(e: Enemy, dir = 0) {
+    this.combat.slain(e, dir);
   }
 
   spawnPlayer(hero: HeroDef, grid: Grid, x: number, y: number) {
+    const mine = () => pl === this.seat.player;
+    const voice = () => (mine() ? "local" : "routine");
+
+    const kick = (power: number, dirX = 0, dirY = 0) => {
+      if (mine()) {
+        this.shake(power, dirX, dirY);
+      }
+    };
+
     const pl: Player = new Player(this, grid, x, y, hero, {
       onDash: () => {
-        if (pl === this.seat.player) {
-          this.shake(60, 0.0025);
-        }
-
-        sfx.dash(pl === this.seat.player ? "local" : "routine");
+        kick(0.08, pl.body.facing);
+        impactRing(this, pl.x, pl.y - 11, pl.color, 16);
+        sfx.dash(voice());
+      },
+      onDive: () => {
+        hitSpark(this, pl.x, pl.y - 12, pl.color, 5);
+        sfx.dive(voice());
       },
       onHurt: () => {
-        if (pl === this.seat.player) {
-          this.shake(180, 0.012);
-        }
-
-        sfx.hurt(pl === this.seat.player ? "essential" : "routine");
+        kick(0.55);
+        sfx.hurt(mine() ? "essential" : "routine");
       },
       onJump: () => {
-        sfx.jump(pl === this.seat.player ? "local" : "routine");
+        sfx.jump(voice());
       },
       onLand: (impact) => {
-        if (pl === this.seat.player) {
-          this.shake(80, Math.min(0.003 + impact * 0.00002, 0.008));
-        }
-
+        kick(Math.min(0.05 + impact * 0.0004, 0.2), 0, 1);
         dust(this, pl.x, pl.y);
+      },
+      onPad: () => {
+        kick(0.18, 0, -1);
+        impactRing(this, pl.x, pl.y, this.siege.tint, 22);
+        sfx.spring(voice());
+      },
+      onSlam: (power) => {
+        kick(0.35 + power * 0.4, 0, 1.6);
+        this.combat.showSlam(pl.x, pl.y, power, pl.color);
+        sfx.slam(voice());
       },
       onSpecial: (kind) => {
         this.combat.onSpecialFx(kind, pl);
       },
-      onSwing: () => {
-        if (pl === this.seat.player) {
-          this.shake(50, 0.0015);
-        }
-
-        sfx.slash(pl === this.seat.player ? "local" : "routine");
+      onSwing: (step) => {
+        kick(0.04, pl.body.facing);
+        this.combat.showSwing(pl, step);
+        sfx.slash(voice());
       },
       onWallJump: (side) => {
         wallSmoke(this, pl.x + side * 7, pl.y - 12, side);
-
-        if (pl === this.seat.player) {
-          this.shake(40, 0.002);
-        }
+        kick(0.05);
       },
     });
 
@@ -520,7 +568,14 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   sampleInput() {
-    return this.demo ? this.demoInput() : this.controls.sample();
+    const input = this.demo ? this.demoInput() : this.controls.sample();
+
+    if (input.specialPressed && this.seat.player.body.specialReadiness.kind === "cooldown") {
+      sfx.refuse();
+      this.hud.refuse();
+    }
+
+    return input;
   }
 
   pinScale() {
@@ -569,9 +624,6 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   update(_t: number, delta: number) {
-    this.expeditionHud?.setVisible(
-      !this.seat.controlsPaused && this.run.state === "active" && !this.trailer.active,
-    );
     const dts = this.frameSeconds(delta);
     this.banners.update(dts * 1000);
     this.demoT += dts;
@@ -595,14 +647,9 @@ export class GameScene extends Scene implements SceneHooks {
       return;
     }
 
-    if (this.run.state === "transition") {
-      this.updateTransition(dts);
-
-      return;
-    }
-
     if (this.seat.role === "guest") {
       this.guest.step(dts, this.lastFrameAt);
+      this.present(dts);
 
       return;
     }
@@ -612,7 +659,7 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     this.bufferAuthorityInputs();
-    this.run.acc = Math.min(this.run.acc + dts, MAX_LAG);
+    this.run.acc = Math.min(this.run.acc + dts * this.tempo(dts), MAX_LAG);
     let steps = 0;
 
     while (this.run.acc >= STEP && steps < MAX_STEPS) {
@@ -635,12 +682,151 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     this.room.boss?.render(alpha);
+    this.siege.render();
     this.lastStand.render();
     this.updateHud();
+    this.present(dts);
 
     if (this.seat.role === "host") {
       this.hostNet.broadcast(dts);
     }
+  }
+
+  private tempo(dts: number) {
+    if (this.run.slow <= 0 || this.isOnline()) {
+      return 1;
+    }
+
+    this.run.slow -= dts;
+
+    return SLOW;
+  }
+
+  private bossPose() {
+    if (this.seat.role === "guest") {
+      const pose = this.room.guest.bossPuppet?.prev;
+
+      return pose && pose.state !== "dead" ? pose : null;
+    }
+
+    const body = this.room.boss?.body;
+
+    return body && !body.dead ? { hpFrac: body.hpFrac, x: body.x, y: body.y } : null;
+  }
+
+  private foes() {
+    return this.seat.role === "guest"
+      ? [...this.room.guest.enemyPuppets.values()].flatMap((p) =>
+          p.prev && p.prev.state !== "dead" ? [p.prev] : [],
+        )
+      : this.room.enemies.flatMap((e) => (e.body.dead ? [] : [e.body]));
+  }
+
+  private interest() {
+    const { remote, player } = this.seat;
+
+    if (this.seat.mode === "versus") {
+      return remote ? { x: remote.x, y: remote.y } : null;
+    }
+
+    const boss = this.bossPose();
+
+    if (boss) {
+      return boss;
+    }
+
+    const near = this.foes().filter((f) => Math.hypot(f.x - player.x, f.y - player.y) < CROWD);
+
+    if (near.length === 0) {
+      return null;
+    }
+
+    return {
+      x: near.reduce((sum, f) => sum + f.x, 0) / near.length,
+      y: near.reduce((sum, f) => sum + f.y, 0) / near.length,
+    };
+  }
+
+  private present(dts: number) {
+    const { player } = this.seat;
+    this.rig.update(dts, player.body, player.drawn, this.interest());
+    const night = this.director.phase === "night" && this.seat.mode === "coop";
+    const boss = night && this.director.bossNight;
+    this.dark += ((night ? 1 : 0) - this.dark) * (1 - Math.exp(-DUSK * dts));
+    const { hpFrac } = this.bossPose() ?? { hpFrac: this.director.t < 1 ? 1 : 0 };
+    const elapsed = Math.min(1, this.director.t / this.director.length);
+    let fallen = 0;
+
+    if (boss) {
+      fallen = 1 - hpFrac;
+    } else if (night) {
+      fallen = elapsed;
+    } else if (this.director.night > 1) {
+      fallen = Math.max(0, 1 - elapsed * 1.15);
+    }
+
+    this.builder.sky.update(
+      { blood: boss, dark: this.dark, fallen },
+      this.cameras.main.scrollX,
+      this.rig.climb,
+    );
+    this.builder.update(dts);
+    this.screen.update(dts, this.run.hearts, this.seat.mode === "coop");
+    this.markEdges(night);
+  }
+
+  private markEdges(night: boolean) {
+    if (this.seat.mode === "versus" || this.trailer.active || this.seat.controlsPaused) {
+      this.edges.hide();
+
+      return;
+    }
+
+    const marks: Mark[] = this.caches();
+    const boss = this.bossPose();
+
+    if (boss) {
+      marks.push({ color: 0xe8_3f_a0, goal: true, x: boss.x, y: boss.y - 20 });
+    }
+
+    if (!night) {
+      const { spring } = this.builder;
+
+      if (spring) {
+        marks.push({ color: 0x34_e5_c8, goal: true, x: spring.x, y: spring.y - 14 });
+      }
+    }
+
+    if (this.seat.remote) {
+      const { x, y } = this.seat.remote.drawn;
+      marks.push({ color: this.seat.remote.color, goal: true, x, y: y - 11 });
+    }
+
+    const { player } = this.seat;
+    const far = (f: { x: number; y: number }) => Math.hypot(f.x - player.x, f.y - player.y);
+
+    for (const f of this.foes().toSorted((a, b) => far(a) - far(b))) {
+      marks.push({ color: 0xff_6b_7d, goal: false, x: f.x, y: f.y - 11 });
+    }
+
+    this.edges.update(marks);
+  }
+
+  private caches() {
+    if (this.seat.role === "guest") {
+      return [...this.room.guest.proj.values()].flatMap((p) =>
+        (p.kind === "cache" || p.kind === "mark") && p.pose
+          ? [{ color: FALL_COLOR[fallOf(p.pose.vy)], goal: true, x: p.pose.x, y: p.pose.y - 8 }]
+          : [],
+      );
+    }
+
+    return this.room.moonfalls.map((m) => ({
+      color: FALL_COLOR[m.fall],
+      goal: true,
+      x: m.x,
+      y: m.y - 8,
+    }));
   }
 
   private fixedStep(now: number) {
@@ -671,43 +857,10 @@ export class GameScene extends Scene implements SceneHooks {
       e.render();
     }
 
+    this.present(dts);
+
     if (this.run.deadT > 2.4 && !this.trailer.active) {
       this.scene.start("select", { recap: this.run.runRecap });
-    }
-  }
-
-  private updateTransition(dts: number) {
-    this.run.transT += dts;
-    const half = 0.22;
-    this.chrome.fadeRect.setAlpha(
-      this.run.transT < half
-        ? this.run.transT / half
-        : Math.max(0, 1 - (this.run.transT - half) / half),
-    );
-
-    if (!this.run.transBuilt && this.run.transT >= half && this.run.pendingOffer) {
-      this.rooms.build(this.expedition.choose(this.run.pendingOffer));
-      this.updateHud();
-      this.run.transBuilt = true;
-    }
-
-    if (this.run.transT >= half * 2) {
-      this.chrome.fadeRect.setAlpha(0);
-      this.run.pendingOffer = null;
-      this.run.state = "active";
-    }
-
-    this.seat.player.render();
-    this.seat.remote?.render();
-
-    for (const e of this.room.enemies) {
-      e.render();
-    }
-
-    this.room.boss?.render();
-
-    if (this.seat.role === "host") {
-      this.hostNet.broadcast(dts);
     }
   }
 
@@ -752,7 +905,7 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     this.seat.controlsPaused = paused;
-    this.expeditionHud?.setVisible(!paused && this.run.state === "active" && !this.trailer.active);
+    this.hud.setVisible(this.hudShown());
     this.controls?.reset();
 
     if (this.seat.role === "guest") {
@@ -785,11 +938,7 @@ export class GameScene extends Scene implements SceneHooks {
       }
     }
 
-    for (const e of this.room.enemies) {
-      const t = this.combat.nearestPlayer(e.body.x, e.body.y);
-      e.body.step(dt, t.x, t.y);
-    }
-
+    this.combat.stepEnemies(dt);
     this.combat.stepBoss(dt);
     this.combat.stepArrows(dt);
     this.combat.stepShots(dt);
@@ -801,11 +950,8 @@ export class GameScene extends Scene implements SceneHooks {
 
     this.combat.enemyOffense();
     this.lastStand.step(dt);
-    this.progress.stepFeature();
-    this.progress.stepMerchant();
+    this.siege.step(dt);
     this.combat.cullEnemies(dt);
-    this.progress.checkClear();
-    this.progress.checkDoors();
   }
 
   playerDie() {
@@ -826,115 +972,89 @@ export class GameScene extends Scene implements SceneHooks {
       this.hostNet.broadcast(0, true);
     }
 
-    if (this.trailer.active) {
-      const would =
-        Math.floor(this.run.gold / 4) + this.expedition.depth * 2 + (this.expedition.biome - 1) * 6;
+    const { biome, night } = this.director;
 
-      this.banners.show(`YOU FELL   SCORE ${this.run.score}   +${would} ✦`, 2600, "critical");
+    if (this.trailer.active) {
+      this.banners.show(`YOU FELL ON NIGHT ${night}`, 2600, "critical");
 
       return;
     }
 
-    const earned = bankRun(loadMeta(), this.run.gold, this.expedition.depth, this.expedition.biome);
+    const earned = bankRun(loadMeta(), this.run.gold, night, biome);
     const best = recordBestScore(this.run.score);
     this.run.runRecap = {
       bestScore: best,
-      biome: this.expedition.biome,
-      depth: this.expedition.depth,
+      biome,
       gold: this.run.gold,
       hero: this.seat.heroName,
       kind: "banked",
+      night,
       score: this.run.score,
       shardsEarned: earned,
     };
-    const pb = this.run.score > 0 && this.run.score >= best ? "  ★ NEW BEST" : "";
-    this.banners.show(`YOU FELL   SCORE ${this.run.score}${pb}   +${earned} ✦`, 2600, "critical");
+    const pb = this.run.score > 0 && this.run.score >= best ? "\nNEW BEST" : "";
+    this.banners.show(`YOU FELL ON NIGHT ${night}\nSCORE ${this.run.score}${pb}`, 2600, "critical");
   }
 
-  private offerKind(item: MerchantItem) {
-    if (item.bought) {
-      return "sold";
-    }
-
-    return this.run.gold >= item.relic.price ? "affordable" : "unaffordable";
+  private hudShown() {
+    return !this.seat.controlsPaused && this.run.state === "active" && !this.trailer.active;
   }
 
   updateHud() {
-    const special = this.seat.player.body.specialReadiness;
-
-    const visible =
-      !this.seat.controlsPaused && this.run.state === "active" && !this.trailer.active;
+    const { body } = this.seat.player;
+    const special = body.specialReadiness;
+    const cooldown = body.specialCooldown;
 
     if (this.seat.mode === "versus") {
       this.versus.updateHud();
-      this.expeditionHud?.updateSpecial(this.versus.frozen() ? { kind: "busy" } : special, visible);
+      this.hud.updateSpecial(
+        this.versus.frozen() ? { kind: "busy" } : special,
+        cooldown,
+        this.hudShown(),
+      );
 
       return;
     }
 
-    const guest = this.seat.role === "guest";
-    const biome = guest ? this.expedition.biome : this.expedition.biome;
-    const depth = guest ? this.expedition.depth : this.expedition.depth;
-    const type = guest ? this.expedition.type : this.expedition.type;
-
-    const bossAlive = guest
-      ? (this.room.guest.bossPuppet?.interp.latest?.state ?? "dead") !== "dead"
-      : this.room.boss !== null && !this.room.boss.body.dead;
-
-    const bossName = bossAlive ? bossKind(biome).name : null;
+    const boss = this.bossPose();
+    const { biome, bossNight, night, phase, remaining, length, t } = this.director;
 
     if (!this.trailer.active) {
-      this.layoutHudText(type, bossName !== null);
+      this.hud.setVisible(this.hudShown());
+      this.banners.text.setVisible(
+        !this.hud.inspecting || this.banners.active?.kind === "critical",
+      );
     }
 
-    this.expeditionHud?.update({
-      biome,
+    this.hud.update({
       biomeName: biomePalette(biome).name,
-      bossAt: this.expedition.bossAt,
-      bossName,
-      depth,
+      boss: boss ? { hpFrac: boss.hpFrac, name: bossKind(biome).name } : null,
+      cooldown,
       gold: this.run.gold,
       hearts: this.run.hearts,
       maxHearts: this.run.maxHearts,
-      offer: type === "merchant" ? this.nearestOffer() : null,
+      night: {
+        calm: phase === "calm",
+        done: bossNight && phase === "night" ? 1 : t / length,
+        left: Number.isFinite(remaining) ? remaining : 0,
+        night,
+      },
+      offer: this.nearestOffer(),
       relics: RELICS.filter((r) => this.run.ownedRelics.has(r.id)),
-      safeRoom: !this.expedition.isCombat(type),
       score: this.run.score,
       special,
-      visible,
     });
   }
 
-  private layoutHudText(type: RoomType, bossShown: boolean) {
-    this.banners.text.setY(type === "merchant" ? 170 : BASE_H / 2 - 20);
-    this.banners.text.setVisible(
-      this.expeditionHud?.inspecting !== true || this.banners.active?.kind === "critical",
-    );
-    this.chrome.comboText.setY(bossShown ? 67 + gameInset(this).top : 42 + gameInset(this).top);
-  }
-
   private nearestOffer() {
-    let nearest: MerchantItem | undefined;
+    const { player } = this.seat;
 
-    for (const item of this.room.merchantItems) {
-      if (
-        !nearest ||
-        Math.abs(item.x - this.seat.player.x) < Math.abs(nearest.x - this.seat.player.x)
-      ) {
-        nearest = item;
-      }
-    }
+    const near = this.room.merchantItems.find(
+      (m) =>
+        !m.bought && Math.abs(m.x - player.x) < OFFER_NEAR && Math.abs(m.y - player.y) < OFFER_HIGH,
+    );
 
-    if (!nearest) {
-      return null satisfies ExpeditionOffer | null;
-    }
-
-    return {
-      desc: nearest.relic.desc,
-      kind: this.offerKind(nearest),
-      name: nearest.relic.name,
-      price: nearest.relic.price,
-    } satisfies ExpeditionOffer | null;
+    return near ? { desc: near.relic.desc, name: near.relic.name, price: near.price } : null;
   }
 
   trailerStage(o: TrailerStageOpts) {
@@ -943,6 +1063,15 @@ export class GameScene extends Scene implements SceneHooks {
 
   trailerZoom(z: number) {
     this.trailer.zoom(z);
+  }
+
+  /** Lock the shot on a point, or null to follow the hero. */
+  trailerPin(at: { x: number; y: number } | null) {
+    this.rig.pin = at;
+  }
+
+  trailerMoonfall(x: number, y: number) {
+    this.trailer.moonfall(x, y);
   }
 
   trailerSpawnEnemy(name: EnemyName, x: number, y: number, affixId?: string) {

@@ -45,6 +45,7 @@ export class BootScene extends Scene {
       frameWidth: 182,
     });
     this.load.image("fx:arrow", "sprites/fx/arrow.webp");
+    this.load.font("Luner Pixel", "fonts/silkscreen-regular.ttf", "truetype");
   }
 
   create() {
@@ -89,7 +90,7 @@ export class BootScene extends Scene {
       })();
     } else if (
       (params.get("demo") ?? "") !== "" ||
-      (params.get("room") ?? "") !== "" ||
+      (params.get("night") ?? "") !== "" ||
       (params.get("hero") ?? "") !== "" ||
       params.has("trailer")
     ) {

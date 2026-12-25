@@ -24,6 +24,9 @@ export const ENEMY_ORIGIN_Y = 47 / ENEMY_FRAME;
 export const HERO_SCALE = 1.2;
 export const ENEMY_SCALE = 1.3;
 
+/** Crisp only at multiples of 8 px. */
+export const PIXEL_FONT = '"Luner Pixel", monospace';
+
 export const COLORS = {
   bg: 0x0b_0e_14,
   bgDeep: 0x05_07_0b,

@@ -10,15 +10,24 @@ export type RunMods = {
   critMult: number;
   regen: number;
   rage: number;
+  /** Extra reach of the pull on loose loot, in px. */
+  magnet: number;
+  /** Damage a kill arcs into the nearest foe. */
+  chain: number;
+  /** Extra reach and bite of a dive's shockwave, as a fraction. */
+  dive: number;
 };
 
 export const baseMods = () => ({
   armor: 0,
+  chain: 0,
   crit: 0,
   critMult: 1.5,
+  dive: 0,
   dmg: 1,
   goldMult: 1,
   lifesteal: 0,
+  magnet: 0,
   maxHearts: 4,
   rage: 0,
   regen: 0,
@@ -108,11 +117,42 @@ export const RELICS: Relic[] = [
     apply: (m) => {
       m.regen += 1;
     },
-    desc: "heal 1 per room cleared",
+    desc: "heal 1 every dawn",
     id: "mend",
     name: "Mending Moss",
     price: 28,
     rarity: "common",
+  },
+  {
+    apply: (m) => {
+      m.magnet += 90;
+      m.goldMult += 0.25;
+    },
+    desc: "loot flies to you, +25% gold",
+    id: "lodestone",
+    name: "Lodestone",
+    price: 18,
+    rarity: "common",
+  },
+  {
+    apply: (m) => {
+      m.dive += 0.6;
+    },
+    desc: "+60% dive shockwave",
+    id: "comet",
+    name: "Comet Heel",
+    price: 28,
+    rarity: "common",
+  },
+  {
+    apply: (m) => {
+      m.chain += 1;
+    },
+    desc: "kills arc lightning to a foe",
+    id: "spark",
+    name: "Chain Spark",
+    price: 44,
+    rarity: "rare",
   },
   {
     apply: (m) => {
@@ -201,7 +241,7 @@ export const RELICS: Relic[] = [
       m.maxHearts += 1;
       m.regen += 1;
     },
-    desc: "+1 heart, heal 1 per room",
+    desc: "+1 heart, heal 1 every dawn",
     id: "moonwell",
     name: "Moonwell",
     price: 44,
@@ -246,10 +286,21 @@ export const RELICS: Relic[] = [
       m.maxHearts += 1;
       m.regen += 2;
     },
-    desc: "+1 heart, heal 2 per room",
+    desc: "+1 heart, heal 2 every dawn",
     id: "phoenix",
     name: "Phoenix Ember",
     price: 60,
+    rarity: "legendary",
+  },
+  {
+    apply: (m) => {
+      m.chain += 2;
+      m.dive += 1;
+    },
+    desc: "double arcs, +100% dive shockwave",
+    id: "tempest",
+    name: "Tempest Crown",
+    price: 64,
     rarity: "legendary",
   },
   {

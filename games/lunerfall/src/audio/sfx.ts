@@ -463,6 +463,46 @@ class Sfx {
   door(priority: SfxPriority = "routine") {
     this.play([tone(440, 0.18, "triangle", 0.12, 660)], priority);
   }
+  shard(priority: SfxPriority = "local") {
+    this.play([tone(1180 * jitter(0.12), 0.06, "triangle", 0.07, 1560)], priority);
+  }
+  rift(priority: SfxPriority = "routine") {
+    this.play(
+      [tone(110 * jitter(0.1), 0.5, "sawtooth", 0.07, 260), noise(0.4, 0.06, 400, 1500)],
+      priority,
+    );
+  }
+  spring(priority: SfxPriority = "local") {
+    this.play([tone(240, 0.24, "sine", 0.18, 980), noise(0.12, 0.07, 1600, 3000)], priority);
+  }
+  dive(priority: SfxPriority = "local") {
+    this.play([noise(0.22, 0.14, 2600, 500), tone(520, 0.2, "sine", 0.1, 140)], priority);
+  }
+  slam(priority: SfxPriority = "local") {
+    this.play([tone(120, 0.28, "sine", 0.32, 40), noise(0.2, 0.22, 700, 160)], priority);
+  }
+  refuse(priority: SfxPriority = "local") {
+    this.play([tone(150, 0.07, "square", 0.08, 120)], priority);
+  }
+  meteor(priority: SfxPriority = "essential") {
+    this.play([tone(900, 1.3, "sine", 0.1, 150), noise(1.2, 0.08, 3200, 500)], priority);
+  }
+  nightfall(priority: SfxPriority = "essential") {
+    this.play(
+      [tone(98, 1.1, "sawtooth", 0.16, 65), tone(147, 1.1, "triangle", 0.14, 98)],
+      priority,
+    );
+  }
+  dawn(priority: SfxPriority = "essential") {
+    this.play(
+      [
+        tone(392, 0.5, "triangle", 0.12, 523),
+        tone(523, 0.7, "sine", 0.12, 784),
+        tone(784, 1, "sine", 0.08, 1047),
+      ],
+      priority,
+    );
+  }
   select(priority: SfxPriority = "routine") {
     this.play([tone(560 * jitter(0.05), 0.07, "square", 0.1, 720)], priority);
   }

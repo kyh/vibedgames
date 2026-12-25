@@ -48,7 +48,7 @@ export class SelectScene extends Scene {
   private backdrop: Phaser.GameObjects.Image | null = null;
   private shade: Phaser.GameObjects.Rectangle | null = null;
   private view: HubView | null = null;
-  private meta: MetaState = { bestDepth: 0, runs: 0, shards: 0, unlocked: [], upgrades: {} };
+  private meta: MetaState = { bestNight: 0, runs: 0, shards: 0, unlocked: [], upgrades: {} };
   private net: "off" | "coop" | "vs" = "off";
   private code = "";
   private shopOpen = false;

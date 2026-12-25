@@ -1,6 +1,7 @@
 import { controlGroups, createSoundToggle, sealPointerEvents } from "@repo/embed";
 import { sfx } from "../audio/sfx.ts";
 import { CONTROLS } from "../controls.ts";
+import { biomePalette } from "../data/biomes.ts";
 import { HERO_ORDER, HEROES } from "../data/heroes.ts";
 import { isUnlocked, UNLOCK_COST, UPGRADES, upgradeLevel } from "../data/meta.ts";
 import type { MetaState } from "../data/meta.ts";
@@ -211,23 +212,27 @@ export class HubView {
 
     if (recap) {
       const receipt = element("details", "lf-hub-receipt");
-      receipt.setAttribute("aria-label", "Last descent receipt");
+      receipt.setAttribute("aria-label", "Last run receipt");
       const summary = element("summary", "");
       summary.append(
         element(
           "span",
           "",
-          `${recap.kind === "coop-guest" ? "CO-OP DESCENT" : "LAST DESCENT"} · ${HEROES[recap.hero].title}`,
+          `${recap.kind === "coop-guest" ? "CO-OP RUN" : "LAST RUN"} · ${HEROES[recap.hero].title}`,
         ),
         element(
           "span",
           "lf-hub-reward",
-          recap.kind === "banked" ? `+${recap.shardsEarned} ✦` : `DEPTH ${recap.depth}`,
+          recap.kind === "banked" ? `+${recap.shardsEarned} ✦` : `NIGHT ${recap.night}`,
         ),
       );
       receipt.append(
         summary,
-        element("p", "", `BIOME ${recap.biome} · DEPTH ${recap.depth} · GOLD ${recap.gold}`),
+        element(
+          "p",
+          "",
+          `FELL ON NIGHT ${recap.night} · ${biomePalette(recap.biome).name} · ${recap.gold} SHARDS`,
+        ),
       );
 
       if (recap.kind === "banked") {
@@ -258,7 +263,7 @@ export class HubView {
       element(
         "p",
         "lf-hub-help-modes",
-        "Solo: your descent. Co-op: descend together. Versus: first to three rounds.",
+        "Hold out each night until the moon sets, then spend shards at the shrine. Every fifth night a boss holds the moon up. In the air, down and attack dives into a slam. Versus: first to three rounds.",
       ),
       this.hint,
       this.records,
@@ -276,7 +281,7 @@ export class HubView {
     this.forgeStatus.setAttribute("role", "status");
     this.dialog.append(
       forgeHead,
-      element("p", "lf-hub-forge-sub", "Permanent upgrades. Carry into every descent."),
+      element("p", "lf-hub-forge-sub", "Permanent upgrades. Carry into every run."),
       this.forgeBank,
     );
 
@@ -546,7 +551,7 @@ export class HubView {
     const def = HEROES[name];
     const unlocked = isUnlocked(state.meta, name);
     this.bank.textContent = `✦ ${state.meta.shards} SHARDS`;
-    this.records.textContent = `BEST DEPTH ${state.meta.bestDepth} · BEST SCORE ${state.bestScore}`;
+    this.records.textContent = `BEST NIGHT ${state.meta.bestNight} · BEST SCORE ${state.bestScore}`;
     this.root.dataset.mode = state.net;
     this.root.dataset.hero = name;
     this.showcase.style.setProperty("--hero", `#${def.color.toString(16).padStart(6, "0")}`);
@@ -581,7 +586,7 @@ export class HubView {
     this.connection.textContent = CONNECTION_LABEL[state.net];
     this.connection.hidden = state.net === "off";
     this.hint.textContent = state.coarse
-      ? "Use the on-screen controls during your descent."
+      ? "Use the on-screen controls during your run."
       : "← → choose · SPACE / J play · U unlock · M forge · C / V online";
     this.renderControls(state.coarse);
     this.renderShop(state);

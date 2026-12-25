@@ -4,10 +4,9 @@ import type { RunMods } from "../data/relics.ts";
 import type { RunRecap } from "../data/run-recap.ts";
 import type { Player } from "../entities/player.ts";
 import type { NetLastStand, NetVersus } from "../net/snapshot.ts";
-import type { Offer } from "../sys/run.ts";
 import type { VersusMatch } from "../sys/versus.ts";
 
-export type SceneState = "active" | "dead" | "transition" | "connecting";
+export type SceneState = "active" | "dead" | "connecting";
 
 export interface LastStandLive {
   pl: Player;
@@ -24,19 +23,16 @@ export interface RunState {
   combo: number;
   comboT: number;
   freeze: number;
+  /** Seconds of slow motion left, for the beats that decide a night. */
+  slow: number;
   acc: number;
   mods: RunMods;
   ownedRelics: Set<string>;
-  offers: Offer[];
-  pendingOffer: Offer | null;
-  mustClear: boolean;
-  cleared: boolean;
   bossDeadT: number;
   deadT: number;
-  transT: number;
-  transBuilt: boolean;
   runRecap: RunRecap | null;
-  flashedBiome: number;
+  /** Kills since the last heart fell: a dry spell makes the next one likelier. */
+  dry: number;
   downed: LastStandLive | null;
   downedNet: NetLastStand | null;
   match: VersusMatch | null;
@@ -57,13 +53,12 @@ export const newRunState = (mods = metaMods()) =>
   ({
     acc: 0,
     bossDeadT: 0,
-    cleared: false,
     combo: 0,
     comboT: 0,
     deadT: 0,
     downed: null,
     downedNet: null,
-    flashedBiome: 0,
+    dry: 0,
     freeze: 0,
     gold: 0,
     hearts: mods.maxHearts,
@@ -71,13 +66,9 @@ export const newRunState = (mods = metaMods()) =>
     matchNet: null,
     maxHearts: mods.maxHearts,
     mods,
-    mustClear: false,
-    offers: [],
     ownedRelics: new Set(),
-    pendingOffer: null,
     runRecap: null,
     score: 0,
+    slow: 0,
     state: "active",
-    transBuilt: false,
-    transT: 0,
   }) satisfies RunState;

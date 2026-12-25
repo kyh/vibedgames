@@ -1,0 +1,175 @@
+import type Phaser from "phaser";
+
+import { BASE_H, BASE_W } from "../config.ts";
+import type { PlayerBody } from "../entities/player-body.ts";
+import { REDUCED_MOTION } from "../sys/screen.ts";
+
+const DEAD_X = 14;
+const LOOK = 34;
+const LEAD = 0.18;
+const LOOK_MAX = 72;
+const LOOK_EASE = 2.6;
+const FOLLOW_X = 11;
+const FOCUS_Y = 0.6;
+const SNAP_Y = 9;
+const DRIFT_Y = 3.2;
+const RISE = 74;
+const FALL = 34;
+const FALL_LEAD = 0.13;
+const BIAS = 26;
+const TRAUMA_DECAY = 1.9;
+const SHAKE_PX = 7;
+const KICK_DECAY = 14;
+const EDGE = 6;
+const CELLAR_EASE = 2.4;
+
+const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
+
+const span = (world: number, view: number, zoom: number) => {
+  const spare = (view - view / zoom) / 2;
+  const slack = world - view;
+
+  if (slack + spare * 2 <= 0) {
+    return { hi: slack / 2, lo: slack / 2 };
+  }
+
+  const edge = Math.min(EDGE, (slack + spare * 2) / 2);
+
+  return { hi: slack + spare - edge, lo: edge - spare };
+};
+
+/** What the shot should lean toward besides the player: a crowd, a boss. */
+export interface Interest {
+  x: number;
+  y: number;
+}
+
+/**
+ * Follows one body like an operator, not a leash: it leads the run, waits for a
+ * landing before it climbs, and leans toward the danger. Shake rides on top as
+ * trauma, so small hits stay small and big ones pile up.
+ */
+export class CameraRig {
+  private readonly cam: Phaser.Cameras.Scene2D.Camera;
+  private width = BASE_W;
+  private height = BASE_H;
+  private anchorX = 0;
+  private look = 0;
+  private x = 0;
+  private y = 0;
+  private floorY = 0;
+  private biasX = 0;
+  private biasY = 0;
+  private trauma = 0;
+  private kickX = 0;
+  private kickY = 0;
+  private t = 0;
+  private warps = -1;
+  private cellars: readonly number[] = [];
+  private cellar = 0;
+  /** A fixed point to frame instead of the player: the trailer's locked-off shots. */
+  pin: Interest | null = null;
+  /** How far the view has risen above the lowest it can sit, in px. */
+  climb = 0;
+
+  constructor(cam: Phaser.Cameras.Scene2D.Camera) {
+    this.cam = cam;
+  }
+
+  /** `cellars` is how much further down each screen column of the map may be seen, where the ground opens. */
+  setWorld(width: number, height: number, cellars: readonly number[] = []) {
+    this.cellars = cellars;
+    this.cellar = 0;
+    this.width = width;
+    this.height = height;
+    this.warps = -1;
+  }
+
+  /** 0..1 of trauma; a direction adds one sharp push along the blow. */
+  shake(power: number, dirX = 0, dirY = 0) {
+    if (REDUCED_MOTION.matches) {
+      return;
+    }
+
+    this.trauma = Math.min(1, this.trauma + power);
+    this.kickX += dirX * power * 9;
+    this.kickY += dirY * power * 9;
+  }
+
+  private cut(at: Interest) {
+    this.anchorX = at.x;
+    this.look = 0;
+    this.floorY = at.y;
+    this.x = at.x;
+    this.y = at.y;
+    this.biasX = 0;
+    this.biasY = 0;
+  }
+
+  update(dt: number, body: PlayerBody, at: Interest, interest: Interest | null) {
+    this.t += dt;
+
+    if (this.pin) {
+      this.cut(this.pin);
+      this.place(dt);
+
+      return;
+    }
+
+    if (body.warps !== this.warps) {
+      this.warps = body.warps;
+      this.cut(at);
+    }
+
+    this.anchorX = clamp(this.anchorX, at.x - DEAD_X, at.x + DEAD_X);
+    const lead = clamp(body.facing * LOOK + body.vx * LEAD, -LOOK_MAX, LOOK_MAX);
+    this.look += (lead - this.look) * ease(LOOK_EASE, dt);
+    this.x += (this.anchorX + this.look - this.x) * ease(FOLLOW_X, dt);
+
+    const landed = body.grounded || body.wallDir !== 0;
+
+    if (landed) {
+      this.floorY = at.y;
+    }
+
+    const falling = Math.max(0, body.vy) * FALL_LEAD;
+    const wantY = clamp(this.floorY, at.y - FALL + falling, at.y + RISE);
+    this.y +=
+      (wantY + (body.vy > 120 ? falling : 0) - this.y) * ease(landed ? SNAP_Y : DRIFT_Y * 2.6, dt);
+
+    const wantBiasX = interest ? clamp((interest.x - at.x) * 0.22, -BIAS, BIAS) : 0;
+    const wantBiasY = interest ? clamp((interest.y - at.y) * 0.18, -BIAS * 0.7, BIAS * 0.5) : 0;
+    this.biasX += (wantBiasX - this.biasX) * ease(1.8, dt);
+    this.biasY += (wantBiasY - this.biasY) * ease(1.8, dt);
+    this.place(dt);
+  }
+
+  private place(dt: number) {
+    this.trauma = Math.max(0, this.trauma - TRAUMA_DECAY * dt);
+    const settle = Math.exp(-KICK_DECAY * dt);
+    this.kickX *= settle;
+    this.kickY *= settle;
+    const amp = this.trauma * this.trauma * SHAKE_PX;
+    const sx = Math.sin(this.t * 97) * 0.6 + Math.sin(this.t * 61 + 1.3) * 0.4;
+    const sy = Math.sin(this.t * 83 + 2.1) * 0.6 + Math.sin(this.t * 53) * 0.4;
+    const { zoom } = this.cam;
+    const under = this.cellars[Math.floor((this.x / this.width) * this.cellars.length)] ?? 0;
+    this.cellar += (under - this.cellar) * ease(CELLAR_EASE, dt);
+    const low = span(this.height, BASE_H, zoom);
+    const wide = span(this.width, BASE_W, zoom);
+    const baseX = clamp(this.x + this.biasX - BASE_W / 2, wide.lo, wide.hi);
+
+    const baseY = clamp(
+      this.y + this.biasY - BASE_H / 2 - (BASE_H * (FOCUS_Y - 0.5)) / zoom,
+      low.lo,
+      low.hi + this.cellar,
+    );
+
+    this.climb = Math.max(0, low.hi - baseY);
+    this.cam.setScroll(
+      Math.round(baseX + sx * amp + this.kickX),
+      Math.round(baseY + sy * amp + this.kickY),
+    );
+  }
+}

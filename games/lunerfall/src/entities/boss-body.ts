@@ -3,6 +3,8 @@ import type { EnemyName } from "../data/animations.ts";
 import { bossKind } from "../data/bosses.ts";
 import type { BossKind } from "../data/bosses.ts";
 import type { Grid } from "../sys/grid.ts";
+import { footing } from "../sys/nav.ts";
+import type { NavPoint } from "../sys/nav.ts";
 import { rand } from "../sys/rng.ts";
 
 const GRAVITY = 1400;
@@ -11,6 +13,10 @@ const EPS = 0.0001;
 const HW = 18;
 const H = 42;
 const CHARGE_SPEED = 300;
+const LEAP_CAP = 380;
+const LEAP_RISE = 74;
+const LEVEL = 30;
+const LOST_SIGHT = 230;
 
 export type BossState =
   | "intro"
@@ -66,6 +72,8 @@ export class BossBody {
   iframes = 0;
 
   private attackCd = 1;
+  /** Where a leap in flight comes down: it passes through everything until then. */
+  slamAt: NavPoint | null = null;
   pendingWaves: Wave[] = [];
   pendingBlast: Blast | null = null;
   pendingAdds: Add[] | null = null;
@@ -87,6 +95,7 @@ export class BossBody {
       phase: this.phase,
       prevX: this.prevX,
       prevY: this.prevY,
+      slamAt: structuredClone(this.slamAt),
       state: this.state,
       stateT: this.stateT,
       vx: this.vx,
@@ -114,6 +123,7 @@ export class BossBody {
     this.hitFlash = state.hitFlash;
     this.iframes = state.iframes;
     this.attackCd = state.attackCd;
+    this.slamAt = structuredClone(state.slamAt);
     this.pendingWaves = structuredClone(state.pendingWaves);
     this.pendingBlast = structuredClone(state.pendingBlast);
     this.pendingAdds = structuredClone(state.pendingAdds);
@@ -188,6 +198,7 @@ export class BossBody {
 
     if (this.hp <= 0) {
       this.dead = true;
+      this.slamAt = null;
       this.setState("dead");
 
       return true;
@@ -195,6 +206,7 @@ export class BossBody {
 
     if (this.phase === 1 && this.hp <= this.maxHp / 2) {
       this.phase = 2;
+      this.slamAt = null;
       this.setState("phase");
       this.iframes = 0.6;
     }
@@ -260,7 +272,7 @@ export class BossBody {
       }
 
       case "jump": {
-        this.jump(dt, dx);
+        this.jump(dt, tx, ty);
         break;
       }
 
@@ -333,12 +345,19 @@ export class BossBody {
     }
   }
 
-  private jump(dt: number, dx: number) {
+  private jump(dt: number, tx: number, ty: number) {
     this.vx = approach(this.vx, 0, 400 * dt);
 
     if (this.stateT >= 0.34) {
-      this.vy = -330;
-      this.vx = Math.sign(dx || this.facing) * 140;
+      const want = { x: this.x + Math.min(Math.max(tx - this.x, -LEAP_CAP), LEAP_CAP), y: ty };
+      const land = footing(this.grid, want, HW, H) ?? { x: this.x, y: this.y };
+      const rise = Math.max(0, this.y - land.y) + LEAP_RISE;
+      const fall = rise + land.y - this.y;
+      const flight = Math.sqrt((2 * rise) / GRAVITY) + Math.sqrt((2 * fall) / GRAVITY);
+      this.slamAt = { x: land.x, y: land.y };
+      this.vy = -Math.sqrt(2 * GRAVITY * rise);
+      this.vx = (land.x - this.x) / flight;
+      this.facing = land.x < this.x ? -1 : 1;
       this.grounded = false;
       this.setState("slam");
     }
@@ -346,6 +365,7 @@ export class BossBody {
 
   private slam() {
     if (this.grounded && this.stateT > 0.05) {
+      this.vx = 0;
       this.pendingBlast = { dmg: 1, r: this.kind.slamR, x: this.x, y: this.y - 6 };
       this.endAttack();
     }
@@ -391,14 +411,17 @@ export class BossBody {
 
     this.vx = 0;
     const r = rand();
+    const level = Math.abs(ty - this.y) < LEVEL;
 
-    if (this.kind.charges && dist > 70 && dist < 240 && r < 0.4) {
+    if (!level || dist > LOST_SIGHT) {
+      this.setState("jump");
+    } else if (this.kind.charges && dist > 70 && dist < 240 && r < 0.4) {
       this.setState("charge");
     } else if (dist < 42 && !this.kind.ranged) {
       this.setState("punch");
     } else if (this.kind.ranged) {
       this.setState(r < 0.7 ? "wave" : "jump");
-    } else if (dist < 150 && Math.abs(ty - this.y) < 30) {
+    } else if (dist < 150) {
       this.setState(r < 0.55 ? "wave" : "jump");
     } else {
       this.setState("jump");
@@ -412,18 +435,45 @@ export class BossBody {
 
   private applyPhysics(dt: number) {
     if (!this.grounded) {
-      this.vy = Math.min(this.vy + GRAVITY * dt, FALL_CAP);
+      this.vy = Math.min(this.vy + GRAVITY * dt, this.slamAt ? 900 : FALL_CAP);
+    }
+
+    if (this.slamAt) {
+      this.fly(dt, this.slamAt);
+
+      return;
     }
 
     this.moveX(this.vx * dt);
     this.moveY(this.vy * dt);
-    const l = this.x - HW + 2;
-    const r = this.x + HW - 2;
-    this.grounded = this.grid.solidInRect(l, this.y, r, this.y + 2);
+    this.grounded = this.footed();
 
     if (this.grounded && this.vy > 0) {
       this.vy = 0;
     }
+  }
+
+  private fly(dt: number, land: NavPoint) {
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    if (this.vy > 0 && this.y >= land.y) {
+      this.x = land.x;
+      this.y = land.y;
+      this.vy = 0;
+      this.slamAt = null;
+      this.grounded = true;
+    }
+  }
+
+  private footed() {
+    const l = this.x - HW + 2;
+    const r = this.x + HW - 2;
+
+    return (
+      this.grid.solidInRect(l, this.y, r, this.y + 2) ||
+      (this.vy >= 0 && this.y % TILE < 1 && this.grid.oneWayInRect(l, this.y, r, this.y + 1))
+    );
   }
 
   private moveX(dx: number) {
@@ -446,7 +496,10 @@ export class BossBody {
     this.y += dy;
 
     if (dy > 0) {
-      if (this.grid.solidInRect(l, this.y - 3, r, this.y)) {
+      const top = Math.floor((this.y - EPS) / TILE) * TILE;
+      const caught = this.y - dy <= top + 1 && this.grid.oneWayInRect(l, top, r, top + 1);
+
+      if (caught || this.grid.solidInRect(l, this.y - 3, r, this.y)) {
         this.y = Math.floor((this.y - EPS) / TILE) * TILE;
         this.vy = 0;
       }

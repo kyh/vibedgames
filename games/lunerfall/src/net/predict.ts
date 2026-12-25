@@ -189,8 +189,7 @@ export class Prediction {
       }
     }
 
-    body.pendingShot = null;
-    body.pendingHeal = 0;
+    body.dropIntents();
 
     return {
       dx: x0 - body.x,

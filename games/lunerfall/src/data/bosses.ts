@@ -32,7 +32,7 @@ export const BOSS_KINDS: readonly BossKind[] = [
   SALAMANDER,
   {
     adds: ["bomber", "bomber"],
-    banner: "CINDERKING · relentless flame",
+    banner: "CINDERKING - relentless flame",
     cd: [0.85, 0.55],
     charges: false,
     fan: 3,
@@ -45,7 +45,7 @@ export const BOSS_KINDS: readonly BossKind[] = [
   },
   {
     adds: ["archer", "archer"],
-    banner: "RIMEWARDEN · frost barrage",
+    banner: "RIMEWARDEN - frost barrage",
     cd: [0.9, 0.68],
     charges: false,
     fan: 2,
@@ -58,7 +58,7 @@ export const BOSS_KINDS: readonly BossKind[] = [
   },
   {
     adds: ["spearman", "spearman"],
-    banner: "BLIGHTMAW · venom charge",
+    banner: "BLIGHTMAW - venom charge",
     cd: [1, 0.62],
     charges: true,
     fan: 1,
@@ -71,7 +71,7 @@ export const BOSS_KINDS: readonly BossKind[] = [
   },
   {
     adds: ["warrior", "spearman", "archer"],
-    banner: "VOID SOVEREIGN · all is dust",
+    banner: "VOID SOVEREIGN - all is dust",
     cd: [0.8, 0.5],
     charges: true,
     fan: 3,

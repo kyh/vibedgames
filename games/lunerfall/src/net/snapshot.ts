@@ -4,7 +4,7 @@ import type { BodyEdge } from "../entities/player-body.ts";
 
 /** Bump on any incompatible change to this file's formats: it is part of the
  * party room id, so a tab on an older build never shares a run with a newer one. */
-export const WIRE_VERSION = 5;
+export const WIRE_VERSION = 6;
 
 /** Wire order of the enemy FSM states; rows carry the index. */
 export const ENEMY_STATES = [
@@ -31,7 +31,18 @@ export const BOSS_STATES = [
   "dead",
 ] as const satisfies readonly BossState[];
 
-export const PROJ_KINDS = ["arrow", "shot", "hazard"] as const;
+/** Everything loose in the world, in wire order: what flies, then what the night drops. */
+export const PROJ_KINDS = [
+  "arrow",
+  "shot",
+  "hazard",
+  "rift",
+  "shard",
+  "heart",
+  "meteor",
+  "mark",
+  "cache",
+] as const;
 
 export type ProjKind = (typeof PROJ_KINDS)[number];
 
@@ -55,6 +66,7 @@ export interface PlayerPose {
   facing: 1 | -1;
   grounded: boolean;
   dashing: boolean;
+  diving: boolean;
   hurting: boolean;
   dead: boolean;
   downed: boolean;
@@ -90,7 +102,8 @@ export const encodePlayer: (p: PlayerPose) => NetPlayerRow = (p) => [
     bit(p.hurting, 8) +
     bit(p.dead, 16) +
     bit(p.downed, 32) +
-    bit(p.specialActive, 64),
+    bit(p.specialActive, 64) +
+    bit(p.diving, 128),
   centis(p.iframes),
   p.attackStep,
   p.swingId,
@@ -105,6 +118,7 @@ export const decodePlayer: (row: NetPlayerRow) => PlayerPose = (row) => {
     attackStep,
     dashing: flag(flags, 4),
     dead: flag(flags, 16),
+    diving: flag(flags, 128),
     downed: flag(flags, 32),
     facing: flag(flags, 1) ? -1 : 1,
     grounded: flag(flags, 2),
@@ -209,6 +223,7 @@ export const decodeBoss = (row: NetBossRow) => {
   };
 };
 
+/** For a drop, `vx` is its seconds left in hundredths and `vy` the code of its load. */
 export type NetProjRow = [id: number, kind: number, x: number, y: number, vx: number, vy: number];
 
 export type NetEdge = [n: number, tick: number, kind: number, a: number, b: number];
@@ -316,8 +331,10 @@ export type NetStatus = {
   gold: number;
   score: number;
   biome: number;
-  depth: number;
-  cleared: boolean;
+  night: number;
+  calm: boolean;
+  /** Whole seconds into the phase; a viewer counts on between them. */
+  clock: number;
   over: boolean;
 };
 
@@ -333,27 +350,11 @@ export type NetInputs = {
   t: number;
 };
 
-export type NetDoor = {
-  index: number;
-  x: number;
-  y: number;
-  type: string;
-  label: string;
-  danger: boolean;
-};
-
+/** The whole map: the seed raises it on every tab alike. */
 export type NetRoom = {
   seq: number;
-  mode: string;
-  type: string;
-  cols: number;
-  rows: number;
-  cells: number[];
-  spawnX: number;
-  spawnY: number;
-  doors: NetDoor[];
-  propKey: string;
-  mustClear: boolean;
+  mode: "coop" | "vs";
+  seed: number;
 };
 
 /** Snapshots name their run with this instead of the 50-character run id. */

@@ -50,6 +50,17 @@ const HW = 6;
 const BODY_H = 22;
 const EPS = 0.0001;
 const CORNER = 2;
+const HEAD_NUDGE = 5;
+const LEDGE_SNAP = 6;
+
+const PAD_V = 590;
+const DIVE_HANG = 0.09;
+const DIVE_SPEED = 620;
+const DIVE_LOCK = 0.14;
+const DIVE_MIN = 24;
+const DIVE_FULL = 130;
+const DIVE_REACH = 13;
+const SPIKE_POP = 430;
 
 export const HIT_BACK = 8;
 export const HIT_UP = 34;
@@ -79,6 +90,9 @@ export interface BodyEvents {
   onJump?: () => void;
   onWallJump?: (side: number) => void;
   onLand?: (impact: number) => void;
+  onPad?: () => void;
+  onDive?: () => void;
+  onSlam?: (power: number) => void;
   onDash?: () => void;
   onSwing?: (step: number) => void;
   onSpecial?: (kind: string) => void;
@@ -133,6 +147,12 @@ export class PlayerBody {
   specialActive = false;
   pendingShot: PlayerShot | null = null;
   pendingHeal = 0;
+  /** A dive just landed, 0..1 by how far it fell: whoever holds authority deals the shockwave. */
+  pendingSlam: number | null = null;
+  /** Landed on spikes with nothing to save it: whoever holds authority takes the heart. */
+  pendingPrick = false;
+  /** Falling blade first: down and attack in the air. */
+  diving = false;
   journal: BodyEdge[] | null = null;
 
   private attackTime = 0;
@@ -160,6 +180,10 @@ export class PlayerBody {
   private dashDirX = 1;
   private dashDirY = 0;
   private landVy = 0;
+  private diveT = 0;
+  private diveY = 0;
+  private slamLock = 0;
+  private dropShut = false;
 
   private hLeft = false;
   private hRight = false;
@@ -185,7 +209,11 @@ export class PlayerBody {
       dashDirY: this.dashDirY,
       dashTime: this.dashTime,
       dead: this.dead,
+      diveT: this.diveT,
+      diveY: this.diveY,
+      diving: this.diving,
       downed: this.downed,
+      dropShut: this.dropShut,
       facing: this.facing,
       grounded: this.grounded,
       hDown: this.hDown,
@@ -199,9 +227,12 @@ export class PlayerBody {
       jumping: this.jumping,
       landVy: this.landVy,
       pendingHeal: this.pendingHeal,
+      pendingPrick: this.pendingPrick,
       pendingShot: structuredClone(this.pendingShot),
+      pendingSlam: this.pendingSlam,
       prevX: this.prevX,
       prevY: this.prevY,
+      slamLock: this.slamLock,
       specialActive: this.specialActive,
       specialBuf: this.specialBuf,
       specialCd: this.specialCd,
@@ -240,6 +271,13 @@ export class PlayerBody {
     this.specialActive = state.specialActive;
     this.pendingShot = structuredClone(state.pendingShot);
     this.pendingHeal = state.pendingHeal;
+    this.pendingSlam = state.pendingSlam;
+    this.pendingPrick = state.pendingPrick;
+    this.diving = state.diving;
+    this.diveT = state.diveT;
+    this.diveY = state.diveY;
+    this.slamLock = state.slamLock;
+    this.dropShut = state.dropShut;
     this.attackTime = state.attackTime;
     this.attackBuf = state.attackBuf;
     this.attackCd = state.attackCd;
@@ -311,6 +349,10 @@ export class PlayerBody {
     return cd > 0 ? clamp(this.specialCd / cd, 0, 1) : 0;
   }
 
+  get specialCooldown() {
+    return this.kit.special.cd;
+  }
+
   get specialReadiness() {
     return specialReadiness({
       attackStep: this.attackStep,
@@ -348,10 +390,15 @@ export class PlayerBody {
   }
 
   bounce() {
+    this.pogo();
+    this.journal?.push({ kind: "bounce" });
+  }
+
+  private pogo() {
     this.vy = -STOMP_BOUNCE;
     this.grounded = false;
     this.airDash = true;
-    this.journal?.push({ kind: "bounce" });
+    this.diving = false;
   }
 
   enterRoom(grid: Grid, x: number, y: number) {
@@ -371,6 +418,7 @@ export class PlayerBody {
     this.specialActive = false;
     this.downed = false;
     this.grounded = false;
+    this.endDive();
   }
 
   applyHurt(dirX: number) {
@@ -395,6 +443,12 @@ export class PlayerBody {
     this.attackStep = 0;
     this.dashTime = 0;
     this.specialActive = false;
+    this.endDive();
+  }
+
+  private endDive() {
+    this.diving = false;
+    this.slamLock = 0;
   }
 
   /** A duelist's fatal hit: the body stops where it fell until the round respawns it. */
@@ -428,6 +482,9 @@ export class PlayerBody {
     this.jumping = false;
     this.pendingShot = null;
     this.pendingHeal = 0;
+    this.pendingSlam = null;
+    this.pendingPrick = false;
+    this.endDive();
   }
 
   revive() {
@@ -446,9 +503,7 @@ export class PlayerBody {
       }
 
       case "bounce": {
-        this.vy = -STOMP_BOUNCE;
-        this.grounded = false;
-        this.airDash = true;
+        this.pogo();
         break;
       }
 
@@ -480,8 +535,14 @@ export class PlayerBody {
     }
   }
 
-  /** Re-simulate without presentation callbacks: a prediction replay re-runs
-   * steps the player already saw and heard. */
+  /** A viewer's body never deals what it swings: the authority's copy does. */
+  dropIntents() {
+    this.pendingShot = null;
+    this.pendingHeal = 0;
+    this.pendingSlam = null;
+    this.pendingPrick = false;
+  }
+
   silently(run: () => void) {
     const { ev } = this;
     this.ev = {};
@@ -528,6 +589,17 @@ export class PlayerBody {
   }
 
   attackBox() {
+    if (this.diving) {
+      return {
+        bottom: this.y + 10,
+        dmg: 1,
+        kb: 90,
+        left: this.x - DIVE_REACH,
+        right: this.x + DIVE_REACH,
+        top: this.y - BODY_H,
+      };
+    }
+
     if (this.attackStep === 0) {
       return null;
     }
@@ -590,25 +662,119 @@ export class PlayerBody {
       return;
     }
 
-    const busy = this.specialActive;
+    this.dropShut &&= this.hDown;
+    const busy = this.specialActive || this.diving || this.slamLock > 0;
 
+    this.stepDiveTrigger();
     this.stepSpecialTrigger();
     this.stepAttack(dt, busy);
     this.stepSpecialProgress(dt);
     this.stepMovement(dt, this.attackStep > 0, busy);
     this.stepDash(busy);
 
+    if (this.diving) {
+      this.stepDive(dt);
+    }
+
     const prevGrounded = this.grounded;
     this.moveX(this.vx * dt);
     this.moveY(this.vy * dt);
     this.updateContacts();
 
-    if (!prevGrounded && this.grounded && this.landVy > LAND_MIN) {
+    if (this.grid.spikesInRect(this.x - HW + 2, this.y - 6, this.x + HW - 2, this.y)) {
+      this.spiked();
+    } else if (this.diving && this.grounded) {
+      this.landDive();
+    } else if (!prevGrounded && this.grounded && this.landVy > LAND_MIN) {
       this.ev.onSquash?.(1.3, 0.72, 150);
       this.ev.onLand?.(this.landVy);
     }
 
+    if (this.grounded && this.dashTime <= 0 && !this.hDown && this.grid.padUnder(this.x, this.y)) {
+      this.spring();
+    }
+
     this.stepTimers(dt);
+  }
+
+  private spiked() {
+    if (this.iframes <= 0) {
+      this.iframes = HURT_IFRAMES;
+      this.attackStep = 0;
+      this.pendingPrick = true;
+      this.ev.onHurt?.();
+    }
+
+    this.dashTime = 0;
+    this.endDive();
+    this.vy = -SPIKE_POP;
+    this.grounded = false;
+    this.airDash = true;
+    this.jumping = false;
+    this.ev.onSquash?.(0.8, 1.25, 200);
+  }
+
+  private spring() {
+    this.vy = -PAD_V;
+    this.grounded = false;
+    this.airDash = true;
+    this.coyote = 0;
+    this.jumping = false;
+    this.ev.onSquash?.(0.8, 1.3, 220);
+    this.ev.onPad?.();
+  }
+
+  private stepDiveTrigger() {
+    if (
+      this.diving ||
+      this.grounded ||
+      !this.hDown ||
+      this.attackBuf <= 0 ||
+      this.dashTime > 0 ||
+      this.hurtStun > 0 ||
+      this.specialActive ||
+      this.coyote > 0
+    ) {
+      return;
+    }
+
+    this.diving = true;
+    this.dropShut = true;
+    this.diveT = 0;
+    this.diveY = this.y;
+    this.attackBuf = 0;
+    this.attackStep = 0;
+    this.comboQueued = false;
+    this.swingId += 1;
+    this.ev.onDive?.();
+  }
+
+  private stepDive(dt: number) {
+    this.diveT += dt;
+    this.jumping = false;
+
+    if (this.diveT < DIVE_HANG) {
+      this.vx *= 0.8;
+      this.vy = -40;
+      this.diveY = this.y;
+    } else {
+      this.vx = approach(this.vx, 0, 900 * dt);
+      this.vy = DIVE_SPEED;
+    }
+  }
+
+  private landDive() {
+    const fell = this.y - this.diveY;
+    this.diving = false;
+    this.slamLock = DIVE_LOCK;
+    this.vx = 0;
+
+    if (fell >= DIVE_MIN) {
+      this.pendingSlam = clamp(fell / DIVE_FULL, 0.25, 1);
+      this.ev.onSlam?.(this.pendingSlam);
+    }
+
+    this.ev.onSquash?.(1.45, 0.6, 200);
   }
 
   private stepDowned(dt: number) {
@@ -634,7 +800,8 @@ export class PlayerBody {
       !this.specialActive &&
       this.attackStep === 0 &&
       this.dashTime <= 0 &&
-      this.hurtStun <= 0
+      this.hurtStun <= 0 &&
+      !this.diving
     ) {
       this.startSpecial();
       this.specialBuf = 0;
@@ -835,6 +1002,7 @@ export class PlayerBody {
     this.iframes = Math.max(0, this.iframes - dt);
     this.hurtStun = Math.max(0, this.hurtStun - dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
+    this.slamLock = Math.max(0, this.slamLock - dt);
 
     if (this.dashTime > 0) {
       this.dashTime -= dt;
@@ -968,16 +1136,16 @@ export class PlayerBody {
     return this.grid.solidInRect(x - HW, y - BODY_H, x + HW, y);
   }
 
-  private cornerX(y: number) {
+  private cornerX(y: number, reach = CORNER) {
     const right = (Math.floor((this.x - HW) / TILE) + 1) * TILE + HW + EPS;
 
-    if (right - this.x <= CORNER && !this.blocked(right, y)) {
+    if (right - this.x <= reach && !this.blocked(right, y)) {
       return right;
     }
 
     const left = Math.floor((this.x + HW) / TILE) * TILE - HW - EPS;
 
-    if (this.x - left <= CORNER && !this.blocked(left, y)) {
+    if (this.x - left <= reach && !this.blocked(left, y)) {
       return left;
     }
 
@@ -987,7 +1155,7 @@ export class PlayerBody {
   private cornerY(x: number) {
     const up = Math.floor((this.y - EPS) / TILE) * TILE;
 
-    if (this.y - up <= CORNER && !this.blocked(x, up)) {
+    if (this.y - up <= LEDGE_SNAP && !this.blocked(x, up)) {
       return up;
     }
 
@@ -1033,7 +1201,7 @@ export class PlayerBody {
     const ny = this.y + dy;
 
     if (this.blocked(this.x, ny)) {
-      const nx = this.cornerX(ny);
+      const nx = this.cornerX(ny, dy < 0 ? HEAD_NUDGE : CORNER);
 
       if (nx === null) {
         this.y =
@@ -1051,7 +1219,7 @@ export class PlayerBody {
 
     this.y = ny;
 
-    if (dy > 0 && !this.hDown) {
+    if (dy > 0 && !this.dropping) {
       const top = Math.floor((ny - EPS) / TILE) * TILE;
 
       if (prevFeet <= top + EPS && this.oneWayUnderFeet(top)) {
@@ -1060,6 +1228,10 @@ export class PlayerBody {
         this.vy = 0;
       }
     }
+  }
+
+  private get dropping() {
+    return this.hDown && !this.dropShut;
   }
 
   private oneWayUnderFeet(top: number) {
@@ -1083,7 +1255,7 @@ export class PlayerBody {
 
     const top = Math.floor((probe - EPS) / TILE) * TILE;
 
-    return !this.hDown && this.vy >= 0 && this.y <= top + EPS && this.oneWayUnderFeet(top);
+    return !this.dropping && this.vy >= 0 && this.y <= top + EPS && this.oneWayUnderFeet(top);
   }
 
   private updateContacts() {

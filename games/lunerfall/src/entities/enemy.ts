@@ -7,22 +7,30 @@ import { enemyPose } from "../data/actor-presentation.ts";
 import type { EnemyAction } from "../data/actor-presentation.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import type { EnemyPose } from "../net/snapshot.ts";
+import { tell } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import { EnemyBody } from "./enemy-body.ts";
 import type { EnemyState } from "./enemy-body.ts";
+import { Rim } from "./rim.ts";
+
+const TELL = 0xff_4d_6d;
+const EDGE = 0xb8_3a_72;
 
 export class Enemy {
   readonly body: EnemyBody;
   readonly sprite: Phaser.GameObjects.Sprite;
+  private readonly rim: Rim;
   baseTint = 0xff_ff_ff;
   private flashing = false;
   private posed = false;
+  private was: EnemyState = "spawn";
 
   constructor(scene: Phaser.Scene, grid: Grid, kind: EnemyKind, x: number, y: number) {
     this.body = new EnemyBody(kind, grid, x, y);
     this.sprite = scene.add.sprite(x, y, kind.name);
-    this.sprite.setOrigin(0.5, ENEMY_ORIGIN_Y).setScale(ENEMY_SCALE);
+    this.sprite.setOrigin(0.5, ENEMY_ORIGIN_Y).setScale(ENEMY_SCALE).setDepth(8);
     this.sprite.play(`${kind.name}:spawn`);
+    this.rim = new Rim(this.sprite);
   }
 
   private clip(state: EnemyState, moving: boolean) {
@@ -137,8 +145,28 @@ export class Enemy {
     return true;
   }
 
+  private warn(state: EnemyState, x: number, y: number) {
+    if (state === "windup" && this.was !== "windup") {
+      tell(this.sprite.scene, x, y - this.body.kind.h - 4, TELL);
+    }
+
+    this.was = state;
+  }
+
+  private light(state: EnemyState) {
+    if (state === "dead" || state === "spawn") {
+      this.rim.update(EDGE, 0);
+    } else if (state === "windup" || state === "attack" || state === "charge") {
+      this.rim.update(TELL, 1);
+    } else {
+      const elite = this.baseTint !== 0xff_ff_ff;
+      this.rim.update(elite ? this.baseTint : EDGE, elite ? 0.95 : 0.6);
+    }
+  }
+
   render(alpha = 1) {
     const b = this.body;
+    this.warn(b.state, b.x, b.y);
 
     if (!this.applyAction(this.action())) {
       const suffix = this.clip(b.state, Math.abs(b.vx) > 10);
@@ -150,6 +178,7 @@ export class Enemy {
       Math.round(interp(b.prevX, b.x, alpha)),
       Math.round(interp(b.prevY, b.y, alpha)),
     );
+    this.light(b.state);
     const flash = b.hitFlash > 0;
 
     if (flash && !this.flashing) {
@@ -175,6 +204,8 @@ export class Enemy {
   }
 
   applyPose(p: EnemyPose) {
+    this.warn(p.state, p.x, p.y);
+
     if (!this.applyAction({ elapsed: p.elapsed, state: p.state })) {
       const suffix = this.clip(p.state, p.moving);
       this.playSuffix(`${this.body.kind.name}:${suffix}`, suffix);
@@ -182,6 +213,7 @@ export class Enemy {
 
     this.sprite.setFlipX(p.flip);
     this.sprite.setPosition(Math.round(p.x), Math.round(p.y));
+    this.light(p.state);
 
     if (p.flash && !this.flashing) {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
@@ -193,6 +225,7 @@ export class Enemy {
   }
 
   destroy() {
+    this.rim.destroy();
     this.sprite.destroy();
   }
 }

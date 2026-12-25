@@ -3,8 +3,8 @@ import { FixedRate } from "@vibedgames/multiplayer";
 import { sfx } from "../audio/sfx.ts";
 import type { HeroName } from "../data/animations.ts";
 import { HEROES } from "../data/heroes.ts";
-import { ROOM_LABEL } from "../data/rooms.ts";
 import type { CheckpointPhase } from "../net/checkpoint.ts";
+import { fallCode } from "../render/drops.ts";
 import { GuestCopy } from "../net/guest-copy.ts";
 import type { JsonValue } from "../net/json.ts";
 import { parseHero, readNetInputs } from "../net/parse.ts";
@@ -12,7 +12,6 @@ import { encodeBoss, encodeEnemy, encodePlayer, PROJ_KINDS, runTag } from "../ne
 import type {
   NetAck,
   NetCast,
-  NetDoor,
   NetProjRow,
   NetRoom,
   NetVersus,
@@ -24,21 +23,22 @@ import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import { VS_BIOME } from "../sys/versus.ts";
-import type { RunManager } from "../sys/run.ts";
+import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { CheckpointSync } from "./checkpoint-sync.ts";
 import type { Combat } from "./combat.ts";
 import { REVIVE_HOLD } from "./last-stand.ts";
 import type { LastStand } from "./last-stand.ts";
-import { ROOM_PROPS } from "./room-builder.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
+import { moonfallAt } from "./siege.ts";
 import type { VersusFlow } from "./versus-flow.ts";
+import type { WorldBuilder } from "./world-builder.ts";
 
 const NET_HZ = 30;
 const CHECKPOINT_MS = 1000;
 
 interface CheckpointMark {
-  phase: CheckpointPhase["kind"] | "transition-built";
+  phase: CheckpointPhase["kind"];
   versus: NetVersus["phase"] | null;
   progress: string;
 }
@@ -58,7 +58,7 @@ const projRow: (
 
 export interface HostNetDeps {
   run: RunState;
-  expedition: RunManager;
+  director: Director;
   room: RoomState;
   seat: SeatState;
   banners: BannerHud;
@@ -66,12 +66,13 @@ export interface HostNetDeps {
   versus: VersusFlow;
   checkpoint: CheckpointSync;
   combat: Combat;
+  builder: WorldBuilder;
   hooks: SceneHooks;
 }
 
 export class HostNet {
   private readonly run: RunState;
-  private readonly expedition: RunManager;
+  private readonly director: Director;
   private readonly room: RoomState;
   private readonly seat: SeatState;
   private readonly banners: BannerHud;
@@ -79,6 +80,7 @@ export class HostNet {
   private readonly versus: VersusFlow;
   private readonly checkpoint: CheckpointSync;
   private readonly combat: Combat;
+  private readonly builder: WorldBuilder;
   private readonly hooks: SceneHooks;
   private readonly rate = new FixedRate(NET_HZ);
   private sinceCheckpoint = 0;
@@ -89,7 +91,7 @@ export class HostNet {
 
   constructor(deps: HostNetDeps) {
     this.run = deps.run;
-    this.expedition = deps.expedition;
+    this.director = deps.director;
     this.room = deps.room;
     this.seat = deps.seat;
     this.banners = deps.banners;
@@ -97,6 +99,7 @@ export class HostNet {
     this.versus = deps.versus;
     this.checkpoint = deps.checkpoint;
     this.combat = deps.combat;
+    this.builder = deps.builder;
     this.hooks = deps.hooks;
   }
 
@@ -360,8 +363,16 @@ export class HostNet {
     const bought = this.room.merchantItems.filter((m) => m.bought).length;
 
     return {
-      phase: phase.kind === "transition" && phase.built ? "transition-built" : phase.kind,
-      progress: `${this.run.ownedRelics.size}:${bought}:${this.room.feature?.used ?? "-"}:${this.run.downed !== null}`,
+      phase: phase.kind,
+      progress: [
+        this.director.night,
+        this.director.phase,
+        this.run.ownedRelics.size,
+        bought,
+        this.room.fountain?.used ?? "-",
+        this.room.moonfalls.length,
+        this.run.downed !== null,
+      ].join(":"),
       versus: this.run.match?.phase ?? null,
     } satisfies CheckpointMark;
   }
@@ -400,6 +411,7 @@ export class HostNet {
       ...this.room.arrows.map((a) => projRow(a.id, "arrow", a)),
       ...this.room.shots.map((s) => projRow(s.id, "shot", s)),
       ...this.room.hazards.map((h) => projRow(h.id, "hazard", { ...h, vy: 0 })),
+      ...this.dropRows(),
     ];
 
     return {
@@ -434,14 +446,36 @@ export class HostNet {
     } satisfies Snapshot;
   }
 
+  private dropRows() {
+    const rows = this.room.rifts.map((r) =>
+      projRow(r.id, "rift", { vx: r.left * 100, vy: 0, x: r.spawn.x, y: r.spawn.y }),
+    );
+
+    for (const p of this.room.pickups) {
+      rows.push(projRow(p.id, p.kind, { vx: 0, vy: 0, x: p.x, y: p.y }));
+    }
+
+    for (const m of this.room.moonfalls) {
+      const load = { vx: m.left * 100, vy: fallCode(m.fall) };
+      rows.push(projRow(m.id, m.landed ? "cache" : "meteor", { ...load, ...moonfallAt(m) }));
+
+      if (!m.landed) {
+        rows.push(projRow(m.markId, "mark", { ...load, x: m.x, y: m.y }));
+      }
+    }
+
+    return rows;
+  }
+
   private encodeStatus() {
     return {
-      biome: this.run.match ? VS_BIOME : this.expedition.biome,
-      cleared: this.run.cleared,
-      depth: this.expedition.depth,
+      biome: this.run.match ? VS_BIOME : this.director.biome,
+      calm: this.director.phase === "calm",
+      clock: Math.floor(this.director.t),
       gold: this.run.gold,
       hearts: this.run.hearts,
       maxHearts: this.run.maxHearts,
+      night: this.director.night,
       over: this.run.state === "dead",
       score: this.run.score,
     };
@@ -463,29 +497,10 @@ export class HostNet {
   }
 
   private encodeRoom() {
-    const doors: NetDoor[] = this.room.doors.map((d) => ({
-      danger: false,
-      index: d.index,
-      label: ROOM_LABEL[d.type],
-      type: d.type,
-      x: d.x,
-      y: d.y,
-    }));
-
-    const room: NetRoom = {
-      cells: [...this.room.grid.cells],
-      cols: this.room.grid.cols,
-      doors,
+    return {
       mode: this.seat.mode === "versus" ? "vs" : "coop",
-      mustClear: this.run.mustClear,
-      propKey: this.seat.mode === "versus" ? "" : (ROOM_PROPS.get(this.expedition.type)?.key ?? ""),
-      rows: this.room.grid.rows,
+      seed: this.builder.seed,
       seq: this.room.seq,
-      spawnX: this.room.roomSpawn.x,
-      spawnY: this.room.roomSpawn.y,
-      type: this.seat.mode === "versus" ? "combat" : this.expedition.type,
-    };
-
-    return room;
+    } satisfies NetRoom;
   }
 }

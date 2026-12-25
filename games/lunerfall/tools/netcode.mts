@@ -16,7 +16,8 @@ import { INTERP_MS, lerpPlayer } from "../src/net/interp.ts";
 import { Prediction, STEP_MS } from "../src/net/predict.ts";
 import { decodeEdge, decodePlayer, encodePlayer } from "../src/net/snapshot.ts";
 import type { NetAck, NetInputs, NetPlayerRow, PlayerPose } from "../src/net/snapshot.ts";
-import { Grid, ROWS } from "../src/sys/grid.ts";
+import { ROWS } from "../src/sys/grid.ts";
+import { testGrid } from "./test-grid.mts";
 
 const FLOOR_Y = (ROWS - 2) * TILE;
 const { warrior } = ENEMIES;
@@ -255,7 +256,7 @@ const tenth = (v: number) => Math.round(v * 10) / 10;
 const pace = (t: number) => (Math.floor(t / 0.6) % 2 === 0 ? { right: true } : { left: true });
 
 const run = (sc: Scenario) => {
-  const grid = Grid.test();
+  const grid = testGrid();
   const { kit } = HEROES.axion;
   const hostBody = new PlayerBody(grid, sc.spawnX, sc.spawnY, kit);
   const guestBody = new PlayerBody(grid, sc.spawnX, sc.spawnY, kit);
@@ -605,7 +606,7 @@ for (const oneWay of [60, 120]) {
 }
 
 {
-  const probe = new PlayerBody(Grid.test(), 8 * TILE, 10 * TILE, HEROES.axion.kit);
+  const probe = new PlayerBody(testGrid(), 8 * TILE, 10 * TILE, HEROES.axion.kit);
 
   for (let f = 0; f < 120 && !(probe.vy > 60 && probe.y > 10 * TILE + 12); f += 1) {
     probe.buffer({ ...NEUTRAL, ...off(f / 60) });

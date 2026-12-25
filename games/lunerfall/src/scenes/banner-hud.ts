@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
-import { BASE_H, BASE_W } from "../config.ts";
+import { BASE_H, BASE_W, PIXEL_FONT } from "../config.ts";
 import type { RunState } from "../state/run-state.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
@@ -61,10 +61,13 @@ export class BannerHud {
 
   mount() {
     this.text = this.scene.add
-      .text(BASE_W / 2, BASE_H / 2 - 20, "", {
+      .text(BASE_W / 2, BASE_H * 0.36, "", {
         color: "#34e5c8",
-        fontFamily: "monospace",
-        fontSize: "15px",
+        fontFamily: PIXEL_FONT,
+        fontSize: "16px",
+        lineSpacing: 4,
+        stroke: "#05070b",
+        strokeThickness: 3,
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -105,7 +108,7 @@ export class BannerHud {
   private begin(entry: BannerEntry) {
     this.active = entry;
     this.text
-      .setText(entry.kind === "arrival" ? `BOSS ENCOUNTER\n${entry.text}` : entry.text)
+      .setText(entry.kind === "arrival" ? `THE MOON WILL NOT FALL\n${entry.text}` : entry.text)
       .setWordWrapWidth(BASE_W - 36, true)
       .setAlign("center")
       .setColor(BANNER_COLORS[entry.kind])

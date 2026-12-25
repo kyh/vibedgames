@@ -1,5 +1,6 @@
-import { ENEMY_NAMES } from "./animations.ts";
 import type { EnemyName } from "./animations.ts";
+
+export type Weather = "petals" | "ash" | "snow" | "spores" | "motes";
 
 export interface BiomePalette {
   name: string;
@@ -8,6 +9,11 @@ export interface BiomePalette {
   tile: number;
   oneway: number;
   tree: number;
+  /** What the teal growth is dyed; null keeps the sheet's own teal. */
+  growth: number | null;
+  /** Lanterns and spring pads. */
+  lamp: number;
+  weather: Weather;
   fog: number;
   fogA: number;
   roster: Readonly<Record<EnemyName, number>>;
@@ -17,6 +23,9 @@ const MOONWOOD: BiomePalette = {
   fog: 0x00_00_00,
   fogA: 0,
   horizon: 0x7a_86_9c,
+  growth: null,
+  lamp: 0x34_e5_c8,
+  weather: "petals",
   name: "MOONWOOD",
   oneway: 0xe8_3f_a0,
   roster: { archer: 20, bomber: 10, spearman: 20, warrior: 44 },
@@ -31,6 +40,9 @@ export const BIOMES: readonly BiomePalette[] = [
     fog: 0xff_5a_2a,
     fogA: 0.1,
     horizon: 0x9a_5c_46,
+    growth: 0xff_7a_3c,
+    lamp: 0xff_b4_5c,
+    weather: "ash",
     name: "EMBERDEEP",
     oneway: 0xff_7a_3c,
     roster: { archer: 14, bomber: 36, spearman: 16, warrior: 30 },
@@ -42,6 +54,9 @@ export const BIOMES: readonly BiomePalette[] = [
     fog: 0x8f_d6_ff,
     fogA: 0.09,
     horizon: 0x9a_b8_ce,
+    growth: 0x7f_dc_ff,
+    lamp: 0x9a_ec_ff,
+    weather: "snow",
     name: "FROSTVAULT",
     oneway: 0x5c_c8_ff,
     roster: { archer: 40, bomber: 10, spearman: 16, warrior: 30 },
@@ -53,6 +68,9 @@ export const BIOMES: readonly BiomePalette[] = [
     fog: 0x8a_ff_3c,
     fogA: 0.1,
     horizon: 0x72_9a_5c,
+    growth: 0x9c_ff_3c,
+    lamp: 0xc6_ff_5a,
+    weather: "spores",
     name: "VENOMHOLLOW",
     oneway: 0x9c_ff_3c,
     roster: { archer: 16, bomber: 16, spearman: 38, warrior: 26 },
@@ -64,6 +82,9 @@ export const BIOMES: readonly BiomePalette[] = [
     fog: 0xa2_4c_ff,
     fogA: 0.12,
     horizon: 0x6c_54_94,
+    growth: 0xb0_5c_ff,
+    lamp: 0xd8_8a_ff,
+    weather: "motes",
     name: "VOIDSANCTUM",
     oneway: 0xc2_3c_ff,
     roster: { archer: 24, bomber: 24, spearman: 24, warrior: 24 },
@@ -88,14 +109,3 @@ export const mulColor = (a: number, b: number) => {
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
 };
 /* oxlint-enable no-bitwise */
-
-export const enemyPool: (biome: number, elite: boolean) => [EnemyName, number][] = (
-  biome,
-  elite,
-) => {
-  const pal = biomePalette(biome);
-
-  return ENEMY_NAMES.map(
-    (n) => [n, pal.roster[n] + (elite && n !== "warrior" ? 8 : 0)] satisfies [EnemyName, number],
-  );
-};

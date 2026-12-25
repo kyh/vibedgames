@@ -1,0 +1,512 @@
+import type Phaser from "phaser";
+
+import { sealPointerEvents } from "@repo/embed";
+
+import { BASE_H, BASE_W, COLORS, PIXEL_FONT } from "./config.ts";
+import type { SpecialReadiness } from "./data/special-readiness.ts";
+import { ensureDropArt } from "./render/drops.ts";
+import { gameInset, isCoarse, REDUCED_MOTION, touchHudBand } from "./sys/screen.ts";
+
+export type OwnedRelic = Readonly<{ id: string; name: string; desc: string }>;
+
+export type RelicOffer = Readonly<{ name: string; desc: string; price: number }>;
+
+export type NightView = Readonly<{
+  night: number;
+  calm: boolean;
+  /** Seconds left in the phase; endless while a boss holds the moon. */
+  left: number;
+  /** How far through the phase, 0..1. */
+  done: number;
+}>;
+
+export type SurvivalHudState = Readonly<{
+  hearts: number;
+  maxHearts: number;
+  biomeName: string;
+  night: NightView;
+  gold: number;
+  score: number;
+  special: SpecialReadiness;
+  /** The hero's full special cooldown, in seconds. */
+  cooldown: number;
+  boss: Readonly<{ name: string; hpFrac: number }> | null;
+  relics: readonly OwnedRelic[];
+  offer: RelicOffer | null;
+}>;
+
+/** Which corners the lens may show; a trailer shot picks its own. */
+export type HudParts = Readonly<{ hearts: boolean; clock: boolean; purse: boolean }>;
+
+export const ALL_PARTS: HudParts = { clock: true, hearts: true, purse: true };
+
+const CSS = `
+.lf-build {
+  position: fixed;
+  z-index: 15;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: var(--lf-build-width);
+  color: #d8dee6;
+  font-family: 'Luner Pixel', monospace;
+  line-height: 1.4;
+  overscroll-behavior: contain;
+}
+.lf-build[hidden] { display: none; }
+.lf-build[open] {
+  width: var(--lf-build-width);
+  border: 1px solid #33445e;
+  border-radius: 2px;
+  background: #0b0e14f5;
+}
+.lf-build summary {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  color: #34e5c8;
+  text-shadow: var(--lf-build-stroke);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  list-style: none;
+}
+.lf-build[open] summary { padding: .3em .65em; text-shadow: none; }
+.lf-build summary:hover { color: #f4f7fb; }
+.lf-build summary::-webkit-details-marker { display: none; }
+.lf-build summary::before { content: '+'; }
+.lf-build[open] summary::before { content: '−'; }
+.lf-build summary:focus-visible, .lf-build-list:focus-visible {
+  outline: 2px solid #34e5c8;
+  outline-offset: -2px;
+}
+.lf-build-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #33445e #0b0e14;
+  scrollbar-width: thin;
+  padding: 0 .65em .5em;
+  touch-action: pan-y;
+}
+.lf-build-list p { margin: .5em 0 0; }
+.lf-build-list strong { display: block; color: #f4f7fb; font-weight: normal; }
+.lf-build-list span { color: #a6b6c9; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .lf-build { display: none; }
+}
+`;
+
+const HEART_GAP = 10;
+const SHADE_H = 44;
+const HEARTS_ROW = 10;
+const METER_W = 46;
+const CLOCK_W = 104;
+const BOSS_W = 190;
+const INK = 0x05_07_0b;
+const EMPTY = 0x2a_33_40;
+const MOON = 0xe3_ea_f6;
+const BLOOD = 0xe8_3f_a0;
+const TEAL = "#34e5c8";
+
+const clock = (seconds: number) => {
+  const s = Math.max(0, Math.ceil(seconds));
+
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/** Everything the run tells the player that is not in the world: life, the night, the purse. */
+export class SurvivalHud {
+  private readonly scene: Phaser.Scene;
+  /** One screen-pinned root, so a zoomed lens can hold the whole HUD still. */
+  readonly root: Phaser.GameObjects.Container;
+  private readonly shade: Phaser.GameObjects.Graphics;
+  private readonly g: Phaser.GameObjects.Graphics;
+  private readonly hearts: Phaser.GameObjects.Image[] = [];
+  private readonly special: Phaser.GameObjects.Text;
+  private readonly title: Phaser.GameObjects.Text;
+  private readonly time: Phaser.GameObjects.Text;
+  private readonly purse: Phaser.GameObjects.Text;
+  private readonly shard: Phaser.GameObjects.Image;
+  private readonly offerTitle: Phaser.GameObjects.Text;
+  private readonly offerEffect: Phaser.GameObjects.Text;
+  private readonly offerHint: Phaser.GameObjects.Text;
+  private readonly build = document.createElement("details");
+  private readonly summary = document.createElement("summary");
+  private readonly list = document.createElement("div");
+  private readonly style = document.createElement("style");
+  private readonly releasePointer: () => void;
+  private relicKey: string | null = null;
+  private inset = { bottom: 0, left: 0, right: 0, top: 0 };
+  private band = 0;
+  private visible = true;
+  private parts = ALL_PARTS;
+  private shownHearts = -1;
+  private shownGold = 0;
+  private bossTrail = 1;
+  private lastAt = 0;
+  private refusedAt = -Infinity;
+
+  constructor(scene: Phaser.Scene) {
+    ensureDropArt(scene);
+    this.scene = scene;
+    this.g = scene.add.graphics();
+    this.shade = scene.add.graphics();
+
+    for (let i = 0; i < SHADE_H; i += 2) {
+      this.shade.fillStyle(INK, 0.5 * (1 - i / SHADE_H) ** 1.6).fillRect(0, i, BASE_W, 2);
+    }
+
+    this.special = this.text(TEAL);
+    this.title = this.text("#d8dee6").setOrigin(0.5, 0);
+    this.time = this.text("#f4f7fb").setOrigin(0.5, 0);
+    this.purse = this.text("#d8dee6").setOrigin(1, 0).setAlign("right");
+    this.shard = scene.add.image(0, 0, "drop:shard").setOrigin(1, 0);
+    this.offerTitle = this.text("#ffd15c").setOrigin(0.5, 0);
+    this.offerEffect = this.text("#f4f7fb").setOrigin(0.5, 0);
+    this.offerHint = this.text("#a6b6c9").setOrigin(0.5, 0);
+    this.root = scene.add
+      .container(0, 0, [
+        this.shade,
+        this.g,
+        this.special,
+        this.title,
+        this.time,
+        this.purse,
+        this.shard,
+        this.offerTitle,
+        this.offerEffect,
+        this.offerHint,
+      ])
+      .setScrollFactor(0)
+      .setDepth(80);
+    this.build.className = "lf-build";
+    this.build.hidden = true;
+    this.build.setAttribute("aria-label", "Owned relics");
+    this.list.className = "lf-build-list";
+    this.list.tabIndex = 0;
+    this.list.setAttribute("role", "region");
+    this.list.setAttribute("aria-label", "Relic effects");
+    this.summary.textContent = "BUILD";
+    this.build.append(this.summary, this.list);
+    this.style.textContent = CSS;
+    document.head.append(this.style);
+    document.body.append(this.build);
+    this.releasePointer = sealPointerEvents(this.build, { keepClick: () => true });
+    this.build.addEventListener("keydown", this.onKeyDown);
+    scene.input.on("pointerdown", this.onWorldPointerDown);
+    scene.scale.on("resize", this.layout);
+    scene.events.once("shutdown", this.destroy);
+    this.layout();
+  }
+
+  update(state: SurvivalHudState) {
+    this.g.clear();
+
+    if (!this.visible) {
+      return;
+    }
+
+    const { now } = this.scene.time;
+    const dt = Math.min(0.1, Math.max(0, (now - this.lastAt) / 1000));
+    this.lastAt = now;
+    this.drawHearts(state.hearts, state.maxHearts);
+    this.drawSpecial(state.special, state.cooldown, state.maxHearts);
+    this.drawPurse(state, dt);
+
+    if (state.boss) {
+      this.drawBoss(state.boss, dt);
+    } else {
+      this.bossTrail = 1;
+      this.drawClock(state.night, state.biomeName);
+    }
+
+    this.updateBuild(state.relics);
+    this.build.hidden = !state.night.calm || state.relics.length === 0;
+
+    if (this.build.hidden) {
+      this.build.open = false;
+    }
+
+    this.drawOffer(state.offer, state.gold);
+  }
+
+  /** Versus keeps its own score line; only the special meter is shared. */
+  updateSpecial(special: SpecialReadiness, cooldown: number, visible: boolean) {
+    this.g.clear();
+    this.setVisible(visible);
+
+    for (const o of [this.title, this.time, this.purse, this.shard, ...this.hearts]) {
+      o.setVisible(false);
+    }
+
+    this.drawOffer(null, 0);
+    this.build.hidden = true;
+
+    if (visible) {
+      this.drawSpecial(special, cooldown, 1);
+    }
+  }
+
+  setVisible(visible: boolean, parts = ALL_PARTS) {
+    this.visible = visible;
+    this.parts = parts;
+    this.root.setVisible(visible);
+
+    if (!visible) {
+      this.build.hidden = true;
+      this.build.open = false;
+    }
+  }
+
+  /** Asked for a special that is not ready: the meter says no. */
+  refuse() {
+    this.refusedAt = this.scene.time.now;
+  }
+
+  get inspecting() {
+    return this.build.open && this.build.hidden === false;
+  }
+
+  /** Scene shutdown: the Phaser parts go with the display list, the DOM panel
+   * and the scene-level listeners do not. */
+  destroy = () => {
+    this.scene.input.off("pointerdown", this.onWorldPointerDown);
+    this.scene.scale.off("resize", this.layout);
+    this.releasePointer();
+    this.build.removeEventListener("keydown", this.onKeyDown);
+    this.build.remove();
+    this.style.remove();
+  };
+
+  private text(color: string) {
+    return this.scene.add.text(0, 0, "", {
+      color,
+      fontFamily: PIXEL_FONT,
+      fontSize: "8px",
+      lineSpacing: 3,
+      stroke: "#05070b",
+      strokeThickness: 2,
+    });
+  }
+
+  private bar(x: number, y: number, w: number, h: number, frac: number, color: number) {
+    this.g.fillStyle(INK, 0.85).fillRect(x - 1, y - 1, w + 2, h + 2);
+    this.g.fillStyle(EMPTY, 1).fillRect(x, y, w, h);
+    this.g.fillStyle(color, 1).fillRect(x, y, Math.round(w * Math.min(1, Math.max(0, frac))), h);
+  }
+
+  private drawHearts(hearts: number, max: number) {
+    const h = Math.max(0, Math.floor(hearts));
+
+    while (this.hearts.length < max) {
+      const spr = this.scene.add.image(0, 0, "drop:heart");
+      this.root.add(spr);
+      this.hearts.push(spr);
+    }
+
+    const beat = h === 1 && !REDUCED_MOTION.matches ? Math.sin(this.scene.time.now / 95) : 0;
+
+    for (const [i, spr] of this.hearts.entries()) {
+      const x = 13 + this.inset.left + (i % HEARTS_ROW) * HEART_GAP;
+      const y = 12 + this.inset.top + Math.floor(i / HEARTS_ROW) * HEART_GAP;
+      spr.setVisible(this.parts.hearts && i < max).setPosition(x, y);
+
+      if (i < h) {
+        spr.clearTint().setAlpha(1);
+      } else {
+        spr.setTint(0x3a_45_5a).setAlpha(0.8);
+      }
+
+      if (i === 0 && h === 1) {
+        spr.setScale(1 + Math.max(0, beat) * 0.25);
+      }
+    }
+
+    if (this.shownHearts >= 0 && h !== this.shownHearts) {
+      this.bump(Math.min(h, this.shownHearts), Math.max(h, this.shownHearts));
+    }
+
+    this.shownHearts = h;
+  }
+
+  private bump(from: number, to: number) {
+    for (const spr of this.hearts.slice(from, to)) {
+      this.scene.tweens.killTweensOf(spr);
+      spr.setScale(REDUCED_MOTION.matches ? 1 : 1.9);
+      this.scene.tweens.add({ duration: 320, ease: "Back.easeOut", scale: 1, targets: spr });
+    }
+  }
+
+  private drawSpecial(special: SpecialReadiness, cooldown: number, maxHearts: number) {
+    const rows = Math.max(1, Math.ceil(maxHearts / HEARTS_ROW));
+    const x = 9 + this.inset.left;
+    const y = 12 + this.inset.top + rows * HEART_GAP;
+    this.special.setVisible(this.parts.hearts);
+
+    if (!this.parts.hearts) {
+      return;
+    }
+
+    const since = (this.scene.time.now - this.refusedAt) / 1000;
+    const no = since < 0.22;
+    const jig = no && !REDUCED_MOTION.matches ? Math.round(Math.sin(since * 60) * 2) : 0;
+    const cooling = special.kind === "cooldown";
+    const frac = cooling ? 1 - Math.min(1, special.remaining / cooldown) : 1;
+    const cold = no ? 0xff_4d_6d : 0x6b_7a_90;
+    this.bar(x + jig, y, METER_W, 3, frac, cooling ? cold : COLORS.teal);
+    this.special
+      .setPosition(x + METER_W + 6, y - 4)
+      .setText(isCoarse() ? "SP" : "K")
+      .setColor(cooling ? "#6b7a90" : TEAL);
+  }
+
+  private drawPurse(state: SurvivalHudState, dt: number) {
+    const on = this.parts.purse;
+    this.purse.setVisible(on);
+    this.shard.setVisible(on);
+    const short = state.gold - this.shownGold;
+    const pace = Math.max(1, Math.abs(short) * 8 * dt);
+    this.shownGold += Math.sign(short) * Math.min(Math.abs(short), pace);
+    const right = BASE_W - 9 - this.inset.right;
+    const top = 7 + this.inset.top + this.band;
+    this.purse
+      .setPosition(right, top)
+      .setText(`${Math.round(this.shownGold)}\n${state.score.toLocaleString("en-US")}`);
+    this.shard.setPosition(right - this.purse.width - 2, top + 1);
+  }
+
+  private drawClock(night: NightView, biomeName: string) {
+    const on = this.parts.clock;
+    this.title.setVisible(on);
+    this.time.setVisible(on);
+
+    if (!on) {
+      return;
+    }
+
+    const x = Math.round(BASE_W / 2 - CLOCK_W / 2);
+    const y = 24 + this.inset.top;
+    const late = !night.calm && night.left <= 8;
+    this.title
+      .setPosition(BASE_W / 2, 6 + this.inset.top)
+      .setText(night.calm ? `${biomeName}  -  NIGHT ${night.night} NEARS` : `NIGHT ${night.night}`)
+      .setColor(night.calm ? "#a6b6c9" : "#f4f7fb");
+    this.bar(x, y, CLOCK_W, 2, night.done, night.calm ? 0x5f_70_88 : COLORS.teal);
+    const mx = x + Math.round(CLOCK_W * Math.min(1, night.done));
+    this.g.fillStyle(INK, 1).fillCircle(mx, y + 1, 5);
+    this.g.fillStyle(night.calm ? 0x8f_a2_bd : MOON, 1).fillCircle(mx, y + 1, 4);
+    this.time
+      .setPosition(BASE_W / 2, y + 7)
+      .setText(clock(night.left))
+      .setColor(late ? TEAL : "#d8dee6");
+  }
+
+  private drawBoss(boss: { name: string; hpFrac: number }, dt: number) {
+    const on = this.parts.clock;
+    this.title.setVisible(on);
+    this.time.setVisible(false);
+    this.bossTrail += (boss.hpFrac - this.bossTrail) * (1 - Math.exp(-3 * dt));
+
+    if (!on) {
+      return;
+    }
+
+    const x = Math.round(BASE_W / 2 - BOSS_W / 2);
+    const y = 21 + this.inset.top;
+    this.title
+      .setPosition(BASE_W / 2, 6 + this.inset.top)
+      .setText(boss.name)
+      .setColor("#ff8fc4");
+    this.bar(x, y, BOSS_W, 5, this.bossTrail, 0xf4_f7_fb);
+    this.g.fillStyle(BLOOD, 1).fillRect(x, y, Math.round(BOSS_W * boss.hpFrac), 5);
+    this.g.fillStyle(INK, 0.9).fillRect(x + BOSS_W / 2, y, 1, 5);
+  }
+
+  private drawOffer(offer: RelicOffer | null, gold: number) {
+    for (const t of [this.offerTitle, this.offerEffect, this.offerHint]) {
+      t.setVisible(offer !== null);
+    }
+
+    if (!offer) {
+      return;
+    }
+
+    const width = Math.min(260, BASE_W - 40);
+    const x = Math.round(BASE_W / 2);
+    const y = 52 + this.inset.top;
+    const short = offer.price - gold;
+    this.offerTitle.setPosition(x, y).setText(offer.name.toUpperCase());
+    this.offerEffect
+      .setWordWrapWidth(width)
+      .setAlign("center")
+      .setPosition(x, y + 13)
+      .setText(offer.desc);
+    this.offerHint
+      .setPosition(x, this.offerEffect.y + this.offerEffect.height + 1)
+      .setText(short > 0 ? `${short} MORE SHARDS` : `WALK IN TO TAKE  -  ${offer.price} SHARDS`)
+      .setColor(short > 0 ? "#ff8b8b" : TEAL);
+  }
+
+  private updateBuild(relics: readonly OwnedRelic[]) {
+    const key = relics.map((relic) => relic.id).join(",");
+
+    if (key === this.relicKey) {
+      return;
+    }
+
+    this.relicKey = key;
+    this.summary.textContent = `BUILD ${relics.length}`;
+
+    const entries = relics.map((relic) => {
+      const entry = document.createElement("p");
+      const name = document.createElement("strong");
+      const effect = document.createElement("span");
+      name.textContent = relic.name;
+      effect.textContent = relic.desc;
+      entry.append(name, effect);
+
+      return entry;
+    });
+
+    this.list.replaceChildren(...entries);
+  }
+
+  private readonly layout = () => {
+    const ins = gameInset(this.scene);
+    this.inset = ins;
+    this.band = touchHudBand(this.scene);
+    const rect = this.scene.game.canvas.getBoundingClientRect();
+    const scale = rect.width / BASE_W;
+    this.build.style.left = `${rect.left + (8 + ins.left) * scale}px`;
+    this.build.style.top = `${rect.top + (30 + ins.top) * (rect.height / BASE_H)}px`;
+    this.build.style.setProperty(
+      "--lf-build-width",
+      `${(BASE_W - 16 - ins.left - ins.right) * 0.46 * scale}px`,
+    );
+    this.build.style.fontSize = `${Math.max(12, 8 * scale)}px`;
+    const stroke = Math.max(1, Math.round(scale));
+    this.build.style.setProperty(
+      "--lf-build-stroke",
+      [-stroke, 0, stroke]
+        .flatMap((dx) => [-stroke, 0, stroke].map((dy) => `${dx}px ${dy}px #05070b`))
+        .join(","),
+    );
+    this.summary.style.minHeight = `${Math.max(44, 20 * scale)}px`;
+    this.list.style.maxHeight = `${Math.min(150, 102 * scale)}px`;
+  };
+
+  private readonly onWorldPointerDown = () => {
+    this.build.open = false;
+    const focused = document.activeElement;
+
+    if (focused instanceof HTMLElement && this.build.contains(focused)) {
+      focused.blur();
+    }
+  };
+
+  private readonly onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" && (this.build.open || event.key === "Enter" || event.key === " ")) {
+      event.stopPropagation();
+    }
+  };
+}

@@ -1,0 +1,94 @@
+import type Phaser from "phaser";
+import type { Scene } from "phaser";
+
+import { BASE_H, BASE_W } from "../config.ts";
+import { canvasTexture } from "../render/terrain.ts";
+import type { Spot } from "../sys/world.ts";
+
+const KEY = "lf-chevron";
+const POOL = 14;
+const MARGIN = 10;
+const TOP = 46;
+const FAR = 460;
+
+export interface Mark extends Spot {
+  color: number;
+  /** Something worth crossing the map for, rather than something hunting you. */
+  goal: boolean;
+}
+
+const paint = (scene: Scene) => {
+  if (scene.textures.exists(KEY)) {
+    return;
+  }
+
+  const texture = canvasTexture(scene, KEY, 7, 9);
+  texture.context.fillStyle = "#0a0c11";
+
+  for (let y = 0; y < 9; y += 1) {
+    texture.context.fillRect(0, y, 7 - Math.floor(Math.abs(y - 4) * 1.5), 1);
+  }
+
+  texture.context.fillStyle = "#ffffff";
+
+  for (let y = 1; y < 8; y += 1) {
+    texture.context.fillRect(1, y, Math.max(0, 5 - Math.floor(Math.abs(y - 4) * 1.5)), 1);
+  }
+
+  texture.refresh();
+};
+
+/** Chevrons on the rim of the view for what is happening just past it. */
+export class EdgeMarkers {
+  private readonly scene: Scene;
+  private readonly pool: Phaser.GameObjects.Image[] = [];
+
+  constructor(scene: Scene) {
+    this.scene = scene;
+    paint(scene);
+
+    for (let i = 0; i < POOL; i += 1) {
+      this.pool.push(scene.add.image(0, 0, KEY).setScrollFactor(0).setDepth(78).setVisible(false));
+    }
+  }
+
+  hide() {
+    for (const spr of this.pool) {
+      spr.setVisible(false);
+    }
+  }
+
+  update(marks: readonly Mark[]) {
+    this.hide();
+    const cam = this.scene.cameras.main;
+    const now = this.scene.time.now / 1000;
+    let used = 0;
+
+    for (const m of marks) {
+      const spr = this.pool[used];
+      const x = m.x - cam.scrollX;
+      const y = m.y - cam.scrollY;
+      const inside = x > 0 && x < BASE_W && y > 0 && y < BASE_H + 8;
+      const dx = x - BASE_W / 2;
+      const dy = y - BASE_H / 2;
+      const far = Math.hypot(dx, dy);
+
+      if (!spr || inside || (!m.goal && far > FAR)) {
+        continue;
+      }
+
+      used += 1;
+      const near = Math.max(0, 1 - far / FAR);
+      const beat = m.goal ? 0.75 + 0.25 * Math.sin(now * 6) : 0.35 + near * 0.6;
+      const px = Math.min(Math.max(x, MARGIN), BASE_W - MARGIN);
+      const py = Math.min(Math.max(y, TOP), BASE_H - MARGIN);
+      spr
+        .setPosition(Math.round(px), Math.round(py))
+        .setRotation((Math.round((Math.atan2(y - py, x - px) * 4) / Math.PI) * Math.PI) / 4)
+        .setTint(m.color)
+        .setAlpha(beat)
+        .setScale(m.goal ? 1.5 : 1)
+        .setVisible(true);
+    }
+  }
+}

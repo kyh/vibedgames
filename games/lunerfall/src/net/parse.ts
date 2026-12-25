@@ -90,8 +90,8 @@ export const readSnapshot = (v: JsonValue | undefined) => (isSnapshot(v) ? v : n
 
 const isStatus = (v: JsonValue | undefined): v is NetStatus =>
   isJsonObject(v) &&
-  ["hearts", "maxHearts", "gold", "score", "biome", "depth"].every((k) => num(v[k])) &&
-  bool(v.cleared) &&
+  ["hearts", "maxHearts", "gold", "score", "biome", "night", "clock"].every((k) => num(v[k])) &&
+  bool(v.calm) &&
   bool(v.over);
 
 export const readStatus = (v: JsonValue | undefined) => (isStatus(v) ? v : null);

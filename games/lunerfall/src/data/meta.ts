@@ -6,7 +6,7 @@ import type { HeroName } from "./animations.ts";
 export interface MetaState {
   shards: number;
   unlocked: string[];
-  bestDepth: number;
+  bestNight: number;
   runs: number;
   upgrades: Record<string, number>;
 }
@@ -100,7 +100,7 @@ export const UNLOCK_COST = {
 } satisfies Record<HeroName, number>;
 
 const fresh: () => MetaState = () => ({
-  bestDepth: 0,
+  bestNight: 0,
   runs: 0,
   shards: 0,
   unlocked: [...DEFAULT_UNLOCKED],
@@ -134,7 +134,7 @@ export const loadMeta: () => MetaState = () => {
     }
 
     return {
-      bestDepth: isJsonNumber(o.bestDepth) ? o.bestDepth : 0,
+      bestNight: isJsonNumber(o.bestNight) ? o.bestNight : 0,
       runs: isJsonNumber(o.runs) ? o.runs : 0,
       shards: isJsonNumber(o.shards) ? o.shards : 0,
       unlocked: unlocked.length > 0 ? unlocked : [...DEFAULT_UNLOCKED],
@@ -194,11 +194,11 @@ export const unlockHero = (m: MetaState, name: HeroName) => {
   return true;
 };
 
-export const bankRun = (m: MetaState, gold: number, depth: number, biome: number) => {
-  const base = Math.floor(gold / 4) + depth * 2 + (biome - 1) * 6;
+export const bankRun = (m: MetaState, gold: number, night: number, biome: number) => {
+  const base = Math.floor(gold / 6) + night * 4 + (biome - 1) * 6;
   const earned = Math.round(base * (1 + upgradeLevel(m, "fortune") * 0.15));
   m.shards += earned;
-  m.bestDepth = Math.max(m.bestDepth, depth);
+  m.bestNight = Math.max(m.bestNight, night);
   m.runs += 1;
   saveMeta(m);
 

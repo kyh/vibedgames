@@ -5,12 +5,14 @@ import { kitClipKey } from "../data/clip-timing.ts";
 import type { HeroName } from "../data/animations.ts";
 import type { HeroDef } from "../data/heroes.ts";
 import type { PlayerPose } from "../net/snapshot.ts";
-import { afterImage, landPuff, smoke } from "../sys/fx.ts";
+import { afterImage, diveTrail, landPuff, ribbon, smoke } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { InputState } from "../sys/input.ts";
 import { DASH_DUR, PlayerBody } from "./player-body.ts";
+import { Rim } from "./rim.ts";
 
 const RUN_MS = 520;
+const RIM_ALPHA = 0.85;
 const DOWNED_TINT = 0x7a_84_94;
 
 export const clipGameMs = (hero: HeroDef, clip: string) => {
@@ -51,6 +53,7 @@ interface ClipState {
   swingId: number;
   hurting: boolean;
   dashing: boolean;
+  diving: boolean;
   grounded: boolean;
   vx: number;
   vy: number;
@@ -60,6 +63,9 @@ export interface PlayerHooks {
   onJump?: () => void;
   onWallJump?: (side: number) => void;
   onLand?: (impact: number) => void;
+  onPad?: () => void;
+  onDive?: () => void;
+  onSlam?: (power: number) => void;
   onDash?: () => void;
   onSwing?: (step: number) => void;
   onSpecial?: (kind: string) => void;
@@ -69,6 +75,7 @@ export interface PlayerHooks {
 export class Player {
   readonly body: PlayerBody;
   readonly sprite: Phaser.GameObjects.Sprite;
+  private readonly rim: Rim;
   private readonly baseScale = HERO_SCALE;
   readonly name: HeroName;
   /** Where the body was last drawn, before pixel snapping (world px). */
@@ -95,14 +102,18 @@ export class Player {
     this.hooks = hooks;
     this.name = hero.name;
     this.sprite = scene.add.sprite(x, y, this.name);
-    this.sprite.setOrigin(0.5, HERO_ORIGIN_Y).setScale(this.baseScale);
+    this.sprite.setOrigin(0.5, HERO_ORIGIN_Y).setScale(this.baseScale).setDepth(10);
     this.sprite.play(`${this.name}:idle`);
+    this.rim = new Rim(this.sprite);
 
     this.body = new PlayerBody(grid, x, y, hero.kit, {
       onDash: hooks.onDash,
+      onDive: hooks.onDive,
       onHurt: hooks.onHurt,
       onJump: hooks.onJump,
       onLand: hooks.onLand,
+      onPad: hooks.onPad,
+      onSlam: hooks.onSlam,
       onSpecial: hooks.onSpecial,
       onSquash: (sx, sy, ms) => {
         this.squash(sx, sy, ms);
@@ -126,6 +137,11 @@ export class Player {
   }
   get special() {
     return this.hero.kit.special.kind;
+  }
+
+  /** How far a swing's blade carries, for the light it leaves. */
+  reach(step: number) {
+    return this.hero.kit.swings[step - 1]?.reach ?? 30;
   }
 
   enterRoom(grid: Grid, x: number, y: number) {
@@ -208,6 +224,19 @@ export class Player {
 
     this.swingClip = null;
     this.playClip(this.locomotionClip(s), true);
+
+    if (s.diving) {
+      this.holdBlade();
+    }
+  }
+
+  private holdBlade() {
+    const { anims } = this.sprite;
+    const frame = anims.currentAnim?.frames[Math.floor((anims.currentAnim.frames.length - 1) / 2)];
+
+    if (frame && anims.currentFrame !== frame) {
+      anims.setCurrentFrame(frame);
+    }
   }
 
   private selectActionClip(s: ClipState) {
@@ -255,6 +284,10 @@ export class Player {
       return this.hero.kit.dashClip;
     }
 
+    if (s.diving) {
+      return this.hero.kit.swings.at(-1)?.clip ?? "fall";
+    }
+
     if (s.grounded) {
       return Math.abs(s.vx) > 12 ? "run" : "idle";
     }
@@ -272,8 +305,8 @@ export class Player {
     const b = this.body;
     this.selectClip(b);
     this.sprite.setFlipX(b.facing < 0);
+    this.trail(x, y, b.dashing, b.diving);
     this.place(x, y);
-    this.dashTrail(b.dashing);
 
     if (b.downed) {
       this.sprite.setTint(DOWNED_TINT);
@@ -282,11 +315,27 @@ export class Player {
     }
 
     this.sprite.setAlpha(iframeAlpha(b.iframes, b.dead));
+    this.light(b.dead || b.downed);
     this.runTrail(b);
   }
 
-  private dashTrail(dashing: boolean) {
-    if (!dashing) {
+  private trail(x: number, y: number, dashing: boolean, diving: boolean) {
+    if (dashing || diving) {
+      ribbon(this.scene, this.drawn.x, this.drawn.y - 11, x, y - 11, this.hero.color);
+    }
+
+    if (diving) {
+      diveTrail(this.scene, x, y, this.hero.color);
+      this.sprite.setRotation(this.sprite.flipX ? -0.5 : 0.5);
+    } else {
+      this.sprite.setRotation(0);
+    }
+
+    this.echo(dashing || diving);
+  }
+
+  private echo(on: boolean) {
+    if (!on) {
       this.lastEcho = -Infinity;
 
       return;
@@ -326,6 +375,7 @@ export class Player {
 
   destroy() {
     this.scene.tweens.killTweensOf(this.sprite);
+    this.rim.destroy();
     this.sprite.destroy();
   }
 
@@ -339,11 +389,12 @@ export class Player {
     b.grounded = p.grounded;
     b.dead = p.dead;
     b.downed = p.downed;
+    b.diving = p.diving;
     b.iframes = p.iframes;
     this.selectClip(p);
     this.sprite.setFlipX(p.facing < 0);
+    this.trail(p.x, p.y, p.dashing, p.diving);
     this.place(p.x, p.y);
-    this.dashTrail(p.dashing);
 
     if (p.downed) {
       this.sprite.setTint(DOWNED_TINT);
@@ -352,6 +403,11 @@ export class Player {
     }
 
     this.sprite.setAlpha(iframeAlpha(p.iframes, p.dead));
+    this.light(p.dead || p.downed);
+  }
+
+  private light(out: boolean) {
+    this.rim.update(this.hero.color, out ? 0 : RIM_ALPHA);
   }
 
   private place(x: number, y: number) {

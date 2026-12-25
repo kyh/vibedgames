@@ -3,7 +3,7 @@ import type { Scene } from "phaser";
 import { Math as PhaserMath } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
-import { COLORS } from "../config.ts";
+import { COLORS, PIXEL_FONT } from "../config.ts";
 import type { Player } from "../entities/player.ts";
 import { rectsOverlap } from "../entities/player-body.ts";
 import type { NetLastStand } from "../net/snapshot.ts";
@@ -70,7 +70,7 @@ export class LastStand {
     this.run.downed = { bleedT: BLEED_DUR, pl, reviveT: 0 };
     pl.body.down();
     this.run.freeze = Math.max(this.run.freeze, 0.1);
-    this.hooks.shake(220, 0.012);
+    this.hooks.shake(0.7);
     impactRing(this.scene, pl.x, pl.y - 11, COLORS.magenta, 30);
     sfx.downed();
     this.banners.show(
@@ -171,7 +171,7 @@ export class LastStand {
     this.g ??= this.scene.add.graphics().setDepth(66);
 
     this.label ??= this.scene.add
-      .text(0, 0, "", { color: "#34e5c8", fontFamily: "monospace", fontSize: "8px" })
+      .text(0, 0, "", { color: "#34e5c8", fontFamily: PIXEL_FONT, fontSize: "8px" })
       .setOrigin(0.5, 1)
       .setDepth(66);
 

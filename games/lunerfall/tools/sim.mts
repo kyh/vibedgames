@@ -15,10 +15,7 @@ import {
   upgradeLevel,
 } from "../src/data/meta.ts";
 import { baseMods, pickRelics, RELICS } from "../src/data/relics.ts";
-import { BOSS, SAFE, START, VERSUS } from "../src/data/rooms.ts";
-import type { RoomDef, Spawn } from "../src/data/rooms.ts";
 import { VersusMatch, VS_HEARTS, VS_HIT_CAP, VS_WIN_SCORE } from "../src/sys/versus.ts";
-import { genAttempt, genCombatRoom, verifyRoom } from "../src/sys/gen.ts";
 import { BossBody } from "../src/entities/boss-body.ts";
 import { EnemyBody } from "../src/entities/enemy-body.ts";
 import type { Projectile } from "../src/entities/enemy-body.ts";
@@ -29,10 +26,14 @@ import {
   rectsOverlap,
 } from "../src/entities/player-body.ts";
 import type { BodyInput } from "../src/entities/player-body.ts";
-import { Grid, ROWS } from "../src/sys/grid.ts";
-import { Navigator } from "../src/sys/nav.ts";
+import { Director, isBossNight, nightLength, pressure } from "../src/sys/director.ts";
+import type { Cue } from "../src/sys/director.ts";
+import { CELL, ROWS } from "../src/sys/grid.ts";
+import { canReach, Navigator, surfacesOf } from "../src/sys/nav.ts";
 import { Pilot } from "../src/sys/pilot.ts";
-import { RunManager } from "../src/sys/run.ts";
+import { duelWorld, genWorld } from "../src/sys/world.ts";
+import type { Spot, World } from "../src/sys/world.ts";
+import { testGrid } from "./test-grid.mts";
 import { BossActing, enemyPose } from "../src/data/actor-presentation.ts";
 import { readRunRecap } from "../src/data/run-recap.ts";
 import { specialReadiness } from "../src/data/special-readiness.ts";
@@ -83,7 +84,7 @@ const wire = <T,>(v: T) => {
 };
 
 const spawn = (x = 240, y = FLOOR_Y, hero: keyof typeof HEROES = "axion") => {
-  const b = new PlayerBody(Grid.test(), x, y, HEROES[hero].kit);
+  const b = new PlayerBody(testGrid(), x, y, HEROES[hero].kit);
 
   for (let i = 0; i < 5; i += 1) {
     b.buffer(NEUTRAL);
@@ -105,7 +106,7 @@ const run = (
   }
 };
 
-const embedded = (g: Grid, b: PlayerBody) =>
+const embedded = (g: World["grid"], b: PlayerBody) =>
   g.solidInRect(b.x - PLAYER_HALF_W, b.y - PLAYER_BODY_H, b.x + PLAYER_HALF_W, b.y);
 
 console.log("lunerfall physics sim\n");
@@ -205,7 +206,7 @@ console.log("lunerfall physics sim\n");
 }
 
 {
-  const b = new PlayerBody(Grid.test(), (Grid.test().cols - 1) * TILE - 7, 60, HEROES.axion.kit);
+  const b = new PlayerBody(testGrid(), (testGrid().cols - 1) * TILE - 7, 60, HEROES.axion.kit);
   let maxFall = 0;
 
   for (let f = 0; f < 40; f += 1) {
@@ -227,7 +228,7 @@ console.log("lunerfall physics sim\n");
 
 {
   const owY = 12 * TILE;
-  const b = new PlayerBody(Grid.test(), 5 * TILE, owY - 20, HEROES.axion.kit);
+  const b = new PlayerBody(testGrid(), 5 * TILE, owY - 20, HEROES.axion.kit);
   run(b, 30, {});
   check("lands on one-way", b.grounded && Math.abs(b.y - owY) < 1, `y=${b.y.toFixed(1)}`);
   run(b, 20, { down: true });
@@ -301,7 +302,7 @@ console.log("lunerfall physics sim\n");
     `dx=${(b.x - x0).toFixed(1)}`,
   );
   check("downed body is invulnerable", !b.applyHurt(1));
-  const air = new PlayerBody(Grid.test(), 240, FLOOR_Y - 60, HEROES.axion.kit);
+  const air = new PlayerBody(testGrid(), 240, FLOOR_Y - 60, HEROES.axion.kit);
   air.down();
 
   for (let f = 0; f < 90; f += 1) {
@@ -320,7 +321,7 @@ console.log("lunerfall physics sim\n");
 }
 
 {
-  const g = Grid.test();
+  const g = testGrid();
   const w = new EnemyBody(ENEMIES.warrior, g, 300, FLOOR_Y);
   const tx = 210;
   let sawAttack = false;
@@ -340,7 +341,7 @@ console.log("lunerfall physics sim\n");
 }
 
 {
-  const g = Grid.test();
+  const g = testGrid();
   const w = new EnemyBody(ENEMIES.warrior, g, 200, FLOOR_Y);
 
   for (let f = 0; f < 30; f += 1) {
@@ -359,7 +360,7 @@ console.log("lunerfall physics sim\n");
 }
 
 {
-  const g = Grid.test();
+  const g = testGrid();
   const a = new EnemyBody(ENEMIES.archer, g, 120, FLOOR_Y);
   const tx = 260;
   let proj: Projectile | null = null;
@@ -376,7 +377,7 @@ console.log("lunerfall physics sim\n");
 }
 
 {
-  const g = Grid.test();
+  const g = testGrid();
   const bomber = new EnemyBody(ENEMIES.bomber, g, 240, FLOOR_Y);
   let blast = false;
 
@@ -399,49 +400,109 @@ check(
   ),
 );
 
-const inRoom = (r: { cols: number; rows: number }, s: { x: number; y: number }) =>
-  s.x > 0 && s.x < r.cols * TILE && s.y > 0 && s.y <= r.rows * TILE;
-
 {
-  const start = START();
-  check(
-    "start has a door + spawn",
-    start.doorSlots.length >= 1 && inRoom(start, start.playerSpawn),
-  );
-  const safe = SAFE();
-  check("safe room has a feature + doors", !!safe.featureSpot && safe.doorSlots.length >= 1);
-  const boss = BOSS();
-  check("boss room has boss spawn + door", !!boss.bossSpawn && boss.doorSlots.length >= 1);
+  const b = spawn(240, FLOOR_Y - 90);
+  b.buffer(inp({ attackPressed: true, down: true }));
+  b.step(STEP);
+  const dove = b.diving;
+  let slam: number | null = null;
+
+  for (let f = 0; f < 60 && slam === null; f += 1) {
+    b.buffer(inp({ down: true }));
+    b.step(STEP);
+    slam = b.pendingSlam;
+  }
+
+  check("down and attack in the air dives into a slam", dove && slam !== null && b.grounded);
 }
 
 {
-  const manager = new RunManager();
-  manager.begin();
-  let sawBoss = false;
+  const g = testGrid();
+  g.set(11, ROWS - 2, CELL.pad);
+  const b = new PlayerBody(g, 11 * TILE + 8, FLOOR_Y, HEROES.axion.kit);
+  let apex = b.y;
 
-  for (let i = 0; i < 15 && manager.type !== "boss"; i += 1) {
-    const offers = manager.offers();
-    const [first] = offers;
-
-    if (!first) {
-      break;
-    }
-
-    if (first.type === "boss") {
-      sawBoss = true;
-    }
-
-    manager.choose(first);
+  for (let f = 0; f < 90; f += 1) {
+    b.buffer(NEUTRAL);
+    b.step(STEP);
+    apex = Math.min(apex, b.y);
   }
 
+  check("a spring pad throws higher than a jump", FLOOR_Y - apex > 80, `${FLOOR_Y - apex}px`);
+}
+
+{
+  const g = testGrid();
+  const e = new EnemyBody(ENEMIES.warrior, g, 200, FLOOR_Y);
+  const ledge = { x: 8 * TILE + 8, y: 10 * TILE };
+  let up = false;
+
+  for (let f = 0; f < 60 * 8 && !up; f += 1) {
+    e.step(STEP, ledge.x, ledge.y);
+    up = e.grounded && Math.abs(e.y - ledge.y) < 2;
+  }
+
+  check("an enemy climbs to a player on a ledge", up, `y=${e.y.toFixed(0)}`);
+}
+
+const peak = (n: number, players = 1) => pressure(n, 9, players);
+
+const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
+  const d = new Director();
+  d.begin(night);
+  const cues: { t: number; cue: Cue }[] = [];
+
+  for (let t = 0; t < seconds; t += STEP) {
+    for (const cue of d.step(STEP, { alive: 0, grid: world.grid, players: [at] })) {
+      cues.push({ cue, t });
+    }
+  }
+
+  return { cues, d };
+};
+
+{
+  const world = genWorld(5);
+  const { cues, d } = nightOf(2, 16 + nightLength(2) + 1, world.spawn, world);
+  const kinds = cues.map((c) => c.cue.kind);
   check(
-    "run reaches the boss",
-    manager.type === "boss" && sawBoss,
-    `biome${manager.biome} depth${manager.depth}`,
+    "a night falls, sends enemies and a moonfall, and ends at dawn",
+    kinds[0] === "nightfall" &&
+      kinds.at(-1) === "dawn" &&
+      kinds.includes("spawn") &&
+      kinds.includes("meteor") &&
+      d.night === 3 &&
+      d.phase === "calm",
   );
-  const b0 = manager.biome;
-  manager.choose(manager.offers()[0] ?? { type: "start" });
-  check("beating boss descends a biome", manager.biome === b0 + 1 && manager.depth === 1);
+  const spawns = cues.flatMap((c) => (c.cue.kind === "spawn" ? c.cue.spawns : []));
+  check(
+    "enemies arrive near the player but never on top",
+    spawns.length > 10 &&
+      spawns.every((s) => {
+        const gap = Math.abs(s.x - world.spawn.x);
+
+        return gap > 90 && gap < 240;
+      }),
+    `${spawns.length} spawns`,
+  );
+  const boss = nightOf(5, 200, world.spawn, world);
+  check(
+    "a boss night holds until the boss falls",
+    isBossNight(5) && boss.d.phase === "night" && boss.d.night === 5,
+  );
+  boss.d.bossSlain();
+  check("…and then turns to the next biome", boss.d.night === 6 && boss.d.biome === 2);
+  check(
+    "each night presses harder, and harder on two",
+    [1, 2, 3, 6, 9].every((n) => peak(n + (isBossNight(n + 1) ? 2 : 1)) > peak(n)) &&
+      peak(3, 2) > peak(3),
+  );
+  const copy = new Director();
+  copy.restore(wire(d.checkpoint()));
+  check(
+    "the director survives the wire",
+    JSON.stringify(copy.checkpoint()) === JSON.stringify(d.checkpoint()),
+  );
 }
 
 {
@@ -480,7 +541,7 @@ const inRoom = (r: { cols: number; rows: number }, s: { x: number; y: number }) 
 }
 
 {
-  const g = Grid.test();
+  const g = testGrid();
   const boss = new BossBody(g, 240, FLOOR_Y, 1);
   const { maxHp } = boss;
   let sawAttack = false;
@@ -550,27 +611,27 @@ const inRoom = (r: { cols: number; rows: number }, s: { x: number; y: number }) 
 }
 
 {
-  const m = { bestDepth: 0, runs: 0, shards: 0, unlocked: ["axion", "reaper"], upgrades: {} };
+  const m = { bestNight: 0, runs: 0, shards: 0, unlocked: ["axion", "reaper"], upgrades: {} };
   check("free warriors start unlocked", isUnlocked(m, "axion") && isUnlocked(m, "reaper"));
   check("paid warriors start locked", !isUnlocked(m, "riven") && !isUnlocked(m, "mooni"));
   const earned = bankRun(m, 40, 5, 2);
   check(
-    "run banks shards + best depth",
-    earned === 26 && m.shards === 26 && m.bestDepth === 5,
+    "run banks shards + best night",
+    earned === 32 && m.shards === 32 && m.bestNight === 5,
     `earned=${earned}`,
   );
   check(
     "affordable unlock spends shards",
-    unlockHero(m, "riven") && isUnlocked(m, "riven") && m.shards === 6,
+    unlockHero(m, "riven") && isUnlocked(m, "riven") && m.shards === 12,
   );
   check(
     "unaffordable unlock is refused",
-    !unlockHero(m, "mooni") && !isUnlocked(m, "mooni") && m.shards === 6,
+    !unlockHero(m, "mooni") && !isUnlocked(m, "mooni") && m.shards === 12,
   );
 }
 
 {
-  const m = { bestDepth: 0, runs: 0, shards: 300, unlocked: ["axion"], upgrades: {} };
+  const m = { bestNight: 0, runs: 0, shards: 300, unlocked: ["axion"], upgrades: {} };
   check(
     "buy upgrade spends shards",
     buyUpgrade(m, "vitality") && upgradeLevel(m, "vitality") === 1 && m.shards === 270,
@@ -579,7 +640,7 @@ const inRoom = (r: { cols: number; rows: number }, s: { x: number; y: number }) 
   buyUpgrade(m, "vitality");
   buyUpgrade(m, "vitality");
   check("upgrade caps at max", !buyUpgrade(m, "vitality") && upgradeLevel(m, "vitality") === 3);
-  const poor = { bestDepth: 0, runs: 0, shards: 0, unlocked: ["axion"], upgrades: {} };
+  const poor = { bestNight: 0, runs: 0, shards: 0, unlocked: ["axion"], upgrades: {} };
   check(
     "unaffordable upgrade refused",
     !buyUpgrade(poor, "edge") && upgradeLevel(poor, "edge") === 0,
@@ -684,28 +745,25 @@ const inRoom = (r: { cols: number; rows: number }, s: { x: number; y: number }) 
 }
 
 {
-  const a = VERSUS();
+  const a = duelWorld();
+  const { cells, cols, rows } = a.grid;
   let sym = true;
 
-  for (let y = 0; y < a.rows; y += 1) {
-    for (let x = 0; x < a.cols; x += 1) {
-      if (a.grid.cells[y * a.cols + x] !== a.grid.cells[y * a.cols + (a.cols - 1 - x)]) {
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
+      if (cells[y * cols + x] !== cells[y * cols + (cols - 1 - x)]) {
         sym = false;
       }
     }
   }
 
   check("versus arena is mirror-symmetric", sym);
-  const sp = a.playerSpawn;
-  const mid = (a.cols * TILE) / 2;
+  const sp = a.spawn;
+  const mid = (cols * TILE) / 2;
   check(
     "versus spawn is on the left half with footing",
     sp.x < mid && a.grid.solidInRect(sp.x - 4, sp.y, sp.x + 4, sp.y + 2),
     `spawn=(${sp.x},${sp.y})`,
-  );
-  check(
-    "versus arena has no doors or enemies",
-    a.doorSlots.length === 0 && a.enemySpawns.length === 0,
   );
 
   const clear = (x: number) =>
@@ -713,11 +771,11 @@ const inRoom = (r: { cols: number; rows: number }, s: { x: number; y: number }) 
 
   check(
     "versus spawn boxes are clear of geometry",
-    clear(sp.x) && clear(a.cols * TILE - sp.x),
+    clear(sp.x) && clear(cols * TILE - sp.x),
     `spawn=(${sp.x},${sp.y})`,
   );
   {
-    const mirrorX = a.cols * TILE - sp.x;
+    const mirrorX = cols * TILE - sp.x;
     const host = new PlayerBody(a.grid, sp.x, sp.y, HEROES.axion.kit);
     let lastX = Number.NaN;
     let movingSince = 0;
@@ -894,43 +952,32 @@ const script = (f: number) => ({
 }
 
 {
-  const N = 800;
-  let broken = 0;
-  let empty = 0;
-  let doorless = 0;
-  let firstTry = 0;
+  const N = 200;
+  let stranded = 0;
+  let surfaces = 0;
+  const layouts = new Set<string>();
 
   for (let seed = 1; seed <= N; seed += 1) {
-    const biome = 1 + (seed % 5);
-    const def = genCombatRoom(seed, biome);
+    const w = genWorld(seed);
+    layouts.add(w.districts.map((d) => d.kind).join(","));
 
-    if (!verifyRoom(def)) {
-      broken += 1;
-    }
-
-    if (def.enemySpawns.length === 0) {
-      empty += 1;
-    }
-
-    if (def.doorSlots.length === 0) {
-      doorless += 1;
-    }
-
-    if (verifyRoom(genAttempt(seed, biome))) {
-      firstTry += 1;
+    for (const s of surfacesOf(w.grid)) {
+      const at = { x: ((s.x0 + s.x1 + 1) / 2) * TILE, y: (s.r + 1) * TILE };
+      surfaces += 1;
+      stranded += canReach(w.grid, w.spawn, at) && canReach(w.grid, at, w.spawn) ? 0 : 1;
     }
   }
 
-  check("every generated room is fully reachable", broken === 0, `${broken}/${N} broken`);
   check(
-    "every generated room has enemies + a door",
-    empty === 0 && doorless === 0,
-    `${empty} empty, ${doorless} doorless`,
+    "every ledge of every map can be reached and left",
+    stranded === 0,
+    `${stranded}/${surfaces} stranded`,
   );
+  check("seeds shuffle the districts", layouts.size > 60, `${layouts.size} layouts`);
+  const [a, b] = [genWorld(9), genWorld(9)];
   check(
-    "generator rarely needs the fallback",
-    firstTry / N > 0.9,
-    `${Math.round((firstTry / N) * 100)}% first-try`,
+    "a map is rebuilt from its seed alone",
+    a.grid.cells.every((v, i) => v === b.grid.cells[i]),
   );
 }
 
@@ -939,7 +986,7 @@ const script = (f: number) => ({
   run(p, 30, { right: true }, { 12: { dashPressed: true }, 3: { jumpPressed: true } });
   p.buffer(inp({ attackPressed: true }));
   p.step(STEP);
-  const twin = new PlayerBody(Grid.test(), 0, 0, HEROES.reaper.kit);
+  const twin = new PlayerBody(testGrid(), 0, 0, HEROES.reaper.kit);
   twin.restore(wire(p.checkpoint()));
   check(
     "player checkpoint survives the wire",
@@ -951,7 +998,7 @@ const script = (f: number) => ({
     "restored player body replays identically",
     JSON.stringify(twin.checkpoint()) === JSON.stringify(p.checkpoint()),
   );
-  const g = Grid.test();
+  const g = testGrid();
 
   for (const kind of [ENEMIES.warrior, ENEMIES.archer, ENEMIES.bomber, ENEMIES.spearman]) {
     const e = new EnemyBody(kind, g, 300, FLOOR_Y);
@@ -984,9 +1031,14 @@ const script = (f: number) => ({
   const bossCopy = new BossBody(g, 0, 0, 2);
   bossCopy.restore(wire(boss.checkpoint()));
 
-  for (let i = 0; i < 120; i += 1) {
-    boss.step(STEP, 120 + i, FLOOR_Y);
-    bossCopy.step(STEP, 120 + i, FLOOR_Y);
+  const dice = checkpointRng();
+
+  for (const twinned of [boss, bossCopy]) {
+    restoreRng(dice);
+
+    for (let i = 0; i < 120; i += 1) {
+      twinned.step(STEP, 120 + i, FLOOR_Y);
+    }
   }
 
   check(
@@ -1050,30 +1102,17 @@ const script = (f: number) => ({
     specialReadiness({ ...readiness, downed: true, specialCd: 0 }).kind === "busy",
   );
 
-  const def = START();
-
-  const room: NetRoom = {
-    cells: [...def.grid.cells],
-    cols: def.grid.cols,
-    doors: [],
-    mode: "coop",
-    mustClear: false,
-    propKey: "",
-    rows: def.grid.rows,
-    seq: 3,
-    spawnX: def.playerSpawn.x,
-    spawnY: def.playerSpawn.y,
-    type: "start",
-  };
+  const room: NetRoom = { mode: "coop", seed: 77, seq: 3 };
 
   const checkpoint: ExpeditionCheckpoint = {
     accumulator: 0,
     arrows: [],
     boss: boss.checkpoint(),
     bossDeathAge: 0,
-    cleared: true,
     combo: 0,
     comboTime: 0,
+    director: { meteors: 1, night: 3, phase: "night", spawnT: 0.4, t: 12 },
+    dry: 4,
     enemies: [
       {
         body: new EnemyBody(ENEMIES.warrior, g, 300, FLOOR_Y).checkpoint(),
@@ -1083,7 +1122,7 @@ const script = (f: number) => ({
         tint: 0xff_ff_ff,
       },
     ],
-    feature: null,
+    fountain: null,
     freeze: 0,
     gold: 12,
     hazards: [],
@@ -1093,8 +1132,10 @@ const script = (f: number) => ({
     merchant: [],
     mode: "coop",
     mods: baseMods(),
+    moonfalls: [{ fall: "relic", landed: false, left: 1, x: 90, y: 60 }],
     nextEnemyId: 2,
     phase: { kind: "active" },
+    pickups: [{ age: 1, kind: "shard", vx: 0, vy: 0, x: 40, y: 60 }],
     players: [
       {
         body: p.checkpoint(),
@@ -1126,9 +1167,9 @@ const script = (f: number) => ({
       },
     ],
     relics: [RELICS[0]?.id ?? ""],
+    rifts: [{ affix: null, left: 0.4, name: "archer", x: 50, y: 60 }],
     rng: word,
     room: 3,
-    run: { biome: 1, depth: 1, offers: ["combat", "elite"], type: "start" },
     runId: "host:1",
     score: 40,
     seats: { guest: "guest", host: "host" },
@@ -1178,6 +1219,10 @@ const script = (f: number) => ({
 
   reject("a last stand on a missing seat", { lastStand: { bleed: 1, id: "ghost", revive: 0 } });
   reject("an enemy id past the allocator", { nextEnemyId: 1 });
+  reject("night zero", { director: { meteors: 0, night: 0, phase: "night", spawnT: 0, t: 0 } });
+  reject("a rift for an enemy that does not exist", {
+    rifts: [{ affix: null, left: 0.4, name: "ghost", x: 50, y: 60 }],
+  });
   reject("a versus checkpoint carrying last stand", {
     lastStand: { bleed: 1, id: "host", revive: 0 },
     mode: "versus",
@@ -1202,7 +1247,7 @@ const script = (f: number) => ({
   const banked = {
     bestScore: 120,
     biome: 2,
-    depth: 5,
+    night: 5,
     gold: 30,
     hero: "axion",
     kind: "banked",
@@ -1215,7 +1260,7 @@ const script = (f: number) => ({
   check("run recap rejects an unknown hero", readRunRecap({ ...banked, hero: "nobody" }) === null);
   check(
     "run recap accepts a guest receipt",
-    readRunRecap({ biome: 1, depth: 1, gold: 0, hero: "reaper", kind: "coop-guest" })?.kind ===
+    readRunRecap({ biome: 1, night: 1, gold: 0, hero: "reaper", kind: "coop-guest" })?.kind ===
       "coop-guest",
   );
 
@@ -1239,30 +1284,27 @@ const script = (f: number) => ({
 }
 
 {
-  const fly = (def: RoomDef, target: Spawn) => {
-    const b = new PlayerBody(def.grid, def.playerSpawn.x, def.playerSpawn.y, HEROES.axion.kit);
+  const fly = (def: World, target: Spot) => {
+    const b = new PlayerBody(def.grid, def.spawn.x, def.spawn.y, HEROES.axion.kit);
     const nav = new Navigator();
     const pilot = new Pilot();
     let prev = { dash: false, jump: false, up: false };
 
-    for (let f = 0; f < 60 * 25; f += 1) {
+    for (let f = 0; f < 60 * 40; f += 1) {
       const grounded = b.grounded && b.vy >= 0;
       const step = nav.step(def.grid, { grounded, x: b.x, y: b.y }, target);
-      const door = { dx: target.x - b.x, dy: target.y - b.y, open: true, step };
+      const pickup = { dx: target.x - b.x, dy: target.y - b.y, step };
 
-      const it = pilot.exit(
-        {
-          dashReady: b.dashReady,
-          exits: [door],
-          frame: f,
-          grounded,
-          nearestEnemy: null,
-          onWall: b.wallDir,
-          pickup: null,
-          player: { facing: b.facing, vy: b.vy },
-        },
-        0,
-      );
+      const it = pilot.loot({
+        dashReady: b.dashReady,
+        frame: f,
+        grounded,
+        home: null,
+        nearestEnemy: null,
+        onWall: b.wallDir,
+        pickup,
+        player: { facing: b.facing, vy: b.vy },
+      });
 
       b.buffer(
         inp({
@@ -1286,37 +1328,29 @@ const script = (f: number) => ({
     return false;
   };
 
-  const start = START();
-  check(
-    "pilot climbs the start room to its door",
-    start.doorSlots.every((d) => fly(start, d)),
-  );
-  const safe = SAFE();
-  check(
-    "pilot reaches both safe-room doors and the shrine",
-    [...safe.doorSlots, safe.featureSpot].every((t) => t !== null && fly(safe, t)),
-  );
   let reached = 0;
   let total = 0;
 
-  for (let seed = 1; seed <= 60; seed += 1) {
-    const def = genCombatRoom(seed, 1 + (seed % 3));
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const def = genWorld(seed);
 
-    for (const t of [...def.doorSlots, ...def.enemySpawns]) {
-      total += 1;
-      reached += fly(def, t) ? 1 : 0;
+    for (const [i, s] of surfacesOf(def.grid).entries()) {
+      if (i % 5 === seed % 5) {
+        total += 1;
+        reached += fly(def, { x: ((s.x0 + s.x1 + 1) / 2) * TILE, y: (s.r + 1) * TILE }) ? 1 : 0;
+      }
     }
   }
 
   check(
-    "pilot reaches >=97% of doors and enemy spawns in generated rooms",
-    reached / total >= 0.97,
+    "the pilot crosses the map to >=90% of ledges",
+    reached / total >= 0.9,
     `${reached}/${total}`,
   );
 }
 
 {
-  const arena = Grid.test();
+  const arena = testGrid();
   const lipX = 11 * TILE + PLAYER_HALF_W - 1;
   {
     const b = spawn(lipX);
@@ -1381,7 +1415,7 @@ const script = (f: number) => ({
   }
 
   {
-    const b = new PlayerBody(Grid.test(), 5 * TILE, owTop + 1, HEROES.axion.kit);
+    const b = new PlayerBody(testGrid(), 5 * TILE, owTop + 1, HEROES.axion.kit);
     run(b, 3, {});
     check("feet 1px inside a one-way do not rest there", !b.grounded && b.y > owTop + 1);
   }
@@ -1394,18 +1428,18 @@ const script = (f: number) => ({
     return seed / 2_147_483_647;
   };
 
-  const rooms = [START(), SAFE(), BOSS(), VERSUS()];
+  const maps = [duelWorld()];
 
-  for (let s = 1; s <= 40; s += 1) {
-    rooms.push(genCombatRoom(s, 1 + (s % 3)));
+  for (let n = 1; n <= 40; n += 1) {
+    maps.push(genWorld(n));
   }
 
   let steps = 0;
   let firstEmbed = "";
   let firstBadGround = "";
 
-  for (const [ri, def] of rooms.entries()) {
-    const b = new PlayerBody(def.grid, def.playerSpawn.x, def.playerSpawn.y, HEROES.axion.kit);
+  for (const [ri, def] of maps.entries()) {
+    const b = new PlayerBody(def.grid, def.spawn.x, def.spawn.y, HEROES.axion.kit);
     let held: Partial<BodyInput> = {};
     let hold = 0;
 
@@ -1428,7 +1462,7 @@ const script = (f: number) => ({
       steps += 1;
 
       if (!firstEmbed && embedded(def.grid, b)) {
-        firstEmbed = `room ${ri} f${f} x=${b.x.toFixed(2)} y=${b.y.toFixed(2)}`;
+        firstEmbed = `map ${ri} f${f} x=${b.x.toFixed(2)} y=${b.y.toFixed(2)}`;
       }
 
       const onSolid = def.grid.solidInRect(b.x - PLAYER_HALF_W, b.y, b.x + PLAYER_HALF_W, b.y + 2);
@@ -1439,7 +1473,7 @@ const script = (f: number) => ({
         !onSolid &&
         (b.vy < 0 || (TILE - (b.y % TILE)) % TILE >= 2)
       ) {
-        firstBadGround = `room ${ri} f${f} y=${b.y.toFixed(2)} vy=${b.vy.toFixed(1)}`;
+        firstBadGround = `map ${ri} f${f} y=${b.y.toFixed(2)} vy=${b.vy.toFixed(1)}`;
       }
     }
   }

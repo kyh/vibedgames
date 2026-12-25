@@ -1,10 +1,18 @@
 import { TILE } from "../config.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import type { Grid } from "../sys/grid.ts";
+import { Navigator } from "../sys/nav.ts";
+import type { NavPoint } from "../sys/nav.ts";
 
 const GRAVITY = 1400;
 const FALL_CAP = 430;
 const EPS = 0.0001;
+const SAME_LEVEL = 26;
+const SHOT_LEVEL = 92;
+const ARROW_GRAV = 150;
+const LEAP_CLEAR = 24;
+const LEAP_STEER = 135;
+const DROP_TIME = 0.16;
 
 export type EnemyState =
   | "spawn"
@@ -46,6 +54,8 @@ export class EnemyBody {
   state: EnemyState = "spawn";
   stateT = 0;
   dead = false;
+  /** Mid-hop to another surface, and where it means to come down. */
+  leap: NavPoint | null = null;
   hitFlash = 0;
   iframes = 0;
   speedMult = 1;
@@ -56,6 +66,8 @@ export class EnemyBody {
   private chargeDir: 1 | -1 = 1;
   private hitWall = false;
   private exploded = false;
+  private dropT = 0;
+  private readonly nav = new Navigator();
   pendingProjectile: Projectile | null = null;
   pendingBlast: Blast | null = null;
 
@@ -67,6 +79,7 @@ export class EnemyBody {
       dead: this.dead,
       dmgOutMult: this.dmgOutMult,
       dmgTakenMult: this.dmgTakenMult,
+      dropT: this.dropT,
       exploded: this.exploded,
       facing: this.facing,
       grounded: this.grounded,
@@ -74,6 +87,7 @@ export class EnemyBody {
       hitWall: this.hitWall,
       hp: this.hp,
       iframes: this.iframes,
+      leap: structuredClone(this.leap),
       pendingBlast: structuredClone(this.pendingBlast),
       pendingProjectile: structuredClone(this.pendingProjectile),
       prevX: this.prevX,
@@ -111,6 +125,8 @@ export class EnemyBody {
     this.chargeDir = state.chargeDir;
     this.hitWall = state.hitWall;
     this.exploded = state.exploded;
+    this.dropT = state.dropT;
+    this.leap = structuredClone(state.leap);
     this.pendingProjectile = structuredClone(state.pendingProjectile);
     this.pendingBlast = structuredClone(state.pendingBlast);
   }
@@ -185,6 +201,7 @@ export class EnemyBody {
     this.vx = Math.sign(dir || -this.facing) * kb;
     this.vy = -70;
     this.grounded = false;
+    this.leap = null;
     this.hitFlash = 0.09;
     this.iframes = 0.08;
 
@@ -195,6 +212,30 @@ export class EnemyBody {
     }
 
     return true;
+  }
+
+  /** Dawn or a spike bed: gone at once, and a bomber gone quietly. */
+  perish() {
+    if (this.dead) {
+      return;
+    }
+
+    this.exploded = true;
+    this.hp = 0;
+    this.die();
+  }
+
+  /** Shoulder apart from a neighbour, never into a wall. */
+  nudge(dx: number) {
+    const { hw } = this.kind;
+
+    if (
+      this.grounded &&
+      this.groundAt(this.x + dx + Math.sign(dx) * hw) &&
+      !this.grid.solidInRect(this.x + dx - hw, this.y - this.kind.h, this.x + dx + hw, this.y - 2)
+    ) {
+      this.x += dx;
+    }
   }
 
   private die() {
@@ -217,18 +258,24 @@ export class EnemyBody {
     };
   }
 
+  get attacking() {
+    return this.state === "windup" || this.state === "attack" || this.state === "charge";
+  }
+
   private setState(s: EnemyState) {
     this.state = s;
     this.stateT = 0;
   }
 
-  step(dt: number, tx: number, ty: number) {
+  /** `mayStrike`: a turn to attack is free and the target can see it coming. */
+  step(dt: number, tx: number, ty: number, mayStrike = true) {
     this.prevX = this.x;
     this.prevY = this.y;
     this.stateT += dt;
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.iframes = Math.max(0, this.iframes - dt);
-    this.attackCd = Math.max(0, this.attackCd - dt);
+    this.attackCd = Math.max(mayStrike ? 0 : 0.05, this.attackCd - dt);
+    this.dropT = Math.max(0, this.dropT - dt);
 
     if (this.dead) {
       this.vx = approach(this.vx, 0, 300 * dt);
@@ -259,9 +306,16 @@ export class EnemyBody {
       return;
     }
 
+    if (this.leap) {
+      this.stepLeap(this.leap);
+      this.applyPhysics(dt);
+
+      return;
+    }
+
     switch (this.kind.behavior) {
       case "melee": {
-        this.melee(dt, tx);
+        this.melee(dt, tx, ty);
         break;
       }
 
@@ -276,7 +330,7 @@ export class EnemyBody {
       }
 
       case "bomber": {
-        this.bomber(dt, tx);
+        this.bomber(dt, tx, ty);
         break;
       }
 
@@ -292,6 +346,51 @@ export class EnemyBody {
     if (Math.abs(dx) > 2) {
       this.facing = dx > 0 ? 1 : -1;
     }
+  }
+
+  private pursue(dt: number, tx: number, ty: number) {
+    const go = this.nav.step(this.grid, this, { x: tx, y: ty });
+
+    if (go.jump && go.land && this.grounded) {
+      this.startLeap(go.land);
+
+      return;
+    }
+
+    if (go.drop && this.grounded) {
+      this.dropT = DROP_TIME;
+      this.grounded = false;
+      this.vx = 0;
+
+      return;
+    }
+
+    if (go.dx !== 0) {
+      this.faceToward(go.dx);
+      this.vx = approach(this.vx, Math.sign(go.dx) * this.kind.speed * this.speedMult, 700 * dt);
+    }
+  }
+
+  private startLeap(land: NavPoint) {
+    const rise = Math.max(0, this.y - land.y) + LEAP_CLEAR;
+    this.leap = { x: land.x, y: land.y };
+    this.vy = -Math.sqrt(2 * GRAVITY * rise);
+    this.grounded = false;
+    this.stepLeap(this.leap);
+  }
+
+  private stepLeap(leap: NavPoint) {
+    if (this.grounded) {
+      this.leap = null;
+      this.vx = 0;
+
+      return;
+    }
+
+    const dx = leap.x - this.x;
+    const clear = this.y <= leap.y + 1;
+    this.faceToward(dx);
+    this.vx = Math.sign(dx) * Math.min(Math.abs(dx) * 9, clear ? LEAP_STEER : LEAP_STEER * 0.8);
   }
 
   private groundAt(x: number) {
@@ -315,7 +414,7 @@ export class EnemyBody {
     this.vx = approach(this.vx, dir * speed * this.speedMult, 700 * dt);
   }
 
-  private melee(dt: number, tx: number) {
+  private melee(dt: number, tx: number, ty: number) {
     const dx = tx - this.x;
     const dist = Math.abs(dx);
     const k = this.kind;
@@ -360,10 +459,12 @@ export class EnemyBody {
       case "spawn": {
         this.faceToward(dx);
 
-        if (dist <= (k.attackRange ?? 22) && this.attackCd <= 0) {
+        if (dist > (k.attackRange ?? 22) - 4 || Math.abs(ty - this.y) >= SAME_LEVEL) {
+          this.pursue(dt, tx, ty);
+        } else if (this.attackCd <= 0) {
           this.setState("windup");
         } else {
-          this.walk(Math.sign(dx), k.speed, dt);
+          this.vx = approach(this.vx, 0, 600 * dt);
         }
 
         break;
@@ -377,7 +478,6 @@ export class EnemyBody {
   }
 
   private charger(dt: number, tx: number, ty: number) {
-    const dx = tx - this.x;
     const k = this.kind;
 
     switch (this.state) {
@@ -418,7 +518,7 @@ export class EnemyBody {
       case "dead":
       case "hurt":
       case "spawn": {
-        this.chargerChase(dt, dx, ty);
+        this.chargerChase(dt, tx, ty);
         break;
       }
 
@@ -429,28 +529,35 @@ export class EnemyBody {
     }
   }
 
-  private chargerChase(dt: number, dx: number, ty: number) {
+  private chargerChase(dt: number, tx: number, ty: number) {
+    const dx = tx - this.x;
     const k = this.kind;
     this.faceToward(dx);
 
-    if (Math.abs(dx) <= (k.attackRange ?? 78) && Math.abs(ty - this.y) < 26 && this.attackCd <= 0) {
+    if (
+      Math.abs(dx) <= (k.attackRange ?? 78) &&
+      Math.abs(ty - this.y) < SAME_LEVEL &&
+      this.attackCd <= 0
+    ) {
       this.setState("windup");
     } else {
-      this.walk(Math.sign(dx), k.speed, dt);
+      this.pursue(dt, tx, ty);
     }
   }
 
-  private archerKite(dt: number, dx: number, ty: number) {
+  private archerKite(dt: number, tx: number, ty: number) {
+    const dx = tx - this.x;
     const k = this.kind;
+    const level = Math.abs(ty - this.y) < SHOT_LEVEL;
     const dist = Math.abs(dx);
     this.faceToward(dx);
 
-    if (dist < 58) {
+    if (dist < 58 && level) {
       this.walk(-Math.sign(dx), k.speed, dt);
-    } else if (dist <= (k.shootRange ?? 155) && Math.abs(ty - this.y) < 44 && this.attackCd <= 0) {
+    } else if (dist <= (k.shootRange ?? 155) && level && this.attackCd <= 0) {
       this.setState("windup");
-    } else if (dist > (k.shootRange ?? 155)) {
-      this.walk(Math.sign(dx), k.speed, dt);
+    } else if (dist > (k.shootRange ?? 155) || !level) {
+      this.pursue(dt, tx, ty);
     } else {
       this.vx = approach(this.vx, 0, 500 * dt);
     }
@@ -466,9 +573,12 @@ export class EnemyBody {
 
         if (this.stateT >= (k.windup ?? 0.46)) {
           const dirx = Math.sign(dx) || this.facing;
+          const speed = k.projSpeed ?? 175;
+          const flight = Math.max(0.2, Math.abs(dx) / speed);
+          const aim = (ty - this.y) / flight - (ARROW_GRAV * flight) / 2;
           this.pendingProjectile = {
-            vx: dirx * (k.projSpeed ?? 175),
-            vy: -20,
+            vx: dirx * speed,
+            vy: Math.min(Math.max(aim, -210), 170),
             x: this.x + dirx * 6,
             y: this.y - 14,
           };
@@ -495,7 +605,7 @@ export class EnemyBody {
       case "dead":
       case "hurt":
       case "spawn": {
-        this.archerKite(dt, dx, ty);
+        this.archerKite(dt, tx, ty);
         break;
       }
 
@@ -506,7 +616,7 @@ export class EnemyBody {
     }
   }
 
-  private bomber(dt: number, tx: number) {
+  private bomber(dt: number, tx: number, ty: number) {
     const dx = tx - this.x;
     const dist = Math.abs(dx);
     const k = this.kind;
@@ -524,10 +634,10 @@ export class EnemyBody {
 
     this.faceToward(dx);
 
-    if (dist <= (k.blastR ?? 34) * 1.1) {
+    if (dist <= (k.blastR ?? 34) * 1.1 && Math.abs(ty - this.y) < SAME_LEVEL + 10) {
       this.setState("windup");
     } else {
-      this.walk(Math.sign(dx), k.speed, dt);
+      this.pursue(dt, tx, ty);
     }
   }
 
@@ -569,7 +679,7 @@ export class EnemyBody {
     if (dy > 0) {
       if (
         this.grid.solidInRect(l, this.y - 3, r, this.y) ||
-        this.grid.oneWayInRect(l, this.y - 1, r, this.y)
+        (this.dropT <= 0 && this.oneWayCrossed(l, r, dy))
       ) {
         this.y = Math.floor((this.y - EPS) / TILE) * TILE;
         this.vy = 0;
@@ -584,12 +694,21 @@ export class EnemyBody {
     }
   }
 
+  private oneWayCrossed(l: number, r: number, dy: number) {
+    const top = Math.floor((this.y - EPS) / TILE) * TILE;
+
+    return this.y - dy <= top + 1 && this.grid.oneWayInRect(l, top, r, top + 1);
+  }
+
   private updateGround() {
     const l = this.x - this.kind.hw + 2;
     const r = this.x + this.kind.hw - 2;
     this.grounded =
       this.grid.solidInRect(l, this.y, r, this.y + 2) ||
-      this.grid.oneWayInRect(l, this.y, r, this.y + 2);
+      (this.dropT <= 0 &&
+        this.vy >= 0 &&
+        this.y % TILE < 1 &&
+        this.grid.oneWayInRect(l, this.y, r, this.y + 1));
 
     if (this.grounded && this.vy > 0) {
       this.vy = 0;

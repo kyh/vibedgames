@@ -1,7 +1,7 @@
 import { HERO_NAMES } from "./animations.ts";
 import type { HeroName } from "./animations.ts";
 
-type Reached = Readonly<{ hero: HeroName; biome: number; depth: number; gold: number }>;
+type Reached = Readonly<{ hero: HeroName; biome: number; night: number; gold: number }>;
 
 /** A guest snapshot does not contain score or banking results. Keep that
  * distinction in the value carried to the hub, rather than inventing zeroes. */
@@ -22,7 +22,7 @@ export type RecapCandidate = Partial<{
   kind: unknown;
   hero: unknown;
   biome: unknown;
-  depth: unknown;
+  night: unknown;
   gold: unknown;
   score: unknown;
   shardsEarned: unknown;
@@ -38,11 +38,11 @@ export const isRecapCandidate = (value: unknown): value is RecapCandidate =>
 export const readRunRecap: (value: RecapCandidate) => RunRecap | null = (value) => {
   const hero = HERO_NAMES.find((name) => name === value.hero);
 
-  if (!hero || !whole(value.biome, 1) || !whole(value.depth, 1) || !whole(value.gold, 0)) {
+  if (!hero || !whole(value.biome, 1) || !whole(value.night, 1) || !whole(value.gold, 0)) {
     return null;
   }
 
-  const reached = { biome: value.biome, depth: value.depth, gold: value.gold, hero };
+  const reached = { biome: value.biome, gold: value.gold, hero, night: value.night };
 
   if (value.kind === "coop-guest") {
     return { kind: "coop-guest", ...reached };

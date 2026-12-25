@@ -7,7 +7,6 @@ import { COLORS, MAX_LAG, MAX_STEPS, STEP } from "../config.ts";
 import { bossKind } from "../data/bosses.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
-import { parseRoomType } from "../data/rooms.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
 import { onBossHead, onEnemyHead } from "../entities/player-body.ts";
@@ -38,26 +37,40 @@ import type {
   ProjKind,
   Snapshot,
 } from "../net/snapshot.ts";
-import type { RoomState, SnapPlayer } from "../state/room-state.ts";
+import { dropSprite, endDrop, showDrop } from "../render/drops.ts";
+import type { DropKind } from "../render/drops.ts";
+import type { ProjPuppet, RoomState, SnapPlayer } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { hitSpark, impactRing } from "../sys/fx.ts";
+import { hitBurst, hitSpark, soulBurst } from "../sys/fx.ts";
 import { NEUTRAL_INPUT } from "../sys/input.ts";
 import { vsPhaseFrozen } from "../sys/versus.ts";
-import type { RunManager } from "../sys/run.ts";
+import { biomeOf, isBossNight } from "../sys/director.ts";
+import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { CheckpointSync } from "./checkpoint-sync.ts";
 import type { Combat } from "./combat.ts";
 import type { LastStand } from "./last-stand.ts";
-import type { RoomBuilder } from "./room-builder.ts";
-import type { RoomProgress } from "./room-progress.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
+import type { Siege } from "./siege.ts";
 import type { VersusFlow } from "./versus-flow.ts";
+import type { WorldBuilder } from "./world-builder.ts";
 
 const DRIFT_MS = 70;
 const DRIFT_SNAP = 160;
 const INBOX = 32;
 const STOMP_HUSH = 700;
+
+const isDrop = (kind: ProjKind): kind is DropKind =>
+  kind !== "arrow" && kind !== "shot" && kind !== "hazard";
+
+const dropPose = (kind: DropKind, p: ProjPose) => ({
+  code: p.vy,
+  kind,
+  left: p.vx / 100,
+  x: p.x,
+  y: p.y,
+});
 
 interface Arrival {
   receivedAt: number;
@@ -70,15 +83,15 @@ interface Arrival {
 export interface GuestSyncDeps {
   scene: Scene;
   run: RunState;
-  expedition: RunManager;
+  director: Director;
   room: RoomState;
   seat: SeatState;
   banners: BannerHud;
   checkpoint: CheckpointSync;
   combat: Combat;
   lastStand: LastStand;
-  progress: RoomProgress;
-  rooms: RoomBuilder;
+  siege: Siege;
+  builder: WorldBuilder;
   versus: VersusFlow;
   hooks: SceneHooks;
 }
@@ -86,15 +99,15 @@ export interface GuestSyncDeps {
 export class GuestSync {
   private readonly scene: Scene;
   private readonly run: RunState;
-  private readonly expedition: RunManager;
+  private readonly director: Director;
   private readonly room: RoomState;
   private readonly seat: SeatState;
   private readonly banners: BannerHud;
   private readonly checkpoint: CheckpointSync;
   private readonly combat: Combat;
   private readonly lastStand: LastStand;
-  private readonly progress: RoomProgress;
-  private readonly rooms: RoomBuilder;
+  private readonly siege: Siege;
+  private readonly builder: WorldBuilder;
   private readonly versus: VersusFlow;
   private readonly hooks: SceneHooks;
   private readonly prediction = new Prediction();
@@ -108,6 +121,8 @@ export class GuestSync {
   private cast: NetCast | null = null;
   private statusRef: JsonValue | undefined;
   private status: NetStatus | null = null;
+  private bossFell = 0;
+  private bossCracks = 0;
   private driftX = 0;
   private driftY = 0;
   private tickAt = 0;
@@ -115,15 +130,15 @@ export class GuestSync {
   constructor(deps: GuestSyncDeps) {
     this.scene = deps.scene;
     this.run = deps.run;
-    this.expedition = deps.expedition;
+    this.director = deps.director;
     this.room = deps.room;
     this.seat = deps.seat;
     this.banners = deps.banners;
     this.checkpoint = deps.checkpoint;
     this.combat = deps.combat;
     this.lastStand = deps.lastStand;
-    this.progress = deps.progress;
-    this.rooms = deps.rooms;
+    this.siege = deps.siege;
+    this.builder = deps.builder;
     this.versus = deps.versus;
     this.hooks = deps.hooks;
     this.clock = new HostClock(() => deps.seat.session);
@@ -181,6 +196,7 @@ export class GuestSync {
       return;
     }
 
+    this.director.t += dts;
     this.versus.noticeOpponentGone(sess);
     this.predict(dts, frameAt, sess);
     this.renderViews();
@@ -260,10 +276,8 @@ export class GuestSync {
     }
 
     this.flushInput(sess, true);
-    this.expedition.biome = status.biome;
-    this.expedition.depth = status.depth;
-    this.expedition.type = parseRoomType(layout.type) ?? "combat";
-    this.rooms.buildFromNet(layout, status.biome);
+    this.director.follow(status.night, status.calm, status.clock);
+    this.builder.buildFromNet(layout, status.biome);
     this.prediction.reset();
     this.remote.clear();
     this.remotePrev = null;
@@ -279,8 +293,7 @@ export class GuestSync {
     this.run.maxHearts = status.maxHearts;
     this.run.gold = status.gold;
     this.run.score = status.score;
-    this.expedition.biome = status.biome;
-    this.expedition.depth = status.depth;
+    this.turnNight(status);
 
     const players = s.players.flatMap((row, i) => {
       const named = cast.players[i];
@@ -328,7 +341,6 @@ export class GuestSync {
     this.lastStand.applyNet(status.over ? null : s.lastStand, downed, status.hearts);
     this.applyEnemies(s, cast, receivedAt);
     this.applyBoss(s, status.biome, receivedAt);
-    this.applyClear(s, status.cleared);
     this.applyProj(s, receivedAt);
     this.hooks.updateHud();
 
@@ -402,7 +414,7 @@ export class GuestSync {
     const baseline = this.room.guest.progressT < 0;
 
     if (this.syncProgress(read.value)) {
-      this.checkpoint.syncRoomFeatures(read.value, baseline);
+      this.checkpoint.syncShrine(read.value, baseline);
     }
   }
 
@@ -427,35 +439,58 @@ export class GuestSync {
     return true;
   }
 
-  private applyClear(s: Snapshot, cleared: boolean) {
-    const prev = this.room.guest.payoff;
-    let clearAt: number | null = null;
+  private turnNight(status: NetStatus) {
+    const was = this.director.phase;
+    const { night } = this.director;
+    this.director.follow(status.night, status.calm, status.clock);
 
-    if (prev !== null && prev.room === s.room) {
-      clearAt = !prev.cleared && cleared ? s.t : prev.clearAt;
-    }
-
-    this.room.guest.payoff = { clearAt, cleared, room: s.room };
-
-    for (const d of this.room.doors) {
-      d.setActive(cleared && clearAt === null);
-    }
-  }
-
-  private renderClear(now: number) {
-    const { payoff } = this.room.guest;
-
-    if (!payoff || payoff.clearAt === null || this.remote.renderTime(now) < payoff.clearAt) {
+    if (this.seat.mode === "versus") {
       return;
     }
 
-    payoff.clearAt = null;
-
-    for (const d of this.room.doors) {
-      d.setActive(true);
+    if (status.calm && status.night > night) {
+      this.builder.closeShrine();
+      this.siege.showDawn(status.night - 1);
+    } else if (!status.calm && was === "calm") {
+      this.builder.closeShrine();
+      this.siege.showNightfall(isBossNight(status.night));
     }
 
-    this.progress.roomClearFx(this.expedition.type, this.expedition.biome);
+    this.builder.paint(biomeOf(status.night));
+  }
+
+  private crackBoss(now: number, pose: BossPose) {
+    const step = Math.floor((now - this.bossFell) / 220);
+
+    if (step > this.bossCracks && step < 8) {
+      this.combat.bossCrackFx(pose.x, pose.y, step, bossKind(this.director.biome).tint);
+    }
+
+    this.bossCracks = step;
+  }
+
+  private projCue(kind: ProjKind) {
+    if (kind === "rift") {
+      sfx.rift();
+    } else if (kind === "meteor") {
+      sfx.meteor();
+      this.banners.show("MOONFALL", 1100, "status");
+    }
+  }
+
+  private endProj(p: ProjPuppet) {
+    if (!isDrop(p.kind) || p.kind === "mark" || !p.pose) {
+      return;
+    }
+
+    endDrop(this.scene, dropPose(p.kind, p.pose), this.siege.tint);
+
+    if (p.kind === "meteor") {
+      sfx.boom("essential");
+      this.hooks.shakeAt(p.pose.x, p.pose.y, 0.6);
+    } else if (p.kind === "shard") {
+      sfx.shard("routine");
+    }
   }
 
   private applyEnemies(s: Snapshot, cast: NetCast, receivedAt: number) {
@@ -522,10 +557,7 @@ export class GuestSync {
       if (g.bossPuppet) {
         g.bossPuppet.view.destroy();
         g.bossPuppet = undefined;
-        this.room.bossHp?.destroy();
-        this.room.bossHpBg?.destroy();
-        this.room.bossHp = undefined;
-        this.room.bossHpBg = undefined;
+        this.room.bossAnnounced = false;
       }
 
       return;
@@ -539,13 +571,13 @@ export class GuestSync {
       interp: new Interpolator<BossPose>({ clock: this.clock, delayMs: INTERP_MS, lerp: lerpBoss }),
       prev: null,
       seen: s.t,
-      view: this.rooms.bossView(pose.x, pose.y, biome),
+      view: this.builder.bossView(pose.x, pose.y, biome),
     };
     g.bossPuppet.seen = s.t;
     g.bossPuppet.interp.push(s.t, pose, receivedAt);
 
     if (pose.state !== "dead") {
-      this.progress.announceBoss(biome);
+      this.siege.announceBoss(biome, pose.x, pose.y);
     }
   }
 
@@ -574,6 +606,7 @@ export class GuestSync {
             lerp: lerpProj,
           }),
           kind,
+          pose: null,
           seen: s.t,
           spr: this.projSprite(kind, vx),
         };
@@ -593,6 +626,10 @@ export class GuestSync {
   }
 
   private projSprite(kind: ProjKind, vx: number) {
+    if (isDrop(kind)) {
+      return dropSprite(this.scene, kind, 0, 0).setVisible(false);
+    }
+
     if (kind === "arrow") {
       return this.scene.add
         .sprite(0, 0, "fx:arrow")
@@ -610,7 +647,7 @@ export class GuestSync {
       .setVisible(false);
 
     if (kind === "hazard") {
-      spr.setTint(bossKind(this.expedition.biome).tint);
+      spr.setTint(bossKind(this.director.biome).tint);
     }
 
     spr.play("fx:flame-wave");
@@ -640,8 +677,7 @@ export class GuestSync {
     }
 
     this.flushInput(sess);
-    body.pendingShot = null;
-    body.pendingHeal = 0;
+    body.dropIntents();
     const ease = Math.exp((-dts * 1000) / DRIFT_MS);
     this.driftX *= ease;
     this.driftY *= ease;
@@ -715,7 +751,6 @@ export class GuestSync {
     this.renderEnemies(now);
     this.renderBoss(now);
     this.renderProj(now);
-    this.renderClear(now);
   }
 
   private renderRemote(now: number) {
@@ -768,7 +803,13 @@ export class GuestSync {
     }
 
     if (next.attackStep > 0 && next.swingId > prev.swingId) {
+      this.combat.showSwing(pup, next.attackStep);
       sfx.slash();
+    }
+
+    if (prev.diving && !next.diving && next.grounded) {
+      this.combat.showSlam(next.x, next.y, 0.6, pup.color);
+      sfx.slam("routine");
     }
 
     if (next.specialActive && next.specialId > prev.specialId) {
@@ -803,9 +844,23 @@ export class GuestSync {
       const { prev } = p;
 
       if (prev && prev.state !== "dead" && pose.state === "dead") {
-        impactRing(this.scene, pose.x, pose.y - p.view.body.kind.h / 2, COLORS.teal, 22);
+        const elite = p.view.baseTint !== 0xff_ff_ff;
+        soulBurst(
+          this.scene,
+          pose.x,
+          pose.y - p.view.body.kind.h / 2,
+          elite ? p.view.baseTint : this.siege.tint,
+        );
         sfx.kill();
       } else if (prev && pose.flash && !prev.flash && now > p.hushUntil) {
+        hitBurst(
+          this.scene,
+          pose.x,
+          pose.y - p.view.body.kind.h / 2,
+          Math.sign(pose.x - prev.x) || 1,
+          COLORS.white,
+          false,
+        );
         sfx.hit();
       }
 
@@ -826,20 +881,21 @@ export class GuestSync {
     const { prev } = p;
 
     if (prev && prev.state !== "dead" && pose.state === "dead") {
-      this.progress.bossDefeatFx(pose.x, pose.y, this.expedition.biome);
+      this.combat.bossDefeatFx(pose.x, pose.y, this.director.biome);
       sfx.boom("essential");
-      this.hooks.shake(420, 0.02);
-      this.banners.show(`${bossKind(this.expedition.biome).name} SLAIN`, 1800, "payoff");
+      this.hooks.shake(1);
+      this.bossFell = now;
+      this.banners.show(`${bossKind(this.director.biome).name} SLAIN`, 1800, "payoff");
     } else if (prev && pose.flash && !prev.flash && now > p.hushUntil) {
       sfx.hit();
     }
 
+    if (pose.state === "dead") {
+      this.crackBoss(now, pose);
+    }
+
     p.prev = pose;
     p.view.applyPose(pose);
-
-    if (this.room.bossHp) {
-      this.room.bossHp.width = 258 * pose.hpFrac;
-    }
   }
 
   private renderProj(now: number) {
@@ -847,6 +903,7 @@ export class GuestSync {
       const renderAt = p.interp.renderTime(now);
 
       if (p.gone !== null && renderAt > p.gone) {
+        this.endProj(p);
         p.spr.destroy();
         this.room.guest.proj.delete(id);
         continue;
@@ -858,7 +915,18 @@ export class GuestSync {
         continue;
       }
 
-      p.spr.setVisible(renderAt >= p.born).setPosition(Math.round(pose.x), Math.round(pose.y));
+      const born = renderAt >= p.born;
+
+      if (born && !p.pose) {
+        this.projCue(p.kind);
+      }
+
+      p.pose = born ? pose : null;
+      p.spr.setVisible(born).setPosition(Math.round(pose.x), Math.round(pose.y));
+
+      if (born && isDrop(p.kind)) {
+        showDrop(this.scene, p.spr, dropPose(p.kind, pose), this.siege.tint);
+      }
 
       if (p.kind === "arrow") {
         p.spr.setRotation(Math.atan2(pose.vy, pose.vx) + (pose.vx < 0 ? Math.PI : 0));
@@ -895,11 +963,11 @@ export class GuestSync {
     this.run.runRecap = this.hooks.trailerActive()
       ? null
       : {
-          biome: this.expedition.biome,
-          depth: this.expedition.depth,
+          biome: this.director.biome,
           gold: this.run.gold,
           hero: this.seat.heroName,
           kind: "coop-guest",
+          night: this.director.night,
         };
     this.run.state = "dead";
     this.lastStand.destroyUi();

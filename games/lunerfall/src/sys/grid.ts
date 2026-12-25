@@ -5,6 +5,8 @@ export const ROWS = Math.ceil(BASE_H / TILE);
 
 const EPS = 0.0001;
 
+export const CELL = { empty: 0, oneWay: 2, pad: 3, solid: 1, spike: 4 } as const;
+
 export class Grid {
   readonly cols: number;
   readonly rows: number;
@@ -32,24 +34,6 @@ export class Grid {
     }
   }
 
-  static test() {
-    const g = new Grid();
-
-    for (let y = 0; y < g.rows; y += 1) {
-      g.set(0, y, 1);
-      g.set(g.cols - 1, y, 1);
-    }
-
-    g.fill(0, g.rows - 2, g.cols - 1, g.rows - 1, 1);
-    g.fill(6, 10, 10, 10, 1);
-    g.fill(g.cols - 11, 10, g.cols - 7, 10, 1);
-    g.fill(12, 6, 17, 6, 2);
-    g.fill(3, 12, 7, 12, 2);
-    g.fill(g.cols - 8, 12, g.cols - 4, 12, 2);
-
-    return g;
-  }
-
   isSolidCell(cx: number, cy: number) {
     if (cx < 0 || cx >= this.cols || cy >= this.rows) {
       return true;
@@ -59,7 +43,32 @@ export class Grid {
       return false;
     }
 
-    return this.cells[cy * this.cols + cx] === 1;
+    const v = this.cells[cy * this.cols + cx];
+
+    return v === CELL.solid || v === CELL.pad;
+  }
+
+  cell(cx: number, cy: number) {
+    return cx < 0 || cx >= this.cols || cy < 0 || cy >= this.rows
+      ? CELL.empty
+      : (this.cells[cy * this.cols + cx] ?? CELL.empty);
+  }
+
+  /** Whether the ground under these feet is a spring pad. */
+  padUnder(x: number, feetY: number) {
+    return this.cell(Math.floor(x / TILE), Math.floor((feetY + 1) / TILE)) === CELL.pad;
+  }
+
+  spikesInRect(l: number, t: number, rt: number, b: number) {
+    for (let cy = Math.floor(t / TILE); cy <= Math.floor((b - EPS) / TILE); cy += 1) {
+      for (let cx = Math.floor(l / TILE); cx <= Math.floor((rt - EPS) / TILE); cx += 1) {
+        if (this.cell(cx, cy) === CELL.spike) {
+          return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   isOneWayCell(cx: number, cy: number) {
@@ -67,7 +76,7 @@ export class Grid {
       return false;
     }
 
-    return this.cells[cy * this.cols + cx] === 2;
+    return this.cells[cy * this.cols + cx] === CELL.oneWay;
   }
 
   solidInRect(l: number, t: number, rt: number, b: number) {

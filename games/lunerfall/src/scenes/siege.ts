@@ -1,0 +1,728 @@
+import type { Scene } from "phaser";
+
+import { sfx } from "../audio/sfx.ts";
+import { TILE } from "../config.ts";
+import { biomePalette } from "../data/biomes.ts";
+import { bossKind } from "../data/bosses.ts";
+import { ENEMIES } from "../data/enemies.ts";
+import { pickRelics, RARITY_COLOR } from "../data/relics.ts";
+import type { Relic } from "../data/relics.ts";
+import { Enemy } from "../entities/enemy.ts";
+import type { Player } from "../entities/player.ts";
+import { rectsOverlap } from "../entities/player-body.ts";
+import {
+  dropSprite,
+  endDrop,
+  fallCode,
+  FALL_COLOR,
+  FALL_TIME,
+  RIFT_TIME,
+  showDrop,
+} from "../render/drops.ts";
+import { projId } from "../state/room-state.ts";
+import type { Moonfall, Pickup, PickupKind, Rift, RoomState } from "../state/room-state.ts";
+import type { RunState } from "../state/run-state.ts";
+import { livePlayers } from "../state/seat-state.ts";
+import type { SeatState } from "../state/seat-state.ts";
+import { enemyVigor, NIGHTS_PER_BIOME } from "../sys/director.ts";
+import type { Director, FallKind, Spawn } from "../sys/director.ts";
+import {
+  debris,
+  explosion,
+  gather,
+  hitSpark,
+  impactRing,
+  lightning,
+  popText,
+  scorch,
+  soulBurst,
+} from "../sys/fx.ts";
+import { footing, surfacesOf } from "../sys/nav.ts";
+import { rand } from "../sys/rng.ts";
+import type { Spot } from "../sys/world.ts";
+import type { BannerHud } from "./banner-hud.ts";
+import type { SceneHooks } from "./scene-hooks.ts";
+import type { ScreenFx } from "./screen-fx.ts";
+import { affixOf, applyAffix } from "./world-builder.ts";
+import type { WorldBuilder } from "./world-builder.ts";
+
+const LOOT_GRAVITY = 720;
+const LOOT_LIFE = 16;
+const LOOT_WAIT = 0.35;
+const PULL_RANGE = 54;
+const PULL_SPEED = 330;
+const CACHE_LIFE = 22;
+const FALL_FROM = 330;
+const FALL_SLANT = 70;
+const FALL_BLAST = 56;
+const FALL_DMG = 4;
+const FALL_NEAR = 130;
+const FALL_FAR = 430;
+const CACHE_SHARDS = 14;
+const HEART_CHANCE = 0.03;
+const HEART_DRY = 0.004;
+const STRAY = 430;
+const STRAY_TIME = 4;
+const ELBOW = 15;
+const PRICE_RISE = 0.22;
+const SUNLIGHT = 0xff_e2_a8;
+
+export interface SiegeDeps {
+  scene: Scene;
+  run: RunState;
+  director: Director;
+  room: RoomState;
+  seat: SeatState;
+  banners: BannerHud;
+  builder: WorldBuilder;
+  screen: ScreenFx;
+  hooks: SceneHooks;
+}
+
+/** The night itself: what the director calls for, made real, and everything it leaves lying around. */
+export class Siege {
+  private readonly scene: Scene;
+  private readonly run: RunState;
+  private readonly director: Director;
+  private readonly room: RoomState;
+  private readonly seat: SeatState;
+  private readonly banners: BannerHud;
+  private readonly builder: WorldBuilder;
+  private readonly screen: ScreenFx;
+  private readonly hooks: SceneHooks;
+  private readonly strays = new WeakMap<Enemy, number>();
+
+  constructor(deps: SiegeDeps) {
+    this.scene = deps.scene;
+    this.run = deps.run;
+    this.director = deps.director;
+    this.room = deps.room;
+    this.seat = deps.seat;
+    this.banners = deps.banners;
+    this.builder = deps.builder;
+    this.screen = deps.screen;
+    this.hooks = deps.hooks;
+  }
+
+  get tint() {
+    return biomePalette(this.director.biome).oneway;
+  }
+
+  /** A fresh run on the standing map. */
+  begin(night: number) {
+    this.director.begin(night);
+    this.builder.paint(this.director.biome);
+    this.openShrine();
+    this.banners.show(
+      night === 1 ? "HOLD UNTIL THE MOON FALLS" : `NIGHT ${night} NEARS`,
+      2600,
+      "status",
+    );
+  }
+
+  step(dt: number) {
+    const standing = livePlayers(this.seat).filter((p) => !p.body.dead && !p.body.downed);
+    const alive = this.room.enemies.filter((e) => !e.body.dead).length + this.room.rifts.length;
+
+    const cues = this.director.step(dt, {
+      alive,
+      grid: this.room.grid,
+      players: standing.map((p) => ({ x: p.x, y: p.y })),
+    });
+
+    for (const cue of cues) {
+      switch (cue.kind) {
+        case "nightfall": {
+          this.nightfall(cue.boss);
+          break;
+        }
+
+        case "dawn": {
+          this.dawn();
+          break;
+        }
+
+        case "spawn": {
+          for (const spawn of cue.spawns) {
+            this.openRift(spawn);
+          }
+
+          break;
+        }
+
+        case "meteor": {
+          this.callMoonfall(cue.fall);
+          break;
+        }
+
+        default: {
+          const unhandled: never = cue;
+          throw new Error("unhandled case", { cause: unhandled });
+        }
+      }
+    }
+
+    this.stepRifts(dt);
+    this.stepPickups(dt);
+    this.stepMoonfalls(dt);
+    this.stepShrine();
+    this.stepCrowd(dt);
+
+    if (this.room.boss?.body.dead === true && this.run.bossDeadT > 1.9) {
+      this.director.bossSlain();
+      this.dawn();
+    }
+  }
+
+  private nightfall(boss: boolean) {
+    this.builder.closeShrine();
+    this.showNightfall(boss);
+
+    if (boss) {
+      this.summonBoss();
+    }
+  }
+
+  showNightfall(boss: boolean) {
+    sfx.nightfall();
+    this.screen.flash(boss ? 0x5a_10_38 : 0x10_15_28, 0.6, 700);
+
+    if (!boss) {
+      this.banners.show(`NIGHT ${this.director.night}`, 1400, "objective");
+    }
+  }
+
+  private summonBoss() {
+    const at = this.seat.player.body;
+    const side = at.x > (this.room.grid.cols * TILE) / 2 ? -1 : 1;
+    const land = footing(this.room.grid, { x: at.x + side * 120, y: at.y }, 18, 42);
+    const spot = land ?? { x: at.x, y: at.y };
+    this.room.boss = this.builder.bossView(spot.x, spot.y, this.director.biome);
+    this.run.bossDeadT = 0;
+    this.announceBoss(this.director.biome, spot.x, spot.y);
+  }
+
+  announceBoss(biome: number, x: number, y: number) {
+    if (this.room.bossAnnounced) {
+      return;
+    }
+
+    this.room.bossAnnounced = true;
+    const kind = bossKind(biome);
+    sfx.bossRoar();
+    explosion(this.scene, x, y - 20, 46, kind.tint);
+    scorch(this.scene, x, y, 96, kind.tint);
+
+    for (let i = 0; i < 3; i += 1) {
+      const at = x + (i - 1) * 34;
+      lightning(this.scene, at + (rand() - 0.5) * 60, y - 210, at, y, kind.tint);
+    }
+
+    for (let i = 0; i < 14; i += 1) {
+      gather(this.scene, x, y - 20, kind.tint, 46);
+    }
+
+    this.hooks.shake(0.8);
+    this.banners.show(kind.banner, 1700, "arrival");
+  }
+
+  private dawn() {
+    const survived = this.director.night - 1;
+    const bonus = 50 * survived;
+    this.run.score += bonus;
+
+    for (const e of this.room.enemies) {
+      if (!e.body.dead) {
+        e.body.perish();
+        e.body.pendingBlast = null;
+      }
+    }
+
+    for (const r of this.room.rifts.splice(0)) {
+      r.spr.destroy();
+    }
+
+    for (const list of [this.room.arrows, this.room.hazards]) {
+      for (const thing of list.splice(0)) {
+        thing.spr.destroy();
+      }
+    }
+
+    this.builder.dropBoss();
+    this.room.bossAnnounced = false;
+    this.showDawn(survived);
+    this.openShrine();
+
+    if (this.run.mods.regen > 0 && this.run.hearts < this.run.maxHearts) {
+      this.heal(this.run.mods.regen);
+    }
+
+    this.hooks.updateHud();
+  }
+
+  /** `survived`: the night that just ended. The director already holds the next one. */
+  showDawn(survived: number) {
+    const pal = biomePalette(this.director.biome);
+    const turned = survived % NIGHTS_PER_BIOME === 0;
+    sfx.dawn();
+    this.screen.dawn(SUNLIGHT);
+
+    if (turned) {
+      this.screen.flash(0xff_ff_ff, 1, 1500);
+      this.builder.paint(this.director.biome);
+      this.hooks.shake(0.7);
+      this.banners.show(`THE WORLD TURNS\n${pal.name}`, 2600, "payoff");
+    } else {
+      this.screen.flash(SUNLIGHT, 0.5, 900);
+      this.banners.show(`NIGHT ${survived} SURVIVED`, 2200, "payoff");
+    }
+  }
+
+  burnFx(x: number, y: number) {
+    soulBurst(this.scene, x, y, SUNLIGHT);
+  }
+
+  openShrine() {
+    this.builder.closeShrine();
+    const rise = 1 + PRICE_RISE * (this.director.night - 1);
+    const offers = pickRelics(this.builder.altars.length, this.run.ownedRelics);
+
+    for (const [i, relic] of offers.entries()) {
+      const at = this.builder.altars[i];
+
+      if (at) {
+        const price = Math.round(relic.price * rise);
+        this.builder.buildMerchantItem(relic, at.x, at.y, price, false);
+      }
+    }
+
+    this.builder.buildFountain(false);
+  }
+
+  private stepShrine() {
+    if (this.director.phase !== "calm") {
+      return;
+    }
+
+    const touching = (at: Spot) => {
+      const box = { bottom: at.y, left: at.x - 9, right: at.x + 9, top: at.y - 22 };
+
+      return livePlayers(this.seat).find(
+        (pl) => !pl.body.downed && rectsOverlap(box, pl.body.hurtBox()),
+      );
+    };
+
+    for (const m of this.room.merchantItems) {
+      if (!m.bought && this.run.gold >= m.price && touching(m)) {
+        m.bought = true;
+        this.run.gold -= m.price;
+        m.g.setVisible(false);
+        this.applyRelic(m.relic, m.x, m.y - 16);
+      }
+    }
+
+    const spring = this.room.fountain;
+
+    if (spring && !spring.used && this.run.hearts < this.run.maxHearts) {
+      const drinker = touching(spring);
+
+      if (drinker) {
+        spring.used = true;
+        spring.g.setVisible(false);
+        this.heal(2, drinker);
+        impactRing(this.scene, spring.x, spring.y - 14, 0x34_e5_c8, 30);
+        popText(this.scene, spring.x, spring.y - 26, "+2 HP", "#ff8fa3");
+      }
+    }
+  }
+
+  private applyRelic(relic: Relic, x: number, y: number) {
+    this.run.ownedRelics.add(relic.id);
+    relic.apply(this.run.mods);
+    const before = this.run.maxHearts;
+    this.run.maxHearts = Math.max(1, this.run.mods.maxHearts);
+    this.run.hearts = Math.min(
+      this.run.hearts + Math.max(0, this.run.maxHearts - before),
+      this.run.maxHearts,
+    );
+    this.showRelic(relic, x, y);
+    this.hooks.updateHud();
+  }
+
+  showRelic(relic: Relic, x: number, y: number) {
+    const color = RARITY_COLOR[relic.rarity];
+    sfx.pickup("local");
+    impactRing(this.scene, x, y, color, 34);
+    hitSpark(this.scene, x, y, color, 18);
+    this.hooks.shake(0.18);
+    this.banners.show(`${relic.name.toUpperCase()}\n${relic.desc}`, 2000, "payoff");
+  }
+
+  heal(n: number, by: Player = this.seat.player) {
+    this.run.hearts = Math.min(this.run.maxHearts, this.run.hearts + n);
+    sfx.heal(by === this.seat.player ? "local" : "routine");
+    this.hooks.updateHud();
+  }
+
+  openRift(spawn: Spawn, left = RIFT_TIME) {
+    const spr = dropSprite(this.scene, "rift", spawn.x, spawn.y);
+    const rift: Rift = { id: projId(this.room), left, spawn, spr };
+    this.room.rifts.push(rift);
+    sfx.rift();
+  }
+
+  private stepRifts(dt: number) {
+    const { tint } = this;
+
+    for (let i = this.room.rifts.length - 1; i >= 0; i -= 1) {
+      const r = this.room.rifts[i];
+
+      if (!r) {
+        continue;
+      }
+
+      r.left -= dt;
+
+      if (r.left <= 0) {
+        this.room.rifts.splice(i, 1);
+        r.spr.destroy();
+        endDrop(this.scene, { code: 0, kind: "rift", left: 0, x: r.spawn.x, y: r.spawn.y }, tint);
+        this.release(r.spawn);
+      }
+    }
+  }
+
+  /** One enemy steps out into the fight. */
+  release(spawn: Spawn) {
+    const e = new Enemy(this.scene, this.room.grid, ENEMIES[spawn.name], spawn.x, spawn.y);
+    e.body.hp += enemyVigor(this.director.night);
+    const affix = affixOf(spawn.affix);
+
+    if (affix) {
+      applyAffix(e, affix);
+    }
+
+    this.room.enemies.push(e);
+
+    return e;
+  }
+
+  /** Loot thrown up out of a kill. */
+  scatter(x: number, y: number, shards: number, hearts: number) {
+    for (let i = 0; i < shards + hearts; i += 1) {
+      const kind: PickupKind = i < shards ? "shard" : "heart";
+      this.addPickup({
+        age: 0,
+        kind,
+        vx: (rand() - 0.5) * (kind === "heart" ? 60 : 170),
+        vy: -130 - rand() * 130,
+        x,
+        y,
+      });
+    }
+  }
+
+  addPickup(p: Omit<Pickup, "id" | "spr">) {
+    const spr = dropSprite(this.scene, p.kind, p.x, p.y);
+    this.room.pickups.push({ ...p, id: projId(this.room), spr });
+  }
+
+  /** What a kill pays: shards by worth, and a heart when it has been a while. */
+  reward(x: number, y: number, worth: number) {
+    this.run.dry += 1;
+    const hurt = this.run.hearts < this.run.maxHearts;
+    const lucky = hurt && rand() < HEART_CHANCE + HEART_DRY * this.run.dry;
+
+    if (lucky) {
+      this.run.dry = 0;
+    }
+
+    this.scatter(x, y, worth, lucky ? 1 : 0);
+  }
+
+  private stepPickups(dt: number) {
+    const reach = PULL_RANGE + this.run.mods.magnet;
+    const settled = this.director.phase === "calm" ? 900 : reach;
+
+    for (let i = this.room.pickups.length - 1; i >= 0; i -= 1) {
+      const p = this.room.pickups[i];
+
+      if (!p) {
+        continue;
+      }
+
+      p.age += dt;
+      const taker = this.nearest(p);
+      const dx = taker ? taker.x - p.x : 0;
+      const dy = taker ? taker.y - 10 - p.y : 0;
+      const far = Math.hypot(dx, dy);
+
+      if (taker && p.age > LOOT_WAIT && far < settled) {
+        const speed = Math.min(PULL_SPEED + p.age * 40, 620);
+        const turn = 1 - Math.exp(-9 * dt);
+        p.vx += ((dx / Math.max(1, far)) * speed - p.vx) * turn;
+        p.vy += ((dy / Math.max(1, far)) * speed - p.vy) * turn;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      } else {
+        this.roll(p, dt);
+      }
+
+      if (taker && p.age > LOOT_WAIT * 0.6 && far < 15) {
+        this.collect(p, taker);
+        this.room.pickups.splice(i, 1);
+      } else if (p.age > LOOT_LIFE) {
+        p.spr.destroy();
+        this.room.pickups.splice(i, 1);
+      }
+    }
+  }
+
+  private roll(p: Pickup, dt: number) {
+    p.vy = Math.min(p.vy + LOOT_GRAVITY * dt, 400);
+    const nx = p.x + p.vx * dt;
+
+    if (this.room.grid.solidInRect(nx - 2, p.y - 7, nx + 2, p.y - 1)) {
+      p.vx *= -0.5;
+    } else {
+      p.x = nx;
+    }
+
+    const ny = p.y + p.vy * dt;
+    const top = Math.floor(ny / TILE) * TILE;
+    const crossed = p.vy > 0 && p.y <= top + 0.5;
+
+    const floor =
+      this.room.grid.solidInRect(p.x - 2, ny - 1, p.x + 2, ny) ||
+      (crossed && this.room.grid.oneWayInRect(p.x - 2, top, p.x + 2, top + 1));
+
+    if (p.vy > 0 && floor) {
+      p.y = top;
+      p.vy = p.vy > 90 ? -p.vy * 0.45 : 0;
+      p.vx *= p.vy === 0 ? 0.8 : 0.7;
+    } else {
+      p.y = ny;
+    }
+  }
+
+  private collect(p: Pickup, by: Player) {
+    if (p.kind === "shard") {
+      this.run.gold += this.worth();
+      sfx.shard(by === this.seat.player ? "local" : "routine");
+    } else {
+      this.heal(1, by);
+      popText(this.scene, p.x, p.y - 14, "+1 HP", "#ff8fa3");
+    }
+
+    endDrop(this.scene, { code: 0, kind: p.kind, left: 0, x: p.x, y: p.y }, this.tint);
+    p.spr.destroy();
+    this.hooks.updateHud();
+  }
+
+  private worth() {
+    const gold = this.run.mods.goldMult;
+    const whole = Math.floor(gold);
+
+    return whole + (rand() < gold - whole ? 1 : 0);
+  }
+
+  private nearest(at: Spot) {
+    let best: Player | null = null;
+    let far = Number.POSITIVE_INFINITY;
+
+    for (const pl of livePlayers(this.seat)) {
+      const d = Math.hypot(pl.x - at.x, pl.y - at.y);
+
+      if (!pl.body.dead && !pl.body.downed && d < far) {
+        best = pl;
+        far = d;
+      }
+    }
+
+    return best;
+  }
+
+  private callMoonfall(fall: FallKind) {
+    const at = this.seat.player.body;
+    const spots: Spot[] = [];
+
+    for (const s of surfacesOf(this.room.grid)) {
+      const x = (s.x0 + 0.5 + rand() * (s.x1 - s.x0)) * TILE;
+      const y = (s.r + 1) * TILE;
+      const d = Math.hypot(x - at.x, y - at.y);
+
+      if (d > FALL_NEAR && d < FALL_FAR && s.x1 - s.x0 >= 3 && !this.room.grid.padUnder(x, y)) {
+        spots.push({ x: Math.round(x), y });
+      }
+    }
+
+    const spot = spots[Math.floor(rand() * spots.length)] ?? { x: at.x, y: at.y };
+    this.addMoonfall({ fall, landed: false, left: FALL_TIME, ...spot });
+    sfx.meteor();
+    this.banners.show("MOONFALL", 1100, "status");
+  }
+
+  addMoonfall(m: Omit<Moonfall, "id" | "markId" | "spr" | "mark">) {
+    const spr = dropSprite(this.scene, m.landed ? "cache" : "meteor", m.x, m.y);
+    const mark = m.landed ? null : dropSprite(this.scene, "mark", m.x, m.y);
+    this.room.moonfalls.push({
+      ...m,
+      id: projId(this.room),
+      mark,
+      markId: projId(this.room),
+      spr,
+    });
+  }
+
+  private stepMoonfalls(dt: number) {
+    for (let i = this.room.moonfalls.length - 1; i >= 0; i -= 1) {
+      const m = this.room.moonfalls[i];
+
+      if (!m) {
+        continue;
+      }
+
+      m.left -= dt;
+
+      if (!m.landed) {
+        if (m.left <= 0) {
+          this.land(m);
+        }
+
+        continue;
+      }
+
+      const box = { bottom: m.y, left: m.x - 11, right: m.x + 11, top: m.y - 16 };
+
+      const opened = livePlayers(this.seat).some(
+        (pl) => !pl.body.downed && !pl.body.dead && rectsOverlap(box, pl.body.hurtBox()),
+      );
+
+      if (opened) {
+        this.openCache(m);
+      }
+
+      if (opened || m.left <= 0) {
+        m.spr.destroy();
+        this.room.moonfalls.splice(i, 1);
+      }
+    }
+  }
+
+  private land(m: Moonfall) {
+    m.mark?.destroy();
+    m.spr.destroy();
+    m.mark = null;
+    m.landed = true;
+    m.left = CACHE_LIFE;
+    m.id = projId(this.room);
+    m.spr = dropSprite(this.scene, "cache", m.x, m.y);
+    endDrop(this.scene, { code: fallCode(m.fall), kind: "meteor", left: 0, x: m.x, y: m.y }, 0);
+    sfx.boom("essential");
+    this.hooks.shakeAt(m.x, m.y, 0.6);
+
+    for (const e of this.room.enemies) {
+      if (!e.body.dead && Math.hypot(e.body.x - m.x, e.body.y - m.y) < FALL_BLAST) {
+        e.body.takeHit(FALL_DMG, 200, Math.sign(e.body.x - m.x) || 1);
+
+        if (e.body.dead) {
+          this.hooks.slain(e);
+        }
+      }
+    }
+  }
+
+  private openCache(m: Moonfall) {
+    endDrop(this.scene, { code: fallCode(m.fall), kind: "cache", left: 0, x: m.x, y: m.y }, 0);
+    debris(this.scene, m.x, m.y - 6, FALL_COLOR[m.fall], 12);
+
+    if (m.fall === "heart") {
+      this.scatter(m.x, m.y - 10, 4, 2);
+
+      return;
+    }
+
+    const [relic] = m.fall === "relic" ? pickRelics(1, this.run.ownedRelics) : [];
+
+    if (relic) {
+      this.applyRelic(relic, m.x, m.y - 12);
+    } else {
+      sfx.pickup("local");
+      this.scatter(m.x, m.y - 10, CACHE_SHARDS, 0);
+    }
+  }
+
+  private stepCrowd(dt: number) {
+    const { enemies } = this.room;
+
+    for (const [i, a] of enemies.entries()) {
+      for (const b of enemies.slice(i + 1)) {
+        const dx = b.body.x - a.body.x;
+
+        if (
+          !a.body.dead &&
+          !b.body.dead &&
+          Math.abs(dx) < ELBOW &&
+          Math.abs(b.body.y - a.body.y) < 8
+        ) {
+          const push = (dx === 0 ? 1 : Math.sign(dx)) * 26 * dt;
+          a.body.nudge(-push);
+          b.body.nudge(push);
+        }
+      }
+    }
+
+    for (let i = enemies.length - 1; i >= 0; i -= 1) {
+      const e = enemies[i];
+
+      if (!e || e.body.dead) {
+        continue;
+      }
+
+      const near = this.nearest(e.body);
+      const lost = near !== null && Math.hypot(near.x - e.body.x, near.y - e.body.y) > STRAY;
+      const t = lost ? (this.strays.get(e) ?? 0) + dt : 0;
+      this.strays.set(e, t);
+
+      if (t > STRAY_TIME) {
+        e.destroy();
+        enemies.splice(i, 1);
+      }
+    }
+  }
+
+  /** Per frame, on the host: the loose things, where the step left them. */
+  render() {
+    const { tint } = this;
+
+    for (const r of this.room.rifts) {
+      showDrop(
+        this.scene,
+        r.spr,
+        { code: 0, kind: "rift", left: r.left, x: r.spawn.x, y: r.spawn.y },
+        tint,
+      );
+    }
+
+    for (const p of this.room.pickups) {
+      showDrop(this.scene, p.spr, { code: 0, kind: p.kind, left: 0, x: p.x, y: p.y }, tint);
+    }
+
+    for (const m of this.room.moonfalls) {
+      const code = fallCode(m.fall);
+      const kind = m.landed ? "cache" : "meteor";
+      showDrop(this.scene, m.spr, { code, kind, left: m.left, ...moonfallAt(m) }, tint);
+
+      if (m.mark) {
+        showDrop(this.scene, m.mark, { code, kind: "mark", left: m.left, x: m.x, y: m.y }, tint);
+      }
+    }
+  }
+}
+
+/** Where a piece of the moon is on its way down. */
+export const moonfallAt = (m: Moonfall) => {
+  const k = m.landed ? 0 : Math.max(0, m.left / FALL_TIME);
+
+  return { x: m.x + FALL_SLANT * k, y: m.y - FALL_FROM * k };
+};

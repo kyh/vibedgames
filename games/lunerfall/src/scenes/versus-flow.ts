@@ -10,7 +10,7 @@ import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { duelHits, inputDriven, livePlayers, ownerId, seatPlayer } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { hitSpark, impactRing, popText } from "../sys/fx.ts";
+import { hitBurst, impactRing, popText } from "../sys/fx.ts";
 import { VS_HEARTS, VS_WIN_SCORE, vsPhaseFrozen } from "../sys/versus.ts";
 import type { VsSide } from "../sys/versus.ts";
 import type { BannerHud } from "./banner-hud.ts";
@@ -203,18 +203,29 @@ export class VersusFlow implements DuelTarget {
       seq.special = att.body.specialId;
     }
 
-    this.intents(att);
+    this.intents(att, vic);
 
     if (att.body.vy > 20 && !vic.body.dead) {
       this.stomp(att, vic);
     }
   }
 
-  private intents(att: Player) {
+  private intents(att: Player, vic: Player) {
     if (att.body.pendingShot) {
       const s = att.body.pendingShot;
       this.combat.spawnShot(s.x, s.y, s.vx, s.vy, s.dmg, att);
       att.body.pendingShot = null;
+    }
+
+    if (att.body.pendingSlam !== null) {
+      const reach = this.combat.slamReach(att.body.pendingSlam);
+      const near = Math.abs(vic.body.x - att.body.x) < reach + 6;
+
+      if (near && Math.abs(vic.body.y - att.body.y) < 16 && !vic.body.dead) {
+        this.hurt(vic, 1, Math.sign(vic.body.x - att.body.x) || 1);
+      }
+
+      att.body.pendingSlam = null;
     }
 
     if (att.body.pendingHeal > 0) {
@@ -248,9 +259,9 @@ export class VersusFlow implements DuelTarget {
     }
 
     this.run.freeze = Math.max(this.run.freeze, 0.06);
-    hitSpark(this.scene, vic.x, vic.y - 11, COLORS.magenta, 8);
+    hitBurst(this.scene, vic.x, vic.y - 11, dir, COLORS.magenta, true);
     sfx.hit();
-    this.hooks.shake(80, 0.005);
+    this.hooks.shake(0.3, dir);
     const ended = vs.damage(this.side(vic), dmg);
     this.hooks.updateHud();
 
@@ -270,7 +281,7 @@ export class VersusFlow implements DuelTarget {
 
     loser.body.die();
     this.run.freeze = Math.max(this.run.freeze, 0.12);
-    this.hooks.shake(260, 0.014);
+    this.hooks.shake(0.85);
     impactRing(this.scene, loser.x, loser.y - 11, COLORS.magenta, 36);
     sfx.die();
     this.banners.show(`${this.name(vs.winner)} TAKES THE ROUND`, 1500, "critical");
@@ -326,8 +337,6 @@ export class VersusFlow implements DuelTarget {
     if (!v) {
       return;
     }
-
-    this.chrome.infoText.setFontSize(12);
 
     const line = (side: VsSide, hp: number, score: number) => {
       const pl = this.duelist(side);

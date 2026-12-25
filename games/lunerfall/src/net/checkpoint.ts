@@ -1,12 +1,11 @@
 import { HERO_NAMES, ENEMY_NAMES } from "../data/animations.ts";
 import type { HeroName, EnemyName } from "../data/animations.ts";
-import { ROOM_TYPES } from "../data/rooms.ts";
-import type { RoomType } from "../data/rooms.ts";
 import { RELICS } from "../data/relics.ts";
 import type { RunMods } from "../data/relics.ts";
 import type { PlayerBodyCheckpoint } from "../entities/player-body.ts";
 import type { EnemyBodyCheckpoint } from "../entities/enemy-body.ts";
 import type { BossBodyCheckpoint } from "../entities/boss-body.ts";
+import type { DirectorCheckpoint, FallKind, Spawn } from "../sys/director.ts";
 import type { VersusCheckpoint } from "../sys/versus.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
@@ -67,23 +66,34 @@ export type CheckpointHazard = {
   hitPlayer: boolean;
 };
 
-export type CheckpointFeature = {
+export type CheckpointRift = Spawn & { left: number };
+
+export type CheckpointPickup = {
+  kind: "shard" | "heart";
   x: number;
   y: number;
-  used: boolean;
+  vx: number;
+  vy: number;
+  age: number;
+};
+
+export type CheckpointMoonfall = {
+  x: number;
+  y: number;
+  fall: FallKind;
+  landed: boolean;
+  left: number;
 };
 
 export type CheckpointMerchant = {
   x: number;
   y: number;
   relic: string;
+  price: number;
   bought: boolean;
 };
 
-export type CheckpointPhase =
-  | { kind: "active" }
-  | { kind: "transition"; elapsed: number; built: boolean; offer: RoomType }
-  | { kind: "dead"; elapsed: number };
+export type CheckpointPhase = { kind: "active" } | { kind: "dead"; elapsed: number };
 
 type CheckpointBase = {
   version: 1;
@@ -102,11 +112,15 @@ type CheckpointBase = {
   arrows: CheckpointArrow[];
   shots: CheckpointShot[];
   hazards: CheckpointHazard[];
-  run: { biome: number; depth: number; type: RoomType; offers: RoomType[] };
+  rifts: CheckpointRift[];
+  pickups: CheckpointPickup[];
+  moonfalls: CheckpointMoonfall[];
+  director: DirectorCheckpoint;
   mods: RunMods;
   relics: string[];
   merchant: CheckpointMerchant[];
-  feature: CheckpointFeature | null;
+  /** Whether this calm's spring has been drunk; null while there is none. */
+  fountain: { used: boolean } | null;
   hearts: number;
   maxHearts: number;
   gold: number;
@@ -115,7 +129,7 @@ type CheckpointBase = {
   comboTime: number;
   freeze: number;
   accumulator: number;
-  cleared: boolean;
+  dry: number;
   phase: CheckpointPhase;
 };
 
@@ -148,7 +162,6 @@ const bools = (v: JsonObject, keys: readonly string[]) => keys.every((k) => bool
 const numbers = (v: JsonValue | undefined): v is number[] => Array.isArray(v) && v.every(integer);
 const ids = (v: JsonValue | undefined): v is string[] => Array.isArray(v) && v.every(id);
 const relic = (v: JsonValue | undefined): v is string => RELICS.some((r) => r.id === v);
-const roomType = (v: JsonValue | undefined): v is RoomType => ROOM_TYPES.some((t) => t === v);
 const nullableId = (v: JsonValue | undefined): v is string | null => v === null || id(v);
 const point = (v: JsonValue | undefined) => isJsonObject(v) && nums(v, ["x", "y"]);
 
@@ -189,6 +202,9 @@ export const isPlayerCheckpoint = (v: JsonValue | undefined): v is PlayerBodyChe
     "dashDirX",
     "dashDirY",
     "landVy",
+    "diveT",
+    "diveY",
+    "slamLock",
   ]) &&
   bools(v, [
     "grounded",
@@ -204,8 +220,12 @@ export const isPlayerCheckpoint = (v: JsonValue | undefined): v is PlayerBodyChe
     "hUp",
     "hDown",
     "jumpHeld",
+    "diving",
+    "dropShut",
+    "pendingPrick",
   ]) &&
   face(v.facing) &&
+  (v.pendingSlam === null || isJsonNumber(v.pendingSlam)) &&
   (v.wallDir === -1 || v.wallDir === 0 || v.wallDir === 1) &&
   (v.pendingShot === null ||
     (projectile(v.pendingShot) && isJsonObject(v.pendingShot) && isJsonNumber(v.pendingShot.dmg)));
@@ -227,7 +247,9 @@ export const isEnemyCheckpoint = (v: JsonValue | undefined): v is EnemyBodyCheck
     "dmgTakenMult",
     "dmgOutMult",
     "attackCd",
+    "dropT",
   ]) &&
+  (v.leap === null || point(v.leap)) &&
   bools(v, ["grounded", "dead", "hitWall", "exploded"]) &&
   face(v.facing) &&
   face(v.chargeDir) &&
@@ -252,6 +274,7 @@ export const isBossCheckpoint = (v: JsonValue | undefined): v is BossBodyCheckpo
     "iframes",
     "attackCd",
   ]) &&
+  (v.slamAt === null || point(v.slamAt)) &&
   (v.phase === 1 || v.phase === 2) &&
   bools(v, ["grounded", "dead"]) &&
   face(v.facing) &&
@@ -305,11 +328,25 @@ const shot = (v: JsonValue | undefined): v is CheckpointShot =>
 const hazard = (v: JsonValue | undefined): v is CheckpointHazard =>
   isJsonObject(v) && nums(v, ["x", "y", "vx", "life", "dmg"]) && bool(v.hitPlayer);
 
-const feature = (v: JsonValue | undefined): v is CheckpointFeature =>
-  isJsonObject(v) && point(v) && bool(v.used);
+const rift = (v: JsonValue | undefined): v is CheckpointRift =>
+  isJsonObject(v) &&
+  nums(v, ["x", "y", "left"]) &&
+  ENEMY_NAMES.some((n) => n === v.name) &&
+  nullableId(v.affix);
+
+const pickup = (v: JsonValue | undefined): v is CheckpointPickup =>
+  isJsonObject(v) &&
+  (v.kind === "shard" || v.kind === "heart") &&
+  nums(v, ["x", "y", "vx", "vy", "age"]);
+
+const moonfall = (v: JsonValue | undefined): v is CheckpointMoonfall =>
+  isJsonObject(v) &&
+  nums(v, ["x", "y", "left"]) &&
+  ["relic", "heart", "shards"].some((k) => k === v.fall) &&
+  bool(v.landed);
 
 const merchant = (v: JsonValue | undefined): v is CheckpointMerchant =>
-  isJsonObject(v) && point(v) && relic(v.relic) && bool(v.bought);
+  isJsonObject(v) && point(v) && relic(v.relic) && isJsonNumber(v.price) && bool(v.bought);
 
 const phase = (v: JsonValue | undefined): v is CheckpointPhase => {
   if (!isJsonObject(v)) {
@@ -320,11 +357,7 @@ const phase = (v: JsonValue | undefined): v is CheckpointPhase => {
     return true;
   }
 
-  if (!isJsonNumber(v.elapsed) || v.elapsed < 0) {
-    return false;
-  }
-
-  return v.kind === "dead" || (v.kind === "transition" && bool(v.built) && roomType(v.offer));
+  return v.kind === "dead" && isJsonNumber(v.elapsed) && v.elapsed >= 0;
 };
 
 const versus = (v: JsonValue | undefined): v is VersusCheckpoint =>
@@ -338,31 +371,12 @@ const versus = (v: JsonValue | undefined): v is VersusCheckpoint =>
   nums(v.score, ["host", "guest"]) &&
   (v.winner === null || v.winner === "host" || v.winner === "guest");
 
-const door = (d: JsonValue | undefined) =>
-  isJsonObject(d) &&
-  integer(d.index) &&
-  point(d) &&
-  roomType(d.type) &&
-  isJsonString(d.label) &&
-  bool(d.danger);
-
 const room = (v: JsonValue | undefined): v is NetRoom =>
   isJsonObject(v) &&
   integer(v.seq) &&
   (v.mode === "coop" || v.mode === "vs") &&
-  roomType(v.type) &&
-  integer(v.cols) &&
-  v.cols > 0 &&
-  integer(v.rows) &&
-  v.rows > 0 &&
-  Array.isArray(v.cells) &&
-  v.cells.length === v.cols * v.rows &&
-  v.cells.every((c) => c === 0 || c === 1 || c === 2) &&
-  nums(v, ["spawnX", "spawnY"]) &&
-  Array.isArray(v.doors) &&
-  v.doors.every(door) &&
-  isJsonString(v.propKey) &&
-  bool(v.mustClear);
+  integer(v.seed) &&
+  v.seed <= 0xff_ff_ff_ff;
 
 const header = (v: JsonObject) =>
   v.version === 1 &&
@@ -396,14 +410,21 @@ const projectiles = (v: JsonObject) =>
   Array.isArray(v.hazards) &&
   v.hazards.every(hazard);
 
-const run = (v: JsonValue | undefined) =>
+const drops = (v: JsonObject) =>
+  Array.isArray(v.rifts) &&
+  v.rifts.every(rift) &&
+  Array.isArray(v.pickups) &&
+  v.pickups.every(pickup) &&
+  Array.isArray(v.moonfalls) &&
+  v.moonfalls.every(moonfall);
+
+const director = (v: JsonValue | undefined): v is DirectorCheckpoint =>
   isJsonObject(v) &&
-  integer(v.biome) &&
-  v.biome >= 1 &&
-  integer(v.depth) &&
-  roomType(v.type) &&
-  Array.isArray(v.offers) &&
-  v.offers.every(roomType);
+  integer(v.night) &&
+  v.night >= 1 &&
+  (v.phase === "calm" || v.phase === "night") &&
+  nums(v, ["t", "spawnT"]) &&
+  integer(v.meteors);
 
 const mods = (v: JsonValue | undefined): v is RunMods =>
   isJsonObject(v) &&
@@ -417,6 +438,9 @@ const mods = (v: JsonValue | undefined): v is RunMods =>
     "critMult",
     "regen",
     "rage",
+    "magnet",
+    "chain",
+    "dive",
   ]);
 
 const loot = (v: JsonObject) =>
@@ -424,7 +448,7 @@ const loot = (v: JsonObject) =>
   v.relics.every(relic) &&
   Array.isArray(v.merchant) &&
   v.merchant.every(merchant) &&
-  (v.feature === null || feature(v.feature));
+  (v.fountain === null || (isJsonObject(v.fountain) && bool(v.fountain.used)));
 
 const counters = (v: JsonObject) =>
   nums(v, [
@@ -437,9 +461,9 @@ const counters = (v: JsonObject) =>
     "comboTime",
     "freeze",
     "accumulator",
+    "dry",
   ]) &&
   integer(v.nextEnemyId) &&
-  bool(v.cleared) &&
   phase(v.phase);
 
 const lastStand = (v: JsonValue | undefined) =>
@@ -505,7 +529,8 @@ const wellFormed = (v: JsonValue | undefined): v is ExpeditionCheckpoint =>
   seats(v.seats) &&
   actors(v) &&
   projectiles(v) &&
-  run(v.run) &&
+  drops(v) &&
+  director(v.director) &&
   mods(v.mods) &&
   loot(v) &&
   counters(v) &&
@@ -514,7 +539,7 @@ const wellFormed = (v: JsonValue | undefined): v is ExpeditionCheckpoint =>
 const checkpoint = (v: JsonValue | undefined): v is ExpeditionCheckpoint =>
   wellFormed(v) && references(v);
 
-/** A validated room layout, detached from the wire, or null. */
+/** A validated map, detached from the wire, or null. */
 export const readRoom = (v: JsonValue | undefined) => (room(v) ? structuredClone(v) : null);
 
 /** Strict whole-boundary admission. Neither invalid data nor a mismatched room

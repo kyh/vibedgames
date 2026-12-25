@@ -1,12 +1,20 @@
 import type Phaser from "phaser";
 
 import type { HeroDef } from "../data/heroes.ts";
+import type { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { InputState } from "../sys/input.ts";
 
 export interface SceneHooks {
-  shake: (duration: number, intensity: number) => void;
+  /** Trauma, 0..1, for everyone here; a direction pushes the view along the blow. */
+  shake: (power: number, dirX?: number, dirY?: number) => void;
+  /** Trauma that fades with distance from the local player. */
+  shakeAt: (x: number, y: number, power: number) => void;
+  /** An enemy the players brought down, however it happened. */
+  slain: (e: Enemy, dir?: number) => void;
+  /** A fresh map and its first calm. */
+  openRun: () => void;
   updateHud: () => void;
   spawnPlayer: (hero: HeroDef, grid: Grid, x: number, y: number) => Player;
   playerDie: () => void;

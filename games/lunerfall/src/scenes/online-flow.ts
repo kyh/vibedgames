@@ -2,7 +2,6 @@ import type { Scene } from "phaser";
 
 import type { HeroName } from "../data/animations.ts";
 import { HEROES } from "../data/heroes.ts";
-import { parseRoomType } from "../data/rooms.ts";
 import type { ExpeditionCheckpoint } from "../net/checkpoint.ts";
 import { parseHero } from "../net/parse.ts";
 import { NetSession } from "../net/session.ts";
@@ -17,29 +16,29 @@ import { NEUTRAL_INPUT } from "../sys/input.ts";
 import type { Input } from "../sys/input.ts";
 import { checkpointRng } from "../sys/rng.ts";
 import { VersusMatch } from "../sys/versus.ts";
-import type { RunManager } from "../sys/run.ts";
+import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { CheckpointSync } from "./checkpoint-sync.ts";
 import type { GuestSync } from "./guest-sync.ts";
 import type { HostNet } from "./host-net.ts";
 import { REVIVE_HOLD } from "./last-stand.ts";
-import type { RoomBuilder } from "./room-builder.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
 import type { VersusFlow } from "./versus-flow.ts";
+import type { WorldBuilder } from "./world-builder.ts";
 
 const RECONNECTING = "RECONNECTING…";
 
 export interface OnlineFlowDeps {
   scene: Scene;
   run: RunState;
-  expedition: RunManager;
+  director: Director;
   room: RoomState;
   seat: SeatState;
   banners: BannerHud;
   checkpoint: CheckpointSync;
   guest: GuestSync;
   hostNet: HostNet;
-  rooms: RoomBuilder;
+  builder: WorldBuilder;
   versus: VersusFlow;
   chrome: SceneChrome;
   controls: Input;
@@ -77,14 +76,14 @@ declare global {
 export class OnlineFlow {
   private readonly scene: Scene;
   private readonly run: RunState;
-  private readonly expedition: RunManager;
+  private readonly director: Director;
   private readonly room: RoomState;
   private readonly seat: SeatState;
   private readonly banners: BannerHud;
   private readonly checkpoint: CheckpointSync;
   private readonly guest: GuestSync;
   private readonly hostNet: HostNet;
-  private readonly rooms: RoomBuilder;
+  private readonly builder: WorldBuilder;
   private readonly versus: VersusFlow;
   private readonly chrome: SceneChrome;
   private readonly controls: Input;
@@ -98,14 +97,14 @@ export class OnlineFlow {
   constructor(deps: OnlineFlowDeps) {
     this.scene = deps.scene;
     this.run = deps.run;
-    this.expedition = deps.expedition;
+    this.director = deps.director;
     this.room = deps.room;
     this.seat = deps.seat;
     this.banners = deps.banners;
     this.checkpoint = deps.checkpoint;
     this.guest = deps.guest;
     this.hostNet = deps.hostNet;
-    this.rooms = deps.rooms;
+    this.builder = deps.builder;
     this.versus = deps.versus;
     this.chrome = deps.chrome;
     this.controls = deps.controls;
@@ -329,10 +328,8 @@ export class OnlineFlow {
     };
     this.seat.mode = c.mode;
     this.seat.seats = { ...c.seats };
-    this.expedition.biome = c.run.biome;
-    this.expedition.depth = c.run.depth;
-    this.expedition.type = c.run.type;
-    this.rooms.buildFromNet(room, c.run.biome);
+    this.director.restore(c.director);
+    this.builder.buildFromNet(room, this.director.biome);
     const me = c.players.find((p) => p.id === sess.playerId);
 
     if (me && me.hero !== this.seat.heroName) {
@@ -344,7 +341,6 @@ export class OnlineFlow {
         me.body.x,
         me.body.y,
       );
-      this.rooms.setupCamera();
     }
 
     if (me) {
@@ -368,7 +364,6 @@ export class OnlineFlow {
     this.banners.clear();
     this.room.bossAnnounced = true;
     this.room.guest.snapT = c.t - 1;
-    this.room.guest.payoff = { clearAt: null, cleared: c.cleared, room: c.room };
     this.run.downedNet = c.lastStand
       ? { bleed: c.lastStand.bleed, rev: c.lastStand.revive / REVIVE_HOLD }
       : null;
@@ -381,7 +376,7 @@ export class OnlineFlow {
 
     this.run.score = c.score;
     this.guest.syncProgress(c);
-    this.checkpoint.syncRoomFeatures(c, true);
+    this.checkpoint.syncShrine(c, true);
     this.finishConnecting();
     this.hooks.updateHud();
 
@@ -418,7 +413,7 @@ export class OnlineFlow {
     const selfHero = parseHero(sess.players[myId]?.state?.hero) ?? this.seat.heroName;
     this.respawnBodies(selfHero, other && otherHero ? { hero: otherHero, id: other.id } : null);
 
-    this.buildOpeningRoom();
+    this.raiseOpening();
     this.finishConnecting();
     this.controls.reset();
     this.seat.guestIn = NEUTRAL_INPUT;
@@ -428,10 +423,10 @@ export class OnlineFlow {
     this.hooks.updateHud();
   }
 
-  private buildOpeningRoom() {
+  private raiseOpening() {
     if (this.seat.mode === "versus") {
       this.run.match = new VersusMatch();
-      this.rooms.buildVersus();
+      this.builder.buildVersus();
 
       if (this.seat.remote) {
         this.run.match.beginMatch();
@@ -443,9 +438,7 @@ export class OnlineFlow {
     }
 
     this.run.match = null;
-    const param = new URLSearchParams(location.search).get("room");
-    const rt = param !== null && param !== "" ? parseRoomType(param) : null;
-    this.rooms.build(rt ? this.expedition.debugEnter(rt) : this.expedition.begin());
+    this.hooks.openRun();
   }
 
   private respawnBodies(selfHero: HeroName, other: { hero: HeroName; id: string } | null) {

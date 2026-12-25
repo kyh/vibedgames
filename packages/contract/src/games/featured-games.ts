@@ -181,7 +181,7 @@ export const featuredGames: FeaturedGame[] = [
     clip: "/clips/lunerfall.mp4",
     colorScheme: "dark",
     description:
-      "A pixel-art roguelite dungeon crawl with five heroes, online co-op and first-to-three versus.",
+      "A pixel-art platform survival game: hold out each night until the moon sets, solo or in co-op, or duel first to three.",
     name: "Lunerfall",
     preview: "/covers/lunerfall.webp",
     previewPortrait: "/covers/lunerfall-portrait.webp",

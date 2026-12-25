@@ -301,11 +301,7 @@ const renderPanel = (overlay: HTMLElement) => {
   }
 
   panel.append(
-    el(
-      "div",
-      "lf-pause-resume",
-      coarse ? "tap to resume the descent" : "click or any key to resume",
-    ),
+    el("div", "lf-pause-resume", coarse ? "tap to resume" : "click or any key to resume"),
   );
   overlay.append(panel);
 };
