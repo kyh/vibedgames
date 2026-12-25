@@ -54,8 +54,6 @@ scene.add(sun, sun.target); // and remove every AmbientLight and HemisphereLight
 
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.8;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = PCFShadowMap;
 
 const dome = makeSky(renderer, scene, toSun, {
   ground: new Color(0.34, 0.17, 0.09), // what the ground bounces up
@@ -64,6 +62,20 @@ const dome = makeSky(renderer, scene, toSun, {
   zenith: new Color(0.13, 0.11, 0.11),
 });
 
+const frame = makeFrame(renderer, scene, camera, sun, {
+  base: 0,
+  density: 0.0035,
+  falloff: 12,
+  far: 500,
+  sky: new Color(0.13, 0.07, 0.036),
+  sun: 0.085,
+});
+// Every later effect starts off, so each capture shows one change.
+frame.ao.enabled = false;
+frame.fog.enabled = false;
+frame.bloom.enabled = false;
+
+// Passes 2–4 and 10. Add `palette`, then `normal`, then `rough` and `wear`, then `rim`.
 const maps = bakeDetail(); // once, behind the loading screen
 makeReal(groundMaterial, maps, {
   surface: {
@@ -86,19 +98,21 @@ makeReal(carMaterial, maps, {
   },
 });
 
+// Pass 5
+frame.ao.enabled = true;
+
+// Pass 6
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFShadowMap;
 const followSun = fitSunShadow(sun, { depth: 200, width: 90 });
-const frame = makeFrame(renderer, scene, camera, sun, {
-  base: 0,
-  density: 0.0035,
-  falloff: 12,
-  far: 500,
-  sky: new Color(0.13, 0.07, 0.036),
-  sun: 0.085,
-});
+
+// Passes 11 and 12
+frame.fog.enabled = true;
+frame.bloom.enabled = true;
 
 // each frame, in place of renderer.render(scene, camera)
 realismTime.value = seconds;
-followSun(player.position);
+followSun(player.position); // from pass 6
 dome.position.copy(camera.position);
 frame.composer.render();
 
@@ -122,13 +136,13 @@ tuning everything twice. A roughness map with no sky to reflect does nothing.
 | 2   | **Procedural noise**        | `surface.palette` on ground, rock and walls: two colours from the place, not the old flat one lightened and darkened. `strata` for layered rock.                                                       | No surface is one colour, and no repeat shows from play height.                    |
 | 3   | **Normal mapping**          | `surface.normal`: ground 0.4–0.6, rock 0.8–1, painted metal 0.05–0.15. `scale` is metres per tile, so cracks match the size of a person.                                                               | Low sun rakes across the bumps. A painted panel still looks like sheet metal.      |
 | 4   | **Roughness map**           | `surface.rough` as a range, `metalness: 1` on bare metal only, `wear` for rust and dirt. Chrome 0.08–0.3, paint 0.28–0.5, rubber and sand 0.7–0.95.                                                    | Chrome, paint, rubber and rust can be told apart in a greyscale capture.           |
-| 5   | **Ambient occlusion**       | On in `makeFrame`. Set `radius` to about half a character's width through `frame.ao.updateGtaoMaterial`.                                                                                               | Gaps, wheel arches and rock bases darken. Open flat ground does not.               |
+| 5   | **Ambient occlusion**       | `frame.ao.enabled = true`. Set `radius` to about half a character's width through `frame.ao.updateGtaoMaterial`.                                                                                       | Gaps, wheel arches and rock bases darken. Open flat ground does not.               |
 | 6   | **Soft directional shadow** | `castShadow` / `receiveShadow` on, `fitSunShadow` as narrow as the play view allows. `softness` 2–4.                                                                                                   | Nothing floats. Shadow edges stay still while the player moves.                    |
 | 7   | **Subsurface scattering**   | `backlight` on thin things: flags, sails, leaves, ears, tents. `color` is the cloth's own hue, brighter; `strength` 0.3–0.6; `shadowRange` is the shadow camera's depth. Material `side: DoubleSide`.  | Facing the sun, the flag glows with its folds still visible.                       |
 | 8   | **Planar reflection**       | `makeWater` on one flat sheet per view. It draws the scene twice.                                                                                                                                      | At a low angle the world is mirrored; looking down you see the bed.                |
 | 9   | **Water caustics**          | `caustics` on whatever lies under the water: the bed and the rocks in it. `level` is the water's height.                                                                                               | Bright ripples drift over sunken rocks, fade with depth, and stop in shadow.       |
 | 10  | **Fresnel rim light**       | `rim` on characters, vehicles and props, strength 0.2–0.4. Never on ground, walls or large flat panels: at a grazing angle the whole face lights up.                                                   | In shade the hero's outline separates from the background.                         |
-| 11  | **Volumetric fog**          | The fog look in `makeFrame`. Set `scene.fog = null`. Raise `density` until the farthest landmark is half gone, no more. Keep `sky` well under the sun's share, or shafts drown.                        | Distance steps back in layers, and something tall in front of the sun cuts a beam. |
+| 11  | **Volumetric fog**          | `frame.fog.enabled = true`, `scene.fog = null`. Raise `density` until the farthest landmark is half gone, no more. Keep `sky` well under the sun's share, or shafts drown.                             | Distance steps back in layers, and something tall in front of the sun cuts a beam. |
 | 12  | **Emissive bloom**          | Give real light sources HDR colour (2–6): flames, lamps, screens. Flat cones become additive cores (`vfx`). Pair each big one with a pooled point light. Bloom stays at threshold 1, strength 0.3–0.4. | Only sources and glints glow. The ground near a flame takes its colour.            |
 
 After each pass, capture the same three frames and put them beside the
@@ -152,8 +166,8 @@ Rendering doesn't change shapes, and flat shading was hiding them.
 - **Speed.** Photoreal ground passing without blur or dust looks slower than
   flat colour did. Re-check it with `game-feel`.
 - **Models that already have textures.** Leave out `palette`: the noise then
-  varies the model's own colour. A model with its own normal map keeps it
-  only if you leave out `surface` and use `rim` or `caustics` alone.
+  varies the model's own colour. Leave out `normal` and `rough` too when it
+  has its own normal and roughness maps; they are kept.
 
 ## 5. Keep the game playable
 
@@ -188,8 +202,8 @@ Quality tiers, budgets and adaptive scaling: `ship-ready` →
 ## Traps
 
 - **The pattern swims over a moving object**: it needs `space: "object"`.
-  Moving instanced meshes have no per-instance normals in that mode; keep
-  their `normal` at 0.
+  Instanced meshes work in that mode, but every instance wears the same patch
+  of pattern.
 - **`makeReal` replaces `onBeforeCompile`.** A material that already injects
   code (wind, dissolve) needs the two merged by hand.
 - **Everything looks grey and washed out**: a second tone curve in a post

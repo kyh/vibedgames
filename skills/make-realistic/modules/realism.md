@@ -168,8 +168,9 @@ export interface Surface {
   space?: "object" | "world";
   /** Ground seen from above: one projection instead of three. */
   topOnly?: boolean;
+  /** Bump strength. Leave out to keep the material's own normals. */
   normal?: number;
-  /** Roughness where the surface is worn smooth, and where it is rough. */
+  /** Smoothest and roughest patches. Leave out to keep the material's own roughness. */
   rough?: [number, number];
   /** 0–1: how dark the cracks go. */
   cracks?: number;
@@ -197,7 +198,9 @@ export const realismTime = uniform(0);
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vRealPos;
 varying vec3 vRealNormal;
-varying vec3 vRealScale;
+#ifdef REAL_OBJECT
+  varying mat3 vRealTurn;
+#endif
 varying vec3 vRealWorld;
 `;
 
@@ -213,12 +216,16 @@ const VERTEX_BODY = /* glsl */ `
   realWorld = modelMatrix * realWorld;
   vRealWorld = realWorld.xyz;
   #ifdef REAL_OBJECT
-    // Metres in the object's own frame: rides along, ignores mesh.scale.
-    vRealScale = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
-    vRealPos = position * vRealScale;
-    vRealNormal = objectNormal / vRealScale;
+    // Metres in the object's own frame: rides along, ignores its scale.
+    mat3 turn = mat3(modelViewMatrix);
+    #ifdef USE_INSTANCING
+      turn = turn * mat3(instanceMatrix);
+    #endif
+    vec3 size = vec3(length(turn[0]), length(turn[1]), length(turn[2]));
+    vRealPos = position * size;
+    vRealNormal = objectNormal / size;
+    vRealTurn = mat3(turn[0] / size.x, turn[1] / size.y, turn[2] / size.z);
   #else
-    vRealScale = vec3(1.0);
     vRealPos = vRealWorld;
     vRealNormal = mat3(modelMatrix) * realN;
   #endif
@@ -228,7 +235,9 @@ const VERTEX_BODY = /* glsl */ `
 const FRAGMENT_HEAD = /* glsl */ `
 varying vec3 vRealPos;
 varying vec3 vRealNormal;
-varying vec3 vRealScale;
+#ifdef REAL_OBJECT
+  varying mat3 vRealTurn;
+#endif
 varying vec3 vRealWorld;
 uniform sampler2D uRealNoise;
 uniform sampler2D uRealNormal;
@@ -241,9 +250,6 @@ uniform vec2 uRealBack;  // strength, shadow offset
 uniform vec4 uRealCaustic; // level, scale, strength, depth
 uniform vec2 uRealRim;   // power, strength
 uniform float uRealTime;
-#if defined(REAL_OBJECT) && !defined(USE_NORMALMAP_OBJECTSPACE)
-  uniform mat3 normalMatrix;
-#endif
 
 vec3 realBlend;
 vec4 realSample(sampler2D map, vec3 p) {
@@ -293,19 +299,25 @@ const FRAGMENT_COLOR = /* glsl */ `
   float realWorn = smoothstep(1.0 - uRealWear.x, 1.12 - uRealWear.x, realNear.a * 0.7 + realFar.b * 0.3 + realNear.g * 0.1);
   realAlbedo = mix(realAlbedo, uRealWearColor * (0.6 + 0.8 * realNear.b), realWorn);
   diffuseColor.rgb = realAlbedo;
-  float realNormalLength;
-  float realFarLength;
-  vec3 realBump = realSlope(realP, realNormalLength) + 0.6 * realSlope(realP * 0.137 + 0.31, realFarLength);
+  #ifdef REAL_BUMP
+    float realNormalLength;
+    float realFarLength;
+    vec3 realBump = realSlope(realP, realNormalLength) + 0.6 * realSlope(realP * 0.137 + 0.31, realFarLength);
+  #endif
 #endif
 `;
 
 const FRAGMENT_ROUGHNESS = /* glsl */ `
 #include <roughnessmap_fragment>
 #ifdef REAL_SURFACE
+  #ifdef REAL_ROUGH
   roughnessFactor = mix(uRealRough.x, uRealRough.y, clamp(realNear.b * 0.5 + realFar.a * 0.7 - 0.1, 0.0, 1.0));
+  #endif
   roughnessFactor = mix(roughnessFactor, uRealWear.y, realWorn);
+  #ifdef REAL_BUMP
   // Mips shorten averaged normals. Turn the lost bumps into roughness so distance never sparkles.
   roughnessFactor = min(1.0, sqrt(roughnessFactor * roughnessFactor + max(0.0, 1.0 - realNormalLength) * uRealShape.y));
+  #endif
 #endif
 `;
 
@@ -318,10 +330,10 @@ const FRAGMENT_METALNESS = /* glsl */ `
 
 const FRAGMENT_NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
-#ifdef REAL_SURFACE
+#ifdef REAL_BUMP
   vec3 realBent = normalize(realN + realBump * uRealShape.y);
   #ifdef REAL_OBJECT
-    normal = normalize(normalMatrix * (realBent * vRealScale)) * faceDirection;
+    normal = normalize(vRealTurn * realBent) * faceDirection;
   #else
     normal = normalize((viewMatrix * vec4(realBent, 0.0)).xyz) * faceDirection;
   #endif
@@ -394,7 +406,7 @@ export const makeReal = <M extends MeshStandardMaterial>(
     uRealRough: uniform(new Vector2(...(surface?.rough ?? [0.7, 0.95]))),
     uRealShape: uniform([
       1 / (surface?.scale ?? 1),
-      surface?.normal ?? 1,
+      surface?.normal ?? 0,
       surface?.cracks ?? 0,
       surface?.strata ?? 0,
     ]),
@@ -407,6 +419,8 @@ export const makeReal = <M extends MeshStandardMaterial>(
     surface?.space === "object" && "REAL_OBJECT",
     surface?.topOnly && "REAL_TOP",
     surface?.palette && "REAL_PALETTE",
+    surface?.normal && "REAL_BUMP",
+    surface?.rough && "REAL_ROUGH",
     backlight && "REAL_BACKLIGHT",
     caustics && "REAL_CAUSTICS",
     rim && "REAL_RIM",
@@ -450,12 +464,13 @@ export const makeSky = (
   look: SkyLook,
   radius = 900,
 ) => {
+  const disc = uniform(1);
   const material = new ShaderMaterial({
     depthWrite: false,
     fog: false,
     side: BackSide,
     uniforms: {
-      uDisc: uniform(1),
+      uDisc: disc,
       uGround: uniform(look.ground),
       uHorizon: uniform(look.horizon),
       uSun: uniform(look.sun),
@@ -489,11 +504,11 @@ export const makeSky = (
   const envScene = new Scene();
   envScene.add(dome);
   // The light already is the sun. A disc in the map too would light everything twice.
-  material.uniforms.uDisc!.value = 0;
+  disc.value = 0;
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(envScene, 0, 1, radius * 2).texture;
   pmrem.dispose();
-  material.uniforms.uDisc!.value = 1;
+  disc.value = 1;
   scene.add(dome);
   return dome;
 };
@@ -546,6 +561,7 @@ export const makeWater = (
 ) => {
   const water = new Reflector(geometry, {
     clipBias: 0.003,
+    color: 0xff_ff_ff,
     textureHeight: height,
     textureWidth: width,
     shader: {
@@ -590,11 +606,12 @@ export const makeWater = (
         }`,
     },
   });
-  const material = water.material as ShaderMaterial;
-  material.uniforms.color!.value = new Color(1, 1, 1);
-  // Reflector clones the uniforms, and a cloned texture never uploads: assign it here.
-  material.uniforms.uNormal!.value = maps.normal;
-  material.uniforms.uTime = realismTime;
+  const { material } = water;
+  if (!(material instanceof ShaderMaterial)) {
+    throw new TypeError("Reflector changed: expected a ShaderMaterial");
+  }
+  // Reflector clones the uniforms, and a cloned texture never uploads: assign them here.
+  Object.assign(material.uniforms, { uNormal: uniform(maps.normal), uTime: realismTime });
   material.transparent = true;
   material.premultipliedAlpha = true;
   material.depthWrite = false;
@@ -610,6 +627,7 @@ void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 /** Renders the scene once, multisampled and HDR, and keeps the depth for the passes after it. */
 class ScenePass extends Pass {
+  readonly depth = new DepthTexture(1, 1, UnsignedIntType);
   readonly target: WebGLRenderTarget;
   private readonly camera: Camera;
   private readonly quad: FullScreenQuad;
@@ -621,7 +639,7 @@ class ScenePass extends Pass {
     this.camera = camera;
     this.needsSwap = false;
     this.target = new WebGLRenderTarget(1, 1, {
-      depthTexture: new DepthTexture(1, 1, UnsignedIntType),
+      depthTexture: this.depth,
       samples,
       type: HalfFloatType,
     });
@@ -685,6 +703,7 @@ class SunFogPass extends Pass {
     uLow: uniform(new Vector2(1, 1)),
     uNearFar: uniform(new Vector2()),
     uShadowMatrix: uniform(new Matrix4()),
+    uShadowed: uniform(false),
     uSky: uniform(new Color()),
     uSun: uniform(new Color()),
     uToSun: uniform(new Vector3()),
@@ -721,9 +740,11 @@ class SunFogPass extends Pass {
           uniform sampler2D tDepth;
           uniform sampler2DShadow tShadow;
           uniform mat4 uFromClip, uShadowMatrix;
+          uniform bool uShadowed;
           uniform vec3 uEye, uToSun, uSun, uSky;
           uniform float uDensity, uFalloff, uBase, uFar;
           float lit(vec3 p) {
+            if (!uShadowed) return 1.0;
             vec3 s = (uShadowMatrix * vec4(p, 1.0)).xyz;
             if (any(lessThan(s, vec3(0.0))) || any(greaterThan(s, vec3(1.0)))) return 1.0;
             return texture(tShadow, vec3(s.xy, s.z - 0.001));
@@ -799,7 +820,10 @@ class SunFogPass extends Pass {
     const u = this.uniforms;
     const { camera, look, sun } = this;
     u.tScene.value = read.texture;
-    u.tShadow.value = sun.shadow.map?.depthTexture ?? null;
+    // three keeps the last map after shadows are switched off. Don't cut shafts from a stale one.
+    const map = renderer.shadowMap.enabled && sun.castShadow ? sun.shadow.map : null;
+    u.tShadow.value = map?.depthTexture ?? null;
+    u.uShadowed.value = u.tShadow.value !== null;
     u.uBase.value = look.base;
     u.uDensity.value = look.density;
     u.uFalloff.value = look.falloff;
@@ -835,7 +859,7 @@ export const makeFrame = (
 ) => {
   const composer = new EffectComposer(renderer);
   const base = new ScenePass(scene, camera, samples);
-  const depth = base.target.depthTexture!;
+  const { depth } = base;
 
   const ao = new GTAOPass(scene, camera, 1, 1, { depthTexture: depth });
   ao.updateGtaoMaterial({
