@@ -117,7 +117,7 @@ export class HubView {
         },
       },
     });
-    mast.append(this.bank, utilities);
+    mast.append(this.bank, element("h1", "lf-hub-logo", "LUNERFALL"), utilities);
     this.content.append(mast);
 
     const roster = element("section", "lf-hub-roster");
@@ -263,7 +263,7 @@ export class HubView {
       element(
         "p",
         "lf-hub-help-modes",
-        "Hold out each night until the moon sets, then spend shards at the shrine. Every fifth night a boss holds the moon up. In the air, down and attack dives into a slam. Versus: first to three rounds.",
+        "Hold out each night until the moon sets, then spend shards at the shrine: hold down at a relic to take it. Every fifth night a boss holds the moon up. In the air, down and attack dives into a slam. Versus: first to three rounds.",
       ),
       this.hint,
       this.records,

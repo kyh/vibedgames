@@ -227,6 +227,7 @@ const shuffled = (seed: number) => {
 /** The whole survival map for one run: a shrine with two districts on each side, no walls between them. */
 export const genWorld: (seed: number) => World = (seed) => {
   const grid = new Grid(WORLD_COLS, WORLD_ROWS);
+  grid.rim = WALL;
   const { kinds, roll } = shuffled(seed);
   grid.fill(0, GROUND, WORLD_COLS - 1, WORLD_ROWS - 1, CELL.solid);
   grid.fill(0, 0, WALL - 1, WORLD_ROWS - 1, CELL.solid);

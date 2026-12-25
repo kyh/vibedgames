@@ -26,7 +26,8 @@ controller.
 surges; enemies climb after you; pieces of the moon fall with a relic, a heart or
 shards inside and burn out if nobody comes. **Dawn** burns off what is left.
 **Calm:** sixteen seconds at the shrine: one drink from the spring, up to three
-relics at prices that rise each night. **Every fifth night** a boss holds the
+relics at prices that rise each night, taken by holding down in front of one (so
+nobody buys by running past). The first calm is ten seconds with nothing for sale. **Every fifth night** a boss holds the
 moon up until it dies, and the map turns to the next biome in place.
 
 ## The map

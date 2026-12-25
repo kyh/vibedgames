@@ -29,7 +29,7 @@ export class BootScene extends Scene {
       this.load.aseprite(key, `sprites/ase/${key}.webp`, `sprites/ase/${key}.json`);
     }
 
-    for (const img of ["tiles", "props", "backdrop", "bamboo", "bushes", "rocks", "tree"]) {
+    for (const img of ["tiles", "props", "title", "bamboo", "bushes", "rocks", "tree"]) {
       this.load.image(`env:${img}`, `sprites/env/${img}.webp`);
     }
 
@@ -44,7 +44,6 @@ export class BootScene extends Scene {
       frameHeight: 16,
       frameWidth: 182,
     });
-    this.load.image("fx:arrow", "sprites/fx/arrow.webp");
     this.load.font("Luner Pixel", "fonts/silkscreen-regular.ttf", "truetype");
   }
 

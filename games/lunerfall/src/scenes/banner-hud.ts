@@ -26,6 +26,9 @@ const BANNER_COLORS = {
   status: "#34e5c8",
 } satisfies Record<BannerKind, string>;
 
+const ROW = 50;
+const CRITICAL_ROW = 92;
+
 interface BannerEntry {
   kind: BannerKind;
   text: string;
@@ -49,7 +52,10 @@ export class BannerHud {
   private readonly scene: Scene;
   private readonly run: RunState;
   private readonly hooks: SceneHooks;
+  /** The line itself, with a smaller one under it; one block, never two. */
   text!: Phaser.GameObjects.Text;
+  sub!: Phaser.GameObjects.Text;
+  private shown = true;
   active: BannerEntry | null = null;
   pending: PendingObjective | null = null;
 
@@ -60,19 +66,31 @@ export class BannerHud {
   }
 
   mount() {
-    this.text = this.scene.add
-      .text(BASE_W / 2, BASE_H * 0.36, "", {
-        color: "#34e5c8",
+    this.text = this.line(16, "#34e5c8");
+    this.sub = this.line(8, "#d8dee6");
+  }
+
+  private line(size: 8 | 16, color: string) {
+    return this.scene.add
+      .text(BASE_W / 2, ROW, "", {
+        color,
         fontFamily: PIXEL_FONT,
-        fontSize: "16px",
+        fontSize: `${size}px`,
         lineSpacing: 4,
         stroke: "#05070b",
-        strokeThickness: 3,
+        strokeThickness: size === 16 ? 3 : 2,
       })
-      .setOrigin(0.5)
+      .setOrigin(0.5, 0)
       .setScrollFactor(0)
-      .setDepth(80)
+      .setDepth(101)
       .setAlpha(0);
+  }
+
+  /** Room for something else in the same place: a relic's card, an open build. */
+  setShown(shown: boolean) {
+    this.shown = shown;
+    this.text.setVisible(shown);
+    this.sub.setVisible(shown);
   }
 
   show(text: string, ms: number, kind: BannerKind) {
@@ -107,13 +125,33 @@ export class BannerHud {
 
   private begin(entry: BannerEntry) {
     this.active = entry;
+    const [head = "", ...rest] = entry.text.split("\n");
+    const pin = this.hooks.pinScale();
+    const row = entry.kind === "critical" ? CRITICAL_ROW : ROW;
+    const y = (row - BASE_H / 2) * pin + BASE_H / 2;
     this.text
-      .setText(entry.kind === "arrival" ? `THE MOON WILL NOT FALL\n${entry.text}` : entry.text)
+      .setText(head)
+      .setFontSize(entry.kind === "status" ? 8 : 16)
       .setWordWrapWidth(BASE_W - 36, true)
       .setAlign("center")
       .setColor(BANNER_COLORS[entry.kind])
       .setAlpha(1)
-      .setScale(this.hooks.pinScale());
+      .setY(y)
+      .setScale(pin);
+    this.sub
+      .setText(rest.join("\n"))
+      .setWordWrapWidth(BASE_W - 60, true)
+      .setAlign("center")
+      .setAlpha(rest.length > 0 ? 1 : 0)
+      .setY(y + (this.text.height + 3) * pin)
+      .setScale(pin);
+    this.setShown(this.shown || entry.kind === "critical");
+  }
+
+  private hide() {
+    this.active = null;
+    this.text.setAlpha(0).setScale(this.hooks.pinScale());
+    this.sub.setAlpha(0);
   }
 
   update(ms: number) {
@@ -134,8 +172,7 @@ export class BannerHud {
     active.age += ms;
 
     if (active.age >= active.hold + 350) {
-      this.active = null;
-      this.text.setAlpha(0).setScale(this.hooks.pinScale());
+      this.hide();
       const { pending } = this;
       this.pending = null;
 
@@ -154,18 +191,17 @@ export class BannerHud {
         : 1;
 
     this.text.setAlpha(alpha).setScale(this.hooks.pinScale() * settle);
+    this.sub.setAlpha(this.sub.text === "" ? 0 : alpha);
   }
 
   clear() {
-    this.active = null;
+    this.hide();
     this.pending = null;
-    this.text.setAlpha(0).setScale(this.hooks.pinScale());
   }
 
   dismiss(text: string) {
     if (this.active?.text === text) {
-      this.active = null;
-      this.text.setAlpha(0).setScale(this.hooks.pinScale());
+      this.hide();
     }
   }
 }

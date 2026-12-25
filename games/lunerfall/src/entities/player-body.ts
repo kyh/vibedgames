@@ -151,6 +151,8 @@ export class PlayerBody {
   pendingSlam: number | null = null;
   /** Landed on spikes with nothing to save it: whoever holds authority takes the heart. */
   pendingPrick = false;
+  /** Seconds spent holding down on firm ground: how an offering at the shrine is taken. */
+  kneel = 0;
   /** Falling blade first: down and attack in the air. */
   diving = false;
   journal: BodyEdge[] | null = null;
@@ -1001,6 +1003,8 @@ export class PlayerBody {
   }
 
   private stepTimers(dt: number) {
+    this.kneel = this.hDown && this.grounded && !this.downed ? this.kneel + dt : 0;
+
     if (this.grounded) {
       this.coyote = COYOTE;
       this.airDash = true;
@@ -1287,6 +1291,10 @@ export class PlayerBody {
     } else if (this.grid.solidInRect(this.x - HW - 2, t, this.x - HW, b)) {
       this.wallDir = -1;
     } else {
+      this.wallDir = 0;
+    }
+
+    if (this.wallDir !== 0 && this.grid.isRim(this.x + this.wallDir * (HW + 1))) {
       this.wallDir = 0;
     }
   }

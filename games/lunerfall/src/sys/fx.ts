@@ -4,6 +4,14 @@ import { Scenes } from "phaser";
 import { COLORS, PIXEL_FONT } from "../config.ts";
 import { SpritePool } from "./sprite-pool.ts";
 
+const calmly = () => reducedMotion?.matches === true;
+
+const mixLight = (color: number) =>
+  [0x1_00_00, 0x1_00, 1].reduce(
+    (sum, unit) => sum + Math.round((Math.floor(color / unit) % 256) / 2 + 127) * unit,
+    0,
+  );
+
 const pools = new WeakMap<Phaser.Scene, SceneFx>();
 const PARTICLES = 420;
 const ECHOES = 40;
@@ -64,6 +72,32 @@ const paintSlash = (scene: Phaser.Scene) => {
   }
 };
 
+const STAR_R = 20;
+
+const paintStar = (scene: Phaser.Scene) => {
+  const size = STAR_R * 2 + 1;
+  const texture = scene.textures.createCanvas("fx-star", size, size);
+
+  if (!texture) {
+    return;
+  }
+
+  texture.context.fillStyle = "#fff";
+
+  for (let y = -STAR_R; y <= STAR_R; y += 1) {
+    for (let x = -STAR_R; x <= STAR_R; x += 1) {
+      const d = Math.hypot(x, y) / STAR_R;
+      const point = Math.abs(Math.cos(Math.atan2(y, x) * 3.5 + 0.4)) ** 3;
+
+      if (d < 0.24 + 0.76 * point) {
+        texture.context.fillRect(x + STAR_R, y + STAR_R, 1, 1);
+      }
+    }
+  }
+
+  texture.refresh();
+};
+
 const paintScorch = (scene: Phaser.Scene) => {
   const texture = scene.textures.createCanvas("fx-scorch", 48, 5);
 
@@ -96,6 +130,7 @@ export const ensureParticleTextures = (scene: Phaser.Scene) => {
   g.destroy();
   paintSlash(scene);
   paintScorch(scene);
+  paintStar(scene);
 };
 
 interface LabelFx {
@@ -388,12 +423,15 @@ export const explosion = (
   color: number = COLORS.magenta,
 ) => {
   glow(scene, x, y, color, r / 26, 240, 62);
-  fx(scene).particles.spawn(x, y, 100, {
-    alpha: 0.85,
+  fx(scene).particles.spawn(x, y, 130, {
+    add: true,
+    color: mixLight(color),
     depth: 63,
-    end: 1.35,
-    key: "fx-dot",
-    sx: r * 0.065,
+    end: 0.35,
+    key: "fx-star",
+    rotation: Math.random() * Math.PI,
+    spin: calmly() ? 0 : 5,
+    sx: Math.min(1.5, r / 26),
   });
   impactRing(scene, x, y, color, r);
   hitSpark(scene, x, y, color, 14);
@@ -403,8 +441,6 @@ export const explosion = (
     smoke(scene, x, y, Math.cos(a) * r * 0.65, Math.sin(a) * r * 0.35 - 8, r * 0.45, color);
   }
 };
-
-const calmly = () => reducedMotion?.matches === true;
 
 /** The blade's path as light: a crescent in the hero's colour with a white edge. */
 export const slashArc = (
@@ -760,6 +796,21 @@ export const cometTail = (scene: Phaser.Scene, x: number, y: number, color: numb
       sx: 0.28 + Math.random() * 0.22,
     });
   }
+};
+
+/** The red line an arrow leaves in the air behind it. */
+export const arrowStreak = (scene: Phaser.Scene, x: number, y: number, turn: number) => {
+  fx(scene).particles.spawn(x, y, 170, {
+    add: true,
+    alpha: 0.6,
+    color: 0xff_4d_6d,
+    depth: 39,
+    end: 0.2,
+    key: "fx-shard",
+    rotation: turn,
+    sx: 3,
+    sy: 0.7,
+  });
 };
 
 export const popText = (

@@ -21,6 +21,7 @@ import { HubView } from "../hub/hub-view.ts";
 import { parseRoomCode, partyLink } from "../hub/party-link.ts";
 import { isCoarse } from "../sys/screen.ts";
 
+const PETALS = 34;
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 const randomCode = () => {
@@ -47,6 +48,8 @@ export class SelectScene extends Scene {
   private showcase: Phaser.GameObjects.Sprite | null = null;
   private backdrop: Phaser.GameObjects.Image | null = null;
   private shade: Phaser.GameObjects.Rectangle | null = null;
+  private petals: { petal: Phaser.GameObjects.Rectangle; seed: number }[] = [];
+  private grain = 1;
   private view: HubView | null = null;
   private meta: MetaState = { bestNight: 0, runs: 0, shards: 0, unlocked: [], upgrades: {} };
   private net: "off" | "coop" | "vs" = "off";
@@ -58,6 +61,7 @@ export class SelectScene extends Scene {
   private recapRoom: { code: string; mode: "coop" | "vs" } | null = null;
   private roomFull = false;
   private k = 1;
+  private plate: Phaser.GameObjects.Rectangle | null = null;
 
   constructor() {
     super("select");
@@ -87,12 +91,15 @@ export class SelectScene extends Scene {
 
     this.recapRoom = this.recap && this.net !== "off" ? { code: this.code, mode: this.net } : null;
     this.syncRoomUrl();
-    this.backdrop = this.add
-      .image(0, 0, "env:backdrop")
-      .setOrigin(0)
-      .setTint(0x73_85_a8)
-      .setAlpha(0.85);
-    this.shade = this.add.rectangle(0, 0, 1, 1, 0x05_07_0b, 0.22).setOrigin(0);
+    this.backdrop = this.add.image(0, 0, "env:title").setOrigin(0.5, 1);
+    this.shade = this.add.rectangle(0, 0, 1, 1, 0x05_07_0b, 0.18).setOrigin(0);
+    this.petals = Array.from({ length: PETALS }, (_, i) => {
+      const petal = this.add.rectangle(0, 0, 1, 1, i % 3 === 0 ? 0x34_e5_c8 : 0xe8_3f_a0);
+
+      return { petal, seed: Math.random() };
+    });
+
+    this.plate = this.add.rectangle(0, 0, 1, 1, 0x07_0b_13, 0.8).setOrigin(0);
 
     for (const name of HERO_ORDER) {
       const sprite = this.add
@@ -157,25 +164,18 @@ export class SelectScene extends Scene {
     }
   }
 
-  private readonly layout = () => {
-    const { view } = this;
+  private layRoster(view: HubView) {
+    const first = view.heroes[0]?.getBoundingClientRect();
+    const last = view.heroes.at(-1)?.getBoundingClientRect();
 
-    if (!view) {
-      return;
+    if (first && last) {
+      this.plate
+        ?.setPosition((first.left - 8) * this.k, (first.top - 4) * this.k)
+        .setDisplaySize(
+          (last.right - first.left + 16) * this.k,
+          (last.bottom - first.top + 8) * this.k,
+        );
     }
-
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
-    this.k = Math.min(1, 720 / h);
-    const rw = Math.round(w * this.k);
-    const rh = Math.round(h * this.k);
-
-    if (this.scale.width !== rw || this.scale.height !== rh) {
-      this.scale.setGameSize(rw, rh);
-    }
-
-    this.backdrop?.setDisplaySize(rw, rh);
-    this.shade?.setDisplaySize(rw, rh);
 
     for (const [index, sprite] of this.sprites.entries()) {
       const node = view.heroes[index];
@@ -200,7 +200,7 @@ export class SelectScene extends Scene {
       sprite
         .setPosition(x, y)
         .setScale(scale)
-        .setVisible(rect.bottom > 0 && art.top < h);
+        .setVisible(rect.bottom > 0 && art.top < window.innerHeight);
       let alpha = 0.9;
 
       if (selected) {
@@ -212,6 +212,34 @@ export class SelectScene extends Scene {
       sprite.setAlpha(alpha);
       sprite.setTint(locked ? 0xaa_b2_c0 : 0xff_ff_ff);
     }
+  }
+
+  private readonly layout = () => {
+    const { view } = this;
+
+    if (!view) {
+      return;
+    }
+
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.k = Math.min(1, 720 / h);
+    const rw = Math.round(w * this.k);
+    const rh = Math.round(h * this.k);
+
+    if (this.scale.width !== rw || this.scale.height !== rh) {
+      this.scale.setGameSize(rw, rh);
+    }
+
+    const { backdrop } = this;
+
+    if (backdrop) {
+      this.grain = Math.max(1, Math.ceil(Math.max(rw / backdrop.width, rh / backdrop.height)));
+      backdrop.setPosition(Math.round(rw / 2), rh).setScale(this.grain);
+    }
+
+    this.shade?.setDisplaySize(rw, rh);
+    this.layRoster(view);
 
     const hero = HERO_ORDER[this.index] ?? "axion";
     const stage = view.showcase.getBoundingClientRect();
@@ -225,8 +253,28 @@ export class SelectScene extends Scene {
       .play(`${hero}:idle`, true);
   };
 
+  private drift() {
+    const { height, width } = this.scale;
+    const now = this.time.now / 1000;
+
+    for (const { petal, seed } of this.petals) {
+      const pace = 14 + seed * 26;
+      const x = width - ((seed * 7919 + now * pace * this.grain) % (width + 20));
+      const fall = (seed * 104_729 + now * pace * 0.5 * this.grain) % (height + 20);
+      const g = this.grain;
+      petal
+        .setPosition(
+          Math.round((x + Math.sin(now + seed * 9) * 8 * g) / g) * g,
+          Math.round(fall / g) * g,
+        )
+        .setDisplaySize(g * (seed < 0.5 ? 2 : 1), g)
+        .setAlpha(0.35 + seed * 0.5);
+    }
+  }
+
   update() {
     this.pad?.update();
+    this.drift();
 
     if (this.view?.blocksGameInput() === true) {
       return;

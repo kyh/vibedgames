@@ -18,6 +18,8 @@ export interface SceneHooks {
   updateHud: () => void;
   spawnPlayer: (hero: HeroDef, grid: Grid, x: number, y: number) => Player;
   playerDie: () => void;
+  /** Dim the world and clear the HUD: the run is over. */
+  mourn: () => void;
   simStep: (dt: number) => void;
   sampleInput: () => InputState;
   pinScale: () => number;

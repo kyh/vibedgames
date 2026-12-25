@@ -9,7 +9,13 @@ import { gameInset, isCoarse, REDUCED_MOTION, touchHudBand } from "./sys/screen.
 
 export type OwnedRelic = Readonly<{ id: string; name: string; desc: string }>;
 
-export type RelicOffer = Readonly<{ name: string; desc: string; price: number }>;
+export type RelicOffer = Readonly<{
+  name: string;
+  desc: string;
+  price: number;
+  /** How far through kneeling for it, 0..1. */
+  taking: number;
+}>;
 
 export type NightView = Readonly<{
   night: number;
@@ -389,7 +395,7 @@ export class SurvivalHud {
     const late = !night.calm && night.left <= 8;
     this.title
       .setPosition(BASE_W / 2, 6 + this.inset.top)
-      .setText(night.calm ? `${biomeName}  -  NIGHT ${night.night} NEARS` : `NIGHT ${night.night}`)
+      .setText(night.calm ? `${biomeName}  -  NIGHT ${night.night} IN` : `NIGHT ${night.night}`)
       .setColor(night.calm ? "#a6b6c9" : "#f4f7fb");
     this.bar(x, y, CLOCK_W, 2, night.done, night.calm ? 0x5f_70_88 : COLORS.teal);
     const mx = x + Math.round(CLOCK_W * Math.min(1, night.done));
@@ -443,8 +449,16 @@ export class SurvivalHud {
       .setText(offer.desc);
     this.offerHint
       .setPosition(x, this.offerEffect.y + this.offerEffect.height + 1)
-      .setText(short > 0 ? `${short} MORE SHARDS` : `WALK IN TO TAKE  -  ${offer.price} SHARDS`)
+      .setText(
+        short > 0
+          ? `${short} MORE SHARDS`
+          : `HOLD ${isCoarse() ? "DOWN" : "S"} TO TAKE  -  ${offer.price} SHARDS`,
+      )
       .setColor(short > 0 ? "#ff8b8b" : TEAL);
+
+    if (short <= 0) {
+      this.bar(x - 30, this.offerHint.y + 13, 60, 2, offer.taking, COLORS.teal);
+    }
   }
 
   private updateBuild(relics: readonly OwnedRelic[]) {

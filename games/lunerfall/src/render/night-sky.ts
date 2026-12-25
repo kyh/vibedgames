@@ -194,7 +194,7 @@ export class NightSky {
     this.moon
       .setPosition(x, y)
       .setTint(tone)
-      .setAlpha(0.3 + 0.7 * dark);
+      .setAlpha(0.42 + 0.58 * dark);
 
     for (const [i, h] of this.halos.entries()) {
       h.setPosition(x, y)

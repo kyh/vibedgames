@@ -81,11 +81,26 @@
     monospace;
   overflow-wrap: anywhere;
 }
+.lf-hub-logo {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: #f4f7fb;
+  font:
+    400 clamp(32px, 5.4vw, 72px)/1 "Luner Pixel",
+    monospace;
+  text-align: center;
+  text-shadow:
+    0 0.045em #b9c6dd,
+    0 0.09em #5a6478,
+    0 0.16em var(--ink),
+    0.045em 0.16em var(--ink),
+    -0.045em 0.16em var(--ink);
+}
 .lf-hub-utilities {
   display: flex;
   flex: none;
   gap: 8px;
-  margin-left: auto;
 }
 .lf-hub-roster {
   grid-column: 1;
@@ -108,6 +123,20 @@
   background: var(--hero, #34e5c8);
   opacity: 0.5;
   clip-path: var(--step);
+}
+.lf-hub-blurb,
+.lf-hub-name,
+.lf-hub-cost,
+.lf-hub-connection {
+  text-shadow:
+    -2px 0 var(--ink),
+    2px 0 var(--ink),
+    0 -2px var(--ink),
+    0 2px var(--ink),
+    2px 2px var(--ink),
+    -2px -2px var(--ink),
+    2px -2px var(--ink),
+    -2px 2px var(--ink);
 }
 .lf-hub-hero-title {
   color: var(--teal);
@@ -605,7 +634,15 @@ body.lf-in-hub #rotate {
   }
   .lf-hub-mast {
     width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 8px;
+  }
+  .lf-hub-logo {
+    flex: 1 0 100%;
+    order: 1;
+    padding: 6px 0 10px;
+    font-size: clamp(36px, 12.5vw, 64px);
   }
   .lf-hub-bank {
     padding: 8px;
@@ -647,7 +684,9 @@ body.lf-in-hub #rotate {
   }
   .lf-hub-name {
     padding-top: 7px;
-    font-size: 9px;
+    font-size: 8px;
+    text-overflow: clip;
+    overflow: visible;
   }
   .lf-hub-cost {
     font-size: 8px;
@@ -678,6 +717,9 @@ body.lf-in-hub #rotate {
   }
   .lf-hub-bank {
     font-size: 10px;
+  }
+  .lf-hub-logo {
+    font-size: clamp(24px, 4.6vw, 44px);
   }
   .lf-hub-showcase {
     height: clamp(76px, calc(100dvh - 286px), 170px);

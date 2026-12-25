@@ -202,13 +202,13 @@ const bury = (ctx: CanvasRenderingContext2D, grid: Grid, pal: BiomePalette) => {
 
         for (let px = 0; px < TILE; px += 2) {
           const wave = Math.round(Math.sin((x + px) * 0.031) * 4 + Math.sin((x + px) * 0.083) * 2);
-          ctx.fillStyle = css(glow, hash(x + px + cy * 3.3) < 0.62 ? 0.1 : 0.04);
+          ctx.fillStyle = css(glow, hash(x + px + cy * 3.3) < 0.62 ? 0.16 : 0.07);
           ctx.fillRect(x + px, y + 7 + wave, 2, 1);
         }
 
         const roll = hash(cx * 4.7 + cy * 23.9);
 
-        if (roll < 0.045) {
+        if (roll < 0.075) {
           drawVein(ctx, x + 8, y + 8, glow, roll * 900);
         }
       }

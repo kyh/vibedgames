@@ -373,6 +373,7 @@ const shrine: Beat = {
       seed: 110,
     });
     const hop = stallJumper(260);
+    let arrived = Number.POSITIVE_INFINITY;
 
     return {
       camera: () => {
@@ -381,7 +382,20 @@ const shrine: Beat = {
       script: (t) => {
         const { x } = gs.trailerWorld().p1;
 
-        return solo(inp({ jumpHeld: true, jumpPressed: hop(t, x, true), right: x < MID + 70 }));
+        if (x >= MID - 4) {
+          arrived = Math.min(arrived, t);
+        }
+
+        const down = t >= arrived && t < arrived + 700;
+
+        return solo(
+          inp({
+            down,
+            jumpHeld: !down,
+            jumpPressed: !down && hop(t, x, true),
+            right: !down && x < MID + 70,
+          }),
+        );
       },
     };
   },

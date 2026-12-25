@@ -14,7 +14,9 @@ import type { EnemyState } from "./enemy-body.ts";
 import { Rim } from "./rim.ts";
 
 const TELL = 0xff_4d_6d;
-const EDGE = 0xb8_3a_72;
+const EDGE = 0xe0_46_7c;
+const HIDE = 0xf0_a4_bc;
+const PLAIN = 0xff_ff_ff;
 
 export class Enemy {
   readonly body: EnemyBody;
@@ -28,9 +30,13 @@ export class Enemy {
   constructor(scene: Phaser.Scene, grid: Grid, kind: EnemyKind, x: number, y: number) {
     this.body = new EnemyBody(kind, grid, x, y);
     this.sprite = scene.add.sprite(x, y, kind.name);
-    this.sprite.setOrigin(0.5, ENEMY_ORIGIN_Y).setScale(ENEMY_SCALE).setDepth(8);
+    this.sprite.setOrigin(0.5, ENEMY_ORIGIN_Y).setScale(ENEMY_SCALE).setDepth(8).setTint(HIDE);
     this.sprite.play(`${kind.name}:spawn`);
     this.rim = new Rim(this.sprite);
+  }
+
+  private get skin() {
+    return this.baseTint === PLAIN ? HIDE : this.baseTint;
   }
 
   private clip(state: EnemyState, moving: boolean) {
@@ -160,7 +166,7 @@ export class Enemy {
       this.rim.update(TELL, 1);
     } else {
       const elite = this.baseTint !== 0xff_ff_ff;
-      this.rim.update(elite ? this.baseTint : EDGE, elite ? 0.95 : 0.6);
+      this.rim.update(elite ? this.baseTint : EDGE, elite ? 0.95 : 0.8);
     }
   }
 
@@ -185,7 +191,7 @@ export class Enemy {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
       this.flashing = true;
     } else if (!flash && this.flashing) {
-      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.skin).setTintMode(TintModes.MULTIPLY);
       this.flashing = false;
     }
   }
@@ -199,7 +205,7 @@ export class Enemy {
     this.baseTint = tint;
 
     if (!this.flashing) {
-      this.sprite.setTint(tint).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.skin).setTintMode(TintModes.MULTIPLY);
     }
   }
 
@@ -219,7 +225,7 @@ export class Enemy {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
       this.flashing = true;
     } else if (!p.flash && this.flashing) {
-      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.skin).setTintMode(TintModes.MULTIPLY);
       this.flashing = false;
     }
   }

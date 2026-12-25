@@ -48,7 +48,7 @@ export class LastStand {
     if (ls && !this.run.downedNet) {
       const mine = downedId === this.seat.session?.playerId;
       sfx.downed();
-      this.banners.show(mine ? "YOU'RE DOWN — HOLD ON" : "ALLY DOWN — REVIVE!", 1800, "critical");
+      this.banners.show(mine ? "YOU'RE DOWN! HOLD ON" : "ALLY DOWN! REVIVE!", 1800, "critical");
     } else if (!ls && this.run.downedNet && hearts > 0) {
       sfx.revive();
       this.banners.show("REVIVED", 1200, "critical");
@@ -74,7 +74,7 @@ export class LastStand {
     impactRing(this.scene, pl.x, pl.y - 11, COLORS.magenta, 30);
     sfx.downed();
     this.banners.show(
-      pl === this.seat.player ? "YOU'RE DOWN — HOLD ON" : "ALLY DOWN — REVIVE!",
+      pl === this.seat.player ? "YOU'RE DOWN! HOLD ON" : "ALLY DOWN! REVIVE!",
       1800,
       "critical",
     );

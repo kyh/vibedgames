@@ -11,12 +11,13 @@ export interface BossKind {
   ranged: boolean;
   charges: boolean;
   adds: readonly EnemyName[];
-  banner: string;
+  /** What it brings, said once as it arrives; its name stands over its life. */
+  epithet: string;
 }
 
 const SALAMANDER: BossKind = {
   adds: ["warrior", "archer"],
-  banner: "SALAMANDER",
+  epithet: "THE GROUND BURNS",
   cd: [1.15, 0.7],
   charges: false,
   fan: 1,
@@ -32,7 +33,7 @@ export const BOSS_KINDS: readonly BossKind[] = [
   SALAMANDER,
   {
     adds: ["bomber", "bomber"],
-    banner: "CINDERKING - relentless flame",
+    epithet: "RELENTLESS FLAME",
     cd: [0.85, 0.55],
     charges: false,
     fan: 3,
@@ -45,7 +46,7 @@ export const BOSS_KINDS: readonly BossKind[] = [
   },
   {
     adds: ["archer", "archer"],
-    banner: "RIMEWARDEN - frost barrage",
+    epithet: "FROST BARRAGE",
     cd: [0.9, 0.68],
     charges: false,
     fan: 2,
@@ -58,7 +59,7 @@ export const BOSS_KINDS: readonly BossKind[] = [
   },
   {
     adds: ["spearman", "spearman"],
-    banner: "BLIGHTMAW - venom charge",
+    epithet: "VENOM CHARGE",
     cd: [1, 0.62],
     charges: true,
     fan: 1,
@@ -71,7 +72,7 @@ export const BOSS_KINDS: readonly BossKind[] = [
   },
   {
     adds: ["warrior", "spearman", "archer"],
-    banner: "VOID SOVEREIGN - all is dust",
+    epithet: "ALL IS DUST",
     cd: [0.8, 0.5],
     charges: true,
     fan: 3,

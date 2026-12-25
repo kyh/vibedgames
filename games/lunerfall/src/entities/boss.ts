@@ -83,7 +83,7 @@ export class Boss {
       .sprite(x, y, "salamander")
       .setOrigin(0.5, HERO_ORIGIN_Y)
       .setScale(SCALE)
-      .setDepth(12)
+      .setDepth(9)
       .setTint(this.baseTint);
     this.sprite.play("salamander:idle");
   }

@@ -39,12 +39,16 @@ export interface Relic {
   id: string;
   name: string;
   desc: string;
+  /** The mark it wears at the shrine, by what it does. */
+  sign: RelicSign;
   price: number;
   rarity: Rarity;
   apply: (m: RunMods) => void;
 }
 
 const RARITY_WEIGHT = { common: 60, legendary: 10, rare: 28 } satisfies Record<Rarity, number>;
+
+export type RelicSign = "blade" | "bolt" | "fang" | "heart" | "shard" | "star" | "ward" | "wave";
 
 export const RARITY_COLOR = {
   common: 0x9f_b0_c4,
@@ -62,6 +66,7 @@ export const RELICS: Relic[] = [
     name: "Fury Brand",
     price: 22,
     rarity: "common",
+    sign: "blade",
   },
   {
     apply: (m) => {
@@ -72,6 +77,7 @@ export const RELICS: Relic[] = [
     name: "Keen Fang",
     price: 24,
     rarity: "common",
+    sign: "star",
   },
   {
     apply: (m) => {
@@ -82,6 +88,7 @@ export const RELICS: Relic[] = [
     name: "Vigor Charm",
     price: 24,
     rarity: "common",
+    sign: "heart",
   },
   {
     apply: (m) => {
@@ -92,6 +99,7 @@ export const RELICS: Relic[] = [
     name: "Ward Stone",
     price: 26,
     rarity: "common",
+    sign: "ward",
   },
   {
     apply: (m) => {
@@ -102,16 +110,18 @@ export const RELICS: Relic[] = [
     name: "Leech Sigil",
     price: 30,
     rarity: "common",
+    sign: "fang",
   },
   {
     apply: (m) => {
       m.goldMult += 0.5;
     },
-    desc: "+50% gold",
+    desc: "+50% shards",
     id: "greed",
     name: "Greed Idol",
     price: 16,
     rarity: "common",
+    sign: "shard",
   },
   {
     apply: (m) => {
@@ -122,17 +132,19 @@ export const RELICS: Relic[] = [
     name: "Mending Moss",
     price: 28,
     rarity: "common",
+    sign: "heart",
   },
   {
     apply: (m) => {
       m.magnet += 90;
       m.goldMult += 0.25;
     },
-    desc: "loot flies to you, +25% gold",
+    desc: "loot flies to you, +25% shards",
     id: "lodestone",
     name: "Lodestone",
     price: 18,
     rarity: "common",
+    sign: "shard",
   },
   {
     apply: (m) => {
@@ -143,6 +155,7 @@ export const RELICS: Relic[] = [
     name: "Comet Heel",
     price: 28,
     rarity: "common",
+    sign: "wave",
   },
   {
     apply: (m) => {
@@ -153,6 +166,7 @@ export const RELICS: Relic[] = [
     name: "Chain Spark",
     price: 44,
     rarity: "rare",
+    sign: "bolt",
   },
   {
     apply: (m) => {
@@ -163,6 +177,7 @@ export const RELICS: Relic[] = [
     name: "Moon Edge",
     price: 40,
     rarity: "rare",
+    sign: "blade",
   },
   {
     apply: (m) => {
@@ -174,6 +189,7 @@ export const RELICS: Relic[] = [
     name: "Assassin's Mark",
     price: 46,
     rarity: "rare",
+    sign: "star",
   },
   {
     apply: (m) => {
@@ -184,6 +200,7 @@ export const RELICS: Relic[] = [
     name: "Heartroot",
     price: 44,
     rarity: "rare",
+    sign: "heart",
   },
   {
     apply: (m) => {
@@ -194,6 +211,7 @@ export const RELICS: Relic[] = [
     name: "Aegis Sigil",
     price: 44,
     rarity: "rare",
+    sign: "ward",
   },
   {
     apply: (m) => {
@@ -204,16 +222,18 @@ export const RELICS: Relic[] = [
     name: "Sanguine Crown",
     price: 46,
     rarity: "rare",
+    sign: "fang",
   },
   {
     apply: (m) => {
       m.goldMult += 1;
     },
-    desc: "+100% gold",
+    desc: "+100% shards",
     id: "fortune",
     name: "Fortune Coin",
     price: 34,
     rarity: "rare",
+    sign: "shard",
   },
   {
     apply: (m) => {
@@ -224,6 +244,7 @@ export const RELICS: Relic[] = [
     name: "Blood Pact",
     price: 42,
     rarity: "rare",
+    sign: "blade",
   },
   {
     apply: (m) => {
@@ -235,6 +256,7 @@ export const RELICS: Relic[] = [
     name: "Warden's Oath",
     price: 42,
     rarity: "rare",
+    sign: "ward",
   },
   {
     apply: (m) => {
@@ -246,6 +268,7 @@ export const RELICS: Relic[] = [
     name: "Moonwell",
     price: 44,
     rarity: "rare",
+    sign: "heart",
   },
   {
     apply: (m) => {
@@ -257,6 +280,7 @@ export const RELICS: Relic[] = [
     name: "Glass Moon",
     price: 58,
     rarity: "legendary",
+    sign: "blade",
   },
   {
     apply: (m) => {
@@ -268,6 +292,7 @@ export const RELICS: Relic[] = [
     name: "Executioner",
     price: 62,
     rarity: "legendary",
+    sign: "star",
   },
   {
     apply: (m) => {
@@ -280,6 +305,7 @@ export const RELICS: Relic[] = [
     name: "Berserker's Heart",
     price: 66,
     rarity: "legendary",
+    sign: "blade",
   },
   {
     apply: (m) => {
@@ -291,6 +317,7 @@ export const RELICS: Relic[] = [
     name: "Phoenix Ember",
     price: 60,
     rarity: "legendary",
+    sign: "heart",
   },
   {
     apply: (m) => {
@@ -302,6 +329,7 @@ export const RELICS: Relic[] = [
     name: "Tempest Crown",
     price: 64,
     rarity: "legendary",
+    sign: "bolt",
   },
   {
     apply: (m) => {
@@ -312,17 +340,19 @@ export const RELICS: Relic[] = [
     name: "Wrathblood",
     price: 64,
     rarity: "legendary",
+    sign: "blade",
   },
   {
     apply: (m) => {
       m.goldMult += 1.5;
       m.crit += 0.12;
     },
-    desc: "+150% gold, +12% crit",
+    desc: "+150% shards, +12% crit",
     id: "midas",
     name: "Midas Relic",
     price: 52,
     rarity: "legendary",
+    sign: "shard",
   },
   {
     apply: (m) => {
@@ -334,6 +364,7 @@ export const RELICS: Relic[] = [
     name: "Deathbloom",
     price: 60,
     rarity: "legendary",
+    sign: "star",
   },
 ];
 

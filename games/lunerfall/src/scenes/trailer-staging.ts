@@ -203,7 +203,7 @@ export class TrailerStaging {
   private dress(hud: TrailerHudOpts) {
     this.chrome.heartsText.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
     this.chrome.infoText.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
-    this.banners.text.setVisible(hud.banner ?? false);
+    this.banners.setShown(hud.banner ?? false);
     this.chrome.comboText.setVisible(hud.combo ?? false);
 
     const parts: HudParts = {
@@ -238,6 +238,7 @@ export class TrailerStaging {
       this.chrome.heartsText,
       this.chrome.infoText,
       this.banners.text,
+      this.banners.sub,
       this.chrome.comboText,
       this.hud.root,
     ];

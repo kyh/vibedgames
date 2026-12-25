@@ -89,6 +89,6 @@ export const ENEMIES = {
     recover: 0.3,
     speed: 78,
     stopAtLedge: true,
-    windup: 0.3,
+    windup: 0.42,
   },
 } satisfies Record<EnemyName, EnemyKind>;

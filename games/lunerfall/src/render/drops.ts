@@ -1,7 +1,18 @@
 import type Phaser from "phaser";
 
+import type { RelicSign } from "../data/relics.ts";
 import type { FallKind } from "../sys/director.ts";
-import { cometTail, debris, gather, impactRing, scorch, soulBurst, sparkle } from "../sys/fx.ts";
+import {
+  cometTail,
+  debris,
+  arrowStreak,
+  explosion,
+  gather,
+  groundShock,
+  impactRing,
+  soulBurst,
+  sparkle,
+} from "../sys/fx.ts";
 import { canvasTexture, css } from "./terrain.ts";
 
 export type DropKind = "rift" | "shard" | "heart" | "meteor" | "mark" | "cache";
@@ -10,6 +21,7 @@ const MOON = 0xcf_e2_ff;
 const TEAL = 0x34_e5_c8;
 const PINK = 0xff_4d_6d;
 const GOLD = 0xff_d1_5c;
+const DANGER = 0xff_4d_6d;
 
 const FALLS: readonly FallKind[] = ["relic", "heart", "shards"];
 
@@ -38,6 +50,13 @@ const INKS = new Map(
 );
 
 const ART = {
+  "drop:arrow": [
+    ".kk........kk...",
+    "kppkkkkkkkkkwwk.",
+    ".kpppppppppqwwwk",
+    "kppkkkkkkkkkwwk.",
+    ".kk........kk...",
+  ],
   "drop:cache": [
     "......kkkk......",
     "....kkllllkk....",
@@ -80,6 +99,97 @@ const ART = {
   ],
   "drop:shard": ["..k..", ".kak.", ".kwk.", "kawgk", "kagk.", "kagk.", ".kgk.", ".kk..", ".k..."],
 };
+
+const SIGNS = {
+  "sign:blade": [
+    ".......ww",
+    "......www",
+    ".....www.",
+    "....www..",
+    "w..www...",
+    "wwwww....",
+    ".www.....",
+    "wwwww....",
+    "ww..w....",
+  ],
+  "sign:bolt": [
+    "....www..",
+    "...www...",
+    "..www....",
+    ".wwwwww..",
+    "....www..",
+    "...www...",
+    "..www....",
+    "..w......",
+    ".w.......",
+  ],
+  "sign:fang": [
+    "www...www",
+    "wwwwwwwww",
+    ".www.www.",
+    ".www.www.",
+    ".ww...ww.",
+    "..w...w..",
+    ".........",
+    "....w....",
+    "...www...",
+  ],
+  "sign:heart": [
+    ".........",
+    ".ww...ww.",
+    "wwww.wwww",
+    "wwwwwwwww",
+    "wwwwwwwww",
+    ".wwwwwww.",
+    "..wwwww..",
+    "...www...",
+    "....w....",
+  ],
+  "sign:shard": [
+    "....w....",
+    "...www...",
+    "..wwwww..",
+    ".wwwwwww.",
+    ".wwwwwww.",
+    ".wwwwwww.",
+    "..wwwww..",
+    "...www...",
+    "....w....",
+  ],
+  "sign:star": [
+    "....w....",
+    "....w....",
+    "...www...",
+    "wwwwwwwww",
+    ".wwwwwww.",
+    "..wwwww..",
+    "..wwwww..",
+    ".www.www.",
+    ".w.....w.",
+  ],
+  "sign:ward": [
+    "wwwwwwwww",
+    "wwwwwwwww",
+    "ww.www.ww",
+    "wwwwwwwww",
+    "wwwwwwwww",
+    ".wwwwwww.",
+    ".wwwwwww.",
+    "..wwwww..",
+    "....w....",
+  ],
+  "sign:wave": [
+    "....w....",
+    "....w....",
+    "..w.w.w..",
+    "...www...",
+    "....w....",
+    "w.......w",
+    ".w.....w.",
+    "wwwwwwwww",
+    ".........",
+  ],
+} satisfies Record<`sign:${RelicSign}`, readonly string[]>;
 
 const paint = (scene: Phaser.Scene, key: string, rows: readonly string[]) => {
   const width = Math.max(...rows.map((r) => r.length));
@@ -151,7 +261,7 @@ export const ensureDropArt = (scene: Phaser.Scene) => {
     return;
   }
 
-  for (const [key, rows] of Object.entries(ART)) {
+  for (const [key, rows] of [...Object.entries(ART), ...Object.entries(SIGNS)]) {
     paint(scene, key, rows);
   }
 
@@ -174,6 +284,23 @@ export const dropSprite = (scene: Phaser.Scene, kind: DropKind, x: number, y: nu
     .setDepth(DEPTHS[kind]);
 };
 
+/** An arrow in flight, drawn the same for the host and a guest. */
+export const arrowSprite = (scene: Phaser.Scene, x: number, y: number) => {
+  ensureDropArt(scene);
+
+  return scene.add.sprite(x, y, "drop:arrow").setDepth(40);
+};
+
+/** Point it down its path and leave a streak of light on the way. */
+export const flyArrow = (
+  spr: Phaser.GameObjects.Sprite,
+  p: { x: number; y: number; vx: number; vy: number },
+) => {
+  const turn = Math.atan2(p.vy, p.vx);
+  spr.setPosition(Math.round(p.x), Math.round(p.y)).setRotation(turn);
+  arrowStreak(spr.scene, p.x - Math.cos(turn) * 10, p.y - Math.sin(turn) * 10, turn);
+};
+
 export interface DropPose {
   kind: DropKind;
   x: number;
@@ -188,12 +315,7 @@ export const RIFT_TIME = 0.85;
 export const FALL_TIME = 1.6;
 
 /** Per frame: place it and let it live. */
-export const showDrop = (
-  scene: Phaser.Scene,
-  spr: Phaser.GameObjects.Sprite,
-  p: DropPose,
-  color: number,
-) => {
+export const showDrop = (scene: Phaser.Scene, spr: Phaser.GameObjects.Sprite, p: DropPose) => {
   const now = scene.time.now / 1000;
   spr.setPosition(Math.round(p.x), Math.round(p.y));
 
@@ -202,12 +324,12 @@ export const showDrop = (
       const k = Math.min(1, Math.max(0, 1 - p.left / RIFT_TIME));
       const open = k < 0.75 ? 0.15 + k * 0.6 : 0.6 + (k - 0.75) * 2.4;
       spr
-        .setTint(color)
+        .setTint(DANGER)
         .setScale(open * (1 + Math.sin(now * 46) * 0.12), 0.35 + k * 0.75)
         .setAlpha(0.55 + k * 0.45);
 
       if (Math.random() < 0.7) {
-        gather(scene, p.x, p.y - 18, color, 20 + Math.random() * 12);
+        gather(scene, p.x, p.y - 18, DANGER, 20 + Math.random() * 12);
       }
 
       break;
@@ -259,19 +381,20 @@ export const showDrop = (
 };
 
 /** What a drop leaves when it goes: the tear shuts, the moon lands, the loot is taken. */
-export const endDrop = (scene: Phaser.Scene, p: DropPose, color: number) => {
+export const endDrop = (scene: Phaser.Scene, p: DropPose) => {
   switch (p.kind) {
     case "rift": {
-      impactRing(scene, p.x, p.y - 16, color, 22);
-      sparkle(scene, p.x, p.y - 16, color, 8);
+      impactRing(scene, p.x, p.y - 16, DANGER, 22);
+      sparkle(scene, p.x, p.y - 16, DANGER, 8);
       break;
     }
 
     case "meteor": {
       const tint = FALL_COLOR[fallOf(p.code)];
       soulBurst(scene, p.x, p.y - 6, tint);
-      debris(scene, p.x, p.y - 4, MOON, 14);
-      scorch(scene, p.x, p.y, 70, tint);
+      debris(scene, p.x, p.y - 4, MOON, 22);
+      explosion(scene, p.x, p.y - 8, 44, tint);
+      groundShock(scene, p.x, p.y, 62, tint);
       break;
     }
 

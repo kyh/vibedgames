@@ -3,13 +3,13 @@ import type { EnemyName } from "../data/animations.ts";
 import { biomePalette } from "../data/biomes.ts";
 import { TILE } from "../config.ts";
 import type { Grid } from "./grid.ts";
-import { surfacesOf } from "./nav.ts";
+import { footing, surfacesOf } from "./nav.ts";
 import { rand } from "./rng.ts";
 import type { Spot } from "./world.ts";
 
 export const NIGHTS_PER_BIOME = 5;
 
-const FIRST_CALM = 5;
+const FIRST_CALM = 10;
 const CALM = 16;
 const SURGE = 14;
 const LULL_FROM = 0.68;
@@ -18,6 +18,9 @@ const FAR = 232;
 const REACH_Y = 120;
 const MAX_ALIVE = 26;
 const BOSS_ALIVE = 5;
+const MERCY = [6, 2.4, 1.2];
+const FIRST_STEPS = 9;
+const FIRST_STRIDE = 20;
 
 export type Phase = "calm" | "night";
 
@@ -76,7 +79,14 @@ export const nightLength = (night: number) =>
   isBossNight(night) ? Number.POSITIVE_INFINITY : Math.min(62, 34 + night * 4);
 
 /** Extra health per enemy, so late nights outgrow a stacked build slowly. */
-export const enemyVigor = (night: number) => Math.floor((night - 1) / 4);
+export const enemyVigor = (night: number) =>
+  Math.floor((night - 1) / 4) + Math.max(0, Math.floor((night - 12) / 2));
+
+/** Extra hearts every blow takes once no shop is left to outrun the dark. */
+export const enemyHarm = (night: number) => (night < 16 ? 0 : 1 + Math.floor((night - 16) / 10));
+
+/** Seconds the dark holds back after it lands a blow, while a new arrival finds their feet. */
+export const mercy = (night: number) => MERCY[night - 1] ?? 0.6;
 
 const surge = (t: number) => {
   const p = (t % SURGE) / SURGE;
@@ -90,7 +100,11 @@ export const pressure = (night: number, t: number, players: number) => {
     return BOSS_ALIVE * Math.min(1, t / 12) * (players > 1 ? 1.4 : 1);
   }
 
-  const base = 4.2 + night * 1.3;
+  if (night === 1 && t < FIRST_STRIDE) {
+    return t < FIRST_STEPS ? 1 : 3 * (players > 1 ? 1.45 : 1);
+  }
+
+  const base = 5.2 + night * 1.3;
 
   return Math.min(MAX_ALIVE, base * surge(t) * (players > 1 ? 1.45 : 1));
 };
@@ -123,6 +137,23 @@ export const spawnSpot = (grid: Grid, at: Spot, side: number) => {
   }
 
   return spots[Math.floor(rand() * spots.length)] ?? null;
+};
+
+const BESIDE = 60;
+
+const closeness = (dx: number) => Math.max(0, BESIDE - Math.abs(dx)) * 2;
+
+/** The nearest standing room a couple of strides from someone, on the same floor if it has any. */
+export const spotBeside = (grid: Grid, at: Spot, side: number) => {
+  const near = [side, -side].flatMap((s) => {
+    const spot = footing(grid, { x: at.x + s * BESIDE, y: at.y }, 10, 26);
+
+    return spot ? [{ miss: Math.abs(spot.y - at.y) * 3 + closeness(spot.x - at.x), spot }] : [];
+  });
+
+  const [best] = near.toSorted((a, b) => a.miss - b.miss);
+
+  return best?.spot ?? { x: at.x, y: at.y };
 };
 
 /** Keeps the clock of the run and decides what comes out of the dark, and when. */
@@ -231,7 +262,7 @@ export class Director {
         cues.push({ kind: "spawn", spawns });
       }
 
-      this.spawnT = Math.max(0.7, 2.1 - this.night * 0.08) * (0.8 + rand() * 0.4);
+      this.spawnT = Math.max(0.7, 1.8 - this.night * 0.07) * (0.8 + rand() * 0.4);
     }
 
     return cues;

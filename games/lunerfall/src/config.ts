@@ -1,12 +1,17 @@
 export const BASE_H = 270;
 export const clampAspect = (a: number) => Math.min(2.5, Math.max(1.4, a));
 
-const winAspect =
-  typeof window !== "undefined" && window.innerHeight > 0
-    ? window.innerWidth / window.innerHeight
-    : 16 / 9;
+const winAspect = () => {
+  if (typeof window === "undefined" || window.innerHeight <= 0) {
+    return 16 / 9;
+  }
 
-export const BASE_W = Math.round((BASE_H * clampAspect(winAspect)) / 2) * 2;
+  const aspect = window.innerWidth / window.innerHeight;
+
+  return aspect < 1 && window.matchMedia("(pointer: coarse)").matches ? 1 / aspect : aspect;
+};
+
+export const BASE_W = Math.round((BASE_H * clampAspect(winAspect())) / 2) * 2;
 export const TILE = 16;
 export const STEP = 1 / 60;
 export const MAX_STEPS = 5;

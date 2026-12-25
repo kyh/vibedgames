@@ -11,7 +11,9 @@ import { Boss } from "../entities/boss.ts";
 import type { Enemy } from "../entities/enemy.ts";
 import type { NetRoom } from "../net/snapshot.ts";
 import { buildParallax, FG_TREE_NAME } from "../parallax.ts";
-import { NightSky } from "../render/night-sky.ts";
+import type { Parallax } from "../parallax.ts";
+import { ensureDropArt } from "../render/drops.ts";
+import { mix, NightSky } from "../render/night-sky.ts";
 import { halo, placePads, placeProps } from "../render/props.ts";
 import { drawTerrain } from "../render/terrain.ts";
 import { WeatherField } from "../render/weather.ts";
@@ -84,7 +86,7 @@ export class WorldBuilder {
   private world: World | null = null;
   private terrain?: Phaser.GameObjects.Image;
   private dressing: Phaser.GameObjects.GameObject[] = [];
-  private parallax: Phaser.GameObjects.GameObject[] = [];
+  private parallax: Parallax | null = null;
   private painted = 0;
   private fog!: Phaser.GameObjects.Rectangle;
   private weather!: WeatherField;
@@ -191,13 +193,13 @@ export class WorldBuilder {
   private undress() {
     this.terrain?.destroy();
 
-    for (const o of [...this.dressing, ...this.parallax]) {
+    for (const o of [...this.dressing, ...(this.parallax?.objects ?? [])]) {
       this.scene.tweens.killTweensOf(o);
       o.destroy();
     }
 
     this.dressing = [];
-    this.parallax = [];
+    this.parallax = null;
   }
 
   /** Paint the standing map in a biome's colours; the ground itself does not move. */
@@ -226,15 +228,11 @@ export class WorldBuilder {
   }
 
   dropForegroundTrees() {
-    this.parallax = this.parallax.filter((t) => {
-      if (t.name !== FG_TREE_NAME) {
-        return true;
+    for (const t of this.parallax?.objects ?? []) {
+      if (t.name === FG_TREE_NAME) {
+        t.destroy();
       }
-
-      t.destroy();
-
-      return false;
-    });
+    }
   }
 
   private raise(world: World, biome: number) {
@@ -310,7 +308,8 @@ export class WorldBuilder {
     return new Boss(this.scene, this.room.grid, x, y, biome);
   }
 
-  update(dt: number) {
+  update(dt: number, dark: number) {
+    this.parallax?.setDark(dark);
     const cam = this.scene.cameras.main;
     this.weather.update(dt, cam.scrollX, cam.scrollY);
   }
@@ -363,11 +362,15 @@ export class WorldBuilder {
     const beam = halo(this.scene, 0, -34, col, 24, 0.5).setScale(0.5, 3.4);
     const base = this.scene.add.rectangle(0, 0, 18, 5, COLORS.stoneEdge).setOrigin(0.5, 1);
     const rim = this.scene.add.rectangle(0, -5, 18, 1, col).setOrigin(0.5, 1);
-    const orb = this.scene.add.rectangle(0, -16, 7, 7, col).setAngle(45);
-    const core = this.scene.add.rectangle(0, -16, 3, 3, 0xff_ff_ff).setAngle(45);
+    ensureDropArt(this.scene);
+    const plate = this.scene.add.rectangle(0, -17, 15, 15, 0x0a_0c_11).setStrokeStyle(1, col);
+
+    const sign = this.scene.add
+      .image(0, -17, `sign:${relic.sign}`)
+      .setTint(mix(col, 0xff_ff_ff, 0.35));
 
     const cost = this.scene.add
-      .text(0, -26, `${price}`, {
+      .text(0, -29, `${price}`, {
         color: hex(col),
         fontFamily: PIXEL_FONT,
         fontSize: "8px",
@@ -377,15 +380,15 @@ export class WorldBuilder {
       .setOrigin(0.5, 1);
 
     const g = this.scene.add
-      .container(x, y, [beam, glow, base, rim, orb, core, cost])
+      .container(x, y, [beam, glow, base, rim, plate, sign, cost])
       .setDepth(PLAY_DEPTH - 2);
 
     this.scene.tweens.add({
       duration: 900,
       ease: "Sine.easeInOut",
       repeat: -1,
-      targets: [orb, core],
-      y: -19,
+      targets: [plate, sign],
+      y: -20,
       yoyo: true,
     });
     g.setVisible(!bought);

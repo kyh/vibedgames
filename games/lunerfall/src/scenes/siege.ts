@@ -2,6 +2,7 @@ import type { Scene } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
 import { TILE } from "../config.ts";
+import { AFFIXES } from "../data/affixes.ts";
 import { biomePalette } from "../data/biomes.ts";
 import { bossKind } from "../data/bosses.ts";
 import { ENEMIES } from "../data/enemies.ts";
@@ -24,7 +25,7 @@ import type { Moonfall, Pickup, PickupKind, Rift, RoomState } from "../state/roo
 import type { RunState } from "../state/run-state.ts";
 import { livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { enemyVigor, NIGHTS_PER_BIOME } from "../sys/director.ts";
+import { enemyVigor, NIGHTS_PER_BIOME, spotBeside } from "../sys/director.ts";
 import type { Director, FallKind, Spawn } from "../sys/director.ts";
 import {
   debris,
@@ -63,6 +64,11 @@ const HEART_CHANCE = 0.03;
 const HEART_DRY = 0.004;
 const STRAY = 430;
 const STRAY_TIME = 4;
+const STALL_TIME = 2.6;
+const STALL_SPAN = 10;
+const STALL_NEAR = 46;
+export const KNEEL = 0.32;
+const BOSS_FALL = 1.15;
 const ELBOW = 15;
 const PRICE_RISE = 0.22;
 const SUNLIGHT = 0xff_e2_a8;
@@ -91,6 +97,7 @@ export class Siege {
   private readonly screen: ScreenFx;
   private readonly hooks: SceneHooks;
   private readonly strays = new WeakMap<Enemy, number>();
+  private readonly stalls = new WeakMap<Enemy, { x: number; y: number; t: number }>();
 
   constructor(deps: SiegeDeps) {
     this.scene = deps.scene;
@@ -112,23 +119,32 @@ export class Siege {
   begin(night: number) {
     this.director.begin(night);
     this.builder.paint(this.director.biome);
-    this.openShrine();
-    this.banners.show(
-      night === 1 ? "HOLD UNTIL THE MOON FALLS" : `NIGHT ${night} NEARS`,
-      2600,
-      "status",
-    );
+
+    if (night > 1) {
+      this.openShrine();
+    }
+
+    this.banners.show("HOLD UNTIL THE MOON FALLS", 2600, "status");
   }
 
   step(dt: number) {
     const standing = livePlayers(this.seat).filter((p) => !p.body.dead && !p.body.downed);
     const alive = this.room.enemies.filter((e) => !e.body.dead).length + this.room.rifts.length;
 
-    const cues = this.director.step(dt, {
-      alive,
-      grid: this.room.grid,
-      players: standing.map((p) => ({ x: p.x, y: p.y })),
-    });
+    const falling = this.room.boss?.body.dead === true;
+
+    if (falling && this.run.bossDeadT > BOSS_FALL) {
+      this.director.bossSlain();
+      this.dawn();
+    }
+
+    const cues = falling
+      ? []
+      : this.director.step(dt, {
+          alive,
+          grid: this.room.grid,
+          players: standing.map((p) => ({ x: p.x, y: p.y })),
+        });
 
     for (const cue of cues) {
       switch (cue.kind) {
@@ -167,11 +183,6 @@ export class Siege {
     this.stepMoonfalls(dt);
     this.stepShrine();
     this.stepCrowd(dt);
-
-    if (this.room.boss?.body.dead === true && this.run.bossDeadT > 1.9) {
-      this.director.bossSlain();
-      this.dawn();
-    }
   }
 
   private nightfall(boss: boolean) {
@@ -223,7 +234,7 @@ export class Siege {
     }
 
     this.hooks.shake(0.8);
-    this.banners.show(kind.banner, 1700, "arrival");
+    this.banners.show(`THE MOON WILL NOT FALL\n${kind.epithet}`, 1250, "arrival");
   }
 
   private dawn() {
@@ -231,23 +242,7 @@ export class Siege {
     const bonus = 50 * survived;
     this.run.score += bonus;
 
-    for (const e of this.room.enemies) {
-      if (!e.body.dead) {
-        e.body.perish();
-        e.body.pendingBlast = null;
-      }
-    }
-
-    for (const r of this.room.rifts.splice(0)) {
-      r.spr.destroy();
-    }
-
-    for (const list of [this.room.arrows, this.room.hazards]) {
-      for (const thing of list.splice(0)) {
-        thing.spr.destroy();
-      }
-    }
-
+    this.hush();
     this.builder.dropBoss();
     this.room.bossAnnounced = false;
     this.showDawn(survived);
@@ -258,6 +253,23 @@ export class Siege {
     }
 
     this.hooks.updateHud();
+  }
+
+  /** Everything hostile gone at once: dawn, or the boss that called them falling. */
+  hush() {
+    for (const e of this.room.enemies) {
+      if (!e.body.dead) {
+        e.body.perish();
+        e.body.pendingBlast = null;
+        this.burnFx(e.body.x, e.body.y - e.body.kind.h / 2);
+      }
+    }
+
+    for (const list of [this.room.rifts, this.room.arrows, this.room.hazards]) {
+      for (const thing of list.splice(0)) {
+        thing.spr.destroy();
+      }
+    }
   }
 
   /** `survived`: the night that just ended. The director already holds the next one. */
@@ -313,7 +325,9 @@ export class Siege {
     };
 
     for (const m of this.room.merchantItems) {
-      if (!m.bought && this.run.gold >= m.price && touching(m)) {
+      const taker = !m.bought && this.run.gold >= m.price ? touching(m) : undefined;
+
+      if (taker && taker.body.kneel >= KNEEL) {
         m.bought = true;
         this.run.gold -= m.price;
         m.g.setVisible(false);
@@ -372,8 +386,6 @@ export class Siege {
   }
 
   private stepRifts(dt: number) {
-    const { tint } = this;
-
     for (let i = this.room.rifts.length - 1; i >= 0; i -= 1) {
       const r = this.room.rifts[i];
 
@@ -386,7 +398,7 @@ export class Siege {
       if (r.left <= 0) {
         this.room.rifts.splice(i, 1);
         r.spr.destroy();
-        endDrop(this.scene, { code: 0, kind: "rift", left: 0, x: r.spawn.x, y: r.spawn.y }, tint);
+        endDrop(this.scene, { code: 0, kind: "rift", left: 0, x: r.spawn.x, y: r.spawn.y });
         this.release(r.spawn);
       }
     }
@@ -514,7 +526,7 @@ export class Siege {
       popText(this.scene, p.x, p.y - 14, "+1 HP", "#ff8fa3");
     }
 
-    endDrop(this.scene, { code: 0, kind: p.kind, left: 0, x: p.x, y: p.y }, this.tint);
+    endDrop(this.scene, { code: 0, kind: p.kind, left: 0, x: p.x, y: p.y });
     p.spr.destroy();
     this.hooks.updateHud();
   }
@@ -617,7 +629,7 @@ export class Siege {
     m.left = CACHE_LIFE;
     m.id = projId(this.room);
     m.spr = dropSprite(this.scene, "cache", m.x, m.y);
-    endDrop(this.scene, { code: fallCode(m.fall), kind: "meteor", left: 0, x: m.x, y: m.y }, 0);
+    endDrop(this.scene, { code: fallCode(m.fall), kind: "meteor", left: 0, x: m.x, y: m.y });
     sfx.boom("essential");
     this.hooks.shakeAt(m.x, m.y, 0.6);
 
@@ -633,7 +645,7 @@ export class Siege {
   }
 
   private openCache(m: Moonfall) {
-    endDrop(this.scene, { code: fallCode(m.fall), kind: "cache", left: 0, x: m.x, y: m.y }, 0);
+    endDrop(this.scene, { code: fallCode(m.fall), kind: "cache", left: 0, x: m.x, y: m.y });
     debris(this.scene, m.x, m.y - 6, FALL_COLOR[m.fall], 12);
 
     if (m.fall === "heart") {
@@ -684,37 +696,72 @@ export class Siege {
       const t = lost ? (this.strays.get(e) ?? 0) + dt : 0;
       this.strays.set(e, t);
 
-      if (t > STRAY_TIME) {
+      if (t > STRAY_TIME || (near && this.stalled(e, near, dt))) {
+        endDrop(this.scene, { code: 0, kind: "rift", left: 0, x: e.body.x, y: e.body.y });
         e.destroy();
         enemies.splice(i, 1);
       }
     }
   }
 
+  private stalled(e: Enemy, prey: Player, dt: number) {
+    const { body } = e;
+    const at = this.stalls.get(e);
+
+    const reached =
+      Math.abs(prey.x - body.x) < STALL_NEAR && Math.abs(prey.y - body.y) < STALL_NEAR / 2;
+
+    const idle =
+      at !== undefined &&
+      body.state === "chase" &&
+      !reached &&
+      Math.hypot(body.x - at.x, body.y - at.y) < STALL_SPAN;
+
+    if (!idle) {
+      this.stalls.set(e, { t: 0, x: body.x, y: body.y });
+
+      return false;
+    }
+
+    at.t += dt;
+
+    if (at.t < STALL_TIME) {
+      return false;
+    }
+
+    const spot = spotBeside(this.room.grid, prey, Math.sign(body.x - prey.x) || 1);
+    this.openRift({
+      affix: AFFIXES.find((a) => a.tint === e.baseTint)?.id ?? null,
+      name: body.kind.name,
+      ...spot,
+    });
+
+    return true;
+  }
+
   /** Per frame, on the host: the loose things, where the step left them. */
   render() {
-    const { tint } = this;
-
     for (const r of this.room.rifts) {
-      showDrop(
-        this.scene,
-        r.spr,
-        { code: 0, kind: "rift", left: r.left, x: r.spawn.x, y: r.spawn.y },
-        tint,
-      );
+      showDrop(this.scene, r.spr, {
+        code: 0,
+        kind: "rift",
+        left: r.left,
+        x: r.spawn.x,
+        y: r.spawn.y,
+      });
     }
 
     for (const p of this.room.pickups) {
-      showDrop(this.scene, p.spr, { code: 0, kind: p.kind, left: 0, x: p.x, y: p.y }, tint);
+      showDrop(this.scene, p.spr, { code: 0, kind: p.kind, left: 0, x: p.x, y: p.y });
     }
 
     for (const m of this.room.moonfalls) {
       const code = fallCode(m.fall);
       const kind = m.landed ? "cache" : "meteor";
-      showDrop(this.scene, m.spr, { code, kind, left: m.left, ...moonfallAt(m) }, tint);
+      showDrop(this.scene, m.spr, { code, kind, left: m.left, ...moonfallAt(m) });
 
       if (m.mark) {
-        showDrop(this.scene, m.mark, { code, kind: "mark", left: m.left, x: m.x, y: m.y }, tint);
+        showDrop(this.scene, m.mark, { code, kind: "mark", left: m.left, x: m.x, y: m.y });
       }
     }
   }

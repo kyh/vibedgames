@@ -37,7 +37,7 @@ import type {
   ProjKind,
   Snapshot,
 } from "../net/snapshot.ts";
-import { dropSprite, endDrop, showDrop } from "../render/drops.ts";
+import { arrowSprite, dropSprite, endDrop, flyArrow, showDrop } from "../render/drops.ts";
 import type { DropKind } from "../render/drops.ts";
 import type { ProjPuppet, RoomState, SnapPlayer } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
@@ -483,7 +483,7 @@ export class GuestSync {
       return;
     }
 
-    endDrop(this.scene, dropPose(p.kind, p.pose), this.siege.tint);
+    endDrop(this.scene, dropPose(p.kind, p.pose));
 
     if (p.kind === "meteor") {
       sfx.boom("essential");
@@ -631,12 +631,7 @@ export class GuestSync {
     }
 
     if (kind === "arrow") {
-      return this.scene.add
-        .sprite(0, 0, "fx:arrow")
-        .setScale(0.3)
-        .setDepth(40)
-        .setFlipX(vx < 0)
-        .setVisible(false);
+      return arrowSprite(this.scene, 0, 0).setVisible(false);
     }
 
     const spr = this.scene.add
@@ -925,11 +920,11 @@ export class GuestSync {
       p.spr.setVisible(born).setPosition(Math.round(pose.x), Math.round(pose.y));
 
       if (born && isDrop(p.kind)) {
-        showDrop(this.scene, p.spr, dropPose(p.kind, pose), this.siege.tint);
+        showDrop(this.scene, p.spr, dropPose(p.kind, pose));
       }
 
-      if (p.kind === "arrow") {
-        p.spr.setRotation(Math.atan2(pose.vy, pose.vx) + (pose.vx < 0 ? Math.PI : 0));
+      if (born && p.kind === "arrow") {
+        flyArrow(p.spr, pose);
       }
     }
   }
@@ -973,7 +968,8 @@ export class GuestSync {
     this.lastStand.destroyUi();
     this.run.deadT = 0;
     this.seat.player.sprite.play(`${this.seat.heroName}:death`);
+    this.hooks.mourn();
     sfx.die();
-    this.banners.show("YOU FELL — RETURNING TO THE HUB", 2600, "critical");
+    this.banners.show(`YOU FELL ON NIGHT ${this.director.night}`, 2600, "critical");
   }
 }

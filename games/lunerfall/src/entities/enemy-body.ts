@@ -12,7 +12,11 @@ const SHOT_LEVEL = 92;
 const ARROW_GRAV = 150;
 const LEAP_CLEAR = 24;
 const LEAP_STEER = 135;
+const LEAP_SPARE = 1.15;
+const LEAP_MAX = 104;
+const LEAP_TRY = 6;
 const DROP_TIME = 0.16;
+const TAKEOFF_SLACK = 6;
 
 export type EnemyState =
   | "spawn"
@@ -40,6 +44,18 @@ export type Blast = {
 
 const approach = (c: number, t: number, d: number) =>
   c < t ? Math.min(c + d, t) : Math.max(c - d, t);
+
+const CHEST = 14;
+
+export const reachesAcross = (grid: Grid, from: NavPoint, x: number) =>
+  !grid.solidInRect(
+    Math.min(from.x, x),
+    from.y - CHEST - 1,
+    Math.max(from.x, x) + 1,
+    from.y - CHEST + 1,
+  );
+
+const airtime = (drop: number) => Math.sqrt((2 * Math.max(0, drop)) / GRAVITY);
 
 export class EnemyBody {
   x: number;
@@ -351,13 +367,15 @@ export class EnemyBody {
   private pursue(dt: number, tx: number, ty: number) {
     const go = this.nav.step(this.grid, this, { x: tx, y: ty });
 
-    if (go.jump && go.land && this.grounded) {
+    const settling = Math.abs(go.dx) > 2 && Math.abs(go.dx) <= TAKEOFF_SLACK;
+
+    if (go.jump && go.land && this.grounded && !settling) {
       this.startLeap(go.land);
 
       return;
     }
 
-    if (go.drop && this.grounded) {
+    if (go.drop && this.grounded && !settling) {
       this.dropT = DROP_TIME;
       this.grounded = false;
       this.vx = 0;
@@ -372,7 +390,14 @@ export class EnemyBody {
   }
 
   private startLeap(land: NavPoint) {
-    const rise = Math.max(0, this.y - land.y) + LEAP_CLEAR;
+    const climb = this.y - land.y;
+    const need = (Math.abs(land.x - this.x) / LEAP_STEER) * LEAP_SPARE;
+    let rise = Math.max(0, climb) + LEAP_CLEAR;
+
+    while (rise < LEAP_MAX && airtime(rise) + airtime(rise - climb) < need) {
+      rise += LEAP_TRY;
+    }
+
     this.leap = { x: land.x, y: land.y };
     this.vy = -Math.sqrt(2 * GRAVITY * rise);
     this.grounded = false;
@@ -390,7 +415,24 @@ export class EnemyBody {
     const dx = leap.x - this.x;
     const clear = this.y <= leap.y + 1;
     this.faceToward(dx);
+
+    if (!clear && this.roofed(leap, this.x + Math.sign(dx) * 3)) {
+      this.vx = this.roofed(leap, this.x) ? -Math.sign(dx) * LEAP_STEER : 0;
+
+      return;
+    }
+
     this.vx = Math.sign(dx) * Math.min(Math.abs(dx) * 9, clear ? LEAP_STEER : LEAP_STEER * 0.8);
+  }
+
+  private roofed(leap: NavPoint, x: number) {
+    const hw = this.kind.hw - 2;
+
+    return this.grid.solidInRect(x - hw, leap.y + 1, x + hw, this.y - 2);
+  }
+
+  private reaches(x: number) {
+    return reachesAcross(this.grid, this, x);
   }
 
   private groundAt(x: number) {
@@ -414,9 +456,25 @@ export class EnemyBody {
     this.vx = approach(this.vx, dir * speed * this.speedMult, 700 * dt);
   }
 
+  private meleeChase(dt: number, tx: number, ty: number) {
+    const dx = tx - this.x;
+    this.faceToward(dx);
+
+    if (
+      Math.abs(dx) > (this.kind.attackRange ?? 22) - 4 ||
+      Math.abs(ty - this.y) >= SAME_LEVEL ||
+      !this.reaches(tx)
+    ) {
+      this.pursue(dt, tx, ty);
+    } else if (this.attackCd <= 0) {
+      this.setState("windup");
+    } else {
+      this.vx = approach(this.vx, 0, 600 * dt);
+    }
+  }
+
   private melee(dt: number, tx: number, ty: number) {
     const dx = tx - this.x;
-    const dist = Math.abs(dx);
     const k = this.kind;
 
     switch (this.state) {
@@ -457,16 +515,7 @@ export class EnemyBody {
       case "dead":
       case "hurt":
       case "spawn": {
-        this.faceToward(dx);
-
-        if (dist > (k.attackRange ?? 22) - 4 || Math.abs(ty - this.y) >= SAME_LEVEL) {
-          this.pursue(dt, tx, ty);
-        } else if (this.attackCd <= 0) {
-          this.setState("windup");
-        } else {
-          this.vx = approach(this.vx, 0, 600 * dt);
-        }
-
+        this.meleeChase(dt, tx, ty);
         break;
       }
 
@@ -537,6 +586,7 @@ export class EnemyBody {
     if (
       Math.abs(dx) <= (k.attackRange ?? 78) &&
       Math.abs(ty - this.y) < SAME_LEVEL &&
+      this.reaches(tx) &&
       this.attackCd <= 0
     ) {
       this.setState("windup");

@@ -4,12 +4,12 @@ import { BASE_H, BASE_W } from "../config.ts";
 import type { PlayerBody } from "../entities/player-body.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 
-const DEAD_X = 14;
-const LOOK = 34;
-const LEAD = 0.18;
-const LOOK_MAX = 72;
-const LOOK_EASE = 2.6;
-const FOLLOW_X = 11;
+const DEAD_X = 8;
+const LOOK = 26;
+const LEAD = 0.36;
+const LOOK_MAX = 112;
+const LOOK_EASE = 4;
+const FOLLOW_X = 14;
 const FOCUS_Y = 0.6;
 const SNAP_Y = 9;
 const DRIFT_Y = 3.2;

@@ -1,3 +1,4 @@
+import { PUNCH_AT, PUNCH_DUR, PUNCH_END } from "../entities/boss-body.ts";
 import type { BossState } from "../entities/boss-body.ts";
 import type { EnemyState } from "../entities/enemy-body.ts";
 import type { EnemyKind } from "./enemies.ts";
@@ -135,15 +136,15 @@ export const enemyPose = (kind: EnemyKind, action: EnemyAction) => {
 };
 
 const punchPose = (t: number) => {
-  if (t < 0.26) {
-    return frames("fire-punch", 0, 5, t, 0.26);
+  if (t < PUNCH_AT) {
+    return frames("fire-punch", 0, 5, t, PUNCH_AT);
   }
 
-  if (t < 0.4) {
+  if (t < PUNCH_END) {
     return { clip: "fire-punch", frame: 6 };
   }
 
-  return frames("fire-punch", 7, 16, t - 0.4, 0.2);
+  return frames("fire-punch", 7, 16, t - PUNCH_END, PUNCH_DUR - PUNCH_END);
 };
 
 const wavePose = (t: number) => {
@@ -201,7 +202,7 @@ const bossPose = (state: BossState, t: number, landed: boolean) => {
     }
 
     case "dead": {
-      return frames("death", 0, 22, t, 2.3);
+      return frames("death", 0, 22, t, 0.95);
     }
 
     case "idle": {

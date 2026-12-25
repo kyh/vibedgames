@@ -17,7 +17,7 @@ import {
 import { baseMods, pickRelics, RELICS } from "../src/data/relics.ts";
 import { VersusMatch, VS_HEARTS, VS_HIT_CAP, VS_WIN_SCORE } from "../src/sys/versus.ts";
 import { BossBody } from "../src/entities/boss-body.ts";
-import { EnemyBody } from "../src/entities/enemy-body.ts";
+import { EnemyBody, reachesAcross } from "../src/entities/enemy-body.ts";
 import type { Projectile } from "../src/entities/enemy-body.ts";
 import {
   PlayerBody,
@@ -26,7 +26,7 @@ import {
   rectsOverlap,
 } from "../src/entities/player-body.ts";
 import type { BodyInput } from "../src/entities/player-body.ts";
-import { Director, isBossNight, nightLength, pressure } from "../src/sys/director.ts";
+import { Director, isBossNight, nightLength, pressure, spawnSpot } from "../src/sys/director.ts";
 import type { Cue } from "../src/sys/director.ts";
 import { CELL, ROWS } from "../src/sys/grid.ts";
 import { canReach, Navigator, surfacesOf } from "../src/sys/nav.ts";
@@ -443,6 +443,61 @@ check(
   }
 
   check("an enemy climbs to a player on a ledge", up, `y=${e.y.toFixed(0)}`);
+}
+
+{
+  const w = genWorld(1);
+  let ledges = 0;
+  let unreached = 0;
+
+  for (const s of surfacesOf(w.grid)) {
+    const prey = { x: ((s.x0 + s.x1 + 1) / 2) * TILE, y: (s.r + 1) * TILE };
+    const start = spawnSpot(w.grid, prey, 1) ?? spawnSpot(w.grid, prey, -1) ?? w.spawn;
+    const e = new EnemyBody(ENEMIES.warrior, w.grid, start.x, start.y);
+    let near = false;
+
+    for (let f = 0; f < 60 * 12 && !near; f += 1) {
+      e.step(STEP, prey.x, prey.y);
+      near = Math.abs(e.x - prey.x) < 40 && Math.abs(e.y - prey.y) < 20;
+    }
+
+    ledges += 1;
+    unreached += near ? 0 : 1;
+  }
+
+  check("no ledge is a safe spot", unreached / ledges < 0.05, `${unreached}/${ledges} unreached`);
+
+  const g = testGrid();
+  const wall = { x: 0, y: 0 };
+
+  for (let r = ROWS - 5; r < ROWS - 2; r += 1) {
+    g.cells[r * g.cols + 12] = CELL.solid;
+    wall.x = 12 * TILE;
+  }
+
+  wall.y = FLOOR_Y;
+  check(
+    "a blade does not reach through a wall",
+    !reachesAcross(g, { x: wall.x - 8, y: wall.y }, wall.x + TILE + 8) &&
+      reachesAcross(g, { x: wall.x - 40, y: wall.y }, wall.x - 8),
+  );
+
+  const climber = new PlayerBody(w.grid, w.grid.rim * TILE + 12, w.spawn.y, HEROES.axion.kit);
+  run(
+    climber,
+    240,
+    { jumpHeld: true, left: true },
+    Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i * 10, { jumpPressed: true }])),
+  );
+  check("the edge of the world cannot be clung to", climber.wallDir === 0);
+}
+
+{
+  const b = spawn();
+  run(b, 30, { down: true });
+  const held = b.kneel;
+  run(b, 1, {});
+  check("holding down on the ground kneels", held > 0.4 && b.kneel === 0, `${held.toFixed(2)}s`);
 }
 
 const peak = (n: number, players = 1) => pressure(n, 9, players);

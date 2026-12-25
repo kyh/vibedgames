@@ -42,9 +42,10 @@ import { GuestSync } from "./guest-sync.ts";
 import { HostNet } from "./host-net.ts";
 import { LastStand } from "./last-stand.ts";
 import { OnlineFlow } from "./online-flow.ts";
+import { Coach } from "./coach.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
 import { ScreenFx } from "./screen-fx.ts";
-import { Siege } from "./siege.ts";
+import { KNEEL, Siege } from "./siege.ts";
 import { TrailerStaging } from "./trailer-staging.ts";
 import type { TrailerInputs, TrailerStageOpts } from "./trailer-staging.ts";
 import { VersusFlow } from "./versus-flow.ts";
@@ -87,6 +88,7 @@ export class GameScene extends Scene implements SceneHooks {
   private rig!: CameraRig;
   private screen!: ScreenFx;
   private edges!: EdgeMarkers;
+  private coach!: Coach;
   private trailer!: TrailerStaging;
   private lastStand!: LastStand;
   private versus!: VersusFlow;
@@ -229,6 +231,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.rig = new CameraRig(this.cameras.main);
     this.screen = new ScreenFx(this);
     this.edges = new EdgeMarkers(this);
+    this.coach = new Coach(this, this.touch);
     this.builder = new WorldBuilder({
       banners: this.banners,
       camera: this.rig,
@@ -404,14 +407,14 @@ export class GameScene extends Scene implements SceneHooks {
     this.hud = new SurvivalHud(this);
 
     const comboText = this.add
-      .text(BASE_W / 2, 56 + ins.top, "", {
+      .text(BASE_W - 9 - ins.right, 34 + ins.top + hudBand, "", {
         color: "#ffd15c",
         fontFamily: PIXEL_FONT,
         fontSize: "16px",
         stroke: "#05070b",
         strokeThickness: 3,
       })
-      .setOrigin(0.5)
+      .setOrigin(1, 0)
       .setScrollFactor(0)
       .setDepth(81)
       .setAlpha(0);
@@ -469,7 +472,11 @@ export class GameScene extends Scene implements SceneHooks {
           this.scene.start("select");
         }
       },
-      render: { blendMode: BlendModes.NORMAL, depth: 90 },
+      render: {
+        blendMode: BlendModes.NORMAL,
+        depth: 90,
+        label: { fontFamily: PIXEL_FONT, size: 8 },
+      },
       stick: {
         deadZone: 8,
         knobRadius: 14,
@@ -714,6 +721,15 @@ export class GameScene extends Scene implements SceneHooks {
     return body && !body.dead ? { hpFrac: body.hpFrac, x: body.x, y: body.y } : null;
   }
 
+  private bossLife() {
+    const hpFrac =
+      this.seat.role === "guest"
+        ? this.room.guest.bossPuppet?.prev?.hpFrac
+        : this.room.boss?.body.hpFrac;
+
+    return hpFrac === undefined ? null : { hpFrac };
+  }
+
   private foes() {
     return this.seat.role === "guest"
       ? [...this.room.guest.enemyPuppets.values()].flatMap((p) =>
@@ -753,7 +769,7 @@ export class GameScene extends Scene implements SceneHooks {
     const night = this.director.phase === "night" && this.seat.mode === "coop";
     const boss = night && this.director.bossNight;
     this.dark += ((night ? 1 : 0) - this.dark) * (1 - Math.exp(-DUSK * dts));
-    const { hpFrac } = this.bossPose() ?? { hpFrac: this.director.t < 1 ? 1 : 0 };
+    const { hpFrac } = this.bossLife() ?? { hpFrac: this.director.t < 1 ? 1 : 0 };
     const elapsed = Math.min(1, this.director.t / this.director.length);
     let fallen = 0;
 
@@ -770,9 +786,17 @@ export class GameScene extends Scene implements SceneHooks {
       this.cameras.main.scrollX,
       this.rig.climb,
     );
-    this.builder.update(dts);
+    this.builder.update(dts, this.dark);
     this.screen.update(dts, this.run.hearts, this.seat.mode === "coop");
-    this.markEdges(night);
+    this.coach.update(
+      dts,
+      player.body,
+      this.director.night === 1 && this.seat.mode === "coop" && this.hudShown(),
+    );
+
+    if (this.run.state !== "dead") {
+      this.markEdges(night);
+    }
   }
 
   private markEdges(night: boolean) {
@@ -954,6 +978,18 @@ export class GameScene extends Scene implements SceneHooks {
     this.combat.cullEnemies(dt);
   }
 
+  /** The run is over: the world dims behind the one line that matters. */
+  mourn() {
+    this.hud.setVisible(false);
+    this.edges.hide();
+    this.tweens.killTweensOf(this.chrome.comboText);
+    this.chrome.comboText.setAlpha(0);
+
+    if (!this.trailer.active) {
+      this.tweens.add({ alpha: 0.62, duration: 700, targets: this.chrome.fadeRect });
+    }
+  }
+
   playerDie() {
     if (this.run.state === "dead") {
       return;
@@ -966,6 +1002,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.run.state = "dead";
     this.run.deadT = 0;
     this.seat.player.sprite.play(`${this.seat.heroName}:death`);
+    this.mourn();
     sfx.die();
 
     if (this.seat.role === "host") {
@@ -1016,13 +1053,14 @@ export class GameScene extends Scene implements SceneHooks {
       return;
     }
 
-    const boss = this.bossPose();
+    const boss = this.bossLife();
+    const offer = this.nearestOffer();
     const { biome, bossNight, night, phase, remaining, length, t } = this.director;
 
     if (!this.trailer.active) {
       this.hud.setVisible(this.hudShown());
-      this.banners.text.setVisible(
-        !this.hud.inspecting || this.banners.active?.kind === "critical",
+      this.banners.setShown(
+        (!this.hud.inspecting && offer === null) || this.banners.active?.kind === "critical",
       );
     }
 
@@ -1039,7 +1077,7 @@ export class GameScene extends Scene implements SceneHooks {
         left: Number.isFinite(remaining) ? remaining : 0,
         night,
       },
-      offer: this.nearestOffer(),
+      offer: this.trailer.active && this.banners.active ? null : offer,
       relics: RELICS.filter((r) => this.run.ownedRelics.has(r.id)),
       score: this.run.score,
       special,
@@ -1054,7 +1092,14 @@ export class GameScene extends Scene implements SceneHooks {
         !m.bought && Math.abs(m.x - player.x) < OFFER_NEAR && Math.abs(m.y - player.y) < OFFER_HIGH,
     );
 
-    return near ? { desc: near.relic.desc, name: near.relic.name, price: near.price } : null;
+    return near
+      ? {
+          desc: near.relic.desc,
+          name: near.relic.name,
+          price: near.price,
+          taking: Math.min(1, player.body.kneel / KNEEL),
+        }
+      : null;
   }
 
   trailerStage(o: TrailerStageOpts) {

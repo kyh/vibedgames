@@ -11,6 +11,8 @@ export class Grid {
   readonly cols: number;
   readonly rows: number;
   readonly cells: Uint8Array;
+  /** Columns of outer wall that end the world: roofed over, and nothing can cling to them. */
+  rim = 0;
 
   constructor(cols: number = COLS, rows: number = ROWS) {
     this.cols = cols;
@@ -40,12 +42,19 @@ export class Grid {
     }
 
     if (cy < 0) {
-      return false;
+      return this.rim > 0;
     }
 
     const v = this.cells[cy * this.cols + cx];
 
     return v === CELL.solid || v === CELL.pad;
+  }
+
+  /** Whether the wall a body leans on at this x is the end of the world. */
+  isRim(x: number) {
+    const cx = Math.floor(x / TILE);
+
+    return cx < this.rim || cx >= this.cols - this.rim;
   }
 
   cell(cx: number, cy: number) {

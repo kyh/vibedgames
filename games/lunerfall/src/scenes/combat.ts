@@ -7,9 +7,11 @@ import { bossKind } from "../data/bosses.ts";
 import type { Boss } from "../entities/boss.ts";
 import type { Blast } from "../entities/boss-body.ts";
 import type { Enemy } from "../entities/enemy.ts";
+import { reachesAcross } from "../entities/enemy-body.ts";
 import type { Player } from "../entities/player.ts";
 import { PLAYER_BODY_H, onBossHead, onEnemyHead, rectsOverlap } from "../entities/player-body.ts";
 import type { AttackBox, PlayerBody, Rect } from "../entities/player-body.ts";
+import { arrowSprite, flyArrow } from "../render/drops.ts";
 import { projId } from "../state/room-state.ts";
 import type { RoomState, Shot } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
@@ -29,6 +31,7 @@ import {
 } from "../sys/fx.ts";
 import { rand } from "../sys/rng.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
+import { enemyHarm, mercy } from "../sys/director.ts";
 import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { LastStand } from "./last-stand.ts";
@@ -47,6 +50,7 @@ const SLAM_UP = 30;
 const SLAM_DOWN = 14;
 const ARC_REACH = 130;
 const SLOW_BEAT = 0.5;
+const COMBO_CAP = 20;
 
 const turns = (night: number, players: number) => ({
   archer: 1 + Math.floor(night / 4) + players - 1,
@@ -96,6 +100,7 @@ export class Combat {
   private readonly chrome: SceneChrome;
   private readonly hooks: SceneHooks;
   lastCrit = false;
+  private held = 0;
 
   constructor(deps: CombatDeps) {
     this.scene = deps.scene;
@@ -154,6 +159,7 @@ export class Combat {
 
   /** Move the crowd, handing out turns to attack to those the target can see. */
   stepEnemies(dt: number) {
+    this.held = Math.max(0, this.held - dt);
     const left = turns(this.director.night, livePlayers(this.seat).length);
 
     for (const { body } of this.room.enemies) {
@@ -168,7 +174,7 @@ export class Combat {
       const seen = Math.abs(t.x - body.x) < SIGHT_X && Math.abs(t.y - body.y) < SIGHT_Y;
       const free = left[body.kind.behavior] > 0;
       const was = body.attacking;
-      body.step(dt, t.x, t.y, was || (seen && free && !t.body.downed));
+      body.step(dt, t.x, t.y, was || (seen && free && this.held <= 0 && !t.body.downed));
 
       if (body.attacking && !was) {
         left[body.kind.behavior] -= 1;
@@ -235,7 +241,7 @@ export class Combat {
 
       if (atk && rectsOverlap(atk, pb.hurtBox())) {
         this.hurtPlayer(atk.dmg, Math.sign(pb.x - boss.body.x) || 1, pl);
-      } else if (rectsOverlap(boss.body.hurtBox(), pb.hurtBox())) {
+      } else if (boss.body.harmful && rectsOverlap(boss.body.hurtBox(), pb.hurtBox())) {
         this.hurtPlayer(1, Math.sign(pb.x - boss.body.x) || 1, pl);
       }
     }
@@ -247,7 +253,8 @@ export class Combat {
     sfx.boom("essential");
     this.hooks.shake(1);
     this.run.freeze = Math.max(this.run.freeze, 0.16);
-    this.run.slow = 1.3;
+    this.run.slow = 1.1;
+    this.siege.hush();
     this.run.score += 120 * this.director.biome;
     this.siege.scatter(x, y - 20, 24, 2);
     this.banners.show(`${boss.body.kind.name} SLAIN`, 1800, "payoff");
@@ -258,7 +265,7 @@ export class Combat {
     this.run.bossDeadT += dt;
     const now = Math.floor(this.run.bossDeadT / 0.22);
 
-    if (now !== before && this.run.bossDeadT < 1.7) {
+    if (now !== before && this.run.bossDeadT < 1) {
       this.bossCrackFx(boss.body.x, boss.body.y, now, boss.body.kind.tint);
     }
   }
@@ -466,7 +473,10 @@ export class Combat {
     if (pb.pendingPrick) {
       pb.pendingPrick = false;
       hitBurst(this.scene, pb.x, pb.y - 4, 1, COLORS.magenta, false);
-      this.loseHearts(1, pl);
+
+      if (this.director.night > 1) {
+        this.loseHearts(1, pl);
+      }
     }
 
     if (pb.pendingShot) {
@@ -537,7 +547,7 @@ export class Combat {
 
     this.critFeedback(body.x, y);
     hitBurst(this.scene, body.x - dir * 4, y, dir, color, heavy || body.dead || this.lastCrit);
-    this.run.freeze = Math.max(this.run.freeze, body.dead ? 0.085 : 0.045);
+    this.run.freeze = Math.max(this.run.freeze, body.dead ? 0.1 : 0.05);
     this.hooks.shake(body.dead ? 0.24 : 0.13, dir);
 
     if (body.dead) {
@@ -661,7 +671,7 @@ export class Combat {
             continue;
           }
 
-          if (atk && rectsOverlap(atk, pb.hurtBox())) {
+          if (atk && rectsOverlap(atk, pb.hurtBox()) && reachesAcross(this.room.grid, eb, pb.x)) {
             this.hurtPlayer(atk.dmg, Math.sign(pb.x - eb.x) || 1, pl);
           } else if (eb.contactDamage() > 0 && rectsOverlap(eb.hurtBox(), pb.hurtBox())) {
             this.hurtPlayer(eb.contactDamage(), Math.sign(pb.x - eb.x) || 1, pl);
@@ -746,7 +756,7 @@ export class Combat {
   private registerKill(x: number, y: number, base: number) {
     this.run.combo += 1;
     this.run.comboT = COMBO_WINDOW;
-    this.run.score += base * this.run.combo;
+    this.run.score += base * Math.min(this.run.combo, COMBO_CAP);
 
     if (this.run.combo >= 2) {
       popText(this.scene, x, y - 8, `x${this.run.combo}`, "#ffd15c");
@@ -775,7 +785,7 @@ export class Combat {
   }
 
   private hurtPlayer(dmg: number, dir: number, pl: Player = this.seat.player) {
-    if (this.run.state === "dead" || !pl.body.applyHurt(dir)) {
+    if (this.run.state === "dead" || this.bossFalling || !pl.body.applyHurt(dir)) {
       return;
     }
 
@@ -786,11 +796,16 @@ export class Combat {
     }
 
     hitBurst(this.scene, pl.x, pl.y - 11, dir, COLORS.magenta, true);
-    this.loseHearts(dmg, pl);
+    this.held = mercy(this.director.night);
+    this.loseHearts(dmg + enemyHarm(this.director.night), pl);
+  }
+
+  private get bossFalling() {
+    return this.room.boss?.body.dead === true;
   }
 
   private loseHearts(dmg: number, pl: Player) {
-    if (this.run.state === "dead") {
+    if (this.run.state === "dead" || this.bossFalling) {
       return;
     }
 
@@ -813,8 +828,7 @@ export class Combat {
   }
 
   spawnArrow(x: number, y: number, vx: number, vy: number, dmg: number) {
-    const spr = this.scene.add.sprite(x, y, "fx:arrow").setScale(0.3).setDepth(40);
-    spr.setFlipX(vx < 0);
+    const spr = arrowSprite(this.scene, x, y);
     this.room.arrows.push({ dmg, id: projId(this.room), life: 3, spr, vx, vy, x, y });
   }
 
@@ -830,8 +844,7 @@ export class Combat {
       a.x += a.vx * dt;
       a.y += a.vy * dt;
       a.life -= dt;
-      a.spr.setPosition(Math.round(a.x), Math.round(a.y));
-      a.spr.setRotation(Math.atan2(a.vy, a.vx) + (a.vx < 0 ? Math.PI : 0));
+      flyArrow(a.spr, a);
       const hitWall = this.room.grid.solidInRect(a.x - 2, a.y - 2, a.x + 2, a.y + 2);
       const box = { bottom: a.y + 3, left: a.x - 3, right: a.x + 3, top: a.y - 3 };
       let hitPlayer = false;

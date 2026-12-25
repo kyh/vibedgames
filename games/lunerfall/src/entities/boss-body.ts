@@ -17,6 +17,11 @@ const LEAP_CAP = 380;
 const LEAP_RISE = 74;
 const LEVEL = 30;
 const LOST_SIGHT = 230;
+const INTRO = 1.6;
+const FIRST_BEAT = 0.5;
+export const PUNCH_AT = 0.4;
+export const PUNCH_END = 0.54;
+export const PUNCH_DUR = 0.76;
 
 export type BossState =
   | "intro"
@@ -150,7 +155,7 @@ export class BossBody {
       (this.state === "wave" && this.stateT < 0.5) ||
       (this.state === "jump" && this.stateT < 0.34) ||
       (this.state === "charge" && this.stateT < 0.4) ||
-      (this.state === "punch" && this.stateT < 0.26)
+      (this.state === "punch" && this.stateT < PUNCH_AT)
     );
   }
 
@@ -158,8 +163,13 @@ export class BossBody {
     return { bottom: this.y, left: this.x - HW, right: this.x + HW, top: this.y - H };
   }
 
+  /** Whether brushing against it hurts: never while it is still arriving, or already falling. */
+  get harmful() {
+    return !this.dead && this.state !== "intro";
+  }
+
   attackBox() {
-    if (this.state === "punch" && this.stateT >= 0.26 && this.stateT < 0.4) {
+    if (this.state === "punch" && this.stateT >= PUNCH_AT && this.stateT < PUNCH_END) {
       const reach = 30;
       const front = this.facing > 0 ? this.x : this.x - reach;
 
@@ -249,7 +259,8 @@ export class BossBody {
       case "intro": {
         this.vx = 0;
 
-        if (this.stateT >= 1) {
+        if (this.stateT >= INTRO) {
+          this.attackCd = FIRST_BEAT;
           this.setState("idle");
         }
 
@@ -387,9 +398,11 @@ export class BossBody {
 
   private punch(dt: number) {
     this.vx =
-      this.stateT >= 0.26 && this.stateT < 0.4 ? this.facing * 90 : approach(this.vx, 0, 600 * dt);
+      this.stateT >= PUNCH_AT && this.stateT < PUNCH_END
+        ? this.facing * 90
+        : approach(this.vx, 0, 600 * dt);
 
-    if (this.stateT >= 0.6) {
+    if (this.stateT >= PUNCH_DUR) {
       this.endAttack();
     }
   }

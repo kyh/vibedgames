@@ -14,9 +14,9 @@ const DASH_RISE = 5;
 const UP_GAP = 5;
 const DASH_GAP = 2;
 const DOWN_GAP = 6;
-const SIDE = 8;
+const SIDE = 12;
 const EDGE = 4;
-const INSET = 10;
+const INSET = 12;
 const AT_TAKEOFF = 6;
 const BODY_HALF = 6;
 
@@ -49,7 +49,10 @@ const hgap = (a: Surf, b: Surf) => Math.max(0, b.x0 - a.x1 - 1, a.x0 - b.x1 - 1)
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
-const into = (s: Surf, x: number) => clamp(x, left(s) + INSET, right(s) - INSET);
+const into = (s: Surf, x: number) =>
+  right(s) - left(s) < INSET * 2
+    ? (left(s) + right(s)) / 2
+    : clamp(x, left(s) + INSET, right(s) - INSET);
 
 const standable = (g: Grid, x: number, r: number) => {
   const open = (row: number) => !g.isSolidCell(x, row) && !g.isOneWayCell(x, row);
@@ -124,6 +127,68 @@ const takeoff = (grid: Grid, a: Surf, b: Surf, x: number) => {
   return nearest ?? null;
 };
 
+const HOP_ARC = 1;
+
+const airway = (grid: Grid, a: Surf, b: Surf) => {
+  const from = b.x0 > a.x1 ? a.x1 : a.x0;
+  const to = b.x0 > a.x1 ? b.x0 : b.x1;
+  const high = Math.min(a.r, b.r);
+
+  const clear = (c0: number, c1: number, r0: number, r1: number) => {
+    for (let r = r0; r <= r1; r += 1) {
+      for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c += 1) {
+        if (grid.isSolidCell(c, r)) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
+  for (let feet = high; feet >= high - HOP_ARC; feet -= 1) {
+    if (
+      clear(from, to, feet - 1, feet) &&
+      clear(from, from, feet - 1, a.r) &&
+      clear(to, to, feet - 1, b.r)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
+const trapdoor = (grid: Grid, s: Surf, x: number, lo: number, hi: number) => {
+  let best: number | null = null;
+  let c0 = -1;
+
+  for (let c = Math.floor(lo / TILE); c <= Math.floor(hi / TILE); c += 1) {
+    const open = c * TILE < hi && grid.isOneWayCell(c, s.r + 1);
+
+    if (open && c0 < 0) {
+      c0 = c;
+    } else if (!open && c0 >= 0) {
+      const spot = into({ r: s.r, x0: c0, x1: c - 1 }, x);
+      best = best === null || Math.abs(spot - x) < Math.abs(best - x) ? spot : best;
+      c0 = -1;
+    }
+  }
+
+  return best;
+};
+
+const wayDown = (grid: Grid, a: Surf, b: Surf) => {
+  const lo = Math.max(left(a), left(b));
+  const hi = Math.min(right(a), right(b));
+
+  if (trapdoor(grid, a, lo, lo, hi) !== null) {
+    return true;
+  }
+
+  return !grid.isSolidCell(a.x0 - 1, a.r) || !grid.isSolidCell(a.x1 + 1, a.r);
+};
+
 const hopCost = (grid: Grid, a: Surf, b: Surf) => {
   const rise = a.r - b.r;
   const gap = hgap(a, b);
@@ -141,6 +206,12 @@ const hopCost = (grid: Grid, a: Surf, b: Surf) => {
   }
 
   if (gap > reach || (rise >= 0 && takeoff(grid, a, b, left(a)) === null)) {
+    return null;
+  }
+
+  const apart = Math.max(a.x0, b.x0) > Math.min(a.x1, b.x1);
+
+  if (apart ? !airway(grid, a, b) : rise < 0 && !wayDown(grid, a, b)) {
     return null;
   }
 
@@ -378,9 +449,9 @@ export class Navigator {
     const hi = Math.min(right(cur), right(next));
 
     if (lo < hi) {
-      const over = clamp(body.x, lo + SIDE, hi - SIDE);
+      const over = trapdoor(grid, cur, body.x, lo, hi);
 
-      if (grid.isOneWayCell(Math.floor(over / TILE), cur.r + 1)) {
+      if (over !== null) {
         const ready = Math.abs(over - body.x) <= AT_TAKEOFF;
 
         return { drop: ready, dx: over - body.x, dy, jump: false, land: null };
