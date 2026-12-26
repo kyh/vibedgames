@@ -50,6 +50,8 @@ interface PeerEntry {
 export class PeerRoster {
   private readonly entries = new Map<string, PeerEntry>();
 
+  private readonly met = new Set<string>();
+
   private readonly link: Link;
 
   private readonly onLeave: (id: string, last: PlayerNetState) => void;
@@ -108,6 +110,8 @@ export class PeerRoster {
     link.peerStates.clear();
 
     for (const [id, player] of Object.entries(peers)) {
+      this.met.add(id);
+
       if (id === myId || player.connected === false) {
         link.peerStates.set(id, null);
         continue;
@@ -157,6 +161,12 @@ export class PeerRoster {
         }
       }
     }
+  }
+
+  /** Someone who was in this room is gone for good. True once each, so one
+   *  departure pays out one drop however many players report it. */
+  takeLeaver(id: string) {
+    return !(id in this.link.peers) && this.met.delete(id);
   }
 
   /** The moment (server time) this peer is drawn at — its shots play on the

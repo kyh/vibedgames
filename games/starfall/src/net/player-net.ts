@@ -13,6 +13,7 @@ import type { Shield } from "../sys/shield.ts";
 import type { Weapons } from "../sys/weapons.ts";
 import type { HostCombat } from "./host-combat.ts";
 import { LEFT_EVENT, readIntents, readLeft } from "./intents.ts";
+import type { PeerRoster } from "./peer-roster.ts";
 import { removeById } from "./shared-world.ts";
 import { asWireRecord } from "./wire-read.ts";
 import type { WireValue } from "./wire-read.ts";
@@ -29,6 +30,7 @@ export interface PlayerNetDeps {
   progress: Progression;
   remoteFire: RemoteFire;
   rocks: Rocks;
+  roster: PeerRoster;
 }
 
 /** My ship on the wire — a fixed-rate push of flat primitives, stamped with server time for the receivers' interpolation — and the inbound event router: other players' shots, kill credit, and host intents when I am host. */
@@ -55,6 +57,8 @@ export class PlayerNet {
 
   private readonly rocks: Rocks;
 
+  private readonly roster: PeerRoster;
+
   constructor(deps: PlayerNetDeps) {
     this.world = deps.world;
     this.pilot = deps.pilot;
@@ -66,6 +70,7 @@ export class PlayerNet {
     this.progress = deps.progress;
     this.remoteFire = deps.remoteFire;
     this.rocks = deps.rocks;
+    this.roster = deps.roster;
   }
 
   /** `elapsedMs`: real wall-clock time since the last frame. */
@@ -183,9 +188,9 @@ export class PlayerNet {
 
     if (
       left &&
-      !(left.id in this.link.peers) &&
       left.round === this.rocks.round &&
-      this.sync.prepareHost()
+      this.sync.prepareHost() &&
+      this.roster.takeLeaver(left.id)
     ) {
       this.hostCombat.hostSpill(left.id, left.spill, simNow());
     }

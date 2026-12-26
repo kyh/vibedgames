@@ -554,6 +554,7 @@ export class GameScene extends Scene {
       progress: this.progress,
       remoteFire: this.remoteFire,
       rocks: this.rocks,
+      roster: this.roster,
       shield: this.shield,
       sync: this.sync,
       weapons: this.weapons,
