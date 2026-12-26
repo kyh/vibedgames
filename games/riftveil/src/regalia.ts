@@ -1,3 +1,5 @@
+import { drape, sway } from "./drape.ts";
+import { legSolver } from "./footwork.ts";
 import { movement } from "./motion.ts";
 import { expression, strand } from "./features.ts";
 import type { Fighter } from "./sim.ts";
@@ -29,17 +31,31 @@ float rim=pow(1.-facing,3.)*smoothstep(-.45,.35,normal.y);
 vec3 paint=diffuseColor.rgb;
 float lightBand=smoothstep(-.16,-.09,dot(normal,vec3(.48,.69,.41)));
 vec3 cel=paint*mix(vec3(.37,.33,.55),vec3(1.04,.96,.97),lightBand);
-outgoingLight=mix(outgoingLight*shade,cel,.4)+vec3(.35,.58,.92)*rim;
-if(surfaceType>2.5){
+outgoingLight=mix(outgoingLight*shade,cel,.69)+vec3(.21,.36,.59)*rim;
+if(surfaceType>3.5){
+ float facet=dot(normal,vec3(.62,.66,.39));
+ outgoingLight=mix(vec3(.035,.126,.33),vec3(.66,.96,1.),smoothstep(-.65,.89,facet));
+ outgoingLight+=vec3(.28,.47,.55)*step(.82,facet);
+}else if(surfaceType>2.5){
  outgoingLight=paint*2.4+vec3(.13,.025,.004);
 }else if(surfaceType>1.5){
- float stripe=abs(surfacePoint.y-.093+.025*sin(18.*surfacePoint.x+3.*surfacePoint.z));
- outgoingLight=mix(outgoingLight,cel,.54)+vec3(.41,.43,.51)*(1.-smoothstep(.002,.018,stripe))*facing;
+ float a=atan(surfacePoint.z,surfacePoint.x);
+ float stripe=abs(surfacePoint.y-.113+.018*sin(4.*a)+.005*sin(31.*a));
+ float gloss=(1.-smoothstep(.009,.014,stripe))*(.61+.39*sin(15.*a+2.));
+ float shadeBand=.55+.45*smoothstep(-.11,-.035,dot(normal,vec3(.28,.74,.49)));
+ outgoingLight=paint*shadeBand*vec3(.86,.83,.98)+gloss*vec3(.21,.23,.24)*facing+.08*rim;
+
 }else if(surfaceType>.5){
  float shine=smoothstep(.54,.69,dot(normal,vec3(.4,.72,.51)));
  outgoingLight+=paint*shine*.48+vec3(.26,.22,.17)*pow(facing,10.);
 }
-outgoingLight*=.48+.52*smoothstep(.015,.24,facing);
+float edge=1.-smoothstep(.013,.14,facing);
+float closeup=1.-smoothstep(4.,9.,length(vViewPosition));
+if(surfaceType<.5){
+ float fold=sin(101.*surfacePoint.y+9.*surfacePoint.x+16.*surfacePoint.z);
+ outgoingLight*=.965+.035*fold;
+}
+outgoingLight=mix(outgoingLight,vec3(.013,.009,.032),edge*(.49+.34*closeup));
 #include <opaque_fragment>
 `,
   );
@@ -70,54 +86,6 @@ const contour = (rows: [number, number, number, number?][], folds: number) => {
   surface.computeVertexNormals();
 
   return surface;
-};
-
-const locks = (layer: number, j: number, oracle: boolean) => {
-  const angle = (j * 2 * PI) / 16 + layer * 0.23;
-  const front = Math.max(0, cos(angle + 0.68));
-
-  const tip =
-    -0.132 +
-    layer * 0.038 +
-    0.024 * sin(15 * j) +
-    0.245 * front +
-    (oracle ? 0 : 0.024 * sin(j * 4));
-
-  const g = new T.CylinderGeometry(0.001, 0.036, 0.2, 6, 8, true);
-  g.name = "lock";
-  const p = g.getAttribute("position");
-
-  for (let k = 0; k < p.count; k += 1) {
-    const u = p.getY(k) * 5 + 0.5;
-    const t = layer * 0.05 + u * (1 - layer * 0.05);
-    const theta = angle + 0.73 * t + 0.24 * sin(23 * j + layer) * t * t;
-
-    const rad =
-      0.004 +
-      0.16 * sin(2.23 * t) +
-      0.009 * layer +
-      0.007 * sin(j * 4) +
-      p.getX(k) * 0.83 +
-      (oracle ? 0.02 : 0.065) * u ** 4;
-
-    const h =
-      0.231 -
-      (0.231 - tip) * (1 - cos(1.58 * t)) +
-      0.021 * sin(j + t * 4) +
-      0.012 * sin(theta) * sin(t * PI);
-
-    const width = p.getZ(k) * (1.25 + 2.1 * sin(t * 2.1));
-    p.setXYZ(
-      k,
-      rad * sin(theta) + width * cos(theta),
-      h,
-      rad * cos(theta) - width * sin(theta) - 0.02,
-    );
-  }
-
-  g.computeVertexNormals();
-
-  return g;
 };
 
 const train = (d: number, from: number, to: number) => {
@@ -197,7 +165,7 @@ const fabrics = [
 const sculpt = (hero: number) => {
   const parts: T.BufferGeometry[] = [];
   const metals = new Set([gold, silver, bronze, steel, glacier]);
-  const lights = new Set([ice, ember, 0xff_d8_61]);
+  const lights = new Set([ember, 0xff_d8_61]);
 
   const add = (
     geometry: T.BufferGeometry,
@@ -219,6 +187,10 @@ const sculpt = (hero: number) => {
 
     if (lights.has(c)) {
       finish = 3;
+    }
+
+    if (c === ice || c === frost) {
+      finish = 4;
     }
 
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -261,7 +233,7 @@ const sculpt = (hero: number) => {
   };
 
   const band = (c: number, y: number, h: number, top: number, base: number, depth = 1) => {
-    add(new T.CylinderGeometry(top, base, h, 16).scale(1, 1, depth), c, 0, y, 0);
+    add(new T.CylinderGeometry(top, base, h, 24, 1, true).scale(1, 1, depth), c, 0, y, 0);
   };
 
   const curve = (c: number, width: number, ...points: [number, number, number][]) => {
@@ -293,6 +265,7 @@ const buildSection = (
     const { tools, parts } = sculpt(hero);
     build(tools);
     geometry = mergeGeometries(parts);
+    drape(geometry, name, hero);
     cache.set(key, geometry);
   }
 
@@ -325,92 +298,112 @@ const horn = (d: number) => {
   return spike;
 };
 
-const hairstyle = ({ oval, add }: SculptTools, oracle: boolean) => {
-  oval(0x72_69_96, 0, 0.069, -0.032, 0.155, 0.151, 0.152);
+const fringe = (add: SculptTools["add"], oracle: boolean, main: number, light: number) => {
+  const count = oracle ? 8 : 10;
 
-  const hair = oracle ? [0x8d_af_d8, 0xd0_e6_f9, 0xff_ff_ff] : [0x76_76_a6, 0xb2_af_d6, 0xe1_dc_f5];
+  for (let j = 0; j < count; j += 1) {
+    const f = (j / (count - 1)) * 2 - 1;
+    const part = oracle ? -0.016 : -0.067;
 
-  for (const [layer, tint] of hair.entries()) {
-    for (let j = 0; j < 16; j += 1) {
-      const theta = (j * PI) / 8 + layer * 0.23 + 0.68;
+    const y = oracle
+      ? 0.047 - 0.092 * Math.abs(f) ** 3
+      : 0.023 + 0.028 * sin(j * 4.95) - 0.041 * Math.abs(f) ** 5;
 
-      if (cos(theta) < 0.52) {
-        add(locks(layer, j, oracle), tint);
-      }
-    }
+    const z = 0.153 - f * f * 0.062;
+    const tip = oracle ? f * 0.168 : f * 0.145 + 0.028;
+    add(
+      strand(
+        oracle ? 0.041 : 0.035,
+        [part, 0.197, -0.018],
+        [part * 0.55 + 0.059 * f, 0.198 - 0.031 * f * f, 0.087],
+        [0.121 * f + part * 0.34, 0.122, z - 0.004],
+        [0.135 * f, 0.071, z + 0.012],
+        [tip, y, z + 0.018 - 0.013 * sin(j)],
+      ),
+      j % 3 === 1 ? light : main,
+    );
   }
+};
+
+const hairstyle = ({ add }: SculptTools, oracle: boolean) => {
+  const main = oracle ? 0xbf_d8_fa : 0xc8_be_e2;
+  const shade = oracle ? 0x72_94_c7 : 0x83_77_aa;
+  const light = oracle ? 0xe1_f4_ff : 0xed_e8_fa;
+  const cap = new T.SphereGeometry(1, 40, 22, 0, 2 * PI, 0, 1.6);
+  cap.scale(0.163, 0.18, 0.172);
+  cap.name = "lock";
+  add(cap, main, 0, 0.043, -0.016);
+
+  const back = contour(
+    [
+      [0.168, 0.102, 0.094, -0.053],
+      [0.088, 0.153, 0.14, -0.05],
+      [0.002, 0.151, 0.116, -0.068],
+      [-0.09, 0.134, 0.083, -0.081],
+      [-0.125, 0.11, 0.049, -0.087],
+    ],
+    0.01,
+  );
+
+  back.name = "lock";
+  add(back, shade);
 
   for (const d of [-1, 1]) {
-    for (let j = 0; j < 7; j += 1) {
-      const x = 0.021 * j;
-      const curl = oracle ? 0.015 : 0.068;
-      const apex = 0.231 - 0.003 * j + 0.01 * sin(j * 2);
+    for (let j = 0; j < 12; j += 1) {
+      const a = 1.12 + (j / 11) * 2.04;
+
+      const x = d * sin(a);
+      const z = cos(a);
+
+      const turn = oracle ? 0.016 : 0.045;
+      const reach = oracle ? 0.142 + 0.14 * sin(a) : 0.106 + 0.046 * sin(j * 2);
       add(
         strand(
-          0.043,
-          [0, 0.19, -0.065],
-          [x * d, apex, 0.012],
-          [(0.072 + x * 0.56) * d, 0.159, 0.116 - j * 0.013],
-          [(0.122 + x * 0.44 + curl) * d, 0.063 + curl * sin(j * 2), 0.105 - j * 0.019],
+          0.04,
+          [0, 0.215, -0.033],
+          [x * 0.123, 0.17, z * 0.133 - 0.023],
+          [x * 0.164, 0.086, z * 0.175 - 0.024],
+          [x * 0.16, 0.002, z * 0.161 - 0.028],
+          [x * (0.136 + turn * sin(j * 7)), -reach, z * 0.149 - 0.034 + turn * cos(j)],
         ),
-        j % 2 === 0 ? silver : white,
+        j % 3 === 1 ? main : shade,
       );
-
-      if (!oracle) {
-        add(
-          strand(
-            0.039,
-            [d * x * 0.5, 0.163, 0.084],
-            [d * (x * 0.74 + 0.014), apex - 0.003, 0.022],
-            [d * (x + 0.014), apex + 0.014 * sin(j * 7), -0.074],
-            [d * (x + 0.055), apex - 0.069 + 0.044 * cos(j * 9), -0.186],
-          ),
-          silver,
-        );
-      }
     }
 
     for (let j = 0; j < 3; j += 1) {
-      const u = j * 0.029;
+      const x = 0.134 + j * 0.018;
+      add(
+        strand(
+          0.028,
+          [0, 0.214, 0.002],
+          [d * 0.109, 0.154, 0.086],
+          [d * x, 0.043, 0.092 - j * 0.028],
+          [d * (x + 0.003), -0.068, 0.066 - j * 0.016],
+          [
+            d * (oracle ? 0.18 + 0.016 * j : 0.086 + j * 0.019),
+            oracle ? -0.268 + 0.034 * j : -0.116 + 0.022 * j,
+            0.158 - 0.042 * j,
+          ],
+        ),
+        j === 0 ? light : main,
+      );
+    }
+  }
+
+  fringe(add, oracle, main, light);
+
+  if (!oracle) {
+    for (let j = 0; j < 6; j += 1) {
+      const x = (j - 2.5) * 0.023;
       add(
         strand(
           0.034,
-          [d * 0.066, 0.163, -0.045],
-          [d * (0.084 + u), 0.207 - u, 0.031],
-          [d * (0.036 + u), 0.188 - u, 0.112],
-          [d * (0.014 + u), 0.095, 0.172 - u * 0.5],
+          [x, 0.145, 0.054],
+          [x - 0.012, 0.208, -0.021],
+          [x - 0.017, 0.196, -0.088],
+          [x - 0.039, 0.116 + 0.032 * sin(j * 9), -0.176],
         ),
-        j === 1 ? white : silver,
-      );
-    }
-
-    for (let j = 0; j < 4; j += 1) {
-      const x = 0.105 + 0.015 * j;
-      const length = oracle ? 0.27 + 0.05 * sin(j * 3) : 0.12 - 0.022 * j;
-      add(
-        strand(
-          0.031,
-          [d * 0.018, 0.192, 0.061],
-          [d * x, 0.122, 0.103],
-          [d * (x + 0.021), 0.018, 0.078 - 0.018 * j],
-          [d * (x + 0.03 * sin(j * 3)), -length, 0.115 - 0.04 * j],
-        ),
-        j % 2 === 0 ? silver : white,
-      );
-    }
-
-    for (let j = 0; j < 5; j += 1) {
-      const side = d * (0.025 + 0.026 * j);
-      const y = oracle ? 0.018 + 0.024 * sin(j) : -0.034 + 0.052 * sin(j * 0.87);
-      add(
-        strand(
-          0.032 + 0.009 * sin(j),
-          [oracle ? 0 : -0.064, 0.196, 0.012],
-          [side * 0.81, 0.155, 0.117],
-          [side, 0.094, 0.151 - j * 0.004],
-          [side + (oracle ? d * 0.04 : 0.035), y, 0.163 - 0.014 * j],
-        ),
-        j % 2 === 0 ? silver : white,
+        main,
       );
     }
   }
@@ -502,7 +495,7 @@ const helm = ({ add, curve, oval }: SculptTools) => {
       [d * 0.163, 0.144, -0.057],
     );
     add(
-      new T.OctahedronGeometry(1).scale(0.064, 0.152, 0.046),
+      new T.CylinderGeometry(0.055, 0.016, 0.249, 6).scale(1, 1, 0.84),
       ruby,
       0.129 * d,
       -0.043,
@@ -605,15 +598,130 @@ const mantle = ({ add, curve }: SculptTools) => {
   }
 };
 
-const armor = ({ add, band }: SculptTools, d: number) => {
+const plates = ({ add, band, curve }: SculptTools) => {
+  for (let j = 0; j < 4; j += 1) {
+    const width = 0.199 + j * 0.018;
+    const y = 0.145 + j * 0.096;
+    add(
+      contour(
+        [
+          [y + 0.091, width - 0.014, (width - 0.014) * 0.81],
+          [y + 0.01, width, width * 0.82],
+          [y, width - 0.01, width * 0.78],
+        ],
+        0.008,
+      ),
+      j === 3 ? ruby : steel,
+    );
+    band(bronze, y + 0.007, 0.009, width + 0.001, width + 0.001, 0.82);
+
+    for (const d of [-1, 1]) {
+      curve(
+        gold,
+        0.005,
+        [0, y + 0.012, width * 0.83],
+        [0.094 * d, y + 0.068, width * 0.75],
+        [0.183 * d, y + 0.078, width * 0.52],
+      );
+    }
+  }
+
+  add(new T.OctahedronGeometry(1).scale(0.061, 0.127, 0.035), steel, 0, 0.443, 0.196);
+  add(new T.OctahedronGeometry(1).scale(0.024, 0.076, 0.039), ember, 0, 0.443, 0.202);
+};
+
+const winterDress = ({ add, curve, band }: SculptTools) => {
+  add(
+    contour(
+      [
+        [0.546, 0.143, 0.128],
+        [0.463, 0.238, 0.183],
+        [0.365, 0.209, 0.161],
+        [0.185, 0.159, 0.142],
+        [0.087, 0.178, 0.143],
+      ],
+      0.016,
+    ),
+    0x34_4e_89,
+  );
+
+  for (const d of [-1, 1]) {
+    curve(
+      glacier,
+      0.015,
+      [d * 0.168, 0.52, 0.114],
+      [d * 0.101, 0.419, 0.17],
+      [0, 0.292, 0.16],
+      [d * 0.141, 0.151, 0.091],
+    );
+    curve(
+      frost,
+      0.005,
+      [d * 0.16, 0.52, 0.122],
+      [d * 0.094, 0.419, 0.185],
+      [0, 0.304, 0.167],
+      [d * 0.132, 0.151, 0.102],
+    );
+
+    for (let j = 0; j < 3; j += 1) {
+      add(
+        new T.OctahedronGeometry(1).scale(0.028, 0.09, 0.017),
+        ice,
+        d * (0.046 + j * 0.048),
+        0.475 + j * 0.011,
+        0.189 - 0.016 * j,
+        0,
+        0,
+        -d * (0.32 + 0.16 * j),
+      );
+    }
+  }
+
+  band(white, 0.167, 0.064, 0.168, 0.161, 0.9);
+  add(new T.OctahedronGeometry(1).scale(0.056, 0.095, 0.032), glacier, 0, 0.186, 0.145);
+};
+
+const satchel = ({ add, curve }: SculptTools) => {
+  add(new T.BoxGeometry(0.15, 0.18, 0.091), navy, -0.17, -0.044, 0.117, 0, -0.62, -0.14);
+  add(new T.BoxGeometry(0.162, 0.07, 0.11), 0x53_34_29, -0.174, 0.011, 0.125, 0, -0.62, -0.14);
+  add(new T.OctahedronGeometry(1).scale(0.023, 0.032, 0.019), gold, -0.208, -0.016, 0.176);
+  curve(bronze, 0.009, [-0.235, -0.14, 0.08], [-0.182, -0.131, 0.145], [-0.138, -0.127, 0.176]);
+};
+
+const armor = ({ add, band, curve }: SculptTools, d: number) => {
+  for (const j of [-1, 1]) {
+    curve(
+      bronze,
+      0.009,
+      [d * 0.047, -0.12, j * 0.159],
+      [d * 0.111, 0.022, j * 0.113],
+      [d * 0.177, 0.153, j * 0.044],
+      [d * 0.218, 0.182, j * 0.013],
+    );
+    curve(
+      ember,
+      0.004,
+      [d * 0.022, -0.08, j * 0.15],
+      [d * 0.081, -0.059, j * 0.148],
+      [d * 0.142, -0.01, j * 0.068],
+    );
+  }
+
   for (let j = 0; j < 3; j += 1) {
     const width = 0.139 + j * 0.013;
-    add(new T.CylinderGeometry(width * 0.65, width, 0.108, 7), steel, 0, 0.109 - j * 0.079, 0);
+    add(
+      new T.CylinderGeometry(width * 0.65, width, 0.108, 12, 1, true),
+      steel,
+      0,
+      0.109 - j * 0.079,
+      0,
+    );
     band(j === 1 ? ember : gold, 0.058 - j * 0.079, 0.014, width, width + 0.002);
+    band(black, 0.038 - j * 0.079, 0.035, width - 0.004, 0.104);
   }
 
   add(
-    new T.OctahedronGeometry(1).scale(0.079, 0.19, 0.082),
+    new T.CylinderGeometry(0.022, 0.085, 0.29, 7).scale(1, 1, 0.94),
     ruby,
     0.112 * d,
     0.068,
@@ -637,31 +745,68 @@ export const fighter = (
   const section = buildSection.bind(null, hero);
   const knight = hero === 1;
   const oracle = hero === 2;
-  const scarfHue = [color, ember, ice][hero] ?? color;
+  const scarfHue = [color, 0xd8_36_14, ice][hero] ?? color;
   const gemHue = [0x7d_f4_ff, ember, ice][hero] ?? ice;
   const root = new T.Group();
   scene.add(root);
 
   const hip = section("hips", root, 0, 1.01, 0, ({ oval, band, add, curve }) => {
+    add(
+      contour(
+        [
+          [0.085, 0.174, 0.137],
+          [-0.024, 0.196, 0.148],
+          [-0.087, 0.215, 0.158],
+        ],
+        0.023,
+      ),
+      navy,
+    );
+
+    for (const d of [-1, 1]) {
+      curve(
+        bronze,
+        0.006,
+        [0, -0.062, 0.161],
+        [d * 0.137, -0.029, 0.126],
+        [d * 0.2, -0.033, 0.035],
+      );
+    }
+
+    for (const d of [-1, 1]) {
+      curve(
+        gold,
+        0.005,
+        [d * 0.206, -0.07, -0.069],
+        [d * 0.115, -0.036, -0.142],
+        [0, -0.016, -0.158],
+      );
+    }
+
     for (const d of [-1, 1]) {
       curve(
         gold,
         0.008,
         [0, 0.035, 0.159],
-        [0.122 * d, 0.008, 0.115],
-        [0.187 * d, -0.059, 0],
-        [0.12 * d, 0.018, -0.105],
+        [0.131 * d, 0.008, 0.121],
+        [0.216 * d, -0.059, 0],
+        [0.125 * d, 0.018, -0.128],
         [0, 0.041, -0.148],
       );
 
       for (let j = 0; j < 5; j += 1) {
         const u = j * 0.31;
-        oval(bronze, 0.178 * d * sin(u), 0.056, 0.146 * cos(u), 0.011, 0.012, 0.008);
+        oval(bronze, 0.191 * d * sin(u), 0.056, 0.151 * cos(u), 0.011, 0.012, 0.008);
       }
     }
 
     add(new T.OctahedronGeometry(1).scale(0.055, 0.074, 0.025), gold, 0, 0.041, 0.147);
     add(new T.OctahedronGeometry(1).scale(0.027, 0.045, 0.026), gemHue, 0, 0.041, 0.158);
+
+    if (hero === 0) {
+      satchel({ add, curve, oval, band });
+    }
+
     oval(black, 0, 0, 0, 0.178, 0.147, 0.132);
     band(gold, 0.09, 0.028, 0.171, 0.179, 0.79);
     band(navy, 0.05, 0.071, 0.176, 0.18, 0.78);
@@ -670,67 +815,81 @@ export const fighter = (
   const body = section("coat", hip, 0, 0.06, 0, (tools) => {
     const { band, oval, curve, add } = tools;
 
-    for (const d of [-1, 1]) {
-      curve(
-        navy,
-        0.025,
-        [0, 0.192, 0.135],
-        [0.12 * d, 0.393, 0.135],
-        [0.182 * d, 0.475, 0.126],
-        [0.11 * d, 0.553, 0.104],
-      );
-      curve(
-        gold,
-        0.007,
-        [0, 0.184, 0.163],
-        [0.12 * d, 0.389, 0.163],
-        [0.18 * d, 0.474, 0.155],
-        [0.11 * d, 0.565, 0.124],
-      );
-      curve(bronze, 0.006, [0, 0.286, 0.152], [0.086 * d, 0.423, 0.167], [0.075 * d, 0.532, 0.147]);
-      curve(gold, 0.007, [0, 0.377, 0.176], [0.11 * d, 0.468, 0.162], [0.082 * d, 0.547, 0.152]);
-      curve(navy, 0.019, [0, 0.217, -0.14], [0.144 * d, 0.415, -0.142], [0.21 * d, 0.497, -0.093]);
-      curve(
-        gold,
-        0.006,
-        [0, 0.204, -0.161],
-        [0.144 * d, 0.415, -0.161],
-        [0.208 * d, 0.509, -0.109],
-      );
-
-      for (let j = 0; j < 3; j += 1) {
-        const h = 0.422 - 0.047 * j;
+    if (hero === 0) {
+      for (const d of [-1, 1]) {
+        curve(
+          navy,
+          0.025,
+          [0, 0.192, 0.135],
+          [0.12 * d, 0.393, 0.135],
+          [0.182 * d, 0.475, 0.126],
+          [0.11 * d, 0.553, 0.104],
+        );
+        curve(
+          gold,
+          0.007,
+          [0, 0.184, 0.163],
+          [0.12 * d, 0.389, 0.163],
+          [0.18 * d, 0.474, 0.155],
+          [0.11 * d, 0.565, 0.124],
+        );
         curve(
           bronze,
-          0.005,
-          [0.008 * d, h, -0.174],
-          [d * 0.067, h + 0.022, -0.156],
-          [d * 0.108, h + 0.062, -0.151],
+          0.006,
+          [0, 0.286, 0.152],
+          [0.086 * d, 0.423, 0.167],
+          [0.075 * d, 0.532, 0.147],
         );
-        oval(gold, 0.067 * d, h + 0.022, -0.16, 0.009, 0.009, 0.009);
-      }
-
-      if (!knight) {
+        curve(gold, 0.007, [0, 0.377, 0.176], [0.11 * d, 0.468, 0.162], [0.082 * d, 0.547, 0.152]);
+        curve(
+          navy,
+          0.019,
+          [0, 0.217, -0.14],
+          [0.144 * d, 0.415, -0.142],
+          [0.21 * d, 0.497, -0.093],
+        );
         curve(
           gold,
           0.006,
-          [0.067 * d, 0.67, 0.135],
-          [0.145 * d, 0.67, 0.043],
-          [0.142 * d, 0.67, -0.068],
-          [0.082 * d, 0.67, -0.127],
-          [0, 0.67, -0.148],
+          [0, 0.204, -0.161],
+          [0.144 * d, 0.415, -0.161],
+          [0.208 * d, 0.509, -0.109],
         );
-        add(
-          new T.CylinderGeometry(0.154, 0.119, 0.103, 24, 1, true, d * 0.48, 2.68 * d).scale(
-            1,
-            1,
-            0.92,
-          ),
-          navy,
-          0,
-          0.619,
-          -0.006,
-        );
+
+        for (let j = 0; j < 3; j += 1) {
+          const h = 0.422 - 0.047 * j;
+          curve(
+            bronze,
+            0.005,
+            [0.008 * d, h, -0.174],
+            [d * 0.067, h + 0.022, -0.156],
+            [d * 0.108, h + 0.062, -0.151],
+          );
+          oval(gold, 0.067 * d, h + 0.022, -0.16, 0.009, 0.009, 0.009);
+        }
+
+        if (!knight) {
+          curve(
+            gold,
+            0.006,
+            [0.067 * d, 0.63, 0.135],
+            [0.145 * d, 0.63, 0.043],
+            [0.142 * d, 0.63, -0.068],
+            [0.082 * d, 0.63, -0.127],
+            [0, 0.63, -0.148],
+          );
+          add(
+            new T.CylinderGeometry(0.154, 0.119, 0.075, 24, 1, true, d * 0.48, 2.68 * d).scale(
+              1,
+              1,
+              0.92,
+            ),
+            navy,
+            0,
+            0.593,
+            -0.006,
+          );
+        }
       }
     }
 
@@ -806,12 +965,51 @@ export const fighter = (
         [0.102 * d, 0.089, -0.09],
         [0.122 * d, 0, -0.101],
       );
-      curve(gold, 0.008, [0, 0.19, 0.13], [0.14 * d, 0.38, 0.108], [0, 0.57, 0.126]);
+
+      if (hero === 0) {
+        curve(gold, 0.008, [0, 0.19, 0.13], [0.14 * d, 0.38, 0.108], [0, 0.57, 0.126]);
+      }
+
       oval(gold, 0.092 * d, 0.065, -0.108, 0.02, 0.02, 0.015);
     }
 
-    for (const y of [0.267, 0.319, 0.371, 0.423]) {
-      oval(gold, 0, y, 0.113 + y * 0.13, 0.014, 0.014, 0.01);
+    if (knight) {
+      for (const d of [-1, 1]) {
+        curve(
+          bronze,
+          0.007,
+          [0, 0.561, 0.151],
+          [0.108 * d, 0.587, 0.118],
+          [0.143 * d, 0.618, 0.019],
+          [0.09 * d, 0.629, -0.114],
+          [0, 0.639, -0.147],
+        );
+      }
+
+      plates(tools);
+    } else if (oracle) {
+      winterDress(tools);
+    } else {
+      for (const y of [0.267, 0.319, 0.371, 0.423]) {
+        oval(gold, 0, y, 0.113 + y * 0.13, 0.014, 0.014, 0.01);
+      }
+
+      curve(
+        navy,
+        0.021,
+        [-0.18, 0.506, -0.111],
+        [-0.075, 0.398, -0.171],
+        [0.116, 0.219, -0.124],
+        [0.159, 0.076, -0.077],
+      );
+      curve(
+        gold,
+        0.005,
+        [-0.18, 0.506, -0.133],
+        [-0.075, 0.398, -0.193],
+        [0.116, 0.219, -0.146],
+        [0.159, 0.076, -0.098],
+      );
     }
 
     add(new T.OctahedronGeometry(1).scale(0.066, 0.116, 0.043), gold, 0, 0.44, -0.155);
@@ -860,7 +1058,7 @@ export const fighter = (
     hairstyle(tools, oracle);
   });
 
-  head.scale.setScalar(knight ? 0.93 : 0.94);
+  head.scale.setScalar(knight ? 0.87 : 0.846);
   const gaze = knight ? null : expression(head, oracle);
   const braid = oracle ? section("plait", head, 0, -0.034, -0.194, plait) : null;
 
@@ -872,6 +1070,10 @@ export const fighter = (
 
   if (knight) {
     body.scale.set(1.12, 1, 1.09);
+  } else if (oracle) {
+    body.scale.set(0.872, 1, 0.916);
+  } else {
+    body.scale.set(0.934, 1, 0.962);
   }
 
   const limbs = [-1, 1].map((d) => {
@@ -905,18 +1107,26 @@ export const fighter = (
         [d * 0.083, -0.23, -0.035],
         [d * 0.073, -0.356, -0.013],
       );
-      oval(black, 0, -0.44, 0, 0.072, 0.076, 0.073);
+      oval(black, 0, -0.44, 0, 0.066, 0.074, 0.067);
+
+      if (knight) {
+        for (let j = 0; j < 3; j += 1) {
+          band(steel, -0.123 - j * 0.092, 0.087, 0.102 - j * 0.006, 0.114 - j * 0.006, 0.99);
+          band(bronze, -0.161 - j * 0.092, 0.012, 0.115 - j * 0.006, 0.116 - j * 0.006);
+        }
+      }
+
       band(gold, -0.385, 0.012, 0.073, 0.074);
     });
 
-    const shin = section("boots", thigh, 0, -0.448, 0, ({ band, oval, add, curve }) => {
+    const shin = section("shin", thigh, 0, -0.448, 0, ({ band, oval, add, curve }) => {
       add(
         contour(
           [
             [0, 0.065, 0.069],
-            [-0.04, 0.076, 0.076],
-            [-0.127, 0.08, 0.094, -0.012],
-            [-0.206, 0.071, 0.084, -0.012],
+            [-0.04, 0.073, 0.072],
+            [-0.127, 0.073, 0.083, -0.006],
+            [-0.206, 0.067, 0.076, -0.006],
             [-0.322, 0.048, 0.056],
             [-0.406, 0.062, 0.067],
           ],
@@ -925,23 +1135,156 @@ export const fighter = (
         black,
       );
 
-      for (const sign of [-1, 1]) {
-        curve(
-          gold,
-          0.006,
-          [0, -0.085, -0.101],
-          [sign * 0.061, -0.036, -0.051],
-          [sign * 0.077, -0.011, 0.009],
-        );
-        curve(bronze, 0.005, [0, -0.09, -0.104], [sign * 0.048, -0.19, -0.077], [0, -0.31, -0.058]);
+      if (hero === 0) {
+        for (const sign of [-1, 1]) {
+          curve(
+            gold,
+            0.006,
+            [0, -0.085, -0.101],
+            [sign * 0.061, -0.036, -0.051],
+            [sign * 0.077, -0.011, 0.009],
+          );
+          curve(
+            bronze,
+            0.005,
+            [0, -0.09, -0.104],
+            [sign * 0.048, -0.19, -0.077],
+            [0, -0.31, -0.058],
+          );
+        }
+
+        add(new T.OctahedronGeometry(1).scale(0.019, 0.04, 0.012), gold, 0, -0.095, -0.103);
       }
 
-      add(new T.OctahedronGeometry(1).scale(0.019, 0.04, 0.012), gold, 0, -0.095, -0.103);
       band(gold, -0.037, 0.025, 0.078, 0.079);
+
+      if (knight) {
+        add(
+          contour(
+            [
+              [0.027, 0.088, 0.098, 0.018],
+              [-0.062, 0.108, 0.123, 0.012],
+              [-0.156, 0.104, 0.119, 0.008],
+              [-0.26, 0.084, 0.098, 0.006],
+              [-0.338, 0.07, 0.072, 0.012],
+            ],
+            0.025,
+          ),
+          steel,
+        );
+        add(new T.OctahedronGeometry(1).scale(0.092, 0.124, 0.044), ruby, 0, -0.039, 0.115);
+        curve(
+          gold,
+          0.009,
+          [0, 0.046, 0.139],
+          [0, -0.094, 0.143],
+          [0, -0.221, 0.116],
+          [0, -0.325, 0.09],
+        );
+      }
+
+      if (oracle) {
+        add(
+          contour(
+            [
+              [0.054, 0.087, 0.096],
+              [-0.026, 0.081, 0.086],
+              [-0.114, 0.087, 0.101, -0.004],
+              [-0.21, 0.078, 0.09],
+              [-0.34, 0.055, 0.059],
+            ],
+            0.026,
+          ),
+          white,
+        );
+        band(glacier, 0.036, 0.023, 0.09, 0.088);
+        add(new T.OctahedronGeometry(1).scale(0.048, 0.115, 0.028), glacier, 0, -0.074, 0.081);
+      }
+
       band(gold, -0.36, 0.022, 0.062, 0.062);
-      oval(black, 0, -0.438, 0.049, 0.074, 0.062, 0.141);
-      oval(gold, 0, -0.442, 0.165, 0.055, 0.028, 0.026);
+      oval(navy, 0, -0.427, 0, 0.059, 0.069, 0.064);
+
+      if (hero !== 0) {
+        const layer = knight ? 0.114 : 0.106;
+
+        for (const sign of [-1, 1]) {
+          curve(
+            bronze,
+            0.005,
+            [0, -0.247, -0.099],
+            [sign * 0.061, -0.142, -layer * 0.9],
+            [sign * 0.079, -0.069, -layer * 0.68],
+          );
+        }
+
+        add(new T.OctahedronGeometry(1).scale(0.026, 0.059, 0.015), gold, 0, -0.166, -layer);
+
+        return;
+      }
+
+      for (let i = 0; i < 5; i += 1) {
+        const h = -0.32 + 0.037 * i;
+        curve(bronze, 0.004, [-0.035, h, 0.05], [0, h + 0.012, 0.068], [0.035, h, 0.05]);
+      }
     });
+
+    const boot = section("shoe", shin, 0, -0.448, 0, ({ add, curve, band }) => {
+      add(
+        contour(
+          [
+            [0.081, 0.058, 0.061],
+            [0.033, 0.061, 0.087, 0.016],
+            [0.008, 0.069, 0.128, 0.048],
+            [-0.026, 0.076, 0.151, 0.077],
+            [-0.061, 0.073, 0.151, 0.077],
+          ],
+          0.006,
+        ),
+        black,
+      );
+      add(
+        contour(
+          [
+            [-0.054, 0.077, 0.155, 0.077],
+            [-0.065, 0.078, 0.156, 0.077],
+            [-0.076, 0.075, 0.151, 0.077],
+          ],
+          0,
+        ),
+        bronze,
+      );
+      add(
+        contour(
+          [
+            [-0.069, 0.079, 0.154, 0.077],
+            [-0.088, 0.078, 0.151, 0.077],
+            [-0.095, 0.072, 0.145, 0.077],
+          ],
+          0,
+        ),
+        navy,
+      );
+      band(gold, 0.025, 0.012, 0.067, 0.068, 1.26);
+
+      for (const side of [-1, 1]) {
+        curve(
+          gold,
+          0.004,
+          [0, -0.04, 0.226],
+          [side * 0.063, -0.021, 0.154],
+          [side * 0.059, 0.035, 0.035],
+        );
+        curve(
+          silver,
+          0.005,
+          [0, 0.004, 0.167],
+          [0.048 * side, 0.003, 0.141],
+          [0.068 * side, -0.011, 0.077],
+        );
+      }
+    });
+
+    const plant = legSolver(thigh, shin, boot, d);
 
     const arm = section(`sleeve${d}`, body, 0.219 * d, 0.461, 0, (tools) => {
       const { band, oval, add } = tools;
@@ -988,12 +1331,27 @@ export const fighter = (
         ),
         white,
       );
+
+      if (!knight && !oracle && d === 1) {
+        for (let j = 0; j < 3; j += 1) {
+          const y = 0.076 - 0.049 * j;
+          band(navy, y, 0.042, 0.121 + 0.013 * j, 0.133 + 0.013 * j);
+          band(gold, y - 0.021, 0.009, 0.134 + 0.013 * j, 0.135 + 0.013 * j);
+        }
+      }
+
       band(gold, -0.095, 0.016, 0.105, 0.105);
       band(navy, -0.27, 0.062, 0.089, 0.087);
       band(gold, -0.235, 0.012, 0.091, 0.091);
       band(gold, 0.024, 0.014, 0.107, 0.111);
       add(new T.OctahedronGeometry(1).scale(0.032, 0.052, 0.019), gold, 0, 0.009, -0.107);
     });
+
+    if (oracle) {
+      arm.scale.set(0.83, 1, 0.83);
+    } else if (hero === 0) {
+      arm.scale.set(0.88, 1, 0.88);
+    }
 
     const fore = section(`gauntlet${d}`, arm, 0, -0.306, 0, ({ band, oval, add, curve }) => {
       for (const j of [-1, 1]) {
@@ -1015,21 +1373,73 @@ export const fighter = (
 
       add(new T.OctahedronGeometry(1).scale(0.023, 0.091, 0.019), gold, 0, -0.074, -0.071);
       add(new T.OctahedronGeometry(1).scale(0.014, 0.048, 0.021), gemHue, 0, -0.074, -0.078);
-      oval(black, -0.044 * d, -0.359, 0.055, 0.023, 0.052, 0.022, -0.47 * d);
+
+      if (oracle) {
+        add(
+          contour(
+            [
+              [0.017, 0.086, 0.092],
+              [-0.115, 0.097, 0.101],
+              [-0.22, 0.138, 0.13],
+              [-0.28, 0.176, 0.162],
+            ],
+            0.068,
+          ),
+          navy,
+        );
+        band(glacier, -0.27, 0.027, 0.175, 0.181);
+        band(navy, -0.244, 0.073, 0.094, 0.167);
+        band(black, -0.197, 0.04, 0.057, 0.099);
+        band(frost, -0.25, 0.007, 0.168, 0.173);
+      }
+
       oval(navy, 0, 0, 0, 0.075, 0.072, 0.073);
       band(white, -0.097, 0.188, 0.081, 0.063);
       band(gold, -0.182, 0.026, 0.079, 0.078);
       band(black, -0.25, 0.129, 0.063, 0.049);
       band(gold, -0.282, 0.015, 0.057, 0.059);
-      oval(black, 0, -0.344, 0.018, 0.052, 0.08, 0.058);
+      add(
+        contour(
+          [
+            [-0.29, 0.046, 0.046],
+            [-0.328, 0.052, 0.035],
+            [-0.377, 0.052, 0.028],
+            [-0.394, 0.044, 0.024],
+          ],
+          0.008,
+        ),
+        black,
+      );
+      curve(
+        black,
+        0.016,
+        [-0.031 * d, -0.328, 0.014],
+        [-0.061 * d, -0.358, 0.033],
+        [-0.058 * d, -0.392, 0.053],
+      );
 
       for (let j = -1.5; j <= 1.5; j += 1) {
-        oval(black, j * 0.018, -0.4, 0.036, 0.012, 0.05 - 0.004 * Math.abs(j), 0.016);
+        const tip = -0.476 + 0.016 * Math.abs(j);
+        curve(
+          black,
+          0.0115,
+          [j * 0.025, -0.377, 0.004],
+          [j * 0.025, -0.408, 0.009],
+          [j * 0.023, tip + 0.021, 0.024],
+          [j * 0.022, tip, 0.049],
+        );
+        oval(bronze, j * 0.025, -0.38, -0.024, 0.008, 0.014, 0.006);
       }
     });
 
     const tail = section(`tail${d}`, hip, d * 0.14, 0.086, -0.04, ({ add, oval }) => {
       oval(gold, d * 0.016, -0.044, -0.058, 0.025, 0.028, 0.018);
+
+      if (oracle) {
+        add(skirt(d, 0.045, 0.72).scale(1.12, 1.33, 1.09), glacier);
+        add(skirt(d, 0.045, 0.72).scale(1.13, 1.25, 1.1), 0x3d_5b_98);
+      }
+
       add(skirt(d, 0, 0.028), gold);
       add(skirt(d, 0.028, 0.084), navy);
       add(skirt(d, 0.084, 0.098), bronze);
@@ -1047,17 +1457,21 @@ export const fighter = (
       add(train(d, 0.95, 1), navy);
     });
 
+    if (hero === 0) {
+      tail.scale.set(0.89, d === 1 ? 0.74 : 1.05, 0.95);
+    }
+
     if (knight) {
-      tail.scale.set(1.09, 0.84, 1.08);
+      tail.scale.set(1.09, 0.69, 1.08);
       fore.scale.set(1.24, 1, 1.24);
     }
 
     if (oracle) {
-      tail.scale.set(1.12, 1.17, 1.13);
+      tail.scale.set(1.34, 1.22, 1.21);
     }
 
     const cuff = new T.Mesh(
-      new T.CylinderGeometry(0.1, 0.096, 0.031, 14),
+      new T.CylinderGeometry(0.1, 0.096, 0.031, 18, 1, true),
       new T.MeshStandardMaterial({
         color,
         emissive: color,
@@ -1070,7 +1484,7 @@ export const fighter = (
     const orb = glow(color, 0.5, fore);
     orb.position.set(0, -0.39, 0.05);
 
-    return { d, thigh, shin, arm, fore, tail, orb };
+    return { d, plant, arm, fore, tail, orb };
   });
 
   const scarf = new T.Mesh(
@@ -1087,7 +1501,7 @@ export const fighter = (
     new T.MeshStandardMaterial({
       color: scarfHue,
       emissive: scarfHue,
-      emissiveIntensity: knight ? 0.7 : 0.19,
+      emissiveIntensity: knight ? 0.1 : 0.19,
     }),
   );
 
@@ -1098,6 +1512,8 @@ export const fighter = (
   let life = 0;
   let duration = 0;
   const motion = movement(hero);
+  const armLift = knight ? 0.44 : 0.31;
+  const incline = oracle ? 0.135 : 0.266;
   const sweepAngle = oracle ? 1.39 : 1.03;
   const heightAngle = knight ? 2.31 : 2.73;
 
@@ -1122,79 +1538,84 @@ export const fighter = (
 
       const cast = ["flare", "storm", "nova"].includes(action) ? strength : 0;
 
-      const { speed, lean, stride, wind, swing, phase, cycle, height, breath, weight, dash } =
-        motion(a, dt, t, cast);
+      const {
+        speed,
+        recovery,
+        lean,
+        stride,
+        wind,
+        swing,
+        phase,
+        cycle,
+        height,
+        breath,
+        weight,
+        dash,
+        duty,
+        distance,
+      } = motion(a, dt, t, cast);
 
       const recoil = action === "hit" ? strength : 0;
       const twist = cast * (action === "flare" ? 0.72 : 0.29);
-      hip.position.y = height - 0.076 * cast - 0.057 * recoil;
-      hip.rotation.set(0, 0.17 * cos(phase) * speed + 0.17 * weight, 0.045 * cycle * speed);
+      hip.position.y = height - 0.057 * recoil;
+      hip.rotation.set(0, 0, 0);
       body.rotation.set(
-        0.063 + 0.23 * speed + 0.37 * dash - 0.39 * recoil + 0.019 * breath,
-        -0.28 * cos(phase) * speed + twist - 0.28 * weight,
+        0.063 + incline * stride + 0.37 * dash - 0.39 * recoil + 0.019 * breath,
+        -0.22 * cos(phase) * speed + twist - 0.28 * weight,
         -0.2 * lean + 0.09 * cast,
       );
       head.rotation.set(
-        -0.09 * speed + 0.035 * breath,
+        -0.09 * stride + 0.035 * breath,
         -body.rotation.y * 0.82 - hip.rotation.y * 0.74,
         -0.12 * lean + 0.027 * sin(t * 1.7),
       );
 
+      sway(head, 0.33 * swing + 0.1 * sin(phase) * speed, 0.29 * wind + 0.12 * breath);
+      const trail = 0.14 * sin(5 * t + 0.8) + 0.7 * swing + 0.19 * speed * sin(phase - 1);
+
       if (braid) {
-        braid.rotation.set(0.17 + wind * 0.47 + 0.05 * sin(5 * t), -head.rotation.y, swing);
+        sway(braid, trail, wind * 0.66 + 0.18 * breath);
+        braid.rotation.set(
+          0.17 + Math.max(-0.115, wind * 0.47) + 0.05 * sin(5 * t),
+          -head.rotation.y,
+          swing,
+        );
       }
 
       if (streamer) {
+        sway(streamer, trail, wind + 0.25 * sin(5 * t));
         streamer.rotation.set(
-          wind * 0.65 + 0.1 * sin(5 * t),
+          Math.max(-0.26, wind * 0.65) + 0.1 * sin(5 * t),
           -swing,
           0.12 * sin(5 * t) + 0.38 * cast,
         );
       }
 
-      let sole = Infinity;
-
-      for (const { d, thigh, shin, arm, fore, tail, orb } of limbs) {
-        const swingLeg = d * cycle;
-        const lift = Math.max(0, d * cos(phase)) * speed;
-        const lunge = d * weight * 0.14;
-        thigh.rotation.set(
-          -0.24 - 0.59 * swingLeg * stride - 0.4 * lift - 0.19 * cast + lunge - d * 0.47 * dash,
-          0.19 * d - 0.16 * lean,
-          (0.15 + 0.19 * cast) * d + 0.46 * lean * swingLeg,
-        );
-        shin.rotation.x = 0.41 + 0.22 * cast + 0.87 * lift + 0.3 * dash + 0.13 * recoil;
-        const calf = thigh.rotation.x + shin.rotation.x;
-
-        const foot =
-          -0.014 -
-          (0.448 * cos(thigh.rotation.x) + 0.438 * cos(calf)) * cos(thigh.rotation.z) -
-          0.049 * sin(calf) -
-          0.062;
-
-        sole = Math.min(sole, foot);
+      for (const { d, plant, arm, fore, tail, orb } of limbs) {
+        plant(hip.position.y, cycle, duty, distance, stride, lean, speed, cast, dash, recovery);
+        const swingLeg = -d * sin(phase);
         const reach = d < 0 || action !== "flare" ? cast : 0;
         const spread = action === "nova" ? sweepAngle : 0.07;
         const raise = action === "storm" ? heightAngle : 1.58;
         arm.rotation.set(
-          -0.06 + 0.66 * swingLeg * stride - reach * raise + 0.58 * dash + 0.09 * d * weight,
+          -0.06 + 0.82 * swingLeg * stride - reach * raise + 0.58 * dash + 0.09 * d * weight,
           d * 0.13,
-          d * (0.3 + 0.035 * breath + reach * spread + 0.19 * recoil + 0.17 * speed),
+          d * (armLift + 0.035 * breath + reach * spread + 0.19 * recoil + 0.17 * speed),
         );
-        fore.rotation.x = -0.48 - 0.68 * speed + 0.38 * reach + d * 0.23 * weight + 0.09 * breath;
+        fore.rotation.x =
+          -0.48 -
+          (0.86 + 0.43 * d * sin(phase - 0.4)) * speed +
+          0.38 * reach +
+          d * 0.23 * weight +
+          0.09 * breath;
+        sway(tail, trail * 0.65, 0.36 * wind + 0.2 * sin(6 * t + d));
         tail.rotation.set(
-          0.05 + wind * 0.51 + 0.07 * sin(t * 5 + d) + 0.11 * swingLeg * speed,
+          0.05 + Math.max(-0.18, wind * 0.51) + 0.07 * sin(t * 5 + d) + 0.11 * swingLeg * speed,
           d * 0.045 - swing * 0.27,
           d * (0.08 + 0.12 * wind + 0.031 * sin(t * 4 + d)) + 0.24 * swing,
         );
         orb.scale.setScalar(0.3 + 0.13 * sin(t * 4) + reach * 0.94);
       }
-
-      hip.position.y = T.MathUtils.lerp(
-        -sole,
-        hip.position.y,
-        Math.max(dash, speed * 0.85, cast, recoil),
-      );
     },
   };
 };

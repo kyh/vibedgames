@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --port 5198",
     "build": "vite build",
-    "test": "node --test src/sim.test.ts",
+    "test": "node --test src/sim.test.ts src/motion.test.ts",
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
