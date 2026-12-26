@@ -3,74 +3,91 @@ import type { Scene } from "phaser";
 
 import { BASE_H, BASE_W, STEP } from "../config.ts";
 import type { EnemyName, HeroName } from "../data/animations.ts";
-import { AFFIXES } from "../data/affixes.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
 import { baseMods } from "../data/relics.ts";
+import type { Omen } from "../data/omens.ts";
 import type { RunMods } from "../data/relics.ts";
-import type { RoomType } from "../data/rooms.ts";
 import type { Boss } from "../entities/boss.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
 import type { NetVersus } from "../net/snapshot.ts";
-import { FG_TREE_NAME } from "../parallax.ts";
+import { BOLT_TIME } from "../render/drops.ts";
+import type { HungMoon } from "../render/night-sky.ts";
 import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import { Grid } from "../sys/grid.ts";
+import { goWordless } from "../sys/fx.ts";
 import type { InputState } from "../sys/input.ts";
 import { reseed } from "../sys/rng.ts";
 import { VersusMatch } from "../sys/versus.ts";
-import type { RunManager } from "../sys/run.ts";
+import { enemyVigor } from "../sys/director.ts";
+import type { Director } from "../sys/director.ts";
+import type { HudParts, SurvivalHud } from "../survival-hud.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { Combat } from "./combat.ts";
 import type { LastStand } from "./last-stand.ts";
-import { applyAffix } from "./room-builder.ts";
-import type { RoomBuilder } from "./room-builder.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
+import type { Siege } from "./siege.ts";
+import { affixOf, applyAffix } from "./world-builder.ts";
+import type { WorldBuilder } from "./world-builder.ts";
+
+const COMBO_HELD = 6;
 
 export interface TrailerStagingDeps {
   scene: Scene;
   run: RunState;
-  expedition: RunManager;
+  director: Director;
   room: RoomState;
   seat: SeatState;
   banners: BannerHud;
   combat: Combat;
   lastStand: LastStand;
-  rooms: RoomBuilder;
+  builder: WorldBuilder;
   chrome: SceneChrome;
+  hud: SurvivalHud;
+  siege: Siege;
   hooks: SceneHooks;
 }
 
 export class TrailerStaging {
   private readonly scene: Scene;
   private readonly run: RunState;
-  private readonly expedition: RunManager;
+  private readonly director: Director;
   private readonly room: RoomState;
   private readonly seat: SeatState;
   private readonly banners: BannerHud;
   private readonly combat: Combat;
   private readonly lastStand: LastStand;
-  private readonly rooms: RoomBuilder;
+  private readonly builder: WorldBuilder;
   private readonly chrome: SceneChrome;
+  private readonly hud: SurvivalHud;
+  private readonly siege: Siege;
   private readonly hooks: SceneHooks;
   active = false;
   input: (() => TrailerInputs) | null = null;
-  private readonly pinBase = new WeakMap<Phaser.GameObjects.GameObject, { x: number; y: number }>();
+  private readonly pinBase = new WeakMap<
+    Phaser.GameObjects.GameObject,
+    { sx: number; sy: number; x: number; y: number }
+  >();
   pinScale = 1;
+  /** How fast the shot runs: below 1 is real slow motion, more frames of the same fight. */
+  tempo = 1;
 
   constructor(deps: TrailerStagingDeps) {
     this.scene = deps.scene;
     this.run = deps.run;
-    this.expedition = deps.expedition;
+    this.director = deps.director;
     this.room = deps.room;
     this.seat = deps.seat;
     this.banners = deps.banners;
     this.combat = deps.combat;
     this.lastStand = deps.lastStand;
-    this.rooms = deps.rooms;
+    this.builder = deps.builder;
     this.chrome = deps.chrome;
+    this.hud = deps.hud;
+    this.siege = deps.siege;
     this.hooks = deps.hooks;
   }
 
@@ -79,6 +96,8 @@ export class TrailerStaging {
    * until the shell reveals the scene (freeze(0) on first run frame). */
   stage(o: TrailerStageOpts) {
     this.active = true;
+    goWordless(this.scene);
+    this.run.counts = false;
     this.run.runRecap = null;
     this.banners.clear();
 
@@ -86,16 +105,19 @@ export class TrailerStaging {
       reseed(o.seed);
     }
 
+    this.pace(1);
     this.reset(o);
 
-    if (o.room === "versus") {
+    if (o.versus === true) {
       this.stageVersus(o);
     } else {
-      this.stageRoom(o, o.room);
+      this.stageNight(o);
     }
 
-    if (o.fgTrees === false) {
-      this.dropForegroundTrees();
+    if (o.trees === "none") {
+      this.builder.clearTrees();
+    } else if (o.trees !== "all") {
+      this.builder.dropForegroundTrees();
     }
 
     if (o.playerAt) {
@@ -106,7 +128,7 @@ export class TrailerStaging {
       this.seat.remote?.enterRoom(this.room.grid, o.player2At.x, o.player2At.y);
     }
 
-    this.hud(o.hud ?? {});
+    this.dress(o.hud ?? {});
     this.banners.clear();
     this.chrome.fadeRect.setAlpha(0);
     this.hooks.updateHud();
@@ -116,9 +138,7 @@ export class TrailerStaging {
   private reset(o: TrailerStageOpts) {
     this.run.state = "active";
     this.run.deadT = 0;
-    this.run.transT = 0;
-    this.run.transBuilt = false;
-    this.run.pendingOffer = null;
+    this.run.slow = 0;
     this.run.freeze = 0;
     this.run.mods = { ...baseMods(), ...o.mods };
     this.run.ownedRelics = new Set(o.ownedRelics);
@@ -126,9 +146,10 @@ export class TrailerStaging {
     this.run.hearts = o.hearts ?? this.run.maxHearts;
     this.run.gold = o.gold ?? 0;
     this.run.score = o.score ?? 0;
-    this.run.combo = 0;
-    this.run.comboT = 0;
+    this.run.combo = o.combo ?? 0;
+    this.run.comboT = o.combo === undefined ? 0 : COMBO_HELD;
     this.combat.lastCrit = false;
+    this.combat.truce(o.truce ?? 0);
     this.scene.tweens.killTweensOf(this.chrome.comboText);
     this.chrome.comboText.setAlpha(0);
     this.run.downed = null;
@@ -150,7 +171,7 @@ export class TrailerStaging {
     const g = new Grid();
     this.seat.player = this.hooks.spawnPlayer(HEROES[o.hero], g, 0, 0);
     this.seat.remote = this.hooks.spawnPlayer(HEROES[o.hero2 ?? "reaper"], g, 0, 0);
-    this.rooms.buildVersus();
+    this.builder.buildVersus();
     vs.beginMatch();
     vs.t = 0.03;
     const st = o.vsState;
@@ -164,60 +185,63 @@ export class TrailerStaging {
     }
   }
 
-  private stageRoom(o: TrailerStageOpts, room: RoomType) {
-    const def = this.expedition.debugEnter(room, o.biome ?? 1, o.depth ?? 2);
-
-    if (o.noEnemies === true) {
-      def.enemySpawns.length = 0;
-    }
-
-    this.seat.player = this.hooks.spawnPlayer(
-      HEROES[o.hero],
-      def.grid,
-      def.playerSpawn.x,
-      def.playerSpawn.y,
-    );
+  private stageNight(o: TrailerStageOpts) {
+    const night = o.night ?? 1;
+    this.director.restore({
+      bag: [],
+      calls: 1,
+      held: 0,
+      meteors: 9,
+      night,
+      omen: o.omen ?? "none",
+      omenT: 0,
+      phase: o.calm === true ? "calm" : "night",
+      spawnT: o.quiet === false ? 0.2 : 9999,
+      t: o.clock ?? 1,
+    });
+    const g = new Grid();
+    this.seat.player = this.hooks.spawnPlayer(HEROES[o.hero], g, 0, 0);
 
     if (o.hero2) {
-      this.seat.remote = this.hooks.spawnPlayer(
-        HEROES[o.hero2],
-        def.grid,
-        def.playerSpawn.x,
-        def.playerSpawn.y,
-      );
+      this.seat.remote = this.hooks.spawnPlayer(HEROES[o.hero2], g, 0, 0);
     }
 
-    this.rooms.build(def);
+    this.builder.build(o.map ?? o.seed ?? 1);
+    this.builder.setOmen(o.omen ?? "none");
+    this.builder.sky.hung = o.moon ?? null;
 
-    if (o.hideDoors === true) {
-      for (const d of this.room.doors) {
-        d.destroy();
-      }
+    if (o.calm === true) {
+      this.siege.openShrine();
+    }
 
-      this.room.doors = [];
+    if (o.bossAt) {
+      this.room.boss = this.builder.bossView(o.bossAt.x, o.bossAt.y, this.director.biome);
+      this.room.bossAnnounced = true;
     }
   }
 
-  private dropForegroundTrees() {
-    this.rooms.parallax = this.rooms.parallax.filter((t) => {
-      if (t.name !== FG_TREE_NAME) {
-        return true;
-      }
-
-      t.destroy();
-
-      return false;
-    });
+  /** Slow or restore the whole scene: the fight, its effects and its sprites together. */
+  pace(tempo: number) {
+    this.tempo = tempo;
+    this.scene.tweens.timeScale = tempo;
+    this.scene.time.timeScale = tempo;
+    this.scene.anims.globalTimeScale = tempo;
   }
 
-  private hud(hud: NonNullable<TrailerStageOpts["hud"]>) {
-    this.chrome.heartsText.setVisible(hud.hearts ?? false);
-    this.chrome.infoText.setVisible(hud.info ?? false).setFontSize(9);
-    this.banners.text.setVisible(hud.banner ?? false);
+  private dress(hud: TrailerHudOpts) {
+    this.chrome.host.root.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
+    this.chrome.guest.root.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
+    this.banners.setShown(hud.banner ?? false);
+    this.banners.quiet = hud.banner !== true;
     this.chrome.comboText.setVisible(hud.combo ?? false);
-    const bossBar = hud.bossBar ?? false;
-    this.room.bossHp?.setVisible(bossBar);
-    this.room.bossHpBg?.setVisible(bossBar);
+
+    const parts: HudParts = {
+      clock: hud.clock ?? false,
+      hearts: hud.hearts ?? false,
+      purse: hud.purse ?? false,
+    };
+
+    this.hud.setVisible(parts.clock || parts.hearts || parts.purse, parts);
   }
 
   /** Trailer-only lens: an INTEGER world zoom (1 = the play camera, 2 = twice
@@ -234,40 +258,31 @@ export class TrailerStaging {
     const cx = BASE_W / 2;
     const cy = BASE_H / 2;
 
-    const pinned: (
-      | Phaser.GameObjects.Rectangle
-      | Phaser.GameObjects.Text
-      | Phaser.GameObjects.Image
-      | undefined
-    )[] = [
-      this.room.sky?.image,
-      this.room.fogRect,
+    const { fog, sky } = this.builder.plates;
+
+    const pinned = [
+      fog,
+      ...sky,
       this.chrome.fadeRect,
-      this.chrome.heartsText,
-      this.chrome.infoText,
+      this.chrome.host.root,
+      this.chrome.guest.root,
       this.banners.text,
+      this.banners.sub,
+      this.banners.plate,
       this.chrome.comboText,
-      this.room.bossHpBg,
-      this.room.bossHp,
+      this.hud.root,
     ];
 
     for (const o of pinned) {
-      if (!o) {
-        continue;
-      }
-
       let base = this.pinBase.get(o);
 
       if (!base) {
-        base = { x: o.x, y: o.y };
+        base = { sx: o.scaleX, sy: o.scaleY, x: o.x, y: o.y };
         this.pinBase.set(o, base);
       }
 
       o.setPosition((base.x - cx) / z + cx, (base.y - cy) / z + cy);
-      o.setScale(
-        (o === this.room.sky?.image ? BASE_W / o.width : 1) / z,
-        (o === this.room.sky?.image ? BASE_H / o.height : 1) / z,
-      );
+      o.setScale(base.sx / z, base.sy / z);
     }
   }
 
@@ -275,14 +290,40 @@ export class TrailerStaging {
    * optional affix id recolours/buffs it exactly like an elite-room roll). */
   spawnEnemy(name: EnemyName, x: number, y: number, affixId?: string) {
     const e = new Enemy(this.scene, this.room.grid, ENEMIES[name], x, y);
-    e.body.hp += Math.floor((this.expedition.biome - 1) / 2);
-    const affix = AFFIXES.find((a) => a.id === affixId);
+    e.body.hp += enemyVigor(this.director.night);
+    const affix = affixOf(affixId ?? null);
 
     if (affix) {
       applyAffix(e, affix);
     }
 
     this.room.enemies.push(e);
+
+    return e;
+  }
+
+  /** Open the ground for one more of them, on the game's own telegraph. */
+  rift(name: EnemyName, x: number, y: number, left: number) {
+    this.siege.openRift({ affix: null, name, x, y }, left);
+  }
+
+  /** Lightning marked for a spot. */
+  bolt(x: number, y: number, left = BOLT_TIME) {
+    this.siege.callBolt({ x, y }, left);
+  }
+
+  /** The boss's own entrance, roar and all. */
+  summon(x: number, y: number) {
+    const { biome } = this.director;
+    this.builder.dropBoss();
+    this.room.boss = this.builder.bossView(x, y, biome);
+    this.room.bossAnnounced = false;
+    this.siege.announceBoss(biome, x, y);
+  }
+
+  /** Hang the moon where a shot wants it, or give it back to the night. */
+  hang(moon: HungMoon | null) {
+    this.builder.sky.hung = moon;
   }
 
   /** Scripted input source: sampled once per frame in place of the keyboard
@@ -324,16 +365,6 @@ export class TrailerStaging {
     this.run.freeze = seconds;
   }
 
-  /** Mid-shot mod tweak (e.g. arm 100% ward once a last stand is staged). */
-  mods(m: Partial<RunMods>) {
-    Object.assign(this.run.mods, m);
-  }
-
-  /** Fire the game's own centre banner (visible only if the shot's HUD opts in). */
-  banner(text: string, ms: number) {
-    this.banners.show(text, ms, "critical");
-  }
-
   /** Live handles for choreography: steering reads positions, boss direction
    * calls forceState, versus scripts read the encoded match state. */
   world() {
@@ -354,35 +385,48 @@ export interface TrailerInputs {
 
 export interface TrailerHudOpts {
   hearts?: boolean;
-  info?: boolean;
+  /** The night's moon track, or the boss's bar. */
+  clock?: boolean;
+  purse?: boolean;
   banner?: boolean;
   combo?: boolean;
-  bossBar?: boolean;
 }
 
 export interface TrailerStageOpts {
   hero: HeroName;
   /** Stage a second local hero (offline co-op / versus scenes). */
   hero2?: HeroName;
-  room: RoomType | "versus";
-  biome?: number;
-  depth?: number;
-  /** Seeds the gameplay RNG (rooms, crits, relic offers) for repeatable shots. */
+  /** The duel arena instead of the night map. */
+  versus?: boolean;
+  /** Which night: it sets the biome, the enemies' strength and the HUD. */
+  night?: number;
+  /** Seconds into the night, which is where the moon hangs. */
+  clock?: number;
+  /** What sets the night apart. */
+  omen?: Omen;
+  /** Between nights, with the shrine open. */
+  calm?: boolean;
+  /** Default true: nothing spawns but what the shot places. */
+  quiet?: boolean;
+  /** Seconds the crowd closes in before anyone swings. */
+  truce?: number;
+  bossAt?: { x: number; y: number };
+  /** A moon hung for the shot instead of the night's own. */
+  moon?: HungMoon;
+  /** Kills already strung together. */
+  combo?: number;
+  /** Which map, when the shot wants another seed for its luck. */
+  map?: number;
+  /** Raises the map and seeds the gameplay RNG, for repeatable shots. */
   seed?: number;
   mods?: Partial<RunMods>;
   hearts?: number;
   gold?: number;
   score?: number;
-  /** Pre-owned relic ids — narrows merchant/cache offers deterministically. */
+  /** Pre-owned relic ids: narrows shrine and cache offers deterministically. */
   ownedRelics?: readonly string[];
-  /** Strip the room template's enemy spawns (the shot places its own). */
-  noEnemies?: boolean;
-  /** Destroy the room's exit doors after build — for still/scenic shots where
-   * an active gate's pulsing glow + label would sit in frame. */
-  hideDoors?: boolean;
-  /** Draw the in-front parallax tree layer (default true). false for combat
-   * shots, where a foreground trunk otherwise occludes the fight. */
-  fgTrees?: boolean;
+  /** Which trees stand in the shot. By default all but the ones in front, whose trunks hide a fight. */
+  trees?: "all" | "behind" | "none";
   playerAt?: { x: number; y: number };
   player2At?: { x: number; y: number };
   hud?: TrailerHudOpts;

@@ -7,6 +7,7 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 
+import type { WorldBuilder } from "../scenes/world-builder.ts";
 import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
@@ -14,9 +15,9 @@ import { Navigator } from "./nav.ts";
 import type { NavPoint, NavStep } from "./nav.ts";
 import { Pilot } from "./pilot.ts";
 import type { Intent, PilotTarget, PilotView } from "./pilot.ts";
-import type { RunManager } from "./run.ts";
+import type { Director } from "./director.ts";
 
-type Phase = "menu" | "fight" | "loot" | "exit" | "transition" | "dead";
+type Phase = "menu" | "fight" | "loot" | "calm" | "connecting" | "dead";
 
 interface Foe {
   kind: string;
@@ -33,7 +34,13 @@ export interface Diagnostics extends PilotView {
   player: { x: number; y: number; speed: number; vy: number; facing: number };
   entities: number;
   phase: Phase;
-  room: { type: string; depth: number; biome: number; enemiesLeft: number };
+  night: {
+    number: number;
+    calm: boolean;
+    secondsLeft: number | null;
+    biome: number;
+    enemies: number;
+  };
   hearts: number;
   maxHearts: number;
   invulnerable: boolean;
@@ -42,7 +49,6 @@ export interface Diagnostics extends PilotView {
   nearestEnemy: (Foe & PilotTarget & { inReach: boolean }) | null;
   otherEnemies: Foe[];
   incoming: { dx: number; dy: number; vx: number } | null;
-  exits: (PilotTarget & { open: boolean; leadsTo: string })[];
   pickup: (PilotTarget & { kind: string }) | null;
   net: NetDiagnostics | null;
 }
@@ -51,7 +57,8 @@ export interface DiagWorld {
   run: RunState;
   room: RoomState;
   seat: SeatState;
-  expedition: RunManager;
+  director: Director;
+  builder: WorldBuilder;
 }
 
 const REACH = 28;
@@ -64,7 +71,7 @@ let world: DiagWorld | null = null;
 let seen: { frame: number; diag: Diagnostics } | null = null;
 const foeNav = new Navigator();
 const pickupNav = new Navigator();
-const exitNavs = [new Navigator(), new Navigator()];
+const homeNav = new Navigator();
 
 const roundStep = (s: NavStep) => ({ ...s, dx: Math.round(s.dx), dy: Math.round(s.dy) });
 
@@ -73,9 +80,9 @@ const idle: () => Diagnostics = () => ({
   canJump: false,
   dashReady: false,
   entities: 0,
-  exits: [],
   grounded: false,
   hearts: 0,
+  home: null,
   incoming: null,
   invulnerable: false,
   maxHearts: 0,
@@ -83,10 +90,10 @@ const idle: () => Diagnostics = () => ({
   onWall: 0,
   otherEnemies: [],
   net: null,
+  night: { biome: 0, calm: true, enemies: 0, number: 0, secondsLeft: null },
   phase: "menu",
   pickup: null,
   player: { facing: 1, speed: 0, vy: 0, x: 0, y: 0 },
-  room: { biome: 0, depth: 0, enemiesLeft: 0, type: "menu" },
   specialReady: false,
 });
 
@@ -144,6 +151,50 @@ const netOf = (w: DiagWorld) => {
   return net;
 };
 
+const lootOf = (w: DiagWorld) => {
+  const loot: (NavPoint & { kind: string })[] = [];
+
+  const { fountain } = w.room;
+
+  if (fountain && !fountain.used && w.run.hearts < w.run.maxHearts) {
+    loot.push({ kind: "heal", x: fountain.x, y: fountain.y });
+  }
+
+  for (const m of w.room.moonfalls) {
+    if (m.landed) {
+      loot.push({ kind: "cache", x: m.x, y: m.y });
+    }
+  }
+
+  for (const p of w.room.pickups) {
+    loot.push({ kind: p.kind, x: p.x, y: p.y });
+  }
+
+  for (const item of w.room.merchantItems) {
+    if (!item.bought && w.run.gold >= item.price) {
+      loot.push({ kind: "relic", x: item.x, y: item.y });
+    }
+  }
+
+  return loot;
+};
+
+const phaseOf: (w: DiagWorld, foes: number, loot: number) => Phase = (w, foes, loot) => {
+  if (w.run.state === "dead") {
+    return "dead";
+  }
+
+  if (w.run.state !== "active") {
+    return "connecting";
+  }
+
+  if (foes > 0) {
+    return "fight";
+  }
+
+  return loot > 0 ? "loot" : "calm";
+};
+
 const observe = (w: DiagWorld) => {
   const { body } = w.seat.player;
   const grounded = body.grounded && body.vy >= 0;
@@ -168,55 +219,37 @@ const observe = (w: DiagWorld) => {
     nearestEnemy = { ...brief(first), inReach, step: target(foeNav, first).step };
   }
 
+  const { spring } = w.builder;
+  const { biome, night, phase: hour, remaining } = w.director;
   const shots = [...w.room.arrows, ...w.room.hazards].toSorted((a, b) => near(a) - near(b));
   const [shot] = shots;
 
-  const loot: (NavPoint & { kind: string })[] = [];
-
-  if (w.room.feature && !w.room.feature.used) {
-    loot.push({ kind: w.expedition.type, x: w.room.feature.x, y: w.room.feature.y });
-  }
-
-  for (const item of w.room.merchantItems) {
-    if (!item.bought && w.run.gold >= item.relic.price) {
-      loot.push({ kind: "relic", x: item.x, y: item.y });
-    }
-  }
-
+  const loot = lootOf(w);
   const [grab] = loot.toSorted((a, b) => near(a) - near(b));
-
-  let phase: Phase = "exit";
-
-  if (w.run.state === "dead") {
-    phase = "dead";
-  } else if (w.run.state !== "active") {
-    phase = "transition";
-  } else if (foes.length > 0) {
-    phase = "fight";
-  } else if (grab) {
-    phase = "loot";
-  }
 
   return {
     ...beat,
     canJump: grounded,
     dashReady: body.dashReady,
     entities: w.room.enemies.length + w.room.guest.enemyPuppets.size,
-    exits: w.room.doors.slice(0, exitNavs.length).map((d, i) => ({
-      ...target(exitNavs[i] ?? foeNav, d),
-      leadsTo: w.run.offers[d.index]?.type ?? "unknown",
-      open: d.active,
-    })),
     grounded,
     hearts: w.run.hearts,
+    home: spring ? target(homeNav, spring) : null,
     incoming: shot ? { ...rel(shot), vx: Math.round(shot.vx) } : null,
     invulnerable: body.iframes > 0,
     maxHearts: w.run.maxHearts,
     nearestEnemy,
     net: netOf(w),
+    night: {
+      biome,
+      calm: hour === "calm",
+      enemies: foes.length,
+      number: night,
+      secondsLeft: Number.isFinite(remaining) ? Math.ceil(remaining) : null,
+    },
     onWall: body.wallDir,
     otherEnemies: foes.slice(1, 1 + OTHERS).map((f) => brief(f)),
-    phase,
+    phase: phaseOf(w, foes.length, loot.length),
     pickup: grab ? { ...target(pickupNav, grab), kind: grab.kind } : null,
     player: {
       facing: body.facing,
@@ -224,12 +257,6 @@ const observe = (w: DiagWorld) => {
       vy: Math.round(body.vy),
       x: Math.round(body.x),
       y: Math.round(body.y),
-    },
-    room: {
-      biome: w.expedition.biome,
-      depth: w.expedition.depth,
-      enemiesLeft: foes.length,
-      type: w.expedition.type,
     },
     specialReady: body.specialReadiness.kind === "ready",
   };
@@ -317,12 +344,12 @@ const held = (intent: Intent, stuck = false) => ({
 });
 
 const GOAL = [
-  "Lunerfall is a side-view roguelite platformer. `score` rises ONLY by killing enemies (a quick chain of kills multiplies it), so the job is: kill everything in the room, leave through a door, repeat. The run ends when `hearts` reaches 0.",
-  "`phase` says what the room wants: `fight` = enemies alive and the doors are locked, so choose `fight`; `loot` = a free heal/relic is waiting (`pickup`), so choose `loot` then leave; `exit` = nothing left here, so choose a door; `transition` = between rooms, any choice is fine.",
+  "Lunerfall is a side-view platform survival game on one large map. Each night enemies step out of rifts around you until the moon sets; between nights there is a short calm. Every fifth night a boss holds the moon up until it dies. `score` rises with kills (a quick chain multiplies it) and with each night survived. The run ends when `hearts` reaches 0, so stay alive as many nights as you can.",
+  "`phase` says what matters now: `fight` = enemies are alive, so choose `fight`; `loot` = something worth picking up is out (`pickup`), so choose `loot`; `calm` = nothing left to do before nightfall, so choose `home`.",
   "Every move is an autopilot that runs, jumps, air-dashes and drops through platforms on its own — you choose WHAT to do, never the keys. `fight` also swings the blade the moment `nearestEnemy.inReach` is true.",
-  "`nearestEnemy` {kind, state, hp, dx, dy} is relative to the player (dx>0 = to the right, dy<0 = above). Enemies hurt on touch and with attacks: `state` `windup`/`charge`/`attack` means a hit is coming in about a third of a second. With `hearts` at 1 and an enemy winding up within 60 px, `retreat` for a beat, then `fight` again; otherwise keep fighting — hesitating loses more hearts than trading.",
-  "`exits[i]` {leadsTo, open, dx, dy}: doors open when `room.enemiesLeft` is 0. `leadsTo` `combat`/`elite`/`boss` means more kills and more score; `rest` heals 2 hearts, `treasure` and `merchant` give relics. Prefer a fight door unless `hearts` is 2 or less and a `rest` door is offered. `exit_1` takes exits[0], `exit_2` takes exits[1] (or exits[0] when there is only one door). Commit to one door until the room changes.",
-  "`special` is a ground-smash that hits everything within ~34 px; use it when `specialReady` and an enemy is within 40 px.",
+  "`nearestEnemy` {kind, state, hp, dx, dy} is relative to the player (dx>0 = to the right, dy<0 = above). Touching one is safe; its attacks are not: `state` `windup`/`charge`/`attack` means a hit is coming in about a third of a second. With `hearts` at 1 and an enemy winding up within 60 px, `retreat` for a beat, then `fight` again.",
+  "`pickup.kind` `cache` is a fallen piece of the moon with a relic, hearts or shards in it: go for it even mid-fight, it burns out in 20 seconds. `heal` is the shrine's spring (2 hearts, once per calm) and `relic` is a shrine relic you can afford; both close at nightfall.",
+  "`special` depends on the hero; Axion's is a ground-smash that hits everything within ~34 px. Use it when `specialReady` and an enemy is within 40 px.",
 ].join(" ");
 
 const publishManifest = () => {
@@ -345,24 +372,19 @@ const publishManifest = () => {
     },
     goal: GOAL,
     move: {
-      exit_1: {
-        description:
-          "Travel to exits[0] and walk through it — for phase `exit` (or to leave after looting)",
-        reflex: (diag) => (diag ? drive(diag, pilot.exit(diag, 0)) : null),
-      },
-      exit_2: {
-        description:
-          "Travel to exits[1], the other door, and walk through it — when its leadsTo is the better room",
-        reflex: (diag) => (diag ? drive(diag, pilot.exit(diag, 1)) : null),
-      },
       fight: {
         description:
           "Hunt the nearest enemy and strike it when in reach — the default whenever phase is `fight`; this is what scores",
         reflex: (diag) => (diag ? drive(diag, pilot.fight(diag)) : null),
       },
+      home: {
+        description:
+          "Travel back to the shrine at the middle of the map — in a calm, to heal and buy relics",
+        reflex: (diag) => (diag ? drive(diag, pilot.home(diag)) : null),
+      },
       loot: {
         description:
-          "Travel to `pickup` (a heal, a free relic, or an affordable shrine relic) — for phase `loot`",
+          "Travel to `pickup` (a moon cache, a heart, shards, the spring or an affordable relic)",
         reflex: (diag) => (diag ? drive(diag, pilot.loot(diag)) : null),
       },
       retreat: {
