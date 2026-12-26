@@ -1,40 +1,21 @@
----
-name: make-realistic
-description: 'Turn a flat-looking 3D game into a realistic one, pass by pass: sun and sky, procedural noise, normal and roughness detail, ambient occlusion, soft shadows, subsurface light, reflections, caustics, rim light, volumetric fog, bloom, filmic tone mapping. Use when the person says "make it realistic", "photorealistic" or "next-gen graphics", or the scene is flat colours and untextured shapes.'
----
-
-# Make it realistic
+# Realistic
 
 "Make it realistic" is not an instruction a renderer can follow. These twelve
 techniques are. Apply them to the game that already exists, in the order below,
 one at a time, looking at the same frame after each.
 
-This skill owns that sequence and its code. The rest has owners: what the
-frame should look like and the pass/fail statements, `look`; every other
-technique by name, `look` → `references/rendering-techniques.md`; smoke, dust,
-fire and explosions, `vfx`. For 2D and pixel art use `pixel-look`. A game that
-is meant to be stylised gets `look` §6, not this.
+Do `../SKILL.md` §2 first: the three frames, the place, the frame time and the
+readability list. Low sun ahead or to the side shows every pass; noon overhead
+hides most of them.
 
-## 1. Before the first pass
+## 1. The module
 
-1. **Pick three frames of real play** from the player's camera: the usual
-   view, the busiest one, and one facing the light. Give each a test hook
-   (`playtest` → `references/scripted-playtest.md`) so every capture is the
-   same moment. Save them as the "before".
-2. **Name the place and the hour**: "salt desert, low sun ahead, dust". Light
-   direction, sky, palette and fog all follow from it. With no reference, get
-   one first (`look` §1). Low sun ahead or to the side shows every pass;
-   noon overhead hides most of them.
-3. **Write down the frame time** on the weakest target device.
-4. **List what must stay readable**: player, enemies, pickups, hazards, and
-   the colour each is known by.
-
-## 2. The module
-
-Copy `modules/realism.md` into the project as `src/modules/realism.ts`. It
-needs three.js r187 (what it was tested on) with `WebGLRenderer`, and one `DirectionalLight` as
+Copy [realism.md](../modules/realism.md) into the project as
+`src/modules/realism.ts`. It needs three.js r187 (what it was tested on) with
+`WebGLRenderer`, and one `DirectionalLight` as
 the sun. On `WebGPURenderer` the injected GLSL never runs: build the
-same passes from the TSL nodes in `rendering-techniques.md`.
+same passes from the TSL nodes in `look` →
+`references/rendering-techniques.md`.
 
 ```ts
 import { ACESFilmicToneMapping, Color, DirectionalLight, PCFShadowMap, Vector3 } from "three";
@@ -124,7 +105,7 @@ frame.composer.setSize(innerWidth, innerHeight);
 Colours given as three numbers are scene-linear light and may pass 1. Hex
 colours are surfaces. The camera's far plane must reach the dome (radius 900).
 
-## 3. The twelve passes
+## 2. The twelve passes
 
 Light and the tone curve go first even though they sound like finishing: every
 value after them is judged through them, and changing the curve last means
@@ -154,7 +135,7 @@ means no 7. Indoors, the sky becomes a probe of the room, the sun is what comes
 through the window, and fog is thin dust in that beam (`look` →
 `references/lighting.md`). Never add a lake to use up a pass.
 
-## 4. What the passes cannot fix
+## 3. What the passes cannot fix
 
 Rendering doesn't change shapes, and flat shading was hiding them.
 
@@ -169,7 +150,7 @@ Rendering doesn't change shapes, and flat shading was hiding them.
   varies the model's own colour. Leave out `normal` and `rough` too when it
   has its own normal and roughness maps; they are kept.
 
-## 5. Keep the game playable
+## 4. What realism hides from the player
 
 - **Known colours survive.** Warm light turns teal green and wear hides paint.
   Look at each item on the readability list in the final frame: a player should
@@ -177,15 +158,12 @@ Rendering doesn't change shapes, and flat shading was hiding them.
   raise the palette's saturation.
 - **Threats clear the fog.** Enemies and pickups at reaction distance show
   against it, by contrast or their own light.
-- **The HUD is outside the frame.** Keep it in the DOM or draw it after
-  the composer, then re-check its contrast: the old sky was a plain backdrop
-  and the new one isn't.
 - **Colliders haven't moved.** Displace only what the player can't reach, or
   rebuild the collider from the displaced mesh.
 
-## 6. Pay for it
+## 5. Pay for it
 
-Measure on the device from step 1 after passes 5, 6, 8 and 11, the expensive
+Measure on the weakest device after passes 5, 6, 8 and 11, the expensive
 ones. When over budget, give up in this order, never the light or the surfaces:
 
 1. Pixel ratio: cap at 1.5, then 1.
@@ -219,11 +197,7 @@ Quality tiers, budgets and adaptive scaling: `ship-ready` →
 
 ## Done means
 
-- [ ] Before and after captures of the same three frames, side by side, from
-      the player's camera.
+The list in `../SKILL.md`, and:
+
 - [ ] Each pass used can be switched off and its absence spotted; each pass
       skipped has a reason.
-- [ ] Everything on the readability list still reads at play distance.
-- [ ] Ten seconds of recorded motion with no crawl, swimming, shimmer or pop.
-- [ ] Frame time inside budget on the weakest device, measured there.
-- [ ] The final values written to `art/LOOK.md` (`look` §1), then `game-review`.

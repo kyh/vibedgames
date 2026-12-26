@@ -14,8 +14,8 @@ technique a reference or brief names (GI, CSM, GTAO, SSR, TAA, clear coat,
 volumetric fog…) as the three.js r187 class to use, its target, and the
 substitute for what the browser can't run (ray tracing, virtual shadow maps,
 virtual texturing): [references/rendering-techniques.md](references/rendering-techniques.md).
-To turn an existing flat scene
-realistic, pass by pass with code: `make-realistic`. The bar
+To restyle an existing flat scene with code, one file per style (realistic,
+cel-shaded, comic, pixelated, neon and more): `make-stylized`. The bar
 and the critic loop that judge it: `game-review` →
 `references/visual-bar.md`, `references/critic-loop.md`,
 `references/quality-bar.md`.
@@ -138,6 +138,9 @@ Run these over the whole game before touching a single level's grade:
   (depth fade), several layered cards, and lit by the scene.
 
 ## 6. Stylised and painterly looks
+
+The code and the ready looks are in `make-stylized`. These rules hold for any of
+them, and for painterly looks it has no preset for:
 
 - Paint in the painting's own space: strokes belong to 2D layers arranged the
   way the painting composes them, not to the faces of 3D blocks.

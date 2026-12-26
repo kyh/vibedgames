@@ -1,7 +1,7 @@
 # `realism.ts`
 
 Copy this file into the project as `src/modules/realism.ts`, unchanged. Values
-are set where it is called; `../SKILL.md` says which and in what order.
+are set where it is called; `../references/realistic.md` says which and in what order.
 
 ```ts
 import {
