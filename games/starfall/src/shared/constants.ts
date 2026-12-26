@@ -179,7 +179,7 @@ export const SHARDS_MAX_LIVE = 72;
 export const SHARD_MAGNET_PULL_SPEED = 320;
 
 /** Pieces of ore every kill drops: iron from the small fry, lumen from the
- *  elites, and most of a top tier in core from the boss. */
+ *  elites, and from the boss the core for one top tier. */
 export const KILL_ORE = {
   dreadnought: { count: 4, kind: ORE_CORE, pieces: 8 },
   drone: { count: 1, kind: ORE_IRON, pieces: 1 },

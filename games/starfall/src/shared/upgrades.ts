@@ -74,8 +74,8 @@ const COSTS: readonly Cost[] = [
     [ORE_LUMEN, 30],
   ],
   [
-    [ORE_LUMEN, 70],
-    [ORE_CORE, 20],
+    [ORE_LUMEN, 80],
+    [ORE_CORE, 30],
   ],
 ];
 

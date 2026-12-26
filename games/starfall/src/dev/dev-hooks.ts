@@ -119,6 +119,7 @@ export interface StarfallDevHooks {
     x: number,
     y: number,
     reach: number,
+    kind?: number,
   ) => { face: Vec | null; vein: Vec | null; loose: LooseOre[] };
 }
 
@@ -128,7 +129,7 @@ declare global {
   }
 }
 
-const nearestVein = (terrain: Terrain, x: number, y: number, reach: number) => {
+const nearestVein = (terrain: Terrain, x: number, y: number, reach: number, kind = 0) => {
   let best: Vec | null = null;
   let bestDist = reach;
 
@@ -137,7 +138,9 @@ const nearestVein = (terrain: Terrain, x: number, y: number, reach: number) => {
       const at = { x: (i + 0.5) * CELL, y: (j + 0.5) * CELL };
       const dist = Math.hypot(at.x - x, at.y - y);
 
-      if (dist < bestDist && terrain.oreIn(i, j) > 0) {
+      const ore = terrain.oreIn(i, j);
+
+      if (dist < bestDist && ore > 0 && (kind === 0 || ore === kind)) {
         best = at;
         bestDist = dist;
       }
@@ -408,10 +411,10 @@ export const installDevHooks = (scene: SceneInternals) => {
       windup: scene.weapons.windupFrac(),
     }),
     rock: (x, y) => scene.rocks.terrain.sample(x, y),
-    survey: (x, y, reach) => ({
+    survey: (x, y, reach, kind) => ({
       face: scene.rocks.terrain.nearestRock(x, y, reach),
       loose: [...scene.rocks.terrain.looseNear(x, y, reach)],
-      vein: nearestVein(scene.rocks.terrain, x, y, reach),
+      vein: nearestVein(scene.rocks.terrain, x, y, reach, kind),
     }),
     warp: (x: number, y: number) => {
       scene.pilot.shipX = x;
