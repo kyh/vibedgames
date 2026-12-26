@@ -50,7 +50,11 @@ export class MinimapRock {
     this.terrain = terrain;
     this.size = size;
     const name = "minimap-rock";
-    scene.textures.remove(name);
+
+    if (scene.textures.exists(name)) {
+      scene.textures.remove(name);
+    }
+
     const texture = scene.textures.createCanvas(name, size, size);
 
     if (!texture) {
