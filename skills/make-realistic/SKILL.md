@@ -13,7 +13,7 @@ This skill owns that sequence and its code. The rest has owners: what the
 frame should look like and the pass/fail statements, `look`; every other
 technique by name, `look` → `references/rendering-techniques.md`; smoke, dust,
 fire and explosions, `vfx`. For 2D and pixel art use `pixel-look`. A game that
-is meant to be stylised gets `look` §6, not this.
+is meant to be stylised gets `make-stylized`, not this.
 
 ## 1. Before the first pass
 

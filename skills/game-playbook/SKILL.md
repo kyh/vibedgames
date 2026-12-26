@@ -289,6 +289,8 @@ This playbook is the index; when a step needs real depth, load the module:
   fog and horizon, grade, honest materials, lighting characters can read in.
 - `make-realistic` — flat 3D scene to realistic, in twelve ordered passes with
   the code for each.
+- `make-stylized` — a 3D scene to cel, comic, woodblock print, pixelated, neon,
+  1-bit or PS1, with drawn water, lava and ice. One module, looks as settings.
 - `pixel-look` — pixel-art direction: internal resolution, clusters,
   value planes, one shared palette, parallax depth, light that stays on its
   layer, measured bars.
