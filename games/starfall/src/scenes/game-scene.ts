@@ -1162,6 +1162,10 @@ export class GameScene extends Scene {
         minD = Math.min(minD, Math.hypot(e.x - p.x, e.y - p.y));
       }
 
+      for (const s of this.world.shards) {
+        minD = Math.min(minD, Math.hypot(s.x - p.x, s.y - p.y));
+      }
+
       for (const a of this.world.asteroids) {
         if (a.radius >= RESPAWN_ASTEROID_MIN_R) {
           minD = Math.min(minD, Math.hypot(a.x - p.x, a.y - p.y));
