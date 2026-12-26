@@ -124,6 +124,7 @@ export class EdgeMarkers {
       spr
         .setPosition(Math.round(px), Math.round(py))
         .setRotation(((slant ? eighth - 1 : eighth) * Math.PI) / 4)
+        .setDepth(m.goal ? 79 : 78)
         .setTint(m.color)
         .setAlpha(beat)
         .setTexture(slant ? corner : flat)

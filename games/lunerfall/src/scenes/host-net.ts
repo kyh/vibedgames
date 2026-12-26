@@ -497,6 +497,7 @@ export class HostNet {
       biome: this.run.match ? VS_BIOME : this.director.biome,
       calm: this.director.phase === "calm",
       clock: Math.floor(this.director.t),
+      combo: this.run.combo,
       gold: this.run.gold,
       hearts: this.run.hearts,
       maxHearts: this.run.maxHearts,

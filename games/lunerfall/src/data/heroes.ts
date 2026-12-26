@@ -119,7 +119,7 @@ export const HEROES = {
     color: 0xff_9e_cb,
     kit: {
       dashClip: "jump",
-      special: { amount: 2, cd: 9, clip: "heal", dur: 0.7, kind: "heal" },
+      special: { amount: 1, cd: 9, clip: "heal", dur: 0.7, kind: "heal" },
       swings: [
         swing("thrust", { a0: 0.06, a1: 0.16, dur: 0.24, kb: 110, lunge: 75, reach: 26 }),
         swing("spin", { a0: 0.05, a1: 0.22, dur: 0.3, kb: 130, lunge: 30, reach: 24 }),

@@ -11,7 +11,7 @@ export const VS_HEARTS = 5;
 export const VS_HIT_CAP = 2;
 export const VS_COUNTDOWN = 1.4;
 export const VS_ROUND_END = 1.8;
-export const VS_END_HOLD = 1.2;
+export const VS_END_HOLD = 2.4;
 export const VS_BIOME = 5;
 
 export const vsOther: (s: VsSide) => VsSide = (s) => (s === "host" ? "guest" : "host");

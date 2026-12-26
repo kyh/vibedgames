@@ -296,7 +296,10 @@ const run = async (base: string, mode: string) => {
           60_000,
         );
         await until(async () => (await vsPhase(guest.page)) === "matchEnd", "guest sees match end");
-        await wait(1500);
+        await until(
+          async () => await first.page.evaluate(() => window.__lf?.vs?.t === 0),
+          "rematch offered",
+        );
         await tap(first.page, "KeyJ");
         await until(async () => await rematch(host.page), "rematch round 1");
         await until(async () => await rematch(guest.page), "guest sees rematch");

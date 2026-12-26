@@ -99,6 +99,7 @@ const isStatus = (v: JsonValue | undefined): v is NetStatus =>
     "taken",
     "foes",
     "bestCombo",
+    "combo",
     "biome",
     "night",
     "clock",

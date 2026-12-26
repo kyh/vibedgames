@@ -309,11 +309,9 @@ export class SurvivalHud {
     this.lastAt = now;
     this.thin(state.behind, dt);
     this.drawHearts(state.hearts, state.maxHearts);
-    this.drawSpecial(
-      state.special,
-      state.cooldown,
-      Math.max(1, Math.ceil(state.maxHearts / HEARTS_ROW)),
-    );
+    this.drawSpecial(state.special, state.cooldown, {
+      rows: Math.max(1, Math.ceil(state.maxHearts / HEARTS_ROW)),
+    });
     this.drawPurse(state, dt);
 
     if (state.boss) {
@@ -340,7 +338,10 @@ export class SurvivalHud {
   }
 
   /** Versus keeps its own score line; only the special meter is shared. */
-  updateSpecial(special: SpecialReadiness, cooldown: number, visible: boolean) {
+  updateSpecial(
+    special: SpecialReadiness,
+    { cooldown, right, visible }: Readonly<{ cooldown: number; right: boolean; visible: boolean }>,
+  ) {
     this.wipe();
     this.setVisible(visible);
 
@@ -360,7 +361,7 @@ export class SurvivalHud {
     this.build.hidden = true;
 
     if (visible) {
-      this.drawSpecial(special, cooldown, DUEL_ROWS);
+      this.drawSpecial(special, cooldown, { right, rows: DUEL_ROWS });
     }
   }
 
@@ -448,9 +449,14 @@ export class SurvivalHud {
     }
   }
 
-  private drawSpecial(special: SpecialReadiness, cooldown: number, rows: number) {
-    const x = 9 + this.inset.left;
-    const y = 12 + this.inset.top + rows * HEART_GAP;
+  private drawSpecial(
+    special: SpecialReadiness,
+    cooldown: number,
+    { right = false, rows }: Readonly<{ rows: number; right?: boolean }>,
+  ) {
+    const x = right ? BASE_W - 9 - this.inset.right - METER_W : 9 + this.inset.left;
+    const band = right ? touchHudBand(this.scene) : 0;
+    const y = 12 + this.inset.top + band + rows * HEART_GAP + (right ? 3 : 0);
     this.special.setVisible(this.parts.hearts);
 
     if (!this.parts.hearts) {
@@ -465,7 +471,8 @@ export class SurvivalHud {
     const cold = no ? 0xff_4d_6d : 0x6b_7a_90;
     bar(this.left.g, { h: 3, w: METER_W, x: x + jig, y }, frac, cooling ? cold : COLORS.teal);
     this.special
-      .setPosition(x + METER_W + 6, y - 4)
+      .setOrigin(right ? 1 : 0, 0)
+      .setPosition(right ? x - 6 : x + METER_W + 6, y - 4)
       .setText(isCoarse() ? "SPECIAL" : "K SPECIAL")
       .setColor(cooling ? "#6b7a90" : TEAL);
   }
@@ -583,7 +590,7 @@ export class SurvivalHud {
       .setText(
         short > 0
           ? `NEED ${short} MORE ${short === 1 ? "SHARD" : "SHARDS"}`
-          : `${isCoarse() ? "PULL DOWN" : "HOLD S"} TO TAKE  -  ${offer.price} SHARDS`,
+          : `${isCoarse() ? "PULL DOWN" : "HOLD S"} TO TAKE  -  ${offer.price} ${offer.price === 1 ? "SHARD" : "SHARDS"}`,
       )
       .setColor(short > 0 ? "#ff8b8b" : TEAL);
 

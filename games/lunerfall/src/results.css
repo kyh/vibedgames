@@ -158,6 +158,12 @@
     grid-template-columns: 1fr;
   }
 }
+@media (min-width: 700px) and (min-height: 600px) {
+  .lf-results dt,
+  .lf-results-note {
+    font-size: 16px;
+  }
+}
 @media (max-height: 420px) {
   .lf-results-by,
   .lf-results-goal {

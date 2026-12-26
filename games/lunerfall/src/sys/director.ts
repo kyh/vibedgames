@@ -122,8 +122,8 @@ export const enemyVigor = (night: number) =>
 /** How much quicker the crowd moves than on the first night. */
 export const enemyHaste = (night: number) => 1 + Math.min(0.35, 0.025 * (night - 1));
 
-/** Extra hearts every blow takes once a build has had two biomes to grow. */
-export const enemyHarm = (night: number) => (night < 10 ? 0 : 1 + Math.floor((night - 10) / 6));
+/** Extra hearts every blow takes, one more with each world after the second. */
+export const enemyHarm = (night: number) => Math.max(0, Math.ceil(night / NIGHTS_PER_BIOME) - 2);
 
 /** Seconds the dark holds back after it lands a blow, while a new arrival finds their feet. */
 export const mercy = (night: number) => MERCY[night - 1] ?? 0.6;

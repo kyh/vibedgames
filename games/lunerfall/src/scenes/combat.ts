@@ -790,7 +790,7 @@ export class Combat {
       for (const pl of livePlayers(this.seat)) {
         if (!pl.body.dead && rectsOverlap(box, pl.body.hurtBox())) {
           this.hurtPlayer(
-            b.biome > 0 ? this.bossName : "THE STORM",
+            b.biome > 0 ? this.bossName : this.boltName(),
             1,
             Math.sign(pl.x - b.x) || 1,
             pl,
@@ -1198,20 +1198,7 @@ export class Combat {
 
     if (this.run.combo >= 2) {
       popText(this.scene, x, y - 8, `x${this.run.combo}`, "#ffd15c");
-      const col = comboColor(this.run.combo);
-      this.chrome.comboText.setText(`x${this.run.combo}`).setColor(col).setAlpha(1);
-      this.scene.tweens.killTweensOf(this.chrome.comboText);
-      const pin = this.hooks.pinScale();
-      this.chrome.comboText.setScale(REDUCED_MOTION.matches ? pin : 1.35 * pin);
-
-      if (!REDUCED_MOTION.matches) {
-        this.scene.tweens.add({
-          duration: 200,
-          ease: "Back.easeOut",
-          scale: pin,
-          targets: this.chrome.comboText,
-        });
-      }
+      this.showCombo(this.run.combo);
     }
 
     this.hooks.updateHud();
@@ -1219,6 +1206,27 @@ export class Combat {
     if (this.run.mods.nova > 0 && this.run.combo % NOVA_EVERY === 0) {
       this.siege.burst("nova", x, y + 10, NOVA_R);
       this.blast(x, y + 10, NOVA_R, this.run.mods.nova, COLORS.white);
+    }
+  }
+
+  private boltName() {
+    return this.director.omen === "storm" ? "THE STORM" : "A STORMCALLER";
+  }
+
+  showCombo(combo: number) {
+    const col = comboColor(combo);
+    this.chrome.comboText.setText(`x${combo}`).setColor(col).setAlpha(1);
+    this.scene.tweens.killTweensOf(this.chrome.comboText);
+    const pin = this.hooks.pinScale();
+    this.chrome.comboText.setScale(REDUCED_MOTION.matches ? pin : 1.35 * pin);
+
+    if (!REDUCED_MOTION.matches) {
+      this.scene.tweens.add({
+        duration: 200,
+        ease: "Back.easeOut",
+        scale: pin,
+        targets: this.chrome.comboText,
+      });
     }
   }
 

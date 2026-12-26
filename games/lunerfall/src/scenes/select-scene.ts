@@ -20,7 +20,6 @@ import { HubView } from "../hub/hub-view.ts";
 import { parseRoomCode, partyLink } from "../hub/party-link.ts";
 import { isCoarse } from "../sys/screen.ts";
 import { HELD_UPRIGHT, keepHero, keptHero } from "../sys/upright.ts";
-import type { HeroName } from "../data/animations.ts";
 
 const PETALS = 34;
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -575,22 +574,18 @@ export class SelectScene extends Scene {
     this.refresh();
   };
 
-  private awaitTurn(hero: HeroName) {
+  private awaitTurn() {
     const asking = document.querySelector("#rotate");
     this.stay?.();
-    keepHero(hero);
     this.view?.setShown(false);
 
     const turned = () => {
-      if (!GUESSED_VIEW) {
-        this.stay?.();
-        this.confirm();
-      }
+      this.stay?.();
+      this.confirm();
     };
 
     const back = () => {
       this.stay?.();
-      keepHero(null);
     };
 
     HELD_UPRIGHT.addEventListener("change", turned);
@@ -620,12 +615,17 @@ export class SelectScene extends Scene {
     }
 
     if (HELD_UPRIGHT.matches) {
-      this.awaitTurn(hero);
+      this.awaitTurn();
 
       return;
     }
 
-    keepHero(null);
+    if (GUESSED_VIEW && keepHero(hero)) {
+      window.location.reload();
+
+      return;
+    }
+
     sfx.door();
     this.registry.set("hero", hero);
     this.registry.set("party", this.net === "off" ? "" : this.code);

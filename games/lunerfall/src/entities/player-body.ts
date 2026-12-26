@@ -20,6 +20,7 @@ const APEX_MULT = 0.55;
 const JUMP_CUT = 0.42;
 const AIR_JUMP_V = 340;
 const COYOTE = 0.1;
+const CALLING = 0.3;
 const JUMP_BUFFER = 0.11;
 
 const WALL_SLIDE_MAX = 62;
@@ -497,6 +498,16 @@ export class PlayerBody {
   /** Walking into a wall it already touches. */
   get againstWall() {
     return (this.wallDir === 1 && this.hRight) || (this.wallDir === -1 && this.hLeft);
+  }
+
+  /** Sliding down a wall it holds on to. */
+  get clinging() {
+    return !this.grounded && this.vy > 0 && this.againstWall;
+  }
+
+  /** Kneeling in earnest, not a passing crouch. */
+  get calling() {
+    return this.kneel >= CALLING;
   }
 
   /** A hold already begun counts for nothing until the key has been let go. */

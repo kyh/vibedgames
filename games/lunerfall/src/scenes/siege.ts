@@ -33,7 +33,14 @@ import type { Moonfall, Pickup, PickupKind, Rift, RoomState } from "../state/roo
 import type { RunState } from "../state/run-state.ts";
 import { livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { DEBUTS, enemyHaste, enemyVigor, NIGHTS_PER_BIOME, spotBeside } from "../sys/director.ts";
+import {
+  DEBUTS,
+  enemyHarm,
+  enemyHaste,
+  enemyVigor,
+  NIGHTS_PER_BIOME,
+  spotBeside,
+} from "../sys/director.ts";
 import type { Director, FallKind, Spawn } from "../sys/director.ts";
 import {
   debris,
@@ -324,7 +331,9 @@ export class Siege {
     const omen = OMEN_KINDS[this.director.omen];
 
     if (omen.name === "") {
-      this.banners.show(`NIGHT ${this.director.night}`, 1400, "objective");
+      const cost = enemyHarm(this.director.night) + 1;
+      const line = cost > 1 ? `\nEVERY BLOW COSTS ${cost} HEARTS` : "";
+      this.banners.show(`NIGHT ${this.director.night}${line}`, 1400, "objective");
     } else {
       sfx.omen();
       this.screen.flash(omen.color, 0.16, 900);
@@ -533,7 +542,9 @@ export class Siege {
       this.screen.flash(pal.sky[1], 1, 1300);
       this.builder.paint(this.director.biome);
       this.hooks.shake(0.7);
-      this.banners.show(`THE WORLD TURNS\n${pal.name}`, 2600, "payoff");
+      const cost = enemyHarm(this.director.night);
+      const news = cost > 0 ? `${pal.name}\nEVERY BLOW NOW COSTS ${cost + 1} HEARTS` : pal.name;
+      this.banners.show(`THE WORLD TURNS\n${news}`, cost > 0 ? 4200 : 2600, "payoff");
     } else {
       this.screen.flash(SUNLIGHT, 0.5, 900);
       this.banners.show(`NIGHT ${survived} SURVIVED`, 2200, "payoff");

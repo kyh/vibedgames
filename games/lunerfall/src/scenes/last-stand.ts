@@ -172,7 +172,13 @@ export class LastStand {
     this.g ??= this.scene.add.graphics().setDepth(66);
 
     this.label ??= this.scene.add
-      .text(0, 0, "", { color: "#34e5c8", fontFamily: PIXEL_FONT, fontSize: "8px" })
+      .text(0, 0, "", {
+        color: "#f4f7fb",
+        fontFamily: PIXEL_FONT,
+        fontSize: "16px",
+        stroke: "#05070b",
+        strokeThickness: 3,
+      })
       .setOrigin(0.5, 1)
       .setDepth(66);
 
@@ -198,8 +204,7 @@ export class LastStand {
     const mine = downed === this.seat.player;
     this.label
       .setPosition(x, y - 39)
-      .setText(mine ? `HOLD ON ${Math.ceil(ls.bleed)}` : `REVIVE ${Math.ceil(ls.bleed)}`)
-      .setAlpha(0.7 + Math.sin(this.scene.time.now / 200) * 0.3);
+      .setText(mine ? `HOLD ON ${Math.ceil(ls.bleed)}` : `REVIVE ${Math.ceil(ls.bleed)}`);
   }
 
   destroyUi() {

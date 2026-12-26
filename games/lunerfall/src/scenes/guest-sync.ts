@@ -343,6 +343,7 @@ export class GuestSync {
     this.run.tally = { bestCombo: status.bestCombo, by: status.by, foes: status.foes };
     this.run.gold = status.gold;
     this.run.score = status.score;
+    this.followCombo(status.combo);
     this.run.rivalNet = status.rival;
     this.turnNight(status);
 
@@ -489,6 +490,16 @@ export class GuestSync {
     this.run.mods = { ...c.mods };
 
     return true;
+  }
+
+  private followCombo(combo: number) {
+    if (combo > this.run.combo && combo >= 2) {
+      this.combat.showCombo(combo);
+    } else if (combo === 0 && this.run.combo > 0) {
+      this.combat.breakCombo();
+    }
+
+    this.run.combo = combo;
   }
 
   private turnNight(status: NetStatus) {

@@ -1003,7 +1003,8 @@ export class GameScene extends Scene implements SceneHooks {
 
     if (this.seat.remote) {
       const { x, y } = this.seat.remote.drawn;
-      marks.push({ color: COLORS.partner, goal: true, x, y: y - 11 });
+      const color = this.seat.remote.body.downed ? COLORS.magenta : COLORS.partner;
+      marks.push({ color, goal: true, x, y: y - 11 });
     }
 
     const { player } = this.seat;
@@ -1312,11 +1313,11 @@ export class GameScene extends Scene implements SceneHooks {
 
     if (this.seat.mode === "versus") {
       this.versus.updateHud();
-      this.hud.updateSpecial(
-        this.versus.frozen() ? { kind: "busy" } : special,
+      this.hud.updateSpecial(this.versus.frozen() ? { kind: "busy" } : special, {
         cooldown,
-        this.hudShown(),
-      );
+        right: this.versus.onRight,
+        visible: this.hudShown(),
+      });
 
       return;
     }
@@ -1375,15 +1376,41 @@ export class GameScene extends Scene implements SceneHooks {
       return { color: MOONLIT, frac: null, name: "SPEND SHARDS AT THE SHRINE" };
     }
 
-    if (phase === "calm" && this.director.night > 1 && t > CALL_SHOWN && remaining > 1 && free) {
+    const someoneDown = livePlayers(this.seat).some((pl) => pl.body.downed);
+
+    if (
+      phase === "calm" &&
+      this.director.night > 1 &&
+      t > CALL_SHOWN &&
+      remaining > 1 &&
+      free &&
+      !someoneDown
+    ) {
       return {
         color: MOONLIT,
         frac: clamp01(this.seat.player.body.kneel / CALL_NIGHT),
-        name: this.touch ? "PULL DOWN: START NIGHT EARLY" : "HOLD S: START NIGHT EARLY",
+        name: this.callWords(),
       };
     }
 
     return null;
+  }
+
+  private callWords() {
+    const { player, remote } = this.seat;
+    const hold = this.touch ? "PULL DOWN" : "HOLD S";
+
+    if (!remote) {
+      return `${hold}: START NIGHT EARLY`;
+    }
+
+    if (player.body.kneel >= CALL_NIGHT) {
+      return "YOUR PARTNER MUST HOLD TOO";
+    }
+
+    return remote.calling || remote.body.calling
+      ? `PARTNER IS READY: ${hold} TOO`
+      : `BOTH ${hold}: START NIGHT EARLY`;
   }
 
   private shrineUnseen() {

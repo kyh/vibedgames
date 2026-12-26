@@ -40,6 +40,7 @@ export class VersusFlow implements DuelTarget {
   private readonly touch: boolean;
   private readonly hooks: SceneHooks;
   opponentGone = false;
+  private offered = false;
 
   constructor(deps: VersusFlowDeps) {
     this.scene = deps.scene;
@@ -88,11 +89,7 @@ export class VersusFlow implements DuelTarget {
       this.banners.show(`${this.name(v.winner)} TAKES THE ROUND`, 1500, "critical");
       sfx.die();
     } else if (v.phase === "matchEnd") {
-      this.banners.show(
-        `${this.name(v.winner)} WINS THE MATCH  ·  ${this.rematchHint()}`,
-        60_000,
-        "critical",
-      );
+      this.sayEnd(v);
     }
   }
 
@@ -100,11 +97,7 @@ export class VersusFlow implements DuelTarget {
     const match = this.seat.role === "guest" ? this.run.matchNet : this.run.match?.encode();
 
     if (match?.phase === "matchEnd") {
-      this.banners.show(
-        `${this.name(match.winner)} WINS THE MATCH  ·  ${this.rematchHint()}`,
-        60_000,
-        "critical",
-      );
+      this.sayEnd(match);
     }
   }
 
@@ -125,11 +118,7 @@ export class VersusFlow implements DuelTarget {
       this.banners.show(`ROUND ${vs.round}`, 1100, "critical");
       sfx.door("local");
     } else if (trans === "matchEnd") {
-      this.banners.show(
-        `${this.name(vs.winner)} WINS THE MATCH  ·  ${this.rematchHint()}`,
-        60_000,
-        "critical",
-      );
+      this.sayEnd(vs);
     }
 
     for (const pl of livePlayers(this.seat)) {
@@ -311,6 +300,11 @@ export class VersusFlow implements DuelTarget {
     return side === "host" ? this.seat.player : this.seat.remote;
   }
 
+  /** This screen's fighter has the right-hand card. */
+  get onRight() {
+    return this.duelist("guest") === this.seat.player;
+  }
+
   /** Nobody is left to fight, so walking out costs nothing. */
   get settled() {
     const phase = this.seat.role === "guest" ? this.run.matchNet?.phase : this.run.match?.phase;
@@ -319,7 +313,21 @@ export class VersusFlow implements DuelTarget {
   }
 
   private rematchHint() {
-    return this.touch ? "ATK REMATCH · EXIT HUB" : "J REMATCH · ESC HUB";
+    return this.touch ? "ATK: REMATCH  -  EXIT: LEAVE" : "J: REMATCH  -  ESC: LEAVE";
+  }
+
+  private sayEnd({ t, winner }: Pick<NetVersus, "t" | "winner">) {
+    const best = winner === null ? undefined : this.duelist(winner);
+    const mine = [this.duelist("host"), this.duelist("guest")].includes(this.seat.player);
+    const verdict = best === this.seat.player ? "VICTORY" : "DEFEAT";
+    const head = mine ? verdict : "MATCH OVER";
+
+    this.offered = t <= 0;
+    this.banners.show(
+      `${head}\n${this.name(winner)} WINS THE MATCH\n${this.offered ? this.rematchHint() : " "}`,
+      60_000,
+      "critical",
+    );
   }
 
   private name(side: VsSide | null) {
@@ -342,6 +350,10 @@ export class VersusFlow implements DuelTarget {
 
     if (!v) {
       return;
+    }
+
+    if (v.phase === "matchEnd" && v.t <= 0 && !this.offered && !this.opponentGone) {
+      this.sayEnd(v);
     }
 
     const view = (side: VsSide, hp: number, score: number) => {

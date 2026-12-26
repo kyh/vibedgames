@@ -1,3 +1,4 @@
+import { heroIsKept } from "../sys/upright.ts";
 import { Scene } from "phaser";
 import { notifyGameStarted } from "@repo/embed";
 
@@ -88,10 +89,11 @@ export class BootScene extends Scene {
         this.scene.start("viewer");
       })();
     } else if (
-      (params.get("demo") ?? "") !== "" ||
-      (params.get("night") ?? "") !== "" ||
-      (params.get("hero") ?? "") !== "" ||
-      params.has("trailer")
+      !heroIsKept() &&
+      ((params.get("demo") ?? "") !== "" ||
+        (params.get("night") ?? "") !== "" ||
+        (params.get("hero") ?? "") !== "" ||
+        params.has("trailer"))
     ) {
       notifyGameStarted();
       this.scene.start("game");

@@ -39,7 +39,7 @@ export class DuelCard {
       .setStroke("#05070b", 2)
       .setOrigin(side > 0 ? 0 : 1, 0);
     this.g = scene.add.graphics();
-    this.root = scene.add.container(x, y, [this.g, this.name]).setScrollFactor(0).setDepth(80);
+    this.root = scene.add.container(x, y, [this.g, this.name]).setScrollFactor(0).setDepth(82);
   }
 
   show(view: DuelView | null) {
@@ -53,7 +53,7 @@ export class DuelCard {
     this.g.clear();
     this.name
       .setText(view ? view.name : "WAITING FOR A CHALLENGER")
-      .setColor(view ? `#${view.color.toString(16).padStart(6, "0")}` : "#8b95a1");
+      .setColor(view ? `#${view.color.toString(16).padStart(6, "0")}` : "#a6b6c9");
 
     if (!view) {
       return;

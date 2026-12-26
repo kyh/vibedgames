@@ -78,6 +78,10 @@ export interface PlayerPose {
   grounded: boolean;
   dashing: boolean;
   diving: boolean;
+  /** Sliding down a wall it holds on to. */
+  clinging: boolean;
+  /** Kneeling to call the night. */
+  calling: boolean;
   hurting: boolean;
   dead: boolean;
   downed: boolean;
@@ -114,7 +118,9 @@ export const encodePlayer: (p: PlayerPose) => NetPlayerRow = (p) => [
     bit(p.dead, 16) +
     bit(p.downed, 32) +
     bit(p.specialActive, 64) +
-    bit(p.diving, 128),
+    bit(p.diving, 128) +
+    bit(p.clinging, 256) +
+    bit(p.calling, 512),
   centis(p.iframes),
   p.attackStep,
   p.swingId,
@@ -127,6 +133,8 @@ export const decodePlayer: (row: NetPlayerRow) => PlayerPose = (row) => {
 
   return {
     attackStep,
+    calling: flag(flags, 512),
+    clinging: flag(flags, 256),
     dashing: flag(flags, 4),
     dead: flag(flags, 16),
     diving: flag(flags, 128),
@@ -345,6 +353,7 @@ export type NetStatus = {
   taken: number;
   foes: number;
   bestCombo: number;
+  combo: number;
   /** What landed the last blow; empty until it has. */
   by: string;
   biome: number;

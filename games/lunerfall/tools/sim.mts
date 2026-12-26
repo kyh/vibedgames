@@ -32,6 +32,7 @@ import {
 } from "../src/entities/player-body.ts";
 import type { BodyInput } from "../src/entities/player-body.ts";
 import {
+  enemyHarm,
   CALM,
   Director,
   isBossNight,
@@ -2119,6 +2120,15 @@ const script = (f: number) => ({
     `${notes("night", 0)}, ${notes("night", 0.4)}, ${notes("night", 1)} notes`,
   );
   check("every note of the score is playable", sane);
+}
+
+{
+  const costs = [1, 5, 6, 10, 11, 15, 16].map((night) => enemyHarm(night) + 1);
+  check(
+    "a blow only costs more when the world turns",
+    costs.join(",") === "1,1,1,1,2,2,3",
+    costs.join(","),
+  );
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

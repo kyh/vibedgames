@@ -78,8 +78,8 @@ export const WARNINGS = {
     noise(0.45, 0.18, 1800, { sweepTo: 5200 }),
   ],
   bow: () => [
-    tone(300 * jitter(0.1), 0.26, "sawtooth", 0.16, { cut: 1100, slideTo: 470 }),
-    noise(0.22, 0.16, 900 * jitter(0.24), { sweepTo: 1700 }),
+    tone(300 * jitter(0.1), 0.26, "sawtooth", 0.26, { cut: 1100, slideTo: 470 }),
+    noise(0.22, 0.26, 900 * jitter(0.24), { sweepTo: 1700 }),
   ],
   flame: () => [
     noise(0.4, 0.228, 700 * jitter(0.24), { sweepTo: 2600 }),
