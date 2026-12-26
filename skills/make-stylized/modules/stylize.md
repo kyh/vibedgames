@@ -1,7 +1,8 @@
 # `stylize.ts`
 
 Copy this file into the project as `src/modules/stylize.ts`, unchanged. Every
-choice is a setting in `looks.md`; `../SKILL.md` says which to change and when.
+choice is a setting in the style files (`../references/cel.md` and its neighbours);
+`../references/drawn.md` says how to wire it up and what to change first.
 
 ```ts
 import {

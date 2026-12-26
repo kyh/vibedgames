@@ -55,7 +55,7 @@ from a **Not in the browser** list; name the substitute.
   else: pair each emitter that should light its surroundings with a pool light.
 - **Caustics**: light focused by water or glass. Fake with an animated
   caustic texture on a spot light's `map` or added in the floor shader
-  (`make-realistic` → `modules/realism.md`, `caustics`).
+  (`make-stylized` → `modules/realism.md`, `caustics`).
 - **Physically based sun and sky intensity**: sun and sky at real ratios. In
   daylight, direct sun 3–5× the sky fill for crisp shadows; overcast close to
   1:1. Set the ratio, then exposure. `Sky` / `SkyMesh` for the dome;
@@ -119,7 +119,7 @@ Not in the browser: **virtual shadow maps**, **ray-traced shadows**, **RTAO**,
 - **Subsurface scattering (SSS)**: light entering and leaving skin, wax,
   leaves. No true SSS built in; approximate with `thickness` +
   `attenuationColor` on transmissive materials, or a wrap-light term on skin.
-  Thin cloth and leaves lit from behind: `make-realistic` →
+  Thin cloth and leaves lit from behind: `make-stylized` →
   `modules/realism.md`, `backlight`.
 - **Translucency / transmission**: light through glass, ice, thin plastic.
   `transmission`, `thickness`, `ior`. Costs an extra pass; few objects.
@@ -185,7 +185,7 @@ Not in the browser: **ray-traced reflections**.
 - **Volumetric fog / froxels / participating media**: fog that light passes
   through and lights. `VolumeNodeMaterial` (WebGPU-only), raymarched, small
   areas, low resolution. On WebGL: a half-size post pass that marches the
-  sun's shadow map (`make-realistic` → `modules/realism.md`, `makeFrame`).
+  sun's shadow map (`make-stylized` → `modules/realism.md`, `makeFrame`).
 - **God rays / light shafts**: visible beams of light. `GodraysNode`
   (WebGPU-only); on WebGL the fog pass above cuts them from the sun, and
   additive cards that fade with view angle do for lamps.
