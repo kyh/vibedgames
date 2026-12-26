@@ -9,7 +9,7 @@ from `/.well-known/agent-skills`, and `pnpm plugin:openai` packs them with the
 OpenAI (ChatGPT and Codex) manifest in this folder (`plugin.json`, `mcp.json`,
 `assets/`) into the zip that directory takes. Prefer connected tools for hosted jobs. Use the [CLI](../cli) for local operations such as project scaffolding, interactive browser controls and distribution.
 
-Start with the `game-playbook` skill, which takes a one-line idea to a shipped
+Start with the `make-game` skill, which takes a one-line idea to a shipped
 game and routes into the others. Skill list:
 [`skills/README.md`](../../skills/README.md).
 

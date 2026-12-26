@@ -596,9 +596,9 @@ describe("mcp endpoint", () => {
     assert.strictEqual(result.isError, true);
   });
 
-  test("runs the defaults the model-catalog skill names", async () => {
+  test("runs the defaults the pick-model skill names", async () => {
     const skill = await readFile(
-      new URL("../../../../skills/model-catalog/SKILL.md", import.meta.url),
+      new URL("../../../../skills/pick-model/SKILL.md", import.meta.url),
       "utf-8",
     );
 

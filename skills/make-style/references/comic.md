@@ -90,7 +90,7 @@ pattern.
   the shapes that matter carry ink.
 - **`sky.steps`** cuts the sky into flat bands. The two sky colours set the mood
   of the whole page, so pick them for this game's hour.
-- Hits and explosions are solid shapes with an ink edge, not soft smoke (`vfx`).
+- Hits and explosions are solid shapes with an ink edge, not soft smoke (`make-vfx`).
 
 ## Watch for
 

@@ -194,7 +194,7 @@ export const installMcp: Landing = {
   features: {
     cards: [
       {
-        text: "The game-studio playbooks, starting with `game-playbook`. Clients with MCP's skills extension load them directly.",
+        text: "The game-studio playbooks, starting with `make-game`. Clients with MCP's skills extension load them directly.",
         title: "Skills",
         tools: ["skills"],
       },
@@ -309,7 +309,7 @@ export const installMcp: Landing = {
   prompts: {
     cards: [
       { label: "Browse", prompt: "Show me some games built on Vibedgames" },
-      { label: "Plan", prompt: "Use the game-playbook skill to plan a one-button arcade game" },
+      { label: "Plan", prompt: "Use the make-game skill to plan a one-button arcade game" },
       { label: "Art", prompt: "Make a pixel-art knight sprite sheet for my platformer" },
       { label: "Audio", prompt: "Make a short chiptune loop for the title screen" },
       { label: "Playtest", prompt: "Playtest my build and tell me what breaks" },

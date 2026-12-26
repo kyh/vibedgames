@@ -90,6 +90,6 @@ export const glowWater: Liquid = {
 - **The far edge of lava or swamp cuts hard against the sky**: `sky.horizon`
   belongs to another place. Move it toward the liquid's own colour.
 - A liquid doesn't move the player, rise in waves or mirror the scene. Rings
-  and splashes are `vfx`, in the edge's colour so they join the same drawing.
+  and splashes are `make-vfx`, in the edge's colour so they join the same drawing.
 
 Where the starting values come from: [credits.md](credits.md).

@@ -47,7 +47,7 @@ const upstreamJson = jsonValueSchema.describe(
 export const generateContract = {
   animate3d: asset(
     "Rig and animate a 3D character",
-    `Rigs a humanoid character GLB, e.g. one generate 3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. ${billed} Backs \`vg generate animate-3d\`.`,
+    `Rigs a humanoid character GLB, e.g. one generate 3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the pick-model skill lists the clip ids games use. ${billed} Backs \`vg generate animate-3d\`.`,
   )
     .input(animate3dInput)
     .output(runOutput),

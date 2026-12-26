@@ -39,10 +39,10 @@ between the build and the shell, not native code:
   fills its memory, and iOS kills the web view's process with no error in
   the game: the app shows white.
 - **Map touch on purpose.** Set `OrbitControls`' `touches` (and any custom
-  controls) explicitly (`threejs` → Camera Controls); the defaults were
+  controls) explicitly (`use-threejs` → Camera controls); the defaults were
   chosen for a mouse.
 - **Resolve every animation clip at startup** and fail loudly on a missing
-  name (`threejs` → `references/generated-assets.md` § 4); a renamed clip
+  name (`use-threejs` → `references/generated-assets.md` § 4); a renamed clip
   otherwise leaves a button or state that silently does nothing.
 - **Debug the web side first**: Safari → Develop → Simulator shows the
   console, and a failed fetch of a model or JSON file is the usual cause.

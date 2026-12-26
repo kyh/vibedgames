@@ -14,10 +14,10 @@ test("fresh projects point to a published skill without assuming a local install
   const cwd = makeTmpDir(cleanups);
 
   for (const [engine, skill] of Object.entries({
-    none: "game-playbook",
-    phaser: "phaser",
-    "react-r3f": "threejs",
-    threejs: "threejs",
+    none: "make-game",
+    phaser: "use-phaser",
+    "react-r3f": "use-threejs",
+    threejs: "use-threejs",
   })) {
     const result = spawnSync(
       process.execPath,

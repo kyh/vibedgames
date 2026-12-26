@@ -14,16 +14,16 @@ serves. These are the product, not tooling for this repo:
 An agent that has them can do what a studio does — design, scaffold, generate art,
 add multiplayer, tune feel, ship.
 
-| Area           | Skills                                                                                                                                                                                                                                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Craft          | `game-playbook` · `ask-me` · `teach-me` · `game-feel` · `game-balance` · `game-ui` · `level-design` · `onboarding` · `animation` · `vector-art` · `motion-design` · `character-rigging` · `procedural-animation` · `vfx` · `audio` · `look` · `make-style` · `pixel-look` · `action-3d` · `design-lenses` · `finish-it` · `production` · `game-review` |
-| Engines        | `phaser` · `threejs`                                                                                                                                                                                                                                                                                                                                   |
-| Features       | `multiplayer` · `gamepad`                                                                                                                                                                                                                                                                                                                              |
-| Generation     | `generate` · `model-catalog` · `model-prompting` · `pixel-art` · `character-design` · `cinematography` · `storytelling`                                                                                                                                                                                                                                |
-| Asset pipeline | `animated-spritesheets` · `aseprite` · `asset-pipeline` · `blender` · `image-to-threejs` · `pixel-snapper`                                                                                                                                                                                                                                             |
-| Tooling        | `vg-setup` · `deploy` · `distribute` · `fork` · `playtest` · `ship-ready` · `trailer`                                                                                                                                                                                                                                                                  |
+| Area           | Skills                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Craft          | `make-game` · `ask-me` · `teach-me` · `tune-feel` · `balance-game` · `design-ui` · `design-levels` · `design-onboarding` · `animate-sprites` · `draw-vectors` · `animate-ui` · `rig-characters` · `animate-gameplay` · `make-vfx` · `make-audio` · `direct-look` · `make-style` · `direct-pixel-look` · `make-3d-action` · `critique-design` · `finish-it` · `run-production` · `review-game` |
+| Engines        | `use-phaser` · `use-threejs`                                                                                                                                                                                                                                                                                                                                                                  |
+| Features       | `add-multiplayer` · `add-gamepad`                                                                                                                                                                                                                                                                                                                                                             |
+| Generation     | `generate` · `pick-model` · `prompt-model` · `make-pixel-art` · `design-characters` · `direct-shots` · `tell-story`                                                                                                                                                                                                                                                                           |
+| Asset pipeline | `make-spritesheets` · `read-aseprite` · `prepare-assets` · `use-blender` · `make-threejs-prop` · `snap-pixels`                                                                                                                                                                                                                                                                                |
+| Tooling        | `set-up-vg` · `deploy` · `distribute` · `fork` · `playtest` · `make-ship-ready` · `make-trailer`                                                                                                                                                                                                                                                                                              |
 
-`game-playbook` is the entry point — the build order from a one-line idea to a
+`make-game` is the entry point — the build order from a one-line idea to a
 shipped game; the rest are the deep modules it routes into.
 
 ## Editing them
@@ -43,14 +43,31 @@ remote Claude Code session — resolves the skills with no setup; only the
 Update the table above after adding or removing a skill. Run `pnpm skills:sync` to verify the inventory and links, then commit the
 `.claude/skills/` change.
 
+## The pattern
+
+Every skill has the same shape, and `pnpm skills:sync` fails on one that doesn't.
+
+- **Name**: a verb, then what it acts on: `make-style`, `design-levels`,
+  `use-phaser`. A command that is already a verb stands alone (`deploy`,
+  `playtest`). A new leading verb goes in the list in
+  [`scripts/check-skill-pattern.ts`](../scripts/check-skill-pattern.ts); reuse one first.
+- **Frontmatter**: `name` and `description`, nothing else. The description says
+  what the skill does, then "Use when …" in the words a person would type.
+- **Title**: one `#` line that says the job in plain words.
+- **Opening**: what this skill decides, and which skill owns the neighbouring job.
+- **Sections**: whatever the job needs, in the order it is done. Four have fixed
+  names, used only when there is something to put in them:
+  - `## References`: the files beside it, and when to open each.
+  - `## Anti-patterns`: what goes wrong.
+  - `## Done means`: how to tell that it is finished.
+  - `## Related skills`: always last, after `Done means`.
+- **Files**: `SKILL.md`, `references/` for reading, `modules/` for code to copy.
+
 ## Conventions
 
 - One skill = one directory with a `SKILL.md` whose frontmatter `description`
   is what triggers it. Write the description as _when to use this_, not what it
   contains — it is the only part always in context.
-- Names are short and lowercase. A body of craft or a tool is a noun (`audio`,
-  `level-design`, `phaser`); something the user asks an agent to do is a verb
-  first (`deploy`, `ask-me`, `make-style`).
 - A skill that changes a user's output owns the lesson. Durable craft belongs
   in the SKILL.md (or its references), never only in a session note.
 - A new skill is a new directory here; every channel picks it up.

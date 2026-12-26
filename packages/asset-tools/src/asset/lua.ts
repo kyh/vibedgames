@@ -1,7 +1,7 @@
 /**
  * A small reader for Lua table literals, enough to load an `assets_index.lua`
  * manifest without a Lua runtime. Ported from the dependency-free Python
- * parser the asset-pipeline skill shipped, keeping its grammar and its error
+ * parser the prepare-assets skill shipped, keeping its grammar and its error
  * messages so failures read the same way.
  *
  * Handles: `return`-prefixed tables, `key = value` and `[expr] = value` pairs,

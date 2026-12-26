@@ -14,9 +14,9 @@ This skill is the list of styles, and how to make a game look like each one,
 whatever the game or engine. Each style has its own file: what makes it, in words
 that hold anywhere, then the code for three.js and for Phaser. The rest has
 owners: what the frame should look like and the
-pass/fail statements, `look`; every other technique by name, `look` →
-`references/rendering-techniques.md`; sprite pixel art, `pixel-look`;
-smoke, fire, explosions and splashes, `vfx`; the HUD, `game-ui`.
+pass/fail statements, `direct-look`; every other technique by name, `direct-look` →
+`references/rendering-techniques.md`; sprite pixel art, `direct-pixel-look`;
+smoke, fire, explosions and splashes, `make-vfx`; the HUD, `design-ui`.
 
 ## 1. Pick the style
 
@@ -54,7 +54,7 @@ same frame in both, and let the person choose from pictures.
    moment. Save them as the "before".
 2. **Name the place and the hour**: "salt desert, low sun ahead, dust". Light
    direction, sky, palette and haze all follow from it. With no reference, get
-   one first (`look` §1).
+   one first (`direct-look` §1).
 3. **Write down the frame time** on the weakest target device.
 4. **List what must stay readable**: player, enemies, pickups, hazards, and the
    colour each is known by.
@@ -91,7 +91,7 @@ brings its own sky, light and finish.
 - **Nothing important is one tone from its background.**
 - **The HUD is outside the frame** and stays sharp: in the DOM, or drawn after
   the frame. Re-check its contrast, since the backdrop changed, and restyle it to
-  match (`game-ui`): a soft rounded panel over a 1-bit game is the giveaway.
+  match (`design-ui`): a soft rounded panel over a 1-bit game is the giveaway.
 
 ## Done means
 
@@ -105,7 +105,7 @@ brings its own sky, light and finish.
 - [ ] Everything that can spawn has been seen on screen in the new style.
 - [ ] HUD and effects belong to the same picture.
 - [ ] Frame time inside budget, measured on the weakest device.
-- [ ] The final settings written to `art/LOOK.md` (`look` §1), then `game-review`.
+- [ ] The final settings written to `art/LOOK.md` (`direct-look` §1), then `review-game`.
 
 Where the liquids, paper grain and pixel palette come from:
 [references/credits.md](references/credits.md).

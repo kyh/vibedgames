@@ -112,7 +112,7 @@ For a named-state capture the preparation order matters, and it all runs inside 
 
 A missing hook, a no-op result, an unknown state, or an ack naming a different state fails the capture — it is never labelled with the state it asked for. Visual hooks must apply their changes while paused, without needing a gameplay tick.
 
-Screenshot **states**, not moments: menus, the first gameplay frame after deterministic setup, pause, game over. Not "every frame" and not random gameplay instants. For animation, record video — a paused frame proves nothing about motion (see the `threejs` skill's visual-defect table, "Animation / rig" row), and live screenshots stall the renderer while the clock runs (§ Headless Footguns).
+Screenshot **states**, not moments: menus, the first gameplay frame after deterministic setup, pause, game over. Not "every frame" and not random gameplay instants. For animation, record video — a paused frame proves nothing about motion (see the `use-threejs` skill's visual-defect table, "Animation / rig" row), and live screenshots stall the renderer while the clock runs (§ Headless Footguns).
 
 Skip visual baselines entirely for un-seedable prototypes or particle-dominated scenes, and say why — a mask wide enough to make such a shot stable is a mask wide enough to hide the regression.
 

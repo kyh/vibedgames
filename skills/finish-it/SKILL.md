@@ -62,7 +62,7 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
    placeholders before any item-level polish.
 6. **One juice pass, one tuning pass, timeboxed.** The second polish pass is
    the polish death-loop.
-7. **Review** the built game against the finish line with `game-review`.
+7. **Review** the built game against the finish line with `review-game`.
    If publishing is requested, follow `deploy` or hand off to the assigned
    shipper. Cold-load the released URL and play one full session.
 8. **Debrief** with the tested build or live link. Log deferred ideas and
@@ -98,8 +98,8 @@ Binary: every box, or it does not ship.
 
 ## Related skills
 
-- `game-playbook`: the build order that avoids stalling.
-- `game-review`: release gate.
+- `make-game`: the build order that avoids stalling.
+- `review-game`: release gate.
 - `deploy`: the finish line.
-- `design-lenses`: is the core loop enough.
+- `critique-design`: is the core loop enough.
 - `ask-me`: scope the next game properly before starting.

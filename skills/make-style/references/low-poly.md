@@ -52,7 +52,7 @@ ball, so bring the triangle count down first:
   `ConeGeometry(r, h, 7)`, `CapsuleGeometry(r, l, 2, 7)`.
 - Models: about 50–500 triangles for a prop and 500–1,500 for a hero.
   `vg asset inspect` counts them, `vg asset optimize --target_triangles` lowers
-  them, and `model-catalog` → `references/3d.md` names the generator that takes a
+  them, and `pick-model` → `references/3d.md` names the generator that takes a
   face count.
 - Ground: triangles as wide as the hero is tall, or wider.
 
@@ -78,7 +78,7 @@ const paintFaces = (smooth: BufferGeometry, pick: (height: number) => Color) => 
 ## In 2D (Phaser 4)
 
 Draw each round thing as triangles that meet at one raised point, and let the way
-each one faces pick its tone. Bake to a texture (`vector-art` has the drawing
+each one faces pick its tone. Bake to a texture (`draw-vectors` has the drawing
 craft). Boxes and walls need only a lit side and a shaded side.
 
 ```ts

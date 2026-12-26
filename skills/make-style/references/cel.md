@@ -61,7 +61,7 @@ export const cel: Style = {
 The art carries this style, so no camera filter is needed. Draw each shape once in
 its lit colour. Then clip to that shape, and fill the part a shifted copy of it
 doesn't cover with colour × shade. Stroke the outline last. Bake to a texture
-(`vector-art` has the drawing craft). One shift, toward the sun, for every
+(`draw-vectors` has the drawing craft). One shift, toward the sun, for every
 object in the game. Sprites from a generator: ask for the lines in **Assets**
 above, and give all of them the same light side.
 
