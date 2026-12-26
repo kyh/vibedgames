@@ -458,6 +458,8 @@ export class SelectScene extends Scene {
       return;
     }
 
+    this.meta = loadMeta();
+
     if (buyUpgrade(this.meta, upgrade.id)) {
       sfx.pickup();
       this.view?.announce(`${upgrade.name} upgraded.`);
@@ -476,7 +478,11 @@ export class SelectScene extends Scene {
 
     const name = HERO_ORDER[this.index] ?? "axion";
 
+    this.meta = loadMeta();
+
     if (isUnlocked(this.meta, name)) {
+      this.refresh();
+
       return;
     }
 

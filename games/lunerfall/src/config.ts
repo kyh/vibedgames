@@ -5,14 +5,14 @@ export const clampAspect = (a: number) => Math.min(2.5, Math.max(1.4, a));
 
 const windowSize = () => {
   if (typeof window === "undefined" || window.innerHeight <= 0) {
-    return { aspect: FRAME, tall: TALL.want };
+    return { aspect: FRAME, tall: TALL.want, upright: false };
   }
 
   const { devicePixelRatio, innerHeight, innerWidth } = window;
   const upright = innerWidth < innerHeight && window.matchMedia("(pointer: coarse)").matches;
   const tall = (upright ? innerWidth : innerHeight) * devicePixelRatio;
 
-  return { aspect: upright ? innerHeight / innerWidth : innerWidth / innerHeight, tall };
+  return { aspect: upright ? innerHeight / innerWidth : innerWidth / innerHeight, tall, upright };
 };
 
 const wholePixels = (screen: number) => {
@@ -25,7 +25,10 @@ const wholePixels = (screen: number) => {
   return fits ?? TALL.want + 2;
 };
 
-const { aspect, tall } = windowSize();
+const { aspect, tall, upright } = windowSize();
+
+/** The page opened on a phone held upright, so the view is only a guess at the screen it will be played on. */
+export const GUESSED_VIEW = upright;
 
 export const BASE_H = wholePixels(tall);
 export const BASE_W = Math.round((BASE_H * clampAspect(aspect)) / 2) * 2;

@@ -273,7 +273,7 @@ export class BossBody {
 
     if (this.hp <= 0) {
       this.dead = true;
-      this.slamAt = null;
+      this.breakLeap();
       this.setState("dead");
 
       return true;
@@ -281,12 +281,25 @@ export class BossBody {
 
     if (this.phase === 1 && this.hp <= this.maxHp / 2) {
       this.phase = 2;
-      this.slamAt = null;
+      this.breakLeap();
       this.setState("phase");
       this.iframes = 0.6;
     }
 
     return true;
+  }
+
+  private breakLeap() {
+    if (this.slamAt && this.grid.solidInRect(this.x - HW, this.y - H, this.x + HW, this.y - 1)) {
+      const land = footing(this.grid, { x: this.x, y: this.y }, HW, H) ?? this.slamAt;
+      this.x = land.x;
+      this.y = land.y;
+      this.prevX = land.x;
+      this.prevY = land.y;
+      this.vy = 0;
+    }
+
+    this.slamAt = null;
   }
 
   private setState(s: BossState) {

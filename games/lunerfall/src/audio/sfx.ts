@@ -78,17 +78,17 @@ export const WARNINGS = {
     noise(0.45, 0.18, 1800, { sweepTo: 5200 }),
   ],
   bow: () => [
-    tone(300, 0.26, "sawtooth", 0.16, { cut: 1100, slideTo: 470 }),
-    noise(0.22, 0.16, 900, { sweepTo: 1700 }),
+    tone(300 * jitter(0.1), 0.26, "sawtooth", 0.16, { cut: 1100, slideTo: 470 }),
+    noise(0.22, 0.16, 900 * jitter(0.24), { sweepTo: 1700 }),
   ],
   flame: () => [
-    noise(0.4, 0.228, 700, { sweepTo: 2600 }),
-    tone(392, 0.34, "sine", 0.171, { slideTo: 587 }),
+    noise(0.4, 0.228, 700 * jitter(0.24), { sweepTo: 2600 }),
+    tone(392 * jitter(0.08), 0.34, "sine", 0.171, { slideTo: 587 }),
   ],
   fuse: () => [
     noise(0.05, 0.3, 4600, { pass: "highpass" }),
-    noise(0.42, 0.24, 3200, { sweepTo: 6400 }),
-    tone(262, 0.4, "square", 0.12, { cut: 1300, slideTo: 523 }),
+    noise(0.42, 0.24, 3200 * jitter(0.2), { sweepTo: 6400 }),
+    tone(262 * jitter(0.1), 0.4, "square", 0.12, { cut: 1300, slideTo: 523 }),
   ],
   iron: () => [
     tone(147 * jitter(0.06), 0.4, "sawtooth", 0.28, { cut: 800, slideTo: 98 }),
@@ -96,15 +96,15 @@ export const WARNINGS = {
     noise(0.03, 0.26, 4200, { pass: "highpass" }),
   ],
   shade: () => [
-    tone(82, 0.42, "sawtooth", 0.3, { cut: 700, slideTo: 164 }),
-    noise(0.32, 0.18, 500, { sweepTo: 2400 }),
+    tone(82 * jitter(0.1), 0.42, "sawtooth", 0.3, { cut: 700, slideTo: 164 }),
+    noise(0.32, 0.18, 500 * jitter(0.24), { sweepTo: 2400 }),
   ],
   spear: () => [
-    noise(0.28, 0.264, 1300, { sweepTo: 3400 }),
-    tone(196, 0.22, "square", 0.144, { cut: 900, slideTo: 262 }),
+    noise(0.28, 0.264, 1300 * jitter(0.24), { sweepTo: 3400 }),
+    tone(196 * jitter(0.1), 0.22, "square", 0.144, { cut: 900, slideTo: 262 }),
   ],
   storm: () => [
-    tone(1320, 0.5, "sine", 0.1, { slideTo: 660 }),
+    tone(1320 * jitter(0.08), 0.5, "sine", 0.1, { slideTo: 660 }),
     noise(0.05, 0.2, 5200, { pass: "highpass" }),
     noise(0.05, 0.2, 5600, { at: 0.12, pass: "highpass" }),
     noise(0.05, 0.24, 6000, { at: 0.2, pass: "highpass" }),
@@ -134,7 +134,7 @@ export const SOUNDS = {
     noise(0.7, 0.07, 2400, { at: 0.06, sweepTo: 500 }),
   ],
   bossRoar: () => [
-    tone(70, 1, "sawtooth", 0.42, { cut: 900, slideTo: 41 }),
+    tone(70 * jitter(0.08), 1, "sawtooth", 0.42, { cut: 900, slideTo: 41 }),
     tone(74, 1, "sawtooth", 0.34, { cut: 700, slideTo: 44 }),
     noise(0.9, 0.3, 420, { sweepTo: 90 }),
     tone(36, 1.2, "sine", 0.4),
@@ -152,8 +152,8 @@ export const SOUNDS = {
   ],
   crack: () => [
     noise(0.04, 0.4, 3400, { pass: "highpass" }),
-    noise(0.3, 0.34, 1500, { sweepTo: 260 }),
-    tone(220, 0.24, "square", 0.2, { cut: 1200, slideTo: 55 }),
+    noise(0.3, 0.34, 1500 * jitter(0.24), { sweepTo: 260 }),
+    tone(220 * jitter(0.1), 0.24, "square", 0.2, { cut: 1200, slideTo: 55 }),
     tone(659, 0.4, "triangle", 0.1, { at: 0.04 }),
   ],
   cut: () => [
@@ -276,7 +276,7 @@ export const SOUNDS = {
     tone(160, 0.12, "square", 0.16, { cut: 900, slideTo: 70 }),
   ],
   refuse: () => [
-    tone(146, 0.08, "square", 0.1, { cut: 900, slideTo: 110 }),
+    tone(146 * jitter(0.08), 0.08, "square", 0.1, { cut: 900, slideTo: 110 }),
     tone(110, 0.1, "square", 0.09, { at: 0.08, cut: 900 }),
   ],
   revive: () => [
@@ -362,6 +362,8 @@ const STREAK_GAP = 0.9;
 const PAN_MOST = 0.6;
 const PILE_GAP = 0.05;
 const PILE_MOST = 2;
+const HUSH = 0.015;
+
 const CUT_FADE = 0.004;
 const CUT_TAIL = 0.03;
 const VERSE = BAR * 8;
@@ -441,6 +443,8 @@ export type Bus = ReturnType<typeof buildBus>;
 
 const noiseBuffers = new WeakMap<BaseAudioContext, AudioBuffer>();
 
+const NOISE_S = 2;
+
 const hiss = (ctx: BaseAudioContext) => {
   const kept = noiseBuffers.get(ctx);
 
@@ -448,7 +452,7 @@ const hiss = (ctx: BaseAudioContext) => {
     return kept;
   }
 
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * NOISE_S, ctx.sampleRate);
   const data = buffer.getChannelData(0);
 
   for (let i = 0; i < data.length; i += 1) {
@@ -492,13 +496,13 @@ export const soundNote = (bus: Bus, out: AudioNode, note: Note, t: number, wet: 
       nodes.push(filter);
     }
 
+    osc.start(start);
     source = osc;
   } else {
     const buffer = ctx.createBufferSource();
     const filter = ctx.createBiquadFilter();
     buffer.buffer = hiss(ctx);
     buffer.loop = true;
-    buffer.loopStart = Math.random();
     filter.type = note.pass ?? "bandpass";
     filter.frequency.setValueAtTime(note.filt, start);
 
@@ -510,6 +514,7 @@ export const soundNote = (bus: Bus, out: AudioNode, note: Note, t: number, wet: 
     gain.gain.exponentialRampToValueAtTime(0.0001, end);
     buffer.connect(filter).connect(gain);
     nodes.push(filter);
+    buffer.start(start, Math.random() * NOISE_S);
     source = buffer;
   }
 
@@ -522,7 +527,6 @@ export const soundNote = (bus: Bus, out: AudioNode, note: Note, t: number, wet: 
     nodes.push(send);
   }
 
-  source.start(start);
   source.stop(end + 0.02);
 
   return { nodes, source, start };
@@ -552,6 +556,8 @@ class Sfx {
   private bus: (Bus & { ctx: AudioContext }) | null = null;
   private transition: Promise<void> | null = null;
   private hasRun = false;
+  private hushed = false;
+  private hushTimer: ReturnType<typeof setTimeout> | null = null;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private musicGeneration = 0;
   private musicRequested = false;
@@ -591,8 +597,11 @@ class Sfx {
     }
 
     const { ctx, master } = this.bus;
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setValueAtTime(this.blocked ? 0 : MASTER, ctx.currentTime);
+    const now = ctx.currentTime;
+    const from = master.gain.value;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(from, now);
+    master.gain.linearRampToValueAtTime(this.blocked ? 0 : MASTER, now + HUSH);
   }
 
   private applyIntent() {
@@ -636,6 +645,18 @@ class Sfx {
     return this.bus.ctx.state === "running" && !this.transition ? this.bus : null;
   }
 
+  private hush() {
+    if (this.hushTimer !== null) {
+      return;
+    }
+
+    this.hushTimer = setTimeout(() => {
+      this.hushTimer = null;
+      this.hushed = this.blocked;
+      this.reconcileContext();
+    }, HUSH * 2000);
+  }
+
   private reconcileContext() {
     if (!this.bus || this.bus.ctx.state === "closed") {
       return;
@@ -664,6 +685,13 @@ class Sfx {
       return;
     }
 
+    if (!shouldRun && !this.hushed) {
+      this.hush();
+
+      return;
+    }
+
+    this.hushed = false;
     const operation = shouldRun ? ctx.resume() : ctx.suspend();
     this.transition = operation;
     this.stopMusic();

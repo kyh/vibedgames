@@ -3,7 +3,7 @@ import { Game, Scale, WEBGL } from "phaser";
 import { pauseGame, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 
 import { sfx } from "./audio/sfx.ts";
-import { BASE_H, BASE_W } from "./config.ts";
+import { BASE_H, BASE_W, GUESSED_VIEW } from "./config.ts";
 import { createLunerfallPauseOverlay } from "./pause-overlay.ts";
 import { BootScene } from "./scenes/boot-scene.ts";
 import { installTestHooks } from "./sys/diag.ts";
@@ -106,6 +106,8 @@ window
   .addEventListener("change", (turned) => {
     if (turned.matches) {
       pauseIfAlone();
+    } else if (GUESSED_VIEW && !activeGame()) {
+      window.location.reload();
     }
   });
 

@@ -30,7 +30,8 @@ const BANNER_COLORS = {
 const ROW = 44;
 const LOW_ROW = BASE_H - (BASE_H < 240 ? 40 : 46);
 const BY_THUMBS = 400;
-const THUMB_CLEAR = 180;
+const THUMBS = 104;
+const FOOT = 5;
 const CRITICAL_ROW = 64;
 const LOW = new Set<BannerKind>(["arrival", "objective", "status"]);
 
@@ -159,26 +160,32 @@ export class BannerHud {
     const [head = "", ...rest] = entry.text.split("\n");
     const pin = this.hooks.pinScale();
     const top = entry.kind === "critical" ? CRITICAL_ROW : ROW;
-    const row = LOW.has(entry.kind) ? LOW_ROW - gameInset(this.scene).bottom : top;
-    const tight = isCoarse() && BASE_W < BY_THUMBS && LOW.has(entry.kind);
-    const room = tight ? THUMB_CLEAR : BASE_W - 36;
-    const y = (row - BASE_H / 2) * pin + BASE_H / 2;
+    const low = LOW.has(entry.kind);
+    const free = isCoarse() && BASE_W < BY_THUMBS && low ? BASE_W - THUMBS : BASE_W;
+    const x = free / 2;
     this.text
       .setText(head)
       .setFontSize(entry.kind === "status" ? 8 : 16)
-      .setWordWrapWidth(room, true)
+      .setWordWrapWidth(free - (free < BASE_W ? 16 : 36), true)
       .setAlign("center")
       .setColor(BANNER_COLORS[entry.kind])
       .setAlpha(1)
-      .setY(y)
+      .setX((x - BASE_W / 2) * pin + BASE_W / 2)
       .setScale(pin);
     this.sub
       .setText(rest.join("\n"))
-      .setWordWrapWidth(Math.min(room, BASE_W - 60), true)
+      .setWordWrapWidth(free - (free < BASE_W ? 16 : 60), true)
       .setAlign("center")
       .setAlpha(rest.length > 0 ? 1 : 0)
-      .setY(y + (this.text.height + 3) * pin)
+      .setX(this.text.x)
       .setScale(pin);
+
+    const tall = this.text.height + (rest.length > 0 ? this.sub.height + 3 : 0);
+    const foot = BASE_H - gameInset(this.scene).bottom;
+    const row = low ? Math.min(foot - (BASE_H - LOW_ROW), foot - FOOT - tall) : top;
+    const y = (row - BASE_H / 2) * pin + BASE_H / 2;
+    this.text.setY(y);
+    this.sub.setY(y + (this.text.height + 3) * pin);
     this.setShown(this.shown || entry.kind === "critical");
   }
 
@@ -189,7 +196,7 @@ export class BannerHud {
     const pin = this.hooks.pinScale();
     plate
       .setDisplaySize((wide + 56) * pin, (text.height + under + 8) * pin)
-      .setY(text.y - (text.y > BASE_H / 2 ? 1 : 5) * pin)
+      .setPosition(text.x, text.y - (text.y > BASE_H / 2 ? 1 : 5) * pin)
       .setAlpha(alpha);
   }
 

@@ -359,7 +359,7 @@
   font:
     24px/1 "Luner Pixel",
     monospace;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   user-select: all;
 }
 .lf-hub-copy {
@@ -766,5 +766,30 @@ body.lf-in-hub #rotate {
 @media (max-height: 420px) and (orientation: landscape), (max-width: 480px) {
   .lf-hub-name {
     display: none;
+  }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .lf-hub-code-box > span,
+  .lf-hub-join-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .lf-hub-room {
+    padding: 6px;
+    gap: 4px;
+  }
+  .lf-hub[data-mode="coop"] .lf-hub-connection,
+  .lf-hub[data-mode="vs"] .lf-hub-connection {
+    margin: 0;
+    line-height: 1.2;
+  }
+  .lf-hub[data-mode="coop"] .lf-hub-go,
+  .lf-hub[data-mode="vs"] .lf-hub-go {
+    min-height: 46px;
+    padding-block: 4px 8px;
+    font-size: 24px;
   }
 }

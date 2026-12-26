@@ -998,7 +998,15 @@ export class Siege {
       return;
     }
 
-    const [relic] = m.fall === "relic" ? pickRelics(1, this.run.ownedRelics) : [];
+    const taken = new Set(this.run.ownedRelics);
+
+    for (const item of this.room.merchantItems) {
+      if (!item.bought) {
+        taken.add(item.relic.id);
+      }
+    }
+
+    const [relic] = m.fall === "relic" ? pickRelics(1, taken) : [];
 
     if (relic) {
       this.applyRelic(relic, m.x, m.y - 12);

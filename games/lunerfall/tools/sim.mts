@@ -758,6 +758,23 @@ check(
 }
 
 {
+  const g = testGrid();
+  const boss = new BossBody(g, 200, FLOOR_Y, 2);
+  boss.restore({
+    ...boss.checkpoint(),
+    slamAt: { x: 260, y: FLOOR_Y },
+    state: "jump",
+    y: FLOOR_Y + 24,
+  });
+  boss.takeHit(boss.maxHp * 9, 0, 1);
+  check(
+    "a boss cut down in mid leap is never left inside the rock",
+    boss.dead && boss.y <= FLOOR_Y,
+    `y=${boss.y.toFixed(0)}, floor ${FLOOR_Y}`,
+  );
+}
+
+{
   const boss = new BossBody(testGrid(), 200, FLOOR_Y, 2);
   const alone = boss.maxHp;
   boss.face(2);
