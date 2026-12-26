@@ -48,6 +48,7 @@ import { DISTRICT_KINDS, duelWorld, genWorld } from "../src/sys/world.ts";
 import type { Spot, World } from "../src/sys/world.ts";
 import { testGrid } from "./test-grid.mts";
 import { BossActing, enemyPose } from "../src/data/actor-presentation.ts";
+import { BOSS_KINDS } from "../src/data/bosses.ts";
 import { FOE_REELS } from "../src/data/reels.ts";
 import { newRunState } from "../src/state/run-state.ts";
 import { specialReadiness } from "../src/data/special-readiness.ts";
@@ -1717,6 +1718,20 @@ const script = (f: number) => ({
     "boss idle without a slam has no pose",
     new BossActing("salamander").pose({ elapsed: 0.05, state: "idle" }) === null,
   );
+
+  const undrawn = BOSS_KINDS.flatMap(({ moves, name, sheet }) => {
+    const seeks = moves.burrow === undefined ? (["jump", "slam"] as const) : (["burrow"] as const);
+
+    const known = (["punch", "wave", "charge", "cast"] as const).filter(
+      (move) => moves[move] !== undefined,
+    );
+
+    return [...seeks, ...known].flatMap((state) =>
+      new BossActing(sheet).pose({ elapsed: 0.1, state }) === null ? [`${name} ${state}`] : [],
+    );
+  });
+
+  check("every move a boss can reach is drawn", undrawn.length === 0, undrawn.join(", "));
 }
 
 {

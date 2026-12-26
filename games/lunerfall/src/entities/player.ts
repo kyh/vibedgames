@@ -487,10 +487,11 @@ export class Player {
     const still = calm && !dead && iframes > DASH_IFRAMES;
     const worn = still ? HURT_TINT : cloth;
     const faint = !calm && !dead && iframes > 0 && Math.floor(iframes * 20) % 2 === 0;
-    this.sprite
-      .setTint(downed ? DOWNED_TINT : worn)
-      .setTintMode(TintModes.MULTIPLY)
-      .setAlpha(faint ? FAINT : 1);
+    this.sprite.setTint(downed ? DOWNED_TINT : worn).setTintMode(TintModes.MULTIPLY);
+
+    if (!dead) {
+      this.sprite.setAlpha(faint ? FAINT : 1);
+    }
 
     this.arrow
       .setVisible(this.standing === "own" && !dead && !downed && this.sprite.visible)
@@ -516,7 +517,7 @@ export class Player {
 
   /** The last blow: this body alone stands clear of the dark, then comes apart into light. */
   fall() {
-    this.sprite.setDepth(FALLEN_DEPTH);
+    this.sprite.setDepth(FALLEN_DEPTH).setAlpha(1);
     lastLight(this.scene, this.drawn.x, this.drawn.y, this.hero.color);
     this.scene.tweens.add({
       alpha: 0,

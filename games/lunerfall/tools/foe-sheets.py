@@ -22,7 +22,6 @@ GREY = (0xA7, 0xAF, 0xB7)
 WHITE = (0xFF, 0xFF, 0xFF)
 HERO_BODY = (0x39, 0x3E, 0x46)
 
-# Accent ramps, dark to light.
 DRAINED = (GREY, GREY, WHITE)
 EMBER = ((0xB4, 0x2A, 0x22), (0xFF, 0x7A, 0x2C), (0xFF, 0xD1, 0x5C))
 ICE = ((0x2E, 0x7C, 0xD6), (0x5C, 0xC4, 0xFF), (0xD2, 0xF4, 0xFF))
@@ -131,7 +130,6 @@ def recut(name, source, ramp, body, reels):
     if "Spawn" not in tags:
         geyser, ms = Atlas("warrior").cut("Spawn", 0)
         idle = tags["Idle"]
-        # The minions' feet stand 33 px above their frame's edge, the heroes' 64.
         burst = Image.new("RGBA", idle[0][0].size)
         burst.paste(geyser, (32, 32), geyser)
         body_in = [(silhouette(idle[0][0]), 80), *idle[1:4]]
@@ -164,7 +162,6 @@ def moth():
                     px[x, y] = (*INK, 255) if left + 1 < x < right - 1 and y > top + 6 else (0, 0, 0, 0)
         return image, ms, (left + right) // 2, top
 
-    # Wing tips about the shoulder, for a beat of the wings: (dx, dy) of tip and trailing edge.
     beats = {
         "up": ((13, -13), (15, -4), (5, 3)),
         "high": ((16, -7), (15, 1), (5, 4)),
@@ -258,6 +255,7 @@ if __name__ == "__main__":
         "Punch": span("Slash", 0, 9),
         "Cast": span("Special Skill", 2, 25),
         "Wave": span("Double Slash", 0, 8),
+        "Leap": [*span("Double Slash", 0, 2), *span("Double Slash", 9, 12)],
         "Charge": [*span("Slash", 0, 4), *span("Dash", 0, 5)],
         "Hit": [("Hurt", 1), ("Hurt", 2), ("Hurt", 0)],
         "Death": span("Death", 0, 13),
