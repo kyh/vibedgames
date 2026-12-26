@@ -1,12 +1,12 @@
 import type Phaser from "phaser";
 import { SHIP_RADIUS } from "../shared/constants.ts";
-import { PATH_SPECS } from "../shared/upgrades.ts";
-import type { Tiers } from "../shared/upgrades.ts";
+import { PATHS, TREES, pathDepth } from "../shared/upgrades.ts";
+import type { Path, Skills } from "../shared/upgrades.ts";
 
 const R = SHIP_RADIUS;
 
 const barrels = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: number) => {
-  g.lineStyle(sw * 1.4, PATH_SPECS.gunner.tint, 1);
+  g.lineStyle(sw * 1.4, TREES.gunner.tint, 1);
   g.lineBetween(R * 0.3 * s, -4 * s, (R + 2) * s, -4 * s);
   g.lineBetween(R * 0.3 * s, 4 * s, (R + 2) * s, 4 * s);
 
@@ -23,7 +23,7 @@ const barrels = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: nu
 };
 
 const jaws = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: number) => {
-  g.lineStyle(sw * 1.4, PATH_SPECS.miner.tint, 1);
+  g.lineStyle(sw * 1.4, TREES.miner.tint, 1);
   const reach = R + 3 + tier * 1.5;
 
   for (const side of [-1, 1]) {
@@ -39,12 +39,12 @@ const jaws = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: numbe
   }
 
   if (tier >= 3) {
-    g.fillStyle(PATH_SPECS.miner.tint, 1).fillCircle((R + 3) * s, 0, 2 * s);
+    g.fillStyle(TREES.miner.tint, 1).fillCircle((R + 3) * s, 0, 2 * s);
   }
 };
 
 const plates = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: number) => {
-  const { tint } = PATH_SPECS.tank;
+  const { tint } = TREES.tank;
 
   for (const side of [-1, 1]) {
     for (let k = 0; k < Math.min(2, tier); k += 1) {
@@ -67,7 +67,7 @@ const plates = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: num
 };
 
 const fins = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: number) => {
-  g.lineStyle(sw * 1.4, PATH_SPECS.raider.tint, 1);
+  g.lineStyle(sw * 1.4, TREES.raider.tint, 1);
 
   for (const side of [-1, 1]) {
     for (let k = 0; k < tier; k += 1) {
@@ -77,28 +77,27 @@ const fins = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: numbe
   }
 };
 
+const FITTINGS: Record<Path, typeof barrels> = {
+  gunner: barrels,
+  miner: jaws,
+  raider: fins,
+  tank: plates,
+};
+
 /** What each path adds to a hull, in the path's colour: guns at the nose, jaws
  *  for a digger, plates for a tank, fins for a raider. Drawn at scale `s`, nose
  *  to +x. */
 export const drawFittings = (
   g: Phaser.GameObjects.Graphics,
-  tiers: Tiers,
+  skills: Skills,
   s: number,
   sw: number,
 ) => {
-  if (tiers.tank > 0) {
-    plates(g, tiers.tank, s, sw);
-  }
+  for (const path of PATHS.toReversed()) {
+    const depth = pathDepth(skills, path);
 
-  if (tiers.raider > 0) {
-    fins(g, tiers.raider, s, sw);
-  }
-
-  if (tiers.miner > 0) {
-    jaws(g, tiers.miner, s, sw);
-  }
-
-  if (tiers.gunner > 0) {
-    barrels(g, tiers.gunner, s, sw);
+    if (depth > 0) {
+      FITTINGS[path](g, depth, s, sw);
+    }
   }
 };

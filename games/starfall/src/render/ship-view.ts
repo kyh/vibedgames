@@ -23,10 +23,11 @@ import { TESLA_TINT } from "../sys/shield.ts";
 import type { Shield } from "../sys/shield.ts";
 import { SENTRY_WEAPON } from "../sys/volley.ts";
 import { twinAngle } from "../sys/weapons.ts";
+import { isVeiled } from "../sys/perks.ts";
 import type { Weapons } from "../sys/weapons.ts";
 import { PARTICLE_SOFT_BUDGET } from "./fx-pool.ts";
-import { hullLevel, newTiers, packTiers, shieldMax } from "../shared/upgrades.ts";
-import type { Tiers } from "../shared/upgrades.ts";
+import { hullLevel, packSkills, shieldMax } from "../shared/upgrades.ts";
+import type { Skills } from "../shared/upgrades.ts";
 import { drawFittings } from "./fittings.ts";
 import type { FxPool } from "./fx-pool.ts";
 import type { Layers } from "./layers.ts";
@@ -40,6 +41,12 @@ import {
   strokeRegularPolygon,
 } from "./vector-shapes.ts";
 import type { WorldView } from "./world-view.ts";
+
+const NO_SKILLS: Skills = new Set();
+
+const VEIL_OWN = 0.4;
+const VEIL_NEAR = 0.22;
+const VEIL_NEAR_R = 180;
 
 export interface ShipObjs {
   gfx: Phaser.GameObjects.Graphics;
@@ -226,13 +233,13 @@ export class ShipView {
       this.remoteTrailCount += 1;
     }
 
-    const tiers = id === this.link.myId ? this.pilot.tiers : newTiers();
+    const skills = id === this.link.myId ? this.pilot.skills : NO_SKILLS;
 
     const rec: ShipObjs = {
       alive: true,
-      built: packTiers(tiers),
+      built: packSkills(skills),
       flashUntil: 0,
-      gfx: this.makeShipGfx(tint, tiers),
+      gfx: this.makeShipGfx(tint, skills),
       lastShieldHp: SHIELD_MAX,
       nitroTrail: false,
       regenUntil: 0,
@@ -248,16 +255,19 @@ export class ShipView {
   }
 
   private syncMyShip(rec: ShipObjs, throttled: boolean, now: number) {
-    this.fitHull(rec, this.pilot.tiers);
+    this.fitHull(rec, this.pilot.skills);
     configureTrail(rec, this.pilot.boosts.has("nitro"), throttled, this.view.hullGlow());
     rec.gfx.setPosition(this.pilot.shipX, this.pilot.shipY).setRotation(this.pilot.shipAngle);
     rec.gfx.setVisible(this.pilot.spawned && this.pilot.alive);
     const phased = now < this.shield.phasedUntil;
-    rec.gfx.setAlpha(shipAlpha(phased, now < this.pilot.invulnUntil, now));
+    const veiled = isVeiled(this.pilot, now);
+    const alpha = shipAlpha(phased, now < this.pilot.invulnUntil, now);
+    rec.gfx.setAlpha(veiled ? Math.min(VEIL_OWN, alpha) : alpha);
     rec.alive = this.pilot.alive;
 
     if (rec.trail) {
-      rec.trail.emitting = this.pilot.alive && this.pilot.spawned && this.pilot.thrust > 0.3;
+      rec.trail.emitting =
+        this.pilot.alive && this.pilot.spawned && !veiled && this.pilot.thrust > 0.3;
       rec.trail.setPosition(
         this.pilot.shipX - Math.cos(this.pilot.shipAngle) * 10,
         this.pilot.shipY - Math.sin(this.pilot.shipAngle) * 10,
@@ -304,7 +314,7 @@ export class ShipView {
       this.layers.haloGfx.strokePath();
     }
 
-    if (this.pilot.boosts.has("twin")) {
+    if (this.weapons.droneOut()) {
       this.drawTwinDrone(this.pilot.shipX, this.pilot.shipY, twinAngle());
     }
 
@@ -340,7 +350,7 @@ export class ShipView {
       return;
     }
 
-    this.fitHull(rec, st.tiers);
+    this.fitHull(rec, st.skills);
 
     if (!rec.seenState) {
       rec.seenState = true;
@@ -368,14 +378,21 @@ export class ShipView {
 
     if (st.alive) {
       rec.gfx.setPosition(st.x, st.y).setRotation(st.angle);
-      rec.gfx.setAlpha(shipAlpha(st.shieldMod?.phased === true, st.invuln, now));
-      this.drawRemoteShipDecor(id, rec, st, now);
+
+      if (st.veiled) {
+        const near = Math.hypot(st.x - this.pilot.shipX, st.y - this.pilot.shipY) < VEIL_NEAR_R;
+        rec.gfx.setAlpha(near ? VEIL_NEAR : 0);
+        rec.lastShieldHp = st.shieldHp;
+      } else {
+        rec.gfx.setAlpha(shipAlpha(st.shieldMod?.phased === true, st.invuln, now));
+        this.drawRemoteShipDecor(id, rec, st, now);
+      }
     }
 
     configureTrail(rec, st.alive && st.nitro, throttled);
 
     if (rec.trail) {
-      rec.trail.emitting = st.alive && Math.hypot(st.vx, st.vy) > 100;
+      rec.trail.emitting = st.alive && !st.veiled && Math.hypot(st.vx, st.vy) > 100;
       rec.trail.setPosition(
         rec.gfx.x - Math.cos(st.angle) * 10,
         rec.gfx.y - Math.sin(st.angle) * 10,
@@ -400,7 +417,7 @@ export class ShipView {
       rec.gfx.y,
       st.angle,
       st.shieldHp,
-      shieldMax(st.tiers),
+      shieldMax(st.skills),
       st.overHp,
       st.shieldMod,
       now,
@@ -678,9 +695,9 @@ export class ShipView {
   }
 
   /** A hull with its upgrades showing, so a rival's build can be read. */
-  makeShipGfx(tint: number, tiers: Tiers = newTiers()) {
+  makeShipGfx(tint: number, skills: Skills = NO_SKILLS) {
     const g = this.scene.add.graphics().setDepth(10);
-    const L = hullLevel(tiers);
+    const L = hullLevel(skills);
     const s = shipScaleForLevel(L);
     const sw = this.view.strokeScale();
     const hull = shipHullPoints(L);
@@ -712,13 +729,13 @@ export class ShipView {
       g.fillCircle(-9 * s, 7 * s, 1.2 * s);
     }
 
-    drawFittings(g, tiers, s, sw);
+    drawFittings(g, skills, s, sw);
 
     return g;
   }
 
-  private fitHull(rec: ShipObjs, tiers: Tiers) {
-    const built = packTiers(tiers);
+  private fitHull(rec: ShipObjs, skills: Skills) {
+    const built = packSkills(skills);
 
     if (rec.built === built) {
       return;
@@ -727,7 +744,7 @@ export class ShipView {
     rec.built = built;
     const { x, y, rotation, alpha, visible } = rec.gfx;
     rec.gfx.destroy();
-    rec.gfx = this.makeShipGfx(rec.tint, tiers);
+    rec.gfx = this.makeShipGfx(rec.tint, skills);
     rec.gfx.setPosition(x, y).setRotation(rotation).setAlpha(alpha).setVisible(visible);
   }
 }

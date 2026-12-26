@@ -233,18 +233,8 @@
       #hudright {
         text-align: right;
       }
-      /* dir-006: persistent round line — the ambient mid-game chase. */
-      #round.last {
-        color: #ffd166;
-        font-size: 14px;
-        opacity: 1;
-      }
-      #round {
-        font-size: 11px;
-        opacity: 0.55;
-        margin-top: 4px;
-        letter-spacing: 1px;
-        font-variant-numeric: tabular-nums;
+      #hudright[hidden] {
+        display: none;
       }
       /* Nothing but the start card until play begins. Visibility, not
          display: the reflow-forcing reads in render/hud.ts must keep working. */
@@ -444,14 +434,16 @@
         }
       }
 
-      /* The shop: four paths along the bottom while docked, clear of the ship
-         in the middle of the screen. */
+      /* The shop: every skill tree, along the bottom while docked, clear of the
+         ship in the middle of the screen. */
       #shop {
+        --gap: 8px;
+        --node: 27px;
         position: fixed;
         left: 50%;
-        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
         transform: translateX(-50%);
-        width: min(860px, calc(100vw - 336px));
+        width: min(1040px, calc(100vw - 336px));
         color: #c3d5e8;
         font:
           11px/1.4 ui-monospace,
@@ -465,8 +457,9 @@
         -webkit-tap-highlight-color: transparent;
         animation: shop-in 180ms ease-out;
       }
-      #shop[hidden] {
-        display: none;
+      #shop[hidden],
+      #shop [hidden] {
+        display: none !important;
       }
       @keyframes shop-in {
         from {
@@ -474,60 +467,172 @@
           transform: translateX(-50%) translateY(14px);
         }
       }
-      .shop-head {
-        margin-bottom: 7px;
-        color: #7dffa1;
-        font-size: 10px;
-        letter-spacing: 0.16em;
-        text-align: center;
-        text-shadow: 0 0 8px #02050e;
-      }
-      .shop-row {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 8px;
-      }
-      .shop-card {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        min-height: 112px;
-        padding: 10px 11px;
-        background: rgba(3, 7, 22, 0.93);
-        border: 1px solid rgba(127, 178, 255, 0.24);
+      #shop button {
+        margin: 0;
         border-radius: 0;
         color: inherit;
         font: inherit;
-        text-align: left;
         cursor: pointer;
-        transition:
-          border-color 120ms ease,
-          background 120ms ease;
       }
-      .shop-card.ready {
+      #shop kbd {
+        padding: 0 4px;
+        border: 1px solid rgba(195, 213, 232, 0.45);
+        color: #e1eaf4;
+        font: inherit;
+        font-size: 9px;
+        letter-spacing: 0;
+      }
+      #shop[data-hints="touch"] kbd,
+      #shop[data-hints="pad"] .shop-name kbd {
+        display: none;
+      }
+      .shop-head {
+        display: flex;
+        justify-content: center;
+        gap: 18px;
+        margin-bottom: 6px;
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-shadow: 0 0 8px #02050e;
+      }
+      .shop-status {
+        color: #7dffa1;
+      }
+      .shop-status.open {
+        color: #ffd166;
+      }
+      .shop-guide {
+        color: #8ea5c4;
+      }
+      .shop-tabs {
+        display: none;
+      }
+      .shop-trees {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        background: rgba(3, 7, 22, 0.93);
+        border: 1px solid rgba(127, 178, 255, 0.24);
+      }
+      .shop-tree {
+        padding: 8px 9px 10px;
+      }
+      .shop-tree + .shop-tree {
+        border-left: 1px solid rgba(127, 178, 255, 0.14);
+      }
+      .shop-name {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-bottom: 6px;
+        color: var(--tint);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+      }
+      .shop-tree.shut .shop-name {
+        opacity: 0.45;
+      }
+      .shop-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--gap) 8px;
+      }
+      #shop .shop-skill {
+        position: relative;
+        grid-column: var(--side);
+        grid-row: var(--step);
+        min-width: 0;
+        height: var(--node);
+        padding: 0 2px;
+        background: rgba(12, 20, 42, 0.9);
+        border: 1px solid rgba(127, 178, 255, 0.22);
+        color: #8ea5c4;
+        font-size: 9.5px;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+      }
+      #shop .shop-skill.trunk {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        justify-self: center;
+        width: 58%;
+      }
+      /* The line down from the skill before, lit once that way is open. */
+      .shop-skill:not(.trunk)::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: calc(100% + 1px);
+        width: 1px;
+        height: var(--gap);
+        background: rgba(127, 178, 255, 0.3);
+      }
+      .shop-skill:is([data-state="owned"], [data-state="ready"], [data-state="short"])::before {
+        background: var(--tint);
+      }
+      .shop-fork {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: calc(-1 * var(--gap));
+        padding-top: 13px;
+        color: var(--tint);
+        font-size: 8.5px;
+        letter-spacing: 0.1em;
+        text-align: center;
+      }
+      .shop-tree.shut .shop-fork {
+        opacity: 0.4;
+      }
+      .shop-fork::before {
+        content: "";
+        position: absolute;
+        top: 6px;
+        left: calc(25% - 2px);
+        right: calc(25% - 2px);
+        height: 6px;
+        border: 1px solid rgba(127, 178, 255, 0.4);
+        border-bottom: 0;
+      }
+      .shop-fork::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        width: 1px;
+        height: 6px;
+        background: rgba(127, 178, 255, 0.4);
+      }
+      #shop .shop-skill[data-state="short"] {
         border-color: var(--tint);
-        box-shadow: 0 0 16px -4px var(--tint);
+        color: #d5e2f0;
       }
-      .shop-card.ready:hover {
-        background: rgba(16, 26, 54, 0.94);
+      #shop .shop-skill[data-state="ready"] {
+        border-color: var(--tint);
+        color: #ffffff;
+        box-shadow:
+          inset 0 0 12px -4px var(--tint),
+          0 0 12px -3px var(--tint);
       }
-      .shop-card.ready:active {
-        background: rgba(30, 46, 88, 0.96);
+      #shop .shop-skill[data-state="owned"] {
+        background: var(--tint);
+        border-color: var(--tint);
+        color: #04101f;
       }
-      .shop-card:not(.ready) {
-        cursor: default;
+      #shop .shop-skill:is([data-state="otherPath"], [data-state="otherEnd"]) {
+        border-style: dashed;
+        border-color: rgba(127, 178, 255, 0.16);
+        color: #5c6f8d;
       }
-      .shop-card.locked {
-        color: #60728f;
-        border-color: rgba(127, 178, 255, 0.12);
+      #shop .shop-skill.marked {
+        outline: 2px solid #ffffff;
+        outline-offset: 1px;
+        z-index: 1;
       }
-      .shop-card.locked .shop-name {
-        opacity: 0.55;
-      }
-      .shop-card.locked .shop-gives {
-        color: inherit;
-      }
-      .shop-card.no {
+      #shop .no {
         animation: shop-no 220ms linear;
       }
       @keyframes shop-no {
@@ -538,64 +643,50 @@
           transform: translateX(4px);
         }
       }
-      .shop-name {
+      .shop-info {
         display: flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--tint);
+        align-items: stretch;
+        gap: 12px;
+        height: 66px;
+        padding: 8px 10px;
+        background: rgba(6, 12, 30, 0.96);
+        border: 1px solid rgba(127, 178, 255, 0.24);
+        border-top: 0;
+        box-shadow: inset 2px 0 0 var(--mark);
+      }
+      .shop-words {
+        flex: 1;
+        min-width: 0;
+      }
+      .shop-title {
+        color: var(--mark);
         font-size: 12px;
+        letter-spacing: 0.08em;
+      }
+      .shop-title small {
+        margin-left: 9px;
+        color: #8ea5c4;
+        font-size: 9px;
         letter-spacing: 0.1em;
       }
-      .shop-name kbd {
-        min-width: 17px;
-        padding: 0 4px;
-        border: 1px solid rgba(195, 213, 232, 0.45);
-        color: #e1eaf4;
-        font: inherit;
-        font-size: 10px;
-        letter-spacing: 0;
-        text-align: center;
+      .shop-does {
+        color: #e9f1fa;
       }
-      .shop-pips {
-        display: flex;
-        gap: 3px;
-        margin-left: auto;
+      .shop-note {
+        color: #8ea5c4;
+        font-size: 9px;
+        letter-spacing: 0.05em;
       }
-      .shop-pips i {
-        width: 6px;
-        height: 6px;
-        border: 1px solid var(--tint);
-        transform: rotate(45deg);
-      }
-      .shop-pips i.on {
-        background: var(--tint);
-      }
-      .shop-gives {
-        flex: 1;
-        color: #e1eaf4;
-      }
-      .shop-tiers {
-        display: grid;
-        gap: 3px;
-        color: #7e94b4;
-        font-size: 9.5px;
-      }
-      .shop-tiers .had {
-        opacity: 0.55;
-      }
-      .shop-tiers div::before {
-        content: "+ ";
-      }
-      .shop-tiers .had::before {
-        content: "\2713 ";
-      }
-      .shop-card.armed {
-        background: rgba(30, 46, 88, 0.96);
-        border-color: #ffd166;
-        box-shadow: 0 0 18px -2px #ffd166;
-      }
-      .shop-head.open {
+      .shop-note.warn {
         color: #ffd166;
+      }
+      .shop-till {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: flex-end;
+        gap: 5px;
+        min-width: 128px;
       }
       .shop-cost {
         display: flex;
@@ -622,63 +713,246 @@
         font-size: 9px;
         letter-spacing: 0.06em;
       }
-      .shop-note {
-        color: #ffd166;
+      #shop .shop-buy {
+        width: 100%;
+        height: 28px;
+        padding: 0 8px;
+        background: transparent;
+        border: 1px solid rgba(127, 178, 255, 0.2);
+        color: #5c6f8d;
+        letter-spacing: 0.1em;
+        white-space: nowrap;
+      }
+      #shop .shop-buy[data-state="ready"] {
+        background: var(--mark);
+        border-color: var(--mark);
+        color: #04101f;
+      }
+      #shop .shop-buy[data-state="owned"] {
+        visibility: hidden;
+      }
+      #shop .shop-buy kbd {
+        margin-right: 7px;
+        border-color: currentColor;
+        color: inherit;
+      }
+      #shop .shop-strip {
+        display: grid;
+        grid-template-columns: auto auto;
+        place-content: center start;
+        justify-items: start;
+        gap: 5px 6px;
+        padding: 0 10px;
+        background: transparent;
+        border: 1px solid rgba(127, 178, 255, 0.2);
+        color: #8ea5c4;
         font-size: 9px;
         letter-spacing: 0.06em;
       }
-      .shop-card.locked .shop-note,
-      .shop-card.maxed .shop-note {
-        color: #8ea5c4;
+      .shop-strip .shop-cost {
+        grid-column: 1 / -1;
+      }
+      #shop .shop-strip .shop-cost small {
+        display: none;
+      }
+      #shop .armed {
+        background: #ffd166;
+        border-color: #ffd166;
+        color: #04101f;
+      }
+      #shop .armed .shop-cost,
+      #shop .armed kbd {
+        color: inherit;
+      }
+      /* Room for one tree: tabs pick which. */
+      @media (max-width: 1180px), (max-height: 560px) {
+        #shop {
+          --node: 34px;
+          width: min(560px, calc(100vw - 336px));
+        }
+        .shop-info {
+          height: 78px;
+        }
+        .shop-tabs {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        #shop .shop-tab {
+          height: 32px;
+          padding: 0;
+          background: rgba(3, 7, 22, 0.86);
+          border: 1px solid rgba(127, 178, 255, 0.24);
+          border-bottom: 0;
+          color: #8ea5c4;
+          letter-spacing: 0.08em;
+        }
+        #shop .shop-tab.on {
+          background: rgba(12, 20, 42, 0.98);
+          color: var(--tint);
+          box-shadow: inset 0 2px 0 var(--tint);
+        }
+        .shop-trees {
+          display: block;
+        }
+        .shop-tree:not(.on),
+        .shop-name {
+          display: none;
+        }
+        .shop-tree + .shop-tree {
+          border-left: 0;
+        }
+        #shop .shop-skill {
+          font-size: 11px;
+        }
       }
       @media (max-width: 900px) {
         #shop {
-          width: calc(100vw - 20px);
-          bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+          width: min(560px, calc(100vw - 20px));
         }
       }
       @media (max-width: 600px) {
-        #round.last {
-          font-size: 11px;
-        }
         /* Clear of the thumbs, which steer from the bottom. */
         #shop {
-          top: calc(122px + env(safe-area-inset-top, 0px));
+          --gap: 7px;
+          top: calc(104px + env(safe-area-inset-top, 0px));
           bottom: auto;
         }
-        .shop-tiers {
+        .shop-guide {
           display: none;
         }
-        .shop-row {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 6px;
+        .shop-tree {
+          padding: 7px 9px 9px;
         }
-        .shop-card {
-          min-height: 104px;
-          padding: 8px 9px;
-          gap: 4px;
+        .shop-info {
+          position: relative;
+          flex-wrap: wrap;
+          height: auto;
+          min-height: 106px;
+          align-content: space-between;
+          gap: 6px 10px;
+        }
+        .shop-words {
+          flex: 1 0 100%;
+        }
+        .shop-till {
+          flex: 1;
+          flex-direction: row;
+          align-items: center;
+        }
+        .shop-till .shop-cost {
+          flex: 1;
+        }
+        #shop .shop-buy {
+          width: 128px;
+          height: 36px;
+        }
+        #shop .shop-strip {
+          padding: 0 7px;
         }
       }
+      /* A phone on its side: the tree grows left to right instead, under the
+         ship and between the thumbs. */
       @media (max-height: 450px) {
         #shop {
-          width: calc(100vw - 330px);
-        }
-        .shop-tiers {
-          display: none;
+          --gap: 8px;
+          --node: 30px;
+          width: calc(100vw - 300px);
+          bottom: calc(6px + env(safe-area-inset-bottom, 0px));
         }
         .shop-head {
           display: none;
         }
-        .shop-card {
-          min-height: 92px;
-          padding: 7px 8px;
-          gap: 3px;
+        #shop .shop-tab {
+          height: 24px;
           font-size: 10px;
+        }
+        .shop-tree {
+          padding: 6px 7px;
+        }
+        .shop-grid {
+          grid-template-columns: 1.1fr 82px repeat(3, minmax(0, 1fr));
+          grid-template-rows: repeat(2, var(--node));
+          gap: 5px var(--gap);
+        }
+        #shop .shop-skill {
+          grid-column: var(--step);
+          grid-row: var(--side);
+          font-size: 9px;
+        }
+        #shop .shop-skill.trunk {
+          grid-column: 1;
+          grid-row: 1 / -1;
+          align-self: center;
+          width: 100%;
+          height: var(--node);
+        }
+        .shop-skill:not(.trunk)::before {
+          left: auto;
+          right: calc(100% + 1px);
+          bottom: 50%;
+          width: var(--gap);
+          height: 1px;
+        }
+        .shop-fork {
+          grid-column: 2;
+          grid-row: 1 / -1;
+          grid-template-columns: 1fr;
+          grid-template-rows: repeat(2, 1fr);
+          align-items: center;
+          gap: 5px;
+          margin: 0 0 0 calc(-1 * var(--gap));
+          padding: 0 0 0 13px;
+          font-size: 8px;
+          letter-spacing: 0.02em;
+          text-align: left;
+        }
+        .shop-fork::before {
+          top: 25%;
+          bottom: 25%;
+          left: 5px;
+          right: auto;
+          width: 6px;
+          height: auto;
+          border: 1px solid rgba(127, 178, 255, 0.4);
+          border-right: 0;
+        }
+        .shop-fork::after {
+          top: 50%;
+          left: 0;
+          width: 6px;
+          height: 1px;
+        }
+        .shop-info {
+          height: 58px;
+          gap: 8px;
+          padding: 5px 8px;
+          font-size: 9.5px;
+          line-height: 1.3;
+        }
+        .shop-title {
+          font-size: 10px;
+        }
+        .shop-note {
+          font-size: 8px;
+        }
+        .shop-till {
+          min-width: 108px;
+          gap: 3px;
+        }
+        .shop-cost {
+          gap: 2px 8px;
+        }
+        #shop .shop-buy {
+          font-size: 10px;
+        }
+        #shop .shop-strip {
+          padding: 0 6px;
+          font-size: 8px;
         }
       }
       @media (prefers-reduced-motion: reduce) {
         #shop,
-        .shop-card.no {
+        #shop .no {
           animation: none;
         }
       }
@@ -874,10 +1148,6 @@
         letter-spacing: 0.05em;
       }
       @media (max-width: 600px) {
-        #round {
-          line-height: 1.5;
-          letter-spacing: 0.04em;
-        }
         #recap {
           padding: 10px 14px;
         }
@@ -1036,7 +1306,6 @@
       </div>
       <div id="hudright">
         <div id="players">connecting&hellip;</div>
-        <div id="round"></div>
       </div>
       <div
         id="bossbar"

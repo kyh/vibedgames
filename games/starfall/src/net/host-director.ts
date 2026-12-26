@@ -65,6 +65,7 @@ import type { EnemyAi } from "../sys/enemy-ai.ts";
 import { inWorld, magnetPull } from "../sys/geometry.ts";
 import { itemClaimKey, shardClaimKey } from "../sys/pickups.ts";
 import type { Progression } from "../sys/progression.ts";
+import { isVeiled } from "../sys/perks.ts";
 import type { Rocks } from "../sys/rocks.ts";
 import type { HostCombat } from "./host-combat.ts";
 import { HostRock } from "./host-rock.ts";
@@ -731,7 +732,10 @@ export class HostDirector {
     const { terrain } = this.rocks;
     const out: Vec[] = [];
 
-    if (this.pilot.alive && this.pilot.spawned && simNow() >= this.hooks.phasedUntil()) {
+    const now = simNow();
+    const seen = now >= this.hooks.phasedUntil() && !isVeiled(this.pilot, now);
+
+    if (this.pilot.alive && this.pilot.spawned && seen) {
       out.push({ x: this.pilot.shipX, y: this.pilot.shipY });
     }
 
@@ -739,7 +743,7 @@ export class HostDirector {
     const t = performance.now();
 
     for (const [id, st] of this.link.peerStates) {
-      if (id === myId || !st || !st.alive || st.shieldMod?.phased === true) {
+      if (id === myId || !st || !st.alive || st.veiled || st.shieldMod?.phased === true) {
         continue;
       }
 

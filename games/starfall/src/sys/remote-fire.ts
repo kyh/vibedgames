@@ -202,7 +202,7 @@ export class RemoteFire {
           bore: () => {
             const st = this.link.peerStates.get(id);
 
-            return st ? digBore(st.tiers) : 0;
+            return st ? digBore(st.skills) : 0;
           },
           hull: () => {
             const st = this.link.peerStates.get(id);

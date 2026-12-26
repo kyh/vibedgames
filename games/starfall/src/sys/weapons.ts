@@ -2,7 +2,15 @@ import type Phaser from "phaser";
 import { sfx } from "../audio/sfx.ts";
 import type { PlayOpts } from "../audio/sfx.ts";
 import { weaponSound } from "../audio/weapon-sound.ts";
-import { FIRE_BASE, FIRE_REFLECT, FIRE_TURRET, encodeFire } from "../net/fire-wire.ts";
+import {
+  FIRE_BASE,
+  FIRE_CRATER,
+  FIRE_QUAKE,
+  FIRE_REFLECT,
+  FIRE_SHRAPNEL,
+  FIRE_TURRET,
+  encodeFire,
+} from "../net/fire-wire.ts";
 import type { HostIntents } from "../net/intents.ts";
 import { weaponLook } from "../render/combat-visuals.ts";
 import type { WeaponLook } from "../render/combat-visuals.ts";
@@ -28,8 +36,9 @@ import {
   exposed,
 } from "../shared/constants.ts";
 import type { SharedState, Vec, Weapon, PlayerNetState } from "../shared/constants.ts";
+import { BARE_GUNS, CHARGE_MS, gunsOf, ownGun } from "../shared/guns.ts";
 import { rand } from "../shared/rng.ts";
-import { digBore, gunLevel } from "../shared/upgrades.ts";
+import { TREES, digBore } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { newBeam, targetKey } from "./beam.ts";
@@ -41,8 +50,17 @@ import { bitePower, rockBite } from "./rock-bite.ts";
 import type { Rocks } from "./rocks.ts";
 import type { Shield } from "./shield.ts";
 import type { ShooterHits } from "./shooter-hits.ts";
-import { REFLECT_WEAPON, SENTRY_WEAPON, buildVolley, isNova, twinOrigin } from "./volley.ts";
-import type { FireKind, FireSpec } from "./volley.ts";
+import {
+  CRATER_WEAPON,
+  QUAKE_WEAPON,
+  REFLECT_WEAPON,
+  SENTRY_WEAPON,
+  SHRAPNEL_WEAPON,
+  buildVolley,
+  isNova,
+  twinOrigin,
+} from "./volley.ts";
+import type { FireSpec } from "./volley.ts";
 
 /** Scene input + late-built collaborators weapons reports into. */
 export interface WeaponsHooks {
@@ -115,6 +133,16 @@ const SENTRY_DIG_RANGE = 220;
 
 const ARC_GROUND_RANGE = 240;
 
+const CRATER_GAP_MS = 3000;
+
+const SHRAPNEL_BEAMS_MAX = 160;
+
+const BOLTS = {
+  crater: { code: FIRE_CRATER, weapon: CRATER_WEAPON },
+  reflect: { code: FIRE_REFLECT, weapon: REFLECT_WEAPON },
+  turret: { code: FIRE_TURRET, weapon: SENTRY_WEAPON },
+} as const;
+
 /** My arsenal: trigger cadence and windup, every fire mode (pellets, arc, tesla aura, mines, cluster, nova, sentry), and the muzzle feedback. Each trigger pull becomes a FireSpec that builds my beams here and goes out as a `fire` event; flight is the shared BeamSim's. */
 export class Weapons {
   shootCooldown = 0;
@@ -123,6 +151,10 @@ export class Weapons {
 
   /** RAILGUN charge accumulator, ms (resets on release). */
   windupAcc = 0;
+
+  private chargeAcc = 0;
+
+  private craterIn = 0;
 
   /** SENTRY turret (owner-simulated; remotes place theirs from my SENTRY volleys). */
   sentry: { x: number; y: number; until: number; nextFireAt: number } | null = null;
@@ -171,7 +203,7 @@ export class Weapons {
     this.hooks = deps.hooks;
     const { link, pilot } = deps;
     this.owner = {
-      bore: () => digBore(pilot.tiers),
+      bore: () => digBore(pilot.skills),
       hull: () => (pilot.alive ? { x: pilot.shipX, y: pilot.shipY } : null),
       get id() {
         return link.myId;
@@ -197,9 +229,12 @@ export class Weapons {
 
     if (!this.hooks.isFiring()) {
       this.windupAcc = 0;
+      this.saveCharge(delta);
 
       return;
     }
+
+    this.lobCraters(delta, now);
 
     const windupMs = this.pilot.weapon.windupMs * rateMult;
 
@@ -223,8 +258,60 @@ export class Weapons {
     this.fireWeapon(now);
   }
 
-  /** 0–1 charge fraction of a windup weapon (0 for everything else). */
+  private get ownGunUp() {
+    return this.pilot.specialBase === null;
+  }
+
+  private saveCharge(delta: number) {
+    if (!this.pilot.skills.has("charge") || !this.ownGunUp) {
+      this.chargeAcc = 0;
+
+      return;
+    }
+
+    const before = this.chargeAcc;
+    this.chargeAcc = Math.min(CHARGE_MS, before + delta);
+
+    if (before < CHARGE_MS && this.chargeAcc === CHARGE_MS) {
+      sfx.play("shield_regen", { gain: 0.5, priority: "local", rate: 1.8 });
+      this.fx.converge(this.pilot.shipX, this.pilot.shipY, 8, 34, 220, TREES.gunner.tint);
+    }
+  }
+
+  private takeCharge() {
+    const charged = this.chargeAcc === CHARGE_MS && this.ownGunUp;
+    this.chargeAcc = 0;
+
+    return charged;
+  }
+
+  private lobCraters(delta: number, now: number) {
+    this.craterIn = Math.max(0, this.craterIn - delta);
+
+    if (this.craterIn > 0 || !this.pilot.skills.has("crater")) {
+      return;
+    }
+
+    this.craterIn = CRATER_GAP_MS;
+    const { shipX, shipY, shipAngle } = this.pilot;
+
+    const nose = {
+      x: shipX + Math.cos(shipAngle) * SHIP_RADIUS,
+      y: shipY + Math.sin(shipAngle) * SHIP_RADIUS,
+    };
+
+    this.fireBolt("crater", nose, shipAngle, now);
+    this.fx.battle.burst(nose.x, nose.y, 30, CRATER_WEAPON.tint, "muzzle", shipAngle);
+    this.kick(4);
+    sfx.play("fire_heavy", { gain: 0.8, priority: "local", rate: 0.8 });
+  }
+
+  /** 0–1 charge fraction: a windup weapon's, or OVERCHARGE's. */
   windupFrac() {
+    if (this.pilot.skills.has("charge") && this.ownGunUp) {
+      return this.chargeAcc / CHARGE_MS;
+    }
+
     const rateMult = this.pilot.boosts.has("overdrive") ? OVERDRIVE_RATE_MULT : 1;
     const windupMs = this.pilot.weapon.windupMs * rateMult;
 
@@ -261,7 +348,7 @@ export class Weapons {
         this.sim.capMines(this.beams);
       }
 
-      this.fire(this.volleySpec(now, w));
+      this.fire(this.volleySpec(now, w, this.takeCharge()));
 
       if (isNova(w)) {
         this.fx.battle.burst(
@@ -300,18 +387,20 @@ export class Weapons {
     this.link.broadcast("fire", encodeFire({ ...spec, t: this.link.serverNow() }));
   }
 
-  private volleySpec(now: number, w: Weapon) {
+  private volleySpec(now: number, held: Weapon, charged = false) {
+    const guns = gunsOf(this.pilot.skills, charged);
+    const w = charged ? ownGun(guns) : held;
     const { shipX: x, shipY: y, shipAngle: angle } = this.pilot;
     const nose = { x: x + Math.cos(angle) * SHIP_RADIUS, y: y + Math.sin(angle) * SHIP_RADIUS };
-    const twin = this.pilot.boosts.has("twin") ? twinAngle() : null;
+    const twin = this.droneOut() ? twinAngle() : null;
     const { homing } = w;
 
     return {
       angle,
       chain: null,
       code: weaponCode(w),
+      guns,
       kind: "volley",
-      level: gunLevel(this.pilot.tiers),
       lock: homing ? this.acquireHomingTarget(nose, homing.acquireRange) : null,
       seed: Math.floor(rand() * 0x1_00_00),
       t: now,
@@ -326,24 +415,65 @@ export class Weapons {
     } satisfies FireSpec;
   }
 
-  /** A single bolt that isn't my weapon's volley: a SENTRY turret shot or a
-   *  REFLECT return. */
-  fireBolt(kind: Extract<FireKind, "turret" | "reflect">, origin: Vec, angle: number, now: number) {
-    const turret = kind === "turret";
+  /** Is a drone flying with me: bought, or picked up. */
+  droneOut() {
+    return this.pilot.boosts.has("twin") || this.pilot.skills.has("drone");
+  }
+
+  /** A single bolt that isn't my weapon's volley: a SENTRY turret shot, a
+   *  REFLECT return or a DEMOLITION charge. */
+  fireBolt(which: keyof typeof BOLTS, origin: Vec, angle: number, now: number) {
+    this.fireExtra({ ...BOLTS[which], angle, kind: "bolt", ...origin }, now);
+  }
+
+  /** What I destroyed at `at` bursts into bolts that fly on. */
+  fireShrapnel(at: Vec, from: TargetRef, now: number) {
+    if (this.beams.length > SHRAPNEL_BEAMS_MAX) {
+      return;
+    }
+
+    this.fireExtra(
+      {
+        angle: rand() * Math.PI * 2,
+        code: FIRE_SHRAPNEL,
+        kind: "burst",
+        lock: from,
+        weapon: SHRAPNEL_WEAPON,
+        x: at.x,
+        y: at.y,
+      },
+      now,
+    );
+    this.fx.ring(at.x, at.y, 6, 44, 180, SHRAPNEL_WEAPON.tint, 0.8);
+
+    if (this.view.onScreen(at.x, at.y)) {
+      sfx.play("fire_scatter", { gain: 0.6, rate: 1.1 });
+    }
+  }
+
+  /** SHOCKWAVE: a blast round my hull. */
+  fireQuake(now: number) {
+    const { shipAngle: angle, shipX: x, shipY: y } = this.pilot;
+    this.fireExtra({ angle, code: FIRE_QUAKE, kind: "volley", weapon: QUAKE_WEAPON, x, y }, now);
+    this.fx.battle.burst(x, y, 150, QUAKE_WEAPON.tint, "detonation", 0, "important");
+    this.trauma.add(0.18);
+    sfx.play("fire_heavy", { gain: 1, priority: "local", rate: 0.6 });
+  }
+
+  private fireExtra(
+    spec: Pick<FireSpec, "angle" | "code" | "kind" | "weapon" | "x" | "y"> &
+      Partial<Pick<FireSpec, "lock">>,
+    now: number,
+  ) {
     this.fire({
-      angle,
       chain: null,
-      code: turret ? FIRE_TURRET : FIRE_REFLECT,
-      kind,
-      level: 1,
+      guns: BARE_GUNS,
       lock: null,
       seed: 0,
       t: now,
       twin: null,
       twinLock: null,
-      weapon: turret ? SENTRY_WEAPON : REFLECT_WEAPON,
-      x: origin.x,
-      y: origin.y,
+      ...spec,
     });
   }
 
@@ -352,8 +482,8 @@ export class Weapons {
       angle: this.pilot.shipAngle,
       chain,
       code: weaponCode(this.pilot.weapon),
+      guns: gunsOf(this.pilot.skills),
       kind: "chain",
-      level: gunLevel(this.pilot.tiers),
       lock: null,
       seed: 0,
       t: now,
@@ -732,7 +862,7 @@ export class Weapons {
   }
 
   private exposed(st: PlayerNetState) {
-    return exposed(st) && this.rocks.terrain.shopAt(st.x, st.y) === null;
+    return exposed(st) && !st.veiled && this.rocks.terrain.shopAt(st.x, st.y) === null;
   }
 
   private acquireHomingTarget(nose: Vec, range: number) {

@@ -6,7 +6,7 @@ import { sfx } from "../audio/sfx.ts";
 import { GameScene } from "../scenes/game-scene.ts";
 import { ENEMY_SPECS } from "../shared/constants.ts";
 import type { EnemyKind, EnemyState, ShieldModKind, Vec } from "../shared/constants.ts";
-import { newTiers, packTiers } from "../shared/upgrades.ts";
+import { downTree, packSkills } from "../shared/upgrades.ts";
 import { runTrailer } from "./trailer-shell.ts";
 import type { TrailerScene } from "./trailer-shell.ts";
 import type { TrailerStageApi } from "./trailer-staging.ts";
@@ -455,7 +455,7 @@ const direct = (scene: GameScene) => {
       present: true,
       roundScore: opts.score,
       shieldHp: 100,
-      up: packTiers({ ...newTiers(), gunner: opts.level - 1 }),
+      up: packSkills(downTree("gunner", opts.level - 1)),
       vx: 0,
       vy: 0,
       weaponName: "BEAM",

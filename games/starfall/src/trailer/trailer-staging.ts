@@ -89,7 +89,7 @@ export interface TrailerStageApi {
   clearAsteroids: () => void;
   /** Place (and if needed revive) the ship, snap the camera to it. */
   setPlayerPose: (pose: { x: number; y: number; angle?: number; vx?: number; vy?: number }) => void;
-  /** Fit GUNNER tiers up to this gun level (1 = none), and load the gun. */
+  /** Fit GUNNER skills up to this gun level (1 = none), and load the gun. */
   setGun: (level: number) => void;
   /** Equip a special weapon by exact name (WEAPONS_SPECIAL). */
   grantWeapon: (name: string) => void;

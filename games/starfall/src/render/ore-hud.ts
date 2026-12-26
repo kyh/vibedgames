@@ -31,7 +31,7 @@ export class OreHud {
       const cell = this.cells.get(kind) ?? this.makeCell(root, kind, spec.name, spec.tint);
 
       const toward = kind === ORE_IRON ? goal : null;
-      const text = toward === null ? String(n) : `${n}/${toward} IRON TO UPGRADE`;
+      const text = toward === null || n >= toward ? String(n) : `${n}/${toward} IRON TO UPGRADE`;
 
       if (cell.count.data !== text) {
         const bare = n === 0 && toward === null;

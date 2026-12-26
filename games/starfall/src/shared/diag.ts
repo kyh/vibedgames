@@ -1,7 +1,6 @@
 import { isPlaytestRequested, publishDiagnostics, publishTestHooks } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
-import { newTiers } from "./upgrades.ts";
-import type { Path, Tiers } from "./upgrades.ts";
+import type { Skill } from "./upgrades.ts";
 
 /** True when the playtest surface (hooks, manifest, rich senses) is live. */
 export const PLAYTEST_SURFACE = import.meta.env.DEV || isPlaytestRequested();
@@ -63,8 +62,8 @@ export interface Diagnostics {
   /** Shield is the health bar: 0 = the next hit kills. */
   shield: number;
   shieldMax: number;
-  /** Upgrades bought this round, by path. */
-  tiers: Tiers;
+  /** Skills bought this round. */
+  skills: Skill[];
   weapon: string;
   firing: boolean;
   /** Degrees between the nose and the led aim line to `target`; 0 = dead on. */
@@ -83,8 +82,8 @@ export interface Diagnostics {
   shop: Contact | null;
   /** In a shop: guns are off, and `buyable` can be bought. */
   docked: boolean;
-  /** Upgrade paths whose next tier the ore aboard pays for. */
-  buyable: Path[];
+  /** Skills the ore aboard pays for, open to this ship now. */
+  buyable: Skill[];
   /** Distance from the ship to each arena wall. */
   walls: { left: number; right: number; up: number; down: number };
   /** Viewport in CSS px and camera zoom: the ship sits at its centre, so a
@@ -118,7 +117,7 @@ export const diag: Diagnostics = {
   shop: null,
   target: null,
   threats: [],
-  tiers: newTiers(),
+  skills: [],
   view: { h: 0, w: 0, zoom: 1 },
   walls: { down: 0, left: 0, right: 0, up: 0 },
   weapon: "",

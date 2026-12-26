@@ -557,11 +557,16 @@ try {
     window.__starfall?.warp(spot?.x ?? 0, spot?.y ?? 0);
   });
   await until(late, () => window.__starfall?.summary().docked, "late docked");
-  assert.equal(await late.evaluate(() => window.__starfall?.buy("miner")), true, "bought a tier");
+  assert.equal(
+    await late.evaluate(() => window.__starfall?.buy("tractor")),
+    true,
+    "bought a skill",
+  );
   await untilArg(
     guest,
-    (id) => JSON.stringify(window.__starfall?.client?.players[id]?.state ?? {}).includes('"up":4'),
-    "host sees the bought tier",
+    (id) =>
+      JSON.stringify(window.__starfall?.client?.players[id]?.state ?? {}).includes('"up":128'),
+    "host sees the bought skill",
     lateId,
   );
   step("a shop sells an upgrade and everyone sees it");
@@ -573,8 +578,8 @@ try {
   await inSequence([guest, late], async (page) => {
     await until(page, () => window.__starfall?.summary().round.idx === 1, "round turned");
     await until(page, () => window.__starfall?.summary().alive, "dropped into the new round");
-    const { hold, round, tiers } = await summary(page);
-    assert.deepEqual(tiers, { gunner: 0, miner: 0, raider: 0, tank: 0 }, "upgrades start over");
+    const { hold, round, skills } = await summary(page);
+    assert.deepEqual(skills, [], "skills start over");
     assert.equal(Object.keys(hold).length, 0, "the hold starts over");
     assert.equal(round.score, 0, "the score starts over");
   });

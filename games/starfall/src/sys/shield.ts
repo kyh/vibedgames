@@ -38,6 +38,8 @@ import {
   RAM_SELF_DRAIN,
   REFLECT_BOUNCE_COST,
   REFLECT_MIN_SHIELD,
+  REFLECT_REST_MS,
+  PLATE_FRONT_MULT,
   RESPAWN_DELAY_MS,
   SHIELD_LOW_FRACTION,
   SHIELD_MAX,
@@ -64,7 +66,8 @@ import type {
   SharedState,
   Vec,
 } from "../shared/constants.ts";
-import { ramsAlways, regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
+import { regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
+import type { Skill } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { beamHitSeg } from "./beam.ts";
@@ -78,11 +81,21 @@ import type { Weapons } from "./weapons.ts";
 
 const RAM_ROCK_SPEED = 40;
 
+const FITTED_MODS = [
+  ["reflect", "reflect"],
+  ["ram", "ram"],
+  ["slip", "phase"],
+  ["drain", "siphon"],
+  ["front", "bulwark"],
+] as const satisfies readonly (readonly [Skill, ShieldModKind])[];
+
 /** Scene lookups + the late-built net push the shield needs. */
 export interface ShieldHooks {
   myTint: () => number;
   /** Immediate net push on death (PlayerNet is built after the shield). */
   pushMyState: (now: number) => void;
+  /** I rammed something: a skill may answer. */
+  onRam: (now: number) => void;
 }
 
 /** TESLA AURA spec for victim-side adjudication (the RAM pattern: power and
@@ -91,7 +104,7 @@ export const TESLA_SPEC = WEAPONS_SPECIAL.find((w) => w.aura);
 
 const rams = (st: PlayerNetState) =>
   (st.shieldMod?.kind === "ram" && st.shieldMod.active) ||
-  (ramsAlways(st.tiers) && Math.hypot(st.vx, st.vy) > RAM_ARM_SPEED);
+  (st.skills.has("ram") && Math.hypot(st.vx, st.vy) > RAM_ARM_SPEED);
 
 export const TESLA_POWER = TESLA_SPEC?.power ?? 0.27;
 
@@ -190,6 +203,8 @@ export class Shield {
 
   deathHint = "";
 
+  private reflectReadyAt = 0;
+
   private readonly deathCounts = new Map<string, number>();
 
   private readonly world: SharedState;
@@ -243,9 +258,9 @@ export class Shield {
     this.hooks = deps.hooks;
   }
 
-  /** A full shield, with what TANK tiers add. */
+  /** A full shield, with what TANK skills add. */
   get max() {
-    return shieldMax(this.pilot.tiers);
+    return shieldMax(this.pilot.skills);
   }
 
   /** As far past full as SIPHON heals. */
@@ -253,24 +268,44 @@ export class Shield {
     return this.max + SIPHON_OVERHEAL_MAX - SHIELD_MAX;
   }
 
-  /** Fast enough to ram, with the pickup or the hull for it. */
-  ramArmed() {
+  /** A shield mod works on me: picked up, or bought as a skill. */
+  wears(kind: ShieldModKind) {
     return (
-      (this.shieldMod === "ram" || ramsAlways(this.pilot.tiers)) &&
-      Math.hypot(this.pilot.shipVX, this.pilot.shipVY) > RAM_ARM_SPEED
+      this.shieldMod === kind ||
+      FITTED_MODS.some(([skill, mod]) => mod === kind && this.pilot.skills.has(skill))
     );
   }
 
-  /** Flying hard enough to go through rock. A TANK built for it needs far less
+  private fittedMod() {
+    return FITTED_MODS.find(([skill]) => this.pilot.skills.has(skill))?.[1] ?? null;
+  }
+
+  /** Fast enough to ram, with the pickup or the hull for it. */
+  ramArmed() {
+    return this.wears("ram") && Math.hypot(this.pilot.shipVX, this.pilot.shipVY) > RAM_ARM_SPEED;
+  }
+
+  /** Flying hard enough to go through rock. A ship built for it needs far less
    *  of a run-up than the RAM pickup does. */
   ramsRock() {
-    const { shipVX, shipVY, tiers } = this.pilot;
+    const { shipVX, shipVY, skills } = this.pilot;
+    const speed = Math.hypot(shipVX, shipVY);
 
-    return this.ramArmed() || (ramsAlways(tiers) && Math.hypot(shipVX, shipVY) > RAM_ROCK_SPEED);
+    return (
+      (this.shieldMod === "ram" && speed > RAM_ARM_SPEED) ||
+      (skills.has("breach") && speed > RAM_ROCK_SPEED)
+    );
   }
 
   private reflectArmed() {
-    return this.shieldMod === "reflect" && this.shieldHp > REFLECT_MIN_SHIELD;
+    if (this.shieldHp <= REFLECT_MIN_SHIELD) {
+      return false;
+    }
+
+    return (
+      this.shieldMod === "reflect" ||
+      (this.pilot.skills.has("reflect") && simNow() >= this.reflectReadyAt)
+    );
   }
 
   private bounceOff(cx: number, cy: number, scale: number) {
@@ -353,13 +388,17 @@ export class Shield {
     }
 
     if (
-      this.shieldMod === "phase" &&
+      this.wears("phase") &&
       now >= this.phaseReadyAt &&
       (amount >= PHASE_TRIGGER_HIT || amount >= this.shieldHp + this.overHp)
     ) {
       this.phasedUntil = now + PHASE_DURATION_MS;
       this.phaseReadyAt = now + PHASE_COOLDOWN_MS;
-      this.shieldHp -= Math.min(PHASE_COST, Math.max(0, this.shieldHp - 1));
+
+      if (this.shieldMod === "phase") {
+        this.shieldHp -= Math.min(PHASE_COST, Math.max(0, this.shieldHp - 1));
+      }
+
       this.lastDamageAt = now;
       this.pilot.foughtAt = now;
       this.regenActive = false;
@@ -371,14 +410,14 @@ export class Shield {
 
     let mitigated = amount;
 
-    if (this.shieldMod === "bulwark" && now < this.shieldModUntil) {
+    if (this.wears("bulwark")) {
       let rel =
         Math.atan2(fromY - this.pilot.shipY, fromX - this.pilot.shipX) - this.pilot.shipAngle;
 
       rel = Math.atan2(Math.sin(rel), Math.cos(rel));
 
       if (Math.abs(rel) <= ((BULWARK_CONE_DEG / 2) * Math.PI) / 180) {
-        mitigated *= BULWARK_FRONT_MULT;
+        mitigated *= this.shieldMod === "bulwark" ? BULWARK_FRONT_MULT : PLATE_FRONT_MULT;
       }
     }
 
@@ -437,7 +476,7 @@ export class Shield {
     }
 
     const wait = this.shieldMod === "aegis" ? AEGIS_REGEN_DELAY_MS : SHIELD_REGEN_DELAY_MS;
-    const delay = wait * regenWait(this.pilot.tiers);
+    const delay = wait * regenWait(this.pilot.skills);
 
     if (this.shieldHp < this.max && now - this.lastDamageAt >= delay) {
       if (!this.regenActive) {
@@ -447,7 +486,7 @@ export class Shield {
 
       const rate =
         (this.max / (SHIELD_REGEN_FULL_MS / 1000)) *
-        shieldRegen(this.pilot.tiers) *
+        shieldRegen(this.pilot.skills) *
         (this.shieldMod === "aegis" ? AEGIS_REGEN_MULT : 1);
 
       this.shieldHp = Math.min(this.max, this.shieldHp + rate * dt);
@@ -482,6 +521,7 @@ export class Shield {
   }
 
   private fireReflectBeam(angle: number, now: number) {
+    this.reflectReadyAt = now + REFLECT_REST_MS;
     this.weapons.fireBolt("reflect", { x: this.pilot.shipX, y: this.pilot.shipY }, angle, now);
   }
 
@@ -547,6 +587,7 @@ export class Shield {
         }
 
         this.ramImmunity.set(a.id, now + RAM_IMMUNITY_MS);
+        this.hooks.onRam(now);
 
         if (a.radius <= RAM_ASTEROID_DESTROY_R) {
           this.hits.predictKill(a.id, POINTS.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
@@ -623,6 +664,7 @@ export class Shield {
         }
 
         this.ramImmunity.set(e.id, now + RAM_IMMUNITY_MS);
+        this.hooks.onRam(now);
 
         if (e.hp - RAM_DAMAGE <= 0) {
           this.hits.predictKill(e.id, enemyPoints(e), "enemy", e.x, e.y, now);
@@ -722,6 +764,7 @@ export class Shield {
 
       if (imm === undefined || now >= imm) {
         this.ramImmunity.set(u.id, now + RAM_IMMUNITY_MS);
+        this.hooks.onRam(now);
 
         if (u.hp - RAM_DAMAGE <= 0) {
           this.hits.predictKill(u.id, POINTS.UFO_DESTROY, "ufo", u.x, u.y, now);
@@ -789,6 +832,7 @@ export class Shield {
 
       if (imm === undefined || now >= imm) {
         this.ramImmunity.set(id, now + RAM_IMMUNITY_MS);
+        this.hooks.onRam(now);
 
         if (this.applyDamage(RAM_SELF_DRAIN, st.x, st.y, "PLAYER", id, now) !== "drained") {
           return false;
@@ -823,6 +867,10 @@ export class Shield {
 
     const total = Math.min(PVP_MAX_SINGLE_HIT, beamDrain + volley.aoeDrain);
     const res = this.applyDamage(total, volley.impact.x, volley.impact.y, "PLAYER", id, now);
+
+    if (res === "drained" && st.skills.has("steal")) {
+      this.cargo.knock(now);
+    }
 
     return res === "drained";
   }
@@ -961,7 +1009,7 @@ export class Shield {
 
   /** Wire shape of my shield mod: `active` = ram-armed / reflect->40 / phase-ready. */
   shieldModNetState(now: number) {
-    const mod = this.shieldMod ?? (ramsAlways(this.pilot.tiers) ? "ram" : null);
+    const mod = this.shieldMod ?? this.fittedMod();
 
     if (!mod) {
       return null;

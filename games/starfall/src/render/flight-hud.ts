@@ -1,10 +1,10 @@
-import { PATHS, PATH_SPECS, packTiers, tierName } from "../shared/upgrades.ts";
-import type { Tiers } from "../shared/upgrades.ts";
+import { PATHS, TREES, TIER_MAX, buildName, packSkills, pathDepth } from "../shared/upgrades.ts";
+import type { Skills } from "../shared/upgrades.ts";
 import type { WeaponMasteryState } from "../shared/weapon-mastery.ts";
 import { hexCss } from "./tint.ts";
 
 export type FlightHudState = Readonly<{
-  tiers: Tiers;
+  skills: Skills;
   weaponUntil: number;
   now: number;
   active: boolean;
@@ -59,7 +59,7 @@ export class FlightHud {
       setText(this.mastery, text);
     }
 
-    this.showBuild(state.tiers);
+    this.showBuild(state.skills);
 
     if (this.time) {
       this.time.hidden = seconds === 0;
@@ -72,14 +72,14 @@ export class FlightHud {
     }
   }
 
-  private showBuild(tiers: Tiers) {
+  private showBuild(skills: Skills) {
     const { build } = this;
 
     if (!build) {
       return;
     }
 
-    const packed = packTiers(tiers);
+    const packed = packSkills(skills);
     build.hidden = packed === 0;
 
     if (packed === this.built) {
@@ -88,10 +88,10 @@ export class FlightHud {
 
     this.built = packed;
     build.replaceChildren(
-      ...PATHS.filter((path) => tiers[path] > 0).map((path) => {
+      ...PATHS.filter((path) => pathDepth(skills, path) > 0).map((path) => {
         const el = document.createElement("span");
-        el.textContent = tierName(path, tiers[path]);
-        el.style.color = hexCss(PATH_SPECS[path].tint);
+        el.textContent = `${buildName(skills, path)} ${pathDepth(skills, path)}/${TIER_MAX}`;
+        el.style.color = hexCss(TREES[path].tint);
 
         return el;
       }),

@@ -2,7 +2,7 @@ import { now as simNow } from "./clock.ts";
 import { ORE_CORE, ORE_IRON, ORE_LUMEN } from "./ore.ts";
 import type { Hold } from "./ore.ts";
 import { rand } from "./rng.ts";
-import type { Tiers } from "./upgrades.ts";
+import type { Skills } from "./upgrades.ts";
 
 /** The map: a square of diggable rock (shared/terrain.ts). */
 export const WORLD_W = 17_920;
@@ -168,6 +168,9 @@ export const SPILL_PIECES_MAX = 15;
 /** One spill per ship in this long. */
 export const SPILL_GAP_MS = 2000;
 
+/** Hits shake ore out of a ship no more often than this (PLUNDER). */
+export const KNOCK_GAP_MS = 700;
+
 export const SHARD_DRIFT_SPEED = 18;
 
 /** A dead ship's ore stays about where it fell, so the marker on it holds. */
@@ -204,9 +207,6 @@ export const POINTS = {
   PLAYER_KILL: 45,
   UFO_DESTROY: 60,
 } as const;
-
-/** Levels a gun goes through: bare, then one per GUNNER tier. */
-export const GUN_LEVEL_MAX = 4;
 
 /** Kill-streak window; refreshed per kill, hard reset on expiry/death. */
 export const COMBO_WINDOW_MS = 4000;
@@ -337,72 +337,6 @@ export const WEAPON_DEFAULT: Weapon = {
   tint: 0xff_ff_ff,
   width: 1,
   windupMs: 0,
-};
-
-const GUN_NAMES = ["BEAM", "TWIN BEAM", "TRI BEAM", "PIERCER"] as const;
-
-const baseWeaponTint = (L: number) => {
-  if (L >= 3) {
-    return 0xff_f1_a8;
-  }
-
-  if (L >= 2) {
-    return 0xea_f6_ff;
-  }
-
-  return 0xff_ff_ff;
-};
-
-const BARREL_POWER = [0.25, 0.22, 0.24] as const;
-
-const SPECIAL_MULT = [1, 1.5, 2.1, 2.4] as const;
-
-/** The gun a ship has without a pickup. The fourth level fires what the third
- *  does, right through whatever it hits. */
-export const baseWeaponForLevel: (level: number) => Weapon = (level) => {
-  const L = Math.max(1, Math.min(GUN_LEVEL_MAX, Math.round(level)));
-  const barrels = Math.min(3, L);
-
-  return {
-    ...WEAPON_DEFAULT,
-    intervalMs: 250 - 20 * (barrels - 1),
-    jitterDeg: L >= 3 ? 2 : 1,
-    mirror: false,
-    name: GUN_NAMES[L - 1] ?? "BEAM",
-    pellets: barrels,
-    power: BARREL_POWER[barrels - 1] ?? 0.25,
-    sfx: "pulse",
-    spreadDeg: (barrels - 1) * 7,
-    through: L >= 4,
-    tint: baseWeaponTint(L),
-    width: L >= 3 ? 2 : 1,
-  };
-};
-
-/** What each gun level multiplies a PICKED-UP special weapon by: about what the
- *  bought gun gains, so a pickup stays worth taking all the way up. */
-export const weaponLevelMult = (level: number) => {
-  const L = Math.max(1, Math.min(GUN_LEVEL_MAX, Math.round(level)));
-
-  return SPECIAL_MULT[L - 1] ?? 1;
-};
-
-/** Return a level-scaled clone of a special weapon (more power + a bit faster).
- *  Same `name`, so HUD + pickup-stacking still match. L1 returns the input ref. */
-export const scaleWeaponForLevel = (w: Weapon, level: number) => {
-  const L = Math.max(1, Math.min(GUN_LEVEL_MAX, Math.round(level)));
-
-  if (L <= 1) {
-    return w;
-  }
-
-  const fireMult = 1 + (L - 1) * 0.07;
-
-  return {
-    ...w,
-    intervalMs: Math.max(40, Math.round(w.intervalMs / fireMult)),
-    power: w.power * weaponLevelMult(L),
-  };
 };
 
 const defineWeapon = (
@@ -895,6 +829,9 @@ export const SHIELD_MOD_SPECS = {
 export const BULWARK_CONE_DEG = 140;
 export const BULWARK_FRONT_MULT = 0.35;
 
+/** The same, off a bought FRONT PLATE. */
+export const PLATE_FRONT_MULT = 0.5;
+
 /** LEECH FIELD: each of YOUR enemy kills within range heals this much. */
 export const LEECH_FIELD_RANGE = 240;
 export const LEECH_FIELD_HEAL = 10;
@@ -912,6 +849,9 @@ export const REFLECT_MIN_SHIELD = 40;
 
 /** Shield drain per bounce (replaces the incoming volley's damage). */
 export const REFLECT_BOUNCE_COST = 12;
+
+/** A bought REFLECTOR throws back one shot, then needs this long. */
+export const REFLECT_REST_MS = 500;
 
 /** RAM is armed above this speed. */
 export const RAM_ARM_SPEED = 220;
@@ -1279,16 +1219,8 @@ export const ROUND_BOSS_AT_S = 405;
 /** Recap banner show length at each boundary (non-blocking DOM). */
 export const ROUND_RECAP_SHOW_S = 6;
 
-/** Standings pulse length at each ROUND_PULSE_AT_S beat. */
-export const ROUND_PULSE_S = 5;
-
-/** The last stretch of a round, called out on the standings pulse. */
+/** The last stretch of a round, called out as it starts. */
 export const ROUND_LAST_S = 60;
-
-/** Pulse beats: the two intensity troughs with no beacon (rel 90/270 host the
- *  beacon cadence; rel 450's slot normally belongs to the boss fight), and the
- *  start of the last minute. */
-export const ROUND_PULSE_AT_S = [180, 360, ROUND_LENGTH_S - ROUND_LAST_S] as const;
 
 export const roundIdx = (tSec: number) => Math.floor(Math.max(0, tSec) / ROUND_LENGTH_S);
 export const roundRelT = (tSec: number) => Math.max(0, tSec) % ROUND_LENGTH_S;
@@ -1758,8 +1690,10 @@ export type PlayerNetState = {
    *  present:true). */
   present: boolean;
   invuln: boolean;
-  /** Upgrades bought: what the hull shows and what the guns do. */
-  tiers: Tiers;
+  /** Upgrades bought: what the hull shows and what the ship does. */
+  skills: Skills;
+  /** CLOAK is up: rivals and enemies can't see it. */
+  veiled: boolean;
   /** Ore aboard, by kind. */
   hold: Hold;
   /** The round this ship is in: a new one is a new ship. */

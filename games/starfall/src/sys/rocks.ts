@@ -10,7 +10,7 @@ import { MAGNET_RANGE, ROUND_LENGTH_S, roundIdx, roundRelT } from "../shared/con
 import type { SharedState, Vec } from "../shared/constants.ts";
 import { CUT_POWER_MAX, CUT_RADIUS_MAX, Terrain, nodeSpot, roundSeed } from "../shared/terrain.ts";
 import type { CutResult, LooseOre } from "../shared/terrain.ts";
-import { DIG_WIDTH_MAX, digPower, digWidth, scoopReach } from "../shared/upgrades.ts";
+import { DIG_WIDTH_MAX, digOf, scoopReach } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Cargo } from "./cargo.ts";
@@ -384,9 +384,9 @@ export class Rocks {
       return 0;
     }
 
-    const { tiers } = this.pilot;
-    const radius = mine ? wide * digWidth(tiers) : wide;
-    const power = mine ? hard * digPower(tiers) : hard;
+    const dig = digOf(this.pilot.skills);
+    const radius = mine ? wide * dig.width : wide;
+    const power = mine ? hard * dig.power : hard;
 
     const got = this.wear(x, y, radius, power, now);
 
@@ -490,7 +490,7 @@ export class Rocks {
       return;
     }
 
-    const r = pilot.boosts.has("magnet") ? MAGNET_RANGE : scoopReach(pilot.tiers);
+    const r = pilot.boosts.has("magnet") ? MAGNET_RANGE : scoopReach(pilot.skills);
 
     for (const piece of this.terrain.looseNear(pilot.shipX, pilot.shipY, r)) {
       const far = Math.hypot(piece.x - pilot.shipX, piece.y - pilot.shipY);

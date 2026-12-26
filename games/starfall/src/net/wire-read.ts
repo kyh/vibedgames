@@ -1,7 +1,7 @@
 import type { Player } from "@vibedgames/multiplayer";
 import { SHIELD_MAX, SHIELD_MOD_KINDS } from "../shared/constants.ts";
 import { unpackHold } from "../shared/ore.ts";
-import { unpackTiers } from "../shared/upgrades.ts";
+import { unpackSkills } from "../shared/upgrades.ts";
 
 /** One entry of a peer's wire-state record — the multiplayer owner contract
  *  leaves entries undecoded; the wire* helpers below parse them into domain
@@ -71,8 +71,9 @@ export const readNetState = (player: Player | undefined) => {
     streak: wireNum(s.streak) ?? 0,
     t: wireNum(s.t) ?? 0,
     tesla: s.tesla === true,
-    tiers: unpackTiers(wireNum(s.up) ?? 0),
+    skills: unpackSkills(wireNum(s.up) ?? 0),
     twin: s.twin === true,
+    veiled: s.veiled === true,
     vx: wireNum(s.vx) ?? 0,
     vy: wireNum(s.vy) ?? 0,
     weaponName: wireStr(s.weaponName) ?? "",

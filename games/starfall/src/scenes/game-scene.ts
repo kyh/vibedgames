@@ -33,7 +33,7 @@ import { FxPool } from "../render/fx-pool.ts";
 import { Hud } from "../render/hud.ts";
 import { createLayers } from "../render/layers.ts";
 import type { Layers } from "../render/layers.ts";
-import { SHOP_PAD_BUTTONS, ShopPanel } from "../render/shop-panel.ts";
+import { SHOP_PAD_KEYS, ShopPanel } from "../render/shop-panel.ts";
 import { WreckView } from "../render/wreck-view.ts";
 import { ShopView } from "../render/shop-view.ts";
 import { ShipView } from "../render/ship-view.ts";
@@ -74,8 +74,7 @@ import type { SharedState, Vec, PlayerNetState } from "../shared/constants.ts";
 import { PLAYTEST_SURFACE, diag, installTestHooks } from "../shared/diag.ts";
 import { holdTotal } from "../shared/ore.ts";
 import { rand, reseed } from "../shared/rng.ts";
-import { PATHS, newTiers, speedMult } from "../shared/upgrades.ts";
-import type { Path } from "../shared/upgrades.ts";
+import { downTree, speedMult } from "../shared/upgrades.ts";
 import { Link } from "../state/link.ts";
 import { newPilot } from "../state/pilot.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -83,6 +82,7 @@ import { BeaconClient } from "../sys/beacon-client.ts";
 import { BeamSim } from "../sys/beam-sim.ts";
 import { Cargo } from "../sys/cargo.ts";
 import { EnemyAi } from "../sys/enemy-ai.ts";
+import { Perks } from "../sys/perks.ts";
 import { Pickups } from "../sys/pickups.ts";
 import { publishStarfallPlaytest } from "../sys/playtest-manifest.ts";
 import { senseSurroundings } from "../sys/playtest-sense.ts";
@@ -122,6 +122,8 @@ const NO_SHOPS: readonly Vec[] = [];
 const SPAWN_ROOM = 90;
 const DOCK_DRAG = 5;
 
+const SHOP_ON_TOP_W = 600;
+const SHOP_LIFT = 0.19;
 const RAM_CUT = { keep: 0.98, power: 62, radius: 44 };
 
 const TRAILER = new URLSearchParams(location.search).has("trailer");
@@ -198,6 +200,10 @@ export class GameScene extends Scene {
   private rocks!: Rocks;
   private shops!: Shops;
   private shopView!: ShopView;
+  private perks!: Perks;
+
+  private lift = 0;
+
   private shopPanel!: ShopPanel;
   private terrainView!: TerrainView;
   private starfield!: Starfield;
@@ -290,10 +296,8 @@ export class GameScene extends Scene {
     });
 
     this.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
-      const path = PATHS[Number(e.key) - 1];
-
-      if (path && !e.repeat) {
-        this.buyHere(path);
+      if (!e.repeat || e.key.startsWith("Arrow")) {
+        this.shopKey(e.key);
       }
     });
     this.fireKey = this.input.keyboard?.addKey(Input.Keyboard.KeyCodes.SPACE) ?? null;
@@ -321,8 +325,7 @@ export class GameScene extends Scene {
       fx: this.fx,
       hullPoints: (level) => shipHullPoints(level),
       makeEnemy: (kind) => this.view.makeEnemyGfx(kind).setDepth(9),
-      makeShip: (tint, level) =>
-        this.shipView.makeShipGfx(tint, { ...newTiers(), gunner: level - 1 }),
+      makeShip: (tint, level) => this.shipView.makeShipGfx(tint, downTree("gunner", level)),
     });
 
     const pauseOverlay = createStarfallPauseOverlay({
@@ -457,12 +460,14 @@ export class GameScene extends Scene {
     this.hits = new ShooterHits({
       fx,
       intents,
+      perks: () => this.perks,
       pilot,
       progress: this.progress,
       sim: this.sim,
       weapons: this.weapons,
       world,
     });
+    this.perks = new Perks({ cargo: this.cargo, fx, pilot, weapons: this.weapons });
     this.remoteFire = new RemoteFire({ hits: this.hits, link, roster, sim: this.sim });
     this.shield = new Shield({
       cargo: this.cargo,
@@ -470,6 +475,9 @@ export class GameScene extends Scene {
       hits: this.hits,
       hooks: {
         myTint: () => this.myTint(),
+        onRam: (now) => {
+          this.perks.onRam(now);
+        },
         pushMyState: (now) => {
           this.net.pushMyState(now);
         },
@@ -495,7 +503,10 @@ export class GameScene extends Scene {
     });
     this.shopView = new ShopView(this, this.shops, this.layers.edgeLane);
     this.wreckView = new WreckView(this, this.cargo, this.world, this.layers.edgeLane);
-    this.shopPanel = new ShopPanel((path) => this.shops.buy(path, simNow()));
+    this.shopPanel = new ShopPanel({
+      buy: (skill) => this.shops.buy(skill, simNow()),
+      strip: () => this.shops.strip(simNow()),
+    });
     this.shipView = new ShipView({
       fx,
       layers,
@@ -550,6 +561,7 @@ export class GameScene extends Scene {
     this.net = new PlayerNet({
       hostCombat: this.hostCombat,
       link,
+      perks: this.perks,
       pilot,
       progress: this.progress,
       remoteFire: this.remoteFire,
@@ -740,18 +752,16 @@ export class GameScene extends Scene {
     this.openingRocksSeeded = false;
   }
 
-  private buyHere(path: Path) {
+  private shopKey(key: string) {
     if (this.shops.dock && !this.link.paused && !this.link.frozen) {
-      this.shopPanel.press(path);
+      this.shopPanel.key(key);
     }
   }
 
   private padShopping() {
-    for (const [i, button] of SHOP_PAD_BUTTONS.entries()) {
-      const path = PATHS[i];
-
-      if (path && this.pad.justPressed(button)) {
-        this.buyHere(path);
+    for (const [button, key] of SHOP_PAD_KEYS) {
+      if (this.pad.justPressed(button)) {
+        this.shopKey(key);
       }
     }
   }
@@ -763,7 +773,7 @@ export class GameScene extends Scene {
     this.shopView.update(this.link.started ? this.rocks.terrain.shops : NO_SHOPS, now, inFlight);
     this.shopPanel.update(
       inFlight ? this.shops : null,
-      pilot.tiers,
+      pilot.skills,
       pilot.hold,
       this.pad.connected ? "pad" : hints,
     );
@@ -967,7 +977,7 @@ export class GameScene extends Scene {
     diag.invulnerable = now < pilot.invulnUntil;
     diag.shield = Math.round(this.shield.shieldHp + this.shield.overHp);
     diag.shieldMax = this.shield.max;
-    diag.tiers = this.pilot.tiers;
+    diag.skills = [...pilot.skills];
     diag.weapon = pilot.weapon.name;
     diag.firing = this.isFiring();
     const cam = this.cameras.main;
@@ -1200,7 +1210,7 @@ export class GameScene extends Scene {
     }
 
     const nitro = this.pilot.boosts.has("nitro");
-    const quick = speedMult(this.pilot.tiers);
+    const quick = speedMult(this.pilot.skills);
     const accel = SHIP_ACCEL * quick * (nitro ? NITRO_ACCEL_MULT : 1);
     const maxSpeed = SHIP_MAX_SPEED * quick * (nitro ? NITRO_MAX_SPEED_MULT : 1);
     let drag = SHIP_BRAKE_DRAG;
@@ -1404,7 +1414,10 @@ export class GameScene extends Scene {
       this.trauma.reset();
       this.tweens.killTweensOf(this.layers.flashRect);
       this.layers.flashRect.setAlpha(0);
-      this.centerCamera(lock ? lock.x : this.pilot.shipX, lock ? lock.y : this.pilot.shipY);
+      this.centerCamera(
+        lock ? lock.x : this.pilot.shipX,
+        lock ? lock.y : this.pilot.shipY - this.shopLift(1),
+      );
       this.cameras.main.setAngle(0);
       this.camRollDeg = 0;
 
@@ -1416,12 +1429,21 @@ export class GameScene extends Scene {
     this.pilot.kickY *= decay;
     const s = this.trauma.update(dt, timeMs / 1000);
     const cx = lock ? lock.x : this.pilot.shipX + this.pilot.kickX;
-    const cy = lock ? lock.y : this.pilot.shipY + this.pilot.kickY;
+    const cy = lock ? lock.y : this.pilot.shipY + this.pilot.kickY - this.shopLift(dt);
     this.camBase.x = cx;
     this.camBase.y = cy;
     this.cameras.main.centerOn(cx + s.ox, cy + s.oy);
     this.cameras.main.setAngle(s.rot);
     this.camRollDeg = s.rot;
+  }
+
+  private shopLift(dt: number) {
+    const { height, width } = this.scale;
+    const covered = this.shops.dock !== null && width <= SHOP_ON_TOP_W;
+    const target = covered ? (height * SHOP_LIFT) / this.cameras.main.zoom : 0;
+    this.lift += (target - this.lift) * (1 - Math.exp(-6 * dt));
+
+    return this.lift;
   }
 
   private centerCamera(x: number, y: number) {

@@ -57,6 +57,7 @@ export interface BeamSimDeps {
 
 const MINE_ROCK_R = 40;
 const BORE_STEP = 6;
+const PASSED_R = 26;
 
 /**
  * Beam flight for any shooter: straight, homing, ricochet, glaive, flak,
@@ -299,7 +300,7 @@ export class BeamSim {
 
     const plain = !w.explosion && !w.flak && !w.singularity && !w.ricochet;
 
-    if (w.through || (plain && owner.bore() > 0)) {
+    if ((w.through && !w.ricochet) || (plain && owner.bore() > 0)) {
       if (this.boreRock(b, owner, now)) {
         b.spent = true;
       }
@@ -383,7 +384,7 @@ export class BeamSim {
     const { homing } = b.weapon;
 
     if (homing && b.target) {
-      const pos = this.resolveTarget(b.target);
+      const pos = this.lockPos(b, b.target);
 
       if (pos) {
         const desired = Math.atan2(pos.y - b.head.y, pos.x - b.head.x);
@@ -447,6 +448,16 @@ export class BeamSim {
     const st = this.link.peerStates.get(id) ?? null;
 
     return st && st.alive ? { x: st.x, y: st.y } : null;
+  }
+
+  private lockPos(b: Beam, ref: TargetRef) {
+    const pos = this.resolveTarget(ref);
+
+    if (!pos || !b.weapon.through) {
+      return pos;
+    }
+
+    return dist2(pos.x, pos.y, b.head.x, b.head.y) < PASSED_R * PASSED_R ? null : pos;
   }
 
   private resolveTarget(ref: TargetRef) {

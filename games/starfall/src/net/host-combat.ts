@@ -18,6 +18,7 @@ import {
   SPLITTER_CHILD_SPEED,
   SHARD_DRIFT_SPEED,
   SPILL_DRIFT_SPEED,
+  KNOCK_GAP_MS,
   SPILL_GAP_MS,
   SPILL_LIFETIME_MS,
   SPILL_PIECES_MAX,
@@ -38,7 +39,7 @@ import {
   spawnWeaponItemState,
 } from "../shared/constants.ts";
 import type { ItemDrop, LootClass, SharedState } from "../shared/constants.ts";
-import { ORE_IRON } from "../shared/ore.ts";
+import { KNOCK_MAX, ORE_IRON } from "../shared/ore.ts";
 import { rand } from "../shared/rng.ts";
 import type { EnemyAi } from "../sys/enemy-ai.ts";
 import { DEG } from "../sys/geometry.ts";
@@ -81,6 +82,8 @@ export class HostCombat {
   private lootPity = { booster: 0, shield: 0, weapon: 0 } satisfies Record<LootClass, number>;
 
   private readonly spilledAt = new Map<string, number>();
+
+  private readonly knockedAt = new Map<string, number>();
 
   private readonly world: SharedState;
 
@@ -328,6 +331,20 @@ export class HostCombat {
     }
 
     this.capShards();
+  }
+
+  /** A raider's hit shook ore out of a ship: a few pieces, close by. One lot
+   *  per ship every KNOCK_GAP_MS, and never more than a hit is good for. */
+  hostKnock(from: string, spill: Spill, now: number) {
+    if (now - (this.knockedAt.get(from) ?? -Infinity) < KNOCK_GAP_MS) {
+      return;
+    }
+
+    this.knockedAt.set(from, now);
+
+    for (const [kind, total] of spill.ore) {
+      this.hostDropOre(spill.x, spill.y, kind, 1, Math.min(KNOCK_MAX, total));
+    }
   }
 
   private capShards() {

@@ -18,6 +18,8 @@ export interface IntentBatch {
   pulls: { x: number; y: number; ms: number }[];
   /** What the sender's death dropped, and where. */
   spill: Spill | null;
+  /** What a raider's hit just shook out of the sender. */
+  knock: Spill | null;
   /** The round the sender was in. */
   round: number;
 }
@@ -147,7 +149,14 @@ export const readIntents = (payload: WireValue) => {
     }
   }
 
-  return { hits, pulls, round: wireNum(p.n) ?? 0, shots: strings(p.c), spill: readSpill(p.o) };
+  return {
+    hits,
+    knock: readSpill(p.k),
+    pulls,
+    round: wireNum(p.n) ?? 0,
+    shots: strings(p.c),
+    spill: readSpill(p.o),
+  };
 };
 
 /** Sent by everyone who saw a player leave for good: the host may be too far
@@ -171,6 +180,7 @@ export class HostIntents {
   private shots: string[] = [];
   private pulls: WireValue[] = [];
   private dropped: WireValue[] | null = null;
+  private knocked: WireValue[] | null = null;
 
   asteroidHit(id: string, damage: number) {
     this.hits.push(["a", id, q3(damage)]);
@@ -202,11 +212,16 @@ export class HostIntents {
     this.dropped = spillWire(x, y, ore);
   }
 
+  /** A hit shook this ore out of my hold at (x,y). */
+  knock(x: number, y: number, ore: Hold) {
+    this.knocked = spillWire(x, y, ore);
+  }
+
   /** Send this frame's batch (if any), all of it from `round`, and start a new one. */
   flush(link: Link, round: number) {
     const quiet = this.hits.length + this.shots.length + this.pulls.length === 0;
 
-    if (quiet && this.dropped === null) {
+    if (quiet && this.dropped === null && this.knocked === null) {
       return;
     }
 
@@ -229,10 +244,16 @@ export class HostIntents {
       batch.n = round;
     }
 
+    if (this.knocked !== null) {
+      batch.k = this.knocked;
+      batch.n = round;
+    }
+
     this.hits = [];
     this.shots = [];
     this.pulls = [];
     this.dropped = null;
+    this.knocked = null;
     link.toHost("intents", batch);
   }
 }

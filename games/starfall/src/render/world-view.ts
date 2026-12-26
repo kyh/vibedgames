@@ -22,7 +22,7 @@ import {
 } from "../shared/constants.ts";
 import { ORE_CORE, ORE_SPECS, holdTotal } from "../shared/ore.ts";
 import type { Vec, EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
-import { PATH_SPECS, scentsOre } from "../shared/upgrades.ts";
+import { TREES } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Beam } from "../sys/beam.ts";
@@ -110,7 +110,7 @@ export const NO_PIPS: readonly PipTarget[] = [];
 const SCENT_MIN_ORE = 10;
 const SCENT_MAX = 3;
 const CORE_LOOK_MS = 1500;
-const RAIDER_TINT = PATH_SPECS.raider.tint;
+const RAIDER_TINT = TREES.raider.tint;
 
 export const SPLINTER_LIFE_MS = 7000;
 
@@ -681,7 +681,7 @@ export class WorldView {
     const out: (PipTarget & { hold: number })[] = [];
 
     for (const [id, st] of peerStates) {
-      const hold = st?.alive === true ? holdTotal(st.hold) : 0;
+      const hold = st?.alive === true && !st.veiled ? holdTotal(st.hold) : 0;
 
       if (st && id !== myId && hold >= SCENT_MIN_ORE) {
         out.push({ glyph: "diamond", hold, tint: RAIDER_TINT, x: st.x, y: st.y });
@@ -715,7 +715,7 @@ export class WorldView {
       targets.push({ blink: true, glyph: "circle", tint: 0xff_ff_ff, x: u.x, y: u.y });
     }
 
-    if (scentsOre(this.pilot.tiers)) {
+    if (this.pilot.skills.has("hunt")) {
       targets.push(...this.loadedRivals(), ...this.nearCore(now));
     }
 

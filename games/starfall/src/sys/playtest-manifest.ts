@@ -1,7 +1,7 @@
 import { publishPlaytest } from "@vibedgames/playtest";
 
 import { SHIP_DEAD_ZONE, SHIP_THRUST_RAMP } from "../shared/constants.ts";
-import { PATHS, PATH_SPECS } from "../shared/upgrades.ts";
+import { PATHS, TREES } from "../shared/upgrades.ts";
 import type { Diagnostics } from "../shared/diag.ts";
 
 const FULL_THRUST_REACH = SHIP_DEAD_ZONE + SHIP_THRUST_RAMP;
@@ -101,22 +101,34 @@ const collect = (game: Diagnostics | null) => {
   );
 };
 
-const buys = Object.fromEntries(
-  PATHS.map((path, i) => [
-    `buy_${path}`,
+const picks = PATHS.map((path, i) => {
+  const { branches, name, trunk } = TREES[path];
+  const order = branches.map((b) => b.skills.join(" > ")).join(" or ");
+
+  return [
+    `pick_${path}`,
     {
-      description: `Buy the next ${PATH_SPECS[path].name} tier. Only when game.docked and game.buyable lists "${path}".`,
+      description: `In a shop: mark the next skill on the ${name} tree (${trunk}, then ${order}). Again marks the next one it could be.`,
       keys: [`Digit${i + 1}`],
     },
-  ]),
-);
+  ] as const;
+});
+
+const shopping = {
+  ...Object.fromEntries(picks),
+  buy: {
+    description:
+      "Buy the marked skill. Only when game.docked and game.buyable is not empty. A choice that shuts others needs it twice.",
+    keys: ["Enter"],
+  },
+};
 
 export const publishStarfallPlaytest = () => {
   publishPlaytest<Diagnostics>({
-    actions: buys,
+    actions: shopping,
     goal: [
       "Top-down space shooter and mining game in 10-minute rounds. Raise game.score: kills are worth 5-28, and every piece of ore you scoop scores 1 (IRON), 3 (LUMEN) or 8 (CORE). Shots dig rock and free the ore in it. Ore buys upgrades at shops; dying drops everything you carry and costs ~2.5 s, but keeps your upgrades.",
-      "game.ore is how much you carry, game.buyable the upgrade paths it pays for. When buyable is not empty, use `shop` to fly to game.shop, then a `buy_*` action once game.docked. Inside a shop nothing can hurt you and you cannot fire. The second tier of a path locks the others at their first.",
+      "game.ore is how much you carry, game.buyable the skills it pays for. When buyable is not empty, use `shop` to fly to game.shop, then `pick_*` and `buy` once game.docked. Inside a shop nothing can hurt you and you cannot fire. The second skill on a tree locks the others at their first.",
       "game.shield is your health (game.shieldMax full); it refills after ~2.5 s without damage, and at 0 the next hit kills. Asteroids, enemy hulls and enemy shots all drain it on contact. game.invulnerable = nothing can hurt you right now. While game.alive is false you are waiting to respawn and no move matters.",
       "game.target is what `attack` shoots (dx/dy from the ship, +dx right, +dy down; dist px; aimErrorDeg = how far the nose is off it, under ~6 means shots are landing). game.threats lists the nearest dangers, tightest first: gap = free px between hulls, closing = px/s towards you (negative = moving away). game.pickups are the nearest ore/weapons/shield mods/boosters.",
       "Default to `attack`. Your view is ~200 ms old, so act early: pick `evade` once threats[0].gap is under ~110 with closing above 0, or under ~60 regardless, or when shield is below 35 and any threat gap is under ~200; go back to `attack` as soon as the gap opens past ~150. Pick `collect` when a pickup is within ~400 px and no threat gap is under ~110.",

@@ -11,14 +11,15 @@ import {
   SIPHON_HEAL_ASTEROID,
   SIPHON_HEAL_ENEMY,
   SIPHON_HEAL_PLAYER,
-  baseWeaponForLevel,
   comboMult,
-  scaleWeaponForLevel,
 } from "../shared/constants.ts";
-import { gunLevel, hullLevel, shieldMax } from "../shared/upgrades.ts";
+import { gunsOf, ownGun, scalePickup } from "../shared/guns.ts";
+import { hullLevel, shieldMax } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { dist2 } from "./geometry.ts";
 import type { Shield } from "./shield.ts";
+
+const MEND_PER_ORE = 4;
 
 /** Scene input + late-built collaborators progression feeds back into. */
 export interface ProgressionHooks {
@@ -102,7 +103,7 @@ export class Progression {
     x = this.pilot.shipX,
     y = this.pilot.shipY,
   ) {
-    if (this.hooks.shield().shieldMod === "siphon" && this.pilot.alive) {
+    if (this.hooks.shield().wears("siphon") && this.pilot.alive) {
       const heal = SIPHON_HEAL[kind];
       this.hooks.shield().shieldHp = Math.min(
         this.hooks.shield().overhealMax,
@@ -127,7 +128,7 @@ export class Progression {
       dist2(x, y, this.pilot.shipX, this.pilot.shipY) <= LEECH_FIELD_RANGE * LEECH_FIELD_RANGE
     ) {
       this.hooks.shield().shieldHp = Math.min(
-        shieldMax(this.pilot.tiers),
+        shieldMax(this.pilot.skills),
         this.hooks.shield().shieldHp + LEECH_FIELD_HEAL,
       );
       this.fx.sparks(this.pilot.shipX, this.pilot.shipY, 3, SHIELD_MOD_SPECS.leech.tint, {
@@ -173,6 +174,16 @@ export class Progression {
     this.roundScore += amount;
   }
 
+  /** Ore came aboard: PATCHWORK turns it into shield. */
+  mend(count: number, now: number) {
+    const shield = this.hooks.shield();
+
+    if (this.pilot.skills.has("mend") && this.pilot.alive && shield.shieldHp < shield.max) {
+      shield.shieldHp = Math.min(shield.max, shield.shieldHp + MEND_PER_ORE * count);
+      shield.siphonPulseUntil = now + 200;
+    }
+  }
+
   /** A shop just fitted something: the hull shows it, and it sounds paid for. */
   fitted(now: number, label: string) {
     this.applyBaseLoadout(now);
@@ -182,7 +193,7 @@ export class Progression {
     this.fx.hullUpgrade(
       this.pilot.shipX,
       this.pilot.shipY,
-      shipHullPoints(hullLevel(this.pilot.tiers)),
+      shipHullPoints(hullLevel(this.pilot.skills)),
       this.pilot.shipAngle,
       label,
     );
@@ -201,14 +212,14 @@ export class Progression {
    *  unscaled base, so it never compounds; otherwise the ship's own gun. Called
    *  on a purchase, a respawn, a death and a special's expiry. */
   applyBaseLoadout(now: number) {
-    const level = gunLevel(this.pilot.tiers);
+    const guns = gunsOf(this.pilot.skills);
 
     if (this.pilot.weaponUntil > now && this.pilot.specialBase) {
-      this.pilot.weapon = scaleWeaponForLevel(this.pilot.specialBase, level);
+      this.pilot.weapon = scalePickup(this.pilot.specialBase, guns);
     } else {
       this.pilot.specialBase = null;
       this.pilot.weaponUntil = 0;
-      this.pilot.weapon = baseWeaponForLevel(level);
+      this.pilot.weapon = ownGun(guns);
     }
   }
 }

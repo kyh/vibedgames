@@ -5,6 +5,8 @@ import type { BoostNetState, PlayerNetState, SharedState } from "../shared/const
 import { playerToWire } from "../shared/wire.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
+import { isVeiled } from "../sys/perks.ts";
+import type { Perks } from "../sys/perks.ts";
 import type { Progression } from "../sys/progression.ts";
 import type { RemoteFire } from "../sys/remote-fire.ts";
 import { CUT_EVENT } from "../sys/rocks.ts";
@@ -31,6 +33,7 @@ export interface PlayerNetDeps {
   remoteFire: RemoteFire;
   rocks: Rocks;
   roster: PeerRoster;
+  perks: Perks;
 }
 
 /** My ship on the wire — a fixed-rate push of flat primitives, stamped with server time for the receivers' interpolation — and the inbound event router: other players' shots, kill credit, and host intents when I am host. */
@@ -59,6 +62,8 @@ export class PlayerNet {
 
   private readonly roster: PeerRoster;
 
+  private readonly perks: Perks;
+
   constructor(deps: PlayerNetDeps) {
     this.world = deps.world;
     this.pilot = deps.pilot;
@@ -71,6 +76,7 @@ export class PlayerNet {
     this.remoteFire = deps.remoteFire;
     this.rocks = deps.rocks;
     this.roster = deps.roster;
+    this.perks = deps.perks;
   }
 
   /** `elapsedMs`: real wall-clock time since the last frame. */
@@ -114,8 +120,9 @@ export class PlayerNet {
       streak: this.progress.streak,
       t: this.link.serverNow(),
       tesla: this.weapons.teslaActive(now),
-      tiers: this.pilot.tiers,
-      twin: boosts.has("twin"),
+      skills: this.pilot.skills,
+      twin: this.weapons.droneOut(),
+      veiled: isVeiled(this.pilot, now),
       vx: this.pilot.shipVX,
       vy: this.pilot.shipVY,
       weaponName: this.pilot.weapon.name,
@@ -142,7 +149,7 @@ export class PlayerNet {
 
     if (event === "player_killed") {
       if (asWireRecord(payload)?.killerId === this.link.myId) {
-        this.progress.registerKill(POINTS.PLAYER_KILL, simNow(), "player");
+        this.killedPlayer(from);
       }
 
       return;
@@ -178,9 +185,21 @@ export class PlayerNet {
       this.hostCombat.hostSpill(from, batch.spill, now);
     }
 
+    if (batch.knock && batch.round === this.rocks.round) {
+      this.hostCombat.hostKnock(from, batch.knock, now);
+    }
+
     for (const pull of batch.pulls) {
       this.world.pulls.push({ id: entityId(), until: now + pull.ms, x: pull.x, y: pull.y });
     }
+  }
+
+  private killedPlayer(id: string) {
+    const st = this.link.peerStates.get(id);
+    const at = st ? { x: st.x, y: st.y } : { x: this.pilot.shipX, y: this.pilot.shipY };
+    const now = simNow();
+    this.progress.registerKill(POINTS.PLAYER_KILL, now, "player", at.x, at.y);
+    this.perks.onKill({ id, kind: "player" }, at, now);
   }
 
   private hostLeft(payload: WireValue) {

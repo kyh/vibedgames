@@ -1,8 +1,15 @@
 import { sfx } from "../audio/sfx.ts";
 import { SHOP_GUARD_MS } from "../shared/constants.ts";
 import type { Vec } from "../shared/constants.ts";
-import { PATHS, buyTier, committedTo, offer, tierName } from "../shared/upgrades.ts";
-import type { Path } from "../shared/upgrades.ts";
+import {
+  SKILLS,
+  buySkill,
+  buyable,
+  committedTo,
+  placeOf,
+  stripSkills,
+} from "../shared/upgrades.ts";
+import type { Skill } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Progression } from "./progression.ts";
 import type { Rocks } from "./rocks.ts";
@@ -87,20 +94,17 @@ export class Shops {
     return best;
   }
 
-  /** The hold pays for the next step right now: any path's until one is
-   *  picked, then that path's alone. */
+  /** The hold pays for a skill right now: on any path until one is picked,
+   *  then on that path alone. */
   canBuy() {
-    const { hold, tiers } = this.pilot;
+    const { hold, skills } = this.pilot;
+    const picked = committedTo(skills);
 
-    const picked = committedTo(tiers);
-    const wanted = picked === null ? PATHS : [picked];
-
-    return wanted.some((path) => offer(tiers, hold, path) === "ready");
+    return buyable(skills, hold).some((skill) => picked === null || placeOf(skill).path === picked);
   }
 
-  /** Buy the next tier of a path here. False (and it sounds refused) when it
-   *  is not on offer. */
-  buy(path: Path, now: number) {
+  /** Buy a skill here. False (and it sounds refused) when it is not on offer. */
+  buy(skill: Skill, now: number) {
     const { pilot } = this;
 
     if (!this.dock) {
@@ -109,14 +113,29 @@ export class Shops {
 
     const before = this.shield.max;
 
-    if (!buyTier(pilot.tiers, pilot.hold, path)) {
+    if (!buySkill(pilot.skills, pilot.hold, skill)) {
       sfx.play("shield_low", { priority: "local", rate: 0.7 });
 
       return false;
     }
 
     this.shield.shieldHp += this.shield.max - before;
-    this.progress.fitted(now, tierName(path, pilot.tiers[path]));
+    this.progress.fitted(now, SKILLS[skill].name);
+
+    return true;
+  }
+
+  /** Sell every skill back here for part of its price. */
+  strip(now: number) {
+    const { pilot } = this;
+
+    if (!this.dock || pilot.skills.size === 0) {
+      return false;
+    }
+
+    stripSkills(pilot.skills, pilot.hold);
+    this.shield.shieldHp = Math.min(this.shield.shieldHp, this.shield.max);
+    this.progress.fitted(now, "STRIPPED");
 
     return true;
   }

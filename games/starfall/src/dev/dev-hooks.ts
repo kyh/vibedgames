@@ -14,7 +14,6 @@ import {
   WEAPONS_SPECIAL,
   arenaIntensity,
   eliteHp,
-  scaleWeaponForLevel,
   spawnEnemyState,
   spawnItemState,
 } from "../shared/constants.ts";
@@ -30,13 +29,13 @@ import type {
 import { ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
 import { CELL } from "../shared/terrain.ts";
 import type { LooseOre, Terrain } from "../shared/terrain.ts";
-import { gunLevel } from "../shared/upgrades.ts";
-import type { Path, Tiers } from "../shared/upgrades.ts";
+import { gunsOf, scalePickup } from "../shared/guns.ts";
+import type { Skill } from "../shared/upgrades.ts";
 
 /** Diag snapshot surfaced to headless reviewers via `__starfall.summary()`. */
 export interface StarfallSummary {
   alive: boolean;
-  tiers: Tiers;
+  skills: Skill[];
   hold: Partial<Record<string, number>>;
   runPoints: number;
   streak: number;
@@ -103,7 +102,9 @@ export interface StarfallDevHooks {
   spawnBeacon: (x?: number, y?: number, chargeS?: number, activeS?: number) => boolean;
   setArenaEpoch: (epochMs: number) => void;
   /** Buy at the shop I am in. */
-  buy: (path: Path) => boolean;
+  buy: (skill: Skill) => boolean;
+  /** Fit skills for free, wherever I am. */
+  fit: (skills: Skill[]) => void;
   grantOre: (iron: number, lumen: number, core: number) => void;
   intensity: () => number;
   summary: () => StarfallSummary;
@@ -158,7 +159,17 @@ export const installDevHooks = (scene: SceneInternals) => {
   const roundT = () => Math.max(0, (simNow() - scene.rocks.roundStart) / 1000);
 
   window.__starfall = {
-    buy: (path) => scene.shops.buy(path, simNow()),
+    buy: (skill) => scene.shops.buy(skill, simNow()),
+    fit: (skills) => {
+      scene.pilot.skills.clear();
+
+      for (const skill of skills) {
+        scene.pilot.skills.add(skill);
+      }
+
+      scene.progress.applyBaseLoadout(simNow());
+      scene.shield.shieldHp = scene.shield.max;
+    },
     client: scene.link.rawClient,
     cut: (x, y, radius, power) => scene.rocks.cut(x, y, radius, power, simNow()),
     damage: (amount: number) =>
@@ -238,7 +249,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       }
 
       scene.pilot.specialBase = weapon;
-      scene.pilot.weapon = scaleWeaponForLevel(weapon, gunLevel(scene.pilot.tiers));
+      scene.pilot.weapon = scalePickup(weapon, gunsOf(scene.pilot.skills));
       scene.pilot.weaponUntil = simNow() + SPECIAL_WEAPON_DURATION_MS;
       scene.weapons.windupAcc = 0;
     },
@@ -406,7 +417,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       shops: scene.rocks.terrain.shops,
       shieldHp: Math.round(scene.shield.shieldHp * 10) / 10,
       streak: scene.progress.streak,
-      tiers: { ...scene.pilot.tiers },
+      skills: [...scene.pilot.skills],
       weapon: scene.pilot.weapon.name,
       weaponUntil: scene.pilot.weaponUntil,
       windup: scene.weapons.windupFrac(),

@@ -3,7 +3,7 @@ import type { SharedState } from "../shared/constants.ts";
 import type { Contact, Diagnostics, Target } from "../shared/diag.ts";
 import type { Terrain } from "../shared/terrain.ts";
 import { ORE_SPECS } from "../shared/ore.ts";
-import { PATHS, offer } from "../shared/upgrades.ts";
+import { buyable } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 
 const ENEMY_PRIORITY_RANGE = 520;
@@ -165,7 +165,7 @@ export const senseSurroundings = (
 
   diag.shop = shop[0] ?? null;
   diag.docked = terrain.shopAt(me.x, me.y) !== null;
-  diag.buyable = PATHS.filter((path) => offer(pilot.tiers, pilot.hold, path) === "ready");
+  diag.buyable = buyable(pilot.skills, pilot.hold);
   diag.walls.left = Math.round(pilot.shipX);
   diag.walls.right = Math.round(world.playW - pilot.shipX);
   diag.walls.up = Math.round(pilot.shipY);

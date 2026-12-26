@@ -22,6 +22,9 @@ export type Hold = Map<number, number>;
  *  so none is lost on the way. */
 export const HOLD_KIND_MAX = 999;
 
+/** Most pieces of one kind a single raider's hit shakes loose (PLUNDER). */
+export const KNOCK_MAX = 8;
+
 const PACK_STEP = HOLD_KIND_MAX + 1;
 
 /** A hold as one number, for the wire. */

@@ -41,6 +41,9 @@ const BITES = new Map<string, RockBite>([
   ["SEEKER SWARM", bite(26, 80)],
   ["CHAIN REACTOR", bite(40, 130)],
   ["PLASMA STORM", bite(40, 80)],
+  ["SHRAPNEL", bite(24, 60)],
+  ["CRATER CHARGE", bite(84, 110)],
+  ["SHOCKWAVE", bite(110, 80)],
 ]);
 
 const GUN_BITE = bite(37, 70);

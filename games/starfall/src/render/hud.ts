@@ -1,5 +1,5 @@
 import { holdTotal } from "../shared/ore.ts";
-import { newTiers, nextCost, packTiers } from "../shared/upgrades.ts";
+import { FIRST_COST } from "../shared/upgrades.ts";
 import { Math as PhaserMath } from "phaser";
 import type Phaser from "phaser";
 import { sfx } from "../audio/sfx.ts";
@@ -17,8 +17,6 @@ import {
   RESPAWN_DELAY_MS,
   ROUND_LAST_S,
   ROUND_LENGTH_S,
-  ROUND_PULSE_AT_S,
-  ROUND_PULSE_S,
   ROUND_RECAP_SHOW_S,
   SHIELD_LOW_FRACTION,
   SHIELD_MAX,
@@ -70,8 +68,6 @@ export interface HudDeps {
 
 const COUNT_FROM_S = 10;
 const LAST_CALL_S = 8;
-
-const FIRST_COST = nextCost(newTiers(), "gunner")[0]?.[1] ?? 0;
 
 /** The DOM HUD and minimap: boss bar, weapon/shield/mod/boost/combo readouts, player count, the death overlay with recovery card, round standings/recap, and the battle presentation directors. */
 export class Hud {
@@ -138,13 +134,9 @@ export class Hud {
 
   recoveryLoadoutEl: HTMLElement | null = null;
 
-  roundEl: HTMLElement | null = null;
-
   recapEl: HTMLElement | null = null;
 
   pulseEl: HTMLElement | null = null;
-
-  private lastRoundLine = "";
 
   private lastPulseText = "";
 
@@ -210,7 +202,6 @@ export class Hud {
     this.recoveryProgressEl = document.querySelector("#recovery-progress");
     this.recoveryFillEl = document.querySelector("#recovery-fill");
     this.recoveryLoadoutEl = document.querySelector("#recovery-loadout");
-    this.roundEl = document.querySelector("#round");
     this.recapEl = document.querySelector("#recap");
     this.pulseEl = document.querySelector("#pulse");
   }
@@ -273,7 +264,7 @@ export class Hud {
         px = this.pilot.shipX;
         py = this.pilot.shipY;
       } else {
-        if (!st || !st.alive) {
+        if (!st || !st.alive || st.veiled) {
           continue;
         }
 
@@ -337,8 +328,8 @@ export class Hud {
     this.showRecap(this.rocks.round, this.roundStandings(), now);
   }
 
-  /** Per-frame round clock: the persistent HUD line, the standings pulses and
-   *  recap expiry. Every write is DOM; the sim never stops for any of it. */
+  /** Per-frame round clock: the last-minute calls and recap expiry. Every write
+   *  is DOM; the sim never stops for any of it. */
   tickRound(now: number) {
     const rel = Math.max(0, (now - this.rocks.roundStart) / 1000);
 
@@ -346,36 +337,16 @@ export class Hud {
       this.recapEl.style.opacity = now < this.recapUntil ? "1" : "0";
     }
 
-    const rows = this.roundStandings();
-    const myRank = rows.findIndex((r) => r.id === this.link.myId) + 1;
     const remS = Math.max(0, Math.ceil(ROUND_LENGTH_S - rel));
-
-    let line =
-      `ROUND ${this.rocks.round + 1} · ${Math.floor(remS / 60)}:${String(remS % 60).padStart(2, "0")}` +
-      ` · ${fmtPts(Math.round(this.progress.roundScore))} PTS`;
-
-    if (rows.length > 1 && myRank > 0) {
-      line += ` · ${ordinal(myRank)}`;
-    }
-
-    if (line !== this.lastRoundLine) {
-      this.lastRoundLine = line;
-      setText(this.roundEl, line);
-    }
-
-    const bossLive = this.world.enemies.some((e) => e.kind === "dreadnought");
-    const inPulse = ROUND_PULSE_AT_S.some((at) => rel >= at && rel < at + ROUND_PULSE_S);
-    const last = remS <= ROUND_LAST_S;
-    const urgent = remS <= COUNT_FROM_S || (last && remS > ROUND_LAST_S - LAST_CALL_S);
-    const showPulse = (urgent || (inPulse && !bossLive)) && now >= this.recapUntil;
-    this.roundEl?.classList.toggle("last", last);
+    const last = remS <= ROUND_LAST_S && remS > ROUND_LAST_S - LAST_CALL_S;
+    const showPulse = (last || remS <= COUNT_FROM_S) && now >= this.recapUntil;
 
     if (this.pulseEl) {
       this.pulseEl.style.opacity = showPulse ? "1" : "0";
     }
 
     if (showPulse) {
-      const text = urgent ? this.lastCall(remS) : this.pulseText(rows, myRank);
+      const text = this.lastCall(remS);
 
       if (text !== this.lastPulseText) {
         this.lastPulseText = text;
@@ -390,24 +361,6 @@ export class Hud {
     }
 
     return holdTotal(this.pilot.hold) > 0 ? "LAST MINUTE · SPEND YOUR ORE" : "LAST MINUTE";
-  }
-
-  private pulseText(rows: { id: string; pts: number }[], myRank: number) {
-    const [leader] = rows;
-
-    if (rows.length > 1 && myRank > 0 && leader) {
-      if (myRank === 1) {
-        return `1ST · ${fmtPts(leader.pts - (rows[1]?.pts ?? 0))} AHEAD`;
-      }
-
-      const gap = leader.pts - Math.round(this.progress.roundScore);
-
-      return `${ordinal(myRank)} · ${fmtPts(gap)} BEHIND ${callsign(leader.id)}`;
-    }
-
-    const best = this.roundBest > 0 ? ` · SESSION BEST ${fmtPts(this.roundBest)}` : "";
-
-    return `${fmtPts(Math.round(this.progress.roundScore))} PTS${best}`;
   }
 
   private showRecap(completedNum: number, rows: { id: string; pts: number }[], now: number) {
@@ -465,7 +418,7 @@ export class Hud {
         !this.link.frozen,
       mastery: this.pilot.mastery.state,
       now,
-      tiers: this.pilot.tiers,
+      skills: this.pilot.skills,
       weaponUntil: this.pilot.weaponUntil,
     });
 
@@ -478,7 +431,7 @@ export class Hud {
       this.pilot.hold,
       presentation && this.pilot.spawned && !this.link.paused,
       now,
-      packTiers(this.pilot.tiers) === 0 ? FIRST_COST : null,
+      this.pilot.skills.size === 0 ? FIRST_COST : null,
     );
     const inFlight = presentation && this.pilot.spawned && this.pilot.alive && !this.link.paused;
 
@@ -493,7 +446,9 @@ export class Hud {
     this.updateBoostsHud(now);
     this.updateComboHud(now);
     const n = Object.keys(this.link.peers).length;
-    setText(this.playersEl, this.playersLabel(n));
+    const label = this.playersLabel(n);
+    setText(this.playersEl, label);
+    this.playersEl?.parentElement?.toggleAttribute("hidden", label === "");
     this.updateRecovery(now, presentation);
   }
 
@@ -645,7 +600,7 @@ export class Hud {
 
   private playersLabel(n: number) {
     if (this.link.offline) {
-      return "solo · offline";
+      return "";
     }
 
     if (this.link.connected) {

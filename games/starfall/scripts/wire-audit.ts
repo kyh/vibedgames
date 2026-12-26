@@ -1,4 +1,6 @@
 import { applyPatch, diffState } from "@vibedgames/multiplayer";
+import { gunsOf, ownGun, scalePickup } from "../src/shared/guns.ts";
+import { downTree } from "../src/shared/upgrades.ts";
 import type { JsonValue } from "@vibedgames/multiplayer";
 
 import { FIRE_BASE, encodeFire } from "../src/net/fire-wire.ts";
@@ -15,8 +17,6 @@ import {
   WORLD_H,
   WORLD_NET_HZ,
   WORLD_W,
-  baseWeaponForLevel,
-  scaleWeaponForLevel,
 } from "../src/shared/constants.ts";
 import type {
   EnemyState,
@@ -422,6 +422,9 @@ for (let i = 1; i <= TICKS; i += 1) {
 const worldAvg = worldTotal / TICKS;
 const syncBytes = bytes(shared7);
 
+const GUNNER_BUILD = downTree("gunner", 4);
+const GUNS = gunsOf(GUNNER_BUILD);
+
 const player: (i: number) => PlayerNetState = (i) => ({
   alive: true,
   angle: (i * 0.05) % (Math.PI * 2),
@@ -441,8 +444,9 @@ const player: (i: number) => PlayerNetState = (i) => ({
   streak: 41,
   t: EPOCH + 1234.567 + (i * 1000) / PLAYER_NET_HZ,
   tesla: false,
-  tiers: { gunner: 3, miner: 1, raider: 1, tank: 1 },
+  skills: GUNNER_BUILD,
   twin: false,
+  veiled: false,
   vx: 287.123 - i,
   vy: -41.987 + i,
   weaponName: "CHAIN REACTOR",
@@ -470,15 +474,15 @@ const playerAvg = playerTotal / PLAYER_SAMPLES;
 const fireSpec: (weaponIdx: number | null, lock: boolean) => FireSpec = (weaponIdx, lock) => {
   const weapon =
     weaponIdx === null
-      ? baseWeaponForLevel(3)
-      : scaleWeaponForLevel(WEAPONS_SPECIAL[weaponIdx] ?? baseWeaponForLevel(3), 3);
+      ? ownGun(GUNS)
+      : scalePickup(WEAPONS_SPECIAL[weaponIdx] ?? ownGun(GUNS), GUNS);
 
   return {
     angle: 2.3456789,
     chain: null,
     code: weaponIdx ?? FIRE_BASE,
     kind: "volley",
-    level: 3,
+    guns: GUNS,
     lock: lock ? { id: "k3j9x0ab", kind: "enemy" } : null,
     seed: 31_415,
     t: EPOCH + 1234.567,

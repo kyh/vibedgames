@@ -1,6 +1,6 @@
 import type { PlayerNetState } from "./constants.ts";
 import { packHold } from "./ore.ts";
-import { packTiers } from "./upgrades.ts";
+import { packSkills } from "./upgrades.ts";
 
 /** 0.1px — positions. */
 export const q1 = (n: number) => Math.round(n * 10) / 10;
@@ -33,7 +33,8 @@ export const playerToWire = (s: PlayerNetState) => ({
   t: Math.round(s.t),
   tesla: s.tesla,
   twin: s.twin,
-  up: packTiers(s.tiers),
+  up: packSkills(s.skills),
+  veiled: s.veiled,
   vx: Math.round(s.vx),
   vy: Math.round(s.vy),
   weaponName: s.weaponName,

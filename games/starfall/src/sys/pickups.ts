@@ -14,10 +14,10 @@ import {
   SPECIAL_WEAPON_DURATION_MS,
   WEAPONS_SPECIAL,
   WEAPON_DEFAULT,
-  scaleWeaponForLevel,
 } from "../shared/constants.ts";
 import type { ItemState, ShardState, SharedState } from "../shared/constants.ts";
-import { gunLevel, scoopReach, shieldMax } from "../shared/upgrades.ts";
+import { gunsOf, scalePickup } from "../shared/guns.ts";
+import { scoopReach, shieldMax } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Cargo } from "./cargo.ts";
@@ -206,7 +206,7 @@ export class Pickups {
       );
     } else {
       this.pilot.specialBase = weapon;
-      this.pilot.weapon = scaleWeaponForLevel(weapon, gunLevel(this.pilot.tiers));
+      this.pilot.weapon = scalePickup(weapon, gunsOf(this.pilot.skills));
       this.pilot.weaponUntil = now + SPECIAL_WEAPON_DURATION_MS;
       this.weapons.windupAcc = 0;
     }
@@ -246,7 +246,7 @@ export class Pickups {
     const kind = BOOSTER_KINDS[boosterIdx] ?? "repair";
 
     if (kind === "repair") {
-      this.shield.shieldHp = Math.max(this.shield.shieldHp, shieldMax(this.pilot.tiers));
+      this.shield.shieldHp = Math.max(this.shield.shieldHp, shieldMax(this.pilot.skills));
       this.shield.lastDamageAt = 0;
       this.shield.repairSweepUntil = now + 200;
       sfx.play("shield_regen");
@@ -297,7 +297,7 @@ export class Pickups {
       return;
     }
 
-    const r2 = scoopReach(this.pilot.tiers) ** 2;
+    const r2 = scoopReach(this.pilot.skills) ** 2;
     const { shards } = this.world;
 
     for (let i = shards.length - 1; i >= 0; i -= 1) {

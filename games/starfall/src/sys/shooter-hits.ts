@@ -18,6 +18,7 @@ import { beamHitsCircle } from "./beam.ts";
 import type { Beam } from "./beam.ts";
 import type { BeamOwner, BeamSim } from "./beam-sim.ts";
 import { DEG } from "./geometry.ts";
+import type { Perks } from "./perks.ts";
 import type { Progression } from "./progression.ts";
 import type { Weapons } from "./weapons.ts";
 
@@ -31,6 +32,8 @@ export interface ShooterHitsDeps {
   sim: BeamSim;
   progress: Progression;
   intents: HostIntents;
+  /** Built after the hits; resolved at call time. */
+  perks: () => Perks;
 }
 
 interface HitPass {
@@ -64,6 +67,8 @@ export class ShooterHits {
 
   private readonly intents: HostIntents;
 
+  private readonly perks: () => Perks;
+
   constructor(deps: ShooterHitsDeps) {
     this.world = deps.world;
     this.pilot = deps.pilot;
@@ -72,6 +77,7 @@ export class ShooterHits {
     this.sim = deps.sim;
     this.progress = deps.progress;
     this.intents = deps.intents;
+    this.perks = deps.perks;
   }
 
   private recordMasteryContact(beam: Beam, enemyId: string, now: number) {
@@ -96,6 +102,7 @@ export class ShooterHits {
 
     this.predictedKills.set(id, now);
     this.progress.registerKill(xp, now, kind, x, y);
+    this.perks().onKill(kind === "ufo" ? { kind } : { id, kind }, { x, y }, now);
 
     return true;
   }

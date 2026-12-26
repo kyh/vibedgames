@@ -17,14 +17,14 @@ import {
   WEAPON_DEFAULT,
   bossHp,
   eliteHp,
-  scaleWeaponForLevel,
   spawnEnemyState,
   spawnItemState,
   spawnOpeningAsteroid,
 } from "../shared/constants.ts";
 import type { ItemDrop } from "../shared/constants.ts";
 import { ORE_LUMEN } from "../shared/ore.ts";
-import { TIER_MAX, gunLevel, newTiers, tierName } from "../shared/upgrades.ts";
+import { gunsOf, scalePickup } from "../shared/guns.ts";
+import { SKILLS, TIER_MAX, downTree, pathDepth } from "../shared/upgrades.ts";
 import { newBeam } from "../sys/beam.ts";
 import { dist2 } from "../sys/geometry.ts";
 import type { SceneInternals } from "../scenes/game-scene.ts";
@@ -62,8 +62,11 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
       scene.view.asteroidObjs.clear();
     },
     buyGun: () => {
-      scene.pilot.tiers.gunner = Math.min(TIER_MAX, scene.pilot.tiers.gunner + 1);
-      scene.progress.fitted(simNow(), tierName("gunner", scene.pilot.tiers.gunner));
+      const depth = Math.min(TIER_MAX, pathDepth(scene.pilot.skills, "gunner") + 1);
+      const [...fitted] = downTree("gunner", depth);
+      const newest = fitted.at(-1) ?? "twin";
+      scene.pilot.skills.add(newest);
+      scene.progress.fitted(simNow(), SKILLS[newest].name);
     },
     clearWorld: () => {
       sfx.stopAll();
@@ -153,7 +156,7 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
       }
 
       scene.pilot.specialBase = weapon;
-      scene.pilot.weapon = scaleWeaponForLevel(weapon, gunLevel(scene.pilot.tiers));
+      scene.pilot.weapon = scalePickup(weapon, gunsOf(scene.pilot.skills));
       scene.pilot.weaponUntil = simNow() + SPECIAL_WEAPON_DURATION_MS;
       scene.weapons.windupAcc = 0;
       scene.weapons.shootCooldown = 0;
@@ -192,7 +195,12 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
       }
     },
     setGun: (level) => {
-      scene.pilot.tiers = { ...newTiers(), gunner: level - 1 };
+      scene.pilot.skills.clear();
+
+      for (const skill of downTree("gunner", level - 1)) {
+        scene.pilot.skills.add(skill);
+      }
+
       scene.pilot.weaponUntil = 0;
       scene.progress.applyBaseLoadout(simNow());
     },

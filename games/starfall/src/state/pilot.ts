@@ -1,8 +1,7 @@
-import { baseWeaponForLevel } from "../shared/constants.ts";
 import type { BoosterKind, Vec, Weapon } from "../shared/constants.ts";
+import { BARE_GUNS, ownGun } from "../shared/guns.ts";
 import type { Hold } from "../shared/ore.ts";
-import { newTiers } from "../shared/upgrades.ts";
-import type { Tiers } from "../shared/upgrades.ts";
+import type { Skill } from "../shared/upgrades.ts";
 import { WeaponMastery } from "../shared/weapon-mastery.ts";
 
 /** My ship: pose, life cycle and loadout. One mutable record the scene owns
@@ -37,7 +36,7 @@ export interface Pilot {
    *  gun level so specials grow with you without compounding. */
   specialBase: Weapon | null;
   /** Upgrades bought this round. */
-  tiers: Tiers;
+  readonly skills: Set<Skill>;
   /** Ore aboard, by kind: what shops take, and what a death drops. */
   hold: Hold;
   /** Timed boosters by kind → expiry; stack across kinds, mirrored on the wire. */
@@ -64,7 +63,7 @@ export const newPilot: () => Pilot = () => ({
   spawned: false,
   specialBase: null,
   thrust: 0,
-  tiers: newTiers(),
-  weapon: baseWeaponForLevel(1),
+  skills: new Set(),
+  weapon: ownGun(BARE_GUNS),
   weaponUntil: 0,
 });
