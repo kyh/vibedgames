@@ -15,8 +15,6 @@ import {
   arenaIntensity,
   eliteHp,
   scaleWeaponForLevel,
-  roundIdx,
-  roundRelT,
   spawnEnemyState,
   spawnItemState,
 } from "../shared/constants.ts";
@@ -32,7 +30,7 @@ import type {
 import { ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
 import type { LooseOre } from "../shared/terrain.ts";
 import { gunLevel } from "../shared/upgrades.ts";
-import type { Tiers } from "../shared/upgrades.ts";
+import type { Path, Tiers } from "../shared/upgrades.ts";
 
 /** Diag snapshot surfaced to headless reviewers via `__starfall.summary()`. */
 export interface StarfallSummary {
@@ -61,6 +59,8 @@ export interface StarfallSummary {
   /** Other players' shots this client is flying (rebuilt from fire events). */
   remoteBeams: number;
   isHost: boolean;
+  docked: boolean;
+  shops: readonly Vec[];
   intensity: number;
   now: number;
   recovery: { remainingMs: number; protectionMs: number; recapUntil: number };
@@ -101,6 +101,9 @@ export interface StarfallDevHooks {
   fire: () => void;
   spawnBeacon: (x?: number, y?: number, chargeS?: number, activeS?: number) => boolean;
   setArenaEpoch: (epochMs: number) => void;
+  /** Buy at the shop I am in. */
+  buy: (path: Path) => boolean;
+  grantOre: (iron: number, lumen: number, core: number) => void;
   intensity: () => number;
   summary: () => StarfallSummary;
   /** Put my ship down at a point (nearest open space is not looked for). */
@@ -124,7 +127,10 @@ export const installDevHooks = (scene: SceneInternals) => {
     return;
   }
 
+  const roundT = () => Math.max(0, (simNow() - scene.rocks.roundStart) / 1000);
+
   window.__starfall = {
+    buy: (path) => scene.shops.buy(path, simNow()),
     client: scene.link.rawClient,
     cut: (x, y, radius, power) => scene.rocks.cut(x, y, radius, power, simNow()),
     damage: (amount: number) =>
@@ -174,6 +180,14 @@ export const installDevHooks = (scene: SceneInternals) => {
         scene.pilot.boosts.set(kind, simNow() + BOOSTER_SPECS[kind].durationMs);
       }
     },
+    grantOre: (iron: number, lumen: number, core: number) => {
+      const { hold } = scene.pilot;
+      const counts = [iron, lumen, core];
+
+      for (const [i, kind] of [...ORE_SPECS.keys()].entries()) {
+        hold.set(kind, (hold.get(kind) ?? 0) + (counts[i] ?? 0));
+      }
+    },
     grantShield: (raw: string) => {
       const lowered = raw.toLowerCase();
       const kind = SHIELD_MOD_KINDS.find((k) => k === lowered);
@@ -200,7 +214,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       scene.pilot.weaponUntil = simNow() + SPECIAL_WEAPON_DURATION_MS;
       scene.weapons.windupAcc = 0;
     },
-    intensity: () => arenaIntensity(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
+    intensity: () => arenaIntensity(roundT()),
     scene: {
       get hostSnapshotReady() {
         return scene.link.hostSnapshotReady;
@@ -269,7 +283,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       const e = spawnEnemyState(kind, x ?? scene.pilot.shipX + 320, y ?? scene.pilot.shipY);
 
       if (ELITE_HP_BASE.has(kind)) {
-        e.hp = eliteHp(kind, roundRelT((simNow() - scene.world.arenaEpoch) / 1000));
+        e.hp = eliteHp(kind, roundT());
         e.maxHp = e.hp;
       }
 
@@ -318,12 +332,13 @@ export const installDevHooks = (scene: SceneInternals) => {
       asteroids: scene.world.asteroids.length,
       beams: scene.weapons.beams.length,
       boosts: scene.net.boostsNetState(),
+      docked: scene.shops.dock !== null,
       enemies: scene.world.enemies.map((e) => e.kind),
       enemyShots: scene.world.enemyShots.length,
       hold: Object.fromEntries(
         Array.from(scene.pilot.hold, ([kind, n]) => [ORE_SPECS.get(kind)?.name ?? kind, n]),
       ),
-      intensity: arenaIntensity(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
+      intensity: arenaIntensity(roundT()),
       isHost: scene.link.amHost,
       items: scene.world.items.map((it) => it.kind),
       mines: scene.weapons.beams.filter((b) => b.mine !== null && !b.exploding && !b.vanished)
@@ -351,14 +366,15 @@ export const installDevHooks = (scene: SceneInternals) => {
       round: {
         best: scene.hud.roundBest,
         bossIdx: scene.world.roundBossIdx,
-        idx: roundIdx(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
-        rel: roundRelT(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
+        idx: scene.rocks.round,
+        rel: roundT(),
         score: Math.round(scene.progress.roundScore),
       },
       sentry: scene.weapons.sentry
         ? { x: scene.weapons.sentry.x, y: scene.weapons.sentry.y }
         : null,
       shards: scene.world.shards.length,
+      shops: scene.rocks.terrain.shops,
       shieldHp: Math.round(scene.shield.shieldHp * 10) / 10,
       streak: scene.progress.streak,
       tiers: { ...scene.pilot.tiers },

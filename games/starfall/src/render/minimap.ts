@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { BEACON_TINT, ENEMY_SHOT_TINT } from "../shared/constants.ts";
-import type { ItemState, SharedState } from "../shared/constants.ts";
+import type { ItemState, SharedState, Vec } from "../shared/constants.ts";
 import { inWorld } from "../sys/geometry.ts";
-import { itemTint } from "./tint.ts";
+import { SHOP_TINT, itemTint } from "./tint.ts";
 
 /** Minimap box origin + the live play-area → box scale. */
 export interface MinimapFrame {
@@ -67,6 +67,20 @@ export const drawMinimapWorld = (
     g.lineTo(bx - r * 0.7, by);
     g.closePath();
     g.strokePath();
+  }
+};
+
+/** Shops: green squares, bigger than anything but the boss. */
+export const drawMinimapShops = (
+  g: Phaser.GameObjects.Graphics,
+  shops: readonly Vec[],
+  m: MinimapFrame,
+) => {
+  for (const s of shops) {
+    const x = m.x0 + s.x * m.sx;
+    const y = m.y0 + s.y * m.sy;
+    g.fillStyle(0x02_05_0e, 1).fillRect(x - 3.5, y - 3.5, 7, 7);
+    g.fillStyle(SHOP_TINT, 1).fillRect(x - 2.5, y - 2.5, 5, 5);
   }
 };
 

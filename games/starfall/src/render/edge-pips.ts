@@ -1,10 +1,69 @@
 import type Phaser from "phaser";
 import { BlendModes, Math as PhaserMath } from "phaser";
 
-import { PIP_EDGE_MARGIN, PIP_SIZE } from "../shared/constants.ts";
+import {
+  MINIMAP_H,
+  MINIMAP_PAD,
+  MINIMAP_W,
+  PIP_EDGE_MARGIN,
+  PIP_SIZE,
+} from "../shared/constants.ts";
+import type { Vec } from "../shared/constants.ts";
 
 const HUD_W = 240;
 const HUD_H = 112;
+
+/** A place at the screen's edge, and the way from it to what is out there. */
+export interface EdgeSpot {
+  x: number;
+  y: number;
+  ang: number;
+}
+
+/** Where an arrow to an off-screen target goes, clear of the readouts and the
+ *  minimap; null when the target is on screen. `s` is world px per screen px. */
+export const edgeSpot = (view: Phaser.Geom.Rectangle, s: number, t: Vec) => {
+  const inX = t.x >= view.x - 20 && t.x <= view.right + 20;
+  const inY = t.y >= view.y - 20 && t.y <= view.bottom + 20;
+
+  if (inX && inY) {
+    return null;
+  }
+
+  const margin = PIP_EDGE_MARGIN * s;
+  const x = PhaserMath.Clamp(t.x, view.x + margin, view.right - margin);
+  const besideHud = Math.min(x - view.x, view.right - x) < HUD_W * s;
+  const aboveMap = view.right - x < (MINIMAP_W + MINIMAP_PAD * 2) * s;
+  const top = view.y + (besideHud ? HUD_H * s : margin);
+
+  const low =
+    view.bottom - (aboveMap ? MINIMAP_H + MINIMAP_PAD * 2 + PIP_SIZE : PIP_EDGE_MARGIN) * s;
+
+  const y = PhaserMath.Clamp(t.y, top, low);
+
+  return { ang: Math.atan2(t.y - y, t.x - x), x, y } satisfies EdgeSpot;
+};
+
+/** A filled arrowhead at an edge spot, pointing its way. */
+export const drawArrow = (
+  g: Phaser.GameObjects.Graphics,
+  at: EdgeSpot,
+  size: number,
+  tint: number,
+  alpha: number,
+) => {
+  const cos = Math.cos(at.ang) * size;
+  const sin = Math.sin(at.ang) * size;
+  g.fillStyle(tint, alpha);
+  g.fillTriangle(
+    at.x + cos,
+    at.y + sin,
+    at.x - sin * 0.55 - cos * 0.6,
+    at.y + cos * 0.55 - sin * 0.6,
+    at.x + sin * 0.55 - cos * 0.6,
+    at.y - cos * 0.55 - sin * 0.6,
+  );
+};
 
 export type PipGlyph = "diamond" | "triangle" | "circle";
 
@@ -35,45 +94,19 @@ export class EdgePips {
 
     const view = cam.worldView;
     const s = 1 / Math.max(0.01, cam.zoom);
-    const margin = PIP_EDGE_MARGIN * s;
     const size = PIP_SIZE * s;
 
     for (const t of targets) {
-      if (
-        t.x >= view.x - 20 &&
-        t.x <= view.right + 20 &&
-        t.y >= view.y - 20 &&
-        t.y <= view.bottom + 20
-      ) {
+      const at = edgeSpot(view, s, t);
+
+      if (!at || (t.blink === true && Math.floor(now / 250) % 2 === 1)) {
         continue;
       }
 
-      if (t.blink === true && Math.floor(now / 250) % 2 === 1) {
-        continue;
-      }
-
-      const px = PhaserMath.Clamp(t.x, view.x + margin, view.right - margin);
-      const besideHud = Math.min(px - view.x, view.right - px) < HUD_W * s;
-      const top = view.y + (besideHud ? HUD_H * s : margin);
-      const py = PhaserMath.Clamp(t.y, top, view.bottom - margin);
-      const ang = Math.atan2(t.y - py, t.x - px);
+      const { ang, x: px, y: py } = at;
 
       if (t.glyph === "triangle") {
-        const cos = Math.cos(ang);
-        const sin = Math.sin(ang);
-        g.fillStyle(t.tint, 0.9);
-        g.beginPath();
-        g.moveTo(px + cos * size, py + sin * size);
-        g.lineTo(
-          px - sin * size * 0.55 - cos * size * 0.6,
-          py + cos * size * 0.55 - sin * size * 0.6,
-        );
-        g.lineTo(
-          px + sin * size * 0.55 - cos * size * 0.6,
-          py - cos * size * 0.55 - sin * size * 0.6,
-        );
-        g.closePath();
-        g.fillPath();
+        drawArrow(g, at, size, t.tint, 0.9);
       } else if (t.glyph === "diamond") {
         g.lineStyle(2 * s, t.tint, 0.9);
         g.beginPath();

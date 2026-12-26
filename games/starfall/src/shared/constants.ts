@@ -1263,7 +1263,8 @@ export type BeaconState = {
   contested: boolean;
 };
 
-export const ROUND_LENGTH_S = 540;
+/** A round: one map, one hold, one set of upgrades. */
+export const ROUND_LENGTH_S = 600;
 
 /** Guaranteed DREADNOUGHT beat: at this round-relative second a round that
  *  has not seen a dreadnought spawn yet force-spawns one (host rule, additive
@@ -1276,9 +1277,13 @@ export const ROUND_RECAP_SHOW_S = 10;
 /** Standings pulse length at each ROUND_PULSE_AT_S beat. */
 export const ROUND_PULSE_S = 5;
 
+/** The last stretch of a round, called out on the standings pulse. */
+export const ROUND_LAST_S = 60;
+
 /** Pulse beats: the two intensity troughs with no beacon (rel 90/270 host the
- *  beacon cadence; rel 450's slot normally belongs to the boss fight). */
-export const ROUND_PULSE_AT_S = [180, 360] as const;
+ *  beacon cadence; rel 450's slot normally belongs to the boss fight), and the
+ *  start of the last minute. */
+export const ROUND_PULSE_AT_S = [180, 360, ROUND_LENGTH_S - ROUND_LAST_S] as const;
 
 export const roundIdx = (tSec: number) => Math.floor(Math.max(0, tSec) / ROUND_LENGTH_S);
 export const roundRelT = (tSec: number) => Math.max(0, tSec) % ROUND_LENGTH_S;

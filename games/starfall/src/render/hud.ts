@@ -13,6 +13,7 @@ import {
   MINIMAP_W,
   OVERSHIELD_BONUS,
   RESPAWN_DELAY_MS,
+  ROUND_LAST_S,
   ROUND_LENGTH_S,
   ROUND_PULSE_AT_S,
   ROUND_PULSE_S,
@@ -25,8 +26,6 @@ import {
   bossPhase,
   callsign,
   comboMult,
-  roundIdx,
-  roundRelT,
 } from "../shared/constants.ts";
 import type { EnemyState, SharedState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
@@ -41,7 +40,7 @@ import { BossEncounters } from "./boss-encounters.ts";
 import { FlightHud } from "./flight-hud.ts";
 import { fmtPts, ordinal, setAttribute, setText } from "./hud-dom.ts";
 import type { Layers } from "./layers.ts";
-import { drawMinimapItem, drawMinimapWorld } from "./minimap.ts";
+import { drawMinimapItem, drawMinimapShops, drawMinimapWorld } from "./minimap.ts";
 import type { MinimapFrame } from "./minimap.ts";
 import { MinimapRock } from "./minimap-rock.ts";
 import { OreHud } from "./ore-hud.ts";
@@ -73,8 +72,6 @@ export class Hud {
   /** Session-local best completed-round score (solo recap/pulse comparison;
    *  no persistence this cycle). */
   roundBest = 0;
-
-  private lastRoundIdx = -1;
 
   /** Recap banner hide deadline (sim-clock ms; 0 = hidden). */
   recapUntil = 0;
@@ -161,6 +158,8 @@ export class Hud {
 
   private readonly shipView: ShipView;
 
+  private readonly rocks: Rocks;
+
   constructor(deps: HudDeps) {
     this.world = deps.world;
     this.pilot = deps.pilot;
@@ -171,6 +170,7 @@ export class Hud {
     this.cargo = deps.cargo;
     this.shield = deps.shield;
     this.shipView = deps.shipView;
+    this.rocks = deps.rocks;
     this.minimapRock = new MinimapRock(deps.scene, deps.rocks.terrain, MINIMAP_W);
   }
 
@@ -233,6 +233,7 @@ export class Hud {
     };
 
     drawMinimapWorld(g, this.world, map, now);
+    drawMinimapShops(g, this.rocks.terrain.shops, map);
 
     for (const it of this.world.items) {
       if (inWorld(it.x, it.y, 0, map.pw, map.ph)) {
@@ -313,29 +314,17 @@ export class Hud {
     return this.relayed;
   }
 
-  /** Per-frame round clock: boundary detection (recap + owner score reset),
-   *  the persistent HUD line, the rel-180/360 standings pulses, and recap
-   *  expiry. Every write is DOM — the sim is untouched except the owner-side
-   *  reset, so the room never stops for any of it. */
+  /** The round just ended: say how it went, before my score starts over. */
+  turnRound(now: number) {
+    const score = Math.round(this.progress.roundScore);
+    this.roundBest = Math.max(this.roundBest, score);
+    this.showRecap(this.rocks.round, this.roundStandings(), now);
+  }
+
+  /** Per-frame round clock: the persistent HUD line, the standings pulses and
+   *  recap expiry. Every write is DOM; the sim never stops for any of it. */
   tickRound(now: number) {
-    const tSec = Math.max(0, (now - this.world.arenaEpoch) / 1000);
-    const idx = roundIdx(tSec);
-    const rel = roundRelT(tSec);
-
-    if (this.lastRoundIdx === -1) {
-      this.lastRoundIdx = idx;
-    }
-
-    if (idx !== this.lastRoundIdx) {
-      if (idx > this.lastRoundIdx) {
-        const rows = this.roundStandings();
-        this.roundBest = Math.max(this.roundBest, Math.round(this.progress.roundScore));
-        this.showRecap(this.lastRoundIdx + 1, rows, now);
-      }
-
-      this.progress.roundScore = 0;
-      this.lastRoundIdx = idx;
-    }
+    const rel = Math.max(0, (now - this.rocks.roundStart) / 1000);
 
     if (this.recapEl) {
       this.recapEl.style.opacity = now < this.recapUntil ? "1" : "0";
@@ -346,7 +335,7 @@ export class Hud {
     const remS = Math.max(0, Math.ceil(ROUND_LENGTH_S - rel));
 
     let line =
-      `ROUND ${idx + 1} · ${Math.floor(remS / 60)}:${String(remS % 60).padStart(2, "0")}` +
+      `ROUND ${this.rocks.round + 1} · ${Math.floor(remS / 60)}:${String(remS % 60).padStart(2, "0")}` +
       ` · ${fmtPts(Math.round(this.progress.roundScore))} PTS`;
 
     if (rows.length > 1 && myRank > 0) {
@@ -367,7 +356,8 @@ export class Hud {
     }
 
     if (showPulse) {
-      const text = this.pulseText(rows, myRank);
+      const last = rel >= ROUND_LENGTH_S - ROUND_LAST_S;
+      const text = `${last ? "LAST MINUTE · " : ""}${this.pulseText(rows, myRank)}`;
 
       if (text !== this.lastPulseText) {
         this.lastPulseText = text;
@@ -431,8 +421,7 @@ export class Hud {
         .join("");
     }
 
-    const currentRound = roundIdx(Math.max(0, (now - this.world.arenaEpoch) / 1000)) + 1;
-    html += `<div class="recap-handoff">ROUND ${currentRound} · FLIGHT CONTINUES</div>`;
+    html += `<div class="recap-handoff">ROUND ${this.rocks.round + 1} · NEW MAP, NEW SHIP</div>`;
     el.innerHTML = html;
     el.classList.remove("in");
     el.getBoundingClientRect();
@@ -642,7 +631,7 @@ export class Hud {
   /** Encounter edges are tracked even while the cues are silent (start screen,
    * trailer), so starting never replays history. */
   observeBossEncounters(world: SharedState) {
-    const cues = this.bossEncounters.observe(world.arenaEpoch, world.enemies);
+    const cues = this.bossEncounters.observe(this.rocks.roundStart, world.enemies);
 
     if (!this.link.started || this.link.trailer) {
       return;
@@ -655,7 +644,7 @@ export class Hud {
         sfx.play("boss_phase");
       } else {
         sfx.play("boss_defeat");
-        this.battleBeat.bossDefeated(simNow(), world.arenaEpoch);
+        this.battleBeat.bossDefeated(simNow(), this.rocks.roundStart);
       }
     }
   }
@@ -663,7 +652,7 @@ export class Hud {
   updateBattlePresentation(now: number) {
     const beat = this.battleBeat.update({
       bossAlive: this.world.enemies.some((enemy) => enemy.kind === "dreadnought" && enemy.hp > 0),
-      epoch: this.world.arenaEpoch,
+      epoch: this.rocks.roundStart,
       now,
       presenting:
         this.link.live &&

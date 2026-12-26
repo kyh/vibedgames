@@ -81,6 +81,11 @@ export class Progression {
   /** Nothing earned: a run rebuilt from nothing (the playtest seed hook). */
   restart() {
     this.runPoints = 0;
+    this.turnRound();
+  }
+
+  /** A new round: its score and any combo start over. */
+  turnRound() {
     this.roundScore = 0;
     this.streak = 0;
     this.comboExpiresAt = 0;

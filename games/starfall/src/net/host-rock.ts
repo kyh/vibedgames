@@ -1,5 +1,6 @@
 import { ENEMY_SPECS } from "../shared/constants.ts";
 import type { EnemyState, SharedState } from "../shared/constants.ts";
+import { SHOP_R } from "../shared/terrain.ts";
 import type { Rocks } from "../sys/rocks.ts";
 
 const RAM_POWER = 40;
@@ -18,7 +19,8 @@ interface Drifter {
 }
 
 /** What rock does to everything the host moves: hulls stop and slide, drifters
- *  bounce, shots die — and the two that are heavier than rock go through it. */
+ *  bounce, shots die — and the two that are heavier than rock go through it.
+ *  A shop's rim turns back everything hostile but the boss. */
 export class HostRock {
   private readonly rammedAt = new Map<string, number>();
 
@@ -45,6 +47,7 @@ export class HostRock {
 
     for (const a of w.asteroids) {
       this.bounce(a, a.radius * 0.7, 1);
+      this.fence(a, a.radius);
     }
 
     for (const it of w.items) {
@@ -55,7 +58,9 @@ export class HostRock {
       this.bounce(s, 4, DRIFT_KEEP);
     }
 
-    w.enemyShots = w.enemyShots.filter((s) => !terrain.solidAt(s.x, s.y));
+    w.enemyShots = w.enemyShots.filter(
+      (s) => !terrain.solidAt(s.x, s.y) && !terrain.shopAt(s.x, s.y),
+    );
 
     if (this.rammedAt.size > w.enemies.length + 8) {
       this.rammedAt.clear();
@@ -75,7 +80,28 @@ export class HostRock {
       this.ram(e, 36, RAM_POWER, RAM_EVERY_MS, now);
     }
 
+    this.fence(e, r);
     this.rocks.terrain.pushOut(e, Math.min(HULL_FIT, Math.max(8, r * 0.95)));
+  }
+
+  private fence(d: Drifter, r: number) {
+    const shop = this.rocks.terrain.shopAt(d.x, d.y, r);
+
+    if (!shop) {
+      return;
+    }
+
+    const dist = Math.hypot(d.x - shop.x, d.y - shop.y) || 1;
+    const nx = (d.x - shop.x) / dist;
+    const ny = (d.y - shop.y) / dist;
+    const into = d.vx * nx + d.vy * ny;
+    d.x = shop.x + nx * (SHOP_R + r);
+    d.y = shop.y + ny * (SHOP_R + r);
+
+    if (into < 0) {
+      d.vx -= 2 * into * nx;
+      d.vy -= 2 * into * ny;
+    }
   }
 
   private ram(e: EnemyState, radius: number, power: number, everyMs: number, now: number) {

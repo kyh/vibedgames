@@ -52,8 +52,6 @@ import {
   enemySpawnIntervalMs,
   enemySpawnWeight,
   playerPressure,
-  roundIdx,
-  roundRelT,
   spawnAsteroidState,
   spawnEnemyState,
   spawnUfoState,
@@ -149,6 +147,8 @@ export class HostDirector {
   /** False until our first hostTick — promotion stamps the spawn clocks. */
   wasHost = false;
 
+  private round = 0;
+
   private lastBreatherDespawnAt = 0;
 
   private debuted = new Set<EnemyKind>();
@@ -210,6 +210,28 @@ export class HostDirector {
     this.ufoLooksAt = 0;
   }
 
+  /** A new round's map is up: nothing of the last one is left on it. */
+  turnRound(now: number) {
+    const w = this.world;
+    this.round = this.rocks.round;
+    w.asteroids = [];
+    w.enemies = [];
+    w.enemyShots = [];
+    w.items = [];
+    w.shards = [];
+    w.pulls = [];
+    w.ufo = null;
+    w.beacon = null;
+    this.ai.enemySim.clear();
+    this.bossAlive = false;
+    this.lastBossKilledAt = 0;
+    this.lastBeaconStartedAt = 0;
+    this.lastAsteroidSpawnAt = now;
+    this.lastEnemySpawnAt = now;
+    this.debuted = new Set();
+    this.debutSuppressUntil = 0;
+  }
+
   /** One fixed step of the host sim at sim time `now`. */
   hostTick(now: number, dt: number) {
     if (!this.hooks.prepareHost()) {
@@ -220,8 +242,12 @@ export class HostDirector {
       this.hostAdoptClocks(now);
     }
 
+    if (this.round !== this.rocks.round) {
+      this.turnRound(now);
+    }
+
     const w = this.world;
-    const tSec = Math.max(0, (now - w.arenaEpoch) / 1000);
+    const tSec = Math.max(0, (now - this.rocks.roundStart) / 1000);
     const intensity = arenaIntensity(tSec);
     const pc = Math.max(1, Object.keys(this.link.peers).length);
     const pressure = playerPressure(pc);
@@ -235,7 +261,7 @@ export class HostDirector {
 
     this.hostTickBeacon(now, tSec, players);
     this.hostSpawnEnemies(now, tSec, intensity, pressure, wave, players);
-    this.hostMaybeSpawnBoss(now, intensity, players);
+    this.hostMaybeSpawnBoss(now, tSec, intensity, players);
     this.ai.hostSimEnemies(now, dt, players);
     this.hostApplyPulls(now);
     w.pulls = w.pulls.filter((p) => p.until > now);
@@ -277,13 +303,14 @@ export class HostDirector {
 
   private hostAdoptClocks(now: number) {
     this.wasHost = true;
+    this.round = this.rocks.round;
     this.lastAsteroidSpawnAt = now;
     this.lastEnemySpawnAt = now;
     const b = this.world.beacon;
 
     if (b) {
       this.lastBeaconStartedAt = b.activeAt - BEACON_CHARGE_S * 1000;
-    } else if ((now - this.world.arenaEpoch) / 1000 >= BEACON_MIN_T_S) {
+    } else if ((now - this.rocks.roundStart) / 1000 >= BEACON_MIN_T_S) {
       this.lastBeaconStartedAt = now;
     }
   }
@@ -446,7 +473,7 @@ export class HostDirector {
       return;
     }
 
-    if (roundRelT(tSec) < BEACON_MIN_T_S) {
+    if (tSec < BEACON_MIN_T_S) {
       return;
     }
 
@@ -465,12 +492,24 @@ export class HostDirector {
       return;
     }
 
+    const at = this.beaconSpot(players);
+
+    if (at) {
+      this.hostSpawnBeacon(at.x, at.y, now);
+    }
+  }
+
+  private beaconSpot(players: readonly Vec[]) {
     let best: Vec | null = null;
     let bestClearance = -1;
 
     for (let i = 0; i < 12; i += 1) {
       const c = this.around(this.anchor(players), BEACON_PLAYER_CLEARANCE, BEACON_RING_MAX, 600);
       let nearest = Infinity;
+
+      if (this.rocks.terrain.shopAt(c.x, c.y, BEACON_RADIUS + 60)) {
+        continue;
+      }
 
       for (const p of players) {
         nearest = Math.min(nearest, Math.hypot(p.x - c.x, p.y - c.y));
@@ -486,11 +525,7 @@ export class HostDirector {
       }
     }
 
-    if (!best) {
-      return;
-    }
-
-    this.hostSpawnBeacon(best.x, best.y, now);
+    return best;
   }
 
   /** Create the shared beacon entry (also the dev-hook entrypoint; custom
@@ -696,6 +731,7 @@ export class HostDirector {
   }
 
   private livingPlayers() {
+    const { terrain } = this.rocks;
     const out: Vec[] = [];
 
     if (this.pilot.alive && this.pilot.spawned && simNow() >= this.hooks.phasedUntil()) {
@@ -717,7 +753,7 @@ export class HostDirector {
       }
     }
 
-    return out;
+    return out.filter((p) => !terrain.shopAt(p.x, p.y));
   }
 
   private hostSpawnEnemies(
@@ -774,7 +810,7 @@ export class HostDirector {
     e.angle = placed.ang;
 
     if (ELITE_HP_BASE.has(kind)) {
-      e.hp = eliteHp(kind, roundRelT(tSec));
+      e.hp = eliteHp(kind, tSec);
       e.maxHp = e.hp;
     }
 
@@ -908,7 +944,7 @@ export class HostDirector {
     this.lastBreatherDespawnAt = now;
   }
 
-  private hostMaybeSpawnBoss(now: number, intensity: number, players: Vec[]) {
+  private hostMaybeSpawnBoss(now: number, tSec: number, intensity: number, players: Vec[]) {
     const w = this.world;
     this.bossAlive = w.enemies.some((e) => e.kind === "dreadnought");
 
@@ -916,12 +952,11 @@ export class HostDirector {
       return;
     }
 
-    const tSec = Math.max(0, (now - w.arenaEpoch) / 1000);
-    const sIdx = roundIdx(tSec);
+    const { round } = this.rocks;
 
-    if (roundRelT(tSec) >= ROUND_BOSS_AT_S && w.roundBossIdx < sIdx && players.length > 0) {
+    if (tSec >= ROUND_BOSS_AT_S && w.roundBossIdx < round && players.length > 0) {
       this.hostSpawnBoss(players);
-      w.roundBossIdx = sIdx;
+      w.roundBossIdx = round;
 
       return;
     }
@@ -945,7 +980,7 @@ export class HostDirector {
     }
 
     this.hostSpawnBoss(players);
-    w.roundBossIdx = sIdx;
+    w.roundBossIdx = round;
   }
 
   private hostSpawnBoss(players: Vec[]) {

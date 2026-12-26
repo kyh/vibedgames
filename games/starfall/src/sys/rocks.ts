@@ -6,9 +6,9 @@ import type { WireRecord, WireValue } from "../net/wire-read.ts";
 import type { FxPool } from "../render/fx-pool.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { now as simNow } from "../shared/clock.ts";
-import { MAGNET_RANGE } from "../shared/constants.ts";
+import { MAGNET_RANGE, ROUND_LENGTH_S, roundIdx, roundRelT } from "../shared/constants.ts";
 import type { SharedState, Vec } from "../shared/constants.ts";
-import { CUT_POWER_MAX, CUT_RADIUS_MAX, Terrain, nodeSpot } from "../shared/terrain.ts";
+import { CUT_POWER_MAX, CUT_RADIUS_MAX, Terrain, nodeSpot, roundSeed } from "../shared/terrain.ts";
 import type { CutResult, LooseOre } from "../shared/terrain.ts";
 import { DIG_WIDTH_MAX, digPower, digWidth, scoopReach } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
@@ -18,7 +18,8 @@ import { WIDEST_BITE } from "./rock-bite.ts";
 
 export const CUT_EVENT = "cut";
 
-/** Shared key: every worn chunk of the room's rock, as text by chunk key. */
+/** Shared key: every worn chunk of the round's rock, as text by chunk key, and
+ *  under `n` the round it is of. */
 export const ROCKS_KEY = "tr";
 
 const CUT_NET_HZ = 12;
@@ -32,6 +33,9 @@ const SAVE_HZ = 2;
 const SAVE_PER_SHARE = 4;
 const SAVE_QUIET_MS = 1500;
 const SAVE_LATEST_MS = 20_000;
+
+const ROUND_FIELD = "n";
+const CLOCK_SLIP_S = 5;
 
 const HOLD_MAX_MS = 1500;
 const MAX_UNSENT = 1500;
@@ -57,6 +61,7 @@ interface Batch {
   t: number;
   cuts: number[];
   seq: number;
+  round: number;
 }
 
 interface DigBudget {
@@ -94,11 +99,16 @@ const readBatch = (payload: WireValue) => {
     return null;
   }
 
-  return { cuts: intList(rec.c, MAX_CUTS * 4), seq: 0, t } satisfies Batch;
+  return {
+    cuts: intList(rec.c, MAX_CUTS * 4),
+    round: wireNum(rec[ROUND_FIELD]) ?? 0,
+    seq: 0,
+    t,
+  } satisfies Batch;
 };
 
 /**
- * The room's rock and the ore in it. Whoever cuts, cuts its own copy on the
+ * The room's rock and the ore in it, a new map every round. Whoever cuts, cuts its own copy on the
  * spot and tells the others: wear only grows, so cuts land in any order and
  * every copy ends the same (shared/terrain.ts). Each receiver plays them at
  * the moment it draws that player, like shots. The host also writes worn
@@ -112,6 +122,10 @@ export class Rocks {
   readonly terrain = new Terrain();
 
   hot: HotCut[] = [];
+
+  /** The round this rock is of. Everything that turns with a round goes by
+   *  this, so nothing of the new one meets the old map. */
+  round = 0;
 
   private builtSeed = -1;
 
@@ -168,42 +182,81 @@ export class Rocks {
   /** A run rebuilt from nothing: the next frame builds its rock anew. */
   restart() {
     this.builtSeed = -1;
-    this.hot = [];
-    this.cuts = [];
-    this.pending.clear();
   }
 
-  /** Build the room's rock once its seed is known, then catch up on what
-   *  the room has worn away. Runs before anything reads the rock. */
+  /** When the round began, on the sim clock. */
+  get roundStart() {
+    return this.world.arenaEpoch + this.round * ROUND_LENGTH_S * 1000;
+  }
+
+  private roundAt(now: number) {
+    const t = Math.max(0, (now - this.world.arenaEpoch) / 1000);
+    const idx = roundIdx(t);
+    const slipped = idx === this.round - 1 && roundRelT(t) > ROUND_LENGTH_S - CLOCK_SLIP_S;
+
+    return this.terrain.seed === 0 || slipped ? this.round : idx;
+  }
+
+  /** Build the round's rock once the room's seed is known, then catch up on
+   *  what the room has worn away. Runs before anything reads the rock. True on
+   *  the frame a new round replaced the map. A guest's clock can slip back a
+   *  little just past the turn, and that does not turn the map back. */
   sync(now: number) {
     const seed = this.world.rockSeed;
 
     if (seed === null) {
-      return;
+      return false;
     }
 
-    if (seed !== this.builtSeed) {
-      this.builtSeed = seed;
-      this.merged.clear();
-      this.mergedRef = undefined;
-      this.held = null;
-      this.inbox.clear();
+    const fresh = seed !== this.builtSeed;
+    let turned = false;
 
-      if (seed === 0) {
-        this.terrain.empty();
-      } else {
-        this.terrain.build(seed);
+    if (fresh) {
+      this.builtSeed = seed;
+      this.round = seed === 0 ? 0 : roundIdx((now - this.world.arenaEpoch) / 1000);
+      this.inbox.clear();
+      this.rebuild(seed);
+    } else {
+      const round = this.roundAt(now);
+      turned = round !== this.round;
+
+      if (turned) {
+        this.round = round;
+        this.rebuild(seed);
       }
     }
 
     this.playInbox(now);
     this.mergeRoom(now);
+
+    return turned;
+  }
+
+  private rebuild(seed: number) {
+    this.merged.clear();
+    this.mergedRef = undefined;
+    this.held = null;
+    this.hot = [];
+    this.cuts = [];
+    this.pending.clear();
+
+    if (seed === 0) {
+      this.terrain.empty();
+    } else {
+      this.terrain.build(roundSeed(seed, this.round));
+    }
   }
 
   private mergeRoom(now: number) {
     const raw = this.link.offline ? undefined : this.link.sharedState?.[ROCKS_KEY];
 
     if (raw === undefined || raw === this.mergedRef) {
+      return;
+    }
+
+    const room = asWireRecord(raw) ?? {};
+
+    if (room[ROUND_FIELD] !== this.round) {
       return;
     }
 
@@ -222,8 +275,8 @@ export class Rocks {
     this.held = null;
     this.mergedRef = raw;
 
-    for (const [key, text] of Object.entries(asWireRecord(raw) ?? {})) {
-      if (this.merged.get(key) !== text) {
+    for (const [key, text] of Object.entries(room)) {
+      if (key !== ROUND_FIELD && this.merged.get(key) !== text) {
         this.merged.set(key, text);
 
         this.terrain.mergeChunk(Number(key), wireStr(text) ?? "", now);
@@ -295,10 +348,10 @@ export class Rocks {
     for (const [from, queue] of this.inbox) {
       const at = this.roster.renderTime(from, perfNow) ?? Infinity;
 
-      while (queue.length > 0 && (queue[0]?.t ?? 0) <= at) {
-        const batch = queue.shift();
+      const wait = queue.findIndex((b) => b.t > at || b.round > this.round);
 
-        if (batch) {
+      for (const batch of queue.splice(0, wait === -1 ? queue.length : wait)) {
+        if (batch.round === this.round) {
           this.playBatch(batch, now);
         }
       }
@@ -448,7 +501,7 @@ export class Rocks {
   }
 
   private grab(piece: LooseOre, now: number) {
-    const key = `${CLAIM_PREFIX}${piece.idx}`;
+    const key = `${CLAIM_PREFIX}${this.round}:${piece.idx}`;
 
     if (this.link.claimed(key)) {
       return;
@@ -471,7 +524,12 @@ export class Rocks {
       return;
     }
 
-    const idx = Number(key.slice(CLAIM_PREFIX.length));
+    const [round, idx] = key.slice(CLAIM_PREFIX.length).split(":").map(Number);
+
+    if (round !== this.round || idx === undefined) {
+      return;
+    }
+
     const now = simNow();
     const pending = this.pending.get(idx);
     this.pending.delete(idx);
@@ -504,7 +562,11 @@ export class Rocks {
       const t = Math.round(this.link.serverNow());
 
       for (let i = 0; i < this.cuts.length; i += MAX_CUTS * 4) {
-        this.link.broadcast(CUT_EVENT, { c: this.cuts.slice(i, i + MAX_CUTS * 4), t });
+        this.link.broadcast(CUT_EVENT, {
+          c: this.cuts.slice(i, i + MAX_CUTS * 4),
+          [ROUND_FIELD]: this.round,
+          t,
+        });
       }
 
       this.cuts = [];
@@ -538,7 +600,8 @@ export class Rocks {
       return;
     }
 
-    const room = asWireRecord(this.link.sharedState?.[ROCKS_KEY]) ?? {};
+    const saved = asWireRecord(this.link.sharedState?.[ROCKS_KEY]) ?? {};
+    const room = saved[ROUND_FIELD] === this.round ? saved : {};
     const fresh: WireRecord = {};
     let count = 0;
 
@@ -562,7 +625,9 @@ export class Rocks {
     }
 
     if (count > 0) {
-      this.link.patchShared({ [ROCKS_KEY]: { ...room, ...fresh } });
+      this.link.patchShared({
+        [ROCKS_KEY]: { ...room, ...fresh, [ROUND_FIELD]: this.round },
+      });
     }
   }
 

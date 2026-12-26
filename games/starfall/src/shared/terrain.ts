@@ -31,6 +31,12 @@ export const HUB_R = 1400;
 export const RING_2_R = 4000;
 export const RING_3_R = 6700;
 
+/** Inside this far from a shop's middle a ship is docked. */
+export const SHOP_R = 190;
+
+const SHOP_CLEAR = 380;
+const SHOP_RING_R = 5200;
+
 /** Hull-to-ore distance that scoops a loose piece. */
 export const ORE_SCOOP_R = 78;
 
@@ -113,6 +119,33 @@ const noise = (x: number, y: number, size: number, seed: number) => {
   return a + (b - a) * fx + (c - a + (a - b - c + d) * fx) * fy;
 };
 
+/** The seed of one round's map: a new one every round, and none stays none. */
+export const roundSeed = (seed: number, round: number) => (seed === 0 ? 0 : seed + round * 7919);
+
+const shopSpots = (seed: number) => {
+  if (seed === 0) {
+    return [];
+  }
+
+  const ux = hash2(5, 9, seed + 80) * 2 - 1;
+  const uy = Math.sqrt(1 - ux * ux);
+  const spots: Vec[] = [{ x: WORLD_W / 2, y: WORLD_H / 2 }];
+
+  for (const [dx, dy] of [
+    [ux, uy],
+    [-uy, ux],
+    [-ux, -uy],
+    [uy, -ux],
+  ] as const) {
+    spots.push({
+      x: Math.round(WORLD_W / 2 + dx * SHOP_RING_R),
+      y: Math.round(WORLD_H / 2 + dy * SHOP_RING_R),
+    });
+  }
+
+  return spots;
+};
+
 const wornOut = (base: number) => Math.min(WEAR_MAX, base + WEAR_PAST_OPEN);
 
 const nodeX = (idx: number) => ((idx % GRID) + 0.5) * CELL;
@@ -159,7 +192,7 @@ interface Body {
 
 const fromMiddle = (x: number, y: number) => Math.hypot(x - WORLD_W / 2, y - WORLD_H / 2);
 
-const strew = (seed: number) => {
+const strew = (seed: number, shops: readonly Vec[]) => {
   const out: Body[] = [];
 
   for (const [k, kind] of STREWN.entries()) {
@@ -178,12 +211,13 @@ const strew = (seed: number) => {
         return (b.x - x) ** 2 + (b.y - y) ** 2 < room * room;
       });
 
+      const docks = shops.some((s) => Math.hypot(s.x - x, s.y - y) < span + SHOP_CLEAR);
       const fromMid = fromMiddle(x, y);
 
       const barren =
         !kind.isle && fromMid > RING_2_R / 2 && noise(x, y, 1900, seed + 71) < BARREN_BELOW;
 
-      if (crowded || barren || edge < span + 160 || fromMid < kind.clear + span) {
+      if (crowded || docks || barren || edge < span + 160 || fromMid < kind.clear + span) {
         continue;
       }
 
@@ -212,6 +246,10 @@ export class Terrain {
   /** The room's rock is known: built, or deliberately empty. */
   ready = false;
 
+  /** Where this map's shops are: the middle of the map, then four round it a
+   *  quarter turn apart. */
+  shops: readonly Vec[] = [];
+
   /** Bumped per chunk whenever its rock or ore changes. */
   readonly stamps = new Uint32Array(CHUNKS * CHUNKS);
 
@@ -238,7 +276,7 @@ export class Terrain {
   build(seed: number) {
     this.reset(seed);
 
-    for (const body of strew(seed)) {
+    for (const body of strew(seed, this.shops)) {
       const reach = body.isle ? body.r * body.long * 1.5 + 180 : body.r + 60;
       const i0 = Math.max(0, Math.floor((body.x - reach) / CELL));
       const i1 = Math.min(GRID - 1, Math.floor((body.x + reach) / CELL));
@@ -256,6 +294,7 @@ export class Terrain {
   private reset(seed: number) {
     this.seed = seed;
     this.ready = true;
+    this.shops = shopSpots(seed);
     this.base.fill(FIELD_FLOOR);
     this.wear.fill(0);
     this.ore.fill(0);
@@ -305,6 +344,10 @@ export class Terrain {
     const rim = Math.min(x, y, WORLD_W - x, WORLD_H - y);
     depth = Math.min(depth, (rim - RIM_OPEN) * 0.9 + wobble * 0.5);
 
+    for (const s of this.shops) {
+      depth = Math.min(depth, (Math.hypot(s.x - x, s.y - y) - SHOP_CLEAR) * 0.9 + wobble * 0.5);
+    }
+
     const fromMid = fromMiddle(x, y);
     const deep = ramp(fromMid, HUB_R, RING_2_R);
     const deeper = ramp(fromMid, RING_2_R, RING_3_R);
@@ -336,6 +379,11 @@ export class Terrain {
     }
 
     return fromMid > RING_2_R - 500 && pick < 0.46 ? ORE_LUMEN : ORE_IRON;
+  }
+
+  /** The shop a body of radius `r` at a point is in, or null. */
+  shopAt(x: number, y: number, r = 0) {
+    return this.shops.find((s) => Math.hypot(s.x - x, s.y - y) < SHOP_R + r) ?? null;
   }
 
   /** How solid node (i, j) still is; off the map is open. */

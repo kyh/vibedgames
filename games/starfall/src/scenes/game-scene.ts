@@ -33,6 +33,8 @@ import { FxPool } from "../render/fx-pool.ts";
 import { Hud } from "../render/hud.ts";
 import { createLayers } from "../render/layers.ts";
 import type { Layers } from "../render/layers.ts";
+import { SHOP_PAD_BUTTONS, ShopPanel } from "../render/shop-panel.ts";
+import { ShopView } from "../render/shop-view.ts";
 import { ShipView } from "../render/ship-view.ts";
 import { Starfield } from "../render/starfield.ts";
 import { TerrainView } from "../render/terrain-view.ts";
@@ -69,7 +71,8 @@ import type { SharedState, Vec } from "../shared/constants.ts";
 import { PLAYTEST_SURFACE, diag, installTestHooks } from "../shared/diag.ts";
 import { holdTotal } from "../shared/ore.ts";
 import { rand, reseed } from "../shared/rng.ts";
-import { newTiers, speedMult } from "../shared/upgrades.ts";
+import { PATHS, newTiers, speedMult } from "../shared/upgrades.ts";
+import type { Path } from "../shared/upgrades.ts";
 import { Link } from "../state/link.ts";
 import { newPilot } from "../state/pilot.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -85,6 +88,7 @@ import { RemoteFire } from "../sys/remote-fire.ts";
 import { Rocks } from "../sys/rocks.ts";
 import { Shield } from "../sys/shield.ts";
 import { ShooterHits } from "../sys/shooter-hits.ts";
+import { DOCK_SPEED, Shops } from "../sys/shops.ts";
 import { Weapons } from "../sys/weapons.ts";
 import { installTrailerStage } from "../trailer/trailer-stage.ts";
 
@@ -110,7 +114,10 @@ const CAMERA_MIN_ZOOM = 0.9;
 
 const HULL_STEP = 6;
 
+const NO_SHOPS: readonly Vec[] = [];
+
 const SPAWN_ROOM = 90;
+const DOCK_DRAG = 5;
 
 const RAM_CUT = { keep: 0.93, power: 62, radius: 44 };
 
@@ -142,6 +149,7 @@ export interface SceneInternals {
   host: HostDirector;
   sync: WorldSync;
   rocks: Rocks;
+  shops: Shops;
   cameras: Phaser.Cameras.Scene2D.CameraManager;
   tweens: Phaser.Tweens.TweenManager;
   forceOfflineSolo: () => void;
@@ -182,6 +190,9 @@ export class GameScene extends Scene {
   private host!: HostDirector;
   private sync!: WorldSync;
   private rocks!: Rocks;
+  private shops!: Shops;
+  private shopView!: ShopView;
+  private shopPanel!: ShopPanel;
   private terrainView!: TerrainView;
   private starfield!: Starfield;
   private barrier!: EnergyBarrier;
@@ -272,6 +283,13 @@ export class GameScene extends Scene {
       sfx.unlock();
     });
 
+    this.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
+      const path = PATHS[Number(e.key) - 1];
+
+      if (path && !e.repeat) {
+        this.buyHere(path);
+      }
+    });
     this.fireKey = this.input.keyboard?.addKey(Input.Keyboard.KeyCodes.SPACE) ?? null;
 
     this.gamepad = attachVirtualGamepad(this, {
@@ -395,6 +413,7 @@ export class GameScene extends Scene {
       layers,
       link,
       pilot,
+      rocks: this.rocks,
       scene: this,
       trauma,
       world,
@@ -461,6 +480,14 @@ export class GameScene extends Scene {
       weapons: this.weapons,
       world,
     });
+    this.shops = new Shops({
+      pilot,
+      progress: this.progress,
+      rocks: this.rocks,
+      shield: this.shield,
+    });
+    this.shopView = new ShopView(this, this.shops);
+    this.shopPanel = new ShopPanel((path) => this.shops.buy(path, simNow()));
     this.shipView = new ShipView({
       fx,
       layers,
@@ -550,6 +577,7 @@ export class GameScene extends Scene {
       rocks: this.rocks,
       shield: this.shield,
       shipView: this.shipView,
+      shops: this.shops,
       sync: this.sync,
       tweens: this.tweens,
       view: this.view,
@@ -577,7 +605,10 @@ export class GameScene extends Scene {
     this.starfield.update(dt, time);
     this.barrier.update(time, this.world.playW, this.world.playH);
     this.sync.ensureSeeded();
-    this.rocks.sync(simNow());
+
+    if (this.rocks.sync(simNow()) && this.link.started) {
+      this.startRound(simNow());
+    }
 
     if (!this.link.started) {
       this.attract?.update(dt, this.time.now);
@@ -597,11 +628,13 @@ export class GameScene extends Scene {
     this.roster.refresh(perfNow);
 
     this.ensureSpawned();
-    this.seedOpeningRocks();
     this.tickRespawn(now);
+    this.seedOpeningRocks();
     this.gamepad.setTint(this.myTint());
     this.gamepad.update();
     this.steerShip(dt);
+    this.shops.tick();
+    this.padShopping();
     this.weapons.handleShooting(delta, now);
     this.weapons.updateBeams(dt, now);
     this.weapons.tickMines(now);
@@ -610,7 +643,11 @@ export class GameScene extends Scene {
     this.remoteFire.update(perfNow);
 
     this.hits.detectMyHits(now);
-    this.shield.detectIncomingDamage(now, dt);
+
+    if (!this.shops.dock) {
+      this.shield.detectIncomingDamage(now, dt);
+    }
+
     this.pickups.pickupItems(now);
     this.pickups.collectShards(now);
     this.rocks.scoop(now);
@@ -648,6 +685,7 @@ export class GameScene extends Scene {
     this.view.drawPulls(now);
     this.view.drawBeacon(now);
     this.view.drawEdgePips(now);
+    this.updateShops(now);
     this.fx.battle.beginWeapons();
     this.view.drawEnemyShots();
     this.view.drawBeams(now);
@@ -662,6 +700,61 @@ export class GameScene extends Scene {
     this.hud.updateHud(now);
     this.stepper.restore();
     this.publishDiag();
+  }
+
+  private startRound(now: number) {
+    this.hud.turnRound(now);
+    this.freshShip();
+    this.progress.turnRound();
+
+    if (this.link.amHost) {
+      this.host.turnRound(now);
+    }
+
+    if (this.pilot.spawned) {
+      this.pilot.alive = false;
+      this.pilot.respawnAt = now;
+    }
+  }
+
+  private freshShip() {
+    const { alive, spawned } = this.pilot;
+    Object.assign(this.pilot, newPilot(), { alive, spawned });
+    this.cargo.restart();
+    this.shield.restart();
+    this.weapons.beams = [];
+    this.weapons.sentry = null;
+    this.weapons.windupAcc = 0;
+    this.openingRocksSeeded = false;
+  }
+
+  private buyHere(path: Path) {
+    if (this.shops.dock && !this.link.paused && !this.link.frozen) {
+      this.shopPanel.buy(path);
+    }
+  }
+
+  private padShopping() {
+    for (const [i, button] of SHOP_PAD_BUTTONS.entries()) {
+      const path = PATHS[i];
+
+      if (path && this.pad.justPressed(button)) {
+        this.buyHere(path);
+      }
+    }
+  }
+
+  private updateShops(now: number) {
+    const { pilot } = this;
+    const inFlight = pilot.alive && pilot.spawned && !this.link.trailer;
+    const hints = IS_COARSE_POINTER || this.gamepad.isTouch ? "touch" : "keys";
+    this.shopView.update(this.link.started ? this.rocks.terrain.shops : NO_SHOPS, now, inFlight);
+    this.shopPanel.update(
+      this.shops.dock !== null && inFlight,
+      pilot.tiers,
+      pilot.hold,
+      this.pad.connected ? "pad" : hints,
+    );
   }
 
   private hull() {
@@ -766,6 +859,10 @@ export class GameScene extends Scene {
 
     if (this.link.offline) {
       this.world.arenaEpoch = simNow();
+
+      if (this.rocks.round !== 0) {
+        this.rocks.restart();
+      }
     }
 
     this.unwatchControls?.();
@@ -791,13 +888,8 @@ export class GameScene extends Scene {
     this.sync.ensureSeeded();
     this.host.restart();
     this.progress.restart();
-    this.cargo.restart();
-    this.shield.restart();
-    this.weapons.beams = [];
-    this.weapons.sentry = null;
-    this.weapons.windupAcc = 0;
-    Object.assign(this.pilot, newPilot());
-    this.openingRocksSeeded = false;
+    this.freshShip();
+    Object.assign(this.pilot, { alive: true, spawned: false });
   }
 
   private publishDiag() {
@@ -956,7 +1048,7 @@ export class GameScene extends Scene {
   }
 
   private seedOpeningRocks() {
-    if (this.openingRocksSeeded || !this.pilot.spawned) {
+    if (this.openingRocksSeeded || !this.pilot.spawned || !this.pilot.alive) {
       return;
     }
 
@@ -1096,7 +1188,11 @@ export class GameScene extends Scene {
     this.pilot.shipVY *= decay;
     const speed = Math.hypot(this.pilot.shipVX, this.pilot.shipVY);
 
-    if (speed > maxSpeed) {
+    if (this.shops.dock && speed > DOCK_SPEED) {
+      const ease = Math.max(DOCK_SPEED / speed, Math.exp(-DOCK_DRAG * dt));
+      this.pilot.shipVX *= ease;
+      this.pilot.shipVY *= ease;
+    } else if (speed > maxSpeed) {
       const k = maxSpeed / speed;
       this.pilot.shipVX *= k;
       this.pilot.shipVY *= k;
@@ -1208,7 +1304,7 @@ export class GameScene extends Scene {
       };
     }
 
-    if (!this.pointerSeen) {
+    if (!this.pointerSeen || this.shopPanel.hovered) {
       return null;
     }
 
@@ -1229,6 +1325,10 @@ export class GameScene extends Scene {
   private isFiring() {
     if (this.link.trailer) {
       return this.link.trailer.fire;
+    }
+
+    if (this.shops.dock) {
+      return false;
     }
 
     if (this.pad.connected && (this.pad.isButtonDown("rt") || this.pad.isButtonDown("a"))) {

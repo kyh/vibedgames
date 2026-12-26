@@ -9,7 +9,7 @@
     <title>Starfall</title>
     <meta
       name="description"
-      content="Online multiplayer arena shooter. Drop in, level up, blast your friends among the stars."
+      content="Online space brawl for 32 pilots. Dig ore out of the rock, buy your way down an upgrade path, and raid anyone carrying more than you."
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
@@ -438,6 +438,204 @@
         }
       }
 
+      /* The shop: four paths along the bottom while docked, clear of the ship
+         in the middle of the screen. */
+      #shop {
+        position: fixed;
+        left: 50%;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        width: min(860px, calc(100vw - 336px));
+        color: #c3d5e8;
+        font:
+          11px/1.4 ui-monospace,
+          "SF Mono",
+          Menlo,
+          monospace;
+        cursor: default;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        animation: shop-in 180ms ease-out;
+      }
+      #shop[hidden] {
+        display: none;
+      }
+      @keyframes shop-in {
+        from {
+          opacity: 0;
+          transform: translateX(-50%) translateY(14px);
+        }
+      }
+      .shop-head {
+        margin-bottom: 7px;
+        color: #7dffa1;
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        text-align: center;
+        text-shadow: 0 0 8px #02050e;
+      }
+      .shop-row {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .shop-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-height: 112px;
+        padding: 10px 11px;
+        background: rgba(3, 7, 22, 0.93);
+        border: 1px solid rgba(127, 178, 255, 0.24);
+        border-radius: 0;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          border-color 120ms ease,
+          background 120ms ease;
+      }
+      .shop-card.ready {
+        border-color: var(--tint);
+        box-shadow: 0 0 16px -4px var(--tint);
+      }
+      .shop-card.ready:hover {
+        background: rgba(16, 26, 54, 0.94);
+      }
+      .shop-card.ready:active {
+        background: rgba(30, 46, 88, 0.96);
+      }
+      .shop-card:not(.ready) {
+        cursor: default;
+      }
+      .shop-card.locked {
+        color: #60728f;
+        border-color: rgba(127, 178, 255, 0.12);
+      }
+      .shop-card.locked .shop-name {
+        opacity: 0.55;
+      }
+      .shop-card.locked .shop-gives {
+        color: inherit;
+      }
+      .shop-card.no {
+        animation: shop-no 220ms linear;
+      }
+      @keyframes shop-no {
+        25% {
+          transform: translateX(-4px);
+        }
+        75% {
+          transform: translateX(4px);
+        }
+      }
+      .shop-name {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--tint);
+        font-size: 12px;
+        letter-spacing: 0.1em;
+      }
+      .shop-name kbd {
+        min-width: 17px;
+        padding: 0 4px;
+        border: 1px solid rgba(195, 213, 232, 0.45);
+        color: #e1eaf4;
+        font: inherit;
+        font-size: 10px;
+        letter-spacing: 0;
+        text-align: center;
+      }
+      .shop-pips {
+        display: flex;
+        gap: 3px;
+        margin-left: auto;
+      }
+      .shop-pips i {
+        width: 6px;
+        height: 6px;
+        border: 1px solid var(--tint);
+        transform: rotate(45deg);
+      }
+      .shop-pips i.on {
+        background: var(--tint);
+      }
+      .shop-gives {
+        flex: 1;
+        color: #e1eaf4;
+      }
+      .shop-cost {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        color: #e1eaf4;
+        font-variant-numeric: tabular-nums;
+      }
+      .shop-cost span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .shop-cost .need {
+        color: #ff9d92;
+      }
+      .shop-cost i {
+        width: 6px;
+        height: 6px;
+      }
+      .shop-cost small {
+        color: #8ea5c4;
+        font-size: 9px;
+        letter-spacing: 0.06em;
+      }
+      .shop-note {
+        color: #ffd166;
+        font-size: 9px;
+        letter-spacing: 0.06em;
+      }
+      .shop-card.locked .shop-note,
+      .shop-card.maxed .shop-note {
+        color: #8ea5c4;
+      }
+      @media (max-width: 900px) {
+        #shop {
+          width: calc(100vw - 20px);
+          bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        }
+      }
+      @media (max-width: 600px) {
+        .shop-row {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px;
+        }
+        .shop-card {
+          min-height: 104px;
+          padding: 8px 9px;
+          gap: 4px;
+        }
+      }
+      @media (max-height: 450px) {
+        .shop-head {
+          display: none;
+        }
+        .shop-card {
+          min-height: 92px;
+          padding: 7px 8px;
+          gap: 3px;
+          font-size: 10px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #shop,
+        .shop-card.no {
+          animation: none;
+        }
+      }
+
       /* Initial screen. The only place controls are taught — once play starts
          the field carries no instruction text. Removed from the DOM on start.
          Behind it a live cosmetic dogfight plays (see AttractBattle): the
@@ -808,6 +1006,7 @@
       <div id="recap" hidden></div>
       <div id="pulse" hidden></div>
     </div>
+    <div id="shop" hidden role="group" aria-label="Shop"></div>
     <div id="combo">
       <div id="comboval">&times;2 &middot; 3</div>
       <div id="combobar"></div>

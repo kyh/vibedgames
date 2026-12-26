@@ -22,11 +22,13 @@ import {
 } from "../shared/constants.ts";
 import { ORE_SPECS } from "../shared/ore.ts";
 import type { EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
+import { PATH_SPECS, scentsOre } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Beam } from "../sys/beam.ts";
 import { DEG, dist2, inWorld } from "../sys/geometry.ts";
 import type { RemoteFire } from "../sys/remote-fire.ts";
+import type { Rocks } from "../sys/rocks.ts";
 import { SINGULARITY_TINT } from "../sys/weapons.ts";
 import type { Weapons } from "../sys/weapons.ts";
 import { REDUCED_MOTION } from "./battle-fx.ts";
@@ -105,6 +107,10 @@ export const LANCER_TRAIL_MS = 1000 / 60;
 /** Trailer mode: the pip pass draws this (clears the layer, zero alloc). */
 export const NO_PIPS: readonly PipTarget[] = [];
 
+const SCENT_MIN_ORE = 10;
+const SCENT_MAX = 3;
+const RAIDER_TINT = PATH_SPECS.raider.tint;
+
 export const SPLINTER_LIFE_MS = 7000;
 
 export const SPLINTER_PX = 2;
@@ -152,6 +158,7 @@ export interface WorldViewDeps {
   layers: Layers;
   trauma: TraumaCamera;
   host: HostDirector;
+  rocks: Rocks;
   hooks: WorldViewHooks;
 }
 
@@ -185,6 +192,8 @@ export class WorldView {
 
   private readonly host: HostDirector;
 
+  private readonly rocks: Rocks;
+
   private readonly hooks: WorldViewHooks;
 
   constructor(deps: WorldViewDeps) {
@@ -196,6 +205,7 @@ export class WorldView {
     this.layers = deps.layers;
     this.trauma = deps.trauma;
     this.host = deps.host;
+    this.rocks = deps.rocks;
     this.hooks = deps.hooks;
   }
 
@@ -648,6 +658,19 @@ export class WorldView {
     }
   }
 
+  private loadedRivals() {
+    const { myId, peerStates } = this.link;
+    const out: (PipTarget & { hold: number })[] = [];
+
+    for (const [id, st] of peerStates) {
+      if (id !== myId && st?.alive === true && st.hold >= SCENT_MIN_ORE) {
+        out.push({ glyph: "diamond", hold: st.hold, tint: RAIDER_TINT, x: st.x, y: st.y });
+      }
+    }
+
+    return out.toSorted((a, b) => b.hold - a.hold).slice(0, SCENT_MAX);
+  }
+
   /** The ONE viewport-edge pip pass (dir-004 mandate, shared component):
    *  beacon gold diamond, UFO blinking circle (qa-010), and — while the arena
    *  is young and the screen shows no hostiles — red triangles at the nearest
@@ -672,7 +695,11 @@ export class WorldView {
       targets.push({ blink: true, glyph: "circle", tint: 0xff_ff_ff, x: u.x, y: u.y });
     }
 
-    const tSec = Math.max(0, (now - this.world.arenaEpoch) / 1000);
+    if (scentsOre(this.pilot.tiers)) {
+      targets.push(...this.loadedRivals());
+    }
+
+    const tSec = Math.max(0, (now - this.rocks.roundStart) / 1000);
 
     if (tSec < EARLY_SPAWN_WINDOW_S && this.world.enemies.length > 0) {
       const view = this.scene.cameras.main.worldView;
