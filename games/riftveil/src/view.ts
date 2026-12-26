@@ -1,5 +1,5 @@
 import { accretion, molten } from "./surge.ts";
-import { spellsFor } from "./heroes.ts";
+import { heroFor, spellsFor } from "./heroes.ts";
 import { impact } from "./impacts.ts";
 import { previews } from "./sigils.ts";
 import type { sight } from "./aim.ts";
@@ -907,4 +907,165 @@ export const draw = (
   dust.rotation.y = t * 0.04;
   dust.position.y = 0.6 * sin(t * 0.83);
   renderer.render(scene, cam);
+};
+
+const studio = new T.Scene();
+const models = new Map<number, ReturnType<typeof fighter>>();
+const lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 22);
+const softbox = new T.DirectionalLight(0xff_ea_dd, 2.55);
+
+softbox.position.set(3, 5, 4);
+
+studio.add(softbox, new T.HemisphereLight(0xee_f5_ff, 0xc1_8f_ba, 1.22));
+
+studio.background = new T.Color(0x07_0e_1c);
+
+const stage = mesh(
+  new T.CylinderGeometry(1.23, 1.28, 0.07, 72),
+  new T.MeshStandardMaterial({ map: stone, color: 0x5b_6c_91 }),
+  studio,
+);
+
+stage.position.y = -0.045;
+
+const orbit = mesh(new T.RingGeometry(1.185, 1.193, 90), flat(0xff_ee_d3), studio);
+
+orbit.rotation.x = -PI / 2;
+
+const backlight = glow(0xff_ff_ff, 4.6, studio);
+
+backlight.position.set(0, 1.33, -2);
+
+backlight.material.opacity = 0.38;
+
+export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement) => {
+  const tint = Number.parseInt(heroFor(hero * 3).color.slice(1), 16);
+  let actor = models.get(hero);
+
+  if (!actor) {
+    actor = fighter(studio, tint, glow, hero);
+    models.set(hero, actor);
+  }
+
+  for (const [id, figure] of models) {
+    figure.root.visible = id === hero;
+  }
+
+  const figure = actor;
+  orbit.material.color.setHex(tint);
+  backlight.material.color.setHex(tint);
+  let angle = -0.3;
+  let zoom = false;
+  let running = false;
+  let lastTime = performance.now();
+  const abort = new AbortController();
+  const { signal } = abort;
+  const display = renderer.domElement;
+  const origin = display.parentElement;
+
+  if (!origin) {
+    return;
+  }
+
+  dialog.prepend(display);
+  dialog.showModal();
+
+  let pointerX = 0;
+
+  const spin = (delta: number) => {
+    angle += delta;
+  };
+
+  display.addEventListener(
+    "pointerdown",
+    (event) => {
+      pointerX = event.clientX;
+      display.setPointerCapture(event.pointerId);
+    },
+    { signal },
+  );
+  display.addEventListener(
+    "pointermove",
+    (event) => {
+      if (display.hasPointerCapture(event.pointerId)) {
+        spin((event.clientX - pointerX) * 0.013);
+        pointerX = event.clientX;
+      }
+    },
+    { signal },
+  );
+  dialog.addEventListener(
+    "keydown",
+    (e) => {
+      e.stopPropagation();
+
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        spin(e.key === "ArrowLeft" ? -0.18 : 0.18);
+      }
+    },
+    { signal },
+  );
+  dialog.querySelector("#closeModel")?.addEventListener(
+    "click",
+    () => {
+      dialog.close();
+    },
+    { signal },
+  );
+  dialog.querySelector("#zoomModel")?.addEventListener(
+    "click",
+    () => {
+      zoom = !zoom;
+      dialog.querySelector("#zoomModel")?.setAttribute("aria-pressed", String(zoom));
+    },
+    { signal },
+  );
+  dialog.querySelector("#runModel")?.addEventListener(
+    "click",
+    () => {
+      running = !running;
+      dialog.querySelector("#runModel")?.setAttribute("aria-pressed", String(running));
+    },
+    { signal },
+  );
+  dialog.querySelector("#castModel")?.addEventListener(
+    "click",
+    () => {
+      figure.play("nova", 0.81);
+    },
+    { signal },
+  );
+  let frameId = 0;
+
+  const renderModel = (now: number) => {
+    const dt = Math.max(0, Math.min(0.1, (now - lastTime) / 1000));
+    lastTime = now;
+    const padding = Math.max(1, 480 / innerHeight);
+    const height = zoom ? 0.64 * padding : 1.65 * padding;
+    const width = height * cam.aspect;
+    Object.assign(lens, { left: -width, right: width, top: height, bottom: -height });
+    lens.position.set(0, zoom ? 1.73 : 1.79, 5);
+    lens.rotation.x = zoom ? 0 : -0.14;
+    lens.updateProjectionMatrix();
+    model.dz = running ? 5.6 : 0;
+    model.fx = sin(angle);
+    model.fz = cos(angle);
+    model.dx = model.dz * model.fx;
+    model.dz *= model.fz;
+    figure.draw(model, dt, now / 1000);
+    renderer.render(studio, lens);
+    frameId = requestAnimationFrame(renderModel);
+  };
+
+  dialog.addEventListener(
+    "close",
+    () => {
+      abort.abort();
+      cancelAnimationFrame(frameId);
+      origin.prepend(display);
+      dialog.remove();
+    },
+    { once: true },
+  );
+  frameId = requestAnimationFrame(renderModel);
 };

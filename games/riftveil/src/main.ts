@@ -104,6 +104,28 @@ const match = () =>
     }),
   );
 
+const inspectFighter = async (index: number) => {
+  const loaded = await assets;
+
+  if (
+    !loaded ||
+    panel.hidden === true ||
+    !panel.querySelector("#loadout") ||
+    document.querySelector("#studio")
+  ) {
+    return;
+  }
+
+  const dialog = document.createElement("dialog");
+  dialog.id = "studio";
+  dialog.setAttribute("aria-label", heroFor(index * 3).name);
+  dialog.innerHTML = `<button id="closeModel">Back</button><h2>${heroFor(index * 3).name}</h2><footer><span>Drag or use ← → to rotate</span><button id="zoomModel" aria-pressed="false">Close-up</button><button id="runModel" aria-pressed="false">Run</button><button id="castModel">Cast</button></footer>`;
+  document.body.append(dialog);
+  const model = at(fresh().p, 0);
+  model.z = 0;
+  loaded.inspect(index, model, dialog);
+};
+
 const choose = (start: () => void) => {
   selectKit(
     panel,
@@ -114,6 +136,9 @@ const choose = (start: () => void) => {
       start();
     },
     home,
+    (index) => {
+      void inspectFighter(index);
+    },
   );
 };
 

@@ -228,6 +228,13 @@ const practice = async (page: Page) => {
   await page.screenshot({ path: "/tmp/title.png" });
   await page.click("#solo");
   await checkArtwork(page, ".splash div");
+  await page.click("#modelView");
+  await page.waitForSelector("#studio #world");
+  await page.click("#zoomModel");
+  assert.equal(await page.getAttribute("#zoomModel", "aria-pressed"), "true");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("body > #world");
+  assert.ok(await page.isVisible("#heroes"));
   await page.click("#next");
   await checkArtwork(page, "#choices i");
   const extra = page.locator("#choices button").last();

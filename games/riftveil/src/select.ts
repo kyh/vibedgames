@@ -35,6 +35,7 @@ export const icon = (kind: string) =>
 const stage = `
 <article id="loadout">
   <div class="splash" aria-hidden="true"><div></div></div>
+  <button id="modelView">3D view</button>
   <div class="embers" aria-hidden="true"></div>
   <div class="draft">
     <div class="steps"><b>01 &nbsp; Fighter</b><i></i><b>02 &nbsp; Spells</b></div>
@@ -70,6 +71,7 @@ export const selectKit = (
   initial: number,
   accept: (kit: number) => void,
   back: () => void,
+  inspect: (hero: number) => void,
 ) => {
   let index = Math.floor(initial / 3);
   let selected = [0, 1, 2].filter((i) => i !== initial % 3);
@@ -92,6 +94,10 @@ export const selectKit = (
   art.textContent = `#heroes i, #loadout .splash div { background-image:url("${asset("heroes.png")}") }
     #choices i { background-image:url("${asset("arts.png")}") }`;
   root.append(art);
+
+  element(root, "#modelView").addEventListener("click", () => {
+    inspect(index);
+  });
 
   const updateSlots = () => {
     const equipped = selected.toSorted((a, b) => a - b);

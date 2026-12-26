@@ -13,6 +13,8 @@ Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil 
 
 ## Choose a fighter
 
+Use **3D view** on the fighter screen to inspect the in-game model. Drag or press the left and right arrows to rotate it. Try **Close-up**, **Run** and **Cast**, then press Escape or **Back** to return to the roster.
+
 Pick your fighter and equip two of their three signature spells before practice or joining a room. Click an equipped spell to remove it, then choose its replacement. The selection screen shows the final Q and E bindings. Your kit stays with you through rounds and rematches.
 
 | Fighter | Primary | Mobility | Signature choices                                                |
