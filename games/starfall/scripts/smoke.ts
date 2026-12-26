@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { OFFLINE_PLAYER_ID, applyPatch, diffState } from "@vibedgames/multiplayer";
@@ -62,6 +63,8 @@ import {
 } from "../src/shared/terrain.ts";
 import { WeaponMastery } from "../src/shared/weapon-mastery.ts";
 import { Link } from "../src/state/link.ts";
+import { Rocks } from "../src/sys/rocks.ts";
+import type { RocksDeps } from "../src/sys/rocks.ts";
 import { buildVolley } from "../src/sys/volley.ts";
 import type { FireSpec } from "../src/sys/volley.ts";
 
@@ -864,4 +867,114 @@ const built = (seed: number) => {
   }
 
   console.log("PASS rock: every ring is part solid, and most of it can be flown to");
+}
+
+{
+  type Sent = { cuts: WireRecord } | { patch: WireRecord };
+
+  const solidIn = (t: Terrain) => nodesOf(t).filter((n) => n > 0).length;
+  const quiet = mock.fn<() => void>();
+  const relayMs = 60;
+  let clock = 0;
+
+  const player = (id: string) => {
+    const sent: Sent[] = [];
+
+    const link: RocksDeps["link"] & { sharedState: WireRecord } = {
+      amHost: id === "host",
+      broadcast: (_event, cuts) => {
+        sent.push({ cuts });
+      },
+      canClaim: true,
+      claim: quiet,
+      claimed: () => false,
+      connected: true,
+      hostId: "host",
+      hostSnapshotReady: id === "host",
+      myId: id,
+      offline: false,
+      patchShared: (patch) => {
+        Object.assign(link, { sharedState: { ...link.sharedState, ...patch } });
+        sent.push({ patch });
+      },
+      serverNow: () => clock,
+      sharedState: {},
+    };
+
+    const rocks = new Rocks({
+      fx: { debris: quiet },
+      link,
+      pilot: { alive: true, boosts: new Map(), shipX: 0, shipY: 0, spawned: true },
+      progress: { gainXp: quiet },
+      roster: { renderTime: () => clock - 250 },
+      world: { playH: GRID * CELL, playW: GRID * CELL, rockSeed: 777 },
+    });
+
+    rocks.sync(clock);
+
+    return { link, rocks, sent };
+  };
+
+  const host = player("host");
+  const guest = player("guest");
+  const wire: { at: number; item: Sent }[] = [];
+  let shots = 0;
+
+  for (let f = 0; f < 60 * 40; f += 1) {
+    clock += 1000 / 60;
+    host.rocks.sync(clock);
+    guest.rocks.sync(clock);
+
+    if (f % 5 === 0 && f < 60 * 34) {
+      shots += 1;
+      const aim = Math.sin(shots * 0.7) * 0.9;
+      const [x, y] = [10_000, 6720];
+      const hit = host.rocks.terrain.trace(x, y, x + Math.cos(aim) * 900, y + Math.sin(aim) * 900);
+
+      if (hit) {
+        host.rocks.cut(hit.x + Math.cos(aim) * 5, hit.y + Math.sin(aim) * 5, 38, 4, clock);
+      }
+    }
+
+    host.rocks.share(1000 / 60, clock);
+
+    for (const item of host.sent.splice(0)) {
+      wire.push({ at: clock + relayMs, item });
+    }
+
+    while (wire[0] && wire[0].at <= clock) {
+      const { item } = wire.shift() ?? {};
+
+      if (item && "patch" in item) {
+        guest.link.sharedState = { ...guest.link.sharedState, ...item.patch };
+      } else if (item) {
+        guest.rocks.receive("host", item.cuts);
+      }
+    }
+  }
+
+  assert.ok(Object.keys(guest.link.sharedState).length > 0, "the host saved what it dug");
+  assert.deepEqual(nodesOf(guest.rocks.terrain), nodesOf(host.rocks.terrain));
+  console.log("PASS rock: a save never wears a guest's rock twice");
+
+  const intact = solidIn(host.rocks.terrain);
+  const everywhere: number[] = [];
+
+  for (let y = 200; y < GRID * CELL; y += 400) {
+    for (let x = 200; x < GRID * CELL; x += 400) {
+      everywhere.push(x, y, 460, 62);
+    }
+  }
+
+  for (let i = 0; i < 40; i += 1) {
+    for (let k = 0; k < everywhere.length; k += 384) {
+      host.rocks.receive("tampered", { c: everywhere.slice(k, k + 384), t: clock - 1000 });
+    }
+
+    host.rocks.sync(clock);
+  }
+
+  const left = solidIn(host.rocks.terrain) / intact;
+  assert.ok(left > 0.8, `one player wiped ${1 - left} of the map at once`);
+  console.log("PASS rock: one player cannot wipe the map");
 }

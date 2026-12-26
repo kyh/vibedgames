@@ -246,7 +246,9 @@ export class BeamSim {
     const from = b.rockFrom;
     const dx = b.head.x - from.x;
     const dy = b.head.y - from.y;
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / BORE_STEP));
+    const far = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(far / BORE_STEP));
+    const stride = far / steps;
     b.rockFrom = { ...b.head };
 
     for (let i = 1; i <= steps; i += 1) {
@@ -264,11 +266,11 @@ export class BeamSim {
           this.rocks.cut(x, y, radius, bitePower(b.weapon), now);
         }
       } else {
-        b.boreCover -= BORE_STEP;
+        b.boreCover -= stride;
       }
 
       if (b.boreCover > 0) {
-        b.bored += BORE_STEP;
+        b.bored += stride;
       }
 
       if (b.bored > bore) {

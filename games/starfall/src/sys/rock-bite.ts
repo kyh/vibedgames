@@ -21,7 +21,7 @@ const BITES = new Map<string, RockBite>([
   ["SCATTER", bite(27, 70)],
   ["HOMING", bite(34, 66)],
   ["ARC", bite(36, 125)],
-  ["GLAIVE", bite(29, 80, 120)],
+  ["GLAIVE", bite(29, 80, 110)],
   ["RAILGUN", bite(30, 64, 420)],
   ["MINES", bite(84, 80)],
   ["NOVA", bite(120, 72)],
@@ -29,7 +29,7 @@ const BITES = new Map<string, RockBite>([
   ["FLAK", bite(38, 95)],
   ["FLAK FRAG", bite(27, 110)],
   ["CLUSTER", bite(28, 70)],
-  ["DRILL", bite(36, 62, 700)],
+  ["DRILL", bite(36, 62, 470)],
   ["PLASMA CONE", bite(28, 80)],
   ["PHASE LANCE", bite(32, 90)],
   ["MIRROR", bite(29, 90)],
@@ -44,6 +44,9 @@ const BITES = new Map<string, RockBite>([
 ]);
 
 const GUN_BITE = bite(37, 70);
+
+/** The widest cut any weapon makes. */
+export const WIDEST_BITE = Math.max(...Array.from(BITES.values(), (b) => b.radius));
 
 export const rockBite = (w: Weapon) => BITES.get(w.name) ?? GUN_BITE;
 

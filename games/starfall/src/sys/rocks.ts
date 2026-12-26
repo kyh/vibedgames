@@ -20,6 +20,7 @@ import type { LooseOre } from "../shared/terrain.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Progression } from "./progression.ts";
+import { WIDEST_BITE } from "./rock-bite.ts";
 
 export const CUT_EVENT = "cut";
 
@@ -38,8 +39,12 @@ const SAVE_PER_SHARE = 4;
 const SAVE_QUIET_MS = 1500;
 const SAVE_LATEST_MS = 20_000;
 
-const STALE_MS = 1200;
-const MAX_UNSENT = 4000;
+const HOLD_MAX_MS = 1500;
+const MAX_UNSENT = 1500;
+
+const DIG_AREA_PER_SEC = 100_000;
+const DIG_AREA_BURST = 3_000_000;
+
 const GLOW_R = 1100;
 const HOT_MS = 420;
 const MAX_HOT = 40;
@@ -76,15 +81,38 @@ export interface OreFlight {
 interface Batch {
   t: number;
   cuts: number[];
+  seq: number;
 }
 
+interface DigBudget {
+  left: number;
+  at: number;
+}
+
+type RocksLink = Pick<
+  Link,
+  | "amHost"
+  | "broadcast"
+  | "canClaim"
+  | "claim"
+  | "claimed"
+  | "connected"
+  | "hostId"
+  | "hostSnapshotReady"
+  | "myId"
+  | "offline"
+  | "patchShared"
+  | "serverNow"
+  | "sharedState"
+>;
+
 export interface RocksDeps {
-  world: SharedState;
-  link: Link;
-  roster: PeerRoster;
-  pilot: Pilot;
-  fx: FxPool;
-  progress: Progression;
+  world: Pick<SharedState, "playH" | "playW" | "rockSeed">;
+  link: RocksLink;
+  roster: Pick<PeerRoster, "renderTime">;
+  pilot: Pick<Pilot, "alive" | "boosts" | "shipX" | "shipY" | "spawned">;
+  fx: Pick<FxPool, "debris">;
+  progress: Pick<Progression, "gainXp">;
 }
 
 const intList = (v: WireValue | undefined, cap: number) => {
@@ -107,7 +135,7 @@ const readBatch = (payload: WireValue) => {
     return null;
   }
 
-  return { cuts: intList(rec.c, MAX_CUTS * 4), t } satisfies Batch;
+  return { cuts: intList(rec.c, MAX_CUTS * 4), seq: 0, t } satisfies Batch;
 };
 
 /**
@@ -115,7 +143,11 @@ const readBatch = (payload: WireValue) => {
  * spot and tells the others: wear only grows, so cuts land in any order and
  * every copy ends the same (shared/terrain.ts). Each receiver plays them at
  * the moment it draws that player, like shots. The host also writes worn
- * chunks into the room, for whoever joins late or missed some.
+ * chunks into the room, for whoever joins late or missed some. A save only
+ * holds cuts that arrived here before it did, so it waits until those have
+ * played: merged first, a queued cut it already holds would wear rock twice.
+ * Each sender but the host digs on a budget, several times what the heaviest
+ * weapons use, so a tampered client cannot wipe the map for the room.
  */
 export class Rocks {
   readonly terrain = new Terrain();
@@ -146,23 +178,29 @@ export class Rocks {
 
   private mergedRef: WireValue | undefined;
 
+  private readonly budgets = new Map<string, DigBudget>();
+
+  private lastSeq = 0;
+
+  private held: { ref: WireValue; behind: number; since: number } | null = null;
+
   private hosting = false;
 
   private chipAt = 0;
 
   private scoopStreak = 0;
 
-  private readonly world: SharedState;
+  private readonly world: RocksDeps["world"];
 
-  private readonly link: Link;
+  private readonly link: RocksDeps["link"];
 
-  private readonly roster: PeerRoster;
+  private readonly roster: RocksDeps["roster"];
 
-  private readonly pilot: Pilot;
+  private readonly pilot: RocksDeps["pilot"];
 
-  private readonly fx: FxPool;
+  private readonly fx: RocksDeps["fx"];
 
-  private readonly progress: Progression;
+  private readonly progress: RocksDeps["progress"];
 
   constructor(deps: RocksDeps) {
     this.world = deps.world;
@@ -196,6 +234,7 @@ export class Rocks {
       this.builtSeed = seed;
       this.merged.clear();
       this.mergedRef = undefined;
+      this.held = null;
       this.inbox.clear();
 
       if (seed === 0) {
@@ -205,8 +244,8 @@ export class Rocks {
       }
     }
 
-    this.mergeRoom(now);
     this.playInbox(now);
+    this.mergeRoom(now);
   }
 
   private mergeRoom(now: number) {
@@ -216,6 +255,19 @@ export class Rocks {
       return;
     }
 
+    const perfNow = performance.now();
+
+    if (this.held?.ref !== raw) {
+      this.held = { behind: this.lastSeq, ref: raw, since: this.held?.since ?? perfNow };
+    }
+
+    const { behind, since } = this.held;
+
+    if (perfNow - since < HOLD_MAX_MS && this.owed(behind)) {
+      return;
+    }
+
+    this.held = null;
     this.mergedRef = raw;
 
     for (const [key, text] of Object.entries(asWireRecord(raw) ?? {})) {
@@ -227,6 +279,43 @@ export class Rocks {
     }
   }
 
+  private owed(seq: number) {
+    for (const queue of this.inbox.values()) {
+      if ((queue[0]?.seq ?? Infinity) <= seq) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private allow(from: string, cuts: number[]) {
+    if (from === this.link.hostId) {
+      return cuts;
+    }
+
+    const now = performance.now();
+    const budget = this.budgets.get(from) ?? { at: now, left: DIG_AREA_BURST };
+    const refill = ((now - budget.at) / 1000) * DIG_AREA_PER_SEC;
+    budget.left = Math.min(DIG_AREA_BURST, budget.left + refill);
+    budget.at = now;
+    this.budgets.set(from, budget);
+    const out: number[] = [];
+
+    for (let i = 0; i + 3 < cuts.length; i += 4) {
+      const r = Math.min(WIDEST_BITE, Math.max(1, cuts[i + 2] ?? 0));
+
+      if (r * r > budget.left) {
+        break;
+      }
+
+      budget.left -= r * r;
+      out.push(cuts[i] ?? 0, cuts[i + 1] ?? 0, r, cuts[i + 3] ?? 0);
+    }
+
+    return out;
+  }
+
   /** Another player's cuts (socket listener): queued for the frame that
    *  draws the moment they were made. */
   receive(from: string, payload: WireValue) {
@@ -236,6 +325,9 @@ export class Rocks {
       return;
     }
 
+    batch.cuts = this.allow(from, batch.cuts);
+    this.lastSeq += 1;
+    batch.seq = this.lastSeq;
     const queue = this.inbox.get(from);
 
     if (!queue) {
@@ -254,7 +346,7 @@ export class Rocks {
       while (queue.length > 0 && (queue[0]?.t ?? 0) <= at) {
         const batch = queue.shift();
 
-        if (batch && (this.link.amHost || at - batch.t < STALE_MS)) {
+        if (batch) {
           this.playBatch(batch, now);
         }
       }
@@ -432,7 +524,15 @@ export class Rocks {
       return;
     }
 
-    if (due && this.cuts.length > 0 && this.link.connected) {
+    if (due) {
+      this.sendCuts();
+    }
+
+    this.save(elapsedMs, now);
+  }
+
+  private sendCuts() {
+    if (this.cuts.length > 0 && this.link.connected) {
       const t = Math.round(this.link.serverNow());
 
       for (let i = 0; i < this.cuts.length; i += MAX_CUTS * 4) {
@@ -441,8 +541,6 @@ export class Rocks {
 
       this.cuts = [];
     }
-
-    this.save(elapsedMs, now);
   }
 
   private save(elapsedMs: number, now: number) {
@@ -463,6 +561,12 @@ export class Rocks {
     }
 
     if (!this.saveRate.due(elapsedMs)) {
+      return;
+    }
+
+    this.sendCuts();
+
+    if (this.cuts.length > 0) {
       return;
     }
 

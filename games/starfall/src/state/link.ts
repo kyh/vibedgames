@@ -162,6 +162,10 @@ export class Link {
     return this.live && this.client?.isHost === true;
   }
 
+  get hostId() {
+    return this.client?.hostId ?? null;
+  }
+
   get myId() {
     return this.client?.playerId ?? null;
   }
