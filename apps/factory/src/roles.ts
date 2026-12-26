@@ -181,7 +181,7 @@ const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
         ? " The build is UNCHANGED since your last completed QA pass (same commit) — do NOT re-run the full committed regression suite; spend the turn on fresh exploratory testing (untested surfaces, edge cases, balance, feel) and only run the specific specs your exploration implicates."
         : "";
 
-      return `Playtest the current build of "${slug}" per your role instructions and record findings in ./.vgfactory/playtest.md and backlog.json.${suiteNote}`;
+      return `Playtest the current build of "${slug}" per your role instructions and record findings in ./.vgfactory/playtest.md and backlog.json, and your release verdict in ./.vgfactory/verdict.json.${suiteNote}`;
     }
 
     case "ship": {
@@ -207,7 +207,7 @@ const phaseTask: (phase: Phase, state: AgentState, bb: Blackboard) => string = (
         designer: `Append the design to the "Features & iterations" section of spec.md with crisp acceptance criteria. When done, set the item's status to "done" in backlog.json and append a note to journal.md.`,
         director: "",
         engineer: `If it's a bug, reproduce it and fix the root cause; verify with typecheck + build. When done, set the item's status to "done" in backlog.json and append a 2–3 line note to journal.md.`,
-        qa: `Playtest as described, record findings in ./.vgfactory/playtest.md, and file/triage concrete items in backlog.json. Do NOT change game code — your output is findings; leave status updates to the director.`,
+        qa: `Playtest as described, record findings in ./.vgfactory/playtest.md, file/triage concrete items in backlog.json, and write your release verdict to ./.vgfactory/verdict.json. Do NOT change game code — your output is findings; leave status updates to the director.`,
         shipper: "",
         visual: "Update visual.md and mark the assignment done.",
       } satisfies Record<RoleName, string>;
