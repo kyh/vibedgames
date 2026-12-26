@@ -1,9 +1,9 @@
 ---
 name: generate
-description: "Run the `vg generate` CLI: search models, inspect schemas and pricing, run endpoints, upload inputs, track async jobs. The base every media skill here builds on."
+description: "Run the `vg generate` CLI: search models, inspect schemas and pricing, run endpoints, upload inputs, track async jobs. The base every media skill here builds on. Use when making or editing any image, video, audio or 3D asset from the command line."
 ---
 
-# vg generate: model endpoint runner
+# Generate assets with `vg generate`
 
 For editable geometry, route the generated model URL to `blender_import_asset` using the `blender` skill. Follow Blender jobs with `job_status`.
 

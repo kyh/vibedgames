@@ -60,7 +60,6 @@ export const account = sqliteTable(
       .notNull(),
     id: text("id").primaryKey(),
     idToken: text("id_token"),
-    issuer: text("issuer").notNull(),
     password: text("password"),
     providerId: text("provider_id").notNull(),
     refreshToken: text("refresh_token"),
@@ -75,7 +74,9 @@ export const account = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   },
-  (table) => [uniqueIndex("account_issuer_accountId_uidx").on(table.issuer, table.accountId)],
+  (table) => [
+    uniqueIndex("account_providerId_accountId_uidx").on(table.providerId, table.accountId),
+  ],
 );
 
 export const verification = sqliteTable("verification", {

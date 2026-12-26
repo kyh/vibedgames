@@ -13,6 +13,8 @@ everyone. Assist modes and difficulty for players who need more time live in
 - **Every action can be rebound, and a rebind swaps.** Taking a key already
   used by another action swaps the two, so no action is left unbound and no
   key does two things. Bindings persist and are the ones the game reads.
+- **Hold or toggle** is a setting for every held action (sprint, aim, crouch),
+  and button mashing is replaced by a hold by default. Both hurt some hands.
 - **Sensitivity, axis inversion and FOV are settings**, applied live,
   persisted, and frame-rate independent (the same mouse travel turns the same
   angle at any fps).
@@ -25,7 +27,8 @@ everyone. Assist modes and difficulty for players who need more time live in
 
 - **Important sounds are also seen**: subtitles for speech (with speaker
   name), a directional indicator for threats behind, an icon for objective
-  cues.
+  cues. Subtitles are at least 4% of the screen height, two lines at most, on
+  a solid backing.
 - **Colour is never the only signal.** Team, rarity, selection, damage type
   and danger also differ by shape, icon, text or position, and a colour keeps
   one meaning across the game. Check frames through a deuteranopia and
@@ -34,7 +37,9 @@ everyone. Assist modes and difficulty for players who need more time live in
 - **No-HUD means none**: a setting that draws nothing over the picture, not
   even toasts, easy to find and toggle during play.
 - **Text is readable**: ≥ 16 CSS px for body text at the default size, a size
-  setting, and contrast ≥ 4.5:1 against what is behind it.
+  setting up to 200%, and contrast ≥ 4.5:1 against what is behind it. A game
+  meant for a television uses ≥ 28 px at 1080p and keeps key information off
+  the screen edges.
 
 ## Motion and flashes
 
@@ -43,7 +48,7 @@ everyone. Assist modes and difficulty for players who need more time live in
   Cap muzzle flash, explosion and hit-flash intensity and rate in code.
 - **Reduced motion is honoured**: read `prefers-reduced-motion` and offer a
   calm setting. Remove decorative motion (shake, bob, chromatic aberration,
-  motion blur, menu parallax) rather than freezing it, and keep the
+  motion blur, speed-driven FOV, menu parallax) rather than freezing it, and keep the
   information it carried (a hit still shows a direction marker).
 
 ## Before the game starts

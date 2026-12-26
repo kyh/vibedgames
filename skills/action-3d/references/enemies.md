@@ -27,7 +27,9 @@
   they're absent.
 - **Each enemy attacks on its own readable clock** (telegraphing): wind-up
   ≥ 300–500 ms for an attack meant to be dodged, strike, recovery as the punish
-  window. Several can hit at once. Damage is counted in blows to down.
+  window. In a horde several can hit at once; in a duel or small group they
+  take turns (attack tokens, off-screen fire, the first shot: `game-balance` →
+  `references/fair-fights.md`). Damage is counted in blows to down.
 - **Pace in what the player experiences**: enemies met per minute, longest
   lull, blows to down. Write targets for each and measure them from real runs.
 - **The enemies-remaining number** equals alive plus still queued, every

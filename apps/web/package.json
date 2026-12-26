@@ -22,7 +22,7 @@
     "with-env": "dotenv -e ../../.env --"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.7.2",
+    "@better-auth/oauth-provider": "1.7.31",
     "@hookform/resolvers": "^7.0.22",
     "@modelcontextprotocol/ext-apps": "2.2.0",
     "@modelcontextprotocol/server": "^2.6.0",
@@ -42,7 +42,7 @@
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-router-ssr-query": "catalog:",
     "@tanstack/react-start": "catalog:",
-    "better-auth": "1.7.2",
+    "better-auth": "1.7.31",
     "cn": "catalog:",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",

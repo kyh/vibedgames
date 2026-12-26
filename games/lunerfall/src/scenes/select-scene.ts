@@ -3,11 +3,9 @@ import { Scene, Scenes } from "phaser";
 import { notifyGameStarted, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad/phaser";
 import { sfx } from "../audio/sfx.ts";
-import { BASE_H, BASE_W, HERO_ORIGIN_Y } from "../config.ts";
+import { BASE_H, BASE_W, GUESSED_VIEW, HERO_ORIGIN_Y } from "../config.ts";
 import { firstFrame } from "../data/animations.ts";
 import { HERO_ORDER, HEROES } from "../data/heroes.ts";
-import { isRecapCandidate, readRunRecap } from "../data/run-recap.ts";
-import type { RecapCandidate, RunRecap } from "../data/run-recap.ts";
 import {
   buyUpgrade,
   isUnlocked,
@@ -15,12 +13,15 @@ import {
   loadMeta,
   unlockHero,
   UPGRADES,
+  whyNot,
 } from "../data/meta.ts";
 import type { MetaState } from "../data/meta.ts";
 import { HubView } from "../hub/hub-view.ts";
 import { parseRoomCode, partyLink } from "../hub/party-link.ts";
 import { isCoarse } from "../sys/screen.ts";
+import { HELD_UPRIGHT, keepHero, keptHero } from "../sys/upright.ts";
 
+const PETALS = 34;
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 const randomCode = () => {
@@ -37,7 +38,8 @@ const randomCode = () => {
  * the hero sprites over it. Only this scene resizes the game; the expedition
  * keeps its baked BASE_W/H camera. */
 interface SelectEntry {
-  recap?: RecapCandidate;
+  /** Back from a run that ended, so the same room starts a new one. */
+  fell?: boolean;
   roomFull?: boolean;
 }
 
@@ -47,28 +49,32 @@ export class SelectScene extends Scene {
   private showcase: Phaser.GameObjects.Sprite | null = null;
   private backdrop: Phaser.GameObjects.Image | null = null;
   private shade: Phaser.GameObjects.Rectangle | null = null;
+  private petals: { petal: Phaser.GameObjects.Rectangle; seed: number }[] = [];
+  private grain = 1;
   private view: HubView | null = null;
-  private meta: MetaState = { bestDepth: 0, runs: 0, shards: 0, unlocked: [], upgrades: {} };
+  private meta: MetaState = { bestNight: 0, runs: 0, shards: 0, unlocked: [], upgrades: {} };
   private net: "off" | "coop" | "vs" = "off";
   private code = "";
   private shopOpen = false;
   private shopIndex = 0;
   private pad: PhysicalGamepad | null = null;
-  private recap: RunRecap | null = null;
-  private recapRoom: { code: string; mode: "coop" | "vs" } | null = null;
+  private fell = false;
+  private fellRoom: { code: string; mode: "coop" | "vs" } | null = null;
   private roomFull = false;
   private k = 1;
+  private plate: Phaser.GameObjects.Rectangle | null = null;
+  private kept: string | null = null;
+  private stay: (() => void) | null = null;
 
   constructor() {
     super("select");
   }
 
   init(data: SelectEntry | undefined) {
-    const payload = isRecapCandidate(data) ? data : null;
-    const recap = payload?.recap;
-    this.recap = isRecapCandidate(recap) ? readRunRecap(recap) : null;
-    this.roomFull = payload?.roomFull === true;
+    this.fell = data?.fell === true;
+    this.roomFull = data?.roomFull === true;
     this.sys.settings.data = {};
+    this.kept = keptHero();
   }
 
   create() {
@@ -85,14 +91,17 @@ export class SelectScene extends Scene {
       this.net = search.get("mode") === "vs" ? "vs" : "coop";
     }
 
-    this.recapRoom = this.recap && this.net !== "off" ? { code: this.code, mode: this.net } : null;
+    this.fellRoom = this.fell && this.net !== "off" ? { code: this.code, mode: this.net } : null;
     this.syncRoomUrl();
-    this.backdrop = this.add
-      .image(0, 0, "env:backdrop")
-      .setOrigin(0)
-      .setTint(0x73_85_a8)
-      .setAlpha(0.85);
-    this.shade = this.add.rectangle(0, 0, 1, 1, 0x05_07_0b, 0.22).setOrigin(0);
+    this.backdrop = this.add.image(0, 0, "env:title").setOrigin(0.5, 1);
+    this.shade = this.add.rectangle(0, 0, 1, 1, 0x05_07_0b, 0.18).setOrigin(0);
+    this.petals = Array.from({ length: PETALS }, (_, i) => {
+      const petal = this.add.rectangle(0, 0, 1, 1, i % 3 === 0 ? 0x34_e5_c8 : 0xe8_3f_a0);
+
+      return { petal, seed: Math.random() };
+    });
+
+    this.plate = this.add.rectangle(0, 0, 1, 1, 0x07_0b_13, 0.8).setOrigin(0);
 
     for (const name of HERO_ORDER) {
       const sprite = this.add
@@ -106,30 +115,27 @@ export class SelectScene extends Scene {
     this.showcase = this.add
       .sprite(0, 0, "axion", firstFrame(this, "axion"))
       .setOrigin(0.5, HERO_ORIGIN_Y);
-    this.view = new HubView(
-      {
-        forge: () => {
-          this.toggleShop();
-        },
-        go: () => {
-          this.go();
-        },
-        hero: (index) => {
-          this.pickHero(index);
-        },
-        join: (room) => {
-          this.joinRoom(room);
-        },
-        layout: this.layout,
-        mode: (mode) => {
-          this.toggleNet(mode);
-        },
-        offer: (index) => {
-          this.pickUpgrade(index);
-        },
+    this.view = new HubView({
+      forge: () => {
+        this.toggleShop();
       },
-      this.recap,
-    );
+      go: () => {
+        this.go();
+      },
+      hero: (index) => {
+        this.pickHero(index);
+      },
+      join: (room) => {
+        this.joinRoom(room);
+      },
+      layout: this.layout,
+      mode: (mode) => {
+        this.toggleNet(mode);
+      },
+      offer: (index) => {
+        this.pickUpgrade(index);
+      },
+    });
     this.pad = new PhysicalGamepad();
     this.pad.update();
     const kb = this.input.keyboard;
@@ -140,8 +146,11 @@ export class SelectScene extends Scene {
     });
 
     window.addEventListener("resize", this.layout);
+    window.addEventListener("storage", this.recount);
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("resize", this.layout);
+      window.removeEventListener("storage", this.recount);
+      this.stay?.();
       unwatch();
       kb?.off("keydown", this.keyDown);
       this.pad?.destroy();
@@ -155,27 +164,25 @@ export class SelectScene extends Scene {
     if (this.roomFull) {
       this.view.announce("Room full. Join another code or play Solo.");
     }
+
+    const kept = HERO_ORDER.map(String).indexOf(this.kept ?? "");
+
+    if (kept !== -1 && !this.roomFull) {
+      this.index = kept;
+      this.confirm();
+    }
   }
 
-  private readonly layout = () => {
-    const { view } = this;
+  private layRoster(view: HubView) {
+    const first = view.heroes[0]?.getBoundingClientRect();
+    const last = view.heroes.at(-1)?.getBoundingClientRect();
+    const { top } = view.title.getBoundingClientRect();
 
-    if (!view) {
-      return;
+    if (first && last) {
+      this.plate
+        ?.setPosition((first.left - 14) * this.k, (top - 4) * this.k)
+        .setDisplaySize((last.right - first.left + 28) * this.k, (last.bottom - top + 8) * this.k);
     }
-
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
-    this.k = Math.min(1, 720 / h);
-    const rw = Math.round(w * this.k);
-    const rh = Math.round(h * this.k);
-
-    if (this.scale.width !== rw || this.scale.height !== rh) {
-      this.scale.setGameSize(rw, rh);
-    }
-
-    this.backdrop?.setDisplaySize(rw, rh);
-    this.shade?.setDisplaySize(rw, rh);
 
     for (const [index, sprite] of this.sprites.entries()) {
       const node = view.heroes[index];
@@ -200,7 +207,7 @@ export class SelectScene extends Scene {
       sprite
         .setPosition(x, y)
         .setScale(scale)
-        .setVisible(rect.bottom > 0 && art.top < h);
+        .setVisible(rect.bottom > 0 && art.top < window.innerHeight);
       let alpha = 0.9;
 
       if (selected) {
@@ -212,6 +219,34 @@ export class SelectScene extends Scene {
       sprite.setAlpha(alpha);
       sprite.setTint(locked ? 0xaa_b2_c0 : 0xff_ff_ff);
     }
+  }
+
+  private readonly layout = () => {
+    const { view } = this;
+
+    if (!view) {
+      return;
+    }
+
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.k = Math.min(1, 720 / h);
+    const rw = Math.round(w * this.k);
+    const rh = Math.round(h * this.k);
+
+    if (this.scale.width !== rw || this.scale.height !== rh) {
+      this.scale.setGameSize(rw, rh);
+    }
+
+    const { backdrop } = this;
+
+    if (backdrop) {
+      this.grain = Math.max(1, Math.ceil(Math.max(rw / backdrop.width, rh / backdrop.height)));
+      backdrop.setPosition(Math.round(rw / 2), rh).setScale(this.grain);
+    }
+
+    this.shade?.setDisplaySize(rw, rh);
+    this.layRoster(view);
 
     const hero = HERO_ORDER[this.index] ?? "axion";
     const stage = view.showcase.getBoundingClientRect();
@@ -225,8 +260,28 @@ export class SelectScene extends Scene {
       .play(`${hero}:idle`, true);
   };
 
+  private drift() {
+    const { height, width } = this.scale;
+    const now = this.time.now / 1000;
+
+    for (const { petal, seed } of this.petals) {
+      const pace = 14 + seed * 26;
+      const x = width - ((seed * 7919 + now * pace * this.grain) % (width + 20));
+      const fall = (seed * 104_729 + now * pace * 0.5 * this.grain) % (height + 20);
+      const g = this.grain;
+      petal
+        .setPosition(
+          Math.round((x + Math.sin(now + seed * 9) * 8 * g) / g) * g,
+          Math.round(fall / g) * g,
+        )
+        .setDisplaySize(g * (seed < 0.5 ? 2 : 1), g)
+        .setAlpha(0.35 + seed * 0.5);
+    }
+  }
+
   update() {
     this.pad?.update();
+    this.drift();
 
     if (this.view?.blocksGameInput() === true) {
       return;
@@ -417,12 +472,14 @@ export class SelectScene extends Scene {
       return;
     }
 
+    this.meta = loadMeta();
+
     if (buyUpgrade(this.meta, upgrade.id)) {
       sfx.pickup();
       this.view?.announce(`${upgrade.name} upgraded.`);
     } else {
       sfx.hurt();
-      this.view?.announce("Upgrade unavailable. Check shards and level.");
+      this.view?.announce(whyNot(this.meta, upgrade));
     }
 
     this.refresh();
@@ -435,7 +492,11 @@ export class SelectScene extends Scene {
 
     const name = HERO_ORDER[this.index] ?? "axion";
 
+    this.meta = loadMeta();
+
     if (isUnlocked(this.meta, name)) {
+      this.refresh();
+
       return;
     }
 
@@ -444,11 +505,12 @@ export class SelectScene extends Scene {
     if (unlockHero(this.meta, name)) {
       sfx.pickup();
       this.view?.announce(`${HEROES[name].title} unlocked. Ready to descend.`);
-      this.refresh();
     } else {
       sfx.hurt();
-      this.view?.announce("More shards needed to unlock this warrior.");
+      this.view?.announce("More moondust needed to unlock this hero.");
     }
+
+    this.refresh();
   }
 
   private toggleNet(mode: "off" | "coop" | "vs") {
@@ -507,6 +569,35 @@ export class SelectScene extends Scene {
     }
   }
 
+  private readonly recount = () => {
+    this.meta = loadMeta();
+    this.refresh();
+  };
+
+  private awaitTurn() {
+    const asking = document.querySelector("#rotate");
+    this.stay?.();
+    this.view?.setShown(false);
+
+    const turned = () => {
+      this.stay?.();
+      this.confirm();
+    };
+
+    const back = () => {
+      this.stay?.();
+    };
+
+    HELD_UPRIGHT.addEventListener("change", turned);
+    asking?.addEventListener("click", back);
+    this.stay = () => {
+      this.stay = null;
+      HELD_UPRIGHT.removeEventListener("change", turned);
+      asking?.removeEventListener("click", back);
+      this.view?.setShown(true);
+    };
+  }
+
   private confirm() {
     if (this.shopOpen) {
       this.buySelected();
@@ -523,13 +614,25 @@ export class SelectScene extends Scene {
       return;
     }
 
+    if (HELD_UPRIGHT.matches) {
+      this.awaitTurn();
+
+      return;
+    }
+
+    if (GUESSED_VIEW && keepHero(hero)) {
+      window.location.reload();
+
+      return;
+    }
+
     sfx.door();
     this.registry.set("hero", hero);
     this.registry.set("party", this.net === "off" ? "" : this.code);
     this.registry.set("mode", this.net === "vs" ? "vs" : "");
     this.registry.set(
       "restartExpedition",
-      this.net === "coop" && this.recapRoom?.mode === "coop" && this.recapRoom.code === this.code,
+      this.net === "coop" && this.fellRoom?.mode === "coop" && this.fellRoom.code === this.code,
     );
     notifyGameStarted();
     this.scene.start("game", { hero });

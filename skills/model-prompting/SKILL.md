@@ -1,15 +1,15 @@
 ---
 name: model-prompting
-description: "Prompt a specific model family well (Seedance, Kling, GPT Image, Happy Horse) once the endpoint is chosen, or when its outputs keep coming back generic."
+description: "Prompt a specific model family well (Seedance, Kling, GPT Image, Happy Horse) once the endpoint is chosen. Use when writing a prompt for one of them, or when its outputs keep coming back generic."
 ---
 
-# Model Prompting
+# Prompt a model
 
 > **Runtime:** All endpoint calls use the `vg generate` CLI. The model API keys live on the Vibedgames server, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). See the `generate` skill for the command reference.
 
 Model families have meaningful prompting nuances. A prompt that works on GPT Image (long, structured, exact text in quotes) will fail on Happy Horse (which wants ~20 plain-English words). This skill collects family-specific guides.
 
-## When to load which reference
+## References
 
 | Reference                                   | Load when                                                                                                                                              |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -28,7 +28,7 @@ Shot language that holds across families (framing, moves, lenses, light) lives i
 4. **Inspect schema before assuming a control exists.** `vg generate schema <endpoint_id> --json`. Negative prompt, seed, multi-prompt, and reference-image fields differ across families.
 5. **Per-family rules override universal advice.** Happy Horse rejects what GPT Image rewards.
 
-## Catalog cross-reference
+## Related skills
 
 For "which model do I use" questions, see `model-catalog`:
 

@@ -1,0 +1,1174 @@
+{
+  "frames": [
+    {
+      "filename": "colossus 0",
+      "frame": { "x": 0, "y": 0, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 1",
+      "frame": { "x": 68, "y": 0, "w": 68, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 114, "w": 68, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 2",
+      "frame": { "x": 137, "y": 0, "w": 69, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 122, "y": 114, "w": 69, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 3",
+      "frame": { "x": 207, "y": 0, "w": 67, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 114, "w": 67, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 4",
+      "frame": { "x": 275, "y": 0, "w": 67, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 5",
+      "frame": { "x": 343, "y": 0, "w": 67, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 6",
+      "frame": { "x": 411, "y": 0, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 7",
+      "frame": { "x": 479, "y": 0, "w": 67, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 114, "w": 67, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 8",
+      "frame": { "x": 547, "y": 0, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 114, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 9",
+      "frame": { "x": 615, "y": 0, "w": 67, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 114, "w": 67, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 10",
+      "frame": { "x": 683, "y": 0, "w": 67, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 11",
+      "frame": { "x": 751, "y": 0, "w": 67, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "colossus 12",
+      "frame": { "x": 819, "y": 0, "w": 66, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 115, "w": 66, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 13",
+      "frame": { "x": 886, "y": 0, "w": 66, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 114, "w": 66, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 14",
+      "frame": { "x": 953, "y": 0, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 122, "y": 114, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 15",
+      "frame": { "x": 0, "y": 54, "w": 66, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 114, "w": 66, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 16",
+      "frame": { "x": 67, "y": 54, "w": 66, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 115, "w": 66, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 17",
+      "frame": { "x": 134, "y": 54, "w": 66, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 115, "w": 66, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 18",
+      "frame": { "x": 201, "y": 54, "w": 66, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 115, "w": 66, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 19",
+      "frame": { "x": 268, "y": 54, "w": 66, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 114, "w": 66, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 20",
+      "frame": { "x": 335, "y": 54, "w": 66, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 114, "w": 66, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 21",
+      "frame": { "x": 402, "y": 54, "w": 66, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 114, "w": 66, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 22",
+      "frame": { "x": 469, "y": 54, "w": 66, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 115, "w": 66, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 23",
+      "frame": { "x": 536, "y": 54, "w": 66, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 115, "w": 66, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 24",
+      "frame": { "x": 603, "y": 54, "w": 70, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 121, "y": 115, "w": 70, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 25",
+      "frame": { "x": 674, "y": 54, "w": 73, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 118, "y": 115, "w": 73, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 26",
+      "frame": { "x": 748, "y": 54, "w": 59, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 132, "y": 107, "w": 59, "h": 58 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 27",
+      "frame": { "x": 808, "y": 54, "w": 49, "h": 70 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 95, "w": 49, "h": 70 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 28",
+      "frame": { "x": 858, "y": 54, "w": 49, "h": 72 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 93, "w": 49, "h": 72 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 29",
+      "frame": { "x": 908, "y": 54, "w": 74, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 115, "w": 74, "h": 54 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 30",
+      "frame": { "x": 0, "y": 127, "w": 76, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 115, "w": 76, "h": 55 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 31",
+      "frame": { "x": 77, "y": 127, "w": 79, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 115, "w": 79, "h": 55 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 32",
+      "frame": { "x": 157, "y": 127, "w": 82, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 115, "w": 82, "h": 55 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 33",
+      "frame": { "x": 240, "y": 127, "w": 83, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 115, "w": 83, "h": 54 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 34",
+      "frame": { "x": 324, "y": 127, "w": 77, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 115, "w": 77, "h": 54 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 35",
+      "frame": { "x": 402, "y": 127, "w": 49, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 115, "w": 49, "h": 58 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 36",
+      "frame": { "x": 452, "y": 127, "w": 71, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 71, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 37",
+      "frame": { "x": 524, "y": 127, "w": 73, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 73, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 38",
+      "frame": { "x": 598, "y": 127, "w": 74, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 74, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 39",
+      "frame": { "x": 673, "y": 127, "w": 73, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 73, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 40",
+      "frame": { "x": 747, "y": 127, "w": 77, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 77, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 41",
+      "frame": { "x": 825, "y": 127, "w": 80, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 80, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 42",
+      "frame": { "x": 906, "y": 127, "w": 80, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 80, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 43",
+      "frame": { "x": 0, "y": 186, "w": 143, "h": 56 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 121, "y": 114, "w": 143, "h": 56 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 44",
+      "frame": { "x": 144, "y": 186, "w": 115, "h": 56 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 121, "y": 114, "w": 115, "h": 56 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 45",
+      "frame": { "x": 260, "y": 186, "w": 78, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 114, "w": 78, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 46",
+      "frame": { "x": 339, "y": 186, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 47",
+      "frame": { "x": 407, "y": 186, "w": 65, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 125, "y": 116, "w": 65, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 48",
+      "frame": { "x": 473, "y": 186, "w": 61, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 127, "y": 118, "w": 61, "h": 49 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 49",
+      "frame": { "x": 535, "y": 186, "w": 57, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 129, "y": 120, "w": 57, "h": 47 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 50",
+      "frame": { "x": 593, "y": 186, "w": 55, "h": 46 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 130, "y": 121, "w": 55, "h": 46 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 51",
+      "frame": { "x": 649, "y": 186, "w": 55, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 130, "y": 115, "w": 55, "h": 49 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 52",
+      "frame": { "x": 705, "y": 186, "w": 162, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 119, "y": 89, "w": 162, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 53",
+      "frame": { "x": 0, "y": 268, "w": 164, "h": 84 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 119, "y": 86, "w": 164, "h": 84 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 54",
+      "frame": { "x": 165, "y": 268, "w": 164, "h": 85 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 85, "w": 164, "h": 85 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 55",
+      "frame": { "x": 330, "y": 268, "w": 168, "h": 84 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 86, "w": 168, "h": 84 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 56",
+      "frame": { "x": 499, "y": 268, "w": 170, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 106, "w": 170, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 57",
+      "frame": { "x": 670, "y": 268, "w": 165, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 111, "w": 165, "h": 59 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 58",
+      "frame": { "x": 836, "y": 268, "w": 143, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 115, "w": 143, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 59",
+      "frame": { "x": 0, "y": 354, "w": 57, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 120, "w": 57, "h": 47 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 60",
+      "frame": { "x": 58, "y": 354, "w": 55, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 120, "y": 118, "w": 55, "h": 49 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 61",
+      "frame": { "x": 114, "y": 354, "w": 73, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 108, "y": 108, "w": 73, "h": 60 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 62",
+      "frame": { "x": 188, "y": 354, "w": 55, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 118, "y": 118, "w": 55, "h": 49 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 63",
+      "frame": { "x": 244, "y": 354, "w": 73, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 108, "y": 108, "w": 73, "h": 60 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 64",
+      "frame": { "x": 318, "y": 354, "w": 77, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 119, "y": 110, "w": 77, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 65",
+      "frame": { "x": 396, "y": 354, "w": 78, "h": 56 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 118, "y": 110, "w": 78, "h": 56 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 66",
+      "frame": { "x": 475, "y": 354, "w": 79, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 118, "y": 110, "w": 79, "h": 58 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 67",
+      "frame": { "x": 555, "y": 354, "w": 78, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 118, "y": 110, "w": 78, "h": 59 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 68",
+      "frame": { "x": 634, "y": 354, "w": 76, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 119, "y": 110, "w": 76, "h": 60 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 69",
+      "frame": { "x": 711, "y": 354, "w": 63, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 128, "y": 110, "w": 63, "h": 60 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 70",
+      "frame": { "x": 775, "y": 354, "w": 63, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 130, "y": 110, "w": 63, "h": 57 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 71",
+      "frame": { "x": 839, "y": 354, "w": 67, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 116, "w": 67, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 72",
+      "frame": { "x": 907, "y": 354, "w": 67, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 117, "w": 67, "h": 47 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 73",
+      "frame": { "x": 0, "y": 415, "w": 67, "h": 45 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 124, "w": 67, "h": 45 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 74",
+      "frame": { "x": 68, "y": 415, "w": 67, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 126, "w": 67, "h": 44 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 75",
+      "frame": { "x": 136, "y": 415, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 76",
+      "frame": { "x": 204, "y": 415, "w": 69, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 122, "y": 114, "w": 69, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 77",
+      "frame": { "x": 274, "y": 415, "w": 101, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 122, "w": 101, "h": 47 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 78",
+      "frame": { "x": 376, "y": 415, "w": 115, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 135, "w": 115, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 79",
+      "frame": { "x": 492, "y": 415, "w": 67, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 133, "w": 67, "h": 37 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 80",
+      "frame": { "x": 560, "y": 415, "w": 67, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 126, "w": 67, "h": 44 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 81",
+      "frame": { "x": 628, "y": 415, "w": 67, "h": 45 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 124, "w": 67, "h": 45 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 82",
+      "frame": { "x": 696, "y": 415, "w": 67, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 118, "w": 67, "h": 47 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 83",
+      "frame": { "x": 764, "y": 415, "w": 67, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 116, "w": 67, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 84",
+      "frame": { "x": 832, "y": 415, "w": 65, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 125, "y": 116, "w": 65, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 85",
+      "frame": { "x": 898, "y": 415, "w": 61, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 127, "y": 118, "w": 61, "h": 49 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 86",
+      "frame": { "x": 960, "y": 415, "w": 57, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 129, "y": 120, "w": 57, "h": 47 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 87",
+      "frame": { "x": 0, "y": 468, "w": 55, "h": 46 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 130, "y": 121, "w": 55, "h": 46 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 88",
+      "frame": { "x": 56, "y": 468, "w": 55, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 130, "y": 118, "w": 55, "h": 49 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 89",
+      "frame": { "x": 112, "y": 468, "w": 73, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 120, "y": 108, "w": 73, "h": 60 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 90",
+      "frame": { "x": 186, "y": 468, "w": 74, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 119, "y": 103, "w": 74, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 91",
+      "frame": { "x": 261, "y": 468, "w": 73, "h": 67 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 119, "y": 100, "w": 73, "h": 67 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 92",
+      "frame": { "x": 335, "y": 468, "w": 69, "h": 68 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 123, "y": 99, "w": 69, "h": 68 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 93",
+      "frame": { "x": 405, "y": 468, "w": 63, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 126, "y": 117, "w": 63, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 60
+    },
+    {
+      "filename": "colossus 94",
+      "frame": { "x": 469, "y": 468, "w": 63, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 126, "y": 117, "w": 63, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "colossus 95",
+      "frame": { "x": 533, "y": 468, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "colossus 96",
+      "frame": { "x": 601, "y": 468, "w": 67, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 139, "w": 67, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 97",
+      "frame": { "x": 669, "y": 468, "w": 67, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 139, "w": 67, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 98",
+      "frame": { "x": 737, "y": 468, "w": 67, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 139, "w": 67, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 99",
+      "frame": { "x": 805, "y": 468, "w": 67, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 139, "w": 67, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 100",
+      "frame": { "x": 873, "y": 468, "w": 67, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 138, "w": 67, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 101",
+      "frame": { "x": 941, "y": 468, "w": 67, "h": 33 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 137, "w": 67, "h": 33 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 102",
+      "frame": { "x": 0, "y": 537, "w": 67, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 133, "w": 67, "h": 37 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 103",
+      "frame": { "x": 68, "y": 537, "w": 67, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 126, "w": 67, "h": 44 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 104",
+      "frame": { "x": 136, "y": 537, "w": 67, "h": 45 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 124, "w": 67, "h": 45 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 105",
+      "frame": { "x": 204, "y": 537, "w": 67, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 119, "w": 67, "h": 47 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 106",
+      "frame": { "x": 272, "y": 537, "w": 67, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 116, "w": 67, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 107",
+      "frame": { "x": 340, "y": 537, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 114, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 108",
+      "frame": { "x": 408, "y": 537, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 115, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 109",
+      "frame": { "x": 476, "y": 537, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 114, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 110",
+      "frame": { "x": 544, "y": 537, "w": 67, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 113, "w": 67, "h": 52 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 111",
+      "frame": { "x": 612, "y": 537, "w": 67, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 108, "w": 67, "h": 54 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 112",
+      "frame": { "x": 680, "y": 537, "w": 67, "h": 65 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 102, "w": 67, "h": 65 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 113",
+      "frame": { "x": 748, "y": 537, "w": 89, "h": 71 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 110, "y": 98, "w": 89, "h": 71 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 114",
+      "frame": { "x": 838, "y": 537, "w": 91, "h": 68 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 108, "y": 101, "w": 91, "h": 68 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 115",
+      "frame": { "x": 0, "y": 609, "w": 101, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 122, "w": 101, "h": 47 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 116",
+      "frame": { "x": 102, "y": 609, "w": 115, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 135, "w": 115, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 117",
+      "frame": { "x": 218, "y": 609, "w": 115, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 135, "w": 115, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 118",
+      "frame": { "x": 334, "y": 609, "w": 118, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 93, "y": 135, "w": 118, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 119",
+      "frame": { "x": 453, "y": 609, "w": 119, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 133, "w": 119, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 120",
+      "frame": { "x": 573, "y": 609, "w": 67, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 135, "w": 67, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 121",
+      "frame": { "x": 641, "y": 609, "w": 67, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 124, "y": 135, "w": 67, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 122",
+      "frame": { "x": 709, "y": 609, "w": 65, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 118, "y": 125, "w": 65, "h": 42 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 123",
+      "frame": { "x": 775, "y": 609, "w": 74, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 114, "y": 119, "w": 74, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 124",
+      "frame": { "x": 850, "y": 609, "w": 75, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 117, "y": 119, "w": 75, "h": 51 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 125",
+      "frame": { "x": 926, "y": 609, "w": 78, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 116, "y": 120, "w": 78, "h": 50 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 126",
+      "frame": { "x": 0, "y": 661, "w": 82, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 115, "y": 126, "w": 82, "h": 44 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "colossus 127",
+      "frame": { "x": 83, "y": 661, "w": 39, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 161, "y": 133, "w": 39, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    }
+  ],
+  "meta": {
+    "image": "colossus.webp",
+    "size": { "w": 1024, "h": 705 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 11, "direction": "forward" },
+      { "name": "Run", "from": 12, "to": 23, "direction": "forward" },
+      { "name": "Punch", "from": 24, "to": 35, "direction": "forward" },
+      { "name": "Cast", "from": 36, "to": 46, "direction": "forward" },
+      { "name": "Wave", "from": 47, "to": 58, "direction": "forward" },
+      { "name": "Charge", "from": 59, "to": 70, "direction": "forward" },
+      { "name": "Leap", "from": 71, "to": 83, "direction": "forward" },
+      { "name": "Roar", "from": 84, "to": 92, "direction": "forward" },
+      { "name": "Hit", "from": 93, "to": 95, "direction": "forward" },
+      { "name": "Spawn", "from": 96, "to": 107, "direction": "forward" },
+      { "name": "Death", "from": 108, "to": 127, "direction": "forward" }
+    ]
+  }
+}

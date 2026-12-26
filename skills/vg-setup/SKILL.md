@@ -1,9 +1,9 @@
 ---
 name: vg-setup
-description: "Connect to Vibedgames through the plugin or MCP, choose tools for a game-building task, and set up the optional CLI for local work."
+description: "Connect to Vibedgames through the plugin or MCP, choose tools for a game-building task, and set up the optional CLI for local work. Use when tools are missing, sign-in fails or a job says there is no credit."
 ---
 
-# Connect to Vibedgames
+# Set up Vibedgames
 
 Use the Vibedgames plugin or MCP tools when connected. Read the `game-playbook` skill first. The `skills` tool and `skill://` resources are available without signing in. If the agent needs a connection, use the [setup guide](https://www.vibedgames.com/install/mcp).
 

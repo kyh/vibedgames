@@ -1,6 +1,6 @@
 # Credits and License
 
-This skill's teaching loop and its four `*-FORMAT.md` files are adapted from the
+This skill's teaching loop and its four `*-format.md` files are adapted from the
 `teach` skill in **Matt Pocock**'s <https://github.com/mattpocock/skills> (MIT),
 rewritten for building browser games with the Vibedgames toolchain.
 

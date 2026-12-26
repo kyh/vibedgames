@@ -1,14 +1,18 @@
-import { BASE_H, BASE_W, TILE } from "../config.ts";
+import { TILE } from "../config.ts";
 
-export const COLS = Math.floor(BASE_W / TILE);
-export const ROWS = Math.ceil(BASE_H / TILE);
+export const COLS = 30;
+export const ROWS = 17;
 
 const EPS = 0.0001;
+
+export const CELL = { empty: 0, oneWay: 2, pad: 3, solid: 1, spike: 4 } as const;
 
 export class Grid {
   readonly cols: number;
   readonly rows: number;
   readonly cells: Uint8Array;
+  /** Columns of outer wall that end the world: roofed over, and nothing can cling to them. */
+  rim = 0;
 
   constructor(cols: number = COLS, rows: number = ROWS) {
     this.cols = cols;
@@ -32,34 +36,71 @@ export class Grid {
     }
   }
 
-  static test() {
-    const g = new Grid();
-
-    for (let y = 0; y < g.rows; y += 1) {
-      g.set(0, y, 1);
-      g.set(g.cols - 1, y, 1);
-    }
-
-    g.fill(0, g.rows - 2, g.cols - 1, g.rows - 1, 1);
-    g.fill(6, 10, 10, 10, 1);
-    g.fill(g.cols - 11, 10, g.cols - 7, 10, 1);
-    g.fill(12, 6, 17, 6, 2);
-    g.fill(3, 12, 7, 12, 2);
-    g.fill(g.cols - 8, 12, g.cols - 4, 12, 2);
-
-    return g;
-  }
-
   isSolidCell(cx: number, cy: number) {
     if (cx < 0 || cx >= this.cols || cy >= this.rows) {
       return true;
     }
 
     if (cy < 0) {
-      return false;
+      return this.rim > 0;
     }
 
-    return this.cells[cy * this.cols + cx] === 1;
+    const v = this.cells[cy * this.cols + cx];
+
+    return v === CELL.solid || v === CELL.pad;
+  }
+
+  /** Whether the wall a body leans on at this x is the end of the world. */
+  isRim(x: number) {
+    const cx = Math.floor(x / TILE);
+
+    return cx < this.rim || cx >= this.cols - this.rim;
+  }
+
+  /** That x, or the nearest one a body `off` px clear of the end walls can stand at. */
+  inside(x: number, off: number) {
+    const edge = this.rim * TILE + off;
+
+    return Math.min(Math.max(x, edge), this.cols * TILE - edge);
+  }
+
+  cell(cx: number, cy: number) {
+    return cx < 0 || cx >= this.cols || cy < 0 || cy >= this.rows
+      ? CELL.empty
+      : (this.cells[cy * this.cols + cx] ?? CELL.empty);
+  }
+
+  /** Whether the ground under these feet is a spring pad. */
+  padUnder(x: number, feetY: number) {
+    return this.cell(Math.floor(x / TILE), Math.floor((feetY + 1) / TILE)) === CELL.pad;
+  }
+
+  /** The nearest standing surface around a height, looking from `up` px over it to `down` under. */
+  floorNear(x: number, y: number, up: number, down: number) {
+    const cx = Math.floor(x / TILE);
+    const last = Math.floor((y + down) / TILE);
+
+    for (let cy = Math.ceil((y - up) / TILE); cy <= last; cy += 1) {
+      const holds = this.isSolidCell(cx, cy) || this.isOneWayCell(cx, cy);
+
+      if (holds && !this.isSolidCell(cx, cy - 1)) {
+        return cy * TILE;
+      }
+    }
+
+    return null;
+  }
+
+  spikesInRect(l: number, t: number, rt: number, b: number) {
+    for (let cy = Math.floor(t / TILE); cy <= Math.floor((b - EPS) / TILE); cy += 1) {
+      for (let cx = Math.floor(l / TILE); cx <= Math.floor((rt - EPS) / TILE); cx += 1) {
+        if (this.cell(cx, cy) === CELL.spike) {
+          return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   isOneWayCell(cx: number, cy: number) {
@@ -67,7 +108,7 @@ export class Grid {
       return false;
     }
 
-    return this.cells[cy * this.cols + cx] === 2;
+    return this.cells[cy * this.cols + cx] === CELL.oneWay;
   }
 
   solidInRect(l: number, t: number, rt: number, b: number) {

@@ -3,7 +3,7 @@ name: production
 description: "Run a long game build — one agent or many — so the person's notes land in few rounds: a written bar, a register of their asks in their own words, streams that own their paths, rounds that end in a tested build, and updates that show evidence. Use when a game takes many rounds of feedback, several agents share one game, or fixes keep not reaching the build."
 ---
 
-# Production
+# Run a production
 
 Most lost days on a big game are not hard problems. They are notes that were
 paraphrased, fixes that never reached the build the person plays, agents that

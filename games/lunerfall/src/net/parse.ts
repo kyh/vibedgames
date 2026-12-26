@@ -1,5 +1,6 @@
 import { ENEMY_NAMES, HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
+import { OMENS } from "../data/omens.ts";
 import { isJsonObject, isJsonString } from "./json.ts";
 import { MAX_TICKS } from "./uplink.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
@@ -56,7 +57,7 @@ export const readNetInputs = (v: JsonValue | undefined) => {
 
 const playerRow = (v: JsonValue): v is NetPlayerRow => numbers(v, 10);
 const enemyRow = (v: JsonValue): v is NetEnemyRow => numbers(v, 6);
-const bossRow = (v: JsonValue | undefined): v is NetBossRow => numbers(v, 6);
+const bossRow = (v: JsonValue | undefined): v is NetBossRow => numbers(v, 8);
 const projRow = (v: JsonValue): v is NetProjRow => numbers(v, 6);
 const edgeRow = (v: JsonValue): v is NetEdge => numbers(v, 5);
 
@@ -90,8 +91,25 @@ export const readSnapshot = (v: JsonValue | undefined) => (isSnapshot(v) ? v : n
 
 const isStatus = (v: JsonValue | undefined): v is NetStatus =>
   isJsonObject(v) &&
-  ["hearts", "maxHearts", "gold", "score", "biome", "depth"].every((k) => num(v[k])) &&
-  bool(v.cleared) &&
+  [
+    "hearts",
+    "maxHearts",
+    "gold",
+    "score",
+    "taken",
+    "foes",
+    "bestCombo",
+    "combo",
+    "biome",
+    "night",
+    "clock",
+    "told",
+    "tellings",
+  ].every((k) => num(v[k])) &&
+  isJsonString(v.by) &&
+  bool(v.calm) &&
+  OMENS.some((o) => o === v.omen) &&
+  (v.rival === null || num(v.rival)) &&
   bool(v.over);
 
 export const readStatus = (v: JsonValue | undefined) => (isStatus(v) ? v : null);

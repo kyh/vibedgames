@@ -1,6 +1,6 @@
 ---
 name: fork
-description: "Remix a deployed Vibedgames game: read its source, fork it into your own game, or make your own game remixable."
+description: "Remix a deployed Vibedgames game: read its source, fork it into your own game, or make your own game remixable. Use when the person wants to remix a game or share their source."
 ---
 
 # Remixing Vibedgames games

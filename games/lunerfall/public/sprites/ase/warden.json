@@ -1,0 +1,494 @@
+{
+  "frames": [
+    {
+      "filename": "warden 0",
+      "frame": { "x": 0, "y": 0, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 1",
+      "frame": { "x": 25, "y": 0, "w": 24, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 59, "w": 24, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 2",
+      "frame": { "x": 50, "y": 0, "w": 24, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 59, "w": 24, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 3",
+      "frame": { "x": 75, "y": 0, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 4",
+      "frame": { "x": 100, "y": 0, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 5",
+      "frame": { "x": 125, "y": 0, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 6",
+      "frame": { "x": 150, "y": 0, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 7",
+      "frame": { "x": 175, "y": 0, "w": 27, "h": 16 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 64, "w": 27, "h": 16 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 8",
+      "frame": { "x": 203, "y": 0, "w": 27, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 61, "w": 27, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 9",
+      "frame": { "x": 231, "y": 0, "w": 27, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 60, "w": 27, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 10",
+      "frame": { "x": 259, "y": 0, "w": 27, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 61, "w": 27, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 11",
+      "frame": { "x": 287, "y": 0, "w": 26, "h": 16 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 64, "w": 26, "h": 16 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 12",
+      "frame": { "x": 314, "y": 0, "w": 26, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 26, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 13",
+      "frame": { "x": 341, "y": 0, "w": 26, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 26, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 14",
+      "frame": { "x": 368, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 15",
+      "frame": { "x": 395, "y": 0, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 16",
+      "frame": { "x": 420, "y": 0, "w": 34, "h": 18 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 47, "y": 62, "w": 34, "h": 18 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 17",
+      "frame": { "x": 455, "y": 0, "w": 34, "h": 17 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 49, "y": 63, "w": 34, "h": 17 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 18",
+      "frame": { "x": 490, "y": 0, "w": 33, "h": 16 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 49, "y": 64, "w": 33, "h": 16 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 19",
+      "frame": { "x": 524, "y": 0, "w": 36, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 45, "y": 61, "w": 36, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 20",
+      "frame": { "x": 561, "y": 0, "w": 42, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 38, "y": 60, "w": 42, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 21",
+      "frame": { "x": 604, "y": 0, "w": 44, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 36, "y": 59, "w": 44, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 22",
+      "frame": { "x": 649, "y": 0, "w": 73, "h": 43 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 50, "y": 37, "w": 73, "h": 43 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 23",
+      "frame": { "x": 723, "y": 0, "w": 58, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 60, "y": 38, "w": 58, "h": 42 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 24",
+      "frame": { "x": 782, "y": 0, "w": 58, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 60, "y": 40, "w": 58, "h": 40 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 25",
+      "frame": { "x": 841, "y": 0, "w": 57, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 42, "w": 57, "h": 38 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 26",
+      "frame": { "x": 899, "y": 0, "w": 61, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 57, "y": 43, "w": 61, "h": 37 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 27",
+      "frame": { "x": 0, "y": 44, "w": 64, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 54, "y": 44, "w": 64, "h": 36 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 28",
+      "frame": { "x": 65, "y": 44, "w": 62, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 59, "w": 62, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 29",
+      "frame": { "x": 128, "y": 44, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 30",
+      "frame": { "x": 153, "y": 44, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 31",
+      "frame": { "x": 178, "y": 44, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 32",
+      "frame": { "x": 203, "y": 44, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 33",
+      "frame": { "x": 228, "y": 44, "w": 24, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 59, "w": 24, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 34",
+      "frame": { "x": 253, "y": 44, "w": 24, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 59, "w": 24, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 35",
+      "frame": { "x": 278, "y": 44, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 36",
+      "frame": { "x": 303, "y": 44, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 37",
+      "frame": { "x": 328, "y": 44, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 38",
+      "frame": { "x": 353, "y": 44, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 39",
+      "frame": { "x": 378, "y": 44, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 40",
+      "frame": { "x": 403, "y": 44, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 41",
+      "frame": { "x": 428, "y": 44, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 42",
+      "frame": { "x": 453, "y": 44, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 61, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 43",
+      "frame": { "x": 478, "y": 44, "w": 29, "h": 22 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 54, "y": 58, "w": 29, "h": 22 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 44",
+      "frame": { "x": 508, "y": 44, "w": 31, "h": 23 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 53, "y": 57, "w": 31, "h": 23 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 45",
+      "frame": { "x": 540, "y": 44, "w": 32, "h": 23 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 52, "y": 57, "w": 32, "h": 23 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 46",
+      "frame": { "x": 573, "y": 44, "w": 33, "h": 24 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 52, "y": 56, "w": 33, "h": 24 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 47",
+      "frame": { "x": 607, "y": 44, "w": 34, "h": 24 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 51, "y": 56, "w": 34, "h": 24 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 48",
+      "frame": { "x": 642, "y": 44, "w": 34, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 57, "y": 45, "w": 34, "h": 35 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 49",
+      "frame": { "x": 677, "y": 44, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 80
+    },
+    {
+      "filename": "warden 50",
+      "frame": { "x": 702, "y": 44, "w": 24, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 59, "w": 24, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 51",
+      "frame": { "x": 727, "y": 44, "w": 24, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 59, "w": 24, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "warden 52",
+      "frame": { "x": 752, "y": 44, "w": 24, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 60, "w": 24, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    }
+  ],
+  "meta": {
+    "image": "warden.webp",
+    "size": { "w": 1024, "h": 80 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 6, "direction": "forward" },
+      { "name": "Run", "from": 7, "to": 14, "direction": "forward" },
+      { "name": "Attack", "from": 15, "to": 29, "direction": "forward" },
+      { "name": "Hit", "from": 30, "to": 32, "direction": "forward" },
+      { "name": "Death", "from": 33, "to": 47, "direction": "forward" },
+      { "name": "Spawn", "from": 48, "to": 52, "direction": "forward" }
+    ]
+  }
+}

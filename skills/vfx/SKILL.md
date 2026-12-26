@@ -1,9 +1,9 @@
 ---
 name: vfx
-description: "Build real-time effects in-engine, 2D (Phaser) or 3D (three.js) — explosions, hit sparks, trails, smoke, pickups, shockwaves, spells, shields, lightning, weather — with timing, readability rules and mobile budgets."
+description: "Build real-time effects in-engine, 2D (Phaser) or 3D (three.js) — explosions, hit sparks, trails, smoke, pickups, shockwaves, spells, shields, lightning, weather — with timing, readability rules and mobile budgets. Use when hits, pickups or places feel flat, or an effect is hard to read or slow."
 ---
 
-# Real-time VFX
+# Make visual effects
 
 Effects spell out the mechanics first: before pretty, decide what the player
 must learn (hit confirmed? danger radius?). Then the timing model:
@@ -177,6 +177,9 @@ Contact-sheet harness: a showcase scene behind `?viewer=1` exposes
 contact sheet per kit. Half-res sheets lose thin beams — check full-res
 before calling an effect invisible.
 
-Related skills: `game-feel` (hitstop/shake/flash that pair with these),
-`animation` (sprite-frame FX timing), `pixel-art` (generating FX sprites on
-black for ADD), `phaser` (particle/filter APIs).
+## Related skills
+
+- `game-feel`: hitstop/shake/flash that pair with these.
+- `animation`: sprite-frame FX timing.
+- `pixel-art`: generating FX sprites on black for ADD.
+- `phaser`: particle/filter APIs.

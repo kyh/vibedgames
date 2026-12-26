@@ -1,9 +1,9 @@
 ---
 name: vector-art
-description: Draw finished Phaser 4 illustrations with TypeScript, Canvas paths, SVG and Graphics. Use for vector characters, cartoon scenery, shape puzzles and layered UI.
+description: "Draw finished Phaser 4 illustrations with TypeScript, Canvas paths, SVG and Graphics. Use for vector characters, cartoon scenery, shape puzzles and layered UI."
 ---
 
-# Vector art for Phaser
+# Draw vector art for Phaser
 
 Make one complete gameplay frame first. Set the gameplay size, silhouette,
 light direction, shadow hue and outline width. Compare the hero with the

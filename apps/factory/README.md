@@ -148,6 +148,10 @@ so what goes live is the build you approved, not a newer one). Approval grants
 **one** deployment; the next release needs fresh approval. Pass `--auto-deploy`
 on `start` to opt into continuous, unattended deploys instead.
 
+A build also has to pass its playtest. While QA has a blocker or major issue open,
+the factory holds the release, with or without `--auto-deploy`, and the Director plans the fixes.
+Your own approval overrides that: it publishes the current build anyway.
+
 Deploys also require an authenticated `vg` CLI: when `vg` isn't logged in the
 ship step is **skipped** (journaled, loop keeps iterating) rather than burning
 a turn on a failing deploy — run `vg login` (or set `VG_TOKEN`) any time and
@@ -276,6 +280,7 @@ survives restarts and individual context windows):
 - `slug` — the name the creative director gave the game
 - `next.json` — the current assignment `{role, type, task}` (director → work phase)
 - `playtest.md` — QA findings
+- `verdict.json` — whether the last playtest cleared the build for release, `{release, reason}`
 - `journal.md` — append-only history every subagent writes to
 - `trace.jsonl` — one span per turn (role, phase, cost, duration, outcome) — the agent's observability trail
 - `STOP` — sentinel; `pnpm stop` writes it, the loop halts after the current step

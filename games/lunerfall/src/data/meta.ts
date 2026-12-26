@@ -6,7 +6,7 @@ import type { HeroName } from "./animations.ts";
 export interface MetaState {
   shards: number;
   unlocked: string[];
-  bestDepth: number;
+  bestNight: number;
   runs: number;
   upgrades: Record<string, number>;
 }
@@ -37,8 +37,20 @@ export const UPGRADES: readonly Upgrade[] = [
     max: 4,
     name: "Honed Edge",
   },
-  { cost: (l) => 26 + l * 24, desc: "+8% block chance", id: "warding", max: 3, name: "Warding" },
-  { cost: (l) => 20 + l * 22, desc: "+15% shards earned", id: "fortune", max: 3, name: "Fortune" },
+  {
+    cost: (l) => 26 + l * 24,
+    desc: "+8% chance to shrug off a hit",
+    id: "warding",
+    max: 3,
+    name: "Warding",
+  },
+  {
+    cost: (l) => 20 + l * 22,
+    desc: "+15% moondust earned",
+    id: "fortune",
+    max: 3,
+    name: "Fortune",
+  },
 ];
 
 export const upgradeLevel = (m: MetaState, id: string) => m.upgrades[id] ?? 0;
@@ -91,6 +103,15 @@ export const buyUpgrade = (m: MetaState, id: string) => {
   return true;
 };
 
+/** Why the Forge would not sell this now, in words that say what to do about it. */
+export const whyNot = (m: MetaState, up: Upgrade) => {
+  const level = upgradeLevel(m, up.id);
+
+  return level >= up.max
+    ? `${up.name} is fully forged.`
+    : `Need ${up.cost(level) - m.shards} more moondust. Hold out more nights to earn it.`;
+};
+
 export const UNLOCK_COST = {
   axion: 0,
   mooni: 35,
@@ -100,7 +121,7 @@ export const UNLOCK_COST = {
 } satisfies Record<HeroName, number>;
 
 const fresh: () => MetaState = () => ({
-  bestDepth: 0,
+  bestNight: 0,
   runs: 0,
   shards: 0,
   unlocked: [...DEFAULT_UNLOCKED],
@@ -128,15 +149,16 @@ export const loadMeta: () => MetaState = () => {
     if (isJsonObject(rawUp)) {
       for (const [k, v] of Object.entries(rawUp)) {
         if (isJsonNumber(v)) {
-          upgrades[k] = Math.max(0, Math.floor(v));
+          const most = UPGRADES.find((u) => u.id === k)?.max ?? 0;
+          upgrades[k] = Math.min(most, Math.max(0, Math.floor(v)));
         }
       }
     }
 
     return {
-      bestDepth: isJsonNumber(o.bestDepth) ? o.bestDepth : 0,
+      bestNight: isJsonNumber(o.bestNight) ? o.bestNight : 0,
       runs: isJsonNumber(o.runs) ? o.runs : 0,
-      shards: isJsonNumber(o.shards) ? o.shards : 0,
+      shards: isJsonNumber(o.shards) ? Math.max(0, Math.floor(o.shards)) : 0,
       unlocked: unlocked.length > 0 ? unlocked : [...DEFAULT_UNLOCKED],
       upgrades,
     };
@@ -194,13 +216,13 @@ export const unlockHero = (m: MetaState, name: HeroName) => {
   return true;
 };
 
-export const bankRun = (m: MetaState, gold: number, depth: number, biome: number) => {
-  const base = Math.floor(gold / 4) + depth * 2 + (biome - 1) * 6;
-  const earned = Math.round(base * (1 + upgradeLevel(m, "fortune") * 0.15));
+/** Put `earned` moondust and the best night away. A run is counted once, when it `ended`. */
+export const bank = (
+  m: MetaState,
+  { earned, ended, night }: Readonly<{ earned: number; ended: boolean; night: number }>,
+) => {
   m.shards += earned;
-  m.bestDepth = Math.max(m.bestDepth, depth);
-  m.runs += 1;
+  m.bestNight = Math.max(m.bestNight, night);
+  m.runs += ended ? 1 : 0;
   saveMeta(m);
-
-  return earned;
 };

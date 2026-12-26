@@ -26,14 +26,12 @@ export const claudeUserOf = (profile: GenericOAuthUserInfo) =>
   claudeEmailVerifiedOf(profile) ? { emailVerified: true } : { email: "", emailVerified: false };
 
 /**
- * Sign-in with Claude as an OpenID provider. The endpoints and issuer are named as well as
- * discovered: better-auth 1.7.2 stops every sign-in when discovery fails with no issuer set, so a
- * Worker that can't reach Anthropic as it starts keeps its other sign-ins, and checks the ID token
- * against Anthropic's keys whenever discovery answered.
+ * Sign-in with Claude as an OpenID provider. The endpoints are named as well as
+ * discovered, so a Worker that can't reach Anthropic as it starts still offers Claude, and checks
+ * the ID token against Anthropic's keys whenever discovery answered.
  */
 export const claudeSignInOf = (credentials: { clientId: string; clientSecret: string }) =>
   ({
-    accountIssuer: CLAUDE_ISSUER,
     authorizationUrl: "https://auth.claude.com/oauth/authorize",
     clientId: credentials.clientId,
     clientSecret: credentials.clientSecret,

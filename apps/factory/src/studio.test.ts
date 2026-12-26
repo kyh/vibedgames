@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -8,7 +8,7 @@ import type { TestContext } from "node:test";
 import { CATALOG, ROLES } from "./agents.ts";
 import { roleForPhase } from "./roles.ts";
 import { blackboard } from "./state.ts";
-import { assignmentForTurn, verifyHandoff } from "./studio.ts";
+import { assignmentForTurn, readVerdict, verifyHandoff } from "./studio.ts";
 
 const setup = (t: TestContext) => {
   const root = mkdtempSync(path.join(tmpdir(), "studio-"));
@@ -85,6 +85,7 @@ test("only the same resumed assignment accepts a report from the interrupted tur
   const bb = setup(t);
   const previous = { ...assignmentForTurn("playtest", "qa", Date.now() - 1000), sessionId: "qa-1" };
   writeFileSync(bb.playtest, "Findings before interruption");
+  writeFileSync(bb.verdict, '{"release": false, "reason": "The boss cannot be hit."}');
   const now = Date.now() + 1000;
   const resumed = assignmentForTurn("playtest", "qa", now, previous);
   assert.equal(resumed.sessionId, "qa-1");
@@ -98,4 +99,30 @@ test("only the same resumed assignment accepts a report from the interrupted tur
     assert.equal(next.sessionId, undefined);
     assert.notEqual(verifyHandoff(bb, "qa", next.startedAt), null);
   }
+});
+
+test("a QA turn has to say whether the build may be released", (t) => {
+  const bb = setup(t);
+  writeFileSync(bb.playtest, "QA verdict: FAIL");
+  assert.notEqual(verifyHandoff(bb, "qa"), null);
+
+  for (const unusable of ["", "fail", "{}", '{"release": "no"}', "null"]) {
+    writeFileSync(bb.verdict, unusable);
+    assert.equal(readVerdict(bb), null);
+    assert.notEqual(verifyHandoff(bb, "qa"), null);
+  }
+
+  writeFileSync(bb.verdict, '{"release": false, "reason": "Three majors."}');
+  assert.equal(verifyHandoff(bb, "qa"), null);
+  assert.deepEqual(readVerdict(bb), { reason: "Three majors.", release: false });
+});
+
+test("an earlier verdict cannot satisfy a new QA turn", (t) => {
+  const bb = setup(t);
+  writeFileSync(bb.verdict, '{"release": true, "reason": "Clean."}');
+  const past = new Date(Date.now() - 60_000);
+  utimesSync(bb.verdict, past, past);
+  const startedAt = Date.now() - 1000;
+  writeFileSync(bb.playtest, "New findings");
+  assert.notEqual(verifyHandoff(bb, "qa", startedAt), null);
 });

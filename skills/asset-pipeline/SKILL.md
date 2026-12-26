@@ -1,9 +1,9 @@
 ---
 name: asset-pipeline
-description: "Prepare game assets, chain voice, animation and video generation, validate manifests and normalize sprite sheets and tilesets."
+description: "Prepare game assets, chain voice, animation and video generation, validate manifests and normalize sprite sheets and tilesets. Use when assets need fixing, checking or chaining before they go into the game."
 ---
 
-# Game asset pipeline
+# Prepare game assets
 
 - For cutscenes, narration, talking portraits and batch generation, follow [multi-step media](references/media.md). The [lip-sync](references/character-lipsync.md) and [video sound](references/video-with-audio.md) guides cover individual shots.
 - For 3D authoring, use the `blender` skill. Inspect and optimize the resulting GLB with `vg asset inspect` and `vg asset optimize`.
@@ -11,7 +11,7 @@ description: "Prepare game assets, chain voice, animation and video generation, 
 
 `vg asset` commands keep a game's art pipeline consistent and debuggable. Run from repo root. No Python, no `uv`, nothing to install beyond `vg`.
 
-## Asset Index Theory
+## Asset index theory
 
 An asset index (manifest) is the single source of truth for game art — centralized loading by logical name, frame metadata (grid dims, sequences, timing), and validation that disk matches code.
 
@@ -24,12 +24,12 @@ Conventions that worked:
 - Use **stable, sanitized keys**; keep `path` as on-disk truth (case + spaces preserved).
 - Always run a **coverage check** after asset changes.
 
-### Output Formats
+### Output formats
 
 - **JSON** (preferred) — universal, any engine.
 - **Lua table** — Love2D / Lua projects.
 
-### Asset Categories
+### Asset categories
 
 | Category       | Purpose                                     | Key metadata                                                              |
 | -------------- | ------------------------------------------- | ------------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ Conventions that worked:
 | `images`       | Static sprites (no animation)               | `path`, `width`, `height`                                                 |
 | `spritesheets` | Animated sprites                            | `path`, `frameWidth`, `frameHeight`, `fps`, `frames` or `animations`      |
 
-### Manifest Structure
+### Manifest structure
 
 ```json
 {
@@ -104,7 +104,7 @@ Frames are `[column, row]` pairs, zero-based (`[0,0]` = first cell). Grid is `fr
 
 Sparse also means **padding cells inside a row**: a non-square pack lays clips on a fixed-width sheet (8 wide: idle = cells 0–5, walk = 8–13, cells 6/7/14/15 blank), so a naive `start..end` range sweeps blank frames into the clip. Stop each range before the padding — `vg asset sheet-probe --list` tells you where. And derive `frameWidth` from the **smallest** PNG width in the pack folder (`vg asset sizes`), not the biggest: the widest file is usually a strip of several cells.
 
-### Workflow: Building an Asset Index
+### Workflow: Building an asset index
 
 1. **Inventory** — `vg asset sizes` for all PNG dimensions.
 2. **Probe sheets** — `vg asset sheet-probe --frame WxH --list` for non-empty cells.
@@ -113,7 +113,7 @@ Sparse also means **padding cells inside a row**: a non-square pack lays clips o
 5. **Write manifest** — JSON (or Lua for Love2D).
 6. **Validate** — `vg asset manifest-check` for manifest ↔ disk sync.
 
-## Animation Normalization
+## Animation normalization
 
 When importing frames from pose boards or hand-made strips into game-sized frames, **preserve sequence framing first, normalize second, derive collision/body bounds only after the normalized export exists.**
 
@@ -129,7 +129,7 @@ If a character looks like it's **floating above its shadow** or stands at differ
 
 ## Tools
 
-### Manifest Coverage Check (`vg asset manifest-check`)
+### Manifest coverage check (`vg asset manifest-check`)
 
 Verify every PNG on disk appears in the manifest and vice versa.
 
@@ -147,7 +147,7 @@ vg asset manifest-check --strict   # exit 1 on any mismatch
 Pass `--strict` from a script or CI: without it the command reports the
 mismatch and still exits 0, which reads as a pass.
 
-### Manifest Export (`vg asset manifest-export-json`)
+### Manifest export (`vg asset manifest-export-json`)
 
 Export `assets_index.lua` (Love2D-style) to a portable `assets_index.json`. By default it folds `meta.root` into every `path`, rewrites them relative to `--out`'s folder, and sets `meta.root` to `"."` — so the JSON works from wherever it lands. Write it next to the assets it describes if you want the result copyable/zippable; exporting to a `tmp/` sibling gives correct-but-`../`-prefixed paths. `--keep-paths` leaves the manifest's own paths and root untouched.
 
@@ -155,7 +155,7 @@ Export `assets_index.lua` (Love2D-style) to a portable `assets_index.json`. By d
 vg asset manifest-export-json --manifest path/to/assets_index.lua --out path/to/assets_index.json
 ```
 
-### Sprite-Sheet Probe (`vg asset sheet-probe`)
+### Sprite-sheet probe (`vg asset sheet-probe`)
 
 Find non-empty cells in a sheet grid. Essential for building `frames` arrays.
 
@@ -164,7 +164,7 @@ vg asset sheet-probe image.png --frame 32x32
 vg asset sheet-probe folder/ --frame 16x16 --list --json tmp/probe.json
 ```
 
-### Sprite Baseline Audit/Fix (`vg asset sprite-baseline`)
+### Sprite baseline audit/fix (`vg asset sprite-baseline`)
 
 Audit visible alpha bounds inside a sheet grid and optionally write baseline-corrected copies. Use when a character floats above its shadow in one direction, a directional idle was made from an attack frame, AI sheets have inconsistent transparent padding under the feet, or engine origins are correct but visual foot placement differs. It's a runtime export guardrail — it verifies final PNG frames agree with engine sprite-origin/shadow assumptions, not animation quality.
 
@@ -179,7 +179,7 @@ vg asset sprite-baseline public/assets/kaede --frame 256x256 --target-bottom 255
 vg asset sprite-baseline public/assets/kaede/idle-n.png --frame 256x256 --target-bottom 255 --target-center-x 128 --out game-assets/kaede/runs/<timestamp>-baseline/idle-n.png
 ```
 
-### PNG Dimension Listing (`vg asset sizes`)
+### PNG dimension listing (`vg asset sizes`)
 
 ```bash
 vg asset sizes
@@ -188,7 +188,7 @@ vg asset sizes --root assets/ --json tmp/sizes.json
 
 Shrinking sheets for shipping: pixel art goes to **lossless** WebP (`sharp().webp({ lossless: true })` in the build). Lossy WebP makes flat-colour sheets 51–85% _bigger_ than the PNG and blurs the pixel grid; lossless is the only mode that wins on both.
 
-### Tileset/Tilemap Exports and Editor (`vg asset tilemap-editor`)
+### Tileset/tilemap exports and editor (`vg asset tilemap-editor`)
 
 Manifest-driven checks that `tileWidth`/`tileHeight` grid math and `columns`/`rows` are what you think they are. A wrong `margin` or `spacing` is invisible in the manifest and shows up in-game as tiles sheared by a pixel — these exports make it obvious before that happens.
 

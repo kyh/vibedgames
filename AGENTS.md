@@ -33,6 +33,23 @@ pnpm dev:web                           # http://localhost:5173
 
 Liveness: `curl -s -o /dev/null -w '%{http_code}' localhost:5173/auth/login` → `200`. (`/` answers `307` — it redirects to a featured game — so don't use it as a health check.)
 
+## Cloud sessions
+
+The same text in every kyh repo: change it in `kyh/init` first, then copy it out.
+
+Start cloud sessions, on this repo alone or in a project thread, on the "kyh" cloud environment; any
+other sets nothing up. Its setup script installs dependencies, writes `.env` from each `.env.example`
+with fresh secrets, adds the user Postgres runs as (sessions are root) and links the Vercel Blob
+stores without a real key. It starts no process: carry on from the quickstart. Whatever else a cloud
+session needs goes there, not in a `SessionStart` hook, which project threads never run.
+
+An app with a Vercel Blob store names it in its `.env.example`: `BLOB_STORE_ID` and, commented out,
+`VERCEL_PROJECT_ID`, `VERCEL_ORG_ID` and `VERCEL_GIT_REPO_SLUG` (this repo's name). They are ids, not
+secrets. The setup script links every app that has all four, so a new store needs those lines and no
+change to the environment. Cloud sessions then read and write the live store. The script skips ids
+that name another repo, so a new repo made from `kyh/init` never writes to init's store: replace all
+four values, or delete the lines. Never add them where this guide's own rules forbid it.
+
 ## Environment
 
 One file, two consumers. Everything lives in the repo-root `.env`; template is `.env.example`.
@@ -179,7 +196,7 @@ For the surfaces marked Partly, `pnpm typecheck`, `pnpm build` and their tests a
 
 `pnpm dogfood` builds + npm-links the local `vg` CLI, then runs `pnpm skills:sync`, which syncs `.claude/skills/` to match `skills/*` (creates new relative symlinks, removes stale ones) and checks cross-skill references. Symlinks are committed, so a fresh clone gets working skills automatically — only the `npm link` step is per-machine. `pnpm dogfood:reset` undoes the link.
 
-Run `pnpm skills:sync` after adding or removing a skill, then commit the symlink change in `.claude/skills/`.
+Run `pnpm skills:sync` after adding, removing or editing a skill: it holds each one to "The pattern" in `skills/README.md`, and CI runs it too. Then commit the symlink change in `.claude/skills/`.
 
 ### Using a skill outside this repo
 
@@ -191,9 +208,9 @@ ln -s "$PWD/skills/<name>" ~/.claude/skills/<name>
 
 Do **not** bulk-link them: `~/.claude/skills/` is the global namespace shared with `~/.agents/skills`, and a link shadows any same-named skill already there. Some tools still need runtime deps in the target project (`vg check canvas` and `net` want `playwright`; without it `canvas` runs hosted against the build). The `vg asset` Python tools run on Pyodide bundled into the CLI (uv on PATH is a faster path), and `vg asset render-model` falls back to the hosted `render-model` recipe.
 
-## Claude Code on the web (remote sessions)
+## The CLI in a cloud session
 
-A fresh remote clone resolves `.claude/skills/` automatically (the symlinks are committed), but `node_modules` and the `vg` CLI are not present and `vg` is not on PATH. Most sessions only need `pnpm install`; for end-to-end CLI testing (`vg deploy`/`generate`/`whoami`) run `pnpm install && pnpm dogfood` (see Dogfooding above). To reach the backend you also need:
+A cloud session (see Cloud sessions) starts without `vg` on PATH. For end-to-end CLI testing (`vg deploy`/`generate`/`whoami`) run `pnpm dogfood` (see Dogfooding above). To reach the backend you also need:
 
 - **Auth:** `VG_TOKEN` set as an environment secret (an API key from Settings: `vg login` needs a person at a browser, and its access token lasts an hour). `VG_API_URL` defaults to prod; override for local/staging. `vg playtest run` needs only these — the decision model's key lives on the server.
 - **Network:** egress allowed to `registry.npmjs.org` and the target API host.
@@ -239,7 +256,7 @@ packages/
   evals/       # Agent evals: real Claude Code and Codex against a mock /mcp and vg (@repo/evals)
   smoke/       # What the example games' browser smokes share: polling, probes, a dev server (@repo/smoke)
   ui/          # Shared UI components (@repo/ui)
-skills/        # The skills shipped to end users (43), one directory each
+skills/        # The skills shipped to end users (47), one directory each
                # skills/* symlinked into .claude/skills/ by pnpm skills:sync
 .agents/skills/ # practices-* skills: which upstream practice each convention follows, with the link
 ```
@@ -257,7 +274,7 @@ skills/        # The skills shipped to end users (43), one directory each
 - **Single active deployment per game.** No version history of the built files, no rollback. New deploy replaces old. R2 keys are `games/{gameId}/{deploymentId}/{path}` — immutable per deployment, enabling long cache (1yr) for assets and short cache (60s) for index.html.
 - **Game source is Git, in Cloudflare Artifacts; hosting stays on R2.** Each game has one repo (`game-{gameId}` in the `ARTIFACTS_NAMESPACE`), and every publish commits to `main`: the project archive `vg deploy` uploads, else the published files. The Worker writes the objects and the pack itself and pushes over smart HTTP (`packages/service/src/source/`), sending only what the parent tree lacks, so no git binary or local install is involved. Commits always name `Vibedgames <deploy@vibedgames.com>`, never the person, since a fork carries them. A game is remixable unless its owner turns it off (new games start remixable, a fork starts as its original is; the column's database default stays `false` so the push is an `ADD`, and `claimGame` sets it). A remixable game lets anyone read the commit the game points at (`game.source_commit`) through `/api/games/{slug}/source/{commit}/{path}`, and a private game's owner reads it on URLs `games.source` signs. That route never returns history and never renders: only raster images are inline, everything else is an `attachment` under `sandbox`. `games.fork` is Artifacts' shallow fork: one commit, no history, into the forker's new private game, recording `forked_from_id`. Repo tokens are never handed out, since a read token sees every commit. Without `ARTIFACTS_ACCOUNT_ID`/`ARTIFACTS_API_TOKEN` (local dev) publish skips the commit and `source`/`fork` answer 412.
 - **`vg login` is OAuth device authorization (RFC 8628).** Details: `packages/service/AGENTS.md`.
-- **better-auth 1.7 scopes account identity by `(issuer, accountId)`.** Details: `packages/db/AGENTS.md`.
+- **better-auth keys an account by `(providerId, accountId)`.** Details: `packages/db/AGENTS.md`.
 - **Never regenerate the auth schema with `@better-auth/cli`.** Edit `drizzle-schema-auth.ts` by hand; why: `packages/db/AGENTS.md`.
 - **Declare uniques as named unique indexes, never `.unique()`, and keep the composite PK named `deployment_file_pk`.** Otherwise drizzle-kit recreates the table and D1 cascades the drop through every child; refuse a `db:push-remote` plan that recreates a table. Details: `packages/db/AGENTS.md`.
 - **Every branch gets a Cloudflare Worker Preview of web from Workers Builds.** web builds a Preview per branch (`npx cf previews deploy`, named for the branch; Workers Builds accepts only a Preview command that invokes it), and Cloudflare posts its URLs on the PR and deletes it with the branch; the dashboard settings are in Deploys below. Previews inherit no bindings: each `cloudflare.config.ts` binds, when `isPreview`, `vibedgames-preview` (D1) and `vibedgames-games-preview` (R2) by name, and web's Preview command pushes the branch's schema to that database first. PR code never reaches prod D1 or the prod bucket. party and games build no Previews (why: Deploys). Preview secrets live in each Worker's Previews Base settings (**Settings** → **Variables and secrets**, Previews Base), not in GitHub.

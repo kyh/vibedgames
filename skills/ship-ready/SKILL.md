@@ -3,7 +3,7 @@ name: ship-ready
 description: "Make a browser game release-grade: smooth frame-time tails, fast cold and warm loads, real-phone memory and touch, zero crashes, and accessibility (remapping, subtitles, colour-safe signals, reduced motion, flashes). Use when it stutters, loads slowly, crashes or goes blank on phones, before a launch, or when the person asks about accessibility."
 ---
 
-# Ship-ready
+# Make a game ship-ready
 
 A game that plays well on the builder's laptop is not finished. A stranger's
 first visit is a cold load on an ordinary machine or a phone, with a gamepad
@@ -42,7 +42,7 @@ limits: `distribute`. Verifying any of this in a real browser: `playtest`.
   supported device, and extras switch on where the device proves it can
   afford them.
 
-## Release gate
+## Done means
 
 - [ ] Frame-time budget met on a mid-range laptop: p99 ≤ 2× median, no frame
       over 50 ms after warm-up, nothing allocates per frame in steady play.
