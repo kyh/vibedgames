@@ -739,7 +739,6 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     if (
       state.phase !== "ship" &&
       passedReleasePoint(state) &&
-      !opts.autoDeploy &&
       !opts.noShip &&
       approvalPending(bb, state.lastApproval) &&
       vgAuthenticated()
@@ -752,10 +751,7 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     }
 
     const approvedShipPending =
-      state.phase === "ship" &&
-      !opts.autoDeploy &&
-      !opts.noShip &&
-      approvalPending(bb, state.lastApproval);
+      state.phase === "ship" && !opts.noShip && approvalPending(bb, state.lastApproval);
 
     if (opts.maxCycles > 0 && state.cycle >= opts.maxCycles && !approvedShipPending) {
       reporter.info(`Reached --max-cycles=${opts.maxCycles}. Stopping.`);
