@@ -29,8 +29,8 @@ vg new my-game --template foo/bar  # a third-party GitHub template instead
 
 Pick the engine that matches the game the user described:
 
-- **2D / pixel-art / arcade / platformer** → `use-phaser` (the default)
-- **3D / first-person / camera-driven, imperative scene code** → `use-threejs`
+- **2D / pixel-art / arcade / platformer** → `phaser` (the default)
+- **3D / first-person / camera-driven, imperative scene code** → `threejs`
 - **3D with React component model, declarative scenes, lots of UI overlay** → `react-r3f`
 - **Custom engine, plain canvas, or "I'll wire the deps myself"** → `none`
 
