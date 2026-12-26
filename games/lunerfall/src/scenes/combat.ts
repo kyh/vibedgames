@@ -42,7 +42,7 @@ import {
 import { rand } from "../sys/rng.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 import { BLADE_UP, NOTICES, REINFORCED, SPARED } from "../data/notices.ts";
-import { sparkTo } from "../render/bursts.ts";
+import { slamOf, sparkTo } from "../render/bursts.ts";
 import { enemyHarm, mercy } from "../sys/director.ts";
 import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
@@ -296,7 +296,7 @@ export class Combat {
 
   private impale(e: Enemy) {
     const { body } = e;
-    hitBurst(this.scene, body.x, body.y - 6, 1, COLORS.magenta, true);
+    this.siege.burst("gore", body.x, body.y - 6, 1);
 
     if (body.kind.behavior === "rival") {
       this.siege.comeBack(e, this.nearestPlayer(body.x, body.y));
@@ -338,7 +338,7 @@ export class Combat {
     }
 
     if (boss.body.pendingBlast) {
-      this.resolveBossBlast(boss.body.pendingBlast, boss.body.kind.tint);
+      this.resolveBossBlast(boss.body.pendingBlast);
       boss.body.pendingBlast = null;
     }
 
@@ -424,11 +424,8 @@ export class Combat {
     scorch(this.scene, x, y, 110, tint);
   }
 
-  private resolveBossBlast(b: Blast, tint: number) {
-    explosion(this.scene, b.x, b.y, b.r, tint);
-    groundShock(this.scene, b.x, b.y + 6, b.r, tint);
-    sfx.boom();
-    this.hooks.shakeAt(b.x, b.y, 0.55);
+  private resolveBossBlast(b: Blast) {
+    this.siege.burst("slam", b.x, b.y, slamOf(b.r, this.director.biome));
     this.stop(0.07);
 
     for (const pl of livePlayers(this.seat)) {
@@ -612,8 +609,7 @@ export class Combat {
 
     if (pb.pendingPrick) {
       pb.pendingPrick = false;
-      sfx.prick();
-      hitBurst(this.scene, pb.x, pb.y - 4, 1, COLORS.magenta, false);
+      this.siege.burst("prick", pb.x, pb.y - 4);
 
       if (this.director.night === 1) {
         this.tell(SPARED, pl);
@@ -630,8 +626,7 @@ export class Combat {
     }
 
     if (pb.pendingHeal > 0) {
-      this.siege.heal(pb.pendingHeal, pl);
-      popText(this.scene, pb.x, pb.y - 26, "+HP", "#34e5c8");
+      this.siege.heal(pb.pendingHeal, { x: pb.x, y: pb.y - 14 });
       pb.pendingHeal = 0;
     }
 
@@ -1162,7 +1157,7 @@ export class Combat {
       this.run.mods.lifesteal > 0 &&
       rand() < Math.min(LEECH_MOST, this.run.mods.lifesteal * 0.5)
     ) {
-      this.siege.heal(1);
+      this.siege.heal(1, { x: body.x, y });
     }
 
     if (this.run.mods.chain > 0) {
@@ -1265,7 +1260,7 @@ export class Combat {
       return;
     }
 
-    hitBurst(this.scene, pl.x, pl.y - 11, dir, COLORS.magenta, true);
+    this.siege.burst("gore", pl.x, pl.y - 11, dir);
     this.held = mercy(this.director.night);
     this.run.tally.by = by;
     this.loseHearts(dmg + enemyHarm(this.director.night), pl);
@@ -1341,8 +1336,7 @@ export class Combat {
 
       if (a.life <= 0 || hitWall || hitPlayer) {
         if (hitWall) {
-          sfx.thud();
-          hitSpark(this.scene, a.x, a.y, COLORS.magenta, 3);
+          this.siege.burst("thud", a.x, a.y);
         }
 
         a.spr.destroy();

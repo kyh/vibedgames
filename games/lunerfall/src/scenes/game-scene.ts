@@ -306,10 +306,10 @@ export class GameScene extends Scene implements SceneHooks {
       combat: this.combat,
       hooks: this,
       room,
-      run,
-      scene: this,
-      seat,
       party: this.party,
+      run,
+      seat,
+      siege: this.siege,
       touch: this.touch,
     });
     this.checkpoint = new CheckpointSync({
@@ -846,6 +846,8 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   private present(dts: number) {
+    this.siege.announce();
+
     const { player } = this.seat;
     this.tellApart();
     this.callBack();

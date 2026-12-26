@@ -5,7 +5,6 @@ import { TILE } from "../config.ts";
 import { AFFIXES } from "../data/affixes.ts";
 import { biomePalette } from "../data/biomes.ts";
 import { bossKind } from "../data/bosses.ts";
-import type { EnemyName } from "../data/animations.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import { OMEN_KINDS } from "../data/omens.ts";
@@ -22,7 +21,6 @@ import {
   dropSprite,
   endDrop,
   fallCode,
-  FALL_COLOR,
   FALL_TIME,
   RIFT_TIME,
   showDrop,
@@ -43,13 +41,11 @@ import {
 } from "../sys/director.ts";
 import type { Director, FallKind, Spawn } from "../sys/director.ts";
 import {
-  debris,
   explosion,
   gather,
   hitSpark,
   impactRing,
   lightning,
-  popText,
   scorch,
   soulBurst,
 } from "../sys/fx.ts";
@@ -57,6 +53,7 @@ import { footing, surfacesOf } from "../sys/nav.ts";
 import { rand } from "../sys/rng.ts";
 import type { Spot } from "../sys/world.ts";
 import type { BannerHud } from "./banner-hud.ts";
+import { FirstSights } from "./first-sights.ts";
 import type { LastStand } from "./last-stand.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
 import type { ScreenFx } from "./screen-fx.ts";
@@ -147,8 +144,7 @@ export class Siege {
   private readonly hooks: SceneHooks;
   private readonly lastStand: LastStand;
   private readonly strays = new WeakMap<Enemy, number>();
-  private readonly met = new Set<EnemyName>();
-  private readonly marked = new Set<string>();
+  private readonly sights: FirstSights;
   private readonly stalls = new WeakMap<Enemy, { x: number; y: number; t: number }>();
 
   constructor(deps: SiegeDeps) {
@@ -162,6 +158,7 @@ export class Siege {
     this.screen = deps.screen;
     this.hooks = deps.hooks;
     this.lastStand = deps.lastStand;
+    this.sights = new FirstSights(deps.banners, deps.room, deps.hooks);
   }
 
   get tint() {
@@ -171,8 +168,7 @@ export class Siege {
   /** A fresh run on the standing map. */
   begin(night: number) {
     this.director.begin(night);
-    this.met.clear();
-    this.marked.clear();
+    this.sights.reset();
     this.builder.paint(this.director.biome);
 
     if (night > 1) {
@@ -183,6 +179,11 @@ export class Siege {
       this.openShrine();
     }
 
+    this.sayGoal();
+  }
+
+  /** What a night asks, for whoever has just arrived. */
+  sayGoal() {
     this.banners.show("HOLD OUT UNTIL THE MOON SETS", 2600, "status");
   }
 
@@ -260,7 +261,7 @@ export class Siege {
     this.stepPickups(dt);
     this.stepMoonfalls(dt);
     this.stepBeacon(dt);
-    this.stepBursts(dt);
+    this.ageBursts(dt);
     this.stepShrine();
     this.stepCrowd(dt);
   }
@@ -276,7 +277,7 @@ export class Siege {
     this.hooks.shakeAt(x, y, BURST_SHAKE[kind]);
   }
 
-  private stepBursts(dt: number) {
+  ageBursts(dt: number) {
     for (const b of this.room.bursts) {
       b.left -= dt;
     }
@@ -284,47 +285,20 @@ export class Siege {
     this.room.bursts = this.room.bursts.filter((b) => b.left > 0);
   }
 
-  /** The first of its kind a run meets says how it is beaten, and so does the first of its colour. */
   meet(kind: EnemyKind, tint: number | null) {
-    if (this.introduce(kind) || tint === null || this.bossUp || this.banners.active) {
-      return;
-    }
-
-    const affix = AFFIXES.find((a) => a.tint === tint);
-
-    if (affix && !this.marked.has(affix.id)) {
-      this.marked.add(affix.id);
-      this.banners.show(affix.hint, 2600, "objective");
-    }
+    this.sights.meet(kind, tint);
   }
 
-  private get bossUp() {
-    return this.room.boss !== null || this.room.guest.bossPuppet !== undefined;
-  }
-
-  private introduce(kind: EnemyKind) {
-    if (this.met.has(kind.name) || (this.bossUp && kind.behavior !== "rival")) {
-      return false;
-    }
-
-    this.met.add(kind.name);
-
-    if (kind.behavior === "rival") {
-      sfx.bossRoar();
-      this.hooks.shake(0.5);
-      this.banners.show(`THE FALLEN\n${kind.hint ?? ""}`, 2600, "arrival");
-    } else if (kind.hint !== undefined) {
-      this.banners.show(`THE ${kind.name.toUpperCase()}\n${kind.hint}`, 2600, "objective");
-    }
-
-    return true;
+  /** Introduce whoever is new, once the line is free. */
+  announce() {
+    this.sights.step();
   }
 
   /** Everything a run this far along has already met. */
   recall(night: number) {
     for (const [name, first] of DEBUTS) {
       if (first < night) {
-        this.met.add(name);
+        this.sights.know(name);
       }
     }
   }
@@ -520,7 +494,8 @@ export class Siege {
     this.openShrine();
 
     if (this.run.mods.regen > 0 && this.run.hearts < this.run.maxHearts) {
-      this.heal(this.run.mods.regen);
+      const { x, y } = this.seat.player;
+      this.heal(this.run.mods.regen, { x, y: y - 11 });
     }
 
     this.hooks.updateHud();
@@ -679,9 +654,7 @@ export class Siege {
       if (drinker) {
         spring.used = true;
         spring.g.setVisible(false);
-        this.heal(2, drinker);
-        impactRing(this.scene, spring.x, spring.y - 14, 0x34_e5_c8, 30);
-        popText(this.scene, spring.x, spring.y - 26, "+2 HP", "#ff8fa3");
+        this.heal(2, { x: spring.x, y: spring.y - 14 });
       }
     }
   }
@@ -708,9 +681,10 @@ export class Siege {
     this.banners.show(`${relic.name.toUpperCase()}\n${relic.desc}`, 2000, "payoff");
   }
 
-  heal(n: number, by: Player = this.seat.player) {
-    this.run.hearts = Math.min(this.run.maxHearts, this.run.hearts + n);
-    sfx.heal(by === this.seat.player ? "local" : "routine");
+  heal(n: number, at: Spot) {
+    const gained = Math.min(n, this.run.maxHearts - this.run.hearts);
+    this.run.hearts += gained;
+    this.burst("mend", at.x, at.y, gained);
     this.hooks.updateHud();
   }
 
@@ -910,8 +884,7 @@ export class Siege {
       this.run.taken += worth;
       sfx.shard(by === this.seat.player ? "local" : "routine");
     } else {
-      this.heal(1, by);
-      popText(this.scene, p.x, p.y - 14, "+1 HP", "#ff8fa3");
+      this.heal(1, p);
     }
 
     endDrop(this.scene, { code: 0, kind: p.kind, left: 0, x: p.x, y: p.y });
@@ -1028,10 +1001,9 @@ export class Siege {
 
   private openCache(m: Moonfall) {
     endDrop(this.scene, { code: fallCode(m.fall), kind: "cache", left: 0, x: m.x, y: m.y });
-    debris(this.scene, m.x, m.y - 6, FALL_COLOR[m.fall], 12);
+    this.burst("open", m.x, m.y - 6, fallCode(m.fall));
 
     if (m.fall === "dust") {
-      sfx.pickup("local");
       this.scatter(m.x, m.y - 10, DUST_SHARDS, 0);
 
       return;
@@ -1056,7 +1028,6 @@ export class Siege {
     if (relic) {
       this.applyRelic(relic, m.x, m.y - 12);
     } else {
-      sfx.pickup("local");
       this.scatter(m.x, m.y - 10, CACHE_SHARDS, 0);
     }
   }
@@ -1126,7 +1097,7 @@ export class Siege {
     endDrop(this.scene, { code: 0, kind: "rift", left: 0, x: e.body.x, y: e.body.y });
     e.body.reappear(e.body.flies ? { x: spot.x, y: spot.y - 60 } : spot);
     endDrop(this.scene, { code: 0, kind: "rift", left: 0, x: e.body.x, y: e.body.y });
-    sfx.rift();
+    this.burst("return", spot.x, spot.y);
     this.strays.set(e, 0);
     this.stalls.delete(e);
   }

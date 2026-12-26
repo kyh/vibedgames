@@ -1,5 +1,3 @@
-import type { Scene } from "phaser";
-
 import { sfx } from "../audio/sfx.ts";
 import { COLORS } from "../config.ts";
 import type { Player } from "../entities/player.ts";
@@ -10,20 +8,20 @@ import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { duelHits, inputDriven, livePlayers, ownerId, seatPlayer } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { hitBurst, impactRing, popText } from "../sys/fx.ts";
 import { vsPhaseFrozen } from "../sys/versus.ts";
 import type { VsSide } from "../sys/versus.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { Combat, DuelTarget } from "./combat.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
+import type { Siege } from "./siege.ts";
 
 export interface VersusFlowDeps {
-  scene: Scene;
   run: RunState;
   room: RoomState;
   seat: SeatState;
   banners: BannerHud;
   combat: Combat;
+  siege: Siege;
   chrome: SceneChrome;
   touch: boolean;
   party: string;
@@ -31,12 +29,12 @@ export interface VersusFlowDeps {
 }
 
 export class VersusFlow implements DuelTarget {
-  private readonly scene: Scene;
   private readonly run: RunState;
   private readonly room: RoomState;
   private readonly seat: SeatState;
   private readonly banners: BannerHud;
   private readonly combat: Combat;
+  private readonly siege: Siege;
   private readonly chrome: SceneChrome;
   private readonly touch: boolean;
   private readonly party: string;
@@ -45,12 +43,12 @@ export class VersusFlow implements DuelTarget {
   private offered = false;
 
   constructor(deps: VersusFlowDeps) {
-    this.scene = deps.scene;
     this.run = deps.run;
     this.room = deps.room;
     this.seat = deps.seat;
     this.banners = deps.banners;
     this.combat = deps.combat;
+    this.siege = deps.siege;
     this.chrome = deps.chrome;
     this.touch = deps.touch;
     this.party = deps.party;
@@ -117,6 +115,7 @@ export class VersusFlow implements DuelTarget {
       return;
     }
 
+    this.siege.ageBursts(dt);
     const trans = vs.step(dt);
 
     if (trans === "fight") {
@@ -219,9 +218,8 @@ export class VersusFlow implements DuelTarget {
     }
 
     if (att.body.pendingHeal > 0) {
-      this.run.match?.heal(this.side(att), att.body.pendingHeal);
-      popText(this.scene, att.body.x, att.body.y - 26, "+HP", "#34e5c8");
-      sfx.heal(att === this.seat.player ? "local" : "routine");
+      const gained = this.run.match?.heal(this.side(att), att.body.pendingHeal) ?? 0;
+      this.siege.burst("mend", att.body.x, att.body.y - 14, gained);
       att.body.pendingHeal = 0;
       this.hooks.updateHud();
     }
@@ -249,9 +247,7 @@ export class VersusFlow implements DuelTarget {
     }
 
     this.run.freeze = Math.max(this.run.freeze, 0.06);
-    hitBurst(this.scene, vic.x, vic.y - 11, dir, COLORS.magenta, true);
-    sfx.hit();
-    this.hooks.shake(0.3, dir);
+    this.siege.burst("duel", vic.x, vic.y - 11, dir);
     const ended = vs.damage(this.side(vic), dmg);
     this.hooks.updateHud();
 
@@ -271,8 +267,7 @@ export class VersusFlow implements DuelTarget {
 
     loser.body.die();
     this.run.freeze = Math.max(this.run.freeze, 0.12);
-    this.hooks.shake(0.85);
-    impactRing(this.scene, loser.x, loser.y - 11, COLORS.magenta, 36);
+    this.siege.burst("fell", loser.x, loser.y - 11);
     sfx.die();
     this.banners.show(`${this.name(vs.winner)} TAKES THE ROUND`, 1500, "critical");
     this.hooks.updateHud();

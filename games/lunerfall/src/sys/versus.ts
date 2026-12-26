@@ -144,10 +144,13 @@ export class VersusMatch {
   /** Self-heal (mooni's special) restores that duelist's own hearts, capped. */
   heal(side: VsSide, n: number) {
     if (this.phase !== "fighting") {
-      return;
+      return 0;
     }
 
-    this.hp[side] = Math.min(VS_HEARTS, this.hp[side] + n);
+    const gained = Math.min(n, VS_HEARTS - this.hp[side]);
+    this.hp[side] += gained;
+
+    return gained;
   }
 
   encode() {

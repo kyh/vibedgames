@@ -210,6 +210,11 @@ export class GuestSync {
     this.driftY = 0;
   }
 
+  /** What the night asks, for someone who has just joined. */
+  sayGoal() {
+    this.siege.sayGoal();
+  }
+
   /** Pause / reconnect: drop the body's queued input — the host's copy drops
    * it on the same tick. */
   dropQueued() {
@@ -569,6 +574,10 @@ export class GuestSync {
       if (!shower) {
         this.banners.show("GRAB THE FALLEN MOON", 1100, "status");
       }
+    } else if (kind === "arrow") {
+      sfx.arrow();
+    } else if (kind === "hazard") {
+      sfx.flame("essential");
     } else if (kind === "beacon") {
       sfx.vigil();
       this.siege.sayBeacon();
@@ -981,6 +990,7 @@ export class GuestSync {
           elite ? p.view.baseTint : this.siege.tint,
         );
         sfx.kill();
+        this.hooks.shakeAt(pose.x, pose.y, 0.42);
       } else if (prev && pose.flash && !prev.flash && now > p.hushUntil) {
         hitBurst(
           this.scene,
@@ -991,6 +1001,7 @@ export class GuestSync {
           false,
         );
         sfx.hit();
+        this.hooks.shakeAt(pose.x, pose.y, 0.16);
       }
 
       if (prev && wentOff(p.view.body.kind, prev, pose)) {
@@ -1038,7 +1049,11 @@ export class GuestSync {
       this.bossFell = now;
       this.banners.show(`${bossKind(this.director.biome).name} SLAIN`, 1800, "payoff");
     } else if (prev && pose.flash && !prev.flash && now > p.hushUntil) {
+      const { x } = this.preyOf(pose);
+      const dir = Math.sign(pose.x - x) || 1;
+      hitBurst(this.scene, pose.x - dir * 8, pose.y - 22, dir, COLORS.white, false);
       sfx.hit();
+      this.hooks.shakeAt(pose.x, pose.y, 0.2);
     }
 
     if (pose.state === "dead") {

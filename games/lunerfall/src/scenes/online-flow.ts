@@ -398,6 +398,11 @@ export class OnlineFlow {
     this.guest.syncProgress(c);
     this.checkpoint.syncShrine(c, true);
     this.finishConnecting();
+
+    if (c.mode !== "versus" && this.director.night === 1) {
+      this.guest.sayGoal();
+    }
+
     this.hooks.updateHud();
 
     if (c.phase.kind === "dead") {
