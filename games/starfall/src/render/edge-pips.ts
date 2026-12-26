@@ -3,6 +3,9 @@ import { BlendModes, Math as PhaserMath } from "phaser";
 
 import { PIP_EDGE_MARGIN, PIP_SIZE } from "../shared/constants.ts";
 
+const HUD_W = 240;
+const HUD_H = 112;
+
 export type PipGlyph = "diamond" | "triangle" | "circle";
 
 export interface PipTarget {
@@ -50,7 +53,9 @@ export class EdgePips {
       }
 
       const px = PhaserMath.Clamp(t.x, view.x + margin, view.right - margin);
-      const py = PhaserMath.Clamp(t.y, view.y + margin, view.bottom - margin);
+      const besideHud = Math.min(px - view.x, view.right - px) < HUD_W * s;
+      const top = view.y + (besideHud ? HUD_H * s : margin);
+      const py = PhaserMath.Clamp(t.y, top, view.bottom - margin);
       const ang = Math.atan2(t.y - py, t.x - px);
 
       if (t.glyph === "triangle") {

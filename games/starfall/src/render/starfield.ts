@@ -233,8 +233,7 @@ export class Starfield {
       const x = wrap(img.x, cx, FIELD_W);
       const y = wrap(img.y, cy, FIELD_H);
 
-      const dim =
-        star.twinkle && Math.floor((timeMs + star.phaseMs) / star.halfMs) % 2 === 1;
+      const dim = star.twinkle && Math.floor((timeMs + star.phaseMs) / star.halfMs) % 2 === 1;
 
       if (x !== img.x || y !== img.y) {
         img.setPosition(x, y);

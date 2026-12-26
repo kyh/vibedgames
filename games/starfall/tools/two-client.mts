@@ -104,7 +104,10 @@ const assertTicking = async (page: Page, ms: number, label: string) => {
 
   const b = await read();
 
-  assert.ok(b[0] > a[0] && b[1] !== a[1], `${label}: world frozen (${a.join()} → ${b.join()})`);
+  assert.ok(
+    b[0] > a[0] && b[1] !== a[1],
+    `${label}: world frozen (${a.join("/")} → ${b.join("/")})`,
+  );
 };
 
 const errors: string[] = [];
@@ -141,6 +144,8 @@ const join = async (browser: Browser, url: string, name: string, expectHost: boo
 
   return page;
 };
+
+const rockAt = ([x, y]: readonly [number, number]) => window.__starfall?.rock(x, y) ?? 0;
 
 interface Presence {
   present: boolean;
@@ -229,7 +234,6 @@ try {
 
   assert.ok(face, "no rock near the guest");
   const pit = [face.x, face.y] as const;
-  const rockAt = ([x, y]: readonly [number, number]) => window.__starfall?.rock(x, y) ?? 0;
   const solid = await guest.evaluate(rockAt, pit);
   assert.ok(solid > 0 && (await host.evaluate(rockAt, pit)) === solid, "same rock on both");
   await guest.evaluate(([x, y]) => {

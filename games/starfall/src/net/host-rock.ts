@@ -6,6 +6,8 @@ const RAM_POWER = 40;
 const RAM_EVERY_MS = 50;
 const HULL_POWER = 34;
 const HULL_EVERY_MS = 110;
+
+const HULL_FIT = 15;
 const DRIFT_KEEP = 0.8;
 
 interface Drifter {
@@ -73,7 +75,7 @@ export class HostRock {
       this.ram(e, 36, RAM_POWER, RAM_EVERY_MS, now);
     }
 
-    this.rocks.terrain.pushOut(e, Math.max(7, r * 0.7));
+    this.rocks.terrain.pushOut(e, Math.min(HULL_FIT, Math.max(8, r * 0.95)));
   }
 
   private ram(e: EnemyState, radius: number, power: number, everyMs: number, now: number) {

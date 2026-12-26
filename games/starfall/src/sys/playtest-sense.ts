@@ -116,7 +116,10 @@ const aimError = (target: Target | null, shipAngle: number) => {
   return Math.round(Math.abs(err) * (180 / Math.PI));
 };
 
-export const senseSurroundings = (diag: Diagnostics, { world, pilot, now, terrain }: SenseInput) => {
+export const senseSurroundings = (
+  diag: Diagnostics,
+  { world, pilot, now, terrain }: SenseInput,
+) => {
   const enemies = shootables(world, now);
   const rocks: Body[] = world.asteroids.map((a) => ({ ...a, kind: "asteroid" }));
   const shots: Body[] = world.enemyShots.map((s) => ({ ...s, kind: "shot", radius: SHOT_RADIUS }));

@@ -25,6 +25,7 @@ import {
   DRONE_TURN_DEG_PER_S,
   ENEMY_FIRE_RANGE,
   ENEMY_SHOT_TTL_MS,
+  ENEMY_SPECS,
   LANCER_CHARGE_MS,
   LANCER_CHARGE_RANGE,
   LANCER_CHARGE_SPEED,
@@ -100,6 +101,11 @@ export interface EnemySim {
   /** Whether rock hides its target, re-checked every LOOK_MS. */
   blind: boolean;
   lookAt: number;
+  /** Where it last made headway, and when: no headway means it is jammed. */
+  wentX: number;
+  wentY: number;
+  wentAt: number;
+  chewAt: number;
 }
 
 const LOOK_MS = 120;
@@ -107,6 +113,13 @@ const LOOK_MS = 120;
 const OUT_OF_SIGHT = 5000;
 
 const BOSS_CROWD_R = 2200;
+
+const BOSS_RAM_MULT = 2.4;
+const JAM_MS = 600;
+const JAM_PX = 14;
+const CHEW_EVERY_MS = 170;
+const CHEW_POWER = 9;
+const CHEW_MARGIN = 14;
 
 /** One enemy's steering frame: the chosen target and the vector to it. */
 export interface EnemyAim {
@@ -122,6 +135,15 @@ export interface EnemyAiDeps {
   rocks: Rocks;
 }
 
+const breakThrough = (e: EnemyState, sim: EnemySim, aim: EnemyAim, dt: number) => {
+  e.angle = rotateToward(e.angle, aim.desired, 90 * DEG * dt);
+  e.vx = (aim.dx / aim.dist) * BOSS_SPEED * BOSS_RAM_MULT;
+  e.vy = (aim.dy / aim.dist) * BOSS_SPEED * BOSS_RAM_MULT;
+  e.telegraphUntil = 0;
+  e.lances = [];
+  sim.fireAt = 0;
+};
+
 /** Host-side enemy steering and attack patterns per kind (drone, wasp, lancer, warden, sniper, spawner) and the three dreadnought phases. Per-enemy bookkeeping is host-private and rebuilt on migration. */
 export class EnemyAi {
   enemySim = new Map<string, EnemySim>();
@@ -130,7 +152,7 @@ export class EnemyAi {
 
   private readonly rocks: Rocks;
 
-  private readonly flow: FlowField;
+  readonly flow: FlowField;
 
   constructor(deps: EnemyAiDeps) {
     this.world = deps.world;
@@ -149,6 +171,7 @@ export class EnemyAi {
         broodCount: 0,
         broodParent: null,
         burstLeft: 0,
+        chewAt: 0,
         fireAt: 0,
         kbVx: 0,
         kbVy: 0,
@@ -158,6 +181,9 @@ export class EnemyAi {
         nextBurstShotAt: 0,
         orbitDir: rand() < 0.5 ? 1 : -1,
         phaseUntil: 0,
+        wentAt: 0,
+        wentX: 0,
+        wentY: 0,
         wobblePhase: rand() * Math.PI * 2,
       };
       this.enemySim.set(id, sim);
@@ -199,12 +225,18 @@ export class EnemyAi {
       const dy = target.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
 
+      const blind = this.blind(e, sim, target, now);
+
       const aim =
-        e.kind !== "dreadnought" && this.blind(e, sim, target, now)
-          ? this.wayRound(e, target)
+        blind && e.kind !== "dreadnought"
+          ? this.wayRound(e, sim, target, now)
           : { desired: Math.atan2(dy, dx), dist, dx, dy, target };
 
-      this.simEnemyKind(e, sim, aim, players, now, dt);
+      if (blind && e.kind === "dreadnought") {
+        breakThrough(e, sim, aim, dt);
+      } else {
+        this.simEnemyKind(e, sim, aim, players, now, dt);
+      }
 
       if (e.kind !== "lancer" && e.kind !== "dreadnought") {
         e.vx += sim.kbVx;
@@ -232,9 +264,19 @@ export class EnemyAi {
     return sim.blind;
   }
 
-  private wayRound(e: EnemyState, target: Vec) {
+  private wayRound(e: EnemyState, sim: EnemySim, target: Vec, now: number) {
+    if (Math.hypot(e.x - sim.wentX, e.y - sim.wentY) > JAM_PX || now < sim.wentAt) {
+      sim.wentX = e.x;
+      sim.wentY = e.y;
+      sim.wentAt = now;
+    }
+
     const way = this.flow.heading(e.x, e.y);
     const desired = way ? Math.atan2(way.y, way.x) : Math.atan2(target.y - e.y, target.x - e.x);
+
+    if (way === null || now - sim.wentAt > JAM_MS) {
+      this.chew(e, sim, desired, now);
+    }
 
     return {
       desired,
@@ -243,6 +285,18 @@ export class EnemyAi {
       dy: Math.sin(desired) * OUT_OF_SIGHT,
       target,
     } satisfies EnemyAim;
+  }
+
+  private chew(e: EnemyState, sim: EnemySim, angle: number, now: number) {
+    if (now < sim.chewAt && sim.chewAt - now <= CHEW_EVERY_MS) {
+      return;
+    }
+
+    sim.chewAt = now + CHEW_EVERY_MS;
+    const r = Math.max(12, ENEMY_SPECS[e.kind].hitRadius);
+    const x = e.x + Math.cos(angle) * r;
+    const y = e.y + Math.sin(angle) * r;
+    this.rocks.cut(x, y, r + CHEW_MARGIN, CHEW_POWER, now, false);
   }
 
   private enemyTarget(e: EnemyState, players: Vec[]) {

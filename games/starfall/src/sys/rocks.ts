@@ -31,12 +31,16 @@ const MAX_CUTS = 96;
 const QUEUE_CAP = 240;
 const CLAIM_PREFIX = "o:";
 
-const CLAIM_TTL_MS = 60_000;
+const CLAIM_TTL_MS = 25_000;
 const PENDING_MS = 5000;
 const SAVE_HZ = 2;
 const SAVE_PER_SHARE = 4;
 const SAVE_QUIET_MS = 1500;
-const SAVE_LATEST_MS = 6000;
+const SAVE_LATEST_MS = 20_000;
+
+const STALE_MS = 1200;
+const MAX_UNSENT = 4000;
+const GLOW_R = 1100;
 const HOT_MS = 420;
 const MAX_HOT = 40;
 const FLIGHT_MS = 240;
@@ -48,9 +52,9 @@ interface OreSpec {
 }
 
 export const ORE_SPECS: ReadonlyMap<number, OreSpec> = new Map([
-  [ORE_IRON, { name: "IRON", tint: 0xc9_d3_e0, xp: 2 }],
-  [ORE_LUMEN, { name: "LUMEN", tint: 0x5c_f2_d6, xp: 5 }],
-  [ORE_CORE, { name: "CORE", tint: 0xc0_84_fc, xp: 12 }],
+  [ORE_IRON, { name: "IRON", tint: 0xe0_a2_70, xp: 1 }],
+  [ORE_LUMEN, { name: "LUMEN", tint: 0x5c_f2_d6, xp: 3 }],
+  [ORE_CORE, { name: "CORE", tint: 0xc0_84_fc, xp: 8 }],
 ]);
 
 /** A cut still glowing. */
@@ -250,7 +254,7 @@ export class Rocks {
       while (queue.length > 0 && (queue[0]?.t ?? 0) <= at) {
         const batch = queue.shift();
 
-        if (batch) {
+        if (batch && (this.link.amHost || at - batch.t < STALE_MS)) {
           this.playBatch(batch, now);
         }
       }
@@ -288,6 +292,10 @@ export class Rocks {
     if (removed > 0) {
       if (!this.link.offline) {
         this.cuts.push(...op);
+
+        if (this.cuts.length > MAX_UNSENT * 4) {
+          this.cuts.splice(0, 4);
+        }
       }
 
       this.chips(op[0], op[1], op[2], removed, now, mine);
@@ -297,7 +305,9 @@ export class Rocks {
   }
 
   private chips(x: number, y: number, r: number, removed: number, now: number, mine: boolean) {
-    this.hot.push({ at: now, r: r + 14, x, y });
+    if (mine || this.near(x, y, GLOW_R)) {
+      this.hot.push({ at: now, r: r + 14, x, y });
+    }
 
     if (this.hot.length > MAX_HOT) {
       this.hot.shift();
@@ -422,7 +432,7 @@ export class Rocks {
       return;
     }
 
-    if (due && this.cuts.length > 0) {
+    if (due && this.cuts.length > 0 && this.link.connected) {
       const t = Math.round(this.link.serverNow());
 
       for (let i = 0; i < this.cuts.length; i += MAX_CUTS * 4) {

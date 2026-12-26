@@ -52,6 +52,7 @@ export interface BeamSimDeps {
   hooks: BeamSimHooks;
 }
 
+const MINE_ROCK_R = 40;
 const BORE_STEP = 6;
 
 /**
@@ -285,6 +286,8 @@ export class BeamSim {
     const w = b.weapon;
 
     if (w.phasesRock) {
+      this.biteInPassing(b, owner, now);
+
       return false;
     }
 
@@ -312,7 +315,14 @@ export class BeamSim {
     if (owner.local && !w.explosion) {
       const bx = hit.x + Math.cos(b.angle) * 5;
       const by = hit.y + Math.sin(b.angle) * 5;
-      this.rocks.cut(bx, by, rockBite(w).radius, bitePower(w), now);
+      const rough = 0.86 + Math.random() * 0.32;
+      this.rocks.cut(
+        bx + (Math.random() - 0.5) * 12,
+        by + (Math.random() - 0.5) * 12,
+        rockBite(w).radius * rough,
+        bitePower(w),
+        now,
+      );
     }
 
     if (w.singularity) {
@@ -329,6 +339,23 @@ export class BeamSim {
     }
 
     return true;
+  }
+
+  private biteInPassing(b: Beam, owner: BeamOwner, now: number) {
+    const from = b.rockFrom;
+    b.rockFrom = { ...b.head };
+    const hit = b.bored > 0 ? null : this.rocks.terrain.trace(from.x, from.y, b.head.x, b.head.y);
+
+    if (!hit) {
+      return;
+    }
+
+    b.bored = 1;
+    this.rockSparks(b, hit.x, hit.y);
+
+    if (owner.local) {
+      this.rocks.cut(hit.x, hit.y, rockBite(b.weapon).radius, bitePower(b.weapon), now);
+    }
   }
 
   private rockSparks(b: Beam, x: number, y: number) {
@@ -451,7 +478,9 @@ export class BeamSim {
         continue;
       }
 
-      if (this.mineTriggered(b.head.x, b.head.y, owner)) {
+      const byRock = this.rocks.terrain.nearestRock(b.head.x, b.head.y, MINE_ROCK_R) !== null;
+
+      if (byRock || this.mineTriggered(b.head.x, b.head.y, owner)) {
         this.detonateMine(b, owner);
       }
     }

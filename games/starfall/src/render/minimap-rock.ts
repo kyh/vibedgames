@@ -119,7 +119,12 @@ export class MinimapRock {
 
         const out = Math.hypot(px - size / 2, py - size / 2) * (GRID / size) * CELL;
         const rgb = core ? CORE_RGB : ringRgb(out);
-        paint(img.data, at, lerpTint(OPEN_RGB, rgb, (core ? 0.9 : 0.75) * (solid / (SUB * SUB))), 0.9);
+        paint(
+          img.data,
+          at,
+          lerpTint(OPEN_RGB, rgb, (core ? 0.9 : 0.75) * (solid / (SUB * SUB))),
+          0.9,
+        );
       }
     }
 

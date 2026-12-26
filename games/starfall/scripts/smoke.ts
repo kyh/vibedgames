@@ -50,7 +50,16 @@ import {
   WEAPONS_SPECIAL,
 } from "../src/shared/constants.ts";
 import type { EnemyKind } from "../src/shared/constants.ts";
-import { CELL, CHUNK, CHUNKS, GRID, HUB_R, RING_2_R, RING_3_R, Terrain } from "../src/shared/terrain.ts";
+import {
+  CELL,
+  CHUNK,
+  CHUNKS,
+  GRID,
+  HUB_R,
+  RING_2_R,
+  RING_3_R,
+  Terrain,
+} from "../src/shared/terrain.ts";
 import { WeaponMastery } from "../src/shared/weapon-mastery.ts";
 import { Link } from "../src/state/link.ts";
 import { buildVolley } from "../src/sys/volley.ts";
@@ -527,7 +536,8 @@ const touched = (ops: PatchOp[]) =>
   ops.flatMap(([path]) => {
     const p = path.slice(0, 2).join("/");
 
-    return !p.startsWith(HOT_KEY) && !["arenaEpoch", "ts", "playW", "playH", "sectorBossIdx"].includes(p)
+    return !p.startsWith(HOT_KEY) &&
+      !["arenaEpoch", "ts", "playW", "playH", "sectorBossIdx"].includes(p)
       ? [p]
       : [];
   });
@@ -734,26 +744,26 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   console.log("PASS a solo claim is granted at once and lapses");
 }
 
-{
-  const nodesOf = (t: Terrain) => {
-    const out: number[] = [];
+const nodesOf = (t: Terrain) => {
+  const out: number[] = [];
 
-    for (let j = 0; j < GRID; j += 1) {
-      for (let i = 0; i < GRID; i += 1) {
-        out.push(t.node(i, j));
-      }
+  for (let j = 0; j < GRID; j += 1) {
+    for (let i = 0; i < GRID; i += 1) {
+      out.push(t.node(i, j));
     }
+  }
 
-    return out;
-  };
+  return out;
+};
 
-  const built = (seed: number) => {
-    const t = new Terrain();
-    t.build(seed);
+const built = (seed: number) => {
+  const t = new Terrain();
+  t.build(seed);
 
-    return t;
-  };
+  return t;
+};
 
+{
   const host = built(7);
   const guest = built(7);
   assert.deepEqual(nodesOf(host), nodesOf(guest), "one seed, one map");
@@ -763,7 +773,8 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
 
   const cuts = Array.from(
     { length: 40 },
-    (_, i) => [Math.round(face.x) + (i % 7) * 9, Math.round(face.y) + (i % 5) * 11, 40, 17] as const,
+    (_, i) =>
+      [Math.round(face.x) + (i % 7) * 9, Math.round(face.y) + (i % 5) * 11, 40, 17] as const,
   );
 
   let removed = 0;
@@ -795,12 +806,11 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   for (const seed of [1, 7, 99, 4242]) {
     const t = built(seed);
     const mid = Math.floor(GRID / 2);
-    const seen = new Uint8Array(GRID * GRID);
+    const flown = new Uint8Array(GRID * GRID);
     const queue = [mid * GRID + mid];
-    seen[queue[0] ?? 0] = 1;
+    flown[queue[0] ?? 0] = 1;
 
-    for (let head = 0; head < queue.length; head += 1) {
-      const idx = queue[head] ?? 0;
+    for (const idx of queue) {
       const i = idx % GRID;
       const j = Math.floor(idx / GRID);
 
@@ -814,8 +824,8 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
         const nj = j + dj;
         const n = nj * GRID + ni;
 
-        if (ni >= 0 && nj >= 0 && ni < GRID && nj < GRID && seen[n] === 0 && t.node(ni, nj) <= 0) {
-          seen[n] = 1;
+        if (ni >= 0 && nj >= 0 && ni < GRID && nj < GRID && flown[n] === 0 && t.node(ni, nj) <= 0) {
+          flown[n] = 1;
           queue.push(n);
         }
       }
@@ -842,7 +852,7 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
 
           if (t.node(i, j) <= 0) {
             open += 1;
-            reached += seen[j * GRID + i] ?? 0;
+            reached += flown[j * GRID + i] ?? 0;
           }
         }
       }

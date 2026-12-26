@@ -9,8 +9,8 @@ import { WORLD_H, WORLD_W } from "./constants.ts";
  *
  * Every client builds the same rock from one seed (integer hashes and plain
  * arithmetic only, which every engine rounds alike), and wear only ever
- * grows. Cuts therefore land in any order, twice or late, and every copy
- * still ends up the same.
+ * grows. Cuts add up in any order and saved wear merges by the larger, so
+ * every copy ends the same as long as each cut is played once.
  */
 
 export const CELL = 20;
@@ -44,6 +44,8 @@ const WEAR_TAKEN = 63;
 const DEPTH_PER_PX = 0.7;
 const TRACE_STEP = 7;
 const BLOB_CELL = 420;
+const RIM_OPEN = 70;
+const OPEN_RUN = "~";
 
 const DRAW_PAST = CHUNK + 1;
 
@@ -80,7 +82,9 @@ const ramp = (v: number, lo: number, hi: number) => smooth(clamp((v - lo) / (hi 
 
 /* oxlint-disable no-bitwise -- integer lattice hash */
 const hash2 = (x: number, y: number, seed: number) => {
-  let h = Math.imul(x, 0x27_d4_eb_2d) ^ Math.imul(y, 0x16_56_67_b1) ^ Math.imul(seed, 0x9e_37_79_b1);
+  let h =
+    Math.imul(x, 0x27_d4_eb_2d) ^ Math.imul(y, 0x16_56_67_b1) ^ Math.imul(seed, 0x9e_37_79_b1);
+
   h = Math.imul(h ^ (h >>> 15), 0x85_eb_ca_77);
   h = Math.imul(h ^ (h >>> 13), 0xc2_b2_ae_3d);
 
@@ -102,6 +106,8 @@ const noise = (x: number, y: number, size: number, seed: number) => {
 
   return a + (b - a) * fx + (c - a + (a - b - c + d) * fx) * fy;
 };
+
+const wornOut = (base: number) => Math.min(WEAR_MAX, base + WEAR_PAST_OPEN);
 
 const nodeX = (idx: number) => ((idx % GRID) + 0.5) * CELL;
 const nodeY = (idx: number) => (Math.floor(idx / GRID) + 0.5) * CELL;
@@ -264,6 +270,9 @@ export class Terrain {
       }
     }
 
+    const rim = Math.min(x, y, WORLD_W - x, WORLD_H - y);
+    depth = Math.min(depth, (rim - RIM_OPEN) * 0.9 + wobble * 0.5);
+
     if (depth <= 0) {
       this.base[idx] = Math.max(FIELD_FLOOR, Math.round(depth * DEPTH_PER_PX));
 
@@ -278,14 +287,16 @@ export class Terrain {
 
   private oreAt(x: number, y: number, fromMid: number, heart: number) {
     const { seed } = this;
-    const vein = noise(x, y, 120, seed + 21) * 0.72 + noise(x, y, 46, seed + 22) * 0.28;
+    const u = x * 0.77 + y * 0.64 + (noise(x, y, 90, seed + 24) - 0.5) * 80;
+    const v = y * 0.77 - x * 0.64 + (noise(x, y, 90, seed + 25) - 0.5) * 80;
+    const vein = noise(u, v, 120, seed + 21) * 0.72 + noise(v, u, 46, seed + 22) * 0.28;
     const rich = heart < 0.42 ? 0.2 : 0;
 
     if (vein + rich < 0.69) {
       return 0;
     }
 
-    const pick = noise(x, y, 420, seed + 23);
+    const pick = noise(u, v, 420, seed + 23);
 
     if (fromMid > RING_3_R - 300 && pick > 0.66) {
       return ORE_CORE;
@@ -469,7 +480,7 @@ export class Terrain {
       return;
     }
 
-    const next = Math.min(WEAR_MAX, base + WEAR_PAST_OPEN, was + amount);
+    const next = Math.min(wornOut(base), was + amount);
 
     if (next === was) {
       return;
@@ -559,63 +570,88 @@ export class Terrain {
     }
   }
 
-  /** A chunk's wear as text: one character a node, runs of untouched rock
-   *  folded. Empty when nothing there was ever cut. */
+  /** A chunk's wear as text: one character a node, with runs of untouched
+   *  rock and runs of fully opened rock folded. Empty when nothing there was
+   *  ever cut. */
   encodeChunk(key: number) {
     let out = "";
-    let zeros = 0;
+    let mark = ZERO_RUN;
+    let run = 0;
     let any = false;
 
     const flush = () => {
-      while (zeros > 0) {
-        const run = Math.min(64, zeros);
-        out += run === 1 ? "0" : ZERO_RUN + ALPHABET.charAt(run - 1);
-        zeros -= run;
+      if (run > 0) {
+        out += mark + ALPHABET.charAt(run - 1);
+        run = 0;
       }
     };
 
     for (const idx of chunkNodes(key)) {
       const wear = this.wear[idx] ?? 0;
+      any ||= wear > 0;
+      const folded = this.foldOf(idx, wear, run > 0 ? mark : ZERO_RUN);
 
-      if (wear === 0) {
-        zeros += 1;
+      if (folded === null) {
+        flush();
+        out += ALPHABET.charAt(wear);
         continue;
       }
 
-      any = true;
-      flush();
-      out += ALPHABET.charAt(wear);
+      if (folded !== mark || run === 64) {
+        flush();
+        mark = folded;
+      }
+
+      run += 1;
     }
+
+    flush();
 
     return any ? out : "";
   }
 
-  /** Fold a chunk's text in: whichever copy is worn further wins. */
+  private foldOf(idx: number, wear: number, open: string) {
+    const base = this.base[idx] ?? 0;
+
+    if (base <= 0) {
+      return open;
+    }
+
+    if (wear === 0) {
+      return ZERO_RUN;
+    }
+
+    return wear === wornOut(base) ? OPEN_RUN : null;
+  }
+
+  /** Take in a saved chunk: each node keeps the larger wear. */
   mergeChunk(key: number, text: string, now: number) {
     if (key < 0 || key >= CHUNKS * CHUNKS) {
       return;
     }
 
-    const wear: number[] = [];
+    const nodes = chunkNodes(key);
+    let n = 0;
 
-    for (let i = 0; i < text.length && wear.length < CHUNK * CHUNK; i += 1) {
-      if (text.charAt(i) === ZERO_RUN) {
+    for (let i = 0; i < text.length && n < nodes.length; i += 1) {
+      const c = text.charAt(i);
+      const folded = c === ZERO_RUN || c === OPEN_RUN;
+      let count = 1;
+
+      if (folded) {
         i += 1;
-        const run = (CODES.get(text.charAt(i)) ?? 0) + 1;
-
-        for (let z = 0; z < run; z += 1) {
-          wear.push(0);
-        }
-      } else {
-        wear.push(CODES.get(text.charAt(i)) ?? 0);
+        count = (CODES.get(text.charAt(i)) ?? 0) + 1;
       }
-    }
 
-    for (const [n, idx] of chunkNodes(key).entries()) {
-      const theirs = wear[n] ?? 0;
+      for (; count > 0 && n < nodes.length; count -= 1, n += 1) {
+        const idx = nodes[n] ?? 0;
+        const base = this.base[idx] ?? 0;
+        const worn = c === OPEN_RUN ? wornOut(base) : 0;
+        const theirs = folded ? worn : (CODES.get(c) ?? 0);
 
-      if (theirs > (this.wear[idx] ?? 0) && (this.base[idx] ?? 0) > 0) {
-        this.setWear(idx, theirs, now);
+        if (base > 0 && theirs > (this.wear[idx] ?? 0)) {
+          this.setWear(idx, theirs, now);
+        }
       }
     }
   }

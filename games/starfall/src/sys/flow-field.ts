@@ -8,6 +8,14 @@ const FAR = 0xff_ff;
 const REACH = 52;
 const REFRESH_MS = 320;
 
+const PROBES: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [-9, -9],
+  [9, -9],
+  [-9, 9],
+  [9, 9],
+];
+
 const AROUND: readonly (readonly [number, number])[] = [
   [1, 0],
   [-1, 0],
@@ -95,7 +103,25 @@ export class FlowField {
       return null;
     }
 
-    return this.terrain.solidAt((i + 0.5) * CELL, (j + 0.5) * CELL) ? null : j * SIDE + i;
+    return this.openSpot(i, j) ? j * SIDE + i : null;
+  }
+
+  private openSpot(i: number, j: number) {
+    for (const [ox, oy] of PROBES) {
+      const x = (i + 0.5) * CELL + ox;
+      const y = (j + 0.5) * CELL + oy;
+
+      if (!this.terrain.solidAt(x, y)) {
+        return { x, y } satisfies Vec;
+      }
+    }
+
+    return null;
+  }
+
+  /** Whether open ground leads from here to a player. */
+  reaches(x: number, y: number) {
+    return this.stepsAt(Math.floor(x / CELL), Math.floor(y / CELL)) !== FAR;
   }
 
   private stepsAt(i: number, j: number) {
@@ -116,7 +142,9 @@ export class FlowField {
         const s = this.stepsAt(i + di, j + dj);
 
         const corner =
-          di !== 0 && dj !== 0 && (this.stepsAt(i + di, j) === FAR || this.stepsAt(i, j + dj) === FAR);
+          di !== 0 &&
+          dj !== 0 &&
+          (this.stepsAt(i + di, j) === FAR || this.stepsAt(i, j + dj) === FAR);
 
         if (s < best && !corner) {
           best = s;
@@ -136,8 +164,14 @@ export class FlowField {
       return null;
     }
 
-    const dx = (i + 0.5) * CELL - x;
-    const dy = (j + 0.5) * CELL - y;
+    const spot = this.openSpot(i, j);
+
+    if (!spot) {
+      return null;
+    }
+
+    const dx = spot.x - x;
+    const dy = spot.y - y;
     const len = Math.hypot(dx, dy);
 
     return len < 1 ? null : ({ x: dx / len, y: dy / len } satisfies Vec);

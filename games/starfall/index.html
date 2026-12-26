@@ -52,6 +52,28 @@
         justify-content: space-between;
         align-items: flex-start;
       }
+      /* Rock runs behind the readouts: a soft dark pool keeps them legible. */
+      #hudleft,
+      #hudright {
+        position: relative;
+      }
+      #hudleft::before,
+      #hudright::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: -30px -60px -34px -40px;
+        background: radial-gradient(
+          ellipse 62% 62% at 34% 40%,
+          rgba(2, 5, 14, 0.82),
+          rgba(2, 5, 14, 0.6) 45%,
+          rgba(2, 5, 14, 0) 100%
+        );
+      }
+      #hudright::before {
+        inset: -30px -40px -34px -60px;
+        transform: scaleX(-1);
+      }
       #hudleft {
         width: min(220px, 44vw);
       }

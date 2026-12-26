@@ -192,7 +192,7 @@ export class TerrainView {
       }
     }
 
-    this.recycle();
+    this.recycle(now);
     this.drawHot(now);
     this.drawOre(now, hull);
   }
@@ -234,12 +234,14 @@ export class TerrainView {
     return { image, key: -1, seenAt: 0, stamp: -1, texture } satisfies Slot;
   }
 
-  private recycle() {
+  private recycle(now: number) {
     if (this.slots.size <= MAX_SLOTS) {
       return;
     }
 
-    const oldest = [...this.slots.values()].toSorted((a, b) => a.seenAt - b.seenAt);
+    const oldest = [...this.slots.values()]
+      .filter((slot) => slot.seenAt !== now)
+      .toSorted((a, b) => a.seenAt - b.seenAt);
 
     for (const slot of oldest.slice(0, this.slots.size - MAX_SLOTS + 12)) {
       slot.image.setVisible(false);
@@ -313,6 +315,7 @@ export class TerrainView {
 
     this.drawVeins(ctx, i0, j0);
     this.traceOutline(ctx, 0);
+    ctx.strokeStyle = edge;
     ctx.lineWidth = 6;
     ctx.globalAlpha = 0.09;
     ctx.stroke();
@@ -373,18 +376,28 @@ export class TerrainView {
         }
 
         ctx.fillStyle = hexCss(spec.tint);
+        ctx.strokeStyle = ctx.fillStyle;
 
-        for (let k = 0; k < 4; k += 1) {
+        for (let k = 0; k < 3; k += 1) {
           const r1 = scatter(i0 + i + k * 17, j0 + j);
           const r2 = scatter(j0 + j + k * 29, i0 + i + 5);
-          const size = r1 > 0.6 ? 5 : 3;
-          ctx.globalAlpha = 0.4 + r2 * 0.5;
-          ctx.fillRect(
-            Math.round(i * CELL + (r1 - 0.5) * 27 - size / 2),
-            Math.round(j * CELL + (r2 - 0.5) * 27 - size / 2),
-            size,
-            size,
-          );
+          const size = k === 0 ? 6 : 2.5 + r1 * 2;
+          const x = i * CELL + (r1 - 0.5) * 27;
+          const y = j * CELL + (r2 - 0.5) * 27;
+          ctx.globalAlpha = 0.45 + r2 * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(x, y - size * 0.8);
+          ctx.lineTo(x + size * 0.62, y);
+          ctx.lineTo(x, y + size * 0.8);
+          ctx.lineTo(x - size * 0.62, y);
+          ctx.closePath();
+
+          if (k === 0) {
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          } else {
+            ctx.fill();
+          }
         }
       }
     }
@@ -481,7 +494,9 @@ export class TerrainView {
       const bob = Math.sin(now / 420 + r1 * 6.28) * 1.5;
       const x = piece.x + (r1 - 0.5) * 22 * pop;
       const y = piece.y + (r2 - 0.5) * 22 * pop + bob;
-      drawNugget(g, x, y, ORE_SPECS.get(piece.kind)?.tint ?? 0xff_ff_ff, 0.55 + pop * 0.45);
+      const glint = Math.max(0, Math.sin(now / 260 + r2 * 40) - 0.6) * 2;
+      const tint = lerpTint(ORE_SPECS.get(piece.kind)?.tint ?? 0xff_ff_ff, 0xff_ff_ff, glint * 0.6);
+      drawNugget(g, x, y, tint, 0.6 + pop * 0.6);
     }
 
     for (const f of this.rocks.flights) {
@@ -503,8 +518,16 @@ const drawNugget = (
   tint: number,
   scale: number,
 ) => {
-  const s = 5 * scale;
-  g.fillStyle(tint, 0.16).fillCircle(x, y, 9 * scale);
-  g.fillStyle(tint, 0.95).fillRect(x - s / 2, y - s / 2, s, s);
-  g.fillStyle(0xff_ff_ff, 0.7).fillRect(x - s / 2, y - s / 2, s * 0.4, s * 0.4);
+  const s = 5.5 * scale;
+  g.fillStyle(tint, 0.14).fillCircle(x, y, 10 * scale);
+  g.fillStyle(tint, 0.5);
+  g.lineStyle(1.3, lerpTint(tint, 0xff_ff_ff, 0.45), 1);
+  g.beginPath();
+  g.moveTo(x, y - s);
+  g.lineTo(x + s * 0.75, y);
+  g.lineTo(x, y + s);
+  g.lineTo(x - s * 0.75, y);
+  g.closePath();
+  g.fillPath();
+  g.strokePath();
 };

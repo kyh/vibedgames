@@ -127,6 +127,10 @@ const BEACON_RING_MAX = 2600;
 
 const BEACON_CRATER = { cuts: 3, power: 62, radius: 460 };
 const LEFT_BEHIND_EVERY_MS = 1000;
+const UFO_FOLLOW_PX = 60;
+const BOSS_ENTRY_MIN = 1000;
+const BOSS_ENTRY_MAX = 1600;
+const BOSS_ENTRY_CLEAR = 900;
 
 /** Host-only world director: the authoritative tick (asteroid/UFO/enemy spawn cadence, pulls, magnets, breathers, boss guarantee, BEACON control) and the fixed-rate delta share of the world to guests. */
 export class HostDirector {
@@ -328,6 +332,15 @@ export class HostDirector {
   }
 
   private sendUfo(u: UfoState, players: readonly Vec[]) {
+    const way = this.ai.flow.heading(u.x, u.y);
+
+    if (way && !players.some((p) => this.rocks.terrain.clear(u, p))) {
+      u.destX = u.x + way.x * UFO_FOLLOW_PX;
+      u.destY = u.y + way.y * UFO_FOLLOW_PX;
+
+      return;
+    }
+
     for (let i = 0; i < 10; i += 1) {
       const to =
         i < 5
@@ -523,21 +536,50 @@ export class HostDirector {
     } satisfies Vec;
   }
 
+  private bossEntry(players: readonly Vec[]) {
+    let best = this.around(this.anchor(players), BOSS_ENTRY_MIN, BOSS_ENTRY_MAX, 60);
+    let bestGap = -1;
+
+    for (let i = 0; i < 12 && bestGap < BOSS_ENTRY_CLEAR; i += 1) {
+      const p = this.around(this.anchor(players), BOSS_ENTRY_MIN, BOSS_ENTRY_MAX, 60);
+      const gap = Math.min(...players.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+
+      if (gap > bestGap) {
+        bestGap = gap;
+        best = p;
+      }
+    }
+
+    return best;
+  }
+
   private arrival(players: readonly Vec[], maxR: number, r: number) {
+    let walledOff: (Vec & { ang: number }) | null = null;
+
     for (let i = 0; i < 6; i += 1) {
       const anchor = this.anchor(players);
       const p = this.rocks.openRing(anchor, ENEMY_SPAWN_CLEARANCE, maxR, r, rand, 6);
 
       if (p && players.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= ENEMY_SPAWN_CLEARANCE)) {
-        return { ...p, ang: Math.atan2(anchor.y - p.y, anchor.x - p.x) };
+        const at = { ...p, ang: Math.atan2(anchor.y - p.y, anchor.x - p.x) };
+
+        if (this.ai.flow.reaches(p.x, p.y)) {
+          return at;
+        }
+
+        walledOff ??= at;
       }
     }
 
-    return null;
+    return walledOff;
   }
 
   private hostDropLeftBehind(now: number, players: readonly Vec[]) {
-    if (players.length === 0 || this.link.trailer || now - this.leftBehindAt < LEFT_BEHIND_EVERY_MS) {
+    if (
+      players.length === 0 ||
+      this.link.trailer ||
+      now - this.leftBehindAt < LEFT_BEHIND_EVERY_MS
+    ) {
       return;
     }
 
@@ -548,11 +590,12 @@ export class HostDirector {
       players.some((p) => Math.hypot(p.x - e.x, p.y - e.y) <= LEFT_BEHIND_DIST);
 
     w.asteroids = w.asteroids.filter(near);
+    w.ufo = w.ufo && near(w.ufo) ? w.ufo : null;
     w.enemies = w.enemies.filter((e) => e.kind === "dreadnought" || near(e));
     const boss = w.enemies.find((e) => !near(e));
 
     if (boss) {
-      const p = this.around(this.anchor(players), 1300, 1700, 60);
+      const p = this.bossEntry(players);
       boss.x = p.x;
       boss.y = p.y;
     }
@@ -928,7 +971,7 @@ export class HostDirector {
 
   private hostSpawnBoss(players: Vec[]) {
     const anchor = this.anchor(players);
-    const at = this.around(anchor, 1000, 1500, 60);
+    const at = this.bossEntry(players);
     const e = spawnEnemyState("dreadnought", at.x, at.y);
     e.angle = Math.atan2(anchor.y - at.y, anchor.x - at.x);
     e.hp = bossHp(Math.max(1, Object.keys(this.link.peers).length));
