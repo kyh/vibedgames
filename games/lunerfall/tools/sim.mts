@@ -29,7 +29,14 @@ import {
   rectsOverlap,
 } from "../src/entities/player-body.ts";
 import type { BodyInput } from "../src/entities/player-body.ts";
-import { Director, isBossNight, nightLength, pressure, spawnSpot } from "../src/sys/director.ts";
+import {
+  CALM,
+  Director,
+  isBossNight,
+  nightLength,
+  pressure,
+  spawnSpot,
+} from "../src/sys/director.ts";
 import type { Cue } from "../src/sys/director.ts";
 import { CELL, ROWS } from "../src/sys/grid.ts";
 import { canReach, Navigator, surfacesOf } from "../src/sys/nav.ts";
@@ -551,6 +558,60 @@ check(
   check("holding down on the ground kneels", held > 0.4 && b.kneel === 0, `${held.toFixed(2)}s`);
 }
 
+{
+  const g = testGrid();
+  const guard = new EnemyBody(ENEMIES.spearman, g, 200, FLOOR_Y);
+  const above = { x: 204, y: FLOOR_Y - 70 };
+
+  const watch = (seconds: number, airborne: boolean) => {
+    for (let t = 0; t < seconds; t += STEP) {
+      guard.watchAbove(STEP, above, airborne, 0.3);
+      guard.step(STEP, above.x, above.y, false);
+    }
+  };
+
+  watch(0.8, false);
+  check("a foe minds its own business under someone standing above", guard.state === "chase");
+  watch(0.2, true);
+  check("a quick hop overhead goes unanswered", !guard.raised);
+  watch(0.3, true);
+  const box = guard.attackBox();
+  check(
+    "hanging overhead turns its point up",
+    guard.raised && box !== null && box.bottom < guard.y,
+  );
+  watch(2.5, false);
+  check("…and it comes down again", !guard.raised);
+}
+
+{
+  const g = testGrid();
+  const floor = FLOOR_Y / TILE;
+
+  for (let c = 12; c < 16; c += 1) {
+    g.set(c, floor - 1, CELL.spike);
+  }
+
+  const b = new PlayerBody(g, 13.5 * TILE, FLOOR_Y - 60, HEROES.axion.kit);
+  let pricks = 0;
+
+  for (let f = 0; f < 120; f += 1) {
+    b.buffer(NEUTRAL);
+    b.step(STEP);
+
+    if (b.pendingPrick) {
+      b.pendingPrick = false;
+      pricks += 1;
+    }
+  }
+
+  check(
+    "spikes hurt once and throw the hero clear",
+    pricks === 1 && b.grounded && !g.spikesInRect(b.x - 6, b.y - 6, b.x + 6, b.y),
+    `${pricks} pricks, x=${b.x.toFixed(0)}`,
+  );
+}
+
 const peak = (n: number, players = 1) => pressure(n, 9, players);
 
 const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
@@ -575,7 +636,7 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
 
 {
   const world = genWorld(5);
-  const { cues, d } = nightOf(2, 16 + nightLength(2) + 1, world.spawn, world);
+  const { cues, d } = nightOf(2, CALM + nightLength(2) + 1, world.spawn, world);
   const kinds = cues.map((c) => c.cue.kind);
   check(
     "a night falls, sends enemies and a moonfall, and ends at dawn",
@@ -597,6 +658,17 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
       }),
     `${spawns.length} spawns`,
   );
+  const early = new Director();
+  early.begin(3);
+  early.callNight();
+  early.step(STEP, {
+    alive: 0,
+    beacon: false,
+    count: () => 0,
+    grid: world.grid,
+    players: [world.spawn],
+  });
+  check("a calm ends when the night is called", early.phase === "night" && early.night === 3);
   const boss = nightOf(5, 200, world.spawn, world);
   check(
     "a boss night holds until the boss falls",
@@ -1738,7 +1810,7 @@ const script = (f: number) => ({
     d.restore({ ...d.checkpoint(), omen });
     const kinds: string[] = [];
 
-    for (let t = 0; t < 16 + nightLength(6); t += STEP) {
+    for (let t = 0; t < CALM + nightLength(6) + 1; t += STEP) {
       const at = {
         alive: 99,
         beacon: unlit,

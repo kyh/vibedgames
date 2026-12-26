@@ -752,6 +752,7 @@ export class GuestSync {
       if (
         pose &&
         pose.state !== "dead" &&
+        pose.state !== "raise" &&
         p.view.sprite.visible &&
         onEnemyHead(body.x, body.y, pose.x, pose.y, kind)
       ) {

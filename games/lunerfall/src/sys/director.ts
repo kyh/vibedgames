@@ -12,7 +12,9 @@ import type { Spot } from "./world.ts";
 export const NIGHTS_PER_BIOME = 5;
 
 const FIRST_CALM = 10;
-const CALM = 16;
+
+/** Seconds between nights: enough to cross half the map and still shop. */
+export const CALM = 28;
 const SURGE = 14;
 const LULL_FROM = 0.68;
 const NEAR = 96;
@@ -20,7 +22,7 @@ const FAR = 232;
 const REACH_Y = 120;
 const MAX_ALIVE = 26;
 const BOSS_ALIVE = 5;
-const MERCY = [6, 2.4, 1.2];
+const MERCY = [6, 3, 2, 1.5, 1];
 const FIRST_STEPS = 9;
 const FIRST_STRIDE = 20;
 
@@ -141,7 +143,7 @@ export const pressure = (night: number, t: number, players: number) => {
     return t < FIRST_STEPS ? 1 : 3 * (players > 1 ? 1.45 : 1);
   }
 
-  const base = 5.2 + night * 1.3;
+  const base = 4.4 + night * 1.45;
 
   return Math.min(MAX_ALIVE, base * surge(t) * (players > 1 ? 1.45 : 1));
 };
@@ -291,6 +293,13 @@ export class Director {
     const at = this.night < HARD_OMENS ? this.bag.findIndex((o) => GENTLE.has(o)) : 0;
 
     return this.bag.splice(Math.max(0, at), 1)[0] ?? "none";
+  }
+
+  /** Nobody is waiting for the dark: bring it on. */
+  callNight() {
+    if (this.phase === "calm") {
+      this.t = this.length;
+    }
   }
 
   /** The boss fell: its night is over. */

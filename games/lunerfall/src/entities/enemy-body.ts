@@ -30,7 +30,8 @@ export type EnemyState =
   | "dead"
   | "stagger"
   | "brace"
-  | "plunge";
+  | "plunge"
+  | "raise";
 
 export type Projectile = {
   x: number;
@@ -88,6 +89,14 @@ const PLUNGE_SPEED = 640;
 const PLUNGE_X = 210;
 const PLUNGE_Y = 130;
 const RIVAL_REST = 0.35;
+const RAISE_UP = 0.1;
+const RAISE_LEAST = 0.55;
+const RAISE_MOST = 1.4;
+const RAISE_REST = 0.9;
+const RAISE_X = 42;
+const RAISE_Y = 120;
+const POINT = 24;
+const POINT_W = 9;
 
 /** Nothing solid on the straight line between two points. */
 export const clearLine = (grid: Grid, a: NavPoint, b: NavPoint) => {
@@ -138,6 +147,8 @@ export class EnemyBody {
   private strain = 0;
   private turnT = 0;
   private links = 0;
+  private overT = 0;
+  private raiseCd = 0;
   /** Where a swoop or a plunge is headed, once it has been decided. */
   aim: NavPoint | null = null;
   private readonly nav = new Navigator();
@@ -166,11 +177,13 @@ export class EnemyBody {
       iframes: this.iframes,
       leap: structuredClone(this.leap),
       links: this.links,
+      overT: this.overT,
       pendingBlast: structuredClone(this.pendingBlast),
       pendingBolts: structuredClone(this.pendingBolts),
       pendingProjectile: structuredClone(this.pendingProjectile),
       prevX: this.prevX,
       prevY: this.prevY,
+      raiseCd: this.raiseCd,
       speedMult: this.speedMult,
       state: this.state,
       stateT: this.stateT,
@@ -211,6 +224,8 @@ export class EnemyBody {
     this.strain = state.strain;
     this.turnT = state.turnT;
     this.links = state.links;
+    this.overT = state.overT;
+    this.raiseCd = state.raiseCd;
     this.aim = structuredClone(state.aim);
     this.pendingBolts = structuredClone(state.pendingBolts);
     this.leap = structuredClone(state.leap);
@@ -255,6 +270,19 @@ export class EnemyBody {
   }
 
   attackBox() {
+    if (this.raised) {
+      const top = this.y - (this.kind.tall ?? this.kind.h);
+
+      return {
+        bottom: top + 4,
+        dmg: Math.round((this.kind.attackDmg ?? 1) * this.dmgOutMult),
+        kb: this.kind.attackKb ?? 120,
+        left: this.x - POINT_W,
+        right: this.x + POINT_W,
+        top: top - POINT,
+      };
+    }
+
     if (
       this.state !== "attack" ||
       this.kind.attackRange === undefined ||
@@ -278,6 +306,11 @@ export class EnemyBody {
       right: front + reach,
       top: this.y - this.kind.h,
     };
+  }
+
+  /** Its point stands straight up: whatever comes down on it is run through. */
+  get raised() {
+    return this.state === "raise" && this.stateT >= RAISE_UP;
   }
 
   get flies() {
@@ -452,6 +485,29 @@ export class EnemyBody {
     this.stateT = 0;
   }
 
+  /** Someone hangs overhead. Given `notice` seconds of it, a foe that knows how turns its point up. */
+  watchAbove(dt: number, at: NavPoint, airborne: boolean, notice: number) {
+    this.raiseCd = Math.max(0, this.raiseCd - dt);
+
+    if (this.kind.raises !== true || this.dead || !this.grounded) {
+      return;
+    }
+
+    const up = this.y - at.y;
+    const over = airborne && Math.abs(at.x - this.x) < RAISE_X && up > this.kind.h && up < RAISE_Y;
+    this.overT = over ? this.overT + dt : 0;
+
+    if (this.state === "raise") {
+      if (this.stateT > RAISE_MOST || (this.stateT > RAISE_LEAST && !over)) {
+        this.raiseCd = RAISE_REST;
+        this.setState("chase");
+      }
+    } else if (this.state === "chase" && this.raiseCd <= 0 && this.overT >= notice) {
+      this.leap = null;
+      this.setState("raise");
+    }
+  }
+
   /** `mayStrike`: a turn to attack is free and the target can see it coming. */
   step(dt: number, tx: number, ty: number, mayStrike = true) {
     this.prevX = this.x;
@@ -495,7 +551,12 @@ export class EnemyBody {
       return;
     }
 
-    this.act(dt, tx, ty);
+    if (this.state === "raise") {
+      this.vx = approach(this.vx, 0, 900 * dt);
+    } else {
+      this.act(dt, tx, ty);
+    }
+
     this.settle(dt);
   }
 
@@ -741,6 +802,7 @@ export class EnemyBody {
       case "dead":
       case "hurt":
       case "plunge":
+      case "raise":
       case "spawn":
       case "stagger": {
         this.meleeChase(dt, tx, ty);
@@ -799,6 +861,7 @@ export class EnemyBody {
       case "dead":
       case "hurt":
       case "plunge":
+      case "raise":
       case "spawn":
       case "stagger": {
         this.chargerChase(dt, tx, ty);
@@ -890,6 +953,7 @@ export class EnemyBody {
       case "dead":
       case "hurt":
       case "plunge":
+      case "raise":
       case "spawn":
       case "stagger": {
         this.archerKite(dt, tx, ty);
@@ -1100,6 +1164,7 @@ export class EnemyBody {
       case "chase":
       case "dead":
       case "hurt":
+      case "raise":
       case "spawn":
       case "stagger": {
         this.rivalChase(dt, tx, ty);

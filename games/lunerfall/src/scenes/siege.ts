@@ -92,6 +92,9 @@ const STALL_TIME = 2.6;
 const STALL_SPAN = 10;
 const STALL_NEAR = 46;
 export const KNEEL = 0.32;
+
+/** Seconds everyone must kneel in a calm to bring the night on early. */
+export const CALL_NIGHT = 1.1;
 const BOSS_FALL = 1.15;
 const ELBOW = 15;
 const PRICE_RISE = 0.16;
@@ -552,9 +555,16 @@ export class Siege {
       if (taker) {
         m.bought = true;
         this.run.gold -= m.price;
+        taker.body.kneel = -CALL_NIGHT;
         m.g.setVisible(false);
         this.applyRelic(m.relic, m.x, m.y - 16);
       }
+    }
+
+    const standing = livePlayers(this.seat).filter((pl) => !pl.body.downed);
+
+    if (standing.length > 0 && standing.every((pl) => pl.body.kneel >= CALL_NIGHT)) {
+      this.director.callNight();
     }
 
     const spring = this.room.fountain;

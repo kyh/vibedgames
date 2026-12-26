@@ -67,6 +67,10 @@ const DIVE_FULL = 150;
 const DIVE_POP = 230;
 const DIVE_REACH = 13;
 const SPIKE_POP = 430;
+const SPIKE_WIDE = 96;
+const SPIKE_AIR = 0.62;
+const SPIKE_STUN = 0.5;
+const SPIKE_IFRAMES = 1.3;
 const KNEEL_STILL = 20;
 
 export const HIT_BACK = 8;
@@ -736,8 +740,24 @@ export class PlayerBody {
   }
 
   private spiked() {
+    const row = this.y - 4;
+    let out = 0;
+
+    for (let far = TILE / 2; out === 0 && far <= SPIKE_WIDE; far += TILE / 2) {
+      for (const side of [this.facing, -this.facing]) {
+        const at = this.x + side * far;
+
+        if (out === 0 && !this.grid.spikesInRect(at - HW, row, at + HW, row + 4)) {
+          out = side * far;
+        }
+      }
+    }
+
+    this.vx = out === 0 ? 0 : (out + Math.sign(out) * HW) / SPIKE_AIR;
+    this.hurtStun = SPIKE_STUN;
+
     if (this.iframes <= 0) {
-      this.iframes = HURT_IFRAMES;
+      this.iframes = SPIKE_IFRAMES;
       this.attackStep = 0;
       this.pendingPrick = true;
       this.ev.onHurt?.();

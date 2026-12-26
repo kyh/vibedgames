@@ -3,6 +3,7 @@ export const LAST_FRAME = {
   death: 11,
   hit: 2,
   idle: 7,
+  raise: 3,
   recover: 4,
   run: 7,
   spawn: 7,

@@ -64,7 +64,21 @@ const warrior: Paint = (b, pose) => {
 
   const a = pose.swing;
 
-  if (a > 0.4) {
+  if (pose.raise > 0) {
+    const tip = -24 - pose.raise * 22;
+    b.line([5, -10], [9, -17], 3, INK);
+    b.poly(
+      [
+        [6, -18],
+        [5, tip + 7],
+        [9, tip],
+        [13, tip + 7],
+        [12, -18],
+      ],
+      BONE,
+    );
+    b.box(5, -19, 9, 2, INK);
+  } else if (a > 0.4) {
     b.poly(
       [
         [8, -12],
@@ -120,6 +134,23 @@ const spearman: Paint = (b, pose) => {
     BONE,
   );
   eyes(b, pose, 1, -32);
+
+  if (pose.raise > 0) {
+    const tip = -34 - pose.raise * 32;
+    b.line([8, -4], [8, tip + 10], 2, 0x6a_4a_5c);
+    b.poly(
+      [
+        [4, tip + 13],
+        [8, tip],
+        [13, tip + 13],
+      ],
+      BONE,
+    );
+    b.box(6, tip + 13, 5, 3, ROSE);
+    b.line([2, -20], [8, -26], 3, INK);
+
+    return;
+  }
 
   const reach = pose.swing * 9;
   const y = -19 - Math.max(0, -pose.swing) * 2;
@@ -433,10 +464,10 @@ const FOES = {
   archer: { foot: 6, h: 48, height: 30, paint: archer, w: 68 },
   bomber: { bounce: 4, drive: 2, foot: 6, h: 50, height: 28, paint: bomber, w: 48 },
   fallen: { bounce: 3, drive: 8, foot: 6, h: 84, height: 46, paint: fallen, w: 92 },
-  spearman: { bounce: 3, drive: 9, foot: 6, h: 58, height: 44, paint: spearman, w: 112 },
+  spearman: { bounce: 3, drive: 9, foot: 6, h: 76, height: 44, paint: spearman, w: 112 },
   stormcaller: { drive: 2, floats: true, foot: 8, h: 78, height: 46, paint: stormcaller, w: 60 },
   warden: { bounce: 1, drive: 5, foot: 6, h: 70, height: 44, paint: warden, w: 96 },
-  warrior: { foot: 6, h: 48, height: 26, paint: warrior, w: 80 },
+  warrior: { foot: 6, h: 56, height: 26, paint: warrior, w: 80 },
 } satisfies Record<string, Figure>;
 
 /** Paints every foe that is not somebody's own sheet; once a game. */

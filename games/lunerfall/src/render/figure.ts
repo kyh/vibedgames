@@ -16,6 +16,8 @@ const grain = (x: number, y: number) => {
 export interface Pose {
   /** Where the legs are in a stride, -1..1. */
   stride: number;
+  /** How far the weapon points straight up, 0..1. */
+  raise: number;
   /** How far off the ground this frame hangs, in px. */
   lift: number;
   /** The weapon: -1 drawn all the way back, 0 at rest, 1 all the way through. */
@@ -36,6 +38,7 @@ const REST: Pose = {
   glow: 0,
   lean: 0,
   lift: 0,
+  raise: 0,
   shut: false,
   stride: 0,
   swing: 0,
@@ -217,6 +220,11 @@ const CLIPS = {
       sway: k,
       tall: 1 + Math.min(0, wave(k)) * 0.05,
     }),
+  },
+  raise: {
+    frames: LAST_FRAME.raise + 1,
+    ms: 140,
+    pose: (k) => ({ glow: k, raise: 0.4 + 0.6 * k, tall: 0.92 + 0.08 * k }),
   },
   recover: {
     frames: LAST_FRAME.recover + 1,

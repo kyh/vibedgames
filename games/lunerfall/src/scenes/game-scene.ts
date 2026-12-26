@@ -50,7 +50,7 @@ import { OnlineFlow } from "./online-flow.ts";
 import { Coach } from "./coach.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
 import { ScreenFx } from "./screen-fx.ts";
-import { KNEEL, Siege } from "./siege.ts";
+import { CALL_NIGHT, KNEEL, Siege } from "./siege.ts";
 import { TrailerStaging } from "./trailer-staging.ts";
 import type { TrailerInputs, TrailerStageOpts } from "./trailer-staging.ts";
 import { VersusFlow } from "./versus-flow.ts";
@@ -60,6 +60,8 @@ type FixedButton = ButtonOptions & {
   position: NonNullable<ButtonOptions["position"]>;
   radius: number;
 };
+
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
 const clusterBounds = (buttons: FixedButton[], v: Viewport) => {
   let left = Number.POSITIVE_INFINITY;
@@ -85,6 +87,8 @@ const RESULTS_AT = 1.9;
 const READ = 0.5;
 const STROLL = 90;
 const STRIDE = 46;
+const CALL_SHOWN = 2.5;
+const MOONLIT = 0x8f_a2_bd;
 const FALLBACK_SEED = 0xff_ff_ff;
 
 export class GameScene extends Scene implements SceneHooks {
@@ -1267,6 +1271,12 @@ export class GameScene extends Scene implements SceneHooks {
       trial = { color: OMEN_KINDS.hunt.color, frac: rival, name: "THE FALLEN" };
     } else if (beacon) {
       trial = { color: OMEN_KINDS.vigil.color, frac: beacon.fill, name: "BEACON" };
+    } else if (phase === "calm" && t > CALL_SHOWN && remaining > 1) {
+      trial = {
+        color: MOONLIT,
+        frac: clamp01(this.seat.player.body.kneel / CALL_NIGHT),
+        name: this.touch ? "HOLD THE STICK DOWN: CALL THE NIGHT" : "HOLD S: CALL THE NIGHT",
+      };
     }
 
     if (!this.trailer.active) {
@@ -1315,7 +1325,7 @@ export class GameScene extends Scene implements SceneHooks {
           desc: near.relic.desc,
           name: near.relic.name,
           price: near.price,
-          taking: Math.min(1, player.body.kneel / KNEEL),
+          taking: clamp01(player.body.kneel / KNEEL),
         }
       : null;
   }

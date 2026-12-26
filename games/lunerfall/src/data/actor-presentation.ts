@@ -61,6 +61,10 @@ export const enemyPose = (kind: EnemyKind, { elapsed: t, state }: EnemyAction) =
       return full("windup", t, 0.5);
     }
 
+    case "raise": {
+      return full("raise", t, 0.14);
+    }
+
     case "attack": {
       return full("strike", t, kind.active ?? 0.14);
     }

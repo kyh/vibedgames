@@ -82,6 +82,11 @@ const EMBER_GLOW = 0xff_7a_3c;
 const STORM = 0xb9_9c_ff;
 const MOONLIGHT = 0xcf_e2_ff;
 const STORM_WARN = 0.8;
+const NOTICE = 0.52;
+const NOTICE_LESS = 0.13;
+const NOTICE_LEAST = 0.04;
+const WARY_FADE = 0.4;
+const WARY_MOST = 4;
 const STOP_MOST = 0.2;
 const STOP_REFILL = 0.14;
 
@@ -153,6 +158,7 @@ export class Combat {
   private readonly hooks: SceneHooks;
   lastCrit = false;
   private held = 0;
+  private wary = 0;
   private stopLeft = STOP_MOST;
   /** Seconds the moons have been circling. */
   moonT = 0;
@@ -228,8 +234,11 @@ export class Combat {
   /** Move the crowd, handing out turns to attack to those the target can see. */
   stepEnemies(dt: number) {
     this.held = Math.max(0, this.held - dt);
+    this.wary = Math.max(0, this.wary - WARY_FADE * dt);
     this.stopLeft = Math.min(STOP_MOST, this.stopLeft + STOP_REFILL * dt);
     const left = turns(this.director.night, livePlayers(this.seat).length);
+    const sharp = Math.max(NOTICE_LEAST, NOTICE - NOTICE_LESS * this.wary);
+    const notice = this.held > 0 ? Number.POSITIVE_INFINITY : sharp;
 
     for (const { body } of this.room.enemies) {
       if (!body.dead && body.attacking) {
@@ -243,6 +252,8 @@ export class Combat {
       const seen = Math.abs(t.x - body.x) < SIGHT_X && Math.abs(t.y - body.y) < SIGHT_Y;
       const free = left[body.kind.behavior] > 0;
       const was = body.attacking;
+      const { grounded } = t.body;
+      body.watchAbove(dt, t, !grounded, notice);
       body.step(dt, t.x, t.y, was || (seen && free && this.held <= 0 && !t.body.downed));
 
       if (body.attacking && !was) {
@@ -784,6 +795,7 @@ export class Combat {
     const reach = this.slamReach(power);
     const dmg = Math.round((1 + power * 2.4) * (1 + this.run.mods.dive * 0.5));
     let struck = 0;
+    this.wary = Math.min(WARY_MOST, this.wary + 1);
 
     for (const e of this.room.enemies) {
       const dy = e.body.y - y;
@@ -892,7 +904,9 @@ export class Combat {
 
   private sweep(pl: Player, box: AttackBox, hit: Set<Enemy>, how: Pick<Blow, "breaks" | "heavy">) {
     for (const e of this.room.enemies) {
-      if (!e.body.dead && !hit.has(e) && rectsOverlap(box, e.body.hurtBox())) {
+      const stopped = pl.body.diving && this.pointed(pl.body, e.body);
+
+      if (!e.body.dead && !stopped && !hit.has(e) && rectsOverlap(box, e.body.hurtBox())) {
         hit.add(e);
         const dir = Math.sign(e.body.x - pl.body.x) || pl.body.facing;
         this.strike(e, { ...how, color: pl.color, dir, dmg: box.dmg, kb: box.kb });
@@ -900,9 +914,17 @@ export class Combat {
     }
   }
 
+  private pointed(pb: PlayerBody, eb: EnemyBody) {
+    return eb.raised && !(pb.diving && this.run.mods.dive > 0);
+  }
+
   private playerStomp(pb: PlayerBody) {
     for (const e of this.room.enemies) {
-      if (!e.body.dead && onEnemyHead(pb.x, pb.y, e.body.x, e.body.y, e.body.kind)) {
+      if (
+        !e.body.dead &&
+        !this.pointed(pb, e.body) &&
+        onEnemyHead(pb.x, pb.y, e.body.x, e.body.y, e.body.kind)
+      ) {
         this.stompEnemy(pb, e);
         pb.bounce();
       }
@@ -958,6 +980,7 @@ export class Combat {
   private stompEnemy(pb: PlayerBody, e: Enemy) {
     impactRing(this.scene, e.body.x, e.body.y - e.body.kind.h, COLORS.white, 14);
     const dir = Math.sign(pb.vx) || 1;
+    this.wary = Math.min(WARY_MOST, this.wary + 1);
     this.strike(e, { breaks: true, color: COLORS.white, dir, dmg: 2, heavy: true, kb: 60 });
     this.stop(0.07);
 
@@ -1029,8 +1052,18 @@ export class Combat {
       }
 
       const dir = Math.sign(pb.x - eb.x) || 1;
+      const broken = eb.raised && !this.pointed(pb, eb);
 
-      if (atk && rectsOverlap(atk, pb.hurtBox()) && reachesAcross(this.room.grid, eb, pb.x)) {
+      if (
+        atk &&
+        !broken &&
+        rectsOverlap(atk, pb.hurtBox()) &&
+        reachesAcross(this.room.grid, eb, pb.x)
+      ) {
+        if (eb.raised && pb.iframes <= 0) {
+          popText(this.scene, eb.x, eb.y - 52, "HIT IT FROM THE SIDE", "#ffd15c");
+        }
+
         this.hurtPlayer(foeName(eb), atk.dmg, dir, pl);
       } else if (touch > 0 && rectsOverlap(eb.hurtBox(), pb.hurtBox())) {
         this.hurtPlayer(foeName(eb), touch, dir, pl);

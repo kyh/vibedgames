@@ -22,6 +22,8 @@ export interface EnemyKind {
   guard?: number;
   /** Damage it shrugs off before it staggers; without it, every blow does. */
   poise?: number;
+  /** Points its weapon up at whoever hangs overhead. */
+  raises?: true;
   attackRange?: number;
   attackDmg?: number;
   attackKb?: number;
@@ -136,6 +138,7 @@ export const ENEMIES = {
     hp: 2,
     hw: 11,
     name: "spearman",
+    raises: true,
     recover: 0.5,
     rim: 0xff_6b_a0,
     speed: 66,
@@ -194,6 +197,7 @@ export const ENEMIES = {
     hp: 2,
     hw: 9,
     name: "warrior",
+    raises: true,
     recover: 0.3,
     rim: EDGE,
     speed: 78,

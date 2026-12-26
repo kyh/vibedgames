@@ -31,6 +31,7 @@ const STRIKING: ReadonlySet<EnemyState> = new Set([
   "brace",
   "charge",
   "plunge",
+  "raise",
   "windup",
 ]);
 
@@ -170,7 +171,7 @@ export class Enemy {
   }
 
   private warn(state: EnemyState, x: number, y: number) {
-    if ((state === "windup" || state === "brace") && this.was !== state) {
+    if ((state === "windup" || state === "brace" || state === "raise") && this.was !== state) {
       tell(this.sprite.scene, x, y - (this.body.kind.tall ?? this.body.kind.h) - 8, TELL);
 
       if (this.sprite.scene.cameras.main.worldView.contains(x, y)) {

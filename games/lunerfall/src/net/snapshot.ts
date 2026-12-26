@@ -20,6 +20,7 @@ export const ENEMY_STATES = [
   "stagger",
   "brace",
   "plunge",
+  "raise",
 ] as const satisfies readonly EnemyState[];
 
 export const BOSS_STATES = [
