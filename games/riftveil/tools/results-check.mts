@@ -12,6 +12,7 @@ await run(async (browser) => {
     await page.goto(url);
 
     if (new URL(url).searchParams.has("room")) {
+      await page.click("#next");
       await page.click("#confirm");
     }
 
@@ -20,6 +21,7 @@ await run(async (browser) => {
 
   const host = await openPage(baseURL);
   await host.click("#online");
+  await host.click("#next");
   await host.click("#confirm");
   await host.waitForSelector("#copy");
   const guest = await openPage(host.url());

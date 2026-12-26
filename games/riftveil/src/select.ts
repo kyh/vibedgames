@@ -1,3 +1,4 @@
+import { sound } from "./audio.ts";
 import { asset } from "./asset.ts";
 import { heroes, heroFor } from "./heroes.ts";
 
@@ -31,6 +32,39 @@ const glyphs = new Map([
 export const icon = (kind: string) =>
   `<svg viewBox="0 0 32 32" aria-hidden="true"><path stroke="currentColor" stroke-linejoin="round" stroke-width="2" fill="none" d="${glyphs.get(kind) ?? ""}"/></svg>`;
 
+const stage = `
+<article id="loadout">
+  <div class="splash" aria-hidden="true"><div></div></div>
+  <div class="embers" aria-hidden="true"></div>
+  <div class="draft">
+    <div class="steps"><b>01 &nbsp; Fighter</b><i></i><b>02 &nbsp; Spells</b></div>
+    <div id="profile" aria-live="polite"></div>
+    <div id="heroes" role="group" aria-label="Choose your fighter"></div>
+    <div id="choices" role="group" aria-label="Choose two spells" hidden></div>
+    <footer>
+      <button id="cancel">Back</button>
+      <button id="next" class="primary">Choose spells</button>
+      <button id="confirm" hidden class="primary"></button>
+    </footer>
+  </div>
+</article>`;
+
+const element = (panel: HTMLElement, selector: string) => {
+  const el = panel.querySelector<HTMLElement>(selector);
+
+  if (!el) {
+    throw new Error(`Missing selection control ${selector}`);
+  }
+
+  return el;
+};
+
+const portrait = (hero: ReturnType<typeof heroFor>) => {
+  const [primary, dodge] = hero.spells;
+
+  return `<small>${hero.title}</small><h2>${hero.name}</h2><div id="basekit">${[primary, dodge].map((s, i) => `<div>${icon(s.kind)}<div><b>${s.name}</b><kbd>${i === 0 ? "F" : "Space"}</kbd><span>${s.description}</span></div></div>`).join("")}</div>`;
+};
+
 export const selectKit = (
   panel: HTMLElement,
   initial: number,
@@ -40,80 +74,149 @@ export const selectKit = (
   let index = Math.floor(initial / 3);
   let selected = [0, 1, 2].filter((i) => i !== initial % 3);
   panel.hidden = false;
-  panel.innerHTML = `<article id="loadout"><small>Riftveil &nbsp; / &nbsp; Free for all</small><h2>Choose your fighter</h2><div id="heroes"></div><div id="basekit"></div><div id="signature">Choose two spells</div><div id="choices"></div><footer><button id="cancel">Back</button><button id="confirm" class="primary">Lock in</button></footer></article>`;
-  const confirm = panel.querySelector<HTMLButtonElement>("#confirm");
-  const container = panel.querySelector<HTMLElement>("#heroes");
-  const choices = panel.querySelector<HTMLElement>("#choices");
-  const fixed = panel.querySelector<HTMLElement>("#basekit");
+  panel.innerHTML = stage;
+  const root = element(panel, "#loadout");
+  const splash = element(root, ".splash");
+  const profile = element(root, "#profile");
+  const roster = element(root, "#heroes");
+  const choices = element(root, "#choices");
+  const next = element(root, "#next");
+  const cancel = element(root, "#cancel");
+  const confirm = root.querySelector<HTMLButtonElement>("#confirm");
 
-  if (!confirm || !container || !choices || !fixed) {
-    throw new Error("Missing spell selection");
+  if (!confirm) {
+    throw new Error("Missing lock-in control");
   }
 
-  const draw = () => {
-    const hero = heroFor(index * 3);
-    panel.style.setProperty("--accent", hero.color);
+  const art = document.createElement("style");
+  art.textContent = `#heroes i, #loadout .splash div { background-image:url("${asset("heroes.png")}") }
+    #choices i { background-image:url("${asset("arts.png")}") }`;
+  root.append(art);
 
-    for (const [i, node] of container.querySelectorAll("button").entries()) {
-      node.setAttribute("aria-pressed", String(i === index));
+  const updateSlots = () => {
+    const equipped = selected.toSorted((a, b) => a - b);
+
+    for (const [i, node] of choices.querySelectorAll("button").entries()) {
+      const key = ["Q", "E"][equipped.indexOf(i)];
+      node.setAttribute("aria-pressed", String(Boolean(key)));
+      element(node, "kbd").textContent = key ?? "+";
     }
 
-    const [primary, dodge] = hero.spells;
-    fixed.innerHTML = [primary, dodge]
-      .map(
-        (s, i) =>
-          `<div>${icon(s.kind)}<span><strong>${i === 0 ? "F" : "Space"} · ${s.name}</strong> ${s.description}</span></div>`,
-      )
-      .join("");
     confirm.disabled = selected.length !== 2;
-    confirm.textContent = confirm.disabled ? "Pick two spells" : `Lock in ${hero.name}`;
-    const equipped = selected.toSorted((a, b) => a - b);
+    confirm.textContent = confirm.disabled
+      ? "Pick two spells"
+      : `Lock in ${heroFor(index * 3).name}`;
+  };
+
+  const toggle = (i: number) => {
+    selected = selected.includes(i) ? selected.filter((v) => v !== i) : [...selected.slice(-1), i];
+    sound(selected.includes(i) ? "flare" : "dash", 0.24);
+    updateSlots();
+  };
+
+  const buildCards = () => {
     choices.replaceChildren();
 
-    const choose = (i: number) => {
-      selected = selected.includes(i)
-        ? selected.filter((v) => v !== i)
-        : [...selected.slice(-1), i];
-
-      draw();
-    };
-
-    for (const [i, s] of hero.spells.slice(2).entries()) {
+    for (const [i, s] of heroFor(index * 3)
+      .spells.slice(2)
+      .entries()) {
       const btn = document.createElement("button");
-      const key = ["Q", "E"][equipped.indexOf(i)] ?? "+";
-      btn.setAttribute("aria-pressed", String(selected.includes(i)));
-      btn.innerHTML = `<span>${icon(s.kind)}${s.name}<kbd>${key}</kbd></span><label>${s.description}</label><small>${s.cooldown}s cooldown</small>`;
+      btn.style.setProperty("--spell", `#${s.color.toString(16).padStart(6, "0")}`);
+      btn.innerHTML = `<i style="background-position:${i * 50}% ${index * 50}%"></i><kbd></kbd><b>${icon(s.kind)}${s.name}</b><span>${s.description}</span><small>${s.cooldown}s cooldown</small>`;
       btn.addEventListener("click", () => {
-        choose(i);
+        toggle(i);
       });
       choices.append(btn);
     }
+
+    updateSlots();
   };
 
   const show = (i: number) => {
     index = i;
-    draw();
+    const hero = heroFor(i * 3);
+    root.style.setProperty("--accent", hero.color);
+    root.style.setProperty("--face", `${i * 50}%`);
+    splash.replaceChildren(document.createElement("div"));
+    profile.innerHTML = portrait(hero);
+
+    for (const [j, node] of roster.querySelectorAll("button").entries()) {
+      node.setAttribute("aria-pressed", String(i === j));
+    }
   };
 
   for (const [i, hero] of heroes.entries()) {
-    const node = document.createElement("button");
-    node.style.backgroundImage = `linear-gradient(transparent 35%,#040915ef),url("${asset("heroes.png")}")`;
-    node.style.backgroundPosition = `center,${i * 50}% 35%`;
-    node.innerHTML = `${hero.name}<small>${hero.title}</small>`;
-    node.addEventListener("click", () => {
+    const btn = document.createElement("button");
+    btn.innerHTML = `<i style="background-position:${i * 50}% 30%"></i><b>${hero.name}</b>`;
+    btn.addEventListener("click", () => {
+      sound("dash", 0.21);
       show(i);
     });
-    container.append(node);
+    roster.append(btn);
   }
 
-  panel.querySelector("#cancel")?.addEventListener("click", back);
+  const page = (spells: boolean) => {
+    root.classList.toggle("picking", spells);
+    choices.hidden = !spells;
+    confirm.hidden = !spells;
+    roster.hidden = spells;
+    next.hidden = spells;
+    sound("dash", 0.27);
+
+    if (spells) {
+      const hero = heroFor(index * 3);
+      profile.innerHTML = `<small>${hero.name} &nbsp; / &nbsp; ${hero.title}</small><h2>Choose two spells</h2>`;
+      buildCards();
+      choices.querySelector("button")?.focus();
+    } else {
+      show(index);
+      next.focus();
+    }
+  };
+
+  next.addEventListener("click", () => {
+    page(true);
+  });
+  cancel.addEventListener("click", () => {
+    if (choices.hidden === true) {
+      back();
+    } else {
+      page(false);
+    }
+  });
   confirm.addEventListener("click", () => {
     const omitted = [0, 1, 2].find((i) => !selected.includes(i));
 
     if (omitted !== undefined && selected.length === 2) {
+      sound("nova", 0.29);
       panel.hidden = true;
       accept(index * 3 + omitted);
     }
   });
-  draw();
+  root.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") {
+      return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+    const buttons = [...(choices.hidden === true ? roster : choices).querySelectorAll("button")];
+
+    const focused =
+      document.activeElement instanceof HTMLButtonElement
+        ? buttons.indexOf(document.activeElement)
+        : -1;
+
+    const active = choices.hidden === true ? index : focused;
+
+    const offset = e.key === "ArrowRight" ? 1 : 2;
+    const target = buttons[active < 0 ? 0 : (active + offset) % 3];
+    target?.focus();
+
+    if (choices.hidden === true) {
+      target?.click();
+    }
+  });
+  show(index);
+  next.focus();
 };

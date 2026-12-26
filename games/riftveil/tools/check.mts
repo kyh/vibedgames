@@ -49,6 +49,7 @@ const openPage = async (browser: Browser, url: string, hero = 0) => {
 
   if (new URL(url).searchParams.has("room")) {
     await page.locator("#heroes button").nth(hero).click();
+    await page.click("#next");
     await page.click("#confirm");
   }
 
@@ -202,9 +203,42 @@ const tournament = async (browser: Browser, host: Page) => {
   console.log(pages.length, "clients reset for rematch");
 };
 
+const checkArtwork = async (page: Page, selector: string) => {
+  const loaded = await page
+    .locator(selector)
+    .first()
+    .evaluate(async (node) => {
+      const background = getComputedStyle(node).backgroundImage;
+
+      if (!background.startsWith('url("')) {
+        return false;
+      }
+
+      const picture = new Image();
+      picture.src = background.slice(5, -2);
+      await picture.decode();
+
+      return picture.naturalWidth > 0;
+    });
+
+  assert.ok(loaded, selector);
+};
+
 const practice = async (page: Page) => {
   await page.screenshot({ path: "/tmp/title.png" });
   await page.click("#solo");
+  await checkArtwork(page, ".splash div");
+  await page.click("#next");
+  await checkArtwork(page, "#choices i");
+  const extra = page.locator("#choices button").last();
+  await extra.click();
+  assert.deepEqual(await page.locator("#choices kbd").allTextContents(), ["+", "Q", "E"]);
+  await page.keyboard.press("Escape");
+  await page.click("#next");
+  assert.equal(await extra.getAttribute("aria-pressed"), "true");
+  await extra.click();
+  assert.ok(await page.isDisabled("#confirm"));
+  await page.locator("#choices button").first().click();
   await page.click("#confirm");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 1.6);
   await page.screenshot({ path: "/tmp/arena.png" });
@@ -230,6 +264,7 @@ await run(async (browser) => {
   }
 
   await page.click("#online");
+  await page.click("#next");
   await page.click("#confirm");
   await page.waitForSelector("#copy");
 

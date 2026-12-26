@@ -674,8 +674,8 @@ window.addEventListener("keydown", (e) => {
   taps[codes.indexOf(e.code)] = true;
 
   if (e.code === "Escape" && !playing) {
-    if (document.querySelector("#loadout")) {
-      home();
+    if (document.querySelector("#loadout") && panel.hidden === false) {
+      $("#cancel").click();
     } else {
       panel.hidden = true;
     }
