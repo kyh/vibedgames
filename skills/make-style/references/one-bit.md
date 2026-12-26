@@ -1,10 +1,21 @@
 # One-bit
 
 Two colours, with dither for everything between them. Suits horror, puzzles,
-mystery and games with one strong idea. Read [drawn.md](drawn.md) first: it has
-the module, the wiring and the tuning order that every drawn style shares.
+mystery and games with one strong idea.
 
-Copy into the project as `src/looks/one-bit.ts`.
+## What makes it
+
+- **Tone**: light becomes the density of a dot pattern.
+- **Line**: one drawn pixel, dark on light things and light on dark things.
+- **Colour**: one dark ink and one light ink. Nothing else, the HUD included.
+- **Place**: mostly empty dark, with a few light shapes that matter.
+- **Finish**: 360 rows, scaled up by a whole number.
+- **Assets**: big silhouettes with strong light and dark areas.
+
+## In three.js
+
+Read [drawn.md](drawn.md) first: the module, the wiring and the tuning order that
+every drawn style shares. Copy into the project as `src/looks/one-bit.ts`.
 
 ```ts
 import type { Liquid, Style } from "../modules/stylize.ts";
@@ -37,6 +48,21 @@ export const oneBit: Style = {
   sun: "#ffffff",
 };
 ```
+
+## In 2D (Phaser 4)
+
+Run a 360-row canvas at a whole-number zoom with `pixelArt: true`, draw in greys,
+and let the camera make the two inks:
+
+```ts
+const { external } = this.cameras.main.filters;
+external.addColorMatrix().colorMatrix.grayscale();
+external.addQuantize({ dither: true, steps: [2, 2, 2, 1] });
+external.addGradientMap({ ramp: { colorEnd: 0xf2efdc, colorStart: 0x1b1a24 } });
+```
+
+Mid grey turns into the busiest pattern. Keep the floor and sky near black or near
+white, and leave the greys for a few things.
 
 ## Make it this game's
 

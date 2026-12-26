@@ -1,25 +1,28 @@
 ---
-name: make-stylized
-description: 'Restyle a whole 3D game at once, realism included: realistic or photorealistic, cel-shaded or toon, comic with ink and print dots, woodblock print (ukiyo-e), pixelated 3D, synthwave neon, 1-bit dither, PS1 retro, plus drawn water, lava, ice, swamp and glowing water. Use when the person says "make it realistic", "next-gen graphics", "make it cel-shaded", anime, cartoon, comic, neon, low-res or "like" another game, or the scene is flat colours and untextured shapes that look like default three.js.'
+name: make-style
+description: 'Give any game a whole visual style, and know which styles there are: realistic or photorealistic, cel-shaded or toon, comic with ink and print dots, woodblock print (ukiyo-e), pixelated, synthwave neon, 1-bit dither, PS1 retro, plus drawn water, lava, ice, swamp and glowing water. For three.js, Phaser and other engines, new games and existing ones. Use when the person says "make it realistic", "next-gen graphics", "make it cel-shaded", anime, cartoon, comic, neon, low-res or "like" another game, asks what styles they could have, or the scene looks like default three.js.'
 ---
 
-# Make it stylized
+# Make a style
 
 A style is not a filter on top. It is the same few decisions made for every
 pixel: how light falls into tones, what colour shadow is, what surfaces are made
 of, what the sky and the water do, and how the finished picture is printed.
 Realism is one set of answers. Cel is another.
 
-This skill owns restyling 3D games in three.js, with the code. Each style has
-its own file. The rest has owners: what the frame should look like and the
+This skill is the list of styles, and how to make a game look like each one,
+whatever the game or engine. Each style has its own file: what makes it, in words
+that hold anywhere, then the code for three.js and for Phaser. The rest has
+owners: what the frame should look like and the
 pass/fail statements, `look`; every other technique by name, `look` →
-`references/rendering-techniques.md`; 2D and sprite pixel art, `pixel-look`;
+`references/rendering-techniques.md`; sprite pixel art, `pixel-look`;
 smoke, fire, explosions and splashes, `vfx`; the HUD, `game-ui`.
 
 ## 1. Pick the style
 
-If the person named one, use it. If not, pick from what the game is, say which
-and why, and show it: it takes one word to change.
+If the person named one, use it. If they are still choosing, offer three or four by
+name with what each reads as, your pick first. If they left it to you, pick from
+what the game is, say which and why, and show it: it takes one word to change.
 
 | Style                                | Reads as                                               | Suits                                         | Watch for                                                         |
 | ------------------------------------ | ------------------------------------------------------ | --------------------------------------------- | ----------------------------------------------------------------- |
@@ -32,10 +35,14 @@ and why, and show it: it takes one word to change.
 | [One-bit](references/one-bit.md)     | Two colours, dither for the middle                     | Horror, puzzles, mystery, one strong idea     | Colour-coded items stop working. Use shape                        |
 | [Retro](references/retro.md)         | 240 rows, wobbling vertices, near fog, dithered 15-bit | Horror, nostalgia, driving, walking           | Pretty at a distance, hard to aim in: check small targets         |
 
-Lava, ice, swamp and glowing water are places, not styles. They pour into any
-style but realistic: [liquids.md](references/liquids.md).
+Lava, ice, swamp and glowing water are places, not styles. In three.js they pour
+into any style but realistic: [liquids.md](references/liquids.md).
 
-Can't decide between two drawn styles? Wire `?look=` to the choice, capture the
+"Like" another game: match it to the nearest row, then list what differs, using
+the parts in that file's **What makes it**. Take the parts, never the other game's
+characters, logos or art.
+
+Can't decide between two drawn styles? In three.js, wire `?look=` to the choice, capture the
 same frame in both, and let the person choose from pictures.
 
 ## 2. Before you change anything
@@ -53,16 +60,26 @@ same frame in both, and let the person choose from pictures.
 
 ## 3. Apply it
 
-Read the style's file and follow it.
+Read the style's file. **What makes it** is the style; the code is one way to get
+there. Which way depends on the game:
 
-- **Realistic** is twelve passes in a fixed order, each captured before the next.
-  Its code is [realism.md](modules/realism.md).
-- **The seven drawn styles** share one module, [stylize.md](modules/stylize.md).
-  Read [drawn.md](references/drawn.md) for the wiring and the tuning order, then
-  the style's file for its settings.
+- **three.js, a drawn style**: the seven share one module,
+  [stylize.md](modules/stylize.md). Read [drawn.md](references/drawn.md) for the
+  wiring and the tuning order, then the style's settings.
+- **three.js, realistic**: twelve passes in a fixed order, each captured before the
+  next. The code is [realism.md](modules/realism.md).
+- **Phaser and other 2D**: the art carries the style and the camera only finishes
+  it. Follow the style's 2D section, and generate or redraw every sprite to the
+  same list.
+- **Another engine, or WebGPU**: build the **What makes it** list with that engine's
+  materials and post passes, in the list's order, one capture per step.
+- **A new game**: choose before the first asset. Put the style's **Assets** line in
+  every generation prompt, so the art arrives in the style.
+- **An existing game**: keep its models, levels and rules. Change light, materials
+  and finish first, then replace only the art that still looks foreign.
 
-One style for the whole game. Don't run both modules on one scene: each brings
-its own sky, light and finish.
+One style for the whole game. In three.js don't run both modules on one scene: each
+brings its own sky, light and finish.
 
 ## 4. Keep the game playable
 

@@ -15,6 +15,14 @@ continuing** — multiple questions at once is bewildering. For each question,
 provide your recommended answer and why — the user should be able to say
 "yes, that" and move on.
 
+**Offer names, not blanks.** "What art style?" gets a shrug. "Cel, neon or
+one-bit?" gets an answer. When a branch has known kinds, give two to four of them
+by name, each with a plain line on what it is like and a well-known game or image
+that shows it, your pick first and why. Add "something else" and "mix these". Use
+the client's multiple-choice question tool if it has one. The craft skills hold the
+names (see [Where the names are](#where-the-names-are)): read the skill before you
+ask, and use its word in the SPEC, so the build session opens the right file.
+
 **Facts vs decisions**: if a _fact_ can be found by exploring an existing
 project or codebase, look it up instead of asking. The _decisions_ are the
 user's — put each one to them and wait; never answer your own question and
@@ -61,9 +69,15 @@ anything already answered; drill deeper wherever an answer is vague.
 8. **Scope — the MVP cut.** What ships in the first deploy, and (more
    important) what's explicitly OUT? Push back hard here; the first version
    should be playable end-to-end in one sitting of work.
-9. **Art direction.** Pixel art? Resolution/palette? Generated assets are
-   cheap (`vg generate`), so ask for vibe and references, not asset lists.
-10. **Audio.** Music vibe + the 3-5 sounds that matter most (hit, pickup,
+9. **Art direction.** Offer styles by name from `make-style` §1: realistic, cel,
+   comic, print, pixel, neon, one-bit or retro, narrowed to the three that suit the
+   hook. Then the place and the hour ("salt desert, low sun"). Generated assets
+   are cheap (`vg generate`), so ask for vibe and references, not asset lists.
+   If they can't picture the choice, generate one image of the same scene in each
+   style and let them point.
+10. **Audio.** Offer three music directions, each a genre, a lead instrument and a
+    tempo ("slow synth pads", "fast chiptune", "no music, only wind"), + the 3-5
+    sounds that matter most (hit, pickup,
     death, win).
 11. **Multiplayer.** Single-player first is almost always the right call.
     If multiplayer: the host (a player's page) is authoritative; the SDK has
@@ -81,12 +95,30 @@ anything already answered; drill deeper wherever an answer is vague.
     kill/pivot criterion — deciding now is what stops a dead core from
     getting decorated with features later.
 
+## Where the names are
+
+| Branch           | Options to offer                                                                             | Read first                              |
+| ---------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Perspective      | Top-down, side-on, isometric, third-person, first-person                                     | `phaser` or `threejs`                   |
+| Kind of game     | Arcade racer, dogfight, tower defense, physics table, boss fight, puzzle, waves, exploration | `level-design` (Genre contracts, Waves) |
+| Movement         | A few button moves, context moves (wall jump, slide), chained moves                          | `game-feel` (Movement depth)            |
+| Camera           | Locked, camera window, look-ahead, camera zones                                              | `game-feel` (Camera)                    |
+| Reason to return | Collections, social presence, daily rhythm, visible growth, replayability, prestige          | `game-balance` (Reasons to come back)   |
+| Art style        | Realistic, cel, comic, print, pixel, neon, one-bit, retro                                    | `make-style` §1, then the style's file  |
+| 2D pixel mood    | Cozy, moody, misty, crisp, retro, lush, pastel                                               | `pixel-look` §1                         |
+| How art is made  | Pixel sprites, drawn vector shapes, generated 3D models, models built in Blender             | `pixel-art`, `vector-art`, `blender`    |
+| Playing together | Solo, quick match, room list, private link                                                   | `multiplayer` (Quick match)             |
+| Difficulty help  | Slower speed, extra health, skip a section                                                   | `onboarding` (Assist mode)              |
+
+The table is a way in, not the limit. When the skill you opened has more or better
+names, offer those. When a name is new to the user, say what it is in the same line.
+
 ## Exit
 
 When no unresolved branches remain, finalize `design/SPEC.md` (create the
 dir if needed; most of it should already exist from capture-as-you-go):
 hook, references, loop, controls, win/lose, progression, MVP cut list,
-art/audio direction, multiplayer decision, title/slug — plus the riskiest
+art/audio direction (the style by its `make-style` name), multiplayer decision, title/slug — plus the riskiest
 assumption and its kill criterion, and the canonical term for each game
 concept. Keep it to one page — it's a compass, not a plan.
 
@@ -102,6 +134,8 @@ each in at its moment rather than dumping them all at once:
 - **`game-feel`** + **`vfx`** — make movement and impact feel good.
 - **`level-design`** + **`game-balance`** — shape the content and the
   difficulty curve.
+- **`make-style`** — turn the chosen style into the picture, before the first
+  asset is generated.
 - **`onboarding`** — the first 30 seconds and teaching without a manual.
 - **`finish-it`** — hold scope to the MVP cut and actually ship.
 

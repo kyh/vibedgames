@@ -1,10 +1,22 @@
 # Neon
 
 Synthwave: dark bodies, bright edges, a grid ground, a striped sun. Suits
-racing, rhythm, arcade and score attack. Read [drawn.md](drawn.md) first: it has
-the module, the wiring and the tuning order that every drawn style shares.
+racing, rhythm, arcade and score attack.
 
-Copy into the project as `src/looks/neon.ts`.
+## What makes it
+
+- **Tone**: bodies sink to near-black violet. Light lives on the edges.
+- **Line**: about 2 px at 1080p, and each edge takes the hue of its own object,
+  at full brightness.
+- **Colour**: two neon hues and one accent on a dark ground.
+- **Place**: a glowing grid floor, stars, a large low sun with stripes cut out.
+- **Finish**: a light bloom, from the edges only.
+- **Assets**: bright flat colours and clear silhouettes. Texture disappears.
+
+## In three.js
+
+Read [drawn.md](drawn.md) first: the module, the wiring and the tuning order that
+every drawn style shares. Copy into the project as `src/looks/neon.ts`.
 
 ```ts
 import type { Liquid, Style } from "../modules/stylize.ts";
@@ -44,6 +56,21 @@ first style it is given:
 frame.dress(ground, { grid: { color: "#7a2bd0", glow: 1.4, size: 1 } }); // size in metres
 frame.dress(scene);
 ```
+
+## In 2D (Phaser 4)
+
+Fill each shape with a near-black violet, stroke it in its own bright hue, and let
+the camera add the glow:
+
+```ts
+Phaser.Actions.AddEffectBloom(this.cameras.main, {
+  blendAmount: 0.8,
+  blurRadius: 3,
+  threshold: 0.6, // only the strokes pass it
+});
+```
+
+If a fill glows, it is too bright: darken the fill before raising the threshold.
 
 ## Make it this game's
 

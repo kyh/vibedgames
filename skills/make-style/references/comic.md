@@ -1,10 +1,22 @@
 # Comic
 
 Thick ink, shadows made of print dots, a banded sunset. Suits brawlers,
-shooters and superheroes. Read [drawn.md](drawn.md) first: it has the module,
-the wiring and the tuning order that every drawn style shares.
+shooters and superheroes.
 
-Copy into the project as `src/looks/comic.ts`.
+## What makes it
+
+- **Tone**: two steps, and the shade side is a field of dots instead of a flat
+  fill.
+- **Shade**: a strong violet, so the dots read as printed ink.
+- **Line**: 3–4 px at 1080p, near-black, thickest on the hero.
+- **Colour**: a few loud primaries against one warm sky.
+- **Place**: a sky cut into flat bands. A little paper grain over everything.
+- **Assets**: "bold ink outlines, halftone shadows, flat colour".
+
+## In three.js
+
+Read [drawn.md](drawn.md) first: the module, the wiring and the tuning order that
+every drawn style shares. Copy into the project as `src/looks/comic.ts`.
 
 ```ts
 import type { Liquid, Style } from "../modules/stylize.ts";
@@ -45,6 +57,29 @@ export const comic: Style = {
   sun: "#fff6e0",
 };
 ```
+
+## In 2D (Phaser 4)
+
+Ink and flat fills are drawn as in [cel.md](cel.md), with a thicker stroke. The
+shade is filled with a dot pattern instead of a colour:
+
+```ts
+/** A fillStyle for shaded areas: a print screen at 45°. */
+const dots = (ctx: CanvasRenderingContext2D, color: string, spacing = 9, radius = 3) => {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = spacing;
+  const t = tile.getContext("2d")!;
+  t.fillStyle = color;
+  t.arc(spacing / 2, spacing / 2, radius, 0, Math.PI * 2);
+  t.fill();
+  const pattern = ctx.createPattern(tile, "repeat")!;
+  pattern.setTransform(new DOMMatrix().rotate(45));
+  return pattern;
+};
+```
+
+Baked into the sprite the dots move with it, which is calmer than a screen-wide
+pattern.
 
 ## Make it this game's
 

@@ -1,11 +1,21 @@
 # Pixel
 
 A 3D scene drawn at 216 rows in 32 colours. Suits retro action, top-down games
-and dioramas. For sprites and 2D pixel art use `pixel-look`, not this. Read
-[drawn.md](drawn.md) first: it has the module, the wiring and the tuning order
-that every drawn style shares.
+and dioramas. For sprites and 2D pixel art use `pixel-look`, not this.
 
-Copy into the project as `src/looks/pixel.ts`.
+## What makes it
+
+- **Tone**: three steps, so small shapes still turn.
+- **Shade**: a saturated blue-violet.
+- **Line**: one drawn pixel, dark navy.
+- **Colour**: one fixed palette of 12–32 for everything, sky included.
+- **Finish**: a small picture scaled up by a whole number, with hard pixels.
+- **Assets**: simple models with flat colours. Fine texture is lost at this size.
+
+## In three.js
+
+Read [drawn.md](drawn.md) first: the module, the wiring and the tuning order that
+every drawn style shares. Copy into the project as `src/looks/pixel.ts`.
 
 ```ts
 import type { Liquid, Style } from "../modules/stylize.ts";
@@ -83,6 +93,11 @@ export const pixel: Style = {
   sun: "#ffffff",
 };
 ```
+
+## In 2D (Phaser 4)
+
+That is `pixel-look` (the picture) and `pixel-art` (the sprites). Neither needs
+this module: the art is drawn on the grid instead of being reduced to it.
 
 ## Make it this game's
 

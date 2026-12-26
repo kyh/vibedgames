@@ -1,10 +1,24 @@
 # Cel
 
 Two flat tones, thin ink, foam drawn on the water. Suits adventure, platformers
-and anything bright. Read [drawn.md](drawn.md) first: it has the module, the
-wiring and the tuning order that every drawn style shares.
+and anything bright.
 
-Copy into the project as `src/looks/cel.ts`.
+## What makes it
+
+- **Tone**: two steps, light and shade, with a hard edge between them. No
+  gradient on any object.
+- **Shade**: the object's colour times a blue-violet, never grey or black.
+- **Line**: 1–2 px at 1080p, a very dark blue, on silhouettes and sharp folds.
+- **Colour**: clean and saturated, about ten main colours. No texture noise.
+- **Place**: a smooth sky gradient, clouds with two tones of their own, water as
+  flat colour with white drawn foam.
+- **Assets**: flat colour maps, no baked light. Ask a generator for "flat cel
+  shading, two tones, clean line art".
+
+## In three.js
+
+Read [drawn.md](drawn.md) first: the module, the wiring and the tuning order that
+every drawn style shares. Copy into the project as `src/looks/cel.ts`.
 
 ```ts
 import type { Liquid, Style } from "../modules/stylize.ts";
@@ -41,6 +55,15 @@ export const cel: Style = {
   sun: "#ffffff",
 };
 ```
+
+## In 2D (Phaser 4)
+
+The art carries this style, so no camera filter is needed. Draw each shape once in
+its lit colour. Then clip to that shape, and fill the part a shifted copy of it
+doesn't cover with colour × shade. Stroke the outline last. Bake to a texture
+(`vector-art` has the drawing craft). One shift, away from the sun, for every
+object in the game. Sprites from a generator: ask for the lines in **Assets**
+above, and give all of them the same light side.
 
 ## Make it this game's
 

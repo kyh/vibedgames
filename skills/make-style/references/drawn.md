@@ -1,4 +1,4 @@
-# Drawn styles: the shared part
+# Drawn styles in three.js: the shared part
 
 Cel, comic, print, pixel, neon, one-bit and retro are one module and seven lists
 of settings. The shaders that read a list never change: a new style is a new
@@ -11,7 +11,12 @@ Copy [stylize.md](../modules/stylize.md) into the project as
 `src/modules/stylize.ts`, and the settings from the style's file as
 `src/looks/<style>.ts`. They need three.js r187 (what they were tested on),
 `WebGLRenderer`, a `PerspectiveCamera` and one `DirectionalLight` as the sun. On
-`WebGPURenderer` the injected GLSL never runs.
+`WebGPURenderer` the injected GLSL never runs: build the same steps from the
+style's **What makes it** list with TSL nodes.
+
+In React Three Fiber, take `gl`, `scene` and `camera` from `useThree`, set `flat` on
+the `Canvas`, and call `frame.render` in `useFrame(callback, 1)`: a priority above 0
+hands you the drawing.
 
 ```ts
 import { PlaneGeometry } from "three";

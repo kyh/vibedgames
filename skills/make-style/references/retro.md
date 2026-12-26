@@ -1,11 +1,22 @@
 # Retro
 
 The first PlayStation: 240 rows, wobbling vertices, near fog, dithered 15-bit
-colour, no outline. Suits horror, nostalgia, driving and walking. Read
-[drawn.md](drawn.md) first: it has the module, the wiring and the tuning order
-that every drawn style shares.
+colour, no outline. Suits horror, nostalgia, driving and walking.
 
-Copy into the project as `src/looks/retro.ts`.
+## What makes it
+
+- **Tone**: smooth shading, coarse colour. No outline.
+- **Shade**: a dull violet.
+- **Colour**: 32 steps per channel, dithered, a little washed out.
+- **Place**: fog closes the world 40–60 metres away, in the sky's colour.
+- **Finish**: 240 rows, scaled up by a whole number. Vertices jump between grid
+  points as they move.
+- **Assets**: few triangles, small textures with hard pixels.
+
+## In three.js
+
+Read [drawn.md](drawn.md) first: the module, the wiring and the tuning order that
+every drawn style shares. Copy into the project as `src/looks/retro.ts`.
 
 ```ts
 import type { Liquid, Style } from "../modules/stylize.ts";
@@ -29,6 +40,18 @@ export const retro: Style = {
   sun: "#ffe9c9",
 };
 ```
+
+## In 2D (Phaser 4)
+
+Run a 240-row canvas at a whole-number zoom with `pixelArt: true`. The camera makes
+the colour depth:
+
+```ts
+this.cameras.main.filters.external.addQuantize({ dither: true, steps: [32, 32, 32, 1] });
+```
+
+Vertex wobble and fog need 3D. In 2D, layered haze between parallax planes does the
+fog's job.
 
 ## Make it this game's
 

@@ -1,11 +1,24 @@
 # Print
 
 A woodblock print (ukiyo-e): few inks, contour waves, paper grain, one red sun.
-Suits calm games, strategy, sailing and folklore. Read [drawn.md](drawn.md)
-first: it has the module, the wiring and the tuning order that every drawn
-style shares.
+Suits calm games, strategy, sailing and folklore.
 
-Copy into the project as `src/looks/print.ts`.
+## What makes it
+
+- **Tone**: two steps, close in value. Contrast stays low.
+- **Shade**: a greyed blue.
+- **Line**: about 3 px at 1080p, deep indigo.
+- **Colour**: 12–16 inks for the whole game: indigo, faded blues, paper, ochre,
+  moss, and one red.
+- **Place**: a sky fading from blue into paper, a flat red sun, waves as contour
+  lines.
+- **Finish**: visible paper grain over the whole picture.
+- **Assets**: "ukiyo-e woodblock print, limited ink palette, flat areas".
+
+## In three.js
+
+Read [drawn.md](drawn.md) first: the module, the wiring and the tuning order that
+every drawn style shares. Copy into the project as `src/looks/print.ts`.
 
 ```ts
 import type { Liquid, Style } from "../modules/stylize.ts";
@@ -59,6 +72,29 @@ export const print: Style = {
   },
   sun: "#fff4de",
 };
+```
+
+## In 2D (Phaser 4)
+
+Pick every fill from the ink list, so nothing has to be converted. Draw line and
+shade as in [cel.md](cel.md), and waves as evenly spaced strokes. The paper is one
+grain texture over the whole view:
+
+```ts
+const paper = this.textures.createCanvas("paper", 256, 256)!;
+const grain = paper.context.createImageData(256, 256);
+for (let i = 0; i < grain.data.length; i += 4) {
+  const v = 225 + Math.random() * 30;
+  grain.data.set([v, v, v * 0.97, 255], i);
+}
+paper.context.putImageData(grain, 0, 0);
+paper.refresh();
+this.add
+  .tileSprite(0, 0, this.scale.width, this.scale.height, "paper")
+  .setOrigin(0)
+  .setScrollFactor(0) // the paper stays, the world moves behind it
+  .setDepth(1000)
+  .setBlendMode(Phaser.BlendModes.MULTIPLY);
 ```
 
 ## Make it this game's

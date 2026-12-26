@@ -4,6 +4,24 @@
 techniques are. Apply them to the game that already exists, in the order below,
 one at a time, looking at the same frame after each.
 
+## What makes it
+
+- **Tone**: one warm sun, cool light from the sky in the shadows, a film curve at
+  the end.
+- **Surface**: nothing is one colour. Every material has grain, bumps and a
+  roughness of its own, and wear where hands and weather reach.
+- **Contact**: gaps and undersides darken, and every object has a soft shadow.
+- **Air**: distance steps back in haze.
+- **Finish**: bloom on real light sources only.
+- **Assets**: PBR models with normal and roughness maps, silhouettes that aren't
+  boxes.
+
+**In 2D** the same list is painted, not computed: photographic or painted layers in
+planes that lose contrast with distance, one light direction for all of them,
+normal-mapped sprites under a few lights (`pixel-look` →
+`references/light-2d.md`), a soft contact shadow under each character. The rest of
+this file is for three.js.
+
 Do `../SKILL.md` §2 first: the three frames, the place, the frame time and the
 readability list. Low sun ahead or to the side shows every pass; noon overhead
 hides most of them.
