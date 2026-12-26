@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { path } from "./node-path.ts";
 
+import { z } from "zod";
+
 import type { RoleName } from "./agents.ts";
 import { asJsonArray, asJsonObject, asString, parseJson } from "./json.ts";
 import type { JsonValue } from "./json.ts";
@@ -83,6 +85,23 @@ img,video{width:100%;aspect-ratio:16/9;object-fit:contain;background:#090b0d}
   renameSync(temp, path.join(dir, "preview.html"));
 };
 
+const verdictSchema = z.object({ reason: z.string().default(""), release: z.boolean() });
+
+/** What the last playtest decided about releasing the build, or null when it left no readable verdict. */
+export const readVerdict = (bb: Blackboard) => {
+  try {
+    return verdictSchema.parse(JSON.parse(readFileSync(bb.verdict, "utf-8")));
+  } catch {
+    return null;
+  }
+};
+
+const isFresh = (file: string, startedAt: number) => {
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+
+  return stat !== undefined && stat.isFile() && stat.mtimeMs >= startedAt;
+};
+
 export const verifyHandoff = (bb: Blackboard, role: RoleName, startedAt = 0) => {
   const files: Partial<Record<RoleName, string>> = {
     creative: "concept.md",
@@ -111,6 +130,10 @@ export const verifyHandoff = (bb: Blackboard, role: RoleName, startedAt = 0) => 
 
     if (role === "creative") {
       renderBoard(bb.dir);
+    }
+
+    if (role === "qa" && (!isFresh(bb.verdict, startedAt) || readVerdict(bb) === null)) {
+      return 'Expected a new verdict.json for this turn: {"release": true or false, "reason": "one sentence"}.';
     }
 
     return null;

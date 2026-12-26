@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: a build that failed its playtest is no longer offered for release, or published by `--auto-deploy`. The playtester records a verdict, and your own approval overrides it
 - fix: `vgf --version` prints the version instead of starting a game
 
 ## 0.3.0 — 2026-12-25

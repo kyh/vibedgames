@@ -36,7 +36,7 @@ import {
 import type { AgentState, Blackboard, Phase } from "./state.ts";
 import { repeatWhile } from "./repeat-while.ts";
 import type { StudioSession } from "./studio.ts";
-import { assignmentForTurn, verifyHandoff } from "./studio.ts";
+import { assignmentForTurn, readVerdict, verifyHandoff } from "./studio.ts";
 import { appendSpan } from "./trace.ts";
 import { claudeBin, codexBin, inSandbox } from "./env.ts";
 
@@ -651,6 +651,22 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
     if (!state.built) {
       reporter.warn("Reached ship with no successful build recorded — not deploying yet.");
       appendJournal(bb, "ship: skipped — no successful build recorded.");
+      advance(state);
+      saveState(bb, state);
+      reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
+
+      return "skip";
+    }
+
+    const verdict = readVerdict(bb);
+
+    if (verdict?.release !== true && !approvalPending(bb, state.lastApproval)) {
+      const reason = truncate(verdict?.reason ?? "it left no verdict", 300);
+
+      reporter.warn(
+        `The playtest did not clear this build for release: ${reason} The team works on it first. To publish it anyway, run \`${commandFor("approve", state.slug, bb.root)}\`.`,
+      );
+      appendJournal(bb, `ship: held — the playtest did not clear the build: ${reason}`);
       advance(state);
       saveState(bb, state);
       reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));

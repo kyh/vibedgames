@@ -113,6 +113,8 @@ export interface Blackboard {
   checkpoint: string;
   /** Per-turn observability: one span (JSON line) per subagent turn. */
   trace: string;
+  /** Whether the last playtest cleared the build for release. */
+  verdict: string;
   /** The creative director's name for the game, until the factory takes it over. */
   slug: string;
   stop: string;
@@ -140,6 +142,7 @@ export const blackboard = (workspace: string) => {
     state: path.resolve(dir, "state.json"),
     stop: path.resolve(dir, "STOP"),
     trace: path.resolve(dir, "trace.jsonl"),
+    verdict: path.resolve(dir, "verdict.json"),
   };
 };
 
