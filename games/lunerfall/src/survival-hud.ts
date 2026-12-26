@@ -129,6 +129,7 @@ const INK = 0x05_07_0b;
 const EMPTY = 0x2a_33_40;
 const PLATE_TALL = 56;
 const CARD_TALL = 48;
+const THUMB_CARD = BASE_W < 400 ? 180 : 220;
 const THIN = 0.3;
 const THIN_IN = 18;
 const THIN_OUT = 9;
@@ -565,7 +566,7 @@ export class SurvivalHud {
       return;
     }
 
-    const width = Math.min(isCoarse() ? 220 : 260, BASE_W - 40);
+    const width = Math.min(isCoarse() ? THUMB_CARD : 260, BASE_W - 40);
     const x = Math.round(BASE_W / 2);
     const above = 52 + this.inset.top;
     const y = offer.row - PLATE_TALL < above + CARD_TALL ? offer.row + 12 : above;

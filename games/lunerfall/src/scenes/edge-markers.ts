@@ -3,10 +3,13 @@ import type { Scene } from "phaser";
 
 import { BASE_H, BASE_W } from "../config.ts";
 import { canvasTexture } from "../render/terrain.ts";
+import { touchHudBand } from "../sys/screen.ts";
 import type { Spot } from "../sys/world.ts";
 
 const FOE = "lf-chevron";
 const GOAL = "lf-chevron-goal";
+const FOE_CORNER = "lf-chevron-corner";
+const GOAL_CORNER = "lf-chevron-goal-corner";
 const POOL = 14;
 const MARGIN = 10;
 const TOP = 46;
@@ -47,6 +50,23 @@ const paint = (scene: Scene, key: string, half: number) => {
   texture.refresh();
 };
 
+const paintCorner = (scene: Scene, key: string, size: number) => {
+  if (scene.textures.exists(key)) {
+    return;
+  }
+
+  const texture = canvasTexture(scene, key, size, size);
+
+  for (let y = 0; y < size; y += 1) {
+    texture.context.fillStyle = "#0a0c11";
+    texture.context.fillRect(size - 1 - y, y, y + 1, 1);
+    texture.context.fillStyle = "#ffffff";
+    texture.context.fillRect(size + 1 - y, y, y < size - 1 ? Math.max(0, y - 2) : 0, 1);
+  }
+
+  texture.refresh();
+};
+
 /** Chevrons on the rim of the view for what is happening just past it. */
 export class EdgeMarkers {
   private readonly scene: Scene;
@@ -56,6 +76,8 @@ export class EdgeMarkers {
     this.scene = scene;
     paint(scene, FOE, 4);
     paint(scene, GOAL, 6);
+    paintCorner(scene, FOE_CORNER, 9);
+    paintCorner(scene, GOAL_CORNER, 13);
 
     for (let i = 0; i < POOL; i += 1) {
       this.pool.push(scene.add.image(0, 0, FOE).setScrollFactor(0).setDepth(78).setVisible(false));
@@ -72,6 +94,7 @@ export class EdgeMarkers {
     this.hide();
     const cam = this.scene.cameras.main;
     const now = this.scene.time.now / 1000;
+    const band = touchHudBand(this.scene);
     let used = 0;
 
     for (const m of marks) {
@@ -92,14 +115,18 @@ export class EdgeMarkers {
       const near = Math.max(0, 1 - far / FAR);
       const beat = m.goal ? 0.75 + 0.25 * Math.sin(now * 6) : 0.35 + near * 0.6;
       const px = Math.min(Math.max(x, MARGIN), BASE_W - MARGIN);
-      const top = px > BASE_W - COMBO_W ? COMBO_FOOT : TOP;
+      const top = px > BASE_W - COMBO_W ? COMBO_FOOT + band : TOP;
       const py = Math.min(Math.max(y, top), BASE_H - MARGIN);
+      const eighth = Math.round((Math.atan2(y - py, x - px) * 4) / Math.PI);
+      const slant = eighth % 2 !== 0;
+      const flat = m.goal ? GOAL : FOE;
+      const corner = m.goal ? GOAL_CORNER : FOE_CORNER;
       spr
         .setPosition(Math.round(px), Math.round(py))
-        .setRotation((Math.round((Math.atan2(y - py, x - px) * 4) / Math.PI) * Math.PI) / 4)
+        .setRotation(((slant ? eighth - 1 : eighth) * Math.PI) / 4)
         .setTint(m.color)
         .setAlpha(beat)
-        .setTexture(m.goal ? GOAL : FOE)
+        .setTexture(slant ? corner : flat)
         .setVisible(true);
     }
   }

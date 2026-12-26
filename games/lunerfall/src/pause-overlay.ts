@@ -193,7 +193,6 @@ const CSS = `
 }
 .lf-pause-buttons button:hover { filter: brightness(1.14); }
 .lf-pause-buttons button:focus-visible { outline: 3px solid #ffd15c; outline-offset: 2px; }
-/* The sound toggle the shell mounts, out of the panel's way. */
 #lf-pause .vg-pause-sound {
   position: absolute;
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -212,13 +211,14 @@ const CSS = `
 }
 @media (max-height: 520px) {
   #lf-pause { padding: 10px; }
+  .lf-pause-panel { min-height: 100%; justify-content: center; }
   .lf-pause-moon { display: none; }
   .lf-pause-title { font-size: 24px; }
   .lf-pause-rows { gap: 5px 10px; }
   #lf-pause .vg-pause-sound {
-    top: 22px;
+    top: 25px;
     bottom: auto;
-    left: max(22px, calc(50% - 246px));
+    left: max(25px, calc(50% - 245px));
   }
 }
 @media (orientation: portrait) and (pointer: coarse) {

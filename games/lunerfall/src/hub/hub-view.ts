@@ -407,7 +407,7 @@ export class HubView {
       const cost = node.querySelector(".lf-hub-cost");
 
       if (cost) {
-        cost.textContent = locked ? String(UNLOCK_COST[hero]) : "";
+        cost.textContent = locked ? String(UNLOCK_COST[hero]) : "\u00A0";
       }
     }
   }

@@ -84,7 +84,6 @@ const DEATH_BEAT = 0.7;
 const DEATH_STOP = 0.13;
 const FELL_AT = 0.35;
 const RESULTS_AT = 1.6;
-const DAWN_SAYS = 2.3;
 const BOSS_HEAT = 0.55;
 const READ = 0.9;
 const STROLL = 90;
@@ -124,7 +123,6 @@ export class GameScene extends Scene implements SceneHooks {
   private scraped = 0;
   private paced = 0;
   private asked = false;
-  private preview = false;
   private touch = false;
   private results: ResultsView | null = null;
 
@@ -210,7 +208,7 @@ export class GameScene extends Scene implements SceneHooks {
   /** A new map and its first calm. Solo, `?night=` opens a later one to look at; that run banks nothing. */
   openRun(night = 1) {
     this.director.begin(night);
-    this.preview = this.director.night > 1;
+    this.run.counts = this.director.night === 1;
     this.builder.build(Math.floor(rand() * FALLBACK_SEED));
     this.siege.begin(this.director.night);
     this.updateHud();
@@ -1219,7 +1217,7 @@ export class GameScene extends Scene implements SceneHooks {
       return;
     }
 
-    this.run.runRecap = settleRun(this.run, this.director, !this.preview);
+    this.run.runRecap = settleRun(this.run, this.director.night, this.run.counts);
   }
 
   /** Give the run up from the pause menu: it ends here and is banked like any other. */
@@ -1235,9 +1233,29 @@ export class GameScene extends Scene implements SceneHooks {
     return this.results !== null;
   }
 
-  /** Walk out on a run others are still in. */
+  /** Walk out on a run others are still in, with what it has paid so far. */
   leaveOnline() {
-    this.scene.start("select");
+    if (this.isVersus() || this.run.state !== "active") {
+      this.scene.start("select");
+
+      return;
+    }
+
+    this.run.tally.by = "";
+    this.run.downed = null;
+    this.run.downedNet = null;
+    this.lastStand.destroyUi();
+    this.hud.setVisible(false);
+    this.edges.hide();
+    this.run.state = "dead";
+    this.run.deadT = 0;
+    this.run.runRecap = settleRun(this.run, this.director.night, this.run.counts);
+    this.showResults(this.run.runRecap);
+  }
+
+  /** Nobody else is in the run. */
+  get alone() {
+    return !this.seat.session?.otherPlayer();
   }
 
   private showResults(recap: RunRecap) {
@@ -1327,7 +1345,7 @@ export class GameScene extends Scene implements SceneHooks {
 
     const free = !offered && !this.banners.active;
 
-    if (phase === "calm" && t > CALL_SHOWN && remaining > 1 && free) {
+    if (phase === "calm" && this.director.night > 1 && t > CALL_SHOWN && remaining > 1 && free) {
       return {
         color: MOONLIT,
         frac: clamp01(this.seat.player.body.kneel / CALL_NIGHT),
@@ -1365,8 +1383,7 @@ export class GameScene extends Scene implements SceneHooks {
 
   private nearestOffer() {
     const { player } = this.seat;
-    const settled = this.director.t > DAWN_SAYS || this.director.night === 1;
-    const near = settled ? this.siege.offerBy(player.body) : null;
+    const near = this.siege.open ? this.siege.offerBy(player.body) : null;
 
     return near
       ? {

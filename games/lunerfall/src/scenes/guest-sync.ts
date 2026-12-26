@@ -12,6 +12,7 @@ import { settleRun } from "../data/run-recap.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
 import { onBossHead, onEnemyHead } from "../entities/player-body.ts";
+import { pointUp } from "../entities/enemy-body.ts";
 import type { PlayerBody } from "../entities/player-body.ts";
 import type { ExpeditionCheckpoint } from "../net/checkpoint.ts";
 import { HostClock } from "../net/host-clock.ts";
@@ -337,7 +338,9 @@ export class GuestSync {
     this.room.guest.snapT = s.t;
     this.run.hearts = status.hearts;
     this.run.maxHearts = status.maxHearts;
-    this.run.taken += Math.max(0, status.gold - this.run.gold);
+    this.run.taken = status.taken;
+    this.run.since ??= { night: status.night, taken: status.taken };
+    this.run.tally = { bestCombo: status.bestCombo, by: status.by, foes: status.foes };
     this.run.gold = status.gold;
     this.run.score = status.score;
     this.run.rivalNet = status.rival;
@@ -757,6 +760,7 @@ export class GuestSync {
     }
 
     const now = performance.now();
+    const parries = body.diving && this.run.mods.dive > 0;
 
     for (const p of this.room.guest.enemyPuppets.values()) {
       const pose = p.prev;
@@ -765,12 +769,12 @@ export class GuestSync {
       if (
         pose &&
         pose.state !== "dead" &&
-        pose.state !== "raise" &&
+        (parries || !pointUp(pose.state, pose.elapsed)) &&
         p.view.sprite.visible &&
         onEnemyHead(body.x, body.y, pose.x, pose.y, kind)
       ) {
         p.hushUntil = now + STOMP_HUSH;
-        hitSpark(this.scene, pose.x, pose.y - kind.h, COLORS.white, 8);
+        hitSpark(this.scene, pose.x, pose.y - (kind.tall ?? kind.h), COLORS.white, 8);
         sfx.hit();
 
         return true;
@@ -1085,7 +1089,7 @@ export class GuestSync {
     this.run.downedNet = null;
     this.run.runRecap = this.hooks.trailerActive()
       ? null
-      : settleRun(this.run, this.director, true);
+      : settleRun(this.run, this.director.night, true);
     this.run.state = "dead";
     this.lastStand.destroyUi();
     this.run.deadT = 0;

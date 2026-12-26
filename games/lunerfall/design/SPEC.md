@@ -24,19 +24,21 @@ controller.
 
 **Night:** the moon crosses the sky and is the clock. Rifts open around you in
 surges; enemies climb after you; pieces of the moon fall with a relic, a heart or
-shards inside and burn out if nobody comes. **Dawn** burns off what is left.
-**Calm:** sixteen seconds at the shrine: one drink from the spring, up to three
-relics at prices that rise each night, taken by holding down in front of one (so
-nobody buys by running past). The first calm is ten seconds with nothing for
-sale. **Every fifth night** a boss holds the moon up until it dies, and the map
+shards inside and burn out if nobody comes. **Omens** make nights differ: a blood
+moon, a vigil at a far beacon, the Fallen hunting you, thunder, a moon shower.
+**Dawn** burns off what is left and banks what the run has earned.
+**Calm:** twenty-eight seconds at the shrine: one drink from the spring, up to
+three relics at prices that rise with the night and with what you own, taken by
+holding down in front of one (so nobody buys by running past). Hold down anywhere
+else to call the night early. The first calm is ten seconds with nothing for sale. **Every fifth night** a boss holds the moon up until it dies, and the map
 turns to the next biome in place.
 
 ## The map
 
 One continuous world, 174 × 48 tiles, no doors and no fades: a central shrine
-with two districts either side, drawn from six (canopy, chasm, pagoda, shaft,
-undercroft, ziggurat), shuffled and mirrored by seed. Spring pads throw you up;
-spikes hurt you once and kill anything you lure into them. Every ledge can be
+with two districts either side, drawn from nine (bridges, canopy, chasm, cliffs,
+hollow, pagoda, shaft, undercroft, ziggurat), shuffled and mirrored by seed. Spring pads throw you up;
+spikes hurt you once, throw you clear, and kill anything you lure into them. Every ledge can be
 reached and left.
 
 ## Combat model
@@ -51,8 +53,14 @@ reached and left.
 
 ## Enemies
 
-Warrior, Spearman (charge), Archer, Bomber, one debut a night. A bomber left to
-its fuse hurts you; one you cut down flies off lit and only hurts the crowd. Elites from night 4. One boss per biome.
+Each asks for a different answer, and says so in one line the first night it
+steps out. **Warrior** (1). **Spearman** (2): charges, and turns its point up at
+anyone hanging overhead. **Lantern** (3): flies and swoops. **Archer** (4): holds
+high ground. **Bomber** (4): left to its fuse it hurts you; cut down, it flies off
+lit and only hurts the crowd. **Warden** (6): a shield you go behind or dive on.
+**Stormcaller** (6): marks the ground for lightning. **The Fallen** hunts alone on
+its own night. Elites from night 4. One boss per biome, each with its own moves
+and a life that answers most of what your build can do.
 
 ## Lose / session
 
@@ -62,7 +70,8 @@ survived. 5–15 minutes a run.
 ## Progression
 
 - **Persistent:** unlock heroes and permanent upgrades with banked shards.
-- **In-run:** relics from the shrine and the falling moon, lost on death.
+- **In-run:** relics from the shrine and the falling moon, lost on death. About half
+  change what a verb does (dives that quake, dashes that cut, blows that arc).
 
 ## Multiplayer
 

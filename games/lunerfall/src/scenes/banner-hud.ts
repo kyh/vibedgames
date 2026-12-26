@@ -4,7 +4,7 @@ import type { Scene } from "phaser";
 import { BASE_H, BASE_W, PIXEL_FONT } from "../config.ts";
 import { canvasTexture, css } from "../render/terrain.ts";
 import type { RunState } from "../state/run-state.ts";
-import { gameInset, REDUCED_MOTION } from "../sys/screen.ts";
+import { gameInset, isCoarse, REDUCED_MOTION } from "../sys/screen.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
 
 export type BannerKind = "status" | "objective" | "arrival" | "payoff" | "critical" | "connecting";
@@ -28,7 +28,9 @@ const BANNER_COLORS = {
 } satisfies Record<BannerKind, string>;
 
 const ROW = 44;
-const LOW_ROW = BASE_H - 46;
+const LOW_ROW = BASE_H - (BASE_H < 240 ? 40 : 46);
+const BY_THUMBS = 400;
+const THUMB_CLEAR = 180;
 const CRITICAL_ROW = 64;
 const LOW = new Set<BannerKind>(["arrival", "objective", "status"]);
 
@@ -158,11 +160,13 @@ export class BannerHud {
     const pin = this.hooks.pinScale();
     const top = entry.kind === "critical" ? CRITICAL_ROW : ROW;
     const row = LOW.has(entry.kind) ? LOW_ROW - gameInset(this.scene).bottom : top;
+    const tight = isCoarse() && BASE_W < BY_THUMBS && LOW.has(entry.kind);
+    const room = tight ? THUMB_CLEAR : BASE_W - 36;
     const y = (row - BASE_H / 2) * pin + BASE_H / 2;
     this.text
       .setText(head)
       .setFontSize(entry.kind === "status" ? 8 : 16)
-      .setWordWrapWidth(BASE_W - 36, true)
+      .setWordWrapWidth(room, true)
       .setAlign("center")
       .setColor(BANNER_COLORS[entry.kind])
       .setAlpha(1)
@@ -170,7 +174,7 @@ export class BannerHud {
       .setScale(pin);
     this.sub
       .setText(rest.join("\n"))
-      .setWordWrapWidth(BASE_W - 60, true)
+      .setWordWrapWidth(Math.min(room, BASE_W - 60), true)
       .setAlign("center")
       .setAlpha(rest.length > 0 ? 1 : 0)
       .setY(y + (this.text.height + 3) * pin)
@@ -185,7 +189,7 @@ export class BannerHud {
     const pin = this.hooks.pinScale();
     plate
       .setDisplaySize((wide + 56) * pin, (text.height + under + 8) * pin)
-      .setY(text.y - 5 * pin)
+      .setY(text.y - (text.y > BASE_H / 2 ? 1 : 5) * pin)
       .setAlpha(alpha);
   }
 

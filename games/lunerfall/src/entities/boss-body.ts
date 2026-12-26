@@ -96,6 +96,7 @@ export class BossBody {
   maxHp: number;
   private soaked = 0;
   private crowd = 1;
+  private digX = 0;
   state: BossState = "intro";
   stateT = 0;
   phase = 1;
@@ -126,6 +127,7 @@ export class BossBody {
       maxHp: this.maxHp,
       soaked: this.soaked,
       crowd: this.crowd,
+      digX: this.digX,
       iframes: this.iframes,
       pendingAdds: structuredClone(this.pendingAdds),
       pendingMarks: structuredClone(this.pendingMarks),
@@ -158,6 +160,7 @@ export class BossBody {
     this.maxHp = state.maxHp;
     this.soaked = state.soaked;
     this.crowd = state.crowd;
+    this.digX = state.digX;
     this.state = state.state;
     this.stateT = state.stateT;
     this.phase = state.phase;
@@ -476,7 +479,9 @@ export class BossBody {
 
     if (t < HUNT_END) {
       const pace = HUNT_PACE * dt;
-      const want = { x: this.x + Math.min(Math.max(tx - this.x, -pace), pace), y: ty };
+      const from = t - dt < SINK ? this.x : this.digX;
+      this.digX = from + Math.min(Math.max(tx - from, -pace), pace);
+      const want = { x: this.digX, y: ty };
       const land = footing(this.grid, want, HW, H) ?? { x: this.x, y: this.y };
       this.x = land.x;
       this.y = land.y;

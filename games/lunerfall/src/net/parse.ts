@@ -91,7 +91,19 @@ export const readSnapshot = (v: JsonValue | undefined) => (isSnapshot(v) ? v : n
 
 const isStatus = (v: JsonValue | undefined): v is NetStatus =>
   isJsonObject(v) &&
-  ["hearts", "maxHearts", "gold", "score", "biome", "night", "clock"].every((k) => num(v[k])) &&
+  [
+    "hearts",
+    "maxHearts",
+    "gold",
+    "score",
+    "taken",
+    "foes",
+    "bestCombo",
+    "biome",
+    "night",
+    "clock",
+  ].every((k) => num(v[k])) &&
+  isJsonString(v.by) &&
   bool(v.calm) &&
   OMENS.some((o) => o === v.omen) &&
   (v.rival === null || num(v.rival)) &&

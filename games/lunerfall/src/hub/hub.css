@@ -162,8 +162,9 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
-  max-width: 540px;
+  max-width: 556px;
   margin: 18px auto 0;
+  padding: 0 8px;
 }
 .lf-hub-hero {
   position: relative;

@@ -7,22 +7,24 @@ import { TILE } from "../src/config.ts";
 import { ENEMIES } from "../src/data/enemies.ts";
 import { HEROES } from "../src/data/heroes.ts";
 import {
-  bankRun,
+  bank,
   buyUpgrade,
   isUnlocked,
   runBonuses,
   unlockHero,
   upgradeLevel,
 } from "../src/data/meta.ts";
+import { bankSoFar, payFor, settleRun } from "../src/data/run-recap.ts";
 import { baseMods, pickOffers, pickRelics, RELICS } from "../src/data/relics.ts";
 import type { Omen } from "../src/data/omens.ts";
 import { BAR, scoreStep } from "../src/audio/score.ts";
 import type { Mood } from "../src/audio/score.ts";
 import { VersusMatch, VS_HEARTS, VS_HIT_CAP, VS_WIN_SCORE } from "../src/sys/versus.ts";
-import { BossBody } from "../src/entities/boss-body.ts";
+import { BossBody, HUNT_END } from "../src/entities/boss-body.ts";
 import { EnemyBody, reachesAcross } from "../src/entities/enemy-body.ts";
 import type { Projectile } from "../src/entities/enemy-body.ts";
 import {
+  onEnemyHead,
   PlayerBody,
   PLAYER_BODY_H,
   PLAYER_HALF_W,
@@ -46,7 +48,6 @@ import type { Spot, World } from "../src/sys/world.ts";
 import { testGrid } from "./test-grid.mts";
 import { BossActing, enemyPose } from "../src/data/actor-presentation.ts";
 import { LAST_FRAME } from "../src/data/figure-clips.ts";
-import { settleRun } from "../src/data/run-recap.ts";
 import { newRunState } from "../src/state/run-state.ts";
 import { specialReadiness } from "../src/data/special-readiness.ts";
 import { parseRoomCode, partyLink } from "../src/hub/party-link.ts";
@@ -712,6 +713,51 @@ check(
 }
 
 {
+  const g = testGrid();
+  const lid = FLOOR_Y / TILE - 4;
+  const guard = new EnemyBody(ENEMIES.spearman, g, 200, FLOOR_Y);
+  const above = { x: 200, y: FLOOR_Y - 70 };
+  guard.step(STEP, above.x, above.y, false);
+
+  for (let c = 8; c < 18; c += 1) {
+    g.set(c, lid, CELL.solid);
+  }
+
+  for (let t = 0; t < 2.5; t += STEP) {
+    guard.watchAbove(STEP, above, true, 0.3);
+    guard.step(STEP, above.x, above.y, false);
+  }
+
+  check("stone overhead keeps a point down", !guard.raised);
+  const { h, hw, tall } = ENEMIES.spearman;
+  check(
+    "a tall foe is stood on where its head is drawn",
+    tall !== undefined &&
+      tall > h &&
+      onEnemyHead(200, FLOOR_Y - tall, 200, FLOOR_Y, { h, hw, tall }),
+  );
+}
+
+{
+  const g = testGrid();
+
+  for (let c = 14; c < 20; c += 1) {
+    for (let r = FLOOR_Y / TILE; r < g.rows; r += 1) {
+      g.set(c, r, CELL.empty);
+    }
+  }
+
+  const boss = new BossBody(g, 12 * TILE, FLOOR_Y, 4);
+  boss.restore({ ...boss.checkpoint(), grounded: true, state: "burrow", stateT: 0 });
+
+  for (let t = 0; t < HUNT_END; t += STEP) {
+    boss.step(STEP, 23 * TILE, FLOOR_Y);
+  }
+
+  check("a burrow goes under a gap after its prey", boss.x > 20 * TILE, `x=${boss.x.toFixed(0)}`);
+}
+
+{
   const boss = new BossBody(testGrid(), 200, FLOOR_Y, 2);
   const alone = boss.maxHp;
   boss.face(2);
@@ -909,16 +955,29 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
 
 {
   const m = { bestNight: 0, runs: 0, shards: 0, unlocked: ["axion", "reaper"], upgrades: {} };
-  check("giving up on the first night pays nothing", bankRun({ ...m }, 0, 1, 1) === 0);
+  check(
+    "giving up on the first night pays nothing",
+    payFor(m, { night: 1, since: { night: 1, taken: 0 }, taken: 0 }) === 0,
+  );
   check("free warriors start unlocked", isUnlocked(m, "axion") && isUnlocked(m, "reaper"));
   check("paid warriors start locked", !isUnlocked(m, "riven") && !isUnlocked(m, "mooni"));
-  const earned = bankRun(m, 40, 5, 2);
+  const earned = payFor(m, { night: 5, since: { night: 1, taken: 0 }, taken: 40 });
+  bank(m, { earned, ended: true, night: 5 });
   check(
     "run banks shards + best night",
-    earned === 36 && m.shards === 36 && m.bestNight === 5,
+    earned === 30 && m.shards === 30 && m.bestNight === 5 && m.runs === 1,
     `earned=${earned}`,
   );
-  const pay = [2, 3, 4, 5].map((night) => bankRun({ ...m }, 0, night, 1));
+  check(
+    "a guest is paid only for the nights they were there",
+    payFor(m, { night: 9, since: { night: 9, taken: 500 }, taken: 500 }) === 0 &&
+      payFor(m, { night: 9, since: { night: 8, taken: 0 }, taken: 0 }) > 0,
+  );
+
+  const pay = [2, 3, 4, 5].map((night) =>
+    payFor(m, { night, since: { night: 1, taken: 0 }, taken: 0 }),
+  );
+
   check(
     "each night survived pays more than the last",
     pay.every((p, i) => i < 2 || p - (pay[i - 1] ?? 0) > (pay[i - 1] ?? 0) - (pay[i - 2] ?? 0)),
@@ -926,11 +985,11 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
   );
   check(
     "affordable unlock spends shards",
-    unlockHero(m, "riven") && isUnlocked(m, "riven") && m.shards === 16,
+    unlockHero(m, "riven") && isUnlocked(m, "riven") && m.shards === 10,
   );
   check(
     "unaffordable unlock is refused",
-    !unlockHero(m, "mooni") && !isUnlocked(m, "mooni") && m.shards === 16,
+    !unlockHero(m, "mooni") && !isUnlocked(m, "mooni") && m.shards === 10,
   );
 }
 
@@ -1431,6 +1490,8 @@ const script = (f: number) => ({
     },
     dry: 4,
     taken: 30,
+    bare: 1,
+    tally: { bestCombo: 3, by: "", foes: 9 },
     embers: 1,
     enemies: [
       {
@@ -1568,12 +1629,21 @@ const script = (f: number) => ({
   ended.gold = 60;
   ended.score = 90;
   Object.assign(ended.tally, { bestCombo: 4, by: "THE WARDEN", foes: 12 });
-  const banked = settleRun(ended, { biome: 1, night: 3 }, true);
+  const banked = settleRun(ended, 3, true);
   check(
     "a finished run is banked with what it did",
     banked.earned > 0 && banked.record && banked.foes === 12 && banked.by === "THE WARDEN",
   );
-  const looked = settleRun(ended, { biome: 1, night: 3 }, false);
+  const kept = newRunState(baseMods());
+  bankSoFar(kept, 2);
+  const early = kept.banked;
+  bankSoFar(kept, 3);
+  check(
+    "each dawn puts the pay away, and the end adds only what is left",
+    early > 0 && settleRun(kept, 3, true).earned === kept.banked && kept.banked === banked.earned,
+    `${early} then ${kept.banked}`,
+  );
+  const looked = settleRun(newRunState(baseMods()), 3, false);
   check("a run that does not count earns nothing", looked.earned === 0 && !looked.record);
 
   const strike = enemyPose(ENEMIES.warrior, { elapsed: 0, state: "attack" });

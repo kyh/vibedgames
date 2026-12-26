@@ -341,6 +341,12 @@ export type NetStatus = {
   maxHearts: number;
   gold: number;
   score: number;
+  /** Shards picked up all run, spent or not. */
+  taken: number;
+  foes: number;
+  bestCombo: number;
+  /** What landed the last blow; empty until it has. */
+  by: string;
   biome: number;
   night: number;
   calm: boolean;

@@ -75,6 +75,7 @@ const SPIKE_POP = 430;
 const SPIKE_WIDE = 96;
 const SPIKE_AIR = 0.62;
 const SPIKE_STUN = 0.5;
+const SPIKE_OVER = 0.25;
 const SPIKE_IFRAMES = 1.3;
 const KNEEL_STILL = 20;
 
@@ -766,6 +767,19 @@ export class PlayerBody {
     }
   }
 
+  private lipOver(x: number) {
+    let lift = 0;
+
+    while (
+      lift < SPIKE_WIDE * 2 &&
+      this.grid.solidInRect(x - 1, this.y - lift - 4, x + 1, this.y - lift)
+    ) {
+      lift += TILE;
+    }
+
+    return lift;
+  }
+
   private spiked() {
     const row = this.y - 4;
     let out = 0;
@@ -780,9 +794,11 @@ export class PlayerBody {
       }
     }
 
+    const lift = this.lipOver(this.x + out);
+    const pop = Math.max(SPIKE_POP, Math.sqrt(2 * G_RISE * (lift + 14)));
     this.toss = out === 0 ? 0 : (out + Math.sign(out) * HW) / SPIKE_AIR;
     this.vx = this.toss;
-    this.hurtStun = SPIKE_STUN;
+    this.hurtStun = lift === 0 ? SPIKE_STUN : pop / G_RISE + SPIKE_OVER;
 
     if (this.iframes <= 0) {
       this.iframes = SPIKE_IFRAMES;
@@ -793,7 +809,7 @@ export class PlayerBody {
 
     this.dashTime = 0;
     this.endDive();
-    this.vy = -SPIKE_POP;
+    this.vy = -pop;
     this.grounded = false;
     this.airDash = true;
     this.jumping = false;
@@ -1437,9 +1453,9 @@ export const onEnemyHead = (
   y: number,
   ex: number,
   ey: number,
-  size: { h: number; hw: number },
+  size: { h: number; hw: number; tall?: number },
 ) => {
-  const top = ey - size.h;
+  const top = ey - (size.tall ?? size.h);
 
   return y <= top + 8 && y >= top - 12 && Math.abs(x - ex) < size.hw + 6;
 };

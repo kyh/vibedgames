@@ -27,9 +27,9 @@ import {
   RIFT_TIME,
   showDrop,
 } from "../render/drops.ts";
+import { bankSoFar } from "../data/run-recap.ts";
 import { projId } from "../state/room-state.ts";
 import type { Moonfall, Pickup, PickupKind, Rift, RoomState } from "../state/room-state.ts";
-import { metaMods } from "../state/run-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
@@ -70,7 +70,9 @@ const FALL_NEAR = 130;
 const FALL_FAR = 430;
 const CACHE_SHARDS = 14;
 const DUST_SHARDS = 5;
-const BLOOD_PAY = 2;
+const BLOOD_PAY = 1.4;
+const STALL = 90;
+const DAWN_SAYS = 2.3;
 const BEACON_TIME = 12;
 const BEACON_FADE = 70;
 const BEACON_NEAR = 150;
@@ -104,7 +106,7 @@ const BOSS_FALL = 1.15;
 const SPIKE_FLOAT = 12;
 const ELBOW = 20;
 const ELBOW_KIN = 26;
-const ELBOW_RATE = 110;
+const ELBOW_RATE = 160;
 const PRICE_RISE = 0.16;
 const PRICE_OWNED = 1.17;
 const SUNLIGHT = 0xff_e2_a8;
@@ -444,7 +446,7 @@ export class Siege {
       spot.x,
       spot.y,
       this.director.biome,
-      buildMight(this.run.mods, metaMods().dmg),
+      buildMight(this.run.mods, this.run.bare),
     );
     this.run.bossDeadT = 0;
     this.announceBoss(this.director.biome, spot.x, spot.y);
@@ -518,6 +520,11 @@ export class Siege {
     const pal = biomePalette(this.director.biome);
     const turned = survived % NIGHTS_PER_BIOME === 0;
     sfx.dawn();
+
+    if (this.run.counts) {
+      bankSoFar(this.run, this.director.night);
+    }
+
     this.screen.dawn(SUNLIGHT);
     this.builder.setOmen("none");
 
@@ -573,6 +580,19 @@ export class Siege {
       return;
     }
 
+    if (this.open) {
+      this.sell();
+    }
+
+    this.pour();
+  }
+
+  /** The shrine trades once dawn has had its say, so nothing sells before its card can be read. */
+  get open() {
+    return this.director.night === 1 || this.director.t > DAWN_SAYS;
+  }
+
+  private sell() {
     for (const taker of livePlayers(this.seat)) {
       const m = taker.body.downed || taker.body.kneel < KNEEL ? null : this.offerBy(taker.body);
 
@@ -594,7 +614,9 @@ export class Siege {
     if (ready) {
       this.director.callNight();
     }
+  }
 
+  private pour() {
     const spring = this.room.fountain;
 
     if (spring && !spring.used && this.run.hearts < this.run.maxHearts) {
@@ -749,7 +771,9 @@ export class Siege {
       this.run.dry = 0;
     }
 
-    const pay = this.director.omen === "blood" ? worth * BLOOD_PAY : worth;
+    const stalling = this.room.boss !== null && this.director.t > STALL;
+    const rich = this.director.omen === "blood" ? Math.floor(worth * BLOOD_PAY + rand()) : worth;
+    const pay = stalling ? 0 : rich;
     this.scatter(x, y, pay, lucky ? 1 : 0);
   }
 

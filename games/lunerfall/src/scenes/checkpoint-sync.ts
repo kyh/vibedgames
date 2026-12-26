@@ -212,6 +212,8 @@ export class CheckpointSync {
       director: this.director.checkpoint(),
       dry: this.run.dry,
       taken: this.run.taken,
+      bare: this.run.bare,
+      tally: { ...this.run.tally },
       embers: this.run.embers,
       enemies,
       fountain: this.room.fountain ? { used: this.room.fountain.used } : null,
@@ -372,6 +374,8 @@ export class CheckpointSync {
     this.run.acc = c.accumulator;
     this.run.dry = c.dry;
     this.run.taken = c.taken;
+    this.run.bare = c.bare;
+    this.run.tally = { ...c.tally };
     this.run.embers = c.embers;
   }
 
@@ -578,7 +582,11 @@ export class CheckpointSync {
   }
 
   observeTerminal(c: ExpeditionCheckpoint) {
-    this.run.runRecap ??= settleRun(this.run, this.director, false);
+    this.run.runRecap ??= settleRun(
+      this.run,
+      this.director.night,
+      this.run.counts && this.run.since !== null,
+    );
 
     this.run.state = "dead";
     this.run.deadT = c.phase.kind === "dead" ? c.phase.elapsed : 0;

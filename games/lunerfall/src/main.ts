@@ -81,7 +81,7 @@ const pauseOverlay = createLunerfallPauseOverlay(() => {
         act: () => {
           scene.leaveOnline();
         },
-        label: "LEAVE",
+        label: scene.isVersus() || !scene.alone ? "LEAVE" : "END RUN",
       }
     : {
         act: () => {

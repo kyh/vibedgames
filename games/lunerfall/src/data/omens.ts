@@ -16,7 +16,7 @@ export const OMEN_KINDS = {
   blood: {
     color: 0xff_4d_7a,
     crowd: 1.7,
-    line: "MORE OF THEM, AND TWICE THE SHARDS",
+    line: "MORE OF THEM, AND RICHER",
     name: "BLOOD MOON",
   },
   hunt: {

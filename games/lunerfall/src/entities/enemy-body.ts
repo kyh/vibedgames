@@ -98,6 +98,9 @@ const RAISE_Y = 120;
 const POINT = 24;
 const POINT_W = 9;
 
+/** Whether a foe `t` seconds into a state holds its point up. */
+export const pointUp = (state: EnemyState, t: number) => state === "raise" && t >= RAISE_UP;
+
 /** Nothing solid on the straight line between two points. */
 export const clearLine = (grid: Grid, a: NavPoint, b: NavPoint) => {
   const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6));
@@ -310,7 +313,12 @@ export class EnemyBody {
 
   /** Its point stands straight up: whatever comes down on it is run through. */
   get raised() {
-    return this.state === "raise" && this.stateT >= RAISE_UP;
+    return pointUp(this.state, this.stateT);
+  }
+
+  /** Nothing solid between its head and someone overhead. */
+  sees(at: NavPoint) {
+    return clearLine(this.grid, { x: this.x, y: this.y - CHEST }, { x: at.x, y: at.y - 6 });
   }
 
   get flies() {
@@ -494,7 +502,8 @@ export class EnemyBody {
     }
 
     const up = this.y - at.y;
-    const over = airborne && Math.abs(at.x - this.x) < RAISE_X && up > this.kind.h && up < RAISE_Y;
+    const under = Math.abs(at.x - this.x) < RAISE_X && up > this.kind.h && up < RAISE_Y;
+    const over = airborne && under && this.sees(at);
     this.overT = over ? this.overT + dt : 0;
 
     if (this.state === "raise") {
@@ -523,7 +532,7 @@ export class EnemyBody {
 
       if (this.flies) {
         this.vy = Math.min(this.vy + (GRAVITY / 2) * dt, FALL_CAP);
-        this.x += this.vx * dt;
+        this.x = this.grid.inside(this.x + this.vx * dt, this.kind.hw);
         this.y += this.vy * dt;
       } else {
         this.applyPhysics(dt);
@@ -591,7 +600,7 @@ export class EnemyBody {
 
   private settle(dt: number) {
     if (this.flies) {
-      this.x += this.vx * dt;
+      this.x = this.grid.inside(this.x + this.vx * dt, this.kind.hw);
       this.y += this.vy * dt;
     } else if (this.state !== "plunge") {
       this.applyPhysics(dt);

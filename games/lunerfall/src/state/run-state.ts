@@ -44,6 +44,16 @@ export interface RunState {
   embers: number;
   /** Shards picked up all run, spent or not: what moondust is paid on. */
   taken: number;
+  /** Where the run stood when this player came in; null until that is known. */
+  since: Readonly<{ night: number; taken: number }> | null;
+  /** Damage before any relic: the Forge of whoever began the run. */
+  bare: number;
+  /** Moondust already put away for this run. */
+  banked: number;
+  /** The best score as it stood before this run banked its own. */
+  bestBefore: number | null;
+  /** Whether the run pays: one opened late to look at does not. */
+  counts: boolean;
   /** Kills since the last heart fell: a dry spell makes the next one likelier. */
   dry: number;
   downed: LastStandLive | null;
@@ -75,6 +85,11 @@ export const newRunState = (mods = metaMods()) =>
     downedNet: null,
     dry: 0,
     taken: 0,
+    since: null,
+    bare: mods.dmg,
+    banked: 0,
+    bestBefore: null,
+    counts: true,
     embers: 0,
     freeze: 0,
     gold: 0,

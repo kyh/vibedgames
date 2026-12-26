@@ -989,7 +989,7 @@ export class Combat {
     for (const e of this.room.enemies) {
       const miss = Math.max(
         Math.abs(pb.x - e.body.x) - e.body.kind.hw,
-        Math.abs(pb.y - (e.body.y - e.body.kind.h)),
+        Math.abs(pb.y - e.body.hurtBox().top),
       );
 
       if (!e.body.dead && miss < best) {
@@ -1017,7 +1017,7 @@ export class Combat {
   }
 
   private stompEnemy(pb: PlayerBody, e: Enemy) {
-    impactRing(this.scene, e.body.x, e.body.y - e.body.kind.h, COLORS.white, 14);
+    impactRing(this.scene, e.body.x, e.body.hurtBox().top, COLORS.white, 14);
     const dir = Math.sign(pb.vx) || 1;
     this.wary = Math.min(WARY_MOST, this.wary + 1);
     this.strike(e, { breaks: true, color: COLORS.white, dir, dmg: 2, heavy: true, kb: 60 });
@@ -1097,7 +1097,7 @@ export class Combat {
         atk &&
         !broken &&
         rectsOverlap(atk, pb.hurtBox()) &&
-        reachesAcross(this.room.grid, eb, pb.x)
+        (eb.raised ? eb.sees(pb) : reachesAcross(this.room.grid, eb, pb.x))
       ) {
         if (eb.raised && pb.iframes <= 0) {
           this.banners.show("BLADE UP\nHIT IT FROM THE SIDE", 1500, "objective");

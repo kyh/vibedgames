@@ -137,6 +137,8 @@ type CheckpointBase = {
   accumulator: number;
   dry: number;
   taken: number;
+  bare: number;
+  tally: { bestCombo: number; by: string; foes: number };
   embers: number;
   phase: CheckpointPhase;
 };
@@ -264,6 +266,8 @@ export const isEnemyCheckpoint = (v: JsonValue | undefined): v is EnemyBodyCheck
     "fullHp",
     "turnT",
     "links",
+    "overT",
+    "raiseCd",
   ]) &&
   (v.leap === null || point(v.leap)) &&
   (v.aim === null || point(v.aim)) &&
@@ -289,6 +293,7 @@ export const isBossCheckpoint = (v: JsonValue | undefined): v is BossBodyCheckpo
     "maxHp",
     "soaked",
     "crowd",
+    "digX",
     "stateT",
     "hitFlash",
     "iframes",
@@ -503,8 +508,12 @@ const counters = (v: JsonObject) =>
     "accumulator",
     "dry",
     "taken",
+    "bare",
     "embers",
   ]) &&
+  isJsonObject(v.tally) &&
+  nums(v.tally, ["bestCombo", "foes"]) &&
+  isJsonString(v.tally.by) &&
   integer(v.nextEnemyId) &&
   phase(v.phase);
 

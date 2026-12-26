@@ -12,9 +12,13 @@ interface Score {
   heat: number;
 }
 
+type PileKey = "bolt" | "kill" | "rift";
+
 interface Phrase {
   kind: Kind;
   voices: Set<Voice>;
+  out: GainNode;
+  pan: StereoPannerNode | null;
 }
 
 interface Voice {
@@ -173,8 +177,8 @@ export const SOUNDS = {
     noise(0.7, 0.24, 700, { pass: "lowpass", sweepTo: 90 }),
   ],
   dive: () => [
-    noise(0.24, 0.26, 3000, { sweepTo: 420 }),
-    tone(620, 0.22, "sine", 0.182, { slideTo: 120 }),
+    noise(0.24, 0.26, 3000 * jitter(0.24), { sweepTo: 420 }),
+    tone(620 * jitter(0.16), 0.22, "sine", 0.182, { slideTo: 120 }),
   ],
   door: () => [
     tone(440 * jitter(0.03), 0.3, "triangle", 0.14),
@@ -241,9 +245,9 @@ export const SOUNDS = {
     noise(1.1, 0.06, 400, { sweepTo: 120 }),
   ],
   nova: () => [
-    noise(0.04, 0.4, 3200, { pass: "highpass" }),
-    tone(110, 0.6, "sine", 0.5, { slideTo: 36 }),
-    noise(0.6, 0.3, 2600, { sweepTo: 200 }),
+    noise(0.04, 0.4, 3200 * jitter(0.2), { pass: "highpass" }),
+    tone(110 * jitter(0.12), 0.6, "sine", 0.5, { slideTo: 36 }),
+    noise(0.6, 0.3, 2600 * jitter(0.24), { sweepTo: 200 }),
     tone(880, 0.7, "triangle", 0.12, { at: 0.02 }),
     tone(1318.5, 0.8, "sine", 0.08, { at: 0.05 }),
   ],
@@ -356,6 +360,10 @@ const TICK_MS = 60;
 const MUSIC_LEVEL = 0.4;
 const STREAK_GAP = 0.9;
 const PAN_MOST = 0.6;
+const PILE_GAP = 0.05;
+const PILE_MOST = 2;
+const CUT_FADE = 0.004;
+const CUT_TAIL = 0.03;
 const VERSE = BAR * 8;
 const KEYS = [0, -5, 2, -3, -7] as const;
 
@@ -556,6 +564,7 @@ class Sfx {
   private readonly verses = new Map<Mood, number>();
   private streak = 0;
   private streakAt = 0;
+  private readonly piles = new Map<PileKey, { at: number; n: number }>();
   private readonly warnedAt = new Map<Warning, number>();
   private muteIntent = !storedSoundOn();
   private paused = false;
@@ -710,17 +719,43 @@ class Sfx {
       }
     }
 
+    const last = voice.phrase.voices.size === 0;
+
+    const unplug = () => {
+      voice.source.disconnect();
+
+      for (const node of voice.nodes) {
+        node.disconnect();
+      }
+
+      if (last) {
+        voice.phrase.out.disconnect();
+        voice.phrase.pan?.disconnect();
+      }
+    };
+
     voice.source.removeEventListener("ended", voice.onEnded);
 
-    if (reason === "stopped") {
-      voice.source.stop();
+    if (reason === "ended") {
+      unplug();
+
+      return;
     }
 
-    voice.source.disconnect();
+    const { gain, context } = voice.phrase.out;
+    gain.setTargetAtTime(0, context.currentTime, CUT_FADE);
+    voice.source.addEventListener("ended", unplug, { once: true });
+    voice.source.stop(context.currentTime + CUT_TAIL);
+  }
 
-    for (const node of voice.nodes) {
-      node.disconnect();
-    }
+  private piled(name: PileKey) {
+    const now = this.bus?.ctx.currentTime ?? 0;
+    const last = this.piles.get(name);
+    const pile = last && now - last.at < PILE_GAP ? last : { at: now, n: 0 };
+    pile.n += 1;
+    this.piles.set(name, pile);
+
+    return pile.n > PILE_MOST;
   }
 
   private stopPhrase(phrase: Phrase) {
@@ -766,12 +801,18 @@ class Sfx {
       this.stopPhrase(oldest);
     }
 
-    const phrase: Phrase = { kind, voices: new Set() };
-    this.phrases.push(phrase);
     const t = when ?? bus.ctx.currentTime;
+    const out = bus.ctx.createGain();
+    const pan = side === 0 ? null : bus.ctx.createStereoPanner();
+    const bed = kind === "music" ? bus.music : bus.effects;
+    pan?.pan.setValueAtTime(Math.max(-1, Math.min(1, side)) * PAN_MOST, t);
+    pan?.connect(bed);
+    out.connect(pan ?? bed);
+    const phrase: Phrase = { kind, out, pan, voices: new Set() };
+    this.phrases.push(phrase);
 
     for (const note of notes) {
-      this.schedule(bus, phrase, note, { side, t, wet });
+      this.schedule(bus, phrase, note, { t, wet });
     }
   }
 
@@ -802,17 +843,9 @@ class Sfx {
     bus: Bus,
     phrase: Phrase,
     note: Note,
-    { side, t, wet }: Readonly<{ side: number; t: number; wet: number }>,
+    { t, wet }: Readonly<{ t: number; wet: number }>,
   ) {
-    const bed = phrase.kind === "music" ? bus.music : bus.effects;
-    const pan = side === 0 ? null : bus.ctx.createStereoPanner();
-    pan?.pan.setValueAtTime(Math.max(-1, Math.min(1, side)) * PAN_MOST, t);
-    pan?.connect(bed);
-    const { nodes, source, start } = soundNote(bus, pan ?? bed, note, t, wet);
-
-    if (pan) {
-      nodes.push(pan);
-    }
+    const { nodes, source, start } = soundNote(bus, phrase.out, note, t, wet);
 
     const voice: Voice = {
       nodes,
@@ -839,7 +872,9 @@ class Sfx {
     this.play(SOUNDS.hit(), priority);
   }
   kill(priority: SfxPriority = "routine", combo = 0) {
-    this.play(SOUNDS.kill(Math.min(combo, STREAK_MOST)), priority, 0.16);
+    if (!this.piled("kill")) {
+      this.play(SOUNDS.kill(Math.min(combo, STREAK_MOST)), priority, 0.16);
+    }
   }
   dash(priority: SfxPriority = "routine") {
     this.play(SOUNDS.dash(), priority);
@@ -877,7 +912,9 @@ class Sfx {
     this.play(SOUNDS.shard(SHARD_TOP - Math.abs(SHARD_TOP - this.streak)), priority, 0.2);
   }
   rift(priority: SfxPriority = "routine") {
-    this.play(SOUNDS.rift(), priority, 0.3);
+    if (!this.piled("rift")) {
+      this.play(SOUNDS.rift(), priority, 0.3);
+    }
   }
   spring(priority: SfxPriority = "local") {
     this.play(SOUNDS.spring(), priority, 0.18);
@@ -922,7 +959,9 @@ class Sfx {
     this.duck(0.15, 0.9);
   }
   bolt(priority: SfxPriority = "routine") {
-    this.play(SOUNDS.bolt(), priority, 0.4);
+    if (!this.piled("bolt")) {
+      this.play(SOUNDS.bolt(), priority, 0.4);
+    }
   }
   nova(priority: SfxPriority = "local") {
     this.play(SOUNDS.nova(), priority, 0.45);
@@ -949,7 +988,7 @@ class Sfx {
 
     if (now - (this.warnedAt.get(who) ?? -1) >= WARN_GAP) {
       this.warnedAt.set(who, now);
-      this.play(WARNINGS[who](), who.startsWith("boss") ? "essential" : "routine", 0.12, side);
+      this.play(WARNINGS[who](), who.startsWith("boss") ? "essential" : "local", 0.12, side);
     }
   }
   blow(kind: Blow) {

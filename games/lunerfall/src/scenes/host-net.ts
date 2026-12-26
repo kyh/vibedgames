@@ -487,6 +487,7 @@ export class HostNet {
 
   private encodeStatus() {
     return {
+      ...this.run.tally,
       biome: this.run.match ? VS_BIOME : this.director.biome,
       calm: this.director.phase === "calm",
       clock: Math.floor(this.director.t),
@@ -498,6 +499,7 @@ export class HostNet {
       over: this.run.state === "dead",
       rival: this.rivalLife(),
       score: this.run.score,
+      taken: this.run.taken,
     };
   }
 
