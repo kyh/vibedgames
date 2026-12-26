@@ -301,7 +301,7 @@ export const isBossCheckpoint = (v: JsonValue | undefined): v is BossBodyCheckpo
   ]) &&
   (v.slamAt === null || point(v.slamAt)) &&
   (v.phase === 1 || v.phase === 2) &&
-  bools(v, ["grounded", "dead"]) &&
+  bools(v, ["grounded", "dead", "fell"]) &&
   face(v.facing) &&
   BOSS_STATES.some((s) => s === v.state) &&
   (v.last === null || BOSS_STATES.some((s) => s === v.last)) &&

@@ -837,6 +837,13 @@ check(
       Math.abs(wound.x - beside) < 8,
     `${boss.state} ${wound.x - boss.x}`,
   );
+
+  const heir = new BossBody(testGrid(), 0, 0, 5);
+  heir.restore(wire(boss.checkpoint()));
+  check(
+    "a host who takes over as it lands finds the hands still open",
+    heir.within(beside, FLOOR_Y - 6, 4),
+  );
 }
 
 {

@@ -131,6 +131,7 @@ export class BossBody {
       attackCd: this.attackCd,
       dead: this.dead,
       facing: this.facing,
+      fell: this.fell,
       grounded: this.grounded,
       hitFlash: this.hitFlash,
       last: this.last,
@@ -176,6 +177,7 @@ export class BossBody {
     this.stateT = state.stateT;
     this.phase = state.phase;
     this.dead = state.dead;
+    this.fell = state.fell;
     this.hitFlash = state.hitFlash;
     this.iframes = state.iframes;
     this.attackCd = state.attackCd;
