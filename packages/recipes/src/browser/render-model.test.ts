@@ -77,7 +77,7 @@ describe(
 
     test("refuses a symlink", async () => {
       const tarball = await packed("with-link", (root) => {
-        symlinkSync("/etc/passwd", path.join(root, "src", "secret.txt"));
+        symlinkSync("prop.ts", path.join(root, "src", "secret.txt"));
       });
 
       await assert.rejects(
