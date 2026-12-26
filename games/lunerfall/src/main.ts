@@ -68,17 +68,46 @@ const activeGame = () => {
 };
 
 let froze = false;
-const pauseOverlay = createLunerfallPauseOverlay();
+
+const pauseOverlay = createLunerfallPauseOverlay(() => {
+  const scene = activeGame();
+
+  if (!scene || scene.over) {
+    return null;
+  }
+
+  return scene.isOnline()
+    ? {
+        act: () => {
+          scene.leaveOnline();
+        },
+        label: "LEAVE",
+      }
+    : {
+        act: () => {
+          scene.forfeit();
+        },
+        label: "END RUN",
+      };
+});
 
 const pauseIfAlone = () => {
   const scene = activeGame();
 
-  if (scene && !scene.isOnline() && !params.has("trailer")) {
+  if (scene && !scene.isOnline() && !scene.over && !params.has("trailer")) {
     pauseGame();
   }
 };
 
 window.addEventListener("blur", pauseIfAlone);
+
+window
+  .matchMedia("(orientation: portrait) and (pointer: coarse)")
+  .addEventListener("change", (turned) => {
+    if (turned.matches) {
+      pauseIfAlone();
+    }
+  });
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -90,7 +119,7 @@ setPauseHandlers({
   escapePauses: () => {
     const scene = activeGame();
 
-    return scene !== null && !scene.isVersus();
+    return scene !== null && !scene.isVersus() && !scene.over;
   },
   onPause: () => {
     sfx.setPaused(true);

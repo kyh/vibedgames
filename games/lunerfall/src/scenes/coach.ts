@@ -2,11 +2,12 @@ import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
 import { BASE_H, BASE_W, PIXEL_FONT } from "../config.ts";
+import type { InputState } from "../sys/input.ts";
 import type { PlayerBody } from "../entities/player-body.ts";
 
 const KEY = "lunerfall:taught";
 const ROW = BASE_H - 21;
-const GAP = 13;
+const GAP = 11;
 const PAD = 4;
 const THUMB = 160;
 const LINGER = 0.7;
@@ -16,15 +17,21 @@ interface Lesson {
   keys: string;
   touch: string;
   does: string;
-  learnt: (body: PlayerBody) => boolean;
+  tried: (input: InputState, body: PlayerBody) => boolean;
 }
 
 const LESSONS: readonly Lesson[] = [
-  { does: "MOVE", keys: "A D", learnt: (b) => Math.abs(b.vx) > 30, touch: "STICK" },
-  { does: "JUMP", keys: "SPACE", learnt: (b) => !b.grounded && b.vy < -60, touch: "JUMP" },
-  { does: "STRIKE", keys: "J", learnt: (b) => b.attackStep > 0, touch: "ATK" },
-  { does: "DASH", keys: "SHIFT", learnt: (b) => b.dashing, touch: "DASH" },
-  { does: "DIVE IN AIR", keys: "S+J", learnt: (b) => b.diving, touch: "DOWN+ATK" },
+  { does: "MOVE", keys: "A D", touch: "STICK", tried: (i) => i.left || i.right },
+  { does: "JUMP", keys: "SPACE", touch: "JUMP", tried: (i) => i.jumpPressed },
+  { does: "STRIKE", keys: "J", touch: "ATK", tried: (i) => i.attackPressed && !i.down },
+  { does: "DASH", keys: "SHIFT", touch: "DASH", tried: (i) => i.dashPressed },
+  { does: "SPECIAL", keys: "K", touch: "SP", tried: (i) => i.specialPressed },
+  {
+    does: "DIVE IN AIR",
+    keys: "S+J",
+    touch: "DOWN+ATK",
+    tried: (i, b) => i.attackPressed && i.down && !b.grounded,
+  },
 ];
 
 interface Card {
@@ -34,6 +41,7 @@ interface Card {
   does: Phaser.GameObjects.Text;
   width: number;
   held: number;
+  tried: boolean;
   done: number | null;
 }
 
@@ -92,11 +100,27 @@ export class Coach {
           .setVisible(false);
       }
 
-      return { cap, does, done: null, held: 0, key, lesson, width: cap.width + PAD + does.width };
+      return {
+        cap,
+        does,
+        done: null,
+        held: 0,
+        key,
+        lesson,
+        tried: false,
+        width: cap.width + PAD + does.width,
+      };
     });
   }
 
-  update(dt: number, body: PlayerBody, shown: boolean) {
+  /** What the player pressed this frame, kept until the next update. */
+  heard(input: InputState, body: PlayerBody) {
+    for (const card of this.cards) {
+      card.tried ||= card.lesson.tried(input, body);
+    }
+  }
+
+  update(dt: number, shown: boolean) {
     if (this.cards.length === 0) {
       return;
     }
@@ -104,11 +128,13 @@ export class Coach {
     for (const card of this.cards) {
       if (card.done !== null) {
         card.done += dt;
-      } else if (shown && card.lesson.learnt(body)) {
+      } else if (shown && card.tried) {
         card.held += dt;
         const enough = card.lesson.does === "MOVE" ? MOVED : 0;
         card.done = card.held > enough ? 0 : null;
       }
+
+      card.tried = false;
     }
 
     this.lay(shown);

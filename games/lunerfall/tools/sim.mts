@@ -39,7 +39,8 @@ import type { Spot, World } from "../src/sys/world.ts";
 import { testGrid } from "./test-grid.mts";
 import { BossActing, enemyPose } from "../src/data/actor-presentation.ts";
 import { LAST_FRAME } from "../src/data/figure-clips.ts";
-import { readRunRecap } from "../src/data/run-recap.ts";
+import { settleRun } from "../src/data/run-recap.ts";
+import { newRunState } from "../src/state/run-state.ts";
 import { specialReadiness } from "../src/data/special-readiness.ts";
 import { parseRoomCode, partyLink } from "../src/hub/party-link.ts";
 import { readCheckpoint } from "../src/net/checkpoint.ts";
@@ -1369,25 +1370,17 @@ const script = (f: number) => ({
   );
   check("coop invite omits mode", !partyLink("https://x.test/", "AB3Z", "coop").includes("mode"));
 
-  const banked = {
-    bestScore: 120,
-    biome: 2,
-    night: 5,
-    gold: 30,
-    hero: "axion",
-    kind: "banked",
-    score: 90,
-    shardsEarned: 12,
-  };
-
-  check("run recap accepts a banked receipt", readRunRecap(banked)?.kind === "banked");
-  check("run recap rejects best below score", readRunRecap({ ...banked, bestScore: 10 }) === null);
-  check("run recap rejects an unknown hero", readRunRecap({ ...banked, hero: "nobody" }) === null);
+  const ended = newRunState(baseMods());
+  ended.gold = 60;
+  ended.score = 90;
+  Object.assign(ended.tally, { bestCombo: 4, by: "THE WARDEN", foes: 12 });
+  const banked = settleRun(ended, { biome: 1, night: 3 }, true);
   check(
-    "run recap accepts a guest receipt",
-    readRunRecap({ biome: 1, night: 1, gold: 0, hero: "reaper", kind: "coop-guest" })?.kind ===
-      "coop-guest",
+    "a finished run is banked with what it did",
+    banked.earned > 0 && banked.record && banked.foes === 12 && banked.by === "THE WARDEN",
   );
+  const looked = settleRun(ended, { biome: 1, night: 3 }, false);
+  check("a run that does not count earns nothing", looked.earned === 0 && !looked.record);
 
   const strike = enemyPose(ENEMIES.warrior, { elapsed: 0, state: "attack" });
   const { active } = ENEMIES.warrior;

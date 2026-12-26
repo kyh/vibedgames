@@ -38,7 +38,13 @@ export const UPGRADES: readonly Upgrade[] = [
     name: "Honed Edge",
   },
   { cost: (l) => 26 + l * 24, desc: "+8% block chance", id: "warding", max: 3, name: "Warding" },
-  { cost: (l) => 20 + l * 22, desc: "+15% shards earned", id: "fortune", max: 3, name: "Fortune" },
+  {
+    cost: (l) => 20 + l * 22,
+    desc: "+15% moondust earned",
+    id: "fortune",
+    max: 3,
+    name: "Fortune",
+  },
 ];
 
 export const upgradeLevel = (m: MetaState, id: string) => m.upgrades[id] ?? 0;

@@ -113,6 +113,7 @@ const SHADE_H = 44;
 const HEARTS_ROW = 10;
 const METER_W = 46;
 const CLOCK_W = 104;
+const TRIAL_W = 84;
 const BOSS_W = 190;
 const INK = 0x05_07_0b;
 const EMPTY = 0x2a_33_40;
@@ -149,6 +150,7 @@ export class SurvivalHud {
   private readonly time: Phaser.GameObjects.Text;
   private readonly trial: Phaser.GameObjects.Text;
   private readonly purse: Phaser.GameObjects.Text;
+  private readonly score: Phaser.GameObjects.Text;
   private readonly shard: Phaser.GameObjects.Image;
   private readonly offerTitle: Phaser.GameObjects.Text;
   private readonly offerEffect: Phaser.GameObjects.Text;
@@ -181,9 +183,10 @@ export class SurvivalHud {
 
     this.special = this.text(TEAL);
     this.title = this.text("#d8dee6").setOrigin(0.5, 0);
-    this.time = this.text("#f4f7fb").setOrigin(0.5, 0);
-    this.trial = this.text("#d8dee6").setOrigin(1, 0);
-    this.purse = this.text("#d8dee6").setOrigin(1, 0).setAlign("right");
+    this.time = this.text("#f4f7fb");
+    this.trial = this.text("#d8dee6");
+    this.purse = this.text("#f4f7fb").setOrigin(1, 0);
+    this.score = this.text("#a6b6c9").setOrigin(1, 0);
     this.shard = scene.add.image(0, 0, "drop:shard").setOrigin(1, 0);
     this.offerTitle = this.text("#ffd15c").setOrigin(0.5, 0);
     this.offerEffect = this.text("#f4f7fb").setOrigin(0.5, 0);
@@ -197,6 +200,7 @@ export class SurvivalHud {
         this.time,
         this.trial,
         this.purse,
+        this.score,
         this.shard,
         this.offerTitle,
         this.offerEffect,
@@ -262,7 +266,15 @@ export class SurvivalHud {
     this.g.clear();
     this.setVisible(visible);
 
-    for (const o of [this.title, this.time, this.trial, this.purse, this.shard, ...this.hearts]) {
+    for (const o of [
+      this.title,
+      this.time,
+      this.trial,
+      this.purse,
+      this.score,
+      this.shard,
+      ...this.hearts,
+    ]) {
       o.setVisible(false);
     }
 
@@ -383,7 +395,7 @@ export class SurvivalHud {
     this.bar(x + jig, y, METER_W, 3, frac, cooling ? cold : COLORS.teal);
     this.special
       .setPosition(x + METER_W + 6, y - 4)
-      .setText(isCoarse() ? "SP" : "K")
+      .setText(isCoarse() ? "SPECIAL" : "K SPECIAL")
       .setColor(cooling ? "#6b7a90" : TEAL);
   }
 
@@ -391,15 +403,15 @@ export class SurvivalHud {
     const on = this.parts.purse;
     this.purse.setVisible(on);
     this.shard.setVisible(on);
+    this.score.setVisible(on);
     const short = state.gold - this.shownGold;
     const pace = Math.max(1, Math.abs(short) * 8 * dt);
     this.shownGold += Math.sign(short) * Math.min(Math.abs(short), pace);
     const right = BASE_W - 9 - this.inset.right;
     const top = 7 + this.inset.top + this.band;
-    this.purse
-      .setPosition(right, top)
-      .setText(`${Math.round(this.shownGold)}\n${state.score.toLocaleString("en-US")}`);
-    this.shard.setPosition(right - this.purse.width - 2, top + 1);
+    this.purse.setPosition(right, top).setText(`${Math.round(this.shownGold)}`);
+    this.shard.setPosition(right - this.purse.width - 3, top);
+    this.score.setPosition(right, top + 13).setText(`SCORE ${state.score.toLocaleString("en-US")}`);
   }
 
   private drawClock(night: NightView, biomeName: string) {
@@ -412,7 +424,7 @@ export class SurvivalHud {
     }
 
     const x = Math.round(BASE_W / 2 - CLOCK_W / 2);
-    const y = 24 + this.inset.top;
+    const y = 23 + this.inset.top;
     const omen = OMEN_KINDS[night.omen];
     const plain = night.calm ? "#a6b6c9" : "#f4f7fb";
     const late = !night.calm && night.left <= 8;
@@ -425,7 +437,7 @@ export class SurvivalHud {
     this.g.fillStyle(INK, 1).fillCircle(mx, y + 1, 5);
     this.g.fillStyle(night.calm ? 0x8f_a2_bd : MOON, 1).fillCircle(mx, y + 1, 4);
     this.time
-      .setPosition(BASE_W / 2, y + 7)
+      .setPosition(x + CLOCK_W + 9, y - 5)
       .setText(clock(night.left))
       .setColor(late ? TEAL : "#d8dee6");
   }
@@ -438,13 +450,12 @@ export class SurvivalHud {
       return;
     }
 
-    const x = Math.round(BASE_W / 2 - CLOCK_W / 2);
-    const y = 44 + this.inset.top;
-    this.trial
-      .setPosition(x - 5, y - 3)
-      .setText(trial.name)
-      .setColor(css(trial.color));
-    this.bar(x, y, CLOCK_W, 3, trial.frac, trial.color);
+    this.trial.setText(trial.name).setColor(css(trial.color));
+    const label = this.trial.width + 5;
+    const x = Math.round((BASE_W - label - TRIAL_W) / 2);
+    const y = 36 + this.inset.top;
+    this.trial.setPosition(x, y - 5);
+    this.bar(x + label, y, TRIAL_W, 3, trial.frac, trial.color);
   }
 
   private drawBoss(boss: { name: string; hpFrac: number }, dt: number) {

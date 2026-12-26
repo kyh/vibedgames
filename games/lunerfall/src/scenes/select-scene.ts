@@ -6,8 +6,6 @@ import { sfx } from "../audio/sfx.ts";
 import { BASE_H, BASE_W, HERO_ORIGIN_Y } from "../config.ts";
 import { firstFrame } from "../data/animations.ts";
 import { HERO_ORDER, HEROES } from "../data/heroes.ts";
-import { isRecapCandidate, readRunRecap } from "../data/run-recap.ts";
-import type { RecapCandidate, RunRecap } from "../data/run-recap.ts";
 import {
   buyUpgrade,
   isUnlocked,
@@ -38,7 +36,8 @@ const randomCode = () => {
  * the hero sprites over it. Only this scene resizes the game; the expedition
  * keeps its baked BASE_W/H camera. */
 interface SelectEntry {
-  recap?: RecapCandidate;
+  /** Back from a run that ended, so the same room starts a new one. */
+  fell?: boolean;
   roomFull?: boolean;
 }
 
@@ -57,8 +56,8 @@ export class SelectScene extends Scene {
   private shopOpen = false;
   private shopIndex = 0;
   private pad: PhysicalGamepad | null = null;
-  private recap: RunRecap | null = null;
-  private recapRoom: { code: string; mode: "coop" | "vs" } | null = null;
+  private fell = false;
+  private fellRoom: { code: string; mode: "coop" | "vs" } | null = null;
   private roomFull = false;
   private k = 1;
   private plate: Phaser.GameObjects.Rectangle | null = null;
@@ -68,10 +67,8 @@ export class SelectScene extends Scene {
   }
 
   init(data: SelectEntry | undefined) {
-    const payload = isRecapCandidate(data) ? data : null;
-    const recap = payload?.recap;
-    this.recap = isRecapCandidate(recap) ? readRunRecap(recap) : null;
-    this.roomFull = payload?.roomFull === true;
+    this.fell = data?.fell === true;
+    this.roomFull = data?.roomFull === true;
     this.sys.settings.data = {};
   }
 
@@ -89,7 +86,7 @@ export class SelectScene extends Scene {
       this.net = search.get("mode") === "vs" ? "vs" : "coop";
     }
 
-    this.recapRoom = this.recap && this.net !== "off" ? { code: this.code, mode: this.net } : null;
+    this.fellRoom = this.fell && this.net !== "off" ? { code: this.code, mode: this.net } : null;
     this.syncRoomUrl();
     this.backdrop = this.add.image(0, 0, "env:title").setOrigin(0.5, 1);
     this.shade = this.add.rectangle(0, 0, 1, 1, 0x05_07_0b, 0.18).setOrigin(0);
@@ -113,30 +110,27 @@ export class SelectScene extends Scene {
     this.showcase = this.add
       .sprite(0, 0, "axion", firstFrame(this, "axion"))
       .setOrigin(0.5, HERO_ORIGIN_Y);
-    this.view = new HubView(
-      {
-        forge: () => {
-          this.toggleShop();
-        },
-        go: () => {
-          this.go();
-        },
-        hero: (index) => {
-          this.pickHero(index);
-        },
-        join: (room) => {
-          this.joinRoom(room);
-        },
-        layout: this.layout,
-        mode: (mode) => {
-          this.toggleNet(mode);
-        },
-        offer: (index) => {
-          this.pickUpgrade(index);
-        },
+    this.view = new HubView({
+      forge: () => {
+        this.toggleShop();
       },
-      this.recap,
-    );
+      go: () => {
+        this.go();
+      },
+      hero: (index) => {
+        this.pickHero(index);
+      },
+      join: (room) => {
+        this.joinRoom(room);
+      },
+      layout: this.layout,
+      mode: (mode) => {
+        this.toggleNet(mode);
+      },
+      offer: (index) => {
+        this.pickUpgrade(index);
+      },
+    });
     this.pad = new PhysicalGamepad();
     this.pad.update();
     const kb = this.input.keyboard;
@@ -167,14 +161,12 @@ export class SelectScene extends Scene {
   private layRoster(view: HubView) {
     const first = view.heroes[0]?.getBoundingClientRect();
     const last = view.heroes.at(-1)?.getBoundingClientRect();
+    const { top } = view.title.getBoundingClientRect();
 
     if (first && last) {
       this.plate
-        ?.setPosition((first.left - 8) * this.k, (first.top - 4) * this.k)
-        .setDisplaySize(
-          (last.right - first.left + 16) * this.k,
-          (last.bottom - first.top + 8) * this.k,
-        );
+        ?.setPosition((first.left - 8) * this.k, (top - 4) * this.k)
+        .setDisplaySize((last.right - first.left + 16) * this.k, (last.bottom - top + 8) * this.k);
     }
 
     for (const [index, sprite] of this.sprites.entries()) {
@@ -470,7 +462,7 @@ export class SelectScene extends Scene {
       this.view?.announce(`${upgrade.name} upgraded.`);
     } else {
       sfx.hurt();
-      this.view?.announce("Upgrade unavailable. Check shards and level.");
+      this.view?.announce("Upgrade unavailable. Check moondust and level.");
     }
 
     this.refresh();
@@ -495,7 +487,7 @@ export class SelectScene extends Scene {
       this.refresh();
     } else {
       sfx.hurt();
-      this.view?.announce("More shards needed to unlock this warrior.");
+      this.view?.announce("More moondust needed to unlock this warrior.");
     }
   }
 
@@ -577,7 +569,7 @@ export class SelectScene extends Scene {
     this.registry.set("mode", this.net === "vs" ? "vs" : "");
     this.registry.set(
       "restartExpedition",
-      this.net === "coop" && this.recapRoom?.mode === "coop" && this.recapRoom.code === this.code,
+      this.net === "coop" && this.fellRoom?.mode === "coop" && this.fellRoom.code === this.code,
     );
     notifyGameStarted();
     this.scene.start("game", { hero });

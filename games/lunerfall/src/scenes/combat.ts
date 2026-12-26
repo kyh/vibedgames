@@ -95,6 +95,8 @@ const turns = (night: number, players: number) => ({
   storm: 1 + Math.floor(night / 9) + players - 1,
 });
 
+const foeName = (eb: EnemyBody) => `THE ${eb.kind.name.toUpperCase()}`;
+
 const comboColor = (combo: number) => {
   if (combo >= 8) {
     return "#ff5a5a";
@@ -327,9 +329,9 @@ export class Combat {
       }
 
       if (atk && rectsOverlap(atk, pb.hurtBox())) {
-        this.hurtPlayer(atk.dmg, Math.sign(pb.x - boss.body.x) || 1, pl);
+        this.hurtPlayer(boss.body.kind.name, atk.dmg, Math.sign(pb.x - boss.body.x) || 1, pl);
       } else if (boss.body.harmful && rectsOverlap(boss.body.hurtBox(), pb.hurtBox())) {
-        this.hurtPlayer(1, Math.sign(pb.x - boss.body.x) || 1, pl);
+        this.hurtPlayer(boss.body.kind.name, 1, Math.sign(pb.x - boss.body.x) || 1, pl);
       }
     }
   }
@@ -382,7 +384,7 @@ export class Combat {
 
     for (const pl of livePlayers(this.seat)) {
       if (!pl.body.dead && Math.hypot(pl.x - b.x, pl.y - PLAYER_BODY_H / 2 - b.y) < b.r + 8) {
-        this.hurtPlayer(b.dmg, Math.sign(pl.x - b.x) || 1, pl);
+        this.hurtPlayer(this.bossName, b.dmg, Math.sign(pl.x - b.x) || 1, pl);
       }
     }
   }
@@ -445,7 +447,7 @@ export class Combat {
 
       for (const pl of livePlayers(this.seat)) {
         if (!h.hitPlayer && !pl.body.dead && rectsOverlap(box, pl.body.hurtBox())) {
-          this.hurtPlayer(h.dmg, Math.sign(h.vx) || 1, pl);
+          this.hurtPlayer(this.bossName, h.dmg, Math.sign(h.vx) || 1, pl);
           h.hitPlayer = true;
         }
       }
@@ -565,6 +567,7 @@ export class Combat {
       hitBurst(this.scene, pb.x, pb.y - 4, 1, COLORS.magenta, false);
 
       if (this.director.night > 1) {
+        this.run.tally.by = "THE SPIKES";
         this.loseHearts(1, pl);
       }
     }
@@ -736,7 +739,12 @@ export class Combat {
 
       for (const pl of livePlayers(this.seat)) {
         if (!pl.body.dead && rectsOverlap(box, pl.body.hurtBox())) {
-          this.hurtPlayer(1, Math.sign(pl.x - b.x) || 1, pl);
+          this.hurtPlayer(
+            b.biome > 0 ? this.bossName : "THE STORM",
+            1,
+            Math.sign(pl.x - b.x) || 1,
+            pl,
+          );
         }
       }
 
@@ -1023,9 +1031,9 @@ export class Combat {
       const dir = Math.sign(pb.x - eb.x) || 1;
 
       if (atk && rectsOverlap(atk, pb.hurtBox()) && reachesAcross(this.room.grid, eb, pb.x)) {
-        this.hurtPlayer(atk.dmg, dir, pl);
+        this.hurtPlayer(foeName(eb), atk.dmg, dir, pl);
       } else if (touch > 0 && rectsOverlap(eb.hurtBox(), pb.hurtBox())) {
-        this.hurtPlayer(touch, dir, pl);
+        this.hurtPlayer(foeName(eb), touch, dir, pl);
       }
     }
   }
@@ -1046,7 +1054,7 @@ export class Combat {
       const near = Math.hypot(pl.x - b.x, pl.y - eb.kind.h / 2 - b.y) < b.r;
 
       if (near && !pl.body.dead && b.dmg > 0) {
-        this.hurtPlayer(b.dmg, Math.sign(pl.x - b.x) || 1, pl);
+        this.hurtPlayer(foeName(eb), b.dmg, Math.sign(pl.x - b.x) || 1, pl);
       }
     }
   }
@@ -1111,13 +1119,15 @@ export class Combat {
 
   private registerKill(x: number, y: number, base: number) {
     this.run.combo += 1;
+    this.run.tally.foes += 1;
+    this.run.tally.bestCombo = Math.max(this.run.tally.bestCombo, this.run.combo);
     this.run.comboT = COMBO_WINDOW;
     this.run.score += base * Math.min(this.run.combo, COMBO_CAP);
 
     if (this.run.combo >= 2) {
       popText(this.scene, x, y - 8, `x${this.run.combo}`, "#ffd15c");
       const col = comboColor(this.run.combo);
-      this.chrome.comboText.setText(`${this.run.combo} COMBO`).setColor(col).setAlpha(1);
+      this.chrome.comboText.setText(`x${this.run.combo}`).setColor(col).setAlpha(1);
       this.scene.tweens.killTweensOf(this.chrome.comboText);
       const pin = this.hooks.pinScale();
       this.chrome.comboText.setScale(REDUCED_MOTION.matches ? pin : 1.35 * pin);
@@ -1145,7 +1155,7 @@ export class Combat {
     this.scene.tweens.add({ alpha: 0, duration: 320, targets: this.chrome.comboText });
   }
 
-  private hurtPlayer(dmg: number, dir: number, pl: Player = this.seat.player) {
+  private hurtPlayer(by: string, dmg: number, dir: number, pl: Player) {
     if (this.run.state === "dead" || this.bossFalling || !pl.body.applyHurt(dir)) {
       return;
     }
@@ -1158,7 +1168,12 @@ export class Combat {
 
     hitBurst(this.scene, pl.x, pl.y - 11, dir, COLORS.magenta, true);
     this.held = mercy(this.director.night);
+    this.run.tally.by = by;
     this.loseHearts(dmg + enemyHarm(this.director.night), pl);
+  }
+
+  private get bossName() {
+    return bossKind(this.director.biome).name;
   }
 
   private get bossFalling() {
@@ -1220,7 +1235,7 @@ export class Combat {
 
       for (const pl of livePlayers(this.seat)) {
         if (!pl.body.dead && rectsOverlap(box, pl.body.hurtBox())) {
-          this.hurtPlayer(a.dmg, Math.sign(a.vx) || 1, pl);
+          this.hurtPlayer("AN ARROW", a.dmg, Math.sign(a.vx) || 1, pl);
           hitPlayer = true;
         }
       }

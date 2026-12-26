@@ -28,12 +28,15 @@ import { VS_BIOME } from "../sys/versus.ts";
 import { duelWorld, genWorld, GROUND } from "../sys/world.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { World } from "../sys/world.ts";
+import { isCoarse } from "../sys/screen.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { CameraRig } from "./camera-rig.ts";
 
 const PLAY_DEPTH = 10;
 
 const BELOW = 3;
+
+const BELOW_TOUCH = 5;
 
 const PEEK = 7;
 
@@ -273,7 +276,10 @@ export class WorldBuilder {
     const mirror = { x: world.grid.cols * TILE - world.spawn.x, y: world.spawn.y };
     this.room.vsSpawns = [{ ...world.spawn }, mirror];
     this.paint(biome);
-    const floor = world.districts.length === 0 ? world.grid.rows : GROUND + BELOW;
+
+    const floor =
+      world.districts.length === 0 ? world.grid.rows : GROUND + (isCoarse() ? BELOW_TOUCH : BELOW);
+
     this.camera.setWorld(world.grid.cols * TILE, floor * TILE, cellarsOf(world.grid, floor));
   }
 

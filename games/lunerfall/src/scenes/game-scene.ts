@@ -12,7 +12,6 @@ import { OMEN_KINDS } from "../data/omens.ts";
 import { bossKind } from "../data/bosses.ts";
 import { HEROES } from "../data/heroes.ts";
 import type { HeroDef } from "../data/heroes.ts";
-import { bankRun, loadMeta, recordBestScore } from "../data/meta.ts";
 import { RELICS } from "../data/relics.ts";
 import type { RunMods } from "../data/relics.ts";
 import type { Enemy } from "../entities/enemy.ts";
@@ -26,6 +25,9 @@ import { newRunState } from "../state/run-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { inputDriven, livePlayers, newSeatState } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
+import { settleRun } from "../data/run-recap.ts";
+import type { RunRecap } from "../data/run-recap.ts";
+import { ResultsView } from "../results-view.ts";
 import { SurvivalHud } from "../survival-hud.ts";
 import type { SurvivalHudState } from "../survival-hud.ts";
 import { dust, featherPuff, gather, hitSpark, impactRing, wallSmoke } from "../sys/fx.ts";
@@ -79,6 +81,8 @@ const OFFER_NEAR = 34;
 const OFFER_HIGH = 46;
 const CROWD = 210;
 const DEATH_BEAT = 0.7;
+const RESULTS_AT = 1.9;
+const READ = 0.5;
 const STROLL = 90;
 const STRIDE = 46;
 const FALLBACK_SEED = 0xff_ff_ff;
@@ -114,6 +118,7 @@ export class GameScene extends Scene implements SceneHooks {
   private asked = false;
   private preview = false;
   private touch = false;
+  private results: ResultsView | null = null;
 
   private demo = false;
   private demoT = 0;
@@ -155,6 +160,7 @@ export class GameScene extends Scene implements SceneHooks {
     const params = new URLSearchParams(location.search);
     this.demo = params.get("demo") === "1";
     this.lastFrameAt = 0;
+    this.results = null;
     const heroName = this.heroParam(params);
     this.run = newRunState();
     this.room = newRoomState();
@@ -379,8 +385,13 @@ export class GameScene extends Scene implements SceneHooks {
       this.input.keyboard?.on("keydown-ESC", () => this.scene.start("select"));
     }
 
+    this.input.keyboard?.on("keydown-ESC", () => {
+      this.results?.leave();
+    });
+
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       attachDiag(null);
+      this.results?.destroy();
       this.controls.destroy();
       this.gamepad.destroy();
       this.seat.session?.destroy();
@@ -615,6 +626,8 @@ export class GameScene extends Scene implements SceneHooks {
       this.hud.refuse();
     }
 
+    this.coach.heard(input, this.seat.player.body);
+
     return input;
   }
 
@@ -826,8 +839,10 @@ export class GameScene extends Scene implements SceneHooks {
     this.screen.update(dts, this.run.hearts, this.seat.mode === "coop");
     this.coach.update(
       dts,
-      player.body,
-      this.director.night === 1 && this.seat.mode === "coop" && this.hudShown(),
+      this.director.night === 1 &&
+        this.seat.mode === "coop" &&
+        this.hudShown() &&
+        !this.banners.active,
     );
 
     if (this.run.state !== "dead") {
@@ -1012,7 +1027,7 @@ export class GameScene extends Scene implements SceneHooks {
   private updateDead(dts: number) {
     this.run.deadT += dts;
 
-    if (this.seat.role === "host") {
+    if (this.seat.role === "host" && !this.results) {
       this.hostNet.broadcast(dts);
     }
 
@@ -1029,8 +1044,17 @@ export class GameScene extends Scene implements SceneHooks {
 
     this.present(dts);
 
-    if (this.run.deadT > 2.4 && !this.trailer.active) {
-      this.scene.start("select", { recap: this.run.runRecap });
+    const { runRecap } = this.run;
+
+    if (this.run.deadT <= RESULTS_AT || this.trailer.active || !runRecap) {
+      return;
+    }
+
+    if (!this.results) {
+      this.controls.reset();
+      this.showResults(runRecap);
+    } else if (this.run.deadT > RESULTS_AT + READ && this.controls.sample().jumpPressed) {
+      this.results.again();
     }
   }
 
@@ -1167,28 +1191,49 @@ export class GameScene extends Scene implements SceneHooks {
       this.hostNet.broadcast(0, true);
     }
 
-    const { biome, night } = this.director;
-
-    if (this.trailer.active || this.preview) {
-      this.banners.show(`YOU FELL ON NIGHT ${night}`, 2600, "critical");
+    if (this.trailer.active) {
+      this.banners.show(`YOU FELL ON NIGHT ${this.director.night}`, 2600, "critical");
 
       return;
     }
 
-    const earned = bankRun(loadMeta(), this.run.gold, night, biome);
-    const best = recordBestScore(this.run.score);
-    this.run.runRecap = {
-      bestScore: best,
-      biome,
-      gold: this.run.gold,
-      hero: this.seat.heroName,
-      kind: "banked",
-      night,
-      score: this.run.score,
-      shardsEarned: earned,
-    };
-    const pb = this.run.score > 0 && this.run.score >= best ? "\nNEW BEST" : "";
-    this.banners.show(`YOU FELL ON NIGHT ${night}\nSCORE ${this.run.score}${pb}`, 2600, "critical");
+    this.banners.show("YOU FELL", RESULTS_AT * 1000 - 200, "critical");
+    this.run.runRecap = settleRun(this.run, this.director, !this.preview);
+  }
+
+  /** Give the run up from the pause menu: it ends here and is banked like any other. */
+  forfeit() {
+    if (this.run.state === "active") {
+      this.run.tally.by = "";
+      this.playerDie();
+    }
+  }
+
+  /** The results are up, so Escape is theirs. */
+  get over() {
+    return this.results !== null;
+  }
+
+  /** Walk out on a run others are still in. */
+  leaveOnline() {
+    this.scene.start("select");
+  }
+
+  private showResults(recap: RunRecap) {
+    const online = this.isOnline();
+    this.seat.session?.destroy();
+    this.seat.session = undefined;
+    this.banners.clear();
+    this.gamepad.setVisible(false);
+    this.results = new ResultsView(recap, {
+      again: () => {
+        this.registry.set("restartExpedition", online);
+        this.scene.start("game", { hero: this.seat.heroName });
+      },
+      leave: () => {
+        this.scene.start("select", { fell: true });
+      },
+    });
   }
 
   private hudShown() {

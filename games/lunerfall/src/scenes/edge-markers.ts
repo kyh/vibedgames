@@ -5,7 +5,8 @@ import { BASE_H, BASE_W } from "../config.ts";
 import { canvasTexture } from "../render/terrain.ts";
 import type { Spot } from "../sys/world.ts";
 
-const KEY = "lf-chevron";
+const FOE = "lf-chevron";
+const GOAL = "lf-chevron-goal";
 const POOL = 14;
 const MARGIN = 10;
 const TOP = 46;
@@ -17,22 +18,28 @@ export interface Mark extends Spot {
   goal: boolean;
 }
 
-const paint = (scene: Scene) => {
-  if (scene.textures.exists(KEY)) {
+const paint = (scene: Scene, key: string, half: number) => {
+  if (scene.textures.exists(key)) {
     return;
   }
 
-  const texture = canvasTexture(scene, KEY, 7, 9);
+  const tall = half * 2 + 1;
+  const wide = half + 3;
+  const texture = canvasTexture(scene, key, wide, tall);
+
+  const row = (y: number, inset: number) =>
+    Math.max(0, wide - inset * 2 - Math.floor(Math.abs(y - half) * (wide / (half + 1))));
+
   texture.context.fillStyle = "#0a0c11";
 
-  for (let y = 0; y < 9; y += 1) {
-    texture.context.fillRect(0, y, 7 - Math.floor(Math.abs(y - 4) * 1.5), 1);
+  for (let y = 0; y < tall; y += 1) {
+    texture.context.fillRect(0, y, row(y, 0), 1);
   }
 
   texture.context.fillStyle = "#ffffff";
 
-  for (let y = 1; y < 8; y += 1) {
-    texture.context.fillRect(1, y, Math.max(0, 5 - Math.floor(Math.abs(y - 4) * 1.5)), 1);
+  for (let y = 1; y < tall - 1; y += 1) {
+    texture.context.fillRect(1, y, row(y, 1), 1);
   }
 
   texture.refresh();
@@ -45,10 +52,11 @@ export class EdgeMarkers {
 
   constructor(scene: Scene) {
     this.scene = scene;
-    paint(scene);
+    paint(scene, FOE, 4);
+    paint(scene, GOAL, 6);
 
     for (let i = 0; i < POOL; i += 1) {
-      this.pool.push(scene.add.image(0, 0, KEY).setScrollFactor(0).setDepth(78).setVisible(false));
+      this.pool.push(scene.add.image(0, 0, FOE).setScrollFactor(0).setDepth(78).setVisible(false));
     }
   }
 
@@ -87,7 +95,7 @@ export class EdgeMarkers {
         .setRotation((Math.round((Math.atan2(y - py, x - px) * 4) / Math.PI) * Math.PI) / 4)
         .setTint(m.color)
         .setAlpha(beat)
-        .setScale(m.goal ? 1.5 : 1)
+        .setTexture(m.goal ? GOAL : FOE)
         .setVisible(true);
     }
   }

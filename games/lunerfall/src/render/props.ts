@@ -9,7 +9,7 @@ import { ensureGlow } from "../sys/fx.ts";
 import { surfacesOf } from "../sys/nav.ts";
 import type { World } from "../sys/world.ts";
 import { mix } from "./night-sky.ts";
-import { hash } from "./terrain.ts";
+import { canvasTexture, hash } from "./terrain.ts";
 
 const RECTS = {
   banner: [257, 25, 28, 49],
@@ -77,13 +77,30 @@ const LIT = new Map<PropName, number>([
   ["totemPink", 0xe8_3f_a0],
 ]);
 
+const SHEET = "lf-props";
+const DUSTY = "rgba(38, 48, 68, 0.42)";
+
 const register = (scene: Phaser.Scene) => {
-  const sheet = scene.textures.get("env:props");
+  if (scene.textures.exists(SHEET)) {
+    return;
+  }
+
+  const source = scene.textures.get("env:props").getSourceImage();
+
+  if (!(source instanceof HTMLImageElement || source instanceof HTMLCanvasElement)) {
+    throw new TypeError("The props sheet has not loaded");
+  }
+
+  const sheet = canvasTexture(scene, SHEET, source.width, source.height);
+  sheet.context.drawImage(source, 0, 0);
+  sheet.context.globalCompositeOperation = "source-atop";
+  sheet.context.fillStyle = DUSTY;
+  sheet.context.fillRect(0, 0, source.width, source.height);
+  sheet.context.globalCompositeOperation = "source-over";
+  sheet.refresh();
 
   for (const [name, [x, y, w, h]] of Object.entries(RECTS)) {
-    if (!sheet.has(name)) {
-      sheet.add(name, 0, x, y, w, h);
-    }
+    sheet.add(name, 0, x, y, w, h);
   }
 };
 
@@ -134,7 +151,7 @@ const stand = (
   scale = 1,
 ) => {
   const image = scene.add
-    .image(Math.round(x), y + 1, "env:props", name)
+    .image(Math.round(x), y + 1, SHEET, name)
     .setOrigin(0.5, 1)
     .setDepth(-2)
     .setScale(scale)
@@ -199,7 +216,7 @@ const hangLamps = (
       const { 3: h } = RECTS[name];
 
       const lamp = scene.add
-        .image(x, y - 6, "env:props", name)
+        .image(x, y - 6, SHEET, name)
         .setOrigin(0.5, 0)
         .setDepth(-1)
         .setTint(pal.tile);

@@ -8,6 +8,7 @@ import { bossKind } from "../data/bosses.ts";
 import { ENEMIES, LIT_FUSE } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
+import { settleRun } from "../data/run-recap.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
 import { onBossHead, onEnemyHead } from "../entities/player-body.ts";
@@ -1066,13 +1067,7 @@ export class GuestSync {
     this.run.downedNet = null;
     this.run.runRecap = this.hooks.trailerActive()
       ? null
-      : {
-          biome: this.director.biome,
-          gold: this.run.gold,
-          hero: this.seat.heroName,
-          kind: "coop-guest",
-          night: this.director.night,
-        };
+      : settleRun(this.run, this.director, true);
     this.run.state = "dead";
     this.lastStand.destroyUi();
     this.run.deadT = 0;
@@ -1084,6 +1079,6 @@ export class GuestSync {
     this.hooks.shake(0.9);
     this.hooks.mourn();
     sfx.die();
-    this.banners.show(`YOU FELL ON NIGHT ${this.director.night}`, 2600, "critical");
+    this.banners.show("YOU FELL", 1700, "critical");
   }
 }

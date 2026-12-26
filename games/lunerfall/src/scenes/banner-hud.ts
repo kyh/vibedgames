@@ -26,8 +26,10 @@ const BANNER_COLORS = {
   status: "#34e5c8",
 } satisfies Record<BannerKind, string>;
 
-const ROW = 54;
+const ROW = 44;
+const LOW_ROW = BASE_H - 45;
 const CRITICAL_ROW = 64;
+const LOW = new Set<BannerKind>(["arrival", "objective", "status"]);
 
 interface BannerEntry {
   kind: BannerKind;
@@ -127,7 +129,8 @@ export class BannerHud {
     this.active = entry;
     const [head = "", ...rest] = entry.text.split("\n");
     const pin = this.hooks.pinScale();
-    const row = entry.kind === "critical" ? CRITICAL_ROW : ROW;
+    const top = entry.kind === "critical" ? CRITICAL_ROW : ROW;
+    const row = LOW.has(entry.kind) ? LOW_ROW : top;
     const y = (row - BASE_H / 2) * pin + BASE_H / 2;
     this.text
       .setText(head)

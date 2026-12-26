@@ -1,11 +1,9 @@
 import { controlGroups, createSoundToggle, sealPointerEvents } from "@repo/embed";
 import { sfx } from "../audio/sfx.ts";
 import { CONTROLS } from "../controls.ts";
-import { biomePalette } from "../data/biomes.ts";
 import { HERO_ORDER, HEROES } from "../data/heroes.ts";
 import { isUnlocked, UNLOCK_COST, UPGRADES, upgradeLevel } from "../data/meta.ts";
 import type { MetaState } from "../data/meta.ts";
-import type { RunRecap } from "../data/run-recap.ts";
 import "./hub.css";
 
 export type HubState = Readonly<{
@@ -59,7 +57,7 @@ export class HubView {
   readonly showcase: HTMLElement = element("div", "lf-hub-showcase");
   private readonly content = element("div", "lf-hub-content");
   private readonly bank = element("div", "lf-hub-bank");
-  private readonly title = element("h2", "lf-hub-hero-title");
+  readonly title: HTMLElement = element("h2", "lf-hub-hero-title");
   private readonly blurb = element("p", "lf-hub-blurb");
   private readonly controls = element("div", "lf-hub-controls");
   private readonly connection = element("p", "lf-hub-connection");
@@ -83,6 +81,7 @@ export class HubView {
   private readonly hint = element("p", "lf-hub-hint");
   private readonly dialog = element("dialog", "lf-hub-forge");
   private readonly forgeBank = element("p", "lf-hub-forge-bank");
+  private readonly forgeHint = element("p", "lf-hub-forge-hint");
   private readonly rows: HTMLButtonElement[] = [];
   private readonly status = element("p", "lf-hub-status");
   private readonly forgeStatus = element("p", "lf-hub-status");
@@ -90,7 +89,7 @@ export class HubView {
   private readonly unseal: () => void;
   private controlsSignature = "";
 
-  constructor(actions: HubActions, recap: RunRecap | null) {
+  constructor(actions: HubActions) {
     this.root.setAttribute("aria-label", "Lunerfall warrior selection");
     this.root.tabIndex = -1;
     const mast = element("header", "lf-hub-mast");
@@ -210,40 +209,6 @@ export class HubView {
     tools.append(modes, this.room, this.connection, this.go, this.status);
     this.content.append(roster, tools);
 
-    if (recap) {
-      const receipt = element("details", "lf-hub-receipt");
-      receipt.setAttribute("aria-label", "Last run receipt");
-      const summary = element("summary", "");
-      summary.append(
-        element(
-          "span",
-          "",
-          `${recap.kind === "coop-guest" ? "CO-OP RUN" : "LAST RUN"} · ${HEROES[recap.hero].title}`,
-        ),
-        element(
-          "span",
-          "lf-hub-reward",
-          recap.kind === "banked" ? `+${recap.shardsEarned} ✦` : `NIGHT ${recap.night}`,
-        ),
-      );
-      receipt.append(
-        summary,
-        element(
-          "p",
-          "",
-          `FELL ON NIGHT ${recap.night} · ${biomePalette(recap.biome).name} · ${recap.gold} SHARDS`,
-        ),
-      );
-
-      if (recap.kind === "banked") {
-        receipt.append(
-          element("p", "lf-hub-reward", `SCORE ${recap.score} · BEST ${recap.bestScore}`),
-        );
-      }
-
-      this.content.append(receipt);
-    }
-
     this.root.append(this.content);
 
     const helpHead = element("header", "lf-hub-forge-head");
@@ -304,14 +269,7 @@ export class HubView {
       this.dialog.append(row);
     }
 
-    this.dialog.append(
-      element(
-        "p",
-        "lf-hub-forge-hint",
-        "Choose an upgrade. Activate it again to buy. ↑ ↓ choose · ENTER buy.",
-      ),
-    );
-    this.dialog.append(this.forgeStatus);
+    this.dialog.append(this.forgeHint, this.forgeStatus);
     this.dialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       actions.forge();
@@ -441,20 +399,15 @@ export class HubView {
 
       const locked = !isUnlocked(state.meta, hero);
       node.setAttribute("aria-pressed", String(index === state.index));
+      node.dataset.locked = String(locked);
       node.setAttribute(
         "aria-label",
-        `${HEROES[hero].title}${locked ? `, locked, ${UNLOCK_COST[hero]} shards` : ""}`,
+        `${HEROES[hero].title}${locked ? `, locked, ${UNLOCK_COST[hero]} moondust` : ""}`,
       );
       const cost = node.querySelector(".lf-hub-cost");
 
-      if (!cost) {
-        continue;
-      }
-
-      if (locked) {
-        cost.textContent = `${UNLOCK_COST[hero]} ✦`;
-      } else {
-        cost.textContent = index === state.index ? "SELECTED" : "";
+      if (cost) {
+        cost.textContent = locked ? String(UNLOCK_COST[hero]) : "";
       }
     }
   }
@@ -508,7 +461,7 @@ export class HubView {
       this.closeHelp();
     }
 
-    this.forgeBank.textContent = `✦ ${state.meta.shards} SHARDS`;
+    this.forgeBank.textContent = `${state.meta.shards} MOONDUST`;
 
     for (const [index, up] of UPGRADES.entries()) {
       const row = this.rows[index];
@@ -524,7 +477,7 @@ export class HubView {
 
       const texts = [
         up.name,
-        maxed ? "MAX" : `${up.cost(level)} ✦`,
+        maxed ? "MAX" : `${up.cost(level)} DUST`,
         up.desc,
         `${level} / ${up.max}`,
       ];
@@ -550,7 +503,7 @@ export class HubView {
 
     const def = HEROES[name];
     const unlocked = isUnlocked(state.meta, name);
-    this.bank.textContent = `✦ ${state.meta.shards} SHARDS`;
+    this.bank.textContent = `${state.meta.shards} MOONDUST`;
     this.records.textContent = `BEST NIGHT ${state.meta.bestNight} · BEST SCORE ${state.bestScore}`;
     this.root.dataset.mode = state.net;
     this.root.dataset.hero = name;
@@ -559,7 +512,7 @@ export class HubView {
     this.title.style.color = `#${def.color.toString(16).padStart(6, "0")}`;
     this.blurb.textContent = def.blurb;
     this.renderHeroes(state);
-    this.go.textContent = unlocked ? "PLAY" : `UNLOCK · ${UNLOCK_COST[name]} ✦`;
+    this.go.textContent = unlocked ? "PLAY" : `UNLOCK - ${UNLOCK_COST[name]} MOONDUST`;
     this.go.dataset.locked = String(!unlocked);
     this.solo.setAttribute("aria-pressed", String(state.net === "off"));
     this.coop.setAttribute("aria-pressed", String(state.net === "coop"));
@@ -587,7 +540,10 @@ export class HubView {
     this.connection.hidden = state.net === "off";
     this.hint.textContent = state.coarse
       ? "Use the on-screen controls during your run."
-      : "← → choose · SPACE / J play · U unlock · M forge · C / V online";
+      : "A / D choose, SPACE plays, U unlocks, M opens the forge, C / V go online.";
+    this.forgeHint.textContent = state.coarse
+      ? "Tap an upgrade, then tap it again to buy."
+      : "UP / DOWN choose, ENTER buys. Or click one twice.";
     this.renderControls(state.coarse);
     this.renderShop(state);
   }

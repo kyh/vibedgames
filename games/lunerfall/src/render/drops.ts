@@ -21,7 +21,6 @@ import { canvasTexture, css } from "./terrain.ts";
 export type DropKind = "rift" | "shard" | "heart" | "meteor" | "mark" | "cache" | "bolt" | "beacon";
 
 const MOON = 0xcf_e2_ff;
-const TEAL = 0x34_e5_c8;
 const PINK = 0xff_4d_6d;
 const GOLD = 0xff_d1_5c;
 const DANGER = 0xff_4d_6d;
@@ -47,9 +46,11 @@ const INKS = new Map(
     c: 0x5a_64_78,
     d: 0x1c_22_2e,
     g: 0x34_e5_c8,
+    h: 0xff_e9_a3,
     k: 0x0a_0c_11,
     l: 0xb9_c6_dd,
     m: 0x86_93_ab,
+    o: 0xd9_8a_2b,
     p: 0xff_4d_6d,
     q: 0xff_a3_b4,
     r: 0xb3_24_45,
@@ -128,7 +129,18 @@ const ART = {
     "..kkmmmmcckk..",
     "....kkkkkk....",
   ],
-  "drop:shard": ["..k..", ".kak.", ".kwk.", "kawgk", "kagk.", "kagk.", ".kgk.", ".kk..", ".k..."],
+  "drop:shard": [
+    "...kk..",
+    "..khhk.",
+    "..kwhk.",
+    ".khwyyk",
+    ".khhyyk",
+    "khwhyok",
+    "khhyyk.",
+    ".khyok.",
+    ".kyok..",
+    "..kk...",
+  ],
 };
 
 const SIGNS = {
@@ -650,7 +662,7 @@ export const endDrop = (scene: Phaser.Scene, p: DropPose) => {
     }
 
     case "shard": {
-      sparkle(scene, p.x, p.y - 4, TEAL, 3);
+      sparkle(scene, p.x, p.y - 4, GOLD, 4);
       break;
     }
 

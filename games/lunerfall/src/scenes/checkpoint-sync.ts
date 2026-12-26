@@ -5,6 +5,7 @@ import { COLORS } from "../config.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
 import { RELICS } from "../data/relics.ts";
+import { settleRun } from "../data/run-recap.ts";
 import type { BossBodyCheckpoint } from "../entities/boss-body.ts";
 import type { PlayerBodyCheckpoint } from "../entities/player-body.ts";
 import { Enemy } from "../entities/enemy.ts";
@@ -25,7 +26,6 @@ import type { SeatState } from "../state/seat-state.ts";
 import { impactRing } from "../sys/fx.ts";
 import { checkpointRng, restoreRng } from "../sys/rng.ts";
 import { VersusMatch } from "../sys/versus.ts";
-import { biomeOf } from "../sys/director.ts";
 import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { Combat } from "./combat.ts";
@@ -576,13 +576,7 @@ export class CheckpointSync {
   }
 
   observeTerminal(c: ExpeditionCheckpoint) {
-    this.run.runRecap ??= {
-      biome: biomeOf(c.director.night),
-      gold: c.gold,
-      hero: this.seat.heroName,
-      kind: "coop-guest",
-      night: c.director.night,
-    };
+    this.run.runRecap ??= settleRun(this.run, this.director, false);
 
     this.run.state = "dead";
     this.run.deadT = c.phase.kind === "dead" ? c.phase.elapsed : 0;

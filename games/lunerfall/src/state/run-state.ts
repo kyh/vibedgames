@@ -14,6 +14,14 @@ export interface LastStandLive {
   reviveT: number;
 }
 
+/** What the end of a run has to tell. */
+export interface Tally {
+  foes: number;
+  bestCombo: number;
+  /** What landed the last blow, as it reads after "SLAIN BY". */
+  by: string;
+}
+
 export interface RunState {
   state: SceneState;
   hearts: number;
@@ -31,6 +39,7 @@ export interface RunState {
   bossDeadT: number;
   deadT: number;
   runRecap: RunRecap | null;
+  tally: Tally;
   /** Killing blows Last Ember has already turned tonight. */
   embers: number;
   /** Kills since the last heart fell: a dry spell makes the next one likelier. */
@@ -77,4 +86,5 @@ export const newRunState = (mods = metaMods()) =>
     score: 0,
     slow: 0,
     state: "active",
+    tally: { bestCombo: 0, by: "", foes: 0 },
   }) satisfies RunState;

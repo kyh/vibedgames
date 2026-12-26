@@ -1,17 +1,34 @@
-export const BASE_H = 270;
+const FRAME = 16 / 9;
+const TALL = { hi: 272, lo: 208, want: 238 };
+
 export const clampAspect = (a: number) => Math.min(2.5, Math.max(1.4, a));
 
-const winAspect = () => {
+const windowSize = () => {
   if (typeof window === "undefined" || window.innerHeight <= 0) {
-    return 16 / 9;
+    return { aspect: FRAME, tall: TALL.want };
   }
 
-  const aspect = window.innerWidth / window.innerHeight;
+  const { devicePixelRatio, innerHeight, innerWidth } = window;
+  const upright = innerWidth < innerHeight && window.matchMedia("(pointer: coarse)").matches;
+  const tall = (upright ? innerWidth : innerHeight) * devicePixelRatio;
 
-  return aspect < 1 && window.matchMedia("(pointer: coarse)").matches ? 1 / aspect : aspect;
+  return { aspect: upright ? innerHeight / innerWidth : innerWidth / innerHeight, tall };
 };
 
-export const BASE_W = Math.round((BASE_H * clampAspect(winAspect())) / 2) * 2;
+const wholePixels = (screen: number) => {
+  const zoom = Math.max(1, Math.round(screen / TALL.want));
+
+  const fits = [zoom, zoom + 1, zoom - 1]
+    .map((z) => (z > 0 ? Math.ceil(screen / z) : 0))
+    .find((h) => h >= TALL.lo && h <= TALL.hi);
+
+  return fits ?? TALL.want + 2;
+};
+
+const { aspect, tall } = windowSize();
+
+export const BASE_H = wholePixels(tall);
+export const BASE_W = Math.round((BASE_H * clampAspect(aspect)) / 2) * 2;
 export const TILE = 16;
 export const STEP = 1 / 60;
 export const MAX_STEPS = 5;

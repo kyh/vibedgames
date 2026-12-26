@@ -37,6 +37,7 @@
   font:
     13px/1.5 Monaco,
     monospace;
+  background: linear-gradient(#05070bd9, transparent 140px);
   padding: max(24px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right))
     max(20px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
 }
@@ -116,13 +117,12 @@
 .lf-hub-showcase::after {
   content: "";
   position: absolute;
-  left: 30%;
-  right: 30%;
-  bottom: 8px;
-  height: 8px;
-  background: var(--hero, #34e5c8);
-  opacity: 0.5;
-  clip-path: var(--step);
+  left: calc(50% - 80px);
+  width: 160px;
+  bottom: 6px;
+  height: 16px;
+  background: #0d131d;
+  box-shadow: inset 0 4px var(--hero, #34e5c8);
 }
 .lf-hub-blurb,
 .lf-hub-name,
@@ -150,7 +150,7 @@
   max-width: 440px;
   margin: 0 auto;
   font-family: "Luner Pixel", monospace;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.7;
   text-transform: uppercase;
   color: #d8e2ed;
@@ -182,7 +182,7 @@
 .lf-hub-cost {
   display: block;
   font:
-    10px/1.4 "Luner Pixel",
+    11px/1.4 "Luner Pixel",
     monospace;
 }
 .lf-hub-name {
@@ -196,7 +196,16 @@
   min-height: 20px;
   padding: 1px 1px 4px;
   color: var(--gold);
-  font-size: 9px;
+  font-size: 11px;
+}
+.lf-hub-hero[data-locked="true"] .lf-hub-cost::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  background: var(--gold);
+  transform: rotate(45deg);
 }
 .lf-hub-hero::after {
   content: "";
@@ -305,8 +314,7 @@
   color: #322305;
   font-size: 17px;
 }
-.lf-hub-room,
-.lf-hub-receipt {
+.lf-hub-room {
   border: 4px solid var(--ink);
   background: #182537;
   box-shadow:
@@ -341,7 +349,7 @@
 .lf-hub-code-box > span {
   color: #becbda;
   font:
-    9px/1.3 "Luner Pixel",
+    11px/1.3 "Luner Pixel",
     monospace;
 }
 .lf-hub-code {
@@ -355,7 +363,7 @@
 .lf-hub-copy {
   min-width: 96px;
   padding: 8px;
-  font-size: 10px;
+  font-size: 11px;
 }
 .lf-hub-join {
   display: grid;
@@ -366,7 +374,7 @@
   grid-column: 1 / -1;
   color: #d8e2ed;
   font:
-    10px/1.5 "Luner Pixel",
+    11px/1.5 "Luner Pixel",
     monospace;
 }
 .lf-hub-code-input,
@@ -391,7 +399,7 @@
 }
 .lf-hub-code-input::placeholder {
   color: #9babbe;
-  font-size: 10px;
+  font-size: 11px;
 }
 .lf-hub-join-button {
   min-width: 68px;
@@ -413,7 +421,7 @@
   margin: 0;
   color: #b3c1d1;
   font:
-    9px/1.5 "Luner Pixel",
+    11px/1.5 "Luner Pixel",
     monospace;
   text-align: center;
 }
@@ -425,42 +433,6 @@
 }
 .lf-hub-status:empty {
   display: none;
-}
-.lf-hub-receipt {
-  grid-column: 1 / -1;
-  padding: 0 12px;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-.lf-hub-receipt summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  cursor: pointer;
-  list-style: none;
-  font-family: "Luner Pixel", monospace;
-}
-.lf-hub-receipt summary::-webkit-details-marker {
-  display: none;
-}
-.lf-hub-receipt summary::after {
-  content: "+";
-  color: var(--teal);
-  font-size: 18px;
-}
-.lf-hub-receipt[open] summary::after {
-  content: "−";
-}
-.lf-hub-receipt p {
-  margin: 0 0 8px;
-}
-.lf-hub-reward {
-  color: var(--gold);
-}
-.lf-hub-receipt summary .lf-hub-reward {
-  margin-left: auto;
 }
 .lf-hub button:not(.lf-hub-hero):hover {
   filter: brightness(1.14);
@@ -487,7 +459,7 @@
   display: inline-block;
   color: var(--gold);
   font:
-    10px/1.4 "Luner Pixel",
+    11px/1.4 "Luner Pixel",
     monospace;
   padding: 3px 5px 5px;
   border: 2px solid var(--ink);
@@ -613,7 +585,7 @@
   border-color: var(--teal);
 }
 .lf-hub-forge-hint {
-  font-size: 10px;
+  font-size: 11px;
   margin: 16px 0 0;
 }
 body.lf-in-hub #rotate {
@@ -624,7 +596,7 @@ body.lf-in-hub #rotate {
     padding-right: 52px;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 600px) and (orientation: portrait) {
   .lf-hub {
     padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
       max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
@@ -649,19 +621,18 @@ body.lf-in-hub #rotate {
   }
   .lf-hub-bank {
     padding: 8px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .lf-hub-utilities {
     gap: 4px;
   }
   .lf-hub-utilities .lf-hub-button {
     min-width: 44px;
-    font-size: 10px;
+    font-size: 11px;
     padding: 8px 10px 10px;
   }
   .lf-hub-roster,
-  .lf-hub-tools,
-  .lf-hub-receipt {
+  .lf-hub-tools {
     width: 100%;
   }
   .lf-hub-roster {
@@ -686,12 +657,12 @@ body.lf-in-hub #rotate {
   }
   .lf-hub-name {
     padding-top: 7px;
-    font-size: 8px;
+    font-size: 11px;
     text-overflow: clip;
     overflow: visible;
   }
   .lf-hub-cost {
-    font-size: 8px;
+    font-size: 11px;
     min-height: 18px;
   }
   .lf-hub-go {
@@ -704,27 +675,24 @@ body.lf-in-hub #rotate {
   .lf-hub-status {
     text-align: center;
   }
-  .lf-hub-receipt {
-    font-size: 10px;
-  }
 }
-@media (max-height: 560px) and (min-width: 601px) {
+@media (max-height: 560px) and (orientation: landscape) {
   .lf-hub {
     padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
       max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .lf-hub-content {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 40vw, 300px);
     gap: 8px 24px;
   }
   .lf-hub-bank {
-    font-size: 10px;
+    font-size: 11px;
   }
   .lf-hub-logo {
-    font-size: clamp(24px, 4.6vw, 44px);
+    font-size: clamp(18px, 4vw, 44px);
   }
   .lf-hub-showcase {
-    height: clamp(76px, calc(100dvh - 286px), 170px);
+    height: clamp(76px, calc(100dvh - 236px), 170px);
   }
   .lf-hub-hero-title {
     margin: 4px 0;
@@ -741,10 +709,10 @@ body.lf-in-hub #rotate {
     height: 38px;
   }
   .lf-hub-name {
-    font-size: 9px;
+    font-size: 11px;
   }
   .lf-hub-cost {
-    font-size: 8px;
+    font-size: 11px;
     min-height: 18px;
   }
   .lf-hub-modes .lf-hub-button,
@@ -760,10 +728,7 @@ body.lf-in-hub #rotate {
     min-height: 56px;
   }
   .lf-hub-connection {
-    font-size: 8px;
-  }
-  .lf-hub-receipt {
-    font-size: 10px;
+    font-size: 11px;
   }
   .lf-hub-forge[open] {
     display: grid;
@@ -789,5 +754,10 @@ body.lf-in-hub #rotate {
   }
   .lf-hub-forge-hint {
     margin-top: 8px;
+  }
+}
+@media (max-height: 420px) and (orientation: landscape), (max-width: 480px) {
+  .lf-hub-name {
+    display: none;
   }
 }
