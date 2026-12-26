@@ -638,6 +638,7 @@ export const fighter = (
   const knight = hero === 1;
   const oracle = hero === 2;
   const scarfHue = [color, ember, ice][hero] ?? color;
+  const gemHue = [0x7d_f4_ff, ember, ice][hero] ?? ice;
   const root = new T.Group();
   scene.add(root);
 
@@ -660,7 +661,7 @@ export const fighter = (
     }
 
     add(new T.OctahedronGeometry(1).scale(0.055, 0.074, 0.025), gold, 0, 0.041, 0.147);
-    add(new T.OctahedronGeometry(1).scale(0.027, 0.045, 0.026), scarfHue, 0, 0.041, 0.158);
+    add(new T.OctahedronGeometry(1).scale(0.027, 0.045, 0.026), gemHue, 0, 0.041, 0.158);
     oval(black, 0, 0, 0, 0.178, 0.147, 0.132);
     band(gold, 0.09, 0.028, 0.171, 0.179, 0.79);
     band(navy, 0.05, 0.071, 0.176, 0.18, 0.78);
@@ -1013,7 +1014,7 @@ export const fighter = (
       }
 
       add(new T.OctahedronGeometry(1).scale(0.023, 0.091, 0.019), gold, 0, -0.074, -0.071);
-      add(new T.OctahedronGeometry(1).scale(0.014, 0.048, 0.021), scarfHue, 0, -0.074, -0.078);
+      add(new T.OctahedronGeometry(1).scale(0.014, 0.048, 0.021), gemHue, 0, -0.074, -0.078);
       oval(black, -0.044 * d, -0.359, 0.055, 0.023, 0.052, 0.022, -0.47 * d);
       oval(navy, 0, 0, 0, 0.075, 0.072, 0.073);
       band(white, -0.097, 0.188, 0.081, 0.063);
