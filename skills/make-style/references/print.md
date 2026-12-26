@@ -78,23 +78,33 @@ export const print: Style = {
 
 Pick every fill from the ink list, so nothing has to be converted. Draw line and
 shade as in [cel.md](cel.md), and waves as evenly spaced strokes. The paper is one
-grain texture over the whole view:
+grain texture in a scene of its own, so the game camera can zoom, shake and scroll
+without moving it:
 
 ```ts
-const paper = this.textures.createCanvas("paper", 256, 256)!;
-const grain = paper.context.createImageData(256, 256);
-for (let i = 0; i < grain.data.length; i += 4) {
-  const v = 225 + Math.random() * 30;
-  grain.data.set([v, v, v * 0.97, 255], i);
+class Paper extends Phaser.Scene {
+  create() {
+    const paper = this.textures.createCanvas("paper", 256, 256)!;
+    const grain = paper.context.createImageData(256, 256);
+    for (let i = 0; i < grain.data.length; i += 4) {
+      const v = 225 + Math.random() * 30;
+      grain.data.set([v, v, v * 0.97, 255], i);
+    }
+    paper.context.putImageData(grain, 0, 0);
+    paper.refresh();
+    const { height, width } = this.scale;
+    const sheet = this.add
+      .tileSprite(0, 0, width, height, "paper")
+      .setOrigin(0)
+      .setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.scale.on("resize", (size: Phaser.Structs.Size) => {
+      sheet.setSize(size.width, size.height);
+    });
+  }
 }
-paper.context.putImageData(grain, 0, 0);
-paper.refresh();
-this.add
-  .tileSprite(0, 0, this.scale.width, this.scale.height, "paper")
-  .setOrigin(0)
-  .setScrollFactor(0) // the paper stays, the world moves behind it
-  .setDepth(1000)
-  .setBlendMode(Phaser.BlendModes.MULTIPLY);
+
+// once, from the first game scene
+this.scene.add("paper", Paper, true); // drawn above every scene added before it
 ```
 
 ## Make it this game's
