@@ -60,7 +60,9 @@ const confirmRemote = async (batch: Statement[]) => {
 };
 
 const runBatchRemotely = async (file: string) => {
-  if (!(await confirmRemote(readBatch(file)))) {
+  const batch = readBatch(file);
+
+  if (!(await confirmRemote(batch))) {
     console.error("Not applied.");
 
     return 1;
@@ -70,7 +72,7 @@ const runBatchRemotely = async (file: string) => {
 
   const result = spawnSync(
     "pnpm",
-    ["exec", "cf", "d1", "query", D1_DATABASE_ID, "--batch", `@${file}`],
+    ["exec", "cf", "d1", "query", D1_DATABASE_ID, "--batch", JSON.stringify(batch)],
     { cwd: web, stdio: "inherit" },
   );
 
