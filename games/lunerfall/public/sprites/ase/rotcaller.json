@@ -1,0 +1,1030 @@
+{
+  "frames": [
+    {
+      "filename": "rotcaller 0",
+      "frame": { "x": 0, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 1",
+      "frame": { "x": 44, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 2",
+      "frame": { "x": 88, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 3",
+      "frame": { "x": 132, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 4",
+      "frame": { "x": 176, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 5",
+      "frame": { "x": 220, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 6",
+      "frame": { "x": 264, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 7",
+      "frame": { "x": 308, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 8",
+      "frame": { "x": 352, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 9",
+      "frame": { "x": 396, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 10",
+      "frame": { "x": 440, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 11",
+      "frame": { "x": 484, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "rotcaller 12",
+      "frame": { "x": 528, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 13",
+      "frame": { "x": 572, "y": 0, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 14",
+      "frame": { "x": 615, "y": 0, "w": 40, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 40, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 15",
+      "frame": { "x": 656, "y": 0, "w": 36, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 36, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 16",
+      "frame": { "x": 693, "y": 0, "w": 34, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 34, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 17",
+      "frame": { "x": 728, "y": 0, "w": 34, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 34, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 18",
+      "frame": { "x": 763, "y": 0, "w": 35, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 35, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 19",
+      "frame": { "x": 799, "y": 0, "w": 36, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 106, "w": 36, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 20",
+      "frame": { "x": 836, "y": 0, "w": 39, "h": 68 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 102, "w": 39, "h": 68 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 21",
+      "frame": { "x": 876, "y": 0, "w": 39, "h": 69 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 101, "w": 39, "h": 69 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 22",
+      "frame": { "x": 916, "y": 0, "w": 41, "h": 65 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 105, "w": 41, "h": 65 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 23",
+      "frame": { "x": 958, "y": 0, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 24",
+      "frame": { "x": 0, "y": 70, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 25",
+      "frame": { "x": 44, "y": 70, "w": 43, "h": 65 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 105, "w": 43, "h": 65 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 26",
+      "frame": { "x": 88, "y": 70, "w": 61, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 115, "y": 116, "w": 61, "h": 54 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 27",
+      "frame": { "x": 150, "y": 70, "w": 61, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 114, "y": 117, "w": 61, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 28",
+      "frame": { "x": 212, "y": 70, "w": 59, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 114, "y": 117, "w": 59, "h": 53 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 29",
+      "frame": { "x": 272, "y": 70, "w": 127, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 119, "y": 112, "w": 127, "h": 58 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 30",
+      "frame": { "x": 400, "y": 70, "w": 90, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 113, "w": 90, "h": 57 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 31",
+      "frame": { "x": 491, "y": 70, "w": 91, "h": 46 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 151, "y": 124, "w": 91, "h": 46 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 32",
+      "frame": { "x": 583, "y": 70, "w": 93, "h": 43 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 151, "y": 127, "w": 93, "h": 43 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 33",
+      "frame": { "x": 677, "y": 70, "w": 94, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 151, "y": 129, "w": 94, "h": 41 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 34",
+      "frame": { "x": 772, "y": 70, "w": 97, "h": 56 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 114, "w": 97, "h": 56 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 35",
+      "frame": { "x": 870, "y": 70, "w": 98, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 98, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 36",
+      "frame": { "x": 969, "y": 70, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 37",
+      "frame": { "x": 0, "y": 136, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 38",
+      "frame": { "x": 44, "y": 136, "w": 54, "h": 67 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 103, "w": 54, "h": 67 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 39",
+      "frame": { "x": 99, "y": 136, "w": 54, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 89, "w": 54, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 40",
+      "frame": { "x": 154, "y": 136, "w": 56, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 89, "w": 56, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 41",
+      "frame": { "x": 211, "y": 136, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 88, "w": 55, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 42",
+      "frame": { "x": 267, "y": 136, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 144, "y": 88, "w": 55, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 43",
+      "frame": { "x": 323, "y": 136, "w": 52, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 88, "w": 52, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 44",
+      "frame": { "x": 376, "y": 136, "w": 47, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 88, "w": 47, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 45",
+      "frame": { "x": 424, "y": 136, "w": 45, "h": 70 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 100, "w": 45, "h": 70 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 46",
+      "frame": { "x": 470, "y": 136, "w": 43, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 106, "w": 43, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 47",
+      "frame": { "x": 514, "y": 136, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 48",
+      "frame": { "x": 558, "y": 136, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 49",
+      "frame": { "x": 601, "y": 136, "w": 41, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 107, "w": 41, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 50",
+      "frame": { "x": 643, "y": 136, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 51",
+      "frame": { "x": 686, "y": 136, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 52",
+      "frame": { "x": 730, "y": 136, "w": 42, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 106, "w": 42, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 53",
+      "frame": { "x": 773, "y": 136, "w": 44, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 44, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 54",
+      "frame": { "x": 818, "y": 136, "w": 46, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 106, "w": 46, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 55",
+      "frame": { "x": 865, "y": 136, "w": 44, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 155, "y": 107, "w": 44, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 56",
+      "frame": { "x": 910, "y": 136, "w": 44, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 156, "y": 110, "w": 44, "h": 60 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 57",
+      "frame": { "x": 955, "y": 136, "w": 44, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 157, "y": 115, "w": 44, "h": 55 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 58",
+      "frame": { "x": 0, "y": 219, "w": 43, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 159, "y": 116, "w": 43, "h": 54 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 59",
+      "frame": { "x": 44, "y": 219, "w": 44, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 44, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 60",
+      "frame": { "x": 89, "y": 219, "w": 42, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 106, "w": 42, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 61",
+      "frame": { "x": 132, "y": 219, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 62",
+      "frame": { "x": 176, "y": 219, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 63",
+      "frame": { "x": 219, "y": 219, "w": 41, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 107, "w": 41, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 64",
+      "frame": { "x": 261, "y": 219, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 65",
+      "frame": { "x": 304, "y": 219, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 144, "y": 88, "w": 55, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 66",
+      "frame": { "x": 360, "y": 219, "w": 47, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 88, "w": 47, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 67",
+      "frame": { "x": 408, "y": 219, "w": 45, "h": 70 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 100, "w": 45, "h": 70 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 68",
+      "frame": { "x": 454, "y": 219, "w": 43, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 106, "w": 43, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 69",
+      "frame": { "x": 498, "y": 219, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 70",
+      "frame": { "x": 542, "y": 219, "w": 54, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 89, "w": 54, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 71",
+      "frame": { "x": 597, "y": 219, "w": 56, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 89, "w": 56, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 72",
+      "frame": { "x": 654, "y": 219, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 88, "w": 55, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 73",
+      "frame": { "x": 710, "y": 219, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 144, "y": 88, "w": 55, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 74",
+      "frame": { "x": 766, "y": 219, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 143, "y": 88, "w": 55, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 75",
+      "frame": { "x": 822, "y": 219, "w": 52, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 88, "w": 52, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 76",
+      "frame": { "x": 875, "y": 219, "w": 47, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 88, "w": 47, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 77",
+      "frame": { "x": 923, "y": 219, "w": 45, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 144, "y": 88, "w": 45, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 78",
+      "frame": { "x": 969, "y": 219, "w": 43, "h": 70 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 100, "w": 43, "h": 70 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 79",
+      "frame": { "x": 0, "y": 302, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 60
+    },
+    {
+      "filename": "rotcaller 80",
+      "frame": { "x": 44, "y": 302, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "rotcaller 81",
+      "frame": { "x": 88, "y": 302, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "rotcaller 82",
+      "frame": { "x": 132, "y": 302, "w": 44, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 157, "y": 115, "w": 44, "h": 55 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 83",
+      "frame": { "x": 177, "y": 302, "w": 44, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 156, "y": 110, "w": 44, "h": 60 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 84",
+      "frame": { "x": 222, "y": 302, "w": 44, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 155, "y": 107, "w": 44, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 85",
+      "frame": { "x": 267, "y": 302, "w": 46, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 106, "w": 46, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 86",
+      "frame": { "x": 314, "y": 302, "w": 44, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 44, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 87",
+      "frame": { "x": 359, "y": 302, "w": 42, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 106, "w": 42, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 88",
+      "frame": { "x": 402, "y": 302, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 89",
+      "frame": { "x": 446, "y": 302, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 90",
+      "frame": { "x": 489, "y": 302, "w": 41, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 107, "w": 41, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 91",
+      "frame": { "x": 531, "y": 302, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 92",
+      "frame": { "x": 574, "y": 302, "w": 54, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 89, "w": 54, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 93",
+      "frame": { "x": 629, "y": 302, "w": 56, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 89, "w": 56, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 94",
+      "frame": { "x": 686, "y": 302, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 88, "w": 55, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 95",
+      "frame": { "x": 742, "y": 302, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 143, "y": 88, "w": 55, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 96",
+      "frame": { "x": 798, "y": 302, "w": 47, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 142, "y": 88, "w": 47, "h": 82 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 97",
+      "frame": { "x": 846, "y": 302, "w": 45, "h": 70 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 100, "w": 45, "h": 70 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 98",
+      "frame": { "x": 892, "y": 302, "w": 43, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 106, "w": 43, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 99",
+      "frame": { "x": 936, "y": 302, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 100",
+      "frame": { "x": 980, "y": 302, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 101",
+      "frame": { "x": 0, "y": 385, "w": 41, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 107, "w": 41, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 102",
+      "frame": { "x": 42, "y": 385, "w": 42, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 107, "w": 42, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 103",
+      "frame": { "x": 85, "y": 385, "w": 43, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 43, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 104",
+      "frame": { "x": 129, "y": 385, "w": 42, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 106, "w": 42, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 105",
+      "frame": { "x": 172, "y": 385, "w": 44, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 107, "w": 44, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 106",
+      "frame": { "x": 217, "y": 385, "w": 46, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 106, "w": 46, "h": 64 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 107",
+      "frame": { "x": 264, "y": 385, "w": 44, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 155, "y": 107, "w": 44, "h": 63 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 108",
+      "frame": { "x": 309, "y": 385, "w": 44, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 156, "y": 110, "w": 44, "h": 60 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 109",
+      "frame": { "x": 354, "y": 385, "w": 44, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 157, "y": 115, "w": 44, "h": 55 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 110",
+      "frame": { "x": 399, "y": 385, "w": 43, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 159, "y": 116, "w": 43, "h": 54 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "rotcaller 111",
+      "frame": { "x": 443, "y": 385, "w": 16, "h": 13 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 167, "y": 157, "w": 16, "h": 13 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    }
+  ],
+  "meta": {
+    "image": "rotcaller.webp",
+    "size": { "w": 1024, "h": 449 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 11, "direction": "forward" },
+      { "name": "Run", "from": 12, "to": 23, "direction": "forward" },
+      { "name": "Punch", "from": 24, "to": 35, "direction": "forward" },
+      { "name": "Cast", "from": 36, "to": 46, "direction": "forward" },
+      { "name": "Sink", "from": 47, "to": 54, "direction": "forward" },
+      { "name": "Prowl", "from": 55, "to": 58, "direction": "forward" },
+      { "name": "Rise", "from": 59, "to": 68, "direction": "forward" },
+      { "name": "Roar", "from": 69, "to": 78, "direction": "forward" },
+      { "name": "Hit", "from": 79, "to": 81, "direction": "forward" },
+      { "name": "Spawn", "from": 82, "to": 98, "direction": "forward" },
+      { "name": "Death", "from": 99, "to": 111, "direction": "forward" }
+    ]
+  }
+}

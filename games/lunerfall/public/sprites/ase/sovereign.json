@@ -1,0 +1,1047 @@
+{
+  "frames": [
+    {
+      "filename": "sovereign 0",
+      "frame": { "x": 0, "y": 0, "w": 139, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 79, "w": 139, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 1",
+      "frame": { "x": 140, "y": 0, "w": 140, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 78, "w": 140, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 2",
+      "frame": { "x": 281, "y": 0, "w": 140, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 140, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 3",
+      "frame": { "x": 422, "y": 0, "w": 138, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 77, "w": 138, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 4",
+      "frame": { "x": 561, "y": 0, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 77, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 5",
+      "frame": { "x": 700, "y": 0, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 78, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 6",
+      "frame": { "x": 839, "y": 0, "w": 136, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 79, "w": 136, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 7",
+      "frame": { "x": 0, "y": 80, "w": 136, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 78, "w": 136, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 8",
+      "frame": { "x": 137, "y": 80, "w": 136, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 77, "w": 136, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 9",
+      "frame": { "x": 274, "y": 80, "w": 137, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 77, "w": 137, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 10",
+      "frame": { "x": 412, "y": 80, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 11",
+      "frame": { "x": 551, "y": 80, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 78, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 12",
+      "frame": { "x": 690, "y": 80, "w": 139, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 79, "w": 139, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 13",
+      "frame": { "x": 830, "y": 80, "w": 140, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 78, "w": 140, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 14",
+      "frame": { "x": 0, "y": 160, "w": 140, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 140, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 15",
+      "frame": { "x": 141, "y": 160, "w": 138, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 77, "w": 138, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 16",
+      "frame": { "x": 280, "y": 160, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 77, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 17",
+      "frame": { "x": 419, "y": 160, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 78, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 18",
+      "frame": { "x": 558, "y": 160, "w": 136, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 79, "w": 136, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 19",
+      "frame": { "x": 695, "y": 160, "w": 136, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 78, "w": 136, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 20",
+      "frame": { "x": 832, "y": 160, "w": 136, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 77, "w": 136, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 21",
+      "frame": { "x": 0, "y": 240, "w": 137, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 77, "w": 137, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 22",
+      "frame": { "x": 138, "y": 240, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 23",
+      "frame": { "x": 277, "y": 240, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 78, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 24",
+      "frame": { "x": 416, "y": 240, "w": 138, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 79, "w": 138, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 25",
+      "frame": { "x": 555, "y": 240, "w": 139, "h": 77 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 79, "w": 139, "h": 77 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 26",
+      "frame": { "x": 695, "y": 240, "w": 142, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 78, "w": 142, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 27",
+      "frame": { "x": 838, "y": 240, "w": 142, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 78, "w": 142, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 28",
+      "frame": { "x": 0, "y": 320, "w": 142, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 142, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 29",
+      "frame": { "x": 143, "y": 320, "w": 164, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 164, "h": 93 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 30",
+      "frame": { "x": 308, "y": 320, "w": 147, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 147, "h": 93 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 31",
+      "frame": { "x": 456, "y": 320, "w": 146, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 146, "h": 93 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 32",
+      "frame": { "x": 603, "y": 320, "w": 145, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 145, "h": 93 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 33",
+      "frame": { "x": 749, "y": 320, "w": 145, "h": 92 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 78, "w": 145, "h": 92 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 34",
+      "frame": { "x": 0, "y": 414, "w": 140, "h": 92 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 78, "w": 140, "h": 92 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 35",
+      "frame": { "x": 141, "y": 414, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 78, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 36",
+      "frame": { "x": 280, "y": 414, "w": 138, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 77, "w": 138, "h": 93 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 37",
+      "frame": { "x": 419, "y": 414, "w": 138, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 77, "w": 138, "h": 93 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 38",
+      "frame": { "x": 558, "y": 414, "w": 144, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 77, "w": 144, "h": 93 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 39",
+      "frame": { "x": 703, "y": 414, "w": 144, "h": 95 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 75, "w": 144, "h": 95 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 40",
+      "frame": { "x": 848, "y": 414, "w": 144, "h": 95 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 70, "w": 144, "h": 95 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 41",
+      "frame": { "x": 0, "y": 510, "w": 144, "h": 102 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 65, "w": 144, "h": 102 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 42",
+      "frame": { "x": 145, "y": 510, "w": 144, "h": 104 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 64, "w": 144, "h": 104 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 43",
+      "frame": { "x": 290, "y": 510, "w": 144, "h": 105 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 63, "w": 144, "h": 105 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 44",
+      "frame": { "x": 435, "y": 510, "w": 144, "h": 102 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 65, "w": 144, "h": 102 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 45",
+      "frame": { "x": 580, "y": 510, "w": 144, "h": 98 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 64, "w": 144, "h": 98 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 46",
+      "frame": { "x": 725, "y": 510, "w": 138, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 79, "w": 138, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 47",
+      "frame": { "x": 864, "y": 510, "w": 142, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 79, "w": 142, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 48",
+      "frame": { "x": 0, "y": 616, "w": 150, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 82, "w": 150, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 49",
+      "frame": { "x": 151, "y": 616, "w": 164, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 83, "w": 164, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 50",
+      "frame": { "x": 316, "y": 616, "w": 168, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 76, "y": 88, "w": 168, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 51",
+      "frame": { "x": 485, "y": 616, "w": 168, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 76, "y": 90, "w": 168, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 52",
+      "frame": { "x": 654, "y": 616, "w": 204, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 91, "w": 204, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 53",
+      "frame": { "x": 0, "y": 696, "w": 173, "h": 80 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 72, "y": 90, "w": 173, "h": 80 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 54",
+      "frame": { "x": 174, "y": 696, "w": 191, "h": 80 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 57, "y": 90, "w": 191, "h": 80 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 55",
+      "frame": { "x": 366, "y": 696, "w": 196, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 91, "w": 196, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 56",
+      "frame": { "x": 563, "y": 696, "w": 225, "h": 80 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 43, "y": 90, "w": 225, "h": 80 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 57",
+      "frame": { "x": 789, "y": 696, "w": 233, "h": 85 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 38, "y": 85, "w": 233, "h": 85 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 58",
+      "frame": { "x": 0, "y": 782, "w": 193, "h": 90 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 38, "y": 79, "w": 193, "h": 90 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 59",
+      "frame": { "x": 194, "y": 782, "w": 130, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 79, "w": 130, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 60",
+      "frame": { "x": 325, "y": 782, "w": 122, "h": 77 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 77, "w": 122, "h": 77 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 61",
+      "frame": { "x": 448, "y": 782, "w": 120, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 100, "y": 74, "w": 120, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 62",
+      "frame": { "x": 569, "y": 782, "w": 112, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 104, "y": 72, "w": 112, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 63",
+      "frame": { "x": 682, "y": 782, "w": 104, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 108, "y": 77, "w": 104, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 64",
+      "frame": { "x": 787, "y": 782, "w": 104, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 108, "y": 77, "w": 104, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 65",
+      "frame": { "x": 0, "y": 873, "w": 148, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 91, "w": 148, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 66",
+      "frame": { "x": 149, "y": 873, "w": 120, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 100, "y": 89, "w": 120, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 67",
+      "frame": { "x": 270, "y": 873, "w": 237, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 36, "y": 89, "w": 237, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 68",
+      "frame": { "x": 508, "y": 873, "w": 185, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 39, "y": 89, "w": 185, "h": 81 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 69",
+      "frame": { "x": 694, "y": 873, "w": 134, "h": 85 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 93, "y": 85, "w": 134, "h": 85 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 70",
+      "frame": { "x": 829, "y": 873, "w": 130, "h": 90 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 80, "w": 130, "h": 90 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 71",
+      "frame": { "x": 0, "y": 964, "w": 134, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 93, "y": 81, "w": 134, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 72",
+      "frame": { "x": 135, "y": 964, "w": 138, "h": 91 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 79, "w": 138, "h": 91 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 73",
+      "frame": { "x": 274, "y": 964, "w": 138, "h": 91 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 79, "w": 138, "h": 91 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 74",
+      "frame": { "x": 413, "y": 964, "w": 144, "h": 88 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 82, "w": 144, "h": 88 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 75",
+      "frame": { "x": 558, "y": 964, "w": 144, "h": 87 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 83, "w": 144, "h": 87 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 76",
+      "frame": { "x": 703, "y": 964, "w": 144, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 83, "w": 144, "h": 83 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 77",
+      "frame": { "x": 848, "y": 964, "w": 144, "h": 89 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 80, "w": 144, "h": 89 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 78",
+      "frame": { "x": 0, "y": 1056, "w": 144, "h": 92 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 75, "w": 144, "h": 92 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 79",
+      "frame": { "x": 145, "y": 1056, "w": 144, "h": 95 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 71, "w": 144, "h": 95 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 80",
+      "frame": { "x": 290, "y": 1056, "w": 138, "h": 94 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 68, "w": 138, "h": 94 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 81",
+      "frame": { "x": 429, "y": 1056, "w": 138, "h": 95 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 62, "w": 138, "h": 95 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 82",
+      "frame": { "x": 568, "y": 1056, "w": 131, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 94, "y": 78, "w": 131, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 60
+    },
+    {
+      "filename": "sovereign 83",
+      "frame": { "x": 700, "y": 1056, "w": 131, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 94, "y": 78, "w": 131, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "sovereign 84",
+      "frame": { "x": 832, "y": 1056, "w": 139, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 79, "w": 139, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "sovereign 85",
+      "frame": { "x": 0, "y": 1152, "w": 224, "h": 107 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 50, "y": 56, "w": 224, "h": 107 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 86",
+      "frame": { "x": 225, "y": 1152, "w": 221, "h": 129 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 51, "y": 33, "w": 221, "h": 129 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 87",
+      "frame": { "x": 447, "y": 1152, "w": 220, "h": 128 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 51, "y": 33, "w": 220, "h": 128 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 88",
+      "frame": { "x": 668, "y": 1152, "w": 217, "h": 125 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 52, "y": 34, "w": 217, "h": 125 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 89",
+      "frame": { "x": 0, "y": 1282, "w": 213, "h": 122 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 54, "y": 35, "w": 213, "h": 122 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 90",
+      "frame": { "x": 214, "y": 1282, "w": 195, "h": 116 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 38, "w": 195, "h": 116 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 91",
+      "frame": { "x": 410, "y": 1282, "w": 159, "h": 119 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 77, "y": 46, "w": 159, "h": 119 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 92",
+      "frame": { "x": 570, "y": 1282, "w": 144, "h": 88 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 82, "w": 144, "h": 88 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 93",
+      "frame": { "x": 715, "y": 1282, "w": 144, "h": 87 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 83, "w": 144, "h": 87 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 94",
+      "frame": { "x": 860, "y": 1282, "w": 144, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 83, "w": 144, "h": 83 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 95",
+      "frame": { "x": 0, "y": 1405, "w": 144, "h": 89 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 80, "w": 144, "h": 89 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 96",
+      "frame": { "x": 145, "y": 1405, "w": 144, "h": 92 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 75, "w": 144, "h": 92 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 97",
+      "frame": { "x": 290, "y": 1405, "w": 144, "h": 95 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 71, "w": 144, "h": 95 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 98",
+      "frame": { "x": 435, "y": 1405, "w": 138, "h": 94 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 68, "w": 138, "h": 94 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 99",
+      "frame": { "x": 574, "y": 1405, "w": 138, "h": 95 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 62, "w": 138, "h": 95 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 100",
+      "frame": { "x": 713, "y": 1405, "w": 139, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 79, "w": 139, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "sovereign 101",
+      "frame": { "x": 853, "y": 1405, "w": 138, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 79, "w": 138, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 102",
+      "frame": { "x": 0, "y": 1501, "w": 140, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 140, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 103",
+      "frame": { "x": 141, "y": 1501, "w": 140, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 140, "h": 78 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 104",
+      "frame": { "x": 282, "y": 1501, "w": 140, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 140, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 105",
+      "frame": { "x": 423, "y": 1501, "w": 140, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 77, "w": 140, "h": 79 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 106",
+      "frame": { "x": 564, "y": 1501, "w": 136, "h": 77 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 79, "w": 136, "h": 77 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 107",
+      "frame": { "x": 701, "y": 1501, "w": 159, "h": 119 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 77, "y": 46, "w": 159, "h": 119 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 108",
+      "frame": { "x": 0, "y": 1621, "w": 195, "h": 116 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 38, "w": 195, "h": 116 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 109",
+      "frame": { "x": 196, "y": 1621, "w": 213, "h": 122 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 54, "y": 35, "w": 213, "h": 122 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 110",
+      "frame": { "x": 410, "y": 1621, "w": 217, "h": 125 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 52, "y": 34, "w": 217, "h": 125 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 111",
+      "frame": { "x": 628, "y": 1621, "w": 220, "h": 128 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 51, "y": 33, "w": 220, "h": 128 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 112",
+      "frame": { "x": 0, "y": 1750, "w": 221, "h": 129 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 51, "y": 33, "w": 221, "h": 129 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "sovereign 113",
+      "frame": { "x": 222, "y": 1750, "w": 224, "h": 107 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 50, "y": 56, "w": 224, "h": 107 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    }
+  ],
+  "meta": {
+    "image": "sovereign.webp",
+    "size": { "w": 1024, "h": 1879 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 11, "direction": "forward" },
+      { "name": "Run", "from": 12, "to": 23, "direction": "forward" },
+      { "name": "Punch", "from": 24, "to": 35, "direction": "forward" },
+      { "name": "Cast", "from": 36, "to": 46, "direction": "forward" },
+      { "name": "Wave", "from": 47, "to": 58, "direction": "forward" },
+      { "name": "Leap", "from": 59, "to": 71, "direction": "forward" },
+      { "name": "Roar", "from": 72, "to": 81, "direction": "forward" },
+      { "name": "Hit", "from": 82, "to": 84, "direction": "forward" },
+      { "name": "Spawn", "from": 85, "to": 100, "direction": "forward" },
+      { "name": "Death", "from": 101, "to": 113, "direction": "forward" }
+    ]
+  }
+}

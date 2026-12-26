@@ -3,7 +3,7 @@ import type { Scene } from "phaser";
 import { Math as PhaserMath } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
-import { COLORS } from "../config.ts";
+import { COLORS, PIXEL_FONT } from "../config.ts";
 import type { Player } from "../entities/player.ts";
 import { rectsOverlap } from "../entities/player-body.ts";
 import type { NetLastStand } from "../net/snapshot.ts";
@@ -17,7 +17,9 @@ import type { SceneHooks } from "./scene-hooks.ts";
 const BLEED_DUR = 7;
 export const REVIVE_HOLD = 1.2;
 const REVIVE_RANGE = 22;
-const REVIVE_HEARTS = 2;
+
+/** What someone brought back stands up with, and what a partner lost while down leaves behind. */
+export const REVIVE_HEARTS = 2;
 
 export interface LastStandDeps {
   scene: Scene;
@@ -48,7 +50,7 @@ export class LastStand {
     if (ls && !this.run.downedNet) {
       const mine = downedId === this.seat.session?.playerId;
       sfx.downed();
-      this.banners.show(mine ? "YOU'RE DOWN — HOLD ON" : "ALLY DOWN — REVIVE!", 1800, "critical");
+      this.banners.show(mine ? "YOU'RE DOWN! HOLD ON" : "ALLY DOWN! REVIVE!", 1800, "critical");
     } else if (!ls && this.run.downedNet && hearts > 0) {
       sfx.revive();
       this.banners.show("REVIVED", 1200, "critical");
@@ -70,11 +72,11 @@ export class LastStand {
     this.run.downed = { bleedT: BLEED_DUR, pl, reviveT: 0 };
     pl.body.down();
     this.run.freeze = Math.max(this.run.freeze, 0.1);
-    this.hooks.shake(220, 0.012);
+    this.hooks.shake(0.7);
     impactRing(this.scene, pl.x, pl.y - 11, COLORS.magenta, 30);
     sfx.downed();
     this.banners.show(
-      pl === this.seat.player ? "YOU'RE DOWN — HOLD ON" : "ALLY DOWN — REVIVE!",
+      pl === this.seat.player ? "YOU'RE DOWN! HOLD ON" : "ALLY DOWN! REVIVE!",
       1800,
       "critical",
     );
@@ -118,11 +120,12 @@ export class LastStand {
     }
 
     if (ls.reviveT >= REVIVE_HOLD) {
-      this.completeRevive();
+      this.raise();
     }
   }
 
-  private completeRevive() {
+  /** Up again, whoever was down: a rescue finished, or the sun came up. */
+  raise() {
     const ls = this.run.downed;
 
     if (!ls) {
@@ -171,7 +174,13 @@ export class LastStand {
     this.g ??= this.scene.add.graphics().setDepth(66);
 
     this.label ??= this.scene.add
-      .text(0, 0, "", { color: "#34e5c8", fontFamily: "monospace", fontSize: "8px" })
+      .text(0, 0, "", {
+        color: "#f4f7fb",
+        fontFamily: PIXEL_FONT,
+        fontSize: "16px",
+        stroke: "#05070b",
+        strokeThickness: 3,
+      })
       .setOrigin(0.5, 1)
       .setDepth(66);
 
@@ -196,9 +205,9 @@ export class LastStand {
 
     const mine = downed === this.seat.player;
     this.label
+      .setVisible(this.banners.active?.kind !== "critical")
       .setPosition(x, y - 39)
-      .setText(mine ? `HOLD ON ${Math.ceil(ls.bleed)}` : `REVIVE ${Math.ceil(ls.bleed)}`)
-      .setAlpha(0.7 + Math.sin(this.scene.time.now / 200) * 0.3);
+      .setText(mine ? `HOLD ON ${Math.ceil(ls.bleed)}` : `REVIVE ${Math.ceil(ls.bleed)}`);
   }
 
   destroyUi() {

@@ -1,10 +1,12 @@
 import { FixedRate } from "@vibedgames/multiplayer";
 
+import { APART } from "../config.ts";
 import { sfx } from "../audio/sfx.ts";
 import type { HeroName } from "../data/animations.ts";
 import { HEROES } from "../data/heroes.ts";
-import { ROOM_LABEL } from "../data/rooms.ts";
 import type { CheckpointPhase } from "../net/checkpoint.ts";
+import { BURST_KINDS } from "../render/bursts.ts";
+import { fallCode } from "../render/drops.ts";
 import { GuestCopy } from "../net/guest-copy.ts";
 import type { JsonValue } from "../net/json.ts";
 import { parseHero, readNetInputs } from "../net/parse.ts";
@@ -12,7 +14,6 @@ import { encodeBoss, encodeEnemy, encodePlayer, PROJ_KINDS, runTag } from "../ne
 import type {
   NetAck,
   NetCast,
-  NetDoor,
   NetProjRow,
   NetRoom,
   NetVersus,
@@ -24,21 +25,22 @@ import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import { VS_BIOME } from "../sys/versus.ts";
-import type { RunManager } from "../sys/run.ts";
+import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { CheckpointSync } from "./checkpoint-sync.ts";
 import type { Combat } from "./combat.ts";
-import { REVIVE_HOLD } from "./last-stand.ts";
+import { REVIVE_HEARTS, REVIVE_HOLD } from "./last-stand.ts";
 import type { LastStand } from "./last-stand.ts";
-import { ROOM_PROPS } from "./room-builder.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
+import { moonfallAt } from "./siege.ts";
 import type { VersusFlow } from "./versus-flow.ts";
+import type { WorldBuilder } from "./world-builder.ts";
 
 const NET_HZ = 30;
 const CHECKPOINT_MS = 1000;
 
 interface CheckpointMark {
-  phase: CheckpointPhase["kind"] | "transition-built";
+  phase: CheckpointPhase["kind"];
   versus: NetVersus["phase"] | null;
   progress: string;
 }
@@ -58,7 +60,7 @@ const projRow: (
 
 export interface HostNetDeps {
   run: RunState;
-  expedition: RunManager;
+  director: Director;
   room: RoomState;
   seat: SeatState;
   banners: BannerHud;
@@ -66,12 +68,13 @@ export interface HostNetDeps {
   versus: VersusFlow;
   checkpoint: CheckpointSync;
   combat: Combat;
+  builder: WorldBuilder;
   hooks: SceneHooks;
 }
 
 export class HostNet {
   private readonly run: RunState;
-  private readonly expedition: RunManager;
+  private readonly director: Director;
   private readonly room: RoomState;
   private readonly seat: SeatState;
   private readonly banners: BannerHud;
@@ -79,6 +82,7 @@ export class HostNet {
   private readonly versus: VersusFlow;
   private readonly checkpoint: CheckpointSync;
   private readonly combat: Combat;
+  private readonly builder: WorldBuilder;
   private readonly hooks: SceneHooks;
   private readonly rate = new FixedRate(NET_HZ);
   private sinceCheckpoint = 0;
@@ -89,7 +93,7 @@ export class HostNet {
 
   constructor(deps: HostNetDeps) {
     this.run = deps.run;
-    this.expedition = deps.expedition;
+    this.director = deps.director;
     this.room = deps.room;
     this.seat = deps.seat;
     this.banners = deps.banners;
@@ -97,6 +101,7 @@ export class HostNet {
     this.versus = deps.versus;
     this.checkpoint = deps.checkpoint;
     this.combat = deps.combat;
+    this.builder = deps.builder;
     this.hooks = deps.hooks;
   }
 
@@ -265,7 +270,7 @@ export class HostNet {
         this.seat.player.body.revive();
       }
 
-      this.run.hearts = Math.max(this.run.hearts, 1);
+      this.run.hearts = Math.min(this.run.maxHearts, Math.max(this.run.hearts, REVIVE_HEARTS));
     }
 
     this.seat.remote?.destroy();
@@ -276,14 +281,24 @@ export class HostNet {
       this.versus.respawn();
     }
 
-    this.banners.show(this.run.match ? "CHALLENGER LEFT" : "PLAYER 2 LEFT", 1600, "critical");
+    if (this.run.match) {
+      this.versus.sayWaiting("RIVAL LEFT");
+    } else {
+      this.banners.show("PARTNER LEFT", 1600, "critical");
+    }
+
     this.hooks.updateHud();
   }
 
   private spawnRemote(id: string, hero: HeroName) {
     const index = this.seat.seats.host === id ? 0 : 1;
     const spawn = (this.run.match ? this.room.vsSpawns[index] : undefined) ?? this.room.roomSpawn;
-    this.seat.remote = this.hooks.spawnPlayer(HEROES[hero], this.room.grid, spawn.x, spawn.y);
+    this.seat.remote = this.hooks.spawnPlayer(
+      HEROES[hero],
+      this.room.grid,
+      spawn.x + (this.run.match ? 0 : APART),
+      spawn.y,
+    );
     this.seat.remoteId = id;
     this.guestCopy()?.relearn();
 
@@ -293,7 +308,8 @@ export class HostNet {
       this.banners.show("ROUND 1", 1100, "critical");
       sfx.door("local");
     } else {
-      this.banners.show("PLAYER 2 JOINED", 1000, "status");
+      this.banners.dismiss("PARTNER LEFT");
+      this.banners.show("PARTNER JOINED", 1200, "critical");
     }
   }
 
@@ -360,8 +376,17 @@ export class HostNet {
     const bought = this.room.merchantItems.filter((m) => m.bought).length;
 
     return {
-      phase: phase.kind === "transition" && phase.built ? "transition-built" : phase.kind,
-      progress: `${this.run.ownedRelics.size}:${bought}:${this.room.feature?.used ?? "-"}:${this.run.downed !== null}`,
+      phase: phase.kind,
+      progress: [
+        this.director.night,
+        this.director.phase,
+        this.run.ownedRelics.size,
+        bought,
+        this.room.fountain?.used ?? "-",
+        this.room.moonfalls.length,
+        this.room.beacon !== null,
+        this.run.downed !== null,
+      ].join(":"),
       versus: this.run.match?.phase ?? null,
     } satisfies CheckpointMark;
   }
@@ -398,8 +423,9 @@ export class HostNet {
 
     const proj: NetProjRow[] = [
       ...this.room.arrows.map((a) => projRow(a.id, "arrow", a)),
-      ...this.room.shots.map((s) => projRow(s.id, "shot", s)),
+      ...this.room.shots.map((s) => projRow(s.id, s.look, s)),
       ...this.room.hazards.map((h) => projRow(h.id, "hazard", { ...h, vy: 0 })),
+      ...this.dropRows(),
     ];
 
     return {
@@ -410,6 +436,7 @@ export class HostNet {
             flash: b.hitFlash > 0,
             flip: b.facing < 0,
             hpFrac: b.hpFrac,
+            land: b.slamAt,
             moving: Math.abs(b.vx) > 12,
             state: b.state,
             telegraph: b.telegraphing,
@@ -434,17 +461,68 @@ export class HostNet {
     } satisfies Snapshot;
   }
 
+  private dropRows() {
+    const rows = this.room.rifts.map((r) =>
+      projRow(r.id, "rift", { vx: r.left * 100, vy: 0, x: r.spawn.x, y: r.spawn.y }),
+    );
+
+    for (const p of this.room.pickups) {
+      rows.push(projRow(p.id, p.kind, { vx: 0, vy: 0, x: p.x, y: p.y }));
+    }
+
+    for (const m of this.room.moonfalls) {
+      const load = { vx: m.left * 100, vy: fallCode(m.fall) };
+      rows.push(projRow(m.id, m.landed ? "cache" : "meteor", { ...load, ...moonfallAt(m) }));
+
+      if (!m.landed) {
+        rows.push(projRow(m.markId, "mark", { ...load, x: m.x, y: m.y }));
+      }
+    }
+
+    for (const b of this.room.bolts) {
+      rows.push(projRow(b.id, "bolt", { vx: b.left * 100, vy: b.biome, x: b.x, y: b.y }));
+    }
+
+    for (const b of this.room.bursts) {
+      const load = { vx: b.r, vy: BURST_KINDS.indexOf(b.kind) };
+      rows.push(projRow(b.id, "burst", { ...load, x: b.x, y: b.y }));
+    }
+
+    const { beacon } = this.room;
+
+    if (beacon) {
+      const { id, fill, x, y } = beacon;
+      rows.push(projRow(id, "beacon", { vx: 0, vy: fill * 100, x, y }));
+    }
+
+    return rows;
+  }
+
   private encodeStatus() {
     return {
-      biome: this.run.match ? VS_BIOME : this.expedition.biome,
-      cleared: this.run.cleared,
-      depth: this.expedition.depth,
+      ...this.run.tally,
+      biome: this.run.match ? VS_BIOME : this.director.biome,
+      calm: this.director.phase === "calm",
+      clock: Math.floor(this.director.t + 0.001),
+      combo: this.run.combo,
       gold: this.run.gold,
       hearts: this.run.hearts,
       maxHearts: this.run.maxHearts,
+      night: this.director.night,
+      omen: this.director.omen,
       over: this.run.state === "dead",
+      rival: this.rivalLife(),
       score: this.run.score,
+      taken: this.run.taken,
+      tellings: this.run.told.n,
+      told: this.run.told.code,
     };
+  }
+
+  private rivalLife() {
+    const rival = this.room.enemies.find((e) => !e.body.dead && e.body.kind.behavior === "rival");
+
+    return rival ? Math.round((rival.body.hp / rival.body.fullHp) * 100) / 100 : null;
   }
 
   private encodeCast() {
@@ -463,29 +541,10 @@ export class HostNet {
   }
 
   private encodeRoom() {
-    const doors: NetDoor[] = this.room.doors.map((d) => ({
-      danger: false,
-      index: d.index,
-      label: ROOM_LABEL[d.type],
-      type: d.type,
-      x: d.x,
-      y: d.y,
-    }));
-
-    const room: NetRoom = {
-      cells: [...this.room.grid.cells],
-      cols: this.room.grid.cols,
-      doors,
+    return {
       mode: this.seat.mode === "versus" ? "vs" : "coop",
-      mustClear: this.run.mustClear,
-      propKey: this.seat.mode === "versus" ? "" : (ROOM_PROPS.get(this.expedition.type)?.key ?? ""),
-      rows: this.room.grid.rows,
+      seed: this.builder.seed,
       seq: this.room.seq,
-      spawnX: this.room.roomSpawn.x,
-      spawnY: this.room.roomSpawn.y,
-      type: this.seat.mode === "versus" ? "combat" : this.expedition.type,
-    };
-
-    return room;
+    } satisfies NetRoom;
   }
 }
