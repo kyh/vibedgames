@@ -28,7 +28,7 @@ export const settleRun = (
   return {
     ...run.tally,
     bestScore: counts ? recordBestScore(run.score) : before,
-    earned: counts ? bankRun(loadMeta(), run.gold, night, biome) : 0,
+    earned: counts ? bankRun(loadMeta(), run.taken, night, biome) : 0,
     night,
     record: counts && run.score > before,
     relics: run.ownedRelics.size,

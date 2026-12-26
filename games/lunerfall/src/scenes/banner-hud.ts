@@ -4,7 +4,7 @@ import type { Scene } from "phaser";
 import { BASE_H, BASE_W, PIXEL_FONT } from "../config.ts";
 import { canvasTexture, css } from "../render/terrain.ts";
 import type { RunState } from "../state/run-state.ts";
-import { REDUCED_MOTION } from "../sys/screen.ts";
+import { gameInset, REDUCED_MOTION } from "../sys/screen.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
 
 export type BannerKind = "status" | "objective" | "arrival" | "payoff" | "critical" | "connecting";
@@ -28,7 +28,7 @@ const BANNER_COLORS = {
 } satisfies Record<BannerKind, string>;
 
 const ROW = 44;
-const LOW_ROW = BASE_H - 34;
+const LOW_ROW = BASE_H - 46;
 const CRITICAL_ROW = 64;
 const LOW = new Set<BannerKind>(["arrival", "objective", "status"]);
 
@@ -157,7 +157,7 @@ export class BannerHud {
     const [head = "", ...rest] = entry.text.split("\n");
     const pin = this.hooks.pinScale();
     const top = entry.kind === "critical" ? CRITICAL_ROW : ROW;
-    const row = LOW.has(entry.kind) ? LOW_ROW : top;
+    const row = LOW.has(entry.kind) ? LOW_ROW - gameInset(this.scene).bottom : top;
     const y = (row - BASE_H / 2) * pin + BASE_H / 2;
     this.text
       .setText(head)

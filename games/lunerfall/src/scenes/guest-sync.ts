@@ -98,6 +98,9 @@ const dropPose = (kind: DropKind, p: ProjPose) => ({
   y: p.y,
 });
 
+const AWAY_AFTER = 1.2;
+const AWAY = "THE OTHER PLAYER IS AWAY\nHOLD ON";
+
 interface Arrival {
   receivedAt: number;
   snap: JsonValue;
@@ -152,6 +155,8 @@ export class GuestSync {
   private driftX = 0;
   private driftY = 0;
   private tickAt = 0;
+  private quiet = 0;
+  private heard = 0;
 
   constructor(deps: GuestSyncDeps) {
     this.scene = deps.scene;
@@ -217,6 +222,7 @@ export class GuestSync {
 
     this.drainInbox(sess);
     this.syncCheckpoint();
+    this.missHost(dts);
 
     if (this.run.state !== "active") {
       return;
@@ -227,6 +233,18 @@ export class GuestSync {
     this.predict(dts, frameAt, sess);
     this.renderViews();
     this.lastStand.render();
+  }
+
+  private missHost(dts: number) {
+    const heard = this.room.guest.snapT;
+    this.quiet = heard === this.heard ? this.quiet + dts : 0;
+    this.heard = heard;
+
+    if (this.quiet > AWAY_AFTER && heard > 0) {
+      this.banners.show(AWAY, 60_000, "critical");
+    } else if (this.quiet === 0) {
+      this.banners.dismiss(AWAY);
+    }
   }
 
   private drainInbox(sess: NetSession) {
@@ -319,6 +337,7 @@ export class GuestSync {
     this.room.guest.snapT = s.t;
     this.run.hearts = status.hearts;
     this.run.maxHearts = status.maxHearts;
+    this.run.taken += Math.max(0, status.gold - this.run.gold);
     this.run.gold = status.gold;
     this.run.score = status.score;
     this.run.rivalNet = status.rival;
@@ -851,7 +870,7 @@ export class GuestSync {
 
     if (next.attackStep > 0 && next.swingId > prev.swingId) {
       this.combat.showSwing(pup, next.attackStep);
-      sfx.slash();
+      sfx.slash(pup.heft(next.attackStep));
     }
 
     if (prev.diving && !next.diving && next.grounded) {

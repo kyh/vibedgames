@@ -11,6 +11,7 @@ const GRAVITY = 1400;
 const FALL_CAP = 460;
 const EPS = 0.0001;
 const SOAK = 0.16;
+const CROWD = 0.7;
 const SOAK_BITE = 0.25;
 const SOAK_DRAIN = 0.05;
 const HW = 18;
@@ -94,6 +95,7 @@ export class BossBody {
   hp: number;
   maxHp: number;
   private soaked = 0;
+  private crowd = 1;
   state: BossState = "intro";
   stateT = 0;
   phase = 1;
@@ -123,6 +125,7 @@ export class BossBody {
       hp: this.hp,
       maxHp: this.maxHp,
       soaked: this.soaked,
+      crowd: this.crowd,
       iframes: this.iframes,
       pendingAdds: structuredClone(this.pendingAdds),
       pendingMarks: structuredClone(this.pendingMarks),
@@ -154,6 +157,7 @@ export class BossBody {
     this.hp = state.hp;
     this.maxHp = state.maxHp;
     this.soaked = state.soaked;
+    this.crowd = state.crowd;
     this.state = state.state;
     this.stateT = state.stateT;
     this.phase = state.phase;
@@ -180,6 +184,19 @@ export class BossBody {
     this.kind = bossKind(biome);
     this.maxHp = Math.round((34 + biome * 20 * (1 + (biome - 1) * 0.35)) * this.kind.hpMul * might);
     this.hp = this.maxHp;
+  }
+
+  /** As much of a fight as there are players for it: one leaving or coming back keeps the share of life it had. */
+  face(players: number) {
+    if (players === this.crowd || this.dead) {
+      return;
+    }
+
+    const weight = (1 + (players - 1) * CROWD) / (1 + (this.crowd - 1) * CROWD);
+    this.crowd = players;
+    this.maxHp *= weight;
+    this.hp *= weight;
+    this.soaked *= weight;
   }
 
   get hpFrac() {

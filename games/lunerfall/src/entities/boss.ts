@@ -9,7 +9,7 @@ import { BossActing } from "../data/actor-presentation.ts";
 import type { BossAction } from "../data/actor-presentation.ts";
 import type { BossPose } from "../net/snapshot.ts";
 import { bossOrigin } from "../render/boss-art.ts";
-import { afterImage, dust } from "../sys/fx.ts";
+import { afterImage, debris, dust } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import { BossBody, CHARGE_AT, ERUPT, HUNT_END, JUMP_AT, PUNCH_AT, SINK } from "./boss-body.ts";
 import type { BossState } from "./boss-body.ts";
@@ -17,6 +17,22 @@ import { Rim } from "./rim.ts";
 
 const TELL = 0xff_4d_6d;
 const DEPTH = 9;
+const EARTH = 0x0a_0c_11;
+const CREST = 0xf4_f0_ff;
+
+const HEAP = [
+  [21, 3],
+  [16, 7],
+  [10, 10],
+  [6, 12],
+] as const;
+
+const FINS = [
+  [-9, 5],
+  [-2, 9],
+  [6, 6],
+] as const;
+
 const GHOST_EVERY = 3 / 60;
 
 const WARNED: ReadonlyMap<BossState, BossWarning> = new Map([
@@ -129,12 +145,13 @@ export class Boss {
 
     const at = Math.round(x);
     const heave = Math.floor(elapsed * 18) % 2;
-    mark.fillStyle(this.kind.tint, 0.9);
-    mark.fillRect(at - 14, y - 2 - heave, 28, 2).fillRect(at - 8, y - 5 + heave, 16, 3);
+    this.heap(at, y, heave);
 
     if (elapsed < HUNT_END) {
-      if (Math.random() < 0.3) {
-        dust(sprite.scene, x + (Math.random() - 0.5) * 24, y);
+      dust(sprite.scene, x + (Math.random() - 0.5) * 24, y);
+
+      if (Math.random() < 0.4) {
+        debris(sprite.scene, x, y - 6, EARTH, 2);
       }
 
       return;
@@ -146,6 +163,30 @@ export class Boss {
     mark.fillRect(at - wide, y - 3, 12, 3).fillRect(at + wide - 12, y - 3, 12, 3);
     mark.fillRect(at - wide, y - 12, 2, 12).fillRect(at + wide - 2, y - 12, 2, 12);
     mark.fillRect(at - 2, y - 14 - heave * 2, 4, 6).fillRect(at - 2, y - 6 - heave * 2, 4, 2);
+  }
+
+  private heap(at: number, y: number, heave: number) {
+    this.mark.fillStyle(TELL, 1);
+
+    for (const [half, up] of HEAP) {
+      this.mark.fillRect(at - half - 1, y - up - heave - 1, half * 2 + 2, up + heave + 1);
+    }
+
+    this.mark.fillStyle(EARTH, 1);
+
+    for (const [half, up] of HEAP) {
+      this.mark.fillRect(at - half, y - up - heave, half * 2, up + heave);
+    }
+
+    this.mark.fillStyle(CREST, 1).fillRect(at - 6, y - 12 - heave, 12, 2);
+
+    for (const [dx, tall] of FINS) {
+      this.mark
+        .fillStyle(CREST, 1)
+        .fillRect(at + dx, y - 11 - tall - heave, 3, tall)
+        .fillStyle(this.kind.tint, 1)
+        .fillRect(at + dx + 1, y - 10 - tall - heave, 2, tall);
+    }
   }
 
   private trail(action: BossAction, quick: boolean) {

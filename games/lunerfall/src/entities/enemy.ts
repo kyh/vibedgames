@@ -26,6 +26,7 @@ const RUN_MS = 460;
 const SHIELD_X = 13;
 const SHIELD_UP = 17;
 const STRUCK = 9.5;
+const WINDING = 9.2;
 const AIM_STEP = 13;
 
 const STRIKING: ReadonlySet<EnemyState> = new Set([
@@ -204,7 +205,8 @@ export class Enemy {
       tell(this.sprite.scene, x, y - (this.body.kind.tall ?? this.body.kind.h) - 8, TELL);
 
       if (seen || below) {
-        sfx.warn(this.body.kind.guard === undefined ? VOICES[this.body.kind.behavior] : "iron");
+        const voice = this.body.kind.guard === undefined ? VOICES[this.body.kind.behavior] : "iron";
+        sfx.warn(voice, (x - view.centerX) / (view.width / 2));
       }
     }
 
@@ -342,8 +344,9 @@ export class Enemy {
   }
 
   private lift(struck: boolean) {
-    this.sprite.setDepth(struck ? STRUCK : this.depth);
-    this.shield?.setDepth((struck ? STRUCK : this.depth) + 0.004);
+    const calm = STRIKING.has(this.was) ? WINDING + this.depth * 0.01 : this.depth;
+    this.sprite.setDepth(struck ? STRUCK : calm);
+    this.shield?.setDepth((struck ? STRUCK : calm) + 0.004);
   }
 
   /** A guest has no aim on the wire: the swoop goes for whoever it is facing. */

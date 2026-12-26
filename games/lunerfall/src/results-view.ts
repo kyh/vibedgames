@@ -65,7 +65,7 @@ const statsOf = (recap: RunRecap) => {
   ];
 
   for (const [name, value] of rows) {
-    if (value > 0 || name === "SCORE") {
+    if (value > 0 || name !== "RELICS") {
       const cell = element("div");
       cell.append(element("dt", "", name), element("dd", "", value.toLocaleString("en-US")));
       list.append(cell);

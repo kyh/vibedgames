@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
+import { sfx } from "../audio/sfx.ts";
 import { BASE_H, BASE_W, COLORS, PIXEL_FONT, TILE } from "../config.ts";
 import { AFFIXES } from "../data/affixes.ts";
 import type { Affix } from "../data/affixes.ts";
@@ -257,6 +258,7 @@ export class WorldBuilder {
     const height = world.grid.rows * TILE;
     const duel = world.districts.length === 0;
     this.sky.setPalette(pal);
+    sfx.setWorld(biome);
     this.air();
     this.stone = pal.tile;
     this.parallax = buildParallax(

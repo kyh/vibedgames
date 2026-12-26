@@ -728,13 +728,6 @@ export class EnemyBody {
     );
   }
 
-  /** Made room for in a crowd: a small step aside, never off a ledge. */
-  jostle(dx: number) {
-    if (this.grounded && this.groundAt(this.x + dx + Math.sign(dx) * this.kind.hw)) {
-      this.moveX(dx);
-    }
-  }
-
   private walk(dir: number, speed: number, dt: number) {
     if (
       this.kind.stopAtLedge &&
@@ -1052,7 +1045,7 @@ export class EnemyBody {
     const side = perch % 2 === 0 ? this.chargeDir : -this.chargeDir;
     const above = perch % 4 < 2 ? HOVER_Y : HOVER_Y - 28;
     const sway = Math.sin(this.stateT * 2.3) * 14;
-    const wantX = tx + side * HOVER_X + sway;
+    const wantX = this.grid.inside(tx + side * HOVER_X + sway, k.hw + TILE);
     const wantY = ty - above + Math.cos(this.stateT * 3.1) * 7;
     const most = k.speed * this.speedMult * (Math.abs(wantX - this.x) > 200 ? 2.4 : 1);
     const cap = (v: number) => Math.min(Math.max(v, -most), most);

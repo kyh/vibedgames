@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { mix } from "../data/biomes.ts";
 import { bossKind } from "../data/bosses.ts";
 import { BlendModes } from "phaser";
 
@@ -746,9 +747,9 @@ export const showDrop = (scene: Phaser.Scene, spr: Phaser.GameObjects.Sprite, p:
       const k = Math.min(1, Math.max(0, 1 - p.left / BOLT_TIME));
       const late = k > 0.72 && Math.floor(now * 26) % 2 === 0;
       spr
-        .setTint(late ? 0xff_ff_ff : tint)
+        .setTint(late ? 0xff_ff_ff : mix(tint, 0xff_ff_ff, 0.55))
         .setScale(1.25 - k * 0.25, 1)
-        .setAlpha(0.35 + k * 0.65);
+        .setAlpha(0.62 + k * 0.38);
 
       if (Math.random() < 0.35 + k * 0.5) {
         gather(scene, p.x, p.y - 6, tint, 16);

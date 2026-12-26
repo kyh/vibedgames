@@ -686,6 +686,45 @@ check(
   );
 }
 
+{
+  const g = testGrid();
+  const floor = FLOOR_Y / TILE;
+
+  for (let c = 8; c < 20; c += 1) {
+    g.set(c, floor - 1, c >= 12 && c < 16 ? CELL.spike : CELL.solid);
+  }
+
+  const b = new PlayerBody(g, 12 * TILE + 6, FLOOR_Y - 12, HEROES.axion.kit);
+  let pricks = 0;
+
+  for (let f = 0; f < 180; f += 1) {
+    b.buffer(NEUTRAL);
+    b.step(STEP);
+    pricks += b.pendingPrick ? 1 : 0;
+    b.pendingPrick = false;
+  }
+
+  check(
+    "a hero pressed to the wall of a spike pit is thrown over its edge, not back in",
+    pricks === 1 && b.grounded && b.y <= FLOOR_Y - TILE,
+    `${pricks} pricks, x=${b.x.toFixed(0)} y=${b.y.toFixed(0)}`,
+  );
+}
+
+{
+  const boss = new BossBody(testGrid(), 200, FLOOR_Y, 2);
+  const alone = boss.maxHp;
+  boss.face(2);
+  boss.hp *= 0.5;
+  const pair = boss.maxHp;
+  boss.face(1);
+  check(
+    "a boss is as big as its fight is crowded, and keeps its share of life",
+    pair > alone * 1.5 && Math.abs(boss.maxHp - alone) < 0.01 && Math.abs(boss.hpFrac - 0.5) < 0.01,
+    `${alone} alone, ${pair.toFixed(0)} for two`,
+  );
+}
+
 const peak = (n: number, players = 1) => pressure(n, 9, players);
 
 const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
@@ -876,16 +915,22 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
   const earned = bankRun(m, 40, 5, 2);
   check(
     "run banks shards + best night",
-    earned === 28 && m.shards === 28 && m.bestNight === 5,
+    earned === 36 && m.shards === 36 && m.bestNight === 5,
     `earned=${earned}`,
+  );
+  const pay = [2, 3, 4, 5].map((night) => bankRun({ ...m }, 0, night, 1));
+  check(
+    "each night survived pays more than the last",
+    pay.every((p, i) => i < 2 || p - (pay[i - 1] ?? 0) > (pay[i - 1] ?? 0) - (pay[i - 2] ?? 0)),
+    pay.join(", "),
   );
   check(
     "affordable unlock spends shards",
-    unlockHero(m, "riven") && isUnlocked(m, "riven") && m.shards === 8,
+    unlockHero(m, "riven") && isUnlocked(m, "riven") && m.shards === 16,
   );
   check(
     "unaffordable unlock is refused",
-    !unlockHero(m, "mooni") && !isUnlocked(m, "mooni") && m.shards === 8,
+    !unlockHero(m, "mooni") && !isUnlocked(m, "mooni") && m.shards === 16,
   );
 }
 
@@ -1385,6 +1430,7 @@ const script = (f: number) => ({
       t: 12,
     },
     dry: 4,
+    taken: 30,
     embers: 1,
     enemies: [
       {

@@ -8,7 +8,7 @@ import type { Boss } from "../entities/boss.ts";
 import type { Blast } from "../entities/boss-body.ts";
 import type { Enemy } from "../entities/enemy.ts";
 import { reachesAcross } from "../entities/enemy-body.ts";
-import type { EnemyBody, EnemyState } from "../entities/enemy-body.ts";
+import type { EnemyBody } from "../entities/enemy-body.ts";
 import type { Player } from "../entities/player.ts";
 import { PLAYER_BODY_H, onBossHead, onEnemyHead, rectsOverlap } from "../entities/player-body.ts";
 import type { AttackBox, PlayerBody, Rect } from "../entities/player-body.ts";
@@ -150,10 +150,6 @@ export interface CombatDeps {
   chrome: SceneChrome;
   hooks: SceneHooks;
 }
-
-const MINGLING: ReadonlySet<EnemyState> = new Set(["chase", "recover", "windup", "brace"]);
-const SHOULDER = 12;
-const SPREAD_RATE = 5;
 
 export class Combat {
   private readonly scene: Scene;
@@ -317,6 +313,7 @@ export class Combat {
     }
 
     const target = this.nearestPlayer(boss.body.x, boss.body.y);
+    boss.body.face(livePlayers(this.seat).length);
     boss.body.step(dt, target.x, target.y);
 
     if (boss.body.dead) {
@@ -617,7 +614,9 @@ export class Combat {
       sfx.prick();
       hitBurst(this.scene, pb.x, pb.y - 4, 1, COLORS.magenta, false);
 
-      if (this.director.night > 1) {
+      if (this.director.night === 1) {
+        this.banners.show("THE SPIKES SPARE YOU, TONIGHT ONLY", 2200, "status");
+      } else {
         this.run.tally.by = "THE SPIKES";
         this.loseHearts(1, pl);
       }
@@ -1412,25 +1411,6 @@ export class Combat {
       if (rectsOverlap(box, pl.body.hurtBox())) {
         s.hitP.add(pl);
         duel.hurt(pl, s.dmg, Math.sign(s.vx) || 1);
-      }
-    }
-  }
-
-  /** Bodies on one floor keep a shoulder's width, so a crowd stays a crowd and not one blot. */
-  spread(dt: number) {
-    const crowd = this.room.enemies.filter(
-      (e) => MINGLING.has(e.body.state) && e.body.grounded && !e.body.flies,
-    );
-
-    for (const [i, a] of crowd.entries()) {
-      for (const b of crowd.slice(i + 1)) {
-        const gap = b.body.x - a.body.x;
-
-        if (Math.abs(gap) < SHOULDER && Math.abs(b.body.y - a.body.y) < 4) {
-          const push = (SHOULDER - Math.abs(gap)) * SPREAD_RATE * dt * (gap < 0 ? -1 : 1);
-          a.body.jostle(-push);
-          b.body.jostle(push);
-        }
       }
     }
   }

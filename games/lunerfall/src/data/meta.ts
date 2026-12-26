@@ -215,8 +215,10 @@ export const unlockHero = (m: MetaState, name: HeroName) => {
   return true;
 };
 
-export const bankRun = (m: MetaState, gold: number, night: number, biome: number) => {
-  const base = Math.floor(gold / 6) + (night - 1) * 4 + (biome - 1) * 6;
+/** Moondust for a run: a little for every shard `taken`, and more for each night survived than for the one before it. */
+export const bankRun = (m: MetaState, taken: number, night: number, biome: number) => {
+  const survived = night - 1;
+  const base = Math.floor(taken / 14) + survived * (survived + 3) + (biome - 1) * 6;
   const earned = Math.round(base * (1 + upgradeLevel(m, "fortune") * 0.15));
   m.shards += earned;
   m.bestNight = Math.max(m.bestNight, night);

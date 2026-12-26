@@ -41,7 +41,7 @@ export const OMEN_KINDS = {
   vigil: {
     color: 0xff_d1_5c,
     crowd: 0.85,
-    line: "THE MOON HANGS UNTIL THE BEACON BURNS",
+    line: "LIGHT THE BEACON OR THE NIGHT RUNS LONG",
     name: "THE VIGIL",
   },
 } satisfies Record<Omen, OmenKind>;

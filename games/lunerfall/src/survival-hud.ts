@@ -18,6 +18,8 @@ export type RelicOffer = Readonly<{
   price: number;
   /** How far through kneeling for it, 0..1. */
   taking: number;
+  /** Where its plate stands, in view px down. */
+  row: number;
 }>;
 
 export type NightView = Readonly<{
@@ -28,6 +30,8 @@ export type NightView = Readonly<{
   /** How far through the phase, 0..1. */
   done: number;
   omen: Omen;
+  /** Who holds the moon that night; empty where nobody does. */
+  boss: string;
 }>;
 
 export type SurvivalHudState = Readonly<{
@@ -123,12 +127,15 @@ const TRIAL_W = 84;
 const BOSS_W = 190;
 const INK = 0x05_07_0b;
 const EMPTY = 0x2a_33_40;
+const PLATE_TALL = 56;
+const CARD_TALL = 48;
 const THIN = 0.3;
 const THIN_IN = 18;
 const THIN_OUT = 9;
 const MOON = 0xe3_ea_f6;
 const BLOOD = 0xe8_3f_a0;
 const TEAL = "#34e5c8";
+const BOSSY = 0xff_8f_c4;
 
 const clock = (seconds: number) => {
   const s = Math.max(0, Math.ceil(seconds));
@@ -140,7 +147,7 @@ const clockTitle = (night: NightView, biomeName: string) => {
   const { name } = OMEN_KINDS[night.omen];
 
   if (night.calm) {
-    return `${name === "" ? biomeName : name}  -  NIGHT ${night.night} IN`;
+    return `${night.boss || name || biomeName}  -  NIGHT ${night.night} IN`;
   }
 
   return name === "" ? `NIGHT ${night.night}` : `NIGHT ${night.night}  -  ${name}`;
@@ -243,7 +250,7 @@ export class SurvivalHud {
     this.list.tabIndex = 0;
     this.list.setAttribute("role", "region");
     this.list.setAttribute("aria-label", "Relic effects");
-    this.summary.textContent = "BUILD";
+    this.summary.textContent = "RELICS";
     this.build.append(this.summary, this.list);
     this.style.textContent = CSS;
     document.head.append(this.style);
@@ -494,7 +501,9 @@ export class SurvivalHud {
     this.title
       .setPosition(BASE_W / 2, 6 + this.inset.top)
       .setText(clockTitle(night, biomeName))
-      .setColor(omen.name === "" ? plain : css(omen.color));
+      .setColor(
+        night.boss === "" && omen.name === "" ? plain : css(omen.name === "" ? BOSSY : omen.color),
+      );
     this.time.setText(clock(night.left)).setColor(late ? TEAL : "#d8dee6");
 
     if (trial && !night.calm) {
@@ -556,9 +565,10 @@ export class SurvivalHud {
       return;
     }
 
-    const width = Math.min(260, BASE_W - 40);
+    const width = Math.min(isCoarse() ? 220 : 260, BASE_W - 40);
     const x = Math.round(BASE_W / 2);
-    const y = 52 + this.inset.top;
+    const above = 52 + this.inset.top;
+    const y = offer.row - PLATE_TALL < above + CARD_TALL ? offer.row + 12 : above;
     const short = offer.price - gold;
     this.offerTitle.setPosition(x, y).setText(offer.name.toUpperCase());
     this.offerEffect
@@ -603,7 +613,7 @@ export class SurvivalHud {
     }
 
     this.relicKey = key;
-    this.summary.textContent = `BUILD ${relics.length}`;
+    this.summary.textContent = `RELICS ${relics.length}`;
 
     const entries = relics.map((relic) => {
       const entry = document.createElement("p");

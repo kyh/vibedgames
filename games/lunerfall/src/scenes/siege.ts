@@ -101,8 +101,10 @@ const OFFER_HIGH = 20;
 /** Seconds everyone must kneel in a calm to bring the night on early. */
 export const CALL_NIGHT = 1.1;
 const BOSS_FALL = 1.15;
-const BOSS_CROWD = 0.7;
+const SPIKE_FLOAT = 12;
 const ELBOW = 20;
+const ELBOW_KIN = 26;
+const ELBOW_RATE = 110;
 const PRICE_RISE = 0.16;
 const PRICE_OWNED = 1.17;
 const SUNLIGHT = 0xff_e2_a8;
@@ -442,8 +444,7 @@ export class Siege {
       spot.x,
       spot.y,
       this.director.biome,
-      buildMight(this.run.mods, metaMods().dmg) *
-        (1 + (livePlayers(this.seat).length - 1) * BOSS_CROWD),
+      buildMight(this.run.mods, metaMods().dmg),
     );
     this.run.bossDeadT = 0;
     this.announceBoss(this.director.biome, spot.x, spot.y);
@@ -809,6 +810,13 @@ export class Siege {
       p.x = nx;
     }
 
+    if (p.vy >= 0 && this.room.grid.spikesInRect(p.x - 2, p.y, p.x + 2, p.y + SPIKE_FLOAT)) {
+      p.vy = 0;
+      p.vx *= 0.9;
+
+      return;
+    }
+
     const ny = p.y + p.vy * dt;
     const top = Math.floor(ny / TILE) * TILE;
     const crossed = p.vy > 0 && p.y <= top + 0.5;
@@ -828,7 +836,9 @@ export class Siege {
 
   private collect(p: Pickup, by: Player) {
     if (p.kind === "shard") {
-      this.run.gold += this.worth();
+      const worth = this.worth();
+      this.run.gold += worth;
+      this.run.taken += worth;
       sfx.shard(by === this.seat.player ? "local" : "routine");
     } else {
       this.heal(1, by);
@@ -994,10 +1004,11 @@ export class Siege {
     for (const [i, a] of enemies.entries()) {
       for (const b of enemies.slice(i + 1)) {
         const dx = b.body.x - a.body.x;
-        const touching = Math.abs(dx) < ELBOW && Math.abs(b.body.y - a.body.y) < 8;
+        const room = a.body.kind.behavior === b.body.kind.behavior ? ELBOW_KIN : ELBOW;
+        const touching = Math.abs(dx) < room && Math.abs(b.body.y - a.body.y) < 8;
 
         if (touching && !a.body.dead && !b.body.dead) {
-          const push = (dx === 0 ? 1 : Math.sign(dx)) * 26 * dt;
+          const push = (dx === 0 ? 1 : Math.sign(dx)) * ELBOW_RATE * (1 - Math.abs(dx) / room) * dt;
           a.body.nudge(-push);
           b.body.nudge(push);
         }

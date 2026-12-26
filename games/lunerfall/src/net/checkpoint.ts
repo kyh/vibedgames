@@ -136,6 +136,7 @@ type CheckpointBase = {
   freeze: number;
   accumulator: number;
   dry: number;
+  taken: number;
   embers: number;
   phase: CheckpointPhase;
 };
@@ -188,6 +189,7 @@ export const isPlayerCheckpoint = (v: JsonValue | undefined): v is PlayerBodyChe
     "iframes",
     "attackStep",
     "swingId",
+    "toss",
     "specialId",
     "pendingHeal",
     "attackTime",
@@ -286,6 +288,7 @@ export const isBossCheckpoint = (v: JsonValue | undefined): v is BossBodyCheckpo
     "hp",
     "maxHp",
     "soaked",
+    "crowd",
     "stateT",
     "hitFlash",
     "iframes",
@@ -499,6 +502,7 @@ const counters = (v: JsonObject) =>
     "freeze",
     "accumulator",
     "dry",
+    "taken",
     "embers",
   ]) &&
   integer(v.nextEnemyId) &&

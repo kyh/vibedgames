@@ -84,6 +84,8 @@ const DEATH_BEAT = 0.7;
 const DEATH_STOP = 0.13;
 const FELL_AT = 0.35;
 const RESULTS_AT = 1.6;
+const DAWN_SAYS = 2.3;
+const BOSS_HEAT = 0.55;
 const READ = 0.9;
 const STROLL = 90;
 const STRIDE = 46;
@@ -584,13 +586,13 @@ export class GameScene extends Scene implements SceneHooks {
             gather(this, pl.x, pl.y - 11, pl.color, 26);
           }
 
-          sfx.dash(voice());
+          sfx.channel(voice());
         }
       },
       onSwing: (step) => {
         kick(0.04, pl.body.facing);
         this.combat.showSwing(pl, step);
-        sfx.slash(voice());
+        sfx.slash(pl.heft(step), voice());
       },
       onWallJump: (side) => {
         wallSmoke(this, pl.x + side * 7, pl.y - 12, side);
@@ -872,7 +874,10 @@ export class GameScene extends Scene implements SceneHooks {
 
     const fear = this.run.hearts <= 1 ? 0.25 : 0;
     const hunted = this.rivalLife() === null ? 0 : 0.35;
-    sfx.setMood(boss ? "boss" : "night", Math.min(1, near.length / 7 + fear + hunted));
+    const crowd = near.length / 7 + fear + hunted;
+    const life = boss ? (this.bossLife()?.hpFrac ?? 1) : 1;
+    const floor = boss ? BOSS_HEAT + (1 - life) * (1 - BOSS_HEAT) : 0;
+    sfx.setMood(boss ? "boss" : "night", Math.min(1, Math.max(floor, crowd)));
   }
 
   private orbitTime(dts: number) {
@@ -1156,7 +1161,6 @@ export class GameScene extends Scene implements SceneHooks {
     this.combat.enemyOffense();
     this.lastStand.step(dt);
     this.siege.step(dt);
-    this.combat.spread(dt);
     this.combat.cullEnemies(dt);
   }
 
@@ -1293,6 +1297,7 @@ export class GameScene extends Scene implements SceneHooks {
       hearts: this.run.hearts,
       maxHearts: this.run.maxHearts,
       night: {
+        boss: bossNight && phase === "calm" ? bossKind(biome).name : "",
         calm: phase === "calm",
         done: bossNight && phase === "night" ? 1 : t / length,
         left: Number.isFinite(remaining) ? remaining : 0,
@@ -1360,13 +1365,15 @@ export class GameScene extends Scene implements SceneHooks {
 
   private nearestOffer() {
     const { player } = this.seat;
-    const near = this.siege.offerBy(player.body);
+    const settled = this.director.t > DAWN_SAYS || this.director.night === 1;
+    const near = settled ? this.siege.offerBy(player.body) : null;
 
     return near
       ? {
           desc: near.relic.desc,
           name: near.relic.name,
           price: near.price,
+          row: near.y - this.cameras.main.scrollY,
           taking: clamp01(player.body.kneel / KNEEL),
         }
       : null;

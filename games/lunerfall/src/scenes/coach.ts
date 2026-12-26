@@ -4,9 +4,10 @@ import type { Scene } from "phaser";
 import { BASE_H, BASE_W, PIXEL_FONT } from "../config.ts";
 import type { InputState } from "../sys/input.ts";
 import type { PlayerBody } from "../entities/player-body.ts";
+import { gameInset } from "../sys/screen.ts";
 
 const KEY = "lunerfall:taught";
-const ROW = BASE_H - 21;
+const FOOT = 21;
 const GAP = 11;
 const PAD = 4;
 const MARGIN = 10;
@@ -80,6 +81,7 @@ export class Coach {
       return;
     }
 
+    const row = BASE_H - FOOT - gameInset(scene).bottom;
     this.cards = LESSONS.flatMap((lesson) => {
       const label = touch ? lesson.touch : lesson.keys;
 
@@ -89,12 +91,12 @@ export class Coach {
 
       const style = { fontFamily: PIXEL_FONT, fontSize: "8px" };
 
-      const key = scene.add.text(0, ROW, label, {
+      const key = scene.add.text(0, row, label, {
         ...style,
         color: "#0a0c11",
       });
 
-      const does = scene.add.text(0, ROW, lesson.does, {
+      const does = scene.add.text(0, row, lesson.does, {
         ...style,
         color: "#f4f7fb",
         stroke: "#05070b",
@@ -102,7 +104,7 @@ export class Coach {
       });
 
       const cap = scene.add
-        .rectangle(0, ROW - 2, Math.ceil(key.width) + PAD * 2, 14, 0xd8_de_e6)
+        .rectangle(0, row - 2, Math.ceil(key.width) + PAD * 2, 14, 0xd8_de_e6)
         .setStrokeStyle(1, 0x05_07_0b);
 
       for (const part of [cap, key, does]) {

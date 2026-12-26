@@ -211,6 +211,7 @@ export class CheckpointSync {
       comboTime: this.run.comboT,
       director: this.director.checkpoint(),
       dry: this.run.dry,
+      taken: this.run.taken,
       embers: this.run.embers,
       enemies,
       fountain: this.room.fountain ? { used: this.room.fountain.used } : null,
@@ -370,6 +371,7 @@ export class CheckpointSync {
     this.run.freeze = c.freeze;
     this.run.acc = c.accumulator;
     this.run.dry = c.dry;
+    this.run.taken = c.taken;
     this.run.embers = c.embers;
   }
 

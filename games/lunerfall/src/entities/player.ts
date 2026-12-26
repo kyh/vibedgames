@@ -20,6 +20,14 @@ const DOWNED_TINT = 0x7a_84_94;
 const HURT_TINT = 0xff_b0_b0;
 const FALLEN_DEPTH = 58;
 
+const HEFT = {
+  axion: 1,
+  mooni: 1.18,
+  reaper: 0.74,
+  riven: 1.4,
+  salamander: 0.88,
+} satisfies Record<HeroName, number>;
+
 export const clipGameMs = (hero: HeroDef, clip: string) => {
   const { kit } = hero;
   const sw = kit.swings.find((s) => s.clip === clip);
@@ -41,8 +49,8 @@ export const clipGameMs = (hero: HeroDef, clip: string) => {
   return clip === "run" ? RUN_MS : null;
 };
 
-const flickers = (iframes: number, dead: boolean) =>
-  !dead && iframes > DASH_IFRAMES && Math.floor(iframes * 20) % 2 === 0;
+const flickers = (iframes: number, dead: boolean, now: number) =>
+  !dead && iframes > DASH_IFRAMES && Math.floor(now / 50) % 2 === 0;
 
 interface ClipState {
   dead: boolean;
@@ -406,7 +414,7 @@ export class Player {
   private dress({ dead, downed, iframes }: { dead: boolean; downed: boolean; iframes: number }) {
     const pale = mix(this.hero.color, 0xff_ff_ff, RIM_PALE);
 
-    if (flickers(iframes, dead)) {
+    if (flickers(iframes, dead, this.scene.time.now)) {
       this.sprite.setTint(REDUCED_MOTION.matches ? HURT_TINT : pale);
       this.sprite.setTintMode(REDUCED_MOTION.matches ? TintModes.MULTIPLY : TintModes.FILL);
     } else {
@@ -414,6 +422,13 @@ export class Player {
     }
 
     this.rim.update(pale, downed ? 0 : 1);
+  }
+
+  /** How heavy the swing of a step sounds: 1 is a plain cut, less is deeper. */
+  heft(step: number) {
+    const last = step === this.hero.kit.swings.length;
+
+    return HEFT[this.name] * (last ? 0.74 : 1 - (step - 1) * 0.05);
   }
 
   /** The last blow: this body alone stands clear of the dark, then comes apart into light. */

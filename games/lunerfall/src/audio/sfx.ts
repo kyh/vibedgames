@@ -29,7 +29,7 @@ const SFX_LIMIT = 40;
 const ROUTINE_LIMIT = 26;
 const LOCAL_LIMIT = 34;
 const MUSIC_LIMIT = 28;
-const MASTER = 0.72;
+const MASTER = 0.62;
 
 const LIMIT_BY_KIND = {
   essential: SFX_LIMIT,
@@ -119,9 +119,9 @@ export const SOUNDS = {
     tone(587, 0.24, "triangle", 0.12, { at: 0.07, slideTo: 1175 }),
   ],
   bolt: () => [
-    noise(0.05, 0.5, 3800, { pass: "highpass" }),
-    noise(0.5, 0.42, 1800, { pass: "lowpass", sweepTo: 140 }),
-    tone(96, 0.42, "sine", 0.4, { slideTo: 34 }),
+    noise(0.05, 0.27, 3800 * jitter(0.2), { pass: "highpass" }),
+    noise(0.5, 0.22, 1800 * jitter(0.3), { pass: "lowpass", sweepTo: 140 }),
+    tone(96 * jitter(0.14), 0.42, "sine", 0.21, { slideTo: 34 }),
   ],
   boom: () => [
     noise(0.03, 0.4, 2600, { pass: "highpass" }),
@@ -134,6 +134,11 @@ export const SOUNDS = {
     tone(74, 1, "sawtooth", 0.34, { cut: 700, slideTo: 44 }),
     noise(0.9, 0.3, 420, { sweepTo: 90 }),
     tone(36, 1.2, "sine", 0.4),
+  ],
+  channel: () => [
+    noise(0.3, 0.26, 420, { sweepTo: 3600 }),
+    tone(196 * jitter(0.05), 0.3, "triangle", 0.2, { slideTo: 784 }),
+    tone(98, 0.24, "sine", 0.2, { slideTo: 196 }),
   ],
   clang: () => [
     noise(0.02, 0.392, 5200, { pass: "highpass" }),
@@ -297,9 +302,10 @@ export const SOUNDS = {
     tone(130 * jitter(0.14), 0.36, "sine", 0.62, { slideTo: 34 }),
     noise(0.3, 0.38, 900 * jitter(0.24), { pass: "lowpass", sweepTo: 120 }),
   ],
-  slash: () => [
-    noise(0.13, 0.52, 3000 * jitter(0.24), { sweepTo: 800 }),
-    tone(420 * jitter(0.2), 0.08, "sine", 0.1, { slideTo: 190 }),
+  slash: (heft: number) => [
+    noise(0.13 / Math.sqrt(heft), 0.52, 3000 * heft * jitter(0.24), { sweepTo: 800 * heft }),
+    tone(420 * heft * jitter(0.2), 0.08 / heft, "sine", 0.1, { slideTo: 190 * heft }),
+    ...(heft < 0.8 ? [tone(150 * heft * jitter(0.1), 0.16, "sine", 0.26, { slideTo: 52 })] : []),
   ],
   spring: () => [
     tone(220 * jitter(0.12), 0.26, "sine", 0.24, { slideTo: 988 * jitter(0.12) }),
@@ -349,6 +355,24 @@ const LOOK_AHEAD = 0.22;
 const TICK_MS = 60;
 const MUSIC_LEVEL = 0.4;
 const STREAK_GAP = 0.9;
+const PAN_MOST = 0.6;
+const VERSE = BAR * 8;
+const KEYS = [0, -5, 2, -3, -7] as const;
+
+const inWorld = (notes: readonly Note[], biome: number) => {
+  const lift = 2 ** ((KEYS[(biome - 1) % KEYS.length] ?? 0) / 12);
+
+  return notes.map((note) =>
+    note.kind === "tone"
+      ? {
+          ...note,
+          freq: note.freq * lift,
+          slideTo: note.slideTo === undefined ? undefined : note.slideTo * lift,
+        }
+      : note,
+  );
+};
+
 const STREAK_MOST = 12;
 const SHARD_GAP = 0.06;
 const SHARD_TOP = 7;
@@ -528,6 +552,8 @@ class Sfx {
   private mood: Mood = "title";
   private want: Score = { heat: 0, mood: "title" };
   private heat = 0;
+  private world = 1;
+  private readonly verses = new Map<Mood, number>();
   private streak = 0;
   private streakAt = 0;
   private readonly warnedAt = new Map<Warning, number>();
@@ -703,7 +729,7 @@ class Sfx {
     }
   }
 
-  private play(notes: readonly Note[], kind: Kind = "routine", wet = 0.1, when?: number) {
+  private play(notes: readonly Note[], kind: Kind = "routine", wet = 0.1, side = 0, when?: number) {
     if (notes.length === 0) {
       return;
     }
@@ -745,7 +771,7 @@ class Sfx {
     const t = when ?? bus.ctx.currentTime;
 
     for (const note of notes) {
-      this.schedule(bus, phrase, note, t, wet);
+      this.schedule(bus, phrase, note, { side, t, wet });
     }
   }
 
@@ -772,9 +798,21 @@ class Sfx {
     );
   }
 
-  private schedule(bus: Bus, phrase: Phrase, note: Note, t: number, wet: number) {
-    const out = phrase.kind === "music" ? bus.music : bus.effects;
-    const { nodes, source, start } = soundNote(bus, out, note, t, wet);
+  private schedule(
+    bus: Bus,
+    phrase: Phrase,
+    note: Note,
+    { side, t, wet }: Readonly<{ side: number; t: number; wet: number }>,
+  ) {
+    const bed = phrase.kind === "music" ? bus.music : bus.effects;
+    const pan = side === 0 ? null : bus.ctx.createStereoPanner();
+    pan?.pan.setValueAtTime(Math.max(-1, Math.min(1, side)) * PAN_MOST, t);
+    pan?.connect(bed);
+    const { nodes, source, start } = soundNote(bus, pan ?? bed, note, t, wet);
+
+    if (pan) {
+      nodes.push(pan);
+    }
 
     const voice: Voice = {
       nodes,
@@ -791,8 +829,11 @@ class Sfx {
     source.addEventListener("ended", voice.onEnded, { once: true });
   }
 
-  slash(priority: SfxPriority = "routine") {
-    this.play(SOUNDS.slash(), priority);
+  slash(heft: number, priority: SfxPriority = "routine") {
+    this.play(SOUNDS.slash(heft), priority);
+  }
+  channel(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.channel(), priority, 0.2);
   }
   hit(priority: SfxPriority = "routine") {
     this.play(SOUNDS.hit(), priority);
@@ -903,12 +944,12 @@ class Sfx {
     this.play(SOUNDS.cut(), priority, 0.18);
   }
 
-  warn(who: Warning) {
+  warn(who: Warning, side = 0) {
     const now = this.bus?.ctx.currentTime ?? 0;
 
     if (now - (this.warnedAt.get(who) ?? -1) >= WARN_GAP) {
       this.warnedAt.set(who, now);
-      this.play(WARNINGS[who](), who.startsWith("boss") ? "essential" : "routine", 0.12);
+      this.play(WARNINGS[who](), who.startsWith("boss") ? "essential" : "routine", 0.12, side);
     }
   }
   blow(kind: Blow) {
@@ -940,6 +981,10 @@ class Sfx {
   }
   footstep(priority: SfxPriority = "routine") {
     this.play(SOUNDS.footstep(), priority, 0);
+  }
+
+  setWorld(biome: number) {
+    this.world = biome;
   }
 
   setMood(mood: Mood, heat = 0) {
@@ -980,6 +1025,13 @@ class Sfx {
     }, TICK_MS);
   }
 
+  private opening() {
+    const verse = this.verses.get(this.want.mood) ?? 0;
+    this.verses.set(this.want.mood, verse + 1);
+
+    return verse * VERSE;
+  }
+
   private musicTick() {
     const bus = this.ensure();
 
@@ -998,12 +1050,18 @@ class Sfx {
       const turning = this.want.mood !== this.mood;
 
       if (i === 0 || (turning && i % 4 === 0)) {
-        this.step = turning ? 0 : this.step;
+        this.step = turning ? this.opening() : this.step;
         this.mood = this.want.mood;
       }
 
       this.heat += (this.want.heat - this.heat) * 0.16;
-      this.play(scoreStep(this.step, this.mood, this.heat), "music", 0.14, this.nextAt);
+      this.play(
+        inWorld(scoreStep(this.step, this.mood, this.heat), this.world),
+        "music",
+        0.14,
+        0,
+        this.nextAt,
+      );
       this.nextAt += PACE[this.mood];
       this.step += 1;
     }

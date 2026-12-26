@@ -57,6 +57,13 @@ export class Grid {
     return cx < this.rim || cx >= this.cols - this.rim;
   }
 
+  /** That x, or the nearest one a body `off` px clear of the end walls can stand at. */
+  inside(x: number, off: number) {
+    const edge = this.rim * TILE + off;
+
+    return Math.min(Math.max(x, edge), this.cols * TILE - edge);
+  }
+
   cell(cx: number, cy: number) {
     return cx < 0 || cx >= this.cols || cy < 0 || cy >= this.rows
       ? CELL.empty

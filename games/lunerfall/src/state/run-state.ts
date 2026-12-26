@@ -42,6 +42,8 @@ export interface RunState {
   tally: Tally;
   /** Killing blows Last Ember has already turned tonight. */
   embers: number;
+  /** Shards picked up all run, spent or not: what moondust is paid on. */
+  taken: number;
   /** Kills since the last heart fell: a dry spell makes the next one likelier. */
   dry: number;
   downed: LastStandLive | null;
@@ -72,6 +74,7 @@ export const newRunState = (mods = metaMods()) =>
     downed: null,
     downedNet: null,
     dry: 0,
+    taken: 0,
     embers: 0,
     freeze: 0,
     gold: 0,

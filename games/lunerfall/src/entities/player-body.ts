@@ -172,6 +172,7 @@ export class PlayerBody {
   pendingSlam: number | null = null;
   /** Landed on spikes with nothing to save it: whoever holds authority takes the heart. */
   pendingPrick = false;
+  private toss = 0;
   /** Seconds spent holding down on firm ground: how an offering at the shrine is taken. */
   kneel = 0;
   /** Falling blade first: down and attack in the air. */
@@ -270,6 +271,7 @@ export class PlayerBody {
       specialFired: this.specialFired,
       specialId: this.specialId,
       swingId: this.swingId,
+      toss: this.toss,
       vx: this.vx,
       vy: this.vy,
       wallDir: this.wallDir,
@@ -304,6 +306,7 @@ export class PlayerBody {
     this.pendingHeal = state.pendingHeal;
     this.pendingSlam = state.pendingSlam;
     this.pendingPrick = state.pendingPrick;
+    this.toss = state.toss;
     this.diving = state.diving;
     this.diveT = state.diveT;
     this.diveY = state.diveY;
@@ -777,7 +780,8 @@ export class PlayerBody {
       }
     }
 
-    this.vx = out === 0 ? 0 : (out + Math.sign(out) * HW) / SPIKE_AIR;
+    this.toss = out === 0 ? 0 : (out + Math.sign(out) * HW) / SPIKE_AIR;
+    this.vx = this.toss;
     this.hurtStun = SPIKE_STUN;
 
     if (this.iframes <= 0) {
@@ -1020,6 +1024,7 @@ export class PlayerBody {
 
   private applyRun(dt: number, swinging: boolean, rooted: boolean) {
     const locked = this.wallLock > 0 || this.hurtStun > 0 || rooted;
+    this.toss = this.grounded || this.hurtStun <= 0 ? 0 : this.toss;
     const dir = locked ? 0 : (this.hRight ? 1 : 0) - (this.hLeft ? 1 : 0);
     const drag = this.grounded ? PLANTED : ATTACK_MOVE_MULT;
     const speedMult = swinging ? drag : 1;
@@ -1036,6 +1041,8 @@ export class PlayerBody {
         dir * MAX_RUN * speedMult,
         (this.grounded ? onFoot : AIR_ACCEL) * dt,
       );
+    } else if (this.hurtStun > 0 && this.toss !== 0) {
+      this.vx = this.toss;
     } else if (this.hurtStun <= 0) {
       this.vx = approach(this.vx, 0, (this.grounded ? GROUND_DECEL : AIR_DECEL) * dt);
     }
