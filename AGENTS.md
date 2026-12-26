@@ -43,6 +43,13 @@ with fresh secrets, adds the user Postgres runs as (sessions are root) and links
 stores without a real key. It starts no process: carry on from the quickstart. Whatever else a cloud
 session needs goes there, not in a `SessionStart` hook, which project threads never run.
 
+An app with a Vercel Blob store names it in its `.env.example`: `BLOB_STORE_ID` and, commented out,
+`VERCEL_PROJECT_ID`, `VERCEL_ORG_ID` and `VERCEL_GIT_REPO_SLUG` (this repo's name). They are ids, not
+secrets. The setup script links every app that has all four, so a new store needs those lines and no
+change to the environment. Cloud sessions then read and write the live store. The script skips ids
+that name another repo, so a new repo made from `kyh/init` never writes to init's store: replace all
+four values, or delete the lines. Never add them where this guide's own rules forbid it.
+
 ## Environment
 
 One file, two consumers. Everything lives in the repo-root `.env`; template is `.env.example`.
