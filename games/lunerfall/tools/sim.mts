@@ -784,6 +784,34 @@ check(
 }
 
 {
+  const thrust = (high: number) => {
+    const g = testGrid();
+
+    for (let k = 1; k <= high; k += 1) {
+      g.set(15, FLOOR_Y / TILE - k, CELL.solid);
+      g.set(16, FLOOR_Y / TILE - k, CELL.solid);
+    }
+
+    const boss = new BossBody(g, 200, FLOOR_Y, 3);
+    boss.restore({ ...boss.checkpoint(), facing: 1, grounded: true, state: "wave", stateT: 0 });
+
+    while (boss.pendingWaves.length === 0 && boss.state === "wave") {
+      boss.step(STEP, 290, FLOOR_Y);
+    }
+
+    return { blade: boss.attackBox()?.right ?? 0, wave: boss.pendingWaves[0]?.x ?? 0 };
+  };
+
+  const shut = thrust(2);
+  const over = thrust(1);
+  check(
+    "a boss's blade and its wave stop at a pillar, not at a step",
+    shut.blade <= 15 * TILE && shut.wave <= 15 * TILE && over.blade > 17 * TILE,
+    `pillar ${shut.blade}/${shut.wave}, step ${over.blade}`,
+  );
+}
+
+{
   const rush = (high: number) => {
     const g = testGrid();
 

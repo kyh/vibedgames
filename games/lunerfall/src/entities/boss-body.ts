@@ -35,6 +35,7 @@ export const PUNCH_AT = 0.4;
 export const CHARGE_AT = 0.4;
 const CHARGE_END = 0.82;
 const THRUST = 0.1;
+const PROBE = 4;
 export const JUMP_AT = 0.34;
 export const PUNCH_END = 0.54;
 export const PUNCH_DUR = 0.76;
@@ -266,7 +267,22 @@ export class BossBody {
     return null;
   }
 
-  private ahead(far: number) {
+  private open(far: number) {
+    const over = this.y - TILE;
+
+    for (let d = 0; d < far; d += PROBE) {
+      const x = this.x + this.facing * d;
+
+      if (this.grid.solidInRect(x - 1, over - 6, x + 1, over - 2)) {
+        return Math.max(0, d - PROBE);
+      }
+    }
+
+    return far;
+  }
+
+  private ahead(blow: number) {
+    const far = this.open(blow);
     const left = this.facing > 0 ? this.x : this.x - far;
 
     return { bottom: this.y, dmg: 1, kb: 200, left, right: left + far, top: this.y - H };
@@ -546,7 +562,7 @@ export class BossBody {
         this.pendingWaves.push({
           dmg: 1,
           vx: this.facing * (this.kind.waveSpeed + s * 22),
-          x: this.x + this.facing * (this.kind.lance ?? 20),
+          x: this.x + this.facing * this.open(this.kind.lance ?? 20),
           y: this.y - 8 - Math.abs(s) * 6,
         });
       }
