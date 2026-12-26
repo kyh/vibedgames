@@ -46,9 +46,9 @@ With the development server running and Chromium installed at /usr/bin/chromium,
 
 | Command                          | Coverage                                                                                       |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `node tools/check.mts relay`     | Eight browser clients, stubbed view, three scored rounds and a rematch                         |
+| `node tools/check.mts relay`     | Eight rendered browser clients, reduced frame rate, three scored rounds and a rematch          |
 | `node tools/check.mts net`       | Eight rendered clients with reduced pixel density and presentation rate for software rendering |
-| `node tools/check.mts migration` | Disconnect, late join, and host transfer with stubbed view                                     |
+| `node tools/check.mts migration` | Disconnect, late join, and host transfer at reduced resolution                                 |
 
 ## Production notes
 

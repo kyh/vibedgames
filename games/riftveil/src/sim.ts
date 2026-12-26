@@ -290,7 +290,9 @@ export const step = (s: Game, inputs: Input[], dt = 1 / 60) => {
     return;
   }
 
-  faceAim(s.p, inputs);
+  for (const [i, fighter] of s.p.entries()) {
+    faceAim(fighter, inputs[i]?.aim);
+  }
 
   if (s.phase === "ready") {
     if (s.time <= 0) {
@@ -312,22 +314,18 @@ export const step = (s: Game, inputs: Input[], dt = 1 / 60) => {
   results(s, alive);
 };
 
-const faceAim = (fighters: Fighter[], inputs: Input[]) => {
-  for (const [i, a] of fighters.entries()) {
-    const aim = inputs[i]?.aim;
+const faceAim = (a: Fighter, aim: Point | undefined) => {
+  if (a.h <= 0 || !aim) {
+    return;
+  }
 
-    if (a.h <= 0 || !aim) {
-      continue;
-    }
+  const dx = aim.x - a.x;
+  const dz = aim.z - a.z;
+  const distance = len(dx, dz);
 
-    const dx = aim.x - a.x;
-    const dz = aim.z - a.z;
-    const distance = len(dx, dz);
-
-    if (Number.isFinite(distance) && distance > 0.0001) {
-      a.fx = dx / distance;
-      a.fz = dz / distance;
-    }
+  if (Number.isFinite(distance) && distance > 0.0001) {
+    a.fx = dx / distance;
+    a.fz = dz / distance;
   }
 };
 
@@ -338,8 +336,7 @@ const mobilityTime = new Map([
   ["recoil", 0.145],
 ]);
 
-const defend = (s: Game, i: number, spell: Spell, move: Point) => {
-  const a = at(s.p, i);
+const dodge = (a: Fighter, spell: Spell, move: Point) => {
   const duration = mobilityTime.get(spell.kind);
 
   if (duration !== undefined) {
@@ -351,6 +348,17 @@ const defend = (s: Game, i: number, spell: Spell, move: Point) => {
     a.vz = 0;
     a.dx = useMove ? move.x : a.fx * sign;
     a.dz = useMove ? move.z : a.fz * sign;
+
+    return true;
+  }
+
+  return false;
+};
+
+const defend = (s: Game, i: number, spell: Spell, move: Point) => {
+  const a = at(s.p, i);
+
+  if (dodge(a, spell, move)) {
     event(s, "dash", a, i);
 
     return true;
@@ -373,6 +381,32 @@ const defend = (s: Game, i: number, spell: Spell, move: Point) => {
   return false;
 };
 
+const prepareBody = (a: Fighter, u: Input, dt: number) => {
+  const x = u.x !== undefined && Number.isFinite(u.x) ? u.x : 0;
+  const z = u.z !== undefined && Number.isFinite(u.z) ? u.z : 0;
+  const l = Math.max(1, len(x, z));
+  const move = { x: x / l, z: z / l };
+  a.cd = a.cd.map((c) => Math.max(0, c - dt));
+  a.dash = Math.max(0, a.dash - dt);
+  a.ward = Math.max(0, a.ward - dt);
+
+  if (a.dash > 0) {
+    return { move };
+  }
+
+  const slot = [1, 2, 3, 0].find((k) => a.cd[k] === 0 && u.keys?.[k] === true);
+
+  if (slot === undefined) {
+    return { move };
+  }
+
+  const spell = at(spellsFor(a.kit), slot);
+  const boost = slot === 1 ? 0.28 * a.up.filter((v) => v === 1).length : 0;
+  a.cd[slot] = spell.cooldown / (1 + boost);
+
+  return { move, spell };
+};
+
 const prepare = (s: Game, alive: boolean[], inputs: Input[], dt: number) => {
   const moves: Point[] = [];
   const casts = new Map<number, Spell>();
@@ -384,28 +418,12 @@ const prepare = (s: Game, alive: boolean[], inputs: Input[], dt: number) => {
 
     const a = at(s.p, i);
     const u = inputs[i] ?? {};
-    const x = u.x !== undefined && Number.isFinite(u.x) ? u.x : 0;
-    const z = u.z !== undefined && Number.isFinite(u.z) ? u.z : 0;
-    const l = Math.max(1, len(x, z));
-    const move = { x: x / l, z: z / l };
+    const { move, spell } = prepareBody(a, u, dt);
     moves[i] = move;
-    a.cd = a.cd.map((c) => Math.max(0, c - dt));
-    a.dash = Math.max(0, a.dash - dt);
-    a.ward = Math.max(0, a.ward - dt);
 
-    if (a.dash > 0) {
+    if (!spell) {
       continue;
     }
-
-    const slot = [1, 2, 3, 0].find((k) => a.cd[k] === 0 && u.keys?.[k] === true);
-
-    if (slot === undefined) {
-      continue;
-    }
-
-    const spell = at(spellsFor(a.kit), slot);
-    const boost = slot === 1 ? 0.28 * a.up.filter((v) => v === 1).length : 0;
-    a.cd[slot] = spell.cooldown / (1 + boost);
 
     if (!defend(s, i, spell, move)) {
       casts.set(i, spell);
@@ -534,6 +552,30 @@ const reflect = (s: Game, shields: Map<number, Spell>) => {
   });
 };
 
+const moveBody = (a: Fighter, { x, z }: Point, dt: number) => {
+  if (!a.dash) {
+    a.dx += (x * 5.6 - a.dx) * 0.24;
+    a.dz += (z * 5.6 - a.dz) * 0.24;
+  }
+
+  const v = a.dash ? 27 : 1;
+  a.x += (a.dx * v + a.vx) * dt;
+  a.z += (a.dz * v + a.vz) * dt;
+  a.vx *= 0.923;
+  a.vz *= 0.923;
+};
+
+export const predictMotion = (a: Fighter, input: Input, dt: number) => {
+  faceAim(a, input.aim);
+  const { move, spell } = prepareBody(a, input, dt);
+
+  if (spell) {
+    dodge(a, spell, move);
+  }
+
+  moveBody(a, move, dt);
+};
+
 const movePlayers = (s: Game, alive: boolean[], moves: Point[], dt: number) => {
   for (let i = 0; i < s.p.length; i += 1) {
     if (alive[i] !== true) {
@@ -541,18 +583,7 @@ const movePlayers = (s: Game, alive: boolean[], moves: Point[], dt: number) => {
     }
 
     const a = at(s.p, i);
-    const { x, z } = at(moves, i);
-
-    if (!a.dash) {
-      a.dx += (x * 5.6 - a.dx) * 0.24;
-      a.dz += (z * 5.6 - a.dz) * 0.24;
-    }
-
-    const v = a.dash ? 27 : 1;
-    a.x += (a.dx * v + a.vx) * dt;
-    a.z += (a.dz * v + a.vz) * dt;
-    a.vx *= 0.923;
-    a.vz *= 0.923;
+    moveBody(a, at(moves, i), dt);
 
     if (len(a.x, a.z) > s.r && !a.dash && !a.ward) {
       a.h = Math.max(0, a.h - dt * (s.time <= 0 ? 55 : 14));

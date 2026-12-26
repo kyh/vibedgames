@@ -24,6 +24,7 @@ const fighter = z.object({
 });
 
 export const worldPacket = z.object({
+  ack: z.array(z.number().nullable()).max(8),
   serial: z.int(),
   seats: z.array(z.string()).max(8),
   t: z.number(),
@@ -62,6 +63,8 @@ export const worldPacket = z.object({
 const aimAxis = z.number().min(-1000).max(1000);
 
 export const inputPacket = z.object({
+  t: z.number(),
+  serial: z.int(),
   x: z.number().optional(),
   z: z.number().optional(),
   keys: z.array(z.boolean()).length(4).optional(),

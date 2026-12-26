@@ -1,0 +1,90 @@
+import { Reconciler } from "@vibedgames/multiplayer";
+import type { Fighter, Game, Input } from "./sim.ts";
+import { at, predictMotion } from "./sim.ts";
+
+const dt = 1 / 60;
+const tickMs = 1000 * dt;
+
+export class GuestMotion {
+  private readonly correction = new Reconciler({
+    deadZone: 0.035,
+    snapDistance: 2.2,
+    smoothingMs: 85,
+    historyMs: 1500,
+  });
+  private body: Fighter | undefined;
+  private elapsed = 0;
+  private readonly history: { t: number; input: Input }[] = [];
+
+  clear() {
+    this.correction.clear();
+    this.body = undefined;
+    this.elapsed = 0;
+    this.history.length = 0;
+  }
+
+  receive(world: Game, seat: number, ack: number | null | undefined) {
+    const player = at(world.p, seat);
+
+    if (world.phase !== "fight" || player.h <= 0) {
+      this.clear();
+
+      return;
+    }
+
+    const current = this.body;
+
+    if (!current || current.kit !== player.kit) {
+      this.clear();
+      this.body = { ...player, cd: [...player.cd] };
+
+      return;
+    }
+
+    if (ack === null || ack === undefined) {
+      return;
+    }
+
+    this.correction.reconcile(player.x, player.z, ack);
+    const replay = { ...player, cd: [...player.cd] };
+
+    for (const sample of this.history) {
+      if (sample.t > ack + tickMs / 2) {
+        predictMotion(replay, sample.input, dt);
+      }
+    }
+
+    this.body = { ...replay, x: current.x, z: current.z };
+  }
+
+  advance(world: Game, seat: number, input: Input, elapsed: number, now: number) {
+    const { body } = this;
+
+    if (!body || world.phase !== "fight") {
+      return world;
+    }
+
+    this.elapsed += elapsed;
+
+    while (this.elapsed >= dt) {
+      this.elapsed -= dt;
+      const t = now - this.elapsed * 1000;
+      this.history.push({ t, input });
+
+      if (this.history.length > 90) {
+        this.history.shift();
+      }
+
+      predictMotion(body, input, dt);
+      const offset = this.correction.step(body.x, body.z, tickMs, t);
+      body.x += offset.x;
+      body.z += offset.y;
+    }
+
+    const players = [...world.p];
+    const { x, z, dx, dz, fx, fz, dash } = body;
+    players[seat] = { ...at(world.p, seat), x, z, dx, dz, fx, fz, dash };
+
+    return { ...world, p: players };
+  }
+}

@@ -3,11 +3,19 @@ import { spellsFor, heroFor } from "./heroes.ts";
 import { z as schema } from "zod";
 import { aimAt, bindAim, freePointer, lookKeys, resetSight, sight } from "./aim.ts";
 import { enableAudio, sound, windVolume } from "./audio.ts";
+import type { JsonValue } from "@vibedgames/multiplayer";
+import { GuestMotion } from "./prediction.ts";
 import { worldPacket, inputPacket, snapshot } from "./wire.ts";
 import type { Game, Input } from "./sim.ts";
 import { MultiplayerClient, FixedRate, Interpolator, lerp } from "@vibedgames/multiplayer";
 import { attachDomGamepad } from "@vibedgames/gamepad/dom";
-import { notifyGameStarted, setPauseHandlers } from "@repo/embed";
+import {
+  isEmbedded,
+  notifyGameStarted,
+  pauseGame,
+  resumeGame,
+  setPauseHandlers,
+} from "@repo/embed";
 import { publishDiagnostics } from "@vibedgames/playtest";
 import { fresh, step, ai, perks, at } from "./sim.ts";
 
@@ -117,7 +125,13 @@ let pick = -1;
 let phase = "";
 let epoch = 0;
 let room = "";
-const remote = new Map<string, { input: Input; stamp: number }>();
+const guest = new GuestMotion();
+
+const remote = new Map<
+  string,
+  { input: Input; stamp: number; serial: number; sent: number; ack: number | null; elapsed: number }
+>();
+
 let seats: string[] = [];
 let online = false;
 
@@ -137,9 +151,9 @@ const home = () => {
   epoch += 1;
   net?.destroy();
   net = null;
+  resumeGame();
   playing = false;
   online = false;
-  paused = false;
   panel.hidden = true;
   hud.hidden = true;
   menu.hidden = false;
@@ -207,8 +221,8 @@ const help = () => {
 };
 
 const begin = () => {
+  resumeGame();
   playing = true;
-  paused = false;
   hud.hidden = false;
   panel.hidden = true;
   menu.hidden = true;
@@ -283,8 +297,8 @@ let lastPacket = 0;
 const waiting = (label: string) => {
   freePointer();
   windVolume(0, 0.15);
+  resumeGame();
   playing = false;
-  paused = false;
   menu.hidden = false;
   hud.hidden = true;
   panel.hidden = true;
@@ -305,7 +319,7 @@ const waiting = (label: string) => {
       seats = [client.playerId ?? "", ...ids.filter((x) => x !== client.playerId)].slice(0, 8);
       me = 0;
       authority = net.playerId;
-      serial = Date.now();
+      serial = Math.round(net?.serverNow() ?? performance.now());
       state = match();
       remote.clear();
       begin();
@@ -335,6 +349,22 @@ const waiting = (label: string) => {
   click("#back", home);
 };
 
+const recordInput = (from: string, data: JsonValue) => {
+  const packet = inputPacket.safeParse(data);
+
+  if (seats.includes(from) && packet.success && packet.data.serial === serial) {
+    const { t, ...input } = packet.data;
+    remote.set(from, {
+      input,
+      stamp: performance.now(),
+      serial,
+      sent: t,
+      ack: remote.get(from)?.ack ?? null,
+      elapsed: 0,
+    });
+  }
+};
+
 const connect = async (id: string) => {
   if (!(await load())) {
     return;
@@ -351,11 +381,11 @@ const connect = async (id: string) => {
   }
 
   waiting("Connecting…");
-  interp = new Interpolator({ lerp: blend, delayMs: 65, maxExtrapolateMs: 50 });
+  guest.clear();
   net = new MultiplayerClient({
     host: "https://party.vibedgames.com",
     party: "vg-server",
-    room: `riftveil-heroes-${id}`,
+    room: `riftveil-heroes-v2-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
     onEvent: (type, data, from) => {
@@ -364,11 +394,7 @@ const connect = async (id: string) => {
       }
 
       if (type === "input" && net.isHost && net.players[from]) {
-        const packet = inputPacket.safeParse(data);
-
-        if (seats.includes(from) && packet.success) {
-          remote.set(from, { input: packet.data, stamp: performance.now() });
-        }
+        recordInput(from, data);
       } else if (type === "world" && from === net.hostId && !net.isHost) {
         const packet = worldPacket.safeParse(data);
 
@@ -386,6 +412,7 @@ const connect = async (id: string) => {
         if (authority !== from) {
           authority = from;
           interp.clear();
+          guest.clear();
           phase = "";
         }
 
@@ -400,14 +427,23 @@ const connect = async (id: string) => {
         if (!playing || world.serial !== serial || me !== seat) {
           ({ serial } = world);
           interp.clear();
+          guest.clear();
           me = seat;
           state = world.s;
           begin();
         }
 
-        interp.push(world.t, world.s);
+        if (interp.push(world.t, world.s)) {
+          guest.receive(world.s, seat, world.ack[seat]);
+        }
       }
     },
+  });
+  interp = new Interpolator({
+    clock: net.hostClock,
+    lerp: blend,
+    delayMs: 65,
+    maxExtrapolateMs: 50,
   });
 };
 
@@ -466,6 +502,7 @@ const network = (client: MultiplayerClient, dt: number, input: Input) => {
     remote.clear();
     phase = "";
     interp.clear();
+    guest.clear();
 
     if (!playing) {
       begin();
@@ -518,18 +555,20 @@ const syncMatch = (
         serial,
         seats,
         s: snapshot(state),
-        t: performance.now(),
+        t: client.serverNow(),
+        ack: seats.map((id) => remote.get(id)?.ack ?? null),
       };
 
       client.sendEvent("world", world, { except: playerId });
     }
   } else if (!client.isHost && playing) {
     if (rate.due(dt * 1000)) {
-      client.sendToHost("input", { ...input });
+      client.sendToHost("input", { ...input, serial, t: client.serverNow() - dt * 1000 });
       taps = {};
     }
 
-    state = interp.sample() ?? state;
+    const quiet = performance.now() - lastPacket > 550;
+    state = guest.advance(interp.sample() ?? state, me, quiet ? {} : input, dt, client.serverNow());
 
     if (performance.now() - lastPacket > 4000) {
       waiting("Waiting for host…");
@@ -537,19 +576,19 @@ const syncMatch = (
   }
 };
 
-const pause = () => {
-  if (!playing || ["end", "pick", "draw"].includes(state.phase)) {
-    return;
-  }
+const pausable = () => playing && (state.phase === "fight" || state.phase === "ready");
 
-  paused = !paused;
-
-  if (!paused) {
-    panel.hidden = true;
+const showPause = () => {
+  if (!pausable()) {
+    resumeGame();
 
     return;
   }
 
+  paused = true;
+  keys = {};
+  taps = {};
+  touch = {};
   panelText(
     online ? "Match continues online" : "Paused",
     `<p>WASD to move · Mouse to aim · Hold F to fire<br>Space to evade · Q and E cast your selected spells</p>${button(
@@ -558,25 +597,25 @@ const pause = () => {
       "primary",
     )}${button("quit", "Leave match")}`,
   );
-  click("#resume", pause);
+  click("#resume", resumeGame);
   click("#quit", home);
 };
 
 setPauseHandlers({
-  escapePauses: () => false,
-  onPause: () => {
-    if (!paused) {
-      pause();
-    }
-  },
+  escapePauses: pausable,
+  onPause: showPause,
   onResume: () => {
     if (paused) {
-      pause();
+      panel.hidden = true;
     }
+
+    paused = false;
   },
 });
 
-click("#pause", pause);
+$("#pause").hidden = isEmbedded();
+
+click("#pause", pauseGame);
 
 let keys: Record<string, boolean> = {};
 let taps: Record<string, boolean> = {};
@@ -634,10 +673,8 @@ window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
   taps[codes.indexOf(e.code)] = true;
 
-  if (e.code === "Escape") {
-    if (playing) {
-      pause();
-    } else if (document.querySelector("#loadout")) {
+  if (e.code === "Escape" && !playing) {
+    if (document.querySelector("#loadout")) {
       home();
     } else {
       panel.hidden = true;
@@ -673,8 +710,8 @@ window.addEventListener("blur", () => {
   touch = {};
   taps = {};
 
-  if (!online && !paused) {
-    pause();
+  if (!online && pausable()) {
+    pauseGame();
   }
 });
 
@@ -766,7 +803,7 @@ const results = (s: Game) => {
     if (rematch) {
       click("#again", () => {
         state = match();
-        serial = Date.now();
+        serial = Math.round(net?.serverNow() ?? performance.now());
         begin();
       });
     }
@@ -811,7 +848,7 @@ const updatePanel = (s: Game) => {
   pick = -1;
 
   if (phase === "pick" || phase === "end") {
-    paused = false;
+    resumeGame();
     results(s);
   } else if (!paused) {
     panel.hidden = true;
@@ -948,7 +985,14 @@ const inputFor = (i: number, u: Input, t: number) => {
 
   const packet = remote.get(id);
 
-  return packet && t - packet.stamp < 550 ? packet.input : {};
+  if (!packet || packet.serial !== serial || t - packet.stamp >= 550) {
+    return {};
+  }
+
+  packet.elapsed += 1000 / 60;
+  packet.ack = packet.sent + packet.elapsed;
+
+  return packet.input;
 };
 
 const tick = () => {

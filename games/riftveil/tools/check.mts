@@ -6,14 +6,16 @@ const mode = process.argv[2] ?? "";
 const portable = process.env.PORTABLE ?? "";
 
 const openPage = async (browser: Browser, url: string, hero = 0) => {
+  const reduced = ["relay", "migration", "handoff", "net"].includes(mode);
+
   const page = await browser.newPage({
     viewport: { width: 840, height: 500 },
-    deviceScaleFactor: mode === "net" ? 0.25 : 1,
+    deviceScaleFactor: reduced ? 0.2 : 1,
   });
 
   page.setDefaultTimeout(180_000);
 
-  if (mode === "net") {
+  if (reduced) {
     await page.addInitScript(() => {
       const frame = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = (fn) =>
@@ -30,15 +32,6 @@ const openPage = async (browser: Browser, url: string, hero = 0) => {
       console.log(message.text().slice(0, 140));
     }
   });
-
-  if (["relay", "migration", "handoff"].includes(mode)) {
-    await page.route("**/src/view.ts*", async (route) => {
-      await route.fulfill({
-        contentType: "application/javascript",
-        body: "export function draw(s,i){return Math.atan2(s.p[i].fx,-s.p[i].fz)} export function reset(){}",
-      });
-    });
-  }
 
   if (portable) {
     await page.route("**/*", async (route) => {
@@ -215,9 +208,14 @@ const practice = async (page: Page) => {
   await page.click("#confirm");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 1.6);
   await page.screenshot({ path: "/tmp/arena.png" });
+  await page.click("#pause");
+  await page.click("#resume");
   await page.keyboard.down("f");
   await page.keyboard.down("e");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 3.9);
+  await page.waitForFunction(() =>
+    window.__GAME_DIAGNOSTICS__.state.events.some((event) => event.i === 0 && event.k === "flare"),
+  );
   await page.screenshot({ path: "/tmp/fight.png" });
   console.log(await snapshot(page));
 };

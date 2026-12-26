@@ -6,7 +6,7 @@ All 22 tests passed, covering the nine fighter kits and their different cooldown
 
 ## Manual aim and selection
 
-A two-client relay match confirmed that a right-side touch drag changed facing without moving the guest, and the host received the guest’s ground cast at the indicated range. In Chromium, a standalone practice match with external requests blocked equipped Varr with Meteor and Recoil, then cast Meteor with Q. Eight live relay clients with rendering stubbed selected all three fighter types. Each client verified its own assigned kit and seat. All eight agreed on three scored rounds and reset for a rematch.
+A two-client relay match confirmed that a right-side touch drag changed facing without moving the guest, and the host received the guest’s ground cast at the indicated range. In Chromium, a standalone practice match with external requests blocked equipped Varr with Meteor and Recoil, then cast Meteor with Q. Eight live clients rendered the game at reduced pixel density and presentation rate. The tournament used all three fighters. Each client verified its own assigned kit and seat. All eight agreed on three scored rounds and reset for a rematch. Seat 6 held host authority at the rematch. An embedded browser match verified keyboard aim and casting after clicking Resume following a wrapper pause and after a second pause and resume via Escape.
 
 ## Earlier live relay checks
 
