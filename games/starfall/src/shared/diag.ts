@@ -1,7 +1,7 @@
 import { isPlaytestRequested, publishDiagnostics, publishTestHooks } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 import { newTiers } from "./upgrades.ts";
-import type { Tiers } from "./upgrades.ts";
+import type { Path, Tiers } from "./upgrades.ts";
 
 /** True when the playtest surface (hooks, manifest, rich senses) is live. */
 export const PLAYTEST_SURFACE = import.meta.env.DEV || isPlaytestRequested();
@@ -79,6 +79,12 @@ export interface Diagnostics {
   rock: Contact | null;
   /** Pieces of ore aboard. */
   ore: number;
+  /** The nearest shop (inside its rim nothing can hurt you), or null. */
+  shop: Contact | null;
+  /** In a shop: guns are off, and `buyable` can be bought. */
+  docked: boolean;
+  /** Upgrade paths whose next tier the ore aboard pays for. */
+  buyable: Path[];
   /** Distance from the ship to each arena wall. */
   walls: { left: number; right: number; up: number; down: number };
   /** Viewport in CSS px and camera zoom: the ship sits at its centre, so a
@@ -93,7 +99,9 @@ export const diag: Diagnostics = {
   alive: false,
   beacon: null,
   beams: 0,
+  buyable: [],
   complete: false,
+  docked: false,
   entities: 0,
   firing: false,
   frame: 0,
@@ -107,6 +115,7 @@ export const diag: Diagnostics = {
   score: 0,
   shield: 0,
   shieldMax: 0,
+  shop: null,
   target: null,
   threats: [],
   tiers: newTiers(),

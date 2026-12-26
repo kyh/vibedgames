@@ -359,6 +359,23 @@ try {
 
   step("restart from each side", "death → re-entry (no rematch concept)");
 
+  await until(guest, () => window.__starfall?.summary().alive, "guest flying");
+  await guest.evaluate(() => {
+    window.__starfall?.grantOre(40, 0, 0);
+    window.__starfall?.setShield(0);
+  });
+  const wreck = await ship(guest);
+  await until(host, () => (window.__starfall?.summary().shards ?? 0) > 0, "the hold spilled");
+  assert.deepEqual(
+    Object.values(await guest.evaluate(() => window.__starfall?.summary().hold ?? {})),
+    [0, 0, 0],
+    "the dead ship kept its ore",
+  );
+  await host.evaluate(([x, y]) => window.__starfall?.warp(x, y), [wreck.x, wreck.y] as const);
+  await until(host, () => (window.__starfall?.summary().hold.IRON ?? 0) > 0, "host looted it");
+  await until(guest, () => window.__starfall?.summary().alive, "guest back after the raid");
+  step("a death drops the hold for a rival to take");
+
   await untilArg(
     host,
     (chunk) =>
@@ -499,6 +516,67 @@ try {
   );
   step("reconnect: prediction during blip, host continuity");
 
+  await late.evaluate(() => {
+    const spot = window.__starfall?.summary().shops[1];
+    window.__starfall?.grantOre(60, 0, 0);
+    window.__starfall?.warp(spot?.x ?? 0, spot?.y ?? 0);
+  });
+  await until(late, () => window.__starfall?.summary().docked, "late docked");
+  assert.equal(await late.evaluate(() => window.__starfall?.buy("miner")), true, "bought a tier");
+  await untilArg(
+    guest,
+    (id) => JSON.stringify(window.__starfall?.client?.players[id]?.state ?? {}).includes('"up":4'),
+    "host sees the bought tier",
+    lateId,
+  );
+  step("a shop sells an upgrade and everyone sees it");
+
+  await guest.evaluate(() => {
+    const game = window.__starfall;
+    game?.setArenaEpoch(game.summary().now - 599_000);
+  });
+  await inSequence([guest, late], async (page) => {
+    await until(page, () => window.__starfall?.summary().round.idx === 1, "round turned");
+    await until(page, () => window.__starfall?.summary().alive, "dropped into the new round");
+    const { hold, round, tiers } = await summary(page);
+    assert.deepEqual(tiers, { gunner: 0, miner: 0, raider: 0, tank: 0 }, "upgrades start over");
+    assert.equal(Object.keys(hold).length, 0, "the hold starts over");
+    assert.equal(round.score, 0, "the score starts over");
+  });
+  const turnedMap = [0, 0, MAP_PX, 140] as const;
+  assert.deepEqual(
+    await late.evaluate(rockOver, turnedMap),
+    await guest.evaluate(rockOver, turnedMap),
+    "both on the same new map",
+  );
+  const block = await late.evaluate(solidChunk);
+  assert.ok(block, "no solid chunk on the new map");
+  const vein = [block.x + 150, block.y + 150] as const;
+  await late.evaluate(([x, y]) => {
+    for (let i = 0; i < 4; i += 1) {
+      window.__starfall?.cut(x, y, 60, 40);
+    }
+  }, vein);
+  const worn = await late.evaluate(rockAt, vein);
+  await untilArg(
+    guest,
+    ([x, y, want]) => window.__starfall?.rock(x, y) === want,
+    "digging carries over in the new round",
+    [...vein, worn] as const,
+  );
+  await untilArg(
+    guest,
+    (chunk) => {
+      const saved = JSON.stringify(window.__starfall?.client?.sharedState?.tr ?? {});
+
+      return saved.includes('"n":1') && saved.includes(`"${chunk}":`);
+    },
+    "the new round's wear is saved as its own",
+    block.id,
+    40_000,
+  );
+  step("a new round: new map, fresh ships, nothing carried over");
+
   const whole = [0, 0, MAP_PX, 60] as const;
 
   const standing = async () => {
@@ -521,22 +599,25 @@ try {
     bait,
   );
 
-  await late.evaluate((id) => {
-    const client = window.__starfall?.client;
-    const t = (client?.serverNow() ?? 0) - 5000;
+  await late.evaluate(
+    ([id, size]) => {
+      const client = window.__starfall?.client;
+      const t = (client?.serverNow() ?? 0) - 5000;
 
-    for (let y = 200; y < MAP_PX; y += 400) {
-      const c: number[] = [];
+      for (let y = 200; y < size; y += 400) {
+        const c: number[] = [];
 
-      for (let x = 200; x < MAP_PX; x += 400) {
-        c.push(x, y, 460, 62, x, y, 460, 62);
+        for (let x = 200; x < size; x += 400) {
+          c.push(x, y, 460, 62, x, y, 460, 62);
+        }
+
+        client?.sendEvent("cut", { c, n: 1, t });
       }
 
-      client?.sendEvent("cut", { c, t });
-    }
-
-    window.__starfall?.scene.netSendEvent("intents", { h: [["e", id, 1e6]] });
-  }, bait);
+      window.__starfall?.scene.netSendEvent("intents", { h: [["e", id, 1e6]] });
+    },
+    [bait, MAP_PX] as const,
+  );
   await untilArg(
     guest,
     (id) => window.__starfall?.scene.world.enemies.some((e) => e.id === id) !== true,

@@ -68,14 +68,14 @@ export const tierName = (path: Path, tier: number) =>
 type Cost = readonly (readonly [kind: number, count: number])[];
 
 const COSTS: readonly Cost[] = [
-  [[ORE_IRON, 25]],
+  [[ORE_IRON, 30]],
   [
-    [ORE_IRON, 40],
-    [ORE_LUMEN, 20],
+    [ORE_IRON, 60],
+    [ORE_LUMEN, 30],
   ],
   [
-    [ORE_LUMEN, 40],
-    [ORE_CORE, 12],
+    [ORE_LUMEN, 70],
+    [ORE_CORE, 20],
   ],
 ];
 

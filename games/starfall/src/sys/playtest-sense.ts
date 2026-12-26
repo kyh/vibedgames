@@ -3,6 +3,7 @@ import type { SharedState } from "../shared/constants.ts";
 import type { Contact, Diagnostics, Target } from "../shared/diag.ts";
 import type { Terrain } from "../shared/terrain.ts";
 import { ORE_SPECS } from "../shared/ore.ts";
+import { PATHS, offer } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 
 const ENEMY_PRIORITY_RANGE = 520;
@@ -155,6 +156,16 @@ export const senseSurroundings = (
   );
   const face = terrain.nearestRock(me.x, me.y, ROCK_SENSE);
   diag.rock = face ? contact("rock", face.x - me.x, face.y - me.y) : null;
+
+  const shop = nearest(
+    terrain.shops.map((s) => contact("shop", s.x - me.x, s.y - me.y)),
+    1,
+    (c) => c.dist,
+  );
+
+  diag.shop = shop[0] ?? null;
+  diag.docked = terrain.shopAt(me.x, me.y) !== null;
+  diag.buyable = PATHS.filter((path) => offer(pilot.tiers, pilot.hold, path) === "ready");
   diag.walls.left = Math.round(pilot.shipX);
   diag.walls.right = Math.round(world.playW - pilot.shipX);
   diag.walls.up = Math.round(pilot.shipY);

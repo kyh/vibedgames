@@ -28,7 +28,8 @@ import type {
   Vec,
 } from "../shared/constants.ts";
 import { ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
-import type { LooseOre } from "../shared/terrain.ts";
+import { CELL } from "../shared/terrain.ts";
+import type { LooseOre, Terrain } from "../shared/terrain.ts";
 import { gunLevel } from "../shared/upgrades.ts";
 import type { Path, Tiers } from "../shared/upgrades.ts";
 
@@ -112,8 +113,13 @@ export interface StarfallDevHooks {
   cut: (x: number, y: number, radius: number, power: number) => number;
   /** How solid the rock is at a point (above 0 blocks). */
   rock: (x: number, y: number) => number;
-  /** The nearest rock face to a point, and the loose ore round it. */
-  survey: (x: number, y: number, reach: number) => { face: Vec | null; loose: LooseOre[] };
+  /** The nearest rock face to a point, the nearest ore still in rock, and the
+   *  loose ore round it. */
+  survey: (
+    x: number,
+    y: number,
+    reach: number,
+  ) => { face: Vec | null; vein: Vec | null; loose: LooseOre[] };
 }
 
 declare global {
@@ -121,6 +127,25 @@ declare global {
     __starfall?: StarfallDevHooks;
   }
 }
+
+const nearestVein = (terrain: Terrain, x: number, y: number, reach: number) => {
+  let best: Vec | null = null;
+  let bestDist = reach;
+
+  for (let j = Math.floor((y - reach) / CELL); j <= (y + reach) / CELL; j += 1) {
+    for (let i = Math.floor((x - reach) / CELL); i <= (x + reach) / CELL; i += 1) {
+      const at = { x: (i + 0.5) * CELL, y: (j + 0.5) * CELL };
+      const dist = Math.hypot(at.x - x, at.y - y);
+
+      if (dist < bestDist && terrain.oreIn(i, j) > 0) {
+        best = at;
+        bestDist = dist;
+      }
+    }
+  }
+
+  return best;
+};
 
 export const installDevHooks = (scene: SceneInternals) => {
   if (!import.meta.env.DEV) {
@@ -386,6 +411,7 @@ export const installDevHooks = (scene: SceneInternals) => {
     survey: (x, y, reach) => ({
       face: scene.rocks.terrain.nearestRock(x, y, reach),
       loose: [...scene.rocks.terrain.looseNear(x, y, reach)],
+      vein: nearestVein(scene.rocks.terrain, x, y, reach),
     }),
     warp: (x: number, y: number) => {
       scene.pilot.shipX = x;
