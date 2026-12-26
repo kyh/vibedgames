@@ -165,9 +165,6 @@ export const SPILL_LIFETIME_MS = 45_000;
 /** Pieces a dead ship's hold breaks into, at most. */
 export const SPILL_PIECES_MAX = 15;
 
-/** Most ore of one kind a death can drop (a tampered client's ceiling). */
-export const SPILL_COUNT_MAX = 400;
-
 /** One spill per ship in this long. */
 export const SPILL_GAP_MS = 2000;
 

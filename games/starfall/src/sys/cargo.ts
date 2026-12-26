@@ -1,7 +1,7 @@
 import { sfx } from "../audio/sfx.ts";
 import type { HostIntents } from "../net/intents.ts";
 import { SALVAGE_MULT, SPILL_LIFETIME_MS } from "../shared/constants.ts";
-import { ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
+import { HOLD_KIND_MAX, ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
 import { oreYield, spillHold } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Progression } from "./progression.ts";
@@ -96,7 +96,7 @@ export class Cargo {
     }
 
     const { hold } = this.pilot;
-    hold.set(kind, (hold.get(kind) ?? 0) + count);
+    hold.set(kind, Math.min(HOLD_KIND_MAX, (hold.get(kind) ?? 0) + count));
     this.streak = now - this.lastBankedAt < STREAK_MS ? Math.min(STREAK_MAX, this.streak + 1) : 0;
     this.lastBankedAt = now;
     this.progress.addPoints(spec.points * count);

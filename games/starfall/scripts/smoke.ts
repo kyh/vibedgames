@@ -32,7 +32,7 @@ import {
   readStandings,
   toSim,
 } from "../src/net/world-wire.ts";
-import { ORE_IRON } from "../src/shared/ore.ts";
+import { HOLD_KIND_MAX, ORE_IRON } from "../src/shared/ore.ts";
 import {
   burstLifetime,
   burstStage,
@@ -708,7 +708,7 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   intents.asteroidHit("rock0001", 1 / 3);
   intents.shotConsumed("shot0001");
   intents.pull(10, 20, 800);
-  intents.spill(100, 200, new Map([[ORE_IRON, 12]]));
+  intents.spill(100, 200, new Map([[ORE_IRON, HOLD_KIND_MAX]]));
   intents.flush(inboxLink, 3);
   assert.deepEqual(delivered, {
     hits: [
@@ -718,7 +718,7 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
     pulls: [{ ms: 800, x: 10, y: 20 }],
     shots: ["shot0001"],
     round: 3,
-    spill: { ore: new Map([[ORE_IRON, 12]]), x: 100, y: 200 },
+    spill: { ore: new Map([[ORE_IRON, HOLD_KIND_MAX]]), x: 100, y: 200 },
   });
   inboxLink.destroy();
   console.log("PASS a frame's intents reach the host as one batch");

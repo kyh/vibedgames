@@ -1,5 +1,4 @@
-import { SPILL_COUNT_MAX } from "../shared/constants.ts";
-import { ORE_SPECS } from "../shared/ore.ts";
+import { HOLD_KIND_MAX, ORE_SPECS } from "../shared/ore.ts";
 import type { Hold } from "../shared/ore.ts";
 import type { Link } from "../state/link.ts";
 import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
@@ -97,7 +96,7 @@ const readSpill = (raw: WireValue | undefined) => {
     const count = Math.floor(wireNum(raw[i + 2]) ?? 0);
 
     if (count > 0) {
-      ore.set(kind, Math.min(SPILL_COUNT_MAX, count));
+      ore.set(kind, Math.min(HOLD_KIND_MAX, count));
     }
   }
 
