@@ -68,7 +68,8 @@ const FALL_NEAR = 130;
 const FALL_FAR = 430;
 const CACHE_SHARDS = 14;
 const DUST_SHARDS = 5;
-const BEACON_TIME = 13;
+const BLOOD_PAY = 2;
+const BEACON_TIME = 12;
 const BEACON_FADE = 70;
 const BEACON_NEAR = 150;
 const BEACON_FAR = 460;
@@ -76,7 +77,7 @@ const BEACON_WIDE = 6;
 const BEACON_BLAST = 130;
 const VIGIL_DMG = 6;
 const STORM_SPREAD = 150;
-const STORM_BOLTS = 3;
+const STORM_BOLTS = 4;
 const RIVAL_STRAY = 2.2;
 const RIVAL_SHARDS = 14;
 const RIVAL_GROWTH = 5;
@@ -93,8 +94,8 @@ const STALL_NEAR = 46;
 export const KNEEL = 0.32;
 const BOSS_FALL = 1.15;
 const ELBOW = 15;
-const PRICE_RISE = 0.22;
-const PRICE_CLIMB = 0.12;
+const PRICE_RISE = 0.16;
+const PRICE_CLIMB = 0.09;
 const SUNLIGHT = 0xff_e2_a8;
 
 const hunts = (e: Enemy) => e.body.flies || e.body.kind.behavior === "rival";
@@ -170,6 +171,7 @@ export class Siege {
       ? []
       : this.director.step(dt, {
           alive,
+          beacon: this.room.beacon !== null,
           count: (name) =>
             this.room.enemies.filter((e) => !e.body.dead && e.body.kind.name === name).length +
             this.room.rifts.filter((r) => r.spawn.name === name).length,
@@ -329,7 +331,7 @@ export class Siege {
   private lightBeacon() {
     this.setBeacon({ ...this.randomGround(BEACON_NEAR, BEACON_FAR, BEACON_WIDE), fill: 0 });
     sfx.vigil();
-    this.banners.show("THE LANTERN IS LIT\nSTAND IN ITS LIGHT TO EARN A RELIC", 2200, "objective");
+    this.banners.show("LIGHT THE BEACON\nSTAND BESIDE IT AND HOLD YOUR GROUND", 2200, "objective");
   }
 
   setBeacon(at: { x: number; y: number; fill: number }) {
@@ -364,7 +366,7 @@ export class Siege {
     this.burst("vigil", x, y - 14, BEACON_BLAST);
     this.hooks.blast(x, y - 14, BEACON_BLAST, VIGIL_DMG, LAMP);
     this.addMoonfall({ fall: "relic", landed: true, left: REWARD_LIFE, x, y });
-    this.banners.show("THE VIGIL IS KEPT\nTAKE YOUR RELIC", 2000, "payoff");
+    this.banners.show("THE BEACON BURNS\nTAKE YOUR RELIC", 2000, "payoff");
   }
 
   private dropBeacon() {
@@ -515,12 +517,15 @@ export class Siege {
     const past = this.director.night - 1;
     const rise = 1 + PRICE_RISE * past + PRICE_CLIMB * past * past;
     const offers = pickOffers(this.builder.altars.length, this.run.ownedRelics);
+    const least = Math.min(...offers.map((o) => o.price));
 
     for (const [i, relic] of offers.entries()) {
       const at = this.builder.altars[i];
 
       if (at) {
-        const price = Math.round(relic.price * rise);
+        const full = Math.round(relic.price * rise);
+        const gift = past === 1 && relic.price === least;
+        const price = gift ? Math.max(1, Math.min(full, this.run.gold)) : full;
         this.builder.buildMerchantItem(relic, at.x, at.y, price, false);
       }
     }
@@ -697,7 +702,8 @@ export class Siege {
       this.run.dry = 0;
     }
 
-    this.scatter(x, y, worth, lucky ? 1 : 0);
+    const pay = this.director.omen === "blood" ? worth * BLOOD_PAY : worth;
+    this.scatter(x, y, pay, lucky ? 1 : 0);
   }
 
   private stepPickups(dt: number) {
@@ -970,7 +976,8 @@ export class Siege {
     this.room.enemies.splice(i, 1);
   }
 
-  private comeBack(e: Enemy, prey: Player) {
+  /** It steps out of the dark again, near its prey. */
+  comeBack(e: Enemy, prey: Player) {
     const side = Math.sign(e.body.x - prey.x) || 1;
     const spot = spotBeside(this.room.grid, prey, side);
     endDrop(this.scene, { code: 0, kind: "rift", left: 0, x: e.body.x, y: e.body.y });

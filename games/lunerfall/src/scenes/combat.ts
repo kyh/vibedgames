@@ -56,10 +56,10 @@ const ARROW_GRAV = 150;
 const CLAIM_REACH = 28;
 const SIGHT_X = 226;
 const SIGHT_Y = 128;
-const SLAM_REACH = 34;
-const SLAM_GROWTH = 40;
+const SLAM_REACH = 18;
+const SLAM_GROWTH = 58;
 const SLAM_UP = 30;
-const SLAM_DOWN = 14;
+const SLAM_DOWN = 46;
 const ARC_REACH = 130;
 const SLOW_BEAT = 0.5;
 const COMBO_CAP = 20;
@@ -82,6 +82,8 @@ const EMBER_GLOW = 0xff_7a_3c;
 const STORM = 0xb9_9c_ff;
 const MOONLIGHT = 0xcf_e2_ff;
 const STORM_WARN = 0.8;
+const STOP_MOST = 0.2;
+const STOP_REFILL = 0.14;
 
 const turns = (night: number, players: number) => ({
   archer: 1 + Math.floor(night / 3) + players - 1,
@@ -149,6 +151,7 @@ export class Combat {
   private readonly hooks: SceneHooks;
   lastCrit = false;
   private held = 0;
+  private stopLeft = STOP_MOST;
   /** Seconds the moons have been circling. */
   moonT = 0;
   private bossMoonAt = 0;
@@ -166,6 +169,16 @@ export class Combat {
     this.siege = deps.siege;
     this.chrome = deps.chrome;
     this.hooks = deps.hooks;
+  }
+
+  /** Holds the world on a blow, out of a purse that empties in a brawl: a crowd never turns into a slideshow. */
+  stop(seconds: number) {
+    const more = Math.min(seconds - this.run.freeze, this.stopLeft);
+
+    if (more > 0) {
+      this.stopLeft -= more;
+      this.run.freeze += more;
+    }
   }
 
   private dmgOut(base: number) {
@@ -187,7 +200,7 @@ export class Combat {
 
     popText(this.scene, x, y - 6, "CRIT", "#ffd15c");
     hitSpark(this.scene, x, y, 0xff_d1_5c, 10);
-    this.run.freeze = Math.max(this.run.freeze, 0.06);
+    this.stop(0.06);
   }
 
   nearestPlayer(x: number, y: number) {
@@ -213,6 +226,7 @@ export class Combat {
   /** Move the crowd, handing out turns to attack to those the target can see. */
   stepEnemies(dt: number) {
     this.held = Math.max(0, this.held - dt);
+    this.stopLeft = Math.min(STOP_MOST, this.stopLeft + STOP_REFILL * dt);
     const left = turns(this.director.night, livePlayers(this.seat).length);
 
     for (const { body } of this.room.enemies) {
@@ -238,10 +252,20 @@ export class Combat {
         !body.flies &&
         this.room.grid.spikesInRect(body.x - 4, body.y - 6, body.x + 4, body.y)
       ) {
-        body.perish();
-        hitBurst(this.scene, body.x, body.y - 6, 1, COLORS.magenta, true);
-        this.slain(e);
+        this.impale(e);
       }
+    }
+  }
+
+  private impale(e: Enemy) {
+    const { body } = e;
+    hitBurst(this.scene, body.x, body.y - 6, 1, COLORS.magenta, true);
+
+    if (body.kind.behavior === "rival") {
+      this.siege.comeBack(e, this.nearestPlayer(body.x, body.y));
+    } else {
+      body.perish();
+      this.slain(e);
     }
   }
 
@@ -309,7 +333,7 @@ export class Combat {
     this.bossDefeatFx(x, y, this.director.biome);
     sfx.boom("essential");
     this.hooks.shake(1);
-    this.run.freeze = Math.max(this.run.freeze, 0.16);
+    this.stop(0.16);
     this.run.slow = 1.1;
     this.siege.hush();
     this.run.score += 120 * this.director.biome;
@@ -348,7 +372,7 @@ export class Combat {
     groundShock(this.scene, b.x, b.y + 6, b.r, tint);
     sfx.boom();
     this.hooks.shakeAt(b.x, b.y, 0.55);
-    this.run.freeze = Math.max(this.run.freeze, 0.07);
+    this.stop(0.07);
 
     for (const pl of livePlayers(this.seat)) {
       if (!pl.body.dead && Math.hypot(pl.x - b.x, pl.y - PLAYER_BODY_H / 2 - b.y) < b.r + 8) {
@@ -375,8 +399,8 @@ export class Combat {
       impactRing(this.scene, boss.body.x, boss.body.y - 22, boss.body.kind.tint, 40);
     }
 
-    this.run.freeze = Math.max(this.run.freeze, boss.body.dead ? 0.12 : 0.04);
-    this.hooks.shake(0.16, dir);
+    this.stop(boss.body.dead ? 0.2 : 0.06);
+    this.hooks.shake(boss.body.dead ? 0.8 : 0.2, dir);
   }
 
   spawnHazard(x: number, y: number, vx: number, dmg: number) {
@@ -435,10 +459,6 @@ export class Combat {
 
   onSpecialFx(kind: string, pl: Player = this.seat.player) {
     this.showSpecial(kind, pl.x, pl.y, pl.body.facing, pl.color, pl === this.seat.player);
-
-    if (kind === "aoe") {
-      this.run.freeze = Math.max(this.run.freeze, 0.06);
-    }
   }
 
   showSpecial(
@@ -580,7 +600,7 @@ export class Combat {
       a.spr.destroy();
       this.room.arrows.splice(i, 1);
       this.siege.burst("cut", a.x, a.y);
-      this.run.freeze = Math.max(this.run.freeze, 0.03);
+      this.stop(0.03);
 
       if (this.run.mods.mirror > 0) {
         const home = Math.sign(-a.vx) || pl.body.facing;
@@ -746,7 +766,7 @@ export class Combat {
   private slam(pl: Player, power: number) {
     const { x, y } = pl.body;
     const reach = this.slamReach(power);
-    const dmg = Math.round((1 + power * 2) * (1 + this.run.mods.dive * 0.5));
+    const dmg = Math.round((1 + power * 2.4) * (1 + this.run.mods.dive * 0.5));
     let struck = 0;
 
     for (const e of this.room.enemies) {
@@ -771,12 +791,12 @@ export class Combat {
       struck += 1;
     }
 
-    if (this.run.mods.thunder > 0 && power > 0.2) {
+    if (this.run.mods.thunder > 0) {
       this.callThunder(x, y);
     }
 
     if (struck > 0) {
-      this.run.freeze = Math.max(this.run.freeze, 0.05 + power * 0.05);
+      this.stop(0.05 + power * 0.05);
     }
   }
 
@@ -803,7 +823,7 @@ export class Combat {
 
     const gave = body.block(blow.heavy === true ? 2 : 1, blow.dir);
     this.siege.burst(gave ? "crack" : "clang", x, y);
-    this.run.freeze = Math.max(this.run.freeze, gave ? 0.09 : 0.04);
+    this.stop(gave ? 0.09 : 0.04);
 
     return true;
   }
@@ -819,8 +839,8 @@ export class Combat {
 
     this.critFeedback(body.x, y);
     hitBurst(this.scene, body.x - dir * 4, y, dir, color, heavy || body.dead || this.lastCrit);
-    this.run.freeze = Math.max(this.run.freeze, body.dead ? 0.1 : 0.05);
-    this.hooks.shake(body.dead ? 0.24 : 0.13, dir);
+    this.stop(body.dead ? 0.1 : 0.05);
+    this.hooks.shake(body.dead ? 0.42 : 0.16, dir * (body.dead ? 0.8 : 0.5));
 
     if (body.dead) {
       this.slain(e, dir);
@@ -846,7 +866,8 @@ export class Combat {
   }
 
   private playerSwing(pl: Player, ab: AttackBox, hit: Set<Enemy>) {
-    this.sweep(pl, ab, hit, { heavy: pl.finishes(pl.body.attackStep) });
+    const { attackStep, diving } = pl.body;
+    this.sweep(pl, ab, hit, { breaks: diving, heavy: diving || pl.finishes(attackStep) });
   }
 
   private playerSpecial(pl: Player, sb: AttackBox, hit: Set<Enemy>) {
@@ -922,7 +943,7 @@ export class Combat {
     impactRing(this.scene, e.body.x, e.body.y - e.body.kind.h, COLORS.white, 14);
     const dir = Math.sign(pb.vx) || 1;
     this.strike(e, { breaks: true, color: COLORS.white, dir, dmg: 2, heavy: true, kb: 60 });
-    this.run.freeze = Math.max(this.run.freeze, 0.07);
+    this.stop(0.07);
 
     if (this.run.mods.quake > 0) {
       this.quake(e);
@@ -946,7 +967,7 @@ export class Combat {
 
   private stompBoss(pb: PlayerBody) {
     this.hitBoss(1, Math.sign(pb.vx) || 1, COLORS.white);
-    this.run.freeze = Math.max(this.run.freeze, 0.06);
+    this.stop(0.06);
   }
 
   enemyOffense() {
@@ -1010,7 +1031,7 @@ export class Combat {
 
   private enemyBlast(b: Blast, eb: EnemyBody) {
     this.showEnemyBlast(b, eb.kind.h);
-    this.run.freeze = Math.max(this.run.freeze, 0.06);
+    this.stop(0.06);
 
     for (const pl of livePlayers(this.seat)) {
       const near = Math.hypot(pl.x - b.x, pl.y - eb.kind.h / 2 - b.y) < b.r;
@@ -1141,7 +1162,7 @@ export class Combat {
     }
 
     this.run.hearts -= dmg;
-    this.run.freeze = Math.max(this.run.freeze, 0.08);
+    this.stop(0.08);
 
     if (this.run.hearts <= 0 && this.run.embers < this.run.mods.ember) {
       this.run.embers += 1;

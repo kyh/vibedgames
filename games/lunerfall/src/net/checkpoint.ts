@@ -206,6 +206,7 @@ export const isPlayerCheckpoint = (v: JsonValue | undefined): v is PlayerBodyChe
     "dashTime",
     "dashCd",
     "wallLock",
+    "wallAgo",
     "dashDirX",
     "dashDirY",
     "landVy",
@@ -234,6 +235,7 @@ export const isPlayerCheckpoint = (v: JsonValue | undefined): v is PlayerBodyChe
   ]) &&
   face(v.facing) &&
   (v.pendingSlam === null || isJsonNumber(v.pendingSlam)) &&
+  (v.wallWas === -1 || v.wallWas === 0 || v.wallWas === 1) &&
   (v.wallDir === -1 || v.wallDir === 0 || v.wallDir === 1) &&
   (v.pendingShot === null ||
     (projectile(v.pendingShot) && isJsonObject(v.pendingShot) && isJsonNumber(v.pendingShot.dmg)));

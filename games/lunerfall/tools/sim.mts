@@ -205,7 +205,7 @@ console.log("lunerfall physics sim\n");
   check("i-frames active during dash", b.iframes > 0 && b.dashing);
   run(b, 9, { right: true });
   const dist = b.x - x0;
-  check("dash covers 35–60px", dist > 35 && dist < 60, `${dist.toFixed(1)}px`);
+  check("dash covers 78–95px", dist > 78 && dist < 95, `${dist.toFixed(1)}px`);
 }
 
 {
@@ -557,7 +557,13 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
   const cues: { t: number; cue: Cue }[] = [];
 
   for (let t = 0; t < seconds; t += STEP) {
-    for (const cue of d.step(STEP, { alive: 0, count: () => 0, grid: world.grid, players: [at] })) {
+    for (const cue of d.step(STEP, {
+      alive: 0,
+      beacon: false,
+      count: () => 0,
+      grid: world.grid,
+      players: [at],
+    })) {
       cues.push({ cue, t });
     }
   }
@@ -1179,7 +1185,7 @@ const script = (f: number) => ({
     "special readiness: idle body is ready",
     specialReadiness({
       ...readiness,
-      attackStep: 0,
+      striking: false,
       dashTime: 0,
       dead: false,
       downed: false,
@@ -1192,7 +1198,7 @@ const script = (f: number) => ({
     "special readiness: cooldown reports remaining",
     specialReadiness({
       ...readiness,
-      attackStep: 0,
+      striking: false,
       dashTime: 0,
       dead: false,
       downed: false,
@@ -1203,7 +1209,7 @@ const script = (f: number) => ({
   );
   check(
     "special readiness: a downed body is busy",
-    specialReadiness({ ...readiness, downed: true, specialCd: 0 }).kind === "busy",
+    specialReadiness({ ...readiness, downed: true, specialCd: 0, striking: false }).kind === "busy",
   );
 
   const room: NetRoom = { mode: "coop", seed: 77, seq: 3 };
@@ -1726,7 +1732,7 @@ const script = (f: number) => ({
 }
 
 {
-  const cuesOf = (omen: Omen) => {
+  const cuesOf = (omen: Omen, unlit = false) => {
     const d = new Director();
     const world = genWorld(5);
     d.begin(6);
@@ -1734,14 +1740,24 @@ const script = (f: number) => ({
     const kinds: string[] = [];
 
     for (let t = 0; t < 16 + nightLength(6); t += STEP) {
-      const at = { alive: 99, count: () => 0, grid: world.grid, players: [world.spawn] };
+      const at = {
+        alive: 99,
+        beacon: unlit,
+        count: () => 0,
+        grid: world.grid,
+        players: [world.spawn],
+      };
       kinds.push(...d.step(STEP, at).map((c) => c.kind));
     }
 
     return (kind: string) => kinds.filter((k) => k === kind).length;
   };
 
-  check("a vigil lights one lantern", cuesOf("vigil")("beacon") === 1);
+  check("a vigil raises one beacon", cuesOf("vigil")("beacon") === 1);
+  check(
+    "the moon hangs until the beacon burns",
+    cuesOf("vigil")("dawn") === 1 && cuesOf("vigil", true)("dawn") === 0,
+  );
   check("a hunt sends one rival", cuesOf("hunt")("rival") === 1);
   check("a storm keeps striking", cuesOf("storm")("bolts") > 12);
   check("a shower keeps falling", cuesOf("shower")("meteor") > 10);

@@ -163,9 +163,9 @@ export class BossBody {
     return { bottom: this.y, left: this.x - HW, right: this.x + HW, top: this.y - H };
   }
 
-  /** Whether brushing against it hurts: never while it is still arriving, or already falling. */
+  /** Whether brushing against it hurts: only while it throws its whole weight at someone. */
   get harmful() {
-    return !this.dead && this.state !== "intro";
+    return this.state === "slam";
   }
 
   attackBox() {

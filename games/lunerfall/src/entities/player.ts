@@ -70,6 +70,7 @@ export interface PlayerHooks {
   onDash?: () => void;
   onSwing?: (step: number) => void;
   onSpecial?: (kind: string) => void;
+  onRelease?: () => void;
   onHurt?: () => void;
 }
 
@@ -115,6 +116,7 @@ export class Player {
       onJump: hooks.onJump,
       onLand: hooks.onLand,
       onPad: hooks.onPad,
+      onRelease: hooks.onRelease,
       onSlam: hooks.onSlam,
       onSpecial: hooks.onSpecial,
       onSquash: (sx, sy, ms) => {

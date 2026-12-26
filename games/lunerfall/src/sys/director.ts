@@ -150,8 +150,10 @@ const GENTLE: ReadonlySet<Omen> = new Set(["vigil", "shower", "blood"]);
 const HARD_OMENS = 4;
 const BEACON_AT = 5;
 const RIVAL_AT = 7;
-const BOLTS_EVERY = 2.5;
-const SHOWER_EVERY = 3.4;
+const BOLTS_EVERY = 1.9;
+const SHOWER_EVERY = 2.2;
+const HELD = 9;
+const BLOOD_RUSH = 0.55;
 
 const shuffledOmens = () => {
   const bag: Omen[] = ["blood", "vigil", "hunt", "storm", "shower"];
@@ -176,6 +178,8 @@ export interface NightWorld {
   /** How many of one kind stand, or are on their way. */
   count: (name: EnemyName) => number;
   players: readonly Spot[];
+  /** A beacon stands unlit: the moon hangs where it is until someone keeps it. */
+  beacon: boolean;
 }
 
 type Formation = "wall" | "pincer" | "ring";
@@ -349,6 +353,10 @@ export class Director {
       return cues;
     }
 
+    if (world.beacon) {
+      this.t = Math.min(this.t, this.length - HELD);
+    }
+
     if (this.t >= this.length) {
       cues.push(this.endNight());
 
@@ -367,7 +375,8 @@ export class Director {
         cues.push({ kind: "spawn", spawns });
       }
 
-      this.spawnT = Math.max(0.7, 1.8 - this.night * 0.07) * (0.8 + rand() * 0.4);
+      const rush = this.omen === "blood" ? BLOOD_RUSH : 1;
+      this.spawnT = Math.max(0.7, 1.8 - this.night * 0.07) * (0.8 + rand() * 0.4) * rush;
     }
 
     return cues;

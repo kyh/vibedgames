@@ -66,6 +66,9 @@ const BURNT = LIT_FUSE + 0.2;
 const HOVER_X = 72;
 const HOVER_Y = 76;
 const PERCH = 2.6;
+const BRINK = 18;
+const THROWN_X = 205;
+const THROWN_Y = 125;
 const HOVER_NEAR = 30;
 const HOVER_GAIN = 2.6;
 const SWOOP_LOW = 34;
@@ -80,7 +83,7 @@ const STORM_NEAR = 74;
 const CUT_AGAIN = 0.24;
 const BRACE = 0.5;
 export const PLUNGE_HANG = 0.26;
-const PLUNGE_RISE = 92;
+export const PLUNGE_RISE = 92;
 const PLUNGE_SPEED = 640;
 const PLUNGE_X = 210;
 const PLUNGE_Y = 130;
@@ -411,14 +414,11 @@ export class EnemyBody {
   private die() {
     this.dead = true;
     this.setState("dead");
-
-    if (this.lit) {
-      this.vx = Math.sign(this.vx || -this.facing) * TOSS_X;
-      this.vy = -TOSS_Y;
-      this.grounded = false;
-    } else {
-      this.vx *= 0.3;
-    }
+    this.vx = this.lit
+      ? Math.sign(this.vx || -this.facing) * TOSS_X
+      : Math.sign(this.vx) * THROWN_X;
+    this.vy = -(this.lit ? TOSS_Y : THROWN_Y);
+    this.grounded = false;
   }
 
   private blowUp() {
@@ -1130,7 +1130,10 @@ export class EnemyBody {
   private rivalCut(ty: number) {
     this.vx = this.chargeDir * (this.kind.chargeSpeed ?? 420);
 
-    if (this.stateT >= (this.kind.chargeTime ?? 0.3) || this.hitWall) {
+    const brink = this.grounded && !this.groundAt(this.x + this.chargeDir * BRINK);
+
+    if (this.stateT >= (this.kind.chargeTime ?? 0.3) || this.hitWall || brink) {
+      this.vx = brink ? 0 : this.vx;
       const cuts = this.hp < this.fullHp / 2 ? 3 : 2;
       this.setState(this.links < cuts && Math.abs(ty - this.y) < 40 ? "windup" : "recover");
     }

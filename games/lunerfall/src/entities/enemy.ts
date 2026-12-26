@@ -13,7 +13,7 @@ import type { EnemyPose } from "../net/snapshot.ts";
 import { ensureLantern, ensureShield, LANTERN_ORIGIN_Y } from "../render/lantern.ts";
 import { afterImage, aimDot, ensureGlow, sparkle, tell } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
-import { EnemyBody } from "./enemy-body.ts";
+import { EnemyBody, PLUNGE_RISE } from "./enemy-body.ts";
 import type { EnemyState } from "./enemy-body.ts";
 import { Rim } from "./rim.ts";
 
@@ -60,6 +60,8 @@ export class Enemy {
   private readonly glow: Phaser.GameObjects.Image | null;
   private readonly shield: Phaser.GameObjects.Image | null;
   baseTint = PLAIN;
+  private readonly mark: Phaser.GameObjects.Graphics | null;
+  private landing = 0;
   private lastEcho = 0;
   private flashing = false;
   private posed = false;
@@ -86,6 +88,7 @@ export class Enemy {
             .setTint(kind.rim)
             .setDepth(7)
         : null;
+    this.mark = kind.behavior === "rival" ? scene.add.graphics().setDepth(9) : null;
     this.shield =
       kind.guard === undefined
         ? null
@@ -132,6 +135,43 @@ export class Enemy {
     this.posed = true;
 
     return true;
+  }
+
+  private markLanding(state: EnemyState, elapsed: number, x: number, y: number) {
+    const { mark } = this;
+
+    if (!mark) {
+      return;
+    }
+
+    mark.clear();
+
+    if (state !== "plunge") {
+      this.landing = 0;
+
+      return;
+    }
+
+    if (this.landing === 0) {
+      this.landing = y + PLUNGE_RISE;
+    }
+
+    const at = Math.round(x);
+    const wide = Math.round((this.body.kind.blastR ?? 46) * (1 - 0.45 * Math.min(1, elapsed * 3)));
+    const lit = Math.floor(elapsed * 14) % 2 === 0;
+    mark.fillStyle(TELL, lit ? 0.9 : 0.55);
+    mark
+      .fillRect(at - wide, this.landing - 2, 8, 2)
+      .fillRect(at + wide - 8, this.landing - 2, 8, 2);
+    mark.fillRect(at - 6, this.landing - 1, 12, 1);
+
+    for (let i = 0; i < 4; i += 1) {
+      const up = this.landing - 12 - i * 11 + ((elapsed * 60) % 11);
+      mark
+        .fillRect(at - 3, up, 2, 2)
+        .fillRect(at + 1, up, 2, 2)
+        .fillRect(at - 1, up + 2, 2, 2);
+    }
   }
 
   private warn(state: EnemyState, x: number, y: number) {
@@ -231,6 +271,7 @@ export class Enemy {
   render(alpha = 1) {
     const b = this.body;
     this.warn(b.state, b.x, b.y);
+    this.markLanding(b.state, b.stateT, b.x, b.y);
 
     if (!this.applyAction(this.action())) {
       this.play(Math.abs(b.vx) > 10);
@@ -249,6 +290,7 @@ export class Enemy {
     }
 
     const flash = b.hitFlash > 0;
+    this.lift(flash);
 
     if (flash && !this.flashing) {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
@@ -257,6 +299,11 @@ export class Enemy {
       this.sprite.setTint(this.skin).setTintMode(TintModes.MULTIPLY);
       this.flashing = false;
     }
+  }
+
+  private lift(struck: boolean) {
+    this.sprite.setDepth(struck ? 46 : 8);
+    this.shield?.setDepth(struck ? 47 : 9);
   }
 
   /** A guest has no aim on the wire: the swoop goes for whoever it is facing. */
@@ -279,6 +326,7 @@ export class Enemy {
 
   applyPose(p: EnemyPose) {
     this.warn(p.state, p.x, p.y);
+    this.markLanding(p.state, p.elapsed, p.x, p.y);
 
     if (!this.applyAction({ elapsed: p.elapsed, state: p.state })) {
       this.play(p.moving);
@@ -288,6 +336,8 @@ export class Enemy {
     this.sprite.setPosition(Math.round(p.x), Math.round(p.y));
     this.dress(p.state, p.elapsed);
     this.light(p.state, p.elapsed);
+
+    this.lift(p.flash);
 
     if (p.flash && !this.flashing) {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
@@ -301,6 +351,7 @@ export class Enemy {
   destroy() {
     this.glow?.destroy();
     this.shield?.destroy();
+    this.mark?.destroy();
     this.rim.destroy();
     this.sprite.destroy();
   }

@@ -5,19 +5,20 @@ import type { PlayerBody } from "../entities/player-body.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 
 const DEAD_X = 8;
-const LOOK = 26;
-const LEAD = 0.36;
-const LOOK_MAX = 112;
-const LOOK_EASE = 4;
+const LOOK_MAX = 92;
+const HEADING = 3.6;
+const HEADING_FADE = 0.45;
+const STRIDE = 60;
+const LOOK_EASE = 7;
 const FOLLOW_X = 14;
 const FOCUS_Y = 0.6;
 const SNAP_Y = 9;
 const DRIFT_Y = 3.2;
 const RISE = 74;
-const FALL = 34;
-const FALL_LEAD = 0.2;
-const FALLING = 260;
-const DROP_EASE = 5;
+const FALL = 12;
+const FALL_LEAD = 0.27;
+const FALLING = 120;
+const DROP_EASE = 11;
 const DROP_SETTLE = 4;
 const BIAS = 26;
 const TRAUMA_DECAY = 1.9;
@@ -59,6 +60,7 @@ export class CameraRig {
   private height = BASE_H;
   private anchorX = 0;
   private look = 0;
+  private heading = 0;
   private x = 0;
   private y = 0;
   private floorY = 0;
@@ -104,6 +106,7 @@ export class CameraRig {
   private cut(at: Interest) {
     this.anchorX = at.x;
     this.look = 0;
+    this.heading = 0;
     this.floorY = at.y;
     this.drop = 0;
     this.x = at.x;
@@ -128,7 +131,7 @@ export class CameraRig {
     }
 
     this.anchorX = clamp(this.anchorX, at.x - DEAD_X, at.x + DEAD_X);
-    const lead = clamp(body.facing * LOOK + body.vx * LEAD, -LOOK_MAX, LOOK_MAX);
+    const lead = this.steer(dt, body.vx) * LOOK_MAX;
     this.look += (lead - this.look) * ease(LOOK_EASE, dt);
     this.x += (this.anchorX + this.look - this.x) * ease(FOLLOW_X, dt);
 
@@ -148,6 +151,18 @@ export class CameraRig {
     this.biasX += (wantBiasX - this.biasX) * ease(1.8, dt);
     this.biasY += (wantBiasY - this.biasY) * ease(1.8, dt);
     this.place(dt);
+  }
+
+  private steer(dt: number, vx: number) {
+    if (Math.abs(vx) > STRIDE) {
+      this.heading = clamp(this.heading + Math.sign(vx) * HEADING * dt, -1, 1);
+    } else {
+      this.heading *= Math.exp(-HEADING_FADE * dt);
+    }
+
+    const k = Math.abs(this.heading);
+
+    return Math.sign(this.heading) * k * k * (3 - 2 * k);
   }
 
   private place(dt: number) {

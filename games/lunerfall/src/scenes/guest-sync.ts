@@ -52,6 +52,7 @@ import {
 import type { DropKind } from "../render/drops.ts";
 import type { ProjPuppet, RoomState, SnapPlayer } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
+import { livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import { featherPuff, hitBurst, hitSpark, soulBurst } from "../sys/fx.ts";
 import { NEUTRAL_INPUT } from "../sys/input.ts";
@@ -863,15 +864,24 @@ export class GuestSync {
     }
 
     if (next.specialActive && next.specialId > prev.specialId) {
-      const hero = HEROES[pup.name];
-      this.combat.showSpecial(
-        hero.kit.special.kind,
-        next.x,
-        next.y,
-        next.facing,
-        hero.color,
-        false,
-      );
+      this.remoteSpecial(next, pup);
+    }
+  }
+
+  private remoteSpecial(at: PlayerPose, pup: Player) {
+    const { color, kit } = HEROES[pup.name];
+    const { special } = kit;
+
+    const show = () => {
+      this.combat.showSpecial(special.kind, at.x, at.y, at.facing, color, false);
+    };
+
+    if (special.kind === "aoe") {
+      this.scene.time.delayedCall(special.a0 * 1000, show);
+    } else if (special.kind === "projectile") {
+      this.scene.time.delayedCall(special.fireAt * 1000, show);
+    } else {
+      show();
     }
   }
 
@@ -1066,7 +1076,12 @@ export class GuestSync {
     this.run.state = "dead";
     this.lastStand.destroyUi();
     this.run.deadT = 0;
-    this.seat.player.sprite.play(`${this.seat.heroName}:death`);
+
+    for (const pl of livePlayers(this.seat)) {
+      pl.body.applyEdge({ kind: "dead" });
+    }
+
+    this.hooks.shake(0.9);
     this.hooks.mourn();
     sfx.die();
     this.banners.show(`YOU FELL ON NIGHT ${this.director.night}`, 2600, "critical");

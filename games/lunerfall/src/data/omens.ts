@@ -15,7 +15,7 @@ export interface OmenKind {
 export const OMEN_KINDS = {
   blood: {
     color: 0xff_4d_7a,
-    crowd: 1.25,
+    crowd: 1.7,
     line: "MORE OF THEM, AND TWICE THE SHARDS",
     name: "BLOOD MOON",
   },
@@ -29,7 +29,7 @@ export const OMEN_KINDS = {
   shower: {
     color: 0xcf_e2_ff,
     crowd: 0.95,
-    line: "THE MOON IS BREAKING, WATCH THE GROUND",
+    line: "WATCH THE GROUND, SHARDS LIE IN THE CRATERS",
     name: "MOON SHOWER",
   },
   storm: {
@@ -41,7 +41,7 @@ export const OMEN_KINDS = {
   vigil: {
     color: 0xff_d1_5c,
     crowd: 0.85,
-    line: "STAND BY THE LANTERN TO EARN A RELIC",
+    line: "THE MOON HANGS UNTIL THE BEACON BURNS",
     name: "THE VIGIL",
   },
 } satisfies Record<Omen, OmenKind>;

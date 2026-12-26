@@ -28,7 +28,7 @@ import { inputDriven, livePlayers, newSeatState } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import { SurvivalHud } from "../survival-hud.ts";
 import type { SurvivalHudState } from "../survival-hud.ts";
-import { dust, featherPuff, hitSpark, impactRing, wallSmoke } from "../sys/fx.ts";
+import { dust, featherPuff, gather, hitSpark, impactRing, wallSmoke } from "../sys/fx.ts";
 import { attachDiag, tickDiag } from "../sys/diag.ts";
 import { Director } from "../sys/director.ts";
 import { Grid } from "../sys/grid.ts";
@@ -78,6 +78,7 @@ const HEARD = 340;
 const OFFER_NEAR = 34;
 const OFFER_HIGH = 46;
 const CROWD = 210;
+const DEATH_BEAT = 0.7;
 const FALLBACK_SEED = 0xff_ff_ff;
 
 export class GameScene extends Scene implements SceneHooks {
@@ -561,8 +562,19 @@ export class GameScene extends Scene implements SceneHooks {
         this.combat.showSlam(pl.x, pl.y, power, pl.color);
         sfx.slam(voice());
       },
+      onRelease: () => {
+        this.combat.onSpecialFx(pl.special, pl);
+      },
       onSpecial: (kind) => {
-        this.combat.onSpecialFx(kind, pl);
+        if (kind === "blink" || kind === "heal") {
+          this.combat.onSpecialFx(kind, pl);
+        } else {
+          for (let i = 0; i < 8; i += 1) {
+            gather(this, pl.x, pl.y - 11, pl.color, 26);
+          }
+
+          sfx.dash(voice());
+        }
       },
       onSwing: (step) => {
         kick(0.04, pl.body.facing);
@@ -971,6 +983,13 @@ export class GameScene extends Scene implements SceneHooks {
       this.hostNet.broadcast(dts);
     }
 
+    const crawl = Math.min(dts, 1 / 30) * (this.run.deadT < DEATH_BEAT ? 0.35 : 1);
+
+    for (const pl of livePlayers(this.seat)) {
+      pl.step(crawl);
+      pl.render();
+    }
+
     for (const e of this.room.enemies) {
       e.render();
     }
@@ -1076,6 +1095,15 @@ export class GameScene extends Scene implements SceneHooks {
     this.combat.cullEnemies(dt);
   }
 
+  private fallen() {
+    for (const pl of livePlayers(this.seat)) {
+      pl.body.applyEdge({ kind: "dead" });
+    }
+
+    this.shake(0.9);
+    this.mourn();
+  }
+
   /** The run is over: the world dims behind the one line that matters. */
   mourn() {
     this.hud.setVisible(false);
@@ -1084,7 +1112,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.chrome.comboText.setAlpha(0);
 
     if (!this.trailer.active) {
-      this.tweens.add({ alpha: 0.7, duration: 260, targets: this.chrome.fadeRect });
+      this.tweens.add({ alpha: 0.6, delay: 1100, duration: 500, targets: this.chrome.fadeRect });
     }
   }
 
@@ -1099,8 +1127,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.run.hearts = 0;
     this.run.state = "dead";
     this.run.deadT = 0;
-    this.seat.player.sprite.play(`${this.seat.heroName}:death`);
-    this.mourn();
+    this.fallen();
     sfx.die();
 
     if (this.seat.role === "host") {
@@ -1161,7 +1188,7 @@ export class GameScene extends Scene implements SceneHooks {
     if (rival !== null) {
       trial = { color: OMEN_KINDS.hunt.color, frac: rival, name: "THE FALLEN" };
     } else if (beacon) {
-      trial = { color: OMEN_KINDS.vigil.color, frac: beacon.fill, name: "THE VIGIL" };
+      trial = { color: OMEN_KINDS.vigil.color, frac: beacon.fill, name: "BEACON" };
     }
 
     if (!this.trailer.active) {

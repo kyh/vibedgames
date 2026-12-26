@@ -6,6 +6,7 @@ import type { SpecialReadiness } from "../data/special-readiness.ts";
 
 const MAX_RUN = 236;
 const RUN_ACCEL = 2100;
+const TURN_ACCEL = 4200;
 const GROUND_DECEL = 3400;
 const AIR_ACCEL = 1550;
 const AIR_DECEL = 1050;
@@ -26,7 +27,7 @@ const WALL_JUMP_VX = 168;
 const WALL_JUMP_VY = 330;
 const WALL_LOCK = 0.16;
 
-const DASH_SPEED = 330;
+const DASH_SPEED = 500;
 export const DASH_DUR = 0.15;
 const DASH_CD = 0.45;
 const DASH_IFRAMES = 0.18;
@@ -38,9 +39,11 @@ const LAND_MIN = 130;
 const ATTACK_BUFFER = 0.12;
 const ATTACK_END_CD = 0.08;
 const ATTACK_MOVE_MULT = 0.78;
+const PLANTED = 0.24;
 const COMBO_GRACE = 0.32;
 const COMBO_CANCEL_FRAC = 0.5;
-const SPECIAL_BUFFER = 0.12;
+const SPECIAL_BUFFER = 0.32;
+const WALL_COYOTE = 0.08;
 
 const HURT_IFRAMES = 0.9;
 const HURT_STUN = 0.24;
@@ -48,7 +51,7 @@ const HURT_KB = 150;
 const HURT_POP = 120;
 
 const HW = 6;
-const BODY_H = 22;
+const BODY_H = 21;
 const EPS = 0.0001;
 const CORNER = 2;
 const HEAD_NUDGE = 5;
@@ -57,9 +60,11 @@ const LEDGE_SNAP = 6;
 const PAD_V = 590;
 const DIVE_HANG = 0.09;
 const DIVE_SPEED = 620;
-const DIVE_LOCK = 0.14;
-const DIVE_MIN = 24;
-const DIVE_FULL = 130;
+const DIVE_LOCK = 0.3;
+const DIVE_MIN = 16;
+const DIVE_SHALLOW = 46;
+const DIVE_FULL = 150;
+const DIVE_POP = 230;
 const DIVE_REACH = 13;
 const SPIKE_POP = 430;
 const KNEEL_STILL = 20;
@@ -99,6 +104,8 @@ export interface BodyEvents {
   onDash?: () => void;
   onSwing?: (step: number) => void;
   onSpecial?: (kind: string) => void;
+  /** The moment a special lands its blow, a beat after the press. */
+  onRelease?: () => void;
   onHurt?: () => void;
   onSquash?: (sx: number, sy: number, ms: number) => void;
 }
@@ -185,6 +192,8 @@ export class PlayerBody {
   private dashTime = 0;
   private dashCd = 0;
   private wallLock = 0;
+  private wallAgo = 0;
+  private wallWas: -1 | 0 | 1 = 0;
   private dashDirX = 1;
   private dashDirY = 0;
   private landVy = 0;
@@ -253,7 +262,9 @@ export class PlayerBody {
       vx: this.vx,
       vy: this.vy,
       wallDir: this.wallDir,
+      wallAgo: this.wallAgo,
       wallLock: this.wallLock,
+      wallWas: this.wallWas,
       x: this.x,
       y: this.y,
     };
@@ -308,6 +319,8 @@ export class PlayerBody {
     this.dashTime = state.dashTime;
     this.dashCd = state.dashCd;
     this.wallLock = state.wallLock;
+    this.wallAgo = state.wallAgo;
+    this.wallWas = state.wallWas;
     this.dashDirX = state.dashDirX;
     this.dashDirY = state.dashDirY;
     this.landVy = state.landVy;
@@ -365,13 +378,13 @@ export class PlayerBody {
 
   get specialReadiness() {
     return specialReadiness({
-      attackStep: this.attackStep,
       dashTime: this.dashTime,
       dead: this.dead,
       downed: this.downed,
       hurtStun: this.hurtStun,
       specialActive: this.specialActive,
       specialCd: this.specialCd,
+      striking: this.striking,
     }) satisfies SpecialReadiness;
   }
 
@@ -405,7 +418,11 @@ export class PlayerBody {
   }
 
   private pogo() {
-    this.vy = -STOMP_BOUNCE;
+    if (this.diving) {
+      this.crash();
+    }
+
+    this.vy = this.diving ? -DIVE_POP : -STOMP_BOUNCE;
     this.grounded = false;
     this.airDash = true;
     this.jumpsLeft = this.airJumps;
@@ -677,11 +694,7 @@ export class PlayerBody {
     this.prevX = this.x;
     this.prevY = this.y;
 
-    if (this.dead) {
-      return;
-    }
-
-    if (this.downed) {
+    if (this.downed || this.dead) {
       this.stepDowned(dt);
 
       return;
@@ -789,17 +802,20 @@ export class PlayerBody {
     }
   }
 
-  private landDive() {
+  private crash() {
     const fell = this.y - this.diveY;
+
+    if (fell >= DIVE_MIN) {
+      this.pendingSlam = clamp((fell - DIVE_SHALLOW) / (DIVE_FULL - DIVE_SHALLOW), 0, 1);
+      this.ev.onSlam?.(this.pendingSlam);
+    }
+  }
+
+  private landDive() {
+    this.crash();
     this.diving = false;
     this.slamLock = DIVE_LOCK;
     this.vx = 0;
-
-    if (fell >= DIVE_MIN) {
-      this.pendingSlam = clamp(fell / DIVE_FULL, 0.25, 1);
-      this.ev.onSlam?.(this.pendingSlam);
-    }
-
     this.ev.onSquash?.(1.45, 0.6, 200);
   }
 
@@ -824,7 +840,7 @@ export class PlayerBody {
       this.specialBuf > 0 &&
       this.specialCd <= 0 &&
       !this.specialActive &&
-      this.attackStep === 0 &&
+      !this.striking &&
       this.dashTime <= 0 &&
       this.hurtStun <= 0 &&
       !this.diving
@@ -832,6 +848,19 @@ export class PlayerBody {
       this.startSpecial();
       this.specialBuf = 0;
     }
+  }
+
+  /** A swing whose blade is still to come or still out: nothing cuts it short but a dash. */
+  get striking() {
+    const s = this.kit.swings[this.attackStep - 1];
+
+    return s !== undefined && this.attackTime <= s.a1;
+  }
+
+  private get loose() {
+    const s = this.kit.swings[this.attackStep - 1];
+
+    return s !== undefined && this.attackTime >= Math.max(s.a1 + 0.05, s.dur * COMBO_CANCEL_FRAC);
   }
 
   private stepAttack(dt: number, busy: boolean) {
@@ -873,14 +902,12 @@ export class PlayerBody {
       return;
     }
 
-    if (
-      this.comboQueued &&
-      this.attackStep < this.kit.swings.length &&
-      this.attackTime >= cur.dur * COMBO_CANCEL_FRAC
-    ) {
-      this.startSwing(this.attackStep + 1);
+    const walking = this.grounded && this.hLeft !== this.hRight;
+
+    if (this.comboQueued && this.loose) {
+      this.startSwing((this.attackStep % this.kit.swings.length) + 1);
       this.comboQueued = false;
-    } else if (this.attackTime >= cur.dur) {
+    } else if (this.attackTime >= cur.dur || (walking && this.loose)) {
       this.attackStep = 0;
       this.attackTime = 0;
       this.attackCd = ATTACK_END_CD;
@@ -897,6 +924,11 @@ export class PlayerBody {
     this.specialElapsed += dt;
     const sp = this.kit.special;
 
+    if (sp.kind === "aoe" && !this.specialFired && this.specialElapsed >= sp.a0) {
+      this.specialFired = true;
+      this.ev.onRelease?.();
+    }
+
     if (sp.kind === "projectile" && !this.specialFired && this.specialElapsed >= sp.fireAt) {
       this.pendingShot = {
         dmg: sp.dmg,
@@ -906,6 +938,7 @@ export class PlayerBody {
         y: this.y - 12,
       };
       this.specialFired = true;
+      this.ev.onRelease?.();
     }
 
     if (this.specialElapsed >= this.specialDur) {
@@ -944,14 +977,20 @@ export class PlayerBody {
   private applyRun(dt: number, swinging: boolean, rooted: boolean) {
     const locked = this.wallLock > 0 || this.hurtStun > 0 || rooted;
     const dir = locked ? 0 : (this.hRight ? 1 : 0) - (this.hLeft ? 1 : 0);
-    const speedMult = swinging ? ATTACK_MOVE_MULT : 1;
+    const drag = this.grounded ? PLANTED : ATTACK_MOVE_MULT;
+    const speedMult = swinging ? drag : 1;
 
     if (dir !== 0) {
-      this.facing = dir > 0 ? 1 : -1;
+      if (!swinging) {
+        this.facing = dir > 0 ? 1 : -1;
+      }
+
+      const turning = this.vx * dir < 0;
+      const onFoot = turning ? TURN_ACCEL : RUN_ACCEL;
       this.vx = approach(
         this.vx,
         dir * MAX_RUN * speedMult,
-        (this.grounded ? RUN_ACCEL : AIR_ACCEL) * dt,
+        (this.grounded ? onFoot : AIR_ACCEL) * dt,
       );
     } else if (this.hurtStun <= 0) {
       this.vx = approach(this.vx, 0, (this.grounded ? GROUND_DECEL : AIR_DECEL) * dt);
@@ -967,15 +1006,17 @@ export class PlayerBody {
       this.jumping = true;
       this.ev.onSquash?.(0.9, 1.15, 130);
       this.ev.onJump?.();
-    } else if (this.wallDir !== 0) {
+    } else if (this.wallDir !== 0 || this.wallAgo > 0) {
+      const side = this.wallDir === 0 ? this.wallWas : this.wallDir;
       this.vy = -WALL_JUMP_VY;
-      this.vx = -this.wallDir * WALL_JUMP_VX;
-      this.facing = this.wallDir > 0 ? -1 : 1;
+      this.vx = -side * WALL_JUMP_VX;
+      this.facing = side > 0 ? -1 : 1;
+      this.wallAgo = 0;
       this.wallLock = WALL_LOCK;
       this.jumpBuf = 0;
       this.jumping = true;
       this.ev.onJump?.();
-      this.ev.onWallJump?.(this.wallDir);
+      this.ev.onWallJump?.(side);
     } else if (this.jumpsLeft > 0) {
       this.jumpsLeft -= 1;
       this.vy = -AIR_JUMP_V;
@@ -1029,6 +1070,13 @@ export class PlayerBody {
       this.jumpsLeft = this.airJumps;
     } else {
       this.coyote = Math.max(0, this.coyote - dt);
+    }
+
+    if (this.wallDir !== 0 && !this.grounded && this.wallLock <= 0) {
+      this.wallAgo = WALL_COYOTE;
+      this.wallWas = this.wallDir;
+    } else {
+      this.wallAgo = this.grounded ? 0 : Math.max(0, this.wallAgo - dt);
     }
 
     this.jumpBuf = Math.max(0, this.jumpBuf - dt);
@@ -1123,7 +1171,7 @@ export class PlayerBody {
 
     const s = this.kit.swings[this.attackStep - 1];
 
-    return !!s && this.attackTime >= s.combo && this.attackTime <= s.dur;
+    return s !== undefined && this.attackTime >= s.combo && this.attackTime <= s.dur;
   }
 
   private startSwing(n: number) {
