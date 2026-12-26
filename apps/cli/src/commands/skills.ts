@@ -10,7 +10,8 @@ import type { JsonValue } from "../lib/types.ts";
 
 const skillsArgs = {
   file: {
-    description: "Read a reference, e.g. vg skills use-threejs --file references/gameplay-systems.md.",
+    description:
+      "Read a reference, e.g. vg skills use-threejs --file references/gameplay-systems.md.",
     type: "string",
   },
   name: {
