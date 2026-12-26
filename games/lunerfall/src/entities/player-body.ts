@@ -144,7 +144,7 @@ export type PlayerShot = {
 export type BodyEdge =
   | { kind: "hurt"; dir: number }
   | { kind: "bounce" }
-  | { kind: "down" }
+  | { kind: "down"; x: number; y: number }
   | { kind: "revive" }
   | { kind: "dead" }
   | { kind: "spawn"; x: number; y: number };
@@ -532,7 +532,7 @@ export class PlayerBody {
   down() {
     this.crumple();
     this.clearSpikes();
-    this.journal?.push({ kind: "down" });
+    this.journal?.push({ kind: "down", x: this.x, y: this.y });
   }
 
   private clearSpikes() {
@@ -543,12 +543,7 @@ export class PlayerBody {
         const rim = footing(this.grid, { x: this.x, y: this.y }, HW, BODY_H);
 
         if (rim) {
-          this.x = rim.x;
-          this.y = rim.y;
-          this.prevX = rim.x;
-          this.prevY = rim.y;
-          this.vy = 0;
-          this.warps += 1;
+          this.lieAt(rim.x, rim.y);
         }
 
         return;
@@ -556,6 +551,15 @@ export class PlayerBody {
 
       y += 4;
     }
+  }
+
+  private lieAt(x: number, y: number) {
+    this.x = x;
+    this.y = y;
+    this.prevX = x;
+    this.prevY = y;
+    this.vy = 0;
+    this.warps += 1;
   }
 
   private crumple() {
@@ -598,6 +602,11 @@ export class PlayerBody {
 
       case "down": {
         this.crumple();
+
+        if (Math.hypot(edge.x - this.x, edge.y - this.y) > 1) {
+          this.lieAt(edge.x, edge.y);
+        }
+
         break;
       }
 

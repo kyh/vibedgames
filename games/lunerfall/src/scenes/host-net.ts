@@ -284,7 +284,7 @@ export class HostNet {
     if (this.run.match) {
       this.versus.sayWaiting("RIVAL LEFT");
     } else {
-      this.banners.show("PLAYER 2 LEFT", 1600, "critical");
+      this.banners.show("PARTNER LEFT", 1600, "critical");
     }
 
     this.hooks.updateHud();
@@ -308,7 +308,7 @@ export class HostNet {
       this.banners.show("ROUND 1", 1100, "critical");
       sfx.door("local");
     } else {
-      this.banners.show("PLAYER 2 JOINED", 1000, "status");
+      this.banners.show("PARTNER JOINED", 1000, "status");
     }
   }
 

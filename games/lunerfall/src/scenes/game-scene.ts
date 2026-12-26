@@ -763,7 +763,7 @@ export class GameScene extends Scene implements SceneHooks {
 
   private tellApart() {
     const { player, remote } = this.seat;
-    player.stand(remote ? "own" : "alone", false);
+    player.stand(remote && !this.nearestOffer() ? "own" : "alone", false);
     remote?.stand("partner", remote.name === player.name);
     const away = this.seat.session?.otherPlayer()?.state?.away === true;
     this.awayTag.update(away && remote && this.run.state === "active" ? remote.drawn : null);
@@ -1311,6 +1311,8 @@ export class GameScene extends Scene implements SceneHooks {
     this.lastStand.destroyUi();
     this.hud.setVisible(false);
     this.edges.hide();
+    this.screen.mourn();
+    this.chrome.fadeRect.setAlpha(0.3);
     this.run.state = "dead";
     this.run.deadT = 0;
     this.run.runRecap = settleRun(this.run, this.director.night, this.run.counts);

@@ -361,7 +361,7 @@ export class SurvivalHud {
     this.build.hidden = true;
 
     if (visible) {
-      this.drawSpecial(special, cooldown, { right, rows: DUEL_ROWS });
+      this.drawSpecial(special, cooldown, { duel: true, right, rows: DUEL_ROWS });
     }
   }
 
@@ -452,11 +452,15 @@ export class SurvivalHud {
   private drawSpecial(
     special: SpecialReadiness,
     cooldown: number,
-    { right = false, rows }: Readonly<{ rows: number; right?: boolean }>,
+    {
+      duel = false,
+      right = false,
+      rows,
+    }: Readonly<{ rows: number; duel?: boolean; right?: boolean }>,
   ) {
     const x = right ? BASE_W - 9 - this.inset.right - METER_W : 9 + this.inset.left;
     const band = right ? touchHudBand(this.scene) : 0;
-    const y = 12 + this.inset.top + band + rows * HEART_GAP + (right ? 3 : 0);
+    const y = 12 + this.inset.top + band + rows * HEART_GAP + (duel ? 3 : 0);
     this.special.setVisible(this.parts.hearts);
 
     if (!this.parts.hearts) {

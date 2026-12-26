@@ -280,7 +280,9 @@ export const encodeEdge: (n: number, tick: number, edge: BodyEdge | null) => Net
     return [n, tick, code, edge.dir, 0];
   }
 
-  return edge.kind === "spawn" ? [n, tick, code, edge.x, edge.y] : [n, tick, code, 0, 0];
+  return edge.kind === "spawn" || edge.kind === "down"
+    ? [n, tick, code, edge.x, edge.y]
+    : [n, tick, code, 0, 0];
 };
 
 const edgeOf = (kind: EdgeKind, a: number, b: number) => {
@@ -289,6 +291,7 @@ const edgeOf = (kind: EdgeKind, a: number, b: number) => {
       return { dir: a, kind };
     }
 
+    case "down":
     case "spawn": {
       return { kind, x: a, y: b };
     }
@@ -299,7 +302,6 @@ const edgeOf = (kind: EdgeKind, a: number, b: number) => {
 
     case "bounce":
     case "dead":
-    case "down":
     case "revive": {
       return { kind };
     }

@@ -660,6 +660,31 @@ for (const oneWay of [60, 120]) {
 }
 
 {
+  let fell = false;
+
+  const o = run({
+    ...floor,
+    guestHz: 60,
+    host: (t, body) => {
+      if (!fell && t > 1) {
+        fell = true;
+        body.x += 40;
+        body.y -= 20;
+        body.down();
+      }
+    },
+    input: () => ({}),
+    jitter: 20,
+    name: "down",
+    oneWay: 60,
+    seconds: 3,
+  });
+
+  console.log(`  downed and laid somewhere safe by the host: ${fmt(o)}`);
+  check("a guest laid elsewhere lies where the host put it", fell && o.endError < 0.05);
+}
+
+{
   const o = run({
     ...floor,
     guestHz: 144,

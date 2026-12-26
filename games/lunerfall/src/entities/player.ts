@@ -510,6 +510,10 @@ export class Player {
 
   /** Whose hero this is, once two are about; `twin`: both are the same one. */
   stand(standing: Standing, twin: boolean) {
+    if (standing !== this.standing) {
+      this.sprite.setDepth(standing === "partner" ? 9.9 : 10);
+    }
+
     this.standing = standing;
     this.twin = twin && standing === "partner";
   }

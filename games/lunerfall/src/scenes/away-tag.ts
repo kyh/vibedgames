@@ -10,7 +10,7 @@ export class AwayTag {
 
   constructor(scene: Scene) {
     this.text = scene.add
-      .text(0, 0, "IN THE MENU", {
+      .text(0, 0, "AWAY", {
         color: "#ffc857",
         fontFamily: PIXEL_FONT,
         fontSize: "8px",

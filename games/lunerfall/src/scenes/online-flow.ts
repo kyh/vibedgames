@@ -21,6 +21,7 @@ import type { BannerHud } from "./banner-hud.ts";
 import type { CheckpointSync } from "./checkpoint-sync.ts";
 import type { GuestSync } from "./guest-sync.ts";
 import type { HostNet } from "./host-net.ts";
+import { HELD_UPRIGHT } from "../sys/upright.ts";
 import { REVIVE_HOLD } from "./last-stand.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
 import type { VersusFlow } from "./versus-flow.ts";
@@ -196,9 +197,11 @@ export class OnlineFlow {
   }
 
   private publishHero(session: NetSession) {
-    if (this.publishedAway !== this.seat.controlsPaused) {
-      this.publishedAway = this.seat.controlsPaused;
-      session.updateMyState({ away: this.seat.controlsPaused });
+    const away = this.seat.controlsPaused || HELD_UPRIGHT.matches;
+
+    if (this.publishedAway !== away) {
+      this.publishedAway = away;
+      session.updateMyState({ away });
     }
 
     if (this.publishedHero === this.seat.requestedHero) {

@@ -447,7 +447,7 @@ export class GuestSync {
     const b = player.body;
 
     if (me.downed !== b.downed) {
-      b.applyEdge(me.downed ? { kind: "down" } : { kind: "revive" });
+      b.applyEdge(me.downed ? { kind: "down", x: me.x, y: me.y } : { kind: "revive" });
     }
 
     if (me.dead && !b.dead) {
