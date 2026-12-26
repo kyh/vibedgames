@@ -1,3 +1,4 @@
+import { accretion, molten } from "./surge.ts";
 import { spellsFor } from "./heroes.ts";
 import { impact } from "./impacts.ts";
 import { previews } from "./sigils.ts";
@@ -61,11 +62,11 @@ const texture = async (name: string) => {
 
 const [sky, stone] = await Promise.all([texture("sky"), texture("floor")]);
 
-scene.fog = new T.FogExp2(0x78_88_96, 0.026);
+scene.fog = new T.FogExp2(0x32_39_50, 0.032);
 
 const dome = mesh(
   new T.CylinderGeometry(70, 70, 82, 96, 1, true),
-  new T.MeshBasicMaterial({ map: sky, side: T.BackSide, fog: false }),
+  new T.MeshBasicMaterial({ map: sky, color: 0xb0_88_87, side: T.BackSide, fog: false }),
 );
 
 sky.wrapS = T.MirroredRepeatWrapping;
@@ -84,9 +85,9 @@ const floor = mesh(
     map: stone,
     bumpMap: stone,
     bumpScale: 0.09,
-    roughness: 0.46,
+    roughness: 0.27,
     metalness: 0.16,
-    color: 0xc7_d1_df,
+    color: 0x96_86_98,
   }),
 );
 
@@ -117,9 +118,9 @@ lava.rotation.x = -PI / 2;
 
 lava.position.y = -0.08;
 
-scene.add(new T.HemisphereLight(0xc6_ea_ff, 0x95_63_72, 1.18));
+scene.add(new T.HemisphereLight(0xc6_ea_ff, 0xaf_43_50, 0.88));
 
-const key = new T.DirectionalLight(0xff_ec_d2, 2.45);
+const key = new T.DirectionalLight(0xff_cc_a4, 2.75);
 
 key.position.set(5, 8, -6);
 
@@ -145,7 +146,7 @@ key.shadow.camera.updateProjectionMatrix();
 
 floor.receiveShadow = true;
 
-const rim = new T.DirectionalLight(0xae_d9_ff, 1.25);
+const rim = new T.DirectionalLight(0x98_c9_ff, 1.12);
 
 rim.position.set(-5, 3, 4);
 
@@ -211,16 +212,27 @@ const glow = (c: number, size: number, parent: T.Object3D = scene) => {
   return a;
 };
 
-const rock = new T.MeshStandardMaterial({ map: stone, color: 0x40_4d_5c, flatShading: true });
+const rock = new T.MeshStandardMaterial({ map: stone, color: 0x31_2a_40, flatShading: true });
 const shards: [T.Mesh, number][] = [];
 const geo = new T.IcosahedronGeometry(1);
+
+const rubble = new T.IcosahedronGeometry(1, 1);
+const vertices = rubble.getAttribute("position");
+
+for (let i = 0; i < vertices.count; i += 1) {
+  const point = new vec().fromBufferAttribute(vertices, i);
+  point.multiplyScalar(0.84 + 0.31 * sin(point.x * 4 + point.z * 7 + point.y * 9));
+  vertices.setXYZ(i, point.x, point.y, point.z);
+}
+
+rubble.computeVertexNormals();
 
 for (let j = 0; j < 70; j += 1) {
   const ang = j * 2.4;
   const L = 32 + r() * 19;
-  const h = r() * 12;
-  const sz = 0.12 + r() ** 5 * 1.25;
-  const a = mesh(geo, rock);
+  const h = r() * 17;
+  const sz = 0.12 + r() ** 4 * 2.75;
+  const a = mesh(rubble, rock);
   a.position.set(sin(ang) * L, h, cos(ang) * L);
   a.scale.set(sz, sz * 2.1, sz);
   a.rotation.set(r() * 2, r() * 3, r());
@@ -405,9 +417,9 @@ const helix = (o: T.Group, c: number) => {
   for (const side of [-1, 1]) {
     const pts = Array.from({ length: 26 }, (_, j) => {
       const u = j / 25;
-      const rad = (0.12 + 0.23 * sin(PI * u) + r() * 0.095) * side;
+      const rad = (0.065 + 0.31 * sin(PI * u) + r() * 0.012) * side;
 
-      return new vec(cos(u * 10) * rad, sin(u * 10) * rad, 0.19 - u * 3.25);
+      return new vec(cos(u * 6) * rad, sin(u * 6) * rad, 0.19 - u * 4.5);
     });
 
     const trail = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 36, 0.026, 5), flat(c), o);
@@ -492,13 +504,21 @@ const showWaves = (x: number, z: number, c: number, k: string, hit: boolean) => 
 
 let shake = 0;
 
+let eclipse = 0;
+const skyDay = new T.Color(0xb0_88_87);
+const skyNight = new T.Color(0x47_45_61);
+
 const illuminate = (e: Game["events"][number], me: number, c: number) => {
   const { x, z, k, i } = e;
 
   if (k === "strike" || k === "nova" || (i === me && k === "flare")) {
-    flareLight.position.set(x, 1.9, z);
+    if (k !== "flare") {
+      eclipse = Math.max(eclipse, i === me ? 1 : 0.48);
+    }
+
+    flareLight.position.set(x, 2.35, z);
     flareLight.color.setHex(c);
-    flareLight.intensity = k === "flare" ? 11 : 55;
+    flareLight.intensity = k === "flare" ? 19 : 122;
   }
 };
 
@@ -555,6 +575,15 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   });
 
   if (big || cue?.kind === "ward") {
+    if (k === "strike") {
+      const streak = glow(c, 1);
+      streak.position.set(x, 1.1, z);
+      effect(streak, 0.54, (u) => {
+        streak.scale.set(13 * (1 - u), 0.15 + 0.66 * (1 - u), 1);
+        streak.material.opacity = 0.86 * (1 - u);
+      });
+    }
+
     const pulse = impact(scene, x, z, cue?.kind ?? k, e.radius ?? 1.5, c);
     effect(pulse.a, pulse.d, pulse.fn);
   } else {
@@ -596,6 +625,7 @@ let last = 0;
 
 export const reset = () => {
   last = 0;
+  eclipse = 0;
   flareLight.intensity = 0;
   shake = 0;
 
@@ -621,56 +651,46 @@ const charge = (parent: T.Group, mark: Game["marks"][number], c: number) => {
   const halo = glow(c, meteor ? 5 : 3, body);
   halo.material.opacity = 0.75;
 
+  const orbit = mark.pull ? accretion(body) : null;
+
   if (meteor) {
-    const core = mesh(new T.IcosahedronGeometry(0.86, 1), rock.clone(), body);
-    core.material.emissive.setHex(0x7d_17_03);
-    mesh(
-      new T.IcosahedronGeometry(0.9, 1),
-      new T.MeshBasicMaterial({ wireframe: true, color: 0xff_d6_83 }),
-      body,
-    );
+    mesh(new T.IcosahedronGeometry(1.21, 3), molten(), body);
 
-    const plume = mesh(
-      new T.ConeGeometry(0.85, 5, 12),
-      new T.MeshBasicMaterial({
-        color: c,
-        transparent: true,
-        opacity: 0.46,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
-      }),
-      body,
-    );
-
-    plume.position.y = 2.5;
-  } else if (mark.pull) {
-    mesh(new T.SphereGeometry(0.55, 22, 12), flat(0x09_0b_26), body);
-
-    for (const j of [0, 1, 2]) {
-      const arc = mesh(
-        new T.TorusGeometry(0.9 + j * 0.36, 0.028, 6, 60),
-        flat(j === 1 ? c : 0xff_ff_ff),
-        body,
-      );
-
-      arc.rotation.x = 1 + j * 0.38;
+    for (let j = 0; j < 7; j += 1) {
+      const ember = glow(c, 3.7 - j * 0.38, body);
+      ember.position.y = 0.72 * j;
+      ember.material.opacity = 0.56 - 0.069 * j;
     }
+  } else if (mark.pull) {
+    mesh(new T.SphereGeometry(0.82, 40, 24), flat(0x02_01_08), body);
+    const horizon = mesh(new T.SphereGeometry(0.85, 40, 24), flat(0xff_e0_ce), body);
+    horizon.material.side = T.BackSide;
+    halo.material.opacity = 0.44;
   } else {
     const spear = mesh(new T.OctahedronGeometry(0.15), flat(0xff_ff_ff), body);
     spear.scale.y = 26;
   }
 
+  const center = new vec();
+
   return (life: number, t: number) => {
-    body.rotation.y = t * 6;
+    body.rotation.y = mark.pull ? 0 : t * 6;
+
+    if (orbit) {
+      orbit.value = t;
+    }
 
     if (meteor) {
-      body.position.set(-life * 4, 1 + life * life * 16, life * 2);
+      body.position.set(-life * 4, 1 + life * life * 11, life * 2);
     } else if (mark.pull) {
-      body.position.y = 1.35;
-      body.scale.setScalar(1.3 - life * 0.8);
+      body.position.y = 1.64;
     } else {
       body.position.y = 4 + life * 4;
     }
+
+    center.addVectors(parent.position, body.position);
+    const size = mark.pull ? 1.46 - life * 0.72 : 1;
+    body.scale.setScalar(size * T.MathUtils.smoothstep(center.distanceTo(cam.position), 1, 4.5));
   };
 };
 
@@ -686,7 +706,7 @@ const makeSpell = (q: Spell, kit: number) => {
 
   if ("vx" in q) {
     mesh(ball, flat(0xff_ff_ff), o);
-    glow(c, 2.7, o).material.opacity = 0.66;
+    glow(c, 3.7, o).material.opacity = 0.89;
     helix(o, c);
     const comet = mesh(new T.ConeGeometry(0.13, 2.25, 9), flat(0xff_ff_ff), o);
     comet.rotation.x = -PI / 2;
@@ -797,9 +817,9 @@ const updateCamera = (
   const { yaw, range, focus } = camera;
   const X = sin(yaw);
   const Z = -cos(yaw);
-  const back = cam.aspect < 1 ? 6.1 : 4.85;
-  const offset = Math.min(1.45, cam.aspect * 0.88);
-  const height = 3.17 + Math.max(0, 7 - range) * 0.32;
+  const back = cam.aspect < 1 ? 6.1 : 4.26;
+  const offset = Math.min(1.19, cam.aspect * 0.79);
+  const height = 2.62 + Math.max(0, 8 - range) * 0.41;
   cam.position.set(a.x - X * back - Z * offset, height + shake * r(), a.z - Z * back + X * offset);
   cam.lookAt(a.x + X * range, 1.12, a.z + Z * range);
   const fov = focus ? 49 : 62;
@@ -809,7 +829,10 @@ const updateCamera = (
     cam.updateProjectionMatrix();
   }
 
-  flareLight.intensity *= Math.exp(-dt * 8);
+  flareLight.intensity *= Math.exp(-dt * 5.4);
+  eclipse *= Math.exp(-dt * 3.15);
+  dome.material.color.copy(skyDay).lerp(skyNight, eclipse);
+  key.intensity = 2.75 - 1.45 * eclipse;
   preview(a, camera, t, player.h > 0 && (s.phase === "fight" || s.phase === "ready"));
   shake *= Math.exp(-dt * 12);
   dome.position.set(cam.position.x, 1, cam.position.z);

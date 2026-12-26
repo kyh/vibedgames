@@ -1,3 +1,4 @@
+import { surge } from "./surge.ts";
 import * as T from "three";
 
 const profiles = new Map([
@@ -126,7 +127,7 @@ vec3 splinter(float facet,float height,float id,float bloom){
     h=.08;
     r=reach*bloom*(.6+.28*phase);
     w=.045+size*.14;
-    l=.42+size*1.54;
+    l=.56+size*2.18;
     tilt=.2+phase*.4;
   }else if(spell==3||spell==4){
     h=.1+age*(1.+size*1.6);
@@ -143,7 +144,7 @@ vec3 splinter(float facet,float height,float id,float bloom){
     h=.22+size*2.2*(1.-age);
     tilt=-.84;
   }else if(spell==7){
-    h*=1.65;
+    h*=2.2;
     tilt=.38;
     w*=1.75;
   }
@@ -183,7 +184,7 @@ void main(){
    opacity*=.78*core+.36*fine+.51*pow(max(0.,1.-edge),1.6);
  }
  vec3 color=mix(tint*tint,vec3(1.),min(1.,heat+.18*(1.-smoothstep(.02,.18,age))));
- gl_FragColor=vec4(color,min(1.,opacity));
+ gl_FragColor=vec4(color,min(1.,opacity)*smoothstep(.4,3.8,1./gl_FragCoord.w));
  #include <colorspace_fragment>
 }
 `;
@@ -220,6 +221,7 @@ export const impact = (
   const front = new T.Mesh(topology(), material);
   front.frustumCulled = false;
   front.renderOrder = 3;
+  surge(a, profile.id, radius, new T.Color(color), age);
   a.add(front);
   scene.add(a);
 
