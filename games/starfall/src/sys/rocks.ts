@@ -89,30 +89,13 @@ interface DigBudget {
   at: number;
 }
 
-type RocksLink = Pick<
-  Link,
-  | "amHost"
-  | "broadcast"
-  | "canClaim"
-  | "claim"
-  | "claimed"
-  | "connected"
-  | "hostId"
-  | "hostSnapshotReady"
-  | "myId"
-  | "offline"
-  | "patchShared"
-  | "serverNow"
-  | "sharedState"
->;
-
 export interface RocksDeps {
-  world: Pick<SharedState, "playH" | "playW" | "rockSeed">;
-  link: RocksLink;
-  roster: Pick<PeerRoster, "renderTime">;
-  pilot: Pick<Pilot, "alive" | "boosts" | "shipX" | "shipY" | "spawned">;
-  fx: Pick<FxPool, "debris">;
-  progress: Pick<Progression, "gainXp">;
+  world: SharedState;
+  link: Link;
+  roster: PeerRoster;
+  pilot: Pilot;
+  fx: FxPool;
+  progress: Progression;
 }
 
 const intList = (v: WireValue | undefined, cap: number) => {
@@ -190,17 +173,17 @@ export class Rocks {
 
   private scoopStreak = 0;
 
-  private readonly world: RocksDeps["world"];
+  private readonly world: SharedState;
 
-  private readonly link: RocksDeps["link"];
+  private readonly link: Link;
 
-  private readonly roster: RocksDeps["roster"];
+  private readonly roster: PeerRoster;
 
-  private readonly pilot: RocksDeps["pilot"];
+  private readonly pilot: Pilot;
 
-  private readonly fx: RocksDeps["fx"];
+  private readonly fx: FxPool;
 
-  private readonly progress: RocksDeps["progress"];
+  private readonly progress: Progression;
 
   constructor(deps: RocksDeps) {
     this.world = deps.world;
