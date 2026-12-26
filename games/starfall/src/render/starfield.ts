@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 
-import { WORLD_BLEED_PX, WORLD_H, WORLD_W } from "../shared/constants.ts";
+import { WORLD_H, WORLD_W } from "../shared/constants.ts";
 
 const STAR_TINTS = [
   0xff_ff_ff, 0xff_ff_aa, 0xaa_aa_ff, 0xff_aa_aa, 0xaa_ff_aa, 0xff_aa_ff, 0xaa_ff_ff,
@@ -8,16 +8,16 @@ const STAR_TINTS = [
 
 const STAR_DENSITY = 0.00004;
 const STAR_PX = 5;
-const BLEED_DENSITY = 0.000012;
-const PARALLAX_DENSITY = 0.000006;
+const PARALLAX_DENSITY = 0.000012;
 const PARALLAX_SCROLL = 0.35;
 const PARALLAX_DEPTH = -1;
 const PARALLAX_PX = 3;
 const PARALLAX_ALPHA = 0.4;
-const FIELD_X0 = -WORLD_BLEED_PX;
-const FIELD_Y0 = -WORLD_BLEED_PX;
-const FIELD_W = WORLD_W + WORLD_BLEED_PX * 2;
-const FIELD_H = WORLD_H + WORLD_BLEED_PX * 2;
+
+const FIELD_W = 4600;
+const FIELD_H = 2900;
+
+const OUTSIDE = 0.35;
 const TWINKLE_CHANCE = 0.7;
 const TWINKLE_HALF_MS_MIN = 2000;
 const TWINKLE_HALF_MS_MAX = 4000;
@@ -50,6 +50,7 @@ interface Star {
   halfMs: number;
   phaseMs: number;
   dim: boolean;
+  outside: boolean;
 }
 
 interface TrailPoint {
@@ -69,29 +70,34 @@ interface ShootingStar {
 
 const randBetween = (min: number, max: number) => min + Math.random() * (max - min);
 
-const rerollStar = (star: Star) => {
-  const x = Math.floor((FIELD_X0 + Math.random() * FIELD_W) / STAR_PX) * STAR_PX;
-  const y = Math.floor((FIELD_Y0 + Math.random() * FIELD_H) / STAR_PX) * STAR_PX;
-  const ox = Math.max(0, Math.max(-x, x - WORLD_W));
-  const oy = Math.max(0, Math.max(-y, y - WORLD_H));
-  const edge = Math.min(1, Math.hypot(ox, oy) / WORLD_BLEED_PX);
-  const fade = 1 - edge;
+const wrap = (v: number, mid: number, size: number) => v - Math.round((v - mid) / size) * size;
+
+const rerollStar = (star: Star, cx: number, cy: number) => {
+  const x = Math.floor((cx + (Math.random() - 0.5) * FIELD_W) / STAR_PX) * STAR_PX;
+  const y = Math.floor((cy + (Math.random() - 0.5) * FIELD_H) / STAR_PX) * STAR_PX;
   const tint = STAR_TINTS[Math.floor(Math.random() * STAR_TINTS.length)] ?? 0xff_ff_ff;
-  star.base = (0.5 + Math.random() * 0.5) * (0.15 + 0.85 * fade);
-  star.twinkle = edge < 0.6 && Math.random() < TWINKLE_CHANCE;
+  star.base = 0.5 + Math.random() * 0.5;
+  star.twinkle = Math.random() < TWINKLE_CHANCE;
   star.halfMs = randBetween(TWINKLE_HALF_MS_MIN, TWINKLE_HALF_MS_MAX);
   star.phaseMs = Math.random() * star.halfMs * 2;
   star.dim = false;
-  const px = STAR_PX * (0.5 + 0.5 * fade);
-  star.img.setPosition(x, y).setDisplaySize(px, px).setTint(tint).setAlpha(star.base);
+  star.outside = isOutside(x, y);
+  star.img.setPosition(x, y).setTint(tint).setAlpha(alphaOf(star));
 };
+
+const isOutside = (x: number, y: number) => x < 0 || y < 0 || x > WORLD_W || y > WORLD_H;
+
+const alphaOf = (star: Star) =>
+  star.base * (star.dim ? DIM_FACTOR : 1) * (star.outside ? OUTSIDE : 1);
 
 /**
  * World-space pixel starfield: twinkling 5px squares (15% repositioned every
  * 5s) plus chunky shooting stars falling from the top edge.
  */
 export class Starfield {
+  private readonly scene: Phaser.Scene;
   private readonly stars: Star[] = [];
+  private readonly far: Phaser.GameObjects.Image[] = [];
   private shooters: ShootingStar[] = [];
   private readonly gfx: Phaser.GameObjects.Graphics;
   private regenAcc = 0;
@@ -99,27 +105,37 @@ export class Starfield {
   private nextShootMs = randBetween(SHOOT_SPAWN_MS_MIN, SHOOT_SPAWN_MS_MAX);
 
   constructor(scene: Phaser.Scene) {
-    const playfieldCount = Math.floor(WORLD_W * WORLD_H * STAR_DENSITY);
-    const ringCount = Math.floor((FIELD_W * FIELD_H - WORLD_W * WORLD_H) * BLEED_DENSITY);
+    this.scene = scene;
+    const count = Math.floor(FIELD_W * FIELD_H * STAR_DENSITY);
 
-    for (let i = 0; i < playfieldCount + ringCount; i += 1) {
+    for (let i = 0; i < count; i += 1) {
       const img = scene.add
         .image(0, 0, "star")
         .setOrigin(0)
         .setDisplaySize(STAR_PX, STAR_PX)
         .setDepth(0);
 
-      const star: Star = { base: 1, dim: false, halfMs: 1, img, phaseMs: 0, twinkle: false };
-      rerollStar(star);
+      const star: Star = {
+        base: 1,
+        dim: false,
+        halfMs: 1,
+        img,
+        outside: false,
+        phaseMs: 0,
+        twinkle: false,
+      };
+
+      rerollStar(star, 0, 0);
       this.stars.push(star);
     }
 
     const pCount = Math.floor(FIELD_W * FIELD_H * PARALLAX_DENSITY);
 
     for (let i = 0; i < pCount; i += 1) {
-      const x = FIELD_X0 + Math.random() * FIELD_W;
-      const y = FIELD_Y0 + Math.random() * FIELD_H;
-      scene.add
+      const x = Math.random() * FIELD_W;
+      const y = Math.random() * FIELD_H;
+
+      const img = scene.add
         .image(x, y, "star")
         .setOrigin(0)
         .setDisplaySize(PARALLAX_PX, PARALLAX_PX)
@@ -127,24 +143,18 @@ export class Starfield {
         .setDepth(PARALLAX_DEPTH)
         .setAlpha(PARALLAX_ALPHA * (0.4 + Math.random() * 0.6))
         .setTint(STAR_TINTS[Math.floor(Math.random() * STAR_TINTS.length)] ?? 0xff_ff_ff);
+
+      this.far.push(img);
     }
 
     this.gfx = scene.add.graphics().setDepth(1);
   }
 
   update(dt: number, timeMs: number) {
-    for (const star of this.stars) {
-      if (!star.twinkle) {
-        continue;
-      }
-
-      const dim = Math.floor((timeMs + star.phaseMs) / star.halfMs) % 2 === 1;
-
-      if (dim !== star.dim) {
-        star.dim = dim;
-        star.img.setAlpha(dim ? star.base * DIM_FACTOR : star.base);
-      }
-    }
+    const view = this.scene.cameras.main.worldView;
+    const cx = view.centerX;
+    const cy = view.centerY;
+    this.follow(cx, cy, timeMs);
 
     this.regenAcc += dt * 1000;
 
@@ -156,7 +166,7 @@ export class Starfield {
         const star = this.stars[Math.floor(Math.random() * this.stars.length)];
 
         if (star) {
-          rerollStar(star);
+          rerollStar(star, cx, cy);
         }
       }
     }
@@ -171,8 +181,8 @@ export class Starfield {
         sinceTrail: 0,
         speed: randBetween(SHOOT_SPEED_MIN, SHOOT_SPEED_MAX),
         trail: [],
-        x: Math.random() * WORLD_W,
-        y: 0,
+        x: cx + (Math.random() - 0.5) * view.width * 1.4,
+        y: view.y - 30,
       });
     }
 
@@ -194,7 +204,7 @@ export class Starfield {
 
       s.trail = s.trail.filter((p) => p.alpha > 0);
 
-      return s.x >= -30 && s.x <= WORLD_W + 30 && s.y >= -30 && s.y <= WORLD_H + 30;
+      return Math.abs(s.x - cx) < FIELD_W / 2 && Math.abs(s.y - cy) < FIELD_H / 2;
     });
 
     this.gfx.clear();
@@ -214,6 +224,35 @@ export class Starfield {
         const oy = py * SHOOT_PX;
         this.gfx.fillRect(s.x + ox * cos - oy * sin, s.y + ox * sin + oy * cos, SHOOT_PX, SHOOT_PX);
       }
+    }
+  }
+
+  private follow(cx: number, cy: number, timeMs: number) {
+    for (const star of this.stars) {
+      const { img } = star;
+      const x = wrap(img.x, cx, FIELD_W);
+      const y = wrap(img.y, cy, FIELD_H);
+
+      const dim =
+        star.twinkle && Math.floor((timeMs + star.phaseMs) / star.halfMs) % 2 === 1;
+
+      if (x !== img.x || y !== img.y) {
+        img.setPosition(x, y);
+        star.outside = isOutside(x, y);
+        star.dim = dim;
+        img.setAlpha(alphaOf(star));
+      } else if (dim !== star.dim) {
+        star.dim = dim;
+        img.setAlpha(alphaOf(star));
+      }
+    }
+
+    const cam = this.scene.cameras.main;
+    const px = cam.scrollX * PARALLAX_SCROLL + cam.width / 2;
+    const py = cam.scrollY * PARALLAX_SCROLL + cam.height / 2;
+
+    for (const img of this.far) {
+      img.setPosition(wrap(img.x, px, FIELD_W), wrap(img.y, py, FIELD_H));
     }
   }
 }

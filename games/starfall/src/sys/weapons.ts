@@ -35,6 +35,8 @@ import type { Beam, TargetRef } from "./beam.ts";
 import type { BeamOwner, BeamSim } from "./beam-sim.ts";
 import { DEG, dist2, wrapAngle } from "./geometry.ts";
 import type { Progression } from "./progression.ts";
+import { bitePower, rockBite } from "./rock-bite.ts";
+import type { Rocks } from "./rocks.ts";
 import type { Shield } from "./shield.ts";
 import type { ShooterHits } from "./shooter-hits.ts";
 import { REFLECT_WEAPON, SENTRY_WEAPON, buildVolley, isNova, twinOrigin } from "./volley.ts";
@@ -101,8 +103,13 @@ export interface WeaponsDeps {
   progress: Progression;
   sim: BeamSim;
   intents: HostIntents;
+  rocks: Rocks;
   hooks: WeaponsHooks;
 }
+
+const SENTRY_DIG_RANGE = 220;
+
+const ARC_GROUND_RANGE = 240;
 
 /** My arsenal: trigger cadence and windup, every fire mode (pellets, arc, tesla aura, mines, cluster, nova, sentry), and the muzzle feedback. Each trigger pull becomes a FireSpec that builds my beams here and goes out as a `fire` event; flight is the shared BeamSim's. */
 export class Weapons {
@@ -141,6 +148,8 @@ export class Weapons {
 
   private readonly intents: HostIntents;
 
+  private readonly rocks: Rocks;
+
   private readonly hooks: WeaponsHooks;
 
   constructor(deps: WeaponsDeps) {
@@ -154,6 +163,7 @@ export class Weapons {
     this.progress = deps.progress;
     this.sim = deps.sim;
     this.intents = deps.intents;
+    this.rocks = deps.rocks;
     this.hooks = deps.hooks;
     const { link, pilot } = deps;
     this.owner = {
@@ -356,7 +366,7 @@ export class Weapons {
     for (const e of this.world.enemies) {
       const d = dist2(e.x, e.y, this.pilot.shipX, this.pilot.shipY);
 
-      if (d <= r2 && d < bestD) {
+      if (d <= r2 && d < bestD && this.sees(this.pilotAt(), e)) {
         bestD = d;
         best = { ref: { id: e.id, kind: "enemy" }, x: e.x, y: e.y };
       }
@@ -367,7 +377,7 @@ export class Weapons {
     if (u) {
       const d = dist2(u.x, u.y, this.pilot.shipX, this.pilot.shipY);
 
-      if (d <= r2 && d < bestD) {
+      if (d <= r2 && d < bestD && this.sees(this.pilotAt(), u)) {
         bestD = d;
         best = { ref: { kind: "ufo" }, x: u.x, y: u.y };
       }
@@ -376,14 +386,14 @@ export class Weapons {
     for (const a of this.world.asteroids) {
       const d = dist2(a.x, a.y, this.pilot.shipX, this.pilot.shipY);
 
-      if (d <= r2 && d < bestD) {
+      if (d <= r2 && d < bestD && this.sees(this.pilotAt(), a)) {
         bestD = d;
         best = { ref: { id: a.id, kind: "asteroid" }, x: a.x, y: a.y };
       }
     }
 
     if (!best) {
-      return false;
+      return this.groundBolt(this.pilotAt(), this.nearRock(spec.castRange), now);
     }
 
     this.applyArcDamage(best.ref, best.x, best.y, this.pilot.weapon.power * 100, now);
@@ -394,6 +404,32 @@ export class Weapons {
       ],
       now,
     );
+
+    return true;
+  }
+
+  private pilotAt() {
+    return { x: this.pilot.shipX, y: this.pilot.shipY } satisfies Vec;
+  }
+
+  private sees(from: Vec, to: Vec) {
+    return this.rocks.terrain.clear(from, to);
+  }
+
+  private nearRock(reach: number) {
+    return this.rocks.terrain.nearestRock(this.pilot.shipX, this.pilot.shipY, reach);
+  }
+
+  private groundBolt(from: Vec, rock: Vec | null, now: number) {
+    if (!rock) {
+      return false;
+    }
+
+    const w = this.pilot.weapon;
+    this.rocks.cut(rock.x, rock.y, rockBite(w).radius, bitePower(w), now);
+    this.fx.battle.burst(rock.x, rock.y, 20, w.tint, "impact", this.pilot.shipAngle);
+    this.fx.sparks(rock.x, rock.y, 5, w.tint, { lifeMax: 260, lifeMin: 120 });
+    this.fireChain([{ ...from }, rock], now);
 
     return true;
   }
@@ -416,7 +452,8 @@ export class Weapons {
 
   /** SENTRY turret sim: every SENTRY_FIRE_MS fire a bolt (ordinary owner
    *  beam — hits, score and the fire event all ride the normal pipelines)
-   *  at the nearest enemy, else the nearest asteroid, within range. */
+   *  at the nearest enemy it can see, else the nearest asteroid, else it digs
+   *  the nearest rock. */
   tickSentry(now: number) {
     const s = this.sentry;
 
@@ -441,7 +478,7 @@ export class Weapons {
     for (const e of this.world.enemies) {
       const d = dist2(e.x, e.y, s.x, s.y);
 
-      if (d <= r2 && d < bestD) {
+      if (d <= r2 && d < bestD && this.sees(s, e)) {
         bestD = d;
         best = { x: e.x, y: e.y };
       }
@@ -451,12 +488,14 @@ export class Weapons {
       for (const a of this.world.asteroids) {
         const d = dist2(a.x, a.y, s.x, s.y);
 
-        if (d <= r2 && d < bestD) {
+        if (d <= r2 && d < bestD && this.sees(s, a)) {
           bestD = d;
           best = { x: a.x, y: a.y };
         }
       }
     }
+
+    best ??= this.rocks.terrain.nearestRock(s.x, s.y, SENTRY_DIG_RANGE);
 
     if (!best) {
       return;
@@ -697,7 +736,9 @@ export class Weapons {
 
       const ang = Math.atan2(y - nose.y, x - nose.x);
 
-      return Math.abs(wrapAngle(ang - this.pilot.shipAngle)) <= half ? d : null;
+      const ahead = Math.abs(wrapAngle(ang - this.pilot.shipAngle)) <= half;
+
+      return ahead && this.sees(nose, { x, y }) ? d : null;
     };
 
     let bestD = Infinity;
@@ -772,7 +813,7 @@ export class Weapons {
 
       const ang = Math.atan2(c.y - nose.y, c.x - nose.x);
 
-      if (Math.abs(wrapAngle(ang - this.pilot.shipAngle)) > half) {
+      if (Math.abs(wrapAngle(ang - this.pilot.shipAngle)) > half || !this.sees(nose, c)) {
         continue;
       }
 
@@ -781,6 +822,20 @@ export class Weapons {
     }
 
     if (!first) {
+      const reach = Math.min(spec.castRange, ARC_GROUND_RANGE);
+      const aim = this.pilot.shipAngle;
+
+      const rock = this.rocks.terrain.trace(
+        nose.x,
+        nose.y,
+        nose.x + Math.cos(aim) * reach,
+        nose.y + Math.sin(aim) * reach,
+      );
+
+      if (this.groundBolt(nose, rock, now)) {
+        return false;
+      }
+
       const jang = this.pilot.shipAngle + (Math.random() * 2 - 1) * 10 * DEG;
       const fizzle = newBeam(nose, this.pilot.shipAngle, this.pilot.weapon, now);
       fizzle.chain = [
@@ -812,7 +867,7 @@ export class Weapons {
 
         const d = Math.hypot(c.x - cur.x, c.y - cur.y);
 
-        if (d <= spec.hopRange && d < nd) {
+        if (d <= spec.hopRange && d < nd && this.sees(cur, c)) {
           nd = d;
           next = c;
         }

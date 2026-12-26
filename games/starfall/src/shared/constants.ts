@@ -1,10 +1,11 @@
 import { now as simNow } from "./clock.ts";
 import { rand } from "./rng.ts";
 
-export const WORLD_W = 7680;
-export const WORLD_H = 4320;
+/** The map: a square of diggable rock (shared/terrain.ts). */
+export const WORLD_W = 13_440;
+export const WORLD_H = 13_440;
 
-/** 1-player play size (the arena felt right at this for solo). */
+/** The trailer's own small, rock-free stage. */
 export const BASE_WORLD_W = 3840;
 export const BASE_WORLD_H = 2160;
 
@@ -12,22 +13,6 @@ export const BASE_WORLD_H = 2160;
  *  single knob for the bleed ring (starfield + masks reference it). Keeps the
  *  arena from looking hard-cut at the boundary. */
 export const WORLD_BLEED_PX = 1200;
-
-/** Play-area linear scale from player count: 1.0 at 1p → 2.0 at 32p (so the
- *  play box grows from BASE_WORLD to the full WORLD max). sqrt so each added
- *  player widens the arena less than the last. Both dims scale equally, so the
- *  16:9 aspect (and the minimap) is preserved. */
-export const worldScaleForPlayers = (playerCount: number) => {
-  const n = Math.max(1, playerCount);
-
-  return Math.min(2, 1 + (Math.sqrt(n) - 1) / (Math.sqrt(32) - 1));
-};
-
-export const playWidthForPlayers = (playerCount: number) =>
-  Math.min(WORLD_W, Math.round(BASE_WORLD_W * worldScaleForPlayers(playerCount)));
-
-export const playHeightForPlayers = (playerCount: number) =>
-  Math.min(WORLD_H, Math.round(BASE_WORLD_H * worldScaleForPlayers(playerCount)));
 
 export const SHIP_RADIUS = 8;
 
@@ -69,12 +54,9 @@ export const INVULNERABLE_MS = 2000;
 /** Invulnerability blink: alpha alternates 0.3/0.9 on this period. */
 export const INVULN_BLINK_MS = 200;
 
-/** Respawn keeps this far from the world edges. */
-export const RESPAWN_EDGE_MARGIN = 300;
-
-/** First spawn lands in the central region (this fraction inset per side) so
- *  the opening camera never shows past the world border. */
-export const INITIAL_SPAWN_CENTER_FRAC = 1 / 3;
+/** Ships arrive in this ring round the middle of the map, px. */
+export const RESPAWN_RING_MIN = 380;
+export const RESPAWN_RING_MAX = 1500;
 
 /** Respawn re-rolls until this far from every enemy + big asteroid. */
 export const RESPAWN_CLEARANCE = 700;
@@ -128,16 +110,18 @@ export const enemyCap = (intensity: number, pressure: number, wave = 1) =>
 export const enemySpawnIntervalMs = (intensity: number) =>
   Math.min(8000, Math.max(700, 2100 / intensity));
 
-/** Host seeds this many asteroids at arena start (don't wait for the interval). */
-export const ASTEROID_SEED_COUNT = 7;
-
 export const ASTEROID_MAX_RADIUS = 80;
 export const ASTEROID_MIN_RADIUS = 5;
 export const ASTEROID_VERTEX_COUNT = 12;
 export const ASTEROID_ROT_SPEED = 0.3;
 
-/** Removed once this far past the world edge. */
-export const ASTEROID_CULL_MARGIN = ASTEROID_MAX_RADIUS + 20;
+/** Loose rocks drift in from this far around a player, off screen. */
+export const DRIFT_RING_MIN = 950;
+export const DRIFT_RING_MAX = 1700;
+
+/** A loose rock or enemy this far from every player is dropped, so the caps
+ *  are always spent on someone. */
+export const LEFT_BEHIND_DIST = 2800;
 
 /** Size-inverse speed retune: 36 px/s (r=80) … 171 px/s (r=5). */
 export const asteroidSpeed = (radius: number) =>
@@ -1258,10 +1242,7 @@ export const BEACON_HOLD_BONUS_XP = 40;
  *  geometry (a huge static hex ring). Keep gold off enemy and player kit. */
 export const BEACON_TINT = 0xff_d1_66;
 
-/** Placement: ≥ this far inside the barrier... */
-export const BEACON_EDGE_MARGIN = 600;
-
-/** ...and ≥ this far from every present player (fair approach run). If no
+/** Placement: ≥ this far from every present player (fair approach run). If no
  *  candidate satisfies it, the farthest-from-nearest-player candidate wins. */
 export const BEACON_PLAYER_CLEARANCE = 900;
 
@@ -1719,12 +1700,13 @@ export type SharedState = {
    *  the first spawn; lives here so a migrated host never double-guarantees.
    *  Absent on legacy snapshots → the local copy's value carries over. */
   sectorBossIdx: number;
-  /** Play-area bounds (host-owned, grow-only with player count). All clients
-   *  clamp/spawn/cull/render the barrier to these so they agree. The VISUAL
-   *  extent (starfield + mask) stays the fixed WORLD_W/H max; the gap between
-   *  the barrier and the max just reads as more star-bleed. */
+  /** Play-area bounds (host-owned). All clients clamp/spawn/cull/render the
+   *  barrier to these so they agree: the whole map, or the trailer's stage. */
   playW: number;
   playH: number;
+  /** What the map's rock is built from (shared/terrain.ts): 0 = no rock,
+   *  null = not known yet. */
+  rockSeed: number | null;
 };
 
 export type ShieldModNetState = {
@@ -1791,16 +1773,6 @@ export type PlayerNetState = {
   tesla: boolean;
 };
 
-export const randomWorldPoint = (
-  marginX = RESPAWN_EDGE_MARGIN,
-  marginY = marginX,
-  w = BASE_WORLD_W,
-  h = BASE_WORLD_H,
-) => ({
-  x: marginX + rand() * (w - marginX * 2),
-  y: marginY + rand() * (h - marginY * 2),
-});
-
 /** Deterministic per-id unit outline (fractions of radius). Outline jitter is
  *  draw-only (collision is radius-based); deriving it from the id keeps it off
  *  the 20Hz wire entirely while every client still draws the identical rock.
@@ -1844,50 +1816,8 @@ export const entityId = () =>
     .toString(36)
     .padStart(8, "0");
 
-/** Pick a point just past a random play-area edge, plus an inward heading. */
-export const edgeSpawn = (margin: number, w = BASE_WORLD_W, h = BASE_WORLD_H) => {
-  const side = Math.floor(rand() * 4);
-  const spread = rand() * (Math.PI / 2);
-
-  if (side <= 1) {
-    const y = -margin + rand() * (h + margin * 2);
-    const x = side === 0 ? -margin : w + margin;
-    const ang = side === 0 ? spread - Math.PI * 0.25 : spread + Math.PI * 0.75;
-
-    return { ang, x, y };
-  }
-
-  const x = -margin + rand() * (w + margin * 2);
-  const y = side === 2 ? -margin : h + margin;
-  const ang = side === 2 ? spread + Math.PI * 0.25 : spread - Math.PI * 0.75;
-
-  return { ang, x, y };
-};
-
-/** Point in the ring [minR..maxR] around (px,py), clamped into the play bounds
- *  with `margin` inset; the heading aims back at the anchor. Clamping near a
- *  corner can pull the point under minR — callers re-check clearance and
- *  re-roll. Uniform radius (not area-uniform) slightly biases inward, which is
- *  the point: early threats err closer. */
-export const ringSpawnPoint = (
-  px: number,
-  py: number,
-  minR: number,
-  maxR: number,
-  w = BASE_WORLD_W,
-  h = BASE_WORLD_H,
-  margin = 40,
-) => {
-  const a = rand() * Math.PI * 2;
-  const r = minR + rand() * (maxR - minR);
-  const x = Math.min(w - margin, Math.max(margin, px + Math.cos(a) * r));
-  const y = Math.min(h - margin, Math.max(margin, py + Math.sin(a) * r));
-
-  return { ang: Math.atan2(py - y, px - x), x, y };
-};
-
-export const spawnAsteroidState = (w = BASE_WORLD_W, h = BASE_WORLD_H) => {
-  const { x, y, ang } = edgeSpawn(ASTEROID_MAX_RADIUS, w, h);
+/** A loose rock drifting from `at` along `ang`. */
+export const spawnAsteroidState = (at: Vec, ang: number) => {
   const radius = ASTEROID_MIN_RADIUS + rand() * (ASTEROID_MAX_RADIUS - ASTEROID_MIN_RADIUS);
   const speed = asteroidSpeed(radius);
 
@@ -1897,8 +1827,8 @@ export const spawnAsteroidState = (w = BASE_WORLD_W, h = BASE_WORLD_H) => {
     rot: 0,
     vx: Math.cos(ang) * speed,
     vy: Math.sin(ang) * speed,
-    x,
-    y,
+    x: at.x,
+    y: at.y,
   };
 };
 
@@ -1927,19 +1857,15 @@ export const spawnOpeningAsteroid = (x: number, y: number) => {
   };
 };
 
-export const spawnUfoState = (w = BASE_WORLD_W, h = BASE_WORLD_H) => {
-  const { x, y } = edgeSpawn(30, w, h);
-
-  return {
-    blinkUntil: 0,
-    destX: rand() * w,
-    destY: rand() * h,
-    hp: UFO_HP,
-    id: entityId(),
-    x,
-    y,
-  };
-};
+export const spawnUfoState = (at: Vec) => ({
+  blinkUntil: 0,
+  destX: at.x,
+  destY: at.y,
+  hp: UFO_HP,
+  id: entityId(),
+  x: at.x,
+  y: at.y,
+});
 
 /** Generic item factory — every drop class ships through here. */
 export const spawnItemState = (x: number, y: number, drop: ItemDrop) => {

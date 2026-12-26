@@ -7,6 +7,8 @@ import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Progression } from "../sys/progression.ts";
 import type { RemoteFire } from "../sys/remote-fire.ts";
+import { CUT_EVENT } from "../sys/rocks.ts";
+import type { Rocks } from "../sys/rocks.ts";
 import type { Shield } from "../sys/shield.ts";
 import type { Weapons } from "../sys/weapons.ts";
 import type { HostCombat } from "./host-combat.ts";
@@ -26,6 +28,7 @@ export interface PlayerNetDeps {
   shield: Shield;
   progress: Progression;
   remoteFire: RemoteFire;
+  rocks: Rocks;
 }
 
 /** My ship on the wire — a fixed-rate push of flat primitives, stamped with server time for the receivers' interpolation — and the inbound event router: other players' shots, kill credit, and host intents when I am host. */
@@ -50,6 +53,8 @@ export class PlayerNet {
 
   private readonly remoteFire: RemoteFire;
 
+  private readonly rocks: Rocks;
+
   constructor(deps: PlayerNetDeps) {
     this.world = deps.world;
     this.pilot = deps.pilot;
@@ -60,6 +65,7 @@ export class PlayerNet {
     this.shield = deps.shield;
     this.progress = deps.progress;
     this.remoteFire = deps.remoteFire;
+    this.rocks = deps.rocks;
   }
 
   /** `elapsedMs`: real wall-clock time since the last frame. */
@@ -118,6 +124,12 @@ export class PlayerNet {
   handleEvent(event: string, payload: WireValue, from: string) {
     if (event === "fire") {
       this.remoteFire.receive(from, payload);
+
+      return;
+    }
+
+    if (event === CUT_EVENT) {
+      this.rocks.receive(from, payload);
 
       return;
     }

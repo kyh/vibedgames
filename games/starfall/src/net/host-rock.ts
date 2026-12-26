@@ -1,0 +1,100 @@
+import { ENEMY_SPECS } from "../shared/constants.ts";
+import type { EnemyState, SharedState } from "../shared/constants.ts";
+import type { Rocks } from "../sys/rocks.ts";
+
+const RAM_POWER = 40;
+const RAM_EVERY_MS = 50;
+const HULL_POWER = 34;
+const HULL_EVERY_MS = 110;
+const DRIFT_KEEP = 0.8;
+
+interface Drifter {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+
+/** What rock does to everything the host moves: hulls stop and slide, drifters
+ *  bounce, shots die — and the two that are heavier than rock go through it. */
+export class HostRock {
+  private readonly rammedAt = new Map<string, number>();
+
+  private readonly world: SharedState;
+
+  private readonly rocks: Rocks;
+
+  constructor(world: SharedState, rocks: Rocks) {
+    this.world = world;
+    this.rocks = rocks;
+  }
+
+  step(now: number) {
+    const w = this.world;
+    const { terrain } = this.rocks;
+
+    if (terrain.seed === 0) {
+      return;
+    }
+
+    for (const e of w.enemies) {
+      this.moveHull(e, now);
+    }
+
+    for (const a of w.asteroids) {
+      this.bounce(a, a.radius * 0.7, 1);
+    }
+
+    for (const it of w.items) {
+      this.bounce(it, 10, DRIFT_KEEP);
+    }
+
+    for (const s of w.shards) {
+      this.bounce(s, 4, DRIFT_KEEP);
+    }
+
+    w.enemyShots = w.enemyShots.filter((s) => !terrain.solidAt(s.x, s.y));
+
+    if (this.rammedAt.size > w.enemies.length + 8) {
+      this.rammedAt.clear();
+    }
+  }
+
+  private moveHull(e: EnemyState, now: number) {
+    const r = ENEMY_SPECS[e.kind].hitRadius;
+
+    if (e.kind === "dreadnought") {
+      this.ram(e, r * 1.35, HULL_POWER, HULL_EVERY_MS, now);
+
+      return;
+    }
+
+    if (e.kind === "lancer" && e.chargeUntil > now) {
+      this.ram(e, 36, RAM_POWER, RAM_EVERY_MS, now);
+    }
+
+    this.rocks.terrain.pushOut(e, Math.max(7, r * 0.7));
+  }
+
+  private ram(e: EnemyState, radius: number, power: number, everyMs: number, now: number) {
+    if (now - (this.rammedAt.get(e.id) ?? 0) >= everyMs) {
+      this.rammedAt.set(e.id, now);
+      this.rocks.cut(e.x, e.y, radius, power, now, false);
+    }
+  }
+
+  private bounce(d: Drifter, r: number, keep: number) {
+    const n = this.rocks.terrain.pushOut(d, r);
+
+    if (!n) {
+      return;
+    }
+
+    const into = d.vx * n.x + d.vy * n.y;
+
+    if (into < 0) {
+      d.vx = (d.vx - 2 * into * n.x) * keep;
+      d.vy = (d.vy - 2 * into * n.y) * keep;
+    }
+  }
+}

@@ -54,6 +54,10 @@ export class Link {
    *  always offline, and its staged fake peers are what `peers` serves. */
   trailer: TrailerStaging | null = null;
 
+  /** The trailer's stage: its own small map, with no rock. Set before the
+   *  world is seeded. */
+  bareStage = false;
+
   private client: MultiplayerClient | null = null;
   private readonly inbox: LinkOptions["inbox"];
   private readonly claimSink: LinkOptions["onClaim"];

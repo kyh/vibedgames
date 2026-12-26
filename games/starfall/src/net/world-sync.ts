@@ -4,18 +4,15 @@ import type { Hud } from "../render/hud.ts";
 import { now as simNow } from "../shared/clock.ts";
 import {
   ASTEROID_ROT_SPEED,
-  ASTEROID_SEED_COUNT,
   BASE_WORLD_H,
   BASE_WORLD_W,
   REMOTE_RENDER_DELAY_MS,
   UFO_SPEED,
   WORLD_H,
   WORLD_W,
-  playHeightForPlayers,
-  playWidthForPlayers,
-  spawnAsteroidState,
 } from "../shared/constants.ts";
 import type { EnemyState, SharedState, UfoState, Vec } from "../shared/constants.ts";
+import { rand } from "../shared/rng.ts";
 import type { Link } from "../state/link.ts";
 import type { EnemyAi } from "../sys/enemy-ai.ts";
 import type { Pickups } from "../sys/pickups.ts";
@@ -33,6 +30,7 @@ import {
   HOT_KEY,
   ITEMS_KEY,
   PULLS_KEY,
+  ROCK_SEED_KEY,
   SHARDS_KEY,
   SHOTS_KEY,
   UFO_KEY,
@@ -65,6 +63,7 @@ export interface WorldSyncDeps {
 const RESEND_SLACK_MS = 1000;
 const QUIET_CAP_MS = 250;
 const KEYS_KEPT = 8;
+const ROCK_SEEDS = 1_000_000_000;
 
 interface Mover {
   id: string;
@@ -232,8 +231,8 @@ export class WorldSync {
   }
 
   /**
-   * The first host to connect seeds the world (arenaEpoch = now + the opening
-   * asteroid field). Guests adopt the host's existing state; a guest promoted
+   * The first host to connect seeds the world (arenaEpoch = now, and the seed
+   * its rock is built from). Guests adopt the host's existing state; a guest promoted
    * to host after a migration keeps the live world — and the epoch — instead
    * of resetting it. Polled every frame: an online seed waits for the room
    * clock (Link.connected), and a solo seed for the SDK's offline fallback,
@@ -241,13 +240,10 @@ export class WorldSync {
    */
   ensureSeeded() {
     const seedField = (s: SharedState) => {
-      const pc = Math.max(1, Object.keys(this.link.peers).length);
-      s.playW = playWidthForPlayers(pc);
-      s.playH = playHeightForPlayers(pc);
-
-      for (let i = 0; i < ASTEROID_SEED_COUNT; i += 1) {
-        s.asteroids.push(spawnAsteroidState(s.playW, s.playH));
-      }
+      const { bareStage } = this.link;
+      s.playW = bareStage ? BASE_WORLD_W : WORLD_W;
+      s.playH = bareStage ? BASE_WORLD_H : WORLD_H;
+      s.rockSeed = bareStage ? 0 : 1 + Math.floor(rand() * ROCK_SEEDS);
     };
 
     if (this.link.offline) {
@@ -633,6 +629,7 @@ export class WorldSync {
       w.sectorBossIdx = bossIdx;
     }
 
+    w.rockSeed = wireNum(s[ROCK_SEED_KEY]);
     const playW = wireNum(s.playW);
 
     if (playW !== null) {

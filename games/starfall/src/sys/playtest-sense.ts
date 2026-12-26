@@ -1,6 +1,8 @@
 import { ENEMY_SPECS, SHIP_RADIUS, UFO_RADIUS } from "../shared/constants.ts";
 import type { SharedState } from "../shared/constants.ts";
 import type { Contact, Diagnostics, Target } from "../shared/diag.ts";
+import type { Terrain } from "../shared/terrain.ts";
+import { ORE_SPECS } from "./rocks.ts";
 import type { Pilot } from "../state/pilot.ts";
 
 const ENEMY_PRIORITY_RANGE = 520;
@@ -8,6 +10,8 @@ const THREAT_RANGE = 480;
 const MAX_THREATS = 4;
 const MAX_PICKUPS = 2;
 const SHOT_RADIUS = 3;
+const ORE_SENSE = 400;
+const ROCK_SENSE = 500;
 
 interface Body {
   kind: string;
@@ -21,6 +25,7 @@ interface Body {
 export interface SenseInput {
   world: SharedState;
   pilot: Pilot;
+  terrain: Terrain;
   now: number;
 }
 
@@ -111,12 +116,17 @@ const aimError = (target: Target | null, shipAngle: number) => {
   return Math.round(Math.abs(err) * (180 / Math.PI));
 };
 
-export const senseSurroundings = (diag: Diagnostics, { world, pilot, now }: SenseInput) => {
+export const senseSurroundings = (diag: Diagnostics, { world, pilot, now, terrain }: SenseInput) => {
   const enemies = shootables(world, now);
   const rocks: Body[] = world.asteroids.map((a) => ({ ...a, kind: "asteroid" }));
   const shots: Body[] = world.enemyShots.map((s) => ({ ...s, kind: "shot", radius: SHOT_RADIUS }));
 
-  diag.target = pickTarget(enemies, rocks, pilot);
+  const me = { x: pilot.shipX, y: pilot.shipY };
+  diag.target = pickTarget(
+    enemies.filter((e) => terrain.clear(me, e)),
+    rocks.filter((r) => terrain.clear(me, r)),
+    pilot,
+  );
   diag.aimErrorDeg = aimError(diag.target, pilot.shipAngle);
   diag.threats = nearest(
     [...enemies, ...rocks, ...shots].flatMap((b) => {
@@ -131,10 +141,15 @@ export const senseSurroundings = (diag: Diagnostics, { world, pilot, now }: Sens
     [
       ...world.shards.map((s) => contact("orb", s.x - pilot.shipX, s.y - pilot.shipY)),
       ...world.items.map((i) => contact(i.kind, i.x - pilot.shipX, i.y - pilot.shipY)),
+      ...terrain
+        .looseNear(me.x, me.y, ORE_SENSE)
+        .map((o) => contact(ORE_SPECS.get(o.kind)?.name ?? "ore", o.x - me.x, o.y - me.y)),
     ],
     MAX_PICKUPS,
     (c) => c.dist,
   );
+  const face = terrain.nearestRock(me.x, me.y, ROCK_SENSE);
+  diag.rock = face ? contact("rock", face.x - me.x, face.y - me.y) : null;
   diag.walls.left = Math.round(pilot.shipX);
   diag.walls.right = Math.round(world.playW - pilot.shipX);
   diag.walls.up = Math.round(pilot.shipY);

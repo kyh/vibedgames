@@ -159,6 +159,7 @@ const makePull = (now: number) => ({
 
 const atCaps: (now: number) => SharedState = (now) => ({
   arenaEpoch: now - ARENA_AGE_MS,
+  rockSeed: 7,
   asteroids: Array.from({ length: ASTEROID_CAP_MAX }, makeAsteroid),
   beacon: {
     activeAt: now + 8000,

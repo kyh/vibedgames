@@ -71,8 +71,12 @@ export interface Diagnostics {
   target: Target | null;
   /** Nearest things that hurt on contact, tightest gap first. */
   threats: Threat[];
-  /** Nearest pickups: XP orbs, weapons, shield mods, boosters. */
+  /** Nearest pickups: XP orbs, loose ore, weapons, shield mods, boosters. */
   pickups: Contact[];
+  /** Nearest face of the fixed rock (it blocks and can be cut), or null. */
+  rock: Contact | null;
+  /** Ore scooped this run. */
+  ore: number;
   /** Distance from the ship to each arena wall. */
   walls: { left: number; right: number; up: number; down: number };
   /** Viewport in CSS px and camera zoom: the ship sits at its centre, so a
@@ -94,9 +98,11 @@ export const diag: Diagnostics = {
   invulnerable: false,
   level: 1,
   net: null,
+  ore: 0,
   pickups: [],
   player: { speed: 0, x: 0, y: 0 },
   respawnInMs: 0,
+  rock: null,
   score: 0,
   shield: 0,
   shieldMax: 0,

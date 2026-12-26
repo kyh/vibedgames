@@ -30,7 +30,9 @@ import type {
   ItemState,
   SharedState,
   ShieldModKind,
+  Vec,
 } from "../shared/constants.ts";
+import type { LooseOre } from "../shared/terrain.ts";
 
 /** Diag snapshot surfaced to headless reviewers via `__starfall.summary()`. */
 export interface StarfallSummary {
@@ -102,6 +104,14 @@ export interface StarfallDevHooks {
   setArenaEpoch: (epochMs: number) => void;
   intensity: () => number;
   summary: () => StarfallSummary;
+  /** Put my ship down at a point (nearest open space is not looked for). */
+  warp: (x: number, y: number) => void;
+  /** Cut the rock as if one of my shots had. */
+  cut: (x: number, y: number, radius: number, power: number) => number;
+  /** How solid the rock is at a point (above 0 blocks). */
+  rock: (x: number, y: number) => number;
+  /** The nearest rock face to a point, and the loose ore round it. */
+  survey: (x: number, y: number, reach: number) => { face: Vec | null; loose: LooseOre[] };
 }
 
 declare global {
@@ -117,6 +127,7 @@ export const installDevHooks = (scene: SceneInternals) => {
 
   window.__starfall = {
     client: scene.link.rawClient,
+    cut: (x, y, radius, power) => scene.rocks.cut(x, y, radius, power, simNow()),
     damage: (amount: number) =>
       scene.shield.applyDamage(
         amount,
@@ -350,5 +361,16 @@ export const installDevHooks = (scene: SceneInternals) => {
       xp: scene.progress.xp,
       xpToNext: xpToNext(scene.progress.level),
     }),
+    rock: (x, y) => scene.rocks.terrain.sample(x, y),
+    survey: (x, y, reach) => ({
+      face: scene.rocks.terrain.nearestRock(x, y, reach),
+      loose: [...scene.rocks.terrain.looseNear(x, y, reach)],
+    }),
+    warp: (x: number, y: number) => {
+      scene.pilot.shipX = x;
+      scene.pilot.shipY = y;
+      scene.pilot.shipVX = 0;
+      scene.pilot.shipVY = 0;
+    },
   };
 };

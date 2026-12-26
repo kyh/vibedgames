@@ -104,7 +104,7 @@ const assertTicking = async (page: Page, ms: number, label: string) => {
 
   const b = await read();
 
-  assert.ok(b[0] > a[0] && b[1] !== a[1], `${label}: world frozen`);
+  assert.ok(b[0] > a[0] && b[1] !== a[1], `${label}: world frozen (${a.join()} → ${b.join()})`);
 };
 
 const errors: string[] = [];
@@ -222,6 +222,31 @@ try {
   );
   step("gameplay events cross the wire");
 
+  const face = await guest.evaluate(
+    ([x, y]) => window.__starfall?.survey(x, y, 1500).face ?? null,
+    [g.x, g.y] as const,
+  );
+
+  assert.ok(face, "no rock near the guest");
+  const pit = [face.x, face.y] as const;
+  const rockAt = ([x, y]: readonly [number, number]) => window.__starfall?.rock(x, y) ?? 0;
+  const solid = await guest.evaluate(rockAt, pit);
+  assert.ok(solid > 0 && (await host.evaluate(rockAt, pit)) === solid, "same rock on both");
+  await guest.evaluate(([x, y]) => {
+    for (let i = 0; i < 6; i += 1) {
+      window.__starfall?.cut(x, y, 60, 40);
+    }
+  }, pit);
+  const opened = await guest.evaluate(rockAt, pit);
+  assert.ok(opened <= 0, "the guest cut the rock open");
+  await untilArg(
+    host,
+    ([x, y, want]) => window.__starfall?.rock(x, y) === want,
+    "host sees the guest's cut",
+    [...pit, opened] as const,
+  );
+  step("one player's digging opens the rock for everyone");
+
   const railgunId = await host.evaluate(
     ([x, y]) => window.__starfall?.spawnItem("weapon", "RAILGUN", x, y) ?? null,
     [g.x, g.y] as const,
@@ -333,6 +358,12 @@ try {
     bossId,
   );
   await seesPeer(guest, lateId, { present: true }, "new host sees late joiner");
+  await untilArg(
+    late,
+    ([x, y, want]) => window.__starfall?.rock(x, y) === want,
+    "late joiner gets the worn rock",
+    [...pit, opened] as const,
+  );
   step("late join");
 
   await dropLink(late, 1500);

@@ -67,7 +67,9 @@ import {
 } from "../shared/constants.ts";
 import type { EnemyState, SharedState, Vec } from "../shared/constants.ts";
 import { rand } from "../shared/rng.ts";
+import { FlowField } from "./flow-field.ts";
 import { DEG, nearestOf, nearestPlayers, rotateToward, wrapAngle } from "./geometry.ts";
+import type { Rocks } from "./rocks.ts";
 
 /** Host-private per-enemy AI bookkeeping (lost on migration — acceptable). */
 export interface EnemySim {
@@ -95,7 +97,16 @@ export interface EnemySim {
    *  derived from HP). */
   bossPhaseSeen: 0 | 1 | 2 | 3;
   bossPhaseFloorUntil: number;
+  /** Whether rock hides its target, re-checked every LOOK_MS. */
+  blind: boolean;
+  lookAt: number;
 }
+
+const LOOK_MS = 120;
+
+const OUT_OF_SIGHT = 5000;
+
+const BOSS_CROWD_R = 2200;
 
 /** One enemy's steering frame: the chosen target and the vector to it. */
 export interface EnemyAim {
@@ -108,6 +119,7 @@ export interface EnemyAim {
 
 export interface EnemyAiDeps {
   world: SharedState;
+  rocks: Rocks;
 }
 
 /** Host-side enemy steering and attack patterns per kind (drone, wasp, lancer, warden, sniper, spawner) and the three dreadnought phases. Per-enemy bookkeeping is host-private and rebuilt on migration. */
@@ -116,8 +128,14 @@ export class EnemyAi {
 
   private readonly world: SharedState;
 
+  private readonly rocks: Rocks;
+
+  private readonly flow: FlowField;
+
   constructor(deps: EnemyAiDeps) {
     this.world = deps.world;
+    this.rocks = deps.rocks;
+    this.flow = new FlowField(deps.rocks.terrain);
   }
 
   simFor(id: string) {
@@ -125,6 +143,7 @@ export class EnemyAi {
 
     if (!sim) {
       sim = {
+        blind: false,
         bossPhaseFloorUntil: 0,
         bossPhaseSeen: 0,
         broodCount: 0,
@@ -134,6 +153,7 @@ export class EnemyAi {
         kbVx: 0,
         kbVy: 0,
         lancerPhase: "cruise",
+        lookAt: 0,
         nextAttackAt: 0,
         nextBurstShotAt: 0,
         orbitDir: rand() < 0.5 ? 1 : -1,
@@ -160,6 +180,8 @@ export class EnemyAi {
 
   /** Host AI: steering, telegraphs and firing for every enemy (§6.1). */
   hostSimEnemies(now: number, dt: number, players: Vec[]) {
+    this.flow.update(players, now);
+
     for (const e of this.world.enemies) {
       const sim = this.simFor(e.id);
       const kbDecay = Math.exp(-4 * dt);
@@ -176,7 +198,12 @@ export class EnemyAi {
       const dx = target.x - e.x;
       const dy = target.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const aim: EnemyAim = { desired: Math.atan2(dy, dx), dist, dx, dy, target };
+
+      const aim =
+        e.kind !== "dreadnought" && this.blind(e, sim, target, now)
+          ? this.wayRound(e, target)
+          : { desired: Math.atan2(dy, dx), dist, dx, dy, target };
+
       this.simEnemyKind(e, sim, aim, players, now, dt);
 
       if (e.kind !== "lancer" && e.kind !== "dreadnought") {
@@ -194,6 +221,28 @@ export class EnemyAi {
         }
       }
     }
+  }
+
+  private blind(e: EnemyState, sim: EnemySim, target: Vec, now: number) {
+    if (now >= sim.lookAt || sim.lookAt - now > LOOK_MS) {
+      sim.lookAt = now + LOOK_MS;
+      sim.blind = !this.rocks.terrain.clear(e, target);
+    }
+
+    return sim.blind;
+  }
+
+  private wayRound(e: EnemyState, target: Vec) {
+    const way = this.flow.heading(e.x, e.y);
+    const desired = way ? Math.atan2(way.y, way.x) : Math.atan2(target.y - e.y, target.x - e.x);
+
+    return {
+      desired,
+      dist: OUT_OF_SIGHT,
+      dx: Math.cos(desired) * OUT_OF_SIGHT,
+      dy: Math.sin(desired) * OUT_OF_SIGHT,
+      target,
+    } satisfies EnemyAim;
   }
 
   private enemyTarget(e: EnemyState, players: Vec[]) {
@@ -503,14 +552,12 @@ export class EnemyAi {
     let cx = 0;
     let cy = 0;
 
-    for (const p of players) {
-      cx += p.x;
-      cy += p.y;
-    }
+    const near = players.filter((p) => Math.hypot(p.x - e.x, p.y - e.y) <= BOSS_CROWD_R);
+    const crowd = near.length > 0 ? near : nearestPlayers(players, e, 1);
 
-    if (players.length > 0) {
-      cx /= players.length;
-      cy /= players.length;
+    for (const p of crowd) {
+      cx += p.x / crowd.length;
+      cy += p.y / crowd.length;
     }
 
     const dC = Math.hypot(cx - e.x, cy - e.y) || 1;
