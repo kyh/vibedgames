@@ -48,7 +48,7 @@ const CLIPS = {
   recover: [7, 7, 0, 3],
   run: [0, 1, 2, 3],
   spawn: [10, 9, 7, 0],
-  swoop: [6, 5],
+  strike: [6, 5],
   windup: [4, 4, 5, 5, 6],
 } satisfies Record<string, readonly number[]>;
 

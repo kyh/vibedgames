@@ -68,6 +68,22 @@ export class Grid {
     return this.cell(Math.floor(x / TILE), Math.floor((feetY + 1) / TILE)) === CELL.pad;
   }
 
+  /** The nearest standing surface around a height, looking from `up` px over it to `down` under. */
+  floorNear(x: number, y: number, up: number, down: number) {
+    const cx = Math.floor(x / TILE);
+    const last = Math.floor((y + down) / TILE);
+
+    for (let cy = Math.ceil((y - up) / TILE); cy <= last; cy += 1) {
+      const holds = this.isSolidCell(cx, cy) || this.isOneWayCell(cx, cy);
+
+      if (holds && !this.isSolidCell(cx, cy - 1)) {
+        return cy * TILE;
+      }
+    }
+
+    return null;
+  }
+
   spikesInRect(l: number, t: number, rt: number, b: number) {
     for (let cy = Math.floor(t / TILE); cy <= Math.floor((b - EPS) / TILE); cy += 1) {
       for (let cx = Math.floor(l / TILE); cx <= Math.floor((rt - EPS) / TILE); cx += 1) {

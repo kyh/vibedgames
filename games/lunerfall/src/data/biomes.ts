@@ -145,6 +145,18 @@ export const biomePalette = (biome: number) => {
   return BIOMES[i] ?? MOONWOOD;
 };
 
+const channel = (color: number, unit: number) => Math.floor(color / unit) % 256;
+
+export const mix = (a: number, b: number, t: number) => {
+  let out = 0;
+
+  for (const unit of [0x1_00_00, 0x1_00, 1]) {
+    out += Math.round(channel(a, unit) * (1 - t) + channel(b, unit) * t) * unit;
+  }
+
+  return out;
+};
+
 /* oxlint-disable no-bitwise -- unpacking and repacking 0xRRGGBB channels. */
 export const mulColor = (a: number, b: number) => {
   const r = (((a >> 16) & 0xff) * ((b >> 16) & 0xff)) / 255;

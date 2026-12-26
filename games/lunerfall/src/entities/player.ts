@@ -1,11 +1,11 @@
 import type Phaser from "phaser";
+import { mix } from "../data/biomes.ts";
 
 import { HERO_ORIGIN_Y, interp } from "../config.ts";
 import { kitClipKey } from "../data/clip-timing.ts";
 import type { HeroName } from "../data/animations.ts";
 import type { HeroDef } from "../data/heroes.ts";
 import type { PlayerPose } from "../net/snapshot.ts";
-import { mix } from "../render/night-sky.ts";
 import { afterImage, diveTrail, landPuff, ribbon, smoke } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { InputState } from "../sys/input.ts";
@@ -13,7 +13,7 @@ import { DASH_DUR, PlayerBody } from "./player-body.ts";
 import { Rim } from "./rim.ts";
 
 const RUN_MS = 520;
-const RIM_PALE = 0.5;
+const RIM_PALE = 0.74;
 const DOWNED_TINT = 0x7a_84_94;
 
 export const clipGameMs = (hero: HeroDef, clip: string) => {
@@ -66,6 +66,7 @@ export interface PlayerHooks {
   onAirJump?: () => void;
   onLand?: (impact: number) => void;
   onPad?: () => void;
+  onDrop?: () => void;
   onDive?: () => void;
   onSlam?: (power: number) => void;
   onDash?: () => void;
@@ -107,12 +108,13 @@ export class Player {
     this.sprite = scene.add.sprite(x, y, this.name);
     this.sprite.setOrigin(0.5, HERO_ORIGIN_Y).setScale(this.baseScale).setDepth(10);
     this.sprite.play(`${this.name}:idle`);
-    this.rim = new Rim(this.sprite);
+    this.rim = new Rim(this.sprite, true);
 
     this.body = new PlayerBody(grid, x, y, hero.kit, {
       onAirJump: hooks.onAirJump,
       onDash: hooks.onDash,
       onDive: hooks.onDive,
+      onDrop: hooks.onDrop,
       onHurt: hooks.onHurt,
       onJump: hooks.onJump,
       onLand: hooks.onLand,

@@ -10,7 +10,7 @@ import type { BossPose } from "../net/snapshot.ts";
 import { bossOrigin } from "../render/boss-art.ts";
 import { afterImage, dust } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
-import { BossBody, ERUPT, HUNT_END, SINK } from "./boss-body.ts";
+import { BossBody, CHARGE_AT, ERUPT, HUNT_END, JUMP_AT, PUNCH_AT, SINK } from "./boss-body.ts";
 import type { BossState } from "./boss-body.ts";
 import { Rim } from "./rim.ts";
 
@@ -28,19 +28,27 @@ const WARNED: ReadonlySet<BossState> = new Set([
   "wave",
 ]);
 
+const BLOW_AT: ReadonlyMap<BossState, number> = new Map([
+  ["punch", PUNCH_AT],
+  ["charge", CHARGE_AT],
+  ["jump", JUMP_AT],
+  ["burrow", ERUPT],
+]);
+
 export class Boss {
   readonly body: BossBody;
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly rim: Rim;
   private readonly mark: Phaser.GameObjects.Graphics;
+  private swung = false;
   private trailT = 0;
   private lastT = 0;
   private was: BossState = "intro";
   private readonly acting = new BossActing();
   private posed = false;
 
-  constructor(scene: Phaser.Scene, grid: Grid, x: number, y: number, biome: number) {
-    this.body = new BossBody(grid, x, y, biome);
+  constructor(scene: Phaser.Scene, grid: Grid, x: number, y: number, biome: number, might: number) {
+    this.body = new BossBody(grid, x, y, biome, might);
     const { sheet } = this.kind;
     this.sprite = scene.add.sprite(x, y, sheet).setOrigin(0.5, bossOrigin(sheet)).setDepth(DEPTH);
     this.sprite.play(`${sheet}:idle`);
@@ -56,7 +64,7 @@ export class Boss {
     this.sprite
       .setTint(0xff_ff_ff)
       .setTintMode(flash ? TintModes.FILL : TintModes.MULTIPLY)
-      .setDepth(flash ? 46 : DEPTH);
+      .setDepth(flash ? DEPTH + 0.6 : DEPTH);
     this.rim.update(telegraph ? TELL : this.kind.tint, dead ? 0 : 1);
   }
 
@@ -87,9 +95,20 @@ export class Boss {
     }
   }
 
-  private announce({ state }: BossAction) {
+  private announce({ elapsed, state }: BossAction) {
     if (state !== this.was && WARNED.has(state)) {
       sfx.warn("boss");
+    }
+
+    const at = BLOW_AT.get(state);
+
+    if (state !== this.was) {
+      this.swung = false;
+    }
+
+    if (at !== undefined && elapsed >= at && !this.swung) {
+      this.swung = true;
+      sfx.blow("heave");
     }
 
     this.was = state;

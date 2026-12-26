@@ -1,9 +1,17 @@
 import type Phaser from "phaser";
 
 import { BASE_H, BASE_W } from "./config.ts";
-import { mulColor } from "./data/biomes.ts";
+import { mix, mulColor } from "./data/biomes.ts";
 import type { BiomePalette } from "./data/biomes.ts";
-import { mix } from "./render/night-sky.ts";
+import {
+  hasLandmarks,
+  MARK_KINDS,
+  markKey,
+  monumentKey,
+  paintMark,
+  paintMonument,
+} from "./render/landmarks.ts";
+import { skylineWork } from "./render/night-sky.ts";
 import { canvasTexture, css, hash } from "./render/terrain.ts";
 
 type Rect = readonly [x: number, y: number, width: number, height: number];
@@ -51,15 +59,9 @@ const TREE_ROWS: readonly (readonly Rect[])[] = [
   ],
 ];
 
-type Sheet = "rocks" | "bushes" | "bamboo";
+type Sheet = "rocks" | "bushes";
 
 const DRESSING_FRAMES = {
-  bamboo: [
-    [16, 73, 174, 149],
-    [205, 72, 174, 149],
-    [385, 59, 167, 162],
-    [559, 42, 203, 179],
-  ],
   bushes: [
     [173, 192, 190, 35],
     [564, 195, 190, 35],
@@ -197,18 +199,18 @@ const BUSHES: Dressing = { frames: [0, 1], scale: 0.8, sheet: "bushes", step: 35
 const composition: (name: string) => Composition = (name) => {
   switch (name) {
     case "EMBERDEEP": {
-      return { far: RUINS, near: STONES, trees: 0.45 };
+      return { far: RUINS, near: STONES, trees: 0.16 };
     }
 
     case "FROSTVAULT": {
-      return { far: RUINS, near: { ...STONES, frames: [6] }, trees: 0.4 };
+      return { far: RUINS, near: { ...STONES, frames: [6] }, trees: 0.22 };
     }
 
     case "VENOMHOLLOW": {
       return {
-        far: { frames: [2, 3], scale: 0.95, sheet: "bamboo", step: 330 },
+        far: { ...RUINS, scale: 0.9, step: 520 },
         near: BUSHES,
-        trees: 0.6,
+        trees: 0.24,
       };
     }
 
@@ -216,13 +218,13 @@ const composition: (name: string) => Composition = (name) => {
       return {
         far: { ...RUINS, scale: 1.35 },
         near: { ...STONES, frames: [7] },
-        trees: 0.3,
+        trees: 0,
       };
     }
 
     default: {
       return {
-        far: { frames: [2], scale: 0.8, sheet: "bamboo", step: 580 },
+        far: { ...RUINS, step: 480 },
         near: BUSHES,
         trees: 1,
       };
@@ -236,6 +238,13 @@ export interface Vista {
   height: number;
   groundY: number;
 }
+
+const MARK_HAZE = [0.7, 0.5, 0.34];
+const MARK_STEP = [156, 196, 390];
+
+const MARKS = MARK_HAZE.flatMap((_, layer) =>
+  Array.from({ length: MARK_KINDS }, (__, kind) => ({ kind, layer })),
+);
 
 const HILL = "lf-hill";
 const HILL_W = 512;
@@ -300,14 +309,17 @@ const bakesOf = (pal: BiomePalette) => {
   const scenery = composition(pal.name);
 
   return [
-    ...LAYERS.map((layer, i) => treeBake(pal, layer, i)),
+    ...(scenery.trees > 0 ? LAYERS.map((layer, i) => treeBake(pal, layer, i)) : []),
     dressBake(pal, FAR, scenery.far, LAYERS.indexOf(FAR)),
     dressBake(pal, NEAR, scenery.near, LAYERS.indexOf(NEAR)),
     frontBake(pal),
   ];
 };
 
-/** Every sheet the far scenery of a biome needs, one a slice. */
+/**
+ * Every sheet the far scenery of a biome needs, one a slice.
+ * @yields {void} after each sheet.
+ */
 export const sceneryWork = function* sceneryWork(
   scene: Phaser.Scene,
   pal: BiomePalette,
@@ -317,11 +329,36 @@ export const sceneryWork = function* sceneryWork(
     bakeSheet(scene, bake, side);
     yield;
   }
+
+  if (hasLandmarks(pal)) {
+    for (const { kind, layer } of MARKS) {
+      paintMark(
+        scene,
+        pal,
+        { depth: MARK_HAZE[layer] ?? 0, haze: hazeOf(pal, layer), kind, layer },
+        side,
+      );
+      yield;
+    }
+
+    paintMonument(scene, pal, side);
+    yield;
+  }
+
+  yield* skylineWork(scene, pal);
 };
 
 export const dropScenery = (scene: Phaser.Scene, pal: BiomePalette, side: string) => {
   for (const bake of bakesOf(pal)) {
     scene.textures.remove(bakedKey(bake, side));
+  }
+
+  if (hasLandmarks(pal)) {
+    for (const { kind, layer } of MARKS) {
+      scene.textures.remove(markKey(layer, kind, side));
+    }
+
+    scene.textures.remove(monumentKey(side));
   }
 };
 
@@ -416,8 +453,24 @@ export const buildParallax: (
 
     const key = bakedKey(treeBake(pal, L, i), side);
 
+    if (hasLandmarks(pal)) {
+      const every = MARK_STEP[i] ?? L.step;
+
+      for (let m = 0; m * every < reach(L.sf); m += 1) {
+        const seed = m * 3.7 + i * 41 + salt;
+        const x = Math.round((m + 0.15 + hash(seed) * 0.7) * every);
+        keep(
+          scene.add
+            .image(x, floor(x) + 2, markKey(i, (m + i) % MARK_KINDS, side))
+            .setOrigin(0.5, 1)
+            .setScrollFactor(L.sf)
+            .setDepth(L.depth + 0.05),
+        );
+      }
+    }
+
     const spacing = L.step / scenery.trees;
-    const n = Math.ceil(reach(L.sf) / spacing) + 1;
+    const n = scenery.trees > 0 ? Math.ceil(reach(L.sf) / spacing) + 1 : 0;
 
     for (let t = 0; t < n; t += 1) {
       const seed = L.row * 100 + t + salt;
@@ -434,7 +487,7 @@ export const buildParallax: (
 
   const front = bakedKey(frontBake(pal), side);
   const nearSpacing = FG_LAYER.step / scenery.trees;
-  const near = Math.ceil(reach(FG_LAYER.sf) / nearSpacing) + 1;
+  const near = scenery.trees > 0 ? Math.ceil(reach(FG_LAYER.sf) / nearSpacing) + 1 : 0;
 
   for (let i = 0; i < near; i += 1) {
     const x = i * nearSpacing + hash((900 + i + salt) * 6.4) * nearSpacing * 0.6;

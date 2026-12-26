@@ -474,6 +474,72 @@ check(
 }
 
 {
+  let sprung = 0;
+  let clean = 0;
+
+  for (let i = 0; i < 60; i += 1) {
+    const g = testGrid();
+    const padded = i % 2 === 0;
+
+    if (padded) {
+      g.set(11, ROWS - 2, CELL.pad);
+    }
+
+    let pads = 0;
+    let lands = 0;
+
+    const b = new PlayerBody(g, 11 * TILE + 8, FLOOR_Y - 30 - i * 1.37, HEROES.axion.kit, {
+      onLand: () => {
+        lands += 1;
+      },
+      onPad: () => {
+        pads += 1;
+      },
+    });
+
+    for (let f = 0; f < 60; f += 1) {
+      b.buffer(NEUTRAL);
+      b.step(STEP);
+    }
+
+    sprung += Math.min(1, pads);
+    clean += !padded && lands === 1 && Math.abs(b.y - FLOOR_Y) < 0.01 ? 1 : 0;
+  }
+
+  check("a pad throws whoever falls on it, from any height", sprung === 30, `${sprung}/30`);
+  check("every fall lands once, feet on the ground", clean === 30, `${clean}/30`);
+}
+
+{
+  const b = spawn(240, FLOOR_Y - 120);
+  run(b, 6, { down: true }, { 0: { attackPressed: true } });
+  const dove = b.diving;
+  run(b, 3, {}, { 0: { dashPressed: true, right: true } });
+  check("a dash breaks out of a dive", dove && !b.diving && b.vx > 300);
+}
+
+{
+  const g = testGrid();
+  const strong = new BossBody(g, 240, FLOOR_Y, 2, 3);
+  const plain = new BossBody(g, 240, FLOOR_Y, 2);
+  strong.iframes = 0;
+  let t = 0;
+
+  while (!strong.dead && t < 60) {
+    strong.takeHit(8, 0, 1);
+
+    for (let f = 0; f < 8; f += 1) {
+      strong.step(STEP, 400, FLOOR_Y);
+    }
+
+    t += STEP * 8;
+  }
+
+  check("a boss grows with the build that meets it", strong.maxHp > plain.maxHp * 2.9);
+  check("no build melts a boss", t > 5 && t < 40, `${t.toFixed(1)}s`);
+}
+
+{
   const g = testGrid();
   const e = new EnemyBody(ENEMIES.warrior, g, 200, FLOOR_Y);
   const ledge = { x: 8 * TILE + 8, y: 10 * TILE };
@@ -574,7 +640,7 @@ check(
   check("a foe minds its own business under someone standing above", guard.state === "chase");
   watch(0.2, true);
   check("a quick hop overhead goes unanswered", !guard.raised);
-  watch(0.3, true);
+  watch(0.45, true);
   const box = guard.attackBox();
   check(
     "hanging overhead turns its point up",
@@ -1300,6 +1366,7 @@ const script = (f: number) => ({
     director: {
       bag: ["hunt", "storm"],
       calls: 1,
+      held: 3,
       meteors: 1,
       night: 3,
       omen: "vigil",
@@ -1803,14 +1870,14 @@ const script = (f: number) => ({
 }
 
 {
-  const cuesOf = (omen: Omen, unlit = false) => {
+  const cuesOf = (omen: Omen, unlit = false, extra = 1) => {
     const d = new Director();
     const world = genWorld(5);
     d.begin(6);
     d.restore({ ...d.checkpoint(), omen });
     const kinds: string[] = [];
 
-    for (let t = 0; t < CALM + nightLength(6) + 1; t += STEP) {
+    for (let t = 0; t < CALM + nightLength(6) + extra; t += STEP) {
       const at = {
         alive: 99,
         beacon: unlit,
@@ -1828,8 +1895,9 @@ const script = (f: number) => ({
   check("a vigil raises one beacon", cuesOf("vigil")("beacon") === 1);
   check(
     "the moon hangs until the beacon burns",
-    cuesOf("vigil")("dawn") === 1 && cuesOf("vigil", true)("dawn") === 0,
+    cuesOf("vigil")("dawn") === 1 && cuesOf("vigil", true, 20)("dawn") === 0,
   );
+  check("…but not forever", cuesOf("vigil", true, 27)("dawn") === 1);
   check("a hunt sends one rival", cuesOf("hunt")("rival") === 1);
   check("a storm keeps striking", cuesOf("storm")("bolts") > 12);
   check("a shower keeps falling", cuesOf("shower")("meteor") > 10);

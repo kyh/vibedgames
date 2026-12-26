@@ -6,10 +6,10 @@ import { REDUCED_MOTION } from "../sys/screen.ts";
 
 const DEAD_X = 8;
 const LOOK_MAX = 92;
-const HEADING = 3.6;
+const HEADING = 2.5;
 const HEADING_FADE = 0.45;
 const STRIDE = 60;
-const LOOK_EASE = 7;
+const LOOK_EASE = 5.5;
 const FOLLOW_X = 14;
 const FOCUS_Y = 0.6;
 const SNAP_Y = 9;

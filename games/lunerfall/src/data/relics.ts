@@ -60,6 +60,11 @@ export const baseMods = () => ({
   thunder: 0,
 });
 
+/** How much harder a build hits than bare hands: what a boss's life is measured against. */
+export const buildMight = (m: RunMods) =>
+  m.dmg * (1 + Math.min(1, m.crit) * (m.critMult - 1)) +
+  0.08 * (m.moons + m.phantom + m.crescent + m.thunder + m.chain);
+
 export type Rarity = "common" | "rare" | "legendary";
 
 export interface Relic {

@@ -178,6 +178,7 @@ export class TrailerStaging {
     this.director.restore({
       bag: [],
       calls: 1,
+      held: 0,
       meteors: 9,
       night,
       omen: o.omen ?? "none",
@@ -244,6 +245,7 @@ export class TrailerStaging {
       this.chrome.guest.root,
       this.banners.text,
       this.banners.sub,
+      this.banners.plate,
       this.chrome.comboText,
       this.hud.root,
     ];

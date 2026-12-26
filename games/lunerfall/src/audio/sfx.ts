@@ -38,6 +38,8 @@ const LIMIT_BY_KIND = {
   routine: SFX_LIMIT,
 } satisfies Record<Kind, number>;
 
+export type Blow = "swing" | "rush" | "swoop" | "heave";
+
 export type Warning = "boss" | "blade" | "spear" | "bow" | "flame" | "storm" | "shade";
 
 /** Every enemy has its own voice, so a fight can be read without looking at all of it. */
@@ -168,6 +170,11 @@ export const SOUNDS = {
     tone(190 * jitter(0.16), 0.12, "square", 0.36, { cut: 1500, slideTo: 58 }),
     noise(0.09, 0.39, 1300 * jitter(0.2), { sweepTo: 420 }),
   ],
+  heave: () => [
+    noise(0.34, 0.42, 520, { sweepTo: 2100 }),
+    tone(74 * jitter(0.08), 0.36, "sawtooth", 0.24, { cut: 620, slideTo: 38 }),
+    noise(0.16, 0.24, 900, { at: 0.12, pass: "lowpass", sweepTo: 160 }),
+  ],
   hurt: () => [
     noise(0.03, 0.4, 2200, { pass: "highpass" }),
     tone(330, 0.26, "sawtooth", 0.32, { cut: 1900, slideTo: 74 }),
@@ -207,6 +214,10 @@ export const SOUNDS = {
     tone(329.6, 1.9, "triangle", 0.11, { at: 0.26, attack: 0.1 }),
     noise(1.6, 0.06, 900, { sweepTo: 240 }),
   ],
+  perch: () => [
+    noise(0.09, 0.16, 1500 * jitter(0.2), { sweepTo: 420 }),
+    tone(240, 0.09, "sine", 0.12, { slideTo: 130 }),
+  ],
   pickup: () => {
     const lift = jitter(0.05);
 
@@ -216,6 +227,11 @@ export const SOUNDS = {
       tone(1318.5 * lift, 0.36, "sine", 0.1, { at: 0.12 }),
     ];
   },
+  prick: () => [
+    noise(0.025, 0.3, 4800, { pass: "highpass" }),
+    tone(988 * jitter(0.04), 0.14, "triangle", 0.2, { slideTo: 494 }),
+    tone(160, 0.12, "square", 0.16, { cut: 900, slideTo: 70 }),
+  ],
   refuse: () => [
     tone(146, 0.08, "square", 0.1, { cut: 900, slideTo: 110 }),
     tone(110, 0.1, "square", 0.09, { at: 0.08, cut: 900 }),
@@ -229,6 +245,11 @@ export const SOUNDS = {
     tone(110 * jitter(0.1), 0.6, "sawtooth", 0.126, { cut: 900, slideTo: 247 }),
     noise(0.5, 0.14, 380, { sweepTo: 1700 }),
   ],
+  rush: () => [
+    noise(0.3, 0.4, 700 * jitter(0.15), { sweepTo: 3000 }),
+    tone(130, 0.24, "sawtooth", 0.16, { cut: 760, slideTo: 260 }),
+  ],
+  scrape: () => [noise(0.07, 0.12, 2300 * jitter(0.4), { sweepTo: 1300 })],
   select: () => [
     tone(587 * jitter(0.03), 0.07, "triangle", 0.224, { slideTo: 784 }),
     noise(0.015, 0.096, 4000, { pass: "highpass" }),
@@ -250,6 +271,18 @@ export const SOUNDS = {
     tone(220, 0.26, "sine", 0.24, { slideTo: 988 }),
     noise(0.12, 0.09, 1600, { sweepTo: 3000 }),
     tone(1318.5, 0.2, "triangle", 0.06, { at: 0.08 }),
+  ],
+  swing: () => [
+    noise(0.15, 0.38, 1500 * jitter(0.2), { sweepTo: 420 }),
+    tone(250 * jitter(0.12), 0.12, "triangle", 0.18, { slideTo: 98 }),
+  ],
+  swoop: () => [
+    noise(0.34, 0.34, 2600, { sweepTo: 500 }),
+    tone(740 * jitter(0.06), 0.32, "sine", 0.16, { slideTo: 220 }),
+  ],
+  thud: () => [
+    noise(0.02, 0.2, 3600, { pass: "highpass" }),
+    tone(300 * jitter(0.15), 0.07, "square", 0.12, { cut: 1300, slideTo: 120 }),
   ],
   vigil: () => [
     tone(440, 1.4, "sine", 0.17),
@@ -835,6 +868,21 @@ class Sfx {
       this.warnedAt.set(who, now);
       this.play(WARNINGS[who](), who === "boss" ? "essential" : "routine", 0.12);
     }
+  }
+  blow(kind: Blow) {
+    this.play(SOUNDS[kind](), kind === "heave" ? "essential" : "routine", 0.14);
+  }
+  prick(priority: SfxPriority = "local") {
+    this.play(SOUNDS.prick(), priority, 0.08);
+  }
+  perch(priority: SfxPriority = "local") {
+    this.play(SOUNDS.perch(), priority, 0.04);
+  }
+  scrape(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.scrape(), priority, 0.04);
+  }
+  thud(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.thud(), priority, 0.06);
   }
   arrow(priority: SfxPriority = "routine") {
     this.play(SOUNDS.arrow(), priority);

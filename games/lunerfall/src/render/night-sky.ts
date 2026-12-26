@@ -2,10 +2,12 @@ import type Phaser from "phaser";
 import { BlendModes } from "phaser";
 
 import { BASE_H, BASE_W } from "../config.ts";
+import { mix } from "../data/biomes.ts";
 import type { BiomePalette } from "../data/biomes.ts";
 import type { Omen } from "../data/omens.ts";
 import { ensureGlow, ensureParticleTextures } from "../sys/fx.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
+import { paintSkyline } from "./landmarks.ts";
 import { canvasTexture, css, hash } from "./terrain.ts";
 
 const SKY = "lf-sky";
@@ -20,18 +22,9 @@ const MOON_TOP = 40;
 const MOON_SET = BASE_H * 0.79;
 const RIDGE_W = 1024;
 const RIDGE_H = 190;
-
-const channel = (color: number, unit: number) => Math.floor(color / unit) % 256;
-
-export const mix = (a: number, b: number, t: number) => {
-  let out = 0;
-
-  for (const unit of [0x1_00_00, 0x1_00, 1]) {
-    out += Math.round(channel(a, unit) * (1 - t) + channel(b, unit) * t) * unit;
-  }
-
-  return out;
-};
+const RIDGES = [0, 1] as const;
+const GHOST = 0.34;
+const MOONLIGHT = 0xc6_cf_e0;
 
 export interface SkyState {
   /** 0 in a calm, 1 at the height of a night. */
@@ -97,36 +90,52 @@ const torii = (ctx: CanvasRenderingContext2D, x: number, base: number, s: number
   ctx.fillRect(x + 30 * s, base - 69 * s, 10 * s, 5 * s);
 };
 
-const paintRidge = (scene: Phaser.Scene) => {
-  if (scene.textures.exists(`${RIDGE}-0`)) {
+const ridgeKey = (name: string, layer: number) => `${RIDGE}-${name}-${layer}`;
+
+const paintForest = (ctx: CanvasRenderingContext2D, layer: number) => {
+  for (let x = 0; x < RIDGE_W; x += 2) {
+    const a = (x / RIDGE_W) * Math.PI * 2;
+
+    const wave =
+      Math.abs(Math.sin(a * 2 + layer * 1.3)) * (layer === 0 ? 78 : 34) +
+      Math.abs(Math.sin(a * 5 + layer * 2.1)) * (layer === 0 ? 34 : 22) +
+      Math.abs(Math.sin(a * 13)) * 9 +
+      hash(Math.floor(x / 4) + layer * 77) * 5;
+
+    const h = Math.floor((26 + wave) / 2) * 2;
+    ctx.fillRect(x, RIDGE_H - h, 2, h);
+  }
+
+  if (layer === 1) {
+    torii(ctx, 170, RIDGE_H - 28, 1.5);
+    torii(ctx, 560, RIDGE_H - 36, 1);
+    torii(ctx, 800, RIDGE_H - 24, 1.9);
+  }
+};
+
+const paintRidge = (scene: Phaser.Scene, name: string, layer: number) => {
+  if (scene.textures.exists(ridgeKey(name, layer))) {
     return;
   }
 
-  for (const layer of [0, 1]) {
-    const texture = canvasTexture(scene, `${RIDGE}-${layer}`, RIDGE_W, RIDGE_H);
-    const ctx = texture.context;
-    ctx.fillStyle = "#fff";
+  const texture = canvasTexture(scene, ridgeKey(name, layer), RIDGE_W, RIDGE_H);
+  texture.context.fillStyle = "#fff";
 
-    for (let x = 0; x < RIDGE_W; x += 2) {
-      const a = (x / RIDGE_W) * Math.PI * 2;
+  if (!paintSkyline(texture.context, name, layer, RIDGE_W, RIDGE_H)) {
+    paintForest(texture.context, layer);
+  }
 
-      const wave =
-        Math.abs(Math.sin(a * 2 + layer * 1.3)) * (layer === 0 ? 78 : 34) +
-        Math.abs(Math.sin(a * 5 + layer * 2.1)) * (layer === 0 ? 34 : 22) +
-        Math.abs(Math.sin(a * 13)) * 9 +
-        hash(Math.floor(x / 4) + layer * 77) * 5;
+  texture.refresh();
+};
 
-      const h = Math.floor((26 + wave) / 2) * 2;
-      ctx.fillRect(x, RIDGE_H - h, 2, h);
-    }
-
-    if (layer === 1) {
-      torii(ctx, 170, RIDGE_H - 28, 1.5);
-      torii(ctx, 560, RIDGE_H - 36, 1);
-      torii(ctx, 800, RIDGE_H - 24, 1.9);
-    }
-
-    texture.refresh();
+/**
+ * The far skyline of a biome, one ridge a slice.
+ * @yields {void} after each ridge.
+ */
+export const skylineWork = function* skylineWork(scene: Phaser.Scene, pal: BiomePalette) {
+  for (const layer of RIDGES) {
+    paintRidge(scene, pal.name, layer);
+    yield;
   }
 };
 
@@ -144,6 +153,7 @@ const STREAK_LIFE = 0.7;
 export class NightSky {
   private readonly image: Phaser.GameObjects.Image;
   private readonly moon: Phaser.GameObjects.Image;
+  private readonly ghost: Phaser.GameObjects.Image;
   private readonly halos: Phaser.GameObjects.Image[];
   private readonly ridges: Phaser.GameObjects.TileSprite[] = [];
   private readonly texture: Phaser.Textures.CanvasTexture;
@@ -161,7 +171,6 @@ export class NightSky {
     ensureGlow(scene);
     ensureParticleTextures(scene);
     paintMoon(scene);
-    paintRidge(scene);
     this.texture = canvasTexture(scene, SKY, Math.ceil(BASE_W / 2), Math.ceil(BASE_H / 2));
     this.image = scene.add
       .image(0, 0, SKY)
@@ -204,12 +213,13 @@ export class NightSky {
     }
 
     this.moon = scene.add.image(0, 0, MOON).setScrollFactor(0).setDepth(-57);
-    this.pinned = [this.image, this.moon, ...this.halos];
+    this.ghost = scene.add.image(0, 0, MOON).setScrollFactor(0).setDepth(-11);
+    this.pinned = [this.image, this.moon, this.ghost, ...this.halos];
 
-    for (const layer of [0, 1]) {
+    for (const layer of RIDGES) {
       this.ridges.push(
         scene.add
-          .tileSprite(0, 0, BASE_W, RIDGE_H, `${RIDGE}-${layer}`)
+          .tileSprite(0, 0, BASE_W, RIDGE_H, "__WHITE")
           .setOrigin(0, 1)
           .setScrollFactor(0)
           .setDepth(-54 + layer),
@@ -264,6 +274,11 @@ export class NightSky {
 
   setPalette(pal: BiomePalette) {
     this.pal = pal;
+
+    for (const [i, ridge] of this.ridges.entries()) {
+      paintRidge(this.image.scene, pal.name, i);
+      ridge.setTexture(ridgeKey(pal.name, i));
+    }
   }
 
   /** `climb`: how far the camera has risen off the ground, in px. */
@@ -279,11 +294,16 @@ export class NightSky {
     this.paint(pal, dark, state.blood);
     const x = Math.round(BASE_W * (0.78 - state.fallen * 0.36));
     const y = Math.round(MOON_TOP + (MOON_SET - MOON_TOP) * state.fallen ** 1.25);
-    const tone = state.blood ? 0xff_5c_8a : 0xff_ff_ff;
+    const tone = state.blood ? 0xe8_54_80 : mix(0xff_ff_ff, MOONLIGHT, dark);
     this.moon
       .setPosition(x, y)
       .setTint(tone)
       .setAlpha(0.42 + 0.58 * dark);
+    const above = Math.min(1, Math.max(0, (BASE_H * 0.62 - y) / 30));
+    this.ghost
+      .setPosition(x, y)
+      .setTint(tone)
+      .setAlpha(GHOST * dark * above);
 
     for (const [i, h] of this.halos.entries()) {
       h.setPosition(x, y)

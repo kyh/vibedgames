@@ -2,13 +2,13 @@ import type Phaser from "phaser";
 import { BlendModes, GameObjects } from "phaser";
 
 import { TILE } from "../config.ts";
-import { mulColor } from "../data/biomes.ts";
+import { mix, mulColor } from "../data/biomes.ts";
 import type { BiomePalette } from "../data/biomes.ts";
 import { CELL } from "../sys/grid.ts";
 import { ensureGlow } from "../sys/fx.ts";
 import { surfacesOf } from "../sys/nav.ts";
 import type { World } from "../sys/world.ts";
-import { mix } from "./night-sky.ts";
+import { hasLandmarks, monumentKey } from "./landmarks.ts";
 import { canvasTexture, hash } from "./terrain.ts";
 
 const RECTS = {
@@ -123,6 +123,7 @@ export const halo = (
 };
 
 const STANDING = "standing-prop";
+const MONUMENT = "monument";
 const DAY_DIM = 0xb8_bc_ca;
 const NIGHT_DIM = 0x62_66_7e;
 
@@ -132,11 +133,14 @@ export const dimProps = (
   tile: number,
   dark: number,
 ) => {
-  const tint = mulColor(tile, mix(DAY_DIM, NIGHT_DIM, Math.round(dark * 12) / 12));
+  const dim = mix(DAY_DIM, NIGHT_DIM, Math.round(dark * 12) / 12);
+  const tint = mulColor(tile, dim);
 
   for (const prop of props) {
     if (prop instanceof GameObjects.Image && prop.name === STANDING) {
       prop.setTint(tint);
+    } else if (prop instanceof GameObjects.Image && prop.name === MONUMENT) {
+      prop.setTint(dim);
     }
   }
 };
@@ -283,6 +287,7 @@ const raiseShrine = (
   scene: Phaser.Scene,
   world: World,
   pal: BiomePalette,
+  side: string,
   out: Phaser.GameObjects.GameObject[],
 ) => {
   const [, centre] = world.altars;
@@ -293,21 +298,33 @@ const raiseShrine = (
   }
 
   const ground = centre.y + 2 * TILE;
-  stand(scene, out, "statue", centre.x, centre.y, pal, 1.35).setDepth(-5);
+
+  if (hasLandmarks(pal)) {
+    const monument = scene.add
+      .image(centre.x, centre.y + 1, monumentKey(side))
+      .setOrigin(0.5, 1)
+      .setDepth(-5)
+      .setName(MONUMENT);
+
+    out.push(monument);
+  } else {
+    stand(scene, out, "statue", centre.x, centre.y, pal, 1.35).setDepth(-5);
+  }
+
   stand(scene, out, "beam", centre.x - 6 * TILE, centre.y + TILE, pal).setDepth(-5);
   stand(scene, out, "beamPink", centre.x + 6 * TILE, centre.y + TILE, pal).setDepth(-5);
   stand(scene, out, "gate", (shrine.x0 + 4) * TILE, ground, pal, 1.25);
   stand(scene, out, "gatePink", (shrine.x0 + shrine.width - 4) * TILE, ground, pal, 1.25);
-  out.push(halo(scene, centre.x, centre.y - 50, 0x34_e5_c8, 130, 0.16).setDepth(-6));
+  out.push(halo(scene, centre.x, centre.y - 50, pal.lamp, 130, 0.16).setDepth(-6));
 };
 
 /** Everything that stands or hangs in the map behind the fighters. */
-export const placeProps = (scene: Phaser.Scene, world: World, pal: BiomePalette) => {
+export const placeProps = (scene: Phaser.Scene, world: World, pal: BiomePalette, side: string) => {
   register(scene);
   const out: Phaser.GameObjects.GameObject[] = [];
 
   if (world.districts.length > 0) {
-    raiseShrine(scene, world, pal, out);
+    raiseShrine(scene, world, pal, side, out);
     dressSurfaces(scene, world, pal, out);
     hangLamps(scene, world, pal, out);
   }

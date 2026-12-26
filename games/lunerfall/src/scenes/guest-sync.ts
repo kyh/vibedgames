@@ -51,6 +51,7 @@ import {
   showDrop,
 } from "../render/drops.ts";
 import type { DropKind } from "../render/drops.ts";
+import { flySurge, surgeSprite } from "../render/surge.ts";
 import type { ProjPuppet, RoomState, SnapPlayer } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { livePlayers } from "../state/seat-state.ts";
@@ -506,7 +507,7 @@ export class GuestSync {
       sfx.meteor(shower ? "routine" : "essential");
 
       if (!shower) {
-        this.banners.show("A PIECE OF THE MOON FALLS", 1100, "status");
+        this.banners.show("GRAB THE FALLEN MOON", 1100, "status");
       }
     } else if (kind === "beacon") {
       sfx.vigil();
@@ -698,14 +699,7 @@ export class GuestSync {
       return this.scene.add.sprite(0, 0, "fx-px").setVisible(false);
     }
 
-    return this.scene.add
-      .sprite(0, 0, "fx:flame-wave")
-      .setScale(0.9)
-      .setDepth(41)
-      .setFlipX(vx < 0)
-      .setTint(bossKind(this.director.biome).tint)
-      .setVisible(false)
-      .play("fx:flame-wave");
+    return surgeSprite(this.scene, 0, 0, vx, this.director.biome).setVisible(false);
   }
 
   private predict(dts: number, frameAt: number, sess: NetSession) {
@@ -1032,6 +1026,10 @@ export class GuestSync {
 
       if (born && p.kind === "crescent") {
         flyCrescent(p.spr);
+      }
+
+      if (born && p.kind === "hazard") {
+        flySurge(this.scene, pose.x, pose.y, this.director.biome);
       }
 
       if (born && p.kind === "arrow") {

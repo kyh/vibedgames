@@ -4,7 +4,7 @@ import type { Scene } from "phaser";
 import { BASE_H, BASE_W, COLORS, PIXEL_FONT, TILE } from "../config.ts";
 import { AFFIXES } from "../data/affixes.ts";
 import type { Affix } from "../data/affixes.ts";
-import { biomePalette } from "../data/biomes.ts";
+import { mix, biomePalette } from "../data/biomes.ts";
 import { bossKind } from "../data/bosses.ts";
 import { OMEN_KINDS } from "../data/omens.ts";
 import type { Omen } from "../data/omens.ts";
@@ -18,7 +18,7 @@ import type { Parallax } from "../parallax.ts";
 import { bossWork } from "../render/boss-art.ts";
 import { ensureDropArt } from "../render/drops.ts";
 import { FOE_KEYS, foeWork } from "../render/foes.ts";
-import { mix, NightSky } from "../render/night-sky.ts";
+import { NightSky } from "../render/night-sky.ts";
 import { dimProps, halo, placePads, placeProps } from "../render/props.ts";
 import { sideOf, terrainKey, terrainWork } from "../render/terrain.ts";
 import { WeatherField } from "../render/weather.ts";
@@ -266,7 +266,10 @@ export class WorldBuilder {
       side,
     );
     this.terrain = this.scene.add.image(0, 0, terrainKey(side)).setOrigin(0).setDepth(0);
-    this.dressing = [...placeProps(this.scene, world, pal), ...placePads(this.scene, world, pal)];
+    this.dressing = [
+      ...placeProps(this.scene, world, pal, side),
+      ...placePads(this.scene, world, pal),
+    ];
   }
 
   private *landWork(biome: number, world: World) {
@@ -389,11 +392,11 @@ export class WorldBuilder {
     this.room.seq = room.seq;
   }
 
-  bossView(x: number, y: number, biome: number) {
+  bossView(x: number, y: number, biome: number, might = 1) {
     const { sheet } = bossKind(biome);
     this.backlog.need(`boss:${sheet}`, () => bossWork(this.scene, sheet));
 
-    return new Boss(this.scene, this.room.grid, x, y, biome);
+    return new Boss(this.scene, this.room.grid, x, y, biome, might);
   }
 
   update(dt: number, dark: number) {

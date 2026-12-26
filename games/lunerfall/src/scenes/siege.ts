@@ -9,7 +9,7 @@ import type { EnemyName } from "../data/animations.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import { OMEN_KINDS } from "../data/omens.ts";
-import { pickOffers, pickRelics, RARITY_COLOR } from "../data/relics.ts";
+import { buildMight, pickOffers, pickRelics, RARITY_COLOR } from "../data/relics.ts";
 import type { Relic } from "../data/relics.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
@@ -97,9 +97,10 @@ export const KNEEL = 0.32;
 /** Seconds everyone must kneel in a calm to bring the night on early. */
 export const CALL_NIGHT = 1.1;
 const BOSS_FALL = 1.15;
-const ELBOW = 15;
+const BOSS_CROWD = 0.7;
+const ELBOW = 20;
 const PRICE_RISE = 0.16;
-const PRICE_CLIMB = 0.09;
+const PRICE_OWNED = 1.17;
 const SUNLIGHT = 0xff_e2_a8;
 
 const hunts = (e: Enemy) => e.body.flies || e.body.kind.behavior === "rival";
@@ -429,7 +430,12 @@ export class Siege {
     const side = at.x > (this.room.grid.cols * TILE) / 2 ? -1 : 1;
     const land = footing(this.room.grid, { x: at.x + side * 120, y: at.y }, 18, 42);
     const spot = land ?? { x: at.x, y: at.y };
-    this.room.boss = this.builder.bossView(spot.x, spot.y, this.director.biome);
+    this.room.boss = this.builder.bossView(
+      spot.x,
+      spot.y,
+      this.director.biome,
+      buildMight(this.run.mods) * (1 + (livePlayers(this.seat).length - 1) * BOSS_CROWD),
+    );
     this.run.bossDeadT = 0;
     this.announceBoss(this.director.biome, spot.x, spot.y);
   }
@@ -506,7 +512,7 @@ export class Siege {
     this.builder.setOmen("none");
 
     if (turned) {
-      this.screen.flash(0xff_ff_ff, 1, 1500);
+      this.screen.flash(pal.sky[1], 1, 1300);
       this.builder.paint(this.director.biome);
       this.hooks.shake(0.7);
       this.banners.show(`THE WORLD TURNS\n${pal.name}`, 2600, "payoff");
@@ -523,7 +529,7 @@ export class Siege {
   openShrine() {
     this.builder.closeShrine();
     const past = this.director.night - 1;
-    const rise = 1 + PRICE_RISE * past + PRICE_CLIMB * past * past;
+    const rise = (1 + PRICE_RISE * past) * PRICE_OWNED ** this.run.ownedRelics.size;
     const offers = pickOffers(this.builder.altars.length, this.run.ownedRelics);
     const least = Math.min(...offers.map((o) => o.price));
 
@@ -568,7 +574,13 @@ export class Siege {
 
     const standing = livePlayers(this.seat).filter((pl) => !pl.body.downed);
 
-    if (standing.length > 0 && standing.every((pl) => pl.body.kneel >= CALL_NIGHT)) {
+    const choosing = this.room.merchantItems.some(
+      (m) => !m.bought && touching(m, KNEEL) !== undefined,
+    );
+
+    const ready = standing.length > 0 && standing.every((pl) => pl.body.kneel >= CALL_NIGHT);
+
+    if (ready && !choosing) {
       this.director.callNight();
     }
 
@@ -834,7 +846,7 @@ export class Siege {
     }
 
     sfx.meteor();
-    this.banners.show("A PIECE OF THE MOON FALLS", 1100, "status");
+    this.banners.show("GRAB THE FALLEN MOON", 1100, "status");
   }
 
   addMoonfall(m: Omit<Moonfall, "id" | "markId" | "spr" | "mark">) {

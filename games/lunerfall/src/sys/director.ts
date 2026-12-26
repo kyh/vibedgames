@@ -38,6 +38,7 @@ export type DirectorCheckpoint = {
   bag: Omen[];
   omenT: number;
   calls: number;
+  held: number;
 };
 
 export type FallKind = "relic" | "heart" | "shards" | "dust";
@@ -155,6 +156,7 @@ const RIVAL_AT = 7;
 const BOLTS_EVERY = 1.9;
 const SHOWER_EVERY = 2.2;
 const HELD = 9;
+const HELD_MOST = 26;
 const BLOOD_RUSH = 0.55;
 
 const shuffledOmens = () => {
@@ -244,6 +246,7 @@ export class Director {
   private bag: Omen[] = [];
   private omenT = 0;
   private calls = 0;
+  private held = 0;
 
   get biome() {
     return biomeOf(this.night);
@@ -316,6 +319,7 @@ export class Director {
     return {
       bag: [...this.bag],
       calls: this.calls,
+      held: this.held,
       meteors: this.meteors,
       night: this.night,
       omen: this.omen,
@@ -336,6 +340,7 @@ export class Director {
     this.bag = [...c.bag];
     this.omenT = c.omenT;
     this.calls = c.calls;
+    this.held = c.held;
   }
 
   /** A guest keeps the host's night, and counts on between its seconds. */
@@ -361,14 +366,17 @@ export class Director {
         this.t = 0;
         this.spawnT = 0.6;
         this.meteors = 0;
+        this.held = 0;
         cues.push({ boss: this.bossNight, kind: "nightfall" });
       }
 
       return cues;
     }
 
-    if (world.beacon) {
-      this.t = Math.min(this.t, this.length - HELD);
+    if (world.beacon && this.held < HELD_MOST) {
+      const over = Math.max(0, this.t - (this.length - HELD));
+      this.held += over;
+      this.t -= over;
     }
 
     if (this.t >= this.length) {

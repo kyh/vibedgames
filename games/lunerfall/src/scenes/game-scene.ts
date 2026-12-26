@@ -88,6 +88,7 @@ const RESULTS_AT = 1.9;
 const READ = 0.5;
 const STROLL = 90;
 const STRIDE = 46;
+const SCRAPE = 0.11;
 const CALL_SHOWN = 2.5;
 const MOONLIT = 0x8f_a2_bd;
 const FALLBACK_SEED = 0xff_ff_ff;
@@ -119,6 +120,7 @@ export class GameScene extends Scene implements SceneHooks {
   private dark = 0;
   private orbit!: Orbit;
   private orbitT = 0;
+  private scraped = 0;
   private paced = 0;
   private asked = false;
   private preview = false;
@@ -546,6 +548,10 @@ export class GameScene extends Scene implements SceneHooks {
         hitSpark(this, pl.x, pl.y - 12, pl.color, 5);
         sfx.dive(voice());
       },
+      onDrop: () => {
+        dust(this, pl.x, pl.y);
+        sfx.perch(voice());
+      },
       onHurt: () => {
         kick(0.55);
         sfx.hurt(mine() ? "essential" : "routine");
@@ -924,6 +930,13 @@ export class GameScene extends Scene implements SceneHooks {
       sfx.footstep();
     }
 
+    this.scraped = body.wallDir !== 0 && !body.grounded && body.vy > 0 ? this.scraped + dts : 0;
+
+    if (this.scraped >= SCRAPE) {
+      this.scraped -= SCRAPE;
+      sfx.scrape();
+    }
+
     const asked = body.kneel >= KNEEL;
 
     if (asked && !this.asked) {
@@ -1258,7 +1271,7 @@ export class GameScene extends Scene implements SceneHooks {
       trial = { color: OMEN_KINDS.hunt.color, frac: rival, name: "THE FALLEN" };
     } else if (beacon) {
       trial = { color: OMEN_KINDS.vigil.color, frac: beacon.fill, name: "BEACON" };
-    } else if (phase === "calm" && t > CALL_SHOWN && remaining > 1) {
+    } else if (phase === "calm" && t > CALL_SHOWN && remaining > 1 && !offer) {
       trial = {
         color: MOONLIT,
         frac: clamp01(this.seat.player.body.kneel / CALL_NIGHT),

@@ -179,7 +179,7 @@ export class SurvivalHud {
     this.shade = scene.add.graphics();
 
     for (let i = 0; i < SHADE_H; i += 2) {
-      this.shade.fillStyle(INK, 0.5 * (1 - i / SHADE_H) ** 1.6).fillRect(0, i, BASE_W, 2);
+      this.shade.fillStyle(INK, 0.78 * (1 - i / SHADE_H) ** 1.1).fillRect(0, i, BASE_W, 2);
     }
 
     this.special = this.text(TEAL);
@@ -506,7 +506,7 @@ export class SurvivalHud {
       .setPosition(x, this.offerEffect.y + this.offerEffect.height + 1)
       .setText(
         short > 0
-          ? `${short} MORE SHARDS`
+          ? `NEED ${short} MORE ${short === 1 ? "SHARD" : "SHARDS"}`
           : `HOLD ${isCoarse() ? "DOWN" : "S"} TO TAKE  -  ${offer.price} SHARDS`,
       )
       .setColor(short > 0 ? "#ff8b8b" : TEAL);

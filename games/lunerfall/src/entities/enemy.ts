@@ -2,7 +2,8 @@ import type Phaser from "phaser";
 import { BlendModes, TintModes } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
-import type { Warning } from "../audio/sfx.ts";
+import { mix } from "../data/biomes.ts";
+import type { Blow, Warning } from "../audio/sfx.ts";
 import { interp } from "../config.ts";
 import { showActorPose } from "../data/actor-animation.ts";
 import { enemyPose } from "../data/actor-presentation.ts";
@@ -24,6 +25,7 @@ const DAZED = 0xff_d1_5c;
 const RUN_MS = 460;
 const SHIELD_X = 13;
 const SHIELD_UP = 17;
+const STRUCK = 9.5;
 const AIM_STEP = 13;
 
 const STRIKING: ReadonlySet<EnemyState> = new Set([
@@ -45,6 +47,16 @@ const VOICES = {
   storm: "storm",
 } satisfies Record<Behavior, Warning>;
 
+const BLOWS = {
+  archer: null,
+  bomber: null,
+  charger: "rush",
+  flyer: "swoop",
+  melee: "swing",
+  rival: "swing",
+  storm: null,
+} satisfies Record<Behavior, Blow | null>;
+
 let layer = 0;
 
 const nextDepth = () => {
@@ -61,6 +73,10 @@ export class Enemy {
   private readonly glow: Phaser.GameObjects.Image | null;
   private readonly shield: Phaser.GameObjects.Image | null;
   baseTint = PLAIN;
+
+  private get coat() {
+    return mix(this.baseTint, PLAIN, 0.62);
+  }
   private readonly mark: Phaser.GameObjects.Graphics | null;
   private landing = 0;
   private lastEcho = 0;
@@ -171,10 +187,21 @@ export class Enemy {
   }
 
   private warn(state: EnemyState, x: number, y: number) {
+    const blow = BLOWS[this.body.kind.behavior];
+    const seen = this.sprite.scene.cameras.main.worldView.contains(x, y);
+
+    if (blow && seen && this.was !== state) {
+      if (state === "attack") {
+        sfx.blow(blow);
+      } else if (state === "charge" || state === "plunge") {
+        sfx.blow(blow === "swoop" ? "swoop" : "rush");
+      }
+    }
+
     if ((state === "windup" || state === "brace" || state === "raise") && this.was !== state) {
       tell(this.sprite.scene, x, y - (this.body.kind.tall ?? this.body.kind.h) - 8, TELL);
 
-      if (this.sprite.scene.cameras.main.worldView.contains(x, y)) {
+      if (seen) {
         sfx.warn(VOICES[this.body.kind.behavior]);
       }
     }
@@ -307,14 +334,14 @@ export class Enemy {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
       this.flashing = true;
     } else if (!flash && this.flashing) {
-      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.coat).setTintMode(TintModes.MULTIPLY);
       this.flashing = false;
     }
   }
 
   private lift(struck: boolean) {
-    this.sprite.setDepth(struck ? 46 : this.depth);
-    this.shield?.setDepth((struck ? 46 : this.depth) + 0.004);
+    this.sprite.setDepth(struck ? STRUCK : this.depth);
+    this.shield?.setDepth((struck ? STRUCK : this.depth) + 0.004);
   }
 
   /** A guest has no aim on the wire: the swoop goes for whoever it is facing. */
@@ -331,7 +358,7 @@ export class Enemy {
     this.baseTint = tint;
 
     if (!this.flashing) {
-      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.coat).setTintMode(TintModes.MULTIPLY);
     }
   }
 
@@ -354,7 +381,7 @@ export class Enemy {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
       this.flashing = true;
     } else if (!p.flash && this.flashing) {
-      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.coat).setTintMode(TintModes.MULTIPLY);
       this.flashing = false;
     }
   }

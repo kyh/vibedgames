@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
 import { BASE_H, BASE_W, PIXEL_FONT } from "../config.ts";
+import { canvasTexture, css } from "../render/terrain.ts";
 import type { RunState } from "../state/run-state.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
@@ -31,6 +32,24 @@ const LOW_ROW = BASE_H - 45;
 const CRITICAL_ROW = 64;
 const LOW = new Set<BannerKind>(["arrival", "objective", "status"]);
 
+const PLATE = "lf-plate";
+
+const plateTexture = (scene: Scene) => {
+  if (!scene.textures.exists(PLATE)) {
+    const texture = canvasTexture(scene, PLATE, 64, 1);
+
+    for (let x = 0; x < 64; x += 1) {
+      const edge = Math.min(1, Math.min(x, 63 - x) / 14);
+      texture.context.fillStyle = css(0x05_07_0b, 0.62 * edge);
+      texture.context.fillRect(x, 0, 1, 1);
+    }
+
+    texture.refresh();
+  }
+
+  return PLATE;
+};
+
 interface BannerEntry {
   kind: BannerKind;
   text: string;
@@ -57,6 +76,7 @@ export class BannerHud {
   /** The line itself, with a smaller one under it; one block, never two. */
   text!: Phaser.GameObjects.Text;
   sub!: Phaser.GameObjects.Text;
+  plate!: Phaser.GameObjects.Image;
   private shown = true;
   active: BannerEntry | null = null;
   pending: PendingObjective | null = null;
@@ -68,6 +88,12 @@ export class BannerHud {
   }
 
   mount() {
+    this.plate = this.scene.add
+      .image(BASE_W / 2, ROW, plateTexture(this.scene))
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(100)
+      .setAlpha(0);
     this.text = this.line(16, "#34e5c8");
     this.sub = this.line(8, "#d8dee6");
   }
@@ -93,6 +119,7 @@ export class BannerHud {
     this.shown = shown;
     this.text.setVisible(shown);
     this.sub.setVisible(shown);
+    this.plate.setVisible(shown);
   }
 
   show(text: string, ms: number, kind: BannerKind) {
@@ -151,10 +178,22 @@ export class BannerHud {
     this.setShown(this.shown || entry.kind === "critical");
   }
 
+  private back(alpha: number) {
+    const { plate, sub, text } = this;
+    const under = sub.text === "" ? 0 : sub.height + 3;
+    const wide = Math.max(text.width, sub.text === "" ? 0 : sub.width);
+    const pin = this.hooks.pinScale();
+    plate
+      .setDisplaySize((wide + 56) * pin, (text.height + under + 8) * pin)
+      .setY(text.y - 5 * pin)
+      .setAlpha(alpha);
+  }
+
   private hide() {
     this.active = null;
     this.text.setAlpha(0).setScale(this.hooks.pinScale());
     this.sub.setAlpha(0);
+    this.plate.setAlpha(0);
   }
 
   update(ms: number) {
@@ -195,6 +234,7 @@ export class BannerHud {
 
     this.text.setAlpha(alpha).setScale(this.hooks.pinScale() * settle);
     this.sub.setAlpha(this.sub.text === "" ? 0 : alpha);
+    this.back(alpha);
   }
 
   clear() {

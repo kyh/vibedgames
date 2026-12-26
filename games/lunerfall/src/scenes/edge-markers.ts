@@ -10,6 +10,8 @@ const GOAL = "lf-chevron-goal";
 const POOL = 14;
 const MARGIN = 10;
 const TOP = 46;
+const COMBO_W = 76;
+const COMBO_FOOT = 76;
 const FAR = 460;
 
 export interface Mark extends Spot {
@@ -89,7 +91,8 @@ export class EdgeMarkers {
       const near = Math.max(0, 1 - far / FAR);
       const beat = m.goal ? 0.75 + 0.25 * Math.sin(now * 6) : 0.35 + near * 0.6;
       const px = Math.min(Math.max(x, MARGIN), BASE_W - MARGIN);
-      const py = Math.min(Math.max(y, TOP), BASE_H - MARGIN);
+      const top = px > BASE_W - COMBO_W ? COMBO_FOOT : TOP;
+      const py = Math.min(Math.max(y, top), BASE_H - MARGIN);
       spr
         .setPosition(Math.round(px), Math.round(py))
         .setRotation((Math.round((Math.atan2(y - py, x - px) * 4) / Math.PI) * Math.PI) / 4)

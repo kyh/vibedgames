@@ -29,7 +29,7 @@ export class BootScene extends Scene {
       this.load.aseprite(key, `sprites/ase/${key}.webp`, `sprites/ase/${key}.json`);
     }
 
-    for (const img of ["tiles", "props", "title", "bamboo", "bushes", "rocks", "tree"]) {
+    for (const img of ["tiles", "props", "title", "bushes", "rocks", "tree"]) {
       this.load.image(`env:${img}`, `sprites/env/${img}.webp`);
     }
 

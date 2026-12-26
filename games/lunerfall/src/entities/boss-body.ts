@@ -10,6 +10,9 @@ import { rand } from "../sys/rng.ts";
 const GRAVITY = 1400;
 const FALL_CAP = 460;
 const EPS = 0.0001;
+const SOAK = 0.16;
+const SOAK_BITE = 0.25;
+const SOAK_DRAIN = 0.05;
 const HW = 18;
 const H = 42;
 const CHARGE_SPEED = 300;
@@ -28,6 +31,8 @@ const LOST_SIGHT = 230;
 const INTRO = 1.6;
 const FIRST_BEAT = 0.5;
 export const PUNCH_AT = 0.4;
+export const CHARGE_AT = 0.4;
+export const JUMP_AT = 0.34;
 export const PUNCH_END = 0.54;
 export const PUNCH_DUR = 0.76;
 
@@ -87,7 +92,8 @@ export class BossBody {
   facing: 1 | -1 = -1;
   grounded = false;
   hp: number;
-  readonly maxHp: number;
+  maxHp: number;
+  private soaked = 0;
   state: BossState = "intro";
   stateT = 0;
   phase = 1;
@@ -115,6 +121,8 @@ export class BossBody {
       hitFlash: this.hitFlash,
       last: this.last,
       hp: this.hp,
+      maxHp: this.maxHp,
+      soaked: this.soaked,
       iframes: this.iframes,
       pendingAdds: structuredClone(this.pendingAdds),
       pendingMarks: structuredClone(this.pendingMarks),
@@ -144,6 +152,8 @@ export class BossBody {
     this.facing = state.facing;
     this.grounded = state.grounded;
     this.hp = state.hp;
+    this.maxHp = state.maxHp;
+    this.soaked = state.soaked;
     this.state = state.state;
     this.stateT = state.stateT;
     this.phase = state.phase;
@@ -161,14 +171,14 @@ export class BossBody {
 
   private readonly grid: Grid;
 
-  constructor(grid: Grid, x: number, y: number, biome: number) {
+  constructor(grid: Grid, x: number, y: number, biome: number, might = 1) {
     this.grid = grid;
     this.x = x;
     this.y = y;
     this.prevX = x;
     this.prevY = y;
     this.kind = bossKind(biome);
-    this.maxHp = Math.round((34 + biome * 20 * (1 + (biome - 1) * 0.35)) * this.kind.hpMul);
+    this.maxHp = Math.round((34 + biome * 20 * (1 + (biome - 1) * 0.35)) * this.kind.hpMul * might);
     this.hp = this.maxHp;
   }
 
@@ -184,8 +194,8 @@ export class BossBody {
   get telegraphing() {
     return (
       (this.state === "wave" && this.stateT < 0.5) ||
-      (this.state === "jump" && this.stateT < 0.34) ||
-      (this.state === "charge" && this.stateT < 0.4) ||
+      (this.state === "jump" && this.stateT < JUMP_AT) ||
+      (this.state === "charge" && this.stateT < CHARGE_AT) ||
       (this.state === "cast" && this.stateT < CAST_AT) ||
       (this.state === "punch" && this.stateT < PUNCH_AT)
     );
@@ -215,7 +225,7 @@ export class BossBody {
       };
     }
 
-    if (this.state === "charge" && this.stateT >= 0.4 && this.stateT < 0.82) {
+    if (this.state === "charge" && this.stateT >= CHARGE_AT && this.stateT < 0.82) {
       return {
         bottom: this.y,
         dmg: 1,
@@ -234,7 +244,10 @@ export class BossBody {
       return false;
     }
 
-    this.hp -= dmg;
+    const room = Math.max(0, this.maxHp * SOAK - this.soaked);
+    const bite = Math.min(dmg, room) + Math.max(0, dmg - room) * SOAK_BITE;
+    this.hp -= bite;
+    this.soaked += bite;
     this.hitFlash = 0.08;
     this.iframes = 0.03;
 
@@ -274,6 +287,7 @@ export class BossBody {
     this.stateT += dt;
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.iframes = Math.max(0, this.iframes - dt);
+    this.soaked = Math.max(0, this.soaked - this.maxHp * SOAK_DRAIN * dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
     const dx = tx - this.x;
     const dist = Math.abs(dx);
@@ -415,7 +429,7 @@ export class BossBody {
       case "ring": {
         for (let i = 0; i < 3 + more / 2; i += 1) {
           for (const side of [-1, 1]) {
-            spots.push({ wait: i * 0.26, x: tx + side * (112 - i * 38) });
+            spots.push({ wait: i * 0.26, x: tx + side * (112 - i * 52) });
           }
         }
 

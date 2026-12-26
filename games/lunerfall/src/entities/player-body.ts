@@ -35,11 +35,13 @@ const DASH_BUFFER = 0.1;
 const STOMP_BOUNCE = 300;
 
 const LAND_MIN = 130;
+const SOLE = 2;
 
 const ATTACK_BUFFER = 0.12;
 const ATTACK_END_CD = 0.08;
 const ATTACK_MOVE_MULT = 0.78;
 const PLANTED = 0.24;
+const CARRY = 0.72;
 const COMBO_GRACE = 0.32;
 const COMBO_CANCEL_FRAC = 0.5;
 const SPECIAL_BUFFER = 0.32;
@@ -103,6 +105,8 @@ export interface BodyEvents {
   onAirJump?: () => void;
   onLand?: (impact: number) => void;
   onPad?: () => void;
+  /** Let go of a ledge to fall through it. */
+  onDrop?: () => void;
   onDive?: () => void;
   onSlam?: (power: number) => void;
   onDash?: () => void;
@@ -712,7 +716,7 @@ export class PlayerBody {
     this.stepAttack(dt, busy);
     this.stepSpecialProgress(dt);
     this.stepMovement(dt, this.attackStep > 0, busy);
-    this.stepDash(busy);
+    this.stepDash(this.specialActive || this.slamLock > 0);
 
     if (this.diving) {
       this.stepDive(dt);
@@ -723,6 +727,11 @@ export class PlayerBody {
     this.moveY(this.vy * dt);
     this.updateContacts();
 
+    this.touchDown(prevGrounded);
+    this.stepTimers(dt);
+  }
+
+  private touchDown(prevGrounded: boolean) {
     if (this.grid.spikesInRect(this.x - HW + 2, this.y - 6, this.x + HW - 2, this.y)) {
       this.spiked();
     } else if (this.diving && this.grounded) {
@@ -732,11 +741,13 @@ export class PlayerBody {
       this.ev.onLand?.(this.landVy);
     }
 
+    if (prevGrounded && !this.grounded && this.dropping && this.vy >= 0 && this.dashTime <= 0) {
+      this.ev.onDrop?.();
+    }
+
     if (this.grounded && this.dashTime <= 0 && !this.hDown && this.grid.padUnder(this.x, this.y)) {
       this.spring();
     }
-
-    this.stepTimers(dt);
   }
 
   private spiked() {
@@ -1099,8 +1110,9 @@ export class PlayerBody {
       this.wallAgo = this.grounded ? 0 : Math.max(0, this.wallAgo - dt);
     }
 
-    this.jumpBuf = Math.max(0, this.jumpBuf - dt);
-    this.dashBuf = Math.max(0, this.dashBuf - dt);
+    const fade = this.slamLock > 0 && this.slamLock < JUMP_BUFFER ? 0 : dt;
+    this.jumpBuf = Math.max(0, this.jumpBuf - fade);
+    this.dashBuf = Math.max(0, this.dashBuf - fade);
     this.specialBuf = Math.max(0, this.specialBuf - dt);
     this.specialCd = Math.max(0, this.specialCd - dt);
     this.wallLock = Math.max(0, this.wallLock - dt);
@@ -1202,7 +1214,8 @@ export class PlayerBody {
     const s = this.kit.swings[n - 1];
 
     if (s && this.grounded) {
-      this.vx = this.facing * s.lunge;
+      const carried = Math.max(0, this.vx * this.facing) * CARRY;
+      this.vx = this.facing * Math.max(s.lunge, carried);
     }
 
     this.ev.onSwing?.(n);
@@ -1210,11 +1223,13 @@ export class PlayerBody {
 
   private startDash() {
     this.dashBuf = 0;
+    const plunging = this.diving;
+    this.diving = false;
     this.attackStep = 0;
     this.comboQueued = false;
     this.comboGrace = 0;
     let dx = (this.hRight ? 1 : 0) - (this.hLeft ? 1 : 0);
-    const dy = (this.hDown ? 1 : 0) - (this.hUp ? 1 : 0);
+    const dy = plunging ? 0 : (this.hDown ? 1 : 0) - (this.hUp ? 1 : 0);
 
     if (dx === 0 && dy === 0) {
       dx = this.facing;
@@ -1349,7 +1364,7 @@ export class PlayerBody {
   }
 
   private groundBelow() {
-    const probe = this.y + 2;
+    const probe = this.y + SOLE;
 
     if (this.grid.solidInRect(this.x - HW, this.y, this.x + HW, probe)) {
       return (
@@ -1366,8 +1381,10 @@ export class PlayerBody {
   private updateContacts() {
     this.grounded = this.groundBelow();
 
-    if (this.grounded && this.vy > 0) {
+    if (this.grounded && this.vy >= 0) {
+      this.landVy = Math.max(this.landVy, this.vy);
       this.vy = 0;
+      this.y = Math.max(this.y, Math.floor((this.y + SOLE - EPS) / TILE) * TILE);
     }
 
     const t = this.y - BODY_H + 3;

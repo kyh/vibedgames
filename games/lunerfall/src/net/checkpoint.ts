@@ -284,6 +284,8 @@ export const isBossCheckpoint = (v: JsonValue | undefined): v is BossBodyCheckpo
     "vx",
     "vy",
     "hp",
+    "maxHp",
+    "soaked",
     "stateT",
     "hitFlash",
     "iframes",
@@ -445,7 +447,7 @@ const director = (v: JsonValue | undefined): v is DirectorCheckpoint =>
   integer(v.night) &&
   v.night >= 1 &&
   (v.phase === "calm" || v.phase === "night") &&
-  nums(v, ["t", "spawnT", "omenT"]) &&
+  nums(v, ["t", "spawnT", "omenT", "held"]) &&
   integer(v.meteors) &&
   integer(v.calls) &&
   omen(v.omen) &&

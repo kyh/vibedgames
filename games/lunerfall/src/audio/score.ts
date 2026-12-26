@@ -25,7 +25,13 @@ const CHORDS: readonly Chord[] = [
   { fifth: 65.4, root: 43.65, third: 55 },
   { fifth: 55, root: 36.7, third: 43.65 },
   { fifth: 61.7, root: 41.2, third: 49 },
+  { fifth: 49, root: 32.7, third: 41.2 },
+  { fifth: 73.4, root: 49, third: 61.7 },
 ];
+
+const FORM = [
+  0, 1, 2, 3, 0, 1, 4, 5, 2, 3, 0, 5, 1, 4, 2, 3, 0, 5, 1, 3, 0, 5, 4, 1, 2, 0, 1, 5, 4, 5, 2, 3,
+] as const;
 
 const REST = -1;
 
@@ -34,9 +40,21 @@ const BELLS = [
   [REST, REST, 5, REST, REST, 4, REST, REST, 2, REST, REST, REST, REST, REST, REST, REST],
   [1, REST, REST, 3, REST, REST, REST, REST, 6, REST, REST, 4, REST, REST, REST, REST],
   [REST, REST, REST, REST, 7, REST, 5, REST, REST, REST, 2, REST, REST, REST, REST, REST],
+  [4, REST, REST, 5, REST, REST, 7, REST, REST, REST, REST, REST, 5, REST, REST, REST],
+  [REST, REST, REST, REST, 9, REST, REST, 7, REST, REST, 5, REST, REST, REST, 4, REST],
+  [2, REST, REST, REST, REST, REST, 5, REST, REST, 4, REST, REST, REST, REST, REST, REST],
+  [REST, REST, 3, REST, REST, REST, 1, REST, REST, REST, REST, REST, 0, REST, REST, REST],
 ] as const;
 
-const RUN = [0, 2, 4, 5, 7, 5, 4, 2, 0, 3, 5, 7, 9, 7, 5, 3] as const;
+const BELL_ORDER = [0, 1, 2, 3, 0, 5, 6, 7, 4, 1, 5, 3, 4, 6, 2, 7] as const;
+
+const RUNS = [
+  [0, 2, 4, 5, 7, 5, 4, 2, 0, 3, 5, 7, 9, 7, 5, 3],
+  [7, 5, 4, 5, 2, 4, 0, 2, 4, 5, 7, 9, 10, 9, 7, 5],
+  [0, 4, 7, 4, 2, 5, 9, 5, 3, 7, 10, 7, 5, 4, 2, 0],
+] as const;
+
+const RUN_ORDER = [0, 0, 1, 0, 2, 2, 1, 2] as const;
 
 const NIGHT_BASS: ReadonlySet<number> = new Set([0, 3, 6, 8, 11, 14]);
 const CALM_BASS: ReadonlySet<number> = new Set([0, 10]);
@@ -96,7 +114,7 @@ const drums = (i: number, mood: Mood, heat: number) => {
 
 const lead = (chord: Chord, bar: number, i: number, mood: Mood, heat: number) => {
   if (mood === "calm" || mood === "title") {
-    const step = BELLS[bar % BELLS.length]?.[i] ?? REST;
+    const step = BELLS[BELL_ORDER[bar % BELL_ORDER.length] ?? 0]?.[i] ?? REST;
 
     return step === REST
       ? []
@@ -108,7 +126,8 @@ const lead = (chord: Chord, bar: number, i: number, mood: Mood, heat: number) =>
 
   if (mood === "night" || mood === "boss") {
     const on = mood === "boss" ? i % 2 === 0 : i % 2 === 0 && heat > 0.45;
-    const step = RUN[(i + bar * 3) % RUN.length] ?? 0;
+    const run = RUNS[RUN_ORDER[Math.floor(bar / 4) % RUN_ORDER.length] ?? 0] ?? RUNS[0];
+    const step = run[(i + bar * 3) % run.length] ?? 0;
 
     return on
       ? [tone(inKey(220, step), 0.13, "square", 0.045 + heat * 0.035, { cut: 1400 + heat * 1600 })]
@@ -122,7 +141,7 @@ const lead = (chord: Chord, bar: number, i: number, mood: Mood, heat: number) =>
 export const scoreStep = (step: number, mood: Mood, heat: number) => {
   const i = step % BAR;
   const bar = Math.floor(step / BAR);
-  const chord = CHORDS[bar % CHORDS.length];
+  const chord = CHORDS[FORM[bar % FORM.length] ?? 0];
 
   if (!chord) {
     return [] satisfies Note[];

@@ -205,7 +205,8 @@ const DISTRICTS = {
       .oneWay(22, 26, 15)
       .pit(3, 4, 2)
       .pit(29, 30, 2)
-      .pad(16, 17);
+      .pad(9, 9)
+      .pad(24, 24);
   },
   undercroft: (b: Brush) => {
     b.solid(5, 13, 4, 5)

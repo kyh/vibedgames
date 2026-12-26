@@ -1,7 +1,7 @@
 import type { Scene } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
-import { COLORS } from "../config.ts";
+import { COLORS, TILE } from "../config.ts";
 import { bossKind } from "../data/bosses.ts";
 import { LIT_FUSE } from "../data/enemies.ts";
 import type { Boss } from "../entities/boss.ts";
@@ -21,12 +21,14 @@ import {
   shotSprite,
 } from "../render/drops.ts";
 import { moonAt } from "../render/orbit.ts";
+import { flySurge, SURGE_FOOT, surgeSprite } from "../render/surge.ts";
 import { projId } from "../state/room-state.ts";
 import type { RoomState, Shot, ShotLook } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { combatState, inputDriven, livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import {
+  debris,
   explosion,
   groundShock,
   hitBurst,
@@ -56,6 +58,10 @@ const ARROW_GRAV = 150;
 const CLAIM_REACH = 28;
 const SIGHT_X = 226;
 const SIGHT_Y = 128;
+const SIGHT_IN = 10;
+const LAST_CRACK = 4;
+const SURGE_CLIMB = 20;
+const SURGE_FALL = 260;
 const SLAM_REACH = 18;
 const SLAM_GROWTH = 58;
 const SLAM_UP = 30;
@@ -82,9 +88,9 @@ const EMBER_GLOW = 0xff_7a_3c;
 const STORM = 0xb9_9c_ff;
 const MOONLIGHT = 0xcf_e2_ff;
 const STORM_WARN = 0.8;
-const NOTICE = 0.52;
-const NOTICE_LESS = 0.13;
-const NOTICE_LEAST = 0.04;
+const NOTICE = 0.34;
+const NOTICE_LESS = 0.11;
+const NOTICE_LEAST = 0;
 const WARY_FADE = 0.4;
 const WARY_MOST = 4;
 const STOP_MOST = 0.2;
@@ -231,6 +237,18 @@ export class Combat {
     return best;
   }
 
+  private inView(prey: Player, at: { x: number; y: number }) {
+    const { worldView: view } = this.scene.cameras.main;
+
+    return (
+      prey !== this.seat.player ||
+      (at.x > view.left + SIGHT_IN &&
+        at.x < view.right - SIGHT_IN &&
+        at.y > view.top + SIGHT_IN &&
+        at.y - SIGHT_IN < view.bottom)
+    );
+  }
+
   /** Move the crowd, handing out turns to attack to those the target can see. */
   stepEnemies(dt: number) {
     this.held = Math.max(0, this.held - dt);
@@ -249,7 +267,12 @@ export class Combat {
     for (const e of this.room.enemies) {
       const { body } = e;
       const t = this.nearestPlayer(body.x, body.y);
-      const seen = Math.abs(t.x - body.x) < SIGHT_X && Math.abs(t.y - body.y) < SIGHT_Y;
+
+      const seen =
+        Math.abs(t.x - body.x) < SIGHT_X &&
+        Math.abs(t.y - body.y) < SIGHT_Y &&
+        this.inView(t, body);
+
       const free = left[body.kind.behavior] > 0;
       const was = body.attacking;
       const { grounded } = t.body;
@@ -352,7 +375,7 @@ export class Combat {
     this.bossDefeatFx(x, y, this.director.biome);
     sfx.boom("essential");
     this.hooks.shake(1);
-    this.stop(0.16);
+    this.stop(0.34);
     this.run.slow = 1.1;
     this.siege.hush();
     this.run.score += 120 * this.director.biome;
@@ -365,15 +388,28 @@ export class Combat {
     this.run.bossDeadT += dt;
     const now = Math.floor(this.run.bossDeadT / 0.22);
 
-    if (now !== before && this.run.bossDeadT < 1) {
+    if (now !== before && this.run.bossDeadT < 1.08) {
       this.bossCrackFx(boss.body.x, boss.body.y, now, boss.body.kind.tint);
     }
   }
 
   bossCrackFx(x: number, y: number, n: number, tint: number) {
     const at = { x: x + Math.sin(n * 2.4) * 24, y: y - 20 + Math.cos(n * 3.7) * 18 };
-    explosion(this.scene, at.x, at.y, 20 + n * 3, tint);
     soulBurst(this.scene, x, y - 18, tint);
+
+    if (n >= LAST_CRACK) {
+      explosion(this.scene, x, y - 20, 84, tint);
+      soulBurst(this.scene, x, y - 30, 0xff_ff_ff);
+      impactRing(this.scene, x, y - 18, tint, 130);
+      impactRing(this.scene, x, y - 18, 0xff_ff_ff, 84);
+      debris(this.scene, x, y - 20, tint, 26);
+      sfx.nova("essential");
+      this.hooks.shake(0.9);
+
+      return;
+    }
+
+    explosion(this.scene, at.x, at.y, 20 + n * 5, tint);
     sfx.boom();
     this.hooks.shake(0.3);
   }
@@ -423,13 +459,7 @@ export class Combat {
   }
 
   spawnHazard(x: number, y: number, vx: number, dmg: number) {
-    const spr = this.scene.add
-      .sprite(x, y, "fx:flame-wave")
-      .setDepth(41)
-      .setTint(bossKind(this.director.biome).tint);
-
-    spr.play("fx:flame-wave");
-    spr.setFlipX(vx < 0);
+    const spr = surgeSprite(this.scene, x, y, vx, this.director.biome);
     this.room.hazards.push({
       dmg,
       hitPlayer: false,
@@ -452,6 +482,12 @@ export class Combat {
 
       h.x += h.vx * dt;
       h.life -= dt;
+      const feet = h.y + SURGE_FOOT;
+      const floor = this.room.grid.floorNear(h.x, feet, SURGE_CLIMB, TILE * 3);
+      const walled = floor === null && this.room.grid.solidInRect(h.x - 2, feet - 4, h.x + 2, feet);
+      const fallen = feet + SURGE_FALL * dt;
+      h.y = Math.min(fallen, floor ?? fallen) - SURGE_FOOT;
+      flySurge(this.scene, h.x, h.y, this.director.biome);
       h.spr.setPosition(Math.round(h.x), Math.round(h.y));
       const box = { bottom: h.y + 9, left: h.x - 14, right: h.x + 14, top: h.y - 9 };
 
@@ -462,7 +498,7 @@ export class Combat {
         }
       }
 
-      if (h.life <= 0 || this.room.grid.solidInRect(h.x - 4, h.y - 4, h.x + 4, h.y + 4)) {
+      if (h.life <= 0 || walled) {
         h.spr.destroy();
         this.room.hazards.splice(i, 1);
       }
@@ -574,6 +610,7 @@ export class Combat {
 
     if (pb.pendingPrick) {
       pb.pendingPrick = false;
+      sfx.prick();
       hitBurst(this.scene, pb.x, pb.y - 4, 1, COLORS.magenta, false);
 
       if (this.director.night > 1) {
@@ -1060,7 +1097,7 @@ export class Combat {
         reachesAcross(this.room.grid, eb, pb.x)
       ) {
         if (eb.raised && pb.iframes <= 0) {
-          popText(this.scene, eb.x, eb.y - 52, "HIT IT FROM THE SIDE", "#ffd15c");
+          this.banners.show("BLADE UP\nHIT IT FROM THE SIDE", 1500, "objective");
         }
 
         this.hurtPlayer(foeName(eb), atk.dmg, dir, pl);
@@ -1274,6 +1311,7 @@ export class Combat {
 
       if (a.life <= 0 || hitWall || hitPlayer) {
         if (hitWall) {
+          sfx.thud();
           hitSpark(this.scene, a.x, a.y, COLORS.magenta, 3);
         }
 

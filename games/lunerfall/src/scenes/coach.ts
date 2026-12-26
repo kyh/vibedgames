@@ -26,6 +26,12 @@ const LESSONS: readonly Lesson[] = [
   { does: "JUMP", keys: "SPACE", touch: null, tried: (i) => i.jumpPressed },
   { does: "STRIKE", keys: "J", touch: "ATK", tried: (i) => i.attackPressed && !i.down },
   { does: "DASH", keys: "SHIFT", touch: null, tried: (i) => i.dashPressed },
+  {
+    does: "DROP",
+    keys: "S",
+    touch: "DOWN",
+    tried: (i, b) => i.down && !i.attackPressed && !b.grounded && !b.diving,
+  },
   { does: "SPECIAL", keys: "K", touch: "SP", tried: (i) => i.specialPressed },
   {
     does: "DIVE IN AIR",
