@@ -203,6 +203,7 @@ export class LastStand {
 
     const mine = downed === this.seat.player;
     this.label
+      .setVisible(this.banners.active?.kind !== "critical")
       .setPosition(x, y - 39)
       .setText(mine ? `HOLD ON ${Math.ceil(ls.bleed)}` : `REVIVE ${Math.ceil(ls.bleed)}`);
   }

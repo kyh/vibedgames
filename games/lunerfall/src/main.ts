@@ -83,12 +83,14 @@ const pauseOverlay = createLunerfallPauseOverlay(() => {
           scene.leaveOnline();
         },
         label: scene.isVersus() || !scene.alone ? "LEAVE" : "END RUN",
+        live: scene.isVersus() ? "THE DUEL GOES ON" : "THE NIGHT GOES ON",
       }
     : {
         act: () => {
           scene.forfeit();
         },
         label: "END RUN",
+        live: null,
       };
 });
 

@@ -131,6 +131,13 @@ const CSS = `
   line-height: 1;
   color: #34e5c8;
 }
+#lf-pause.lf-pause-live { background: rgba(5, 7, 11, 0.3); }
+.lf-pause-live .lf-pause-stars { display: none; }
+.lf-pause-note {
+  font-size: 16px;
+  line-height: 1.2;
+  color: #ffd15c;
+}
 .lf-pause-controls {
   width: 100%;
   display: grid;
@@ -257,11 +264,13 @@ const button = (className: string, text: string, act: () => void) => {
   return node;
 };
 
-/** The way out of what is paused, and what it is called there. */
-export type PauseExit = Readonly<{ label: string; act: () => void }>;
+/** The way out of what is paused, what it is called there, and whether it plays on behind the menu. */
+export type PauseExit = Readonly<{ label: string; act: () => void; live: string | null }>;
 
 const renderPanel = (overlay: HTMLElement, exit: PauseExit | null) => {
   overlay.id = "lf-pause";
+  const live = exit?.live ?? null;
+  overlay.classList.toggle("lf-pause-live", live !== null);
   const coarse = window.matchMedia("(pointer: coarse)").matches;
 
   overlay.append(el("span", "lf-pause-stars"));
@@ -272,7 +281,14 @@ const renderPanel = (overlay: HTMLElement, exit: PauseExit | null) => {
     panel.append(el("span", `lf-pause-notch lf-pause-notch-${corner}`));
   }
 
-  panel.append(el("span", "lf-pause-moon"), el("div", "lf-pause-title", "PAUSED"));
+  panel.append(
+    el("span", "lf-pause-moon"),
+    el("div", "lf-pause-title", live === null ? "PAUSED" : "MENU"),
+  );
+
+  if (live !== null) {
+    panel.append(el("div", "lf-pause-note", live));
+  }
 
   const groups = controlGroups(CONTROLS, { coarse });
 

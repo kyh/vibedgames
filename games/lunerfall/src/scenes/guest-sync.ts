@@ -146,6 +146,7 @@ export class GuestSync {
   private remotePrev: PlayerPose | null = null;
   private remoteWarps: number | null = null;
   private readonly inbox: Arrival[] = [];
+  private toldUpTo: number | null = null;
   private seenSnap: JsonValue | undefined;
   private castRef: JsonValue | undefined;
   private cast: NetCast | null = null;
@@ -344,6 +345,7 @@ export class GuestSync {
     this.run.gold = status.gold;
     this.run.score = status.score;
     this.followCombo(status.combo);
+    this.hear(status);
     this.run.rivalNet = status.rival;
     this.turnNight(status);
 
@@ -492,6 +494,15 @@ export class GuestSync {
     return true;
   }
 
+  private hear({ tellings: n, told: code }: NetStatus) {
+    if (this.toldUpTo !== null && n > this.toldUpTo) {
+      this.combat.say(code);
+    }
+
+    this.toldUpTo = n;
+    this.run.told = { code, n };
+  }
+
   private followCombo(combo: number) {
     if (combo > this.run.combo && combo >= 2) {
       this.combat.showCombo(combo);
@@ -606,7 +617,7 @@ export class GuestSync {
         );
 
         view.setBaseTint(tint);
-        this.siege.introduce(view.body.kind);
+        this.siege.meet(view.body.kind, tint);
         view.sprite.setVisible(false);
         p = {
           born: s.t,

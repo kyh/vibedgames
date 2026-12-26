@@ -56,6 +56,8 @@ export interface RunState {
   counts: boolean;
   /** Kills since the last heart fell: a dry spell makes the next one likelier. */
   dry: number;
+  /** The last line meant for the other screen, and how many there have been. */
+  told: Readonly<{ code: number; n: number }>;
   downed: LastStandLive | null;
   downedNet: NetLastStand | null;
   match: VersusMatch | null;
@@ -104,5 +106,6 @@ export const newRunState = (mods = metaMods()) =>
     score: 0,
     slow: 0,
     state: "active",
+    told: { code: 0, n: 0 },
     tally: { bestCombo: 0, by: "", foes: 0 },
   }) satisfies RunState;

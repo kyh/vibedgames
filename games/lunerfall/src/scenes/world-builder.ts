@@ -387,7 +387,6 @@ export class WorldBuilder {
     this.seat.player.enterRoom(this.room.grid, left?.x ?? 0, left?.y ?? 0);
     this.seat.remote?.enterRoom(this.room.grid, right?.x ?? 0, right?.y ?? 0);
     this.announceBuild();
-    this.banners.show("VERSUS — WAITING FOR A CHALLENGER", 2600, "critical");
   }
 
   buildFromNet(room: NetRoom, biome: number) {

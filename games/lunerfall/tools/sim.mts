@@ -907,6 +907,7 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
   const { maxHp } = boss;
   let sawAttack = false;
   let sawWave = false;
+  const volleys: number[] = [];
 
   for (let f = 0; f < 300; f += 1) {
     boss.step(STEP, 200, FLOOR_Y);
@@ -921,12 +922,18 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
     }
 
     if (boss.pendingWaves.length > 0) {
+      volleys.push(f);
       sawWave = true;
       boss.pendingWaves.length = 0;
     }
   }
 
   check("boss attacks the player", sawAttack);
+  check(
+    "one wave attack is one volley",
+    volleys.every((f, i) => i === 0 || f - (volleys[i - 1] ?? 0) > 20),
+    volleys.join(","),
+  );
   check(
     "boss can fire a flame wave",
     sawWave || boss.state !== "wave",
@@ -2120,6 +2127,33 @@ const script = (f: number) => ({
     `${notes("night", 0)}, ${notes("night", 0.4)}, ${notes("night", 1)} notes`,
   );
   check("every note of the score is playable", sane);
+}
+
+{
+  let pits = 0;
+  let stuck = 0;
+
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const { grid } = genWorld(seed);
+
+    for (let cx = 1; cx < grid.cols - 1; cx += 1) {
+      for (let cy = 2; cy < grid.rows; cy += 1) {
+        if (grid.cell(cx, cy) === CELL.spike) {
+          const b = new PlayerBody(grid, cx * TILE + 8, cy * TILE, HEROES.axion.kit);
+          pits += 1;
+          b.down();
+          run(b, 10, {});
+          stuck += grid.spikesInRect(b.x - 6, b.y - 8, b.x + 6, b.y + 2) || !b.grounded ? 1 : 0;
+        }
+      }
+    }
+  }
+
+  check(
+    "a hero who falls over spikes lies where a rescuer can stand",
+    pits > 20 && stuck === 0,
+    `${stuck} of ${pits} spots`,
+  );
 }
 
 {

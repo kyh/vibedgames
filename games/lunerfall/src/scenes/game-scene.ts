@@ -3,7 +3,7 @@ import { BlendModes, Scene, Scenes } from "phaser";
 import { attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { ButtonOptions, PhaserGamepad, Viewport } from "@vibedgames/gamepad/phaser";
 
-import { pauseGame } from "@repo/embed";
+import { pauseGame, resumeGame } from "@repo/embed";
 import { sfx } from "../audio/sfx.ts";
 import { BASE_H, BASE_W, COLORS, MAX_LAG, MAX_STEPS, PIXEL_FONT, STEP } from "../config.ts";
 import { HERO_NAMES } from "../data/animations.ts";
@@ -37,6 +37,7 @@ import { Grid } from "../sys/grid.ts";
 import { rand, reseed, unseed } from "../sys/rng.ts";
 import { Input, NEUTRAL_INPUT } from "../sys/input.ts";
 import { gameInset, isCoarse, touchHudBand } from "../sys/screen.ts";
+import { AwayTag } from "./away-tag.ts";
 import { BannerHud } from "./banner-hud.ts";
 import { CameraRig } from "./camera-rig.ts";
 import { CheckpointSync } from "./checkpoint-sync.ts";
@@ -128,6 +129,9 @@ export class GameScene extends Scene implements SceneHooks {
   private asked = false;
   private touch = false;
   private results: ResultsView | null = null;
+  private party = "";
+  private awayTag!: AwayTag;
+  private trouble = false;
   private mashedAt = 0;
 
   private demo = false;
@@ -180,6 +184,8 @@ export class GameScene extends Scene implements SceneHooks {
 
     const hudBand = this.buildChrome();
     const { party, mode } = this.partyParams(params);
+    this.party = party;
+    this.awayTag = new AwayTag(this);
     this.attachTouchControls(hudBand, mode);
 
     this.controls = new Input(this, this.gamepad);
@@ -303,6 +309,7 @@ export class GameScene extends Scene implements SceneHooks {
       run,
       scene: this,
       seat,
+      party: this.party,
       touch: this.touch,
     });
     this.checkpoint = new CheckpointSync({
@@ -483,7 +490,7 @@ export class GameScene extends Scene implements SceneHooks {
       buttons.push({
         id: "exit",
         label: "EXIT",
-        position: (v) => ({ x: v.width - 24 - v.inset.right, y: 62 + v.inset.top + hudBand }),
+        position: (v) => ({ x: v.width / 2, y: 20 + v.inset.top }),
         radius: 15,
       });
     }
@@ -758,6 +765,20 @@ export class GameScene extends Scene implements SceneHooks {
     const { player, remote } = this.seat;
     player.stand(remote ? "own" : "alone", false);
     remote?.stand("partner", remote.name === player.name);
+    const away = this.seat.session?.otherPlayer()?.state?.away === true;
+    this.awayTag.update(away && remote && this.run.state === "active" ? remote.drawn : null);
+  }
+
+  private callBack() {
+    const { player, remote } = this.seat;
+    const down = player.body.downed || remote?.body.downed === true;
+    const trouble = down || this.run.state === "dead";
+
+    if (trouble && !this.trouble && this.seat.controlsPaused && this.isOnline()) {
+      resumeGame();
+    }
+
+    this.trouble = trouble;
   }
 
   private tempo(dts: number) {
@@ -827,6 +848,7 @@ export class GameScene extends Scene implements SceneHooks {
   private present(dts: number) {
     const { player } = this.seat;
     this.tellApart();
+    this.callBack();
     this.rig.update(dts, player.body, player.drawn, this.interest());
     const night = this.director.phase === "night" && this.seat.mode === "coop";
     const boss = night && this.director.bossNight;
@@ -858,6 +880,7 @@ export class GameScene extends Scene implements SceneHooks {
       this.director.night === 1 &&
         this.seat.mode === "coop" &&
         this.hudShown() &&
+        !this.seat.controlsPaused &&
         !this.banners.active,
     );
 
@@ -974,8 +997,14 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   private markEdges(night: boolean) {
-    if (this.seat.mode === "versus" || this.trailer.active || this.seat.controlsPaused) {
+    if (this.trailer.active || (this.seat.controlsPaused && !this.isOnline())) {
       this.edges.hide();
+
+      return;
+    }
+
+    if (this.seat.mode === "versus") {
+      this.edges.update(this.partnerMark());
 
       return;
     }
@@ -1001,12 +1030,7 @@ export class GameScene extends Scene implements SceneHooks {
       }
     }
 
-    if (this.seat.remote) {
-      const { x, y } = this.seat.remote.drawn;
-      const color = this.seat.remote.body.downed ? COLORS.magenta : COLORS.partner;
-      marks.push({ color, goal: true, x, y: y - 11 });
-    }
-
+    marks.push(...this.partnerMark());
     const { player } = this.seat;
     const far = (f: { x: number; y: number }) => Math.hypot(f.x - player.x, f.y - player.y);
 
@@ -1015,6 +1039,19 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     this.edges.update(marks);
+  }
+
+  private partnerMark() {
+    const { remote } = this.seat;
+
+    if (!remote) {
+      return [];
+    }
+
+    const { x, y } = remote.drawn;
+    const color = remote.body.downed ? COLORS.magenta : COLORS.partner;
+
+    return [{ color, goal: true, x, y: y - 11 }] satisfies Mark[];
   }
 
   private caches() {
@@ -1291,7 +1328,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.seat.session = undefined;
     this.banners.clear();
     this.gamepad.setVisible(false);
-    this.results = new ResultsView(recap, {
+    this.results = new ResultsView(recap, online, {
       again: () => {
         this.registry.set("restartExpedition", online);
         this.scene.start("game", { hero: this.seat.heroName });
@@ -1303,7 +1340,9 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   private hudShown() {
-    return !this.seat.controlsPaused && this.run.state === "active" && !this.trailer.active;
+    const open = !this.seat.controlsPaused || this.isOnline();
+
+    return open && this.run.state === "active" && !this.trailer.active;
   }
 
   updateHud() {

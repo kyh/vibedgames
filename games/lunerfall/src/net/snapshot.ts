@@ -206,6 +206,8 @@ export interface BossPose {
   telegraph: boolean;
   moving: boolean;
   hpFrac: number;
+  /** Where a leap in flight comes down. */
+  land: Readonly<{ x: number; y: number }> | null;
 }
 
 export type NetBossRow = [
@@ -215,6 +217,8 @@ export type NetBossRow = [
   elapsed: number,
   flags: number,
   hp: number,
+  landX: number,
+  landY: number,
 ];
 
 export const encodeBoss: (b: BossPose) => NetBossRow = (b) => [
@@ -222,18 +226,25 @@ export const encodeBoss: (b: BossPose) => NetBossRow = (b) => [
   Math.round(b.y),
   Math.max(0, BOSS_STATES.indexOf(b.state)),
   centis(b.elapsed),
-  bit(b.flip, 1) + bit(b.flash, 2) + bit(b.telegraph, 4) + bit(b.moving, 8),
+  bit(b.flip, 1) +
+    bit(b.flash, 2) +
+    bit(b.telegraph, 4) +
+    bit(b.moving, 8) +
+    bit(b.land !== null, 16),
   Math.round(b.hpFrac * 1000),
+  Math.round(b.land?.x ?? 0),
+  Math.round(b.land?.y ?? 0),
 ];
 
 export const decodeBoss = (row: NetBossRow) => {
-  const [x, y, state, elapsed, flags, hp] = row;
+  const [x, y, state, elapsed, flags, hp, landX, landY] = row;
 
   return {
     elapsed: elapsed / 100,
     flash: flag(flags, 2),
     flip: flag(flags, 1),
     hpFrac: hp / 1000,
+    land: flag(flags, 16) ? { x: landX, y: landY } : null,
     moving: flag(flags, 8),
     state: BOSS_STATES[state] ?? "idle",
     telegraph: flag(flags, 4),
@@ -362,6 +373,9 @@ export type NetStatus = {
   /** Whole seconds into the phase; a viewer counts on between them. */
   clock: number;
   omen: Omen;
+  /** A line for this screen, and how many the host has sent before it. */
+  told: number;
+  tellings: number;
   /** The rival's life while it hunts, 0..1; null while there is none. */
   rival: number | null;
   over: boolean;

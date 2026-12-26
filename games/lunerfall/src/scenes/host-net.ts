@@ -281,7 +281,12 @@ export class HostNet {
       this.versus.respawn();
     }
 
-    this.banners.show(this.run.match ? "CHALLENGER LEFT" : "PLAYER 2 LEFT", 1600, "critical");
+    if (this.run.match) {
+      this.versus.sayWaiting("RIVAL LEFT");
+    } else {
+      this.banners.show("PLAYER 2 LEFT", 1600, "critical");
+    }
+
     this.hooks.updateHud();
   }
 
@@ -430,6 +435,7 @@ export class HostNet {
             flash: b.hitFlash > 0,
             flip: b.facing < 0,
             hpFrac: b.hpFrac,
+            land: b.slamAt,
             moving: Math.abs(b.vx) > 12,
             state: b.state,
             telegraph: b.telegraphing,
@@ -507,6 +513,8 @@ export class HostNet {
       rival: this.rivalLife(),
       score: this.run.score,
       taken: this.run.taken,
+      tellings: this.run.told.n,
+      told: this.run.told.code,
     };
   }
 

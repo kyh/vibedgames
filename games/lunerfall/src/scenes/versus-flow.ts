@@ -26,6 +26,7 @@ export interface VersusFlowDeps {
   combat: Combat;
   chrome: SceneChrome;
   touch: boolean;
+  party: string;
   hooks: SceneHooks;
 }
 
@@ -38,6 +39,7 @@ export class VersusFlow implements DuelTarget {
   private readonly combat: Combat;
   private readonly chrome: SceneChrome;
   private readonly touch: boolean;
+  private readonly party: string;
   private readonly hooks: SceneHooks;
   opponentGone = false;
   private offered = false;
@@ -51,6 +53,7 @@ export class VersusFlow implements DuelTarget {
     this.combat = deps.combat;
     this.chrome = deps.chrome;
     this.touch = deps.touch;
+    this.party = deps.party;
     this.hooks = deps.hooks;
   }
 
@@ -70,6 +73,12 @@ export class VersusFlow implements DuelTarget {
       60_000,
       "critical",
     );
+  }
+
+  /** Alone in the arena: how to be joined, and how to go. */
+  sayWaiting(head: string) {
+    const leave = this.touch ? "EXIT: LEAVE" : "ESC: LEAVE";
+    this.banners.show(`${head}\nROOM ${this.party}  -  ${leave}`, 600_000, "critical");
   }
 
   applyNet(v: NetVersus | null) {

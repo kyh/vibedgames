@@ -148,6 +148,7 @@ export class Siege {
   private readonly lastStand: LastStand;
   private readonly strays = new WeakMap<Enemy, number>();
   private readonly met = new Set<EnemyName>();
+  private readonly marked = new Set<string>();
   private readonly stalls = new WeakMap<Enemy, { x: number; y: number; t: number }>();
 
   constructor(deps: SiegeDeps) {
@@ -171,6 +172,7 @@ export class Siege {
   begin(night: number) {
     this.director.begin(night);
     this.met.clear();
+    this.marked.clear();
     this.builder.paint(this.director.biome);
 
     if (night > 1) {
@@ -282,10 +284,23 @@ export class Siege {
     this.room.bursts = this.room.bursts.filter((b) => b.left > 0);
   }
 
-  /** The first of its kind a run meets says how it is beaten. */
-  introduce(kind: EnemyKind) {
-    if (this.met.has(kind.name) || (this.room.boss && kind.behavior !== "rival")) {
+  /** The first of its kind a run meets says how it is beaten, and so does the first of its colour. */
+  meet(kind: EnemyKind, tint: number | null) {
+    if (this.introduce(kind) || tint === null || this.room.boss || this.banners.active) {
       return;
+    }
+
+    const affix = AFFIXES.find((a) => a.tint === tint);
+
+    if (affix && !this.marked.has(affix.id)) {
+      this.marked.add(affix.id);
+      this.banners.show(affix.hint, 2600, "objective");
+    }
+  }
+
+  private introduce(kind: EnemyKind) {
+    if (this.met.has(kind.name) || (this.room.boss && kind.behavior !== "rival")) {
+      return false;
     }
 
     this.met.add(kind.name);
@@ -297,6 +312,8 @@ export class Siege {
     } else if (kind.hint !== undefined) {
       this.banners.show(`THE ${kind.name.toUpperCase()}\n${kind.hint}`, 2600, "objective");
     }
+
+    return true;
   }
 
   /** Everything a run this far along has already met. */
@@ -729,7 +746,7 @@ export class Siege {
     e.body.fullHp = e.body.hp;
     e.body.speedMult *= enemyHaste(night);
     this.room.enemies.push(e);
-    this.introduce(e.body.kind);
+    this.meet(e.body.kind, affix?.tint ?? null);
 
     return e;
   }

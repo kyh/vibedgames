@@ -42,6 +42,7 @@ import {
 } from "../sys/fx.ts";
 import { rand } from "../sys/rng.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
+import { BLADE_UP, NOTICES, REINFORCED, SPARED } from "../data/notices.ts";
 import { enemyHarm, mercy } from "../sys/director.ts";
 import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
@@ -351,7 +352,7 @@ export class Combat {
       }
 
       boss.body.pendingAdds = null;
-      this.banners.show("REINFORCEMENTS", 900, "status");
+      this.tell(REINFORCED);
     }
 
     const atk = boss.body.attackBox();
@@ -615,8 +616,8 @@ export class Combat {
       hitBurst(this.scene, pb.x, pb.y - 4, 1, COLORS.magenta, false);
 
       if (this.director.night === 1) {
-        this.banners.show("THE SPIKES SPARE YOU, TONIGHT ONLY", 2200, "status");
-      } else {
+        this.tell(SPARED, pl);
+      } else if (!this.run.downed) {
         this.run.tally.by = "THE SPIKES";
         this.loseHearts(1, pl);
       }
@@ -1100,7 +1101,7 @@ export class Combat {
         (eb.raised ? eb.sees(pb) : reachesAcross(this.room.grid, eb, pb.x))
       ) {
         if (eb.raised && pb.iframes <= 0) {
-          this.banners.show("BLADE UP\nHIT IT FROM THE SIDE", 1500, "objective");
+          this.tell(BLADE_UP, pl);
         }
 
         this.hurtPlayer(foeName(eb), atk.dmg, dir, pl);
@@ -1206,6 +1207,24 @@ export class Combat {
     if (this.run.mods.nova > 0 && this.run.combo % NOVA_EVERY === 0) {
       this.siege.burst("nova", x, y + 10, NOVA_R);
       this.blast(x, y + 10, NOVA_R, this.run.mods.nova, COLORS.white);
+    }
+  }
+
+  private tell(code: number, to?: Player) {
+    if (to !== this.seat.remote || to === undefined) {
+      this.say(code);
+    }
+
+    if (to !== this.seat.player) {
+      this.run.told = { code, n: this.run.told.n + 1 };
+    }
+  }
+
+  say(code: number) {
+    const notice = NOTICES[code];
+
+    if (notice) {
+      this.banners.show(notice.text, notice.hold, notice.kind);
     }
   }
 

@@ -496,14 +496,25 @@ export const buildParallax: (
       .setName(FG_TREE_NAME);
   }
 
+  const frontY = Math.round(groundAt(FG_LAYER.sf)) - 4;
+  const frontW = reach(FG_LAYER.sf) + 40;
+  const frontTint = mulColor(0x12_15_1f, pal.tree);
   keep(
     scene.add
-      .image(-20, groundAt(FG_LAYER.sf) + 2, "__WHITE")
+      .tileSprite(-20, frontY, frontW, HILL_H, HILL)
       .setOrigin(0)
-      .setDisplaySize(reach(FG_LAYER.sf) + 40, BASE_H)
       .setScrollFactor(FG_LAYER.sf)
       .setDepth(FG_LAYER.depth + 0.1),
-    mulColor(0x12_15_1f, pal.tree),
+    frontTint,
+  );
+  keep(
+    scene.add
+      .image(-20, frontY + HILL_H - 1, "__WHITE")
+      .setOrigin(0)
+      .setDisplaySize(frontW, BASE_H)
+      .setScrollFactor(FG_LAYER.sf)
+      .setDepth(FG_LAYER.depth + 0.1),
+    frontTint,
   );
 
   let shown = -1;

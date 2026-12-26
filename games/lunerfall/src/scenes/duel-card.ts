@@ -52,7 +52,7 @@ export class DuelCard {
     this.shown = key;
     this.g.clear();
     this.name
-      .setText(view ? view.name : "WAITING FOR A CHALLENGER")
+      .setText(view?.name ?? "")
       .setColor(view ? `#${view.color.toString(16).padStart(6, "0")}` : "#a6b6c9");
 
     if (!view) {

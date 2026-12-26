@@ -37,6 +37,7 @@ export const JUMP_AT = 0.34;
 export const PUNCH_END = 0.54;
 export const PUNCH_DUR = 0.76;
 
+const WAVE_AT = 0.5;
 const MOVES: readonly BossMove[] = ["punch", "wave", "jump", "charge", "cast", "burrow"];
 
 export type BossState =
@@ -515,7 +516,7 @@ export class BossBody {
   private wave(dt: number) {
     this.vx = approach(this.vx, 0, 500 * dt);
 
-    if (this.stateT >= 0.5 && this.pendingWaves.length === 0 && this.stateT < 0.56) {
+    if (this.stateT >= WAVE_AT && this.stateT - dt < WAVE_AT) {
       const n = this.kind.fan;
 
       for (let i = 0; i < n; i += 1) {

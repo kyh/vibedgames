@@ -89,6 +89,7 @@ export class OnlineFlow {
   private readonly controls: Input;
   private readonly hooks: SceneHooks;
   private publishedHero: string | null = null;
+  private publishedAway = false;
   private wasConnected = false;
   private seenDisconnect = 0;
   private restartRequested: boolean;
@@ -195,6 +196,11 @@ export class OnlineFlow {
   }
 
   private publishHero(session: NetSession) {
+    if (this.publishedAway !== this.seat.controlsPaused) {
+      this.publishedAway = this.seat.controlsPaused;
+      session.updateMyState({ away: this.seat.controlsPaused });
+    }
+
     if (this.publishedHero === this.seat.requestedHero) {
       return;
     }
@@ -441,6 +447,8 @@ export class OnlineFlow {
 
       if (this.seat.remote) {
         this.run.match.beginMatch();
+      } else {
+        this.versus.sayWaiting("WAITING FOR A RIVAL");
       }
 
       this.versus.respawn();

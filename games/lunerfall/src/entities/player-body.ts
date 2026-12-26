@@ -1,6 +1,7 @@
 import { TILE } from "../config.ts";
 import type { HeroKit } from "../data/heroes.ts";
 import type { Grid } from "../sys/grid.ts";
+import { footing } from "../sys/nav.ts";
 import { specialReadiness } from "../data/special-readiness.ts";
 import type { SpecialReadiness } from "../data/special-readiness.ts";
 
@@ -530,7 +531,31 @@ export class PlayerBody {
 
   down() {
     this.crumple();
+    this.clearSpikes();
     this.journal?.push({ kind: "down" });
+  }
+
+  private clearSpikes() {
+    let y = this.y - 2;
+
+    while (y < this.grid.rows * TILE && !this.grid.solidInRect(this.x - 1, y, this.x + 1, y + 2)) {
+      if (this.grid.spikesInRect(this.x - HW, y, this.x + HW, y + 4)) {
+        const rim = footing(this.grid, { x: this.x, y: this.y }, HW, BODY_H);
+
+        if (rim) {
+          this.x = rim.x;
+          this.y = rim.y;
+          this.prevX = rim.x;
+          this.prevY = rim.y;
+          this.vy = 0;
+          this.warps += 1;
+        }
+
+        return;
+      }
+
+      y += 4;
+    }
   }
 
   private crumple() {

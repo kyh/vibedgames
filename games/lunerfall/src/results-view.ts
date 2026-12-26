@@ -115,7 +115,7 @@ export class ResultsView {
   readonly again: () => void;
   readonly leave: () => void;
 
-  constructor(recap: RunRecap, actions: ResultsActions) {
+  constructor(recap: RunRecap, online: boolean, actions: ResultsActions) {
     this.again = actions.again;
     this.leave = actions.leave;
     this.root.setAttribute("role", "dialog");
@@ -140,6 +140,10 @@ export class ResultsView {
 
     if (recap.earned > 0) {
       panel.append(rewardOf(recap.earned));
+    }
+
+    if (online) {
+      panel.append(element("p", "lf-results-note", "TRY AGAIN REJOINS THE SAME ROOM"));
     }
 
     const again = element("button", "lf-results-again", "TRY AGAIN");

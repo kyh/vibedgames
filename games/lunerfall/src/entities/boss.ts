@@ -11,6 +11,7 @@ import type { BossPose } from "../net/snapshot.ts";
 import { bossOrigin } from "../render/boss-art.ts";
 import { afterImage, debris, dust } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
+import type { NavPoint } from "../sys/nav.ts";
 import { BossBody, CHARGE_AT, ERUPT, HUNT_END, JUMP_AT, PUNCH_AT, SINK } from "./boss-body.ts";
 import type { BossState } from "./boss-body.ts";
 import { Rim } from "./rim.ts";
@@ -147,13 +148,26 @@ export class Boss {
     this.was = state;
   }
 
-  private dig({ elapsed, state }: BossAction, x: number, y: number) {
+  private corners(at: number, y: number, wide: number, heave: number) {
+    const { mark } = this;
+    mark.fillStyle(TELL, heave === 0 ? 1 : 0.6);
+    mark.fillRect(at - wide, y - 3, 12, 3).fillRect(at + wide - 12, y - 3, 12, 3);
+    mark.fillRect(at - wide, y - 12, 2, 12).fillRect(at + wide - 2, y - 12, 2, 12);
+    mark.fillRect(at - 2, y - 14 - heave * 2, 4, 6).fillRect(at - 2, y - 6 - heave * 2, 4, 2);
+  }
+
+  private dig({ elapsed, state }: BossAction, x: number, y: number, land: NavPoint | null) {
     const { mark, sprite } = this;
     const under = state === "burrow" && elapsed >= SINK && elapsed < ERUPT;
     mark.clear();
     sprite.setVisible(!under);
 
     if (!under) {
+      if (state === "slam" && land) {
+        const beat = Math.floor(elapsed * 18) % 2;
+        this.corners(Math.round(land.x), Math.round(land.y), this.kind.slamR, beat);
+      }
+
       return;
     }
 
@@ -173,10 +187,7 @@ export class Boss {
 
     const k = (elapsed - HUNT_END) / (ERUPT - HUNT_END);
     const wide = Math.round(this.kind.slamR * (1.5 - 0.5 * k));
-    mark.fillStyle(TELL, heave === 0 ? 1 : 0.6);
-    mark.fillRect(at - wide, y - 3, 12, 3).fillRect(at + wide - 12, y - 3, 12, 3);
-    mark.fillRect(at - wide, y - 12, 2, 12).fillRect(at + wide - 2, y - 12, 2, 12);
-    mark.fillRect(at - 2, y - 14 - heave * 2, 4, 6).fillRect(at - 2, y - 6 - heave * 2, 4, 2);
+    this.corners(at, y, wide, heave);
   }
 
   private heap(at: number, y: number, heave: number) {
@@ -229,7 +240,7 @@ export class Boss {
     const x = Math.round(interp(b.prevX, b.x, alpha));
     const y = Math.round(interp(b.prevY, b.y, alpha));
     this.sprite.setFlipX(b.facing < 0).setPosition(x, y);
-    this.dig(action, x, y);
+    this.dig(action, x, y, b.slamAt);
     this.applyTint(b.hitFlash > 0, b.telegraphing, b.dead);
     this.trail(action, b.state === "slam" || (b.state === "charge" && Math.abs(b.vx) > 120));
   }
@@ -243,7 +254,7 @@ export class Boss {
     const x = Math.round(p.x);
     const y = Math.round(p.y);
     this.sprite.setFlipX(p.flip).setPosition(x, y);
-    this.dig(action, x, y);
+    this.dig(action, x, y, p.land);
     this.applyTint(p.flash, p.telegraph, p.state === "dead");
     this.trail(action, p.state === "slam");
   }
