@@ -1,0 +1,425 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ai, at, fresh, step } from "./sim.ts";
+
+const dash = { keys: [false, true] };
+const nova = { keys: [false, false, true] };
+
+const duel = () => {
+  const s = fresh(2);
+  s.phase = "fight";
+  s.time = 60;
+  at(s.p, 0).z = 1;
+  at(s.p, 1).z = -1;
+
+  return s;
+};
+
+test("simultaneous dash beats nova from either seat", () => {
+  for (const i of [0, 1]) {
+    const s = duel();
+    step(s, i ? [nova, dash] : [dash, nova]);
+    assert.equal(at(s.p, i).h, 100);
+  }
+});
+
+test("reflection returns a projectile to its caster", () => {
+  for (const i of [0, 1]) {
+    const s = duel();
+    const fire = { keys: [true] };
+    step(s, i ? [fire, nova] : [nova, fire]);
+
+    for (let n = 0; n < 9; n += 1) {
+      step(s, []);
+    }
+
+    assert.equal(at(s.p, i).h, 100);
+    assert.equal(at(s.p, 1 - i).h, 77);
+  }
+});
+
+test("damage increases launch, dash cancels knockback and rescues", () => {
+  const s = duel();
+  at(s.p, 1).h = 30;
+  step(s, [nova, nova]);
+  assert.ok(-at(s.p, 1).vz > at(s.p, 0).vz);
+  at(s.p, 1).z = -13;
+  step(s, []);
+  assert.ok(at(s.p, 1).h < 16);
+  step(s, [{}, { ...dash, z: 1 }]);
+
+  for (let i = 0; i < 10; i += 1) {
+    step(s, []);
+  }
+
+  assert.ok(at(s.p, 1).z > -12);
+  assert.equal(at(s.p, 1).vz, 0);
+});
+
+test("first to three, upgrades persist, rematch clears scores", () => {
+  const s = duel();
+
+  for (let j = 0; j < 3; j += 1) {
+    at(s.p, 1).h = 0;
+    step(s, []);
+
+    if (j < 2) {
+      for (let k = 0; k < 260; k += 1) {
+        step(s, [{ pick: 1 }, { pick: 2 }]);
+      }
+
+      assert.equal(at(s.p, 0).up.length, j + 1);
+    }
+  }
+
+  assert.equal(s.phase, "end");
+  assert.deepEqual(s.score, [3, 0]);
+  assert.deepEqual(fresh(2).score, [0, 0]);
+});
+
+test("a double knockout replays the same round with existing upgrades", () => {
+  const s = duel();
+  at(s.p, 0).up = [1, 2];
+  at(s.p, 0).h = 0;
+  at(s.p, 1).h = 0;
+  step(s, []);
+  assert.equal(s.phase, "draw");
+
+  for (let i = 0; i < 160; i += 1) {
+    step(s, []);
+  }
+
+  assert.equal(s.round, 1);
+  assert.deepEqual(at(s.p, 0).up, [1, 2]);
+  assert.equal(at(s.p, 0).h, 100);
+});
+
+test("eight independent seats, no early round on first knockout", () => {
+  const s = fresh();
+  s.phase = "fight";
+  s.time = 60;
+  assert.equal(new Set(s.p.map((a) => `${a.x}:${a.z}`)).size, 8);
+  at(s.p, 4).h = 0;
+  step(s, []);
+  assert.equal(s.phase, "fight");
+  assert.notEqual(at(s.p, 0).target, 4);
+  const a = at(s.p, 4);
+  const { x } = a;
+  step(
+    s,
+    s.p.map(() => ({ x: 1, keys: [true] })),
+  );
+  assert.equal(a.x, x);
+  assert.ok(s.shots.every((q) => q.i !== 4));
+});
+
+test("Nova hits all nearby foes, no friendly immunity, escape protects only its caster", () => {
+  const s = fresh();
+  s.phase = "fight";
+  s.time = 60;
+
+  for (let j = 0; j < 4; j += 1) {
+    at(s.p, j).x = j - 1;
+    at(s.p, j).z = 1;
+  }
+
+  step(s, [nova, {}, dash, {}]);
+  assert.deepEqual(
+    s.p.map((a) => a.h),
+    [100, 86, 100, 86, 100, 100, 100, 100],
+  );
+});
+
+test("all eight contenders can win a complete match", () => {
+  for (let i = 0; i < 8; i += 1) {
+    const s = fresh();
+
+    for (let k = 0; k < 3; k += 1) {
+      s.phase = "fight";
+      s.time = 60;
+
+      for (const [j, p] of s.p.entries()) {
+        p.h = i === j ? 100 : 0;
+      }
+
+      step(s, []);
+      assert.equal(s.win, i);
+
+      if (k < 2) {
+        for (let t = 0; t < 96; t += 1) {
+          step(
+            s,
+            s.p.map(() => ({ pick: 0 })),
+          );
+        }
+      }
+    }
+
+    assert.equal(s.phase, "end");
+    assert.equal(s.score[i], 3);
+  }
+});
+
+test("live fighters hold their aim when foes cross or leave, spectators follow a survivor", () => {
+  const s = fresh();
+  s.phase = "fight";
+  s.time = 60;
+  const player = at(s.p, 0);
+  const foe = at(s.p, 4);
+  step(s, [{ aim: { x: 6, z: 9 } }]);
+  assert.equal(player.fx, 1);
+  assert.equal(player.fz, 0);
+  foe.x = 2;
+  foe.z = 7;
+  step(s, []);
+  foe.h = 0;
+  step(s, []);
+  assert.equal(player.fx, 1);
+  assert.equal(player.fz, 0);
+  assert.equal(player.target, -1);
+  assert.equal(foe.target, 0);
+});
+
+test("a flare can miss and never leads a moving opponent", () => {
+  const s = duel();
+  const rival = at(s.p, 1);
+  rival.dx = 4;
+  step(s, [{ keys: [true], aim: { x: 6, z: 1 } }]);
+  const shot = at(s.shots, 0);
+  assert.equal(shot.vx, 22);
+  assert.equal(shot.vz, 0);
+
+  for (let i = 0; i < 100; i += 1) {
+    step(s, []);
+  }
+
+  assert.equal(rival.h, 100);
+});
+
+test("storm stays on the selected ground even after the caster turns", () => {
+  const s = duel();
+  const point = { x: 8, z: 1 };
+  step(s, [{ keys: [false, false, false, true], aim: point }]);
+  const mark = at(s.marks, 0);
+  assert.equal(mark.x, point.x);
+  assert.equal(mark.z, point.z);
+
+  for (let i = 0; i < 55; i += 1) {
+    step(s, [{ aim: { x: 0, z: -1 } }]);
+  }
+
+  assert.equal(s.marks.length, 0);
+  assert.equal(at(s.p, 1).h, 100);
+});
+
+test("dash follows the crosshair when stationary and movement when strafing", () => {
+  for (const x of [0, -1]) {
+    const s = duel();
+    step(s, [{ ...dash, x, aim: { x: 6, z: 1 } }]);
+    assert.equal(at(s.p, 0).dx, x === 0 ? 1 : -1);
+    assert.equal(at(s.p, 0).dz, 0);
+  }
+});
+
+test("bots still lead a moving target", () => {
+  const s = duel();
+  at(s.p, 0).dx = 4;
+  const bot = ai(s, 1);
+  assert.ok(bot.aim && bot.aim.x > 0);
+});
+
+test("upgrades survive five different winners and dash always leaves a counter window", () => {
+  const s = fresh();
+
+  for (let k = 0; k < 5; k += 1) {
+    s.phase = "fight";
+    s.time = 60;
+
+    for (const [i, p] of s.p.entries()) {
+      p.h = i === k ? 100 : 0;
+    }
+
+    step(s, []);
+
+    for (let t = 0; t < 96; t += 1) {
+      step(
+        s,
+        s.p.map(() => ({ pick: k ? 1 : 2 })),
+      );
+    }
+  }
+
+  assert.equal(s.round, 6);
+  assert.deepEqual(at(s.p, 0).up, [2, 1, 1, 1, 1]);
+  s.phase = "fight";
+  s.time = 60;
+  at(s.p, 0).up = Array.from({ length: 16 }, () => 1);
+  step(s, [dash]);
+  assert.ok(at(at(s.p, 0).cd, 1) > at(s.p, 0).dash + 0.3);
+});
+
+test("bots allow time to line up a first shot before opening fire", () => {
+  const s = fresh();
+  s.phase = "fight";
+  s.time = 60;
+
+  for (let tick = 0; tick < 60; tick += 1) {
+    step(
+      s,
+      s.p.map((_, i) => ai(s, i)),
+    );
+  }
+
+  assert.equal(s.shots.length, 0);
+  assert.equal(s.marks.length, 0);
+  assert.ok(s.p.every((a) => a.h === 100));
+});
+
+const ultimate = { keys: [false, false, false, true] };
+const primary = { keys: [true] };
+
+test("chosen kits persist through draws and upgrades and default to the original four spells", () => {
+  const s = fresh(3, [0, 8]);
+  const selected = [0, 8, 2];
+  assert.deepEqual(
+    s.p.map((p) => p.kit),
+    selected,
+  );
+  s.phase = "draw";
+  s.time = 0;
+  step(s, []);
+  assert.deepEqual(
+    s.p.map((p) => p.kit),
+    selected,
+  );
+  s.phase = "pick";
+  s.time = 0;
+  step(s, []);
+  assert.deepEqual(
+    s.p.map((p) => p.kit),
+    selected,
+  );
+});
+
+test("Mend restores 22 health, caps at 100, and respects cooldown", () => {
+  const s = duel();
+  const a = at(s.p, 0);
+  a.kit = 0;
+  a.h = 55;
+  step(s, [ultimate]);
+  assert.equal(a.h, 77);
+  step(s, [ultimate]);
+  assert.equal(a.h, 77);
+  a.cd[3] = 0;
+  a.h = 94;
+  step(s, [ultimate]);
+  assert.equal(a.h, 100);
+});
+
+test("Salvo creates three distinct projectiles, Shard is faster and launches harder", () => {
+  const s = duel();
+  at(s.p, 0).kit = 5;
+  step(s, [primary]);
+  assert.equal(s.shots.length, 3);
+  assert.equal(new Set(s.shots.map((q) => q.id)).size, 3);
+  assert.equal(new Set(s.shots.map((q) => q.vx)).size, 3);
+  const ice = duel();
+  at(ice.p, 0).kit = 8;
+  step(ice, [primary]);
+  assert.equal(at(ice.shots, 0).vz, -30);
+
+  for (let i = 0; i < 3; i += 1) {
+    step(ice, []);
+  }
+
+  assert.ok(at(ice.p, 1).vz < -11);
+});
+
+test("Rush lasts longer than Dash, Glide is shorter, Recoil jumps backwards", () => {
+  const distances = [2, 5, 8].map((kit) => {
+    const s = duel();
+    const a = at(s.p, 0);
+    a.kit = kit;
+    step(s, [{ ...dash, x: 1 }]);
+
+    for (let i = 0; i < 14; i += 1) {
+      step(s, []);
+    }
+
+    return a.x;
+  });
+
+  assert.ok(at(distances, 1) > at(distances, 0));
+  assert.ok(at(distances, 2) < at(distances, 0));
+  const s = duel();
+  at(s.p, 0).kit = 3;
+  step(s, [{ ...ultimate, x: 1, aim: { x: 8, z: 1 } }]);
+  assert.ok(at(s.p, 0).x < 0);
+});
+
+test("Blast hits harder than Nova but cannot reflect, Frost removes enemy bolts", () => {
+  for (const kit of [4, 6]) {
+    const s = duel();
+    at(s.p, 0).kit = kit;
+    step(s, [nova, primary]);
+
+    if (kit === 4) {
+      assert.ok(at(s.p, 1).h < 86);
+      assert.equal(at(s.shots, 0).i, 1);
+    } else {
+      assert.equal(s.shots.length, 0);
+    }
+  }
+});
+
+test("Ward blocks a simultaneous attack from either seat and wears off", () => {
+  for (const i of [0, 1]) {
+    const s = duel();
+    const a = at(s.p, i);
+    a.kit = 7;
+    step(s, i === 0 ? [ultimate, nova] : [nova, ultimate]);
+    assert.equal(a.h, 100);
+    assert.equal(a.vz, 0);
+
+    for (let j = 0; j < 49; j += 1) {
+      step(s, []);
+    }
+
+    at(s.p, 1 - i).cd[2] = 0;
+    step(s, i === 0 ? [{}, nova] : [nova, {}]);
+    assert.equal(a.h, 86);
+  }
+});
+
+test("Meteor warns before heavy impact and Vortex pulls to the marked point", () => {
+  const s = duel();
+  at(s.p, 0).kit = 3;
+  const point = { x: 2, z: -1 };
+  step(s, [{ ...nova, aim: point }]);
+  const marker = at(s.marks, 0);
+  assert.equal(marker.radius, 4.3);
+  assert.equal(marker.duration, 1.2);
+
+  for (let i = 0; i < 60; i += 1) {
+    step(s, []);
+  }
+
+  assert.equal(at(s.p, 1).h, 100);
+
+  for (let i = 0; i < 12; i += 1) {
+    step(s, []);
+  }
+
+  assert.ok(at(s.p, 1).h < 79);
+
+  const ice = duel();
+  at(ice.p, 0).kit = 8;
+  step(ice, [{ ...nova, aim: point }]);
+  assert.equal(at(ice.marks, 0).pull, true);
+
+  for (let i = 0; i < 40; i += 1) {
+    step(ice, []);
+  }
+
+  assert.ok(at(ice.p, 1).vx > 0);
+});

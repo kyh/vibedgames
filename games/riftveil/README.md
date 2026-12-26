@@ -1,0 +1,61 @@
+# Riftveil
+
+Third-person spell combat for eight fighters. Every seat competes individually. One player hosts the simulation through the VibedGames party relay. Humans can join an open seat during a match. AI controls unoccupied slots and takes over disconnected fighters. The last surviving fighter wins each round. Win three rounds to take the match.
+
+## Play
+
+Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil dev` and visit http://localhost:5198 with WebGL 2 enabled.
+
+- **Practice vs AI** pits you against seven bots.
+- **Create online match** opens the lobby. Copy the invite link, share it, and choose **Start match** when ready. Both players need access to the same game URL. A localhost link only works on that computer.
+- **Portable HTML** runs from a single file with all art and sound embedded. Every participant needs the file. The host selects **Create online match**, copies the code and shares it. Guests select **Join with code** and paste it. The multiplayer relay requires internet. If local HTML is disabled in a managed browser, use the served build.
+- After elimination you can watch a survivor. Select a perk after each scored round. A draw replays the same round. After a match the current host can start a rematch.
+
+## Choose a fighter
+
+Use **3D view** on the fighter screen to inspect the in-game model. Drag or press the left and right arrows to rotate it. Try **Close-up**, **Run** and **Cast**, then press Escape or **Back** to return to the roster.
+
+Pick your fighter and equip two of their three signature spells before practice or joining a room. Click an equipped spell to remove it, then choose its replacement. The selection screen shows the final Q and E bindings. Your kit stays with you through rounds and rematches.
+
+| Fighter | Primary | Mobility | Signature choices                                                |
+| ------- | ------- | -------- | ---------------------------------------------------------------- |
+| Cael    | Flare   | Dash     | Nova reflects shots, Storm calls lightning, Mend restores health |
+| Varr    | Salvo   | Rush     | Blast repels, Meteor hits a wide area, Recoil leaps backward     |
+| Iria    | Shard   | Glide    | Vortex pulls inward, Frost clears bolts, Ward shields you        |
+
+## Controls
+
+| Input                            | Action                                                  |
+| -------------------------------- | ------------------------------------------------------- |
+| WASD or left-side drag           | Move relative to the camera                             |
+| Mouse, arrows or right-side drag | Turn horizontally and adjust aim distance vertically    |
+| Right mouse button               | Hold for precision aiming                               |
+| Mouse wheel                      | Adjust ground spell distance                            |
+| Hold F or left click             | Fire bolts that strike the first opponent in their path |
+| Space                            | Dash in your movement direction and cancel knockback    |
+| Q                                | Cast your first equipped spell                          |
+| E                                | Cast your second equipped spell                         |
+| Escape                           | Pause practice or open the live match menu              |
+| M                                | Toggle the sound mix                                    |
+
+Use the spell icons on touchscreens. Landscape offers the most room. The numbers and colored accents identify fighters. You aim every shot yourself. The crosshair shows your line of fire. Aim up to reach farther or down to cast closer. The violet circle shows Storm’s landing area and the cyan ring shows Nova’s reach while each is ready. The white arrow on the radar marks your position. Click the arena to capture the mouse and press Escape to release it. As health falls, incoming hits launch you farther. Lava drains health, so dash back to safety. The platform starts shrinking after 15 seconds.
+
+## Build and check
+
+Run `pnpm build` here, then `node tools/portable.mts` to create `dist/Riftveil.html`. The web build can also be served directly from dist at the root of an HTTP site. Run `pnpm test` for deterministic combat tests.
+
+With the development server running and Chromium installed at /usr/bin/chromium, run `node tools/check.mts` to capture practice. The following tests use private rooms on the live relay.
+
+| Command                          | Coverage                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `node tools/check.mts relay`     | Eight rendered browser clients, reduced frame rate, three scored rounds and a rematch          |
+| `node tools/check.mts net`       | Eight rendered clients with reduced pixel density and presentation rate for software rendering |
+| `node tools/check.mts migration` | Disconnect, late join, and host transfer at reduced resolution                                 |
+
+## Production notes
+
+The characters are original articulated Three.js meshes with animated clothing, swept silver hair and colored accents. The illustrations are original generated art. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
+
+Online play trusts the current host. It does not provide ranked matchmaking, durable match persistence or a dedicated authoritative server.
+
+Additional checks with the dev server running include `node tools/check.mts handoff` for host departure after victory, `node tools/results-check.mts` for a controlled final knockout with two rendered clients, and `node tools/render-check.mts` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.

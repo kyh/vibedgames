@@ -1,0 +1,1116 @@
+import { selectKit, icon } from "./select.ts";
+import { spellsFor, heroFor } from "./heroes.ts";
+import { z as schema } from "zod";
+import { aimAt, bindAim, freePointer, lookKeys, resetSight, sight } from "./aim.ts";
+import { enableAudio, sound, windVolume } from "./audio.ts";
+import type { JsonValue } from "@vibedgames/multiplayer";
+import { GuestMotion } from "./prediction.ts";
+import { worldPacket, inputPacket, snapshot } from "./wire.ts";
+import type { Game, Input } from "./sim.ts";
+import { MultiplayerClient, FixedRate, Interpolator, lerp } from "@vibedgames/multiplayer";
+import { attachDomGamepad } from "@vibedgames/gamepad/dom";
+import {
+  isEmbedded,
+  notifyGameStarted,
+  pauseGame,
+  resumeGame,
+  setPauseHandlers,
+} from "@repo/embed";
+import { publishDiagnostics } from "@vibedgames/playtest";
+import { fresh, step, ai, perks, at } from "./sim.ts";
+
+const portable = Boolean(window.riftFiles);
+
+const $ = (selector: string) => {
+  const node = document.querySelector<HTMLElement>(selector);
+
+  if (!node) {
+    throw new Error(`Missing element ${selector}`);
+  }
+
+  return node;
+};
+
+const click = (selector: string, handler: () => void) => {
+  $(selector).addEventListener("click", handler);
+};
+
+const options = $("#options");
+const menu = $("main");
+const hud = $("#hud");
+const panel = $("aside");
+let view: typeof import("./view.ts");
+
+const loadAssets = async () => {
+  try {
+    return await import("./view.ts");
+  } catch (error) {
+    console.error(error);
+
+    return null;
+  }
+};
+
+const assets = loadAssets();
+const pad = attachDomGamepad({ buttons: [], stick: { region: ({ x }) => x < innerWidth / 2 } });
+let mute = false;
+
+const audio = () => {
+  enableAudio(playing);
+};
+
+addEventListener("pointerdown", audio, { once: true });
+
+addEventListener("keydown", audio, { once: true });
+
+const volume = () => {
+  $("#mute").innerHTML =
+    `<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M2 9H6L12 4V20L6 15H2Z ${
+      mute ? "M16 9L22 15M22 9L16 15" : "M16 8Q20 12 16 16M19 5Q26 12 19 19"
+    }"/></svg>`;
+};
+
+volume();
+
+click("#mute", () => {
+  const { output, ctx } = enableAudio(playing);
+  mute = !mute;
+  output.gain.setTargetAtTime(mute ? 0 : 1, ctx.currentTime, 0.02);
+  volume();
+});
+
+let state = fresh();
+let kit = 2;
+const kitId = schema.int().min(0).max(8);
+
+const kitFor = (client: MultiplayerClient, id: string) =>
+  kitId.safeParse(client.players[id]?.state?.kit).data;
+
+const match = () =>
+  fresh(
+    8,
+    Array.from({ length: 8 }, (_, i) => {
+      if (i === me) {
+        return kit;
+      }
+
+      const id = seats[i];
+
+      if (net && id !== undefined) {
+        return kitFor(net, id) ?? at(state.p, i).kit;
+      }
+
+      return (i * 4 + 2) % 9;
+    }),
+  );
+
+const inspectFighter = async (index: number) => {
+  const loaded = await assets;
+
+  if (
+    !loaded ||
+    panel.hidden === true ||
+    !panel.querySelector("#loadout") ||
+    document.querySelector("#studio")
+  ) {
+    return;
+  }
+
+  const dialog = document.createElement("dialog");
+  dialog.id = "studio";
+  dialog.setAttribute("aria-label", heroFor(index * 3).name);
+  dialog.innerHTML = `<button id="closeModel">Back</button><h2>${heroFor(index * 3).name}</h2><footer><span>Drag or use ← → to rotate</span><button id="zoomModel" aria-pressed="false">Close-up</button><button id="runModel" aria-pressed="false">Run</button><button id="castModel">Cast</button></footer>`;
+  document.body.append(dialog);
+  const model = at(fresh().p, 0);
+  model.z = 0;
+  loaded.inspect(index, model, dialog);
+};
+
+const choose = (start: () => void) => {
+  selectKit(
+    panel,
+    kit,
+    (value) => {
+      kit = value;
+      panel.replaceChildren();
+      start();
+    },
+    home,
+    (index) => {
+      void inspectFighter(index);
+    },
+  );
+};
+
+let net: MultiplayerClient | null = null;
+let me = 0;
+let playing = false;
+let paused = false;
+let pick = -1;
+let phase = "";
+let epoch = 0;
+let room = "";
+const guest = new GuestMotion();
+
+const remote = new Map<
+  string,
+  { input: Input; stamp: number; serial: number; sent: number; ack: number | null; elapsed: number }
+>();
+
+let seats: string[] = [];
+let online = false;
+
+const button = (id: string, label: string, c = "") =>
+  `<button class="${c}" id="${id}">${label}</button>`;
+
+const panelText = (title: string, html: string) => {
+  freePointer();
+  panel.hidden = false;
+  panel.innerHTML = `<article><h2>${title}</h2>${html}</article>`;
+};
+
+const home = () => {
+  freePointer();
+  windVolume(0, 0.1);
+  seats = [];
+  epoch += 1;
+  net?.destroy();
+  net = null;
+  resumeGame();
+  playing = false;
+  online = false;
+  panel.hidden = true;
+  hud.hidden = true;
+  menu.hidden = false;
+
+  if (!portable) {
+    history.replaceState(null, "", location.pathname);
+  }
+
+  options.innerHTML =
+    button("online", "Create online match", "primary") +
+    button("solo", "Practice vs AI") +
+    (portable ? button("join", "Join with code") : "") +
+    button("help", "How to play", "light");
+  click("#online", () => {
+    choose(() => {
+      void connect(crypto.randomUUID());
+    });
+  });
+
+  if (portable) {
+    click("#join", () => {
+      panelText(
+        "Join match",
+        `<form id="entry"><input required pattern="[a-zA-Z0-9\\-]{1,50}" placeholder="Match code" aria-label="Match code" name="code"><button class="primary">Join</button></form>${button(
+          "cancel",
+          "Back",
+        )}`,
+      );
+      click("#cancel", () => {
+        panel.hidden = true;
+      });
+      $("#entry").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const field = document.querySelector("input");
+
+        if (field) {
+          panel.hidden = true;
+          choose(() => {
+            void connect(field.value.trim());
+          });
+        }
+      });
+    });
+  }
+
+  click("#solo", () => {
+    choose(() => {
+      void solo();
+    });
+  });
+  click("#help", help);
+};
+
+const help = () => {
+  panelText(
+    "Eight-player arena",
+    `<p>Last fighter standing wins the round. Win three rounds to take the match. Knock rivals into lava. Lower health means longer launches. Dash back to safety before the ring closes.</p><p><strong>WASD</strong> to move. Move the mouse or use arrows to aim. Look up to reach farther, down to aim closer. Hold right click for precision. Click the arena to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Evade in your movement direction<br><strong>Q / E</strong> · Your two chosen spells. Ground rings show the reach of ready spells.</p><p>Drag left side to move, right side to aim. Tap icons to cast. Pick an upgrade after each round.</p>${button(
+      "close",
+      "Back",
+    )}`,
+  );
+  click("#close", () => {
+    panel.hidden = true;
+  });
+};
+
+const begin = () => {
+  resumeGame();
+  playing = true;
+  hud.hidden = false;
+  panel.hidden = true;
+  menu.hidden = true;
+  phase = "";
+  pick = -1;
+  resetSight(at(state.p, me));
+  burnTime = -1;
+  equip(at(state.p, me).kit);
+  view.reset();
+  windVolume(0.1, 0.5);
+  notifyGameStarted();
+};
+
+const load = async () => {
+  epoch += 1;
+  const ticket = epoch;
+
+  if (navigator.userActivation?.isActive) {
+    audio();
+  }
+
+  options.innerHTML = "<small>Opening the rift…</small>";
+  const loaded = await assets;
+
+  if (!loaded) {
+    options.innerHTML = "3D graphics unavailable. Enable WebGL and reload.";
+
+    return false;
+  }
+
+  view = loaded;
+
+  return epoch === ticket;
+};
+
+const solo = async () => {
+  if (!(await load())) {
+    return;
+  }
+
+  me = 0;
+  state = match();
+  online = false;
+  begin();
+};
+
+const rate = new FixedRate(25);
+
+const blend = (a: Game, b: Game, k: number) => {
+  if (a.round !== b.round || a.phase !== b.phase) {
+    return b;
+  }
+
+  const move = <T extends { x: number; z: number }>(p: T, q: T | undefined) =>
+    q ? { ...p, x: lerp(p.x, q.x, k), z: lerp(p.z, q.z, k) } : p;
+
+  return {
+    ...a,
+    p: a.p.map((p, i) => move(p, b.p[i])),
+    shots: a.shots.map((p) =>
+      move(
+        p,
+        b.shots.find((q) => p.id === q.id),
+      ),
+    ),
+  };
+};
+
+let interp: Interpolator<Game>;
+let lastPacket = 0;
+
+const waiting = (label: string) => {
+  freePointer();
+  windVolume(0, 0.15);
+  resumeGame();
+  playing = false;
+  menu.hidden = false;
+  hud.hidden = true;
+  panel.hidden = true;
+  options.innerHTML = `<small id="status">${label}</small>${button(
+    "copy",
+    portable ? "Copy match code" : "Copy invite link",
+    "primary",
+  )}<button class="primary" hidden id="start">Start match</button>${button("back", "Back")}`;
+  click("#start", () => {
+    if (net?.isHost === true && net.playerId !== null && net.connectionStatus === "connected") {
+      const client = net;
+      const ids = active(client);
+
+      if (ids.some((id) => kitFor(client, id) === undefined)) {
+        return;
+      }
+
+      seats = [client.playerId ?? "", ...ids.filter((x) => x !== client.playerId)].slice(0, 8);
+      me = 0;
+      authority = net.playerId;
+      serial = Math.round(net?.serverNow() ?? performance.now());
+      state = match();
+      remote.clear();
+      begin();
+    }
+  });
+  const copy = $("#copy");
+
+  const copyInvite = async () => {
+    const invite = portable ? room : location.href;
+
+    try {
+      await navigator.clipboard.writeText(invite);
+      copy.textContent = portable ? "Code copied" : "Link copied";
+    } catch {
+      const field = document.createElement("input");
+      field.readOnly = true;
+      field.value = invite;
+      field.setAttribute("aria-label", portable ? "Match code" : "Invite link");
+      copy.replaceWith(field);
+      field.select();
+    }
+  };
+
+  click("#copy", () => {
+    void copyInvite();
+  });
+  click("#back", home);
+};
+
+const recordInput = (from: string, data: JsonValue) => {
+  const packet = inputPacket.safeParse(data);
+
+  if (seats.includes(from) && packet.success && packet.data.serial === serial) {
+    const { t, ...input } = packet.data;
+    remote.set(from, {
+      input,
+      stamp: performance.now(),
+      serial,
+      sent: t,
+      ack: remote.get(from)?.ack ?? null,
+      elapsed: 0,
+    });
+  }
+};
+
+const connect = async (id: string) => {
+  if (!(await load())) {
+    return;
+  }
+
+  room = id;
+  authority = null;
+  latest = null;
+  serial = 0;
+  online = true;
+
+  if (!portable) {
+    history.replaceState(null, "", `?room=${id}`);
+  }
+
+  waiting("Connecting…");
+  guest.clear();
+  net = new MultiplayerClient({
+    host: "https://party.vibedgames.com",
+    party: "vg-server",
+    room: `riftveil-heroes-v2-${id}`,
+    maxPlayers: 8,
+    fallbackMs: 7500,
+    onEvent: (type, data, from) => {
+      if (!net || net.playerId === null || from === net.playerId) {
+        return;
+      }
+
+      if (type === "input" && net.isHost && net.players[from]) {
+        recordInput(from, data);
+      } else if (type === "world" && from === net.hostId && !net.isHost) {
+        const packet = worldPacket.safeParse(data);
+
+        if (!packet.success) {
+          return;
+        }
+
+        const world = packet.data;
+        lastPacket = performance.now();
+
+        if (net.room.includes("~")) {
+          return;
+        }
+
+        if (authority !== from) {
+          authority = from;
+          interp.clear();
+          guest.clear();
+          phase = "";
+        }
+
+        latest = world.s;
+        ({ seats } = world);
+        const seat = seats.indexOf(net.playerId);
+
+        if (seat === -1) {
+          return;
+        }
+
+        if (!playing || world.serial !== serial || me !== seat) {
+          ({ serial } = world);
+          interp.clear();
+          guest.clear();
+          me = seat;
+          state = world.s;
+          begin();
+        }
+
+        if (interp.push(world.t, world.s)) {
+          guest.receive(world.s, seat, world.ack[seat]);
+        }
+      }
+    },
+  });
+  interp = new Interpolator({
+    clock: net.hostClock,
+    lerp: blend,
+    delayMs: 65,
+    maxExtrapolateMs: 50,
+  });
+};
+
+let serial = 0;
+let burnTime = -1;
+let authority: string | null = null;
+let latest: Game | null = null;
+
+const active = (client: MultiplayerClient) =>
+  Object.values(client.players)
+    .filter((p) => p.connected !== false)
+    .map((p) => p.id);
+
+const network = (client: MultiplayerClient, dt: number, input: Input) => {
+  const connected = active(client);
+  const { playerId } = client;
+
+  if (
+    client.room.includes("~") ||
+    client.connectionStatus !== "connected" ||
+    client.hostId === null ||
+    playerId === null
+  ) {
+    if (playing) {
+      waiting("Reconnecting…");
+    }
+
+    $("#start").hidden = true;
+
+    const message =
+      client.connectionStatus === "offline" ? "Relay unavailable · Try practice" : "Connecting…";
+
+    $("#status").textContent = client.room.includes("~")
+      ? "Room full · Try another match"
+      : message;
+
+    return;
+  }
+
+  if (kitFor(client, playerId) !== kit) {
+    client.updateMyState({ kit });
+  }
+
+  if (
+    client.isHost &&
+    seats.includes(playerId) &&
+    serial > 0 &&
+    (!playing || authority !== playerId)
+  ) {
+    if (authority !== playerId && latest) {
+      state = latest;
+    }
+
+    me = seats.indexOf(playerId);
+    authority = playerId;
+    remote.clear();
+    phase = "";
+    interp.clear();
+    guest.clear();
+
+    if (!playing) {
+      begin();
+    }
+  }
+
+  if (!playing) {
+    const ready = connected.every((id) => kitFor(client, id) !== undefined);
+    $("#start").hidden = !client.isHost || !ready;
+    $("#status").textContent = `${connected.length} / 8 players · ${
+      client.isHost ? "Bots fill empty slots" : "Waiting for host"
+    }`;
+  }
+
+  syncMatch(client, playerId, connected, dt, input);
+};
+
+const syncMatch = (
+  client: MultiplayerClient,
+  playerId: string,
+  connected: string[],
+  dt: number,
+  input: Input,
+) => {
+  if (client.isHost && playing) {
+    for (const id of connected) {
+      const selected = kitFor(client, id);
+
+      if (selected === undefined) {
+        continue;
+      }
+
+      if (seats.includes(id)) {
+        continue;
+      }
+
+      const vacant = seats.findIndex((x) => !client.players[x]);
+
+      if (seats.length < 8) {
+        at(state.p, seats.length).kit = selected;
+        seats.push(id);
+      } else if (vacant !== -1) {
+        at(state.p, vacant).kit = selected;
+        seats[vacant] = id;
+      }
+    }
+
+    if (rate.due(dt * 1000)) {
+      const world = {
+        serial,
+        seats,
+        s: snapshot(state),
+        t: client.serverNow(),
+        ack: seats.map((id) => remote.get(id)?.ack ?? null),
+      };
+
+      client.sendEvent("world", world, { except: playerId });
+    }
+  } else if (!client.isHost && playing) {
+    if (rate.due(dt * 1000)) {
+      client.sendToHost("input", { ...input, serial, t: client.serverNow() - dt * 1000 });
+      taps = {};
+    }
+
+    const quiet = performance.now() - lastPacket > 550;
+    state = guest.advance(interp.sample() ?? state, me, quiet ? {} : input, dt, client.serverNow());
+
+    if (performance.now() - lastPacket > 4000) {
+      waiting("Waiting for host…");
+    }
+  }
+};
+
+const pausable = () => playing && (state.phase === "fight" || state.phase === "ready");
+
+const showPause = () => {
+  if (!pausable()) {
+    resumeGame();
+
+    return;
+  }
+
+  paused = true;
+  keys = {};
+  taps = {};
+  touch = {};
+  panelText(
+    online ? "Match continues online" : "Paused",
+    `<p>WASD to move · Mouse to aim · Hold F to fire<br>Space to evade · Q and E cast your selected spells</p>${button(
+      "resume",
+      "Resume",
+      "primary",
+    )}${button("quit", "Leave match")}`,
+  );
+  click("#resume", resumeGame);
+  click("#quit", home);
+};
+
+setPauseHandlers({
+  escapePauses: pausable,
+  onPause: showPause,
+  onResume: () => {
+    if (paused) {
+      panel.hidden = true;
+    }
+
+    paused = false;
+  },
+});
+
+$("#pause").hidden = isEmbedded();
+
+click("#pause", pauseGame);
+
+let keys: Record<string, boolean> = {};
+let taps: Record<string, boolean> = {};
+let touch: Record<string, boolean> = {};
+const codes = ["KeyF", "Space", "KeyQ", "KeyE"];
+
+const buttons: HTMLElement[] = [];
+
+const equip = (loadout: number) => {
+  $("#spells").replaceChildren();
+  buttons.length = 0;
+  touch = {};
+  taps = {};
+
+  const timers = spellsFor(loadout).map((spell, i) => {
+    const b = document.createElement("button");
+    b.style.color = `#${spell.color.toString(16).padStart(6, "0")}`;
+    b.innerHTML = `<span>${at(["F / LMB", "Space", "Q", "E"], i)}</span>${icon(spell.kind)}${spell.name}<u></u>`;
+    b.title = spell.description;
+    b.addEventListener("pointerdown", (e) => {
+      b.setPointerCapture(e.pointerId);
+      touch[i] = true;
+      taps[i] = true;
+    });
+    b.addEventListener("lostpointercapture", () => {
+      touch[i] = false;
+    });
+    b.setAttribute("aria-label", spell.name);
+    $("#spells").append(b);
+    const timer = b.querySelector("u");
+
+    if (!timer) {
+      throw new Error("Missing cooldown");
+    }
+
+    return timer;
+  });
+
+  buttons.push(...timers);
+};
+
+const canAim = () =>
+  playing &&
+  !paused &&
+  at(state.p, me).h > 0 &&
+  (state.phase === "ready" || state.phase === "fight");
+
+bindAim($("#world"), canAim);
+
+window.addEventListener("keydown", (e) => {
+  if (e.repeat) {
+    return;
+  }
+
+  keys[e.code] = true;
+  taps[codes.indexOf(e.code)] = true;
+
+  if (e.code === "Escape" && !playing) {
+    if (document.querySelector("#loadout") && panel.hidden === false) {
+      $("#cancel").click();
+    } else {
+      panel.hidden = true;
+    }
+  }
+
+  if (e.code === "KeyM") {
+    $("#mute").click();
+  }
+
+  if ((e.code === "Space" || e.code.startsWith("Arrow")) && canAim()) {
+    e.preventDefault();
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  keys[e.code] = false;
+});
+
+window.addEventListener("pointerdown", (e) => {
+  if (e.target === $("#world") && e.button === 0 && e.pointerType === "mouse") {
+    keys.mouse = true;
+    taps[0] = true;
+  }
+});
+
+window.addEventListener("pointerup", () => {
+  keys.mouse = false;
+});
+
+window.addEventListener("blur", () => {
+  keys = {};
+  touch = {};
+  taps = {};
+
+  if (!online && pausable()) {
+    pauseGame();
+  }
+});
+
+const controls: (dt: number) => Input = (dt) => {
+  pad.update();
+  const stick = pad.getStick();
+  let x = Number(Boolean(keys.KeyD)) - Number(Boolean(keys.KeyA));
+  let z = Number(Boolean(keys.KeyS)) - Number(Boolean(keys.KeyW));
+
+  if (stick.active && !stick.inDeadZone) {
+    x = stick.dx / 55;
+    z = stick.dy / 55;
+  }
+
+  if (paused || !playing) {
+    return {};
+  }
+
+  if (canAim()) {
+    lookKeys(keys, dt);
+  }
+
+  const { yaw } = sight;
+
+  return {
+    x: x * Math.cos(yaw) - z * Math.sin(yaw),
+    z: x * Math.sin(yaw) + z * Math.cos(yaw),
+    pick,
+    aim: aimAt(at(state.p, me)),
+    keys: codes.map(
+      (k, i) =>
+        keys[k] === true ||
+        touch[i] === true ||
+        taps[i] === true ||
+        (i === 0 && keys.mouse === true),
+    ),
+  };
+};
+
+const ranks = Array.from({ length: 8 }, () => {
+  const row = document.createElement("div");
+  row.innerHTML = "<strong></strong><span></span><small></small>";
+  $("#roster").append(row);
+
+  return row;
+});
+
+const scoreboard = (s: Game, colors: string[]) => {
+  for (const [i, row] of ranks.entries()) {
+    const a = at(s.p, i);
+    const id = seats[i];
+    const peer = id === undefined ? undefined : net?.players[id];
+    const rival = peer && peer.connected !== false ? "P" : "AI";
+    row.style.color = at(colors, i);
+    row.style.opacity = a.h > 0 ? "1" : "0.48";
+
+    const text = [
+      `${i === me ? "YOU" : rival}${i + 1}`,
+      a.h > 0 ? String(Math.ceil(a.h)) : "OUT",
+      "◆".repeat(at(s.score, i)),
+    ];
+
+    for (const [k, value] of text.entries()) {
+      const cell = row.children.item(k);
+
+      if (cell && cell.textContent !== value) {
+        cell.textContent = value;
+      }
+    }
+  }
+};
+
+const results = (s: Game) => {
+  const winner = (s.win ?? 0) + 1;
+  const win = s.win === me;
+
+  if (s.phase === "end") {
+    const rematch = !online || net?.isHost === true;
+
+    const scores = s.score
+      .map((n, i) => `${i === me ? "You" : `P${i + 1}`} · ${n}`)
+      .join(" &nbsp; ");
+
+    panelText(
+      win ? "Victory" : `Fighter ${winner} wins`,
+      `<p>${scores}</p>${rematch ? button("again", "Rematch", "primary") : "<p>Waiting for host to rematch</p>"}${button("quit", "Main menu")}`,
+    );
+
+    if (rematch) {
+      click("#again", () => {
+        state = match();
+        serial = Math.round(net?.serverNow() ?? performance.now());
+        begin();
+      });
+    }
+
+    click("#quit", home);
+
+    return;
+  }
+
+  const benefits = ["+14% launch", "+28% dash recharge rate", "Resist knockback"];
+  panelText(
+    win ? "Round won" : `Fighter ${winner} won`,
+    `<small id="choice"></small>${perks.map((n, i) => button(`pick${i}`, `${n} · ${at(benefits, i)}`, "perk")).join("")}`,
+  );
+  const choices = document.querySelectorAll(".perk");
+
+  const select = (i: number) => {
+    pick = i;
+
+    for (const [j, node] of choices.entries()) {
+      node.classList.toggle("chosen", i === j);
+    }
+  };
+
+  for (const [i, choice] of choices.entries()) {
+    choice.addEventListener("click", () => {
+      select(i);
+    });
+  }
+};
+
+const changed = () =>
+  phase !== state.phase ||
+  (online && phase === "end" && Boolean(document.querySelector("#again")) !== net?.isHost);
+
+const updatePanel = (s: Game) => {
+  if (s.phase === "ready") {
+    resetSight(at(s.p, me));
+  }
+
+  ({ phase } = s);
+  pick = -1;
+
+  if (phase === "pick" || phase === "end") {
+    resumeGame();
+    results(s);
+  } else if (!paused) {
+    panel.hidden = true;
+  }
+};
+
+const notice = (s: Game) => {
+  if (s.phase === "draw") {
+    return "Draw · Replaying round";
+  }
+
+  if (s.phase === "ready") {
+    return `Aim with mouse or right-side drag  ·  ${Math.ceil(s.time)}`;
+  }
+
+  if (s.time > 59) {
+    return "Fight";
+  }
+
+  return s.time < 45 && s.time > 43 ? "The ring is closing" : "";
+};
+
+const danger = (h: number, target: number, out: boolean) => {
+  if (h <= 0) {
+    return target < 0 ? "DRAW" : `OUT · WATCHING P${target + 1}`;
+  }
+
+  if (out) {
+    return "LAVA · DASH BACK";
+  }
+
+  return h < 35 ? "HIGH KNOCKBACK" : "";
+};
+
+const dots = Array.from({ length: 8 }, () => {
+  const dot = document.createElement("span");
+  $("#radar").append(dot);
+
+  return dot;
+});
+
+const radar = (s: Game, colors: string[]) => {
+  const { yaw } = sight;
+  $("#safe").style.transform = `scale(${s.r / 12})`;
+
+  for (const [i, a] of s.p.entries()) {
+    const dot = at(dots, i);
+    dot.hidden = a.h <= 0;
+    dot.classList.toggle("self", i === me);
+    dot.style.color = at(colors, i);
+    const scale = 46 / Math.max(12, Math.hypot(a.x, a.z));
+    dot.style.left = `${50 + (a.x * Math.cos(yaw) + a.z * Math.sin(yaw)) * scale}%`;
+    dot.style.top = `${50 + (a.z * Math.cos(yaw) - a.x * Math.sin(yaw)) * scale}%`;
+  }
+};
+
+const ui = () => {
+  const s = state;
+  const a = at(s.p, me);
+
+  const out = Math.hypot(a.x, a.z) > s.r;
+
+  if (changed()) {
+    updatePanel(s);
+  }
+
+  if (phase === "pick") {
+    $("#choice").textContent = `Choose an upgrade · ${Math.ceil(s.time)}s`;
+  }
+
+  const living = s.p.filter((p) => p.h > 0).length;
+
+  const colors = [
+    "#38eaff",
+    "#ff6838",
+    "#bb84ff",
+    "#ffc740",
+    "#56f49f",
+    "#ff5ea6",
+    "#608fff",
+    "#ebff76",
+  ];
+
+  scoreboard(s, colors);
+  $("#alive").textContent = `${living} / 8 alive`;
+  $("#name").textContent = `${heroFor(a.kit).name.toUpperCase()} · ${me + 1}`;
+  $("#hud").style.setProperty("--own", at(colors, me));
+  $("#spells").hidden = a.h === 0;
+  $("#sight").hidden = !canAim();
+  $("#range").textContent = `${sight.range.toFixed(1)} m`;
+  $("#sight").classList.toggle("focus", sight.focus);
+
+  if (a.h <= 0) {
+    freePointer();
+  }
+
+  radar(s, colors);
+
+  if (out && a.h > 0 && s.phase === "fight" && s.t - burnTime > 0.8) {
+    burnTime = s.t;
+    sound("burn", 0.9);
+  }
+
+  $("#mine").textContent = String(Math.ceil(a.h));
+  $("section i").style.width = `${a.h}%`;
+  const n = at(s.score, me);
+  $("section em").textContent = `${"◆".repeat(n)}${"◇".repeat(3 - n)}`;
+  $("#timer").innerHTML = `<small>ROUND ${s.round}</small>${
+    phase === "ready" ? 60 : Math.max(0, Math.ceil(s.time))
+  }`;
+  $("#notice").textContent = notice(s);
+  $("#danger").textContent = danger(a.h, a.target, out);
+
+  for (const [i, node] of buttons.entries()) {
+    const time = at(a.cd, i);
+    node.textContent = time > 0 ? time.toFixed(1) : "";
+  }
+};
+
+let prev = performance.now();
+let acc = 0;
+let render = prev;
+
+const inputFor = (i: number, u: Input, t: number) => {
+  if (i === me) {
+    return u;
+  }
+
+  const id = seats[i];
+
+  if (!online || id === undefined || !net?.players[id] || net.players[id].connected === false) {
+    return ai(state, i);
+  }
+
+  const packet = remote.get(id);
+
+  if (!packet || packet.serial !== serial || t - packet.stamp >= 550) {
+    return {};
+  }
+
+  packet.elapsed += 1000 / 60;
+  packet.ack = packet.sent + packet.elapsed;
+
+  return packet.input;
+};
+
+const tick = () => {
+  const t = performance.now();
+  const dt = Math.min(0.25, (t - prev) / 1000);
+  prev = t;
+
+  if (!playing && !net) {
+    return;
+  }
+
+  const u = controls(dt);
+
+  if (net) {
+    network(net, dt, u);
+  }
+
+  if (playing && changed()) {
+    ui();
+  }
+
+  if (!playing || (paused && !online) || (online && net?.connectionStatus !== "connected")) {
+    return;
+  }
+
+  if (!online || net?.isHost === true) {
+    acc += dt;
+
+    while (acc >= 1 / 60) {
+      step(
+        state,
+        state.p.map((_, i) => inputFor(i, u, t)),
+      );
+      acc -= 1 / 60;
+      taps = {};
+    }
+  }
+};
+
+window.setInterval(tick, 1000 / 60);
+
+const frame = (t: number) => {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.18, (t - render) / 1000);
+  render = t;
+
+  if (!playing || (paused && !online)) {
+    return;
+  }
+
+  view.draw(state, me, t / 1000, dt, sound, sight);
+  ui();
+};
+
+const code = new URLSearchParams(location.search).get("room");
+
+if (code !== null && /^[a-z0-9-]{1,50}$/iu.test(code)) {
+  home();
+  choose(() => {
+    void connect(code);
+  });
+} else {
+  home();
+}
+
+const diagnostics: () => RiftDiagnostics = () => ({
+  frame: Math.round(state.t * 60),
+  score: at(state.score, me),
+  complete: state.phase === "end",
+  player: playing ? at(state.p, me) : null,
+  state,
+  me,
+  playing,
+  status: net?.connectionStatus,
+  host: net?.isHost,
+  room: net?.room,
+  seats,
+});
+
+export interface RiftDiagnostics {
+  frame: number;
+  score: number;
+  complete: boolean;
+  player: Game["p"][number] | null;
+  state: Game;
+  me: number;
+  playing: boolean;
+  status: string | undefined;
+  host: boolean | undefined;
+  room: string | undefined;
+  seats: string[];
+}
+
+publishDiagnostics(diagnostics);
+
+requestAnimationFrame(frame);
