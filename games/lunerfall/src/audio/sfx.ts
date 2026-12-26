@@ -42,28 +42,28 @@ export type Warning = "blade" | "spear" | "bow" | "flame" | "storm" | "shade";
 
 /** Every enemy has its own voice, so a fight can be read without looking at all of it. */
 export const WARNINGS = {
-  blade: () => [tone(520 * jitter(0.08), 0.13, "triangle", 0.1, { slideTo: 880 })],
+  blade: () => [tone(520 * jitter(0.08), 0.13, "triangle", 0.32, { slideTo: 880 })],
   bow: () => [
-    tone(300, 0.26, "sawtooth", 0.05, { cut: 1100, slideTo: 470 }),
-    noise(0.22, 0.05, 900, { sweepTo: 1700 }),
+    tone(300, 0.26, "sawtooth", 0.16, { cut: 1100, slideTo: 470 }),
+    noise(0.22, 0.16, 900, { sweepTo: 1700 }),
   ],
   flame: () => [
-    noise(0.4, 0.12, 700, { sweepTo: 2600 }),
-    tone(392, 0.34, "sine", 0.09, { slideTo: 587 }),
+    noise(0.4, 0.228, 700, { sweepTo: 2600 }),
+    tone(392, 0.34, "sine", 0.171, { slideTo: 587 }),
   ],
   shade: () => [
-    tone(82, 0.42, "sawtooth", 0.2, { cut: 700, slideTo: 164 }),
-    noise(0.32, 0.12, 500, { sweepTo: 2400 }),
+    tone(82, 0.42, "sawtooth", 0.3, { cut: 700, slideTo: 164 }),
+    noise(0.32, 0.18, 500, { sweepTo: 2400 }),
   ],
   spear: () => [
-    noise(0.28, 0.11, 1300, { sweepTo: 3400 }),
-    tone(196, 0.22, "square", 0.06, { cut: 900, slideTo: 262 }),
+    noise(0.28, 0.264, 1300, { sweepTo: 3400 }),
+    tone(196, 0.22, "square", 0.144, { cut: 900, slideTo: 262 }),
   ],
   storm: () => [
-    tone(1320, 0.5, "sine", 0.05, { slideTo: 660 }),
-    noise(0.05, 0.1, 5200, { pass: "highpass" }),
-    noise(0.05, 0.1, 5600, { at: 0.12, pass: "highpass" }),
-    noise(0.05, 0.12, 6000, { at: 0.2, pass: "highpass" }),
+    tone(1320, 0.5, "sine", 0.1, { slideTo: 660 }),
+    noise(0.05, 0.2, 5200, { pass: "highpass" }),
+    noise(0.05, 0.2, 5600, { at: 0.12, pass: "highpass" }),
+    noise(0.05, 0.24, 6000, { at: 0.2, pass: "highpass" }),
   ],
 } satisfies Record<Warning, () => Note[]>;
 
@@ -87,10 +87,10 @@ export const SOUNDS = {
     tone(36, 1.2, "sine", 0.4),
   ],
   clang: () => [
-    noise(0.02, 0.28, 5200, { pass: "highpass" }),
-    tone(1244 * jitter(0.04), 0.3, "triangle", 0.15),
-    tone(1865, 0.18, "sine", 0.09),
-    tone(180, 0.07, "square", 0.12, { slideTo: 90 }),
+    noise(0.02, 0.392, 5200, { pass: "highpass" }),
+    tone(1244 * jitter(0.04), 0.3, "triangle", 0.21),
+    tone(1865, 0.18, "sine", 0.126),
+    tone(180, 0.07, "square", 0.168, { slideTo: 90 }),
   ],
   crack: () => [
     noise(0.04, 0.4, 3400, { pass: "highpass" }),
@@ -99,12 +99,12 @@ export const SOUNDS = {
     tone(659, 0.4, "triangle", 0.1, { at: 0.04 }),
   ],
   cut: () => [
-    noise(0.03, 0.22, 4200, { pass: "highpass" }),
-    tone(1568 * jitter(0.05), 0.12, "triangle", 0.12, { slideTo: 2093 }),
+    noise(0.03, 0.396, 4200, { pass: "highpass" }),
+    tone(1568 * jitter(0.05), 0.12, "triangle", 0.216, { slideTo: 2093 }),
   ],
   dash: () => [
-    noise(0.2, 0.22, 600 * jitter(0.2), { sweepTo: 2600 }),
-    tone(150, 0.12, "sine", 0.12, { slideTo: 80 }),
+    noise(0.2, 0.374, 600 * jitter(0.2), { sweepTo: 2600 }),
+    tone(150, 0.12, "sine", 0.204, { slideTo: 80 }),
   ],
   dawn: () => [
     tone(220, 1.6, "triangle", 0.14, { attack: 0.08 }),
@@ -119,8 +119,8 @@ export const SOUNDS = {
     noise(0.7, 0.24, 700, { pass: "lowpass", sweepTo: 90 }),
   ],
   dive: () => [
-    noise(0.24, 0.2, 3000, { sweepTo: 420 }),
-    tone(620, 0.22, "sine", 0.14, { slideTo: 120 }),
+    noise(0.24, 0.26, 3000, { sweepTo: 420 }),
+    tone(620, 0.22, "sine", 0.182, { slideTo: 120 }),
   ],
   door: () => [tone(440, 0.3, "triangle", 0.14), tone(659, 0.34, "triangle", 0.12, { at: 0.07 })],
   downed: () => [
@@ -134,16 +134,16 @@ export const SOUNDS = {
     tone(784, 0.42, "sine", 0.12, { at: 0.12 }),
   ],
   hit: () => [
-    noise(0.018, 0.34, 3000, { pass: "highpass" }),
-    tone(190 * jitter(0.16), 0.12, "square", 0.24, { cut: 1500, slideTo: 58 }),
-    noise(0.09, 0.26, 1300 * jitter(0.2), { sweepTo: 420 }),
+    noise(0.018, 0.51, 3000, { pass: "highpass" }),
+    tone(190 * jitter(0.16), 0.12, "square", 0.36, { cut: 1500, slideTo: 58 }),
+    noise(0.09, 0.39, 1300 * jitter(0.2), { sweepTo: 420 }),
   ],
   hurt: () => [
     noise(0.03, 0.4, 2200, { pass: "highpass" }),
     tone(330, 0.26, "sawtooth", 0.32, { cut: 1900, slideTo: 74 }),
     tone(84, 0.3, "sine", 0.46, { slideTo: 40 }),
   ],
-  jump: () => [tone(300 * jitter(0.08), 0.13, "sine", 0.15, { slideTo: 590 })],
+  jump: () => [tone(300 * jitter(0.08), 0.13, "sine", 0.225, { slideTo: 590 })],
   kill: (step: number) => [
     noise(0.02, 0.34, 2600, { pass: "highpass" }),
     tone(150, 0.22, "square", 0.28, { cut: 1300, slideTo: 42 }),
@@ -155,10 +155,10 @@ export const SOUNDS = {
     noise(1.4, 0.12, 3400, { sweepTo: 380 }),
   ],
   nightfall: () => [
-    tone(110, 1.8, "sawtooth", 0.18, { attack: 0.06, cut: 700, slideTo: 55 }),
-    tone(164.8, 1.8, "triangle", 0.16, { attack: 0.06, slideTo: 82.4 }),
-    tone(55, 2, "sine", 0.42, { attack: 0.04 }),
-    noise(1.1, 0.08, 400, { sweepTo: 120 }),
+    tone(110, 1.8, "sawtooth", 0.135, { attack: 0.06, cut: 700, slideTo: 55 }),
+    tone(164.8, 1.8, "triangle", 0.12, { attack: 0.06, slideTo: 82.4 }),
+    tone(55, 2, "sine", 0.315, { attack: 0.04 }),
+    noise(1.1, 0.06, 400, { sweepTo: 120 }),
   ],
   nova: () => [
     noise(0.04, 0.4, 3200, { pass: "highpass" }),
@@ -188,15 +188,15 @@ export const SOUNDS = {
     tone(880, 0.5, "sine", 0.13, { at: 0.2 }),
   ],
   rift: () => [
-    tone(110 * jitter(0.1), 0.6, "sawtooth", 0.09, { cut: 900, slideTo: 247 }),
-    noise(0.5, 0.1, 380, { sweepTo: 1700 }),
+    tone(110 * jitter(0.1), 0.6, "sawtooth", 0.126, { cut: 900, slideTo: 247 }),
+    noise(0.5, 0.14, 380, { sweepTo: 1700 }),
   ],
   select: () => [
-    tone(587 * jitter(0.03), 0.07, "triangle", 0.14, { slideTo: 784 }),
-    noise(0.015, 0.06, 4000, { pass: "highpass" }),
+    tone(587 * jitter(0.03), 0.07, "triangle", 0.224, { slideTo: 784 }),
+    noise(0.015, 0.096, 4000, { pass: "highpass" }),
   ],
   shard: (step: number) => [
-    tone(inKey(880, step), 0.1, "triangle", 0.09),
+    tone(inKey(880, step), 0.1, "triangle", 0.135),
     tone(inKey(880, step) * 2, 0.07, "sine", 0.035),
   ],
   slam: () => [
@@ -205,8 +205,8 @@ export const SOUNDS = {
     noise(0.3, 0.38, 900, { pass: "lowpass", sweepTo: 120 }),
   ],
   slash: () => [
-    noise(0.13, 0.26, 3000 * jitter(0.24), { sweepTo: 800 }),
-    tone(420 * jitter(0.2), 0.08, "sine", 0.05, { slideTo: 190 }),
+    noise(0.13, 0.52, 3000 * jitter(0.24), { sweepTo: 800 }),
+    tone(420 * jitter(0.2), 0.08, "sine", 0.1, { slideTo: 190 }),
   ],
   spring: () => [
     tone(220, 0.26, "sine", 0.24, { slideTo: 988 }),

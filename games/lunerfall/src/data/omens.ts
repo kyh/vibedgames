@@ -15,7 +15,7 @@ export interface OmenKind {
 export const OMEN_KINDS = {
   blood: {
     color: 0xff_4d_7a,
-    crowd: 1.3,
+    crowd: 1.25,
     line: "MORE OF THEM, AND TWICE THE SHARDS",
     name: "BLOOD MOON",
   },
@@ -40,7 +40,7 @@ export const OMEN_KINDS = {
   },
   vigil: {
     color: 0xff_d1_5c,
-    crowd: 1,
+    crowd: 0.85,
     line: "STAND BY THE LANTERN TO EARN A RELIC",
     name: "THE VIGIL",
   },

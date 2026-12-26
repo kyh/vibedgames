@@ -1707,7 +1707,7 @@ const script = (f: number) => ({
 
     for (let night = 1; night <= 11; night += 1) {
       clean &&= (night === 1 || isBossNight(night)) === (d.omen === "none");
-      gentle &&= night !== 2 || (d.omen !== "hunt" && d.omen !== "storm");
+      gentle &&= night > 3 || (d.omen !== "hunt" && d.omen !== "storm");
       seen.push(d.omen);
       const at = d.checkpoint();
       const twin = new Director();
@@ -1721,7 +1721,7 @@ const script = (f: number) => ({
   }
 
   check("five nights bring five different omens, never on the first or a boss's", clean);
-  check("the second night's omen is a gentle one", gentle);
+  check("the second and third nights bring gentle omens", gentle);
   check("a director's omen and bag survive the wire", whole);
 }
 

@@ -304,7 +304,7 @@ export class Siege {
       this.banners.show(`NIGHT ${this.director.night}`, 1400, "objective");
     } else {
       sfx.omen();
-      this.screen.flash(omen.color, 0.35, 900);
+      this.screen.flash(omen.color, 0.16, 900);
       this.banners.show(`${omen.name}\n${omen.line}`, 2800, "arrival");
     }
   }

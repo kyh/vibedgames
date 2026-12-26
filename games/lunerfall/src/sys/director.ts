@@ -56,16 +56,20 @@ export type Cue =
 export const DEBUTS: readonly (readonly [name: EnemyName, night: number])[] = [
   ["warrior", 1],
   ["spearman", 2],
-  ["lantern", 2],
-  ["archer", 3],
+  ["lantern", 3],
+  ["archer", 4],
   ["bomber", 4],
-  ["warden", 4],
+  ["warden", 6],
   ["stormcaller", 6],
 ];
 
 const mostOf = (name: EnemyName, night: number) => {
   if (name === "warden") {
     return 1 + Math.floor(night / 6);
+  }
+
+  if (name === "archer") {
+    return 2 + Math.floor(night / 5);
   }
 
   if (name === "stormcaller") {
@@ -143,6 +147,7 @@ export const pressure = (night: number, t: number, players: number) => {
 };
 
 const GENTLE: ReadonlySet<Omen> = new Set(["vigil", "shower", "blood"]);
+const HARD_OMENS = 4;
 const BEACON_AT = 5;
 const RIVAL_AT = 7;
 const BOLTS_EVERY = 2.5;
@@ -279,7 +284,7 @@ export class Director {
       );
     }
 
-    const at = this.night === 2 ? this.bag.findIndex((o) => GENTLE.has(o)) : 0;
+    const at = this.night < HARD_OMENS ? this.bag.findIndex((o) => GENTLE.has(o)) : 0;
 
     return this.bag.splice(Math.max(0, at), 1)[0] ?? "none";
   }
