@@ -21,7 +21,7 @@ export class FirstSights {
   private readonly hooks: SceneHooks;
   private readonly met = new Set<string>();
   private queue: Card[] = [];
-  private up: { card: Card; age: number } | null = null;
+  private up: { card: Card; read: number } | null = null;
 
   constructor(banners: BannerHud, room: RoomState, hooks: SceneHooks) {
     this.banners = banners;
@@ -67,12 +67,12 @@ export class FirstSights {
 
     if (this.up) {
       if (active?.text === this.up.card.text) {
-        this.up.age = active.age;
+        this.up.read = active.read;
 
         return;
       }
 
-      if (this.up.age < READ) {
+      if (this.up.read < READ) {
         this.queue.unshift(this.up.card);
       }
 
@@ -100,7 +100,7 @@ export class FirstSights {
 
     if (this.banners.active?.text === card.text) {
       this.queue.shift();
-      this.up = { age: 0, card };
+      this.up = { card, read: 0 };
     }
   }
 

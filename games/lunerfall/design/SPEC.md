@@ -45,7 +45,8 @@ reached and left.
 
 - **Universal:** run, jump, wall-slide, **dash** (i-frames), **head-stomp**,
   **dive slam** (down + attack in the air; wider the further you fall).
-- **Lethality:** a small **heart pool** (4); enemies die in **1–2 hits** early on.
+- **Lethality:** a small **heart pool** (4); enemies die in **1–2 hits** early on. A
+  hit costs more each time the world turns, and the game says so when it does.
 - **Fair crowds:** a few may attack at once, the rest close in and wait; nothing
   attacks from off screen; every blow is announced by a glint and a red edge.
 - **Per-hero verb:** Axion's smash, Reaper's leap, Riven's blink, Mooni's heal,
@@ -69,14 +70,17 @@ survived. 5–15 minutes a run.
 
 ## Progression
 
-- **Persistent:** unlock heroes and permanent upgrades with banked shards.
+- **Persistent:** unlock heroes and permanent upgrades with moondust, banked at
+  every dawn.
 - **In-run:** relics from the shrine and the falling moon, lost on death. About half
   change what a verb does (dives that quake, dashes that cut, blows that arc).
 
 ## Multiplayer
 
 Two players, host-authoritative via `@vibedgames/multiplayer`. Shared map, night,
-hearts and boss; revive a downed partner. The other player
+hearts and boss; revive a downed partner. Both players see, hear and read the same
+moments: one-off effects go through one table (`src/render/bursts.ts`) that the
+host plays and sends. The other player
 wears a gold edge, your own hero an arrow. The versus duel keeps its own small
 arena.
 

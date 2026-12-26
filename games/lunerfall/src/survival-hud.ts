@@ -133,6 +133,7 @@ const PLATE_TALL = 56;
 const CARD_TALL = 48;
 const THUMB_CARD = BASE_W < 400 ? 180 : 220;
 const THIN = 0.3;
+const THIN_HEARTS = 0.55;
 const THIN_IN = 18;
 const THIN_OUT = 9;
 const MOON = 0xe3_ea_f6;
@@ -288,17 +289,17 @@ export class SurvivalHud {
     const half = BOSS_W / 2;
 
     const spans = [
-      [this.left, 0, left + 13 + METER_W + 62, top + 32],
-      [this.middle, BASE_W / 2 - half, BASE_W / 2 + half, top + 30],
-      [this.right, BASE_W - 84 - right, BASE_W, top + this.band + (combo ? 54 : 32)],
+      [this.left, 0, left + 13 + METER_W + 62, top + 32, THIN_HEARTS],
+      [this.middle, BASE_W / 2 - half, BASE_W / 2 + half, top + 30, THIN],
+      [this.right, BASE_W - 84 - right, BASE_W, top + this.band + (combo ? 54 : 32), THIN],
     ] as const;
 
-    for (const [{ box }, from, to, foot] of spans) {
+    for (const [{ box }, from, to, foot, floor] of spans) {
       const hidden = behind.some(
         (b) => b.x + b.w / 2 > from && b.x - b.w / 2 < to && b.y > 0 && b.y - b.h < foot,
       );
 
-      const want = hidden ? THIN : 1;
+      const want = hidden ? floor : 1;
       const rate = hidden ? THIN_IN : THIN_OUT;
       box.setAlpha(box.alpha + (want - box.alpha) * (1 - Math.exp(-rate * dt)));
     }

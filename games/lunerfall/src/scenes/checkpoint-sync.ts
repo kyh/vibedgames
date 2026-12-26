@@ -26,6 +26,7 @@ import { VersusMatch } from "../sys/versus.ts";
 import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { Combat } from "./combat.ts";
+import { REVIVE_HEARTS } from "./last-stand.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
 import type { Siege } from "./siege.ts";
 import type { VersusFlow } from "./versus-flow.ts";
@@ -560,7 +561,7 @@ export class CheckpointSync {
       !downed &&
       !this.seat.session?.players[c.lastStand.id]
     ) {
-      this.run.hearts = Math.max(this.run.hearts, 1);
+      this.run.hearts = Math.min(this.run.maxHearts, Math.max(this.run.hearts, REVIVE_HEARTS));
     }
   }
 

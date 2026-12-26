@@ -17,7 +17,9 @@ import type { SceneHooks } from "./scene-hooks.ts";
 const BLEED_DUR = 7;
 export const REVIVE_HOLD = 1.2;
 const REVIVE_RANGE = 22;
-const REVIVE_HEARTS = 2;
+
+/** What someone brought back stands up with, and what a partner lost while down leaves behind. */
+export const REVIVE_HEARTS = 2;
 
 export interface LastStandDeps {
   scene: Scene;

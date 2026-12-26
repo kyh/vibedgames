@@ -29,7 +29,7 @@ import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { CheckpointSync } from "./checkpoint-sync.ts";
 import type { Combat } from "./combat.ts";
-import { REVIVE_HOLD } from "./last-stand.ts";
+import { REVIVE_HEARTS, REVIVE_HOLD } from "./last-stand.ts";
 import type { LastStand } from "./last-stand.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
 import { moonfallAt } from "./siege.ts";
@@ -270,7 +270,7 @@ export class HostNet {
         this.seat.player.body.revive();
       }
 
-      this.run.hearts = Math.max(this.run.hearts, 1);
+      this.run.hearts = Math.min(this.run.maxHearts, Math.max(this.run.hearts, REVIVE_HEARTS));
     }
 
     this.seat.remote?.destroy();

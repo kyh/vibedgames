@@ -35,6 +35,7 @@ const FOOT = 5;
 const CRITICAL_ROW = 64;
 const THIN = 0.2;
 const SLOWED = 0.4;
+const LEGIBLE = 0.6;
 const THIN_IN = 18;
 const THIN_OUT = 5;
 const LOW = new Set<BannerKind>(["arrival", "objective", "status"]);
@@ -62,6 +63,7 @@ interface BannerEntry {
   text: string;
   hold: number;
   age: number;
+  read: number;
 }
 
 interface PendingObjective {
@@ -158,7 +160,7 @@ export class BannerHud {
       this.pending = null;
     }
 
-    this.begin({ age: 0, hold: ms, kind, text });
+    this.begin({ age: 0, read: 0, hold: ms, kind, text });
   }
 
   private begin(entry: BannerEntry) {
@@ -250,6 +252,7 @@ export class BannerHud {
     const hiding = active.kind !== "critical" && this.covers();
     this.shade(hiding, ms);
     active.age += hiding ? ms * SLOWED : ms;
+    active.read += this.ink > LEGIBLE ? ms : 0;
 
     if (active.age >= active.hold + 350) {
       this.hide();
@@ -257,7 +260,7 @@ export class BannerHud {
       this.pending = null;
 
       if (pending && this.run.state === "active" && !this.run.downed && !this.run.downedNet) {
-        this.begin({ age: 0, hold: pending.hold, kind: "objective", text: pending.text });
+        this.begin({ age: 0, read: 0, hold: pending.hold, kind: "objective", text: pending.text });
       }
 
       return;
