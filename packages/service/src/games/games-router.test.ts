@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call, ORPCError } from "@orpc/server";
-import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
 
 import { startD1 } from "../d1.test-utils.ts";
 import { createAuth } from "../identity/auth.ts";
-import type { ORPCContext } from "../orpc.ts";
+import type { ORPCContext, R2BucketLike } from "../orpc.ts";
 import { gamesRouter } from "./games-router.ts";
 
 const d1 = await startD1();
@@ -21,6 +20,7 @@ const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-se
 const now = new Date();
 
 const context: ORPCContext = {
+  artifacts: undefined,
   auth,
   billing: undefined,
   db,
@@ -57,22 +57,70 @@ const context: ORPCContext = {
   signing: { baseUrl: "http://localhost:3000", secret: "test-secret" },
 };
 
-const stage = async (content: string) => {
-  const { deploymentId } = await call(
+const SOURCE = new TextEncoder().encode("src");
+
+const sha256 = async (bytes: Uint8Array<ArrayBuffer>) =>
+  Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
+
+const stage = async (content: string, withSource: boolean) => {
+  const { deploymentId, gameId } = await call(
     gamesRouter.deploy,
-    { files: [{ content, path: "index.html" }], slug: "race" },
+    {
+      files: [{ content, path: "index.html" }],
+      slug: "race",
+      sourceArchive: withSource
+        ? { bytes: SOURCE.byteLength, sha256: await sha256(SOURCE) }
+        : undefined,
+    },
     { context },
   );
+
+  if (withSource) {
+    await bucket.put(`sources/${gameId}/${deploymentId}/source.tgz`, SOURCE);
+  }
 
   return deploymentId;
 };
 
-const publish = async (deploymentId: string, source: boolean) =>
+const heldSourceBucket = (until: Promise<unknown>) =>
+  ({
+    delete: async (key) => {
+      await bucket.delete(key);
+    },
+    get: async (key) => await bucket.get(key),
+    head: async (key) => {
+      const found = await bucket.head(key);
+
+      if (key.startsWith("sources/")) {
+        await until.catch(() => null);
+      }
+
+      return found;
+    },
+    list: async (options) => await bucket.list(options),
+    put: async (key, value, options) => await bucket.put(key, value, options),
+  }) satisfies R2BucketLike;
+
+const publish = async (deploymentId: string, r2Bucket: R2BucketLike = bucket) =>
   await call(
     gamesRouter.deploy,
-    { deploymentId, publish: true, slug: "race", source },
+    { deploymentId, publish: true, slug: "race" },
+    { context: { ...context, r2: { bucket: r2Bucket } } },
+  );
+
+const deployTo = async (slug: string, remixable?: boolean) => {
+  const { deploymentId } = await call(
+    gamesRouter.deploy,
+    { files: [{ content: "<p>", path: "index.html" }], slug },
     { context },
   );
+
+  return await call(
+    gamesRouter.deploy,
+    { deploymentId, publish: true, remixable, slug },
+    { context },
+  );
+};
 
 const liveIndex = async () => {
   const live = await db.query.game.findFirst({ where: { slug: "race" } });
@@ -83,27 +131,25 @@ const liveIndex = async () => {
 
 describe("games.deploy", () => {
   test("refuses a deploy that another one removed while it was publishing", async () => {
-    let refused = false;
+    const slower = await stage("slower", true);
+    const quicker = await stage("quicker", false);
+    const quickerDone = Promise.withResolvers<null>();
 
-    await repeatWhile(async (round) => {
-      const builds = [`slower ${round}`, `quicker ${round}`];
-      const [slower = "", quicker = ""] = await runInOrder(builds, stage);
+    const held = publish(slower, heldSourceBucket(quickerDone.promise));
+    await publish(quicker);
+    quickerDone.resolve(null);
 
-      const outcomes = await Promise.allSettled([publish(slower, true), publish(quicker, false)]);
+    await assert.rejects(held, (error) => error instanceof ORPCError && error.code === "CONFLICT");
+    assert.equal(await liveIndex(), "quicker");
+  });
 
-      const published = builds.filter((_, index) => outcomes[index]?.status === "fulfilled");
-      const live = await liveIndex();
-      assert.ok(live !== null && published.includes(live), `the game serves ${live}`);
-      refused = outcomes.some(
-        (outcome) =>
-          outcome.status === "rejected" &&
-          outcome.reason instanceof ORPCError &&
-          outcome.reason.code === "CONFLICT",
-      );
+  test("starts a new game remixable, and keeps it private when publish says so", async () => {
+    const fresh = await deployTo("shared-game");
+    const kept = await deployTo("kept-game", false);
+    const again = await deployTo("kept-game");
 
-      return !refused && round < 20;
-    });
-
-    assert.ok(refused, "a deploy removed as it published was told so");
+    assert.equal(fresh.remixable, true);
+    assert.equal(kept.remixable, false);
+    assert.equal(again.remixable, false);
   });
 });

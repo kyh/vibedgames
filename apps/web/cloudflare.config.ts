@@ -32,6 +32,13 @@ const emailSecrets = {
   RESEND_API_KEY: bindings.secret(),
 };
 
+const artifactsNamespace = (name: string) => bindings.text(name);
+
+const artifactsSecrets = {
+  ARTIFACTS_ACCOUNT_ID: bindings.secret(),
+  ARTIFACTS_API_TOKEN: bindings.secret(),
+};
+
 // WARNING: only production binds the recipe Worker; a Preview would otherwise run jobs on prod containers.
 const recipeService = {
   MEDIA_JOBS: bindings.worker({ worker: "vibedgames-media" }),
@@ -43,6 +50,7 @@ const optionalSecrets = {
   ...openaiSecrets,
   ...reviewerSecrets,
   ...emailSecrets,
+  ...artifactsSecrets,
 };
 
 const PRODUCTION_HOSTS: string[] = [
@@ -58,6 +66,7 @@ const LOCAL_HOSTS: string[] = ["localhost:*", "127.0.0.1:*"];
 // WARNING: a Preview binds only preview D1/R2; never let it reach the prod database or bucket.
 const previewEnv = {
   ...secrets,
+  ARTIFACTS_NAMESPACE: artifactsNamespace("vibedgames-games-preview"),
   AUTH_ALLOWED_HOSTS: bindings.json(PREVIEW_HOSTS),
   DB: bindings.d1({ name: "vibedgames-preview" }),
   GAMES_BUCKET: bindings.r2({ name: "vibedgames-games-preview" }),
@@ -67,6 +76,7 @@ const previewEnv = {
 
 const productionEnv = {
   ...secrets,
+  ARTIFACTS_NAMESPACE: artifactsNamespace("vibedgames-games"),
   AUTH_ALLOWED_HOSTS: bindings.json(PRODUCTION_HOSTS),
   DB: bindings.d1({ id: "8aba7674-bee1-4532-b5f0-36243172cf81", name: "vibedgames" }),
   GAMES_BUCKET: bindings.r2({ name: "vibedgames-games" }),
@@ -87,6 +97,7 @@ export default defineConfig(({ isPreview, mode }) => {
       : {
           ...base,
           ...optionalSecrets,
+          ARTIFACTS_NAMESPACE: artifactsNamespace("vibedgames-games-dev"),
           AUTH_ALLOWED_HOSTS: bindings.json([...hosts, ...LOCAL_HOSTS]),
         };
 

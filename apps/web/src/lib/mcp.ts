@@ -145,8 +145,15 @@ const isTaskCall = (messages: readonly RpcRequest[]) => {
 const missingScope = (required: readonly string[], granted: readonly string[]) =>
   required.find((scope) => !granted.includes(scope)) ?? null;
 
+const OPTIONAL_SCOPES = new Map([["games_source", "games:read"]]);
+
 const securitySchemes = (name: string) => {
   const scope = toolScopes.get(name);
+  const optional = OPTIONAL_SCOPES.get(name);
+
+  if (optional !== undefined) {
+    return [{ type: "noauth" }, { scopes: [optional], type: "oauth2" }];
+  }
 
   return scope ? [{ scopes: [scope], type: "oauth2" }] : [{ type: "noauth" }];
 };

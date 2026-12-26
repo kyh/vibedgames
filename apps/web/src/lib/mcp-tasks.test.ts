@@ -101,6 +101,7 @@ const sessionFor = (userId: string) =>
 
 const contextFor = (userId: string | null) => async (headers: Headers) =>
   await Promise.resolve<ORPCContext>({
+    artifacts: undefined,
     auth,
     billing: undefined,
     db,

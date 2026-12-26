@@ -57,6 +57,7 @@ const contextWith =
     seen.push(headers);
 
     return await Promise.resolve<ORPCContext>({
+      artifacts: undefined,
       auth,
       billing: undefined,
       db,
@@ -240,6 +241,8 @@ describe("mcp endpoint", () => {
         "deploy",
         "games_list",
         "games_delete",
+        "games_source",
+        "games_update",
         "fork",
         "games_browse",
         "generate_pricing",
@@ -295,7 +298,7 @@ describe("mcp endpoint", () => {
       "whoami",
       "credits",
       "games_list",
-      "fork",
+      "games_source",
       "games_browse",
       "skills",
       "generate_pricing",
@@ -648,6 +651,16 @@ describe("mcp endpoint", () => {
     assert.match(JSON.stringify(result), /phaser/u);
   });
 
+  test("lets an anonymous client read a game's source, as the API does", async () => {
+    const call = await rpc(
+      "tools/call",
+      { arguments: { slug: "pong" }, name: "games_source" },
+      { session: null },
+    );
+
+    assert.strictEqual(call.response.status, 200);
+  });
+
   test("declares which tools need OAuth and which run anonymously", async () => {
     const tools = z
       .array(
@@ -659,6 +672,10 @@ describe("mcp endpoint", () => {
     assert.deepStrictEqual(schemes.get("skills"), [{ type: "noauth" }]);
     assert.deepStrictEqual(schemes.get("games_browse"), [{ type: "noauth" }]);
     assert.deepStrictEqual(schemes.get("games_list"), [{ scopes: ["games:read"], type: "oauth2" }]);
+    assert.deepStrictEqual(schemes.get("games_source"), [
+      { type: "noauth" },
+      { scopes: ["games:read"], type: "oauth2" },
+    ]);
   });
 
   test("answers an anonymous call to a tool that needs an account with the protected-resource challenge", async () => {
@@ -738,7 +755,7 @@ describe("mcp endpoint", () => {
       .filter(([, tool]) => getRequiredScope(tool) === undefined)
       .map(([name]) => name);
 
-    assert.deepStrictEqual(unscoped, ["games_browse", "skills"]);
+    assert.deepStrictEqual(unscoped, ["games_source", "games_browse", "skills"]);
   });
 
   test("runs a tool inside the token's scopes", async () => {
@@ -852,6 +869,8 @@ describe("deployGuidance", () => {
     fileCount: 2,
     gameId: "game_1",
     published: false,
+    remixable: false,
+    sourceCommit: null,
     sourceUpload: null,
     totalBytes: 10,
     uploads: [],

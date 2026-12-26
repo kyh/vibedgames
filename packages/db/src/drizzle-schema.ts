@@ -69,9 +69,12 @@ export const game = sqliteTable(
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
     currentDeploymentId: text("current_deployment_id"),
+    forkedFromId: text("forked_from_id"),
     id: text("id").primaryKey().notNull(),
     name: text("name"),
+    remixable: integer("remixable", { mode: "boolean" }).default(false).notNull(),
     slug: text("slug").notNull(),
+    sourceCommit: text("source_commit"),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .$onUpdate(() => new Date())
@@ -103,7 +106,6 @@ export const deployment = sqliteTable(
       .references(() => game.id, { onDelete: "cascade" }),
     id: text("id").primaryKey().notNull(),
     sourceBytes: integer("source_bytes"),
-    sourceKey: text("source_key"),
     status: text("status", { enum: ["pending", "ready"] }).notNull(),
     totalBytes: integer("total_bytes").notNull(),
   },
