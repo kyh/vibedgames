@@ -34,7 +34,6 @@ import {
   hitBurst,
   hitSpark,
   impactRing,
-  lightning,
   popText,
   scorch,
   slashArc,
@@ -43,6 +42,7 @@ import {
 import { rand } from "../sys/rng.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 import { BLADE_UP, NOTICES, REINFORCED, SPARED } from "../data/notices.ts";
+import { sparkTo } from "../render/bursts.ts";
 import { enemyHarm, mercy } from "../sys/director.ts";
 import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
@@ -1184,7 +1184,7 @@ export class Combat {
     const [e] = near;
 
     if (e) {
-      lightning(this.scene, x, y, e.body.x, e.body.y - 12, 0x9a_ec_ff);
+      this.siege.burst("spark", x, y, sparkTo(e.body.x - x, e.body.y - 12 - y));
       const dir = Math.sign(e.body.x - x) || 1;
       this.strike(e, { breaks: true, color: 0x9a_ec_ff, dir, dmg: this.run.mods.chain, kb: 40 });
     }
@@ -1260,7 +1260,7 @@ export class Combat {
     }
 
     if (this.run.mods.armor > 0 && rand() < Math.min(WARD_MOST, this.run.mods.armor)) {
-      popText(this.scene, pl.x, pl.y - 24, "WARD", "#9b8cff");
+      this.siege.burst("ward", pl.x, pl.y - 11);
 
       return;
     }

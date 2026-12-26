@@ -40,6 +40,7 @@ import type {
   ProjKind,
   Snapshot,
 } from "../net/snapshot.ts";
+import { RELICS } from "../data/relics.ts";
 import { BURST_KINDS } from "../render/bursts.ts";
 import type { BurstKind } from "../render/bursts.ts";
 import {
@@ -487,11 +488,26 @@ export class GuestSync {
       return false;
     }
 
+    if (this.room.guest.progressT >= 0) {
+      this.nameFound(c.relics);
+    }
+
     this.room.guest.progressT = c.t;
     this.run.ownedRelics = new Set(c.relics);
     this.run.mods = { ...c.mods };
 
     return true;
+  }
+
+  private nameFound(relics: readonly string[]) {
+    const { drawn } = this.seat.player;
+    const sold = new Set(this.room.merchantItems.map((m) => m.relic.id));
+
+    for (const relic of RELICS) {
+      if (relics.includes(relic.id) && !this.run.ownedRelics.has(relic.id) && !sold.has(relic.id)) {
+        this.siege.showRelic(relic, drawn.x, drawn.y - 12);
+      }
+    }
   }
 
   private hear({ tellings: n, told: code }: NetStatus) {

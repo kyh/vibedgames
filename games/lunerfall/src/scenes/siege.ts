@@ -286,7 +286,7 @@ export class Siege {
 
   /** The first of its kind a run meets says how it is beaten, and so does the first of its colour. */
   meet(kind: EnemyKind, tint: number | null) {
-    if (this.introduce(kind) || tint === null || this.room.boss || this.banners.active) {
+    if (this.introduce(kind) || tint === null || this.bossUp || this.banners.active) {
       return;
     }
 
@@ -298,8 +298,12 @@ export class Siege {
     }
   }
 
+  private get bossUp() {
+    return this.room.boss !== null || this.room.guest.bossPuppet !== undefined;
+  }
+
   private introduce(kind: EnemyKind) {
-    if (this.met.has(kind.name) || (this.room.boss && kind.behavior !== "rival")) {
+    if (this.met.has(kind.name) || (this.bossUp && kind.behavior !== "rival")) {
       return false;
     }
 
@@ -547,6 +551,10 @@ export class Siege {
     const pal = biomePalette(this.director.biome);
     const turned = survived % NIGHTS_PER_BIOME === 0;
     sfx.dawn();
+
+    for (const pl of livePlayers(this.seat)) {
+      pl.body.forgetKneel();
+    }
 
     if (this.run.counts) {
       bankSoFar(this.run, this.director.night);

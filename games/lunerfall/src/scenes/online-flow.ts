@@ -382,7 +382,7 @@ export class OnlineFlow {
     }
 
     this.banners.clear();
-    this.room.bossAnnounced = true;
+    this.room.bossAnnounced = c.boss !== null;
     this.room.guest.snapT = c.t - 1;
     this.run.downedNet = c.lastStand
       ? { bleed: c.lastStand.bleed, rev: c.lastStand.revive / REVIVE_HOLD }

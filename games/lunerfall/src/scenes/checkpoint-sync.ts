@@ -323,7 +323,7 @@ export class CheckpointSync {
     this.director.restore(c.director);
     this.builder.buildFromNet(room, this.director.biome);
     this.banners.clear();
-    this.room.bossAnnounced = true;
+    this.room.bossAnnounced = c.boss !== null;
     this.siege.recall(this.director.night + 1);
     this.builder.setOmen(this.director.phase === "night" ? this.director.omen : "none");
     this.adoptProgress(c);
@@ -620,6 +620,10 @@ export class CheckpointSync {
       const bought = c.merchant[i]?.bought ?? item.bought;
 
       if (bought && !item.bought && !baseline) {
+        if (this.siege.offerBy(this.seat.player.body) === item) {
+          this.seat.player.body.forgetKneel();
+        }
+
         this.siege.showRelic(item.relic, item.x, item.y - 16);
       }
 

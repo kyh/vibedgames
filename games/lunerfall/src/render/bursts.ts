@@ -29,6 +29,8 @@ export const BURST_KINDS = [
   "quake",
   "slay",
   "smite",
+  "ward",
+  "spark",
 ] as const;
 
 export type BurstKind = (typeof BURST_KINDS)[number];
@@ -47,6 +49,13 @@ const STEEL = 0xbf_e4_ff;
 const LAMP = 0xff_d1_5c;
 const FALLEN = 0xff_3d_7f;
 const MOON = 0xcf_e2_ff;
+const WARD = 0x9b_8c_ff;
+const CHAIN = 0x9a_ec_ff;
+const SPAN = 1024;
+
+/** Where a spark jumps to, folded into the one number a burst carries. */
+export const sparkTo = (dx: number, dy: number) =>
+  (Math.round(dx) + SPAN / 2) * SPAN + Math.round(dy) + SPAN / 2;
 
 /** How hard the view should shake for it, where it lands. */
 export const BURST_SHAKE = {
@@ -59,7 +68,9 @@ export const BURST_SHAKE = {
   quake: 0.3,
   slay: 0.9,
   smite: 0.3,
+  spark: 0,
   vigil: 0.7,
+  ward: 0,
 } satisfies Record<BurstKind, number>;
 
 const flare = (scene: Phaser.Scene, { x, y, r }: BurstAt, color: number) => {
@@ -144,6 +155,19 @@ export const showBurst = (scene: Phaser.Scene, b: BurstAt) => {
       scorch(scene, x, y, 34, tint);
       debris(scene, x, y - 2, tint, 8);
       sfx.boom("local");
+      break;
+    }
+
+    case "ward": {
+      impactRing(scene, x, y, WARD, 20);
+      popText(scene, x, y - 13, "WARD", "#9b8cff");
+      break;
+    }
+
+    case "spark": {
+      const dy = (r % SPAN) - SPAN / 2;
+      const dx = Math.floor(r / SPAN) - SPAN / 2;
+      lightning(scene, x, y, x + dx, y + dy, CHAIN);
       break;
     }
 

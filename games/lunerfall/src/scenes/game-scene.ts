@@ -1441,6 +1441,10 @@ export class GameScene extends Scene implements SceneHooks {
     const { player, remote } = this.seat;
     const hold = this.touch ? "PULL DOWN" : "HOLD S";
 
+    if (player.body.kneel < 0) {
+      return `LET GO, THEN ${hold}: START NIGHT EARLY`;
+    }
+
     if (!remote) {
       return `${hold}: START NIGHT EARLY`;
     }
