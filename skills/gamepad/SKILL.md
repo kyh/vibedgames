@@ -1,9 +1,9 @@
 ---
 name: gamepad
-description: "Add touch controls (floating virtual joystick with 4/8-way snapping, action buttons) and physical gamepad support to a browser game with @vibedgames/gamepad."
+description: "Add touch controls (floating virtual joystick with 4/8-way snapping, action buttons) and physical gamepad support to a browser game with @vibedgames/gamepad. Use when a game has to work on phones or with a controller."
 ---
 
-# Vibedgames Gamepad
+# Add touch and gamepad controls
 
 Add on-screen touch controls — a floating analog joystick plus action buttons — and physical controller input to any browser game with `@vibedgames/gamepad`. Framework-agnostic core, with drop-in adapters that wire the input and render the overlay for you: one for Phaser, one for the DOM (Three.js, canvas, anything else).
 
@@ -111,7 +111,7 @@ const throttle = pad.buttonValue("rt"); // analog 0–1 for driving games
 3. Pad: the `getGamepads` stub above, then a real controller on the deployed URL (browser pads only report after a button press).
 4. Phone on the LAN: the only check for `viewport-fit=cover` insets and Safari's compatibility-click leak.
 
-## Pointers
+## References
 
 - [references/recipes.md](references/recipes.md) — Phaser quickstart (twin-stick), grid recipe (4-way + bomb button), DOM adapter for Three.js/canvas, overlay `touchend` cancellation. Open when wiring the pad into a game.
 - [references/tuning.md](references/tuning.md) — stick/render tuning numbers, `visible` policy, `setVisible`, the raw `VirtualGamepad` core, screen-space helpers for zoomed cameras. Open when the defaults look or feel wrong, or you need a custom renderer.
@@ -131,6 +131,6 @@ const throttle = pad.buttonValue("rt"); // analog 0–1 for driving games
 
 `vg deploy ./dist --slug my-game` → live at `https://my-game.vibedgames.com`. See the `deploy` skill for the full flow (use `npx -y vibedgames@latest deploy` if `vg` isn't on PATH).
 
-## See also
+## Related skills
 
 - `multiplayer` (`@vibedgames/multiplayer`) — real-time sync, shared/player state, and host-authoritative logic. Pairs naturally: tint the stick/buttons to each player's color via `setTint`.

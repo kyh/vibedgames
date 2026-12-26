@@ -1,9 +1,9 @@
 ---
 name: phaser
-description: "Build 2D browser games with Phaser 4: scenes, sprites, Arcade/Matter physics, tilemaps, WebGL filters and GPU layers, and Phaser 3 to 4 migration."
+description: "Build 2D browser games with Phaser 4: scenes, sprites, Arcade/Matter physics, tilemaps, WebGL filters and GPU layers, and Phaser 3 to 4 migration. Use when building, fixing or upgrading a Phaser game."
 ---
 
-# Phaser 4 Game Development
+# Use Phaser 4
 
 **This skill covers Phaser 4 only.** Use v4 for new projects. Respect the installed version in existing games. When a migration is requested, read `references/migration-hotspots.md` before changing dependencies.
 
@@ -18,11 +18,11 @@ Phaser 4 is not Phaser 3 with renamed methods — the renderer, filter model, sh
 3. **Prefer the simplest rendering path**: standard game objects until scale or effects justify filters, GPU layers, or shaders.
 4. **Migration is selective redesign**: basic scene code ports cleanly; masks, FX, custom pipelines, shaders, and texture workflows usually need real updates.
 
-## STOP: Before Loading Any Spritesheet or Atlas
+## STOP: before loading any spritesheet or atlas
 
 Read `references/spritesheets-and-textures.md` first. A few pixels off in frame size, spacing, or margin creates silent corruption that surfaces later as animation/rendering bugs. Never guess frame dimensions; don't assume texture orientation is irrelevant when compressed textures or custom shaders are involved.
 
-## STOP: Before Porting Phaser 3 Code
+## STOP: before porting Phaser 3 code
 
 Read `references/migration-hotspots.md` first. Search for the APIs that changed meaning or disappeared — where most migration time goes:
 
@@ -37,7 +37,7 @@ Read `references/migration-hotspots.md` first. Search for the APIs that changed 
 - custom shader code
 - `TileSprite` cropping
 
-## Reference Files
+## References
 
 Read these before working on the relevant feature:
 
@@ -49,7 +49,7 @@ Read these before working on the relevant feature:
 | Arcade physics, bodies, groups, pooling                           | `references/arcade-physics.md`            |
 | Tilemaps, object layers, collision setup                          | `references/tilemaps.md`                  |
 
-## Quick Start: Scaffold a Phaser 4 + Vite Project
+## Quick start: scaffold a Phaser 4 + Vite project
 
 For a fresh project (Vite + TypeScript + plain Phaser, no React unless the UI demands it):
 
@@ -102,9 +102,9 @@ export class Game extends Phaser.Scene { … } // (or keep `import { Scene }` AN
 
 `Phaser.Types.*` in _type_ positions is erased at compile time and is fine either way — this only bites for runtime values. Also note `setTintFill(c)` is gone in Phaser 4 → use `sprite.setTint(c).setTintMode(Phaser.TintModes.FILL)` for a solid white hit-flash.
 
-## Architecture Decisions (Make Early)
+## Architecture decisions (make early)
 
-### Rendering Path Choice
+### Rendering path choice
 
 | Path                               | Use when                                                           |
 | ---------------------------------- | ------------------------------------------------------------------ |
@@ -114,7 +114,7 @@ export class Game extends Phaser.Scene { … } // (or keep `import { Scene }` AN
 | `RenderTexture` / `DynamicTexture` | You need capture, compositing, stamping, or texture reuse          |
 | Filters / Shader                   | The effect is genuinely image-space or shader-driven               |
 
-### Physics System Choice
+### Physics system choice
 
 | System | Use when                                                    |
 | ------ | ----------------------------------------------------------- |
@@ -122,7 +122,7 @@ export class Game extends Phaser.Scene { … } // (or keep `import { Scene }` AN
 | Matter | Physics puzzles, compound bodies, more realistic collisions |
 | None   | Menu scenes, card games, visual novels, strategy UIs        |
 
-### Scene Structure
+### Scene structure
 
 ```text
 scenes/
@@ -135,7 +135,7 @@ scenes/
 
 HUD, vignette and other `setScrollFactor(0)` chrome go in the parallel unzoomed `UIScene` — inside a zoomed camera they get zoom-transformed off-screen.
 
-### Scene Transitions
+### Scene transitions
 
 ```ts
 this.scene.start("GameScene", { level: 1 }); // Stop current, start new
@@ -144,9 +144,9 @@ this.scene.pause("GameScene"); // Pause
 this.scene.stop("UIScene"); // Stop
 ```
 
-## Core Patterns
+## Core patterns
 
-### Game Configuration
+### Game configuration
 
 Prefer explicit WebGL unless there is a concrete reason not to.
 
@@ -170,7 +170,7 @@ const config: Phaser.Types.Core.GameConfig = {
 
 `Scale.RESIZE` keeps stale bounds after a tab switch (canvas stays tiny). Debounce `this.scale.refresh()` on `resize` AND on `visibilitychange` → visible.
 
-### Scene Lifecycle
+### Scene lifecycle
 
 ```ts
 class GameScene extends Phaser.Scene {
@@ -203,7 +203,7 @@ Same rule for `game.events.on(...)` and `window.addEventListener(...)`: store th
 
 `JustDown` edges are consumed on read — sample input ONCE per frame into a struct and share it; a second `JustDown(k)` in the same frame returns `false`.
 
-### Frame-Rate Independent Movement
+### Frame-rate independent movement
 
 ```ts
 // Correct: scales with frame rate
@@ -223,7 +223,7 @@ Per-frame durations and retiming: `references/spritesheets-and-textures.md`.
 
 With no audio device the sound manager stub drops `sound.mute` writes and reads back `false`. Own the mute flag in your code; treat `this.sound.mute` as write-only.
 
-### Phaser 4 Migration Replacements
+### Phaser 4 migration replacements
 
 ```ts
 // Phaser 3
@@ -309,7 +309,7 @@ for (let i = 0; i < 100000; i++) {
 
 Use it for starfields, particle-like swarms, animated backgrounds — not for interactive gameplay entities that mutate frequently.
 
-### Pixel Rounding
+### Pixel rounding
 
 Do not assume old `roundPixels` behavior. Phaser 4 defaults it to `false`.
 
@@ -323,7 +323,7 @@ For pixel art set `pixelArt: true` (nearest filtering, rounding on) and show the
 
 **Background light scrolls with its layer.** Glow, light pools and dither on a parallax layer are baked into that layer's art (or a `RenderTexture` drawn once) and share its `scrollFactor`. A screen-space glow or a lit object on a layer scrolling at 0.3 slides against the hills as the camera pans. Every background layer keeps a `scrollFactor` below 1. Details: `pixel-look` → `references/light-2d.md`.
 
-### Top-Down Depth & Fake Height
+### Top-down depth & fake height
 
 In a top-down 2D game, screen draw order is the only depth cue. Sort every sprite by its ground Y each frame so lower-on-screen draws in front — this is what lets the player walk behind a tree, then in front of it:
 
@@ -346,7 +346,7 @@ The shadow sells the arc — without it a lifted sprite just looks like it slid 
 
 The origin must sit on the ART's feet row, not the frame's bottom edge: measure the trim box (`vg asset sprite-baseline <png> --frame WxH --json <out>`) and set `originY = (trimY + trimH + 0.5) / frameH` — a mis-set origin is why shadows and collision look "detached".
 
-## Anti-Patterns to Avoid
+## Anti-patterns
 
 | Anti-pattern                                                    | Why it hurts                                                         | Better                                                        |
 | --------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -365,7 +365,7 @@ The origin must sit on the ART's feet row, not the frame's bottom edge: measure 
 | Relying on a `Container`'s depth for input hit-testing          | Hit-test uses each object's OWN depth; a veil at N eats the click    | `setDepth(N+1)` on the interactive children themselves        |
 | Bare `localStorage` reads/writes                                | Throws in sandboxed iframes (games embed in the web app) → boot-dead | Wrap every access in `try/catch`, fall back to in-memory      |
 
-## Variation Guidance
+## Variation guidance
 
 Don't converge on a single setup — choose per context. What varies is the architecture, not the rigor (always measure assets and check batching costs):
 

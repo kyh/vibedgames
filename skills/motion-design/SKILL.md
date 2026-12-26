@@ -1,9 +1,9 @@
 ---
 name: motion-design
-description: Stage Phaser button feedback, rewards, transitions and HUD animation with responsive timing, interruption and reduced motion.
+description: "Stage Phaser button feedback, rewards, transitions and HUD animation with responsive timing, interruption and reduced motion. Use when buttons, score changes or screen changes feel abrupt or lifeless."
 ---
 
-# Motion for game UI
+# Animate the UI
 
 Identify what changed, where the player should look and when they can act
 again. Use a single focal motion per event. Keep score and controls readable.

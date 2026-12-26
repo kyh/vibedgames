@@ -1,9 +1,9 @@
 ---
 name: cinematography
-description: "Write cinematic image and video prompts for `vg generate`: shot language, camera movement, lighting, lenses, colour grade, blocking."
+description: "Write cinematic image and video prompts for `vg generate`: shot language, camera movement, lighting, lenses, colour grade, blocking. Use when a shot needs direction, or generated images and clips look generic."
 ---
 
-# Cinematography with `vg generate`
+# Direct shots
 
 Use this skill when the user needs cinematic direction, not generic "make it
 cinematic" prompting. Load references as needed:
@@ -69,7 +69,7 @@ names the task, the catalog names the model. With no model named:
 - Character continuity: `character-design` first, then this skill's variable
   block.
 
-## Quality bar
+## Done means
 
 Before returning, check:
 

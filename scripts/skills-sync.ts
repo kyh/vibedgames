@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { checkSkillRefs, reportSkillRefs } from "./check-skill-refs.ts";
+import { checkSkillPattern } from "./check-skill-pattern.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SKILLS = path.join(ROOT, "skills");
@@ -73,6 +74,8 @@ console.log(`  ${linked} skills linked`);
 console.log();
 
 const refs = checkSkillRefs(ROOT);
+
+refs.issues.push(...checkSkillPattern(ROOT));
 
 if (!reportSkillRefs(refs, ROOT)) {
   process.exitCode = 1;

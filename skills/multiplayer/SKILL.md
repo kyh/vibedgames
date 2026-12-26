@@ -1,9 +1,9 @@
 ---
 name: multiplayer
-description: "Add online multiplayer — shared state, per-player state, events, host authority — to a browser game with @vibedgames/multiplayer."
+description: "Add online multiplayer — shared state, per-player state, events, host authority — to a browser game with @vibedgames/multiplayer. Use when people should play together online, or when an online game lags, jitters or drifts apart."
 ---
 
-# Vibedgames Multiplayer
+# Add multiplayer
 
 Add real-time multiplayer to any browser game with `@vibedgames/multiplayer`.
 
@@ -209,7 +209,7 @@ setSpawn(SPAWNS[idx]);
 
 `initialState` is applied by the first host of a still-empty room and never re-applied on host migration (≥ 0.2.0), so a promoted guest can't wipe the live round. It must be a static literal, though: a random map or `startedAt: Date.now()` is seeded by the host behind an "already seeded?" guard — see [references/architecture.md](references/architecture.md) → Seeding host-side.
 
-## Pointers
+## References
 
 - [references/react.md](references/react.md) — React hooks: `useMultiplayerRoom`/`useMultiplayerState`/`usePlayerState`, targeted + coalesced events, room metadata. Open for a React game.
 - [references/engines.md](references/engines.md) — `MultiplayerClient` in a game loop, read-vs-subscribe rule, Phaser and Three.js examples. Open for any non-React game.
@@ -298,6 +298,6 @@ phone in the room. Until then, the feature is "works locally".
 
 `vg deploy ./dist --slug my-game` → live at `https://my-game.vibedgames.com`; the party server is shared infrastructure. See the `deploy` skill for the full flow (use `npx -y vibedgames@latest deploy` if `vg` isn't on PATH).
 
-## See also
+## Related skills
 
 - `gamepad` (`@vibedgames/gamepad`) — on-screen touch controls (virtual joystick + buttons) so the multiplayer game is playable on phones, not just desktop.

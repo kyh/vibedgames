@@ -1,9 +1,9 @@
 ---
 name: game-playbook
-description: "Build a browser game end to end from a one-line idea, plus the craft checklist that separates a tech demo from something fun."
+description: "Build a browser game end to end from a one-line idea, plus the craft checklist that separates a tech demo from something fun. Use when starting a game, or when a build runs but still feels like a demo."
 ---
 
-# Crafting a great game
+# Make a great game
 
 For custom 3D game assets, follow the `blender` skill from a private scene through visual checks and GLB export.
 
@@ -242,7 +242,9 @@ that depends on the choice. For action games, select from these techniques.
 - **Readable HUD**: monospace/tabular numbers, hearts for HP, a clear
   win/lose banner. Surface connection state for multiplayer.
 
-## Anti-patterns (what makes a game feel cheap)
+## Anti-patterns
+
+What makes a game feel cheap:
 
 - Shipping demo controls, text or temporary shapes.
 - Movement with **no feedback** — no shake, no particles, no knockback, no
@@ -261,7 +263,13 @@ that depends on the choice. For action games, select from these techniques.
   or feeding a reference screenshot in as an image input. Describe the look;
   refs are for review only.
 
-## Deep modules
+## Watch a first-time player
+
+Have someone new attempt a round or milestone without hints from
+the builder. Record where they hesitated, how they recognized the result
+and whether they could start again. Report any missing playtest evidence.
+
+## Related skills
 
 This playbook is the index; when a step needs real depth, load the module:
 
@@ -287,8 +295,9 @@ This playbook is the index; when a step needs real depth, load the module:
   loudness per family, generated banks, QA without ears.
 - `look` — 3D art direction: reference as pass/fail statements, tone curve,
   fog and horizon, grade, honest materials, lighting characters can read in.
-- `make-realistic` — flat 3D scene to realistic, in twelve ordered passes with
-  the code for each.
+- `make-style` — which visual styles there are and how to make a game look like
+  each: realistic, cel, low-poly, comic, woodblock print, pixelated, neon, 1-bit, PS1. One
+  file per style, with code for three.js and Phaser. Choose before the first asset.
 - `pixel-look` — pixel-art direction: internal resolution, clusters,
   value planes, one shared palette, parallax depth, light that stays on its
   layer, measured bars.
@@ -305,9 +314,3 @@ This playbook is the index; when a step needs real depth, load the module:
 
 The bar, the captures and the critic loop live in `game-review`'s
 references (`visual-bar.md`, `critic-loop.md`, `quality-bar.md`).
-
-## Remember
-
-Watch a first-time player attempt a round or milestone without hints from
-the builder. Record where they hesitated, how they recognized the result
-and whether they could start again. Report any missing playtest evidence.

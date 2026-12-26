@@ -142,12 +142,12 @@ export const checkSkillRefs = (root: string = DEFAULT_ROOT) => {
 /** Pretty-print issues relative to `root`. Returns true when clean. */
 export const reportSkillRefs = (result: SkillRefReport, root: string = DEFAULT_ROOT) => {
   if (result.issues.length === 0) {
-    console.log(`✓ skill references OK (${result.fileCount} markdown files checked)`);
+    console.log(`✓ skill references and pattern OK (${result.fileCount} markdown files checked)`);
 
     return true;
   }
 
-  console.error(`✗ ${result.issues.length} broken skill reference(s):\n`);
+  console.error(`✗ ${result.issues.length} skill problem(s):\n`);
 
   for (const i of result.issues) {
     console.error(`  ${i.file.replace(`${root}/`, "")}`);
