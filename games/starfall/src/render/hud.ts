@@ -35,6 +35,7 @@ import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { inWorld } from "../sys/geometry.ts";
 import type { Progression } from "../sys/progression.ts";
+import type { Rocks } from "../sys/rocks.ts";
 import type { Shield } from "../sys/shield.ts";
 import { BattleBeatDirector } from "./battle-beat.ts";
 import { BossEncounters } from "./boss-encounters.ts";
@@ -43,6 +44,8 @@ import { fmtPts, ordinal, setAttribute, setText } from "./hud-dom.ts";
 import type { Layers } from "./layers.ts";
 import { drawMinimapItem, drawMinimapWorld } from "./minimap.ts";
 import type { MinimapFrame } from "./minimap.ts";
+import { MinimapRock } from "./minimap-rock.ts";
+import { OreHud } from "./ore-hud.ts";
 import type { ShipView } from "./ship-view.ts";
 import { hexCss } from "./tint.ts";
 
@@ -55,11 +58,19 @@ export interface HudDeps {
   progress: Progression;
   shield: Shield;
   shipView: ShipView;
+  rocks: Rocks;
+  scene: Phaser.Scene;
 }
 
 /** The DOM HUD and minimap: boss bar, weapon/shield/mod/boost/combo readouts, player count, the death overlay with recovery card, sector standings/recap, and the battle presentation directors. */
 export class Hud {
   private readonly flightHud = new FlightHud();
+
+  private readonly oreHud = new OreHud();
+
+  readonly minimapRock: MinimapRock;
+
+  private readonly rocks: Rocks;
 
   /** Session-local best completed-sector score (solo recap/pulse comparison;
    *  no persistence this cycle). */
@@ -159,6 +170,8 @@ export class Hud {
     this.progress = deps.progress;
     this.shield = deps.shield;
     this.shipView = deps.shipView;
+    this.rocks = deps.rocks;
+    this.minimapRock = new MinimapRock(deps.scene, deps.rocks.terrain, MINIMAP_W);
   }
 
   /** Resolve the HUD's DOM (owned by index.html) once, at scene create. */
@@ -195,12 +208,19 @@ export class Hud {
     g.clear();
 
     if (this.link.trailer || !this.link.started) {
+      this.minimapRock.hide();
+
       return;
     }
 
     const x0 = this.scale.width - MINIMAP_W - MINIMAP_PAD - this.layers.safeInset.right;
     const y0 = this.scale.height - MINIMAP_H - MINIMAP_PAD - this.layers.safeInset.bottom;
-    g.fillStyle(0x00_00_00, 0.6).fillRoundedRect(x0, y0, MINIMAP_W, MINIMAP_H, 4);
+    this.minimapRock.show(x0, y0, now);
+
+    if (!this.minimapRock.image.visible) {
+      g.fillStyle(0x00_00_00, 0.6).fillRoundedRect(x0, y0, MINIMAP_W, MINIMAP_H, 4);
+    }
+
     g.lineStyle(1, 0xff_ff_ff, 0.15).strokeRoundedRect(x0, y0, MINIMAP_W, MINIMAP_H, 4);
 
     const map: MinimapFrame = {
@@ -440,6 +460,7 @@ export class Hud {
     );
 
     this.updateBossBar(boss ?? null, presentation);
+    this.oreHud.update(this.rocks, presentation && this.pilot.spawned && !this.link.paused, now);
     const inFlight = presentation && this.pilot.spawned && this.pilot.alive && !this.link.paused;
 
     if (inFlight) {

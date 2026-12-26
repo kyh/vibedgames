@@ -104,7 +104,10 @@ const assertTicking = async (page: Page, ms: number, label: string) => {
 
   const b = await read();
 
-  assert.ok(b[0] > a[0] && b[1] !== a[1], `${label}: world frozen`);
+  assert.ok(
+    b[0] > a[0] && b[1] !== a[1],
+    `${label}: world frozen (${a.join("/")} → ${b.join("/")})`,
+  );
 };
 
 const errors: string[] = [];
@@ -142,6 +145,8 @@ const join = async (browser: Browser, url: string, name: string, expectHost: boo
   return page;
 };
 
+const rockAt = ([x, y]: readonly [number, number]) => window.__starfall?.rock(x, y) ?? 0;
+
 interface Presence {
   present: boolean;
   alive?: boolean;
@@ -163,6 +168,39 @@ const seesPeer = async (page: Page, id: string, want: Presence, label: string) =
     label,
     [id, want] as const,
   );
+
+const CHUNK_PX = 320;
+const MAP_PX = 13_440;
+
+const solidChunk = () => {
+  const rock = window.__starfall?.rock;
+
+  for (let id = 0; id < 42 * 42; id += 1) {
+    const [x, y] = [(id % 42) * 320, Math.floor(id / 42) * 320];
+
+    const solid = [10, 90, 170, 250, 310].every((dx) =>
+      [10, 90, 170, 250, 310].every((dy) => (rock?.(x + dx, y + dy) ?? 0) > 20),
+    );
+
+    if (solid) {
+      return { id, x, y };
+    }
+  }
+
+  return null;
+};
+
+const rockOver = ([x0, y0, size, gap]: readonly [number, number, number, number]) => {
+  const out: number[] = [];
+
+  for (let y = y0 + gap / 2; y < y0 + size; y += gap) {
+    for (let x = x0 + gap / 2; x < x0 + size; x += gap) {
+      out.push(window.__starfall?.rock(x, y) ?? 0);
+    }
+  }
+
+  return out;
+};
 
 const step = (name: string, note?: string) => {
   console.log(`PASS ${name}${note !== undefined && note !== "" ? ` — ${note}` : ""}`);
@@ -222,6 +260,44 @@ try {
   );
   step("gameplay events cross the wire");
 
+  const face = await guest.evaluate(
+    ([x, y]) => window.__starfall?.survey(x, y, 1500).face ?? null,
+    [g.x, g.y] as const,
+  );
+
+  assert.ok(face, "no rock near the guest");
+  const pit = [face.x, face.y] as const;
+  const solid = await guest.evaluate(rockAt, pit);
+  assert.ok(solid > 0 && (await host.evaluate(rockAt, pit)) === solid, "same rock on both");
+  await guest.evaluate(([x, y]) => {
+    for (let i = 0; i < 6; i += 1) {
+      window.__starfall?.cut(x, y, 60, 40);
+    }
+  }, pit);
+  const opened = await guest.evaluate(rockAt, pit);
+  assert.ok(opened <= 0, "the guest cut the rock open");
+  await untilArg(
+    host,
+    ([x, y, want]) => window.__starfall?.rock(x, y) === want,
+    "host sees the guest's cut",
+    [...pit, opened] as const,
+  );
+  step("one player's digging opens the rock for everyone");
+
+  const seam = await host.evaluate(solidChunk);
+  assert.ok(seam, "no solid chunk on the map");
+
+  const digging = await host.evaluate(({ x, y }) => {
+    let n = 0;
+
+    return Number(
+      setInterval(() => {
+        n += 1;
+        window.__starfall?.cut(x + 60 + ((n * 67) % 200), y + 60 + ((n * 41) % 200), 60, 2);
+      }, 60),
+    );
+  }, seam);
+
   const railgunId = await host.evaluate(
     ([x, y]) => window.__starfall?.spawnItem("weapon", "RAILGUN", x, y) ?? null,
     [g.x, g.y] as const,
@@ -272,6 +348,7 @@ try {
       { id: hostId, name: "host", other: guest, page: host },
     ],
     async ({ id, name, other, page }) => {
+      await until(page, () => window.__starfall?.summary().alive, `${name} alive`);
       await page.evaluate(() => window.__starfall?.setShield(0));
       await until(page, () => window.__starfall?.summary().alive === false, `${name} died`);
       await seesPeer(other, id, { alive: false, present: true }, `${name} death seen`);
@@ -281,6 +358,30 @@ try {
   );
 
   step("restart from each side", "death → re-entry (no rematch concept)");
+
+  await untilArg(
+    host,
+    (chunk) =>
+      JSON.stringify(window.__starfall?.client?.sharedState?.tr ?? {}).includes(`"${chunk}":`),
+    "host saved a chunk it was still digging",
+    seam.id,
+    40_000,
+  );
+  await host.evaluate((timer) => {
+    clearInterval(timer);
+  }, digging);
+  const dug = await host.evaluate(rockOver, [seam.x, seam.y, CHUNK_PX, 20] as const);
+  await poll(
+    async () => await guest.evaluate(rockOver, [seam.x, seam.y, CHUNK_PX, 20] as const),
+    (seen) => seen.every((v, i) => v === dug[i]),
+    { intervalMs: 200, timeoutMs: 6000 },
+  );
+  assert.deepEqual(
+    await guest.evaluate(rockOver, [seam.x, seam.y, CHUNK_PX, 20] as const),
+    dug,
+    "a save wore the guest's rock twice",
+  );
+  step("a save taken mid-dig leaves both with the same rock");
 
   const h = await ship(host);
 
@@ -333,6 +434,12 @@ try {
     bossId,
   );
   await seesPeer(guest, lateId, { present: true }, "new host sees late joiner");
+  await untilArg(
+    late,
+    ([x, y, want]) => window.__starfall?.rock(x, y) === want,
+    "late joiner gets the worn rock",
+    [...pit, opened] as const,
+  );
   step("late join");
 
   await dropLink(late, 1500);
@@ -391,6 +498,54 @@ try {
     [bossId, before ?? null] as const,
   );
   step("reconnect: prediction during blip, host continuity");
+
+  const whole = [0, 0, MAP_PX, 60] as const;
+
+  const standing = async () => {
+    const all = await guest.evaluate(rockOver, whole);
+
+    return all.filter((v) => v > 0).length;
+  };
+
+  const intact = await standing();
+
+  const bait = await guest.evaluate(
+    ([x, y]) => window.__starfall?.spawnEnemy("drone", x + 500, y) ?? null,
+    [h.x, h.y] as const,
+  );
+
+  await untilArg(
+    late,
+    (id) => window.__starfall?.scene.world.enemies.some((e) => e.id === id),
+    "bait on the tampered client",
+    bait,
+  );
+
+  await late.evaluate((id) => {
+    const client = window.__starfall?.client;
+    const t = (client?.serverNow() ?? 0) - 5000;
+
+    for (let y = 200; y < 13_440; y += 400) {
+      const c: number[] = [];
+
+      for (let x = 200; x < 13_440; x += 400) {
+        c.push(x, y, 460, 62, x, y, 460, 62);
+      }
+
+      client?.sendEvent("cut", { c, t });
+    }
+
+    window.__starfall?.scene.netSendEvent("intents", { h: [["e", id, 1e6]] });
+  }, bait);
+  await untilArg(
+    guest,
+    (id) => window.__starfall?.scene.world.enemies.some((e) => e.id === id) !== true,
+    "the tampered client's messages arrived",
+    bait,
+  );
+  const left = (await standing()) / intact;
+  assert.ok(left < 1 && left > 0.8, `one tampered client left ${left} of the rock standing`);
+  step("one tampered client cannot wipe the map");
 
   assert.deepEqual(errors, [], "console errors");
   console.log("PASS no console errors on any client");

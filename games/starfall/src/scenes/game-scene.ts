@@ -35,30 +35,31 @@ import { createLayers } from "../render/layers.ts";
 import type { Layers } from "../render/layers.ts";
 import { ShipView } from "../render/ship-view.ts";
 import { Starfield } from "../render/starfield.ts";
+import { TerrainView } from "../render/terrain-view.ts";
 import { TraumaCamera } from "../render/trauma-camera.ts";
 import { enemyHullPoints, shipHullPoints } from "../render/vector-shapes.ts";
 import { WorldView } from "../render/world-view.ts";
 import { now as simNow, pauseClock, resumeClock } from "../shared/clock.ts";
 import {
   baseWeaponForLevel,
-  INITIAL_SPAWN_CENTER_FRAC,
   INVULNERABLE_MS,
   JOYSTICK_DEAD_ZONE,
   JOYSTICK_KNOB_RADIUS,
   JOYSTICK_RADIUS,
   NITRO_ACCEL_MULT,
   NITRO_MAX_SPEED_MULT,
-  randomWorldPoint,
   RESPAWN_ASTEROID_MIN_R,
   RESPAWN_ATTEMPTS,
   RESPAWN_CLEARANCE,
-  RESPAWN_EDGE_MARGIN,
+  RESPAWN_RING_MAX,
+  RESPAWN_RING_MIN,
   SHIELD_MAX,
   SHIP_ACCEL,
   SHIP_BRAKE_DRAG,
   SHIP_DEAD_ZONE,
   SHIP_DRAG,
   SHIP_MAX_SPEED,
+  SHIP_RADIUS,
   SHIP_THRUST_RAMP,
   OPENING_ROCK_COUNT,
   spawnOpeningAsteroid,
@@ -80,6 +81,7 @@ import { publishStarfallPlaytest } from "../sys/playtest-manifest.ts";
 import { senseSurroundings } from "../sys/playtest-sense.ts";
 import { Progression } from "../sys/progression.ts";
 import { RemoteFire } from "../sys/remote-fire.ts";
+import { Rocks } from "../sys/rocks.ts";
 import { Shield } from "../sys/shield.ts";
 import { ShooterHits } from "../sys/shooter-hits.ts";
 import { Weapons } from "../sys/weapons.ts";
@@ -89,7 +91,7 @@ const MULTIPLAYER_HOST = import.meta.env.DEV
   ? "http://localhost:8787"
   : "https://party.vibedgames.com";
 
-const ROOM_DEFAULT = "starfall-arena-v10";
+const ROOM_DEFAULT = "starfall-arena-v11";
 
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
 const ROOM = ROOM_PARAM === null || ROOM_PARAM === "" ? ROOM_DEFAULT : ROOM_PARAM;
@@ -105,8 +107,11 @@ const PAD_STICK_DEAD_ZONE = 0.15;
 const CAMERA_REF_WIDTH = 1100;
 const CAMERA_MIN_ZOOM = 0.9;
 
-const initialSpawnInset = (dim: number, halfView: number) =>
-  Math.min(Math.max(dim * INITIAL_SPAWN_CENTER_FRAC, halfView + RESPAWN_EDGE_MARGIN), dim / 2);
+const HULL_STEP = 6;
+
+const SPAWN_ROOM = 90;
+
+const TRAILER = new URLSearchParams(location.search).has("trailer");
 
 /** Everything the DEV harness (dev/dev-hooks.ts) and the trailer stage
  *  (trailer/trailer-stage.ts) drive. Gameplay code never reads this; it is
@@ -132,6 +137,7 @@ export interface SceneInternals {
   ai: EnemyAi;
   host: HostDirector;
   sync: WorldSync;
+  rocks: Rocks;
   cameras: Phaser.Cameras.Scene2D.CameraManager;
   tweens: Phaser.Tweens.TweenManager;
   forceOfflineSolo: () => void;
@@ -146,6 +152,7 @@ export class GameScene extends Scene {
     },
     onClaim: (key, owner) => {
       this.pickups.onClaim(key, owner);
+      this.rocks.onClaim(key, owner);
     },
   });
   private readonly roster = new PeerRoster(this.link);
@@ -169,6 +176,8 @@ export class GameScene extends Scene {
   private ai!: EnemyAi;
   private host!: HostDirector;
   private sync!: WorldSync;
+  private rocks!: Rocks;
+  private terrainView!: TerrainView;
   private starfield!: Starfield;
   private barrier!: EnergyBarrier;
   private fx!: FxPool;
@@ -231,13 +240,11 @@ export class GameScene extends Scene {
     this.layers = createLayers(this);
     this.wireCollaborators();
     this.hud.bind();
+    this.link.bareStage = TRAILER;
     this.link.connect({
       host: MULTIPLAYER_HOST,
       maxPlayers: STARFALL_MAX_PLAYERS,
-      offline:
-        isOfflineRequested() ||
-        isPlaytestRequested() ||
-        new URLSearchParams(location.search).has("trailer"),
+      offline: isOfflineRequested() || isPlaytestRequested() || TRAILER,
       onUpdate: () => {
         const perfNow = performance.now();
         this.roster.ingest(perfNow);
@@ -348,7 +355,9 @@ export class GameScene extends Scene {
       pilot,
       trauma,
     });
-    this.ai = new EnemyAi({ world });
+    this.rocks = new Rocks({ fx, link, pilot, progress: this.progress, roster, world });
+    this.terrainView = new TerrainView(this, this.rocks);
+    this.ai = new EnemyAi({ rocks: this.rocks, world });
     this.hostCombat = new HostCombat({
       ai: this.ai,
       hooks: {
@@ -368,6 +377,7 @@ export class GameScene extends Scene {
       link,
       pilot,
       progress: this.progress,
+      rocks: this.rocks,
       roster,
       world,
     });
@@ -388,6 +398,7 @@ export class GameScene extends Scene {
       intents,
       link,
       pilot,
+      rocks: this.rocks,
       trauma,
       view: this.view,
       world,
@@ -404,6 +415,7 @@ export class GameScene extends Scene {
       link,
       pilot,
       progress: this.progress,
+      rocks: this.rocks,
       sim: this.sim,
       trauma,
       view: this.view,
@@ -476,7 +488,9 @@ export class GameScene extends Scene {
       link,
       pilot,
       progress: this.progress,
+      rocks: this.rocks,
       scale: this.scale,
+      scene: this,
       shield: this.shield,
       shipView: this.shipView,
       world,
@@ -496,6 +510,7 @@ export class GameScene extends Scene {
       pilot,
       progress: this.progress,
       remoteFire: this.remoteFire,
+      rocks: this.rocks,
       shield: this.shield,
       sync: this.sync,
       weapons: this.weapons,
@@ -523,6 +538,7 @@ export class GameScene extends Scene {
       pilot: this.pilot,
       progress: this.progress,
       remoteFire: this.remoteFire,
+      rocks: this.rocks,
       shield: this.shield,
       shipView: this.shipView,
       sync: this.sync,
@@ -552,6 +568,7 @@ export class GameScene extends Scene {
     this.starfield.update(dt, time);
     this.barrier.update(time, this.world.playW, this.world.playH);
     this.sync.ensureSeeded();
+    this.rocks.sync(simNow());
 
     if (!this.link.started) {
       this.attract?.update(dt, this.time.now);
@@ -560,6 +577,7 @@ export class GameScene extends Scene {
     if (!this.link.live) {
       this.hud.updateBattlePresentation(simNow());
       this.fx.update(dt, this.time.now);
+      this.terrainView.update(simNow(), this.hull());
       this.syncScreenUi();
       this.publishDiag();
 
@@ -586,6 +604,7 @@ export class GameScene extends Scene {
     this.shield.detectIncomingDamage(now, dt);
     this.pickups.pickupItems(now);
     this.pickups.collectShards(now);
+    this.rocks.scoop(now);
     this.beacon.tickBeaconClient(now);
     this.shield.tickShield(now, dt);
 
@@ -605,6 +624,7 @@ export class GameScene extends Scene {
     this.hud.tickSector(now);
     this.intents.flush(this.link);
     this.net.netSend(elapsedMs, now);
+    this.rocks.share(elapsedMs, now);
 
     if (stepped) {
       this.stepper.drawBetween(this.world);
@@ -628,11 +648,16 @@ export class GameScene extends Scene {
     this.hud.drawMinimap(now);
     this.link.trailer?.frame?.();
     this.updateCamera(dt, time);
+    this.terrainView.update(now, this.hull());
     this.syncScreenUi();
     this.hud.updateBattlePresentation(now);
     this.hud.updateHud(now);
     this.stepper.restore();
     this.publishDiag();
+  }
+
+  private hull() {
+    return { x: this.pilot.shipX, y: this.pilot.shipY } satisfies Vec;
   }
 
   private stepWorld(now: number, perfNow: number, elapsedMs: number, dt: number) {
@@ -754,6 +779,7 @@ export class GameScene extends Scene {
     reseed(seed);
     this.link.goOffline();
     this.sync.offlineSeeded = false;
+    this.rocks.restart();
     this.sync.ensureSeeded();
     this.host.restart();
     this.progress.restart();
@@ -773,6 +799,7 @@ export class GameScene extends Scene {
     diag.player.speed = Math.hypot(this.pilot.shipVX, this.pilot.shipVY);
     diag.entities = this.world.enemies.length + this.world.asteroids.length;
     diag.beams = this.weapons.beams.length;
+    diag.ore = [...this.rocks.scooped.values()].reduce((sum, n) => sum + n, 0);
     this.publishNet();
 
     if (PLAYTEST_SURFACE) {
@@ -834,7 +861,7 @@ export class GameScene extends Scene {
     diag.view.w = cam.width;
     diag.view.h = cam.height;
     diag.view.zoom = cam.zoom;
-    senseSurroundings(diag, { now, pilot, world: this.world });
+    senseSurroundings(diag, { now, pilot, terrain: this.rocks.terrain, world: this.world });
   }
 
   private freezeSim() {
@@ -904,19 +931,13 @@ export class GameScene extends Scene {
       this.link.paused ||
       this.pilot.spawned ||
       this.link.myId === null ||
-      this.link.myId === ""
+      this.link.myId === "" ||
+      !this.rocks.terrain.ready
     ) {
       return;
     }
 
-    const cam = this.cameras.main;
-    const { playW, playH } = this.world;
-
-    const pos = this.pickRespawnPoint(
-      initialSpawnInset(playW, cam.width / 2 / cam.zoom),
-      initialSpawnInset(playH, cam.height / 2 / cam.zoom),
-    );
-
+    const pos = this.pickRespawnPoint();
     this.pilot.shipX = pos.x;
     this.pilot.shipY = pos.y;
     this.pilot.spawned = true;
@@ -933,10 +954,6 @@ export class GameScene extends Scene {
     if (!this.link.offline && !this.link.amHost) {
       this.openingRocksSeeded = true;
 
-      return;
-    }
-
-    if (this.world.asteroids.length === 0) {
       return;
     }
 
@@ -960,7 +977,9 @@ export class GameScene extends Scene {
         this.world.playH - 40,
       );
 
-      this.world.asteroids.push(spawnOpeningAsteroid(x, y));
+      if (this.rocks.terrain.openAround(x, y, 40)) {
+        this.world.asteroids.push(spawnOpeningAsteroid(x, y));
+      }
     }
 
     this.openingRocksSeeded = true;
@@ -993,13 +1012,15 @@ export class GameScene extends Scene {
     this.net.pushMyState(now);
   }
 
-  private pickRespawnPoint(marginX = RESPAWN_EDGE_MARGIN, marginY = marginX) {
-    const { playW, playH } = this.world;
-    let best = randomWorldPoint(marginX, marginY, playW, playH);
+  private pickRespawnPoint() {
+    const mid: Vec = { x: this.world.playW / 2, y: this.world.playH / 2 };
+    let best = mid;
     let bestClearance = -1;
 
     for (let i = 0; i < RESPAWN_ATTEMPTS; i += 1) {
-      const p = randomWorldPoint(marginX, marginY, playW, playH);
+      const p =
+        this.rocks.openRing(mid, RESPAWN_RING_MIN, RESPAWN_RING_MAX, SPAWN_ROOM, rand) ?? mid;
+
       let minD = Infinity;
 
       for (const e of this.world.enemies) {
@@ -1071,8 +1092,7 @@ export class GameScene extends Scene {
       this.pilot.shipVY *= k;
     }
 
-    this.pilot.shipX += this.pilot.shipVX * dt;
-    this.pilot.shipY += this.pilot.shipVY * dt;
+    this.moveHull(dt);
 
     if (this.pilot.shipX < 0 || this.pilot.shipX > this.world.playW) {
       this.pilot.shipX = PhaserMath.Clamp(this.pilot.shipX, 0, this.world.playW);
@@ -1083,6 +1103,29 @@ export class GameScene extends Scene {
       this.pilot.shipY = PhaserMath.Clamp(this.pilot.shipY, 0, this.world.playH);
       this.pilot.shipVY = 0;
     }
+  }
+
+  private moveHull(dt: number) {
+    const { pilot } = this;
+    const { terrain } = this.rocks;
+    const dist = Math.hypot(pilot.shipVX, pilot.shipVY) * dt;
+    const steps = Math.max(1, Math.ceil(dist / HULL_STEP));
+    const body = this.hull();
+
+    for (let i = 0; i < steps; i += 1) {
+      body.x += (pilot.shipVX * dt) / steps;
+      body.y += (pilot.shipVY * dt) / steps;
+      const n = terrain.pushOut(body, SHIP_RADIUS);
+      const into = n ? pilot.shipVX * n.x + pilot.shipVY * n.y : 0;
+
+      if (n && into < 0) {
+        pilot.shipVX -= n.x * into;
+        pilot.shipVY -= n.y * into;
+      }
+    }
+
+    pilot.shipX = body.x;
+    pilot.shipY = body.y;
   }
 
   private steerVector() {
@@ -1227,7 +1270,12 @@ export class GameScene extends Scene {
     const x = cx - (cx * cos + cy * sin) / zoom;
     const y = cy + (cx * sin - cy * cos) / zoom;
 
-    for (const obj of [this.layers.minimapGfx, this.layers.flashRect, this.barrier.vignette]) {
+    for (const obj of [
+      this.hud.minimapRock.image,
+      this.layers.minimapGfx,
+      this.layers.flashRect,
+      this.barrier.vignette,
+    ]) {
       obj
         .setPosition(x, y)
         .setRotation(-rot)

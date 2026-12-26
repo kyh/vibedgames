@@ -1,5 +1,5 @@
 import { now as simNow } from "../shared/clock.ts";
-import { BASE_WORLD_H, BASE_WORLD_W } from "../shared/constants.ts";
+import { WORLD_H, WORLD_W } from "../shared/constants.ts";
 import type { SharedState } from "../shared/constants.ts";
 
 /** Index an entity array by id (reconcile does many find-by-id lookups). */
@@ -29,9 +29,10 @@ export const emptyShared: () => SharedState = () => ({
   enemies: [],
   enemyShots: [],
   items: [],
-  playH: BASE_WORLD_H,
-  playW: BASE_WORLD_W,
+  playH: WORLD_H,
+  playW: WORLD_W,
   pulls: [],
+  rockSeed: null,
   sectorBossIdx: -1,
   shards: [],
   ufo: null,
@@ -50,6 +51,7 @@ export const adoptShared = (target: SharedState, next: SharedState) => {
   target.playH = next.playH;
   target.playW = next.playW;
   target.pulls = next.pulls;
+  target.rockSeed = next.rockSeed;
   target.sectorBossIdx = next.sectorBossIdx;
   target.shards = next.shards;
   target.ufo = next.ufo;

@@ -52,6 +52,28 @@
         justify-content: space-between;
         align-items: flex-start;
       }
+      /* Rock runs behind the readouts: a soft dark pool keeps them legible. */
+      #hudleft,
+      #hudright {
+        position: relative;
+      }
+      #hudleft::before,
+      #hudright::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: -30px -60px -34px -40px;
+        background: radial-gradient(
+          ellipse 62% 62% at 34% 40%,
+          rgba(2, 5, 14, 0.82),
+          rgba(2, 5, 14, 0.6) 45%,
+          rgba(2, 5, 14, 0) 100%
+        );
+      }
+      #hudright::before {
+        inset: -30px -40px -34px -60px;
+        transform: scaleX(-1);
+      }
       #hudleft {
         width: min(220px, 44vw);
       }
@@ -104,6 +126,35 @@
         width: 0;
         height: 100%;
         background: #9cbbd5;
+      }
+      #ore {
+        display: flex;
+        gap: 11px;
+        margin-top: 6px;
+        color: #d1deeb;
+        font:
+          11px/1.3 ui-monospace,
+          "SF Mono",
+          Menlo,
+          monospace;
+        font-variant-numeric: tabular-nums;
+      }
+      #ore[hidden] {
+        display: none;
+      }
+      #ore span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      #ore i {
+        width: 6px;
+        height: 6px;
+        transition: transform 160ms ease-out;
+      }
+      #ore .pop i {
+        transform: scale(1.7);
+        transition: none;
       }
       #weapon-mastery {
         margin-top: 4px;
@@ -747,6 +798,7 @@
           <span id="flight-xp"></span>
           <span id="flight-xp-track" aria-hidden="true"><span id="flight-xp-fill"></span></span>
         </div>
+        <div id="ore" hidden></div>
         <div id="shield">
           <div id="shieldrow">
             <span>shield</span>

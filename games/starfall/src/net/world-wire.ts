@@ -46,6 +46,8 @@ import type { WireRecord, WireValue } from "./wire-read.ts";
  *   goes even when empty: its `t` is the share's stamp, which times the
  *   host's stream on every guest (net/world-sync.ts).
  * - `playW`, `playH`, `sectorBossIdx`: primitives.
+ * - `ts`: the seed every client builds the same rock from; `tr`: the chunks of
+ *   it worn away since, written by the host's Rocks (sys/rocks.ts).
  * - `sb`: every present player's sector score, `[id, pts, id, pts, …]`,
  *   relayed a couple of times a second (HostDirector) — only the host sees
  *   every player, and guests rank the ones out of their interest range by
@@ -67,6 +69,7 @@ export const UFO_KEY = "uf";
 export const BEACON_KEY = "bc";
 export const DETAILS_KEY = "ec";
 export const HOT_KEY = "en";
+export const ROCK_SEED_KEY = "ts";
 export const STANDINGS_KEY = "sb";
 
 /** A mover whose position strays this far from the line its row describes
@@ -211,6 +214,7 @@ export const encodeWorld = (w: SharedState, now: number, stamp: number, room: Wi
     playH: w.playH,
     playW: w.playW,
     sectorBossIdx: w.sectorBossIdx,
+    [ROCK_SEED_KEY]: w.rockSeed,
   };
 
   patch[ASTEROIDS_KEY] = encodeMovers(room, at, {
