@@ -1,14 +1,15 @@
 import type Phaser from "phaser";
-import { TintModes } from "phaser";
+import { BlendModes, TintModes } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
 import type { BossWarning } from "../audio/sfx.ts";
 import { interp } from "../config.ts";
+import { midriff } from "../data/bosses.ts";
 import { showActorPose } from "../data/actor-animation.ts";
 import { BossActing } from "../data/actor-presentation.ts";
 import type { BossAction } from "../data/actor-presentation.ts";
 import type { BossPose } from "../net/snapshot.ts";
-import { afterImage, debris, dust } from "../sys/fx.ts";
+import { afterImage, debris, dust, ensureGlow, smoulder } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { NavPoint } from "../sys/nav.ts";
 import { BossBody, CHARGE_AT, ERUPT, HUNT_END, JUMP_AT, PUNCH_AT, SINK } from "./boss-body.ts";
@@ -16,7 +17,7 @@ import type { BossState } from "./boss-body.ts";
 
 const TELL = 0xff_4d_6d;
 const DEPTH = 9;
-const FEET = 130 / 160;
+const FEET = 170 / 200;
 const BLINK = 50;
 const BLINK_GAP = 280;
 const EARTH = 0x0a_0c_11;
@@ -24,6 +25,9 @@ const ALARM_LOW = 14;
 const ALARM_HIGH = 34;
 
 const GHOST_EVERY = 3 / 60;
+const GLOW_PX = 48;
+const MOTE_GAP = 70;
+const DARK: ReadonlySet<BossState> = new Set(["dead", "intro"]);
 
 const WARNED: ReadonlyMap<BossState, BossWarning> = new Map([
   ["burrow", "boss-deep"],
@@ -51,6 +55,8 @@ export class Boss {
   private lastT = 0;
   private was: BossState = "intro";
   private readonly acting: BossActing;
+  private readonly light: Phaser.GameObjects.Image;
+  private motedAt = 0;
   private blinkedAt = -Infinity;
   private posed = false;
 
@@ -60,6 +66,13 @@ export class Boss {
     this.acting = new BossActing(sheet);
     this.sprite = scene.add.sprite(x, y, sheet).setOrigin(0.5, FEET).setDepth(DEPTH);
     this.sprite.play(`${sheet}:idle`);
+    ensureGlow(scene);
+    this.light = scene.add
+      .image(x, y, "fx-glow")
+      .setBlendMode(BlendModes.ADD)
+      .setTint(this.kind.tint)
+      .setDepth(7)
+      .setVisible(false);
     this.mark = scene.add.graphics().setDepth(DEPTH + 1);
   }
 
@@ -132,6 +145,25 @@ export class Boss {
     this.was = state;
   }
 
+  private burn({ elapsed, state }: BossAction, x: number, y: number) {
+    const { half, tall, tint } = this.kind;
+    const under = state === "burrow" && elapsed >= SINK && elapsed < ERUPT;
+    const lit = !under && !DARK.has(state);
+    const { scene } = this.sprite;
+    this.light
+      .setVisible(lit)
+      .setPosition(x, y - midriff(this.kind))
+      .setScale((tall * 1.5 + 50) / GLOW_PX)
+      .setAlpha(0.62 + Math.sin(scene.time.now / 190) * 0.08);
+
+    if (!lit || scene.time.now - this.motedAt < MOTE_GAP) {
+      return;
+    }
+
+    this.motedAt = scene.time.now;
+    smoulder(scene, x + (Math.random() - 0.5) * half * 2, y - Math.random() * tall, tint);
+  }
+
   private corners(at: number, y: number, wide: number, heave: number, alarm: number) {
     const { mark } = this;
     mark.fillStyle(TELL, heave === 0 ? 1 : 0.6);
@@ -199,6 +231,7 @@ export class Boss {
     const x = Math.round(interp(b.prevX, b.x, alpha));
     const y = Math.round(interp(b.prevY, b.y, alpha));
     this.sprite.setFlipX(b.facing < 0).setPosition(x, y);
+    this.burn(action, x, y);
     this.dig(action, x, y, b.slamAt);
     this.applyTint(b.hitFlash > 0, b.telegraphing);
     this.trail(action, b.state === "slam" || (b.state === "charge" && Math.abs(b.vx) > 120));
@@ -213,12 +246,14 @@ export class Boss {
     const x = Math.round(p.x);
     const y = Math.round(p.y);
     this.sprite.setFlipX(p.flip).setPosition(x, y);
+    this.burn(action, x, y);
     this.dig(action, x, y, p.land);
     this.applyTint(p.flash, p.telegraph);
     this.trail(action, p.state === "slam");
   }
 
   destroy() {
+    this.light.destroy();
     this.mark.destroy();
     this.sprite.destroy();
   }

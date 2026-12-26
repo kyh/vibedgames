@@ -4,7 +4,7 @@ import { Interpolator } from "@vibedgames/multiplayer";
 
 import { sfx } from "../audio/sfx.ts";
 import { COLORS, MAX_LAG, MAX_STEPS, STEP } from "../config.ts";
-import { bossKind } from "../data/bosses.ts";
+import { bossKind, midriff } from "../data/bosses.ts";
 import { ENEMIES, LIT_FUSE } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
@@ -576,7 +576,7 @@ export class GuestSync {
     const step = Math.min(LAST_CRACK, Math.floor((now - this.bossFell) / 220));
 
     if (step > this.bossCracks) {
-      this.combat.bossCrackFx(pose.x, pose.y, step, bossKind(this.director.biome).tint);
+      this.combat.bossCrackFx(pose.x, pose.y, step, bossKind(this.director.biome));
     }
 
     this.bossCracks = step;
@@ -1103,7 +1103,8 @@ export class GuestSync {
     } else if (prev && pose.flash && !prev.flash && now > p.hushUntil) {
       const { x } = this.preyOf(pose);
       const dir = Math.sign(pose.x - x) || 1;
-      hitBurst(this.scene, pose.x - dir * 8, pose.y - 22, dir, COLORS.white, false);
+      const mid = pose.y - midriff(bossKind(this.director.biome));
+      hitBurst(this.scene, pose.x - dir * 8, mid, dir, COLORS.white, false);
       sfx.hit();
       this.hooks.shakeAt(pose.x, pose.y, 0.2);
     }

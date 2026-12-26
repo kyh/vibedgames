@@ -1,7 +1,6 @@
 """The pixel canvas, palette and atlas writer the sheet tools share."""
 
 import json
-import math
 import random
 from pathlib import Path
 
@@ -16,120 +15,15 @@ SLATE = (0x51, 0x58, 0x64)
 GREY = (0xA7, 0xAF, 0xB7)
 WHITE = (0xFF, 0xFF, 0xFF)
 
-EMBER = ((0xB4, 0x2A, 0x22), (0xFF, 0x7A, 0x2C), (0xFF, 0xD1, 0x5C))
-ICE = ((0x2E, 0x7C, 0xD6), (0x5C, 0xC4, 0xFF), (0xD2, 0xF4, 0xFF))
-VENOM = ((0x2F, 0x8F, 0x4A), (0x7E, 0xE0, 0x3A), (0xDC, 0xFF, 0xA0))
-ROSE = ((0xB1, 0x1F, 0xA5), (0xFF, 0x3E, 0x9F), (0xFF, 0x7E, 0xA2))
-VIOLET = ((0x5A, 0x32, 0xB8), (0xA8, 0x5C, 0xFF), (0xEA, 0xD2, 0xFF))
+"""Each accent from its darkest to its light."""
+ROSE = ((0xB1, 0x1F, 0xA5), (0xFF, 0x3E, 0x9F), (0xFF, 0x7E, 0xA2), (0xFF, 0xC4, 0xD6))
+EMBER = ((0xC8, 0x33, 0x1F), (0xFF, 0x7A, 0x2B), (0xFF, 0xA5, 0x3A), (0xFF, 0xD9, 0x66))
+ICE = ((0x2F, 0x6F, 0xC0), (0x57, 0xBF, 0xFF), (0x8F, 0xDC, 0xFF), (0xD2, 0xF3, 0xFF))
+VENOM = ((0x2F, 0x8F, 0x4A), (0x5F, 0xC9, 0x3A), (0x7E, 0xE1, 0x3A), (0xD9, 0xFF, 0x9C))
+VIOLET = ((0x5A, 0x2F, 0xB0), (0xA2, 0x59, 0xFF), (0xC7, 0x9B, 0xFF), (0xEA, 0xD6, 0xFF))
 
-W, H = 240, 160
-FEET = (120, 130)
-
-
-class Cel:
-    """One frame, drawn in whole pixels about the feet: x to the right, y up is negative, nothing below the ground."""
-
-    def __init__(self):
-        self.image = Image.new("RGBA", (W, H))
-        self.px = self.image.load()
-        self.dx = self.dy = 0
-
-    def dot(self, x, y, colour):
-        x, y = round(x + self.dx), round(y + self.dy)
-        x, y = x + FEET[0], y + FEET[1]
-        if 0 <= x < W and 0 <= y < FEET[1]:
-            self.px[x, y] = (*colour, 255) if colour else (0, 0, 0, 0)
-
-    def poly(self, points, colour):
-        ys = [y for _, y in points]
-        for y in range(math.floor(min(ys)), math.ceil(max(ys)) + 1):
-            cuts = []
-            for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
-                if (y0 <= y + 0.5) != (y1 <= y + 0.5):
-                    cuts.append(x0 + (y + 0.5 - y0) * (x1 - x0) / (y1 - y0))
-            cuts.sort()
-            for left, right in zip(cuts[::2], cuts[1::2]):
-                for x in range(math.ceil(left - 0.5), math.ceil(right - 0.5)):
-                    self.dot(x, y, colour)
-
-    def rect(self, x, y, w, h, colour):
-        for j in range(h):
-            for i in range(w):
-                self.dot(x + i, y + j, colour)
-
-    def oval(self, x, y, rx, ry, colour):
-        self.poly([(x + rx * math.cos(k * math.tau / 28), y + ry * math.sin(k * math.tau / 28)) for k in range(28)], colour)
-
-    def limb(self, a, b, wide, narrow, colour):
-        turn = math.atan2(b[1] - a[1], b[0] - a[0])
-        nx, ny = -math.sin(turn) / 2, math.cos(turn) / 2
-        self.poly(
-            [
-                (a[0] + nx * wide, a[1] + ny * wide),
-                (b[0] + nx * narrow, b[1] + ny * narrow),
-                (b[0] - nx * narrow, b[1] - ny * narrow),
-                (a[0] - nx * wide, a[1] - ny * wide),
-            ],
-            colour,
-        )
-
-    def spine(self, a, bend, b, wide, narrow, colour):
-        """A neck or a tail: a curve from `a` past `bend` to `b`, thinning as it goes."""
-        for k in range(29):
-            x, y = curved(a, bend, b, k / 28)
-            r = (wide + (narrow - wide) * k / 28) / 2
-            self.oval(x, y, r, r, colour)
-
-    def stamp(self, rows, x, y, ramp, flip=False):
-        ink = {"I": INK, "B": BODY, "S": SLATE, "G": GREY, "W": WHITE, "1": ramp[0], "2": ramp[1], "3": ramp[2]}
-        for j, row in enumerate(rows):
-            for i, mark in enumerate(row):
-                if mark in ink:
-                    self.dot(x + (len(row) - 1 - i if flip else i), y + j, ink[mark])
-
-    def sweep(self, at, radius, thick, start, end, colour, squash=1.0):
-        """A blade's path: a crescent that thickens from `start` to `end`, in degrees, 0 ahead and -90 up."""
-        steps = 18
-        arc = [start + (end - start) * k / steps for k in range(steps + 1)]
-        outer = [(at[0] + radius * math.cos(math.radians(a)), at[1] + radius * squash * math.sin(math.radians(a))) for a in arc]
-        inner = []
-        for k, a in enumerate(arc):
-            r = radius - thick * math.sin(math.pi * min(1, 0.08 + 0.72 * k / steps))
-            inner.append((at[0] + r * math.cos(math.radians(a)), at[1] + r * squash * math.sin(math.radians(a))))
-        self.poly(outer + inner[::-1], colour)
-
-    def shards(self, seed, at, spread, size, count, ramp, age, lift=0.0):
-        """Chips thrown from `at`; `age` runs 0 to 1, over which they fly out, fall and shrink."""
-        dice = random.Random(seed)
-        for _ in range(count):
-            turn = dice.uniform(0, math.tau)
-            far = dice.uniform(0.35, 1) * (0.35 + 0.65 * age)
-            x = at[0] + math.cos(turn) * spread[0] * far
-            y = at[1] + math.sin(turn) * spread[1] * far - lift * age + 14 * age * age
-            r = size * dice.uniform(0.5, 1) * (1 - age)
-            colour = ramp[dice.choice((0, 1, 1, 2))]
-            spin = dice.uniform(0, math.tau)
-            if r < 0.8:
-                self.dot(x, min(y, -1), colour)
-                continue
-            n = dice.choice((3, 4, 5))
-            self.poly([(x + r * math.cos(spin + k * math.tau / n), min(0, y + r * math.sin(spin + k * math.tau / n))) for k in range(n)], colour)
-
-
-def curved(a, bend, b, t):
-    return tuple((1 - t) ** 2 * p + 2 * t * (1 - t) * q + t * t * r for p, q, r in zip(a, bend, b))
-
-
-def turned(points, degrees, pivot=(0, 0)):
-    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
-    return [
-        (pivot[0] + (x - pivot[0]) * c - (y - pivot[1]) * s, pivot[1] + (x - pivot[0]) * s + (y - pivot[1]) * c)
-        for x, y in points
-    ]
-
-
-def moved(points, dx, dy):
-    return [(x + dx, y + dy) for x, y in points]
+W, H = 320, 200
+FEET = (160, 170)
 
 
 def silhouette(image, colour=WHITE):
@@ -156,7 +50,7 @@ def shatter(image, ramp, seed, frames=8):
         )
         for seat in seats
     }
-    reel = [silhouette(image, ramp[2]), silhouette(image, ramp[1])]
+    reel = [silhouette(image, ramp[3]), silhouette(image, ramp[1])]
     for k in range(1, frames + 1):
         t = k / frames
         out = Image.new("RGBA", image.size)

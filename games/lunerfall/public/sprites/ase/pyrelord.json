@@ -1,0 +1,974 @@
+{
+  "frames": [
+    {
+      "filename": "pyrelord 0",
+      "frame": { "x": 0, "y": 0, "w": 39, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 135, "w": 39, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 1",
+      "frame": { "x": 40, "y": 0, "w": 39, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 135, "w": 39, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 2",
+      "frame": { "x": 80, "y": 0, "w": 39, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 134, "w": 39, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 3",
+      "frame": { "x": 120, "y": 0, "w": 39, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 133, "w": 39, "h": 37 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 4",
+      "frame": { "x": 160, "y": 0, "w": 39, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 132, "w": 39, "h": 38 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 5",
+      "frame": { "x": 200, "y": 0, "w": 39, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 134, "w": 39, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 6",
+      "frame": { "x": 240, "y": 0, "w": 39, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 133, "w": 39, "h": 37 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 7",
+      "frame": { "x": 280, "y": 0, "w": 39, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 136, "w": 39, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 8",
+      "frame": { "x": 320, "y": 0, "w": 39, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 135, "w": 39, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 9",
+      "frame": { "x": 360, "y": 0, "w": 39, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 134, "w": 39, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 10",
+      "frame": { "x": 400, "y": 0, "w": 39, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 133, "w": 39, "h": 37 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 11",
+      "frame": { "x": 440, "y": 0, "w": 39, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 133, "w": 39, "h": 37 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 110
+    },
+    {
+      "filename": "pyrelord 12",
+      "frame": { "x": 480, "y": 0, "w": 38, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 132, "w": 38, "h": 38 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 13",
+      "frame": { "x": 519, "y": 0, "w": 40, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 134, "w": 40, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 14",
+      "frame": { "x": 560, "y": 0, "w": 40, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 134, "w": 40, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 15",
+      "frame": { "x": 601, "y": 0, "w": 40, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 135, "w": 40, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 16",
+      "frame": { "x": 642, "y": 0, "w": 39, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 134, "w": 39, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 17",
+      "frame": { "x": 682, "y": 0, "w": 40, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 138, "w": 40, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 18",
+      "frame": { "x": 723, "y": 0, "w": 39, "h": 33 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 137, "w": 39, "h": 33 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 19",
+      "frame": { "x": 763, "y": 0, "w": 39, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 136, "w": 39, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 20",
+      "frame": { "x": 803, "y": 0, "w": 39, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 135, "w": 39, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 21",
+      "frame": { "x": 843, "y": 0, "w": 41, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 136, "w": 41, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 22",
+      "frame": { "x": 885, "y": 0, "w": 41, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 135, "w": 41, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 23",
+      "frame": { "x": 927, "y": 0, "w": 41, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 134, "w": 41, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 24",
+      "frame": { "x": 969, "y": 0, "w": 40, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 133, "w": 40, "h": 37 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 25",
+      "frame": { "x": 0, "y": 39, "w": 39, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 136, "w": 39, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 26",
+      "frame": { "x": 40, "y": 39, "w": 39, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 135, "w": 39, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 27",
+      "frame": { "x": 80, "y": 39, "w": 39, "h": 33 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 137, "w": 39, "h": 33 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 28",
+      "frame": { "x": 120, "y": 39, "w": 39, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 132, "w": 39, "h": 38 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 29",
+      "frame": { "x": 160, "y": 39, "w": 32, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 133, "w": 32, "h": 37 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 30",
+      "frame": { "x": 193, "y": 39, "w": 76, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 130, "y": 139, "w": 76, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 31",
+      "frame": { "x": 270, "y": 39, "w": 62, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 130, "y": 139, "w": 62, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 32",
+      "frame": { "x": 333, "y": 39, "w": 46, "h": 29 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 133, "y": 141, "w": 46, "h": 29 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 33",
+      "frame": { "x": 380, "y": 39, "w": 80, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 134, "y": 136, "w": 80, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 34",
+      "frame": { "x": 461, "y": 39, "w": 88, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 135, "y": 135, "w": 88, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 35",
+      "frame": { "x": 550, "y": 39, "w": 97, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 135, "y": 135, "w": 97, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 36",
+      "frame": { "x": 648, "y": 39, "w": 98, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 136, "y": 136, "w": 98, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 37",
+      "frame": { "x": 747, "y": 39, "w": 92, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 143, "y": 138, "w": 92, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 38",
+      "frame": { "x": 840, "y": 39, "w": 84, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 140, "w": 84, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 39",
+      "frame": { "x": 925, "y": 39, "w": 38, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 139, "w": 38, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 40",
+      "frame": { "x": 964, "y": 39, "w": 34, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 139, "w": 34, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 41",
+      "frame": { "x": 0, "y": 78, "w": 33, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 139, "w": 33, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 42",
+      "frame": { "x": 34, "y": 78, "w": 33, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 138, "w": 33, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 43",
+      "frame": { "x": 68, "y": 78, "w": 32, "h": 33 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 137, "w": 32, "h": 33 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 44",
+      "frame": { "x": 101, "y": 78, "w": 126, "h": 27 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 141, "y": 143, "w": 126, "h": 27 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 45",
+      "frame": { "x": 228, "y": 78, "w": 131, "h": 28 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 141, "y": 142, "w": 131, "h": 28 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 46",
+      "frame": { "x": 360, "y": 78, "w": 129, "h": 29 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 143, "y": 141, "w": 129, "h": 29 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 47",
+      "frame": { "x": 490, "y": 78, "w": 128, "h": 29 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 143, "y": 141, "w": 128, "h": 29 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 48",
+      "frame": { "x": 619, "y": 78, "w": 118, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 140, "w": 118, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 49",
+      "frame": { "x": 738, "y": 78, "w": 119, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 140, "w": 119, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 50",
+      "frame": { "x": 858, "y": 78, "w": 39, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 151, "y": 138, "w": 39, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 51",
+      "frame": { "x": 898, "y": 78, "w": 39, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 139, "w": 39, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 52",
+      "frame": { "x": 938, "y": 78, "w": 38, "h": 33 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 137, "w": 38, "h": 33 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 53",
+      "frame": { "x": 977, "y": 78, "w": 38, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 136, "w": 38, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 54",
+      "frame": { "x": 0, "y": 113, "w": 38, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 132, "w": 38, "h": 38 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 55",
+      "frame": { "x": 39, "y": 113, "w": 62, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 130, "y": 139, "w": 62, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 56",
+      "frame": { "x": 102, "y": 113, "w": 46, "h": 29 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 133, "y": 141, "w": 46, "h": 29 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 57",
+      "frame": { "x": 149, "y": 113, "w": 111, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 136, "w": 111, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 58",
+      "frame": { "x": 261, "y": 113, "w": 114, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 105, "y": 135, "w": 114, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 59",
+      "frame": { "x": 376, "y": 113, "w": 108, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 111, "y": 134, "w": 108, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 60",
+      "frame": { "x": 485, "y": 113, "w": 102, "h": 29 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 115, "y": 141, "w": 102, "h": 29 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 61",
+      "frame": { "x": 588, "y": 113, "w": 95, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 115, "y": 140, "w": 95, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 62",
+      "frame": { "x": 684, "y": 113, "w": 78, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 111, "y": 138, "w": 78, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 63",
+      "frame": { "x": 763, "y": 113, "w": 38, "h": 33 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 137, "w": 38, "h": 33 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 64",
+      "frame": { "x": 802, "y": 113, "w": 38, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 135, "w": 38, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 65",
+      "frame": { "x": 841, "y": 113, "w": 38, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 134, "w": 38, "h": 36 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 66",
+      "frame": { "x": 880, "y": 113, "w": 38, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 132, "w": 38, "h": 38 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 67",
+      "frame": { "x": 919, "y": 113, "w": 40, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 136, "w": 40, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 68",
+      "frame": { "x": 960, "y": 113, "w": 43, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 143, "y": 132, "w": 43, "h": 38 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 69",
+      "frame": { "x": 0, "y": 152, "w": 39, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 130, "w": 39, "h": 40 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 70",
+      "frame": { "x": 40, "y": 152, "w": 40, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 129, "w": 40, "h": 41 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 71",
+      "frame": { "x": 81, "y": 152, "w": 40, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 128, "w": 40, "h": 42 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 72",
+      "frame": { "x": 122, "y": 152, "w": 41, "h": 43 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 144, "y": 127, "w": 41, "h": 43 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 73",
+      "frame": { "x": 164, "y": 152, "w": 41, "h": 45 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 144, "y": 125, "w": 41, "h": 45 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 74",
+      "frame": { "x": 206, "y": 152, "w": 40, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 140, "w": 40, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 60
+    },
+    {
+      "filename": "pyrelord 75",
+      "frame": { "x": 247, "y": 152, "w": 40, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 140, "w": 40, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 76",
+      "frame": { "x": 288, "y": 152, "w": 39, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 135, "w": 39, "h": 35 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 70
+    },
+    {
+      "filename": "pyrelord 77",
+      "frame": { "x": 328, "y": 152, "w": 60, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 138, "w": 60, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 78",
+      "frame": { "x": 389, "y": 152, "w": 58, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 139, "w": 58, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 79",
+      "frame": { "x": 448, "y": 152, "w": 58, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 140, "w": 58, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 80",
+      "frame": { "x": 507, "y": 152, "w": 55, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 138, "w": 55, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 81",
+      "frame": { "x": 563, "y": 152, "w": 51, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 139, "w": 51, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 82",
+      "frame": { "x": 615, "y": 152, "w": 46, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 140, "w": 46, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 83",
+      "frame": { "x": 662, "y": 152, "w": 44, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 140, "w": 44, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 84",
+      "frame": { "x": 707, "y": 152, "w": 38, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 132, "w": 38, "h": 38 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 85",
+      "frame": { "x": 746, "y": 152, "w": 40, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 136, "w": 40, "h": 34 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 86",
+      "frame": { "x": 787, "y": 152, "w": 43, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 143, "y": 132, "w": 43, "h": 38 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 87",
+      "frame": { "x": 831, "y": 152, "w": 39, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 130, "w": 39, "h": 40 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 88",
+      "frame": { "x": 871, "y": 152, "w": 40, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 129, "w": 40, "h": 41 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 89",
+      "frame": { "x": 912, "y": 152, "w": 40, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 128, "w": 40, "h": 42 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 90",
+      "frame": { "x": 953, "y": 152, "w": 41, "h": 43 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 144, "y": 127, "w": 41, "h": 43 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 91",
+      "frame": { "x": 0, "y": 198, "w": 41, "h": 45 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 144, "y": 125, "w": 41, "h": 45 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 92",
+      "frame": { "x": 42, "y": 198, "w": 39, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 139, "w": 39, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 93",
+      "frame": { "x": 82, "y": 198, "w": 39, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 139, "w": 39, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 94",
+      "frame": { "x": 122, "y": 198, "w": 40, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 140, "w": 40, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 95",
+      "frame": { "x": 163, "y": 198, "w": 43, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 140, "w": 43, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 96",
+      "frame": { "x": 207, "y": 198, "w": 43, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 139, "w": 43, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 97",
+      "frame": { "x": 251, "y": 198, "w": 44, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 150, "y": 140, "w": 44, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 98",
+      "frame": { "x": 296, "y": 198, "w": 46, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 149, "y": 140, "w": 46, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 99",
+      "frame": { "x": 343, "y": 198, "w": 51, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 148, "y": 139, "w": 51, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 100",
+      "frame": { "x": 395, "y": 198, "w": 55, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 147, "y": 138, "w": 55, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 101",
+      "frame": { "x": 451, "y": 198, "w": 58, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 140, "w": 58, "h": 30 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 102",
+      "frame": { "x": 510, "y": 198, "w": 58, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 146, "y": 139, "w": 58, "h": 31 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 103",
+      "frame": { "x": 569, "y": 198, "w": 60, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 145, "y": 138, "w": 60, "h": 32 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 104",
+      "frame": { "x": 630, "y": 198, "w": 11, "h": 4 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 175, "y": 159, "w": 11, "h": 4 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    },
+    {
+      "filename": "pyrelord 105",
+      "frame": { "x": 642, "y": 198, "w": 1, "h": 1 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 1, "h": 1 },
+      "sourceSize": { "w": 320, "h": 200 },
+      "duration": 80
+    }
+  ],
+  "meta": {
+    "image": "pyrelord.webp",
+    "size": { "w": 1024, "h": 243 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 11, "direction": "forward" },
+      { "name": "Run", "from": 12, "to": 27, "direction": "forward" },
+      { "name": "Punch", "from": 28, "to": 38, "direction": "forward" },
+      { "name": "Wave", "from": 39, "to": 50, "direction": "forward" },
+      { "name": "Leap", "from": 51, "to": 62, "direction": "forward" },
+      { "name": "Roar", "from": 63, "to": 73, "direction": "forward" },
+      { "name": "Hit", "from": 74, "to": 76, "direction": "forward" },
+      { "name": "Spawn", "from": 77, "to": 92, "direction": "forward" },
+      { "name": "Death", "from": 93, "to": 105, "direction": "forward" }
+    ]
+  }
+}

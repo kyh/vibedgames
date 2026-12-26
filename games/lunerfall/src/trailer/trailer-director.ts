@@ -890,7 +890,7 @@ const bossBeat = ({
     id,
   }) satisfies Beat;
 
-const pyrewyrm = bossBeat({
+const pyrelord = bossBeat({
   beats: 5,
   boss: 50,
   cues: [
@@ -899,7 +899,7 @@ const pyrewyrm = bossBeat({
     [1080, "jump"],
   ],
   hero: -46,
-  id: "pyrewyrm",
+  id: "pyrelord",
   night: 5,
   shot: {
     brawl: [
@@ -925,7 +925,7 @@ const pyrewyrm = bossBeat({
   ],
 });
 
-const cinderking = bossBeat({
+const colossus = bossBeat({
   beats: 3.5,
   boss: 32,
   cues: [
@@ -933,7 +933,7 @@ const cinderking = bossBeat({
     [700, "punch"],
   ],
   hero: -84,
-  id: "cinderking",
+  id: "colossus",
   night: 10,
   shot: {
     brawl: [[340, 1010]],
@@ -959,20 +959,23 @@ const rimewarden = bossBeat({
   beats: 3,
   boss: 36,
   cues: [
-    [-500, "cast"],
-    [760, "punch"],
+    [-260, "wave"],
+    [960, "punch"],
   ],
   hero: -84,
   id: "rimewarden",
   night: 15,
   shot: {
-    brawl: [[190, 1060]],
+    brawl: [[840, 1060]],
     lead: 1100,
     parts: [
-      [40, 110, "right"],
-      [60, 0, "dash"],
-      [1070, 50, "right"],
-      [1080, 0, "dash"],
+      [110, 260, "jump"],
+      [130, 420, "right"],
+      [600, 260, "down"],
+      [610, 0, "attack"],
+      [1080, 160, "left"],
+      [1100, 0, "dash"],
+      [1290, 0, "attack"],
     ],
     zoom: MED,
   },
@@ -982,15 +985,15 @@ const rimewarden = bossBeat({
   ],
 });
 
-const blightmaw = bossBeat({
+const rotcaller = bossBeat({
   beats: 2.5,
   boss: 70,
   cues: [
     [-1690, "burrow"],
-    [860, "charge"],
+    [860, "punch"],
   ],
   hero: 60,
-  id: "blightmaw",
+  id: "rotcaller",
   night: 20,
   shot: {
     brawl: [[120, 1160]],
@@ -1018,7 +1021,7 @@ const GONE = { size: 0.01, x: 240, y: -80 };
 const sovereign: Beat = {
   build: (gs) => ({
     during: [
-      travel(gs, { x: MID - 10, y: 524 }, { x: MID + 12, y: 548 }, 0, BOSS_BEAT * 2),
+      travel(gs, { x: MID - 10, y: 510 }, { x: MID + 12, y: 522 }, 0, BOSS_BEAT * 2),
       (t) => {
         const k = Math.max(0, (t - (SUMMON_AT - SWELL)) / SWELL);
         const shut = Math.max(0, (t - (SUMMON_AT - SHUT)) / SHUT);
@@ -1067,10 +1070,10 @@ const fight = bossBeat({
   beats: 3,
   boss: 46,
   cues: [
-    [-520, "wave"],
-    [640, "charge"],
+    [-560, "wave"],
+    [640, "punch"],
   ],
-  hero: -78,
+  hero: -98,
   id: "fight",
   life: 0.7,
   moon: GONE,
@@ -1079,16 +1082,16 @@ const fight = bossBeat({
     brawl: [[230, 960]],
     lead: 540,
     parts: [
-      [10, 110, "right"],
-      [30, 0, "dash"],
+      [40, 130, "right"],
+      [55, 0, "dash"],
       [980, 90, "right"],
       [1000, 0, "dash"],
     ],
     zoom: MED,
   },
   view: [
-    { x: MID - 14, y: CLOSE_Y - 8 },
-    { x: MID + 12, y: CLOSE_Y - 2 },
+    { x: MID - 14, y: CLOSE_Y - 32 },
+    { x: MID + 12, y: CLOSE_Y - 26 },
   ],
 });
 
@@ -1096,7 +1099,7 @@ const rage = bossBeat({
   beats: 3,
   boss: 60,
   cues: [
-    [-1690, "burrow"],
+    [-900, "jump"],
     [760, "cast"],
   ],
   hero: 60,
@@ -1114,8 +1117,8 @@ const rage = bossBeat({
     zoom: MED,
   },
   view: [
-    { x: MID + 10, y: CLOSE_Y - 10 },
-    { x: MID - 10, y: CLOSE_Y },
+    { x: MID + 10, y: CLOSE_Y - 46 },
+    { x: MID - 10, y: CLOSE_Y - 24 },
   ],
 });
 
@@ -1146,8 +1149,8 @@ const kill = bossBeat({
     [KILL_BURST, 0.4],
   ],
   view: [
-    { x: MID - 10, y: CLOSE_Y - 16 },
-    { x: MID - 34, y: CLOSE_Y - 4 },
+    { x: MID - 10, y: CLOSE_Y - 40 },
+    { x: MID - 34, y: CLOSE_Y - 28 },
   ],
 });
 
@@ -1166,10 +1169,10 @@ const BEATS: Beat[] = [
   phantom,
   duo,
   versus,
-  pyrewyrm,
-  cinderking,
+  pyrelord,
+  colossus,
   rimewarden,
-  blightmaw,
+  rotcaller,
   sovereign,
   fight,
   rage,

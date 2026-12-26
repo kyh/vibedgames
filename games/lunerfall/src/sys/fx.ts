@@ -417,6 +417,25 @@ export const dust = (scene: Phaser.Scene, x: number, y: number) => {
   }
 };
 
+/** One mote of a boss's own light, lifting off its body. */
+export const smoulder = (scene: Phaser.Scene, x: number, y: number, color: number) => {
+  if (reducedMotion?.matches === true) {
+    return;
+  }
+
+  fx(scene).particles.spawn(x, y, 520 + Math.random() * 420, {
+    add: true,
+    alpha: 0.9,
+    color,
+    depth: 8,
+    dx: (Math.random() - 0.5) * 14,
+    dy: -18 - Math.random() * 22,
+    end: 0.4,
+    key: "fx-px",
+    sx: 1 + Math.random(),
+  });
+};
+
 export const landPuff = (scene: Phaser.Scene, x: number, y: number) => {
   for (let i = -1; i <= 1; i += 2) {
     for (let k = 0; k < 3; k += 1) {

@@ -2,7 +2,8 @@ import type { Scene } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
 import { COLORS, TILE } from "../config.ts";
-import { bossKind } from "../data/bosses.ts";
+import { bossKind, midriff } from "../data/bosses.ts";
+import type { BossKind } from "../data/bosses.ts";
 import { LIT_FUSE } from "../data/enemies.ts";
 import type { Boss } from "../entities/boss.ts";
 import type { Blast } from "../entities/boss-body.ts";
@@ -375,7 +376,7 @@ export class Combat {
 
       if (atk && rectsOverlap(atk, pb.hurtBox())) {
         this.hurtPlayer(boss.body.kind.name, atk.dmg, Math.sign(pb.x - boss.body.x) || 1, pl);
-      } else if (boss.body.harmful && rectsOverlap(boss.body.hurtBox(), pb.hurtBox())) {
+      } else if (boss.body.harmful && rectsOverlap(boss.body.bodyBox(), pb.hurtBox())) {
         this.hurtPlayer(boss.body.kind.name, 1, Math.sign(pb.x - boss.body.x) || 1, pl);
       }
     }
@@ -399,7 +400,7 @@ export class Combat {
     const now = Math.floor(this.run.bossDeadT / 0.22);
 
     if (now !== before && now <= LAST_CRACK) {
-      this.bossCrackFx(boss.body.x, boss.body.y, now, boss.body.kind.tint);
+      this.bossCrackFx(boss.body.x, boss.body.y, now, boss.body.kind);
 
       if (now === LAST_CRACK) {
         this.siege.scatter(boss.body.x, boss.body.y - 20, 24, 2);
@@ -407,19 +408,21 @@ export class Combat {
     }
   }
 
-  bossCrackFx(x: number, y: number, n: number, tint: number) {
-    const at = { x: x + Math.sin(n * 2.4) * 24, y: y - 20 + Math.cos(n * 3.7) * 18 };
-    soulBurst(this.scene, x, y - 18, tint);
+  bossCrackFx(x: number, y: number, n: number, kind: BossKind) {
+    const { tint } = kind;
+    const mid = y - midriff(kind);
+    const at = { x: x + Math.sin(n * 2.4) * 24, y: mid + Math.cos(n * 3.7) * 18 };
+    soulBurst(this.scene, x, mid, tint);
 
     if (n >= LAST_CRACK) {
-      explosion(this.scene, x, y - 20, 84, tint);
-      soulBurst(this.scene, x, y - 30, 0xff_ff_ff);
-      impactRing(this.scene, x, y - 18, tint, 130);
-      impactRing(this.scene, x, y - 18, 0xff_ff_ff, 84);
-      glow(this.scene, x, y - 24, 0xff_ff_ff, 5, 220);
-      debris(this.scene, x, y - 24, tint, 26);
-      debris(this.scene, x, y - 24, 0xff_ff_ff, 16);
-      debris(this.scene, x, y - 44, 0xff_d1_5c, 14);
+      explosion(this.scene, x, mid, 84, tint);
+      soulBurst(this.scene, x, mid - 10, 0xff_ff_ff);
+      impactRing(this.scene, x, mid, tint, 130);
+      impactRing(this.scene, x, mid, 0xff_ff_ff, 84);
+      glow(this.scene, x, mid, 0xff_ff_ff, 5, 220);
+      debris(this.scene, x, mid, tint, 26);
+      debris(this.scene, x, mid, 0xff_ff_ff, 16);
+      debris(this.scene, x, mid - 20, 0xff_d1_5c, 14);
       sfx.nova("essential");
       this.hooks.shake(0.9);
 
@@ -450,22 +453,30 @@ export class Combat {
     }
   }
 
-  private hitBoss(dmg: number, dir: number, color: number) {
+  private hitBoss(dmg: number, dir: number, color: number, from?: number) {
     const { boss } = this.room;
 
     if (!boss || boss.body.dead) {
       return;
     }
 
+    const wound = boss.body.woundFrom(from ?? boss.body.x - dir);
+
     if (!boss.body.takeHit(dmg, 0, dir)) {
       return;
     }
 
     sfx.hit("local");
-    hitBurst(this.scene, boss.body.x - dir * 8, boss.body.y - 22, dir, color, boss.body.dead);
+    hitBurst(this.scene, wound.x, wound.y, dir, color, boss.body.dead);
 
     if (boss.body.dead) {
-      impactRing(this.scene, boss.body.x, boss.body.y - 22, boss.body.kind.tint, 40);
+      impactRing(
+        this.scene,
+        boss.body.x,
+        boss.body.y - midriff(boss.body.kind),
+        boss.body.kind.tint,
+        40,
+      );
     }
 
     this.stop(boss.body.dead ? 0.2 : 0.06);
@@ -768,7 +779,7 @@ export class Combat {
 
     const boss = this.room.boss?.body;
 
-    if (boss && !boss.dead && Math.hypot(boss.x - x, boss.y - 20 - y) < r + 20) {
+    if (boss && !boss.dead && boss.within(x, y, r)) {
       this.hitBoss(this.dmgOut(dmg), Math.sign(boss.x - x) || 1, color);
     }
   }
@@ -931,7 +942,7 @@ export class Combat {
     return (
       this.room.boss !== null &&
       !this.room.boss.body.dead &&
-      rectsOverlap(box, this.room.boss.body.hurtBox())
+      this.room.boss.body.hurtBoxes().some((part) => rectsOverlap(box, part))
     );
   }
 
@@ -940,7 +951,7 @@ export class Combat {
       return;
     }
 
-    this.hitBoss(dmg, Math.sign(this.room.boss.body.x - pb.x) || pb.facing, color);
+    this.hitBoss(dmg, Math.sign(this.room.boss.body.x - pb.x) || pb.facing, color, pb.x);
   }
 
   private playerSwing(pl: Player, ab: AttackBox, hit: Set<Enemy>) {
@@ -1152,7 +1163,7 @@ export class Combat {
 
     const boss = this.room.boss?.body;
 
-    if (boss && Math.hypot(boss.x - b.x, boss.y - 20 - b.y) < b.r + 14) {
+    if (boss?.within(b.x, b.y, b.r) === true) {
       this.hitBoss(3, Math.sign(boss.x - b.x) || 1, this.siege.tint);
     }
   }

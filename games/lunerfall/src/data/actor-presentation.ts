@@ -2,6 +2,8 @@ import {
   CAST_AT,
   CAST_DUR,
   CHARGE_AT,
+  CHARGE_DUR,
+  CHARGE_END,
   ERUPT,
   INTRO,
   JUMP_AT,
@@ -179,7 +181,13 @@ const dashPose = (blow: Blow | undefined, t: number) => {
     return null;
   }
 
-  return t < CHARGE_AT ? windup(blow, t, CHARGE_AT) : landing(blow, (t - CHARGE_AT) % 0.24, 0.24);
+  if (t < CHARGE_AT) {
+    return windup(blow, t, CHARGE_AT);
+  }
+
+  return t < CHARGE_END
+    ? landing(blow, (t - CHARGE_AT) % 0.24, 0.24)
+    : spent(blow, t - CHARGE_END, CHARGE_DUR - CHARGE_END);
 };
 
 const PROWL = 0.36;

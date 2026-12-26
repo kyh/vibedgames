@@ -784,6 +784,62 @@ check(
 }
 
 {
+  const boss = new BossBody(testGrid(), 200, FLOOR_Y, 3);
+  const { half, lance = 0, prow = 0 } = boss.kind;
+  boss.restore({ ...boss.checkpoint(), facing: 1, state: "wave", stateT: 0.5 });
+  const burst = boss.attackBox();
+  check(
+    "ice that bursts both ways strikes both ways",
+    burst?.left === 200 - lance && burst.right === 200 + lance,
+    `${burst?.left}..${burst?.right}`,
+  );
+  boss.restore({ ...boss.checkpoint(), facing: -1, state: "charge", stateT: 0.5 });
+  const dash = boss.attackBox();
+  check(
+    "a charge strikes as far ahead as its blade is drawn",
+    dash?.left === 200 - prow && dash.right === 200 + half + 6,
+    `${dash?.left}..${dash?.right}`,
+  );
+}
+
+{
+  const boss = new BossBody(testGrid(), 200, FLOOR_Y, 5);
+  const [near, far] = boss.kind.fists ?? [0, 0];
+  const at = 200 + (near + far) / 2;
+  boss.restore({ ...boss.checkpoint(), facing: 1, state: "punch", stateT: 0.1 });
+  const held = boss.within(at, FLOOR_Y - 6, 4);
+  boss.restore({ ...boss.checkpoint(), stateT: 0.5 });
+  check(
+    "a hand on the ground can be struck, and one in the air cannot",
+    boss.within(at, FLOOR_Y - 6, 4) && !held,
+  );
+  check(
+    "a blast on a tall boss's skull reaches it",
+    boss.within(200, FLOOR_Y - boss.kind.tall, 10),
+  );
+  boss.restore({ ...boss.checkpoint(), state: "slam", stateT: 0.1 });
+  check(
+    "the air under a floating boss does not hurt",
+    boss.bodyBox().bottom < FLOOR_Y && boss.harmful,
+  );
+  boss.restore({ ...boss.checkpoint(), state: "jump", stateT: 0 });
+
+  for (let t = 0; t < 3 && boss.state !== "idle"; t += STEP) {
+    boss.step(STEP, 260, FLOOR_Y);
+  }
+
+  const beside = boss.x - 50;
+  const wound = boss.woundFrom(beside - 30);
+  check(
+    "after a leap both hands lie open to a blow, which lands on the hand",
+    boss.within(beside, FLOOR_Y - 6, 4) &&
+      boss.within(boss.x + 50, FLOOR_Y - 6, 4) &&
+      Math.abs(wound.x - beside) < 8,
+    `${boss.state} ${wound.x - boss.x}`,
+  );
+}
+
+{
   const thrust = (high: number) => {
     const g = testGrid();
 
@@ -1771,7 +1827,7 @@ const script = (f: number) => ({
     "locomotion keeps the authored loop",
     enemyPose(ENEMIES.warrior, { elapsed: 1, state: "chase" }) === null,
   );
-  const acting = new BossActing("pyrewyrm");
+  const acting = new BossActing("pyrelord");
   acting.pose({ elapsed: 0.1, state: "slam" });
   const landing = acting.pose({ elapsed: 0.05, state: "idle" });
   check(
@@ -1780,7 +1836,7 @@ const script = (f: number) => ({
   );
   check(
     "boss idle without a slam has no pose",
-    new BossActing("pyrewyrm").pose({ elapsed: 0.05, state: "idle" }) === null,
+    new BossActing("pyrelord").pose({ elapsed: 0.05, state: "idle" }) === null,
   );
 
   const undrawn = BOSS_KINDS.flatMap(({ moves, name, sheet }) => {

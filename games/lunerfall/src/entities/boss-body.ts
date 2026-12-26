@@ -1,6 +1,6 @@
 import { TILE } from "../config.ts";
 import type { EnemyName } from "../data/animations.ts";
-import { bossKind } from "../data/bosses.ts";
+import { bossKind, midriff } from "../data/bosses.ts";
 import type { BossKind, BossMove } from "../data/bosses.ts";
 import type { Grid } from "../sys/grid.ts";
 import { footing } from "../sys/nav.ts";
@@ -33,8 +33,13 @@ export const INTRO = 1.6;
 const FIRST_BEAT = 0.5;
 export const PUNCH_AT = 0.4;
 export const CHARGE_AT = 0.4;
-const CHARGE_END = 0.82;
+export const CHARGE_END = 0.82;
+export const CHARGE_DUR = 0.98;
 const THRUST = 0.1;
+const THRUST_TALL = 32;
+const FIST_TALL = 20;
+const FISTS_REST = 0.28;
+const FISTS_TUCK = 8;
 const PROBE = 4;
 export const JUMP_AT = 0.34;
 export const PUNCH_END = 0.54;
@@ -113,6 +118,7 @@ export class BossBody {
   private last: BossMove | null = null;
   /** Where a leap in flight comes down: it passes through everything until then. */
   slamAt: NavPoint | null = null;
+  private fell = false;
   pendingWaves: Wave[] = [];
   pendingBlast: Blast | null = null;
   pendingAdds: Add[] | null = null;
@@ -232,13 +238,67 @@ export class BossBody {
     return { bottom: this.y, left: this.x - half, right: this.x + half, top: this.y - tall };
   }
 
+  /** Everything of it that can be struck: its body, and a fist it has just brought down. */
+  hurtBoxes() {
+    const { bothWays, fists } = this.kind;
+    const boxes = [this.hurtBox()];
+    const swung = this.state === "punch" && this.stateT >= PUNCH_AT;
+    const slammed = this.state === "wave" && bothWays === true && this.stateT >= WAVE_AT;
+
+    const landed =
+      this.fell && this.state === "idle" && bothWays === true && this.stateT < FISTS_REST;
+
+    if (fists && (swung || slammed || landed)) {
+      const [near, far] = fists;
+      const tuck = landed ? FISTS_TUCK : 0;
+
+      for (const side of slammed || landed ? [this.facing, -this.facing] : [this.facing]) {
+        const at = [this.x + side * (near - tuck), this.x + side * (far - tuck)];
+        const left = Math.min(...at);
+        const right = Math.max(...at);
+        boxes.push({ bottom: this.y, left, right, top: this.y - FIST_TALL });
+      }
+    }
+
+    return boxes;
+  }
+
+  /** Where a blow from `x` lands: on the fist beside it, or else the middle of its body. */
+  woundFrom(x: number) {
+    const [, ...fists] = this.hurtBoxes();
+
+    const fist = fists.find(
+      ({ left, right }) => Math.abs((left + right) / 2 - x) < Math.abs(this.x - x),
+    );
+
+    return fist
+      ? { x: (fist.left + fist.right) / 2, y: this.y - FIST_TALL / 2 }
+      : { x: this.x + Math.sign(x - this.x) * 8, y: this.y - midriff(this.kind) };
+  }
+
+  /** Whether a blast of `r` at a point reaches any of it. */
+  within(x: number, y: number, r: number) {
+    return this.hurtBoxes().some(
+      (box) =>
+        Math.hypot(
+          Math.max(box.left - x, 0, x - box.right),
+          Math.max(box.top - y, 0, y - box.bottom),
+        ) < r,
+    );
+  }
+
+  /** What brushing against it touches: its drawing, without the air under it. */
+  bodyBox() {
+    return { ...this.hurtBox(), bottom: this.y - (this.kind.hover ?? 0) };
+  }
+
   /** Whether brushing against it hurts: only while it throws its whole weight at someone. */
   get harmful() {
     return this.state === "slam";
   }
 
   attackBox() {
-    const { lance, reach } = this.kind;
+    const { bothWays, lance, reach } = this.kind;
 
     if (this.state === "punch" && this.stateT >= PUNCH_AT && this.stateT < PUNCH_END) {
       return this.ahead(reach);
@@ -250,28 +310,39 @@ export class BossBody {
       this.stateT >= WAVE_AT &&
       this.stateT < WAVE_AT + THRUST
     ) {
-      return this.ahead(lance);
+      const thrust = this.ahead(lance);
+      const behind = bothWays ? this.open(lance, -this.facing) : 0;
+
+      return {
+        ...thrust,
+        left: this.facing > 0 ? this.x - behind : thrust.left,
+        right: this.facing > 0 ? thrust.right : this.x + behind,
+        top: this.y - THRUST_TALL,
+      };
     }
 
     if (this.state === "charge" && this.stateT >= CHARGE_AT && this.stateT < CHARGE_END) {
+      const flank = this.kind.half + 6;
+      const prow = this.kind.prow ?? flank;
+
       return {
         bottom: this.y,
         dmg: 1,
         kb: 260,
-        left: this.x - this.kind.half - 6,
-        right: this.x + this.kind.half + 6,
-        top: this.y - this.kind.tall,
+        left: this.x - (this.facing > 0 ? flank : prow),
+        right: this.x + (this.facing > 0 ? prow : flank),
+        top: this.y - Math.min(H, this.kind.tall),
       };
     }
 
     return null;
   }
 
-  private open(far: number) {
+  private open(far: number, way: number = this.facing) {
     const over = this.y - TILE;
 
     for (let d = 0; d < far; d += PROBE) {
-      const x = this.x + this.facing * d;
+      const x = this.x + way * d;
 
       if (this.grid.solidInRect(x - 1, over - 6, x + 1, over - 2)) {
         return Math.max(0, d - PROBE);
@@ -332,6 +403,7 @@ export class BossBody {
   }
 
   private setState(s: BossState) {
+    this.fell = this.state === "slam";
     this.state = s;
     this.stateT = 0;
   }
@@ -554,7 +626,7 @@ export class BossBody {
           this.pendingWaves.push({
             dmg: 1,
             vx: -this.facing * this.kind.waveSpeed,
-            x: this.x - this.facing * 20,
+            x: this.x - this.facing * this.open(this.kind.lance ?? 20, -this.facing),
             y: this.y - 8,
           });
         }
@@ -607,7 +679,7 @@ export class BossBody {
     } else {
       this.vx = approach(this.vx, 0, 900 * dt);
 
-      if (this.stateT >= 0.98) {
+      if (this.stateT >= CHARGE_DUR) {
         this.endAttack();
       }
     }
