@@ -13,30 +13,30 @@ Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil 
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| WASD or drag | Move relative to the camera |
-| R or Target | Cycle through living rivals |
+| Input                | Action                                                  |
+| -------------------- | ------------------------------------------------------- |
+| WASD or drag         | Move relative to the camera                             |
+| R or Target          | Cycle through living rivals                             |
 | Hold F or left click | Fire bolts that strike the first opponent in their path |
-| Space | Dash in your movement direction and cancel knockback |
-| Q | Repel nearby fighters and reflect projectiles |
-| E | Call lightning on the marked area |
-| Escape | Pause practice or open the live match menu |
-| M | Toggle the sound mix |
+| Space                | Dash in your movement direction and cancel knockback    |
+| Q                    | Repel nearby fighters and reflect projectiles           |
+| E                    | Call lightning on the marked area                       |
+| Escape               | Pause practice or open the live match menu              |
+| M                    | Toggle the sound mix                                    |
 
 Use the spell icons on touchscreens. Landscape offers the most room. The numbers and colored accents identify fighters. Your current target has a triangle over their health bar. As health falls, incoming hits launch you farther. Lava drains health, so dash back to safety. The platform starts shrinking after 15 seconds.
 
 ## Build and check
 
-Run `pnpm build` here, then `node portable.mjs` to create `dist/Riftveil.html`. The web build can also be served directly from dist at the root of an HTTP site. Run `node sim.test.js` for deterministic combat tests.
+Run `pnpm build` here, then `node tools/portable.mts` to create `dist/Riftveil.html`. The web build can also be served directly from dist at the root of an HTTP site. Run `pnpm test` for deterministic combat tests.
 
-With the development server running and Chromium installed at /usr/bin/chromium, run `node check.mjs` to capture practice. The following tests use private rooms on the live relay.
+With the development server running and Chromium installed at /usr/bin/chromium, run `node tools/check.mts` to capture practice. The following tests use private rooms on the live relay.
 
-| Command | Coverage |
-| --- | --- |
-| `node check.mjs relay` | Eight browser clients, stubbed view, three scored rounds and a rematch |
-| `node check.mjs net` | Eight rendered clients with reduced pixel density and presentation rate for software rendering |
-| `node check.mjs migration` | Disconnect, late join, and host transfer with stubbed view |
+| Command                          | Coverage                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `node tools/check.mts relay`     | Eight browser clients, stubbed view, three scored rounds and a rematch                         |
+| `node tools/check.mts net`       | Eight rendered clients with reduced pixel density and presentation rate for software rendering |
+| `node tools/check.mts migration` | Disconnect, late join, and host transfer with stubbed view                                     |
 
 ## Production notes
 
@@ -44,4 +44,4 @@ The characters are original articulated Three.js meshes with animated clothing, 
 
 Online play trusts the current host. It does not provide ranked matchmaking, durable match persistence or a dedicated authoritative server.
 
-Additional checks with the dev server running include `node check.mjs handoff` for host departure after victory, `node results-check.mjs` for a controlled final knockout with two rendered clients, and `node render-check.mjs` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.
+Additional checks with the dev server running include `node tools/check.mts handoff` for host departure after victory, `node tools/results-check.mts` for a controlled final knockout with two rendered clients, and `node tools/render-check.mts` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.

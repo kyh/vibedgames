@@ -1,4 +1,5 @@
 import type { ControlsManifest } from "@repo/embed";
+
 export const CONTROLS: ControlsManifest = [
   { action: "Move", input: "WASD", method: "keys" },
   { action: "Flare", input: "LMB", method: "mouse" },

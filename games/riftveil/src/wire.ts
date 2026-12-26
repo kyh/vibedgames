@@ -1,0 +1,81 @@
+import { z } from "zod";
+import type { Game } from "./sim.ts";
+
+const seat = z.int().min(0).max(7);
+const point = { x: z.number(), z: z.number() };
+const velocity = { vx: z.number(), vz: z.number() };
+const mark = { ...point, id: z.int(), i: seat, life: z.number() };
+
+const fighter = z.object({
+  ...point,
+  ...velocity,
+  target: z.int().min(-1).max(7),
+  cycle: z.int(),
+  h: z.number().min(0).max(100),
+  dx: z.number(),
+  dz: z.number(),
+  fx: z.number(),
+  fz: z.number(),
+  cd: z.array(z.number()).length(4),
+  dash: z.number(),
+  up: z.array(z.int().min(0).max(2)).max(16),
+  pick: z.int(),
+});
+
+export const worldPacket = z.object({
+  serial: z.int(),
+  seats: z.array(z.string()).max(8),
+  t: z.number(),
+  s: z.object({
+    phase: z.enum(["ready", "draw", "pick", "fight", "end"]),
+    time: z.number(),
+    r: z.number(),
+    shots: z.array(z.object({ ...mark, ...velocity })),
+    marks: z.array(z.object(mark)),
+    p: z.array(fighter).length(8),
+    t: z.number(),
+    round: z.int(),
+    score: z.array(z.int().min(0).max(3)).length(8),
+    id: z.int(),
+    events: z.array(z.object({ ...point, id: z.int(), k: z.string(), i: seat, t: z.number() })),
+    win: z.int().min(-1).max(7).optional(),
+  }),
+});
+
+export const inputPacket = z.object({
+  x: z.number().optional(),
+  z: z.number().optional(),
+  keys: z.array(z.boolean()).length(4).optional(),
+  cycle: z.int().optional(),
+  pick: z.int().min(-1).max(2).optional(),
+});
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+const position = (value: { x: number; z: number }) => ({ x: round(value.x), z: round(value.z) });
+
+const velocityOf = (value: { vx: number; vz: number }) => ({
+  vx: round(value.vx),
+  vz: round(value.vz),
+});
+
+export const snapshot = (s: Game) => ({
+  ...s,
+  time: round(s.time),
+  r: round(s.r),
+  t: round(s.t),
+  p: s.p.map((a) => ({
+    ...a,
+    ...position(a),
+    ...velocityOf(a),
+    h: round(a.h),
+    cd: a.cd.map(round),
+    dash: round(a.dash),
+    dx: round(a.dx),
+    dz: round(a.dz),
+    fx: round(a.fx),
+    fz: round(a.fz),
+  })),
+  events: s.events.slice(-12).map((e) => ({ ...e, ...position(e), t: round(e.t) })),
+  shots: s.shots.map((q) => ({ ...q, ...position(q), ...velocityOf(q), life: round(q.life) })),
+  marks: s.marks.map((q) => ({ ...q, ...position(q), life: round(q.life) })),
+});
