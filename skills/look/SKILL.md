@@ -3,7 +3,7 @@ name: look
 description: "Art-direct a 3D browser game's image: turn a reference into pass/fail statements, one tone curve, sky/fog/horizon, lens, a grade per level, honest materials, lighting that keeps characters readable, exposure from a meter, shimmer-free detail. Use when it looks flat, washed out, plastic, too dark, like a prototype, or the person wants a cinematic or AAA look."
 ---
 
-# The look
+# Direct the look
 
 This is art direction for a three.js (or any 3D) game: what the frame should
 look like and how to tell whether it does. Use `vector-art` for illustrated 2D and

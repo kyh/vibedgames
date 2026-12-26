@@ -3,7 +3,7 @@ name: pixel-look
 description: "Art-direct a 2D or pixel-art game's image: internal resolution and integer scale, clusters not speckle, value planes, ramps and one shared palette, parallax depth and haze, 2D light that stays put when the camera pans, few real emissive accents, measured bars. Use when a 2D game looks flat, muddy, noisy, mismatched or like a prototype, or the person wants a polished pixel look."
 ---
 
-# The pixel look
+# Direct the pixel look
 
 Art direction for a 2D game, pixel art above all: what the frame should look
 like and how to tell whether it does. `pixel-art` and

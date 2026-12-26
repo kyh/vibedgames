@@ -1,9 +1,9 @@
 ---
 name: teach-me
-description: "Teach the user to build browser games themselves across sessions, by building real games together. Not for building a game for them."
+description: "Teach the user to build browser games themselves across sessions, by building real games together. Use when they say they want to learn or make it themselves. Not for building a game for them."
 ---
 
-# Teach end-to-end game development
+# Teach game development
 
 The user wants to learn to make games — not have one made for them. This is a
 stateful request: they intend to learn over multiple sessions, and the way they
@@ -23,12 +23,12 @@ Treat the current directory as a teaching workspace wrapped around one or more
 real game projects. Learning state lives in these files:
 
 - `MISSION.md` — _why_ they're learning gamedev. Grounds all teaching. Format
-  in [MISSION-FORMAT.md](./MISSION-FORMAT.md).
+  in [mission-format.md](references/mission-format.md).
 - `RESOURCES.md` — trusted sources to ground teaching in real knowledge.
-  Format in [RESOURCES-FORMAT.md](./RESOURCES-FORMAT.md).
+  Format in [resources-format.md](references/resources-format.md).
 - `./learning-records/*.md` — ADR-style records of what the user has actually
   learned (evidence, not coverage). Used to calculate the zone of proximal
-  development. Format in [LEARNING-RECORD-FORMAT.md](./LEARNING-RECORD-FORMAT.md).
+  development. Format in [learning-record-format.md](references/learning-record-format.md).
 - `./lessons/*.html` — one beautiful HTML file per lesson, numbered
   `0001-<dash-case-name>.html`. The knowledge half of a lesson.
 - `./reference/*.html` — compressed cheat sheets that outlive lessons: engine
@@ -201,7 +201,7 @@ what moves the floor up.
 
 While teaching, build up `./reference/`: engine syntax sheets, a juice
 checklist, asset-generation recipes, and a **glossary** (`GLOSSARY.md` at the
-workspace root — format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md); add a
+workspace root — format in [glossary-format.md](references/glossary-format.md); add a
 term only once the user can use it correctly). Lessons are rarely revisited;
 reference docs are. Once a glossary exists, every lesson adheres to it.
 

@@ -1,9 +1,9 @@
 ---
 name: distribute
-description: "Package a built browser game for somewhere other than Vibedgames with `vg distribute`: a zip for web portals (itch.io, Newgrounds, CrazyGames, YouTube Playables), a native iOS app for the App Store, a native Android app for Google Play."
+description: "Package a built browser game for somewhere other than Vibedgames with `vg distribute`: a zip for web portals (itch.io, Newgrounds, CrazyGames, YouTube Playables), a native iOS app for the App Store, a native Android app for Google Play. Use when the person names a store or portal, or wants an app or a zip."
 ---
 
-# Vibedgames Distribute
+# Distribute a game
 
 `vg deploy` puts a game at `{slug}.vibedgames.com`. `vg distribute` packages
 the same build for everywhere else. It never uploads: every store and portal

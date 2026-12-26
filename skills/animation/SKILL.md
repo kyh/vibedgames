@@ -1,9 +1,9 @@
 ---
 name: animation
-description: "Make 2D sprite animation read well: frame budgets per clip, timing and spacing, cancel windows, smears, secondary motion, wiring clips in Phaser. Generating frames is pixel-art / animated-spritesheets."
+description: "Make 2D sprite animation read well: frame budgets per clip, timing and spacing, cancel windows, smears, secondary motion, wiring clips in Phaser. Generating frames is pixel-art / animated-spritesheets. Use when sprite motion looks stiff, floaty, late or unreadable, or before choosing frame counts."
 ---
 
-# Animation craft
+# Animate sprites
 
 Timing and spacing ARE the animation: per-frame durations carry more weight
 than frame counts. With 4–8 frame budgets, every frame is a key pose — if it
@@ -159,7 +159,9 @@ step these numbers were measured on; a sprite frame is held for several ticks.
 - **Rotate by inverse mapping or not at all** at pixel scale; or pre-render
   16–32 angles with 2 px outlines.
 
-## Review checklist
+## Done means
+
+Every answer is yes:
 
 1. Silhouette test passes for idle/walk/anticipation/attack?
 2. No player attack delays its hit >~100ms after input unless deliberately heavy?
@@ -174,7 +176,10 @@ step these numbers were measured on; a sprite frame is held for several ticks.
 11. Hitboxes on 60Hz timers, sprites at 8–15fps — decoupled?
 12. Watched each clip 10s straight — idle still alive, run still energetic?
 
-Related skills: `pixel-art` / `animated-spritesheets` (generate the frames),
-`pixel-look` (palette, planes, boil and the look the motion sits in),
-`vfx` (effects animation), `game-feel` (hitstop, squash from code),
-`phaser` (animation API).
+## Related skills
+
+- `pixel-art` / `animated-spritesheets`: generate the frames.
+- `pixel-look`: palette, planes, boil and the look the motion sits in.
+- `vfx`: effects animation.
+- `game-feel`: hitstop, squash from code.
+- `phaser`: animation API.

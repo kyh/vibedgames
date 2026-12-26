@@ -1,9 +1,9 @@
 ---
 name: game-balance
-description: "Design and tune game systems and economies: core loops, sources and sinks, cost and power curves, loot tables, progression, fair fights (attack tokens, adaptive pressure, rubber banding), dominant-strategy and soft-lock audits."
+description: "Design and tune game systems and economies: core loops, sources and sinks, cost and power curves, loot tables, progression, fair fights (attack tokens, adaptive pressure, rubber banding), dominant-strategy and soft-lock audits. Use when a game is too easy, too hard, grindy, or one option always wins."
 ---
 
-# Systems, loops & balance
+# Balance the game
 
 Games are loops, not arcs: model → action → rules → feedback, nested at every
 timescale. Fun is acquiring skills before old ones burn out; balance is mostly
@@ -188,6 +188,9 @@ pressure, racing rubber band, and showing intent in tactics.
   loadout, a run that used a cheat is marked from its first frame, and no
   cheat ships in the public build.
 
-Related skills: `design-lenses` (Meaningful Choices/Reward lenses find what
-this fixes), `level-design` (wave scaling), `onboarding` (difficulty feel),
-`game-playbook` (build order).
+## Related skills
+
+- `design-lenses`: Meaningful Choices/Reward lenses find what this fixes.
+- `level-design`: wave scaling.
+- `onboarding`: difficulty feel.
+- `game-playbook`: build order.

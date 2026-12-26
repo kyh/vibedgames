@@ -1,9 +1,9 @@
 ---
 name: character-rigging
-description: Rig illustrated 2D characters with nested Phaser containers, joint pivots and separate collision shapes. Use for articulated pets, faces, limbs and accessories.
+description: "Rig illustrated 2D characters with nested Phaser containers, joint pivots and separate collision shapes. Use for articulated pets, faces, limbs and accessories."
 ---
 
-# Articulated characters
+# Rig 2D characters
 
 Draw the extremes first. Split only where parts must move independently.
 For a blinking pet, keep cheeks on the head and put pupils and eyelids inside

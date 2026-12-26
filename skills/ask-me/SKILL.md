@@ -1,9 +1,9 @@
 ---
 name: ask-me
-description: "Interview the user about a fuzzy game idea, one question at a time, until it is build-ready. Skip when they already know what to build."
+description: "Interview the user about a fuzzy game idea, one question at a time, until it is build-ready. Use when they have a vague idea or ask what they should make. Skip when they already know what to build."
 ---
 
-# Grill the game idea
+# Ask about the game idea
 
 Interview the user relentlessly about every aspect of the game they want to
 make until you reach a shared, build-ready understanding. Walk down each

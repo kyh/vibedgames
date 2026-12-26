@@ -1,9 +1,9 @@
 ---
 name: game-ui
-description: "Design in-game interfaces: HUD zoning and hierarchy, meters and numerals, menu and overlay states, touch targets and safe areas, for Phaser, Three.js or DOM."
+description: "Design in-game interfaces: HUD zoning and hierarchy, meters and numerals, menu and overlay states, touch targets and safe areas, for Phaser, Three.js or DOM. Use when adding a HUD or menu, or when an interface looks like a web page or breaks on phones."
 ---
 
-# Game UI
+# Design the game UI
 
 Build a game interface, not a web dashboard. The defining failure of
 prompt-built game UI: nested cards, marketing-hero title screens, generic
@@ -196,7 +196,7 @@ channels (color + shape/motion/sound) — never color alone.
   wrap inside that box or shorten it. Include decorative glyphs and padding
   when measuring. Capture the final layout with fonts loaded.
 
-## Ship checklist
+## Done means
 
 - [ ] First screen is the game (or a deliberate modal), not a landing page.
 - [ ] No nested cards / dashboard styling / marketing-hero layout.
@@ -212,6 +212,9 @@ channels (color + shape/motion/sound) — never color alone.
       widths.
 - [ ] Debug UI gated; no stale HUD values after restart.
 
-Related skills: `game-feel` (juice on value changes), `onboarding` (first-30s
-and control hints), `design-lenses` (Feedback/Accessibility lenses),
-`gamepad` (touch overlay and physical controller input).
+## Related skills
+
+- `game-feel`: juice on value changes.
+- `onboarding`: first-30s and control hints.
+- `design-lenses`: Feedback/Accessibility lenses.
+- `gamepad`: touch overlay and physical controller input.
