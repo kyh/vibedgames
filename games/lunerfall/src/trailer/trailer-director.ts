@@ -8,14 +8,11 @@ import type { HungMoon } from "../render/night-sky.ts";
 import { GameScene } from "../scenes/game-scene.ts";
 import type { TrailerStageOpts } from "../scenes/trailer-staging.ts";
 import type { InputState } from "../sys/input.ts";
-import { TrailerCards } from "./trailer-cards.ts";
-import type { CardPlan } from "./trailer-cards.ts";
 import { runTrailer } from "./trailer-shell.ts";
 import type { TrailerScene } from "./trailer-shell.ts";
 
 const NIGHT_BEAT = 540;
 const BOSS_BEAT = 460;
-const TITLE_BEAT = 720;
 const FRAME = 1000 / 60;
 const TRAIL = 0.16;
 
@@ -154,7 +151,8 @@ const brawler = (gs: GameScene, seat: Seat, windows: readonly Window[]) => {
     const dx = target.x - me.x;
     const dy = target.y - me.y;
     const wide = Math.abs(dx);
-    const near = wide < REACH && Math.abs(dy) < TALL;
+    const room = "kind" in target && "half" in target.kind ? target.kind.half : 0;
+    const near = wide < REACH + room && Math.abs(dy) < TALL;
     const turned = Math.sign(dx) !== body.facing;
 
     if (near || Math.abs(body.vx) > CLOSE) {
@@ -165,7 +163,7 @@ const brawler = (gs: GameScene, seat: Seat, windows: readonly Window[]) => {
       attack: near,
       dash: wide > LUNGE && !turned,
       jump: (dy < -TALL && wide < LUNGE) || (dy < -CLOSE && t - movedAt > STUCK),
-      walk: wide > CLOSE || turned ? Math.sign(dx) : 0,
+      walk: wide > CLOSE + room || turned ? Math.sign(dx) : 0,
     };
   };
 
@@ -261,7 +259,6 @@ interface Shot {
   partner?: readonly Cue[];
   brawl?: readonly Window[];
   partnerBrawl?: readonly Window[];
-  cards?: CardPlan;
   during?: readonly ((t: number) => void)[];
   dress?: () => void;
 }
@@ -346,14 +343,14 @@ const charge: Beat = {
   build: (gs) => ({
     dress: () => {
       cast(gs, [...swarm({ x: 838, y: 384 }, [0, 34, 60])], 0);
-      cast(gs, swarm({ x: 984, y: BRIDGE_Y }, [0, 20, 40, 60]), 0);
+      cast(gs, swarm({ x: 902, y: BRIDGE_Y }, [0, 15, 30, 46, 62]), 0);
     },
     during: [
       follow(gs, 400, 40),
-      once(1320, () => {
+      once(900, () => {
         gs.trailerPace(0.35);
       }),
-      once(1720, () => {
+      once(1260, () => {
         gs.trailerPace(1);
       }),
     ],
@@ -363,11 +360,9 @@ const charge: Beat = {
       [100, 0, "dash"],
       [250, 0, "attack"],
       [420, 0, "attack"],
-      [560, 420, "jump"],
-      [900, 0, "dash"],
-      [1000, 420, "jump"],
-      [1200, 900, "down"],
-      [1210, 0, "attack"],
+      [540, 300, "jump"],
+      [800, 900, "down"],
+      [810, 0, "attack"],
     ],
     stage: {
       hero: "axion",
@@ -380,7 +375,7 @@ const charge: Beat = {
     },
     zoom: MED,
   }),
-  duration: NIGHT_BEAT * 4,
+  duration: NIGHT_BEAT * 3,
   id: "charge",
 };
 
@@ -556,7 +551,8 @@ const bomber: Beat = {
       );
     },
     during: [travel(gs, { x: MID - 30, y: 566 }, { x: MID + 40, y: 566 }, 0, 1600)],
-    parts: [[410, 0, "attack"]],
+    lead: 270,
+    parts: [[140, 0, "attack"]],
     stage: {
       hero: "axion",
       map: HOME,
@@ -567,7 +563,7 @@ const bomber: Beat = {
     },
     zoom: MED,
   }),
-  duration: NIGHT_BEAT * 2.5,
+  duration: NIGHT_BEAT * 2,
   id: "bomber",
 };
 
@@ -662,7 +658,7 @@ const blood: Beat = {
     },
     zoom: MED,
   }),
-  duration: NIGHT_BEAT * 2,
+  duration: NIGHT_BEAT * 1.25,
   id: "blood",
 };
 
@@ -894,7 +890,7 @@ const bossBeat = ({
     id,
   }) satisfies Beat;
 
-const salamander = bossBeat({
+const pyrewyrm = bossBeat({
   beats: 5,
   boss: 50,
   cues: [
@@ -903,7 +899,7 @@ const salamander = bossBeat({
     [1080, "jump"],
   ],
   hero: -46,
-  id: "salamander",
+  id: "pyrewyrm",
   night: 5,
   shot: {
     brawl: [
@@ -924,8 +920,8 @@ const salamander = bossBeat({
     zoom: MED,
   },
   view: [
-    { x: MID - 8, y: CLOSE_Y },
-    { x: MID + 14, y: CLOSE_Y - 10 },
+    { x: MID - 2, y: CLOSE_Y },
+    { x: MID - 36, y: CLOSE_Y - 18 },
   ],
 });
 
@@ -933,20 +929,23 @@ const cinderking = bossBeat({
   beats: 3.5,
   boss: 32,
   cues: [
-    [-1100, "cast"],
-    [820, "charge"],
+    [-500, "cast"],
+    [700, "punch"],
   ],
   hero: -84,
   id: "cinderking",
   night: 10,
   shot: {
-    brawl: [[400, 1130]],
+    brawl: [[340, 1010]],
     lead: 1100,
     parts: [
       [200, 110, "right"],
       [220, 0, "dash"],
-      [1140, 50, "right"],
-      [1150, 0, "dash"],
+      [1030, 90, "left"],
+      [1040, 0, "dash"],
+      [1330, 160, "right"],
+      [1350, 0, "dash"],
+      [1480, 0, "attack"],
     ],
     zoom: MED,
   },
@@ -960,18 +959,18 @@ const rimewarden = bossBeat({
   beats: 3,
   boss: 36,
   cues: [
-    [-1100, "cast"],
+    [-500, "cast"],
     [760, "punch"],
   ],
   hero: -84,
   id: "rimewarden",
   night: 15,
   shot: {
-    brawl: [[400, 1060]],
+    brawl: [[190, 1060]],
     lead: 1100,
     parts: [
-      [260, 110, "right"],
-      [280, 0, "dash"],
+      [40, 110, "right"],
+      [60, 0, "dash"],
       [1070, 50, "right"],
       [1080, 0, "dash"],
     ],
@@ -1011,7 +1010,7 @@ const blightmaw = bossBeat({
 });
 
 const MOON_HIGH = { size: 3, x: 300, y: 70 };
-const SUMMON_AT = 20;
+const SUMMON_AT = -330;
 const SWELL = 230;
 const SHUT = 170;
 const GONE = { size: 0.01, x: 240, y: -80 };
@@ -1019,7 +1018,7 @@ const GONE = { size: 0.01, x: 240, y: -80 };
 const sovereign: Beat = {
   build: (gs) => ({
     during: [
-      travel(gs, { x: MID - 10, y: 524 }, { x: MID + 12, y: 548 }, 0, BOSS_BEAT),
+      travel(gs, { x: MID - 10, y: 524 }, { x: MID + 12, y: 548 }, 0, BOSS_BEAT * 2),
       (t) => {
         const k = Math.max(0, (t - (SUMMON_AT - SWELL)) / SWELL);
         const shut = Math.max(0, (t - (SUMMON_AT - SHUT)) / SHUT);
@@ -1039,8 +1038,15 @@ const sovereign: Beat = {
         gs.trailerSummon(MID + 44, DAIS_Y);
       }),
     ],
-    lead: 250,
-    parts: [[SUMMON_AT + 40, 50, "jump"]],
+    lead: 600,
+    parts: [
+      [70, 160, "right"],
+      [90, 0, "dash"],
+      [260, 0, "attack"],
+      [420, 0, "attack"],
+      [580, 0, "attack"],
+      [740, 0, "attack"],
+    ],
     stage: {
       hero: "axion",
       map: HOME,
@@ -1053,27 +1059,30 @@ const sovereign: Beat = {
     },
     zoom: MED,
   }),
-  duration: BOSS_BEAT,
+  duration: BOSS_BEAT * 2,
   id: "sovereign",
 };
 
 const fight = bossBeat({
   beats: 3,
   boss: 46,
-  cues: [[-520, "wave"]],
+  cues: [
+    [-520, "wave"],
+    [640, "charge"],
+  ],
   hero: -78,
   id: "fight",
   life: 0.7,
   moon: GONE,
   night: 25,
   shot: {
-    brawl: [[230, 1110]],
+    brawl: [[230, 960]],
     lead: 540,
     parts: [
       [10, 110, "right"],
       [30, 0, "dash"],
-      [1130, 60, "right"],
-      [1140, 0, "special"],
+      [980, 90, "right"],
+      [1000, 0, "dash"],
     ],
     zoom: MED,
   },
@@ -1113,9 +1122,9 @@ const rage = bossBeat({
 const KILL_BURST = 1720;
 
 const kill = bossBeat({
-  beats: 5,
+  beats: 5.75,
   boss: -20,
-  cues: [],
+  cues: [[240, "cast"]],
   hero: 40,
   id: "kill",
   life: 0.2,
@@ -1142,46 +1151,6 @@ const kill = bossBeat({
   ],
 });
 
-const title: Beat = {
-  build: (gs) => ({
-    cards: { linkAt: TITLE_BEAT * 1.75, logoAt: TITLE_BEAT * 0.75 },
-    during: [
-      travel(
-        gs,
-        { x: ROOF_X + 4, y: ROOF_Y - 58 },
-        { x: ROOF_X + 4, y: ROOF_Y - 70 },
-        0,
-        TITLE_BEAT * 4.5,
-      ),
-      once(TITLE_BEAT * 0.75, () => {
-        sfx.nova();
-      }),
-      once(-640, () => {
-        gs.trailerRift("warrior", ROOF_X + 44, ROOF_Y, RIFT);
-      }),
-    ],
-    lead: 660,
-    parts: [
-      [TITLE_BEAT - 90, 30, "right"],
-      [TITLE_BEAT - 60, 0, "attack"],
-    ],
-    stage: {
-      hero: "axion",
-      map: HOME,
-      mods: { ...SAFE, dmg: 9, goldMult: 0 },
-      moon: { size: 3, x: 240, y: 118 },
-      night: 1,
-      playerAt: { x: ROOF_X + 4, y: ROOF_Y },
-      seed: 26,
-      trees: "none",
-      truce: ALWAYS,
-    },
-    zoom: MED,
-  }),
-  duration: TITLE_BEAT * 4,
-  id: "title",
-};
-
 const BEATS: Beat[] = [
   roof,
   charge,
@@ -1197,7 +1166,7 @@ const BEATS: Beat[] = [
   phantom,
   duo,
   versus,
-  salamander,
+  pyrewyrm,
   cinderking,
   rimewarden,
   blightmaw,
@@ -1205,10 +1174,9 @@ const BEATS: Beat[] = [
   fight,
   rage,
   kill,
-  title,
 ];
 
-const toScene = (gs: GameScene, cards: TrailerCards, beat: Beat) => {
+const toScene = (gs: GameScene, beat: Beat) => {
   let shot: Shot | null = null;
   let revealed = false;
   let clock = -1;
@@ -1231,11 +1199,9 @@ const toScene = (gs: GameScene, cards: TrailerCards, beat: Beat) => {
       }
 
       play(t);
-      cards.update(t, shot?.cards ?? {});
     },
     setup: () => {
       revealed = false;
-      cards.hide();
       shot = beat.build(gs);
 
       const {
@@ -1286,7 +1252,6 @@ export const initTrailer = (game: Phaser.Game) => {
 
     window.clearInterval(poll);
     scene.trailerFreeze(9999);
-    const cards = new TrailerCards(scene);
     runTrailer({
       onGesture: () => {
         if (sfx.muted) {
@@ -1295,7 +1260,7 @@ export const initTrailer = (game: Phaser.Game) => {
 
         sfx.unlock();
       },
-      scenes: BEATS.map((b) => toScene(scene, cards, b)),
+      scenes: BEATS.map((b) => toScene(scene, b)),
       vignette: false,
     });
   }, 80);

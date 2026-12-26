@@ -182,9 +182,15 @@ const dashPose = (blow: Blow | undefined, t: number) => {
   return t < CHARGE_AT ? windup(blow, t, CHARGE_AT) : landing(blow, (t - CHARGE_AT) % 0.24, 0.24);
 };
 
-const burrowPose = ({ rise, sink }: BossReels, t: number) => {
-  if (t < ERUPT) {
+const PROWL = 0.36;
+
+const burrowPose = ({ prowl, rise, sink }: BossReels, t: number) => {
+  if (t < SINK) {
     return sink ? reel(sink, t, SINK) : null;
+  }
+
+  if (t < ERUPT) {
+    return prowl ? reel(prowl, (t - SINK) % PROWL, PROWL) : null;
   }
 
   return rise ? reel(rise, t - ERUPT, 0.55) : null;

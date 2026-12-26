@@ -786,7 +786,8 @@ export class GameScene extends Scene implements SceneHooks {
 
   private tellApart() {
     const { player, remote } = this.seat;
-    player.stand(remote && !this.nearestOffer() ? "own" : "alone", false);
+    const marked = remote !== null && !this.trailer.active && !this.nearestOffer();
+    player.stand(marked ? "own" : "alone", false);
     remote?.stand("partner", remote.name === player.name);
     const away = this.seat.session?.otherPlayer()?.state?.away === true;
     this.awayTag.update(away && remote && this.run.state === "active" ? remote.drawn : null);

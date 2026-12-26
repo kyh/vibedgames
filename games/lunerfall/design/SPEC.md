@@ -60,8 +60,8 @@ anyone hanging overhead. **Moth** (3): flies and swoops. **Archer** (4): holds
 high ground. **Bomber** (4): left to its fuse it hurts you; cut down, it flies off
 lit and only hurts the crowd. **Warden** (6): a shield you go behind or dive on.
 **Stormcaller** (6): marks the ground for lightning. **The Fallen** hunts alone on
-its own night. Elites from night 4. One boss per biome (Salamander, Cinderking,
-Rimewarden, Blightmaw, Void Sovereign), each with its own moves
+its own night. Elites from night 4. One boss per biome (Pyrewyrm, Cinderking,
+Rimewarden, Blightmaw, Void Sovereign), each with its own body, its own moves
 and a life that answers most of what your build can do.
 
 ## Lose / session
@@ -89,7 +89,9 @@ arena.
 
 - **Art:** the Luneblade pack: chibi neon warriors, near-black stone with
   teal/magenta neon edges, torii gates, shrines, lanterns. The characters
-  are the reference: they stay as drawn, with no outline, and anything new is cut
-  from them (`tools/foe-sheets.py`). They read because the night behind them is
+  are the reference: they stay as drawn, with no outline. New minions are cut
+  from them (`tools/foe-sheets.py`). Bosses are never a bigger hero: each is its own
+  creature in the same flat greys, white horns and one accent
+  (`tools/boss-sheets.py`), a step paler so a hero in front still shows. They read because the night behind them is
   lighter than they are, never because a line runs round them.
 - **Audio:** taiko/synth hybrid, off until asked for.

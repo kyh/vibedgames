@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cut the newer foes and bosses out of the Luneblade sheets the game already ships.
+"""Cut the newer foes out of the Luneblade sheets the game already ships.
 
 No body is drawn here: a frame is a hero's or a minion's own frame with its accent
 colour swapped, so the new cast matches the old one pixel for pixel. The moth alone
@@ -9,24 +9,12 @@ Re-run after tools/export-ase.sh: `uv run --with pillow tools/foe-sheets.py`.
 """
 
 import json
-from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ASE = Path(__file__).resolve().parent.parent / "public/sprites/ase"
-SHEET_W = 1024
-
-INK = (0x23, 0x29, 0x31)
-SLATE = (0x51, 0x58, 0x64)
-GREY = (0xA7, 0xAF, 0xB7)
-WHITE = (0xFF, 0xFF, 0xFF)
-HERO_BODY = (0x39, 0x3E, 0x46)
+from sheet import ASE, BODY, GREY, INK, SLATE, WHITE, pack, silhouette
 
 DRAINED = (GREY, GREY, WHITE)
-EMBER = ((0xB4, 0x2A, 0x22), (0xFF, 0x7A, 0x2C), (0xFF, 0xD1, 0x5C))
-ICE = ((0x2E, 0x7C, 0xD6), (0x5C, 0xC4, 0xFF), (0xD2, 0xF4, 0xFF))
-VENOM = ((0x2F, 0x8F, 0x4A), (0x7E, 0xE0, 0x3A), (0xDC, 0xFF, 0xA0))
-VIOLET = ((0x5A, 0x32, 0xB8), (0xA8, 0x5C, 0xFF), (0xEA, 0xD2, 0xFF))
 
 
 class Atlas:
@@ -52,7 +40,7 @@ def dye(image, ramp, body):
             r, g, b, a = px[x, y]
             if a == 0:
                 continue
-            if (r, g, b) == HERO_BODY:
+            if (r, g, b) == BODY:
                 px[x, y] = (*body, a)
             elif max(r, g, b) - min(r, g, b) > 40:
                 light = 0.3 * r + 0.59 * g + 0.11 * b
@@ -62,62 +50,8 @@ def dye(image, ramp, body):
     return out
 
 
-def pack(name, tags):
-    """`tags`: name -> [(image, ms)], every image on the same full canvas."""
-    w, h = tags["Idle"][0][0].size
-    sheet_h, x, y, shelf = 0, 0, 0, 0
-    cells, frames, marks = [], [], []
-    for tag, reel in tags.items():
-        marks.append({"name": tag, "from": len(frames), "to": len(frames) + len(reel) - 1})
-        for image, ms in reel:
-            box = image.getbbox() or (0, 0, 1, 1)
-            part = image.crop(box)
-            if x + part.width > SHEET_W:
-                x, y, shelf = 0, y + shelf + 1, 0
-            cells.append((part, x, y))
-            size = {"w": part.width, "h": part.height}
-            frames.append(
-                {
-                    "filename": f"{name} {len(frames)}",
-                    "frame": {"x": x, "y": y, **size},
-                    "rotated": False,
-                    "trimmed": True,
-                    "spriteSourceSize": {"x": box[0], "y": box[1], **size},
-                    "sourceSize": {"w": w, "h": h},
-                    "duration": ms,
-                }
-            )
-            x += part.width + 1
-            shelf = max(shelf, part.height)
-            sheet_h = y + shelf
-    sheet = Image.new("RGBA", (SHEET_W, sheet_h))
-    for part, cx, cy in cells:
-        sheet.paste(part, (cx, cy))
-    sheet.save(ASE / f"{name}.webp", lossless=True, quality=100, method=6, exact=True)
-    meta = {
-        "image": f"{name}.webp",
-        "size": {"w": SHEET_W, "h": sheet_h},
-        "scale": "1",
-        "frameTags": [{**m, "direction": "forward"} for m in marks],
-    }
-    (ASE / f"{name}.json").write_text(json.dumps({"frames": frames, "meta": meta}) + "\n")
-    print(f"  {name}: {len(frames)} frames, {SHEET_W}x{sheet_h}")
-
-
 def span(tag, first, last):
     return [(tag, i) for i in range(first, last + 1)]
-
-
-def centred(image, canvas, lift):
-    out = Image.new("RGBA", (canvas, canvas))
-    out.paste(image, ((canvas - image.width) // 2, canvas - image.height - lift))
-    return out
-
-
-def silhouette(image):
-    out = Image.new("RGBA", image.size, (*WHITE, 255))
-    out.putalpha(image.getchannel("A").point(lambda a: 255 if a else 0))
-    return out
 
 
 def recut(name, source, ramp, body, reels):
@@ -238,46 +172,4 @@ if __name__ == "__main__":
         "Plunge": span("Surprise Attack", 12, 14),
         "Hit": [("Hurt", 1), ("Hurt", 2), ("Hurt", 0)],
         "Death": span("Death", 0, 13),
-    })
-    recut("cinderking", "axion", EMBER, HERO_BODY, {
-        "Idle": span("Idle", 0, 6),
-        "Run": span("Run", 0, 7),
-        "Punch": span("Attack 1", 0, 9),
-        "Cast": span("Smash", 0, 14),
-        "Wave": [*span("Attack 2", 0, 2), *span("Attack 2", 7, 14)],
-        "Charge": [*span("Attack 1", 0, 2), *span("Dash", 0, 5)],
-        "Hit": span("Hurt", 0, 2),
-        "Death": span("Death", 0, 14),
-    })
-    recut("rimewarden", "reaper", ICE, HERO_BODY, {
-        "Idle": span("Idle", 0, 8),
-        "Run": span("Run", 0, 7),
-        "Punch": span("Slash", 0, 9),
-        "Cast": span("Special Skill", 2, 25),
-        "Wave": span("Double Slash", 0, 8),
-        "Leap": [*span("Double Slash", 0, 2), *span("Double Slash", 9, 12)],
-        "Charge": [*span("Slash", 0, 4), *span("Dash", 0, 5)],
-        "Hit": [("Hurt", 1), ("Hurt", 2), ("Hurt", 0)],
-        "Death": span("Death", 0, 13),
-    })
-    recut("blightmaw", "riven", VENOM, HERO_BODY, {
-        "Idle": span("Idle", 0, 6),
-        "Run": span("Run", 0, 7),
-        "Punch": span("Single Slash", 0, 10),
-        "Sink": span("Smoke Bomb Out", 0, 10),
-        "Rise": [("Smoke Bomb In", 0), *span("Double Slash", 4, 15)],
-        "Charge": [*span("Single Slash", 0, 4), *span("Dash", 0, 4)],
-        "Hit": [("Hurt", 0), ("Hurt", 1), ("Hurt", 1)],
-        "Death": span("Death", 0, 14),
-    })
-    recut("sovereign", "mooni", VIOLET, HERO_BODY, {
-        "Idle": span("Idle", 0, 7),
-        "Run": span("Run", 0, 7),
-        "Cast": span("Smash", 0, 16),
-        "Wave": span("Thrust", 0, 13),
-        "Sink": span("Special Skill", 0, 5),
-        "Rise": [("Special Skill", 5), *span("Spin", 6, 12)],
-        "Charge": [*span("Spin", 0, 5), *span("Spin", 6, 8)],
-        "Hit": [("Hurt", 1), ("Hurt", 2), ("Hurt", 0)],
-        "Death": span("Death", 0, 11),
     })

@@ -33,6 +33,8 @@ export const INTRO = 1.6;
 const FIRST_BEAT = 0.5;
 export const PUNCH_AT = 0.4;
 export const CHARGE_AT = 0.4;
+const CHARGE_END = 0.82;
+const THRUST = 0.1;
 export const JUMP_AT = 0.34;
 export const PUNCH_END = 0.54;
 export const PUNCH_DUR = 0.76;
@@ -224,7 +226,9 @@ export class BossBody {
   }
 
   hurtBox() {
-    return { bottom: this.y, left: this.x - HW, right: this.x + HW, top: this.y - H };
+    const { half, tall } = this.kind;
+
+    return { bottom: this.y, left: this.x - half, right: this.x + half, top: this.y - tall };
   }
 
   /** Whether brushing against it hurts: only while it throws its whole weight at someone. */
@@ -233,32 +237,39 @@ export class BossBody {
   }
 
   attackBox() {
-    if (this.state === "punch" && this.stateT >= PUNCH_AT && this.stateT < PUNCH_END) {
-      const { reach } = this.kind;
-      const front = this.facing > 0 ? this.x : this.x - reach;
+    const { lance, reach } = this.kind;
 
-      return {
-        bottom: this.y,
-        dmg: 1,
-        kb: 200,
-        left: front,
-        right: front + reach,
-        top: this.y - H,
-      };
+    if (this.state === "punch" && this.stateT >= PUNCH_AT && this.stateT < PUNCH_END) {
+      return this.ahead(reach);
     }
 
-    if (this.state === "charge" && this.stateT >= CHARGE_AT && this.stateT < 0.82) {
+    if (
+      lance !== undefined &&
+      this.state === "wave" &&
+      this.stateT >= WAVE_AT &&
+      this.stateT < WAVE_AT + THRUST
+    ) {
+      return this.ahead(lance);
+    }
+
+    if (this.state === "charge" && this.stateT >= CHARGE_AT && this.stateT < CHARGE_END) {
       return {
         bottom: this.y,
         dmg: 1,
         kb: 260,
-        left: this.x - HW - 6,
-        right: this.x + HW + 6,
-        top: this.y - H,
+        left: this.x - this.kind.half - 6,
+        right: this.x + this.kind.half + 6,
+        top: this.y - this.kind.tall,
       };
     }
 
     return null;
+  }
+
+  private ahead(far: number) {
+    const left = this.facing > 0 ? this.x : this.x - far;
+
+    return { bottom: this.y, dmg: 1, kb: 200, left, right: left + far, top: this.y - H };
   }
 
   takeHit(dmg: number, _kb: number, _dir: number) {
@@ -535,7 +546,7 @@ export class BossBody {
         this.pendingWaves.push({
           dmg: 1,
           vx: this.facing * (this.kind.waveSpeed + s * 22),
-          x: this.x + this.facing * 20,
+          x: this.x + this.facing * (this.kind.lance ?? 20),
           y: this.y - 8 - Math.abs(s) * 6,
         });
       }
@@ -575,7 +586,7 @@ export class BossBody {
   private charge(dt: number) {
     if (this.stateT < 0.4) {
       this.vx = approach(this.vx, 0, 600 * dt);
-    } else if (this.stateT < 0.82) {
+    } else if (this.stateT < CHARGE_END) {
       this.vx = this.facing * CHARGE_SPEED;
     } else {
       this.vx = approach(this.vx, 0, 900 * dt);
@@ -709,7 +720,13 @@ export class BossBody {
   private moveX(dx: number) {
     this.x += dx;
 
-    if (this.grid.solidInRect(this.x - HW, this.y - H + 2, this.x + HW, this.y - 2)) {
+    if (!this.blocked(0)) {
+      return;
+    }
+
+    if (this.state === "charge" && this.grounded && !this.blocked(TILE)) {
+      this.y = Math.floor((this.y - EPS) / TILE) * TILE;
+    } else {
       if (dx > 0) {
         this.x = Math.floor((this.x + HW) / TILE) * TILE - HW - EPS;
       } else if (dx < 0) {
@@ -717,7 +734,17 @@ export class BossBody {
       }
 
       this.vx = 0;
+
+      if (this.state === "charge") {
+        this.stateT = Math.max(this.stateT, CHARGE_END);
+      }
     }
+  }
+
+  private blocked(up: number) {
+    const foot = this.y - up;
+
+    return this.grid.solidInRect(this.x - HW, foot - H + 2, this.x + HW, foot - 2);
   }
 
   private moveY(dy: number) {

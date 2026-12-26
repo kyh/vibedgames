@@ -3,8 +3,7 @@ import { TintModes } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
 import type { BossWarning } from "../audio/sfx.ts";
-import { HERO_ORIGIN_Y, interp } from "../config.ts";
-import { mix } from "../data/biomes.ts";
+import { interp } from "../config.ts";
 import { showActorPose } from "../data/actor-animation.ts";
 import { BossActing } from "../data/actor-presentation.ts";
 import type { BossAction } from "../data/actor-presentation.ts";
@@ -17,21 +16,12 @@ import type { BossState } from "./boss-body.ts";
 
 const TELL = 0xff_4d_6d;
 const DEPTH = 9;
-const SCALE = 2;
-const FLARE = mix(0xff_ff_ff, 0xff_b0_60, 0.42);
+const FEET = 130 / 160;
 const BLINK = 50;
 const BLINK_GAP = 280;
 const EARTH = 0x0a_0c_11;
-const BONE = 0xff_ff_ff;
 const ALARM_LOW = 14;
 const ALARM_HIGH = 34;
-
-const HEAP = [
-  [21, 3],
-  [16, 7],
-  [10, 10],
-  [6, 12],
-] as const;
 
 const GHOST_EVERY = 3 / 60;
 
@@ -68,11 +58,7 @@ export class Boss {
     this.body = new BossBody(grid, x, y, biome, might);
     const { sheet } = this.kind;
     this.acting = new BossActing(sheet);
-    this.sprite = scene.add
-      .sprite(x, y, sheet)
-      .setOrigin(0.5, HERO_ORIGIN_Y)
-      .setScale(SCALE)
-      .setDepth(DEPTH);
+    this.sprite = scene.add.sprite(x, y, sheet).setOrigin(0.5, FEET).setDepth(DEPTH);
     this.sprite.play(`${sheet}:idle`);
     this.mark = scene.add.graphics().setDepth(DEPTH + 1);
   }
@@ -94,7 +80,6 @@ export class Boss {
   private applyTint(hit: boolean, telegraph: boolean) {
     const flash = this.blinks(hit, telegraph);
     this.sprite
-      .setTint(telegraph && !flash ? FLARE : 0xff_ff_ff)
       .setTintMode(flash ? TintModes.FILL : TintModes.MULTIPLY)
       .setDepth(flash ? DEPTH + 0.6 : DEPTH);
   }
@@ -160,7 +145,6 @@ export class Boss {
     const { mark, sprite } = this;
     const under = state === "burrow" && elapsed >= SINK && elapsed < ERUPT;
     mark.clear();
-    sprite.setVisible(!under);
 
     if (!under) {
       if (state === "slam" && land) {
@@ -173,7 +157,6 @@ export class Boss {
 
     const at = Math.round(x);
     const heave = Math.floor(elapsed * 18) % 2;
-    this.heap(at, y, heave);
 
     if (elapsed < HUNT_END) {
       dust(sprite.scene, x + (Math.random() - 0.5) * 24, y);
@@ -188,28 +171,6 @@ export class Boss {
     const k = (elapsed - HUNT_END) / (ERUPT - HUNT_END);
     const wide = Math.round(this.kind.slamR * (1.5 - 0.5 * k));
     this.corners(at, y, wide, heave, ALARM_HIGH);
-  }
-
-  private heap(at: number, y: number, heave: number) {
-    this.mark.fillStyle(EARTH, 1);
-
-    for (const [half, up] of HEAP) {
-      this.mark.fillRect(at - half, y - up - heave, half * 2, up + heave);
-    }
-
-    const top = y - 12 - heave;
-    this.mark
-      .fillStyle(this.kind.tint, 1)
-      .fillRect(at - 20, y - 5 - heave, 8, 2)
-      .fillRect(at + 12, y - 5 - heave, 8, 2)
-      .fillStyle(BONE, 1);
-
-    for (const side of [-1, 1]) {
-      this.mark
-        .fillRect(at + side * 12 - 2, top - 8, 4, 8)
-        .fillRect(at + side * 9 - 2, top - 2, 4, 4)
-        .fillRect(at + side * 4 - 1, top + 4, 2, 4);
-    }
   }
 
   private trail(action: BossAction, quick: boolean) {

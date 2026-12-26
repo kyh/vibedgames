@@ -784,6 +784,42 @@ check(
 }
 
 {
+  const rush = (high: number) => {
+    const g = testGrid();
+
+    for (let c = 16; c < g.cols; c += 1) {
+      for (let k = 1; k <= high; k += 1) {
+        g.set(c, FLOOR_Y / TILE - k, CELL.solid);
+      }
+    }
+
+    const boss = new BossBody(g, 200, FLOOR_Y, 2);
+    boss.restore({ ...boss.checkpoint(), facing: 1, grounded: true, state: "charge", stateT: 0 });
+    let ran = 0;
+
+    while (boss.state === "charge" && ran < 2) {
+      boss.step(STEP, 400, FLOOR_Y);
+      ran += STEP;
+    }
+
+    return { ran, x: boss.x, y: boss.y };
+  };
+
+  const step = rush(1);
+  const wall = rush(4);
+  check(
+    "a charge runs up a step",
+    step.x > 16 * TILE && step.y === FLOOR_Y - TILE,
+    `x=${step.x.toFixed(0)} y=${step.y.toFixed(0)}`,
+  );
+  check(
+    "a charge is over once it meets a wall",
+    wall.x < 16 * TILE && wall.ran < step.ran - 0.1,
+    `${wall.ran.toFixed(2)}s, ${step.ran.toFixed(2)}s in the open`,
+  );
+}
+
+{
   const boss = new BossBody(testGrid(), 200, FLOOR_Y, 2);
   const alone = boss.maxHp;
   boss.face(2);
@@ -1707,16 +1743,16 @@ const script = (f: number) => ({
     "locomotion keeps the authored loop",
     enemyPose(ENEMIES.warrior, { elapsed: 1, state: "chase" }) === null,
   );
-  const acting = new BossActing("salamander");
+  const acting = new BossActing("pyrewyrm");
   acting.pose({ elapsed: 0.1, state: "slam" });
   const landing = acting.pose({ elapsed: 0.05, state: "idle" });
   check(
     "boss slam landing finishes its drawing after touchdown",
-    landing?.clip === "flame-slam" && landing.frame > 10,
+    landing?.clip === "leap" && landing.frame > 5,
   );
   check(
     "boss idle without a slam has no pose",
-    new BossActing("salamander").pose({ elapsed: 0.05, state: "idle" }) === null,
+    new BossActing("pyrewyrm").pose({ elapsed: 0.05, state: "idle" }) === null,
   );
 
   const undrawn = BOSS_KINDS.flatMap(({ moves, name, sheet }) => {
