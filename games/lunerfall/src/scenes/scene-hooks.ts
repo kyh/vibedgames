@@ -5,6 +5,7 @@ import type { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { InputState } from "../sys/input.ts";
+import type { DuelCard } from "./duel-card.ts";
 
 export interface SceneHooks {
   /** Trauma, 0..1, for everyone here; a direction pushes the view along the blow. */
@@ -29,8 +30,9 @@ export interface SceneHooks {
 }
 
 export interface SceneChrome {
-  heartsText: Phaser.GameObjects.Text;
-  infoText: Phaser.GameObjects.Text;
+  /** The duelists' corners; they stand empty outside a duel. */
+  host: DuelCard;
+  guest: DuelCard;
   comboText: Phaser.GameObjects.Text;
   fadeRect: Phaser.GameObjects.Rectangle;
 }

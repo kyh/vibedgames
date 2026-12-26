@@ -118,11 +118,12 @@ export class LastStand {
     }
 
     if (ls.reviveT >= REVIVE_HOLD) {
-      this.completeRevive();
+      this.raise();
     }
   }
 
-  private completeRevive() {
+  /** Up again, whoever was down: a rescue finished, or the sun came up. */
+  raise() {
     const ls = this.run.downed;
 
     if (!ls) {

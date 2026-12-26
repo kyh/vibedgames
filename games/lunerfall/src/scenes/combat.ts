@@ -425,7 +425,6 @@ export class Combat {
   spawnHazard(x: number, y: number, vx: number, dmg: number) {
     const spr = this.scene.add
       .sprite(x, y, "fx:flame-wave")
-      .setScale(0.9)
       .setDepth(41)
       .setTint(bossKind(this.director.biome).tint);
 

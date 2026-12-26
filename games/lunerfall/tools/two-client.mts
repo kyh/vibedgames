@@ -94,6 +94,19 @@ const play = async (client: Client, role: "host" | "guest") => {
   await inGame(client.page, role);
 };
 
+const runAgain = async (client: Client, role: "host" | "guest", viaHub: boolean) => {
+  if (!viaHub) {
+    await client.page.click(".lf-results-again");
+    await inGame(client.page, role);
+
+    return;
+  }
+
+  await client.page.click(".lf-results-leave");
+  await hubReady(client.page);
+  await play(client, role);
+};
+
 const tap = async (page: Page, code: string) => {
   await page.keyboard.down(code);
   await wait(60);
@@ -266,7 +279,7 @@ const run = async (base: string, mode: string) => {
       },
     );
 
-    const restart = async (first: Client, second: Client) => {
+    const restart = async (first: Client, second: Client, viaHub: boolean) => {
       if (mode === "vs") {
         await until(async () => (await vsPhase(host.page)) === "fighting", "fighting");
         await until(
@@ -292,32 +305,28 @@ const run = async (base: string, mode: string) => {
       }
 
       await killRun(host.page);
-      await hubReady(host.page);
-      await hubReady(guest.page);
 
-      const receipts = await Promise.all(
-        [first, second].map(async (c) => ({
-          c,
-          seen: (await c.page.$(".lf-hub-receipt")) !== null,
-        })),
+      await Promise.all(
+        [first, second].map(async ({ name, page }) => {
+          await until(
+            async () => await page.evaluate(() => document.querySelector(".lf-results") !== null),
+            `${name} sees the results`,
+          );
+        }),
       );
 
-      for (const { c, seen } of receipts) {
-        assert.ok(seen, `${c.name} sees the run receipt`);
-      }
-
-      await play(first, "host");
-      await play(second, "guest");
+      await runAgain(first, "host", viaHub);
+      await runAgain(second, "guest", viaHub);
       await seesPeer(first.page, "restart: host sees guest");
       await seesPeer(second.page, "restart: guest sees host");
       [host, guest] = [first, second];
     };
 
     await step("restart from the guest", async () => {
-      await restart(guest, host);
+      await restart(guest, host, false);
     });
     await step("restart from the host", async () => {
-      await restart(host, guest);
+      await restart(host, guest, true);
     });
     await step("host leaves, guest is promoted and plays on", async () => {
       const before = await lf(guest.page);

@@ -49,6 +49,7 @@ import { footing, surfacesOf } from "../sys/nav.ts";
 import { rand } from "../sys/rng.ts";
 import type { Spot } from "../sys/world.ts";
 import type { BannerHud } from "./banner-hud.ts";
+import type { LastStand } from "./last-stand.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
 import type { ScreenFx } from "./screen-fx.ts";
 import { affixOf, applyAffix } from "./world-builder.ts";
@@ -113,6 +114,7 @@ export interface SiegeDeps {
   builder: WorldBuilder;
   screen: ScreenFx;
   hooks: SceneHooks;
+  lastStand: LastStand;
 }
 
 /** The night itself: what the director calls for, made real, and everything it leaves lying around. */
@@ -126,6 +128,7 @@ export class Siege {
   private readonly builder: WorldBuilder;
   private readonly screen: ScreenFx;
   private readonly hooks: SceneHooks;
+  private readonly lastStand: LastStand;
   private readonly strays = new WeakMap<Enemy, number>();
   private readonly met = new Set<EnemyName>();
   private readonly stalls = new WeakMap<Enemy, { x: number; y: number; t: number }>();
@@ -140,6 +143,7 @@ export class Siege {
     this.builder = deps.builder;
     this.screen = deps.screen;
     this.hooks = deps.hooks;
+    this.lastStand = deps.lastStand;
   }
 
   get tint() {
@@ -463,6 +467,7 @@ export class Siege {
     this.builder.dropBoss();
     this.room.bossAnnounced = false;
     this.showDawn(survived);
+    this.lastStand.raise();
     this.openShrine();
 
     if (this.run.mods.regen > 0 && this.run.hearts < this.run.maxHearts) {

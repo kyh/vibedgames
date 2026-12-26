@@ -41,6 +41,7 @@ import { BannerHud } from "./banner-hud.ts";
 import { CameraRig } from "./camera-rig.ts";
 import { CheckpointSync } from "./checkpoint-sync.ts";
 import { Combat } from "./combat.ts";
+import { DuelCard } from "./duel-card.ts";
 import { EdgeMarkers } from "./edge-markers.ts";
 import type { Mark } from "./edge-markers.ts";
 import { GuestSync } from "./guest-sync.ts";
@@ -269,6 +270,7 @@ export class GameScene extends Scene implements SceneHooks {
       builder: this.builder,
       director,
       hooks: this,
+      lastStand: this.lastStand,
       room,
       run,
       scene: this,
@@ -413,24 +415,8 @@ export class GameScene extends Scene implements SceneHooks {
     const ins = gameInset(this);
     const hudBand = touchHudBand(this);
 
-    const heartsText = this.add
-      .text(8 + ins.left, 6 + ins.top, "", {
-        color: "#ff4d6d",
-        fontFamily: "monospace",
-        fontSize: "12px",
-      })
-      .setScrollFactor(0)
-      .setDepth(80);
-
-    const infoText = this.add
-      .text(BASE_W - 8 - ins.right, 7 + ins.top + hudBand, "", {
-        color: "#8b95a1",
-        fontFamily: "monospace",
-        fontSize: "12px",
-      })
-      .setOrigin(1, 0)
-      .setScrollFactor(0)
-      .setDepth(80);
+    const host = new DuelCard(this, 8 + ins.left, 7 + ins.top, 1);
+    const guest = new DuelCard(this, BASE_W - 8 - ins.right, 7 + ins.top + hudBand, -1);
 
     this.hud = new SurvivalHud(this);
 
@@ -447,7 +433,7 @@ export class GameScene extends Scene implements SceneHooks {
       .setDepth(81)
       .setAlpha(0);
 
-    this.chrome = { comboText, fadeRect, heartsText, infoText };
+    this.chrome = { comboText, fadeRect, guest, host };
 
     return hudBand;
   }
@@ -1017,6 +1003,7 @@ export class GameScene extends Scene implements SceneHooks {
 
     if (this.run.freeze > 0) {
       this.run.freeze -= STEP;
+      this.director.tick(STEP);
 
       if (guestMoved && this.seat.remote && !this.run.match) {
         this.combat.playerOffense(this.seat.remote);
@@ -1275,7 +1262,7 @@ export class GameScene extends Scene implements SceneHooks {
       trial = {
         color: MOONLIT,
         frac: clamp01(this.seat.player.body.kneel / CALL_NIGHT),
-        name: this.touch ? "HOLD THE STICK DOWN: CALL THE NIGHT" : "HOLD S: CALL THE NIGHT",
+        name: this.touch ? "HOLD DOWN: CALL THE NIGHT" : "HOLD S: CALL THE NIGHT",
       };
     }
 

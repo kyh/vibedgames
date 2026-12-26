@@ -9,22 +9,23 @@ const KEY = "lunerfall:taught";
 const ROW = BASE_H - 21;
 const GAP = 11;
 const PAD = 4;
+const MARGIN = 10;
 const THUMB = 160;
 const LINGER = 0.7;
 const MOVED = 0.35;
 
 interface Lesson {
   keys: string;
-  touch: string;
+  touch: string | null;
   does: string;
   tried: (input: InputState, body: PlayerBody) => boolean;
 }
 
 const LESSONS: readonly Lesson[] = [
   { does: "MOVE", keys: "A D", touch: "STICK", tried: (i) => i.left || i.right },
-  { does: "JUMP", keys: "SPACE", touch: "JUMP", tried: (i) => i.jumpPressed },
+  { does: "JUMP", keys: "SPACE", touch: null, tried: (i) => i.jumpPressed },
   { does: "STRIKE", keys: "J", touch: "ATK", tried: (i) => i.attackPressed && !i.down },
-  { does: "DASH", keys: "SHIFT", touch: "DASH", tried: (i) => i.dashPressed },
+  { does: "DASH", keys: "SHIFT", touch: null, tried: (i) => i.dashPressed },
   { does: "SPECIAL", keys: "K", touch: "SP", tried: (i) => i.specialPressed },
   {
     does: "DIVE IN AIR",
@@ -73,10 +74,16 @@ export class Coach {
       return;
     }
 
-    this.cards = LESSONS.map((lesson) => {
+    this.cards = LESSONS.flatMap((lesson) => {
+      const label = touch ? lesson.touch : lesson.keys;
+
+      if (label === null) {
+        return [];
+      }
+
       const style = { fontFamily: PIXEL_FONT, fontSize: "8px" };
 
-      const key = scene.add.text(0, ROW, touch ? lesson.touch : lesson.keys, {
+      const key = scene.add.text(0, ROW, label, {
         ...style,
         color: "#0a0c11",
       });
@@ -100,7 +107,7 @@ export class Coach {
           .setVisible(false);
       }
 
-      return {
+      const card: Card = {
         cap,
         does,
         done: null,
@@ -110,6 +117,8 @@ export class Coach {
         tried: false,
         width: cap.width + PAD + does.width,
       };
+
+      return [card];
     });
   }
 
@@ -155,27 +164,40 @@ export class Coach {
     }
   }
 
+  private fitting() {
+    let room = BASE_W - MARGIN * 2 - (this.touch ? THUMB : 0) + GAP;
+
+    return this.cards.filter((card) => {
+      room -= card.width + GAP;
+
+      return room >= 0;
+    });
+  }
+
   private lay(shown: boolean) {
-    const total = this.cards.reduce((sum, card) => sum + card.width + GAP, -GAP);
+    const row = this.fitting();
+    const total = row.reduce((sum, card) => sum + card.width + GAP, -GAP);
     const middle = Math.round((BASE_W - total) / 2);
     let x = this.touch ? Math.max(8, Math.min(middle, BASE_W - THUMB - total)) : middle;
 
-    for (const { cap, does, done, key, width } of this.cards) {
+    for (const card of this.cards) {
+      const { cap, does, done, key, width } = card;
+      const on = shown && row.includes(card);
       const alpha = done === null ? 1 : 1 - done / LINGER;
       cap
         .setX(x)
         .setFillStyle(done === null ? 0xd8_de_e6 : 0x34_e5_c8)
         .setAlpha(alpha)
-        .setVisible(shown);
+        .setVisible(on);
       key
         .setX(x + PAD)
         .setAlpha(alpha)
-        .setVisible(shown);
+        .setVisible(on);
       does
         .setX(x + cap.width + PAD)
         .setAlpha(alpha)
-        .setVisible(shown);
-      x += width + GAP;
+        .setVisible(on);
+      x += on ? width + GAP : 0;
     }
   }
 }

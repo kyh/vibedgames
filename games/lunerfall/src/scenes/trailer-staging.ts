@@ -206,8 +206,8 @@ export class TrailerStaging {
   }
 
   private dress(hud: TrailerHudOpts) {
-    this.chrome.heartsText.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
-    this.chrome.infoText.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
+    this.chrome.host.root.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
+    this.chrome.guest.root.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
     this.banners.setShown(hud.banner ?? false);
     this.chrome.comboText.setVisible(hud.combo ?? false);
 
@@ -240,8 +240,8 @@ export class TrailerStaging {
       fog,
       ...sky,
       this.chrome.fadeRect,
-      this.chrome.heartsText,
-      this.chrome.infoText,
+      this.chrome.host.root,
+      this.chrome.guest.root,
       this.banners.text,
       this.banners.sub,
       this.chrome.comboText,

@@ -295,6 +295,11 @@ export class Director {
     return this.bag.splice(Math.max(0, at), 1)[0] ?? "none";
   }
 
+  /** A blow holds the world still, never the moon. */
+  tick(dt: number) {
+    this.t += dt;
+  }
+
   /** Nobody is waiting for the dark: bring it on. */
   callNight() {
     if (this.phase === "calm") {

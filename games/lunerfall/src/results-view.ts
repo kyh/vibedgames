@@ -132,7 +132,7 @@ export class ResultsView {
     }
 
     const again = element("button", "lf-results-again", "TRY AGAIN");
-    const leave = element("button", "", "WARRIORS");
+    const leave = element("button", "lf-results-leave", "WARRIORS");
     again.type = "button";
     leave.type = "button";
     again.addEventListener("click", actions.again);

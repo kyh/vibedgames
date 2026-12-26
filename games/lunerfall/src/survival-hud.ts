@@ -87,7 +87,7 @@ const CSS = `
 .lf-build summary:hover { color: #f4f7fb; }
 .lf-build summary::-webkit-details-marker { display: none; }
 .lf-build summary::before { content: '+'; }
-.lf-build[open] summary::before { content: '−'; }
+.lf-build[open] summary::before { content: '-'; }
 .lf-build summary:focus-visible, .lf-build-list:focus-visible {
   outline: 2px solid #34e5c8;
   outline-offset: -2px;
@@ -111,6 +111,7 @@ const CSS = `
 const HEART_GAP = 10;
 const SHADE_H = 44;
 const HEARTS_ROW = 10;
+const DUEL_ROWS = 2;
 const METER_W = 46;
 const CLOCK_W = 104;
 const TRIAL_W = 84;
@@ -239,7 +240,11 @@ export class SurvivalHud {
     const dt = Math.min(0.1, Math.max(0, (now - this.lastAt) / 1000));
     this.lastAt = now;
     this.drawHearts(state.hearts, state.maxHearts);
-    this.drawSpecial(state.special, state.cooldown, state.maxHearts);
+    this.drawSpecial(
+      state.special,
+      state.cooldown,
+      Math.max(1, Math.ceil(state.maxHearts / HEARTS_ROW)),
+    );
     this.drawPurse(state, dt);
 
     if (state.boss) {
@@ -282,7 +287,7 @@ export class SurvivalHud {
     this.build.hidden = true;
 
     if (visible) {
-      this.drawSpecial(special, cooldown, 1);
+      this.drawSpecial(special, cooldown, DUEL_ROWS);
     }
   }
 
@@ -376,8 +381,7 @@ export class SurvivalHud {
     }
   }
 
-  private drawSpecial(special: SpecialReadiness, cooldown: number, maxHearts: number) {
-    const rows = Math.max(1, Math.ceil(maxHearts / HEARTS_ROW));
+  private drawSpecial(special: SpecialReadiness, cooldown: number, rows: number) {
     const x = 9 + this.inset.left;
     const y = 12 + this.inset.top + rows * HEART_GAP;
     this.special.setVisible(this.parts.hearts);

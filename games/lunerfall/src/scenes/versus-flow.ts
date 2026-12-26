@@ -1,4 +1,4 @@
-import type { GameObjects, Scene } from "phaser";
+import type { Scene } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
 import { COLORS } from "../config.ts";
@@ -11,19 +11,11 @@ import type { RunState } from "../state/run-state.ts";
 import { duelHits, inputDriven, livePlayers, ownerId, seatPlayer } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import { hitBurst, impactRing, popText } from "../sys/fx.ts";
-import { VS_HEARTS, VS_WIN_SCORE, vsPhaseFrozen } from "../sys/versus.ts";
+import { vsPhaseFrozen } from "../sys/versus.ts";
 import type { VsSide } from "../sys/versus.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { Combat, DuelTarget } from "./combat.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
-
-const paint = (text: GameObjects.Text, value: string, color: string) => {
-  text.setText(value);
-
-  if (text.style.color !== color) {
-    text.setColor(color);
-  }
-};
 
 export interface VersusFlowDeps {
   scene: Scene;
@@ -302,7 +294,14 @@ export class VersusFlow implements DuelTarget {
     if (this.seat.session) {
       const id = this.seat.seats[side];
 
-      return id !== null && id !== "" ? seatPlayer(this.seat, id) : undefined;
+      if (id !== null && id !== "") {
+        return seatPlayer(this.seat, id);
+      }
+
+      const other = this.seat.seats[side === "host" ? "guest" : "host"];
+      const seated = other === this.seat.session.playerId;
+
+      return this.seat.role === "guest" && !seated ? this.seat.player : undefined;
     }
 
     if (this.seat.role === "guest") {
@@ -338,28 +337,15 @@ export class VersusFlow implements DuelTarget {
       return;
     }
 
-    const line = (side: VsSide, hp: number, score: number) => {
+    const view = (side: VsSide, hp: number, score: number) => {
       const pl = this.duelist(side);
+      const you = pl === this.seat.player ? "  YOU" : "";
 
-      if (!pl) {
-        return "AWAITING CHALLENGER…";
-      }
-
-      const you = pl === this.seat.player ? "▸" : " ";
-      const hearts = "♥".repeat(Math.max(0, hp)) + "♡".repeat(Math.max(0, VS_HEARTS - hp));
-      const pips = "●".repeat(score) + "○".repeat(Math.max(0, VS_WIN_SCORE - score));
-
-      return `${you}${pl.title}  ${hearts}  ${pips}`;
+      return pl ? { color: pl.color, hp, name: `${pl.title}${you}`, score } : null;
     };
 
-    const hex = (side: VsSide) => {
-      const pl = this.duelist(side);
-
-      return pl ? `#${pl.color.toString(16).padStart(6, "0")}` : "#8b95a1";
-    };
-
-    paint(this.chrome.heartsText, line("host", v.hostHp, v.hostScore), hex("host"));
-    paint(this.chrome.infoText, line("guest", v.guestHp, v.guestScore), hex("guest"));
+    this.chrome.host.show(view("host", v.hostHp, v.hostScore));
+    this.chrome.guest.show(view("guest", v.guestHp, v.guestScore));
   }
 
   frozen() {
