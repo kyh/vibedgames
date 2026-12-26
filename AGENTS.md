@@ -37,12 +37,11 @@ Liveness: `curl -s -o /dev/null -w '%{http_code}' localhost:5173/auth/login` →
 
 The same text in every kyh repo: change it in `kyh/init` first, then copy it out.
 
-A Claude Code cloud session, on this repo alone or on several in a project thread, is set up by the
-"kyh" cloud environment's setup script. It installs dependencies, writes `.env` from each
-`.env.example` with fresh secrets, adds the user Postgres runs as (sessions run as root) and links
-the Vercel Blob stores, with no real key in the session. It starts no process, so carry on from the
-quickstart as on a laptop. Anything else a cloud session needs goes in that script: a `SessionStart`
-hook doesn't run in project threads.
+Start cloud sessions, on this repo alone or in a project thread, on the "kyh" cloud environment; any
+other sets nothing up. Its setup script installs dependencies, writes `.env` from each `.env.example`
+with fresh secrets, adds the user Postgres runs as (sessions are root) and links the Vercel Blob
+stores without a real key. It starts no process: carry on from the quickstart. Whatever else a cloud
+session needs goes there, not in a `SessionStart` hook, which project threads never run.
 
 ## Environment
 
