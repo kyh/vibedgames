@@ -1,7 +1,5 @@
 import type { Scene } from "phaser";
 
-import { sfx } from "../audio/sfx.ts";
-import { COLORS } from "../config.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
 import { RELICS } from "../data/relics.ts";
@@ -23,7 +21,6 @@ import type { RunState } from "../state/run-state.ts";
 import { enemyId } from "../state/room-state.ts";
 import { combatState, duelHits, livePlayers, ownerId, seatPlayer } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { impactRing } from "../sys/fx.ts";
 import { checkpointRng, restoreRng } from "../sys/rng.ts";
 import { VersusMatch } from "../sys/versus.ts";
 import type { Director } from "../sys/director.ts";
@@ -634,11 +631,6 @@ export class CheckpointSync {
     const { fountain } = this.room;
 
     if (fountain && c.fountain) {
-      if (c.fountain.used && !fountain.used && !baseline) {
-        impactRing(this.scene, fountain.x, fountain.y - 14, COLORS.teal, 30);
-        sfx.heal();
-      }
-
       fountain.used = c.fountain.used;
       fountain.g.setVisible(!fountain.used);
     }
