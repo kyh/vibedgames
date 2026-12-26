@@ -16,21 +16,48 @@ export type RunMods = {
   chain: number;
   /** Extra reach and bite of a dive's shockwave, as a fraction. */
   dive: number;
+  /** Damage a dash cuts into whatever it passes through. */
+  phantom: number;
+  /** Damage of the wave a finishing swing throws. */
+  crescent: number;
+  /** Blades of moonlight circling the hero. */
+  moons: number;
+  /** Bolts a dive calls down on the nearest foes. */
+  thunder: number;
+  /** Damage of the burst every tenth kill of a combo sets off. */
+  nova: number;
+  /** Extra jumps in the air. */
+  feather: number;
+  /** Damage of an arrow struck back at the dark. */
+  mirror: number;
+  /** Damage a stomp sends out along the ground. */
+  quake: number;
+  /** Killing blows survived each night. */
+  ember: number;
 };
 
 export const baseMods = () => ({
   armor: 0,
   chain: 0,
   crit: 0,
+  crescent: 0,
   critMult: 1.5,
   dive: 0,
   dmg: 1,
+  ember: 0,
+  feather: 0,
   goldMult: 1,
   lifesteal: 0,
   magnet: 0,
   maxHearts: 4,
+  mirror: 0,
+  moons: 0,
+  nova: 0,
+  phantom: 0,
+  quake: 0,
   rage: 0,
   regen: 0,
+  thunder: 0,
 });
 
 export type Rarity = "common" | "rare" | "legendary";
@@ -43,12 +70,28 @@ export interface Relic {
   sign: RelicSign;
   price: number;
   rarity: Rarity;
+  /** It gives a move something new to do, instead of a bigger number. */
+  verb?: true;
   apply: (m: RunMods) => void;
 }
 
 const RARITY_WEIGHT = { common: 60, legendary: 10, rare: 28 } satisfies Record<Rarity, number>;
 
-export type RelicSign = "blade" | "bolt" | "fang" | "heart" | "shard" | "star" | "ward" | "wave";
+export type RelicSign =
+  | "blade"
+  | "bolt"
+  | "crescent"
+  | "dash"
+  | "ember"
+  | "fang"
+  | "feather"
+  | "heart"
+  | "mirror"
+  | "moons"
+  | "shard"
+  | "star"
+  | "ward"
+  | "wave";
 
 export const RARITY_COLOR = {
   common: 0x9f_b0_c4,
@@ -67,17 +110,6 @@ export const RELICS: Relic[] = [
     price: 22,
     rarity: "common",
     sign: "blade",
-  },
-  {
-    apply: (m) => {
-      m.crit += 0.12;
-    },
-    desc: "+12% crit chance",
-    id: "keen",
-    name: "Keen Fang",
-    price: 24,
-    rarity: "common",
-    sign: "star",
   },
   {
     apply: (m) => {
@@ -114,17 +146,6 @@ export const RELICS: Relic[] = [
   },
   {
     apply: (m) => {
-      m.goldMult += 0.25;
-    },
-    desc: "+25% shards",
-    id: "greed",
-    name: "Greed Idol",
-    price: 16,
-    rarity: "common",
-    sign: "shard",
-  },
-  {
-    apply: (m) => {
       m.regen += 1;
     },
     desc: "heal 1 every dawn",
@@ -156,6 +177,7 @@ export const RELICS: Relic[] = [
     price: 28,
     rarity: "common",
     sign: "wave",
+    verb: true,
   },
   {
     apply: (m) => {
@@ -167,6 +189,7 @@ export const RELICS: Relic[] = [
     price: 44,
     rarity: "rare",
     sign: "bolt",
+    verb: true,
   },
   {
     apply: (m) => {
@@ -193,39 +216,6 @@ export const RELICS: Relic[] = [
   },
   {
     apply: (m) => {
-      m.maxHearts += 2;
-    },
-    desc: "+2 max hearts",
-    id: "heartroot",
-    name: "Heartroot",
-    price: 44,
-    rarity: "rare",
-    sign: "heart",
-  },
-  {
-    apply: (m) => {
-      m.armor += 0.4;
-    },
-    desc: "40% block",
-    id: "aegis",
-    name: "Aegis Sigil",
-    price: 44,
-    rarity: "rare",
-    sign: "ward",
-  },
-  {
-    apply: (m) => {
-      m.lifesteal += 0.35;
-    },
-    desc: "35% lifesteal",
-    id: "sanguine",
-    name: "Sanguine Crown",
-    price: 46,
-    rarity: "rare",
-    sign: "fang",
-  },
-  {
-    apply: (m) => {
       m.goldMult += 0.5;
     },
     desc: "+50% shards",
@@ -245,18 +235,6 @@ export const RELICS: Relic[] = [
     price: 42,
     rarity: "rare",
     sign: "blade",
-  },
-  {
-    apply: (m) => {
-      m.maxHearts += 1;
-      m.armor += 0.25;
-    },
-    desc: "+1 heart, 25% block",
-    id: "warden",
-    name: "Warden's Oath",
-    price: 42,
-    rarity: "rare",
-    sign: "ward",
   },
   {
     apply: (m) => {
@@ -330,41 +308,127 @@ export const RELICS: Relic[] = [
     price: 64,
     rarity: "legendary",
     sign: "bolt",
+    verb: true,
   },
   {
     apply: (m) => {
-      m.rage += 0.22;
+      m.quake += 2;
     },
-    desc: "+22% damage per missing heart",
-    id: "wrath",
-    name: "Wrathblood",
-    price: 64,
+    desc: "stomps shake the ground around you",
+    id: "quake",
+    name: "Quake Heel",
+    price: 26,
+    rarity: "common",
+    sign: "wave",
+    verb: true,
+  },
+  {
+    apply: (m) => {
+      m.mirror += 3;
+    },
+    desc: "your swings send arrows back",
+    id: "mirror",
+    name: "Mirror Moon",
+    price: 24,
+    rarity: "common",
+    sign: "mirror",
+    verb: true,
+  },
+  {
+    apply: (m) => {
+      m.phantom += 2;
+    },
+    desc: "your dash cuts everything it passes",
+    id: "phantom",
+    name: "Phantom Step",
+    price: 44,
+    rarity: "rare",
+    sign: "dash",
+    verb: true,
+  },
+  {
+    apply: (m) => {
+      m.crescent += 2;
+    },
+    desc: "your last swing throws a wave of light",
+    id: "crescent",
+    name: "Crescent Edge",
+    price: 46,
+    rarity: "rare",
+    sign: "crescent",
+    verb: true,
+  },
+  {
+    apply: (m) => {
+      m.feather += 1;
+    },
+    desc: "jump once more in the air",
+    id: "feather",
+    name: "Crow Feather",
+    price: 38,
+    rarity: "rare",
+    sign: "feather",
+    verb: true,
+  },
+  {
+    apply: (m) => {
+      m.moons += 2;
+    },
+    desc: "two blades of moonlight circle you",
+    id: "moons",
+    name: "Twin Moons",
+    price: 48,
+    rarity: "rare",
+    sign: "moons",
+    verb: true,
+  },
+  {
+    apply: (m) => {
+      m.moons += 3;
+    },
+    desc: "three more moons circle you",
+    id: "orbit",
+    name: "Full Orbit",
+    price: 66,
     rarity: "legendary",
-    sign: "blade",
+    sign: "moons",
+    verb: true,
   },
   {
     apply: (m) => {
-      m.goldMult += 1.5;
-      m.crit += 0.12;
+      m.thunder += 4;
     },
-    desc: "+150% shards, +12% crit",
-    id: "midas",
-    name: "Midas Relic",
-    price: 52,
+    desc: "your dive calls down four bolts",
+    id: "thunderfall",
+    name: "Thunderfall",
+    price: 62,
     rarity: "legendary",
-    sign: "shard",
+    sign: "bolt",
+    verb: true,
   },
   {
     apply: (m) => {
-      m.crit += 0.22;
-      m.lifesteal += 0.25;
+      m.nova += 4;
     },
-    desc: "+22% crit, 25% lifesteal",
-    id: "deathbloom",
-    name: "Deathbloom",
+    desc: "every 10th kill of a combo bursts",
+    id: "tenfold",
+    name: "Tenfold Star",
     price: 60,
     rarity: "legendary",
     sign: "star",
+    verb: true,
+  },
+  {
+    apply: (m) => {
+      m.ember += 1;
+    },
+    desc: "once a night, a killing blow leaves you 1 heart and burns the dark",
+    id: "ember",
+    name: "Last Ember",
+    price: 64,
+    rarity: "legendary",
+    sign: "ember",
+    verb: true,
   },
 ];
 
@@ -405,4 +469,18 @@ export const pickRelics = (n: number, exclude: Set<string>) => {
   }
 
   return out;
+};
+
+/** A calm's stock: always one relic that changes how you fight, while any is left. */
+export const pickOffers = (n: number, exclude: Set<string>) => {
+  const out = pickRelics(n, exclude);
+
+  if (out.length === 0 || out.some((r) => r.verb)) {
+    return out;
+  }
+
+  const plain = RELICS.flatMap((r) => (r.verb ? [] : [r.id]));
+  const [verb] = pickRelics(1, new Set([...exclude, ...plain]));
+
+  return verb ? [...out.slice(0, -1), verb] : out;
 };

@@ -1,6 +1,8 @@
 import { PUNCH_AT, PUNCH_DUR, PUNCH_END } from "../entities/boss-body.ts";
 import type { BossState } from "../entities/boss-body.ts";
+import { PLUNGE_HANG } from "../entities/enemy-body.ts";
 import type { EnemyState } from "../entities/enemy-body.ts";
+import type { EnemyName } from "./animations.ts";
 import { LIT_FUSE } from "./enemies.ts";
 import type { EnemyKind } from "./enemies.ts";
 
@@ -26,35 +28,42 @@ const frames = (clip: string, first: number, last: number, elapsed: number, dura
   return { clip, frame: Math.min(last, first + Math.floor(progress * (last - first + 1))) };
 };
 
+const DEATHS = {
+  archer: [14, 1.5],
+  bomber: [13, 0.4],
+  fallen: [16, 1.4],
+  lantern: [3, 0.5],
+  spearman: [15, 1.6],
+  stormcaller: [14, 1.5],
+  warden: [17, 1.8],
+  warrior: [17, 1.8],
+} satisfies Record<EnemyName, readonly [last: number, seconds: number]>;
+
 const enemyDeathPose = (kind: EnemyKind, t: number) => {
+  const [last, seconds] = DEATHS[kind.name];
+
   if (kind.name === "bomber") {
     return t < LIT_FUSE
       ? frames("electrocute", 0, 7, t, LIT_FUSE)
-      : frames("explode", 7, 13, t - LIT_FUSE, 0.4);
+      : frames("explode", 7, last, t - LIT_FUSE, seconds);
   }
 
-  if (kind.name === "warrior") {
-    return frames("dead", 0, 17, t, 1.8);
-  }
-
-  if (kind.name === "archer") {
-    return frames("death", 0, 14, t, 1.5);
-  }
-
-  return frames("death", 0, 15, t, 1.6);
+  return frames(kind.sheet === "warrior" ? "dead" : "death", 0, last, t, seconds);
 };
 
 const meleePose = (kind: EnemyKind, state: EnemyState, t: number) => {
+  const [clip, last] = kind.guard === undefined ? ["strike", 9] : ["slashes", 10];
+
   if (state === "windup") {
-    return frames("strike", 0, 2, t, kind.windup ?? 0.3);
+    return frames(clip, 0, 2, t, kind.windup ?? 0.3);
   }
 
   if (state === "attack") {
-    return { clip: "strike", frame: 3 };
+    return { clip, frame: 3 };
   }
 
   if (state === "recover") {
-    return frames("strike", 4, 9, t, kind.recover ?? 0.3);
+    return frames(clip, 4, last, t, kind.recover ?? 0.3);
   }
 
   return null;
@@ -77,12 +86,14 @@ const chargerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
 };
 
 const archerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
+  const clip = kind.behavior === "storm" ? "super-shoot" : "shoot";
+
   if (state === "windup") {
-    return frames("shoot", 0, 4, t, kind.windup ?? 0.46);
+    return frames(clip, 0, 4, t, kind.windup ?? 0.46);
   }
 
   if (state === "recover") {
-    return frames("shoot", 5, 8, t, 0.25);
+    return frames(clip, 5, 8, t, kind.recover ?? 0.25);
   }
 
   return null;
@@ -90,6 +101,38 @@ const archerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
 
 const bomberPose = (kind: EnemyKind, state: EnemyState, t: number) =>
   state === "windup" ? frames("electrocute", 0, 7, t, kind.fuse ?? 0.55) : null;
+
+const flyerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
+  if (state === "windup") {
+    return frames("windup", 0, 4, t, kind.windup ?? 0.55);
+  }
+
+  if (state === "charge") {
+    return frames("swoop", 0, 1, t, kind.chargeTime ?? 0.6);
+  }
+
+  return state === "recover" ? frames("recover", 0, 3, t, kind.recover ?? 1) : null;
+};
+
+const rivalPose = (kind: EnemyKind, state: EnemyState, t: number) => {
+  if (state === "windup") {
+    return frames("skill", 3, 13, t, 0.24);
+  }
+
+  if (state === "charge") {
+    return frames("skill", 14, 17, t, kind.chargeTime ?? 0.3);
+  }
+
+  if (state === "brace") {
+    return frames("surprise-jump", 0, 13, t, 0.5);
+  }
+
+  if (state === "plunge") {
+    return t < PLUNGE_HANG ? { clip: "attack", frame: 12 } : { clip: "attack", frame: 14 };
+  }
+
+  return state === "recover" ? frames("skill", 18, 28, t, kind.recover ?? 0.7) : null;
+};
 
 const attackPose = (kind: EnemyKind, state: EnemyState, t: number) => {
   switch (kind.behavior) {
@@ -109,8 +152,21 @@ const attackPose = (kind: EnemyKind, state: EnemyState, t: number) => {
       return bomberPose(kind, state, t);
     }
 
+    case "flyer": {
+      return flyerPose(kind, state, t);
+    }
+
+    case "storm": {
+      return archerPose(kind, state, t);
+    }
+
+    case "rival": {
+      return rivalPose(kind, state, t);
+    }
+
     default: {
-      return null;
+      const unhandled: never = kind.behavior;
+      throw new Error("unhandled case", { cause: unhandled });
     }
   }
 };
@@ -124,11 +180,17 @@ export const enemyPose = (kind: EnemyKind, action: EnemyAction) => {
   const t = action.elapsed;
 
   if (action.state === "spawn") {
-    return frames("spawn", 0, 7, t, 0.4);
+    if (kind.name === "fallen") {
+      return frames("attack", 12, 22, t, 0.4);
+    }
+
+    return frames("spawn", 0, kind.name === "lantern" ? 3 : 7, t, 0.4);
   }
 
-  if (action.state === "hurt") {
-    return frames("hit", 0, 2, t, 0.2);
+  if (action.state === "hurt" || action.state === "stagger") {
+    const reel = action.state === "hurt" ? t : 0.07 + (t % 0.32) * 0.4;
+
+    return frames(kind.name === "fallen" ? "hurt" : "hit", 0, 2, reel, 0.2);
   }
 
   if (action.state === "dead") {

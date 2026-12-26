@@ -17,6 +17,7 @@ const FALL_CAP = 430;
 const APEX_V = 45;
 const APEX_MULT = 0.55;
 const JUMP_CUT = 0.42;
+const AIR_JUMP_V = 340;
 const COYOTE = 0.1;
 const JUMP_BUFFER = 0.11;
 
@@ -90,6 +91,7 @@ export interface BodyInput {
 export interface BodyEvents {
   onJump?: () => void;
   onWallJump?: (side: number) => void;
+  onAirJump?: () => void;
   onLand?: (impact: number) => void;
   onPad?: () => void;
   onDive?: () => void;
@@ -156,6 +158,9 @@ export class PlayerBody {
   kneel = 0;
   /** Falling blade first: down and attack in the air. */
   diving = false;
+  /** Jumps a build adds in the air, and how many are left of them. */
+  airJumps = 0;
+  private jumpsLeft = 0;
   journal: BodyEdge[] | null = null;
 
   private attackTime = 0;
@@ -227,6 +232,7 @@ export class PlayerBody {
       iframes: this.iframes,
       jumpBuf: this.jumpBuf,
       jumpHeld: this.jumpHeld,
+      jumpsLeft: this.jumpsLeft,
       jumping: this.jumping,
       landVy: this.landVy,
       pendingHeal: this.pendingHeal,
@@ -295,6 +301,7 @@ export class PlayerBody {
     this.hurtStun = state.hurtStun;
     this.airDash = state.airDash;
     this.jumping = state.jumping;
+    this.jumpsLeft = state.jumpsLeft;
     this.coyote = state.coyote;
     this.jumpBuf = state.jumpBuf;
     this.dashBuf = state.dashBuf;
@@ -401,6 +408,7 @@ export class PlayerBody {
     this.vy = -STOMP_BOUNCE;
     this.grounded = false;
     this.airDash = true;
+    this.jumpsLeft = this.airJumps;
     this.diving = false;
   }
 
@@ -735,6 +743,7 @@ export class PlayerBody {
     this.vy = -PAD_V;
     this.grounded = false;
     this.airDash = true;
+    this.jumpsLeft = this.airJumps;
     this.coyote = 0;
     this.jumping = false;
     this.ev.onSquash?.(0.8, 1.3, 220);
@@ -967,6 +976,13 @@ export class PlayerBody {
       this.jumping = true;
       this.ev.onJump?.();
       this.ev.onWallJump?.(this.wallDir);
+    } else if (this.jumpsLeft > 0) {
+      this.jumpsLeft -= 1;
+      this.vy = -AIR_JUMP_V;
+      this.jumpBuf = 0;
+      this.jumping = true;
+      this.ev.onSquash?.(0.85, 1.2, 150);
+      this.ev.onAirJump?.();
     }
   }
 
@@ -1010,6 +1026,7 @@ export class PlayerBody {
     if (this.grounded) {
       this.coyote = COYOTE;
       this.airDash = true;
+      this.jumpsLeft = this.airJumps;
     } else {
       this.coyote = Math.max(0, this.coyote - dt);
     }

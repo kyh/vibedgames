@@ -62,6 +62,7 @@ interface ClipState {
 export interface PlayerHooks {
   onJump?: () => void;
   onWallJump?: (side: number) => void;
+  onAirJump?: () => void;
   onLand?: (impact: number) => void;
   onPad?: () => void;
   onDive?: () => void;
@@ -107,6 +108,7 @@ export class Player {
     this.rim = new Rim(this.sprite);
 
     this.body = new PlayerBody(grid, x, y, hero.kit, {
+      onAirJump: hooks.onAirJump,
       onDash: hooks.onDash,
       onDive: hooks.onDive,
       onHurt: hooks.onHurt,
@@ -142,6 +144,11 @@ export class Player {
   /** How far a swing's blade carries, for the light it leaves. */
   reach(step: number) {
     return this.hero.kit.swings[step - 1]?.reach ?? 30;
+  }
+
+  /** Whether this step is the last of the hero's string. */
+  finishes(step: number) {
+    return step === this.hero.kit.swings.length;
   }
 
   enterRoom(grid: Grid, x: number, y: number) {

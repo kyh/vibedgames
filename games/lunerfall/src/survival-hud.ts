@@ -3,8 +3,11 @@ import type Phaser from "phaser";
 import { sealPointerEvents } from "@repo/embed";
 
 import { BASE_H, BASE_W, COLORS, PIXEL_FONT } from "./config.ts";
+import { OMEN_KINDS } from "./data/omens.ts";
+import type { Omen } from "./data/omens.ts";
 import type { SpecialReadiness } from "./data/special-readiness.ts";
 import { ensureDropArt } from "./render/drops.ts";
+import { css } from "./render/terrain.ts";
 import { gameInset, isCoarse, REDUCED_MOTION, touchHudBand } from "./sys/screen.ts";
 
 export type OwnedRelic = Readonly<{ id: string; name: string; desc: string }>;
@@ -24,6 +27,7 @@ export type NightView = Readonly<{
   left: number;
   /** How far through the phase, 0..1. */
   done: number;
+  omen: Omen;
 }>;
 
 export type SurvivalHudState = Readonly<{
@@ -37,6 +41,8 @@ export type SurvivalHudState = Readonly<{
   /** The hero's full special cooldown, in seconds. */
   cooldown: number;
   boss: Readonly<{ name: string; hpFrac: number }> | null;
+  /** The one thing worth doing tonight besides living. */
+  trial: Readonly<{ name: string; frac: number; color: number }> | null;
   relics: readonly OwnedRelic[];
   offer: RelicOffer | null;
 }>;
@@ -120,6 +126,16 @@ const clock = (seconds: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+const clockTitle = (night: NightView, biomeName: string) => {
+  const { name } = OMEN_KINDS[night.omen];
+
+  if (night.calm) {
+    return `${name === "" ? biomeName : name}  -  NIGHT ${night.night} IN`;
+  }
+
+  return name === "" ? `NIGHT ${night.night}` : `NIGHT ${night.night}  -  ${name}`;
+};
+
 /** Everything the run tells the player that is not in the world: life, the night, the purse. */
 export class SurvivalHud {
   private readonly scene: Phaser.Scene;
@@ -131,6 +147,7 @@ export class SurvivalHud {
   private readonly special: Phaser.GameObjects.Text;
   private readonly title: Phaser.GameObjects.Text;
   private readonly time: Phaser.GameObjects.Text;
+  private readonly trial: Phaser.GameObjects.Text;
   private readonly purse: Phaser.GameObjects.Text;
   private readonly shard: Phaser.GameObjects.Image;
   private readonly offerTitle: Phaser.GameObjects.Text;
@@ -165,6 +182,7 @@ export class SurvivalHud {
     this.special = this.text(TEAL);
     this.title = this.text("#d8dee6").setOrigin(0.5, 0);
     this.time = this.text("#f4f7fb").setOrigin(0.5, 0);
+    this.trial = this.text("#d8dee6").setOrigin(1, 0);
     this.purse = this.text("#d8dee6").setOrigin(1, 0).setAlign("right");
     this.shard = scene.add.image(0, 0, "drop:shard").setOrigin(1, 0);
     this.offerTitle = this.text("#ffd15c").setOrigin(0.5, 0);
@@ -177,6 +195,7 @@ export class SurvivalHud {
         this.special,
         this.title,
         this.time,
+        this.trial,
         this.purse,
         this.shard,
         this.offerTitle,
@@ -226,6 +245,8 @@ export class SurvivalHud {
       this.drawClock(state.night, state.biomeName);
     }
 
+    this.drawTrial(state.boss ? null : state.trial);
+
     this.updateBuild(state.relics);
     this.build.hidden = !state.night.calm || state.relics.length === 0;
 
@@ -241,7 +262,7 @@ export class SurvivalHud {
     this.g.clear();
     this.setVisible(visible);
 
-    for (const o of [this.title, this.time, this.purse, this.shard, ...this.hearts]) {
+    for (const o of [this.title, this.time, this.trial, this.purse, this.shard, ...this.hearts]) {
       o.setVisible(false);
     }
 
@@ -392,11 +413,13 @@ export class SurvivalHud {
 
     const x = Math.round(BASE_W / 2 - CLOCK_W / 2);
     const y = 24 + this.inset.top;
+    const omen = OMEN_KINDS[night.omen];
+    const plain = night.calm ? "#a6b6c9" : "#f4f7fb";
     const late = !night.calm && night.left <= 8;
     this.title
       .setPosition(BASE_W / 2, 6 + this.inset.top)
-      .setText(night.calm ? `${biomeName}  -  NIGHT ${night.night} IN` : `NIGHT ${night.night}`)
-      .setColor(night.calm ? "#a6b6c9" : "#f4f7fb");
+      .setText(clockTitle(night, biomeName))
+      .setColor(omen.name === "" ? plain : css(omen.color));
     this.bar(x, y, CLOCK_W, 2, night.done, night.calm ? 0x5f_70_88 : COLORS.teal);
     const mx = x + Math.round(CLOCK_W * Math.min(1, night.done));
     this.g.fillStyle(INK, 1).fillCircle(mx, y + 1, 5);
@@ -405,6 +428,23 @@ export class SurvivalHud {
       .setPosition(BASE_W / 2, y + 7)
       .setText(clock(night.left))
       .setColor(late ? TEAL : "#d8dee6");
+  }
+
+  private drawTrial(trial: SurvivalHudState["trial"]) {
+    const on = trial !== null && this.parts.clock;
+    this.trial.setVisible(on);
+
+    if (!trial || !on) {
+      return;
+    }
+
+    const x = Math.round(BASE_W / 2 - CLOCK_W / 2);
+    const y = 44 + this.inset.top;
+    this.trial
+      .setPosition(x - 5, y - 3)
+      .setText(trial.name)
+      .setColor(css(trial.color));
+    this.bar(x, y, CLOCK_W, 3, trial.frac, trial.color);
   }
 
   private drawBoss(boss: { name: string; hpFrac: number }, dt: number) {

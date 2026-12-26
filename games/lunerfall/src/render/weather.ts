@@ -6,6 +6,9 @@ import type { Weather } from "../data/biomes.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 import { hash } from "./terrain.ts";
 
+/** A biome's own weather, or a storm's. */
+export type Air = Weather | "rain";
+
 interface Kind {
   vx: number;
   vy: number;
@@ -48,6 +51,16 @@ const KINDS = {
     vx: -26,
     vy: 22,
   },
+  rain: {
+    add: true,
+    alpha: 0.5,
+    n: 110,
+    size: [1, 2],
+    sway: 0,
+    tints: [0x9f_b4_ff, 0xb9_9c_ff, 0x6f_86_c8],
+    vx: -70,
+    vy: 620,
+  },
   snow: {
     add: false,
     alpha: 0.85,
@@ -68,7 +81,7 @@ const KINDS = {
     vx: 5,
     vy: -12,
   },
-} satisfies Record<Weather, Kind>;
+} satisfies Record<Air, Kind>;
 
 const MARGIN = 12;
 
@@ -88,17 +101,19 @@ export class WeatherField {
     }
   }
 
-  set(weather: Weather) {
+  set(weather: Air) {
     this.kind = KINDS[weather];
 
     for (const [i, bit] of this.bits.entries()) {
       const size = this.kind.size[i % 3 === 0 ? 1 : 0];
       const near = hash(i * 3.3);
       const flat = weather === "petals";
+      const long = weather === "rain" ? 5 + near * 4 : 1;
       bit
         .setVisible(i < this.kind.n)
         .setTint(this.kind.tints[i % this.kind.tints.length])
-        .setScale(size / 2, flat ? size / 4 : size / 2)
+        .setScale(size / 2, (flat ? size / 4 : size / 2) * long)
+        .setRotation(weather === "rain" ? 0.11 : 0)
         .setAlpha(this.kind.alpha * (0.35 + near * 0.65))
         .setDepth(near > 0.72 ? 52 : -7)
         .setBlendMode(this.kind.add ? BlendModes.ADD : BlendModes.NORMAL);

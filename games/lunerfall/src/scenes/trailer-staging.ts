@@ -6,6 +6,7 @@ import type { EnemyName, HeroName } from "../data/animations.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
 import { baseMods } from "../data/relics.ts";
+import type { Omen } from "../data/omens.ts";
 import type { RunMods } from "../data/relics.ts";
 import type { Boss } from "../entities/boss.ts";
 import { Enemy } from "../entities/enemy.ts";
@@ -175,8 +176,12 @@ export class TrailerStaging {
   private stageNight(o: TrailerStageOpts) {
     const night = o.night ?? 1;
     this.director.restore({
+      bag: [],
+      calls: 1,
       meteors: 9,
       night,
+      omen: o.omen ?? "none",
+      omenT: 0,
       phase: o.calm === true ? "calm" : "night",
       spawnT: o.quiet === false ? 0.2 : 9999,
       t: o.clock ?? 1,
@@ -361,6 +366,8 @@ export interface TrailerStageOpts {
   night?: number;
   /** Seconds into the night, which is where the moon hangs. */
   clock?: number;
+  /** What sets the night apart. */
+  omen?: Omen;
   /** Between nights, with the shrine open. */
   calm?: boolean;
   /** Default true: nothing spawns but what the shot places. */

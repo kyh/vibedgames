@@ -2,18 +2,18 @@ import type Phaser from "phaser";
 import { Scene, Scenes } from "phaser";
 
 import { BASE_H, BASE_W, COLORS, ENEMY_ORIGIN_Y, HERO_ORIGIN_Y } from "../config.ts";
-import { clipsFor, ENEMY_NAMES, firstFrame, HERO_NAMES } from "../data/animations.ts";
-import type { ClipInfo, EnemyName, HeroName } from "../data/animations.ts";
+import { clipsFor, firstFrame, FOE_SHEETS, HERO_NAMES } from "../data/animations.ts";
+import type { ClipInfo, HeroName } from "../data/animations.ts";
 import { kitClipKey } from "../data/clip-timing.ts";
 import { HEROES } from "../data/heroes.ts";
 import { clipGameMs } from "../entities/player.ts";
 import { HIT_BACK, HIT_DOWN, HIT_UP } from "../entities/player-body.ts";
 
-type Char = { key: HeroName; hero: true } | { key: EnemyName; hero: false };
+type Char = { key: HeroName; hero: true } | { key: (typeof FOE_SHEETS)[number]; hero: false };
 
 const CHARS: Char[] = [
   ...HERO_NAMES.map((key) => ({ hero: true, key }) satisfies Char),
-  ...ENEMY_NAMES.map((key) => ({ hero: false, key }) satisfies Char),
+  ...FOE_SHEETS.map((key) => ({ hero: false, key }) satisfies Char),
 ];
 
 const STAGE_X = BASE_W / 2;

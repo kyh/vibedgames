@@ -3,7 +3,9 @@ import { BlendModes } from "phaser";
 
 import { BASE_H, BASE_W } from "../config.ts";
 import type { BiomePalette } from "../data/biomes.ts";
-import { ensureGlow } from "../sys/fx.ts";
+import type { Omen } from "../data/omens.ts";
+import { ensureGlow, ensureParticleTextures } from "../sys/fx.ts";
+import { REDUCED_MOTION } from "../sys/screen.ts";
 import { canvasTexture, css, hash } from "./terrain.ts";
 
 const SKY = "lf-sky";
@@ -128,6 +130,16 @@ const paintRidge = (scene: Phaser.Scene) => {
   }
 };
 
+interface Streak {
+  spr: Phaser.GameObjects.Image;
+  t: number;
+  x: number;
+  y: number;
+}
+
+const STREAKS = 5;
+const STREAK_LIFE = 0.7;
+
 /** Sky, stars, ridge line and the moon that is the night's clock. */
 export class NightSky {
   private readonly image: Phaser.GameObjects.Image;
@@ -137,10 +149,17 @@ export class NightSky {
   private readonly texture: Phaser.Textures.CanvasTexture;
   private pal: BiomePalette | null = null;
   private painted = "";
+  private omen: Omen = "none";
+  private readonly streaks: Streak[] = [];
+  private readonly sheet: Phaser.GameObjects.Rectangle;
+  private flashT = 0;
+  private flashIn = 2;
+  private last = 0;
   readonly pinned: Phaser.GameObjects.Image[];
 
   constructor(scene: Phaser.Scene) {
     ensureGlow(scene);
+    ensureParticleTextures(scene);
     paintMoon(scene);
     paintRidge(scene);
     this.texture = canvasTexture(scene, SKY, Math.ceil(BASE_W / 2), Math.ceil(BASE_H / 2));
@@ -160,6 +179,30 @@ export class NightSky {
         .setScrollFactor(0)
         .setDepth(-58),
     );
+    this.sheet = scene.add
+      .rectangle(0, 0, BASE_W, BASE_H, 0xb9_a8_ff)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(-56)
+      .setAlpha(0);
+
+    for (let i = 0; i < STREAKS; i += 1) {
+      this.streaks.push({
+        spr: scene.add
+          .image(0, 0, "fx-px")
+          .setOrigin(0, 0.5)
+          .setScale(17, 0.75)
+          .setRotation(-Math.atan2(74, 150))
+          .setBlendMode(BlendModes.ADD)
+          .setScrollFactor(0)
+          .setDepth(-56)
+          .setVisible(false),
+        t: STREAK_LIFE + 1,
+        x: 0,
+        y: 0,
+      });
+    }
+
     this.moon = scene.add.image(0, 0, MOON).setScrollFactor(0).setDepth(-57);
     this.pinned = [this.image, this.moon, ...this.halos];
 
@@ -171,6 +214,51 @@ export class NightSky {
           .setScrollFactor(0)
           .setDepth(-54 + layer),
       );
+    }
+  }
+
+  setOmen(omen: Omen) {
+    this.omen = omen;
+  }
+
+  private stir() {
+    const now = this.image.scene.time.now / 1000;
+    const dt = Math.min(0.1, Math.max(0, now - this.last));
+    this.last = now;
+    this.flashT = Math.max(0, this.flashT - dt);
+
+    if (this.omen === "storm" && !REDUCED_MOTION.matches) {
+      this.flashIn -= dt;
+
+      if (this.flashIn <= 0) {
+        this.flashIn = 1.6 + Math.random() * 3.4;
+        this.flashT = 0.34;
+      }
+    }
+
+    const strobe = this.flashT > 0.24 || (this.flashT > 0 && this.flashT < 0.17);
+    this.sheet.setAlpha(strobe ? this.flashT * 0.9 : 0);
+
+    for (const s of this.streaks) {
+      s.t += dt;
+
+      if (s.t > STREAK_LIFE) {
+        s.spr.setVisible(false);
+
+        if (this.omen === "shower" && Math.random() < dt * 1.6) {
+          s.t = 0;
+          s.x = Math.random() * BASE_W * 1.1 + 40;
+          s.y = Math.random() * BASE_H * 0.36;
+        }
+
+        continue;
+      }
+
+      const k = s.t / STREAK_LIFE;
+      s.spr
+        .setVisible(true)
+        .setPosition(s.x - k * 150, s.y + k * 74)
+        .setAlpha(Math.sin(k * Math.PI) * 0.9);
     }
   }
 
@@ -186,6 +274,7 @@ export class NightSky {
       return;
     }
 
+    this.stir();
     const dark = Math.round(state.dark * STEPS) / STEPS;
     this.paint(pal, dark, state.blood);
     const x = Math.round(BASE_W * (0.78 - state.fallen * 0.36));

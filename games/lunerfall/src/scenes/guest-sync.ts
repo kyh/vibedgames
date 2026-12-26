@@ -38,12 +38,22 @@ import type {
   ProjKind,
   Snapshot,
 } from "../net/snapshot.ts";
-import { arrowSprite, dropSprite, endDrop, flyArrow, showDrop } from "../render/drops.ts";
+import { BURST_KINDS } from "../render/bursts.ts";
+import type { BurstKind } from "../render/bursts.ts";
+import {
+  arrowSprite,
+  dropSprite,
+  endDrop,
+  flyArrow,
+  flyCrescent,
+  shotSprite,
+  showDrop,
+} from "../render/drops.ts";
 import type { DropKind } from "../render/drops.ts";
 import type { ProjPuppet, RoomState, SnapPlayer } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { explosion, hitBurst, hitSpark, soulBurst } from "../sys/fx.ts";
+import { featherPuff, hitBurst, hitSpark, soulBurst } from "../sys/fx.ts";
 import { NEUTRAL_INPUT } from "../sys/input.ts";
 import { vsPhaseFrozen } from "../sys/versus.ts";
 import { biomeOf, isBossNight } from "../sys/director.ts";
@@ -63,14 +73,19 @@ const INBOX = 32;
 const STOMP_HUSH = 700;
 
 const wentOff = (kind: EnemyKind, was: EnemyPose, is: EnemyPose) =>
-  kind.behavior === "bomber" &&
-  is.state === "dead" &&
-  is.elapsed >= LIT_FUSE &&
-  is.elapsed < LIT_FUSE + 0.18 &&
-  (was.state !== "dead" || was.elapsed < LIT_FUSE);
+  (was.state === "plunge" && is.state === "recover") ||
+  (kind.behavior === "bomber" &&
+    is.state === "dead" &&
+    is.elapsed >= LIT_FUSE &&
+    is.elapsed < LIT_FUSE + 0.18 &&
+    (was.state !== "dead" || was.elapsed < LIT_FUSE));
 
 const isDrop = (kind: ProjKind): kind is DropKind =>
-  kind !== "arrow" && kind !== "shot" && kind !== "hazard";
+  kind !== "arrow" &&
+  kind !== "shot" &&
+  kind !== "hazard" &&
+  kind !== "crescent" &&
+  kind !== "burst";
 
 const dropPose = (kind: DropKind, p: ProjPose) => ({
   code: p.vy,
@@ -284,8 +299,10 @@ export class GuestSync {
     }
 
     this.flushInput(sess, true);
-    this.director.follow(status.night, status.calm, status.clock);
+    this.director.follow(status.night, status.calm, status.clock, status.omen);
+    this.siege.recall(status.night);
     this.builder.buildFromNet(layout, status.biome);
+    this.builder.setOmen(status.calm ? "none" : status.omen);
     this.prediction.reset();
     this.remote.clear();
     this.remotePrev = null;
@@ -301,6 +318,7 @@ export class GuestSync {
     this.run.maxHearts = status.maxHearts;
     this.run.gold = status.gold;
     this.run.score = status.score;
+    this.run.rivalNet = status.rival;
     this.turnNight(status);
 
     const players = s.players.flatMap((row, i) => {
@@ -426,7 +444,7 @@ export class GuestSync {
     }
   }
 
-  /** Accepted presentation only: never apply modifiers or bank a guest's rewards. */
+  /** What the build looks and moves like; the host alone decides what it does. */
   syncProgress(c: ExpeditionCheckpoint) {
     const auth = this.seat.authority;
 
@@ -443,6 +461,7 @@ export class GuestSync {
 
     this.room.guest.progressT = c.t;
     this.run.ownedRelics = new Set(c.relics);
+    this.run.mods = { ...c.mods };
 
     return true;
   }
@@ -450,7 +469,7 @@ export class GuestSync {
   private turnNight(status: NetStatus) {
     const was = this.director.phase;
     const { night } = this.director;
-    this.director.follow(status.night, status.calm, status.clock);
+    this.director.follow(status.night, status.calm, status.clock, status.omen);
 
     if (this.seat.mode === "versus") {
       return;
@@ -477,12 +496,38 @@ export class GuestSync {
     this.bossCracks = step;
   }
 
-  private projCue(kind: ProjKind) {
+  private projCue(kind: ProjKind, pose: ProjPose) {
     if (kind === "rift") {
       sfx.rift();
     } else if (kind === "meteor") {
-      sfx.meteor();
-      this.banners.show("A PIECE OF THE MOON FALLS", 1100, "status");
+      const shower = this.director.omen === "shower";
+      sfx.meteor(shower ? "routine" : "essential");
+
+      if (!shower) {
+        this.banners.show("A PIECE OF THE MOON FALLS", 1100, "status");
+      }
+    } else if (kind === "beacon") {
+      sfx.vigil();
+      this.banners.show(
+        "THE LANTERN IS LIT\nSTAND IN ITS LIGHT TO EARN A RELIC",
+        2200,
+        "objective",
+      );
+    } else if (kind === "burst") {
+      const burst = BURST_KINDS[Math.round(pose.vy)];
+
+      if (burst) {
+        this.siege.showBurst(burst, pose.x, pose.y, pose.vx);
+        this.burstWords(burst);
+      }
+    }
+  }
+
+  private burstWords(kind: BurstKind) {
+    if (kind === "slay") {
+      this.banners.show("THE FALLEN IS DOWN\nTAKE WHAT IT CARRIED", 2200, "payoff");
+    } else if (kind === "vigil") {
+      this.banners.show("THE VIGIL IS KEPT\nTAKE YOUR RELIC", 2000, "payoff");
     }
   }
 
@@ -529,6 +574,7 @@ export class GuestSync {
         );
 
         view.setBaseTint(tint);
+        this.siege.introduce(view.body.kind);
         view.sprite.setVisible(false);
         p = {
           born: s.t,
@@ -642,20 +688,22 @@ export class GuestSync {
       return arrowSprite(this.scene, 0, 0).setVisible(false);
     }
 
-    const spr = this.scene.add
-      .sprite(0, 0, "fx:flame-wave")
-      .setScale(kind === "shot" ? 0.7 : 0.9)
-      .setDepth(kind === "shot" ? 42 : 41)
-      .setFlipX(vx < 0)
-      .setVisible(false);
-
-    if (kind === "hazard") {
-      spr.setTint(bossKind(this.director.biome).tint);
+    if (kind === "shot" || kind === "crescent") {
+      return shotSprite(this.scene, 0, 0, vx, kind).setVisible(false);
     }
 
-    spr.play("fx:flame-wave");
+    if (kind === "burst") {
+      return this.scene.add.sprite(0, 0, "fx-px").setVisible(false);
+    }
 
-    return spr;
+    return this.scene.add
+      .sprite(0, 0, "fx:flame-wave")
+      .setScale(0.9)
+      .setDepth(41)
+      .setFlipX(vx < 0)
+      .setTint(bossKind(this.director.biome).tint)
+      .setVisible(false)
+      .play("fx:flame-wave");
   }
 
   private predict(dts: number, frameAt: number, sess: NetSession) {
@@ -664,6 +712,7 @@ export class GuestSync {
       this.run.matchNet !== null &&
       vsPhaseFrozen(this.run.matchNet.phase);
 
+    this.seat.player.body.airJumps = this.run.mods.feather;
     this.prediction.sample(this.seat.controlsPaused ? NEUTRAL_INPUT : this.seat.guestIn, frozen);
     const { body } = this.seat.player;
     this.run.acc = Math.min(this.run.acc + dts, MAX_LAG);
@@ -801,9 +850,7 @@ export class GuestSync {
       sfx.dash();
     }
 
-    if (!next.grounded && prev.grounded && next.vy < 0) {
-      sfx.jump();
-    }
+    this.remoteJump(prev, next);
 
     if (next.attackStep > 0 && next.swingId > prev.swingId) {
       this.combat.showSwing(pup, next.attackStep);
@@ -825,6 +872,22 @@ export class GuestSync {
         hero.color,
         false,
       );
+    }
+  }
+
+  private remoteJump(prev: PlayerPose, next: PlayerPose) {
+    if (next.grounded) {
+      return;
+    }
+
+    const again = !prev.grounded && prev.vy > -60 && next.vy < -240;
+
+    if (again) {
+      featherPuff(this.scene, next.x, next.y);
+    }
+
+    if (again || (prev.grounded && next.vy < 0)) {
+      sfx.jump();
     }
   }
 
@@ -869,15 +932,30 @@ export class GuestSync {
 
       if (prev && wentOff(p.view.body.kind, prev, pose)) {
         const { blastR = 38, h } = p.view.body.kind;
-        explosion(this.scene, pose.x, pose.y - h / 2, blastR, this.siege.tint);
-        sfx.boom();
-        this.hooks.shakeAt(pose.x, pose.y, 0.45);
+        this.combat.showEnemyBlast({ r: blastR, x: pose.x, y: pose.y - h / 2 }, h);
       }
 
       p.prev = pose;
       p.view.sprite.setVisible(renderAt >= p.born);
       p.view.applyPose(pose);
+
+      if (p.view.body.flies) {
+        p.view.aimAt(pose, this.preyOf(pose));
+      }
     }
+  }
+
+  private preyOf(at: { x: number; y: number }) {
+    const { player, remote } = this.seat;
+    const mine = { x: player.x, y: player.y };
+
+    if (!remote) {
+      return mine;
+    }
+
+    const far = (p: { x: number; y: number }) => Math.hypot(p.x - at.x, p.y - at.y);
+
+    return far(remote.drawn) < far(mine) ? remote.drawn : mine;
   }
 
   private renderBoss(now: number) {
@@ -928,14 +1006,20 @@ export class GuestSync {
       const born = renderAt >= p.born;
 
       if (born && !p.pose) {
-        this.projCue(p.kind);
+        this.projCue(p.kind, pose);
       }
 
       p.pose = born ? pose : null;
-      p.spr.setVisible(born).setPosition(Math.round(pose.x), Math.round(pose.y));
+      p.spr
+        .setVisible(born && p.kind !== "burst")
+        .setPosition(Math.round(pose.x), Math.round(pose.y));
 
       if (born && isDrop(p.kind)) {
         showDrop(this.scene, p.spr, dropPose(p.kind, pose));
+      }
+
+      if (born && p.kind === "crescent") {
+        flyCrescent(p.spr);
       }
 
       if (born && p.kind === "arrow") {

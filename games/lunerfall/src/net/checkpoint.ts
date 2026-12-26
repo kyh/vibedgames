@@ -1,5 +1,6 @@
 import { HERO_NAMES, ENEMY_NAMES } from "../data/animations.ts";
 import type { HeroName, EnemyName } from "../data/animations.ts";
+import { OMENS } from "../data/omens.ts";
 import { RELICS } from "../data/relics.ts";
 import type { RunMods } from "../data/relics.ts";
 import type { PlayerBodyCheckpoint } from "../entities/player-body.ts";
@@ -7,8 +8,10 @@ import type { EnemyBodyCheckpoint } from "../entities/enemy-body.ts";
 import type { BossBodyCheckpoint } from "../entities/boss-body.ts";
 import type { DirectorCheckpoint, FallKind, Spawn } from "../sys/director.ts";
 import type { VersusCheckpoint } from "../sys/versus.ts";
+import type { ShotLook } from "../state/room-state.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
+import { ENEMY_STATES } from "./snapshot.ts";
 import type { NetRoom } from "./snapshot.ts";
 
 export type CheckpointSeats = {
@@ -52,6 +55,7 @@ export type CheckpointArrow = {
 
 export type CheckpointShot = CheckpointArrow & {
   owner: string | null;
+  look: ShotLook;
   hit: number[];
   hitP: string[];
   hitBoss: boolean;
@@ -115,6 +119,8 @@ type CheckpointBase = {
   rifts: CheckpointRift[];
   pickups: CheckpointPickup[];
   moonfalls: CheckpointMoonfall[];
+  bolts: { x: number; y: number; left: number }[];
+  beacon: { x: number; y: number; fill: number } | null;
   director: DirectorCheckpoint;
   mods: RunMods;
   relics: string[];
@@ -130,6 +136,7 @@ type CheckpointBase = {
   freeze: number;
   accumulator: number;
   dry: number;
+  embers: number;
   phase: CheckpointPhase;
 };
 
@@ -205,6 +212,7 @@ export const isPlayerCheckpoint = (v: JsonValue | undefined): v is PlayerBodyChe
     "diveT",
     "diveY",
     "slamLock",
+    "jumpsLeft",
   ]) &&
   bools(v, [
     "grounded",
@@ -248,14 +256,19 @@ export const isEnemyCheckpoint = (v: JsonValue | undefined): v is EnemyBodyCheck
     "dmgOutMult",
     "attackCd",
     "dropT",
+    "strain",
+    "fullHp",
+    "turnT",
+    "links",
   ]) &&
   (v.leap === null || point(v.leap)) &&
+  (v.aim === null || point(v.aim)) &&
+  Array.isArray(v.pendingBolts) &&
+  v.pendingBolts.every(point) &&
   bools(v, ["grounded", "dead", "hitWall", "exploded"]) &&
   face(v.facing) &&
   face(v.chargeDir) &&
-  ["spawn", "chase", "windup", "attack", "charge", "recover", "hurt", "dead"].some(
-    (s) => s === v.state,
-  ) &&
+  ENEMY_STATES.some((s) => s === v.state) &&
   (v.pendingProjectile === null || projectile(v.pendingProjectile)) &&
   (v.pendingBlast === null || blast(v.pendingBlast));
 
@@ -321,6 +334,7 @@ const shot = (v: JsonValue | undefined): v is CheckpointShot =>
   isJsonObject(v) &&
   nums(v, ["x", "y", "vx", "vy", "life", "dmg"]) &&
   nullableId(v.owner) &&
+  (v.look === "shot" || v.look === "crescent") &&
   numbers(v.hit) &&
   ids(v.hitP) &&
   bool(v.hitBoss);
@@ -342,7 +356,7 @@ const pickup = (v: JsonValue | undefined): v is CheckpointPickup =>
 const moonfall = (v: JsonValue | undefined): v is CheckpointMoonfall =>
   isJsonObject(v) &&
   nums(v, ["x", "y", "left"]) &&
-  ["relic", "heart", "shards"].some((k) => k === v.fall) &&
+  ["relic", "heart", "shards", "dust"].some((k) => k === v.fall) &&
   bool(v.landed);
 
 const merchant = (v: JsonValue | undefined): v is CheckpointMerchant =>
@@ -416,15 +430,24 @@ const drops = (v: JsonObject) =>
   Array.isArray(v.pickups) &&
   v.pickups.every(pickup) &&
   Array.isArray(v.moonfalls) &&
-  v.moonfalls.every(moonfall);
+  v.moonfalls.every(moonfall) &&
+  Array.isArray(v.bolts) &&
+  v.bolts.every((b) => isJsonObject(b) && nums(b, ["x", "y", "left"])) &&
+  (v.beacon === null || (isJsonObject(v.beacon) && nums(v.beacon, ["x", "y", "fill"])));
+
+const omen = (v: JsonValue | undefined) => OMENS.some((o) => o === v);
 
 const director = (v: JsonValue | undefined): v is DirectorCheckpoint =>
   isJsonObject(v) &&
   integer(v.night) &&
   v.night >= 1 &&
   (v.phase === "calm" || v.phase === "night") &&
-  nums(v, ["t", "spawnT"]) &&
-  integer(v.meteors);
+  nums(v, ["t", "spawnT", "omenT"]) &&
+  integer(v.meteors) &&
+  integer(v.calls) &&
+  omen(v.omen) &&
+  Array.isArray(v.bag) &&
+  v.bag.every(omen);
 
 const mods = (v: JsonValue | undefined): v is RunMods =>
   isJsonObject(v) &&
@@ -441,6 +464,15 @@ const mods = (v: JsonValue | undefined): v is RunMods =>
     "magnet",
     "chain",
     "dive",
+    "phantom",
+    "crescent",
+    "moons",
+    "thunder",
+    "nova",
+    "feather",
+    "mirror",
+    "quake",
+    "ember",
   ]);
 
 const loot = (v: JsonObject) =>
@@ -462,6 +494,7 @@ const counters = (v: JsonObject) =>
     "freeze",
     "accumulator",
     "dry",
+    "embers",
   ]) &&
   integer(v.nextEnemyId) &&
   phase(v.phase);

@@ -31,12 +31,16 @@ export interface RunState {
   bossDeadT: number;
   deadT: number;
   runRecap: RunRecap | null;
+  /** Killing blows Last Ember has already turned tonight. */
+  embers: number;
   /** Kills since the last heart fell: a dry spell makes the next one likelier. */
   dry: number;
   downed: LastStandLive | null;
   downedNet: NetLastStand | null;
   match: VersusMatch | null;
   matchNet: NetVersus | null;
+  /** A guest's word from the host on the rival's life, 0..1. */
+  rivalNet: number | null;
 }
 
 export const metaMods = () => {
@@ -59,6 +63,7 @@ export const newRunState = (mods = metaMods()) =>
     downed: null,
     downedNet: null,
     dry: 0,
+    embers: 0,
     freeze: 0,
     gold: 0,
     hearts: mods.maxHearts,
@@ -67,6 +72,7 @@ export const newRunState = (mods = metaMods()) =>
     maxHearts: mods.maxHearts,
     mods,
     ownedRelics: new Set(),
+    rivalNet: null,
     runRecap: null,
     score: 0,
     slow: 0,

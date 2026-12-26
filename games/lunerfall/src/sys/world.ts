@@ -77,6 +77,24 @@ class Brush {
 }
 
 const DISTRICTS = {
+  bridges: (b: Brush) => {
+    b.pit(5, 14, 3)
+      .pit(19, 28, 3)
+      .oneWay(4, 15, 2)
+      .oneWay(18, 29, 2)
+      .solid(16, 17, 1, 6)
+      .oneWay(2, 9, 6)
+      .oneWay(24, 31, 6)
+      .oneWay(12, 21, 7)
+      .solid(3, 4, 10, 11)
+      .solid(29, 30, 10, 11)
+      .oneWay(5, 15, 11)
+      .oneWay(18, 28, 11)
+      .solid(16, 17, 10, 11)
+      .oneWay(10, 23, 15)
+      .pad(2, 2)
+      .pad(31, 31);
+  },
   canopy: (b: Brush) => {
     b.pit(12, 14, 2)
       .pit(20, 22, 2)
@@ -108,6 +126,45 @@ const DISTRICTS = {
       .solid(14, 19, 13, 14)
       .pad(4, 4)
       .pad(29, 29);
+  },
+  cliffs: (b: Brush) => {
+    b.solid(4, 28, 1, 2)
+      .solid(8, 28, 3, 5)
+      .solid(13, 28, 6, 8)
+      .solid(19, 28, 9, 11)
+      .oneWay(29, 32, 4)
+      .oneWay(29, 32, 8)
+      .oneWay(1, 5, 6)
+      .oneWay(4, 10, 9)
+      .oneWay(1, 5, 12)
+      .oneWay(8, 16, 13)
+      .oneWay(19, 28, 15)
+      .solid(10, 13, 17, 18)
+      .oneWay(30, 32, 12)
+      .pad(27, 27, 11);
+  },
+  hollow: (b: Brush) => {
+    b.solid(6, 7, 4, 12)
+      .solid(26, 27, 4, 12)
+      .solid(8, 12, 12, 12)
+      .solid(21, 25, 12, 12)
+      .oneWay(13, 20, 12)
+      .oneWay(8, 13, 4)
+      .oneWay(20, 25, 4)
+      .solid(15, 18, 4, 5)
+      .oneWay(8, 12, 8)
+      .oneWay(21, 25, 8)
+      .oneWay(14, 19, 8)
+      .pit(14, 19, 3)
+      .oneWay(2, 5, 4)
+      .oneWay(28, 31, 4)
+      .oneWay(1, 5, 8)
+      .oneWay(28, 32, 8)
+      .oneWay(2, 5, 12)
+      .oneWay(28, 31, 12)
+      .oneWay(12, 21, 16)
+      .pad(10, 10)
+      .pad(23, 23);
   },
   pagoda: (b: Brush) => {
     b.solid(9, 10, 4, 14)
@@ -186,8 +243,11 @@ const DISTRICTS = {
 export type DistrictKind = keyof typeof DISTRICTS;
 
 export const DISTRICT_KINDS: readonly DistrictKind[] = [
+  "bridges",
   "canopy",
   "chasm",
+  "cliffs",
+  "hollow",
   "pagoda",
   "shaft",
   "undercroft",

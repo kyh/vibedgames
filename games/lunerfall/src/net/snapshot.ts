@@ -1,10 +1,11 @@
+import type { Omen } from "../data/omens.ts";
 import type { BossState } from "../entities/boss-body.ts";
 import type { EnemyState } from "../entities/enemy-body.ts";
 import type { BodyEdge } from "../entities/player-body.ts";
 
 /** Bump on any incompatible change to this file's formats: it is part of the
  * party room id, so a tab on an older build never shares a run with a newer one. */
-export const WIRE_VERSION = 6;
+export const WIRE_VERSION = 7;
 
 /** Wire order of the enemy FSM states; rows carry the index. */
 export const ENEMY_STATES = [
@@ -16,6 +17,9 @@ export const ENEMY_STATES = [
   "recover",
   "hurt",
   "dead",
+  "stagger",
+  "brace",
+  "plunge",
 ] as const satisfies readonly EnemyState[];
 
 export const BOSS_STATES = [
@@ -35,6 +39,7 @@ export const BOSS_STATES = [
 export const PROJ_KINDS = [
   "arrow",
   "shot",
+  "crescent",
   "hazard",
   "rift",
   "shard",
@@ -42,6 +47,9 @@ export const PROJ_KINDS = [
   "meteor",
   "mark",
   "cache",
+  "bolt",
+  "beacon",
+  "burst",
 ] as const;
 
 export type ProjKind = (typeof PROJ_KINDS)[number];
@@ -335,6 +343,9 @@ export type NetStatus = {
   calm: boolean;
   /** Whole seconds into the phase; a viewer counts on between them. */
   clock: number;
+  omen: Omen;
+  /** The rival's life while it hunts, 0..1; null while there is none. */
+  rival: number | null;
   over: boolean;
 };
 

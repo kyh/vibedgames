@@ -1,6 +1,8 @@
 import { AFFIXES } from "../data/affixes.ts";
 import type { EnemyName } from "../data/animations.ts";
 import { biomePalette } from "../data/biomes.ts";
+import { OMEN_KINDS } from "../data/omens.ts";
+import type { Omen } from "../data/omens.ts";
 import { TILE } from "../config.ts";
 import type { Grid } from "./grid.ts";
 import { footing, surfacesOf } from "./nav.ts";
@@ -30,9 +32,13 @@ export type DirectorCheckpoint = {
   t: number;
   spawnT: number;
   meteors: number;
+  omen: Omen;
+  bag: Omen[];
+  omenT: number;
+  calls: number;
 };
 
-export type FallKind = "relic" | "heart" | "shards";
+export type FallKind = "relic" | "heart" | "shards" | "dust";
 
 export type Spawn = Spot & { name: EnemyName; affix: string | null };
 
@@ -41,22 +47,46 @@ export type Cue =
   | { kind: "nightfall"; boss: boolean }
   | { kind: "dawn" }
   | { kind: "spawn"; spawns: Spawn[] }
-  | { kind: "meteor"; fall: FallKind };
+  | { kind: "meteor"; fall: FallKind }
+  | { kind: "beacon" }
+  | { kind: "rival" }
+  | { kind: "bolts" };
 
-const DEBUTS: readonly EnemyName[] = ["warrior", "spearman", "archer", "bomber"];
+/** The night each of them first comes out of the dark. */
+export const DEBUTS: readonly (readonly [name: EnemyName, night: number])[] = [
+  ["warrior", 1],
+  ["spearman", 2],
+  ["lantern", 2],
+  ["archer", 3],
+  ["bomber", 4],
+  ["warden", 4],
+  ["stormcaller", 6],
+];
+
+const mostOf = (name: EnemyName, night: number) => {
+  if (name === "warden") {
+    return 1 + Math.floor(night / 6);
+  }
+
+  if (name === "stormcaller") {
+    return 1 + Math.floor(night / 9);
+  }
+
+  return name === "lantern" ? 2 + Math.floor(night / 5) : Number.POSITIVE_INFINITY;
+};
 
 const rosterFor = (night: number) => {
   const { roster } = biomePalette(biomeOf(night));
-  const known = DEBUTS.slice(0, night);
 
-  return known.map((name, i) => ({
-    name,
-    weight: roster[name] * (night <= DEBUTS.length && i === night - 1 && night > 1 ? 2 : 1),
-  }));
+  return DEBUTS.flatMap(([name, first]) =>
+    first <= night
+      ? [{ name, weight: roster[name] * (first === night && night > 1 ? 2.2 : 1) }]
+      : [],
+  );
 };
 
-const pickName = (night: number) => {
-  const pool = rosterFor(night);
+const pickName = (night: number, count: (name: EnemyName) => number) => {
+  const pool = rosterFor(night).filter((p) => count(p.name) < mostOf(p.name, night));
   let roll = rand() * pool.reduce((sum, p) => sum + p.weight, 0);
 
   for (const p of pool) {
@@ -111,6 +141,37 @@ export const pressure = (night: number, t: number, players: number) => {
 
   return Math.min(MAX_ALIVE, base * surge(t) * (players > 1 ? 1.45 : 1));
 };
+
+const GENTLE: ReadonlySet<Omen> = new Set(["vigil", "shower", "blood"]);
+const BEACON_AT = 5;
+const RIVAL_AT = 7;
+const BOLTS_EVERY = 2.5;
+const SHOWER_EVERY = 3.4;
+
+const shuffledOmens = () => {
+  const bag: Omen[] = ["blood", "vigil", "hunt", "storm", "shower"];
+
+  for (let i = bag.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    const a = bag[i];
+    const b = bag[j];
+
+    if (a !== undefined && b !== undefined) {
+      bag[i] = b;
+      bag[j] = a;
+    }
+  }
+
+  return bag;
+};
+
+export interface NightWorld {
+  grid: Grid;
+  alive: number;
+  /** How many of one kind stand, or are on their way. */
+  count: (name: EnemyName) => number;
+  players: readonly Spot[];
+}
 
 type Formation = "wall" | "pincer" | "ring";
 
@@ -167,6 +228,11 @@ export class Director {
   t = 0;
   private spawnT = 0;
   private meteors = 0;
+  /** What sets this night apart; known from the calm before it. */
+  omen: Omen = "none";
+  private bag: Omen[] = [];
+  private omenT = 0;
+  private calls = 0;
 
   get biome() {
     return biomeOf(this.night);
@@ -195,6 +261,27 @@ export class Director {
     this.t = 0;
     this.spawnT = 0;
     this.meteors = 0;
+    this.bag = [];
+    this.omen = this.drawOmen();
+  }
+
+  private drawOmen() {
+    this.omenT = 0;
+    this.calls = 0;
+
+    if (this.night === 1 || this.bossNight) {
+      return "none" satisfies Omen;
+    }
+
+    if (this.bag.length === 0) {
+      this.bag = shuffledOmens().toSorted(
+        (a, b) => Number(a === this.omen) - Number(b === this.omen),
+      );
+    }
+
+    const at = this.night === 2 ? this.bag.findIndex((o) => GENTLE.has(o)) : 0;
+
+    return this.bag.splice(Math.max(0, at), 1)[0] ?? "none";
   }
 
   /** The boss fell: its night is over. */
@@ -204,8 +291,12 @@ export class Director {
 
   checkpoint() {
     return {
+      bag: [...this.bag],
+      calls: this.calls,
       meteors: this.meteors,
       night: this.night,
+      omen: this.omen,
+      omenT: this.omenT,
       phase: this.phase,
       spawnT: this.spawnT,
       t: this.t,
@@ -218,10 +309,14 @@ export class Director {
     this.t = c.t;
     this.spawnT = c.spawnT;
     this.meteors = c.meteors;
+    this.omen = c.omen;
+    this.bag = [...c.bag];
+    this.omenT = c.omenT;
+    this.calls = c.calls;
   }
 
   /** A guest keeps the host's night, and counts on between its seconds. */
-  follow(night: number, calm: boolean, clock: number) {
+  follow(night: number, calm: boolean, clock: number, omen: Omen) {
     const phase = calm ? "calm" : "night";
 
     if (night !== this.night || phase !== this.phase || Math.abs(this.t - clock - 0.5) > 0.8) {
@@ -230,9 +325,10 @@ export class Director {
 
     this.night = night;
     this.phase = phase;
+    this.omen = omen;
   }
 
-  step(dt: number, world: { grid: Grid; alive: number; players: readonly Spot[] }) {
+  step(dt: number, world: NightWorld) {
     this.t += dt;
     const cues: Cue[] = [];
 
@@ -255,8 +351,9 @@ export class Director {
     }
 
     this.dropMeteors(cues);
+    this.stepOmen(dt, cues);
     this.spawnT -= dt;
-    const want = pressure(this.night, this.t, world.players.length);
+    const want = pressure(this.night, this.t, world.players.length) * OMEN_KINDS[this.omen].crowd;
 
     if (this.spawnT <= 0 && world.alive < want && this.remaining > 3) {
       const spawns = this.rollGroup(world, want - world.alive);
@@ -275,8 +372,70 @@ export class Director {
     this.night += 1;
     this.phase = "calm";
     this.t = 0;
+    this.omen = this.drawOmen();
 
     return { kind: "dawn" } satisfies Cue;
+  }
+
+  private stepOmen(dt: number, cues: Cue[]) {
+    switch (this.omen) {
+      case "vigil": {
+        this.once(BEACON_AT, { kind: "beacon" }, cues);
+        break;
+      }
+
+      case "hunt": {
+        this.once(RIVAL_AT, { kind: "rival" }, cues);
+        break;
+      }
+
+      case "storm": {
+        if (this.beat(dt, BOLTS_EVERY)) {
+          cues.push({ kind: "bolts" });
+        }
+
+        break;
+      }
+
+      case "shower": {
+        if (this.beat(dt, SHOWER_EVERY)) {
+          const r = rand();
+          cues.push({ fall: r < 0.8 ? "dust" : "heart", kind: "meteor" });
+        }
+
+        break;
+      }
+
+      case "none":
+      case "blood": {
+        break;
+      }
+
+      default: {
+        const unhandled: never = this.omen;
+        throw new Error("unhandled case", { cause: unhandled });
+      }
+    }
+  }
+
+  private once(at: number, cue: Cue, cues: Cue[]) {
+    if (this.calls === 0 && this.t >= at) {
+      this.calls = 1;
+      cues.push(cue);
+    }
+  }
+
+  private beat(dt: number, every: number) {
+    this.omenT -= dt;
+
+    if (this.omenT > 0 || this.t < 3 || this.remaining < 2) {
+      return false;
+    }
+
+    this.calls += 1;
+    this.omenT = every * (0.75 + rand() * 0.5);
+
+    return true;
   }
 
   private dropMeteors(cues: Cue[]) {
@@ -309,7 +468,7 @@ export class Director {
     return r < 0.68 ? "heart" : "shards";
   };
 
-  private rollGroup(world: { grid: Grid; players: readonly Spot[] }, room: number) {
+  private rollGroup(world: NightWorld, room: number) {
     const at = world.players[Math.floor(rand() * world.players.length)];
 
     if (!at) {
@@ -332,7 +491,13 @@ export class Director {
       if (spot) {
         const elite = rand() < eliteChance(this.night);
         const affix = elite ? AFFIXES[Math.floor(rand() * AFFIXES.length)] : undefined;
-        out.push({ ...spot, affix: affix?.id ?? null, name: pickName(this.night) });
+
+        const name = pickName(
+          this.night,
+          (kind) => world.count(kind) + out.filter((s) => s.name === kind).length,
+        );
+
+        out.push({ ...spot, affix: affix?.id ?? null, name });
       }
     }
 

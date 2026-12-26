@@ -117,6 +117,36 @@ export class CheckpointSync {
     return phase;
   }
 
+  private encodePlayers(enemyIds: (set: Set<Enemy>) => number[]) {
+    const players: CheckpointPlayer[] = [];
+
+    for (const pl of livePlayers(this.seat)) {
+      const id = ownerId(this.seat, pl);
+
+      if (id === null || id === "") {
+        continue;
+      }
+
+      const c = combatState(this.seat, pl);
+      players.push({
+        body: pl.body.checkpoint(),
+        combat: {
+          bossSpecial: c.bossSpecial,
+          bossSwing: c.bossSwing,
+          hitSpecial: enemyIds(c.hitSpecial),
+          hitSwing: enemyIds(c.hitSwing),
+          lastSpecial: c.lastSpecial,
+          lastSwing: c.lastSwing,
+        },
+        hero: pl.name,
+        id,
+        versusHits: { ...duelHits(this.seat, pl) },
+      });
+    }
+
+    return players;
+  }
+
   /** Everything a takeover needs, stamped `t`: the snapshot it rides with. */
   encode(t: number) {
     const auth = this.seat.authority;
@@ -153,32 +183,7 @@ export class CheckpointSync {
         return id === undefined ? [] : [id];
       });
 
-    const players: CheckpointPlayer[] = [];
-
-    for (const pl of livePlayers(this.seat)) {
-      const id = ownerId(this.seat, pl);
-
-      if (id === null || id === "") {
-        continue;
-      }
-
-      const c = combatState(this.seat, pl);
-      players.push({
-        body: pl.body.checkpoint(),
-        combat: {
-          bossSpecial: c.bossSpecial,
-          bossSwing: c.bossSwing,
-          hitSpecial: enemyIds(c.hitSpecial),
-          hitSwing: enemyIds(c.hitSwing),
-          lastSpecial: c.lastSpecial,
-          lastSwing: c.lastSwing,
-        },
-        hero: pl.name,
-        id,
-        versusHits: { ...duelHits(this.seat, pl) },
-      });
-    }
-
+    const players = this.encodePlayers(enemyIds);
     const playerIds = new Set(players.map((p) => p.id));
 
     const common = {
@@ -191,12 +196,17 @@ export class CheckpointSync {
         x: a.x,
         y: a.y,
       })),
+      beacon: this.room.beacon
+        ? { fill: this.room.beacon.fill, x: this.room.beacon.x, y: this.room.beacon.y }
+        : null,
+      bolts: this.room.bolts.map((b) => ({ left: b.left, x: b.x, y: b.y })),
       boss: this.room.boss?.body.checkpoint() ?? null,
       bossDeathAge: this.run.bossDeadT,
       combo: this.run.combo,
       comboTime: this.run.comboT,
       director: this.director.checkpoint(),
       dry: this.run.dry,
+      embers: this.run.embers,
       enemies,
       fountain: this.room.fountain ? { used: this.room.fountain.used } : null,
       freeze: this.run.freeze,
@@ -257,6 +267,7 @@ export class CheckpointSync {
             return id !== null && id !== "" && playerIds.has(id) ? [id] : [];
           }),
           life: s.life,
+          look: s.look,
           owner: owner !== null && owner !== "" && playerIds.has(owner) ? owner : null,
           vx: s.vx,
           vy: s.vy,
@@ -305,6 +316,8 @@ export class CheckpointSync {
     this.builder.buildFromNet(room, this.director.biome);
     this.banners.clear();
     this.room.bossAnnounced = true;
+    this.siege.recall(this.director.night + 1);
+    this.builder.setOmen(this.director.phase === "night" ? this.director.omen : "none");
     this.adoptProgress(c);
     this.adoptPlayers(c, own);
     const byEnemyId = this.adoptEnemies(c);
@@ -352,6 +365,7 @@ export class CheckpointSync {
     this.run.freeze = c.freeze;
     this.run.acc = c.accumulator;
     this.run.dry = c.dry;
+    this.run.embers = c.embers;
   }
 
   private adoptPlayers(c: ExpeditionCheckpoint, own: PlayerBodyCheckpoint | null) {
@@ -468,6 +482,7 @@ export class CheckpointSync {
         s.vy,
         s.dmg,
         s.owner !== null && s.owner !== "" ? (seatPlayer(this.seat, s.owner) ?? null) : null,
+        s.look,
       );
       const view = this.room.shots.at(-1);
 
@@ -513,6 +528,14 @@ export class CheckpointSync {
 
     for (const m of c.moonfalls) {
       this.siege.addMoonfall(m);
+    }
+
+    for (const b of c.bolts) {
+      this.siege.callBolt(b, b.left);
+    }
+
+    if (c.beacon) {
+      this.siege.setBeacon(c.beacon);
     }
   }
 

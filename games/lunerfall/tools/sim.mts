@@ -14,7 +14,10 @@ import {
   unlockHero,
   upgradeLevel,
 } from "../src/data/meta.ts";
-import { baseMods, pickRelics, RELICS } from "../src/data/relics.ts";
+import { baseMods, pickOffers, pickRelics, RELICS } from "../src/data/relics.ts";
+import type { Omen } from "../src/data/omens.ts";
+import { BAR, scoreStep } from "../src/audio/score.ts";
+import type { Mood } from "../src/audio/score.ts";
 import { VersusMatch, VS_HEARTS, VS_HIT_CAP, VS_WIN_SCORE } from "../src/sys/versus.ts";
 import { BossBody } from "../src/entities/boss-body.ts";
 import { EnemyBody, reachesAcross } from "../src/entities/enemy-body.ts";
@@ -31,7 +34,7 @@ import type { Cue } from "../src/sys/director.ts";
 import { CELL, ROWS } from "../src/sys/grid.ts";
 import { canReach, Navigator, surfacesOf } from "../src/sys/nav.ts";
 import { Pilot } from "../src/sys/pilot.ts";
-import { duelWorld, genWorld } from "../src/sys/world.ts";
+import { DISTRICT_KINDS, duelWorld, genWorld } from "../src/sys/world.ts";
 import type { Spot, World } from "../src/sys/world.ts";
 import { testGrid } from "./test-grid.mts";
 import { BossActing, enemyPose } from "../src/data/actor-presentation.ts";
@@ -479,11 +482,23 @@ check(
   const w = genWorld(1);
   let ledges = 0;
   let unreached = 0;
+  const seen = new Set<string>();
 
-  for (const s of surfacesOf(w.grid)) {
+  const unseen = Array.from({ length: 30 }, (_, n) => genWorld(n + 1)).filter((m) => {
+    const fresh = m.districts.filter((d) => !seen.has(d.kind)).length > 1;
+
+    for (const d of fresh ? m.districts : []) {
+      seen.add(d.kind);
+    }
+
+    return fresh;
+  });
+
+  for (const [map, s] of unseen.flatMap((m) => surfacesOf(m.grid).map((f) => [m, f] as const))) {
+    const { grid, spawn: home } = map;
     const prey = { x: ((s.x0 + s.x1 + 1) / 2) * TILE, y: (s.r + 1) * TILE };
-    const start = spawnSpot(w.grid, prey, 1) ?? spawnSpot(w.grid, prey, -1) ?? w.spawn;
-    const e = new EnemyBody(ENEMIES.warrior, w.grid, start.x, start.y);
+    const start = spawnSpot(grid, prey, 1) ?? spawnSpot(grid, prey, -1) ?? home;
+    const e = new EnemyBody(ENEMIES.warrior, grid, start.x, start.y);
     let near = false;
 
     for (let f = 0; f < 60 * 12 && !near; f += 1) {
@@ -495,6 +510,7 @@ check(
     unreached += near ? 0 : 1;
   }
 
+  check("the reach test walks every district", seen.size === DISTRICT_KINDS.length + 1);
   check("no ledge is a safe spot", unreached / ledges < 0.05, `${unreached}/${ledges} unreached`);
 
   const g = testGrid();
@@ -541,7 +557,7 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
   const cues: { t: number; cue: Cue }[] = [];
 
   for (let t = 0; t < seconds; t += STEP) {
-    for (const cue of d.step(STEP, { alive: 0, grid: world.grid, players: [at] })) {
+    for (const cue of d.step(STEP, { alive: 0, count: () => 0, grid: world.grid, players: [at] })) {
       cues.push({ cue, t });
     }
   }
@@ -1195,12 +1211,25 @@ const script = (f: number) => ({
   const checkpoint: ExpeditionCheckpoint = {
     accumulator: 0,
     arrows: [],
+    beacon: { fill: 0.4, x: 80, y: 60 },
+    bolts: [{ left: 0.5, x: 70, y: 60 }],
     boss: boss.checkpoint(),
     bossDeathAge: 0,
     combo: 0,
     comboTime: 0,
-    director: { meteors: 1, night: 3, phase: "night", spawnT: 0.4, t: 12 },
+    director: {
+      bag: ["hunt", "storm"],
+      calls: 1,
+      meteors: 1,
+      night: 3,
+      omen: "vigil",
+      omenT: 0,
+      phase: "night",
+      spawnT: 0.4,
+      t: 12,
+    },
     dry: 4,
+    embers: 1,
     enemies: [
       {
         body: new EnemyBody(ENEMIES.warrior, g, 300, FLOOR_Y).checkpoint(),
@@ -1268,6 +1297,7 @@ const script = (f: number) => ({
         hitBoss: false,
         hitP: [],
         life: 1,
+        look: "crescent",
         owner: "host",
         vx: 3,
         vy: 0,
@@ -1577,6 +1607,207 @@ const script = (f: number) => ({
 
   check(`fuzz: body never overlaps a solid tile (${steps} steps)`, !firstEmbed, firstEmbed);
   check("fuzz: a one-way only grounds a falling body at its top", !firstBadGround, firstBadGround);
+}
+
+{
+  const g = testGrid();
+  const e = new EnemyBody(ENEMIES.warden, g, 200, FLOOR_Y);
+
+  for (let f = 0; f < 60; f += 1) {
+    e.step(STEP, 320, FLOOR_Y, false);
+  }
+
+  const front = e.guards(-1);
+  const back = e.guards(1);
+  let gave = 0;
+
+  for (let i = 1; i <= 6 && gave === 0; i += 1) {
+    gave = e.block(1, -1) ? i : 0;
+
+    for (let f = 0; f < 8; f += 1) {
+      e.step(STEP, e.x + 100, FLOOR_Y, false);
+    }
+  }
+
+  check("a warden guards its front and not its back", front && !back);
+  check(
+    "enough blows break the guard and leave it open",
+    gave > 1 && gave <= 4 && e.state === "stagger" && !e.guards(-1),
+    `${gave} blows`,
+  );
+}
+
+{
+  const g = testGrid();
+  const e = new EnemyBody(ENEMIES.lantern, g, 200, FLOOR_Y - 60);
+  const prey = { x: 320, y: FLOOR_Y };
+  const states = new Set<string>();
+  const body = { bottom: prey.y, left: prey.x - 7, right: prey.x + 7, top: prey.y - 26 };
+  let hits = 0;
+  let touching = false;
+
+  for (let f = 0; f < 60 * 16; f += 1) {
+    e.step(STEP, prey.x, prey.y);
+    states.add(e.state);
+    const now = e.contactDamage() > 0 && rectsOverlap(e.hurtBox(), body);
+    hits += now && !touching ? 1 : 0;
+    touching = now;
+  }
+
+  check(
+    "a lantern hovers, warns, then swoops, even past a ledge in its way",
+    hits >= 3 && states.has("windup") && states.has("recover"),
+    `${hits} hits`,
+  );
+}
+
+{
+  const e = new EnemyBody(ENEMIES.stormcaller, testGrid(), 200, FLOOR_Y);
+  let bolts = 0;
+
+  for (let f = 0; f < 60 * 8; f += 1) {
+    e.step(STEP, 320, FLOOR_Y);
+    bolts += e.pendingBolts.splice(0).length;
+  }
+
+  check("a stormcaller calls three bolts at a time", bolts >= 3 && bolts % 3 === 0, `${bolts}`);
+}
+
+{
+  const e = new EnemyBody(ENEMIES.fallen, testGrid(), 200, FLOOR_Y);
+  let blasts = 0;
+  const states = new Set<string>();
+
+  for (let f = 0; f < 60 * 14; f += 1) {
+    const high = f > 60 * 6;
+    e.step(STEP, high ? 8 * TILE + 8 : 300, high ? 10 * TILE : FLOOR_Y);
+    states.add(e.state);
+    blasts += e.pendingBlast ? 1 : 0;
+    e.pendingBlast = null;
+  }
+
+  check(
+    "the Fallen cuts along the ground and drops on whoever climbs away",
+    states.has("charge") && states.has("plunge") && blasts > 0,
+    `${blasts} plunges`,
+  );
+}
+
+{
+  let clean = true;
+  let gentle = true;
+  let whole = true;
+
+  for (let n = 1; n <= 60; n += 1) {
+    reseed(n);
+    const d = new Director();
+    d.begin(1);
+    const world = genWorld(1);
+    const seen: string[] = [];
+
+    for (let night = 1; night <= 11; night += 1) {
+      clean &&= (night === 1 || isBossNight(night)) === (d.omen === "none");
+      gentle &&= night !== 2 || (d.omen !== "hunt" && d.omen !== "storm");
+      seen.push(d.omen);
+      const at = d.checkpoint();
+      const twin = new Director();
+      twin.restore(wire(at));
+      whole &&= JSON.stringify(twin.checkpoint()) === JSON.stringify(at);
+      d.bossSlain();
+    }
+
+    const five = seen.filter((o) => o !== "none").slice(0, 5);
+    clean &&= new Set(five).size === 5 && world.grid.cols > 0;
+  }
+
+  check("five nights bring five different omens, never on the first or a boss's", clean);
+  check("the second night's omen is a gentle one", gentle);
+  check("a director's omen and bag survive the wire", whole);
+}
+
+{
+  const cuesOf = (omen: Omen) => {
+    const d = new Director();
+    const world = genWorld(5);
+    d.begin(6);
+    d.restore({ ...d.checkpoint(), omen });
+    const kinds: string[] = [];
+
+    for (let t = 0; t < 16 + nightLength(6); t += STEP) {
+      const at = { alive: 99, count: () => 0, grid: world.grid, players: [world.spawn] };
+      kinds.push(...d.step(STEP, at).map((c) => c.kind));
+    }
+
+    return (kind: string) => kinds.filter((k) => k === kind).length;
+  };
+
+  check("a vigil lights one lantern", cuesOf("vigil")("beacon") === 1);
+  check("a hunt sends one rival", cuesOf("hunt")("rival") === 1);
+  check("a storm keeps striking", cuesOf("storm")("bolts") > 12);
+  check("a shower keeps falling", cuesOf("shower")("meteor") > 10);
+}
+
+{
+  let kept = true;
+  const verbs = RELICS.filter((r) => r.verb).map((r) => r.id);
+
+  for (let n = 0; n < 200; n += 1) {
+    reseed(n + 1);
+    kept &&= pickOffers(3, new Set()).some((r) => r.verb);
+  }
+
+  check("every calm offers a relic that changes a move", kept);
+  check(
+    "at least a third of the relics change a move",
+    verbs.length * 3 >= RELICS.length,
+    `${verbs.length}/${RELICS.length}`,
+  );
+}
+
+{
+  const apexOf = (jumps: number) => {
+    const b = spawn(8 * TILE + 8 + 90);
+    b.airJumps = jumps;
+    let apex = b.y;
+
+    for (let f = 0; f < 90; f += 1) {
+      b.buffer(inp({ jumpHeld: true, jumpPressed: f === 6 || f === 28 || f === 50 }));
+      b.step(STEP);
+      apex = Math.min(apex, b.y);
+    }
+
+    return FLOOR_Y - apex;
+  };
+
+  check(
+    "a feather buys one more jump in the air, and only one",
+    apexOf(1) > apexOf(0) + 20 && apexOf(2) > apexOf(1) + 10,
+    `${apexOf(0).toFixed(0)}, ${apexOf(1).toFixed(0)}, ${apexOf(2).toFixed(0)}px`,
+  );
+}
+
+{
+  let sane = true;
+
+  const notes = (mood: Mood, heat: number) => {
+    let n = 0;
+
+    for (let step = 0; step < BAR * 8; step += 1) {
+      for (const note of scoreStep(step, mood, heat)) {
+        sane &&= note.dur > 0 && note.gain > 0 && note.gain <= 1;
+        n += 1;
+      }
+    }
+
+    return n;
+  };
+
+  check(
+    "the night's music thickens with danger",
+    notes("night", 1) > notes("night", 0.4) && notes("night", 0.4) > notes("night", 0),
+    `${notes("night", 0)}, ${notes("night", 0.4)}, ${notes("night", 1)} notes`,
+  );
+  check("every note of the score is playable", sane);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

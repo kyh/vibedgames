@@ -1,5 +1,6 @@
 import { ENEMY_NAMES, HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
+import { OMENS } from "../data/omens.ts";
 import { isJsonObject, isJsonString } from "./json.ts";
 import { MAX_TICKS } from "./uplink.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
@@ -92,6 +93,8 @@ const isStatus = (v: JsonValue | undefined): v is NetStatus =>
   isJsonObject(v) &&
   ["hearts", "maxHearts", "gold", "score", "biome", "night", "clock"].every((k) => num(v[k])) &&
   bool(v.calm) &&
+  OMENS.some((o) => o === v.omen) &&
+  (v.rival === null || num(v.rival)) &&
   bool(v.over);
 
 export const readStatus = (v: JsonValue | undefined) => (isStatus(v) ? v : null);

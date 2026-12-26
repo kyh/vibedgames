@@ -1,30 +1,15 @@
-interface Tone {
-  kind: "tone";
-  freq: number;
-  dur: number;
-  type: OscillatorType;
-  gain: number;
-  slideTo?: number;
-}
-
-interface Noise {
-  kind: "noise";
-  dur: number;
-  gain: number;
-  filt: number;
-  sweepTo?: number;
-}
-
-type Note = Tone | Noise;
+import { inKey, noise, tone } from "./notes.ts";
+import type { Note } from "./notes.ts";
+import { BAR, PACE, scoreStep } from "./score.ts";
+import type { Mood } from "./score.ts";
 
 export type SfxPriority = "routine" | "local" | "essential";
 
 type Kind = SfxPriority | "music";
 
-interface Bus {
-  ctx: AudioContext;
-  master: GainNode;
-  music: GainNode;
+interface Score {
+  mood: Mood;
+  heat: number;
 }
 
 interface Phrase {
@@ -40,10 +25,11 @@ interface Voice {
   onEnded: () => void;
 }
 
-const SFX_LIMIT = 26;
-const ROUTINE_LIMIT = 20;
-const LOCAL_LIMIT = 23;
-const MUSIC_LIMIT = 6;
+const SFX_LIMIT = 40;
+const ROUTINE_LIMIT = 26;
+const LOCAL_LIMIT = 34;
+const MUSIC_LIMIT = 28;
+const MASTER = 0.72;
 
 const LIMIT_BY_KIND = {
   essential: SFX_LIMIT,
@@ -51,6 +37,189 @@ const LIMIT_BY_KIND = {
   music: MUSIC_LIMIT,
   routine: SFX_LIMIT,
 } satisfies Record<Kind, number>;
+
+export type Warning = "blade" | "spear" | "bow" | "flame" | "storm" | "shade";
+
+/** Every enemy has its own voice, so a fight can be read without looking at all of it. */
+export const WARNINGS = {
+  blade: () => [tone(520 * jitter(0.08), 0.13, "triangle", 0.1, { slideTo: 880 })],
+  bow: () => [
+    tone(300, 0.26, "sawtooth", 0.05, { cut: 1100, slideTo: 470 }),
+    noise(0.22, 0.05, 900, { sweepTo: 1700 }),
+  ],
+  flame: () => [
+    noise(0.4, 0.12, 700, { sweepTo: 2600 }),
+    tone(392, 0.34, "sine", 0.09, { slideTo: 587 }),
+  ],
+  shade: () => [
+    tone(82, 0.42, "sawtooth", 0.2, { cut: 700, slideTo: 164 }),
+    noise(0.32, 0.12, 500, { sweepTo: 2400 }),
+  ],
+  spear: () => [
+    noise(0.28, 0.11, 1300, { sweepTo: 3400 }),
+    tone(196, 0.22, "square", 0.06, { cut: 900, slideTo: 262 }),
+  ],
+  storm: () => [
+    tone(1320, 0.5, "sine", 0.05, { slideTo: 660 }),
+    noise(0.05, 0.1, 5200, { pass: "highpass" }),
+    noise(0.05, 0.1, 5600, { at: 0.12, pass: "highpass" }),
+    noise(0.05, 0.12, 6000, { at: 0.2, pass: "highpass" }),
+  ],
+} satisfies Record<Warning, () => Note[]>;
+
+/** Every effect as the notes it is made of: a crack, a body, and a tail when it earned one. */
+export const SOUNDS = {
+  bolt: () => [
+    noise(0.05, 0.5, 3800, { pass: "highpass" }),
+    noise(0.5, 0.42, 1800, { pass: "lowpass", sweepTo: 140 }),
+    tone(96, 0.42, "sine", 0.4, { slideTo: 34 }),
+  ],
+  boom: () => [
+    noise(0.03, 0.4, 2600, { pass: "highpass" }),
+    tone(104, 0.55, "sine", 0.6, { slideTo: 30 }),
+    noise(0.55, 0.42, 1100, { pass: "lowpass", sweepTo: 90 }),
+    noise(0.7, 0.07, 2400, { at: 0.06, sweepTo: 500 }),
+  ],
+  bossRoar: () => [
+    tone(70, 1, "sawtooth", 0.42, { cut: 900, slideTo: 41 }),
+    tone(74, 1, "sawtooth", 0.34, { cut: 700, slideTo: 44 }),
+    noise(0.9, 0.3, 420, { sweepTo: 90 }),
+    tone(36, 1.2, "sine", 0.4),
+  ],
+  clang: () => [
+    noise(0.02, 0.28, 5200, { pass: "highpass" }),
+    tone(1244 * jitter(0.04), 0.3, "triangle", 0.15),
+    tone(1865, 0.18, "sine", 0.09),
+    tone(180, 0.07, "square", 0.12, { slideTo: 90 }),
+  ],
+  crack: () => [
+    noise(0.04, 0.4, 3400, { pass: "highpass" }),
+    noise(0.3, 0.34, 1500, { sweepTo: 260 }),
+    tone(220, 0.24, "square", 0.2, { cut: 1200, slideTo: 55 }),
+    tone(659, 0.4, "triangle", 0.1, { at: 0.04 }),
+  ],
+  cut: () => [
+    noise(0.03, 0.22, 4200, { pass: "highpass" }),
+    tone(1568 * jitter(0.05), 0.12, "triangle", 0.12, { slideTo: 2093 }),
+  ],
+  dash: () => [
+    noise(0.2, 0.22, 600 * jitter(0.2), { sweepTo: 2600 }),
+    tone(150, 0.12, "sine", 0.12, { slideTo: 80 }),
+  ],
+  dawn: () => [
+    tone(220, 1.6, "triangle", 0.14, { attack: 0.08 }),
+    tone(440, 0.9, "triangle", 0.13),
+    tone(523, 0.9, "sine", 0.13, { at: 0.14 }),
+    tone(659, 1, "sine", 0.13, { at: 0.28 }),
+    tone(880, 1.5, "sine", 0.12, { at: 0.42 }),
+  ],
+  die: () => [
+    tone(220, 1.2, "sawtooth", 0.3, { cut: 1100, slideTo: 41 }),
+    tone(55, 1.4, "sine", 0.5, { slideTo: 28 }),
+    noise(0.7, 0.24, 700, { pass: "lowpass", sweepTo: 90 }),
+  ],
+  dive: () => [
+    noise(0.24, 0.2, 3000, { sweepTo: 420 }),
+    tone(620, 0.22, "sine", 0.14, { slideTo: 120 }),
+  ],
+  door: () => [tone(440, 0.3, "triangle", 0.14), tone(659, 0.34, "triangle", 0.12, { at: 0.07 })],
+  downed: () => [
+    tone(220, 0.7, "sawtooth", 0.28, { cut: 1200, slideTo: 49 }),
+    noise(0.4, 0.2, 500, { pass: "lowpass", sweepTo: 120 }),
+    tone(49, 0.9, "sine", 0.4),
+  ],
+  heal: () => [
+    tone(523, 0.26, "sine", 0.15),
+    tone(659, 0.3, "sine", 0.13, { at: 0.06 }),
+    tone(784, 0.42, "sine", 0.12, { at: 0.12 }),
+  ],
+  hit: () => [
+    noise(0.018, 0.34, 3000, { pass: "highpass" }),
+    tone(190 * jitter(0.16), 0.12, "square", 0.24, { cut: 1500, slideTo: 58 }),
+    noise(0.09, 0.26, 1300 * jitter(0.2), { sweepTo: 420 }),
+  ],
+  hurt: () => [
+    noise(0.03, 0.4, 2200, { pass: "highpass" }),
+    tone(330, 0.26, "sawtooth", 0.32, { cut: 1900, slideTo: 74 }),
+    tone(84, 0.3, "sine", 0.46, { slideTo: 40 }),
+  ],
+  jump: () => [tone(300 * jitter(0.08), 0.13, "sine", 0.15, { slideTo: 590 })],
+  kill: (step: number) => [
+    noise(0.02, 0.34, 2600, { pass: "highpass" }),
+    tone(150, 0.22, "square", 0.28, { cut: 1300, slideTo: 42 }),
+    noise(0.18, 0.28, 1100, { pass: "lowpass", sweepTo: 220 }),
+    tone(inKey(440, step), 0.26, "triangle", 0.13, { at: 0.03 }),
+  ],
+  meteor: () => [
+    tone(980, 1.4, "sine", 0.1, { slideTo: 130 }),
+    noise(1.4, 0.12, 3400, { sweepTo: 380 }),
+  ],
+  nightfall: () => [
+    tone(110, 1.8, "sawtooth", 0.18, { attack: 0.06, cut: 700, slideTo: 55 }),
+    tone(164.8, 1.8, "triangle", 0.16, { attack: 0.06, slideTo: 82.4 }),
+    tone(55, 2, "sine", 0.42, { attack: 0.04 }),
+    noise(1.1, 0.08, 400, { sweepTo: 120 }),
+  ],
+  nova: () => [
+    noise(0.04, 0.4, 3200, { pass: "highpass" }),
+    tone(110, 0.6, "sine", 0.5, { slideTo: 36 }),
+    noise(0.6, 0.3, 2600, { sweepTo: 200 }),
+    tone(880, 0.7, "triangle", 0.12, { at: 0.02 }),
+    tone(1318.5, 0.8, "sine", 0.08, { at: 0.05 }),
+  ],
+  omen: () => [
+    tone(55, 2.2, "sawtooth", 0.22, { attack: 0.2, cut: 420 }),
+    tone(233, 1.8, "triangle", 0.13, { at: 0.1, attack: 0.1 }),
+    tone(329.6, 1.9, "triangle", 0.11, { at: 0.26, attack: 0.1 }),
+    noise(1.6, 0.06, 900, { sweepTo: 240 }),
+  ],
+  pickup: () => [
+    tone(659, 0.16, "triangle", 0.16),
+    tone(988, 0.2, "triangle", 0.13, { at: 0.06 }),
+    tone(1318.5, 0.36, "sine", 0.1, { at: 0.12 }),
+  ],
+  refuse: () => [
+    tone(146, 0.08, "square", 0.1, { cut: 900, slideTo: 110 }),
+    tone(110, 0.1, "square", 0.09, { at: 0.08, cut: 900 }),
+  ],
+  revive: () => [
+    tone(440, 0.2, "triangle", 0.15),
+    tone(659, 0.26, "triangle", 0.14, { at: 0.1 }),
+    tone(880, 0.5, "sine", 0.13, { at: 0.2 }),
+  ],
+  rift: () => [
+    tone(110 * jitter(0.1), 0.6, "sawtooth", 0.09, { cut: 900, slideTo: 247 }),
+    noise(0.5, 0.1, 380, { sweepTo: 1700 }),
+  ],
+  select: () => [
+    tone(587 * jitter(0.03), 0.07, "triangle", 0.14, { slideTo: 784 }),
+    noise(0.015, 0.06, 4000, { pass: "highpass" }),
+  ],
+  shard: (step: number) => [
+    tone(inKey(880, step), 0.1, "triangle", 0.09),
+    tone(inKey(880, step) * 2, 0.07, "sine", 0.035),
+  ],
+  slam: () => [
+    noise(0.03, 0.36, 2400, { pass: "highpass" }),
+    tone(130, 0.36, "sine", 0.62, { slideTo: 34 }),
+    noise(0.3, 0.38, 900, { pass: "lowpass", sweepTo: 120 }),
+  ],
+  slash: () => [
+    noise(0.13, 0.26, 3000 * jitter(0.24), { sweepTo: 800 }),
+    tone(420 * jitter(0.2), 0.08, "sine", 0.05, { slideTo: 190 }),
+  ],
+  spring: () => [
+    tone(220, 0.26, "sine", 0.24, { slideTo: 988 }),
+    noise(0.12, 0.09, 1600, { sweepTo: 3000 }),
+    tone(1318.5, 0.2, "triangle", 0.06, { at: 0.08 }),
+  ],
+  vigil: () => [
+    tone(440, 1.4, "sine", 0.17),
+    tone(880, 1, "sine", 0.08),
+    tone(1213, 0.7, "sine", 0.05),
+    tone(659, 1.4, "sine", 0.12, { at: 0.2 }),
+  ],
+} satisfies Record<string, (step: number) => Note[]>;
 
 const refuses = (kind: Kind, live: Record<Kind, number>, sfxCount: number, n: number) => {
   if (n > LIMIT_BY_KIND[kind]) {
@@ -70,26 +239,155 @@ const refuses = (kind: Kind, live: Record<Kind, number>, sfxCount: number, n: nu
 
 const jitter = (n: number) => 1 + (Math.random() - 0.5) * n;
 
-const tone: (
-  freq: number,
-  dur: number,
-  type: OscillatorType,
-  gain: number,
-  slideTo?: number,
-) => Tone = (freq, dur, type, gain, slideTo?) => ({ dur, freq, gain, kind: "tone", slideTo, type });
+const REVERB_S = 1.5;
+const LOOK_AHEAD = 0.22;
+const TICK_MS = 60;
+const MUSIC_LEVEL = 0.4;
+const STREAK_GAP = 0.9;
+const STREAK_MOST = 12;
+const WARN_GAP = 0.07;
 
-const noise: (dur: number, gain: number, filt: number, sweepTo?: number) => Noise = (
-  dur,
-  gain,
-  filt,
-  sweepTo?,
-) => ({
-  dur,
-  filt,
-  gain,
-  kind: "noise",
-  sweepTo,
-});
+const hall = (ctx: BaseAudioContext) => {
+  const length = Math.floor(ctx.sampleRate * REVERB_S);
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+
+  for (const ch of [0, 1]) {
+    const data = buffer.getChannelData(ch);
+    let low = 0;
+
+    for (let i = 0; i < length; i += 1) {
+      const k = i / length;
+      const open = 0.7 * (1 - k) + 0.08;
+      low += (Math.random() * 2 - 1 - low) * open;
+      data[i] = low * (1 - k) ** 2.6;
+    }
+  }
+
+  return buffer;
+};
+
+/** Everything the game plays meets here: one glue compressor, one limiter, one way out. */
+export const buildBus = (ctx: BaseAudioContext) => {
+  const master = ctx.createGain();
+  const limiter = ctx.createDynamicsCompressor();
+  const glue = ctx.createDynamicsCompressor();
+  const effects = ctx.createGain();
+  const music = ctx.createGain();
+  const duck = ctx.createGain();
+  const hush = ctx.createConvolver();
+  const back = ctx.createGain();
+  limiter.threshold.value = -2;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.09;
+  glue.threshold.value = -20;
+  glue.knee.value = 14;
+  glue.ratio.value = 3;
+  glue.attack.value = 0.012;
+  glue.release.value = 0.2;
+  hush.buffer = hall(ctx);
+  back.gain.value = 0.9;
+  music.gain.value = MUSIC_LEVEL;
+  master.gain.value = MASTER;
+  effects.connect(glue);
+  music.connect(duck).connect(glue);
+  hush.connect(back).connect(glue);
+  glue.connect(limiter).connect(master).connect(ctx.destination);
+
+  return { ctx, duck, effects, master, music, room: hush };
+};
+
+export type Bus = ReturnType<typeof buildBus>;
+
+const noiseBuffers = new WeakMap<BaseAudioContext, AudioBuffer>();
+
+const hiss = (ctx: BaseAudioContext) => {
+  const kept = noiseBuffers.get(ctx);
+
+  if (kept) {
+    return kept;
+  }
+
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+
+  for (let i = 0; i < data.length; i += 1) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  noiseBuffers.set(ctx, buffer);
+
+  return buffer;
+};
+
+/** One note as Web Audio nodes, set to sound at `t`. */
+export const soundNote = (bus: Bus, out: AudioNode, note: Note, t: number, wet: number) => {
+  const { ctx } = bus;
+  const start = t + (note.at ?? 0);
+  const end = start + note.dur;
+  const gain = ctx.createGain();
+  const nodes: AudioNode[] = [gain];
+  let source: AudioScheduledSourceNode;
+
+  if (note.kind === "tone") {
+    const osc = ctx.createOscillator();
+    osc.type = note.type;
+    osc.frequency.setValueAtTime(note.freq, start);
+
+    if (note.slideTo !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(1, note.slideTo), end);
+    }
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(note.gain, start + (note.attack ?? 0.004));
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+    if (note.cut === undefined) {
+      osc.connect(gain);
+    } else {
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = note.cut;
+      osc.connect(filter).connect(gain);
+      nodes.push(filter);
+    }
+
+    source = osc;
+  } else {
+    const buffer = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    buffer.buffer = hiss(ctx);
+    buffer.loop = true;
+    buffer.loopStart = Math.random();
+    filter.type = note.pass ?? "bandpass";
+    filter.frequency.setValueAtTime(note.filt, start);
+
+    if (note.sweepTo !== undefined) {
+      filter.frequency.exponentialRampToValueAtTime(note.sweepTo, end);
+    }
+
+    gain.gain.setValueAtTime(note.gain, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    buffer.connect(filter).connect(gain);
+    nodes.push(filter);
+    source = buffer;
+  }
+
+  gain.connect(out);
+
+  if (wet > 0) {
+    const send = ctx.createGain();
+    send.gain.value = wet;
+    gain.connect(send).connect(bus.room);
+    nodes.push(send);
+  }
+
+  source.start(start);
+  source.stop(end + 0.02);
+
+  return { nodes, source, start };
+};
 
 const SOUND_KEY = "lunerfall:sound";
 
@@ -112,18 +410,24 @@ const storeSoundOn = (on: boolean) => {
 };
 
 class Sfx {
-  private bus: Bus | null = null;
+  private bus: (Bus & { ctx: AudioContext }) | null = null;
   private transition: Promise<void> | null = null;
   private hasRun = false;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private musicGeneration = 0;
   private musicRequested = false;
   private step = 0;
+  private nextAt = 0;
+  private mood: Mood = "title";
+  private want: Score = { heat: 0, mood: "title" };
+  private heat = 0;
+  private streak = 0;
+  private streakAt = 0;
+  private warnedAt = 0;
   private muteIntent = !storedSoundOn();
   private paused = false;
   private readonly voices = new Set<Voice>();
   private readonly phrases: Phrase[] = [];
-  private readonly noiseBuffers = new Map<number, AudioBuffer>();
 
   get muted() {
     return this.muteIntent;
@@ -146,7 +450,7 @@ class Sfx {
 
     const { ctx, master } = this.bus;
     master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setValueAtTime(this.blocked ? 0 : 0.5, ctx.currentTime);
+    master.gain.setValueAtTime(this.blocked ? 0 : MASTER, ctx.currentTime);
   }
 
   private applyIntent() {
@@ -179,13 +483,7 @@ class Sfx {
 
       try {
         const ctx = new AC();
-        const master = ctx.createGain();
-        master.gain.value = 0.5;
-        master.connect(ctx.destination);
-        const music = ctx.createGain();
-        music.gain.value = 0.32;
-        music.connect(master);
-        this.bus = { ctx, master, music };
+        this.bus = { ...buildBus(ctx), ctx };
       } catch {
         return null;
       }
@@ -298,7 +596,7 @@ class Sfx {
     }
   }
 
-  private play(notes: readonly Note[], kind: Kind = "routine") {
+  private play(notes: readonly Note[], kind: Kind = "routine", wet = 0.1, when?: number) {
     if (notes.length === 0) {
       return;
     }
@@ -337,10 +635,21 @@ class Sfx {
 
     const phrase: Phrase = { kind, voices: new Set() };
     this.phrases.push(phrase);
-    const t = bus.ctx.currentTime;
+    const t = when ?? bus.ctx.currentTime;
 
     for (const note of notes) {
-      this.schedule(bus, phrase, note, t);
+      this.schedule(bus, phrase, note, t, wet);
+    }
+  }
+
+  private duck(depth: number, seconds: number) {
+    const { bus } = this;
+
+    if (bus) {
+      const t = bus.ctx.currentTime + 0.03;
+      bus.duck.gain.cancelScheduledValues(t);
+      bus.duck.gain.setTargetAtTime(depth, t, 0.02);
+      bus.duck.gain.setTargetAtTime(1, t + seconds, 0.35);
     }
   }
 
@@ -356,59 +665,9 @@ class Sfx {
     );
   }
 
-  private schedule(bus: Bus, phrase: Phrase, note: Note, t: number) {
-    const { ctx } = bus;
-    const gain = ctx.createGain();
-    const nodes: AudioNode[] = [gain];
-    let source: AudioScheduledSourceNode;
-
-    if (note.kind === "tone") {
-      const osc = ctx.createOscillator();
-      osc.type = note.type;
-      osc.frequency.setValueAtTime(note.freq, t);
-
-      if (note.slideTo !== undefined && note.slideTo !== 0) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(1, note.slideTo), t + note.dur);
-      }
-
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(note.gain, t + 0.005);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
-      osc.connect(gain);
-      source = osc;
-    } else {
-      const bufferSource = ctx.createBufferSource();
-      let buffer = this.noiseBuffers.get(note.dur);
-
-      if (!buffer) {
-        const length = Math.floor(ctx.sampleRate * note.dur);
-        buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-
-        for (let i = 0; i < length; i += 1) {
-          data[i] = Math.random() * 2 - 1;
-        }
-
-        this.noiseBuffers.set(note.dur, buffer);
-      }
-
-      bufferSource.buffer = buffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(note.filt, t);
-
-      if (note.sweepTo !== undefined && note.sweepTo !== 0) {
-        filter.frequency.exponentialRampToValueAtTime(note.sweepTo, t + note.dur);
-      }
-
-      gain.gain.setValueAtTime(note.gain, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
-      bufferSource.connect(filter).connect(gain);
-      nodes.push(filter);
-      source = bufferSource;
-    }
-
-    gain.connect(phrase.kind === "music" ? bus.music : bus.master);
+  private schedule(bus: Bus, phrase: Phrase, note: Note, t: number, wet: number) {
+    const out = phrase.kind === "music" ? bus.music : bus.effects;
+    const { nodes, source, start } = soundNote(bus, out, note, t, wet);
 
     const voice: Voice = {
       nodes,
@@ -417,113 +676,131 @@ class Sfx {
       },
       phrase,
       source,
-      startsAt: t,
+      startsAt: start,
     };
 
     this.voices.add(voice);
     phrase.voices.add(voice);
     source.addEventListener("ended", voice.onEnded, { once: true });
-    source.start(t);
-    source.stop(t + note.dur + 0.02);
   }
 
   slash(priority: SfxPriority = "routine") {
-    this.play([noise(0.12, 0.18, 2600 * jitter(0.2), 900)], priority);
+    this.play(SOUNDS.slash(), priority);
   }
   hit(priority: SfxPriority = "routine") {
-    this.play(
-      [tone(180 * jitter(0.15), 0.1, "square", 0.16, 90), noise(0.07, 0.12, 1400)],
-      priority,
-    );
+    this.play(SOUNDS.hit(), priority);
   }
-  kill(priority: SfxPriority = "routine") {
-    this.play([tone(140, 0.18, "square", 0.2, 60), noise(0.14, 0.16, 900, 300)], priority);
+  kill(priority: SfxPriority = "routine", combo = 0) {
+    this.play(SOUNDS.kill(Math.min(combo, STREAK_MOST)), priority, 0.16);
   }
   dash(priority: SfxPriority = "routine") {
-    this.play([noise(0.18, 0.14, 700 * jitter(0.2), 2400)], priority);
+    this.play(SOUNDS.dash(), priority);
   }
   jump(priority: SfxPriority = "routine") {
-    this.play([tone(320 * jitter(0.1), 0.14, "sine", 0.12, 620)], priority);
+    this.play(SOUNDS.jump(), priority);
   }
   hurt(priority: SfxPriority = "essential") {
-    this.play([tone(300, 0.2, "sawtooth", 0.2, 90)], priority);
+    this.play(SOUNDS.hurt(), priority, 0.14);
+    this.duck(0.35, 0.3);
   }
   pickup(priority: SfxPriority = "routine") {
-    this.play(
-      [tone(660, 0.09, "triangle", 0.16, 990), tone(990, 0.12, "triangle", 0.12)],
-      priority,
-    );
+    this.play(SOUNDS.pickup(), priority, 0.3);
   }
   boom(priority: SfxPriority = "routine") {
-    this.play([tone(90, 0.4, "sine", 0.32, 38), noise(0.35, 0.24, 500, 120)], priority);
+    this.play(SOUNDS.boom(), priority, 0.34);
+    this.duck(0.45, 0.35);
   }
   heal(priority: SfxPriority = "routine") {
-    this.play([tone(520, 0.14, "sine", 0.14, 780), tone(780, 0.2, "sine", 0.12, 1040)], priority);
+    this.play(SOUNDS.heal(), priority, 0.3);
   }
   door(priority: SfxPriority = "routine") {
-    this.play([tone(440, 0.18, "triangle", 0.12, 660)], priority);
+    this.play(SOUNDS.door(), priority, 0.2);
   }
   shard(priority: SfxPriority = "local") {
-    this.play([tone(1180 * jitter(0.12), 0.06, "triangle", 0.07, 1560)], priority);
+    const now = this.bus?.ctx.currentTime ?? 0;
+    this.streak = now - this.streakAt < STREAK_GAP ? Math.min(this.streak + 1, STREAK_MOST) : 0;
+    this.streakAt = now;
+    this.play(SOUNDS.shard(this.streak), priority, 0.2);
   }
   rift(priority: SfxPriority = "routine") {
-    this.play(
-      [tone(110 * jitter(0.1), 0.5, "sawtooth", 0.07, 260), noise(0.4, 0.06, 400, 1500)],
-      priority,
-    );
+    this.play(SOUNDS.rift(), priority, 0.3);
   }
   spring(priority: SfxPriority = "local") {
-    this.play([tone(240, 0.24, "sine", 0.18, 980), noise(0.12, 0.07, 1600, 3000)], priority);
+    this.play(SOUNDS.spring(), priority, 0.18);
   }
   dive(priority: SfxPriority = "local") {
-    this.play([noise(0.22, 0.14, 2600, 500), tone(520, 0.2, "sine", 0.1, 140)], priority);
+    this.play(SOUNDS.dive(), priority);
   }
   slam(priority: SfxPriority = "local") {
-    this.play([tone(120, 0.28, "sine", 0.32, 40), noise(0.2, 0.22, 700, 160)], priority);
+    this.play(SOUNDS.slam(), priority, 0.24);
+    this.duck(0.55, 0.18);
   }
   refuse(priority: SfxPriority = "local") {
-    this.play([tone(150, 0.07, "square", 0.08, 120)], priority);
+    this.play(SOUNDS.refuse(), priority, 0);
   }
   meteor(priority: SfxPriority = "essential") {
-    this.play([tone(900, 1.3, "sine", 0.1, 150), noise(1.2, 0.08, 3200, 500)], priority);
+    this.play(SOUNDS.meteor(), priority, 0.3);
   }
   nightfall(priority: SfxPriority = "essential") {
-    this.play(
-      [tone(98, 1.1, "sawtooth", 0.16, 65), tone(147, 1.1, "triangle", 0.14, 98)],
-      priority,
-    );
+    this.play(SOUNDS.nightfall(), priority, 0.5);
+    this.duck(0.25, 1);
   }
   dawn(priority: SfxPriority = "essential") {
-    this.play(
-      [
-        tone(392, 0.5, "triangle", 0.12, 523),
-        tone(523, 0.7, "sine", 0.12, 784),
-        tone(784, 1, "sine", 0.08, 1047),
-      ],
-      priority,
-    );
+    this.play(SOUNDS.dawn(), priority, 0.5);
+    this.duck(0.3, 1.2);
   }
   select(priority: SfxPriority = "routine") {
-    this.play([tone(560 * jitter(0.05), 0.07, "square", 0.1, 720)], priority);
+    this.play(SOUNDS.select(), priority, 0.06);
   }
   die(priority: SfxPriority = "essential") {
-    this.play([tone(260, 0.6, "sawtooth", 0.26, 60), noise(0.5, 0.18, 400, 100)], priority);
+    this.play(SOUNDS.die(), priority, 0.5);
+    this.duck(0.1, 1.6);
   }
   downed(priority: SfxPriority = "essential") {
-    this.play([tone(220, 0.5, "sawtooth", 0.24, 55), noise(0.4, 0.16, 500, 120)], priority);
+    this.play(SOUNDS.downed(), priority, 0.4);
+    this.duck(0.25, 0.8);
   }
   revive(priority: SfxPriority = "essential") {
-    this.play(
-      [
-        tone(440, 0.12, "triangle", 0.14, 660),
-        tone(660, 0.18, "triangle", 0.12, 990),
-        tone(990, 0.24, "sine", 0.1, 1320),
-      ],
-      priority,
-    );
+    this.play(SOUNDS.revive(), priority, 0.4);
   }
   bossRoar(priority: SfxPriority = "essential") {
-    this.play([tone(70, 0.7, "sawtooth", 0.34, 44), noise(0.6, 0.22, 300, 90)], priority);
+    this.play(SOUNDS.bossRoar(), priority, 0.5);
+    this.duck(0.15, 0.9);
+  }
+  bolt(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.bolt(), priority, 0.4);
+  }
+  nova(priority: SfxPriority = "local") {
+    this.play(SOUNDS.nova(), priority, 0.45);
+    this.duck(0.3, 0.5);
+  }
+  vigil(priority: SfxPriority = "essential") {
+    this.play(SOUNDS.vigil(), priority, 0.6);
+  }
+  omen(priority: SfxPriority = "essential") {
+    this.play(SOUNDS.omen(), priority, 0.6);
+  }
+  clang(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.clang(), priority, 0.22);
+  }
+  crack(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.crack(), priority, 0.3);
+  }
+  cut(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.cut(), priority, 0.18);
+  }
+
+  warn(who: Warning) {
+    const now = this.bus?.ctx.currentTime ?? 0;
+
+    if (now - this.warnedAt >= WARN_GAP) {
+      this.warnedAt = now;
+      this.play(WARNINGS[who](), "routine", 0.12);
+    }
+  }
+
+  setMood(mood: Mood, heat = 0) {
+    this.want = { heat, mood };
   }
 
   private stopMusic() {
@@ -552,37 +829,41 @@ class Sfx {
 
     this.musicGeneration += 1;
     const generation = this.musicGeneration;
+    this.nextAt = 0;
     this.musicTimer = setInterval(() => {
       if (generation === this.musicGeneration) {
         this.musicTick();
       }
-    }, 200);
+    }, TICK_MS);
   }
 
   private musicTick() {
-    if (!this.ensure()) {
+    const bus = this.ensure();
+
+    if (!bus) {
       return;
     }
 
-    const bass = [55, 82.4, 61.7, 73.4];
-    const i = this.step % 16;
-    const notes: Note[] = [];
+    const now = bus.ctx.currentTime;
 
-    if (i % 4 === 0) {
-      notes.push(tone(90, 0.16, "sine", 0.5, 40));
+    if (this.nextAt < now) {
+      this.nextAt = now + 0.05;
     }
 
-    if (i % 8 === 0) {
-      const root = bass[Math.floor(this.step / 8) % bass.length] ?? 55;
-      notes.push(tone(root, 1.4, "triangle", 0.4), tone(root * 1.5, 1.2, "sine", 0.18));
-    }
+    while (this.nextAt < now + LOOK_AHEAD) {
+      const i = this.step % BAR;
+      const turning = this.want.mood !== this.mood;
 
-    if (i === 6 || i === 12) {
-      notes.push(tone(880 * jitter(0.02), 0.12, "sine", 0.1));
-    }
+      if (i === 0 || (turning && i % 4 === 0)) {
+        this.step = turning ? 0 : this.step;
+        this.mood = this.want.mood;
+      }
 
-    this.play(notes, "music");
-    this.step += 1;
+      this.heat += (this.want.heat - this.heat) * 0.16;
+      this.play(scoreStep(this.step, this.mood, this.heat), "music", 0.14, this.nextAt);
+      this.nextAt += PACE[this.mood];
+      this.step += 1;
+    }
   }
 }
 

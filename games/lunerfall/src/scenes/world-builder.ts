@@ -5,6 +5,8 @@ import { BASE_H, BASE_W, COLORS, PIXEL_FONT, TILE } from "../config.ts";
 import { AFFIXES } from "../data/affixes.ts";
 import type { Affix } from "../data/affixes.ts";
 import { biomePalette } from "../data/biomes.ts";
+import { OMEN_KINDS } from "../data/omens.ts";
+import type { Omen } from "../data/omens.ts";
 import { RARITY_COLOR } from "../data/relics.ts";
 import type { Relic } from "../data/relics.ts";
 import { Boss } from "../entities/boss.ts";
@@ -89,6 +91,7 @@ export class WorldBuilder {
   private fog!: Phaser.GameObjects.Rectangle;
   private weather!: WeatherField;
   private stone = 0xff_ff_ff;
+  private omen: Omen = "none";
   sky!: NightSky;
 
   constructor(deps: WorldBuilderDeps) {
@@ -137,6 +140,7 @@ export class WorldBuilder {
       this.room.rifts,
       this.room.pickups,
       this.room.moonfalls,
+      this.room.bolts,
     ];
 
     for (const list of loose) {
@@ -148,6 +152,10 @@ export class WorldBuilder {
     }
 
     this.room.enemies = [];
+    this.room.beacon?.spr.destroy();
+    this.room.beacon = null;
+    this.room.bursts = [];
+    this.setOmen("none");
     this.dropBoss();
     this.room.deadTimers = new WeakMap();
     this.seat.combatStates = new WeakMap();
@@ -201,6 +209,28 @@ export class WorldBuilder {
     this.parallax = null;
   }
 
+  /** The night's own air and sky, over whatever the biome brings. */
+  setOmen(omen: Omen) {
+    if (omen === this.omen) {
+      return;
+    }
+
+    this.omen = omen;
+    this.sky.setOmen(omen);
+    this.air();
+  }
+
+  private air() {
+    if (this.world) {
+      const pal = biomePalette(this.painted);
+      this.weather.set(this.omen === "storm" ? "rain" : pal.weather);
+      this.fog.setFillStyle(
+        this.omen === "blood" ? OMEN_KINDS.blood.color : pal.fog,
+        this.omen === "blood" ? 0.07 : pal.fogA,
+      );
+    }
+  }
+
   /** Paint the standing map in a biome's colours; the ground itself does not move. */
   paint(biome: number) {
     if (!this.world || this.painted === biome) {
@@ -215,8 +245,7 @@ export class WorldBuilder {
     const height = world.grid.rows * TILE;
     const duel = world.districts.length === 0;
     this.sky.setPalette(pal);
-    this.fog.setFillStyle(pal.fog, pal.fogA);
-    this.weather.set(pal.weather);
+    this.air();
     this.stone = pal.tile;
     this.parallax = buildParallax(
       this.scene,

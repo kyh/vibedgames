@@ -8,6 +8,7 @@ import { BASE_H, BASE_W, MAX_LAG, MAX_STEPS, PIXEL_FONT, STEP } from "../config.
 import { HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
 import { biomePalette } from "../data/biomes.ts";
+import { OMEN_KINDS } from "../data/omens.ts";
 import { bossKind } from "../data/bosses.ts";
 import { HEROES } from "../data/heroes.ts";
 import type { HeroDef } from "../data/heroes.ts";
@@ -18,6 +19,7 @@ import type { Enemy } from "../entities/enemy.ts";
 import { Player } from "../entities/player.ts";
 import { isJsonString, isJsonValue } from "../net/json.ts";
 import { FALL_COLOR, fallOf } from "../render/drops.ts";
+import { Orbit } from "../render/orbit.ts";
 import { newRoomState } from "../state/room-state.ts";
 import type { RoomState } from "../state/room-state.ts";
 import { newRunState } from "../state/run-state.ts";
@@ -25,7 +27,8 @@ import type { RunState } from "../state/run-state.ts";
 import { inputDriven, livePlayers, newSeatState } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import { SurvivalHud } from "../survival-hud.ts";
-import { dust, hitSpark, impactRing, wallSmoke } from "../sys/fx.ts";
+import type { SurvivalHudState } from "../survival-hud.ts";
+import { dust, featherPuff, hitSpark, impactRing, wallSmoke } from "../sys/fx.ts";
 import { attachDiag, tickDiag } from "../sys/diag.ts";
 import { Director } from "../sys/director.ts";
 import { Grid } from "../sys/grid.ts";
@@ -102,6 +105,8 @@ export class GameScene extends Scene implements SceneHooks {
   private gamepad!: PhaserGamepad;
   private hud!: SurvivalHud;
   private dark = 0;
+  private orbit!: Orbit;
+  private orbitT = 0;
   private preview = false;
   private touch = false;
 
@@ -233,6 +238,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.rig = new CameraRig(this.cameras.main);
     this.screen = new ScreenFx(this);
     this.edges = new EdgeMarkers(this);
+    this.orbit = new Orbit(this);
     this.coach = new Coach(this, this.touch);
     this.builder = new WorldBuilder({
       banners: this.banners,
@@ -502,6 +508,10 @@ export class GameScene extends Scene implements SceneHooks {
     this.rig.shake(power * Math.max(0, 1 - Math.hypot(player.x - x, player.y - y) / HEARD));
   }
 
+  blast(x: number, y: number, r: number, dmg: number, color: number) {
+    this.combat.blast(x, y, r, dmg, color);
+  }
+
   slain(e: Enemy, dir = 0) {
     this.combat.slain(e, dir);
   }
@@ -517,6 +527,10 @@ export class GameScene extends Scene implements SceneHooks {
     };
 
     const pl: Player = new Player(this, grid, x, y, hero, {
+      onAirJump: () => {
+        featherPuff(this, pl.x, pl.y);
+        sfx.jump(voice());
+      },
       onDash: () => {
         kick(0.08, pl.body.facing);
         impactRing(this, pl.x, pl.y - 11, pl.color, 16);
@@ -770,6 +784,8 @@ export class GameScene extends Scene implements SceneHooks {
     this.rig.update(dts, player.body, player.drawn, this.interest());
     const night = this.director.phase === "night" && this.seat.mode === "coop";
     const boss = night && this.director.bossNight;
+    this.setMood(night, boss);
+    this.orbit.update(this.orbitTime(dts), this.orbitCount(), this.wearers());
     this.dark += ((night ? 1 : 0) - this.dark) * (1 - Math.exp(-DUSK * dts));
     const { hpFrac } = this.bossLife() ?? { hpFrac: this.director.t < 1 ? 1 : 0 };
     const elapsed = Math.min(1, this.director.t / this.director.length);
@@ -784,7 +800,7 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     this.builder.sky.update(
-      { blood: boss, dark: this.dark, fallen },
+      { blood: boss || (night && this.director.omen === "blood"), dark: this.dark, fallen },
       this.cameras.main.scrollX,
       this.rig.climb,
     );
@@ -801,6 +817,76 @@ export class GameScene extends Scene implements SceneHooks {
     }
   }
 
+  private setMood(night: boolean, boss: boolean) {
+    if (this.run.state === "dead") {
+      sfx.setMood("dead");
+
+      return;
+    }
+
+    if (this.seat.mode === "versus") {
+      sfx.setMood("night", 0.7);
+
+      return;
+    }
+
+    if (!night) {
+      sfx.setMood("calm");
+
+      return;
+    }
+
+    const { player } = this.seat;
+
+    const near = this.foes().filter(
+      (f) => Math.hypot(f.x - player.x, f.y - player.y) < CROWD * 1.4,
+    );
+
+    const fear = this.run.hearts <= 1 ? 0.25 : 0;
+    const hunted = this.rivalLife() === null ? 0 : 0.35;
+    sfx.setMood(boss ? "boss" : "night", Math.min(1, near.length / 7 + fear + hunted));
+  }
+
+  private orbitTime(dts: number) {
+    this.orbitT += dts;
+
+    return this.seat.role === "guest" ? this.orbitT : this.combat.moonT;
+  }
+
+  private orbitCount() {
+    return this.run.state === "active" && this.seat.mode === "coop" ? this.run.mods.moons : 0;
+  }
+
+  private wearers() {
+    return [this.seat.player, this.seat.remote].flatMap((pl) =>
+      pl && !pl.body.dead && !pl.body.downed ? [pl.drawn] : [],
+    );
+  }
+
+  private rivalLife() {
+    if (this.seat.role === "guest") {
+      return this.run.rivalNet;
+    }
+
+    const rival = this.room.enemies.find((e) => !e.body.dead && e.body.kind.behavior === "rival");
+
+    return rival ? rival.body.hp / rival.body.fullHp : null;
+  }
+
+  private beacon() {
+    if (this.seat.role !== "guest") {
+      return this.room.beacon;
+    }
+
+    for (const p of this.room.guest.proj.values()) {
+      if (p.kind === "beacon" && p.pose) {
+        return { fill: p.pose.vy / 100, x: p.pose.x, y: p.pose.y };
+      }
+    }
+
+    return null;
+  }
+
   private markEdges(night: boolean) {
     if (this.seat.mode === "versus" || this.trailer.active || this.seat.controlsPaused) {
       this.edges.hide();
@@ -813,6 +899,12 @@ export class GameScene extends Scene implements SceneHooks {
 
     if (boss) {
       marks.push({ color: 0xe8_3f_a0, goal: true, x: boss.x, y: boss.y - 20 });
+    }
+
+    const beacon = this.beacon();
+
+    if (beacon) {
+      marks.push({ color: OMEN_KINDS.vigil.color, goal: true, x: beacon.x, y: beacon.y - 14 });
     }
 
     if (!night) {
@@ -959,6 +1051,8 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     for (const pl of livePlayers(this.seat)) {
+      pl.body.airJumps = this.run.mods.feather;
+
       if (!inputDriven(this.seat, pl)) {
         pl.step(dt);
       }
@@ -969,6 +1063,8 @@ export class GameScene extends Scene implements SceneHooks {
     this.combat.stepArrows(dt);
     this.combat.stepShots(dt);
     this.combat.stepHazards(dt);
+    this.combat.stepBolts(dt);
+    this.combat.stepMoons(dt);
 
     for (const pl of livePlayers(this.seat)) {
       this.combat.playerOffense(pl);
@@ -1057,7 +1153,16 @@ export class GameScene extends Scene implements SceneHooks {
 
     const boss = this.bossLife();
     const offer = this.nearestOffer();
-    const { biome, bossNight, night, phase, remaining, length, t } = this.director;
+    const { biome, bossNight, night, omen, phase, remaining, length, t } = this.director;
+    const beacon = this.beacon();
+    const rival = this.rivalLife();
+    let trial: SurvivalHudState["trial"] = null;
+
+    if (rival !== null) {
+      trial = { color: OMEN_KINDS.hunt.color, frac: rival, name: "THE FALLEN" };
+    } else if (beacon) {
+      trial = { color: OMEN_KINDS.vigil.color, frac: beacon.fill, name: "THE VIGIL" };
+    }
 
     if (!this.trailer.active) {
       this.hud.setVisible(this.hudShown());
@@ -1078,11 +1183,13 @@ export class GameScene extends Scene implements SceneHooks {
         done: bossNight && phase === "night" ? 1 : t / length,
         left: Number.isFinite(remaining) ? remaining : 0,
         night,
+        omen,
       },
       offer: this.trailer.active && this.banners.active ? null : offer,
       relics: RELICS.filter((r) => this.run.ownedRelics.has(r.id)),
       score: this.run.score,
       special,
+      trial,
     });
   }
 

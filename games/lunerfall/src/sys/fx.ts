@@ -422,6 +422,39 @@ export const landPuff = (scene: Phaser.Scene, x: number, y: number) => {
   }
 };
 
+/** What an air jump kicks off from: a few feathers and a ring. */
+export const featherPuff = (scene: Phaser.Scene, x: number, y: number) => {
+  shockRing(scene, x, y, 16, 0xcf_e2_ff);
+
+  for (let i = 0; i < 6; i += 1) {
+    fx(scene).particles.spawn(x + (Math.random() - 0.5) * 12, y, 420 + Math.random() * 220, {
+      alpha: 0.9,
+      color: i % 2 === 0 ? 0xf4_f7_fb : 0x9f_b4_d8,
+      depth: 9,
+      dx: (Math.random() - 0.5) * 34,
+      dy: 10 + Math.random() * 16,
+      key: "fx-px",
+      spin: (Math.random() - 0.5) * 9,
+      sx: 2,
+      sy: 0.75,
+    });
+  }
+};
+
+/** A ring that opens to a true radius: the edge of the ring is the edge of the harm. */
+export const shockRing = (scene: Phaser.Scene, x: number, y: number, r: number, color: number) => {
+  fx(scene).particles.spawn(x, y, 340, {
+    add: true,
+    alpha: 0.95,
+    color,
+    depth: 62,
+    ease: 2.4,
+    end: 5,
+    key: "fx-ring",
+    sx: r / 30 / 5,
+  });
+};
+
 const BEHIND_HERO = 9.5;
 
 /** A small hot core, angular fragments, then slower normal-blend dust. */
@@ -820,6 +853,19 @@ export const arrowStreak = (scene: Phaser.Scene, x: number, y: number, turn: num
     rotation: turn,
     sx: 3,
     sy: 0.7,
+  });
+};
+
+/** One dot of a line in the air: where a blow is about to go. */
+export const aimDot = (scene: Phaser.Scene, x: number, y: number, color: number) => {
+  fx(scene).particles.spawn(x, y, 90, {
+    add: true,
+    alpha: 0.85,
+    color,
+    depth: 45,
+    end: 1,
+    key: "fx-px",
+    sx: 1,
   });
 };
 

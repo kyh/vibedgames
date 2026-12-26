@@ -4,6 +4,7 @@ import { sfx } from "../audio/sfx.ts";
 import type { HeroName } from "../data/animations.ts";
 import { HEROES } from "../data/heroes.ts";
 import type { CheckpointPhase } from "../net/checkpoint.ts";
+import { BURST_KINDS } from "../render/bursts.ts";
 import { fallCode } from "../render/drops.ts";
 import { GuestCopy } from "../net/guest-copy.ts";
 import type { JsonValue } from "../net/json.ts";
@@ -371,6 +372,7 @@ export class HostNet {
         bought,
         this.room.fountain?.used ?? "-",
         this.room.moonfalls.length,
+        this.room.beacon !== null,
         this.run.downed !== null,
       ].join(":"),
       versus: this.run.match?.phase ?? null,
@@ -409,7 +411,7 @@ export class HostNet {
 
     const proj: NetProjRow[] = [
       ...this.room.arrows.map((a) => projRow(a.id, "arrow", a)),
-      ...this.room.shots.map((s) => projRow(s.id, "shot", s)),
+      ...this.room.shots.map((s) => projRow(s.id, s.look, s)),
       ...this.room.hazards.map((h) => projRow(h.id, "hazard", { ...h, vy: 0 })),
       ...this.dropRows(),
     ];
@@ -464,6 +466,22 @@ export class HostNet {
       }
     }
 
+    for (const b of this.room.bolts) {
+      rows.push(projRow(b.id, "bolt", { vx: b.left * 100, vy: 0, x: b.x, y: b.y }));
+    }
+
+    for (const b of this.room.bursts) {
+      const load = { vx: b.r, vy: BURST_KINDS.indexOf(b.kind) };
+      rows.push(projRow(b.id, "burst", { ...load, x: b.x, y: b.y }));
+    }
+
+    const { beacon } = this.room;
+
+    if (beacon) {
+      const { id, fill, x, y } = beacon;
+      rows.push(projRow(id, "beacon", { vx: 0, vy: fill * 100, x, y }));
+    }
+
     return rows;
   }
 
@@ -476,9 +494,17 @@ export class HostNet {
       hearts: this.run.hearts,
       maxHearts: this.run.maxHearts,
       night: this.director.night,
+      omen: this.director.omen,
       over: this.run.state === "dead",
+      rival: this.rivalLife(),
       score: this.run.score,
     };
+  }
+
+  private rivalLife() {
+    const rival = this.room.enemies.find((e) => !e.body.dead && e.body.kind.behavior === "rival");
+
+    return rival ? Math.round((rival.body.hp / rival.body.fullHp) * 100) / 100 : null;
   }
 
   private encodeCast() {

@@ -2,19 +2,27 @@ import type { Scene } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
 import { COLORS } from "../config.ts";
-import { biomePalette } from "../data/biomes.ts";
 import { bossKind } from "../data/bosses.ts";
 import { LIT_FUSE } from "../data/enemies.ts";
 import type { Boss } from "../entities/boss.ts";
 import type { Blast } from "../entities/boss-body.ts";
 import type { Enemy } from "../entities/enemy.ts";
 import { reachesAcross } from "../entities/enemy-body.ts";
+import type { EnemyBody } from "../entities/enemy-body.ts";
 import type { Player } from "../entities/player.ts";
 import { PLAYER_BODY_H, onBossHead, onEnemyHead, rectsOverlap } from "../entities/player-body.ts";
 import type { AttackBox, PlayerBody, Rect } from "../entities/player-body.ts";
-import { arrowSprite, flyArrow } from "../render/drops.ts";
+import {
+  arrowSprite,
+  BOLT_HALF,
+  BOLT_TALL,
+  flyArrow,
+  flyCrescent,
+  shotSprite,
+} from "../render/drops.ts";
+import { moonAt } from "../render/orbit.ts";
 import { projId } from "../state/room-state.ts";
-import type { RoomState, Shot } from "../state/room-state.ts";
+import type { RoomState, Shot, ShotLook } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { combatState, inputDriven, livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
@@ -55,12 +63,34 @@ const SLAM_DOWN = 14;
 const ARC_REACH = 130;
 const SLOW_BEAT = 0.5;
 const COMBO_CAP = 20;
+const NOVA_EVERY = 10;
+const NOVA_R = 92;
+const EMBER_R = 120;
+const EMBER_HEARTS = 2;
+const QUAKE_R = 62;
+const THUNDER_R = 170;
+const MOON_DMG = 1;
+const MOON_BITE = 10;
+const MOON_REST = 0.55;
+const CRESCENT_V = 270;
+const CRESCENT_LIFE = 0.62;
+const RETURN_V = 330;
+const DASH_PAD = 6;
+const BOLT_DMG = 3;
+const EMBER_DMG = 5;
+const EMBER_GLOW = 0xff_7a_3c;
+const STORM = 0xb9_9c_ff;
+const MOONLIGHT = 0xcf_e2_ff;
+const STORM_WARN = 0.8;
 
 const turns = (night: number, players: number) => ({
   archer: 1 + Math.floor(night / 3) + players - 1,
   bomber: 99,
   charger: 1 + Math.floor(night / 4) + players - 1,
+  flyer: 1 + Math.floor(night / 4) + players - 1,
   melee: 2 + Math.floor(night / 3) + players - 1,
+  rival: 99,
+  storm: 1 + Math.floor(night / 9) + players - 1,
 });
 
 const comboColor = (combo: number) => {
@@ -74,6 +104,20 @@ const comboColor = (combo: number) => {
 
   return "#ffd15c";
 };
+
+interface Blow {
+  dmg: number;
+  kb: number;
+  dir: number;
+  color: number;
+  heavy?: boolean;
+  breaks?: boolean;
+}
+
+interface DashCut {
+  hit: Set<Enemy>;
+  boss: boolean;
+}
 
 export interface DuelTarget {
   hurt: (vic: Player, dmg: number, dir: number) => boolean;
@@ -105,6 +149,11 @@ export class Combat {
   private readonly hooks: SceneHooks;
   lastCrit = false;
   private held = 0;
+  /** Seconds the moons have been circling. */
+  moonT = 0;
+  private bossMoonAt = 0;
+  private readonly mooned = new WeakMap<Enemy, number>();
+  private readonly dashes = new WeakMap<Player, DashCut>();
 
   constructor(deps: CombatDeps) {
     this.scene = deps.scene;
@@ -184,7 +233,11 @@ export class Combat {
         left[body.kind.behavior] -= 1;
       }
 
-      if (!body.dead && this.room.grid.spikesInRect(body.x - 4, body.y - 6, body.x + 4, body.y)) {
+      if (
+        !body.dead &&
+        !body.flies &&
+        this.room.grid.spikesInRect(body.x - 4, body.y - 6, body.x + 4, body.y)
+      ) {
         body.perish();
         hitBurst(this.scene, body.x, body.y - 6, 1, COLORS.magenta, true);
         this.slain(e);
@@ -443,9 +496,11 @@ export class Combat {
       if (pb.swingId !== cs.lastSwing) {
         cs.hitSwing.clear();
         cs.lastSwing = pb.swingId;
+        this.throwCrescent(pl);
       }
 
       this.playerSwing(pl, ab, cs.hitSwing);
+      this.cutArrows(pl, ab);
 
       if (this.bossInBox(ab) && pb.swingId !== cs.bossSwing) {
         cs.bossSwing = pb.swingId;
@@ -462,12 +517,15 @@ export class Combat {
       }
 
       this.playerSpecial(pl, sb, cs.hitSpecial);
+      this.cutArrows(pl, sb);
 
       if (this.bossInBox(sb) && pb.specialId !== cs.bossSpecial) {
         cs.bossSpecial = pb.specialId;
         this.hitBossFrom(pb, this.dmgOut(sb.dmg), pl.color);
       }
     }
+
+    this.dashCut(pl);
 
     if (pb.pendingSlam !== null) {
       this.slam(pl, pb.pendingSlam);
@@ -500,6 +558,182 @@ export class Combat {
     }
   }
 
+  private throwCrescent(pl: Player) {
+    const { body } = pl;
+
+    if (this.run.mods.crescent > 0 && pl.finishes(body.attackStep)) {
+      const vx = body.facing * CRESCENT_V;
+      const dmg = this.run.mods.crescent;
+      this.spawnShot(body.x + body.facing * 16, body.y - 13, vx, 0, dmg, pl, "crescent");
+    }
+  }
+
+  private cutArrows(pl: Player, box: AttackBox) {
+    for (let i = this.room.arrows.length - 1; i >= 0; i -= 1) {
+      const a = this.room.arrows[i];
+      const at = a ? { bottom: a.y + 5, left: a.x - 6, right: a.x + 6, top: a.y - 5 } : null;
+
+      if (!a || !at || !rectsOverlap(box, at)) {
+        continue;
+      }
+
+      a.spr.destroy();
+      this.room.arrows.splice(i, 1);
+      this.siege.burst("cut", a.x, a.y);
+      this.run.freeze = Math.max(this.run.freeze, 0.03);
+
+      if (this.run.mods.mirror > 0) {
+        const home = Math.sign(-a.vx) || pl.body.facing;
+        this.spawnShot(a.x, a.y, home * RETURN_V, 0, this.run.mods.mirror, pl);
+      }
+    }
+  }
+
+  private dashCut(pl: Player) {
+    const { body } = pl;
+
+    if (!body.dashing || this.run.mods.phantom === 0) {
+      this.dashes.delete(pl);
+
+      return;
+    }
+
+    const cut = this.dashes.get(pl) ?? { boss: false, hit: new Set<Enemy>() };
+    this.dashes.set(pl, cut);
+    const hurt = body.hurtBox();
+
+    const box = {
+      bottom: hurt.bottom,
+      dmg: this.run.mods.phantom,
+      kb: 40,
+      left: hurt.left - DASH_PAD,
+      right: hurt.right + DASH_PAD,
+      top: hurt.top,
+    };
+
+    this.sweep(pl, box, cut.hit, { heavy: true });
+
+    if (!cut.boss && this.bossInBox(box)) {
+      cut.boss = true;
+      this.hitBossFrom(body, this.dmgOut(box.dmg), pl.color);
+    }
+  }
+
+  /** The circling moons cut whoever they pass through. */
+  stepMoons(dt: number) {
+    this.moonT += dt;
+    const n = this.run.mods.moons;
+
+    if (n === 0) {
+      return;
+    }
+
+    for (const pl of livePlayers(this.seat)) {
+      if (pl.body.dead || pl.body.downed) {
+        continue;
+      }
+
+      for (let i = 0; i < n; i += 1) {
+        const at = moonAt(pl.body, this.moonT, i, n);
+
+        this.moonBite(pl, {
+          bottom: at.y + MOON_BITE / 2,
+          left: at.x - MOON_BITE / 2,
+          right: at.x + MOON_BITE / 2,
+          top: at.y - MOON_BITE / 2,
+        });
+      }
+    }
+  }
+
+  private moonBite(pl: Player, box: Rect) {
+    for (const e of this.room.enemies) {
+      const rested = this.moonT - (this.mooned.get(e) ?? -MOON_REST) >= MOON_REST;
+
+      if (rested && !e.body.dead && rectsOverlap(box, e.body.hurtBox())) {
+        this.mooned.set(e, this.moonT);
+        const dir = Math.sign(e.body.x - pl.body.x) || 1;
+        this.strike(e, { color: MOONLIGHT, dir, dmg: MOON_DMG, kb: 50 });
+      }
+    }
+
+    if (this.moonT - this.bossMoonAt >= MOON_REST && this.bossInBox(box)) {
+      this.bossMoonAt = this.moonT;
+      this.hitBossFrom(pl.body, this.dmgOut(MOON_DMG), MOONLIGHT);
+    }
+  }
+
+  /** A burst of light: everything hostile inside takes it, shields and all. */
+  blast(x: number, y: number, r: number, dmg: number, color: number) {
+    for (const e of this.room.enemies) {
+      const mid = e.body.y - e.body.kind.h / 2;
+
+      if (!e.body.dead && Math.hypot(e.body.x - x, mid - y) < r + e.body.kind.hw) {
+        const dir = Math.sign(e.body.x - x) || 1;
+        this.strike(e, { breaks: true, color, dir, dmg, heavy: true, kb: 240 });
+      }
+    }
+
+    const boss = this.room.boss?.body;
+
+    if (boss && !boss.dead && Math.hypot(boss.x - x, boss.y - 20 - y) < r + 20) {
+      this.hitBoss(this.dmgOut(dmg), Math.sign(boss.x - x) || 1, color);
+    }
+  }
+
+  stepBolts(dt: number) {
+    for (let i = this.room.bolts.length - 1; i >= 0; i -= 1) {
+      const b = this.room.bolts[i];
+
+      if (!b) {
+        continue;
+      }
+
+      b.left -= dt;
+
+      if (b.left > 0) {
+        continue;
+      }
+
+      b.spr.destroy();
+      this.room.bolts.splice(i, 1);
+      this.siege.burst("bolt", b.x, b.y);
+
+      const box = {
+        bottom: b.y + 4,
+        left: b.x - BOLT_HALF,
+        right: b.x + BOLT_HALF,
+        top: b.y - BOLT_TALL,
+      };
+
+      for (const pl of livePlayers(this.seat)) {
+        if (!pl.body.dead && rectsOverlap(box, pl.body.hurtBox())) {
+          this.hurtPlayer(1, Math.sign(pl.x - b.x) || 1, pl);
+        }
+      }
+
+      for (const e of this.room.enemies) {
+        if (!e.body.dead && rectsOverlap(box, e.body.hurtBox())) {
+          const dir = Math.sign(e.body.x - b.x) || 1;
+          this.strike(e, { breaks: true, color: STORM, dir, dmg: BOLT_DMG, heavy: true, kb: 120 });
+        }
+      }
+    }
+  }
+
+  private callThunder(x: number, y: number) {
+    const near = this.room.enemies
+      .filter((e) => !e.body.dead && Math.hypot(e.body.x - x, e.body.y - y) < THUNDER_R)
+      .toSorted((a, b) => Math.abs(a.body.x - x) - Math.abs(b.body.x - x))
+      .slice(0, this.run.mods.thunder);
+
+    for (const e of near) {
+      this.siege.burst("bolt", e.body.x, e.body.y);
+      const dir = Math.sign(e.body.x - x) || 1;
+      this.strike(e, { breaks: true, color: STORM, dir, dmg: 2, heavy: true, kb: 60 });
+    }
+  }
+
   /** How wide a dive of this power hits. */
   slamReach(power: number) {
     return (SLAM_REACH + power * SLAM_GROWTH) * (1 + this.run.mods.dive);
@@ -524,7 +758,8 @@ export class Combat {
         dy > -SLAM_UP &&
         dy < SLAM_DOWN
       ) {
-        this.strike(e, dmg, 230, Math.sign(e.body.x - x) || 1, pl.color, true);
+        const dir = Math.sign(e.body.x - x) || 1;
+        this.strike(e, { breaks: true, color: pl.color, dir, dmg, heavy: true, kb: 230 });
         struck += 1;
       }
     }
@@ -536,16 +771,49 @@ export class Combat {
       struck += 1;
     }
 
+    if (this.run.mods.thunder > 0 && power > 0.2) {
+      this.callThunder(x, y);
+    }
+
     if (struck > 0) {
       this.run.freeze = Math.max(this.run.freeze, 0.05 + power * 0.05);
     }
   }
 
-  private strike(e: Enemy, base: number, kb: number, dir: number, color: number, heavy: boolean) {
+  private blocked(e: Enemy, blow: Blow) {
     const { body } = e;
+
+    if (!body.guards(blow.dir)) {
+      return false;
+    }
+
+    if (body.iframes > 0) {
+      return true;
+    }
+
+    const x = body.x - blow.dir * 12;
     const y = body.y - body.kind.h / 2;
 
-    if (!body.takeHit(this.dmgOut(base), kb, dir)) {
+    if (blow.breaks === true) {
+      body.stagger();
+      this.siege.burst("crack", x, y);
+
+      return false;
+    }
+
+    const gave = body.block(blow.heavy === true ? 2 : 1, blow.dir);
+    this.siege.burst(gave ? "crack" : "clang", x, y);
+    this.run.freeze = Math.max(this.run.freeze, gave ? 0.09 : 0.04);
+
+    return true;
+  }
+
+  private strike(e: Enemy, blow: Blow) {
+    const { body } = e;
+    const { color, dir, heavy = false } = blow;
+    const y = body.y - body.kind.h / 2;
+
+    if (body.dead || this.blocked(e, blow) || !body.takeHit(this.dmgOut(blow.dmg), blow.kb, dir)) {
       return;
     }
 
@@ -578,19 +846,19 @@ export class Combat {
   }
 
   private playerSwing(pl: Player, ab: AttackBox, hit: Set<Enemy>) {
-    this.sweep(pl, ab, hit, pl.body.attackStep >= 3);
+    this.sweep(pl, ab, hit, { heavy: pl.finishes(pl.body.attackStep) });
   }
 
   private playerSpecial(pl: Player, sb: AttackBox, hit: Set<Enemy>) {
-    this.sweep(pl, sb, hit, true);
+    this.sweep(pl, sb, hit, { breaks: true, heavy: true });
   }
 
-  private sweep(pl: Player, box: AttackBox, hit: Set<Enemy>, heavy: boolean) {
+  private sweep(pl: Player, box: AttackBox, hit: Set<Enemy>, how: Pick<Blow, "breaks" | "heavy">) {
     for (const e of this.room.enemies) {
       if (!e.body.dead && !hit.has(e) && rectsOverlap(box, e.body.hurtBox())) {
         hit.add(e);
         const dir = Math.sign(e.body.x - pl.body.x) || pl.body.facing;
-        this.strike(e, box.dmg, box.kb, dir, pl.color, heavy);
+        this.strike(e, { ...how, color: pl.color, dir, dmg: box.dmg, kb: box.kb });
       }
     }
   }
@@ -652,8 +920,28 @@ export class Combat {
 
   private stompEnemy(pb: PlayerBody, e: Enemy) {
     impactRing(this.scene, e.body.x, e.body.y - e.body.kind.h, COLORS.white, 14);
-    this.strike(e, 2, 60, Math.sign(pb.vx) || 1, COLORS.white, true);
+    const dir = Math.sign(pb.vx) || 1;
+    this.strike(e, { breaks: true, color: COLORS.white, dir, dmg: 2, heavy: true, kb: 60 });
     this.run.freeze = Math.max(this.run.freeze, 0.07);
+
+    if (this.run.mods.quake > 0) {
+      this.quake(e);
+    }
+  }
+
+  private quake(from: Enemy) {
+    const { x, y } = from.body;
+    this.siege.burst("quake", x, y, QUAKE_R);
+
+    for (const e of this.room.enemies) {
+      const near = Math.abs(e.body.x - x) < QUAKE_R && Math.abs(e.body.y - y) < SLAM_UP;
+
+      if (e !== from && !e.body.dead && near) {
+        const dir = Math.sign(e.body.x - x) || 1;
+        const dmg = this.run.mods.quake;
+        this.strike(e, { breaks: true, color: COLORS.white, dir, dmg, heavy: true, kb: 180 });
+      }
+    }
   }
 
   private stompBoss(pb: PlayerBody) {
@@ -666,54 +954,69 @@ export class Combat {
       const eb = e.body;
 
       if (!eb.dead) {
-        const atk = eb.attackBox();
-
-        for (const pl of livePlayers(this.seat)) {
-          const pb = pl.body;
-
-          if (pb.dead) {
-            continue;
-          }
-
-          if (atk && rectsOverlap(atk, pb.hurtBox()) && reachesAcross(this.room.grid, eb, pb.x)) {
-            this.hurtPlayer(atk.dmg, Math.sign(pb.x - eb.x) || 1, pl);
-          } else if (eb.contactDamage() > 0 && rectsOverlap(eb.hurtBox(), pb.hurtBox())) {
-            this.hurtPlayer(eb.contactDamage(), Math.sign(pb.x - eb.x) || 1, pl);
-          }
-        }
+        this.enemyBlows(eb);
       }
 
       if (eb.pendingProjectile) {
-        this.spawnArrow(
-          eb.pendingProjectile.x,
-          eb.pendingProjectile.y,
-          eb.pendingProjectile.vx,
-          eb.pendingProjectile.vy,
-          eb.kind.attackDmg ?? 1,
-        );
+        const { vx, vy, x, y } = eb.pendingProjectile;
+        this.spawnArrow(x, y, vx, vy, eb.kind.attackDmg ?? 1);
         eb.pendingProjectile = null;
+      }
+
+      for (const at of eb.pendingBolts.splice(0)) {
+        this.siege.callBolt(at, STORM_WARN);
       }
 
       if (eb.pendingBlast) {
         const b = eb.pendingBlast;
-        explosion(this.scene, b.x, b.y, b.r, biomePalette(this.director.biome).oneway);
-        scorch(this.scene, b.x, b.y + eb.kind.h / 2, b.r * 1.7, this.siege.tint);
-        sfx.boom();
-        this.hooks.shakeAt(b.x, b.y, 0.45);
-        this.run.freeze = Math.max(this.run.freeze, 0.06);
-
-        for (const pl of livePlayers(this.seat)) {
-          if (
-            !pl.body.dead &&
-            b.dmg > 0 &&
-            Math.hypot(pl.x - b.x, pl.y - eb.kind.h / 2 - b.y) < b.r
-          ) {
-            this.hurtPlayer(b.dmg, Math.sign(pl.x - b.x) || 1, pl);
-          }
-        }
-
         eb.pendingBlast = null;
-        this.blastCrowd(b, e);
+        this.enemyBlast(b, eb);
+
+        if (eb.kind.behavior === "bomber") {
+          this.blastCrowd(b, e);
+        }
+      }
+    }
+  }
+
+  private enemyBlows(eb: EnemyBody) {
+    const atk = eb.attackBox();
+    const touch = eb.contactDamage();
+
+    for (const pl of livePlayers(this.seat)) {
+      const pb = pl.body;
+
+      if (pb.dead) {
+        continue;
+      }
+
+      const dir = Math.sign(pb.x - eb.x) || 1;
+
+      if (atk && rectsOverlap(atk, pb.hurtBox()) && reachesAcross(this.room.grid, eb, pb.x)) {
+        this.hurtPlayer(atk.dmg, dir, pl);
+      } else if (touch > 0 && rectsOverlap(eb.hurtBox(), pb.hurtBox())) {
+        this.hurtPlayer(touch, dir, pl);
+      }
+    }
+  }
+
+  /** What an enemy's blast looks like, wherever it was decided. */
+  showEnemyBlast(b: Pick<Blast, "x" | "y" | "r">, h: number) {
+    explosion(this.scene, b.x, b.y, b.r, this.siege.tint);
+    scorch(this.scene, b.x, b.y + h / 2, b.r * 1.7, this.siege.tint);
+    sfx.boom();
+    this.hooks.shakeAt(b.x, b.y, 0.45);
+  }
+
+  private enemyBlast(b: Blast, eb: EnemyBody) {
+    this.showEnemyBlast(b, eb.kind.h);
+    this.run.freeze = Math.max(this.run.freeze, 0.06);
+
+    for (const pl of livePlayers(this.seat)) {
+      const near = Math.hypot(pl.x - b.x, pl.y - eb.kind.h / 2 - b.y) < b.r;
+
+      if (near && !pl.body.dead && b.dmg > 0) {
+        this.hurtPlayer(b.dmg, Math.sign(pl.x - b.x) || 1, pl);
       }
     }
   }
@@ -721,7 +1024,8 @@ export class Combat {
   private blastCrowd(b: Blast, from: Enemy) {
     for (const e of this.room.enemies) {
       if (e !== from && !e.body.dead && Math.hypot(e.body.x - b.x, e.body.y - 12 - b.y) < b.r + 6) {
-        this.strike(e, 3, 180, Math.sign(e.body.x - b.x) || 1, this.siege.tint, true);
+        const dir = Math.sign(e.body.x - b.x) || 1;
+        this.strike(e, { breaks: true, color: this.siege.tint, dir, dmg: 3, heavy: true, kb: 180 });
       }
     }
 
@@ -739,7 +1043,7 @@ export class Combat {
     const elite = e.baseTint !== 0xff_ff_ff;
     this.registerKill(body.x, body.y - body.kind.h, 5 + this.director.biome * 2);
     soulBurst(this.scene, body.x, y, elite ? e.baseTint : this.siege.tint, dir);
-    sfx.kill("local");
+    sfx.kill("local", this.run.combo);
     const streak = Math.min(2, Math.floor(this.run.combo / 10));
     this.siege.reward(body.x, y, (elite ? 5 : 2) + streak);
 
@@ -752,6 +1056,10 @@ export class Combat {
 
     if (this.run.mods.chain > 0) {
       this.arc(body.x, y);
+    }
+
+    if (body.kind.behavior === "rival") {
+      this.siege.rivalSlain(body);
     }
   }
 
@@ -766,7 +1074,8 @@ export class Combat {
 
     if (e) {
       lightning(this.scene, x, y, e.body.x, e.body.y - 12, 0x9a_ec_ff);
-      this.strike(e, this.run.mods.chain, 40, Math.sign(e.body.x - x) || 1, 0x9a_ec_ff, false);
+      const dir = Math.sign(e.body.x - x) || 1;
+      this.strike(e, { breaks: true, color: 0x9a_ec_ff, dir, dmg: this.run.mods.chain, kb: 40 });
     }
   }
 
@@ -794,6 +1103,11 @@ export class Combat {
     }
 
     this.hooks.updateHud();
+
+    if (this.run.mods.nova > 0 && this.run.combo % NOVA_EVERY === 0) {
+      this.siege.burst("nova", x, y + 10, NOVA_R);
+      this.blast(x, y + 10, NOVA_R, this.run.mods.nova, COLORS.white);
+    }
   }
 
   breakCombo() {
@@ -828,6 +1142,14 @@ export class Combat {
 
     this.run.hearts -= dmg;
     this.run.freeze = Math.max(this.run.freeze, 0.08);
+
+    if (this.run.hearts <= 0 && this.run.embers < this.run.mods.ember) {
+      this.run.embers += 1;
+      this.run.hearts = Math.min(EMBER_HEARTS, this.run.maxHearts);
+      this.run.slow = Math.max(this.run.slow, SLOW_BEAT);
+      this.siege.burst("ember", pl.x, pl.y - 12, EMBER_R);
+      this.blast(pl.x, pl.y - 12, EMBER_R, EMBER_DMG, EMBER_GLOW);
+    }
 
     if (this.run.hearts === 1) {
       this.run.slow = Math.max(this.run.slow, SLOW_BEAT);
@@ -884,17 +1206,24 @@ export class Combat {
     }
   }
 
-  spawnShot(x: number, y: number, vx: number, vy: number, dmg: number, owner: Player | null) {
-    const spr = this.scene.add.sprite(x, y, "fx:flame-wave").setScale(0.7).setDepth(42);
-    spr.play("fx:flame-wave");
-    spr.setFlipX(vx < 0);
+  spawnShot(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    dmg: number,
+    owner: Player | null,
+    look: ShotLook = "shot",
+  ) {
+    const spr = shotSprite(this.scene, x, y, vx, look);
     this.room.shots.push({
       dmg,
       hit: new Set(),
       hitBoss: false,
       hitP: new Set(),
       id: projId(this.room),
-      life: 1.4,
+      life: look === "crescent" ? CRESCENT_LIFE : 1.4,
+      look,
       owner,
       spr,
       vx,
@@ -916,7 +1245,13 @@ export class Combat {
       s.y += s.vy * dt;
       s.life -= dt;
       s.spr.setPosition(Math.round(s.x), Math.round(s.y));
-      const box: Rect = { bottom: s.y + 8, left: s.x - 12, right: s.x + 12, top: s.y - 8 };
+      const tall = s.look === "crescent" ? 15 : 8;
+
+      if (s.look === "crescent") {
+        flyCrescent(s.spr);
+      }
+
+      const box: Rect = { bottom: s.y + tall, left: s.x - 12, right: s.x + 12, top: s.y - tall };
       this.shotHitsEnemies(s, box);
 
       if (this.bossInBox(box) && !s.hitBoss) {
@@ -944,7 +1279,8 @@ export class Combat {
       }
 
       s.hit.add(e);
-      this.strike(e, s.dmg, 120, Math.sign(s.vx) || 1, s.owner?.color ?? COLORS.magenta, false);
+      const color = s.owner?.color ?? COLORS.magenta;
+      this.strike(e, { color, dir: Math.sign(s.vx) || 1, dmg: s.dmg, kb: 120 });
     }
   }
 

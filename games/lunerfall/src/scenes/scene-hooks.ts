@@ -13,6 +13,8 @@ export interface SceneHooks {
   shakeAt: (x: number, y: number, power: number) => void;
   /** An enemy the players brought down, however it happened. */
   slain: (e: Enemy, dir?: number) => void;
+  /** A burst of light that hurts everything hostile in it. */
+  blast: (x: number, y: number, r: number, dmg: number, color: number) => void;
   /** A fresh map and its first calm. */
   openRun: () => void;
   updateHud: () => void;

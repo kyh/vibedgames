@@ -1,8 +1,8 @@
 import { TILE } from "../config.ts";
-import { LIT_FUSE } from "../data/enemies.ts";
+import { LIT_FUSE, STAGGER } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import type { Grid } from "../sys/grid.ts";
-import { Navigator } from "../sys/nav.ts";
+import { footing, Navigator } from "../sys/nav.ts";
 import type { NavPoint } from "../sys/nav.ts";
 
 const GRAVITY = 1400;
@@ -27,7 +27,10 @@ export type EnemyState =
   | "charge"
   | "recover"
   | "hurt"
-  | "dead";
+  | "dead"
+  | "stagger"
+  | "brace"
+  | "plunge";
 
 export type Projectile = {
   x: number;
@@ -60,6 +63,45 @@ const TOSS_X = 190;
 const TOSS_Y = 210;
 const BURNT = LIT_FUSE + 0.2;
 
+const HOVER_X = 72;
+const HOVER_Y = 76;
+const PERCH = 2.6;
+const HOVER_NEAR = 30;
+const HOVER_GAIN = 2.6;
+const SWOOP_LOW = 34;
+const SWOOP_LIFT = 330;
+const SINK = 26;
+const AIM_LOCK = 0.14;
+const TURN = 0.38;
+const HEFT = 0.4;
+const STORM_LEVEL = 150;
+const STORM_GAP = 46;
+const STORM_NEAR = 74;
+const CUT_AGAIN = 0.24;
+const BRACE = 0.5;
+export const PLUNGE_HANG = 0.26;
+const PLUNGE_RISE = 92;
+const PLUNGE_SPEED = 640;
+const PLUNGE_X = 210;
+const PLUNGE_Y = 130;
+const RIVAL_REST = 0.35;
+
+/** Nothing solid on the straight line between two points. */
+export const clearLine = (grid: Grid, a: NavPoint, b: NavPoint) => {
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6));
+
+  for (let i = 0; i <= n; i += 1) {
+    const x = a.x + ((b.x - a.x) * i) / n;
+    const y = a.y + ((b.y - a.y) * i) / n;
+
+    if (grid.solidInRect(x - 2, y - 2, x + 2, y + 2)) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
 const airtime = (drop: number) => Math.sqrt((2 * Math.max(0, drop)) / GRAVITY);
 
 export class EnemyBody {
@@ -72,6 +114,8 @@ export class EnemyBody {
   facing: 1 | -1 = -1;
   grounded = false;
   hp: number;
+  /** What it came in with. */
+  fullHp: number;
   state: EnemyState = "spawn";
   stateT = 0;
   dead = false;
@@ -88,13 +132,21 @@ export class EnemyBody {
   private hitWall = false;
   private exploded = false;
   private dropT = 0;
+  private strain = 0;
+  private turnT = 0;
+  private links = 0;
+  /** Where a swoop or a plunge is headed, once it has been decided. */
+  aim: NavPoint | null = null;
   private readonly nav = new Navigator();
   pendingProjectile: Projectile | null = null;
   pendingBlast: Blast | null = null;
+  /** Spots a storm has marked: whoever holds authority calls the bolts down. */
+  pendingBolts: NavPoint[] = [];
 
   /** Exact authority state; excludes grid, kit and presentation callbacks. */
   checkpoint() {
     return {
+      aim: structuredClone(this.aim),
       attackCd: this.attackCd,
       chargeDir: this.chargeDir,
       dead: this.dead,
@@ -103,19 +155,24 @@ export class EnemyBody {
       dropT: this.dropT,
       exploded: this.exploded,
       facing: this.facing,
+      fullHp: this.fullHp,
       grounded: this.grounded,
       hitFlash: this.hitFlash,
       hitWall: this.hitWall,
       hp: this.hp,
       iframes: this.iframes,
       leap: structuredClone(this.leap),
+      links: this.links,
       pendingBlast: structuredClone(this.pendingBlast),
+      pendingBolts: structuredClone(this.pendingBolts),
       pendingProjectile: structuredClone(this.pendingProjectile),
       prevX: this.prevX,
       prevY: this.prevY,
       speedMult: this.speedMult,
       state: this.state,
       stateT: this.stateT,
+      strain: this.strain,
+      turnT: this.turnT,
       vx: this.vx,
       vy: this.vy,
       x: this.x,
@@ -134,6 +191,7 @@ export class EnemyBody {
     this.facing = state.facing;
     this.grounded = state.grounded;
     this.hp = state.hp;
+    this.fullHp = state.fullHp;
     this.state = state.state;
     this.stateT = state.stateT;
     this.dead = state.dead;
@@ -147,6 +205,11 @@ export class EnemyBody {
     this.hitWall = state.hitWall;
     this.exploded = state.exploded;
     this.dropT = state.dropT;
+    this.strain = state.strain;
+    this.turnT = state.turnT;
+    this.links = state.links;
+    this.aim = structuredClone(state.aim);
+    this.pendingBolts = structuredClone(state.pendingBolts);
     this.leap = structuredClone(state.leap);
     this.pendingProjectile = structuredClone(state.pendingProjectile);
     this.pendingBlast = structuredClone(state.pendingBlast);
@@ -163,6 +226,7 @@ export class EnemyBody {
     this.prevX = x;
     this.prevY = y;
     this.hp = kind.hp;
+    this.fullHp = kind.hp;
   }
 
   hurtBox() {
@@ -213,26 +277,105 @@ export class EnemyBody {
     };
   }
 
+  get flies() {
+    return this.kind.behavior === "flyer";
+  }
+
+  /** Its shield is up and between it and a blow travelling this way. */
+  guards(dir: number) {
+    return (
+      this.kind.guard !== undefined &&
+      !this.dead &&
+      this.facing === -Math.sign(dir) &&
+      this.state !== "attack" &&
+      this.state !== "recover" &&
+      this.state !== "stagger"
+    );
+  }
+
+  /** A blow on the shield. Enough of them and the guard gives; true when this one did it. */
+  block(weight: number, dir: number) {
+    if (this.iframes > 0) {
+      return false;
+    }
+
+    this.iframes = 0.08;
+    this.vx = Math.sign(dir) * 60;
+    this.strain += weight;
+
+    if (this.strain < (this.kind.guard ?? 0)) {
+      return false;
+    }
+
+    this.stagger();
+
+    return true;
+  }
+
+  /** Thrown open: no guard, no blows, nothing to do but be hit. */
+  stagger() {
+    this.strain = 0;
+    this.leap = null;
+    this.aim = null;
+    this.setState("stagger");
+  }
+
   takeHit(dmg: number, kb: number, dir: number) {
     if (this.iframes > 0 || this.dead) {
       return false;
     }
 
+    const heavy = this.kind.guard !== undefined || this.kind.poise !== undefined;
     this.hp -= dmg * this.dmgTakenMult;
-    this.vx = Math.sign(dir || -this.facing) * kb;
-    this.vy = -70;
-    this.grounded = false;
-    this.leap = null;
     this.hitFlash = 0.09;
     this.iframes = 0.08;
 
+    if (this.hp > 0 && this.kind.poise !== undefined) {
+      this.lean(dmg, this.kind.poise, dir);
+
+      return true;
+    }
+
+    this.vx = Math.sign(dir || -this.facing) * kb * (heavy ? HEFT : 1);
+    this.vy = -70;
+    this.grounded = false;
+    this.leap = null;
+    this.aim = null;
+
     if (this.hp <= 0) {
       this.die();
-    } else {
+    } else if (this.state !== "stagger") {
       this.setState("hurt");
     }
 
     return true;
+  }
+
+  private lean(dmg: number, poise: number, dir: number) {
+    if (this.state === "stagger") {
+      this.vx = Math.sign(dir) * 40;
+
+      return;
+    }
+
+    this.strain += dmg;
+
+    if (this.strain >= poise && this.state !== "plunge") {
+      this.stagger();
+    }
+  }
+
+  /** Step out of the dark somewhere else, as it was. */
+  reappear(at: NavPoint) {
+    this.x = at.x;
+    this.y = at.y;
+    this.prevX = at.x;
+    this.prevY = at.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.leap = null;
+    this.aim = null;
+    this.setState("spawn");
   }
 
   /** Dawn or a spike bed: gone at once, and a bomber gone quietly. */
@@ -295,7 +438,13 @@ export class EnemyBody {
   }
 
   get attacking() {
-    return this.state === "windup" || this.state === "attack" || this.state === "charge";
+    return (
+      this.state === "windup" ||
+      this.state === "attack" ||
+      this.state === "charge" ||
+      this.state === "brace" ||
+      this.state === "plunge"
+    );
   }
 
   private setState(s: EnemyState) {
@@ -315,7 +464,14 @@ export class EnemyBody {
 
     if (this.dead) {
       this.vx = approach(this.vx, 0, (this.lit && !this.grounded ? 40 : 300) * dt);
-      this.applyPhysics(dt);
+
+      if (this.flies) {
+        this.vy = Math.min(this.vy + (GRAVITY / 2) * dt, FALL_CAP);
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+      } else {
+        this.applyPhysics(dt);
+      }
 
       if (this.lit && this.stateT >= LIT_FUSE) {
         this.explode(0);
@@ -324,24 +480,10 @@ export class EnemyBody {
       return;
     }
 
-    if (this.state === "spawn") {
-      if (this.stateT >= 0.4) {
-        this.setState("chase");
-      }
+    this.stepTurn(dt, tx - this.x);
 
-      this.applyPhysics(dt);
-
-      return;
-    }
-
-    if (this.state === "hurt") {
-      this.vx = approach(this.vx, 0, 500 * dt);
-
-      if (this.stateT >= 0.2) {
-        this.setState("chase");
-      }
-
-      this.applyPhysics(dt);
+    if (this.stepHelpless(dt)) {
+      this.settle(dt);
 
       return;
     }
@@ -353,6 +495,49 @@ export class EnemyBody {
       return;
     }
 
+    this.act(dt, tx, ty);
+    this.settle(dt);
+  }
+
+  private stepTurn(dt: number, dx: number) {
+    this.turnT = Math.sign(dx) === -this.facing && Math.abs(dx) > 2 ? this.turnT + dt : 0;
+  }
+
+  private stepHelpless(dt: number) {
+    const [lasts, brake] =
+      new Map<EnemyState, readonly [number, number]>([
+        ["spawn", [0.4, 0]],
+        ["hurt", [0.2, 500]],
+        ["stagger", [STAGGER, 700]],
+      ]).get(this.state) ?? [];
+
+    if (lasts === undefined || brake === undefined) {
+      return false;
+    }
+
+    this.vx = approach(this.vx, 0, brake * dt);
+
+    if (this.flies) {
+      this.vy = approach(this.vy, 0, brake * dt);
+    }
+
+    if (this.stateT >= lasts) {
+      this.setState("chase");
+    }
+
+    return true;
+  }
+
+  private settle(dt: number) {
+    if (this.flies) {
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+    } else if (this.state !== "plunge") {
+      this.applyPhysics(dt);
+    }
+  }
+
+  private act(dt: number, tx: number, ty: number) {
     switch (this.kind.behavior) {
       case "melee": {
         this.melee(dt, tx, ty);
@@ -374,16 +559,32 @@ export class EnemyBody {
         break;
       }
 
-      default: {
+      case "flyer": {
+        this.flyer(dt, tx, ty);
         break;
       }
-    }
 
-    this.applyPhysics(dt);
+      case "storm": {
+        this.storm(dt, tx, ty);
+        break;
+      }
+
+      case "rival": {
+        this.rival(dt, tx, ty);
+        break;
+      }
+
+      default: {
+        const unhandled: never = this.kind.behavior;
+        throw new Error("unhandled case", { cause: unhandled });
+      }
+    }
   }
 
   private faceToward(dx: number) {
-    if (Math.abs(dx) > 2) {
+    const slow = this.kind.guard !== undefined && this.turnT < TURN;
+
+    if (Math.abs(dx) > 2 && !(slow && Math.sign(dx) !== this.facing)) {
       this.facing = dx > 0 ? 1 : -1;
     }
   }
@@ -534,11 +735,14 @@ export class EnemyBody {
         break;
       }
 
+      case "brace":
       case "charge":
       case "chase":
       case "dead":
       case "hurt":
-      case "spawn": {
+      case "plunge":
+      case "spawn":
+      case "stagger": {
         this.meleeChase(dt, tx, ty);
         break;
       }
@@ -547,6 +751,15 @@ export class EnemyBody {
         const unhandled: never = this.state;
         throw new Error("unhandled case", { cause: unhandled });
       }
+    }
+  }
+
+  private rest(dt: number, brake: number, recover: number, cooldown: number) {
+    this.vx = approach(this.vx, 0, brake * dt);
+
+    if (this.stateT >= (this.kind.recover ?? recover)) {
+      this.attackCd = this.kind.cooldown ?? cooldown;
+      this.setState("chase");
     }
   }
 
@@ -576,21 +789,18 @@ export class EnemyBody {
       }
 
       case "recover": {
-        this.vx = approach(this.vx, 0, 500 * dt);
-
-        if (this.stateT >= (k.recover ?? 0.5)) {
-          this.attackCd = k.cooldown ?? 1.1;
-          this.setState("chase");
-        }
-
+        this.rest(dt, 500, 0.5, 1.1);
         break;
       }
 
       case "attack":
+      case "brace":
       case "chase":
       case "dead":
       case "hurt":
-      case "spawn": {
+      case "plunge":
+      case "spawn":
+      case "stagger": {
         this.chargerChase(dt, tx, ty);
         break;
       }
@@ -674,11 +884,14 @@ export class EnemyBody {
       }
 
       case "attack":
+      case "brace":
       case "charge":
       case "chase":
       case "dead":
       case "hurt":
-      case "spawn": {
+      case "plunge":
+      case "spawn":
+      case "stagger": {
         this.archerKite(dt, tx, ty);
         break;
       }
@@ -711,6 +924,267 @@ export class EnemyBody {
 
     if (near && this.attackCd <= 0) {
       this.setState("windup");
+    } else {
+      this.pursue(dt, tx, ty);
+    }
+  }
+
+  private flyer(dt: number, tx: number, ty: number) {
+    const k = this.kind;
+
+    if (this.state === "windup") {
+      this.windSwoop(dt, tx, ty, k.windup ?? 0.55);
+    } else if (this.state === "charge") {
+      this.vy = approach(this.vy, -40, SWOOP_LIFT * dt);
+      const wall = this.grid.solidInRect(this.x - 6, this.y - 16, this.x + 6, this.y - 4);
+
+      if (this.stateT >= (k.chargeTime ?? 0.6) || wall || this.grounding()) {
+        this.aim = null;
+        this.setState("recover");
+      }
+    } else if (this.state === "recover") {
+      this.vx = approach(this.vx, 0, 520 * dt);
+      this.vy = approach(this.vy, SINK, 700 * dt);
+
+      if (this.grounding()) {
+        this.vy = 0;
+      }
+
+      if (this.stateT >= (k.recover ?? 1)) {
+        this.attackCd = k.cooldown ?? 1.6;
+        this.setState("chase");
+      }
+    } else {
+      this.hover(dt, tx, ty);
+    }
+  }
+
+  private grounding() {
+    return this.vy > 0 && this.grid.solidInRect(this.x - 4, this.y - 2, this.x + 4, this.y + 4);
+  }
+
+  private hover(dt: number, tx: number, ty: number) {
+    const k = this.kind;
+
+    if (this.stateT < 0.05) {
+      const left = this.x < tx;
+      const chest = { x: tx, y: ty - CHEST };
+
+      const seen = (s: number) =>
+        clearLine(this.grid, { x: tx + s * HOVER_X, y: ty - HOVER_Y - 10 }, chest);
+
+      const cross = left ? !seen(-1) && seen(1) : !seen(1) && seen(-1);
+      this.chargeDir = left === cross ? 1 : -1;
+    }
+
+    const perch = Math.floor(this.stateT / PERCH);
+    const side = perch % 2 === 0 ? this.chargeDir : -this.chargeDir;
+    const above = perch % 4 < 2 ? HOVER_Y : HOVER_Y - 28;
+    const sway = Math.sin(this.stateT * 2.3) * 14;
+    const wantX = tx + side * HOVER_X + sway;
+    const wantY = ty - above + Math.cos(this.stateT * 3.1) * 7;
+    const most = k.speed * this.speedMult * (Math.abs(wantX - this.x) > 200 ? 2.4 : 1);
+    const cap = (v: number) => Math.min(Math.max(v, -most), most);
+    this.vx = approach(this.vx, cap((wantX - this.x) * HOVER_GAIN), 260 * dt);
+    this.vy = approach(this.vy, cap((wantY - this.y) * HOVER_GAIN), 260 * dt);
+    this.faceToward(tx - this.x);
+    const dx = Math.abs(tx - this.x);
+
+    if (
+      this.attackCd <= 0 &&
+      dx > HOVER_NEAR &&
+      dx < (k.attackRange ?? 128) &&
+      ty - this.y > SWOOP_LOW &&
+      clearLine(this.grid, { x: this.x, y: this.y - 10 }, { x: tx, y: ty - CHEST })
+    ) {
+      this.setState("windup");
+    }
+  }
+
+  private windSwoop(dt: number, tx: number, ty: number, lasts: number) {
+    if (this.stateT < lasts - AIM_LOCK || !this.aim) {
+      this.faceToward(tx - this.x);
+      this.aim = { x: tx, y: ty - 4 };
+    }
+
+    this.vx = approach(this.vx, -this.facing * 26, 300 * dt);
+    this.vy = approach(this.vy, -18, 300 * dt);
+
+    if (this.stateT >= lasts) {
+      const dx = this.aim.x - this.x;
+      const dy = this.aim.y - this.y;
+      const far = Math.max(1, Math.hypot(dx, dy));
+      const speed = (this.kind.chargeSpeed ?? 270) * Math.min(1.2, this.speedMult);
+      this.vx = (dx / far) * speed;
+      this.vy = (dy / far) * speed + 30;
+      this.setState("charge");
+    }
+  }
+
+  private storm(dt: number, tx: number, ty: number) {
+    const k = this.kind;
+    const dx = tx - this.x;
+
+    if (this.state === "windup") {
+      this.vx = approach(this.vx, 0, 600 * dt);
+      this.faceToward(dx);
+
+      if (this.stateT >= (k.windup ?? 0.95)) {
+        this.pendingBolts = [0, -STORM_GAP, STORM_GAP].map((off) => ({ x: tx + off, y: ty }));
+        this.attackCd = k.cooldown ?? 3;
+        this.setState("recover");
+      }
+    } else if (this.state === "recover") {
+      this.vx = approach(this.vx, 0, 500 * dt);
+
+      if (this.stateT >= (k.recover ?? 0.5)) {
+        this.setState("chase");
+      }
+    } else {
+      this.stormChase(dt, tx, ty);
+    }
+  }
+
+  private stormChase(dt: number, tx: number, ty: number) {
+    const k = this.kind;
+    const dx = tx - this.x;
+    const far = Math.abs(dx);
+    const level = Math.abs(ty - this.y) < STORM_LEVEL;
+    this.faceToward(dx);
+
+    if (level && far < (k.shootRange ?? 215) && this.attackCd <= 0) {
+      this.setState("windup");
+    } else if (level && far < STORM_NEAR) {
+      this.walk(-Math.sign(dx), k.speed * 1.3, dt);
+      this.facing = dx > 0 ? -1 : 1;
+    } else if (!level || far > (k.shootRange ?? 215) * 0.8) {
+      this.pursue(dt, tx, ty);
+    } else {
+      this.vx = approach(this.vx, 0, 500 * dt);
+    }
+  }
+
+  private rival(dt: number, tx: number, ty: number) {
+    switch (this.state) {
+      case "windup": {
+        this.rivalAim(dt, tx);
+        break;
+      }
+
+      case "charge": {
+        this.rivalCut(ty);
+        break;
+      }
+
+      case "brace": {
+        this.vx = approach(this.vx, 0, 900 * dt);
+
+        if (this.stateT >= BRACE) {
+          this.vanish(tx, ty);
+        }
+
+        break;
+      }
+
+      case "plunge": {
+        this.plunge(dt);
+        break;
+      }
+
+      case "recover": {
+        this.rest(dt, 900, 0.7, 0.7);
+        break;
+      }
+
+      case "attack":
+      case "chase":
+      case "dead":
+      case "hurt":
+      case "spawn":
+      case "stagger": {
+        this.rivalChase(dt, tx, ty);
+        break;
+      }
+
+      default: {
+        const unhandled: never = this.state;
+        throw new Error("unhandled case", { cause: unhandled });
+      }
+    }
+  }
+
+  private rivalAim(dt: number, tx: number) {
+    this.vx = approach(this.vx, 0, 900 * dt);
+
+    if (this.stateT < 0.1) {
+      this.faceToward(tx - this.x);
+    }
+
+    if (this.stateT >= (this.links > 0 ? CUT_AGAIN : (this.kind.windup ?? 0.5))) {
+      this.chargeDir = this.facing;
+      this.links += 1;
+      this.setState("charge");
+    }
+  }
+
+  private rivalCut(ty: number) {
+    this.vx = this.chargeDir * (this.kind.chargeSpeed ?? 420);
+
+    if (this.stateT >= (this.kind.chargeTime ?? 0.3) || this.hitWall) {
+      const cuts = this.hp < this.fullHp / 2 ? 3 : 2;
+      this.setState(this.links < cuts && Math.abs(ty - this.y) < 40 ? "windup" : "recover");
+    }
+  }
+
+  private vanish(tx: number, ty: number) {
+    const { h, hw } = this.kind;
+    const land = footing(this.grid, { x: tx, y: ty }, hw, h) ?? { x: this.x, y: this.y };
+    this.aim = land;
+    this.x = land.x;
+    this.y = land.y - PLUNGE_RISE;
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.setState("plunge");
+  }
+
+  private plunge(dt: number) {
+    const { aim } = this;
+
+    if (!aim || this.stateT < PLUNGE_HANG) {
+      return;
+    }
+
+    this.y += PLUNGE_SPEED * dt;
+
+    if (this.y >= aim.y) {
+      this.y = aim.y;
+      this.x = aim.x;
+      this.aim = null;
+      this.pendingBlast = {
+        dmg: this.kind.blastDmg ?? 1,
+        r: this.kind.blastR ?? 46,
+        x: this.x,
+        y: this.y - 8,
+      };
+      this.setState("recover");
+    }
+  }
+
+  private rivalChase(dt: number, tx: number, ty: number) {
+    const k = this.kind;
+    const dx = tx - this.x;
+    const dy = ty - this.y;
+    this.links = 0;
+    this.faceToward(dx);
+
+    if (this.attackCd > 0 || this.stateT < RIVAL_REST) {
+      this.pursue(dt, tx, ty);
+    } else if (Math.abs(dy) < SAME_LEVEL && Math.abs(dx) < (k.attackRange ?? 150)) {
+      this.setState(this.reaches(tx) ? "windup" : "brace");
+    } else if (this.grounded && Math.abs(dx) < PLUNGE_X && Math.abs(dy) < PLUNGE_Y) {
+      this.setState("brace");
     } else {
       this.pursue(dt, tx, ty);
     }
