@@ -1,5 +1,6 @@
 import { HOLD_KIND_MAX, ORE_SPECS } from "../shared/ore.ts";
 import type { Hold } from "../shared/ore.ts";
+import type { PlayerNetState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
 import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
 import type { WireRecord, WireValue } from "./wire-read.ts";
@@ -78,6 +79,13 @@ const readHit: (raw: WireValue) => HostHit | null = (raw) => {
   return null;
 };
 
+const spillWire = (x: number, y: number, ore: Hold) =>
+  [
+    q1(x),
+    q1(y),
+    ...Array.from(ORE_SPECS.keys(), (kind) => ore.get(kind) ?? 0),
+  ] satisfies WireValue[];
+
 const readSpill = (raw: WireValue | undefined) => {
   if (!Array.isArray(raw)) {
     return null;
@@ -142,6 +150,21 @@ export const readIntents = (payload: WireValue) => {
   return { hits, pulls, round: wireNum(p.n) ?? 0, shots: strings(p.c), spill: readSpill(p.o) };
 };
 
+/** Sent by everyone who saw a player leave for good: the host may be too far
+ *  off to know what that ship carried. */
+export const LEFT_EVENT = "left_ore";
+
+export const leftWire = (id: string, last: PlayerNetState) =>
+  ({ i: id, n: last.round, o: spillWire(last.x, last.y, last.hold) }) satisfies WireRecord;
+
+export const readLeft = (payload: WireValue) => {
+  const p = asWireRecord(payload);
+  const id = wireStr(p?.i);
+  const spill = readSpill(p?.o);
+
+  return id === null || spill === null ? null : { id, round: wireNum(p?.n) ?? 0, spill };
+};
+
 /** The per-frame outbox. Producers queue; the scene flushes once per frame. */
 export class HostIntents {
   private hits: WireValue[] = [];
@@ -176,7 +199,7 @@ export class HostIntents {
 
   /** My death at (x,y): the host sets the ore adrift. */
   spill(x: number, y: number, ore: Hold) {
-    this.dropped = [q1(x), q1(y), ...Array.from(ORE_SPECS.keys(), (kind) => ore.get(kind) ?? 0)];
+    this.dropped = spillWire(x, y, ore);
   }
 
   /** Send this frame's batch (if any), all of it from `round`, and start a new one. */

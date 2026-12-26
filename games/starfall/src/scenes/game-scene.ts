@@ -16,7 +16,7 @@ import { installDevHooks } from "../dev/dev-hooks.ts";
 import { AttractBattle } from "../fx/attract-battle.ts";
 import { HostCombat } from "../net/host-combat.ts";
 import { HostDirector } from "../net/host-director.ts";
-import { HostIntents } from "../net/intents.ts";
+import { HostIntents, LEFT_EVENT, leftWire } from "../net/intents.ts";
 import { PeerRoster } from "../net/peer-roster.ts";
 import { PlayerNet } from "../net/player-net.ts";
 import { emptyShared } from "../net/shared-world.ts";
@@ -999,17 +999,8 @@ export class GameScene extends Scene {
   }
 
   private dropLeftHold(id: string, last: PlayerNetState) {
-    const now = simNow();
-
-    if (
-      this.link.amHost &&
-      last.alive &&
-      last.present &&
-      last.round === this.rocks.round &&
-      holdTotal(last.hold) > 0 &&
-      this.sync.prepareHost()
-    ) {
-      this.hostCombat.hostSpill(id, { ore: last.hold, x: last.x, y: last.y }, now);
+    if (last.alive && last.present && holdTotal(last.hold) > 0) {
+      this.link.toHost(LEFT_EVENT, leftWire(id, last));
     }
   }
 

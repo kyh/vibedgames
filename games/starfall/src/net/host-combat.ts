@@ -16,6 +16,8 @@ import {
   SHIELD_MOD_KINDS,
   SPLITTER_CHILDREN,
   SPLITTER_CHILD_SPEED,
+  SHARD_DRIFT_SPEED,
+  SPILL_DRIFT_SPEED,
   SPILL_GAP_MS,
   SPILL_LIFETIME_MS,
   SPILL_PIECES_MAX,
@@ -285,7 +287,13 @@ export class HostCombat {
 
     for (let i = 0; i < pieces; i += 1) {
       w.shards.push(
-        spawnShardState(x, y, { count, kind, lifeMs: SHARD_LIFETIME_MS, scatter: 6 + pieces * 4 }),
+        spawnShardState(x, y, {
+          count,
+          drift: SHARD_DRIFT_SPEED,
+          kind,
+          lifeMs: SHARD_LIFETIME_MS,
+          scatter: 6 + pieces * 4,
+        }),
       );
     }
 
@@ -310,6 +318,7 @@ export class HostCombat {
         this.world.shards.push(
           spawnShardState(spill.x, spill.y, {
             count,
+            drift: SPILL_DRIFT_SPEED,
             kind,
             lifeMs: SPILL_LIFETIME_MS,
             scatter: 70,

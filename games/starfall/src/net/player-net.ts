@@ -12,7 +12,7 @@ import type { Rocks } from "../sys/rocks.ts";
 import type { Shield } from "../sys/shield.ts";
 import type { Weapons } from "../sys/weapons.ts";
 import type { HostCombat } from "./host-combat.ts";
-import { readIntents } from "./intents.ts";
+import { LEFT_EVENT, readIntents, readLeft } from "./intents.ts";
 import { removeById } from "./shared-world.ts";
 import { asWireRecord } from "./wire-read.ts";
 import type { WireValue } from "./wire-read.ts";
@@ -143,6 +143,12 @@ export class PlayerNet {
       return;
     }
 
+    if (event === LEFT_EVENT) {
+      this.hostLeft(payload);
+
+      return;
+    }
+
     if (event !== "intents" || !this.sync.prepareHost()) {
       return;
     }
@@ -169,6 +175,19 @@ export class PlayerNet {
 
     for (const pull of batch.pulls) {
       this.world.pulls.push({ id: entityId(), until: now + pull.ms, x: pull.x, y: pull.y });
+    }
+  }
+
+  private hostLeft(payload: WireValue) {
+    const left = readLeft(payload);
+
+    if (
+      left &&
+      !(left.id in this.link.peers) &&
+      left.round === this.rocks.round &&
+      this.sync.prepareHost()
+    ) {
+      this.hostCombat.hostSpill(left.id, left.spill, simNow());
     }
   }
 }

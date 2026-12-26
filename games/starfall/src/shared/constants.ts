@@ -170,6 +170,9 @@ export const SPILL_GAP_MS = 2000;
 
 export const SHARD_DRIFT_SPEED = 18;
 
+/** A dead ship's ore stays about where it fell, so the marker on it holds. */
+export const SPILL_DRIFT_SPEED = 4;
+
 /** Host cap; oldest culled past it (one swarm wipe can't flood the wire). */
 export const SHARDS_MAX_LIVE = 72;
 
@@ -1900,6 +1903,8 @@ export interface ShardOre {
   lifeMs: number;
   /** How far from the spot it may start, px. */
   scatter: number;
+  /** Speed it floats off at, px/s. */
+  drift: number;
 }
 
 /** Ore adrift at (x,y) with a small position scatter + slow random drift,
@@ -1913,8 +1918,8 @@ export const spawnShardState = (x: number, y: number, ore: ShardOre) => {
     diesAt: simNow() + ore.lifeMs,
     id: entityId(),
     kind: ore.kind,
-    vx: Math.cos(ang) * SHARD_DRIFT_SPEED,
-    vy: Math.sin(ang) * SHARD_DRIFT_SPEED,
+    vx: Math.cos(ang) * ore.drift,
+    vy: Math.sin(ang) * ore.drift,
     x: x + Math.cos(ang) * scatter,
     y: y + Math.sin(ang) * scatter,
   };
