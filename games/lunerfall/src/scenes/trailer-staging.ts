@@ -12,12 +12,13 @@ import type { Boss } from "../entities/boss.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
 import type { NetVersus } from "../net/snapshot.ts";
-import { BOLT_TIME, FALL_TIME } from "../render/drops.ts";
+import { BOLT_TIME } from "../render/drops.ts";
 import type { HungMoon } from "../render/night-sky.ts";
 import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import { Grid } from "../sys/grid.ts";
+import { goWordless } from "../sys/fx.ts";
 import type { InputState } from "../sys/input.ts";
 import { reseed } from "../sys/rng.ts";
 import { VersusMatch } from "../sys/versus.ts";
@@ -95,6 +96,7 @@ export class TrailerStaging {
    * until the shell reveals the scene (freeze(0) on first run frame). */
   stage(o: TrailerStageOpts) {
     this.active = true;
+    goWordless(this.scene);
     this.run.counts = false;
     this.run.runRecap = null;
     this.banners.clear();
@@ -207,10 +209,6 @@ export class TrailerStaging {
     this.builder.build(o.map ?? o.seed ?? 1);
     this.builder.setOmen(o.omen ?? "none");
     this.builder.sky.hung = o.moon ?? null;
-
-    if (o.beaconAt) {
-      this.siege.setBeacon(o.beaconAt);
-    }
 
     if (o.calm === true) {
       this.siege.openShrine();
@@ -328,23 +326,10 @@ export class TrailerStaging {
     this.builder.sky.hung = moon;
   }
 
-  /** Put the staged second hero down, for someone to bring back. */
-  fell() {
-    if (this.seat.remote) {
-      this.lastStand.enter(this.seat.remote);
-      this.run.freeze = 9999;
-    }
-  }
-
   /** Scripted input source: sampled once per frame in place of the keyboard
    * (p1 = local hero, p2 = the staged second hero). null restores normal input. */
   setInput(provider: (() => TrailerInputs) | null) {
     this.input = provider;
-  }
-
-  /** Bring a piece of the moon down on a spot, on the game's own telegraph. */
-  moonfall(x: number, y: number, left = FALL_TIME) {
-    this.siege.addMoonfall({ fall: "relic", landed: false, left, x, y });
   }
 
   /** Advance the sim by n fixed steps while the screen is black — pre-rolls
@@ -426,8 +411,6 @@ export interface TrailerStageOpts {
   /** Seconds the crowd closes in before anyone swings. */
   truce?: number;
   bossAt?: { x: number; y: number };
-  /** The vigil's beacon, and how far lit it already is. */
-  beaconAt?: { x: number; y: number; fill: number };
   /** A moon hung for the shot instead of the night's own. */
   moon?: HungMoon;
   /** Kills already strung together. */

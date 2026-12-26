@@ -855,7 +855,7 @@ export class GuestSync {
         onEnemyHead(body.x, body.y, pose.x, pose.y, kind)
       ) {
         p.hushUntil = now + STOMP_HUSH;
-        hitSpark(this.scene, pose.x, pose.y - (kind.tall ?? kind.h), COLORS.white, 8);
+        hitSpark(this.scene, pose.x, pose.y - kind.h, COLORS.white, 8);
         sfx.hit();
 
         return true;

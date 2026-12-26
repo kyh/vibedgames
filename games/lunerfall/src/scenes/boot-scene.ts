@@ -2,8 +2,11 @@ import { heroIsKept } from "../sys/upright.ts";
 import { Scene } from "phaser";
 import { notifyGameStarted } from "@repo/embed";
 
-import { HERO_NAMES, buildAnimsFromAseprite } from "../data/animations.ts";
+import { ENEMY_NAMES, HERO_NAMES, buildAnimsFromAseprite } from "../data/animations.ts";
+import { BOSS_SHEETS } from "../data/bosses.ts";
 import { buildKitClips } from "../data/clip-timing.ts";
+
+const CAST: ReadonlySet<string> = new Set([...HERO_NAMES, ...ENEMY_NAMES, ...BOSS_SHEETS]);
 
 interface AnimatedProp {
   key: string;
@@ -26,7 +29,7 @@ export class BootScene extends Scene {
   }
 
   preload() {
-    for (const key of HERO_NAMES) {
+    for (const key of CAST) {
       this.load.aseprite(key, `sprites/ase/${key}.webp`, `sprites/ase/${key}.json`);
     }
 
@@ -49,7 +52,7 @@ export class BootScene extends Scene {
   }
 
   create() {
-    for (const key of HERO_NAMES) {
+    for (const key of CAST) {
       buildAnimsFromAseprite(this, key);
     }
 

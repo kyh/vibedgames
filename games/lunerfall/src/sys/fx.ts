@@ -146,6 +146,7 @@ class SceneFx {
   readonly scorches: SpritePool;
   private readonly labels: LabelFx[] = [];
   private nextLabel = 0;
+  wordless = false;
   private readonly clock: Phaser.Time.Clock;
 
   constructor(scene: Phaser.Scene) {
@@ -211,6 +212,10 @@ class SceneFx {
   };
 
   label(x: number, at: number, text: string, color: string) {
+    if (this.wordless) {
+      return;
+    }
+
     let y = at;
 
     while (
@@ -259,6 +264,11 @@ const fx = (scene: Phaser.Scene) => {
   }
 
   return pool;
+};
+
+/** For a film: nothing is written over the fight from here on. */
+export const goWordless = (scene: Phaser.Scene) => {
+  fx(scene).wordless = true;
 };
 
 /** Map change: hide every in-flight effect so nothing lingers over the new map. */

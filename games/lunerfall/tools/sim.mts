@@ -48,7 +48,7 @@ import { DISTRICT_KINDS, duelWorld, genWorld } from "../src/sys/world.ts";
 import type { Spot, World } from "../src/sys/world.ts";
 import { testGrid } from "./test-grid.mts";
 import { BossActing, enemyPose } from "../src/data/actor-presentation.ts";
-import { LAST_FRAME } from "../src/data/figure-clips.ts";
+import { FOE_REELS } from "../src/data/reels.ts";
 import { newRunState } from "../src/state/run-state.ts";
 import { specialReadiness } from "../src/data/special-readiness.ts";
 import { parseRoomCode, partyLink } from "../src/hub/party-link.ts";
@@ -739,12 +739,10 @@ check(
   }
 
   check("stone overhead keeps a point down", !guard.raised);
-  const { h, hw, tall } = ENEMIES.spearman;
+  const { h, hw } = ENEMIES.spearman;
   check(
-    "a tall foe is stood on where its head is drawn",
-    tall !== undefined &&
-      tall > h &&
-      onEnemyHead(200, FLOOR_Y - tall, 200, FLOOR_Y, { h, hw, tall }),
+    "a foe is stood on where its head is",
+    onEnemyHead(200, FLOOR_Y - h, 200, FLOOR_Y, { h, hw }),
   );
 }
 
@@ -1695,25 +1693,29 @@ const script = (f: number) => ({
 
   const strike = enemyPose(ENEMIES.warrior, { elapsed: 0, state: "attack" });
   const { active } = ENEMIES.warrior;
+  const { blow } = FOE_REELS.warrior;
   const spent = enemyPose(ENEMIES.warrior, { elapsed: active, state: "attack" });
   check(
     "a blow is drawn for exactly as long as it can hurt",
-    strike?.clip === "strike" &&
-      strike.frame === 0 &&
-      spent?.clip === "strike" &&
-      spent.frame === LAST_FRAME.strike,
+    strike?.clip === blow.clip &&
+      strike.frame === blow.at &&
+      spent?.clip === blow.clip &&
+      spent.frame === blow.to,
   );
   check(
     "locomotion keeps the authored loop",
     enemyPose(ENEMIES.warrior, { elapsed: 1, state: "chase" }) === null,
   );
-  const acting = new BossActing();
+  const acting = new BossActing("salamander");
   acting.pose({ elapsed: 0.1, state: "slam" });
   const landing = acting.pose({ elapsed: 0.05, state: "idle" });
-  check("boss slam landing finishes its drawing after touchdown", landing?.clip === "recover");
+  check(
+    "boss slam landing finishes its drawing after touchdown",
+    landing?.clip === "flame-slam" && landing.frame > 10,
+  );
   check(
     "boss idle without a slam has no pose",
-    new BossActing().pose({ elapsed: 0.05, state: "idle" }) === null,
+    new BossActing("salamander").pose({ elapsed: 0.05, state: "idle" }) === null,
   );
 }
 
@@ -1955,7 +1957,7 @@ const script = (f: number) => ({
 
 {
   const g = testGrid();
-  const e = new EnemyBody(ENEMIES.lantern, g, 200, FLOOR_Y - 60);
+  const e = new EnemyBody(ENEMIES.moth, g, 200, FLOOR_Y - 60);
   const prey = { x: 320, y: FLOOR_Y };
   const states = new Set<string>();
   const body = { bottom: prey.y, left: prey.x - 7, right: prey.x + 7, top: prey.y - 26 };
@@ -1971,7 +1973,7 @@ const script = (f: number) => ({
   }
 
   check(
-    "a lantern hovers, warns, then swoops, even past a ledge in its way",
+    "a moth hovers, warns, then swoops, even past a ledge in its way",
     hits >= 3 && states.has("windup") && states.has("recover"),
     `${hits} hits`,
   );

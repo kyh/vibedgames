@@ -1561,10 +1561,6 @@ export class GameScene extends Scene implements SceneHooks {
     this.rig.pin = at;
   }
 
-  trailerMoonfall(x: number, y: number, left?: number) {
-    this.trailer.moonfall(x, y, left);
-  }
-
   trailerSpawnEnemy(name: EnemyName, x: number, y: number, affixId?: string) {
     return this.trailer.spawnEnemy(name, x, y, affixId);
   }
@@ -1583,10 +1579,6 @@ export class GameScene extends Scene implements SceneHooks {
 
   trailerMoon(moon: HungMoon | null) {
     this.trailer.hang(moon);
-  }
-
-  trailerFell() {
-    this.trailer.fell();
   }
 
   trailerPace(tempo: number) {

@@ -1,8 +1,7 @@
 import type Phaser from "phaser";
 import { TintModes } from "phaser";
-import { mix } from "../data/biomes.ts";
 
-import { COLORS, HERO_ORIGIN_Y, interp } from "../config.ts";
+import { HERO_ORIGIN_Y, interp } from "../config.ts";
 import { kitClipKey } from "../data/clip-timing.ts";
 import type { HeroName } from "../data/animations.ts";
 import type { HeroDef } from "../data/heroes.ts";
@@ -12,12 +11,11 @@ import type { Grid } from "../sys/grid.ts";
 import type { InputState } from "../sys/input.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 import { DASH_DUR, DASH_IFRAMES, PlayerBody } from "./player-body.ts";
-import { Rim } from "./rim.ts";
 
 const RUN_MS = 520;
-const RIM_PALE = 0.74;
 const DOWNED_TINT = 0x7a_84_94;
 const HURT_TINT = 0xff_b0_b0;
+const FAINT = 0.45;
 const FALLEN_DEPTH = 58;
 
 const HEFT = {
@@ -48,9 +46,6 @@ export const clipGameMs = (hero: HeroDef, clip: string) => {
 
   return clip === "run" ? RUN_MS : null;
 };
-
-const flickers = (iframes: number, dead: boolean, now: number) =>
-  !dead && iframes > DASH_IFRAMES && Math.floor(now / 50) % 2 === 0;
 
 interface ClipState {
   clinging: boolean;
@@ -118,7 +113,6 @@ export type Standing = "alone" | "own" | "partner";
 export class Player {
   readonly body: PlayerBody;
   readonly sprite: Phaser.GameObjects.Sprite;
-  private readonly rim: Rim;
   private readonly arrow: Phaser.GameObjects.Graphics;
   private standing: Standing = "alone";
   private twin = false;
@@ -153,7 +147,6 @@ export class Player {
     this.sprite = scene.add.sprite(x, y, this.name);
     this.sprite.setOrigin(0.5, HERO_ORIGIN_Y).setScale(this.baseScale).setDepth(10);
     this.sprite.play(`${this.name}:idle`);
-    this.rim = new Rim(this.sprite, true);
     this.arrow = ownArrow(scene);
 
     this.body = new PlayerBody(grid, x, y, hero.kit, {
@@ -462,7 +455,6 @@ export class Player {
 
   destroy() {
     this.scene.tweens.killTweensOf(this.sprite);
-    this.rim.destroy();
     this.arrow.destroy();
     this.sprite.destroy();
   }
@@ -490,19 +482,16 @@ export class Player {
   }
 
   private dress({ dead, downed, iframes }: { dead: boolean; downed: boolean; iframes: number }) {
-    const pale =
-      this.standing === "partner" ? COLORS.partner : mix(this.hero.color, 0xff_ff_ff, RIM_PALE);
-
     const cloth = this.twin ? TWIN_TINT : 0xff_ff_ff;
+    const calm = REDUCED_MOTION.matches;
+    const still = calm && !dead && iframes > DASH_IFRAMES;
+    const worn = still ? HURT_TINT : cloth;
+    const faint = !calm && !dead && iframes > 0 && Math.floor(iframes * 20) % 2 === 0;
+    this.sprite
+      .setTint(downed ? DOWNED_TINT : worn)
+      .setTintMode(TintModes.MULTIPLY)
+      .setAlpha(faint ? FAINT : 1);
 
-    if (flickers(iframes, dead, this.scene.time.now)) {
-      this.sprite.setTint(REDUCED_MOTION.matches ? HURT_TINT : pale);
-      this.sprite.setTintMode(REDUCED_MOTION.matches ? TintModes.MULTIPLY : TintModes.FILL);
-    } else {
-      this.sprite.setTint(downed ? DOWNED_TINT : cloth).setTintMode(TintModes.MULTIPLY);
-    }
-
-    this.rim.update(downed ? COLORS.magenta : pale, 1);
     this.arrow
       .setVisible(this.standing === "own" && !dead && !downed && this.sprite.visible)
       .setPosition(this.sprite.x, Math.round(this.drawn.y) - ARROW_UP);

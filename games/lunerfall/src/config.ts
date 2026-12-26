@@ -45,8 +45,10 @@ export const interp = (prev: number, curr: number, alpha: number) =>
   Math.abs(curr - prev) > 30 ? curr : prev + (curr - prev) * alpha;
 
 export const HERO_FRAME = 144;
+export const ENEMY_FRAME = 80;
 
 export const HERO_ORIGIN_Y = 79.5 / HERO_FRAME;
+export const ENEMY_ORIGIN_Y = 47 / ENEMY_FRAME;
 
 /** Crisp only at multiples of 8 px. */
 export const PIXEL_FONT = '"Luner Pixel", monospace';
@@ -56,7 +58,7 @@ export const COLORS = {
   bgDeep: 0x05_07_0b,
   ink: 0x0a_0c_11,
   magenta: 0xe8_3f_a0,
-  /** The other player's edge, marker and name. */
+  /** The other player's marker and name. */
   partner: 0xff_c8_57,
   stone: 0x14_19_22,
   stoneEdge: 0x1e_27_33,

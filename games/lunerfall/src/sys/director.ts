@@ -59,7 +59,7 @@ export type Cue =
 export const DEBUTS: readonly (readonly [name: EnemyName, night: number])[] = [
   ["warrior", 1],
   ["spearman", 2],
-  ["lantern", 3],
+  ["moth", 3],
   ["archer", 4],
   ["bomber", 4],
   ["warden", 6],
@@ -79,7 +79,7 @@ const mostOf = (name: EnemyName, night: number) => {
     return 1 + Math.floor(night / 9);
   }
 
-  return name === "lantern" ? 2 + Math.floor(night / 5) : Number.POSITIVE_INFINITY;
+  return name === "moth" ? 2 + Math.floor(night / 5) : Number.POSITIVE_INFINITY;
 };
 
 const rosterFor = (night: number) => {

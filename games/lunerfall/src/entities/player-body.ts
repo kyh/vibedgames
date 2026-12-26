@@ -1498,9 +1498,9 @@ export const onEnemyHead = (
   y: number,
   ex: number,
   ey: number,
-  size: { h: number; hw: number; tall?: number },
+  size: { h: number; hw: number },
 ) => {
-  const top = ey - (size.tall ?? size.h);
+  const top = ey - size.h;
 
   return y <= top + 8 && y >= top - 12 && Math.abs(x - ex) < size.hw + 6;
 };

@@ -2,29 +2,26 @@ import type Phaser from "phaser";
 import { BlendModes, TintModes } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
-import { mix } from "../data/biomes.ts";
 import type { Blow, Warning } from "../audio/sfx.ts";
-import { interp } from "../config.ts";
+import { ENEMY_FRAME, ENEMY_ORIGIN_Y, HERO_ORIGIN_Y, interp } from "../config.ts";
 import { showActorPose } from "../data/actor-animation.ts";
 import { enemyPose } from "../data/actor-presentation.ts";
 import type { EnemyAction } from "../data/actor-presentation.ts";
-import { LIT_FUSE } from "../data/enemies.ts";
+import type { EnemyName } from "../data/animations.ts";
 import type { Behavior, EnemyKind } from "../data/enemies.ts";
 import type { EnemyPose } from "../net/snapshot.ts";
-import { ensureFoe, foeOrigin } from "../render/foes.ts";
-import { ensureLantern, ensureShield, LANTERN_ORIGIN_Y } from "../render/lantern.ts";
+import { ensureShield } from "../render/shield.ts";
 import { afterImage, aimDot, ensureGlow, sparkle, tell } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import { EnemyBody, PLUNGE_RISE } from "./enemy-body.ts";
 import type { EnemyState } from "./enemy-body.ts";
-import { Rim } from "./rim.ts";
 
 const TELL = 0xff_4d_6d;
 const PLAIN = 0xff_ff_ff;
 const DAZED = 0xff_d1_5c;
 const RUN_MS = 460;
-const SHIELD_X = 13;
-const SHIELD_UP = 17;
+const SHIELD_X = 11;
+const SHIELD_UP = 11;
 const STRUCK = 9.5;
 const WINDING = 9.2;
 const AIM_STEP = 13;
@@ -58,6 +55,18 @@ const BLOWS = {
   storm: null,
 } satisfies Record<Behavior, Blow | null>;
 
+const GROWN: ReadonlySet<EnemyName> = new Set(["fallen", "stormcaller", "warden"]);
+
+const MOTH_LIFT = 7 / ENEMY_FRAME;
+
+const originOf = (name: EnemyName) => {
+  if (GROWN.has(name)) {
+    return HERO_ORIGIN_Y;
+  }
+
+  return name === "moth" ? ENEMY_ORIGIN_Y + MOTH_LIFT : ENEMY_ORIGIN_Y;
+};
+
 let layer = 0;
 
 const nextDepth = () => {
@@ -70,14 +79,9 @@ export class Enemy {
   private readonly depth: number;
   readonly body: EnemyBody;
   readonly sprite: Phaser.GameObjects.Sprite;
-  private readonly rim: Rim;
   private readonly glow: Phaser.GameObjects.Image | null;
   private readonly shield: Phaser.GameObjects.Image | null;
   baseTint = PLAIN;
-
-  private get coat() {
-    return mix(this.baseTint, PLAIN, 0.62);
-  }
   private readonly mark: Phaser.GameObjects.Graphics | null;
   private landing = 0;
   private lastEcho = 0;
@@ -87,22 +91,19 @@ export class Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, kind: EnemyKind, x: number, y: number) {
     this.body = new EnemyBody(kind, grid, x, y);
-    ensureLantern(scene);
     ensureShield(scene);
     ensureGlow(scene);
-    ensureFoe(scene, kind.name);
     this.depth = nextDepth();
     this.sprite = scene.add
       .sprite(x, y, kind.name)
-      .setOrigin(0.5, foeOrigin(kind.name) ?? LANTERN_ORIGIN_Y)
+      .setOrigin(0.5, originOf(kind.name))
       .setDepth(this.depth);
-    this.rim = new Rim(this.sprite);
     this.glow =
       kind.behavior === "flyer"
         ? scene.add
             .image(x, y, "fx-glow")
             .setBlendMode(BlendModes.ADD)
-            .setTint(kind.rim)
+            .setTint(kind.light)
             .setDepth(7)
         : null;
     this.mark = kind.behavior === "rival" ? scene.add.graphics().setDepth(9) : null;
@@ -110,10 +111,6 @@ export class Enemy {
       kind.guard === undefined
         ? null
         : scene.add.image(x, y, "foe-shield").setDepth(this.depth + 0.004);
-  }
-
-  private get explosive() {
-    return this.body.kind.behavior === "bomber";
   }
 
   private play(moving: boolean) {
@@ -202,7 +199,7 @@ export class Enemy {
     }
 
     if ((state === "windup" || state === "brace" || state === "raise") && this.was !== state) {
-      tell(this.sprite.scene, x, y - (this.body.kind.tall ?? this.body.kind.h) - 8, TELL);
+      tell(this.sprite.scene, x, y - this.body.kind.h - 8, TELL);
 
       if (seen || below) {
         const voice = this.body.kind.guard === undefined ? VOICES[this.body.kind.behavior] : "iron";
@@ -211,21 +208,6 @@ export class Enemy {
     }
 
     this.was = state;
-  }
-
-  private light(state: EnemyState, elapsed: number) {
-    if (this.explosive && state === "dead" && elapsed < LIT_FUSE) {
-      this.rim.update(Math.floor(elapsed * 18) % 2 === 0 ? PLAIN : this.body.kind.rim, 1);
-    } else if (state === "dead" || state === "spawn") {
-      this.rim.update(this.body.kind.rim, 0);
-    } else if (state === "stagger") {
-      this.rim.update(DAZED, Math.floor(elapsed * 10) % 2 === 0 ? 1 : 0.4);
-    } else if (STRIKING.has(state)) {
-      this.rim.update(TELL, 1);
-    } else {
-      const elite = this.baseTint !== PLAIN;
-      this.rim.update(elite ? this.baseTint : this.body.kind.rim, elite ? 0.95 : 0.8);
-    }
   }
 
   private dress(state: EnemyState, elapsed: number) {
@@ -238,8 +220,8 @@ export class Enemy {
       const dim = state === "dead" ? Math.max(0, 1 - elapsed * 4) : 1;
       glow
         .setPosition(x, y - 11)
-        .setScale((hot ? 2 : 1.35) + Math.sin(now * 9 + x) * 0.08)
-        .setAlpha((hot ? 1 : 0.62) * dim * sprite.alpha)
+        .setScale((hot ? 1.8 : 1.2) + Math.sin(now * 9 + x) * 0.08)
+        .setAlpha((hot ? 0.6 : 0.18) * dim * sprite.alpha)
         .setVisible(visible);
       const lean = state === "charge" ? 0.5 : Math.sin(now * 2.6 + x * 0.02) * 0.12;
       sprite.setRotation(sprite.flipX ? -lean : lean);
@@ -248,13 +230,7 @@ export class Enemy {
     this.holdShield(state, elapsed, now);
 
     if (state === "stagger" && visible && Math.random() < 0.2) {
-      sparkle(
-        scene,
-        x + (Math.random() - 0.5) * 16,
-        y - (this.body.kind.tall ?? this.body.kind.h) - 8,
-        DAZED,
-        1,
-      );
+      sparkle(scene, x + (Math.random() - 0.5) * 16, y - this.body.kind.h - 8, DAZED, 1);
     }
 
     if (this.body.kind.behavior === "rival") {
@@ -286,7 +262,7 @@ export class Enemy {
 
     if (this.sprite.visible && now - this.lastEcho > (quick ? 0.035 : 0.16) && state !== "dead") {
       this.lastEcho = now;
-      afterImage(this.sprite.scene, this.sprite, this.body.kind.rim);
+      afterImage(this.sprite.scene, this.sprite, this.body.kind.light);
     }
   }
 
@@ -325,7 +301,6 @@ export class Enemy {
       Math.round(interp(b.prevY, b.y, alpha)),
     );
     this.dress(b.state, b.stateT);
-    this.light(b.state, b.stateT);
 
     if (b.aim) {
       this.showAim(b.state, b.stateT, { x: b.aim.x, y: b.aim.y + 4 });
@@ -338,7 +313,7 @@ export class Enemy {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
       this.flashing = true;
     } else if (!flash && this.flashing) {
-      this.sprite.setTint(this.coat).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
       this.flashing = false;
     }
   }
@@ -363,7 +338,7 @@ export class Enemy {
     this.baseTint = tint;
 
     if (!this.flashing) {
-      this.sprite.setTint(this.coat).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
     }
   }
 
@@ -378,7 +353,6 @@ export class Enemy {
     this.sprite.setFlipX(p.flip);
     this.sprite.setPosition(Math.round(p.x), Math.round(p.y));
     this.dress(p.state, p.elapsed);
-    this.light(p.state, p.elapsed);
 
     this.lift(p.flash);
 
@@ -386,7 +360,7 @@ export class Enemy {
       this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
       this.flashing = true;
     } else if (!p.flash && this.flashing) {
-      this.sprite.setTint(this.coat).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
       this.flashing = false;
     }
   }
@@ -395,7 +369,6 @@ export class Enemy {
     this.glow?.destroy();
     this.shield?.destroy();
     this.mark?.destroy();
-    this.rim.destroy();
     this.sprite.destroy();
   }
 }

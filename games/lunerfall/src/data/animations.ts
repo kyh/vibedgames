@@ -10,7 +10,7 @@ export const ENEMY_NAMES = [
   "bomber",
   "archer",
   "spearman",
-  "lantern",
+  "moth",
   "warden",
   "stormcaller",
   "fallen",

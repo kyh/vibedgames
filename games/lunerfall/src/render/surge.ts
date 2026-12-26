@@ -5,6 +5,7 @@ import { bossKind } from "../data/bosses.ts";
 import { sparkle } from "../sys/fx.ts";
 import { canvasTexture, css } from "./terrain.ts";
 
+const KEY = "surge";
 const W = 36;
 const H = 28;
 const FRAMES = 4;
@@ -18,9 +19,7 @@ const INK = 0x16_16_16;
 /** Px from the middle of a wave down to the ground it runs along. */
 export const SURGE_FOOT = 9;
 
-type Shade = (x: number, up: number, frame: number) => number | null;
-
-const crest: Shade = (x, up, frame) => {
+const crest = (x: number, up: number, frame: number) => {
   const k = Math.min(1, up / (H - 3));
   const front = 22 + 11 * k * k - 7 * Math.sin(Math.PI * k);
   const back = 27 * k ** 1.3 - ((up * 7 + frame * 5) % 9) * 0.3 * (1 - k);
@@ -45,63 +44,35 @@ const crest: Shade = (x, up, frame) => {
   return d < 9 + ((x + up + frame) % 2) * 2 ? MIDDLE : DEEP;
 };
 
-const ring: Shade = (x, up, frame) => {
-  const arc = (reach: number) => reach - ((up - 11) / 15) ** 2 * 9;
-
-  for (const [i, reach] of [32, 24, 16].entries()) {
-    const d = arc(reach + (frame % 2)) - x;
-
-    if (up <= H - 3 - i * 3 && d >= -1 && d < 5) {
-      if (d < 0 || d >= 4) {
-        return INK;
-      }
-
-      return [EDGE, PALE, MIDDLE][i] ?? MIDDLE;
-    }
-  }
-
-  return null;
-};
-
-const SHADES = { crest, ring };
-
-type Look = keyof typeof SHADES;
-
-/** The two shapes a boss's wave runs in, drawn grey so its own light colours them. */
-export const ensureSurges = (scene: Phaser.Scene) => {
-  if (scene.textures.exists("surge:crest")) {
+const ensureSurge = (scene: Phaser.Scene) => {
+  if (scene.textures.exists(KEY)) {
     return;
   }
 
-  const looks: readonly Look[] = ["crest", "ring"];
+  const texture = canvasTexture(scene, KEY, W * FRAMES, H);
 
-  for (const look of looks) {
-    const key = `surge:${look}`;
-    const texture = canvasTexture(scene, key, W * FRAMES, H);
+  for (let f = 0; f < FRAMES; f += 1) {
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const tone = crest(x, H - 1 - y, f);
 
-    for (let f = 0; f < FRAMES; f += 1) {
-      for (let y = 0; y < H; y += 1) {
-        for (let x = 0; x < W; x += 1) {
-          const tone = SHADES[look](x, H - 1 - y, f);
-
-          if (tone !== null) {
-            texture.context.fillStyle = css(tone);
-            texture.context.fillRect(f * W + x, y, 1, 1);
-          }
+        if (tone !== null) {
+          texture.context.fillStyle = css(tone);
+          texture.context.fillRect(f * W + x, y, 1, 1);
         }
       }
-
-      texture.add(f, 0, f * W, 0, W, H);
     }
 
-    texture.refresh();
-    scene.anims.create({
-      frameRate: FPS,
-      frames: scene.anims.generateFrameNumbers(key, { end: FRAMES - 1, start: 0 }),
-      key,
-      repeat: -1,
-    });
+    texture.add(f, 0, f * W, 0, W, H);
   }
+
+  texture.refresh();
+  scene.anims.create({
+    frameRate: FPS,
+    frames: scene.anims.generateFrameNumbers(KEY, { end: FRAMES - 1, start: 0 }),
+    key: KEY,
+    repeat: -1,
+  });
 };
 
 export const surgeSprite = (
@@ -111,17 +82,15 @@ export const surgeSprite = (
   vx: number,
   biome: number,
 ) => {
-  ensureSurges(scene);
-  const { tint, tolls } = bossKind(biome);
-  const key = tolls ? "surge:ring" : "surge:crest";
+  ensureSurge(scene);
 
   return scene.add
-    .sprite(x, y, key)
+    .sprite(x, y, KEY)
     .setOrigin(vx < 0 ? 0.38 : 0.62, (H - SURGE_FOOT) / H)
     .setDepth(41)
     .setFlipX(vx < 0)
-    .setTint(mix(tint, 0xff_ff_ff, 0.3))
-    .play(key);
+    .setTint(mix(bossKind(biome).tint, 0xff_ff_ff, 0.3))
+    .play(KEY);
 };
 
 /** What a wave throws up behind it as it runs. */

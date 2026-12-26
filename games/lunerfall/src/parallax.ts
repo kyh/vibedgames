@@ -251,7 +251,7 @@ const HILL_W = 512;
 const HILL_H = 26;
 const ROOT = 7;
 const DARK_STEPS = 12;
-const MOONLIT = 0x8a_94_b4;
+const MOONLIT = 0xa8_b0_cc;
 
 const hillHeight = (at: number) => {
   const x = Math.floor(((at % HILL_W) + HILL_W) % HILL_W);

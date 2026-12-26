@@ -48,7 +48,7 @@ reached and left.
 - **Lethality:** a small **heart pool** (4); enemies die in **1–2 hits** early on. A
   hit costs more each time the world turns, and the game says so when it does.
 - **Fair crowds:** a few may attack at once, the rest close in and wait; nothing
-  attacks from off screen; every blow is announced by a glint and a red edge.
+  attacks from off screen; every blow is announced by a glint.
 - **Per-hero verb:** Axion's smash, Reaper's leap, Riven's blink, Mooni's heal,
   Salamander's flame wave.
 
@@ -56,11 +56,12 @@ reached and left.
 
 Each asks for a different answer, and says so in one line the first night it
 steps out. **Warrior** (1). **Spearman** (2): charges, and turns its point up at
-anyone hanging overhead. **Lantern** (3): flies and swoops. **Archer** (4): holds
+anyone hanging overhead. **Moth** (3): flies and swoops. **Archer** (4): holds
 high ground. **Bomber** (4): left to its fuse it hurts you; cut down, it flies off
 lit and only hurts the crowd. **Warden** (6): a shield you go behind or dive on.
 **Stormcaller** (6): marks the ground for lightning. **The Fallen** hunts alone on
-its own night. Elites from night 4. One boss per biome, each with its own moves
+its own night. Elites from night 4. One boss per biome (Salamander, Cinderking,
+Rimewarden, Blightmaw, Void Sovereign), each with its own moves
 and a life that answers most of what your build can do.
 
 ## Lose / session
@@ -80,13 +81,15 @@ survived. 5–15 minutes a run.
 Two players, host-authoritative via `@vibedgames/multiplayer`. Shared map, night,
 hearts and boss; revive a downed partner. Both players see, hear and read the same
 moments: one-off effects go through one table (`src/render/bursts.ts`) that the
-host plays and sends. The other player
-wears a gold edge, your own hero an arrow. The versus duel keeps its own small
+host plays and sends. Your own hero
+wears an arrow, and two of the same hero wear different cloth. The versus duel keeps its own small
 arena.
 
 ## Art / audio direction
 
 - **Art:** the Luneblade pack: chibi neon warriors, near-black stone with
-  teal/magenta neon edges, torii gates, shrines, lanterns. A dark sprite always
-  wears a one-pixel edge: the hero's own colour, or danger red-magenta.
+  teal/magenta neon edges, torii gates, shrines, lanterns. The characters
+  are the reference: they stay as drawn, with no outline, and anything new is cut
+  from them (`tools/foe-sheets.py`). They read because the night behind them is
+  lighter than they are, never because a line runs round them.
 - **Audio:** taiko/synth hybrid, off until asked for.

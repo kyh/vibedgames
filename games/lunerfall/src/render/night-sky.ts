@@ -14,7 +14,9 @@ const SKY = "lf-sky";
 const MOON = "lf-moon";
 const RIDGE = "lf-ridge";
 const DARK = 0x10_15_28;
-const NIGHT_MIX = 0.46;
+const NIGHT_MIX = 0.32;
+const HAZE_DEPTH = -1.5;
+const HAZE = { day: 0.14, night: 0.36 };
 const STEPS = 24;
 const MOON_R = 27;
 const STARS = 90;
@@ -176,6 +178,7 @@ export class NightSky {
   private last = 0;
   /** A shot's own moon, in place of the night's. */
   hung: HungMoon | null = null;
+  private readonly haze: Phaser.GameObjects.Image;
   readonly pinned: Phaser.GameObjects.Image[];
 
   constructor(scene: Phaser.Scene) {
@@ -225,7 +228,13 @@ export class NightSky {
 
     this.moon = scene.add.image(0, 0, MOON).setScrollFactor(0).setDepth(-57);
     this.ghost = scene.add.image(0, 0, MOON).setScrollFactor(0).setDepth(-11);
-    this.pinned = [this.image];
+    this.haze = scene.add
+      .image(0, 0, "__WHITE")
+      .setOrigin(0)
+      .setDisplaySize(BASE_W, BASE_H)
+      .setScrollFactor(0)
+      .setDepth(HAZE_DEPTH);
+    this.pinned = [this.image, this.haze];
 
     for (const layer of RIDGES) {
       this.ridges.push(
@@ -303,6 +312,9 @@ export class NightSky {
     this.stir();
     const dark = Math.round(state.dark * STEPS) / STEPS;
     this.paint(pal, dark, state.blood);
+    this.haze
+      .setTint(state.blood ? mix(pal.horizon, 0xc0_4a_78, 0.4) : pal.horizon)
+      .setAlpha(HAZE.day + (HAZE.night - HAZE.day) * dark);
     const { size, x, y } = this.hang(state.fallen);
     const tone = state.blood ? 0xe8_54_80 : mix(0xff_ff_ff, MOONLIGHT, dark);
     this.moon

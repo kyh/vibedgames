@@ -1,11 +1,25 @@
-import { CAST_AT, ERUPT, PUNCH_AT, PUNCH_DUR, PUNCH_END, SINK } from "../entities/boss-body.ts";
+import {
+  CAST_AT,
+  CAST_DUR,
+  CHARGE_AT,
+  ERUPT,
+  INTRO,
+  JUMP_AT,
+  PUNCH_AT,
+  PUNCH_DUR,
+  PUNCH_END,
+  SINK,
+  WAVE_AT,
+  WAVE_DUR,
+} from "../entities/boss-body.ts";
 import type { BossState } from "../entities/boss-body.ts";
 import { PLUNGE_HANG } from "../entities/enemy-body.ts";
 import type { EnemyState } from "../entities/enemy-body.ts";
 import { LIT_FUSE } from "./enemies.ts";
 import type { EnemyKind } from "./enemies.ts";
-import { LAST_FRAME } from "./figure-clips.ts";
-import type { FigureClip } from "./figure-clips.ts";
+import { BOSS_REELS, FOE_REELS } from "./reels.ts";
+import type { Blow, BossReels, FoeReels, Reel } from "./reels.ts";
+import type { BossSheet } from "./bosses.ts";
 
 /** Authoritative state age, in seconds. Cosmetic only; never advances a body. */
 export type EnemyAction = {
@@ -32,68 +46,105 @@ const frames = (clip: string, first: number, last: number, elapsed: number, dura
   return { clip, frame: Math.min(last, first + Math.floor(progress * (last - first + 1))) };
 };
 
-const DEATH_MS = 0.76;
+const reel = ({ clip, last }: Reel, elapsed: number, duration: number) =>
+  frames(clip, 0, last, elapsed, duration);
 
-const full = (clip: FigureClip, elapsed: number, duration: number) =>
-  frames(clip, 0, LAST_FRAME[clip], elapsed, duration);
+const windup = ({ at, clip }: Blow, elapsed: number, duration: number) =>
+  frames(clip, 0, at - 1, elapsed, duration);
 
-const throb = (elapsed: number) => ({ clip: "windup", frame: 3 + (Math.floor(elapsed * 16) % 4) });
+const landing = ({ at, clip, to }: Blow, elapsed: number, duration: number) =>
+  frames(clip, at, to, elapsed, duration);
 
-const deathPose = (kind: EnemyKind, t: number) => {
+const spent = ({ clip, last, to }: Blow, elapsed: number, duration: number) =>
+  frames(clip, Math.min(to + 1, last), last, elapsed, duration);
+
+const DEATH_TIME = 1.1;
+const FUSE_FRAMES = 5;
+const RAISE_TIME = 0.28;
+const FLURRY = 0.055;
+
+const deathPose = (kind: EnemyKind, { clip, last }: Reel, t: number) => {
   if (kind.behavior !== "bomber") {
-    return full("death", t, DEATH_MS);
+    return frames(clip, 0, last, t, DEATH_TIME);
   }
 
-  return t < LIT_FUSE ? throb(t) : full("death", 0.4 + (t - LIT_FUSE) * 2, DEATH_MS);
+  return t < LIT_FUSE
+    ? frames(clip, 0, FUSE_FRAMES, t, LIT_FUSE)
+    : frames(clip, FUSE_FRAMES + 1, last, t - LIT_FUSE, 0.6);
+};
+
+const raisePose = ({ blow, raise }: FoeReels, t: number) => {
+  if (!raise) {
+    return windup(blow, t, RAISE_TIME);
+  }
+
+  if (t < RAISE_TIME) {
+    return reel(raise, t, RAISE_TIME);
+  }
+
+  const [from, to] = raise.held;
+
+  return {
+    clip: raise.clip,
+    frame: from + (Math.floor((t - RAISE_TIME) / FLURRY) % (to - from + 1)),
+  };
+};
+
+const plungePose = ({ blow, plunge }: FoeReels, t: number) => {
+  if (!plunge) {
+    return landing(blow, t, 0.2);
+  }
+
+  return { clip: plunge.clip, frame: t < PLUNGE_HANG ? 0 : plunge.last };
 };
 
 /** The drawing a foe holds; locomotion keeps its own loop (null). */
 export const enemyPose = (kind: EnemyKind, { elapsed: t, state }: EnemyAction) => {
+  const reels: FoeReels = FOE_REELS[kind.name];
+
   switch (state) {
     case "spawn": {
-      return full("spawn", t, 0.4);
+      return reel(reels.spawn, t, 0.4);
     }
 
     case "windup": {
-      return kind.behavior === "bomber" && t > 0.2
-        ? throb(t)
-        : full("windup", t, kind.windup ?? kind.fuse ?? 0.4);
+      return windup(reels.blow, t, kind.windup ?? kind.fuse ?? 0.4);
     }
 
     case "brace": {
-      return full("windup", t, 0.5);
+      return windup(reels.blow, t, 0.5);
     }
 
     case "raise": {
-      return full("raise", t, 0.28);
+      return raisePose(reels, t);
     }
 
     case "attack": {
-      return full("strike", t, kind.active ?? 0.14);
+      return landing(reels.blow, t, kind.active ?? 0.14);
     }
 
     case "charge": {
-      return full("strike", t, 0.16);
+      return landing(reels.blow, t, kind.chargeTime ?? 0.4);
     }
 
     case "plunge": {
-      return t < PLUNGE_HANG ? { clip: "windup", frame: LAST_FRAME.windup } : full("strike", 1, 1);
+      return plungePose(reels, t);
     }
 
     case "recover": {
-      return full("recover", t, kind.recover ?? 0.3);
+      return spent(reels.blow, t, kind.recover ?? 0.3);
     }
 
     case "hurt": {
-      return full("hit", t, 0.2);
+      return reel(reels.hit, t, 0.2);
     }
 
     case "stagger": {
-      return full("hit", 0.03 + (t % 0.32) * 0.4, 0.2);
+      return { clip: reels.hit.clip, frame: 1 + (Math.floor(t * 7) % 2) };
     }
 
     case "dead": {
-      return deathPose(kind, t);
+      return deathPose(kind, reels.death, t);
     }
 
     case "chase": {
@@ -107,75 +158,91 @@ export const enemyPose = (kind: EnemyKind, { elapsed: t, state }: EnemyAction) =
   }
 };
 
-const punchPose = (t: number) => {
-  if (t < PUNCH_AT) {
-    return full("windup", t, PUNCH_AT);
+const LAND_TIME = 0.42;
+
+const blowPose = (blow: Blow | undefined, t: number, at: number, through: number, end: number) => {
+  if (!blow) {
+    return null;
   }
 
-  return t < PUNCH_END
-    ? full("strike", t - PUNCH_AT, 0.08)
-    : full("recover", t - PUNCH_END, PUNCH_DUR - PUNCH_END);
-};
-
-const throwPose = (t: number, at: number) =>
-  t < at ? full("windup", t, at) : full("strike", t - at, 0.12);
-
-const burrowPose = (t: number) => {
-  if (t < SINK) {
-    return frames("spawn", 0, LAST_FRAME.spawn, SINK - t, SINK);
+  if (t < at) {
+    return windup(blow, t, at);
   }
 
-  return t < ERUPT ? { clip: "spawn", frame: 0 } : full("strike", t - ERUPT, 0.3);
+  return t < through
+    ? landing(blow, t - at, through - at)
+    : spent(blow, t - through, Math.max(0.05, end - through));
 };
 
-const bossPose = (state: BossState, t: number, landed: boolean) => {
+const dashPose = (blow: Blow | undefined, t: number) => {
+  if (!blow) {
+    return null;
+  }
+
+  return t < CHARGE_AT ? windup(blow, t, CHARGE_AT) : landing(blow, (t - CHARGE_AT) % 0.24, 0.24);
+};
+
+const burrowPose = ({ rise, sink }: BossReels, t: number) => {
+  if (t < ERUPT) {
+    return sink ? reel(sink, t, SINK) : null;
+  }
+
+  return rise ? reel(rise, t - ERUPT, 0.55) : null;
+};
+
+const breakPose = ({ clip, last, whole }: BossReels["death"], t: number) =>
+  t < BOSS_BREAKS
+    ? frames(clip, 0, whole, t, BOSS_BREAKS)
+    : frames(clip, whole + 1, last, t - BOSS_BREAKS, 1);
+
+const bossPose = (reels: BossReels, { elapsed: t, state }: BossAction, landed: boolean) => {
   switch (state) {
     case "punch": {
-      return punchPose(t);
+      return blowPose(reels.punch, t, PUNCH_AT, PUNCH_END, PUNCH_DUR);
     }
 
     case "wave": {
-      return throwPose(t, 0.5);
+      return blowPose(reels.wave, t, WAVE_AT, WAVE_AT + 0.1, WAVE_DUR);
     }
 
     case "cast": {
-      return throwPose(t, CAST_AT);
+      return blowPose(reels.cast, t, CAST_AT, CAST_AT + 0.1, CAST_DUR);
     }
 
     case "burrow": {
-      return burrowPose(t);
+      return burrowPose(reels, t);
     }
 
     case "jump": {
-      return full("windup", t, 0.34);
+      return reels.leap ? windup(reels.leap, t, JUMP_AT) : null;
     }
 
     case "slam": {
-      return { clip: "windup", frame: LAST_FRAME.windup - 1 };
+      return reels.leap ? landing(reels.leap, t, 0.2) : null;
     }
 
     case "charge": {
-      return throwPose(t, 0.4);
+      return dashPose(reels.charge, t);
     }
 
     case "phase": {
-      return full("windup", t % 0.3, 0.3);
+      return reel(reels.rage, t, 0.8);
     }
 
     case "hurt": {
-      return full("hit", t, 0.2);
+      return reel(reels.hit, t, 0.2);
     }
 
     case "dead": {
-      return full("death", t < BOSS_BREAKS ? t * 0.3 : 0.2 + (t - BOSS_BREAKS) * 3, 1.1);
+      return breakPose(reels.death, t);
     }
 
     case "idle": {
-      return landed && t < 0.24 ? full("recover", t, 0.24) : null;
+      return landed && reels.leap && t < LAND_TIME ? spent(reels.leap, t, LAND_TIME) : null;
     }
 
     case "intro": {
-      return full("spawn", t, 0.7);
+      return t < INTRO ? reel(reels.spawn, t, reels.spawn.last > 9 ? INTRO : 0.6) : null;
     }
 
     default: {
@@ -193,6 +260,11 @@ export class BossActing {
   private previous: BossState | null = null;
   private previousAge = 0;
   private landed = false;
+  private readonly reels: BossReels;
+
+  constructor(sheet: BossSheet) {
+    this.reels = BOSS_REELS[sheet];
+  }
 
   reset() {
     this.previous = null;
@@ -212,6 +284,6 @@ export class BossActing {
     this.previous = state;
     this.previousAge = t;
 
-    return bossPose(state, t, this.landed);
+    return bossPose(this.reels, action, this.landed);
   }
 }

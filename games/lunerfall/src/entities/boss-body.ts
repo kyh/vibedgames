@@ -21,7 +21,7 @@ const LEAP_CAP = 380;
 const LEAP_RISE = 74;
 const LEVEL = 30;
 export const CAST_AT = 0.55;
-const CAST_DUR = 1.05;
+export const CAST_DUR = 1.05;
 export const SINK = 0.4;
 export const HUNT_END = 1.25;
 export const ERUPT = 1.75;
@@ -29,7 +29,7 @@ const BURROW_DUR = 2.35;
 const HUNT_PACE = 210;
 const MARK_WARN = 0.85;
 const LOST_SIGHT = 230;
-const INTRO = 1.6;
+export const INTRO = 1.6;
 const FIRST_BEAT = 0.5;
 export const PUNCH_AT = 0.4;
 export const CHARGE_AT = 0.4;
@@ -37,7 +37,8 @@ export const JUMP_AT = 0.34;
 export const PUNCH_END = 0.54;
 export const PUNCH_DUR = 0.76;
 
-const WAVE_AT = 0.5;
+export const WAVE_AT = 0.5;
+export const WAVE_DUR = 0.85;
 const MOVES: readonly BossMove[] = ["punch", "wave", "jump", "charge", "cast", "burrow"];
 
 export type BossState =
@@ -522,7 +523,7 @@ export class BossBody {
       for (let i = 0; i < n; i += 1) {
         const s = n === 1 ? 0 : i - (n - 1) / 2;
 
-        if (this.kind.tolls) {
+        if (this.kind.bothWays) {
           this.pendingWaves.push({
             dmg: 1,
             vx: -this.facing * this.kind.waveSpeed,
@@ -540,7 +541,7 @@ export class BossBody {
       }
     }
 
-    if (this.stateT >= 0.85) {
+    if (this.stateT >= WAVE_DUR) {
       this.endAttack();
     }
   }

@@ -5,18 +5,16 @@ export type Behavior = "melee" | "charger" | "archer" | "bomber" | "flyer" | "st
 export interface EnemyKind {
   name: EnemyName;
   behavior: Behavior;
-  /** The colour of the light round it. */
-  rim: number;
+  /** The colour of the light it gives off: a glow, a trail, a spark. */
+  light: number;
   /** One line on how to beat it, shown the first time it steps out. */
   hint?: string;
   hp: number;
   speed: number;
   contactDmg: number;
   hw: number;
-  /** What it needs clear above its feet to pass under. */
+  /** How high it stands. */
   h: number;
-  /** How high it stands to be hit, where that is more. */
-  tall?: number;
   stopAtLedge: boolean;
   /** Light blows it can turn aside from the front before its guard gives. */
   guard?: number;
@@ -60,7 +58,7 @@ export const ENEMIES = {
     hw: 9,
     name: "archer",
     projSpeed: 175,
-    rim: 0xff_c2_4a,
+    light: 0xff_c2_4a,
     shootRange: 155,
     speed: 62,
     stopAtLedge: true,
@@ -77,7 +75,7 @@ export const ENEMIES = {
     hp: 1,
     hw: 8,
     name: "bomber",
-    rim: 0xff_9a_2e,
+    light: 0xff_9a_2e,
     speed: 104,
     stopAtLedge: true,
   },
@@ -99,13 +97,12 @@ export const ENEMIES = {
     name: "fallen",
     poise: 9,
     recover: 0.75,
-    rim: 0xff_3d_7f,
+    light: 0xff_3d_7f,
     speed: 118,
     stopAtLedge: false,
-    tall: 40,
     windup: 0.5,
   },
-  lantern: {
+  moth: {
     attackDmg: 1,
     attackRange: 128,
     behavior: "flyer",
@@ -117,9 +114,9 @@ export const ENEMIES = {
     hint: "JUMP ON IT WHEN IT SINKS",
     hp: 1,
     hw: 9,
-    name: "lantern",
+    name: "moth",
     recover: 1.1,
-    rim: 0xff_9a_2e,
+    light: 0xff_9a_2e,
     speed: 74,
     stopAtLedge: false,
     windup: 0.55,
@@ -140,10 +137,9 @@ export const ENEMIES = {
     name: "spearman",
     raises: true,
     recover: 0.5,
-    rim: 0xff_6b_a0,
+    light: 0xff_6b_a0,
     speed: 66,
     stopAtLedge: true,
-    tall: 40,
     windup: 0.42,
   },
   stormcaller: {
@@ -157,11 +153,10 @@ export const ENEMIES = {
     hw: 9,
     name: "stormcaller",
     recover: 0.55,
-    rim: 0xb0_7c_ff,
+    light: 0xb0_7c_ff,
     shootRange: 215,
     speed: 54,
     stopAtLedge: true,
-    tall: 40,
     windup: 0.95,
   },
   warden: {
@@ -179,10 +174,9 @@ export const ENEMIES = {
     hw: 11,
     name: "warden",
     recover: 0.6,
-    rim: 0x7f_c8_ff,
+    light: 0x7f_c8_ff,
     speed: 48,
     stopAtLedge: true,
-    tall: 40,
     windup: 0.6,
   },
   warrior: {
@@ -199,7 +193,7 @@ export const ENEMIES = {
     name: "warrior",
     raises: true,
     recover: 0.3,
-    rim: EDGE,
+    light: EDGE,
     speed: 78,
     stopAtLedge: true,
     windup: 0.42,

@@ -1,5 +1,15 @@
-import type { BossSheet } from "../render/boss-art.ts";
 import type { EnemyName } from "./animations.ts";
+
+/** The Luneblade bodies a boss may wear: the Salamander as drawn, or a hero's own in another colour. */
+export const BOSS_SHEETS = [
+  "salamander",
+  "cinderking",
+  "rimewarden",
+  "blightmaw",
+  "sovereign",
+] as const;
+
+export type BossSheet = (typeof BOSS_SHEETS)[number];
 
 /** What a boss may choose to do next. */
 export type BossMove = "punch" | "wave" | "jump" | "charge" | "cast" | "burrow";
@@ -16,7 +26,7 @@ export interface BossKind {
   waveSpeed: number;
   fan: number;
   /** Its waves roll out both ways at once. */
-  tolls?: true;
+  bothWays?: true;
   slamR: number;
   /** Prefers its distance. */
   ranged: boolean;
@@ -30,26 +40,26 @@ export interface BossKind {
   epithet: string;
 }
 
-const BELLWETHER: BossKind = {
+const SALAMANDER: BossKind = {
   adds: ["warrior", "archer"],
   cd: [1.25, 0.8],
-  epithet: "JUMP THE RINGS IT TOLLS",
+  epithet: "JUMP THE FLAMES IT THROWS",
   fan: 1,
   hpMul: 0.8,
   moves: { jump: 3, punch: 3, wave: 4 },
-  name: "BELLWETHER",
+  name: "SALAMANDER",
   rain: "mortar",
   ranged: false,
   reach: 32,
-  sheet: "bellwether",
+  sheet: "salamander",
   slamR: 46,
-  tint: 0xff_c2_5c,
-  tolls: true,
+  tint: 0xff_3e_9f,
+  bothWays: true,
   waveSpeed: 140,
 };
 
 export const BOSS_KINDS: readonly BossKind[] = [
-  BELLWETHER,
+  SALAMANDER,
   {
     adds: ["bomber", "bomber"],
     cd: [1, 0.6],
@@ -119,5 +129,5 @@ export const BOSS_KINDS: readonly BossKind[] = [
 export const bossKind = (biome: number) => {
   const i = (((Math.floor(biome) - 1) % BOSS_KINDS.length) + BOSS_KINDS.length) % BOSS_KINDS.length;
 
-  return BOSS_KINDS[i] ?? BELLWETHER;
+  return BOSS_KINDS[i] ?? SALAMANDER;
 };

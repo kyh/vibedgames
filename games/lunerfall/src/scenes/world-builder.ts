@@ -6,7 +6,6 @@ import { APART, BASE_H, BASE_W, COLORS, PIXEL_FONT, TILE } from "../config.ts";
 import { AFFIXES } from "../data/affixes.ts";
 import type { Affix } from "../data/affixes.ts";
 import { mix, biomePalette } from "../data/biomes.ts";
-import { bossKind } from "../data/bosses.ts";
 import { OMEN_KINDS } from "../data/omens.ts";
 import type { Omen } from "../data/omens.ts";
 import { RARITY_COLOR } from "../data/relics.ts";
@@ -16,9 +15,7 @@ import type { Enemy } from "../entities/enemy.ts";
 import type { NetRoom } from "../net/snapshot.ts";
 import { buildParallax, dropScenery, FG_TREE_NAME, sceneryWork } from "../parallax.ts";
 import type { Parallax } from "../parallax.ts";
-import { bossWork } from "../render/boss-art.ts";
 import { ensureDropArt } from "../render/drops.ts";
-import { FOE_KEYS, foeWork } from "../render/foes.ts";
 import { NightSky } from "../render/night-sky.ts";
 import { dimProps, halo, placePads, placeProps } from "../render/props.ts";
 import { sideOf, terrainKey, terrainWork } from "../render/terrain.ts";
@@ -38,6 +35,8 @@ import type { BannerHud } from "./banner-hud.ts";
 import type { CameraRig } from "./camera-rig.ts";
 
 const PLAY_DEPTH = 10;
+
+const FOG_DEPTH = -1.4;
 
 const BELOW = 3;
 
@@ -123,7 +122,7 @@ export class WorldBuilder {
       .rectangle(0, 0, BASE_W, BASE_H, 0x00_00_00, 0)
       .setOrigin(0)
       .setScrollFactor(0)
-      .setDepth(60);
+      .setDepth(FOG_DEPTH);
   }
 
   /** Screen plates the trailer's lens has to hold still. */
@@ -302,13 +301,7 @@ export class WorldBuilder {
       return;
     }
 
-    for (const foe of FOE_KEYS) {
-      this.backlog.want(`foe:${foe}`, () => foeWork(this.scene, foe));
-    }
-
     const { biome, bossNight } = this.director;
-    const { sheet } = bossKind(biome);
-    this.backlog.want(`boss:${sheet}`, () => bossWork(this.scene, sheet));
 
     if (bossNight) {
       this.backlog.want(`land:${biome + 1}`, () => this.landWork(biome + 1, world));
@@ -422,9 +415,6 @@ export class WorldBuilder {
   }
 
   bossView(x: number, y: number, biome: number, might = 1) {
-    const { sheet } = bossKind(biome);
-    this.backlog.need(`boss:${sheet}`, () => bossWork(this.scene, sheet));
-
     return new Boss(this.scene, this.room.grid, x, y, biome, might);
   }
 
