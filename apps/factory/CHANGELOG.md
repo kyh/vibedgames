@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: `vgf --version` prints the version instead of starting a game
+
 ## 0.3.0 — 2026-12-25
 
 - feat: start a game from a Steam wishlist link, on the setup screen or with `--wishlist`. One random game from it is the inspiration, and its screenshots and full trailers, with sound, are shared by every factory on the computer
