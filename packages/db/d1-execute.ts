@@ -77,7 +77,10 @@ const runBatchRemotely = async (file: string) => {
   );
 
   if (result.error) {
-    throw result.error;
+    // WARNING: never throw this error; Node prints its `spawnargs`, which hold the whole batch.
+    console.error(`Not applied: ${result.error.message}`);
+
+    return 1;
   }
 
   return result.status ?? 1;
