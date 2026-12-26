@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseJson } from "@vibedgames/multiplayer";
 import type { JsonValue } from "@vibedgames/multiplayer";
 
-import { TILE } from "../src/config.ts";
+import { APART, TILE } from "../src/config.ts";
 import { ENEMIES } from "../src/data/enemies.ts";
 import { HEROES } from "../src/data/heroes.ts";
 import {
@@ -1122,6 +1122,19 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
   h.damage("host", 1);
   h.heal("host", 5);
   check("self-heal restores own hearts, capped", h.hp.host === VS_HEARTS);
+}
+
+{
+  const buried = Array.from({ length: 40 }, (_, seed) => genWorld(seed + 1)).filter(
+    ({ grid, spawn: at }) =>
+      [at.x, at.x + APART].some(
+        (x) =>
+          grid.solidInRect(x - PLAYER_HALF_W, at.y - PLAYER_BODY_H, x + PLAYER_HALF_W, at.y - 1) ||
+          !grid.solidInRect(x - 1, at.y, x + 1, at.y + TILE * 2),
+      ),
+  );
+
+  check("two heroes both start on open ground", buried.length === 0, `${buried.length} of 40 maps`);
 }
 
 {

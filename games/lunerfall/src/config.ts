@@ -34,6 +34,10 @@ export const BASE_H = wholePixels(tall);
 export const BASE_W = Math.round((BASE_H * clampAspect(aspect)) / 2) * 2;
 export const TILE = 16;
 export const STEP = 1 / 60;
+
+/** How far apart two heroes start, so that nobody stands inside the other. */
+export const APART = 22;
+
 export const MAX_STEPS = 5;
 export const MAX_LAG = 0.25;
 
@@ -52,6 +56,8 @@ export const COLORS = {
   bgDeep: 0x05_07_0b,
   ink: 0x0a_0c_11,
   magenta: 0xe8_3f_a0,
+  /** The other player's edge, marker and name. */
+  partner: 0xff_c8_57,
   stone: 0x14_19_22,
   stoneEdge: 0x1e_27_33,
   teal: 0x34_e5_c8,

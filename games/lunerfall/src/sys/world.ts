@@ -330,21 +330,23 @@ export const genWorld: (seed: number) => World = (seed) => {
   };
 };
 
-const DUEL_COLS = 32;
-const DUEL_ROWS = 17;
+/** The versus arena, and the rock round it that a touch screen's buttons may cover. */
+export const DUEL = { cols: 32, rows: 17, side: 7, under: 5 } as const;
 
 /** The versus arena: small, mirrored, always the same. */
 export const duelWorld: () => World = () => {
-  const grid = new Grid(DUEL_COLS, DUEL_ROWS);
-  grid.fill(0, 0, 0, DUEL_ROWS - 1, CELL.solid);
-  grid.fill(DUEL_COLS - 1, 0, DUEL_COLS - 1, DUEL_ROWS - 1, CELL.solid);
-  grid.fill(0, 0, DUEL_COLS - 1, 0, CELL.solid);
-  grid.fill(0, DUEL_ROWS - 2, DUEL_COLS - 1, DUEL_ROWS - 1, CELL.solid);
-  grid.fill(14, 13, 17, 13, CELL.solid);
-  grid.fill(4, 12, 9, 13, CELL.solid);
-  grid.fill(22, 12, 27, 13, CELL.solid);
-  grid.fill(12, 9, 19, 9, CELL.oneWay);
-  const spawn = feet(11, 14);
+  const { cols, rows, side, under } = DUEL;
+  const grid = new Grid(cols + side * 2, rows + under);
+  const last = side + cols - 1;
+  grid.fill(0, 0, side, rows - 1, CELL.solid);
+  grid.fill(last, 0, last + side, rows - 1, CELL.solid);
+  grid.fill(side, 0, last, 0, CELL.solid);
+  grid.fill(0, rows - 2, last + side, rows + under - 1, CELL.solid);
+  grid.fill(side + 14, 13, side + 17, 13, CELL.solid);
+  grid.fill(side + 4, 12, side + 9, 13, CELL.solid);
+  grid.fill(side + 22, 12, side + 27, 13, CELL.solid);
+  grid.fill(side + 12, 9, side + 19, 9, CELL.oneWay);
+  const spawn = feet(side + 11, 14);
 
   return { altars: [], districts: [], fountain: spawn, grid, seed: 0, spawn };
 };

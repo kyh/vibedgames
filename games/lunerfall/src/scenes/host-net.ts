@@ -1,5 +1,6 @@
 import { FixedRate } from "@vibedgames/multiplayer";
 
+import { APART } from "../config.ts";
 import { sfx } from "../audio/sfx.ts";
 import type { HeroName } from "../data/animations.ts";
 import { HEROES } from "../data/heroes.ts";
@@ -287,7 +288,12 @@ export class HostNet {
   private spawnRemote(id: string, hero: HeroName) {
     const index = this.seat.seats.host === id ? 0 : 1;
     const spawn = (this.run.match ? this.room.vsSpawns[index] : undefined) ?? this.room.roomSpawn;
-    this.seat.remote = this.hooks.spawnPlayer(HEROES[hero], this.room.grid, spawn.x, spawn.y);
+    this.seat.remote = this.hooks.spawnPlayer(
+      HEROES[hero],
+      this.room.grid,
+      spawn.x + (this.run.match ? 0 : APART),
+      spawn.y,
+    );
     this.seat.remoteId = id;
     this.guestCopy()?.relearn();
 

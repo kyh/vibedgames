@@ -26,6 +26,7 @@
   display: grid;
   gap: clamp(8px, 2.4vh, 18px);
   width: min(100%, 560px);
+  zoom: var(--ui, 1);
 }
 .lf-results-panel > * {
   animation: lf-results-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
@@ -78,6 +79,9 @@
   color: #f4f7fb;
   font-size: clamp(16px, 5vh, 24px);
 }
+.lf-results dd[data-long="true"] {
+  font-size: 16px;
+}
 .lf-results-note {
   margin: 0;
   color: #a6b6c9;
@@ -127,12 +131,20 @@
     inset -4px -5px #148976;
   font-size: 24px;
 }
-.lf-results button:hover {
+.lf-results button:disabled {
+  filter: brightness(0.6);
+}
+.lf-results button:enabled:hover {
   filter: brightness(1.14);
 }
 .lf-results button:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .lf-results {
+    background: #05070b;
+  }
 }
 @media (max-width: 480px) {
   .lf-results {

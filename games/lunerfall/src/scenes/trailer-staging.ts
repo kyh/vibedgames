@@ -90,6 +90,7 @@ export class TrailerStaging {
    * until the shell reveals the scene (freeze(0) on first run frame). */
   stage(o: TrailerStageOpts) {
     this.active = true;
+    this.run.counts = false;
     this.run.runRecap = null;
     this.banners.clear();
 

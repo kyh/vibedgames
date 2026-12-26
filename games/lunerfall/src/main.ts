@@ -7,6 +7,7 @@ import { BASE_H, BASE_W, GUESSED_VIEW } from "./config.ts";
 import { createLunerfallPauseOverlay } from "./pause-overlay.ts";
 import { BootScene } from "./scenes/boot-scene.ts";
 import { installTestHooks } from "./sys/diag.ts";
+import { HELD_UPRIGHT } from "./sys/upright.ts";
 import { GameScene } from "./scenes/game-scene.ts";
 import { SelectScene } from "./scenes/select-scene.ts";
 
@@ -101,15 +102,13 @@ const pauseIfAlone = () => {
 
 window.addEventListener("blur", pauseIfAlone);
 
-window
-  .matchMedia("(orientation: portrait) and (pointer: coarse)")
-  .addEventListener("change", (turned) => {
-    if (turned.matches) {
-      pauseIfAlone();
-    } else if (GUESSED_VIEW && !activeGame()) {
-      window.location.reload();
-    }
-  });
+HELD_UPRIGHT.addEventListener("change", (turned) => {
+  if (turned.matches) {
+    pauseIfAlone();
+  } else if (GUESSED_VIEW && !activeGame()) {
+    window.location.reload();
+  }
+});
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -121,7 +120,7 @@ setPauseHandlers({
   escapePauses: () => {
     const scene = activeGame();
 
-    return scene !== null && !scene.isVersus() && !scene.over;
+    return scene !== null && !scene.over;
   },
   onPause: () => {
     sfx.setPaused(true);

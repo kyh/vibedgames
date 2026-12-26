@@ -3,8 +3,9 @@ import { BlendModes, Scene, Scenes } from "phaser";
 import { attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { ButtonOptions, PhaserGamepad, Viewport } from "@vibedgames/gamepad/phaser";
 
+import { pauseGame } from "@repo/embed";
 import { sfx } from "../audio/sfx.ts";
-import { BASE_H, BASE_W, MAX_LAG, MAX_STEPS, PIXEL_FONT, STEP } from "../config.ts";
+import { BASE_H, BASE_W, COLORS, MAX_LAG, MAX_STEPS, PIXEL_FONT, STEP } from "../config.ts";
 import { HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
 import { biomePalette } from "../data/biomes.ts";
@@ -86,6 +87,8 @@ const FELL_AT = 0.35;
 const RESULTS_AT = 1.6;
 const BOSS_HEAT = 0.55;
 const READ = 0.9;
+const CALM_THUMB = 0.6;
+const SHRINE_NEAR = 110;
 const STROLL = 90;
 const STRIDE = 46;
 const SCRAPE = 0.11;
@@ -125,6 +128,7 @@ export class GameScene extends Scene implements SceneHooks {
   private asked = false;
   private touch = false;
   private results: ResultsView | null = null;
+  private mashedAt = 0;
 
   private demo = false;
   private demoT = 0;
@@ -147,7 +151,6 @@ export class GameScene extends Scene implements SceneHooks {
     return this.seat.session !== undefined && !this.seat.session.offline;
   }
 
-  /** Versus binds Escape to "leave the duel" — the wrapper pause defers to it. */
   isVersus() {
     return this.seat.mode === "versus";
   }
@@ -167,6 +170,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.demo = params.get("demo") === "1";
     this.lastFrameAt = 0;
     this.results = null;
+    this.mashedAt = 0;
     const heroName = this.heroParam(params);
     this.run = newRunState();
     this.room = newRoomState();
@@ -208,7 +212,7 @@ export class GameScene extends Scene implements SceneHooks {
   /** A new map and its first calm. Solo, `?night=` opens a later one to look at; that run banks nothing. */
   openRun(night = 1) {
     this.director.begin(night);
-    this.run.counts = this.director.night === 1;
+    this.run.counts = this.director.night === 1 && !this.trailer.active;
     this.builder.build(Math.floor(rand() * FALLBACK_SEED));
     this.siege.begin(this.director.night);
     this.updateHud();
@@ -389,7 +393,11 @@ export class GameScene extends Scene implements SceneHooks {
     });
 
     if (this.seat.mode === "versus") {
-      this.input.keyboard?.on("keydown-ESC", () => this.scene.start("select"));
+      this.input.keyboard?.on("keydown-ESC", () => {
+        if (this.versus.settled) {
+          this.scene.start("select");
+        }
+      });
     }
 
     this.input.keyboard?.on("keydown-ESC", () => {
@@ -475,7 +483,7 @@ export class GameScene extends Scene implements SceneHooks {
       buttons.push({
         id: "exit",
         label: "EXIT",
-        position: (v) => ({ x: v.width - 24 - v.inset.right, y: 44 + v.inset.top + hudBand }),
+        position: (v) => ({ x: v.width - 24 - v.inset.right, y: 62 + v.inset.top + hudBand }),
         radius: 15,
       });
     }
@@ -483,8 +491,14 @@ export class GameScene extends Scene implements SceneHooks {
     this.gamepad = attachVirtualGamepad(this, {
       buttons,
       onButtonDown: (id) => {
-        if (id === "exit") {
+        if (id !== "exit") {
+          return;
+        }
+
+        if (this.versus.settled) {
           this.scene.start("select");
+        } else {
+          pauseGame();
         }
       },
       render: {
@@ -740,6 +754,12 @@ export class GameScene extends Scene implements SceneHooks {
     }
   }
 
+  private tellApart() {
+    const { player, remote } = this.seat;
+    player.stand(remote ? "own" : "alone", false);
+    remote?.stand("partner", remote.name === player.name);
+  }
+
   private tempo(dts: number) {
     if (this.run.slow <= 0 || this.isOnline()) {
       return 1;
@@ -783,7 +803,7 @@ export class GameScene extends Scene implements SceneHooks {
     const { remote, player } = this.seat;
 
     if (this.seat.mode === "versus") {
-      return remote ? { x: remote.x, y: remote.y } : null;
+      return remote ? { rival: true as const, x: remote.x, y: remote.y } : null;
     }
 
     const boss = this.bossPose();
@@ -806,6 +826,7 @@ export class GameScene extends Scene implements SceneHooks {
 
   private present(dts: number) {
     const { player } = this.seat;
+    this.tellApart();
     this.rig.update(dts, player.body, player.drawn, this.interest());
     const night = this.director.phase === "night" && this.seat.mode === "coop";
     const boss = night && this.director.bossNight;
@@ -982,7 +1003,7 @@ export class GameScene extends Scene implements SceneHooks {
 
     if (this.seat.remote) {
       const { x, y } = this.seat.remote.drawn;
-      marks.push({ color: this.seat.remote.color, goal: true, x, y: y - 11 });
+      marks.push({ color: COLORS.partner, goal: true, x, y: y - 11 });
     }
 
     const { player } = this.seat;
@@ -1063,8 +1084,13 @@ export class GameScene extends Scene implements SceneHooks {
     if (!this.results) {
       this.controls.reset();
       this.showResults(runRecap);
-    } else if (this.run.deadT > RESULTS_AT + READ && this.controls.sample().jumpPressed) {
-      this.results.again();
+    } else if (this.controls.sample().jumpPressed) {
+      const mashing = this.run.deadT - this.mashedAt < CALM_THUMB;
+      this.mashedAt = this.run.deadT;
+
+      if (!mashing && this.run.deadT > RESULTS_AT + READ) {
+        this.results.again();
+      }
     }
   }
 
@@ -1228,9 +1254,9 @@ export class GameScene extends Scene implements SceneHooks {
     }
   }
 
-  /** The results are up, so Escape is theirs. */
+  /** The results are up or the duel is done, so Escape leaves instead of pausing. */
   get over() {
-    return this.results !== null;
+    return this.results !== null || (this.isVersus() && this.versus.settled);
   }
 
   /** Walk out on a run others are still in, with what it has paid so far. */
@@ -1345,6 +1371,10 @@ export class GameScene extends Scene implements SceneHooks {
 
     const free = !offered && !this.banners.active;
 
+    if (free && this.shrineUnseen()) {
+      return { color: MOONLIT, frac: null, name: "SPEND SHARDS AT THE SHRINE" };
+    }
+
     if (phase === "calm" && this.director.night > 1 && t > CALL_SHOWN && remaining > 1 && free) {
       return {
         color: MOONLIT,
@@ -1354,6 +1384,21 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     return null;
+  }
+
+  private shrineUnseen() {
+    const { night, phase } = this.director;
+    const [altar] = this.builder.altars;
+    const { player } = this.seat;
+
+    return (
+      phase === "calm" &&
+      night === 2 &&
+      this.run.ownedRelics.size === 0 &&
+      altar !== undefined &&
+      Math.hypot(altar.x - player.x, altar.y - player.y) > SHRINE_NEAR &&
+      this.room.merchantItems.some((item) => !item.bought && item.price <= this.run.gold)
+    );
   }
 
   private behindHud() {

@@ -77,6 +77,7 @@ const CSS = `
   position: relative;
   box-sizing: border-box;
   width: min(100%, 520px);
+  zoom: var(--ui, 1);
   max-height: 100%;
   overflow-y: auto;
   padding: clamp(12px, 4vh, 28px) clamp(16px, 4vw, 32px);
@@ -198,6 +199,7 @@ const CSS = `
   bottom: max(12px, env(safe-area-inset-bottom));
   left: max(12px, env(safe-area-inset-left));
   margin: 0;
+  zoom: var(--ui, 1);
   border-radius: 0;
   background: rgba(11, 14, 20, 0.92);
   border: 2px solid #33445e;

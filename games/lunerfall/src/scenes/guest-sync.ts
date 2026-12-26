@@ -533,11 +533,7 @@ export class GuestSync {
       }
     } else if (kind === "beacon") {
       sfx.vigil();
-      this.banners.show(
-        "THE LANTERN IS LIT\nSTAND IN ITS LIGHT TO EARN A RELIC",
-        2200,
-        "objective",
-      );
+      this.siege.sayBeacon();
     } else if (kind === "burst") {
       const burst = BURST_KINDS[Math.round(pose.vy)];
 
@@ -552,7 +548,7 @@ export class GuestSync {
     if (kind === "slay") {
       this.banners.show("THE FALLEN IS DOWN\nTAKE WHAT IT CARRIED", 2200, "payoff");
     } else if (kind === "vigil") {
-      this.banners.show("THE VIGIL IS KEPT\nTAKE YOUR RELIC", 2000, "payoff");
+      this.siege.sayKept();
     }
   }
 

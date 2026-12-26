@@ -46,7 +46,8 @@ export type SurvivalHudState = Readonly<{
   cooldown: number;
   boss: Readonly<{ name: string; hpFrac: number }> | null;
   /** The one thing worth doing tonight besides living. */
-  trial: Readonly<{ name: string; frac: number; color: number }> | null;
+  /** `frac` is null where there is only something to say, not to fill. */
+  trial: Readonly<{ name: string; frac: number | null; color: number }> | null;
   relics: readonly OwnedRelic[];
   offer: RelicOffer | null;
   /** What is on screen and matters more than the numbers over it: a corner thins while one is behind it. */
@@ -524,15 +525,16 @@ export class SurvivalHud {
   private drawTrial(trial: NonNullable<SurvivalHudState["trial"]>, row: number) {
     this.trial.setVisible(this.parts.clock).setText(trial.name).setColor(css(trial.color));
     const label = this.trial.width + 5;
-    const x = Math.round((BASE_W - label - TRIAL_W) / 2);
+    const long = trial.frac === null ? 0 : TRIAL_W;
+    const x = Math.round((BASE_W - label - long) / 2);
     const y = row + this.inset.top;
     this.trial.setPosition(x, y - 5);
 
-    if (this.parts.clock) {
+    if (this.parts.clock && trial.frac !== null) {
       bar(this.middle.g, { h: 3, w: TRIAL_W, x: x + label, y }, trial.frac, trial.color);
     }
 
-    return x + label + TRIAL_W;
+    return x + label + long;
   }
 
   private drawBoss(boss: { name: string; hpFrac: number }, dt: number) {

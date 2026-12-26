@@ -3,7 +3,7 @@ import { Scene, Scenes } from "phaser";
 import { notifyGameStarted, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad/phaser";
 import { sfx } from "../audio/sfx.ts";
-import { BASE_H, BASE_W, HERO_ORIGIN_Y } from "../config.ts";
+import { BASE_H, BASE_W, GUESSED_VIEW, HERO_ORIGIN_Y } from "../config.ts";
 import { firstFrame } from "../data/animations.ts";
 import { HERO_ORDER, HEROES } from "../data/heroes.ts";
 import {
@@ -19,6 +19,8 @@ import type { MetaState } from "../data/meta.ts";
 import { HubView } from "../hub/hub-view.ts";
 import { parseRoomCode, partyLink } from "../hub/party-link.ts";
 import { isCoarse } from "../sys/screen.ts";
+import { HELD_UPRIGHT, keepHero, keptHero } from "../sys/upright.ts";
+import type { HeroName } from "../data/animations.ts";
 
 const PETALS = 34;
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -62,6 +64,8 @@ export class SelectScene extends Scene {
   private roomFull = false;
   private k = 1;
   private plate: Phaser.GameObjects.Rectangle | null = null;
+  private kept: string | null = null;
+  private stay: (() => void) | null = null;
 
   constructor() {
     super("select");
@@ -71,6 +75,7 @@ export class SelectScene extends Scene {
     this.fell = data?.fell === true;
     this.roomFull = data?.roomFull === true;
     this.sys.settings.data = {};
+    this.kept = keptHero();
   }
 
   create() {
@@ -142,8 +147,11 @@ export class SelectScene extends Scene {
     });
 
     window.addEventListener("resize", this.layout);
+    window.addEventListener("storage", this.recount);
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("resize", this.layout);
+      window.removeEventListener("storage", this.recount);
+      this.stay?.();
       unwatch();
       kb?.off("keydown", this.keyDown);
       this.pad?.destroy();
@@ -156,6 +164,13 @@ export class SelectScene extends Scene {
 
     if (this.roomFull) {
       this.view.announce("Room full. Join another code or play Solo.");
+    }
+
+    const kept = HERO_ORDER.map(String).indexOf(this.kept ?? "");
+
+    if (kept !== -1 && !this.roomFull) {
+      this.index = kept;
+      this.confirm();
     }
   }
 
@@ -491,11 +506,12 @@ export class SelectScene extends Scene {
     if (unlockHero(this.meta, name)) {
       sfx.pickup();
       this.view?.announce(`${HEROES[name].title} unlocked. Ready to descend.`);
-      this.refresh();
     } else {
       sfx.hurt();
       this.view?.announce("More moondust needed to unlock this hero.");
     }
+
+    this.refresh();
   }
 
   private toggleNet(mode: "off" | "coop" | "vs") {
@@ -554,6 +570,39 @@ export class SelectScene extends Scene {
     }
   }
 
+  private readonly recount = () => {
+    this.meta = loadMeta();
+    this.refresh();
+  };
+
+  private awaitTurn(hero: HeroName) {
+    const asking = document.querySelector("#rotate");
+    this.stay?.();
+    keepHero(hero);
+    this.view?.setShown(false);
+
+    const turned = () => {
+      if (!GUESSED_VIEW) {
+        this.stay?.();
+        this.confirm();
+      }
+    };
+
+    const back = () => {
+      this.stay?.();
+      keepHero(null);
+    };
+
+    HELD_UPRIGHT.addEventListener("change", turned);
+    asking?.addEventListener("click", back);
+    this.stay = () => {
+      this.stay = null;
+      HELD_UPRIGHT.removeEventListener("change", turned);
+      asking?.removeEventListener("click", back);
+      this.view?.setShown(true);
+    };
+  }
+
   private confirm() {
     if (this.shopOpen) {
       this.buySelected();
@@ -570,6 +619,13 @@ export class SelectScene extends Scene {
       return;
     }
 
+    if (HELD_UPRIGHT.matches) {
+      this.awaitTurn(hero);
+
+      return;
+    }
+
+    keepHero(null);
     sfx.door();
     this.registry.set("hero", hero);
     this.registry.set("party", this.net === "off" ? "" : this.code);

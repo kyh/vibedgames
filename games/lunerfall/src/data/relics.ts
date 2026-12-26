@@ -83,6 +83,8 @@ export interface Relic {
   rarity: Rarity;
   /** It gives a move something new to do, instead of a bigger number. */
   verb?: true;
+  /** It takes something too, so it is only ever chosen, never handed over. */
+  toll?: true;
   apply: (m: RunMods) => void;
 }
 
@@ -284,6 +286,7 @@ export const RELICS: Relic[] = [
     price: 58,
     rarity: "legendary",
     sign: "shatter",
+    toll: true,
   },
   {
     apply: (m) => {
@@ -309,6 +312,7 @@ export const RELICS: Relic[] = [
     price: 66,
     rarity: "legendary",
     sign: "horns",
+    toll: true,
   },
   {
     apply: (m) => {

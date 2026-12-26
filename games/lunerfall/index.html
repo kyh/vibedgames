@@ -20,8 +20,22 @@
       content="Survive the night until the moon sets. A pixel platform survival game with five heroes, online co-op and versus duels."
     />
     <style>
+      :root {
+        --ui: 1;
+      }
+      @media (min-width: 1500px) and (min-height: 880px) {
+        :root {
+          --ui: 1.5;
+        }
+      }
+      @media (min-width: 2200px) and (min-height: 1240px) {
+        :root {
+          --ui: 2;
+        }
+      }
       * {
         box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
       }
       html,
       body {

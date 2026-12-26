@@ -54,6 +54,14 @@ const bestLine = (recap: RunRecap) => {
   return recap.bestScore > 0 ? `BEST ${recap.bestScore.toLocaleString("en-US")}` : "";
 };
 
+const figure = (value: number) => {
+  const text = value.toLocaleString("en-US");
+  const node = element("dd", "", text);
+  node.dataset.long = String(text.length > 7);
+
+  return node;
+};
+
 const statsOf = (recap: RunRecap) => {
   const list = element("dl", "lf-results-stats");
 
@@ -67,7 +75,7 @@ const statsOf = (recap: RunRecap) => {
   for (const [name, value] of rows) {
     if (value > 0 || name !== "RELICS") {
       const cell = element("div");
-      cell.append(element("dt", "", name), element("dd", "", value.toLocaleString("en-US")));
+      cell.append(element("dt", "", name), figure(value));
       list.append(cell);
     }
   }
@@ -97,7 +105,7 @@ const rewardOf = (earned: number) => {
   return box;
 };
 
-const SETTLE_MS = 900;
+const SETTLE_MS = 1200;
 
 /** What the run came to, over the place it ended, with the next one a press away. */
 export class ResultsView {
@@ -138,6 +146,8 @@ export class ResultsView {
     const leave = element("button", "lf-results-leave", "HEROES");
     again.type = "button";
     leave.type = "button";
+    again.disabled = true;
+    leave.disabled = true;
     again.addEventListener("click", actions.again);
     leave.addEventListener("click", actions.leave);
     const buttons = element("div", "lf-results-actions");
@@ -156,6 +166,8 @@ export class ResultsView {
       keepClick: (target) => target instanceof Element && target.closest("button") !== null,
     });
     this.focusing = window.setTimeout(() => {
+      again.disabled = false;
+      leave.disabled = false;
       again.focus({ preventScroll: true });
     }, SETTLE_MS);
   }

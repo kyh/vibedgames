@@ -313,6 +313,10 @@ export class HubView {
         (event.target instanceof Element && event.target.closest("summary") !== null)) &&
       (event.key === "Enter" || event.key === " ");
 
+    if (editing && event.key === "Escape") {
+      event.target.blur();
+    }
+
     if (this.helpDialog.open || editing || activation || this.heldKeys.has(key)) {
       event.stopPropagation();
 
@@ -557,6 +561,12 @@ export class HubView {
   announce(message: string) {
     this.status.textContent = message;
     this.forgeStatus.textContent = message;
+  }
+
+  /** Step aside for the plea to turn the phone, or come back. */
+  setShown(shown: boolean) {
+    this.root.hidden = !shown;
+    document.body.classList.toggle("lf-in-hub", shown);
   }
 
   destroy() {

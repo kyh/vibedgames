@@ -9,7 +9,7 @@ import type { EnemyName } from "../data/animations.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
 import { OMEN_KINDS } from "../data/omens.ts";
-import { buildMight, pickOffers, pickRelics, RARITY_COLOR } from "../data/relics.ts";
+import { buildMight, pickOffers, pickRelics, RARITY_COLOR, RELICS } from "../data/relics.ts";
 import type { Relic } from "../data/relics.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
@@ -73,6 +73,7 @@ const DUST_SHARDS = 5;
 const BLOOD_PAY = 1.4;
 const STALL = 90;
 const DAWN_SAYS = 2.3;
+const BARGAINS = RELICS.flatMap((r) => (r.toll ? [r.id] : []));
 const BEACON_TIME = 12;
 const BEACON_FADE = 70;
 const BEACON_NEAR = 150;
@@ -351,7 +352,7 @@ export class Siege {
   private lightBeacon() {
     this.setBeacon({ ...this.randomGround(BEACON_NEAR, BEACON_FAR, BEACON_WIDE), fill: 0 });
     sfx.vigil();
-    this.banners.show("LIGHT THE BEACON\nSTAND BESIDE IT AND HOLD YOUR GROUND", 2200, "objective");
+    this.sayBeacon();
   }
 
   setBeacon(at: { x: number; y: number; fill: number }) {
@@ -386,7 +387,7 @@ export class Siege {
     this.burst("vigil", x, y - 14, BEACON_BLAST);
     this.hooks.blast(x, y - 14, BEACON_BLAST, VIGIL_DMG, LAMP);
     this.addMoonfall({ fall: "relic", landed: true, left: REWARD_LIFE, x, y });
-    this.banners.show("THE BEACON BURNS\nTAKE YOUR RELIC", 2000, "payoff");
+    this.sayKept();
   }
 
   private dropBeacon() {
@@ -537,6 +538,14 @@ export class Siege {
       this.screen.flash(SUNLIGHT, 0.5, 900);
       this.banners.show(`NIGHT ${survived} SURVIVED`, 2200, "payoff");
     }
+  }
+
+  sayBeacon() {
+    this.banners.show("LIGHT THE BEACON\nSTAND BESIDE IT AND HOLD YOUR GROUND", 2200, "objective");
+  }
+
+  sayKept() {
+    this.banners.show("THE BEACON BURNS\nTAKE YOUR RELIC", 2000, "payoff");
   }
 
   burnFx(x: number, y: number) {
@@ -998,7 +1007,7 @@ export class Siege {
       return;
     }
 
-    const taken = new Set(this.run.ownedRelics);
+    const taken = new Set([...this.run.ownedRelics, ...BARGAINS]);
 
     for (const item of this.room.merchantItems) {
       if (!item.bought) {

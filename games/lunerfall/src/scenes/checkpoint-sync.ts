@@ -5,7 +5,7 @@ import { COLORS } from "../config.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
 import { RELICS } from "../data/relics.ts";
-import { settleRun } from "../data/run-recap.ts";
+import { bankSoFar, settleRun } from "../data/run-recap.ts";
 import type { BossBodyCheckpoint } from "../entities/boss-body.ts";
 import type { PlayerBodyCheckpoint } from "../entities/player-body.ts";
 import { Enemy } from "../entities/enemy.ts";
@@ -578,6 +578,14 @@ export class CheckpointSync {
 
     if (c.phase.kind === "dead") {
       this.observeTerminal(c);
+    }
+  }
+
+  /** Pay for the dawns that broke while this player was away from a run they were in. */
+  bankMissed(c: ExpeditionCheckpoint) {
+    if (this.run.since && c.mode === "coop" && c.director.night > this.director.night) {
+      this.run.taken = c.taken;
+      bankSoFar(this.run, c.director.night);
     }
   }
 

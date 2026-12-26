@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
-import { BASE_H, BASE_W, COLORS, PIXEL_FONT, TILE } from "../config.ts";
+import { APART, BASE_H, BASE_W, COLORS, PIXEL_FONT, TILE } from "../config.ts";
 import { AFFIXES } from "../data/affixes.ts";
 import type { Affix } from "../data/affixes.ts";
 import { mix, biomePalette } from "../data/biomes.ts";
@@ -30,7 +30,7 @@ import { Backlog } from "../sys/backlog.ts";
 import type { Director } from "../sys/director.ts";
 import { clearFx, ensureParticleTextures } from "../sys/fx.ts";
 import { VS_BIOME } from "../sys/versus.ts";
-import { duelWorld, genWorld, GROUND } from "../sys/world.ts";
+import { DUEL, duelWorld, genWorld, GROUND } from "../sys/world.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { World } from "../sys/world.ts";
 import { isCoarse } from "../sys/screen.ts";
@@ -263,7 +263,7 @@ export class WorldBuilder {
     this.stone = pal.tile;
     this.parallax = buildParallax(
       this.scene,
-      { groundY: (duel ? world.grid.rows - 2 : GROUND) * TILE, height, width },
+      { groundY: (duel ? DUEL.rows - 2 : GROUND) * TILE, height, width },
       pal,
       side,
     );
@@ -332,10 +332,25 @@ export class WorldBuilder {
     this.room.vsSpawns = [{ ...world.spawn }, mirror];
     this.paint(biome);
 
-    const floor =
-      world.districts.length === 0 ? world.grid.rows : GROUND + (isCoarse() ? BELOW_TOUCH : BELOW);
+    const touch = isCoarse();
 
-    this.camera.setWorld(world.grid.cols * TILE, floor * TILE, cellarsOf(world.grid, floor));
+    if (world.districts.length === 0) {
+      this.camera.setWorld({
+        height: (DUEL.rows + (touch ? DUEL.under : 0)) * TILE,
+        left: DUEL.side * TILE,
+        width: (DUEL.cols + (touch ? DUEL.side : 0)) * TILE,
+      });
+
+      return;
+    }
+
+    const floor = GROUND + (touch ? BELOW_TOUCH : BELOW);
+    this.camera.setWorld({
+      cellars: cellarsOf(world.grid, floor),
+      height: floor * TILE,
+      left: 0,
+      width: world.grid.cols * TILE,
+    });
   }
 
   get seed() {
@@ -362,7 +377,7 @@ export class WorldBuilder {
     this.raise(genWorld(seed), this.director.biome);
     const { roomSpawn } = this.room;
     this.seat.player.enterRoom(this.room.grid, roomSpawn.x, roomSpawn.y);
-    this.seat.remote?.enterRoom(this.room.grid, roomSpawn.x - 14, roomSpawn.y);
+    this.seat.remote?.enterRoom(this.room.grid, roomSpawn.x + APART, roomSpawn.y);
     this.announceBuild();
   }
 

@@ -31,6 +31,7 @@
   position: fixed;
   inset: 0;
   z-index: 4;
+  zoom: var(--ui, 1);
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -89,7 +90,7 @@
   margin: 0;
   color: #f4f7fb;
   font:
-    400 clamp(32px, 5.4vw, 72px)/1 "Luner Pixel",
+    400 clamp(32px, calc(5.4vw / var(--ui, 1)), 72px)/1 "Luner Pixel",
     monospace;
   text-align: center;
   text-shadow:
@@ -111,7 +112,7 @@
 }
 .lf-hub-showcase {
   position: relative;
-  height: clamp(200px, 40dvh, 340px);
+  height: clamp(200px, calc(40dvh / var(--ui, 1)), 340px);
   margin: 0 auto;
   pointer-events: none;
 }
@@ -472,8 +473,8 @@
 }
 .lf-hub-help,
 .lf-hub-forge {
-  width: min(560px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
+  width: min(560px, calc(100vw / var(--ui, 1) - 32px));
+  max-height: calc(100dvh / var(--ui, 1) - 32px);
   padding: 22px;
   overflow: auto;
   border: 4px solid #090e18;
@@ -791,5 +792,9 @@ body.lf-in-hub #rotate {
     min-height: 46px;
     padding-block: 4px 8px;
     font-size: 24px;
+  }
+  .lf-hub[data-mode="coop"] .lf-hub-go[data-locked="true"],
+  .lf-hub[data-mode="vs"] .lf-hub-go[data-locked="true"] {
+    font-size: 12px;
   }
 }

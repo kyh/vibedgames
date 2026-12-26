@@ -298,7 +298,17 @@ export class OnlineFlow {
     );
   }
 
+  private catchUp(c: ExpeditionCheckpoint) {
+    const { authority } = this.seat;
+
+    if (authority.kind === "ready" && authority.runId === c.runId) {
+      this.checkpoint.bankMissed(c);
+    }
+  }
+
   private takeOverAsHost(sess: NetSession, c: ExpeditionCheckpoint, room: NetRoom) {
+    this.catchUp(c);
+
     const own =
       this.seat.role === "guest" && this.room.seq === c.room
         ? this.seat.player.body.checkpoint()
@@ -319,6 +329,7 @@ export class OnlineFlow {
   }
 
   private adoptAsGuest(sess: NetSession, c: ExpeditionCheckpoint, room: NetRoom) {
+    this.catchUp(c);
     this.seat.role = "guest";
     this.seat.authority = {
       kind: "ready",

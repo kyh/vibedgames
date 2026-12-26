@@ -17,6 +17,8 @@ import { Rim } from "./rim.ts";
 
 const TELL = 0xff_4d_6d;
 const DEPTH = 9;
+const BLINK = 50;
+const BLINK_GAP = 280;
 const EARTH = 0x0a_0c_11;
 const CREST = 0xf4_f0_ff;
 
@@ -62,6 +64,7 @@ export class Boss {
   private lastT = 0;
   private was: BossState = "intro";
   private readonly acting = new BossActing();
+  private blinkedAt = -Infinity;
   private posed = false;
 
   constructor(scene: Phaser.Scene, grid: Grid, x: number, y: number, biome: number, might: number) {
@@ -77,7 +80,18 @@ export class Boss {
     return this.body.kind;
   }
 
-  private applyTint(flash: boolean, telegraph: boolean, dead: boolean) {
+  private blinks(hit: boolean, telegraph: boolean) {
+    const { now } = this.sprite.scene.time;
+
+    if (hit && now - this.blinkedAt > (telegraph ? BLINK_GAP * 2 : BLINK_GAP)) {
+      this.blinkedAt = now;
+    }
+
+    return now - this.blinkedAt < BLINK;
+  }
+
+  private applyTint(hit: boolean, telegraph: boolean, dead: boolean) {
+    const flash = this.blinks(hit, telegraph);
     this.sprite
       .setTint(0xff_ff_ff)
       .setTintMode(flash ? TintModes.FILL : TintModes.MULTIPLY)

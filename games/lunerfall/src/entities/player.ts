@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import { TintModes } from "phaser";
 import { mix } from "../data/biomes.ts";
 
-import { HERO_ORIGIN_Y, interp } from "../config.ts";
+import { COLORS, HERO_ORIGIN_Y, interp } from "../config.ts";
 import { kitClipKey } from "../data/clip-timing.ts";
 import type { HeroName } from "../data/animations.ts";
 import type { HeroDef } from "../data/heroes.ts";
@@ -83,10 +83,34 @@ export interface PlayerHooks {
   onHurt?: () => void;
 }
 
+const TWIN_TINT = 0xff_c4_96;
+const ARROW_UP = 34;
+const ARROW_ROWS = [5, 3, 1] as const;
+
+const ownArrow = (scene: Phaser.Scene) => {
+  const g = scene.add.graphics().setDepth(11).setVisible(false);
+
+  for (const [y, w] of ARROW_ROWS.entries()) {
+    g.fillStyle(0x05_07_0b, 0.9).fillRect(-(w + 1) / 2 - 1, y - 1, w + 2, 3);
+  }
+
+  for (const [y, w] of ARROW_ROWS.entries()) {
+    g.fillStyle(0xf4_f7_fb, 1).fillRect(-(w + 1) / 2, y, w, 1);
+  }
+
+  return g;
+};
+
+/** Alone in the night, or one of two: this screen's own hero, or the other's. */
+export type Standing = "alone" | "own" | "partner";
+
 export class Player {
   readonly body: PlayerBody;
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly rim: Rim;
+  private readonly arrow: Phaser.GameObjects.Graphics;
+  private standing: Standing = "alone";
+  private twin = false;
   private readonly baseScale = 1;
   readonly name: HeroName;
   /** Where the body was last drawn, before pixel snapping (world px). */
@@ -116,6 +140,7 @@ export class Player {
     this.sprite.setOrigin(0.5, HERO_ORIGIN_Y).setScale(this.baseScale).setDepth(10);
     this.sprite.play(`${this.name}:idle`);
     this.rim = new Rim(this.sprite, true);
+    this.arrow = ownArrow(scene);
 
     this.body = new PlayerBody(grid, x, y, hero.kit, {
       onAirJump: hooks.onAirJump,
@@ -388,6 +413,7 @@ export class Player {
   destroy() {
     this.scene.tweens.killTweensOf(this.sprite);
     this.rim.destroy();
+    this.arrow.destroy();
     this.sprite.destroy();
   }
 
@@ -412,16 +438,28 @@ export class Player {
   }
 
   private dress({ dead, downed, iframes }: { dead: boolean; downed: boolean; iframes: number }) {
-    const pale = mix(this.hero.color, 0xff_ff_ff, RIM_PALE);
+    const pale =
+      this.standing === "partner" ? COLORS.partner : mix(this.hero.color, 0xff_ff_ff, RIM_PALE);
+
+    const cloth = this.twin ? TWIN_TINT : 0xff_ff_ff;
 
     if (flickers(iframes, dead, this.scene.time.now)) {
       this.sprite.setTint(REDUCED_MOTION.matches ? HURT_TINT : pale);
       this.sprite.setTintMode(REDUCED_MOTION.matches ? TintModes.MULTIPLY : TintModes.FILL);
     } else {
-      this.sprite.setTint(downed ? DOWNED_TINT : 0xff_ff_ff).setTintMode(TintModes.MULTIPLY);
+      this.sprite.setTint(downed ? DOWNED_TINT : cloth).setTintMode(TintModes.MULTIPLY);
     }
 
     this.rim.update(pale, downed ? 0 : 1);
+    this.arrow
+      .setVisible(this.standing === "own" && !dead && !downed && this.sprite.visible)
+      .setPosition(this.sprite.x, Math.round(this.drawn.y) - ARROW_UP);
+  }
+
+  /** Whose hero this is, once two are about; `twin`: both are the same one. */
+  stand(standing: Standing, twin: boolean) {
+    this.standing = standing;
+    this.twin = twin && standing === "partner";
   }
 
   /** How heavy the swing of a step sounds: 1 is a plain cut, less is deeper. */

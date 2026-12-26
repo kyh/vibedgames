@@ -24,6 +24,7 @@ const FALLING = 120;
 const DROP_EASE = 11;
 const DROP_SETTLE = 4;
 const BIAS = 26;
+const DUEL_BIAS = BASE_W * 0.3;
 const TRAUMA_DECAY = 1.9;
 const SHAKE_PX = 7;
 const KICK_DECAY = 14;
@@ -50,6 +51,8 @@ const span = (world: number, view: number, zoom: number) => {
 export interface Interest {
   x: number;
   y: number;
+  /** The other half of a duel: both belong in the shot, so it sits between them. */
+  rival?: true;
 }
 
 /**
@@ -59,6 +62,7 @@ export interface Interest {
  */
 export class CameraRig {
   private readonly cam: Phaser.Cameras.Scene2D.Camera;
+  private left = 0;
   private width = BASE_W;
   private height = BASE_H;
   private anchorX = 0;
@@ -87,7 +91,13 @@ export class CameraRig {
   }
 
   /** `cellars` is how much further down each screen column of the map may be seen, where the ground opens. */
-  setWorld(width: number, height: number, cellars: readonly number[] = []) {
+  setWorld({
+    cellars = [],
+    height,
+    left,
+    width,
+  }: Readonly<{ left: number; width: number; height: number; cellars?: readonly number[] }>) {
+    this.left = left;
     this.cellars = cellars;
     this.cellar = 0;
     this.width = width;
@@ -149,7 +159,8 @@ export class CameraRig {
     const wantY = clamp(this.floorY, at.y - FALL, at.y + RISE) + this.drop;
     this.y += (wantY - this.y) * ease(landed ? SNAP_Y : DRIFT_Y * 2.6, dt);
 
-    const wantBiasX = interest ? clamp((interest.x - at.x) * 0.22, -BIAS, BIAS) : 0;
+    const [pull, most] = interest?.rival ? [0.5, DUEL_BIAS] : [0.22, BIAS];
+    const wantBiasX = interest ? clamp((interest.x - at.x) * pull, -most, most) : 0;
     const wantBiasY = interest ? clamp((interest.y - at.y) * 0.18, -BIAS * 0.7, BIAS * 0.5) : 0;
     this.biasX += (wantBiasX - this.biasX) * ease(1.8, dt);
     this.biasY += (wantBiasY - this.biasY) * ease(1.8, dt);
@@ -181,7 +192,7 @@ export class CameraRig {
     this.cellar += (under - this.cellar) * ease(CELLAR_EASE, dt);
     const low = span(this.height, BASE_H, zoom);
     const wide = span(this.width, BASE_W, zoom);
-    const baseX = clamp(this.x + this.biasX - BASE_W / 2, wide.lo, wide.hi);
+    const baseX = clamp(this.x + this.biasX - BASE_W / 2, this.left + wide.lo, this.left + wide.hi);
 
     const levelY = this.y + this.biasY - BASE_H / 2 - (BASE_H * (FOCUS_Y - 0.5)) / zoom;
     const down = clamp((low.hi - levelY) * HIGH, 0, HIGH_MOST);

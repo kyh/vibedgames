@@ -311,6 +311,13 @@ export class VersusFlow implements DuelTarget {
     return side === "host" ? this.seat.player : this.seat.remote;
   }
 
+  /** Nobody is left to fight, so walking out costs nothing. */
+  get settled() {
+    const phase = this.seat.role === "guest" ? this.run.matchNet?.phase : this.run.match?.phase;
+
+    return phase === undefined || phase === "matchEnd" || phase === "waiting" || !this.seat.remote;
+  }
+
   private rematchHint() {
     return this.touch ? "ATK REMATCH · EXIT HUB" : "J REMATCH · ESC HUB";
   }
@@ -339,9 +346,12 @@ export class VersusFlow implements DuelTarget {
 
     const view = (side: VsSide, hp: number, score: number) => {
       const pl = this.duelist(side);
-      const you = pl === this.seat.player ? "  YOU" : "";
+      const own = pl === this.seat.player;
+      const you = own ? "  YOU" : "";
 
-      return pl ? { color: pl.color, hp, name: `${pl.title}${you}`, score } : null;
+      return pl
+        ? { color: own ? pl.color : COLORS.partner, hp, name: `${pl.title}${you}`, score }
+        : null;
     };
 
     this.chrome.host.show(view("host", v.hostHp, v.hostScore));
