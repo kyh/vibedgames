@@ -71,6 +71,11 @@ const ship = async (page: Page) =>
     y: window.__starfall?.scene.shipY ?? 0,
   }));
 
+const flyTo = async (page: Page, other: Page) => {
+  const at = await ship(other);
+  await page.evaluate(([x, y]) => window.__starfall?.warp(x, y), [at.x + 150, at.y] as const);
+};
+
 const enemyIds = async (page: Page) =>
   await page.evaluate(() => window.__starfall?.scene.world.enemies.map((e) => e.id) ?? []);
 
@@ -225,6 +230,7 @@ try {
   const hostId = hostNet.id;
   const guestNet = await net(guest);
   const guestId = guestNet.id;
+  await flyTo(guest, host);
   await seesPeer(host, guestId, { present: true }, "host sees guest");
   await seesPeer(guest, hostId, { present: true }, "guest sees host");
   step("join + mutual presence");
@@ -353,6 +359,7 @@ try {
       await until(page, () => window.__starfall?.summary().alive === false, `${name} died`);
       await seesPeer(other, id, { alive: false, present: true }, `${name} death seen`);
       await until(page, () => window.__starfall?.summary().alive, `${name} re-entered`);
+      await flyTo(page, other);
       await seesPeer(other, id, { alive: true, present: true }, `${name} re-entry seen`);
     },
   );
@@ -608,7 +615,9 @@ try {
         const c: number[] = [];
 
         for (let x = 200; x < size; x += 400) {
-          c.push(x, y, 460, 62, x, y, 460, 62);
+          if ((window.__starfall?.rock(x, y) ?? 0) > 0) {
+            c.push(x, y, 460, 62, x, y, 460, 62);
+          }
         }
 
         client?.sendEvent("cut", { c, n: 1, t });
