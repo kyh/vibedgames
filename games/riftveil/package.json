@@ -1,0 +1,22 @@
+{
+  "name": "@repo/riftveil",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5198",
+    "build": "vite build",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@repo/embed": "workspace:*",
+    "@vibedgames/gamepad": "workspace:^",
+    "@vibedgames/multiplayer": "workspace:^",
+    "@vibedgames/playtest": "workspace:^",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "catalog:"
+  }
+}

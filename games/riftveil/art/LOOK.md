@@ -1,0 +1,7 @@
+# Reference study
+
+The [Spellscape gallery](https://meshy.land/games/spellscape-pp4uxn2byqco) shows a lean silver-haired combatant with a short ivory jacket, fitted dark trousers, metallic trim and trailing split panels. In the city view warm particles stand out against dark structures. In the ice shot wisps surround a white beam core. In the rocky desert frame the hero is offset against a monumental skyline. In the ruins shot bright particles make the impact direction readable against dark distant geometry.
+
+Riftveil uses its own modeled eight-color fighter rig, posed using joint rotations. A short jacket leaves the fitted trousers visible, each split panel has its own motion, and the scarf, sleeves and spell glows identify the caster. The camera follows the local fighter with an offset and rises for nearby opponents. A triangle marks the target. The arena uses a storm-lit eclipse, an inlaid stone platform and lava. A shrinking ring marks an imminent lightning strike.
+
+Combat research included the [Warlock FAQ](https://www.warlockbrawl.com/faq/), [original map description](https://wc3maps.com/map/35270), [Thrust handbook](https://www.warlockbrawl.com/handbook/thrust.html), and [strategy discussion](https://forum.warlockbrawl.com/d/344-best-way-to-improve). The design keeps recoverable lava, increasing knockback and round progression. The free-for-all uses auto-facing, four spells and between-round upgrades.

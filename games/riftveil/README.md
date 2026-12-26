@@ -1,0 +1,47 @@
+# Riftveil
+
+Third-person spell combat for eight fighters. Every seat competes individually. One player hosts the simulation through the VibedGames party relay. Humans can join an open seat during a match. AI controls unoccupied slots and takes over disconnected fighters. The last surviving fighter wins each round. Win three rounds to take the match.
+
+## Play
+
+Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil dev` and visit http://localhost:5198 with WebGL 2 enabled.
+
+- **Practice vs AI** pits you against seven bots.
+- **Create online match** opens the lobby. Copy the invite link, share it, and choose **Start match** when ready. Both players need access to the same game URL. A localhost link only works on that computer.
+- **Portable HTML** runs from a single file with all art and sound embedded. Every participant needs the file. The host selects **Create online match**, copies the code and shares it. Guests select **Join with code** and paste it. The multiplayer relay requires internet. If local HTML is disabled in a managed browser, use the served build.
+- After elimination you can watch a survivor. Select a perk after each scored round. A draw replays the same round. After a match the current host can start a rematch.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD or drag | Move relative to the camera |
+| R or Target | Cycle through living rivals |
+| Hold F or left click | Fire bolts that strike the first opponent in their path |
+| Space | Dash in your movement direction and cancel knockback |
+| Q | Repel nearby fighters and reflect projectiles |
+| E | Call lightning on the marked area |
+| Escape | Pause practice or open the live match menu |
+| M | Toggle the sound mix |
+
+Use the spell icons on touchscreens. Landscape offers the most room. The numbers and colored accents identify fighters. Your current target has a triangle over their health bar. As health falls, incoming hits launch you farther. Lava drains health, so dash back to safety. The platform starts shrinking after 15 seconds.
+
+## Build and check
+
+Run `pnpm build` here, then `node portable.mjs` to create `dist/Riftveil.html`. The web build can also be served directly from dist at the root of an HTTP site. Run `node sim.test.js` for deterministic combat tests.
+
+With the development server running and Chromium installed at /usr/bin/chromium, run `node check.mjs` to capture practice. The following tests use private rooms on the live relay.
+
+| Command | Coverage |
+| --- | --- |
+| `node check.mjs relay` | Eight browser clients, stubbed view, three scored rounds and a rematch |
+| `node check.mjs net` | Eight rendered clients with reduced pixel density and presentation rate for software rendering |
+| `node check.mjs migration` | Disconnect, late join, and host transfer with stubbed view |
+
+## Production notes
+
+The characters are original articulated Three.js meshes with animated clothing, swept silver hair and colored accents. The illustrations are original generated art. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
+
+Online play trusts the current host. It does not provide ranked matchmaking, durable match persistence or a dedicated authoritative server.
+
+Additional checks with the dev server running include `node check.mjs handoff` for host departure after victory, `node results-check.mjs` for a controlled final knockout with two rendered clients, and `node render-check.mjs` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.

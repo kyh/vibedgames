@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <link rel="icon" href="data:," />
+    <title>Riftveil • Free for All</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="hud" hidden>
+      <header>
+        <section>
+          <span id="name">YOU</span> <span id="mine"></span>
+          <div><i></i></div>
+          <em></em>
+        </section>
+        <b id="timer"></b>
+        <section>
+          <span id="enemy"></span> <span id="rival">RIVAL</span>
+          <div><i></i></div>
+          <em></em>
+        </section>
+      </header>
+      <div id="roster"></div>
+      <div id="alive"></div>
+      <button id="target">Target · R</button>
+      <div id="notice"></div>
+      <div id="danger"></div>
+      <div id="spells"></div>
+      <button id="pause" aria-label="Pause">II</button>
+    </div>
+    <main>
+      <div class="menu">
+        <div class="crest">
+          <svg viewBox="0 0 100 80" width="80" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="50" cy="40" r="24" />
+            <path d="M3 40H97M50 1L65 40 50 79 35 40ZM20 21L50 68 80 21" />
+            <path fill="currentColor" d="M50 19L56 40 50 60 44 40Z" />
+          </svg>
+        </div>
+        <h1>Riftveil</h1>
+        <div class="sub">8 PLAYER ARENA</div>
+        <div id="options"></div>
+      </div>
+    </main>
+    <aside hidden></aside>
+    <button id="mute" aria-label="Toggle sound"></button>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
