@@ -128,7 +128,10 @@ const SharingToggle = ({ remixable, slug }: { remixable: boolean; slug: string }
             ? "Anyone can now read and remix this game"
             : "Only you can see this source now",
         );
-        await qc.invalidateQueries({ queryKey: orpc.games.source.key({ input: { slug } }) });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: orpc.games.source.key({ input: { slug } }) }),
+          qc.invalidateQueries({ queryKey: orpc.games.list.key() }),
+        ]);
       },
     }),
   );

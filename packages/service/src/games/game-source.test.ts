@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
+import { eq } from "@repo/db";
 import { game } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call } from "@orpc/server";
@@ -316,6 +317,26 @@ describe("games.fork", () => {
 
     assert.equal(again.commit, FORKED);
     assert.equal(shallowForks(), forksBefore);
+  });
+
+  test("answers a retry of a finished fork after the original goes private", async () => {
+    await db.update(game).set({ remixable: false }).where(eq(game.id, "game-pong"));
+
+    try {
+      const again = await call(
+        gamesRouter.fork,
+        { slug: "pong", target: "pong-remix" },
+        { context: stranger },
+      );
+
+      assert.equal(again.commit, FORKED);
+      await assert.rejects(
+        call(gamesRouter.fork, { slug: "pong", target: "pong-other" }, { context: stranger }),
+        { code: "NOT_FOUND" },
+      );
+    } finally {
+      await db.update(game).set({ remixable: true }).where(eq(game.id, "game-pong"));
+    }
   });
 
   test("refuses a slug someone else holds and a private game of someone else's", async () => {

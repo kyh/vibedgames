@@ -615,6 +615,21 @@ export const gamesRouter = {
     const artifacts = requireArtifacts(context.artifacts);
     const signing = requireSigning(context.signing);
     const userId = context.session.user.id;
+    const named = await context.db.query.game.findFirst({ where: { slug: input.slug } });
+
+    const done = await context.db.query.game.findFirst({
+      where: { slug: input.target, userId },
+    });
+
+    if (
+      done !== undefined &&
+      done.sourceCommit !== null &&
+      done.currentDeploymentId === null &&
+      done.forkedFromId === (named?.id ?? null)
+    ) {
+      return await sourceListing({ artifacts, db: context.db, row: done, signing, userId });
+    }
+
     const origin = await readableGame(context.db, input.slug, userId);
 
     if (origin.sourceCommit === null) {
