@@ -286,14 +286,18 @@ interface DrawnUniforms {
 // three keeps a material's compiled program, and with it these very objects. Restyling
 // must write into them: new ones would never be read.
 const drawnUniforms = new WeakMap<Lit, DrawnUniforms>();
-const originals = new WeakMap<Lit, { hook: Lit["onBeforeCompile"]; key: string }>();
+const originals = new WeakMap<
+  Lit,
+  { hook: Lit["onBeforeCompile"]; key: string; override: boolean }
+>();
 
-/** Gives a material back the shader it had before. */
+/** Gives a material back what it had before. */
 const undress = (material: Lit) => {
   const original = originals.get(material);
   if (original) {
     material.onBeforeCompile = original.hook;
     material.customProgramCacheKey = () => original.key;
+    material.allowOverride = original.override;
     material.needsUpdate = true;
     originals.delete(material);
   }
@@ -322,8 +326,15 @@ export const makeDrawn = <M extends Lit>(material: M, look: Shading, extra: Draw
   u.uDrawWash.value = next.uDrawWash.value;
   const snap = look.snap ?? 0;
   undress(material); // or a second style would be patched on top of the first
-  const original = { hook: material.onBeforeCompile, key: material.customProgramCacheKey() };
+  const original = {
+    hook: material.onBeforeCompile,
+    key: material.customProgramCacheKey(),
+    override: material.allowOverride,
+  };
   originals.set(material, original);
+  if (material.alphaTest > 0 || material.alphaHash) {
+    material.allowOverride = false; // the depth draw's plain material would fill its holes
+  }
   material.onBeforeCompile = (shader, renderer) => {
     original.hook.call(material, shader, renderer);
     Object.assign(shader.uniforms, u);
@@ -913,6 +924,11 @@ export const applyStyle = (
   scene.add(dome);
 
   const done = new Set<Lit>();
+  /** A spawned material goes when the game disposes it, not when the frame does. */
+  const forget = ({ target }: { target: Lit }) => {
+    target.removeEventListener("dispose", forget);
+    done.delete(target);
+  };
   sun.layers.enable(SHORE);
   /** Styles an object and everything in it. Call it on whatever spawns later, too. */
   const dress = (root: Object3D, extra: Drawn = {}) => {
@@ -934,6 +950,7 @@ export const applyStyle = (
         }
         if (!done.has(material)) {
           done.add(material);
+          material.addEventListener("dispose", forget);
           makeDrawn(material, shading, extra);
         }
       }
@@ -975,6 +992,7 @@ export const applyStyle = (
     dispose: () => {
       for (const material of done) {
         undress(material);
+        material.removeEventListener("dispose", forget);
       }
       for (const { material } of [dome, ...base.liquids]) {
         [material].flat().forEach((m) => {
