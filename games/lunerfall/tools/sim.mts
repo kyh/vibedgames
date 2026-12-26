@@ -658,6 +658,15 @@ check(
   );
   watch(2.5, false);
   check("…and it comes down again", !guard.raised);
+  const wary = new EnemyBody(ENEMIES.warrior, g, 200, FLOOR_Y);
+  const far = { x: 320, y: FLOOR_Y - 60 };
+
+  for (let i = 0; i < 30; i += 1) {
+    wary.watchAbove(STEP, far, true, 0);
+    wary.step(STEP, far.x, FLOOR_Y, false);
+  }
+
+  check("a wary foe with nobody overhead keeps its blade down", wary.state === "chase", wary.state);
 }
 
 {

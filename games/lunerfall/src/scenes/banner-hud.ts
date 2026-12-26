@@ -160,8 +160,8 @@ export class BannerHud {
     const [head = "", ...rest] = entry.text.split("\n");
     const pin = this.hooks.pinScale();
     const top = entry.kind === "critical" ? CRITICAL_ROW : ROW;
-    const low = LOW.has(entry.kind);
-    const free = isCoarse() && BASE_W < BY_THUMBS && low ? BASE_W - THUMBS : BASE_W;
+    const wantsLow = LOW.has(entry.kind);
+    const free = isCoarse() && BASE_W < BY_THUMBS && wantsLow ? BASE_W - THUMBS : BASE_W;
     const x = free / 2;
     this.text
       .setText(head)
@@ -182,7 +182,10 @@ export class BannerHud {
 
     const tall = this.text.height + (rest.length > 0 ? this.sub.height + 3 : 0);
     const foot = BASE_H - gameInset(this.scene).bottom;
-    const row = low ? Math.min(foot - (BASE_H - LOW_ROW), foot - FOOT - tall) : top;
+    const lowRow = Math.min(foot - (BASE_H - LOW_ROW), foot - FOOT - tall);
+    const half = Math.max(this.text.width, this.sub.width) / 2;
+    const covers = this.hooks.occupied(x - half, lowRow, x + half, lowRow + tall);
+    const row = wantsLow && !covers ? lowRow : top;
     const y = (row - BASE_H / 2) * pin + BASE_H / 2;
     this.text.setY(y);
     this.sub.setY(y + (this.text.height + 3) * pin);

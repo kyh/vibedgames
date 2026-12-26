@@ -41,6 +41,7 @@ import type {
   Snapshot,
 } from "../net/snapshot.ts";
 import { RELICS } from "../data/relics.ts";
+import type { Relic } from "../data/relics.ts";
 import { BURST_KINDS } from "../render/bursts.ts";
 import type { BurstKind } from "../render/bursts.ts";
 import {
@@ -65,6 +66,7 @@ import { biomeOf, isBossNight } from "../sys/director.ts";
 import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { CheckpointSync } from "./checkpoint-sync.ts";
+import { LAST_CRACK } from "./combat.ts";
 import type { Combat } from "./combat.ts";
 import type { LastStand } from "./last-stand.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
@@ -76,6 +78,8 @@ const DRIFT_MS = 70;
 const DRIFT_SNAP = 160;
 const INBOX = 32;
 const STOMP_HUSH = 700;
+const AFTER_FIND = 80;
+const TAKEN = 56;
 
 const wentOff = (kind: EnemyKind, was: EnemyPose, is: EnemyPose) =>
   (was.state === "plunge" && is.state === "recover") ||
@@ -153,6 +157,7 @@ export class GuestSync {
   private cast: NetCast | null = null;
   private statusRef: JsonValue | undefined;
   private status: NetStatus | null = null;
+  private finds: { at: number; relic: Relic }[] = [];
   private bossFell = 0;
   private bossCracks = 0;
   private driftX = 0;
@@ -203,6 +208,7 @@ export class GuestSync {
    * are server time, so the host clock carries on whoever the host is; it
    * relearns the route itself when a new host or a reconnect changes it. */
   admit() {
+    this.finds = [];
     this.prediction.admit();
     this.remote.clear();
     this.remotePrev = null;
@@ -494,7 +500,7 @@ export class GuestSync {
     }
 
     if (this.room.guest.progressT >= 0) {
-      this.nameFound(c.relics);
+      this.nameFound(c.relics, c.t + AFTER_FIND);
     }
 
     this.room.guest.progressT = c.t;
@@ -504,15 +510,25 @@ export class GuestSync {
     return true;
   }
 
-  private nameFound(relics: readonly string[]) {
-    const { drawn } = this.seat.player;
+  private nameFound(relics: readonly string[], at: number) {
     const sold = new Set(this.room.merchantItems.map((m) => m.relic.id));
 
     for (const relic of RELICS) {
       if (relics.includes(relic.id) && !this.run.ownedRelics.has(relic.id) && !sold.has(relic.id)) {
-        this.siege.showRelic(relic, drawn.x, drawn.y - 12);
+        this.finds.push({ at, relic });
       }
     }
+  }
+
+  private showFinds(now: number) {
+    const drawnAt = this.remote.renderTime(now);
+    const { drawn } = this.seat.player;
+
+    for (const { relic } of this.finds.filter((f) => f.at <= drawnAt)) {
+      this.siege.showRelic(relic, drawn.x, drawn.y - 12);
+    }
+
+    this.finds = this.finds.filter((f) => f.at > drawnAt);
   }
 
   private hear({ tellings: n, told: code }: NetStatus) {
@@ -555,9 +571,9 @@ export class GuestSync {
   }
 
   private crackBoss(now: number, pose: BossPose) {
-    const step = Math.floor((now - this.bossFell) / 220);
+    const step = Math.min(LAST_CRACK, Math.floor((now - this.bossFell) / 220));
 
-    if (step > this.bossCracks && step < 8) {
+    if (step > this.bossCracks) {
       this.combat.bossCrackFx(pose.x, pose.y, step, bossKind(this.director.biome).tint);
     }
 
@@ -604,6 +620,10 @@ export class GuestSync {
       return;
     }
 
+    if (p.kind === "shard" && !this.taken(p.pose)) {
+      return;
+    }
+
     endDrop(this.scene, dropPose(p.kind, p.pose));
 
     if (p.kind === "meteor") {
@@ -612,6 +632,12 @@ export class GuestSync {
     } else if (p.kind === "shard") {
       sfx.shard("routine");
     }
+  }
+
+  private taken({ x, y }: ProjPose) {
+    return livePlayers(this.seat).some(
+      ({ drawn }) => Math.hypot(drawn.x - x, drawn.y - 11 - y) < TAKEN,
+    );
   }
 
   private applyEnemies(s: Snapshot, cast: NetCast, receivedAt: number) {
@@ -866,6 +892,7 @@ export class GuestSync {
     this.renderEnemies(now);
     this.renderBoss(now);
     this.renderProj(now);
+    this.showFinds(now);
   }
 
   private renderRemote(now: number) {

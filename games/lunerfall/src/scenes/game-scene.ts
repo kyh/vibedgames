@@ -651,6 +651,17 @@ export class GameScene extends Scene implements SceneHooks {
     return this.trailer.pinScale;
   }
 
+  occupied(left: number, top: number, right: number, bottom: number) {
+    const { scrollX: sx, scrollY: sy } = this.cameras.main;
+    const { drawn } = this.seat.player;
+    const hero = { x: drawn.x - sx, y: drawn.y - sy };
+
+    return (
+      (hero.x > left && hero.x < right && hero.y > top && hero.y - 24 < bottom) ||
+      this.room.grid.spikesInRect(left + sx, top + sy, right + sx, bottom + sy)
+    );
+  }
+
   trailerActive() {
     return this.trailer.active;
   }
@@ -1378,6 +1389,7 @@ export class GameScene extends Scene implements SceneHooks {
 
     this.hud.update({
       behind: this.behindHud(),
+      combo: this.run.combo >= 2,
       biomeName: biomePalette(biome).name,
       boss: boss ? { hpFrac: boss.hpFrac, name: bossKind(biome).name } : null,
       cooldown,
@@ -1398,6 +1410,10 @@ export class GameScene extends Scene implements SceneHooks {
       special,
       trial: this.trial(offer !== null),
     });
+
+    if (this.run.combo >= 2 && !this.trailer.active) {
+      this.chrome.comboText.setAlpha(this.hud.purseAlpha);
+    }
   }
 
   private trial(offered: boolean) {

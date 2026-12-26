@@ -171,7 +171,10 @@ const BURSTS: Record<BurstKind, (scene: Phaser.Scene, b: BurstAt) => void> = {
 
   open: (scene, { r, x, y }) => {
     debris(scene, x, y, FALL_COLOR[fallOf(r)], 12);
-    sfx.pickup("local");
+
+    if (fallOf(r) !== "relic") {
+      sfx.pickup("local");
+    }
   },
 
   prick: (scene, { x, y }) => {

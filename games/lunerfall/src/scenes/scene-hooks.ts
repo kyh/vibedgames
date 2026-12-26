@@ -26,6 +26,8 @@ export interface SceneHooks {
   simStep: (dt: number) => void;
   sampleInput: () => InputState;
   pinScale: () => number;
+  /** Something the player must see lies in this part of the view: spikes, or the hero. */
+  occupied: (left: number, top: number, right: number, bottom: number) => boolean;
   trailerActive: () => boolean;
 }
 

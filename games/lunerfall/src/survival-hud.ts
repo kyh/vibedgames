@@ -51,6 +51,8 @@ export type SurvivalHudState = Readonly<{
   offer: RelicOffer | null;
   /** What is on screen and matters more than the numbers over it: a corner thins while one is behind it. */
   behind: readonly HudShade[];
+  /** A combo is counting under the purse. */
+  combo: boolean;
 }>;
 
 /** A body's feet and its size, in view px. */
@@ -276,14 +278,19 @@ export class SurvivalHud {
     }
   }
 
-  private thin(behind: readonly HudShade[], dt: number) {
+  /** How far the purse's corner has thinned; the combo under it thins with it. */
+  get purseAlpha() {
+    return this.right.box.alpha;
+  }
+
+  private thin({ behind, combo }: SurvivalHudState, dt: number) {
     const { left, right, top } = this.inset;
     const half = BOSS_W / 2;
 
     const spans = [
       [this.left, 0, left + 13 + METER_W + 62, top + 32],
       [this.middle, BASE_W / 2 - half, BASE_W / 2 + half, top + 30],
-      [this.right, BASE_W - 84 - right, BASE_W, top + this.band + 32],
+      [this.right, BASE_W - 84 - right, BASE_W, top + this.band + (combo ? 54 : 32)],
     ] as const;
 
     for (const [{ box }, from, to, foot] of spans) {
@@ -307,7 +314,7 @@ export class SurvivalHud {
     const { now } = this.scene.time;
     const dt = Math.min(0.1, Math.max(0, (now - this.lastAt) / 1000));
     this.lastAt = now;
-    this.thin(state.behind, dt);
+    this.thin(state, dt);
     this.drawHearts(state.hearts, state.maxHearts);
     this.drawSpecial(state.special, state.cooldown, {
       rows: Math.max(1, Math.ceil(state.maxHearts / HEARTS_ROW)),

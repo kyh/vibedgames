@@ -511,7 +511,7 @@ export class EnemyBody {
         this.raiseCd = RAISE_REST;
         this.setState("chase");
       }
-    } else if (this.state === "chase" && this.raiseCd <= 0 && this.overT >= notice) {
+    } else if (this.state === "chase" && this.raiseCd <= 0 && over && this.overT >= notice) {
       this.leap = null;
       this.setState("raise");
     }

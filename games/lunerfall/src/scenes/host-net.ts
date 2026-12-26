@@ -309,7 +309,7 @@ export class HostNet {
       sfx.door("local");
     } else {
       this.banners.dismiss("PARTNER LEFT");
-      this.banners.show("PARTNER JOINED", 1000, "status");
+      this.banners.show("PARTNER JOINED", 1200, "critical");
     }
   }
 

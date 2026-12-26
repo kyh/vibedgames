@@ -60,7 +60,10 @@ const CLAIM_REACH = 28;
 const SIGHT_X = 226;
 const SIGHT_Y = 128;
 const SIGHT_IN = 10;
-const LAST_CRACK = 4;
+
+/** The blow a falling boss goes out on. */
+export const LAST_CRACK = 4;
+
 const SURGE_CLIMB = 20;
 const SURGE_FALL = 260;
 const SLAM_REACH = 18;
