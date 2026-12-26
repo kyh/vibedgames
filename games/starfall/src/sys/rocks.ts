@@ -444,6 +444,7 @@ export class Rocks {
       broke: got.broke.map((idx) => nodeSpot(idx)),
       out,
       radius: r,
+      solid: (px, py) => this.terrain.solidAt(px, py),
       x,
       y,
     });

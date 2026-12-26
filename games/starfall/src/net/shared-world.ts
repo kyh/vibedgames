@@ -33,6 +33,7 @@ export const emptyShared: () => SharedState = () => ({
   playW: WORLD_W,
   pulls: [],
   rockSeed: null,
+  round: 0,
   roundBossIdx: -1,
   shards: [],
   ufo: null,
@@ -52,6 +53,7 @@ export const adoptShared = (target: SharedState, next: SharedState) => {
   target.playW = next.playW;
   target.pulls = next.pulls;
   target.rockSeed = next.rockSeed;
+  target.round = next.round;
   target.roundBossIdx = next.roundBossIdx;
   target.shards = next.shards;
   target.ufo = next.ufo;

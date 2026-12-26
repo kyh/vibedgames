@@ -28,6 +28,7 @@ interface Shooter {
   beams: Beam[];
   turret: Turret | null;
   at: number | null;
+  round: number;
 }
 
 export interface RemoteFireDeps {
@@ -110,6 +111,12 @@ export class RemoteFire {
         sh.queue.length = 0;
         sh.at = null;
         continue;
+      }
+
+      if (st.round !== sh.round) {
+        sh.round = st.round;
+        sh.beams = [];
+        sh.turret = null;
       }
 
       const at = this.roster.renderTime(id, perfNow);
@@ -206,6 +213,7 @@ export class RemoteFire {
           local: false,
         },
         queue: [],
+        round: 0,
         turret: null,
       };
       this.shooters.set(id, sh);

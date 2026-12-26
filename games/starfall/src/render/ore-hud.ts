@@ -1,4 +1,4 @@
-import { ORE_SPECS, holdTotal } from "../shared/ore.ts";
+import { ORE_IRON, ORE_SPECS, holdTotal } from "../shared/ore.ts";
 import type { Hold } from "../shared/ore.ts";
 import { hexCss } from "./tint.ts";
 
@@ -10,18 +10,17 @@ export class OreHud {
 
   private readonly cells = new Map<number, { el: HTMLElement; count: Text }>();
 
-  private readonly shown = new Map<number, number>();
-
   private readonly poppedAt = new Map<number, number>();
 
-  update(hold: Hold, active: boolean, now: number) {
+  /** `goal`: iron the first upgrade takes, until something is bought. */
+  update(hold: Hold, active: boolean, now: number, goal: number | null) {
     const { root } = this;
 
     if (!root) {
       return;
     }
 
-    const hidden = !active || holdTotal(hold) === 0;
+    const hidden = !active || (goal === null && holdTotal(hold) === 0);
 
     if (root.hidden !== hidden) {
       root.hidden = hidden;
@@ -31,11 +30,14 @@ export class OreHud {
       const n = hold.get(kind) ?? 0;
       const cell = this.cells.get(kind) ?? this.makeCell(root, kind, spec.name, spec.tint);
 
-      if (n !== (this.shown.get(kind) ?? -1)) {
-        this.shown.set(kind, n);
-        cell.count.data = String(n);
-        cell.el.hidden = n === 0;
-        cell.el.style.display = n === 0 ? "none" : "";
+      const toward = kind === ORE_IRON ? goal : null;
+      const text = toward === null ? String(n) : `${n}/${toward} IRON TO UPGRADE`;
+
+      if (cell.count.data !== text) {
+        const bare = n === 0 && toward === null;
+        cell.count.data = text;
+        cell.el.hidden = bare;
+        cell.el.style.display = bare ? "none" : "";
         cell.el.classList.toggle("pop", n > 0);
         this.poppedAt.set(kind, now);
       } else if (now - (this.poppedAt.get(kind) ?? 0) > POP_MS) {
@@ -48,7 +50,7 @@ export class OreHud {
     const el = document.createElement("span");
     const dot = document.createElement("i");
     dot.style.background = hexCss(tint);
-    const count = document.createTextNode("0");
+    const count = document.createTextNode("");
     el.title = name.toLowerCase();
     el.append(dot, count);
     root.append(el);

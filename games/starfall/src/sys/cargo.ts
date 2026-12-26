@@ -1,6 +1,6 @@
 import { sfx } from "../audio/sfx.ts";
 import type { HostIntents } from "../net/intents.ts";
-import { SALVAGE_MULT } from "../shared/constants.ts";
+import { SALVAGE_MULT, SPILL_LIFETIME_MS } from "../shared/constants.ts";
 import { ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
 import { oreYield, spillHold } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -20,6 +20,15 @@ export interface OreFlight {
   at: number;
 }
 
+/** What I dropped where I died, and when it burns out. */
+export interface Wreck {
+  x: number;
+  y: number;
+  count: number;
+  at: number;
+  until: number;
+}
+
 export interface CargoDeps {
   pilot: Pilot;
   intents: HostIntents;
@@ -32,6 +41,9 @@ export class Cargo {
 
   /** Pieces the last death dropped (the recovery card says so). */
   lastSpill = 0;
+
+  /** Where the last death dropped it, until it is gone. */
+  wreck: Wreck | null = null;
 
   private lastBankedAt = 0;
 
@@ -52,6 +64,7 @@ export class Cargo {
   restart() {
     this.flights = [];
     this.lastSpill = 0;
+    this.wreck = null;
   }
 
   /** A piece in reach starts for the hull: at once, before its claim is
@@ -95,7 +108,7 @@ export class Cargo {
   }
 
   /** I died here: the hold breaks open for anyone to grab. */
-  spill() {
+  spill(now: number) {
     const { hold, shipX, shipY, tiers } = this.pilot;
     const lost = spillHold(tiers, hold);
     this.lastSpill = 0;
@@ -106,6 +119,13 @@ export class Cargo {
 
     if (this.lastSpill > 0) {
       this.intents.spill(shipX, shipY, lost);
+      this.wreck = {
+        at: now,
+        count: this.lastSpill,
+        until: now + SPILL_LIFETIME_MS,
+        x: shipX,
+        y: shipY,
+      };
     }
   }
 }

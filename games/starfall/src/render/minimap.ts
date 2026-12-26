@@ -84,6 +84,15 @@ export const drawMinimapShops = (
   }
 };
 
+/** Where my last death dropped its ore. */
+export const drawMinimapWreck = (g: Phaser.GameObjects.Graphics, at: Vec, m: MinimapFrame) => {
+  const x = m.x0 + at.x * m.sx;
+  const y = m.y0 + at.y * m.sy;
+  g.fillStyle(0xff_d1_66, 1);
+  g.fillTriangle(x, y - 4, x + 4, y, x, y + 4);
+  g.fillTriangle(x, y - 4, x - 4, y, x, y + 4);
+};
+
 /** Item dot in its tint; boosters are 2px diamonds so the third shell shape
  *  reads on the minimap too. */
 export const drawMinimapItem = (g: Phaser.GameObjects.Graphics, it: ItemState, m: MinimapFrame) => {

@@ -20,8 +20,8 @@ import {
   SINGULARITY_PULL_RANGE,
   asteroidUnitVerts,
 } from "../shared/constants.ts";
-import { ORE_SPECS } from "../shared/ore.ts";
-import type { EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
+import { ORE_CORE, ORE_SPECS, holdTotal } from "../shared/ore.ts";
+import type { Vec, EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
 import { PATH_SPECS, scentsOre } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -109,6 +109,7 @@ export const NO_PIPS: readonly PipTarget[] = [];
 
 const SCENT_MIN_ORE = 10;
 const SCENT_MAX = 3;
+const CORE_LOOK_MS = 1500;
 const RAIDER_TINT = PATH_SPECS.raider.tint;
 
 export const SPLINTER_LIFE_MS = 7000;
@@ -193,6 +194,10 @@ export class WorldView {
   private readonly host: HostDirector;
 
   private readonly rocks: Rocks;
+
+  private core: Vec | null = null;
+
+  private coreLookAt = 0;
 
   private readonly hooks: WorldViewHooks;
 
@@ -658,13 +663,28 @@ export class WorldView {
     }
   }
 
+  private nearCore(now: number) {
+    if (now >= this.coreLookAt) {
+      this.coreLookAt = now + CORE_LOOK_MS;
+      const { shipX, shipY } = this.pilot;
+      this.core = this.rocks.terrain.nearestSeam(shipX, shipY, ORE_CORE);
+    }
+
+    const at = this.core;
+    const tint = ORE_SPECS.get(ORE_CORE)?.tint ?? RAIDER_TINT;
+
+    return at ? [{ glyph: "diamond", tint, x: at.x, y: at.y } satisfies PipTarget] : [];
+  }
+
   private loadedRivals() {
     const { myId, peerStates } = this.link;
     const out: (PipTarget & { hold: number })[] = [];
 
     for (const [id, st] of peerStates) {
-      if (id !== myId && st?.alive === true && st.hold >= SCENT_MIN_ORE) {
-        out.push({ glyph: "diamond", hold: st.hold, tint: RAIDER_TINT, x: st.x, y: st.y });
+      const hold = st?.alive === true ? holdTotal(st.hold) : 0;
+
+      if (st && id !== myId && hold >= SCENT_MIN_ORE) {
+        out.push({ glyph: "diamond", hold, tint: RAIDER_TINT, x: st.x, y: st.y });
       }
     }
 
@@ -696,7 +716,7 @@ export class WorldView {
     }
 
     if (scentsOre(this.pilot.tiers)) {
-      targets.push(...this.loadedRivals());
+      targets.push(...this.loadedRivals(), ...this.nearCore(now));
     }
 
     const tSec = Math.max(0, (now - this.rocks.roundStart) / 1000);

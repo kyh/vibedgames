@@ -4,6 +4,7 @@ import type { Vec } from "../shared/constants.ts";
 import { SHOP_R } from "../shared/terrain.ts";
 import type { Shops } from "../sys/shops.ts";
 import { drawArrow, edgeSpot } from "./edge-pips.ts";
+import type { EdgeLane } from "./edge-lane.ts";
 import type { EdgeSpot } from "./edge-pips.ts";
 import { SHOP_TINT } from "./tint.ts";
 import { strokeRegularPolygon } from "./vector-shapes.ts";
@@ -89,6 +90,8 @@ export class ShopView {
 
   private readonly shops: Shops;
 
+  private readonly lane: EdgeLane;
+
   private stations: Station[] = [];
 
   private built: readonly Vec[] = [];
@@ -97,7 +100,8 @@ export class ShopView {
 
   private readonly name: Phaser.GameObjects.Text;
 
-  constructor(scene: Phaser.Scene, shops: Shops) {
+  constructor(scene: Phaser.Scene, shops: Shops, lane: EdgeLane) {
+    this.lane = lane;
     this.scene = scene;
     this.shops = shops;
     this.arrows = scene.add.graphics().setDepth(ARROW_DEPTH);
@@ -159,18 +163,19 @@ export class ShopView {
       return;
     }
 
-    for (const spot of this.built) {
-      const at = spot === near.spot ? null : edgeSpot(cam.worldView, s, spot);
-
-      if (at) {
-        drawArrow(this.arrows, at, FAR_ARROW * s, SHOP_TINT, 0.42);
-      }
-    }
-
     const at = edgeSpot(cam.worldView, s, near.spot);
 
     if (at) {
-      this.leadNearest(at, near.dist, s, now);
+      this.leadNearest(this.lane.place(at, NEAR_ARROW * 1.6 * s), near.dist, s, now);
+    }
+
+    for (const spot of this.built) {
+      const far = spot === near.spot ? null : edgeSpot(cam.worldView, s, spot);
+
+      if (far) {
+        const room = FAR_ARROW * 1.4 * s;
+        drawArrow(this.arrows, this.lane.place(far, room), FAR_ARROW * s, SHOP_TINT, 0.42);
+      }
     }
   }
 

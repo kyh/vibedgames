@@ -282,6 +282,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       const now = simNow();
       scene.shield.shieldHp = Math.min(scene.shield.overhealMax, hp);
       scene.shield.lastDamageAt = now;
+      scene.pilot.foughtAt = now;
       scene.shield.regenActive = false;
 
       if (scene.shield.shieldHp <= 0 && scene.pilot.alive) {

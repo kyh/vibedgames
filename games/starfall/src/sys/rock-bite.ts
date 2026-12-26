@@ -44,11 +44,19 @@ const BITES = new Map<string, RockBite>([
 ]);
 
 const GUN_BITE = bite(37, 70);
+const GUN_VOLLEY_POWER = 0.29;
 
 /** The widest cut any weapon makes. */
 export const WIDEST_BITE = Math.max(...Array.from(BITES.values(), (b) => b.radius));
 
 export const rockBite = (w: Weapon) => BITES.get(w.name) ?? GUN_BITE;
 
-/** Hardness a shot wears away at the middle of its cut. */
-export const bitePower = (w: Weapon) => Math.round(rockBite(w).perPower * w.power);
+/** Hardness a shot wears away at the middle of its cut. The ship's own gun
+ *  shares one volley's worth between its barrels: more of them fight harder,
+ *  and digging is the MINER's. */
+export const bitePower = (w: Weapon) => {
+  const { perPower } = rockBite(w);
+  const own = !BITES.has(w.name) && w.pellets > 1;
+
+  return Math.round(perPower * (own ? GUN_VOLLEY_POWER / w.pellets : w.power));
+};

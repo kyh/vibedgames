@@ -629,6 +629,7 @@ export class WorldSync {
       w.roundBossIdx = bossIdx;
     }
 
+    w.round = wireNum(s.round) ?? 0;
     w.rockSeed = wireNum(s[ROCK_SEED_KEY]);
     const playW = wireNum(s.playW);
 

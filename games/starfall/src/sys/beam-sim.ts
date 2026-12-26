@@ -13,6 +13,7 @@ import {
   MINE_TRIGGER_RADIUS,
   SHIP_RADIUS,
   SINGULARITY_PULL_MS,
+  exposed,
 } from "../shared/constants.ts";
 import type { SharedState, Vec, Weapon } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
@@ -534,7 +535,8 @@ export class BeamSim {
       if (
         t >= this.pilot.invulnUntil &&
         t >= this.hooks.phasedUntil() &&
-        dist2(this.pilot.shipX, this.pilot.shipY, x, y) <= r2
+        dist2(this.pilot.shipX, this.pilot.shipY, x, y) <= r2 &&
+        this.rocks.terrain.shopAt(this.pilot.shipX, this.pilot.shipY) === null
       ) {
         return true;
       }
@@ -545,7 +547,7 @@ export class BeamSim {
         continue;
       }
 
-      if (!st || !st.alive || st.invuln || st.shieldMod?.phased === true) {
+      if (!st || !exposed(st) || this.rocks.terrain.shopAt(st.x, st.y)) {
         continue;
       }
 

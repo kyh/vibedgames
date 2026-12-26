@@ -1,5 +1,6 @@
 import type { Player } from "@vibedgames/multiplayer";
 import { SHIELD_MAX, SHIELD_MOD_KINDS } from "../shared/constants.ts";
+import { unpackHold } from "../shared/ore.ts";
 import { unpackTiers } from "../shared/upgrades.ts";
 
 /** One entry of a peer's wire-state record — the multiplayer owner contract
@@ -58,11 +59,12 @@ export const readNetState = (player: Player | undefined) => {
     alive: s.alive !== false,
     angle,
     invuln: s.invuln === true,
-    hold: wireNum(s.hold) ?? 0,
+    hold: unpackHold(wireNum(s.hold) ?? 0),
     magnet: s.magnet === true,
     nitro: s.nitro === true,
     overHp: wireNum(s.overHp) ?? 0,
     present: s.present !== false,
+    round: wireNum(s.round) ?? 0,
     roundScore: wireNum(s.roundScore) ?? 0,
     shieldHp: wireNum(s.shieldHp) ?? SHIELD_MAX,
     shieldMod: readShieldMod(s),

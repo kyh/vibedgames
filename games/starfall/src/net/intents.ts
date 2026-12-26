@@ -18,6 +18,8 @@ export interface IntentBatch {
   pulls: { x: number; y: number; ms: number }[];
   /** What the sender's death dropped, and where. */
   spill: Spill | null;
+  /** The round the sender was in. */
+  round: number;
 }
 
 export interface Spill {
@@ -138,7 +140,7 @@ export const readIntents = (payload: WireValue) => {
     }
   }
 
-  return { hits, pulls, shots: strings(p.c), spill: readSpill(p.o) };
+  return { hits, pulls, round: wireNum(p.n) ?? 0, shots: strings(p.c), spill: readSpill(p.o) };
 };
 
 /** The per-frame outbox. Producers queue; the scene flushes once per frame. */
@@ -178,8 +180,8 @@ export class HostIntents {
     this.dropped = [q1(x), q1(y), ...Array.from(ORE_SPECS.keys(), (kind) => ore.get(kind) ?? 0)];
   }
 
-  /** Send this frame's batch (if any) and start a new one. */
-  flush(link: Link) {
+  /** Send this frame's batch (if any), all of it from `round`, and start a new one. */
+  flush(link: Link, round: number) {
     const quiet = this.hits.length + this.shots.length + this.pulls.length === 0;
 
     if (quiet && this.dropped === null) {
@@ -202,6 +204,7 @@ export class HostIntents {
 
     if (this.dropped !== null) {
       batch.o = this.dropped;
+      batch.n = round;
     }
 
     this.hits = [];

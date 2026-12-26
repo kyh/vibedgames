@@ -70,6 +70,8 @@ const ZERO_RUN = "!";
 
 const CODES = new Map(ALPHABET.split("").map((c, i) => [c, i] as const));
 
+const SEAM_STRIDE = 3;
+
 /** A piece of ore floating free, where its rock was cut away. */
 export interface LooseOre {
   readonly idx: number;
@@ -422,6 +424,32 @@ export class Terrain {
     }
 
     return this.ore[j * GRID + i] ?? 0;
+  }
+
+  /** The nearest seam of one ore still in the rock, or null. Looks at every
+   *  third node of the whole map: ask now and then, not every frame. */
+  nearestSeam(x: number, y: number, kind: number) {
+    let best: Vec | null = null;
+    let bestDist = Infinity;
+
+    for (let j = 0; j < GRID; j += SEAM_STRIDE) {
+      for (let i = 0; i < GRID; i += SEAM_STRIDE) {
+        const idx = j * GRID + i;
+
+        if (this.ore[idx] !== kind || this.node(i, j) <= 0) {
+          continue;
+        }
+
+        const dist = Math.hypot(nodeX(idx) - x, nodeY(idx) - y);
+
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = nodeSpot(idx);
+        }
+      }
+    }
+
+    return best;
   }
 
   /** First rock on the way from one point to another, or null. */

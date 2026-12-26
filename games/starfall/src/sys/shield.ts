@@ -64,7 +64,7 @@ import type {
   SharedState,
   Vec,
 } from "../shared/constants.ts";
-import { ramsAlways, shieldMax, shieldRegen } from "../shared/upgrades.ts";
+import { ramsAlways, regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { beamHitSeg } from "./beam.ts";
@@ -75,6 +75,8 @@ import type { Progression } from "./progression.ts";
 import type { RemoteFire } from "./remote-fire.ts";
 import type { ShooterHits } from "./shooter-hits.ts";
 import type { Weapons } from "./weapons.ts";
+
+const RAM_ROCK_SPEED = 40;
 
 /** Scene lookups + the late-built net push the shield needs. */
 export interface ShieldHooks {
@@ -259,6 +261,14 @@ export class Shield {
     );
   }
 
+  /** Flying hard enough to go through rock. A TANK built for it needs far less
+   *  of a run-up than the RAM pickup does. */
+  ramsRock() {
+    const { shipVX, shipVY, tiers } = this.pilot;
+
+    return this.ramArmed() || (ramsAlways(tiers) && Math.hypot(shipVX, shipVY) > RAM_ROCK_SPEED);
+  }
+
   private reflectArmed() {
     return this.shieldMod === "reflect" && this.shieldHp > REFLECT_MIN_SHIELD;
   }
@@ -351,6 +361,7 @@ export class Shield {
       this.phaseReadyAt = now + PHASE_COOLDOWN_MS;
       this.shieldHp -= Math.min(PHASE_COST, Math.max(0, this.shieldHp - 1));
       this.lastDamageAt = now;
+      this.pilot.foughtAt = now;
       this.regenActive = false;
       this.shieldBreakFx(now);
       sfx.play("shield_break", { gain: 0.6, rate: 1.25 });
@@ -382,6 +393,7 @@ export class Shield {
 
     this.shieldHp -= rest;
     this.lastDamageAt = now;
+    this.pilot.foughtAt = now;
     this.regenActive = false;
 
     if (this.shieldHp <= 0 && this.link.trailer?.deathless === true) {
@@ -424,7 +436,8 @@ export class Shield {
       this.shieldHp = Math.max(this.max, this.shieldHp - SIPHON_OVERHEAL_DECAY_PER_S * dt);
     }
 
-    const delay = this.shieldMod === "aegis" ? AEGIS_REGEN_DELAY_MS : SHIELD_REGEN_DELAY_MS;
+    const wait = this.shieldMod === "aegis" ? AEGIS_REGEN_DELAY_MS : SHIELD_REGEN_DELAY_MS;
+    const delay = wait * regenWait(this.pilot.tiers);
 
     if (this.shieldHp < this.max && now - this.lastDamageAt >= delay) {
       if (!this.regenActive) {
@@ -906,7 +919,7 @@ export class Shield {
     this.pilot.invulnUntil = 0;
     this.weapons.beams = [];
     this.weapons.sentry = null;
-    this.cargo.spill();
+    this.cargo.spill(now);
     this.pilot.specialBase = null;
     this.pilot.weaponUntil = 0;
     this.progress.applyBaseLoadout(now);

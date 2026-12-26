@@ -147,8 +147,6 @@ export class HostDirector {
   /** False until our first hostTick — promotion stamps the spawn clocks. */
   wasHost = false;
 
-  private round = 0;
-
   private lastBreatherDespawnAt = 0;
 
   private debuted = new Set<EnemyKind>();
@@ -213,7 +211,7 @@ export class HostDirector {
   /** A new round's map is up: nothing of the last one is left on it. */
   turnRound(now: number) {
     const w = this.world;
-    this.round = this.rocks.round;
+    w.round = this.rocks.round;
     w.asteroids = [];
     w.enemies = [];
     w.enemyShots = [];
@@ -242,7 +240,7 @@ export class HostDirector {
       this.hostAdoptClocks(now);
     }
 
-    if (this.round !== this.rocks.round) {
+    if (this.world.round !== this.rocks.round) {
       this.turnRound(now);
     }
 
@@ -303,7 +301,6 @@ export class HostDirector {
 
   private hostAdoptClocks(now: number) {
     this.wasHost = true;
-    this.round = this.rocks.round;
     this.lastAsteroidSpawnAt = now;
     this.lastEnemySpawnAt = now;
     const b = this.world.beacon;

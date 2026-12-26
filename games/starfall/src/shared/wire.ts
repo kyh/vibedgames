@@ -1,4 +1,5 @@
 import type { PlayerNetState } from "./constants.ts";
+import { packHold } from "./ore.ts";
 import { packTiers } from "./upgrades.ts";
 
 /** 0.1px — positions. */
@@ -17,7 +18,7 @@ export const playerToWire = (s: PlayerNetState) => ({
   alive: s.alive,
   angle: q2(s.angle),
   invuln: s.invuln,
-  hold: s.hold,
+  hold: packHold(s.hold),
   magnet: s.magnet,
   mod: s.shieldMod?.kind ?? "",
   modOn: s.shieldMod?.active === true,
@@ -25,6 +26,7 @@ export const playerToWire = (s: PlayerNetState) => ({
   overHp: s.overHp,
   phased: s.shieldMod?.phased === true,
   present: s.present,
+  round: s.round,
   roundScore: s.roundScore,
   shieldHp: s.shieldHp,
   streak: s.streak,

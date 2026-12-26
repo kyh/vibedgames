@@ -18,6 +18,27 @@ export const ORE_SPECS: ReadonlyMap<number, OreSpec> = new Map([
 /** What a ship carries: how much of each ore, by kind. */
 export type Hold = Map<number, number>;
 
+const PACK_STEP = 1000;
+
+/** A hold as one number, for the wire: up to 999 of each kind. */
+export const packHold = (hold: Hold) =>
+  [...ORE_SPECS.keys()].reduceRight(
+    (sum, kind) => sum * PACK_STEP + Math.min(PACK_STEP - 1, hold.get(kind) ?? 0),
+    0,
+  );
+
+export const unpackHold = (packed: number) => {
+  const hold: Hold = new Map();
+  let rest = Math.max(0, Math.floor(packed));
+
+  for (const kind of ORE_SPECS.keys()) {
+    hold.set(kind, rest % PACK_STEP);
+    rest = Math.floor(rest / PACK_STEP);
+  }
+
+  return hold;
+};
+
 export const holdTotal = (hold: Hold) => {
   let sum = 0;
 

@@ -25,8 +25,9 @@ import {
   POINTS,
   asteroidDestroyedBy,
   enemyPoints,
+  exposed,
 } from "../shared/constants.ts";
-import type { SharedState, Vec, Weapon } from "../shared/constants.ts";
+import type { SharedState, Vec, Weapon, PlayerNetState } from "../shared/constants.ts";
 import { rand } from "../shared/rng.ts";
 import { digBore, gunLevel } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
@@ -45,6 +46,8 @@ import type { FireKind, FireSpec } from "./volley.ts";
 
 /** Scene input + late-built collaborators weapons reports into. */
 export interface WeaponsHooks {
+  /** In a shop: nothing of mine opens fire. */
+  docked: () => boolean;
   /** Scene input: is the trigger held this frame. */
   isFiring: () => boolean;
   /** Built after weapons; resolved at call time. */
@@ -230,6 +233,8 @@ export class Weapons {
 
   /** One volley of the current weapon (pellets / arc cast / mine / nova). */
   fireWeapon(now: number) {
+    this.pilot.foughtAt = now;
+
     const nose = {
       x: this.pilot.shipX + Math.cos(this.pilot.shipAngle) * SHIP_RADIUS,
       y: this.pilot.shipY + Math.sin(this.pilot.shipAngle) * SHIP_RADIUS,
@@ -275,7 +280,7 @@ export class Weapons {
       if (cluster) {
         for (let i = 1; i < cluster.missiles; i += 1) {
           this.clock.delayedCall(cluster.staggerMs * i, () => {
-            if (this.pilot.alive && this.pilot.spawned) {
+            if (this.pilot.alive && this.pilot.spawned && !this.hooks.docked()) {
               this.fire(this.volleySpec(simNow(), w));
             }
           });
@@ -469,7 +474,7 @@ export class Weapons {
       return;
     }
 
-    if (now < s.nextFireAt) {
+    if (now < s.nextFireAt || this.hooks.docked()) {
       return;
     }
 
@@ -726,6 +731,10 @@ export class Weapons {
     this.pilot.kickY -= Math.sin(this.pilot.shipAngle) * px;
   }
 
+  private exposed(st: PlayerNetState) {
+    return exposed(st) && this.rocks.terrain.shopAt(st.x, st.y) === null;
+  }
+
   private acquireHomingTarget(nose: Vec, range: number) {
     const half = (HOMING_LOCK_CONE_DEG / 2) * DEG;
 
@@ -766,7 +775,7 @@ export class Weapons {
         continue;
       }
 
-      if (!st || !st.alive || st.invuln || st.shieldMod?.phased === true) {
+      if (!st || !this.exposed(st)) {
         continue;
       }
 
@@ -912,7 +921,7 @@ export class Weapons {
         continue;
       }
 
-      if (st && st.alive && !st.invuln && st.shieldMod?.phased !== true) {
+      if (st && this.exposed(st)) {
         out.push({ ref: { id, kind: "player" }, x: st.x, y: st.y });
       }
     }

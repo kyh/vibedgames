@@ -1,5 +1,6 @@
 import { now as simNow } from "./clock.ts";
 import { ORE_CORE, ORE_IRON, ORE_LUMEN } from "./ore.ts";
+import type { Hold } from "./ore.ts";
 import { rand } from "./rng.ts";
 import type { Tiers } from "./upgrades.ts";
 
@@ -159,7 +160,7 @@ export const ITEM_STACK_CAP_MS = 60_000;
 export const SHARD_LIFETIME_MS = 14_000;
 
 /** What a dead ship drops drifts longer: worth a detour, and worth a fight. */
-export const SPILL_LIFETIME_MS = 30_000;
+export const SPILL_LIFETIME_MS = 45_000;
 
 /** Pieces a dead ship's hold breaks into, at most. */
 export const SPILL_PIECES_MAX = 15;
@@ -352,6 +353,10 @@ const baseWeaponTint = (L: number) => {
   return 0xff_ff_ff;
 };
 
+const BARREL_POWER = [0.25, 0.22, 0.24] as const;
+
+const SPECIAL_MULT = [1, 1.5, 2.1, 2.4] as const;
+
 /** The gun a ship has without a pickup. The fourth level fires what the third
  *  does, right through whatever it hits. */
 export const baseWeaponForLevel: (level: number) => Weapon = (level) => {
@@ -360,12 +365,12 @@ export const baseWeaponForLevel: (level: number) => Weapon = (level) => {
 
   return {
     ...WEAPON_DEFAULT,
-    intervalMs: Math.round(250 - 26 * (barrels - 1)),
+    intervalMs: 250 - 20 * (barrels - 1),
     jitterDeg: L >= 3 ? 2 : 1,
     mirror: false,
     name: GUN_NAMES[L - 1] ?? "BEAM",
     pellets: barrels,
-    power: 0.25 + 0.075 * (barrels - 1),
+    power: BARREL_POWER[barrels - 1] ?? 0.25,
     sfx: "pulse",
     spreadDeg: (barrels - 1) * 7,
     through: L >= 4,
@@ -374,12 +379,12 @@ export const baseWeaponForLevel: (level: number) => Weapon = (level) => {
   };
 };
 
-/** What each gun level multiplies a PICKED-UP special weapon by, so GUNNER
- *  tiers count whatever is loaded. */
+/** What each gun level multiplies a PICKED-UP special weapon by: about what the
+ *  bought gun gains, so a pickup stays worth taking all the way up. */
 export const weaponLevelMult = (level: number) => {
   const L = Math.max(1, Math.min(GUN_LEVEL_MAX, Math.round(level)));
 
-  return 1 + (L - 1) * 0.18;
+  return SPECIAL_MULT[L - 1] ?? 1;
 };
 
 /** Return a level-scaled clone of a special weapon (more power + a bit faster).
@@ -1272,7 +1277,7 @@ export const ROUND_LENGTH_S = 600;
 export const ROUND_BOSS_AT_S = 405;
 
 /** Recap banner show length at each boundary (non-blocking DOM). */
-export const ROUND_RECAP_SHOW_S = 10;
+export const ROUND_RECAP_SHOW_S = 6;
 
 /** Standings pulse length at each ROUND_PULSE_AT_S beat. */
 export const ROUND_PULSE_S = 5;
@@ -1544,6 +1549,16 @@ export const WORLD_NET_HZ = 20;
  *  (net/peer-roster.ts). */
 export const REMOTE_RENDER_DELAY_MS = 100;
 
+/** A ship a rival can hit: flying, and neither fresh nor phased. */
+export const exposed = (st: PlayerNetState) =>
+  st.alive && !st.invuln && st.shieldMod?.phased !== true;
+
+/** A shop shelters a ship this long after it last fired or was hit. */
+export const SHOP_GUARD_MS = 2000;
+
+/** Pausing online this soon after a fight counts as a death. */
+export const PAUSE_FIGHT_MS = 5000;
+
 /** Interest radius (px, on the player-state `x`/`y`): two players farther
  *  apart stop receiving each other's state — the host still sees everyone.
  *  The widest view served, 3840×2160 at zoom 1, reaches 2203 px to its
@@ -1694,6 +1709,9 @@ export type SharedState = {
    *  the first spawn; lives here so a migrated host never double-guarantees.
    *  Absent on legacy snapshots → the local copy's value carries over. */
   roundBossIdx: number;
+  /** The round everything here belongs to: a host that finds another one up
+   *  clears it all away. */
+  round: number;
   /** Play-area bounds (host-owned). All clients clamp/spawn/cull/render the
    *  barrier to these so they agree: the whole map, or the trailer's stage. */
   playW: number;
@@ -1742,8 +1760,10 @@ export type PlayerNetState = {
   invuln: boolean;
   /** Upgrades bought: what the hull shows and what the guns do. */
   tiers: Tiers;
-  /** Pieces of ore aboard. */
-  hold: number;
+  /** Ore aboard, by kind. */
+  hold: Hold;
+  /** The round this ship is in: a new one is a new ship. */
+  round: number;
   streak: number;
   /** dir-006 round chase: pts this round (accrues with runPoints pre-cap-
    *  discard, owner-reset at each boundary). Pure scoreboard — confers zero

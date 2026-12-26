@@ -2,7 +2,6 @@ import { FixedRate } from "@vibedgames/multiplayer";
 import { now as simNow } from "../shared/clock.ts";
 import { PLAYER_NET_HZ, POINTS, entityId } from "../shared/constants.ts";
 import type { BoostNetState, PlayerNetState, SharedState } from "../shared/constants.ts";
-import { holdTotal } from "../shared/ore.ts";
 import { playerToWire } from "../shared/wire.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -98,11 +97,12 @@ export class PlayerNet {
       alive: this.pilot.alive,
       angle: this.pilot.shipAngle,
       invuln: now < this.pilot.invulnUntil,
-      hold: holdTotal(this.pilot.hold),
+      hold: this.pilot.hold,
       magnet: boosts.has("magnet"),
       nitro: boosts.has("nitro"),
       overHp: Math.max(0, Math.round(this.shield.overHp)),
       present: this.pilot.spawned,
+      round: this.rocks.round,
       roundScore: Math.round(this.progress.roundScore),
       shieldHp: Math.max(0, Math.round(this.shield.shieldHp)),
       shieldMod: this.shield.shieldModNetState(now),
@@ -163,7 +163,7 @@ export class PlayerNet {
 
     const now = simNow();
 
-    if (batch.spill) {
+    if (batch.spill && batch.round === this.rocks.round) {
       this.hostCombat.hostSpill(from, batch.spill, now);
     }
 

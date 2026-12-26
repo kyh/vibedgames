@@ -45,7 +45,7 @@ import type { WireRecord, WireValue } from "./wire-read.ts";
  *   so the whole set goes each share, as an array (the smallest whole). It
  *   goes even when empty: its `t` is the share's stamp, which times the
  *   host's stream on every guest (net/world-sync.ts).
- * - `playW`, `playH`, `roundBossIdx`: primitives.
+ * - `playW`, `playH`, `round`, `roundBossIdx`: primitives.
  * - `ts`: the seed every client builds the same rock from; `tr`: the chunks of
  *   it worn away since, written by the host's Rocks (sys/rocks.ts).
  * - `sb`: every present player's round score, `[id, pts, id, pts, …]`,
@@ -213,6 +213,7 @@ export const encodeWorld = (w: SharedState, now: number, stamp: number, room: Wi
     [EPOCH_KEY]: epoch,
     playH: w.playH,
     playW: w.playW,
+    round: w.round,
     roundBossIdx: w.roundBossIdx,
     [ROCK_SEED_KEY]: w.rockSeed,
   };

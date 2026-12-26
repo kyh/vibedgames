@@ -134,10 +134,11 @@
       #ore i {
         width: 6px;
         height: 6px;
+        transform: rotate(45deg);
         transition: transform 160ms ease-out;
       }
       #ore .pop i {
-        transform: scale(1.7);
+        transform: rotate(45deg) scale(1.7);
         transition: none;
       }
       #weapon-mastery {
@@ -233,6 +234,11 @@
         text-align: right;
       }
       /* dir-006: persistent round line — the ambient mid-game chase. */
+      #round.last {
+        color: #ffd166;
+        font-size: 14px;
+        opacity: 1;
+      }
       #round {
         font-size: 11px;
         opacity: 0.55;
@@ -568,6 +574,29 @@
         flex: 1;
         color: #e1eaf4;
       }
+      .shop-tiers {
+        display: grid;
+        gap: 3px;
+        color: #7e94b4;
+        font-size: 9.5px;
+      }
+      .shop-tiers .had {
+        opacity: 0.55;
+      }
+      .shop-tiers div::before {
+        content: "+ ";
+      }
+      .shop-tiers .had::before {
+        content: "\2713 ";
+      }
+      .shop-card.armed {
+        background: rgba(30, 46, 88, 0.96);
+        border-color: #ffd166;
+        box-shadow: 0 0 18px -2px #ffd166;
+      }
+      .shop-head.open {
+        color: #ffd166;
+      }
       .shop-cost {
         display: flex;
         flex-wrap: wrap;
@@ -586,6 +615,7 @@
       .shop-cost i {
         width: 6px;
         height: 6px;
+        transform: rotate(45deg);
       }
       .shop-cost small {
         color: #8ea5c4;
@@ -608,6 +638,17 @@
         }
       }
       @media (max-width: 600px) {
+        #round.last {
+          font-size: 11px;
+        }
+        /* Clear of the thumbs, which steer from the bottom. */
+        #shop {
+          top: calc(122px + env(safe-area-inset-top, 0px));
+          bottom: auto;
+        }
+        .shop-tiers {
+          display: none;
+        }
         .shop-row {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 6px;
@@ -619,6 +660,12 @@
         }
       }
       @media (max-height: 450px) {
+        #shop {
+          width: calc(100vw - 330px);
+        }
+        .shop-tiers {
+          display: none;
+        }
         .shop-head {
           display: none;
         }

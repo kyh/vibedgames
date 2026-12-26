@@ -1,3 +1,5 @@
+import { holdTotal } from "../shared/ore.ts";
+import { newTiers, nextCost, packTiers } from "../shared/upgrades.ts";
 import { Math as PhaserMath } from "phaser";
 import type Phaser from "phaser";
 import { sfx } from "../audio/sfx.ts";
@@ -40,7 +42,12 @@ import { BossEncounters } from "./boss-encounters.ts";
 import { FlightHud } from "./flight-hud.ts";
 import { fmtPts, ordinal, setAttribute, setText } from "./hud-dom.ts";
 import type { Layers } from "./layers.ts";
-import { drawMinimapItem, drawMinimapShops, drawMinimapWorld } from "./minimap.ts";
+import {
+  drawMinimapItem,
+  drawMinimapShops,
+  drawMinimapWreck,
+  drawMinimapWorld,
+} from "./minimap.ts";
 import type { MinimapFrame } from "./minimap.ts";
 import { MinimapRock } from "./minimap-rock.ts";
 import { OreHud } from "./ore-hud.ts";
@@ -60,6 +67,11 @@ export interface HudDeps {
   rocks: Rocks;
   scene: Phaser.Scene;
 }
+
+const COUNT_FROM_S = 10;
+const LAST_CALL_S = 8;
+
+const FIRST_COST = nextCost(newTiers(), "gunner")[0]?.[1] ?? 0;
 
 /** The DOM HUD and minimap: boss bar, weapon/shield/mod/boost/combo readouts, player count, the death overlay with recovery card, round standings/recap, and the battle presentation directors. */
 export class Hud {
@@ -235,6 +247,10 @@ export class Hud {
     drawMinimapWorld(g, this.world, map, now);
     drawMinimapShops(g, this.rocks.terrain.shops, map);
 
+    if (this.cargo.wreck && Math.floor(now / 300) % 2 === 0) {
+      drawMinimapWreck(g, this.cargo.wreck, map);
+    }
+
     for (const it of this.world.items) {
       if (inWorld(it.x, it.y, 0, map.pw, map.ph)) {
         drawMinimapItem(g, it, map);
@@ -349,21 +365,31 @@ export class Hud {
 
     const bossLive = this.world.enemies.some((e) => e.kind === "dreadnought");
     const inPulse = ROUND_PULSE_AT_S.some((at) => rel >= at && rel < at + ROUND_PULSE_S);
-    const showPulse = inPulse && !bossLive && now >= this.recapUntil;
+    const last = remS <= ROUND_LAST_S;
+    const urgent = remS <= COUNT_FROM_S || (last && remS > ROUND_LAST_S - LAST_CALL_S);
+    const showPulse = (urgent || (inPulse && !bossLive)) && now >= this.recapUntil;
+    this.roundEl?.classList.toggle("last", last);
 
     if (this.pulseEl) {
       this.pulseEl.style.opacity = showPulse ? "1" : "0";
     }
 
     if (showPulse) {
-      const last = rel >= ROUND_LENGTH_S - ROUND_LAST_S;
-      const text = `${last ? "LAST MINUTE · " : ""}${this.pulseText(rows, myRank)}`;
+      const text = urgent ? this.lastCall(remS) : this.pulseText(rows, myRank);
 
       if (text !== this.lastPulseText) {
         this.lastPulseText = text;
         setText(this.pulseEl, text);
       }
     }
+  }
+
+  private lastCall(remS: number) {
+    if (remS <= COUNT_FROM_S) {
+      return `NEW ROUND IN ${remS}`;
+    }
+
+    return holdTotal(this.pilot.hold) > 0 ? "LAST MINUTE · SPEND YOUR ORE" : "LAST MINUTE";
   }
 
   private pulseText(rows: { id: string; pts: number }[], myRank: number) {
@@ -452,6 +478,7 @@ export class Hud {
       this.pilot.hold,
       presentation && this.pilot.spawned && !this.link.paused,
       now,
+      packTiers(this.pilot.tiers) === 0 ? FIRST_COST : null,
     );
     const inFlight = presentation && this.pilot.spawned && this.pilot.alive && !this.link.paused;
 

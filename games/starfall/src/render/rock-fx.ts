@@ -57,6 +57,8 @@ export interface RockBlow {
   out: Vec | null;
   /** Where rock came off, px. */
   broke: readonly Vec[];
+  /** Rock still stands at a point. */
+  solid: (x: number, y: number) => boolean;
 }
 
 const between = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
@@ -66,6 +68,19 @@ const jagged = (n: number) =>
     ((i + between(-0.36, 0.36)) * Math.PI * 2) / n,
     between(0.5, 1.25),
   ]).flat();
+
+const face = (blow: RockBlow, inward: number) => {
+  for (let d = 0; d <= blow.radius * 1.4 + 12; d += 5) {
+    const x = blow.x + Math.cos(inward) * d;
+    const y = blow.y + Math.sin(inward) * d;
+
+    if (blow.solid(x, y)) {
+      return { x, y } satisfies Vec;
+    }
+  }
+
+  return null;
+};
 
 const tones = (x: number, y: number) => {
   const far = Math.hypot(x - WORLD_W / 2, y - WORLD_H / 2);
@@ -192,7 +207,12 @@ export class RockFx {
 
     for (let k = 0; k < 2; k += 1) {
       let turn = inward + between(-0.9, 0.9);
-      const p = { x: blow.x, y: blow.y };
+      const p = face(blow, inward);
+
+      if (!p) {
+        return;
+      }
+
       const points: Vec[] = [{ ...p }];
 
       for (let i = 0; i < 4; i += 1) {
@@ -200,10 +220,17 @@ export class RockFx {
         turn += between(-0.75, 0.75);
         p.x += Math.cos(turn) * step;
         p.y += Math.sin(turn) * step;
+
+        if (!blow.solid(p.x, p.y)) {
+          break;
+        }
+
         points.push({ ...p });
       }
 
-      this.cracks.push({ bornAt: now, points });
+      if (points.length > 1) {
+        this.cracks.push({ bornAt: now, points });
+      }
     }
   }
 

@@ -1,5 +1,5 @@
 import { baseWeaponForLevel } from "../shared/constants.ts";
-import type { BoosterKind, Weapon } from "../shared/constants.ts";
+import type { BoosterKind, Vec, Weapon } from "../shared/constants.ts";
 import type { Hold } from "../shared/ore.ts";
 import { newTiers } from "../shared/upgrades.ts";
 import type { Tiers } from "../shared/upgrades.ts";
@@ -25,6 +25,11 @@ export interface Pilot {
   /** 0 = no respawn pending. */
   respawnAt: number;
   invulnUntil: number;
+  /** When I last fired or was hit (0 = not yet): a shop takes a while to
+   *  shelter a ship fresh from a fight, and leaving one costs the hold. */
+  foughtAt: number;
+  /** Where a pause picked the ship up, to set it down again; else null. */
+  returnTo: Vec | null;
   weapon: Weapon;
   /** 0 on the base weapon; a held special reverts when this passes. */
   weaponUntil: number;
@@ -43,12 +48,14 @@ export interface Pilot {
 export const newPilot: () => Pilot = () => ({
   alive: true,
   boosts: new Map(),
+  foughtAt: 0,
   hold: new Map(),
   invulnUntil: 0,
   kickX: 0,
   kickY: 0,
   mastery: new WeaponMastery(),
   respawnAt: 0,
+  returnTo: null,
   shipAngle: 0,
   shipVX: 0,
   shipVY: 0,

@@ -12,6 +12,7 @@ import {
   packTiers,
 } from "../shared/upgrades.ts";
 import type { Path, Tiers } from "../shared/upgrades.ts";
+import type { Shops } from "../sys/shops.ts";
 import { hexCss } from "./tint.ts";
 
 const HINTS = {
@@ -19,6 +20,9 @@ const HINTS = {
   pad: ["X", "Y", "B", "LB"],
   touch: ["", "", "", ""],
 } as const;
+
+const CONFIRM_MS = 3000;
+const SETTLE_MS = 400;
 
 type ShopHints = keyof typeof HINTS;
 
@@ -56,7 +60,22 @@ const price = (path: Path, tiers: Tiers, hold: Hold) => {
   return row;
 };
 
-const makeCard = (path: Path, tiers: Tiers, hold: Hold, hint: string) => {
+const picksPath = (path: Path, tiers: Tiers) =>
+  tiers[path] + 1 === COMMIT_TIER && committedTo(tiers) === null;
+
+const tierList = (path: Path, tier: number) => {
+  const list = el("div", "shop-tiers");
+
+  for (const [i, gives] of PATH_SPECS[path].gives.entries()) {
+    if (i !== tier) {
+      list.append(el("div", i < tier ? "had" : "", gives));
+    }
+  }
+
+  return list;
+};
+
+const makeCard = (path: Path, tiers: Tiers, hold: Hold, hint: string, armed: boolean) => {
   const spec = PATH_SPECS[path];
   const tier = tiers[path];
   const state = offer(tiers, hold, path);
@@ -79,7 +98,12 @@ const makeCard = (path: Path, tiers: Tiers, hold: Hold, hint: string) => {
   }
 
   head.append(pips);
-  card.append(head, el("div", "shop-gives", spec.gives[tier] ?? spec.gives.at(-1) ?? ""));
+  card.classList.toggle("armed", armed);
+  card.append(
+    head,
+    el("div", "shop-gives", spec.gives[tier] ?? spec.gives.at(-1) ?? ""),
+    tierList(path, Math.min(tier, TIER_MAX - 1)),
+  );
 
   if (state === "locked" || state === "maxed") {
     card.append(el("div", "shop-note", NOTES[state]));
@@ -89,8 +113,9 @@ const makeCard = (path: Path, tiers: Tiers, hold: Hold, hint: string) => {
 
   card.append(price(path, tiers, hold));
 
-  if (tier + 1 === COMMIT_TIER && committedTo(tiers) === null) {
-    card.append(el("div", "shop-note", "PICKS THIS PATH FOR THE ROUND"));
+  if (picksPath(path, tiers)) {
+    const note = armed ? "AGAIN TO CONFIRM" : "SHUTS THE OTHER PATHS AT TIER I";
+    card.append(el("div", "shop-note", note));
   }
 
   return card;
@@ -105,6 +130,16 @@ export class ShopPanel {
   private readonly root = document.querySelector<HTMLElement>("#shop");
 
   private shown = "";
+
+  private armed: Path | null = null;
+
+  private armedAt = 0;
+
+  private openedAt = 0;
+
+  private tiers: Tiers | null = null;
+
+  private hold: Hold | null = null;
 
   private readonly onBuy: (path: Path) => boolean;
 
@@ -130,13 +165,33 @@ export class ShopPanel {
       const path = PATHS.find((p) => p === card?.dataset.path);
 
       if (path) {
-        this.buy(path);
+        this.press(path);
       }
     });
   }
 
-  /** Buy from a card, however it was pressed; a refusal shakes it. */
-  buy(path: Path) {
+  /** A card pressed, by any means. It buys, except that a tier which picks the
+   *  path for the round asks for a second press; a refusal shakes the card.
+   *  Presses as the panel opens are steering that ran onto it. */
+  press(path: Path) {
+    const now = performance.now();
+    const { hold, tiers } = this;
+
+    if (!tiers || !hold || now - this.openedAt < SETTLE_MS) {
+      return;
+    }
+
+    const sure = this.armed === path && now - this.armedAt < CONFIRM_MS;
+
+    if (!sure && picksPath(path, tiers) && offer(tiers, hold, path) === "ready") {
+      this.armed = path;
+      this.armedAt = now;
+
+      return;
+    }
+
+    this.armed = null;
+
     if (this.onBuy(path)) {
       return;
     }
@@ -147,29 +202,51 @@ export class ShopPanel {
     card?.classList.add("no");
   }
 
-  update(open: boolean, tiers: Tiers, hold: Hold, hints: ShopHints) {
+  /** `shops`: mine to buy at, or null while I am not flying. */
+  update(shops: Shops | null, tiers: Tiers, hold: Hold, hints: ShopHints) {
     const { root } = this;
 
     if (!root) {
       return;
     }
 
-    if (!open) {
+    if (!shops?.dock) {
       root.hidden = true;
       this.hovered = false;
+      this.armed = null;
+      this.tiers = null;
 
       return;
     }
 
+    const now = performance.now();
+
+    if (this.tiers === null) {
+      this.openedAt = now;
+    }
+
+    this.tiers = tiers;
+    this.hold = hold;
+
+    if (now - this.armedAt >= CONFIRM_MS) {
+      this.armed = null;
+    }
+
+    const guard = Math.ceil(shops.guardMs / 1000);
     const counts = Array.from(ORE_SPECS.keys(), (kind) => hold.get(kind) ?? 0);
-    const key = `${packTiers(tiers)}|${counts.join(",")}|${hints}`;
+    const key = `${packTiers(tiers)}|${counts.join(",")}|${hints}|${this.armed ?? ""}|${guard}`;
 
     if (key !== this.shown) {
       this.shown = key;
-      const cards = PATHS.map((path, i) => makeCard(path, tiers, hold, HINTS[hints][i] ?? ""));
+
+      const cards = PATHS.map((path, i) =>
+        makeCard(path, tiers, hold, HINTS[hints][i] ?? "", path === this.armed),
+      );
+
+      const heading = guard > 0 ? `SHOP · SHELTER IN ${guard}` : "SHOP · SAFE HERE, GUNS OFF";
       const row = el("div", "shop-row");
       row.append(...cards);
-      root.replaceChildren(el("div", "shop-head", "SHOP · SAFE HERE, GUNS OFF"), row);
+      root.replaceChildren(el("div", guard > 0 ? "shop-head open" : "shop-head", heading), row);
     }
 
     root.hidden = false;

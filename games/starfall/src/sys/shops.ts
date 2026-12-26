@@ -1,6 +1,7 @@
 import { sfx } from "../audio/sfx.ts";
+import { SHOP_GUARD_MS } from "../shared/constants.ts";
 import type { Vec } from "../shared/constants.ts";
-import { PATHS, buyTier, offer, tierName } from "../shared/upgrades.ts";
+import { PATHS, buyTier, committedTo, offer, tierName } from "../shared/upgrades.ts";
 import type { Path } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Progression } from "./progression.ts";
@@ -18,10 +19,14 @@ export interface ShopsDeps {
 }
 
 /** The shops from where I sit: which one I am in, which is nearest, and
- *  buying. Inside one nobody can be hurt, and nobody can fire. */
+ *  buying. Inside one nobody can fire, and once the last fight is
+ *  SHOP_GUARD_MS past, nobody can be hurt. */
 export class Shops {
   /** The shop I am in, or null. */
   dock: Vec | null = null;
+
+  /** How long until this shop shelters me, ms: 0 once it does. */
+  guardMs = 0;
 
   private readonly pilot: Pilot;
 
@@ -39,16 +44,32 @@ export class Shops {
   }
 
   /** Once per frame, after my ship has moved. */
-  tick() {
+  tick(now: number) {
     const { alive, shipX, shipY, spawned } = this.pilot;
     const dock = alive && spawned ? this.rocks.terrain.shopAt(shipX, shipY) : null;
 
-    if (dock && !this.dock) {
-      this.shield.lastDamageAt = 0;
-      sfx.play("shield_regen", { priority: "local", rate: 1.2 });
+    if (!dock) {
+      this.dock = null;
+
+      return;
     }
 
+    const wasSafe = this.safe;
     this.dock = dock;
+
+    if (!wasSafe) {
+      const { foughtAt } = this.pilot;
+      this.guardMs = foughtAt === 0 ? 0 : Math.max(0, foughtAt + SHOP_GUARD_MS - now);
+    }
+
+    if (this.safe && !wasSafe) {
+      sfx.play("shield_regen", { priority: "local", rate: 1.2 });
+    }
+  }
+
+  /** In a shop and sheltered by it. */
+  get safe() {
+    return this.dock !== null && this.guardMs === 0;
   }
 
   /** The shop closest to my ship, and how far it is. */
@@ -66,11 +87,15 @@ export class Shops {
     return best;
   }
 
-  /** The hold pays for something right now. */
+  /** The hold pays for the next step right now: any path's until one is
+   *  picked, then that path's alone. */
   canBuy() {
     const { hold, tiers } = this.pilot;
 
-    return PATHS.some((path) => offer(tiers, hold, path) === "ready");
+    const picked = committedTo(tiers);
+    const wanted = picked === null ? PATHS : [picked];
+
+    return wanted.some((path) => offer(tiers, hold, path) === "ready");
   }
 
   /** Buy the next tier of a path here. False (and it sounds refused) when it

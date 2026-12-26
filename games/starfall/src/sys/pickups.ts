@@ -83,7 +83,7 @@ export class Pickups {
     this.cargo = deps.cargo;
   }
 
-  /** Trailer re-stage: forget every pending claim. */
+  /** A new round or a trailer re-stage: forget every pending claim. */
   clear() {
     this.pendingItems.clear();
     this.pendingShards.clear();

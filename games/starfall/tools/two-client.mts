@@ -383,6 +383,34 @@ try {
   await until(guest, () => window.__starfall?.summary().alive, "guest back after the raid");
   step("a death drops the hold for a rival to take");
 
+  const pauseAndBack = async () => {
+    await key(guest, "keydown", "Escape");
+    await until(guest, () => window.__starfall?.scene.paused, "guest paused with ore");
+    await key(guest, "keydown", "Escape");
+    await until(
+      guest,
+      () => window.__starfall?.scene.paused !== true && window.__starfall?.summary().alive,
+      "guest back from the pause",
+    );
+
+    return await guest.evaluate(() => window.__starfall?.summary().hold.IRON);
+  };
+
+  await guest.evaluate(() => {
+    window.__starfall?.grantOre(20, 0, 0);
+    window.__starfall?.setShield(60);
+  });
+  assert.equal(await pauseAndBack(), 0, "pausing mid-fight kept the ore");
+  await guest.evaluate(() => window.__starfall?.grantOre(20, 0, 0));
+  const parked = await ship(guest);
+  assert.ok(((await pauseAndBack()) ?? 0) >= 20, "pausing in peace lost the ore");
+  const returned = await ship(guest);
+  assert.ok(
+    Math.hypot(returned.x - parked.x, returned.y - parked.y) < 250,
+    "pausing in peace moved the ship",
+  );
+  step("pausing drops the hold mid-fight, and keeps it and the spot in peace");
+
   await untilArg(
     host,
     (chunk) =>

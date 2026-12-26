@@ -9,9 +9,13 @@ import {
   PIP_SIZE,
 } from "../shared/constants.ts";
 import type { Vec } from "../shared/constants.ts";
+import type { EdgeLane } from "./edge-lane.ts";
 
 const HUD_W = 240;
 const HUD_H = 112;
+const NARROW_W = 620;
+const NARROW_HUD_H = 200;
+const BOSS_BAR_H = 62;
 
 /** A place at the screen's edge, and the way from it to what is out there. */
 export interface EdgeSpot {
@@ -34,7 +38,9 @@ export const edgeSpot = (view: Phaser.Geom.Rectangle, s: number, t: Vec) => {
   const x = PhaserMath.Clamp(t.x, view.x + margin, view.right - margin);
   const besideHud = Math.min(x - view.x, view.right - x) < HUD_W * s;
   const aboveMap = view.right - x < (MINIMAP_W + MINIMAP_PAD * 2) * s;
-  const top = view.y + (besideHud ? HUD_H * s : margin);
+  const narrow = view.width / s < NARROW_W;
+  const wideTop = besideHud ? HUD_H : BOSS_BAR_H;
+  const top = view.y + (narrow ? NARROW_HUD_H : wideTop) * s;
 
   const low =
     view.bottom - (aboveMap ? MINIMAP_H + MINIMAP_PAD * 2 + PIP_SIZE : PIP_EDGE_MARGIN) * s;
@@ -79,7 +85,10 @@ export interface PipTarget {
 export class EdgePips {
   private readonly gfx: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene, depth: number) {
+  private readonly lane: EdgeLane;
+
+  constructor(scene: Phaser.Scene, depth: number, lane: EdgeLane) {
+    this.lane = lane;
     this.gfx = scene.add.graphics().setDepth(depth).setBlendMode(BlendModes.ADD);
   }
 
@@ -97,12 +106,13 @@ export class EdgePips {
     const size = PIP_SIZE * s;
 
     for (const t of targets) {
-      const at = edgeSpot(view, s, t);
+      const wanted = edgeSpot(view, s, t);
 
-      if (!at || (t.blink === true && Math.floor(now / 250) % 2 === 1)) {
+      if (!wanted || (t.blink === true && Math.floor(now / 250) % 2 === 1)) {
         continue;
       }
 
+      const at = this.lane.place(wanted, size * 1.3);
       const { ang, x: px, y: py } = at;
 
       if (t.glyph === "triangle") {

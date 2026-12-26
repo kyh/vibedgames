@@ -28,22 +28,22 @@ export const PATH_SPECS = {
   tank: {
     gives: [
       "Shield 140",
-      "Shield 180, recharges faster",
-      "Shield 220. Ramming at speed smashes rock and ships",
+      "Shield 180, recharges twice as soon",
+      "Shield 220. Fly through rock, ram ships",
     ],
     name: "TANK",
     tint: 0x8f_b4_ff,
   },
   gunner: {
-    gives: ["Twin guns, harder hits", "Triple guns", "Shots pierce every target"],
+    gives: ["Twin guns, 2x damage", "Triple guns, 3x damage", "Shots pierce every target"],
     name: "GUNNER",
     tint: 0xff_d0_8a,
   },
   miner: {
     gives: [
-      "Shots dig wider",
-      "Shots drill deep, ore flies in from afar",
-      "Quake shots, double ore",
+      "Digs 2x as fast, ore flies in from afar",
+      "Shots drill deep into rock",
+      "Huge cuts, double ore",
     ],
     name: "MINER",
     tint: 0x7f_e3_ff,
@@ -51,7 +51,7 @@ export const PATH_SPECS = {
   raider: {
     gives: [
       "Speed +15%",
-      "Speed +30%, arrows to rivals carrying ore",
+      "Speed +30%, arrows to core and to loaded rivals",
       "Speed +45%, keep half your ore when you die",
     ],
     name: "RAIDER",
@@ -170,6 +170,9 @@ export const hullLevel = (tiers: Tiers) => {
 
 export const shieldMax = (tiers: Tiers) => SHIELD_MAX + tiers.tank * 40;
 
+/** Share of the wait before the shield recharges that is left. */
+export const regenWait = (tiers: Tiers) => (tiers.tank >= 2 ? 0.5 : 1);
+
 export const shieldRegen = (tiers: Tiers) => (tiers.tank >= 2 ? 1.6 : 1);
 
 /** Ramming is built in, no RAM pickup needed. */
@@ -177,11 +180,11 @@ export const ramsAlways = (tiers: Tiers) => tiers.tank >= 3;
 
 export const speedMult = (tiers: Tiers) => 1 + tiers.raider * 0.15;
 
-/** Arrows point at rivals carrying ore. */
+/** Arrows point at core in the rock, and at rivals carrying ore. */
 export const scentsOre = (tiers: Tiers) => tiers.raider >= 2;
 
-const DIG_WIDTH = [1, 1.3, 1.45, 1.8] as const;
-const DIG_POWER = [1, 1.25, 1.4, 1.8] as const;
+const DIG_WIDTH = [1, 1.4, 1.5, 1.8] as const;
+const DIG_POWER = [1, 1.5, 1.6, 1.9] as const;
 
 /** Widest any ship's dig multiplies a weapon's cut. */
 export const DIG_WIDTH_MAX = Math.max(...DIG_WIDTH);
@@ -193,7 +196,7 @@ export const digPower = (tiers: Tiers) => DIG_POWER[tiers.miner] ?? 1;
 /** How far a shot that rock would stop drills on instead, px. */
 export const digBore = (tiers: Tiers) => (tiers.miner >= 2 ? 90 : 0);
 
-export const scoopReach = (tiers: Tiers) => (tiers.miner >= 2 ? 175 : ORE_SCOOP_R);
+export const scoopReach = (tiers: Tiers) => (tiers.miner >= 1 ? 175 : ORE_SCOOP_R);
 
 /** Pieces banked for each piece of ore dug. */
 export const oreYield = (tiers: Tiers) => (tiers.miner >= 3 ? 2 : 1);

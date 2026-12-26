@@ -30,6 +30,7 @@ interface PeerEntry {
   away: boolean;
   interp: Interpolator<Pose>;
   live: boolean;
+  round: number;
   latest: (Pose & { t: number }) | null;
 }
 
@@ -51,8 +52,12 @@ export class PeerRoster {
 
   private readonly link: Link;
 
-  constructor(link: Link) {
+  private readonly onLeave: (id: string, last: PlayerNetState) => void;
+
+  /** `onLeave`: a player is gone for good, and this is how they last were. */
+  constructor(link: Link, onLeave: (id: string, last: PlayerNetState) => void) {
     this.link = link;
+    this.onLeave = onLeave;
   }
 
   /** Take in any new peer states. Called from the socket listener as each
@@ -144,7 +149,12 @@ export class PeerRoster {
 
     for (const id of this.entries.keys()) {
       if (!(id in peers)) {
+        const net = this.entries.get(id)?.net;
         this.entries.delete(id);
+
+        if (net) {
+          this.onLeave(id, net);
+        }
       }
     }
   }
@@ -198,6 +208,7 @@ export class PeerRoster {
         live: false,
         net: null,
         raw: undefined,
+        round: 0,
       };
       this.entries.set(id, entry);
     }
@@ -223,11 +234,12 @@ const parseInto = (entry: PeerEntry, net: PlayerNetState | null, perfNow: number
 
   const live = net.alive && net.present;
 
-  if (live && !entry.live) {
+  if ((live && !entry.live) || net.round !== entry.round) {
     entry.interp.clear();
   }
 
   entry.live = live;
+  entry.round = net.round;
   const pose: Pose = { angle: net.angle, vx: net.vx, vy: net.vy, x: net.x, y: net.y };
 
   if (entry.interp.push(net.t, pose, perfNow)) {
