@@ -170,13 +170,13 @@ const seesPeer = async (page: Page, id: string, want: Presence, label: string) =
   );
 
 const CHUNK_PX = 320;
-const MAP_PX = 13_440;
+const MAP_PX = 17_920;
 
 const solidChunk = () => {
   const rock = window.__starfall?.rock;
 
-  for (let id = 0; id < 42 * 42; id += 1) {
-    const [x, y] = [(id % 42) * 320, Math.floor(id / 42) * 320];
+  for (let id = 0; id < 56 * 56; id += 1) {
+    const [x, y] = [(id % 56) * 320, Math.floor(id / 56) * 320];
 
     const solid = [10, 90, 170, 250, 310].every((dx) =>
       [10, 90, 170, 250, 310].every((dy) => (rock?.(x + dx, y + dy) ?? 0) > 20),
@@ -525,10 +525,10 @@ try {
     const client = window.__starfall?.client;
     const t = (client?.serverNow() ?? 0) - 5000;
 
-    for (let y = 200; y < 13_440; y += 400) {
+    for (let y = 200; y < MAP_PX; y += 400) {
       const c: number[] = [];
 
-      for (let x = 200; x < 13_440; x += 400) {
+      for (let x = 200; x < MAP_PX; x += 400) {
         c.push(x, y, 460, 62, x, y, 460, 62);
       }
 

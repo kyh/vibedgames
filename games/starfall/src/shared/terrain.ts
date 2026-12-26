@@ -26,9 +26,9 @@ export const CHUNK_PX = CHUNK * CELL;
 export const CHUNKS = GRID / CHUNK;
 
 /** Ring edges, px from the middle of the map. */
-export const HUB_R = 1100;
-export const RING_2_R = 3000;
-export const RING_3_R = 5000;
+export const HUB_R = 1400;
+export const RING_2_R = 4000;
+export const RING_3_R = 6700;
 
 export const ORE_IRON = 1;
 export const ORE_LUMEN = 2;
@@ -43,9 +43,16 @@ const WEAR_MAX = 62;
 const WEAR_TAKEN = 63;
 const DEPTH_PER_PX = 0.7;
 const TRACE_STEP = 7;
-const BLOB_CELL = 420;
+const BARREN_BELOW = 0.5;
 const RIM_OPEN = 70;
 const OPEN_RUN = "~";
+
+const STREWN = [
+  { clear: 3400, gap: 900, hollow: 0.5, isle: true, max: 860, min: 640, tries: 90 },
+  { clear: 1700, gap: 820, hollow: 0.25, isle: true, max: 520, min: 320, tries: 420 },
+  { clear: 1150, gap: 620, hollow: 0, isle: true, max: 270, min: 170, tries: 420 },
+  { clear: 330, gap: 300, hollow: 0, isle: false, max: 154, min: 62, tries: 620 },
+] as const;
 
 const DRAW_PAST = CHUNK + 1;
 
@@ -137,37 +144,63 @@ export const chunksIn = (x0: number, y0: number, x1: number, y1: number) => {
   return keys;
 };
 
-const boulderAt = (x: number, y: number, seed: number, out: { depth: number; heart: number }) => {
-  const cx = Math.floor(x / BLOB_CELL);
-  const cy = Math.floor(y / BLOB_CELL);
-  out.depth = -100;
-  out.heart = 9;
+interface Body {
+  x: number;
+  y: number;
+  r: number;
+  ax: number;
+  ay: number;
+  long: number;
+  hollow: number;
+  isle: boolean;
+}
 
-  for (let j = cy - 1; j <= cy + 1; j += 1) {
-    for (let i = cx - 1; i <= cx + 1; i += 1) {
-      if (hash2(i, j, seed) > 0.62) {
+const fromMiddle = (x: number, y: number) => Math.hypot(x - WORLD_W / 2, y - WORLD_H / 2);
+
+const strew = (seed: number) => {
+  const out: Body[] = [];
+
+  for (const [k, kind] of STREWN.entries()) {
+    for (let n = 0; n < kind.tries; n += 1) {
+      const roll = (salt: number) => hash2(n, k * 16 + salt, seed + 60);
+      const x = roll(0) * WORLD_W;
+      const y = roll(1) * WORLD_H;
+      const r = kind.min + roll(2) * (kind.max - kind.min);
+      const long = kind.isle ? 1 + roll(3) * 0.5 : 1;
+      const span = r * long;
+      const edge = Math.min(x, y, WORLD_W - x, WORLD_H - y);
+
+      const crowded = out.some((b) => {
+        const room = b.r * b.long + span + kind.gap;
+
+        return (b.x - x) ** 2 + (b.y - y) ** 2 < room * room;
+      });
+
+      const fromMid = fromMiddle(x, y);
+
+      const barren =
+        !kind.isle && fromMid > RING_2_R / 2 && noise(x, y, 1900, seed + 71) < BARREN_BELOW;
+
+      if (crowded || barren || edge < span + 160 || fromMid < kind.clear + span) {
         continue;
       }
 
-      const bx = (i + 0.12 + hash2(i, j, seed + 1) * 0.76) * BLOB_CELL;
-      const by = (j + 0.12 + hash2(i, j, seed + 2) * 0.76) * BLOB_CELL;
-      const r = 62 + hash2(i, j, seed + 3) * 92;
-      const dx = x - bx;
-      const dy = y - by;
+      const ax = roll(4) * 2 - 1;
 
-      if (dx * dx + dy * dy > (r + 100) ** 2) {
-        continue;
-      }
-
-      const dist = Math.hypot(dx, dy);
-      const depth = r - dist;
-
-      if (depth > out.depth) {
-        out.depth = depth;
-        out.heart = dist / r;
-      }
+      out.push({
+        ax,
+        ay: Math.sqrt(1 - ax * ax),
+        hollow: roll(5) < kind.hollow ? r * (0.26 + roll(6) * 0.16) : 0,
+        isle: kind.isle,
+        long,
+        r,
+        x,
+        y,
+      });
     }
   }
+
+  return out;
 };
 
 export class Terrain {
@@ -197,17 +230,24 @@ export class Terrain {
     this.reset(0);
   }
 
+  /** Strew the rock, largest first. Each kind keeps its `gap` of open space to
+   *  everything laid before it, and boulders lie in drifts with nothing at all
+   *  between them. */
   build(seed: number) {
     this.reset(seed);
-    const mid = WORLD_W / 2;
-    const boulder = { depth: 0, heart: 0 };
 
-    for (let idx = 0; idx < this.base.length; idx += 1) {
-      const x = nodeX(idx);
-      const y = nodeY(idx);
-      const dx = x - mid;
-      const dy = y - WORLD_H / 2;
-      this.buildNode(idx, x, y, Math.hypot(dx, dy), boulder);
+    for (const body of strew(seed)) {
+      const reach = body.isle ? body.r * body.long * 1.5 + 180 : body.r + 60;
+      const i0 = Math.max(0, Math.floor((body.x - reach) / CELL));
+      const i1 = Math.min(GRID - 1, Math.floor((body.x + reach) / CELL));
+      const j0 = Math.max(0, Math.floor((body.y - reach) / CELL));
+      const j1 = Math.min(GRID - 1, Math.floor((body.y + reach) / CELL));
+
+      for (let j = j0; j <= j1; j += 1) {
+        for (let i = i0; i <= i1; i += 1) {
+          this.buildNode(j * GRID + i, body);
+        }
+      }
     }
   }
 
@@ -225,64 +265,55 @@ export class Terrain {
     }
   }
 
-  private buildNode(
-    idx: number,
-    x: number,
-    y: number,
-    fromMid: number,
-    boulder: { depth: number; heart: number },
-  ) {
+  private buildNode(idx: number, body: Body) {
     const { seed } = this;
+    const x = nodeX(idx);
+    const y = nodeY(idx);
+    const dx = x - body.x;
+    const dy = y - body.y;
+    const along = (dx * body.ax + dy * body.ay) / body.long;
+    const across = dy * body.ax - dx * body.ay;
+    const dist = Math.hypot(along, across);
+
+    if (body.r * 1.5 + 120 < dist) {
+      return;
+    }
 
     const wobble =
       (noise(x, y, 70, seed + 11) - 0.5) * 46 + (noise(x, y, 31, seed + 12) - 0.5) * 24;
 
-    const deep = ramp(fromMid, HUB_R, RING_2_R);
-    const deeper = ramp(fromMid, RING_2_R, RING_3_R);
-    let depth = -100;
-    let heart = 9;
+    let depth = body.r - dist + wobble;
 
-    if (fromMid > 330) {
-      boulderAt(x, y, seed + 40, boulder);
-      depth = boulder.depth + wobble - deep * 18;
-      ({ heart } = boulder);
-    }
+    if (body.isle) {
+      const bays = noise(x, y, 360, seed + 1) * 0.7 + noise(x, y, 150, seed + 2) * 0.3 - 0.5;
+      const wx = x + (noise(x, y, 420, seed + 31) - 0.5) * 420;
+      const wy = y + (noise(x, y, 420, seed + 32) - 0.5) * 420;
 
-    if (fromMid > HUB_R) {
-      const wx = x + (noise(x, y, 520, seed + 31) - 0.5) * 340;
-      const wy = y + (noise(x, y, 520, seed + 32) - 0.5) * 340;
-      const u = wx * 0.8 + wy * 0.6;
-      const v = wy * 0.8 - wx * 0.6;
+      const lane =
+        Math.abs(noise(wx * 0.8 + wy * 0.6, wy * 0.8 - wx * 0.6, 760, seed + 4) - 0.5) * 2;
 
-      const n =
-        noise(u, v, 690, seed + 1) * 0.54 +
-        noise(v, u, 320, seed + 2) * 0.3 +
-        noise(u, v, 130, seed + 3) * 0.16;
+      depth += bays * (body.r * 0.6 + 170) - Math.max(0, 0.12 - lane) * 2600;
 
-      const lane = Math.abs(noise(v, u, 1250, seed + 4) - 0.5) * 2;
-      const ease = (1 - ramp(fromMid, HUB_R, HUB_R + 700)) * 0.2;
-      const wall = 0.55 - deep * 0.05 - deeper * 0.04 + ease;
-      const field = (n - wall) * 520 + wobble * 0.5 - Math.max(0, 0.11 - lane) * 2600;
-
-      if (field > depth) {
-        depth = field;
-        heart = 9;
+      if (body.hollow > 0) {
+        const pocket = Math.hypot(dx - body.r * 0.2, dy + body.r * 0.12);
+        depth = Math.min(depth, pocket - body.hollow + wobble + bays * body.hollow * 1.8);
       }
     }
 
     const rim = Math.min(x, y, WORLD_W - x, WORLD_H - y);
     depth = Math.min(depth, (rim - RIM_OPEN) * 0.9 + wobble * 0.5);
 
-    if (depth <= 0) {
-      this.base[idx] = Math.max(FIELD_FLOOR, Math.round(depth * DEPTH_PER_PX));
-
-      return;
-    }
-
+    const fromMid = fromMiddle(x, y);
+    const deep = ramp(fromMid, HUB_R, RING_2_R);
+    const deeper = ramp(fromMid, RING_2_R, RING_3_R);
     const grain = noise(x, y, 260, seed + 5) > 0.62 ? 8 : 0;
-    const hard = 24 + deep * 14 + deeper * 14 + grain;
-    this.base[idx] = clamp(Math.round(depth * DEPTH_PER_PX), 1, Math.round(hard));
-    this.ore[idx] = depth > 14 ? this.oreAt(x, y, fromMid, heart) : 0;
+    const hard = Math.round(24 + deep * 14 + deeper * 14 + grain);
+    const solid = Math.max(FIELD_FLOOR, Math.min(hard, Math.round(depth * DEPTH_PER_PX)));
+
+    if (solid > (this.base[idx] ?? FIELD_FLOOR)) {
+      this.base[idx] = solid;
+      this.ore[idx] = depth > 14 ? this.oreAt(x, y, fromMid, body.isle ? 9 : dist / body.r) : 0;
+    }
   }
 
   private oreAt(x: number, y: number, fromMid: number, heart: number) {
@@ -292,7 +323,7 @@ export class Terrain {
     const vein = noise(u, v, 120, seed + 21) * 0.72 + noise(v, u, 46, seed + 22) * 0.28;
     const rich = heart < 0.42 ? 0.2 : 0;
 
-    if (vein + rich < 0.69) {
+    if (vein + rich < 0.67) {
       return 0;
     }
 

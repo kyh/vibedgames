@@ -2,8 +2,8 @@ import { now as simNow } from "./clock.ts";
 import { rand } from "./rng.ts";
 
 /** The map: a square of diggable rock (shared/terrain.ts). */
-export const WORLD_W = 13_440;
-export const WORLD_H = 13_440;
+export const WORLD_W = 17_920;
+export const WORLD_H = 17_920;
 
 /** The trailer's own small, rock-free stage. */
 export const BASE_WORLD_W = 3840;

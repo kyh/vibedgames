@@ -834,7 +834,7 @@ const built = (seed: number) => {
     for (const [from, to] of [
       [HUB_R, RING_2_R],
       [RING_2_R, RING_3_R],
-      [RING_3_R, RING_3_R + 1700],
+      [RING_3_R, RING_3_R + 2200],
     ] as const) {
       let open = 0;
       let reached = 0;
@@ -858,10 +858,10 @@ const built = (seed: number) => {
       }
 
       const label = `seed ${seed}, ring from ${from}`;
-      assert.ok(open / total > 0.25 && open / total < 0.8, `${label}: ${open / total} open`);
+      assert.ok(open / total > 0.65 && open / total < 0.94, `${label}: ${open / total} open`);
       assert.ok(reached / open > 0.5, `${label}: only ${reached / open} reachable without digging`);
     }
   }
 
-  console.log("PASS rock: every ring is part solid, and most of it can be flown to");
+  console.log("PASS rock: every ring is mostly open, and most of it can be flown to");
 }
