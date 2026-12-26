@@ -171,51 +171,36 @@ export const ensureLantern = (scene: Phaser.Scene) => {
 /** Where a lantern's body stands on its frame: the foot of the paper, above the tassel. */
 export const LANTERN_ORIGIN_Y = (TOP + TALL + 2) / H;
 
-const SHIELD = [
-  "..kkkkk..",
-  ".kbwwbbk.",
-  "kbwbbbbbk",
-  "kwbbbbbck",
-  "kwbkkkbck",
-  "kbkgggkck",
-  "kbkgwgkck",
-  "kbkgggkck",
-  "kbbkkkbck",
-  "kbbbbbbck",
-  "kbbbbbcck",
-  "kkkkkkkkk",
-  "kbbbbbcck",
-  ".kbbbcck.",
-  "..kccck..",
-  "...kkk...",
-] as const;
+const SHIELD_W = 15;
+const SHIELD_H = 32;
 
-const SHIELD_INK = new Map([
-  ["b", 0x86_9c_bc],
-  ["c", 0x4a_5c_78],
-  ["g", 0x7f_e8_ff],
-  ["k", INK],
-  ["w", 0xe8_f2_ff],
-]);
-
-/** The warden's shield, face on. */
+/** The warden's door of a shield, seen from in front of it. */
 export const ensureShield = (scene: Phaser.Scene) => {
   if (scene.textures.exists("foe-shield")) {
     return;
   }
 
-  const texture = canvasTexture(scene, "foe-shield", 9, SHIELD.length);
+  const texture = canvasTexture(scene, "foe-shield", SHIELD_W, SHIELD_H);
+  const ctx = texture.context;
 
-  for (const [y, row] of SHIELD.entries()) {
-    for (let x = 0; x < row.length; x += 1) {
-      const ink = SHIELD_INK.get(row.charAt(x));
+  const dot = (x: number, y: number, w: number, h: number, color: number) => {
+    ctx.fillStyle = css(color);
+    ctx.fillRect(x, y, w, h);
+  };
 
-      if (ink !== undefined) {
-        texture.context.fillStyle = css(ink);
-        texture.context.fillRect(x, y, 1, 1);
-      }
+  for (let y = 0; y < SHIELD_H; y += 1) {
+    const cut = Math.max(0, 3 - y, y - SHIELD_H + 7);
+    const wide = SHIELD_W - cut * 2;
+
+    if (wide > 0) {
+      dot(cut, y, wide, 1, INK);
+      dot(cut + 1, y, wide - 2, 1, y < 2 || y % 11 === 10 ? 0xe8_f2_ff : 0x86_9c_bc);
+      dot(cut + Math.floor(wide * 0.62), y, Math.ceil(wide * 0.38) - 1, 1, 0x5a_6c_8c);
     }
   }
 
+  dot(5, 11, 5, 9, INK);
+  dot(6, 12, 3, 7, 0x7f_e8_ff);
+  dot(7, 13, 1, 5, 0xff_ff_ff);
   texture.refresh();
 };

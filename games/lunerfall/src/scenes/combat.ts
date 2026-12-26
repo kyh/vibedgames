@@ -290,6 +290,8 @@ export class Combat {
     }
 
     if (boss.body.pendingWaves.length > 0) {
+      sfx.flame("essential");
+
       for (const w of boss.body.pendingWaves) {
         this.spawnHazard(w.x, w.y, w.vx, w.dmg);
       }
@@ -300,6 +302,10 @@ export class Combat {
     if (boss.body.pendingBlast) {
       this.resolveBossBlast(boss.body.pendingBlast, boss.body.kind.tint);
       boss.body.pendingBlast = null;
+    }
+
+    for (const m of boss.body.pendingMarks.splice(0)) {
+      this.siege.callBolt(m, m.left, this.director.biome);
     }
 
     if (boss.body.pendingAdds) {
@@ -473,6 +479,7 @@ export class Combat {
 
     if (kind === "blink") {
       hitSpark(this.scene, px, py, color, 12);
+      sfx.blink(local ? "local" : "routine");
     } else if (kind === "heal") {
       for (let i = 0; i < 8; i += 1) {
         const p = this.scene.add
@@ -499,6 +506,7 @@ export class Combat {
       }
     } else if (kind === "projectile") {
       hitSpark(this.scene, px + facing * 10, py, color, 5);
+      sfx.flame(local ? "local" : "routine");
     }
   }
 
@@ -717,7 +725,7 @@ export class Combat {
 
       b.spr.destroy();
       this.room.bolts.splice(i, 1);
-      this.siege.burst("bolt", b.x, b.y);
+      this.siege.burst(b.biome > 0 ? "smite" : "bolt", b.x, b.y, b.biome);
 
       const box = {
         bottom: b.y + 4,
@@ -981,6 +989,7 @@ export class Combat {
       if (eb.pendingProjectile) {
         const { vx, vy, x, y } = eb.pendingProjectile;
         this.spawnArrow(x, y, vx, vy, eb.kind.attackDmg ?? 1);
+        sfx.arrow();
         eb.pendingProjectile = null;
       }
 

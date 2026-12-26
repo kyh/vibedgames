@@ -16,10 +16,7 @@ export class Rim {
   constructor(of: Phaser.GameObjects.Sprite) {
     this.of = of;
     this.sides = SIDES.map(() =>
-      of.scene.add
-        .image(of.x, of.y, of.texture)
-        .setDepth(of.depth - 0.1)
-        .setTintMode(TintModes.FILL),
+      of.scene.add.image(of.x, of.y, of.texture).setTintMode(TintModes.FILL),
     );
   }
 
@@ -34,6 +31,7 @@ export class Rim {
 
       if (shown) {
         side
+          .setDepth(of.depth - 0.002)
           .setTexture(of.texture.key, of.frame.name)
           .setOrigin(of.originX, of.originY)
           .setFlipX(of.flipX)

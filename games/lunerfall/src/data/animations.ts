@@ -4,7 +4,6 @@ import { isJsonObject, isJsonValue } from "../net/json.ts";
 import type { JsonValue } from "../net/json.ts";
 
 export const HERO_NAMES = ["axion", "reaper", "riven", "mooni", "salamander"] as const;
-export const FOE_SHEETS = ["warrior", "bomber", "archer", "spearman"] as const;
 
 export const ENEMY_NAMES = [
   "warrior",
@@ -20,11 +19,6 @@ export const ENEMY_NAMES = [
 export type HeroName = (typeof HERO_NAMES)[number];
 
 export type EnemyName = (typeof ENEMY_NAMES)[number];
-
-/** The drawing an enemy wears: an atlas on disk, or the lantern painted at boot. */
-export type SheetName = HeroName | (typeof FOE_SHEETS)[number] | "lantern";
-
-export const ATLAS_KEYS: readonly string[] = [...HERO_NAMES, ...FOE_SHEETS];
 
 const LOOPING = new Set(["idle", "idle-break", "run", "fall"]);
 

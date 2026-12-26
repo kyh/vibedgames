@@ -11,7 +11,7 @@ import type { VersusCheckpoint } from "../sys/versus.ts";
 import type { ShotLook } from "../state/room-state.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
-import { ENEMY_STATES } from "./snapshot.ts";
+import { BOSS_STATES, ENEMY_STATES } from "./snapshot.ts";
 import type { NetRoom } from "./snapshot.ts";
 
 export type CheckpointSeats = {
@@ -119,7 +119,7 @@ type CheckpointBase = {
   rifts: CheckpointRift[];
   pickups: CheckpointPickup[];
   moonfalls: CheckpointMoonfall[];
-  bolts: { x: number; y: number; left: number }[];
+  bolts: { x: number; y: number; left: number; biome: number }[];
   beacon: { x: number; y: number; fill: number } | null;
   director: DirectorCheckpoint;
   mods: RunMods;
@@ -293,9 +293,10 @@ export const isBossCheckpoint = (v: JsonValue | undefined): v is BossBodyCheckpo
   (v.phase === 1 || v.phase === 2) &&
   bools(v, ["grounded", "dead"]) &&
   face(v.facing) &&
-  ["intro", "idle", "wave", "jump", "slam", "charge", "punch", "hurt", "phase", "dead"].some(
-    (s) => s === v.state,
-  ) &&
+  BOSS_STATES.some((s) => s === v.state) &&
+  (v.last === null || BOSS_STATES.some((s) => s === v.last)) &&
+  Array.isArray(v.pendingMarks) &&
+  v.pendingMarks.every((m) => isJsonObject(m) && nums(m, ["x", "y", "left"])) &&
   Array.isArray(v.pendingWaves) &&
   v.pendingWaves.every((w) => isJsonObject(w) && nums(w, ["x", "y", "vx", "dmg"])) &&
   (v.pendingBlast === null || blast(v.pendingBlast)) &&
@@ -434,7 +435,7 @@ const drops = (v: JsonObject) =>
   Array.isArray(v.moonfalls) &&
   v.moonfalls.every(moonfall) &&
   Array.isArray(v.bolts) &&
-  v.bolts.every((b) => isJsonObject(b) && nums(b, ["x", "y", "left"])) &&
+  v.bolts.every((b) => isJsonObject(b) && nums(b, ["x", "y", "left", "biome"])) &&
   (v.beacon === null || (isJsonObject(v.beacon) && nums(v.beacon, ["x", "y", "fill"])));
 
 const omen = (v: JsonValue | undefined) => OMENS.some((o) => o === v);

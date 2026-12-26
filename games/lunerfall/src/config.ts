@@ -21,13 +21,8 @@ export const interp = (prev: number, curr: number, alpha: number) =>
   Math.abs(curr - prev) > 30 ? curr : prev + (curr - prev) * alpha;
 
 export const HERO_FRAME = 144;
-export const ENEMY_FRAME = 80;
 
 export const HERO_ORIGIN_Y = 79.5 / HERO_FRAME;
-export const ENEMY_ORIGIN_Y = 47 / ENEMY_FRAME;
-
-export const HERO_SCALE = 1.2;
-export const ENEMY_SCALE = 1.3;
 
 /** Crisp only at multiples of 8 px. */
 export const PIXEL_FONT = '"Luner Pixel", monospace';

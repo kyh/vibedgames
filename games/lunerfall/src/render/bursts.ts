@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
+import { bossKind } from "../data/bosses.ts";
 import {
   debris,
   explosion,
@@ -27,6 +28,7 @@ export const BURST_KINDS = [
   "cut",
   "quake",
   "slay",
+  "smite",
 ] as const;
 
 export type BurstKind = (typeof BURST_KINDS)[number];
@@ -56,6 +58,7 @@ export const BURST_SHAKE = {
   nova: 0.45,
   quake: 0.3,
   slay: 0.9,
+  smite: 0.3,
   vigil: 0.7,
 } satisfies Record<BurstKind, number>;
 
@@ -126,6 +129,21 @@ export const showBurst = (scene: Phaser.Scene, b: BurstAt) => {
     case "quake": {
       groundShock(scene, x, y, r, MOON);
       sfx.slam("local");
+      break;
+    }
+
+    case "smite": {
+      const { tint } = bossKind(r);
+      explosion(scene, x, y - 8, 22, tint);
+      impactRing(scene, x, y - 4, tint, 22);
+
+      for (let up = 0; up < 5; up += 1) {
+        hitSpark(scene, x, y - 8 - up * 15, tint, 3);
+      }
+
+      scorch(scene, x, y, 34, tint);
+      debris(scene, x, y - 2, tint, 8);
+      sfx.boom("local");
       break;
     }
 

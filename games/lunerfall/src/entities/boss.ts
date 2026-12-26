@@ -1,173 +1,180 @@
 import type Phaser from "phaser";
 import { TintModes } from "phaser";
 
-import { HERO_ORIGIN_Y, interp } from "../config.ts";
+import { sfx } from "../audio/sfx.ts";
+import { interp } from "../config.ts";
 import { showActorPose } from "../data/actor-animation.ts";
 import { BossActing } from "../data/actor-presentation.ts";
 import type { BossAction } from "../data/actor-presentation.ts";
-import { bossKind } from "../data/bosses.ts";
 import type { BossPose } from "../net/snapshot.ts";
-import { afterImage } from "../sys/fx.ts";
+import { bossOrigin, ensureBoss } from "../render/boss-art.ts";
+import { afterImage, dust } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
-import { BossBody } from "./boss-body.ts";
+import { BossBody, ERUPT, HUNT_END, SINK } from "./boss-body.ts";
 import type { BossState } from "./boss-body.ts";
+import { Rim } from "./rim.ts";
 
-const SCALE = 2.1;
-const FLARE = 0xff_b0_60;
-const FLARE_MIX = 0.42;
+const TELL = 0xff_4d_6d;
+const DEPTH = 9;
 const GHOST_EVERY = 3 / 60;
 
-const channel = (colour: number, base: number) => Math.floor(colour / base) % 0x1_00;
-
-const mixChannel = (a: number, b: number, t: number, base: number) =>
-  Math.round(channel(a, base) + (channel(b, base) - channel(a, base)) * t) * base;
-
-const mixColor = (a: number, b: number, t: number) =>
-  mixChannel(a, b, t, 0x1_00_00) + mixChannel(a, b, t, 0x1_00) + mixChannel(a, b, t, 1);
-
-const bossClip = (state: BossState, moving: boolean) => {
-  switch (state) {
-    case "dead": {
-      return "death";
-    }
-
-    case "wave": {
-      return "flame-wave";
-    }
-
-    case "jump":
-    case "slam": {
-      return "flame-slam";
-    }
-
-    case "charge": {
-      return "run";
-    }
-
-    case "punch": {
-      return "fire-punch";
-    }
-
-    case "hurt": {
-      return "hit";
-    }
-
-    case "idle":
-    case "intro":
-    case "phase": {
-      return moving ? "run" : "idle";
-    }
-
-    default: {
-      const unhandled: never = state;
-      throw new Error("unhandled case", { cause: unhandled });
-    }
-  }
-};
+const WARNED: ReadonlySet<BossState> = new Set([
+  "burrow",
+  "cast",
+  "charge",
+  "jump",
+  "phase",
+  "punch",
+  "wave",
+]);
 
 export class Boss {
   readonly body: BossBody;
   readonly sprite: Phaser.GameObjects.Sprite;
-  private readonly baseTint: number;
-  private readonly flareTint: number;
+  private readonly rim: Rim;
+  private readonly mark: Phaser.GameObjects.Graphics;
   private trailT = 0;
-  private lastStateT = 0;
+  private lastT = 0;
+  private was: BossState = "intro";
   private readonly acting = new BossActing();
   private posed = false;
 
   constructor(scene: Phaser.Scene, grid: Grid, x: number, y: number, biome: number) {
     this.body = new BossBody(grid, x, y, biome);
-    this.baseTint = bossKind(biome).tint;
-    this.flareTint = mixColor(this.baseTint, FLARE, FLARE_MIX);
-    this.sprite = scene.add
-      .sprite(x, y, "salamander")
-      .setOrigin(0.5, HERO_ORIGIN_Y)
-      .setScale(SCALE)
-      .setDepth(9)
-      .setTint(this.baseTint);
-    this.sprite.play("salamander:idle");
+    const { sheet } = this.kind;
+    ensureBoss(scene, sheet);
+    this.sprite = scene.add.sprite(x, y, sheet).setOrigin(0.5, bossOrigin(sheet)).setDepth(DEPTH);
+    this.sprite.play(`${sheet}:idle`);
+    this.rim = new Rim(this.sprite);
+    this.mark = scene.add.graphics().setDepth(DEPTH + 1);
   }
 
-  private applyTint(flash: boolean, telegraph: boolean) {
-    if (flash) {
-      this.sprite.setTint(0xff_ff_ff).setTintMode(TintModes.FILL);
-    } else if (telegraph) {
-      this.sprite.setTint(this.flareTint).setTintMode(TintModes.MULTIPLY);
-    } else {
-      this.sprite.setTint(this.baseTint).setTintMode(TintModes.MULTIPLY);
-    }
+  get kind() {
+    return this.body.kind;
+  }
+
+  private applyTint(flash: boolean, telegraph: boolean, dead: boolean) {
+    this.sprite
+      .setTint(0xff_ff_ff)
+      .setTintMode(flash ? TintModes.FILL : TintModes.MULTIPLY)
+      .setDepth(flash ? 46 : DEPTH);
+    this.rim.update(telegraph ? TELL : this.kind.tint, dead ? 0 : 1);
   }
 
   action() {
     return { elapsed: this.body.stateT, state: this.body.state };
   }
 
-  private applyAction(action: BossAction) {
+  private act(action: BossAction, moving: boolean) {
     const pose = this.acting.pose(action);
+    const { sheet } = this.kind;
 
-    if (!pose) {
-      return false;
+    if (pose) {
+      showActorPose(this.sprite, sheet, pose);
+      this.posed = true;
+
+      return;
     }
 
-    showActorPose(this.sprite, "salamander", pose);
-    this.posed = true;
-
-    return true;
-  }
-
-  private playLoop(key: string) {
     if (this.posed) {
       this.sprite.anims.resume();
       this.posed = false;
     }
+
+    const key = `${sheet}:${moving ? "run" : "idle"}`;
 
     if (this.sprite.anims.currentAnim?.key !== key) {
       this.sprite.play(key, true);
     }
   }
 
+  private announce({ state }: BossAction) {
+    if (state !== this.was && WARNED.has(state)) {
+      sfx.warn("boss");
+    }
+
+    this.was = state;
+  }
+
+  private dig({ elapsed, state }: BossAction, x: number, y: number) {
+    const { mark, sprite } = this;
+    const under = state === "burrow" && elapsed >= SINK && elapsed < ERUPT;
+    mark.clear();
+    sprite.setVisible(!under);
+
+    if (!under) {
+      return;
+    }
+
+    const at = Math.round(x);
+    const heave = Math.floor(elapsed * 18) % 2;
+    mark.fillStyle(this.kind.tint, 0.9);
+    mark.fillRect(at - 14, y - 2 - heave, 28, 2).fillRect(at - 8, y - 5 + heave, 16, 3);
+
+    if (elapsed < HUNT_END) {
+      if (Math.random() < 0.3) {
+        dust(sprite.scene, x + (Math.random() - 0.5) * 24, y);
+      }
+
+      return;
+    }
+
+    const k = (elapsed - HUNT_END) / (ERUPT - HUNT_END);
+    const wide = Math.round(this.kind.slamR * (1.5 - 0.5 * k));
+    mark.fillStyle(TELL, heave === 0 ? 1 : 0.6);
+    mark.fillRect(at - wide, y - 3, 12, 3).fillRect(at + wide - 12, y - 3, 12, 3);
+    mark.fillRect(at - wide, y - 12, 2, 12).fillRect(at + wide - 2, y - 12, 2, 12);
+    mark.fillRect(at - 2, y - 14 - heave * 2, 4, 6).fillRect(at - 2, y - 6 - heave * 2, 4, 2);
+  }
+
+  private trail(action: BossAction, quick: boolean) {
+    const dt = Math.max(0, action.elapsed - this.lastT);
+    this.lastT = action.elapsed;
+
+    if (!quick) {
+      this.trailT = 0;
+
+      return;
+    }
+
+    this.trailT += dt;
+
+    if (this.trailT >= GHOST_EVERY) {
+      this.trailT = 0;
+      afterImage(this.sprite.scene, this.sprite, this.kind.tint);
+    }
+  }
+
   render(alpha = 1) {
     const b = this.body;
-
-    if (!this.applyAction(this.action())) {
-      this.playLoop(`salamander:${bossClip(b.state, Math.abs(b.vx) > 12)}`);
-    }
-
-    this.sprite.setFlipX(b.facing < 0);
-    this.sprite.setPosition(
-      Math.round(interp(b.prevX, b.x, alpha)),
-      Math.round(interp(b.prevY, b.y, alpha)),
-    );
-    this.applyTint(b.hitFlash > 0, b.telegraphing);
-    const simDt = Math.max(0, b.stateT - this.lastStateT);
-    this.lastStateT = b.stateT;
-
-    if (b.state === "charge" && Math.abs(b.vx) > 120) {
-      this.trailT += simDt;
-
-      if (this.trailT >= GHOST_EVERY) {
-        this.trailT = 0;
-        afterImage(this.sprite.scene, this.sprite, this.baseTint);
-      }
-    } else {
-      this.trailT = 0;
-    }
+    const action = this.action();
+    this.announce(action);
+    this.act(action, Math.abs(b.vx) > 12);
+    const x = Math.round(interp(b.prevX, b.x, alpha));
+    const y = Math.round(interp(b.prevY, b.y, alpha));
+    this.sprite.setFlipX(b.facing < 0).setPosition(x, y);
+    this.dig(action, x, y);
+    this.applyTint(b.hitFlash > 0, b.telegraphing, b.dead);
+    this.trail(action, b.state === "slam" || (b.state === "charge" && Math.abs(b.vx) > 120));
   }
 
   applyPose(p: BossPose) {
     this.body.x = p.x;
     this.body.y = p.y;
-
-    if (!this.applyAction({ elapsed: p.elapsed, state: p.state })) {
-      this.playLoop(`salamander:${bossClip(p.state, p.moving)}`);
-    }
-
-    this.sprite.setFlipX(p.flip);
-    this.sprite.setPosition(Math.round(p.x), Math.round(p.y));
-    this.applyTint(p.flash, p.telegraph);
+    const action = { elapsed: p.elapsed, state: p.state };
+    this.announce(action);
+    this.act(action, p.moving);
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    this.sprite.setFlipX(p.flip).setPosition(x, y);
+    this.dig(action, x, y);
+    this.applyTint(p.flash, p.telegraph, p.state === "dead");
+    this.trail(action, p.state === "slam");
   }
 
   destroy() {
+    this.rim.destroy();
+    this.mark.destroy();
     this.sprite.destroy();
   }
 }

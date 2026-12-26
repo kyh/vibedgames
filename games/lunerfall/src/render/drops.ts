@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { bossKind } from "../data/bosses.ts";
 import { BlendModes } from "phaser";
 
 import type { RelicSign } from "../data/relics.ts";
@@ -524,6 +525,8 @@ export interface DropPose {
 export const RIFT_TIME = 0.85;
 export const FALL_TIME = 1.6;
 
+const stormTint = (biome: number) => (biome > 0 ? bossKind(biome).tint : STORM);
+
 /** Per frame: place it and let it live. */
 export const showDrop = (scene: Phaser.Scene, spr: Phaser.GameObjects.Sprite, p: DropPose) => {
   const now = scene.time.now / 1000;
@@ -573,15 +576,16 @@ export const showDrop = (scene: Phaser.Scene, spr: Phaser.GameObjects.Sprite, p:
     }
 
     case "bolt": {
+      const tint = stormTint(p.code);
       const k = Math.min(1, Math.max(0, 1 - p.left / BOLT_TIME));
       const late = k > 0.72 && Math.floor(now * 26) % 2 === 0;
       spr
-        .setTint(late ? 0xff_ff_ff : STORM)
+        .setTint(late ? 0xff_ff_ff : tint)
         .setScale(1.25 - k * 0.25, 1)
         .setAlpha(0.35 + k * 0.65);
 
       if (Math.random() < 0.35 + k * 0.5) {
-        gather(scene, p.x, p.y - 6, STORM, 16);
+        gather(scene, p.x, p.y - 6, tint, 16);
       }
 
       break;

@@ -1,10 +1,11 @@
-import { PUNCH_AT, PUNCH_DUR, PUNCH_END } from "../entities/boss-body.ts";
+import { CAST_AT, ERUPT, PUNCH_AT, PUNCH_DUR, PUNCH_END, SINK } from "../entities/boss-body.ts";
 import type { BossState } from "../entities/boss-body.ts";
 import { PLUNGE_HANG } from "../entities/enemy-body.ts";
 import type { EnemyState } from "../entities/enemy-body.ts";
-import type { EnemyName } from "./animations.ts";
 import { LIT_FUSE } from "./enemies.ts";
 import type { EnemyKind } from "./enemies.ts";
+import { LAST_FRAME } from "./figure-clips.ts";
+import type { FigureClip } from "./figure-clips.ts";
 
 /** Authoritative state age, in seconds. Cosmetic only; never advances a body. */
 export type EnemyAction = {
@@ -28,212 +29,96 @@ const frames = (clip: string, first: number, last: number, elapsed: number, dura
   return { clip, frame: Math.min(last, first + Math.floor(progress * (last - first + 1))) };
 };
 
-const DEATHS = {
-  archer: [14, 1.5],
-  bomber: [13, 0.4],
-  fallen: [16, 1.4],
-  lantern: [3, 0.5],
-  spearman: [15, 1.6],
-  stormcaller: [14, 1.5],
-  warden: [17, 1.8],
-  warrior: [17, 1.8],
-} satisfies Record<EnemyName, readonly [last: number, seconds: number]>;
+const DEATH_MS = 0.76;
 
-const enemyDeathPose = (kind: EnemyKind, t: number) => {
-  const [last, seconds] = DEATHS[kind.name];
+const full = (clip: FigureClip, elapsed: number, duration: number) =>
+  frames(clip, 0, LAST_FRAME[clip], elapsed, duration);
 
-  if (kind.name === "bomber") {
-    return t < LIT_FUSE
-      ? frames("electrocute", 0, 7, t, LIT_FUSE)
-      : frames("explode", 7, last, t - LIT_FUSE, seconds);
+const throb = (elapsed: number) => ({ clip: "windup", frame: 3 + (Math.floor(elapsed * 16) % 4) });
+
+const deathPose = (kind: EnemyKind, t: number) => {
+  if (kind.behavior !== "bomber") {
+    return full("death", t, DEATH_MS);
   }
 
-  return frames(kind.sheet === "warrior" ? "dead" : "death", 0, last, t, seconds);
+  return t < LIT_FUSE ? throb(t) : full("death", 0.4 + (t - LIT_FUSE) * 2, DEATH_MS);
 };
 
-const meleePose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  const [clip, last] = kind.guard === undefined ? ["strike", 9] : ["slashes", 10];
-
-  if (state === "windup") {
-    return frames(clip, 0, 2, t, kind.windup ?? 0.3);
-  }
-
-  if (state === "attack") {
-    return { clip, frame: 3 };
-  }
-
-  if (state === "recover") {
-    return frames(clip, 4, last, t, kind.recover ?? 0.3);
-  }
-
-  return null;
-};
-
-const chargerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  if (state === "windup") {
-    return frames("strike", 0, 2, t, kind.windup ?? 0.42);
-  }
-
-  if (state === "charge") {
-    return frames("strike", 3, 5, t, kind.chargeTime ?? 0.45);
-  }
-
-  if (state === "recover") {
-    return frames("strike", 6, 8, t, kind.recover ?? 0.5);
-  }
-
-  return null;
-};
-
-const archerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  const clip = kind.behavior === "storm" ? "super-shoot" : "shoot";
-
-  if (state === "windup") {
-    return frames(clip, 0, 4, t, kind.windup ?? 0.46);
-  }
-
-  if (state === "recover") {
-    return frames(clip, 5, 8, t, kind.recover ?? 0.25);
-  }
-
-  return null;
-};
-
-const bomberPose = (kind: EnemyKind, state: EnemyState, t: number) =>
-  state === "windup" ? frames("electrocute", 0, 7, t, kind.fuse ?? 0.55) : null;
-
-const flyerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  if (state === "windup") {
-    return frames("windup", 0, 4, t, kind.windup ?? 0.55);
-  }
-
-  if (state === "charge") {
-    return frames("swoop", 0, 1, t, kind.chargeTime ?? 0.6);
-  }
-
-  return state === "recover" ? frames("recover", 0, 3, t, kind.recover ?? 1) : null;
-};
-
-const rivalPose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  if (state === "windup") {
-    return frames("skill", 3, 13, t, 0.24);
-  }
-
-  if (state === "charge") {
-    return frames("skill", 14, 17, t, kind.chargeTime ?? 0.3);
-  }
-
-  if (state === "brace") {
-    return frames("surprise-jump", 0, 13, t, 0.5);
-  }
-
-  if (state === "plunge") {
-    return t < PLUNGE_HANG ? { clip: "attack", frame: 12 } : { clip: "attack", frame: 14 };
-  }
-
-  return state === "recover" ? frames("skill", 18, 28, t, kind.recover ?? 0.7) : null;
-};
-
-const attackPose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  switch (kind.behavior) {
-    case "melee": {
-      return meleePose(kind, state, t);
+/** The drawing a foe holds; locomotion keeps its own loop (null). */
+export const enemyPose = (kind: EnemyKind, { elapsed: t, state }: EnemyAction) => {
+  switch (state) {
+    case "spawn": {
+      return full("spawn", t, 0.4);
     }
 
-    case "charger": {
-      return chargerPose(kind, state, t);
+    case "windup": {
+      return kind.behavior === "bomber" && t > 0.2
+        ? throb(t)
+        : full("windup", t, kind.windup ?? kind.fuse ?? 0.4);
     }
 
-    case "archer": {
-      return archerPose(kind, state, t);
+    case "brace": {
+      return full("windup", t, 0.5);
     }
 
-    case "bomber": {
-      return bomberPose(kind, state, t);
+    case "attack": {
+      return full("strike", t, kind.active ?? 0.14);
     }
 
-    case "flyer": {
-      return flyerPose(kind, state, t);
+    case "charge": {
+      return full("strike", t, 0.16);
     }
 
-    case "storm": {
-      return archerPose(kind, state, t);
+    case "plunge": {
+      return t < PLUNGE_HANG ? { clip: "windup", frame: LAST_FRAME.windup } : full("strike", 1, 1);
     }
 
-    case "rival": {
-      return rivalPose(kind, state, t);
+    case "recover": {
+      return full("recover", t, kind.recover ?? 0.3);
+    }
+
+    case "hurt": {
+      return full("hit", t, 0.2);
+    }
+
+    case "stagger": {
+      return full("hit", 0.03 + (t % 0.32) * 0.4, 0.2);
+    }
+
+    case "dead": {
+      return deathPose(kind, t);
+    }
+
+    case "chase": {
+      return null;
     }
 
     default: {
-      const unhandled: never = kind.behavior;
+      const unhandled: never = state;
       throw new Error("unhandled case", { cause: unhandled });
     }
   }
 };
 
-/** Contact indices measured from the original atlas tags, not new artwork.
- * Warrior Strike 3 / Archer Shoot 5 / Spearman Strike 3 are the forward contacts.
- * Spearman's separately named Charge draws an overhead plant, not its flat lunge.
- * Normal locomotion keeps its existing authored loop (null).
- */
-export const enemyPose = (kind: EnemyKind, action: EnemyAction) => {
-  const t = action.elapsed;
-
-  if (action.state === "spawn") {
-    if (kind.name === "fallen") {
-      return frames("attack", 12, 22, t, 0.4);
-    }
-
-    return frames("spawn", 0, kind.name === "lantern" ? 3 : 7, t, 0.4);
-  }
-
-  if (action.state === "hurt" || action.state === "stagger") {
-    const reel = action.state === "hurt" ? t : 0.07 + (t % 0.32) * 0.4;
-
-    return frames(kind.name === "fallen" ? "hurt" : "hit", 0, 2, reel, 0.2);
-  }
-
-  if (action.state === "dead") {
-    return enemyDeathPose(kind, t);
-  }
-
-  return attackPose(kind, action.state, t);
-};
-
 const punchPose = (t: number) => {
   if (t < PUNCH_AT) {
-    return frames("fire-punch", 0, 5, t, PUNCH_AT);
+    return full("windup", t, PUNCH_AT);
   }
 
-  if (t < PUNCH_END) {
-    return { clip: "fire-punch", frame: 6 };
-  }
-
-  return frames("fire-punch", 7, 16, t - PUNCH_END, PUNCH_DUR - PUNCH_END);
+  return t < PUNCH_END
+    ? full("strike", t - PUNCH_AT, 0.08)
+    : full("recover", t - PUNCH_END, PUNCH_DUR - PUNCH_END);
 };
 
-const wavePose = (t: number) => {
-  if (t < 0.5) {
-    return frames("flame-wave", 0, 6, t, 0.5);
+const throwPose = (t: number, at: number) =>
+  t < at ? full("windup", t, at) : full("strike", t - at, 0.12);
+
+const burrowPose = (t: number) => {
+  if (t < SINK) {
+    return frames("spawn", 0, LAST_FRAME.spawn, SINK - t, SINK);
   }
 
-  if (t < 0.6) {
-    return { clip: "flame-wave", frame: 7 };
-  }
-
-  return frames("flame-wave", 8, 17, t - 0.6, 0.25);
-};
-
-const chargePose = (t: number) => {
-  if (t < 0.4) {
-    return frames("fire-punch", 0, 5, t, 0.4);
-  }
-
-  if (t < 0.82) {
-    return frames("dash", 0, 3, (t - 0.4) % 0.2, 0.2);
-  }
-
-  return { clip: "dash", frame: 3 };
+  return t < ERUPT ? { clip: "spawn", frame: 0 } : full("strike", t - ERUPT, 0.3);
 };
 
 const bossPose = (state: BossState, t: number, landed: boolean) => {
@@ -243,43 +128,52 @@ const bossPose = (state: BossState, t: number, landed: boolean) => {
     }
 
     case "wave": {
-      return wavePose(t);
+      return throwPose(t, 0.5);
+    }
+
+    case "cast": {
+      return throwPose(t, CAST_AT);
+    }
+
+    case "burrow": {
+      return burrowPose(t);
     }
 
     case "jump": {
-      return frames("flame-slam", 0, 7, t, 0.34);
+      return full("windup", t, 0.34);
     }
 
     case "slam": {
-      return frames("flame-slam", 8, 10, t, 0.2);
+      return { clip: "windup", frame: LAST_FRAME.windup - 1 };
     }
 
     case "charge": {
-      return chargePose(t);
+      return throwPose(t, 0.4);
     }
 
     case "phase": {
-      return frames("flame-slam", 0, 10, t, 0.8);
+      return full("windup", t % 0.3, 0.3);
     }
 
     case "hurt": {
-      return frames("hit", 0, 2, t, 0.2);
+      return full("hit", t, 0.2);
     }
 
     case "dead": {
-      return frames("death", 0, 22, t, 0.95);
+      return full("death", t, 1.1);
     }
 
     case "idle": {
-      return landed && t < 0.24 ? frames("flame-slam", 11, 18, t, 0.24) : null;
+      return landed && t < 0.24 ? full("recover", t, 0.24) : null;
     }
 
     case "intro": {
-      return null;
+      return full("spawn", t, 0.7);
     }
 
     default: {
-      return null;
+      const unhandled: never = state;
+      throw new Error("unhandled case", { cause: unhandled });
     }
   }
 };

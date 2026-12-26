@@ -1,10 +1,11 @@
 import type Phaser from "phaser";
 
-import { HERO_ORIGIN_Y, HERO_SCALE, interp } from "../config.ts";
+import { HERO_ORIGIN_Y, interp } from "../config.ts";
 import { kitClipKey } from "../data/clip-timing.ts";
 import type { HeroName } from "../data/animations.ts";
 import type { HeroDef } from "../data/heroes.ts";
 import type { PlayerPose } from "../net/snapshot.ts";
+import { mix } from "../render/night-sky.ts";
 import { afterImage, diveTrail, landPuff, ribbon, smoke } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { InputState } from "../sys/input.ts";
@@ -12,7 +13,7 @@ import { DASH_DUR, PlayerBody } from "./player-body.ts";
 import { Rim } from "./rim.ts";
 
 const RUN_MS = 520;
-const RIM_ALPHA = 0.85;
+const RIM_PALE = 0.5;
 const DOWNED_TINT = 0x7a_84_94;
 
 export const clipGameMs = (hero: HeroDef, clip: string) => {
@@ -78,7 +79,7 @@ export class Player {
   readonly body: PlayerBody;
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly rim: Rim;
-  private readonly baseScale = HERO_SCALE;
+  private readonly baseScale = 1;
   readonly name: HeroName;
   /** Where the body was last drawn, before pixel snapping (world px). */
   readonly drawn = { x: 0, y: 0 };
@@ -416,7 +417,7 @@ export class Player {
   }
 
   private light(out: boolean) {
-    this.rim.update(this.hero.color, out ? 0 : RIM_ALPHA);
+    this.rim.update(mix(this.hero.color, 0xff_ff_ff, RIM_PALE), out ? 0 : 1);
   }
 
   private place(x: number, y: number) {

@@ -5,7 +5,7 @@ import type { BodyEdge } from "../entities/player-body.ts";
 
 /** Bump on any incompatible change to this file's formats: it is part of the
  * party room id, so a tab on an older build never shares a run with a newer one. */
-export const WIRE_VERSION = 8;
+export const WIRE_VERSION = 9;
 
 /** Wire order of the enemy FSM states; rows carry the index. */
 export const ENEMY_STATES = [
@@ -30,6 +30,8 @@ export const BOSS_STATES = [
   "slam",
   "charge",
   "punch",
+  "cast",
+  "burrow",
   "hurt",
   "phase",
   "dead",

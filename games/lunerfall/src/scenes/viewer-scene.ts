@@ -1,31 +1,25 @@
 import type Phaser from "phaser";
 import { Scene, Scenes } from "phaser";
 
-import { BASE_H, BASE_W, COLORS, ENEMY_ORIGIN_Y, HERO_ORIGIN_Y } from "../config.ts";
-import { clipsFor, firstFrame, FOE_SHEETS, HERO_NAMES } from "../data/animations.ts";
+import { BASE_H, BASE_W, COLORS, HERO_ORIGIN_Y } from "../config.ts";
+import { clipsFor, firstFrame, HERO_NAMES } from "../data/animations.ts";
 import type { ClipInfo, HeroName } from "../data/animations.ts";
 import { kitClipKey } from "../data/clip-timing.ts";
 import { HEROES } from "../data/heroes.ts";
 import { clipGameMs } from "../entities/player.ts";
 import { HIT_BACK, HIT_DOWN, HIT_UP } from "../entities/player-body.ts";
 
-type Char = { key: HeroName; hero: true } | { key: (typeof FOE_SHEETS)[number]; hero: false };
+interface Char {
+  key: HeroName;
+}
 
-const CHARS: Char[] = [
-  ...HERO_NAMES.map((key) => ({ hero: true, key }) satisfies Char),
-  ...FOE_SHEETS.map((key) => ({ hero: false, key }) satisfies Char),
-];
+const CHARS: readonly Char[] = HERO_NAMES.map((key) => ({ key }));
 
 const STAGE_X = BASE_W / 2;
 const GROUND_Y = 214;
 const HERO_SCALE_ED = 3.9;
-const ENEMY_SCALE_ED = 5.8;
 
 const hotkeyFor = (char: Char, clip: string) => {
-  if (!char.hero) {
-    return "";
-  }
-
   const { kit } = HEROES[char.key];
 
   if (kit.swings.some((s) => s.clip === clip)) {
@@ -186,11 +180,11 @@ export class ViewerScene extends Scene {
 
     this.clips = clipsFor(this, char.key);
     this.sprite?.destroy();
-    const originY = char.hero ? HERO_ORIGIN_Y : ENEMY_ORIGIN_Y;
+    const originY = HERO_ORIGIN_Y;
     this.sprite = this.add
       .sprite(STAGE_X, GROUND_Y, char.key, firstFrame(this, char.key))
       .setOrigin(0.5, originY)
-      .setScale(char.hero ? HERO_SCALE_ED : ENEMY_SCALE_ED)
+      .setScale(HERO_SCALE_ED)
       .setDepth(5);
     this.fillClipList();
     this.highlightRoster();
@@ -210,10 +204,10 @@ export class ViewerScene extends Scene {
       return;
     }
 
-    const hero = char.hero ? HEROES[char.key] : undefined;
-    const key = hero ? kitClipKey(this, hero.name, info.clip) : `${char.key}:${info.clip}`;
+    const hero = HEROES[char.key];
+    const key = kitClipKey(this, hero.name, info.clip);
     this.sprite.play({ key, repeat: -1 });
-    const gm = hero ? clipGameMs(hero, info.clip) : null;
+    const gm = clipGameMs(hero, info.clip);
     const authored = this.sprite.anims.currentAnim?.duration ?? 0;
     this.sprite.anims.timeScale = gm !== null && gm > 0 && authored > 0 ? authored / gm : 1;
     this.drawFx(char, info.clip);
@@ -229,10 +223,6 @@ export class ViewerScene extends Scene {
     }
 
     g.clear();
-
-    if (!char.hero) {
-      return;
-    }
 
     const { kit } = HEROES[char.key];
     const sw = kit.swings.find((s) => s.clip === clip);
@@ -262,10 +252,9 @@ export class ViewerScene extends Scene {
     ui.id = "lf-viewer";
 
     const roster = CHARS.map((c, i) => {
-      const dot = c.hero ? `#${HEROES[c.key].color.toString(16).padStart(6, "0")}` : "#8b95a1";
-      const tag = c.hero ? "" : `<em>foe</em>`;
+      const dot = `#${HEROES[c.key].color.toString(16).padStart(6, "0")}`;
 
-      return `<button class="lf-char" data-i="${i}"><i style="background:${dot}"></i><span>${c.key}</span>${tag}</button>`;
+      return `<button class="lf-char" data-i="${i}"><i style="background:${dot}"></i><span>${c.key}</span></button>`;
     }).join("");
 
     ui.innerHTML = `

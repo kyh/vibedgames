@@ -105,19 +105,20 @@ export const halo = (
     .setBlendMode(BlendModes.ADD);
 };
 
-const LIT_PROP = "lit-prop";
-const NIGHT_DIM = 0x8a_8a_9a;
+const STANDING = "standing-prop";
+const DAY_DIM = 0xb8_bc_ca;
+const NIGHT_DIM = 0x62_66_7e;
 
-/** Glowing stonework steps back at night, so the fight is the brightest thing on screen. */
+/** Scenery steps back, and further at night, so the fight is the brightest thing on screen. */
 export const dimProps = (
   props: readonly Phaser.GameObjects.GameObject[],
   tile: number,
   dark: number,
 ) => {
-  const tint = mulColor(tile, mix(0xff_ff_ff, NIGHT_DIM, Math.round(dark * 12) / 12));
+  const tint = mulColor(tile, mix(DAY_DIM, NIGHT_DIM, Math.round(dark * 12) / 12));
 
   for (const prop of props) {
-    if (prop instanceof GameObjects.Image && prop.name === LIT_PROP) {
+    if (prop instanceof GameObjects.Image && prop.name === STANDING) {
       prop.setTint(tint);
     }
   }
@@ -140,17 +141,17 @@ const stand = (
     .setFlipX(hash(x * 0.37) > 0.5 && name !== "gate" && name !== "gatePink" && name !== "statue")
     .setTint(pal.tile);
 
+  image.setName(STANDING);
   out.push(image);
   const light = LIT.get(name);
 
   if (light !== undefined) {
-    image.setName(LIT_PROP);
     const { 2: w, 3: h } = RECTS[name];
-    const glow = halo(scene, x, y - h * 0.5 * scale, light, Math.max(w, h) * 1.1 * scale, 0.32);
+    const glow = halo(scene, x, y - h * 0.5 * scale, light, Math.max(w, h) * 1.1 * scale, 0.18);
     glow.setDepth(-3);
     out.push(glow);
     scene.tweens.add({
-      alpha: 0.2,
+      alpha: 0.1,
       delay: hash(x) * 1200,
       duration: 1600 + hash(x * 3) * 900,
       ease: "Sine.easeInOut",
@@ -280,7 +281,7 @@ const raiseShrine = (
   stand(scene, out, "beamPink", centre.x + 6 * TILE, centre.y + TILE, pal).setDepth(-5);
   stand(scene, out, "gate", (shrine.x0 + 4) * TILE, ground, pal, 1.25);
   stand(scene, out, "gatePink", (shrine.x0 + shrine.width - 4) * TILE, ground, pal, 1.25);
-  out.push(halo(scene, centre.x, centre.y - 50, 0x34_e5_c8, 130, 0.3).setDepth(-6));
+  out.push(halo(scene, centre.x, centre.y - 50, 0x34_e5_c8, 130, 0.16).setDepth(-6));
 };
 
 /** Everything that stands or hangs in the map behind the fighters. */

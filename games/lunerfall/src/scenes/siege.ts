@@ -392,10 +392,10 @@ export class Siege {
     this.banners.show("THE FALLEN IS DOWN\nTAKE WHAT IT CARRIED", 2200, "payoff");
   }
 
-  /** Mark the ground: lightning is coming down on it. */
-  callBolt(at: Spot, left: number) {
+  /** Mark the ground: lightning is coming down on it, or whatever that realm's boss sends instead. */
+  callBolt(at: Spot, left: number, biome = 0) {
     const spr = dropSprite(this.scene, "bolt", at.x, at.y);
-    this.room.bolts.push({ id: projId(this.room), left, spr, x: at.x, y: at.y });
+    this.room.bolts.push({ biome, id: projId(this.room), left, spr, x: at.x, y: at.y });
   }
 
   private stormBreaks() {
@@ -1039,7 +1039,7 @@ export class Siege {
     }
 
     for (const b of this.room.bolts) {
-      showDrop(this.scene, b.spr, { code: 0, kind: "bolt", left: b.left, x: b.x, y: b.y });
+      showDrop(this.scene, b.spr, { code: b.biome, kind: "bolt", left: b.left, x: b.x, y: b.y });
     }
 
     const { beacon } = this.room;

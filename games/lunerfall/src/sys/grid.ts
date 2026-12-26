@@ -1,7 +1,7 @@
-import { BASE_H, BASE_W, TILE } from "../config.ts";
+import { TILE } from "../config.ts";
 
-export const COLS = Math.floor(BASE_W / TILE);
-export const ROWS = Math.ceil(BASE_H / TILE);
+export const COLS = 30;
+export const ROWS = 17;
 
 const EPS = 0.0001;
 

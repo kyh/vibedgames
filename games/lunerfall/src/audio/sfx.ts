@@ -38,10 +38,15 @@ const LIMIT_BY_KIND = {
   routine: SFX_LIMIT,
 } satisfies Record<Kind, number>;
 
-export type Warning = "blade" | "spear" | "bow" | "flame" | "storm" | "shade";
+export type Warning = "boss" | "blade" | "spear" | "bow" | "flame" | "storm" | "shade";
 
 /** Every enemy has its own voice, so a fight can be read without looking at all of it. */
 export const WARNINGS = {
+  boss: () => [
+    tone(98 * jitter(0.05), 0.5, "sawtooth", 0.36, { cut: 900, slideTo: 196 }),
+    tone(392, 0.4, "triangle", 0.2, { slideTo: 784 }),
+    noise(0.4, 0.2, 500, { sweepTo: 2200 }),
+  ],
   blade: () => [tone(520 * jitter(0.08), 0.13, "triangle", 0.32, { slideTo: 880 })],
   bow: () => [
     tone(300, 0.26, "sawtooth", 0.16, { cut: 1100, slideTo: 470 }),
@@ -69,6 +74,15 @@ export const WARNINGS = {
 
 /** Every effect as the notes it is made of: a crack, a body, and a tail when it earned one. */
 export const SOUNDS = {
+  arrow: () => [
+    noise(0.09, 0.3, 2600 * jitter(0.2), { sweepTo: 900 }),
+    tone(880 * jitter(0.1), 0.08, "triangle", 0.16, { slideTo: 330 }),
+  ],
+  blink: () => [
+    noise(0.16, 0.34, 3600, { sweepTo: 700 }),
+    tone(1175 * jitter(0.05), 0.16, "sine", 0.2, { slideTo: 294 }),
+    tone(587, 0.24, "triangle", 0.12, { at: 0.07, slideTo: 1175 }),
+  ],
   bolt: () => [
     noise(0.05, 0.5, 3800, { pass: "highpass" }),
     noise(0.5, 0.42, 1800, { pass: "lowpass", sweepTo: 140 }),
@@ -122,17 +136,33 @@ export const SOUNDS = {
     noise(0.24, 0.26, 3000, { sweepTo: 420 }),
     tone(620, 0.22, "sine", 0.182, { slideTo: 120 }),
   ],
-  door: () => [tone(440, 0.3, "triangle", 0.14), tone(659, 0.34, "triangle", 0.12, { at: 0.07 })],
+  door: () => [
+    tone(440 * jitter(0.03), 0.3, "triangle", 0.14),
+    tone(659 * jitter(0.03), 0.34, "triangle", 0.12, { at: 0.07 }),
+  ],
   downed: () => [
     tone(220, 0.7, "sawtooth", 0.28, { cut: 1200, slideTo: 49 }),
     noise(0.4, 0.2, 500, { pass: "lowpass", sweepTo: 120 }),
     tone(49, 0.9, "sine", 0.4),
   ],
-  heal: () => [
-    tone(523, 0.26, "sine", 0.15),
-    tone(659, 0.3, "sine", 0.13, { at: 0.06 }),
-    tone(784, 0.42, "sine", 0.12, { at: 0.12 }),
+  flame: () => [
+    noise(0.05, 0.32, 1800, { pass: "highpass" }),
+    noise(0.55, 0.46, 900 * jitter(0.15), { sweepTo: 220 }),
+    tone(147 * jitter(0.08), 0.4, "sawtooth", 0.2, { cut: 700, slideTo: 73 }),
   ],
+  footstep: () => [
+    noise(0.035, 0.13, 1100 * jitter(0.5), { pass: "lowpass" }),
+    tone(170 * jitter(0.3), 0.03, "sine", 0.07),
+  ],
+  heal: () => {
+    const lift = jitter(0.03);
+
+    return [
+      tone(523 * lift, 0.26, "sine", 0.15),
+      tone(659 * lift, 0.3, "sine", 0.13, { at: 0.06 }),
+      tone(784 * lift, 0.42, "sine", 0.12, { at: 0.12 }),
+    ];
+  },
   hit: () => [
     noise(0.018, 0.51, 3000, { pass: "highpass" }),
     tone(190 * jitter(0.16), 0.12, "square", 0.36, { cut: 1500, slideTo: 58 }),
@@ -149,6 +179,10 @@ export const SOUNDS = {
     tone(150, 0.22, "square", 0.28, { cut: 1300, slideTo: 42 }),
     noise(0.18, 0.28, 1100, { pass: "lowpass", sweepTo: 220 }),
     tone(inKey(440, step), 0.26, "triangle", 0.13, { at: 0.03 }),
+  ],
+  land: () => [
+    noise(0.07, 0.26, 700 * jitter(0.3), { pass: "lowpass", sweepTo: 180 }),
+    tone(120 * jitter(0.15), 0.08, "sine", 0.24, { slideTo: 58 }),
   ],
   meteor: () => [
     tone(980, 1.4, "sine", 0.1, { slideTo: 130 }),
@@ -173,11 +207,15 @@ export const SOUNDS = {
     tone(329.6, 1.9, "triangle", 0.11, { at: 0.26, attack: 0.1 }),
     noise(1.6, 0.06, 900, { sweepTo: 240 }),
   ],
-  pickup: () => [
-    tone(659, 0.16, "triangle", 0.16),
-    tone(988, 0.2, "triangle", 0.13, { at: 0.06 }),
-    tone(1318.5, 0.36, "sine", 0.1, { at: 0.12 }),
-  ],
+  pickup: () => {
+    const lift = jitter(0.05);
+
+    return [
+      tone(659 * lift, 0.16, "triangle", 0.16),
+      tone(988 * lift, 0.2, "triangle", 0.13, { at: 0.06 }),
+      tone(1318.5 * lift, 0.36, "sine", 0.1, { at: 0.12 }),
+    ];
+  },
   refuse: () => [
     tone(146, 0.08, "square", 0.1, { cut: 900, slideTo: 110 }),
     tone(110, 0.1, "square", 0.09, { at: 0.08, cut: 900 }),
@@ -423,7 +461,7 @@ class Sfx {
   private heat = 0;
   private streak = 0;
   private streakAt = 0;
-  private warnedAt = 0;
+  private readonly warnedAt = new Map<Warning, number>();
   private muteIntent = !storedSoundOn();
   private paused = false;
   private readonly voices = new Set<Voice>();
@@ -793,10 +831,25 @@ class Sfx {
   warn(who: Warning) {
     const now = this.bus?.ctx.currentTime ?? 0;
 
-    if (now - this.warnedAt >= WARN_GAP) {
-      this.warnedAt = now;
-      this.play(WARNINGS[who](), "routine", 0.12);
+    if (now - (this.warnedAt.get(who) ?? -1) >= WARN_GAP) {
+      this.warnedAt.set(who, now);
+      this.play(WARNINGS[who](), who === "boss" ? "essential" : "routine", 0.12);
     }
+  }
+  arrow(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.arrow(), priority);
+  }
+  blink(priority: SfxPriority = "local") {
+    this.play(SOUNDS.blink(), priority, 0.2);
+  }
+  flame(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.flame(), priority, 0.2);
+  }
+  land(priority: SfxPriority = "local") {
+    this.play(SOUNDS.land(), priority);
+  }
+  footstep(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.footstep(), priority, 0);
   }
 
   setMood(mood: Mood, heat = 0) {

@@ -103,6 +103,8 @@ export interface Moonfall extends Spot {
 /** Lightning on its way: it strikes whoever stands on the mark, friend or foe. */
 export interface Bolt extends Spot {
   id: number;
+  /** Whose boss called it; 0 for a storm. */
+  biome: number;
   spr: Phaser.GameObjects.Sprite;
   left: number;
 }

@@ -1,84 +1,115 @@
+import type { BossSheet } from "../render/boss-art.ts";
 import type { EnemyName } from "./animations.ts";
+
+/** What a boss may choose to do next. */
+export type BossMove = "punch" | "wave" | "jump" | "charge" | "cast" | "burrow";
+
+/** Where a cast's marks fall: over the prey, in a march toward it, or a ring that closes. */
+export type Rain = "mortar" | "march" | "ring";
 
 export interface BossKind {
   name: string;
+  sheet: BossSheet;
   tint: number;
   hpMul: number;
   cd: readonly [number, number];
   waveSpeed: number;
   fan: number;
+  /** Its waves roll out both ways at once. */
+  tolls?: true;
   slamR: number;
+  /** Prefers its distance. */
   ranged: boolean;
-  charges: boolean;
+  /** Everything it knows, and how much it likes each. */
+  moves: Readonly<Partial<Record<BossMove, number>>>;
+  rain: Rain;
+  /** Px in front of it a swing covers. */
+  reach: number;
   adds: readonly EnemyName[];
   /** What it brings, said once as it arrives; its name stands over its life. */
   epithet: string;
 }
 
-const SALAMANDER: BossKind = {
+const BELLWETHER: BossKind = {
   adds: ["warrior", "archer"],
-  epithet: "THE GROUND BURNS",
-  cd: [1.15, 0.7],
-  charges: false,
+  cd: [1.25, 0.8],
+  epithet: "JUMP THE RINGS IT TOLLS",
   fan: 1,
-  hpMul: 1,
-  name: "SALAMANDER",
+  hpMul: 0.8,
+  moves: { jump: 3, punch: 3, wave: 4 },
+  name: "BELLWETHER",
+  rain: "mortar",
   ranged: false,
+  reach: 32,
+  sheet: "bellwether",
   slamR: 46,
-  tint: 0xff_ff_ff,
-  waveSpeed: 150,
+  tint: 0xff_c2_5c,
+  tolls: true,
+  waveSpeed: 140,
 };
 
 export const BOSS_KINDS: readonly BossKind[] = [
-  SALAMANDER,
+  BELLWETHER,
   {
     adds: ["bomber", "bomber"],
-    epithet: "RELENTLESS FLAME",
-    cd: [0.85, 0.55],
-    charges: false,
-    fan: 3,
-    hpMul: 1,
+    cd: [1, 0.6],
+    epithet: "EMBERS FALL WHERE YOU STAND",
+    fan: 2,
+    hpMul: 0.95,
+    moves: { cast: 5, charge: 2, punch: 3, wave: 2 },
     name: "CINDERKING",
+    rain: "mortar",
     ranged: false,
+    reach: 38,
+    sheet: "cinderking",
     slamR: 52,
-    tint: 0xff_8a_52,
+    tint: 0xff_7a_3c,
     waveSpeed: 182,
   },
   {
     adds: ["archer", "archer"],
-    epithet: "FROST BARRAGE",
-    cd: [0.9, 0.68],
-    charges: false,
+    cd: [0.95, 0.65],
+    epithet: "THE ICE MARCHES",
     fan: 2,
     hpMul: 0.95,
+    moves: { cast: 4, charge: 3, punch: 4, wave: 2 },
     name: "RIMEWARDEN",
-    ranged: true,
+    rain: "march",
+    ranged: false,
+    reach: 60,
+    sheet: "rimewarden",
     slamR: 40,
-    tint: 0x8f_d0_ff,
+    tint: 0x8f_d8_ff,
     waveSpeed: 224,
   },
   {
     adds: ["spearman", "spearman"],
-    epithet: "VENOM CHARGE",
-    cd: [1, 0.62],
-    charges: true,
+    cd: [0.95, 0.6],
+    epithet: "IT SWIMS UNDER YOU",
     fan: 1,
-    hpMul: 1.15,
+    hpMul: 1.1,
+    moves: { burrow: 5, charge: 4, punch: 3 },
     name: "BLIGHTMAW",
+    rain: "ring",
     ranged: false,
-    slamR: 58,
+    reach: 40,
+    sheet: "blightmaw",
+    slamR: 50,
     tint: 0x9c_ff_5a,
     waveSpeed: 150,
   },
   {
-    adds: ["warrior", "spearman", "archer"],
-    epithet: "ALL IS DUST",
+    adds: ["stormcaller", "warden"],
     cd: [0.8, 0.5],
-    charges: true,
+    epithet: "IT IS THE MOON",
     fan: 3,
-    hpMul: 1.28,
+    hpMul: 1.25,
+    moves: { burrow: 4, cast: 4, charge: 2, wave: 3 },
     name: "VOID SOVEREIGN",
+    rain: "ring",
     ranged: true,
+    reach: 34,
+    sheet: "sovereign",
     slamR: 50,
     tint: 0xc8_6a_ff,
     waveSpeed: 205,
@@ -88,5 +119,5 @@ export const BOSS_KINDS: readonly BossKind[] = [
 export const bossKind = (biome: number) => {
   const i = (((Math.floor(biome) - 1) % BOSS_KINDS.length) + BOSS_KINDS.length) % BOSS_KINDS.length;
 
-  return BOSS_KINDS[i] ?? SALAMANDER;
+  return BOSS_KINDS[i] ?? BELLWETHER;
 };

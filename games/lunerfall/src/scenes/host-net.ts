@@ -467,7 +467,7 @@ export class HostNet {
     }
 
     for (const b of this.room.bolts) {
-      rows.push(projRow(b.id, "bolt", { vx: b.left * 100, vy: 0, x: b.x, y: b.y }));
+      rows.push(projRow(b.id, "bolt", { vx: b.left * 100, vy: b.biome, x: b.x, y: b.y }));
     }
 
     for (const b of this.room.bursts) {

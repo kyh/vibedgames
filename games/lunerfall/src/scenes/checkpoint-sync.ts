@@ -199,7 +199,12 @@ export class CheckpointSync {
       beacon: this.room.beacon
         ? { fill: this.room.beacon.fill, x: this.room.beacon.x, y: this.room.beacon.y }
         : null,
-      bolts: this.room.bolts.map((b) => ({ left: b.left, x: b.x, y: b.y })),
+      bolts: this.room.bolts.map((b) => ({
+        biome: b.biome,
+        left: b.left,
+        x: b.x,
+        y: b.y,
+      })),
       boss: this.room.boss?.body.checkpoint() ?? null,
       bossDeathAge: this.run.bossDeadT,
       combo: this.run.combo,
@@ -531,7 +536,7 @@ export class CheckpointSync {
     }
 
     for (const b of c.bolts) {
-      this.siege.callBolt(b, b.left);
+      this.siege.callBolt(b, b.left, b.biome);
     }
 
     if (c.beacon) {

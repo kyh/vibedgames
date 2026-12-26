@@ -1,7 +1,7 @@
 import { TILE } from "../config.ts";
 import type { EnemyName } from "../data/animations.ts";
 import { bossKind } from "../data/bosses.ts";
-import type { BossKind } from "../data/bosses.ts";
+import type { BossKind, BossMove } from "../data/bosses.ts";
 import type { Grid } from "../sys/grid.ts";
 import { footing } from "../sys/nav.ts";
 import type { NavPoint } from "../sys/nav.ts";
@@ -16,12 +16,22 @@ const CHARGE_SPEED = 300;
 const LEAP_CAP = 380;
 const LEAP_RISE = 74;
 const LEVEL = 30;
+export const CAST_AT = 0.55;
+const CAST_DUR = 1.05;
+export const SINK = 0.4;
+export const HUNT_END = 1.25;
+export const ERUPT = 1.75;
+const BURROW_DUR = 2.35;
+const HUNT_PACE = 210;
+const MARK_WARN = 0.85;
 const LOST_SIGHT = 230;
 const INTRO = 1.6;
 const FIRST_BEAT = 0.5;
 export const PUNCH_AT = 0.4;
 export const PUNCH_END = 0.54;
 export const PUNCH_DUR = 0.76;
+
+const MOVES: readonly BossMove[] = ["punch", "wave", "jump", "charge", "cast", "burrow"];
 
 export type BossState =
   | "intro"
@@ -31,6 +41,8 @@ export type BossState =
   | "slam"
   | "charge"
   | "punch"
+  | "cast"
+  | "burrow"
   | "hurt"
   | "phase"
   | "dead";
@@ -47,6 +59,13 @@ export type Blast = {
   y: number;
   r: number;
   dmg: number;
+};
+
+/** Ground a cast has marked: it strikes there once `left` runs out. */
+export type Mark = {
+  x: number;
+  y: number;
+  left: number;
 };
 
 export type Add = {
@@ -77,11 +96,13 @@ export class BossBody {
   iframes = 0;
 
   private attackCd = 1;
+  private last: BossMove | null = null;
   /** Where a leap in flight comes down: it passes through everything until then. */
   slamAt: NavPoint | null = null;
   pendingWaves: Wave[] = [];
   pendingBlast: Blast | null = null;
   pendingAdds: Add[] | null = null;
+  pendingMarks: Mark[] = [];
   readonly kind: BossKind;
 
   /** Exact authority state; excludes grid, kit and presentation callbacks. */
@@ -92,9 +113,11 @@ export class BossBody {
       facing: this.facing,
       grounded: this.grounded,
       hitFlash: this.hitFlash,
+      last: this.last,
       hp: this.hp,
       iframes: this.iframes,
       pendingAdds: structuredClone(this.pendingAdds),
+      pendingMarks: structuredClone(this.pendingMarks),
       pendingBlast: structuredClone(this.pendingBlast),
       pendingWaves: structuredClone(this.pendingWaves),
       phase: this.phase,
@@ -128,10 +151,12 @@ export class BossBody {
     this.hitFlash = state.hitFlash;
     this.iframes = state.iframes;
     this.attackCd = state.attackCd;
+    this.last = state.last;
     this.slamAt = structuredClone(state.slamAt);
     this.pendingWaves = structuredClone(state.pendingWaves);
     this.pendingBlast = structuredClone(state.pendingBlast);
     this.pendingAdds = structuredClone(state.pendingAdds);
+    this.pendingMarks = structuredClone(state.pendingMarks);
   }
 
   private readonly grid: Grid;
@@ -150,11 +175,18 @@ export class BossBody {
   get hpFrac() {
     return Math.max(0, this.hp / this.maxHp);
   }
+
+  /** Under the ground, where nothing reaches it. */
+  get sunk() {
+    return this.state === "burrow" && this.stateT >= SINK && this.stateT < ERUPT;
+  }
+
   get telegraphing() {
     return (
       (this.state === "wave" && this.stateT < 0.5) ||
       (this.state === "jump" && this.stateT < 0.34) ||
       (this.state === "charge" && this.stateT < 0.4) ||
+      (this.state === "cast" && this.stateT < CAST_AT) ||
       (this.state === "punch" && this.stateT < PUNCH_AT)
     );
   }
@@ -170,7 +202,7 @@ export class BossBody {
 
   attackBox() {
     if (this.state === "punch" && this.stateT >= PUNCH_AT && this.stateT < PUNCH_END) {
-      const reach = 30;
+      const { reach } = this.kind;
       const front = this.facing > 0 ? this.x : this.x - reach;
 
       return {
@@ -198,7 +230,7 @@ export class BossBody {
   }
 
   takeHit(dmg: number, _kb: number, _dir: number) {
-    if (this.iframes > 0 || this.dead) {
+    if (this.iframes > 0 || this.dead || this.sunk) {
       return false;
     }
 
@@ -302,6 +334,16 @@ export class BossBody {
         break;
       }
 
+      case "cast": {
+        this.cast(dt, tx, ty);
+        break;
+      }
+
+      case "burrow": {
+        this.burrow(dt, tx, ty);
+        break;
+      }
+
       case "hurt": {
         this.vx = approach(this.vx, 0, 500 * dt);
 
@@ -334,6 +376,93 @@ export class BossBody {
     }
   }
 
+  private cast(dt: number, tx: number, ty: number) {
+    this.vx = approach(this.vx, 0, 500 * dt);
+
+    if (this.stateT >= CAST_AT && this.stateT - dt < CAST_AT) {
+      this.pendingMarks = this.rain(tx, ty);
+    }
+
+    if (this.stateT >= CAST_DUR) {
+      this.endAttack();
+    }
+  }
+
+  private rain(tx: number, ty: number) {
+    const more = this.phase === 2 ? 2 : 0;
+    const spots: { x: number; wait: number }[] = [];
+
+    switch (this.kind.rain) {
+      case "mortar": {
+        for (let i = 0; i < 4 + more; i += 1) {
+          const off = i === 0 ? 0 : (i % 2 === 0 ? 1 : -1) * (26 + 22 * Math.ceil(i / 2));
+          spots.push({ wait: i * 0.12, x: tx + off });
+        }
+
+        break;
+      }
+
+      case "march": {
+        const dir = tx < this.x ? -1 : 1;
+
+        for (let i = 0; i < 7 + more; i += 1) {
+          spots.push({ wait: i * 0.11, x: this.x + dir * (30 + i * 30) });
+        }
+
+        break;
+      }
+
+      case "ring": {
+        for (let i = 0; i < 3 + more / 2; i += 1) {
+          for (const side of [-1, 1]) {
+            spots.push({ wait: i * 0.26, x: tx + side * (112 - i * 38) });
+          }
+        }
+
+        break;
+      }
+
+      default: {
+        const unhandled: never = this.kind.rain;
+        throw new Error("unhandled case", { cause: unhandled });
+      }
+    }
+
+    return spots.flatMap(({ wait, x }) => {
+      const land = footing(this.grid, { x, y: ty }, 6, 20);
+
+      return land ? [{ left: MARK_WARN + wait, x: land.x, y: land.y }] : [];
+    });
+  }
+
+  private burrow(dt: number, tx: number, ty: number) {
+    const t = this.stateT;
+    this.vx = 0;
+
+    if (t < SINK) {
+      return;
+    }
+
+    if (t < HUNT_END) {
+      const pace = HUNT_PACE * dt;
+      const want = { x: this.x + Math.min(Math.max(tx - this.x, -pace), pace), y: ty };
+      const land = footing(this.grid, want, HW, H) ?? { x: this.x, y: this.y };
+      this.x = land.x;
+      this.y = land.y;
+      this.vy = 0;
+
+      return;
+    }
+
+    if (t >= ERUPT && t - dt < ERUPT) {
+      this.pendingBlast = { dmg: 1, r: this.kind.slamR, x: this.x, y: this.y - 10 };
+    }
+
+    if (t >= BURROW_DUR) {
+      this.endAttack();
+    }
+  }
+
   private wave(dt: number) {
     this.vx = approach(this.vx, 0, 500 * dt);
 
@@ -342,6 +471,16 @@ export class BossBody {
 
       for (let i = 0; i < n; i += 1) {
         const s = n === 1 ? 0 : i - (n - 1) / 2;
+
+        if (this.kind.tolls) {
+          this.pendingWaves.push({
+            dmg: 1,
+            vx: -this.facing * this.kind.waveSpeed,
+            x: this.x - this.facing * 20,
+            y: this.y - 8,
+          });
+        }
+
         this.pendingWaves.push({
           dmg: 1,
           vx: this.facing * (this.kind.waveSpeed + s * 22),
@@ -423,22 +562,49 @@ export class BossBody {
     }
 
     this.vx = 0;
-    const r = rand();
-    const level = Math.abs(ty - this.y) < LEVEL;
+    this.setState(this.choose(dist, Math.abs(ty - this.y) < LEVEL));
+  }
+
+  private choose(dist: number, level: boolean) {
+    const { moves } = this.kind;
+    const deep = moves.burrow !== undefined;
 
     if (!level || dist > LOST_SIGHT) {
-      this.setState("jump");
-    } else if (this.kind.charges && dist > 70 && dist < 240 && r < 0.4) {
-      this.setState("charge");
-    } else if (dist < 42 && !this.kind.ranged) {
-      this.setState("punch");
-    } else if (this.kind.ranged) {
-      this.setState(r < 0.7 ? "wave" : "jump");
-    } else if (dist < 150) {
-      this.setState(r < 0.55 ? "wave" : "jump");
-    } else {
-      this.setState("jump");
+      const seek = deep ? ("burrow" as const) : ("jump" as const);
+
+      return rand() < 0.35 && moves.cast !== undefined ? ("cast" as const) : seek;
     }
+
+    const fits = {
+      burrow: true,
+      cast: dist > 40,
+      charge: dist > 60 && dist < 240,
+      jump: dist > 50,
+      punch: dist < this.kind.reach + 14,
+      wave: dist < 190,
+    } satisfies Record<BossMove, boolean>;
+
+    const pool = MOVES.flatMap((move) => {
+      const weight = (moves[move] ?? 0) * (move === this.last ? 0.35 : 1);
+
+      return fits[move] && weight > 0 ? [{ move, weight }] : [];
+    });
+
+    let roll = rand() * pool.reduce((sum, p) => sum + p.weight, 0);
+    let picked: BossMove = deep ? "burrow" : "jump";
+
+    for (const p of pool) {
+      roll -= p.weight;
+
+      if (roll <= 0) {
+        picked = p.move;
+        break;
+      }
+    }
+
+    this.last = picked;
+
+    return picked;
   }
 
   private endAttack() {

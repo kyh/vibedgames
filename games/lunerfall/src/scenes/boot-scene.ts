@@ -1,7 +1,7 @@
 import { Scene } from "phaser";
 import { notifyGameStarted } from "@repo/embed";
 
-import { ATLAS_KEYS, buildAnimsFromAseprite } from "../data/animations.ts";
+import { HERO_NAMES, buildAnimsFromAseprite } from "../data/animations.ts";
 import { buildKitClips } from "../data/clip-timing.ts";
 
 interface AnimatedProp {
@@ -25,7 +25,7 @@ export class BootScene extends Scene {
   }
 
   preload() {
-    for (const key of ATLAS_KEYS) {
+    for (const key of HERO_NAMES) {
       this.load.aseprite(key, `sprites/ase/${key}.webp`, `sprites/ase/${key}.json`);
     }
 
@@ -48,7 +48,7 @@ export class BootScene extends Scene {
   }
 
   create() {
-    for (const key of ATLAS_KEYS) {
+    for (const key of HERO_NAMES) {
       buildAnimsFromAseprite(this, key);
     }
 

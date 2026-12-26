@@ -79,6 +79,8 @@ const OFFER_NEAR = 34;
 const OFFER_HIGH = 46;
 const CROWD = 210;
 const DEATH_BEAT = 0.7;
+const STROLL = 90;
+const STRIDE = 46;
 const FALLBACK_SEED = 0xff_ff_ff;
 
 export class GameScene extends Scene implements SceneHooks {
@@ -108,6 +110,8 @@ export class GameScene extends Scene implements SceneHooks {
   private dark = 0;
   private orbit!: Orbit;
   private orbitT = 0;
+  private paced = 0;
+  private asked = false;
   private preview = false;
   private touch = false;
 
@@ -551,6 +555,7 @@ export class GameScene extends Scene implements SceneHooks {
       onLand: (impact) => {
         kick(Math.min(0.05 + impact * 0.0004, 0.2), 0, 1);
         dust(this, pl.x, pl.y);
+        sfx.land(voice());
       },
       onPad: () => {
         kick(0.18, 0, -1);
@@ -797,6 +802,7 @@ export class GameScene extends Scene implements SceneHooks {
     const night = this.director.phase === "night" && this.seat.mode === "coop";
     const boss = night && this.director.bossNight;
     this.setMood(night, boss);
+    this.footfalls(dts);
     this.orbit.update(this.orbitTime(dts), this.orbitCount(), this.wearers());
     this.dark += ((night ? 1 : 0) - this.dark) * (1 - Math.exp(-DUSK * dts));
     const { hpFrac } = this.bossLife() ?? { hpFrac: this.director.t < 1 ? 1 : 0 };
@@ -897,6 +903,33 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     return null;
+  }
+
+  private footfalls(dts: number) {
+    const { body } = this.seat.player;
+
+    if (body.grounded && Math.abs(body.vx) > STROLL && !body.dashing) {
+      this.paced += Math.abs(body.vx) * dts;
+    } else {
+      this.paced = STRIDE * 0.6;
+    }
+
+    if (this.paced >= STRIDE) {
+      this.paced -= STRIDE;
+      sfx.footstep();
+    }
+
+    const asked = body.kneel >= KNEEL;
+
+    if (asked && !this.asked) {
+      const offer = this.nearestOffer();
+
+      if (offer && offer.price > this.run.gold) {
+        sfx.refuse();
+      }
+    }
+
+    this.asked = asked;
   }
 
   private markEdges(night: boolean) {

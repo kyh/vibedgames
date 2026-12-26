@@ -38,6 +38,7 @@ import { DISTRICT_KINDS, duelWorld, genWorld } from "../src/sys/world.ts";
 import type { Spot, World } from "../src/sys/world.ts";
 import { testGrid } from "./test-grid.mts";
 import { BossActing, enemyPose } from "../src/data/actor-presentation.ts";
+import { LAST_FRAME } from "../src/data/figure-clips.ts";
 import { readRunRecap } from "../src/data/run-recap.ts";
 import { specialReadiness } from "../src/data/special-readiness.ts";
 import { parseRoomCode, partyLink } from "../src/hub/party-link.ts";
@@ -1218,7 +1219,7 @@ const script = (f: number) => ({
     accumulator: 0,
     arrows: [],
     beacon: { fill: 0.4, x: 80, y: 60 },
-    bolts: [{ left: 0.5, x: 70, y: 60 }],
+    bolts: [{ biome: 0, left: 0.5, x: 70, y: 60 }],
     boss: boss.checkpoint(),
     bossDeathAge: 0,
     combo: 0,
@@ -1389,7 +1390,15 @@ const script = (f: number) => ({
   );
 
   const strike = enemyPose(ENEMIES.warrior, { elapsed: 0, state: "attack" });
-  check("melee attack holds the contact frame", strike?.clip === "strike" && strike.frame === 3);
+  const { active } = ENEMIES.warrior;
+  const spent = enemyPose(ENEMIES.warrior, { elapsed: active, state: "attack" });
+  check(
+    "a blow is drawn for exactly as long as it can hurt",
+    strike?.clip === "strike" &&
+      strike.frame === 0 &&
+      spent?.clip === "strike" &&
+      spent.frame === LAST_FRAME.strike,
+  );
   check(
     "locomotion keeps the authored loop",
     enemyPose(ENEMIES.warrior, { elapsed: 1, state: "chase" }) === null,
@@ -1397,10 +1406,7 @@ const script = (f: number) => ({
   const acting = new BossActing();
   acting.pose({ elapsed: 0.1, state: "slam" });
   const landing = acting.pose({ elapsed: 0.05, state: "idle" });
-  check(
-    "boss slam landing finishes its drawing after touchdown",
-    landing?.clip === "flame-slam" && landing.frame >= 11,
-  );
+  check("boss slam landing finishes its drawing after touchdown", landing?.clip === "recover");
   check(
     "boss idle without a slam has no pose",
     new BossActing().pose({ elapsed: 0.05, state: "idle" }) === null,
@@ -1747,6 +1753,7 @@ const script = (f: number) => ({
         grid: world.grid,
         players: [world.spawn],
       };
+
       kinds.push(...d.step(STEP, at).map((c) => c.kind));
     }
 

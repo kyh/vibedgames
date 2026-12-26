@@ -237,7 +237,7 @@ export class EnemyBody {
       bottom: this.y,
       left: this.x - this.kind.hw,
       right: this.x + this.kind.hw,
-      top: this.y - this.kind.h,
+      top: this.y - (this.kind.tall ?? this.kind.h),
     };
   }
 
