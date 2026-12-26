@@ -76,7 +76,8 @@ survived. 5–15 minutes a run.
 ## Multiplayer
 
 Two players, host-authoritative via `@vibedgames/multiplayer`. Shared map, night,
-hearts and boss; revive a downed partner. The versus duel keeps its own small
+hearts and boss; revive a downed partner. The other player
+wears a gold edge, your own hero an arrow. The versus duel keeps its own small
 arena.
 
 ## Art / audio direction

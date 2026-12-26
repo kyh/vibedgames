@@ -46,7 +46,6 @@ export type SurvivalHudState = Readonly<{
   cooldown: number;
   boss: Readonly<{ name: string; hpFrac: number }> | null;
   /** The one thing worth doing tonight besides living. */
-  /** `frac` is null where there is only something to say, not to fill. */
   trial: Readonly<{ name: string; frac: number | null; color: number }> | null;
   relics: readonly OwnedRelic[];
   offer: RelicOffer | null;
