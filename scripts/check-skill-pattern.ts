@@ -2,37 +2,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { SkillRefIssue } from "./check-skill-refs.ts";
 
-const VERBS = new Set([
-  "add",
-  "animate",
-  "ask",
-  "balance",
-  "critique",
-  "deploy",
-  "design",
-  "direct",
-  "distribute",
-  "draw",
-  "finish",
-  "fork",
-  "generate",
-  "make",
-  "pick",
-  "playtest",
-  "prepare",
-  "prompt",
-  "read",
-  "review",
-  "rig",
-  "run",
-  "set",
-  "snap",
-  "teach",
-  "tell",
-  "tune",
-  "use",
-]);
-
 const SHARED_SECTIONS = [
   { name: "References", other: /^(?:pointers|reference files|resources|bundled resources)$/iu },
   { name: "Anti-patterns", other: /^anti-?patterns\b/iu },
@@ -96,10 +65,6 @@ const skillProblems = (name: string, text: string) => {
   const keys = [...front.matchAll(/^(?<key>[\w-]+):/gmu)].map((match) => match.groups?.key);
   const all = headings(body);
   const problems: string[] = [];
-
-  if (!VERBS.has(name.split("-")[0] ?? "")) {
-    problems.push("name starts with a verb");
-  }
 
   if (keys.join(",") !== "name,description" || !front.startsWith(`name: ${name}\n`)) {
     problems.push("frontmatter is the folder's name, then a description");

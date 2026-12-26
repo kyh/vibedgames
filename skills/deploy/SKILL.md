@@ -13,7 +13,7 @@ The CLI below handles staging, upload and publication in one command.
 
 > **`vg` not on PATH?** Don't stop to install it: run each `vg <cmd>` below
 > as `npx -y vibedgames@latest <cmd>` — same flags, same output. The
-> `set-up-vg` skill covers this and signing in.
+> `vg-setup` skill covers this and signing in.
 
 ## Starting a new game
 
@@ -42,7 +42,7 @@ npm install
 npm run dev        # local preview
 ```
 
-Then load the matching engine skill (`use-phaser`, `use-threejs`). Pass `--here` to scaffold into the current directory.
+Then load the matching engine skill (`phaser`, `threejs`). Pass `--here` to scaffold into the current directory.
 
 ## Prerequisites
 
@@ -52,7 +52,7 @@ The game directory must contain an `index.html` at the root. Typically this is t
 
 ### 1. Make sure the user is logged in
 
-Run `vg whoami` before building. For an authentication error, follow the `set-up-vg` skill (step 3). For a connection failure, check connectivity and `VG_API_URL`.
+Run `vg whoami` before building. For an authentication error, follow the `vg-setup` skill (step 3). For a connection failure, check connectivity and `VG_API_URL`.
 
 ### 2. Build the game (if needed)
 
@@ -96,7 +96,7 @@ Full recipe in the `playtest` skill. Two expected non-failures: webcam / hand-tr
 > **Playable on mobile?** Deployed games are shared by link and frequently
 > opened on phones. If the game is mouse/keyboard-only, add on-screen touch
 > controls (a virtual joystick + buttons) so the link works on a phone — see
-> the `add-gamepad` skill (`@vibedgames/gamepad`). One prompt: "add touch controls".
+> the `gamepad` skill (`@vibedgames/gamepad`). One prompt: "add touch controls".
 
 ### 5. Link previews (share card)
 
@@ -141,7 +141,7 @@ Then just: `vg deploy ./dist`
 
 ## Troubleshooting
 
-- **"Not logged in"** → Sign in first (step 1, or the `set-up-vg` skill)
+- **"Not logged in"** → Sign in first (step 1, or the `vg-setup` skill)
 - **"No index.html"** → You're deploying the wrong directory. Use the build output.
 - **"Slug taken"** → Someone else owns that slug. Pick a different one.
 - **Build fails** → Fix build errors before deploying. Check for missing dependencies.

@@ -47,7 +47,7 @@ export const ASSET_TOOLS = {
     load: rawTool(async () => await import("./asset/normalize-canvas.ts")),
   },
   "normalize-factory": {
-    description: "Strip generator metadata from make-threejs-prop factory output.",
+    description: "Strip generator metadata from image-to-threejs factory output.",
     load: rawTool(async () => await import("./asset/normalize-factory.ts")),
   },
   "pack-spritesheet": {

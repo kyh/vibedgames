@@ -494,7 +494,7 @@ export const HOSTED_ASSET_TOOLS = {
   },
   "normalize-factory": {
     description:
-      "Strips generator metadata (sculptComponent, actionProfile) from make-threejs-prop factory TypeScript, in place. `factory.ts… [--keep-action-profile]`.",
+      "Strips generator metadata (sculptComponent, actionProfile) from image-to-threejs factory TypeScript, in place. `factory.ts… [--keep-action-profile]`.",
     title: "Strip metadata from a three.js factory",
   },
   "pack-spritesheet": {
@@ -519,7 +519,7 @@ export const HOSTED_ASSET_TOOLS = {
   },
   "rebuild-object": {
     description:
-      "Rebuilds an object from a reference image as a rigged procedural three.js factory, one pipeline step per call: the first argument names the step and `next <spec.json>` names the next one (the make-threejs-prop skill).",
+      "Rebuilds an object from a reference image as a rigged procedural three.js factory, one pipeline step per call: the first argument names the step and `next <spec.json>` names the next one (the image-to-threejs skill).",
     mcp: false,
     title: "Rebuild an object as three.js code",
   },
@@ -902,7 +902,7 @@ export const RECIPES = {
   },
   "frames-to-video": {
     description:
-      "Encodes a tar of PNG or JPEG frames, in file-name order, as an H.264 MP4 at a fixed frame rate, with an optional audio track. For frame-stepped game captures (the make-trailer skill's capture hooks); its MP4 feeds `asset trailer-render`.",
+      "Encodes a tar of PNG or JPEG frames, in file-name order, as an H.264 MP4 at a fixed frame rate, with an optional audio track. For frame-stepped game captures (the trailer skill's capture hooks); its MP4 feeds `asset trailer-render`.",
     title: "Encode a frame sequence as video",
     capSeconds: 120,
     image: "tools",
@@ -930,7 +930,7 @@ export const RECIPES = {
   },
   "render-model": {
     description:
-      "Renders a procedural three.js factory (TypeScript that `rebuild-object generate-threejs-factory` writes) in headless Chromium from fixed cameras framed by its own bounds, and returns a PNG per view, contact.json (mesh, material and geometry counts, socket and pivot names, bounds, page errors) and parts.json (the runtime part manifest `rebuild-object check-part-coverage` reads). The make-threejs-prop skill's review step: run it lit and with `map_stripped` once per pass.",
+      "Renders a procedural three.js factory (TypeScript that `rebuild-object generate-threejs-factory` writes) in headless Chromium from fixed cameras framed by its own bounds, and returns a PNG per view, contact.json (mesh, material and geometry counts, socket and pivot names, bounds, page errors) and parts.json (the runtime part manifest `rebuild-object check-part-coverage` reads). The image-to-threejs skill's review step: run it lit and with `map_stripped` once per pass.",
     title: "Render a three.js factory for review",
     capSeconds: 120,
     image: "browser",

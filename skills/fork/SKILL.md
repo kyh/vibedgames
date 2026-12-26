@@ -37,7 +37,7 @@ npm run build
 vg deploy ./dist     # ships to my-kapow.vibedgames.com (bundle only)
 ```
 
-`vg fork` requires login (`vg login`, or `VG_TOKEN` for headless/agent use; see the `set-up-vg` skill).
+`vg fork` requires login (`vg login`, or `VG_TOKEN` for headless/agent use; see the `vg-setup` skill).
 Most projects ship no source, and fork fails on those with a clear NOT_FOUND —
 there's nothing to fork.
 

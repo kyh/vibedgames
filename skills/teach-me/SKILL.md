@@ -109,13 +109,13 @@ The same four steps for other lessons:
 
 | Lesson           | Names from                                | Show it with                                                   |
 | ---------------- | ----------------------------------------- | -------------------------------------------------------------- |
-| Jump and dash    | `tune-feel` (Input forgiveness, Movement) | The same jump with and without coyote time and input buffering |
-| Camera           | `tune-feel` (Camera)                      | A locked camera beside a camera window                         |
-| Hits             | `tune-feel` (Impact), `make-vfx`          | One hit with hitstop, shake, flash and sparks added in turn    |
-| Look             | `make-style`, `direct-pixel-look`         | The same frame in three styles                                 |
-| Levels           | `design-levels`                           | One room that teaches, tests and twists a rule                 |
-| Economy          | `balance-game`                            | Two cost curves played for a minute each                       |
-| Playing together | `add-multiplayer`                         | Two tabs, with and without smoothing                           |
+| Jump and dash    | `game-feel` (Input forgiveness, Movement) | The same jump with and without coyote time and input buffering |
+| Camera           | `game-feel` (Camera)                      | A locked camera beside a camera window                         |
+| Hits             | `game-feel` (Impact), `vfx`               | One hit with hitstop, shake, flash and sparks added in turn    |
+| Look             | `make-style`, `pixel-look`                | The same frame in three styles                                 |
+| Levels           | `level-design`                            | One room that teaches, tests and twists a rule                 |
+| Economy          | `game-balance`                            | Two cost curves played for a minute each                       |
+| Playing together | `multiplayer`                             | Two tabs, with and without smoothing                           |
 
 Add a name to the glossary once the user uses it correctly without help.
 
@@ -151,8 +151,8 @@ end-to-end arc looks like:
    iterating
 
 The Vibedgames skills are your domain references: the engine and pipeline ones
-(make-game, use-phaser, use-threejs, make-pixel-art, add-multiplayer, deploy) and the craft ones
-(tune-feel, make-style, make-vfx, design-levels, balance-game, make-audio). Teach _from_ them,
+(game-playbook, phaser, threejs, pixel-art, multiplayer, deploy) and the craft ones
+(game-feel, make-style, vfx, level-design, game-balance, audio). Teach _from_ them,
 don't just run them for the user.
 
 ## The mission

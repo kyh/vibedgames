@@ -29,19 +29,14 @@ type EnginePreset =
 const ENGINES = new Map<string, EnginePreset>([
   [
     "phaser",
-    {
-      kind: "bundled",
-      label: "Phaser 4 + Vite + TypeScript",
-      skill: "use-phaser",
-      template: "phaser",
-    },
+    { kind: "bundled", label: "Phaser 4 + Vite + TypeScript", skill: "phaser", template: "phaser" },
   ],
   [
     "threejs",
     {
       kind: "bundled",
       label: "Three.js + Vite + TypeScript",
-      skill: "use-threejs",
+      skill: "threejs",
       template: "threejs",
     },
   ],
@@ -50,7 +45,7 @@ const ENGINES = new Map<string, EnginePreset>([
     {
       kind: "bundled",
       label: "React Three Fiber + drei + Vite + TypeScript",
-      skill: "use-threejs",
+      skill: "threejs",
       template: "react-r3f",
     },
   ],
@@ -59,7 +54,7 @@ const ENGINES = new Map<string, EnginePreset>([
     {
       kind: "bundled",
       label: "minimal Vite + TypeScript canvas",
-      skill: "make-game",
+      skill: "game-playbook",
       template: "none",
     },
   ],
@@ -272,7 +267,7 @@ export const newCommand = defineCommand({
     }
 
     const preset: EnginePreset | undefined = template
-      ? { kind: "remote", label: `custom: ${args.template}`, skill: "make-game", template }
+      ? { kind: "remote", label: `custom: ${args.template}`, skill: "game-playbook", template }
       : ENGINES.get(args.engine);
 
     if (!preset) {

@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Breaking:** 38 skills renamed so every name starts with a verb (`game-playbook` is `make-game`, `phaser` is `use-phaser`). `vg skills` lists them, and `vg update` swaps the installed ones
-
 ## 0.13.1 — 2026-12-24
 
 - fix: `vg login` keeps waiting for approval, more slowly, when a request fails or the server errors, instead of ending

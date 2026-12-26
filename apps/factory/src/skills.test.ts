@@ -69,11 +69,11 @@ test("this repository's own skills are read in place", async (t) => {
 });
 
 test("a skill counts as read when a tool call opened its file", () => {
-  assert.deepEqual(unreadSkills("shipper", ["vg deploy ./dist", "cat make-ship-ready/SKILL.md"]), [
+  assert.deepEqual(unreadSkills("shipper", ["vg deploy ./dist", "cat ship-ready/SKILL.md"]), [
     "deploy",
   ]);
   assert.deepEqual(
-    unreadSkills("shipper", ["for s in make-ship-ready deploy; do cat $s/SKILL.md; done"]),
+    unreadSkills("shipper", ["for s in ship-ready deploy; do cat $s/SKILL.md; done"]),
     [],
   );
 });

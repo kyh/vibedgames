@@ -4,7 +4,7 @@ import path from "node:path";
 import { decodePng, encodePng, readPngSize } from "./png.ts";
 
 /**
- * The raster primitives the prepare-assets skills need, sized to replace the
+ * The raster primitives the asset-pipeline skills need, sized to replace the
  * exact Pillow surface those scripts used: open/new/convert/crop/resize/paste/
  * split/getbbox/copy/alpha_composite/get-put-pixel/save. Everything is 8-bit
  * straight-alpha RGBA in a flat row-major buffer, which keeps the ported

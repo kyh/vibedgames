@@ -5,13 +5,13 @@ description: "Run the `vg generate` CLI: search models, inspect schemas and pric
 
 # Generate assets with `vg generate`
 
-For editable geometry, route the generated model URL to `blender_import_asset` using the `use-blender` skill. Follow Blender jobs with `job_status`.
+For editable geometry, route the generated model URL to `blender_import_asset` using the `blender` skill. Follow Blender jobs with `job_status`.
 
 For game assets, use the connected generation tool for the medium, such as `generate_image` or `generate_music`. Read its schema for the inputs. If a job is pending, poll `job_status` with the returned `endpoint_id` and `request_id`, then use `action: "result"` once complete. Pass output URLs directly to the next tool.
 
 Use the CLI below for catalog searches, custom endpoints and local files. Pass `--json` for structured output even when piping.
 
-> **Vibedgames runtime.** The Vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `set-up-vg` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, `docs`, and one command per asset kind (`image`, `video`, `3d`, `animate-3d`, `music`, `sound`, `speech`, `remove-background`) — the read/write surface that maps to the queue, platform, storage, and docs APIs.
+> **Vibedgames runtime.** The Vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, `docs`, and one command per asset kind (`image`, `video`, `3d`, `animate-3d`, `music`, `sound`, `speech`, `remove-background`) — the read/write surface that maps to the queue, platform, storage, and docs APIs.
 
 For the full command surface (every flag, every option, every example), see [references/full-reference.md](references/full-reference.md). For setup details, see the [Setup](#setup) section below.
 
@@ -38,9 +38,9 @@ For the full command surface (every flag, every option, every example), see [ref
 | `vg generate animate-3d --model_url hero.glb --animation_action_ids 0,4` | Rig a character and bake clips by action ID                   |
 | `vg generate music\|sound\|speech\|remove-background`                    | Same, for audio and cut-outs; `--help` lists each one's flags |
 
-The asset commands pick the default model from the pick-model skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
+The asset commands pick the default model from the model-catalog skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
 
-To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect`, `vg asset optimize` and `vg blender add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (pick-model → `references/3d.md`).
+To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect`, `vg asset optimize` and `vg blender add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (model-catalog → `references/3d.md`).
 
 A `vg asset` or `vg blender` recipe that runs hosted (ffmpeg, Blender or a browser not installed here) returns a `job_id` in its `--json` result (`null` when it ran on this machine). The command waits and downloads by itself; if it is interrupted, or an MCP `asset_*` or `blender_*` tool hands back a `job_id`, follow it with `vg job status <job_id> --out <dir>`, which waits for the job and downloads its outputs, instead of submitting again.
 
@@ -56,7 +56,7 @@ Each generation submitted to Vibedgames debits the account's credit balance: an 
 
 ## Standard workflow
 
-The canonical genmedia loop that every domain skill (design-characters, direct-shots, tell-story, …) runs:
+The canonical genmedia loop that every domain skill (character-design, cinematography, storytelling, …) runs:
 
 1. **Resolve the endpoint.** Verify a known ID with `vg generate models --endpoint_id <id> --json`; fall back to `vg generate models "<task>" --json` / `vg generate docs "<topic>" --json` only when no routed endpoint covers the role.
 2. **Inspect before running.** `vg generate schema <id> --json` for exact fields, `vg generate pricing <id> --json` when cost matters. Use only schema-supported fields (seed, reference image, image strength, negative prompt) and record what you used.
@@ -88,7 +88,7 @@ any batch:
 6. **References guide composition, not facts.** A generated image can set mood
    and layout; how a real object, text or mechanism looks comes from real
    references. Generated hard-surface objects held close to the camera top out
-   at passable: prefer authored, procedural (`make-threejs-prop`) or licensed
+   at passable: prefer authored, procedural (`image-to-threejs`) or licensed
    models there, and keep each source and licence on file.
 7. **It counts once it is in the game.** An asset that is generated but never
    loaded is waste; one shown only in a hero still is unverified.
@@ -160,4 +160,4 @@ vg generate docs "webhook callbacks" --json
 
 ## Setup
 
-Signing in and the no-install fallback (`npx -y vibedgames@latest` for `vg`) are the `set-up-vg` skill. The Vibedgames server holds the model API keys, so there is no per-machine API-key step. Output modes and JSON conventions: [full-reference.md](references/full-reference.md).
+Signing in and the no-install fallback (`npx -y vibedgames@latest` for `vg`) are the `vg-setup` skill. The Vibedgames server holds the model API keys, so there is no per-machine API-key step. Output modes and JSON conventions: [full-reference.md](references/full-reference.md).

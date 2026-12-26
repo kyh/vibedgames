@@ -45,7 +45,7 @@
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/logo.png"
       },
-      "onboardingSkill": "./skills/set-up-vg/SKILL.md",
+      "onboardingSkill": "./skills/vg-setup/SKILL.md",
       "review": {
         "test_cases": {
           "positive": [

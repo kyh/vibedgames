@@ -120,7 +120,7 @@ vg playtest run --where cloud --build dist   # no browser here: Vibedgames plays
 
 `run` is the one `vg playtest` verb that is ours rather than agent-browser's, so `vg playtest run --help` documents it and `vg playtest --help` (the binary's help) does not list it.
 
-The loop runs inside the game's page. Several times a second it reads `__GAME_DIAGNOSTICS__`, asks a decision-only model (straight from the page to the Vibedgames API with a short-lived token — nothing to configure beyond a signed-in `vg`; see `set-up-vg`) which movement to hold and which actions to take, dispatches them as real held input, and repeats. Code does perception and keystrokes; the model only decides, and the decision latency is the hold, so it plays at about a player's reaction time. For fast games, a move in `__GAME_PLAYTEST__` can carry a `reflex(game)` that runs every frame while it is the model's intent — the model picks _what_ to do a few times a second, the reflex does it at 60 fps. Same report shape and exit codes as the bot, plus `decisions` (what it chose, how sure it was, `reflexFrames`, and `progress` — the model's own 0–1 read of how close the player got to the goal, first to last), `decisionsPerSecond`, `model` (calls, tokens, latency) and a per-decision `timeline`.
+The loop runs inside the game's page. Several times a second it reads `__GAME_DIAGNOSTICS__`, asks a decision-only model (straight from the page to the Vibedgames API with a short-lived token — nothing to configure beyond a signed-in `vg`; see `vg-setup`) which movement to hold and which actions to take, dispatches them as real held input, and repeats. Code does perception and keystrokes; the model only decides, and the decision latency is the hold, so it plays at about a player's reaction time. For fast games, a move in `__GAME_PLAYTEST__` can carry a `reflex(game)` that runs every frame while it is the model's intent — the model picks _what_ to do a few times a second, the reflex does it at 60 fps. Same report shape and exit codes as the bot, plus `decisions` (what it chose, how sure it was, `reflexFrames`, and `progress` — the model's own 0–1 read of how close the player got to the goal, first to last), `decisionsPerSecond`, `model` (calls, tokens, latency) and a per-decision `timeline`.
 
 **Make the game playable by the model first** — that is most of the work, and it's the game author's. Publish what a player sees in `__GAME_DIAGNOSTICS__` (nearest hazard and pickup as `dx`/`dy`, where the goal is, `canJump`), and describe the controls and the rules in `window.__GAME_PLAYTEST__` so the playtester needs no `--controls` file — `publishDiagnostics` / `publishPlaytest` from `@vibedgames/playtest`, or the bare globals. The snippet for both is in [autonomous-playtest.md](references/autonomous-playtest.md) § Make Your Game Playable by the Model.
 
@@ -153,9 +153,9 @@ A baseline taken without freezing the scene first is a flake generator — the f
 vg asset compare-reference --ref refs/ref-01.png --game captures/still-01.png --out captures/comparison-01.png
 ```
 
-The loop that consumes these — locked refs, per-game bar, fresh critic — is `review-game` → `references/visual-bar.md` and `references/critic-loop.md`.
+The loop that consumes these — locked refs, per-game bar, fresh critic — is `game-review` → `references/visual-bar.md` and `references/critic-loop.md`.
 
-A diff catches a change; it can't tell you the frame was wrong to begin with. For 3D, pair the screenshots with the visual-defect rubric in the `use-threejs` skill (`references/debugging-and-profiling.md` § Visual defects) — z-fighting, shadow acne, wrong color space, and DPR blur all render "successfully" and pass every smoke check.
+A diff catches a change; it can't tell you the frame was wrong to begin with. For 3D, pair the screenshots with the visual-defect rubric in the `threejs` skill (`references/debugging-and-profiling.md` § Visual defects) — z-fighting, shadow acne, wrong color space, and DPR blur all render "successfully" and pass every smoke check.
 
 **Metrics and eyes, both.** Appearance work reports numbers _and_ same-camera before/after pairs; a number that improves while the frame still looks wrong is a failure. A metric is worth most on the first problem and less on every one after — alternate a measured pass with a by-eye pass that carries no number, and ask "would you show this to someone?". A harness check can be true and useless: it covers what it was written for, not the frame.
 
@@ -231,4 +231,4 @@ For anything generic — the snapshot/ref loop, sessions, auth, waiting, trouble
 - [ ] Deployed build playtested with `vg playtest --game <slug>`, not just localhost
 - [ ] Evidence is fresh: a new run id / output dir whenever code or assets changed — never relabel an old report as current evidence
 - [ ] Expected viewport/state pairs declared before capturing; a required capture that failed is listed as failed, not dropped
-- [ ] For a build anyone will see: `review-game`'s adversarial panel has run on it. These checks prove it plays; that skill decides whether it is good
+- [ ] For a build anyone will see: `game-review`'s adversarial panel has run on it. These checks prove it plays; that skill decides whether it is good

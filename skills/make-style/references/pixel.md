@@ -1,7 +1,7 @@
 # Pixel
 
 A 3D scene drawn at 216 rows in 32 colours. Suits retro action, top-down games
-and dioramas. For sprites and 2D pixel art use `direct-pixel-look`, not this.
+and dioramas. For sprites and 2D pixel art use `pixel-look`, not this.
 
 ## What makes it
 
@@ -96,7 +96,7 @@ export const pixel: Style = {
 
 ## In 2D (Phaser 4)
 
-That is `direct-pixel-look` (the picture) and `make-pixel-art` (the sprites). Neither needs
+That is `pixel-look` (the picture) and `pixel-art` (the sprites). Neither needs
 this module: the art is drawn on the grid instead of being reduced to it.
 
 ## Make it this game's

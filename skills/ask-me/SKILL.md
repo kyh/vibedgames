@@ -82,7 +82,7 @@ anything already answered; drill deeper wherever an answer is vague.
 11. **Multiplayer.** Single-player first is almost always the right call.
     If multiplayer: the host (a player's page) is authoritative; the SDK has
     prediction/reconciliation for real-time action and tick rooms for
-    lockstep/rollback (`add-multiplayer` skill). Say so if the idea needs a
+    lockstep/rollback (`multiplayer` skill). Say so if the idea needs a
     dedicated server or anti-cheat beyond that.
 12. **Title and slug.** It deploys to `{slug}.vibedgames.com` — pick both.
 
@@ -97,18 +97,18 @@ anything already answered; drill deeper wherever an answer is vague.
 
 ## Where the names are
 
-| Branch           | Options to offer                                                                             | Read first                                      |
-| ---------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Perspective      | Top-down, side-on, isometric, third-person, first-person                                     | `use-phaser` or `use-threejs`                   |
-| Kind of game     | Arcade racer, dogfight, tower defense, physics table, boss fight, puzzle, waves, exploration | `design-levels` (Genre contracts, Waves)        |
-| Movement         | A few button moves, context moves (wall jump, slide), chained moves                          | `tune-feel` (Movement depth)                    |
-| Camera           | Locked, camera window, look-ahead, camera zones                                              | `tune-feel` (Camera)                            |
-| Reason to return | Collections, social presence, daily rhythm, visible growth, replayability, prestige          | `balance-game` (Reasons to come back)           |
-| Art style        | Realistic, cel, low-poly, comic, print, pixel, neon, one-bit, retro                          | `make-style` §1, then the style's file          |
-| 2D pixel mood    | Cozy, moody, misty, crisp, retro, lush, pastel                                               | `direct-pixel-look` §1                          |
-| How art is made  | Pixel sprites, drawn vector shapes, generated 3D models, models built in Blender             | `make-pixel-art`, `draw-vectors`, `use-blender` |
-| Playing together | Solo, quick match, room list, private link                                                   | `add-multiplayer` (Quick match)                 |
-| Difficulty help  | Slower speed, extra health, skip a section                                                   | `design-onboarding` (Assist mode)               |
+| Branch           | Options to offer                                                                             | Read first                              |
+| ---------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Perspective      | Top-down, side-on, isometric, third-person, first-person                                     | `phaser` or `threejs`                   |
+| Kind of game     | Arcade racer, dogfight, tower defense, physics table, boss fight, puzzle, waves, exploration | `level-design` (Genre contracts, Waves) |
+| Movement         | A few button moves, context moves (wall jump, slide), chained moves                          | `game-feel` (Movement depth)            |
+| Camera           | Locked, camera window, look-ahead, camera zones                                              | `game-feel` (Camera)                    |
+| Reason to return | Collections, social presence, daily rhythm, visible growth, replayability, prestige          | `game-balance` (Reasons to come back)   |
+| Art style        | Realistic, cel, low-poly, comic, print, pixel, neon, one-bit, retro                          | `make-style` §1, then the style's file  |
+| 2D pixel mood    | Cozy, moody, misty, crisp, retro, lush, pastel                                               | `pixel-look` §1                         |
+| How art is made  | Pixel sprites, drawn vector shapes, generated 3D models, models built in Blender             | `pixel-art`, `vector-art`, `blender`    |
+| Playing together | Solo, quick match, room list, private link                                                   | `multiplayer` (Quick match)             |
+| Difficulty help  | Slower speed, extra health, skip a section                                                   | `onboarding` (Assist mode)              |
 
 The table is a way in, not the limit. When the skill you opened has more or better
 names, offer those. When a name is new to the user, say what it is in the same line.
@@ -129,14 +129,14 @@ The SPEC is now the foundation, not the finish line. Point the user at the
 craft skills that turn a sound design into a game worth replaying, and pull
 each in at its moment rather than dumping them all at once:
 
-- **`critique-design`** — pressure-test whether the idea is actually fun before
+- **`design-lenses`** — pressure-test whether the idea is actually fun before
   building.
-- **`tune-feel`** + **`make-vfx`** — make movement and impact feel good.
-- **`design-levels`** + **`balance-game`** — shape the content and the
+- **`game-feel`** + **`vfx`** — make movement and impact feel good.
+- **`level-design`** + **`game-balance`** — shape the content and the
   difficulty curve.
 - **`make-style`** — turn the chosen style into the picture, before the first
   asset is generated.
-- **`design-onboarding`** — the first 30 seconds and teaching without a manual.
+- **`onboarding`** — the first 30 seconds and teaching without a manual.
 - **`finish-it`** — hold scope to the MVP cut and actually ship.
 
 If you reached this interview from a **`teach-me`** session, return to it: the

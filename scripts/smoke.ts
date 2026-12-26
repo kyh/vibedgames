@@ -221,8 +221,11 @@ const main = async () => {
   await step("/mcp serves the skills with no credential", async () => {
     const { result } = toolResult.parse(await mcp("tools/call", { arguments: {}, name: "skills" }));
 
-    if (result.isError === true || !result.content.some(({ text }) => text.includes("make-game"))) {
-      fail("the skills tool listed no make-game skill");
+    if (
+      result.isError === true ||
+      !result.content.some(({ text }) => text.includes("game-playbook"))
+    ) {
+      fail("the skills tool listed no game-playbook skill");
     }
   });
 

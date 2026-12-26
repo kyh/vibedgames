@@ -45,7 +45,7 @@ web` checks the ones a file can show.
   a failed request must degrade (multiplayer falls back to solo, a CDN model
   becomes an optional feature), never a blank screen.
 - **Touch works.** Stores review on phones, and most portal traffic is mobile.
-  The `add-gamepad` skill adds touch controls.
+  The `gamepad` skill adds touch controls.
 - **Storage and devices are best-effort.** Wrap `localStorage` in `try`/`catch`.
   A portal's iframe usually grants no camera or microphone, so those features
   need a fallback.

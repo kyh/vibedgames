@@ -148,7 +148,7 @@ The server holds the provider API keys. Use `vg generate` to submit a generation
 
 ## Using with a coding agent
 
-Use the Vibedgames plugin or MCP skills when connected. Otherwise, read `vg skills make-game` and follow links with `vg skills <name> --file <path>`. Both commands read from the public skill catalog without creating local skill directories. For offline use or agent discovery from disk, run `vg init --skills` and restart the agent.
+Use the Vibedgames plugin or MCP skills when connected. Otherwise, read `vg skills game-playbook` and follow links with `vg skills <name> --file <path>`. Both commands read from the public skill catalog without creating local skill directories. For offline use or agent discovery from disk, run `vg init --skills` and restart the agent.
 
 ## How deploy works
 
