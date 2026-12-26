@@ -59,7 +59,7 @@ import type { ProjPuppet, RoomState, SnapPlayer } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { featherPuff, hitBurst, hitSpark, soulBurst } from "../sys/fx.ts";
+import { featherPuff, gather, hitBurst, hitSpark, soulBurst } from "../sys/fx.ts";
 import { NEUTRAL_INPUT } from "../sys/input.ts";
 import { vsPhaseFrozen } from "../sys/versus.ts";
 import { biomeOf, isBossNight } from "../sys/director.ts";
@@ -80,6 +80,7 @@ const INBOX = 32;
 const STOMP_HUSH = 700;
 const AFTER_FIND = 80;
 const TAKEN = 56;
+const VOLLEY = 150;
 
 const wentOff = (kind: EnemyKind, was: EnemyPose, is: EnemyPose) =>
   (was.state === "plunge" && is.state === "recover") ||
@@ -158,6 +159,7 @@ export class GuestSync {
   private statusRef: JsonValue | undefined;
   private status: NetStatus | null = null;
   private finds: { at: number; relic: Relic }[] = [];
+  private wavedAt = Number.NEGATIVE_INFINITY;
   private bossFell = 0;
   private bossCracks = 0;
   private driftX = 0;
@@ -242,7 +244,7 @@ export class GuestSync {
       return;
     }
 
-    this.director.t += dts;
+    this.director.coast(dts);
     this.versus.noticeOpponentGone(sess);
     this.predict(dts, frameAt, sess);
     this.renderViews();
@@ -593,7 +595,7 @@ export class GuestSync {
     } else if (kind === "arrow") {
       sfx.arrow();
     } else if (kind === "hazard") {
-      sfx.flame("essential");
+      this.soundWave();
     } else if (kind === "beacon") {
       sfx.vigil();
       this.siege.sayBeacon();
@@ -605,6 +607,16 @@ export class GuestSync {
         this.burstWords(burst);
       }
     }
+  }
+
+  private soundWave() {
+    const { now } = this.scene.time;
+
+    if (now - this.wavedAt > VOLLEY) {
+      sfx.flame("essential");
+    }
+
+    this.wavedAt = now;
   }
 
   private burstWords(kind: BurstKind) {
@@ -947,6 +959,11 @@ export class GuestSync {
       sfx.slash(pup.heft(next.attackStep));
     }
 
+    if (next.diving && !prev.diving) {
+      hitSpark(this.scene, next.x, next.y - 12, pup.color, 5);
+      sfx.dive();
+    }
+
     if (prev.diving && !next.diving && next.grounded) {
       this.combat.showSlam(next.x, next.y, 0.6, pup.color);
       sfx.slam("routine");
@@ -964,6 +981,14 @@ export class GuestSync {
     const show = () => {
       this.combat.showSpecial(special.kind, at.x, at.y, at.facing, color, false);
     };
+
+    if (special.kind !== "blink" && special.kind !== "heal") {
+      for (let i = 0; i < 8; i += 1) {
+        gather(this.scene, at.x, at.y - 11, color, 26);
+      }
+
+      sfx.channel();
+    }
 
     if (special.kind === "aoe") {
       this.scene.time.delayedCall(special.a0 * 1000, show);
@@ -1016,7 +1041,7 @@ export class GuestSync {
           pose.y - p.view.body.kind.h / 2,
           elite ? p.view.baseTint : this.siege.tint,
         );
-        sfx.kill();
+        sfx.kill("routine", this.run.combo);
         this.hooks.shakeAt(pose.x, pose.y, 0.42);
       } else if (prev && pose.flash && !prev.flash && now > p.hushUntil) {
         hitBurst(

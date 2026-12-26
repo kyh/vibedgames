@@ -33,6 +33,10 @@ const BY_THUMBS = 400;
 const THUMBS = 104;
 const FOOT = 5;
 const CRITICAL_ROW = 64;
+const THIN = 0.2;
+const SLOWED = 0.4;
+const THIN_IN = 18;
+const THIN_OUT = 5;
 const LOW = new Set<BannerKind>(["arrival", "objective", "status"]);
 
 const PLATE = "lf-plate";
@@ -81,6 +85,8 @@ export class BannerHud {
   sub!: Phaser.GameObjects.Text;
   plate!: Phaser.GameObjects.Image;
   private shown = true;
+  private span = { bottom: 0, left: 0, right: 0, top: 0 };
+  private ink = 1;
   active: BannerEntry | null = null;
   pending: PendingObjective | null = null;
 
@@ -184,8 +190,12 @@ export class BannerHud {
     const foot = BASE_H - gameInset(this.scene).bottom;
     const lowRow = Math.min(foot - (BASE_H - LOW_ROW), foot - FOOT - tall);
     const half = Math.max(this.text.width, this.sub.width) / 2;
-    const covers = this.hooks.occupied(x - half, lowRow, x + half, lowRow + tall);
-    const row = wantsLow && !covers ? lowRow : top;
+    const blocked = (at: number) => this.hooks.occupied(x - half, at, x + half, at + tall + 7);
+    const [first, other] = wantsLow ? [lowRow, top] : [top, lowRow];
+    const swap = entry.kind !== "critical" && blocked(first) && !blocked(other);
+    const row = swap ? other : first;
+    this.span = { bottom: row + tall, left: x - half, right: x + half, top: row };
+    this.ink = 1;
     const y = (row - BASE_H / 2) * pin + BASE_H / 2;
     this.text.setY(y);
     this.sub.setY(y + (this.text.height + 3) * pin);
@@ -201,6 +211,18 @@ export class BannerHud {
       .setDisplaySize((wide + 56) * pin, (text.height + under + 8) * pin)
       .setPosition(text.x, text.y - (text.y > BASE_H / 2 ? 1 : 5) * pin)
       .setAlpha(alpha);
+  }
+
+  private covers() {
+    const { bottom, left, right, top } = this.span;
+
+    return this.hooks.inTheWay(left - 8, top - 5, right + 8, bottom + 7);
+  }
+
+  private shade(hiding: boolean, ms: number) {
+    const want = hiding ? THIN : 1;
+    const rate = hiding ? THIN_IN : THIN_OUT;
+    this.ink += (want - this.ink) * (1 - Math.exp((-rate * ms) / 1000));
   }
 
   private hide() {
@@ -225,7 +247,9 @@ export class BannerHud {
       return;
     }
 
-    active.age += ms;
+    const hiding = active.kind !== "critical" && this.covers();
+    this.shade(hiding, ms);
+    active.age += hiding ? ms * SLOWED : ms;
 
     if (active.age >= active.hold + 350) {
       this.hide();
@@ -239,7 +263,8 @@ export class BannerHud {
       return;
     }
 
-    const alpha = active.age <= active.hold ? 1 : 1 - (active.age - active.hold) / 350;
+    const fading = active.age <= active.hold ? 1 : 1 - (active.age - active.hold) / 350;
+    const alpha = fading * this.ink;
 
     const settle =
       active.kind === "arrival" && !REDUCED_MOTION.matches

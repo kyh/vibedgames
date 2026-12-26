@@ -89,11 +89,12 @@ export class VersusFlow implements DuelTarget {
 
     if (v.phase === "countdown") {
       this.banners.show(v.round === 1 ? "ROUND 1" : `ROUND ${v.round}`, 1100, "critical");
+      sfx.door("local");
     } else if (v.phase === "fighting") {
       this.banners.show("FIGHT!", 700, "critical");
       sfx.bossRoar();
     } else if (v.phase === "roundEnd") {
-      this.banners.show(`${this.name(v.winner)} TAKES THE ROUND`, 1500, "critical");
+      this.banners.show(this.roundLine(v.winner), 1500, "critical");
       sfx.die();
     } else if (v.phase === "matchEnd") {
       this.sayEnd(v);
@@ -269,7 +270,7 @@ export class VersusFlow implements DuelTarget {
     this.run.freeze = Math.max(this.run.freeze, 0.12);
     this.siege.burst("fell", loser.x, loser.y - 11);
     sfx.die();
-    this.banners.show(`${this.name(vs.winner)} TAKES THE ROUND`, 1500, "critical");
+    this.banners.show(this.roundLine(vs.winner), 1500, "critical");
     this.hooks.updateHud();
   }
 
@@ -332,6 +333,16 @@ export class VersusFlow implements DuelTarget {
       60_000,
       "critical",
     );
+  }
+
+  private roundLine(side: VsSide | null) {
+    const pl = side ? this.duelist(side) : null;
+
+    if (pl === this.seat.player) {
+      return "YOU TAKE THE ROUND";
+    }
+
+    return `${pl?.title ?? "RIVAL"} TAKES THE ROUND`;
   }
 
   private name(side: VsSide | null) {

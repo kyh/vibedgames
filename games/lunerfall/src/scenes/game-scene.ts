@@ -78,6 +78,7 @@ const clusterBounds = (buttons: FixedButton[], v: Viewport) => {
   return { left: left - 10, top: top - 10 };
 };
 
+const SPIKES_NEAR = 96;
 const SLOW = 0.32;
 const DUSK = 0.9;
 const HEARD = 340;
@@ -659,6 +660,17 @@ export class GameScene extends Scene implements SceneHooks {
     return (
       (hero.x > left && hero.x < right && hero.y > top && hero.y - 24 < bottom) ||
       this.room.grid.spikesInRect(left + sx, top + sy, right + sx, bottom + sy)
+    );
+  }
+
+  inTheWay(left: number, top: number, right: number, bottom: number) {
+    const near = this.seat.player.drawn.x - this.cameras.main.scrollX;
+
+    return this.occupied(
+      Math.max(left, near - SPIKES_NEAR),
+      top,
+      Math.min(right, near + SPIKES_NEAR),
+      bottom,
     );
   }
 
@@ -1411,7 +1423,9 @@ export class GameScene extends Scene implements SceneHooks {
       trial: this.trial(offer !== null),
     });
 
-    if (this.run.combo >= 2 && !this.trailer.active) {
+    if (this.run.state !== "active") {
+      this.chrome.comboText.setAlpha(0);
+    } else if (this.run.combo >= 2 && !this.trailer.active) {
       this.chrome.comboText.setAlpha(this.hud.purseAlpha);
     }
   }

@@ -180,8 +180,8 @@ export class SelectScene extends Scene {
 
     if (first && last) {
       this.plate
-        ?.setPosition((first.left - 8) * this.k, (top - 4) * this.k)
-        .setDisplaySize((last.right - first.left + 16) * this.k, (last.bottom - top + 8) * this.k);
+        ?.setPosition((first.left - 14) * this.k, (top - 4) * this.k)
+        .setDisplaySize((last.right - first.left + 28) * this.k, (last.bottom - top + 8) * this.k);
     }
 
     for (const [index, sprite] of this.sprites.entries()) {

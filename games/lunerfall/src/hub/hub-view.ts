@@ -206,7 +206,7 @@ export class HubView {
     this.go = button("PLAY", actions.go, "lf-hub-button lf-hub-go");
     this.status.setAttribute("role", "status");
     this.status.setAttribute("aria-live", "polite");
-    tools.append(modes, this.room, this.connection, this.go, this.status);
+    tools.append(modes, this.room, this.status, this.connection, this.go);
     this.content.append(roster, tools);
 
     this.root.append(this.content);

@@ -433,6 +433,10 @@
   color: var(--gold);
   font-size: var(--fine);
   overflow-wrap: anywhere;
+  text-align: center;
+}
+.lf-hub-status:not(:empty) + .lf-hub-connection {
+  display: none;
 }
 .lf-hub-status:empty {
   display: none;

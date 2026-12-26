@@ -28,6 +28,8 @@ export interface SceneHooks {
   pinScale: () => number;
   /** Something the player must see lies in this part of the view: spikes, or the hero. */
   occupied: (left: number, top: number, right: number, bottom: number) => boolean;
+  /** The same, but only what matters this instant: the hero, and spikes within a jump. */
+  inTheWay: (left: number, top: number, right: number, bottom: number) => boolean;
   trailerActive: () => boolean;
 }
 

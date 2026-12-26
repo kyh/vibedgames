@@ -350,6 +350,7 @@ export class OnlineFlow {
     this.seat.seats = { ...c.seats };
     this.director.restore(c.director);
     this.builder.buildFromNet(room, this.director.biome);
+    this.builder.setOmen(this.director.phase === "night" ? this.director.omen : "none");
     const me = c.players.find((p) => p.id === sess.playerId);
 
     if (me && me.hero !== this.seat.heroName) {

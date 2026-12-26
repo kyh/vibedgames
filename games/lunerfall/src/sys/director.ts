@@ -157,6 +157,7 @@ const BOLTS_EVERY = 1.9;
 const SHOWER_EVERY = 2.2;
 const HELD = 9;
 const HELD_MOST = 26;
+const WHOLE = 0.98;
 const BLOOD_RUSH = 0.55;
 
 const shuffledOmens = () => {
@@ -246,6 +247,7 @@ export class Director {
   private bag: Omen[] = [];
   private omenT = 0;
   private calls = 0;
+  private told = 0;
   private held = 0;
 
   get biome() {
@@ -345,6 +347,7 @@ export class Director {
 
   /** A guest keeps the host's night, and counts on between its seconds. */
   follow(night: number, calm: boolean, clock: number, omen: Omen) {
+    this.told = clock;
     const phase = calm ? "calm" : "night";
 
     if (night !== this.night || phase !== this.phase || Math.abs(this.t - clock - 0.5) > 0.8) {
@@ -354,6 +357,11 @@ export class Director {
     this.night = night;
     this.phase = phase;
     this.omen = omen;
+  }
+
+  /** A guest's clock between the host's words: never past the second it last named. */
+  coast(dt: number) {
+    this.t = Math.min(this.t + dt, Math.max(this.t, this.told + WHOLE));
   }
 
   step(dt: number, world: NightWorld) {
