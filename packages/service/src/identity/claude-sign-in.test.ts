@@ -46,11 +46,10 @@ const returnFromClaude = async (query: string) =>
   );
 
 describe("sign-in with Claude", () => {
-  test("asks Claude for an ID token by PKCE, with the secret in the body and a fixed issuer", () => {
+  test("asks Claude for an ID token by PKCE, with the secret in the body", () => {
     const config = claudeSignInOf({ clientId: "clid_test", clientSecret: "secret" });
 
     assert.equal(config.discoveryUrl, `${CLAUDE_ISSUER}/.well-known/openid-configuration`);
-    assert.equal(config.accountIssuer, CLAUDE_ISSUER);
     assert.equal(config.pkce, true);
     assert.deepEqual(config.tokenEndpointAuth, { method: "client_secret_post" });
     assert.deepEqual(config.scopes, ["openid", "email", "profile"]);

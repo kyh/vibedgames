@@ -56,17 +56,9 @@ allowBuilds:
 
 overrides:
   react-hook-form: "^7.72.1"
-  # The 1.7.2 plugins accept any 1.7.x core as a peer; left alone they resolve a
-  # second, issuer-less 1.7.5 instance beside better-auth's own.
-  "@better-auth/core": 1.7.2
-
-update:
-  ignoreDeps:
-    # better-auth 1.7.3+ drops `account.issuer`, which prod D1 holds as NOT NULL
-    # inside the unique `(issuer, account_id)` index: every account insert would
-    # fail. Pinned exact at 1.7.2 until the column is migrated off.
-    - better-auth
-    - "@better-auth/*"
+  # The plugins accept any 1.7.x core as a peer; left alone they can resolve a
+  # second instance beside better-auth's own. Bump it with better-auth.
+  "@better-auth/core": 1.7.31
 
 # Stated although 1440 is pnpm's default: only an explicit value is strict. The
 # built-in one falls back to a version inside the cooldown when no older one
@@ -74,5 +66,5 @@ update:
 minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
 patchedDependencies:
-  "@better-auth/cimd@1.7.2": patches/@better-auth__cimd@1.7.2.patch
-  "@better-auth/oauth-provider@1.7.2": patches/@better-auth__oauth-provider@1.7.2.patch
+  "@better-auth/cimd@1.7.31": patches/@better-auth__cimd@1.7.31.patch
+  "@better-auth/oauth-provider@1.7.31": patches/@better-auth__oauth-provider@1.7.31.patch
