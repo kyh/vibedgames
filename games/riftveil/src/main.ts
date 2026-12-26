@@ -1,3 +1,7 @@
+import { selectKit, icon } from "./select.ts";
+import { spellsFor, heroFor } from "./heroes.ts";
+import { z as schema } from "zod";
+import { aimAt, bindAim, freePointer, lookKeys, resetSight, sight } from "./aim.ts";
 import { enableAudio, sound, windVolume } from "./audio.ts";
 import { worldPacket, inputPacket, snapshot } from "./wire.ts";
 import type { Game, Input } from "./sim.ts";
@@ -5,7 +9,7 @@ import { MultiplayerClient, FixedRate, Interpolator, lerp } from "@vibedgames/mu
 import { attachDomGamepad } from "@vibedgames/gamepad/dom";
 import { notifyGameStarted, setPauseHandlers } from "@repo/embed";
 import { publishDiagnostics } from "@vibedgames/playtest";
-import { fresh, step, ai, skills, perks, at } from "./sim.ts";
+import { fresh, step, ai, perks, at } from "./sim.ts";
 
 const portable = Boolean(window.riftFiles);
 
@@ -40,7 +44,7 @@ const loadAssets = async () => {
 };
 
 const assets = loadAssets();
-const pad = attachDomGamepad({ buttons: [] });
+const pad = attachDomGamepad({ buttons: [], stick: { region: ({ x }) => x < innerWidth / 2 } });
 let mute = false;
 
 const audio = () => {
@@ -68,17 +72,52 @@ click("#mute", () => {
 });
 
 let state = fresh();
+let kit = 2;
+const kitId = schema.int().min(0).max(8);
+
+const kitFor = (client: MultiplayerClient, id: string) =>
+  kitId.safeParse(client.players[id]?.state?.kit).data;
+
+const match = () =>
+  fresh(
+    8,
+    Array.from({ length: 8 }, (_, i) => {
+      if (i === me) {
+        return kit;
+      }
+
+      const id = seats[i];
+
+      if (net && id !== undefined) {
+        return kitFor(net, id) ?? at(state.p, i).kit;
+      }
+
+      return (i * 4 + 2) % 9;
+    }),
+  );
+
+const choose = (start: () => void) => {
+  selectKit(
+    panel,
+    kit,
+    (value) => {
+      kit = value;
+      panel.replaceChildren();
+      start();
+    },
+    home,
+  );
+};
+
 let net: MultiplayerClient | null = null;
 let me = 0;
 let playing = false;
 let paused = false;
 let pick = -1;
-let yaw = 0;
 let phase = "";
 let epoch = 0;
 let room = "";
 const remote = new Map<string, { input: Input; stamp: number }>();
-let cycle = 0;
 let seats: string[] = [];
 let online = false;
 
@@ -86,11 +125,13 @@ const button = (id: string, label: string, c = "") =>
   `<button class="${c}" id="${id}">${label}</button>`;
 
 const panelText = (title: string, html: string) => {
+  freePointer();
   panel.hidden = false;
   panel.innerHTML = `<article><h2>${title}</h2>${html}</article>`;
 };
 
 const home = () => {
+  freePointer();
   windVolume(0, 0.1);
   seats = [];
   epoch += 1;
@@ -113,7 +154,9 @@ const home = () => {
     (portable ? button("join", "Join with code") : "") +
     button("help", "How to play", "light");
   click("#online", () => {
-    void connect(crypto.randomUUID());
+    choose(() => {
+      void connect(crypto.randomUUID());
+    });
   });
 
   if (portable) {
@@ -134,14 +177,18 @@ const home = () => {
 
         if (field) {
           panel.hidden = true;
-          void connect(field.value.trim());
+          choose(() => {
+            void connect(field.value.trim());
+          });
         }
       });
     });
   }
 
   click("#solo", () => {
-    void solo();
+    choose(() => {
+      void solo();
+    });
   });
   click("#help", help);
 };
@@ -149,7 +196,7 @@ const home = () => {
 const help = () => {
   panelText(
     "Eight-player arena",
-    `<p>Last fighter standing wins the round. Win three rounds to take the match. Knock rivals into lava. Lower health means longer launches. Dash back to safety before the ring closes.</p><p>Drag or use <strong>WASD</strong> to move. Press <strong>R</strong> or tap Target to switch rivals. Strafe to evade shots.</p><p><strong>Click / F</strong> · Hold to cast Flares<br><strong>Space</strong> · Dash in your movement direction<br><strong>Q</strong> · Nova repels foes and reflects bolts<br><strong>E</strong> · Storm strikes the marked area</p><p>On touch, press the spell icons. Pick an upgrade after each round.</p>${button(
+    `<p>Last fighter standing wins the round. Win three rounds to take the match. Knock rivals into lava. Lower health means longer launches. Dash back to safety before the ring closes.</p><p><strong>WASD</strong> to move. Move the mouse or use arrows to aim. Look up to reach farther, down to aim closer. Hold right click for precision. Click the arena to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Evade in your movement direction<br><strong>Q / E</strong> · Your two chosen spells. Ground rings show the reach of ready spells.</p><p>Drag left side to move, right side to aim. Tap icons to cast. Pick an upgrade after each round.</p>${button(
       "close",
       "Back",
     )}`,
@@ -167,8 +214,9 @@ const begin = () => {
   menu.hidden = true;
   phase = "";
   pick = -1;
-  ({ cycle } = at(state.p, me));
+  resetSight(at(state.p, me));
   burnTime = -1;
+  equip(at(state.p, me).kit);
   view.reset();
   windVolume(0.1, 0.5);
   notifyGameStarted();
@@ -201,8 +249,8 @@ const solo = async () => {
     return;
   }
 
-  state = fresh();
   me = 0;
+  state = match();
   online = false;
   begin();
 };
@@ -233,6 +281,7 @@ let interp: Interpolator<Game>;
 let lastPacket = 0;
 
 const waiting = (label: string) => {
+  freePointer();
   windVolume(0, 0.15);
   playing = false;
   paused = false;
@@ -246,11 +295,18 @@ const waiting = (label: string) => {
   )}<button class="primary" hidden id="start">Start match</button>${button("back", "Back")}`;
   click("#start", () => {
     if (net?.isHost === true && net.playerId !== null && net.connectionStatus === "connected") {
-      seats = [net.playerId, ...active(net).filter((x) => x !== net?.playerId)].slice(0, 8);
+      const client = net;
+      const ids = active(client);
+
+      if (ids.some((id) => kitFor(client, id) === undefined)) {
+        return;
+      }
+
+      seats = [client.playerId ?? "", ...ids.filter((x) => x !== client.playerId)].slice(0, 8);
       me = 0;
       authority = net.playerId;
       serial = Date.now();
-      state = fresh();
+      state = match();
       remote.clear();
       begin();
     }
@@ -299,7 +355,7 @@ const connect = async (id: string) => {
   net = new MultiplayerClient({
     host: "https://party.vibedgames.com",
     party: "vg-server",
-    room: `riftveil-ffa-${id}`,
+    room: `riftveil-heroes-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
     onEvent: (type, data, from) => {
@@ -391,6 +447,10 @@ const network = (client: MultiplayerClient, dt: number, input: Input) => {
     return;
   }
 
+  if (kitFor(client, playerId) !== kit) {
+    client.updateMyState({ kit });
+  }
+
   if (
     client.isHost &&
     seats.includes(playerId) &&
@@ -413,7 +473,8 @@ const network = (client: MultiplayerClient, dt: number, input: Input) => {
   }
 
   if (!playing) {
-    $("#start").hidden = !client.isHost;
+    const ready = connected.every((id) => kitFor(client, id) !== undefined);
+    $("#start").hidden = !client.isHost || !ready;
     $("#status").textContent = `${connected.length} / 8 players · ${
       client.isHost ? "Bots fill empty slots" : "Waiting for host"
     }`;
@@ -431,6 +492,12 @@ const syncMatch = (
 ) => {
   if (client.isHost && playing) {
     for (const id of connected) {
+      const selected = kitFor(client, id);
+
+      if (selected === undefined) {
+        continue;
+      }
+
       if (seats.includes(id)) {
         continue;
       }
@@ -438,8 +505,10 @@ const syncMatch = (
       const vacant = seats.findIndex((x) => !client.players[x]);
 
       if (seats.length < 8) {
+        at(state.p, seats.length).kit = selected;
         seats.push(id);
       } else if (vacant !== -1) {
+        at(state.p, vacant).kit = selected;
         seats[vacant] = id;
       }
     }
@@ -483,7 +552,7 @@ const pause = () => {
 
   panelText(
     online ? "Match continues online" : "Paused",
-    `<p>Move with WASD · Hold F to fire<br>Space to dash · Q to reflect · E for lightning</p>${button(
+    `<p>WASD to move · Mouse to aim · Hold F to fire<br>Space to evade · Q and E cast your selected spells</p>${button(
       "resume",
       "Resume",
       "primary",
@@ -514,50 +583,52 @@ let taps: Record<string, boolean> = {};
 let touch: Record<string, boolean> = {};
 const codes = ["KeyF", "Space", "KeyQ", "KeyE"];
 
-const icons = [
-  "M4 23L17 6C27 -1 36 13 25 20L9 29 13 22ZM17 14A5 5 0 1 0 27 14A5 5 0 1 0 17 14",
-  "M3 9L17 15 3 28 27 15 12 5M3 16H10M20 5L31 15 19 24",
-  "M16 1L20 11 31 16 20 20 16 31 12 20 1 16 12 11ZM8 6L5 10M24 6L27 10M5 22L8 26M24 26L27 22",
-  "M19 1L5 19H15L11 31 27 11H17Z",
-];
+const buttons: HTMLElement[] = [];
 
-const buttons = skills.map((name, i) => {
-  const b = document.createElement("button");
-  b.style.color = at(["#86f8ff", "#ffdb8e", "#96baff", "#d8a2ff"], i);
-  b.innerHTML = `<span>${
-    ["F / LMB", "Space", "Q", "E"][i]
-  }</span><svg viewBox="0 0 32 32"><path stroke="currentColor" stroke-width="2" fill="none" d="${
-    icons[i]
-  }"/></svg>${name}<u></u>`;
-  b.addEventListener("pointerdown", (e) => {
-    b.setPointerCapture(e.pointerId);
-    touch[i] = true;
-    taps[i] = true;
+const equip = (loadout: number) => {
+  $("#spells").replaceChildren();
+  buttons.length = 0;
+  touch = {};
+  taps = {};
+
+  const timers = spellsFor(loadout).map((spell, i) => {
+    const b = document.createElement("button");
+    b.style.color = `#${spell.color.toString(16).padStart(6, "0")}`;
+    b.innerHTML = `<span>${at(["F / LMB", "Space", "Q", "E"], i)}</span>${icon(spell.kind)}${spell.name}<u></u>`;
+    b.title = spell.description;
+    b.addEventListener("pointerdown", (e) => {
+      b.setPointerCapture(e.pointerId);
+      touch[i] = true;
+      taps[i] = true;
+    });
+    b.addEventListener("lostpointercapture", () => {
+      touch[i] = false;
+    });
+    b.setAttribute("aria-label", spell.name);
+    $("#spells").append(b);
+    const timer = b.querySelector("u");
+
+    if (!timer) {
+      throw new Error("Missing cooldown");
+    }
+
+    return timer;
   });
-  b.addEventListener("lostpointercapture", () => {
-    touch[i] = false;
-  });
-  $("#spells").append(b);
-  const timer = b.querySelector("u");
 
-  if (!timer) {
-    throw new Error("Missing cooldown");
-  }
+  buttons.push(...timers);
+};
 
-  return timer;
-});
+const canAim = () =>
+  playing &&
+  !paused &&
+  at(state.p, me).h > 0 &&
+  (state.phase === "ready" || state.phase === "fight");
 
-click("#target", () => {
-  cycle += 1;
-});
+bindAim($("#world"), canAim);
 
 window.addEventListener("keydown", (e) => {
   if (e.repeat) {
     return;
-  }
-
-  if (e.code === "KeyR" && playing) {
-    cycle += 1;
   }
 
   keys[e.code] = true;
@@ -566,6 +637,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
     if (playing) {
       pause();
+    } else if (document.querySelector("#loadout")) {
+      home();
     } else {
       panel.hidden = true;
     }
@@ -575,7 +648,7 @@ window.addEventListener("keydown", (e) => {
     $("#mute").click();
   }
 
-  if (e.code === "Space" && playing) {
+  if ((e.code === "Space" || e.code.startsWith("Arrow")) && canAim()) {
     e.preventDefault();
   }
 });
@@ -605,7 +678,7 @@ window.addEventListener("blur", () => {
   }
 });
 
-const controls: () => Input = () => {
+const controls: (dt: number) => Input = (dt) => {
   pad.update();
   const stick = pad.getStick();
   let x = Number(Boolean(keys.KeyD)) - Number(Boolean(keys.KeyA));
@@ -620,11 +693,17 @@ const controls: () => Input = () => {
     return {};
   }
 
+  if (canAim()) {
+    lookKeys(keys, dt);
+  }
+
+  const { yaw } = sight;
+
   return {
     x: x * Math.cos(yaw) - z * Math.sin(yaw),
     z: x * Math.sin(yaw) + z * Math.cos(yaw),
     pick,
-    cycle,
+    aim: aimAt(at(state.p, me)),
     keys: codes.map(
       (k, i) =>
         keys[k] === true ||
@@ -686,7 +765,7 @@ const results = (s: Game) => {
 
     if (rematch) {
       click("#again", () => {
-        state = fresh();
+        state = match();
         serial = Date.now();
         begin();
       });
@@ -725,7 +804,7 @@ const changed = () =>
 
 const updatePanel = (s: Game) => {
   if (s.phase === "ready") {
-    cycle = 0;
+    resetSight(at(s.p, me));
   }
 
   ({ phase } = s);
@@ -745,7 +824,7 @@ const notice = (s: Game) => {
   }
 
   if (s.phase === "ready") {
-    return `First to three  ·  ${Math.ceil(s.time)}`;
+    return `Aim with mouse or right-side drag  ·  ${Math.ceil(s.time)}`;
   }
 
   if (s.time > 59) {
@@ -767,10 +846,32 @@ const danger = (h: number, target: number, out: boolean) => {
   return h < 35 ? "HIGH KNOCKBACK" : "";
 };
 
+const dots = Array.from({ length: 8 }, () => {
+  const dot = document.createElement("span");
+  $("#radar").append(dot);
+
+  return dot;
+});
+
+const radar = (s: Game, colors: string[]) => {
+  const { yaw } = sight;
+  $("#safe").style.transform = `scale(${s.r / 12})`;
+
+  for (const [i, a] of s.p.entries()) {
+    const dot = at(dots, i);
+    dot.hidden = a.h <= 0;
+    dot.classList.toggle("self", i === me);
+    dot.style.color = at(colors, i);
+    const scale = 46 / Math.max(12, Math.hypot(a.x, a.z));
+    dot.style.left = `${50 + (a.x * Math.cos(yaw) + a.z * Math.sin(yaw)) * scale}%`;
+    dot.style.top = `${50 + (a.z * Math.cos(yaw) - a.x * Math.sin(yaw)) * scale}%`;
+  }
+};
+
 const ui = () => {
   const s = state;
   const a = at(s.p, me);
-  const b = s.p[a.target] ?? a;
+
   const out = Math.hypot(a.x, a.z) > s.r;
 
   if (changed()) {
@@ -796,12 +897,18 @@ const ui = () => {
 
   scoreboard(s, colors);
   $("#alive").textContent = `${living} / 8 alive`;
-  $("#name").textContent = `YOU · ${me + 1}`;
-  $("#rival").textContent = a.target >= 0 ? `P${a.target + 1}` : "—";
+  $("#name").textContent = `${heroFor(a.kit).name.toUpperCase()} · ${me + 1}`;
   $("#hud").style.setProperty("--own", at(colors, me));
-  $("#hud").style.setProperty("--foe", colors[a.target] ?? "#fff");
   $("#spells").hidden = a.h === 0;
-  $("#target").hidden = a.h === 0;
+  $("#sight").hidden = !canAim();
+  $("#range").textContent = `${sight.range.toFixed(1)} m`;
+  $("#sight").classList.toggle("focus", sight.focus);
+
+  if (a.h <= 0) {
+    freePointer();
+  }
+
+  radar(s, colors);
 
   if (out && a.h > 0 && s.phase === "fight" && s.t - burnTime > 0.8) {
     burnTime = s.t;
@@ -809,17 +916,9 @@ const ui = () => {
   }
 
   $("#mine").textContent = String(Math.ceil(a.h));
-  $("#enemy").textContent = String(Math.ceil(b.h));
-
-  for (const [i, el] of document.querySelectorAll("i").entries()) {
-    el.style.width = `${i === 0 ? a.h : b.h}%`;
-  }
-
-  for (const [i, el] of document.querySelectorAll("em").entries()) {
-    const n = s.score[i === 0 ? me : a.target] ?? 0;
-    el.textContent = `${"◆".repeat(n)}${"◇".repeat(3 - n)}`;
-  }
-
+  $("section i").style.width = `${a.h}%`;
+  const n = at(s.score, me);
+  $("section em").textContent = `${"◆".repeat(n)}${"◇".repeat(3 - n)}`;
   $("#timer").innerHTML = `<small>ROUND ${s.round}</small>${
     phase === "ready" ? 60 : Math.max(0, Math.ceil(s.time))
   }`;
@@ -861,7 +960,7 @@ const tick = () => {
     return;
   }
 
-  const u = controls();
+  const u = controls(dt);
 
   if (net) {
     network(net, dt, u);
@@ -900,14 +999,17 @@ const frame = (t: number) => {
     return;
   }
 
-  yaw = view.draw(state, me, t / 1000, dt, sound);
+  view.draw(state, me, t / 1000, dt, sound, sight);
   ui();
 };
 
 const code = new URLSearchParams(location.search).get("room");
 
 if (code !== null && /^[a-z0-9-]{1,50}$/iu.test(code)) {
-  void connect(code);
+  home();
+  choose(() => {
+    void connect(code);
+  });
 } else {
   home();
 }

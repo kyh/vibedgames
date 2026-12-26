@@ -11,11 +11,16 @@ await run(async (browser) => {
     page.setDefaultTimeout(180_000);
     await page.goto(url);
 
+    if (new URL(url).searchParams.has("room")) {
+      await page.click("#confirm");
+    }
+
     return page;
   };
 
   const host = await openPage(baseURL);
   await host.click("#online");
+  await host.click("#confirm");
   await host.waitForSelector("#copy");
   const guest = await openPage(host.url());
   await host.waitForFunction(() =>

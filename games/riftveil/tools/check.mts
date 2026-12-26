@@ -5,7 +5,7 @@ import { baseURL, run } from "./browser.mts";
 const mode = process.argv[2] ?? "";
 const portable = process.env.PORTABLE ?? "";
 
-const openPage = async (browser: Browser, url: string) => {
+const openPage = async (browser: Browser, url: string, hero = 0) => {
   const page = await browser.newPage({
     viewport: { width: 840, height: 500 },
     deviceScaleFactor: mode === "net" ? 0.25 : 1,
@@ -53,6 +53,11 @@ const openPage = async (browser: Browser, url: string) => {
   }
 
   await page.goto(url);
+
+  if (new URL(url).searchParams.has("room")) {
+    await page.locator("#heroes button").nth(hero).click();
+    await page.click("#confirm");
+  }
 
   return page;
 };
@@ -138,7 +143,7 @@ const rematchHost = async (pages: Page[]) =>
 
 const tournament = async (browser: Browser, host: Page) => {
   const guests = await Promise.all(
-    Array.from({ length: 7 }, async () => await openPage(browser, host.url())),
+    Array.from({ length: 7 }, async (_, i) => await openPage(browser, host.url(), (i + 1) % 3)),
   );
 
   const pages = [host, ...guests];
@@ -153,8 +158,10 @@ const tournament = async (browser: Browser, host: Page) => {
   await host.click("#start");
 
   const slots = await Promise.all(
-    pages.map(async (page) => {
+    pages.map(async (page, index) => {
       await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.playing);
+      const kit = await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.kit);
+      assert.equal(kit, (index % 3) * 3 + 2);
 
       const { me } = await snapshot(page);
 
@@ -205,6 +212,7 @@ const tournament = async (browser: Browser, host: Page) => {
 const practice = async (page: Page) => {
   await page.screenshot({ path: "/tmp/title.png" });
   await page.click("#solo");
+  await page.click("#confirm");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 1.6);
   await page.screenshot({ path: "/tmp/arena.png" });
   await page.keyboard.down("f");
@@ -224,6 +232,7 @@ await run(async (browser) => {
   }
 
   await page.click("#online");
+  await page.click("#confirm");
   await page.waitForSelector("#copy");
 
   const exercise = mode === "migration" ? migration : tournament;

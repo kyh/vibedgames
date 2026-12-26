@@ -11,20 +11,32 @@ Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil 
 - **Portable HTML** runs from a single file with all art and sound embedded. Every participant needs the file. The host selects **Create online match**, copies the code and shares it. Guests select **Join with code** and paste it. The multiplayer relay requires internet. If local HTML is disabled in a managed browser, use the served build.
 - After elimination you can watch a survivor. Select a perk after each scored round. A draw replays the same round. After a match the current host can start a rematch.
 
+## Choose a fighter
+
+Pick your fighter and equip two of their three signature spells before practice or joining a room. Click an equipped spell to remove it, then choose its replacement. The selection screen shows the final Q and E bindings. Your kit stays with you through rounds and rematches.
+
+| Fighter | Primary | Mobility | Signature choices                                                |
+| ------- | ------- | -------- | ---------------------------------------------------------------- |
+| Cael    | Flare   | Dash     | Nova reflects shots, Storm calls lightning, Mend restores health |
+| Varr    | Salvo   | Rush     | Blast repels, Meteor hits a wide area, Recoil leaps backward     |
+| Iria    | Shard   | Glide    | Vortex pulls inward, Frost clears bolts, Ward shields you        |
+
 ## Controls
 
-| Input                | Action                                                  |
-| -------------------- | ------------------------------------------------------- |
-| WASD or drag         | Move relative to the camera                             |
-| R or Target          | Cycle through living rivals                             |
-| Hold F or left click | Fire bolts that strike the first opponent in their path |
-| Space                | Dash in your movement direction and cancel knockback    |
-| Q                    | Repel nearby fighters and reflect projectiles           |
-| E                    | Call lightning on the marked area                       |
-| Escape               | Pause practice or open the live match menu              |
-| M                    | Toggle the sound mix                                    |
+| Input                            | Action                                                  |
+| -------------------------------- | ------------------------------------------------------- |
+| WASD or left-side drag           | Move relative to the camera                             |
+| Mouse, arrows or right-side drag | Turn horizontally and adjust aim distance vertically    |
+| Right mouse button               | Hold for precision aiming                               |
+| Mouse wheel                      | Adjust ground spell distance                            |
+| Hold F or left click             | Fire bolts that strike the first opponent in their path |
+| Space                            | Dash in your movement direction and cancel knockback    |
+| Q                                | Cast your first equipped spell                          |
+| E                                | Cast your second equipped spell                         |
+| Escape                           | Pause practice or open the live match menu              |
+| M                                | Toggle the sound mix                                    |
 
-Use the spell icons on touchscreens. Landscape offers the most room. The numbers and colored accents identify fighters. Your current target has a triangle over their health bar. As health falls, incoming hits launch you farther. Lava drains health, so dash back to safety. The platform starts shrinking after 15 seconds.
+Use the spell icons on touchscreens. Landscape offers the most room. The numbers and colored accents identify fighters. You aim every shot yourself. The crosshair shows your line of fire. Aim up to reach farther or down to cast closer. The violet circle shows Storm’s landing area and the cyan ring shows Nova’s reach while each is ready. The white arrow on the radar marks your position. Click the arena to capture the mouse and press Escape to release it. As health falls, incoming hits launch you farther. Lava drains health, so dash back to safety. The platform starts shrinking after 15 seconds.
 
 ## Build and check
 

@@ -2,9 +2,13 @@
 
 ## Automated combat
 
-All ten simulation tests passed. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, target cycling and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+All 22 tests passed, covering the nine fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
 
-## Live relay
+## Manual aim and selection
+
+A two-client relay match confirmed that a right-side touch drag changed facing without moving the guest, and the host received the guest’s ground cast at the indicated range. In Chromium, a standalone practice match with external requests blocked equipped Varr with Meteor and Recoil, then cast Meteor with Q. Eight live relay clients with rendering stubbed selected all three fighter types. Each client verified its own assigned kit and seat. All eight agreed on three scored rounds and reset for a rematch.
+
+## Earlier live relay checks
 
 - Eight isolated clients with graphics stubbed agreed on all three scores and reset for a rematch. Seven guests moved backward into lava. This checks inputs and scoring rather than competitive balance.
 - A rendered run reached the same 3–0 outcome on all eight clients at reduced test resolution and presentation rate. The original-host rematch locator then timed out. It was not established which client held authority when that happened.

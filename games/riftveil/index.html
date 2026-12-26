@@ -17,15 +17,21 @@
           <em></em>
         </section>
         <b id="timer"></b>
-        <section>
-          <span id="enemy"></span> <span id="rival">RIVAL</span>
-          <div><i></i></div>
-          <em></em>
-        </section>
       </header>
       <div id="roster"></div>
       <div id="alive"></div>
-      <button id="target">Target · R</button>
+      <div id="radar"><div id="safe"></div></div>
+      <div id="sight" hidden>
+        <svg width="44" height="44" viewBox="-22 -22 44 44">
+          <circle r="1.9" fill="white" />
+          <path d="M-16 0H-7M16 0H7M0 -16V-7M0 16V7" stroke="white" stroke-width="2" />
+          <path
+            d="M-12 -6L-6 -12M6 -12L12 -6M12 6L6 12M-6 12L-12 6"
+            stroke="#94feff"
+            fill="none"
+          /></svg
+        ><span id="range"></span>
+      </div>
       <div id="notice"></div>
       <div id="danger"></div>
       <div id="spells"></div>

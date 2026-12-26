@@ -9,8 +9,8 @@ const mark = { ...point, id: z.int(), i: seat, life: z.number() };
 const fighter = z.object({
   ...point,
   ...velocity,
+  kit: z.int().min(0).max(8),
   target: z.int().min(-1).max(7),
-  cycle: z.int(),
   h: z.number().min(0).max(100),
   dx: z.number(),
   dz: z.number(),
@@ -18,6 +18,7 @@ const fighter = z.object({
   fz: z.number(),
   cd: z.array(z.number()).length(4),
   dash: z.number(),
+  ward: z.number(),
   up: z.array(z.int().min(0).max(2)).max(16),
   pick: z.int(),
 });
@@ -30,23 +31,41 @@ export const worldPacket = z.object({
     phase: z.enum(["ready", "draw", "pick", "fight", "end"]),
     time: z.number(),
     r: z.number(),
-    shots: z.array(z.object({ ...mark, ...velocity })),
-    marks: z.array(z.object(mark)),
+    shots: z.array(z.object({ ...mark, ...velocity, kind: z.string().optional() })),
+    marks: z.array(
+      z.object({
+        ...mark,
+        radius: z.number().positive(),
+        duration: z.number().positive(),
+        pull: z.boolean(),
+      }),
+    ),
     p: z.array(fighter).length(8),
     t: z.number(),
     round: z.int(),
     score: z.array(z.int().min(0).max(3)).length(8),
     id: z.int(),
-    events: z.array(z.object({ ...point, id: z.int(), k: z.string(), i: seat, t: z.number() })),
+    events: z.array(
+      z.object({
+        ...point,
+        id: z.int(),
+        k: z.string(),
+        radius: z.number().positive().optional(),
+        i: seat,
+        t: z.number(),
+      }),
+    ),
     win: z.int().min(-1).max(7).optional(),
   }),
 });
+
+const aimAxis = z.number().min(-1000).max(1000);
 
 export const inputPacket = z.object({
   x: z.number().optional(),
   z: z.number().optional(),
   keys: z.array(z.boolean()).length(4).optional(),
-  cycle: z.int().optional(),
+  aim: z.object({ x: aimAxis, z: aimAxis }).optional(),
   pick: z.int().min(-1).max(2).optional(),
 });
 
@@ -70,6 +89,7 @@ export const snapshot = (s: Game) => ({
     h: round(a.h),
     cd: a.cd.map(round),
     dash: round(a.dash),
+    ward: round(a.ward),
     dx: round(a.dx),
     dz: round(a.dz),
     fx: round(a.fx),
