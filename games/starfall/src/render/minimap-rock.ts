@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
-import { CELL, GRID, ORE_CORE, RING_2_R, RING_3_R } from "../shared/terrain.ts";
+import { CELL, GRID, RING_2_R, RING_3_R } from "../shared/terrain.ts";
 import type { Terrain } from "../shared/terrain.ts";
-import { ORE_SPECS } from "../sys/rocks.ts";
+import { ORE_CORE, ORE_SPECS } from "../shared/ore.ts";
 import { lerpTint } from "./tint.ts";
 
 const REFRESH_MS = 1000;

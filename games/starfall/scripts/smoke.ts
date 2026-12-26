@@ -32,6 +32,7 @@ import {
   readStandings,
   toSim,
 } from "../src/net/world-wire.ts";
+import { ORE_IRON } from "../src/shared/ore.ts";
 import {
   burstLifetime,
   burstStage,
@@ -41,10 +42,9 @@ import {
 import {
   ELITE_HP_BASE,
   ENEMY_SPECS,
-  LEVEL_CAP,
   eliteHp,
   eliteHpMult,
-  enemyKillXp,
+  enemyPoints,
   scaleWeaponForLevel,
   spawnEnemyState,
   WEAPONS_SPECIAL,
@@ -111,15 +111,15 @@ console.log("PASS charge windups per enemy kind and boss phase");
 for (const kind of ELITE_HP_BASE.keys()) {
   const elite = spawnEnemyState(kind, 0, 0);
   assert.equal(
-    enemyKillXp(elite),
-    ENEMY_SPECS[kind].xp,
+    enemyPoints(elite),
+    ENEMY_SPECS[kind].points,
     `${kind}: an unstamped elite pays its spec`,
   );
 
-  for (let level = 1; level <= LEVEL_CAP; level += 1) {
-    elite.maxHp = eliteHp(kind, level);
-    const want = Math.round(ENEMY_SPECS[kind].xp * eliteHpMult(level));
-    assert.equal(enemyKillXp(elite), want, `${kind} stamped at L${level}`);
+  for (const at of [0, 300, 600]) {
+    elite.maxHp = eliteHp(kind, at);
+    const want = Math.round(ENEMY_SPECS[kind].points * eliteHpMult(at));
+    assert.equal(enemyPoints(elite), want, `${kind} stamped at ${at}s`);
   }
 }
 
@@ -127,9 +127,9 @@ const drone = spawnEnemyState("drone", 0, 0);
 
 drone.maxHp = 999;
 
-assert.equal(enemyKillXp(drone), ENEMY_SPECS.drone.xp, "fodder pays its flat spec");
+assert.equal(enemyPoints(drone), ENEMY_SPECS.drone.points, "fodder pays its flat spec");
 
-console.log("PASS kill XP rides the elite's own HP stamp");
+console.log("PASS kill points ride the elite's own HP stamp");
 
 const tail = { x: 0, y: 0 };
 const head = { x: 1000, y: 0 };
@@ -527,7 +527,7 @@ const worldAt = (t: number) => ({
   playH: 2160,
   playW: 3840,
   pulls: [],
-  sectorBossIdx: -1,
+  roundBossIdx: -1,
   shards: [],
   ufo: null,
 });
@@ -537,7 +537,7 @@ const touched = (ops: PatchOp[]) =>
     const p = path.slice(0, 2).join("/");
 
     return !p.startsWith(HOT_KEY) &&
-      !["arenaEpoch", "ts", "playW", "playH", "sectorBossIdx"].includes(p)
+      !["arenaEpoch", "ts", "playW", "playH", "roundBossIdx"].includes(p)
       ? [p]
       : [];
   });
@@ -707,6 +707,7 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   intents.asteroidHit("rock0001", 1 / 3);
   intents.shotConsumed("shot0001");
   intents.pull(10, 20, 800);
+  intents.spill(100, 200, new Map([[ORE_IRON, 12]]));
   intents.flush(inboxLink);
   assert.deepEqual(delivered, {
     hits: [
@@ -715,6 +716,7 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
     ],
     pulls: [{ ms: 800, x: 10, y: 20 }],
     shots: ["shot0001"],
+    spill: { ore: new Map([[ORE_IRON, 12]]), x: 100, y: 200 },
   });
   inboxLink.destroy();
   console.log("PASS a frame's intents reach the host as one batch");

@@ -30,6 +30,8 @@ export interface BeamOwner {
   /** My own beams: the only ones that report to the host (SINGULARITY pulls)
    *  and that shake my camera or play sound. A remote player's are visual. */
   readonly local: boolean;
+  /** Rock this ship's shots drill on through, past what the weapon does, px. */
+  bore: () => number;
   /** Where a returning glaive flies home to; null once the shooter is down. */
   hull: () => Vec | null;
 }
@@ -243,6 +245,7 @@ export class BeamSim {
 
   private boreRock(b: Beam, owner: BeamOwner, now: number) {
     const { bore, radius } = rockBite(b.weapon);
+    const reach = bore + owner.bore();
     const from = b.rockFrom;
     const dx = b.head.x - from.x;
     const dy = b.head.y - from.y;
@@ -273,7 +276,7 @@ export class BeamSim {
         b.bored += stride;
       }
 
-      if (b.bored > bore) {
+      if (b.bored > reach) {
         b.head = { x, y };
         this.rockSparks(b, x, y);
 
@@ -293,7 +296,9 @@ export class BeamSim {
       return false;
     }
 
-    if (w.through) {
+    const plain = !w.explosion && !w.flak && !w.singularity && !w.ricochet;
+
+    if (w.through || (plain && owner.bore() > 0)) {
       if (this.boreRock(b, owner, now)) {
         b.spent = true;
       }

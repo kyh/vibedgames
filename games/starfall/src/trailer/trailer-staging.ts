@@ -67,7 +67,6 @@ export interface TrailerPlayerView {
   vy: number;
   angle: number;
   alive: boolean;
-  level: number;
   shieldHp: number;
   /** Live weapon name (what the HUD reads). A scene that stages a pickup has
    *  to branch on the loadout actually changing, not on being near the drop. */
@@ -90,25 +89,20 @@ export interface TrailerStageApi {
   clearAsteroids: () => void;
   /** Place (and if needed revive) the ship, snap the camera to it. */
   setPlayerPose: (pose: { x: number; y: number; angle?: number; vx?: number; vy?: number }) => void;
-  /** Set level + xp-into-level and apply the level's base loadout. */
-  setLevel: (level: number, xpIntoLevel?: number) => void;
-  /** Write xp-into-level WITHOUT touching the loadout. The level-up ring is
-   *  one scene's named beat; a shot that clears a picket at Lv1 earns enough
-   *  to cross the threshold twice over and would fire that beat two cuts
-   *  early, so those scenes hold the bar down. */
-  setXp: (xpIntoLevel: number) => void;
+  /** Fit GUNNER tiers up to this gun level (1 = none), and load the gun. */
+  setGun: (level: number) => void;
   /** Equip a special weapon by exact name (WEAPONS_SPECIAL). */
   grantWeapon: (name: string) => void;
   grantBooster: (kind: BoosterKind) => void;
   /** Equip a shield MODIFIER (the defensive half of the loadout). clearWorld()
    *  nulls the mod, so scenes grant AFTER staging. */
   grantShieldMod: (kind: ShieldModKind) => void;
-  /** Real XP through gainXp — crossing a threshold fires the level-up FX. */
-  grantXp: (amount: number) => void;
+  /** Buy the next GUNNER tier with ore already paid: the shop's own effects. */
+  buyGun: () => void;
   /** Quiet shield write (no damage pipeline, no death) — the reliability
    *  top-up for staged crowd scenes. */
   setShieldHp: (hp: number) => void;
-  /** Real death through die(): shatter, flash, trauma, death HUD, XP tax. */
+  /** Real death through die(): shatter, flash, trauma, death HUD, spilled hold. */
   killPlayer: (cause: string) => void;
   /** Spawn through the real factory; elites get the level-scaled HP stamp,
    *  the dreadnought gets bossHp(). Returns the entity id. */
@@ -136,7 +130,7 @@ export interface TrailerStageApi {
    *  not reproducible, and the two shots that need rocks need them placed. */
   spawnAsteroid: (x: number, y: number, radius: number) => void;
   spawnBeacon: (x: number, y: number, chargeS: number, activeS: number) => void;
-  spawnShards: (count: number, x: number, y: number) => void;
+  spawnOre: (x: number, y: number) => void;
   /** Publish a fake peer's bolts as its live shots for this frame: drawn as
    *  that peer's beams and, against the pilot, drained through the real PvP
    *  volley path. Null withdraws them. */

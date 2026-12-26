@@ -2,6 +2,7 @@ import { decodeFire } from "../net/fire-wire.ts";
 import type { PeerRoster } from "../net/peer-roster.ts";
 import type { WireValue } from "../net/wire-read.ts";
 import { SENTRY_LIFETIME_MS } from "../shared/constants.ts";
+import { digBore } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Beam } from "./beam.ts";
 import type { BeamOwner, BeamSim } from "./beam-sim.ts";
@@ -191,6 +192,11 @@ export class RemoteFire {
         at: null,
         beams: [],
         owner: {
+          bore: () => {
+            const st = this.link.peerStates.get(id);
+
+            return st ? digBore(st.tiers) : 0;
+          },
           hull: () => {
             const st = this.link.peerStates.get(id);
 

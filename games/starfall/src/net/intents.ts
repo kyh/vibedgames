@@ -1,3 +1,6 @@
+import { SPILL_COUNT_MAX } from "../shared/constants.ts";
+import { ORE_SPECS } from "../shared/ore.ts";
+import type { Hold } from "../shared/ore.ts";
 import type { Link } from "../state/link.ts";
 import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
 import type { WireRecord, WireValue } from "./wire-read.ts";
@@ -13,6 +16,15 @@ export interface IntentBatch {
   hits: HostHit[];
   shots: string[];
   pulls: { x: number; y: number; ms: number }[];
+  /** What the sender's death dropped, and where. */
+  spill: Spill | null;
+}
+
+export interface Spill {
+  x: number;
+  y: number;
+  /** Pieces by ore kind. */
+  ore: Hold;
 }
 
 const q3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -65,6 +77,31 @@ const readHit: (raw: WireValue) => HostHit | null = (raw) => {
   return null;
 };
 
+const readSpill = (raw: WireValue | undefined) => {
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+
+  const x = wireNum(raw[0]);
+  const y = wireNum(raw[1]);
+
+  if (x === null || y === null) {
+    return null;
+  }
+
+  const ore: Hold = new Map();
+
+  for (const [i, kind] of [...ORE_SPECS.keys()].entries()) {
+    const count = Math.floor(wireNum(raw[i + 2]) ?? 0);
+
+    if (count > 0) {
+      ore.set(kind, Math.min(SPILL_COUNT_MAX, count));
+    }
+  }
+
+  return { ore, x, y } satisfies Spill;
+};
+
 export const readIntents = (payload: WireValue) => {
   const p = asWireRecord(payload);
 
@@ -101,7 +138,7 @@ export const readIntents = (payload: WireValue) => {
     }
   }
 
-  return { hits, pulls, shots: strings(p.c) };
+  return { hits, pulls, shots: strings(p.c), spill: readSpill(p.o) };
 };
 
 /** The per-frame outbox. Producers queue; the scene flushes once per frame. */
@@ -109,6 +146,7 @@ export class HostIntents {
   private hits: WireValue[] = [];
   private shots: string[] = [];
   private pulls: WireValue[] = [];
+  private dropped: WireValue[] | null = null;
 
   asteroidHit(id: string, damage: number) {
     this.hits.push(["a", id, q3(damage)]);
@@ -135,9 +173,16 @@ export class HostIntents {
     this.pulls.push([q1(x), q1(y), Math.round(ms)]);
   }
 
+  /** My death at (x,y): the host sets the ore adrift. */
+  spill(x: number, y: number, ore: Hold) {
+    this.dropped = [q1(x), q1(y), ...Array.from(ORE_SPECS.keys(), (kind) => ore.get(kind) ?? 0)];
+  }
+
   /** Send this frame's batch (if any) and start a new one. */
   flush(link: Link) {
-    if (this.hits.length === 0 && this.shots.length === 0 && this.pulls.length === 0) {
+    const quiet = this.hits.length + this.shots.length + this.pulls.length === 0;
+
+    if (quiet && this.dropped === null) {
       return;
     }
 
@@ -155,9 +200,14 @@ export class HostIntents {
       batch.g = this.pulls;
     }
 
+    if (this.dropped !== null) {
+      batch.o = this.dropped;
+    }
+
     this.hits = [];
     this.shots = [];
     this.pulls = [];
+    this.dropped = null;
     link.toHost("intents", batch);
   }
 }

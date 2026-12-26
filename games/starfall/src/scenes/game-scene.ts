@@ -41,7 +41,6 @@ import { enemyHullPoints, shipHullPoints } from "../render/vector-shapes.ts";
 import { WorldView } from "../render/world-view.ts";
 import { now as simNow, pauseClock, resumeClock } from "../shared/clock.ts";
 import {
-  baseWeaponForLevel,
   INVULNERABLE_MS,
   JOYSTICK_DEAD_ZONE,
   JOYSTICK_KNOB_RADIUS,
@@ -53,7 +52,6 @@ import {
   RESPAWN_CLEARANCE,
   RESPAWN_RING_MAX,
   RESPAWN_RING_MIN,
-  SHIELD_MAX,
   SHIP_ACCEL,
   SHIP_BRAKE_DRAG,
   SHIP_DEAD_ZONE,
@@ -69,12 +67,15 @@ import {
 } from "../shared/constants.ts";
 import type { SharedState, Vec } from "../shared/constants.ts";
 import { PLAYTEST_SURFACE, diag, installTestHooks } from "../shared/diag.ts";
+import { holdTotal } from "../shared/ore.ts";
 import { rand, reseed } from "../shared/rng.ts";
+import { newTiers, speedMult } from "../shared/upgrades.ts";
 import { Link } from "../state/link.ts";
 import { newPilot } from "../state/pilot.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { BeaconClient } from "../sys/beacon-client.ts";
 import { BeamSim } from "../sys/beam-sim.ts";
+import { Cargo } from "../sys/cargo.ts";
 import { EnemyAi } from "../sys/enemy-ai.ts";
 import { Pickups } from "../sys/pickups.ts";
 import { publishStarfallPlaytest } from "../sys/playtest-manifest.ts";
@@ -111,6 +112,8 @@ const HULL_STEP = 6;
 
 const SPAWN_ROOM = 90;
 
+const RAM_CUT = { keep: 0.93, power: 62, radius: 44 };
+
 const TRAILER = new URLSearchParams(location.search).has("trailer");
 
 /** Everything the DEV harness (dev/dev-hooks.ts) and the trailer stage
@@ -131,6 +134,7 @@ export interface SceneInternals {
   shield: Shield;
   hits: ShooterHits;
   progress: Progression;
+  cargo: Cargo;
   weapons: Weapons;
   remoteFire: RemoteFire;
   hostCombat: HostCombat;
@@ -169,6 +173,7 @@ export class GameScene extends Scene {
   private shield!: Shield;
   private hits!: ShooterHits;
   private progress!: Progression;
+  private cargo!: Cargo;
   private sim!: BeamSim;
   private weapons!: Weapons;
   private remoteFire!: RemoteFire;
@@ -292,7 +297,8 @@ export class GameScene extends Scene {
       fx: this.fx,
       hullPoints: (level) => shipHullPoints(level),
       makeEnemy: (kind) => this.view.makeEnemyGfx(kind).setDepth(9),
-      makeShip: (tint, level) => this.shipView.makeShipGfx(tint, level),
+      makeShip: (tint, level) =>
+        this.shipView.makeShipGfx(tint, { ...newTiers(), gunner: level - 1 }),
     });
 
     const pauseOverlay = createStarfallPauseOverlay({
@@ -355,8 +361,9 @@ export class GameScene extends Scene {
       pilot,
       trauma,
     });
-    this.rocks = new Rocks({ fx, link, pilot, progress: this.progress, roster, trauma, world });
-    this.terrainView = new TerrainView(this, this.rocks);
+    this.cargo = new Cargo({ intents, pilot, progress: this.progress });
+    this.rocks = new Rocks({ cargo: this.cargo, fx, link, pilot, roster, trauma, world });
+    this.terrainView = new TerrainView(this, this.rocks, this.cargo);
     this.ai = new EnemyAi({ rocks: this.rocks, world });
     this.hostCombat = new HostCombat({
       ai: this.ai,
@@ -432,6 +439,7 @@ export class GameScene extends Scene {
     });
     this.remoteFire = new RemoteFire({ hits: this.hits, link, roster, sim: this.sim });
     this.shield = new Shield({
+      cargo: this.cargo,
       fx,
       hits: this.hits,
       hooks: {
@@ -458,7 +466,6 @@ export class GameScene extends Scene {
       layers,
       link,
       pilot,
-      progress: this.progress,
       remoteFire: this.remoteFire,
       scene: this,
       shield: this.shield,
@@ -467,10 +474,10 @@ export class GameScene extends Scene {
       weapons: this.weapons,
     });
     this.pickups = new Pickups({
+      cargo: this.cargo,
       fx,
       link,
       pilot,
-      progress: this.progress,
       shield: this.shield,
       weapons: this.weapons,
       world,
@@ -484,6 +491,7 @@ export class GameScene extends Scene {
       world,
     });
     this.hud = new Hud({
+      cargo: this.cargo,
       layers,
       link,
       pilot,
@@ -523,6 +531,7 @@ export class GameScene extends Scene {
       ai: this.ai,
       beacon: this.beacon,
       cameras: this.cameras,
+      cargo: this.cargo,
       forceOfflineSolo: () => {
         this.forceOfflineSolo();
       },
@@ -605,13 +614,12 @@ export class GameScene extends Scene {
     this.pickups.pickupItems(now);
     this.pickups.collectShards(now);
     this.rocks.scoop(now);
+    this.cargo.tick(now);
     this.beacon.tickBeaconClient(now);
     this.shield.tickShield(now, dt);
 
     if (this.pilot.weaponUntil !== 0 && now >= this.pilot.weaponUntil) {
-      this.pilot.specialBase = null;
-      this.pilot.weapon = baseWeaponForLevel(this.progress.level);
-      this.pilot.weaponUntil = 0;
+      this.progress.applyBaseLoadout(now);
     }
 
     this.pilot.mastery.advance(now, this.pilot.alive, this.pilot.weapon.name);
@@ -621,7 +629,7 @@ export class GameScene extends Scene {
       this.progress.comboTier = 1;
     }
 
-    this.hud.tickSector(now);
+    this.hud.tickRound(now);
     this.intents.flush(this.link);
     this.net.netSend(elapsedMs, now);
     this.rocks.share(elapsedMs, now);
@@ -783,6 +791,7 @@ export class GameScene extends Scene {
     this.sync.ensureSeeded();
     this.host.restart();
     this.progress.restart();
+    this.cargo.restart();
     this.shield.restart();
     this.weapons.beams = [];
     this.weapons.sentry = null;
@@ -793,13 +802,13 @@ export class GameScene extends Scene {
 
   private publishDiag() {
     diag.frame += 1;
-    diag.score = this.progress.runXp;
+    diag.score = this.progress.runPoints;
     diag.player.x = this.pilot.shipX;
     diag.player.y = this.pilot.shipY;
     diag.player.speed = Math.hypot(this.pilot.shipVX, this.pilot.shipVY);
     diag.entities = this.world.enemies.length + this.world.asteroids.length;
     diag.beams = this.weapons.beams.length;
-    diag.ore = [...this.rocks.scooped.values()].reduce((sum, n) => sum + n, 0);
+    diag.ore = holdTotal(this.pilot.hold);
     this.publishNet();
 
     if (PLAYTEST_SURFACE) {
@@ -853,8 +862,8 @@ export class GameScene extends Scene {
     diag.respawnInMs = pilot.respawnAt === 0 ? 0 : Math.max(0, Math.round(pilot.respawnAt - now));
     diag.invulnerable = now < pilot.invulnUntil;
     diag.shield = Math.round(this.shield.shieldHp + this.shield.overHp);
-    diag.shieldMax = SHIELD_MAX;
-    diag.level = this.progress.level;
+    diag.shieldMax = this.shield.max;
+    diag.tiers = this.pilot.tiers;
     diag.weapon = pilot.weapon.name;
     diag.firing = this.isFiring();
     const cam = this.cameras.main;
@@ -998,7 +1007,7 @@ export class GameScene extends Scene {
     this.pilot.alive = true;
     this.pilot.respawnAt = 0;
     this.pilot.invulnUntil = now + INVULNERABLE_MS;
-    this.shield.shieldHp = SHIELD_MAX;
+    this.shield.shieldHp = this.shield.max;
     this.shield.overHp = 0;
     this.shield.lastDamageAt = 0;
     this.shield.regenActive = false;
@@ -1060,8 +1069,9 @@ export class GameScene extends Scene {
     }
 
     const nitro = this.pilot.boosts.has("nitro");
-    const accel = SHIP_ACCEL * (nitro ? NITRO_ACCEL_MULT : 1);
-    const maxSpeed = SHIP_MAX_SPEED * (nitro ? NITRO_MAX_SPEED_MULT : 1);
+    const quick = speedMult(this.pilot.tiers);
+    const accel = SHIP_ACCEL * quick * (nitro ? NITRO_ACCEL_MULT : 1);
+    const maxSpeed = SHIP_MAX_SPEED * quick * (nitro ? NITRO_MAX_SPEED_MULT : 1);
     let drag = SHIP_BRAKE_DRAG;
     this.pilot.thrust = 0;
     const steer = this.steerVector();
@@ -1115,6 +1125,7 @@ export class GameScene extends Scene {
     for (let i = 0; i < steps; i += 1) {
       body.x += (pilot.shipVX * dt) / steps;
       body.y += (pilot.shipVY * dt) / steps;
+      this.ramRock(body);
       const n = terrain.pushOut(body, SHIP_RADIUS);
       const into = n ? pilot.shipVX * n.x + pilot.shipVY * n.y : 0;
 
@@ -1126,6 +1137,26 @@ export class GameScene extends Scene {
 
     pilot.shipX = body.x;
     pilot.shipY = body.y;
+  }
+
+  private ramRock(body: Vec) {
+    const { pilot } = this;
+    const speed = Math.hypot(pilot.shipVX, pilot.shipVY);
+
+    if (!this.shield.ramArmed()) {
+      return;
+    }
+
+    const x = body.x + (pilot.shipVX / speed) * SHIP_RADIUS;
+    const y = body.y + (pilot.shipVY / speed) * SHIP_RADIUS;
+
+    if (
+      this.rocks.terrain.solidAt(x, y) &&
+      this.rocks.cut(x, y, RAM_CUT.radius, RAM_CUT.power, simNow()) > 0
+    ) {
+      pilot.shipVX *= RAM_CUT.keep;
+      pilot.shipVY *= RAM_CUT.keep;
+    }
   }
 
   private steerVector() {

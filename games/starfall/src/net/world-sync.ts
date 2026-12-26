@@ -623,10 +623,10 @@ export class WorldSync {
       w.arenaEpoch = epoch;
     }
 
-    const bossIdx = wireNum(s.sectorBossIdx);
+    const bossIdx = wireNum(s.roundBossIdx);
 
     if (bossIdx !== null) {
-      w.sectorBossIdx = bossIdx;
+      w.roundBossIdx = bossIdx;
     }
 
     w.rockSeed = wireNum(s[ROCK_SEED_KEY]);

@@ -1,5 +1,6 @@
 import type { Vec } from "./constants.ts";
 import { WORLD_H, WORLD_W } from "./constants.ts";
+import { ORE_CORE, ORE_IRON, ORE_LUMEN } from "./ore.ts";
 
 /**
  * The rock. A lattice of nodes CELL px apart, each holding how solid it is:
@@ -29,10 +30,6 @@ export const CHUNKS = GRID / CHUNK;
 export const HUB_R = 1400;
 export const RING_2_R = 4000;
 export const RING_3_R = 6700;
-
-export const ORE_IRON = 1;
-export const ORE_LUMEN = 2;
-export const ORE_CORE = 3;
 
 /** Hull-to-ore distance that scoops a loose piece. */
 export const ORE_SCOOP_R = 78;

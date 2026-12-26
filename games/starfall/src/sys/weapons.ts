@@ -22,12 +22,13 @@ import {
   SHIP_RADIUS,
   TWIN_ORBIT_DEG_PER_S,
   WEAPONS_SPECIAL,
-  XP,
+  POINTS,
   asteroidDestroyedBy,
-  enemyKillXp,
+  enemyPoints,
 } from "../shared/constants.ts";
 import type { SharedState, Vec, Weapon } from "../shared/constants.ts";
 import { rand } from "../shared/rng.ts";
+import { digBore, gunLevel } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { newBeam, targetKey } from "./beam.ts";
@@ -167,6 +168,7 @@ export class Weapons {
     this.hooks = deps.hooks;
     const { link, pilot } = deps;
     this.owner = {
+      bore: () => digBore(pilot.tiers),
       hull: () => (pilot.alive ? { x: pilot.shipX, y: pilot.shipY } : null),
       get id() {
         return link.myId;
@@ -304,7 +306,7 @@ export class Weapons {
       chain: null,
       code: weaponCode(w),
       kind: "volley",
-      level: this.progress.level,
+      level: gunLevel(this.pilot.tiers),
       lock: homing ? this.acquireHomingTarget(nose, homing.acquireRange) : null,
       seed: Math.floor(rand() * 0x1_00_00),
       t: now,
@@ -346,7 +348,7 @@ export class Weapons {
       chain,
       code: weaponCode(this.pilot.weapon),
       kind: "chain",
-      level: this.progress.level,
+      level: gunLevel(this.pilot.tiers),
       lock: null,
       seed: 0,
       t: now,
@@ -951,7 +953,7 @@ export class Weapons {
         e.blinkUntil = now + 150;
 
         if (e.hp - dmgHp <= 0) {
-          this.hooks.hits().predictKill(e.id, enemyKillXp(e), "enemy", e.x, e.y, now);
+          this.hooks.hits().predictKill(e.id, enemyPoints(e), "enemy", e.x, e.y, now);
         }
 
         this.intents.enemyHit(e.id, dmgHp);
@@ -970,10 +972,10 @@ export class Weapons {
 
         const predicted =
           asteroidDestroyedBy(a.radius, power) &&
-          this.hooks.hits().predictKill(a.id, XP.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
+          this.hooks.hits().predictKill(a.id, POINTS.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
 
         if (!predicted) {
-          this.progress.gainXp(XP.ASTEROID_CHIP, now);
+          this.progress.addPoints(POINTS.ASTEROID_CHIP);
         }
 
         this.intents.asteroidHit(a.id, power);
@@ -989,7 +991,7 @@ export class Weapons {
         }
 
         if (u.hp - dmgHp <= 0) {
-          this.hooks.hits().predictKill(u.id, XP.UFO_DESTROY, "ufo", u.x, u.y, now);
+          this.hooks.hits().predictKill(u.id, POINTS.UFO_DESTROY, "ufo", u.x, u.y, now);
         }
 
         this.intents.ufoHit(dmgHp / 100);

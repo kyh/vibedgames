@@ -8,24 +8,20 @@ import {
   ITEM_PICKUP_RADIUS,
   ITEM_STACK_CAP_MS,
   OVERSHIELD_BONUS,
-  SALVAGE_MULT,
-  SHARD_PICKUP_RADIUS,
-  SHARD_TINT,
-  SHIELD_MAX,
   SHIELD_MOD_DURATION_MS,
   SHIELD_MOD_KINDS,
   SHIELD_MOD_SPECS,
   SPECIAL_WEAPON_DURATION_MS,
   WEAPONS_SPECIAL,
   WEAPON_DEFAULT,
-  XP,
   scaleWeaponForLevel,
 } from "../shared/constants.ts";
-import type { ItemState, SharedState } from "../shared/constants.ts";
+import type { ItemState, ShardState, SharedState } from "../shared/constants.ts";
+import { gunLevel, scoopReach, shieldMax } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
+import type { Cargo } from "./cargo.ts";
 import { dist2 } from "./geometry.ts";
-import type { Progression } from "./progression.ts";
 import type { Shield } from "./shield.ts";
 import type { Weapons } from "./weapons.ts";
 
@@ -47,13 +43,13 @@ export interface PickupsDeps {
   fx: FxPool;
   shield: Shield;
   weapons: Weapons;
-  progress: Progression;
+  cargo: Cargo;
 }
 
 /**
  * Owner-side pickups. Two ships can reach one drop within a round trip, so
  * each is claimed (Link.claim): on contact it vanishes here with its sparkle
- * and sound, and the weapon/shield-mod/booster or XP lands when the server
+ * and sound, and the weapon/shield-mod/booster or ore lands when the server
  * names this client the owner — a refused claim never pays. Everyone hears a
  * grant, so a taken pickup leaves every copy at once; the host drops claimed
  * ones from the world it shares (HostDirector).
@@ -61,7 +57,7 @@ export interface PickupsDeps {
 export class Pickups {
   private readonly pendingItems = new Map<string, { at: number; item: ItemState }>();
 
-  private readonly pendingShards = new Map<string, { at: number; xp: number }>();
+  private readonly pendingShards = new Map<string, { at: number; shard: ShardState }>();
 
   private readonly world: SharedState;
 
@@ -75,7 +71,7 @@ export class Pickups {
 
   private readonly weapons: Weapons;
 
-  private readonly progress: Progression;
+  private readonly cargo: Cargo;
 
   constructor(deps: PickupsDeps) {
     this.world = deps.world;
@@ -84,7 +80,7 @@ export class Pickups {
     this.fx = deps.fx;
     this.shield = deps.shield;
     this.weapons = deps.weapons;
-    this.progress = deps.progress;
+    this.cargo = deps.cargo;
   }
 
   /** Trailer re-stage: forget every pending claim. */
@@ -129,7 +125,7 @@ export class Pickups {
       this.pendingShards.delete(id);
 
       if (pending && mine) {
-        this.progress.gainXp(pending.xp, now);
+        this.cargo.found(pending.shard.kind, pending.shard.count, now);
       }
     }
   }
@@ -210,7 +206,7 @@ export class Pickups {
       );
     } else {
       this.pilot.specialBase = weapon;
-      this.pilot.weapon = scaleWeaponForLevel(weapon, this.progress.level);
+      this.pilot.weapon = scaleWeaponForLevel(weapon, gunLevel(this.pilot.tiers));
       this.pilot.weaponUntil = now + SPECIAL_WEAPON_DURATION_MS;
       this.weapons.windupAcc = 0;
     }
@@ -250,7 +246,7 @@ export class Pickups {
     const kind = BOOSTER_KINDS[boosterIdx] ?? "repair";
 
     if (kind === "repair") {
-      this.shield.shieldHp = Math.max(this.shield.shieldHp, SHIELD_MAX);
+      this.shield.shieldHp = Math.max(this.shield.shieldHp, shieldMax(this.pilot.tiers));
       this.shield.lastDamageAt = 0;
       this.shield.repairSweepUntil = now + 200;
       sfx.play("shield_regen");
@@ -290,9 +286,8 @@ export class Pickups {
     }
   }
 
-  /** XP orbs (former score shards): generous-radius hoover, +XP.ORB each (flat,
-   *  never combo-multiplied; SALVAGE doubles it). Claimed like items: the
-   *  sparkle on contact, the XP once the claim comes back mine. */
+  /** Ore adrift in reach of the scoop. Claimed like items: it leaves for my
+   *  hull on contact, and is banked once the claim comes back mine. */
   collectShards(now: number) {
     if (!this.pilot.alive || !this.pilot.spawned || now < this.shield.phasedUntil) {
       return;
@@ -302,9 +297,8 @@ export class Pickups {
       return;
     }
 
-    const r2 = SHARD_PICKUP_RADIUS * SHARD_PICKUP_RADIUS;
+    const r2 = scoopReach(this.pilot.tiers) ** 2;
     const { shards } = this.world;
-    const orbXp = (this.pilot.boosts.get("salvage") ?? 0) > now ? XP.ORB * SALVAGE_MULT : XP.ORB;
 
     for (let i = shards.length - 1; i >= 0; i -= 1) {
       const s = shards[i];
@@ -318,16 +312,9 @@ export class Pickups {
       }
 
       shards.splice(i, 1);
-      this.pendingShards.set(s.id, { at: now, xp: orbXp });
+      this.pendingShards.set(s.id, { at: now, shard: s });
       this.link.claim(shardClaimKey(s.id), s.diesAt - now + CLAIM_SLACK_MS);
-      this.fx.sparks(s.x, s.y, 3, SHARD_TINT, {
-        lifeMax: 220,
-        lifeMin: 120,
-        scale: 0.4,
-        speedMax: 90,
-        speedMin: 20,
-      });
-      sfx.play("pickup", { gain: 0.25, rate: 1.6 });
+      this.cargo.reel(s.x, s.y, s.kind, now);
     }
 
     for (const [id, pending] of this.pendingShards) {

@@ -131,8 +131,10 @@ const makeShot = (now: number) => ({
 });
 
 const makeShard = (now: number) => ({
+  count: 2,
   diesAt: now + 8000,
   id: id(),
+  kind: 2,
   vx: fv() / 10,
   vy: fv() / 10,
   x: fx(),
@@ -175,7 +177,7 @@ const atCaps: (now: number) => SharedState = (now) => ({
   playH: WORLD_H,
   playW: WORLD_W,
   pulls: Array.from({ length: 4 }, () => makePull(now)),
-  sectorBossIdx: 0,
+  roundBossIdx: 0,
   shards: Array.from({ length: SHARDS_MAX_LIVE }, () => makeShard(now)),
   ufo: { blinkUntil: now, destX: fx(), destY: fy(), hp: 58, id: id(), x: fx(), y: fy() },
 });
@@ -241,7 +243,7 @@ const v6Shared = (w: SharedState) => ({
   playH: w.playH,
   playW: w.playW,
   pulls: w.pulls.map((p) => ({ id: p.id, until: Math.round(p.until), x: q1(p.x), y: q1(p.y) })),
-  sectorBossIdx: w.sectorBossIdx,
+  roundBossIdx: w.roundBossIdx,
   shards: w.shards.map((s) => ({
     diesAt: Math.round(s.diesAt),
     id: s.id,
@@ -422,24 +424,24 @@ const player: (i: number) => PlayerNetState = (i) => ({
   alive: true,
   angle: (i * 0.05) % (Math.PI * 2),
   invuln: false,
-  level: 3,
+  hold: 111,
   magnet: true,
   nitro: true,
   overHp: 42,
   present: true,
-  sectorScore: 512,
+  roundScore: 512,
   shieldHp: 87,
   shieldMod: { active: true, kind: "overshield", phased: false },
   streak: 41,
   t: EPOCH + 1234.567 + (i * 1000) / PLAYER_NET_HZ,
   tesla: false,
+  tiers: { gunner: 3, miner: 1, raider: 1, tank: 1 },
   twin: false,
   vx: 287.123 - i,
   vy: -41.987 + i,
   weaponName: "CHAIN REACTOR",
   windup: (i % 10) / 10,
   x: 3811.928 + i * 9.6,
-  xp: 111,
   y: 2011.462 - i * 1.4,
 });
 

@@ -8,20 +8,17 @@ import {
   BOOSTER_SPECS,
   ELITE_HP_BASE,
   OVERSHIELD_BONUS,
-  SHIELD_MAX,
   SHIELD_MOD_DURATION_MS,
   SHIELD_MOD_KINDS,
-  SIPHON_OVERHEAL_MAX,
   SPECIAL_WEAPON_DURATION_MS,
   WEAPONS_SPECIAL,
   arenaIntensity,
   eliteHp,
   scaleWeaponForLevel,
-  sectorIdx,
-  sectorRelT,
+  roundIdx,
+  roundRelT,
   spawnEnemyState,
   spawnItemState,
-  xpToNext,
 } from "../shared/constants.ts";
 import type {
   BoostNetState,
@@ -32,15 +29,17 @@ import type {
   ShieldModKind,
   Vec,
 } from "../shared/constants.ts";
+import { ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
 import type { LooseOre } from "../shared/terrain.ts";
+import { gunLevel } from "../shared/upgrades.ts";
+import type { Tiers } from "../shared/upgrades.ts";
 
 /** Diag snapshot surfaced to headless reviewers via `__starfall.summary()`. */
 export interface StarfallSummary {
   alive: boolean;
-  level: number;
-  xp: number;
-  runXp: number;
-  xpToNext: number;
+  tiers: Tiers;
+  hold: Partial<Record<string, number>>;
+  runPoints: number;
   streak: number;
   weapon: string;
   weaponUntil: number;
@@ -65,7 +64,7 @@ export interface StarfallSummary {
   intensity: number;
   now: number;
   recovery: { remainingMs: number; protectionMs: number; recapUntil: number };
-  sector: { idx: number; rel: number; score: number; best: number; bossIdx: number };
+  round: { idx: number; rel: number; score: number; best: number; bossIdx: number };
 }
 
 /** `__starfall.scene`: the live-state probes the two-client harness reads. */
@@ -151,7 +150,12 @@ export const installDevHooks = (scene: SceneInternals) => {
         return;
       }
 
-      scene.hostCombat.hostSpawnShards(x ?? scene.pilot.shipX + 120, y ?? scene.pilot.shipY, count);
+      scene.hostCombat.hostDropOre(
+        x ?? scene.pilot.shipX + 120,
+        y ?? scene.pilot.shipY,
+        ORE_IRON,
+        count,
+      );
     },
     fire: () => {
       scene.weapons.fireWeapon(simNow());
@@ -164,7 +168,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       }
 
       if (kind === "repair") {
-        scene.shield.shieldHp = Math.max(scene.shield.shieldHp, SHIELD_MAX);
+        scene.shield.shieldHp = Math.max(scene.shield.shieldHp, scene.shield.max);
         scene.shield.lastDamageAt = 0;
       } else {
         scene.pilot.boosts.set(kind, simNow() + BOOSTER_SPECS[kind].durationMs);
@@ -192,7 +196,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       }
 
       scene.pilot.specialBase = weapon;
-      scene.pilot.weapon = scaleWeaponForLevel(weapon, scene.progress.level);
+      scene.pilot.weapon = scaleWeaponForLevel(weapon, gunLevel(scene.pilot.tiers));
       scene.pilot.weaponUntil = simNow() + SPECIAL_WEAPON_DURATION_MS;
       scene.weapons.windupAcc = 0;
     },
@@ -234,7 +238,7 @@ export const installDevHooks = (scene: SceneInternals) => {
     },
     setShield: (hp: number) => {
       const now = simNow();
-      scene.shield.shieldHp = Math.min(SIPHON_OVERHEAL_MAX, hp);
+      scene.shield.shieldHp = Math.min(scene.shield.overhealMax, hp);
       scene.shield.lastDamageAt = now;
       scene.shield.regenActive = false;
 
@@ -265,7 +269,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       const e = spawnEnemyState(kind, x ?? scene.pilot.shipX + 320, y ?? scene.pilot.shipY);
 
       if (ELITE_HP_BASE.has(kind)) {
-        e.hp = eliteHp(kind, scene.host.maxPresentLevel());
+        e.hp = eliteHp(kind, roundRelT((simNow() - scene.world.arenaEpoch) / 1000));
         e.maxHp = e.hp;
       }
 
@@ -316,10 +320,12 @@ export const installDevHooks = (scene: SceneInternals) => {
       boosts: scene.net.boostsNetState(),
       enemies: scene.world.enemies.map((e) => e.kind),
       enemyShots: scene.world.enemyShots.length,
+      hold: Object.fromEntries(
+        Array.from(scene.pilot.hold, ([kind, n]) => [ORE_SPECS.get(kind)?.name ?? kind, n]),
+      ),
       intensity: arenaIntensity(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
       isHost: scene.link.amHost,
       items: scene.world.items.map((it) => it.kind),
-      level: scene.progress.level,
       mines: scene.weapons.beams.filter((b) => b.mine !== null && !b.exploding && !b.vanished)
         .length,
       mod: scene.shield.shieldMod
@@ -341,13 +347,13 @@ export const installDevHooks = (scene: SceneInternals) => {
         (n, id) => n + scene.remoteFire.beamsOf(id).filter((b) => !b.vanished).length,
         0,
       ),
-      runXp: scene.progress.runXp,
-      sector: {
-        best: scene.hud.sectorBest,
-        bossIdx: scene.world.sectorBossIdx,
-        idx: sectorIdx(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
-        rel: sectorRelT(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
-        score: Math.round(scene.progress.sectorScore),
+      runPoints: scene.progress.runPoints,
+      round: {
+        best: scene.hud.roundBest,
+        bossIdx: scene.world.roundBossIdx,
+        idx: roundIdx(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
+        rel: roundRelT(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
+        score: Math.round(scene.progress.roundScore),
       },
       sentry: scene.weapons.sentry
         ? { x: scene.weapons.sentry.x, y: scene.weapons.sentry.y }
@@ -355,11 +361,10 @@ export const installDevHooks = (scene: SceneInternals) => {
       shards: scene.world.shards.length,
       shieldHp: Math.round(scene.shield.shieldHp * 10) / 10,
       streak: scene.progress.streak,
+      tiers: { ...scene.pilot.tiers },
       weapon: scene.pilot.weapon.name,
       weaponUntil: scene.pilot.weaponUntil,
       windup: scene.weapons.windupFrac(),
-      xp: scene.progress.xp,
-      xpToNext: xpToNext(scene.progress.level),
     }),
     rock: (x, y) => scene.rocks.terrain.sample(x, y),
     survey: (x, y, reach) => ({

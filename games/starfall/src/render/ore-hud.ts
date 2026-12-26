@@ -1,11 +1,10 @@
-import { ORE_SPECS } from "../sys/rocks.ts";
-import type { Rocks } from "../sys/rocks.ts";
+import { ORE_SPECS, holdTotal } from "../shared/ore.ts";
+import type { Hold } from "../shared/ore.ts";
 import { hexCss } from "./tint.ts";
 
 const POP_MS = 90;
 
-/** The hold: how much of each ore this run has scooped (index.html owns the
- *  node). A kind joins the row the first time one is picked up. */
+/** What is aboard, by kind (index.html owns the node). */
 export class OreHud {
   private readonly root = document.querySelector<HTMLElement>("#ore");
 
@@ -15,21 +14,21 @@ export class OreHud {
 
   private readonly poppedAt = new Map<number, number>();
 
-  update(rocks: Rocks, active: boolean, now: number) {
+  update(hold: Hold, active: boolean, now: number) {
     const { root } = this;
 
     if (!root) {
       return;
     }
 
-    const hidden = !active || rocks.scooped.size === 0;
+    const hidden = !active || holdTotal(hold) === 0;
 
     if (root.hidden !== hidden) {
       root.hidden = hidden;
     }
 
     for (const [kind, spec] of ORE_SPECS) {
-      const n = rocks.scooped.get(kind) ?? 0;
+      const n = hold.get(kind) ?? 0;
       const cell = this.cells.get(kind) ?? this.makeCell(root, kind, spec.name, spec.tint);
 
       if (n !== (this.shown.get(kind) ?? -1)) {

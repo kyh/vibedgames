@@ -48,13 +48,12 @@ import {
   SHIELD_RING_TINT,
   SHIP_RADIUS,
   SIPHON_OVERHEAL_DECAY_PER_S,
+  SIPHON_OVERHEAL_MAX,
   UFO_RADIUS,
   WEAPONS_SPECIAL,
-  XP,
+  POINTS,
   asteroidContactDamage,
-  baseRegenMult,
-  baseWeaponForLevel,
-  enemyKillXp,
+  enemyPoints,
   enemyShotHit,
 } from "../shared/constants.ts";
 import type {
@@ -65,10 +64,12 @@ import type {
   SharedState,
   Vec,
 } from "../shared/constants.ts";
+import { ramsAlways, shieldMax, shieldRegen } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { beamHitSeg } from "./beam.ts";
 import type { Beam } from "./beam.ts";
+import type { Cargo } from "./cargo.ts";
 import { DEG, dist2, segHitsCircle } from "./geometry.ts";
 import type { Progression } from "./progression.ts";
 import type { RemoteFire } from "./remote-fire.ts";
@@ -85,6 +86,10 @@ export interface ShieldHooks {
 /** TESLA AURA spec for victim-side adjudication (the RAM pattern: power and
  *  range come from the shared table, not the wire). */
 export const TESLA_SPEC = WEAPONS_SPECIAL.find((w) => w.aura);
+
+const rams = (st: PlayerNetState) =>
+  (st.shieldMod?.kind === "ram" && st.shieldMod.active) ||
+  (ramsAlways(st.tiers) && Math.hypot(st.vx, st.vy) > RAM_ARM_SPEED);
 
 export const TESLA_POWER = TESLA_SPEC?.power ?? 0.27;
 
@@ -128,6 +133,7 @@ export interface ShieldDeps {
   hits: ShooterHits;
   weapons: Weapons;
   progress: Progression;
+  cargo: Cargo;
   view: WorldView;
   remoteFire: RemoteFire;
   intents: HostIntents;
@@ -140,7 +146,7 @@ export class Shield {
    *  (id → time) — stops stale snapshots resurrecting them into the shield. */
   recentConsumedShots = new Map<string, number>();
 
-  shieldHp = SHIELD_MAX;
+  shieldHp: number = SHIELD_MAX;
 
   overHp = 0;
 
@@ -206,6 +212,8 @@ export class Shield {
 
   private readonly progress: Progression;
 
+  private readonly cargo: Cargo;
+
   private readonly view: WorldView;
 
   private readonly remoteFire: RemoteFire;
@@ -226,15 +234,28 @@ export class Shield {
     this.hits = deps.hits;
     this.weapons = deps.weapons;
     this.progress = deps.progress;
+    this.cargo = deps.cargo;
     this.view = deps.view;
     this.remoteFire = deps.remoteFire;
     this.intents = deps.intents;
     this.hooks = deps.hooks;
   }
 
-  private ramArmed() {
+  /** A full shield, with what TANK tiers add. */
+  get max() {
+    return shieldMax(this.pilot.tiers);
+  }
+
+  /** As far past full as SIPHON heals. */
+  get overhealMax() {
+    return this.max + SIPHON_OVERHEAL_MAX - SHIELD_MAX;
+  }
+
+  /** Fast enough to ram, with the pickup or the hull for it. */
+  ramArmed() {
     return (
-      this.shieldMod === "ram" && Math.hypot(this.pilot.shipVX, this.pilot.shipVY) > RAM_ARM_SPEED
+      (this.shieldMod === "ram" || ramsAlways(this.pilot.tiers)) &&
+      Math.hypot(this.pilot.shipVX, this.pilot.shipVY) > RAM_ARM_SPEED
     );
   }
 
@@ -283,7 +304,7 @@ export class Shield {
       lifeMin: 150,
       scale: 0.6 * this.view.hullGlow(),
     });
-    const fraction = Math.max(0, Math.min(1, this.shieldHp / SHIELD_MAX));
+    const fraction = Math.max(0, Math.min(1, this.shieldHp / this.max));
     sfx.play("shield_hit", { rate: 0.85 + 0.3 * fraction });
     this.trauma.add(amount >= 40 ? 0.25 : 0.12);
   }
@@ -350,7 +371,7 @@ export class Shield {
       }
     }
 
-    const wasLow = this.shieldHp < SHIELD_MAX * SHIELD_LOW_FRACTION;
+    const wasLow = this.shieldHp < this.max * SHIELD_LOW_FRACTION;
     let rest = mitigated;
 
     if (this.overHp > 0) {
@@ -375,7 +396,7 @@ export class Shield {
 
     this.shieldHitFx(now, fromX, fromY, amount);
 
-    if (!wasLow && this.shieldHp < SHIELD_MAX * SHIELD_LOW_FRACTION) {
+    if (!wasLow && this.shieldHp < this.max * SHIELD_LOW_FRACTION) {
       this.trauma.add(0.15);
     }
 
@@ -399,35 +420,35 @@ export class Shield {
       return;
     }
 
-    if (this.shieldHp > SHIELD_MAX) {
-      this.shieldHp = Math.max(SHIELD_MAX, this.shieldHp - SIPHON_OVERHEAL_DECAY_PER_S * dt);
+    if (this.shieldHp > this.max) {
+      this.shieldHp = Math.max(this.max, this.shieldHp - SIPHON_OVERHEAL_DECAY_PER_S * dt);
     }
 
     const delay = this.shieldMod === "aegis" ? AEGIS_REGEN_DELAY_MS : SHIELD_REGEN_DELAY_MS;
 
-    if (this.shieldHp < SHIELD_MAX && now - this.lastDamageAt >= delay) {
+    if (this.shieldHp < this.max && now - this.lastDamageAt >= delay) {
       if (!this.regenActive) {
         this.regenActive = true;
         sfx.play("shield_regen");
       }
 
       const rate =
-        (SHIELD_MAX / (SHIELD_REGEN_FULL_MS / 1000)) *
-        this.pilot.regenMult *
+        (this.max / (SHIELD_REGEN_FULL_MS / 1000)) *
+        shieldRegen(this.pilot.tiers) *
         (this.shieldMod === "aegis" ? AEGIS_REGEN_MULT : 1);
 
-      this.shieldHp = Math.min(SHIELD_MAX, this.shieldHp + rate * dt);
+      this.shieldHp = Math.min(this.max, this.shieldHp + rate * dt);
 
-      if (this.shieldHp >= SHIELD_MAX) {
+      if (this.shieldHp >= this.max) {
         this.regenActive = false;
       }
-    } else if (this.shieldHp >= SHIELD_MAX) {
+    } else if (this.shieldHp >= this.max) {
       this.regenActive = false;
     }
 
     if (
       this.shieldHp > 0 &&
-      this.shieldHp < SHIELD_MAX * SHIELD_LOW_FRACTION &&
+      this.shieldHp < this.max * SHIELD_LOW_FRACTION &&
       !this.regenActive &&
       now - this.lastShieldLowAt >= 1200
     ) {
@@ -454,7 +475,7 @@ export class Shield {
   /** Full shield, no mod, no pending immunity: a run rebuilt from nothing (the playtest seed hook). */
   restart() {
     this.recentConsumedShots.clear();
-    this.shieldHp = SHIELD_MAX;
+    this.shieldHp = this.max;
     this.overHp = 0;
     this.lastDamageAt = 0;
     this.regenActive = false;
@@ -515,7 +536,7 @@ export class Shield {
         this.ramImmunity.set(a.id, now + RAM_IMMUNITY_MS);
 
         if (a.radius <= RAM_ASTEROID_DESTROY_R) {
-          this.hits.predictKill(a.id, XP.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
+          this.hits.predictKill(a.id, POINTS.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
           this.intents.asteroidHit(a.id, 1);
           this.fx.sparks(a.x, a.y, 8, SHIELD_MOD_SPECS.ram.tint, {
             lifeMax: 250,
@@ -526,7 +547,7 @@ export class Shield {
           continue;
         }
 
-        this.progress.gainXp(XP.ASTEROID_CHIP, now);
+        this.progress.addPoints(POINTS.ASTEROID_CHIP);
         this.intents.asteroidHit(a.id, RAM_ASTEROID_CHIP);
         this.bounceOff(a.x, a.y, 0.6);
 
@@ -591,7 +612,7 @@ export class Shield {
         this.ramImmunity.set(e.id, now + RAM_IMMUNITY_MS);
 
         if (e.hp - RAM_DAMAGE <= 0) {
-          this.hits.predictKill(e.id, enemyKillXp(e), "enemy", e.x, e.y, now);
+          this.hits.predictKill(e.id, enemyPoints(e), "enemy", e.x, e.y, now);
         }
 
         this.intents.enemyHit(e.id, RAM_DAMAGE, nx * RAM_KNOCKBACK, ny * RAM_KNOCKBACK);
@@ -690,7 +711,7 @@ export class Shield {
         this.ramImmunity.set(u.id, now + RAM_IMMUNITY_MS);
 
         if (u.hp - RAM_DAMAGE <= 0) {
-          this.hits.predictKill(u.id, XP.UFO_DESTROY, "ufo", u.x, u.y, now);
+          this.hits.predictKill(u.id, POINTS.UFO_DESTROY, "ufo", u.x, u.y, now);
         }
 
         this.intents.ufoHit(RAM_DAMAGE / 100);
@@ -739,13 +760,7 @@ export class Shield {
     const contact2 = SHIP_RADIUS * 2 * (SHIP_RADIUS * 2);
     const touching = dist2(st.x, st.y, this.pilot.shipX, this.pilot.shipY) <= contact2;
 
-    if (
-      touching &&
-      st.shieldMod?.kind === "ram" &&
-      st.shieldMod.active &&
-      !st.invuln &&
-      now >= this.contactIframeUntil
-    ) {
+    if (touching && rams(st) && !st.invuln && now >= this.contactIframeUntil) {
       const res = this.applyDamage(RAM_PVP_DRAIN, st.x, st.y, "PLAYER", id, now);
 
       if (res !== "drained") {
@@ -891,11 +906,10 @@ export class Shield {
     this.pilot.invulnUntil = 0;
     this.weapons.beams = [];
     this.weapons.sentry = null;
-    this.progress.applyDeathXpPenalty();
+    this.cargo.spill();
     this.pilot.specialBase = null;
-    this.pilot.weapon = baseWeaponForLevel(this.progress.level);
     this.pilot.weaponUntil = 0;
-    this.pilot.regenMult = baseRegenMult(this.progress.level);
+    this.progress.applyBaseLoadout(now);
     this.shieldHp = 0;
     this.overHp = 0;
     this.shieldMod = null;
@@ -934,7 +948,7 @@ export class Shield {
 
   /** Wire shape of my shield mod: `active` = ram-armed / reflect->40 / phase-ready. */
   shieldModNetState(now: number) {
-    const mod = this.shieldMod;
+    const mod = this.shieldMod ?? (ramsAlways(this.pilot.tiers) ? "ram" : null);
 
     if (!mod) {
       return null;

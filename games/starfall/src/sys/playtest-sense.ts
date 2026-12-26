@@ -2,7 +2,7 @@ import { ENEMY_SPECS, SHIP_RADIUS, UFO_RADIUS } from "../shared/constants.ts";
 import type { SharedState } from "../shared/constants.ts";
 import type { Contact, Diagnostics, Target } from "../shared/diag.ts";
 import type { Terrain } from "../shared/terrain.ts";
-import { ORE_SPECS } from "./rocks.ts";
+import { ORE_SPECS } from "../shared/ore.ts";
 import type { Pilot } from "../state/pilot.ts";
 
 const ENEMY_PRIORITY_RANGE = 520;
@@ -142,7 +142,9 @@ export const senseSurroundings = (
   );
   diag.pickups = nearest(
     [
-      ...world.shards.map((s) => contact("orb", s.x - pilot.shipX, s.y - pilot.shipY)),
+      ...world.shards.map((s) =>
+        contact(ORE_SPECS.get(s.kind)?.name ?? "ore", s.x - pilot.shipX, s.y - pilot.shipY),
+      ),
       ...world.items.map((i) => contact(i.kind, i.x - pilot.shipX, i.y - pilot.shipY)),
       ...terrain
         .looseNear(me.x, me.y, ORE_SENSE)

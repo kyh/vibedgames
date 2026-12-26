@@ -15,12 +15,12 @@ import {
   ENEMY_SHOT_WIDTH,
   ENEMY_SPECS,
   ITEM_DRAW_RADIUS,
-  SHARD_TINT,
   SHIELD_MOD_KINDS,
   SINGULARITY_PULL_MS,
   SINGULARITY_PULL_RANGE,
   asteroidUnitVerts,
 } from "../shared/constants.ts";
+import { ORE_SPECS } from "../shared/ore.ts";
 import type { EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -50,6 +50,7 @@ import {
   graceAlpha,
   hexagonPoints,
   strokeClosed,
+  fillDiamond,
   strokeDiamond,
   strokeHexRing,
   strokeRegularPolygon,
@@ -198,8 +199,8 @@ export class WorldView {
     this.hooks = deps.hooks;
   }
 
-  /** Tiny wireframe crystals, one pooled Graphics pass (additive layer):
-   *  4-point diamond + vertical facet, gentle pulse, fade in the last 1.5s. */
+  /** Ore adrift: crystals in the ore's colour, one pooled Graphics pass
+   *  (additive layer), bigger for a bigger lump, blinking out at the end. */
   drawShards(now: number) {
     const g = this.layers.shardGfx;
     g.clear();
@@ -211,9 +212,13 @@ export class WorldView {
         continue;
       }
 
-      const alpha = 0.9 * Math.min(1, left / 1500);
-      const r = 2.5 + 0.7 * Math.sin(now / 180 + s.x * 0.05);
-      g.lineStyle(1, SHARD_TINT, alpha);
+      const ending = left < 4000 && Math.floor(now / 160) % 2 === 1;
+      const alpha = ending ? 0.35 : 0.95;
+      const tint = ORE_SPECS.get(s.kind)?.tint ?? 0xff_ff_ff;
+      const r = 3.2 + Math.min(5, Math.sqrt(s.count)) + 0.6 * Math.sin(now / 180 + s.x * 0.05);
+      g.fillStyle(tint, alpha * 0.3);
+      fillDiamond(g, s.x, s.y, r);
+      g.lineStyle(1.2, tint, alpha);
       strokeDiamond(g, s.x, s.y, r);
       g.lineBetween(s.x, s.y - r, s.x, s.y + r);
     }

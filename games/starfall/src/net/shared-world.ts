@@ -33,7 +33,7 @@ export const emptyShared: () => SharedState = () => ({
   playW: WORLD_W,
   pulls: [],
   rockSeed: null,
-  sectorBossIdx: -1,
+  roundBossIdx: -1,
   shards: [],
   ufo: null,
 });
@@ -52,7 +52,7 @@ export const adoptShared = (target: SharedState, next: SharedState) => {
   target.playW = next.playW;
   target.pulls = next.pulls;
   target.rockSeed = next.rockSeed;
-  target.sectorBossIdx = next.sectorBossIdx;
+  target.roundBossIdx = next.roundBossIdx;
   target.shards = next.shards;
   target.ufo = next.ufo;
 };

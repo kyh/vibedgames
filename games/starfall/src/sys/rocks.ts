@@ -6,22 +6,14 @@ import type { WireRecord, WireValue } from "../net/wire-read.ts";
 import type { FxPool } from "../render/fx-pool.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { now as simNow } from "../shared/clock.ts";
-import { MAGNET_RANGE, SALVAGE_MULT } from "../shared/constants.ts";
+import { MAGNET_RANGE } from "../shared/constants.ts";
 import type { SharedState, Vec } from "../shared/constants.ts";
-import {
-  CUT_POWER_MAX,
-  CUT_RADIUS_MAX,
-  ORE_CORE,
-  ORE_IRON,
-  ORE_LUMEN,
-  ORE_SCOOP_R,
-  Terrain,
-  nodeSpot,
-} from "../shared/terrain.ts";
+import { CUT_POWER_MAX, CUT_RADIUS_MAX, Terrain, nodeSpot } from "../shared/terrain.ts";
 import type { CutResult, LooseOre } from "../shared/terrain.ts";
+import { DIG_WIDTH_MAX, digPower, digWidth, scoopReach } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
-import type { Progression } from "./progression.ts";
+import type { Cargo } from "./cargo.ts";
 import { WIDEST_BITE } from "./rock-bite.ts";
 
 export const CUT_EVENT = "cut";
@@ -44,41 +36,20 @@ const SAVE_LATEST_MS = 20_000;
 const HOLD_MAX_MS = 1500;
 const MAX_UNSENT = 1500;
 
-const DIG_AREA_PER_SEC = 100_000;
+const DIG_AREA_PER_SEC = 180_000;
 const DIG_AREA_BURST = 3_000_000;
 
 const GLOW_R = 1100;
 const HOT_MS = 420;
 const MAX_HOT = 40;
-const FLIGHT_MS = 240;
 const SLIVER_R = 10;
 const SPARK_TINT = 0xff_c4_84;
-
-interface OreSpec {
-  name: string;
-  tint: number;
-  xp: number;
-}
-
-export const ORE_SPECS: ReadonlyMap<number, OreSpec> = new Map([
-  [ORE_IRON, { name: "IRON", tint: 0xe0_a2_70, xp: 1 }],
-  [ORE_LUMEN, { name: "LUMEN", tint: 0x5c_f2_d6, xp: 3 }],
-  [ORE_CORE, { name: "CORE", tint: 0xc0_84_fc, xp: 8 }],
-]);
 
 /** A cut still glowing. */
 export interface HotCut {
   x: number;
   y: number;
   r: number;
-  at: number;
-}
-
-/** A scooped piece on its way to my hull. */
-export interface OreFlight {
-  x: number;
-  y: number;
-  kind: number;
   at: number;
 }
 
@@ -99,7 +70,7 @@ export interface RocksDeps {
   roster: PeerRoster;
   pilot: Pilot;
   fx: FxPool;
-  progress: Progression;
+  cargo: Cargo;
   trauma: TraumaCamera;
 }
 
@@ -140,15 +111,7 @@ const readBatch = (payload: WireValue) => {
 export class Rocks {
   readonly terrain = new Terrain();
 
-  /** Ore scooped this run, by kind. */
-  readonly scooped = new Map<number, number>();
-
   hot: HotCut[] = [];
-
-  flights: OreFlight[] = [];
-
-  /** When ore last landed in the hold (the HUD pops on it). */
-  lastScoopAt = 0;
 
   private builtSeed = -1;
 
@@ -178,8 +141,6 @@ export class Rocks {
 
   private breakAt = 0;
 
-  private scoopStreak = 0;
-
   private readonly world: SharedState;
 
   private readonly link: Link;
@@ -190,7 +151,7 @@ export class Rocks {
 
   private readonly fx: FxPool;
 
-  private readonly progress: Progression;
+  private readonly cargo: Cargo;
 
   private readonly trauma: TraumaCamera;
 
@@ -200,16 +161,14 @@ export class Rocks {
     this.roster = deps.roster;
     this.pilot = deps.pilot;
     this.fx = deps.fx;
-    this.progress = deps.progress;
+    this.cargo = deps.cargo;
     this.trauma = deps.trauma;
   }
 
   /** A run rebuilt from nothing: the next frame builds its rock anew. */
   restart() {
     this.builtSeed = -1;
-    this.scooped.clear();
     this.hot = [];
-    this.flights = [];
     this.cuts = [];
     this.pending.clear();
   }
@@ -296,7 +255,7 @@ export class Rocks {
     const out: number[] = [];
 
     for (let i = 0; i + 3 < cuts.length; i += 4) {
-      const r = Math.min(WIDEST_BITE, Math.max(1, cuts[i + 2] ?? 0));
+      const r = Math.min(WIDEST_BITE * DIG_WIDTH_MAX, Math.max(1, cuts[i + 2] ?? 0));
 
       if (r * r > budget.left) {
         break;
@@ -365,11 +324,16 @@ export class Rocks {
     }
   }
 
-  /** Cut the rock here and for everyone. */
-  cut(x: number, y: number, radius: number, power: number, now: number, mine = true) {
-    if (radius <= 0 || power <= 0 || this.terrain.seed === 0) {
+  /** Cut the rock here and for everyone. My own cuts are as wide and hard as
+   *  my ship digs. */
+  cut(x: number, y: number, wide: number, hard: number, now: number, mine = true) {
+    if (wide <= 0 || hard <= 0 || this.terrain.seed === 0) {
       return 0;
     }
+
+    const { tiers } = this.pilot;
+    const radius = mine ? wide * digWidth(tiers) : wide;
+    const power = mine ? hard * digPower(tiers) : hard;
 
     const got = this.wear(x, y, radius, power, now);
 
@@ -458,7 +422,6 @@ export class Rocks {
   /** Scoop loose ore in reach. Two ships can want one piece, so each is
    *  claimed; it flies to the hull at once and pays when the claim is mine. */
   scoop(now: number) {
-    this.flights = this.flights.filter((f) => now - f.at < FLIGHT_MS);
     this.hot = this.hot.filter((h) => now - h.at < HOT_MS);
 
     for (const [idx, p] of this.pending) {
@@ -473,7 +436,7 @@ export class Rocks {
       return;
     }
 
-    const r = pilot.boosts.has("magnet") ? MAGNET_RANGE : ORE_SCOOP_R;
+    const r = pilot.boosts.has("magnet") ? MAGNET_RANGE : scoopReach(pilot.tiers);
 
     for (const piece of this.terrain.looseNear(pilot.shipX, pilot.shipY, r)) {
       const far = Math.hypot(piece.x - pilot.shipX, piece.y - pilot.shipY);
@@ -492,7 +455,7 @@ export class Rocks {
     }
 
     this.pending.set(piece.idx, { at: now, kind: piece.kind });
-    this.flights.push({ at: now, kind: piece.kind, x: piece.x, y: piece.y });
+    this.cargo.reel(piece.x, piece.y, piece.kind, now);
     this.link.claim(key, CLAIM_TTL_MS);
   }
 
@@ -518,26 +481,7 @@ export class Rocks {
       return;
     }
 
-    this.bank(pending.kind, now);
-  }
-
-  private bank(kind: number, now: number) {
-    const spec = ORE_SPECS.get(kind);
-
-    if (!spec) {
-      return;
-    }
-
-    const n = this.pilot.boosts.has("salvage") ? SALVAGE_MULT : 1;
-    this.scooped.set(kind, (this.scooped.get(kind) ?? 0) + n);
-    this.scoopStreak = now - this.lastScoopAt < 700 ? Math.min(14, this.scoopStreak + 1) : 0;
-    this.lastScoopAt = now;
-    this.progress.gainXp(spec.xp * n, now);
-    sfx.play("ore", {
-      gain: 0.4,
-      priority: "local",
-      rate: (kind === ORE_IRON ? 1 : 1.25) * 2 ** (this.scoopStreak / 12),
-    });
+    this.cargo.dug(pending.kind, now);
   }
 
   /** Once per frame: my cuts to the room, and as host the worn chunks. */

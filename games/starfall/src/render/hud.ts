@@ -13,26 +13,25 @@ import {
   MINIMAP_W,
   OVERSHIELD_BONUS,
   RESPAWN_DELAY_MS,
-  SECTOR_LENGTH_S,
-  SECTOR_PULSE_AT_S,
-  SECTOR_PULSE_S,
-  SECTOR_RECAP_SHOW_S,
+  ROUND_LENGTH_S,
+  ROUND_PULSE_AT_S,
+  ROUND_PULSE_S,
+  ROUND_RECAP_SHOW_S,
   SHIELD_LOW_FRACTION,
   SHIELD_MAX,
   SHIELD_MOD_DURATION_MS,
   SHIELD_MOD_SPECS,
-  SIPHON_OVERHEAL_MAX,
   SPECIAL_WEAPON_DURATION_MS,
-  baseWeaponForLevel,
   bossPhase,
   callsign,
   comboMult,
-  sectorIdx,
-  sectorRelT,
+  roundIdx,
+  roundRelT,
 } from "../shared/constants.ts";
 import type { EnemyState, SharedState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
+import type { Cargo } from "../sys/cargo.ts";
 import { inWorld } from "../sys/geometry.ts";
 import type { Progression } from "../sys/progression.ts";
 import type { Rocks } from "../sys/rocks.ts";
@@ -56,13 +55,14 @@ export interface HudDeps {
   layers: Layers;
   scale: Phaser.Scale.ScaleManager;
   progress: Progression;
+  cargo: Cargo;
   shield: Shield;
   shipView: ShipView;
   rocks: Rocks;
   scene: Phaser.Scene;
 }
 
-/** The DOM HUD and minimap: boss bar, weapon/shield/mod/boost/combo readouts, player count, the death overlay with recovery card, sector standings/recap, and the battle presentation directors. */
+/** The DOM HUD and minimap: boss bar, weapon/shield/mod/boost/combo readouts, player count, the death overlay with recovery card, round standings/recap, and the battle presentation directors. */
 export class Hud {
   private readonly flightHud = new FlightHud();
 
@@ -70,13 +70,11 @@ export class Hud {
 
   readonly minimapRock: MinimapRock;
 
-  private readonly rocks: Rocks;
-
-  /** Session-local best completed-sector score (solo recap/pulse comparison;
+  /** Session-local best completed-round score (solo recap/pulse comparison;
    *  no persistence this cycle). */
-  sectorBest = 0;
+  roundBest = 0;
 
-  private lastSectorIdx = -1;
+  private lastRoundIdx = -1;
 
   /** Recap banner hide deadline (sim-clock ms; 0 = hidden). */
   recapUntil = 0;
@@ -131,13 +129,13 @@ export class Hud {
 
   recoveryLoadoutEl: HTMLElement | null = null;
 
-  sectorEl: HTMLElement | null = null;
+  roundEl: HTMLElement | null = null;
 
   recapEl: HTMLElement | null = null;
 
   pulseEl: HTMLElement | null = null;
 
-  private lastSectorLine = "";
+  private lastRoundLine = "";
 
   private lastPulseText = "";
 
@@ -157,6 +155,8 @@ export class Hud {
 
   private readonly progress: Progression;
 
+  private readonly cargo: Cargo;
+
   private readonly shield: Shield;
 
   private readonly shipView: ShipView;
@@ -168,9 +168,9 @@ export class Hud {
     this.layers = deps.layers;
     this.scale = deps.scale;
     this.progress = deps.progress;
+    this.cargo = deps.cargo;
     this.shield = deps.shield;
     this.shipView = deps.shipView;
-    this.rocks = deps.rocks;
     this.minimapRock = new MinimapRock(deps.scene, deps.rocks.terrain, MINIMAP_W);
   }
 
@@ -198,7 +198,7 @@ export class Hud {
     this.recoveryProgressEl = document.querySelector("#recovery-progress");
     this.recoveryFillEl = document.querySelector("#recovery-fill");
     this.recoveryLoadoutEl = document.querySelector("#recovery-loadout");
-    this.sectorEl = document.querySelector("#sector");
+    this.roundEl = document.querySelector("#round");
     this.recapEl = document.querySelector("#recap");
     this.pulseEl = document.querySelector("#pulse");
   }
@@ -268,13 +268,13 @@ export class Hud {
     }
   }
 
-  private sectorStandings() {
+  private roundStandings() {
     const me = this.link.myId;
     const { peers } = this.link;
     const rows: { id: string; pts: number }[] = [];
 
     if (me !== null) {
-      rows.push({ id: me, pts: Math.round(this.progress.sectorScore) });
+      rows.push({ id: me, pts: Math.round(this.progress.roundScore) });
     }
 
     for (const [id, ns] of this.link.peerStates) {
@@ -284,7 +284,7 @@ export class Hud {
 
       if (ns) {
         if (ns.present) {
-          rows.push({ id, pts: Math.round(ns.sectorScore) });
+          rows.push({ id, pts: Math.round(ns.roundScore) });
         }
 
         continue;
@@ -313,53 +313,53 @@ export class Hud {
     return this.relayed;
   }
 
-  /** Per-frame sector clock: boundary detection (recap + owner score reset),
+  /** Per-frame round clock: boundary detection (recap + owner score reset),
    *  the persistent HUD line, the rel-180/360 standings pulses, and recap
    *  expiry. Every write is DOM — the sim is untouched except the owner-side
    *  reset, so the room never stops for any of it. */
-  tickSector(now: number) {
+  tickRound(now: number) {
     const tSec = Math.max(0, (now - this.world.arenaEpoch) / 1000);
-    const idx = sectorIdx(tSec);
-    const rel = sectorRelT(tSec);
+    const idx = roundIdx(tSec);
+    const rel = roundRelT(tSec);
 
-    if (this.lastSectorIdx === -1) {
-      this.lastSectorIdx = idx;
+    if (this.lastRoundIdx === -1) {
+      this.lastRoundIdx = idx;
     }
 
-    if (idx !== this.lastSectorIdx) {
-      if (idx > this.lastSectorIdx) {
-        const rows = this.sectorStandings();
-        this.sectorBest = Math.max(this.sectorBest, Math.round(this.progress.sectorScore));
-        this.showRecap(this.lastSectorIdx + 1, rows, now);
+    if (idx !== this.lastRoundIdx) {
+      if (idx > this.lastRoundIdx) {
+        const rows = this.roundStandings();
+        this.roundBest = Math.max(this.roundBest, Math.round(this.progress.roundScore));
+        this.showRecap(this.lastRoundIdx + 1, rows, now);
       }
 
-      this.progress.sectorScore = 0;
-      this.lastSectorIdx = idx;
+      this.progress.roundScore = 0;
+      this.lastRoundIdx = idx;
     }
 
     if (this.recapEl) {
       this.recapEl.style.opacity = now < this.recapUntil ? "1" : "0";
     }
 
-    const rows = this.sectorStandings();
+    const rows = this.roundStandings();
     const myRank = rows.findIndex((r) => r.id === this.link.myId) + 1;
-    const remS = Math.max(0, Math.ceil(SECTOR_LENGTH_S - rel));
+    const remS = Math.max(0, Math.ceil(ROUND_LENGTH_S - rel));
 
     let line =
-      `SECTOR ${idx + 1} · ${Math.floor(remS / 60)}:${String(remS % 60).padStart(2, "0")}` +
-      ` · ${fmtPts(Math.round(this.progress.sectorScore))} PTS`;
+      `ROUND ${idx + 1} · ${Math.floor(remS / 60)}:${String(remS % 60).padStart(2, "0")}` +
+      ` · ${fmtPts(Math.round(this.progress.roundScore))} PTS`;
 
     if (rows.length > 1 && myRank > 0) {
       line += ` · ${ordinal(myRank)}`;
     }
 
-    if (line !== this.lastSectorLine) {
-      this.lastSectorLine = line;
-      setText(this.sectorEl, line);
+    if (line !== this.lastRoundLine) {
+      this.lastRoundLine = line;
+      setText(this.roundEl, line);
     }
 
     const bossLive = this.world.enemies.some((e) => e.kind === "dreadnought");
-    const inPulse = SECTOR_PULSE_AT_S.some((at) => rel >= at && rel < at + SECTOR_PULSE_S);
+    const inPulse = ROUND_PULSE_AT_S.some((at) => rel >= at && rel < at + ROUND_PULSE_S);
     const showPulse = inPulse && !bossLive && now >= this.recapUntil;
 
     if (this.pulseEl) {
@@ -384,18 +384,18 @@ export class Hud {
         return `1ST · ${fmtPts(leader.pts - (rows[1]?.pts ?? 0))} AHEAD`;
       }
 
-      const gap = leader.pts - Math.round(this.progress.sectorScore);
+      const gap = leader.pts - Math.round(this.progress.roundScore);
 
       return `${ordinal(myRank)} · ${fmtPts(gap)} BEHIND ${callsign(leader.id)}`;
     }
 
-    const best = this.sectorBest > 0 ? ` · SESSION BEST ${fmtPts(this.sectorBest)}` : "";
+    const best = this.roundBest > 0 ? ` · SESSION BEST ${fmtPts(this.roundBest)}` : "";
 
-    return `${fmtPts(Math.round(this.progress.sectorScore))} PTS${best}`;
+    return `${fmtPts(Math.round(this.progress.roundScore))} PTS${best}`;
   }
 
   private showRecap(completedNum: number, rows: { id: string; pts: number }[], now: number) {
-    this.recapUntil = now + SECTOR_RECAP_SHOW_S * 1000;
+    this.recapUntil = now + ROUND_RECAP_SHOW_S * 1000;
     sfx.play("beacon_active", { gain: 0.6, rate: 1.3 });
     const el = this.recapEl;
 
@@ -403,11 +403,11 @@ export class Hud {
       return;
     }
 
-    let html = `<h2>SECTOR ${completedNum} COMPLETE</h2>`;
+    let html = `<h2>ROUND ${completedNum} COMPLETE</h2>`;
 
     if (rows.length <= 1) {
       html += `<div class="row">${fmtPts(rows[0]?.pts ?? 0)} PTS</div>`;
-      html += `<div class="recap-best">SESSION BEST ${fmtPts(this.sectorBest)}</div>`;
+      html += `<div class="recap-best">SESSION BEST ${fmtPts(this.roundBest)}</div>`;
     } else {
       const entries = rows.map((r, i) => ({
         name: r.id === this.link.myId ? "YOU" : callsign(r.id),
@@ -431,8 +431,8 @@ export class Hud {
         .join("");
     }
 
-    const currentSector = sectorIdx(Math.max(0, (now - this.world.arenaEpoch) / 1000)) + 1;
-    html += `<div class="recap-handoff">SECTOR ${currentSector} · FLIGHT CONTINUES</div>`;
+    const currentRound = roundIdx(Math.max(0, (now - this.world.arenaEpoch) / 1000)) + 1;
+    html += `<div class="recap-handoff">ROUND ${currentRound} · FLIGHT CONTINUES</div>`;
     el.innerHTML = html;
     el.classList.remove("in");
     el.getBoundingClientRect();
@@ -448,11 +448,10 @@ export class Hud {
         this.pilot.alive &&
         !this.link.paused &&
         !this.link.frozen,
-      level: this.progress.level,
       mastery: this.pilot.mastery.state,
       now,
+      tiers: this.pilot.tiers,
       weaponUntil: this.pilot.weaponUntil,
-      xp: this.progress.xp,
     });
 
     const boss = this.world.enemies.find(
@@ -460,7 +459,11 @@ export class Hud {
     );
 
     this.updateBossBar(boss ?? null, presentation);
-    this.oreHud.update(this.rocks, presentation && this.pilot.spawned && !this.link.paused, now);
+    this.oreHud.update(
+      this.pilot.hold,
+      presentation && this.pilot.spawned && !this.link.paused,
+      now,
+    );
     const inFlight = presentation && this.pilot.spawned && this.pilot.alive && !this.link.paused;
 
     if (inFlight) {
@@ -522,20 +525,29 @@ export class Hud {
     }
 
     this.shieldEl.style.display = "block";
-    const overhealCap = SIPHON_OVERHEAL_MAX / SHIELD_MAX;
-    const frac = Math.max(0, Math.min(overhealCap, this.shield.shieldHp / SHIELD_MAX));
+    const track = 40 * (this.shield.max / SHIELD_MAX);
+    const overhealCap = this.shield.overhealMax / this.shield.max;
+    const frac = Math.max(0, Math.min(overhealCap, this.shield.shieldHp / this.shield.max));
 
     if (this.shieldFillEl) {
-      this.shieldFillEl.style.width = `${(frac * 40).toFixed(1)}px`;
+      this.shieldFillEl.style.width = `${(frac * track).toFixed(1)}px`;
       this.shieldFillEl.style.background =
-        this.shield.shieldHp > SHIELD_MAX ? hexCss(SHIELD_MOD_SPECS.siphon.tint) : "";
+        this.shield.shieldHp > this.shield.max ? hexCss(SHIELD_MOD_SPECS.siphon.tint) : "";
+    }
+
+    if (this.shieldFillEl?.parentElement) {
+      this.shieldFillEl.parentElement.style.width = `${track + 30}px`;
     }
 
     if (this.shieldOsEl) {
+      this.shieldOsEl.style.left = `${track}px`;
       this.shieldOsEl.style.width = `${((Math.max(0, this.shield.overHp) / OVERSHIELD_BONUS) * 30).toFixed(1)}px`;
     }
 
-    this.shieldEl.classList.toggle("low", this.shield.shieldHp < SHIELD_MAX * SHIELD_LOW_FRACTION);
+    this.shieldEl.classList.toggle(
+      "low",
+      this.shield.shieldHp < this.shield.max * SHIELD_LOW_FRACTION,
+    );
     this.updateShieldModHud(now);
   }
 
@@ -695,7 +707,9 @@ export class Hud {
     setText(this.countdownEl, `Re-entry in ${(remaining / 1000).toFixed(1)}s`);
     setText(
       this.recoveryLoadoutEl,
-      `RETURN WITH LEVEL ${this.progress.level} ${baseWeaponForLevel(this.progress.level).name} + FULL SHIELD`,
+      this.cargo.lastSpill > 0
+        ? `DROPPED ${this.cargo.lastSpill} ORE · UPGRADES KEPT`
+        : "UPGRADES KEPT",
     );
 
     if (this.recoveryFillEl) {

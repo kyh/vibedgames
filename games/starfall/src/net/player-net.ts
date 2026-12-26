@@ -1,7 +1,8 @@
 import { FixedRate } from "@vibedgames/multiplayer";
 import { now as simNow } from "../shared/clock.ts";
-import { PLAYER_NET_HZ, XP, entityId } from "../shared/constants.ts";
+import { PLAYER_NET_HZ, POINTS, entityId } from "../shared/constants.ts";
 import type { BoostNetState, PlayerNetState, SharedState } from "../shared/constants.ts";
+import { holdTotal } from "../shared/ore.ts";
 import { playerToWire } from "../shared/wire.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -97,24 +98,24 @@ export class PlayerNet {
       alive: this.pilot.alive,
       angle: this.pilot.shipAngle,
       invuln: now < this.pilot.invulnUntil,
-      level: this.progress.level,
+      hold: holdTotal(this.pilot.hold),
       magnet: boosts.has("magnet"),
       nitro: boosts.has("nitro"),
       overHp: Math.max(0, Math.round(this.shield.overHp)),
       present: this.pilot.spawned,
-      sectorScore: Math.round(this.progress.sectorScore),
+      roundScore: Math.round(this.progress.roundScore),
       shieldHp: Math.max(0, Math.round(this.shield.shieldHp)),
       shieldMod: this.shield.shieldModNetState(now),
       streak: this.progress.streak,
       t: this.link.serverNow(),
       tesla: this.weapons.teslaActive(now),
+      tiers: this.pilot.tiers,
       twin: boosts.has("twin"),
       vx: this.pilot.shipVX,
       vy: this.pilot.shipVY,
       weaponName: this.pilot.weapon.name,
       windup: this.weapons.windupFrac(),
       x: this.pilot.shipX,
-      xp: this.progress.xp,
       y: this.pilot.shipY,
     };
 
@@ -136,7 +137,7 @@ export class PlayerNet {
 
     if (event === "player_killed") {
       if (asWireRecord(payload)?.killerId === this.link.myId) {
-        this.progress.registerKill(XP.PLAYER_KILL, simNow(), "player");
+        this.progress.registerKill(POINTS.PLAYER_KILL, simNow(), "player");
       }
 
       return;
@@ -161,6 +162,10 @@ export class PlayerNet {
     }
 
     const now = simNow();
+
+    if (batch.spill) {
+      this.hostCombat.hostSpill(from, batch.spill, now);
+    }
 
     for (const pull of batch.pulls) {
       this.world.pulls.push({ id: entityId(), until: now + pull.ms, x: pull.x, y: pull.y });

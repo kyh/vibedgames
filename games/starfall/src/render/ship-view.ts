@@ -3,7 +3,6 @@ import type Phaser from "phaser";
 import {
   BOOSTER_SPECS,
   INVULNERABLE_MS,
-  LEVEL_CAP,
   OVERSHIELD_BONUS,
   SHIELD_HALO_RADIUS,
   SHIELD_LOW_FRACTION,
@@ -19,7 +18,6 @@ import type { PlayerNetState, ShieldModNetState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { DEG } from "../sys/geometry.ts";
-import type { Progression } from "../sys/progression.ts";
 import type { RemoteFire } from "../sys/remote-fire.ts";
 import { TESLA_TINT } from "../sys/shield.ts";
 import type { Shield } from "../sys/shield.ts";
@@ -27,6 +25,9 @@ import { SENTRY_WEAPON } from "../sys/volley.ts";
 import { twinAngle } from "../sys/weapons.ts";
 import type { Weapons } from "../sys/weapons.ts";
 import { PARTICLE_SOFT_BUDGET } from "./fx-pool.ts";
+import { hullLevel, newTiers, packTiers, shieldMax } from "../shared/upgrades.ts";
+import type { Tiers } from "../shared/upgrades.ts";
+import { drawFittings } from "./fittings.ts";
 import type { FxPool } from "./fx-pool.ts";
 import type { Layers } from "./layers.ts";
 import { cssToInt, weaponTint } from "./tint.ts";
@@ -43,8 +44,8 @@ import type { WorldView } from "./world-view.ts";
 export interface ShipObjs {
   gfx: Phaser.GameObjects.Graphics;
   tint: number;
-  /** Level the hull was last built for; rebuild on change (ships grow per level). */
-  level: number;
+  /** Upgrades the hull was last built for, packed; rebuilt on change. */
+  built: number;
   alive: boolean;
   /** False until the first state lands: a ship that was already dead when
    *  first seen gets no death burst. */
@@ -115,7 +116,6 @@ export interface ShipViewDeps {
   view: WorldView;
   shield: Shield;
   weapons: Weapons;
-  progress: Progression;
   remoteFire: RemoteFire;
 }
 
@@ -143,8 +143,6 @@ export class ShipView {
 
   private readonly weapons: Weapons;
 
-  private readonly progress: Progression;
-
   private readonly remoteFire: RemoteFire;
 
   constructor(deps: ShipViewDeps) {
@@ -157,7 +155,6 @@ export class ShipView {
     this.view = deps.view;
     this.shield = deps.shield;
     this.weapons = deps.weapons;
-    this.progress = deps.progress;
     this.remoteFire = deps.remoteFire;
   }
 
@@ -229,14 +226,14 @@ export class ShipView {
       this.remoteTrailCount += 1;
     }
 
-    const lvl0 = id === this.link.myId ? this.progress.level : 1;
+    const tiers = id === this.link.myId ? this.pilot.tiers : newTiers();
 
     const rec: ShipObjs = {
       alive: true,
+      built: packTiers(tiers),
       flashUntil: 0,
-      gfx: this.makeShipGfx(tint, lvl0),
+      gfx: this.makeShipGfx(tint, tiers),
       lastShieldHp: SHIELD_MAX,
-      level: lvl0,
       nitroTrail: false,
       regenUntil: 0,
       seenState: false,
@@ -251,7 +248,7 @@ export class ShipView {
   }
 
   private syncMyShip(rec: ShipObjs, throttled: boolean, now: number) {
-    this.ensureShipLevel(rec, this.progress.level);
+    this.fitHull(rec, this.pilot.tiers);
     configureTrail(rec, this.pilot.boosts.has("nitro"), throttled, this.view.hullGlow());
     rec.gfx.setPosition(this.pilot.shipX, this.pilot.shipY).setRotation(this.pilot.shipAngle);
     rec.gfx.setVisible(this.pilot.spawned && this.pilot.alive);
@@ -282,6 +279,7 @@ export class ShipView {
       this.pilot.shipY,
       this.pilot.shipAngle,
       this.shield.shieldHp,
+      this.shield.max,
       this.shield.overHp,
       this.shield.shieldModNetState(now),
       now,
@@ -342,7 +340,7 @@ export class ShipView {
       return;
     }
 
-    this.ensureShipLevel(rec, st.level);
+    this.fitHull(rec, st.tiers);
 
     if (!rec.seenState) {
       rec.seenState = true;
@@ -397,11 +395,21 @@ export class ShipView {
     }
 
     rec.lastShieldHp = st.shieldHp;
-    this.drawShield(rec.gfx.x, rec.gfx.y, st.angle, st.shieldHp, st.overHp, st.shieldMod, now, {
-      flash: now < rec.flashUntil,
-      regen: now < rec.regenUntil,
-      siphonPulse: false,
-    });
+    this.drawShield(
+      rec.gfx.x,
+      rec.gfx.y,
+      st.angle,
+      st.shieldHp,
+      shieldMax(st.tiers),
+      st.overHp,
+      st.shieldMod,
+      now,
+      {
+        flash: now < rec.flashUntil,
+        regen: now < rec.regenUntil,
+        siphonPulse: false,
+      },
+    );
 
     if (st.twin) {
       this.drawTwinDrone(rec.gfx.x, rec.gfx.y, (now / 1000) * TWIN_ORBIT_DEG_PER_S * DEG);
@@ -424,7 +432,7 @@ export class ShipView {
     x: number,
     y: number,
     angle: number,
-    shieldHp: number,
+    over: boolean,
     frac: number,
     now: number,
     opts: { flash: boolean; regen: boolean },
@@ -436,7 +444,7 @@ export class ShipView {
       alpha = 0.45 + 0.25 * Math.sin((now / 1000) * Math.PI * 2 * 6);
     }
 
-    if (shieldHp > SHIELD_MAX) {
+    if (over) {
       alpha += 0.1;
     }
 
@@ -470,16 +478,17 @@ export class ShipView {
     y: number,
     angle: number,
     shieldHp: number,
+    max: number,
     overHp: number,
     mod: ShieldModNetState | null,
     now: number,
     opts: { flash: boolean; regen: boolean; siphonPulse: boolean },
   ) {
     const g = this.layers.haloGfx;
-    const frac = Math.max(0, Math.min(1, shieldHp / SHIELD_MAX));
+    const frac = Math.max(0, Math.min(1, shieldHp / max));
 
     if (frac > 0) {
-      this.drawShieldRing(x, y, angle, shieldHp, frac, now, opts);
+      this.drawShieldRing(x, y, angle, shieldHp > max, frac, now, opts);
     }
 
     if (overHp > 0) {
@@ -668,9 +677,10 @@ export class ShipView {
     strokeRegularPolygon(g, x, y - 2, 4.5, 3, (now / 1000) * 60 * DEG);
   }
 
-  makeShipGfx(tint: number, level = 1) {
+  /** A hull with its upgrades showing, so a rival's build can be read. */
+  makeShipGfx(tint: number, tiers: Tiers = newTiers()) {
     const g = this.scene.add.graphics().setDepth(10);
-    const L = Math.max(1, Math.min(LEVEL_CAP, Math.round(level)));
+    const L = hullLevel(tiers);
     const s = shipScaleForLevel(L);
     const sw = this.view.strokeScale();
     const hull = shipHullPoints(L);
@@ -702,18 +712,22 @@ export class ShipView {
       g.fillCircle(-9 * s, 7 * s, 1.2 * s);
     }
 
+    drawFittings(g, tiers, s, sw);
+
     return g;
   }
 
-  private ensureShipLevel(rec: ShipObjs, level: number) {
-    if (rec.level === level) {
+  private fitHull(rec: ShipObjs, tiers: Tiers) {
+    const built = packTiers(tiers);
+
+    if (rec.built === built) {
       return;
     }
 
-    rec.level = level;
+    rec.built = built;
     const { x, y, rotation, alpha, visible } = rec.gfx;
     rec.gfx.destroy();
-    rec.gfx = this.makeShipGfx(rec.tint, level);
+    rec.gfx = this.makeShipGfx(rec.tint, tiers);
     rec.gfx.setPosition(x, y).setRotation(rotation).setAlpha(alpha).setVisible(visible);
   }
 }

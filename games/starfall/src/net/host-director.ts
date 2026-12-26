@@ -34,7 +34,7 @@ import {
   ITEM_SPEED,
   LEFT_BEHIND_DIST,
   MAGNET_PULL_SPEED,
-  SECTOR_BOSS_AT_S,
+  ROUND_BOSS_AT_S,
   SHARD_DRIFT_SPEED,
   SHARD_MAGNET_PULL_SPEED,
   SINGULARITY_PULL_RANGE,
@@ -52,8 +52,8 @@ import {
   enemySpawnIntervalMs,
   enemySpawnWeight,
   playerPressure,
-  sectorIdx,
-  sectorRelT,
+  roundIdx,
+  roundRelT,
   spawnAsteroidState,
   spawnEnemyState,
   spawnUfoState,
@@ -368,12 +368,12 @@ export class HostDirector {
     const { myId } = this.link;
 
     if (myId !== null && myId !== "" && this.pilot.spawned) {
-      board.push(myId, Math.round(this.progress.sectorScore));
+      board.push(myId, Math.round(this.progress.roundScore));
     }
 
     for (const [id, st] of this.link.peerStates) {
       if (id !== myId && st?.present === true) {
-        board.push(id, Math.round(st.sectorScore));
+        board.push(id, Math.round(st.roundScore));
       }
     }
 
@@ -446,7 +446,7 @@ export class HostDirector {
       return;
     }
 
-    if (sectorRelT(tSec) < BEACON_MIN_T_S) {
+    if (roundRelT(tSec) < BEACON_MIN_T_S) {
       return;
     }
 
@@ -695,27 +695,6 @@ export class HostDirector {
     return holders;
   }
 
-  /** Highest level among present players (default 1 when unknowable) — the
-   *  host sees every player. Drives elite HP stamping at spawn; kill XP reads
-   *  the multiplier back off the elite (enemyKillXp), so qa-018's cost and
-   *  reward move together. */
-  maxPresentLevel() {
-    let max = this.pilot.spawned ? this.progress.level : 1;
-    const { myId } = this.link;
-
-    for (const [id, st] of this.link.peerStates) {
-      if (id === myId || !st || !st.present) {
-        continue;
-      }
-
-      if (st.level > max) {
-        max = st.level;
-      }
-    }
-
-    return Math.max(1, max);
-  }
-
   private livingPlayers() {
     const out: Vec[] = [];
 
@@ -795,7 +774,7 @@ export class HostDirector {
     e.angle = placed.ang;
 
     if (ELITE_HP_BASE.has(kind)) {
-      e.hp = eliteHp(kind, this.maxPresentLevel());
+      e.hp = eliteHp(kind, roundRelT(tSec));
       e.maxHp = e.hp;
     }
 
@@ -938,11 +917,11 @@ export class HostDirector {
     }
 
     const tSec = Math.max(0, (now - w.arenaEpoch) / 1000);
-    const sIdx = sectorIdx(tSec);
+    const sIdx = roundIdx(tSec);
 
-    if (sectorRelT(tSec) >= SECTOR_BOSS_AT_S && w.sectorBossIdx < sIdx && players.length > 0) {
+    if (roundRelT(tSec) >= ROUND_BOSS_AT_S && w.roundBossIdx < sIdx && players.length > 0) {
       this.hostSpawnBoss(players);
-      w.sectorBossIdx = sIdx;
+      w.roundBossIdx = sIdx;
 
       return;
     }
@@ -966,7 +945,7 @@ export class HostDirector {
     }
 
     this.hostSpawnBoss(players);
-    w.sectorBossIdx = sIdx;
+    w.roundBossIdx = sIdx;
   }
 
   private hostSpawnBoss(players: Vec[]) {

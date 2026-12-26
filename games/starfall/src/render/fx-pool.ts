@@ -358,9 +358,9 @@ export class FxPool {
   }
 
   /** One intact hull echo distinguishes growth from a kill's flying fragments. */
-  hullUpgrade(x: number, y: number, points: readonly Vec[], rot: number, level: number) {
+  hullUpgrade(x: number, y: number, points: readonly Vec[], rot: number, label: string) {
     this.hullCue = { bornAt: this.scene.time.now, points, rot, x, y };
-    this.hullText.setText(`HULL ${level} · UPGRADED`);
+    this.hullText.setText(label);
   }
 
   bossDefeat(x: number, y: number, tint: number) {

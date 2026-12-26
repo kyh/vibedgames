@@ -4,7 +4,9 @@ import type { Vec } from "../shared/constants.ts";
 import { WORLD_H, WORLD_W } from "../shared/constants.ts";
 import { CELL, CHUNK, CHUNKS, CHUNK_PX, chunksIn } from "../shared/terrain.ts";
 import type { Terrain } from "../shared/terrain.ts";
-import { ORE_SPECS } from "../sys/rocks.ts";
+import { ORE_SPECS } from "../shared/ore.ts";
+import { FLIGHT_MS } from "../sys/cargo.ts";
+import type { Cargo } from "../sys/cargo.ts";
 import type { HotCut, Rocks } from "../sys/rocks.ts";
 import { hexCss, lerpTint } from "./tint.ts";
 
@@ -31,7 +33,6 @@ const DEPTH_LINES: readonly (readonly [number, number])[] = [
 const HOT_MS = 420;
 const HOT_A = 0xff_f1_d0;
 const HOT_B = 0xff_6a_2a;
-const FLIGHT_MS = 240;
 
 interface Slot {
   key: number;
@@ -125,6 +126,8 @@ export class TerrainView {
 
   private readonly rocks: Rocks;
 
+  private readonly cargo: Cargo;
+
   private readonly terrain: Terrain;
 
   private readonly slots = new Map<number, Slot>();
@@ -143,9 +146,10 @@ export class TerrainView {
 
   private readonly near = new Geom.Rectangle();
 
-  constructor(scene: Phaser.Scene, rocks: Rocks) {
+  constructor(scene: Phaser.Scene, rocks: Rocks, cargo: Cargo) {
     this.scene = scene;
     this.rocks = rocks;
+    this.cargo = cargo;
     this.terrain = rocks.terrain;
     this.hotGfx = scene.add
       .graphics()
@@ -499,7 +503,7 @@ export class TerrainView {
       drawNugget(g, x, y, tint, 0.6 + pop * 0.6);
     }
 
-    for (const f of this.rocks.flights) {
+    for (const f of this.cargo.flights) {
       const k = Math.min(1, (now - f.at) / FLIGHT_MS) ** 2;
       const x = f.x + (hull.x - f.x) * k;
       const y = f.y + (hull.y - f.y) * k;

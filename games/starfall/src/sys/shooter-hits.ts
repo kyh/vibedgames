@@ -8,9 +8,9 @@ import {
   ENEMY_SPECS,
   LANCER_CHARGE_HIT_RADIUS,
   UFO_RADIUS,
-  XP,
+  POINTS,
   asteroidDestroyedBy,
-  enemyKillXp,
+  enemyPoints,
 } from "../shared/constants.ts";
 import type { AsteroidState, SharedState, Vec } from "../shared/constants.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -209,10 +209,10 @@ export class ShooterHits {
         const destroyed = asteroidDestroyedBy(a.radius, b.weapon.power);
 
         const predicted =
-          destroyed && this.predictKill(a.id, XP.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
+          destroyed && this.predictKill(a.id, POINTS.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
 
         if (!predicted) {
-          this.progress.gainXp(XP.ASTEROID_CHIP, now);
+          this.progress.addPoints(POINTS.ASTEROID_CHIP);
         }
 
         if (pass.sparksOk || destroyed) {
@@ -260,7 +260,7 @@ export class ShooterHits {
         const killed = e.hp - dmg <= 0;
 
         if (killed) {
-          this.predictKill(e.id, enemyKillXp(e), "enemy", e.x, e.y, now);
+          this.predictKill(e.id, enemyPoints(e), "enemy", e.x, e.y, now);
         }
 
         e.blinkUntil = now + 150;
@@ -311,7 +311,7 @@ export class ShooterHits {
     const killed = u.hp - b.weapon.power * 100 <= 0;
 
     if (killed) {
-      this.predictKill(u.id, XP.UFO_DESTROY, "ufo", u.x, u.y, now);
+      this.predictKill(u.id, POINTS.UFO_DESTROY, "ufo", u.x, u.y, now);
     }
 
     if (pass.sparksOk || killed) {
