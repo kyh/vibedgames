@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 
-import { paintFigure } from "./figure.ts";
+import { figureWork } from "./figure.ts";
 import type { Brush, Figure, Paint, Pose } from "./figure.ts";
 
 const INK = 0x0a_0c_11;
@@ -494,10 +494,9 @@ const BOSSES = {
 
 export type BossSheet = keyof typeof BOSSES;
 
-/** Paints one boss's sheet, the first time its night comes near. */
-export const ensureBoss = (scene: Phaser.Scene, key: BossSheet) => {
-  paintFigure(scene, key, BOSSES[key]);
-};
+/** Paints one boss's sheet, a frame at a time, unless it already stands painted. */
+export const bossWork = (scene: Phaser.Scene, key: BossSheet) =>
+  figureWork(scene, key, BOSSES[key]);
 
 /** Where a boss's feet stand on its frame, 0..1 down. */
 export const bossOrigin = (key: BossSheet) => (BOSSES[key].h - BOSSES[key].foot) / BOSSES[key].h;

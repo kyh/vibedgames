@@ -41,6 +41,19 @@ const canvas = (scene: Phaser.Scene, key: string, width: number, height: number)
   return made;
 };
 
+const scratch = (width: number, height: number) => {
+  const sheet = document.createElement("canvas");
+  sheet.width = width;
+  sheet.height = height;
+  const context = sheet.getContext("2d");
+
+  if (!context) {
+    throw new Error("No 2D canvas here");
+  }
+
+  return { canvas: sheet, context };
+};
+
 /** A canvas texture that later scenes re-use under the same key, cleared. */
 export const canvasTexture = canvas;
 
@@ -191,7 +204,7 @@ const buried = (grid: Grid, cx: number, cy: number) => {
   return true;
 };
 
-const bury = (ctx: CanvasRenderingContext2D, grid: Grid, pal: BiomePalette) => {
+const bury = function* bury(ctx: CanvasRenderingContext2D, grid: Grid, pal: BiomePalette) {
   const glow = pal.growth ?? pal.lamp;
 
   for (let cy = 0; cy < grid.rows; cy += 1) {
@@ -213,15 +226,33 @@ const bury = (ctx: CanvasRenderingContext2D, grid: Grid, pal: BiomePalette) => {
         }
       }
     }
+
+    yield;
   }
 };
 
-/** Paint the whole map into one texture: autotiled stone, then what grows on it, then what glows. */
-export const drawTerrain = (scene: Phaser.Scene, grid: Grid, pal: BiomePalette) => {
+/** Which of two sets of textures a biome paints on, so the next can be made while one is on screen. */
+export const sideOf = (biome: number) => `${biome % 2}`;
+
+export const terrainKey = (side: string) => `${KEY}-${side}`;
+
+/**
+ * Paint the whole map into one texture: autotiled stone, then what grows on it, then what glows.
+ *
+ * @yields {void} after each row or pass, so it can be spread over frames.
+ */
+export const terrainWork = function* terrainWork(
+  scene: Phaser.Scene,
+  grid: Grid,
+  pal: BiomePalette,
+  side: string,
+) {
   const width = grid.cols * TILE;
   const height = grid.rows * TILE;
-  const texture = canvas(scene, KEY, width, height);
-  const growth = canvas(scene, `${KEY}-growth`, width, height);
+  const texture = canvas(scene, terrainKey(side), width, height);
+  yield;
+  const growth = scratch(width, height);
+  yield;
   const sheet = scene.textures.get("env:tiles").getSourceImage();
   const ctx = texture.context;
   const green = growth.context;
@@ -256,13 +287,16 @@ export const drawTerrain = (scene: Phaser.Scene, grid: Grid, pal: BiomePalette) 
         spikes.push({ k: cx % 3, x: cx * TILE, y: cy * TILE });
       }
     }
+
+    yield;
   }
 
   ctx.fillStyle = css(pal.tile);
   ctx.globalCompositeOperation = "multiply";
   ctx.fillRect(0, 0, width, height);
+  yield;
   ctx.globalCompositeOperation = "destination-in";
-  const mask = canvas(scene, `${KEY}-mask`, width, height);
+  const mask = scratch(width, height);
 
   for (let cy = 0; cy < grid.rows; cy += 1) {
     for (let cx = 0; cx < grid.cols; cx += 1) {
@@ -277,8 +311,8 @@ export const drawTerrain = (scene: Phaser.Scene, grid: Grid, pal: BiomePalette) 
   }
 
   ctx.drawImage(mask.canvas, 0, 0);
+  yield;
   ctx.globalCompositeOperation = "source-over";
-  scene.textures.remove(`${KEY}-mask`);
 
   if (pal.growth !== null) {
     green.globalCompositeOperation = "source-atop";
@@ -287,10 +321,11 @@ export const drawTerrain = (scene: Phaser.Scene, grid: Grid, pal: BiomePalette) 
     green.globalCompositeOperation = "source-over";
   }
 
+  yield;
   ctx.drawImage(growth.canvas, 0, 0);
-  scene.textures.remove(`${KEY}-growth`);
 
-  bury(ctx, grid, pal);
+  yield;
+  yield* bury(ctx, grid, pal);
 
   for (const s of spikes) {
     stone(544 + s.k * TILE, 32, TILE, TILE, s.x, s.y);
@@ -306,7 +341,6 @@ export const drawTerrain = (scene: Phaser.Scene, grid: Grid, pal: BiomePalette) 
     ctx.fillRect(p.x, p.y + 5, TILE, 3);
   }
 
+  yield;
   texture.refresh();
-
-  return scene.add.image(0, 0, KEY).setOrigin(0).setDepth(0);
 };

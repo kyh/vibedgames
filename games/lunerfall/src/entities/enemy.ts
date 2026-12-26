@@ -10,7 +10,7 @@ import type { EnemyAction } from "../data/actor-presentation.ts";
 import { LIT_FUSE } from "../data/enemies.ts";
 import type { Behavior, EnemyKind } from "../data/enemies.ts";
 import type { EnemyPose } from "../net/snapshot.ts";
-import { ensureFoes, foeOrigin } from "../render/foes.ts";
+import { ensureFoe, foeOrigin } from "../render/foes.ts";
 import { ensureLantern, ensureShield, LANTERN_ORIGIN_Y } from "../render/lantern.ts";
 import { afterImage, aimDot, ensureGlow, sparkle, tell } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
@@ -73,7 +73,7 @@ export class Enemy {
     ensureLantern(scene);
     ensureShield(scene);
     ensureGlow(scene);
-    ensureFoes(scene);
+    ensureFoe(scene, kind.name);
     this.depth = nextDepth();
     this.sprite = scene.add
       .sprite(x, y, kind.name)

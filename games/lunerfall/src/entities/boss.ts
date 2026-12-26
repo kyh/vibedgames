@@ -7,7 +7,7 @@ import { showActorPose } from "../data/actor-animation.ts";
 import { BossActing } from "../data/actor-presentation.ts";
 import type { BossAction } from "../data/actor-presentation.ts";
 import type { BossPose } from "../net/snapshot.ts";
-import { bossOrigin, ensureBoss } from "../render/boss-art.ts";
+import { bossOrigin } from "../render/boss-art.ts";
 import { afterImage, dust } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import { BossBody, ERUPT, HUNT_END, SINK } from "./boss-body.ts";
@@ -42,7 +42,6 @@ export class Boss {
   constructor(scene: Phaser.Scene, grid: Grid, x: number, y: number, biome: number) {
     this.body = new BossBody(grid, x, y, biome);
     const { sheet } = this.kind;
-    ensureBoss(scene, sheet);
     this.sprite = scene.add.sprite(x, y, sheet).setOrigin(0.5, bossOrigin(sheet)).setDepth(DEPTH);
     this.sprite.play(`${sheet}:idle`);
     this.rim = new Rim(this.sprite);

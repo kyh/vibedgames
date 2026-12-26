@@ -278,24 +278,29 @@ const CLIPS = {
   },
 } satisfies Record<FigureClip, Clip>;
 
+type AnimFrame = Readonly<{ duration: number; frame: string; key: string }>;
+
 const COUNT = Object.values<Clip>(CLIPS).reduce((sum, c) => sum + c.frames, 0);
 
-/** Paints one body's whole sheet and registers its clips as `key:clip`. */
-export const paintFigure = (scene: Phaser.Scene, key: string, figure: Figure) => {
-  if (scene.textures.exists(key)) {
+/** Paints one body's whole sheet, a frame at a time, and registers its clips as `key:clip` once it is whole. */
+export const figureWork = function* figureWork(scene: Phaser.Scene, key: string, figure: Figure) {
+  if (scene.anims.exists(`${key}:idle`)) {
     return;
   }
 
   const { w, h, foot, height, paint } = figure;
   const rows = Math.ceil(COUNT / SHEET_COLS);
   const texture = canvasTexture(scene, key, w * SHEET_COLS, h * rows);
+  const clips: { clip: Clip; frames: AnimFrame[]; name: string }[] = [];
   let painted = 0;
 
   for (const [name, clip] of Object.entries<Clip>(CLIPS)) {
     const first = painted;
     painted += clip.frames;
 
-    const frames = Array.from({ length: clip.frames }, (_, i) => {
+    const frames: AnimFrame[] = [];
+
+    for (let i = 0; i < clip.frames; i += 1) {
       const n = first + i;
       const k = clip.loop ? i / clip.frames : i / (clip.frames - 1);
       const { gone = 0, ...rest } = clip.pose(k, i, figure);
@@ -312,11 +317,25 @@ export const paintFigure = (scene: Phaser.Scene, key: string, figure: Figure) =>
       );
       texture.context.restore();
       const frame = `${name}-${i}`;
-      texture.add(frame, 0, x, y, w, h);
 
-      return { duration: clip.ms / clip.frames, frame, key };
-    });
+      if (!texture.has(frame)) {
+        texture.add(frame, 0, x, y, w, h);
+      }
 
+      frames.push({ duration: clip.ms / clip.frames, frame, key });
+      yield;
+    }
+
+    clips.push({ clip, frames, name });
+  }
+
+  texture.refresh();
+
+  if (scene.anims.exists(`${key}:idle`)) {
+    return;
+  }
+
+  for (const { clip, frames, name } of clips) {
     scene.anims.create({
       duration: clip.ms,
       frames,
@@ -324,6 +343,4 @@ export const paintFigure = (scene: Phaser.Scene, key: string, figure: Figure) =>
       repeat: clip.loop ? -1 : 0,
     });
   }
-
-  texture.refresh();
 };

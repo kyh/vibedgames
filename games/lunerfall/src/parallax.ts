@@ -84,26 +84,31 @@ const framesOf: (sheet: SheetKey) => (readonly [string, Rect])[] = (sheet) =>
     ? TREE_ROWS.flatMap((row, r) => row.map((rect, c) => [`tree-cut-${r}-${c}`, rect] as const))
     : DRESSING_FRAMES[sheet].map((rect, i) => [`scenery-${i}`, rect] as const);
 
-const bakeSheet = (
-  scene: Phaser.Scene,
-  sheet: SheetKey,
-  slot: string,
-  look: { dye: number; haze: number; depth: number },
-) => {
+interface Bake {
+  sheet: SheetKey;
+  slot: string;
+  dye: number;
+  haze: number;
+  depth: number;
+}
+
+const bakedKey = ({ sheet, slot }: Bake, side: string) => `lf-far-${sheet}-${slot}-${side}`;
+
+const bakeSheet = (scene: Phaser.Scene, bake: Bake, side: string) => {
+  const { sheet } = bake;
   const source = scene.textures.get(`env:${sheet}`).getSourceImage();
 
   if (!(source instanceof HTMLImageElement || source instanceof HTMLCanvasElement)) {
     throw new TypeError(`The ${sheet} sheet has not loaded`);
   }
 
-  const key = `lf-far-${sheet}-${slot}`;
-  const texture = canvasTexture(scene, key, source.width, source.height);
+  const texture = canvasTexture(scene, bakedKey(bake, side), source.width, source.height);
   const ctx = texture.context;
   ctx.drawImage(source, 0, 0);
 
   for (const [color, alpha, op] of [
-    [look.dye, 1, "multiply"],
-    [look.haze, look.depth, "source-atop"],
+    [bake.dye, 1, "multiply"],
+    [bake.haze, bake.depth, "source-atop"],
   ] as const) {
     ctx.globalCompositeOperation = op;
     ctx.fillStyle = css(color, alpha);
@@ -120,8 +125,6 @@ const bakeSheet = (
       texture.add(name, 0, ...rect);
     }
   }
-
-  return key;
 };
 
 interface Layer {
@@ -267,6 +270,61 @@ const paintHill = (scene: Phaser.Scene) => {
 
 type Lit = Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite;
 
+const hazeOf = (pal: BiomePalette, layer: number) =>
+  mix(pal.sky[2], mulColor(0x2c_35_48, pal.tree), 0.32 + layer * 0.27);
+
+const FRONT = "front";
+
+const treeBake = (pal: BiomePalette, layer: Layer, i: number) =>
+  ({
+    depth: layer.haze,
+    dye: mulColor(layer.dye, pal.tree),
+    haze: mix(hazeOf(pal, i), pal.sky[2], 0.3),
+    sheet: "tree",
+    slot: `${layer.row}`,
+  }) satisfies Bake;
+
+const frontBake = (pal: BiomePalette) =>
+  ({ depth: 0, dye: pal.tree, haze: 0, sheet: "tree", slot: FRONT }) satisfies Bake;
+
+const dressBake = (pal: BiomePalette, layer: Layer, d: Dressing, i: number) =>
+  ({
+    depth: layer.haze + 0.12,
+    dye: pal.tree,
+    haze: hazeOf(pal, i),
+    sheet: d.sheet,
+    slot: `d${layer.row}`,
+  }) satisfies Bake;
+
+const bakesOf = (pal: BiomePalette) => {
+  const scenery = composition(pal.name);
+
+  return [
+    ...LAYERS.map((layer, i) => treeBake(pal, layer, i)),
+    dressBake(pal, FAR, scenery.far, LAYERS.indexOf(FAR)),
+    dressBake(pal, NEAR, scenery.near, LAYERS.indexOf(NEAR)),
+    frontBake(pal),
+  ];
+};
+
+/** Every sheet the far scenery of a biome needs, one a slice. */
+export const sceneryWork = function* sceneryWork(
+  scene: Phaser.Scene,
+  pal: BiomePalette,
+  side: string,
+) {
+  for (const bake of bakesOf(pal)) {
+    bakeSheet(scene, bake, side);
+    yield;
+  }
+};
+
+export const dropScenery = (scene: Phaser.Scene, pal: BiomePalette, side: string) => {
+  for (const bake of bakesOf(pal)) {
+    scene.textures.remove(bakedKey(bake, side));
+  }
+};
+
 /** What stands behind the map, and how it takes the dark. */
 export interface Parallax {
   objects: Lit[];
@@ -276,14 +334,17 @@ export interface Parallax {
 
 /** Hills, trees and ruins at their own distances. Each layer meets the ground
  * when the camera rests on it, and sinks slower than the world as it climbs.
- * Everything is rooted behind its own hill, so nothing shows a cut base. */
-export const buildParallax: (scene: Phaser.Scene, vista: Vista, pal: BiomePalette) => Parallax = (
-  scene,
-  vista,
-  pal,
-) => {
+ * Everything is rooted behind its own hill, so nothing shows a cut base.
+ * The sheets are `sceneryWork`'s, already baked on this side. */
+export const buildParallax: (
+  scene: Phaser.Scene,
+  vista: Vista,
+  pal: BiomePalette,
+  side: string,
+) => Parallax = (scene, vista, pal, side) => {
   paintHill(scene);
   const lit: { spr: Lit; base: number }[] = [];
+  const salt = pal.sky[2] % 89;
   const scenery = composition(pal.name);
   const restY = Math.max(0, vista.height - BASE_H);
   const rideX = Math.max(0, vista.width - BASE_W);
@@ -306,18 +367,12 @@ export const buildParallax: (scene: Phaser.Scene, vista: Vista, pal: BiomePalett
         .setFlipX(hash(seed * 5.5) > 0.5),
     );
 
-  const dress = (
-    d: Dressing,
-    L: Layer,
-    slot: string,
-    floor: (x: number) => number,
-    haze: number,
-  ) => {
-    const key = bakeSheet(scene, d.sheet, slot, { depth: L.haze + 0.12, dye: pal.tree, haze });
+  const dress = (d: Dressing, L: Layer, layer: number, floor: (x: number) => number) => {
+    const key = bakedKey(dressBake(pal, L, d, layer), side);
     const count = Math.ceil(reach(L.sf) / d.step) + 1;
 
     for (let i = 0; i < count; i += 1) {
-      const seed = i + 1300 - L.depth;
+      const seed = i + 1300 - L.depth + salt;
       const frame = d.frames[Math.floor(hash(seed * 2.7) * d.frames.length)] ?? 0;
       const x = (i + 0.35 + hash(seed * 4.1) * 0.35) * d.step;
       keep(
@@ -336,7 +391,7 @@ export const buildParallax: (scene: Phaser.Scene, vista: Vista, pal: BiomePalett
     const width = reach(L.sf) + 40;
     const y = Math.round(groundAt(L.sf) - 6 + i * 4);
     const shift = i * 170;
-    const haze = mix(pal.sky[2], mulColor(0x2c_35_48, pal.tree), 0.32 + i * 0.27);
+    const haze = hazeOf(pal, i);
     const floor = (x: number) => y + 1 - hillHeight(x + 20 + shift) + ROOT;
 
     const hill = keep(
@@ -359,35 +414,31 @@ export const buildParallax: (scene: Phaser.Scene, vista: Vista, pal: BiomePalett
       haze,
     );
 
-    const key = bakeSheet(scene, "tree", `${L.row}`, {
-      depth: L.haze,
-      dye: mulColor(L.dye, pal.tree),
-      haze: mix(haze, pal.sky[2], 0.3),
-    });
+    const key = bakedKey(treeBake(pal, L, i), side);
 
     const spacing = L.step / scenery.trees;
     const n = Math.ceil(reach(L.sf) / spacing) + 1;
 
     for (let t = 0; t < n; t += 1) {
-      const seed = L.row * 100 + t;
+      const seed = L.row * 100 + t + salt;
       const x = t * spacing + (hash(seed * 4.2) - 0.5) * spacing * 0.7;
       plant({ x, y: floor(x) }, L, key, seed).setScale(L.scale * (0.82 + hash(seed * 3.3) * 0.5));
     }
 
     if (L === FAR) {
-      dress(scenery.far, L, "far", floor, haze);
+      dress(scenery.far, L, i, floor);
     } else if (L === NEAR) {
-      dress(scenery.near, L, "near", floor, haze);
+      dress(scenery.near, L, i, floor);
     }
   }
 
-  const front = bakeSheet(scene, "tree", "front", { depth: 0, dye: pal.tree, haze: 0 });
+  const front = bakedKey(frontBake(pal), side);
   const nearSpacing = FG_LAYER.step / scenery.trees;
   const near = Math.ceil(reach(FG_LAYER.sf) / nearSpacing) + 1;
 
   for (let i = 0; i < near; i += 1) {
-    const x = i * nearSpacing + hash((900 + i) * 6.4) * nearSpacing * 0.6;
-    plant({ x, y: groundAt(FG_LAYER.sf) + 8 }, FG_LAYER, front, 900 + i)
+    const x = i * nearSpacing + hash((900 + i + salt) * 6.4) * nearSpacing * 0.6;
+    plant({ x, y: groundAt(FG_LAYER.sf) + 8 }, FG_LAYER, front, 900 + i + salt)
       .setScale(FG_LAYER.scale)
       .setName(FG_TREE_NAME);
   }

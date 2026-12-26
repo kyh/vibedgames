@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 
-import { paintFigure } from "./figure.ts";
+import { finish } from "../sys/backlog.ts";
+import { figureWork } from "./figure.ts";
 import type { Brush, Figure, Paint, Pose } from "./figure.ts";
 
 const INK = 0x0a_0c_11;
@@ -470,14 +471,29 @@ const FOES = {
   warrior: { foot: 6, h: 56, height: 26, paint: warrior, w: 80 },
 } satisfies Record<string, Figure>;
 
-/** Paints every foe that is not somebody's own sheet; once a game. */
-export const ensureFoes = (scene: Phaser.Scene) => {
-  for (const [key, figure] of Object.entries<Figure>(FOES)) {
-    paintFigure(scene, key, figure);
+const isFoe = (key: string): key is keyof typeof FOES => key in FOES;
+
+/** Every foe painted here, in the order the nights bring them. */
+export const FOE_KEYS = [
+  "warrior",
+  "spearman",
+  "archer",
+  "bomber",
+  "fallen",
+  "warden",
+  "stormcaller",
+] as const;
+
+/** Paints one foe's sheet, a frame at a time, unless it already stands painted. */
+export const foeWork = (scene: Phaser.Scene, key: keyof typeof FOES) =>
+  figureWork(scene, key, FOES[key]);
+
+/** The same, now; a name with a sheet of its own needs nothing. */
+export const ensureFoe = (scene: Phaser.Scene, key: string) => {
+  if (isFoe(key)) {
+    finish(foeWork(scene, key));
   }
 };
-
-const isFoe = (key: string): key is keyof typeof FOES => key in FOES;
 
 /** Where a painted foe's feet stand on its frame, 0..1 down; null for a sheet of its own. */
 export const foeOrigin = (key: string) =>

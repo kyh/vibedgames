@@ -5,6 +5,7 @@ import { BASE_H, BASE_W, COLORS, PIXEL_FONT, TILE } from "../config.ts";
 import { AFFIXES } from "../data/affixes.ts";
 import type { Affix } from "../data/affixes.ts";
 import { biomePalette } from "../data/biomes.ts";
+import { bossKind } from "../data/bosses.ts";
 import { OMEN_KINDS } from "../data/omens.ts";
 import type { Omen } from "../data/omens.ts";
 import { RARITY_COLOR } from "../data/relics.ts";
@@ -12,16 +13,19 @@ import type { Relic } from "../data/relics.ts";
 import { Boss } from "../entities/boss.ts";
 import type { Enemy } from "../entities/enemy.ts";
 import type { NetRoom } from "../net/snapshot.ts";
-import { buildParallax, FG_TREE_NAME } from "../parallax.ts";
+import { buildParallax, dropScenery, FG_TREE_NAME, sceneryWork } from "../parallax.ts";
 import type { Parallax } from "../parallax.ts";
+import { bossWork } from "../render/boss-art.ts";
 import { ensureDropArt } from "../render/drops.ts";
+import { FOE_KEYS, foeWork } from "../render/foes.ts";
 import { mix, NightSky } from "../render/night-sky.ts";
 import { dimProps, halo, placePads, placeProps } from "../render/props.ts";
-import { drawTerrain } from "../render/terrain.ts";
+import { sideOf, terrainKey, terrainWork } from "../render/terrain.ts";
 import { WeatherField } from "../render/weather.ts";
 import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
+import { Backlog } from "../sys/backlog.ts";
 import type { Director } from "../sys/director.ts";
 import { clearFx, ensureParticleTextures } from "../sys/fx.ts";
 import { VS_BIOME } from "../sys/versus.ts";
@@ -39,6 +43,8 @@ const BELOW = 3;
 const BELOW_TOUCH = 5;
 
 const PEEK = 7;
+
+const FORESIGHT = 2.5;
 
 export const affixOf = (id: string | null) => AFFIXES.find((a) => a.id === id) ?? null;
 
@@ -91,6 +97,7 @@ export class WorldBuilder {
   private dressing: Phaser.GameObjects.GameObject[] = [];
   private parallax: Parallax | null = null;
   private painted = 0;
+  private readonly backlog = new Backlog();
   private fog!: Phaser.GameObjects.Rectangle;
   private weather!: WeatherField;
   private stone = 0xff_ff_ff;
@@ -240,10 +247,12 @@ export class WorldBuilder {
       return;
     }
 
-    this.painted = biome;
-    this.undress();
     const { world } = this;
     const pal = biomePalette(biome);
+    const side = sideOf(biome);
+    this.backlog.need(`land:${biome}`, () => this.landWork(biome, world));
+    this.undress();
+    this.dropLand(biome);
     const width = world.grid.cols * TILE;
     const height = world.grid.rows * TILE;
     const duel = world.districts.length === 0;
@@ -254,9 +263,49 @@ export class WorldBuilder {
       this.scene,
       { groundY: (duel ? world.grid.rows - 2 : GROUND) * TILE, height, width },
       pal,
+      side,
     );
-    this.terrain = drawTerrain(this.scene, world.grid, pal);
+    this.terrain = this.scene.add.image(0, 0, terrainKey(side)).setOrigin(0).setDepth(0);
     this.dressing = [...placeProps(this.scene, world, pal), ...placePads(this.scene, world, pal)];
+  }
+
+  private *landWork(biome: number, world: World) {
+    const pal = biomePalette(biome);
+    const side = sideOf(biome);
+    yield* sceneryWork(this.scene, pal, side);
+    yield* terrainWork(this.scene, world.grid, pal, side);
+  }
+
+  private dropLand(biome: number) {
+    if (this.painted > 0 && sideOf(this.painted) !== sideOf(biome)) {
+      dropScenery(this.scene, biomePalette(this.painted), sideOf(this.painted));
+      this.scene.textures.remove(terrainKey(sideOf(this.painted)));
+    }
+
+    this.backlog.forget(`land:${this.painted}`);
+    this.painted = biome;
+  }
+
+  private foresee() {
+    const { world } = this;
+
+    if (!world || world.districts.length === 0) {
+      return;
+    }
+
+    for (const foe of FOE_KEYS) {
+      this.backlog.want(`foe:${foe}`, () => foeWork(this.scene, foe));
+    }
+
+    const { biome, bossNight } = this.director;
+    const { sheet } = bossKind(biome);
+    this.backlog.want(`boss:${sheet}`, () => bossWork(this.scene, sheet));
+
+    if (bossNight) {
+      this.backlog.want(`land:${biome + 1}`, () => this.landWork(biome + 1, world));
+    }
+
+    this.backlog.step(FORESIGHT);
   }
 
   dropForegroundTrees() {
@@ -269,6 +318,7 @@ export class WorldBuilder {
 
   private raise(world: World, biome: number) {
     this.teardown();
+    this.backlog.clear();
     this.world = world;
     this.painted = 0;
     this.room.grid = world.grid;
@@ -340,10 +390,14 @@ export class WorldBuilder {
   }
 
   bossView(x: number, y: number, biome: number) {
+    const { sheet } = bossKind(biome);
+    this.backlog.need(`boss:${sheet}`, () => bossWork(this.scene, sheet));
+
     return new Boss(this.scene, this.room.grid, x, y, biome);
   }
 
   update(dt: number, dark: number) {
+    this.foresee();
     this.parallax?.setDark(dark);
     dimProps(this.dressing, this.stone, dark);
     const cam = this.scene.cameras.main;
