@@ -17,11 +17,25 @@
     <link rel="icon" type="image/jpeg" href="./og.jpg" />
     <meta
       name="description"
-      content="TowerFall-feel roguelite. Five heroes, five biomes, online co-op and versus duels."
+      content="Survive the night until the moon sets. A pixel platform survival game with five heroes, online co-op and versus duels."
     />
     <style>
+      :root {
+        --ui: 1;
+      }
+      @media (min-width: 1500px) and (min-height: 880px) {
+        :root {
+          --ui: 1.5;
+        }
+      }
+      @media (min-width: 2200px) and (min-height: 1240px) {
+        :root {
+          --ui: 2;
+        }
+      }
       * {
         box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
       }
       html,
       body {
@@ -56,15 +70,52 @@
         text-align: center;
         background: #05070b;
         color: #34e5c8;
-        letter-spacing: 0.12em;
+        font-family: "Luner Pixel", monospace;
+        font-size: 16px;
+      }
+      #rotate .moon {
+        width: 64px;
+        height: 64px;
+        margin-bottom: 20px;
+        background: #e3eaf6;
+        box-shadow:
+          inset -12px -12px #b9c6dd,
+          0 0 0 8px #e3eaf60d,
+          0 0 0 24px #e3eaf608;
+        clip-path: polygon(
+          25% 0,
+          75% 0,
+          75% 12.5%,
+          87.5% 12.5%,
+          87.5% 25%,
+          100% 25%,
+          100% 75%,
+          87.5% 75%,
+          87.5% 87.5%,
+          75% 87.5%,
+          75% 100%,
+          25% 100%,
+          25% 87.5%,
+          12.5% 87.5%,
+          12.5% 75%,
+          0 75%,
+          0 25%,
+          12.5% 25%,
+          12.5% 12.5%,
+          25% 12.5%
+        );
       }
       #rotate .glyph {
-        font-size: 44px;
+        width: 36px;
+        height: 60px;
+        margin-bottom: 12px;
+        border: 4px solid #34e5c8;
+        border-width: 8px 4px;
         animation: rotate-nudge 1.6s ease-in-out infinite;
       }
       #rotate .sub {
-        color: #8b95a1;
-        font-size: 12px;
+        color: #a6b6c9;
+        font-size: 8px;
       }
       @keyframes rotate-nudge {
         0%,
@@ -86,9 +137,10 @@
   <body>
     <div id="game"></div>
     <div id="rotate">
-      <div class="glyph">📱</div>
-      <div>ROTATE YOUR PHONE</div>
-      <div class="sub">Lunerfall duels in landscape</div>
+      <div class="moon"></div>
+      <div class="glyph"></div>
+      <div>TURN YOUR PHONE</div>
+      <div class="sub">The night is wide</div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

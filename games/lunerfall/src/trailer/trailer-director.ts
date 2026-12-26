@@ -1,15 +1,32 @@
 import type Phaser from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
-import { RELICS } from "../data/relics.ts";
+import type { EnemyName, HeroName } from "../data/animations.ts";
+import type { RunMods } from "../data/relics.ts";
+import type { BossState } from "../entities/boss-body.ts";
+import type { HungMoon } from "../render/night-sky.ts";
 import { GameScene } from "../scenes/game-scene.ts";
-import type { TrailerInputs } from "../scenes/trailer-staging.ts";
+import type { TrailerStageOpts } from "../scenes/trailer-staging.ts";
 import type { InputState } from "../sys/input.ts";
 import { runTrailer } from "./trailer-shell.ts";
 import type { TrailerScene } from "./trailer-shell.ts";
 
-const FLOOR_Y = 304;
-const BOSS_FLOOR_Y = 320;
+const NIGHT_BEAT = 540;
+const BOSS_BEAT = 460;
+const FRAME = 1000 / 60;
+const TRAIL = 0.16;
+
+const MID = 1392;
+const DAIS_Y = 592;
+const FLOOR_Y = 624;
+
+const HOME = 41;
+const ROOF_X = 304;
+const ROOF_Y = 320;
+const BRIDGE_Y = 448;
+
+const WIDE = 1;
+const MED = 2;
 
 const IDLE: InputState = {
   attackPressed: false,
@@ -23,978 +40,1203 @@ const IDLE: InputState = {
   up: false,
 };
 
-const inp = (o: Partial<InputState> = {}) => ({ ...IDLE, ...o });
-const solo: (p1: InputState) => TrailerInputs = (p1) => ({ p1, p2: null });
+type Move = "attack" | "dash" | "down" | "jump" | "left" | "right" | "special";
 
-type Press = (key: string, cond: boolean) => boolean;
+type Window = readonly [from: number, until: number];
 
-const presser: () => Press = () => {
-  const done = new Set<string>();
+type Cue = readonly [from: number, length: number, move: Move];
 
-  return (key, cond) => {
-    if (!cond || done.has(key)) {
-      return false;
+const HOLDS = {
+  attack: null,
+  dash: null,
+  down: "down",
+  jump: "jumpHeld",
+  left: "left",
+  right: "right",
+  special: null,
+} as const satisfies Record<Move, keyof InputState | null>;
+
+const PRESSES = {
+  attack: "attackPressed",
+  dash: "dashPressed",
+  down: null,
+  jump: "jumpPressed",
+  left: null,
+  right: null,
+  special: "specialPressed",
+} as const satisfies Record<Move, keyof InputState | null>;
+
+const perform = (cues: readonly Cue[]) => {
+  const pressed = new Set<Cue>();
+
+  return (t: number) => {
+    const out = { ...IDLE };
+
+    for (const cue of cues) {
+      const [from, length, move] = cue;
+      const hold = HOLDS[move];
+      const press = PRESSES[move];
+
+      if (hold !== null && t >= from && t < from + length) {
+        out[hold] = true;
+      }
+
+      if (press !== null && t >= from && !pressed.has(cue)) {
+        pressed.add(cue);
+        out[press] = true;
+      }
     }
 
-    done.add(key);
-
-    return true;
+    return out;
   };
 };
 
-const repeater: (everyMs: number) => (t: number, cond: boolean) => boolean = (everyMs) => {
-  let last = -1e9;
+const REACH = 34;
+const CLOSE = 12;
+const TALL = 30;
+const LUNGE = 58;
+const SWING_EVERY = 120;
+const DASH_EVERY = 620;
+const JUMP_EVERY = 520;
+const JUMP_HELD = 260;
 
-  return (t, cond) => {
-    if (!cond || t - last < everyMs) {
-      return false;
-    }
+const STUCK = 90;
+const ALWAYS = 9999;
 
-    last = t;
+interface Point {
+  x: number;
+  y: number;
+}
 
-    return true;
+type Seat = "p1" | "p2";
+
+const preyOf = (gs: GameScene, seat: Seat, me: Point) => {
+  const { boss, enemies, p1, p2, vs } = gs.trailerWorld();
+  const rival = seat === "p1" ? p2 : p1;
+  const lone = vs === null ? boss : rival;
+  const foes = enemies.filter(({ body }) => body.state !== "spawn");
+  const alive = [...foes, ...(lone ? [lone] : [])].flatMap(({ body }) => (body.dead ? [] : [body]));
+  const far = (at: Point) => Math.abs(at.x - me.x) + Math.abs(at.y - me.y) * 2;
+
+  return alive.toSorted((a, b) => far(a) - far(b))[0] ?? null;
+};
+
+const every = (gap: number) => {
+  let last = -ALWAYS;
+
+  return {
+    ready: (t: number) => t - last >= gap,
+    since: (t: number) => t - last,
+    spend: (t: number) => {
+      last = t;
+
+      return true;
+    },
   };
 };
 
-const stallJumper: (everyMs?: number) => (t: number, x: number, closing: boolean) => boolean = (
-  everyMs = 500,
+const brawler = (gs: GameScene, seat: Seat, windows: readonly Window[]) => {
+  const swing = every(SWING_EVERY);
+  const dash = every(DASH_EVERY);
+  const jump = every(JUMP_EVERY);
+  let movedAt = -ALWAYS;
+
+  const wanted = (t: number, me: Point, body: { facing: number; vx: number }) => {
+    const target = preyOf(gs, seat, me);
+
+    if (!target) {
+      return null;
+    }
+
+    const dx = target.x - me.x;
+    const dy = target.y - me.y;
+    const wide = Math.abs(dx);
+    const room = "kind" in target && "half" in target.kind ? target.kind.half : 0;
+    const near = wide < REACH + room && Math.abs(dy) < TALL;
+    const turned = Math.sign(dx) !== body.facing;
+
+    if (near || Math.abs(body.vx) > CLOSE) {
+      movedAt = t;
+    }
+
+    return {
+      attack: near,
+      dash: wide > LUNGE && !turned,
+      jump: (dy < -TALL && wide < LUNGE) || (dy < -CLOSE && t - movedAt > STUCK),
+      walk: wide > CLOSE + room || turned ? Math.sign(dx) : 0,
+    };
+  };
+
+  return (t: number) => {
+    const { [seat]: me } = gs.trailerWorld();
+    const live = windows.some(([from, until]) => t >= from && t < until);
+
+    if (!me || !live) {
+      movedAt = t;
+
+      return { ...IDLE };
+    }
+
+    const want = wanted(t, me, me.body);
+
+    return {
+      ...IDLE,
+      attackPressed: want?.attack === true && swing.ready(t) && swing.spend(t),
+      dashPressed: want?.dash === true && dash.ready(t) && dash.spend(t),
+      jumpPressed: want?.jump === true && jump.ready(t) && jump.spend(t),
+      jumpHeld: jump.since(t) < JUMP_HELD,
+      left: want?.walk === -1,
+      right: want?.walk === 1,
+    };
+  };
+};
+
+const both = (a: InputState, b: InputState) =>
+  ({
+    attackPressed: a.attackPressed || b.attackPressed,
+    dashPressed: a.dashPressed || b.dashPressed,
+    down: a.down || b.down,
+    jumpHeld: a.jumpHeld || b.jumpHeld,
+    jumpPressed: a.jumpPressed || b.jumpPressed,
+    left: a.left || b.left,
+    right: a.right || b.right,
+    specialPressed: a.specialPressed || b.specialPressed,
+    up: a.up || b.up,
+  }) satisfies InputState;
+
+const seated = (
+  gs: GameScene,
+  seat: Seat,
+  cues: readonly Cue[],
+  windows: readonly Window[] = [],
 ) => {
-  let lastX = Number.NaN;
-  let movingSince = 0;
-  let lastJump = -1e9;
+  const script = perform(cues);
+  const brawl = brawler(gs, seat, windows);
 
-  return (t, x, closing) => {
-    const moved = Math.abs(x - lastX) > 0.5;
-    lastX = x;
+  return (t: number) => both(script(t), brawl(t));
+};
 
-    if (moved || !closing) {
-      movingSince = t;
-    }
+const smooth = (k: number) => {
+  const c = Math.min(1, Math.max(0, k));
 
-    if (t - movingSince < 120 || t - lastJump < everyMs) {
-      return false;
-    }
+  return c * c * (3 - 2 * c);
+};
 
-    lastJump = t;
+const travel = (gs: GameScene, a: Point, b: Point, from: number, to: number) => (t: number) => {
+  const k = smooth((t - from) / (to - from));
+  gs.trailerPin({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+};
 
-    return true;
+const follow = (gs: GameScene, y: number, lead = 24) => {
+  let at: Point | null = null;
+
+  return () => {
+    const { x, y: feet } = gs.trailerWorld().p1;
+    const want = { x: x + lead, y: Math.min(y, feet - 6) };
+    at = at
+      ? { x: at.x + (want.x - at.x) * TRAIL, y: at.y + (want.y - at.y) * TRAIL }
+      : { x: want.x, y: want.y };
+    gs.trailerPin(at);
   };
 };
 
-const foeDx = (gs: GameScene) => {
-  const w = gs.trailerWorld();
-  let best = Infinity;
+const once = (at: number, act: () => void) => {
+  let done = false;
 
-  for (const e of w.enemies) {
-    if (e.body.dead) {
-      continue;
+  return (t: number) => {
+    if (t >= at && !done) {
+      done = true;
+      act();
     }
-
-    const dx = e.body.x - w.p1.x;
-
-    if (Math.abs(dx) < Math.abs(best)) {
-      best = dx;
-    }
-  }
-
-  return best;
+  };
 };
 
-const WIDE = 1;
-const MED = 2;
-
-const followCam = (gs: GameScene, offX = 0, offY = 0, zoom = MED) => {
-  gs.trailerZoom(zoom);
-  const cam = gs.cameras.main;
-  cam.startFollow(gs.trailerWorld().p1.sprite, true, 0.22, 0.24);
-  cam.setFollowOffset(offX / zoom, offY / zoom);
-  cam.setDeadzone(36 / zoom, 28 / zoom);
-};
-
-const lockCam = (gs: GameScene, x: number, y: number, zoom = MED) => {
-  gs.trailerZoom(zoom);
-  const cam = gs.cameras.main;
-  cam.stopFollow();
-  cam.centerOn(x, y);
-};
-
-interface SceneBits {
-  ticks?: number;
-  script?: (t: number) => TrailerInputs;
-  camera?: () => void;
-  onReveal?: () => void;
-  during?: (t: number) => void;
-  cleanup?: () => void;
+interface Shot {
+  stage: TrailerStageOpts;
+  lead?: number;
+  zoom?: number;
+  parts?: readonly Cue[];
+  partner?: readonly Cue[];
+  brawl?: readonly Window[];
+  partnerBrawl?: readonly Window[];
+  during?: readonly ((t: number) => void)[];
+  dress?: () => void;
 }
 
 interface Beat {
   id: string;
   duration: number;
-  build: (gs: GameScene) => SceneBits;
+  build: (gs: GameScene) => Shot;
 }
 
-const toScene: (gs: GameScene, beat: Beat) => TrailerScene = (gs, beat) => {
-  let bits: SceneBits = {};
+type Foe = readonly [name: EnemyName, x: number, y: number, affix?: string];
+
+const cast = (gs: GameScene, foes: readonly Foe[], pace = 1) => {
+  for (const [name, x, y, affix] of foes) {
+    const { body } = gs.trailerSpawnEnemy(name, x, y, affix);
+    body.state = "chase";
+    body.speedMult *= pace;
+  }
+};
+
+const SAFE = { maxHearts: 60 };
+
+const CLOSE_Y = 556;
+
+const RIFT = 0.4;
+
+const swarm = (at: Point, spots: readonly number[], spears = 4) =>
+  spots.map(
+    (dx, i) => [i % spears === spears - 1 ? "spearman" : "warrior", at.x + dx, at.y] as const,
+  );
+
+const rifts = (gs: GameScene, foes: readonly (readonly [at: number, ...foe: Foe])[]) =>
+  foes.map(([at, name, x, y]) =>
+    once(at, () => {
+      gs.trailerRift(name, x, y, RIFT);
+    }),
+  );
+
+const CANOPY = { x: 2264, y: 624 };
+
+const roof: Beat = {
+  build: (gs) => ({
+    brawl: [[0, ALWAYS]],
+    dress: () => {
+      cast(gs, swarm({ x: ROOF_X, y: ROOF_Y }, [-52, -34, 40, 58, 74]), 1.3);
+    },
+    during: [
+      travel(
+        gs,
+        { x: ROOF_X + 4, y: ROOF_Y - 62 },
+        { x: ROOF_X + 20, y: ROOF_Y - 44 },
+        0,
+        NIGHT_BEAT * 4,
+      ),
+      ...rifts(gs, [
+        [300, "warrior", ROOF_X + 66, ROOF_Y],
+        [420, "warrior", ROOF_X - 50, ROOF_Y],
+        [700, "warrior", ROOF_X + 30, ROOF_Y],
+        [820, "spearman", ROOF_X + 80, ROOF_Y],
+        [1000, "warrior", ROOF_X - 30, ROOF_Y],
+      ]),
+    ],
+    lead: 60,
+    stage: {
+      hero: "axion",
+      map: HOME,
+      mods: { ...SAFE, dmg: 5 },
+      moon: { size: 3, x: 240, y: 112 },
+      night: 1,
+      playerAt: { x: ROOF_X, y: ROOF_Y },
+      seed: 41,
+      trees: "none",
+      truce: ALWAYS,
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 4,
+  id: "roof",
+};
+
+const charge: Beat = {
+  build: (gs) => ({
+    dress: () => {
+      cast(gs, [...swarm({ x: 838, y: 384 }, [0, 34, 60])], 0);
+      cast(gs, swarm({ x: 902, y: BRIDGE_Y }, [0, 15, 30, 46, 62]), 0);
+    },
+    during: [
+      follow(gs, 400, 40),
+      once(900, () => {
+        gs.trailerPace(0.35);
+      }),
+      once(1260, () => {
+        gs.trailerPace(1);
+      }),
+    ],
+    lead: 200,
+    parts: [
+      [-200, 1960, "right"],
+      [100, 0, "dash"],
+      [250, 0, "attack"],
+      [420, 0, "attack"],
+      [540, 300, "jump"],
+      [800, 900, "down"],
+      [810, 0, "attack"],
+    ],
+    stage: {
+      hero: "axion",
+      map: HOME,
+      mods: { ...SAFE, dive: 1, dmg: 6, feather: 1 },
+      night: 1,
+      playerAt: { x: 700, y: 384 },
+      seed: 7,
+      truce: ALWAYS,
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 3,
+  id: "charge",
+};
+
+const moths: Beat = {
+  build: (gs) => ({
+    dress: () => {
+      cast(
+        gs,
+        [
+          ["moth", 1893, 402],
+          ["moth", 1994, 402],
+          ["moth", 2095, 402],
+        ],
+        0,
+      );
+    },
+    during: [follow(gs, 376)],
+    lead: 560,
+    parts: [
+      [-560, 9000, "right"],
+      [-260, 500, "jump"],
+    ],
+    stage: {
+      hero: "axion",
+      map: HOME,
+      mods: { ...SAFE, dmg: 4 },
+      night: 3,
+      playerAt: { x: 1735, y: 432 },
+      seed: 8,
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 1.5,
+  id: "moths",
+};
+
+interface BrawlPart {
+  id: string;
+  hero: HeroName;
+  night: number;
+  beats: number;
+  at: Point;
+  foes: readonly Foe[];
+  more?: readonly (readonly [at: number, ...foe: Foe])[];
+  parts?: readonly Cue[];
+  mods?: Partial<RunMods>;
+  from?: number;
+  stage?: Partial<TrailerStageOpts>;
+}
+
+const brawlBeat = ({
+  at,
+  beats,
+  foes,
+  from = 0,
+  hero,
+  id,
+  mods = {},
+  more = [],
+  night,
+  parts = [],
+  stage = {},
+}: BrawlPart) =>
+  ({
+    build: (gs) => ({
+      brawl: [[from, ALWAYS]],
+      dress: () => {
+        cast(gs, foes, 1.2);
+      },
+      during: [
+        travel(
+          gs,
+          { x: at.x - 16, y: at.y - 34 },
+          { x: at.x + 14, y: at.y - 42 },
+          0,
+          NIGHT_BEAT * beats,
+        ),
+        ...rifts(gs, more),
+      ],
+      lead: 60,
+      parts,
+      stage: {
+        hero,
+        map: HOME,
+        mods: { ...SAFE, dmg: 4, ...mods },
+        night,
+        playerAt: at,
+        seed: night + 40,
+        truce: ALWAYS,
+        ...stage,
+      },
+      zoom: MED,
+    }),
+    duration: NIGHT_BEAT * beats,
+    id,
+  }) satisfies Beat;
+
+const DAIS = { x: MID, y: DAIS_Y };
+
+const BRIDGE = { x: 880, y: BRIDGE_Y };
+
+const scythe = brawlBeat({
+  at: BRIDGE,
+  beats: 2.5,
+  foes: swarm(BRIDGE, [-66, -48, -30, 34, 50, 68]),
+  hero: "reaper",
+  id: "scythe",
+  more: [
+    [350, "warrior", BRIDGE.x - 50, BRIDGE.y],
+    [500, "warrior", BRIDGE.x + 60, BRIDGE.y],
+    [650, "warrior", BRIDGE.x + 24, BRIDGE.y],
+  ],
+  night: 6,
+  parts: [[40, 0, "special"]],
+});
+
+const warden: Beat = {
+  build: (gs) => ({
+    dress: () => {
+      cast(gs, [["warden", MID + 6, DAIS_Y]], 0);
+    },
+    during: [travel(gs, { x: MID - 26, y: CLOSE_Y }, { x: MID + 20, y: CLOSE_Y - 10 }, 0, 1620)],
+    lead: 160,
+    parts: [
+      [-80, 0, "attack"],
+      [120, 0, "attack"],
+      [320, 300, "jump"],
+      [340, 190, "right"],
+      [620, 300, "down"],
+      [630, 0, "attack"],
+    ],
+    stage: {
+      hero: "axion",
+      map: HOME,
+      mods: { ...SAFE, dmg: 3 },
+      night: 6,
+      playerAt: { x: MID - 34, y: DAIS_Y },
+      seed: 9,
+      truce: ALWAYS,
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 2.5,
+  id: "warden",
+};
+
+const staff = brawlBeat({
+  at: DAIS,
+  beats: 2,
+  foes: [...swarm(DAIS, [-60, -40, 36, 52, 70]), ["archer", MID + 118, DAIS_Y + 16]],
+  hero: "mooni",
+  id: "staff",
+  more: [
+    [200, "warrior", MID + 44, DAIS_Y],
+    [380, "warrior", MID - 40, DAIS_Y],
+  ],
+  night: 12,
+});
+
+const bomber: Beat = {
+  build: (gs) => ({
+    dress: () => {
+      cast(gs, [["bomber", MID - 34, DAIS_Y]]);
+      cast(
+        gs,
+        [
+          ["warrior", MID + 40, DAIS_Y],
+          ["warrior", MID + 52, DAIS_Y],
+          ["warrior", MID + 64, DAIS_Y],
+          ["warrior", MID + 76, DAIS_Y],
+        ],
+        0,
+      );
+    },
+    during: [travel(gs, { x: MID - 30, y: 566 }, { x: MID + 40, y: 566 }, 0, 1600)],
+    lead: 270,
+    parts: [[140, 0, "attack"]],
+    stage: {
+      hero: "axion",
+      map: HOME,
+      mods: { ...SAFE, dmg: 2 },
+      night: 4,
+      playerAt: { x: MID - 70, y: DAIS_Y },
+      seed: 10,
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 2,
+  id: "bomber",
+};
+
+const STRUCK = [780, 870, 960] as const;
+
+const storm: Beat = {
+  build: (gs) => ({
+    dress: () => {
+      cast(
+        gs,
+        [...STRUCK.map((x) => ["warrior", x, BRIDGE_Y] as const), ["stormcaller", 1022, BRIDGE_Y]],
+        0,
+      );
+
+      for (const [i, x] of STRUCK.entries()) {
+        gs.trailerBolt(x, BRIDGE_Y, 0.73 + i * 0.27);
+      }
+    },
+    during: [follow(gs, BRIDGE_Y - 36)],
+    lead: 560,
+    parts: [
+      [-560, 1540, "right"],
+      [240, 0, "dash"],
+      [460, 0, "attack"],
+      [870, 0, "attack"],
+    ],
+    stage: {
+      hero: "axion",
+      map: HOME,
+      mods: { ...SAFE, dmg: 9 },
+      night: 11,
+      omen: "storm",
+      playerAt: { x: 680, y: BRIDGE_Y },
+      seed: 11,
+      truce: ALWAYS,
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 2,
+  id: "storm",
+};
+
+const fists = brawlBeat({
+  at: CANOPY,
+  beats: 2.5,
+  foes: swarm(CANOPY, [-58, -38, 40, 56, 74, 92]),
+  hero: "salamander",
+  id: "fists",
+  more: [
+    [300, "warrior", CANOPY.x - 44, CANOPY.y],
+    [450, "warrior", CANOPY.x + 50, CANOPY.y],
+  ],
+  night: 22,
+  parts: [[620, 0, "special"]],
+});
+
+const floorAt = (dx: number) => {
+  const off = Math.abs(dx);
+
+  if (off < 80) {
+    return DAIS_Y;
+  }
+
+  return off < 128 ? DAIS_Y + 16 : FLOOR_Y;
+};
+
+const RING = [-108, -94, -80, -66, -52, -38, 38, 52, 66, 80, 94, 108] as const;
+
+const blood: Beat = {
+  build: (gs) => ({
+    dress: () => {
+      cast(
+        gs,
+        RING.map((dx, i) => [i % 4 === 1 ? "spearman" : "warrior", MID + dx, floorAt(dx)] as const),
+        0.3,
+      );
+    },
+    during: [travel(gs, { x: MID, y: CLOSE_Y - 14 }, { x: MID, y: CLOSE_Y }, 0, 760)],
+    lead: 530,
+    parts: [[240, 0, "attack"]],
+    stage: {
+      combo: 9,
+      hero: "axion",
+      map: HOME,
+      mods: { ...SAFE, dmg: 4, nova: 6 },
+      moon: { size: 2, x: 240, y: 84 },
+      night: 8,
+      omen: "blood",
+      playerAt: { x: MID, y: DAIS_Y },
+      seed: 12,
+      truce: 0.35,
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 1.25,
+  id: "blood",
+};
+
+interface RelicPart {
+  id: string;
+  foes: readonly Foe[];
+  at: Point;
+  beats?: number;
+  pace?: number;
+  shot: Shot;
+}
+
+const relicBeat = ({ at, beats = 3, foes, id, pace = 1, shot }: RelicPart) =>
+  ({
+    build: (gs) => ({
+      ...shot,
+      dress: () => {
+        cast(gs, foes, pace);
+      },
+      during: [travel(gs, { x: at.x - 16, y: at.y - 36 }, { x: at.x + 16, y: at.y - 42 }, 0, 1620)],
+      zoom: MED,
+    }),
+    duration: NIGHT_BEAT * beats,
+    id,
+  }) satisfies Beat;
+
+const thunder = relicBeat({
+  at: { x: MID, y: DAIS_Y },
+  foes: [
+    ["warrior", MID - 72, DAIS_Y],
+    ["warrior", MID + 40, DAIS_Y],
+    ["warrior", MID + 66, DAIS_Y],
+    ["warrior", MID + 100, 608],
+  ],
+  beats: 1.5,
+  id: "thunder",
+  pace: 0,
+  shot: {
+    lead: 340,
+    parts: [
+      [-320, 300, "jump"],
+      [80, 700, "down"],
+      [90, 0, "attack"],
+    ],
+    stage: {
+      hero: "axion",
+      map: HOME,
+      mods: { ...SAFE, dive: 0.6, dmg: 9, thunder: 5 },
+      night: 17,
+      playerAt: { x: MID - 4, y: DAIS_Y },
+      seed: 17,
+      truce: ALWAYS,
+    },
+  },
+});
+
+const phantom = relicBeat({
+  at: CANOPY,
+  foes: [
+    ["warrior", CANOPY.x - 34, CANOPY.y],
+    ["warrior", CANOPY.x - 14, CANOPY.y],
+    ["spearman", CANOPY.x + 8, CANOPY.y],
+    ["warrior", CANOPY.x + 56, CANOPY.y],
+    ["warrior", CANOPY.x + 74, CANOPY.y],
+  ],
+  beats: 2.5,
+  id: "phantom",
+  pace: 0,
+  shot: {
+    brawl: [
+      [280, 620],
+      [800, 1120],
+      [1280, ALWAYS],
+    ],
+    parts: [
+      [140, 230, "right"],
+      [150, 0, "dash"],
+      [640, 230, "right"],
+      [650, 0, "dash"],
+      [1140, 230, "left"],
+      [1150, 0, "dash"],
+    ],
+    stage: {
+      hero: "riven",
+      map: HOME,
+      mods: { ...SAFE, dmg: 9, phantom: 9 },
+      night: 22,
+      playerAt: { x: CANOPY.x - 70, y: CANOPY.y },
+      seed: 18,
+      truce: ALWAYS,
+    },
+  },
+});
+
+const duo: Beat = {
+  build: (gs) => ({
+    brawl: [[0, ALWAYS]],
+    dress: () => {
+      cast(gs, [["fallen", MID + 60, DAIS_Y]]);
+      cast(gs, swarm(DAIS, [-70, -54, -30, 36]), 1.2);
+    },
+    during: [
+      travel(gs, { x: MID - 14, y: CLOSE_Y - 4 }, { x: MID + 14, y: CLOSE_Y - 8 }, 0, 1620),
+      ...rifts(gs, [
+        [400, "warrior", MID - 60, DAIS_Y],
+        [700, "warrior", MID - 30, DAIS_Y],
+      ]),
+    ],
+    lead: 60,
+    partnerBrawl: [[0, ALWAYS]],
+    stage: {
+      hero: "axion",
+      hero2: "reaper",
+      map: HOME,
+      mods: { ...SAFE, dmg: 4 },
+      night: 9,
+      omen: "hunt",
+      player2At: { x: MID + 22, y: DAIS_Y },
+      playerAt: { x: MID - 20, y: DAIS_Y },
+      seed: 19,
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 3,
+  id: "duo",
+};
+
+const versus: Beat = {
+  build: (gs) => ({
+    during: [travel(gs, { x: 316, y: 110 }, { x: 352, y: 106 }, 0, 1080)],
+    lead: 60,
+    brawl: [[60, ALWAYS]],
+    partnerBrawl: [[-60, ALWAYS]],
+    parts: [[500, 0, "special"]],
+    stage: {
+      hero: "axion",
+      hero2: "reaper",
+      player2At: { x: 396, y: 144 },
+      playerAt: { x: 336, y: 144 },
+      seed: 21,
+      versus: true,
+      vsState: { guestHp: 5, guestScore: 2, hostHp: 6, hostScore: 2, round: 5 },
+    },
+    zoom: MED,
+  }),
+  duration: NIGHT_BEAT * 2,
+  id: "versus",
+};
+
+type BossCue = readonly [at: number, state: BossState];
+
+interface BossPart {
+  id: string;
+  night: number;
+  beats: number;
+  hero: number;
+  boss: number;
+  life?: number;
+  moon?: HungMoon;
+  cues: readonly BossCue[];
+  view: readonly [Point, Point];
+  shot: Omit<Shot, "stage">;
+  slows?: readonly (readonly [at: number, tempo: number])[];
+  mortalAt?: number;
+}
+
+const bossBeat = ({
+  beats,
+  boss,
+  cues,
+  hero,
+  id,
+  life = 1,
+  mortalAt = ALWAYS,
+  moon,
+  night,
+  shot,
+  slows = [],
+  view,
+}: BossPart) =>
+  ({
+    build: (gs) => {
+      const direct = cues.map(([at, state]) =>
+        once(at, () => {
+          gs.trailerWorld().boss?.body.forceState(state);
+        }),
+      );
+
+      return {
+        ...shot,
+        dress: () => {
+          const body = gs.trailerWorld().boss?.body;
+
+          if (body) {
+            body.hp = Math.max(1, body.maxHp * life);
+            body.phase = life <= 0.5 ? 2 : 1;
+            body.forceState("idle");
+          }
+        },
+        during: [
+          ...direct,
+          once(mortalAt, () => {
+            const body = gs.trailerWorld().boss?.body;
+
+            if (body) {
+              body.hp = 1;
+            }
+          }),
+          ...slows.map(([at, tempo]) =>
+            once(at, () => {
+              gs.trailerPace(tempo);
+            }),
+          ),
+          travel(gs, view[0], view[1], 0, BOSS_BEAT * beats),
+        ],
+        stage: {
+          bossAt: { x: MID + boss, y: DAIS_Y },
+          hero: "axion",
+          map: HOME,
+          mods: { ...SAFE, dmg: 3 },
+          moon,
+          night,
+          playerAt: { x: MID + hero, y: DAIS_Y },
+          seed: night,
+        },
+      };
+    },
+    duration: BOSS_BEAT * beats,
+    id,
+  }) satisfies Beat;
+
+const pyrewyrm = bossBeat({
+  beats: 5,
+  boss: 50,
+  cues: [
+    [-720, "wave"],
+    [420, "punch"],
+    [1080, "jump"],
+  ],
+  hero: -46,
+  id: "pyrewyrm",
+  night: 5,
+  shot: {
+    brawl: [
+      [250, 560],
+      [860, 1360],
+      [2080, ALWAYS],
+    ],
+    lead: 740,
+    parts: [
+      [-180, 260, "jump"],
+      [-120, 420, "right"],
+      [240, 0, "attack"],
+      [580, 130, "left"],
+      [600, 0, "dash"],
+      [1400, 130, "left"],
+      [1420, 0, "dash"],
+    ],
+    zoom: MED,
+  },
+  view: [
+    { x: MID - 2, y: CLOSE_Y },
+    { x: MID - 36, y: CLOSE_Y - 18 },
+  ],
+});
+
+const cinderking = bossBeat({
+  beats: 3.5,
+  boss: 32,
+  cues: [
+    [-500, "cast"],
+    [700, "punch"],
+  ],
+  hero: -84,
+  id: "cinderking",
+  night: 10,
+  shot: {
+    brawl: [[340, 1010]],
+    lead: 1100,
+    parts: [
+      [200, 110, "right"],
+      [220, 0, "dash"],
+      [1030, 90, "left"],
+      [1040, 0, "dash"],
+      [1330, 160, "right"],
+      [1350, 0, "dash"],
+      [1480, 0, "attack"],
+    ],
+    zoom: MED,
+  },
+  view: [
+    { x: MID - 14, y: CLOSE_Y },
+    { x: MID + 14, y: CLOSE_Y - 6 },
+  ],
+});
+
+const rimewarden = bossBeat({
+  beats: 3,
+  boss: 36,
+  cues: [
+    [-500, "cast"],
+    [760, "punch"],
+  ],
+  hero: -84,
+  id: "rimewarden",
+  night: 15,
+  shot: {
+    brawl: [[190, 1060]],
+    lead: 1100,
+    parts: [
+      [40, 110, "right"],
+      [60, 0, "dash"],
+      [1070, 50, "right"],
+      [1080, 0, "dash"],
+    ],
+    zoom: MED,
+  },
+  view: [
+    { x: MID - 6, y: CLOSE_Y - 4 },
+    { x: MID + 20, y: CLOSE_Y - 8 },
+  ],
+});
+
+const blightmaw = bossBeat({
+  beats: 2.5,
+  boss: 70,
+  cues: [
+    [-1690, "burrow"],
+    [860, "charge"],
+  ],
+  hero: 60,
+  id: "blightmaw",
+  night: 20,
+  shot: {
+    brawl: [[120, 1160]],
+    lead: 1700,
+    parts: [
+      [-460, 200, "left"],
+      [-440, 0, "dash"],
+      [1170, 50, "right"],
+      [1180, 0, "dash"],
+    ],
+    zoom: MED,
+  },
+  view: [
+    { x: MID + 6, y: CLOSE_Y },
+    { x: MID - 14, y: CLOSE_Y - 10 },
+  ],
+});
+
+const MOON_HIGH = { size: 3, x: 300, y: 70 };
+const SUMMON_AT = -330;
+const SWELL = 230;
+const SHUT = 170;
+const GONE = { size: 0.01, x: 240, y: -80 };
+
+const sovereign: Beat = {
+  build: (gs) => ({
+    during: [
+      travel(gs, { x: MID - 10, y: 524 }, { x: MID + 12, y: 548 }, 0, BOSS_BEAT * 2),
+      (t) => {
+        const k = Math.max(0, (t - (SUMMON_AT - SWELL)) / SWELL);
+        const shut = Math.max(0, (t - (SUMMON_AT - SHUT)) / SHUT);
+        const shiver = Math.round(Math.sin(t / 14)) * Math.round(k * 3);
+
+        gs.trailerMoon(
+          k < 1
+            ? {
+                size: (3 + k * k * 0.6) * (1 - shut * shut * 0.95),
+                x: MOON_HIGH.x + shiver,
+                y: MOON_HIGH.y + shiver,
+              }
+            : GONE,
+        );
+      },
+      once(SUMMON_AT, () => {
+        gs.trailerSummon(MID + 44, DAIS_Y);
+      }),
+    ],
+    lead: 600,
+    parts: [
+      [70, 160, "right"],
+      [90, 0, "dash"],
+      [260, 0, "attack"],
+      [420, 0, "attack"],
+      [580, 0, "attack"],
+      [740, 0, "attack"],
+    ],
+    stage: {
+      hero: "axion",
+      map: HOME,
+      mods: SAFE,
+      moon: MOON_HIGH,
+      night: 25,
+      playerAt: { x: MID - 60, y: DAIS_Y },
+      seed: 25,
+      trees: "none",
+    },
+    zoom: MED,
+  }),
+  duration: BOSS_BEAT * 2,
+  id: "sovereign",
+};
+
+const fight = bossBeat({
+  beats: 3,
+  boss: 46,
+  cues: [
+    [-520, "wave"],
+    [640, "charge"],
+  ],
+  hero: -78,
+  id: "fight",
+  life: 0.7,
+  moon: GONE,
+  night: 25,
+  shot: {
+    brawl: [[230, 960]],
+    lead: 540,
+    parts: [
+      [10, 110, "right"],
+      [30, 0, "dash"],
+      [980, 90, "right"],
+      [1000, 0, "dash"],
+    ],
+    zoom: MED,
+  },
+  view: [
+    { x: MID - 14, y: CLOSE_Y - 8 },
+    { x: MID + 12, y: CLOSE_Y - 2 },
+  ],
+});
+
+const rage = bossBeat({
+  beats: 3,
+  boss: 60,
+  cues: [
+    [-1690, "burrow"],
+    [760, "cast"],
+  ],
+  hero: 60,
+  id: "rage",
+  life: 0.3,
+  moon: GONE,
+  night: 25,
+  shot: {
+    brawl: [[120, ALWAYS]],
+    lead: 1700,
+    parts: [
+      [-460, 200, "left"],
+      [-440, 0, "dash"],
+    ],
+    zoom: MED,
+  },
+  view: [
+    { x: MID + 10, y: CLOSE_Y - 10 },
+    { x: MID - 10, y: CLOSE_Y },
+  ],
+});
+
+const KILL_BURST = 1720;
+
+const kill = bossBeat({
+  beats: 5.75,
+  boss: -20,
+  cues: [[240, "cast"]],
+  hero: 40,
+  id: "kill",
+  life: 0.2,
+  moon: GONE,
+  night: 25,
+  shot: {
+    brawl: [[-80, 900]],
+    lead: 100,
+    parts: [
+      [920, 420, "jump"],
+      [1290, 900, "down"],
+      [1300, 0, "attack"],
+    ],
+    zoom: MED,
+  },
+  mortalAt: 1100,
+  slows: [
+    [1420, 5],
+    [KILL_BURST, 0.4],
+  ],
+  view: [
+    { x: MID - 10, y: CLOSE_Y - 16 },
+    { x: MID - 34, y: CLOSE_Y - 4 },
+  ],
+});
+
+const BEATS: Beat[] = [
+  roof,
+  charge,
+  scythe,
+  moths,
+  warden,
+  staff,
+  bomber,
+  storm,
+  fists,
+  blood,
+  thunder,
+  phantom,
+  duo,
+  versus,
+  pyrewyrm,
+  cinderking,
+  rimewarden,
+  blightmaw,
+  sovereign,
+  fight,
+  rage,
+  kill,
+];
+
+const toScene = (gs: GameScene, beat: Beat) => {
+  let shot: Shot | null = null;
   let revealed = false;
-  const clock = { t: -1 };
+  let clock = -1;
+
+  const play = (t: number) => {
+    for (const act of shot?.during ?? []) {
+      act(t);
+    }
+  };
 
   return {
     duration: beat.duration,
     id: beat.id,
     run: (t) => {
-      clock.t = t;
+      clock = t;
 
       if (!revealed) {
         revealed = true;
         gs.trailerFreeze(0);
-        bits.onReveal?.();
       }
 
-      bits.during?.(t);
+      play(t);
     },
     setup: () => {
-      clock.t = -1;
       revealed = false;
-      bits = beat.build(gs);
-      const { script } = bits;
-      gs.trailerSetInput(script ? () => script(clock.t) : null);
+      shot = beat.build(gs);
 
-      if (bits.ticks !== undefined && bits.ticks !== 0) {
-        gs.trailerTick(bits.ticks);
-      }
+      const {
+        brawl,
+        dress,
+        lead = 0,
+        partner = [],
+        partnerBrawl,
+        parts = [],
+        stage,
+        zoom = WIDE,
+      } = shot;
 
-      if (bits.camera) {
-        bits.camera();
-      } else {
-        followCam(gs);
+      gs.trailerStage(stage);
+      gs.trailerZoom(zoom);
+      gs.trailerPin(null);
+      dress?.();
+      const hero = seated(gs, "p1", parts, brawl);
+      const other = seated(gs, "p2", partner, partnerBrawl);
+      gs.trailerSetInput(() => ({ p1: hero(clock), p2: stage.hero2 ? other(clock) : null }));
+
+      const steps = Math.max(1, Math.round(lead / FRAME));
+
+      for (let i = steps; i > 0; i -= 1) {
+        clock = -i * FRAME;
+        play(clock);
+        gs.trailerTick(1);
       }
     },
     teardown: () => {
       gs.trailerSetInput(null);
       gs.trailerFreeze(9999);
-      bits.cleanup?.();
     },
-  };
+  } satisfies TrailerScene;
 };
-
-const coldOpen: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      biome: 1,
-      fgTrees: false,
-      hero: "axion",
-      hud: { combo: true, hearts: true },
-      mods: { dmg: 2 },
-      noEnemies: true,
-      playerAt: { x: 120, y: FLOOR_Y },
-      room: "combat",
-      seed: 101,
-    });
-
-    for (const x of [196, 250, 300, 352, 404, 452, 498, 544]) {
-      gs.trailerSpawnEnemy("warrior", x, FLOOR_Y);
-    }
-
-    const press = presser();
-    const swing = repeater(220);
-
-    return {
-      camera: () => {
-        followCam(gs, -46, 6);
-      },
-      script: (t) =>
-        solo(
-          inp({
-            attackPressed: swing(t, Math.abs(foeDx(gs)) < 30),
-            dashPressed: press("d1", t >= 110) || press("d2", t >= 1300),
-            right: true,
-          }),
-        ),
-      ticks: 18,
-    };
-  },
-  duration: 2400,
-  id: "cold-open-combo",
-};
-
-type Spawn = readonly [name: "warrior" | "spearman" | "archer" | "bomber", x: number];
-
-const stageRealm = (
-  gs: GameScene,
-  hero: "axion" | "reaper" | "riven" | "mooni" | "salamander",
-  biome: number,
-  seed: number,
-  playerX: number,
-  spawns: readonly Spawn[],
-  hud: { banner?: boolean } = {},
-) => {
-  gs.trailerStage({
-    biome,
-    fgTrees: false,
-    hero,
-    hud,
-    mods: { dmg: 2.5 },
-    noEnemies: true,
-    playerAt: { x: playerX, y: FLOOR_Y },
-    room: "combat",
-    seed,
-  });
-
-  for (const [name, x] of spawns) {
-    gs.trailerSpawnEnemy(name, x, FLOOR_Y);
-  }
-};
-
-const realmEmber: Beat = {
-  build: (gs) => {
-    stageRealm(gs, "salamander", 2, 104, 316, [
-      ["bomber", 380],
-      ["bomber", 404],
-      ["bomber", 428],
-    ]);
-    const press = presser();
-
-    return {
-      camera: () => {
-        followCam(gs, -30, 4);
-      },
-      script: (t) => {
-        const casting = gs.trailerWorld().p1.body.specialActive;
-
-        return solo(
-          inp({
-            dashPressed: press("d", t >= 200 && !casting),
-            right: t >= 300 && !casting,
-            specialPressed: press("wave", t >= 60),
-          }),
-        );
-      },
-      ticks: 16,
-    };
-  },
-  duration: 1350,
-  id: "realm-ember",
-};
-
-const realmFrost: Beat = {
-  build: (gs) => {
-    stageRealm(
-      gs,
-      "riven",
-      3,
-      105,
-      612,
-      [
-        ["archer", 500],
-        ["archer", 444],
-        ["archer", 388],
-      ],
-      { banner: true },
-    );
-    const press = presser();
-    const swing = repeater(220);
-
-    return {
-      camera: () => {
-        followCam(gs, 50, 4);
-      },
-      onReveal: () => {
-        gs.trailerBanner("▼  FROSTVAULT  ▼", 900);
-      },
-      script: (t) => {
-        const dx = foeDx(gs);
-
-        return solo(
-          inp({
-            attackPressed: swing(t, t >= 400 && Math.abs(dx) < 30),
-            dashPressed: press("d", t >= 100),
-            left: t < 0 ? true : t >= 120 && dx < -34,
-            specialPressed: press("blink", t >= 420),
-          }),
-        );
-      },
-      ticks: 62,
-    };
-  },
-  duration: 1500,
-  id: "realm-frost",
-};
-
-const realmVoid: Beat = {
-  build: (gs) => {
-    stageRealm(gs, "reaper", 5, 107, 350, [
-      ["spearman", 268],
-      ["warrior", 300],
-      ["warrior", 398],
-      ["bomber", 426],
-      ["archer", 458],
-    ]);
-    const press = presser();
-    const swing = repeater(240);
-
-    return {
-      camera: () => {
-        followCam(gs, -18, 4);
-      },
-      script: (t) =>
-        solo(
-          inp({
-            attackPressed: swing(t, t >= 620 && Math.abs(foeDx(gs)) < 34),
-            specialPressed: press("spin", t >= 120),
-          }),
-        ),
-      ticks: 20,
-    };
-  },
-  duration: 1400,
-  id: "realm-void",
-};
-
-const relicSpike: Beat = {
-  build: (gs) => {
-    const keep = new Set(["fury", "edge", "sanguine"]);
-    gs.trailerStage({
-      biome: 4,
-      depth: 4,
-      fgTrees: false,
-      gold: 120,
-      hearts: 2,
-      hero: "salamander",
-      hideDoors: true,
-      hud: { hearts: true, info: true },
-      mods: { dmg: 1 },
-      ownedRelics: RELICS.filter((r) => !keep.has(r.id)).map((r) => r.id),
-      playerAt: { x: 104, y: FLOOR_Y },
-      room: "merchant",
-      seed: 108,
-    });
-
-    for (const x of [392, 420, 450, 480, 512]) {
-      gs.trailerSpawnEnemy("warrior", x, FLOOR_Y);
-    }
-
-    const press = presser();
-    const swing = repeater(240);
-
-    return {
-      camera: () => {
-        followCam(gs, -42, 4);
-      },
-      script: (t) => {
-        const { x } = gs.trailerWorld().p1;
-
-        return solo(
-          inp({
-            attackPressed: swing(t, t >= 1400 && Math.abs(foeDx(gs)) < 32),
-            right: x < 352,
-            specialPressed: press("wave", x >= 344),
-          }),
-        );
-      },
-    };
-  },
-  duration: 2400,
-  id: "relic-spike",
-};
-
-const pathCache: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      biome: 2,
-      depth: 3,
-      gold: 46,
-      hearts: 3,
-      hero: "mooni",
-      hud: { banner: true, hearts: true, info: true },
-      playerAt: { x: 302, y: 240 },
-      room: "treasure",
-      score: 640,
-      seed: 121,
-    });
-
-    return {
-      camera: () => {
-        lockCam(gs, 352, 200, WIDE);
-      },
-      onReveal: () => {
-        gs.trailerBanner("CACHE — pick a path", 1000);
-      },
-      script: (t) => solo(inp({ right: t >= 0 && gs.trailerWorld().p1.x < 520 })),
-      ticks: 6,
-    };
-  },
-  duration: 1400,
-  id: "path-cache",
-};
-
-const eliteCrits: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      biome: 3,
-      depth: 5,
-      fgTrees: false,
-      hearts: 4,
-      hero: "riven",
-      hud: { banner: true, hearts: true },
-      mods: { crit: 0.55, critMult: 2, dmg: 4 },
-      noEnemies: true,
-      playerAt: { x: 330, y: FLOOR_Y },
-      room: "elite",
-      seed: 109,
-    });
-
-    for (const [name, x, affix] of [
-      ["warrior", 252, "armored"],
-      ["warrior", 288, "swift"],
-      ["warrior", 372, "brutal"],
-      ["warrior", 408, "armored"],
-    ] as const) {
-      gs.trailerSpawnEnemy(name, x, FLOOR_Y, affix);
-    }
-
-    const press = presser();
-    const swing = repeater(220);
-
-    return {
-      camera: () => {
-        followCam(gs, -24, 4);
-      },
-      onReveal: () => {
-        gs.trailerBanner("ELITE", 900);
-      },
-      script: (t) => {
-        const dx = foeDx(gs);
-
-        return solo(
-          inp({
-            attackPressed: swing(t, t >= 0 && Math.abs(dx) < 30),
-            left: dx < -26,
-            right: dx > 26,
-            specialPressed: press("blink", t >= 900 && Math.abs(dx) > 56),
-          }),
-        );
-      },
-      ticks: 26,
-    };
-  },
-  duration: 2300,
-  id: "elite-crits",
-};
-
-const movementTech: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      biome: 1,
-      fgTrees: false,
-      hero: "mooni",
-      hideDoors: true,
-      noEnemies: true,
-      playerAt: { x: 26, y: 236 },
-      room: "start",
-      seed: 102,
-    });
-    const press = presser();
-
-    return {
-      camera: () => {
-        followCam(gs, -70, 8);
-      },
-      script: (t) => {
-        const b = gs.trailerWorld().p1.body;
-
-        return solo(
-          inp({
-            dashPressed: press("dash", t >= 1400),
-            jumpHeld: (t >= 240 && t < 560) || (t >= 900 && t < 1160),
-            jumpPressed:
-              press("wallkick", t >= 240 && b.wallDir !== 0) ||
-              press("hop", t >= 900 && b.grounded),
-            left: t < 240,
-            right: t >= 260,
-          }),
-        );
-      },
-      ticks: 10,
-    };
-  },
-  duration: 1800,
-  id: "movement-tech",
-};
-
-const stompChain: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      biome: 2,
-      fgTrees: false,
-      hero: "axion",
-      hideDoors: true,
-      hud: { combo: true },
-      mods: { dmg: 2 },
-      noEnemies: true,
-      playerAt: { x: 266, y: FLOOR_Y - 62 },
-      room: "start",
-      seed: 122,
-    });
-
-    for (const x of [296, 380, 464]) {
-      gs.trailerSpawnEnemy("warrior", x, FLOOR_Y);
-    }
-
-    const rehop = repeater(320);
-
-    return {
-      camera: () => {
-        followCam(gs, -34, -30);
-        gs.cameras.main.setDeadzone(18, 44);
-      },
-      script: (t) => {
-        const dx = foeDx(gs);
-        const { grounded } = gs.trailerWorld().p1.body;
-
-        return solo(
-          inp({
-            jumpHeld: true,
-            jumpPressed: rehop(t, grounded && Math.abs(dx) < 90),
-            left: dx < 4,
-            right: dx > 14,
-          }),
-        );
-      },
-      ticks: 4,
-    };
-  },
-  duration: 1500,
-  id: "stomp-chain",
-};
-
-const coopRevive: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      biome: 3,
-      hearts: 1,
-      hero: "axion",
-      hero2: "mooni",
-      hideDoors: true,
-      hud: { banner: true, hearts: true },
-      mods: { dmg: 2 },
-      noEnemies: true,
-      player2At: { x: 620, y: FLOOR_Y },
-      playerAt: { x: 510, y: FLOOR_Y },
-      room: "start",
-      seed: 115,
-    });
-
-    for (const x of [578, 662, 706]) {
-      gs.trailerSpawnEnemy("warrior", x, FLOOR_Y);
-    }
-
-    const press = presser();
-    const cue = presser();
-    const swing = repeater(260);
-
-    return {
-      camera: () => {
-        followCam(gs, -40, 0);
-      },
-      during: () => {
-        const { p2 } = gs.trailerWorld();
-
-        if (cue("ward", p2 !== null && p2.body.downed)) {
-          gs.trailerMods({ armor: 1 });
-        }
-      },
-      script: (t) => {
-        const w = gs.trailerWorld();
-        const down = w.p2;
-        const target = down ? down.x : w.p1.x;
-        const dx = target - w.p1.x;
-
-        const p1 = inp({
-          attackPressed: swing(t, t >= 300 && Math.abs(foeDx(gs)) < 30),
-          dashPressed: press("d", t >= 120),
-          left: t >= 0 && dx < -12,
-          right: t < 0 ? false : dx > 12,
-        });
-
-        const p2Downed = down !== null && down.body.downed;
-
-        const p2 = inp({
-          attackPressed: press("b1", t < 0),
-          specialPressed: press("heal", t >= 0 && !p2Downed),
-        });
-
-        return { p1, p2 };
-      },
-      ticks: 95,
-    };
-  },
-  duration: 3200,
-  id: "coop-revive",
-};
-
-const versusDuel: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      hero: "axion",
-      hero2: "reaper",
-      hud: { banner: true, hearts: true, info: true },
-      room: "versus",
-      seed: 116,
-      vsState: { guestHp: 2, guestScore: 2, hostHp: 5, hostScore: 2, round: 5 },
-    });
-    const press = presser();
-    const hop = stallJumper();
-    const swing = repeater(300);
-
-    return {
-      camera: () => {
-        lockCam(gs, 256, 205);
-      },
-      script: (t) => {
-        const w = gs.trailerWorld();
-        const { p2 } = w;
-
-        if (!p2 || w.vs?.phase !== "fighting") {
-          return { p1: inp(), p2: inp() };
-        }
-
-        const dx = p2.x - w.p1.x;
-        const adx = Math.abs(dx);
-
-        const host = inp({
-          attackPressed: swing(t, t > 600 && adx < 40 && p2.body.iframes <= 0),
-          jumpHeld: true,
-          jumpPressed: hop(t, w.p1.x, adx > 26) || press("stomp", t > 320 && adx < 60),
-          left: dx < -26,
-          right: dx > 26,
-        });
-
-        const guest = inp({
-          attackPressed: press("b1", t > 520 && adx < 52) || press("b2", t > 1550 && adx < 52),
-          jumpHeld: t > 700 && t < 950,
-          jumpPressed: press("hop", t > 700 && adx < 90),
-          left: -dx < -40,
-          right: -dx > 40,
-        });
-
-        return { p1: host, p2: guest };
-      },
-      ticks: 30,
-    };
-  },
-  duration: 2600,
-  id: "versus-duel",
-};
-
-const deathForge: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      biome: 4,
-      depth: 6,
-      fgTrees: false,
-      gold: 37,
-      hearts: 1,
-      hero: "salamander",
-      hud: { banner: true, hearts: true },
-      mods: { dmg: 0.3 },
-      noEnemies: true,
-      playerAt: { x: 350, y: FLOOR_Y },
-      room: "elite",
-      score: 1480,
-      seed: 117,
-    });
-    gs.trailerSpawnEnemy("warrior", 318, FLOOR_Y, "brutal");
-    gs.trailerSpawnEnemy("warrior", 386, FLOOR_Y, "brutal");
-    gs.trailerSpawnEnemy("spearman", 300, FLOOR_Y, "swift");
-    const swing = repeater(240);
-
-    return {
-      camera: () => {
-        followCam(gs, 0, 0);
-      },
-      script: (t) => solo(inp({ attackPressed: swing(t, Math.abs(foeDx(gs)) < 30) })),
-      ticks: 10,
-    };
-  },
-  duration: 1450,
-  id: "death-forge",
-};
-
-const deathRebirth: Beat = {
-  build: (gs) => {
-    gs.trailerStage({
-      biome: 1,
-      depth: 1,
-      hero: "mooni",
-      hideDoors: true,
-      hud: { hearts: true, info: true },
-      mods: { dmg: 2 },
-      noEnemies: true,
-      playerAt: { x: 48, y: FLOOR_Y },
-      room: "start",
-      seed: 118,
-    });
-    gs.trailerSpawnEnemy("warrior", 244, FLOOR_Y);
-    gs.trailerSpawnEnemy("warrior", 430, FLOOR_Y);
-    const press = presser();
-    const swing = repeater(240);
-
-    return {
-      camera: () => {
-        followCam(gs, -56, 6);
-      },
-      script: (t) =>
-        solo(
-          inp({
-            attackPressed: swing(t, Math.abs(foeDx(gs)) < 30),
-            dashPressed: press("d", t >= 700),
-            right: true,
-          }),
-        ),
-      ticks: 24,
-    };
-  },
-  duration: 1200,
-  id: "death-rebirth",
-};
-
-const stageBoss = (gs: GameScene, biome: number, seed: number, playerX: number, hearts = 4) => {
-  gs.trailerStage({
-    biome,
-    fgTrees: false,
-    hearts,
-    hero: "axion",
-    hud: { banner: true, bossBar: true, hearts: true },
-    mods: { dmg: 3 },
-    playerAt: { x: playerX, y: BOSS_FLOOR_Y },
-    room: "boss",
-    seed,
-  });
-};
-
-const bossBannerOnReveal = (gs: GameScene) => () => {
-  const { boss } = gs.trailerWorld();
-
-  if (boss) {
-    gs.trailerBanner(boss.body.kind.banner, 600);
-  }
-};
-
-const forceBoss = (gs: GameScene, state: "idle" | "wave" | "jump" | "charge" | "punch") => {
-  const { boss } = gs.trailerWorld();
-
-  if (boss && !boss.body.dead) {
-    boss.body.forceState(state);
-  }
-};
-
-const bossFan: Beat = {
-  build: (gs) => {
-    stageBoss(gs, 2, 111, 262);
-    forceBoss(gs, "idle");
-    const press = presser();
-    const cue = presser();
-
-    return {
-      camera: () => {
-        lockCam(gs, 340, 300);
-      },
-      during: (t) => {
-        if (cue("wave", t >= 40)) {
-          forceBoss(gs, "wave");
-        }
-      },
-      onReveal: bossBannerOnReveal(gs),
-      script: (t) =>
-        solo(
-          inp({
-            jumpHeld: t >= 900 && t < 1220,
-            jumpPressed: press("j", t >= 900),
-          }),
-        ),
-      ticks: 8,
-    };
-  },
-  duration: 1500,
-  id: "boss-fan",
-};
-
-const bossPhase: Beat = {
-  build: (gs) => {
-    stageBoss(gs, 3, 112, 360);
-    const { boss } = gs.trailerWorld();
-
-    if (boss) {
-      boss.body.hp = Math.floor(boss.body.maxHp / 2) + 5;
-      boss.body.forceState("idle");
-    }
-
-    const cue = presser();
-    const swing = repeater(320);
-
-    return {
-      camera: () => {
-        followCam(gs, -30, 0);
-      },
-      during: (t) => {
-        const b = gs.trailerWorld().boss;
-
-        if (b && cue("fan", t >= 1700 && b.body.state === "idle")) {
-          forceBoss(gs, "wave");
-        }
-      },
-      onReveal: bossBannerOnReveal(gs),
-      script: (t) => {
-        const w = gs.trailerWorld();
-        const b = w.boss;
-
-        if (!b) {
-          return solo(inp());
-        }
-
-        const dx = b.body.x - w.p1.x;
-
-        return solo(
-          inp({
-            attackPressed: swing(t, t < 1500 && Math.abs(dx) < 46),
-            left: dx < -34 || (t >= 1900 && t < 2150),
-            right: dx > 34,
-          }),
-        );
-      },
-      ticks: 10,
-    };
-  },
-  duration: 2400,
-  id: "boss-phase",
-};
-
-const bossCharge: Beat = {
-  build: (gs) => {
-    stageBoss(gs, 4, 113, 236);
-    forceBoss(gs, "idle");
-    const press = presser();
-    const cue = presser();
-
-    return {
-      camera: () => {
-        followCam(gs, 30, -8);
-      },
-      during: (t) => {
-        if (cue("charge", t >= 90)) {
-          forceBoss(gs, "charge");
-        }
-
-        if (cue("charge2", t >= 900)) {
-          forceBoss(gs, "charge");
-        }
-      },
-      onReveal: bossBannerOnReveal(gs),
-      script: (t) => {
-        const w = gs.trailerWorld();
-        const b = w.boss;
-
-        if (!b) {
-          return solo(inp());
-        }
-
-        const adx = Math.abs(b.body.x - w.p1.x);
-        const incoming = b.body.state === "charge" && b.body.stateT > 0.32 && adx < 70;
-
-        return solo(
-          inp({
-            jumpHeld: t >= 300,
-            jumpPressed: press("j1", incoming) || press("j2", t >= 1150 && incoming),
-            right: t >= 700,
-          }),
-        );
-      },
-      ticks: 8,
-    };
-  },
-  duration: 1500,
-  id: "boss-charge",
-};
-
-const bossKill: Beat = {
-  build: (gs) => {
-    stageBoss(gs, 5, 119, 300);
-    const { boss } = gs.trailerWorld();
-
-    if (boss) {
-      boss.body.hp = 6;
-      boss.body.phase = 2;
-      boss.body.forceState("idle");
-    }
-
-    const press = presser();
-    const cue = presser();
-    const ground = repeater(400);
-    const swing = repeater(300);
-
-    return {
-      camera: () => {
-        followCam(gs, -36, -6);
-      },
-      during: (t) => {
-        if (cue("slam", t >= 80)) {
-          forceBoss(gs, "jump");
-        }
-
-        const b = gs.trailerWorld().boss;
-
-        if (b && !b.body.dead && ground(t, t >= 900 && b.body.state === "jump")) {
-          forceBoss(gs, "idle");
-        }
-      },
-      onReveal: bossBannerOnReveal(gs),
-      script: (t) => {
-        const w = gs.trailerWorld();
-        const b = w.boss;
-
-        if (!b || b.body.dead) {
-          return solo(inp({ right: t >= 2350 }));
-        }
-
-        const dx = b.body.x - w.p1.x;
-        const adx = Math.abs(dx);
-
-        return solo(
-          inp({
-            attackPressed: swing(t, t >= 1100 && adx < 50),
-            dashPressed: press("d1", t >= 640),
-            left: (t >= 620 && t < 820) || (t >= 1000 && dx < -34),
-            right: t >= 1000 && dx > 34,
-            specialPressed: press("smash", t >= 1700 && adx < 46),
-          }),
-        );
-      },
-      ticks: 8,
-    };
-  },
-  duration: 4350,
-  id: "boss-kill",
-};
-
-const BEATS: Beat[] = [
-  coldOpen,
-  realmEmber,
-  realmFrost,
-  realmVoid,
-  relicSpike,
-  pathCache,
-  eliteCrits,
-  movementTech,
-  stompChain,
-  coopRevive,
-  versusDuel,
-  deathForge,
-  deathRebirth,
-  bossFan,
-  bossPhase,
-  bossCharge,
-  bossKill,
-];
 
 export const initTrailer = (game: Phaser.Game) => {
   if (!sfx.muted) {

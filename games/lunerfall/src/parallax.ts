@@ -1,8 +1,18 @@
 import type Phaser from "phaser";
 
-import { TILE } from "./config.ts";
-import { biomePalette, mulColor } from "./data/biomes.ts";
+import { BASE_H, BASE_W } from "./config.ts";
+import { mix, mulColor } from "./data/biomes.ts";
 import type { BiomePalette } from "./data/biomes.ts";
+import {
+  hasLandmarks,
+  MARK_KINDS,
+  markKey,
+  monumentKey,
+  paintMark,
+  paintMonument,
+} from "./render/landmarks.ts";
+import { skylineWork } from "./render/night-sky.ts";
+import { canvasTexture, css, hash } from "./render/terrain.ts";
 
 type Rect = readonly [x: number, y: number, width: number, height: number];
 
@@ -49,15 +59,9 @@ const TREE_ROWS: readonly (readonly Rect[])[] = [
   ],
 ];
 
-type Sheet = "rocks" | "bushes" | "bamboo";
+type Sheet = "rocks" | "bushes";
 
 const DRESSING_FRAMES = {
-  bamboo: [
-    [16, 73, 174, 149],
-    [205, 72, 174, 149],
-    [385, 59, 167, 162],
-    [559, 42, 203, 179],
-  ],
   bushes: [
     [173, 192, 190, 35],
     [564, 195, 190, 35],
@@ -75,38 +79,54 @@ const DRESSING_FRAMES = {
   ],
 } satisfies Record<Sheet, readonly Rect[]>;
 
-const registerScenery = (scene: Phaser.Scene) => {
-  const tex = scene.textures.get("env:tree");
+type SheetKey = "tree" | Sheet;
 
-  for (const [r, row] of TREE_ROWS.entries()) {
-    for (const [c, rect] of row.entries()) {
-      const key = `tree-cut-${r}-${c}`;
+const framesOf: (sheet: SheetKey) => (readonly [string, Rect])[] = (sheet) =>
+  sheet === "tree"
+    ? TREE_ROWS.flatMap((row, r) => row.map((rect, c) => [`tree-cut-${r}-${c}`, rect] as const))
+    : DRESSING_FRAMES[sheet].map((rect, i) => [`scenery-${i}`, rect] as const);
 
-      if (!tex.has(key)) {
-        tex.add(key, 0, ...rect);
-      }
-    }
+interface Bake {
+  sheet: SheetKey;
+  slot: string;
+  dye: number;
+  haze: number;
+  depth: number;
+}
+
+const bakedKey = ({ sheet, slot }: Bake, side: string) => `lf-far-${sheet}-${slot}-${side}`;
+
+const bakeSheet = (scene: Phaser.Scene, bake: Bake, side: string) => {
+  const { sheet } = bake;
+  const source = scene.textures.get(`env:${sheet}`).getSourceImage();
+
+  if (!(source instanceof HTMLImageElement || source instanceof HTMLCanvasElement)) {
+    throw new TypeError(`The ${sheet} sheet has not loaded`);
   }
 
-  const sheets: readonly Sheet[] = ["rocks", "bushes", "bamboo"];
+  const texture = canvasTexture(scene, bakedKey(bake, side), source.width, source.height);
+  const ctx = texture.context;
+  ctx.drawImage(source, 0, 0);
 
-  for (const sheet of sheets) {
-    const texture = scene.textures.get(`env:${sheet}`);
+  for (const [color, alpha, op] of [
+    [bake.dye, 1, "multiply"],
+    [bake.haze, bake.depth, "source-atop"],
+  ] as const) {
+    ctx.globalCompositeOperation = op;
+    ctx.fillStyle = css(color, alpha);
+    ctx.fillRect(0, 0, source.width, source.height);
+  }
 
-    for (const [i, rect] of DRESSING_FRAMES[sheet].entries()) {
-      const key = `scenery-${i}`;
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(source, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  texture.refresh();
 
-      if (!texture.has(key)) {
-        texture.add(key, 0, ...rect);
-      }
+  for (const [name, rect] of framesOf(sheet)) {
+    if (!texture.has(name)) {
+      texture.add(name, 0, ...rect);
     }
   }
-};
-
-const hash = (n: number) => {
-  const s = Math.sin(n * 12.9898) * 43_758.5453;
-
-  return s - Math.floor(s);
 };
 
 interface Layer {
@@ -115,14 +135,34 @@ interface Layer {
   sf: number;
   step: number;
   scale: number;
-  alpha: number;
-  tint: number;
+  haze: number;
+  dye: number;
 }
 
+const FAR: Layer = {
+  depth: -33,
+  dye: 0x8b_97_ad,
+  haze: 0.62,
+  row: 3,
+  scale: 1.7,
+  sf: 0.18,
+  step: 170,
+};
+
+const NEAR: Layer = {
+  depth: -12,
+  dye: 0xff_ff_ff,
+  haze: 0.12,
+  row: 1,
+  scale: 1.15,
+  sf: 0.58,
+  step: 170,
+};
+
 const LAYERS: Layer[] = [
-  { alpha: 0.55, depth: -33, row: 3, scale: 1.15, sf: 0.18, step: 150, tint: 0x8b_97_ad },
-  { alpha: 0.7, depth: -24, row: 2, scale: 1.05, sf: 0.34, step: 128, tint: 0x6d_7a_90 },
-  { alpha: 0.92, depth: -12, row: 1, scale: 1, sf: 0.58, step: 150, tint: 0xff_ff_ff },
+  FAR,
+  { depth: -24, dye: 0x6d_7a_90, haze: 0.34, row: 2, scale: 1.4, sf: 0.34, step: 150 },
+  NEAR,
 ];
 
 /** Name tag on the near layer, so a caller can pick it out of the returned
@@ -130,23 +170,20 @@ const LAYERS: Layer[] = [
 export const FG_TREE_NAME = "fg-tree";
 
 const FG_LAYER: Layer = {
-  alpha: 1,
   depth: -4,
+  dye: 0xff_ff_ff,
+  haze: 0,
   row: 0,
   scale: 1.25,
   sf: 1.12,
   step: 320,
-  tint: 0xff_ff_ff,
 };
 
 interface Dressing {
   sheet: Sheet;
   frames: readonly number[];
   step: number;
-  depth: number;
-  sf: number;
   scale: number;
-  alpha: number;
 }
 
 interface Composition {
@@ -155,192 +192,350 @@ interface Composition {
   near: Dressing;
 }
 
+const RUINS: Dressing = { frames: [2, 3, 4, 5], scale: 1.15, sheet: "rocks", step: 360 };
+const STONES: Dressing = { frames: [0, 1], scale: 0.9, sheet: "rocks", step: 270 };
+const BUSHES: Dressing = { frames: [0, 1], scale: 0.8, sheet: "bushes", step: 350 };
+
 const composition: (name: string) => Composition = (name) => {
-  const ruins: Dressing = {
-    alpha: 0.48,
-    depth: -30,
-    frames: [2, 3, 4, 5],
-    scale: 1.15,
-    sf: 0.22,
-    sheet: "rocks",
-    step: 360,
-  };
-
-  const stones: Dressing = {
-    alpha: 0.68,
-    depth: -9,
-    frames: [0, 1],
-    scale: 0.9,
-    sf: 0.72,
-    sheet: "rocks",
-    step: 270,
-  };
-
-  const bushes: Dressing = {
-    alpha: 0.62,
-    depth: -8,
-    frames: [0, 1],
-    scale: 0.8,
-    sf: 0.72,
-    sheet: "bushes",
-    step: 350,
-  };
-
   switch (name) {
     case "EMBERDEEP": {
-      return { far: ruins, near: stones, trees: 0.45 };
+      return { far: RUINS, near: STONES, trees: 0.16 };
     }
 
     case "FROSTVAULT": {
-      return { far: ruins, near: { ...stones, alpha: 0.62, frames: [6] }, trees: 0.4 };
+      return { far: RUINS, near: { ...STONES, frames: [6] }, trees: 0.22 };
     }
 
     case "VENOMHOLLOW": {
       return {
-        far: {
-          alpha: 0.52,
-          depth: -29,
-          frames: [2, 3],
-          scale: 0.95,
-          sf: 0.27,
-          sheet: "bamboo",
-          step: 330,
-        },
-        near: bushes,
-        trees: 0.6,
+        far: { ...RUINS, scale: 0.9, step: 520 },
+        near: BUSHES,
+        trees: 0.24,
       };
     }
 
     case "VOIDSANCTUM": {
       return {
-        far: { ...ruins, alpha: 0.57, scale: 1.35 },
-        near: { ...stones, alpha: 0.64, frames: [7] },
-        trees: 0.3,
+        far: { ...RUINS, scale: 1.35 },
+        near: { ...STONES, frames: [7] },
+        trees: 0,
       };
     }
 
     default: {
       return {
-        far: {
-          alpha: 0.32,
-          depth: -31,
-          frames: [2],
-          scale: 0.8,
-          sf: 0.2,
-          sheet: "bamboo",
-          step: 580,
-        },
-        near: bushes,
+        far: { ...RUINS, step: 480 },
+        near: BUSHES,
         trees: 1,
       };
     }
   }
 };
 
-export const buildParallax = (
-  scene: Phaser.Scene,
-  roomW: number,
-  roomH: number,
-  pal: BiomePalette = biomePalette(1),
-) => {
-  registerScenery(scene);
-  const out: Phaser.GameObjects.GameObject[] = [];
+/** The slice of world a camera has to be able to see. */
+export interface Vista {
+  width: number;
+  height: number;
+  groundY: number;
+}
+
+const MARK_HAZE = [0.7, 0.5, 0.34];
+const MARK_STEP = [156, 196, 390];
+
+const MARKS = MARK_HAZE.flatMap((_, layer) =>
+  Array.from({ length: MARK_KINDS }, (__, kind) => ({ kind, layer })),
+);
+
+const HILL = "lf-hill";
+const HILL_W = 512;
+const HILL_H = 26;
+const ROOT = 7;
+const DARK_STEPS = 12;
+const MOONLIT = 0xa8_b0_cc;
+
+const hillHeight = (at: number) => {
+  const x = Math.floor(((at % HILL_W) + HILL_W) % HILL_W);
+  const even = x - (x % 2);
+  const a = (even / HILL_W) * Math.PI * 2;
+
+  return Math.round(11 + Math.sin(a * 2) * 5 + Math.sin(a * 5 + 1) * 4 + hash(even) * 3);
+};
+
+const paintHill = (scene: Phaser.Scene) => {
+  if (scene.textures.exists(HILL)) {
+    return;
+  }
+
+  const texture = canvasTexture(scene, HILL, HILL_W, HILL_H);
+  texture.context.fillStyle = "#fff";
+
+  for (let x = 0; x < HILL_W; x += 2) {
+    const h = hillHeight(x);
+    texture.context.fillRect(x, HILL_H - h, 2, h);
+  }
+
+  texture.refresh();
+};
+
+type Lit = Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite;
+
+const hazeOf = (pal: BiomePalette, layer: number) =>
+  mix(pal.sky[2], mulColor(0x2c_35_48, pal.tree), 0.32 + layer * 0.27);
+
+const FRONT = "front";
+
+const treeBake = (pal: BiomePalette, layer: Layer, i: number) =>
+  ({
+    depth: layer.haze,
+    dye: mulColor(layer.dye, pal.tree),
+    haze: mix(hazeOf(pal, i), pal.sky[2], 0.3),
+    sheet: "tree",
+    slot: `${layer.row}`,
+  }) satisfies Bake;
+
+const frontBake = (pal: BiomePalette) =>
+  ({ depth: 0, dye: pal.tree, haze: 0, sheet: "tree", slot: FRONT }) satisfies Bake;
+
+const dressBake = (pal: BiomePalette, layer: Layer, d: Dressing, i: number) =>
+  ({
+    depth: layer.haze + 0.12,
+    dye: pal.tree,
+    haze: hazeOf(pal, i),
+    sheet: d.sheet,
+    slot: `d${layer.row}`,
+  }) satisfies Bake;
+
+const bakesOf = (pal: BiomePalette) => {
   const scenery = composition(pal.name);
-  const groundY = (roomH / TILE - 2) * TILE;
 
-  const pillarN = Math.min(12, Math.max(4, Math.round(roomW / 150)));
+  return [
+    ...(scenery.trees > 0 ? LAYERS.map((layer, i) => treeBake(pal, layer, i)) : []),
+    dressBake(pal, FAR, scenery.far, LAYERS.indexOf(FAR)),
+    dressBake(pal, NEAR, scenery.near, LAYERS.indexOf(NEAR)),
+    frontBake(pal),
+  ];
+};
 
-  for (let i = 0; i < pillarN; i += 1) {
-    const px = 40 + (i / pillarN) * (roomW - 80) + (hash(i * 3.1) - 0.5) * 90;
-    const h = 90 + hash(i * 7.7) * 150;
-    const w = 10 + Math.round(hash(i * 2.3) * 8);
-
-    const p = scene.add
-      .rectangle(px, groundY, w, h, pal.horizon, 0.25)
-      .setOrigin(0.5, 1)
-      .setScrollFactor(0.12, 1)
-      .setDepth(-36);
-
-    out.push(p);
+/**
+ * Every sheet the far scenery of a biome needs, one a slice.
+ * @yields {void} after each sheet.
+ */
+export const sceneryWork = function* sceneryWork(
+  scene: Phaser.Scene,
+  pal: BiomePalette,
+  side: string,
+) {
+  for (const bake of bakesOf(pal)) {
+    bakeSheet(scene, bake, side);
+    yield;
   }
 
-  for (const L of LAYERS) {
-    const spacing = L.step / scenery.trees;
-    const n = Math.min(24, Math.ceil(roomW / spacing) + 2);
+  if (hasLandmarks(pal)) {
+    for (const { kind, layer } of MARKS) {
+      paintMark(
+        scene,
+        pal,
+        { depth: MARK_HAZE[layer] ?? 0, haze: hazeOf(pal, layer), kind, layer },
+        side,
+      );
+      yield;
+    }
 
-    for (let i = 0; i < n; i += 1) {
-      const seed = L.row * 100 + i;
-      const col = Math.floor(hash(seed * 1.7) * 8);
-      const x = i * spacing + (hash(seed * 4.2) - 0.5) * spacing * 0.7;
-      const y = groundY + 6 + (hash(seed * 9.1) - 0.5) * 8 - L.depth * 0.25;
-      const s = L.scale * (0.82 + hash(seed * 3.3) * 0.4);
+    paintMonument(scene, pal, side);
+    yield;
+  }
 
-      const t = scene.add
-        .image(x, y, "env:tree", `tree-cut-${L.row}-${col}`)
+  yield* skylineWork(scene, pal);
+};
+
+export const dropScenery = (scene: Phaser.Scene, pal: BiomePalette, side: string) => {
+  for (const bake of bakesOf(pal)) {
+    scene.textures.remove(bakedKey(bake, side));
+  }
+
+  if (hasLandmarks(pal)) {
+    for (const { kind, layer } of MARKS) {
+      scene.textures.remove(markKey(layer, kind, side));
+    }
+
+    scene.textures.remove(monumentKey(side));
+  }
+};
+
+/** What stands behind the map, and how it takes the dark. */
+export interface Parallax {
+  objects: Lit[];
+  /** 0 in a calm, 1 at the height of a night. */
+  setDark: (dark: number) => void;
+}
+
+/** Hills, trees and ruins at their own distances. Each layer meets the ground
+ * when the camera rests on it, and sinks slower than the world as it climbs.
+ * Everything is rooted behind its own hill, so nothing shows a cut base.
+ * The sheets are `sceneryWork`'s, already baked on this side. */
+export const buildParallax: (
+  scene: Phaser.Scene,
+  vista: Vista,
+  pal: BiomePalette,
+  side: string,
+) => Parallax = (scene, vista, pal, side) => {
+  paintHill(scene);
+  const lit: { spr: Lit; base: number }[] = [];
+  const salt = pal.sky[2] % 89;
+  const scenery = composition(pal.name);
+  const restY = Math.max(0, vista.height - BASE_H);
+  const rideX = Math.max(0, vista.width - BASE_W);
+  const groundAt = (sf: number) => vista.groundY - restY + restY * sf;
+  const reach = (sf: number) => BASE_W + rideX * sf;
+
+  const keep = <T extends Lit>(spr: T, base = 0xff_ff_ff) => {
+    lit.push({ base, spr });
+
+    return spr;
+  };
+
+  const plant = (at: { x: number; y: number }, L: Layer, key: string, seed: number) =>
+    keep(
+      scene.add
+        .image(at.x, at.y, key, `tree-cut-${L.row}-${Math.floor(hash(seed * 1.7) * 8)}`)
         .setOrigin(0.5, 1)
-        .setScrollFactor(L.sf, 1)
+        .setScrollFactor(L.sf)
         .setDepth(L.depth)
-        .setScale(s)
-        .setAlpha(L.alpha)
-        .setTint(mulColor(L.tint, pal.tree));
+        .setFlipX(hash(seed * 5.5) > 0.5),
+    );
 
-      if (hash(seed * 5.5) > 0.5) {
-        t.setFlipX(true);
-      }
-
-      out.push(t);
-    }
-  }
-
-  const nearSpacing = FG_LAYER.step / scenery.trees;
-  const fgN = Math.min(12, Math.ceil(roomW / nearSpacing) + 1);
-
-  for (let i = 0; i < fgN; i += 1) {
-    const seed = 900 + i;
-    const col = Math.floor(hash(seed * 2.1) * 8);
-    const x = i * nearSpacing + hash(seed * 6.4) * nearSpacing * 0.6;
-
-    const t = scene.add
-      .image(x, groundY + 14, "env:tree", `tree-cut-0-${col}`)
-      .setOrigin(0.5, 1)
-      .setScrollFactor(FG_LAYER.sf, 1)
-      .setDepth(FG_LAYER.depth)
-      .setScale(FG_LAYER.scale)
-      .setAlpha(0.96)
-      .setTint(mulColor(FG_LAYER.tint, pal.tree))
-      .setName(FG_TREE_NAME);
-
-    if (hash(seed * 8.8) > 0.5) {
-      t.setFlipX(true);
-    }
-
-    out.push(t);
-  }
-
-  for (const layer of [scenery.far, scenery.near]) {
-    const count = Math.min(16, Math.ceil(roomW / layer.step) + 1);
+  const dress = (d: Dressing, L: Layer, layer: number, floor: (x: number) => number) => {
+    const key = bakedKey(dressBake(pal, L, d, layer), side);
+    const count = Math.ceil(reach(L.sf) / d.step) + 1;
 
     for (let i = 0; i < count; i += 1) {
-      const seed = i + 1300 - layer.depth;
-      const frame = layer.frames[Math.floor(hash(seed * 2.7) * layer.frames.length)] ?? 0;
-      const x = (i + 0.35 + hash(seed * 4.1) * 0.35) * layer.step;
+      const seed = i + 1300 - L.depth + salt;
+      const frame = d.frames[Math.floor(hash(seed * 2.7) * d.frames.length)] ?? 0;
+      const x = (i + 0.35 + hash(seed * 4.1) * 0.35) * d.step;
+      keep(
+        scene.add
+          .image(x, floor(x), key, `scenery-${frame}`)
+          .setOrigin(0.5, 1)
+          .setScrollFactor(L.sf)
+          .setDepth(L.depth + 0.1)
+          .setScale(d.scale)
+          .setFlipX(hash(seed * 8.3) > 0.5),
+      );
+    }
+  };
 
-      const node = scene.add
-        .image(x, groundY + 3, `env:${layer.sheet}`, `scenery-${frame}`)
-        .setOrigin(0.5, 1)
-        .setScrollFactor(layer.sf, 1)
-        .setDepth(layer.depth)
-        .setScale(layer.scale)
-        .setAlpha(layer.alpha)
-        .setTint(pal.tree);
+  for (const [i, L] of LAYERS.entries()) {
+    const width = reach(L.sf) + 40;
+    const y = Math.round(groundAt(L.sf) - 6 + i * 4);
+    const shift = i * 170;
+    const haze = hazeOf(pal, i);
+    const floor = (x: number) => y + 1 - hillHeight(x + 20 + shift) + ROOT;
 
-      if (hash(seed * 8.3) > 0.5) {
-        node.setFlipX(true);
+    const hill = keep(
+      scene.add
+        .tileSprite(-20, y - HILL_H + 1, width, HILL_H, HILL)
+        .setOrigin(0)
+        .setScrollFactor(L.sf)
+        .setDepth(L.depth + 0.5),
+      haze,
+    );
+
+    hill.tilePositionX = shift;
+    keep(
+      scene.add
+        .image(-20, y, "__WHITE")
+        .setOrigin(0)
+        .setDisplaySize(width, BASE_H)
+        .setScrollFactor(L.sf)
+        .setDepth(L.depth + 0.5),
+      haze,
+    );
+
+    const key = bakedKey(treeBake(pal, L, i), side);
+
+    if (hasLandmarks(pal)) {
+      const every = MARK_STEP[i] ?? L.step;
+
+      for (let m = 0; m * every < reach(L.sf); m += 1) {
+        const seed = m * 3.7 + i * 41 + salt;
+        const x = Math.round((m + 0.15 + hash(seed) * 0.7) * every);
+        keep(
+          scene.add
+            .image(x, floor(x) + 2, markKey(i, (m + i) % MARK_KINDS, side))
+            .setOrigin(0.5, 1)
+            .setScrollFactor(L.sf)
+            .setDepth(L.depth + 0.05),
+        );
       }
+    }
 
-      out.push(node);
+    const spacing = L.step / scenery.trees;
+    const n = scenery.trees > 0 ? Math.ceil(reach(L.sf) / spacing) + 1 : 0;
+
+    for (let t = 0; t < n; t += 1) {
+      const seed = L.row * 100 + t + salt;
+      const x = t * spacing + (hash(seed * 4.2) - 0.5) * spacing * 0.7;
+      plant({ x, y: floor(x) }, L, key, seed).setScale(L.scale * (0.82 + hash(seed * 3.3) * 0.5));
+    }
+
+    if (L === FAR) {
+      dress(scenery.far, L, i, floor);
+    } else if (L === NEAR) {
+      dress(scenery.near, L, i, floor);
     }
   }
 
-  return out;
+  const front = bakedKey(frontBake(pal), side);
+  const nearSpacing = FG_LAYER.step / scenery.trees;
+  const near = scenery.trees > 0 ? Math.ceil(reach(FG_LAYER.sf) / nearSpacing) + 1 : 0;
+
+  for (let i = 0; i < near; i += 1) {
+    const x = i * nearSpacing + hash((900 + i + salt) * 6.4) * nearSpacing * 0.6;
+    plant({ x, y: groundAt(FG_LAYER.sf) + 8 }, FG_LAYER, front, 900 + i + salt)
+      .setScale(FG_LAYER.scale)
+      .setName(FG_TREE_NAME);
+  }
+
+  const frontY = Math.round(groundAt(FG_LAYER.sf)) - 4;
+  const frontW = reach(FG_LAYER.sf) + 40;
+  const frontTint = mulColor(0x12_15_1f, pal.tree);
+  keep(
+    scene.add
+      .tileSprite(-20, frontY, frontW, HILL_H, HILL)
+      .setOrigin(0)
+      .setScrollFactor(FG_LAYER.sf)
+      .setDepth(FG_LAYER.depth + 0.1),
+    frontTint,
+  );
+  keep(
+    scene.add
+      .image(-20, frontY + HILL_H - 1, "__WHITE")
+      .setOrigin(0)
+      .setDisplaySize(frontW, BASE_H)
+      .setScrollFactor(FG_LAYER.sf)
+      .setDepth(FG_LAYER.depth + 0.1),
+    frontTint,
+  );
+
+  let shown = -1;
+
+  return {
+    objects: lit.map((l) => l.spr),
+    setDark: (dark) => {
+      const step = Math.round(dark * DARK_STEPS);
+
+      if (step === shown) {
+        return;
+      }
+
+      shown = step;
+      const light = mix(0xff_ff_ff, MOONLIT, step / DARK_STEPS);
+
+      for (const { base, spr } of lit) {
+        if (spr.active) {
+          spr.setTint(mulColor(base, light));
+        }
+      }
+    },
+  };
 };

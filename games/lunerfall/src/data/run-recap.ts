@@ -1,67 +1,64 @@
-import { HERO_NAMES } from "./animations.ts";
-import type { HeroName } from "./animations.ts";
+import type { RunState } from "../state/run-state.ts";
+import { biomeOf } from "../sys/director.ts";
+import { bank, loadBestScore, loadMeta, recordBestScore, upgradeLevel } from "./meta.ts";
+import type { MetaState } from "./meta.ts";
 
-type Reached = Readonly<{ hero: HeroName; biome: number; depth: number; gold: number }>;
+/** Everything the results screen has to say about a finished run. */
+export interface RunRecap {
+  night: number;
+  score: number;
+  bestScore: number;
+  /** The score beat every one before it. */
+  record: boolean;
+  /** Moondust banked. */
+  earned: number;
+  foes: number;
+  bestCombo: number;
+  relics: number;
+  /** What landed the last blow; empty where nobody saw. */
+  by: string;
+}
 
-/** A guest snapshot does not contain score or banking results. Keep that
- * distinction in the value carried to the hub, rather than inventing zeroes. */
-export type RunRecap =
-  | (Reached &
-      Readonly<{
-        kind: "banked";
-        score: number;
-        shardsEarned: number;
-        bestScore: number;
-      }>)
-  | (Reached & Readonly<{ kind: "coop-guest" }>);
+type Standing = NonNullable<RunState["since"]>;
 
-const whole = (value: unknown, minimum: number): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= minimum;
+const climb = (night: number) => (night - 1) * (night + 2) + (biomeOf(night) - 1) * 6;
 
-export type RecapCandidate = Partial<{
-  kind: unknown;
-  hero: unknown;
-  biome: unknown;
-  depth: unknown;
-  gold: unknown;
-  score: unknown;
-  shardsEarned: unknown;
-  bestScore: unknown;
-}>;
+/** Moondust for a run joined at `since`: a little for every shard `taken`, and more for each night survived than for the one before it. */
+export const payFor = (
+  m: MetaState,
+  { night, since, taken }: Readonly<{ night: number; since: Standing; taken: number }>,
+) => {
+  const base = Math.floor((taken - since.taken) / 14) + climb(night) - climb(since.night);
 
-/** Scene data is untyped: an object that might hold a recap. */
-export const isRecapCandidate = (value: unknown): value is RecapCandidate =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  return Math.round(base * (1 + upgradeLevel(m, "fortune") * 0.15));
+};
 
-/** Scene data is untyped and may survive an earlier Scene.start. Validate the
- * explicit recap value and copy primitives; never retain the caller's object. */
-export const readRunRecap: (value: RecapCandidate) => RunRecap | null = (value) => {
-  const hero = HERO_NAMES.find((name) => name === value.hero);
+/** Put away what the run has earned so far, so that nothing after this can lose it. */
+export const bankSoFar = (run: RunState, night: number, ended = false) => {
+  run.since ??= { night: 1, taken: 0 };
+  run.bestBefore ??= loadBestScore();
+  const m = loadMeta();
+  const earned = Math.max(0, payFor(m, { night, since: run.since, taken: run.taken }) - run.banked);
+  run.banked += earned;
+  bank(m, { earned, ended, night });
+  recordBestScore(run.score);
+};
 
-  if (!hero || !whole(value.biome, 1) || !whole(value.depth, 1) || !whole(value.gold, 0)) {
-    return null;
+/** Close the books on a run. Only one that `counts` is banked and may set a record. */
+export const settleRun = (run: RunState, night: number, counts: boolean) => {
+  if (counts) {
+    bankSoFar(run, night, true);
   }
 
-  const reached = { biome: value.biome, depth: value.depth, gold: value.gold, hero };
-
-  if (value.kind === "coop-guest") {
-    return { kind: "coop-guest", ...reached };
-  }
-
-  if (
-    value.kind !== "banked" ||
-    !whole(value.score, 0) ||
-    !whole(value.shardsEarned, 0) ||
-    !whole(value.bestScore, value.score)
-  ) {
-    return null;
-  }
+  const before = run.bestBefore ?? loadBestScore();
 
   return {
-    kind: "banked",
-    ...reached,
-    bestScore: value.bestScore,
-    score: value.score,
-    shardsEarned: value.shardsEarned,
+    ...run.tally,
+    bestScore: Math.max(before, counts ? run.score : 0),
+    earned: run.banked,
+    night,
+    record: counts && run.score > before,
+    relics: run.ownedRelics.size,
+    score: run.score,
   };
 };

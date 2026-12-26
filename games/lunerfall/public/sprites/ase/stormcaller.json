@@ -1,0 +1,476 @@
+{
+  "frames": [
+    {
+      "filename": "stormcaller 0",
+      "frame": { "x": 0, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 1",
+      "frame": { "x": 27, "y": 0, "w": 26, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 60, "w": 26, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 2",
+      "frame": { "x": 54, "y": 0, "w": 26, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 60, "w": 26, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 3",
+      "frame": { "x": 81, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 4",
+      "frame": { "x": 108, "y": 0, "w": 26, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 62, "w": 26, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 5",
+      "frame": { "x": 135, "y": 0, "w": 26, "h": 18 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 63, "w": 26, "h": 18 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 6",
+      "frame": { "x": 162, "y": 0, "w": 26, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 62, "w": 26, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 7",
+      "frame": { "x": 189, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 8",
+      "frame": { "x": 216, "y": 0, "w": 26, "h": 17 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 64, "w": 26, "h": 17 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 9",
+      "frame": { "x": 243, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 10",
+      "frame": { "x": 270, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 60, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 11",
+      "frame": { "x": 297, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 12",
+      "frame": { "x": 324, "y": 0, "w": 26, "h": 18 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 63, "w": 26, "h": 18 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 13",
+      "frame": { "x": 351, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 14",
+      "frame": { "x": 378, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 60, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 15",
+      "frame": { "x": 405, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 16",
+      "frame": { "x": 432, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 17",
+      "frame": { "x": 459, "y": 0, "w": 24, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 62, "w": 24, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 18",
+      "frame": { "x": 484, "y": 0, "w": 20, "h": 18 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 65, "y": 63, "w": 20, "h": 18 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 19",
+      "frame": { "x": 505, "y": 0, "w": 14, "h": 27 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 65, "y": 54, "w": 14, "h": 27 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 20",
+      "frame": { "x": 520, "y": 0, "w": 14, "h": 28 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 65, "y": 53, "w": 14, "h": 28 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 21",
+      "frame": { "x": 535, "y": 0, "w": 14, "h": 27 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 65, "y": 54, "w": 14, "h": 27 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 22",
+      "frame": { "x": 550, "y": 0, "w": 14, "h": 28 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 65, "y": 53, "w": 14, "h": 28 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 23",
+      "frame": { "x": 565, "y": 0, "w": 77, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 31, "y": 45, "w": 77, "h": 42 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 24",
+      "frame": { "x": 643, "y": 0, "w": 31, "h": 25 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 56, "w": 31, "h": 25 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 25",
+      "frame": { "x": 675, "y": 0, "w": 31, "h": 26 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 55, "w": 31, "h": 26 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 26",
+      "frame": { "x": 707, "y": 0, "w": 31, "h": 27 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 54, "w": 31, "h": 27 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 27",
+      "frame": { "x": 739, "y": 0, "w": 31, "h": 28 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 53, "w": 31, "h": 28 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 28",
+      "frame": { "x": 771, "y": 0, "w": 31, "h": 29 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 52, "w": 31, "h": 29 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 29",
+      "frame": { "x": 803, "y": 0, "w": 31, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 51, "w": 31, "h": 30 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 30",
+      "frame": { "x": 835, "y": 0, "w": 31, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 50, "w": 31, "h": 31 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 31",
+      "frame": { "x": 867, "y": 0, "w": 26, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 62, "w": 26, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 32",
+      "frame": { "x": 894, "y": 0, "w": 26, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 62, "w": 26, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 33",
+      "frame": { "x": 921, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 34",
+      "frame": { "x": 948, "y": 0, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 35",
+      "frame": { "x": 975, "y": 0, "w": 26, "h": 19 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 60, "y": 62, "w": 26, "h": 19 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 36",
+      "frame": { "x": 0, "y": 43, "w": 23, "h": 18 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 63, "w": 23, "h": 18 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 37",
+      "frame": { "x": 24, "y": 43, "w": 19, "h": 24 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 57, "w": 19, "h": 24 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 38",
+      "frame": { "x": 44, "y": 43, "w": 31, "h": 29 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 52, "w": 31, "h": 29 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 39",
+      "frame": { "x": 76, "y": 43, "w": 25, "h": 30 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 51, "w": 25, "h": 30 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 40",
+      "frame": { "x": 102, "y": 43, "w": 33, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 55, "y": 47, "w": 33, "h": 34 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 41",
+      "frame": { "x": 136, "y": 43, "w": 30, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 57, "y": 46, "w": 30, "h": 35 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 42",
+      "frame": { "x": 167, "y": 43, "w": 27, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 45, "w": 27, "h": 36 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 43",
+      "frame": { "x": 195, "y": 43, "w": 27, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 44, "w": 27, "h": 37 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 44",
+      "frame": { "x": 223, "y": 43, "w": 25, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 57, "y": 43, "w": 25, "h": 37 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 45",
+      "frame": { "x": 249, "y": 43, "w": 28, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 47, "w": 28, "h": 34 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 46",
+      "frame": { "x": 278, "y": 43, "w": 34, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 57, "y": 45, "w": 34, "h": 35 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 47",
+      "frame": { "x": 313, "y": 43, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 80
+    },
+    {
+      "filename": "stormcaller 48",
+      "frame": { "x": 340, "y": 43, "w": 26, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 60, "w": 26, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 49",
+      "frame": { "x": 367, "y": 43, "w": 26, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 60, "w": 26, "h": 21 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    },
+    {
+      "filename": "stormcaller 50",
+      "frame": { "x": 394, "y": 43, "w": 26, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 61, "w": 26, "h": 20 },
+      "sourceSize": { "w": 144, "h": 144 },
+      "duration": 100
+    }
+  ],
+  "meta": {
+    "image": "stormcaller.webp",
+    "size": { "w": 1024, "h": 80 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 7, "direction": "forward" },
+      { "name": "Run", "from": 8, "to": 15, "direction": "forward" },
+      { "name": "Attack", "from": 16, "to": 30, "direction": "forward" },
+      { "name": "Hit", "from": 31, "to": 33, "direction": "forward" },
+      { "name": "Death", "from": 34, "to": 45, "direction": "forward" },
+      { "name": "Spawn", "from": 46, "to": 50, "direction": "forward" }
+    ]
+  }
+}

@@ -1,6 +1,25 @@
+import {
+  CAST_AT,
+  CAST_DUR,
+  CHARGE_AT,
+  ERUPT,
+  INTRO,
+  JUMP_AT,
+  PUNCH_AT,
+  PUNCH_DUR,
+  PUNCH_END,
+  SINK,
+  WAVE_AT,
+  WAVE_DUR,
+} from "../entities/boss-body.ts";
 import type { BossState } from "../entities/boss-body.ts";
+import { PLUNGE_HANG } from "../entities/enemy-body.ts";
 import type { EnemyState } from "../entities/enemy-body.ts";
+import { LIT_FUSE } from "./enemies.ts";
 import type { EnemyKind } from "./enemies.ts";
+import { BOSS_REELS, FOE_REELS } from "./reels.ts";
+import type { Blow, BossReels, FoeReels, Reel } from "./reels.ts";
+import type { BossSheet } from "./bosses.ts";
 
 /** Authoritative state age, in seconds. Cosmetic only; never advances a body. */
 export type EnemyAction = {
@@ -18,202 +37,223 @@ export interface ActorPose {
   frame: number;
 }
 
+/** Seconds a slain boss holds together before the last blast takes it apart. */
+export const BOSS_BREAKS = 0.66;
+
 const frames = (clip: string, first: number, last: number, elapsed: number, duration: number) => {
   const progress = Math.max(0, Math.min(1, elapsed / duration));
 
   return { clip, frame: Math.min(last, first + Math.floor(progress * (last - first + 1))) };
 };
 
-const enemyDeathPose = (kind: EnemyKind, t: number) => {
-  if (kind.name === "bomber") {
-    return frames("explode", 6, 13, t, 0.65);
+const reel = ({ clip, last }: Reel, elapsed: number, duration: number) =>
+  frames(clip, 0, last, elapsed, duration);
+
+const windup = ({ at, clip }: Blow, elapsed: number, duration: number) =>
+  frames(clip, 0, at - 1, elapsed, duration);
+
+const landing = ({ at, clip, to }: Blow, elapsed: number, duration: number) =>
+  frames(clip, at, to, elapsed, duration);
+
+const spent = ({ clip, last, to }: Blow, elapsed: number, duration: number) =>
+  frames(clip, Math.min(to + 1, last), last, elapsed, duration);
+
+const DEATH_TIME = 1.1;
+const FUSE_FRAMES = 5;
+const RAISE_TIME = 0.28;
+const FLURRY = 0.055;
+
+const deathPose = (kind: EnemyKind, { clip, last }: Reel, t: number) => {
+  if (kind.behavior !== "bomber") {
+    return frames(clip, 0, last, t, DEATH_TIME);
   }
 
-  if (kind.name === "warrior") {
-    return frames("dead", 0, 17, t, 1.8);
-  }
-
-  if (kind.name === "archer") {
-    return frames("death", 0, 14, t, 1.5);
-  }
-
-  return frames("death", 0, 15, t, 1.6);
+  return t < LIT_FUSE
+    ? frames(clip, 0, FUSE_FRAMES, t, LIT_FUSE)
+    : frames(clip, FUSE_FRAMES + 1, last, t - LIT_FUSE, 0.6);
 };
 
-const meleePose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  if (state === "windup") {
-    return frames("strike", 0, 2, t, kind.windup ?? 0.3);
+const raisePose = ({ blow, raise }: FoeReels, t: number) => {
+  if (!raise) {
+    return windup(blow, t, RAISE_TIME);
   }
 
-  if (state === "attack") {
-    return { clip: "strike", frame: 3 };
+  if (t < RAISE_TIME) {
+    return reel(raise, t, RAISE_TIME);
   }
 
-  if (state === "recover") {
-    return frames("strike", 4, 9, t, kind.recover ?? 0.3);
-  }
+  const [from, to] = raise.held;
 
-  return null;
+  return {
+    clip: raise.clip,
+    frame: from + (Math.floor((t - RAISE_TIME) / FLURRY) % (to - from + 1)),
+  };
 };
 
-const chargerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  if (state === "windup") {
-    return frames("strike", 0, 2, t, kind.windup ?? 0.42);
+const plungePose = ({ blow, plunge }: FoeReels, t: number) => {
+  if (!plunge) {
+    return landing(blow, t, 0.2);
   }
 
-  if (state === "charge") {
-    return frames("strike", 3, 5, t, kind.chargeTime ?? 0.45);
-  }
-
-  if (state === "recover") {
-    return frames("strike", 6, 8, t, kind.recover ?? 0.5);
-  }
-
-  return null;
+  return { clip: plunge.clip, frame: t < PLUNGE_HANG ? 0 : plunge.last };
 };
 
-const archerPose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  if (state === "windup") {
-    return frames("shoot", 0, 4, t, kind.windup ?? 0.46);
-  }
+/** The drawing a foe holds; locomotion keeps its own loop (null). */
+export const enemyPose = (kind: EnemyKind, { elapsed: t, state }: EnemyAction) => {
+  const reels: FoeReels = FOE_REELS[kind.name];
 
-  if (state === "recover") {
-    return frames("shoot", 5, 8, t, 0.25);
-  }
-
-  return null;
-};
-
-const bomberPose = (kind: EnemyKind, state: EnemyState, t: number) =>
-  state === "windup" ? frames("electrocute", 0, 7, t, kind.fuse ?? 0.55) : null;
-
-const attackPose = (kind: EnemyKind, state: EnemyState, t: number) => {
-  switch (kind.behavior) {
-    case "melee": {
-      return meleePose(kind, state, t);
-    }
-
-    case "charger": {
-      return chargerPose(kind, state, t);
-    }
-
-    case "archer": {
-      return archerPose(kind, state, t);
-    }
-
-    case "bomber": {
-      return bomberPose(kind, state, t);
-    }
-
-    default: {
-      return null;
-    }
-  }
-};
-
-/** Contact indices measured from the original atlas tags, not new artwork.
- * Warrior Strike 3 / Archer Shoot 5 / Spearman Strike 3 are the forward contacts.
- * Spearman's separately named Charge draws an overhead plant, not its flat lunge.
- * Normal locomotion keeps its existing authored loop (null).
- */
-export const enemyPose = (kind: EnemyKind, action: EnemyAction) => {
-  const t = action.elapsed;
-
-  if (action.state === "spawn") {
-    return frames("spawn", 0, 7, t, 0.4);
-  }
-
-  if (action.state === "hurt") {
-    return frames("hit", 0, 2, t, 0.2);
-  }
-
-  if (action.state === "dead") {
-    return enemyDeathPose(kind, t);
-  }
-
-  return attackPose(kind, action.state, t);
-};
-
-const punchPose = (t: number) => {
-  if (t < 0.26) {
-    return frames("fire-punch", 0, 5, t, 0.26);
-  }
-
-  if (t < 0.4) {
-    return { clip: "fire-punch", frame: 6 };
-  }
-
-  return frames("fire-punch", 7, 16, t - 0.4, 0.2);
-};
-
-const wavePose = (t: number) => {
-  if (t < 0.5) {
-    return frames("flame-wave", 0, 6, t, 0.5);
-  }
-
-  if (t < 0.6) {
-    return { clip: "flame-wave", frame: 7 };
-  }
-
-  return frames("flame-wave", 8, 17, t - 0.6, 0.25);
-};
-
-const chargePose = (t: number) => {
-  if (t < 0.4) {
-    return frames("fire-punch", 0, 5, t, 0.4);
-  }
-
-  if (t < 0.82) {
-    return frames("dash", 0, 3, (t - 0.4) % 0.2, 0.2);
-  }
-
-  return { clip: "dash", frame: 3 };
-};
-
-const bossPose = (state: BossState, t: number, landed: boolean) => {
   switch (state) {
-    case "punch": {
-      return punchPose(t);
+    case "spawn": {
+      return reel(reels.spawn, t, 0.4);
     }
 
-    case "wave": {
-      return wavePose(t);
+    case "windup": {
+      return windup(reels.blow, t, kind.windup ?? kind.fuse ?? 0.4);
     }
 
-    case "jump": {
-      return frames("flame-slam", 0, 7, t, 0.34);
+    case "brace": {
+      return windup(reels.blow, t, 0.5);
     }
 
-    case "slam": {
-      return frames("flame-slam", 8, 10, t, 0.2);
+    case "raise": {
+      return raisePose(reels, t);
+    }
+
+    case "attack": {
+      return landing(reels.blow, t, kind.active ?? 0.14);
     }
 
     case "charge": {
-      return chargePose(t);
+      return landing(reels.blow, t, kind.chargeTime ?? 0.4);
     }
 
-    case "phase": {
-      return frames("flame-slam", 0, 10, t, 0.8);
+    case "plunge": {
+      return plungePose(reels, t);
+    }
+
+    case "recover": {
+      return spent(reels.blow, t, kind.recover ?? 0.3);
     }
 
     case "hurt": {
-      return frames("hit", 0, 2, t, 0.2);
+      return reel(reels.hit, t, 0.2);
+    }
+
+    case "stagger": {
+      return { clip: reels.hit.clip, frame: 1 + (Math.floor(t * 7) % 2) };
     }
 
     case "dead": {
-      return frames("death", 0, 22, t, 2.3);
+      return deathPose(kind, reels.death, t);
     }
 
-    case "idle": {
-      return landed && t < 0.24 ? frames("flame-slam", 11, 18, t, 0.24) : null;
-    }
-
-    case "intro": {
+    case "chase": {
       return null;
     }
 
     default: {
-      return null;
+      const unhandled: never = state;
+      throw new Error("unhandled case", { cause: unhandled });
+    }
+  }
+};
+
+const LAND_TIME = 0.42;
+
+const blowPose = (blow: Blow | undefined, t: number, at: number, through: number, end: number) => {
+  if (!blow) {
+    return null;
+  }
+
+  if (t < at) {
+    return windup(blow, t, at);
+  }
+
+  return t < through
+    ? landing(blow, t - at, through - at)
+    : spent(blow, t - through, Math.max(0.05, end - through));
+};
+
+const dashPose = (blow: Blow | undefined, t: number) => {
+  if (!blow) {
+    return null;
+  }
+
+  return t < CHARGE_AT ? windup(blow, t, CHARGE_AT) : landing(blow, (t - CHARGE_AT) % 0.24, 0.24);
+};
+
+const PROWL = 0.36;
+
+const burrowPose = ({ prowl, rise, sink }: BossReels, t: number) => {
+  if (t < SINK) {
+    return sink ? reel(sink, t, SINK) : null;
+  }
+
+  if (t < ERUPT) {
+    return prowl ? reel(prowl, (t - SINK) % PROWL, PROWL) : null;
+  }
+
+  return rise ? reel(rise, t - ERUPT, 0.55) : null;
+};
+
+const breakPose = ({ clip, last, whole }: BossReels["death"], t: number) =>
+  t < BOSS_BREAKS
+    ? frames(clip, 0, whole, t, BOSS_BREAKS)
+    : frames(clip, whole + 1, last, t - BOSS_BREAKS, 1);
+
+const bossPose = (reels: BossReels, { elapsed: t, state }: BossAction, landed: boolean) => {
+  switch (state) {
+    case "punch": {
+      return blowPose(reels.punch, t, PUNCH_AT, PUNCH_END, PUNCH_DUR);
+    }
+
+    case "wave": {
+      return blowPose(reels.wave, t, WAVE_AT, WAVE_AT + 0.1, WAVE_DUR);
+    }
+
+    case "cast": {
+      return blowPose(reels.cast, t, CAST_AT, CAST_AT + 0.1, CAST_DUR);
+    }
+
+    case "burrow": {
+      return burrowPose(reels, t);
+    }
+
+    case "jump": {
+      return reels.leap ? windup(reels.leap, t, JUMP_AT) : null;
+    }
+
+    case "slam": {
+      return reels.leap ? landing(reels.leap, t, 0.2) : null;
+    }
+
+    case "charge": {
+      return dashPose(reels.charge, t);
+    }
+
+    case "phase": {
+      return reel(reels.rage, t, 0.8);
+    }
+
+    case "hurt": {
+      return reel(reels.hit, t, 0.2);
+    }
+
+    case "dead": {
+      return breakPose(reels.death, t);
+    }
+
+    case "idle": {
+      return landed && reels.leap && t < LAND_TIME ? spent(reels.leap, t, LAND_TIME) : null;
+    }
+
+    case "intro": {
+      return t < INTRO ? reel(reels.spawn, t, reels.spawn.last > 9 ? INTRO : 0.6) : null;
+    }
+
+    default: {
+      const unhandled: never = state;
+      throw new Error("unhandled case", { cause: unhandled });
     }
   }
 };
@@ -226,6 +266,11 @@ export class BossActing {
   private previous: BossState | null = null;
   private previousAge = 0;
   private landed = false;
+  private readonly reels: BossReels;
+
+  constructor(sheet: BossSheet) {
+    this.reels = BOSS_REELS[sheet];
+  }
 
   reset() {
     this.previous = null;
@@ -245,6 +290,6 @@ export class BossActing {
     this.previous = state;
     this.previousAge = t;
 
-    return bossPose(state, t, this.landed);
+    return bossPose(this.reels, action, this.landed);
   }
 }

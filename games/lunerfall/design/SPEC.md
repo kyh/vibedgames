@@ -4,100 +4,94 @@
 
 ## Hook
 
-A TowerFall-fast roguelite crawl through a procedurally-stitched neon shrine.
-Pick one Little warrior; **dash, stomp, and slash** through rooms of minions,
-spend relics at shrine-merchants, descend past bosses. One life per run.
-Solo or **online co-op** (2–4).
+A TowerFall-fast platform survival game on one wide neon shrine-land. Pick one
+Little warrior; **dash, stomp, slash and dive** through whatever steps out of
+the dark, and stay alive **until the moon sets**. Then do it again, worse. One
+life per run. Solo, **online co-op** for two, or a first-to-three duel.
 
 ## References
 
-- **TowerFall Ascension** — movement feel, dash, head-stomp, retrievable
-  arrows, one-hit snap.
-- **Nuclear Throne / Enter the Gungeon** — room-to-room proc-gen crawl,
-  branching exits, room types.
-- **Hades / Dead Cells** — run structure, in-run boons, meta unlocks.
-- **The twist:** TowerFall is a single-arena PvP deathmatch; we keep its _feel_
-  but wrap it in a co-op roguelite crawl. Melee heroes (not just archers) make
-  that wrap sing.
+- **TowerFall Ascension** — movement feel, dash, head-stomp, one-hit snap.
+- **Vampire Survivors / Risk of Rain** — pressure that climbs with the clock.
+- **Hades / Dead Cells** — in-run boons, meta unlocks.
 
 ## Perspective & engine
 
-Side-on 2D pixel platformer. **Phaser** + a hand-rolled fixed-step platformer
-controller (precise TowerFall movement — not arcade-physics mush).
+Side-on 2D pixel platformer. **Phaser** plus a hand-rolled fixed-step platformer
+controller.
 
-## The 30-second loop
+## The loop
 
-Drop into a room → minions spawn from torii gates → dash in, stomp one, combo
-two, dodge the archer's arrow → room clears, doors open → pick an exit
-(💰 merchant / ⚔️ combat / 💀 elite / ❓ mystery) → 4–6 rooms → **boss** →
-descend. Die → back to hub with what you banked.
+**Night:** the moon crosses the sky and is the clock. Rifts open around you in
+surges; enemies climb after you; pieces of the moon fall with a relic, a heart or
+shards inside and burn out if nobody comes. **Omens** make nights differ: a blood
+moon, a vigil at a far beacon, the Fallen hunting you, thunder, a moon shower.
+**Dawn** burns off what is left and banks what the run has earned.
+**Calm:** twenty-eight seconds at the shrine: one drink from the spring, up to
+three relics at prices that rise with the night and with what you own, taken by
+holding down in front of one (so nobody buys by running past). Hold down anywhere
+else to call the night early. The first calm is ten seconds with nothing for sale. **Every fifth night** a boss holds the moon up until it dies, and the map
+turns to the next biome in place.
 
-## Combat model (the TowerFall soul)
+## The map
 
-- **Universal:** run, jump, wall-slide, **dash** (i-frames), **head-stomp** kill.
-- **Lethality:** player has a small **heart pool** (3–4); enemies die in **1–2
-  hits**. Arcade snap, but survivable across a multi-room run.
-- **Per-hero verb** (fixed archetypes, pick one per run):
-  - **Axion** (teal sword) — 3-hit ground combo + super-smash. The comboer.
-  - **Reaper** (pink scythe) — wide slashes + leaping "surprise jump." Reach/leap.
-  - **Riven** (blades) — **smoke teleport blink** + double-slash. Assassin.
-  - **Mooni** (staff) — spin + thrust + **self/ally heal**. Support/tank.
-  - **Salamander** (fire) — fire punch/slam + **retrievable flame-wave
-    projectile**. Ranged bruiser. Also the first boss.
-- **Ranged tension:** projectile heroes have scarce, **retrievable** shots
-  (pick them back up — the TowerFall pickup loop).
+One continuous world, 174 × 48 tiles, no doors and no fades: a central shrine
+with two districts either side, drawn from nine (bridges, canopy, chasm, cliffs,
+hollow, pagoda, shaft, undercroft, ziggurat), shuffled and mirrored by seed. Spring pads throw you up;
+spikes hurt you once, throw you clear, and kill anything you lure into them. Every ledge can be
+reached and left.
 
-## Enemies (crawl bestiary — 80px minions)
+## Combat model
 
-Warrior (melee), Spearman (charge-lunge), Archer (arrows), Bomber (suicide AoE).
-**Boss:** Salamander (flame-wave projectile, slam AoE). More via `vg generate`
-later.
+- **Universal:** run, jump, wall-slide, **dash** (i-frames), **head-stomp**,
+  **dive slam** (down + attack in the air; wider the further you fall).
+- **Lethality:** a small **heart pool** (4); enemies die in **1–2 hits** early on. A
+  hit costs more each time the world turns, and the game says so when it does.
+- **Fair crowds:** a few may attack at once, the rest close in and wait; nothing
+  attacks from off screen; every blow is announced by a glint.
+- **Per-hero verb:** Axion's smash, Reaper's leap, Riven's blink, Mooni's heal,
+  Salamander's flame wave.
 
-## Rooms & proc-gen
+## Enemies
 
-Hand-authored platform **templates**, randomly picked + populated at runtime.
-A run = a small **branching map** of typed rooms; player chooses exits.
-Types: combat/wave, elite, **shrine-merchant** (spend relics), treasure,
-rest/fountain (heal), boss. Torii gates = doors. Teal/magenta neon shrine art.
+Each asks for a different answer, and says so in one line the first night it
+steps out. **Warrior** (1). **Spearman** (2): charges, and turns its point up at
+anyone hanging overhead. **Moth** (3): flies and swoops. **Archer** (4): holds
+high ground. **Bomber** (4): left to its fuse it hurts you; cut down, it flies off
+lit and only hurts the crowd. **Warden** (6): a shield you go behind or dive on.
+**Stormcaller** (6): marks the ground for lightning. **The Fallen** hunts alone on
+its own night. Elites from night 4. One boss per biome (Pyrewyrm, Cinderking,
+Rimewarden, Blightmaw, Void Sovereign), each with its own body, its own moves
+and a life that answers most of what your build can do.
 
-## Win / lose / session
+## Lose / session
 
-- **Lose:** hearts → 0. Permadeath, back to hub.
-- **Win (run):** clear the boss → descend to next biome (endless-ish; MVP = 1
-  biome + boss).
-- **Session:** 5–15 min a run. Pull = unlocks + "one more run."
+Hearts reach 0. No win: the score is kills times the chain, plus the nights
+survived. 5–15 minutes a run.
 
 ## Progression
 
-- **Persistent (hub):** start with 1–2 heroes; unlock the rest + buy permanent
-  shrine perks with currency banked from runs.
-- **In-run:** relics/boons from merchants + shrines, reset on death.
+- **Persistent:** unlock heroes and permanent upgrades with moondust, banked at
+  every dawn.
+- **In-run:** relics from the shrine and the falling moon, lost on death. About half
+  change what a verb does (dives that quake, dashes that cut, blows that arc).
 
 ## Multiplayer
 
-**Online co-op, 2–4 players**, host-authoritative via `@vibedgames/multiplayer`
-(PartyServer). Host simulates world+enemies; clients send inputs + own their
-avatar. Shared dungeon, shared boss, revive downed teammates. Solo = host alone.
-(Online _versus_ explicitly out — our last-write-wins stack fights competitive
-twitch hit-detection.)
+Two players, host-authoritative via `@vibedgames/multiplayer`. Shared map, night,
+hearts and boss; revive a downed partner. Both players see, hear and read the same
+moments: one-off effects go through one table (`src/render/bursts.ts`) that the
+host plays and sends. Your own hero
+wears an arrow, and two of the same hero wear different cloth. The versus duel keeps its own small
+arena.
 
 ## Art / audio direction
 
-- **Art:** the Luneblade pack — chibi neon warriors, near-black stone platforms
-  with teal/magenta neon edges, torii gates + shrines + braziers. Moonlit,
-  moody, high-contrast. Missing pieces (extra bosses, UI, covers) via
-  `vg generate`.
-- **Audio:** taiko/synth hybrid — driving neon-oriental. The 5 that matter:
-  **hit/slash**, **stomp-kill**, **dash whoosh**, **hurt**, **boss roar**.
-
-## Title / slug
-
-**Lunerfall** → `lunerfall.vibedgames.com`.
-
-## MVP cut (first deploy)
-
-IN: solo run; 1 biome; proc-gen room stitching + 4 room types (combat, merchant,
-rest, boss); **1–2 heroes** feeling _great_; 4 minions; Salamander boss; hearts;
-in-run relics; hub with hero-unlock. **Then** layer online co-op.
-OUT of first deploy: all 5 heroes, versus mode, multiple biomes, deep meta tree.
-Ship a solo slice that _feels_ like TowerFall before adding netcode.
+- **Art:** the Luneblade pack: chibi neon warriors, near-black stone with
+  teal/magenta neon edges, torii gates, shrines, lanterns. The characters
+  are the reference: they stay as drawn, with no outline. New minions are cut
+  from them (`tools/foe-sheets.py`). Bosses are never a bigger hero: each is its own
+  creature in the same flat greys, white horns and one accent
+  (`tools/boss-sheets.py`), a step paler so a hero in front still shows. They read because the night behind them is
+  lighter than they are, never because a line runs round them.
+- **Audio:** taiko/synth hybrid, off until asked for.

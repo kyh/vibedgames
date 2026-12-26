@@ -1,10 +1,11 @@
+import type { Omen } from "../data/omens.ts";
 import type { BossState } from "../entities/boss-body.ts";
 import type { EnemyState } from "../entities/enemy-body.ts";
 import type { BodyEdge } from "../entities/player-body.ts";
 
 /** Bump on any incompatible change to this file's formats: it is part of the
  * party room id, so a tab on an older build never shares a run with a newer one. */
-export const WIRE_VERSION = 5;
+export const WIRE_VERSION = 9;
 
 /** Wire order of the enemy FSM states; rows carry the index. */
 export const ENEMY_STATES = [
@@ -16,6 +17,10 @@ export const ENEMY_STATES = [
   "recover",
   "hurt",
   "dead",
+  "stagger",
+  "brace",
+  "plunge",
+  "raise",
 ] as const satisfies readonly EnemyState[];
 
 export const BOSS_STATES = [
@@ -26,12 +31,29 @@ export const BOSS_STATES = [
   "slam",
   "charge",
   "punch",
+  "cast",
+  "burrow",
   "hurt",
   "phase",
   "dead",
 ] as const satisfies readonly BossState[];
 
-export const PROJ_KINDS = ["arrow", "shot", "hazard"] as const;
+/** Everything loose in the world, in wire order: what flies, then what the night drops. */
+export const PROJ_KINDS = [
+  "arrow",
+  "shot",
+  "crescent",
+  "hazard",
+  "rift",
+  "shard",
+  "heart",
+  "meteor",
+  "mark",
+  "cache",
+  "bolt",
+  "beacon",
+  "burst",
+] as const;
 
 export type ProjKind = (typeof PROJ_KINDS)[number];
 
@@ -55,6 +77,11 @@ export interface PlayerPose {
   facing: 1 | -1;
   grounded: boolean;
   dashing: boolean;
+  diving: boolean;
+  /** Sliding down a wall it holds on to. */
+  clinging: boolean;
+  /** Kneeling to call the night. */
+  calling: boolean;
   hurting: boolean;
   dead: boolean;
   downed: boolean;
@@ -90,7 +117,10 @@ export const encodePlayer: (p: PlayerPose) => NetPlayerRow = (p) => [
     bit(p.hurting, 8) +
     bit(p.dead, 16) +
     bit(p.downed, 32) +
-    bit(p.specialActive, 64),
+    bit(p.specialActive, 64) +
+    bit(p.diving, 128) +
+    bit(p.clinging, 256) +
+    bit(p.calling, 512),
   centis(p.iframes),
   p.attackStep,
   p.swingId,
@@ -103,8 +133,11 @@ export const decodePlayer: (row: NetPlayerRow) => PlayerPose = (row) => {
 
   return {
     attackStep,
+    calling: flag(flags, 512),
+    clinging: flag(flags, 256),
     dashing: flag(flags, 4),
     dead: flag(flags, 16),
+    diving: flag(flags, 128),
     downed: flag(flags, 32),
     facing: flag(flags, 1) ? -1 : 1,
     grounded: flag(flags, 2),
@@ -173,6 +206,8 @@ export interface BossPose {
   telegraph: boolean;
   moving: boolean;
   hpFrac: number;
+  /** Where a leap in flight comes down. */
+  land: Readonly<{ x: number; y: number }> | null;
 }
 
 export type NetBossRow = [
@@ -182,6 +217,8 @@ export type NetBossRow = [
   elapsed: number,
   flags: number,
   hp: number,
+  landX: number,
+  landY: number,
 ];
 
 export const encodeBoss: (b: BossPose) => NetBossRow = (b) => [
@@ -189,18 +226,25 @@ export const encodeBoss: (b: BossPose) => NetBossRow = (b) => [
   Math.round(b.y),
   Math.max(0, BOSS_STATES.indexOf(b.state)),
   centis(b.elapsed),
-  bit(b.flip, 1) + bit(b.flash, 2) + bit(b.telegraph, 4) + bit(b.moving, 8),
+  bit(b.flip, 1) +
+    bit(b.flash, 2) +
+    bit(b.telegraph, 4) +
+    bit(b.moving, 8) +
+    bit(b.land !== null, 16),
   Math.round(b.hpFrac * 1000),
+  Math.round(b.land?.x ?? 0),
+  Math.round(b.land?.y ?? 0),
 ];
 
 export const decodeBoss = (row: NetBossRow) => {
-  const [x, y, state, elapsed, flags, hp] = row;
+  const [x, y, state, elapsed, flags, hp, landX, landY] = row;
 
   return {
     elapsed: elapsed / 100,
     flash: flag(flags, 2),
     flip: flag(flags, 1),
     hpFrac: hp / 1000,
+    land: flag(flags, 16) ? { x: landX, y: landY } : null,
     moving: flag(flags, 8),
     state: BOSS_STATES[state] ?? "idle",
     telegraph: flag(flags, 4),
@@ -209,6 +253,7 @@ export const decodeBoss = (row: NetBossRow) => {
   };
 };
 
+/** For a drop, `vx` is its seconds left in hundredths and `vy` the code of its load. */
 export type NetProjRow = [id: number, kind: number, x: number, y: number, vx: number, vy: number];
 
 export type NetEdge = [n: number, tick: number, kind: number, a: number, b: number];
@@ -235,7 +280,9 @@ export const encodeEdge: (n: number, tick: number, edge: BodyEdge | null) => Net
     return [n, tick, code, edge.dir, 0];
   }
 
-  return edge.kind === "spawn" ? [n, tick, code, edge.x, edge.y] : [n, tick, code, 0, 0];
+  return edge.kind === "spawn" || edge.kind === "down"
+    ? [n, tick, code, edge.x, edge.y]
+    : [n, tick, code, 0, 0];
 };
 
 const edgeOf = (kind: EdgeKind, a: number, b: number) => {
@@ -244,6 +291,7 @@ const edgeOf = (kind: EdgeKind, a: number, b: number) => {
       return { dir: a, kind };
     }
 
+    case "down":
     case "spawn": {
       return { kind, x: a, y: b };
     }
@@ -254,7 +302,6 @@ const edgeOf = (kind: EdgeKind, a: number, b: number) => {
 
     case "bounce":
     case "dead":
-    case "down":
     case "revive": {
       return { kind };
     }
@@ -315,9 +362,24 @@ export type NetStatus = {
   maxHearts: number;
   gold: number;
   score: number;
+  /** Shards picked up all run, spent or not. */
+  taken: number;
+  foes: number;
+  bestCombo: number;
+  combo: number;
+  /** What landed the last blow; empty until it has. */
+  by: string;
   biome: number;
-  depth: number;
-  cleared: boolean;
+  night: number;
+  calm: boolean;
+  /** Whole seconds into the phase; a viewer counts on between them. */
+  clock: number;
+  omen: Omen;
+  /** A line for this screen, and how many the host has sent before it. */
+  told: number;
+  tellings: number;
+  /** The rival's life while it hunts, 0..1; null while there is none. */
+  rival: number | null;
   over: boolean;
 };
 
@@ -333,27 +395,11 @@ export type NetInputs = {
   t: number;
 };
 
-export type NetDoor = {
-  index: number;
-  x: number;
-  y: number;
-  type: string;
-  label: string;
-  danger: boolean;
-};
-
+/** The whole map: the seed raises it on every tab alike. */
 export type NetRoom = {
   seq: number;
-  mode: string;
-  type: string;
-  cols: number;
-  rows: number;
-  cells: number[];
-  spawnX: number;
-  spawnY: number;
-  doors: NetDoor[];
-  propKey: string;
-  mustClear: boolean;
+  mode: "coop" | "vs";
+  seed: number;
 };
 
 /** Snapshots name their run with this instead of the 50-character run id. */

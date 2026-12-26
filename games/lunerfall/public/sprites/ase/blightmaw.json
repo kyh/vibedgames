@@ -1,0 +1,904 @@
+{
+  "frames": [
+    {
+      "filename": "blightmaw 0",
+      "frame": { "x": 0, "y": 0, "w": 64, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 89, "w": 64, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "blightmaw 1",
+      "frame": { "x": 65, "y": 0, "w": 64, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 89, "w": 64, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "blightmaw 2",
+      "frame": { "x": 130, "y": 0, "w": 64, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 90, "w": 64, "h": 40 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "blightmaw 3",
+      "frame": { "x": 195, "y": 0, "w": 64, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 91, "w": 64, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "blightmaw 4",
+      "frame": { "x": 260, "y": 0, "w": 64, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 91, "w": 64, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "blightmaw 5",
+      "frame": { "x": 325, "y": 0, "w": 64, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 90, "w": 64, "h": 40 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "blightmaw 6",
+      "frame": { "x": 390, "y": 0, "w": 64, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 89, "w": 64, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "blightmaw 7",
+      "frame": { "x": 455, "y": 0, "w": 64, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 88, "w": 64, "h": 42 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "blightmaw 8",
+      "frame": { "x": 520, "y": 0, "w": 68, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 91, "w": 68, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 9",
+      "frame": { "x": 589, "y": 0, "w": 66, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 88, "w": 66, "h": 42 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 10",
+      "frame": { "x": 656, "y": 0, "w": 67, "h": 46 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 84, "w": 67, "h": 46 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 11",
+      "frame": { "x": 724, "y": 0, "w": 67, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 83, "w": 67, "h": 47 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 12",
+      "frame": { "x": 792, "y": 0, "w": 65, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 86, "w": 65, "h": 44 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 13",
+      "frame": { "x": 858, "y": 0, "w": 66, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 90, "w": 66, "h": 40 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 14",
+      "frame": { "x": 925, "y": 0, "w": 70, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 93, "w": 70, "h": 37 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 15",
+      "frame": { "x": 0, "y": 48, "w": 68, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 92, "w": 68, "h": 38 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 16",
+      "frame": { "x": 69, "y": 48, "w": 64, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 90, "w": 64, "h": 40 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 17",
+      "frame": { "x": 134, "y": 48, "w": 66, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 90, "w": 66, "h": 40 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 18",
+      "frame": { "x": 201, "y": 48, "w": 66, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 80, "y": 83, "w": 66, "h": 47 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 19",
+      "frame": { "x": 268, "y": 48, "w": 68, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 80, "w": 68, "h": 50 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 20",
+      "frame": { "x": 337, "y": 48, "w": 68, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 77, "y": 79, "w": 68, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 21",
+      "frame": { "x": 406, "y": 48, "w": 87, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 78, "w": 87, "h": 52 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 22",
+      "frame": { "x": 494, "y": 48, "w": 81, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 91, "w": 81, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 23",
+      "frame": { "x": 576, "y": 48, "w": 91, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 91, "w": 91, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 24",
+      "frame": { "x": 668, "y": 48, "w": 102, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 93, "y": 91, "w": 102, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 25",
+      "frame": { "x": 771, "y": 48, "w": 64, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 88, "w": 64, "h": 42 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 26",
+      "frame": { "x": 836, "y": 48, "w": 70, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 91, "w": 70, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 27",
+      "frame": { "x": 907, "y": 48, "w": 64, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 83, "w": 64, "h": 47 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 28",
+      "frame": { "x": 0, "y": 101, "w": 70, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 96, "w": 70, "h": 34 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 29",
+      "frame": { "x": 71, "y": 101, "w": 68, "h": 28 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 102, "w": 68, "h": 28 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 30",
+      "frame": { "x": 140, "y": 101, "w": 72, "h": 24 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 106, "w": 72, "h": 24 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 31",
+      "frame": { "x": 213, "y": 101, "w": 72, "h": 21 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 109, "w": 72, "h": 21 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 32",
+      "frame": { "x": 286, "y": 101, "w": 72, "h": 24 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 106, "w": 72, "h": 24 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 33",
+      "frame": { "x": 359, "y": 101, "w": 72, "h": 22 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 108, "w": 72, "h": 22 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 34",
+      "frame": { "x": 432, "y": 101, "w": 72, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 110, "w": 72, "h": 20 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 35",
+      "frame": { "x": 505, "y": 101, "w": 72, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 110, "w": 72, "h": 20 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 36",
+      "frame": { "x": 578, "y": 101, "w": 72, "h": 20 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 110, "w": 72, "h": 20 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 37",
+      "frame": { "x": 651, "y": 101, "w": 108, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 66, "y": 81, "w": 108, "h": 49 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 38",
+      "frame": { "x": 760, "y": 101, "w": 120, "h": 77 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 60, "y": 53, "w": 120, "h": 77 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 39",
+      "frame": { "x": 881, "y": 101, "w": 132, "h": 85 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 54, "y": 45, "w": 132, "h": 85 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 40",
+      "frame": { "x": 0, "y": 187, "w": 142, "h": 87 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 49, "y": 43, "w": 142, "h": 87 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 41",
+      "frame": { "x": 143, "y": 187, "w": 60, "h": 85 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 45, "w": 60, "h": 85 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 42",
+      "frame": { "x": 204, "y": 187, "w": 63, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 51, "w": 63, "h": 79 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 43",
+      "frame": { "x": 268, "y": 187, "w": 65, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 78, "w": 65, "h": 52 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 44",
+      "frame": { "x": 334, "y": 187, "w": 72, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 95, "w": 72, "h": 35 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 45",
+      "frame": { "x": 407, "y": 187, "w": 68, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 90, "w": 68, "h": 40 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 46",
+      "frame": { "x": 476, "y": 187, "w": 64, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 92, "w": 64, "h": 38 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 47",
+      "frame": { "x": 541, "y": 187, "w": 87, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 92, "w": 87, "h": 38 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 48",
+      "frame": { "x": 629, "y": 187, "w": 81, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 64, "y": 89, "w": 81, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 49",
+      "frame": { "x": 711, "y": 187, "w": 86, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 57, "y": 89, "w": 86, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 50",
+      "frame": { "x": 798, "y": 187, "w": 85, "h": 43 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 87, "w": 85, "h": 43 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 51",
+      "frame": { "x": 884, "y": 187, "w": 102, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 81, "w": 102, "h": 49 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 52",
+      "frame": { "x": 0, "y": 275, "w": 106, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 76, "w": 106, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 53",
+      "frame": { "x": 107, "y": 275, "w": 104, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 81, "w": 104, "h": 49 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 54",
+      "frame": { "x": 212, "y": 275, "w": 102, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 88, "w": 102, "h": 42 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 55",
+      "frame": { "x": 315, "y": 275, "w": 66, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 91, "w": 66, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 56",
+      "frame": { "x": 382, "y": 275, "w": 68, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 92, "w": 68, "h": 38 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 57",
+      "frame": { "x": 451, "y": 275, "w": 70, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 93, "w": 70, "h": 37 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 58",
+      "frame": { "x": 522, "y": 275, "w": 80, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 75, "w": 80, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 59",
+      "frame": { "x": 603, "y": 275, "w": 82, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 73, "w": 82, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 60",
+      "frame": { "x": 686, "y": 275, "w": 85, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 75, "w": 85, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 61",
+      "frame": { "x": 772, "y": 275, "w": 86, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 73, "w": 86, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 62",
+      "frame": { "x": 859, "y": 275, "w": 89, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 75, "w": 89, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 63",
+      "frame": { "x": 949, "y": 275, "w": 64, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 89, "w": 64, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 64",
+      "frame": { "x": 0, "y": 333, "w": 64, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 84, "y": 92, "w": 64, "h": 38 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 65",
+      "frame": { "x": 65, "y": 333, "w": 64, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 84, "y": 92, "w": 64, "h": 38 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 66",
+      "frame": { "x": 130, "y": 333, "w": 64, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 89, "w": 64, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 67",
+      "frame": { "x": 195, "y": 333, "w": 108, "h": 49 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 66, "y": 81, "w": 108, "h": 49 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 68",
+      "frame": { "x": 304, "y": 333, "w": 120, "h": 77 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 60, "y": 53, "w": 120, "h": 77 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "blightmaw 69",
+      "frame": { "x": 425, "y": 333, "w": 132, "h": 85 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 54, "y": 45, "w": 132, "h": 85 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 70",
+      "frame": { "x": 558, "y": 333, "w": 142, "h": 87 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 49, "y": 43, "w": 142, "h": 87 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 71",
+      "frame": { "x": 701, "y": 333, "w": 60, "h": 85 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 45, "w": 60, "h": 85 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 72",
+      "frame": { "x": 762, "y": 333, "w": 63, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 51, "w": 63, "h": 79 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 73",
+      "frame": { "x": 826, "y": 333, "w": 65, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 78, "w": 65, "h": 52 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "blightmaw 74",
+      "frame": { "x": 892, "y": 333, "w": 72, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 95, "w": 72, "h": 35 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 75",
+      "frame": { "x": 0, "y": 421, "w": 70, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 93, "w": 70, "h": 37 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 76",
+      "frame": { "x": 71, "y": 421, "w": 80, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 75, "w": 80, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 77",
+      "frame": { "x": 152, "y": 421, "w": 82, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 73, "w": 82, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 78",
+      "frame": { "x": 235, "y": 421, "w": 85, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 75, "w": 85, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 79",
+      "frame": { "x": 321, "y": 421, "w": 86, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 73, "w": 86, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 80",
+      "frame": { "x": 408, "y": 421, "w": 89, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 75, "w": 89, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 81",
+      "frame": { "x": 498, "y": 421, "w": 64, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 89, "w": 64, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 82",
+      "frame": { "x": 563, "y": 421, "w": 64, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 88, "w": 64, "h": 42 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 83",
+      "frame": { "x": 628, "y": 421, "w": 65, "h": 45 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 85, "w": 65, "h": 45 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 84",
+      "frame": { "x": 694, "y": 421, "w": 70, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 93, "w": 70, "h": 37 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 85",
+      "frame": { "x": 765, "y": 421, "w": 74, "h": 35 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 95, "w": 74, "h": 35 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 86",
+      "frame": { "x": 840, "y": 421, "w": 78, "h": 33 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 97, "w": 78, "h": 33 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 87",
+      "frame": { "x": 919, "y": 421, "w": 78, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 82, "y": 99, "w": 78, "h": 31 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "blightmaw 88",
+      "frame": { "x": 0, "y": 479, "w": 78, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 82, "y": 99, "w": 78, "h": 31 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 89",
+      "frame": { "x": 79, "y": 479, "w": 78, "h": 31 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 82, "y": 99, "w": 78, "h": 31 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 90",
+      "frame": { "x": 158, "y": 479, "w": 69, "h": 36 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 94, "w": 69, "h": 36 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 91",
+      "frame": { "x": 228, "y": 479, "w": 77, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 91, "w": 77, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 92",
+      "frame": { "x": 306, "y": 479, "w": 84, "h": 40 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 81, "y": 90, "w": 84, "h": 40 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 93",
+      "frame": { "x": 391, "y": 479, "w": 91, "h": 39 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 77, "y": 91, "w": 91, "h": 39 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 94",
+      "frame": { "x": 483, "y": 479, "w": 98, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 74, "y": 93, "w": 98, "h": 37 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 95",
+      "frame": { "x": 582, "y": 479, "w": 104, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 71, "y": 98, "w": 104, "h": 32 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 96",
+      "frame": { "x": 687, "y": 479, "w": 109, "h": 27 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 69, "y": 103, "w": 109, "h": 27 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "blightmaw 97",
+      "frame": { "x": 797, "y": 479, "w": 103, "h": 18 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 66, "y": 110, "w": 103, "h": 18 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    }
+  ],
+  "meta": {
+    "image": "blightmaw.webp",
+    "size": { "w": 1024, "h": 519 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 7, "direction": "forward" },
+      { "name": "Run", "from": 8, "to": 15, "direction": "forward" },
+      { "name": "Punch", "from": 16, "to": 25, "direction": "forward" },
+      { "name": "Sink", "from": 26, "to": 32, "direction": "forward" },
+      { "name": "Prowl", "from": 33, "to": 36, "direction": "forward" },
+      { "name": "Rise", "from": 37, "to": 45, "direction": "forward" },
+      { "name": "Charge", "from": 46, "to": 54, "direction": "forward" },
+      { "name": "Roar", "from": 55, "to": 63, "direction": "forward" },
+      { "name": "Hit", "from": 64, "to": 66, "direction": "forward" },
+      { "name": "Spawn", "from": 67, "to": 81, "direction": "forward" },
+      { "name": "Death", "from": 82, "to": 97, "direction": "forward" }
+    ]
+  }
+}

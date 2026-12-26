@@ -1,10 +1,9 @@
 import type { Scene } from "phaser";
 
-import { sfx } from "../audio/sfx.ts";
-import { COLORS, TILE } from "../config.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
-import { RARITY_COLOR, RELICS } from "../data/relics.ts";
+import { RELICS } from "../data/relics.ts";
+import { bankSoFar, settleRun } from "../data/run-recap.ts";
 import type { BossBodyCheckpoint } from "../entities/boss-body.ts";
 import type { PlayerBodyCheckpoint } from "../entities/player-body.ts";
 import { Enemy } from "../entities/enemy.ts";
@@ -22,25 +21,27 @@ import type { RunState } from "../state/run-state.ts";
 import { enemyId } from "../state/room-state.ts";
 import { combatState, duelHits, livePlayers, ownerId, seatPlayer } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { impactRing, popText } from "../sys/fx.ts";
 import { checkpointRng, restoreRng } from "../sys/rng.ts";
 import { VersusMatch } from "../sys/versus.ts";
-import type { RunManager } from "../sys/run.ts";
+import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { Combat } from "./combat.ts";
-import type { RoomBuilder } from "./room-builder.ts";
+import { REVIVE_HEARTS } from "./last-stand.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
+import type { Siege } from "./siege.ts";
 import type { VersusFlow } from "./versus-flow.ts";
+import type { WorldBuilder } from "./world-builder.ts";
 
 export interface CheckpointSyncDeps {
   scene: Scene;
   run: RunState;
-  expedition: RunManager;
+  director: Director;
   room: RoomState;
   seat: SeatState;
   banners: BannerHud;
   combat: Combat;
-  rooms: RoomBuilder;
+  builder: WorldBuilder;
+  siege: Siege;
   versus: VersusFlow;
   chrome: SceneChrome;
   hooks: SceneHooks;
@@ -49,12 +50,13 @@ export interface CheckpointSyncDeps {
 export class CheckpointSync {
   private readonly scene: Scene;
   private readonly run: RunState;
-  private readonly expedition: RunManager;
+  private readonly director: Director;
   private readonly room: RoomState;
   private readonly seat: SeatState;
   private readonly banners: BannerHud;
   private readonly combat: Combat;
-  private readonly rooms: RoomBuilder;
+  private readonly builder: WorldBuilder;
+  private readonly siege: Siege;
   private readonly versus: VersusFlow;
   private readonly chrome: SceneChrome;
   private readonly hooks: SceneHooks;
@@ -68,12 +70,13 @@ export class CheckpointSync {
   constructor(deps: CheckpointSyncDeps) {
     this.scene = deps.scene;
     this.run = deps.run;
-    this.expedition = deps.expedition;
+    this.director = deps.director;
     this.room = deps.room;
     this.seat = deps.seat;
     this.banners = deps.banners;
     this.combat = deps.combat;
-    this.rooms = deps.rooms;
+    this.builder = deps.builder;
+    this.siege = deps.siege;
     this.versus = deps.versus;
     this.chrome = deps.chrome;
     this.hooks = deps.hooks;
@@ -107,16 +110,39 @@ export class CheckpointSync {
 
     if (this.run.state === "dead") {
       phase = { elapsed: this.run.deadT, kind: "dead" };
-    } else if (this.run.state === "transition" && this.run.pendingOffer) {
-      phase = {
-        built: this.run.transBuilt,
-        elapsed: this.run.transT,
-        kind: "transition",
-        offer: this.run.pendingOffer.type,
-      };
     }
 
     return phase;
+  }
+
+  private encodePlayers(enemyIds: (set: Set<Enemy>) => number[]) {
+    const players: CheckpointPlayer[] = [];
+
+    for (const pl of livePlayers(this.seat)) {
+      const id = ownerId(this.seat, pl);
+
+      if (id === null || id === "") {
+        continue;
+      }
+
+      const c = combatState(this.seat, pl);
+      players.push({
+        body: pl.body.checkpoint(),
+        combat: {
+          bossSpecial: c.bossSpecial,
+          bossSwing: c.bossSwing,
+          hitSpecial: enemyIds(c.hitSpecial),
+          hitSwing: enemyIds(c.hitSwing),
+          lastSpecial: c.lastSpecial,
+          lastSwing: c.lastSwing,
+        },
+        hero: pl.name,
+        id,
+        versusHits: { ...duelHits(this.seat, pl) },
+      });
+    }
+
+    return players;
   }
 
   /** Everything a takeover needs, stamped `t`: the snapshot it rides with. */
@@ -155,32 +181,7 @@ export class CheckpointSync {
         return id === undefined ? [] : [id];
       });
 
-    const players: CheckpointPlayer[] = [];
-
-    for (const pl of livePlayers(this.seat)) {
-      const id = ownerId(this.seat, pl);
-
-      if (id === null || id === "") {
-        continue;
-      }
-
-      const c = combatState(this.seat, pl);
-      players.push({
-        body: pl.body.checkpoint(),
-        combat: {
-          bossSpecial: c.bossSpecial,
-          bossSwing: c.bossSwing,
-          hitSpecial: enemyIds(c.hitSpecial),
-          hitSwing: enemyIds(c.hitSwing),
-          lastSpecial: c.lastSpecial,
-          lastSwing: c.lastSwing,
-        },
-        hero: pl.name,
-        id,
-        versusHits: { ...duelHits(this.seat, pl) },
-      });
-    }
-
+    const players = this.encodePlayers(enemyIds);
     const playerIds = new Set(players.map((p) => p.id));
 
     const common = {
@@ -193,15 +194,27 @@ export class CheckpointSync {
         x: a.x,
         y: a.y,
       })),
+      beacon: this.room.beacon
+        ? { fill: this.room.beacon.fill, x: this.room.beacon.x, y: this.room.beacon.y }
+        : null,
+      bolts: this.room.bolts.map((b) => ({
+        biome: b.biome,
+        left: b.left,
+        x: b.x,
+        y: b.y,
+      })),
       boss: this.room.boss?.body.checkpoint() ?? null,
       bossDeathAge: this.run.bossDeadT,
-      cleared: this.run.cleared,
       combo: this.run.combo,
       comboTime: this.run.comboT,
+      director: this.director.checkpoint(),
+      dry: this.run.dry,
+      taken: this.run.taken,
+      bare: this.run.bare,
+      tally: { ...this.run.tally },
+      embers: this.run.embers,
       enemies,
-      feature: this.room.feature
-        ? { used: this.room.feature.used, x: this.room.feature.x, y: this.room.feature.y }
-        : null,
+      fountain: this.room.fountain ? { used: this.room.fountain.used } : null,
       freeze: this.run.freeze,
       gold: this.run.gold,
       hazards: this.room.hazards.map((h) => ({
@@ -216,23 +229,34 @@ export class CheckpointSync {
       maxHearts: this.run.maxHearts,
       merchant: this.room.merchantItems.map((m) => ({
         bought: m.bought,
+        price: m.price,
         relic: m.relic.id,
         x: m.x,
         y: m.y,
       })),
       mods: { ...this.run.mods },
+      moonfalls: this.room.moonfalls.map((m) => ({
+        fall: m.fall,
+        landed: m.landed,
+        left: m.left,
+        x: m.x,
+        y: m.y,
+      })),
       nextEnemyId: this.room.nextEnemyId,
       phase: this.phase(),
+      pickups: this.room.pickups.map((p) => ({
+        age: p.age,
+        kind: p.kind,
+        vx: p.vx,
+        vy: p.vy,
+        x: p.x,
+        y: p.y,
+      })),
       players,
       relics: [...this.run.ownedRelics],
+      rifts: this.room.rifts.map((r) => ({ ...r.spawn, left: r.left })),
       rng: checkpointRng(),
       room: this.room.seq,
-      run: {
-        biome: this.expedition.biome,
-        depth: this.expedition.depth,
-        offers: this.run.offers.map((o) => o.type),
-        type: this.expedition.type,
-      },
       runId: auth.runId,
       score: this.run.score,
       seats: { ...this.seat.seats },
@@ -249,6 +273,7 @@ export class CheckpointSync {
             return id !== null && id !== "" && playerIds.has(id) ? [id] : [];
           }),
           life: s.life,
+          look: s.look,
           owner: owner !== null && owner !== "" && playerIds.has(owner) ? owner : null,
           vx: s.vx,
           vy: s.vy,
@@ -293,42 +318,38 @@ export class CheckpointSync {
   adopt(c: ExpeditionCheckpoint, room: NetRoom, own: PlayerBodyCheckpoint | null = null) {
     this.adoptedTerminal = c.phase.kind === "dead" ? structuredClone(c) : null;
     this.seat.mode = c.mode;
-    this.expedition.biome = c.run.biome;
-    this.expedition.depth = c.run.depth;
-    this.expedition.type = c.run.type;
-    this.rooms.buildFromNet(room, c.run.biome);
+    this.director.restore(c.director);
+    this.builder.buildFromNet(room, this.director.biome);
     this.banners.clear();
-    this.room.bossAnnounced = true;
+    this.room.bossAnnounced = c.boss !== null;
+    this.siege.recall(this.director.night + 1);
+    this.builder.setOmen(this.director.phase === "night" ? this.director.omen : "none");
     this.adoptProgress(c);
     this.adoptPlayers(c, own);
     const byEnemyId = this.adoptEnemies(c);
     this.adoptCombat(c, byEnemyId);
 
     if (c.boss) {
-      this.adoptBoss(c.boss, c.run.biome);
+      this.adoptBoss(c.boss, this.director.biome);
+      this.run.bossDeadT = c.bossDeathAge;
     }
 
     this.adoptProjectiles(c, byEnemyId);
-    this.syncRoomFeatures(c, true);
+    this.adoptDrops(c);
+    this.syncShrine(c, true);
     this.run.match = c.mode === "versus" ? new VersusMatch() : null;
 
     if (c.mode === "versus") {
       this.run.match?.restore(c.versus);
     }
 
-    this.room.vsSpawns = [
-      this.room.roomSpawn,
-      { x: this.room.grid.cols * TILE - this.room.roomSpawn.x, y: this.room.roomSpawn.y },
-    ];
     this.adoptLastStand(c);
     this.run.downedNet = null;
     this.run.matchNet = null;
-    this.room.guest.payoff = null;
     this.room.guest.snapT = -1;
     this.adoptPhase(c);
     this.chrome.fadeRect.setAlpha(0);
     this.seat.player.sprite.setVisible(true);
-    this.rooms.setupCamera();
     this.hooks.updateHud();
     this.versus.showAdoptedResult();
     restoreRng(c.rng);
@@ -341,7 +362,6 @@ export class CheckpointSync {
     this.seat.seats = { ...c.seats };
     this.run.mods = { ...c.mods };
     this.run.ownedRelics = new Set(c.relics);
-    this.run.offers = c.run.offers.map((type) => ({ type }));
     this.run.hearts = c.hearts;
     this.run.maxHearts = c.maxHearts;
     this.run.gold = c.gold;
@@ -350,13 +370,11 @@ export class CheckpointSync {
     this.run.comboT = c.comboTime;
     this.run.freeze = c.freeze;
     this.run.acc = c.accumulator;
-    this.run.cleared = c.cleared;
-
-    for (const door of this.room.doors) {
-      door.setActive(c.cleared);
-    }
-
-    this.run.bossDeadT = c.bossDeathAge;
+    this.run.dry = c.dry;
+    this.run.taken = c.taken;
+    this.run.bare = c.bare;
+    this.run.tally = { ...c.tally };
+    this.run.embers = c.embers;
   }
 
   private adoptPlayers(c: ExpeditionCheckpoint, own: PlayerBodyCheckpoint | null) {
@@ -450,7 +468,7 @@ export class CheckpointSync {
   }
 
   private adoptBoss(boss: BossBodyCheckpoint, biome: number) {
-    const view = this.rooms.bossView(boss.x, boss.y, biome);
+    const view = this.builder.bossView(boss.x, boss.y, biome);
     view.body.restore(boss);
     this.room.boss = view;
   }
@@ -473,6 +491,7 @@ export class CheckpointSync {
         s.vy,
         s.dmg,
         s.owner !== null && s.owner !== "" ? (seatPlayer(this.seat, s.owner) ?? null) : null,
+        s.look,
       );
       const view = this.room.shots.at(-1);
 
@@ -507,6 +526,28 @@ export class CheckpointSync {
     }
   }
 
+  private adoptDrops(c: ExpeditionCheckpoint) {
+    for (const { left, ...spawn } of c.rifts) {
+      this.siege.openRift(spawn, left);
+    }
+
+    for (const p of c.pickups) {
+      this.siege.addPickup(p);
+    }
+
+    for (const m of c.moonfalls) {
+      this.siege.addMoonfall(m);
+    }
+
+    for (const b of c.bolts) {
+      this.siege.callBolt(b, b.left, b.biome);
+    }
+
+    if (c.beacon) {
+      this.siege.setBeacon(c.beacon);
+    }
+  }
+
   private adoptLastStand(c: ExpeditionCheckpoint) {
     const downed = c.lastStand ? seatPlayer(this.seat, c.lastStand.id) : undefined;
     this.run.downed =
@@ -520,7 +561,7 @@ export class CheckpointSync {
       !downed &&
       !this.seat.session?.players[c.lastStand.id]
     ) {
-      this.run.hearts = Math.max(this.run.hearts, 1);
+      this.run.hearts = Math.min(this.run.maxHearts, Math.max(this.run.hearts, REVIVE_HEARTS));
     }
   }
 
@@ -532,83 +573,83 @@ export class CheckpointSync {
     }
 
     this.run.deadT = c.phase.kind === "dead" ? c.phase.elapsed : 0;
-    this.run.transT = c.phase.kind === "transition" ? c.phase.elapsed : 0;
-    this.run.transBuilt = c.phase.kind === "transition" && c.phase.built;
-    this.run.pendingOffer = c.phase.kind === "transition" ? { type: c.phase.offer } : null;
 
     if (c.phase.kind === "dead") {
       this.observeTerminal(c);
     }
   }
 
+  /** Pay for the dawns that broke while this player was away from a run they were in. */
+  bankMissed(c: ExpeditionCheckpoint) {
+    if (this.run.since && c.mode === "coop" && c.director.night > this.director.night) {
+      this.run.taken = c.taken;
+      bankSoFar(this.run, c.director.night);
+    }
+  }
+
   observeTerminal(c: ExpeditionCheckpoint) {
-    this.run.runRecap ??= {
-      biome: c.run.biome,
-      depth: c.run.depth,
-      gold: c.gold,
-      hero: this.seat.heroName,
-      kind: "coop-guest",
-    };
+    this.run.runRecap ??= settleRun(
+      this.run,
+      this.director.night,
+      this.run.counts && this.run.since !== null,
+    );
 
     this.run.state = "dead";
     this.run.deadT = c.phase.kind === "dead" ? c.phase.elapsed : 0;
     this.seat.player.sprite.play(`${this.seat.heroName}:death`);
   }
 
-  syncRoomFeatures(c: ExpeditionCheckpoint, baseline: boolean) {
-    for (let i = 0; i < c.merchant.length; i += 1) {
-      const offer = c.merchant[i];
+  /** The shrine as the checkpoint has it: this calm's stock, what was bought, the spring. */
+  syncShrine(c: ExpeditionCheckpoint, baseline: boolean) {
+    const { merchantItems } = this.room;
 
-      if (!offer) {
-        continue;
-      }
+    const same =
+      merchantItems.length === c.merchant.length &&
+      merchantItems.every((m, i) => m.relic.id === c.merchant[i]?.relic) &&
+      (this.room.fountain !== null) === (c.fountain !== null);
 
-      let item = this.room.merchantItems[i];
+    if (!same) {
+      this.restock(c);
 
-      if (!item) {
-        const relic = RELICS.find((r) => r.id === offer.relic);
+      return;
+    }
 
-        if (!relic) {
-          continue;
+    for (const [i, item] of merchantItems.entries()) {
+      const bought = c.merchant[i]?.bought ?? item.bought;
+
+      if (bought && !item.bought && !baseline) {
+        if (this.siege.offerBy(this.seat.player.body) === item) {
+          this.seat.player.body.forgetKneel();
         }
 
-        this.rooms.buildMerchantItem(relic, offer.x, offer.y, offer.bought);
-        item = this.room.merchantItems[i];
+        this.siege.showRelic(item.relic, item.x, item.y - 16);
       }
 
-      if (!item) {
-        continue;
-      }
+      item.bought = bought;
+      item.g.setVisible(!bought);
+    }
 
-      const boughtNow = !item.bought && offer.bought;
-      item.bought = offer.bought;
-      item.g.setVisible(!offer.bought);
+    const { fountain } = this.room;
 
-      if (boughtNow && !baseline) {
-        impactRing(this.scene, item.x, item.y - 16, RARITY_COLOR[item.relic.rarity], 24);
-        popText(this.scene, item.x, item.y - 30, item.relic.name, "#e83fa0");
-        popText(this.scene, item.x, item.y - 12, `⬡ -${item.relic.price}`, "#ffd15c");
-        sfx.pickup("local");
+    if (fountain && c.fountain) {
+      fountain.used = c.fountain.used;
+      fountain.g.setVisible(!fountain.used);
+    }
+  }
+
+  private restock(c: ExpeditionCheckpoint) {
+    this.builder.closeShrine();
+
+    for (const offer of c.merchant) {
+      const relic = RELICS.find((r) => r.id === offer.relic);
+
+      if (relic) {
+        this.builder.buildMerchantItem(relic, offer.x, offer.y, offer.price, offer.bought);
       }
     }
 
-    if (c.feature) {
-      if (!this.room.feature) {
-        this.rooms.buildFeature(c.feature.x, c.feature.y);
-      }
-
-      const f = this.room.feature;
-
-      if (f) {
-        const usedNow = !f.used && c.feature.used;
-        f.used = c.feature.used;
-        f.g.setVisible(!f.used);
-
-        if (usedNow && !baseline) {
-          impactRing(this.scene, f.x, f.y - 14, COLORS.teal, 24);
-          sfx.pickup("local");
-        }
-      }
+    if (c.fountain) {
+      this.builder.buildFountain(c.fountain.used);
     }
   }
 }

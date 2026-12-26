@@ -1,0 +1,949 @@
+{
+  "frames": [
+    {
+      "filename": "cinderking 0",
+      "frame": { "x": 0, "y": 0, "w": 67, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 69, "w": 67, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 110
+    },
+    {
+      "filename": "cinderking 1",
+      "frame": { "x": 68, "y": 0, "w": 67, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 69, "w": 67, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 110
+    },
+    {
+      "filename": "cinderking 2",
+      "frame": { "x": 136, "y": 0, "w": 67, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 69, "w": 67, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 110
+    },
+    {
+      "filename": "cinderking 3",
+      "frame": { "x": 204, "y": 0, "w": 67, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 71, "w": 67, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 110
+    },
+    {
+      "filename": "cinderking 4",
+      "frame": { "x": 272, "y": 0, "w": 67, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 71, "w": 67, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 110
+    },
+    {
+      "filename": "cinderking 5",
+      "frame": { "x": 340, "y": 0, "w": 67, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 71, "w": 67, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 110
+    },
+    {
+      "filename": "cinderking 6",
+      "frame": { "x": 408, "y": 0, "w": 67, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 69, "w": 67, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 110
+    },
+    {
+      "filename": "cinderking 7",
+      "frame": { "x": 476, "y": 0, "w": 67, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 71, "w": 67, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 110
+    },
+    {
+      "filename": "cinderking 8",
+      "frame": { "x": 544, "y": 0, "w": 50, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 69, "w": 50, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 9",
+      "frame": { "x": 595, "y": 0, "w": 55, "h": 62 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 93, "y": 68, "w": 55, "h": 62 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 10",
+      "frame": { "x": 651, "y": 0, "w": 71, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 66, "w": 71, "h": 64 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 11",
+      "frame": { "x": 723, "y": 0, "w": 83, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 79, "y": 70, "w": 83, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 12",
+      "frame": { "x": 807, "y": 0, "w": 87, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 77, "y": 70, "w": 87, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 13",
+      "frame": { "x": 895, "y": 0, "w": 79, "h": 62 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 81, "y": 68, "w": 79, "h": 62 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 14",
+      "frame": { "x": 0, "y": 65, "w": 63, "h": 64 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 66, "w": 63, "h": 64 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 15",
+      "frame": { "x": 64, "y": 65, "w": 52, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 70, "w": 52, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 16",
+      "frame": { "x": 117, "y": 65, "w": 72, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 82, "y": 70, "w": 72, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 17",
+      "frame": { "x": 190, "y": 65, "w": 77, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 77, "y": 71, "w": 77, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 18",
+      "frame": { "x": 268, "y": 65, "w": 80, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 74, "y": 70, "w": 80, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 19",
+      "frame": { "x": 349, "y": 65, "w": 81, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 73, "y": 72, "w": 81, "h": 58 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 20",
+      "frame": { "x": 431, "y": 65, "w": 83, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 71, "w": 83, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 21",
+      "frame": { "x": 515, "y": 65, "w": 72, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 71, "w": 72, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 22",
+      "frame": { "x": 588, "y": 65, "w": 79, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 71, "w": 79, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 23",
+      "frame": { "x": 668, "y": 65, "w": 90, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 71, "w": 90, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 24",
+      "frame": { "x": 759, "y": 65, "w": 57, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 69, "w": 57, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 25",
+      "frame": { "x": 817, "y": 65, "w": 65, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 71, "w": 65, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 26",
+      "frame": { "x": 883, "y": 65, "w": 71, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 76, "w": 71, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 27",
+      "frame": { "x": 0, "y": 130, "w": 75, "h": 65 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 65, "w": 75, "h": 65 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 28",
+      "frame": { "x": 76, "y": 130, "w": 75, "h": 69 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 61, "w": 75, "h": 69 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 29",
+      "frame": { "x": 152, "y": 130, "w": 75, "h": 75 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 55, "w": 75, "h": 75 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 30",
+      "frame": { "x": 228, "y": 130, "w": 71, "h": 103 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 27, "w": 71, "h": 103 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 31",
+      "frame": { "x": 300, "y": 130, "w": 71, "h": 112 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 18, "w": 71, "h": 112 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 32",
+      "frame": { "x": 372, "y": 130, "w": 73, "h": 121 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 9, "w": 73, "h": 121 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 33",
+      "frame": { "x": 446, "y": 130, "w": 71, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 79, "w": 71, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 34",
+      "frame": { "x": 518, "y": 130, "w": 67, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 72, "w": 67, "h": 58 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 35",
+      "frame": { "x": 586, "y": 130, "w": 61, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 71, "w": 61, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 36",
+      "frame": { "x": 648, "y": 130, "w": 55, "h": 62 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 68, "w": 55, "h": 62 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 37",
+      "frame": { "x": 704, "y": 130, "w": 49, "h": 67 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 63, "w": 49, "h": 67 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 38",
+      "frame": { "x": 754, "y": 130, "w": 49, "h": 70 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 90, "y": 60, "w": 49, "h": 70 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 39",
+      "frame": { "x": 804, "y": 130, "w": 78, "h": 56 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 104, "y": 74, "w": 78, "h": 56 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 40",
+      "frame": { "x": 883, "y": 130, "w": 93, "h": 56 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 104, "y": 74, "w": 93, "h": 56 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 41",
+      "frame": { "x": 0, "y": 252, "w": 104, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 73, "w": 104, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 42",
+      "frame": { "x": 105, "y": 252, "w": 60, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 70, "w": 60, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 43",
+      "frame": { "x": 166, "y": 252, "w": 67, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 71, "w": 67, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 44",
+      "frame": { "x": 234, "y": 252, "w": 69, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 98, "y": 73, "w": 69, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 45",
+      "frame": { "x": 304, "y": 252, "w": 69, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 98, "y": 76, "w": 69, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 46",
+      "frame": { "x": 374, "y": 252, "w": 78, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 75, "w": 78, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 47",
+      "frame": { "x": 453, "y": 252, "w": 81, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 77, "w": 81, "h": 53 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 48",
+      "frame": { "x": 535, "y": 252, "w": 97, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 62, "y": 72, "w": 97, "h": 58 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 49",
+      "frame": { "x": 633, "y": 252, "w": 97, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 62, "y": 71, "w": 97, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 50",
+      "frame": { "x": 731, "y": 252, "w": 97, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 62, "y": 71, "w": 97, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 51",
+      "frame": { "x": 829, "y": 252, "w": 97, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 62, "y": 72, "w": 97, "h": 58 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 52",
+      "frame": { "x": 927, "y": 252, "w": 67, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 73, "w": 67, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 53",
+      "frame": { "x": 0, "y": 313, "w": 73, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 84, "y": 76, "w": 73, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 54",
+      "frame": { "x": 74, "y": 313, "w": 75, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 76, "w": 75, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 55",
+      "frame": { "x": 150, "y": 313, "w": 57, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 71, "w": 57, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 56",
+      "frame": { "x": 208, "y": 313, "w": 57, "h": 67 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 63, "w": 57, "h": 67 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 57",
+      "frame": { "x": 266, "y": 313, "w": 49, "h": 107 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 23, "w": 49, "h": 107 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 58",
+      "frame": { "x": 316, "y": 313, "w": 96, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 76, "w": 96, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 59",
+      "frame": { "x": 413, "y": 313, "w": 111, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 75, "w": 111, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 60",
+      "frame": { "x": 525, "y": 313, "w": 121, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 73, "w": 121, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 61",
+      "frame": { "x": 647, "y": 313, "w": 67, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 73, "w": 67, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 62",
+      "frame": { "x": 715, "y": 313, "w": 71, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 85, "y": 72, "w": 71, "h": 58 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 63",
+      "frame": { "x": 787, "y": 313, "w": 73, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 84, "y": 73, "w": 73, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 64",
+      "frame": { "x": 861, "y": 313, "w": 75, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 71, "w": 75, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 65",
+      "frame": { "x": 937, "y": 313, "w": 85, "h": 94 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 36, "w": 85, "h": 94 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 66",
+      "frame": { "x": 0, "y": 421, "w": 85, "h": 98 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 32, "w": 85, "h": 98 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 67",
+      "frame": { "x": 86, "y": 421, "w": 85, "h": 96 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 34, "w": 85, "h": 96 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 68",
+      "frame": { "x": 172, "y": 421, "w": 85, "h": 97 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 33, "w": 85, "h": 97 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 69",
+      "frame": { "x": 258, "y": 421, "w": 85, "h": 98 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 32, "w": 85, "h": 98 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 70",
+      "frame": { "x": 344, "y": 421, "w": 67, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 69, "w": 67, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 71",
+      "frame": { "x": 412, "y": 421, "w": 68, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 81, "y": 70, "w": 68, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "cinderking 72",
+      "frame": { "x": 481, "y": 421, "w": 68, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 81, "y": 70, "w": 68, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 73",
+      "frame": { "x": 550, "y": 421, "w": 67, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 69, "w": 67, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "cinderking 74",
+      "frame": { "x": 618, "y": 421, "w": 54, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 92, "y": 98, "w": 54, "h": 32 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 75",
+      "frame": { "x": 673, "y": 421, "w": 67, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 80, "w": 67, "h": 50 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 76",
+      "frame": { "x": 741, "y": 421, "w": 67, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 70, "w": 67, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 77",
+      "frame": { "x": 809, "y": 421, "w": 71, "h": 63 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 67, "w": 71, "h": 63 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 78",
+      "frame": { "x": 881, "y": 421, "w": 67, "h": 47 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 83, "w": 67, "h": 47 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 79",
+      "frame": { "x": 949, "y": 421, "w": 67, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 72, "w": 67, "h": 58 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 80",
+      "frame": { "x": 0, "y": 520, "w": 67, "h": 60 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 70, "w": 67, "h": 60 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 81",
+      "frame": { "x": 68, "y": 520, "w": 85, "h": 94 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 36, "w": 85, "h": 94 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 82",
+      "frame": { "x": 154, "y": 520, "w": 85, "h": 98 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 32, "w": 85, "h": 98 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 83",
+      "frame": { "x": 240, "y": 520, "w": 85, "h": 96 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 34, "w": 85, "h": 96 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 84",
+      "frame": { "x": 326, "y": 520, "w": 85, "h": 97 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 33, "w": 85, "h": 97 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 85",
+      "frame": { "x": 412, "y": 520, "w": 85, "h": 98 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 32, "w": 85, "h": 98 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 86",
+      "frame": { "x": 498, "y": 520, "w": 67, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 69, "w": 67, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "cinderking 87",
+      "frame": { "x": 566, "y": 520, "w": 72, "h": 61 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 82, "y": 69, "w": 72, "h": 61 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 88",
+      "frame": { "x": 639, "y": 520, "w": 73, "h": 59 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 81, "y": 71, "w": 73, "h": 59 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 89",
+      "frame": { "x": 713, "y": 520, "w": 67, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 76, "w": 67, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 90",
+      "frame": { "x": 781, "y": 520, "w": 67, "h": 48 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 82, "w": 67, "h": 48 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 91",
+      "frame": { "x": 849, "y": 520, "w": 75, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 83, "y": 86, "w": 75, "h": 44 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 92",
+      "frame": { "x": 925, "y": 520, "w": 77, "h": 43 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 82, "y": 87, "w": 77, "h": 43 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "cinderking 93",
+      "frame": { "x": 0, "y": 619, "w": 77, "h": 43 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 82, "y": 87, "w": 77, "h": 43 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 94",
+      "frame": { "x": 78, "y": 619, "w": 77, "h": 43 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 82, "y": 87, "w": 77, "h": 43 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 95",
+      "frame": { "x": 156, "y": 619, "w": 98, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 68, "y": 79, "w": 98, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 96",
+      "frame": { "x": 255, "y": 619, "w": 110, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 75, "w": 110, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 97",
+      "frame": { "x": 366, "y": 619, "w": 123, "h": 56 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 51, "y": 74, "w": 123, "h": 56 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 98",
+      "frame": { "x": 490, "y": 619, "w": 132, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 44, "y": 76, "w": 132, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 99",
+      "frame": { "x": 623, "y": 619, "w": 141, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 38, "y": 79, "w": 141, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 100",
+      "frame": { "x": 765, "y": 619, "w": 116, "h": 46 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 56, "y": 84, "w": 116, "h": 46 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 101",
+      "frame": { "x": 882, "y": 619, "w": 85, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 89, "y": 90, "w": 85, "h": 38 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "cinderking 102",
+      "frame": { "x": 0, "y": 676, "w": 89, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 96, "w": 89, "h": 34 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    }
+  ],
+  "meta": {
+    "image": "cinderking.webp",
+    "size": { "w": 1024, "h": 710 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 7, "direction": "forward" },
+      { "name": "Run", "from": 8, "to": 15, "direction": "forward" },
+      { "name": "Punch", "from": 16, "to": 24, "direction": "forward" },
+      { "name": "Cast", "from": 25, "to": 34, "direction": "forward" },
+      { "name": "Wave", "from": 35, "to": 43, "direction": "forward" },
+      { "name": "Charge", "from": 44, "to": 51, "direction": "forward" },
+      { "name": "Leap", "from": 52, "to": 61, "direction": "forward" },
+      { "name": "Roar", "from": 62, "to": 70, "direction": "forward" },
+      { "name": "Hit", "from": 71, "to": 73, "direction": "forward" },
+      { "name": "Spawn", "from": 74, "to": 86, "direction": "forward" },
+      { "name": "Death", "from": 87, "to": 102, "direction": "forward" }
+    ]
+  }
+}

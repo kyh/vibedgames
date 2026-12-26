@@ -1,4 +1,4 @@
-import { controlGroups, createPauseShell } from "@repo/embed";
+import { controlGroups, createPauseShell, resumeGame } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 import { sfx } from "./audio/sfx.ts";
 import { CONTROLS } from "./controls.ts";
@@ -39,7 +39,7 @@ const CSS = `
   justify-content: center;
   padding: 20px;
   color: #f4f7fb;
-  font-family: "Courier New", ui-monospace, Menlo, monospace;
+  font-family: "Luner Pixel", monospace;
   text-align: center;
   /* Moonlit night scrim — bluer at the top of the sky, near-black at the
      ground, translucent enough that a live co-op/versus arena reads through. */
@@ -75,14 +75,16 @@ const CSS = `
 }
 .lf-pause-panel {
   position: relative;
-  max-width: min(92vw, 460px);
-  max-height: min(86vh, 640px);
+  box-sizing: border-box;
+  width: min(100%, 520px);
+  zoom: var(--ui, 1);
+  max-height: 100%;
   overflow-y: auto;
-  padding: 20px 30px 22px;
+  padding: clamp(12px, 4vh, 28px) clamp(16px, 4vw, 32px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: clamp(8px, 2.6vh, 18px);
   background: linear-gradient(180deg, rgba(15, 21, 34, 0.96), rgba(8, 11, 18, 0.96));
   /* Chunky pixel border: steel-blue wall, night gap, faint teal rim — then a
      hard (unblurred) drop like a sprite's cast shadow. */
@@ -125,112 +127,117 @@ const CSS = `
   to { transform: translateY(-3px); }
 }
 .lf-pause-title {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: 0.42em;
-  text-indent: 0.42em;
+  font-size: 32px;
+  line-height: 1;
   color: #34e5c8;
 }
-.lf-pause-sub {
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  color: #8b95a1;
-  text-wrap: balance;
+#lf-pause.lf-pause-live { background: rgba(5, 7, 11, 0.3); }
+.lf-pause-live .lf-pause-stars { display: none; }
+.lf-pause-note {
+  font-size: 16px;
+  line-height: 1.2;
+  color: #ffd15c;
 }
 .lf-pause-controls {
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  width: 100%;
+  display: grid;
+  gap: 12px;
 }
 .lf-pause-method {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 9px;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
+  font-size: 12px;
   text-transform: uppercase;
-  color: #59636f;
-}
-.lf-pause-method::before,
-.lf-pause-method::after {
-  content: "";
-  height: 2px;
-  width: 22px;
-  background: #1e2733;
+  color: #8b95a1;
 }
 .lf-pause-rows {
   display: grid;
-  grid-template-columns: auto auto;
-  gap: 5px 12px;
+  grid-template-columns: repeat(2, max-content 1fr);
+  gap: 8px 10px;
   align-items: center;
-  justify-content: center;
-  margin-top: 4px;
+  margin-top: 8px;
 }
 .lf-pause-key {
   justify-self: end;
-  padding: 2px 7px;
+  padding: 3px 7px 5px;
   border: 2px solid #33445e;
   background: #141922;
   box-shadow: inset 0 -2px 0 #0a0c11; /* pixel key-cap bevel */
   color: #ffd15c;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 12px;
   white-space: nowrap;
 }
 .lf-pause-action {
   justify-self: start;
   text-align: left;
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: #b8c1cc;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #d8dee6;
 }
-.lf-pause-resume {
-  margin-top: 8px;
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  color: #34e5c8;
-  animation: lf-pause-pulse 1.5s ease-in-out infinite;
+.lf-pause-buttons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+  width: 100%;
 }
-/* Sound toggle (mounted by the shell after the panel) — same pixel plank. */
+.lf-pause-buttons button {
+  min-height: 48px;
+  padding: 8px 14px 12px;
+  border: 4px solid #070b13;
+  border-radius: 0;
+  background: #26364b;
+  box-shadow:
+    inset 3px 3px #627c99,
+    inset -4px -5px #142031;
+  color: #f1f5fa;
+  font: 16px "Luner Pixel", monospace;
+  cursor: pointer;
+}
+.lf-pause-buttons .lf-pause-resume {
+  background: #34e5c8;
+  box-shadow:
+    inset 3px 3px #b5ffdf,
+    inset -4px -5px #148976;
+  color: #072923;
+}
+.lf-pause-buttons button:hover { filter: brightness(1.14); }
+.lf-pause-buttons button:focus-visible { outline: 3px solid #ffd15c; outline-offset: 2px; }
 #lf-pause .vg-pause-sound {
-  flex: none;
-  margin-top: 18px;
-  padding: 8px 16px;
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  margin: 0;
+  zoom: var(--ui, 1);
   border-radius: 0;
   background: rgba(11, 14, 20, 0.92);
   border: 2px solid #33445e;
   box-shadow: 0 0 0 2px #05070b, 3px 4px 0 rgba(0, 0, 0, 0.45);
-  font: 700 11px "Courier New", ui-monospace, Menlo, monospace;
-  letter-spacing: 0.14em;
+  font: 12px "Luner Pixel", monospace;
   text-transform: uppercase;
   color: #d8dee6;
 }
-#lf-pause .vg-pause-sound:active { background: rgba(52, 229, 200, 0.3); }
-.lf-pause-resume::before { content: "✦ "; color: #ffd15c; }
-.lf-pause-resume::after { content: " ✦"; color: #ffd15c; }
-@keyframes lf-pause-pulse {
-  50% { opacity: 0.35; }
+@media (min-height: 640px) and (min-width: 640px) {
+  .lf-pause-key, .lf-pause-action, .lf-pause-method { font-size: 16px; }
 }
-/* Bigger legible rows on touch devices. */
-@media (pointer: coarse) {
-  .lf-pause-key, .lf-pause-action { font-size: 13px; }
-  .lf-pause-sub { font-size: 12px; }
+@media (max-height: 520px) {
+  #lf-pause { padding: 10px; }
+  .lf-pause-panel { min-height: 100%; justify-content: center; }
+  .lf-pause-moon { display: none; }
+  .lf-pause-title { font-size: 24px; }
+  .lf-pause-rows { gap: 5px 10px; }
+  #lf-pause .vg-pause-sound {
+    top: 25px;
+    bottom: auto;
+    left: max(25px, calc(50% - 245px));
+  }
 }
-/* Short viewports (landscape phones): tighten the vertical chrome so the
-   whole panel — moon to resume hint — fits without scrolling. */
-@media (max-height: 480px) {
-  .lf-pause-panel { padding: 12px 24px 14px; gap: 7px; }
-  .lf-pause-title { font-size: 18px; }
-  .lf-pause-controls { margin-top: 2px; gap: 6px; }
-  .lf-pause-rows { gap: 3px 10px; margin-top: 2px; }
-  .lf-pause-resume { margin-top: 4px; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #lf-pause { display: none; }
+}
+@media (max-width: 480px) {
+  .lf-pause-rows { grid-template-columns: max-content 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lf-pause-stars, .lf-pause-stars::after, .lf-pause-moon, .lf-pause-resume {
+  .lf-pause-stars, .lf-pause-stars::after, .lf-pause-moon {
     animation: none;
   }
 }
@@ -247,8 +254,23 @@ const el = (tag: string, className: string, text?: string) => {
   return node;
 };
 
-const renderPanel = (overlay: HTMLElement) => {
+const button = (className: string, text: string, act: () => void) => {
+  const node = document.createElement("button");
+  node.type = "button";
+  node.className = className;
+  node.textContent = text;
+  node.addEventListener("click", act);
+
+  return node;
+};
+
+/** The way out of what is paused, what it is called there, and whether it plays on behind the menu. */
+export type PauseExit = Readonly<{ label: string; act: () => void; live: string | null }>;
+
+const renderPanel = (overlay: HTMLElement, exit: PauseExit | null) => {
   overlay.id = "lf-pause";
+  const live = exit?.live ?? null;
+  overlay.classList.toggle("lf-pause-live", live !== null);
   const coarse = window.matchMedia("(pointer: coarse)").matches;
 
   overlay.append(el("span", "lf-pause-stars"));
@@ -261,9 +283,12 @@ const renderPanel = (overlay: HTMLElement) => {
 
   panel.append(
     el("span", "lf-pause-moon"),
-    el("div", "lf-pause-title", "PAUSED"),
-    el("div", "lf-pause-sub", "the moon holds its breath"),
+    el("div", "lf-pause-title", live === null ? "PAUSED" : "MENU"),
   );
+
+  if (live !== null) {
+    panel.append(el("div", "lf-pause-note", live));
+  }
 
   const groups = controlGroups(CONTROLS, { coarse });
 
@@ -288,9 +313,10 @@ const renderPanel = (overlay: HTMLElement) => {
       }
 
       for (const [action, inputs] of byAction) {
+        const keys = inputs.join(" / ");
         rows.append(
-          el("span", "lf-pause-key", inputs.join(" / ")),
-          el("span", "lf-pause-action", action),
+          el("span", "lf-pause-key", keys),
+          el("span", "lf-pause-action", keys === action.toUpperCase() ? "" : action),
         );
       }
 
@@ -300,13 +326,26 @@ const renderPanel = (overlay: HTMLElement) => {
     panel.append(controls);
   }
 
-  panel.append(
-    el(
-      "div",
-      "lf-pause-resume",
-      coarse ? "tap to resume the descent" : "click or any key to resume",
-    ),
-  );
+  const buttons = el("div", "lf-pause-buttons");
+  buttons.append(button("lf-pause-resume", "RESUME", resumeGame));
+
+  if (exit) {
+    let asked = false;
+
+    const leave = button("", exit.label, () => {
+      if (asked) {
+        resumeGame();
+        exit.act();
+      } else {
+        asked = true;
+        leave.textContent = "SURE?";
+      }
+    });
+
+    buttons.append(leave);
+  }
+
+  panel.append(buttons);
   overlay.append(panel);
 };
 
@@ -315,7 +354,7 @@ const renderPanel = (overlay: HTMLElement) => {
  * manifest fresh on every show(), so plugging a pad in mid-run adds its rows
  * on the next pause.
  */
-export const createLunerfallPauseOverlay = () =>
+export const createLunerfallPauseOverlay = (exitOf: () => PauseExit | null) =>
   createPauseShell({
     css: CSS,
     fadeMs: 220,
@@ -331,6 +370,8 @@ export const createLunerfallPauseOverlay = () =>
         }
       },
     },
-    render: renderPanel,
+    render: (overlay) => {
+      renderPanel(overlay, exitOf());
+    },
     styleId: STYLE_ID,
   });

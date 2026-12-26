@@ -1,5 +1,3 @@
-import type { GameObjects, Scene } from "phaser";
-
 import { sfx } from "../audio/sfx.ts";
 import { COLORS } from "../config.ts";
 import type { Player } from "../entities/player.ts";
@@ -10,54 +8,50 @@ import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { duelHits, inputDriven, livePlayers, ownerId, seatPlayer } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
-import { hitSpark, impactRing, popText } from "../sys/fx.ts";
-import { VS_HEARTS, VS_WIN_SCORE, vsPhaseFrozen } from "../sys/versus.ts";
+import { vsPhaseFrozen } from "../sys/versus.ts";
 import type { VsSide } from "../sys/versus.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { Combat, DuelTarget } from "./combat.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
-
-const paint = (text: GameObjects.Text, value: string, color: string) => {
-  text.setText(value);
-
-  if (text.style.color !== color) {
-    text.setColor(color);
-  }
-};
+import type { Siege } from "./siege.ts";
 
 export interface VersusFlowDeps {
-  scene: Scene;
   run: RunState;
   room: RoomState;
   seat: SeatState;
   banners: BannerHud;
   combat: Combat;
+  siege: Siege;
   chrome: SceneChrome;
   touch: boolean;
+  party: string;
   hooks: SceneHooks;
 }
 
 export class VersusFlow implements DuelTarget {
-  private readonly scene: Scene;
   private readonly run: RunState;
   private readonly room: RoomState;
   private readonly seat: SeatState;
   private readonly banners: BannerHud;
   private readonly combat: Combat;
+  private readonly siege: Siege;
   private readonly chrome: SceneChrome;
   private readonly touch: boolean;
+  private readonly party: string;
   private readonly hooks: SceneHooks;
   opponentGone = false;
+  private offered = false;
 
   constructor(deps: VersusFlowDeps) {
-    this.scene = deps.scene;
     this.run = deps.run;
     this.room = deps.room;
     this.seat = deps.seat;
     this.banners = deps.banners;
     this.combat = deps.combat;
+    this.siege = deps.siege;
     this.chrome = deps.chrome;
     this.touch = deps.touch;
+    this.party = deps.party;
     this.hooks = deps.hooks;
   }
 
@@ -79,6 +73,12 @@ export class VersusFlow implements DuelTarget {
     );
   }
 
+  /** Alone in the arena: how to be joined, and how to go. */
+  sayWaiting(head: string) {
+    const leave = this.touch ? "EXIT: LEAVE" : "ESC: LEAVE";
+    this.banners.show(`${head}\nROOM ${this.party}  -  ${leave}`, 600_000, "critical");
+  }
+
   applyNet(v: NetVersus | null) {
     const prev = this.run.matchNet;
     this.run.matchNet = v;
@@ -89,18 +89,15 @@ export class VersusFlow implements DuelTarget {
 
     if (v.phase === "countdown") {
       this.banners.show(v.round === 1 ? "ROUND 1" : `ROUND ${v.round}`, 1100, "critical");
+      sfx.door("local");
     } else if (v.phase === "fighting") {
       this.banners.show("FIGHT!", 700, "critical");
       sfx.bossRoar();
     } else if (v.phase === "roundEnd") {
-      this.banners.show(`${this.name(v.winner)} TAKES THE ROUND`, 1500, "critical");
+      this.banners.show(this.roundLine(v.winner), 1500, "critical");
       sfx.die();
     } else if (v.phase === "matchEnd") {
-      this.banners.show(
-        `${this.name(v.winner)} WINS THE MATCH  ·  ${this.rematchHint()}`,
-        60_000,
-        "critical",
-      );
+      this.sayEnd(v);
     }
   }
 
@@ -108,11 +105,7 @@ export class VersusFlow implements DuelTarget {
     const match = this.seat.role === "guest" ? this.run.matchNet : this.run.match?.encode();
 
     if (match?.phase === "matchEnd") {
-      this.banners.show(
-        `${this.name(match.winner)} WINS THE MATCH  ·  ${this.rematchHint()}`,
-        60_000,
-        "critical",
-      );
+      this.sayEnd(match);
     }
   }
 
@@ -123,6 +116,7 @@ export class VersusFlow implements DuelTarget {
       return;
     }
 
+    this.siege.ageBursts(dt);
     const trans = vs.step(dt);
 
     if (trans === "fight") {
@@ -133,11 +127,7 @@ export class VersusFlow implements DuelTarget {
       this.banners.show(`ROUND ${vs.round}`, 1100, "critical");
       sfx.door("local");
     } else if (trans === "matchEnd") {
-      this.banners.show(
-        `${this.name(vs.winner)} WINS THE MATCH  ·  ${this.rematchHint()}`,
-        60_000,
-        "critical",
-      );
+      this.sayEnd(vs);
     }
 
     for (const pl of livePlayers(this.seat)) {
@@ -203,24 +193,34 @@ export class VersusFlow implements DuelTarget {
       seq.special = att.body.specialId;
     }
 
-    this.intents(att);
+    this.intents(att, vic);
 
     if (att.body.vy > 20 && !vic.body.dead) {
       this.stomp(att, vic);
     }
   }
 
-  private intents(att: Player) {
+  private intents(att: Player, vic: Player) {
     if (att.body.pendingShot) {
       const s = att.body.pendingShot;
       this.combat.spawnShot(s.x, s.y, s.vx, s.vy, s.dmg, att);
       att.body.pendingShot = null;
     }
 
+    if (att.body.pendingSlam !== null) {
+      const reach = this.combat.slamReach(att.body.pendingSlam);
+      const near = Math.abs(vic.body.x - att.body.x) < reach + 6;
+
+      if (near && Math.abs(vic.body.y - att.body.y) < 16 && !vic.body.dead) {
+        this.hurt(vic, 1, Math.sign(vic.body.x - att.body.x) || 1);
+      }
+
+      att.body.pendingSlam = null;
+    }
+
     if (att.body.pendingHeal > 0) {
-      this.run.match?.heal(this.side(att), att.body.pendingHeal);
-      popText(this.scene, att.body.x, att.body.y - 26, "+HP", "#34e5c8");
-      sfx.heal(att === this.seat.player ? "local" : "routine");
+      const gained = this.run.match?.heal(this.side(att), att.body.pendingHeal) ?? 0;
+      this.siege.burst("mend", att.body.x, att.body.y - 14, gained);
       att.body.pendingHeal = 0;
       this.hooks.updateHud();
     }
@@ -248,9 +248,7 @@ export class VersusFlow implements DuelTarget {
     }
 
     this.run.freeze = Math.max(this.run.freeze, 0.06);
-    hitSpark(this.scene, vic.x, vic.y - 11, COLORS.magenta, 8);
-    sfx.hit();
-    this.hooks.shake(80, 0.005);
+    this.siege.burst("duel", vic.x, vic.y - 11, dir);
     const ended = vs.damage(this.side(vic), dmg);
     this.hooks.updateHud();
 
@@ -270,10 +268,9 @@ export class VersusFlow implements DuelTarget {
 
     loser.body.die();
     this.run.freeze = Math.max(this.run.freeze, 0.12);
-    this.hooks.shake(260, 0.014);
-    impactRing(this.scene, loser.x, loser.y - 11, COLORS.magenta, 36);
+    this.siege.burst("fell", loser.x, loser.y - 11);
     sfx.die();
-    this.banners.show(`${this.name(vs.winner)} TAKES THE ROUND`, 1500, "critical");
+    this.banners.show(this.roundLine(vs.winner), 1500, "critical");
     this.hooks.updateHud();
   }
 
@@ -291,7 +288,14 @@ export class VersusFlow implements DuelTarget {
     if (this.seat.session) {
       const id = this.seat.seats[side];
 
-      return id !== null && id !== "" ? seatPlayer(this.seat, id) : undefined;
+      if (id !== null && id !== "") {
+        return seatPlayer(this.seat, id);
+      }
+
+      const other = this.seat.seats[side === "host" ? "guest" : "host"];
+      const seated = other === this.seat.session.playerId;
+
+      return this.seat.role === "guest" && !seated ? this.seat.player : undefined;
     }
 
     if (this.seat.role === "guest") {
@@ -301,8 +305,44 @@ export class VersusFlow implements DuelTarget {
     return side === "host" ? this.seat.player : this.seat.remote;
   }
 
+  /** This screen's fighter has the right-hand card. */
+  get onRight() {
+    return this.duelist("guest") === this.seat.player;
+  }
+
+  /** Nobody is left to fight, so walking out costs nothing. */
+  get settled() {
+    const phase = this.seat.role === "guest" ? this.run.matchNet?.phase : this.run.match?.phase;
+
+    return phase === undefined || phase === "matchEnd" || phase === "waiting" || !this.seat.remote;
+  }
+
   private rematchHint() {
-    return this.touch ? "ATK REMATCH · EXIT HUB" : "J REMATCH · ESC HUB";
+    return this.touch ? "ATK: REMATCH  -  EXIT: LEAVE" : "J: REMATCH  -  ESC: LEAVE";
+  }
+
+  private sayEnd({ t, winner }: Pick<NetVersus, "t" | "winner">) {
+    const best = winner === null ? undefined : this.duelist(winner);
+    const mine = [this.duelist("host"), this.duelist("guest")].includes(this.seat.player);
+    const verdict = best === this.seat.player ? "VICTORY" : "DEFEAT";
+    const head = mine ? verdict : "MATCH OVER";
+
+    this.offered = t <= 0;
+    this.banners.show(
+      `${head}\n${this.name(winner)} WINS THE MATCH\n${this.offered ? this.rematchHint() : " "}`,
+      60_000,
+      "critical",
+    );
+  }
+
+  private roundLine(side: VsSide | null) {
+    const pl = side ? this.duelist(side) : null;
+
+    if (pl === this.seat.player) {
+      return "YOU TAKE THE ROUND";
+    }
+
+    return `${pl?.title ?? "RIVAL"} TAKES THE ROUND`;
   }
 
   private name(side: VsSide | null) {
@@ -327,30 +367,22 @@ export class VersusFlow implements DuelTarget {
       return;
     }
 
-    this.chrome.infoText.setFontSize(12);
+    if (v.phase === "matchEnd" && v.t <= 0 && !this.offered && !this.opponentGone) {
+      this.sayEnd(v);
+    }
 
-    const line = (side: VsSide, hp: number, score: number) => {
+    const view = (side: VsSide, hp: number, score: number) => {
       const pl = this.duelist(side);
+      const own = pl === this.seat.player;
+      const you = own ? "  YOU" : "";
 
-      if (!pl) {
-        return "AWAITING CHALLENGER…";
-      }
-
-      const you = pl === this.seat.player ? "▸" : " ";
-      const hearts = "♥".repeat(Math.max(0, hp)) + "♡".repeat(Math.max(0, VS_HEARTS - hp));
-      const pips = "●".repeat(score) + "○".repeat(Math.max(0, VS_WIN_SCORE - score));
-
-      return `${you}${pl.title}  ${hearts}  ${pips}`;
+      return pl
+        ? { color: own ? pl.color : COLORS.partner, hp, name: `${pl.title}${you}`, score }
+        : null;
     };
 
-    const hex = (side: VsSide) => {
-      const pl = this.duelist(side);
-
-      return pl ? `#${pl.color.toString(16).padStart(6, "0")}` : "#8b95a1";
-    };
-
-    paint(this.chrome.heartsText, line("host", v.hostHp, v.hostScore), hex("host"));
-    paint(this.chrome.infoText, line("guest", v.guestHp, v.guestScore), hex("guest"));
+    this.chrome.host.show(view("host", v.hostHp, v.hostScore));
+    this.chrome.guest.show(view("guest", v.guestHp, v.guestScore));
   }
 
   frozen() {

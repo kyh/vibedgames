@@ -1,0 +1,949 @@
+{
+  "frames": [
+    {
+      "filename": "rimewarden 0",
+      "frame": { "x": 0, "y": 0, "w": 53, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 47, "w": 53, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "rimewarden 1",
+      "frame": { "x": 54, "y": 0, "w": 53, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 47, "w": 53, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "rimewarden 2",
+      "frame": { "x": 108, "y": 0, "w": 54, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 47, "w": 54, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "rimewarden 3",
+      "frame": { "x": 163, "y": 0, "w": 54, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 47, "w": 54, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "rimewarden 4",
+      "frame": { "x": 218, "y": 0, "w": 56, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 47, "w": 56, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "rimewarden 5",
+      "frame": { "x": 275, "y": 0, "w": 54, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 47, "w": 54, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "rimewarden 6",
+      "frame": { "x": 330, "y": 0, "w": 54, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 47, "w": 54, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "rimewarden 7",
+      "frame": { "x": 385, "y": 0, "w": 53, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 47, "w": 53, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 120
+    },
+    {
+      "filename": "rimewarden 8",
+      "frame": { "x": 439, "y": 0, "w": 75, "h": 75 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 55, "w": 75, "h": 75 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 9",
+      "frame": { "x": 515, "y": 0, "w": 77, "h": 76 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 96, "y": 54, "w": 77, "h": 76 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 10",
+      "frame": { "x": 593, "y": 0, "w": 80, "h": 77 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 94, "y": 53, "w": 80, "h": 77 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 11",
+      "frame": { "x": 674, "y": 0, "w": 81, "h": 77 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 93, "y": 53, "w": 81, "h": 77 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 12",
+      "frame": { "x": 756, "y": 0, "w": 78, "h": 76 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 54, "w": 78, "h": 76 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 13",
+      "frame": { "x": 835, "y": 0, "w": 76, "h": 75 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 96, "y": 55, "w": 76, "h": 75 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 14",
+      "frame": { "x": 912, "y": 0, "w": 75, "h": 75 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 55, "w": 75, "h": 75 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 15",
+      "frame": { "x": 0, "y": 84, "w": 73, "h": 75 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 55, "w": 73, "h": 75 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 16",
+      "frame": { "x": 74, "y": 84, "w": 43, "h": 86 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 44, "w": 43, "h": 86 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 17",
+      "frame": { "x": 118, "y": 84, "w": 69, "h": 73 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 78, "y": 57, "w": 69, "h": 73 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 18",
+      "frame": { "x": 188, "y": 84, "w": 82, "h": 57 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 61, "y": 73, "w": 82, "h": 57 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 19",
+      "frame": { "x": 271, "y": 84, "w": 83, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 58, "y": 77, "w": 83, "h": 53 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 20",
+      "frame": { "x": 355, "y": 84, "w": 118, "h": 77 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 81, "y": 53, "w": 118, "h": 77 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 21",
+      "frame": { "x": 474, "y": 84, "w": 86, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 78, "w": 86, "h": 52 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 22",
+      "frame": { "x": 561, "y": 84, "w": 96, "h": 52 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 78, "w": 96, "h": 52 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 23",
+      "frame": { "x": 658, "y": 84, "w": 102, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 75, "w": 102, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 24",
+      "frame": { "x": 761, "y": 84, "w": 68, "h": 76 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 54, "w": 68, "h": 76 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 25",
+      "frame": { "x": 830, "y": 84, "w": 47, "h": 91 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 39, "w": 47, "h": 91 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 26",
+      "frame": { "x": 878, "y": 84, "w": 43, "h": 99 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 31, "w": 43, "h": 99 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 27",
+      "frame": { "x": 922, "y": 84, "w": 47, "h": 107 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 100, "y": 23, "w": 47, "h": 107 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 28",
+      "frame": { "x": 970, "y": 84, "w": 49, "h": 109 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 21, "w": 49, "h": 109 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 29",
+      "frame": { "x": 0, "y": 194, "w": 49, "h": 111 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 98, "y": 19, "w": 49, "h": 111 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 30",
+      "frame": { "x": 50, "y": 194, "w": 81, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 79, "w": 81, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 31",
+      "frame": { "x": 132, "y": 194, "w": 81, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 79, "w": 81, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 32",
+      "frame": { "x": 214, "y": 194, "w": 81, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 79, "w": 81, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 33",
+      "frame": { "x": 296, "y": 194, "w": 89, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 79, "w": 89, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 34",
+      "frame": { "x": 386, "y": 194, "w": 65, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 52, "w": 65, "h": 78 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 35",
+      "frame": { "x": 452, "y": 194, "w": 71, "h": 66 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 100, "y": 64, "w": 71, "h": 66 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 36",
+      "frame": { "x": 524, "y": 194, "w": 83, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 94, "y": 75, "w": 83, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 37",
+      "frame": { "x": 608, "y": 194, "w": 83, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 88, "y": 76, "w": 83, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 38",
+      "frame": { "x": 692, "y": 194, "w": 82, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 86, "y": 76, "w": 82, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 39",
+      "frame": { "x": 775, "y": 194, "w": 111, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 77, "w": 111, "h": 53 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 40",
+      "frame": { "x": 887, "y": 194, "w": 114, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 98, "y": 77, "w": 114, "h": 53 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 41",
+      "frame": { "x": 0, "y": 306, "w": 102, "h": 53 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 77, "w": 102, "h": 53 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 42",
+      "frame": { "x": 103, "y": 306, "w": 94, "h": 55 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 75, "w": 94, "h": 55 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 43",
+      "frame": { "x": 198, "y": 306, "w": 67, "h": 76 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 54, "w": 67, "h": 76 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 44",
+      "frame": { "x": 266, "y": 306, "w": 39, "h": 80 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 50, "w": 39, "h": 80 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 45",
+      "frame": { "x": 306, "y": 306, "w": 76, "h": 54 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 65, "y": 76, "w": 76, "h": 54 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 46",
+      "frame": { "x": 383, "y": 306, "w": 88, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 51, "y": 96, "w": 88, "h": 34 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 47",
+      "frame": { "x": 472, "y": 306, "w": 89, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 50, "y": 98, "w": 89, "h": 32 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 48",
+      "frame": { "x": 562, "y": 306, "w": 98, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 53, "y": 86, "w": 98, "h": 44 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 49",
+      "frame": { "x": 661, "y": 306, "w": 98, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 53, "y": 86, "w": 98, "h": 44 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 50",
+      "frame": { "x": 760, "y": 306, "w": 98, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 53, "y": 86, "w": 98, "h": 44 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 51",
+      "frame": { "x": 859, "y": 306, "w": 98, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 53, "y": 86, "w": 98, "h": 44 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 52",
+      "frame": { "x": 958, "y": 306, "w": 53, "h": 81 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 49, "w": 53, "h": 81 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 53",
+      "frame": { "x": 0, "y": 388, "w": 59, "h": 78 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 100, "y": 52, "w": 59, "h": 78 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 54",
+      "frame": { "x": 60, "y": 388, "w": 61, "h": 75 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 55, "w": 61, "h": 75 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 55",
+      "frame": { "x": 122, "y": 388, "w": 47, "h": 106 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 97, "y": 24, "w": 47, "h": 106 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 56",
+      "frame": { "x": 170, "y": 388, "w": 55, "h": 101 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 93, "y": 29, "w": 55, "h": 101 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 57",
+      "frame": { "x": 226, "y": 388, "w": 49, "h": 107 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 93, "y": 23, "w": 49, "h": 107 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 58",
+      "frame": { "x": 276, "y": 388, "w": 86, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 79, "y": 79, "w": 86, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 59",
+      "frame": { "x": 363, "y": 388, "w": 86, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 79, "y": 79, "w": 86, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 60",
+      "frame": { "x": 450, "y": 388, "w": 86, "h": 51 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 79, "y": 79, "w": 86, "h": 51 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 61",
+      "frame": { "x": 537, "y": 388, "w": 63, "h": 79 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 51, "w": 63, "h": 79 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 62",
+      "frame": { "x": 601, "y": 388, "w": 53, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 48, "w": 53, "h": 82 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 63",
+      "frame": { "x": 655, "y": 388, "w": 54, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 48, "w": 54, "h": 82 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 64",
+      "frame": { "x": 710, "y": 388, "w": 55, "h": 82 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 100, "y": 48, "w": 55, "h": 82 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 65",
+      "frame": { "x": 766, "y": 388, "w": 68, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 37, "w": 68, "h": 93 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 66",
+      "frame": { "x": 835, "y": 388, "w": 74, "h": 91 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 39, "w": 74, "h": 91 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 67",
+      "frame": { "x": 910, "y": 388, "w": 68, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 37, "w": 68, "h": 93 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 68",
+      "frame": { "x": 0, "y": 496, "w": 74, "h": 91 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 39, "w": 74, "h": 91 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 69",
+      "frame": { "x": 75, "y": 496, "w": 73, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 94, "y": 37, "w": 73, "h": 93 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 70",
+      "frame": { "x": 149, "y": 496, "w": 54, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 47, "w": 54, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 71",
+      "frame": { "x": 204, "y": 496, "w": 41, "h": 86 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 44, "w": 41, "h": 86 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 60
+    },
+    {
+      "filename": "rimewarden 72",
+      "frame": { "x": 246, "y": 496, "w": 41, "h": 86 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 44, "w": 41, "h": 86 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 73",
+      "frame": { "x": 288, "y": 496, "w": 53, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 47, "w": 53, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 70
+    },
+    {
+      "filename": "rimewarden 74",
+      "frame": { "x": 342, "y": 496, "w": 67, "h": 25 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 105, "w": 67, "h": 25 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 75",
+      "frame": { "x": 410, "y": 496, "w": 68, "h": 50 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 80, "w": 68, "h": 50 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 76",
+      "frame": { "x": 479, "y": 496, "w": 68, "h": 71 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 59, "w": 68, "h": 71 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 77",
+      "frame": { "x": 548, "y": 496, "w": 68, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 47, "w": 68, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 78",
+      "frame": { "x": 617, "y": 496, "w": 68, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 87, "y": 47, "w": 68, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 79",
+      "frame": { "x": 686, "y": 496, "w": 54, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 47, "w": 54, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 80",
+      "frame": { "x": 741, "y": 496, "w": 53, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 47, "w": 53, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 81",
+      "frame": { "x": 795, "y": 496, "w": 68, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 37, "w": 68, "h": 93 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 82",
+      "frame": { "x": 864, "y": 496, "w": 74, "h": 91 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 39, "w": 74, "h": 91 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 83",
+      "frame": { "x": 939, "y": 496, "w": 68, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 99, "y": 37, "w": 68, "h": 93 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 84",
+      "frame": { "x": 0, "y": 590, "w": 74, "h": 91 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 95, "y": 39, "w": 74, "h": 91 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 85",
+      "frame": { "x": 75, "y": 590, "w": 73, "h": 93 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 94, "y": 37, "w": 73, "h": 93 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 86",
+      "frame": { "x": 149, "y": 590, "w": 54, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 47, "w": 54, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 100
+    },
+    {
+      "filename": "rimewarden 87",
+      "frame": { "x": 204, "y": 590, "w": 41, "h": 89 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 102, "y": 41, "w": 41, "h": 89 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 88",
+      "frame": { "x": 246, "y": 590, "w": 59, "h": 83 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 98, "y": 47, "w": 59, "h": 83 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 89",
+      "frame": { "x": 306, "y": 590, "w": 67, "h": 76 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 101, "y": 54, "w": 67, "h": 76 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 90",
+      "frame": { "x": 374, "y": 590, "w": 80, "h": 58 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 105, "y": 72, "w": 80, "h": 58 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 91",
+      "frame": { "x": 455, "y": 590, "w": 95, "h": 38 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 92, "w": 95, "h": 38 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 92",
+      "frame": { "x": 551, "y": 590, "w": 99, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 96, "w": 99, "h": 34 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 90
+    },
+    {
+      "filename": "rimewarden 93",
+      "frame": { "x": 651, "y": 590, "w": 99, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 96, "w": 99, "h": 34 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 94",
+      "frame": { "x": 751, "y": 590, "w": 99, "h": 34 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 103, "y": 96, "w": 99, "h": 34 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 95",
+      "frame": { "x": 851, "y": 590, "w": 127, "h": 41 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 91, "y": 89, "w": 127, "h": 41 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 96",
+      "frame": { "x": 0, "y": 684, "w": 146, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 81, "y": 86, "w": 146, "h": 44 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 97",
+      "frame": { "x": 147, "y": 684, "w": 162, "h": 44 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 73, "y": 86, "w": 162, "h": 44 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 98",
+      "frame": { "x": 310, "y": 684, "w": 175, "h": 42 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 65, "y": 88, "w": 175, "h": 42 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 99",
+      "frame": { "x": 486, "y": 684, "w": 144, "h": 37 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 59, "y": 93, "w": 144, "h": 37 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 100",
+      "frame": { "x": 631, "y": 684, "w": 132, "h": 32 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 73, "y": 98, "w": 132, "h": 32 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 101",
+      "frame": { "x": 764, "y": 684, "w": 40, "h": 25 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 69, "y": 104, "w": 40, "h": 25 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    },
+    {
+      "filename": "rimewarden 102",
+      "frame": { "x": 805, "y": 684, "w": 38, "h": 18 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 70, "y": 111, "w": 38, "h": 18 },
+      "sourceSize": { "w": 240, "h": 160 },
+      "duration": 80
+    }
+  ],
+  "meta": {
+    "image": "rimewarden.webp",
+    "size": { "w": 1024, "h": 728 },
+    "scale": "1",
+    "frameTags": [
+      { "name": "Idle", "from": 0, "to": 7, "direction": "forward" },
+      { "name": "Run", "from": 8, "to": 15, "direction": "forward" },
+      { "name": "Punch", "from": 16, "to": 24, "direction": "forward" },
+      { "name": "Cast", "from": 25, "to": 34, "direction": "forward" },
+      { "name": "Wave", "from": 35, "to": 43, "direction": "forward" },
+      { "name": "Charge", "from": 44, "to": 51, "direction": "forward" },
+      { "name": "Leap", "from": 52, "to": 61, "direction": "forward" },
+      { "name": "Roar", "from": 62, "to": 70, "direction": "forward" },
+      { "name": "Hit", "from": 71, "to": 73, "direction": "forward" },
+      { "name": "Spawn", "from": 74, "to": 86, "direction": "forward" },
+      { "name": "Death", "from": 87, "to": 102, "direction": "forward" }
+    ]
+  }
+}

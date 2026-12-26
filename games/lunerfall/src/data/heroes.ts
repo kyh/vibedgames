@@ -50,7 +50,9 @@ export interface HeroDef {
   kit: HeroKit;
 }
 
-const SWING_TEMPO = 4;
+const SWING_TEMPO = 3.4;
+const FINISH_TEMPO = 2.3;
+const WORTH_TEMPO = 4;
 const REACH_BONUS = 12;
 const DMG_PER_SEC = 1.75;
 
@@ -67,12 +69,13 @@ const swing = (clip: string, o: Partial<Omit<Swing, "dmg">>) => {
     ...o,
   };
 
-  const dur = s.dur * SWING_TEMPO;
+  const last = s.combo > 1;
 
   return {
     ...s,
-    dmg: Math.max(1, Math.round(dur * DMG_PER_SEC)),
-    dur,
+    combo: last ? s.a1 : s.combo,
+    dmg: Math.max(1, Math.round(s.dur * WORTH_TEMPO * DMG_PER_SEC)),
+    dur: s.dur * (last ? FINISH_TEMPO : SWING_TEMPO),
     reach: s.reach + REACH_BONUS,
   };
 };
@@ -84,8 +87,8 @@ export const HEROES = {
     kit: {
       dashClip: "dash",
       special: {
-        a0: 0.16,
-        a1: 0.3,
+        a0: 0.1,
+        a1: 0.26,
         cd: 4,
         clip: "super-smash",
         dmg: 3,
@@ -116,7 +119,7 @@ export const HEROES = {
     color: 0xff_9e_cb,
     kit: {
       dashClip: "jump",
-      special: { amount: 2, cd: 9, clip: "heal", dur: 0.7, kind: "heal" },
+      special: { amount: 1, cd: 9, clip: "heal", dur: 0.7, kind: "heal" },
       swings: [
         swing("thrust", { a0: 0.06, a1: 0.16, dur: 0.24, kb: 110, lunge: 75, reach: 26 }),
         swing("spin", { a0: 0.05, a1: 0.22, dur: 0.3, kb: 130, lunge: 30, reach: 24 }),
@@ -132,8 +135,8 @@ export const HEROES = {
     kit: {
       dashClip: "dash",
       special: {
-        a0: 0.14,
-        a1: 0.42,
+        a0: 0.1,
+        a1: 0.4,
         cd: 5,
         clip: "skill",
         dmg: 3,

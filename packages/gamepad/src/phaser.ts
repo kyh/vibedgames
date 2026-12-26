@@ -16,6 +16,9 @@ export interface PhaserGamepadRenderOptions {
   /** Blend mode for the Graphics (default `BlendModes.ADD` so it glows
    *  over a dark scene). Button labels always render NORMAL for legibility. */
   blendMode?: BlendModes;
+  /** Button label face, to match the game's own. `size` in game px fixes it for
+   *  a pixel font; without one it follows the button's radius. */
+  label?: { fontFamily: string; size?: number };
 }
 
 export type PhaserGamepadOptions = VirtualGamepadOptions & {
@@ -89,6 +92,7 @@ const syncLabels = (
   labels: Map<string, Phaser.GameObjects.Text>,
   show: boolean,
   pin: ScreenSpaceTransform,
+  face: PhaserGamepadRenderOptions["label"],
 ) => {
   for (const b of pad.getButtonLayout()) {
     if (b.rest || b.label === undefined || b.label === "") {
@@ -101,8 +105,8 @@ const syncLabels = (
       text = scene.add
         .text(0, 0, b.label, {
           color: "#ffffff",
-          fontFamily: "system-ui, sans-serif",
-          fontStyle: "600",
+          fontFamily: face?.fontFamily ?? "system-ui, sans-serif",
+          fontStyle: face ? "normal" : "600",
         })
         .setOrigin(0.5)
         .setScrollFactor(0)
@@ -118,7 +122,7 @@ const syncLabels = (
 
     const at = screenSpacePosition(pin, b.x, b.y);
     text.setPosition(at.x, at.y).setRotation(pin.rotation).setScale(pin.scale);
-    text.setFontSize(Math.round(b.radius * 0.42));
+    text.setFontSize(face?.size ?? Math.round(b.radius * 0.42));
     text.setAlpha(b.pressed ? 1 : 0.75);
   }
 };
@@ -267,7 +271,7 @@ export const attachVirtualGamepad: (
       drawGamepad(gfx, pad, tint);
     }
 
-    syncLabels(scene, gfx, pad, labels, show, pin);
+    syncLabels(scene, gfx, pad, labels, show, pin, renderOpts?.label);
   };
 
   scene.events.on(Scenes.Events.PRE_RENDER, draw);

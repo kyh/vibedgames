@@ -1,8 +1,12 @@
+import { heroIsKept } from "../sys/upright.ts";
 import { Scene } from "phaser";
 import { notifyGameStarted } from "@repo/embed";
 
-import { ATLAS_KEYS, buildAnimsFromAseprite } from "../data/animations.ts";
+import { ENEMY_NAMES, HERO_NAMES, buildAnimsFromAseprite } from "../data/animations.ts";
+import { BOSS_SHEETS } from "../data/bosses.ts";
 import { buildKitClips } from "../data/clip-timing.ts";
+
+const CAST: ReadonlySet<string> = new Set([...HERO_NAMES, ...ENEMY_NAMES, ...BOSS_SHEETS]);
 
 interface AnimatedProp {
   key: string;
@@ -25,11 +29,11 @@ export class BootScene extends Scene {
   }
 
   preload() {
-    for (const key of ATLAS_KEYS) {
+    for (const key of CAST) {
       this.load.aseprite(key, `sprites/ase/${key}.webp`, `sprites/ase/${key}.json`);
     }
 
-    for (const img of ["tiles", "props", "backdrop", "bamboo", "bushes", "rocks", "tree"]) {
+    for (const img of ["tiles", "props", "title", "bushes", "rocks", "tree"]) {
       this.load.image(`env:${img}`, `sprites/env/${img}.webp`);
     }
 
@@ -44,11 +48,11 @@ export class BootScene extends Scene {
       frameHeight: 16,
       frameWidth: 182,
     });
-    this.load.image("fx:arrow", "sprites/fx/arrow.webp");
+    this.load.font("Luner Pixel", "fonts/silkscreen-regular.ttf", "truetype");
   }
 
   create() {
-    for (const key of ATLAS_KEYS) {
+    for (const key of CAST) {
       buildAnimsFromAseprite(this, key);
     }
 
@@ -88,10 +92,11 @@ export class BootScene extends Scene {
         this.scene.start("viewer");
       })();
     } else if (
-      (params.get("demo") ?? "") !== "" ||
-      (params.get("room") ?? "") !== "" ||
-      (params.get("hero") ?? "") !== "" ||
-      params.has("trailer")
+      !heroIsKept() &&
+      ((params.get("demo") ?? "") !== "" ||
+        (params.get("night") ?? "") !== "" ||
+        (params.get("hero") ?? "") !== "" ||
+        params.has("trailer"))
     ) {
       notifyGameStarted();
       this.scene.start("game");
