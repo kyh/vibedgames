@@ -1078,6 +1078,5 @@ export class GuestSync {
     this.hooks.shake(0.9);
     this.hooks.mourn();
     sfx.die();
-    this.banners.show("YOU FELL", 1700, "critical");
   }
 }

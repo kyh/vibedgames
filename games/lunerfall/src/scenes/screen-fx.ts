@@ -54,6 +54,7 @@ export class ScreenFx {
   private readonly veil: Phaser.GameObjects.Rectangle;
   private readonly edge: Phaser.GameObjects.Image;
   private readonly beam: Phaser.GameObjects.Image;
+  private readonly dark: Phaser.GameObjects.Rectangle;
   private heat = 0;
 
   constructor(scene: Scene) {
@@ -65,6 +66,12 @@ export class ScreenFx {
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(72)
+      .setAlpha(0);
+    this.dark = scene.add
+      .rectangle(0, 0, BASE_W, BASE_H, 0x05_07_0b)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(57)
       .setAlpha(0);
     this.edge = scene.add
       .image(0, 0, EDGE)
@@ -81,6 +88,11 @@ export class ScreenFx {
       .setDepth(70)
       .setBlendMode(BlendModes.ADD)
       .setVisible(false);
+  }
+
+  /** Night closes over everything but the one who fell, in the time a blink takes. */
+  mourn() {
+    this.scene.tweens.add({ alpha: 0.66, duration: 80, targets: this.dark });
   }
 
   flash(color: number, alpha: number, ms: number) {

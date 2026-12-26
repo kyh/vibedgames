@@ -196,7 +196,7 @@ const CSS = `
 /* The sound toggle the shell mounts, out of the panel's way. */
 #lf-pause .vg-pause-sound {
   position: absolute;
-  top: max(12px, env(safe-area-inset-top));
+  bottom: max(12px, env(safe-area-inset-bottom));
   left: max(12px, env(safe-area-inset-left));
   margin: 0;
   border-radius: 0;
@@ -207,11 +207,19 @@ const CSS = `
   text-transform: uppercase;
   color: #d8dee6;
 }
+@media (min-height: 640px) and (min-width: 640px) {
+  .lf-pause-key, .lf-pause-action, .lf-pause-method { font-size: 16px; }
+}
 @media (max-height: 520px) {
   #lf-pause { padding: 10px; }
   .lf-pause-moon { display: none; }
   .lf-pause-title { font-size: 24px; }
   .lf-pause-rows { gap: 5px 10px; }
+  #lf-pause .vg-pause-sound {
+    top: 22px;
+    bottom: auto;
+    left: max(22px, calc(50% - 246px));
+  }
 }
 @media (orientation: portrait) and (pointer: coarse) {
   #lf-pause { display: none; }
@@ -287,9 +295,10 @@ const renderPanel = (overlay: HTMLElement, exit: PauseExit | null) => {
       }
 
       for (const [action, inputs] of byAction) {
+        const keys = inputs.join(" / ");
         rows.append(
-          el("span", "lf-pause-key", inputs.join(" / ")),
-          el("span", "lf-pause-action", action),
+          el("span", "lf-pause-key", keys),
+          el("span", "lf-pause-action", keys === action.toUpperCase() ? "" : action),
         );
       }
 

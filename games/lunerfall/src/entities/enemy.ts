@@ -39,7 +39,7 @@ const STRIKING: ReadonlySet<EnemyState> = new Set([
 
 const VOICES = {
   archer: "bow",
-  bomber: "flame",
+  bomber: "fuse",
   charger: "spear",
   flyer: "flame",
   melee: "blade",
@@ -188,7 +188,9 @@ export class Enemy {
 
   private warn(state: EnemyState, x: number, y: number) {
     const blow = BLOWS[this.body.kind.behavior];
-    const seen = this.sprite.scene.cameras.main.worldView.contains(x, y);
+    const view = this.sprite.scene.cameras.main.worldView;
+    const seen = view.contains(x, y);
+    const below = state === "raise" && x > view.left && x < view.right;
 
     if (blow && seen && this.was !== state) {
       if (state === "attack") {
@@ -201,8 +203,8 @@ export class Enemy {
     if ((state === "windup" || state === "brace" || state === "raise") && this.was !== state) {
       tell(this.sprite.scene, x, y - (this.body.kind.tall ?? this.body.kind.h) - 8, TELL);
 
-      if (seen) {
-        sfx.warn(VOICES[this.body.kind.behavior]);
+      if (seen || below) {
+        sfx.warn(this.body.kind.guard === undefined ? VOICES[this.body.kind.behavior] : "iron");
       }
     }
 

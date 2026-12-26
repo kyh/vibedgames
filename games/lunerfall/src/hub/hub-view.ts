@@ -90,7 +90,7 @@ export class HubView {
   private controlsSignature = "";
 
   constructor(actions: HubActions) {
-    this.root.setAttribute("aria-label", "Lunerfall warrior selection");
+    this.root.setAttribute("aria-label", "Lunerfall hero selection");
     this.root.tabIndex = -1;
     const mast = element("header", "lf-hub-mast");
     this.forge = button("FORGE", actions.forge);
@@ -120,7 +120,7 @@ export class HubView {
     this.content.append(mast);
 
     const roster = element("section", "lf-hub-roster");
-    roster.setAttribute("aria-label", "Choose your warrior");
+    roster.setAttribute("aria-label", "Choose your hero");
     this.showcase.setAttribute("aria-hidden", "true");
     const grid = element("div", "lf-hub-heroes");
 
@@ -223,7 +223,7 @@ export class HubView {
     this.helpDialog.tabIndex = -1;
     this.helpDialog.append(
       helpHead,
-      element("p", "lf-hub-help-intro", "Choose a warrior, then Play."),
+      element("p", "lf-hub-help-intro", "Choose a hero, then Play."),
       this.controls,
       element(
         "p",
@@ -439,7 +439,9 @@ export class HubView {
 
       for (const [action, inputs] of actions) {
         const pair = element("span", "");
-        pair.append(element("kbd", "", inputs.join(" / ")), document.createTextNode(` ${action}`));
+        const keys = inputs.join(" / ");
+        const says = keys === action.toUpperCase() ? "" : ` ${action}`;
+        pair.append(element("kbd", "", keys), document.createTextNode(says));
         line.append(pair);
       }
 

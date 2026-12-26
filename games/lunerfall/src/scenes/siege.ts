@@ -29,6 +29,7 @@ import {
 } from "../render/drops.ts";
 import { projId } from "../state/room-state.ts";
 import type { Moonfall, Pickup, PickupKind, Rift, RoomState } from "../state/room-state.ts";
+import { metaMods } from "../state/run-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import { livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
@@ -94,6 +95,9 @@ const STALL_SPAN = 10;
 const STALL_NEAR = 46;
 export const KNEEL = 0.32;
 
+const OFFER_NEAR = 24;
+const OFFER_HIGH = 20;
+
 /** Seconds everyone must kneel in a calm to bring the night on early. */
 export const CALL_NIGHT = 1.1;
 const BOSS_FALL = 1.15;
@@ -158,6 +162,10 @@ export class Siege {
     this.builder.paint(this.director.biome);
 
     if (night > 1) {
+      for (const pl of livePlayers(this.seat)) {
+        pl.body.forgetKneel();
+      }
+
       this.openShrine();
     }
 
@@ -264,7 +272,7 @@ export class Siege {
 
   /** The first of its kind a run meets says how it is beaten. */
   introduce(kind: EnemyKind) {
-    if (this.met.has(kind.name)) {
+    if (this.met.has(kind.name) || (this.room.boss && kind.behavior !== "rival")) {
       return;
     }
 
@@ -434,7 +442,8 @@ export class Siege {
       spot.x,
       spot.y,
       this.director.biome,
-      buildMight(this.run.mods) * (1 + (livePlayers(this.seat).length - 1) * BOSS_CROWD),
+      buildMight(this.run.mods, metaMods().dmg) *
+        (1 + (livePlayers(this.seat).length - 1) * BOSS_CROWD),
     );
     this.run.bossDeadT = 0;
     this.announceBoss(this.director.biome, spot.x, spot.y);
@@ -547,26 +556,29 @@ export class Siege {
     this.builder.buildFountain(false);
   }
 
+  /** The relic someone standing here is being offered: the prompt and the taking both go by this. */
+  offerBy(at: Spot) {
+    const [near] = this.room.merchantItems
+      .filter(
+        (m) => !m.bought && Math.abs(m.x - at.x) <= OFFER_NEAR && Math.abs(m.y - at.y) < OFFER_HIGH,
+      )
+      .toSorted((a, b) => Math.abs(a.x - at.x) - Math.abs(b.x - at.x));
+
+    return near ?? null;
+  }
+
   private stepShrine() {
     if (this.director.phase !== "calm") {
       return;
     }
 
-    const touching = (at: Spot, held = 0) => {
-      const box = { bottom: at.y, left: at.x - 9, right: at.x + 9, top: at.y - 22 };
+    for (const taker of livePlayers(this.seat)) {
+      const m = taker.body.downed || taker.body.kneel < KNEEL ? null : this.offerBy(taker.body);
 
-      return livePlayers(this.seat).find(
-        (pl) => !pl.body.downed && pl.body.kneel >= held && rectsOverlap(box, pl.body.hurtBox()),
-      );
-    };
-
-    for (const m of this.room.merchantItems) {
-      const taker = !m.bought && this.run.gold >= m.price ? touching(m, KNEEL) : undefined;
-
-      if (taker) {
+      if (m && this.run.gold >= m.price) {
         m.bought = true;
         this.run.gold -= m.price;
-        taker.body.kneel = -CALL_NIGHT;
+        taker.body.forgetKneel();
         m.g.setVisible(false);
         this.applyRelic(m.relic, m.x, m.y - 16);
       }
@@ -574,20 +586,27 @@ export class Siege {
 
     const standing = livePlayers(this.seat).filter((pl) => !pl.body.downed);
 
-    const choosing = this.room.merchantItems.some(
-      (m) => !m.bought && touching(m, KNEEL) !== undefined,
-    );
+    const ready =
+      standing.length > 0 &&
+      standing.every((pl) => pl.body.kneel >= CALL_NIGHT && !this.offerBy(pl.body));
 
-    const ready = standing.length > 0 && standing.every((pl) => pl.body.kneel >= CALL_NIGHT);
-
-    if (ready && !choosing) {
+    if (ready) {
       this.director.callNight();
     }
 
     const spring = this.room.fountain;
 
     if (spring && !spring.used && this.run.hearts < this.run.maxHearts) {
-      const drinker = touching(spring);
+      const box = {
+        bottom: spring.y,
+        left: spring.x - 9,
+        right: spring.x + 9,
+        top: spring.y - 22,
+      };
+
+      const drinker = livePlayers(this.seat).find(
+        (pl) => !pl.body.downed && rectsOverlap(box, pl.body.hurtBox()),
+      );
 
       if (drinker) {
         spring.used = true;
@@ -758,6 +777,7 @@ export class Siege {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
       } else {
+        this.unbury(p);
         this.roll(p, dt);
       }
 
@@ -768,6 +788,14 @@ export class Siege {
         p.spr.destroy();
         this.room.pickups.splice(i, 1);
       }
+    }
+  }
+
+  private unbury(p: Pickup) {
+    if (this.room.grid.solidInRect(p.x - 1, p.y - 6, p.x + 1, p.y - 2)) {
+      p.y = Math.floor((p.y - 2) / TILE) * TILE;
+      p.vx = 0;
+      p.vy = 0;
     }
   }
 

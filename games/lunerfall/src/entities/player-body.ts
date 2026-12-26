@@ -30,7 +30,10 @@ const WALL_LOCK = 0.16;
 const DASH_SPEED = 500;
 export const DASH_DUR = 0.15;
 const DASH_CD = 0.45;
-const DASH_IFRAMES = 0.18;
+
+/** Seconds a dash cannot be hurt. */
+export const DASH_IFRAMES = 0.18;
+
 const DASH_BUFFER = 0.1;
 const STOMP_BOUNCE = 300;
 
@@ -485,6 +488,16 @@ export class PlayerBody {
   private endDive() {
     this.diving = false;
     this.slamLock = 0;
+  }
+
+  /** Walking into a wall it already touches. */
+  get againstWall() {
+    return (this.wallDir === 1 && this.hRight) || (this.wallDir === -1 && this.hLeft);
+  }
+
+  /** A hold already begun counts for nothing until the key has been let go. */
+  forgetKneel() {
+    this.kneel = -Infinity;
   }
 
   /** A duelist's fatal hit: the body stops where it fell until the round respawns it. */
@@ -1066,7 +1079,7 @@ export class PlayerBody {
     }
 
     this.vy = Math.min(this.vy + g * dt, FALL_CAP);
-    const pressingWall = (this.wallDir === 1 && this.hRight) || (this.wallDir === -1 && this.hLeft);
+    const pressingWall = this.againstWall;
 
     if (pressingWall && this.vy > WALL_SLIDE_MAX && this.hurtStun <= 0) {
       this.vy = WALL_SLIDE_MAX;
@@ -1211,6 +1224,11 @@ export class PlayerBody {
     this.attackTime = 0;
     this.swingId += 1;
     this.comboStage = n;
+
+    if (this.hLeft !== this.hRight && this.wallLock <= 0) {
+      this.facing = this.hRight ? 1 : -1;
+    }
+
     const s = this.kit.swings[n - 1];
 
     if (s && this.grounded) {

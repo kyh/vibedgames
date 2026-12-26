@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { TintModes } from "phaser";
 import { mix } from "../data/biomes.ts";
 
 import { HERO_ORIGIN_Y, interp } from "../config.ts";
@@ -6,15 +7,18 @@ import { kitClipKey } from "../data/clip-timing.ts";
 import type { HeroName } from "../data/animations.ts";
 import type { HeroDef } from "../data/heroes.ts";
 import type { PlayerPose } from "../net/snapshot.ts";
-import { afterImage, diveTrail, landPuff, ribbon, smoke } from "../sys/fx.ts";
+import { afterImage, diveTrail, landPuff, lastLight, ribbon, smoke } from "../sys/fx.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { InputState } from "../sys/input.ts";
-import { DASH_DUR, PlayerBody } from "./player-body.ts";
+import { REDUCED_MOTION } from "../sys/screen.ts";
+import { DASH_DUR, DASH_IFRAMES, PlayerBody } from "./player-body.ts";
 import { Rim } from "./rim.ts";
 
 const RUN_MS = 520;
 const RIM_PALE = 0.74;
 const DOWNED_TINT = 0x7a_84_94;
+const HURT_TINT = 0xff_b0_b0;
+const FALLEN_DEPTH = 58;
 
 export const clipGameMs = (hero: HeroDef, clip: string) => {
   const { kit } = hero;
@@ -37,13 +41,8 @@ export const clipGameMs = (hero: HeroDef, clip: string) => {
   return clip === "run" ? RUN_MS : null;
 };
 
-const iframeAlpha = (iframes: number, dead: boolean) => {
-  if (iframes <= 0 || dead) {
-    return 1;
-  }
-
-  return Math.floor(iframes * 20) % 2 === 0 ? 0.45 : 1;
-};
+const flickers = (iframes: number, dead: boolean) =>
+  !dead && iframes > DASH_IFRAMES && Math.floor(iframes * 20) % 2 === 0;
 
 interface ClipState {
   dead: boolean;
@@ -320,14 +319,7 @@ export class Player {
     this.trail(x, y, b.dashing, b.diving);
     this.place(x, y);
 
-    if (b.downed) {
-      this.sprite.setTint(DOWNED_TINT);
-    } else {
-      this.sprite.clearTint();
-    }
-
-    this.sprite.setAlpha(iframeAlpha(b.iframes, b.dead));
-    this.light(b.dead || b.downed);
+    this.dress(b);
     this.runTrail(b);
   }
 
@@ -408,18 +400,33 @@ export class Player {
     this.trail(p.x, p.y, p.dashing, p.diving);
     this.place(p.x, p.y);
 
-    if (p.downed) {
-      this.sprite.setTint(DOWNED_TINT);
-    } else {
-      this.sprite.clearTint();
-    }
-
-    this.sprite.setAlpha(iframeAlpha(p.iframes, p.dead));
-    this.light(p.dead || p.downed);
+    this.dress(p);
   }
 
-  private light(out: boolean) {
-    this.rim.update(mix(this.hero.color, 0xff_ff_ff, RIM_PALE), out ? 0 : 1);
+  private dress({ dead, downed, iframes }: { dead: boolean; downed: boolean; iframes: number }) {
+    const pale = mix(this.hero.color, 0xff_ff_ff, RIM_PALE);
+
+    if (flickers(iframes, dead)) {
+      this.sprite.setTint(REDUCED_MOTION.matches ? HURT_TINT : pale);
+      this.sprite.setTintMode(REDUCED_MOTION.matches ? TintModes.MULTIPLY : TintModes.FILL);
+    } else {
+      this.sprite.setTint(downed ? DOWNED_TINT : 0xff_ff_ff).setTintMode(TintModes.MULTIPLY);
+    }
+
+    this.rim.update(pale, downed ? 0 : 1);
+  }
+
+  /** The last blow: this body alone stands clear of the dark, then comes apart into light. */
+  fall() {
+    this.sprite.setDepth(FALLEN_DEPTH);
+    lastLight(this.scene, this.drawn.x, this.drawn.y, this.hero.color);
+    this.scene.tweens.add({
+      alpha: 0,
+      delay: 620,
+      duration: 520,
+      ease: "Quad.easeIn",
+      targets: this.sprite,
+    });
   }
 
   private place(x: number, y: number) {

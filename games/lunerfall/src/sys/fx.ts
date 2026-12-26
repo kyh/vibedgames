@@ -613,6 +613,51 @@ export const soulBurst = (scene: Phaser.Scene, x: number, y: number, color: numb
   }
 };
 
+/** A hero's last light: two rings, a thin shaft to the sky, and shards of their colour thrown wide. */
+export const lastLight = (scene: Phaser.Scene, x: number, y: number, color: number) => {
+  impactRing(scene, x, y - 12, 0xff_ff_ff, 34);
+  shockRing(scene, x, y - 12, 74, color);
+
+  for (let i = 0; i < 20; i += 1) {
+    const turn = (i / 20) * Math.PI * 2;
+    const reach = 34 + Math.random() * 46;
+    fx(scene).particles.spawn(x, y - 12, 620 + Math.random() * 380, {
+      add: true,
+      alpha: 1,
+      color: i % 3 === 0 ? 0xff_ff_ff : color,
+      depth: 61,
+      dx: Math.cos(turn) * reach,
+      dy: Math.sin(turn) * reach - 10,
+      ease: 3,
+      end: 0.3,
+      key: "fx-px",
+      sx: 1.6 + Math.random() * 1.4,
+    });
+  }
+
+  const shaft = scene.add
+    .rectangle(x, y, 5, 300, color)
+    .setOrigin(0.5, 1)
+    .setDepth(59)
+    .setBlendMode("ADD");
+
+  scene.tweens.add({
+    alpha: 0,
+    duration: 1000,
+    ease: "Quad.easeIn",
+    onComplete: () => {
+      shaft.destroy();
+    },
+    scaleX: 0.2,
+    targets: shaft,
+  });
+
+  scene.time.delayedCall(260, () => {
+    shockRing(scene, x, y - 12, 110, color);
+    soulBurst(scene, x, y - 10, color);
+  });
+};
+
 /** A burn the fight leaves on the floor for a while. */
 export const scorch = (scene: Phaser.Scene, x: number, y: number, width: number, color: number) => {
   fx(scene)

@@ -78,7 +78,8 @@ export class EdgeMarkers {
       const spr = this.pool[used];
       const x = m.x - cam.scrollX;
       const y = m.y - cam.scrollY;
-      const inside = x > 0 && x < BASE_W && y > 0 && y < BASE_H + 8;
+      const ceiling = m.goal ? TOP - 6 : 0;
+      const inside = x > 0 && x < BASE_W && y > ceiling && y < BASE_H + 8;
       const dx = x - BASE_W / 2;
       const dy = y - BASE_H / 2;
       const far = Math.hypot(dx, dy);

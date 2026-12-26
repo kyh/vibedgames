@@ -456,14 +456,14 @@ export class WorldBuilder {
     const base = this.scene.add.rectangle(0, 0, 18, 5, COLORS.stoneEdge).setOrigin(0.5, 1);
     const rim = this.scene.add.rectangle(0, -5, 18, 1, col).setOrigin(0.5, 1);
     ensureDropArt(this.scene);
-    const plate = this.scene.add.rectangle(0, -17, 15, 15, 0x0a_0c_11).setStrokeStyle(1, col);
+    const plate = this.scene.add.rectangle(0, -29, 15, 15, 0x0a_0c_11).setStrokeStyle(1, col);
 
     const sign = this.scene.add
-      .image(0, -17, `sign:${relic.sign}`)
+      .image(0, -29, `sign:${relic.sign}`)
       .setTint(mix(col, 0xff_ff_ff, 0.35));
 
     const cost = this.scene.add
-      .text(0, -29, `${price}`, {
+      .text(0, -41, `${price}`, {
         backgroundColor: "#0a0c11",
         color: "#ffe9b0",
         fontFamily: PIXEL_FONT,
@@ -481,7 +481,7 @@ export class WorldBuilder {
       ease: "Sine.easeInOut",
       repeat: -1,
       targets: [plate, sign],
-      y: -20,
+      y: -32,
       yoyo: true,
     });
     g.setVisible(!bought);

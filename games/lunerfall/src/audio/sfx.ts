@@ -40,7 +40,19 @@ const LIMIT_BY_KIND = {
 
 export type Blow = "swing" | "rush" | "swoop" | "heave";
 
-export type Warning = "boss" | "blade" | "spear" | "bow" | "flame" | "storm" | "shade";
+/** A boss's three tempers: a blow at your height, one along the ground, one from above. */
+export type BossWarning = "boss" | "boss-deep" | "boss-high";
+
+export type Warning =
+  | BossWarning
+  | "blade"
+  | "iron"
+  | "spear"
+  | "bow"
+  | "flame"
+  | "fuse"
+  | "storm"
+  | "shade";
 
 /** Every enemy has its own voice, so a fight can be read without looking at all of it. */
 export const WARNINGS = {
@@ -50,6 +62,17 @@ export const WARNINGS = {
     noise(0.4, 0.2, 500, { sweepTo: 2200 }),
   ],
   blade: () => [tone(520 * jitter(0.08), 0.13, "triangle", 0.32, { slideTo: 880 })],
+  "boss-deep": () => [
+    tone(65 * jitter(0.05), 0.6, "sawtooth", 0.42, { cut: 620, slideTo: 41 }),
+    noise(0.55, 0.32, 260, { sweepTo: 760 }),
+    tone(131, 0.12, "square", 0.16, { cut: 700 }),
+    tone(131, 0.12, "square", 0.16, { at: 0.17, cut: 700 }),
+  ],
+  "boss-high": () => [
+    tone(587 * jitter(0.03), 0.5, "triangle", 0.24, { slideTo: 1175 }),
+    tone(880, 0.42, "sine", 0.14, { at: 0.1, slideTo: 1760 }),
+    noise(0.45, 0.18, 1800, { sweepTo: 5200 }),
+  ],
   bow: () => [
     tone(300, 0.26, "sawtooth", 0.16, { cut: 1100, slideTo: 470 }),
     noise(0.22, 0.16, 900, { sweepTo: 1700 }),
@@ -57,6 +80,16 @@ export const WARNINGS = {
   flame: () => [
     noise(0.4, 0.228, 700, { sweepTo: 2600 }),
     tone(392, 0.34, "sine", 0.171, { slideTo: 587 }),
+  ],
+  fuse: () => [
+    noise(0.05, 0.3, 4600, { pass: "highpass" }),
+    noise(0.42, 0.24, 3200, { sweepTo: 6400 }),
+    tone(262, 0.4, "square", 0.12, { cut: 1300, slideTo: 523 }),
+  ],
+  iron: () => [
+    tone(147 * jitter(0.06), 0.4, "sawtooth", 0.28, { cut: 800, slideTo: 98 }),
+    tone(932 * jitter(0.05), 0.3, "triangle", 0.13),
+    noise(0.03, 0.26, 4200, { pass: "highpass" }),
   ],
   shade: () => [
     tone(82, 0.42, "sawtooth", 0.3, { cut: 700, slideTo: 164 }),
@@ -92,8 +125,8 @@ export const SOUNDS = {
   ],
   boom: () => [
     noise(0.03, 0.4, 2600, { pass: "highpass" }),
-    tone(104, 0.55, "sine", 0.6, { slideTo: 30 }),
-    noise(0.55, 0.42, 1100, { pass: "lowpass", sweepTo: 90 }),
+    tone(104 * jitter(0.14), 0.55, "sine", 0.6, { slideTo: 30 }),
+    noise(0.55, 0.42, 1100 * jitter(0.24), { pass: "lowpass", sweepTo: 90 }),
     noise(0.7, 0.07, 2400, { at: 0.06, sweepTo: 500 }),
   ],
   bossRoar: () => [
@@ -177,10 +210,10 @@ export const SOUNDS = {
   ],
   hurt: () => [
     noise(0.03, 0.4, 2200, { pass: "highpass" }),
-    tone(330, 0.26, "sawtooth", 0.32, { cut: 1900, slideTo: 74 }),
-    tone(84, 0.3, "sine", 0.46, { slideTo: 40 }),
+    tone(330 * jitter(0.16), 0.26, "sawtooth", 0.32, { cut: 1900, slideTo: 74 }),
+    tone(84 * jitter(0.12), 0.3, "sine", 0.46, { slideTo: 40 }),
   ],
-  jump: () => [tone(300 * jitter(0.08), 0.13, "sine", 0.225, { slideTo: 590 })],
+  jump: () => [tone(300 * jitter(0.14), 0.13, "sine", 0.225, { slideTo: 590 * jitter(0.1) })],
   kill: (step: number) => [
     noise(0.02, 0.34, 2600, { pass: "highpass" }),
     tone(150, 0.22, "square", 0.28, { cut: 1300, slideTo: 42 }),
@@ -188,8 +221,9 @@ export const SOUNDS = {
     tone(inKey(440, step), 0.26, "triangle", 0.13, { at: 0.03 }),
   ],
   land: () => [
-    noise(0.07, 0.26, 700 * jitter(0.3), { pass: "lowpass", sweepTo: 180 }),
-    tone(120 * jitter(0.15), 0.08, "sine", 0.24, { slideTo: 58 }),
+    noise(0.012, 0.22, 2600, { pass: "highpass" }),
+    noise(0.08, 0.46, 760 * jitter(0.3), { pass: "lowpass", sweepTo: 180 }),
+    tone(128 * jitter(0.15), 0.09, "sine", 0.44, { slideTo: 58 }),
   ],
   meteor: () => [
     tone(980, 1.4, "sine", 0.1, { slideTo: 130 }),
@@ -255,20 +289,20 @@ export const SOUNDS = {
     noise(0.015, 0.096, 4000, { pass: "highpass" }),
   ],
   shard: (step: number) => [
-    tone(inKey(880, step), 0.1, "triangle", 0.135),
-    tone(inKey(880, step) * 2, 0.07, "sine", 0.035),
+    tone(inKey(660, step), 0.1, "triangle", 0.11),
+    tone(inKey(660, step) * 2, 0.07, "sine", 0.028),
   ],
   slam: () => [
     noise(0.03, 0.36, 2400, { pass: "highpass" }),
-    tone(130, 0.36, "sine", 0.62, { slideTo: 34 }),
-    noise(0.3, 0.38, 900, { pass: "lowpass", sweepTo: 120 }),
+    tone(130 * jitter(0.14), 0.36, "sine", 0.62, { slideTo: 34 }),
+    noise(0.3, 0.38, 900 * jitter(0.24), { pass: "lowpass", sweepTo: 120 }),
   ],
   slash: () => [
     noise(0.13, 0.52, 3000 * jitter(0.24), { sweepTo: 800 }),
     tone(420 * jitter(0.2), 0.08, "sine", 0.1, { slideTo: 190 }),
   ],
   spring: () => [
-    tone(220, 0.26, "sine", 0.24, { slideTo: 988 }),
+    tone(220 * jitter(0.12), 0.26, "sine", 0.24, { slideTo: 988 * jitter(0.12) }),
     noise(0.12, 0.09, 1600, { sweepTo: 3000 }),
     tone(1318.5, 0.2, "triangle", 0.06, { at: 0.08 }),
   ],
@@ -316,6 +350,8 @@ const TICK_MS = 60;
 const MUSIC_LEVEL = 0.4;
 const STREAK_GAP = 0.9;
 const STREAK_MOST = 12;
+const SHARD_GAP = 0.06;
+const SHARD_TOP = 7;
 const WARN_GAP = 0.07;
 
 const hall = (ctx: BaseAudioContext) => {
@@ -789,9 +825,15 @@ class Sfx {
   }
   shard(priority: SfxPriority = "local") {
     const now = this.bus?.ctx.currentTime ?? 0;
-    this.streak = now - this.streakAt < STREAK_GAP ? Math.min(this.streak + 1, STREAK_MOST) : 0;
+    const since = now - this.streakAt;
+
+    if (since < SHARD_GAP) {
+      return;
+    }
+
+    this.streak = since < STREAK_GAP ? (this.streak + 1) % (SHARD_TOP * 2) : 0;
     this.streakAt = now;
-    this.play(SOUNDS.shard(this.streak), priority, 0.2);
+    this.play(SOUNDS.shard(SHARD_TOP - Math.abs(SHARD_TOP - this.streak)), priority, 0.2);
   }
   rift(priority: SfxPriority = "routine") {
     this.play(SOUNDS.rift(), priority, 0.3);
@@ -866,7 +908,7 @@ class Sfx {
 
     if (now - (this.warnedAt.get(who) ?? -1) >= WARN_GAP) {
       this.warnedAt.set(who, now);
-      this.play(WARNINGS[who](), who === "boss" ? "essential" : "routine", 0.12);
+      this.play(WARNINGS[who](), who.startsWith("boss") ? "essential" : "routine", 0.12);
     }
   }
   blow(kind: Blow) {

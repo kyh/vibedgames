@@ -45,7 +45,12 @@ export type SurvivalHudState = Readonly<{
   trial: Readonly<{ name: string; frac: number; color: number }> | null;
   relics: readonly OwnedRelic[];
   offer: RelicOffer | null;
+  /** What is on screen and matters more than the numbers over it: a corner thins while one is behind it. */
+  behind: readonly HudShade[];
 }>;
+
+/** A body's feet and its size, in view px. */
+export type HudShade = Readonly<{ x: number; y: number; w: number; h: number }>;
 
 /** Which corners the lens may show; a trailer shot picks its own. */
 export type HudParts = Readonly<{ hearts: boolean; clock: boolean; purse: boolean }>;
@@ -118,6 +123,9 @@ const TRIAL_W = 84;
 const BOSS_W = 190;
 const INK = 0x05_07_0b;
 const EMPTY = 0x2a_33_40;
+const THIN = 0.3;
+const THIN_IN = 18;
+const THIN_OUT = 9;
 const MOON = 0xe3_ea_f6;
 const BLOOD = 0xe8_3f_a0;
 const TEAL = "#34e5c8";
@@ -138,13 +146,33 @@ const clockTitle = (night: NightView, biomeName: string) => {
   return name === "" ? `NIGHT ${night.night}` : `NIGHT ${night.night}  -  ${name}`;
 };
 
+const bar = (
+  g: Phaser.GameObjects.Graphics,
+  at: Readonly<{ x: number; y: number; w: number; h: number }>,
+  frac: number,
+  color: number,
+) => {
+  const { h, w, x, y } = at;
+  g.fillStyle(INK, 0.85).fillRect(x - 1, y - 1, w + 2, h + 2);
+  g.fillStyle(EMPTY, 1).fillRect(x, y, w, h);
+  g.fillStyle(color, 1).fillRect(x, y, Math.round(w * Math.min(1, Math.max(0, frac))), h);
+};
+
+interface Corner {
+  box: Phaser.GameObjects.Container;
+  g: Phaser.GameObjects.Graphics;
+}
+
 /** Everything the run tells the player that is not in the world: life, the night, the purse. */
 export class SurvivalHud {
   private readonly scene: Phaser.Scene;
   /** One screen-pinned root, so a zoomed lens can hold the whole HUD still. */
   readonly root: Phaser.GameObjects.Container;
   private readonly shade: Phaser.GameObjects.Graphics;
-  private readonly g: Phaser.GameObjects.Graphics;
+  private readonly left: Corner;
+  private readonly middle: Corner;
+  private readonly right: Corner;
+  private readonly card: Phaser.GameObjects.Graphics;
   private readonly hearts: Phaser.GameObjects.Image[] = [];
   private readonly special: Phaser.GameObjects.Text;
   private readonly title: Phaser.GameObjects.Text;
@@ -175,7 +203,7 @@ export class SurvivalHud {
   constructor(scene: Phaser.Scene) {
     ensureDropArt(scene);
     this.scene = scene;
-    this.g = scene.add.graphics();
+    this.card = scene.add.graphics();
     this.shade = scene.add.graphics();
 
     for (let i = 0; i < SHADE_H; i += 2) {
@@ -192,17 +220,16 @@ export class SurvivalHud {
     this.offerTitle = this.text("#ffd15c").setOrigin(0.5, 0);
     this.offerEffect = this.text("#f4f7fb").setOrigin(0.5, 0);
     this.offerHint = this.text("#a6b6c9").setOrigin(0.5, 0);
+    this.left = this.corner([this.special]);
+    this.middle = this.corner([this.title, this.time, this.trial]);
+    this.right = this.corner([this.purse, this.score, this.shard]);
     this.root = scene.add
       .container(0, 0, [
         this.shade,
-        this.g,
-        this.special,
-        this.title,
-        this.time,
-        this.trial,
-        this.purse,
-        this.score,
-        this.shard,
+        this.left.box,
+        this.middle.box,
+        this.right.box,
+        this.card,
         this.offerTitle,
         this.offerEffect,
         this.offerHint,
@@ -229,8 +256,41 @@ export class SurvivalHud {
     this.layout();
   }
 
+  private corner(parts: Phaser.GameObjects.GameObject[]) {
+    const g = this.scene.add.graphics();
+
+    return { box: this.scene.add.container(0, 0, [g, ...parts]), g };
+  }
+
+  private wipe() {
+    for (const g of [this.left.g, this.middle.g, this.right.g, this.card]) {
+      g.clear();
+    }
+  }
+
+  private thin(behind: readonly HudShade[], dt: number) {
+    const { left, right, top } = this.inset;
+    const half = BOSS_W / 2;
+
+    const spans = [
+      [this.left, 0, left + 13 + METER_W + 62, top + 32],
+      [this.middle, BASE_W / 2 - half, BASE_W / 2 + half, top + 30],
+      [this.right, BASE_W - 84 - right, BASE_W, top + this.band + 32],
+    ] as const;
+
+    for (const [{ box }, from, to, foot] of spans) {
+      const hidden = behind.some(
+        (b) => b.x + b.w / 2 > from && b.x - b.w / 2 < to && b.y > 0 && b.y - b.h < foot,
+      );
+
+      const want = hidden ? THIN : 1;
+      const rate = hidden ? THIN_IN : THIN_OUT;
+      box.setAlpha(box.alpha + (want - box.alpha) * (1 - Math.exp(-rate * dt)));
+    }
+  }
+
   update(state: SurvivalHudState) {
-    this.g.clear();
+    this.wipe();
 
     if (!this.visible) {
       return;
@@ -239,6 +299,7 @@ export class SurvivalHud {
     const { now } = this.scene.time;
     const dt = Math.min(0.1, Math.max(0, (now - this.lastAt) / 1000));
     this.lastAt = now;
+    this.thin(state.behind, dt);
     this.drawHearts(state.hearts, state.maxHearts);
     this.drawSpecial(
       state.special,
@@ -251,10 +312,14 @@ export class SurvivalHud {
       this.drawBoss(state.boss, dt);
     } else {
       this.bossTrail = 1;
-      this.drawClock(state.night, state.biomeName);
+      this.drawClock(state.night, state.biomeName, state.trial);
     }
 
-    this.drawTrial(state.boss ? null : state.trial);
+    if (state.boss || !state.trial) {
+      this.trial.setVisible(false);
+    } else if (state.night.calm) {
+      this.drawTrial(state.trial, 36);
+    }
 
     this.updateBuild(state.relics);
     this.build.hidden = !state.night.calm || state.relics.length === 0;
@@ -268,7 +333,7 @@ export class SurvivalHud {
 
   /** Versus keeps its own score line; only the special meter is shared. */
   updateSpecial(special: SpecialReadiness, cooldown: number, visible: boolean) {
-    this.g.clear();
+    this.wipe();
     this.setVisible(visible);
 
     for (const o of [
@@ -333,18 +398,12 @@ export class SurvivalHud {
     });
   }
 
-  private bar(x: number, y: number, w: number, h: number, frac: number, color: number) {
-    this.g.fillStyle(INK, 0.85).fillRect(x - 1, y - 1, w + 2, h + 2);
-    this.g.fillStyle(EMPTY, 1).fillRect(x, y, w, h);
-    this.g.fillStyle(color, 1).fillRect(x, y, Math.round(w * Math.min(1, Math.max(0, frac))), h);
-  }
-
   private drawHearts(hearts: number, max: number) {
     const h = Math.max(0, Math.floor(hearts));
 
     while (this.hearts.length < max) {
       const spr = this.scene.add.image(0, 0, "drop:heart");
-      this.root.add(spr);
+      this.left.box.add(spr);
       this.hearts.push(spr);
     }
 
@@ -396,7 +455,7 @@ export class SurvivalHud {
     const cooling = special.kind === "cooldown";
     const frac = cooling ? 1 - Math.min(1, special.remaining / cooldown) : 1;
     const cold = no ? 0xff_4d_6d : 0x6b_7a_90;
-    this.bar(x + jig, y, METER_W, 3, frac, cooling ? cold : COLORS.teal);
+    bar(this.left.g, { h: 3, w: METER_W, x: x + jig, y }, frac, cooling ? cold : COLORS.teal);
     this.special
       .setPosition(x + METER_W + 6, y - 4)
       .setText(isCoarse() ? "SPECIAL" : "K SPECIAL")
@@ -418,7 +477,7 @@ export class SurvivalHud {
     this.score.setPosition(right, top + 13).setText(`SCORE ${state.score.toLocaleString("en-US")}`);
   }
 
-  private drawClock(night: NightView, biomeName: string) {
+  private drawClock(night: NightView, biomeName: string, trial: SurvivalHudState["trial"]) {
     const on = this.parts.clock;
     this.title.setVisible(on);
     this.time.setVisible(on);
@@ -436,30 +495,34 @@ export class SurvivalHud {
       .setPosition(BASE_W / 2, 6 + this.inset.top)
       .setText(clockTitle(night, biomeName))
       .setColor(omen.name === "" ? plain : css(omen.color));
-    this.bar(x, y, CLOCK_W, 2, night.done, night.calm ? 0x5f_70_88 : COLORS.teal);
-    const mx = x + Math.round(CLOCK_W * Math.min(1, night.done));
-    this.g.fillStyle(INK, 1).fillCircle(mx, y + 1, 5);
-    this.g.fillStyle(night.calm ? 0x8f_a2_bd : MOON, 1).fillCircle(mx, y + 1, 4);
-    this.time
-      .setPosition(x + CLOCK_W + 9, y - 5)
-      .setText(clock(night.left))
-      .setColor(late ? TEAL : "#d8dee6");
-  }
+    this.time.setText(clock(night.left)).setColor(late ? TEAL : "#d8dee6");
 
-  private drawTrial(trial: SurvivalHudState["trial"]) {
-    const on = trial !== null && this.parts.clock;
-    this.trial.setVisible(on);
+    if (trial && !night.calm) {
+      this.time.setPosition(this.drawTrial(trial, 23) + 9, y - 5);
 
-    if (!trial || !on) {
       return;
     }
 
-    this.trial.setText(trial.name).setColor(css(trial.color));
+    const { g } = this.middle;
+    bar(g, { h: 2, w: CLOCK_W, x, y }, night.done, night.calm ? 0x5f_70_88 : COLORS.teal);
+    const mx = x + Math.round(CLOCK_W * Math.min(1, night.done));
+    g.fillStyle(INK, 1).fillCircle(mx, y + 1, 5);
+    g.fillStyle(night.calm ? 0x8f_a2_bd : MOON, 1).fillCircle(mx, y + 1, 4);
+    this.time.setPosition(x + CLOCK_W + 9, y - 5);
+  }
+
+  private drawTrial(trial: NonNullable<SurvivalHudState["trial"]>, row: number) {
+    this.trial.setVisible(this.parts.clock).setText(trial.name).setColor(css(trial.color));
     const label = this.trial.width + 5;
     const x = Math.round((BASE_W - label - TRIAL_W) / 2);
-    const y = 36 + this.inset.top;
+    const y = row + this.inset.top;
     this.trial.setPosition(x, y - 5);
-    this.bar(x + label, y, TRIAL_W, 3, trial.frac, trial.color);
+
+    if (this.parts.clock) {
+      bar(this.middle.g, { h: 3, w: TRIAL_W, x: x + label, y }, trial.frac, trial.color);
+    }
+
+    return x + label + TRIAL_W;
   }
 
   private drawBoss(boss: { name: string; hpFrac: number }, dt: number) {
@@ -478,9 +541,10 @@ export class SurvivalHud {
       .setPosition(BASE_W / 2, 6 + this.inset.top)
       .setText(boss.name)
       .setColor("#ff8fc4");
-    this.bar(x, y, BOSS_W, 5, this.bossTrail, 0xf4_f7_fb);
-    this.g.fillStyle(BLOOD, 1).fillRect(x, y, Math.round(BOSS_W * boss.hpFrac), 5);
-    this.g.fillStyle(INK, 0.9).fillRect(x + BOSS_W / 2, y, 1, 5);
+    const { g } = this.middle;
+    bar(g, { h: 5, w: BOSS_W, x, y }, this.bossTrail, 0xf4_f7_fb);
+    g.fillStyle(BLOOD, 1).fillRect(x, y, Math.round(BOSS_W * boss.hpFrac), 5);
+    g.fillStyle(INK, 0.9).fillRect(x + BOSS_W / 2, y, 1, 5);
   }
 
   private drawOffer(offer: RelicOffer | null, gold: number) {
@@ -507,12 +571,27 @@ export class SurvivalHud {
       .setText(
         short > 0
           ? `NEED ${short} MORE ${short === 1 ? "SHARD" : "SHARDS"}`
-          : `HOLD ${isCoarse() ? "DOWN" : "S"} TO TAKE  -  ${offer.price} SHARDS`,
+          : `${isCoarse() ? "PULL DOWN" : "HOLD S"} TO TAKE  -  ${offer.price} SHARDS`,
       )
       .setColor(short > 0 ? "#ff8b8b" : TEAL);
 
+    const wide =
+      Math.max(this.offerTitle.width, this.offerEffect.width, this.offerHint.width) / 2 + 10;
+
+    const tall = this.offerHint.y + 21 - y;
+    this.card
+      .fillStyle(INK, 0.72)
+      .fillRect(x - wide, y - 4, wide * 2, tall)
+      .fillRect(x - wide - 2, y - 2, 2, tall - 4)
+      .fillRect(x + wide, y - 2, 2, tall - 4);
+
     if (short <= 0) {
-      this.bar(x - 30, this.offerHint.y + 13, 60, 2, offer.taking, COLORS.teal);
+      bar(
+        this.card,
+        { h: 2, w: 60, x: x - 30, y: this.offerHint.y + 13 },
+        offer.taking,
+        COLORS.teal,
+      );
     }
   }
 

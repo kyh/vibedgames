@@ -37,7 +37,13 @@ export const UPGRADES: readonly Upgrade[] = [
     max: 4,
     name: "Honed Edge",
   },
-  { cost: (l) => 26 + l * 24, desc: "+8% block chance", id: "warding", max: 3, name: "Warding" },
+  {
+    cost: (l) => 26 + l * 24,
+    desc: "+8% chance to shrug off a hit",
+    id: "warding",
+    max: 3,
+    name: "Warding",
+  },
   {
     cost: (l) => 20 + l * 22,
     desc: "+15% moondust earned",
@@ -95,6 +101,15 @@ export const buyUpgrade = (m: MetaState, id: string) => {
   saveMeta(m);
 
   return true;
+};
+
+/** Why the Forge would not sell this now, in words that say what to do about it. */
+export const whyNot = (m: MetaState, up: Upgrade) => {
+  const level = upgradeLevel(m, up.id);
+
+  return level >= up.max
+    ? `${up.name} is fully forged.`
+    : `Need ${up.cost(level) - m.shards} more moondust. Hold out more nights to earn it.`;
 };
 
 export const UNLOCK_COST = {
@@ -201,7 +216,7 @@ export const unlockHero = (m: MetaState, name: HeroName) => {
 };
 
 export const bankRun = (m: MetaState, gold: number, night: number, biome: number) => {
-  const base = Math.floor(gold / 6) + night * 4 + (biome - 1) * 6;
+  const base = Math.floor(gold / 6) + (night - 1) * 4 + (biome - 1) * 6;
   const earned = Math.round(base * (1 + upgradeLevel(m, "fortune") * 0.15));
   m.shards += earned;
   m.bestNight = Math.max(m.bestNight, night);

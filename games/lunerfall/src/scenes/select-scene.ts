@@ -13,6 +13,7 @@ import {
   loadMeta,
   unlockHero,
   UPGRADES,
+  whyNot,
 } from "../data/meta.ts";
 import type { MetaState } from "../data/meta.ts";
 import { HubView } from "../hub/hub-view.ts";
@@ -462,7 +463,7 @@ export class SelectScene extends Scene {
       this.view?.announce(`${upgrade.name} upgraded.`);
     } else {
       sfx.hurt();
-      this.view?.announce("Upgrade unavailable. Check moondust and level.");
+      this.view?.announce(whyNot(this.meta, upgrade));
     }
 
     this.refresh();
@@ -487,7 +488,7 @@ export class SelectScene extends Scene {
       this.refresh();
     } else {
       sfx.hurt();
-      this.view?.announce("More moondust needed to unlock this warrior.");
+      this.view?.announce("More moondust needed to unlock this hero.");
     }
   }
 

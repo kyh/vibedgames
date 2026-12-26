@@ -188,9 +188,9 @@
 }
 .lf-hub-name {
   padding: 8px 1px 0;
+  margin: 0 -12px;
+  letter-spacing: -0.5px;
   color: #e4edf6;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .lf-hub-cost {
@@ -695,7 +695,7 @@ body.lf-in-hub #rotate {
     font-size: var(--fine);
   }
   .lf-hub-logo {
-    font-size: clamp(18px, 4vw, 44px);
+    font-size: clamp(18px, 3.2vw, 44px);
   }
   .lf-hub-showcase {
     height: clamp(76px, calc(100dvh - 236px), 170px);

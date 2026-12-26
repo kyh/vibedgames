@@ -18,12 +18,13 @@ const NIGHT_MIX = 0.46;
 const STEPS = 24;
 const MOON_R = 27;
 const STARS = 90;
+const STARS_TOP = 34;
 const MOON_TOP = 40;
 const MOON_SET = BASE_H * 0.79;
 const RIDGE_W = 1024;
 const RIDGE_H = 190;
 const RIDGES = [0, 1] as const;
-const GHOST = 0.34;
+const GHOST = 0.15;
 const MOONLIGHT = 0xc6_cf_e0;
 
 export interface SkyState {
@@ -343,7 +344,7 @@ export class NightSky {
     }
 
     for (let i = 0; i < STARS; i += 1) {
-      const y = hash(i * 5.1) ** 1.5 * height * 0.72;
+      const y = STARS_TOP + hash(i * 5.1) ** 1.5 * height * 0.6;
       ctx.fillStyle = css(0xff_ff_ff, dark * (0.15 + hash(i * 9.7) * 0.55));
       ctx.fillRect(Math.floor(hash(i * 2.3) * width), Math.floor(y), 1, 1);
     }

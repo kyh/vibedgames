@@ -728,6 +728,13 @@ export class EnemyBody {
     );
   }
 
+  /** Made room for in a crowd: a small step aside, never off a ledge. */
+  jostle(dx: number) {
+    if (this.grounded && this.groundAt(this.x + dx + Math.sign(dx) * this.kind.hw)) {
+      this.moveX(dx);
+    }
+  }
+
   private walk(dir: number, speed: number, dt: number) {
     if (
       this.kind.stopAtLedge &&

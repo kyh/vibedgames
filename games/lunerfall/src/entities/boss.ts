@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { TintModes } from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
+import type { BossWarning } from "../audio/sfx.ts";
 import { interp } from "../config.ts";
 import { showActorPose } from "../data/actor-animation.ts";
 import { BossActing } from "../data/actor-presentation.ts";
@@ -18,14 +19,14 @@ const TELL = 0xff_4d_6d;
 const DEPTH = 9;
 const GHOST_EVERY = 3 / 60;
 
-const WARNED: ReadonlySet<BossState> = new Set([
-  "burrow",
-  "cast",
-  "charge",
-  "jump",
-  "phase",
-  "punch",
-  "wave",
+const WARNED: ReadonlyMap<BossState, BossWarning> = new Map([
+  ["burrow", "boss-deep"],
+  ["cast", "boss-high"],
+  ["charge", "boss"],
+  ["jump", "boss-high"],
+  ["phase", "boss"],
+  ["punch", "boss"],
+  ["wave", "boss-deep"],
 ]);
 
 const BLOW_AT: ReadonlyMap<BossState, number> = new Map([
@@ -96,8 +97,10 @@ export class Boss {
   }
 
   private announce({ elapsed, state }: BossAction) {
-    if (state !== this.was && WARNED.has(state)) {
-      sfx.warn("boss");
+    const cue = state === this.was ? undefined : WARNED.get(state);
+
+    if (cue) {
+      sfx.warn(cue);
     }
 
     const at = BLOW_AT.get(state);

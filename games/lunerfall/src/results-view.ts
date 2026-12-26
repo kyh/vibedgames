@@ -97,9 +97,12 @@ const rewardOf = (earned: number) => {
   return box;
 };
 
+const SETTLE_MS = 900;
+
 /** What the run came to, over the place it ended, with the next one a press away. */
 export class ResultsView {
   private readonly root = element("section", "lf-results");
+  private readonly focusing: number;
   private readonly unseal: () => void;
   readonly again: () => void;
   readonly leave: () => void;
@@ -132,7 +135,7 @@ export class ResultsView {
     }
 
     const again = element("button", "lf-results-again", "TRY AGAIN");
-    const leave = element("button", "lf-results-leave", "WARRIORS");
+    const leave = element("button", "lf-results-leave", "HEROES");
     again.type = "button";
     leave.type = "button";
     again.addEventListener("click", actions.again);
@@ -152,10 +155,13 @@ export class ResultsView {
     this.unseal = sealPointerEvents(this.root, {
       keepClick: (target) => target instanceof Element && target.closest("button") !== null,
     });
-    again.focus({ preventScroll: true });
+    this.focusing = window.setTimeout(() => {
+      again.focus({ preventScroll: true });
+    }, SETTLE_MS);
   }
 
   destroy() {
+    window.clearTimeout(this.focusing);
     this.unseal();
     this.root.remove();
   }

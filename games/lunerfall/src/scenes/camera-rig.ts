@@ -5,9 +5,12 @@ import type { PlayerBody } from "../entities/player-body.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 
 const DEAD_X = 8;
-const LOOK_MAX = 92;
-const HEADING = 2.5;
+const LOOK_MAX = Math.min(88, BASE_W * 0.18);
+const HEADING = 2.1;
 const HEADING_FADE = 0.45;
+const HEADING_STOPPED = 3.6;
+const HIGH = 0.4;
+const HIGH_MOST = 46;
 const STRIDE = 60;
 const LOOK_EASE = 5.5;
 const FOLLOW_X = 14;
@@ -131,7 +134,7 @@ export class CameraRig {
     }
 
     this.anchorX = clamp(this.anchorX, at.x - DEAD_X, at.x + DEAD_X);
-    const lead = this.steer(dt, body.vx) * LOOK_MAX;
+    const lead = this.steer(dt, body) * LOOK_MAX;
     this.look += (lead - this.look) * ease(LOOK_EASE, dt);
     this.x += (this.anchorX + this.look - this.x) * ease(FOLLOW_X, dt);
 
@@ -153,11 +156,11 @@ export class CameraRig {
     this.place(dt);
   }
 
-  private steer(dt: number, vx: number) {
+  private steer(dt: number, { againstWall, vx }: PlayerBody) {
     if (Math.abs(vx) > STRIDE) {
       this.heading = clamp(this.heading + Math.sign(vx) * HEADING * dt, -1, 1);
     } else {
-      this.heading *= Math.exp(-HEADING_FADE * dt);
+      this.heading *= Math.exp(-(againstWall ? HEADING_STOPPED : HEADING_FADE) * dt);
     }
 
     const k = Math.abs(this.heading);
@@ -180,11 +183,9 @@ export class CameraRig {
     const wide = span(this.width, BASE_W, zoom);
     const baseX = clamp(this.x + this.biasX - BASE_W / 2, wide.lo, wide.hi);
 
-    const baseY = clamp(
-      this.y + this.biasY - BASE_H / 2 - (BASE_H * (FOCUS_Y - 0.5)) / zoom,
-      low.lo,
-      low.hi + this.cellar,
-    );
+    const levelY = this.y + this.biasY - BASE_H / 2 - (BASE_H * (FOCUS_Y - 0.5)) / zoom;
+    const down = clamp((low.hi - levelY) * HIGH, 0, HIGH_MOST);
+    const baseY = clamp(levelY + down, low.lo, low.hi + this.cellar);
 
     this.climb = Math.max(0, low.hi - baseY);
     this.cam.setScroll(

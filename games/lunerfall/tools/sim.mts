@@ -511,6 +511,14 @@ check(
 }
 
 {
+  const b = spawn(240, FLOOR_Y);
+  run(b, 6, {}, { 0: { attackPressed: true } });
+  const mash = Object.fromEntries([0, 8, 16, 24, 32].map((f) => [f, { attackPressed: true }]));
+  run(b, 40, { left: true }, mash);
+  check("mashing attack still turns to face the way you hold", b.facing === -1);
+}
+
+{
   const b = spawn(240, FLOOR_Y - 120);
   run(b, 6, { down: true }, { 0: { attackPressed: true } });
   const dove = b.diving;
@@ -862,21 +870,22 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
 
 {
   const m = { bestNight: 0, runs: 0, shards: 0, unlocked: ["axion", "reaper"], upgrades: {} };
+  check("giving up on the first night pays nothing", bankRun({ ...m }, 0, 1, 1) === 0);
   check("free warriors start unlocked", isUnlocked(m, "axion") && isUnlocked(m, "reaper"));
   check("paid warriors start locked", !isUnlocked(m, "riven") && !isUnlocked(m, "mooni"));
   const earned = bankRun(m, 40, 5, 2);
   check(
     "run banks shards + best night",
-    earned === 32 && m.shards === 32 && m.bestNight === 5,
+    earned === 28 && m.shards === 28 && m.bestNight === 5,
     `earned=${earned}`,
   );
   check(
     "affordable unlock spends shards",
-    unlockHero(m, "riven") && isUnlocked(m, "riven") && m.shards === 12,
+    unlockHero(m, "riven") && isUnlocked(m, "riven") && m.shards === 8,
   );
   check(
     "unaffordable unlock is refused",
-    !unlockHero(m, "mooni") && !isUnlocked(m, "mooni") && m.shards === 12,
+    !unlockHero(m, "mooni") && !isUnlocked(m, "mooni") && m.shards === 8,
   );
 }
 

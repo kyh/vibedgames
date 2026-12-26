@@ -60,10 +60,16 @@ export const baseMods = () => ({
   thunder: 0,
 });
 
-/** How much harder a build hits than bare hands: what a boss's life is measured against. */
-export const buildMight = (m: RunMods) =>
-  m.dmg * (1 + Math.min(1, m.crit) * (m.critMult - 1)) +
-  0.08 * (m.moons + m.phantom + m.crescent + m.thunder + m.chain);
+const BOSS_KEEPS = 0.62;
+
+/** What a boss's life is multiplied by: most, never all, of how much harder this build hits than `bare` hands do. */
+export const buildMight = (m: RunMods, bare: number) => {
+  const hits =
+    (m.dmg - bare + 1) * (1 + Math.min(1, m.crit) * (m.critMult - 1)) +
+    0.08 * (m.moons + m.phantom + m.crescent + m.thunder + m.chain);
+
+  return 1 + (hits - 1) * BOSS_KEEPS;
+};
 
 export type Rarity = "common" | "rare" | "legendary";
 
@@ -145,7 +151,7 @@ export const RELICS: Relic[] = [
     apply: (m) => {
       m.armor += 0.22;
     },
-    desc: "22% block",
+    desc: "22% chance to shrug off a hit",
     id: "ward",
     name: "Ward Stone",
     price: 26,

@@ -114,7 +114,7 @@ export const showBurst = (scene: Phaser.Scene, b: BurstAt) => {
     case "crack": {
       impactRing(scene, x, y, STEEL, 30);
       debris(scene, x, y, 0x86_9c_bc, 16);
-      popText(scene, x, y - 18, "OPEN", "#ffd15c");
+      popText(scene, x, y - 18, "BROKEN", "#ffd15c");
       sfx.crack("local");
       break;
     }

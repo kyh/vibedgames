@@ -28,7 +28,7 @@ const BANNER_COLORS = {
 } satisfies Record<BannerKind, string>;
 
 const ROW = 44;
-const LOW_ROW = BASE_H - 45;
+const LOW_ROW = BASE_H - 34;
 const CRITICAL_ROW = 64;
 const LOW = new Set<BannerKind>(["arrival", "objective", "status"]);
 

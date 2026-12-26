@@ -29,7 +29,6 @@ import { settleRun } from "../data/run-recap.ts";
 import type { RunRecap } from "../data/run-recap.ts";
 import { ResultsView } from "../results-view.ts";
 import { SurvivalHud } from "../survival-hud.ts";
-import type { SurvivalHudState } from "../survival-hud.ts";
 import { dust, featherPuff, gather, hitSpark, impactRing, wallSmoke } from "../sys/fx.ts";
 import { attachDiag, tickDiag } from "../sys/diag.ts";
 import { Director } from "../sys/director.ts";
@@ -80,12 +79,12 @@ const clusterBounds = (buttons: FixedButton[], v: Viewport) => {
 const SLOW = 0.32;
 const DUSK = 0.9;
 const HEARD = 340;
-const OFFER_NEAR = 34;
-const OFFER_HIGH = 46;
 const CROWD = 210;
 const DEATH_BEAT = 0.7;
-const RESULTS_AT = 1.9;
-const READ = 0.5;
+const DEATH_STOP = 0.13;
+const FELL_AT = 0.35;
+const RESULTS_AT = 1.6;
+const READ = 0.9;
 const STROLL = 90;
 const STRIDE = 46;
 const SCRAPE = 0.11;
@@ -1035,10 +1034,14 @@ export class GameScene extends Scene implements SceneHooks {
       this.hostNet.broadcast(dts);
     }
 
-    const crawl = Math.min(dts, 1 / 30) * (this.run.deadT < DEATH_BEAT ? 0.35 : 1);
+    const pace = this.run.deadT < DEATH_BEAT ? 0.35 : 1;
+    const crawl = Math.min(dts, 1 / 30) * (this.run.deadT < DEATH_STOP ? 0 : pace);
 
     for (const pl of livePlayers(this.seat)) {
-      pl.step(crawl);
+      if (crawl > 0) {
+        pl.step(crawl);
+      }
+
       pl.render();
     }
 
@@ -1153,6 +1156,7 @@ export class GameScene extends Scene implements SceneHooks {
     this.combat.enemyOffense();
     this.lastStand.step(dt);
     this.siege.step(dt);
+    this.combat.spread(dt);
     this.combat.cullEnemies(dt);
   }
 
@@ -1167,13 +1171,23 @@ export class GameScene extends Scene implements SceneHooks {
 
   /** The run is over: the world dims behind the one line that matters. */
   mourn() {
+    this.banners.clear();
     this.hud.setVisible(false);
     this.edges.hide();
     this.tweens.killTweensOf(this.chrome.comboText);
     this.chrome.comboText.setAlpha(0);
 
+    this.screen.mourn();
+
+    for (const pl of livePlayers(this.seat)) {
+      pl.fall();
+    }
+
     if (!this.trailer.active) {
-      this.tweens.add({ alpha: 0.6, delay: 1100, duration: 500, targets: this.chrome.fadeRect });
+      this.tweens.add({ alpha: 0.3, delay: 1000, duration: 400, targets: this.chrome.fadeRect });
+      this.time.delayedCall(FELL_AT * 1000, () => {
+        this.banners.show("YOU FELL", (RESULTS_AT - FELL_AT) * 1000 - 200, "critical");
+      });
     }
   }
 
@@ -1201,7 +1215,6 @@ export class GameScene extends Scene implements SceneHooks {
       return;
     }
 
-    this.banners.show("YOU FELL", RESULTS_AT * 1000 - 200, "critical");
     this.run.runRecap = settleRun(this.run, this.director, !this.preview);
   }
 
@@ -1263,21 +1276,6 @@ export class GameScene extends Scene implements SceneHooks {
     const boss = this.bossLife();
     const offer = this.nearestOffer();
     const { biome, bossNight, night, omen, phase, remaining, length, t } = this.director;
-    const beacon = this.beacon();
-    const rival = this.rivalLife();
-    let trial: SurvivalHudState["trial"] = null;
-
-    if (rival !== null) {
-      trial = { color: OMEN_KINDS.hunt.color, frac: rival, name: "THE FALLEN" };
-    } else if (beacon) {
-      trial = { color: OMEN_KINDS.vigil.color, frac: beacon.fill, name: "BEACON" };
-    } else if (phase === "calm" && t > CALL_SHOWN && remaining > 1 && !offer) {
-      trial = {
-        color: MOONLIT,
-        frac: clamp01(this.seat.player.body.kneel / CALL_NIGHT),
-        name: this.touch ? "HOLD DOWN: CALL THE NIGHT" : "HOLD S: CALL THE NIGHT",
-      };
-    }
 
     if (!this.trailer.active) {
       this.hud.setVisible(this.hudShown());
@@ -1287,6 +1285,7 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     this.hud.update({
+      behind: this.behindHud(),
       biomeName: biomePalette(biome).name,
       boss: boss ? { hpFrac: boss.hpFrac, name: bossKind(biome).name } : null,
       cooldown,
@@ -1304,21 +1303,64 @@ export class GameScene extends Scene implements SceneHooks {
       relics: RELICS.filter((r) => this.run.ownedRelics.has(r.id)),
       score: this.run.score,
       special,
-      trial,
+      trial: this.trial(offer !== null),
     });
+  }
+
+  private trial(offered: boolean) {
+    const { phase, remaining, t } = this.director;
+    const beacon = this.beacon();
+    const rival = this.rivalLife();
+
+    if (rival !== null) {
+      return { color: OMEN_KINDS.hunt.color, frac: rival, name: "THE FALLEN" };
+    }
+
+    if (beacon) {
+      return { color: OMEN_KINDS.vigil.color, frac: beacon.fill, name: "BEACON" };
+    }
+
+    const free = !offered && !this.banners.active;
+
+    if (phase === "calm" && t > CALL_SHOWN && remaining > 1 && free) {
+      return {
+        color: MOONLIT,
+        frac: clamp01(this.seat.player.body.kneel / CALL_NIGHT),
+        name: this.touch ? "PULL DOWN: START NIGHT EARLY" : "HOLD S: START NIGHT EARLY",
+      };
+    }
+
+    return null;
+  }
+
+  private behindHud() {
+    if (this.director.phase === "calm") {
+      return [];
+    }
+
+    const { scrollX, scrollY } = this.cameras.main;
+
+    const seen = (at: { x: number; y: number }, w: number, h: number) => ({
+      h,
+      w,
+      x: at.x - scrollX,
+      y: at.y - scrollY,
+    });
+
+    const boss = this.bossPose();
+    const beacon = this.beacon();
+
+    return [
+      seen(this.seat.player.drawn, 16, 26),
+      ...this.foes().map((f) => seen(f, 22, 28)),
+      ...(boss ? [seen(boss, 64, 64)] : []),
+      ...(beacon ? [seen(beacon, 30, 44)] : []),
+    ];
   }
 
   private nearestOffer() {
     const { player } = this.seat;
-
-    const [near] = this.room.merchantItems
-      .filter(
-        (m) =>
-          !m.bought &&
-          Math.abs(m.x - player.x) < OFFER_NEAR &&
-          Math.abs(m.y - player.y) < OFFER_HIGH,
-      )
-      .toSorted((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
+    const near = this.siege.offerBy(player.body);
 
     return near
       ? {

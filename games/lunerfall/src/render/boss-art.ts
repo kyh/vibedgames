@@ -304,11 +304,11 @@ const blightmaw: Paint = (b, pose) => {
 
   for (const x of [-26, -14, 2, 12]) {
     const step = pose.stride * 4 * (x % 4 === 0 ? 1 : -1);
-    b.line([x, -10], [x - 3 + step, -1], 4, 0x14_1c_16);
+    b.line([x, -10], [x - 3 + step, -1], 4, 0x0c_18_20);
   }
 
-  b.disc(-14, -16, 23, 14, 0x20_30_22);
-  b.disc(-12, -19, 20, 10, 0x34_50_32);
+  b.disc(-14, -16, 23, 14, 0x12_2a_34);
+  b.disc(-12, -19, 20, 10, 0x1e_4a_54);
 
   for (const [x, up] of [
     [-32, 9],
@@ -335,7 +335,7 @@ const blightmaw: Paint = (b, pose) => {
       [8, 0],
       [-10, -4],
     ],
-    0x2a_40_2a,
+    0x6a_9a_8c,
   );
   b.poly(
     [
@@ -364,7 +364,7 @@ const blightmaw: Paint = (b, pose) => {
       [12, -18 - gape * 0.6],
       [-6, -14],
     ],
-    0x34_50_32,
+    0x1e_4a_54,
   );
   b.poly(
     [
@@ -373,7 +373,7 @@ const blightmaw: Paint = (b, pose) => {
       [30, -20 - gape],
       [10, -26 - gape * 0.9],
     ],
-    0x4c_74_44,
+    0x36_78_7c,
   );
 
   for (let i = 0; i < 5; i += 1) {
